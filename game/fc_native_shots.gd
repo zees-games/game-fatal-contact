@@ -4,6 +4,7 @@ extends GSPelletTracer
 ## another hitbox layout or a pane on the line, and the pellet goes to [code]super[/code].
 
 const FcPlayer := preload("fc_player.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 
 const CHANNEL := "fc.native_shots"
 const CLASS := &"GSSimShots"
@@ -73,6 +74,7 @@ func is_native() -> bool:
 
 
 func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetration, excluded: Array) -> void:
+	FcNativePhases.tally(FcNativePhases.SHOTS, enabled and _native != null)
 	if not enabled:
 		super(shot, pellet, type, pen, excluded)
 		return
