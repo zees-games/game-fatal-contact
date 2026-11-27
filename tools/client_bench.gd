@@ -89,6 +89,9 @@ func _ready() -> void:
 	_wallrun = "--wallrun" in args
 	_json = "--json" in args
 	GSLog.set_level(GSLog.Level.ERROR)
+	# `--clock-log`: the client clock's catch-ups and snaps, each with the numbers it acted on.
+	if "--clock-log" in args and _role != "server":
+		GSLog.set_channel_level("net.clock", GSLog.Level.DEBUG)
 	var _scratch := FcPresentation.use_scratch_settings("client_bench_" + _role)
 	if _role == "server":
 		_serve.call_deferred()
