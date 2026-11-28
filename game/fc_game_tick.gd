@@ -1,6 +1,8 @@
 @tool
 extends "fc_game_input.gd"
 
+const FcNativePhases := preload("fc_native_phases.gd")
+
 ## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
 ## world damage through gs-combat.
 ##
@@ -233,9 +235,12 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	# The surf rides follow the map once a tick, not once per player (~4 us a player a tick of lookups that change nothing).
 	var lean := FcPlayer.lean_tick
 	var surfing := lean and surf_rides != null and bool(surf_rides.call(&"begin_tick"))
+	# Off a surf map the rides' after() only answers is_on() false (~3 us a player a tick of a dispatch that does nothing).
+	_surf_after = surf_rides != null and (surfing or not lean)
 	if _batch_rows.size() < n:
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)
+	_activity.begin(match_node)
 	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
 	for i in range(n):
 		var id: int = ids[i]
@@ -268,6 +273,9 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		if fine:
 			FcFrameProbe.add(&"pl_sim", t_fine)
 	t_tb = FcFrameProbe.lap(&"tb_pass1", t_tb)
+	# Every row that is not -1 went through the activity note (dead, or a null command, is -1).
+	_activity.note(ids, _batch_rows, _tick)
+	t_tb = FcFrameProbe.lap(&"tb_note", t_tb)
 	if FcPlayer.mechanics_native:
 		_volume_pre.mark(_tick, ids, _players, _batch_rows)
 	t_tb = FcFrameProbe.lap(&"tb_mark", t_tb)
@@ -379,7 +387,7 @@ func _finish_batched_player(pair: Array, row: int, id: int, player: FcPlayer, de
 		FcFrameProbe.add(&"pl_sim", t_fine)
 		t_fine = Time.get_ticks_usec()
 		t_post = t_fine
-	if surf_rides != null:
+	if _surf_after:
 		surf_rides.call(&"after", id, player, move, _tick)
 	if fine:
 		t_fine = FcFrameProbe.lap(&"po_surf", t_fine)
@@ -436,9 +444,12 @@ func tick(commands: Dictionary = {}) -> void:
 	if hull_world != null and FcHullGrid.batch and not GSFpsMotor.profile and _start_motor_batch(delta):
 		t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players_batched(commands, delta, hull_world, shots)
+		FcNativePhases.tally(FcNativePhases.MOTOR, true)
 	else:
 		t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players(commands, delta, use_grid, hull_world, shots)
+		if not _roster.is_empty():
+			FcNativePhases.tally(FcNativePhases.MOTOR, GSFpsPhysicsBody.native_enabled)
 	t_tp = FcFrameProbe.lap(&"tp_loop", t_tp)
 
 	_hull_grid.live = false

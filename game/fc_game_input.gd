@@ -43,7 +43,10 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
 	if move == null or fire == null:
 		return []
-	_note_activity(id)
+	# With the column on (sv_native_activity), the whole roster is noted in one call after the loop's first pass;
+	# otherwise each player is noted on its sv_activity_every stride.
+	if not _activity.active:
+		_note_activity(id)
 	t_lap = FcFrameProbe.lap(&"pp_note", t_lap)
 	if surfing:
 		surf_rides.call(&"before_synced", id, player)
