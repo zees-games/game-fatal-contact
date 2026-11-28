@@ -603,6 +603,9 @@ func _test_jail() -> void:
 		"found by its shape: %d pits fall into it, %d ways out" % [falls.size(), jail.exit_indices.size()])
 
 	# One second open, two shut: short enough to run out in a suite, whole ticks all the same.
+	# By default a surf fall is a plain respawn: the cell is only for a server that asks for the jail.
+	_check(not jail.enabled and jail.resolve(falls[0], 0).is_empty(), "by default a fall is not sent to the cell")
+	_game.jail_rules["enabled"] = true
 	_game.jail_rules["open"] = 1.0
 	_game.jail_rules["cooldown"] = 2.0
 	var told: Array[int] = [0]

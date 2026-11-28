@@ -93,7 +93,7 @@ A lethal critical drops points, and a health pack only when `fc_drop_health` is 
 
 The maps dm_box, dm_atrium and dm_pit also carry health and ammo packs (`FcMap.packs`), placed as `GSPickup`s in the same field and respawning after `fc_pack_respawn` seconds (20). `fc_packs 0` removes them, `fc_pack_health` is the heal (50) and `fc_pack_ammo` the percent of each weapon's reserve cap an ammo pack refills (50); a pack is taken only by someone who needs it. A joiner is told the packs that are out at signon, and a respawn is announced with a DROP.
 
-An imported surf map with a jail (found by shape: a volume whose destination is outside every volume and that other pits aim into, see [imported maps](imported-maps.md#the-jail)) is played as one while `fc_jail` is 1: a fall lands in the cell, the button opens the gate for `fc_jail_open` seconds (32) and then locks for `fc_jail_cooldown` (64).
+An imported surf map with a jail (found by shape: a volume whose destination is outside every volume and that other pits aim into, see [imported maps](imported-maps.md#the-jail)) is played as one only while `fc_jail` is 1 (default 0, a fall is a plain respawn): a fall lands in the cell, the button opens the gate for `fc_jail_open` seconds (32) and then locks for `fc_jail_cooldown` (64).
 
 **A pickup is taken out of the field as it goes, not at the end of the frame**: a server runs several ticks a frame, and a freed pickup still in the list is swept as a freed object (script errors, every check still passing).
 
