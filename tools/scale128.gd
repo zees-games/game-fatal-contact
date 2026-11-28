@@ -588,6 +588,24 @@ func _serve() -> void:
 	var data := "user://scale128_server"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(data))
 	Engine.physics_ticks_per_second = _tick
+	var game := _serve_game()
+	if game == null:
+		return
+	var config := LoopbackServer.config("scale128", _port, data, "error", 256)
+	config.tickrate = _tick
+	var server := await LoopbackServer.boot(self, config, "scale128")
+	if server == null:
+		get_tree().quit(1)
+		return
+	var module := server.modules.get_module("arena") as FcModule
+	var t_add := Time.get_ticks_usec()
+	var made := await _serve_bots(module)
+	var add_ms := (Time.get_ticks_usec() - t_add) / 1000.0
+	await _serve_measure(module, made, add_ms)
+
+
+## The arena the profiled server hosts (null, and the tree quitting, on an unknown map id).
+func _serve_game() -> FcGame:
 	var game := FcGame.new()
 	game.name = "Arena"
 	game.tick_rate = _tick
@@ -605,30 +623,30 @@ func _serve() -> void:
 		# Loud: an unknown id (cp_orange_x3 for cp-orange-x3) profiled dm_box under the asked name.
 		push_error("scale128: no map '%s' (converted maps use dashes, e.g. cp-orange-x3)" % _map)
 		get_tree().quit(2)
-		return
+		return null
 	var _set := game.setup(map if map != null else FcMap.dm_box())
 	if _activity_every > 0:
 		game.activity_every = _activity_every
-	var config := LoopbackServer.config("scale128", _port, data, "error", 256)
-	config.tickrate = _tick
-	var server := await LoopbackServer.boot(self, config, "scale128")
-	if server == null:
-		get_tree().quit(1)
-		return
-	var module := server.modules.get_module("arena") as FcModule
+	return game
+
+
+## Lets the server's quota add the bots (up to a minute); returns how many joined.
+func _serve_bots(module: FcModule) -> int:
 	var quota: GSBotQuota = module.get("_bot_quota")
 	# The server's own quota manages the bots (fixed N): an "off" quota removes every bot a second later.
 	if quota != null and quota.mode_cvar != null:
 		quota.mode_cvar.force_set("fixed")
 		quota.quota_cvar.force_set(str(_bots))
 		quota.empty_cvar.force_set("1")
-	var made := 0
 	var t_add := Time.get_ticks_usec()
 	while module.bridge.bot_ids().size() < _bots and (Time.get_ticks_usec() - t_add) < 60000000:
 		await get_tree().create_timer(0.5).timeout
-	made = module.bridge.bot_ids().size()
-	var add_ms := (Time.get_ticks_usec() - t_add) / 1000.0
-	game = module.game
+	return module.bridge.bot_ids().size()
+
+
+## Settles, records [member _seconds] of server ticks, reports and quits.
+func _serve_measure(module: FcModule, made: int, add_ms: float) -> void:
+	var game: FcGame = module.game
 	if _spawn:
 		# With no person in it the match never runs its respawn queue: the bots would stand where they joined with
 		# empty hands, and p_weapons would time unarmed players. Spawn each one the way a respawn does (loadout too).

@@ -800,7 +800,7 @@ func _ability_icon(id: StringName) -> Texture2D:
 
 ## Once per ability id (null when the icon is missing, so a miss is cached too).
 func _load_ability_icon(id: StringName) -> void:
-	_ability_icons[id] = FcHudGlance.Ink.texture("%s/%s.png" % [FcHudGlance.HUD_ICON_DIR, String(id)])
+	_ability_icons[id] = FcHudGlance.ability_icon(id)
 
 
 ## An empty magazine with rounds in reserve: the moment to say R.
