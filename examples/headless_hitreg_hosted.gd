@@ -200,6 +200,18 @@ func _taps(g: Object) -> void:
 		var drawn_why := ""
 		var blocked := false
 		Input.action_press(FcBindings.FIRE)
+		if me.arsenal.fire_mode() == GSWeaponDef.Fire.CHARGE:
+			# A charged rifle (the snipers pool's rail rifle) fires on release, and refuses one released under its
+			# minimum: a one-frame tap never left the barrel. Held to a full charge on the tracked torso, as a player does.
+			var pressed_at := int(g.call("current_tick"))
+			var full := int(me.arsenal.ticks_for(def, def.charge_ticks)) + 2
+			var hold_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+			while int(g.call("current_tick")) - pressed_at < full and me.is_alive() and Time.get_ticks_msec() < hold_until:
+				await get_tree().process_frame
+				if is_instance_valid(target):
+					var a := angles_to(me.camera.global_position, torso(target))
+					sampler.look_at_angles(a.x, a.y)
+			Input.action_release(FcBindings.FIRE)
 		for _f in 3:
 			await get_tree().process_frame
 			if is_instance_valid(target):

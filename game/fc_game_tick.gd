@@ -507,9 +507,12 @@ func tick(commands: Dictionary = {}) -> void:
 			var base: int = int(pair[3]) if pair.size() > 3 and int(pair[3]) >= 0 else _tick
 			_unlag_shooter = shot.attacker
 			_unlag_shot = true
-			if shot_debug and lag >= 0.0:
+			# Every human shot, a view lag or not: one the client sent with none is traced unrewound, and was the tap
+			# missing from these lines.
+			if shot_debug and pair.size() > 2:
 				_unlag_ray = shot
 				_unlag_nearest = {}
+				_unlag_skipped = {}
 			_resolving_shot = shot
 			_resolve_shot(shot, float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0)
 			_resolving_shot = null
@@ -533,9 +536,9 @@ func _log_shot_debug(shot: GSShot, lag: float) -> void:
 		victims.append(damage.victim)
 		# What the hit did: health and armour taken, or why it was refused (a protected spawn, a dead body).
 		landed.append(damage.refusal if damage.refusal != "" else str(snappedf(damage.health_lost + damage.armour_absorbed, 0.1)))
-	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001),
+	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0,
 		"origin": shot.origin.snappedf(0.001), "dir": shot.direction.snappedf(0.00001), "hit": victims, "landed": landed,
-		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest})
+		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped})
 	_unlag_ray = null
 
 

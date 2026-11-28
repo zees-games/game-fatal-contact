@@ -185,6 +185,8 @@ func _unlag_rewind(view_tick: float) -> void:
 			continue
 		var player: FcPlayer = _players[id]
 		if not player.health.alive:
+			if shot_debug and _unlag_ray != null:
+				_unlag_skipped[id] = "dead"
 			continue
 		# A hitscan shot: where the shooter's screen blended them, when the command named its two snapshots.
 		var then: Variant = shot_feet_fn.call(id, _unlag_shooter, view_tick) if _unlag_shot and shot_feet_fn.is_valid() else null  # perf-lint: allow dynamic_call a hook Callable held once, not a lookup by name
@@ -198,6 +200,8 @@ func _unlag_rewind(view_tick: float) -> void:
 				why = str(shot_feet_fn.get_object().get(&"shot_ring_why"))
 			then = ring_feet(id, view_tick)
 		if then == null:
+			if shot_debug and _unlag_ray != null:
+				_unlag_skipped[id] = "unrecorded"
 			continue
 		if shot_debug and _unlag_ray != null:
 			_note_nearest(id, then, player.global_position, why)

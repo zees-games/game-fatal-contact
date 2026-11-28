@@ -146,7 +146,7 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 	if not is_authority:
 		return
 	var pair: Array = _debug_commands.get(id, [])
-	if pair.size() < 3 or float(pair[2]) < 0.0:
+	if pair.size() < 3:
 		return
 	var fire: GSWeaponCommand = pair[1]
 	var held := fire != null and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
@@ -160,4 +160,4 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 	var next_use: int = arsenal.call(&"next_use_tick") if arsenal != null and arsenal.has_method(&"next_use_tick") else -1
 	GSLog.warn(CHANNEL, "shot debug fire refused", {"by": id, "tick": _tick, "why": outcome.refusal,
 		"weapon": def.id if def != null else &"", "ready": arsenal.is_ready() if arsenal != null else false,
-		"next_use": next_use})
+		"next_use": next_use, "lag": float(pair[2])})
