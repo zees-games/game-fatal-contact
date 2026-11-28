@@ -7,10 +7,12 @@ const FcWeaponCensus := preload("fc_weapon_census.gd")
 ## weapons' native batch ([member FcPlayer.weapon_idle_batch]); split out of fc_game_tick.gd for file size.
 
 
-## Whether gs-sim's [code]GSSimWeaponIdleBatch[/code] is there (made once).
+## Whether gs-sim's [code]GSSimWeaponIdleBatch[/code] is there (made once). [code]MODULES.get[/code], never
+## [code]MODULES[key][/code]: a constant index is folded at compile time, so a gs-sim without the key failed the whole
+## fc_game chain to parse ("Could not resolve class fc_game_setup.gd") instead of falling back.
 func _idle_batch_ready() -> bool:
 	if _idle_batch == null and GSSim.has(&"weapon_idle"):
-		_idle_batch = ClassDB.instantiate(GSSim.MODULES[&"weapon_idle"])
+		_idle_batch = ClassDB.instantiate(GSSim.MODULES.get(&"weapon_idle", &""))
 	return _idle_batch != null
 
 
