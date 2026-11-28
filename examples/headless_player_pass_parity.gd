@@ -6,11 +6,14 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerBody := preload("../game/fc_player_body.gd")
 const FcPlayerPass := preload("../game/fc_player_pass.gd")
+const FcNativeTick := preload("../game/fc_native_tick.gd")
 
 ## `sv_native_player_pass`: the batched players' loop's pre-motor pass (body gate and ladder wish) through gs-sim's
 ## `GSSimServerTick.pre` plays the same match as the script's `tick_pre` and `body_delta` per player: every player's
 ## state, body gate and ladder wish equal to the bit every tick, with bots on every body rate (near and far tiers, so
 ## ticks are both run and sat out). Without the library only the script lane runs, and the suite says so.
+## Both plays run with `sv_native_players` off: its one gs-player-controller call replaces this pass when it is on
+## (headless_motor_batch covers that lane), so on it neither lane here would run.
 
 const TICK_RATE := 66
 const BOTS := 16
@@ -35,6 +38,8 @@ func _run() -> void:
 		print("gs-sim has no GSSimServerTick.pre: only the script lane is exercised")
 	_entered += 1
 	var was := FcPlayerPass.enabled
+	var players_was := FcNativeTick.players
+	FcNativeTick.players = false
 	FcPlayerPass.enabled = false
 	var script := await _play()
 	FcPlayerPass.enabled = true
@@ -42,6 +47,7 @@ func _run() -> void:
 	if native:
 		lane = await _play()
 	FcPlayerPass.enabled = was
+	FcNativeTick.players = players_was
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
 	_check(script[1] > 0 and script[2] > 0, "bodies both ran and sat ticks out (%d run, %d skipped)" % [script[1], script[2]])
 	var first := -1
