@@ -517,6 +517,11 @@ func on_explosion(at: Vector3, eye: Vector3, weapon_id: StringName = &"") -> voi
 		fx.shake.add(EXPLOSION_SHAKE * near * near)
 
 
+## A launcher fired at [param muzzle] (its -Z is the way the round flies): the blast out of the back of the tube.
+func on_backblast(muzzle: Transform3D) -> void:
+	fx.spawn(&"backblast", muzzle)
+
+
 func on_impact(at: Transform3D, on_player: bool, weapon_id: StringName = &"") -> void:
 	# Checked decal first: a miss's endpoint is open air, and a spark there floats too.
 	if not on_player:

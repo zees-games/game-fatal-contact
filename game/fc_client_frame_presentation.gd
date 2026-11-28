@@ -64,6 +64,10 @@ func _probe_extra() -> Dictionary:
 	})
 	return out
 
+func _on_launched(at: Vector3, direction: Vector3, _weapon_id: StringName) -> void:
+	if presentation != null:
+		presentation.on_backblast(FcPresentation.facing(at, direction))
+
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if presentation != null:
 		presentation.on_explosion(at, camera_position(), spawn.id)
@@ -90,6 +94,8 @@ func _watch_projectiles() -> void:
 		projectile_view.projectiles = layer
 		if not projectile_view.muzzle_of.is_valid():
 			projectile_view.muzzle_of = _muzzle_of_entity
+		if not projectile_view.launched.is_connected(_on_launched):
+			projectile_view.launched.connect(_on_launched)
 
 	if layer == _heard_projectiles:
 		return
