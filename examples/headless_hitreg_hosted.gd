@@ -186,6 +186,19 @@ func _taps(g: Object) -> void:
 			drawn_prev = target.global_position
 		if lost:
 			continue
+		# Wait out the bolt, still tracking, as a player does: a press inside the cooldown fired some ticks later, after
+		# the frames below had checked the picture, and a tap the client drew landing read as a predicted miss (r8 taps 16, 19).
+		var bolt_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+		while me.arsenal.has_method(&"next_use_tick") and int(g.call("current_tick")) < int(me.arsenal.call(&"next_use_tick")) \
+				and Time.get_ticks_msec() < bolt_until:
+			await get_tree().process_frame
+			if not is_instance_valid(target) or not target.is_alive() or not me.is_alive():
+				lost = true
+				break
+			var a := angles_to(me.camera.global_position, torso(target))
+			sampler.look_at_angles(a.x, a.y)
+		if lost:
+			continue
 		_shot = null
 		var victim := int(target.get("player_id"))
 		var before := int(_confirmed.get(victim, 0))
@@ -212,7 +225,15 @@ func _taps(g: Object) -> void:
 					var a := angles_to(me.camera.global_position, torso(target))
 					sampler.look_at_angles(a.x, a.y)
 			Input.action_release(FcBindings.FIRE)
-		for _f in 3:
+		# At least three frames, and on until the shot leaves (a slow box simulates several ticks a frame, and the shot
+		# can leave after the third), so the picture is always checked on the frame the shot is drawn.
+		var pressed_tick := int(g.call("current_tick"))
+		var shot_wait := ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
+		var held_frames := 0
+		var held_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+		while held_frames < 3 or (_shot == null and int(g.call("current_tick")) - pressed_tick < shot_wait and me.is_alive()
+				and Time.get_ticks_msec() < held_until):
+			held_frames += 1
 			await get_tree().process_frame
 			if is_instance_valid(target):
 				var a := angles_to(me.camera.global_position, torso(target))
@@ -229,7 +250,8 @@ func _taps(g: Object) -> void:
 					# The line is judged again as the shot leaves: a bot that stepped behind a corner or into the
 					# shooter while tracked is the shooter's miss on both ends, not a lost shot.
 					var combat: GSCombatManager = g.get("combat")
-					blocked = combat != null and not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
+					blocked = combat != null and (not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
+						or _world_first(combat, _shot, at))
 					if not drawn_hit:
 						drawn_why = _drawn_detail(me, _shot, target)
 		Input.action_release(FcBindings.FIRE)
@@ -306,6 +328,16 @@ static func _clear(combat: GSCombatManager, sets: Array[GSHitboxSet], eye: Vecto
 	var to := torso(p)
 	var hit := combat.trace.ray(eye, (to - eye).normalized(), eye.distance_to(to) + 1.0, sets)
 	return hit.ok() and hit.hitbox != null and p.hitboxes != null and p.hitboxes.is_ancestor_of(hit.hitbox)
+
+
+## Whether [param shot]'s own ray meets the world short of [param at]: the scope's sway leaves a shot up to a few tenths
+## of a degree off the crosshair, and r8's tap 22 grazed a crate top 24 m out that the line to the torso cleared. Both
+## ends traced that crate, so it is the shooter's miss, not a lost shot.
+static func _world_first(combat: GSCombatManager, shot: GSShot, at: Vector3) -> bool:
+	var dir := shot.direction.normalized()
+	var along := (at - shot.origin).dot(dir)
+	var hit := combat.trace.ray(shot.origin, dir, along)
+	return hit.ok() and hit.blocked and hit.distance < along - BODY_RADIUS_M
 
 
 ## Whether one of [param shot]'s predicted impacts is on the drawn body standing at [param feet].
