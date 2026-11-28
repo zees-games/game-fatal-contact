@@ -90,7 +90,8 @@ func _run() -> void:
 	var setup := FileAccess.get_file_as_string("res://game/fc_presentation_setup.gd")
 	_check(setup.contains("GSSettingsDef.boolean(&\"predownload_maps\", false"), "predownload_maps is a boolean setting, default off")
 	var view := FileAccess.get_file_as_string("res://game/fc_client_view.gd")
-	_check(view.contains("predownload_wanted()") and view.contains("FcMaps.predownload("), "the client view runs the override")
+	var helper := FileAccess.get_file_as_string("res://game/fc_map_predownload.gd")
+	_check(view.contains("FcMapPredownload.wanted(") and helper.contains("FcMaps.predownload("), "the client view runs the override")
 
 	GSRegistry.unregister(GSMapLoader.CLOUD_SERVICE)
 	for id in IDS:
