@@ -45,7 +45,7 @@ static func server_map_keys(server: Object) -> PackedStringArray:
 # Temporarily left out while their packs ship pakfile-decoded textures (asset check 2026-11-07): dm-hot-cn-v1, dm-morpheus,
 # dm-industrial-gamma, gg-simpsons-x, gg-lego-arena, gg-krusty-krab, gg-canyon, gg-punishment, gg-woods and 21 surf maps; they come
 # back with their stripped versions. blackhawkdown and welcometomexicov6 are out too: prod only has a hollow 1.0.1. A pinned version
-# a CDN lacks is retried at its latest.json in solo (dev has 1.0.4 and no 1.0.3).
+# a CDN lacks is retried at its latest.json in solo (dev has 1.0.4 and no 1.0.3); solo now asks latest.json FIRST (mount_delivered), so a stale pin only matters offline.
 const STANDALONE_KEYS: PackedStringArray = [
 	"gamemann/aim-forts@1.0.5",
 	# cp-orange-x3: stripped pack (every texture/model mapped to CC0, check_packs clean) from fc-dm-maps v1.0.10: CC0 brick walls and concrete stairs (no stair-step brick), grey/orange floors (gs-map-convert 2442296); member of asset 116.
@@ -212,11 +212,16 @@ static func mount_delivered(
 
 		return GSResult.fail(GSError.CODE_STATE, "could not load the map %s: %s (not retried this session)" % [String(map.id), _dead_keys[key]])
 
-	var fetched: GSResult = await loader.ensure_content(map)
+	var fetched: GSResult = GSResult.failure(GSError.from_http(404))
 
-	if not fetched.ok and allow_latest and fetched.error != null and fetched.error.http_status == 404:
+	if allow_latest:
+		# Solo: the pin is only a fallback. A pack republished at a newer version (the lock moves, the pin does not)
+		# is fetched at its latest.json; the pin is used when latest is unknown or the same.
 		fetched = await _fetch_latest(map, loader)
 		key = str(map.meta.get("key", key))
+
+	if not fetched.ok:
+		fetched = await loader.ensure_content(map)
 
 	if not fetched.ok:
 		# Any failure, not only a 404: a browser reports a CORS-less 404 as status 0 ("Failed to fetch"),
