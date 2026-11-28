@@ -130,9 +130,12 @@ func _run() -> void:
 	var ready := game.setup(FcMap.dm_atrium())
 	_check(ready.ok, "a team game sets up", str(ready.error))
 	game.start(0)
-	# The charged throws hold the key for a second each, so the match clock runs past the warmup into a round's
-	# countdown: no freeze there, or the arsenal would be disabled mid-throw.
+	# The charged throws hold the key for a second each, so the match clock could run past the warmup into a round's
+	# countdown: no freeze there, or the arsenal would be disabled mid-throw. And a warmup longer than the whole run,
+	# because the round's start re-places everyone and re-arms them, and where that lands depends on how long each
+	# knife takes to settle: moving the thrower off the plinth put it inside the one-second hold, which then threw nothing.
 	game.match_node.rules.freeze_during_countdown = false
+	game.match_node.rules.warmup_sec = 600.0
 	var ids: Array = []
 	for i in 6:
 		var _added := game.add_player(10 + i, "P%d" % i)
@@ -146,8 +149,15 @@ func _run() -> void:
 	var events: Array = []
 	game.knives.changed.connect(func(id: int, _o: int, phase: int, _v: int, _a: Vector3, _m: Vector3) -> void: events.append([id, phase]))
 
-	var floor_y: float = game.player_for(thrower).controller.state.position.y
-	var here := Vector3(0.0, floor_y, 0.0)
+	# The yard's standing height, from whoever stands lowest: dm_atrium's two roof spawns (y 4.7) are as good as any to the
+	# spawn director, and the thrower drawing one put every throw 4.6 m over the yard it then fell into.
+	var floor_y: float = INF
+	for id in ids:
+		floor_y = minf(floor_y, game.player_for(int(id)).controller.state.position.y)
+	# Off-centre, on open floor east of the plinth: the map's origin is on top of that 1 m block, so a thrower placed
+	# there was lifted onto it and every throw aimed from the floor sailed over the enemy's head. x 5 clears the plinth
+	# (x -3..3) and the east wall (8.5); -z runs 14 m to the north wall, past the 6 m targets.
+	var here := Vector3(5.0, floor_y, 5.5)
 
 	await _miss_and_pickup(game, ids, thrower, here, floor_y)
 
@@ -337,7 +347,8 @@ func _charge_and_boomerang(game: FcGame, ids: Array, thrower: int, here: Vector3
 	_check(bare, "the thrower waits for the catch bare-handed, not on the pistol", "slot %d" % arsenal.current_slot())
 	# gs-weapon 43+: the turn is zero on the straight leg and only set while circling, so send a circling-leg turn.
 	var circling := Vector3(0.0, 4.0, 0.0)
-	var body := FcKnifeEvents.write_knife(int(boomerang["id"]), thrower, GSWeaponKnives.Phase.FLY, 0, here, Vector3(0.0, 0.0, -20.0), bool(boomerang["glide"]), circling)
+	# No throw is no knife id: the record's id is unsigned, so send none rather than a -1 the writer refuses.
+	var body := FcKnifeEvents.write_knife(maxi(int(boomerang["id"]), 0), thrower, GSWeaponKnives.Phase.FLY, 0, here, Vector3(0.0, 0.0, -20.0), bool(boomerang["glide"]), circling)
 	var reader := GSNetReader.new(body)
 	var _kind := FcKnifeEvents.read_more(reader)
 	var back := FcKnifeEvents.read_knife(reader)
