@@ -28,6 +28,8 @@ static var ask_map := ""
 static var ask_mode := ""
 ## The `--sim_sections` level a tool asks the server for ("" reads the command line): a bench's `--brain-us 1` sets "1", since the bots think in the server.
 static var ask_sections := ""
+## Server cvars (`name=value`) a tool asks the child for, as `--cvar` on the command line is (fc_sim_server refuses an unknown name).
+static var ask_cvars := PackedStringArray()
 ## Seconds a suite holds the joined client before it builds: the window a slow machine's 30 s load is, in which the server already sends.
 static var hold_joined_sec := 0.0
 
@@ -204,6 +206,8 @@ func _forward_flags(args: PackedStringArray) -> PackedStringArray:
 	for k in user.size() - 1:
 		if user[k] == "--cvar":
 			args.append_array(["--cvar", user[k + 1]])
+	for pair in ask_cvars:
+		args.append_array(["--cvar", pair])
 	return args
 
 
