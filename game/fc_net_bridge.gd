@@ -625,8 +625,10 @@ func _note_overflow_fires(peer_id: int, buffer: GSNetInput.Buffer, before: Array
 		var command := dropped[tick] as FcNetCommand
 		if not command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 			continue
-		if bool(seen.get(tick - 1, false)) or bool(seen.get(tick + 1, false)):
-			# Held across: the tick before took the edge, or the kept tick after takes it on time.
+		# Held across: the tick before took the edge, or the kept tick after takes it on time. A tick after that was
+		# dropped too takes nothing: a tap held three ticks that all overflowed was skipped as "the next takes it" on
+		# every one of them, and the server never fired it (taps_queued 183, server nothing, on a server at 7% speed).
+		if bool(seen.get(tick - 1, false)) or (tick + 1 >= kept_from and bool(seen.get(tick + 1, false))):
 			continue
 		var already := false
 		for entry: Array in queue:
