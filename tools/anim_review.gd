@@ -257,7 +257,7 @@ func _sample(time: float) -> Dictionary:
 
 
 ## Where the muzzle (the flash and tracer origin) sits against the weapon's drawn meshes, in camera space (forward is -z):
-## muzzle_ahead is its distance past the front-most mesh point (negative = inside the gun), muzzle_off how far it is
+## muzzle_ahead is its distance past the front-most mesh point down the barrel (negative = inside the gun), muzzle_off how far it is
 ## outside the meshes' outline across the view.
 func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out: Dictionary) -> void:
 	var lo := Vector3.INF
@@ -276,7 +276,20 @@ func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out
 		return
 	var m := to_cam * muzzle_world
 	out["muzzle"] = _v(m)
-	out["muzzle_ahead"] = snappedf(lo.z - m.z, 0.0001)
+	# Ahead is measured down the gun's own barrel (its -Z), in metres: in camera space a recoil kick swings the bounds' empty
+	# lower-front corner (in front of the trigger guard) past the muzzle, which read as "muzzle inside the gun" on a big drawn gun.
+	var to_gun := weapon.global_transform.affine_inverse()
+	var front := INF
+	for part in weapon.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if not mesh.is_visible_in_tree() or mesh.mesh == null:
+			continue
+		var box := mesh.mesh.get_aabb()
+		var into := to_gun * mesh.global_transform
+		for c in 8:
+			front = minf(front, (into * box.get_endpoint(c)).z)
+	var stretch := weapon.global_transform.basis.z.length()
+	out["muzzle_ahead"] = snappedf((front - (to_gun * muzzle_world).z) * stretch, 0.0001)
 	out["muzzle_off"] = snappedf(Vector2(maxf(maxf(lo.x - m.x, m.x - hi.x), 0.0), maxf(maxf(lo.y - m.y, m.y - hi.y), 0.0)).length(), 0.0001)
 
 

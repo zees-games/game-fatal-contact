@@ -12,8 +12,8 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
 	&"marksman": &"sniper", &"fists": &"fists"}
-## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view.
-const HANDS_MIN_DISTANCE := 0.3
+## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view. Below the art's hold (about 0.33 m for a sidearm, 0.45 for a long gun, life size), so the hands stay life size against every gun.
+const HANDS_MIN_DISTANCE := 0.2
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
