@@ -46,6 +46,11 @@ func _run() -> void:
 			print("  skip  %s is not linked (fc-surf-dm-maps)" % c[0])
 			get_tree().quit(0)
 			return
+		var map = FcMap.imported(c[0])
+		if FcBspMap.world_prefix(String(c[0]), map.manifest_path.get_base_dir()).is_empty():
+			print("  skip  %s has no gs-map world here (worlds/*.bin come from the CDN: tools/fetch_worlds.sh)" % c[0])
+			get_tree().quit(0)
+			return
 	for c: Array in CASES:
 		await _case(c[0], int(c[1]), str(c[2]), str(c[3]), str(c[4]))
 	var ok := _failed == 0 and _checks == EXPECTED_CHECKS
