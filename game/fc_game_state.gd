@@ -353,7 +353,7 @@ var jail_view: Node3D = null
 
 ## The server owner's jail rules (`fc_jail*`), applied to the map's jail when a map loads and
 ## when one changes: whether it is on, seconds the gate stays open and seconds it then stays shut.
-var jail_rules := {"enabled": true, "open": 10.0, "cooldown": 20.0}
+var jail_rules := {"enabled": false, "open": 10.0, "cooldown": 20.0}
 
 ## What the packs were last placed with, so a rule change that is not about them does not put
 ## every pack back (which would restart its respawn timer). See [method apply_drop_rules].
