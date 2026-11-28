@@ -188,6 +188,8 @@ func _taps(g: Object) -> void:
 		var cam_deg := 0.0
 		var eye_gap := 0.0
 		var drawn_hit := false
+		var drawn_why := ""
+		var blocked := false
 		Input.action_press(FcBindings.FIRE)
 		for _f in 3:
 			await get_tree().process_frame
@@ -203,6 +205,12 @@ func _taps(g: Object) -> void:
 					at = torso(target)
 					feet = target.global_position
 					drawn_hit = _drawn_on(me, _shot, target)
+					# The line is judged again as the shot leaves: a bot that stepped behind a corner or into the
+					# shooter while tracked is the shooter's miss on both ends, not a lost shot.
+					var combat: GSCombatManager = g.get("combat")
+					blocked = combat != null and not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
+					if not drawn_hit:
+						drawn_why = _drawn_detail(me, _shot, target)
 		Input.action_release(FcBindings.FIRE)
 		# The window is CONFIRM_SEC of game time from the shot's own tick, not wall time: a slow box runs the
 		# sim slower than the clock, and a wall window credited the previous tap's late HIT to the next tap.
@@ -217,7 +225,7 @@ func _taps(g: Object) -> void:
 		taps += 1
 		var miss_m := _ray_gap(_shot.origin, _shot.direction, at)
 		var said_hit := _sparked_on(_shot, feet) or drawn_hit
-		var is_aimed := miss_m <= AIMED_M
+		var is_aimed := miss_m <= AIMED_M and not blocked
 		predicted += int(said_hit)
 		predicted_confirmed += int(said_hit and waited)
 		aimed += int(is_aimed)
@@ -226,6 +234,10 @@ func _taps(g: Object) -> void:
 		rows.append("    tap %2d %-9s %5.1f m  bot %d drawn %.1f m/s  ray %.3f m off the torso  crosshair %.3f deg %.2f m off the shot  client %-4s server %s  tick %d feet %s dir %s" % [
 			taps, def.id, range_m, victim, speed, miss_m, cam_deg, eye_gap, "HIT" if said_hit else "miss", "HIT" if waited else ("other-tap" if other else "nothing"),
 			_shot.tick, feet.snappedf(0.001), _shot.direction.normalized().snappedf(0.00001)])
+		if blocked:
+			rows[-1] += "  (line to the torso blocked as it left)"
+		if drawn_why != "" and (is_aimed or waited):
+			rows[-1] += "  (drawn: %s)" % drawn_why
 		if other:
 			rows[-1] += "  (server named tick %s)" % str((_hit_ticks.get(victim, []) as Array).slice(hits_before))
 		print(rows.back())
@@ -258,19 +270,21 @@ func _pick(g: Object, me: FcPlayer) -> FcPlayer:
 		if p == me or not p.is_alive() or p.protected_view:
 			continue
 		var d := eye.distance_to(torso(p))
-		if d < NEAR_M or d > FAR_M:
-			continue
-		# Clear only when the first thing on the line, world or body, is this bot's own hitboxes:
-		# a wall or another bot in front is the shooter's miss, not a lost shot.
-		var to := torso(p)
-		var hit := combat.trace.ray(eye, (to - eye).normalized(), d + 1.0, sets)
-		if not hit.ok() or hit.hitbox == null or p.hitboxes == null or not p.hitboxes.is_ancestor_of(hit.hitbox):
+		if d < NEAR_M or d > FAR_M or not _clear(combat, sets, eye, p):
 			continue
 		var score := absf(d - 0.5 * (NEAR_M + FAR_M))
 		if score < best_d:
 			best_d = score
 			best = p
 	return best
+
+
+## Whether the first thing on the line from [param eye] to [param p]'s drawn torso, world or body, is that bot's own
+## hitboxes: a wall or another bot in front is the shooter's miss, not a lost shot.
+static func _clear(combat: GSCombatManager, sets: Array[GSHitboxSet], eye: Vector3, p: FcPlayer) -> bool:
+	var to := torso(p)
+	var hit := combat.trace.ray(eye, (to - eye).normalized(), eye.distance_to(to) + 1.0, sets)
+	return hit.ok() and hit.hitbox != null and p.hitboxes != null and p.hitboxes.is_ancestor_of(hit.hitbox)
 
 
 ## Whether one of [param shot]'s predicted impacts is on the drawn body standing at [param feet].
@@ -300,6 +314,27 @@ static func _drawn_on(me: FcPlayer, shot: GSShot, target: FcPlayer) -> bool:
 		found = fx.get_world_3d().direct_space_state.intersect_ray(query)
 	var node := found.get("collider") as Node
 	return node != null and (node == target or target.is_ancestor_of(node))
+
+
+## What the drawn picture met instead of [param target], for a tap the client drew missing: the shot effect's ray,
+## the target's own hit zones on the same line, and where those zones stand.
+static func _drawn_detail(me: FcPlayer, shot: GSShot, target: FcPlayer) -> String:
+	if not is_instance_valid(target) or me.weapons == null or not me.weapons.has_method(&"shot_fx"):
+		return "no shot effects"
+	var fx: AwShotFx = me.weapons.call(&"shot_fx")
+	if fx == null or fx.get_world_3d() == null:
+		return "no shot effects"
+	var dir := shot.direction.normalized()
+	var found: Dictionary = fx.call(&"trace_ray", shot.origin, dir, 400.0) if fx.has_method(&"trace_ray") else {}
+	var node := found.get("collider") as Node
+	var met := "nothing" if node == null else "%s %s at %s" % [node.get_class(), node.name, str((found.get("position", Vector3.ZERO) as Vector3).snappedf(0.001))]
+	var zones := "no zones"
+	if target.hitboxes != null:
+		var on := target.hitboxes.intersect_ray(shot.origin, dir, 400.0)
+		zones = "zones %s%s" % ["enabled" if target.hitboxes.enabled else "DISABLED", (" hit %s" % str(on.point.snappedf(0.001))) if on.ok() else " missed"]
+		for box in target.hitboxes.hitboxes():
+			zones += " %s@%s" % [box.name, str(box.global_position.snappedf(0.01))]
+	return "met %s; %s; invulnerable_view %s" % [met, zones, str(target.invulnerable_view)]
 
 
 ## What a tap needs of [param shot], taken when it is drawn.

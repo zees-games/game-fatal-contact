@@ -193,6 +193,10 @@ func _judge_shot_bodies() -> void:
 	if not _shot_body_trace.is_valid():
 		_shot_body_trace = shot_body_trace
 	shot_fx.set(&"body_trace", _shot_body_trace)
+	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
+	# mirror on another layer drew a miss on a body the server hit.
+	if _roof_mask != 0:
+		shot_fx.set(&"collision_mask", _roof_mask)
 
 
 func _process(delta: float) -> void:
