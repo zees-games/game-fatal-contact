@@ -42,7 +42,6 @@ The goals below are defaults. Set `fc_scorelimit` and `fc_timelimit` to change t
 | King of the Hill | Hold the one point in the middle | 90 seconds of holding |
 | Capture the Flag | Take their flag to yours | 3 captures |
 | Gun Game | Every kill gives you a different gun | first through the list |
-| Only Snipers | A random sniper on every spawn | 25 kills |
 
 A match starts in warmup, counts down, then goes live. Nobody spawns until it is live (about 13 seconds on the default rules), so an empty room at the start is normal.
 
@@ -117,7 +116,7 @@ Settings are cvars. Set them in the server config, on the command line, or live 
 
 | Cvar | Default | What it does |
 | --- | --- | --- |
-| `fc_mode` | `free_for_all` | `free_for_all`, `team_deathmatch`, `siege`, `king_of_the_hill`, `capture_the_flag`, `gun_game`, `only_snipers` |
+| `fc_mode` | `free_for_all` | `free_for_all`, `team_deathmatch`, `siege`, `king_of_the_hill`, `capture_the_flag`, `gun_game` (the old `snipers` id now means `free_for_all`; snipers only is `mp_loadout_allow "primary=tag:scoped"`) |
 | `fc_scorelimit` | mode's own | Kills to win (a side's, in team modes); 0 is the mode's own; gun game ends at its last gun |
 | `fc_timelimit` | mode's own | Seconds a match lasts; 0 is the mode's own |
 | `fc_warmup` | mode's own | Seconds of warmup; -1 is the mode's own |

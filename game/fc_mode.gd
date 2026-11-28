@@ -89,8 +89,8 @@ extends Resource
 ## that tag (`tag:scoped` is every scoped gun). Empty is the usual loadouts.
 ##
 ## [b]Data, so an owner's "pistols only" is a copy of a file, not a request for code.[/b]
-## Only Snipers is `["tag:scoped"]` with [member pool_random]; a revolvers-only server is
-## `["revolver"]`.
+## A revolvers-only mode would be `["revolver"]`; snipers only is the loadout rule
+## `mp_loadout_allow primary=tag:scoped`, not a mode.
 @export var weapon_pool: PackedStringArray = PackedStringArray()
 
 ## One weapon from the pool at random on every spawn, rather than all of them.
@@ -150,18 +150,6 @@ static func gun_game_mode() -> Resource:
 	])
 	mode.rules.score_limit = mode.gun_game.size()
 	mode.rules.display_name = "Gun Game"
-	return mode
-
-
-## Only snipers: a random scoped rifle on every spawn, and the knife.
-static func only_snipers(limit: int = 25) -> Resource:
-	var mode := free_for_all(limit)
-	mode.id = &"snipers"
-	mode.display_name = "Only Snipers"
-	mode.description = "A random sniper on every spawn. First to %d." % limit
-	mode.weapon_pool = PackedStringArray(["tag:scoped"])
-	mode.pool_random = true
-	mode.rules.display_name = "Only Snipers"
 	return mode
 
 

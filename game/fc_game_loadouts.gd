@@ -95,7 +95,7 @@ func _fit_bot_attachments(player: FcPlayer, kit: FcBotLoadouts.Kit) -> void:
 			GSLog.debug(CHANNEL, "a bot attachment did not fit", {"kit": String(kit.id), "weapon": String(held.def.id), "error": str(res.error)})
 
 ## Why the B menu has nothing to choose right now, or "": a mode that decides what everybody
-## carries (gun game, Only Snipers) makes a loadout pointless, and the menu says so rather than
+## carries (gun game) makes a loadout pointless, and the menu says so rather than
 ## saving a choice the next spawn throws away.
 func loadout_closed_reason() -> String:
 	if mode != null and mode.arms_players():

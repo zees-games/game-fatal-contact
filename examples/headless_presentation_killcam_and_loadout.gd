@@ -128,7 +128,7 @@ func _check_loadout_rules(client: FcClient, me, game: FcGame) -> void:
 	var _open: Variant = game.loadout_command.call(&"apply_strings", true, "", "")
 
 	var was_mode := game.mode
-	game.mode = FcMode.only_snipers()
+	game.mode = FcMode.gun_game_mode()
 	var closed: Dictionary = await client.loadout_offer()
 	_check(closed["choose"] == false and str(closed["note"]).contains("hands out the weapons"),
 		"a mode that hands out the weapons says so, and lets nothing be picked", str(closed.get("note", "")))
