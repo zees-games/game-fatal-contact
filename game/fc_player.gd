@@ -1,6 +1,67 @@
 @tool
 extends "fc_player_render_state.gd"
 
+## Remote bodies whose rest of [method present] waits for [method close_render_batch], written by index and kept sized.
+static var _q_rest: Array[Node3D] = []
+static var _q_rest_drawn: Array[GSFpsState] = []
+static var _q_rest_delta := PackedFloat64Array()
+static var _q_rest_n := 0
+
+
+## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim): each remote body's
+## present queues its gun, tag and the rest of its present for [method close_render_batch]. Without the gs-sim
+## module every stage stays in script.
+static func open_render_batch() -> void:
+	var r := _render_native() if native_r_held or native_r_tag or native_r_anim else null
+	_batch_held = native_r_held and r != null
+	_batch_tag = native_r_tag and r != null
+	_batch_anim = native_r_anim and r != null
+	_render_open = _batch_held or _batch_tag or _batch_anim
+
+
+## Runs the stages queued since [method open_render_batch]: every gun in one gate call, every tag in one placement,
+## then each body's anim gate (its figure numbers in one call) and the rest of its present, in the order presented.
+static func close_render_batch() -> void:
+	if not _render_open:
+		return
+	_render_open = false
+	var n := _q_rest_n
+	_q_rest_n = 0
+	if _batch_held:
+		_apply_queued_held()
+	if _batch_tag:
+		_place_queued_tags()
+	_anim_queueing = _batch_anim
+	for i in n:
+		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(body):
+			body._present_anim_gate(_q_rest_delta[i], _q_rest_drawn[i])
+	_anim_queueing = false
+	if _batch_anim:
+		_apply_queued_anim()
+	for i in n:
+		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(body):
+			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
+		_q_rest[i] = null
+		_q_rest_drawn[i] = null
+	_batch_held = false
+	_batch_tag = false
+	_batch_anim = false
+
+
+func _defer_rest(delta: float, drawn: GSFpsState) -> void:
+	var i := _q_rest_n
+	_q_rest_n += 1
+	if _q_rest.size() < _q_rest_n:
+		_q_rest.resize(_q_rest_n)
+		_q_rest_drawn.resize(_q_rest_n)
+		_q_rest_delta.resize(_q_rest_n)
+	_q_rest[i] = self
+	_q_rest_drawn[i] = drawn
+	_q_rest_delta[i] = delta
+
+
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
 ##
 ## [b]Nothing in this family rendered between ticks until it was measured.[/b]
@@ -99,11 +160,20 @@ func present(delta: float) -> void:
 		t = FcFrameProbe.lap(&"r_held", t)
 		_present_health_tag(delta)
 		FcFrameProbe.lap(&"r_tag", t)
+		if _render_open:
+			_defer_rest(delta, drawn)
+			return
 
 	_present_rest(delta, drawn)
 
 
-func _present_rest(delta: float, drawn) -> void:
+func _present_rest(delta: float, drawn: GSFpsState) -> void:
+	_present_anim_gate(delta, drawn)
+	_present_tail(delta, drawn)
+
+
+## The figure's half of [method _present_rest]: the anim gate, then [method _animate_figure].
+func _present_anim_gate(delta: float, drawn: GSFpsState) -> void:
 	var t := FcFrameProbe.lap_start()
 	var gate := _anim_min_dt
 	if camera == null and gate > 0.0 and still_anim_hz > 0.0 and _still(drawn, delta):
@@ -127,7 +197,12 @@ func _present_rest(delta: float, drawn) -> void:
 		_anim_owed = 0.0
 		_anim_phase = -1.0
 		_anim_frames = -1
-	t = FcFrameProbe.lap(&"r_anim", t)
+	FcFrameProbe.lap(&"r_anim", t)
+
+
+## What [method _present_rest] does after the figure: beacon, bubble, mend.
+func _present_tail(delta: float, drawn: GSFpsState) -> void:
+	var t := FcFrameProbe.lap_start()
 	_present_beacon(delta, drawn.position)
 	t = FcFrameProbe.lap(&"r_beacon", t)
 	_present_bubble(drawn.position)

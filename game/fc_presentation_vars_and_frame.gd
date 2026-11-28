@@ -277,6 +277,30 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.gather_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.gather_native else 0)
 	)
+	local.add_var(&"cl_native_r_held", "1 runs every remote player's held-gun retell gate and shot count in one gs-sim call per frame (when the library has remote_render); 0 runs each in script. Same guns either way.",
+		func() -> Variant: return 1 if FcPlayer.native_r_held else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_r_held = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_r_held else 0)
+	)
+	local.add_var(&"cl_native_r_tag", "1 places every remote player's name tag in one gs-sim call per frame (when the library has remote_render); 0 places each in script. Same tags either way.",
+		func() -> Variant: return 1 if FcPlayer.native_r_tag else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_r_tag = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_r_tag else 0)
+	)
+	local.add_var(&"cl_native_r_anim", "1 computes every remote player's figure motion numbers in one gs-sim call per frame (when the library has remote_render); 0 computes each in script. Same figures either way.",
+		func() -> Variant: return 1 if FcPlayer.native_r_anim else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_r_anim = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_r_anim else 0)
+	)
+	local.add_var(&"cl_native_r_parity", "1 also works out the script's answer for each native render stage (cl_native_r_held/tag/anim) and counts mismatches; test only, costs both paths.",
+		func() -> Variant: return 1 if FcPlayer.render_parity else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.render_parity = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.render_parity else 0)
+	)
 	local.add_var(&"cl_remote_lod_frustum", "1 judges a remote player out of sight by the camera's real view frustum, 0 by a wide cone round the view axis.",
 		func() -> Variant: return 1 if FcPlayer.lod_frustum else 0,
 		func(v: Variant) -> Variant:
