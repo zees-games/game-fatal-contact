@@ -664,8 +664,8 @@ func _test_jail() -> void:
 
 	jail.enabled = false
 	var fall_pit: Dictionary = _game.map.pit_at(fall_box.get_center(), _game.current_tick())
-	_check(fall_pit == _game.map.pits[falls[0]] and _game.map.pit_at(button.get_center(), 0) == _game.map.pits[jail.button_index],
-		"with fc_jail off every volume does what the map shipped")
+	_check(fall_pit.is_empty() and _game.map.pit_at(button.get_center(), 0).is_empty(),
+		"with fc_jail off the fall, the button and the exits send nobody (a fall is a plain respawn)")
 	jail.enabled = true
 
 	var wire := FcEvents.read_jail(GSNetReader.new(FcEvents.write_jail(true, 640, 1280, 4321)))
