@@ -52,7 +52,7 @@ static func describe(bridge: Object) -> Dictionary:
 
 ## The newest line starting with [param prefix] the hosted server wrote to its log ("" without one).
 static func last_server_line(prefix: String = SERVER_LINE) -> String:
-	var text := FileAccess.get_file_as_string(FcSimHost.SERVER_LOG)
+	var text := FileAccess.get_file_as_string(FcSimHost.server_log)
 	var cut := text.rfind("\n" + prefix)
 	if cut < 0:
 		return ""
