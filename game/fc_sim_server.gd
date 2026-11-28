@@ -272,7 +272,7 @@ func _process(delta: float) -> void:
 	_joined = _joined or _alone_sec == 0.0
 	if _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):
 		FcNativePhases.print_calls_once()
-		get_tree().quit(0)
+		get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
 
 
 # Only on a slow frame (--slow-tick-ms), at most _slow_left times: kept out of _process's every-frame path.
@@ -430,7 +430,7 @@ func _tell_player(held: float, rate: int) -> void:
 static func behind_notice(held: float, rate: int) -> String:
 	if rate <= 0 or held >= rate * BEHIND_SHARE:
 		return ""
-	return "The server cannot keep up: the game runs at %d%% speed. Fewer bots or a lower fc_solo_tick_tiers helps." % roundi(held * 100.0 / rate)
+	return FcConfig.BEHIND_PREFIX + ": the game runs at %d%% speed. Fewer bots or a lower fc_solo_tick_tiers helps." % roundi(held * 100.0 / rate)
 
 
 ## Whether a behind line is due at [param now_ms] when the last was said at [param last_ms] (-1: not while behind).
@@ -456,11 +456,8 @@ static func sections_line(sections: Dictionary, ticks: int) -> String:
 	return "SIM_HOST_SECTIONS ms/tick | " + ", ".join(parts)
 
 
-## What `srv_net` holds, as parts that do add up. gs-net's server tick runs every entity's `_net_simulate`, and the
-## first player's runs the whole game, so `srv_net` wraps `srv_bots` and `srv_game` (siblings, not nested in each
-## other), the kill view, the toy pulls and each player's own `srv_netpull`, then gs-net's input, check and send
-## (send includes the history record). `rest` is what none of them owns: the registry walk, every behaviour's
-## `_net_simulate` call around those spans, and the probes' own bookkeeping.
+## What `srv_net` holds, as parts that add up: `srv_bots`, `srv_game`, the kill view, the toy pulls and each `srv_netpull`, then gs-net's
+## input, check and send; `rest` is what none of them owns. Shaped
 ## `SIM_HOST_NET_SPLIT ms/tick | srv_net 19.01 = srv_game 11.58 + srv_bots 4.97 + ... + rest 0.35`.
 static func net_split_line(sections: Dictionary, ticks: int, input_ms: float, check_ms: float, send_ms: float) -> String:
 	var ms := func(key: StringName) -> float:

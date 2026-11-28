@@ -11,6 +11,8 @@ const FcAttach := preload("../game/fc_attach.gd")
 const BODY_LAYER := 1 << 18
 const ARMS_LAYER := 1 << 17
 const VIEW_LAYER := 1 << 19
+## The canvas layer bit the scope overlay is drawn on in the first-person frames (see _hide_ui).
+const SCOPE_CANVAS := 1 << 19
 const ARM_BONES: PackedStringArray = ["UpperArm.R", "LowerArm.R", "Middle1.R", "UpperArm.L", "LowerArm.L", "Middle1.L"]
 ## Failure limits (pop_m 0.06 per 30 fps frame is 1.8 m/s of a part: a quick draw, aim-out or mag grab moves a hand 1.2-1.5 m/s and sat on the old 0.04 limit; a real pop is 0.1-0.3 m in a frame). Distances in metres, angles in degrees; steps and frame counts are per frame at 30 fps and _limit scales them.
 const LIMITS := {"detach_m": 0.06, "intersect_m": 0.03, "near_cut_m": 0.005, "pop_m": 0.06, "pop_deg": 25.0,
@@ -66,6 +68,21 @@ func _build_lab() -> void:
 	var presentation = client.get("presentation")
 	if presentation != null and presentation.settings != null:
 		var _off: Variant = presentation.settings.set_value(GSOwnBodySetting.KEY, false)
+
+
+## The lab's UI off as the weapon lab has it, but for the HUD's scope overlay: through a scope the lens is the sight picture
+## a player aims with, so an ADS clip without it shows only the outside of the scope tube. Only the overlay (and the HUD
+## control it sits under, which draws nothing itself) is on SCOPE_CANVAS, the one canvas layer the window draws.
+func _hide_ui() -> void:
+	super._hide_ui()
+	var hud := client.get_node_or_null("Hud") as CanvasItem
+	var scope := hud.get(&"scope") as CanvasItem if hud != null else null
+	if scope == null:
+		return
+	hud.visible = true
+	hud.visibility_layer = SCOPE_CANVAS
+	scope.visibility_layer = SCOPE_CANVAS
+	root.canvas_cull_mask = SCOPE_CANVAS
 
 
 ## A limit at the run's fps (see PER_STEP and PER_COUNT).

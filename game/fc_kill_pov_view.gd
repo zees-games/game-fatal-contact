@@ -9,6 +9,7 @@ const FcKillPovRecoil := preload("fc_kill_pov_recoil.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
+const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const AMMO_FONT := 22
 ## Metres per second the lens may slide out of a wall.
 const EASE_SPEED := 6.0
@@ -93,7 +94,11 @@ func present(view: Dictionary) -> void:
 func _clear_lens(cam: Camera3D) -> void:
 	if world_mask == 0 or not cam.is_inside_tree():
 		return
-	var want := KillPov.clear_eye(cam.get_world_3d().direct_space_state, cam.global_position, -cam.global_basis.z, world_mask)
+	# The space is looked up once per replay camera, not a frame.
+	if cam != _space_cam or _space == null:
+		_space_cam = cam
+		_space = cam.get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup once per replay camera
+	var want := KillPov.clear_eye(_space, cam.global_position, -cam.global_basis.z, world_mask)
 	var step := want - cam.global_position
 	# Out of a solid at once, back toward the recorded eye gradually.
 	_push = step if step.length() >= _push.length() else _push.move_toward(step, EASE_SPEED * get_process_delta_time())
@@ -140,6 +145,8 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	label = _spare_label if _live(_spare_label) else _new_label()
 	_spare_label = null
 	label.text = ""
+	_label_for = null
+	_space_cam = null
 	label.visible = true
 	# A frame or so on, not this one: the next kill finds it built.
 	get_tree().create_timer(0.5).timeout.connect(_prepare_spare)
@@ -181,7 +188,7 @@ func _park_rig(rig: AwViewModel) -> void:
 			rig.get_parent().remove_child(rig)
 		add_child(rig, true)
 	_rigs.append(rig)
-	while _rigs.size() > RIGS:
+	while _rigs.size() > rig_cap():
 		var old: AwViewModel = _rigs.pop_front()
 		if _live(old):
 			old.queue_free()
@@ -222,6 +229,8 @@ func _new_hands() -> AwViewModel:
 	var model := AwViewModel.new()
 	model.show_arms = not _shares_arms(model)
 	model.hands_depth_comp = FcViewArms.hold_depth_comp
+	# cl_equip_reuse: a parked rig keeps one put-away build; the rest go to the shared store, not one cache of six per rig (ten rigs).
+	model.equip_cache_limit = preload("fc_hitch_cvars.gd").killview_rig_keeps()
 	return model
 
 
@@ -351,7 +360,7 @@ func warm(weapons: Array) -> Array:
 				rig = parked
 				break
 		if rig == null:
-			if _rigs.size() >= RIGS:
+			if _rigs.size() >= rig_cap():
 				break
 			rig = _new_hands()
 			add_child(rig)
@@ -397,6 +406,45 @@ func warm_meshes(ids: Array, from: int, until_msec: int) -> int:
 		_warm_rig.queue_free()
 		_warm_rig = null
 	return next
+
+
+## View models kept parked: [constant RIGS], or one per weapon up to FcHitchCvars.KILLVIEW_RIGS with cl_killview_cache.
+static func rig_cap() -> int:
+	return FcHitchCvars.KILLVIEW_RIGS if FcHitchCvars.killview_cache else RIGS
+
+
+## Mid-replay, the killer changed gun: the parked view model already holding [param id] takes the place of the
+## one showing, which parks. False when none holds it (the caller equips).
+func _swap_rig(id: StringName) -> bool:
+	if not FcHitchCvars.killview_cache:
+		return false
+	var pick := -1
+	for i in _rigs.size():
+		if _live(_rigs[i]) and _rigs[i].equipped() == id:
+			pick = i
+			break
+	if pick < 0:
+		return false
+	var cam := hands.get_parent()
+	var rig := _rigs[pick]
+	_rigs.remove_at(pick)
+	if hands.has_signal(&"hands_reached") and hands.hands_reached.is_connected(_on_hands):
+		hands.hands_reached.disconnect(_on_hands)
+	_park_rig(hands)
+	hands = rig
+	hands.process_mode = Node.PROCESS_MODE_INHERIT
+	hands.visible = true
+	hands.name = "KillerHands"
+	if feel_rules != null:
+		hands.feel_rules = feel_rules
+	hands.ads_rules = ads_rules
+	if hands.get_parent() != null:
+		hands.get_parent().remove_child(hands)
+	cam.add_child(hands)
+	_grip = null
+	if arms != null and hands.has_signal(&"hands_reached"):
+		hands.hands_reached.connect(_on_hands)
+	return true
 
 
 func _holds(weapon: Variant) -> bool:
@@ -463,14 +511,14 @@ func warm_killers() -> bool:
 	_prune_arms()
 	if _parked_arms.size() >= RIGS:
 		return true
-	var parked_keys: Dictionary = {}
-	for entry: Array in _parked_arms:
+	var parked_keys: Dictionary = {}  # perf-lint: allow untyped_array load-cover warm-up; keys are the parked entries' look keys
+	for entry: Array in _parked_arms:  # perf-lint: allow untyped_array load-cover warm-up; a parked entry is a mixed record
 		parked_keys[entry[0]] = true
 	for person: Variant in rules.call(&"players"):
 		var id := int((person as Object).get(&"player_id")) if person is Object else 0
 		if id == 0:
 			continue
-		var who: Array = look_for(rules, id)
+		var who: Array = look_for(rules, id)  # perf-lint: allow untyped_array load-cover warm-up; look_for returns a plain Array
 		var key: String = who[0]
 		if parked_keys.has(key):
 			continue
@@ -544,8 +592,11 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		var art: Variant = AwWeaponArtTable.table().get(id)
 		if art is AwWeaponVisual:
 			var began := Time.get_ticks_usec()
-			var _drawn := hands.equip(art as AwWeaponVisual)
-			FcFrameProbe.add(&"killview_equip", began)
+			if _swap_rig(id):
+				FcFrameProbe.add(&"killview_swap", began)
+			else:
+				var _drawn := hands.equip(art as AwWeaponVisual)
+				FcFrameProbe.add(&"killview_equip", began)
 	hands.aim(aux[1] > 0.5)
 	var flags := int(aux[10])
 	var look := cam.global_basis.get_euler()
@@ -572,7 +623,26 @@ func _hud(aux: PackedFloat32Array, fov: float) -> void:
 	if _hits >= 0.0 and aux[7] != _hits:
 		crosshair.flash_hit()
 	_hits = aux[7]
-	label.text = "%d / %d" % [int(aux[4]), int(aux[5])] if aux[4] > 0.0 or aux[5] > 0.0 else ""
+	# The ammunition text is built only when a count changes, not a string a frame.
+	var mag := int(aux[4])
+	var reserve := int(aux[5])
+	var any := aux[4] > 0.0 or aux[5] > 0.0
+	if label != _label_for or mag != _label_mag or reserve != _label_reserve or any != _label_any:
+		_label_for = label
+		_label_mag = mag
+		_label_reserve = reserve
+		_label_any = any
+		label.text = "%d / %d" % [mag, reserve] if any else ""  # perf-lint: allow all only when a count changes
+
+
+## What [method _hud] last wrote, and into which label (a parked label comes back with its old text).
+var _label_for: Label = null
+var _label_mag := 0
+var _label_reserve := 0
+var _label_any := false
+## The replay camera's physics space ([method _clear_lens]).
+var _space_cam: Camera3D = null
+var _space: PhysicsDirectSpaceState3D = null
 
 
 ## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.

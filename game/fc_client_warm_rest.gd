@@ -116,7 +116,7 @@ func _build_platform() -> void:
 	# here (the match's ticks and the view) is 56-100 ms on staging02: at gs-core's 40 nothing is
 	# left, every round is 4 items over 2 frames, and the warm-up took 9-11 s of the cover.
 	if &"warm_budget_msec" in gate:
-		gate.set(&"warm_budget_msec", maxf(float(gate.get(&"warm_budget_msec")), GATE_WARM_BUDGET_MSEC))
+		gate.set(&"warm_budget_msec", FcFrameProbe.warm_frame_ms(maxf(float(gate.get(&"warm_budget_msec")), GATE_WARM_BUDGET_MSEC)))
 	link = platform.link as Node
 	gate.ready_to_show.connect(func() -> void: ready_to_show.emit())
 	gate.hold(&"map", "Loading the map")
@@ -142,3 +142,47 @@ func _widen_cover_slice() -> void:
 	var slice := NATIVE_COVER_SLICE_MSEC if asked.is_empty() else int(asked)
 	if slice >= 0:
 		gate.set(&"cover_slice_msec", slice)
+
+
+## Offline this game is the authority, so the confirmations come off it directly; the same
+## handlers a server's HIT, AWARD and KILL reach.
+## The feed is the HUD's own `player_killed` connection, so this one leaves the feed alone.
+func _connect_offline_confirmations() -> void:
+	game.hit_confirmed.connect(
+		func(attacker: int, victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool) -> void:
+			if player != null and attacker == player.player_id:
+				_on_hit({
+					"victim_id": victim, "amount": amount, "point": point,
+					"headshot": headshot, "lethal": lethal,
+				})
+	)
+	game.stomped.connect(
+		func(_a: int, _v: int, _s: float, point: Vector3, sound: StringName, effect: StringName) -> void:
+			_on_stomp({"point": point, "sound": String(sound), "effect": String(effect)})
+	)
+	game.grenade_effect.connect(_on_grenade_fx)
+	if game.match_node != null:
+		game.match_node.state_changed.connect(
+			func(_from: GSMatch.State, to: GSMatch.State) -> void:
+				if presentation != null:
+					presentation.on_match_phase(to == GSMatch.State.LIVE, to == GSMatch.State.MATCH_END)
+		)
+	game.medals_awarded.connect(
+		func(killer: int, victim: int, medals: Array, points: int, streak: int) -> void:
+			_on_award({
+				"killer_id": killer, "victim_id": victim, "medals": medals,
+				"points": points, "streak": streak,
+			})
+	)
+	game.player_killed.connect(func(entry: GSKillFeed.Entry) -> void:
+		if hud != null:
+			hud.note_kill(
+				{
+					"killer_id": int(entry.killer_key) if entry.killer_key.is_valid_int() else 0,
+					"victim_id": int(entry.victim_key) if entry.victim_key.is_valid_int() else 0,
+					"weapon": FcHud.cause_label(entry.cause),
+				},
+				player.player_id if player != null else 0,
+				entry.killer_name
+			)
+	)

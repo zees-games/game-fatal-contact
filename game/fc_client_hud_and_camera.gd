@@ -200,7 +200,7 @@ func _on_hit(info: Dictionary) -> void:
 	var lethal := bool(info.get("lethal", false))
 	hud.note_hit(int(info.get("victim_id", 0)), float(info.get("amount", 0.0)), point, bool(info.get("headshot", false)), lethal)
 	if presentation != null:
-		presentation.on_hit_confirmed(lethal)
+		presentation.on_hit_confirmed(lethal, bool(info.get("headshot", false)), bool(info.get("armored", false)))
 		presentation.on_body_hit(int(info.get("victim_id", 0)), point, camera_position())
 	_draw_body_hit(point)
 
@@ -228,11 +228,23 @@ func _on_award(info: Dictionary) -> void:
 	)
 	if presentation != null and int(info.get("killer_id", 0)) == own and own != 0:
 		presentation.on_medals(info.get("medals", []))
+		presentation.on_own_kill(int(info.get("streak", 0)), info.get("medals", []))
 
 ## The server sent the replay of the view that killed this player. Not over the final killcam.
+## A kill view that arrived while this client still showed its player alive: the kill
+## event leaves the server with the shot, the health that says dead comes a snapshot later.
+## Played from [method _on_local_died]; dropped on respawn.
+var _pending_killview: Array = []
+
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 	if killview == null or (killcam != null and killcam.is_playing()):
 		return
+	# A living body owns the camera: playing now would throw the view to the killer's eye
+	# for the snapshot interval before death is known here.
+	if player != null and player.is_alive():
+		_pending_killview = [clip, info]
+		return
+	_pending_killview = []
 	var shown := info.merged({})
 	shown["killer"] = String(info.get("killer", ""))
 	shown["victim_id"] = player.player_id if player != null else 0
@@ -464,6 +476,10 @@ func _on_local_died(_damage: GSDamage) -> void:
 	var where := Transform3D.IDENTITY
 	where.origin = player.global_position
 	presentation.on_died(where)
+	if not _pending_killview.is_empty():
+		var held: Array = _pending_killview
+		_pending_killview = []
+		_on_killview(held[0], held[1])
 
 ## Connects the local player's own noises and pictures.
 ##
@@ -476,6 +492,7 @@ func _hear_the_local_player() -> void:
 		return
 
 	presentation.on_spawned()
+	_pending_killview = []
 
 	if player.health != null and not player.health.damaged.is_connected(_on_local_damaged):
 		player.health.damaged.connect(_on_local_damaged)
@@ -552,7 +569,7 @@ func _build_interface() -> void:
 	# name, so a client shell older than that still runs the game in gs-ui's dark default.
 	if game_menu.has_method(&"follow_hud"):
 		game_menu.call(&"follow_hud", hud, FcHud.accent_theme())
-	_touch = FcTouch.build(self, hud, _sampler, game.mobile_rules, game_menu.menu_button)
+	_touch = FcTouch.build(self, hud, _sampler, game.mobile_rules, game_menu.menu_button) as FcTouch
 	if GSPlatform.has_touch() and _touch.get(&"buttons") != null and platform.has_method(&"fit_touch_buttons"):
 		platform.call(&"fit_touch_buttons", _touch.buttons, FcTouch.LAYOUT)
 	# M: the maps and the modes (gs-menu's map menu).

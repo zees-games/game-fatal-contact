@@ -5,6 +5,7 @@ const FcBrowser := preload("fc_browser.gd")
 const FcEvents := preload("fc_events.gd")
 const FcModes := preload("fc_modes.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
+const FcHitchCvars := preload("fc_hitch_cvars.gd")
 
 ## The Escape menu and the Tab board: gs-menu's, with this game's pages on it.
 ##
@@ -323,6 +324,9 @@ static func _servers_page(menu: GSMenu, browser: FcBrowser) -> GSMenuPage:
 class Board extends RefCounted:
 	var board: GSMenuScoreboard = null
 	var _records: GSScoreboard = null
+	## When each record was first listed, in msec: bots and offline players have no server-side
+	## connect time (the roster says -1), so their Time column counts from the first row instead of staying empty.
+	var _first_listed: Dictionary = {}
 	var _teams: GSTeamManager = null
 	var _me: String = ""
 	var _game: Object = null
@@ -358,11 +362,23 @@ class Board extends RefCounted:
 			# rows from the match current while the board is held.
 			board.source = func() -> Dictionary: return {}
 
+	func _seconds_on_board(key: String, from_roster: int) -> int:
+		if from_roster >= 0:
+			return from_roster
+		var now := Time.get_ticks_msec()
+		if not _first_listed.has(key):
+			_first_listed[key] = now
+		return int(float(now - int(_first_listed[key])) / 1000.0)
+
+
 	## Which record is this client's. The roster says so online; offline nobody else will.
 	func follow(key: String) -> void:
 		_me = key
 
 	func _rows_from_match(snap: Dictionary) -> void:
+		# cl_scoreboard_reuse, read each draw so the console flips it live; a gs-menu before 24 has no reuse_rows.
+		if "reuse_rows" in board:
+			board.set(&"reuse_rows", FcHitchCvars.scoreboard_reuse)
 		# Looked up every time, for the reasons at `_init`.
 		if _game != null and is_instance_valid(_game):
 			var match_node: GSMatch = _game.get(&"match_node")
@@ -406,7 +422,7 @@ class Board extends RefCounted:
 				"id": record.key, "rank": rank, "name": record.display_name, "team": _team_of(record),
 				"kills": record.kills, "deaths": record.deaths, "assists": record.assists, "score": record.score,
 				"objectives": FcEvents.objectives_of(record),
-				"seconds": int(known.get("seconds", -1)), "ping": int(known.get("ping", -1)),
+				"seconds": _seconds_on_board(record.key, int(known.get("seconds", -1))), "ping": int(known.get("ping", -1)),
 				"you": record.key == _me or (you != "" and record.key == you),
 			})
 			rank += 1

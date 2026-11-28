@@ -4,6 +4,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcActivityLane := preload("../game/fc_activity_lane.gd")
 
 ## `sv_activity_every`: noting a player's activity every few ticks (offset by id) instead of every tick plays the same
 ## match, keeps every active player's note within the stride, and the idle check names the same silent player on the
@@ -29,6 +30,10 @@ func _ready() -> void:
 func _run() -> void:
 	print("game-fatal-contact: a strided activity note plays the same match and idles the same player")
 	FcBots.tiers.above = -1
+	# The stride is the script's note (sv_native_activity 0); the gs-sim column notes every tick and writes the records
+	# only when the idle check reads them, so this suite measures the script path.
+	var lane_was := FcActivityLane.enabled
+	FcActivityLane.enabled = false
 	_entered += 1
 	var every_tick := await _play(1, 1.0)
 	var strided := await _play(8, 1.0)
@@ -42,6 +47,7 @@ func _run() -> void:
 		"the idle check names the same players on the same ticks (%s / %s)" % [every_tick[2], strided[2]])
 	_check(str(SILENT) in ",".join(strided[2]) and short[2].size() >= 1,
 		"the silent player idles under both strides (%d / %d signals)" % [strided[2].size(), short[2].size()])
+	FcActivityLane.enabled = lane_was
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 

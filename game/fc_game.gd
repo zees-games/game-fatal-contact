@@ -278,9 +278,21 @@ func make_noblock(strict := GSGameConfigBinder.default_strict()) -> GSResult:
 	return made
 
 ## The side a player blocks as: its team, or "" in a free-for-all (no teammates, so it stays solid).
+## gs-team asks it for both players of every pair it judges, so each side's text is built once and kept.
 func block_side(id: Variant) -> Variant:
 	var team := team_of(int(id)) if not teams().is_empty() else 0
-	return str(team) if team > 0 else ""
+	if team <= 0:
+		return ""
+	if team >= _side_texts.size():
+		var from := _side_texts.size()
+		var _sized := _side_texts.resize(team + 1)
+		for t in range(from, team + 1):
+			_side_texts[t] = str(t)  # perf-lint: allow string_build once a team id for the game's life
+	return _side_texts[team]
+
+
+## [method block_side]'s answers, indexed by team id.
+var _side_texts := PackedStringArray()
 
 ## A storage key that is usable as a filename.
 ##
@@ -354,7 +366,7 @@ func start_ride_recording(add_cvar: Callable = Callable(), config_file: String =
 	var opened: GSResult = store.call(&"open")
 	if not opened.ok:
 		return opened
-	var rides: RefCounted = (load(FcPaths.rebase("res://game/fc_surf_rides.gd")) as GDScript).new()
+	var rides: FcRideSource = (load(FcPaths.rebase("res://game/fc_surf_rides.gd")) as GDScript).new()
 	var ready: GSResult = rides.call(&"setup", self, config, store, float(tick_rate))
 	if not ready.ok:
 		return ready
@@ -368,7 +380,7 @@ func start_demo_stats(config: RefCounted, store: RefCounted) -> GSResult:
 		return GSResult.success(demo_stats)
 	if not ResourceLoader.exists("res://addons/gs_bot/runtime/gs_bot_demo_heatmap.gd") or not ResourceLoader.exists("res://addons/gs_bot/runtime/gs_bot_aim_stats.gd"):
 		return GSResult.fail(GSError.CODE_UNSUPPORTED, "This shell has no heatmap or aim statistics.")
-	var stats: RefCounted = (load(FcPaths.rebase("res://game/fc_demo_stats.gd")) as GDScript).new()
+	var stats: FcDemoSource = (load(FcPaths.rebase("res://game/fc_demo_stats.gd")) as GDScript).new()
 	var ready: GSResult = stats.call(&"setup", self, config, store, float(tick_rate))
 	if not ready.ok:
 		return ready

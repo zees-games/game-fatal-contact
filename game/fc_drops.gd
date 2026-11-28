@@ -15,6 +15,7 @@ extends Node3D
 ## game-fatal-contact's docs/modes.md.
 
 const FcContent := preload("fc_content.gd")
+const FcHitchCvars := preload("fc_hitch_cvars.gd")
 
 enum Kind { POINT, HEALTH, AMMO }
 
@@ -80,6 +81,10 @@ var _packs: Array[Dictionary] = []
 ## id -> {"node": Node3D, "value": int, "kind": int, "from": Vector3, "at": Vector3, "age": float,
 ## "taker_at": Variant}. Drawing side.
 var _drawn: Dictionary = {}
+## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
+var _tick_players := {}
+## Drop ids that expired this tick, reused so a tick allocates nothing for them.
+var _expired: Array[int] = []
 
 ## id -> {"kind", "value"} for every drop this end has been told about, drawn or not: the
 ## point count a HUD shows is kept from it, and a headless client draws nothing.
@@ -87,6 +92,16 @@ var _known: Dictionary = {}
 
 ## Where a player is, for a point flying to its taker. Set by the game: id -> Vector3 or null.
 var position_of: Callable = Callable()
+
+## Drawn models parked hidden for the next drop (cl_drop_pool): kind -> Array of Node3D. A kill drew six new
+## meshes and six new materials on every client; a pooled one is shown again and shares one template's.
+var _spares: Dictionary = {}  # perf-lint: allow untyped_array kind -> Array of Node3D; the lists are read and grown in place
+## kind -> the Node3D a pooled model is duplicated from (resources shared, never drawn itself).
+var _templates: Dictionary = {}  # perf-lint: allow untyped_array kind -> template Node3D, a few entries
+## Models parked per kind under the load cover: one kill's points and its health pack, twice over.
+const SPARES_WARM := 12
+## Models kept parked per kind at most; a model given back past this is freed.
+const SPARES_KEEP := 48
 
 
 func setup(tick_rate: int) -> void:
@@ -220,6 +235,12 @@ func _spawn(kind: int, value: int, from: Vector3, at: Vector3, tick: int) -> voi
 	mirror_drop(id, kind, pickup.global_position, from, value)
 
 
+## Whether [method tick] has anything to do: with no live drop and no pack it returns before reading its players,
+## so the game need not build them.
+func has_work() -> bool:
+	return is_authority and field != null and not (_live.is_empty() and _packs.is_empty())
+
+
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
 ##
 ## [param players] is id -> {"position": Vector3, "hurt": bool, "heal": Callable}.
@@ -230,12 +251,10 @@ func tick(tick: int, players: Dictionary) -> void:
 	# Respawns first, so a pack that comes back this tick can be taken this tick.
 	var _back := field.tick(tick)
 
-	field.wants_fn = func(taker: int, pickup: GSPickup) -> bool:
-		if pickup.item_id == &"health":
-			return bool(_filled(players.get(taker, {})).get("hurt", false))
-		if pickup.item_id == &"ammo_pack":
-			return bool(_filled(players.get(taker, {})).get("needs_ammo", false))
-		return true
+	# One bound method for the field's whole life (not a new lambda every tick); it reads this tick's players.
+	_tick_players = players
+	if not field.wants_fn.is_valid():
+		field.wants_fn = _wants
 
 	for id in players:
 		var entry: Dictionary = players[id]
@@ -262,9 +281,26 @@ func tick(tick: int, players: Dictionary) -> void:
 				(entry["heal"] as Callable).call(float(pickup.count))
 			_forget(drop_id, int(id))
 
-	for drop_id in _live.keys():
+	# Collected first (_forget erases from _live); no keys() copy on the ticks nothing expires.
+	for drop_id: Variant in _live:
 		if tick >= int(_live[drop_id]["expires"]):
-			_forget(int(drop_id), 0)
+			_expired.append(int(drop_id))
+	if not _expired.is_empty():
+		for drop_id: int in _expired:
+			_forget(drop_id, 0)
+		_expired.clear()
+
+
+## The field's wants_fn: whether [param taker] (in this tick's players) wants [param pickup].
+func _wants(taker: int, pickup: GSPickup) -> bool:
+	if pickup.item_id == &"health" or pickup.item_id == &"ammo_pack":
+		var entry: Variant = _tick_players.get(taker)
+		if entry == null:
+			return false
+		var filled := _filled(entry)
+		var key := "hurt" if pickup.item_id == &"health" else "needs_ammo"
+		return filled.has(key) and bool(filled[key])
+	return true
 
 
 ## A sweeper given as {"position", "player"} (the game's, each tick) gets what it lacks and how to give it
@@ -308,11 +344,12 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 	if not draws or _drawn.has(id):
 		return
 
-	var node := _model(kind)
+	var node := _take_model(kind)
 	# A map's pack is bigger than a kill's drop: it is something to walk to across a room.
 	if id >= PACK_ID_BASE:
 		node.scale = Vector3.ONE * 2.2
-	add_child(node)
+	if node.get_parent() == null:
+		add_child(node)
 	node.global_position = from + Vector3(0.0, 1.0, 0.0)
 	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
 
@@ -332,7 +369,7 @@ func mirror_taken(id: int, taker: int) -> void:
 		return
 
 	if taker == 0:
-		(entry["node"] as Node3D).queue_free()
+		_give_back(entry["node"] as Node3D, int(entry["kind"]))
 		_drawn.erase(id)
 		return
 
@@ -342,6 +379,8 @@ func mirror_taken(id: int, taker: int) -> void:
 
 ## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
 func _process(delta: float) -> void:
+	if _drawn.is_empty():
+		return
 	for id in _drawn.keys():
 		var entry: Dictionary = _drawn[id]
 		var node: Node3D = entry["node"]
@@ -351,7 +390,7 @@ func _process(delta: float) -> void:
 		if int(entry["taker"]) != 0:
 			var target: Variant = position_of.call(int(entry["taker"])) if position_of.is_valid() else null
 			if target == null or age > 0.3:
-				node.queue_free()
+				_give_back(node, int(entry["kind"]))
 				_drawn.erase(id)
 				continue
 			node.global_position = node.global_position.lerp((target as Vector3) + Vector3(0.0, 1.0, 0.0), clampf(age / 0.3, 0.0, 1.0))
@@ -365,6 +404,82 @@ func _process(delta: float) -> void:
 		var arc := 1.0 + 1.6 * sin(burst * PI) * (1.0 - burst * 0.5)
 		node.global_position = ground + Vector3(0.0, (arc if burst < 1.0 else 0.45 + 0.08 * sin(age * 4.0)), 0.0)
 		node.rotation.y = age * 4.0
+
+
+## A model for a drop of [param kind]: a parked one shown again (already a child), or with cl_drop_pool 0 a new one.
+func _take_model(kind: int) -> Node3D:
+	if not FcHitchCvars.drop_pool:
+		return _model(kind)
+	var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array the pool's own list, per drop not per tick
+	while not list.is_empty():
+		var spare: Variant = list.pop_back()
+		if is_instance_valid(spare):
+			var node := spare as Node3D
+			node.scale = Vector3.ONE
+			node.rotation = Vector3.ZERO
+			node.visible = true
+			return node
+	return _pooled_model(kind)
+
+
+## A new model sharing [param kind]'s template meshes and materials.
+func _pooled_model(kind: int) -> Node3D:
+	var template: Node3D = _templates.get(kind)
+	if template == null:
+		template = _model(kind)
+		_templates[kind] = template
+	return template.duplicate() as Node3D
+
+
+## [param node] is done with: parked hidden for the next drop, or freed (cl_drop_pool 0, or the pool full).
+func _give_back(node: Node3D, kind: int) -> void:
+	if not is_instance_valid(node):
+		return
+	var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array the pool's own list, per drop not per tick
+	if not FcHitchCvars.drop_pool or list.size() >= SPARES_KEEP or node.get_parent() != self:
+		node.queue_free()
+		return
+	node.visible = false
+	list.append(node)
+	_spares[kind] = list
+
+
+## Parks [constant SPARES_WARM] models of each kind and appends their materials to [param into], for the load
+## cover to draw once. Nothing on an end that does not draw, or with cl_drop_pool 0.
+func warm_spares(into: Array) -> void:  # perf-lint: allow untyped_array GSRenderWarmup.collect fills a plain Array
+	if not draws or not FcHitchCvars.drop_pool:
+		return
+	for kind: int in [Kind.POINT, Kind.HEALTH, Kind.AMMO]:
+		var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array load-cover warm-up, the pool's own list
+		while list.size() < SPARES_WARM:
+			var node := _pooled_model(kind)
+			node.visible = false
+			add_child(node)
+			list.append(node)
+		_spares[kind] = list
+		GSRenderWarmup.collect(list[0] as Node, into)
+
+
+## One fresh model of each kind, for the load cover to draw for real (cl_drop_warm); the caller owns and frees them.
+func warm_samples() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	if draws:
+		for kind: int in [Kind.POINT, Kind.HEALTH, Kind.AMMO]:
+			out.append(_pooled_model(kind))
+	return out
+
+
+## Parked models of [param kind] (tests).
+func spare_count(kind: int) -> int:
+	return (_spares.get(kind, []) as Array).size()
+
+
+func _exit_tree() -> void:
+	for kind: int in _templates:
+		var template: Node3D = _templates[kind]
+		if is_instance_valid(template):
+			template.free()
+	_templates.clear()
 
 
 ## A point is a gold disc on its edge; a health pack a green cross. Drawn, no art.
