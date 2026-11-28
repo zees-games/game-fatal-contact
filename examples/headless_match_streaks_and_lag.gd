@@ -668,8 +668,11 @@ func _carried(game: FcGame, id: int) -> Array[StringName]:
 func _test_weapon_modes() -> void:
 	_section("gun game and a weapon pool")
 
-	_check(FcModes.ids().has(&"gungame") and FcModes.ids().has(&"snipers"),
-		"gun game and only snipers are modes a server or a vote can name")
+	_check(FcModes.ids().has(&"gungame") and not FcModes.ids().has(&"snipers"),
+		"gun game is a mode a server or a vote can name; only snipers is not (it is the mp_loadout_allow rule)")
+	var legacy := FcModes.by_id(&"snipers")
+	_check(legacy != null and legacy.id == &"ffa" and FcModes.by_id_or_default(&"snipers").id == &"ffa",
+		"a saved config or vote naming the removed 'snipers' mode resolves to free-for-all instead of failing")
 
 	var broken: FcMode = FcMode.gun_game_mode()
 	broken.rules.score_limit = 3
@@ -717,9 +720,13 @@ func _test_weapon_modes() -> void:
 	remove_child(game)
 	game.queue_free()
 
-	var snipers: FcMode = FcMode.only_snipers()
+	# The weapon pool is still data an owner's mode file can use; a scoped-only pool covers it.
+	var snipers: FcMode = FcMode.free_for_all(25)
+	snipers.id = &"pool_test"
+	snipers.weapon_pool = PackedStringArray(["tag:scoped"])
+	snipers.pool_random = true
 	var sniping := _weapon_mode_game(snipers, [930, 931])
-	if not _check(sniping != null, "an only-snipers game sets up"):
+	if not _check(sniping != null, "a scoped-pool game sets up"):
 		return
 	for _i in range(6):
 		await get_tree().process_frame
@@ -730,7 +737,7 @@ func _test_weapon_modes() -> void:
 		if not allowed.has(id) and id != AwWeaponIds.KNIFE:
 			stray.append(id)
 	_check(stray.is_empty() and carried.size() >= 1,
-		"only snipers carries scoped guns and the knife (%s)" % ", ".join(carried))
+		"a scoped pool carries scoped guns and the knife (%s)" % ", ".join(carried))
 	remove_child(sniping)
 	sniping.queue_free()
 	await get_tree().process_frame
