@@ -19,7 +19,11 @@ const BODY_TOP_M := 2.0
 const NEAR_M := 38.0
 const FAR_M := 85.0
 const TAPS := 48
+## Game time the taps get, counted in the game's ticks, not the wall clock: a loaded test box runs the hosted sim at
+## 15-70% of real time, and a wall-clock cap there handed the run a third of the play (4-7 taps of 48 on PH, 2026-11-28).
 const RUN_CAP_SEC := 240.0
+## The wall clock's own bound on the taps, so a stalled game still ends the run (inside game.sh's MIN_TIMEOUTS 1200 for these suites).
+const RUN_WALL_CAP_SEC := 720.0
 ## Frames scoped and tracking the drawn torso before the tap (the scope settles), and frames after it for the server's HIT.
 const TRACK_FRAMES := 24
 const CONFIRM_SEC := 0.6
@@ -132,6 +136,8 @@ func _run() -> void:
 func _taps(g: Object) -> void:
 	var sampler: GSFpsSampler = _client.get("_sampler")
 	var started := Time.get_ticks_msec()
+	var started_tick := int(g.call("current_tick"))
+	var cap_ticks := ceili(RUN_CAP_SEC * maxf(1.0, float(g.get("tick_rate"))))
 	var taps := 0
 	var predicted := 0
 	var predicted_confirmed := 0
@@ -140,7 +146,10 @@ func _taps(g: Object) -> void:
 	var aimed_confirmed := 0
 	var hooked: Object = null
 	var rows: Array[String] = []
-	while taps < TAPS and Time.get_ticks_msec() - started < int(RUN_CAP_SEC * 1000.0):
+	while (
+		taps < TAPS and int(g.call("current_tick")) - started_tick < cap_ticks
+		and Time.get_ticks_msec() - started < int(RUN_WALL_CAP_SEC * 1000.0)
+	):
 		await get_tree().process_frame
 		var me: FcPlayer = _client.get("player")
 		if me == null or not me.is_alive() or me.camera == null:

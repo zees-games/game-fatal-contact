@@ -147,6 +147,7 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var best_d := reach
 	if game == null:
 		return best
+	best_d = _shot_world_reach(eye, dir, reach)
 	for p: FcPlayer in game.players():
 		# A spawn-protected body takes no hit (the server answers "invulnerable"): no flesh is drawn on it.
 		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view:
@@ -159,6 +160,28 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 			best_d = d
 			best = {"position": at["position"], "normal": at["normal"], "collider": p}
 	return best
+
+
+## How far a drawn shot from [param eye] along [param dir] travels before the level stops it, by the server's own
+## trace (`combat.trace`, FcMap.shot_trace) out to the weapon's range, not the spark ray's physics reach
+## [param reach]. The two disagree at a box's edge: a sniper shot 1 mm inside the corner of a physics box 25 m out
+## drew a miss on a still bot the server's flat trace let it hit (headless_hitreg_hosted_gd tap 4, 2026-11-28).
+func _shot_world_reach(eye: Vector3, dir: Vector3, reach: float) -> float:
+	var trace: Object = game.combat.trace if game.combat != null else null
+	if trace == null or not trace.has_method(&"_world_ray"):
+		return reach
+	var full := reach
+	var arsenal: Object = player.arsenal if player != null and is_instance_valid(player) else null
+	var slot: Object = arsenal.call(&"current") if arsenal != null and arsenal.has_method(&"current") else null
+	var def: Object = slot.get(&"def") if slot != null else null
+	var tuning: Object = def.get(&"tuning") if def != null else null
+	if tuning != null and &"max_range" in tuning:
+		full = maxf(reach, float(tuning.get(&"max_range")))
+	# The world-only half of GSTrace.ray, as GSTrace.line_of_sight asks it: no hitboxes, no ray observer.
+	var wall: Object = trace.call(&"_world_ray", eye, dir, full)
+	if wall != null and bool(wall.call(&"ok")):
+		return float(wall.get(&"distance"))
+	return full
 
 ## The roof the world's physics layout names, for the name tags, the roof sounds and the shot effects.
 func _present_roof(delta: float, eye: Vector3) -> void:
