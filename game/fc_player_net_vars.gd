@@ -75,6 +75,8 @@ var net_app_points: int = 0
 var net_beacon: bool = false
 ## Spawn-protection bubble on this player (see FcPlayer.protected_view). Everybody.
 var net_protected: bool = false
+## Spawn protection on this player, bubble or not (see FcPlayer.invulnerable_view). Everybody.
+var net_invulnerable: bool = false
 ## [member FcPlayer.flashlight], everybody's: each client draws the beam.
 var net_flashlight: bool = false
 
@@ -108,6 +110,7 @@ func _register_net_vars() -> void:
 	replicate(&"net_beacon", GSNetVar.Type.BOOL)
 	replicate(&"net_flashlight", GSNetVar.Type.BOOL)
 	replicate(&"net_protected", GSNetVar.Type.BOOL)
+	replicate(&"net_invulnerable", GSNetVar.Type.BOOL)
 
 	replicate(&"net_weapon", GSNetVar.Type.UINT).bits(FcContent.WEAPON_INDEX_BITS)
 	replicate(&"net_carry", GSNetVar.Type.UINT).bits(FcContent.carry_bits()).to_owner_only()

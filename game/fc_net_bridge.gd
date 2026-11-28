@@ -187,6 +187,8 @@ func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> Packe
 	# because a caller may encode before or after `client_tick` recorded it.
 	var batch: Array = Array(net.local_inputs().recent(INPUT_COPIES, tick - 1))
 	batch = batch.slice(maxi(0, batch.size() - (INPUT_COPIES - 1)))
+	_note_own_tap(command, batch)
+	batch = _with_pending_taps(batch, tick)
 	batch.append(command)
 
 	var writer := GSNetWriter.new()
@@ -195,6 +197,48 @@ func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> Packe
 	var out := net.encode_ack()
 	out.append_array(writer.to_bytes())
 	return out
+
+
+## The client's own taps (the command the trigger went down on), oldest first, sent again in front of every packet's
+## copies until the server could no longer fire them ([method late_fire_max_ticks] old). Five copies of a tick are
+## five packets; when all five are lost, or a stall sends the next packet after they are out of the window, the tap
+## the client drew never reached the server. The server keeps the first copy of each tick it sees
+## ([method _note_late_fires] and the input buffer both skip a tick already seen), so a resend fires nothing twice.
+var _pending_taps: Array[FcNetCommand] = []
+## The most [member _pending_taps] one packet carries: the batch's four-bit count less the copies.
+const RESENT_TAPS_MAX := 15 - INPUT_COPIES
+
+
+func _note_own_tap(command: FcNetCommand, before: Array) -> void:
+	if not command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		return
+	if not _pending_taps.is_empty() and _pending_taps[-1].tick >= command.tick:
+		return
+	var prior: FcNetCommand = null
+	if not before.is_empty():
+		prior = before[-1] as FcNetCommand
+	if prior != null and prior.tick == command.tick - 1 and prior.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		return
+	_pending_taps.append(command)
+
+
+## [param batch] (the copies before [param tick], oldest first) with the pending taps older than its first copy in front.
+func _with_pending_taps(batch: Array, tick: int) -> Array:
+	var window := late_fire_max_ticks()
+	while not _pending_taps.is_empty() and tick - _pending_taps[0].tick >= window:
+		_pending_taps.pop_front()
+	if _pending_taps.is_empty():
+		return batch
+	var first: int = (batch[0] as GSNetInput).tick if not batch.is_empty() else tick
+	var front: Array = []
+	for tap in _pending_taps:
+		if tap.tick < first:
+			front.append(tap)
+	if front.is_empty():
+		return batch
+	front = front.slice(maxi(0, front.size() - RESENT_TAPS_MAX))
+	front.append_array(batch)
+	return front
 
 
 var _lag_for_tick := -1

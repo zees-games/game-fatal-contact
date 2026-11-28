@@ -258,6 +258,8 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		_command.yaw = late_fire_aim.x
 		_command.pitch = late_fire_aim.y
 		late_fire_aim = Vector2(NAN, 0.0)
+	_late_behind_now = late_fire_behind
+	late_fire_behind = 0
 	_note_switch(tick)
 	if fire_weapon > 0:
 		_settle_fired_weapon(fire_weapon, tick)
@@ -483,6 +485,11 @@ func tick_weapons(tick: int) -> GSWeaponOutcome:
 	# Through the rig, which runs the arsenal and then the bash. It keeps the previous
 	# command itself, for the edge triggers the arsenal was once handed it for.
 	out = weapons.simulate_tick(_command, tick, ctx)
+	# A late shot is timed from its own command's tick, as the shooter's client timed it (gs-weapon 62).
+	if _late_behind_now > 0:
+		if out != null and out.used and arsenal != null and arsenal.has_method(&"rebase_next_use"):
+			arsenal.call(&"rebase_next_use", -_late_behind_now)
+		_late_behind_now = 0
 	FcFrameProbe.add(&"p_weapons", t_wp)
 	if FcWeaponCensus.on:
 		FcFrameProbe.add(&"pwx_full", t_wp)
