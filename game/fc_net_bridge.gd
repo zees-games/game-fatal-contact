@@ -472,13 +472,17 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
 	var buffer := net.input_buffer_for(peer_id)
 	_note_late_fires(peer_id, buffer, batch)
 	var overflow_before := _input_overflow(buffer)
+	# Only a push that can overflow keeps the commands it may drop (the buffer's own array, copied by reference).
+	var before: Array = buffer.since(buffer.last_consumed_tick() + 1) if buffer.size() + batch.size() > buffer.capacity else []
 	var pushed := buffer.push_batch(batch)
-	# sv_shot_debug: a command dropped unconsumed past the buffer's capacity is a tick, trigger included, the server
-	# never simulated; a tap the client drew can vanish there without a "fire refused" line.
+	# A command dropped unconsumed past the buffer's capacity is a tick, trigger included, the server never simulated: a server
+	# stalled 3 s let the client run 132 ticks ahead and the tap the client drew vanished without a "fire refused" line.
 	var overflow := _input_overflow(buffer)
+	if overflow > overflow_before:
+		_note_overflow_fires(peer_id, buffer, before, batch)
 	if overflow > overflow_before and game != null and game.shot_debug:
 		GSLog.warn(game.CHANNEL, "shot debug input overflow", {"peer": peer_id, "dropped": overflow - overflow_before,
-			"total": overflow, "capacity": buffer.capacity, "consumed": buffer.last_consumed_tick()})
+			"total": overflow, "capacity": buffer.capacity, "consumed": buffer.last_consumed_tick(), "taps_queued": overflow_fires_queued})
 	return pushed
 
 
@@ -493,6 +497,8 @@ var late_fires: Dictionary = {}
 ## Late shots fired on the tick after they arrived, and late shots too old to fire.
 var late_fire_honoured := 0
 var late_fire_dropped := 0
+## Taps the input buffer dropped past its capacity and queued to fire on their own tick ([method _note_overflow_fires]).
+var overflow_fires_queued := 0
 ## The ticks each peer's commands have reached the server on, any copy: a resend of one is not a late shot.
 var _seen_ticks: Dictionary = {}
 
@@ -566,6 +572,45 @@ func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> 
 				seen.erase(tick)
 
 
+## Queues the taps among the commands [method GSNetInput.Buffer.push_batch] just dropped unconsumed past its capacity
+## (those older than the buffer's oldest now, from [param before] the push and [param batch]), as late shots for their own
+## tick: the server reaches that tick on a starved, neutralised command and [method take_late_fire] fires the tap there,
+## aimed as the shooter drew it. Only a trigger edge is a tap, as in [method _note_late_fires].
+func _note_overflow_fires(peer_id: int, buffer: GSNetInput.Buffer, before: Array, batch: Array) -> void:
+	var consumed := buffer.last_consumed_tick()
+	var oldest := buffer.oldest()
+	var kept_from: int = oldest.tick if oldest != null else 0x7fffffff
+	var seen: Dictionary = _seen_ticks.get_or_add(peer_id, {})
+	var dropped: Dictionary = {}
+	for item in before + batch:
+		var command := item as FcNetCommand
+		if command != null and command.tick > consumed and command.tick < kept_from:
+			dropped[command.tick] = command
+	if dropped.is_empty():
+		return
+	var queue: Array = late_fires.get_or_add(peer_id, [])
+	var ticks: Array = dropped.keys()
+	ticks.sort()
+	for tick: int in ticks:
+		var command := dropped[tick] as FcNetCommand
+		if not command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+			continue
+		if bool(seen.get(tick - 1, false)) or bool(seen.get(tick + 1, false)):
+			# Held across: the tick before took the edge, or the kept tick after takes it on time.
+			continue
+		var already := false
+		for entry: Array in queue:
+			if int(entry[0]) == tick:
+				already = true
+				break
+		if already:
+			continue
+		var view := float(tick) - command.view_lag_ticks() if command.view_lag_q >= 0 else -1.0
+		queue.append([tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon])
+		overflow_fires_queued += 1
+	queue.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
+
+
 ## Puts the oldest late shot of [param peer_id] on [param command] (for [param tick]) when that command is not firing itself, with the view lag the shooter drew it at moved to this tick. Returns
 ## [fire, lag, back, span, yaw, pitch, targets, the shot's own tick, its weapon] for the player to use, or an empty array. A late shot that waits too long behind firing commands is dropped and counted.
 func take_late_fire(peer_id: int, tick: int, command: FcNetCommand) -> Array:
@@ -577,6 +622,14 @@ func take_late_fire(peer_id: int, tick: int, command: FcNetCommand) -> Array:
 		queue.pop_front()
 		_count_late_fire(false)
 	if queue.is_empty():
+		return []
+	var due := int((queue[0] as Array)[0])
+	if due > tick:
+		# A tap the input buffer dropped ahead of the server ([method _note_overflow_fires]) waits for its own tick.
+		return []
+	if due == tick and command.tick == tick and command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		# A resend of the dropped command came back in time and fires the tap on time itself.
+		queue.pop_front()
 		return []
 	if command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK) and not _held_since(peer_id, int((queue[0] as Array)[0]), command.tick):
 		# A new tap of its own on this command: it fires now, and the late one waits for a command that does not.
