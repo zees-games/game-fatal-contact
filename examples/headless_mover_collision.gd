@@ -14,7 +14,7 @@ const FcBspMap := preload("../maps/fc_bsp_map.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 30
+const EXPECTED_CHECKS := 33
 ## map, door entity, how it opens, how it shuts. An input name is sent to the door; "button:N" presses entity N.
 const CASES := [
 	[&"surf_10x_final", 143, "Open", "Close", "a sliding door (func_door)"],
@@ -24,6 +24,7 @@ const CASES := [
 
 var _checks := 0
 var _failed := 0
+var _case_id := &""
 
 
 func _ready() -> void:
@@ -36,7 +37,7 @@ func _check(condition: bool, what: String, detail: String = "") -> void:
 	_checks += 1
 	if not condition:
 		_failed += 1
-	print("  [%s] %s%s" % ["ok" if condition else "FAIL", what, ("  (" + detail + ")") if detail != "" else ""])
+	print("  [%s] %s: %s%s" % ["ok" if condition else "FAIL", _case_id, what, ("  (" + detail + ")") if detail != "" else ""])
 
 
 func _run() -> void:
@@ -54,6 +55,7 @@ func _run() -> void:
 
 func _case(id: StringName, door_index: int, open: String, shut: String, what: String) -> void:
 	print("%s on %s" % [what, id])
+	_case_id = id
 	var game := FcGame.new()
 	game.name = "G"
 	game.tick_rate = TICK_RATE
@@ -94,7 +96,7 @@ func _case(id: StringName, door_index: int, open: String, shut: String, what: St
 		var _p: bool = mio.press_for(_AimAt.new(eye, button.origin(world.io) - eye), 21)
 	else:
 		var _s := world.io.send(door.key("targetname"), open)
-	_check(await _until(game, probe, false), "opened, the doorway lets a player through")
+	_check(await _until(game, probe, false), "opened, the doorway lets a player through", _why(game, probe, door))
 	_check(not _blocked(game, probe, &"prop"), "opened, the doorway lets a prop through")
 	var _c := world.io.send(door.key("targetname"), shut)
 	_check(await _until(game, probe, true), "shut again, it stops the player again")
@@ -120,12 +122,13 @@ func _nav_check(game: FcGame, shut_box: AABB) -> void:
 		else:
 			enabled += 1
 	var holder: Node3D = game.map.nav_source()
+	var have_holder := holder != null
 	var copied := 0
-	if holder != null:
+	if have_holder:
 		copied = holder.find_children("*", "CollisionShape3D", true, false).size()
 		holder.get_parent().remove_child(holder)
 		holder.free()
-	_check(disabled > 0 and holder != null and copied < enabled + disabled and copied <= enabled,
+	_check(disabled > 0 and have_holder and copied < enabled + disabled and copied <= enabled,
 		"the bot nav source skips the released hulls", "enabled %d, released %d, copied %d" % [enabled, disabled, copied])
 
 
@@ -164,3 +167,31 @@ class _AimAt:
 
 	func aim_direction() -> Vector3:
 		return dir
+
+
+## What still stands in the doorway, for a failure line.
+func _why(game: FcGame, probe: AABB, door: GSMapEntity) -> String:
+	var space := (game.map.collision_root as Node3D).get_world_3d().direct_space_state
+	var shape := BoxShape3D.new()
+	shape.size = probe.size
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis.IDENTITY, probe.get_center())
+	q.collision_mask = GSPhysicsLayout.shooter_3d().collision_mask(&"player")
+	var names: Array[String] = []
+	for r: Dictionary in space.intersect_shape(q, 4):
+		var c := r["collider"] as Node
+		names.append("%s/%s shape %d" % [c.get_parent().name if c.get_parent() else "", c.name, int(r["shape"])])
+	var model := int(door.key("model").trim_prefix("*"))
+	var want: Array[String] = []
+	for h: Dictionary in game.map_io.world.mesh.hull_shapes(model):
+		want.append(str(FcBspMap._box_of((h["shape"] as ConvexPolygonShape3D).points, game.map_io.world.mesh.model_origin(model))))
+	var near: Array[String] = []
+	for n in (game.map.collision_root as Node).find_children("*", "CollisionShape3D", true, false):
+		var cs := n as CollisionShape3D
+		if cs.shape is ConvexPolygonShape3D:
+			var b := FcBspMap._box_of((cs.shape as ConvexPolygonShape3D).points, Vector3.ZERO)
+			if b.grow(0.2).intersects(probe):
+				near.append("%s dis=%s" % [b, cs.disabled])
+	names.append("want %s legacy %s" % [want, near])
+	return "enabled %s alive %s solid %s box %s hits %s" % [door.get("enabled"), door.get("alive"), door.has_method("is_solid") and door.is_solid(), probe, names]
