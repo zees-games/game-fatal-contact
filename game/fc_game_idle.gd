@@ -71,6 +71,8 @@ func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWea
 	post_outcome_full_count += 1
 	post_outcome_shots += outcome.shots.size()
 	shots.append_array(outcome.shots)
+	if shot_debug:
+		_debug_fire(id, player, outcome)
 	_note_protected_action(id, player, move, not outcome.shots.is_empty())
 	if horde != null and (not outcome.shots.is_empty() or not outcome.spawns.is_empty()):
 		horde.note_fire(id, player.controller.state.position)
@@ -138,3 +140,20 @@ func _scatter_idle(outs: Array[GSWeaponOutcome], count: int, shots: Array[GSShot
 		else:
 			_post_outcome(_post_ids[k], player, _post_moves[k], outcome, shots)
 	post_outcome_fast_count += settled
+## [member shot_debug]'s "fire refused" line: a human's trigger went down on a simulated command and no shot came out,
+## with why the weapon said no. The server-side half of a tap the client drew and the server never traced.
+func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
+	if not is_authority:
+		return
+	var pair: Array = _debug_commands.get(id, [])
+	if pair.size() < 3 or float(pair[2]) < 0.0:
+		return
+	var fire: GSWeaponCommand = pair[1]
+	var held := fire != null and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
+	var was := bool(_debug_fire_held.get(id, false))
+	_debug_fire_held[id] = held
+	if not held or was or not outcome.shots.is_empty():
+		return
+	var def: GSWeaponDef = player.arsenal.current_def() if player.arsenal != null else null
+	GSLog.warn(CHANNEL, "shot debug fire refused", {"by": id, "tick": _tick, "why": outcome.refusal,
+		"weapon": def.id if def != null else &"", "ready": player.arsenal.is_ready() if player.arsenal != null else false})
