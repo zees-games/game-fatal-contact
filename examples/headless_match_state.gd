@@ -47,7 +47,7 @@ const CHECKS := 763
 
 ## Sections entered against sections that ran to their last line. A runtime error aborts a section silently, and a section that
 ## bailed out after a failed guard counts as unfinished on purpose. The CHECKS total is the other half (docs/testing.md).
-const SECTIONS := 46
+const SECTIONS := 47
 
 var _entered := 0
 var _completed := 0
