@@ -224,6 +224,51 @@ func _tick_players(commands: Dictionary, delta: float, use_grid: bool, hull_worl
 ## then again in order each motor tick (a run of them is one native call, each seeing the earlier ones moved) and the rest
 ## of that player's tick. A player whose tick ends elsewhere than its motor left it (a pit, a death) has the later rows
 ## run again, so the states are the one-by-one loop's as long as no turn changes another player ([member FcHullGrid.batch_faults]).
+## The batched loop's first pass with the players' pre-motor pass in one gs-sim call (FcPlayerPass): every ticking
+## player's row gathered, the gate and ladder wish answered for the roster, then each controller begun as the script pass does.
+func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, knife_charge: bool, surfing: bool, fine: bool) -> void:
+	var n := ids.size()
+	var rows := _player_pass.rows
+	if _pass_index.size() < n:
+		_pass_index.resize(n)
+	var k := 0
+	var t_fine := 0
+	for i in range(n):
+		var id: int = ids[i]
+		var player: FcPlayer = _players[id]
+		_batch_rows[i] = -1
+		if not player.health.alive:
+			continue
+		if fine:
+			t_fine = Time.get_ticks_usec()
+		var pair: Array = commands.get(id, [])
+		_pre_vy[id] = player.controller.state.velocity.y
+		pair = _batched_input(id, player, pair, knife_charge, surfing, t_fine)
+		if pair.is_empty():
+			continue
+		_batch_pairs[i] = pair
+		if fine:
+			FcFrameProbe.add(&"pl_pre", t_fine)
+		player.pre_row(_tick, delta, pair[0], rows, k * FcPlayerPass.IN)
+		_pass_index[k] = i
+		k += 1
+	if k == 0:
+		return
+	_player_pass.run(k)
+	var out := _player_pass.out
+	for j in range(k):
+		var i: int = _pass_index[j]
+		var player: FcPlayer = _players[ids[i]]
+		var controller := player.controller
+		var t_ctl := Time.get_ticks_usec()
+		var d := player.pre_apply(_tick, out, j * FcPlayerPass.OUT)
+		if fine:
+			_batch_rows[i] = _fine_add(player, controller, d, t_ctl)
+		else:
+			_batch_rows[i] = _motor_batch.add(controller.motor, controller.state, controller.current_command, d) if d > 0.0 and controller.begin_tick(_tick, d) else -2
+		player.ctl_usec = Time.get_ticks_usec() - t_ctl
+
+
 func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Object, shots: Array[GSShot]) -> void:
 	# Once a tick, not per player: the level check stats the addon's folder on disk (~90 us a player a tick at 64 players).
 	var knife_charge := knives != null and GSAddonApi.build_level("gs_weapon") >= 41
@@ -241,8 +286,11 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)
 	_activity.begin(match_node)
+	_player_pass.begin(n)
+	if _player_pass.active:
+		_tick_players_pass1_native(ids, commands, delta, knife_charge, surfing, fine)
 	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
-	for i in range(n):
+	for i in range(n if not _player_pass.active else 0):
 		var id: int = ids[i]
 		var player: FcPlayer = _players[id]
 		_batch_rows[i] = -1

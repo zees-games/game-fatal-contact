@@ -2,12 +2,16 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity` |
+| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass` |
 | mirror | `sv_trace_mirror` |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*`, `fc_bot_pvs_native`, `fc_hull_grid_native` |
 | shots | `sv_native_shots`, `sv_native_unlag` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native`, `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
+
+## Players' pre-motor pass (`sv_native_player_pass`)
+
+The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.
 
 ## Activity column (`sv_native_activity`)
 

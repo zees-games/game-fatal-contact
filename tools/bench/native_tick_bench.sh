@@ -4,7 +4,7 @@
 # Prints mean, p50, p99 and max server tick ms per run (every tick's cost from SIM_HOST_TICK_US, boot windows
 # dropped), and with --sections the per-section ms/tick averaged over the run (--fine adds the fine laps: c_*, pb_*, tb_*).
 #
-#   tools/bench/native_tick_bench.sh [--box ph] [--seconds 60] [--bots 31] [--map cp-orange-x3] [--sections] [--fine]
+#   tools/bench/native_tick_bench.sh [--box ph] [--seconds 60] [--bots 31] [--map cp-orange-x3] [--mode ctf] [--sections] [--fine]
 #                                    [--only 1|0] [--logs DIR] [--cvar name=value]...
 #
 # Runs through gs-bootstrap's gpu.sh like tools/perf_bench.sh (GODOT_ROOT = this checkout's parent), so the box gets
@@ -12,7 +12,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd)
 gpu=${GPU_SH:-/home/gamedev/godot/gs-bootstrap/tools/gpu.sh}
-box=ph seconds=60 bots=31 map=cp-orange-x3 sections=0 only="" logs=${NATIVE_TICK_BENCH_LOGS:-/home/gamedev/perf-bench}
+box=ph seconds=60 bots=31 map=cp-orange-x3 mode=ctf sections=0 only="" logs=${NATIVE_TICK_BENCH_LOGS:-/home/gamedev/perf-bench}
 cvars=()
 while (($#)); do
 	case $1 in
@@ -20,6 +20,7 @@ while (($#)); do
 	--seconds) seconds=$2; shift 2 ;;
 	--bots) bots=$2; shift 2 ;;
 	--map) map=$2; shift 2 ;;
+	--mode) mode=$2; shift 2 ;;
 	--sections) sections=1; shift ;;
 	--fine) sections=2; shift ;;
 	--cvar) cvars+=(--cvar "$2"); shift 2 ;;
@@ -40,7 +41,7 @@ run_one() {
 	# Boot (map load, bots) comes on top of the run; the server quits by itself after --sim_bench_sec.
 	GODOT_ROOT=$(dirname "$here") GPU_BOX=$box GPU_XORG=0 GPU_TIMEOUT=${GPU_TIMEOUT:-$((seconds + 600))} \
 		"$gpu" run "$(basename "$here")" --headless -- --sim_server 1 --port $((27100 + master)) --bots "$bots" \
-		--map "$map" --mode ctf --sim_bench_sec "$seconds" --sim_tick_raw 1 --sim_sections "$sections" \
+		--map "$map" --mode "$mode" --sim_bench_sec "$seconds" --sim_tick_raw 1 --sim_sections "$sections" \
 		--cvar "sv_native_tick=$master" "${cvars[@]}" > "$log" 2>&1 || echo "native_tick_bench: run exited $? (see $log)" >&2
 	python3 - "$log" "$master" "$map" <<'EOF'
 import re, statistics, sys

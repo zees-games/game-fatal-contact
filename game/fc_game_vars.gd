@@ -6,6 +6,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
+const FcPlayerPass := preload("fc_player_pass.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
@@ -78,6 +79,10 @@ var _roster: Array[FcPlayer] = []
 var _roster_ids := PackedInt64Array()
 ## The players' last-active column (cvar sv_native_activity): the batched loop's activity notes in one gs-sim call.
 var _activity := FcActivityLane.new()
+## The players' pre-motor pass (cvar sv_native_player_pass): body gate and ladder wish for the roster in one gs-sim call.
+var _player_pass := FcPlayerPass.new()
+## Row k of the pass to its index in the batched loop.
+var _pass_index := PackedInt32Array()
 var _roster_dirty := true
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary = {}

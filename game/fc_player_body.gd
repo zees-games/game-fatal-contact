@@ -654,6 +654,58 @@ func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 		FcFrameProbe.add(&"p_pre", t_fine)
 
 
+## [method tick_pre] and the inputs of [method body_delta] as one row of the batched loop's native pass
+## (FcPlayerPass, gs-sim's [code]GSSimServerTick.pre[/code]): [param row] at [param at] gets the pass's 13 floats; the
+## ladder wish and the gate's answer come back through [method pre_apply]. Only with [member body_cols].
+func pre_row(tick: int, delta: float, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:
+	var fine := FcFrameProbe.fine
+	var t_fine := Time.get_ticks_usec() if fine else 0
+	var s := controller.state
+	_tick_start = s.position
+	_yaw_before_tick = s.yaw
+	_position_two_back = controller.previous_position()
+	ladder.now = tick
+	# The wish is the unsanitised move's, as in tick_pre.
+	row[at + 10] = _yaw_before_tick
+	row[at + 11] = movement_command.move.x
+	row[at + 12] = movement_command.move.y
+	_hull_tick = tick
+	controller.apply_command(movement_command)
+	if fine:
+		FcFrameProbe.add(&"p_pre", t_fine)
+	var f: PackedFloat64Array = s.get(&"_f")
+	row[at] = tick
+	row[at + 1] = body_last_tick
+	row[at + 2] = body_every
+	row[at + 3] = delta
+	row[at + 4] = controller.current_command.buttons
+	row[at + 5] = f[13]
+	row[at + 6] = 1.0 if controller.has_external_velocity() else 0.0
+	row[at + 7] = f[9]
+	row[at + 8] = f[17]
+	row[at + 9] = f[22]
+
+
+## The native pass's answer for this player ([param out] at [param at]: kind, delta, wish x, wish z), applied as
+## [method tick_pre]'s wish and [method body_delta]'s bookkeeping; returns the delta [method body_delta] would have.
+func pre_apply(tick: int, out: PackedFloat64Array, at: int) -> float:
+	ladder.wish = Vector3(out[at + 2], 0.0, out[at + 3])
+	var kind := int(out[at])
+	if kind != 2:
+		body_last_tick = tick
+		body_d = out[at + 1]
+		return body_d
+	var command := controller.current_command
+	var s := controller.state
+	var f: PackedFloat64Array = s.get(&"_f")
+	f[12] = command.yaw
+	s.pitch = command.pitch
+	s.tick += 1
+	body_skipped += 1
+	body_d = 0.0
+	return 0.0
+
+
 ## [method simulate_tick] after the controller's tick: the map's mechanics, the health and the weapons.
 func tick_post(tick: int, delta: float, combat_command: GSWeaponCommand) -> GSWeaponOutcome:
 	if tick_post_head(tick, delta, combat_command):
