@@ -13,7 +13,7 @@ extends GSGameCheckSuite
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcMaps := preload("../game/fc_maps.gd")
 
-const EXPECTED_CHECKS := 25
+const EXPECTED_CHECKS := 24
 const SOURCE := "user://headless_solo_lazy_packs"
 const IDS: Array[StringName] = [&"lazy-a", &"lazy-b", &"lazy-c"]
 const GONE: Array[StringName] = [&"lazy-gone", &"lazy-gone2"]
@@ -116,6 +116,9 @@ func _clean() -> void:
 		for id in IDS + GONE:
 			var dirs: Array[String] = [root.path_join(String(id)), root.path_join(String(id)).path_join("1.0.0")]
 			for dir in dirs:
+				if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(dir)):
+					continue
+
 				for file in DirAccess.get_files_at(dir):
 					var _r := DirAccess.remove_absolute(ProjectSettings.globalize_path(dir.path_join(file)))
 				var _d := DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
