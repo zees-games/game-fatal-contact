@@ -300,7 +300,7 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var eye := _local_eye()
 	# The frame on screen was drawn before any snapshot read since: its samples, not newer ones.
 	var since := net.clock.received_tick() - _drawn_received
-	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= DRAWN_FRESH_TICKS
+	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
 	var newest := _drawn_newest if fresh else 1 << 62
 	for id: int in _behaviours:
 		var other: FcPlayerNet = _behaviours[id]
@@ -395,14 +395,19 @@ func view_lag_q(tick: int) -> int:
 	# the start of the tick the receive clock has walked on to since: up to a tick of strafe
 	# (9 cm at 66 Hz) between the body drawn and the one rewound.
 	var since := net.clock.received_tick() - _drawn_received
-	if _drawn_tick >= 0.0 and since >= 0 and since <= DRAWN_FRESH_TICKS:
+	if _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks():
 		drawn = _drawn_tick
 	return clampi(int(roundf((float(tick) - drawn) * 4.0)), 0, FcNetCommand.MAX_VIEW_LAG_Q)
 
 
-## How many ticks the receive clock may walk past the last frame drawn before that frame stops
-## being what the player is looking at (a frame rate under 16 at 66 Hz, a stall, a re-anchor).
-const DRAWN_FRESH_TICKS := 4
+## How long the receive clock may walk past the last frame drawn before that frame stops being
+## what the player is looking at (a stall, a re-anchor). A duration, not a tick count: a slow
+## client (or a host behind its tick) still shows that frame, and measuring the shot against the
+## later receive tick rewound the target to where the screen had not yet drawn it.
+const DRAWN_FRESH_SEC := 0.25
+
+func _drawn_fresh_ticks() -> int:
+	return maxi(4, ceili(DRAWN_FRESH_SEC * float(net.config.tick_rate)))
 
 var _drawn_tick := -1.0
 var _drawn_received := -1
@@ -492,7 +497,7 @@ static func _input_overflow(buffer: GSNetInput.Buffer) -> int:
 
 
 ## Shots whose command reached the server after its tick was simulated, per peer, oldest first:
-## each [tick, view tick or -1, view_back, view_span]. See [method _note_late_fires].
+## each [tick, view tick or -1, view_back, view_span, yaw, pitch, view target pairs, weapon, aim held]. See [method _note_late_fires].
 var late_fires: Dictionary = {}
 ## Late shots fired on the tick after they arrived, and late shots too old to fire.
 var late_fire_honoured := 0
@@ -565,7 +570,7 @@ func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> 
 				buffer.late_count += 1
 			continue
 		var view := float(command.tick) - command.view_lag_ticks() if command.view_lag_q >= 0 else -1.0
-		(late_fires.get_or_add(peer_id, []) as Array).append([command.tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon])
+		(late_fires.get_or_add(peer_id, []) as Array).append([command.tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon, command.fire.is_pressed(GSWeaponCommand.BUTTON_AIM)])
 	if seen.size() > 256:
 		for tick: int in seen.keys():
 			if tick < consumed - 128:
@@ -606,7 +611,7 @@ func _note_overflow_fires(peer_id: int, buffer: GSNetInput.Buffer, before: Array
 		if already:
 			continue
 		var view := float(tick) - command.view_lag_ticks() if command.view_lag_q >= 0 else -1.0
-		queue.append([tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon])
+		queue.append([tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon, command.fire.is_pressed(GSWeaponCommand.BUTTON_AIM)])
 		overflow_fires_queued += 1
 	queue.sort_custom(func(a: Array, b: Array) -> bool: return int(a[0]) < int(b[0]))
 
@@ -640,6 +645,10 @@ func take_late_fire(peer_id: int, tick: int, command: FcNetCommand) -> Array:
 	_count_late_fire(true)
 	var fire := command.fire.duplicate_command()
 	fire.set_button(GSWeaponCommand.BUTTON_ATTACK, true)
+	# Down the sights as the tap was, not as the command it rides on: a scoped shot fired on a starved or later command
+	# otherwise took the hip cone on the server while the shooter predicted it without spread.
+	if late.size() > 8:
+		fire.set_button(GSWeaponCommand.BUTTON_AIM, bool(late[8]))
 	var behind := tick - int(late[0])
 	var view: float = late[1]
 	var back: int = int(late[2])
