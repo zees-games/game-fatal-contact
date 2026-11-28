@@ -17,6 +17,8 @@ var _missing := false
 ## The roster ids as the column takes them, rebuilt when player_ids() hands a new array.
 var _ids := PackedInt64Array()
 var _ids_src: Array[int] = []
+## The rows on this tick's stride ([method note]).
+var _rows := PackedInt32Array()
 ## Whether this tick's batched loop notes through the column ([method begin]).
 var active := false
 ## The latest tick noted or checked; whether notes wait in the column.
@@ -32,14 +34,20 @@ func begin(match_node: GSMatch) -> void:
 
 
 ## With the lane on this tick, notes ids[i] active at [param tick] for every rows[i] that is not -1 (the loop's
-## "no tick" marker); counts the dispatch either way.
-func note(ids: Array[int], rows: PackedInt32Array, tick: int) -> void:
+## "no tick" marker) and on the sv_activity_every [param stride] (offset by id, as the script's notes); counts
+## the dispatch either way.
+func note(ids: Array[int], rows: PackedInt32Array, tick: int, stride := 1) -> void:
 	FcNativePhases.tally(FcNativePhases.PLAYERS, active)
 	if not active:
 		return
 	if not is_same(ids, _ids_src):
 		_ids_src = ids
 		_ids = PackedInt64Array(ids)
+	if stride > 1:
+		_rows.resize(rows.size())
+		for i in range(mini(ids.size(), rows.size())):
+			_rows[i] = rows[i] if posmod(tick + ids[i], stride) == 0 else -1
+		rows = _rows
 	_native.activity_note(_ids, rows, tick)
 	_now = tick
 	_pending = true

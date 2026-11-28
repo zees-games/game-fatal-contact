@@ -322,7 +322,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 			FcFrameProbe.add(&"pl_sim", t_fine)
 	t_tb = FcFrameProbe.lap(&"tb_pass1", t_tb)
 	# Every row that is not -1 went through the activity note (dead, or a null command, is -1).
-	_activity.note(ids, _batch_rows, _tick)
+	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
 	t_tb = FcFrameProbe.lap(&"tb_note", t_tb)
 	if FcPlayer.mechanics_native:
 		_volume_pre.mark(_tick, ids, _players, _batch_rows)

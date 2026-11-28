@@ -18,14 +18,20 @@ var _activity_stride := 1
 
 ## [method GSMatch.note_activity] for [param id] on this tick's stride (offset by id, so the notes spread over the ticks).
 func _note_activity(id: int) -> void:
+	var stride := _activity_stride_now()
+	if stride > 1 and posmod(_tick + id, stride) != 0:
+		return
+	match_node.note_activity(str(id), _tick)
+
+
+## This tick's note stride (the activity column takes it too, so sv_native_activity notes the same ticks).
+func _activity_stride_now() -> int:
 	if _activity_tick != _tick:
 		_activity_tick = _tick
 		var config := match_node.config
 		var threshold := int(config.idle_seconds * float(config.tick_rate)) if config != null else 0
 		_activity_stride = clampi(mini(activity_every, threshold / 4), 1, maxi(activity_every, 1))
-	if _activity_stride > 1 and posmod(_tick + id, _activity_stride) != 0:
-		return
-	match_node.note_activity(str(id), _tick)
+	return _activity_stride
 
 
 ## A player's command input before its controller ticks (weapon drop, knife, activity note, surf ride), with
