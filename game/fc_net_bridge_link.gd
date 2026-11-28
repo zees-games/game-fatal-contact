@@ -354,7 +354,8 @@ func _shot_source(other_id: int, shooter_id: int, view_tick: float, count: bool)
 		_count_shot(&"refused_span", count)
 		return []
 	# The view lag goes up in quarter ticks: a drawn tick on a bracket's end rounds up to an eighth past it.
-	if view_tick < float(older) - SHOT_BRACKET_SLACK or view_tick > float(older + span) + SHOT_BRACKET_SLACK:
+	# Before the older end by up to a stalled frame's tick ([constant SHOT_STALL_TICKS]): clamped onto it, as drawn.
+	if view_tick < float(older) - SHOT_STALL_TICKS - SHOT_BRACKET_SLACK or view_tick > float(older + span) + SHOT_BRACKET_SLACK:
 		shot_ring_why = "view %s outside %d..%d (command %d, applied %d, base %d)" % [str(view_tick), older, older + span,
 			shooter.last_view_targets_tick, shooter.last_view_tick, base]
 		return []

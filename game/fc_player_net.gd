@@ -145,6 +145,8 @@ var net_app_points: int = 0
 var net_beacon: bool = false
 ## Spawn-protection bubble on this player (see FcPlayer.protected_view). Everybody.
 var net_protected: bool = false
+## Spawn protection on this player, bubble or not (see FcPlayer.invulnerable_view). Everybody.
+var net_invulnerable: bool = false
 ## [member FcPlayer.flashlight], everybody's: each client draws the beam.
 var net_flashlight: bool = false
 
@@ -291,6 +293,7 @@ func _register_net_vars() -> void:
 	replicate(&"net_beacon", GSNetVar.Type.BOOL)
 	replicate(&"net_flashlight", GSNetVar.Type.BOOL)
 	replicate(&"net_protected", GSNetVar.Type.BOOL)
+	replicate(&"net_invulnerable", GSNetVar.Type.BOOL)
 
 	replicate(&"net_weapon", GSNetVar.Type.UINT).bits(FcContent.WEAPON_INDEX_BITS)
 	replicate(&"net_carry", GSNetVar.Type.UINT).bits(FcContent.carry_bits()).to_owner_only()
@@ -337,6 +340,7 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 			last_view_back = late[2]
 			last_view_span = late[3]
 			player.late_fire_aim = Vector2(late[4], late[5])
+			player.late_fire_behind = maxi(0, _tick - int(late[7]))
 			player.fire_weapon = int(late[8])
 			last_view_targets = late[6]
 			last_view_targets_tick = _tick
@@ -412,6 +416,20 @@ func _predict(tick: int, delta: float) -> void:
 	var replaying := is_replay(tick)
 	var controller := player.controller
 
+	# The weapon's clocks (cadence, use count, the in-hand bloom) as they were before each tick, put back at a replay's
+	# first tick as the movement is (gs-weapon 62): replayed from the newest state, each replay shed the bloom of ticks
+	# already shed and refused uses the first pass made, and the cone a shot was drawn in drifted from the server's.
+	var arsenal := player.arsenal
+	if arsenal != null and arsenal.has_method(&"rollback_state"):
+		var slot := tick % WEAPON_ROLLBACK_TICKS
+		if replaying and (not _was_replaying or tick != _last_predicted + 1):
+			var saved: Array = _weapon_rollback[slot]
+			if not saved.is_empty() and int(saved[0]) == tick:
+				arsenal.call(&"restore_rollback", saved[1])
+		_weapon_rollback[slot] = [tick, arsenal.call(&"rollback_state")]
+	_was_replaying = replaying
+	_last_predicted = tick
+
 	if replaying:
 		if player.weapons != null:
 			player.weapons.begin_replay()
@@ -427,6 +445,19 @@ func _predict(tick: int, delta: float) -> void:
 			controller.end_replay()
 
 	_newest_simulated = maxi(_newest_simulated, tick)
+
+
+## Ticks of weapon clocks [method _predict] keeps for a replay to start from: two seconds at 64 Hz, past any lead.
+const WEAPON_ROLLBACK_TICKS := 128
+var _weapon_rollback: Array = _empty_rollback()
+var _was_replaying := false
+var _last_predicted := -1
+
+static func _empty_rollback() -> Array:
+	var out: Array = []
+	out.resize(WEAPON_ROLLBACK_TICKS)
+	out.fill([])
+	return out
 
 
 ## Whether a replay would simulate anything: not while dead, when `simulate_tick` returns
@@ -506,6 +537,7 @@ func pull() -> void:
 	net_beacon = player.beacon
 	net_flashlight = player.flashlight
 	net_protected = player.protected_view
+	net_invulnerable = player.invulnerable_view
 
 	# A beaconed player is relevant to everybody, wherever they are. The beacon's whole
 	# job is that the room can find this player, and a client whose interest set had cut
@@ -601,6 +633,7 @@ func _net_state_applied(tick: int) -> void:
 	player.beacon = net_beacon
 	player.flashlight = net_flashlight
 	player.protected_view = net_protected
+	player.invulnerable_view = net_invulnerable
 
 	# The controller writes its state out to the body node during simulation, and a
 	# receiving client does not simulate this player. Without this the state moves and

@@ -283,6 +283,11 @@ var beacon: bool = false
 ## `spawn_protection_bubble`) and replicates it (`FcPlayerNet.net_protected`).
 var protected_view: bool = false
 
+## Whether this player takes no hit now (spawn protection), bubble drawn or not. The server decides it with
+## [member protected_view] and replicates it to everybody (`FcPlayerNet.net_invulnerable`): a shooter's client draws
+## no flesh impact on an invulnerable body (`FcClient.shot_body_trace`), the hit the server will refuse.
+var invulnerable_view: bool = false
+
 ## The bubble node while one is drawn. See [method _present_bubble].
 var protection_bubble: GSSpawnBubble3D = null
 
@@ -330,6 +335,10 @@ var _seen_fire_seq: int = 0
 var _command := GSWeaponCommand.new()
 ## A late shot's own aim (yaw, pitch), used for one tick in place of the current view; NAN x means none.
 var late_fire_aim := Vector2(NAN, 0.0)
+## How many ticks before this one the late shot's own command was (server side, 0: none). The weapon tick counts the
+## cadence from that tick, as the shooter's client did, or his next tap on time is refused that many ticks early.
+var late_fire_behind: int = 0
+var _late_behind_now: int = 0
 ## The weapon a client's firing command says it fired with (FcNetCommand.weapon, [method FcContent.weapon_index]), settled in hand
 ## before this tick's weapon tick judges the shot; 0 for none. Set on the authority only, used for one tick.
 var fire_weapon: int = 0

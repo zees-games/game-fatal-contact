@@ -405,6 +405,7 @@ func _note_protected_action(id: int, player: FcPlayer, move: GSFpsCommand, fired
 	if not player.health.is_protected(_tick):
 		_protect_anchor.erase(id)
 		player.protected_view = false
+		player.invulnerable_view = false
 		return
 	var breaks := config.spawn_protection_break
 	var moved: bool = move.move != Vector2.ZERO or move.is_pressed(GSFpsCommand.BUTTON_JUMP)
@@ -418,6 +419,7 @@ func _note_protected_action(id: int, player: FcPlayer, move: GSFpsCommand, fired
 		elif (_protect_anchor[id] as Vector3).distance_to(here) > config.spawn_protection_move_feet * FEET_TO_METRES:
 			end_spawn_protection(id)
 	player.protected_view = config.spawn_protection_bubble and player.health.is_protected(_tick)
+	player.invulnerable_view = player.health.is_protected(_tick)
 
 ## Ends spawn protection for [param id] now: the health window, the `PROTECTED` effect and gs-spawn's ledger.
 func end_spawn_protection(id: int) -> void:
@@ -426,6 +428,7 @@ func end_spawn_protection(id: int) -> void:
 		return
 	player.health.invulnerable_until_tick = -1
 	player.protected_view = false
+	player.invulnerable_view = false
 	_protect_anchor.erase(id)
 	if effects != null:
 		effects.remove(FcEffects.PROTECTED, id)

@@ -131,7 +131,8 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	if game == null:
 		return best
 	for p: FcPlayer in game.players():
-		if p == player or not is_instance_valid(p) or not p.is_alive():
+		# A spawn-protected body takes no hit (the server answers "invulnerable"): no flesh is drawn on it.
+		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view:
 			continue
 		var at: Dictionary = p.shot_fx_trace(eye, dir, best_d)
 		if not at.has("position"):
