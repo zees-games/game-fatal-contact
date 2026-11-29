@@ -347,6 +347,8 @@ func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
 		return
 
 	victim.make_dead()
+	# When, for a shot already in flight on the wire: one fired by a client that still drew them alive (fc-hitreg-2).
+	_died_tick[entity_id] = _unlag_fired_tick if _resolving_shot != null and _unlag_fired_tick >= 0 else _tick
 
 	# An attacker of 0 is world damage — a fall, the void — and gs-match reads an
 	# empty killer key as exactly that. Passing "0" instead would create a scoreboard

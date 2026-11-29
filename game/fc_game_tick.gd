@@ -497,28 +497,7 @@ func tick(commands: Dictionary = {}) -> void:
 		_unlag_record()
 		t_lap = FcFrameProbe.lap(&"s_unlag", t_lap)
 		for shot in shots:
-			# Traced where the shooter saw the others: the command carries how far behind
-			# the client was drawing (-1 for a local player or bot: nothing is rewound).
-			_fired_tick[shot.attacker] = _tick
-			var pair: Array = commands.get(shot.attacker, [])
-			var lag: float = float(pair[2]) if pair.size() > 2 else -1.0
-			# The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
-			# frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).
-			var base: int = int(pair[3]) if pair.size() > 3 and int(pair[3]) >= 0 else _tick
-			_unlag_shooter = shot.attacker
-			_unlag_shot = true
-			# Every human shot, a view lag or not: one the client sent with none is traced unrewound, and was the tap
-			# missing from these lines.
-			if shot_debug and pair.size() > 2:
-				_unlag_ray = shot
-				_unlag_nearest = {}
-				_unlag_skipped = {}
-			_resolving_shot = shot
-			_resolve_shot(shot, float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0)
-			_resolving_shot = null
-			_unlag_shot = false
-			if _unlag_ray != null:
-				_log_shot_debug(shot, lag)
+			_resolve_tick_shot(shot, commands)
 		t_lap = FcFrameProbe.lap(&"s_resolve", t_lap)
 		if bullet_bridge != null:
 			bullet_bridge.tick(float(_tick))
@@ -526,6 +505,36 @@ func tick(commands: Dictionary = {}) -> void:
 	FcFrameProbe.add(&"tick_shots", t_shots)
 
 	_tick_world_systems(shots, delta, t_lap)
+
+
+## One shot of this tick, traced where its shooter saw the others: the command carries how far behind the
+## client was drawing (-1 for a local player or bot: nothing is rewound).
+func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:
+	_fired_tick[shot.attacker] = _tick
+	var pair: Array = commands.get(shot.attacker, [])
+	var lag: float = float(pair[2]) if pair.size() > 2 else -1.0
+	# The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
+	# frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).
+	var base: int = int(pair[3]) if pair.size() > 3 and int(pair[3]) >= 0 else _tick
+	_unlag_shooter = shot.attacker
+	_unlag_shot = true
+	# Every human shot, a view lag or not: one the client sent with none is traced unrewound, and was the tap
+	# missing from these lines.
+	if shot_debug and pair.size() > 2:
+		_unlag_ray = shot
+		_unlag_nearest = {}
+		_unlag_skipped = {}
+	_resolving_shot = shot
+	_unlag_fired_tick = mini(base, _tick)
+	_resolve_shot(shot, float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0)
+	# Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
+	if not _unlag_traded.is_empty():
+		_confirm_traded_hits(shot)
+	_unlag_fired_tick = -1
+	_resolving_shot = null
+	_unlag_shot = false
+	if _unlag_ray != null:
+		_log_shot_debug(shot, lag)
 
 
 ## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back.

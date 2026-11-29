@@ -526,6 +526,14 @@ var _unlag_moved: Dictionary[int, Vector3] = {}
 var _unlag_refit: Dictionary[int, bool] = {}
 ## The shooter, whom a rewind leaves where they are.
 var _unlag_shooter: int = 0
+## Server side: id -> the tick a player was killed on, the killing hitscan shot's own command tick (a late one keeps
+## its tick) or the game tick for anything else. A rewound shot whose view tick is no later traces them alive ([method FcGame._unlag_rewind]).
+var _died_tick: Dictionary = {}
+## The command tick of the hitscan shot being traced in [method FcGame.tick]'s shot loop; -1 outside it.
+var _unlag_fired_tick: int = -1
+## id -> true for a dead player the current shot's rewind traced alive (killed after the shooter's view tick), until
+## the shot's refused damage is confirmed as a hit ([method FcGame._confirm_traded_hits]).
+var _unlag_traded: Dictionary = {}
 ## Flies simulated bullets when `sv_ballistics` is on; null without gs-weapon's ballistics rules.
 var bullet_bridge: GSWeaponBulletBridge = null
 ## Draws their tracers (client side of a local or listen game).
