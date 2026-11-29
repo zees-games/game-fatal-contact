@@ -12,6 +12,7 @@ func _players_call_ready() -> bool:
 		_ctl_batch = FcNativeTick.make_players()
 		if _ctl_batch != null:
 			_ctl_controllers = _ctl_batch.controllers
+			_ctl_filled = _ctl_batch.has_method(&"tick_filled")
 			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
 			_pc_post_fn = _pc_post
@@ -40,7 +41,15 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_pc_post_from = _motor_batch if _pc_post_lane and _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
 	_pc_mark_due = FcPlayer.mechanics_native
-	var _motored: Variant = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
+	if _ctl_filled:
+		_player_pass.begin(n)
+	if _ctl_filled and _player_pass.active:
+		# sv_native_player_pass: every row's input, then the roster's body gate and ladder wish in one gs-sim call.
+		_pc_fill(n)
+		var _filled: Variant = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
+		FcPlayerPass.filled_calls += 1
+	else:
+		var _motored: Variant = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
 	# The roster's activity in one call (sv_native_activity): _pc_pre marked every row that reached the note with 0.
 	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
 	if _pc_mark_due:
@@ -52,6 +61,52 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_pc_hull_world = null
 	_pc_post_from = null
 	FcNativeTick.player_calls += 1
+
+
+## Every row's preparation before the batch's [code]tick_filled[/code]: [method _pc_pre]'s input per row, then the
+## pre pass ([code]FcPlayerBody.pre_row[/code], gs-sim's [code]GSSimServerTick.pre[/code], [code]pre_apply[/code])
+## writes the batch's deltas (-1 leaves a row out), as the non-call loop's [method _tick_players_pass1_native].
+func _pc_fill(n: int) -> void:
+	var rows := _player_pass.rows
+	var deltas: PackedFloat64Array = _ctl_batch.deltas
+	if _pass_index.size() < n:
+		_pass_index.resize(n)
+	var k := 0
+	for i in range(n):
+		deltas[i] = -1.0
+		_batch_rows[i] = -1
+		var id: int = _pc_ids[i]
+		var player: FcPlayer = _players[id]
+		if _ctl_controllers[i] == null or not player.health.alive:
+			continue
+		var t_fine := Time.get_ticks_usec() if _pc_fine else 0
+		_pre_vy[id] = player.controller.state.velocity.y
+		var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
+		if pair.is_empty():
+			continue
+		_batch_rows[i] = 0
+		_batch_pairs[i] = pair
+		if _pc_fine:
+			FcFrameProbe.add(&"pl_pre", t_fine)
+			t_fine = Time.get_ticks_usec()
+		player.pre_row(_tick, _pc_delta, pair[0], rows, k * FcPlayerPass.IN)
+		if _pc_fine:
+			FcFrameProbe.add(&"pl_sim", t_fine)
+		_pass_index[k] = i
+		k += 1
+	if k == 0:
+		return
+	var t_pass := Time.get_ticks_usec()
+	_player_pass.run(k)
+	var out := _player_pass.out
+	for j in range(k):
+		var i: int = _pass_index[j]
+		var player: FcPlayer = _players[_pc_ids[i]]
+		var t_ctl := Time.get_ticks_usec()
+		deltas[i] = maxf(player.pre_apply(_tick, out, j * FcPlayerPass.OUT), 0.0)
+		player.ctl_usec = Time.get_ticks_usec() - t_ctl
+	if _pc_fine:
+		FcFrameProbe.add(&"pl_sim", t_pass)
 
 
 ## Pass one's part of row [param i]: the input and the tick start, then the body's delta (-1 leaves the row out).

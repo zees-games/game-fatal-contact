@@ -10,6 +10,8 @@ const FcPlayerBody := preload("fc_player_body.gd")
 
 ## cvar sv_native_player_pass: 1 runs the pass through gs-sim, 0 per player in script (the fallback).
 static var enabled := true
+## Ticks whose `sv_native_players` call took its rows from this pass (gs-player-controller 60's tick_filled).
+static var filled_calls: int = 0
 ## Floats per row in and out (gs_sim_players::pre IN and OUT).
 const IN := 13
 const OUT := 4

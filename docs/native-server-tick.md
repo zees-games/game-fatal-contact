@@ -13,6 +13,8 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.
 
+With `sv_native_players` on, the same pass prepares the one gs-player-controller call: `_pc_fill` (`game/fc_game_players_call.gd`) gathers every row's input and its pass row, then `GSFpsControllerBatch.tick_filled` (gs-player-controller 60) motors the rows without a script hook per row. Without `tick_filled`, or with this cvar at 0, the call keeps its per-row `_pc_pre` hook. headless_player_pass_parity's second section plays that path both ways.
+
 ## Players' post-head pass (`sv_native_post_head`)
 
 After the batched loop's motor run, one `GSSimServerTick.post_head` call answers every motor row: whether the tick may skip the map's volumes (the prefilter's clear mark, the body's reaches, and feet within the slack of the tick start), the hitbox height scale and the end feet (`game/fc_post_head_pass.gd`). A player whose row says skip, and whose state still stands on those feet, takes `FcPlayerBody._post_head_fast`; every other player takes the script path, so a disagreement only costs time. The states, hitbox scales and moved marks match the script to the bit in both lanes (headless_post_head_parity; its verify play, `FcPlayerBody.head_verify`, runs the script after every answered row and counts the rows that differ). Set it to 0, or run without the library, to use the per-player script.

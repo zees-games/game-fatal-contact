@@ -113,6 +113,9 @@ var _native_tick_on := false
 var _ctl_batch: Object = null
 var _ctl_controllers: Array[GSFpsController] = []
 var _ctl_tried := false
+## Whether the batch has `tick_filled` (gs-player-controller 60): with `sv_native_player_pass` the rows are prepared by
+## one gs-sim pre pass ([method _pc_fill]) instead of a script hook per row.
+var _ctl_filled := false
 var _pc_pre_fn := Callable()
 var _pc_live_fn := Callable()
 var _pc_post_fn := Callable()

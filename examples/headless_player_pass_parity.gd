@@ -12,15 +12,16 @@ const FcNativeTick := preload("../game/fc_native_tick.gd")
 ## `GSSimServerTick.pre` plays the same match as the script's `tick_pre` and `body_delta` per player: every player's
 ## state, body gate and ladder wish equal to the bit every tick, with bots on every body rate (near and far tiers, so
 ## ticks are both run and sat out). Without the library only the script lane runs, and the suite says so.
-## Both plays run with `sv_native_players` off: its one gs-player-controller call replaces this pass when it is on
-## (headless_motor_batch covers that lane), so on it neither lane here would run.
+## The first section plays with `sv_native_players` off (the per-player loop's pass); the second with it on, where the
+## one gs-player-controller call takes every row from the same pass through its `tick_filled` (API 60) instead of a
+## script hook per row: the pass off and on again equal to the bit, and the call path seen taking the filled rows.
 
 const TICK_RATE := 66
 const BOTS := 16
 const SECONDS := 6.0
 
-const SECTIONS := 1
-const CHECKS := 6
+const SECTIONS := 2
+const CHECKS := 13
 
 var _entered := 0
 var _completed := 0
@@ -36,16 +37,28 @@ func _run() -> void:
 	var native := ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"pre")
 	if not native:
 		print("gs-sim has no GSSimServerTick.pre: only the script lane is exercised")
+	await _section(native, false)
+	await _section(native, true)
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## One section: the match with the pass off, then on, with `sv_native_players` at [param call_path].
+func _section(native: bool, call_path: bool) -> void:
+	print("-- sv_native_players %s" % ("on: the one gs-player-controller call" if call_path else "off: the per-player loop"))
 	_entered += 1
 	var was := FcPlayerPass.enabled
 	var players_was := FcNativeTick.players
-	FcNativeTick.players = false
+	FcNativeTick.players = call_path
 	FcPlayerPass.enabled = false
+	var filled_from := FcPlayerPass.filled_calls
 	var script := await _play()
+	var filled_off := FcPlayerPass.filled_calls - filled_from
 	FcPlayerPass.enabled = true
 	var lane := script
+	filled_from = FcPlayerPass.filled_calls
 	if native:
 		lane = await _play()
+	var filled_on := FcPlayerPass.filled_calls - filled_from
 	FcPlayerPass.enabled = was
 	FcNativeTick.players = players_was
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
@@ -64,8 +77,10 @@ func _run() -> void:
 	else:
 		_check(true, "no library: the gs-sim rows are not checked")
 		_check(true, "no library: the off lane is the only lane")
+	if call_path:
+		_check(filled_off == 0 and (filled_on > 0 or not native),
+			"the call took its rows from the pass only with it on (%d ticks off, %d on)" % [filled_off, filled_on])
 	_completed += 1
-	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
 ## One match: [per-tick digests, run ticks, sat-out ticks, gs-sim (rows, skips)].
