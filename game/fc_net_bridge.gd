@@ -499,6 +499,8 @@ static func _input_overflow(buffer: GSNetInput.Buffer) -> int:
 ## Shots whose command reached the server after its tick was simulated, per peer, oldest first:
 ## each [tick, view tick or -1, view_back, view_span, yaw, pitch, view target pairs, weapon, aim held]. See [method _note_late_fires].
 var late_fires: Dictionary = {}
+## Release edges whose command came after its tick, per peer, oldest first, in the same shape ([method _note_late_release]).
+var late_releases: Dictionary = {}
 ## Late shots fired on the tick after they arrived, and late shots too old to fire.
 var late_fire_honoured := 0
 var late_fire_dropped := 0
@@ -552,6 +554,9 @@ func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> 
 			continue
 		var held := command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
 		seen[command.tick] = held
+		if consumed >= 0 and command.tick <= consumed and not held \
+				and bool(held_here.get(command.tick - 1, seen.get(command.tick - 1, false))):
+			_note_late_release(peer_id, command)
 		if consumed < 0 or command.tick > consumed or not held:
 			continue
 		# Only the tick the trigger went down on is the tap. A tap held for three ticks that all came late queued three
@@ -575,6 +580,47 @@ func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> 
 		for tick: int in seen.keys():
 			if tick < consumed - 128:
 				seen.erase(tick)
+
+
+## Keeps a release edge whose command reached the server after its tick, for [method take_late_release]: gs-net repeated the
+## held trigger over the ticks it starved, so a weapon that fires on release (the charge rifle) fired on the first on-time
+## command after it, ticks later, and its HIT named that tick, not the one the shooter's client fired on (#13788 tap 19:
+## client 8367, server 8370).
+func _note_late_release(peer_id: int, command: FcNetCommand) -> void:
+	var queue: Array = late_releases.get_or_add(peer_id, [])
+	var view := float(command.tick) - command.view_lag_ticks() if command.view_lag_q >= 0 else -1.0
+	queue.append([command.tick, view, command.view_back, command.view_span, command.move.yaw, command.move.pitch, command.view_target_pairs(), command.weapon, command.fire.is_pressed(GSWeaponCommand.BUTTON_AIM)])
+	if queue.size() > 4:
+		queue.pop_front()
+
+
+## The late release of [param peer_id] that [param command] (applied on [param tick], trigger up, after a held one) ends, in
+## [method take_late_fire]'s shape: [fire, lag, back, span, yaw, pitch, targets, the release's own tick, its weapon]; empty for
+## none. The shot this command fires on release is then the one the shooter's client fired on that tick, aimed and rewound
+## as drawn there.
+func take_late_release(peer_id: int, tick: int, command: FcNetCommand) -> Array:
+	var queue: Array = late_releases.get(peer_id, [])
+	if queue.is_empty() or command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		return []
+	var window := late_fire_max_ticks()
+	var found: Array = []
+	while not queue.is_empty() and int((queue[0] as Array)[0]) < command.tick:
+		var entry: Array = queue.pop_front()
+		if tick - int(entry[0]) < window:
+			found = entry
+	if found.is_empty():
+		return []
+	# The shooter pressed again between that release and this command: this release is another one, on time.
+	var seen: Dictionary = _seen_ticks.get(peer_id, {})
+	for t in range(int(found[0]) + 1, command.tick):
+		if bool(seen.get(t, false)):
+			return []
+	var behind := tick - int(found[0])
+	var view: float = found[1]
+	var back: int = int(found[2])
+	return [command.fire, float(tick) - view if view >= 0.0 else command.view_lag_ticks(),
+		back + behind if back >= 0 else command.view_back, int(found[3]) if back >= 0 else command.view_span,
+		float(found[4]), float(found[5]), found[6], int(found[0]), int(found[7])]
 
 
 ## Queues the taps among the commands [method GSNetInput.Buffer.push_batch] just dropped unconsumed past its capacity

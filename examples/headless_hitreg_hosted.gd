@@ -42,6 +42,14 @@ var _confirmed_shots: Dictionary = {}
 var _untagged := 0
 ## Every HIT's shot tick by victim, in arrival order, so an "other-tap" row can say which tick the server named.
 var _hit_ticks: Dictionary = {}
+## The client tick each "victim:shot tick" HIT arrived on, and the shot ticks of the HITs that killed each victim.
+var _hit_arrived: Dictionary = {}
+var _lethal_ticks: Dictionary = {}
+## Taps the server had not confirmed inside CONFIRM_SEC, judged again once the run ends ([method _judge_open_taps]).
+var _open_taps: Array[Dictionary] = []
+## Ticks after a kill a tap at the same bot is still at its corpse: the client draws the bot alive until the kill comes
+## back, at most a delivery window (2 x CONFIRM_SEC), and a respawn takes longer than that.
+const CORPSE_SEC := 1.2
 
 
 func _ready() -> void:
@@ -126,6 +134,9 @@ func _run() -> void:
 		if shot_tick < 0:
 			_untagged += 1
 		(_hit_ticks.get_or_add(v, []) as Array).append(shot_tick)
+		if bool(info.get("lethal", false)) and shot_tick >= 0:
+			(_lethal_ticks.get_or_add(v, []) as Array).append(shot_tick)
+		_hit_arrived["%d:%d" % [v, shot_tick]] = _client_tick(g)
 		_confirmed_shots["%d:%d" % [v, shot_tick]] = true)
 	print("  tick rate %d, players %d" % [int(g.get("tick_rate")), (g.call("players") as Array).size()])
 	await _taps(g)
@@ -193,6 +204,7 @@ func _taps(g: Object) -> void:
 			await get_tree().process_frame
 	Input.action_release(FcBindings.AIM)
 	Input.action_release(FcBindings.RELOAD)
+	await _judge_open_taps(g, tally)
 	print("  taps %d; aimed at the drawn torso %d; client predicted a hit %d (%d aimed); server confirmed %d of the predicted, %d of the aimed" % [
 		tally["taps"], tally["aimed"], tally["predicted"], tally["aimed_predicted"], tally["predicted_confirmed"], tally["aimed_confirmed"]])
 	spent[doing] = int(spent.get(doing, 0)) + _client_tick(g) - last_tick
@@ -205,6 +217,42 @@ func _taps(g: Object) -> void:
 		"%d of %d" % [tally["aimed_predicted"], tally["aimed"]])
 	_check(tally["aimed_confirmed"] == tally["aimed"], "every tap aimed at the drawn torso is a HIT on the server",
 		"%d of %d" % [tally["aimed_confirmed"], tally["aimed"]])
+
+
+## Judges again the taps the server had not confirmed inside CONFIRM_SEC, once the run is over and every HIT sent has had
+## time to come back. [b]A HIT naming the tap's own tick is that tap's confirmation whenever it arrives[/b]: the server tags
+## each HIT with the command tick the shooter fired on ([method FcPlayerNet.shot_tick_of]), so a late one cannot be another
+## tap's, and its lateness is the server's delivery (a 375 ms host hitch put taps 32-33 past the window, #13792), not its hit
+## registration. A tap at a bot the server had already killed, inside [constant CORPSE_SEC] of the kill, is left out: the
+## client still drew the corpse alive, and the server rightly refuses to hit a dead bot (tap 34 there).
+func _judge_open_taps(g: Object, tally: Dictionary) -> void:
+	if _open_taps.is_empty():
+		return
+	var rate := float(Engine.physics_ticks_per_second)
+	var drain_until := _client_tick(g) + ceili(CONFIRM_SEC * 2.0 * rate)
+	await _until(func() -> bool: return _client_tick(g) >= drain_until, CONFIRM_SEC * 40.0)
+	var late := 0
+	for open in _open_taps:
+		var victim := int(open["victim"])
+		var key := "%d:%d" % [victim, int(open["tick"])]
+		if _confirmed_shots.has(key):
+			late += 1
+			tally["predicted_confirmed"] += int(bool(open["said_hit"]))
+			tally["aimed_confirmed"] += int(bool(open["is_aimed"]))
+			print("    tap %2d confirmed late: the server's HIT naming tick %d came back on client tick %d, %d ticks after the shot" % [
+				int(open["n"]), int(open["tick"]), int(_hit_arrived.get(key, -1)), int(_hit_arrived.get(key, -1)) - int(open["tick"])])
+			continue
+		var killed_on := -1
+		var kills: Array = _lethal_ticks.get(victim, [])
+		for s: int in kills:
+			if s < int(open["tick"]) and int(open["tick"]) - s <= ceili(CORPSE_SEC * rate):
+				killed_on = s
+		if killed_on >= 0:
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: bot %d was already dead on the server, killed by the shot of tick %d" % [int(open["n"]), victim, killed_on])
+	print("  %d of %d unconfirmed taps confirmed late by their own tick" % [late, _open_taps.size()])
 
 
 ## Why [param me] cannot tap yet ("" when it can). An empty magazine is reloaded with the reload key, as a player does:
@@ -278,6 +326,8 @@ func _tap(g: Object, me: FcPlayer, target: FcPlayer, tally: Dictionary) -> Strin
 	var miss_m := _ray_gap(_shot.origin, _shot.direction, pin["at"])
 	var said_hit: bool = _sparked_on(_shot, pin["feet"]) or pin["drawn_hit"]
 	var is_aimed: bool = miss_m <= AIMED_M and not pin["blocked"] and not pin["invulnerable"]
+	if not waited and (said_hit or is_aimed):
+		_open_taps.append({"n": tally["taps"], "victim": victim, "tick": _shot.tick, "said_hit": said_hit, "is_aimed": is_aimed})
 	tally["predicted"] += int(said_hit)
 	tally["predicted_confirmed"] += int(said_hit and waited)
 	tally["aimed"] += int(is_aimed)
