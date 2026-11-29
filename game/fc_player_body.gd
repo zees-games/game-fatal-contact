@@ -527,7 +527,10 @@ func fit_hitboxes_to_crouch(crouch: float) -> void:
 	if hitboxes == null or controller == null or controller.tunables == null:
 		return
 	var t := controller.tunables
-	var k := lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(crouch, 0.0, 1.0))
+	_fit_hitboxes_k(lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(crouch, 0.0, 1.0)))
+
+## The zones at height scale [param k] ([method fit_hitboxes_to_crouch]'s, or gs-sim's post-head row's).
+func _fit_hitboxes_k(k: float) -> void:
 	if FcHullGrid.enabled and k == _fit_k:
 		return
 	_fit_k = k
@@ -717,22 +720,24 @@ func tick_post(tick: int, delta: float, combat_command: GSWeaponCommand) -> GSWe
 ## [method tick_post] up to its weapons. True when they tick idle through the row lane: the caller then hands
 ## [method tick_idle_row] the posture row (FcGame's batched loop fills every such player's in one gs-sim call).
 func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
-	var fine := FcFrameProbe.fine
-	var t_fine := Time.get_ticks_usec() if fine else 0
-	_post_moved = false
-	fit_hitboxes_to_stance()
-	if fine:
-		FcFrameProbe.add(&"p_hitbox", t_fine)
-	var t_mech := Time.get_ticks_usec()
-	if _volumes_asked_tick != tick and mechanics_native and volume_pre != null:
-		volume_pre.mark_one(tick, self)
-	var clear := _volumes_skip(tick, _tick_start)
-	_run_map_mechanics(_tick_start, delta, clear)
-	var t_follow := FcFrameProbe.lap_start()
-	_follow_map_volumes(clear)
-	FcFrameProbe.lap(&"pm_follow", t_follow)
-	FcFrameProbe.add(&"p_mechanics", t_mech)
-	var t_tail := FcFrameProbe.lap_start()
+	var t_tail := 0
+	if not _post_head_fast(tick):
+		var fine := FcFrameProbe.fine
+		var t_fine := Time.get_ticks_usec() if fine else 0
+		_post_moved = false
+		fit_hitboxes_to_stance()
+		if fine:
+			FcFrameProbe.add(&"p_hitbox", t_fine)
+		var t_mech := Time.get_ticks_usec()
+		if _volumes_asked_tick != tick and mechanics_native and volume_pre != null:
+			volume_pre.mark_one(tick, self)
+		var clear := _volumes_skip(tick, _tick_start)
+		_run_map_mechanics(_tick_start, delta, clear)
+		var t_follow := FcFrameProbe.lap_start()
+		_follow_map_volumes(clear)
+		FcFrameProbe.lap(&"pm_follow", t_follow)
+		FcFrameProbe.add(&"p_mechanics", t_mech)
+	t_tail = FcFrameProbe.lap_start()
 
 	var state := controller.state
 
@@ -765,6 +770,91 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	_cool_now = not _idle_now and _would_cool(tick)
 	FcFrameProbe.lap(&"ph_tail", t_tail)
 	return (_idle_now or _cool_now) and idle_row_lane and controller != null
+
+
+## gs-sim's post-head row for this player ([code]fc_post_head_pass.gd[/code]): the tick it was answered on and its
+## index in [member _head_out]; the tunables revision the cached reach test and crouch ratio were made at.
+var _head_tick := -1
+var _head_row := 0
+var _head_rev := -1
+var _head_reach := false
+var _head_ratio := 1.0
+## The answer the row indexes ([code]FcPostHeadPass[/code] hands every row's player the one array).
+var _head_out := PackedFloat64Array()
+## For the parity suite: an answered row also runs the script's tests, [member head_misses] counts the rows that
+## disagree and the player takes the script path. Off in play. [member head_fast]: players that took the fast path.
+static var head_verify := false
+static var head_fast: int = 0
+static var head_checked: int = 0
+static var head_misses: int = 0
+## Floats per answered row (gs_sim_players::post_head OUT).
+const HEAD_OUT := 6
+
+
+## The post-head pass's gate for this player on [param tick]: 1 marked clear with a body inside the prefilter's
+## reaches ([method _volumes_skip]'s tests but the distance), 0 not, -1 no row (no motor or tunables).
+func head_gate(tick: int) -> float:
+	if controller == null or controller.motor == null or controller.tunables == null:
+		return -1.0
+	var mt := controller.motor.tunables
+	var t := controller.tunables
+	var rev := mt.revision * 65536 + t.revision if mt != null else -1
+	if rev < 0:
+		return -1.0
+	if rev != _head_rev:
+		_head_rev = rev
+		var slack := FcVolumePrefilter.SLACK
+		var side := mt.radius + ladder.reach + slack
+		var up := maxf(mt.stand_height, swim.waist) + slack
+		_head_reach = side <= minf(minf(FcVolumePrefilter.BELOW.x, FcVolumePrefilter.BELOW.z), minf(FcVolumePrefilter.ABOVE.x, FcVolumePrefilter.ABOVE.z)) \
+			and up <= FcVolumePrefilter.BELOW.y and slack <= FcVolumePrefilter.ABOVE.y
+		_head_ratio = t.crouch_height / maxf(t.stand_height, 0.01)
+	return 1.0 if _head_reach and _volumes_clear_tick == tick else 0.0
+
+
+## [method tick_post_head]'s head from gs-sim's row: a player marked clear whose feet stayed within the slack of the
+## tick start and still stand where the motor left them fits its zones at the row's scale, skips the map's volumes
+## (counted as [method _volumes_skip]'s skip) and keeps only the fall-out check. False runs the script's head.
+func _post_head_fast(tick: int) -> bool:
+	if _head_tick != tick:
+		return false
+	_head_tick = -1
+	var out := _head_out
+	var b := _head_row * HEAD_OUT
+	if b + HEAD_OUT > out.size() or out[b] != 1.0:
+		return false
+	var state := controller.state
+	var end := Vector3(out[b + 3], out[b + 4], out[b + 5])
+	if end != state.position or _volumes_clear_tick != tick:
+		return false
+	var skip := out[b + 1] == 1.0
+	if head_verify or mechanics_verify:
+		var t := controller.tunables
+		var k := lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(state.crouch_fraction, 0.0, 1.0))
+		head_checked += 1
+		if skip != _volumes_skip(tick, _tick_start) or k != out[b + 2]:
+			head_misses += 1
+		return false
+	if not skip or _tick_start.distance_squared_to(state.position) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
+		return false
+	_post_moved = false
+	if hitboxes != null:
+		_fit_hitboxes_k(out[b + 2])
+	if _map != null and _map.mechanics != null:
+		if _map.mechanics.acts() or not ladder.volumes.is_empty() or not swim.volumes.is_empty():
+			_post_moved = true
+		mechanics_skips += 1
+		if not lean_tick or global_position != state.position:
+			global_position = state.position
+	if _map != null and _map.is_imported():
+		var feet := state.position
+		if feet.y < _map.bounds.position.y - _fall_out_depth and not _map.spawns.is_empty():
+			var at: Transform3D = _map.spawns[0]
+			controller.teleport(at.origin, rad_to_deg(at.basis.get_euler().y), 0.0)
+			_post_moved = true
+			_forget_drawn()
+	head_fast += 1
+	return true
 
 
 ## The idle (or cooling, [method _would_cool]) weapon tick of a [method tick_post_head] that answered true: [param row]

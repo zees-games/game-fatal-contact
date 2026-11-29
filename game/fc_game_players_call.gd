@@ -125,6 +125,12 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		controller.end_tick(_tick, player.body_d)
 		if fine:
 			FcFrameProbe.lap(&"c_end", t_fine)
+	if _head_due:
+		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
+		_head_due = false
+		var t_hp := FcFrameProbe.lap_start()
+		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
+		FcFrameProbe.lap(&"pb_head_pass", t_hp)
 	var rested := controller.state.position
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
 	var outcome: GSWeaponOutcome = null

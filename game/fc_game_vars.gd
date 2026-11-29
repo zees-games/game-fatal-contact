@@ -8,6 +8,7 @@ const FcNativeTick := preload("fc_native_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
+const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
@@ -125,6 +126,11 @@ var _pc_surfing := false
 var _pc_fine := false
 var _pc_post_lane := false
 var _pc_mark_due := false
+## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
+## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
+var _head_pass := FcPostHeadPass.new()
+var _head_due := false
+var _head_ids: Array[int] = []
 ## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its

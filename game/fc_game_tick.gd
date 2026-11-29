@@ -261,6 +261,8 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)
 	_activity.begin(match_node)
+	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
+	_head_ids = ids
 	var rows: GSFpsTickEvents = _tick_events if FcHullGrid.events else null
 	if rows != null and FcNativeTick.players and _players_call_ready():
 		t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
