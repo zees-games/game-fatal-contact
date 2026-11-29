@@ -238,15 +238,7 @@ func _sample(time: float) -> Dictionary:
 		out["run"] = snappedf(float(arms.get(&"run")), 0.001)
 	if not out["holding"] or not (arms.arms() is GSHumanoidFigure):
 		return out
-	out["hand_error"] = snappedf(arms.hand_error(grip), 0.0001)
-	var wrist := arms.wrist_targets(grip)
-	var sk := (arms.arms() as GSHumanoidFigure).skeleton()
-	for pair in [["R", "Middle1.R", 0], ["L", "Middle1.L", 1]]:
-		var bi := sk.find_bone(pair[1])
-		if bi >= 0 and wrist.size() > pair[2]:
-			var d: Vector3 = to_cam.basis * (wrist[pair[2]] - sk.global_transform * sk.get_bone_global_pose(bi).origin)
-			out["herr_" + pair[0]] = "%.3f,%.3f,%.3f" % [d.x, d.y, d.z]
-	out["reach_dbg"] = "extL=%.3f gapL=%.3f lean=%.3f maxlean=%.3f extmax=%.2f ext=%s" % [arms.reach_extended_left, arms.hand_gap_left, arms._leaned.length(), arms.max_lean, arms.reach_extend_max, arms.extend_reach]
+	_hand_error_fields(arms, grip, to_cam, out)
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
 	var at := {}
 	for bone in ARM_BONES:
@@ -276,6 +268,19 @@ func _sample(time: float) -> Dictionary:
 	if wall != null and "amount" in wall:
 		out["wall"] = snappedf(float(wall.get(&"amount")), 0.001)
 	return out
+
+
+## The hand-to-grip error fields of a sample: the wrist target miss per hand in camera space, and the reach debug line.
+func _hand_error_fields(arms: GSPlayerViewArms, grip: GSViewGrip, to_cam: Transform3D, out: Dictionary) -> void:
+	out["hand_error"] = snappedf(arms.hand_error(grip), 0.0001)
+	var wrist := arms.wrist_targets(grip)
+	var sk := (arms.arms() as GSHumanoidFigure).skeleton()
+	for pair in [["R", "Middle1.R", 0], ["L", "Middle1.L", 1]]:
+		var bi := sk.find_bone(pair[1])
+		if bi >= 0 and wrist.size() > pair[2]:
+			var d: Vector3 = to_cam.basis * (wrist[pair[2]] - sk.global_transform * sk.get_bone_global_pose(bi).origin)
+			out["herr_" + pair[0]] = "%.3f,%.3f,%.3f" % [d.x, d.y, d.z]
+	out["reach_dbg"] = "extL=%.3f gapL=%.3f lean=%.3f maxlean=%.3f extmax=%.2f ext=%s" % [arms.reach_extended_left, arms.hand_gap_left, arms._leaned.length(), arms.max_lean, arms.reach_extend_max, arms.extend_reach]
 
 
 ## Where the muzzle (the flash and tracer origin) sits against the weapon's drawn meshes, in camera space (forward is -z):
