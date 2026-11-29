@@ -370,7 +370,9 @@ func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
 func note_hit(victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool) -> void:
 	_build_feedback()
 	hit_marker.flash(lethal, headshot)
-	damage_numbers.add(victim, amount, point, headshot)
+	# Nothing dealt: a hit on somebody killed the moment before ([method FcGame._confirm_traded_hits]) has no number.
+	if amount > 0.0:
+		damage_numbers.add(victim, amount, point, headshot)
 
 
 ## A kill's award, as every client hears it. For the followed player's own kill: the

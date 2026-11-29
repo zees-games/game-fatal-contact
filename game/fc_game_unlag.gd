@@ -150,15 +150,23 @@ func unlag_crouch_at(id: int, at: float) -> float:
 
 ## gs-combat's rewind: every other living player, put where they were at [param view_tick], in the stance they had then:
 ## the zones fit the present crouch, and a target that crouched since would be traced a standing head too short.
+## [b]Alive as of [param view_tick], not as of now[/b]: a hitscan shot whose view tick is no later than a player's death
+## ([member _died_tick]) traces them too. The shooter drew them alive, and they were; the kill landed in the one
+## interpolation delay and round trip that shooter could not see yet, or earlier in this same tick's shot loop.
+## Skipping everybody dead now made the first shot the server processed win: a second shooter's hit drawn on a
+## live target was lost (the hosted hitreg suite's 11 of 12, `skipped={id:"dead"}`).
 func _unlag_rewind(view_tick: float) -> void:
 	for id in _players:
 		if id == _unlag_shooter:
 			continue
 		var player: FcPlayer = _players[id]
+		var traded := false
 		if not player.health.alive:
-			if shot_debug and _unlag_ray != null:
-				_unlag_skipped[id] = "dead"
-			continue
+			traded = _unlag_shot and float(_died_tick.get(id, -1)) >= view_tick
+			if not traded:
+				if shot_debug and _unlag_ray != null:
+					_unlag_skipped[id] = "dead"
+				continue
 		# A hitscan shot: where the shooter's screen blended them, when the command named its two snapshots.
 		var then: Variant = shot_feet_fn.call(id, _unlag_shooter, view_tick) if _unlag_shot and shot_feet_fn.is_valid() else null
 		var crouch := -1.0
@@ -178,6 +186,10 @@ func _unlag_rewind(view_tick: float) -> void:
 			_note_nearest(id, then, player.global_position, why)
 		_unlag_moved[id] = player.global_position
 		player.global_position = then
+		if traded:
+			# Only for this trace: [method _unlag_restore] takes the zones back, and gs-health refuses the damage.
+			player.hitboxes.enabled = true
+			_unlag_traded[id] = true
 		if crouch < 0.0:
 			crouch = unlag_crouch_at(id, view_tick)
 		if crouch >= 0.0 and player.controller != null and crouch != player.controller.state.crouch_fraction:
@@ -212,6 +224,24 @@ func _unlag_restore() -> void:
 		if player != null:
 			player.fit_hitboxes_to_stance()
 	_unlag_refit.clear()
+	for id in _unlag_traded:
+		var player: FcPlayer = _players.get(id)
+		if player != null:
+			player.hitboxes.enabled = player.health.alive
+
+
+## gs-health's refusal of damage to the dead ([method GSHealth.apply]).
+const DEAD_REFUSAL := "victim is already dead"
+
+## A hit on a player the rewind traced alive though they died since: gs-health refused it ("already dead",
+## no damage, no second kill), and the shooter is still told it landed, with nothing dealt and not lethal.
+## Their client drew the hit on a body it was right to draw alive.
+func _confirm_traded_hits(shot: GSShot) -> void:
+	for damage in shot.damages:
+		# Refused for being dead and nothing else: friendly fire or spawn protection on the same body is not a hit.
+		if damage.refusal == DEAD_REFUSAL and _unlag_traded.has(damage.victim) and damage.attacker != damage.victim:
+			hit_confirmed.emit(damage.attacker, damage.victim, 0.0, damage.point, damage.is_headshot(), false)
+	_unlag_traded.clear()
 
 
 ## Slots in a position ring: [constant UNLAG_SECONDS] of ticks at this game's rate (never under [constant UNLAG_HISTORY]).
