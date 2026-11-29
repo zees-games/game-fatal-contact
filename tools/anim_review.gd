@@ -149,6 +149,13 @@ func _hide_own_shot_fx(me: Node) -> void:
 	var fx: Variant = rig.call(&"shot_fx")
 	if fx is Node:
 		var _tagged := GSGameVisualQaViews.tag_layers(fx as Node, VIEW_LAYER)
+	# The held gun's remote flashes are pooled under the shared fx pool, not under its own fx: they hung in the first-person
+	# capture beside the view model's muzzle as a second, far larger flash. Only those flashes: the pool also parks the rig's own fx.
+	var pool: Node = AwFxPool.current()
+	if pool != null:
+		for child: Node in pool.get_children():
+			if child is GSMuzzleFlash:
+				var _flash_tagged := GSGameVisualQaViews.tag_layers(child, BODY_LAYER)
 	var held: Variant = me.get(&"held")
 	if held is Object and (held as Object).get(&"_draws_own") != null:
 		held.set(&"_draws_own", false)
