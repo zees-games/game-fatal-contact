@@ -320,7 +320,7 @@ func _check_prewarm(game: FcGame, drops: GSWeaponDrops, snap: Dictionary, open_s
 	var ids: Array = FcWeaponDropWiring.prewarm_ids()
 	_check(ids.size() > 3, "the pre-warm walks every weapon with art", str(ids.size()))
 	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
-	# A weapon a player starts with is parked POOL_DEPTH deep, any other once.
+	# A weapon a player starts with is parked POOL_DEPTH deep, any other pick_depth() deep (PICK_DEPTH, 1 with cl_drop_pool 0).
 	var starters := 0
 	var single: StringName = &""
 	for id: StringName in ids:
@@ -332,7 +332,8 @@ func _check_prewarm(game: FcGame, drops: GSWeaponDrops, snap: Dictionary, open_s
 	for spare: Array in drops._parked.get(single, []):
 		(spare[0] as Node).free()
 	drops._parked.erase(single)
-	var want: int = ids.size() + starters * (FcWeaponDropWiring.POOL_DEPTH - 1)
+	var depth: int = FcWeaponDropWiring.pick_depth()
+	var want: int = starters * FcWeaponDropWiring.POOL_DEPTH + (ids.size() - starters) * depth
 	var next := FcWeaponDropWiring.prewarm_step(game, ids, 0, Time.get_ticks_msec() + 60000)
 	_check(next == ids.size() and builds[0] == want and single != &"", "one body is built per weapon under the cover, a starting weapon's pool deep", "%d of %d, %d builds, want %d" % [next, ids.size(), builds[0], want])
 	_check(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - orphans_before >= ids.size(), "the bodies wait out of the tree")
@@ -340,10 +341,11 @@ func _check_prewarm(game: FcGame, drops: GSWeaponDrops, snap: Dictionary, open_s
 	var warmed: StringName = single
 	var warm_state: Dictionary = (snap["state"] as Dictionary).duplicate()
 	warm_state["id"] = warmed
-	var _w := drops.spawn(warm_state, open_spot, Vector3.ZERO, 22)
-	_check(builds[0] == built_warm, "the first drop of a pre-warmed weapon builds no model", "%d builds" % (builds[0] - built_warm))
+	for _i in depth:
+		var _w := drops.spawn(warm_state, open_spot, Vector3.ZERO, 22)
+	_check(builds[0] == built_warm, "the drops of a pre-warmed weapon up to its pool depth build no model", "%d builds over %d drops" % [builds[0] - built_warm, depth])
 	var _w2 := drops.spawn(warm_state, open_spot, Vector3.ZERO, 22)
-	_check(builds[0] == built_warm + 1, "a second drop beyond the parked body builds one (control)", "%d builds" % (builds[0] - built_warm))
+	_check(builds[0] == built_warm + 1, "a drop beyond the parked bodies builds one (control)", "%d builds" % (builds[0] - built_warm))
 
 
 func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GSWeaponDropRules, snap: Dictionary) -> void:
