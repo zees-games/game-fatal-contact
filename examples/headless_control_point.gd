@@ -13,6 +13,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcControlPoints := preload("../game/fc_control_points.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
+const FcMapControlPoints := preload("../maps/fc_map_control_points.gd")
 
 const TICK_RATE := 64
 const MAP := &"cp-orange-x3"
@@ -176,7 +177,7 @@ func _test_bots() -> void:
 	for p in points:
 		owners.append(str(p["owner"]))
 	_check(owners == ["red", "", "", "", "blue"], "red holds point 1, blue point 5, the rest neutral", str(owners))
-	_check(points.size() > 0 and absf(float(points[0]["radius"]) - FcBspMap.CONTROL_POINT_RADIUS_UNITS * FcBspMap.METRES_PER_UNIT) < 0.05, "the default radius is 160 units",
+	_check(points.size() > 0 and absf(float(points[0]["radius"]) - FcMapControlPoints.CONTROL_POINT_RADIUS_UNITS * FcBspMap.METRES_PER_UNIT) < 0.05, "the default radius is 160 units",
 		"%.2f" % float(points[0]["radius"]) if points.size() > 0 else "")
 	var game := _new_game(map)
 	if game == null:

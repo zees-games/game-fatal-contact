@@ -124,3 +124,29 @@ static func front(manager: GSObjectiveManager) -> GSObjective:
 	if next == null:
 		next = next_for(manager, BLUE if leader == RED else RED)
 	return next
+
+
+## The point a control point game is being fought over (see `front`) on an objectives
+## object, or null when it has no manager or the point has no area.
+static func front_of(objectives: Variant) -> GSObjective:
+	var manager: Variant = objectives.get("manager")
+	if not (manager is GSObjectiveManager):
+		return null
+	var point := front(manager as GSObjectiveManager)
+	return point if point != null and point.def != null and point.def.area != null else null
+
+
+## One row per control point in line order (label, owner, capturing side, progress,
+## locked), or none when the objectives are not a control point layout.
+static func rows_of(objectives: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if objectives == null or objectives.get("layout") != &"cp" or objectives.manager == null:
+		return out
+	var manager: GSObjectiveManager = objectives.manager
+	for obj in line_of(manager):
+		out.append({
+			"label": obj.def.label, "owner": obj.owner_team,
+			"capturing": obj.progressing_team(), "progress": obj.progress(),
+			"locked": not open_to(manager, obj, RED) and not open_to(manager, obj, BLUE),
+		})
+	return out

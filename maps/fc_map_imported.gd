@@ -1,5 +1,7 @@
 extends "fc_map_atrium.gd"
 
+const FcMapControlPoints := preload("fc_map_control_points.gd")
+
 ## An imported map by id, built from its manifest, or null.
 ##
 ## [b]A fresh object every call, like the built-ins.[/b] What it holds per instance —
@@ -46,7 +48,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 		at_index += 1
 
 	map.flag_homes = FcBspMap.flag_homes_of(manifest)
-	map.control_points = FcBspMap.control_points_of(manifest)
+	map.control_points = FcMapControlPoints.control_points_of(manifest)
 	map.modes = PackedStringArray(manifest.get("modes", []))
 
 	if light:

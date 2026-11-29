@@ -325,18 +325,7 @@ func _present_slow() -> void:
 ## One row per control point in line order (owner, capturing side, progress, locked), or
 ## none outside that layout. Public so a suite can read what the row draws.
 func control_point_rows() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if game.objectives == null or game.objectives.get("layout") != &"cp" or game.objectives.manager == null:
-		return out
-	var manager: GSObjectiveManager = game.objectives.manager
-	for obj in FcControlPoints.line_of(manager):
-		out.append({
-			"label": obj.def.label, "owner": obj.owner_team,
-			"capturing": obj.progressing_team(), "progress": obj.progress(),
-			"locked": not FcControlPoints.open_to(manager, obj, FcControlPoints.RED)
-				and not FcControlPoints.open_to(manager, obj, FcControlPoints.BLUE),
-		})
-	return out
+	return FcControlPoints.rows_of(game.objectives)
 
 
 ## The clock, the two scores, the target and the mode, into the strip. Public so a render
