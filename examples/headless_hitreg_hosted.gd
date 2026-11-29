@@ -133,10 +133,20 @@ func _run() -> void:
 	await _end()
 
 
+## The tick the hosted client is on: its bridge's command tick. A networked client never calls `game.tick`, so its
+## `FcGame.current_tick()` stays where the join left it, and every wait timed by it ran to its wall-clock limit instead
+## (one tap per 12 s bolt wait, 22 of 24 taps inside the run's wall cap).
+func _client_tick(g: Object) -> int:
+	var bridge: Object = _client.get("bridge") if _client != null else null
+	if bridge != null and bridge.get("net") != null and not bool(bridge.get("net").get("is_server")):
+		return int(bridge.get("_tick"))
+	return int(g.call("current_tick"))
+
+
 func _taps(g: Object) -> void:
 	var sampler: GSFpsSampler = _client.get("_sampler")
 	var started := Time.get_ticks_msec()
-	var started_tick := int(g.call("current_tick"))
+	var started_tick := _client_tick(g)
 	var cap_ticks := ceili(RUN_CAP_SEC * maxf(1.0, float(g.get("tick_rate"))))
 	var taps := 0
 	var predicted := 0
@@ -147,7 +157,7 @@ func _taps(g: Object) -> void:
 	var hooked: Object = null
 	var rows: Array[String] = []
 	while (
-		taps < TAPS and int(g.call("current_tick")) - started_tick < cap_ticks
+		taps < TAPS and _client_tick(g) - started_tick < cap_ticks
 		and Time.get_ticks_msec() - started < int(RUN_WALL_CAP_SEC * 1000.0)
 	):
 		await get_tree().process_frame
@@ -189,7 +199,7 @@ func _taps(g: Object) -> void:
 		# Wait out the bolt, still tracking, as a player does: a press inside the cooldown fired some ticks later, after
 		# the frames below had checked the picture, and a tap the client drew landing read as a predicted miss (r8 taps 16, 19).
 		var bolt_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-		while me.arsenal.has_method(&"next_use_tick") and int(g.call("current_tick")) < int(me.arsenal.call(&"next_use_tick")) \
+		while me.arsenal.has_method(&"next_use_tick") and _client_tick(g) < int(me.arsenal.call(&"next_use_tick")) \
 				and Time.get_ticks_msec() < bolt_until:
 			await get_tree().process_frame
 			if not is_instance_valid(target) or not target.is_alive() or not me.is_alive():
@@ -216,10 +226,10 @@ func _taps(g: Object) -> void:
 		if me.arsenal.fire_mode() == GSWeaponDef.Fire.CHARGE:
 			# A charged rifle (the snipers pool's rail rifle) fires on release, and refuses one released under its
 			# minimum: a one-frame tap never left the barrel. Held to a full charge on the tracked torso, as a player does.
-			var pressed_at := int(g.call("current_tick"))
+			var pressed_at := _client_tick(g)
 			var full := int(me.arsenal.ticks_for(def, def.charge_ticks)) + 2
 			var hold_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-			while int(g.call("current_tick")) - pressed_at < full and me.is_alive() and Time.get_ticks_msec() < hold_until:
+			while _client_tick(g) - pressed_at < full and me.is_alive() and Time.get_ticks_msec() < hold_until:
 				await get_tree().process_frame
 				if is_instance_valid(target):
 					var a := angles_to(me.camera.global_position, torso(target))
@@ -227,11 +237,11 @@ func _taps(g: Object) -> void:
 			Input.action_release(FcBindings.FIRE)
 		# At least three frames, and on until the shot leaves (a slow box simulates several ticks a frame, and the shot
 		# can leave after the third), so the picture is always checked on the frame the shot is drawn.
-		var pressed_tick := int(g.call("current_tick"))
+		var pressed_tick := _client_tick(g)
 		var shot_wait := ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
 		var held_frames := 0
 		var held_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-		while held_frames < 3 or (_shot == null and int(g.call("current_tick")) - pressed_tick < shot_wait and me.is_alive()
+		while held_frames < 3 or (_shot == null and _client_tick(g) - pressed_tick < shot_wait and me.is_alive()
 				and Time.get_ticks_msec() < held_until):
 			held_frames += 1
 			await get_tree().process_frame
@@ -257,9 +267,9 @@ func _taps(g: Object) -> void:
 		Input.action_release(FcBindings.FIRE)
 		# The window is CONFIRM_SEC of game time from the shot's own tick, not wall time: a slow box runs the
 		# sim slower than the clock, and a wall window credited the previous tap's late HIT to the next tap.
-		var deadline := (_shot.tick if _shot != null else int(g.call("current_tick"))) + ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
+		var deadline := (_shot.tick if _shot != null else _client_tick(g)) + ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
 		await _until(func() -> bool:
-			return (_shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])) or int(g.call("current_tick")) >= deadline, CONFIRM_SEC * 20.0)
+			return (_shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])) or _client_tick(g) >= deadline, CONFIRM_SEC * 20.0)
 		var waited := _shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])
 		# A HIT on this bot that named another tap: the confirmation a "latest tap" match would have credited here.
 		var other := not waited and int(_confirmed.get(victim, 0)) > before
