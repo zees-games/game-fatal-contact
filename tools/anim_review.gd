@@ -255,10 +255,15 @@ func _sample(time: float) -> Dictionary:
 	out["seen.L"] = _arm_seen(cam, at, ".L")
 	out["tpose"] = (_straight_out(to_cam, at, ".R") and out["seen.R"]) or (_straight_out(to_cam, at, ".L") and out["seen.L"])
 	out["near"] = snappedf(_near_depth(cam, at, arms.arm_radius), 0.0001)
-	out["intersect"] = snappedf(_inside_weapon(weapon, at), 0.0001) if weapon != null else 0.0
+	# The arms are simulated at life size beside the shrunk hands frame and DRAWN draw_depth times further out about the eye
+	# (same pixels), where the full-size weapon is: judge them against the weapon where they are seen.
+	var seen_at := {}
+	for bone: String in at:
+		seen_at[bone] = cam.global_position + ((at[bone] as Vector3) - cam.global_position) * arms.draw_depth
+	out["intersect"] = snappedf(_inside_weapon(weapon, seen_at), 0.0001) if weapon != null else 0.0
 	out["intersect_part"] = _isect_part
 	if float(out["intersect"]) > 0.0:
-		out["intersect_side"] = "R" if _inside_weapon(weapon, at, [".R"]) >= float(out["intersect"]) else "L"
+		out["intersect_side"] = "R" if _inside_weapon(weapon, seen_at, [".R"]) >= float(out["intersect"]) else "L"
 	var wall = view.get(&"_wall")
 	if wall != null and "amount" in wall:
 		out["wall"] = snappedf(float(wall.get(&"amount")), 0.001)
