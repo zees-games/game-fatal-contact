@@ -213,6 +213,10 @@ func _process(delta: float) -> void:
 	var model: AwViewModel = body.weapons.view_model() if body.weapons != null else null
 	global_position = camera.global_position
 	global_rotation = Vector3(camera.global_rotation.x if holding() else 0.0, camera.global_rotation.y, 0.0)
+	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
+	if model != null and holding() and _art_of(model)[3]:
+		var kick: Transform3D = model.call(&"hands_kick")
+		global_transform = kick * global_transform
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
 	if "draw_depth" in arms:
@@ -269,7 +273,7 @@ func _art_of(model: AwViewModel) -> Array:
 	var id := model.get_instance_id()
 	if id != _art_model:
 		_art_model = id
-		_art = [model.has_method(&"art_hand_scale"), model.has_method(&"art_forearm_scale"), model.has_method(&"art_max_lean")]
+		_art = [model.has_method(&"art_hand_scale"), model.has_method(&"art_forearm_scale"), model.has_method(&"art_max_lean"), model.has_method(&"hands_kick")]
 	return _art
 
 
