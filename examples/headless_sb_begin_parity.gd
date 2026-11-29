@@ -1,6 +1,7 @@
 extends GSGameCheckSuite
 
 const FcBots := preload("../game/fc_bots.gd")
+const FcBotCoast := preload("../game/fc_bot_coast.gd")
 const FcBotContacts := preload("../game/fc_bot_contacts.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcGame := preload("../game/fc_game.gd")
@@ -15,7 +16,9 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 ## reads every weapon row again, and counts what differs. Without the library only the fresh lane runs, and the suite says so.
 ## `bot_native_setup`: the same match through the server's batched begin ([method FcBotThreads.think_all]) with the thinking
 ## bots' views set up in one gs-sim call (`GSSimBotContacts.setup_views`) plays as the script's bot-by-bot `think_setup`: the
-## same commands, states, teleport flags, last positions and the views each brain was handed, every tick.
+## same commands, states, teleport flags, last positions and the views each brain was handed, every tick; and the brain
+## steps gs-sim's plan names (`GSSimBotContacts.setup_plan`: brain registered, settings synced, objective role) leave the same
+## brain map, settings revisions, personas and roles every tick as the script taking every step.
 
 const TICK_RATE := 66
 const BOTS := 12
@@ -23,7 +26,7 @@ const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
 const SECTIONS := 2
-const CHECKS := 11
+const CHECKS := 12
 
 var _entered := 0
 var _completed := 0
@@ -79,6 +82,7 @@ func _run() -> void:
 	var setup_was := FcBotContacts.setup
 	var setup_native := native and ClassDB.class_has_method(&"GSSimBotContacts", &"setup_views") \
 			and ClassDB.class_has_method(&"GSSimBotContacts", &"fill_resident_parts")
+	var plan_native := setup_native and ClassDB.class_has_method(&"GSSimBotContacts", &"setup_plan")
 	if not setup_native:
 		print("gs-sim has no GSSimBotContacts.setup_views: only the script setup is exercised")
 	_batched = true
@@ -97,7 +101,7 @@ func _run() -> void:
 			first_setup = i
 			break
 	_check(first_setup == -1 and set_up[0].size() == scripted[0].size() and scripted[0].size() == ticks,
-		"batched setup: every tick's commands, states, teleports, last positions and handed views are the script's",
+		"batched setup: every tick's commands, states, teleports, last positions, handed views, brain map, settings, personas and roles are the script's",
 		"first differing tick %d" % first_setup)
 	if setup_native:
 		_check(set_up[8] > 0, "gs-sim set up the thinking bots' views (%d bot ticks)" % set_up[8])
@@ -105,6 +109,10 @@ func _run() -> void:
 	else:
 		_check(true, "no library: gs-sim setup is not checked")
 		_check(true, "no library: the parts fill is not checked")
+	if plan_native:
+		_check(scripted[10] == 0 and set_up[10] > 0, "gs-sim planned the thinking bots' brain steps only when on (%d off, %d on)" % [scripted[10], set_up[10]])
+	else:
+		_check(true, "no library: the brain step plan is not checked")
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -125,8 +133,9 @@ func _kill(game: FcGame, killer: int, victim: int) -> void:
 
 
 ## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots set up
-## in gs-sim, parts ticks]. With [member _batched] the bots think through [method FcBotThreads.think_all] and each tick's digest
-## also holds every mind's teleport flag, last position and the view its brain was handed.
+## in gs-sim, parts ticks, bots planned]. With [member _batched] the bots think through [method FcBotThreads.think_all] and each
+## tick's digest also holds every mind's teleport flag, last position, the view its brain was handed, whether the world's brain
+## map holds its brain, its settings' revision, its persona and its objective role.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_resident_%d" % (1 if FcBotContacts.resident else 0)
@@ -148,7 +157,7 @@ func _play(def: Variant) -> Array:
 	game.tick({})
 	await get_tree().process_frame
 	var counts0 := [FcBotContacts.resident_ticks, FcBotContacts.resident_kept, FcBotContacts.resident_wrote,
-		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks]
+		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks, FcBotCoast.planned]
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -185,6 +194,7 @@ func _play(def: Variant) -> Array:
 				var me := mind.t_me
 				if me != null:
 					row.append_array([me.view_yaw, me.view_pitch, me.position.x, me.position.y, me.position.z, me.health, me.team])
+				said.append(_brain_digest(game, players[i].player_id, mind))
 		else:
 			for i in players.size():
 				var command: Variant = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
@@ -203,7 +213,7 @@ func _play(def: Variant) -> Array:
 	var out := [digests, "batched play" if _batched else "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
 		FcBotContacts.resident_ticks - counts0[0], FcBotContacts.resident_kept - counts0[1], FcBotContacts.resident_wrote - counts0[2],
 		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5],
-		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7]]
+		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7], FcBotCoast.planned - counts0[8]]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
@@ -217,3 +227,13 @@ func _join(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.Mind], id
 		var mind := FcBots.Mind.new()
 		mind.seed = id
 		minds.append(mind)
+
+
+## The brain steps' outputs for bot [param id]: whether the world's brain map holds [param mind]'s brain, its settings'
+## revision, its persona and its objective role.
+func _brain_digest(game: FcGame, id: int, mind: FcBots.Mind) -> String:
+	var world := FcBots.world_for(game)
+	var held: Variant = world.brains.get(id, null)
+	var role: StringName = world.objective.role_of(id) if world.objective != null else &"-"
+	return "%s:%s:%d:%s:%s" % [held != null, held == mind.brain, mind.settings.revision if mind.settings != null else -1,
+		mind.persona.id if mind.persona != null else &"-", role]

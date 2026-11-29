@@ -149,6 +149,7 @@ static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 
 ## [method think_setup] after [method setup_brain], for one bot: its objective, then [method setup_view].
 static func setup_rest(world: World, bot: FcPlayer, mind: Mind) -> void:
+	world.plan_epoch += 1
 	setup_objective(world, bot, mind, world.contact(bot.player_id).team)
 	setup_view(world, bot, mind)
 
@@ -171,6 +172,32 @@ static func setup_view(world: World, bot: FcPlayer, mind: Mind) -> void:
 ## The first half of [method think_setup], in the order bots are set up (brain slots are dealt in it): the world refreshed and
 ## the brain made or kept; an empty array, or still commands while no brain slot is free.
 static func setup_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
+	var idle := brain_ready(game, bot, mind, tick, tick_rate, world)
+	if idle.is_empty():
+		setup_kept(world, bot, mind)
+	return idle
+
+
+## [method setup_brain]'s steps that repeat every tick: the brain in [member World.brains] and its settings synced.
+static func setup_kept(world: World, bot: FcPlayer, mind: Mind) -> void:
+	world.brains[bot.player_id] = mind.brain
+	if mind.settings != null:
+		var _resynced := mind.settings.sync()
+
+
+## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
+static func settings_base(world: World, game: Object) -> GSBotSettings:
+	var base := GSBotSettings.of(game)
+	if base != world.plan_base:
+		world.plan_base = base
+		_plan_gens += 1
+		world.plan_gen = _plan_gens
+	return base
+
+
+## [method setup_brain] without [method setup_kept]: the world refreshed and the brain made unless kept; an empty array, or
+## still commands while no brain slot is free.
+static func brain_ready(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
 	var t_refresh := Time.get_ticks_usec()
 	world.refresh(tick, tick_rate)
 	FcFrameProbe.add(&"bot_refresh", t_refresh)
@@ -189,7 +216,8 @@ static func setup_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 			return idle
 		var t_new := FcFrameProbe.lap_start()
 		var bot_seed := mind.seed if mind.seed != 0 else bot.player_id
-		var base := GSBotSettings.of(game)
+		var base := settings_base(world, game)
+		mind.settings_gen = world.plan_gen
 		mind.persona = world.deal_persona(pool, bot.player_id) if pool != null else null
 		mind.settings = GSBotSettings.derived(base, mind.persona, bot_seed) if mind.persona != null else null
 		mind.persona_bias = mind.persona.role_bias() if mind.persona != null else Vector3.ZERO
@@ -201,9 +229,6 @@ static func setup_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 			mind.brain.tricks.slide_speed = body_tunables.slide_min_speed * 1.18
 			mind.brain.tricks.wall_run_speed = body_tunables.wall_run_min_speed * 1.17
 		FcFrameProbe.lap(&"bt_brain_new", t_new)
-	world.brains[bot.player_id] = mind.brain
-	if mind.settings != null:
-		var _resynced := mind.settings.sync()
 	FcFrameProbe.lap(&"bt_setup", t_setup)
 	return _PENDING
 
@@ -386,6 +411,8 @@ static var reuse_commands := true
 
 ## bot_brains_per_tick: brains built on one tick at most; a bot past it stands still until a later tick builds its own. 0 = no limit.
 static var brains_per_tick := 4
+## The last [member World.plan_gen] dealt (see [method settings_base]).
+static var _plan_gens := 0
 
 ## Whether the think tiers come from [code]GSBotThinkTier.schedule[/code] (gs-bot API 27) or, on a host's gs-bot 26
 ## (the live shell's pin), from period, until_beat and body_period, which answer the same. headless_botthreads plays both.
@@ -780,6 +807,7 @@ static func forget(game: Object, id: int) -> void:
 		var held: Variant = game.get_meta(WORLD_META)
 		if held is World:
 			(held as World).brains.erase(id)
+			(held as World).plan_epoch += 1
 			(held as World)._loadouts.erase(id)
 			(held as World).woken.erase(id)
 			if (held as World).objective != null:

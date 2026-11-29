@@ -3,7 +3,8 @@ extends RefCounted
 ## view carried on and each firing coaster's recoil turn, bit for bit [method FcBots._coast] and [method FcBots.recoil_preview]
 ## (headless_botthreads). Off, or without the library, every bot takes [method FcBots.think_begin].
 ## The bots that think are set up the same way when [member FcBotContacts.setup] is on: each brain made or kept in turn
-## ([method FcBots.setup_brain]), then every view and teleport test in one gs-sim call ([method FcBotContacts.setup_views]).
+## ([method FcBots.brain_ready]), then the brain steps not already done named by one gs-sim call ([method FcBotContacts.setup_plan])
+## and every view and teleport test in another ([method FcBotContacts.setup_views]).
 
 const FcBots := preload("fc_bots.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
@@ -15,6 +16,8 @@ const CHANNEL := "fc.bots"
 static var enabled := true
 ## Coasting bots worked natively since start (the suites read it to know the native path ran).
 static var batched := 0
+## Thinking bots whose brain steps gs-sim's plan named since start (the suites read it to know the plan ran).
+static var planned := 0
 
 static var _native: Object
 ## [method begin_all]'s coasting and firing bot indices and its fault fields, reused call to call (main thread).
@@ -30,6 +33,9 @@ static var _setting: Array[int] = []
 static var _setup_rows := PackedInt32Array()
 static var _setup_turn := PackedFloat64Array()
 static var _setup_last := PackedVector3Array()
+## The setting bots' player ids and plan input bits (see [method FcBotContacts.setup_plan]).
+static var _setup_ids := PackedInt32Array()
+static var _setup_flags := PackedByteArray()
 
 
 ## The native coaster, or null (off, or no gs-sim with the [code]bot_coast[/code] module).
@@ -65,7 +71,7 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 			if bot == null:
 				early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
 			elif batch_setup:
-				early = FcBots.setup_brain(game, bot, mind, tick, tick_rate, world)
+				early = FcBots.brain_ready(game, bot, mind, tick, tick_rate, world)
 				if early.is_empty():
 					_setting.append(i)
 			else:
@@ -91,7 +97,7 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 				_recoil.append_array(row)
 	FcFrameProbe.lap(&"bt_gate", t_gate)
 	if not _setting.is_empty():
-		_setup_all(world, players, minds)
+		_setup_all(game, world, players, minds)
 	if coasting.is_empty():
 		return
 	var t_coast := FcFrameProbe.lap_start()
@@ -115,10 +121,10 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	FcFrameProbe.lap(&"bt_coast", t_coast)
 
 
-## The second half of [method FcBots.think_setup] for the bots [method begin_all] set the brains of ([member _setting]): their objectives
-## in turn, then every view and teleport test in one gs-sim call; in script, bot by bot, when this tick's table is not gs-sim's or it
-## declines. Nothing these write is read by another bot's setup, so the order is the script's.
-static func _setup_all(world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
+## The rest of [method FcBots.think_setup] for the bots [method begin_all] made or kept the brains of ([member _setting]): the
+## brain steps gs-sim's plan names and the objectives in turn, then every view and teleport test in one gs-sim call; in script,
+## bot by bot, when this tick's table is not gs-sim's or it declines. Nothing these write is read by another bot's setup.
+static func _setup_all(game: Object, world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
 	var t_setup := FcFrameProbe.lap_start()
 	var contacts: FcBotContacts = world._native_contacts
 	var t: GSBotContactTable = world.table() if contacts.setup_ready(world) else null
@@ -130,15 +136,16 @@ static func _setup_all(world: FcBots.World, players: Array[FcPlayer], minds: Arr
 			t = null
 	if t == null:
 		for i in _setting:
+			FcBots.setup_kept(world, players[i], minds[i])
 			FcBots.setup_rest(world, players[i], minds[i])
 		FcFrameProbe.lap(&"bt_setup", t_setup)
 		return
+	_setup_brains(game, world, contacts, t, players, minds)
 	_setup_turn.resize(n * 3)
 	_setup_last.resize(n)
 	for k in n:
 		var bot: FcPlayer = players[_setting[k]]
 		var mind: FcBots.Mind = minds[_setting[k]]
-		FcBots.setup_objective(world, bot, mind, t.teams[_setup_rows[k]])
 		if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
 			_setup_turn[k * 3] = 1.0
 			_setup_turn[k * 3 + 1] = bot.controller.state.yaw + mind.recoil_comp.x
@@ -155,3 +162,46 @@ static func _setup_all(world: FcBots.World, players: Array[FcPlayer], minds: Arr
 		for k in n:
 			FcBots.setup_done(world, minds[_setting[k]], t.views[_setup_rows[k]], hops[k] != 0)
 	FcFrameProbe.lap(&"bt_setup", t_setup)
+
+
+## [method FcBots.setup_kept] and [method FcBots.setup_objective] for the setting bots at [member _setup_rows] of [param t], in
+## turn, each step only where gs-sim's plan says it is not already done; every step when it declines (the plan then starts over).
+static func _setup_brains(game: Object, world: FcBots.World, contacts: FcBotContacts, t: GSBotContactTable,
+		players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
+	var n := _setting.size()
+	var base := FcBots.settings_base(world, game)
+	var gen := world.plan_gen
+	_setup_ids.resize(n)
+	_setup_flags.resize(n)
+	for k in n:
+		var mind: FcBots.Mind = minds[_setting[k]]
+		_setup_ids[k] = (players[_setting[k]] as FcPlayer).player_id
+		var fresh := 0
+		if mind.brain != mind.plan_brain or mind.plan_gen != gen:
+			fresh = 1
+			mind.plan_brain = mind.brain
+			mind.plan_gen = gen
+			mind.plan_sync = 2 if mind.settings != null and mind.settings_gen != gen else 0
+		_setup_flags[k] = fresh | mind.plan_sync
+	var objective := world.objective
+	var roles := objective != null and objective.active
+	var acts := contacts.setup_plan(_setup_ids, _setup_rows, _setup_flags, world.plan_epoch, base.revision, roles)
+	if acts.size() != n:
+		for k in n:
+			var bot: FcPlayer = players[_setting[k]]
+			FcBots.setup_kept(world, bot, minds[_setting[k]])
+			FcBots.setup_objective(world, bot, minds[_setting[k]], t.teams[_setup_rows[k]])
+		world.plan_epoch += 1
+		return
+	planned += n
+	for k in n:
+		var a := acts[k]
+		if a == 0:
+			continue
+		var mind: FcBots.Mind = minds[_setting[k]]
+		if (a & 1) != 0:
+			world.brains[_setup_ids[k]] = mind.brain
+		if (a & 2) != 0 and mind.settings != null:
+			var _resynced := mind.settings.sync()
+		if (a & 4) != 0:
+			var _role := objective.assign(_setup_ids[k], t.teams[_setup_rows[k]], mind.brain.settings.profile, mind.persona_bias)

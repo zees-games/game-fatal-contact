@@ -76,6 +76,7 @@ var _has_arms: bool = false
 var _has_resident: bool = false
 ## Whether gs-sim has setup_views.
 var _has_setup: bool = false
+var _has_plan: bool = false
 ## The tick [member _table] was last taken from gs-sim's columns.
 var _tabled_tick: int = -1
 ## Whether gs-sim has fill_resident_parts.
@@ -145,6 +146,7 @@ func _create_sim() -> void:
 	_has_resident = _sim.has_method(&"fill_resident")
 	_has_parts = _sim.has_method(&"fill_resident_parts")
 	_has_setup = _sim.has_method(&"setup_views")
+	_has_plan = _sim.has_method(&"setup_plan")
 	_head.resize(HEAD)
 	_bare.resize(int(_sim.stride()) - HEAD)
 
@@ -432,6 +434,15 @@ func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedV
 	if hops.size() == rows.size():
 		setup_bots += rows.size()
 	return hops
+
+
+## gs-sim's brain setup plan for the bots [param ids] at table [param rows] (see [method FcBots.setup_kept] and
+## [method FcBots.setup_objective]): per bot 1 register, 2 sync, 4 assign; empty without it or when it declined.
+func setup_plan(ids: PackedInt32Array, rows: PackedInt32Array, flags: PackedByteArray, epoch: int, revision: int,
+		objective: bool) -> PackedByteArray:
+	if not _has_plan:
+		return PackedByteArray()
+	return _sim.call(&"setup_plan", ids, rows, flags, epoch, revision, objective)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
 
 
 ## Fills the tiers' rows [member tier_eyes], [member tier_looks], [member tier_ids], [member tier_at]: the live people's eyes and views

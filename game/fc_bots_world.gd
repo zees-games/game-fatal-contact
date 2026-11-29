@@ -95,6 +95,13 @@ class Mind:
 	var persona_bias: Vector3 = Vector3.ZERO
 	## [member World.persona_epoch] when the brain was made: a `bot_personas` change deals again.
 	var persona_epoch: int = -1
+	## [member World.plan_gen] when [member settings] were derived (their base is that generation's).
+	var settings_gen: int = 0
+	## The brain and world generation gs-sim's setup plan last planned for (FcBotCoast), and 2 when the
+	## settings follow another base than the world's (synced every tick), else 0.
+	var plan_brain: GSBotBrain = null
+	var plan_gen: int = -1
+	var plan_sync: int = 0
 	var throw_view: Vector2 = Vector2.ZERO
 	var throw_back: int = 0
 	var throw_at: int = 0
@@ -264,6 +271,12 @@ class World:
 	var persona_epoch: int = 0
 	## The tick [member brains_made] counts brains built in ([member FcBots.brains_per_tick]).
 	var brains_tick: int = -1
+	## Bumped when a brain leaves [member brains] or a role may have changed outside gs-sim's setup plan
+	## (a bot forgotten, a setup in script), so the plan registers and assigns again.
+	var plan_epoch: int = 0
+	## The game settings the plan follows and its generation (unique over worlds; a new base starts a new one).
+	var plan_base: GSBotSettings = null
+	var plan_gen: int = 0
 	var brains_made: int = 0
 	var _persona_rng := RandomNumberGenerator.new()
 
@@ -422,12 +435,14 @@ class World:
 			if hill != null:
 				if objective == null:
 					objective = GSBotObjective.new()
+					plan_epoch += 1
 				objective.set_point(hill.def.area.centre, hill.def.area.radius, hill.owner_team)
 			elif objective != null:
 				objective.clear_flags()
 			return
 		if objective == null:
 			objective = GSBotObjective.new()
+			plan_epoch += 1
 		var flags: Array[GSObjectiveFlag] = (ctf as GSObjectiveCtf).flags()
 		for flag in flags:
 			if flag == null or flag.def == null or flag.def.area == null:

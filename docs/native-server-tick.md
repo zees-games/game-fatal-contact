@@ -28,9 +28,10 @@ After the batched loop's motor run, one `GSSimServerTick.post_head` call answers
 
 ## Bots' batched setup (`bot_native_setup`)
 
-- `FcBotCoast.begin_all` makes or keeps each thinking bot's brain in turn (`FcBots.setup_brain`), then sets the objectives, then one `GSSimBotContacts.setup_views` call writes every bot's own view from this tick's table, applies its recoil turn and returns the teleport flags (`FcBotCoast._setup_all`).
-- It needs a table gs-sim filled this tick; otherwise, or when gs-sim declines, each bot is set up in script (`FcBots.setup_rest`), the same as `think_setup`.
-- `headless_sb_begin_parity`'s second section plays the match through `FcBotThreads.think_all` with the cvar off and on and needs the same commands, states, teleport flags, last positions and handed views every tick.
+- `FcBotCoast.begin_all` makes or keeps each thinking bot's brain in turn (`FcBots.brain_ready`). One `GSSimBotContacts.setup_plan` call then names, per bot, the brain steps not already done: register the brain in the world's map, sync its settings, assign its objective role (`FcBotCoast._setup_brains`). One `GSSimBotContacts.setup_views` call writes every bot's own view from this tick's table, applies its recoil turn and returns the teleport flags (`FcBotCoast._setup_all`).
+- The plan is exact because every input of a step is a key: the world's `plan_epoch` (bumped when a brain leaves the map, a new objective is made, or any setup runs in script), the game settings' revision, the team, and a fresh flag when a bot's brain or the settings base changed. A bot whose settings follow another base syncs every tick.
+- It needs a table gs-sim filled this tick; otherwise each bot is set up in script (`FcBots.setup_kept`, `FcBots.setup_rest`), the same as `think_setup`. When `setup_plan` declines (or the library lacks it) every step runs in script and the plan starts over.
+- `headless_sb_begin_parity`'s second section plays the match through `FcBotThreads.think_all` with the cvar off and on and needs the same commands, states, teleport flags, last positions, handed views, brain map, settings revisions, personas and objective roles every tick.
 
 ## Activity column (`sv_native_activity`)
 
