@@ -4,6 +4,8 @@ extends RefCounted
 ## [member table] and [member arms] narrow what it writes; off, without the library or when the records do not fit, the script loop builds them.
 ## [member resident] keeps the table and the weapons in hand from tick to tick: gs-sim works out only the rows whose record changed, and a
 ## row whose arsenal revision and slot in hand are last tick's keeps its loadout and weapon without a script read (`headless_sb_begin_parity`).
+## A resident build hands gs-sim each player's head and its state's own column array (fill_resident_parts), so no state is copied into a
+## fresh record buffer, and gs-sim writes only the changed rows' cells of its columns.
 
 const CHANNEL := "fc.bots"
 const FcFrameProbe := preload("fc_frame_probe.gd")
@@ -38,6 +40,14 @@ static var resident_ticks: int = 0
 static var resident_kept: int = 0
 static var resident_wrote: int = 0
 static var arm_rows_kept: int = 0
+## Resident ticks whose rows gs-sim read from the heads and state columns (fill_resident_parts), for the suites.
+static var parts_ticks: int = 0
+## Whether the bots' own views are set up in gs-sim in one call a tick ([method setup_views], cvar `bot_native_setup`; needs setup_views and
+## a table gs-sim filled this tick): each bot's row written onto its contact, its recoil-corrected view and the teleport test, to the bit
+## [method FcBots.think_setup]'s (`headless_sb_begin_parity`). Off: each bot is set up in script in turn.
+static var setup: bool = true
+## Bots whose views gs-sim set up, for the suites.
+static var setup_bots: int = 0
 ## The suite's check: every resident tick also fills a fresh table and arms every row from the script, and counts what differs.
 static var verify: bool = false
 static var verified: int = 0
@@ -64,6 +74,16 @@ var _table: GSBotContactTable = null
 var _has_arms: bool = false
 ## Whether gs-sim has fill_resident.
 var _has_resident: bool = false
+## Whether gs-sim has setup_views.
+var _has_setup: bool = false
+## The tick [member _table] was last taken from gs-sim's columns.
+var _tabled_tick: int = -1
+## Whether gs-sim has fill_resident_parts.
+var _has_parts: bool = false
+## The resident build's heads, [constant HEAD] per player, written in place tick to tick.
+var _heads := PackedFloat64Array()
+## The resident build's state columns per player: each state's own array (no copy), dropped again after the fill.
+var _states: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray of packed columns
 ## [member verify]'s fresh table.
 var _twin: Object = null
 ## Per weapon row, what it was worked out from last tick: the contact, the arsenal, its revision and the slot in hand.
@@ -123,6 +143,8 @@ func _create_sim() -> void:
 	_has_table = _sim.has_method(&"fill_table")
 	_has_arms = _sim.has_method(&"fill_arms")
 	_has_resident = _sim.has_method(&"fill_resident")
+	_has_parts = _sim.has_method(&"fill_resident_parts")
+	_has_setup = _sim.has_method(&"setup_views")
 	_head.resize(HEAD)
 	_bare.resize(int(_sim.stride()) - HEAD)
 
@@ -139,11 +161,18 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	var contacts: Array = world._contacts  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 	var by_id: Dictionary[int, GSBotContact] = world._by_id
 	var by_player: Dictionary[int, FcPlayer] = world._players
+	var tabling := table and _has_table
+	var parts := tabling and resident and _has_resident and _has_parts
 	var records := PackedFloat64Array()
 	var ids := PackedInt64Array()
 	var head := _head
+	var heads := _heads
 	var controlled := false
 	var arming := arms and _has_arms and bool(world.get(&"_styled"))
+	var row := 0
+	if parts:
+		heads.resize(players.size() * HEAD)
+		_states.resize(players.size())
 	for p: FcPlayer in players:
 		var c: GSBotContact = by_id.get(p.player_id)
 		if c == null:
@@ -163,16 +192,27 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 		if controller != null:
 			var state := controller.state
 			head[2] = state.pitch
-			records.append_array(head)
-			records.append_array(state.columns())
+			if parts:
+				_states[row] = state.columns()
+			else:
+				records.append_array(head)
+				records.append_array(state.columns())
 			controlled = true
 		else:
 			var at := p.global_position
 			_bare[0] = at.x
 			_bare[1] = at.y
 			_bare[2] = at.z
-			records.append_array(head)
-			records.append_array(_bare)
+			if parts:
+				_states[row] = _bare.duplicate()  # perf-lint: allow alloc only a player without a controller (none in a bot match)
+			else:
+				records.append_array(head)
+				records.append_array(_bare)
+		if parts:
+			var at_head := row * HEAD
+			for k in HEAD:
+				heads[at_head + k] = head[k]
+		row += 1
 		if arming:
 			continue
 		var t_c := FcFrameProbe.lap_start()
@@ -181,7 +221,8 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 		world._weapon_of(c, p)
 		FcFrameProbe.lap(&"brc_weapon", t_c)
 	var launch := controlled and _launch_enabled(world)
-	var tabling := table and _has_table
+	if parts:
+		records = _joined() if verify else records
 	var changed_only := delta and _has_delta and not tabling
 	if changed_only and not _fresh:
 		native.call(&"forget")
@@ -294,6 +335,13 @@ func _arm_rows(world: Object, native: Object, players: Array[FcPlayer], contacts
 ## [param changed_only]). False when the records do not fit.
 func _fill(native: Object, contacts: Array, records: PackedFloat64Array, eye: float, aim: float, launch: bool, tabling: bool, changed_only: bool) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 	if tabling and resident and _has_resident:
+		if _has_parts:
+			var wrote_parts: int = native.call(&"fill_resident_parts", _heads, _states, eye, aim, launch)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
+			# Drop the states' columns now: held here, the motor's next write to each would copy it.
+			_states.fill(null)
+			if wrote_parts >= 0:
+				parts_ticks += 1
+			return _resident_filled(native, wrote_parts, records, eye, aim, launch, contacts.size())
 		return _fill_resident(native, records, eye, aim, launch, contacts.size())
 	if tabling:
 		return native.call(&"fill_table", records, eye, aim, launch)  # perf-lint: allow dynamic_call by name so a gs-sim without them parses; once a tick
@@ -303,6 +351,12 @@ func _fill(native: Object, contacts: Array, records: PackedFloat64Array, eye: fl
 ## The resident table brought to [param records] (only changed rows worked out again); false when they do not fit.
 func _fill_resident(native: Object, records: PackedFloat64Array, eye: float, aim: float, launch: bool, rows: int) -> bool:
 	var wrote: int = native.call(&"fill_resident", records, eye, aim, launch)  # perf-lint: allow dynamic_call by name so a gs-sim without fill_resident parses; once a tick
+	return _resident_filled(native, wrote, records, eye, aim, launch, rows)
+
+
+## Counts a resident fill that worked out [param wrote] rows of [param rows] (false when it failed), and checks it with [member verify]
+## ([param records] are then the joined records).
+func _resident_filled(native: Object, wrote: int, records: PackedFloat64Array, eye: float, aim: float, launch: bool, rows: int) -> bool:
 	if wrote < 0:
 		return false
 	resident_ticks += 1
@@ -311,6 +365,15 @@ func _fill_resident(native: Object, records: PackedFloat64Array, eye: float, aim
 	if verify:
 		_verify_table(native, records, eye, aim, launch)
 	return true
+
+
+## [member verify] on a parts build: the records [member _heads] and [member _states] join to, as the script loop packs them.
+func _joined() -> PackedFloat64Array:
+	var records := PackedFloat64Array()  # perf-lint: allow alloc the suite's check only
+	for i in _states.size():
+		records.append_array(_heads.slice(i * HEAD, (i + 1) * HEAD))
+		records.append_array(_states[i])
+	return records
 
 
 ## [member verify]: a fresh table of the same records, every column compared to the bit with the resident one.
@@ -350,7 +413,25 @@ func _take_table(world: Object, native: Object, tick: int, contacts: Array, ids:
 	_table.take(tick, contacts, ids, native.positions(), native.velocities(), native.floats(),
 		native.teams(), native.flags(), native.points(), native.eyes(), native.alive())
 	world.set_table(_table)
+	_tabled_tick = tick
 	tabled += 1
+
+
+## Whether [method setup_views] can set up [param world]'s bots this tick: [member setup] on, and the world's table is the one gs-sim
+## filled for this tick (its columns are gs-sim's own).
+func setup_ready(world: Object) -> bool:
+	return setup and _sim != null and _has_setup and _table != null and _tabled_tick == _table.version \
+			and world.call(&"table") == _table  # perf-lint: allow dynamic_call World is fc_bots_world's inner class; once a tick
+
+
+## gs-sim's view setup for the bots at table [param rows] (see [member setup]), [param turn] three per bot (1 or 0, yaw, pitch: the view
+## it meant) and [param last] its last think's position (INF: none, or on a ride). Per bot 1 when it moved further than [param jump];
+## empty when gs-sim declined (nothing written; the caller sets them up in script).
+func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedVector3Array, jump: float) -> PackedByteArray:
+	var hops: PackedByteArray = _sim.call(&"setup_views", _table, _table.views, rows, turn, last, jump)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
+	if hops.size() == rows.size():
+		setup_bots += rows.size()
+	return hops
 
 
 ## Fills the tiers' rows [member tier_eyes], [member tier_looks], [member tier_ids], [member tier_at]: the live people's eyes and views

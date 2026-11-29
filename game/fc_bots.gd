@@ -138,6 +138,39 @@ static func coasts_now(world: World, bot: FcPlayer, mind: Mind, tick: int) -> bo
 ## [method think_begin] for a bot that does not coast this tick: the world refreshed, the brain made or kept, and
 ## [member Mind.t_me] and [member Mind.t_world] set (an empty array), or still commands while no brain slot is free.
 static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
+	var idle := setup_brain(game, bot, mind, tick, tick_rate, world)
+	if not idle.is_empty():
+		return idle
+	var t_setup := FcFrameProbe.lap_start()
+	setup_rest(world, bot, mind)
+	FcFrameProbe.lap(&"bt_setup", t_setup)
+	return _PENDING
+
+
+## [method think_setup] after [method setup_brain], for one bot: its objective, then [method setup_view].
+static func setup_rest(world: World, bot: FcPlayer, mind: Mind) -> void:
+	setup_objective(world, bot, mind, world.contact(bot.player_id).team)
+	setup_view(world, bot, mind)
+
+
+## [method think_setup]'s view and teleport test, for a bot whose objective is set.
+static func setup_view(world: World, bot: FcPlayer, mind: Mind) -> void:
+	var me := world.contact(bot.player_id)
+	# The body's view carries last tick's recoil correction; the brain steers from the view it meant, or it would walk
+	# the correction back out (smoothing and the turn limit) and the bullets drift off again.
+	if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
+		me.view_yaw = bot.controller.state.yaw + mind.recoil_comp.x
+		me.view_pitch = bot.controller.state.pitch + mind.recoil_comp.y
+	# A teleport carries the bot further in a tick than anything walks or flies, and its route was
+	# laid from where it stood: walked on, the old corners lead it off the pad it landed on. The
+	# brain is told as it is when a ride ends, and plans from here (a ride the pilot has is not cut).
+	setup_done(world, mind, me, mind.ride == null and mind.last_position != Vector3.INF \
+			and me.position.distance_to(mind.last_position) > TELEPORT_JUMP)
+
+
+## The first half of [method think_setup], in the order bots are set up (brain slots are dealt in it): the world refreshed and
+## the brain made or kept; an empty array, or still commands while no brain slot is free.
+static func setup_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
 	var t_refresh := Time.get_ticks_usec()
 	world.refresh(tick, tick_rate)
 	FcFrameProbe.add(&"bot_refresh", t_refresh)
@@ -171,28 +204,25 @@ static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 	world.brains[bot.player_id] = mind.brain
 	if mind.settings != null:
 		var _resynced := mind.settings.sync()
+	FcFrameProbe.lap(&"bt_setup", t_setup)
+	return _PENDING
 
-	var me := world.contact(bot.player_id)
-	# A team job in a flag mode, kept until the bot changes team (assign is a lookup after the first); the
-	# persona's lean puts holders on defence and hunters on attack.
-	if world.objective != null and world.objective.active and me.team > 0:
-		var _role := world.objective.assign(bot.player_id, me.team, mind.brain.settings.profile, mind.persona_bias)
-	# The body's view carries last tick's recoil correction; the brain steers from the view it meant, or it would walk
-	# the correction back out (smoothing and the turn limit) and the bullets drift off again.
-	if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
-		me.view_yaw = bot.controller.state.yaw + mind.recoil_comp.x
-		me.view_pitch = bot.controller.state.pitch + mind.recoil_comp.y
-	# A teleport carries the bot further in a tick than anything walks or flies, and its route was
-	# laid from where it stood: walked on, the old corners lead it off the pad it landed on. The
-	# brain is told as it is when a ride ends, and plans from here (a ride the pilot has is not cut).
-	mind.teleported = mind.ride == null and mind.last_position != Vector3.INF and me.position.distance_to(mind.last_position) > TELEPORT_JUMP
-	if mind.teleported:
+
+## A team job in a flag mode for the bot on [param team], kept until the bot changes team (assign is a lookup after the first);
+## the persona's lean puts holders on defence and hunters on attack.
+static func setup_objective(world: World, bot: FcPlayer, mind: Mind, team: int) -> void:
+	if world.objective != null and world.objective.active and team > 0:
+		var _role := world.objective.assign(bot.player_id, team, mind.brain.settings.profile, mind.persona_bias)
+
+
+## The last of [method think_setup]: [param me], the bot's view, and whether it [param teleported] handed to the brain's tick.
+static func setup_done(world: World, mind: Mind, me: GSBotContact, teleported: bool) -> void:
+	mind.teleported = teleported
+	if teleported:
 		mind.brain.ride_ended(true)
 	mind.last_position = me.position
 	mind.t_me = me
 	mind.t_world = world
-	FcFrameProbe.lap(&"bt_setup", t_setup)
-	return _PENDING
 
 
 ## A full server's bots all join on one tick, and 31 brains built together were about 12 ms of tick 1 (bt_brain_new).

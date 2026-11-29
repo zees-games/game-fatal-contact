@@ -2,8 +2,11 @@ extends RefCounted
 ## The bots' begin pass ([method FcBots.think_begin]) with the coasting bots in one gs-sim call ([code]GSSimBotCoast[/code]): each coasting
 ## view carried on and each firing coaster's recoil turn, bit for bit [method FcBots._coast] and [method FcBots.recoil_preview]
 ## (headless_botthreads). Off, or without the library, every bot takes [method FcBots.think_begin].
+## The bots that think are set up the same way when [member FcBotContacts.setup] is on: each brain made or kept in turn
+## ([method FcBots.setup_brain]), then every view and teleport test in one gs-sim call ([method FcBotContacts.setup_views]).
 
 const FcBots := preload("fc_bots.gd")
+const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 const CHANNEL := "fc.bots"
@@ -18,6 +21,15 @@ static var _native: Object
 static var _coasting: Array[int] = []
 static var _firing: Array[int] = []
 static var _fault: Dictionary[String, int] = {}
+## [method begin_all]'s rows for gs-sim, reused call to call (main thread).
+static var _views := PackedFloat32Array()
+static var _steps := PackedInt64Array()
+static var _recoil := PackedFloat64Array()
+## The thinking bots whose views gs-sim sets up: index, table row, turn (1 or 0, yaw, pitch) and last position.
+static var _setting: Array[int] = []
+static var _setup_rows := PackedInt32Array()
+static var _setup_turn := PackedFloat64Array()
+static var _setup_last := PackedVector3Array()
 
 
 ## The native coaster, or null (off, or no gs-sim with the [code]bot_coast[/code] module).
@@ -40,39 +52,50 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	var firing := _firing
 	coasting.clear()
 	firing.clear()
-	var views := PackedFloat32Array()
-	var steps := PackedInt64Array()
-	var recoil := PackedFloat64Array()
+	_views.clear()
+	_steps.clear()
+	_recoil.clear()
+	_setting.clear()
+	var batch_setup := FcBotContacts.setup and world._native_contacts.sim() != null
 	for i in players.size():
 		var bot: FcPlayer = players[i]
 		var mind: FcBots.Mind = minds[i]
 		if bot == null or not FcBots.coasts_now(world, bot, mind, tick):
-			var early := FcBots.think_begin(game, bot, mind, tick, tick_rate) if bot == null \
-					else FcBots.think_setup(game, bot, mind, tick, tick_rate, world)
+			var early: Array[Object]
+			if bot == null:
+				early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+			elif batch_setup:
+				early = FcBots.setup_brain(game, bot, mind, tick, tick_rate, world)
+				if early.is_empty():
+					_setting.append(i)
+			else:
+				early = FcBots.think_setup(game, bot, mind, tick, tick_rate, world)
 			if early.is_empty():
 				pending.append(i)
 			else:
 				out[i] = early
 			continue
 		coasting.append(i)
-		views.append(mind.view_from.x)
-		views.append(mind.view_from.y)
-		views.append(mind.view_to.x)
-		views.append(mind.view_to.y)
-		steps.append(tick - mind.last_think_tick)
-		steps.append(mind.every)
+		_views.append(mind.view_from.x)
+		_views.append(mind.view_from.y)
+		_views.append(mind.view_to.x)
+		_views.append(mind.view_to.y)
+		_steps.append(tick - mind.last_think_tick)
+		_steps.append(mind.every)
 		mind.recoil_comp = Vector2.ZERO
 		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
 				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 			var row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
 			if not row.is_empty():
 				firing.append(i)
-				recoil.append_array(row)
+				_recoil.append_array(row)
 	FcFrameProbe.lap(&"bt_gate", t_gate)
+	if not _setting.is_empty():
+		_setup_all(world, players, minds)
 	if coasting.is_empty():
 		return
 	var t_coast := FcFrameProbe.lap_start()
-	var got: PackedFloat64Array = coast.step(views, steps, recoil, tick, tick_rate)
+	var got: PackedFloat64Array = coast.step(_views, _steps, _recoil, tick, tick_rate)
 	if got.size() != (coasting.size() + firing.size()) * 2:
 		_fault["values"] = got.size()
 		_fault["bots"] = coasting.size()
@@ -90,3 +113,45 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 		FcBots.recoil_turn(minds[i], out[i], Vector2(got[base + k * 2], got[base + k * 2 + 1]))
 	batched += coasting.size()
 	FcFrameProbe.lap(&"bt_coast", t_coast)
+
+
+## The second half of [method FcBots.think_setup] for the bots [method begin_all] set the brains of ([member _setting]): their objectives
+## in turn, then every view and teleport test in one gs-sim call; in script, bot by bot, when this tick's table is not gs-sim's or it
+## declines. Nothing these write is read by another bot's setup, so the order is the script's.
+static func _setup_all(world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
+	var t_setup := FcFrameProbe.lap_start()
+	var contacts: FcBotContacts = world._native_contacts
+	var t: GSBotContactTable = world.table() if contacts.setup_ready(world) else null
+	var n := _setting.size()
+	_setup_rows.resize(n)
+	for k in n:
+		_setup_rows[k] = t.row_of((players[_setting[k]] as FcPlayer).player_id) if t != null else -1
+		if _setup_rows[k] < 0:
+			t = null
+	if t == null:
+		for i in _setting:
+			FcBots.setup_rest(world, players[i], minds[i])
+		FcFrameProbe.lap(&"bt_setup", t_setup)
+		return
+	_setup_turn.resize(n * 3)
+	_setup_last.resize(n)
+	for k in n:
+		var bot: FcPlayer = players[_setting[k]]
+		var mind: FcBots.Mind = minds[_setting[k]]
+		FcBots.setup_objective(world, bot, mind, t.teams[_setup_rows[k]])
+		if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
+			_setup_turn[k * 3] = 1.0
+			_setup_turn[k * 3 + 1] = bot.controller.state.yaw + mind.recoil_comp.x
+			_setup_turn[k * 3 + 2] = bot.controller.state.pitch + mind.recoil_comp.y
+		else:
+			_setup_turn[k * 3] = 0.0
+		_setup_last[k] = mind.last_position if mind.ride == null else Vector3.INF
+	var hops := contacts.setup_views(_setup_rows, _setup_turn, _setup_last, FcBots.TELEPORT_JUMP)
+	if hops.size() != n:
+		GSLog.error(CHANNEL, "FcBotCoast: GSSimBotContacts.setup_views declined these bots; they are set up in script")
+		for i in _setting:
+			FcBots.setup_view(world, players[i], minds[i])
+	else:
+		for k in n:
+			FcBots.setup_done(world, minds[_setting[k]], t.views[_setup_rows[k]], hops[k] != 0)
+	FcFrameProbe.lap(&"bt_setup", t_setup)

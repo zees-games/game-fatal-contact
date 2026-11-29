@@ -2,6 +2,7 @@ extends GSGameCheckSuite
 
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotContacts := preload("../game/fc_bot_contacts.gd")
+const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
@@ -12,17 +13,22 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 ## every weapon row read every tick: the same bot commands and player states every tick, through joins, a leave in the
 ## middle of the roster, deaths, respawns and weapon swaps. A verify play fills a fresh table beside the resident one and
 ## reads every weapon row again, and counts what differs. Without the library only the fresh lane runs, and the suite says so.
+## `bot_native_setup`: the same match through the server's batched begin ([method FcBotThreads.think_all]) with the thinking
+## bots' views set up in one gs-sim call (`GSSimBotContacts.setup_views`) plays as the script's bot-by-bot `think_setup`: the
+## same commands, states, teleport flags, last positions and the views each brain was handed, every tick.
 
 const TICK_RATE := 66
 const BOTS := 12
 const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
-const SECTIONS := 1
-const CHECKS := 7
+const SECTIONS := 2
+const CHECKS := 11
 
 var _entered := 0
 var _completed := 0
+## Whether [method _play] drives the bots through [method FcBotThreads.think_all] and digests their setup too.
+var _batched := false
 
 
 func _ready() -> void:
@@ -69,6 +75,37 @@ func _run() -> void:
 		_check(true, "no library: kept rows are not checked")
 		_check(true, "no library: kept weapon rows are not checked")
 	_completed += 1
+	_entered += 1
+	var setup_was := FcBotContacts.setup
+	var setup_native := native and ClassDB.class_has_method(&"GSSimBotContacts", &"setup_views") \
+			and ClassDB.class_has_method(&"GSSimBotContacts", &"fill_resident_parts")
+	if not setup_native:
+		print("gs-sim has no GSSimBotContacts.setup_views: only the script setup is exercised")
+	_batched = true
+	FcBotContacts.resident = true
+	FcBotContacts.setup = false
+	var scripted := await _play(def)
+	FcBotContacts.setup = true
+	var set_up := await _play(def)
+	_batched = false
+	FcBotContacts.setup = setup_was
+	FcBotContacts.resident = was
+	_check(scripted[8] == 0, "with bot_native_setup off no bot was set up in gs-sim (%d)" % scripted[8])
+	var first_setup := -1
+	for i in mini(scripted[0].size(), set_up[0].size()):
+		if scripted[0][i] != set_up[0][i]:
+			first_setup = i
+			break
+	_check(first_setup == -1 and set_up[0].size() == scripted[0].size() and scripted[0].size() == ticks,
+		"batched setup: every tick's commands, states, teleports, last positions and handed views are the script's",
+		"first differing tick %d" % first_setup)
+	if setup_native:
+		_check(set_up[8] > 0, "gs-sim set up the thinking bots' views (%d bot ticks)" % set_up[8])
+		_check(set_up[9] > 0, "the resident table was filled from heads and state columns (%d ticks)" % set_up[9])
+	else:
+		_check(true, "no library: gs-sim setup is not checked")
+		_check(true, "no library: the parts fill is not checked")
+	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -87,7 +124,9 @@ func _kill(game: FcGame, killer: int, victim: int) -> void:
 		game.combat.entity_killed.emit(victim, applied)
 
 
-## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept].
+## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots set up
+## in gs-sim, parts ticks]. With [member _batched] the bots think through [method FcBotThreads.think_all] and each tick's digest
+## also holds every mind's teleport flag, last position and the view its brain was handed.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_resident_%d" % (1 if FcBotContacts.resident else 0)
@@ -109,7 +148,7 @@ func _play(def: Variant) -> Array:
 	game.tick({})
 	await get_tree().process_frame
 	var counts0 := [FcBotContacts.resident_ticks, FcBotContacts.resident_kept, FcBotContacts.resident_wrote,
-		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept]
+		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks]
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -135,12 +174,23 @@ func _play(def: Variant) -> Array:
 				game.respawn_player(players[2].player_id)
 		var commands := {}
 		var said := PackedStringArray()
-		for i in players.size():
-			var command: Variant = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
-			commands[players[i].player_id] = command
-			said.append(var_to_str(command))
-		game.tick(commands)
 		var row := PackedFloat64Array()
+		if _batched:
+			var all := FcBotThreads.think_all(game, players, minds, tick, float(TICK_RATE))
+			for i in players.size():
+				commands[players[i].player_id] = all[i]
+				said.append(var_to_str(all[i]))
+				var mind: FcBots.Mind = minds[i]
+				row.append_array([1.0 if mind.teleported else 0.0, mind.last_position.x, mind.last_position.y, mind.last_position.z])
+				var me := mind.t_me
+				if me != null:
+					row.append_array([me.view_yaw, me.view_pitch, me.position.x, me.position.y, me.position.z, me.health, me.team])
+		else:
+			for i in players.size():
+				var command: Variant = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
+				commands[players[i].player_id] = command
+				said.append(var_to_str(command))
+		game.tick(commands)
 		for p: FcPlayer in players:
 			var s: GSFpsState = p.controller.state if p.controller != null else null
 			if s != null:
@@ -150,9 +200,10 @@ func _play(def: Variant) -> Array:
 		digests.append((row.to_byte_array().hex_encode() + "|".join(said)).md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
+	var out := [digests, "batched play" if _batched else "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
 		FcBotContacts.resident_ticks - counts0[0], FcBotContacts.resident_kept - counts0[1], FcBotContacts.resident_wrote - counts0[2],
-		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5]]
+		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5],
+		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7]]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

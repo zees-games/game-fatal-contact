@@ -111,6 +111,11 @@ func _add_bot_contact_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotContacts.resident = new_value.to_float() >= 0.5)
+	add_cvar("bot_native_setup", "1",
+		"1: with bot_contact_table on, the thinking bots' views are written, recoil-turned and teleport-tested in one gs-sim call a tick after their brains and objectives are set (GSSimBotContacts.setup_views; the same views and flags to the bit, headless_sb_begin_parity); 0, or a gs-sim without setup_views: each bot in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotContacts.setup = new_value.to_float() >= 0.5)
 	add_cvar("bot_native_think_mt", "1",
 		"1: with bot_threads on, gs-sim perceives for every threaded bot at once on its own threads before the brains start (GSSimBotThinkMt, gs-bot 53; the same choices to the bit); 0: each brain perceives on its worker",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
