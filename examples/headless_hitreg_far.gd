@@ -5,7 +5,6 @@ extends "headless_hitreg_chaos.gd"
 ## Every tap is aimed at the drawn torso, middle and edges, with the gun's noise zeroed as headless_hitreg_ping does, at 35, 46.8 and 60 m, over round trips of 30, 60 and 100 ms: on a clean link, with a seeded 0-30 ms jitter, and with the jitter and one snapshot to the shooter lost before each tap. Each miss is put down to its cause from the target's own samples. Then the recording's other cases: a scoped Marksman at a bot 46.8 m out (7:35.2; still and playing, hitscan as shipped and a flying round under sv_ballistics), every bot in the rewind ring every tick, the carbine's 100 to 37 in three hits, and the drum shotgun's pellets by distance (16 is two of its seven 8-point pellets). Deterministic: clocks by hand, seeded draws, the buffer set rather than adapted.
 
 const FcNetAoi := preload("../game/fc_net_aoi.gd")
-const FcNetCommand := preload("../game/fc_net_command.gd")
 
 const FAR_RTTS: Array[int] = [30, 60, 100]
 const FAR_RANGES: Array[float] = [35.0, 46.8, 60.0]
