@@ -59,8 +59,6 @@ func _run() -> void:
 		game.tick({})
 		guard += 1
 	_ok(game.match_node.is_live(), "the match goes live")
-	for id in [A, B, TARGET]:
-		game.combat.health_of(id).invulnerable_until_tick = -1
 	game.combat.config.shots_per_second = 1000.0
 	game.combat.entity_killed.connect(func(id: int, _d: GSDamage) -> void: _kills.append(id))
 	game.hit_confirmed.connect(func(attacker: int, victim: int, amount: float, _p: Vector3, _h: bool, lethal: bool) -> void:
@@ -69,9 +67,13 @@ func _run() -> void:
 	# Everybody stands still, the target eight metres in front of both shooters, while the server records them.
 	var floor_y: float = game.player_for(A).controller.state.position.y
 	var spots := {A: Vector3(-1.0, floor_y, 0.0), B: Vector3(1.0, floor_y, 0.0), TARGET: Vector3(0.0, floor_y, -8.0)}
-	for _k in range(20):
+	# Past the fresh spawn's protection first (the health window, the PROTECTED effect and gs-spawn's ledger, as
+	# headless_bot_hitreg does): it refuses every hit as "invulnerable", which is the game's rule, not the race.
+	for _k in range(game.match_node.spawn_protection_ticks() + 20):
 		_hold(game, spots)
 	var target := game.player_for(TARGET)
+	_ok(target.is_alive() and not game.combat.health_of(TARGET).is_protected(game.current_tick()),
+		"the target stands alive and out of its spawn protection")
 	var t := game.current_tick()
 
 	# A's command for tick T resolves first and kills; B's, fired on T-1, arrives in the same tick after it.
