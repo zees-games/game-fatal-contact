@@ -16,7 +16,7 @@ const FcModes := preload("../game/fc_modes.gd")
 
 ## Checks _test_solo makes (with _test_dead_maps and part 2), the same on every machine. Both
 ## report paths add to this one number, so a new solo check is counted once, in one place.
-const SOLO_CHECKS := 39
+const SOLO_CHECKS := 44
 ## Checks per present map: four in "every listed map loads" and one in the picker section.
 const PER_MAP_CHECKS := 5
 ## Checks of the linked path that do not depend on the map count: "at least one present" and
@@ -90,6 +90,14 @@ func _run() -> void:
 	_report_sections(entered + 2, entered + 2, 4, SOLO_CHECKS + LINKED_FIXED_CHECKS + PER_MAP_CHECKS * found)
 
 
+## The version [constant FcMaps.STANDALONE_KEYS] pins [param pack] at ("" when it is not listed).
+func _pinned(pack: String) -> String:
+	for key in FcMaps.STANDALONE_KEYS:
+		if key.begins_with(pack + "@"):
+			return key.get_slice("@", 1)
+	return ""
+
+
 ## Solo play with no server: the published maps, their labels and pickability.
 func _test_solo() -> void:
 	print("arena — the deathmatch and gun game maps")
@@ -102,7 +110,7 @@ func _test_solo() -> void:
 		"gg-garage and dm-overwatch are catalogued without a server")
 	_check(solo.maps.size() == FcMaps.STANDALONE_KEYS.size() and solo.maps.size() >= 6,
 		"all %d published maps are listed, and a second pass keeps them" % solo.maps.size())
-	_check(solo.get_map(&"gg-garage").scene_path == "res://gs_cloud/gamemann/gg-garage/1.0.5/gg-garage.json",
+	_check(solo.get_map(&"gg-garage").scene_path == "res://gs_cloud/gamemann/gg-garage/%s/gg-garage.json" % _pinned("gamemann/gg-garage"),
 		"gg-garage mounts at its hyphenated manifest")
 
 	print("-- an unlinked picker lists the suggested packs by label, and a pick with no cloud fails naming it")
@@ -110,9 +118,9 @@ func _test_solo() -> void:
 	var solo_detail: Dictionary = {}
 	for each: Dictionary in solo_rows:
 		solo_detail[str(each["id"])] = str(each["detail"])
-	_check(FcMaps.STANDALONE_KEYS.has("gamemann/crackhouse@1.0.5") and solo.get_map(&"crackhouse") != null,
+	_check(_pinned("gamemann/crackhouse") != "" and solo.get_map(&"crackhouse") != null,
 		"crackhouse is a suggested pack")
-	_check(FcMaps.STANDALONE_KEYS.has("gamemann/cp-orange-x3@1.0.10") and solo.get_map(&"cp-orange-x3") != null,
+	_check(_pinned("gamemann/cp-orange-x3") != "" and solo.get_map(&"cp-orange-x3") != null,
 		"cp-orange-x3 is a suggested pack")
 	_check(solo_detail.get("map:crackhouse", "") == "Deathmatch map", "crackhouse reads 'Deathmatch map'")
 	_check(solo_detail.get("map:gg-garage", "") == "Gun game map", "gg-garage reads 'Gun game map'")
@@ -135,11 +143,13 @@ func _test_solo() -> void:
 	await _test_dead_maps()
 	FcMaps.clear_dead()
 
+	_test_published_list()
+
 	print("-- a pack already mounted at another version (the Workshop's) is named and fetched at that version")
 	var index := GSContentIndex.new()
 	var _p := index.add_pack({"content_id": "gamemann/crackhouse", "version": "9.9.9", "provides": {}, "session": "solo"})
 	var swapped := FcMaps.standalone_keys(GSMapCatalogue.new(), index)
-	_check(swapped.has("gamemann/crackhouse@9.9.9") and not swapped.has("gamemann/crackhouse@1.0.5"),
+	_check(swapped.has("gamemann/crackhouse@9.9.9") and not swapped.has("gamemann/crackhouse@" + _pinned("gamemann/crackhouse")),
 		"the mounted version replaces the pinned one")
 	var mounted_cat := GSMapCatalogue.new()
 	var _m := FcMaps.adopt_delivered(mounted_cat, swapped)
@@ -151,6 +161,36 @@ func _test_solo() -> void:
 	_check(got.ok or not got.error.message.contains("could not fetch"), "and the fetch is not what fails")
 
 	await _test_solo_part2(solo, only)
+
+
+## The published-packs list: read from the json, no cap, and a pack added to it reaches the picker rows.
+func _test_published_list() -> void:
+	print("-- a pack added to the published list reaches the picker rows (no list in code, no cap)")
+	var path := "user://published_probe.json"
+	var extra := ["gamemann/zz-newly-published@1.0.0", "gamemann/fc-surf-dm-maps-surf_zz_new@1.2.9", "gamemann/zz-excluded@1.0.0", "bad key"]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"schema": 1, "exclude": ["zz-excluded"], "packs": FcMaps.STANDALONE_KEYS + PackedStringArray(extra)}))
+	f.close()
+	var read := FcMaps.published_keys(path)
+	_check(read.size() == FcMaps.STANDALONE_KEYS.size() + 2, "every good key is read, the excluded and the malformed are not (%d)" % read.size())
+	var fresh := GSMapCatalogue.new()
+	var _adopted := FcMaps.adopt_delivered(fresh, read)
+	var fresh_ids := {}
+	for row: Dictionary in FcMaps.menu_rows(fresh, &"", null, []):
+		fresh_ids[str(row["id"])] = true
+	_check(fresh_ids.has("map:zz-newly-published") and fresh_ids.has("map:surf_zz_new") and not fresh_ids.has("map:zz-excluded"),
+		"the new dm and surf packs are picker rows, the excluded one is not")
+	_check(FcMaps.published_keys("user://no_such_published.json").is_empty(), "a missing list is empty and logged as an error, not a crash")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_check(FcMaps.STANDALONE_KEYS.size() >= 200, "the shipped list names every published pack (%d)" % FcMaps.STANDALONE_KEYS.size())
+	var lock_path := ProjectSettings.globalize_path("res://").path_join("../fc-dm-maps/content.lock.json").simplify_path()
+	var unlisted := 0
+	if FileAccess.file_exists(lock_path):
+		var lock: Variant = JSON.parse_string(FileAccess.get_file_as_string(lock_path))
+		for p: Dictionary in (lock as Dictionary)["packs"]:
+			if not FcMaps.STANDALONE_KEYS.has("%s@%s" % [p["id"], p["version"]]):
+				unlisted += 1
+	_check(unlisted == 0, "every pack in fc-dm-maps' content.lock.json is in the list (%d missing; run tools/sync_published_packs.py; skipped without the sibling repo)" % unlisted)
 
 
 func _test_solo_part2(solo: GSMapCatalogue, only: _OnlyVersion) -> void:
@@ -170,7 +210,7 @@ func _test_solo_part2(solo: GSMapCatalogue, only: _OnlyVersion) -> void:
 	lat.asked = PackedStringArray()
 	var lm := lcat.get_map(&"crackhouse")
 	var fell := await FcMaps.mount_delivered(lm, GSMapLoader.new(), lcat, true)
-	_check(lat.asked == PackedStringArray(["gamemann/crackhouse@1.0.5", "gamemann/crackhouse@1.0.9"]), "solo retries at latest (%s)" % ", ".join(lat.asked))
+	_check(lat.asked == PackedStringArray(["gamemann/crackhouse@1.0.9"]), "solo asks latest.json first and fetches it (%s)" % ", ".join(lat.asked))
 	_check(fell.ok or not fell.error.message.contains("could not fetch"), "the latest fetch is not what fails")
 	_check(lm != null and lm.effective_content_version() == "1.0.9" and lm.scene_path.contains("/1.0.9/"), "the map now points at the latest")
 	lat.have = []
@@ -228,7 +268,7 @@ func _test_dead_maps() -> void:
 	var _b := FcMaps.adopt_delivered(again, keys)
 	_check(again.get_map(&"aim-forts") == null and again.get_map(&"crackhouse") == null and again.get_map(&"surf_10x_final") != null,
 		"a re-adopted list does not bring the dead keys back")
-	var ghost := FcMaps.delivered_def("gamemann/aim-forts@1.0.5")
+	var ghost := FcMaps.delivered_def("gamemann/aim-forts@" + _pinned("gamemann/aim-forts"))
 	var retry := await FcMaps.mount_delivered(ghost, GSMapLoader.new(), again)
 	_check(not retry.ok and retry.error.message.contains("not retried") and cdn.asked.size() == asked,
 		"a dead key is refused without asking the CDN again")

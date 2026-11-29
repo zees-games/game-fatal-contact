@@ -482,11 +482,14 @@ func _test_surf_keys() -> void:
 	_check(FcMaps.is_delivered(def), "a prefixed surf pack counts as delivered (is_delivered)")
 	var surf := 0
 	for key in FcMaps.STANDALONE_KEYS:
-		if key.begins_with("gamemann/" + FcMaps.PACK_PREFIX) and "@1.2." in key:
+		if key.begins_with("gamemann/" + FcMaps.PACK_PREFIX):
 			surf += 1
-	_check(surf == 39, "STANDALONE_KEYS holds 39 surf packs (%d)" % surf)
+	_check(surf >= 39, "STANDALONE_KEYS holds at least the 39 surf packs known when this was written (%d)" % surf)
 	var listed := FcMaps.standalone_keys(null)
-	_check("gamemann/fc-surf-dm-maps-surf_10x_final@1.2.3" in listed, "standalone_keys() lists a surf pack")
+	var has10x := false
+	for key in listed:
+		has10x = has10x or key.begins_with("gamemann/fc-surf-dm-maps-surf_10x_final@")
+	_check(has10x, "standalone_keys() lists a surf pack")
 	_check(listed.size() >= surf, "standalone_keys() lists at least all of them (%d)" % listed.size())
 	_done()
 
