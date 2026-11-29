@@ -1,0 +1,168 @@
+extends GSGameCheckSuite
+
+const FcBots := preload("../game/fc_bots.gd")
+const FcBotContacts := preload("../game/fc_bot_contacts.gd")
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
+
+## `bot_native_resident`: the bots' contact table kept in gs-sim from tick to tick (`GSSimBotContacts.fill_resident`, only
+## changed rows worked out again) and weapon rows kept by arsenal revision play the same seeded match as a fresh table and
+## every weapon row read every tick: the same bot commands and player states every tick, through joins, a leave in the
+## middle of the roster, deaths, respawns and weapon swaps. A verify play fills a fresh table beside the resident one and
+## reads every weapon row again, and counts what differs. Without the library only the fresh lane runs, and the suite says so.
+
+const TICK_RATE := 66
+const BOTS := 12
+const SECONDS := 4.0
+const MAP := &"cp-orange-x3"
+
+const SECTIONS := 1
+const CHECKS := 7
+
+var _entered := 0
+var _completed := 0
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("game-fatal-contact: the bots' resident contact table plays the fresh table's match to the bit")
+	var native := ClassDB.class_exists(&"GSSimBotContacts") and ClassDB.class_has_method(&"GSSimBotContacts", &"fill_resident")
+	if not native:
+		print("gs-sim has no GSSimBotContacts.fill_resident: only the fresh table is exercised")
+	var def: Variant = FcMap.by_id(MAP) if FcImportedMaps.has(MAP) else null
+	if def == null:
+		print("absent here: %s; playing the built-in box map" % MAP)
+		def = FcMap.dm_box()
+	_entered += 1
+	var was := FcBotContacts.resident
+	FcBotContacts.resident = false
+	var fresh := await _play(def)
+	FcBotContacts.resident = true
+	FcBotContacts.verify = true
+	var verify := await _play(def)
+	FcBotContacts.verify = false
+	var kept := await _play(def)
+	FcBotContacts.resident = was
+	var ticks := int(SECONDS * TICK_RATE)
+	_check(fresh[0].size() == ticks, "the match was played (%d ticks)" % fresh[0].size())
+	_check(fresh[2] == 0, "with the cvar off no table was resident (%d ticks)" % fresh[2])
+	for run: Array in [verify, kept]:
+		var first := -1
+		for i in mini(fresh[0].size(), run[0].size()):
+			if fresh[0][i] != run[0][i]:
+				first = i
+				break
+		_check(first == -1 and run[0].size() == fresh[0].size(), "%s: every tick's bot commands and states are the fresh table's" % run[1],
+			"first differing tick %d" % first)
+	if native:
+		_check(verify[5] > 0 and verify[6] == 0, "verified ticks agree with a fresh table and fresh weapon rows (%d checked, %d differ)" % [verify[5], verify[6]])
+		_check(kept[2] > 0 and kept[3] > 0, "gs-sim kept rows (%d resident ticks, %d rows kept, %d written)" % [kept[2], kept[3], kept[4]])
+		_check(kept[7] > 0, "weapon rows were kept by arsenal revision (%d)" % kept[7])
+	else:
+		_check(true, "no library: the verify play is not checked")
+		_check(true, "no library: kept rows are not checked")
+		_check(true, "no library: kept weapon rows are not checked")
+	_completed += 1
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## Kills [param victim] by [param killer] as a lethal bullet.
+func _kill(game: FcGame, killer: int, victim: int) -> void:
+	var health: Variant = game.combat.health_of(victim)
+	if health == null or not health.alive:
+		return
+	var type := GSDamageType.new()
+	type.id = &"bullet"
+	health.invulnerable_until_tick = -1
+	var damage := GSDamage.make(killer, victim, health.health + health.armour + 50.0, type)
+	damage.tick = game.current_tick()
+	var applied: Variant = health.apply(damage)
+	if applied != null and applied.lethal:
+		game.combat.entity_killed.emit(victim, applied)
+
+
+## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept].
+func _play(def: Variant) -> Array:
+	var game := FcGame.new()
+	game.name = "Arena_resident_%d" % (1 if FcBotContacts.resident else 0)
+	game.tick_rate = TICK_RATE
+	game.score_limit = 100000
+	game.time_limit_sec = 0.0
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	add_child(game)
+	var _setup := game.setup(def)
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	var players: Array[FcPlayer] = []
+	var minds: Array[FcBots.Mind] = []
+	for i in BOTS:
+		_join(game, players, minds, 100 + i)
+	game.start(0)
+	game.tick({})
+	await get_tree().process_frame
+	var counts0 := [FcBotContacts.resident_ticks, FcBotContacts.resident_kept, FcBotContacts.resident_wrote,
+		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept]
+	var digests := PackedStringArray()
+	for tick_index in int(SECONDS * TICK_RATE):
+		var tick := game.current_tick()
+		match tick_index:
+			30:
+				_join(game, players, minds, 200)
+			60, 180:
+				_kill(game, players[0].player_id, players[2].player_id)
+				_kill(game, players[3].player_id, players[1].player_id)
+			90, 200:
+				for k: int in [3, 4, 7]:
+					if players[k].arsenal != null:
+						players[k].arsenal.select_next(tick)
+			120:
+				game.respawn_player(players[2].player_id)
+				game.respawn_player(players[1].player_id)
+			150:
+				game.remove_player(players[5].player_id)
+				players.remove_at(5)
+				minds.remove_at(5)
+			220:
+				_join(game, players, minds, 201)
+				game.respawn_player(players[2].player_id)
+		var commands := {}
+		var said := PackedStringArray()
+		for i in players.size():
+			var command: Variant = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
+			commands[players[i].player_id] = command
+			said.append(var_to_str(command))
+		game.tick(commands)
+		var row := PackedFloat64Array()
+		for p: FcPlayer in players:
+			var s: GSFpsState = p.controller.state if p.controller != null else null
+			if s != null:
+				row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch])
+			var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
+			row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
+		digests.append((row.to_byte_array().hex_encode() + "|".join(said)).md5_text())
+		if tick_index % 8 == 0:
+			await get_tree().physics_frame
+	var out := [digests, "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
+		FcBotContacts.resident_ticks - counts0[0], FcBotContacts.resident_kept - counts0[1], FcBotContacts.resident_wrote - counts0[2],
+		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5]]
+	remove_child(game)
+	game.queue_free()
+	await get_tree().process_frame
+	return out
+
+
+func _join(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.Mind], id: int) -> void:
+	var made := game.add_player(id, "Bot%d" % id)
+	if made.ok:
+		players.append(made.value)
+		var mind := FcBots.Mind.new()
+		mind.seed = id
+		minds.append(mind)

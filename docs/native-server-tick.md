@@ -5,7 +5,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head` |
 | mirror | `sv_trace_mirror` |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
-| bots | `bot_native*`, `fc_bot_pvs_native`, `fc_hull_grid_native` |
+| bots | `bot_native*` (incl. `bot_native_resident`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
 | shots | `sv_native_shots`, `sv_native_unlag` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native`, `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 
@@ -16,6 +16,14 @@ The batched loop gathers each ticking player's body gate inputs and ladder move 
 ## Players' post-head pass (`sv_native_post_head`)
 
 After the batched loop's motor run, one `GSSimServerTick.post_head` call answers every motor row: whether the tick may skip the map's volumes (the prefilter's clear mark, the body's reaches, and feet within the slack of the tick start), the hitbox height scale and the end feet (`game/fc_post_head_pass.gd`). A player whose row says skip, and whose state still stands on those feet, takes `FcPlayerBody._post_head_fast`; every other player takes the script path, so a disagreement only costs time. The states, hitbox scales and moved marks match the script to the bit in both lanes (headless_post_head_parity; its verify play, `FcPlayerBody.head_verify`, runs the script after every answered row and counts the rows that differ). Set it to 0, or run without the library, to use the per-player script.
+
+## Bots' resident contact table (`bot_native_resident`)
+
+- Part of `sb_begin` (the bots' per-tick snapshot, `FcBotThreads.SB_BEGIN`): the world's refresh packs every player into records and gs-sim builds the bots' contact table from them (`game/fc_bot_contacts.gd`).
+- With the cvar on, `GSSimBotContacts.fill_resident` keeps the table from tick to tick: a row whose record is last tick's, to the bit, keeps its columns; changed, joined and moved-up rows are worked out again, and nothing is handed back to the script when no row changed.
+- A weapon row whose contact, arsenal, arsenal revision (gs-weapon API 51) and slot in hand are last tick's keeps its loadout, class and rounds without a script read.
+- `headless_sb_begin_parity` plays a seeded match with joins, a leave, deaths, respawns and weapon swaps three ways (off, resident with `FcBotContacts.verify`, resident) and needs the same bot commands and states every tick, no verify mismatch, and kept rows. Set it to 0, or run without the library, for a fresh table every tick.
+- Alive players move every tick, so their rows are worked out again; the saving is the dead and idle rows, the kept weapon rows and the skipped hand-back. Most of `sb_begin` is still each bot's own `think_setup`.
 
 ## Activity column (`sv_native_activity`)
 

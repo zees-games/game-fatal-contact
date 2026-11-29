@@ -106,6 +106,11 @@ func _add_bot_contact_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcBotContacts.table = new_value.to_float() >= 0.5
 			GSBotWorld.table_enabled = FcBotContacts.table)
+	add_cvar("bot_native_resident", "1",
+		"1: with bot_contact_table on, gs-sim keeps the bots' contact table from tick to tick and works out only the rows whose record changed, and a weapon row whose arsenal revision and slot in hand did not move keeps its loadout (GSSimBotContacts.fill_resident; the same table to the bit, headless_sb_begin_parity); 0, or a gs-sim without fill_resident: a fresh table and every weapon row every tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotContacts.resident = new_value.to_float() >= 0.5)
 	add_cvar("bot_native_think_mt", "1",
 		"1: with bot_threads on, gs-sim perceives for every threaded bot at once on its own threads before the brains start (GSSimBotThinkMt, gs-bot 53; the same choices to the bit); 0: each brain perceives on its worker",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
