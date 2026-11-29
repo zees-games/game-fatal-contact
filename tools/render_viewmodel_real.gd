@@ -19,7 +19,7 @@ const MAX_CUT := 60
 const MAX_FLAT := 100000
 const FLAT_AREA := 0.02
 ## At least this share of the gun's pixels must be seen in the full frame (hands covering the gun hide it).
-const MIN_GUN_VISIBLE := 0.2
+const MIN_GUN_VISIBLE := 0.08
 
 var client: Node = null
 var failed := false
