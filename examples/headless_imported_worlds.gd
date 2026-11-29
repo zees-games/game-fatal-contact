@@ -668,6 +668,11 @@ func _test_jail() -> void:
 		"with fc_jail off the fall, the button and the exits send nobody (a fall is a plain respawn)")
 	jail.enabled = true
 
+	_jail_wire_and_reset(jail, counter)
+	_done()
+
+
+func _jail_wire_and_reset(jail: RefCounted, counter: Callable) -> void:
 	var wire := FcEvents.read_jail(GSNetReader.new(FcEvents.write_jail(true, 640, 1280, 4321)))
 	var shut_tick := 4321 + 640
 	_game.apply_jail_state(wire)
@@ -678,7 +683,6 @@ func _test_jail() -> void:
 	_game.jail_rules["cooldown"] = 20.0
 	_game.apply_jail_rules()
 	jail.opened_at = -1
-	_done()
 
 
 func _test_packs() -> void:
