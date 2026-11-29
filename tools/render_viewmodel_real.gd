@@ -20,6 +20,8 @@ const MAX_FLAT := 100000
 const FLAT_AREA := 0.02
 ## At least this share of the gun's pixels must be seen in the full frame (hands covering the gun hide it).
 const MIN_GUN_VISIBLE := 0.08
+## Frames averaged per weapon: one frame's pixel counts swing 3-5x with the idle sway and the draw settling; the world is frozen inside a sample so the diffs are exact.
+const SAMPLES := 3
 
 var client: Node = null
 var failed := false
@@ -96,7 +98,40 @@ func _diff_px(base: Image, img: Image) -> int:
 
 
 func _measure(id: String) -> void:
-	var full := await _frame("screenshots/viewmodel_real_%s.png" % id)
+	var gun_sum := 0
+	var arms_sum := 0
+	var vis_sum := 0.0
+	var worst := 1.0
+	var torn := 0
+	var cut := 0
+	var flat := 0
+	var spread := PackedInt32Array()
+	for i in SAMPLES:
+		var r := await _sample("screenshots/viewmodel_real_%s.png" % id if i == SAMPLES - 1 else "")
+		gun_sum += r[0]
+		arms_sum += r[1]
+		vis_sum += r[2]
+		spread.append(r[1])
+		worst = maxf(worst, r[3])
+		torn = maxi(torn, r[4])
+		cut = maxi(cut, r[5])
+		flat = maxi(flat, r[6])
+	var gun_px := gun_sum / SAMPLES
+	var arms_px := arms_sum / SAMPLES
+	var vis := vis_sum / SAMPLES
+	var ratio := float(arms_px) / maxf(float(gun_px), 1.0)
+	var share := float(arms_px) / float(root.size.x * root.size.y)
+	var bad: bool = vis < MIN_GUN_VISIBLE or ratio > MAX_ARMS_TO_GUN or share > MAX_ARMS_SHARE or torn > MAX_TORN or cut > MAX_CUT or flat > MAX_FLAT
+	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
+	failed = failed or bad
+
+
+## One frame set: [gun_px, arms_px, gun_visible, stretch, torn, cut, flat]. A non-empty [param path] saves the full frame.
+func _sample(path: String) -> Array:
+	## Let the sway and bob move on between samples, then freeze the world for the four captures so only the hidden nodes differ.
+	await _wait(0.5)
+	paused = true
+	var full := await _frame(path)
 	var arms: Node3D = client.get("view_arms")
 	var model: Node3D = client.get("view_model")
 	var gun_vis := model.visible if model != null else true
@@ -110,15 +145,9 @@ func _measure(id: String) -> void:
 	var gun_only := await _frame("")
 	arms.visible = true
 	model.visible = gun_vis
-	var arms_px := _diff_px(empty, arms_only)
-	var gun_px := _diff_px(empty, gun_only)
-	var ratio := float(arms_px) / maxf(float(gun_px), 1.0)
-	var share := float(arms_px) / float(full.get_width() * full.get_height())
+	paused = false
 	var st := _stretch(arms)
-	var vis := _visible(empty, gun_only, full)
-	var bad: bool = vis < MIN_GUN_VISIBLE or ratio > MAX_ARMS_TO_GUN or share > MAX_ARMS_SHARE or st[1] > MAX_TORN or st[2] > MAX_CUT or st[3] > MAX_FLAT
-	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f stretch=%.2f torn=%d cut=%d flat=%d %s" % [id, gun_px, arms_px, ratio, share, vis, st[0], st[1], st[2], st[3], "FAIL" if bad else "ok"])
-	failed = failed or bad
+	return [_diff_px(empty, gun_only), _diff_px(empty, arms_only), _visible(empty, gun_only, full), st[0], st[1], st[2], st[3]]
 
 
 ## Share of the gun's pixels (where [param gun_only] differs from [param empty]) that [param full] still shows.
