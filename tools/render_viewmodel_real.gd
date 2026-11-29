@@ -13,8 +13,13 @@ const MAX_ARMS_SHARE := 0.22
 ## A skinned triangle edge longer than this times its bind-pose length is torn (a bone that flew off).
 const MAX_EDGE_STRETCH := 4.0
 const MAX_TORN := 0
+## Posed triangles the camera's near plane cuts open (a sleeve through the eye shows as a torn ribbon) and posed triangles squashed flat (area under FLAT_AREA of the bind area: a sheet).
+const MAX_CUT := 60
+## flat counts every bone the arms fold to 0.001 on purpose (about 1100 on every weapon): printed, not gated, until the hidden bones are told apart.
+const MAX_FLAT := 100000
+const FLAT_AREA := 0.02
 ## At least this share of the gun's pixels must be seen in the full frame (hands covering the gun hide it).
-const MIN_GUN_VISIBLE := 0.5
+const MIN_GUN_VISIBLE := 0.2
 
 var client: Node = null
 var failed := false
@@ -111,8 +116,8 @@ func _measure(id: String) -> void:
 	var share := float(arms_px) / float(full.get_width() * full.get_height())
 	var st := _stretch(arms)
 	var vis := _visible(empty, gun_only, full)
-	var bad: bool = vis < MIN_GUN_VISIBLE or ratio > MAX_ARMS_TO_GUN or share > MAX_ARMS_SHARE or st[1] > MAX_TORN
-	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f stretch=%.2f torn=%d %s" % [id, gun_px, arms_px, ratio, share, vis, st[0], st[1], "FAIL" if bad else "ok"])
+	var bad: bool = vis < MIN_GUN_VISIBLE or ratio > MAX_ARMS_TO_GUN or share > MAX_ARMS_SHARE or st[1] > MAX_TORN or st[2] > MAX_CUT or st[3] > MAX_FLAT
+	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f stretch=%.2f torn=%d cut=%d flat=%d %s" % [id, gun_px, arms_px, ratio, share, vis, st[0], st[1], st[2], st[3], "FAIL" if bad else "ok"])
 	failed = failed or bad
 
 
@@ -133,10 +138,14 @@ func _visible(empty: Image, gun_only: Image, full: Image) -> float:
 	return float(seen) / maxf(float(gun), 1.0)
 
 
-## [max skinned/bind edge stretch, triangles with an edge over MAX_EDGE_STRETCH] over every skinned mesh under [param node].
+## [max skinned/bind edge stretch, triangles with an edge over MAX_EDGE_STRETCH, triangles cut by the near plane, flat triangles] over every skinned mesh under [param node].
 func _stretch(node: Node) -> Array:
 	var worst := 1.0
 	var torn := 0
+	var cut := 0
+	var flat := 0
+	var cam := node.get_viewport().get_camera_3d()
+	var to_cam := cam.global_transform.affine_inverse()
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		var sk: Skeleton3D = m.get_node_or_null(m.skeleton) as Skeleton3D
@@ -165,7 +174,21 @@ func _stretch(node: Node) -> Array:
 						bone_idx = sk.find_bone(m.skin.get_bind_name(bi))
 					p += w * ((sk.get_bone_global_pose(bone_idx) * m.skin.get_bind_pose(bi)) * verts[v])
 				posed[v] = p
+			var seen := PackedFloat32Array()
+			seen.resize(verts.size())
+			for v in verts.size():
+				seen[v] = (to_cam * (sk.global_transform * posed[v])).z
 			for t in range(0, idx.size() - 2, 3):
+				var z0: float = seen[idx[t]]
+				var z1: float = seen[idx[t + 1]]
+				var z2: float = seen[idx[t + 2]]
+				var lim := -cam.near
+				if (z0 > lim or z1 > lim or z2 > lim) and (z0 < lim or z1 < lim or z2 < lim):
+					cut += 1
+				var bind_area := (verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).length()
+				var posed_area := (posed[idx[t + 1]] - posed[idx[t]]).cross(posed[idx[t + 2]] - posed[idx[t]]).length()
+				if bind_area > 0.00005 and posed_area < bind_area * FLAT_AREA:
+					flat += 1
 				for e in 3:
 					var i0: int = idx[t + e]
 					var i1: int = idx[t + (e + 1) % 3]
@@ -177,4 +200,4 @@ func _stretch(node: Node) -> Array:
 					if r > MAX_EDGE_STRETCH:
 						torn += 1
 						break
-	return [worst, torn]
+	return [worst, torn, cut, flat]

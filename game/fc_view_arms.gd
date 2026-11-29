@@ -14,6 +14,10 @@ static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &
 	&"marksman": &"sniper", &"fists": &"fists"}
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view. Below the art's hold (about 0.33 m for a sidearm, 0.45 for a long gun, life size), so the hands stay life size against every gun.
 const HANDS_MIN_DISTANCE := 0.2
+## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this).
+## The view lens used to give it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now
+## the tuned reference one, so the arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
+static var hands_gun_ratio := 1.6
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
@@ -95,6 +99,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
 	if &"hands_scale" in model:
 		model.hands_scale = mounted.arms.held_scale
+		mounted.arms.held_scale /= hands_gun_ratio
 		model.hands_min_distance = HANDS_MIN_DISTANCE + (real_hand_setback if mounted.arms.get(&"real_hands") == true else 0.0)
 	model.hands_reached.connect(mounted._on_hands)
 	return mounted
