@@ -134,6 +134,8 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 	if command == null:
 		return
 
+	# Whether the trigger was down on the last command applied (or repeated over starved ticks), for a late release below.
+	var was_held := last_fire != null and last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
 	last_move = command.move
 	last_fire = command.fire
 	last_view_lag = command.view_lag_ticks()
@@ -152,6 +154,10 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 	# A shot whose own command came after its tick fires on this one, aimed where the shooter drew.
 	if bridge != null and identity != null and identity.is_authoritative and identity.owner_peer_id != 0:
 		var late: Array = bridge.take_late_fire(identity.owner_peer_id, _tick, command)
+		# A release whose own command came late ends a trigger gs-net held over the starved ticks: a weapon that fires on
+		# release fires now, and it is the shot the shooter's client fired on the release's tick, aimed and drawn there.
+		if late.is_empty() and was_held:
+			late = bridge.take_late_release(identity.owner_peer_id, _tick, command)
 		if not late.is_empty():
 			last_fire = late[0]
 			last_view_lag = late[1]
