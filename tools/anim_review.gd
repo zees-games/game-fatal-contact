@@ -30,6 +30,7 @@ const NO_MUZZLE: Array[StringName] = [&"knife", &"fists", &"grenade"]
 ## The behind-right and opponent cameras, shared with every game (gs-game docs/visual-qa.md).
 var _views: GSGameVisualQaViews = null
 var _frames: Array[Dictionary] = []
+var _isect_part := ""
 var _body_metrics := GSClipMetrics.new()
 var _clip_key := ""
 ## --fit optic=holo,muzzle=suppressor: the attachments every reviewed gun wears for every clip (it must offer them).
@@ -255,6 +256,7 @@ func _sample(time: float) -> Dictionary:
 	out["tpose"] = (_straight_out(to_cam, at, ".R") and out["seen.R"]) or (_straight_out(to_cam, at, ".L") and out["seen.L"])
 	out["near"] = snappedf(_near_depth(cam, at, arms.arm_radius), 0.0001)
 	out["intersect"] = snappedf(_inside_weapon(weapon, at), 0.0001) if weapon != null else 0.0
+	out["intersect_part"] = _isect_part
 	if float(out["intersect"]) > 0.0:
 		out["intersect_side"] = "R" if _inside_weapon(weapon, at, [".R"]) >= float(out["intersect"]) else "L"
 	var wall = view.get(&"_wall")
@@ -357,6 +359,7 @@ func _arm_seen(cam: Camera3D, at: Dictionary, side: String) -> bool:
 ## takes in the air in its own notches (under an smg's receiver behind its grip), so the part's mesh must close round the point.
 func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"]) -> float:
 	var worst := 0.0
+	_isect_part = ""
 	for part in weapon.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part as MeshInstance3D
 		if not mesh.is_visible_in_tree() or mesh.mesh == null:
@@ -370,7 +373,10 @@ func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"])
 			for k in 7:
 				var p: Vector3 = to_part * (at["LowerArm" + side] as Vector3).lerp(at["Middle1" + side], float(k) / 10.0)
 				if box.has_point(p):
-					worst = maxf(worst, Solid.depth(mesh.mesh, p, scale))
+					var depth := Solid.depth(mesh.mesh, p, scale)
+					if depth > worst:
+						worst = depth
+						_isect_part = "%s@%s k%d local %.3f,%.3f,%.3f" % [mesh.name, side, k, p.x, p.y, p.z]
 	return worst
 
 
