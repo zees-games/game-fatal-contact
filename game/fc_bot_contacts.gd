@@ -179,7 +179,13 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	else:
 		_fresh = true
 	if rows:
-		(world.get(&"_bot_rows") as Object).call(&"take", contacts.duplicate(), ids, native)
+		var bot_rows: Object = world.get(&"_bot_rows")
+		if tabling:
+			# The table's columns, shared (copy on write): each gs-sim getter copies a whole column, so ask once for both.
+			bot_rows.call(&"take_cols", contacts.duplicate(), ids, _table.points, _table.teams, _table.alive,
+				_table.eyes, _table.positions)
+		else:
+			bot_rows.call(&"take", contacts.duplicate(), ids, native)
 	return true
 
 
@@ -198,7 +204,8 @@ func _arm(world: Object, native: Object, players: Array[FcPlayer], contacts: Arr
 	var t_c := FcFrameProbe.lap_start()
 	var n := players.size()
 	for i in n:
-		contacts[i].loadout = world._loadout_of(players[i], tick)
+		var c: GSBotContact = contacts[i]
+		c.loadout = world._loadout_of(players[i], tick)
 	t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
 	_arm_classes.resize(n)
 	_arm_rounds.resize(n * 2)

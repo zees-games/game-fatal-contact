@@ -746,7 +746,8 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		_command.yaw = late_fire_aim.x
 		_command.pitch = late_fire_aim.y
 		late_fire_aim = Vector2(NAN, 0.0)
-	FcFlagCarry.filter_command(self, _command)
+	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
+		FcFlagCarry.filter_command(self, _command)
 	aiming = _command.is_pressed(BUTTON_AIM)
 	_flashlight_hands(_command.is_pressed(FcFlashlight.BUTTON), delta)
 

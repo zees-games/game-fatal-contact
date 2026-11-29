@@ -78,6 +78,20 @@ func take(sensed: Array, ids: PackedInt64Array, sim: Object) -> void:  # perf-li
 	_positions = sim.positions()
 
 
+## [method take] with the columns already read from gs-sim (the contact table's, shared copy on write).
+func take_cols(sensed: Array, ids: PackedInt64Array, points: PackedVector3Array, teams: PackedInt32Array,  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+		alive: PackedByteArray, eyes: PackedVector3Array, positions: PackedVector3Array) -> void:
+	if not _on:
+		return
+	_sensed = sensed
+	_ids = ids
+	_points = points
+	_teams = teams
+	_alive = alive
+	_eyes = eyes
+	_positions = positions
+
+
 ## Hands the table to [param world] for [param version] (its contacts_version). By call: FC parses on gs-bot 26.
 func hand(world: GSBotWorld, version: int) -> void:
 	if _on:

@@ -65,6 +65,22 @@ static func eye_height() -> float:
 	return FcPlayer.eye_height()
 
 
+## One player's rated loadout, kept by [method World._loadout_of] until what the arsenal holds changes: typed fields
+## instead of an untyped array, and whether the arsenal has [code]revision()[/code] asked once per arsenal, not per tick.
+class LoadoutHeld:
+	extends RefCounted
+	## Kept by the arsenal's revision (gs-weapon API 51), else by the tick it was rated on.
+	var by_revision := false
+	## The arsenal [member has_revision] was asked of (its instance id), 0 before the first.
+	var arsenal_id: int = 0
+	var has_revision := false
+	## The revision, or the tick, the loadout was rated at.
+	var at: int = 0
+	## False until the first loadout is rated, so an empty one is still kept.
+	var rated := false
+	var loadout: Dictionary = {}  # perf-lint: allow untyped_array GSBotArms.loadout_of returns a plain Dictionary
+
+
 ## One bot's memory between ticks. Kept by the caller, one per bot.
 class Mind:
 	extends RefCounted
@@ -213,7 +229,7 @@ class World:
 	extends SightWorld
 
 	var tick_rate: float = float(FcContent.TICK_RATE)
-	var _loadouts: Dictionary[int, Array] = {}
+	var _loadouts: Dictionary[int, LoadoutHeld] = {}
 	## [constant STYLE_CLASS] by weapon definition, so a contact's class is one lookup a tick.
 	var _classes: Dictionary[GSWeaponDef, StringName] = {}
 	## Whether this build's gs-bot has play styles ([constant STYLE_LEVEL]); asked once per world, not per contact.
@@ -448,25 +464,34 @@ class World:
 	## reload changes. Kept until the arsenal's [code]revision()[/code] (gs-weapon API 51) or the arsenal itself
 	## changes; an older gs-weapon falls back to one rebuild in [constant LOADOUT_EVERY] ticks (offset by id).
 	func _loadout_of(p: FcPlayer, tick: int) -> Dictionary:
-		var held: Variant = _loadouts.get(p.player_id)
+		var held: LoadoutHeld = _loadouts.get(p.player_id)
+		if held == null:
+			held = LoadoutHeld.new()
+			_loadouts[p.player_id] = held
 		var arsenal: Object = p.arsenal
-		# Kept for this arsenal (an entry of three is only written for one with revision()): no has_method a player a tick.
-		if arsenal != null and held is Array and (held as Array).size() == 3 and (held as Array)[2] == arsenal.get_instance_id():
-			if (held as Array)[0] == arsenal.call(&"revision"):
-				return (held as Array)[1]
-		if arsenal != null and arsenal.has_method(&"revision"):
-			var rev: int = arsenal.call(&"revision")
+		if arsenal != null:
 			var id := arsenal.get_instance_id()
-			if held is Array and (held as Array).size() == 3 and (held as Array)[0] == rev and (held as Array)[2] == id:
-				return (held as Array)[1]
-			var fresh := GSBotArms.loadout_of(arsenal, _rater)
-			_loadouts[p.player_id] = [rev, fresh, id]
-			return fresh
-		if held is Array and (held as Array).size() == 2 and (tick + p.player_id) % LOADOUT_EVERY != 0 and tick >= (held as Array)[0] and tick - (held as Array)[0] < LOADOUT_EVERY:
-			return (held as Array)[1]
-		var made := GSBotArms.loadout_of(arsenal, _rater)
-		_loadouts[p.player_id] = [tick, made]
-		return made
+			if held.arsenal_id != id:
+				held.arsenal_id = id
+				held.has_revision = arsenal.has_method(&"revision")
+				held.by_revision = false
+			if held.has_revision:
+				var rev: int = arsenal.call(&"revision")  # perf-lint: allow dynamic_call by name so gs-weapon below API 51 parses; one call replaces 33 slot reads
+				if held.by_revision and held.at == rev:
+					return held.loadout
+				held.loadout = GSBotArms.loadout_of(arsenal, _rater)
+				held.by_revision = true
+				held.rated = true
+				held.at = rev
+				return held.loadout
+		if held.rated and not held.by_revision and (tick + p.player_id) % LOADOUT_EVERY != 0 \
+				and tick >= held.at and tick - held.at < LOADOUT_EVERY:
+			return held.loadout
+		held.loadout = GSBotArms.loadout_of(arsenal, _rater)
+		held.by_revision = false
+		held.rated = true
+		held.at = tick
+		return held.loadout
 
 	## The class of the weapon in hand and how full its magazine is, for the bot's play style.
 	## Set by name: the fields exist from gs-bot [constant STYLE_LEVEL], and a host below it still parses this file.
