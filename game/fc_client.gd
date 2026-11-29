@@ -184,7 +184,8 @@ func _present_roof(delta: float, eye: Vector3) -> void:
 	_judge_shot_bodies()
 
 
-## fc-weapons 49: the shot effects' sparks land on the server's hit zones, not a capsule (a remote player has none here).
+## fc-weapons 51: the shot effects' sparks land on the server's hit zones, not a capsule (a remote player has none here).
+## Older fc-weapons have no body_trace: their ray keeps its full mask, since the capsule is then the only body it can meet.
 func _judge_shot_bodies() -> void:
 	var shot_rig: Object = player.weapons if player != null else null
 	if shot_rig == null or not is_instance_valid(shot_rig) or not shot_rig.has_method(&"shot_fx"):
@@ -194,9 +195,12 @@ func _judge_shot_bodies() -> void:
 		return
 	if not _shot_body_trace.is_valid():
 		_shot_body_trace = shot_body_trace
+	if not &"body_trace" in shot_fx:
+		return
 	shot_fx.set(&"body_trace", _shot_body_trace)
 	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
-	# mirror on another layer drew a miss on a body the server hit.
+	# mirror on another layer drew a miss on a body the server hit. Only with body_trace: a world-only ray without it
+	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted 2026-11-28).
 	if _roof_mask != 0:
 		shot_fx.set(&"collision_mask", _roof_mask)
 

@@ -453,7 +453,7 @@ static func _sparked_on(shot: GSShot, feet: Vector3) -> bool:
 
 
 ## Whether the client's own shot picture lands on [param target]: AwShotFx's ray (from the shot's eye, its mask, its
-## carrier excluded; from fc-weapons 49 refined to the hit zones) striking the target's body, drawn as a flesh impact.
+## carrier excluded; from fc-weapons 51 refined to the hit zones) striking the target's body, drawn as a flesh impact.
 static func _drawn_on(me: FcPlayer, shot: GSShot, target: FcPlayer) -> bool:
 	if not is_instance_valid(target) or me.weapons == null or not me.weapons.has_method(&"shot_fx"):
 		return false
@@ -463,7 +463,7 @@ static func _drawn_on(me: FcPlayer, shot: GSShot, target: FcPlayer) -> bool:
 	var dir := shot.direction.normalized()
 	var found: Dictionary
 	if fx.has_method(&"trace_ray"):
-		# fc-weapons 49: the ray the spark is really drawn from, which asks the body's hit zones past its capsule.
+		# fc-weapons 51: the ray the spark is really drawn from, which asks the body's hit zones past its capsule.
 		found = fx.call(&"trace_ray", shot.origin, dir, 400.0)
 	else:
 		var query := PhysicsRayQueryParameters3D.create(shot.origin, shot.origin + dir * 400.0, fx.collision_mask, fx.exclude)
