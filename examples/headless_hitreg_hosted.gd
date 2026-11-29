@@ -94,7 +94,7 @@ func _run() -> void:
 	FcSimHost.ask_map = "dm_atrium"
 	FcSimHost.ask_mode = "snipers"
 	FcSimHost.hold_joined_sec = 1.0
-	for act in [FcBindings.FIRE, FcBindings.AIM]:
+	for act in [FcBindings.FIRE, FcBindings.AIM, FcBindings.RELOAD]:
 		if not InputMap.has_action(act):
 			InputMap.add_action(act)
 	if not await _start_client():
@@ -144,23 +144,26 @@ func _client_tick(g: Object) -> int:
 
 
 func _taps(g: Object) -> void:
-	var sampler: GSFpsSampler = _client.get("_sampler")
 	var started := Time.get_ticks_msec()
 	var started_tick := _client_tick(g)
 	var cap_ticks := ceili(RUN_CAP_SEC * maxf(1.0, float(g.get("tick_rate"))))
-	var taps := 0
-	var predicted := 0
-	var predicted_confirmed := 0
-	var aimed := 0
-	var aimed_predicted := 0
-	var aimed_confirmed := 0
+	# taps, predicted (the client drew a hit), aimed (at the drawn torso), and which of them the server confirmed.
+	var tally := {"taps": 0, "predicted": 0, "predicted_confirmed": 0, "aimed": 0, "aimed_predicted": 0, "aimed_confirmed": 0}
 	var hooked: Object = null
-	var rows: Array[String] = []
+	# The run's ticks by what the local player was doing, so a short run says where its game time went.
+	var spent: Dictionary = {}
+	var doing := "tapping"
+	var last_tick := started_tick
 	while (
-		taps < TAPS and _client_tick(g) - started_tick < cap_ticks
+		int(tally["taps"]) < TAPS and _client_tick(g) - started_tick < cap_ticks
 		and Time.get_ticks_msec() - started < int(RUN_WALL_CAP_SEC * 1000.0)
 	):
 		await get_tree().process_frame
+		var now_tick := _client_tick(g)
+		spent[doing] = int(spent.get(doing, 0)) + now_tick - last_tick
+		last_tick = now_tick
+		Input.action_release(FcBindings.RELOAD)
+		doing = "dead"
 		var me: FcPlayer = _client.get("player")
 		if me == null or not me.is_alive() or me.camera == null:
 			Input.action_release(FcBindings.AIM)
@@ -173,138 +176,177 @@ func _taps(g: Object) -> void:
 			me.used.connect(func(outcome: GSWeaponOutcome) -> void:
 				if _shot == null and not outcome.shots.is_empty():
 					_shot = _copy_shot(outcome.shots[0]))
-		var def: GSWeaponDef = me.arsenal.current_def()
-		if def == null or not def.tags.has(&"scoped") or not me.arsenal.is_ready():
+		doing = _not_ready(me)
+		if doing != "":
 			continue
 		var target := _pick(g, me)
 		if target == null:
+			doing = "no clear bot %d-%d m" % [int(NEAR_M), int(FAR_M)]
 			continue
-		# Scope in and hold the crosshair on the drawn torso, frame by frame, as a player tracks it.
-		Input.action_press(FcBindings.AIM)
-		var lost := false
-		var drawn_prev := target.global_position
-		var speed := 0.0
-		for f in TRACK_FRAMES:
-			await get_tree().process_frame
-			if not is_instance_valid(target) or not target.is_alive() or not me.is_alive():
-				lost = true
-				break
-			var a := angles_to(me.camera.global_position, torso(target))
-			sampler.look_at_angles(a.x, a.y)
-			var dt := maxf(get_process_delta_time(), 0.001)
-			speed = target.global_position.distance_to(drawn_prev) / dt
-			drawn_prev = target.global_position
-		if lost:
-			continue
-		# Wait out the bolt, still tracking, as a player does: a press inside the cooldown fired some ticks later, after
-		# the frames below had checked the picture, and a tap the client drew landing read as a predicted miss (r8 taps 16, 19).
-		var bolt_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-		while me.arsenal.has_method(&"next_use_tick") and _client_tick(g) < int(me.arsenal.call(&"next_use_tick")) \
-				and Time.get_ticks_msec() < bolt_until:
-			await get_tree().process_frame
-			if not is_instance_valid(target) or not target.is_alive() or not me.is_alive():
-				lost = true
-				break
-			var a := angles_to(me.camera.global_position, torso(target))
-			sampler.look_at_angles(a.x, a.y)
-		if lost:
-			continue
-		_shot = null
-		var victim := int(target.get("player_id"))
-		var before := int(_confirmed.get(victim, 0))
-		var hits_before := (_hit_ticks.get(victim, []) as Array).size()
-		var at := torso(target)
-		var feet := target.global_position
-		var range_m := me.camera.global_position.distance_to(at)
-		var pinned := false
-		var cam_deg := 0.0
-		var eye_gap := 0.0
-		var drawn_hit := false
-		var drawn_why := ""
-		var blocked := false
-		Input.action_press(FcBindings.FIRE)
-		if me.arsenal.fire_mode() == GSWeaponDef.Fire.CHARGE:
-			# A charged rifle (the snipers pool's rail rifle) fires on release, and refuses one released under its
-			# minimum: a one-frame tap never left the barrel. Held to a full charge on the tracked torso, as a player does.
-			var pressed_at := _client_tick(g)
-			var full := int(me.arsenal.ticks_for(def, def.charge_ticks)) + 2
-			var hold_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-			while _client_tick(g) - pressed_at < full and me.is_alive() and Time.get_ticks_msec() < hold_until:
-				await get_tree().process_frame
-				if is_instance_valid(target):
-					var a := angles_to(me.camera.global_position, torso(target))
-					sampler.look_at_angles(a.x, a.y)
-			Input.action_release(FcBindings.FIRE)
-		# At least three frames, and on until the shot leaves (a slow box simulates several ticks a frame, and the shot
-		# can leave after the third), so the picture is always checked on the frame the shot is drawn.
-		var pressed_tick := _client_tick(g)
-		var shot_wait := ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
-		var held_frames := 0
-		var held_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
-		while held_frames < 3 or (_shot == null and _client_tick(g) - pressed_tick < shot_wait and me.is_alive()
-				and Time.get_ticks_msec() < held_until):
-			held_frames += 1
-			await get_tree().process_frame
-			if is_instance_valid(target):
-				var a := angles_to(me.camera.global_position, torso(target))
-				sampler.look_at_angles(a.x, a.y)
-			if _shot != null and not pinned:
-				pinned = true
-				# The crosshair is the camera's forward; the shot should leave along it from the eye.
-				cam_deg = rad_to_deg((-me.camera.global_basis.z).angle_to(_shot.direction.normalized()))
-				eye_gap = me.camera.global_position.distance_to(_shot.origin)
-				if is_instance_valid(target):
-					at = torso(target)
-					feet = target.global_position
-					drawn_hit = _drawn_on(me, _shot, target)
-					# The line is judged again as the shot leaves: a bot that stepped behind a corner or into the
-					# shooter while tracked is the shooter's miss on both ends, not a lost shot.
-					var combat: GSCombatManager = g.get("combat")
-					blocked = combat != null and (not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
-						or _world_first(combat, _shot, at))
-					if not drawn_hit:
-						drawn_why = _drawn_detail(me, _shot, target)
-		Input.action_release(FcBindings.FIRE)
-		# The window is CONFIRM_SEC of game time from the shot's own tick, not wall time: a slow box runs the
-		# sim slower than the clock, and a wall window credited the previous tap's late HIT to the next tap.
-		var deadline := (_shot.tick if _shot != null else _client_tick(g)) + ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
-		await _until(func() -> bool:
-			return (_shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])) or _client_tick(g) >= deadline, CONFIRM_SEC * 20.0)
-		var waited := _shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])
-		# A HIT on this bot that named another tap: the confirmation a "latest tap" match would have credited here.
-		var other := not waited and int(_confirmed.get(victim, 0)) > before
-		if _shot == null:
-			continue
-		taps += 1
-		var miss_m := _ray_gap(_shot.origin, _shot.direction, at)
-		var said_hit := _sparked_on(_shot, feet) or drawn_hit
-		var is_aimed := miss_m <= AIMED_M and not blocked
-		predicted += int(said_hit)
-		predicted_confirmed += int(said_hit and waited)
-		aimed += int(is_aimed)
-		aimed_predicted += int(is_aimed and said_hit)
-		aimed_confirmed += int(is_aimed and waited)
-		rows.append("    tap %2d %-9s %5.1f m  bot %d drawn %.1f m/s  ray %.3f m off the torso  crosshair %.3f deg %.2f m off the shot  client %-4s server %s  tick %d feet %s dir %s" % [
-			taps, def.id, range_m, victim, speed, miss_m, cam_deg, eye_gap, "HIT" if said_hit else "miss", "HIT" if waited else ("other-tap" if other else "nothing"),
-			_shot.tick, feet.snappedf(0.001), _shot.direction.normalized().snappedf(0.00001)])
-		if blocked:
-			rows[-1] += "  (line to the torso blocked as it left)"
-		if drawn_why != "" and (is_aimed or waited):
-			rows[-1] += "  (drawn: %s)" % drawn_why
-		if other:
-			rows[-1] += "  (server named tick %s)" % str((_hit_ticks.get(victim, []) as Array).slice(hits_before))
-		print(rows.back())
+		doing = "tapping"
+		var row := await _tap(g, me, target, tally)
 		Input.action_release(FcBindings.AIM)
+		if row == "":
+			continue
+		print(row)
 		for _f in 6:
 			await get_tree().process_frame
 	Input.action_release(FcBindings.AIM)
+	Input.action_release(FcBindings.RELOAD)
 	print("  taps %d; aimed at the drawn torso %d; client predicted a hit %d (%d aimed); server confirmed %d of the predicted, %d of the aimed" % [
-		taps, aimed, predicted, aimed_predicted, predicted_confirmed, aimed_confirmed])
+		tally["taps"], tally["aimed"], tally["predicted"], tally["aimed_predicted"], tally["predicted_confirmed"], tally["aimed_confirmed"]])
+	spent[doing] = int(spent.get(doing, 0)) + _client_tick(g) - last_tick
+	print("  ticks spent (of %d): %s" % [_client_tick(g) - started_tick, str(spent)])
 	_check(_untagged == 0, "every HIT of a scoped hitscan tap names the tick it was fired on", "%d without" % _untagged)
-	_check(taps >= TAPS / 2, "the local player tapped at far drawn bots", "%d taps" % taps)
-	_check(predicted_confirmed == predicted, "every tap the client drew hitting the bot comes back a HIT", "%d of %d" % [predicted_confirmed, predicted])
-	_check(aimed_predicted == aimed, "every tap aimed at the drawn torso is predicted to hit it", "%d of %d" % [aimed_predicted, aimed])
-	_check(aimed_confirmed == aimed, "every tap aimed at the drawn torso is a HIT on the server", "%d of %d" % [aimed_confirmed, aimed])
+	_check(int(tally["taps"]) >= TAPS / 2, "the local player tapped at far drawn bots", "%d taps" % tally["taps"])
+	_check(tally["predicted_confirmed"] == tally["predicted"], "every tap the client drew hitting the bot comes back a HIT",
+		"%d of %d" % [tally["predicted_confirmed"], tally["predicted"]])
+	_check(tally["aimed_predicted"] == tally["aimed"], "every tap aimed at the drawn torso is predicted to hit it",
+		"%d of %d" % [tally["aimed_predicted"], tally["aimed"]])
+	_check(tally["aimed_confirmed"] == tally["aimed"], "every tap aimed at the drawn torso is a HIT on the server",
+		"%d of %d" % [tally["aimed_confirmed"], tally["aimed"]])
+
+
+## Why [param me] cannot tap yet ("" when it can). An empty magazine is reloaded with the reload key, as a player does:
+## a dry press only refused and started the reload after a whole track (about 330 ticks a magazine of the charge rifle).
+func _not_ready(me: FcPlayer) -> String:
+	var def: GSWeaponDef = me.arsenal.current_def()
+	if def == null:
+		return "holding nothing"
+	if not def.tags.has(&"scoped"):
+		return "holding %s" % def.id
+	var slot: GSWeaponSlot = me.arsenal.current()
+	if me.arsenal.is_reloading():
+		return "reloading"
+	if slot != null and def.uses_magazine() and slot.magazine_empty():
+		Input.action_press(FcBindings.RELOAD)
+		return "reloading"
+	if not me.arsenal.is_ready():
+		return "%s not ready" % def.id
+	return ""
+
+
+## Holds the crosshair on [param target]'s drawn torso for one frame, as a player tracks it; false once the target or the
+## player is gone.
+func _aim_frame(me: FcPlayer, target: FcPlayer) -> bool:
+	await get_tree().process_frame
+	if not is_instance_valid(target) or not target.is_alive() or not me.is_alive():
+		return false
+	var a := angles_to(me.camera.global_position, torso(target))
+	(_client.get("_sampler") as GSFpsSampler).look_at_angles(a.x, a.y)
+	return true
+
+
+## Scopes in on [param target], tracks it, taps, and judges the tap against the server's answer. Returns its row, or ""
+## when no shot left (the target was lost first, or the press was refused).
+func _tap(g: Object, me: FcPlayer, target: FcPlayer, tally: Dictionary) -> String:
+	var def: GSWeaponDef = me.arsenal.current_def()
+	# Scope in and hold the crosshair on the drawn torso, frame by frame, as a player tracks it.
+	Input.action_press(FcBindings.AIM)
+	var drawn_prev := target.global_position
+	var speed := 0.0
+	for f in TRACK_FRAMES:
+		if not await _aim_frame(me, target):
+			return ""
+		var dt := maxf(get_process_delta_time(), 0.001)
+		speed = target.global_position.distance_to(drawn_prev) / dt
+		drawn_prev = target.global_position
+	# Wait out the bolt, still tracking, as a player does: a press inside the cooldown fired some ticks later, after
+	# the frames below had checked the picture, and a tap the client drew landing read as a predicted miss (r8 taps 16, 19).
+	var bolt_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+	while me.arsenal.has_method(&"next_use_tick") and _client_tick(g) < int(me.arsenal.call(&"next_use_tick")) \
+			and Time.get_ticks_msec() < bolt_until:
+		if not await _aim_frame(me, target):
+			return ""
+	_shot = null
+	var victim := int(target.get("player_id"))
+	var before := int(_confirmed.get(victim, 0))
+	var hits_before := (_hit_ticks.get(victim, []) as Array).size()
+	var range_m := me.camera.global_position.distance_to(torso(target))
+	var pin := await _fire(g, me, target, def)
+	# The window is CONFIRM_SEC of game time from the shot's own tick, not wall time: a slow box runs the
+	# sim slower than the clock, and a wall window credited the previous tap's late HIT to the next tap.
+	var deadline := (_shot.tick if _shot != null else _client_tick(g)) + ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
+	await _until(func() -> bool:
+		return (_shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])) or _client_tick(g) >= deadline, CONFIRM_SEC * 20.0)
+	var waited := _shot != null and _confirmed_shots.has("%d:%d" % [victim, _shot.tick])
+	# A HIT on this bot that named another tap: the confirmation a "latest tap" match would have credited here.
+	var other := not waited and int(_confirmed.get(victim, 0)) > before
+	if _shot == null:
+		return ""
+	tally["taps"] += 1
+	var miss_m := _ray_gap(_shot.origin, _shot.direction, pin["at"])
+	var said_hit: bool = _sparked_on(_shot, pin["feet"]) or pin["drawn_hit"]
+	var is_aimed: bool = miss_m <= AIMED_M and not pin["blocked"] and not pin["invulnerable"]
+	tally["predicted"] += int(said_hit)
+	tally["predicted_confirmed"] += int(said_hit and waited)
+	tally["aimed"] += int(is_aimed)
+	tally["aimed_predicted"] += int(is_aimed and said_hit)
+	tally["aimed_confirmed"] += int(is_aimed and waited)
+	var row := "    tap %2d %-9s %5.1f m  bot %d drawn %.1f m/s  ray %.3f m off the torso  crosshair %.3f deg %.2f m off the shot  client %-4s server %s  tick %d feet %s dir %s" % [
+		tally["taps"], def.id, range_m, victim, speed, miss_m, pin["cam_deg"], pin["eye_gap"], "HIT" if said_hit else "miss",
+		"HIT" if waited else ("other-tap" if other else "nothing"), _shot.tick, (pin["feet"] as Vector3).snappedf(0.001),
+		_shot.direction.normalized().snappedf(0.00001)]
+	if pin["blocked"]:
+		row += "  (line to the torso blocked as it left)"
+	if pin["invulnerable"]:
+		row += "  (spawn-protected as it left)"
+	if pin["drawn_why"] != "" and (is_aimed or waited):
+		row += "  (drawn: %s)" % pin["drawn_why"]
+	if other:
+		row += "  (server named tick %s)" % str((_hit_ticks.get(victim, []) as Array).slice(hits_before))
+	return row
+
+
+## Presses fire on the tracked [param target] (held to a full charge for a charged rifle) and pins what the client drew
+## on the frame the shot left: the target's torso and feet, whether the drawn body was hit, blocked or spawn-protected.
+func _fire(g: Object, me: FcPlayer, target: FcPlayer, def: GSWeaponDef) -> Dictionary:
+	var pin := {"at": torso(target), "feet": target.global_position, "cam_deg": 0.0, "eye_gap": 0.0, "drawn_hit": false,
+		"drawn_why": "", "blocked": false, "invulnerable": false}
+	var pinned := false
+	Input.action_press(FcBindings.FIRE)
+	if me.arsenal.fire_mode() == GSWeaponDef.Fire.CHARGE:
+		# A charged rifle (the snipers pool's rail rifle) fires on release, and refuses one released under its
+		# minimum: a one-frame tap never left the barrel. Held to a full charge on the tracked torso, as a player does.
+		var pressed_at := _client_tick(g)
+		var full := int(me.arsenal.ticks_for(def, def.charge_ticks)) + 2
+		var hold_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+		while _client_tick(g) - pressed_at < full and me.is_alive() and Time.get_ticks_msec() < hold_until:
+			await _aim_frame(me, target)
+		Input.action_release(FcBindings.FIRE)
+	# At least three frames, and on until the shot leaves (a slow box simulates several ticks a frame, and the shot
+	# can leave after the third), so the picture is always checked on the frame the shot is drawn.
+	var pressed_tick := _client_tick(g)
+	var shot_wait := ceili(CONFIRM_SEC * Engine.physics_ticks_per_second)
+	var held_frames := 0
+	var held_until := Time.get_ticks_msec() + int(CONFIRM_SEC * 20.0 * 1000.0)
+	while held_frames < 3 or (_shot == null and _client_tick(g) - pressed_tick < shot_wait and me.is_alive()
+			and Time.get_ticks_msec() < held_until):
+		held_frames += 1
+		await _aim_frame(me, target)
+		if _shot == null or pinned:
+			continue
+		pinned = true
+		# The crosshair is the camera's forward; the shot should leave along it from the eye.
+		pin["cam_deg"] = rad_to_deg((-me.camera.global_basis.z).angle_to(_shot.direction.normalized()))
+		pin["eye_gap"] = me.camera.global_position.distance_to(_shot.origin)
+		if not is_instance_valid(target):
+			continue
+		pin["at"] = torso(target)
+		pin["feet"] = target.global_position
+		pin["drawn_hit"] = _drawn_on(me, _shot, target)
+		# Protected as the shot left (a bot respawned while tracked): the client draws no flesh on it and
+		# the server lands "invulnerable", both by design (dedicated r1 taps 12, 16, 20, 24, 29).
+		pin["invulnerable"] = target.invulnerable_view
+		# The line is judged again as the shot leaves: a bot that stepped behind a corner or into the
+		# shooter while tracked is the shooter's miss on both ends, not a lost shot.
+		var combat: GSCombatManager = g.get("combat")
+		pin["blocked"] = combat != null and (not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
+			or _world_first(combat, _shot, pin["at"]))
+		if not pin["drawn_hit"]:
+			pin["drawn_why"] = _drawn_detail(me, _shot, target)
+	Input.action_release(FcBindings.FIRE)
+	return pin
 
 
 ## The live bot nearest the middle of the band whose drawn hitboxes are the first thing the combat trace
@@ -319,8 +361,9 @@ func _pick(g: Object, me: FcPlayer) -> FcPlayer:
 	var best: FcPlayer = null
 	var best_d := INF
 	for p: FcPlayer in g.call("players"):
-		# A bot inside its spawn bubble takes no hit by design: the server answers "invulnerable", not HIT.
-		if p == me or not p.is_alive() or p.protected_view:
+		# A spawn-protected bot takes no hit by design: the server answers "invulnerable", not HIT. Read from
+		# `invulnerable_view`, not the bubble's `protected_view`: the bubble is only drawn while it is wanted.
+		if p == me or not p.is_alive() or p.protected_view or p.invulnerable_view:
 			continue
 		var d := eye.distance_to(torso(p))
 		if d < NEAR_M or d > FAR_M or not _clear(combat, sets, eye, p):
