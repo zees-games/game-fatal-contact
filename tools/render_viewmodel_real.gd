@@ -20,6 +20,11 @@ const MAX_FLAT := 100000
 const FLAT_AREA := 0.02
 ## At least this share of the gun's pixels must be seen in the full frame (hands covering the gun hide it).
 const MIN_GUN_VISIBLE := 0.08
+## The gun's share of the frame: above it the model fills the screen (bullpup drew 31%).
+const MAX_GUN_FRAC := 0.15
+## Pocket-size items (pistol, knife, grenades) are legitimately dwarfed by the sleeves; the arms/gun ratio is judged only above this many gun pixels, below it the arms share and a floor on the gun gate.
+const SMALL_GUN_PX := 30000
+const MIN_GUN_PX := 3000
 ## Frames averaged per weapon: one frame's pixel counts swing 3-5x with the idle sway and the draw settling; the world is frozen inside a sample so the diffs are exact.
 const SAMPLES := 3
 
@@ -121,8 +126,10 @@ func _measure(id: String) -> void:
 	var vis := vis_sum / SAMPLES
 	var ratio := float(arms_px) / maxf(float(gun_px), 1.0)
 	var share := float(arms_px) / float(root.size.x * root.size.y)
-	var bad: bool = vis < MIN_GUN_VISIBLE or ratio > MAX_ARMS_TO_GUN or share > MAX_ARMS_SHARE or torn > MAX_TORN or cut > MAX_CUT or flat > MAX_FLAT
-	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
+	var frac := float(gun_px) / maxf(float(get_root().size.x * get_root().size.y), 1.0)
+	var small := gun_px < SMALL_GUN_PX
+	var bad: bool = vis < MIN_GUN_VISIBLE or gun_px < MIN_GUN_PX or frac > MAX_GUN_FRAC or (ratio > MAX_ARMS_TO_GUN and not small) or share > MAX_ARMS_SHARE or torn > MAX_TORN or cut > MAX_CUT or flat > MAX_FLAT
+	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
 	failed = failed or bad
 
 
