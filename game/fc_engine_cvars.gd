@@ -27,11 +27,6 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(64.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotThreads.threads = maxi(0, int(new_value.to_float())))
-	add_cvar("bot_native", "1" if GSBotWorld.native_enabled else "0",
-		"1: the bots' sight scan runs in gs-sim when its library is installed (same result, cheaper); 0: in script. Without the library it is script either way",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			GSBotWorld.native_enabled = new_value.to_float() >= 0.5)
 	# On by default (FcPlayerStack._static_init): with a gs-sim whose mind is worker_safe, native brains
 	# stay native on bot_threads workers (gs-bot API 34 par_ready), and a 64-player sim host on staging02 spends
 	# ~0.25 ms/tick less on bot_brain (nightly simhost-bot-native-glue-1). An older library thinks in script there.
@@ -40,67 +35,19 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayerStack.set_brain_native(new_value.to_float() >= 0.5))
-	# gs-bot 46/47, by name (an older gs-bot ignores them); both on by default in gs-bot, and the same to the bit.
-	add_cvar("bot_native_pickup", "1",
-		"1: a quiet bot chooses which weapon on the floor to walk to in gs-sim, over the drops packed once per tick, when its library has the choice (the same drop to the bit); 0: in script, reading the drops every time",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_pickup", new_value.to_float() >= 0.5))
-	# gs-bot 49, by name (an older gs-bot ignores it); on by default in gs-bot, the same columns to the bit.
-	add_cvar("bot_native_drops", "1",
-		"1: the drops the bots read are packed once per tick in gs-sim, each weapon looked up once, when its library has the pack (the same table to the bit); 0: in script, every weapon looked up per drop",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotWorld as Script).set(&"native_drops", new_value.to_float() >= 0.5))
-	# gs-bot 50, by name (an older gs-bot ignores it); on by default in gs-bot, the same answer to the bit.
-	add_cvar("bot_native_unstick", "1",
-		"1: a bot's stuck watch (re-plan, hop, crouch-hop, side-step, the stranded report) steps in gs-sim when its library has it, the state kept in the mind (the same answer to the bit; the nudge's standable-point query stays in script); 0: in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotUnstick as Script).set(&"native_enabled", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_act", "1",
-		"1: a roaming bot's steer (walk, hold, drift, look, glance, turn and legs) runs in gs-sim when its library has it, the glance kept in the mind between thinks (the same moves to the bit); 0: in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_act", new_value.to_float() >= 0.5))
 	add_cvar("bot_native_think", "1",
 		"1: the bots' world hands gs-sim's sight scan its contact table, filled while the contacts are built (gs-bot 37; the same answers, one walk of the contacts fewer per tick), every bot hands out one pair of commands of its own, overwritten every tick, and the movement tricks run in gs-sim (gs-bot 39, the same choices); 0: gs-bot packs the contacts itself, every tick makes new commands and runs the tricks in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotRows.set_native_think(new_value.to_float() >= 0.5))
+	# GameSpice Game's switches for the addons' own fast paths (bot_native*, motor_native*, ragdoll_native, net_pack_native);
+	# motor_native_tick reads FcPlayerStack._static_init's default, on.
+	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()
 
 
-## The players' movement, ragdoll, net-pack and controller switches, and the client's carry check.
+## The controller's direct-read switch and the client's carry check.
 func _add_motor_engine_cvars() -> void:
-	add_cvar("motor_native", "1" if GSFpsPhysicsBody.native_enabled else "0",
-		"1: the players' movement collision queries (sweep, rest contact, overlap) run in gs-sim when its library is installed (bit-identical to the script, so web and native clients still agree; cheaper); 0: in script. Without the library it is script either way",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			GSFpsPhysicsBody.native_enabled = new_value.to_float() >= 0.5)
-	# By name: a no-op against a gs-player-char older than the switch.
-	add_cvar("ragdoll_native", "0" if (GSPlayerRagdoll as Script).get(&"native_pose") == false else "1",
-		"1: a skinned ragdoll's bones follow its parts in gs-sim when its library is installed (the same bone poses as the script, to the bit; cheaper); 0: in script. Client-side looks only; without the library it is script either way",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSPlayerRagdoll as Script).set(&"native_pose", new_value.to_float() >= 0.5))
-	# On by default (FcPlayerStack._static_init); Fatal Contact suites run it against the script's bits.
-	add_cvar("motor_native_tick", "1",
-		"1: a plain ground or air tick's start and end (ground check, friction, acceleration, gravity, collide-and-slide) run in gs-sim as one call each when its library has the motor tick (bit-identical to the script); 0: in script. Needs motor_native; without the library it is script either way",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			GSFpsMotor.native_tick = new_value.to_float() >= 0.5)
-	add_cvar("motor_native_full", "1" if GSFpsMotor.native_full else "0",
-		"1: with motor_native_tick, the whole tick (jumps, slides, launches, dashes, wall runs and wall jumps too) runs in gs-sim as one call when its library has it (bit-identical to the script); 0: only the start and end",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			GSFpsMotor.native_full = new_value.to_float() >= 0.5)
-	# By name: a no-op against a gs-player-controller older than API 38.
-	add_cvar("net_pack_native", "0" if (GSFpsNetSync as Script).get(&"native_pack") == false else "1",
-		"1: the server packs each player's replicated flags, timers and stamina in gs-sim when its library is installed (the same integers as the script, to the bit; cheaper); 0: in script. Without the library it is script either way",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSFpsNetSync as Script).set(&"native_pack", new_value.to_float() >= 0.5))
 	# The controller's direct reads: FcPlayer.body_delta's state columns and, by name (gs-player-controller 44),
 	# GSFpsController.direct_getters for its collider sizing. A no-op on builds without either.
 	add_cvar("ctl_native", "1" if FcPlayer.body_cols else "0",
