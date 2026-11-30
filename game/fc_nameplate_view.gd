@@ -2,26 +2,91 @@
 ## The tag over a remote player's head: when it shows, where it hangs and what it is told.
 extends "fc_player_ammo.gd"
 
+## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`: draw a frame of remote bodies' held-gun gate, name-tag placement
+## and figure motion numbers in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and
+## [method close_render_batch]) instead of per body in script. Same answers; off, or with no such class in the library, each
+## body draws them itself.
+static var native_r_held: bool = true
+static var native_r_tag: bool = true
+static var native_r_anim: bool = true
+## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
+## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
+static var render_parity: bool = false
+static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0}
+static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0}
+static var _render: RefCounted = null
+## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
+static var _render_open: bool = false
+static var _batch_held: bool = false
+static var _batch_tag: bool = false
+static var _batch_anim: bool = false
+## This process frame's camera, read once for every body rather than per tag.
+static var _frame_camera: Camera3D = null
+static var _frame_camera_at: int = -1
+## The tags queued for this frame's one placement call, with what they are placed from.
+static var _q_tags: Array[Node3D] = []
+static var _q_tag_bodies: Array[Node3D] = []
+static var _q_tag_at := PackedVector3Array()
+static var _q_tag_scales := PackedFloat64Array()
+static var _q_tag_eye := Vector3.ZERO
+static var _q_tag_basis := Basis.IDENTITY
+## The parity answers worked out in script for the queued tags: a code each and twelve floats per code 1.
+static var _q_tag_expect := PackedInt32Array()
+static var _q_tag_n := 0
+
+## What [method _tag_shown] decided, written in place of a fresh array per body per frame.
+var _shown_bar: bool = false
+var _shown_named: bool = false
+var _shown_opacity: float = 1.0
+
+## The camera of this process frame's viewport, read once a frame for every body.
+func _camera_now() -> Camera3D:
+	var frame := Engine.get_process_frames()
+	if frame != _frame_camera_at or not is_instance_valid(_frame_camera):
+		_frame_camera_at = frame
+		_frame_camera = get_viewport().get_camera_3d()
+	return _frame_camera
+
+## The gs-sim render stages, made on first use; null with a library that lacks them.
+static func _render_native() -> RefCounted:
+	if _render == null and GSSim.has(&"remote_render"):
+		_render = ClassDB.instantiate(&"GSSimRemoteRender")
+	return _render
+
+## Zeroes the parity counters.
+static func reset_render_parity() -> void:
+	for k: StringName in render_parity_compared:
+		render_parity_compared[k] = 0
+		render_parity_mismatches[k] = 0
+
+## Counts one render parity comparison of [param stage]; false on a mismatch, which the caller then describes.
+static func _parity_count(stage: StringName, same: bool) -> bool:
+	render_parity_compared[stage] += 1
+	if not same:
+		render_parity_mismatches[stage] += 1
+	return same
+
 ## Builds a tag and frees it, so the loading screen's warm-up compiles the bar's shader before the first hit.
 static func warm_health_tag() -> void:
 	GSHealthTag.new().free()
 
-## What the tag draws this frame as [bar, named, opacity]: nothing for a dead body, a replay camera or a hidden mesh,
+## What the tag draws this frame into [member _shown_bar], [member _shown_named], [member _shown_opacity]: nothing for a dead body, a replay camera or a hidden mesh,
 ## the player's and the server's rules for a team-mate, the server's modes for an enemy.
-func _tag_shown(camera_now: Camera3D, friend: bool, delta: float) -> Array:
+func _tag_shown(camera_now: Camera3D, friend: bool, delta: float) -> void:
 	# A replay camera shows a past moment: the live world's tags would hang over it, and a body
 	# the replay hides (the killer's own, at the lens) has no head to float over.
 	var show := health.alive and health.max_health > 0.0 and not FcKillPov.is_replay_camera(camera_now)
 	show = show and (body_mesh == null or body_mesh.is_visible_in_tree())
+	_shown_opacity = 1.0
 	if not show:
-		return [false, false, 1.0]
+		_shown_bar = false
+		_shown_named = false
+		return
 	var hurt := _hurt_age < HEALTH_TAG_SEC
 	if friend:
-		return [
-			TagRules.shows(TagRules.client_bars, TagRules.server_bars, true, false, hurt),
-			TagRules.shows(TagRules.client_names, TagRules.server_names, true, false, false) and TagRules.show_team_names,
-			1.0,
-		]
+		_shown_bar = TagRules.shows(TagRules.client_bars, TagRules.server_bars, true, false, hurt)
+		_shown_named = TagRules.shows(TagRules.client_names, TagRules.server_names, true, false, false) and TagRules.show_team_names
+		return
 	# An enemy: the server's own modes (never / on hover / always) inside the ceilings of the masks. The cursor ray
 	# runs only when a mode is "hover"; the reveal then lingers and fades with the age since the cursor left.
 	var hover_mode := TagRules.enemy_bar_mode == 1 or TagRules.enemy_name_mode == 1
@@ -36,7 +101,9 @@ func _tag_shown(camera_now: Camera3D, friend: bool, delta: float) -> Array:
 	var named := TagRules.enemy_shows(TagRules.enemy_name_mode, hovered) \
 		and TagRules.shows(TagRules.client_names, TagRules.server_names, false, true, true)
 	var steady := (bar and TagRules.enemy_bar_mode >= 2) or (named and TagRules.enemy_name_mode >= 2)
-	return [bar, named, 1.0 if steady else linger]
+	_shown_bar = bar
+	_shown_named = named
+	_shown_opacity = 1.0 if steady else linger
 
 
 ## The tag over a remote player's head: their name and a health bar, each drawn when the player's setting and
@@ -51,12 +118,12 @@ func _present_health_tag(delta: float) -> void:
 	_last_health = now
 	_hurt_age += delta
 
-	var camera_now := get_viewport().get_camera_3d()
+	var camera_now := _camera_now()
 	var friend := TagRules.is_teammate(player_id, team)
-	var shown := _tag_shown(camera_now, friend, delta)
-	var bar: bool = shown[0]
-	var named: bool = shown[1]
-	var opacity: float = shown[2]
+	_tag_shown(camera_now, friend, delta)
+	var bar := _shown_bar
+	var named := _shown_named
+	var opacity := _shown_opacity
 	if (bar or named) and camera_now != null and TagRules.fade_end > 0.0:
 		opacity *= TagRules.distance_opacity(camera_now.global_position.distance_to(global_position))
 	if opacity <= 0.003:
@@ -76,7 +143,10 @@ func _present_health_tag(delta: float) -> void:
 	var over := body_mesh.global_position if body_mesh != null else global_position
 	var tag_at := over + Vector3(0.0, TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0), 0.0)
 	_tag_draw_scale = TagRules.distance_scale(TagRules.tag_scale, camera_now.global_position.distance_to(tag_at) if camera_now != null else 0.0)
-	_place_health_tag(tag_at, camera_now)
+	if _batch_tag and camera_now != null and _health_tag.is_inside_tree():
+		_queue_health_tag(tag_at, camera_now)
+	else:
+		_place_health_tag(tag_at, camera_now)
 	var tone := TagRules.bar_tone(friend, team) if TagRules.bar_colour_mode == &"team" else Color(0, 0, 0, 0)
 	var frac := now / health.max_health
 	# Told again only when something it draws changed or its bar is still easing: the update writes four shader
@@ -128,6 +198,85 @@ func _place_health_tag(at: Vector3, camera_now: Camera3D) -> void:
 	_tag_xf = _health_tag.global_transform
 	_tag_eye = eye
 	_tag_placed = true
+
+
+## Queues the tag at [param at] for this frame's one native placement ([method _place_queued_tags]), in place of
+## [method _place_health_tag]. With parity on, the script's own answer is worked out first, without writing it. The
+## queues keep their size between frames (written by index, cut to the count at the call): a steady crowd allocates nothing.
+func _queue_health_tag(at: Vector3, camera_now: Camera3D) -> void:
+	var i := _q_tag_n
+	if i == 0:
+		_q_tag_eye = camera_now.global_position
+		_q_tag_basis = camera_now.global_basis.orthonormalized()
+	_q_tag_n += 1
+	if _q_tags.size() < _q_tag_n:
+		_q_tags.resize(_q_tag_n)
+		_q_tag_bodies.resize(_q_tag_n)
+		_q_tag_at.resize(_q_tag_n)
+		_q_tag_scales.resize(_q_tag_n)
+		_q_tag_expect.resize(_q_tag_n)
+	_q_tags[i] = _health_tag
+	_q_tag_bodies[i] = self
+	_q_tag_at[i] = at
+	_q_tag_scales[i] = _tag_draw_scale
+	if render_parity:
+		var eye := _q_tag_eye
+		var code := 1
+		if _tag_placed and eye == _tag_eye and at == _tag_xf.origin and _health_tag.global_transform == _tag_xf:
+			code = 0
+		elif (eye - at).is_zero_approx():
+			code = 2
+		_q_tag_expect[i] = code
+
+## Places every queued tag in one gs-sim call. With parity on, compares each to the script's answer and keeps the script's
+## own record of the tag ([member _tag_xf]) as [method _place_health_tag] would have. A wrong-sized answer (an error the
+## extension already printed) places the frame's tags in script.
+static func _place_queued_tags() -> void:
+	var n := _q_tag_n
+	if n == 0:
+		return
+	_q_tag_n = 0
+	if _q_tags.size() != n:
+		_q_tags.resize(n)
+		_q_tag_bodies.resize(n)
+		_q_tag_at.resize(n)
+		_q_tag_scales.resize(n)
+		_q_tag_expect.resize(n)
+	var codes: PackedInt32Array = _render.place_tags(_q_tags, _q_tag_at, _q_tag_scales, _q_tag_eye, _q_tag_basis)
+	if codes.size() != n:
+		for i in n:
+			var body = _q_tag_bodies[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+			if is_instance_valid(body) and is_instance_valid(_frame_camera):
+				body._place_health_tag(_q_tag_at[i], _frame_camera)
+	elif render_parity:
+		var written: PackedFloat32Array = _render.written_transforms()
+		var w := 0
+		for i in n:
+			var body = _q_tag_bodies[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+			var tag: Node3D = _q_tags[i]
+			var code := codes[i]
+			var same := code == _q_tag_expect[i]
+			if code == 1:
+				var xf := Transform3D(_q_tag_basis.scaled_local(Vector3.ONE * _q_tag_scales[i]), _q_tag_at[i])
+				# Twelve floats: the basis rows, then the origin; a Basis is built from its columns.
+				var got := Transform3D(Basis(
+					Vector3(written[w], written[w + 3], written[w + 6]),
+					Vector3(written[w + 1], written[w + 4], written[w + 7]),
+					Vector3(written[w + 2], written[w + 5], written[w + 8])),
+					Vector3(written[w + 9], written[w + 10], written[w + 11]))
+				same = same and got == xf
+				w += 12
+				body._tag_xf = tag.global_transform
+				body._tag_eye = _q_tag_eye
+				body._tag_placed = true
+			elif code == 2:
+				body._tag_placed = false
+			if not _parity_count(&"r_tag", same):
+				push_warning("render parity r_tag: %s code %d, script %d" % [tag.get_path(), code, _q_tag_expect[i]])  # perf-lint: allow string_build a render parity mismatch only
+	# Freed bodies must not be kept alive (or read) by a queue slot.
+	for i in n:
+		_q_tags[i] = null
+		_q_tag_bodies[i] = null
 
 
 ## Whether the camera's crosshair is on this body and nothing solid is in between.
