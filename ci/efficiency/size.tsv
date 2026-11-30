@@ -7,7 +7,6 @@ examples/dedicated_vote_and_query.gd::_test_maps_and_vote	213
 examples/headless_feel.gd::_test_moves	140
 examples/headless_imported.gd::_test_hurt	101
 examples/headless_imported.gd::_test_mechanics	141
-examples/headless_imported_worlds.gd::_test_jail	85
 examples/headless_match_atrium_and_loadout.gd::_test_atrium	603
 examples/headless_match_climb_routes.gd::_test_box_upper	420
 examples/headless_match_climb_routes.gd::_test_crate_climb	82
@@ -33,7 +32,7 @@ examples/headless_net_budget_and_sync.gd::_test_map_sync_wire	166
 examples/headless_net_client_views.gd::_test_movement_rules_reach_clients	97
 examples/headless_presentation.gd::_test_every_key_is_an_action	128
 examples/headless_presentation.gd::_test_party_over_http	95
-examples/headless_presentation_ballot_and_criticals.gd::_test_criticals_and_the_body	140
+examples/headless_presentation_ballot_and_criticals.gd::_test_criticals_and_the_body	135
 examples/headless_presentation_bodies_and_map_menu.gd::_test_blind_and_beacon	88
 examples/headless_presentation_bodies_and_map_menu.gd::_test_bodies_fall	113
 examples/headless_presentation_console_and_menus.gd::_test_the_escape_menu	101
