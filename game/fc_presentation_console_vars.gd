@@ -92,7 +92,18 @@ func _local_commands() -> GSConsoleLocal:
 func _skeleton_self_process() -> bool:
 	if GSAddonApi.build_level("gs_player_char") < SKELETON_QUIET_LEVEL:
 		return true
-	return bool((GSHumanoidFigure as Script).get(&"skeleton_self_process"))  # perf-lint: allow dynamic_call console read only; an older gs-player-char has no such static
+	return bool(_skeleton_script().get(&"skeleton_self_process"))  # perf-lint: allow dynamic_call console read only; an older gs-player-char has no such static
+
+
+## The script in GSHumanoidFigure's chain that declares the static (gs_humanoid_figure_tuning.gd today): [method Object.get]
+## and [method Object.set] on a script see only its own statics, so asking GSHumanoidFigure itself returns null.
+func _skeleton_script() -> Script:
+	var script: Script = GSHumanoidFigure
+	while script != null:
+		if script.get(&"skeleton_self_process") != null:  # perf-lint: allow dynamic_call console read only, a short walk up the figure's chain
+			return script
+		script = script.get_base_script()
+	return GSHumanoidFigure
 
 
 ## Kill-cam recording rate and pose LOD.
@@ -327,7 +338,7 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			var on := str(v).strip_edges() != "0"
 			if GSAddonApi.build_level("gs_player_char") < SKELETON_QUIET_LEVEL:
 				return GSResult.fail(GSError.CODE_STATE, "gs_player_char %d has no skeleton_self_process (needs %d)" % [GSAddonApi.build_level("gs_player_char"), SKELETON_QUIET_LEVEL])
-			(GSHumanoidFigure as Script).set(&"skeleton_self_process", on)
+			_skeleton_script().set(&"skeleton_self_process", on)
 			return GSResult.success(1 if _skeleton_self_process() else 0)
 	)
 
