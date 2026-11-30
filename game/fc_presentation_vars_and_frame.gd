@@ -87,7 +87,7 @@ func _local_commands() -> GSConsoleLocal:
 func _skeleton_self_process() -> bool:
 	if GSAddonApi.build_level("gs_player_char") < SKELETON_QUIET_LEVEL:
 		return true
-	return bool((GSHumanoidFigure as Script).get(&"skeleton_self_process"))
+	return bool((GSHumanoidFigure as Script).get(&"skeleton_self_process"))  # perf-lint: allow dynamic_call console read only; an older gs-player-char has no such static
 
 
 ## Kill-cam recording rate and pose LOD.

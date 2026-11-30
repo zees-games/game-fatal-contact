@@ -109,7 +109,7 @@ func _adopt_catalogue(built: GSMapCatalogue) -> void:
 	if _offline or _sim_host != null:
 		var _adopted := FcMaps.adopt_delivered(_menu_catalogue, FcMaps.standalone_keys(_menu_catalogue))
 		if FcMapPredownload.wanted(self):
-			FcMapPredownload.run.call_deferred(self)
+			FcMapPredownload.run.call_deferred(self)  # perf-lint: allow dynamic_call once per delivered catalogue
 
 
 ## Set by a suite to fetch every map's pack whatever the `predownload_maps` setting says; see [FcMapPredownload].

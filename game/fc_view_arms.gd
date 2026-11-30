@@ -218,7 +218,7 @@ func _process(delta: float) -> void:
 	global_rotation = Vector3(camera.global_rotation.x if holding() else 0.0, camera.global_rotation.y, 0.0)
 	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
 	if model != null and holding() and _kicks_hands(model):
-		var kick: Transform3D = model.call(&"hands_kick")
+		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call fc-weapons 50 API, has_method cached per view model
 		global_transform = kick * global_transform
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp

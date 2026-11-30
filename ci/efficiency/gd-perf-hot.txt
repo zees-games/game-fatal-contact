@@ -30,8 +30,11 @@ game/fc_knife_trail.gd
 game/fc_drops.gd
 # The in-process listen server's per-frame step.
 game/fc_sim_server.gd
-# Not per frame: the presentation's console vars are registered once at setup (their lambdas run on a
+# Not per frame: the presentation's console vars and local commands are registered once at setup (their lambdas run on a
 # console command), and the listen server's boot steps and its periodic SIM_HOST report lines run at boot
 # or once a report interval.
-cold+: _add_\w+_vars|_apply_cvars|_apply_bench_flags|_server_config|_print_ready|_die|_watch_slow_ticks|solo_tick_rate
+cold+: _add_\w+_vars|_local_commands|_apply_cvars|_apply_bench_flags|_server_config|_print_ready|_die|_watch_slow_ticks|solo_tick_rate
 cold+: \w+_line|behind_notice
+# Once per load cover, per new glint look or per player setup, never per frame: the load-cover warmers,
+# the knife trail's shared mesh and material makers, and the snapshot state-group assignment.
+cold+: warm_\w+|_glint_mesh|_streak_material|_assign_state_groups

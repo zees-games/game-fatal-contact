@@ -562,6 +562,8 @@ static func set_lod_crowd(players: int) -> void:
 ## `GSSimPresentLod` in the library, [method present_lod] judges each body itself.
 static var present_native: bool = true
 static var _crowd_lod: RefCounted = null
+## Whether [member _crowd_lod] has classify_nodes (asked once when it is made, never per frame).
+static var _crowd_gathers := false
 static var _crowd_positions := PackedVector3Array()
 static var _crowd_planes: Array[Plane] = []
 ## `cl_remote_present_native`: with [member present_native], thin the whole crowd in the same gs-sim object
@@ -589,12 +591,13 @@ static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustu
 		if not GSSim.has(&"present"):
 			return PackedInt32Array()
 		_crowd_lod = ClassDB.instantiate(&"GSSimPresentLod")
+		_crowd_gathers = _crowd_lod.has_method(&"classify_nodes")  # perf-lint: allow dynamic_call once per judge
 	_crowd_planes.assign(frustum)
 	var range2 := figure_draw_range * figure_draw_range if figure_draw_range > 0.0 else 0.0
 	var settings := PackedFloat64Array([
 		LOD_NEAR * LOD_NEAR, LOD_CONE, LOD_RADIUS, _lod_farthest2, _lod_far2, _anim_far2, _anim_near2, range2,
 		1.0 if lod_frustum and not frustum.is_empty() else 0.0, 1.0 if occlusion_enabled else 0.0])
-	if gather_native and _crowd_lod.has_method(&"classify_nodes"):
+	if gather_native and _crowd_gathers:
 		var codes: PackedInt32Array = _crowd_lod.classify_nodes(bodies, eye, forward, _crowd_planes, settings)
 		_crowd_ids = _crowd_lod.gathered_ids()
 		return codes
@@ -650,6 +653,7 @@ static func forget_crowd() -> void:
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:
 	_crowd_lod = null
+	_crowd_gathers = false
 	_crowd_scheduled = false
 	_crowd_positions = PackedVector3Array()
 	_crowd_planes = []

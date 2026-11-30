@@ -362,7 +362,7 @@ class World:
 		var objectives: Variant = game.get("objectives") if teams else null
 		var ctf: Variant = objectives.get("ctf") if objectives is Object else null
 		if not (ctf is GSObjectiveCtf):
-			var hill := FcControlPoints.front_of(objectives) if objectives is Object and objectives.get("layout") == &"cp" else _hill_of(objectives)
+			var hill := FcControlPoints.front_of(objectives) if objectives is Object and objectives.get("layout") == &"cp" else _hill_of(objectives)  # perf-lint: allow dynamic_call objectives is any mode's node; one read per objective refresh
 			if hill != null:
 				if objective == null:
 					objective = GSBotObjective.new()

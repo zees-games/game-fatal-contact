@@ -371,7 +371,6 @@ game/fc_nameplate_view.gd::_under_cursor::singleton_lookup	1
 game/fc_net_pull_native.gd::_wire_for::alloc	1
 game/fc_player.gd::_behind_world::singleton_lookup	1
 game/fc_player.gd::_out_of_sight::untyped_array	1
-game/fc_player.gd::_present_rest::untyped_param	1
 game/fc_player.gd::describe::untyped_array	1
 game/fc_player.gd::present_lod::untyped_array	1
 game/fc_player_body.gd::_range_held::node_lookup	1
@@ -438,10 +437,6 @@ game/fc_player_state.gd::present_crowd::untyped_var	2
 game/fc_player_state.gd::release_crowd::alloc	1
 game/fc_player_tunables.gd::apply_class_attributes::dynamic_call	1
 game/fc_presentation_vars_and_frame.gd::_add_arm_vars::no_return_type	1
-game/fc_presentation_vars_and_frame.gd::_local_commands::alloc	1
-game/fc_presentation_vars_and_frame.gd::_local_commands::dynamic_call	4
-game/fc_presentation_vars_and_frame.gd::_local_commands::singleton_lookup	1
-game/fc_presentation_vars_and_frame.gd::_local_commands::string_build	7
 game/fc_presentation_vars_and_frame.gd::_space::singleton_lookup	1
 game/fc_presentation_vars_and_frame.gd::keep_walkers::untyped_array	1
 game/fc_presentation_vars_and_frame.gd::on_grenade_fx::untyped_array	1

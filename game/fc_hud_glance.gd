@@ -137,7 +137,7 @@ class Ink:
 		if not _textures.has(path):
 			var at := FcPaths.rebase(path)
 			var tex := load(at) as Texture2D if ResourceLoader.exists(at) else null
-			if tex == null and bool(ProjectSettings.get_setting("gs_cloud/late_groups/pending", false)):
+			if tex == null and bool(ProjectSettings.get_setting("gs_cloud/late_groups/pending", false)):  # perf-lint: allow singleton_lookup only on a texture cache miss
 				return null
 			_textures[path] = tex
 		return _textures[path]

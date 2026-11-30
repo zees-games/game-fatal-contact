@@ -511,14 +511,14 @@ func warm_killers() -> bool:
 	_prune_arms()
 	if _parked_arms.size() >= RIGS:
 		return true
-	var parked_keys: Dictionary = {}
-	for entry: Array in _parked_arms:
+	var parked_keys: Dictionary[String, bool] = {}
+	for entry: Array in _parked_arms:  # perf-lint: allow untyped_array a parked [key, rig] pair
 		parked_keys[entry[0]] = true
 	for person: Variant in rules.call(&"players"):
 		var id := int((person as Object).get(&"player_id")) if person is Object else 0
 		if id == 0:
 			continue
-		var who: Array = look_for(rules, id)
+		var who: Array = look_for(rules, id)  # perf-lint: allow untyped_array look_for's [key, look] pair
 		var key: String = who[0]
 		if parked_keys.has(key):
 			continue
