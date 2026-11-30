@@ -8,12 +8,9 @@ const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcPlayerPass := preload("../game/fc_player_pass.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 
-## `sv_native_player_pass`: the batched players' loop's pre-motor pass (body gate and ladder wish) through gs-sim's
-## `GSSimServerTick.pre` plays the same match as the script's `tick_pre` and `body_delta` per player: every player's
-## state, body gate and ladder wish equal to the bit every tick, with bots on every body rate (near and far tiers, so
-## ticks are both run and sat out). Without the library only the script lane runs, and the suite says so.
-## Both plays run with `sv_native_players` off: its one gs-player-controller call replaces this pass when it is on
-## (headless_motor_batch covers that lane), so on it neither lane here would run.
+## `sv_native_player_pass`: gs-sim's `GSSimServerTick.pre` (body gate and ladder wish) plays the same match as the script's
+## `tick_pre` + `body_delta`, bit for bit every tick, with bots on near and far body rates. Without the library only the script
+## lane runs. `sv_native_players` stays off: its one call replaces this pass (headless_motor_batch covers that lane).
 
 const TICK_RATE := 66
 const BOTS := 16

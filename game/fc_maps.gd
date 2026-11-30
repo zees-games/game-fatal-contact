@@ -45,10 +45,9 @@ static func server_map_keys(server: Object) -> PackedStringArray:
 const PUBLISHED_PACKS_PATH := "res://game/fc_published_packs.json"
 
 
-## The deathmatch, gun game and surf packs a game with no server (solo, offline) lists, as keys (`<owner>/<pack id>@<version>`).
-## [b]Read from [constant PUBLISHED_PACKS_PATH], not written here[/b]: a list in code went stale (it named 55 packs while about 200 were
-## published), so a newly published map pack never reached the picker. No cap: every key in the file is listed. A key a CDN lacks is
-## retried at its `latest.json` in solo (asked FIRST, see mount_delivered), and one that fails to fetch leaves the list for the session.
+## The deathmatch, gun game and surf packs a serverless game (solo, offline) lists, as `<owner>/<pack id>@<version>` keys, read
+## from [constant PUBLISHED_PACKS_PATH] (a list in code went stale), no cap. A key a CDN lacks is retried at its `latest.json`
+## in solo (see mount_delivered); one that fails to fetch leaves the list for the session.
 static var STANDALONE_KEYS: PackedStringArray = published_keys()
 
 
@@ -243,10 +242,9 @@ static func mount_delivered(
 	return GSResult.success(null)
 
 
-## The settings override of the lazy fetch: fetches every delivered map of [param catalogue] (one already mounted is a no-op), one
-## after another (a pick fetches only its own pack, [method mount_delivered]). Returns {"fetched": [ids], "failed": {id: why}};
-## a pack that cannot be fetched is named, left out of [param catalogue] by [method mount_delivered], and never replaced by
-## another map. [param on_each] (optional) is called with the id and the map's position before each fetch.
+## The settings override of the lazy fetch: fetches every delivered map of [param catalogue] in turn (mounted ones are no-ops).
+## Returns {"fetched": [ids], "failed": {id: why}}; a failed pack is named, left out by [method mount_delivered], never replaced.
+## [param on_each] (optional) is called with the id and the map's position before each fetch.
 static func predownload(catalogue: GSMapCatalogue, loader: GSMapLoader, allow_latest := true, on_each: Callable = Callable()) -> Dictionary:
 	var fetched: Array[StringName] = []
 	var failed := {}

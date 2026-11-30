@@ -1,11 +1,7 @@
 extends RefCounted
-## The players' last-active column (cvar sv_native_activity, docs/native-server-tick.md): the batched players'
-## loop notes the whole roster's activity in one gs-sim call ([code]GSSimServerTick.activity_note[/code], API 7)
-## instead of one [code]GSMatch.note_activity[/code] (a scoreboard lookup and a write) per player per tick.
-## The notes reach the score records only when gs-match's idle check could tell them apart (before
-## [code]match_node.tick[/code]), when a player leaves, and when the lane is switched off: every write of a
-## record's last_active_tick is the current tick, so [code]max(record, noted)[/code] is what the record would
-## hold had every note gone straight to it, and the idle check sees the same records on the ticks it reads them.
+## The players' last-active column (cvar sv_native_activity): one gs-sim call ([code]GSSimServerTick.activity_note[/code], API 7)
+## notes the roster's activity instead of one [code]GSMatch.note_activity[/code] per player per tick. Notes reach the records
+## before the idle check, on leave and on switch-off; why that is exact: docs/native-server-tick.md, Activity column.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 

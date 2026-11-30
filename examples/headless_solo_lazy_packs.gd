@@ -1,14 +1,8 @@
 extends GSGameCheckSuite
 
-## Solo's lazy map packs (FcMaps.mount_delivered / FcMaps.predownload) against a file-served catalogue: a fake
-## gs-cloud copies pack folders from a source directory, as the CDN would serve them, and counts every fetch.
-## Picking a map fetches only its pack; the other packs are not asked for; a pack that is not published fails
-## loudly, names the map, and is never replaced by another map; the `predownload_maps` override fetches the rest.
-## The web and native paths share GSMapLoader.ensure_content, so this one suite covers both.
-##
-## [codeblock]
-## ./game.sh test headless_solo_lazy_packs
-## [/codeblock]
+## Solo's lazy map packs (FcMaps.mount_delivered / predownload) against a fake file-served gs-cloud that counts fetches: a pick
+## fetches only its pack, an unpublished pack fails loudly and is never replaced, `predownload_maps` fetches the rest. Web and
+## native share GSMapLoader.ensure_content. Run: `./game.sh test headless_solo_lazy_packs`
 
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcMaps := preload("../game/fc_maps.gd")

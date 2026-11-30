@@ -81,7 +81,10 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 	if _native == null:
 		if not _missing_logged:
 			_missing_logged = true
-			GSLog.error(CHANNEL, "sv_native_shots is on but GameSpice Sim has no GSSimShots.walk; hitscan runs the script tracer", {})
+			if ClassDB.class_exists(FcNativePhases.LIBRARY_PROBE):
+				GSLog.error(CHANNEL, "sv_native_shots is on but GameSpice Sim has no GSSimShots.walk; hitscan runs the script tracer", {})
+			else:
+				GSLog.warn(CHANNEL, "gs-sim library not loaded; hitscan runs the script tracer", {})
 		super(shot, pellet, type, pen, excluded)
 		return
 	if shot != _synced_shot or pellet == 0:

@@ -4,12 +4,9 @@
 extends "fc_player_body.gd"
 
 
-## Advances the player one tick. [b]The order is not arbitrary.[/b] Movement runs first so the shot
-## leaves from where the player ends the tick rather than where they started it — half a tick of
-## movement at Fatal Contact speeds is fifteen centimetres, which at range is a miss.
-## Squeezes the hit zones down with the body. The zones are authored for a standing player; a crouched one is drawn
-## about a quarter lower, so without this the head zone floated above the crouched head and a shot at the drawn head
-## landed on the chest. Heights (and capsule lengths) scale, widths do not, and the feet stay on the ground.
+## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
+## floated above the crouched head, so a shot at the drawn head landed on the chest. Heights (and capsule lengths) scale,
+## widths do not, and the feet stay on the ground.
 func fit_hitboxes_to_stance() -> void:
 	if controller != null:
 		fit_hitboxes_to_crouch(controller.state.crouch_fraction)
@@ -55,6 +52,8 @@ static var idle_tick := GSAddonApi.build_level("fc_weapons") >= 24
 static var idle_row_lane := GSAddonApi.build_level("fc_weapons") >= 33
 
 
+## Advances the player one tick. [b]The order is not arbitrary.[/b] Movement runs first so the shot leaves from where the
+## player ends the tick: half a tick of movement at Fatal Contact speeds is fifteen centimetres, which at range is a miss.
 func simulate_tick(
 	tick: int,
 	delta: float,
@@ -89,10 +88,9 @@ static var body_cols := GSAddonApi.build_level("gs_player_controller") >= 36
 var body_d := 0.0
 
 
-## The delta this tick's motor runs with: [param delta] at full rate; 0.0 when the body sits this tick out under
-## [member body_every] (its view still turns and its tick count still advances); else the ticks since its last
-## motor tick times [param delta], so the skipped time is made up in one longer tick. Any edge ticks at once: a
-## button change, a waiting push, or anything but walking on the ground (air, slide, wall run, ladder, swim).
+## The motor's delta this tick: [param delta] at full rate; 0.0 when the body sits out under [member body_every] (view and tick
+## count still advance); else the ticks since its last motor tick times [param delta]. Any edge ticks at once: a button change,
+## a waiting push, or anything but walking on the ground (air, slide, wall run, ladder, swim).
 func body_delta(tick: int, delta: float, command: GSFpsCommand) -> float:
 	var gap := tick - body_last_tick
 	if body_last_tick < 0 or gap <= 0 or gap > BODY_MAX_GAP:
@@ -385,7 +383,7 @@ func tick_weapons(tick: int) -> GSWeaponOutcome:
 		t_wp = Time.get_ticks_usec()
 
 	# Through the rig, which runs the arsenal and then the bash. It keeps the previous
-	# command itself, for the same edge triggers the arsenal used to be handed it for.
+	# command itself, for the edge triggers the arsenal was once handed it for.
 	out = weapons.simulate_tick(_command, tick, ctx)
 	FcFrameProbe.add(&"p_weapons", t_wp)
 	if FcWeaponCensus.on:

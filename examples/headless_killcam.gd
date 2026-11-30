@@ -508,7 +508,7 @@ class _WarmGame:
 		return null
 
 
-## Owner's web profile 2026-11-27: the first death by each bot built its arm rig in the kill's frame (146-149 ms). The
+## In the owner's web profile the first death by each bot built its arm rig in the kill's frame (146-149 ms). The
 ## warm-up builds one rig per player ahead, a call each, and stops when every look is parked.
 func _check_killer_arms_warm(view: KillPovView) -> void:
 	var was_rules: Object = view.rules

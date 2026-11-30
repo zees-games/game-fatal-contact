@@ -419,12 +419,9 @@ func _mark_shader_group_arm() -> void:
 		arm.armed.connect(func() -> void: FcLoadTimeline.mark("shader group armed"))
 
 
-## The render quality (anisotropic materials, anti-aliasing, render scale, shadow filter) from the saved settings and
-## the `--render-*` cvars, before the shader-group arm and the warm-ups compile anything. Made by the platform's quality
-## piece and followed in [method _follow_render_quality], it came after them: its first scan turned every level material
-## anisotropic, a new shader variant each, and the frame after "setup: render quality followed" compiled 46 pipelines
-## again (772 ms on staging, dm_box). That follow now finds the same values and changes nothing.
-## `cl_early_render_quality 0` leaves it to the quality piece, as before.
+## The render quality from the saved settings and `--render-*` cvars, before the shader-group arm and warm-ups compile: applied
+## later, its first scan turned level materials anisotropic and recompiled 46 pipelines (772 ms, staging, dm_box), and the
+## platform's follow now changes nothing. `cl_early_render_quality 0` leaves it to the quality piece.
 func _apply_render_quality_early() -> void:
 	if GSPlatform.is_headless() or not platform.use_render_quality or platform.gate_only:
 		return

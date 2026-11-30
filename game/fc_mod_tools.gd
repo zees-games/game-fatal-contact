@@ -227,10 +227,8 @@ static func slay(game: FcGame, id: StringName) -> GSResult:
 	return _kill_as_world(game, id, &"slay")
 
 
-## A player's own `kill` command: the same world death as a slay (attacker 0, so the match
-## counts a death and a suicide, the kill feed names the world, and the respawn flow is the
-## ordinary one), but the weapon id is `suicide`. Nobody else may trigger it: the console
-## command passes the caller's own session id.
+## A player's own `kill`: a world death like a slay (attacker 0: a death and a suicide, the world in the kill feed, the usual
+## respawn) with weapon id `suicide`. Only ever the caller: the console command passes the caller's own session id.
 static func suicide(game: FcGame, id: StringName) -> GSResult:
 	return _kill_as_world(game, id, &"suicide")
 

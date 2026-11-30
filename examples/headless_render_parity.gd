@@ -10,10 +10,9 @@ const BOTS := 31
 const PLAY_SEC := 6.0
 const STAGES: Array[StringName] = [&"r_held", &"r_tag", &"r_anim"]
 
-## The remote render stages done by gs-sim (cl_native_r_held, cl_native_r_tag, cl_native_r_anim) against the script.
-## With render parity on, every frame works out the script's answer beside the native one for every remote player
-## the client presents, and counts the bodies whose answers differ. Three phases: native, then all three cvars off
-## (the script path alone, which must compare nothing), then native again (the gates start from what the script told).
+## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim) against the script: render parity works out both answers
+## every frame per remote player and counts differences. Phases: native, all three off (the script alone, comparing
+## nothing), native again (the gates start from what the script told).
 var _client: Node = null
 var _game: Object = null
 

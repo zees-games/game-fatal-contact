@@ -9,12 +9,9 @@ const FcPostHeadPass := preload("../game/fc_post_head_pass.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
-## `sv_native_post_head`: the batched players' loop's post-head (volume skip, hitbox height scale, end feet) through
-## gs-sim's `GSSimServerTick.post_head` plays the same match as `FcPlayerBody.tick_post_head`'s script path: every
-## player's state, hitbox scale and moved mark equal to the bit every tick, in both batched lanes (the one
-## gs-player-controller call, `sv_native_players`, and the motor pass). A verify play runs the script after every
-## answered row and counts the rows whose skip or scale disagree. Without the library or the converted map only the
-## script lane runs, and the suite says so.
+## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same
+## match as `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts
+## rows whose skip or scale disagree. Without the library or the converted map only the script lane runs.
 
 const TICK_RATE := 66
 const BOTS := 14

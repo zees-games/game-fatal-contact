@@ -230,12 +230,11 @@ func _on_award(info: Dictionary) -> void:
 		presentation.on_medals(info.get("medals", []))
 		presentation.on_own_kill(int(info.get("streak", 0)), info.get("medals", []))
 
-## The server sent the replay of the view that killed this player. Not over the final killcam.
-## A kill view that arrived while this client still showed its player alive: the kill
-## event leaves the server with the shot, the health that says dead comes a snapshot later.
-## Played from [method _on_local_died]; dropped on respawn.
+## A kill view that arrived while this client still showed its player alive: the kill event leaves the server with the
+## shot, the health that says dead comes a snapshot later. Played from [method _on_local_died]; dropped on respawn.
 var _pending_killview: Array = []
 
+## The server sent the replay of the view that killed this player. Not over the final killcam.
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 	if killview == null or (killcam != null and killcam.is_playing()):
 		return

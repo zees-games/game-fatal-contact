@@ -501,7 +501,7 @@ func _mount_arms(cam: Camera3D) -> void:
 
 
 ## Builds, off any kill, the arm rig of one player whose look no parked rig has, so the kill by them moves nodes and
-## builds nothing (a web frame paid 146-149 ms for it, the first death by each bot, 2026-11-27 owner profile). One rig
+## builds nothing (a web frame paid 146-149 ms for it, the first death by each bot, in the owner's profile). One rig
 ## a call; true when every player's look is parked, the pool is full, or a kill is showing.
 func warm_killers() -> bool:
 	if not is_inside_tree() or _live(arms) or rules == null or not rules.has_method(&"players"):

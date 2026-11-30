@@ -1,11 +1,8 @@
 extends "headless_net_base.gd"
 
-## cl_native_snapshot: a remote player's snapshot hook (FcPlayerNet._net_state_applied) skips the movement, health and
-## weapon pushes whose state groups the snapshot left unchanged (gs-sim's GSSimSnapshotBatch or gs-net's script read
-## marks them in `_changed_groups`). After every snapshot each client's remote players are fingerprinted (the whole
-## GSFpsState, health, arsenal, mirror fields and node position, compared as bytes), the full hook is run again with the
-## cvar off, and the fingerprint must not move: what was skipped would have written nothing new. Client 2 reads through
-## the native batch where the library groups, client 3 through gs-net's script read.
+## cl_native_snapshot: a remote player's snapshot hook skips the pushes whose state groups did not change. After every
+## snapshot each remote player is fingerprinted, the full hook re-runs with the cvar off, and the fingerprint must not move.
+## Client 2 reads through gs-sim's GSSimSnapshotBatch, client 3 through gs-net's script read.
 const EXPECTED_SECTIONS := 2
 const TICKS := 480
 

@@ -1,9 +1,8 @@
 extends SceneTree
 
-## The real offline game frame of the local player's first-person weapon, in the game's own camera and viewmodel_fov (not the
-## anim_review lab). For each weapon in --weapon a,b it writes screenshots/viewmodel_real_<id>.png and prints
-##   VMREAL <id> gun_px=<n> arms_px=<n> ratio=<arms/gun> stretch=<max skinned edge / bind edge> torn=<triangles over the stretch cap>
-## and exits 1 when a ratio or tear check fails.  Run by tools/viewmodel_real.sh on a GPU box.
+## The real offline frame of the local first-person weapon in the game's camera and viewmodel_fov (not anim_review). Per
+## --weapon a,b: screenshots/viewmodel_real_<id>.png and a `VMREAL <id> gun_px arms_px ratio stretch torn` line; exit 1 when
+## a ratio or tear check fails. Run by tools/viewmodel_real.sh on a GPU box.
 
 const FcContent := preload("../game/fc_content.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -90,7 +89,7 @@ func _frame(path: String) -> Image:
 	return img
 
 
-## Pixels differing from [param base] by more than a hair: what a hidden node used to draw.
+## Pixels differing from [param base] by more than a hair: what a hidden node drew.
 func _diff_px(base: Image, img: Image) -> int:
 	var n := 0
 	for y in range(0, base.get_height(), 2):

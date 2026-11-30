@@ -232,7 +232,10 @@ func _unlag_ring() -> Object:
 			_unlag_native = ClassDB.instantiate(&"GSSimUnlagRing")
 		else:
 			_unlag_native_missing = true
-			GSLog.error("fc.unlag", "sv_native_unlag is on but GameSpice Sim has no GSSimUnlagRing; the rewind history stays in script")
+			if ClassDB.class_exists(FcNativePhases.LIBRARY_PROBE):
+				GSLog.error("fc.unlag", "sv_native_unlag is on but GameSpice Sim has no GSSimUnlagRing; the rewind history stays in script")
+			else:
+				GSLog.warn("fc.unlag", "gs-sim library not loaded; the rewind history stays in script")
 	return _unlag_native
 
 

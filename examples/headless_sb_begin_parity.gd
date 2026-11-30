@@ -9,16 +9,9 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
-## `bot_native_resident`: the bots' contact table kept in gs-sim from tick to tick (`GSSimBotContacts.fill_resident`, only
-## changed rows worked out again) and weapon rows kept by arsenal revision play the same seeded match as a fresh table and
-## every weapon row read every tick: the same bot commands and player states every tick, through joins, a leave in the
-## middle of the roster, deaths, respawns and weapon swaps. A verify play fills a fresh table beside the resident one and
-## reads every weapon row again, and counts what differs. Without the library only the fresh lane runs, and the suite says so.
-## `bot_native_setup`: the same match through the server's batched begin ([method FcBotThreads.think_all]) with the thinking
-## bots' views set up in one gs-sim call (`GSSimBotContacts.setup_views`) plays as the script's bot-by-bot `think_setup`: the
-## same commands, states, teleport flags, last positions and the views each brain was handed, every tick; and the brain
-## steps gs-sim's plan names (`GSSimBotContacts.setup_plan`: brain registered, settings synced, objective role) leave the same
-## brain map, settings revisions, personas and roles every tick as the script taking every step.
+## `bot_native_resident` (the contact table kept in gs-sim) and `bot_native_setup` (the batched begin, views and brain plan in
+## gs-sim) each play the same seeded match as the script path: commands, states, views and brain map equal every tick through
+## joins, leaves, deaths, respawns and swaps (docs/native-server-tick.md). Without the library only the script lane runs.
 
 const TICK_RATE := 66
 const BOTS := 12
@@ -142,10 +135,9 @@ func _state_row(players: Array[FcPlayer], row: PackedFloat64Array) -> void:
 		row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
 
 
-## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots set up
-## in gs-sim, parts ticks, bots planned]. With [member _batched] the bots think through [method FcBotThreads.think_all] and each
-## tick's digest also holds every mind's teleport flag, last position, the view its brain was handed, whether the world's brain
-## map holds its brain, its settings' revision, its persona and its objective role.
+## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots
+## set up in gs-sim, parts ticks, bots planned]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
+## position, handed view, brain-map entry, settings revision, persona and objective role.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_resident_%d" % (1 if FcBotContacts.resident else 0)

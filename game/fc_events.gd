@@ -113,10 +113,8 @@ enum Kind {
 	##
 	## After PANE_BROKEN, for the reason VOTE gives.
 	PROP_BROKEN,
-	## The capture-the-flag state (flags, carriers, scores, clock) as UTF-8 JSON: when it changes, every two seconds, and at signon.
-	## A control point game sends its points here instead, as `{"cp": <GSObjectiveManager.to_wire()>}` (the two never run together).
-	##
-	## After PROP_BROKEN, for the reason VOTE gives.
+	## The capture-the-flag state (flags, carriers, scores, clock) as UTF-8 JSON: on change, every two seconds, and at signon.
+	## A control point game sends `{"cp": <GSObjectiveManager.to_wire()>}` here instead. After PROP_BROKEN, for VOTE's reason.
 	CTF,
 	## Who is on which side: `id:team;id:team` text (empty in a free-for-all). A client's own
 	## match put people on sides by its own join order, which is not the server's; this is the

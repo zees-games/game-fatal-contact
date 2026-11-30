@@ -187,8 +187,7 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 		var aim := deg_to_rad(drawn.pitch)
 		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == GSHumanoidFigure.Hold.MELEE
 		if not _parity_count(&"r_anim", speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
-			var got := [name, out[o], speed, out[o + 1], aim, wall, plane, swing, swung]  # perf-lint: allow alloc a render parity mismatch only
-			push_warning("render parity r_anim: %s speed %s/%s aim %s/%s wall %s/%s swing %s/%s" % got)  # perf-lint: allow string_build a render parity mismatch only
+			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_anim", {"body": str(name), "speed": [out[o], speed], "aim": [out[o + 1], aim], "wall": [wall, plane], "swing": [swing, swung]})  # perf-lint: allow all a render parity mismatch only
 	_animate_windup()
 	_step_figure(out[o], delta)
 

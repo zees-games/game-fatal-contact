@@ -154,10 +154,8 @@ func _drive_spectator_camera() -> void:
 		_bind_spectate_key(id)
 	var key := _spectate_key
 
-	# [b]A living body owns the view.[/b] The kill is a reliable event sent the moment the shot lands; the health that
-	# says so rides the next snapshot, up to a snapshot interval later. Between the two the client draws the player
-	# alive, and moving the camera to the death cam then threw the view 0.8 m up and 90-120 degrees round for a few
-	# frames before the player was even drawn dead (headless_hosted_view, about one run in two).
+	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
+	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).
 	if not game.spectate.is_spectating(key) or player.is_alive():
 		if hud != null:
 			hud.roam_hint = ""

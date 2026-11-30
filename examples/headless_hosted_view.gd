@@ -162,10 +162,9 @@ func _check_weapon() -> void:
 	_check(vm != null and vm.is_visible_in_tree(), "the view model is shown")
 
 
-## The kill is a reliable event sent the moment the shot lands; the health that says so rides the next snapshot, up
-## to a snapshot interval later. In that gap the client starts the death camera for a player it still draws alive:
-## the view must stay on the living body's own camera, not jump to the death cam (0.8 m up and about 100 degrees
-## round, about one run in two before the fix). Deterministic: the kill event is fed while the player is alive.
+## The kill event arrives up to a snapshot before the health that says dead; in that gap the view must stay on the
+## living body's camera, not jump to the death cam (0.8 m up, ~100 degrees round, one run in two before the fix).
+## Deterministic: the kill event is fed while the player is alive.
 func _check_kill_before_snapshot() -> void:
 	var p: Object = _client.get("player")
 	var spectate: Object = _client.get("game").get("spectate")

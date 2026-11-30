@@ -5,11 +5,9 @@ extends "fc_game_idle.gd"
 ## freeze; split out of fc_game_tick.gd for file size.
 
 
-## Ticks between two activity notes of one player (`sv_activity_every`; 1 or less = every tick, as before). The idle
-## check ([method GSMatch._check_idle]) only asks whether a player sent a command within `idle_seconds` (180 s by
-## default), so a note every 8 ticks (0.12 s at 66 Hz) gives it the same answer; each note was a [code]str(id)[/code]
-## and a scoreboard lookup per player per tick (pp_note, 0.19 ms a tick at 64 bots). Never more than a quarter of the
-## idle threshold, so a short idle time still sees every active player in time.
+## Ticks between two activity notes of one player (`sv_activity_every`; 1 or less = every tick). The idle check only asks for
+## a command within `idle_seconds` (180 s), so a note every 8 ticks gives the same answer for a fraction of the cost (pp_note,
+## 0.19 ms a tick at 64 bots). Capped at a quarter of the idle threshold, so a short idle time still sees every active player.
 var activity_every := 8
 
 var _activity_tick := -1

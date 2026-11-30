@@ -19,25 +19,9 @@ var net_modifiers: int = 0
 ## net_flags fields round a rewind half a code off ([method GSFpsNetSync.rewind_specs2], API 24).
 var net_timers2: int = 0
 
-## The owner's own movement exactly: position, velocity and crouch as float32, to the
-## owning client alone (a [code]PACKED_FLOAT32[/code] of [constant EXACT_FLOATS]).
-##
-## [b]Why the quantised copy above is not enough to rewind from[/b]. A predicting
-## client rewinds to the snapshot and replays its unacknowledged commands, and the replay only
-## lands where the server did if it starts where the server was. `net_position` is a 1 cm grid
-## and `net_velocity` 5 cm/s steps, and the motor is not smooth in either near a wall, a step
-## or the floor's skin: half a centimetre is the difference between touching a wall and not,
-## standing on a tread and walking into its face, grounded and falling for a tick. Replaying
-## from the quantised state diverged on 594 of 994 rewinds round dm_atrium in a headless probe
-## (1 of 994 from the exact one), so nearly every snapshot was replayed and corrected and the
-## next replay started from a quantised state again. dm_box hid it: running flat in the open
-## touches nothing. Finer quantisation only shrinks it (20 of 994 at a quarter of a millimetre),
-## because the slack the match is judged with shrinks with it.
-##
-## Owner-only, because nobody else rewinds this player: observers interpolate the quantised
-## copy as before. A [code]PackedFloat32Array[/code] so the match is exact (gs-net compares a
-## custom property after a round trip), and declared here rather than in gs-player-controller
-## so the declaration comes from the pack on both ends, whatever addon the client's shell has.
+## The owner's own movement exactly: position, velocity and crouch as float32 ([constant EXACT_FLOATS]), to the owning client
+## alone. A replay from the quantised copy diverges beside walls, treads and the floor's skin; observers still interpolate it.
+## Why, and why the pack declares it: docs/netcode.md, The owner rewinds from the exact state.
 var net_exact: PackedFloat32Array = PackedFloat32Array()
 
 const EXACT_FLOATS := GSFpsNetSync.EXACT_FLOATS
@@ -63,19 +47,12 @@ var net_charge: int = 0
 
 # --- Which weapon, and what is carried ---
 
-## The weapon in hand, as `FcContent.weapon_index`. Everybody's.
-##
-## [b]`net_slot` cannot say this, and could while there were four weapons.[/b] A slot is
-## where a weapon is carried, and the pack puts nine primaries in slot 3; a watcher told
-## "slot 3" knows somebody is holding a rifle-shaped thing and not which one to draw. Five
-## bits, and nothing on a tick it did not change.
+## The weapon in hand, as `FcContent.weapon_index`. Everybody's. `net_slot` cannot say it: the pack carries nine primaries in
+## slot 3, and a watcher must know which one to draw. Five bits, nothing on a tick it did not change.
 var net_weapon: int = 0
 
-## Everything carried, one bit per weapon (`FcContent.carry_mask`). OWNER ONLY.
-##
-## What fills a connected client's own arsenal, which nothing did. Owner-only for the
-## ammunition's reason: what somebody else is carrying in the slots they are not holding
-## is information an opponent should not have.
+## Everything carried, one bit per weapon (`FcContent.carry_mask`), filling a connected client's own arsenal. OWNER ONLY: what
+## somebody carries in the slots they are not holding is information an opponent should not have.
 var net_carry: int = 0
 
 # --- An administrator's marks, from FcModTools ---
@@ -122,15 +99,8 @@ func _register_net_vars() -> void:
 	# flag then the floats, and gs-sim's snapshot codec reads them natively.
 	replicate(&"net_exact", GSNetVar.Type.PACKED_FLOAT32).of_length(EXACT_FLOATS).to_owner_only()
 
-	# [b]Per-player state rather than an event, and that is what makes both of these
-	# survive what an event does not.[/b] A client that joins after the admin typed
-	# `beacon`, a snapshot lost on the way, a map change: each is a baseline the next
-	# snapshot corrects, where an event sent once is simply missed. Two bits, and nothing
-	# at all on a tick where neither changed.
-	#
-	# The blind goes to its owner alone. Nobody else's screen changes, and an opponent who
-	# received it would know the moment somebody could not see them — the same reason the
-	# ammunition above is the owner's.
+	# Per-player state rather than events, so a late joiner, a lost snapshot or a map change is corrected by the next snapshot.
+	# The blind goes to its owner alone: an opponent who got it would know when somebody could not see them.
 	replicate(&"net_blind", GSNetVar.Type.BOOL).to_owner_only()
 	replicate(&"net_challenge", GSNetVar.Type.UINT).bits(7).to_owner_only()
 	# Server-driven: achievement progress, which the owner's simulation never computes.

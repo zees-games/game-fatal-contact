@@ -75,10 +75,8 @@ func _in_rotation(id: StringName) -> bool:
 	return def != null and def.in_rotation
 
 
-## `kill`: the caller's own player dies, decided here on the authority (a client cannot fake
-## it), through the combat manager like any world death. Open to everyone (empty flag); only
-## ever the caller's own body, so there is no target argument. A console with no session has
-## no player to kill.
+## `kill`: the caller's own player dies, decided on the authority through the combat manager like any world death. Open to
+## everyone, with no target argument; a console with no session has no player to kill.
 func _cmd_kill(ctx: GSCmdContext) -> void:
 	var session := ctx.session as GSClientSession
 

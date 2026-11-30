@@ -1,11 +1,7 @@
 extends RefCounted
-## The players' post-head pass in one gs-sim call (cvar sv_native_post_head, docs/native-server-tick.md): after the
-## batched loop's motor run, gs-sim's [code]GSSimServerTick.post_head[/code] answers for every motor row at once what
-## [code]FcPlayerBody.tick_post_head[/code] otherwise works out per player before its weapons: whether the tick may skip
-## the map's volumes (the prefilter's mark, the body's reaches and the feet within the slack of the tick start), the
-## hitbox height scale and the end feet. A player whose row says skip, and whose state still stands on those feet,
-## takes [code]FcPlayerBody._post_head_fast[/code]; every other one the script path. Same states to the bit:
-## headless_post_head_parity (the body's head_verify runs both and counts the rows that disagree).
+## The players' post-head pass in one gs-sim call (cvar sv_native_post_head, docs/native-server-tick.md): after the motor run,
+## [code]GSSimServerTick.post_head[/code] answers volume skip, hitbox height scale and end feet for every row; a skip row whose
+## state still stands on those feet takes [code]FcPlayerBody._post_head_fast[/code] (bit for bit: headless_post_head_parity).
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")

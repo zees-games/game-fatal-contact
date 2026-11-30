@@ -2,10 +2,11 @@
 ## The tag over a remote player's head: when it shows, where it hangs and what it is told.
 extends "fc_player_ammo.gd"
 
-## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`: draw a frame of remote bodies' held-gun gate, name-tag placement
-## and figure motion numbers in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and
-## [method close_render_batch]) instead of per body in script. Same answers; off, or with no such class in the library, each
-## body draws them itself.
+## The log channel a render parity mismatch is reported on (the parity suites count mismatches themselves).
+const RENDER_PARITY_CHANNEL := "fc.render_parity"
+## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`: a frame's remote held-gun gates, name-tag placements and figure
+## motion in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and [method close_render_batch]).
+## Same answers; off, or without the class, each body draws them itself.
 static var native_r_held: bool = true
 static var native_r_tag: bool = true
 static var native_r_anim: bool = true
@@ -272,7 +273,7 @@ static func _place_queued_tags() -> void:
 			elif code == 2:
 				body._tag_placed = false
 			if not _parity_count(&"r_tag", same):
-				push_warning("render parity r_tag: %s code %d, script %d" % [tag.get_path(), code, _q_tag_expect[i]])  # perf-lint: allow string_build a render parity mismatch only
+				GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag", {"tag": str(tag.get_path()), "code": code, "script": _q_tag_expect[i]})  # perf-lint: allow all a render parity mismatch only
 	# Freed bodies must not be kept alive (or read) by a queue slot.
 	for i in n:
 		_q_tags[i] = null

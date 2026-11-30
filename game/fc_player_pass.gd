@@ -1,9 +1,7 @@
 extends RefCounted
-## The players' pre-motor pass in one gs-sim call (cvar sv_native_player_pass, docs/native-server-tick.md): the
-## batched players' loop gathers every ticking player's body gate inputs and ladder move into packed rows
-## ([code]FcPlayerBody.pre_row[/code]), gs-sim's [code]GSSimServerTick.pre[/code] (API 6) answers the gate and the
-## wish for the whole roster, and [code]FcPlayerBody.pre_apply[/code] writes them back: the same states to the bit
-## as [code]tick_pre[/code] then [code]body_delta[/code] per player (headless_player_pass_parity).
+## The players' pre-motor pass in one gs-sim call (cvar sv_native_player_pass, docs/native-server-tick.md): rows from
+## [code]FcPlayerBody.pre_row[/code], [code]GSSimServerTick.pre[/code] (API 6) answers gate and wish for the roster, and
+## [code]FcPlayerBody.pre_apply[/code] writes them back, bit for bit tick_pre + body_delta (headless_player_pass_parity).
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")

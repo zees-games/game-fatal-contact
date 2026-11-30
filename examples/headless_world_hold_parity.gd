@@ -3,12 +3,9 @@ extends GSGameCheckSuite
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
 
-## The world hold's two paths agree on real Fatal Contact bodies: with cl_native_world_hold 0 (the GDScript fallback,
-## each gun's advance) and 1 (fc-weapons' ticker stepping every gun in one GSSimWorldHoldBatch call), four FcPlayer
-## bodies with stock avatars and four guns, driven through the same 130 frames (swing, shots, throw, wall, inspect,
-## sprint, reload, an art edit), leave the same holder, support grip and magazine every frame within TOLERANCE.
-## Skips without fc-weapons' native hold; checks the batch was used exactly when the library has GSSimWorldHoldBatch.
-## Run: ./game.sh --no-parse test headless_world_hold_parity
+## The world hold's two paths agree on real FC bodies: cl_native_world_hold 0 (each gun's GDScript advance) and 1 (one
+## GSSimWorldHoldBatch call) leave the same holder, grip and magazine within TOLERANCE over 130 scripted frames on four bodies.
+## Skips without fc-weapons' native hold. Run: ./game.sh --no-parse test headless_world_hold_parity
 
 const FRAMES := 130
 const STEP := 1.0 / 60.0

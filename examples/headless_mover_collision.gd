@@ -5,13 +5,9 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 
-## Door collision follows the door: a sliding door, a swinging jail door opened by its button, and a toggled brush
-## each stop a player when shut and let one through when open. The importer also bakes these brushes into the static
-## world at their compiled pose; that copy is released, so an opened door no longer leaves its collision behind.
-##
-## [codeblock]
-## godot --headless --path . res://examples/headless_mover_collision.tscn
-## [/codeblock]
+## Door collision follows the door: a sliding door, a button-opened jail door and a toggled brush each stop a player when
+## shut and let one through when open; the importer's static copy of these brushes is released. Run:
+## `godot --headless --path . res://examples/headless_mover_collision.tscn`
 
 const TICK_RATE := 64
 const EXPECTED_CHECKS := 33

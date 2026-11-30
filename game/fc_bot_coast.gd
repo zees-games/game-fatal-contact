@@ -1,10 +1,7 @@
 extends RefCounted
-## The bots' begin pass ([method FcBots.think_begin]) with the coasting bots in one gs-sim call ([code]GSSimBotCoast[/code]): each coasting
-## view carried on and each firing coaster's recoil turn, bit for bit [method FcBots._coast] and [method FcBots.recoil_preview]
-## (headless_botthreads). Off, or without the library, every bot takes [method FcBots.think_begin].
-## The bots that think are set up the same way when [member FcBotContacts.setup] is on: each brain made or kept in turn
-## ([method FcBots.brain_ready]), then the brain steps not already done named by one gs-sim call ([method FcBotContacts.setup_plan])
-## and every view and teleport test in another ([method FcBotContacts.setup_views]).
+## The bots' begin pass with the coasting bots in one gs-sim call ([code]GSSimBotCoast[/code]): views and recoil turns bit for bit
+## [method FcBots._coast] / [method FcBots.recoil_preview] (headless_botthreads). With [member FcBotContacts.setup] the thinking
+## bots' brain plan and views are gs-sim calls too. Off, or without the library, every bot takes [method FcBots.think_begin].
 
 const FcBots := preload("fc_bots.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")

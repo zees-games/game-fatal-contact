@@ -1,9 +1,7 @@
 extends RefCounted
 
-## The control point layout: a line of capture points in their map order, the two ends
-## owned by the sides, each point open to a side only once it holds the neighbour on its
-## own side. Static so the objectives layer, the bots and the HUD share one reading of it
-## (docs/control-points.md has the map schema, docs/modes.md the rules).
+## The control point layout: capture points in map order, the ends owned by the sides, each open to a side only once it holds
+## its neighbour on that side. Static so objectives, bots and HUD share one reading (docs/control-points.md, docs/modes.md).
 
 const FcMap := preload("../maps/fc_map.gd")
 

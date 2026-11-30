@@ -1,11 +1,7 @@
 extends RefCounted
-## The bots' contact build in gs-sim ([code]GSSimBotContacts[/code], `bot_native_contacts`): one packed record per player, and gs-sim writes
-## every per-tick [GSBotContact] field and the sight rows in one call, to the bit the script loop's (`headless_botthreads`). [member delta],
-## [member table] and [member arms] narrow what it writes; off, without the library or when the records do not fit, the script loop builds them.
-## [member resident] keeps the table and the weapons in hand from tick to tick: gs-sim works out only the rows whose record changed, and a
-## row whose arsenal revision and slot in hand are last tick's keeps its loadout and weapon without a script read (`headless_sb_begin_parity`).
-## A resident build hands gs-sim each player's head and its state's own column array (fill_resident_parts), so no state is copied into a
-## fresh record buffer, and gs-sim writes only the changed rows' cells of its columns.
+## The bots' contact build in gs-sim ([code]GSSimBotContacts[/code], `bot_native_contacts`): every [GSBotContact] field and sight
+## row in one call, bit for bit the script loop (headless_botthreads); [member delta], [member table], [member arms] narrow it.
+## [member resident] keeps table and weapons between ticks and rewrites only changed rows (headless_sb_begin_parity).
 
 const CHANNEL := "fc.bots"
 const FcFrameProbe := preload("fc_frame_probe.gd")

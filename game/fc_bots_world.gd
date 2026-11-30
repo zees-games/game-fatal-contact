@@ -152,20 +152,17 @@ static var think_near: float = 30.0
 ## bot did not see stays unseen for `sight_far_reuse` s before the next ray; never its target, never a "seen". 0 is off; 20 m (A/B on staging02, 31 bots: bot_los -45%, bot_brain -26%).
 static var sight_far: float = 20.0
 static var sight_far_reuse: float = 0.15
-## Perception stride (cvar `bot_scan_budget`; gs-bot 54's GSBotWorld.scan_every): a bot with no visible target looks for one
-## on every ceil(players / scan_budget)-th think, so the sight rays a tick stay near scan_budget scans instead of growing as
-## players squared (64 bots: every 2nd think). A bot that sees its target checks it every think. 0 is off; at or under the
-## budget every bot scans every think, as before.
+## Perception stride (cvar `bot_scan_budget`, gs-bot 54): a bot with no visible target scans every ceil(players / budget)-th
+## think, so sight rays a tick stay near the budget instead of players squared; a bot that sees its target checks every think.
+## 0 is off; at or under the budget every bot scans every think.
 static var scan_budget: int = 32
 ## gs-bot level that has GSBotWorld.scan_every.
 const SCAN_LEVEL := 54
 ## 1 when the loaded gs-bot has scan_every, 0 when not; -1 unknown.
 static var _scan_known := -1
-## Pair sight (cvar `bot_pair_sight`; gs-bot 55's GSBotWorld.pair_sight): whether A sees B is one ray between their eyes a tick,
-## cast from the lower id's eye and shared by both bots, instead of each bot's own chest-then-head rays (half the sight rays at
-## 64 bots, where every bot looks at every other). Off: each bot casts its own, as before. Off by default: the shared ray
-## answers some sightlines differently from the bot's own chest-then-head rays, so a bot sees (and turns) on other ticks
-## than with the fallback (headless_bot_seek on dm-morpheus); the think schedule stays the script path's unless asked for.
+## Pair sight (cvar `bot_pair_sight`, gs-bot 55): one shared eye-to-eye ray per pair a tick instead of each bot's chest-then-head
+## rays (half the rays at 64 bots). Off by default: the shared ray answers some sightlines differently, so bots see and turn on
+## other ticks than the script path (headless_bot_seek on dm-morpheus).
 static var pair_sight: bool = false
 ## Sight grid cell in metres (cvar `bot_sight_grid`; gs-bot 55's GSBotWorld.sight_grid): the native scan looks only at bodies in the
 ## cells within a bot's sight instead of every row of the table. Same answers; 0 is off.

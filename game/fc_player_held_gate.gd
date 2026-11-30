@@ -1,10 +1,9 @@
 @tool
 extends "fc_player_figure.gd"
 
-## A drawn body's held gun told what the snapshot says: the gate that tells a gun again only when its state changed
-## ([method _tell_held] / [method _held_untold]), the one kick per snapshot ([method _held_fired]), and the queue that sends
-## every remote body's gun through gs-sim's native gate in one call a frame ([method _queue_held], [method _apply_queued_held]).
-## Its own layer under [code]fc_player_body.gd[/code], which draws and places the gun; drawing only, never the simulation.
+## A drawn body's held gun told what the snapshot says: the change-only gate ([method _tell_held] / [method _held_untold]), one
+## kick per snapshot ([method _held_fired]), and the queue sending every remote gun through gs-sim's gate in one call a frame
+## ([method _queue_held], [method _apply_queued_held]). Drawing only; fc_player_body.gd draws and places the gun.
 
 ## A gun not told again this frame: only what the model's own switching may have shown is hidden.
 func _held_untold(state: int) -> void:
@@ -112,7 +111,7 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 ## What the native gate answered for this body's gun ([param code]: shots fired << 1 | told again).
 func _apply_held(code: int) -> void:
 	if render_parity and not _parity_count(&"r_held", code == _hq_expect):
-		push_warning("render parity r_held: %s held %d/%d" % [name, code, _hq_expect])  # perf-lint: allow string_build a render parity mismatch only
+		GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(name), "native": code, "script": _hq_expect})  # perf-lint: allow all a render parity mismatch only
 	if (code & 1) != 0:
 		_tell_held(_hq_id, _hq_state, _hq_charge)
 	else:

@@ -299,7 +299,7 @@ func apply_ctf_text(text: String) -> void:
 		FcFlagCarry.read_wire(self, parsed)
 
 
-# --- Control point ----------------------------------------------------------
+# Control point.
 
 ## Who made the last capture: the player a sweep is credited to.
 var _cp_last_by := ""
@@ -572,7 +572,7 @@ static func build(
 	return []
 
 
-# --- The tick -----------------------------------------------------------------
+# The tick.
 
 func tick(delta: float) -> void:
 	if manager == null:
@@ -623,7 +623,7 @@ func _touch_flags() -> void:
 				break
 
 
-# --- Events -------------------------------------------------------------------
+# Events.
 
 ## Where a completion becomes a score.
 ##

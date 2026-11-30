@@ -1,10 +1,8 @@
 extends GSGameCheckSuite
 
-## A long offline bot match lived the way the VRAM growth was seen (fc-vram-growth-1): bots fight, the local player switches weapons and is
-## killed again and again (kill view, respawn, equip). After a warm-up the counts that grow with leaked resources must stay flat:
-## Performance.OBJECT_COUNT, RESOURCE_COUNT, orphan nodes, the RENDER_* resource counts (zero under the headless dummy renderer, still read),
-## and the decal, particle, SubViewport and kill-view nodes in the tree. Headless builds no scope glass (AwScopeGlass returns null), so the
-## lens ports are bounded by construction and by fc_scope_glass_cap, not here.
+## A long offline bot match lived as the VRAM growth was seen (fc-vram-growth-1): weapon switches, deaths, kill views, respawns.
+## After a warm-up the object, resource, orphan and RENDER_* counts and the decal, particle, SubViewport and kill-view nodes stay
+## flat. Headless builds no scope glass, so lens ports are bounded by fc_scope_glass_cap, not checked here.
 
 const FcContent := preload("../game/fc_content.gd")
 const Presentation := preload("../game/fc_presentation.gd")

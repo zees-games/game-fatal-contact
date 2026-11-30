@@ -68,10 +68,8 @@ func _sentinel(is_start: bool) -> void:
 		return
 	var now := Time.get_ticks_usec()
 	if is_start:
-		# Engine time per step, read off two steps run back to back inside one frame (a catch-up):
-		# the gap between their starts less the first one's script half is the work the engine did
-		# between them (physics server step, transform flush, queries). TIME_PHYSICS_PROCESS is the
-		# worst step of the previous frame, script included, so it cannot be split this way.
+		# Engine time per step from two steps run back to back in one frame: the gap between their starts less the first one's
+		# script half. TIME_PHYSICS_PROCESS is the previous frame's worst step, script included, so it cannot be split this way.
 		var frame := Engine.get_process_frames()
 		if frame == _step_frame and _step_start > 0:
 			_engine_us.append(float(now - _step_start) - _step_script)

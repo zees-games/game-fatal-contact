@@ -1,13 +1,8 @@
 extends Node
 
-## What a web client compiles before its first frame, measured natively: the set gs-cloud's warm compiles when the pack
-## ships no warm.txt (every pack script outside tooling dirs + every addon class any of them names) against the scripts
-## loading the client scene really compiles. Run each mode in a fresh process; the browser costs ~10x the native ms.
-## `godot --headless --path . res://tools/script_warm_cost.tscn -- --mode warm|scene|scene_then_warm|list [--dump <file>]`
-## `list` compiles what the cover waits for when the pack ships warm.txt (gs-cloud API 41: the rest compile at first use).
-## `scene_then_warm` times the part of the warm the scene never needed; `--dump` writes the scripts cached after the
-## scene in warm.txt form (GSCloudSliceLoader.cached_scripts); `--dump -` prints them as `WARM_LIST <path>` lines
-## (a box hv offloads to keeps no files).
+## What a web client compiles before its first frame, measured natively (the browser costs ~10x): gs-cloud's no-warm.txt set vs
+## what loading the client scene compiles. One mode per process: `-- --mode warm|scene|scene_then_warm|list [--dump <file>|-]`
+## (list: what the cover waits for with warm.txt; --dump: the post-scene cache in warm.txt form, `-` prints WARM_LIST lines).
 
 const SKIP_DIRS := ["tools", "examples", "tests", "ci", "addons"]
 const CLIENT_SCENE := "res://game/fc.tscn"
