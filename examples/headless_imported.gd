@@ -3,8 +3,9 @@ extends "headless_imported_worlds.gd"
 const FcContent := preload("../game/fc_content.gd")
 
 
-## The map whose hurt volumes are checked: MAP has none.
-const HURT_MAP := &"surf_xiv_v2a"
+## The map whose hurt volumes are checked: MAP has none. surf_mai_redone_final2 has 17 hurt volumes and a healing one; the
+## surf_xiv_v2a this used left fc-surf-dm-maps in ce1dfc4 (replaced by surf_xiv_v3b, published only, not in the checkout).
+const HURT_MAP := &"surf_mai_redone_final2"
 
 
 func _ready() -> void:
@@ -444,15 +445,18 @@ func _test_hurt() -> void:
 	player = _fresh(5)
 	_stand_in(player, hurts["box"])
 	_game.tick(idle)
+	# Room for a whole pulse under the cap: surf_mai's healing volume is the map's -200 a second, 100 a pulse, as much as
+	# a full player's health, and a heal stops at max_health.
+	var heal_pulse := -float(heals["damage"]) * FcMap.FcMapMechanics.HURT_INTERVAL
+	player.health.max_health = maxf(player.health.max_health, player.health.health + heal_pulse + 1.0)
 	var hurt_to := player.health.health
 	player.controller.teleport(_game.map.spawns[0].origin, 0.0, 0.0)
 	_game.tick(idle)
 	_stand_in(player, heals["box"])
 	_game.tick(idle)
 	var healed := player.health.health - hurt_to
-	_check(is_equal_approx(healed, -float(heals["damage"]) * FcMap.FcMapMechanics.HURT_INTERVAL),
-		"a volume of %.0f a second heals %.1f a pulse (%.1f)" % [
-			float(heals["damage"]), -float(heals["damage"]) * 0.5, healed])
+	_check(is_equal_approx(healed, heal_pulse),
+		"a volume of %.0f a second heals %.1f a pulse (%.1f)" % [float(heals["damage"]), heal_pulse, healed])
 
 	_game.combat.damage_applied.disconnect(on_damage)
 	_game.player_killed.disconnect(on_kill)

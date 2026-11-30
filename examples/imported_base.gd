@@ -70,14 +70,28 @@ func _deliver_packs(mount: String, other: String) -> void:
 	_write(mount.path_join("%s.json" % DELIVERED_ID),
 		text.replace("\"id\": \"%s\"" % MAP, "\"id\": \"%s\"" % DELIVERED_ID))
 	DirAccess.copy_absolute(source.get_basename() + ".bin", mount.path_join("%s.bin" % DELIVERED_ID))
-	# The textures the manifest declares: a pack without them is hollow and refused (FcMaps.missing_declared_files).
-	var tex_dir := mount.path_join("textures")
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(tex_dir))
-	for name in _declared_textures(text):
-		DirAccess.copy_absolute(source.get_base_dir().path_join("textures").path_join(name), tex_dir.path_join(name))
+	# The art the pack carries: a pack without it is hollow and refused (FcMaps.missing_declared_files). A converted map's pack
+	# carries its world under `worlds/` (fc-surf-dm-maps stage_packs.sh: never the source decode in `textures/`); an older one
+	# carries the textures its manifest declares.
+	var worlds := source.get_base_dir().path_join("worlds")
+	if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(worlds)):
+		_copy_tree(worlds, mount.path_join("worlds"))
+	else:
+		var tex_dir := mount.path_join("textures")
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(tex_dir))
+		for name in _declared_textures(text):
+			DirAccess.copy_absolute(source.get_base_dir().path_join("textures").path_join(name), tex_dir.path_join(name))
 	_write(other.path_join("%s.json" % DELIVERED_NOT_FC),
 		text.replace("\"id\": \"%s\"" % MAP, "\"id\": \"%s\"" % DELIVERED_NOT_FC)
 			.replace("\"kind\": \"arena\"", "\"kind\": \"course\""))
+
+
+func _copy_tree(from_dir: String, to_dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to_dir))
+	for name in DirAccess.get_files_at(from_dir):
+		DirAccess.copy_absolute(from_dir.path_join(name), to_dir.path_join(name))
+	for name in DirAccess.get_directories_at(from_dir):
+		_copy_tree(from_dir.path_join(name), to_dir.path_join(name))
 
 
 func _declared_textures(manifest_text: String) -> Array:
