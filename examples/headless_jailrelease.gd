@@ -13,7 +13,7 @@ const FcBots := preload("../game/fc_bots.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 24
+const EXPECTED_CHECKS := 29
 const MAP := &"surf_10x_reloaded_fixed"
 const BUTTON := 271
 const DOOR := 308
@@ -121,6 +121,7 @@ func _run() -> void:
 	_check(not after.is_equal_approx(before), "and the jail door swings")
 
 	_check_glass_sight(game, centre)
+	await _check_body_teams(game, map)
 
 	var ok := _failed == 0 and _checks == EXPECTED_CHECKS
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, EXPECTED_CHECKS])
@@ -215,3 +216,33 @@ class _AimAt:
 
 	func aim_direction() -> Vector3:
 		return dir
+
+
+## The bodies the map's logic is handed carry the team number a map's `filter_activator_tfteam`/`_team` filters speak (Source's 2 red,
+## 3 blue, from the side's spawn tag), and none in a free-for-all, where a team filter has nobody to ask (trigger_hurt anti-camp barriers).
+func _check_body_teams(game: FcGame, map: FcMap) -> void:
+	var _b := game.add_player(22, "B")
+	game.tick({})
+	var teams := {}
+	for body: Dictionary in game.map_io.bodies():
+		teams[int(body["id"])] = int(body.get("team", 0))
+	_check(teams.size() == 2, "both players are bodies", str(teams))
+	var seen := teams.values()
+	_check(seen.all(func(t: int) -> bool: return t == 2 or t == 3), "in a team mode each body carries Source team 2 or 3", str(teams))
+	_check(game.map_io.source_team_of(0) == 0 and game.map_io.source_team_of(99) == 0, "no side, no number")
+
+	var ffa := FcGame.new()
+	ffa.name = "FFA"
+	ffa.tick_rate = TICK_RATE
+	ffa.headless = true
+	ffa.register_service = false
+	ffa.mode = FcMode.free_for_all()
+	add_child(ffa)
+	var ready := ffa.setup(map)
+	var _s := ready.ok
+	ffa.start(0)
+	var _c := ffa.add_player(31, "C")
+	ffa.tick({})
+	var bodies: Array = ffa.map_io.bodies() if ffa.map_io != null else []
+	_check(bodies.size() == 1, "a free-for-all has its body", str(bodies.size()))
+	_check(not (bodies[0] as Dictionary).has("team") if not bodies.is_empty() else false, "and it carries no team")

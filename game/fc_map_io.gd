@@ -98,9 +98,29 @@ func bodies() -> Array:
 		var p = game.player_for(id)
 		if p == null or not p.is_alive() or p.controller == null:
 			continue
-		out.append({"id": id, "body": id, "position": p.controller.state.position,
-				"height": p.controller.tunables.stand_height, "radius": p.controller.tunables.radius})
+		var body := {"id": id, "body": id, "position": p.controller.state.position,
+				"height": p.controller.tunables.stand_height, "radius": p.controller.tunables.radius}
+		var source_team := source_team_of(game.team_of(id))
+		if source_team != 0:
+			body["team"] = source_team
+		out.append(body)
 	return out
+
+
+## The team number the map's filters speak (Source's 2 red, 3 blue) for one of this game's sides, by the spawn tag that
+## sends the side to its own end of the map; 0 for a free-for-all and for a side with no such end, so a filter on a team asks nothing of them.
+func source_team_of(team_id: int) -> int:
+	if team_id == 0 or game == null:
+		return 0
+	var side: GSTeam = game.team_def(team_id)
+	if side == null:
+		return 0
+	match side.spawn_tag:
+		&"red":
+			return 2
+		&"blue":
+			return 3
+	return 0
 
 
 func _carry(body, velocity: Vector3, _mover) -> void:
