@@ -123,8 +123,8 @@ func _add_motor_engine_cvars() -> void:
 			FcContent.carry_fast = new_value.to_float() >= 0.5)
 
 
-## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
-func _add_hull_and_pvs_cvars() -> void:
+## The batched players' loop passes that answer the whole roster in one gs-sim call (activity, body gates, rows fill, post head).
+func _add_players_pass_cvars() -> void:
 	add_cvar("sv_native_activity", "1" if FcActivityLane.enabled else "0",
 		"1: the batched players' loop notes the roster's activity in one gs-sim call, handed to the score records when the idle check reads them (same idle kicks and records); 0: GSMatch.note_activity per player per tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
@@ -145,6 +145,11 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPostHeadPass.enabled = new_value.to_float() >= 0.5)
+
+
+## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
+func _add_hull_and_pvs_cvars() -> void:
+	_add_players_pass_cvars()
 	add_cvar("fc_hull_grid", "1" if FcHullGrid.enabled else "0",
 		"1: players' standing hulls are found through a grid filed once per tick (same hulls, cheaper above 12 players); 0: scan the whole roster per bot",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
