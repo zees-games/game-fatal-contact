@@ -40,7 +40,7 @@ func _test_map_change() -> void:
 	director.name = "Maps"
 	director.game = _game
 	director.map_seconds = 0.0
-	director.rotation_cooldown = 99
+	director.rotation_cooldown = 99999
 	add_child(director)
 
 	var ready := director.setup()

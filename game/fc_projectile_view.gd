@@ -34,6 +34,8 @@ var projectiles: FcProjectiles = null
 ## from the shooter's eye, so it is drawn leaving the muzzle and easing onto its true path over [constant MUZZLE_EASE].
 var muzzle_of: Callable = Callable()
 const MUZZLE_EASE := 0.18
+## A round left the muzzle at [param at], flying along [param direction] (a rocket; the client draws the backblast from it).
+signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 ## Entry -> its launch offset (muzzle minus true origin) and the seconds it has been drawn.
 var _from_muzzle: Dictionary = {}
 
@@ -100,15 +102,21 @@ func present(delta: float = 0.0) -> void:
 			_release(f)
 
 
-## A rocket launched this frame starts at the shooter's muzzle, not the eye the shot is simulated from.
+## A round launched this frame starts at the shooter's muzzle (a thrown grenade, at the hand), not the eye the shot is simulated from.
+## A fuse's light stays dark until the grenade has left the hand: lit at the eye it floods the whole view red.
 func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
-	if f.spawn.fuse_ticks > 0 or not muzzle_of.is_valid():
+	if not muzzle_of.is_valid():
 		return
 	var at: Variant = muzzle_of.call(f.spawn.owner_entity)
 	if at is Vector3 and (at as Vector3).is_finite():
 		var offset: Vector3 = (at as Vector3) - f.position
 		if offset.length() < 3.0:
-			_from_muzzle[f] = [offset, 0.0]
+			var light: Variant = (_drawn[f] as Node).get_meta(&"fuse", null) if f.spawn.fuse_ticks > 0 else null
+			if light != null:
+				(light as Light3D).visible = false
+			_from_muzzle[f] = [offset, 0.0, light]
+			if f.spawn.fuse_ticks <= 0 and f.velocity.length_squared() > 0.01:
+				launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
 
 
 ## The launch offset of [param f] at this frame: all of it at launch, none after [constant MUZZLE_EASE].
@@ -119,6 +127,8 @@ func _muzzle_offset(f: FcProjectiles.Flying, delta: float) -> Vector3:
 	var age: float = float(held[1]) + delta
 	held[1] = age
 	if age >= MUZZLE_EASE:
+		if held[2] != null:
+			(held[2] as Light3D).visible = true
 		_from_muzzle.erase(f)
 		return Vector3.ZERO
 	return (held[0] as Vector3) * (1.0 - age / MUZZLE_EASE)
@@ -156,7 +166,7 @@ func _make(f: FcProjectiles.Flying) -> Node3D:
 		root.add_child(missile)
 		root.set_meta(&"missile", missile)
 		root.set_meta(&"missile_id", f.spawn.id)
-		root.add_child(_fuse_light() if f.spawn.fuse_ticks > 0 else _exhaust_light())
+		root.add_child(_fuse_light(root) if f.spawn.fuse_ticks > 0 else _exhaust_light())
 		return root
 
 	var art: Variant = AwWeaponArtTable.table().get(f.spawn.id)
@@ -171,7 +181,7 @@ func _make(f: FcProjectiles.Flying) -> Node3D:
 			placed.origin = Vector3.ZERO
 			model.transform = placed
 			root.add_child(model)
-			root.add_child(_fuse_light())
+			root.add_child(_fuse_light(root))
 			return root
 
 	root.add_child(_round())
@@ -215,7 +225,7 @@ func _exhaust_light() -> OmniLight3D:
 ## a grenade nobody can see is one nobody can get away from, which is the only decision a
 ## grenade exists to force. The light lands on the floor round it, which is what the eye
 ## finds.
-func _fuse_light() -> OmniLight3D:
+func _fuse_light(owner_node: Node3D) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.name = "Fuse"
 	light.light_color = FUSE_COLOUR
@@ -223,6 +233,7 @@ func _fuse_light() -> OmniLight3D:
 	light.omni_range = 1.6
 	light.position = Vector3(0.0, 0.15, 0.0)
 	light.shadow_enabled = false
+	owner_node.set_meta(&"fuse", light)
 	return light
 
 

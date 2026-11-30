@@ -15,6 +15,10 @@ const FcMode := preload("fc_mode.gd")
 
 const CHANNEL := "arena.modes"
 
+## Mode ids that were removed, and the mode a saved config, vote or cvar naming one gets.
+## "snipers" (Only Snipers) is now the loadout rule `mp_loadout_allow "primary=tag:scoped"`.
+const LEGACY_IDS := {&"snipers": &"ffa"}
+
 
 ## Every mode, freshly built.
 static func all() -> Array[FcMode]:
@@ -25,7 +29,8 @@ static func all() -> Array[FcMode]:
 		FcMode.king_of_the_hill(),
 		FcMode.capture_the_flag(),
 		FcMode.gun_game_mode(),
-		FcMode.only_snipers(),
+		# Appended: a mode's index travels in RULES (mode_index).
+		FcMode.control_point(),
 	]
 
 
@@ -42,6 +47,10 @@ static func ids() -> Array[StringName]:
 ## A mode by id, or null. Callers report their own error: what to do about an unknown
 ## mode differs between a server booting, a vote resolving and a test.
 static func by_id(id: StringName) -> FcMode:
+	var legacy: StringName = LEGACY_IDS.get(id, &"")
+	if legacy != &"":
+		GSLog.warn(CHANNEL, "deprecated mode id, using its replacement; snipers only is now the server rule `mp_loadout_allow primary=tag:scoped`", {"wanted": str(id), "using": str(legacy)})
+		id = legacy
 	for mode in all():
 		if mode.id == id:
 			return mode

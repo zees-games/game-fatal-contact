@@ -1,0 +1,68 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="Gradient" id="soft"]
+offsets = PackedFloat32Array(0, 0.35, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.55, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="soft_tex"]
+gradient = SubResource("soft")
+width = 32
+height = 32
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="puff_mat"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+albedo_texture = SubResource("soft_tex")
+
+[sub_resource type="QuadMesh" id="puff_quad"]
+material = SubResource("puff_mat")
+size = Vector2(0.5, 0.5)
+
+[sub_resource type="Gradient" id="puff_ramp"]
+offsets = PackedFloat32Array(0, 0.2, 1)
+colors = PackedColorArray(1, 0.8, 0.45, 0.8, 0.6, 0.57, 0.54, 0.5, 0.5, 0.5, 0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="spark_mat"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="BoxMesh" id="spark_box"]
+material = SubResource("spark_mat")
+size = Vector3(0.03, 0.03, 0.06)
+
+[node name="Backblast" type="Node3D"]
+
+[node name="Puff" type="CPUParticles3D" parent="."]
+amount = 8
+lifetime = 0.6
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("puff_quad")
+direction = Vector3(0, 0, 1)
+spread = 22.0
+gravity = Vector3(0, 0.6, 0)
+initial_velocity_min = 2.0
+initial_velocity_max = 6.0
+damping_min = 3.0
+damping_max = 5.0
+scale_amount_min = 0.8
+scale_amount_max = 2.2
+color_ramp = SubResource("puff_ramp")
+
+[node name="Sparks" type="CPUParticles3D" parent="."]
+amount = 10
+lifetime = 0.35
+one_shot = true
+explosiveness = 1.0
+mesh = SubResource("spark_box")
+direction = Vector3(0, 0, 1)
+spread = 28.0
+gravity = Vector3(0, -6, 0)
+initial_velocity_min = 4.0
+initial_velocity_max = 9.0

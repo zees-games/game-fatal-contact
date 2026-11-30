@@ -12,8 +12,12 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
 	&"marksman": &"sniper", &"fists": &"fists"}
-## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view.
-const HANDS_MIN_DISTANCE := 0.3
+## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view. Below the art's hold (about 0.33 m for a sidearm, 0.45 for a long gun, life size), so the hands stay life size against every gun.
+const HANDS_MIN_DISTANCE := 0.2
+## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this).
+## The view lens used to give it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now
+## the tuned reference one, so the arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
+static var hands_gun_ratio := 1.6
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
@@ -60,6 +64,8 @@ var _team_set: Array = []
 var _boxes: Dictionary = {}
 ## How many times further off than the hands frame the weapon is drawn ([method drawn_depth]); the arms draw their depth at it.
 var _depth := 1.0
+var _kick_model := 0
+var _kick := false
 var _look_override := false
 ## The empty hide filter and grip, held so a frame builds neither.
 var _no_hide_fn := Callable()
@@ -96,6 +102,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
 	if &"hands_scale" in model:
 		model.hands_scale = mounted.arms.held_scale
+		mounted.arms.held_scale /= hands_gun_ratio
 		model.hands_min_distance = HANDS_MIN_DISTANCE + (real_hand_setback if mounted.arms.get(&"real_hands") == true else 0.0)
 	model.hands_reached.connect(mounted._on_hands)
 	return mounted
@@ -209,6 +216,10 @@ func _process(delta: float) -> void:
 	var model: AwViewModel = body.weapons.view_model() if body.weapons != null else null
 	global_position = camera.global_position
 	global_rotation = Vector3(camera.global_rotation.x if holding() else 0.0, camera.global_rotation.y, 0.0)
+	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
+	if model != null and holding() and _kicks(model):
+		var kick: Transform3D = model.call(&"hands_kick")
+		global_transform = kick * global_transform
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
 	if "draw_depth" in arms:
@@ -255,6 +266,16 @@ static func not_arm(bone: StringName, _rest: Vector3) -> bool:
 		if name.begins_with(arm):
 			return false
 	return true
+
+
+## Whether [param model] has hands_kick (fc-weapons API 50; requires.floor.json has 48), asked once per view model
+## rather than a has_method a frame.
+func _kicks(model: AwViewModel) -> bool:
+	var id := model.get_instance_id()
+	if id != _kick_model:
+		_kick_model = id
+		_kick = model.has_method(&"hands_kick")
+	return _kick
 
 
 func holding() -> bool:

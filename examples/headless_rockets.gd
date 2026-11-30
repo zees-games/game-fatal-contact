@@ -14,7 +14,7 @@ const FcProjectiles := preload("../game/fc_projectiles.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 4
-const EXPECTED_CHECKS := 33
+const EXPECTED_CHECKS := 40
 
 var _checks := 0
 var _failed := 0
@@ -113,6 +113,45 @@ func _rocketjump_def() -> GSWeaponDef:
 	fitting.fit(&"warhead", FcRocketJump.ATTACHMENT)
 	var made := FcAttach.catalogue().apply(FcPlayer.weapon_catalogue().get_def(&"launcher"), fitting)
 	return made.value as GSWeaponDef if made.ok else null
+
+
+## A thrown grenade and a rocket are drawn leaving the shooter's hand and muzzle, one node each; the fuse light is dark until
+## the grenade has left the hand (lit at the eye it flooded the view), and a rocket reports its launch for the backblast.
+func _test_muzzle_start(game: FcGame) -> void:
+	var hand := Vector3(0.4, 29.6, -0.5)
+	var view := FcProjectileView.new()
+	add_child(view)
+	view.projectiles = game.projectiles
+	view.muzzle_of = func(_id: int) -> Variant: return hand
+	var launches: Array = []
+	view.launched.connect(func(at: Vector3, dir: Vector3, id: StringName) -> void: launches.append([at, dir, id]))
+	var nodes := {}
+	view.present()
+	var before := view.drawn_count()
+
+	for id: StringName in [&"frag", &"launcher"]:
+		var spawn := GSWeaponSpawn.new()
+		spawn.id = id
+		spawn.origin = Vector3(0.0, 30.0, 0.0)
+		spawn.velocity = Vector3(0.0, 0.0, -10.0)
+		spawn.fuse_ticks = TICK_RATE * 10 if id == &"frag" else 0
+		spawn.owner_entity = 7
+		spawn.tick = game.current_tick()
+		game.projectiles.launch(spawn)
+		view.present()
+		nodes[id] = view.get_child(view.get_child_count() - 1)
+
+	_check(view.drawn_count() - before == 2, "one node per projectile, so one grenade is drawn", str(view.drawn_count()))
+	var frag_node: Node3D = nodes[&"frag"]
+	var frag_light := frag_node.get_node_or_null(^"Fuse") as Light3D
+	_check(frag_node.global_position.distance_to(hand) < 0.05, "a thrown frag starts at the hand, not the crosshair", str(frag_node.global_position))
+	_check(frag_light != null and not frag_light.visible, "its fuse light is dark while it leaves the hand")
+	_check(launches.any(func(l: Array) -> bool: return l[2] == &"launcher" and (l[1] as Vector3).is_equal_approx(Vector3(0, 0, -1)) and (l[0] as Vector3).is_equal_approx(hand)), "a rocket reports its launch at the muzzle", str(launches))
+	_check((nodes[&"launcher"] as Node3D).global_position.distance_to(hand) < 0.05, "a rocket starts at the muzzle")
+	view.present(0.5)
+	_check(frag_light.visible, "the fuse light comes on once the grenade has left the hand")
+	_check(frag_node.global_position.distance_to(hand) > 0.3, "and the frag has moved off the hand onto its path", str(frag_node.global_position))
+	view.queue_free()
 
 
 ## A grenade dropped onto the floor at [param at] from 2 m, with a fuse far longer than the test.
@@ -290,6 +329,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Fuse") != null, "the grenade launcher's round is its own, fused")
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
 	view.queue_free()
+	_test_muzzle_start(game)
 
 	var base := FcPlayer.weapon_catalogue().get_def(&"launcher")
 	var choices := FcAttach.catalogue().choices_for(base)

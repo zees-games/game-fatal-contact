@@ -95,7 +95,7 @@ func _fit_bot_attachments(player: FcPlayer, kit: FcBotLoadouts.Kit) -> void:
 			GSLog.debug(CHANNEL, "a bot attachment did not fit", {"kit": String(kit.id), "weapon": String(held.def.id), "error": str(res.error)})
 
 ## Why the B menu has nothing to choose right now, or "": a mode that decides what everybody
-## carries (gun game, Only Snipers) makes a loadout pointless, and the menu says so rather than
+## carries (gun game) makes a loadout pointless, and the menu says so rather than
 ## saving a choice the next spawn throws away.
 func loadout_closed_reason() -> String:
 	if mode != null and mode.arms_players():
@@ -297,12 +297,13 @@ func _build_spectate() -> void:
 		spectate.queue_free()
 		spectate = null
 
-## A client mirrors the flag layer only: it draws the flags and applies the carrier's slowdown, and the server sends the state.
+## A client mirrors the flag layer (draws the flags, applies the carrier's slowdown) and the control points (the HUD's
+## row); the server sends the state of both.
 func _reconcile_client_objectives() -> void:
 	# The mode the server says (RULES mode_index), not the client's own `mode`, which is never
 	# replaced and read free-for-all on every dedicated server: no flag layer, no flags drawn.
 	var played: FcMode = shown_mode if shown_mode != null else mode
-	if played == null or played.objective_layout != &"ctf":
+	if played == null or not (played.objective_layout in [&"ctf", &"cp"]):
 		if objectives != null:
 			remove_child(objectives)
 			objectives.queue_free()

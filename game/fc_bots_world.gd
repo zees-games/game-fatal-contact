@@ -8,6 +8,7 @@ const FcBotBrain := preload("fc_bot_brain.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
+const FcControlPoints := preload("fc_control_points.gd")
 
 
 ## The behaviour of a weapon whose shot flies (a rocket, a bolt); every other one is led as
@@ -431,7 +432,7 @@ class World:
 		var objectives: Variant = game.get("objectives") if teams else null
 		var ctf: Variant = objectives.get("ctf") if objectives is Object else null
 		if not (ctf is GSObjectiveCtf):
-			var hill := _hill_of(objectives)
+			var hill := FcControlPoints.front_of(objectives) if objectives is Object and objectives.get("layout") == &"cp" else _hill_of(objectives)
 			if hill != null:
 				if objective == null:
 					objective = GSBotObjective.new()

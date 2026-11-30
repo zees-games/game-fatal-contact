@@ -30,6 +30,7 @@ const NO_MUZZLE: Array[StringName] = [&"knife", &"fists", &"grenade"]
 ## The behind-right and opponent cameras, shared with every game (gs-game docs/visual-qa.md).
 var _views: GSGameVisualQaViews = null
 var _frames: Array[Dictionary] = []
+var _isect_part := ""
 var _body_metrics := GSClipMetrics.new()
 var _clip_key := ""
 ## --fit optic=holo,muzzle=suppressor: the attachments every reviewed gun wears for every clip (it must offer them).
@@ -149,6 +150,13 @@ func _hide_own_shot_fx(me: Node) -> void:
 	var fx: Variant = rig.call(&"shot_fx")
 	if fx is Node:
 		var _tagged := GSGameVisualQaViews.tag_layers(fx as Node, VIEW_LAYER)
+	# The held gun's remote flashes are pooled under the shared fx pool, not under its own fx: they hung in the first-person
+	# capture beside the view model's muzzle as a second, far larger flash. Only those flashes: the pool also parks the rig's own fx.
+	var pool: Node = AwFxPool.current()
+	if pool != null:
+		for child: Node in pool.get_children():
+			if child is GSMuzzleFlash:
+				var _flash_tagged := GSGameVisualQaViews.tag_layers(child, BODY_LAYER)
 	var held: Variant = me.get(&"held")
 	if held is Object and (held as Object).get(&"_draws_own") != null:
 		held.set(&"_draws_own", false)
@@ -230,7 +238,7 @@ func _sample(time: float) -> Dictionary:
 		out["run"] = snappedf(float(arms.get(&"run")), 0.001)
 	if not out["holding"] or not (arms.arms() is GSHumanoidFigure):
 		return out
-	out["hand_error"] = snappedf(arms.hand_error(grip), 0.0001)
+	_hand_error_fields(arms, grip, to_cam, out)
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
 	var at := {}
 	for bone in ARM_BONES:
@@ -247,17 +255,36 @@ func _sample(time: float) -> Dictionary:
 	out["seen.L"] = _arm_seen(cam, at, ".L")
 	out["tpose"] = (_straight_out(to_cam, at, ".R") and out["seen.R"]) or (_straight_out(to_cam, at, ".L") and out["seen.L"])
 	out["near"] = snappedf(_near_depth(cam, at, arms.arm_radius), 0.0001)
-	out["intersect"] = snappedf(_inside_weapon(weapon, at), 0.0001) if weapon != null else 0.0
+	# The arms are simulated at life size beside the shrunk hands frame and DRAWN draw_depth times further out about the eye
+	# (same pixels), where the full-size weapon is: judge them against the weapon where they are seen.
+	var seen_at := {}
+	for bone: String in at:
+		seen_at[bone] = cam.global_position + ((at[bone] as Vector3) - cam.global_position) * arms.draw_depth
+	out["intersect"] = snappedf(_inside_weapon(weapon, seen_at), 0.0001) if weapon != null else 0.0
+	out["intersect_part"] = _isect_part
 	if float(out["intersect"]) > 0.0:
-		out["intersect_side"] = "R" if _inside_weapon(weapon, at, [".R"]) >= float(out["intersect"]) else "L"
+		out["intersect_side"] = "R" if _inside_weapon(weapon, seen_at, [".R"]) >= float(out["intersect"]) else "L"
 	var wall = view.get(&"_wall")
 	if wall != null and "amount" in wall:
 		out["wall"] = snappedf(float(wall.get(&"amount")), 0.001)
 	return out
 
 
+## The hand-to-grip error fields of a sample: the wrist target miss per hand in camera space, and the reach debug line.
+func _hand_error_fields(arms: GSPlayerViewArms, grip: GSViewGrip, to_cam: Transform3D, out: Dictionary) -> void:
+	out["hand_error"] = snappedf(arms.hand_error(grip), 0.0001)
+	var wrist := arms.wrist_targets(grip)
+	var sk := (arms.arms() as GSHumanoidFigure).skeleton()
+	for pair in [["R", "Middle1.R", 0], ["L", "Middle1.L", 1]]:
+		var bi := sk.find_bone(pair[1])
+		if bi >= 0 and wrist.size() > pair[2]:
+			var d: Vector3 = to_cam.basis * (wrist[pair[2]] - sk.global_transform * sk.get_bone_global_pose(bi).origin)
+			out["herr_" + pair[0]] = "%.3f,%.3f,%.3f" % [d.x, d.y, d.z]
+	out["reach_dbg"] = "extL=%.3f gapL=%.3f lean=%.3f maxlean=%.3f extmax=%.2f ext=%s" % [arms.reach_extended_left, arms.hand_gap_left, arms._leaned.length(), arms.max_lean, arms.reach_extend_max, arms.extend_reach]
+
+
 ## Where the muzzle (the flash and tracer origin) sits against the weapon's drawn meshes, in camera space (forward is -z):
-## muzzle_ahead is its distance past the front-most mesh point (negative = inside the gun), muzzle_off how far it is
+## muzzle_ahead is its distance past the front-most mesh point down the barrel (negative = inside the gun), muzzle_off how far it is
 ## outside the meshes' outline across the view.
 func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out: Dictionary) -> void:
 	var lo := Vector3.INF
@@ -276,7 +303,20 @@ func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out
 		return
 	var m := to_cam * muzzle_world
 	out["muzzle"] = _v(m)
-	out["muzzle_ahead"] = snappedf(lo.z - m.z, 0.0001)
+	# Ahead is measured down the gun's own barrel (its -Z), in metres: in camera space a recoil kick swings the bounds' empty
+	# lower-front corner (in front of the trigger guard) past the muzzle, which read as "muzzle inside the gun" on a big drawn gun.
+	var to_gun := weapon.global_transform.affine_inverse()
+	var front := INF
+	for part in weapon.find_children("*", "MeshInstance3D", true, false):
+		var mesh := part as MeshInstance3D
+		if not mesh.is_visible_in_tree() or mesh.mesh == null:
+			continue
+		var box := mesh.mesh.get_aabb()
+		var into := to_gun * mesh.global_transform
+		for c in 8:
+			front = minf(front, (into * box.get_endpoint(c)).z)
+	var stretch := weapon.global_transform.basis.z.length()
+	out["muzzle_ahead"] = snappedf((front - (to_gun * muzzle_world).z) * stretch, 0.0001)
 	out["muzzle_off"] = snappedf(Vector2(maxf(maxf(lo.x - m.x, m.x - hi.x), 0.0), maxf(maxf(lo.y - m.y, m.y - hi.y), 0.0)).length(), 0.0001)
 
 
@@ -337,6 +377,7 @@ func _arm_seen(cam: Camera3D, at: Dictionary, side: String) -> bool:
 ## takes in the air in its own notches (under an smg's receiver behind its grip), so the part's mesh must close round the point.
 func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"]) -> float:
 	var worst := 0.0
+	_isect_part = ""
 	for part in weapon.find_children("*", "MeshInstance3D", true, false):
 		var mesh := part as MeshInstance3D
 		if not mesh.is_visible_in_tree() or mesh.mesh == null:
@@ -350,7 +391,10 @@ func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"])
 			for k in 7:
 				var p: Vector3 = to_part * (at["LowerArm" + side] as Vector3).lerp(at["Middle1" + side], float(k) / 10.0)
 				if box.has_point(p):
-					worst = maxf(worst, Solid.depth(mesh.mesh, p, scale))
+					var depth := Solid.depth(mesh.mesh, p, scale)
+					if depth > worst:
+						worst = depth
+						_isect_part = "%s@%s k%d local %.3f,%.3f,%.3f" % [mesh.name, side, k, p.x, p.y, p.z]
 	return worst
 
 

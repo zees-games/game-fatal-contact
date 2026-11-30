@@ -89,8 +89,8 @@ extends Resource
 ## that tag (`tag:scoped` is every scoped gun). Empty is the usual loadouts.
 ##
 ## [b]Data, so an owner's "pistols only" is a copy of a file, not a request for code.[/b]
-## Only Snipers is `["tag:scoped"]` with [member pool_random]; a revolvers-only server is
-## `["revolver"]`.
+## A revolvers-only mode would be `["revolver"]`; snipers only is the loadout rule
+## `mp_loadout_allow primary=tag:scoped`, not a mode.
 @export var weapon_pool: PackedStringArray = PackedStringArray()
 
 ## One weapon from the pool at random on every spawn, rather than all of them.
@@ -150,18 +150,6 @@ static func gun_game_mode() -> Resource:
 	])
 	mode.rules.score_limit = mode.gun_game.size()
 	mode.rules.display_name = "Gun Game"
-	return mode
-
-
-## Only snipers: a random scoped rifle on every spawn, and the knife.
-static func only_snipers(limit: int = 25) -> Resource:
-	var mode := free_for_all(limit)
-	mode.id = &"snipers"
-	mode.display_name = "Only Snipers"
-	mode.description = "A random sniper on every spawn. First to %d." % limit
-	mode.weapon_pool = PackedStringArray(["tag:scoped"])
-	mode.pool_random = true
-	mode.rules.display_name = "Only Snipers"
 	return mode
 
 
@@ -315,6 +303,43 @@ static func king_of_the_hill() -> Resource:
 	rules.match_end_sec = 15.0
 	rules.suicide_points = 0
 	rules.friendly_points = -1
+	mode.rules = rules
+
+	return mode
+
+
+## The one place the control point mode's name is spelled.
+const CONTROL_POINT_NAME := "Control Point"
+
+
+## Control point: a line of points, each side starts owning its own end, and a side may
+## take only the point next to one it holds. Holding every point wins the round, so the
+## score is sweeps and kills are worth nothing (docs/modes.md, docs/control-points.md).
+static func control_point(limit: int = 1) -> Resource:
+	var mode := new()
+	mode.id = &"cp"
+	mode.display_name = CONTROL_POINT_NAME
+	mode.description = "Take the points in order. Hold them all to win."
+	mode.team_count = 2
+	mode.friendly_fire = false
+	mode.self_damage = true
+	mode.objective_layout = &"cp"
+	mode.preferred_map = &"dm_atrium"
+
+	var rules := GSMatchRules.team_deathmatch(limit)
+	rules.display_name = CONTROL_POINT_NAME
+	rules.respawn_delay_sec = 5.0
+	rules.spawn_protection_sec = 2.0
+	rules.warmup_sec = 10.0
+	rules.countdown_sec = 3.0
+	rules.min_players = 2
+	rules.intermission_sec = 8.0
+	rules.match_end_sec = 15.0
+	rules.suicide_points = 0
+	rules.kill_points = 0
+	rules.friendly_points = 0
+	rules.assist_points = 0
+	rules.time_limit_sec = 0.0
 	mode.rules = rules
 
 	return mode

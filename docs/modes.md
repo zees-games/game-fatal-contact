@@ -47,6 +47,18 @@ Cvars: `fc_ctf_capturelimit` (3, 0 for none; this is the match's score limit, `f
 
 Teams past two have no spawn tag of their own, so they spawn from the shared pool. Bots do not play the objective: they fight as in team deathmatch.
 
+### Control point
+
+`cp` (display name `FcMode.CONTROL_POINT_NAME`, "Control Point", the one place it is written) is two sides and a line of capture points in map order (`game/fc_control_points.gd`). Red starts owning the first point, blue the last, the rest are neutral (or whatever the map's `owner` says). A side may start a point only when it holds the neighbour on its own side: red takes point i once it holds i-1, blue once it holds i+1 (gs-objective's `requires_owned`). So the line is pushed one point at a time and an end can fall only last.
+
+A point is taken by standing in its cylinder: gs-objective's capture curve, so a second capper adds half a player and a fifth a fifth (`capture_scales_with_players`), both sides inside pauses it, an abandoned capture decays, and a neutral point taken by the wrong side runs backwards. The map gives each point its capture time (8 s for one capper by default).
+
+When one side holds every point (`all_captured`) that is the round's point, credited to the last capper on that side; kills score nothing. The mode's score limit is 1, so the sweep ends the match; `fc_scorelimit` is a frag limit and does not apply here (`FcMode.control_point(limit)` sets the sweeps), and every point goes back to its starting owner each time the match goes live. Captures and sweeps are announced in chat and raise `FcGameState.cp_seen` for the presentation's sound. Clients get the points as the CTF event (the two layouts never run together): the manager's wire, at most eight times a second on a change and every two seconds otherwise.
+
+The HUD row under the score strip (`fc_hud_control_points.gd`) draws one disc per point in line order in its owner's side colour, an arc of the capturing side's colour for progress, and a slash over a point neither side may start. Bots play it: `FcControlPoints.front` is the point being captured, else the next point of the side holding more, and both sides' bots go there (to take or to defend it) through the same objective hook as king of the hill.
+
+A map hosts `cp` when its manifest lists `cp` in `modes` and has a `control_points` list ([control-points](control-points.md) has the schema). A built-in map gets three points along its longest axis. Checked by `headless_control_point`, which also has bots take all five points of `cp-orange-x3`.
+
 ## Effects
 
 `FcEffects` assigns gs-combat's `resolver.adjust`, the extension point for a mode's own arithmetic: crits and resistances meet the damage after friendly fire and falloff and before the clamp. It owns no health; gs-effects reports an amount and this applies it through `GSHealth`, so afterburn goes through the same armour, rules and kill feed as a rifle round. **`FcEffects` rebinds on `map_changed`**: `change_map` builds a new combat manager and resolver, and the hook left on the old one silently stopped scaling every hit.
@@ -93,7 +105,7 @@ A lethal critical drops points, and a health pack only when `fc_drop_health` is 
 
 The maps dm_box, dm_atrium and dm_pit also carry health and ammo packs (`FcMap.packs`), placed as `GSPickup`s in the same field and respawning after `fc_pack_respawn` seconds (20). `fc_packs 0` removes them, `fc_pack_health` is the heal (50) and `fc_pack_ammo` the percent of each weapon's reserve cap an ammo pack refills (50); a pack is taken only by someone who needs it. A joiner is told the packs that are out at signon, and a respawn is announced with a DROP.
 
-An imported surf map with a jail (found by shape: a volume whose destination is outside every volume and that other pits aim into, see [imported maps](imported-maps.md#the-jail)) is played as one while `fc_jail` is 1: a fall lands in the cell, the button opens the gate for `fc_jail_open` seconds (32) and then locks for `fc_jail_cooldown` (64).
+An imported surf map with a jail (found by shape: a volume whose destination is outside every volume and that other pits aim into, see [imported maps](imported-maps.md#the-jail)) is played as one only while `fc_jail` is 1 (default 0, a fall is a plain respawn): a fall lands in the cell, the button opens the gate for `fc_jail_open` seconds (32) and then locks for `fc_jail_cooldown` (64).
 
 **A pickup is taken out of the field as it goes, not at the end of the frame**: a server runs several ticks a frame, and a freed pickup still in the list is swept as a freed object (script errors, every check still passing).
 
@@ -112,10 +124,10 @@ Every client opens the scoreboard and names the MVP on the notice line (best sco
 Players choose their loadout on B by default (Christian's first play test); the owner can restrict or lock it with gs-loadout's three cvars, bound by `FcModule` through `FcGame.loadout_command` (`GSLoadoutCommand`) and enforced by the server's `GSLoadoutManager.publish`, whatever a client's screen showed:
 
 - `mp_loadout_menu 0`: nobody chooses; everybody spawns with the schema's defaults and the fixed slots.
-- `mp_loadout_allow "primary=tag:scoped"`: snipers only (any scoped primary: the marksman rifle, the sniper, the bullpup), everything else as usual. Patterns are item ids or `tag:<tag>`, `-` forbids, `*` is every slot: `"*=-tag:explosive"` is no launchers or grenades.
+- `mp_loadout_allow "primary=tag:scoped"`: snipers only (there is no Only Snipers mode since fc-remove-snipers-1; a saved config, cvar or vote naming the old `snipers` id gets free-for-all and a deprecation warning, `FcModes.LEGACY_IDS`; any scoped primary: the marksman rifle, the sniper, the bullpup), everything else as usual. Patterns are item ids or `tag:<tag>`, `-` forbids, `*` is every slot: `"*=-tag:explosive"` is no launchers or grenades.
 - `mp_loadout_fixed "primary=sniper thrown=none"`: slots the server fills for everybody.
 
-The slots are `primary` (rifles and the heavies), `secondary`, `melee`, `thrown` and `gear` (armour), all free by default (`FcContent.loadout_schema`; a weapon profile's `params.loadout_cost` and the `mp_loadout_budget` cvar add point-buy back). A value naming a slot or item that does not exist, or that leaves a required slot nothing, is refused at the console and the rules stay. A server sets them in `cfg/content.yml` under the game's `cvars:` (see `game.yml`). A mode that hands out the weapons (`FcMode.arms_players`: gun game, Only Snipers) overrides the loadout and closes the menu with that reason; that is the mode, the cvars are the owner's whatever the mode. The give order is `FcContent.in_give_order` (melee, primary, sidearm, throwable, gear), not the menu's slot order: the arsenal's order is what a bot's weapon choice walks, and changing it moved `headless_bots`' measurements. Bots do not use the menu: each spawn draws a kit from `cfg/game/game-fatal-contact/bot_loadout/`, narrowed by `sv_bot_loadouts` and conformed to these rules ([netcode](netcode.md#bots)).
+The slots are `primary` (rifles and the heavies), `secondary`, `melee`, `thrown` and `gear` (armour), all free by default (`FcContent.loadout_schema`; a weapon profile's `params.loadout_cost` and the `mp_loadout_budget` cvar add point-buy back). A value naming a slot or item that does not exist, or that leaves a required slot nothing, is refused at the console and the rules stay. A server sets them in `cfg/content.yml` under the game's `cvars:` (see `game.yml`). A mode that hands out the weapons (`FcMode.arms_players`: gun game) overrides the loadout and closes the menu with that reason; that is the mode, the cvars are the owner's whatever the mode. The give order is `FcContent.in_give_order` (melee, primary, sidearm, throwable, gear), not the menu's slot order: the arsenal's order is what a bot's weapon choice walks, and changing it moved `headless_bots`' measurements. Bots do not use the menu: each spawn draws a kit from `cfg/game/game-fatal-contact/bot_loadout/`, narrowed by `sv_bot_loadouts` and conformed to these rules ([netcode](netcode.md#bots)).
 
 ## The kill view
 

@@ -518,6 +518,11 @@ func on_explosion(at: Vector3, eye: Vector3, weapon_id: StringName = &"") -> voi
 		fx.shake.add(EXPLOSION_SHAKE * near * near)
 
 
+## A launcher fired at [param muzzle] (its -Z is the way the round flies): the blast out of the back of the tube.
+func on_backblast(muzzle: Transform3D) -> void:
+	fx.spawn(&"backblast", muzzle)
+
+
 func on_impact(at: Transform3D, on_player: bool, weapon_id: StringName = &"") -> void:
 	# Checked decal first: a miss's endpoint is open air, and a spark there floats too.
 	if not on_player:
@@ -596,6 +601,13 @@ func on_flag_event(what: StringName, flag_team: int, by_me: bool, my_team: int) 
 			id = &"flag_captured"
 	if id != &"":
 		var _v := audio.play(id)
+
+
+## A control point changed hands (what: captured or swept), [param ours] when this player's side took it.
+func on_point_event(what: StringName, ours: bool) -> void:
+	if audio == null or (what != &"captured" and what != &"swept"):
+		return
+	var _v := audio.play(&"flag_captured" if ours else &"flag_lost")
 
 
 ## The grunt scales with the damage (a graze is quieter and higher than a heavy hit) and is left to

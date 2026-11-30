@@ -18,6 +18,9 @@ static func make(fx_dir: String, explosion_id: StringName) -> GSFxCatalogue:
 	# Drawn at every quality and above all but the hurt flash: where something went off is information.
 	c.add(_scene(fx_dir, explosion_id, "explosion", 1400, 10, 85, 140.0))
 
+	# A launcher's rear blast: a short puff and sparks thrown backwards from the muzzle.
+	c.add(_scene(fx_dir, &"backblast", "backblast", 700, 3, 60, 60.0))
+
 	var hurt := GSFxDef.new()
 	hurt.id = &"hurt_flash"
 	hurt.kind = GSFxDef.Kind.SCREEN

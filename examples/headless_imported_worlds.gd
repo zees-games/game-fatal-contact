@@ -603,6 +603,9 @@ func _test_jail() -> void:
 		"found by its shape: %d pits fall into it, %d ways out" % [falls.size(), jail.exit_indices.size()])
 
 	# One second open, two shut: short enough to run out in a suite, whole ticks all the same.
+	# By default a surf fall is a plain respawn: the cell is only for a server that asks for the jail.
+	_check(not jail.enabled and jail.resolve(falls[0], 0).is_empty(), "by default a fall is not sent to the cell")
+	_game.jail_rules["enabled"] = true
 	_game.jail_rules["open"] = 1.0
 	_game.jail_rules["cooldown"] = 2.0
 	var told: Array[int] = [0]
@@ -661,10 +664,15 @@ func _test_jail() -> void:
 
 	jail.enabled = false
 	var fall_pit: Dictionary = _game.map.pit_at(fall_box.get_center(), _game.current_tick())
-	_check(fall_pit == _game.map.pits[falls[0]] and _game.map.pit_at(button.get_center(), 0) == _game.map.pits[jail.button_index],
-		"with fc_jail off every volume does what the map shipped")
+	_check(fall_pit.is_empty() and _game.map.pit_at(button.get_center(), 0).is_empty(),
+		"with fc_jail off the fall, the button and the exits send nobody (a fall is a plain respawn)")
 	jail.enabled = true
 
+	_jail_wire_and_reset(jail, counter)
+	_done()
+
+
+func _jail_wire_and_reset(jail: RefCounted, counter: Callable) -> void:
 	var wire := FcEvents.read_jail(GSNetReader.new(FcEvents.write_jail(true, 640, 1280, 4321)))
 	var shut_tick := 4321 + 640
 	_game.apply_jail_state(wire)
@@ -675,7 +683,6 @@ func _test_jail() -> void:
 	_game.jail_rules["cooldown"] = 20.0
 	_game.apply_jail_rules()
 	jail.opened_at = -1
-	_done()
 
 
 func _test_packs() -> void:

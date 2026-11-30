@@ -7,6 +7,7 @@ const FcAttach := preload("fc_attach.gd")
 const FcAttachPanel := preload("fc_attach_panel.gd")
 const FcSourceInstall := preload("fc_source_install.gd")
 const FcMapDrop := preload("fc_map_drop.gd")
+const FcMapPredownload := preload("fc_map_predownload.gd")
 
 ## The attachments menu, built on the first press of its key (see [method open_attachments]).
 var attach_panel: FcAttachPanel = null
@@ -107,6 +108,13 @@ func _adopt_catalogue(built: GSMapCatalogue) -> void:
 	_menu_catalogue = built
 	if _offline or _sim_host != null:
 		var _adopted := FcMaps.adopt_delivered(_menu_catalogue, FcMaps.standalone_keys(_menu_catalogue))
+		if FcMapPredownload.wanted(self):
+			FcMapPredownload.run.call_deferred(self)
+
+
+## Set by a suite to fetch every map's pack whatever the `predownload_maps` setting says; see [FcMapPredownload].
+var predownload_override := false
+var _predownloading := false
 
 
 ## Solo: a converted map folder or `.zip` dragged onto the window (`GSMapLocalMaps.watch_drops`) is copied into
@@ -118,6 +126,9 @@ func watch_map_drops() -> void:
 	if presentation != null and presentation.settings != null \
 			and not presentation.settings.changed.is_connected(_on_source_game_path):
 		presentation.settings.changed.connect(_on_source_game_path)
+	if presentation != null and presentation.settings != null \
+			and not presentation.settings.changed.is_connected(_on_predownload_setting):
+		presentation.settings.changed.connect(_on_predownload_setting)
 	if not is_inside_tree() or get_window().files_dropped.is_connected(_on_files_dropped):
 		return
 	get_window().files_dropped.connect(_on_files_dropped)
@@ -183,6 +194,11 @@ func source_install() -> String:
 	if configured == "" and presentation != null and presentation.settings != null:
 		configured = presentation.settings.get_string(FcSourceInstall.SETTING)
 	return FcSourceInstall.find_install(configured)
+
+
+func _on_predownload_setting(key: StringName, value: Variant, _why: StringName) -> void:
+	if key == &"predownload_maps" and bool(value) and (_offline or _sim_host != null):
+		var _got := await FcMapPredownload.run(self)
 
 
 ## A new `source_game_path` (menu or console) fills every local `_orig` pack from it at once, and says what it found.

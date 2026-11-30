@@ -57,6 +57,7 @@ func _new_game(authority: bool, game_name: String) -> Node:
 	var made: GSResult = game.setup(FcMap.imported(MAP))
 	if not made.ok:
 		return null
+	game.jail_rules["enabled"] = true
 	game.jail_rules["open"] = 1.0
 	game.jail_rules["cooldown"] = 2.0
 	game.apply_jail_rules()

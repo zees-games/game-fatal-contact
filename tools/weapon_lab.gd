@@ -96,7 +96,7 @@ func _run() -> void:
 
 # the lab
 
-## Hides Fatal Contact and builds the one neutral room: flat grey floor and backdrop, one fixed sun, flat ambient. The player stands
+## Hides Fatal Contact and builds the one neutral room: flat grey floor and backdrop, one fixed sun with a rim light, low ambient. The player stands
 ## where it spawned; the stage for the model viewer is the same room built again far away.
 func _build_lab() -> void:
 	for n in ["Level", "Lighting", "Hud", "Flashlights"]:
@@ -107,11 +107,11 @@ func _build_lab() -> void:
 	me.health.invulnerable = true
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.36, 0.38, 0.41)
+	env.background_color = Color(0.12, 0.13, 0.15)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.62, 0.64, 0.68)
-	env.ambient_light_energy = 0.9
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.ambient_light_color = Color(0.55, 0.58, 0.65)
+	env.ambient_light_energy = 0.4
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	(me.camera as Camera3D).environment = env
 	var fp_origin: Vector3 = (me.global_position as Vector3)
 	_make_room(fp_origin - Vector3(0, FP_FLOOR_DROP, 0))
@@ -147,7 +147,7 @@ func _make_room(at: Vector3) -> void:
 	holder.position = at
 	root.add_child(holder)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.52, 0.53, 0.55)
+	mat.albedo_color = Color(0.14, 0.15, 0.17)
 	mat.roughness = 0.95
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
@@ -167,9 +167,16 @@ func _make_room(at: Vector3) -> void:
 	holder.add_child(back)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_energy = 1.1
+	sun.light_energy = 1.0
 	sun.shadow_enabled = false
 	holder.add_child(sun)
+	# A cool rim from behind and a weak fill from the other side, so the silhouette separates from the dark backdrop.
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-25, 200, 0)
+	rim.light_color = Color(0.7, 0.8, 1.0)
+	rim.light_energy = 0.6
+	rim.shadow_enabled = false
+	holder.add_child(rim)
 
 
 # first person

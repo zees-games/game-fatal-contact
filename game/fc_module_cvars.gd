@@ -130,7 +130,7 @@ func _add_hit_group_cvars() -> void:
 
 ## cvar -> the key in `FcGame.jail_rules` it sets, and what it means.
 const JAIL_CVARS := {
-	"fc_jail": ["enabled", "A fall on a map with a jail lands in it, and its gate works (1), or the map's volumes run as shipped (0)"],
+	"fc_jail": ["enabled", "A fall on a map with a jail lands in it, and its gate works (1), or a fall is a plain respawn and the jail volumes send nobody (0, the default)"],
 	"fc_jail_open": ["open", "Seconds the jail's gate stays open after its button is pressed"],
 	"fc_jail_cooldown": ["cooldown", "Seconds the gate then stays shut before the button works again"],
 }

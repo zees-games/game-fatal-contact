@@ -59,7 +59,7 @@ for line in open(log, errors="replace"):
         per_clip[(c["weapon"], c["anim"])] = c["frames"]
 
 PARTS = [("weapon", "wpn"), ("Middle1.R", "handR"), ("Middle1.L", "handL"), ("LowerArm.R", "foreR"), ("LowerArm.L", "foreL")]
-HEAD = ["#", "t", "sw", "rl", "deploy", "wid", "turn"] + [n for _, n in PARTS] + ["hand_err", "isect", "near", "cut", "weapon_xyz"]
+HEAD = ["#", "t", "sw", "rl", "deploy", "wid", "turn"] + [n for _, n in PARTS] + ["hand_err", "herr_R", "herr_L", "reach_dbg", "isect", "isect_side", "isect_part", "near", "cut", "weapon_xyz"]
 
 def step(a, b, key):
     if key not in a or key not in b or a.get("weapon_id") != b.get("weapon_id"):
@@ -81,7 +81,7 @@ def table(frames):
         g = lambda k: "" if k not in f else ("%.3f" % f[k] if isinstance(f[k], float) else str(f[k]))
         out_rows.append([str(i), "%.3f" % f["t"], "S" if f.get("switching") else "", "R" if f.get("reloading") else "", g("deploy"), wid,
             turn(p, f) if i else ""] + [step(p, f, k) if i else "" for k, _ in PARTS]
-            + [g("hand_error"), g("intersect"), g("near"), g("cut"), ",".join("%.3f" % x for x in f.get("weapon", []))])
+            + [g("hand_error"), g("herr_R"), g("herr_L"), g("reach_dbg"), g("intersect"), g("intersect_side"), g("intersect_part"), g("near"), g("cut"), ",".join("%.3f" % x for x in f.get("weapon", []))])
     return out_rows
 lines = ["# Animation review", "", "fps: %s (sheets every %d frames; clips play every frame)" % (fps, max(1, int(fps) // 15)), "", "| weapon | clip | verdict | why | first person | behind-right | opponent | clip |", "|---|---|---|---|---|---|---|---|"]
 fails = 0
