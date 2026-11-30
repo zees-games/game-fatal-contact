@@ -1,9 +1,7 @@
-extends "fc_client_vars.gd"
+extends "fc_client_sound_warm.gd"
 
 ## The client's warm-up: the weapon views, flash scenes, effect pool, drop bodies and kill screens built a slice
 ## a frame under the loading cover, and the weapon-model preparation that goes with them.
-
-const FcLoadTimeline := preload("fc_load_timeline.gd")
 
 ## Whether the local weapon draws its own shot: true on a client shell carrying a fc-weapons with `AwShotFx`. Through
 ## `has_method`, because an older shell's copy of the rig has no `shot_fx` and a call by name would not compile there.
@@ -674,29 +672,6 @@ func _prewarm_weapons(body: FcPlayer) -> void:
 	# A tick on process_frame, not an await: a coroutine resumed after this client was freed is an
 	# engine error, while a connection to a method dies with the object.
 	get_tree().process_frame.connect(_prewarm_tick)
-
-## Loads and decodes the first-use sounds a fight plays: every variant of each gun class's fire, reload, dry, equip and far
-## report and of the bullet impacts (GSWeaponSound.warm), then footsteps and landings (GSAudioManager.warm), a slice a frame.
-## Reload, footstep and impact were the first-use hitches; a 0 pcm_warm_usec cvar is not needed, the slices wait for a free decoder.
-func _prewarm_sounds() -> void:
-	var classes: Array = []
-	for sound_class: Variant in AwWeaponPack.SOUND_CLASSES.values():
-		if not classes.has(sound_class):
-			classes.append(sound_class)
-	var streams := GSWeaponSound.warm(classes)
-	# Impacts are picked by stock name (AwShotFx.impact_stream): flesh, the generic one, and each surface's.
-	var impacts: Array = [&"impact", &"impact_flesh"]
-	impacts.append_array(AwShotFx.SURFACE_IMPACTS.values())
-	streams.append_array(GSWeaponSound.warm_sounds(impacts))
-	var queued := GSAudioSinkGodot.warm_streams(streams)
-	var ids: Array = []
-	for def in GSAudioStock.footstep_defs():
-		ids.append(def.id)
-	ids.append_array(GSAudioStock.LANDING_IDS)
-	var heard := presentation.audio if presentation != null else null
-	if heard != null:
-		queued += heard.warm(ids) + (int(heard.call(&"prewarm_pool")) if heard.has_method(&"prewarm_pool") else 0)  # gs_audio 25; sink players made a few a frame, not lazily in the first fight
-	FcLoadTimeline.mark("prewarm: %d sound files queued (%d weapon streams)" % [queued, streams.size()])
 
 ## True: a web client holds the cover only for the models of the weapons somebody in the match carries now (and the default
 ## loadout's), and reads every other weapon's after the cover drops ([method _models_late]). On staging02 the 27 reads held the
