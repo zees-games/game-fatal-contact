@@ -42,6 +42,18 @@ static func close_figure_batch() -> void:
 	_batch_deltas.resize(0)
 
 
+## Values per body of the native motion rows ([method _queue_anim]) and of their answers.
+const ANIM_IN := 14
+const ANIM_OUT := 7
+## True only while [method close_render_batch] runs the deferred anim pass: [method _animate_figure] then queues the body.
+static var _anim_queueing := false
+static var _q_anim: Array[Node3D] = []
+static var _q_anim_drawn: Array[GSFpsState] = []
+static var _q_anim_delta := PackedFloat64Array()
+static var _q_anim_rows := PackedFloat64Array()
+static var _q_anim_n := 0
+
+
 ## [method GSHumanoidFigure.animate] now, or queued for [method close_figure_batch] while a batch is open.
 func _step_figure(speed: float, delta: float) -> void:
 	if not _batch_open:
@@ -71,15 +83,34 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["alive"] = is_alive()
 	motion["wall_running"] = drawn.is_wall_running()
 	motion["velocity"] = v
-	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * (controller.tunables.radius if controller != null else 0.35)) if drawn.wall_normal != Vector3.ZERO else Plane()
+	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
+	if _anim_queueing:
+		_queue_anim(drawn, delta, seq)
+		return
+	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 	# The view's pitch: the upper body, the arms and the gun follow it, so anybody watching
 	# reads where this player is aiming.
 	motion["aim"] = deg_to_rad(drawn.pitch)
 	figure.set_motion(motion)
+	var kind := _figure_hold()
+	_figure_hold_rest(kind, drawn)
+	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == GSHumanoidFigure.Hold.MELEE:
+		figure.swing()
+	_figure_fire_seq = seq
 
+	_animate_windup()
+	_step_figure(Vector2(v.x, v.z).length(), delta)
+
+
+## The controller's radius the wall plane is drawn back by.
+func _figure_radius() -> float:
+	return controller.tunables.radius if controller != null else 0.35
+
+
+## The figure's hold for the weapon in hand: looked up (catalogue, slot tests) only when the weapon changes.
+func _figure_hold() -> int:
 	var held_def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
 	var id := mirror_weapon if mirrored else (held_def.id if held_def != null else &"")
-	# The hold follows the weapon: looked up (catalogue, slot tests) and set only when the weapon changes.
 	if id != _figure_hold_id or _figure_hold_kind < 0:
 		var def := weapon_catalogue().get_def(id) if id != &"" else null
 		var picked := GSHumanoidFigure.Hold.NONE
@@ -88,21 +119,103 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 				GSHumanoidFigure.Hold.NONE if def.slot == AwWeaponIds.thrown_slot() else GSHumanoidFigure.Hold.GUN)
 		_figure_hold_id = id
 		_figure_hold_kind = picked
-	var kind: int = _figure_hold_kind
-	figure.set_hold(kind)
-	# A blade or empty hands pump the free arm in a sprint: the figure reads the flag only when it is given.
-	if kind != GSHumanoidFigure.Hold.GUN:
-		motion["sprinting"] = drawn.sprinting
-	else:
-		motion.erase("sprinting")
+	return _figure_hold_kind
 
-	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
-	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == GSHumanoidFigure.Hold.MELEE:
-		figure.swing()
+
+## Hands the figure its hold, and the sprint flag a blade or empty hands pump the free arm with (read only when given).
+func _figure_hold_rest(kind: int, drawn: GSFpsState) -> void:
+	figure.set_hold(kind)
+	if kind != GSHumanoidFigure.Hold.GUN:
+		_figure_motion["sprinting"] = drawn.sprinting
+	else:
+		_figure_motion.erase("sprinting")
+
+
+## Queues this body's motion numbers for the one native anim call of [method close_render_batch]. The queues keep
+## their size between frames (written by index, cut to the count at the call), so a steady crowd allocates nothing.
+func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
+	var i := _q_anim_n
+	_q_anim_n += 1
+	if _q_anim.size() < _q_anim_n:
+		_q_anim.resize(_q_anim_n)
+		_q_anim_drawn.resize(_q_anim_n)
+		_q_anim_delta.resize(_q_anim_n)
+	if _q_anim_rows.size() < _q_anim_n * ANIM_IN:
+		_q_anim_rows.resize(_q_anim_n * ANIM_IN)
+	_q_anim[i] = self
+	_q_anim_drawn[i] = drawn
+	_q_anim_delta[i] = delta
+	var v := drawn.velocity
+	var p := drawn.position
+	var n := drawn.wall_normal
+	var r := i * ANIM_IN
+	var rows := _q_anim_rows
+	rows[r] = v.x
+	rows[r + 1] = v.y
+	rows[r + 2] = v.z
+	rows[r + 3] = p.x
+	rows[r + 4] = p.y
+	rows[r + 5] = p.z
+	rows[r + 6] = n.x
+	rows[r + 7] = n.y
+	rows[r + 8] = n.z
+	rows[r + 9] = _figure_radius()
+	rows[r + 10] = drawn.pitch
+	rows[r + 11] = _figure_fire_seq
+	rows[r + 12] = seq
+	rows[r + 13] = 1.0 if _figure_hold() == GSHumanoidFigure.Hold.MELEE else 0.0
 	_figure_fire_seq = seq
 
+
+## Hands the figure what the native anim call answered: [param out] from [param o], seven values (speed, aim, wall plane
+## normal and d, swing). [param row] is this body's input row, for the parity check.
+func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row: int, drawn: GSFpsState, delta: float) -> void:
+	var wall := Plane(Vector3(out[o + 2], out[o + 3], out[o + 4]), out[o + 5])
+	var motion := _figure_motion
+	motion["wall"] = wall
+	motion["aim"] = out[o + 1]
+	figure.set_motion(motion)
+	var kind := _figure_hold_kind
+	_figure_hold_rest(kind, drawn)
+	var swing := out[o + 6] != 0.0
+	if swing:
+		figure.swing()
+	if render_parity:
+		var v := drawn.velocity
+		var speed := Vector2(v.x, v.z).length()
+		var plane := Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
+		var aim := deg_to_rad(drawn.pitch)
+		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == GSHumanoidFigure.Hold.MELEE
+		if not _parity_count(&"r_anim", speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
+			var got := [name, out[o], speed, out[o + 1], aim, wall, plane, swing, swung]  # perf-lint: allow alloc a render parity mismatch only
+			push_warning("render parity r_anim: %s speed %s/%s aim %s/%s wall %s/%s swing %s/%s" % got)  # perf-lint: allow string_build a render parity mismatch only
 	_animate_windup()
-	_step_figure(Vector2(v.x, v.z).length(), delta)
+	_step_figure(out[o], delta)
+
+
+## Runs every queued anim row through gs-sim in one call and hands each figure its numbers. A wrong-sized answer
+## (an error the extension already printed) falls back to the script path for the frame.
+static func _apply_queued_anim() -> void:
+	var n := _q_anim_n
+	if n == 0:
+		return
+	_q_anim_n = 0
+	if _q_anim_rows.size() != n * ANIM_IN:
+		_q_anim_rows.resize(n * ANIM_IN)
+	var out: PackedFloat64Array = _render.anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
+	var native := out.size() == n * ANIM_OUT
+	for i in n:
+		var body = _q_anim[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		_q_anim[i] = null
+		var drawn: GSFpsState = _q_anim_drawn[i]
+		_q_anim_drawn[i] = null
+		if not is_instance_valid(body) or body.figure == null:
+			continue
+		if native:
+			body._apply_anim(out, i * ANIM_OUT, _q_anim_rows, i * ANIM_IN, drawn, _q_anim_delta[i])
+		else:
+			body._figure_fire_seq = int(_q_anim_rows[i * ANIM_IN + 11])
+			body._animate_figure(drawn, _q_anim_delta[i])
 
 
 ## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away

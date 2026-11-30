@@ -1,5 +1,5 @@
 @tool
-extends "fc_player_figure.gd"
+extends "fc_player_held_gate.gd"
 
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
@@ -196,48 +196,26 @@ func _present_held(remote: bool = false) -> void:
 	var alive := is_alive()
 	var state := (int(switching) | (int(reloading and alive) << 1) | (int(aim_held and not mirrored and alive) << 2)
 		| (int(shown) << 3))
+	if remote and _batch_held:
+		_queue_held(id, state, seq, kind, charge, alive)
+		return
+	if _held_native:
+		_held_take_back()
 	_held_told += 1
 	if remote and _held_told < HELD_RETELL and state == _held_told_state and charge == _held_told_charge \
 			and id == _held_told_id and held.equipped() == id:
-		if (switching and held.hide_while_switching) or not shown:
-			held.visible = false
+		_held_untold(state)
 	else:
 		_held_told = 0
 		_held_told_state = state
 		_held_told_charge = charge
-		_held_told_id = id
-		held.on_switching(switching)
-		# on_switching sets the model's own visible (hide_while_switching): it may hide the gun, never show one this hides.
-		if not shown:
-			held.visible = false
-		# fc-weapons 32 (on_reloading/on_aiming/on_charge) is below the floor in requires.floor.json.
-		held.on_reloading(reloading and alive)
-		# Aiming is not replicated: only a body this client drives shoulders its gun for it (a shot does for all).
-		held.on_aiming(aim_held and not mirrored and alive)
-		held.on_charge(charge)
+		_tell_held(id, state, charge)
 	FcFrameProbe.lap(&"r_held_hooks", t_hooks)
 	_present_inspect(alive)
 
 	var fired := AwWeaponNet.uses_between(_seen_fire_seq, seq)
 	_seen_fire_seq = seq
-
-	# One kick however many uses the snapshot covered, the way `AwWeaponNet.apply` does:
-	# a burst's worth of recoil in one frame reads as the gun jumping.
-	if fired > 0 and is_alive():
-		var t_fired := Time.get_ticks_usec()
-		held.on_fired(WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1)), kind)
-		FcFrameProbe.add(&"r_held_fired", t_fired)
-
-## Turns the held gun through the first-person inspect playing on this client's hands (fc-weapons API 42), so the
-## third-person view and the lab's outside cameras see the gun looked over. Not replicated, like aiming: only a
-## body this client drives has a view model to read, and a fraction not told again lets the held gun go.
-func _present_inspect(alive: bool) -> void:
-	if mirrored or weapons == null or not alive:
-		return
-	# fc-weapons 42 (AwWorldModel.on_inspect) is below the floor in requires.floor.json.
-	var hands := weapons.view_model()
-	if hands != null:
-		held.on_inspect(hands.inspect_fraction())
+	_held_fired(fired, kind)
 
 
 ## Draws the held gun's attachments, and marks the hand (and the local rig) suppressed for FcAttach.wrap_report.
@@ -293,6 +271,9 @@ func _hold_weapon() -> void:
 	# Hidden until a present says it may show: a body built for a joiner while its player is dead
 	# drew its gun at the hand's rest, in mid-air, until the first present reached it.
 	held.visible = false
+	_held_hooks = ((HELD_RELOADING if held.has_method(&"on_reloading") else 0)  # perf-lint: allow dynamic_call once per gun built
+		| (HELD_AIMING if held.has_method(&"on_aiming") else 0)  # perf-lint: allow dynamic_call once per gun built
+		| (HELD_CHARGE if held.has_method(&"on_charge") else 0))  # perf-lint: allow dynamic_call once per gun built
 	# A new gun processes; the thinning's record of the old one would keep the next switch from reaching it.
 	_held_thin = false
 	_refresh_crowd_bits()

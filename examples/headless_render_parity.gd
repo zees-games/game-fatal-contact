@@ -1,0 +1,109 @@
+extends GSGameCheckSuite
+
+const FcNameplateView := preload("../game/fc_nameplate_view.gd")
+const FcPresentation := preload("../game/fc_presentation.gd")
+const TagRules := preload("../game/fc_name_tag_rules.gd")
+
+## Bots in the offline match: enough that the remote LOD thins some and every stage sees a crowd.
+const BOTS := 31
+## Seconds each phase plays.
+const PLAY_SEC := 6.0
+const STAGES: Array[StringName] = [&"r_held", &"r_tag", &"r_anim"]
+
+## The remote render stages done by gs-sim (cl_native_r_held, cl_native_r_tag, cl_native_r_anim) against the script.
+## With render parity on, every frame works out the script's answer beside the native one for every remote player
+## the client presents, and counts the bodies whose answers differ. Three phases: native, then all three cvars off
+## (the script path alone, which must compare nothing), then native again (the gates start from what the script told).
+var _client: Node = null
+var _game: Object = null
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _wait(sec: float) -> void:
+	await get_tree().create_timer(sec).timeout
+
+
+func _until(cond: Callable, limit: float) -> bool:
+	var t := 0.0
+	while t < limit:
+		if cond.call():
+			return true
+		await _wait(0.05)
+		t += 0.05
+	return cond.call()
+
+
+func _set_native(on: bool) -> void:
+	FcNameplateView.native_r_held = on
+	FcNameplateView.native_r_tag = on
+	FcNameplateView.native_r_anim = on
+
+
+func _counts() -> String:
+	var parts := PackedStringArray()
+	for s: StringName in STAGES:
+		parts.append("%s %d/%d" % [s, FcNameplateView.render_parity_mismatches[s], FcNameplateView.render_parity_compared[s]])
+	return ", ".join(parts)
+
+
+func _run() -> void:
+	if not GSSim.has(&"remote_render"):
+		print("  SKIP: this gs-sim library has no GSSimRemoteRender")
+		_report()
+		return
+	var _scratch := FcPresentation.use_scratch_settings("headless_render_parity")
+	# Every enemy's tag drawn steadily, so the tag stage has bodies to place.
+	TagRules.client_names = TagRules.ALL
+	TagRules.client_bars = TagRules.ALL
+	TagRules.enemy_bar_mode = 2
+	TagRules.enemy_name_mode = 2
+	_set_native(true)
+	FcNameplateView.render_parity = true
+	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
+	_client.set("force_offline", true)
+	_client.set("offline_bots", BOTS)
+	_client.set("mouse_capture_override", true)
+	add_child(_client)
+	while _game == null or _game.match_node == null:
+		await _wait(0.1)
+		_game = _client.get("game")
+	_game.match_node.rules.warmup_sec = 0.0
+	_game.match_node.rules.countdown_sec = 0.0
+	_game.match_node.rules.min_players = 1
+	_game.match_node.rules.score_limit = 100000
+	_game.match_node.rules.time_limit_sec = 0.0
+	var live := await _until(func() -> bool:
+		var me: Object = _client.get("player")
+		return me != null and me.is_alive() and _game.match_node.state == GSMatch.State.LIVE, 120.0)
+	if not _check(live, "the offline match goes live"):
+		_report()
+		return
+	# Long enough for the bots to spread out, run and fight.
+	await _wait(2.0)
+
+	FcNameplateView.reset_render_parity()
+	await _wait(PLAY_SEC)
+	for s: StringName in STAGES:
+		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
+			"native: every remote player's %s matches the script" % s, _counts())
+
+	_set_native(false)
+	FcNameplateView.reset_render_parity()
+	await _wait(PLAY_SEC)
+	var compared := 0
+	for s: StringName in STAGES:
+		compared += FcNameplateView.render_parity_compared[s]
+	_check(compared == 0, "cvars off: the script path runs alone", _counts())
+
+	_set_native(true)
+	FcNameplateView.reset_render_parity()
+	await _wait(PLAY_SEC)
+	for s: StringName in STAGES:
+		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
+			"native again after the script: every remote player's %s matches" % s, _counts())
+	FcNameplateView.render_parity = false
+	_report()

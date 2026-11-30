@@ -12,7 +12,7 @@ const FcWeaponCensus := preload("fc_weapon_census.gd")
 ## fc_game chain to parse ("Could not resolve class fc_game_setup.gd") instead of falling back.
 func _idle_batch_ready() -> bool:
 	if _idle_batch == null and GSSim.has(&"weapon_idle"):
-		_idle_batch = ClassDB.instantiate(GSSim.MODULES[&"weapon_idle"])
+		_idle_batch = ClassDB.instantiate(GSSim.MODULES.get(&"weapon_idle", &""))  # perf-lint: allow dynamic_call made once; MODULES.get keeps an older gs-sim parsing
 	return _idle_batch != null
 
 

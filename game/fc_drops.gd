@@ -93,11 +93,15 @@ var _known: Dictionary = {}
 ## Where a player is, for a point flying to its taker. Set by the game: id -> Vector3 or null.
 var position_of: Callable = Callable()
 
-## Drawn models parked hidden for the next drop (cl_drop_pool): kind -> Array of Node3D. A kill drew six new
+## Drawn models parked hidden for the next drop (cl_drop_pool), one list per [enum Kind]. A kill drew six new
 ## meshes and six new materials on every client; a pooled one is shown again and shares one template's.
-var _spares: Dictionary = {}  # perf-lint: allow untyped_array kind -> Array of Node3D; the lists are read and grown in place
+var _spare_points: Array[Node3D] = []
+var _spare_health: Array[Node3D] = []
+var _spare_ammo: Array[Node3D] = []
 ## kind -> the Node3D a pooled model is duplicated from (resources shared, never drawn itself).
-var _templates: Dictionary = {}  # perf-lint: allow untyped_array kind -> template Node3D, a few entries
+var _templates: Dictionary[int, Node3D] = {}
+## Every [enum Kind] a pool keeps, for the load cover.
+const POOLED_KINDS: Array[int] = [Kind.POINT, Kind.HEALTH, Kind.AMMO]
 ## Models parked per kind under the load cover: one kill's points and its health pack, twice over.
 const SPARES_WARM := 12
 ## Models kept parked per kind at most; a model given back past this is freed.
@@ -410,11 +414,10 @@ func _process(delta: float) -> void:
 func _take_model(kind: int) -> Node3D:
 	if not FcHitchCvars.drop_pool:
 		return _model(kind)
-	var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array the pool's own list, per drop not per tick
+	var list := _spares_of(kind)
 	while not list.is_empty():
-		var spare: Variant = list.pop_back()
-		if is_instance_valid(spare):
-			var node := spare as Node3D
+		var node: Node3D = list.pop_back()
+		if is_instance_valid(node):
 			node.scale = Vector3.ONE
 			node.rotation = Vector3.ZERO
 			node.visible = true
@@ -422,41 +425,49 @@ func _take_model(kind: int) -> Node3D:
 	return _pooled_model(kind)
 
 
+## The parked models of [param kind] (the list itself, so a caller appends to it).
+func _spares_of(kind: int) -> Array[Node3D]:
+	match kind:
+		Kind.HEALTH:
+			return _spare_health
+		Kind.AMMO:
+			return _spare_ammo
+	return _spare_points
+
+
 ## A new model sharing [param kind]'s template meshes and materials.
 func _pooled_model(kind: int) -> Node3D:
-	var template: Node3D = _templates.get(kind)
+	var template: Node3D = _templates.get(kind, null)
 	if template == null:
 		template = _model(kind)
 		_templates[kind] = template
-	return template.duplicate() as Node3D
+	return template.duplicate() as Node3D  # perf-lint: allow alloc only on a pool miss
 
 
 ## [param node] is done with: parked hidden for the next drop, or freed (cl_drop_pool 0, or the pool full).
 func _give_back(node: Node3D, kind: int) -> void:
 	if not is_instance_valid(node):
 		return
-	var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array the pool's own list, per drop not per tick
+	var list := _spares_of(kind)
 	if not FcHitchCvars.drop_pool or list.size() >= SPARES_KEEP or node.get_parent() != self:
 		node.queue_free()
 		return
 	node.visible = false
 	list.append(node)
-	_spares[kind] = list
 
 
 ## Parks [constant SPARES_WARM] models of each kind and appends their materials to [param into], for the load
 ## cover to draw once. Nothing on an end that does not draw, or with cl_drop_pool 0.
-func warm_spares(into: Array) -> void:  # perf-lint: allow untyped_array GSRenderWarmup.collect fills a plain Array
+func warm_spares(into: Array) -> void:  # perf-lint: allow untyped_array the load cover's list holds any warmable kind
 	if not draws or not FcHitchCvars.drop_pool:
 		return
-	for kind: int in [Kind.POINT, Kind.HEALTH, Kind.AMMO]:
-		var list: Array = _spares.get(kind, [])  # perf-lint: allow untyped_array load-cover warm-up, the pool's own list
+	for kind: int in POOLED_KINDS:
+		var list := _spares_of(kind)
 		while list.size() < SPARES_WARM:
 			var node := _pooled_model(kind)
 			node.visible = false
 			add_child(node)
 			list.append(node)
-		_spares[kind] = list
 		GSRenderWarmup.collect(list[0] as Node, into)
 
 
@@ -464,14 +475,14 @@ func warm_spares(into: Array) -> void:  # perf-lint: allow untyped_array GSRende
 func warm_samples() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	if draws:
-		for kind: int in [Kind.POINT, Kind.HEALTH, Kind.AMMO]:
+		for kind: int in POOLED_KINDS:
 			out.append(_pooled_model(kind))
 	return out
 
 
 ## Parked models of [param kind] (tests).
 func spare_count(kind: int) -> int:
-	return (_spares.get(kind, []) as Array).size()
+	return _spares_of(kind).size()
 
 
 func _exit_tree() -> void:

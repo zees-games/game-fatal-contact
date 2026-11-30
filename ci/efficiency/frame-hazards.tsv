@@ -5,8 +5,7 @@ examples/headless_lossy.gd::_physics_process::string_build	2
 examples/headless_lossy.gd::_sample_clock::string_build	1
 examples/headless_lossy.gd::_sample_render::string_build	2
 game/fc_client_setup.gd::_local_commands::alloc_dict	1
-game/fc_hud.gd::_button::string_build	2
-game/fc_hud.gd::present_abilities::alloc_array	1
+game/fc_hud.gd::_button::string_build	1
 game/fc_projectile_view.gd::present::alloc_dict	1
 tools/build_weapon_icons.gd::_process::string_build	5
 tools/render_feel.gd::_finish_scenario::string_build	3

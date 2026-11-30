@@ -1,8 +1,9 @@
-extends "fc_client_prewarm_models.gd"
+extends "fc_client_vars.gd"
 
 ## The client's first-use sound warm-up: the gun, impact, footstep and landing sounds loaded a class a frame under the
 ## loading cover's &"sounds" hold, then decoded a slice a frame. Split from fc_client_prewarm.gd, which extends it.
 
+const FcLoadTimeline := preload("fc_load_timeline.gd")
 
 ## The sound warm-up's own share of a frame (ms) when `cl_warm_frame_ms` is not given: one gun class's files is about 25 ms of
 ## reads on staging02, so in practice a class a frame. All 185 files in one go were one 455-560 ms frame there.

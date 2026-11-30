@@ -42,7 +42,7 @@ func _draw() -> void:
 	var text := FcHudGlance.Ink.c(self, &"text")
 	var dim := FcHudGlance.Ink.c(self, &"dim")
 	for i in rows.size():
-		var row: Dictionary = rows[i]  # perf-lint: allow untyped_array a point row is a mixed record (FcControlPoints.rows_of)
+		var row: Dictionary = rows[i]  # perf-lint: allow untyped_array a control point row from the objective's own list
 		var at := Vector2(size.x * 0.5 + (float(i) - float(rows.size() - 1) * 0.5) * SPACING, RADIUS + 4.0)
 		var owner := int(row.get("owner", 0))
 		draw_circle(at, RADIUS + 3.0, plate)

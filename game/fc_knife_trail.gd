@@ -44,8 +44,8 @@ var _parent_layers: int = 1
 const _Cvars := preload("fc_hitch_cvars.gd")
 ## cl_trail_share: the streak material and glint quad every knife draws, made once (a knife's first flight compiled them: Streak and Glint, 113 ms).
 static var _shared_streak: StandardMaterial3D = null
-static var _shared_glints: Dictionary = {}  # perf-lint: allow untyped_array built once per process, read at knife draw
-const _NO_GLINTS: Dictionary[Color, QuadMesh] = {}
+## Keyed by an AABB holding the tint (position r, g, b; size x a) and the size (size y): a value key, so a lookup builds no string.
+static var _shared_glints: Dictionary[AABB, QuadMesh] = {}
 
 
 func _ready() -> void:
@@ -97,10 +97,9 @@ static func _streak_material() -> StandardMaterial3D:
 
 ## The glint's quad (its material on it) for [param size] and [param tint]: shared per size and tint with cl_trail_share on.
 static func _glint_mesh(size: float, tint: Color) -> QuadMesh:
-	# Keyed by size, then tint (no string per throw): size -> {tint: QuadMesh}.
-	var by_tint: Dictionary[Color, QuadMesh] = _shared_glints.get(size, _NO_GLINTS)
-	if _Cvars.trail_share and by_tint.has(tint):
-		return by_tint[tint]
+	var key := AABB(Vector3(tint.r, tint.g, tint.b), Vector3(tint.a, size, 0.0))
+	if _Cvars.trail_share and _shared_glints.has(key):
+		return _shared_glints[key]
 	var quad := QuadMesh.new()
 	quad.size = Vector2(size, size)
 	var spot := Gradient.new()
@@ -122,16 +121,13 @@ static func _glint_mesh(size: float, tint: Color) -> QuadMesh:
 	mat.albedo_color = tint
 	quad.material = mat
 	if _Cvars.trail_share:
-		if by_tint == _NO_GLINTS:
-			by_tint = {}
-			_shared_glints[size] = by_tint
-		by_tint[tint] = quad
+		_shared_glints[key] = quad
 	return quad
 
 
 ## What a flying knife draws, for a load cover's [GSRenderWarmup] (cl_trail_share; empty off): a short streak strip in the streak's own
 ## vertex format (colour and UV) and the default glint's quad.
-static func warm_items() -> Array:  # perf-lint: allow untyped_array mixed resources for GSRenderWarmup, load cover only
+static func warm_items() -> Array:  # perf-lint: allow untyped_array the load cover's list holds meshes and materials
 	if not _Cvars.trail_share:
 		return []
 	var material := _streak_material()

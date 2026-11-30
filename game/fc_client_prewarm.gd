@@ -1,4 +1,4 @@
-extends "fc_client_sound_warm.gd"
+extends "fc_client_model_warm.gd"
 
 ## The client's warm-up: the weapon views, flash scenes, effect pool, drop bodies and kill screens built a slice
 ## a frame under the loading cover, and the weapon-model preparation that goes with them.
@@ -668,4 +668,3 @@ func _prewarm_weapons(body: FcPlayer) -> void:
 	# A tick on process_frame, not an await: a coroutine resumed after this client was freed is an
 	# engine error, while a connection to a method dies with the object.
 	get_tree().process_frame.connect(_prewarm_tick)
-

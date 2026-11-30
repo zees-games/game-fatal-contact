@@ -64,11 +64,11 @@ var _team_set: Array = []
 var _boxes: Dictionary = {}
 ## How many times further off than the hands frame the weapon is drawn ([method drawn_depth]); the arms draw their depth at it.
 var _depth := 1.0
-var _kick_model := 0
-var _kick := false
 var _look_override := false
 ## The empty hide filter and grip, held so a frame builds neither.
 var _no_hide_fn := Callable()
+var _kick_model := 0
+var _kick := false
 const _NO_GRIP: Dictionary = {}
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
@@ -217,8 +217,8 @@ func _process(delta: float) -> void:
 	global_position = camera.global_position
 	global_rotation = Vector3(camera.global_rotation.x if holding() else 0.0, camera.global_rotation.y, 0.0)
 	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
-	if model != null and holding() and _kicks(model):
-		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call by name so older fc-weapons builds parse; gated by _kicks
+	if model != null and holding() and _kicks_hands(model):
+		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call fc-weapons 50 API, has_method cached per view model
 		global_transform = kick * global_transform
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
@@ -268,13 +268,12 @@ static func not_arm(bone: StringName, _rest: Vector3) -> bool:
 	return true
 
 
-## Whether [param model] has hands_kick (fc-weapons API 50; requires.floor.json has 48), asked once per view model
-## rather than a has_method a frame.
-func _kicks(model: AwViewModel) -> bool:
+## Whether [param model] has hands_kick (fc-weapons API 50; the floor is lower), asked once per view model.
+func _kicks_hands(model: AwViewModel) -> bool:
 	var id := model.get_instance_id()
 	if id != _kick_model:
 		_kick_model = id
-		_kick = model.has_method(&"hands_kick")  # perf-lint: allow dynamic_call once per model; older fc-weapons builds lack hands_kick
+		_kick = model.has_method(&"hands_kick")  # perf-lint: allow dynamic_call once per view model
 	return _kick
 
 

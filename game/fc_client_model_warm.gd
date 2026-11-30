@@ -1,16 +1,12 @@
-extends "fc_client_vars.gd"
+extends "fc_client_sound_warm.gd"
 
-## The load gate's weapon model reads and loadout pictures (and the timeline and late-view constants the prewarm shares);
-## split out of fc_client_prewarm.gd for file size.
-
-
-const FcLoadTimeline := preload("fc_load_timeline.gd")
+## The client's weapon model reads: the files read under the loading cover (on the loader's threads where that is safe), the rest
+## after it drops, and the loadout pictures that wait for them. [code]fc_client_prewarm.gd[/code] above builds the views and effects.
 
 ## A late view stage runs only while the player is away (dead, or spectating), after a frame this quick (msec), and at
 ## most one every [constant LATE_VIEW_GAP] frames: a stage is one 70-400 ms frame, which in play is a hitch.
 const LATE_VIEW_QUICK_MSEC := 25.0
 const LATE_VIEW_GAP := 2
-
 
 ## True: a web client holds the cover only for the models of the weapons somebody in the match carries now (and the default
 ## loadout's), and reads every other weapon's after the cover drops ([method _models_late]). On staging02 the 27 reads held the
@@ -63,6 +59,11 @@ func _prewarm_models() -> void:
 	FcLoadTimeline.mark("model reads start: %d files, %d under the cover" % [_model_paths.size(), _model_paths_cover])
 	if _model_paths_cover > 0:
 		gate.hold(&"weapon_models", "Preparing weapon models")
+		# The gate has been closed since the client entered the tree, and its timeout counts from the closing: a headless setup
+		# is one long frame (map, players, arming) that on a loaded box ate most of those 20 s, so the reads started with no time left and
+		# the gate gave up before the first slice ("Preparing weapon models", closed for 21.4 s). The reads' own clock starts here.
+		if gate.has_method(&"advance"):
+			gate.call(&"advance", &"weapon_models")
 	get_tree().process_frame.connect(_prewarm_models_tick)
 
 ## Whether the model reads run on the loader's threads (see [method _prewarm_models]). Not with [member defer_models_everywhere]:
