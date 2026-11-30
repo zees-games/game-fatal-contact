@@ -41,8 +41,7 @@ func _ready() -> void:
 	timeline.gate = gate
 	add_child(timeline)
 	_apply_render_quality_early()
-	# Before the weapons, figures and world make their shaders: enabled later, the group loads for all of them in one frame.
-	_arm_shader_group()
+	_mark_shader_group_arm()
 	# Names the process phase's untimed time in a recorded profile (arena.pf_head, pf_nodes, pf_tail).
 	add_child(preload("fc_process_spans.gd").new())
 	_request_figures()
@@ -411,13 +410,11 @@ func _follow_render_quality() -> void:
 		_early_settings = null
 
 
-## GameSpice Core's [GSShaderGroupArm] (dm_box's first level draw went from ~1000 ms to 9 ms on staging), marked
-## "shader group armed" on the timeline. Off with launch value `cl_shader_group_arm 0`: the group is then enabled at the
-## level's first lightmapped frame, as before.
-func _arm_shader_group() -> void:
-	if FcFrameProbe.launch_value("cl_shader_group_arm") == "0":
-		return
-	var arm := GSShaderGroupArm.start(self)
+## gs-game's platform arms GameSpice Core's [GSShaderGroupArm] under the cover (gs-game 63; dm_box's first level draw went from
+## ~1000 ms to 9 ms on staging), marked "shader group armed" on the timeline here. Off with launch value `cl_shader_group_arm 0`:
+## the group is then enabled at the level's first lightmapped frame, as before.
+func _mark_shader_group_arm() -> void:
+	var arm := platform.get_node_or_null(^"ShaderGroupArm") as GSShaderGroupArm if platform != null else null
 	if arm != null:
 		arm.armed.connect(func() -> void: FcLoadTimeline.mark("shader group armed"))
 

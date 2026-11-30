@@ -27,9 +27,8 @@ func _classify_level() -> void:
 
 ## The world and prop shader warm-up of [method _enter_level]; sets `done` in [param state] when both finished.
 func _warm_boot_shaders(state: Dictionary) -> void:
-	await GSMapSurfaces.warm_shaders_async(get_tree())
-	await GSMapBspMesh.warm_prop_shaders_async(get_tree())
-	FcLoadTimeline.mark("world shaders warmed")
+	if await GSGameShaderWarm.warm_world_async(get_tree()):
+		FcLoadTimeline.mark("world shaders warmed")
 	state["done"] = true
 
 
