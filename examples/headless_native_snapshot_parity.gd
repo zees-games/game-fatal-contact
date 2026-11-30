@@ -135,6 +135,10 @@ func _lane(native: bool, players: int) -> Dictionary:
 	config.per_client_packet_rate = 0
 	config.world_extent = FcGame.NET_WORLD_EXTENT
 	config.snapshot_workers = 4 if native else 0
+	# The snapshot clock (interest linger and cache, every max_rate) counts ticks (gs-net API 28; by name, a no-op below it).
+	# On the wall clock the two lanes, run one after the other, expired a lingering entity at different ticks and sent
+	# different sets: the 31-player drift, which was the clock and not the encoder.
+	config.set(&"snapshot_clock_from_tick", true)
 	net.config = config
 	root.add_child(net)
 	var _started := net.setup()
