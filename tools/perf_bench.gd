@@ -88,7 +88,7 @@ func _ready() -> void:
 	_fine = int(args.get("fine", 1)) != 0
 	_lazy_models = int(args.get("lazy-models", 0)) != 0
 	if _lazy_models:
-		preload("../game/fc_client_prewarm.gd").defer_models_everywhere = true
+		preload("../game/fc_client_model_warm.gd").defer_models_everywhere = true
 	FcFrameProbe.fine_on_record = _fine
 	_tick = int(args.get("tick", 0))
 	if _max_steps > 0:

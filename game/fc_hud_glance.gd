@@ -38,6 +38,11 @@ const FcWeaponIcons := preload("fc_weapon_icons.gd")
 const WEAPON_ICON_DIR := "res://assets/weapon_icons"
 const HUD_ICON_DIR := "res://assets/hud_icons"
 
+
+## An ability's icon from [constant HUD_ICON_DIR], or null when the file is missing: a load, so a caller warms each id once and keeps it.
+static func warm_hud_icon(id: StringName) -> Texture2D:
+	return Ink.texture("%s/%s.png" % [HUD_ICON_DIR, String(id)])
+
 ## Fatal Contact's accent: your own ring, row and slot. The rest of every piece's colours are the
 ## theme's ([method Ink.c]), so the menu's theme restyles these pieces with gs-ui's.
 const GOLD := Color(1.0, 0.8, 0.22)

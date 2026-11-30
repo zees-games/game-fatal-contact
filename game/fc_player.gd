@@ -109,34 +109,7 @@ func present(delta: float) -> void:
 			) - Vector3(0.0, _absorb_step(drawn_alpha, delta), 0.0)
 
 		_present_view_model(drawn)
-		var punch := recoil_view.step(delta, is_alive())
-
-		# The landing dip, the roll and the widening, once a frame from the drawn state.
-		var dip := 0.0
-		var nod := 0.0
-		var lean := 0.0
-		var widen := 0.0
-		if camera_motion != null:
-			_kick_landing(drawn)
-			camera_motion.advance(drawn, delta)
-			dip = camera_motion.eye_drop()
-			nod = camera_motion.pitch()
-			lean = camera_motion.roll()
-			widen = camera_motion.fov_added()
-
-		var shift := camera_motion.eye_shift() if camera_motion != null else Vector3.ZERO
-		camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
-		camera.global_rotation = Vector3(
-			deg_to_rad(drawn.pitch + punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
-			camera_roll + deg_to_rad(lean)
-		)
-		if third_person and camera.current:
-			_place_third_person(drawn, delta)
-		else:
-			_place_own_body(drawn, delta)
-		# Widened from the player's own field of view, then zoomed by the aim: a scope at a run
-		# is the scope's zoom of a slightly wider lens, and nothing compounds frame to frame.
-		camera.fov = (_base_fov + widen) * _view_fov_scale
+		_aim_camera(drawn, delta)
 	elif body_mesh != null:
 		# A remote player. Its node is moved by `_net_interpolated`, so all that is
 		# left is to face it the way its yaw says -- unless this machine ticks it, when
@@ -165,6 +138,39 @@ func present(delta: float) -> void:
 			return
 
 	_present_rest(delta, drawn)
+
+
+## Places the local camera for this frame on the drawn state: the recoil punch, the landing dip, roll and widening,
+## then third person or the own body, and the field of view.
+func _aim_camera(drawn: GSFpsState, delta: float) -> void:
+	var punch := recoil_view.step(delta, is_alive())
+
+	# The landing dip, the roll and the widening, once a frame from the drawn state.
+	var dip := 0.0
+	var nod := 0.0
+	var lean := 0.0
+	var widen := 0.0
+	if camera_motion != null:
+		_kick_landing(drawn)
+		camera_motion.advance(drawn, delta)
+		dip = camera_motion.eye_drop()
+		nod = camera_motion.pitch()
+		lean = camera_motion.roll()
+		widen = camera_motion.fov_added()
+
+	var shift := camera_motion.eye_shift() if camera_motion != null else Vector3.ZERO
+	camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
+	camera.global_rotation = Vector3(
+		deg_to_rad(drawn.pitch + punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
+		camera_roll + deg_to_rad(lean)
+	)
+	if third_person and camera.current:
+		_place_third_person(drawn, delta)
+	else:
+		_place_own_body(drawn, delta)
+	# Widened from the player's own field of view, then zoomed by the aim: a scope at a run
+	# is the scope's zoom of a slightly wider lens, and nothing compounds frame to frame.
+	camera.fov = (_base_fov + widen) * _view_fov_scale
 
 
 func _present_rest(delta: float, drawn: GSFpsState) -> void:

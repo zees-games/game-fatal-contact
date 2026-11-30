@@ -44,7 +44,8 @@ var _parent_layers: int = 1
 const _Cvars := preload("fc_hitch_cvars.gd")
 ## cl_trail_share: the streak material and glint quad every knife draws, made once (a knife's first flight compiled them: Streak and Glint, 113 ms).
 static var _shared_streak: StandardMaterial3D = null
-static var _shared_glints: Dictionary[String, QuadMesh] = {}
+## Keyed by an AABB holding the tint (position r, g, b; size x a) and the size (size y): a value key, so a lookup builds no string.
+static var _shared_glints: Dictionary[AABB, QuadMesh] = {}
 
 
 func _ready() -> void:
@@ -96,7 +97,7 @@ static func _streak_material() -> StandardMaterial3D:
 
 ## The glint's quad (its material on it) for [param size] and [param tint]: shared per size and tint with cl_trail_share on.
 static func _glint_mesh(size: float, tint: Color) -> QuadMesh:
-	var key := "%s|%s" % [size, tint]
+	var key := AABB(Vector3(tint.r, tint.g, tint.b), Vector3(tint.a, size, 0.0))
 	if _Cvars.trail_share and _shared_glints.has(key):
 		return _shared_glints[key]
 	var quad := QuadMesh.new()

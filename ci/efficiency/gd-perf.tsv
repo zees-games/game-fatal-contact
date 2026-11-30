@@ -436,7 +436,6 @@ game/fc_player_state.gd::present_crowd::untyped_array	1
 game/fc_player_state.gd::present_crowd::untyped_var	2
 game/fc_player_state.gd::release_crowd::alloc	1
 game/fc_player_tunables.gd::apply_class_attributes::dynamic_call	1
-game/fc_presentation_vars_and_frame.gd::_add_arm_vars::no_return_type	1
 game/fc_presentation_vars_and_frame.gd::_space::singleton_lookup	1
 game/fc_presentation_vars_and_frame.gd::keep_walkers::untyped_array	1
 game/fc_presentation_vars_and_frame.gd::on_grenade_fx::untyped_array	1

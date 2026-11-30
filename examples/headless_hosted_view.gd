@@ -214,9 +214,7 @@ func _watch(phase: String, drive: Callable) -> void:
 		longest = maxf(longest, dt)
 		# The stair step the eye is still taking up (fc_player_render_state.gd _absorb_step): what a long frame would otherwise show at once.
 		held = maxf(held, float(p.get("_step_offset")))
-		trace.append(_trace_line(t, dt, p, last.origin.distance_to(now.origin) if have else -1.0))
-		if trace.size() > 12:
-			trace.pop_front()
+		_keep_trace(trace, _trace_line(t, dt, p, last.origin.distance_to(now.origin) if have else -1.0))
 		if have:
 			var turn := rad_to_deg((-last.basis.z).angle_to(-now.basis.z))
 			var jump := last.origin.distance_to(now.origin)
@@ -241,6 +239,11 @@ func _watch(phase: String, drive: Callable) -> void:
 		have2 = have
 		last = now
 		have = true
+	_judge_watch(phase, frames, turns, flips, foreign, worst_turn, worst_jump, longest, held)
+
+
+## The phase's summary line and its verdicts: watched long enough, no A-B-A flips, the player's own camera, no turn or jump over the limits.
+func _judge_watch(phase: String, frames: int, turns: int, flips: int, foreign: int, worst_turn: float, worst_jump: float, longest: float, held: float) -> void:
 	print("  [%s] %d frames, worst turn %.2f deg, %d turns over %.0f, worst jump %.2f m, %d frames on another camera, longest frame %d ms, most step held %.3f m" % [
 		phase, frames, worst_turn, turns, MAX_TURN_DEG, worst_jump, foreign, int(longest * 1000.0), held])
 	_check(frames > 20, phase + ": the player was watched", str(frames))
@@ -248,6 +251,13 @@ func _watch(phase: String, drive: Callable) -> void:
 	_check(foreign == 0, phase + ": the viewport shows the player's own camera every frame", str(foreign))
 	_check(worst_turn <= MAX_TURN_DEG, phase + ": view never turns between frames", "%.2f deg" % worst_turn)
 	_check(worst_jump <= MAX_JUMP_M, phase + ": eye never jumps between frames", "%.2f m" % worst_jump)
+
+
+## Keeps the last 12 frames' trace lines, printed around a jump or a flip.
+static func _keep_trace(trace: Array[String], line: String) -> void:
+	trace.append(line)
+	if trace.size() > 12:
+		trace.pop_front()
 
 
 ## One frame of the net clock and the prediction, for the trace printed around a jump or a flip.
