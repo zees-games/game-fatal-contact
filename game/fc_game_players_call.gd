@@ -19,9 +19,9 @@ func _players_call_ready() -> bool:
 			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
 			_pc_post_fn = _pc_post
-			_pc_fill_ready = GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL and _ctl_batch.has_method(&"tick_filled")
+			_pc_fill_ready = GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL
 			if FcPlayerPass.rows_fill and not _pc_fill_ready:
-				push_error("FcGame: sv_native_players_rows 1 needs gs_player_controller level %d (tick_filled); the per-row pre hook runs instead" % FILL_LEVEL)
+				push_error("FcGame: sv_native_players_rows 1 needs gs_player_controller level %d (tick_filled); the per-row pre hook runs instead" % FILL_LEVEL)  # perf-lint: allow string_build once, when the call is first made
 	return _ctl_batch != null
 
 
