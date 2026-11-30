@@ -109,7 +109,10 @@ func _pc_pre(i: int) -> float:
 ## [code]deltas[/code] (-1 leaves a row out). Every row's input comes before the first controller starts, the order
 ## FcPlayerPass's own lane already plays (headless_player_pass_parity); headless_players_rows_parity holds it to the hook.
 func _pc_fill(n: int) -> void:
-	var deltas := _ctl_batch.deltas
+	# The game's own column, handed to the batch once at the end (_ctl_batch is untyped: gs-player-controller may be absent).
+	var deltas := _pc_deltas
+	if deltas.size() != n:
+		var _d := deltas.resize(n)
 	_player_pass.begin(n)
 	var rows_in := _player_pass.rows
 	if _pass_index.size() < n:
@@ -138,6 +141,8 @@ func _pc_fill(n: int) -> void:
 		_pass_index[k] = i
 		k += 1
 	if k == 0:
+		_pc_deltas = deltas
+		_ctl_batch.deltas = deltas
 		return
 	var t_run := FcFrameProbe.lap_start()
 	_player_pass.run(k)
@@ -150,6 +155,8 @@ func _pc_fill(n: int) -> void:
 		# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
 		deltas[i] = maxf(player.pre_apply(_tick, out, j * FcPlayerPass.OUT), 0.0)
 		player.ctl_usec = Time.get_ticks_usec() - t_ctl
+	_pc_deltas = deltas
+	_ctl_batch.deltas = deltas
 
 
 ## Whether row [param i]'s player is still alive to finish (an earlier turn may have killed it); the first one asked

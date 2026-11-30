@@ -132,6 +132,8 @@ var _pc_runs: int = 0
 ## Whether gs-player-controller's batched call takes rows the game filled itself (`tick_filled`, level 60): the
 ## players call's rows pass (`sv_native_players_rows`) needs it; older levels keep the per-row pre hook.
 var _pc_fill_ready := false
+## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
+var _pc_deltas := PackedFloat64Array()
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
