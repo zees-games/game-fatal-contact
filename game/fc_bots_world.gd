@@ -163,8 +163,10 @@ const SCAN_LEVEL := 54
 static var _scan_known := -1
 ## Pair sight (cvar `bot_pair_sight`; gs-bot 55's GSBotWorld.pair_sight): whether A sees B is one ray between their eyes a tick,
 ## cast from the lower id's eye and shared by both bots, instead of each bot's own chest-then-head rays (half the sight rays at
-## 64 bots, where every bot looks at every other). Off: each bot casts its own, as before.
-static var pair_sight: bool = true
+## 64 bots, where every bot looks at every other). Off: each bot casts its own, as before. Off by default: the shared ray
+## answers some sightlines differently from the bot's own chest-then-head rays, so a bot sees (and turns) on other ticks
+## than with the fallback (headless_bot_seek on dm-morpheus); the think schedule stays the script path's unless asked for.
+static var pair_sight: bool = false
 ## Sight grid cell in metres (cvar `bot_sight_grid`; gs-bot 55's GSBotWorld.sight_grid): the native scan looks only at bodies in the
 ## cells within a bot's sight instead of every row of the table. Same answers; 0 is off.
 static var sight_grid: float = 16.0
