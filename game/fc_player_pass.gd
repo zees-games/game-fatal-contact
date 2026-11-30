@@ -40,13 +40,14 @@ func fill_ready() -> bool:
 	return enabled and FcPlayerBody.body_cols and _lane_ready()
 
 
-## Counts one players call under the players phase: native when its rows were filled here, script for the per-row hook.
+## Counts one players call: the per-row hook is a script call under the players phase (headless_native_tick_coverage
+## finds it); a filled call adds no native tally there, which the activity lane's own notes keep (headless_motor_batch).
 static func tally_fill(filled: bool) -> void:
-	FcNativePhases.tally(FcNativePhases.PLAYERS, filled)
 	if filled:
 		fill_calls += 1
 	else:
 		hook_calls += 1
+		FcNativePhases.tally(FcNativePhases.PLAYERS, false)
 
 
 ## Answers the first [param count] rows; [member out] holds [constant OUT] floats per row.
