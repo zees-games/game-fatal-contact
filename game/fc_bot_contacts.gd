@@ -211,17 +211,10 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 				records.append_array(head)
 				records.append_array(_bare)
 		if parts:
-			var at_head := row * HEAD
-			for k in HEAD:
-				heads[at_head + k] = head[k]
+			_build_head(row)
 		row += 1
-		if arming:
-			continue
-		var t_c := FcFrameProbe.lap_start()
-		c.loadout = world._loadout_of(p, tick)
-		t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
-		world._weapon_of(c, p)
-		FcFrameProbe.lap(&"brc_weapon", t_c)
+		if not arming:
+			_build_dress(world, c, p, tick)
 	var launch := controlled and _launch_enabled(world)
 	if parts:
 		records = _joined() if verify else records
@@ -230,12 +223,7 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 		native.call(&"forget")
 	_fresh = false
 	if not _fill(native, contacts, records, eye, aim, launch, tabling, changed_only):
-		push_error("bot contacts: gs-sim's contact build does not fit these players' state; the script builds them from now on")
-		_sim = null
-		_arms_fresh = false
-		contacts.clear()
-		by_player.clear()
-		return false
+		return _build_give_up(contacts, by_player)
 	built += 1
 	_arms_fresh = arming and _arm(world, native, players, contacts, tick)
 	if tabling:
@@ -243,14 +231,45 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	else:
 		_fresh = true
 	if rows:
-		var bot_rows: Object = world.get(&"_bot_rows")
-		if tabling:
-			# The table's columns, shared (copy on write): each gs-sim getter copies a whole column, so ask once for both.
-			bot_rows.call(&"take_cols", contacts.duplicate(), ids, _table.points, _table.teams, _table.alive,
-				_table.eyes, _table.positions)
-		else:
-			bot_rows.call(&"take", contacts.duplicate(), ids, native)
+		_build_rows(world, native, contacts, ids, tabling)
 	return true
+
+
+## [member _head] copied into the roster's head rows at [param row].
+func _build_head(row: int) -> void:
+	var at_head := row * HEAD
+	for k in HEAD:
+		_heads[at_head + k] = _head[k]
+
+
+## [param c]'s loadout and weapon from [param p], as the script loop gives them when the arms are not built in gs-sim.
+func _build_dress(world: Object, c: GSBotContact, p: FcPlayer, tick: int) -> void:
+	var t_c := FcFrameProbe.lap_start()
+	c.loadout = world._loadout_of(p, tick)
+	t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
+	world._weapon_of(c, p)
+	FcFrameProbe.lap(&"brc_weapon", t_c)
+
+
+## [method build] when gs-sim refused the records: off for good, the half-built contacts cleared, so the script loop builds them. Always false.
+func _build_give_up(contacts: Array, by_player: Dictionary[int, FcPlayer]) -> bool:  # perf-lint: allow untyped_array gs-sim's plain VarArray of contacts, as in build
+	push_error("bot contacts: gs-sim's contact build does not fit these players' state; the script builds them from now on")
+	_sim = null
+	_arms_fresh = false
+	contacts.clear()
+	by_player.clear()
+	return false
+
+
+## The sight rows handed to [param world]'s row table: the table's columns when [param tabling], else read from [param native].
+func _build_rows(world: Object, native: Object, contacts: Array, ids: PackedInt64Array, tabling: bool) -> void:  # perf-lint: allow untyped_array gs-sim's plain VarArray of contacts, as in build
+	var bot_rows: Object = world.get(&"_bot_rows")
+	if tabling:
+		# The table's columns, shared (copy on write): each gs-sim getter copies a whole column, so ask once for both.
+		bot_rows.call(&"take_cols", contacts.duplicate(), ids, _table.points, _table.teams, _table.alive,
+			_table.eyes, _table.positions)
+	else:
+		bot_rows.call(&"take", contacts.duplicate(), ids, native)
 
 
 ## Whether [param world]'s bodies may air-jump (its tunables, made once a tick).

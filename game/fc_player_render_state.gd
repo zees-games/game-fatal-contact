@@ -1,5 +1,5 @@
 @tool
-extends "fc_player_body.gd"
+extends "fc_player_sim.gd"
 
 const LN2 := log(2.0)
 

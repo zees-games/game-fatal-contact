@@ -432,7 +432,10 @@ class World:
 		var objectives: Variant = game.get("objectives") if teams else null
 		var ctf: Variant = objectives.get("ctf") if objectives is Object else null
 		if not (ctf is GSObjectiveCtf):
-			var hill := FcControlPoints.front_of(objectives) if objectives is Object and objectives.get("layout") == &"cp" else _hill_of(objectives)
+			# KOTH names its point `hill`; a control point layout has no such point, so its front is the target.
+			var hill := _hill_of(objectives)
+			if hill == null and objectives is Object:
+				hill = FcControlPoints.front_of(objectives)
 			if hill != null:
 				if objective == null:
 					objective = GSBotObjective.new()

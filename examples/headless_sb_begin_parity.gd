@@ -132,6 +132,16 @@ func _kill(game: FcGame, killer: int, victim: int) -> void:
 		game.combat.entity_killed.emit(victim, applied)
 
 
+## Each player's state after the tick (position, velocity, view, alive, magazine) appended to [param row].
+func _state_row(players: Array[FcPlayer], row: PackedFloat64Array) -> void:
+	for p: FcPlayer in players:
+		var s: GSFpsState = p.controller.state if p.controller != null else null
+		if s != null:
+			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch])
+		var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
+		row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
+
+
 ## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots set up
 ## in gs-sim, parts ticks, bots planned]. With [member _batched] the bots think through [method FcBotThreads.think_all] and each
 ## tick's digest also holds every mind's teleport flag, last position, the view its brain was handed, whether the world's brain
@@ -201,12 +211,7 @@ func _play(def: Variant) -> Array:
 				commands[players[i].player_id] = command
 				said.append(var_to_str(command))
 		game.tick(commands)
-		for p: FcPlayer in players:
-			var s: GSFpsState = p.controller.state if p.controller != null else null
-			if s != null:
-				row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch])
-			var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
-			row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
+		_state_row(players, row)
 		digests.append((row.to_byte_array().hex_encode() + "|".join(said)).md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame

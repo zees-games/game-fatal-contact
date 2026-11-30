@@ -360,9 +360,9 @@ game/fc_player.gd::present_lod::untyped_array	1
 game/fc_player_body.gd::_range_held::node_lookup	1
 game/fc_player_body.gd::_wear::alloc	2
 game/fc_player_body.gd::_wear::string_build	1
-game/fc_player_body.gd::body_delta::dynamic_call	1
+game/fc_player_sim.gd::body_delta::dynamic_call	1
 game/fc_player_body.gd::present_own_body::alloc	1
-game/fc_player_body.gd::tick_idle_row::dynamic_call	1
+game/fc_player_sim.gd::tick_idle_row::dynamic_call	1
 game/fc_player_build.gd::_pose_body::singleton_lookup	1
 game/fc_player_build.gd::_solid_hulls::dynamic_call	1
 game/fc_player_build.gd::_solid_hulls::untyped_array	1

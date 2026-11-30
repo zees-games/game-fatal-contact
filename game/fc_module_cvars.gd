@@ -339,6 +339,14 @@ func _add_bot_think_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBots.sight_far_reuse = new_value.to_float())
+	_add_bot_tiers_and_aim_cvars()
+	_add_bot_engine_cvars()
+	_add_hull_and_pvs_cvars()
+	_add_tick_budget_cvars()
+
+
+## The think-rate tiers (bot_tier_*), their floors, the bots' recoil pull and the coasting pass.
+func _add_bot_tiers_and_aim_cvars() -> void:
 	_add_bot_tier_cvar("bot_tier_above", "tiers.above", "Players above which bot think-rate tiers apply (-1: never); see bot_tier_*", -1.0)
 	_add_bot_tier_cvar("bot_tier_every_near", "tiers.near_every", "Ticks between thinks of a bot no person fights, sees or is near, within bot_tier_range of one", 1.0)
 	_add_bot_tier_cvar("bot_tier_every_far", "tiers.far_every", "Ticks between thinks of such a bot beyond bot_tier_range of every person", 1.0)
@@ -372,9 +380,6 @@ func _add_bot_think_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotCoast.enabled = new_value.to_int() != 0)
-	_add_bot_engine_cvars()
-	_add_hull_and_pvs_cvars()
-	_add_tick_budget_cvars()
 
 
 ## How many ticks one frame may run to catch up: solo (`fc_tick_max_steps`) and server (`sv_max_physics_steps`).

@@ -4,7 +4,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
-const FcPlayerBody := preload("../game/fc_player_body.gd")
+const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcPlayerPass := preload("../game/fc_player_pass.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 

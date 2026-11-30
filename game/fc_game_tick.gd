@@ -201,7 +201,7 @@ func _tick_players(commands: Dictionary, delta: float, use_grid: bool, hull_worl
 ## run again, so the states are the one-by-one loop's as long as no turn changes another player ([member FcHullGrid.batch_faults]).
 ## The batched loop's first pass with the players' pre-motor pass in one gs-sim call (FcPlayerPass): every ticking
 ## player's row gathered, the gate and ladder wish answered for the roster, then each controller begun as the script pass does.
-func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, knife_charge: bool, surfing: bool, fine: bool) -> void:
+func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, knife_charge: bool, surfing: bool, fine: bool) -> void:  # perf-lint: allow untyped_array the roster and its command pairs arrive untyped from the net layer, as in _tick_players_batched
 	var n := ids.size()
 	var rows := _player_pass.rows
 	if _pass_index.size() < n:
@@ -216,9 +216,8 @@ func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, 
 			continue
 		if fine:
 			t_fine = Time.get_ticks_usec()
-		var pair: Array = commands.get(id, [])
 		_pre_vy[id] = player.controller.state.velocity.y
-		pair = _batched_input(id, player, pair, knife_charge, surfing, t_fine)
+		var pair := _batched_input(id, player, commands.get(id, _NO_PAIR), knife_charge, surfing, t_fine)
 		if pair.is_empty():
 			continue
 		_batch_pairs[i] = pair

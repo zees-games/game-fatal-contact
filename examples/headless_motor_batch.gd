@@ -474,11 +474,7 @@ func _play(batched: bool, map_id: StringName, bots: int, seconds: float, streams
 		window.append_array(var_to_bytes(hits))
 		hits.clear()
 		if tick_index % 10 == 9:
-			var hashing := HashingContext.new()
-			var _started := hashing.start(HashingContext.HASH_MD5)
-			var _fed := hashing.update(window)
-			digests.append(hashing.finish().hex_encode())
-			window.clear()
+			_digest(window, digests)
 		# Exactly one physics step every 8 ticks, never "a frame": a frame runs as many steps as the wall clock owes, so a loaded box
 		# moved the weapon drops' rigid bodies a different number of steps, the space's broadphase with them, and the motor's
 		# space queries settled a contact a tenth of a millimetre apart (dm-morpheus, 1 run in 20 on PH). Same in every run here.
@@ -494,6 +490,15 @@ func _play(batched: bool, map_id: StringName, bots: int, seconds: float, streams
 	game.queue_free()
 	await get_tree().process_frame
 	return out
+
+
+## Ten ticks' [param window] hashed onto [param digests], then emptied.
+func _digest(window: PackedByteArray, digests: PackedStringArray) -> void:
+	var hashing := HashingContext.new()
+	var _started := hashing.start(HashingContext.HASH_MD5)
+	var _fed := hashing.update(window)
+	var _added := digests.append(hashing.finish().hex_encode())
+	window.clear()
 
 
 ## With [param idle] seconds above zero: the match's idle check on, and every idle kick it makes as "tick:key".

@@ -8,7 +8,7 @@ extends RefCounted
 ## headless_post_head_parity (the body's head_verify runs both and counts the rows that disagree).
 
 const FcNativePhases := preload("fc_native_phases.gd")
-const FcPlayerBody := preload("fc_player_body.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 
 ## cvar sv_native_post_head: 1 answers the batched rows through gs-sim, 0 leaves every player on the script path.

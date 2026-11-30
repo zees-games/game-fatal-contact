@@ -6,7 +6,7 @@ extends RefCounted
 ## as [code]tick_pre[/code] then [code]body_delta[/code] per player (headless_player_pass_parity).
 
 const FcNativePhases := preload("fc_native_phases.gd")
-const FcPlayerBody := preload("fc_player_body.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## cvar sv_native_player_pass: 1 runs the pass through gs-sim, 0 per player in script (the fallback).
 static var enabled := true

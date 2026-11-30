@@ -143,13 +143,7 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		_flush_posts(shots)
 		outcome = player.tick_weapons(_tick)
 	elif post_lane:
-		var k := _post_players.size()
-		if _post_in.size() < (k + 1) * 10:
-			_post_in.resize((k + 1) * 10)
-		player.post_input(_post_in, k * 10, post_from, row)
-		_post_players.append(player)
-		_post_ids.append(id)
-		_post_moves.append(move)
+		_queue_post(id, player, move, post_from, row)
 		FcFrameProbe.lap(&"pb_postin", t_h)
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
 	else:
@@ -182,3 +176,14 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if fine:
 		FcFrameProbe.lap(&"po_out", t_fine)
 		FcFrameProbe.add(&"pl_post", t_post)
+
+
+## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.
+func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: Object, row: int) -> void:
+	var k := _post_players.size()
+	if _post_in.size() < (k + 1) * 10:
+		_post_in.resize((k + 1) * 10)
+	player.post_input(_post_in, k * 10, post_from, row)
+	_post_players.append(player)
+	_post_ids.append(id)
+	_post_moves.append(move)
