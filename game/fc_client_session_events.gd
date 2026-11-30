@@ -515,15 +515,26 @@ var _bodies_due: Array[FcPlayer] = []
 ## instead, behind a `bodies` hold while the gate is still closed.
 func _queue_body(added: FcPlayer) -> void:
 	_bodies_due.append(added)
+	_bodies_queued += 1
 	if _bodies_due.size() > 1:
 		return
 	if gate != null and not gate.is_open():
 		gate.hold(&"bodies", "Dressing the players")
 	_build_due_bodies()
 
+## Bodies queued since the drain began: the busy bar's "Dressing the players N of M" total.
+var _bodies_queued := 0
+
+## The busy bar stage of the stock bodies (see [method report_progress]).
+const PROGRESS_BODIES := &"fc_bodies"
+
 ## Drains [member _bodies_due], at most [constant BODY_BUDGET_MS] of bodies a frame.
 func _build_due_bodies() -> void:
 	var slice := GSFrameSlice.new(BODY_BUDGET_MS)
+	# On the busy bar only under a closed gate: the bodies of bots joining a live match build quietly.
+	var shown := gate != null and gate.is_holding(&"bodies") and load_progress() != null
+	if shown:
+		load_progress().call(&"set_label", PROGRESS_BODIES, tr("Dressing the players"))
 	await slice.pause()
 	while not _bodies_due.is_empty():
 		var next: FcPlayer = _bodies_due.pop_front()
@@ -533,12 +544,17 @@ func _build_due_bodies() -> void:
 			_attach_stock_body(next)
 		_share_shots_of(next)
 		if slice.due() and not _bodies_due.is_empty():
+			if shown:
+				report_progress(PROGRESS_BODIES, _bodies_queued - _bodies_due.size(), _bodies_queued)
 			await slice.pause()
 	# The replay builds the player's own body at its first frame (7 ms); build it hidden now, after the bots, in a slice of its own.
 	if is_instance_valid(player) and player.body_mesh == null:
 		await slice.pause()
 		if is_instance_valid(player):
 			FcKillcamBodies.prewarm_body(player)
+	_bodies_queued = 0
+	if shown:
+		report_progress(PROGRESS_BODIES, 0, 0)
 	if gate != null and gate.is_holding(&"bodies"):
 		gate.release(&"bodies")
 

@@ -23,6 +23,29 @@ const FX_POOL_FLASH_FRAMES := 600
 ## False skips the weapon warm-up below (views, flashes, effect pool, drop bodies, kill screens; read at the first spawn): `--prewarm 0`.
 static var prewarm_weapons_enabled := true
 
+## GameSpice Core's GSLoadProgress (API 57), loaded by path so the pack still compiles on a shell with an older core
+## (requires.pins.json); null there, and the busy bar shows only the hold text.
+const LOAD_PROGRESS_SCRIPT := "res://addons/gs_core/loading/gs_load_progress.gd"
+## GSLoadProgress.WEAPONS: "Preparing weapons N of M".
+const PROGRESS_WEAPONS := &"weapons"
+static var _load_progress: Script = null
+static var _load_progress_read := false
+
+
+## GSLoadProgress where the core has it, else null; read once.
+static func load_progress() -> Script:
+	if not _load_progress_read:
+		_load_progress_read = true
+		_load_progress = load(LOAD_PROGRESS_SCRIPT) as Script if ResourceLoader.exists(LOAD_PROGRESS_SCRIPT) else null
+	return _load_progress
+
+
+## [param done] of [param total] for [param stage] on the busy bar and cover (nothing on an older core); a [param total] of 0 ends it.
+static func report_progress(stage: StringName, done: int, total: int) -> void:
+	var progress := load_progress()
+	if progress != null:
+		progress.call(&"report", stage, done, total)
+
 ## Builds the pool every remote hand takes its first shot, charge and flash from, [param budget_msec] a frame.
 ## True when it is full. The first shot of each of 24 bots built its own in the tick (345 ms in the owner's profile).
 func _fill_fx_pool(budget_msec: float) -> bool:
@@ -60,6 +83,30 @@ func _prewarm_tick() -> void:
 				_prewarm_end()
 	# CPU time this phase spent in its own ticks (a slow frame with little of it is the renderer).
 	_warm_work_usec[phase_now] = int(_warm_work_usec.get(phase_now, 0)) + Time.get_ticks_usec() - tick_start
+	_report_warm()
+
+
+## The warm-up's items done so far as [constant PROGRESS_WEAPONS] ("Preparing weapons N of M" on the busy bar and cover):
+## the views, the phase 1 steps, the drop bodies and their looks, the kill screens and the figures, in the order they are built.
+func _report_warm() -> void:
+	if _warm.is_empty():
+		return
+	var arts: int = (_warm.arts as Array).size()
+	var drops: int = int(_warm.get("drops_total", 0))
+	var total: int = int(_warm.get("progress_total", 1))
+	var done := 0
+	match int(_warm.phase):
+		0:
+			done = int(_warm.next)
+		1:
+			done = arts + int(_warm.get("step", 0))
+		2:
+			done = arts + PHASE1_STEPS + int(_warm.get("drop_next", 0)) + int(_warm.get("look_next", 0)) + int(_warm.get("screens", 0))
+		3:
+			done = arts + PHASE1_STEPS + 2 * drops + KILL_SCREENS.size() + int(_warm.get("figures", 0))
+		_:
+			done = total - 1
+	report_progress(PROGRESS_WEAPONS, done, total)
 
 ## Phase 3: the figures, the health bar and the hit sounds.
 func _prewarm_phase3(tick_start: int) -> void:
@@ -633,6 +680,7 @@ func _prewarm_end() -> void:
 	for path: Variant in _warm.get("flash_asked", []):
 		var _dropped := ResourceLoader.load_threaded_get(str(path))
 	_warm = {}
+	report_progress(PROGRESS_WEAPONS, 0, 0)
 	# Draw the (hidden) loadout screen on the solo offer, so the first B finds the cards made; a gs-menu without it just draws on B.
 	if loadout_menu != null and loadout_menu.has_method(&"prepare"):
 		var began := Time.get_ticks_usec()
@@ -664,6 +712,10 @@ func _prewarm_weapons(body: FcPlayer) -> void:
 		if not _previews_after_reads():
 			_warm_previews()
 	_warm = {"body": body, "spare": spare, "arts": _cover_arts(body), "next": 0, "phase": 0, "frames": 0, "rig": null}
+	# The bar's total: views, phase 1 steps, drop bodies and their looks, kill screens, figures, and the last flash frames as one.
+	_warm.drops_total = FcWeaponDropWiring.prewarm_ids().size()
+	_warm.progress_total = (_warm.arts as Array).size() + PHASE1_STEPS + 2 * int(_warm.drops_total) + KILL_SCREENS.size() + PREWARM_FIGURES + 1
+	_report_warm()
 	_request_flash_scenes()
 	# A tick on process_frame, not an await: a coroutine resumed after this client was freed is an
 	# engine error, while a connection to a method dies with the object.
