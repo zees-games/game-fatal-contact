@@ -439,10 +439,18 @@ func _test_hurt() -> void:
 		"and a death in it is the world's in the kill feed (%d entries, killer \"%s\")" % [
 			feed.size(), feed[0].killer_key if not feed.is_empty() else "-"])
 
-	# A negative amount heals: hurt once, out of it for a tick, into the healing volume.
+	await _test_heal(idle, hurts, heals)
+
+	_game.combat.damage_applied.disconnect(on_damage)
+	_game.player_killed.disconnect(on_kill)
+	_done()
+
+
+## A negative amount heals: hurt once, out of it for a tick, into the healing volume ([param heals]).
+func _test_heal(idle: Dictionary, hurts: Dictionary, heals: Dictionary) -> void:
 	_game.respawn_player(5)
 	await _ticks(_game.match_node.spawn_protection_ticks() + 2)
-	player = _fresh(5)
+	var player := _fresh(5)
 	_stand_in(player, hurts["box"])
 	_game.tick(idle)
 	# Room for a whole pulse under the cap: surf_mai's healing volume is the map's -200 a second, 100 a pulse, as much as
@@ -457,10 +465,6 @@ func _test_hurt() -> void:
 	var healed := player.health.health - hurt_to
 	_check(is_equal_approx(healed, heal_pulse),
 		"a volume of %.0f a second heals %.1f a pulse (%.1f)" % [float(heals["damage"]), heal_pulse, healed])
-
-	_game.combat.damage_applied.disconnect(on_damage)
-	_game.player_killed.disconnect(on_kill)
-	_done()
 
 
 ## Puts [param player] standing on the top of [param box], in the middle of it.
