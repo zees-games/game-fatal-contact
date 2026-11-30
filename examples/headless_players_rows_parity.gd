@@ -1,0 +1,137 @@
+extends GSGameCheckSuite
+
+const FcBots := preload("../game/fc_bots.gd")
+const FcGame := preload("../game/fc_game.gd")
+const FcHullGrid := preload("../game/fc_hull_grid.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcNativeTick := preload("../game/fc_native_tick.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+const FcPlayerPass := preload("../game/fc_player_pass.gd")
+
+## `sv_native_players_rows`: the players call (`sv_native_players`) with its rows filled up front (every row's input, the
+## roster's body gates and ladder wishes in one gs-sim call, then gs-player-controller's `tick_filled`) plays the same
+## 31-bot match as the per-row pre hook, bit for bit every tick, with bots on near and far body rates. Without the
+## library or gs-player-controller level 60 only the hook lane runs.
+
+const TICK_RATE := 66
+const BOTS := 31
+const SECONDS := 6.0
+const FILL_LEVEL := 60
+
+const SECTIONS := 1
+const CHECKS := 6
+
+var _entered := 0
+var _completed := 0
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("game-fatal-contact: the players call's rows filled in one gs-sim pass play the per-row hook's match to the bit")
+	var native := ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"pre") \
+		and GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL
+	if not native:
+		print("no GSSimServerTick.pre or gs_player_controller below level %d: only the hook lane is exercised" % FILL_LEVEL)
+	_entered += 1
+	var fill_was := FcPlayerPass.rows_fill
+	var pass_was := FcPlayerPass.enabled
+	var players_was := FcNativeTick.players
+	var events_was := FcHullGrid.events
+	FcNativeTick.players = true
+	FcHullGrid.events = true
+	FcPlayerPass.enabled = true
+	FcPlayerPass.rows_fill = false
+	var hook := await _play()
+	FcPlayerPass.rows_fill = true
+	var lane := hook
+	if native:
+		lane = await _play()
+	FcPlayerPass.rows_fill = fill_was
+	FcPlayerPass.enabled = pass_was
+	FcNativeTick.players = players_was
+	FcHullGrid.events = events_was
+	_check(hook[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % hook[0].size())
+	_check(hook[1] > 0 and hook[2] > 0, "bodies both ran and sat ticks out (%d run, %d skipped)" % [hook[1], hook[2]])
+	var first := -1
+	for i in mini(hook[0].size(), lane[0].size()):
+		if hook[0][i] != lane[0][i]:
+			first = i
+			break
+	_check(first == -1 and lane[0].size() == hook[0].size(), "every tick's states, gates, wishes and health are the hook's to the bit",
+		"first differing tick %d" % first)
+	_check(lane[1] == hook[1] and lane[2] == hook[2], "as many bodies ran and sat out (%d/%d, %d/%d)" % [lane[1], hook[1], lane[2], hook[2]])
+	if native:
+		_check(lane[3].x > 0 and lane[3].y == 0, "the rows lane filled every players call (%d filled, %d hooked)" % [lane[3].x, lane[3].y])
+		_check(hook[3].x == 0 and hook[3].y > 0, "with the cvar off every call ran the hook (%d filled, %d hooked)" % [hook[3].x, hook[3].y])
+	else:
+		_check(true, "no library: the rows lane is not checked")
+		_check(true, "no library: the hook lane is the only lane")
+	_completed += 1
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## One match: [per-tick digests, bodies run, bodies sat out, players calls (filled, hooked)].
+func _play() -> Array:
+	var game := FcGame.new()
+	game.name = "Arena_rows_%d" % (1 if FcPlayerPass.rows_fill else 0)
+	game.tick_rate = TICK_RATE
+	game.score_limit = 100000
+	game.time_limit_sec = 0.0
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	add_child(game)
+	var _setup := game.setup(FcMap.dm_box())
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	var players: Array = []
+	var minds: Array = []
+	for i in BOTS:
+		var made := game.add_player(100 + i, "Bot%d" % i)
+		if made.ok:
+			players.append(made.value)
+			var mind := FcBots.Mind.new()
+			mind.seed = 100 + i
+			minds.append(mind)
+	game.start(0)
+	game.tick({})
+	await get_tree().process_frame
+	var filled0 := FcPlayerPass.fill_calls
+	var hooked0 := FcPlayerPass.hook_calls
+	var digests := PackedStringArray()
+	var ran := 0
+	var sat := 0
+	for tick_index in int(SECONDS * TICK_RATE):
+		var tick := game.current_tick()
+		var commands := {}
+		for i in players.size():
+			commands[players[i].player_id] = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
+		# A body rate per bot (as the far tiers set it), so the gate both runs and sits ticks out.
+		for i in players.size():
+			players[i].body_every = 1 + (i % 4)
+		game.tick(commands)
+		var row := PackedFloat64Array()
+		for p: FcPlayer in players:
+			var s: GSFpsState = p.controller.state if p.controller != null else null
+			if s == null:
+				continue
+			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
+				s.tick, s.mode, p.body_last_tick, p.body_d, p.ladder.wish.x, p.ladder.wish.z, p.ladder.now,
+				1.0 if p.health.alive else 0.0, p.health.health])
+			if p.health.alive:
+				if p.body_last_tick == tick:
+					ran += 1
+				else:
+					sat += 1
+		digests.append(row.to_byte_array().hex_encode().md5_text())
+		if tick_index % 8 == 0:
+			await get_tree().physics_frame
+	var calls := Vector2i(FcPlayerPass.fill_calls - filled0, FcPlayerPass.hook_calls - hooked0)
+	remove_child(game)
+	game.queue_free()
+	await get_tree().process_frame
+	return [digests, ran, sat, calls]

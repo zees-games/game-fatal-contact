@@ -5,6 +5,10 @@ extends "fc_game_input.gd"
 ## player's pre, motor and post rows); and the second half of each batched player's tick; split out of fc_game_tick.gd for file size.
 
 
+## gs-player-controller's level whose batched call takes rows the game filled ([code]tick_filled[/code]).
+const FILL_LEVEL := 60
+
+
 ## Whether `sv_native_players` has gs-player-controller's batched call (made once; FcNativeTick says loudly when not).
 func _players_call_ready() -> bool:
 	if not _ctl_tried:
@@ -15,6 +19,9 @@ func _players_call_ready() -> bool:
 			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
 			_pc_post_fn = _pc_post
+			_pc_fill_ready = GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL and _ctl_batch.has_method(&"tick_filled")
+			if FcPlayerPass.rows_fill and not _pc_fill_ready:
+				push_error("FcGame: sv_native_players_rows 1 needs gs_player_controller level %d (tick_filled); the per-row pre hook runs instead" % FILL_LEVEL)
 	return _ctl_batch != null
 
 
@@ -40,7 +47,16 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_pc_post_from = _motor_batch if _pc_post_lane and _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
 	_pc_mark_due = FcPlayer.mechanics_native
-	var _motored: Variant = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
+	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
+	FcPlayerPass.tally_fill(filled)
+	var _motored: Variant
+	if filled:
+		# sv_native_players_rows: every row's input, then the roster's body gates and ladder wishes in one gs-sim call,
+		# then the controller batch without a script hook before its rows.
+		_pc_fill(n)
+		_motored = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
+	else:
+		_motored = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
 	# The roster's activity in one call (sv_native_activity): _pc_pre marked every row that reached the note with 0.
 	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
 	if _pc_mark_due:
@@ -86,6 +102,54 @@ func _pc_pre(i: int) -> float:
 		FcFrameProbe.add(&"pl_sim", t_fine)
 		_pc_ret = Time.get_ticks_usec()
 	return maxf(d, 0.0)
+
+
+## The players call's rows pass (`sv_native_players_rows`): [method _pc_pre] for all [param n] rows as two plain loops
+## around one gs-sim call ([code]GSSimServerTick.pre[/code] through FcPlayerPass), writing the controller batch's
+## [code]deltas[/code] (-1 leaves a row out). Every row's input comes before the first controller starts, the order
+## FcPlayerPass's own lane already plays (headless_player_pass_parity); headless_players_rows_parity holds it to the hook.
+func _pc_fill(n: int) -> void:
+	var deltas := _ctl_batch.deltas
+	_player_pass.begin(n)
+	var rows_in := _player_pass.rows
+	if _pass_index.size() < n:
+		_pass_index.resize(n)
+	var k := 0
+	var t_fine := 0
+	for i in range(n):
+		var id: int = _pc_ids[i]
+		var player: FcPlayer = _players[id]
+		_batch_rows[i] = -1
+		deltas[i] = -1.0
+		if not player.health.alive:
+			continue
+		if _pc_fine:
+			t_fine = Time.get_ticks_usec()
+		_pre_vy[id] = player.controller.state.velocity.y
+		var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
+		if pair.is_empty():
+			continue
+		# Past _batched_input's activity note (only the row's -1 / not -1 is read, by the activity lane).
+		_batch_rows[i] = 0
+		_batch_pairs[i] = pair
+		if _pc_fine:
+			FcFrameProbe.add(&"pl_pre", t_fine)
+		player.pre_row(_tick, _pc_delta, pair[0], rows_in, k * FcPlayerPass.IN)
+		_pass_index[k] = i
+		k += 1
+	if k == 0:
+		return
+	var t_run := FcFrameProbe.lap_start()
+	_player_pass.run(k)
+	FcFrameProbe.lap(&"pl_rows", t_run)
+	var out := _player_pass.out
+	for j in range(k):
+		var i: int = _pass_index[j]
+		var player: FcPlayer = _players[_pc_ids[i]]
+		var t_ctl := Time.get_ticks_usec()
+		# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
+		deltas[i] = maxf(player.pre_apply(_tick, out, j * FcPlayerPass.OUT), 0.0)
+		player.ctl_usec = Time.get_ticks_usec() - t_ctl
 
 
 ## Whether row [param i]'s player is still alive to finish (an earlier turn may have killed it); the first one asked

@@ -135,6 +135,11 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayerPass.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_players_rows", "1" if FcPlayerPass.rows_fill else "0",
+		"1: the players call (sv_native_players) fills every row's body gate and ladder wish in one gs-sim call before the controller batch, with no script hook per row (same states to the bit); 0: the per-row pre hook",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayerPass.rows_fill = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_post_head", "1" if FcPostHeadPass.enabled else "0",
 		"1: the batched players' loop answers every motor row's volume skip and hitbox scale in one gs-sim call (same states to the bit); 0: per player in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

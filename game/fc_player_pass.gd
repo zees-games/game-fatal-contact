@@ -8,6 +8,13 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## cvar sv_native_player_pass: 1 runs the pass through gs-sim, 0 per player in script (the fallback).
 static var enabled := true
+## cvar sv_native_players_rows: 1 fills the players call's rows (sv_native_players) through this pass before
+## gs-player-controller's [code]tick_filled[/code], with no script hook per row before the controller; 0 keeps the
+## per-row pre hook (the fallback).
+static var rows_fill := true
+## Players calls since start whose rows were filled here, and those that ran the per-row pre hook.
+static var fill_calls := 0
+static var hook_calls := 0
 ## Floats per row in and out (gs_sim_players::pre IN and OUT).
 const IN := 13
 const OUT := 4
@@ -26,6 +33,20 @@ func begin(n: int) -> void:
 	active = enabled and FcPlayerBody.body_cols and _lane_ready()
 	if active and rows.size() < n * IN:
 		rows.resize(n * IN)
+
+
+## Whether the players call can fill its rows through this pass this tick (the cvar on and the gs-sim lane there).
+func fill_ready() -> bool:
+	return enabled and FcPlayerBody.body_cols and _lane_ready()
+
+
+## Counts one players call under the players phase: native when its rows were filled here, script for the per-row hook.
+static func tally_fill(filled: bool) -> void:
+	FcNativePhases.tally(FcNativePhases.PLAYERS, filled)
+	if filled:
+		fill_calls += 1
+	else:
+		hook_calls += 1
 
 
 ## Answers the first [param count] rows; [member out] holds [constant OUT] floats per row.
