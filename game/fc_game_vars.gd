@@ -126,6 +126,9 @@ var _pc_surfing := false
 var _pc_fine := false
 var _pc_post_lane := false
 var _pc_mark_due := false
+## Fine probe only: when the last hook returned (0 none) and the motor batch's run count then.
+var _pc_ret: int = 0
+var _pc_runs: int = 0
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()

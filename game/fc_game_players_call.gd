@@ -56,6 +56,10 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 
 ## Pass one's part of row [param i]: the input and the tick start, then the body's delta (-1 leaves the row out).
 func _pc_pre(i: int) -> float:
+	if _pc_fine and _pc_ret != 0:
+		# The controller's start and the motor batch's add for the row before (fine only).
+		FcFrameProbe.add(&"c_begin_add", _pc_ret)
+		_pc_ret = 0
 	var id: int = _pc_ids[i]
 	var player: FcPlayer = _players[id]
 	_batch_rows[i] = -1
@@ -80,20 +84,31 @@ func _pc_pre(i: int) -> float:
 	if _pc_fine:
 		FcFrameProbe.lap(&"c_delta", t_ctl)
 		FcFrameProbe.add(&"pl_sim", t_fine)
+		_pc_ret = Time.get_ticks_usec()
 	return maxf(d, 0.0)
 
 
 ## Whether row [param i]'s player is still alive to finish (an earlier turn may have killed it); the first one asked
 ## runs the volume marks over every prepared row.
 func _pc_live(i: int) -> bool:
+	if _pc_fine and _pc_ret != 0:
+		FcFrameProbe.add(&"c_begin_add", _pc_ret)
+		_pc_ret = 0
 	if _pc_mark_due:
 		_pc_mark_due = false
 		_volume_pre.mark(_tick, _pc_ids, _players, _ctl_batch.rows)
+	if _pc_fine:
+		_pc_runs = _motor_batch.runs
+		_pc_ret = Time.get_ticks_usec()
 	return (_players[_pc_ids[i]] as FcPlayer).health.alive
 
 
 ## The rest of row [param i]'s tick after its controller ([param told]: the motor batch's answer).
 func _pc_post(i: int, row: int, told: bool) -> void:
+	if _pc_fine and _pc_ret != 0:
+		# The motor batch's finish (the row that ran the native solve, or only took its answer) and the controller's end.
+		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
+		_pc_ret = 0
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 			_pc_post_from, true, told)
