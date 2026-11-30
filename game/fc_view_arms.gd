@@ -101,9 +101,14 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 		mounted.arms.hand_min_depth = hand_min_depth
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
 	if &"hands_scale" in model:
-		model.hands_scale = mounted.arms.held_scale
+		# The hands frame is told the arms' drawn size: it scales the gun's grips about the eye to where arms of that size
+		# reach them (same place on screen). Told the size before the shrink, it set the grips for arms 1.6 times longer.
 		mounted.arms.held_scale /= hands_gun_ratio
-		model.hands_min_distance = HANDS_MIN_DISTANCE + (real_hand_setback if mounted.arms.get(&"real_hands") == true else 0.0)
+		model.hands_scale = mounted.arms.held_scale
+		# Both are life-size arm lengths (a hand's share of the view, a wrist's setback behind its fingers): arms drawn
+		# hands_gun_ratio times smaller fill the same view and set back as far from that much nearer. Kept at life size,
+		# an aimed sniper's frame stopped scaling at 0.26 m and its support grip sat past the shrunk arm's reach.
+		model.hands_min_distance = (HANDS_MIN_DISTANCE + (real_hand_setback if mounted.arms.get(&"real_hands") == true else 0.0)) / hands_gun_ratio
 	model.hands_reached.connect(mounted._on_hands)
 	return mounted
 
