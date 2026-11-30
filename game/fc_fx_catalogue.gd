@@ -6,10 +6,10 @@ static func make(fx_dir: String, explosion_id: StringName) -> GSFxCatalogue:
 
 	var muzzle := _scene(fx_dir, &"muzzle_flash", "muzzle_flash", 90, 1, 85, 90.0)
 	muzzle.max_concurrent = 8
-	c.add(muzzle)
+	c.add(_pooled(muzzle))
 	# The expensive half of a firefight, and the first thing a low tier should not have.
-	c.add(_scene(fx_dir, &"impact_spark", "impact_spark", 500, 2, 45, 60.0, 1))
-	c.add(_scene(fx_dir, &"stomp_puff", "impact_spark", 500, 2, 80, 80.0))
+	c.add(_pooled(_scene(fx_dir, &"impact_spark", "impact_spark", 500, 2, 45, 60.0, 1)))
+	c.add(_pooled(_scene(fx_dir, &"stomp_puff", "impact_spark", 500, 2, 80, 80.0)))
 	# Ten minutes; the ring is what bounds the count.
 	var hole := _scene(fx_dir, &"bullet_hole", "bullet_hole", 600000, 1, 20, 50.0, 1)
 	hole.kind = GSFxDef.Kind.DECAL
@@ -56,4 +56,12 @@ static func _scene(fx_dir: String, id: StringName, scene: String, lifetime_ms: i
 	d.priority = priority
 	d.max_distance = max_distance
 	d.min_quality = min_quality
+	return d
+
+
+## [param d] reused from gs-fx's per-scene pool (level 13; `--fx-pool-per-scene 0` frees each as before).
+## Not bullet_hole: FcHoleSizes refits only the shot's own hole, so a reused one would keep another weapon's size.
+static func _pooled(d: GSFxDef) -> GSFxDef:
+	if &"pooled" in d:
+		d.set(&"pooled", true)
 	return d
