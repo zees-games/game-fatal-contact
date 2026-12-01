@@ -159,6 +159,12 @@ static var posture_native := true
 static var weapon_idle_batch := true
 
 
+## Cvar [code]fc_post_outcome_fast[/code]: 1 posts an empty weapon outcome (no shots, no spawns) of an unprotected
+## player with only its protection bookkeeping, skipping the calls that would find nothing to do (bit for bit:
+## [code]headless_post_outcome_parity[/code]); 0 posts every outcome through the full path.
+static var post_outcome_fast := true
+
+
 ## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
 ## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
 func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:

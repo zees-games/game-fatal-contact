@@ -17,6 +17,10 @@ The batched loop gathers each ticking player's body gate inputs and ladder move 
 
 After the batched loop's motor run, one `GSSimServerTick.post_head` call answers every motor row: whether the tick may skip the map's volumes (the prefilter's clear mark, the body's reaches, and feet within the slack of the tick start), the hitbox height scale and the end feet (`game/fc_post_head_pass.gd`). A player whose row says skip, and whose state still stands on those feet, takes `FcPlayerBody._post_head_fast`; every other player takes the script path, so a disagreement only costs time. The states, hitbox scales and moved marks match the script to the bit in both lanes (headless_post_head_parity; its verify play, `FcPlayerBody.head_verify`, runs the script after every answered row and counts the rows that differ). Set it to 0, or run without the library, to use the per-player script.
 
+## Players' outcome post in the flush (`fc_post_outcome_fast`)
+
+The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each waiting player's weapon outcome in roster order. Most outcomes are empty: no shots, no spawns, and the player is not spawn-protected. With the cvar on, such an outcome only clears the protection record, which is what the full post does for it; the shot append, the horde's fire note and the rockets' accept are skipped. This is script, not gs-sim: every input is an object read the full path also makes, so a Rust call would marshal the same reads and save nothing. `headless_post_outcome_parity` plays the same match with the cvar off and on in both batched lanes. States, health, protection and resolved shots must match to the bit. Fine laps: `tf_rows` (posture rows), `p_weapons` (idle batch) and `tf_post` (the posting loop); `pm_mark` (the per-player volume ask) is inside `p_mechanics`, not `p_hitbox`.
+
 ## Bots' resident contact table (`bot_native_resident`)
 
 - Part of `sb_begin` (the bots' per-tick snapshot, `FcBotThreads.SB_BEGIN`): the world's refresh packs every player into records and gs-sim builds the bots' contact table from them (`game/fc_bot_contacts.gd`).

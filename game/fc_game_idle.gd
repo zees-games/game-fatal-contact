@@ -3,6 +3,11 @@ extends "fc_game_loadouts.gd"
 
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
+## Outcomes posted by [method _post_outcome]'s fast and full paths since the process started (a test reads the shares).
+static var post_outcome_fast_count := 0
+static var post_outcome_full_count := 0
+static var post_outcome_shots := 0
+
 ## The tick's posture flush (the waiting idle players' rows and their weapon outcomes in roster order) and the idle
 ## weapons' native batch ([member FcPlayer.weapon_idle_batch]); split out of fc_game_tick.gd for file size.
 
@@ -49,7 +54,19 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array:
 
 
 ## What a player's weapon tick did, in roster order: its shots, its protection and the horde's and rockets' share.
+## With [member FcPlayer.post_outcome_fast] an empty outcome of an unprotected player does only what the full path would:
+## its protection record cleared ([method _note_protected_action]'s first branch); no shots to add, no fire for the horde,
+## nothing for the rockets. The counters are for headless_post_outcome_parity.
 func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWeaponOutcome, shots: Array[GSShot]) -> void:
+	if FcPlayer.post_outcome_fast and outcome.shots.is_empty() and outcome.spawns.is_empty() \
+			and not player.health.is_protected(_tick):
+		if not _protect_anchor.is_empty():
+			_protect_anchor.erase(id)
+		player.protected_view = false
+		post_outcome_fast_count += 1
+		return
+	post_outcome_full_count += 1
+	post_outcome_shots += outcome.shots.size()
 	shots.append_array(outcome.shots)
 	_note_protected_action(id, player, move, not outcome.shots.is_empty())
 	if horde != null and (not outcome.shots.is_empty() or not outcome.spawns.is_empty()):
@@ -66,7 +83,9 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 	FcHullGrid.post_flushes += 1
 	if FcWeaponCensus.on: FcFrameProbe.count(&"wc_flush")
 	var input := _post_in if _post_in.size() == count * 10 else _post_in.slice(0, count * 10)
+	var t_rows := FcFrameProbe.lap_start()
 	var out: PackedFloat64Array = _post_native.run_rows(input)
+	FcFrameProbe.lap(&"tf_rows", t_rows)
 	if FcPlayer.weapon_idle_batch and _idle_batch_ready():
 		_flush_idle_batch(out, count, shots)
 	else:
@@ -84,6 +103,8 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 ## posted in roster order as before.
 func _flush_idle_batch(out: PackedFloat64Array, count: int, shots: Array[GSShot]) -> void:
 	var outs := _idle_batch_ticks(out, count)
+	var t_post := FcFrameProbe.lap_start()
 	for k in range(count):
 		_post_outcome(_post_ids[k], _post_players[k], _post_moves[k], outs[k], shots)
+	FcFrameProbe.lap(&"tf_post", t_post)
 	outs.fill(null)

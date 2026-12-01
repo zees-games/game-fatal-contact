@@ -11,6 +11,11 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.weapon_idle_batch = new_value.to_float() >= 0.5)
+	m.add_cvar("fc_post_outcome_fast", "1" if FcPlayer.post_outcome_fast else "0",
+		"1: the tick's flush posts an empty weapon outcome of an unprotected player with only its protection bookkeeping (bit for bit with the full post); 0: every outcome through the full post",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.post_outcome_fast = new_value.to_float() >= 0.5)
 	m.add_cvar("fc_weapon_cooling_row", "1" if FcPlayer.weapon_cooling_row else "0",
 		"1: a server weapon whose held trigger only waits out its cadence ticks from the posture row like an idle one (bit for bit with the full tick); 0: the full weapon context every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

@@ -220,7 +220,10 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 			FcFrameProbe.add(&"p_hitbox", t_fine)
 		var t_mech := Time.get_ticks_usec()
 		if _volumes_asked_tick != tick and mechanics_native and volume_pre != null:
+			# Its own lap inside p_mechanics (never in p_hitbox), so a recording names the per-player volume ask.
+			var t_mark := FcFrameProbe.lap_start()
 			volume_pre.mark_one(tick, self)
+			FcFrameProbe.lap(&"pm_mark", t_mark)
 		var clear := _volumes_skip(tick, _tick_start)
 		_run_map_mechanics(_tick_start, delta, clear)
 		var t_follow := FcFrameProbe.lap_start()

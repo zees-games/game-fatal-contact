@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/headless_post_outcome_parity.gd" id="1_po"]
+
+[node name="HeadlessPostOutcomeParity" type="Node"]
+script = ExtResource("1_po")
