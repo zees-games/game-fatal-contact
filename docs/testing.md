@@ -216,4 +216,4 @@ Carrying a flag: the carrier is held to one-handed items (a thinking bot too), t
 
 ## Hit registration at 32 bots
 
-`headless_hitreg_crowd` runs 4 then 32 bots on dm_atrium, crackhouse, cp-orange-x3, welometomexicov6, gg-garage and dm-scarletdevilmansion and checks rewound shots still land (fidelity, ring entries). Ticks over 100 ms print `HITREG_HITCH` and `HITREG_SPANS` (where the tick went) and a WARN; `FC_HITREG_STRICT=1` makes them fail. Run it on staging02: `GPU_BOX=staging02 ./game.sh test headless_hitreg_crowd`.
+`headless_hitreg_crowd` runs 4 then 32 bots on dm_atrium, crackhouse, cp-orange-x3, welometomexicov6, gg-garage and dm-scarletdevilmansion and checks rewound shots still land (fidelity, ring entries). Ticks over 100 ms print `HITREG_HITCH` and `HITREG_SPANS` (where the tick went) and fail, as does a p99 tick over 3 tick lengths (`FC_HITREG_SPIKE_MS` / `FC_HITREG_P99_TICKS`, 0 turns one off). Run it on staging02: `GPU_BOX=staging02 ./game.sh test headless_hitreg_crowd`.

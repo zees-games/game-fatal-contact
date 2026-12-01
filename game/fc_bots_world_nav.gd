@@ -58,6 +58,12 @@ class NavWorld:
 	## The link pass after the edge search, a stage a frame: 0 while the search runs, then ledge climbs, roam points, ladders.
 	## The last join slice and the whole pass together were one 40 ms server tick, and the pass alone 21 ms.
 	var _link_stage := 0
+	## A link stage still under way across frames: the ledge climbs' map update landing on the navigation server's
+	## threads, or the ladders joined a slice a frame (gs-bot's GSBotNav.release(true)/settled()). The nav answers
+	## unready meanwhile, so this, not is_ready, keeps the pass stepping.
+	var _link_busy := false
+	## The ladders being joined by [method _link_ladders_sliced], null before and after.
+	var _ladder_join: GSBotLinks = null
 	## Parallel think (cvar `bot_threads`, FcBotThreads): while true, brains on worker threads ask this world, whose
 	## sight and wall rays then use queries of their own on [member _par_space] and whose other answers take [member _par_lock].
 	var par: bool = false
@@ -253,7 +259,7 @@ class NavWorld:
 			return null
 		if _surf_looked:
 			return _surf if nav.is_ready() else null
-		if not _joining and not nav.is_ready():
+		if not _joining and not _link_busy and not nav.is_ready():
 			return null
 		if _link_stage == 0:
 			if not _join_sliced(nav):
@@ -303,7 +309,16 @@ class NavWorld:
 
 	## Runs link stage [member _link_stage] on [param nav]; true once the last one (the ladders) is done.
 	func _link_step(nav: GSBotNav) -> bool:
+		# main thread only (par_begin steps it before the workers start): its map updates are not for a worker
+		if par:
+			return false
 		var t_stage := Time.get_ticks_usec()
+		if _link_busy and _link_stage == 2:
+			# the ledge climbs' background map update: wait for it a frame at a time, never on this thread
+			if not nav.call(&"settled"):  # perf-lint: allow dynamic_call once a frame while loading; named so a gs-bot before release/settled parses
+				FcFrameProbe.add(&"bot_nav_ledges", t_stage)
+				return false
+			_link_busy = false
 		if _link_stage == 1:
 			_ladders = null
 			ladder_fn = Callable()
@@ -319,22 +334,43 @@ class NavWorld:
 				extra_waypoints = nav.spread_points(ROAM_PLACES, GSRandomStream.new(7919, &"roam"))
 			FcFrameProbe.add(&"bot_nav_roam", t_stage)
 		else:
-			_link_ladders(nav)
+			var done := _link_ladders(nav)
 			FcFrameProbe.add(&"bot_nav_ladders", t_stage)
-			return true
+			return done
 		_link_stage += 1
 		return false
 
-	## Joins the imported map's ladders into [param nav] as one-way climbs and hands the brain their geometry (gs-bot 10).
-	func _link_ladders(nav: GSBotNav) -> void:
+	## Joins the imported map's ladders into [param nav] as one-way climbs and hands the brain their geometry (gs-bot 10);
+	## true once done. With gs-bot's background release a slice a frame, the map update on the server's threads.
+	func _link_ladders(nav: GSBotNav) -> bool:
+		if _ladder_join != null:
+			return _link_ladders_sliced(nav)
 		var map := game.get(&"map") as FcMap
 		var mechanics := map.mechanics if map != null else null
 		if GSAddonApi.build_level("gs_bot") < 10 or mechanics == null or mechanics.ladders.is_empty():
-			return
+			return true
+		if nav.has_method(&"settled"):
+			_ladder_join = GSBotLinks.new()
+			_ladder_join.drops = false
+			for box: AABB in mechanics.ladders:
+				_ladder_join.ladders.append({"box": box})
+			_link_busy = true
+			return _link_ladders_sliced(nav)
 		var links := GSBotLinks.link_ladders(nav, mechanics.ladders)
 		if links != null:
 			_ladders = links
 			ladder_fn = links.ladder_of
+		return true
+
+	func _link_ladders_sliced(nav: GSBotNav) -> bool:
+		if not _ladder_join.join_step(nav, Time.get_ticks_usec() + JOIN_SLICE_USEC):
+			return false
+		if int(_ladder_join.joined.get("ladders", 0)) > 0:
+			_ladders = _ladder_join
+			ladder_fn = _ladder_join.ladder_of
+		_ladder_join = null
+		_link_busy = false
+		return true
 
 	## A team map's spawn rooms are walled in, with a ramp that tops out on a ledge over the open floor: bots leave by the drop but, with no way back up, never reach the enemy spawn. Each short drop gets a reverse climb edge, only on a map whose spawns carry a side.
 	func _climb_back_ledges(nav: GSBotNav) -> void:
@@ -354,7 +390,12 @@ class NavWorld:
 			if int(ride["id"]) >= LEDGE_CLIMB_ID or drop < 1.0 or drop > LEDGE_CLIMB_MAX:
 				continue
 			nav.add_ride(ride["to"], ride["from"], LEDGE_CLIMB_ID + int(ride["id"]), 3.0)
-		nav.end_batch()
+		if nav.has_method(&"settled"):
+			# the one map update on the server's threads; _link_step waits for settled() in the next frames
+			nav.call(&"release", true)  # perf-lint: allow dynamic_call once per map; named so a gs-bot before release/settled parses
+			_link_busy = true
+		else:
+			nav.end_batch()
 
 	## Starts the mesh bake and, once it has landed, loads the ride edges; true when both are done. Called every frame while loading, it keeps that work out of the first bot tick.
 	func warm() -> bool:
@@ -362,7 +403,7 @@ class NavWorld:
 		if nav == null:
 			return true
 		# The nav is held unready while the edge search is sliced, so a held nav still steps it here.
-		if not nav.is_ready() and not _joining:
+		if not nav.is_ready() and not _joining and not _link_busy:
 			return false
 		surf_for_map()
 		return _surf_looked
@@ -430,6 +471,8 @@ class NavWorld:
 		_edges = null
 		_joining = false
 		_link_stage = 0
+		_link_busy = false
+		_ladder_join = null
 		var body := _body_tunables()
 		var source := map.nav_source()
 		# gs-bot parses the source over the next frames, so it lives until the bake reports back.

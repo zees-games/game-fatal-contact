@@ -685,7 +685,7 @@ class World:
 	func is_route_pending() -> bool:
 		if _nav == null or _nav_map != game.get("map"):
 			return false
-		return _nav.is_baking() or ((_joining or _nav.is_ready()) and not warm())
+		return _nav.is_baking() or ((_joining or _link_busy or _nav.is_ready()) and not warm())
 
 	## How fast the held weapon's shot flies, m/s; 0 for hitscan, a swing or a throw.
 	func projectile_speed(shooter: GSBotContact) -> float:

@@ -11,6 +11,9 @@ const FitCache := preload("fc_drop_fit_cache.gd")
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
 static var idle_keys_skip := true
 
+## The drop layer's generator seed (see [method build]).
+const DROP_SEED := 0x5eed_d7
+
 ## The weapon layer, on both sides: the server simulates it, a client draws what it is told.
 static func build(game) -> void:
 	var layer := GSWeaponDrops.new()
@@ -23,6 +26,9 @@ static func build(game) -> void:
 	layer.keep_slots = [AwWeaponIds.SLOT_MELEE]
 	layer.team_of = func(pid: int) -> int: return game.team_of(pid) if not game.teams().is_empty() else 0
 	layer.look_of = look
+	# gs-weapon randomizes the layer's generator (a drop's spin, the eviction pick); seeded, the same match drops the same
+	# way every run, as every other roll on the server is (fc-headless-1: off vs off-again differed at the first drop).
+	layer.seed_rng(DROP_SEED)
 	game.weapon_drops = layer
 	game.add_child(layer)
 	if layer.is_authority:

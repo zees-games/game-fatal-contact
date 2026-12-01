@@ -14,7 +14,7 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 ## latency probe: a map that spikes the server's tick for 300 ms shows its worst tick and the sim second it came in.
 ##
 ## Limits are configurable (environment, then defaults): FC_HITREG_SPIKE_MS (worst tick, default 100),
-## FC_HITREG_STRICT (1: tick spikes fail instead of WARN), FC_HITREG_P99_TICKS (p99 tick in tick lengths, default 3.0: the harness thinks every bot inline on one thread, production thinks on the bot threads), FC_HITREG_MIN_FIDELITY (default 0.9),
+## FC_HITREG_P99_TICKS (p99 tick in tick lengths, default 3.0: the harness thinks every bot inline on one thread, production thinks on the bot threads), FC_HITREG_MIN_FIDELITY (default 0.9),
 ## FC_HITREG_MAX_DROP (fidelity lost from 4 to 32 bots, default 0.05), FC_HITREG_SECONDS (simulated seconds per run, default 20),
 ## FC_HITREG_BOTS (the crowd, default 32). 0 on a limit turns it off. Map ids after `--`, or `--all` for every map.
 ## Run: [code]./game.sh test headless_hitreg_crowd[/code]
@@ -84,6 +84,14 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	out["setup_ms"] = (Time.get_ticks_usec() - started) / 1000.0
 	var minds := _make_minds(bots)
 	var human: FcPlayer = game.player_for(HUMAN)
+	# The shot limiter counts shots per wall-clock second (60 by default). At 4 bots this loop runs ticks about 10x
+	# faster than real time, so the limiter refused about two probe shots in three, and those refusals showed up as
+	# rewind misses (fc-4-bot-rewind-1). 1000/s as headless_hitbox does; refusals are still counted below.
+	game.combat.config.shots_per_second = 1000.0
+	var refused := PackedInt32Array([0])
+	game.combat.shot_refused.connect(func(shot: GSShot, _why: String) -> void:
+		if shot.attacker == HUMAN:
+			refused[0] += 1)
 	var seconds := limit("FC_HITREG_SECONDS", 20.0)
 	var period := 1000.0 / float(TICK_RATE)
 	var history := {}
@@ -92,6 +100,10 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var worst_at := 0.0
 	var landed := 0
 	var shots := 0
+	var hidden := 0
+	var hidden_landed := 0
+	var ring_off := 0
+	var misses := PackedInt32Array([0, 0, 0, 0])
 	var tick := 1000
 	FcFrameProbe.slow_tick_usec = 1
 	FcFrameProbe.fine = true
@@ -119,6 +131,11 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 			var r := _shot_probe(game, human, bots, history, i)
 			shots += r[0]
 			landed += r[1]
+			if r[0] > 0:
+				hidden += r[2]
+				hidden_landed += r[1] if r[2] > 0 else 0
+				ring_off += r[3]
+				misses[r[4]] += 1
 		if i % 16 == 0:
 			await get_tree().physics_frame
 	costs.sort()
@@ -131,9 +148,13 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	out["shots"] = shots
 	out["landed"] = landed
 	out["fidelity"] = float(landed) / float(maxi(shots, 1))
+	out["hidden"] = hidden
+	out["ring_off"] = ring_off
+	out["seen_fidelity"] = float(landed - hidden_landed) / float(maxi(shots - hidden, 1))
 	out["rewinds"] = game.shot_rewind_counts.duplicate()
-	print("HITREG_PROBE map=%s bots=%d setup_ms=%.0f tick_ms p50=%.2f p99=%.2f worst=%.1f at %.1fs over_period=%d shots=%d landed=%d fidelity=%.3f rewinds=%s" % [
-		id, bots, out["setup_ms"], out["p50"], out["p99"], worst, worst_at, out["over_tick"], shots, landed, out["fidelity"], out["rewinds"]])
+	print("HITREG_PROBE map=%s bots=%d setup_ms=%.0f tick_ms p50=%.2f p99=%.2f worst=%.1f at %.1fs over_period=%d shots=%d landed=%d fidelity=%.3f hidden=%d (%d landed) ring_off=%d seen_fidelity=%.3f misses short/other/passed=%d/%d/%d refused=%d rewinds=%s" % [
+		id, bots, out["setup_ms"], out["p50"], out["p99"], worst, worst_at, out["over_tick"], shots, landed, out["fidelity"],
+		hidden, hidden_landed, ring_off, out["seen_fidelity"], misses[1], misses[2], misses[3], refused[0], out["rewinds"]])
 	await _release(game)
 	return out
 
@@ -177,7 +198,35 @@ func _shot_probe(game: FcGame, human: FcPlayer, bots: int, history: Dictionary, 
 	var then: Vector3 = (h[h.size() - 1 - back] as Vector3).lerp(h[h.size() - 2 - back], lag - float(back))
 	if not _hits(game, human, target, now_at, 0.0):
 		return [0, 0]
-	return [1, 1 if _hits(game, human, target, then, lag) else 0]
+	var shot := _shoot(game, human, then, lag)
+	var landed := 1 if _damaged(shot, target) else 0
+	# Where the ring stood the target against where it was: off by more than a centimetre is the rewind's own miss.
+	var ring: Variant = game.unlag_position_at(target, float(game._tick) - lag)
+	var ring_off := 1 if ring == null or ((ring as Vector3) + Vector3.UP * FcBots.chest_height()).distance_to(then) > 0.01 else 0
+	return [1, landed, 1 if _hidden(game, human, then) else 0, ring_off, _miss_kind(shot, landed, then)]
+
+
+## Why a rewound shot missed: 0 it landed, 1 it stopped short of the target, 2 it hurt somebody else, 3 it passed where the target stood.
+static func _miss_kind(shot: GSShot, landed: int, then: Vector3) -> int:
+	if landed > 0:
+		return 0
+	if not shot.damages.is_empty():
+		return 2
+	for at in shot.impacts:
+		if shot.origin.distance_to(at) < shot.origin.distance_to(then) - 0.5:
+			return 1
+	return 3
+
+
+## Whether world geometry stands between [param human]'s muzzle and [param at]: a place the shooter could not have
+## seen then, as he stands still and the target has moved out from behind a wall since.
+func _hidden(game: FcGame, human: FcPlayer, at: Vector3) -> bool:
+	var trace: GSTrace = game.combat.trace
+	if trace == null:
+		return false
+	var origin := human.muzzle_position()
+	var reach := origin.distance_to(at) - 0.5
+	return reach > 0.0 and trace.ray(origin, (at - origin).normalized(), reach).ok()
 
 
 func _nearest(game: FcGame, human: FcPlayer, bots: int) -> int:
@@ -196,6 +245,18 @@ func _nearest(game: FcGame, human: FcPlayer, bots: int) -> int:
 
 ## Whether a shot from [param human] aimed at [param at], rewound [param lag] ticks, damages [param target].
 func _hits(game: FcGame, human: FcPlayer, target: int, at: Vector3, lag: float) -> bool:
+	return _damaged(_shoot(game, human, at, lag), target)
+
+
+static func _damaged(shot: GSShot, target: int) -> bool:
+	for d in shot.damages:
+		if d.victim == target:
+			return true
+	return false
+
+
+## A one-pellet shot from [param human] at [param at], resolved [param lag] ticks back.
+func _shoot(game: FcGame, human: FcPlayer, at: Vector3, lag: float) -> GSShot:
 	var shot := GSShot.make(&"hitreg_crowd", HUMAN, game._tick, 0)
 	shot.origin = human.muzzle_position()
 	shot.direction = (at - shot.origin).normalized()
@@ -206,10 +267,7 @@ func _hits(game: FcGame, human: FcPlayer, target: int, at: Vector3, lag: float) 
 	shot.damage_type = GSDamageType.new()
 	game._unlag_shooter = HUMAN
 	game._resolve_shot(shot, float(game._tick) - lag)
-	for d in shot.damages:
-		if d.victim == target:
-			return true
-	return false
+	return shot
 
 
 func _judge(id: StringName, small: Dictionary, big: Dictionary, crowd: int) -> void:
@@ -224,15 +282,9 @@ func _judge(id: StringName, small: Dictionary, big: Dictionary, crowd: int) -> v
 		_ck(big["fidelity"] >= floor_fid, "%s: rewound shots land with %d bots" % [id, crowd], "%d of %d" % [big["landed"], big["shots"]])
 	if max_drop > 0.0 and small["shots"] >= MIN_SHOTS:
 		_ck(big["fidelity"] >= small["fidelity"] - max_drop, "%s: %d bots do not register worse than %d" % [id, crowd, SMALL], "%.3f against %.3f" % [big["fidelity"], small["fidelity"]])
-	# The spikes are bot think (gs-bot route search and nav join on the main thread, see nightly fc-hitreg-latency-spikes-32bots):
-	# a WARN line until gs-bot slices them; FC_HITREG_STRICT=1 makes them fail.
-	var strict := OS.get_environment("FC_HITREG_STRICT") == "1"
-	if spike > 0.0 and not strict and big["worst"] > spike:
-		print("  WARN  %s: tick of %.1f ms at %.1f s with %d bots (limit %.0f; FC_HITREG_STRICT=1 fails)" % [id, big["worst"], big["worst_at"], crowd, spike])
-	elif spike > 0.0:
+	# Hard failures since they passed on every map (nightly fc-make-headless-1); FC_HITREG_SPIKE_MS / FC_HITREG_P99_TICKS of 0 turn them off.
+	if spike > 0.0:
 		_ck(big["worst"] <= spike, "%s: no tick over %.0f ms with %d bots" % [id, spike, crowd], "worst %.1f ms at %.1f s" % [big["worst"], big["worst_at"]])
-	if p99_ticks > 0.0 and not strict and big["p99"] > p99_ticks * big["period"]:
-		print("  WARN  %s: p99 tick %.2f ms over %.1f tick lengths with %d bots" % [id, big["p99"], p99_ticks, crowd])
-	elif p99_ticks > 0.0:
+	if p99_ticks > 0.0:
 		_ck(big["p99"] <= p99_ticks * big["period"], "%s: p99 tick within %.1f tick lengths with %d bots" % [id, p99_ticks, crowd], "%.2f ms against %.2f" % [big["p99"], p99_ticks * big["period"]])
 	_ck(int(big["rewinds"].get(&"unrecorded", 0)) <= int(0.05 * float(maxi(big["shots"], 1)) * 2.0 + 2.0), "%s: the rewind finds the ring entries" % id, str(big["rewinds"]))

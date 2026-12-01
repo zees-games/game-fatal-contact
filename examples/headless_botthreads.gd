@@ -125,9 +125,23 @@ func _imported_map() -> void:
 				break
 		print("imported: threads 1 vs off first differing window %d" % first_one_diff)
 		print("imported: off vs off-again first differing window %d, off vs on %d (of %d)" % [first_off_diff, first_diff, off[0].size()])
+		if first_off_diff >= 0 or first_diff >= 0:
+			print("imported: off vs off-again %s" % _first_entry_diff(off[7], off_again[7]))
+			print("imported: off vs on %s" % _first_entry_diff(off[7], on[7]))
 		_check(off[0] == off_again[0], "two runs on one thread are identical on %s too" % IMPORTED_MAP)
 		_check(off[0] == on[0] and off[0].size() > 5, "bot_threads 4 plays the %s match thread 0 plays (%d, %d kills)" % [IMPORTED_MAP, off[1], on[1]])
 		_check(on[2] > 50 and off[2] == 0, "through the parallel path (%d ticks)" % on[2])
+
+
+## Where two runs' raw windows first differ: window, entry and both entries (a bot's command, then its position).
+static func _first_entry_diff(a: Array, b: Array) -> String:
+	for w in mini(a.size(), b.size()):
+		var x: PackedStringArray = a[w]
+		var y: PackedStringArray = b[w]
+		for e in mini(x.size(), y.size()):
+			if x[e] != y[e]:
+				return "window %d entry %d: %s / %s" % [w, e, x[e], y[e]]
+	return "none"
 
 
 ## The native switches off play the match they play on: bot_native_think's script contacts, commands and tricks;
@@ -432,6 +446,7 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 	if map_id != &"":
 		await _routes_warm(world)
 	var digests := PackedStringArray()
+	var raws: Array[PackedStringArray] = []
 	var window := PackedStringArray()
 	var tables := PackedInt64Array()
 	var firsts: Array = []
@@ -458,6 +473,7 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 		game.tick(commands)
 		if tick_index % 10 == 9:
 			digests.append(" ".join(window).md5_text())
+			raws.append(window.duplicate())
 			window.clear()
 		# Exactly one physics step every 8 ticks, never "a frame": a frame runs as many steps as the wall clock owes, so a loaded
 		# box stepped the dead bots' weapon drops a different number of times and the space's queries with them; off vs off and
@@ -470,7 +486,7 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 	game.queue_free()
 	await get_tree().process_frame
 	FcBotThreads.threads = 0
-	return [digests, kills[0], parallel, minds, tables, scores, firsts]
+	return [digests, kills[0], parallel, minds, tables, scores, firsts, raws]
 
 
 ## Think and body tiers on (every bot coasts when nobody sees it), played on the current addons' calls, then on the
