@@ -13,7 +13,8 @@ static var native_r_tag: bool = true
 static var native_r_anim: bool = true
 static var native_r_gate: bool = true
 ## `cl_native_r_pose`: every remote body mesh's turn (`_pose_body`'s basis and its skip test) in one gs-sim call.
-static var native_r_pose: bool = true
+## Off by default: at 127 bots it saved 0.05 ms of math but the native basis writes cost as much as the script's.
+static var native_r_pose: bool = false
 ## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
 ## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
 static var render_parity: bool = false
