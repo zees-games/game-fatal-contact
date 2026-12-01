@@ -19,6 +19,9 @@ static var planned := 0
 ## GSBotScheduleColumns, native in gs-sim's [code]bot_schedule[/code]) rather than bot by bot with [method FcBots.coasts_now]
 ## (cvar [code]bot_schedule_columns[/code]; the same commands either way).
 static var columns := true
+## gs-bot's API level with GSBotScheduleColumns.
+const COLS_LEVEL := 57
+const _COLS_PATH := "res://addons/gs_bot/core/gs_bot_schedule_columns.gd"
 ## Ticks [method begin_all] gated from the columns since start (the suites read it to know the columns ran).
 static var gated := 0
 
@@ -41,7 +44,10 @@ static var _setup_ids := PackedInt32Array()
 static var _setup_flags := PackedByteArray()
 ## The schedule columns, one row per bot of [member _cols_minds] (see [method pack_row]); the tick they were last
 ## gated at, so a tick that skipped them (or other bots) repacks them from the minds.
-static var _cols := GSBotScheduleColumns.new()
+## Loaded by path once gs-bot is at [constant COLS_LEVEL]: an older shell's gs-bot has no GSBotScheduleColumns and
+## coasts bot by bot (the class name would not parse there).
+static var _cols: Variant = null
+static var _cols_known := -1
 static var _cols_minds: Array[FcBots.Mind] = []
 static var _cols_tick := -1
 ## The coasting bots' views from the gate, two per bot of [member _coasting]; no views for a recoil-only step.
@@ -76,7 +82,7 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	_recoil.clear()
 	_setting.clear()
 	var batch_setup := FcBotContacts.setup and world._native_contacts.sim() != null
-	if columns:
+	if columns_on():
 		_begin_columns(coast, game, world, batch_setup, players, minds, tick, tick_rate, out, pending)
 		return
 	_cols_tick = -1
@@ -138,11 +144,21 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	FcFrameProbe.lap(&"bt_coast", t_coast)
 
 
+
+## Whether [method begin_all] gates from the schedule columns: cvar [member columns] and a gs-bot that has them.
+static func columns_on() -> bool:
+	if _cols_known < 0:
+		_cols_known = 1 if GSAddonApi.build_level("gs_bot") >= COLS_LEVEL and ResourceLoader.exists(_COLS_PATH) else 0
+		if _cols_known == 1:
+			_cols = (load(_COLS_PATH) as GDScript).new()
+	return columns and _cols_known == 1
+
+
 ## Row [param i] of the schedule columns from [param mind]: what [method FcBots._coasts] reads but the tick and the woken set.
 static func pack_row(i: int, mind: FcBots.Mind) -> void:
 	var ticks := mind.every if mind.coasting and mind.last_move != null and mind.brain != null and mind.ride == null \
 			and mind.throw_stage == 0 else 0
-	_cols.set_row(i, ticks, mind.last_think_tick, mind.view_from, mind.view_to)
+	_cols.set_row(i, ticks, mind.last_think_tick, mind.view_from, mind.view_to)  # perf-lint: allow dynamic_call level-gated by path so an older gs-bot parses
 
 
 ## After [method FcBots.think_finish] of the bot at [param i] at [param tick] (FcBotThreads): its new schedule into the
@@ -158,9 +174,8 @@ static func thought(i: int, mind: FcBots.Mind, tick: int) -> void:
 static func _begin_columns(coast: Object, game: Object, world: FcBots.World, batch_setup: bool, players: Array[FcPlayer],
 		minds: Array[FcBots.Mind], tick: int, tick_rate: float, out: Array[Array], pending: Array[int]) -> void:
 	var t_gate := FcFrameProbe.lap_start()
-	var cols := _cols
 	if tick != _cols_tick + 1 or minds != _cols_minds:
-		cols.reset(minds.size())
+		_cols.reset(minds.size())  # perf-lint: allow dynamic_call level-gated by path so an older gs-bot parses; on a repack
 		for i in minds.size():
 			pack_row(i, minds[i])
 		_cols_minds.assign(minds)
@@ -171,7 +186,7 @@ static func _begin_columns(coast: Object, game: Object, world: FcBots.World, bat
 	views.clear()
 	var got := _no_views_answer
 	if FcBots.coasting_on():
-		got = cols.gate(tick)
+		got = _cols.gate(tick)  # perf-lint: allow dynamic_call level-gated by path so an older gs-bot parses; once a tick
 		gated += 1
 	var next := 0
 	var row := int(got[0]) if got.size() > 0 else -1
