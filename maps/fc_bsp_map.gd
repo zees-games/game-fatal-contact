@@ -136,13 +136,17 @@ static func _draw_plan(drawn: Node3D, id: String, got: GSResult) -> Dictionary:
 		drawn.remove_child(child)
 		child.free()
 	var surfaces := FcPaths.rebase("res://assets/surfaces")
-	return {"script": load(DRAWN_WORLD), "mesh": got.value, "options": {
+	var options := {
 		"props": true,
 		"mark": func(label: String) -> void: FcLoadTimeline.mark(label),
 		# A local `<map>_orig` pack only (gs-map 24); every shipped and delivered map keeps the free textures.
 		"original_textures": FcLocalMaps.is_original(StringName(id)),
 		"surfaces_root": surfaces if DirAccess.dir_exists_absolute(surfaces) else GSMapSurfaces.DEFAULT_ROOT,
-	}}
+	}
+	# A local map's PBR sets are not shipped: the prototype grid in the face's colour (the old look), not photo stand-ins.
+	if FcLocalMaps.is_local(StringName(id)) and not FcLocalMaps.is_original(StringName(id)):
+		options["stand_in_texture"] = prototype_grid()
+	return {"script": load(DRAWN_WORLD), "mesh": got.value, "options": options}
 
 
 ## Replaces the solid hulls of the world's breakable glass with [GSMapGlass] panes, so a window can be shot out and seen

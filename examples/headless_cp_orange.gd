@@ -32,6 +32,8 @@ func _run() -> void:
 	print("arena — cp-orange-x3: team spawns, modes, flags, routes")
 
 	print("-- every texture cp-orange-x3's PBR sets stand in as has a kind in the game's surfaces (no flat grey)")
+	var grid: Texture2D = FcBspMap.prototype_grid()
+	_check(grid != null and grid == FcBspMap.prototype_grid(), "the prototype grid a local map's missing sets stand in as is built once")
 	var surfaces := GSMapSurfaces.new("res://assets/surfaces")
 	for set_name in ["pbr_Snow007C", "pbr_Concrete030", "pbr_whitewashed_brick", "pbr_brick_wall_02", "pbr_weathered_planks",
 			"pbr_WoodSiding003", "pbr_plaster_brick_pattern", "pbr_concrete_wall_008", "pbr_brushed_concrete"]:

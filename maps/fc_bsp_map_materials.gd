@@ -30,6 +30,15 @@ const PROTOTYPE_AMBIENT := 0.32
 static var _grid: Texture2D = null
 
 
+## The prototype grid ([method FcMap.dev_texture]), also what a local map's missing PBR sets stand in as.
+static func prototype_grid() -> Texture2D:
+	if _grid == null:
+		_grid = load(FcPaths.rebase("res://maps/fc_map.gd")).dev_texture(
+			128, 32, Color(0.80, 0.80, 0.80), Color(0.52, 0.52, 0.52)
+		)
+	return _grid
+
+
 ## Whether a material name is water: its file name says `water` and it is not a
 ## waterfall. game-airdrift's AirdriftBspMap.is_water_material; keep the two in step.
 static func is_water_material(material: String) -> bool:
@@ -97,11 +106,6 @@ static func _material_for(s: Dictionary, dir: String, lightmap: Texture2D) -> Sh
 
 	# No texture the map carried: it lived in the source game's own archives, which on a surf map is most of the map. The grid, painted the colour the map's compiler measured
 	# for that texture (`colour`), so the map keeps its palette and the grid keeps the scale — a flat fill at surf speed says nothing about how fast it is going past.
-	if _grid == null:
-		_grid = load(FcPaths.rebase("res://maps/fc_map.gd")).dev_texture(
-			128, 32, Color(0.80, 0.80, 0.80), Color(0.52, 0.52, 0.52)
-		)
-
 	var tint: Color = ROLE_COLOURS.get(str(s.get("role", "FLOOR")), ROLE_COLOURS["FLOOR"])
 	var colour: Variant = s.get("colour", null)
 
@@ -114,7 +118,7 @@ static func _material_for(s: Dictionary, dir: String, lightmap: Texture2D) -> Sh
 		if measured.get_luminance() > 0.01 or str(s.get("material", "")).to_lower().contains("black"):
 			tint = measured
 
-	mat.set_shader_parameter("albedo_tex", _grid)
+	mat.set_shader_parameter("albedo_tex", prototype_grid())
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("uv_scale", 1.0 / GRID_SQUARES_PER_TILE)
 	mat.set_shader_parameter("ambient", PROTOTYPE_AMBIENT)
