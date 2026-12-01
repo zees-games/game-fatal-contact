@@ -4,19 +4,22 @@ extends "real_match_legacy.gd"
 ## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture. It reuses tools/real_match.gd's boot, map entry,
 ## views and saving, so only what differs lives here:
 ##   f_NNN  first person, the window itself with its HUD, the player wearing that body (arms, rifle in hand)
-##   t_NNN  a camera orbiting a bot that wears the body, 3 m out, full body, a new angle every frame (front, sides, back; in the map's own light)
+##   t_NNN  a camera orbiting a bot that wears the body, 2.4 m out, full body, a new angle every frame (front, sides, back; in the map's own light)
 ##   o_NNN  the opponent's view: the same bot from 6 to 8 m at eye height, the way another player meets it
 ## Each clip prints one AVATARMATCH line: the body the HUD side expects against the one drawn, its texturing (no flat-colour materials), its height
 ## and whether it stands upright; ok false fails the run.
 ##   godot --path . --script tools/real_match_avatars.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --bodies fc_swat,fc_military
 
 const DEFAULT_BODIES := "fc_swat,fc_military"
-## A standing operator: tall enough to be a person, not a giant or a toddler (metres, drawn mesh bounds).
+## A standing operator, as a share of the game's own player height (FcPlayerTunables.stand_height_m(): 72 map units at 0.01905 m is
+## 1.37 m, not the 1.8 m of classes.json, which is the body's nominal height before the game fits it to its world); drawn mesh bounds.
 ## Every FULL_EVERY-th frame of a clip is also kept as a full-resolution PNG.
 const FULL_EVERY := 4
-const HEIGHT_RANGE := Vector2(1.45, 2.1)
-const ORBIT_RADIUS := 3.0
-const OPPONENT_DISTANCES: Array[float] = [6.0, 7.0, 8.0]
+const HEIGHT_RANGE := Vector2(0.9, 1.2)
+const ORBIT_RADIUS := 2.4
+## Close enough that the bot fills a third of the frame, so the judge can read the model.
+const CHECK_FRAME := 2
+const OPPONENT_DISTANCES: Array[float] = [3.2, 3.6, 4.0]
 
 var bodies: PackedStringArray = DEFAULT_BODIES.split(",")
 
@@ -101,8 +104,10 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_save(dir, "o", i, overview_view)
 		if i % FULL_EVERY == 0:
 			_save_full("%s/%s/%s_full" % [out_dir, item, body], i, {"fp": root, "tp": behind_view, "op": overview_view})
+		# Checked on a frame where the bot was just found alive: after the loop it may be dead and its body hidden.
+		if i == CHECK_FRAME:
+			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		await _seconds(FRAME_GAP)
-	_check_avatar(item, body, mode, me, bot, TeamBodies)
 
 
 ## Full-resolution PNGs of a few frames per clip, outside _frames (which the shot tool deletes after building the sheets), so gpu.sh pulls them
@@ -189,7 +194,7 @@ func _aim_orbit(bot: Node, i: int) -> void:
 	behind_camera.look_at(chest)
 
 
-## The opponent view: in front of the bot (swinging ±45 degrees), eye height, 6 to 8 m away.
+## The opponent view: in front of the bot (swinging ±45 degrees), eye height, 3 to 4 m away.
 func _aim_opponent(bot: Node, i: int) -> void:
 	var feet: Vector3 = (bot as Node3D).global_position
 	var chest := feet + Vector3(0.0, 1.1, 0.0)
@@ -219,6 +224,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 	var box := AABB()
 	var first := true
 	var upright := -2.0
+	var diag := ""
 	if bot != null and is_instance_valid(bot) and bot.body_mesh != null:
 		for node: Node in bot.body_mesh.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
@@ -233,15 +239,19 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 			first = false
 		var fig: Node3D = bot.get(&"figure")
 		upright = fig.global_transform.basis.y.y if fig != null else -2.0
+		if fig != null:
+			var mdl: Variant = fig.get(&"_model")
+			diag = "fig_height=%s model_scale=%s fig_scale=%s crouch=%s" % [fig.get(&"height"), (mdl.global_transform.basis.get_scale() if mdl != null else "none"), fig.global_transform.basis.get_scale(), bot.get(&"crouched")]
 	var height := box.size.y
 	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
+	var stand: float = preload("../game/fc_player_tunables.gd").call(&"stand_height_m")
 	var ok := worn.begins_with(body) and worn == expect and mine.begins_with(body) and meshes > 0 and flat == 0 \
-		and height >= HEIGHT_RANGE.x and height <= HEIGHT_RANGE.y and upright > 0.9 and feet_off < 0.35 and hud_weapon != ""
+		and height >= HEIGHT_RANGE.x * stand and height <= HEIGHT_RANGE.y * stand and upright > 0.9 and feet_off < 0.35 and hud_weapon != ""
 	if not ok:
 		errors += 1
 	print("AVATARMATCH " + JSON.stringify({"item": item, "asset": "fc-player-classes/" + body, "mode": mode, "team": team_name, "team_colour": colour,
 		"worn": worn, "expected": expect, "player_worn": mine, "meshes": meshes, "flat_materials": flat, "height_m": snappedf(height, 0.01),
-		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "hud_weapon": hud_weapon, "ok": ok}))
+		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "diag": diag, "hud_weapon": hud_weapon, "ok": ok}))
 
 
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).

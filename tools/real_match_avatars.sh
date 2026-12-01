@@ -32,7 +32,7 @@ grep '^AVATARMATCH .*"ok":false' "$log" 2> /dev/null | cut -c1-400
 ((${bad:-0} == 0 && ${total:-0} > 0)) || rc=1
 ((judge)) || exit "$rc"
 subject_for() {
-  echo "the real FC client with bots wearing the $2 team body ($1): first person with the player in that body (arms, rifle, HUD as shipped), an orbit of full-body views of a bot 3 m away in the map's own light, and the opponent's view at 6 to 8 m. Judge the body: textured skin/uniform/gear (no flat colour, navy or untextured parts), proportion and scale for a person about 1.8 m, upright on its feet with no sinking or floating, a natural pose without stretched or twisted limbs, no missing parts (head, hands, boots), the first-person arms matching the body's sleeves and gloves, and that the side's colour reads as a tint, not a flat repaint"
+  echo "the real FC client with bots wearing the $2 team body ($1): first person with the player in that body (arms, rifle, HUD as shipped), an orbit of full-body views of a bot about 2.4 m away in the map's own light, and the opponent's view at 3 to 4 m. Judge the body: textured skin/uniform/gear (no flat colour, navy or untextured parts), proportion and scale for a person as tall as this game's players (72 map units at 0.01905 m, 1.37 m, a human against a 2.1 m door; that is the game's world scale, not an error), upright on its feet with no sinking or floating, a natural pose without stretched or twisted limbs, no missing parts (head, hands, boots), the first-person arms matching the body's sleeves and gloves, and that the side's colour reads as a tint, not a flat repaint"
 }
 for dir in "$out"/*/; do
   item=$(basename "$dir")

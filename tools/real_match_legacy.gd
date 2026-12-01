@@ -162,7 +162,7 @@ func _default_maps() -> PackedStringArray:
 
 ## Changes the running client to [param map_id] under [param mode] and waits for a live match with the player alive.
 func _enter(map_id: String, mode: String) -> bool:
-	var changed: GSResult = await client.change_from_menu(StringName("map:" + map_id), StringName(mode))
+	var changed: GSResult = await client.change_from_menu(StringName("map:" + map_id), StringName("mode:" + mode))  # "mode:" is how the menu names a mode; a bare id fell back to the map's default (free for all)
 	if not changed.ok:
 		printerr("real_match: change to %s failed: %s" % [map_id, str(changed.error)])
 		return false
