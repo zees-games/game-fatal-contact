@@ -35,8 +35,19 @@ static func make(accept: Callable) -> Node:
 	return intake
 
 
-## The process's arguments, the engine's and the user's.
+## The process's arguments, the engine's and the user's, minus the user options' values: `-- --out screenshots/x` is a tool's
+## option, and its value being a folder that exists makes it no dropped map (a drop on the executable is an engine argument;
+## `--map-path` stays the one user option that names a path).
 static func cmdline() -> PackedStringArray:
 	var all := OS.get_cmdline_args()
-	all.append_array(OS.get_cmdline_user_args())
+	var user := OS.get_cmdline_user_args()
+	var i := 0
+	while i < user.size():
+		var arg := user[i]
+		i += 1
+		if arg.begins_with("--") and not arg.begins_with("--map-path"):
+			if not arg.contains("=") and i < user.size() and not user[i].begins_with("-"):
+				i += 1
+			continue
+		all.append(arg)
 	return all
