@@ -187,7 +187,7 @@ func _add_hull_and_pvs_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcBotPvs.native = new_value.to_float() >= 0.5)
 	add_cvar("fc_spawn_native", "1" if FcSpawnPick.native else "0",
-		"1: a free-for-all (scatter) spawn draws its weights in gs-sim where its library has GSSimSpawnPick and asks every enemy's sight of a site in one trace call (the same picks as gs-spawn); 0: gs-spawn's own pick",
+		"1: the spawn occupancy count runs in gs-sim where its library has GSSimSpawnPick; 0: the script (the scatter pick is gs-spawn's either way)",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcSpawnPick.native = new_value.to_float() >= 0.5)

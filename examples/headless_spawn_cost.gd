@@ -135,55 +135,11 @@ func _batched_sight_parity(game: FcGame, id: StringName) -> void:
 	_check(pairs > 0 and differ == 0, "%s: batched spawn sight matches the pair-by-pair trace" % id, "%d of %d differ" % [differ, pairs])
 
 
-## `fc_spawn_native`'s pick against gs-spawn's `pick_scatter` on a seeded set: the same site from the same rng, and the rng
-## left in the same state. The script weights always; gs-sim's kernel (and its occupancy) when the library has it.
-## Returns how many checks it made.
+## gs-sim's occupancy count against the script's, on a seeded set. Returns how many checks it made.
 func _pick_parity() -> int:
-	var arms: Array[bool] = [false]
-	if FcSpawnPick.has_kernel():
-		arms.append(true)
-	else:
-		print("PICK: no GSSimSpawnPick in this gs-sim; the kernel arm and occupancy wait for a release")
-	var can_see := func(a: Vector3, b: Vector3) -> bool: return posmod(int(floor(a.x * 0.37 + b.z * 0.53 + a.z * 0.11)), 3) == 0
-	var seen_any := func(at: Vector3, enemies: Array) -> bool: return GSSpawnScoring.seen_by_any(at, enemies, can_see)
-	for kernel in arms:
-		var gen := RandomNumberGenerator.new()
-		gen.seed = 20261126
-		var trials := 400
-		var differ := 0
-		var nulls := 0
-		for t in trials:
-			var rules := GSSpawnRules.new()
-			rules.scatter_min_gap = [0.0, 2.0, 6.0][gen.randi() % 3]
-			rules.scatter_radius = [0.0, 25.0, 60.0][gen.randi() % 3]
-			rules.scatter_enemy_radius = [0.0, 15.0, 40.0][gen.randi() % 3]
-			rules.scatter_seen_factor = [0.05, 0.5, 1.0][gen.randi() % 3]
-			var pool: Array[GSSpawnSite] = []
-			for i in 1 + gen.randi() % 24:
-				var site := GSSpawnSite.new()
-				site.position = Vector3(gen.randf_range(-60, 60), gen.randf_range(0, 8), gen.randf_range(-60, 60))
-				site.weight = [-1.0, 0.0, 0.5, 1.0, 2.0, 1.0][gen.randi() % 6]
-				pool.append(site)
-			var enemies: Array = []
-			for i in gen.randi() % 9:
-				enemies.append(Vector3(gen.randf_range(-60, 60), gen.randf_range(0, 8), gen.randf_range(-60, 60)))
-			var recent: Array[Vector3] = []
-			for i in gen.randi() % 13:
-				recent.append(Vector3(gen.randf_range(-60, 60), 0, gen.randf_range(-60, 60)))
-			var context := {"enemies": enemies, "can_see": can_see}
-			var a := RandomNumberGenerator.new()
-			var b := RandomNumberGenerator.new()
-			a.seed = gen.randi()
-			b.seed = a.seed
-			var want := GSSpawnScoring.pick_scatter(rules, recent, pool, context, a)
-			var got := FcSpawnPick.pick(rules, recent, pool, context, b, seen_any, kernel)
-			nulls += 1 if want == null else 0
-			differ += 1 if want != got or a.state != b.state else 0
-		var arm := "gs-sim kernel" if kernel else "script weights"
-		print("PICK %s: %d trials, %d differ, %d with no weight" % [arm, trials, differ, nulls])
-		_check(differ == 0, "fc_spawn_native's pick (%s) matches gs-spawn's scatter" % arm, "%d of %d differ" % [differ, trials])
 	if not FcSpawnPick.has_kernel():
-		return 1
+		print("PICK: no GSSimSpawnPick in this gs-sim; occupancy waits for a release")
+		return 0
 	var og := RandomNumberGenerator.new()
 	og.seed = 7
 	var sites := PackedVector3Array()
@@ -200,7 +156,7 @@ func _pick_parity() -> int:
 			n += 1 if sites[i].distance_to(p) <= 3.0 else 0
 		odiffer += 1 if n != counts[i] else 0
 	_check(odiffer == 0, "gs-sim's occupancy matches the script's count", "%d of %d differ" % [odiffer, sites.size()])
-	return 3
+	return 1
 
 
 ## The class base is two numbers, not a duplicated tunables object: scales land on the pre-class

@@ -1,20 +1,25 @@
 extends GSSpawnDirector
-## gs-spawn's director with Fatal Contact's scatter pick ([code]fc_spawn_pick.gd[/code]): the same sites from the same rng,
-## the weights in gs-sim and the sight check batched. Every other strategy, and `fc_spawn_native` 0, is gs-spawn's own.
-## gs-spawn has no hook for a strategy's pick, so this overrides its internal `_pick_by_strategy` (nightly: a `scatter_fn` hook).
+## gs-spawn's director with Fatal Contact's batched sight. The scatter pick (`GSSpawnScoring.pick_scatter`) is gs-spawn's and asks
+## `can_see` enemy by enemy; here the first question about a site first asks [member seen_any_fn] for all of them, which on a flat
+## trace is one native call and fills the stack's per-tick memo, so the pair-by-pair answers that follow are lookups.
 
-const FcSpawnPick := preload("fc_spawn_pick.gd")
-
-## `(at: Vector3, enemies: Array) -> bool`: whether any enemy sees a site, all of them asked at once.
+## `(at: Vector3, enemies: Array) -> bool`: whether any enemy sees a site, all of them asked at once (and remembered).
 var seen_any_fn: Callable
 
 
 func _pick_by_strategy(pool: Array[GSSpawnSite], context: Dictionary, rng: RandomNumberGenerator) -> GSSpawnSite:
-	var names := rules.strategies()
-	if not FcSpawnPick.native or not seen_any_fn.is_valid() or names.is_empty() or names[0] != "scatter":
-		return super(pool, context, rng)
-	var picked := FcSpawnPick.pick(rules, _recent, pool, context, rng, seen_any_fn)
-	if picked != null:
-		return picked
-	# No site with weight: gs-spawn's scatter returns null too, before drawing anything, so the same rng runs the rest of the list.
+	var base: Variant = context.get("can_see", null)
+
+	if seen_any_fn.is_valid() and base is Callable and (base as Callable).is_valid():
+		var enemies: Array = context.get("enemies", [])
+		var primed := [Vector3.INF]
+		var plain: Callable = base
+		var batch := seen_any_fn
+		context["can_see"] = func(from: Vector3, to: Vector3) -> bool:
+			if primed[0] != to:
+				primed[0] = to
+				batch.call(to, enemies)
+
+			return bool(plain.call(from, to))
+
 	return super(pool, context, rng)

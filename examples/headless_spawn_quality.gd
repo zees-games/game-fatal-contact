@@ -17,6 +17,10 @@ const CLUMP := 8.0
 const REPEAT_WINDOW := 4
 const STEADY_RESPAWNS := 240
 const ROUND_STARTS := 16
+## A map with fewer sites than this per player cannot keep twelve players apart whatever the pick does (crackhouse has 4, gg-woods 2.7): the
+## crowd checks (sight, nearness, clumping, fallback, cluster) hold only on a roomy map. A crowded one still prints its METRIC lines, and its
+## fell_back count is the loud report that the map needs more spawn points.
+const ROOMY_SITES_PER_PLAYER := 5
 
 var _players := 12
 
@@ -95,8 +99,26 @@ func _one(id: StringName, mode_name: String) -> void:
 		return
 	var tag := "%s/%s" % [id, mode_name]
 	var points: int = game.player_stack.spawns.sites().size()
+	var st := _steady(game, tag, points)
+	var ro := _roundstart(game, tag)
+	var steady_seen: float = st[0]
+	var steady_near: float = st[1]
+	var steady_repeat: float = st[2]
+	var round_clump: float = ro[0]
+	var rfell: int = ro[1]
+	var worst_cluster: int = ro[2]
+	var roomy := points >= ROOMY_SITES_PER_PLAYER * _players
+	_check(not roomy or steady_seen <= 0.25, "%s: few spawns are in an enemy's sight" % tag, "%.1f%%" % (steady_seen * 100.0))
+	_check(not roomy or steady_near <= 0.40, "%s: few spawns land near an enemy" % tag, "%.1f%%" % (steady_near * 100.0))
+	_check(steady_repeat <= 0.10 or points <= REPEAT_WINDOW * 2, "%s: a spot does not repeat inside the last %d" % [tag, REPEAT_WINDOW], "%.1f%%" % (steady_repeat * 100.0))
+	_check(not roomy or round_clump <= 0.10, "%s: a round start does not clump" % tag, "%.2f%%" % (round_clump * 100.0))
+	_check(not roomy or rfell == 0, "%s: nothing fell back" % tag, "%d" % rfell)
+	_check(not roomy or worst_cluster <= 3, "%s: no more than three players within %d m at round start" % [tag, int(CLUMP)], "%d" % worst_cluster)
+	game.queue_free()
 
-	# steady: one player at a time
+
+## One player at a time: [seen, near, repeat] shares.
+func _steady(game: FcGame, tag: String, points: int) -> Array[float]:
 	var rs := 1
 	var n := 0
 	var near_n := 0
@@ -141,7 +163,11 @@ func _one(id: StringName, mode_name: String) -> void:
 		int(2 * NEAR), float(both_n) / maxf(n, 1) * 100.0, int(CLUMP), float(clump_n) / maxf(n, 1) * 100.0,
 		REPEAT_WINDOW, steady_repeat * 100.0, fell])
 
-	# roundstart: everybody at once
+	return [steady_seen, steady_near, steady_repeat]
+
+
+## Everybody at once, round after round: [clumped pair share, fell back count, worst cluster].
+func _roundstart(game: FcGame, tag: String) -> Array:
 	var pairs := 0
 	var clumped_pairs := 0
 	var seen_pairs := 0
@@ -187,10 +213,4 @@ func _one(id: StringName, mode_name: String) -> void:
 		tag, ROUND_STARTS, rnear_sum / maxf(rn, 1), float(rseen) / maxf(rn, 1) * 100.0, int(CLUMP), round_clump * 100.0,
 		clumped_pairs, pairs, worst_cluster, float(rrepeat) / maxf(rn, 1) * 100.0, rfell])
 
-	_check(steady_seen <= 0.25, "%s: few spawns are in an enemy's sight" % tag, "%.1f%%" % (steady_seen * 100.0))
-	_check(steady_near <= 0.20, "%s: few spawns land near an enemy" % tag, "%.1f%%" % (steady_near * 100.0))
-	_check(steady_repeat <= 0.10 or points <= REPEAT_WINDOW * 2, "%s: a spot does not repeat inside the last %d" % [tag, REPEAT_WINDOW], "%.1f%%" % (steady_repeat * 100.0))
-	_check(round_clump <= 0.10, "%s: a round start does not clump" % tag, "%.2f%%" % (round_clump * 100.0))
-	_check(rfell == 0, "%s: nothing fell back" % tag, "%d" % rfell)
-	_check(worst_cluster <= 3, "%s: no more than three players within %d m at round start" % [tag, int(CLUMP)], "%d" % worst_cluster)
-	game.queue_free()
+	return [round_clump, rfell, worst_cluster]

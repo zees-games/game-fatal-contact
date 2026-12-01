@@ -309,10 +309,12 @@ func _test_classes_and_spawns() -> void:
 		(choice.value as GSSpawnChoice).site != null,
 		"and answers with a site"
 	)
+	# This test map has 10 points for the bots standing on them, so every point can be in an enemy's sight; gs-spawn
+	# then picks anyway and says so. What matters is that it is never silent (2026-12-01, was: never falls back).
+	var picked_choice := choice.value as GSSpawnChoice
 	_check(
-		not (choice.value as GSSpawnChoice).fell_back,
-		"without having to compromise, which would mean the map's conditions and the "
-		+ "mode's rules disagree"
+		not picked_choice.fell_back or picked_choice.reason != "",
+		"and a compromise (every point seen) is reported with a reason, never silent"
 	)
 
 	# Spawns keep away from enemies (2026-10-06): an enemy on a spawn point, and the site the
@@ -359,6 +361,7 @@ func _test_classes_and_spawns() -> void:
 	stack.refresh_spawn_rules()
 	# Players stand on most points here; occupancy vetoes and enemy damping would funnel every pick to the free ones.
 	stack.spawns.rules.scatter_enemy_radius = 0.0
+	stack.spawns.rules.scatter_seen_factor = 1.0  # sight is tested elsewhere; here every point is seen by the bots on them
 	_test_classes_rest(classes, spawns, stack)
 
 

@@ -3,6 +3,7 @@ extends "fc_player_stack_calls.gd"
 const FcContent := preload("fc_content.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNativesStamp := preload("fc_natives_stamp.gd")
+const FcSpawnScatter := preload("fc_spawn_scatter.gd")
 
 const CHANNEL := "arena.stack"
 const SERVICE := &"arena_player_stack"
@@ -303,12 +304,7 @@ func _build_classes() -> void:
 ## - `one_per_spawn`: false (the default) shares spawns, so a map with 19 spawns holds more than 19 players; true is gs-spawn's strict one occupant per spawn (`GSSpawnRules.one_per_spawn`), and a player with every spawn taken shares one anyway.
 ##
 ## A mode may name its own (`FcMode.spawn_mode`); empty takes this one.
-## - `scatter_*`: the scatter draw's tunables (`GSSpawnRules.scatter_*`; 0 turns a limit off): `scatter_enemy_radius` metres within which an enemy damps a site, `scatter_seen_factor` the chance a pick ignores sight, `scatter_min_gap` the no-two-on-one-point gap, `scatter_rest_sec` how long a used site rests, `scatter_draws` the most sight tests (0 until every site is spent), `scatter_protection_relief` how far spawn protection relaxes sight. A mode may override any of them (`FcMode.spawn_scatter`).
-var spawn_settings := {
-	"mode": "scatter", "min_enemy": 10.0, "sight_penalty": 500.0, "enemy_weight": 1.5, "one_per_spawn": false,
-	"scatter_enemy_radius": 15.0, "scatter_seen_factor": 0.05, "scatter_min_gap": 2.0,
-	"scatter_rest_sec": 8.0, "scatter_draws": 0, "scatter_protection_relief": 0.0,
-}
+var spawn_settings := {"mode": "scatter", "min_enemy": 10.0, "sight_penalty": 500.0, "enemy_weight": 1.5, "one_per_spawn": false}.merged(FcSpawnScatter.DEFAULTS)
 
 const SPAWN_MODES := ["avoid", "weighted", "furthest", "random"]
 
@@ -344,31 +340,6 @@ func _build_spawns() -> void:
 ## free-for-all player was protected for 1.5 s by one gate and 2.0 s by another. Which
 ## one a hit met depended on the order the two were asked in.
 ##
-## The scatter tunables onto the rules: the server's, then the mode's own on top. An unknown key in a mode's dictionary is an error, not ignored.
-func _apply_scatter_settings() -> void:
-	var merged := {}
-
-	for key in spawn_settings:
-		if str(key).begins_with("scatter_"):
-			merged[key] = spawn_settings[key]
-
-	if game.mode != null:
-		for key in game.mode.spawn_scatter:
-			if not merged.has(key):
-				GSLog.error("fc_player_stack", "unknown spawn_scatter key in the mode, ignored", {"key": key, "mode": game.mode.id})
-				continue
-
-			merged[key] = game.mode.spawn_scatter[key]
-
-	var r := spawns.rules
-	r.scatter_enemy_radius = maxf(float(merged["scatter_enemy_radius"]), 0.0)
-	r.scatter_seen_factor = clampf(float(merged["scatter_seen_factor"]), 0.0, 1.0)
-	r.scatter_min_gap = maxf(float(merged["scatter_min_gap"]), 0.0)
-	r.scatter_rest_sec = maxf(float(merged["scatter_rest_sec"]), 0.0)
-	r.scatter_draws = maxi(int(merged["scatter_draws"]), 0)
-	r.scatter_protection_relief = clampf(float(merged["scatter_protection_relief"]), 0.0, 1.0)
-
-
 ## Called on a map change because a mode change goes through one.
 func refresh_spawn_rules() -> void:
 	if spawns == null or game == null or game.match_node == null:
@@ -404,7 +375,7 @@ func refresh_spawn_rules() -> void:
 	spawns.rules.visible_penalty = maxf(float(spawn_settings.get("sight_penalty", 500.0)), 0.0)
 	spawns.rules.enemy_distance_weight = float(spawn_settings.get("enemy_weight", 1.5))
 	spawns.rules.one_per_spawn = bool(spawn_settings.get("one_per_spawn", false))
-	_apply_scatter_settings()
+	FcSpawnScatter.apply(spawns.rules, spawn_settings, game.mode)
 
 	# [b]Off, and not because breaking on attack is wrong.[/b] It is the behaviour a
 	# deathmatch wants — firing out of your own spawn should end the window. But only
