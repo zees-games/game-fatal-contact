@@ -121,6 +121,12 @@ func _build() -> void:
 		for _k in range((names.size() - i) * 2):
 			records.note_kill(key, "p%d" % (i + 2), 0)
 		records.note_assist(key, 0, 0)
+	# Forty bots under the real session base, so the board shows its columns and "1 player, 39 bots".
+	for i in 39:
+		var bot_key := str(FcMenus.BOT_SESSION_BASE + i)
+		records.join(bot_key, "Bot %02d" % (i + 1))
+		for _k in range(i % 7):
+			records.note_kill(bot_key, "p1", 0)
 	_board = FcMenus.Board.new(_menu.scoreboard, records)
 	_board.follow("p1")
 

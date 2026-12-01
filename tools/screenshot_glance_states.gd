@@ -10,6 +10,8 @@ static func stage(host: Object, game: FcGame, late: Array) -> bool:
 	var args := OS.get_cmdline_user_args()
 	if args.has("--dead"):
 		host._local.make_dead()
+		# Zero health, as a real corpse has: the red hurt rim must stay clear of it.
+		host._local.health.health = 0.0
 	if args.has("--killcam"):
 		host._local.make_dead()
 		late.append([20, func() -> void: host._play_killview(game, 113)])
