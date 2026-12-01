@@ -21,6 +21,9 @@ const ROUND_STARTS := 16
 ## crowd checks (sight, nearness, clumping, fallback, cluster) hold only on a roomy map. A crowded one still prints its METRIC lines, and its
 ## fell_back count is the loud report that the map needs more spawn points.
 const ROOMY_SITES_PER_PLAYER := 5
+## A map topped up with generated sites gets the clump check only: a small arena still puts players near each other (aim-forts, gg-garage),
+## which the METRIC lines keep reporting.
+const TOPPED_CLUMP := 0.15
 
 var _players := 12
 
@@ -107,7 +110,13 @@ func _one(id: StringName, mode_name: String) -> void:
 	var round_clump: float = ro[0]
 	var rfell: int = ro[1]
 	var worst_cluster: int = ro[2]
-	var roomy := points >= ROOMY_SITES_PER_PLAYER * _players
+	var authored := 0
+	for site in game.player_stack.spawns.sites():
+		if site.source != GSSpawnFloorSampler.GENERATED:
+			authored += 1
+	var roomy := authored >= ROOMY_SITES_PER_PLAYER * _players
+	var topped := not roomy and points >= ROOMY_SITES_PER_PLAYER * _players
+	_check(not topped or round_clump <= TOPPED_CLUMP, "%s: generated sites keep a round start spread" % tag, "%.2f%%" % (round_clump * 100.0))
 	_check(not roomy or steady_seen <= 0.25, "%s: few spawns are in an enemy's sight" % tag, "%.1f%%" % (steady_seen * 100.0))
 	_check(not roomy or steady_near <= 0.40, "%s: few spawns land near an enemy" % tag, "%.1f%%" % (steady_near * 100.0))
 	_check(steady_repeat <= 0.10 or points <= REPEAT_WINDOW * 2, "%s: a spot does not repeat inside the last %d" % [tag, REPEAT_WINDOW], "%.1f%%" % (steady_repeat * 100.0))

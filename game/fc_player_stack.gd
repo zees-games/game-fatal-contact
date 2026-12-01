@@ -4,6 +4,7 @@ const FcContent := preload("fc_content.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNativesStamp := preload("fc_natives_stamp.gd")
 const FcSpawnScatter := preload("fc_spawn_scatter.gd")
+const FcSpawnGenerate := preload("fc_spawn_generate.gd")
 
 const CHANNEL := "arena.stack"
 const SERVICE := &"arena_player_stack"
@@ -304,7 +305,7 @@ func _build_classes() -> void:
 ## - `one_per_spawn`: false (the default) shares spawns, so a map with 19 spawns holds more than 19 players; true is gs-spawn's strict one occupant per spawn (`GSSpawnRules.one_per_spawn`), and a player with every spawn taken shares one anyway.
 ##
 ## A mode may name its own (`FcMode.spawn_mode`); empty takes this one.
-var spawn_settings := {"mode": "scatter", "min_enemy": 10.0, "sight_penalty": 500.0, "enemy_weight": 1.5, "one_per_spawn": false}.merged(FcSpawnScatter.DEFAULTS)
+var spawn_settings := {"mode": "scatter", "min_enemy": 10.0, "sight_penalty": 500.0, "enemy_weight": 1.5, "one_per_spawn": false}.merged(FcSpawnScatter.DEFAULTS).merged(FcSpawnGenerate.DEFAULTS)
 
 const SPAWN_MODES := ["avoid", "weighted", "furthest", "random"]
 
@@ -424,7 +425,10 @@ func refresh_spawns() -> void:
 
 	# A team mode spawns on the team's own spots only: a generated floor site belongs to no side, so it
 	# would put either team anywhere. (Free-for-all keeps them: a map with few spawns gets candidates.)
-	spawns.rules.generate = "off" if game.mode != null and game.mode.is_team_mode() else "when_few"
+	var topup := FcSpawnGenerate.target(spawn_settings)
+	spawns.rules.generate = "off" if game.mode != null and game.mode.is_team_mode() else ("top_up" if topup > 0 else "when_few")
+	spawns.rules.generate_count = topup if topup > 0 else 16
+	spawns.rules.generate_clearance = float(spawn_settings["site_clearance"])
 
 	if game.map != null:
 		spawns.ensure_generated(String(game.map.id))
@@ -441,19 +445,14 @@ var spawn_overrides: GSProfileSet = GSSpawnOverrides.make_set("arena")
 var weapon_spawn_overrides: GSProfileSet = GSWeaponSpawnOverrides.make_set("arena")
 
 
-## Floor candidates for a map that ships too few spawn points, found with the map's own trace.
-func _generate_sites(count: int, clearance: float, _map_id: String) -> Array[GSSpawnSite]:
-	var trace: GSTrace = game.combat.trace if game != null and game.combat != null else null
-	if trace == null or game.map == null:
-		return []
-	var ray := func(from: Vector3, to: Vector3) -> Dictionary:
-		var span := to - from
-		var length := span.length()
-		if length < 0.01:
-			return {}
-		var hit := trace.ray(from, span / length, length)
-		return {"position": hit.point, "normal": hit.normal} if hit.ok() else {}
-	return GSSpawnFloorSampler.sample(game.map.bounds, count, clearance, ray)
+## Floor candidates for a map that ships too few spawn points, spread away from the map's own.
+func _generate_sites(count: int, _clearance: float, _map_id: String) -> Array[GSSpawnSite]:
+	var existing: Array[Vector3] = []
+
+	for site in spawns.sites():
+		existing.append(site.position)
+
+	return FcSpawnGenerate.sites(game, count, spawn_settings, existing)
 
 
 func _build_spectate() -> void:

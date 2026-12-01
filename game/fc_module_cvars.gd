@@ -175,6 +175,10 @@ const SPAWN_CVARS := {
 	"fc_spawn_min_enemy": ["min_enemy", "In avoid mode, the nearest an enemy may be to a site, in metres"],
 	"fc_spawn_sight_penalty": ["sight_penalty", "What an enemy being able to see a site costs it"],
 	"fc_spawn_enemy_weight": ["enemy_weight", "What each metre from the nearest enemy is worth"],
+	"fc_spawn_sites_per_player": ["sites_per_player", "Free-for-all and GunGame: spawn sites planned per player; a map with fewer gets generated ones on walkable floor, clear of walls, facing open space (0 off, the old fixed 16)"],
+	"fc_spawn_plan_players": ["plan_players", "Players the per-player site target plans for (fc_spawn_sites_per_player times this is the site count a map is topped up to)"],
+	"fc_spawn_site_clearance": ["site_clearance", "Metres a generated spawn site keeps from walls and hurt volumes"],
+	"fc_spawn_site_open": ["site_open", "Metres of open space a generated spawn site must see across"],
 	"fc_spawn_one_per_spawn": ["one_per_spawn", "Spawns are shared by default (0), so a map with 19 spawns holds more than 19 players; 1 is strictly one player per spawn, and once every spawn is taken the next player shares one anyway"],
 }
 
@@ -596,6 +600,10 @@ func _add_spawn_cvars() -> void:
 					stack.spawn_settings[key] = maxf(new_value.to_float(), 0.0)
 
 				stack.refresh_spawn_rules()
+
+				if stack.FcSpawnGenerate.DEFAULTS.has(key):
+					stack.refresh_spawns()
+
 				log_info("spawn rule changed", {"rule": key, "value": new_value}))
 
 
