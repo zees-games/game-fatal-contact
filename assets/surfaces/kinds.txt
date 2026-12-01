@@ -4,4 +4,5 @@ concrete
 concrete_clean
 metal
 plaster
+snow
 wood_planks
