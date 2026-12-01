@@ -15,6 +15,12 @@ static var enabled := true
 static var batched := 0
 ## Thinking bots whose brain steps gs-sim's plan named since start (the suites read it to know the plan ran).
 static var planned := 0
+## Whether [method begin_all] finds the coasting bots from the bots' schedule columns in one gate call (gs-bot's
+## GSBotScheduleColumns, native in gs-sim's [code]bot_schedule[/code]) rather than bot by bot with [method FcBots.coasts_now]
+## (cvar [code]bot_schedule_columns[/code]; the same commands either way).
+static var columns := true
+## Ticks [method begin_all] gated from the columns since start (the suites read it to know the columns ran).
+static var gated := 0
 
 static var _native: Object
 ## [method begin_all]'s coasting and firing bot indices and its fault fields, reused call to call (main thread).
@@ -33,6 +39,16 @@ static var _setup_last := PackedVector3Array()
 ## The setting bots' player ids and plan input bits (see [method FcBotContacts.setup_plan]).
 static var _setup_ids := PackedInt32Array()
 static var _setup_flags := PackedByteArray()
+## The schedule columns, one row per bot of [member _cols_minds] (see [method pack_row]); the tick they were last
+## gated at, so a tick that skipped them (or other bots) repacks them from the minds.
+static var _cols := GSBotScheduleColumns.new()
+static var _cols_minds: Array[FcBots.Mind] = []
+static var _cols_tick := -1
+## The coasting bots' views from the gate, two per bot of [member _coasting]; no views for a recoil-only step.
+static var _gated_views := PackedFloat64Array()
+static var _no_views := PackedFloat32Array()
+static var _no_steps := PackedInt64Array()
+static var _no_views_answer := PackedFloat64Array()
 
 
 ## The native coaster, or null (off, or no gs-sim with the [code]bot_coast[/code] module).
@@ -60,6 +76,10 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	_recoil.clear()
 	_setting.clear()
 	var batch_setup := FcBotContacts.setup and world._native_contacts.sim() != null
+	if columns:
+		_begin_columns(coast, game, world, batch_setup, players, minds, tick, tick_rate, out, pending)
+		return
+	_cols_tick = -1
 	for i in players.size():
 		var bot: FcPlayer = players[i]
 		var mind: FcBots.Mind = minds[i]
@@ -114,6 +134,106 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	for k in firing.size():
 		var i := firing[k]
 		FcBots.recoil_turn(minds[i], out[i], Vector2(got[base + k * 2], got[base + k * 2 + 1]))
+	batched += coasting.size()
+	FcFrameProbe.lap(&"bt_coast", t_coast)
+
+
+## Row [param i] of the schedule columns from [param mind]: what [method FcBots._coasts] reads but the tick and the woken set.
+static func pack_row(i: int, mind: FcBots.Mind) -> void:
+	var ticks := mind.every if mind.coasting and mind.last_move != null and mind.brain != null and mind.ride == null \
+			and mind.throw_stage == 0 else 0
+	_cols.set_row(i, ticks, mind.last_think_tick, mind.view_from, mind.view_to)
+
+
+## After [method FcBots.think_finish] of the bot at [param i] at [param tick] (FcBotThreads): its new schedule into the
+## columns, when [method begin_all] gated this tick from them.
+static func thought(i: int, mind: FcBots.Mind, tick: int) -> void:
+	if tick == _cols_tick:
+		pack_row(i, mind)
+
+
+## [method begin_all] with the coasting bots found in one [method GSBotScheduleColumns.gate] call. The columns carry each
+## bot's schedule from its last think ([method thought]); a woken bot, a bot with no body and every bot that does not coast
+## go [method begin_all]'s script way, and a bot that ends there without a think has its row packed from its mind again.
+static func _begin_columns(coast: Object, game: Object, world: FcBots.World, batch_setup: bool, players: Array[FcPlayer],
+		minds: Array[FcBots.Mind], tick: int, tick_rate: float, out: Array[Array], pending: Array[int]) -> void:
+	var t_gate := FcFrameProbe.lap_start()
+	var cols := _cols
+	if tick != _cols_tick + 1 or minds != _cols_minds:
+		cols.reset(minds.size())
+		for i in minds.size():
+			pack_row(i, minds[i])
+		_cols_minds.assign(minds)
+	_cols_tick = tick
+	var coasting := _coasting
+	var firing := _firing
+	var views := _gated_views
+	views.clear()
+	var got := _no_views_answer
+	if FcBots.coasting_on():
+		got = cols.gate(tick)
+		gated += 1
+	var next := 0
+	var row := int(got[0]) if got.size() > 0 else -1
+	for i in players.size():
+		var bot: FcPlayer = players[i]
+		var mind: FcBots.Mind = minds[i]
+		var coasts := i == row
+		if coasts:
+			views.append(got[next + 1])
+			views.append(got[next + 2])
+			next += 3
+			row = int(got[next]) if next < got.size() else -1
+			if bot == null or world.woken.has(bot.player_id):
+				coasts = false
+				views.resize(views.size() - 2)
+		if not coasts:
+			var early: Array[Object]
+			if bot == null:
+				early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+			elif batch_setup:
+				early = FcBots.brain_ready(game, bot, mind, tick, tick_rate, world)
+				if early.is_empty():
+					_setting.append(i)
+			else:
+				early = FcBots.think_setup(game, bot, mind, tick, tick_rate, world)
+			if early.is_empty():
+				pending.append(i)
+			else:
+				out[i] = early
+				pack_row(i, mind)
+			continue
+		coasting.append(i)
+		mind.recoil_comp = Vector2.ZERO
+		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
+				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+			var recoil_row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
+			if not recoil_row.is_empty():
+				firing.append(i)
+				_recoil.append_array(recoil_row)
+	FcFrameProbe.lap(&"bt_gate", t_gate)
+	if not _setting.is_empty():
+		_setup_all(game, world, players, minds)
+	if coasting.is_empty():
+		return
+	var t_coast := FcFrameProbe.lap_start()
+	var turns := _no_views_answer
+	if not firing.is_empty():
+		turns = coast.step(_no_views, _no_steps, _recoil, tick, tick_rate)
+		if turns.size() != firing.size() * 2:
+			_fault["values"] = turns.size()
+			_fault["bots"] = 0
+			_fault["recoil_rows"] = firing.size()
+			GSLog.error(CHANNEL, "FcBotCoast: GSSimBotCoast.step gave the wrong number of values; these bots coast in script", _fault)
+			for i in coasting:
+				out[i] = FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
+			return
+	for k in coasting.size():
+		var i := coasting[k]
+		out[i] = FcBots.coast_pair(minds[i], views[k * 2], views[k * 2 + 1])
+	for k in firing.size():
+		var i := firing[k]
+		FcBots.recoil_turn(minds[i], out[i], Vector2(turns[k * 2], turns[k * 2 + 1]))
 	batched += coasting.size()
 	FcFrameProbe.lap(&"bt_coast", t_coast)
 

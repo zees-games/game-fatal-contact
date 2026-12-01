@@ -159,15 +159,24 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	var was_above: int = tiers.above
 	tiers.above = 0
 	var before := FcBotCoast.batched
+	var gated_before := FcBotCoast.gated
 	var tiered := await _play(4)
 	var batched := FcBotCoast.batched - before
+	var gated := FcBotCoast.gated - gated_before
 	FcBotCoast.enabled = false
 	var coasted := await _play(4)
 	FcBotCoast.enabled = true
+	var batched_after := FcBotCoast.batched
+	FcBotCoast.columns = false
+	var one_by_one := await _play(4)
+	FcBotCoast.columns = true
 	tiers.above = was_above
+	_check(not has_coast or gated > 0, "the coasting bots were found from the schedule columns (%d gated ticks)" % gated)
+	_check(one_by_one[0] == tiered[0], "bot_schedule_columns 0 (the coasting bots found bot by bot) plays the match the columns' gate plays (%d kills, %d)" % [one_by_one[1], tiered[1]])
 	_check(not has_coast or batched > 0, "with gs-sim's bot_coast the coasting bots went through it (%d bot ticks, module %s)" % [batched, has_coast])
-	_check(tiered[0].size() > 10 and coasted[0] == tiered[0] and FcBotCoast.batched == before + batched, "bot_coast_native 0 (script coast, one bot at a time) plays the tiered match the native coast plays (%d kills, %d)" % [coasted[1], tiered[1]])
+	_check(tiered[0].size() > 10 and coasted[0] == tiered[0] and batched_after == before + batched, "bot_coast_native 0 (script coast, one bot at a time) plays the tiered match the native coast plays (%d kills, %d)" % [coasted[1], tiered[1]])
 	_coast_matches_script()
+	_schedule_gate_matches_script()
 
 
 ## gs-sim's GSSimBotCoast works the coasting views and recoil previews [method FcBots._coast] and
@@ -214,6 +223,39 @@ func _coast_matches_script() -> void:
 			first = i
 			break
 	_check(got.size() == want.size() and first < 0, "GSSimBotCoast gives the script's 400 coasting views and 400 recoil previews to the bit (%d values, first difference at %d%s)" % [got.size(), first, "" if first < 0 else ": %s vs %s" % [got[first], want[first]]])
+
+
+## The schedule columns' gate, native and in script, finds the rows [method FcBots._coasts] would coast at a tick with the
+## views [method FcBots._coast] gives them, to the bit, over random schedules and views.
+func _schedule_gate_matches_script() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5151
+	var cols := GSBotScheduleColumns.new()
+	cols.reset(400)
+	var tick := 70000
+	var want := PackedFloat64Array()
+	var mind := FcBots.Mind.new()
+	mind.last_move = GSFpsCommand.new()
+	mind.last_fire = GSWeaponCommand.new()
+	for k in 400:
+		mind.view_from = Vector2(rng.randf_range(-900.0, 900.0), rng.randf_range(-89.0, 89.0))
+		mind.view_to = Vector2(rng.randf_range(-900.0, 900.0), rng.randf_range(-89.0, 89.0)) if k % 7 != 0 else mind.view_from
+		mind.every = rng.randi_range(0, 6)
+		mind.last_think_tick = tick - rng.randi_range(-1, 7) if k % 11 != 0 else -1
+		cols.set_row(k, mind.every, mind.last_think_tick, mind.view_from, mind.view_to)
+		var t := mind.last_think_tick
+		if mind.every > 1 and t >= 0 and tick > t and tick - t < mind.every:
+			var pair := FcBots._coast(mind, tick)
+			want.append(k)
+			want.append((pair[0] as GSFpsCommand).yaw)
+			want.append((pair[0] as GSFpsCommand).pitch)
+	var in_script := cols.gate(tick, false)
+	var native := cols.gate(tick, true)
+	_check(want.size() > 30 and var_to_bytes(in_script) == var_to_bytes(want), "GSBotScheduleColumns.gate in script coasts FcBots._coasts' rows with FcBots._coast's views to the bit (%d rows)" % (want.size() / 3))
+	if not GSBotScheduleColumns.native_available():
+		_check(true, "no gs-sim bot_schedule module: only the script gate runs (bit comparison skipped)")
+		return
+	_check(var_to_bytes(native) == var_to_bytes(want), "GSSimBotSchedule.gate gives the script gate's %d rows to the bit (%d values)" % [want.size() / 3, native.size()])
 
 
 ## bot_native_think_mt 1 (gs-sim perceives for every threaded bot before the workers start) and 0 play [param script]'s
