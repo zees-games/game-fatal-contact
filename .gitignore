@@ -65,6 +65,7 @@ Thumbs.db
 
 # Screenshots are evidence for a review, not assets.
 /screenshots/
+/local_packs/
 /addons/gs_objective
 /addons/gs_effects
 /addons/gs_spectate

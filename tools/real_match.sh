@@ -3,7 +3,10 @@
 # HUD-name-vs-drawn-model mismatch, then runs gs-game's fresh-judge loop per map/mode/tier/weapon and writes
 # screenshots/real_match/<item>/<weapon>/judge/verdict.json for each. Run as gamedev from the checkout or a ~/wt worktree.
 #   tools/real_match.sh [--maps a,b] [--map-count 2] [--modes ffa,tdm] [--tiers default,low] [--weapons rifle,revolver]
-#        [--no-capture] [--no-judge] [--review KEY]   (--review posts each verdict: nightly review verdict KEY <weapon>@<item> good|wrong)
+#        [--local-packs DIR] [--no-capture] [--no-judge] [--review KEY]   (--review posts each verdict: nightly review verdict KEY <weapon>@<item> good|wrong)
+# --local-packs DIR: mount the packs staged in DIR (fc-dm-maps `GS_PY="python3 -P" GS_MAP_CONVERT=dot-map-convert tools/stage_packs.sh DIR ids...`) as delivered
+# content instead of the CDN's: DIR is copied to ./local_packs (gitignored, so the GPU box's sync carries it) and tools/real_match.gd mounts each
+# <id>/ with FcImportedMaps.add_mounted; with no --maps the capture plays those ids.
 # Exit: 0 every capture clean and every verdict production ready, 1 otherwise.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -13,6 +16,10 @@ while (($#)); do
   case $1 in
     --maps | --map-count | --modes | --tiers) cap+=("$1" "$2"); shift 2 ;;
     --weapons) weapons=$2; cap+=("$1" "$2"); shift 2 ;;
+    --local-packs)
+      [[ -d $2 ]] || { echo "real_match.sh: --local-packs $2 is not a directory" >&2; exit 2; }
+      rm -rf local_packs && mkdir local_packs && cp -a "$2"/. local_packs/ || exit 2
+      cap+=("$1" local_packs); shift 2 ;;
     --no-capture) capture=0; shift ;;
     --no-judge) judge=0; shift ;;
     --review) review=$2; shift 2 ;;

@@ -5,9 +5,10 @@ extends SceneTree
 ## window's own frame (HUD and all, never cropped or moved), the second view is a camera behind-right of the player, the third a map overview.
 ## Frames land where gs_game_visual_qa_shot.sh expects them (<out>/<item>/_frames/<weapon>/{f,t,o}_NNN.jpg), item = <map>_<mode>_<tier>.
 ## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
-##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4
+##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR]
 
 const FcPresentation := preload("../game/fc_presentation.gd")
+const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## Frames per clip: spaced FRAME_GAP seconds apart so the sway and the hand settle show.
 const FRAMES := 12
@@ -24,6 +25,8 @@ var tiers: PackedStringArray = ["default", "low"]
 var weapons: PackedStringArray = DEFAULT_WEAPONS.split(",")
 var bots := 4
 var map_count := 2
+## A folder of staged map packs (fc-dm-maps tools/stage_packs.sh: <id>/<id>.json, .bin, worlds/<id>/), mounted as delivered packs instead of fetched.
+var local_packs := ""
 var errors := 0
 var client: Node = null
 const BEHIND_SPOTS: Array[Vector3] = [Vector3(1.4, 1.5, 2.2), Vector3(-1.4, 1.5, 2.2), Vector3(1.6, 1.4, -2.0), Vector3(-1.6, 1.4, -2.0), Vector3(0.0, 2.2, 1.2)]
@@ -47,11 +50,15 @@ func _initialize() -> void:
 			"--tiers": tiers = next.split(",", false)
 			"--weapons", "--clips": weapons = next.split(",", false)
 			"--bots": bots = next.to_int()
+			"--local-packs": local_packs = next
 	process_frame.connect(_run, CONNECT_ONE_SHOT)
 
 
 func _run() -> void:
 	var _scratch := FcPresentation.use_scratch_settings("real_match")
+	var packed := _mount_local_packs()
+	if maps.is_empty() and not packed.is_empty():
+		maps = packed
 	var clips := 0
 	for tier in tiers:
 		for mode in modes:
@@ -72,6 +79,27 @@ func _run() -> void:
 			await process_frame
 	print("VISUALQA_DONE %d clips, %d errors" % [clips, errors])
 	quit(1 if errors > 0 else 0)
+
+
+## Mounts every pack under [member local_packs] the way a fetched one is (`FcImportedMaps.add_mounted`), so the map draws from the pack's own
+## manifest, worlds/<id>/ and bundled models exactly as a player's download does; returns the ids mounted. Path is project-relative or absolute.
+func _mount_local_packs() -> PackedStringArray:
+	var ids := PackedStringArray()
+	if local_packs.is_empty():
+		return ids
+	var root := local_packs if local_packs.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(local_packs)
+	for id in DirAccess.get_directories_at(root):
+		var added: GSResult = FcImportedMaps.add_mounted(StringName(id), root.path_join(id))
+		if added.ok:
+			ids.append(id)
+			print("real_match: mounted local pack %s from %s" % [id, root.path_join(id)])
+		else:
+			errors += 1
+			printerr("real_match: local pack %s refused: %s" % [id, str(added.error)])
+	if ids.is_empty():
+		errors += 1
+		printerr("real_match: --local-packs %s holds no mountable pack" % local_packs)
+	return ids
 
 
 ## A fresh client at [param tier]: the build's own settings for default, the low tier's for low.
