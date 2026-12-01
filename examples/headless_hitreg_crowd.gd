@@ -63,6 +63,9 @@ func _run() -> void:
 		var big := await _measure(id, crowd)
 		_ran += 1
 		_judge(id, small, big, crowd)
+	# Let the last released world free its bodies, areas and nav workers before the exit leak check.
+	for _i in 10:
+		await get_tree().physics_frame
 	_report_sections(_entered, _ran, _entered, _checks)
 
 
@@ -133,6 +136,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 		id, bots, out["setup_ms"], out["p50"], out["p99"], worst, worst_at, out["over_tick"], shots, landed, out["fidelity"], out["rewinds"]])
 	await _release(game)
 	return out
+
 
 func _print_hitch(id: StringName, bots: int, i: int, tick: int, t0: int, t1: int, t2: int) -> void:
 	print("HITREG_HITCH map=%s bots=%d i=%d think_ms=%.1f tick_ms=%.1f nodes=%d objects=%d orphans=%d static_mb=%.0f phys_objs=%d" % [
