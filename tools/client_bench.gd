@@ -749,18 +749,31 @@ func _print_render() -> void:
 func _print_perf(sorted: PackedFloat32Array, elapsed: float) -> void:
 	var n := sorted.size()
 	var rss_kb := 0
+	# Where the resident memory sits (MB): anonymous heap vs file-backed (pck, libs) from /proc, and the engine's own counters.
+	var mem := {}
 	var status := FileAccess.open("/proc/self/status", FileAccess.READ)
 	while status != null and not status.eof_reached():
 		var line := status.get_line()
-		if line.begins_with("VmHWM:"):
-			rss_kb = int(line.get_slice(":", 1).strip_edges().get_slice(" ", 0))
+		var key := line.get_slice(":", 0)
+		if key in ["VmHWM", "VmRSS", "RssAnon", "RssFile", "RssShmem"]:
+			var kb := int(line.get_slice(":", 1).strip_edges().get_slice(" ", 0))
+			mem[key] = kb / 1024.0
+			if key == "VmHWM":
+				rss_kb = kb
+	mem["static_mb"] = Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	mem["texture_mb"] = Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
+	mem["buffer_mb"] = Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0
+	mem["video_mb"] = Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0
+	mem["objects"] = Performance.get_monitor(Performance.OBJECT_COUNT)
+	mem["resources"] = Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
+	mem["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	var after_open: Dictionary = _rec.summary(2.0) if _rec != null else {}
 	var vp := get_viewport().get_visible_rect().size
 	var d := {
 		"map": _map, "bots": _bots, "seconds": elapsed, "frames": n,
 		"p50_ms": sorted[n / 2], "p95_ms": sorted[int(n * 0.95)], "p99_ms": sorted[int(n * 0.99)],
 		"stall_ms": maxf(sorted[n - 1], float(after_open.get("window_worst_ms", 0.0))),
-		"load_s": _gate_open_s, "rss_mb": rss_kb / 1024.0,
+		"load_s": _gate_open_s, "rss_mb": rss_kb / 1024.0, "mem": mem,
 		"gpu": RenderingServer.get_video_adapter_name(), "driver": RenderingServer.get_current_rendering_driver_name(),
 		"resolution": "%dx%d" % [vp.x, vp.y], "godot": Engine.get_version_info().get("string", ""),
 	}
