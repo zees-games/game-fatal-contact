@@ -42,6 +42,8 @@ The navigation graph `FcNpcs.nav_for` lays is a grid over a box list, which an i
 
 Mapper spawns and pit destinations are often inside solid, and the motor pushes out at most a step a tick, so a player rose through the floor. `FcMap.settle_spawns` lifts each one in 5 cm steps until a standing hull is clear, up to 2 m, before `_build_match` makes spawn points of them.
 
+Free-for-all maps carry baked `ffa_spawns` (gs-map-convert `tools/bake_ffa_spawns.py`, run by `regen_worlds.sh`); `FcSpawnGenerate` serves them first and tops up at load only when a map has none. The baker floods floor hulls from the map's own spawns and refuses a map when fewer than a quarter (at least 8) of them stand on hull floor: outdoor terrain-mesh maps (gg-woods, gg-canyon, gg-simpsons-x, dm-scarletdevilmansion, dm-industrial-gamma; clip and sky hulls only) have no floor in the hulls, so the runtime top-up, which traces the live solid, is the right source there. `tools/spawn_topdown.gd` (via `spawn_topdown_shot.sh` on a GPU box) renders own (green) and baked (magenta) sites top-down per level to judge a bake.
+
 ## Pits are teleports, and the floor under the map catches
 
 `FcPlayer._follow_map_volumes` runs inside the simulated tick, on the server and in the owning client's prediction alike, so neither end has to tell the other: feet entering a RESPAWN zone are put at its destination facing its yaw, and a player 10 m under the map's bounds is put back at a spawn.

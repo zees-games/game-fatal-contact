@@ -82,7 +82,7 @@ func _run() -> void:
 		sections += 1
 	else:
 		print("-- drops and _orig skipped: gs-map API %d < %d" % [GSAddonApi.build_level("gs_map"), FcLocalMaps.DROP_LEVEL])
-	var planned := 8 if FcLocalMaps.can_drop() else 4
+	var planned := 9 if FcLocalMaps.can_drop() else 5
 	if not _source.is_empty():
 		var name := GSMapLocalMaps.prefix_in(_source).get_file()
 		if not _check(not name.is_empty(), "the source holds a converted map", _source):
