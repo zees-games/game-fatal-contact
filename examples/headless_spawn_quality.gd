@@ -24,6 +24,8 @@ const ROOMY_SITES_PER_PLAYER := 5
 ## A map topped up with generated sites gets the clump check only: a small arena still puts players near each other (aim-forts, gg-garage),
 ## which the METRIC lines keep reporting.
 const TOPPED_CLUMP := 0.15
+## Arenas too small to hold twelve players 8 m apart whatever the sites are; their clump stays a METRIC line only (nightly fc-ffa-gungame-spawn-audit-1).
+const SMALL_ARENAS: Array[StringName] = [&"aim-forts", &"gg-garage"]
 
 var _players := 12
 
@@ -115,7 +117,7 @@ func _one(id: StringName, mode_name: String) -> void:
 		if site.source != GSSpawnFloorSampler.GENERATED:
 			authored += 1
 	var roomy := authored >= ROOMY_SITES_PER_PLAYER * _players
-	var topped := not roomy and points >= ROOMY_SITES_PER_PLAYER * _players
+	var topped := not roomy and not SMALL_ARENAS.has(id) and points >= ROOMY_SITES_PER_PLAYER * _players
 	_check(not topped or round_clump <= TOPPED_CLUMP, "%s: generated sites keep a round start spread" % tag, "%.2f%%" % (round_clump * 100.0))
 	_check(not roomy or steady_seen <= 0.25, "%s: few spawns are in an enemy's sight" % tag, "%.1f%%" % (steady_seen * 100.0))
 	_check(not roomy or steady_near <= 0.40, "%s: few spawns land near an enemy" % tag, "%.1f%%" % (steady_near * 100.0))
