@@ -165,10 +165,19 @@ static var weapon_idle_batch := true
 static var post_outcome_fast := true
 
 
+## The rig [member _idle_batch_has] was asked of: whether it has [code]idle_batch[/code] (an older pack does not), asked
+## once per rig, not per player per tick.
+var _idle_batch_rig: Object = null
+var _idle_batch_has := false
+
+
 ## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
 ## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
 func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
-	if not weapons.has_method(&"idle_batch"):
+	if weapons != _idle_batch_rig:
+		_idle_batch_rig = weapons
+		_idle_batch_has = weapons != null and weapons.has_method(&"idle_batch")
+	if not _idle_batch_has:
 		return null
 	var t_wp := Time.get_ticks_usec()
 	var out: GSWeaponOutcome = weapons.call(&"cooling_batch", _command, _posture_tick, entries, k) if _cool_now \
