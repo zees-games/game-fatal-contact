@@ -1,5 +1,7 @@
 extends "headless_match_modes_and_drops.gd"
 
+const DropWiring := preload("../game/fc_weapon_drop_wiring.gd")
+
 # Weapon modes
 
 func _weapon_mode_game(mode: FcMode, ids: Array) -> FcGame:
@@ -720,6 +722,8 @@ func _test_weapon_modes() -> void:
 	remove_child(game)
 	game.queue_free()
 
+	await _test_gungame_drops()
+
 	# The weapon pool is still data an owner's mode file can use; a scoped-only pool covers it.
 	var snipers: FcMode = FcMode.free_for_all(25)
 	snipers.id = &"pool_test"
@@ -750,3 +754,57 @@ func _first_other_team(game: FcGame, id: int) -> int:
 		if other != id and game.team_of(other) != side:
 			return other
 	return 0
+
+
+## Gun game drops: off by default (`gungame_weapon_drops`), and a weapon picked up off the floor gives no level by default
+## (`gungame_drop_pickup_counts_level`); both flip.
+func _test_gungame_drops() -> void:
+	var gun: FcMode = FcMode.gun_game_mode()
+	var game := _weapon_mode_game(gun, [940, 941])
+	if not _check(game != null, "a gun game for the drop rules sets up"):
+		return
+	for _i in range(6):
+		await get_tree().process_frame
+	_check(not game.gungame_weapon_drops and not game.gungame_drop_pickup_counts_level,
+		"gungame_weapon_drops and gungame_drop_pickup_counts_level are both off by default")
+	_check(game.weapon_drop_rules.enabled and not game.weapon_drops_allowed(),
+		"in a gun game the server's sv_weapon_drop is on yet drops are not allowed")
+	DropWiring.drop_for_death(game, game.player_for(941))
+	_check(game.weapon_drops.count() == 0, "a gun game death leaves no weapon on the floor by default (%d)" % game.weapon_drops.count())
+	_check(not game.drops_weapon_on_death(), "and the client keeps its look-alike prop")
+
+	game.gungame_weapon_drops = true
+	_revive(game, 941)
+	var before: int = game.match_node.scoreboard.find("940").score
+	DropWiring.drop_for_death(game, game.player_for(941))
+	_kill_through_combat(game, 940, 941)
+	_check(game.weapon_drops.count() > 0, "with gungame_weapon_drops on, a death leaves a weapon (%d)" % game.weapon_drops.count())
+	_check(game.drops_weapon_on_death(), "and the client skips its look-alike prop")
+	_check(game.match_node.scoreboard.find("940").score == before + 1, "a kill with the level gun still moves the killer on")
+
+	# 941 takes the weapon off the floor, then kills with it.
+	_revive(game, 941)
+	game.weapon_drops.removed.emit(0, 941)
+	_check(game.gungame_picked.get(941, false), "a floor pickup is noted for the gun game")
+	_revive(game, 940)
+	var rec941 = game.match_node.scoreboard.find("941")
+	var score := int(rec941.score)
+	_kill_through_combat(game, 941, 940, StringName(gun.gun_game[1]))
+	_check(rec941.score == score, "a kill with a picked-up weapon gives no level by default (%d to %d)" % [score, rec941.score])
+	_check(not game.gungame_picked.get(941, false), "and the player is re-armed with their own level gun")
+
+	game.gungame_drop_pickup_counts_level = true
+	game.gungame_picked[941] = true
+	_revive(game, 940)
+	score = int(rec941.score)
+	_kill_through_combat(game, 941, 940, StringName(gun.gun_game[1]))
+	_check(rec941.score == score + 1, "with gungame_drop_pickup_counts_level on, the same kill gives the level (%d to %d)" % [score, rec941.score])
+
+	# Other modes keep their drops whatever the gun game cvar says.
+	var dm := _weapon_mode_game(FcMode.free_for_all(25), [950, 951])
+	if _check(dm != null, "a deathmatch for the drop rules sets up"):
+		_check(dm.weapon_drops_allowed(), "a deathmatch still allows drops with gungame_weapon_drops off")
+		remove_child(dm)
+		dm.queue_free()
+	remove_child(game)
+	game.queue_free()

@@ -245,6 +245,7 @@ func arm_for_mode(player: FcPlayer) -> void:
 			give.append_array(pool)
 
 	player.arsenal.clear()
+	gungame_picked.erase(player.player_id)
 	var hand := 0
 	for id in give:
 		if catalogue.has(id) and player.arsenal.give(id).ok:
@@ -289,6 +290,28 @@ func _kill_facts(damage: GSDamage, victim: FcPlayer, entry: GSKillFeed.Entry) ->
 
 ## The tags of a kill by no weapon (a world hazard pushed by somebody), one list for the game's life.
 var _thrown_tags: Array[StringName] = [AwWeaponIds.TAG_THROWN]
+
+## Gun game: a kill with a weapon taken off the floor gives no level unless `gungame_drop_pickup_counts_level` is on.
+##
+## Called after the kill is scored and before the killer is re-armed: it takes the point back, so the killer is armed with the
+## gun of the level they were on. The level weapon and the melee weapon always count, so a player who picked up and then went
+## back to their own gun is not punished.
+func _refuse_picked_up_level(damage: GSDamage, killer: FcPlayer) -> void:
+	if gungame_drop_pickup_counts_level or not gungame_picked.get(damage.attacker, false) or killer.arsenal == null:
+		return
+	var weapon_id := damage.weapon_id
+	var record := match_node.scoreboard.find(str(damage.attacker))
+	if weapon_id == &"" or record == null or record.score <= 0:
+		return
+	var def := killer.arsenal.catalogue.get_def(weapon_id)
+	if def != null and def.tags.has(AwWeaponIds.TAG_MELEE):
+		return
+	var level := clampi(record.score - 1, 0, mode.gun_game.size() - 1)
+	if weapon_id == StringName(mode.gun_game[level]):
+		return
+	record.score -= 1
+	match_node.scoreboard.score_changed.emit(record)
+
 
 ## Gun game: a melee kill costs the victim a gun ([member FcMode.gun_game_melee_demotes]).
 ##
@@ -373,6 +396,7 @@ func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
 	if is_authority and mode != null and not mode.gun_game.is_empty() and damage.attacker != 0:
 		var killer_player := player_for(damage.attacker)
 		if killer_player != null and killer_player != victim:
+			_refuse_picked_up_level(damage, killer_player)
 			arm_for_mode(killer_player)
 			_demote_for_melee(damage, killer_player)
 

@@ -353,6 +353,7 @@ func follow_server_cvars(source: Object) -> bool:
 	var _bodies := ragdoll_rules.follow_cvars(source)
 	var _toys := toy_rules.follow_cvars(source)
 	var _weapon_drops := weapon_drop_rules.follow_cvars(source)
+	_follow_gungame_drops(source)
 	var _view := view_rules.follow_cvars(source)
 	var _killview := killview_rules.follow_cvars(source)
 	var _mobile := mobile_rules.follow_cvars(source)
@@ -374,6 +375,22 @@ func follow_server_cvars(source: Object) -> bool:
 	combat_feel.follow_cvars(source)
 	var _mirror := FcTraceMirror.follow_cvars(source)
 	return _follow_cvar_source()
+
+## A client keeps `gungame_weapon_drops` as the server has it (replicated), to know whether a body leaves a gun.
+func _follow_gungame_drops(source: Object) -> void:
+	if source == null or not source.has_method(&"replicated_cvar") or not source.has_signal(&"replicated_cvar_changed"):
+		return
+	var held := String(source.call(&"replicated_cvar", "gungame_weapon_drops", ""))
+	if held != "":
+		gungame_weapon_drops = held.to_float() != 0.0
+	if not source.is_connected(&"replicated_cvar_changed", _on_gungame_cvar):
+		source.connect(&"replicated_cvar_changed", _on_gungame_cvar)
+
+
+func _on_gungame_cvar(cvar_name: String, value: String) -> void:
+	if cvar_name == "gungame_weapon_drops":
+		gungame_weapon_drops = value.to_float() != 0.0
+
 
 func _forget_mirror(local_id: int) -> void:
 	for sid in _mirror_ids.keys():

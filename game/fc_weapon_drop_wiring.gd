@@ -30,6 +30,10 @@ static func build(game) -> void:
 	# way every run, as every other roll on the server is (fc-headless-1: off vs off-again differed at the first drop).
 	layer.seed_rng(DROP_SEED)
 	game.weapon_drops = layer
+	# A taker is somebody; 0 is expiry and the cap. Gun game reads it to refuse a level for a picked-up weapon.
+	layer.removed.connect(func(_drop_id: int, taker_id: int) -> void:
+		if taker_id != 0 and game.is_authority:
+			game.gungame_picked[taker_id] = true)
 	game.add_child(layer)
 	if layer.is_authority:
 		var spawns: Node = preload("fc_weapon_spawns.gd").new()
@@ -177,7 +181,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 	# One key, one target: a map button or door looked at in reach wins; else the weapon on the floor.
 	if use_now and not used and game.map_io != null and game.map_io.press_for(player, id):
 		return
-	if game.weapon_drops == null:
+	if game.weapon_drops == null or not game.weapon_drops_allowed():
 		return
 	# `auto_pickup` is a server rule, not a class one (not in GSWeaponDropRules.CLASS_KEYS), so it is read off the rules as they are: `resolve(def)` builds a fresh rules object per call, and this ran for every idle player every tick while any drop lay on the floor.
 	var auto_pickup: bool = game.weapon_drops.rules.auto_pickup
@@ -323,7 +327,7 @@ static func look(weapon_id: StringName) -> Node3D:
 ## Called by the player as it dies, before its arsenal is disabled (a dead arsenal gives up nothing).
 static func drop_for_death(game, player) -> void:
 	reset_drop_key(game, player.player_id)
-	if game.weapon_drops == null or not game.is_authority:
+	if game.weapon_drops == null or not game.is_authority or not game.weapon_drops_allowed():
 		return
 	var state: Variant = player.controller.state
 	var _gun: Variant = game.weapon_drops.drop_dead(player.arsenal, state.position + Vector3.UP, state.velocity * 0.5 + Vector3.UP * 2.0, player.player_id, class_def_of(game, player.player_id))

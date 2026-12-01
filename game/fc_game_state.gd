@@ -690,7 +690,24 @@ var ads_rules: AwAdsRules = AwAdsRules.load_config()
 
 ## Whether a death leaves a real weapon in the world, so the client skips its look-alike prop.
 func drops_weapon_on_death() -> bool:
-	return weapon_drops != null and weapon_drop_rules.enabled and weapon_drop_rules.on_death
+	return weapon_drops != null and weapon_drops_allowed() and weapon_drop_rules.on_death
+
+
+## Cvar `gungame_weapon_drops`: whether a gun game lets weapons be thrown or dropped on death (0, the default). The other modes follow `sv_weapon_drop*` alone.
+var gungame_weapon_drops: bool = false
+
+## Cvar `gungame_drop_pickup_counts_level`: whether a kill with a weapon picked up off the floor still moves a gun game player up a level (0, the default: such a kill is a kill on the board but gives no level).
+var gungame_drop_pickup_counts_level: bool = false
+
+## Players holding a weapon they took off the floor since their last gun game arming, by id. Authority side.
+var gungame_picked: Dictionary = {}
+
+
+## Whether weapons may lie in the world right now: the server's `sv_weapon_drop`, and in a gun game also `gungame_weapon_drops`.
+func weapon_drops_allowed() -> bool:
+	if not weapon_drop_rules.enabled:
+		return false
+	return gungame_weapon_drops or mode == null or mode.gun_game.is_empty()
 
 
 ## "3:heal,5:haste" -> {3: "heal", 5: "haste"}. Unparseable pairs are skipped.
