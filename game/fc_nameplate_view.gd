@@ -299,6 +299,8 @@ static func _place_queued_tags() -> void:
 			var tag: Node3D = _q_tags[i]
 			var code := codes[i]
 			var same := code == _q_tag_expect[i]
+			var was_placed: bool = body._tag_placed
+			var was_at: Vector3 = body._tag_xf.origin
 			if code == 1:
 				var xf := Transform3D(_q_tag_basis.scaled_local(Vector3.ONE * _q_tag_scales[i]), _q_tag_at[i])
 				# Twelve floats: the basis rows, then the origin; a Basis is built from its columns.
@@ -315,7 +317,7 @@ static func _place_queued_tags() -> void:
 			elif code == 2:
 				body._tag_placed = false
 			if not _parity_count(&"r_tag", same):
-				GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag", {"tag": str(tag.get_path()), "code": code, "script": _q_tag_expect[i]})  # perf-lint: allow all a render parity mismatch only
+				GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag", {"tag": str(tag.get_path()), "code": code, "script": _q_tag_expect[i], "placed": was_placed, "at": _q_tag_at[i], "was_at": was_at, "now_at": tag.global_position, "eye": _q_tag_eye})  # perf-lint: allow all a render parity mismatch only
 	# Freed bodies must not be kept alive (or read) by a queue slot.
 	for i in n:
 		_q_tags[i] = null

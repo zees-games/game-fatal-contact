@@ -19,6 +19,8 @@ var _game: Object = null
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
+	# A mismatch prints which body and both answers.
+	GSLog.set_channel_level(FcNameplateView.RENDER_PARITY_CHANNEL, GSLog.Level.WARN)
 	_run.call_deferred()
 
 
