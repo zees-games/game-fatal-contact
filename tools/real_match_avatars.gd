@@ -177,14 +177,24 @@ func _find_bot(body: String, keep: Node) -> Node:
 	return null
 
 
-## [param cam] at a clear spot around [param centre] at [param radius]/[param height], shrinking the radius while geometry is in the way.
+## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level
+## (the player's own level mask): the radius shrinks, then the spot is pulled in along the sweep to where it stopped, so the lens is never in a wall.
 func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, from: Vector3) -> Vector3:
+	const SIZE := 0.3
+	const MARGIN := 0.15
 	var space := root.world_3d.direct_space_state
-	for shrink: float in [1.0, 0.7, 0.5]:
+	var mask: int = client._level_mask()
+	var best := from
+	for shrink: float in [1.0, 0.8, 0.6, 0.45]:
 		var at: Vector3 = centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * shrink + Vector3(0.0, height, 0.0)
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at)).is_empty():
+		var length := from.distance_to(at)
+		var reach := GSCameraProbe.clear_length(space, from, at, SIZE, mask)
+		if reach >= length - 0.01 and not GSCameraProbe.is_inside(space, at, SIZE, mask):
 			return at
-	return centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * 0.4 + Vector3(0.0, height, 0.0)
+		var stopped := from + (at - from).normalized() * maxf(reach - MARGIN, 0.0)
+		if from.distance_to(stopped) > from.distance_to(best) and not GSCameraProbe.is_inside(space, stopped, SIZE, mask):
+			best = stopped
+	return best
 
 
 ## The bot's name tag turns to the one camera of the main viewport (the player's), so the two side views, which are other viewports with

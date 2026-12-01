@@ -320,6 +320,8 @@ func rebuild_body() -> void:
 func _wear(avatar: GSAvatar) -> bool:
 	figure = GSHumanoidFigure.new()
 	figure.name = "Person"
+	# A new figure has no carry class yet: forget the one the old figure was given.
+	_figure_hold_kind = -1
 	body_mesh.add_child(figure)
 	var height := controller.tunables.stand_height if controller != null and controller.tunables != null else FcPlayerTunables.stand_height_m()
 	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
