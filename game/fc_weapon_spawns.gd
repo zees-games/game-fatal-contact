@@ -23,10 +23,11 @@ func refresh() -> void:
 	if _wired != drops:
 		_wired = drops
 		drops.removed.connect(_on_removed)
-	if not _on_point.is_empty():
-		_on_point.clear()
-		_drop_point.clear()
-		drops.clear()
+	# Lift only this layer's own weapons: what players dropped stays where it lies.
+	for id: int in _drop_point.keys():
+		drops.remove(id)
+	_on_point.clear()
+	_drop_point.clear()
 	_waiting.clear()
 	_points.clear()
 	var map: Object = game.get("map")
@@ -54,6 +55,7 @@ func _fill(point_id: String) -> void:
 	state["magazine"] = def.magazine
 	state["reserve"] = def.reserve
 	var id := _wired.spawn(state, p["position"] + Vector3.UP * 0.3, Vector3.ZERO, 0, _rules)
+	_wired.pin(id)
 	_on_point[point_id] = id
 	_drop_point[id] = point_id
 

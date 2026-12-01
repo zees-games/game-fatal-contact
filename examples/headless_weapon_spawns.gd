@@ -8,7 +8,7 @@ extends GSGameCheckSuite
 
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const CHECKS := 8
+const CHECKS := 10
 var ROOT := "user://fc_weapon_spawns_test_%d" % Time.get_ticks_usec()
 
 
@@ -66,6 +66,11 @@ func _run() -> void:
 	_check(drops.count() == before, "it stays away until its respawn time")
 	spawns.call("_physics_process", 20.0)
 	_check(drops.count() == before + 1, "and is back after it")
+	var theirs := drops.spawn({"id": &"rifle", "magazine": 1, "reserve": 0}, cam.global_position + Vector3(1, 0, 0), Vector3.ZERO, 1)
+	var map_ids: Array = (spawns.get("_drop_point") as Dictionary).keys()
+	_check(not map_ids.is_empty() and drops.is_pinned(int(map_ids[0])) and not drops.is_pinned(theirs), "a map weapon is pinned, a player's drop is not")
+	spawns.refresh()
+	_check(drops.has_drop(theirs), "a refresh leaves a player's drop where it lies")
 	game.free()
 	wb.free()
 	_report(CHECKS)
