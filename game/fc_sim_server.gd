@@ -56,6 +56,14 @@ var _bench_from_usec := 0
 var _tick_raw := false
 
 
+var _standalone_cloud: Node = null
+
+
+## A standalone export has no shell to hand this process its packs: it fetches (shared user:// cache) and mounts delivered maps itself, as the client does. Null when a shell's content client exists.
+func _enter_tree() -> void:
+	_standalone_cloud = GSGameStandaloneContent.install(self)
+
+
 func _ready() -> void:
 	# A sim host serves one solo client, so it offers the maps copied onto this machine as that client does.
 	FcMaps.list_local = true

@@ -232,6 +232,10 @@ static func mount_delivered(
 			if catalogue != null:
 				catalogue.remove(map.id)
 
+		if fetched.value is bool and not fetched.value and added.error.code != GSError.CODE_INVALID:
+			# No content client in this process, and the pack is not mounted: say that, not "no manifest".
+			return added.wrap("could not load the map %s: its pack is not mounted here and this process has no content client to fetch it" % String(map.id))
+
 		if added.error.code != GSError.CODE_INVALID:
 			return added.wrap("could not load the map %s: %s" % [String(map.id), added.error.message.trim_suffix(".")])
 

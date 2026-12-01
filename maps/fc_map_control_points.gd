@@ -11,6 +11,17 @@ const CONTROL_POINT_RADIUS_UNITS := 160.0
 const CONTROL_POINT_SECONDS := 8.0
 
 
+## A converted map that came with its document next to its mesh (control points, the modes it lists, flag homes) hosts those modes; a bare mesh (no file) hosts the plain ones.
+static func apply_document(map: RefCounted, path: String) -> void:
+	if not FileAccess.file_exists(path):
+		return
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if doc is Dictionary:
+		map.control_points = control_points_of(doc)
+		map.flag_homes = FcBspMap.flag_homes_of(doc)
+		map.modes = PackedStringArray(doc.get("modes", []))
+
+
 ## The manifest's `control_points` (docs/control-points.md), sorted by `order`: each
 ## `{id: StringName, name, at: Vector3, radius: float, order: int, owner: String, seconds: float}`, in metres.
 static func control_points_of(manifest: Dictionary) -> Array[Dictionary]:

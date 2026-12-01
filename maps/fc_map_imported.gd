@@ -87,6 +87,8 @@ static func local(map_id: StringName, light: bool = false) -> RefCounted:
 	for spot: Dictionary in FcLocalMaps.spawns_of(got):
 		var _m: RefCounted = map.add_spawn(spot["at"], StringName(str(spot["tag"])))
 
+	FcMapControlPoints.apply_document(map, map.manifest_path)
+
 	if not light:
 		map.mechanics = FcMapMechanics.new()
 	return map

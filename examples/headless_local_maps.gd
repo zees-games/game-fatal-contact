@@ -63,6 +63,9 @@ func _run() -> void:
 	_copy_tree(FIXTURE_DIR, USER_FOLDER, ["fixture.json", "fixture.bin"])
 	_test_load(&"fixture_local", "user://maps", true)
 	sections += 1
+	_clean()
+	_test_listed_modes()
+	sections += 1
 	# Drops, zips and `_orig` need gs-map API 24; an older host plays copied folders only (FcLocalMaps.can_drop).
 	if FcLocalMaps.can_drop():
 		_clean()
@@ -194,6 +197,26 @@ func _test_load(id: StringName, root: String, fixture: bool) -> void:
 		# The fixture names no spawns: the one start is generated on its floor; its door is a mover.
 		var got := FcLocalMaps.mesh(entry)
 		_check(got != null and got.manifest.get("movers", []).size() == 2, "the copy's movers are read")
+
+
+## A converted control-point map keeps its document next to the mesh: its listed modes and points reach the local map, so M offers the mode instead of "cannot host".
+func _test_listed_modes() -> void:
+	print("-- a local map's own modes and control points")
+	FcMaps.list_local = true
+	_copy_tree(FIXTURE_DIR, USER_FOLDER, ["fixture.json", "fixture.bin"])
+	var path := USER_FOLDER.path_join("fixture.json")
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	doc["modes"] = ["ffa", "control_point"]
+	doc["teams"] = true
+	doc["control_points"] = [{"id": "mid", "index": 1, "at": [0, 0, 0]}]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc))
+	f.close()
+	var map: FcMap = FcMap.local(&"fixture_local", true)
+	if not _check(map != null, "the local map builds"):
+		return
+	_check(map.modes.has("control_point"), "it lists the modes its document names", str(map.modes))
+	_check(map.control_points.size() == 1, "it has its control point", str(map.control_points.size()))
 
 
 func _test_drops() -> void:
