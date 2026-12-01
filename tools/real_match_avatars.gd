@@ -177,16 +177,34 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 	return String(TeamBodies.call(&"body_of", me.team, me.player_id, me.avatar)) == body
 
 
-## A living bot wearing [param body] ([param keep] when it still does), else null.
+## A living bot wearing [param body] ([param keep] when it still does), else the one with the most open floor round it
+## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
 	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body):
 		return keep
 	var bots: Dictionary = client.get(&"_bots")
+	var best: Node = null
+	var best_room := -1.0
 	for id: int in bots:
 		var p: Variant = bots[id]
 		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null:
-			return p
-	return null
+			var room := _room(p as Node3D)
+			if room > best_room:
+				best_room = room
+				best = p
+	return best
+
+
+## How much of a ring [constant OPPONENT_DISTANCE] round [param bot]'s chest the level leaves clear (metres summed over 8 headings).
+func _room(bot: Node3D) -> float:
+	var space := root.world_3d.direct_space_state
+	var mask: int = client._level_mask()
+	var chest := bot.global_position + Vector3(0.0, 1.1, 0.0)
+	var total := 0.0
+	for k in 8:
+		var h := TAU * float(k) / 8.0
+		total += minf(GSCameraProbe.clear_length(space, chest, chest + Vector3(sin(h), 0.0, cos(h)) * OPPONENT_DISTANCE, 0.3, mask), OPPONENT_DISTANCE)
+	return total
 
 
 ## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level

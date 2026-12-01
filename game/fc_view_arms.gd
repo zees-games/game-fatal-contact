@@ -33,9 +33,13 @@ const TEAM_ARMS_BODY := &"matt"
 ## The kit bones a team body's first-person arms keep (by prefix, both sides): [method not_arm].
 const ARM_BONES: Array[String] = ["Shoulder.", "UpperArm.", "LowerArm.", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
 ## The sleeve colour of each team body's first-person arms (body id -> colour); a body not listed keeps its look's top. Edit or add ids.
-static var team_sleeves := {&"fc_swat": Color("2b2f37"), &"fc_military": Color("5c5a40")}
+static var team_sleeves := {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
 ## How far a team mode's sleeves move toward the side's colour (0 none, 1 all).
 static var team_sleeve_tint := 0.15
+## The forearm of each team body's first-person arms (body id -> colour), matched to that body's own baked arm (fc_swat's
+## brown camo sleeve to the wrist, fc_military's bare brown arm) so the view arms are the arms seen in third person; a body
+## not listed keeps the player's site skin (which on a team body read as a pale cream glove). Edit or add ids.
+static var team_forearms := {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
 static var debug_pose := false
@@ -221,13 +225,16 @@ static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 
 
 ## [param worn]'s first-person arms: the stock kit body in the sleeve colour of [param worn]'s body, its top (the side's
-## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white.
+## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white, with that body's forearm skin
+## ([member team_forearms]).
 static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
 	var out := worn.copy()
 	out.body = TEAM_ARMS_BODY
 	if team_sleeves.has(worn.body):
 		var sleeve: Color = team_sleeves[worn.body]
 		out.top = sleeve if worn.top == Color.WHITE else sleeve.lerp(worn.top, clampf(team_sleeve_tint, 0.0, 1.0))
+	if team_forearms.has(worn.body):
+		out.skin = team_forearms[worn.body]
 	return out
 
 
