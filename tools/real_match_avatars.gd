@@ -199,17 +199,20 @@ func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, 
 
 ## The bot's name tag turns to the one camera of the main viewport (the player's), so the two side views, which are other viewports with
 ## their own cameras, would show it mirrored whenever they look from the far side: a capture artefact, not a defect of the tag. It sits on its own
-## render layer here and the side cameras leave that layer out.
-func _hide_tag_from_side_views(bot: Node) -> void:
+## render layer here and the side cameras leave that layer out. Every bot's tag, not just the subject's: another bot's tag in frame reads mirrored too.
+func _hide_tag_from_side_views(_bot: Node) -> void:
 	const TAG_LAYER := 1 << 19
-	var tag: Variant = bot.get(&"_health_tag")
-	if tag is Node:
-		var todo: Array = [tag]
-		while not todo.is_empty():
-			var n: Node = todo.pop_back()
-			if n is VisualInstance3D:
-				(n as VisualInstance3D).layers = TAG_LAYER
-			todo.append_array(n.get_children())
+	var bots: Dictionary = client.get(&"_bots")
+	for id: int in bots:
+		var p: Variant = bots[id]
+		var tag: Variant = p.get(&"_health_tag") if p != null and is_instance_valid(p) else null
+		if tag is Node:
+			var todo: Array = [tag]
+			while not todo.is_empty():
+				var n: Node = todo.pop_back()
+				if n is VisualInstance3D:
+					(n as VisualInstance3D).layers = TAG_LAYER
+				todo.append_array(n.get_children())
 	behind_camera.cull_mask &= ~TAG_LAYER
 	overview_camera.cull_mask &= ~TAG_LAYER
 
@@ -271,6 +274,8 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 		if fig != null:
 			var mdl: Variant = fig.get(&"_model")
 			diag = "fig_height=%s model_scale=%s fig_scale=%s crouch=%s" % [fig.get(&"height"), (mdl.global_transform.basis.get_scale() if mdl != null else "none"), fig.global_transform.basis.get_scale(), bot.get(&"crouched")]
+			var carry: Variant = fig.get(&"carry")
+			diag += " carry=%s hold=%s" % [JSON.stringify(carry.describe()) if carry != null else "none", fig.get(&"hold")]
 	var height := box.size.y
 	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
 	var stand: float = PlayerTunables.stand_height_m()
