@@ -4,23 +4,28 @@ extends "fc_player_ammo.gd"
 
 ## The log channel a render parity mismatch is reported on (the parity suites count mismatches themselves).
 const RENDER_PARITY_CHANNEL := "fc.render_parity"
-## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`: a frame's remote held-gun gates, name-tag placements and figure
-## motion in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and [method close_render_batch]).
-## Same answers; off, or without the class, each body draws them itself.
+## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`, `cl_native_r_gate`: a frame's remote held-gun gates, name-tag
+## placements, figure motion and anim gates in one gs-sim `GSSimRemoteRender` call per stage (between
+## [method open_render_batch] and [method close_render_batch]). Same answers; off, or without the class, each body
+## draws them itself.
 static var native_r_held: bool = true
 static var native_r_tag: bool = true
 static var native_r_anim: bool = true
+static var native_r_gate: bool = true
 ## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
 ## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
 static var render_parity: bool = false
-static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0}
-static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0}
+static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0}
+static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0}
 static var _render: RefCounted = null
 ## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
 static var _render_open: bool = false
 static var _batch_held: bool = false
 static var _batch_tag: bool = false
 static var _batch_anim: bool = false
+static var _batch_gate: bool = false
+## Whether the library's render stages have the anim gate (`gate`, gs-sim after v0.2.44): -1 until probed, once.
+static var _render_has_gate: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
 static var _frame_camera: Camera3D = null
 static var _frame_camera_at: int = -1
@@ -53,6 +58,13 @@ static func _render_native() -> RefCounted:
 	if _render == null and GSSim.has(&"remote_render"):
 		_render = ClassDB.instantiate(&"GSSimRemoteRender")
 	return _render
+
+## Whether the gs-sim render stages can run the anim gate, probed once a process: an older library has the stages
+## without it, and the script gates every body.
+static func _render_gate_ready() -> bool:
+	if _render_has_gate < 0:
+		_render_has_gate = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"gate") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _render_has_gate == 1
 
 ## Zeroes the parity counters.
 static func reset_render_parity() -> void:
