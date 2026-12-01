@@ -14,7 +14,7 @@ out=screenshots/real_match
 cap=() capture=1 judge=1 review= weapons=pistol,revolver,smg,rifle,shotgun,sniper,minigun,knife
 while (($#)); do
   case $1 in
-    --maps | --map-count | --modes | --tiers) cap+=("$1" "$2"); shift 2 ;;
+    --maps | --map-count | --modes | --tiers | --poi) cap+=("$1" "$2"); shift 2 ;;
     --weapons) weapons=$2; cap+=("$1" "$2"); shift 2 ;;
     --local-packs)
       [[ -d $2 ]] || { echo "real_match.sh: --local-packs $2 is not a directory" >&2; exit 2; }

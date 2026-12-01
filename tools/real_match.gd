@@ -5,7 +5,7 @@ extends SceneTree
 ## window's own frame (HUD and all, never cropped or moved), the second view is a camera behind-right of the player, the third a map overview.
 ## Frames land where gs_game_visual_qa_shot.sh expects them (<out>/<item>/_frames/<weapon>/{f,t,o}_NNN.jpg), item = <map>_<mode>_<tier>.
 ## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
-##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR]
+##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR] [--poi x,y,z]
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
@@ -27,6 +27,8 @@ var bots := 4
 var map_count := 2
 ## A folder of staged map packs (fc-dm-maps tools/stage_packs.sh: <id>/<id>.json, .bin, worlds/<id>/), mounted as delivered packs instead of fetched.
 var local_packs := ""
+## --poi x,y,z: the third (overview) view is a close-up of this world point instead (a vehicle, a prop).
+var poi := Vector3.INF
 var errors := 0
 var client: Node = null
 const BEHIND_SPOTS: Array[Vector3] = [Vector3(1.4, 1.5, 2.2), Vector3(-1.4, 1.5, 2.2), Vector3(1.6, 1.4, -2.0), Vector3(-1.6, 1.4, -2.0), Vector3(0.0, 2.2, 1.2)]
@@ -51,6 +53,10 @@ func _initialize() -> void:
 			"--weapons", "--clips": weapons = next.split(",", false)
 			"--bots": bots = next.to_int()
 			"--local-packs": local_packs = next
+			"--poi":
+				var xyz := next.split(",")
+				if xyz.size() == 3:
+					poi = Vector3(xyz[0].to_float(), xyz[1].to_float(), xyz[2].to_float())
 	process_frame.connect(_run, CONNECT_ONE_SHOT)
 
 
@@ -285,6 +291,10 @@ func _place_outside(me: Node) -> void:
 	overview_camera.global_position = centre + Vector3(0.0, 0.8, 0.55).normalized() * reach
 	overview_camera.look_at(centre)
 	overview_camera.far = reach * 3.0
+	if poi != Vector3.INF:
+		overview_camera.global_position = poi + Vector3(4.0, 2.5, 5.0)
+		overview_camera.look_at(poi + Vector3(0.0, 0.8, 0.0))
+		overview_camera.far = 400.0
 
 
 ## The level's bounds, found once per map: every large mesh drawn in the world layer.
