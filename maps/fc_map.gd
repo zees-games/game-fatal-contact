@@ -2,6 +2,7 @@ extends "fc_map_imported.gd"
 
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
+const FcEarlyReads := preload("../game/fc_early_reads.gd")
 ## The default per-frame budget in ms for making the painter's photo materials ahead (`cl_warm_frame_ms` overrides; 0 = unlimited).
 const PAINT_FRAME_MS := 12.0
 
@@ -118,10 +119,7 @@ func to_scene_async(slice: GSFrameSlice) -> Node3D:
 	# The photographs and the bake read on loader threads first: read in-frame, they were
 	# most of a 420 ms startup frame on the bench. Held here so the Painter's load() hits the cache.
 	var bake_floor := floor_y if can_bake() else INF
-	var paths := FcMapPaint.texture_paths()
-	if bake_floor != INF and use_bakes:
-		paths.append(FcPaths.rebase(BAKE_PATH % id))
-	var held := await _read_threaded(paths, slice)
+	var held := await _read_threaded(_drawn_paths(), slice)
 	FcLoadTimeline.mark("level: %d textures read" % held.size())
 
 	var root := Node3D.new()
@@ -147,12 +145,39 @@ func to_scene_async(slice: GSFrameSlice) -> Node3D:
 	held.clear()
 	return root
 
+## The surface photographs and the bake [method to_scene_async] draws this map with; none for an imported map or a
+## headless process, which never read them.
+func _drawn_paths() -> PackedStringArray:
+	if is_imported() or GSPlatform.is_headless():
+		return PackedStringArray()
+	var paths := FcMapPaint.texture_paths()
+	if can_bake() and use_bakes:
+		paths.append(FcPaths.rebase(BAKE_PATH % id))
+	return paths
+
+
+## Asks the loader threads for what [method to_scene_async] will draw this map with, so the reads run under the boot's
+## map io and shader warm instead of after them; it takes them later. Nothing with [code]cl_threaded_reads[/code] off.
+func request_drawn() -> int:
+	return FcEarlyReads.request(_drawn_paths())
+
+
 ## Reads [param paths] on loader threads, a frame at a time, and returns what loaded. Missing paths are skipped.
 ## Nothing where loader threads do not run beside the frame ([method FcFrameProbe.loader_threads_usable]:
 ## not on the threaded web engine either), so the Painter reads them inline as on the single-threaded build.
+## Through [code]fc_early_reads.gd[/code] when it is active: paths [method request_drawn] asked earlier are only taken.
 static func _read_threaded(paths: PackedStringArray, slice: GSFrameSlice) -> Array[Resource]:
 	var held: Array[Resource] = []
 	if not FcFrameProbe.loader_threads_usable():
+		return held
+	if FcEarlyReads.active():
+		FcEarlyReads.request(paths)
+		for path in paths:
+			while FcEarlyReads.reading(path):
+				await slice.pause()
+			var early := FcEarlyReads.take(path)
+			if early != null:
+				held.append(early)
 		return held
 	var asked: PackedStringArray = []
 	for path in paths:

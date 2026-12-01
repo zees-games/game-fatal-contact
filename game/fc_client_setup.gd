@@ -55,6 +55,10 @@ func _ready() -> void:
 	# and it needs no game: read before the game exists, so no frame has a game without a map.
 	var first := _first_map()
 	FcLoadTimeline.mark("setup: map read")
+	# Its surface photographs and bake read on loader threads from here, under the game's build, the map io and the
+	# shader warm; the level build takes them (cl_threaded_reads 0: it reads them itself when it starts).
+	if first != null and first.request_drawn() > 0:
+		FcLoadTimeline.mark("setup: map textures asked")
 	await _setup_frame()
 
 	_make_game()
