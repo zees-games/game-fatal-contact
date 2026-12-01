@@ -13,7 +13,7 @@ const FcBots := preload("../game/fc_bots.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 29
+const EXPECTED_CHECKS := 32
 const MAP := &"surf_10x_reloaded_fixed"
 const BUTTON := 271
 const DOOR := 308
@@ -224,7 +224,8 @@ func _check_body_teams(game: FcGame, map: FcMap) -> void:
 	var _b := game.add_player(22, "B")
 	game.tick({})
 	var teams := {}
-	for body: Dictionary in game.map_io.bodies():
+	var team_bodies: Array = game.map_io.bodies()
+	for body: Dictionary in team_bodies:
 		teams[int(body["id"])] = int(body.get("team", 0))
 	_check(teams.size() == 2, "both players are bodies", str(teams))
 	var seen := teams.values()
@@ -246,3 +247,43 @@ func _check_body_teams(game: FcGame, map: FcMap) -> void:
 	var bodies: Array = ffa.map_io.bodies() if ffa.map_io != null else []
 	_check(bodies.size() == 1, "a free-for-all has its body", str(bodies.size()))
 	_check(not (bodies[0] as Dictionary).has("team") if not bodies.is_empty() else false, "and it carries no team")
+	_check_team_filtered_hurt(team_bodies, bodies)
+
+
+## What the map does with those bodies: a hurt volume behind a `filter_activator_tfteam` for red (the anti-spawn-camp trigger of cp-orange-final, which stands
+## on blue's end) hurts only a body carrying team 2 and never a team-mate of the end it guards, nor a free-for-all body, while an unfiltered volume hurts all.
+func _check_team_filtered_hurt(team_bodies: Array, ffa_bodies: Array) -> void:
+	var io := GSMapIO.new()
+	io.rate = 60
+	var no_outputs: Array = []
+	var records: Array = []
+	for r: Array in [[0, "trigger_hurt", "h_red", [["damage", "20"], ["damagetype", "1"]]], [1, "trigger_hurt", "h_all", [["damage", "20"], ["damagetype", "1"]]],
+			[2, "filter_activator_tfteam", "f_red", [["teamnum", "2"], ["negated", "Allow entities that match criteria"]]]]:
+		records.append({"index": r[0], "classname": r[1], "targetname": r[2], "parentname": "", "pairs": r[3], "outputs": no_outputs})
+	io.load_records(records)
+	var lo := Vector3(-10, -1, -10)
+	var hi := Vector3(10, 5, 10)
+	var planes: Array = [[1, 0, 0, hi.x], [-1, 0, 0, -lo.x], [0, 1, 0, hi.y], [0, -1, 0, -lo.y], [0, 0, 1, hi.z], [0, 0, -1, -lo.z]]
+	var vols: Array = []
+	for i in 2:
+		vols.append({"entity": i, "model": 1, "classname": "trigger_hurt", "kind": "hurt", "targetname": "h_red" if i == 0 else "h_all",
+				"spawnflags": 1, "disabled": false, "outputs": [], "brushes": [planes]})
+	vols[0]["filter"] = "f_red"
+	var volumes := GSMapVolumes.build(GSMapEntities.from_manifest({"volumes": vols}), io)
+	var hurt := {}
+	io.damage_fn = func(body: Variant, _amount: float, _kind: String, attacker: Variant) -> void:
+		hurt["%s:%s" % [(attacker as GSMapEntity).targetname, body]] = true
+	var all: Array = []
+	for body: Dictionary in team_bodies + ffa_bodies:
+		var at := body.duplicate()
+		at["position"] = Vector3.ZERO
+		all.append(at)
+	for i in 5:
+		io.advance(1)
+		volumes.step(all)
+	var team_ok := true
+	for body: Dictionary in team_bodies:
+		team_ok = team_ok and (hurt.has("h_red:%s" % body["body"]) == (int(body.get("team", 0)) == 2))
+	_check(team_ok, "a red-filtered hurt volume hurts only the body carrying team 2, not the side whose spawn it guards", str(hurt))
+	_check(not hurt.has("h_red:%s" % ffa_bodies[0]["body"]), "and never a free-for-all body, which has no team")
+	_check(hurt.has("h_all:%s" % ffa_bodies[0]["body"]), "an unfiltered volume still hurts that body")
