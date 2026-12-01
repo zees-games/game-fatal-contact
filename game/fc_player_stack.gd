@@ -437,6 +437,8 @@ func refresh_spawns() -> void:
 
 ## The per-map spawn edits an admin authors in the workbench (`spawn` profile kind); [method refresh_spawns] applies them.
 var spawn_overrides: GSProfileSet = GSSpawnOverrides.make_set("arena")
+## The per-map weapons an admin places (`weapon_spawn` profile kind); the game's weapon spawns lay them out.
+var weapon_spawn_overrides: GSProfileSet = GSWeaponSpawnOverrides.make_set("arena")
 
 
 ## Floor candidates for a map that ships too few spawn points, found with the map's own trace.

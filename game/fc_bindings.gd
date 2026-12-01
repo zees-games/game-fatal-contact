@@ -126,5 +126,6 @@ static func make() -> GSMenuBindings:
 	# Period is the team menu (gs-menu API 17): the teams, or Play and Spectate in a free-for-all.
 	if GSAddonApi.build_level("gs_menu") >= 17 and keys.has_method(&"add_teams"):
 		var _t: Variant = keys.call(&"add_teams", "Interface")
+	GSGameMapEditMode.add_binding(keys)
 	var _r := keys.renamed(&"bind_bash", ["F"]).renamed(&"bind_launch_props", ["X", "N"]).renamed(&"bind_fire_mode", ["L"])
 	return keys

@@ -1,0 +1,71 @@
+extends GSGameCheckSuite
+
+## Map weapons in a running match: the editor's W tool places one through the workbench api, the match lays it out at once, a taken one comes back after its respawn time.
+##
+## [codeblock]
+## godot --headless --path . res://examples/headless_weapon_spawns.tscn
+## [/codeblock]
+
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const CHECKS := 8
+var ROOT := "user://fc_weapon_spawns_test_%d" % Time.get_ticks_usec()
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.FATAL)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("arena: weapon spawns")
+	if not GSGameMapEditMode.available():
+		print("gs-workbench is not linked: skipped")
+		get_tree().quit(0)
+		return
+	var game := FcGame.new()
+	game.tick_rate = 30
+	game.headless = true
+	game.register_service = false
+	add_child(game)
+	_check(game.setup(FcMap.dm_atrium()).ok, "the match sets up")
+	game.start(0)
+	var stack := game.player_stack
+	stack.spawn_overrides.roots = PackedStringArray([ROOT])
+	stack.weapon_spawn_overrides.roots = PackedStringArray([ROOT])
+	var wb := GSGameWorkbench.new()
+	wb.panel_mode = 1
+	wb.accounts = false
+	wb.config = {"panel": false}
+	wb.listen_host_fn = func() -> bool: return true
+	wb.add_set(stack.spawn_overrides, "Spawn points (per map)")
+	wb.add_set(stack.weapon_spawn_overrides, "Map weapons (per map)")
+	add_child(wb)
+	_check(wb.start().ok, "the workbench starts over both sets")
+	(wb.api.get("runtime") as Object).set("save_root", ROOT)
+	var cam := Camera3D.new()
+	game.add_child(cam)
+	var sites := stack.spawns.sites()
+	cam.global_position = (sites[0].position if not sites.is_empty() else Vector3.ZERO) + Vector3(2.5, 3.0, 0.0)
+	var mode := FcMapEdit.attach(self, wb, game, func() -> Camera3D: return cam)
+	_check(mode != null and mode.toggle().ok, "the editor opens")
+	var drops := game.weapon_drops
+	var spawns := game.weapon_spawns
+	_check(drops != null and spawns != null, "the server has the weapon layer and the spawns")
+	var before := drops.count()
+	mode.editor.call("_tool_key", KEY_W)
+	var id: String = mode.editor.call("click", cam.global_position, Vector3.DOWN)
+	_check(id != "" and drops.count() == before + 1, "a click in weapon mode lays a weapon out at once", "%s %d -> %d" % [id, before, drops.count()])
+	if (spawns.get("_on_point") as Dictionary).is_empty():
+		_report(CHECKS)
+		return
+	var taken := int((spawns.get("_on_point") as Dictionary).values()[0])
+	drops.call("_remove", taken, 1)
+	_check(drops.count() == before, "a taken weapon leaves its point empty")
+	spawns.call("_physics_process", 5.0)
+	_check(drops.count() == before, "it stays away until its respawn time")
+	spawns.call("_physics_process", 20.0)
+	_check(drops.count() == before + 1, "and is back after it")
+	game.free()
+	wb.free()
+	_report(CHECKS)

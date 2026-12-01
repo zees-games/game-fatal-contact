@@ -272,6 +272,8 @@ var drops: FcDrops = null
 ## Weapons lying in the world (thrown with the drop key, or left by the dead): gs-weapon's layer
 ## under [member weapon_drop_rules], whose cvars are the server owner's and outlive a map change.
 var weapon_drops: GSWeaponDrops = null
+## The map's authored weapons (`weapon_spawn` profile), server only: [code]fc_weapon_spawns.gd[/code].
+var weapon_spawns: Node = null
 var weapon_drop_rules: GSWeaponDropRules = GSWeaponDropRules.new()
 ## Thrown knives (GSWeaponKnives, gs-weapon), and their server rules: one dictionary for the game's life, so cvars outlive a map.
 var knives: GSWeaponKnives = null

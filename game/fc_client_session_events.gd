@@ -652,6 +652,7 @@ func _start_remote_workbench() -> void:
 	wb.remote_fn = func() -> bool: return true
 	if game != null and game.player_stack != null and game.player_stack.spawn_overrides != null:
 		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
+		wb.add_set(game.player_stack.weapon_spawn_overrides, "Map weapons (per map)")
 	add_child(wb)
 	var started := wb.start(_profile_runtime)
 	GSLog.result(CHANNEL, "the remote workbench", started)
@@ -677,6 +678,7 @@ func _start_solo_workbench() -> void:
 	wb.listen_host_fn = func() -> bool: return true
 	if game.player_stack != null and game.player_stack.spawn_overrides != null:
 		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
+		wb.add_set(game.player_stack.weapon_spawn_overrides, "Map weapons (per map)")
 	for set: GSProfileSet in _solo_binder.profile_sets():
 		wb.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
 	if game.noblock != null:

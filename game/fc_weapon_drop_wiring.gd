@@ -25,6 +25,13 @@ static func build(game) -> void:
 	layer.look_of = look
 	game.weapon_drops = layer
 	game.add_child(layer)
+	if layer.is_authority:
+		var spawns: Node = preload("fc_weapon_spawns.gd").new()
+		spawns.name = "WeaponSpawns"
+		spawns.game = game
+		game.weapon_spawns = spawns
+		game.add_child(spawns)
+		spawns.refresh()
 	# A client parks its bodies under the loading cover; a server that draws nothing has no cover, and
 	# its first throw of each weapon built and measured the model inside a tick (75 ms for a rifle).
 	# The server parks them here, before its first tick.
