@@ -4,6 +4,8 @@
 # The box is --box (default staging02). ph has no GPU and no Xorg: GPU_XORG=1 fails loudly there, and a windowed run (llvmpipe) crashes
 # with signal 11, so ph needs --headless (frame times are then CPU-only, no render rows). GPU_XORG=0 is always honoured; staging boxes keep GPU_XORG=1.
 bench_box=staging02 bench_hl=0
+# The GPU box gets the tree without .git: stamp the commit first so the profiler report never says "unknown" (gs-profiler build_stamp.sh).
+(cd "$(dirname "$0")/.." && addons/gs_profiler/tools/build_stamp.sh . >/dev/null 2>&1) || true
 for ((i = 1; i <= $#; i++)); do
 	[[ ${!i} == -- ]] && break
 	[[ ${!i} == --headless ]] && bench_hl=1
