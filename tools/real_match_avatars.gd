@@ -1,0 +1,244 @@
+extends "real_match.gd"
+
+## The real-match avatar capture (docs/real-match-review.md "Avatars"): the shipped client playing a real map with bots, one clip per team body
+## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture. It reuses tools/real_match.gd's boot, map entry,
+## views and saving, so only what differs lives here:
+##   f_NNN  first person, the window itself with its HUD, the player wearing that body (arms, rifle in hand)
+##   t_NNN  a camera orbiting a bot that wears the body, 3 m out, full body, a new angle every frame (front, sides, back; in the map's own light)
+##   o_NNN  the opponent's view: the same bot from 6 to 8 m at eye height, the way another player meets it
+## Each clip prints one AVATARMATCH line: the body the HUD side expects against the one drawn, its texturing (no flat-colour materials), its height
+## and whether it stands upright; ok false fails the run.
+##   godot --path . --script tools/real_match_avatars.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --bodies fc_swat,fc_military
+
+const DEFAULT_BODIES := "fc_swat,fc_military"
+## A standing operator: tall enough to be a person, not a giant or a toddler (metres, drawn mesh bounds).
+const HEIGHT_RANGE := Vector2(1.45, 2.1)
+const ORBIT_RADIUS := 3.0
+const OPPONENT_DISTANCES: Array[float] = [6.0, 7.0, 8.0]
+
+var bodies: PackedStringArray = DEFAULT_BODIES.split(",")
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	for i in args.size():
+		if args[i] == "--bodies" and i + 1 < args.size():
+			bodies = args[i + 1].split(",", false)
+	super._initialize()
+
+
+func _run() -> void:
+	var _scratch := FcPresentation.use_scratch_settings("real_match_avatars")
+	var clips := 0
+	for tier in tiers:
+		for mode in modes:
+			await _boot(tier)
+			var picks := maps
+			if picks.is_empty():
+				picks = await _default_maps()
+			for map_id in picks:
+				var item := "%s_%s_%s" % [map_id, mode, tier]
+				if not await _enter(map_id, mode):
+					errors += 1
+					printerr("real_match_avatars: %s did not reach a live match" % item)
+					continue
+				for body in bodies:
+					await _avatar_clip(item, body, mode)
+					clips += 1
+			client.queue_free()
+			await process_frame
+	print("VISUALQA_DONE %d clips, %d errors" % [clips, errors])
+	quit(1 if errors > 0 else 0)
+
+
+## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
+func _avatar_clip(item: String, body: String, mode: String) -> void:
+	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
+	var me: Node = await _arm("rifle")
+	if me == null:
+		errors += 1
+		printerr("real_match_avatars: %s %s: arsenal refused the rifle" % [item, body])
+		return
+	if not await _wear(me, body, TeamBodies, mode):
+		errors += 1
+		print("AVATARMATCH " + JSON.stringify({"item": item, "asset": "fc-player-classes/" + body, "ok": false, "why": "no side or deal puts the player in %s" % body}))
+		return
+	await _seconds(2.0)
+	me = await _arm("rifle")
+	var dir := "%s/%s/_frames/%s" % [out_dir, item, body]
+	DirAccess.make_dir_recursive_absolute(dir)
+	var bot: Node = null
+	for i in FRAMES:
+		bot = _find_bot(body, bot)
+		if bot == null:
+			# Bots that wear it were killed or have not respawned: wait a little, the clip needs one in view.
+			for _w in 40:
+				await _seconds(0.25)
+				bot = _find_bot(body, null)
+				if bot != null:
+					break
+		if bot == null:
+			errors += 1
+			printerr("real_match_avatars: %s %s: no living bot wears it" % [item, body])
+			return
+		if not _armed(me, "rifle"):
+			me = await _arm("rifle")
+			if me == null:
+				errors += 1
+				return
+		await RenderingServer.frame_post_draw
+		_save(dir, "f", i, root)
+		_aim_orbit(bot, i)
+		_aim_opponent(bot, i)
+		client._set_third_person(false)
+		await RenderingServer.frame_post_draw
+		_save(dir, "t", i, behind_view)
+		_save(dir, "o", i, overview_view)
+		await _seconds(FRAME_GAP)
+	_check_avatar(item, body, mode, me, bot, TeamBodies)
+
+
+## Puts the player in [param body]: the side wearing it in a team mode, else the free-for-all deal ordered so the player's id picks it. False when none does.
+func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") -> bool:
+	var game: Object = client.game
+	var sides: Array = []
+	for t in game.call(&"teams"):
+		if not t.is_spectator:
+			sides.append(t)
+	print("real_match_avatars: mode %s has %d playable side(s), player team %d" % [mode_now, sides.size(), int(me.team)])
+	if sides.size() >= 2:
+		for t in sides:
+			if t.is_spectator:
+				continue
+			if String(TeamBodies.call(&"body_of", t.id, me.player_id, me.avatar)) == body:
+				if me.team != t.id:
+					var res: GSResult = client._local_team_menu.join(me.player_id, t.id, true)
+					if not res.ok:
+						return false
+					await _seconds(1.0)
+					await _live(LIVE_WAIT)
+				return true
+		return false
+	# The deal is player_id % size over the loaded bodies in config order: rotate the list so this player lands on the body.
+	var all := String(game.config.get(&"team_bodies")).split(",", false)
+	var rest := PackedStringArray()
+	for id in all:
+		if id != body:
+			rest.append(id)
+	var wanted := PackedStringArray()
+	var at := absi(int(me.player_id)) % maxi(1, all.size())
+	for k in all.size():
+		wanted.append("")
+	wanted[at] = body
+	var r := 0
+	for k in all.size():
+		if wanted[k] == "":
+			wanted[k] = rest[r]
+			r += 1
+	game.config.set(&"team_bodies", ",".join(wanted))
+	await _seconds(2.0)
+	return String(TeamBodies.call(&"body_of", me.team, me.player_id, me.avatar)) == body
+
+
+## A living bot wearing [param body] ([param keep] when it still does), else null.
+func _find_bot(body: String, keep: Node) -> Node:
+	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body):
+		return keep
+	var bots: Dictionary = client.get(&"_bots")
+	for id: int in bots:
+		var p: Variant = bots[id]
+		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null:
+			return p
+	return null
+
+
+## [param cam] at a clear spot around [param centre] at [param radius]/[param height], shrinking the radius while geometry is in the way.
+func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, from: Vector3) -> Vector3:
+	var space := root.world_3d.direct_space_state
+	for shrink: float in [1.0, 0.7, 0.5]:
+		var at: Vector3 = centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * shrink + Vector3(0.0, height, 0.0)
+		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at)).is_empty():
+			return at
+	return centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * 0.4 + Vector3(0.0, height, 0.0)
+
+
+## The orbit view: a new angle per frame round the bot, full body.
+func _aim_orbit(bot: Node, i: int) -> void:
+	var feet: Vector3 = (bot as Node3D).global_position
+	var chest := feet + Vector3(0.0, 1.0, 0.0)
+	var heading := float(bot.global_rotation.y) + TAU * float(i) / float(FRAMES)
+	behind_camera.global_position = _clear_spot(feet, heading, ORBIT_RADIUS, 1.35 + 0.25 * sin(float(i)), chest)
+	behind_camera.look_at(chest)
+
+
+## The opponent view: in front of the bot (swinging ±45 degrees), eye height, 6 to 8 m away.
+func _aim_opponent(bot: Node, i: int) -> void:
+	var feet: Vector3 = (bot as Node3D).global_position
+	var chest := feet + Vector3(0.0, 1.1, 0.0)
+	var heading := float(bot.global_rotation.y) + PI + deg_to_rad(45.0) * sin(float(i) * 0.9)
+	var dist := OPPONENT_DISTANCES[i % OPPONENT_DISTANCES.size()]
+	overview_camera.far = 400.0
+	overview_camera.global_position = _clear_spot(feet, heading, dist, 1.6, chest)
+	overview_camera.look_at(chest)
+
+
+## The AVATARMATCH line: HUD side against drawn body, textures, height, upright. Counts an error on any mismatch.
+func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node, TeamBodies: Object) -> void:
+	var game: Object = client.game
+	var team_name := ""
+	var colour := ""
+	if game != null and bot != null:
+		var def: Variant = game.call(&"team_def", int(bot.team))
+		if def != null:
+			team_name = String(def.display_name)
+			colour = (def.colour as Color).to_html(false)
+	var hud_weapon: String = client.hud.ammo.weapon_name if client.hud != null and client.hud.ammo != null else ""
+	var mine := String(me.get(&"_team_worn")) if me != null and is_instance_valid(me) else ""
+	var worn := String(bot.get(&"_team_worn")) if bot != null and is_instance_valid(bot) else ""
+	var expect := String(TeamBodies.call(&"wear_key", int(bot.team), int(bot.player_id), bot.avatar)) if bot != null and is_instance_valid(bot) else ""
+	var meshes := 0
+	var flat := 0
+	var box := AABB()
+	var first := true
+	var upright := -2.0
+	if bot != null and is_instance_valid(bot) and bot.body_mesh != null:
+		for node: Node in bot.body_mesh.find_children("*", "MeshInstance3D", true, false):
+			var mi := node as MeshInstance3D
+			if mi.mesh == null or not mi.is_visible_in_tree():
+				continue
+			meshes += 1
+			for s in mi.mesh.get_surface_count():
+				if _is_flat(mi.get_active_material(s)):
+					flat += 1
+			var b := mi.global_transform * mi.get_aabb()
+			box = b if first else box.merge(b)
+			first = false
+		var fig: Node3D = bot.get(&"figure")
+		upright = fig.global_transform.basis.y.y if fig != null else -2.0
+	var height := box.size.y
+	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
+	var ok := worn.begins_with(body) and worn == expect and mine.begins_with(body) and meshes > 0 and flat == 0 \
+		and height >= HEIGHT_RANGE.x and height <= HEIGHT_RANGE.y and upright > 0.9 and feet_off < 0.35 and hud_weapon != ""
+	if not ok:
+		errors += 1
+	print("AVATARMATCH " + JSON.stringify({"item": item, "asset": "fc-player-classes/" + body, "mode": mode, "team": team_name, "team_colour": colour,
+		"worn": worn, "expected": expect, "player_worn": mine, "meshes": meshes, "flat_materials": flat, "height_m": snappedf(height, 0.01),
+		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "hud_weapon": hud_weapon, "ok": ok}))
+
+
+## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).
+func _is_flat(mat: Material) -> bool:
+	if mat == null:
+		return true
+	if mat is BaseMaterial3D:
+		var b := mat as BaseMaterial3D
+		return b.albedo_texture == null and not b.vertex_color_use_as_albedo
+	if mat is ShaderMaterial:
+		var sm := mat as ShaderMaterial
+		if sm.shader == null:
+			return true
+		for u: Dictionary in sm.shader.get_shader_uniform_list():
+			if sm.get_shader_parameter(u["name"]) is Texture2D:
+				return false
+		return true
+	return false

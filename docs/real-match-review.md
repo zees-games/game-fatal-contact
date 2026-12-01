@@ -7,3 +7,9 @@ Every weapon prints a `REALMATCH {json}` line: held id, drawn id (`view_model.eq
     bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/real_match_shot.sh --out screenshots/real_match --fresh all --no-report -- --modes ffa,tdm --tiers default,low --map-count 2
 
 `tests/fixtures/owner_bootstrap/{1,2,3}.png` are the owner's bootstrap screenshots (navy dotted arms, oversized rifle, REVOLVER HUD with a rifle drawn, one hex wall texture); the judge must call all three wrong.
+
+## Avatars
+
+`bash tools/real_match.sh --avatars [--modes ffa,tdm] [--tiers default,low] [--map-count 2] [--no-judge]` runs `tools/real_match_avatars.gd` (it extends `real_match.gd`): bots wear each team body (`fc_swat`, `fc_military` from fc-player-classes), the player joins the side wearing it (TDM) or the FFA deal is reordered to pick it. Per body: `f_` first-person arms, `t_` orbit around a living bot wearing it, `o_` opponent view. Each body prints an `AVATARMATCH {json}` line (worn key vs `FcTeamBodies.wear_key`, mesh count, flat-material count, drawn height, feet offset, upright, HUD weapon label); `ok` false fails the run. The judge then writes `verdict.json` with `asset: fc-player-classes/<body>`, which `lib/assets-verdict.mjs` ingests into the Nightly asset score.
+
+Known first-run findings (dm_box, TDM request): fc_swat measured 1.37 m tall (classes.json says 1.8 m), fc_military 1.49 m; the orbit view shows the spawn-protection bubble over the body, so wait it out before framing.

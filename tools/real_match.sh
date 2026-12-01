@@ -7,9 +7,11 @@
 # --local-packs DIR: mount the packs staged in DIR (fc-dm-maps `GS_PY="python3 -P" GS_MAP_CONVERT=dot-map-convert tools/stage_packs.sh DIR ids...`) as delivered
 # content instead of the CDN's: DIR is copied to ./local_packs (gitignored, so the GPU box's sync carries it) and tools/real_match.gd mounts each
 # <id>/ with FcImportedMaps.add_mounted; with no --maps the capture plays those ids.
+#   tools/real_match.sh --avatars [...]  the avatar mode: tools/real_match_avatars.sh (bots wearing fc_swat / fc_military)
 # Exit: 0 every capture clean and every verdict production ready, 1 otherwise.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+[[ ${1:-} == --avatars ]] && { shift; exec bash tools/real_match_avatars.sh "$@"; }
 out=screenshots/real_match
 cap=() capture=1 judge=1 review= weapons=pistol,revolver,smg,rifle,shotgun,sniper,minigun,knife
 while (($#)); do
