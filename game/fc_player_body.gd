@@ -255,6 +255,10 @@ func _held_code_cached() -> int:
 		_held_code = FcAttach.held_code(arsenal)
 	return _held_code
 
+## Emitted when a world model is hung on the hand, with the player: a rebuilt body (a team switch) makes its gun
+## afresh, so whoever wired the old one (the shot player's sharing) wires this one.
+signal held_made(who: Node3D)
+
 ## Hangs a [AwWorldModel] on [method attachment]'s hand. Client side, with the body.
 func _hold_weapon() -> void:
 	if held != null:
@@ -277,6 +281,7 @@ func _hold_weapon() -> void:
 	# A new gun processes; the thinning's record of the old one would keep the next switch from reaching it.
 	_held_thin = false
 	_refresh_crowd_bits()
+	held_made.emit(self)
 
 ## What the drawn body wears for its side ([method FcTeamBodies.wear_key]; "" its own look), and the
 ## team and [member FcTeamBodies.version] it was last judged for.

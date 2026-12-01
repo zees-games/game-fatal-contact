@@ -487,6 +487,8 @@ func _on_player_added(added: FcPlayer) -> void:
 
 	if added == player:
 		return
+	if not added.held_made.is_connected(_share_shots_of):
+		added.held_made.connect(_share_shots_of)
 	if added.body_mesh == null and _builds_in_frames():
 		_queue_body(added)
 		return
