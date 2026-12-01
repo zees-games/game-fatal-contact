@@ -2,6 +2,7 @@ extends "fc_player_stack_calls.gd"
 
 const FcContent := preload("fc_content.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcNativesStamp := preload("fc_natives_stamp.gd")
 
 const CHANNEL := "arena.stack"
 const SERVICE := &"arena_player_stack"
@@ -132,8 +133,7 @@ static func gs_sim_status() -> String:
 		parts.append("%s=%s" % [module, ("on" if used else "off") if loaded else "missing"])
 	if not any:
 		return "gs-sim: native library not loaded, the GDScript twins run (bootstrap fetches it; web never has it)"
-	var stamp := FileAccess.get_file_as_string("res://addons/gs_sim/bin/.natives-linux-x86_64").strip_edges().get_slice(" ", 0)
-	return "gs-sim: native version=%s %s" % [stamp if not stamp.is_empty() else "?", " ".join(parts)]
+	return "gs-sim: native version=%s %s" % [FcNativesStamp.tag(), " ".join(parts)]
 
 
 func _exit_tree() -> void:

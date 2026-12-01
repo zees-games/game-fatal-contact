@@ -9,9 +9,10 @@ const FcProfilerContext := preload("../game/fc_profiler_context.gd")
 const FcAudioManager := preload("../game/fc_audio_manager.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
+const FcNativesStamp := preload("../game/fc_natives_stamp.gd")
 
 const SECTIONS := 5
-const CHECKS := 41
+const CHECKS := 44
 
 var _entered := 0
 var _completed := 0
@@ -50,6 +51,15 @@ func _test_natives() -> void:
 	_check(str(n.status).begins_with("gs-sim:"), "the status is gs_sim_status()", str(n.status))
 	_check(n.fc_hull_native == ("1" if n.hull_native else "0"), "the hull cvar matches the flag")
 	_check(n.loaded == ClassDB.class_exists(&"GSSimFpsBody"), "loaded follows the class")
+	var stamp_file := FcNativesStamp.DIR + ".natives-" + FcNativesStamp.platform()
+	_check(FcNativesStamp.platform().contains("-"), "the stamp names a platform", FcNativesStamp.platform())
+	if FileAccess.file_exists(stamp_file):
+		var want := FileAccess.get_file_as_string(stamp_file).strip_edges().get_slice(" ", 0)
+		_check(n.stamp == want and n.stamp != "unknown", "the natives stamp is the bootstrap's tag, never unknown", str(n.stamp))
+		_check(str(n.status).contains("version=%s" % want), "the status line carries the same tag", str(n.status))
+	else:
+		_check(true, "no stamp file in this checkout: nothing to compare")
+		_check(true, "no stamp file in this checkout: nothing to compare")
 	_done()
 
 
