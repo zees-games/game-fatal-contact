@@ -80,13 +80,6 @@ func _boot(tier: String) -> void:
 	client.set("mouse_capture_override", true)
 	client.set("offline_bots", bots)
 	root.add_child(client)
-	if tier == "low":
-		var settings: Object = client.presentation.settings
-		for key: StringName in LOW_TIER:
-			var res: GSResult = settings.set_value(key, LOW_TIER[key])
-			if not res.ok:
-				errors += 1
-				printerr("real_match: low tier setting %s refused: %s" % [key, str(res.error)])
 	_make_views()
 	var gate: Object = client.get("gate")
 	var waited := 0.0
@@ -95,6 +88,16 @@ func _boot(tier: String) -> void:
 		waited += 0.25
 		gate = client.get("gate")
 	await _live(LIVE_WAIT)
+	if tier == "low":
+		while client.get("presentation") == null or client.presentation.get("settings") == null:
+			await _seconds(0.25)
+		var settings: Object = client.presentation.settings
+		for key: StringName in LOW_TIER:
+			var res: GSResult = settings.set_value(key, LOW_TIER[key])
+			if not res.ok:
+				errors += 1
+				printerr("real_match: low tier setting %s refused: %s" % [key, str(res.error)])
+		await _seconds(1.0)
 
 
 func _default_maps() -> PackedStringArray:
