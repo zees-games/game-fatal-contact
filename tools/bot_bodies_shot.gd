@@ -48,6 +48,7 @@ func _run() -> void:
 	for f in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out.get_base_dir()))
 	var err := root.get_texture().get_image().save_png(out)
 	print("bot_bodies_shot: saved %s (%s) bots=%d bad=%d" % [out, error_string(err), seen.size(), bad])
 	quit(0 if err == OK and bad == 0 and not seen.is_empty() else 1)
