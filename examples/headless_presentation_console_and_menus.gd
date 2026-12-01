@@ -293,6 +293,7 @@ func _check_bot_flag() -> void:
 		flags[str(row["id"])] = row.get("bot")
 	_check(flags.get("7") == false and flags.get("900000003") == true, "a scoreboard row says whether it is a bot", str(flags))
 	scores.free()
+	records.free()
 
 
 func _check_controls_page(p: FcPresentation, menu: GSMenu) -> void:
