@@ -26,6 +26,7 @@ var _queries := false
 var _native_us := false
 var _ctl_us := false
 var _brain_us := false
+## `--weapon-census 1`: fc_weapon_census on (game/fc_weapon_census.gd): its `pwx_*` spans split p_weapons by path (idle batch join, batch run, idle row, cooling, full tick). Its `wc_*` counts only reach a sim host's sections line.
 ## `--weapon-us 1`: the rig's and the arsenal's parts of p_weapons, in microseconds per call (off by default: the clocks are inside p_weapons).
 var _weapon_us := false
 ## `--ctl-native 0|1`: the ctl_native cvar (FcPlayer.body_cols and GSFpsController.direct_getters) for an A/B of the controller's direct reads.
@@ -83,6 +84,7 @@ func _ready() -> void:
 	_ctl_us = int(args.get("ctl-us", 0)) != 0
 	_brain_us = int(args.get("brain-us", 0)) != 0
 	_weapon_us = int(args.get("weapon-us", 0)) != 0
+	preload("../game/fc_weapon_census.gd").on = int(args.get("weapon-census", 0)) != 0
 	_native_us = int(args.get("native-us", 0)) != 0 and ClassDB.class_exists(&"GSSimFpsBody")
 	_max_steps = int(args.get("max-steps", -1))
 	_fine = int(args.get("fine", 1)) != 0
