@@ -87,7 +87,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var costs: Array[float] = []
 	var worst := 0.0
 	var worst_at := 0.0
-		var landed := 0
+	var landed := 0
 	var shots := 0
 	var tick := 1000
 	FcFrameProbe.slow_tick_usec = 1
