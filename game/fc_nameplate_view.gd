@@ -31,6 +31,8 @@ static var _batch_pose: bool = false
 static var _render_has_gate: int = -1
 ## Whether the library's render stages have the body turn (`pose`, gs-sim after 897aecd): -1 until probed, once.
 static var _render_has_pose: int = -1
+## Whether the library can take a tag over from the script's placement (`adopt_tag`): -1 until probed, once.
+static var _render_has_adopt: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
 static var _frame_camera: Camera3D = null
 static var _frame_camera_at: int = -1
@@ -44,6 +46,10 @@ static var _q_tag_basis := Basis.IDENTITY
 ## The parity answers worked out in script for the queued tags: a code each and twelve floats per code 1.
 static var _q_tag_expect := PackedInt32Array()
 static var _q_tag_n := 0
+
+## Whether the script placed this tag since the native stage last did ([method _place_health_tag]): the next native
+## placement takes it over with the script's record ([member _tag_xf], [member _tag_eye], [member _tag_placed]).
+var _tag_by_script: bool = false
 
 ## What [method _tag_shown] decided, written in place of a fresh array per body per frame.
 var _shown_bar: bool = false
@@ -76,6 +82,12 @@ static func _render_pose_ready() -> bool:
 	if _render_has_pose < 0:
 		_render_has_pose = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"pose") else 0  # perf-lint: allow dynamic_call probed once a process
 	return _render_has_pose == 1
+
+## Whether the gs-sim tag stage can take a tag over from the script (`adopt_tag`), probed once a process.
+static func _render_adopt_ready() -> bool:
+	if _render_has_adopt < 0:
+		_render_has_adopt = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"adopt_tag") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _render_has_adopt == 1
 
 ## Zeroes the parity counters.
 static func reset_render_parity() -> void:
@@ -203,6 +215,7 @@ func _present_health_tag(delta: float) -> void:
 ## then a look_at was three (position, transform, scale), each carried down to the bar and the label. Nothing is written when
 ## the tag is where it was left and the camera has not moved, which is the same picture.
 func _place_health_tag(at: Vector3, camera_now: Camera3D) -> void:
+	_tag_by_script = true
 	if camera_now == null or not _health_tag.is_inside_tree():
 		_health_tag.global_position = at
 		_tag_placed = false
@@ -228,6 +241,11 @@ func _place_health_tag(at: Vector3, camera_now: Camera3D) -> void:
 ## [method _place_health_tag]. With parity on, the script's own answer is worked out first, without writing it. The
 ## queues keep their size between frames (written by index, cut to the count at the call): a steady crowd allocates nothing.
 func _queue_health_tag(at: Vector3, camera_now: Camera3D) -> void:
+	# A tag the script placed meanwhile: the native record of it is stale, so the stage starts from the script's.
+	if _tag_by_script:
+		_tag_by_script = false
+		if _render_adopt_ready():
+			_render.adopt_tag(_health_tag, _tag_xf, _tag_eye, _tag_placed)
 	var i := _q_tag_n
 	if i == 0:
 		_q_tag_eye = camera_now.global_position
