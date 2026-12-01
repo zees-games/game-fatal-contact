@@ -456,6 +456,7 @@ const BOT_CHECK_SEC := 1.0
 var _bot_quota: GSBotQuota = null
 var _bot_roster := GSBotRoster.new()
 var _since_bot_check := 0.0
+var _last_short := -1
 
 
 ## Adds or removes bots until there are as many as the quota wants for the people here. Newest out first, so a person joining takes the place of the bot that came last and the longest-standing bots keep their scores.
@@ -471,10 +472,14 @@ func _keep_bots() -> void:
 
 	# Named from gs-bot's pool, never a person's name and never "Bot 3".
 	var taken: Array = game.players().map(func(p) -> String: return p.display_name)
-	var _kept := _bot_roster.keep(wanted, bots,
+	var kept := _bot_roster.keep(wanted, bots,
 		func(bot_name: String) -> int: return bridge.add_bot(bot_name),
 		func(id: int) -> void: bridge.remove_bot(id),
 		taken)
+	# The roster stops at the first refusal and says so only at debug; a quota that cannot be met is said once per change.
+	if kept.size() < wanted and kept.size() != _last_short:
+		GSLog.warn("FcModule", "bot_quota is short: the game refused a bot", {"have": kept.size(), "wanted": wanted})
+	_last_short = kept.size() if kept.size() < wanted else -1
 
 
 ## One authoritative tick.

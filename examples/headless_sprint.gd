@@ -26,7 +26,7 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
-func _speed(native: bool, buttons: int, rewrite_speed: bool) -> float:
+func _speed(native: bool, buttons: int, rewrite_speed: bool, release_at: int = -1) -> float:
 	GSFpsMotor.native_tick = native
 	GSFpsMotor.native_full = native
 	GSFpsPhysicsBody.native_enabled = native
@@ -39,6 +39,8 @@ func _speed(native: bool, buttons: int, rewrite_speed: bool) -> float:
 	c.move = Vector2(0.0, 1.0)
 	c.buttons = buttons
 	for i in 120:
+		if i == release_at:
+			c.buttons = 0
 		if rewrite_speed:
 			t.max_speed = 5.74 + (0.5 if i % 2 == 0 else 0.0)
 		motor.simulate(s, c, STEP)
@@ -95,8 +97,33 @@ func _shift_sprints() -> void:
 		"holding the Dash action while moving puts the sprint bit on the command", "buttons %d move %s" % [command.buttons, command.move])
 
 
+## Press, hold, release: the sprint bit drops with the key, and the speed falls back to a run (no stuck sprint).
+func _release_stops_sprint() -> void:
+	var keys := FcBindings.make()
+	for row in keys.rows:
+		keys.apply_row(row, str(row["default"]))
+	var sampler := GSFpsSampler.new(FcPlayer.fc_tunables())
+	Input.action_press(FcBindings.DASH)
+	Input.action_press(&"gs_fps_forward")
+	var held := sampler.sample(STEP)
+	var held2 := sampler.sample(STEP)
+	Input.action_release(FcBindings.DASH)
+	var released := sampler.sample(STEP)
+	var released2 := sampler.sample(STEP)
+	Input.action_release(&"gs_fps_forward")
+	_check(held.is_pressed(GSFpsCommand.BUTTON_SPRINT) and held2.is_pressed(GSFpsCommand.BUTTON_SPRINT), "sprint stays on while Dash is held")
+	_check(not released.is_pressed(GSFpsCommand.BUTTON_SPRINT) and not released2.is_pressed(GSFpsCommand.BUTTON_SPRINT),
+		"releasing Dash while still moving drops the sprint bit on the next command", "buttons %d / %d" % [released.buttons, released2.buttons])
+	for native: bool in [false, true]:
+		for rewrite: bool in [false, true]:
+			var run := _speed(native, 0, rewrite)
+			var after := _speed(native, GSFpsCommand.BUTTON_SPRINT, rewrite, 60)
+			_check(absf(after - run) < run * 0.03, "speed falls back to a run after release (native %s, rewrites %s)" % [native, rewrite], "%.2f vs run %.2f" % [after, run])
+
+
 func _run() -> void:
 	_shift_sprints()
+	_release_stops_sprint()
 	if ClassDB.class_exists(&"GSSimHullWorld"):
 		var brun := _batched(0)
 		var bsprint := _batched(GSFpsCommand.BUTTON_SPRINT)

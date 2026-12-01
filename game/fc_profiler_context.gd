@@ -89,12 +89,20 @@ static func game_context(game: Object, bridge: Object = null) -> Dictionary:
 		hosted = (bridge.call(&"bot_ids") as Array).size()
 	var bots := 0
 	var players := 0
+	var dead := 0
 	if game.has_method(&"player_ids"):
 		for id: int in game.call(&"player_ids"):
 			players += 1
 			if id >= FcGame.BOT_SESSION_BASE:
 				bots += 1
+	if game.has_method(&"players"):
+		for p: Object in game.call(&"players"):
+			if p.has_method(&"is_alive") and not bool(p.call(&"is_alive")):
+				dead += 1
 	out["players"] = players
+	# Dead ones are still players (and still counted above); a run that looks short of its quota is told apart here.
+	out["players_dead"] = dead
+	out["players_alive"] = players - dead
 	out["bots"] = maxi(bots, hosted)
 	out["bots_hosted"] = hosted
 	return out
