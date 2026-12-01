@@ -226,6 +226,7 @@ func _gun_in_hand() -> GSWeaponDef:
 func _exit_tree() -> void:
 	super()
 	_drain_model_reads()
+	preload("fc_early_reads.gd").drop()
 	FcTickBudget.shed_now = 0.0
 	if _local_team_menu != null:
 		_local_team_menu.release()
