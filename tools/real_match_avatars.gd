@@ -15,6 +15,7 @@ const DEFAULT_BODIES := "fc_swat,fc_military"
 ## 1.37 m, not the 1.8 m of classes.json, which is the body's nominal height before the game fits it to its world); drawn mesh bounds.
 ## Every FULL_EVERY-th frame of a clip is also kept as a full-resolution PNG.
 const FULL_EVERY := 4
+const PlayerTunables := preload("../game/fc_player_tunables.gd")
 const HEIGHT_RANGE := Vector2(0.9, 1.2)
 const ORBIT_RADIUS := 2.4
 ## Close enough that the bot fills a third of the frame, so the judge can read the model.
@@ -244,7 +245,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 			diag = "fig_height=%s model_scale=%s fig_scale=%s crouch=%s" % [fig.get(&"height"), (mdl.global_transform.basis.get_scale() if mdl != null else "none"), fig.global_transform.basis.get_scale(), bot.get(&"crouched")]
 	var height := box.size.y
 	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
-	var stand: float = FcPlayerTunables.stand_height_m()
+	var stand: float = PlayerTunables.stand_height_m()
 	var ok := worn.begins_with(body) and worn == expect and mine.begins_with(body) and meshes > 0 and flat == 0 \
 		and height >= HEIGHT_RANGE.x * stand and height <= HEIGHT_RANGE.y * stand and upright > 0.9 and feet_off < 0.35 and hud_weapon != ""
 	if not ok:
