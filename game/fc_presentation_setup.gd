@@ -541,6 +541,9 @@ func _build_fx() -> GSResult:
 	fx.config.allow_flashes = settings.get_bool(&"allow_flashes", true)
 	fx.config.max_decals = 192
 	fx.config.penetration_decals = settings.get_bool(&"penetration_decals", true)
+	# `cl_decal_pool 0` (launch argument or URL query): every bullet hole instanced and freed, the path before gs-fx 15.
+	if FcFrameProbe.launch_value("cl_decal_pool") == "0" and &"decal_pool" in fx.config:
+		fx.config.set(&"decal_pool", false)
 	add_child(fx)
 
 	var res := fx.setup()

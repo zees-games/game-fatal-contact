@@ -2,6 +2,7 @@
   "format": 1,
   "addons": {
     "fc_weapons": 54,
+    "gs_fx": 12,
     "gs_game": 68,
     "gs_weapon": 40,
     "gs_bot": 44,

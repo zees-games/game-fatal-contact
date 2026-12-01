@@ -1,6 +1,10 @@
 extends RefCounted
 ## Fatal Contact's effect catalogue, split from FcPresentation for length.
 
+## gs-fx's decal pool (GSFxDecalPool, reset on reuse); below it a pooled decal would keep a stale size.
+const DECAL_POOL_LEVEL := 15
+
+
 static func make(fx_dir: String, explosion_id: StringName) -> GSFxCatalogue:
 	var c := GSFxCatalogue.new()
 
@@ -13,6 +17,10 @@ static func make(fx_dir: String, explosion_id: StringName) -> GSFxCatalogue:
 	# Ten minutes; the ring is what bounds the count.
 	var hole := _scene(fx_dir, &"bullet_hole", "bullet_hole", 600000, 1, 20, 50.0, 1)
 	hole.kind = GSFxDef.Kind.DECAL
+	# gs-fx 15's decal pool resets a reused hole to the scene's size before FcHoleSizes refits it, so a penetration
+	# hole never keeps another weapon's size; the oldest moves in place once the ring is full (`cl_decal_pool 0`: off).
+	if GSAddonApi.build_level("gs_fx") >= DECAL_POOL_LEVEL:
+		hole.set(&"pooled", true)
 	c.add(hole)
 	c.add(_scene(fx_dir, &"death_burst", "death_burst", 1500, 12, 70, 80.0, 2))
 	# Drawn at every quality and above all but the hurt flash: where something went off is information.
@@ -60,7 +68,7 @@ static func _scene(fx_dir: String, id: StringName, scene: String, lifetime_ms: i
 
 
 ## [param d] reused from gs-fx's per-scene pool (level 13; `--fx-pool-per-scene 0` frees each as before).
-## Not bullet_hole: FcHoleSizes refits only the shot's own hole, so a reused one would keep another weapon's size.
+## Not bullet_hole: FcHoleSizes refits only the shot's own hole, so it uses gs-fx's decal pool, which resets it ([method make]).
 static func _pooled(d: GSFxDef) -> GSFxDef:
 	if &"pooled" in d:
 		d.set(&"pooled", true)

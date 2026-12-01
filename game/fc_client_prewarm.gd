@@ -465,6 +465,9 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 			var at := Transform3D(Basis.IDENTITY, cam.origin - cam.basis.z * 6.0)
 			# The first death and the first stomp compiled their effects mid-match (death frame 1.1-1.35 s on staging02).
 			presentation.fx.warm([FcPresentation.EXPLOSION, &"impact_spark", &"death_burst", &"stomp_puff"], at)
+			# The first holes of a round come from gs-fx's decal pool, not an instantiate per shot (gs-fx 15).
+			if presentation.fx.has_method(&"prefill"):
+				presentation.fx.call(&"prefill", &"bullet_hole")
 		# The burst's mist and drops drawn whatever the quality gate lets spawn, and the hurt overlay's shader.
 		var burst: PackedScene = load(DEATH_BURST_SCENE) if ResourceLoader.exists(DEATH_BURST_SCENE) else null
 		if burst != null:
