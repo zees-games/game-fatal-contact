@@ -287,8 +287,8 @@ static func look_for(game: Object, id: int) -> Array:
 	var avatar: GSAvatar = (player as Object).get(&"avatar") as GSAvatar if player is Object else null
 	# A team body is part of the key, so a killer who changed sides is a rebuild of the parked rig.
 	var team := int((player as Object).get(&"team")) if player is Object else -1
-	var wear := FcTeamBodies.wear_key(team)
-	return [String(key) if wear == "" else String(key) + "|" + wear, FcTeamBodies.look_of(avatar, key, team)]
+	var wear := FcTeamBodies.wear_key(team, id, avatar)
+	return [String(key) if wear == "" else String(key) + "|" + wear, FcTeamBodies.look_of(avatar, key, team, id)]
 
 
 ## Builds the spare view model, arms, effects, crosshair and ammo line a kill would otherwise make on its first frame.

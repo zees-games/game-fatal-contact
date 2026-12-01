@@ -292,7 +292,7 @@ func follow_team_body() -> void:
 	if judged == _team_judged or body_mesh == null or not is_alive():
 		return
 	_team_judged = judged
-	if FcTeamBodies.wear_key(team) != _team_worn:
+	if FcTeamBodies.wear_key(team, player_id, avatar) != _team_worn:
 		rebuild_body()
 
 
@@ -322,9 +322,9 @@ func _wear(avatar: GSAvatar) -> bool:
 	figure.name = "Person"
 	body_mesh.add_child(figure)
 	var height := controller.tunables.stand_height if controller != null and controller.tunables != null else FcPlayerTunables.stand_height_m()
-	# In a team mode the side's own body, when it has one (fc_team_bodies.gd); else the player's look.
-	_team_worn = FcTeamBodies.wear_key(team)
-	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team), height)
+	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
+	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
+	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id), height)
 	# own_body_back already trails the body as the view tips down; the figure own trail would double it.
 	figure.own_look_down_back = 0.0
 	# A drawn origin can sit about 0.5 m under the tread it stands on (a slow browser frame between two

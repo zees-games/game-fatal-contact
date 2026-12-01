@@ -4,6 +4,7 @@
 #   tools/screenshot.sh dm_atrium
 #   tools/screenshot.sh --weapon-drops [out.png]   # dropped weapons settled on floor, step; any sunk one shows
 #   tools/screenshot.sh --profiler-menu [out.png]   # the real client, menu on Advanced, Performance card
+#   tools/screenshot.sh --bot-bodies [ffa|tdm] [out.png]   # the real client with 4 bots: one line per bot (body worn, upright, visible) and a close frame
 #   tools/screenshot.sh --map-menu [dir]   # the solo map picker (M), every page
 #   tools/screenshot.sh --map-drop [dir] [convert folder] [map id]   # a map dropped on the solo window: toasts, M, then the map
 #   tools/screenshot.sh --team-menu-key [--unwired] [out.png]   # the period key in the real client (or a bare menu: Play, Spectate)
@@ -42,6 +43,10 @@ R=(${RENDERER:+--rendering-method "$RENDERER"})
 if [ "${1:-}" = "--weapon-drops" ]; then
   shift
   exec xvfb-run -a godot --path . --resolution "${RESOLUTION:-1280x720}" "${R[@]}" --script tools/weapondrop_shot.gd -- "$@"
+fi
+if [ "${1:-}" = "--bot-bodies" ]; then
+  shift
+  exec xvfb-run -a godot --path . --resolution "${RESOLUTION:-1280x720}" "${R[@]}" --script tools/bot_bodies_shot.gd -- "$@" --bots 4
 fi
 if [ "${1:-}" = "--profiler-menu" ]; then
   shift

@@ -203,12 +203,13 @@ static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	if p_body == null:
 		return null
 	var team := int(p_body.get(&"team"))
-	var wear := FcTeamBodies.wear_key(team)
+	var id := int(p_body.get(&"player_id"))
+	var avatar := p_body.get(&"avatar") as GSAvatar
+	var wear := FcTeamBodies.wear_key(team, id, avatar)
 	if wear == "":
 		return null
 	if memo.size() != 2 or String(memo[0]) != wear:
-		var key := FcTeamBodies.look_key(int(p_body.get(&"player_id")))
-		memo.assign([wear, FcTeamBodies.look_of(p_body.get(&"avatar") as GSAvatar, key, team)])
+		memo.assign([wear, FcTeamBodies.look_of(avatar, FcTeamBodies.look_key(id), team, id)])
 	return memo[1] as GSHumanoidLook
 
 

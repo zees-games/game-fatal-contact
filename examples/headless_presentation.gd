@@ -53,6 +53,7 @@ func _run() -> void:
 	_test_stock_avatars_differ()
 	_test_team_bodies_fall_back()
 	_test_team_bodies_from_pack()
+	_test_ffa_bodies()
 	await _test_hud_fits_the_frame()
 	_test_hud_makes_room_for_a_ballot()
 	await _test_the_map_menu()
@@ -480,6 +481,76 @@ func _test_team_bodies_from_pack() -> void:
 		var got := FcTeamBodies.register("fc_swat,fc_military", dirs)
 		_check(got.size() == 2 and got[0] == &"fc_swat" and got[1] == &"fc_military", "both fetched bodies register with gs-player-char", str(got))
 		var _reset := FcTeamBodies.register("", "")
+	_done()
+
+
+## The stand-ins [method FcTeamBodies.follow] reads: a config, the rules and the mode on show.
+class FakeMode extends RefCounted:
+	var team := false
+	func is_team_mode() -> bool:
+		return team
+
+
+class FakeGame extends RefCounted:
+	var config: Object
+	var rules := {"team_avatars": 1.0, "team_tint": 0.65}
+	var mode := FakeMode.new()
+	func rule(name: String) -> float:
+		return float(rules.get(name, -1.0))
+	func displayed_mode() -> Object:
+		return mode
+	func teams() -> Array:
+		return []
+
+
+const FFA_BODY_CHECKS := 10
+
+
+## A free-for-all deals the operators out by player id with no tint, and each off switch (the client's `ffa_bodies` and
+## `team_bodies`, the server's `team_avatars`) draws the library people again.
+func _test_ffa_bodies() -> void:
+	_section("Free-for-all avatars are the operators, and can be switched off")
+	var config := FcConfigScript.new()
+	_check(config.ffa_bodies == 1 and config.team_bodies == "fc_swat,fc_military", "by default the operators are on in a free-for-all", "%s %s" % [config.ffa_bodies, config.team_bodies])
+	if not FileAccess.file_exists("res://assets/team_bodies/fc_swat.glb") or not FcTeamBodies.has_bodies():
+		print("  SKIP: the operators are not fetched here (gs-bootstrap tools/fetch_lock.sh content.lock.json)")
+		_skipped += FFA_BODY_CHECKS
+		_check(FcTeamBodies.wear_key(0, 1) == "", "without bodies nobody wears one in a free-for-all")
+		_done()
+		return
+	var game := FakeGame.new()
+	game.config = config
+	FcTeamBodies.follow(game)
+	var mine := FcAvatars.stock_avatar(FcTeamBodies.look_key(7))
+	var swap := FcAvatars.stock_avatar(FcTeamBodies.look_key(8))
+	_check(FcTeamBodies.ffa_body_for(7) != FcTeamBodies.ffa_body_for(8) and FcTeamBodies.ffa_body_for(7) == FcTeamBodies.ffa_body_for(9), "neighbouring players alternate between the two operators", "%s %s" % [FcTeamBodies.ffa_body_for(7), FcTeamBodies.ffa_body_for(8)])
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "%s|ffa" % FcTeamBodies.ffa_body_for(7), "a stock look wears its dealt operator", FcTeamBodies.wear_key(0, 7, mine))
+	var look := FcTeamBodies.look_of(mine, FcTeamBodies.look_key(7), 0, 7)
+	_check(look.body == FcTeamBodies.ffa_body_for(7) and look.top == Color.WHITE, "the operator is drawn with no side colour", "%s %s" % [look.body, look.top])
+	_check(is_zero_approx(float(FcNewerApi.script_of(&"GSHumanoidAssets").get(&"team_tint"))), "the tint is 0 in a free-for-all, so the textures stay as drawn")
+	_check(FcTeamBodies.is_explicit(8, swap) == false and FcTeamBodies.is_explicit(7, swap) == true, "a look that is not the player's stock look is their own choice")
+	_check(FcTeamBodies.wear_key(0, 7, swap) == "", "a player's own chosen look keeps the library person")
+	game.mode.team = true
+	FcTeamBodies.follow(game)
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "", "in a team mode the sides decide, not the player id")
+	game.mode.team = false
+	config.ffa_bodies = 0
+	FcTeamBodies.follow(game)
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "", "ffa_bodies 0 draws the library people")
+	config.ffa_bodies = 1
+	game.rules["team_avatars"] = 0.0
+	FcTeamBodies.follow(game)
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "", "the server's team_avatars 0 draws the library people")
+	game.rules["team_avatars"] = 1.0
+	config.team_bodies = ""
+	FcTeamBodies.follow(game)
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "" and FcTeamBodies.ffa_body_for(7) == &"", "an empty team_bodies removes the operators everywhere")
+	config.team_bodies = "fc_swat,"
+	FcTeamBodies.follow(game)
+	_check(FcTeamBodies.wear_key(0, 7, mine) == "fc_swat|ffa" and FcTeamBodies.ffa_body_for(8) == &"fc_swat", "an emptied entry leaves the other operator for everybody")
+	var _reset := FcTeamBodies.register("", "")
+	game.mode = null
+	FcTeamBodies.follow(game)
 	_done()
 
 

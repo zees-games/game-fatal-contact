@@ -88,6 +88,9 @@ func validate() -> GSResult:
 ## Team avatars: the body each side wears in a team mode, in team order (comma list; an empty entry leaves that side its own looks). Each is <id>.glb (web builds: <id>.webp.glb first) in team_body_dirs; a missing one falls back to the player's own look. The server's fc_team_avatars turns them on or off.
 @export var team_bodies: String = "fc_swat,fc_military"
 
+## Free-for-all avatars: 1 (default) deals every player one of the team_bodies (the operators) by player id, alternating, in their own colours, unless the player's own look is a choice; 0 draws the library people. The same operators are what a team mode puts on the sides; emptying team_bodies removes them everywhere, the server's fc_team_avatars 0 removes them for every client of that server.
+@export_range(0, 1, 1) var ffa_bodies: int = 1
+
 ## Directories searched in order for the team bodies' <id>.glb (comma list). The files are not in this repository: content.lock.json pins them from the fc-player-classes pack into res://assets/team_bodies.
 @export var team_body_dirs: String = "user://team_bodies,res://assets/team_bodies"
 
