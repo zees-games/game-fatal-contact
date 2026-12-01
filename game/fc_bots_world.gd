@@ -38,6 +38,9 @@ const STYLE_CLASS := {
 ## gs-bot API level of [code]GSBotContact.weapon_class[/code] and [code]magazine[/code] (weapon play styles). Below it the
 ## contact has neither and the bot plays the generic style, so [code]requires.floor.json[/code] keeps gs_bot at 26.
 const STYLE_LEVEL := 32
+## gs-bot API level of [code]GSBotWorld.prepare_drops[/code] (the drop table built on the main thread before the threaded
+## thinks, read there without the lock). Below it the first worker to ask builds it under the lock, as before.
+const DROPS_PREP_LEVEL := 59
 ## Metres inside which a scoped gun gives way to the sidearm.
 const GUN_CLOSE := 10.0
 
@@ -241,6 +244,8 @@ class World:
 	var _classes: Dictionary[GSWeaponDef, StringName] = {}
 	## Whether this build's gs-bot has play styles ([constant STYLE_LEVEL]); asked once per world, not per contact.
 	var _styled: bool = GSAddonApi.build_level("gs_bot") >= STYLE_LEVEL
+	## Whether this build's gs-bot builds the drop table ahead ([constant DROPS_PREP_LEVEL]); asked once per world.
+	var _drops_prep: bool = GSAddonApi.build_level("gs_bot") >= DROPS_PREP_LEVEL
 	var _waypoints_tick: int = -1
 	var _waypoints_held := PackedVector3Array()
 	var _contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
@@ -602,6 +607,9 @@ class World:
 		# The brain prunes both each think; once here, theirs find nothing to remove.
 		prune_sight_blockers(now())
 		var _heard := sounds_after(1 << 60, now())
+		# The drop table for this tick, packed here once: the pickup on every worker reads it without the lock.
+		if _drops_prep:
+			call(&"prepare_drops")  # perf-lint: allow dynamic_call once per tick; named so a gs-bot below DROPS_PREP_LEVEL parses
 		_sight_par = _sight_bind(true)
 		# Each player's shot speed, once on main: a worker's projectile_speed reads it without a lock (it was the
 		# top world query at 32 bots, 43 us a call waiting on _par_lock). Brains never switch guns while in par.
