@@ -2,6 +2,7 @@
 extends "fc_game_players_call.gd"
 
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcTraceMirror := preload("fc_trace_mirror.gd")
 
 ## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
 ## world damage through gs-combat.
@@ -421,6 +422,9 @@ func tick(commands: Dictionary = {}) -> void:
 	var t_sim := Time.get_ticks_usec()
 	var t_tp := FcFrameProbe.lap_start()
 	_ensure_roster()
+	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
+	# client alike, the space is the fallback.
+	FcTraceMirror.bind_players(self, _roster)
 	var use_grid := FcHullGrid.enabled and body_rules.solid and _roster.size() >= FcHullGrid.min_players
 	var hull_world: Object = null
 	if use_grid:
