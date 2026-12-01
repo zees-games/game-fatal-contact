@@ -213,3 +213,7 @@ Capture the flag on a real `FcGame`: scripted bots (placed with `_stand`, not wa
 ## headless_ctf_carry
 
 Carrying a flag: the carrier is held to one-handed items (a thinking bot too), the drop key throws the flag ahead of the aim while the gun stays in hand, the thrown flag flies and rests upright on the floor, the `fc_ctf_*` carry cvars switch each part off, a client learns the rule and the flight from the ctf wire, and thinking bots see both flags, split each side into attack and defence and send a carrier home. Run `./game.sh test headless_ctf_carry`.
+
+## Hit registration at 32 bots
+
+`headless_hitreg_crowd` runs 4 then 32 bots on dm_atrium, crackhouse, cp-orange-x3, welometomexicov6, gg-garage and dm-scarletdevilmansion and checks rewound shots still land (fidelity, ring entries). Ticks over 100 ms print `HITREG_HITCH` and `HITREG_SPANS` (where the tick went) and a WARN; `FC_HITREG_STRICT=1` makes them fail. Run it on staging02: `GPU_BOX=staging02 ./game.sh test headless_hitreg_crowd`.
