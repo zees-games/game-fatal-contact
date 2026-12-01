@@ -2,6 +2,7 @@ extends "fc_bsp_map_materials.gd"
 
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
 const FcLocalMaps := preload("fc_local_maps.gd")
+const _PropShadows := preload("fc_prop_shadows.gd")
 
 ## A map imported from a compiled `.bsp` by game-airdrift's importer, built here from the
 ## manifest it wrote: the drawn mesh, the baked lightmap, the brushes as convex hulls, the
@@ -138,6 +139,8 @@ static func _draw_plan(drawn: Node3D, id: String, got: GSResult) -> Dictionary:
 	var surfaces := FcPaths.rebase("res://assets/surfaces")
 	var options := {
 		"props": true,
+		# Folded after FC trims the small ones (fc_prop_shadows.gd), or the fold keeps their shadows.
+		"prop_shadow": _PropShadows.fold_in_world(),
 		"mark": func(label: String) -> void: FcLoadTimeline.mark(label),
 		# A local `<map>_orig` pack only (gs-map 24); every shipped and delivered map keeps the free textures.
 		"original_textures": FcLocalMaps.is_original(StringName(id)),

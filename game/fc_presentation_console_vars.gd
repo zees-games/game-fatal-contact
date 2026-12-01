@@ -204,6 +204,15 @@ func _add_perf_vars(local: GSConsoleLocal) -> void:
 			fx_pool_idle = clampi(text.to_int(), -1, 256)
 			return GSResult.success(_addon_static(GSFxMeshPool, &"max_idle", -1, fx_pool_idle))
 	)
+	local.add_var(&"cl_fx_pool", "1 reuses grenade smoke and fire clouds through the effects pool (the default); 0 builds and frees each cloud and drops the pooled ones.",
+		func() -> Variant: return 1 if AwGrenadeFx.pool_clouds else 0,
+		func(v: Variant) -> Variant:
+			var text := str(v).strip_edges()
+			if text != "0" and text != "1":
+				return GSResult.fail(GSError.CODE_INVALID, "cl_fx_pool takes 0 or 1")
+			AwGrenadeFx.configure_pool(fx, text == "1")
+			return GSResult.success(1 if AwGrenadeFx.pool_clouds else 0)
+	)
 
 
 ## How far recoil turns the views, and the weapon sprite switch.

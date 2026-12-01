@@ -14,6 +14,7 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 const FcMenus := preload("../game/fc_menus.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcPropShadows := preload("../maps/fc_prop_shadows.gd")
 const FcParty := preload("../game/fc_party.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -490,3 +491,38 @@ func _test_own_body() -> void:
 	client.free()
 	g.queue_free()
 	_done()
+
+
+## A converted world's small props stop casting the sun shadow once gs-game has
+## GSGameShadowRules (API 68); cover-sized ones keep it. Older gs-game trims nothing.
+func _check_prop_shadow_trim() -> void:
+	var rules := FcPropShadows.FcNewerApi.script_of(&"GSGameShadowRules")
+	var old_min: Variant = rules.get(&"game_prop_min") if rules != null else null
+	FcPropShadows.set_defaults()
+	var level := Node3D.new()
+	var props := Node3D.new()
+	props.name = "Props"
+	level.add_child(props)
+	var cup := _box_prop(Vector3(0.2, 0.3, 0.2))
+	var crate := _box_prop(Vector3(1.2, 1.0, 1.2))
+	props.add_child(cup)
+	props.add_child(crate)
+	add_child(level)
+	var cut := FcPropShadows.after_attach(level)
+	var want_cut := 1 if FcPropShadows.active() else 0
+	var cup_off := cup.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var crate_on := crate.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_check(cut == want_cut and cup_off == FcPropShadows.active() and crate_on,
+		"a world's props under %.1f m stop casting the sun shadow (gs-game 68), crate-sized ones keep it" % FcPropShadows.PROP_SHADOW_MIN,
+		"cut %d (want %d), cup off %s, crate on %s" % [cut, want_cut, cup_off, crate_on])
+	level.queue_free()
+	if rules != null:
+		rules.set(&"game_prop_min", old_min)
+
+
+func _box_prop(size: Vector3) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mi.mesh = box
+	return mi

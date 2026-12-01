@@ -1,5 +1,8 @@
 extends GSMapSession
 
+## Small props' sun shadows trimmed, then folded, once a listen server's level is in the tree.
+const _PropShadows := preload("../maps/fc_prop_shadows.gd")
+
 const FcGame := preload("fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMaps := preload("fc_maps.gd")
@@ -252,6 +255,7 @@ func _swap_world(built: FcMap, def: GSMapDef) -> GSResult:
 	world = built.to_scene()
 	world.name = "Map_" + String(def.id)
 	parent.add_child(world)
+	var _cut := _PropShadows.after_attach(world)
 
 	return GSResult.success(world)
 

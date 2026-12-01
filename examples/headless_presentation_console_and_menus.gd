@@ -90,6 +90,19 @@ func _test_console() -> void:
 		"default %s, after 0.5 then 2 and -1: %s" % [default_depth, FcViewArms.hold_depth_comp])
 	FcViewArms.hold_depth_comp = default_depth
 
+	var smoke := p.fx.catalogue.find(AwGrenadeFx.SMOKE_ID)
+	var pooled_default := AwGrenadeFx.pool_clouds and AwGrenadeFx.is_pooled(smoke)
+	p.console.submit("cl_fx_pool 0")
+	var pool_off := not AwGrenadeFx.pool_clouds and not AwGrenadeFx.is_pooled(smoke)
+	p.console.submit("cl_fx_pool 7")
+	var refused := not AwGrenadeFx.pool_clouds
+	p.console.submit("cl_fx_pool 1")
+	_check(pooled_default and pool_off and refused and AwGrenadeFx.pool_clouds and AwGrenadeFx.is_pooled(smoke),
+		"cl_fx_pool defaults to 1 (grenade clouds pooled), 0 turns the smoke cloud's pooling off, 7 is refused, 1 turns it back on",
+		"default %s, off %s, refused %s" % [pooled_default, pool_off, refused])
+
+	_check_prop_shadow_trim()
+
 	p.console.submit("rcon_password hunter2")
 	_check(
 		not p.console.buffer.to_text().contains("hunter2"),

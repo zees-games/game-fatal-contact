@@ -7,7 +7,7 @@
     "gs_combat": 7,
     "gs_core": 51,
     "gs_fx": 12,
-    "gs_game": 64,
+    "gs_game": 68,
     "gs_loadout": 2,
     "gs_objective": 2,
     "gs_map": 41,
@@ -24,6 +24,6 @@
     "gs_team": 6,
     "gs_ui": 27,
     "gs_weapon": 59,
-    "fc_weapons": 48
+    "fc_weapons": 54
   }
 }

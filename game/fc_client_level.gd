@@ -1,6 +1,8 @@
 extends "fc_client_prewarm.gd"
 
 const FcContentGroups := preload("fc_content_groups.gd")
+## Small props' sun shadows trimmed, then folded, once the level is in the tree.
+const _PropShadows := preload("../maps/fc_prop_shadows.gd")
 ## Frames a menu map change traces (FcLoadTimeline.trace_frames): its ticks, steps and draws, to the level's first frames.
 const CHANGE_TRACE_FRAMES := 40
 ## Milliseconds of level building between frames while the map loads ([method _enter_level]).
@@ -79,6 +81,7 @@ func _enter_level(release: bool) -> void:
 	_level_map = drawn
 	_classify_level()
 	add_child(_level)
+	var _cut := _PropShadows.after_attach(_level)
 	if not lit:
 		_light()
 	if eye != null:

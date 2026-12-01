@@ -17,6 +17,7 @@ func _render_defaults() -> void:
 		_RenderQuality.values[&"r_sun_shadow_splits"] = SUN_SHADOW_SPLITS
 	if float(_RenderQuality.values[&"r_shadow_distance"]) < 0.0:
 		_RenderQuality.values[&"r_shadow_distance"] = SUN_SHADOW_DISTANCE
+	_PropShadows.set_defaults()
 
 func _ready() -> void:
 	# The server a hosted game started runs this same main scene: an export takes no scene path.
