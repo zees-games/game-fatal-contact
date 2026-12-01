@@ -236,7 +236,7 @@ func _notification(what: int) -> void:
 	if what != NOTIFICATION_APPLICATION_FOCUS_OUT and what != NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		return
 
-	_release_held_actions()
+	FcHeldRelease.release_all(_sampler, presentation)
 
 	if player == null or _menu_open() or not mouse_drives_view():
 		return
@@ -246,21 +246,6 @@ func _notification(what: int) -> void:
 
 	if hud != null:
 		hud.notice("Click to play")
-
-## Lets go of every action the sampler and the binding table poll. A key released while another window has the
-## keyboard (alt-tab, an OS dialog) sends no release event here, and every held input here is polled each tick:
-## without this a Shift or Duck let go elsewhere would still read as held on return, which is a stuck sprint.
-func _release_held_actions() -> void:
-	if _sampler != null:
-		for role: String in _sampler.actions:
-			var action: StringName = _sampler.actions[role]
-			if action != &"" and InputMap.has_action(action) and Input.is_action_pressed(action):
-				Input.action_release(action)
-	if presentation != null and presentation.bindings != null:
-		for row in presentation.bindings.rows:
-			var action := StringName(str(row.get("action", "")))
-			if action != &"" and InputMap.has_action(action) and Input.is_action_pressed(action):
-				Input.action_release(action)
 
 ## Asks the server for a switch (the bit is held a few ticks) and shows it here at once.
 func switch_flashlight() -> void:
