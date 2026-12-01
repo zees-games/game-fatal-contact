@@ -48,7 +48,7 @@ func _speed(native: bool, buttons: int, rewrite_speed: bool, release_at: int = -
 
 
 ## The server's loop: the motor ticked through [GSFpsMotorBatch] with a hull world, as FcServer runs its players.
-func _batched(buttons: int) -> float:
+func _batched(buttons: int, release_at: int = -1) -> float:
 	GSFpsMotor.native_tick = true
 	GSFpsMotor.native_full = true
 	GSFpsPhysicsBody.native_enabled = true
@@ -65,6 +65,8 @@ func _batched(buttons: int) -> float:
 	c.buttons = buttons
 	var batch := GSFpsMotorBatch.new()
 	for i in 120:
+		if i == release_at:
+			c.buttons = 0
 		var p := s.position
 		world.begin(PackedInt64Array([100]), PackedFloat64Array([p.x, p.y, p.z, t.radius, t.stand_height, 7]), Callable(), 1.0e9)
 		batch.start(STEP)
@@ -121,13 +123,51 @@ func _release_stops_sprint() -> void:
 			_check(absf(after - run) < run * 0.03, "speed falls back to a run after release (native %s, rewrites %s)" % [native, rewrite], "%.2f vs run %.2f" % [after, run])
 
 
+## Every held role (sprint, crouch, walk, jump) drops with its key, also when a menu or the console suspends the sampler mid-hold:
+## the key is released while suspended, and the first command after the sampler is given back must not carry it (no stuck input).
+func _held_roles_release() -> void:
+	var keys := FcBindings.make()
+	for row in keys.rows:
+		keys.apply_row(row, str(row["default"]))
+	var roles := {"sprint": GSFpsCommand.BUTTON_SPRINT, "crouch": GSFpsCommand.BUTTON_CROUCH, "walk": GSFpsCommand.BUTTON_WALK, "jump": GSFpsCommand.BUTTON_JUMP}
+	for role: String in roles:
+		var bit: int = roles[role]
+		var sampler := GSFpsSampler.new(FcPlayer.fc_tunables())
+		var action: StringName = sampler.actions[role]
+		Input.action_press(&"gs_fps_forward")
+		Input.action_press(action)
+		_check(sampler.sample(STEP).is_pressed(bit), "%s is on while held" % role)
+		sampler.suspended = true
+		var neutral := sampler.sample(STEP)
+		_check(neutral.buttons == 0 and neutral.move == Vector2.ZERO, "%s: a suspended sampler is neutral while held" % role)
+		Input.action_release(action)
+		sampler.suspended = false
+		sampler.sample(STEP)
+		var after := sampler.sample(STEP)
+		_check(not after.is_pressed(bit), "%s: released while a menu was open stays off when it closes" % role, "buttons %d" % after.buttons)
+		Input.action_release(&"gs_fps_forward")
+	# A press and release inside one frame gives one command at most, never a stuck bit.
+	var quick := GSFpsSampler.new(FcPlayer.fc_tunables())
+	var press := InputEventKey.new()
+	press.physical_keycode = KEY_SHIFT
+	press.keycode = KEY_SHIFT
+	press.pressed = true
+	quick.handle_event(press)
+	var one := quick.sample(STEP)
+	var two := quick.sample(STEP)
+	_check(not two.is_pressed(GSFpsCommand.BUTTON_SPRINT), "a latched press reaches one command only", "%d then %d" % [one.buttons, two.buttons])
+
+
 func _run() -> void:
 	_shift_sprints()
 	_release_stops_sprint()
+	_held_roles_release()
 	if ClassDB.class_exists(&"GSSimHullWorld"):
 		var brun := _batched(0)
 		var bsprint := _batched(GSFpsCommand.BUTTON_SPRINT)
 		_check(bsprint > brun * 1.15, "sprint beats run through the server's batch", "%.2f vs %.2f" % [bsprint, brun])
+		var bafter := _batched(GSFpsCommand.BUTTON_SPRINT, 60)
+		_check(absf(bafter - brun) < brun * 0.03, "speed falls back to a run after release through the server's batch", "%.2f vs run %.2f" % [bafter, brun])
 	print("fc: sprint is faster than a run")
 	for native: bool in [false, true]:
 		for rewrite: bool in [false, true]:
