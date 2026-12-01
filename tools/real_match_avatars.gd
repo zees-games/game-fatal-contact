@@ -244,7 +244,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 			diag = "fig_height=%s model_scale=%s fig_scale=%s crouch=%s" % [fig.get(&"height"), (mdl.global_transform.basis.get_scale() if mdl != null else "none"), fig.global_transform.basis.get_scale(), bot.get(&"crouched")]
 	var height := box.size.y
 	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
-	var stand: float = preload("../game/fc_player_tunables.gd").call(&"stand_height_m")
+	var stand: float = FcPlayerTunables.stand_height_m()
 	var ok := worn.begins_with(body) and worn == expect and mine.begins_with(body) and meshes > 0 and flat == 0 \
 		and height >= HEIGHT_RANGE.x * stand and height <= HEIGHT_RANGE.y * stand and upright > 0.9 and feet_off < 0.35 and hud_weapon != ""
 	if not ok:
