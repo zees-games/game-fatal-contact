@@ -50,6 +50,8 @@ func _enter_level(release: bool) -> void:
 		await get_tree().process_frame
 	var drawn := game.map
 	var made: Node3D = await game.map.to_scene_async(slice)
+	# Anything asked early for a map this build did not draw (the server sent another) is let go.
+	preload("fc_early_reads.gd").drop()
 	FcLoadTimeline.mark("map_scene_built")
 	var lit := false
 	var eye: Camera3D = null

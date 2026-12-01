@@ -31,6 +31,7 @@ static var trail_share := true
 ## cover, so their lit, fogged pass compiles there (a first battle_rifle drop was 9 shader compiles, 71 ms); 0 leaves only the collected warm-up.
 static var drop_warm := true
 
+const _EarlyReads := preload("fc_early_reads.gd")
 const _EquipCache := preload("res://addons/fc_weapons/view/aw_equip_cache.gd")
 ## Shared-store builds allowed per weapon in the art table with [member equip_reuse] on.
 const SHARED_PER_WEAPON := 2
@@ -41,7 +42,7 @@ const KILLVIEW_RIG_KEEPS := 1
 const KILLVIEW_RIGS := 10
 
 const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
-	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm"]
+	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
 	"1 keeps a parked kill-view model per weapon and swaps to it; 0 re-equips one model (a build per new weapon).",
@@ -51,6 +52,7 @@ const HELP: Array[String] = [
 	"1 hands put-away weapon builds between views (capped shared store); 0 frees them past each view's cache.",
 	"1 shares the thrown-knife streak's material and glint, warmed at load; 0 builds them per knife.",
 	"1 draws every weapon drop and pickup once ahead of the camera at load; 0 compiles them on the first drop.",
+	"1 asks a map's surface photographs and bake of the loader threads early (gs-core 58); 0 reads them when the level build starts.",
 ]
 
 
@@ -82,6 +84,8 @@ static func value(key: StringName) -> bool:
 			return trail_share
 		&"cl_drop_warm":
 			return drop_warm
+		&"cl_threaded_reads":
+			return _EarlyReads.enabled
 	return false
 
 
@@ -103,6 +107,8 @@ static func store(key: StringName, on: bool) -> void:
 			trail_share = on
 		&"cl_drop_warm":
 			drop_warm = on
+		&"cl_threaded_reads":
+			_EarlyReads.enabled = on
 
 
 static func add_vars(local: GSConsoleLocal) -> void:
