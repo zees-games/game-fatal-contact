@@ -87,8 +87,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var costs: Array[float] = []
 	var worst := 0.0
 	var worst_at := 0.0
-	var control := 0
-	var landed := 0
+		var landed := 0
 	var shots := 0
 	var tick := 1000
 	FcFrameProbe.slow_tick_usec = 1
@@ -106,44 +105,17 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 		var t2 := Time.get_ticks_usec()
 		var cost := (t2 - t0) / 1000.0
 		if cost > HITCH_MS:
-			print("HITREG_HITCH map=%s bots=%d i=%d think_ms=%.1f tick_ms=%.1f nodes=%d objects=%d orphans=%d static_mb=%.0f phys_objs=%d" % [
-				id, bots, i, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0,
-				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
-				int(Performance.get_monitor(Performance.OBJECT_COUNT)),
-				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
-				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
-				int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))])
-			print("HITREG_SPANS " + FcFrameProbe.slow_tick_line(tick, t2 - t0, 8, ""))
+			_print_hitch(id, bots, i, tick, t0, t1, t2)
 		tick += 1
 		costs.append(cost)
 		if cost > worst:
 			worst = cost
 			worst_at = float(i) / TICK_RATE
-		for b in bots + 1:
-			var pid := HUMAN if b == bots else b + 1
-			var p: FcPlayer = game.player_for(pid)
-			if p == null:
-				continue
-			game.combat.health_of(pid).health = 1.0e7
-			var h: Array = history.get(pid, [])
-			h.append(p.global_position + Vector3.UP * FcBots.chest_height())
-			if h.size() > 64:
-				h.pop_front()
-			history[pid] = h
+		_record_history(game, bots, history)
 		if i > 2 * TICK_RATE and i % SHOT_EVERY == 0 and human != null and human.is_alive():
-			var lag: float = LAGS[(i / SHOT_EVERY) % LAGS.size()]
-			var target := _nearest(game, human, bots)
-			if target > 0:
-				var h: Array = history[target]
-				var back := int(floor(lag))
-				if h.size() > back + 1:
-					var now_at: Vector3 = h[h.size() - 1]
-					var then: Vector3 = (h[h.size() - 1 - back] as Vector3).lerp(h[h.size() - 2 - back], lag - float(back))
-					if _hits(game, human, target, now_at, 0.0):
-						control += 1
-						shots += 1
-						if _hits(game, human, target, then, lag):
-							landed += 1
+			var r := _shot_probe(game, human, bots, history, i)
+			shots += r[0]
+			landed += r[1]
 		if i % 16 == 0:
 			await get_tree().physics_frame
 	costs.sort()
@@ -161,6 +133,47 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 		id, bots, out["setup_ms"], out["p50"], out["p99"], worst, worst_at, out["over_tick"], shots, landed, out["fidelity"], out["rewinds"]])
 	await _release(game)
 	return out
+
+func _print_hitch(id: StringName, bots: int, i: int, tick: int, t0: int, t1: int, t2: int) -> void:
+	print("HITREG_HITCH map=%s bots=%d i=%d think_ms=%.1f tick_ms=%.1f nodes=%d objects=%d orphans=%d static_mb=%.0f phys_objs=%d" % [
+		id, bots, i, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0,
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))])
+	print("HITREG_SPANS " + FcFrameProbe.slow_tick_line(tick, t2 - t0, 8, ""))
+
+
+func _record_history(game: FcGame, bots: int, history: Dictionary) -> void:
+	for b in bots + 1:
+		var pid := HUMAN if b == bots else b + 1
+		var p: FcPlayer = game.player_for(pid)
+		if p == null:
+			continue
+		game.combat.health_of(pid).health = 1.0e7
+		var h: Array = history.get(pid, [])
+		h.append(p.global_position + Vector3.UP * FcBots.chest_height())
+		if h.size() > 64:
+			h.pop_front()
+		history[pid] = h
+
+
+## One lagged shot at the nearest bot; returns [shots taken, shots landed].
+func _shot_probe(game: FcGame, human: FcPlayer, bots: int, history: Dictionary, i: int) -> Array:
+	var lag: float = LAGS[(i / SHOT_EVERY) % LAGS.size()]
+	var target := _nearest(game, human, bots)
+	if target <= 0:
+		return [0, 0]
+	var h: Array = history[target]
+	var back := int(floor(lag))
+	if h.size() <= back + 1:
+		return [0, 0]
+	var now_at: Vector3 = h[h.size() - 1]
+	var then: Vector3 = (h[h.size() - 1 - back] as Vector3).lerp(h[h.size() - 2 - back], lag - float(back))
+	if not _hits(game, human, target, now_at, 0.0):
+		return [0, 0]
+	return [1, 1 if _hits(game, human, target, then, lag) else 0]
 
 
 func _nearest(game: FcGame, human: FcPlayer, bots: int) -> int:
