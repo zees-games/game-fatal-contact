@@ -178,6 +178,16 @@ const SPAWN_CVARS := {
 	"fc_spawn_one_per_spawn": ["one_per_spawn", "Spawns are shared by default (0), so a map with 19 spawns holds more than 19 players; 1 is strictly one player per spawn, and once every spawn is taken the next player shares one anyway"],
 }
 
+## cvar -> the scatter key in `FcPlayerStack.spawn_settings`, what it means, and whether it is a whole number. 0 turns each limit off.
+const SPAWN_SCATTER_CVARS := {
+	"fc_spawn_enemy_radius": ["scatter_enemy_radius", "Free-for-all and GunGame: metres within which a living enemy damps a spawn site (0 off)", false],
+	"fc_spawn_seen_factor": ["scatter_seen_factor", "Chance 0 to 1 that a spawn ignores an enemy's sight; otherwise seen sites are skipped until none is left", false],
+	"fc_spawn_min_gap": ["scatter_min_gap", "Metres a spawn keeps from any living enemy and recent spawn while another site is free (0 off); loosened, not dropped, when it vetoes every site", false],
+	"fc_spawn_rest_sec": ["scatter_rest_sec", "Seconds a used spawn rests, ramping back to full weight (0 off)", false],
+	"fc_spawn_draws": ["scatter_draws", "Most sight tests per spawn pick (0 tests until every site is spent)", true],
+	"fc_spawn_protection_relief": ["scatter_protection_relief", "0 to 1: how far spawn protection relaxes the sight rule (0 off)", false],
+}
+
 
 ## `fc_max_unlag_ms`: how far back a shot is judged, for a shooter's latency. See
 ## [member FcGame.max_unlag_ms]; 0 turns lag compensation off.
@@ -548,6 +558,21 @@ func _add_spawn_cvars() -> void:
 
 	if stack == null:
 		return
+
+	for cvar in SPAWN_SCATTER_CVARS:
+		var skey: String = SPAWN_SCATTER_CVARS[cvar][0]
+		var whole: bool = SPAWN_SCATTER_CVARS[cvar][2]
+		add_cvar(cvar, str(stack.spawn_settings[skey]), SPAWN_SCATTER_CVARS[cvar][1], GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).changed.connect(
+			func(_old: String, new_value: String) -> void:
+				var text := new_value.strip_edges()
+
+				if not (text.is_valid_int() if whole else text.is_valid_float()) or text.to_float() < 0.0:
+					GSLog.error("fc_module_cvars", "%s takes a number of 0 or more%s, kept the old value" % [cvar, " (whole)" if whole else ""], {"asked": new_value})
+					return
+
+				stack.spawn_settings[skey] = text.to_int() if whole else text.to_float()
+				stack.refresh_spawn_rules()
+				log_info("spawn rule changed", {"rule": skey, "value": new_value}))
 
 	for cvar in SPAWN_CVARS:
 		var key: String = SPAWN_CVARS[cvar][0]

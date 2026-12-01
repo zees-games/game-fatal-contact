@@ -127,6 +127,9 @@ extends Resource
 ## (`FcPlayerStack.spawn_settings`). Empty takes the server's `fc_spawn_mode`.
 @export var spawn_mode: String = ""
 
+## Scatter tunables this mode sets over the server's `fc_spawn_scatter_*` cvars, by the `FcPlayerStack.spawn_settings` key (`scatter_enemy_radius`, `scatter_seen_factor`, `scatter_min_gap`, `scatter_rest_sec`, `scatter_draws`, `scatter_protection_relief`). Empty takes the server's.
+@export var spawn_scatter: Dictionary = {}
+
 @export_group("Map")
 
 ## The map this mode is played on if nothing else says. Empty means "whatever is loaded".

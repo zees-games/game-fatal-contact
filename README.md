@@ -134,6 +134,7 @@ Settings are cvars. Set them in the server config, on the command line, or live 
 | `fc_warmup` | mode's own | Seconds of warmup; -1 is the mode's own |
 | `fc_minplayers` | 1 | Players needed before a round starts |
 | `fc_spawn_mode` | `avoid` | `avoid`, `weighted`, `furthest` or `random` |
+| `fc_spawn_enemy_radius`, `fc_spawn_seen_factor`, `fc_spawn_min_gap`, `fc_spawn_rest_sec`, `fc_spawn_draws`, `fc_spawn_protection_relief` | 15, 0.05, 2, 8, 0, 0 | scatter (free-for-all, GunGame) tunables, 0 = off; see docs/modes.md |
 | `fc_team_spawn_split` | 1 | Team mode on a map with no team spawns: cut the spawns into two halves, one per team (0 is one shared pool) |
 | `fc_streak_rewards` | empty | Kill streak rewards as `streak:reward` pairs (heal, armour, haste, empowered), e.g. `3:heal,5:haste,7:empowered` |
 | `fc_headshot_heal` | 5 | Health a headshot kill gives its killer; 0 for none |

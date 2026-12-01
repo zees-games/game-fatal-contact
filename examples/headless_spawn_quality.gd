@@ -1,0 +1,196 @@
+extends GSGameCheckSuite
+
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcMode := preload("../game/fc_mode.gd")
+
+## What a free-for-all and Gun Game spawn actually does to the player who lands: how close the nearest enemy is,
+## whether an enemy can see the spot, how often two spawns of one round start clump, and how soon a spot repeats.
+##
+## Two scenarios per map and mode: `steady` (one random player respawns while the rest stand where they are, as in a
+## live match) and `roundstart` (everybody is put back in one go, as at a round reset). Every number is printed as a
+## METRIC line so a before and an after can be diffed; the checks are the bounds the fix has to keep.
+## Arguments after `--` are map ids; `SPAWN_MODES` (comma list of ffa, gungame) and `SPAWN_PLAYERS` override the defaults.
+const DEFAULT_MAPS: Array[StringName] = [&"crackhouse", &"blackhawkdown", &"dm-morpheus", &"gg-woods", &"dm-overwatch", &"gg-garage", &"aim-forts"]
+const NEAR := 10.0
+const CLUMP := 8.0
+const REPEAT_WINDOW := 4
+const STEADY_RESPAWNS := 240
+const ROUND_STARTS := 16
+
+var _players := 12
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("game-fatal-contact spawn quality")
+	var maps: Array[StringName] = []
+	for a in OS.get_cmdline_user_args():
+		maps.append(StringName(a))
+	if maps.is_empty():
+		maps = DEFAULT_MAPS
+	var modes := (OS.get_environment("SPAWN_MODES") if OS.get_environment("SPAWN_MODES") != "" else "ffa,gungame").split(",")
+	if OS.get_environment("SPAWN_PLAYERS") != "":
+		_players = maxi(int(OS.get_environment("SPAWN_PLAYERS")), 2)
+	var ran := 0
+	for id in maps:
+		if FcMap.by_id(id) == null:
+			print("skip %s: not linked" % id)
+			continue
+		for m in modes:
+			await _one(id, String(m))
+			ran += 1
+	_report_sections(maps.size() * modes.size(), ran, maps.size() * modes.size(), ran * 6)
+
+
+func _make(map: FcMap, mode_name: String) -> FcGame:
+	var game := FcGame.new()
+	game.tick_rate = 64
+	game.score_limit = 100000
+	game.time_limit_sec = 0.0
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	game.mode = FcMode.gun_game_mode() if mode_name == "gungame" else FcMode.free_for_all(25)
+	add_child(game)
+	if not game.setup(map).ok:
+		return null
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	for b in _players:
+		var _a := game.add_player(b + 1, "P%d" % b)
+	game.start(0)
+	game.tick({})
+	return game
+
+
+func _pos(game: FcGame, id: int) -> Vector3:
+	return game.player_for(id).controller.state.position
+
+
+## Nearest other player, and whether any other player can see this one.
+func _around(game: FcGame, id: int) -> Dictionary:
+	var me := _pos(game, id)
+	var nearest := INF
+	var seen := false
+	for o in range(1, _players + 1):
+		if o == id:
+			continue
+		var at := _pos(game, o)
+		nearest = minf(nearest, at.distance_to(me))
+		if not seen and game.player_stack._can_see_site(at, me):
+			seen = true
+	return {"near": nearest, "seen": seen}
+
+
+func _one(id: StringName, mode_name: String) -> void:
+	var map: FcMap = FcMap.by_id(id)
+	var game := _make(map, mode_name)
+	if game == null:
+		_check(false, "%s %s sets up" % [id, mode_name])
+		return
+	var tag := "%s/%s" % [id, mode_name]
+	var points: int = game.player_stack.spawns.sites().size()
+
+	# steady: one player at a time
+	var rs := 1
+	var n := 0
+	var near_n := 0
+	var seen_n := 0
+	var both_n := 0
+	var clump_n := 0
+	var repeat_n := 0
+	var fell := 0
+	var dist_sum := 0.0
+	var dist_min := INF
+	var recent: Array[String] = []
+	var used := {}
+	for i in STEADY_RESPAWNS:
+		rs = (rs * 1103515245 + 12345) & 0x7fffffff
+		var who := 1 + (rs >> 8) % _players
+		var _r := game.respawn_player(who)
+		var ch: GSSpawnChoice = game.player_stack.spawns.last_choice()
+		if ch == null:
+			continue
+		var sid := String(ch.site_id())
+		var a := _around(game, who)
+		n += 1
+		dist_sum += float(a.near)
+		dist_min = minf(dist_min, float(a.near))
+		near_n += 1 if float(a.near) < NEAR else 0
+		seen_n += 1 if a.seen else 0
+		both_n += 1 if a.seen and float(a.near) < 2.0 * NEAR else 0
+		clump_n += 1 if float(a.near) < CLUMP else 0
+		repeat_n += 1 if recent.has(sid) else 0
+		fell += 1 if ch.fell_back else 0
+		used[sid] = true
+		recent.append(sid)
+		if recent.size() > REPEAT_WINDOW:
+			recent.remove_at(0)
+		if i % 4 == 3:
+			game.tick({})
+	var steady_seen := float(seen_n) / maxf(n, 1)
+	var steady_near := float(near_n) / maxf(n, 1)
+	var steady_repeat := float(repeat_n) / maxf(n, 1)
+	print("METRIC %s steady: n=%d points=%d used=%d mean_enemy_dist=%.1f min_enemy_dist=%.1f seen=%.1f%% near<%dm=%.1f%% seen_and_<%dm=%.1f%% clump<%dm=%.1f%% repeat_last%d=%.1f%% fell_back=%d" % [
+		tag, n, points, used.size(), dist_sum / maxf(n, 1), dist_min, steady_seen * 100.0, int(NEAR), steady_near * 100.0,
+		int(2 * NEAR), float(both_n) / maxf(n, 1) * 100.0, int(CLUMP), float(clump_n) / maxf(n, 1) * 100.0,
+		REPEAT_WINDOW, steady_repeat * 100.0, fell])
+
+	# roundstart: everybody at once
+	var pairs := 0
+	var clumped_pairs := 0
+	var seen_pairs := 0
+	var worst_cluster := 0
+	var rn := 0
+	var rfell := 0
+	var rseen := 0
+	var rnear_sum := 0.0
+	var rrepeat := 0
+	var prev_round := {}
+	for r in ROUND_STARTS:
+		game.tick({})
+		var this_round := {}
+		for b in _players:
+			var _r := game.respawn_player(b + 1)
+			var ch: GSSpawnChoice = game.player_stack.spawns.last_choice()
+			if ch != null:
+				rfell += 1 if ch.fell_back else 0
+				this_round[b] = String(ch.site_id())
+				rrepeat += 1 if prev_round.get(b, "") == String(ch.site_id()) else 0
+		prev_round = this_round
+		for b in _players:
+			var a := _around(game, b + 1)
+			rn += 1
+			rseen += 1 if a.seen else 0
+			rnear_sum += float(a.near)
+			var members := 0
+			for o in _players:
+				if o == b:
+					continue
+				var d := _pos(game, b + 1).distance_to(_pos(game, o + 1))
+				if d < CLUMP:
+					members += 1
+					if o > b:
+						clumped_pairs += 1
+				if o > b:
+					pairs += 1
+					if game.player_stack._can_see_site(_pos(game, o + 1), _pos(game, b + 1)):
+						seen_pairs += 1
+			worst_cluster = maxi(worst_cluster, members + 1)
+	var round_clump := float(clumped_pairs) / maxf(pairs, 1)
+	print("METRIC %s roundstart: rounds=%d mean_nearest=%.1f seen=%.1f%% clumped_pairs<%dm=%.2f%% (%d of %d) worst_cluster=%d same_spot_as_last_round=%.1f%% fell_back=%d" % [
+		tag, ROUND_STARTS, rnear_sum / maxf(rn, 1), float(rseen) / maxf(rn, 1) * 100.0, int(CLUMP), round_clump * 100.0,
+		clumped_pairs, pairs, worst_cluster, float(rrepeat) / maxf(rn, 1) * 100.0, rfell])
+
+	_check(steady_seen <= 0.25, "%s: few spawns are in an enemy's sight" % tag, "%.1f%%" % (steady_seen * 100.0))
+	_check(steady_near <= 0.20, "%s: few spawns land near an enemy" % tag, "%.1f%%" % (steady_near * 100.0))
+	_check(steady_repeat <= 0.10 or points <= REPEAT_WINDOW * 2, "%s: a spot does not repeat inside the last %d" % [tag, REPEAT_WINDOW], "%.1f%%" % (steady_repeat * 100.0))
+	_check(round_clump <= 0.10, "%s: a round start does not clump" % tag, "%.2f%%" % (round_clump * 100.0))
+	_check(rfell == 0, "%s: nothing fell back" % tag, "%d" % rfell)
+	_check(worst_cluster <= 3, "%s: no more than three players within %d m at round start" % [tag, int(CLUMP)], "%d" % worst_cluster)
+	game.queue_free()
