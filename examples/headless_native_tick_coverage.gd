@@ -71,11 +71,14 @@ func _run() -> void:
 	_report()
 
 
-## The baseline phases plus every phase the server registered (any row that is not "absent").
+## The baseline phases plus every phase the server registered (any row that is not "absent"), except
+## opt-in ones the master leaves off.
 static func expected_phases(rows: Dictionary) -> Array[String]:
 	var out: Array[String] = EXPECTED_BASE.duplicate()
 	for row: Dictionary in FcNativePhases.PHASES:
 		var id: String = row["id"]
+		if row.get("opt_in", false):
+			continue
 		if not out.has(id) and rows.has(id) and not String(rows[id]).begins_with("absent"):
 			out.append(id)
 	return out

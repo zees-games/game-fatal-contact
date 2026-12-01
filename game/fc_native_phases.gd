@@ -7,13 +7,15 @@ const CHANNEL := "arena.native_tick"
 const MASTER := "sv_native_tick"
 
 ## id: the phase. cvars: its switches (1 = native). classes: the gs-sim classes it needs.
+## opt_in: the master never turns it on (only off) and the coverage suite does not expect it; the
+## mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd).
 ## methods: [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
 		"sv_native_post_head", "sv_native_players_rows"],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre"],
 		["GSSimServerTick", "post_head"]]},
-	{"id": "mirror", "cvars": ["sv_trace_mirror"],
+	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
 	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
 		"fc_posture_native", "fc_mechanics_native", "fc_tick_events"],
@@ -124,6 +126,8 @@ static func install(module: GSModule) -> GSConVar:
 static func apply(console: GSConsole, on: bool) -> void:
 	var value := "1" if on else "0"
 	for phase: Dictionary in PHASES:
+		if on and phase.get("opt_in", false):
+			continue
 		for name: String in phase["cvars"]:
 			if name == MASTER:
 				continue
@@ -168,7 +172,7 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 	if not master_on and not off.is_empty():
 		return {"id": id, "status": "fallback", "reason": "%s 0" % MASTER}
 	if not off.is_empty():
-		return {"id": id, "status": "fallback", "reason": "%s 0" % off}
+		return {"id": id, "status": "fallback", "reason": ("opt-in, %s 0" if phase.get("opt_in", false) else "%s 0") % off}
 	var runtime := _runtime_off(id)
 	if not runtime.is_empty():
 		return {"id": id, "status": "fallback", "reason": "runtime off: %s" % runtime}
@@ -217,7 +221,7 @@ static func _warn_fallbacks(console: GSConsole) -> void:
 		return
 	var why := PackedStringArray()
 	for row: Dictionary in report(console):
-		if row["status"] != "native":
+		if row["status"] != "native" and not String(row["reason"]).begins_with("opt-in"):
 			why.append("%s (%s)" % [row["id"], row["reason"]])
 	if why.is_empty():
 		return

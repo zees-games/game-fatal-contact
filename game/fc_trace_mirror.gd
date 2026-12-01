@@ -73,6 +73,8 @@ static func follow_cvars(source: Object) -> bool:
 	return true
 
 
+const FcNativePhases := preload("fc_native_phases.gd")
+
 const CVAR := "sv_trace_mirror"
 
 
@@ -180,4 +182,5 @@ static func bind_players(game: Object, players: Array) -> void:
 		if use != null and not clear_near(world, c.state.position, c.tunables.stand_height, c.state.velocity.length() * delta, root):
 			use = null
 			near_fallbacks += 1
-		var _on := bind_body(world, use)
+		if bind_body(world, use):
+			FcNativePhases.tally(FcNativePhases.MIRROR, true)
