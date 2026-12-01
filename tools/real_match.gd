@@ -26,6 +26,7 @@ var bots := 4
 var map_count := 2
 var errors := 0
 var client: Node = null
+const BEHIND_SPOTS: Array[Vector3] = [Vector3(1.4, 1.5, 2.2), Vector3(-1.4, 1.5, 2.2), Vector3(1.6, 1.4, -2.0), Vector3(-1.6, 1.4, -2.0), Vector3(0.0, 2.2, 1.2)]
 var behind_view: SubViewport = null
 var behind_camera: Camera3D = null
 var overview_view: SubViewport = null
@@ -161,27 +162,63 @@ func _view(size: Vector2i) -> SubViewport:
 
 ## One weapon: held, settled, then FRAMES frames of the three views and the HUD-against-model line.
 func _clip(item: String, weapon: String) -> void:
+	var me: Node = await _arm(weapon)
+	if me == null:
+		print("VISUALQA " + JSON.stringify({"item": item, "clip": weapon, "status": "skip", "why": "arsenal refused %s" % weapon}))
+		return
+	var dir := "%s/%s/_frames/%s" % [out_dir, item, weapon]
+	DirAccess.make_dir_recursive_absolute(dir)
+	for i in FRAMES:
+		# A bot's kill sends the player to the kill view and back with the loadout's knife: arm again, so every frame is the live view of the weapon.
+		if not _armed(me, weapon):
+			me = await _arm(weapon)
+			if me == null:
+				errors += 1
+				return
+		_place_outside(me)
+		await RenderingServer.frame_post_draw
+		_save(dir, "f", i, root)
+		_save(dir, "o", i, overview_view)
+		# Behind-right shows the player as everyone else sees them (the game's own third person): the first-person body has no head, arms
+		# or world-model gun on purpose, and the view model draws at the camera, so the shared world would show a floating gun.
+		client._set_third_person(true)
+		await _seconds(0.1)
+		_place_outside(me)
+		await RenderingServer.frame_post_draw
+		_save(dir, "t", i, behind_view)
+		client._set_third_person(false)
+		await _seconds(FRAME_GAP)
+	_check_hud(item, weapon, me)
+
+
+## Whether [param me] is alive and holding [param weapon].
+func _armed(me: Node, weapon: String) -> bool:
+	if me == null or not is_instance_valid(me) or not me.is_alive() or me != client.get("player"):
+		return false
+	var held: Object = me.arsenal.current_def()
+	return held != null and held.id == StringName(weapon)
+
+
+## The live player holding [param weapon] and settled, or null when the arsenal refuses it.
+func _arm(weapon: String) -> Node:
+	if not await _live(LIVE_WAIT):
+		return null
 	var me: Node = client.get("player")
 	me.health.invulnerable = true
 	var given: GSResult = me.arsenal.give(StringName(weapon))
 	if not given.ok:
-		print("VISUALQA " + JSON.stringify({"item": item, "clip": weapon, "status": "skip", "why": "arsenal refused %s" % weapon}))
-		return
+		return null
 	me.hold(int(me.arsenal.catalogue.get_def(StringName(weapon)).slot))
 	await _seconds(2.0)
-	var dir := "%s/%s/_frames/%s" % [out_dir, item, weapon]
-	DirAccess.make_dir_recursive_absolute(dir)
-	for i in FRAMES:
-		_place_outside(me)
-		await RenderingServer.frame_post_draw
-		for pair: Array in [["f", root], ["t", behind_view], ["o", overview_view]]:
-			var img: Image = (pair[1] as Viewport).get_texture().get_image()
-			var path := "%s/%s_%03d.jpg" % [dir, pair[0], i]
-			if img.save_jpg(path, 0.9) != OK:
-				errors += 1
-				printerr("real_match: cannot save %s" % path)
-		await _seconds(FRAME_GAP)
-	_check_hud(item, weapon, me)
+	return me
+
+
+func _save(dir: String, tag: String, i: int, view: Viewport) -> void:
+	var img: Image = view.get_texture().get_image()
+	var path := "%s/%s_%03d.jpg" % [dir, tag, i]
+	if img.save_jpg(path, 0.9) != OK:
+		errors += 1
+		printerr("real_match: cannot save %s" % path)
 
 
 ## The HUD's weapon name (fire-mode suffix allowed) against the drawn model: the arsenal's def for that id.
@@ -202,8 +239,18 @@ func _check_hud(item: String, weapon: String, me: Node) -> void:
 func _place_outside(me: Node) -> void:
 	var feet: Vector3 = me.global_position
 	var turn := Basis(Vector3.UP, float(me.global_rotation.y))
-	behind_camera.global_position = feet + turn * Vector3(1.4, 1.5, 2.2)
-	behind_camera.look_at(feet + Vector3(0.0, 1.1, 0.0))
+	var target := feet + Vector3(0.0, 1.1, 0.0)
+	var space := (me as Node3D).get_world_3d().direct_space_state
+	# Behind-right unless the map's own geometry (a car, a wall) is in the way: then the next side that is clear.
+	var spot := feet + turn * BEHIND_SPOTS[0]
+	for offset: Vector3 in BEHIND_SPOTS:
+		var at := feet + turn * offset
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(target, at))
+		if hit.is_empty():
+			spot = at
+			break
+	behind_camera.global_position = spot
+	behind_camera.look_at(target)
 	var box := _map_box(feet)
 	var centre := box.get_center()
 	var reach := maxf(box.size.length() * 0.55, 20.0)
