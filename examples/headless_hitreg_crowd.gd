@@ -63,7 +63,7 @@ func _run() -> void:
 		var big := await _measure(id, crowd)
 		_ran += 1
 		_judge(id, small, big, crowd)
-	_report_sections(maps.size(), _ran, maps.size(), _checks)
+	_report_sections(_entered, _ran, _entered, _checks)
 
 
 func _ck(ok: bool, what: String, detail := "") -> void:
