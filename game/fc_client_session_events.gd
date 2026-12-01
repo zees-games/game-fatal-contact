@@ -650,6 +650,8 @@ func _start_remote_workbench() -> void:
 	wb.name = "Workbench"
 	wb.remote_client = _workbench_remote
 	wb.remote_fn = func() -> bool: return true
+	if game != null and game.player_stack != null and game.player_stack.spawn_overrides != null:
+		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
 	add_child(wb)
 	var started := wb.start(_profile_runtime)
 	GSLog.result(CHANNEL, "the remote workbench", started)
@@ -665,6 +667,7 @@ func _start_remote_workbench() -> void:
 			platform.release_pointer(&"workbench")
 			_apply_mouse())
 	_workbench = wb
+	_start_map_edit(wb, started)
 
 ## Solo: F9 opens gs-workbench over the config and noblock sets (nothing without the addon).
 func _start_solo_workbench() -> void:
@@ -672,6 +675,8 @@ func _start_solo_workbench() -> void:
 	wb.name = "Workbench"
 	wb.lazy_panel = true
 	wb.listen_host_fn = func() -> bool: return true
+	if game.player_stack != null and game.player_stack.spawn_overrides != null:
+		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
 	for set: GSProfileSet in _solo_binder.profile_sets():
 		wb.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
 	if game.noblock != null:
@@ -697,6 +702,13 @@ func _start_solo_workbench() -> void:
 			platform.release_pointer(&"workbench")
 			_apply_mouse())
 	_workbench = wb
+	_start_map_edit(wb, started)
+
+## The map editor over [param wb] (F9): look and move stay live while it is on, fire and weapon slots do not.
+func _start_map_edit(wb: GSGameWorkbench, _started: GSResult) -> void:
+	_map_edit = FcMapEdit.attach(self, wb, game, func() -> Camera3D: return get_viewport().get_camera_3d())
+	if _map_edit != null:
+		_map_edit.team_count = 2
 
 ## `--sim_host 1`: the solo game in its own process, joined over loopback. Nothing of this client exists
 ## yet, so its callbacks stay off until the server answers; a failure plays the stock solo game.

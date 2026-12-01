@@ -146,6 +146,8 @@ var _sim_host: FcSimHost = null
 var host_console: FcHostConsole = null
 var _solo_binder: GSGameConfigBinder = null
 var _workbench: Node = null
+## The in-game map editor (F9) over the workbench; null without the addon.
+var _map_edit: GSGameMapEditMode = null
 ## Asks a server whether this player may edit it (sv_workbench_remote); null offline.
 var _workbench_remote: GSGameWorkbenchRemoteClient = null
 ## The profile rows the server broadcasts (an admin's edit reaches every client); null offline.

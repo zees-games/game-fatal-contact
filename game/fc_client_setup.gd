@@ -605,7 +605,8 @@ func mouse_drives_view() -> bool:
 ## a set of booleans.[/b] `set_button` is the accessor; assigning `.attack` creates nothing and
 ## errors at runtime with "Invalid assignment of property or key 'attack'".
 func _read_fire(move: GSFpsCommand) -> void:
-	var firing := mouse_drives_view() and ((_held(FcBindings.FIRE) and not _touch_on()) or _touch_held(&"fire"))
+	var editing := _map_edit != null and _map_edit.is_active()
+	var firing := not editing and mouse_drives_view() and ((_held(FcBindings.FIRE) and not _touch_on()) or _touch_held(&"fire"))
 
 	_fire.set_button(GSWeaponCommand.BUTTON_ATTACK, firing)
 	# The Aim key (right mouse) aims down the sights, by default; the Bash key (X) is the pack's
@@ -636,7 +637,7 @@ func _read_fire(move: GSFpsCommand) -> void:
 
 	# `GSArsenal` reads `command.slot > 0` as "switch to this" and 0 as "leave it alone", so this
 	# is a REQUEST that is cleared once made rather than a mirror of the current slot.
-	_fire.slot = _wanted_slot
+	_fire.slot = 0 if editing else _wanted_slot
 	_wanted_slot = 0
 
 const FcJumpGate := preload("fc_jump_gate.gd")

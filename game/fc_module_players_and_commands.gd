@@ -218,6 +218,7 @@ func _start_workbench() -> void:
 	var rt := wb.api.runtime as GSProfileRuntime
 	if rt == null:
 		return
+	rt.profile_changed.connect(func(kind: String, id: String, _rev: int) -> void: FcMapEdit.apply_live(game, kind, id))
 	if game.config_binder != null:
 		game.config_binder.attach(rt)
 	if game.flashlight_binder != null:
