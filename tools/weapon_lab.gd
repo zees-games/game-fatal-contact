@@ -621,6 +621,10 @@ func _clear_dir(d: String) -> void:
 
 
 func _arg(args: PackedStringArray, key: String, fallback: String) -> String:
+	# gs-game's shot tool hands --out/--fps/--clip-dir over as --key=value; both forms read here.
+	for a in args:
+		if a.begins_with(key + "="):
+			return a.substr(key.length() + 1)
 	var i := args.find(key)
 	return args[i + 1] if i >= 0 and i + 1 < args.size() else fallback
 
