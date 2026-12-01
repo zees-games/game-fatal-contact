@@ -35,10 +35,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.bounds = FcBspMap.bounds_of(manifest)
 	map.floor_y = map.bounds.position.y
 	map.wall_height = map.bounds.size.y
-	map.extent = maxf(
-		maxf(absf(map.bounds.position.x), absf(map.bounds.end.x)),
-		maxf(absf(map.bounds.position.z), absf(map.bounds.end.z))
-	)
+	map.extent = maxf(maxf(absf(map.bounds.position.x), absf(map.bounds.end.x)), maxf(absf(map.bounds.position.z), absf(map.bounds.end.z)))
 
 	var tags := FcBspMap.spawn_tags_of(manifest)
 	var at_index := 0
@@ -47,6 +44,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 		var _m: RefCounted = map.add_spawn(at, StringName(tags[at_index] if at_index < tags.size() else ""))
 		at_index += 1
 
+	map.ffa_spawns = FcBspMap.ffa_spawns_of(manifest)
 	map.flag_homes = FcBspMap.flag_homes_of(manifest)
 	map.control_points = FcMapControlPoints.control_points_of(manifest)
 	map.modes = PackedStringArray(manifest.get("modes", []))

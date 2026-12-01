@@ -451,6 +451,18 @@ static func spawns_of(manifest: Dictionary) -> Array[Transform3D]:
 	return out
 
 
+## The free-for-all sites the converter baked from the walkable floor (manifest `ffa_spawns`, same entry shape as `spawns`), in metres. Empty when the manifest has none.
+static func ffa_spawns_of(manifest: Dictionary) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+
+	for entry: Variant in manifest.get("ffa_spawns", []):
+		var spot: Dictionary = entry as Dictionary
+		var yaw := deg_to_rad(float(spot.get("yaw", 0.0)))
+		out.append(Transform3D(Basis(Vector3.UP, yaw), to_metres(spot.get("origin", [0, 0, 0]))))
+
+	return out
+
+
 ## The side each spawn belongs to, parallel to [method spawns_of]: the tag the importer wrote
 ## (`red`, `blue`) or empty for a spawn either side may use.
 static func spawn_tags_of(manifest: Dictionary) -> PackedStringArray:

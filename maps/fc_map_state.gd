@@ -67,6 +67,9 @@ var spawns: Array[Transform3D] = []
 ## any player may use any of them, which is what a free-for-all wants.
 var spawn_tags: PackedStringArray = PackedStringArray()
 
+## Free-for-all sites the converter baked from the map's walkable floor (the manifest's `ffa_spawns`), kept apart from [member spawns] so a team mode never sees them. [method FcSpawnGenerate.baked] serves them before the runtime generator runs.
+var ffa_spawns: Array[Transform3D] = []
+
 ## What [method by_id] answers to, and what a [GSMapDef] is keyed on.
 var id: StringName = &"dm_box"
 

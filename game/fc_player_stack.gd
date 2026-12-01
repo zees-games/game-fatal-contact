@@ -452,7 +452,7 @@ func _generate_sites(count: int, _clearance: float, _map_id: String) -> Array[GS
 	for site in spawns.sites():
 		existing.append(site.position)
 
-	return FcSpawnGenerate.sites(game, count, spawn_settings, existing)
+	return FcSpawnGenerate.fill(game, count, spawn_settings, existing)
 
 
 func _build_spectate() -> void:

@@ -3,6 +3,7 @@ extends GSGameCheckSuite
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 
 ## What a free-for-all and Gun Game spawn actually does to the player who lands: how close the nearest enemy is,
 ## whether an enemy can see the spot, how often two spawns of one round start clump, and how soon a spot repeats.
@@ -45,6 +46,7 @@ func _run() -> void:
 	var modes := (OS.get_environment("SPAWN_MODES") if OS.get_environment("SPAWN_MODES") != "" else "ffa,gungame").split(",")
 	if OS.get_environment("SPAWN_PLAYERS") != "":
 		_players = maxi(int(OS.get_environment("SPAWN_PLAYERS")), 2)
+	_check_baked_read()
 	var ran := 0
 	for id in maps:
 		if FcMap.by_id(id) == null:
@@ -53,7 +55,17 @@ func _run() -> void:
 		for m in modes:
 			await _one(id, String(m))
 			ran += 1
-	_report_sections(maps.size() * modes.size(), ran, maps.size() * modes.size(), ran * 7)
+	_report_sections(maps.size() * modes.size(), ran, maps.size() * modes.size(), ran * 7 + 3)
+
+
+## The converter's baked sites are read apart from the map's own spawns, in the same units and facing.
+func _check_baked_read() -> void:
+	var manifest := {"spawns": [{"origin": [0, 0, 0], "yaw": 0}], "ffa_spawns": [{"origin": [5250.0, 0.0, 0.0], "yaw": 90.0}]}
+	var own := FcBspMap.spawns_of(manifest)
+	var baked := FcBspMap.ffa_spawns_of(manifest)
+	_check(own.size() == 1 and baked.size() == 1, "baked sites stay out of the map's own spawns")
+	_check(baked.size() == 1 and absf(baked[0].origin.x - 100.0) < 0.1 and absf(baked[0].basis.get_euler().y - PI * 0.5) < 0.01, "a baked site reads in metres and radians")
+	_check(FcBspMap.ffa_spawns_of({"spawns": []}).is_empty(), "a map without baked sites reads none")
 
 
 func _make(map: FcMap, mode_name: String) -> FcGame:
@@ -125,7 +137,7 @@ func _one(id: StringName, mode_name: String) -> void:
 	_check(not roomy or round_clump <= 0.10, "%s: a round start does not clump" % tag, "%.2f%%" % (round_clump * 100.0))
 	_check(not roomy or rfell == 0, "%s: nothing fell back" % tag, "%d" % rfell)
 	_check(not roomy or worst_cluster <= 3, "%s: no more than three players within %d m at round start" % [tag, int(CLUMP)], "%d" % worst_cluster)
-	game.queue_free()
+	game.free()
 
 
 ## One player at a time: [seen, near, repeat] shares.
