@@ -260,7 +260,9 @@ func _test_drops() -> void:
 	f.store_string("not a map")
 	f.close()
 	var before := client._menu_catalogue.size()
+	GSLog.set_level(GSLog.Level.OFF)  # the refusal is logged at ERROR, and a clean run has no ERROR line
 	said = client.on_maps_dropped(_drop(junk))
+	GSLog.set_level(GSLog.Level.ERROR)
 	_check(said.begins_with("Could not import notes.txt: "), "a bad drop is said with its reason", said)
 	_check(client._menu_catalogue.size() == before, "a bad drop adds no row")
 	_check(not FileAccess.file_exists("user://maps/notes.txt"), "a bad drop copies nothing")
