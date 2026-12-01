@@ -7,6 +7,9 @@ extends RefCounted
 const FcSimHost := preload("fc_sim_host.gd")
 
 const SERVER_LINE := "SIM_HOST "
+## The hosted server's per-window tick spread (p50, p95, max, ticks over budget): the latency probe. A client that
+## felt 300 ms shows here whether the server's tick spiked (max) or the time went elsewhere (link, client).
+const SERVER_TICK_LINE := "SIM_HOST_TICK ms"
 
 
 ## [param bridge] is the client's net bridge (its `net` is the GSNetManager), or anything else when there is none.
@@ -18,6 +21,9 @@ static func describe(bridge: Object) -> Dictionary:
 		var line := last_server_line()
 		if line != "":
 			out["server"] = line
+		var tick_line := last_server_line(SERVER_TICK_LINE)
+		if tick_line != "":
+			out["server_tick"] = tick_line
 	var net: Variant = bridge.get(&"net") if bridge != null else null
 	if not net is Object or bool((net as Object).get(&"is_server")):
 		return out
@@ -41,10 +47,10 @@ static func describe(bridge: Object) -> Dictionary:
 	return out
 
 
-## The newest per-second line the hosted server wrote to its log ("" without one).
-static func last_server_line() -> String:
+## The newest line starting with [param prefix] the hosted server wrote to its log ("" without one).
+static func last_server_line(prefix: String = SERVER_LINE) -> String:
 	var text := FileAccess.get_file_as_string(FcSimHost.SERVER_LOG)
-	var cut := text.rfind("\n" + SERVER_LINE)
+	var cut := text.rfind("\n" + prefix)
 	if cut < 0:
 		return ""
 	var end := text.find("\n", cut + 1)
