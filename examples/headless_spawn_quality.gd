@@ -53,7 +53,7 @@ func _run() -> void:
 		for m in modes:
 			await _one(id, String(m))
 			ran += 1
-	_report_sections(maps.size() * modes.size(), ran, maps.size() * modes.size(), ran * 6)
+	_report_sections(maps.size() * modes.size(), ran, maps.size() * modes.size(), ran * 7)
 
 
 func _make(map: FcMap, mode_name: String) -> FcGame:
