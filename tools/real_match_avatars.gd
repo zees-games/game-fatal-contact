@@ -16,7 +16,7 @@ const DEFAULT_BODIES := "fc_swat,fc_military"
 ## Every FULL_EVERY-th frame of a clip is also kept as a full-resolution PNG.
 const FULL_EVERY := 4
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
-const HEIGHT_RANGE := Vector2(0.9, 1.2)
+const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
 ## Close enough that the bot fills a third of the frame, so the judge can read the model.
 const CHECK_FRAME := 2
