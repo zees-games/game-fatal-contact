@@ -12,6 +12,8 @@ extends "real_match.gd"
 
 const DEFAULT_BODIES := "fc_swat,fc_military"
 ## A standing operator: tall enough to be a person, not a giant or a toddler (metres, drawn mesh bounds).
+## Every FULL_EVERY-th frame of a clip is also kept as a full-resolution PNG.
+const FULL_EVERY := 4
 const HEIGHT_RANGE := Vector2(1.45, 2.1)
 const ORBIT_RADIUS := 3.0
 const OPPONENT_DISTANCES: Array[float] = [6.0, 7.0, 8.0]
@@ -54,6 +56,9 @@ func _run() -> void:
 ## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
 func _avatar_clip(item: String, body: String, mode: String) -> void:
 	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
+	# The spawn-protection bubble would hide the bot in the orbit view: no protection and no bubble for the capture.
+	client.game.config.set(&"spawn_protection_sec", 0.0)
+	client.game.config.set(&"spawn_protection_bubble", false)
 	var me: Node = await _arm("rifle")
 	if me == null:
 		errors += 1
@@ -94,8 +99,21 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		await RenderingServer.frame_post_draw
 		_save(dir, "t", i, behind_view)
 		_save(dir, "o", i, overview_view)
+		if i % FULL_EVERY == 0:
+			_save_full("%s/%s/%s_full" % [out_dir, item, body], i, {"fp": root, "tp": behind_view, "op": overview_view})
 		await _seconds(FRAME_GAP)
 	_check_avatar(item, body, mode, me, bot, TeamBodies)
+
+
+## Full-resolution PNGs of a few frames per clip, outside _frames (which the shot tool deletes after building the sheets), so gpu.sh pulls them
+## back and the judge or a person can read the model itself, not a contact-sheet thumbnail.
+func _save_full(dir: String, i: int, views: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(dir)
+	for k in views:
+		var path := "%s/%s_%03d.png" % [dir, k, i]
+		if (views[k] as Viewport).get_texture().get_image().save_png(path) != OK:
+			errors += 1
+			printerr("real_match_avatars: cannot save %s" % path)
 
 
 ## Puts the player in [param body]: the side wearing it in a team mode, else the free-for-all deal ordered so the player's id picks it. False when none does.
@@ -105,7 +123,7 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 	for t in game.call(&"teams"):
 		if not t.is_spectator:
 			sides.append(t)
-	print("real_match_avatars: mode %s has %d playable side(s), player team %d" % [mode_now, sides.size(), int(me.team)])
+	print("real_match_avatars: asked for %s, game plays %s with %d playable side(s), player team %d" % [mode_now, String(game.mode.id) if game.mode != null else "?", sides.size(), int(me.team)])
 	if sides.size() >= 2:
 		for t in sides:
 			if t.is_spectator:
