@@ -13,7 +13,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ## latency probe: a map that spikes the server's tick for 300 ms shows its worst tick and the sim second it came in.
 ##
 ## Limits are configurable (environment, then defaults): FC_HITREG_SPIKE_MS (worst tick, default 100),
-## FC_HITREG_P99_TICKS (p99 tick in tick lengths, default 2.0), FC_HITREG_MIN_FIDELITY (default 0.9),
+## FC_HITREG_P99_TICKS (p99 tick in tick lengths, default 3.0: the harness thinks every bot inline on one thread, production thinks on the bot threads), FC_HITREG_MIN_FIDELITY (default 0.9),
 ## FC_HITREG_MAX_DROP (fidelity lost from 4 to 32 bots, default 0.05), FC_HITREG_SECONDS (simulated seconds per run, default 20),
 ## FC_HITREG_BOTS (the crowd, default 32). 0 on a limit turns it off. Map ids after `--`, or `--all` for every map.
 ## Run: [code]./game.sh test headless_hitreg_crowd[/code]
@@ -194,7 +194,7 @@ func _judge(id: StringName, small: Dictionary, big: Dictionary, crowd: int) -> v
 	if not small["ok"] or not big["ok"]:
 		return
 	var spike := limit("FC_HITREG_SPIKE_MS", 100.0)
-	var p99_ticks := limit("FC_HITREG_P99_TICKS", 2.0)
+	var p99_ticks := limit("FC_HITREG_P99_TICKS", 3.0)
 	var floor_fid := limit("FC_HITREG_MIN_FIDELITY", 0.9)
 	var max_drop := limit("FC_HITREG_MAX_DROP", 0.05)
 	_ck(big["shots"] >= MIN_SHOTS, "%s: %d bots give a measurable number of shots" % [id, crowd], "%d clear shots" % big["shots"])
