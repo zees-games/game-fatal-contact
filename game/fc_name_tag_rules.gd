@@ -45,7 +45,11 @@ static var screen_scale_min: float = 0.4
 static var screen_scale_max: float = 1.5
 const REFERENCE_DISTANCE := 10.0
 static var tag_height: float = 2.0
-const ENEMY_COLOUR := Color(1.0, 0.25, 0.22)
+## The default enemy tag colour: a dark red (about 3.5:1 against black, 4.8:1 under the team-mate green), kept off pure red so it reads on bright maps.
+const ENEMY_COLOUR := Color(0.78, 0.10, 0.10)
+## The player's choices for [member enemy_colour] (setting `enemy_tag_colour`): the old bright red and an orange for red-green colour blindness.
+const ENEMY_COLOURS := {&"dark_red": ENEMY_COLOUR, &"red": Color(1.0, 0.25, 0.22), &"orange": Color(1.0, 0.55, 0.1)}
+static var enemy_colour: Color = ENEMY_COLOUR
 const FRIEND_COLOUR := Color(0.55, 1.0, 0.55)
 static var occluder_mask: int = 0  # physics layers that hide a body from the cursor; 0 skips the test
 
@@ -157,7 +161,7 @@ static func shows(client: int, server: int, is_team: bool, hovered: bool, hurt: 
 static func bar_tone(friend: bool, other_team: int) -> Color:
 	if team_count > 2 and team_colours.has(other_team):
 		return team_colours[other_team]
-	return FRIEND_COLOUR if friend else ENEMY_COLOUR
+	return FRIEND_COLOUR if friend else enemy_colour
 
 
 ## Whether either mask needs the cursor test at all (it costs a ray).
@@ -191,4 +195,5 @@ static func declare_settings(s: GSSettingsSchema) -> void:
 	s.add(GSSettingsDef.number(&"nametag_max_scale", screen_scale_max, 0.0, 10.0, &"video").with_description("Largest a name tag may look on screen, against its size 10 m away. Close tags stop growing here. 0 is no limit."))
 	s.add(GSSettingsDef.choice(&"name_tags", &"team_hover", [&"always", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Names over other players' heads: everybody, team-mates, team-mates and whoever your cursor is on, only the cursor, or none. A server may allow fewer (mp_nametags)."))
 	s.add(GSSettingsDef.choice(&"health_bar_colour", &"team", [&"team", &"health"], &"video").with_description("Health bar colour: team colours (enemies red, team-mates light green, a side's own colour with more than two sides) or by how much health is left."))
+	s.add(GSSettingsDef.choice(&"enemy_tag_colour", &"dark_red", [&"dark_red", &"red", &"orange"], &"video").with_description("Colour of an enemy's name tag and health bar: dark red (the default), the old bright red, or orange (easier with red-green colour blindness)."))
 	s.add(GSSettingsDef.choice(&"health_bars", &"smart", [&"always", &"smart", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Health bars over other players: smart is team-mates, whoever your cursor is on and anybody just hurt. A server may allow fewer (mp_hpbars)."))

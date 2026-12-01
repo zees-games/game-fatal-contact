@@ -293,6 +293,7 @@ func _sync_tag_settings() -> void:
 		if hud != null:
 			hud.hint_mode = StringName(str(settings.get_string(&"hud_key_hints", "first")))
 			hud.hint_seconds = float(settings.get_float(&"hud_key_hints_sec", 30.0))
+		TagRules.enemy_colour = TagRules.ENEMY_COLOURS.get(StringName(settings.get_string(&"enemy_tag_colour", "dark_red")), TagRules.ENEMY_COLOUR)
 		TagRules.bar_colour_mode = &"health" if settings.get_string(&"health_bar_colour", "team") == "health" else &"team"
 	TagRules.server_names = int(game.rule("nametags"))
 	TagRules.server_bars = int(game.rule("hpbars"))

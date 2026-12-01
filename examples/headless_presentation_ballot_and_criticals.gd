@@ -464,6 +464,11 @@ func _test_stock_avatars_differ() -> void:
 	_done()
 
 
+static func _lum(c: Color) -> float:
+	var f := func(v: float) -> float: return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
+
+
 ## Bar colour: enemies red, team-mates light green, a side's own colour only with more than two sides; smaller and lower.
 func _check_tag_colours(Rules) -> void:
 	var saved_count: int = Rules.team_count
@@ -474,6 +479,14 @@ func _check_tag_colours(Rules) -> void:
 		"two sides: enemies red, team-mates light green")
 	Rules.team_count = 0
 	_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOUR, "free-for-all or 1v1: enemies red")
+	_check(Rules.ENEMY_COLOUR.r < 0.9 and Rules.ENEMY_COLOUR.r > Rules.ENEMY_COLOUR.g * 4.0, "the default enemy colour is a darker red than the old (1, 0.25, 0.22)")
+	var l_enemy := _lum(Rules.ENEMY_COLOUR)
+	_check((l_enemy + 0.05) / 0.05 >= 3.0 and (_lum(Rules.FRIEND_COLOUR) + 0.05) / (l_enemy + 0.05) >= 3.0,
+		"dark-red enemy colour keeps contrast >= 3:1 against black and against the team-mate green")
+	for key in Rules.ENEMY_COLOURS:
+		Rules.enemy_colour = Rules.ENEMY_COLOURS[key]
+		_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOURS[key], "enemy_tag_colour %s is used for enemies" % key)
+	Rules.enemy_colour = Rules.ENEMY_COLOUR
 	Rules.team_count = 3
 	_check(Rules.bar_tone(false, 3) == Color.PURPLE and Rules.bar_tone(true, 1) == Color.BLUE,
 		"more than two sides: the side's own colour")
