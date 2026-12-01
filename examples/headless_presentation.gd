@@ -33,6 +33,7 @@ func _run() -> void:
 	_test_console()
 	await _test_console_stops_movement()
 	_test_the_escape_menu()
+	_check_bot_flag()
 	_test_every_key_is_an_action()
 	_test_party_is_sandboxed()
 	await _test_party_over_http()
