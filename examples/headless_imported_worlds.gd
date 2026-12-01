@@ -429,6 +429,11 @@ func _test_spawns_on_the_floor() -> void:
 			var flat := Vector2(at.origin.x - feet.x, at.origin.z - feet.z)
 			nearest = minf(nearest, flat.length())
 
+		# A map short of sites for the players is topped up with baked and generated ones, which the spawn director holds.
+		for site in _game.player_stack.spawns.sites():
+			var flat := Vector2(site.position.x - feet.x, site.position.z - feet.z)
+			nearest = minf(nearest, flat.length())
+
 		worst = maxf(worst, nearest)
 
 		if nearest < 0.5:
@@ -444,7 +449,7 @@ func _test_spawns_on_the_floor() -> void:
 
 	_check(alive == BOTS, "every bot is alive a second in (%d of %d)" % [alive, BOTS])
 	_check(on_spawn == alive,
-		"each on one of the mapper's spawns (furthest %.2f m from one)" % worst)
+		"each on one of the map's spawn sites (furthest %.2f m from one)" % worst)
 	_check(grounded == alive, "grounded (%d of %d)" % [grounded, alive])
 	_check(floored == alive, "with the map's floor under their feet (%d of %d)" % [floored, alive])
 
