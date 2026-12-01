@@ -155,3 +155,5 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first; this file is only what is sp
 ## Visual quality
 
 A visual change (weapon, arms, avatar, effect, map look) is done only when a fresh judge says so: follow gs-game's brief, `../gs-game/docs/visual-judge-brief.md` (GPU capture, never llvmpipe; three consecutive zero-defect passes; `--audit` before you report). Your own reading of the sheets never counts.
+
+run GPU captures as gamedev: christian has no gpu-laptop key; check `gpu.sh queue` first
