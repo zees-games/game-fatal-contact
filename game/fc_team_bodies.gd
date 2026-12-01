@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## FC's team avatars: in a team mode every player on a side is drawn as that side's own body (gs-player-char's registered bodies, `GSHumanoidAssets.register_body`), tinted the side's colour.
-## The bodies are other people's art prepared on the kit rig (gs-player-char docs/avatar-prep.md) and are not in this repository: they come from the fc-player-classes pack (a store entry in content.lock.json, fetched into `res://assets/team_bodies` by `./fetch-content.sh`/gs-bootstrap). Each is a `<id>.glb` (web builds take the `<id>.webp.glb` the pack ships for them) in one of [member FcConfig.team_body_dirs], registered the first time a look asks. A side whose body is missing, a free-for-all, or the server's `team_avatars` rule at 0 draw each player's own look ([method FcAvatars.look_of]), the library people.
+## A free-for-all has no sides, so there each player is dealt one of the registered bodies by id (alternating, the same on every machine) with no tint, unless the player's own look is a choice and not the stock one; the client config `ffa_bodies` = 0 turns that off.
+## The bodies are other people's art prepared on the kit rig (gs-player-char docs/avatar-prep.md) and are not in this repository: they come from the fc-player-classes pack (a store entry in content.lock.json, fetched into `res://assets/team_bodies` by `./fetch-content.sh`/gs-bootstrap). Each is a `<id>.glb` (web builds take the `<id>.webp.glb` the pack ships for them) in one of [member FcConfig.team_body_dirs], registered the first time a look asks. A side whose body is missing, the client config `team_bodies` empty, or the server's `team_avatars` rule at 0 draw each player's own look ([method FcAvatars.look_of]), the library people.
 ## Static, like the name tags' rules: the client follows the server's rules and sides once a frame ([method follow]) and every look built after asks here, the own view's arms and the portraits included.
 
 const FcAvatars := preload("fc_avatars.gd")
@@ -39,6 +40,10 @@ const CREDITS := {
 
 ## Whether the server forces the team bodies (its `team_avatars` rule, `fc_team_avatars`).
 static var forced := true
+## Whether this is a free-for-all dealing the registered bodies out by player id (the `ffa_bodies` config, the `team_avatars` rule, a mode with no sides).
+static var _ffa := false
+## Player id -> [avatar instance id, whether that avatar is the player's own choice and not the stock one], so the comparison runs once per avatar.
+static var _explicit: Dictionary = {}
 ## Team id -> [body id, side colour] for the sides that have a registered body; empty off a team mode.
 static var _sides: Dictionary = {}
 ## The body list and directories the last registration was for, and what it registered, in team order.
@@ -137,6 +142,7 @@ static func follow(game: Object) -> void:
 	var on := float(game.call(&"rule", "team_avatars")) != 0.0
 	var tint := float(game.call(&"rule", "team_tint"))
 	var sides := {}
+	var ffa := false
 	var shown: Variant = game.call(&"displayed_mode")
 	if on and shown != null and bool(shown.call(&"is_team_mode")):
 		var at := 0
@@ -147,9 +153,14 @@ static func follow(game: Object) -> void:
 			if pick < _bodies.size() and _bodies[pick] != &"":
 				sides[t.id] = [_bodies[pick], t.colour]
 			at += 1
-	if on != forced or not is_equal_approx(tint, _tint) or sides != _sides:
+	elif on and shown != null and config != null and int(config.get(&"ffa_bodies")) != 0 and not _available().is_empty():
+		# No sides: the bodies keep their own colours (the tint is global, so it goes to 0 for everybody).
+		ffa = true
+		tint = 0.0
+	if on != forced or not is_equal_approx(tint, _tint) or sides != _sides or ffa != _ffa:
 		forced = on
 		_tint = tint
+		_ffa = ffa
 		if has_bodies():
 			FcNewerApi.script_of(&"GSHumanoidAssets").set(&"team_tint", tint)
 		_sides = sides
@@ -166,9 +177,46 @@ static func _pick(game: Object, at: int) -> int:
 	return at
 
 
-## The registered body [param team] wears, or &"" for its own looks.
-static func body_of(team: int) -> StringName:
-	return _sides[team][0] if forced and _sides.has(team) else &""
+## The registered bodies that loaded, in config order.
+static func _available() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for id in _bodies:
+		if id != &"":
+			out.append(id)
+	return out
+
+
+## The body a free-for-all player is dealt: alternating along the registered bodies by player id (consecutive on a server, so neighbours differ).
+static func ffa_body_for(player_id: int) -> StringName:
+	var have := _available()
+	return &"" if have.is_empty() else have[absi(player_id) % have.size()]
+
+
+## Whether [param avatar] is something the player chose rather than the stock look of their key.
+static func is_explicit(player_id: int, avatar: GSAvatar) -> bool:
+	if avatar == null:
+		return false
+	var known: Variant = _explicit.get(player_id)
+	if known != null and int(known[0]) == avatar.get_instance_id():
+		return bool(known[1])
+	var stock := FcAvatars.stock_avatar(look_key(player_id))
+	var same := true
+	for slot in [FcAvatars.SLOT_BODY, FcAvatars.SLOT_HEAD, FcAvatars.SLOT_CREST]:
+		if avatar.part_in(slot) != stock.part_in(slot) or (avatar.has_slot(slot) and avatar.colour_of(slot, 0) != stock.colour_of(slot, 0)):
+			same = false
+			break
+	_explicit[player_id] = [avatar.get_instance_id(), not same]
+	return not same
+
+
+## The registered body [param team] wears, or &"" for its own looks. In a free-for-all [param player_id] picks it
+## (and a player whose [param avatar] is their own choice keeps it).
+static func body_of(team: int, player_id := 0, avatar: GSAvatar = null) -> StringName:
+	if not forced:
+		return &""
+	if _ffa:
+		return &"" if is_explicit(player_id, avatar) else ffa_body_for(player_id)
+	return _sides[team][0] if _sides.has(team) else &""
 
 
 ## The key a player's drawn look is cached under.
@@ -178,20 +226,23 @@ static func look_key(player_id: int) -> StringName:
 
 ## What [param team]'s players wear, as a key a drawn body compares: "" for their own looks, else the body,
 ## the side's colour and the tint (each one material, so any change is a rebuild).
-static func wear_key(team: int) -> String:
-	var body := body_of(team)
+static func wear_key(team: int, player_id := 0, avatar: GSAvatar = null) -> String:
+	var body := body_of(team, player_id, avatar)
 	if body == &"":
 		return ""
+	if _ffa:
+		return "%s|ffa" % body
 	return "%s|%s|%.3f" % [body, (_sides[team][1] as Color).to_html(), _tint]
 
 
 ## [param avatar]'s look ([method FcAvatars.look_of]), worn as [param team]'s body in its colour when
 ## that side has one: the face, hair and trousers stay the player's, only the body and the top are the side's.
-static func look_of(avatar: GSAvatar, player_key: StringName, team: int) -> GSHumanoidLook:
+## [param player_id] is who it is, for a free-for-all's deal.
+static func look_of(avatar: GSAvatar, player_key: StringName, team: int, player_id := 0) -> GSHumanoidLook:
 	var look := FcAvatars.look_of(avatar, player_key)
-	var body := body_of(team)
+	var body := body_of(team, player_id, avatar)
 	if body == &"" or not has_bodies() or not (FcNewerApi.script_of(&"GSHumanoidLook").get(&"registered") as Dictionary).has(body):
 		return look
 	look.body = body
-	look.top = _sides[team][1]
+	look.top = Color.WHITE if _ffa else _sides[team][1]
 	return look

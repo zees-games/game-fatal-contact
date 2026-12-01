@@ -53,6 +53,18 @@ The server confirms every hit and kill. You see a hit marker, damage numbers, me
 
 **Stomp.** Landing on another player's head kills them and bounces you up. The server decides it, so it works under prediction. Cvars: `sv_stomp`, `sv_stomp_damage` (0 is a kill), `sv_stomp_min_speed`, `sv_stomp_head_tolerance`, `sv_stomp_same_team` (off by default), `sv_stomp_bounce`, `sv_stomp_cooldown`.
 
+### Player avatars
+
+Every player is a SWAT or Military operator (the [fc-player-classes](https://github.com/zees-games/fc-player-classes) pack, fetched on its own). In a team mode a side wears one operator in its colour; in a free-for-all players are dealt one or the other by id, in their own colours. You can take them out:
+
+| Switch | Where | Effect |
+| --- | --- | --- |
+| `fc_team_avatars 0` | server rule | Nobody on that server wears the operators |
+| `team_bodies` (client config, `fc_team_bodies`) empty, or one entry empty | client `config_players/game.yml` | No operators (that side keeps the library people) |
+| `ffa_bodies 0` (client config) | client `config_players/game.yml` | Free-for-all keeps the library people; teams still wear the operators |
+
+A player whose own avatar is a choice, not the stock look, keeps it in a free-for-all. A client without the pack (offline, old build) shows the library people.
+
 ## Controls
 
 Every key except Esc can be rebound under Menu, Controls. Changes apply at once and are saved.

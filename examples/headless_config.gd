@@ -44,7 +44,7 @@ func _run() -> void:
 	var binder := FcConfig.make_binder(game.config)
 	binder.strict = true
 	_check(binder.load_layers().ok, "defaults load")
-	_check(binder.schema().size() == 56 and binder.diff().is_empty(), "56 fields, no diff at the code defaults")
+	_check(binder.schema().size() == 57 and binder.diff().is_empty(), "57 fields, no diff at the code defaults")
 	var console := GSConsole.new()
 	add_child(console)
 	binder.bind_cvars(console.cvar, GSConVar.FLAG_ARCHIVE, console.has_name)

@@ -76,7 +76,7 @@ const _OTHER_MOVEMENT_CVARS := {
 	"fc_break_criticals": ["break_criticals_only", "Only a critical (a headshot) breaks a body (1), or any kill (0)"],
 	"fc_fp_body": ["fp_body", "Players see their own body when they look down (1)"],
 	"fc_fp_arms": ["fp_arms", "First-person arms everybody sees, own and the killer's in a kill view: 0 each player's own look, N one stock arm set"],
-	"fc_team_avatars": ["team_avatars", "Team modes draw every player on a side as the side's body (fc_team_bodies), tinted its colour (1), or each player's own look (0)"],
+	"fc_team_avatars": ["team_avatars", "Every player is drawn as an operator (fc_team_bodies): a team mode's side body, tinted its colour, and a free-for-all's dealt one (1), or each player's own library look (0)"],
 	"fc_team_tint": ["team_tint", "How far a team body's clothes turn toward the side's colour, 0 (its own texture) to 1"],
 	"fc_surf": ["surf", "A combat surf map plays with the genre's air control (1) or Fatal Contact's own (0)"],
 	"fc_surf_airaccelerate": ["surf_air_accelerate", "Air acceleration on a combat surf map (the genre's sv_airaccelerate)"],
