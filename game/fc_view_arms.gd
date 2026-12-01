@@ -30,16 +30,17 @@ const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
 ## The stock kit body a team body's first-person arms are drawn on ([method team_look]).
 const TEAM_ARMS_BODY := &"matt"
-## The kit bones a team body's first-person arms keep (by prefix, both sides): [method not_arm].
-const ARM_BONES: Array[String] = ["Shoulder.", "UpperArm.", "LowerArm.", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
-## The sleeve colour of each team body's first-person arms (body id -> colour); a body not listed keeps its look's top. Edit or add ids.
-static var team_sleeves := {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
+## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
+const SLEEVES_LEVEL := 55
+## The sleeve colour of each team body's first-person arms (body id -> colour), matched to that body's own arm (fc_swat's
+## brown camo sleeve, fc_military's brown shirt): drawn as a long sleeve to the glove (gs-player-char 55), so no forearm
+## skin shows. A body not listed keeps its look's top. Edit or add ids.
+static var team_sleeves: Dictionary[StringName, Color] = {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
 ## How far a team mode's sleeves move toward the side's colour (0 none, 1 all).
 static var team_sleeve_tint := 0.15
-## The forearm of each team body's first-person arms (body id -> colour), matched to that body's own baked arm (fc_swat's
-## brown camo sleeve to the wrist, fc_military's bare brown arm) so the view arms are the arms seen in third person; a body
-## not listed keeps the player's site skin (which on a team body read as a pale cream glove). Edit or add ids.
-static var team_forearms := {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
+## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
+## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
+static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
 static var debug_pose := false
@@ -77,6 +78,9 @@ var _depth := 1.0
 var _look_override := false
 ## The empty hide filter and grip, held so a frame builds neither.
 var _no_hide_fn := Callable()
+## gs-player-char's arms-only filter (GSPlayerViewArms.not_arm, level 55), or the empty one below it.
+var _arms_only_fn := Callable()
+var _sleeves := false
 var _kick_model := 0
 var _kick := false
 const _NO_GRIP: Dictionary = {}
@@ -110,6 +114,9 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	if &"hand_min_depth" in mounted.arms:
 		mounted.arms.hand_min_depth = hand_min_depth
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
+	mounted._sleeves = GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL
+	if mounted._sleeves:
+		mounted._arms_only_fn = Callable(mounted.arms, &"not_arm")  # perf-lint: allow dynamic_call gs-player-char 55 API, once per mount
 	if &"hands_scale" in model:
 		# The hands frame is told the arms' drawn size: it scales the gun's grips about the eye to where arms of that size
 		# reach them (same place on screen). Told the size before the shrink, it set the grips for arms 1.6 times longer.
@@ -208,7 +215,7 @@ static func arm_set_look(p_rules: Object, memo: Array) -> GSHumanoidLook:
 
 
 ## The arms of the body [param p_body] wears as its side's (fc_team_bodies.gd), or null off a team body. [param memo] keeps it one object.
-## They are the stock kit's arms in that body's sleeve colour ([member team_sleeves]), a little toward the side's: the prepared
+## [param memo] holds [wear key, arms look, worn body id]. They are the stock kit's arms in that body's sleeve colour ([member team_sleeves]), a little toward the side's: the prepared
 ## body's own mesh cut down to its arm bones left torn sleeve flaps and no forearm (fc_military read as having no arms at all).
 static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	if p_body == null:
@@ -219,23 +226,30 @@ static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	var wear := FcTeamBodies.wear_key(team, id, avatar)
 	if wear == "":
 		return null
-	if memo.size() != 2 or String(memo[0]) != wear:
-		memo.assign([wear, arms_of(FcTeamBodies.look_of(avatar, FcTeamBodies.look_key(id), team, id))])
+	if memo.size() != 3 or String(memo[0]) != wear:
+		var worn := FcTeamBodies.look_of(avatar, FcTeamBodies.look_key(id), team, id)
+		memo.assign([wear, arms_of(worn), worn.body])
 	return memo[1] as GSHumanoidLook
 
 
 ## [param worn]'s first-person arms: the stock kit body in the sleeve colour of [param worn]'s body, its top (the side's
-## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white, with that body's forearm skin
-## ([member team_forearms]).
+## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white.
 static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
 	var out := worn.copy()
 	out.body = TEAM_ARMS_BODY
 	if team_sleeves.has(worn.body):
 		var sleeve: Color = team_sleeves[worn.body]
 		out.top = sleeve if worn.top == Color.WHITE else sleeve.lerp(worn.top, clampf(team_sleeve_tint, 0.0, 1.0))
-	if team_forearms.has(worn.body):
-		out.skin = team_forearms[worn.body]
 	return out
+
+
+## Dresses [param arms] for [param team] (a team body's arms, or null for the player's own) before a look override
+## rebuilds them: long sleeves and the side body's gloves ([member team_gloves]) on a team body, the player's own dress off one.
+func _dress(team: GSHumanoidLook, worn_body: StringName) -> void:
+	if not _sleeves:
+		return
+	arms.long_sleeves = team != null
+	arms.glove_colour = team_gloves.get(worn_body, Color(0, 0, 0, 0)) if team != null else Color(0, 0, 0, 0)
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
@@ -270,7 +284,8 @@ func _process(delta: float) -> void:
 		var team := team_look(body, _team_set) if over == null else null
 		# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
 		# Set before the override, which rebuilds the mesh with it.
-		arms.hide_vertex_fn = not_arm if team != null else _no_hide_fn
+		arms.hide_vertex_fn = _arms_only_fn if team != null else _no_hide_fn
+		_dress(team, _team_set[2] if team != null else &"")
 		arms.set_look_override(over if over != null else team)
 	if &"debug_pose" in arms and arms.debug_pose != debug_pose:
 		arms.debug_pose = debug_pose
@@ -287,16 +302,6 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	arms.tick(Vector2(v.x, v.z).length(), delta)
-
-
-## [member GSPlayerViewArms.hide_vertex_fn] for a team body's arms: true for a vertex mostly on any bone but the
-## shoulders, arms, hands and fingers.
-static func not_arm(bone: StringName, _rest: Vector3) -> bool:
-	var name := String(bone)
-	for arm in ARM_BONES:
-		if name.begins_with(arm):
-			return false
-	return true
 
 
 ## Whether [param model] has hands_kick (fc-weapons API 50; the floor is lower), asked once per view model.
