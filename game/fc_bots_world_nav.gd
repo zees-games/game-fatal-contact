@@ -4,6 +4,9 @@ const CHANNEL := "arena.bots"
 ## A drop up to this many metres gets a reverse climb edge on a team map, and the ids those take.
 const LEDGE_CLIMB_MAX := 2.2
 const LEDGE_CLIMB_ID := 5000000
+## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
+const JOINED_LADDERS := "ladders"
+const LADDER_BOX := "box"
 
 const FcPaths := preload("fc_paths.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
@@ -64,6 +67,8 @@ class NavWorld:
 	var _link_busy := false
 	## The ladders being joined by [method _link_ladders_sliced], null before and after.
 	var _ladder_join: GSBotLinks = null
+	## The nav's gs-bot has GSBotNav.release(true)/settled() (no API level of its own), asked once per nav by [method _setup_nav_release].
+	var _nav_releases := false
 	## Parallel think (cvar `bot_threads`, FcBotThreads): while true, brains on worker threads ask this world, whose
 	## sight and wall rays then use queries of their own on [member _par_space] and whose other answers take [member _par_lock].
 	var par: bool = false
@@ -349,11 +354,8 @@ class NavWorld:
 		var mechanics := map.mechanics if map != null else null
 		if GSAddonApi.build_level("gs_bot") < 10 or mechanics == null or mechanics.ladders.is_empty():
 			return true
-		if nav.has_method(&"settled"):
-			_ladder_join = GSBotLinks.new()
-			_ladder_join.drops = false
-			for box: AABB in mechanics.ladders:
-				_ladder_join.ladders.append({"box": box})
+		if _nav_releases:
+			_ladder_join = _make_ladder_join(mechanics.ladders)
 			_link_busy = true
 			return _link_ladders_sliced(nav)
 		var links := GSBotLinks.link_ladders(nav, mechanics.ladders)
@@ -365,12 +367,20 @@ class NavWorld:
 	func _link_ladders_sliced(nav: GSBotNav) -> bool:
 		if not _ladder_join.join_step(nav, Time.get_ticks_usec() + JOIN_SLICE_USEC):
 			return false
-		if int(_ladder_join.joined.get("ladders", 0)) > 0:
+		if int(_ladder_join.joined.get(JOINED_LADDERS, 0)) > 0:
 			_ladders = _ladder_join
 			ladder_fn = _ladder_join.ladder_of
 		_ladder_join = null
 		_link_busy = false
 		return true
+
+	## The ladder join for [method _link_ladders_sliced], once per map: [param boxes] as GSBotLinks' ladder entries.
+	func _make_ladder_join(boxes: Array[AABB]) -> GSBotLinks:
+		var join := GSBotLinks.new()
+		join.drops = false
+		for box: AABB in boxes:
+			join.ladders.append({LADDER_BOX: box})
+		return join
 
 	## A team map's spawn rooms are walled in, with a ramp that tops out on a ledge over the open floor: bots leave by the drop but, with no way back up, never reach the enemy spawn. Each short drop gets a reverse climb edge, only on a map whose spawns carry a side.
 	func _climb_back_ledges(nav: GSBotNav) -> void:
@@ -390,7 +400,7 @@ class NavWorld:
 			if int(ride["id"]) >= LEDGE_CLIMB_ID or drop < 1.0 or drop > LEDGE_CLIMB_MAX:
 				continue
 			nav.add_ride(ride["to"], ride["from"], LEDGE_CLIMB_ID + int(ride["id"]), 3.0)
-		if nav.has_method(&"settled"):
+		if _nav_releases:
 			# the one map update on the server's threads; _link_step waits for settled() in the next frames
 			nav.call(&"release", true)  # perf-lint: allow dynamic_call once per map; named so a gs-bot before release/settled parses
 			_link_busy = true
@@ -464,6 +474,7 @@ class NavWorld:
 			_nav.clear()
 		_free_nav_source(_nav_source)
 		_nav = GSBotNav.new()
+		_setup_nav_release(_nav)
 		_nav_map = map
 		_surf = null
 		_surf_looked = false
@@ -483,6 +494,10 @@ class NavWorld:
 			GSLog.warn(CHANNEL, "bots cannot route on this map", {"map": String(map.id), "error": started.error.message})
 		_nav_at = _tick
 		return _nav
+
+	## Asks [param nav] once whether its gs-bot has the background release, so the link stages call no has_method.
+	func _setup_nav_release(nav: GSBotNav) -> void:
+		_nav_releases = nav.has_method(&"settled")
 
 	## The bake's [code]done[/code]: its parse is over, so the source it read can go.
 	func _on_nav_baked(_result: GSResult, source: Variant) -> void:

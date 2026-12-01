@@ -84,14 +84,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	out["setup_ms"] = (Time.get_ticks_usec() - started) / 1000.0
 	var minds := _make_minds(bots)
 	var human: FcPlayer = game.player_for(HUMAN)
-	# The shot limiter counts shots per wall-clock second (60 by default). At 4 bots this loop runs ticks about 10x
-	# faster than real time, so the limiter refused about two probe shots in three, and those refusals showed up as
-	# rewind misses (fc-4-bot-rewind-1). 1000/s as headless_hitbox does; refusals are still counted below.
-	game.combat.config.shots_per_second = 1000.0
-	var refused := PackedInt32Array([0])
-	game.combat.shot_refused.connect(func(shot: GSShot, _why: String) -> void:
-		if shot.attacker == HUMAN:
-			refused[0] += 1)
+	var refused := _count_refusals(game)
 	var seconds := limit("FC_HITREG_SECONDS", 20.0)
 	var period := 1000.0 / float(TICK_RATE)
 	var history := {}
@@ -138,13 +131,9 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 				misses[r[4]] += 1
 		if i % 16 == 0:
 			await get_tree().physics_frame
-	costs.sort()
-	out["p50"] = costs[costs.size() / 2]
-	out["p99"] = costs[int(costs.size() * 0.99)]
+	_cost_stats(out, costs, period)
 	out["worst"] = worst
 	out["worst_at"] = worst_at
-	out["over_tick"] = costs.filter(func(c: float) -> bool: return c > period).size()
-	out["period"] = period
 	out["shots"] = shots
 	out["landed"] = landed
 	out["fidelity"] = float(landed) / float(maxi(shots, 1))
@@ -157,6 +146,27 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 		hidden, hidden_landed, ring_off, out["seen_fidelity"], misses[1], misses[2], misses[3], refused[0], out["rewinds"]])
 	await _release(game)
 	return out
+
+
+## Lifts the human's shot limit to 1000/s (as headless_hitbox) and counts what it still refuses, in the one entry.
+## The limiter counts per wall-clock second (60 by default) and 4 bots run ticks about 10x real time, so it refused
+## two probe shots in three, which showed up as rewind misses (fc-4-bot-rewind-1).
+func _count_refusals(game: FcGame) -> PackedInt32Array:
+	game.combat.config.shots_per_second = 1000.0
+	var refused := PackedInt32Array([0])
+	game.combat.shot_refused.connect(func(shot: GSShot, _why: String) -> void:
+		if shot.attacker == HUMAN:
+			refused[0] += 1)
+	return refused
+
+
+## The tick costs' p50 and p99 (ms) and how many went over [param period], into [param out]; sorts [param costs].
+func _cost_stats(out: Dictionary, costs: Array[float], period: float) -> void:
+	costs.sort()
+	out["p50"] = costs[costs.size() / 2]
+	out["p99"] = costs[int(costs.size() * 0.99)]
+	out["over_tick"] = costs.filter(func(c: float) -> bool: return c > period).size()
+	out["period"] = period
 
 
 func _print_hitch(id: StringName, bots: int, i: int, tick: int, t0: int, t1: int, t2: int) -> void:
