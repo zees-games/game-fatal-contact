@@ -1,0 +1,228 @@
+extends SceneTree
+
+## The real-match capture (docs/real-match-review.md): the client exactly as it ships (res://game/fc.tscn, offline, its own HUD, the shipped
+## video settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon: first person is the
+## window's own frame (HUD and all, never cropped or moved), the second view is a camera behind-right of the player, the third a map overview.
+## Frames land where gs_game_visual_qa_shot.sh expects them (<out>/<item>/_frames/<weapon>/{f,t,o}_NNN.jpg), item = <map>_<mode>_<tier>.
+## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
+##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4
+
+const FcPresentation := preload("../game/fc_presentation.gd")
+
+## Frames per clip: spaced FRAME_GAP seconds apart so the sway and the hand settle show.
+const FRAMES := 12
+const FRAME_GAP := 0.2
+## Settings the low tier sets (the shipped default tier sets none: it is the build's own).
+const LOW_TIER := {&"fx_quality": 0, &"texture_quality": 0, &"render_scale": 0.5}
+const DEFAULT_WEAPONS := "pistol,revolver,smg,rifle,shotgun,sniper,minigun,knife"
+const LIVE_WAIT := 60.0
+
+var out_dir := "screenshots/real_match"
+var maps: PackedStringArray = []
+var modes: PackedStringArray = ["ffa", "tdm"]
+var tiers: PackedStringArray = ["default", "low"]
+var weapons: PackedStringArray = DEFAULT_WEAPONS.split(",")
+var bots := 4
+var map_count := 2
+var errors := 0
+var client: Node = null
+var behind_view: SubViewport = null
+var behind_camera: Camera3D = null
+var overview_view: SubViewport = null
+var overview_camera: Camera3D = null
+var _box := AABB()
+var _box_for := 0
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	for i in args.size():
+		var next := args[i + 1] if i + 1 < args.size() else ""
+		match args[i]:
+			"--out": out_dir = next
+			"--maps": maps = next.split(",", false)
+			"--map-count": map_count = next.to_int()
+			"--modes": modes = next.split(",", false)
+			"--tiers": tiers = next.split(",", false)
+			"--weapons", "--clips": weapons = next.split(",", false)
+			"--bots": bots = next.to_int()
+	process_frame.connect(_run, CONNECT_ONE_SHOT)
+
+
+func _run() -> void:
+	var _scratch := FcPresentation.use_scratch_settings("real_match")
+	var clips := 0
+	for tier in tiers:
+		for mode in modes:
+			await _boot(tier)
+			var picks := maps
+			if picks.is_empty():
+				picks = await _default_maps()
+			for map_id in picks:
+				var item := "%s_%s_%s" % [map_id, mode, tier]
+				if not await _enter(map_id, mode):
+					errors += 1
+					printerr("real_match: %s did not reach a live match" % item)
+					continue
+				for weapon in weapons:
+					await _clip(item, weapon)
+					clips += 1
+			client.queue_free()
+			await process_frame
+	print("VISUALQA_DONE %d clips, %d errors" % [clips, errors])
+	quit(1 if errors > 0 else 0)
+
+
+## A fresh client at [param tier]: the build's own settings for default, the low tier's for low.
+func _boot(tier: String) -> void:
+	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
+	client.set("force_offline", true)
+	client.set("mouse_capture_override", true)
+	client.set("offline_bots", bots)
+	root.add_child(client)
+	if tier == "low":
+		var settings: Object = client.presentation.settings
+		for key: StringName in LOW_TIER:
+			var res: GSResult = settings.set_value(key, LOW_TIER[key])
+			if not res.ok:
+				errors += 1
+				printerr("real_match: low tier setting %s refused: %s" % [key, str(res.error)])
+	_make_views()
+	var gate: Object = client.get("gate")
+	var waited := 0.0
+	while (gate == null or not gate.is_open()) and waited < LIVE_WAIT:
+		await _seconds(0.25)
+		waited += 0.25
+		gate = client.get("gate")
+	await _live(LIVE_WAIT)
+
+
+func _default_maps() -> PackedStringArray:
+	var out := PackedStringArray()
+	for row: Variant in client.call(&"map_menu_rows"):
+		var id := str((row as Dictionary).get("id", ""))
+		if id.begins_with("map:") and not id.begins_with("map:surf_"):
+			out.append(id.trim_prefix("map:"))
+		if out.size() >= map_count:
+			break
+	if out.is_empty():
+		errors += 1
+		printerr("real_match: the map picker lists no maps")
+	return out
+
+
+## Changes the running client to [param map_id] under [param mode] and waits for a live match with the player alive.
+func _enter(map_id: String, mode: String) -> bool:
+	var changed: GSResult = await client.change_from_menu(StringName("map:" + map_id), StringName(mode))
+	if not changed.ok:
+		printerr("real_match: change to %s failed: %s" % [map_id, str(changed.error)])
+		return false
+	await _seconds(2.0)
+	return await _live(LIVE_WAIT)
+
+
+func _live(limit: float) -> bool:
+	var waited := 0.0
+	while waited < limit:
+		var g: Object = client.get("game")
+		var p: Object = client.get("player")
+		if p != null and g != null and p.is_alive() and g.match_node != null and g.match_node.state == GSMatch.State.LIVE:
+			return true
+		await _seconds(0.25)
+		waited += 0.25
+	return false
+
+
+func _seconds(sec: float) -> void:
+	await create_timer(sec).timeout
+
+
+func _make_views() -> void:
+	behind_view = _view(root.size)
+	behind_camera = behind_view.get_child(0) as Camera3D
+	overview_view = _view(root.size)
+	overview_camera = overview_view.get_child(0) as Camera3D
+
+
+func _view(size: Vector2i) -> SubViewport:
+	var view := SubViewport.new()
+	view.size = size
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	view.world_3d = root.world_3d
+	root.add_child(view)
+	var cam := Camera3D.new()
+	cam.fov = 60.0
+	view.add_child(cam)
+	return view
+
+
+## One weapon: held, settled, then FRAMES frames of the three views and the HUD-against-model line.
+func _clip(item: String, weapon: String) -> void:
+	var me: Node = client.get("player")
+	me.health.invulnerable = true
+	var given: GSResult = me.arsenal.give(StringName(weapon))
+	if not given.ok:
+		print("VISUALQA " + JSON.stringify({"item": item, "clip": weapon, "status": "skip", "why": "arsenal refused %s" % weapon}))
+		return
+	me.hold(int(me.arsenal.catalogue.get_def(StringName(weapon)).slot))
+	await _seconds(2.0)
+	var dir := "%s/%s/_frames/%s" % [out_dir, item, weapon]
+	DirAccess.make_dir_recursive_absolute(dir)
+	for i in FRAMES:
+		_place_outside(me)
+		await RenderingServer.frame_post_draw
+		for pair: Array in [["f", root], ["t", behind_view], ["o", overview_view]]:
+			var img: Image = (pair[1] as Viewport).get_texture().get_image()
+			var path := "%s/%s_%03d.jpg" % [dir, pair[0], i]
+			if img.save_jpg(path, 0.9) != OK:
+				errors += 1
+				printerr("real_match: cannot save %s" % path)
+		await _seconds(FRAME_GAP)
+	_check_hud(item, weapon, me)
+
+
+## The HUD's weapon name (fire-mode suffix allowed) against the drawn model: the arsenal's def for that id.
+func _check_hud(item: String, weapon: String, me: Node) -> void:
+	var drawn: StringName = client.view_model.equipped() if client.view_model != null else &""
+	var def: Object = me.arsenal.catalogue.get_def(drawn) if drawn != &"" else null
+	var held: Object = me.arsenal.current_def()
+	var hud_name: String = client.hud.ammo.weapon_name if client.hud != null and client.hud.ammo != null else ""
+	var want: String = def.display_name if def != null else ""
+	var ok: bool = want != "" and drawn == StringName(weapon) and held != null and held.id == StringName(weapon) \
+		and hud_name.to_upper().begins_with(want.to_upper())
+	if not ok:
+		errors += 1
+	print("REALMATCH " + JSON.stringify({"item": item, "weapon": weapon, "held": str(held.id) if held != null else "", "drawn": str(drawn),
+		"drawn_name": want, "hud": hud_name, "ok": ok}))
+
+
+func _place_outside(me: Node) -> void:
+	var feet: Vector3 = me.global_position
+	var turn := Basis(Vector3.UP, float(me.global_rotation.y))
+	behind_camera.global_position = feet + turn * Vector3(1.4, 1.5, 2.2)
+	behind_camera.look_at(feet + Vector3(0.0, 1.1, 0.0))
+	var box := _map_box(feet)
+	var centre := box.get_center()
+	var reach := maxf(box.size.length() * 0.55, 20.0)
+	overview_camera.global_position = centre + Vector3(0.0, 0.8, 0.55).normalized() * reach
+	overview_camera.look_at(centre)
+	overview_camera.far = reach * 3.0
+
+
+## The level's bounds, found once per map: every large mesh drawn in the world layer.
+func _map_box(feet: Vector3) -> AABB:
+	var map: Object = client.game.map if client.game != null else null
+	var id: int = map.get_instance_id() if map != null else 0
+	if id == _box_for and _box.size != Vector3.ZERO:
+		return _box
+	var box := AABB(feet - Vector3.ONE * 10.0, Vector3.ONE * 20.0)
+	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.layers & 1 == 0 or mesh.mesh == null or not mesh.is_visible_in_tree():
+			continue
+		var bounds := mesh.global_transform * mesh.get_aabb()
+		if bounds.size.length() > 6.0:
+			box = box.merge(bounds)
+	_box = box
+	_box_for = id
+	return box
