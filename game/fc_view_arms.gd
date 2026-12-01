@@ -28,8 +28,14 @@ static var hand_min_depth := 0.1
 const DEFAULT_HAND_SCALE := 0.5
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
+## The stock kit body a team body's first-person arms are drawn on ([method team_look]).
+const TEAM_ARMS_BODY := &"matt"
 ## The kit bones a team body's first-person arms keep (by prefix, both sides): [method not_arm].
 const ARM_BONES: Array[String] = ["Shoulder.", "UpperArm.", "LowerArm.", "Hand", "Thumb", "Index", "Middle", "Ring", "Pinky"]
+## The sleeve colour of each team body's first-person arms (body id -> colour); a body not listed keeps its look's top. Edit or add ids.
+static var team_sleeves := {&"fc_swat": Color("2b2f37"), &"fc_military": Color("5c5a40")}
+## How far a team mode's sleeves move toward the side's colour (0 none, 1 all).
+static var team_sleeve_tint := 0.15
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
 static var debug_pose := false
@@ -197,8 +203,9 @@ static func arm_set_look(p_rules: Object, memo: Array) -> GSHumanoidLook:
 	return memo[1] as GSHumanoidLook
 
 
-## The side's body [param p_body] wears in a team mode (fc_team_bodies.gd), so the arms in view are the
-## body's sleeves in its colour; null off a team mode or without a body. [param memo] keeps it one object.
+## The arms of the body [param p_body] wears as its side's (fc_team_bodies.gd), or null off a team body. [param memo] keeps it one object.
+## They are the stock kit's arms in that body's sleeve colour ([member team_sleeves]), a little toward the side's: the prepared
+## body's own mesh cut down to its arm bones left torn sleeve flaps and no forearm (fc_military read as having no arms at all).
 static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	if p_body == null:
 		return null
@@ -209,8 +216,19 @@ static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	if wear == "":
 		return null
 	if memo.size() != 2 or String(memo[0]) != wear:
-		memo.assign([wear, FcTeamBodies.look_of(avatar, FcTeamBodies.look_key(id), team, id)])
+		memo.assign([wear, arms_of(FcTeamBodies.look_of(avatar, FcTeamBodies.look_key(id), team, id))])
 	return memo[1] as GSHumanoidLook
+
+
+## [param worn]'s first-person arms: the stock kit body in the sleeve colour of [param worn]'s body, its top (the side's
+## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white.
+static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
+	var out := worn.copy()
+	out.body = TEAM_ARMS_BODY
+	if team_sleeves.has(worn.body):
+		var sleeve: Color = team_sleeves[worn.body]
+		out.top = sleeve if worn.top == Color.WHITE else sleeve.lerp(worn.top, clampf(team_sleeve_tint, 0.0, 1.0))
+	return out
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
@@ -243,8 +261,8 @@ func _process(delta: float) -> void:
 	if _look_override:
 		var over := arm_set_look(rules, _arm_set)
 		var team := team_look(body, _team_set) if over == null else null
-		# A team body is a whole prepared figure: its vest and collar reach into the bottom of the view as the
-		# clip breathes, so only its arms are drawn. Set before the override, which rebuilds the mesh with it.
+		# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
+		# Set before the override, which rebuilds the mesh with it.
 		arms.hide_vertex_fn = not_arm if team != null else _no_hide_fn
 		arms.set_look_override(over if over != null else team)
 	if &"debug_pose" in arms and arms.debug_pose != debug_pose:
@@ -264,7 +282,7 @@ func _process(delta: float) -> void:
 	arms.tick(Vector2(v.x, v.z).length(), delta)
 
 
-## [member GSPlayerViewArms.hide_vertex_fn] for a team body: true for a vertex mostly on any bone but the
+## [member GSPlayerViewArms.hide_vertex_fn] for a team body's arms: true for a vertex mostly on any bone but the
 ## shoulders, arms, hands and fingers.
 static func not_arm(bone: StringName, _rest: Vector3) -> bool:
 	var name := String(bone)

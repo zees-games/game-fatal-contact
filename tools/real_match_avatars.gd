@@ -4,8 +4,8 @@ extends "real_match_legacy.gd"
 ## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture. It reuses tools/real_match.gd's boot, map entry,
 ## views and saving, so only what differs lives here:
 ##   f_NNN  first person, the window itself with its HUD, the player wearing that body (arms, rifle in hand)
-##   t_NNN  a camera orbiting a bot that wears the body, 2.4 m out, full body, a new angle every frame (front, sides, back; in the map's own light)
-##   o_NNN  the opponent's view: the same bot from 6 to 8 m at eye height, the way another player meets it
+##   t_NNN  a camera orbiting a bot that wears the body, 2.4 m out, full body, a steady 150-degree sweep over the clip (in the map's own light)
+##   o_NNN  the opponent's view: the same bot from 3.6 m in front at eye height, the way another player meets it
 ## Each clip prints one AVATARMATCH line: the body the HUD side expects against the one drawn, its texturing (no flat-colour materials), its height
 ## and whether it stands upright; ok false fails the run.
 ##   godot --path . --script tools/real_match_avatars.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --bodies fc_swat,fc_military
@@ -20,9 +20,21 @@ const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
 ## Close enough that the bot fills a third of the frame, so the judge can read the model.
 const CHECK_FRAME := 2
-const OPPONENT_DISTANCES: Array[float] = [3.2, 3.6, 4.0]
+const OPPONENT_DISTANCE := 3.6
+## Degrees the orbit view sweeps over a clip (FRAMES frames), and the opponent view's swing each way.
+const ORBIT_SWEEP := 150.0
+const OPPONENT_SWING := 20.0
+## Nearest a side camera comes to the bot (metres, level): nearer, the lens is in the subject's body.
+const MIN_STANDOFF := 1.2
+## Degrees a blocked side camera turns off its path to find a clear spot, nearest first.
+const TURNS: Array[float] = [0.0, 15.0, -15.0, 30.0, -30.0, 50.0, -50.0, 75.0, -75.0]
 
 var bodies: PackedStringArray = DEFAULT_BODIES.split(",")
+## The side cameras' start headings (radians) for this clip and their last spots ([method _clear_spot]); NAN and INF before a clip.
+var _orbit_from := NAN
+var _orbit_last := Vector3.INF
+var _opponent_from := NAN
+var _opponent_last := Vector3.INF
 
 
 func _initialize() -> void:
@@ -178,23 +190,40 @@ func _find_bot(body: String, keep: Node) -> Node:
 
 
 ## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level
-## (the player's own level mask): the radius shrinks, then the spot is pulled in along the sweep to where it stopped, so the lens is never in a wall.
-func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, from: Vector3) -> Vector3:
+## (the player's own level mask), so the lens is never in a wall. Tried at [param heading] first, then turned a little further each way, then
+## shrunk; a spot nearer the bot than [constant MIN_STANDOFF] is never taken (pulled in to where the sweep stopped, the lens ended inside the
+## subject's own body). With no such spot it keeps [param last] while that is still [constant MIN_STANDOFF] off, else rises above the bot.
+func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, from: Vector3, last: Vector3) -> Vector3:
 	const SIZE := 0.3
 	const MARGIN := 0.15
 	var space := root.world_3d.direct_space_state
 	var mask: int = client._level_mask()
-	var best := from
-	for shrink: float in [1.0, 0.8, 0.6, 0.45]:
-		var at: Vector3 = centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * shrink + Vector3(0.0, height, 0.0)
-		var length := from.distance_to(at)
-		var reach := GSCameraProbe.clear_length(space, from, at, SIZE, mask)
-		if reach >= length - 0.01 and not GSCameraProbe.is_inside(space, at, SIZE, mask):
-			return at
-		var stopped := from + (at - from).normalized() * maxf(reach - MARGIN, 0.0)
-		if from.distance_to(stopped) > from.distance_to(best) and not GSCameraProbe.is_inside(space, stopped, SIZE, mask):
-			best = stopped
-	return best
+	var best := Vector3.INF
+	var best_cost := INF
+	for shrink: float in [1.0, 0.8, 0.6]:
+		for turn: float in TURNS:
+			var h := heading + deg_to_rad(turn)
+			var at: Vector3 = centre + Vector3(sin(h), 0.0, cos(h)) * radius * shrink + Vector3(0.0, height, 0.0)
+			var length := from.distance_to(at)
+			var reach := GSCameraProbe.clear_length(space, from, at, SIZE, mask)
+			var spot := at if reach >= length - 0.01 else from + (at - from).normalized() * maxf(reach - MARGIN, 0.0)
+			if Vector2(spot.x - centre.x, spot.z - centre.z).length() < MIN_STANDOFF or GSCameraProbe.is_inside(space, spot, SIZE, mask):
+				continue
+			# The first full-length spot wins; else the one that stays nearest the asked path (turn and shrink both cost).
+			if spot == at and shrink == 1.0:
+				return at
+			var cost := absf(turn) / 30.0 + (1.0 - shrink) * 4.0 + (at.distance_to(spot) * 2.0)
+			if cost < best_cost:
+				best_cost = cost
+				best = spot
+	if best != Vector3.INF:
+		return best
+	# Nothing round the bot is clear: the last spot while the bot is still far enough from it (the bot walked on toward it, and a
+	# 0.5 m close-up of its cap read as a missing body), else straight above it, which a wall beside it cannot block.
+	if last.is_finite() and Vector2(last.x - centre.x, last.z - centre.z).length() >= MIN_STANDOFF:
+		return last
+	var above := centre + Vector3(0.0, height + MIN_STANDOFF * 2.0, 0.0)
+	return from + (above - from).normalized() * maxf(GSCameraProbe.clear_length(space, from, above, SIZE, mask) - MARGIN, 0.0)
 
 
 ## The bot's name tag turns to the one camera of the main viewport (the player's), so the two side views, which are other viewports with
@@ -217,23 +246,34 @@ func _hide_tag_from_side_views(_bot: Node) -> void:
 	overview_camera.cull_mask &= ~TAG_LAYER
 
 
-## The orbit view: a new angle per frame round the bot, full body.
+## The orbit view: a steady sweep round the bot, full body. The path is fixed in the world from the clip's first frame (centred on the bot's side then),
+## [constant ORBIT_SWEEP] degrees over the clip at one height, so it moves a few degrees a frame; it used to turn with the bot's own yaw and bob
+## by sin(frame), and jumped every frame.
 func _aim_orbit(bot: Node, i: int) -> void:
 	var feet: Vector3 = (bot as Node3D).global_position
 	var chest := feet + Vector3(0.0, 1.0, 0.0)
-	var heading := float(bot.global_rotation.y) + TAU * float(i) / float(FRAMES)
-	behind_camera.global_position = _clear_spot(feet, heading, ORBIT_RADIUS, 1.35 + 0.25 * sin(float(i)), chest)
+	if i == 0 or not is_finite(_orbit_from):
+		# Centred on the bot's side: from near its back round to near its front (the opponent view has the front).
+		_orbit_from = float(bot.global_rotation.y) + PI * 0.5
+		_orbit_last = Vector3.INF
+	var heading := _orbit_from - deg_to_rad(ORBIT_SWEEP * 0.5) + deg_to_rad(ORBIT_SWEEP) * float(i) / float(maxi(FRAMES - 1, 1))
+	_orbit_last = _clear_spot(feet, heading, ORBIT_RADIUS, 1.35, chest, _orbit_last)
+	behind_camera.global_position = _orbit_last
 	behind_camera.look_at(chest)
 
 
-## The opponent view: in front of the bot (swinging ±45 degrees), eye height, 3 to 4 m away.
+## The opponent view: in front of the bot as it stood on the clip's first frame, eye height, [constant OPPONENT_DISTANCE] away, swinging
+## slowly [constant OPPONENT_SWING] degrees each way over the clip (it was a new angle and distance every frame).
 func _aim_opponent(bot: Node, i: int) -> void:
 	var feet: Vector3 = (bot as Node3D).global_position
 	var chest := feet + Vector3(0.0, 1.1, 0.0)
-	var heading := float(bot.global_rotation.y) + PI + deg_to_rad(45.0) * sin(float(i) * 0.9)
-	var dist := OPPONENT_DISTANCES[i % OPPONENT_DISTANCES.size()]
+	if i == 0 or not is_finite(_opponent_from):
+		_opponent_from = float(bot.global_rotation.y) + PI
+		_opponent_last = Vector3.INF
+	var heading := _opponent_from + deg_to_rad(OPPONENT_SWING) * sin(TAU * float(i) / float(maxi(FRAMES - 1, 1)))
 	overview_camera.far = 400.0
-	overview_camera.global_position = _clear_spot(feet, heading, dist, 1.6, chest)
+	_opponent_last = _clear_spot(feet, heading, OPPONENT_DISTANCE, 1.6, chest, _opponent_last)
+	overview_camera.global_position = _opponent_last
 	overview_camera.look_at(chest)
 
 
