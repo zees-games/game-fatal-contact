@@ -1,4 +1,4 @@
-extends "real_match.gd"
+extends "real_match_legacy.gd"
 
 ## The real-match avatar capture (docs/real-match-review.md "Avatars"): the shipped client playing a real map with bots, one clip per team body
 ## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture. It reuses tools/real_match.gd's boot, map entry,
