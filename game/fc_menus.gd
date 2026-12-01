@@ -7,6 +7,9 @@ const FcModes := preload("fc_modes.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 
+## Bot session ids start here (same as FcGame.BOT_SESSION_BASE); the header counts them apart from people.
+const BOT_SESSION_BASE := 900_000_000
+
 ## The Escape menu and the Tab board: gs-menu's, with this game's pages on it.
 ##
 ## [b]gs-menu's since 2026-10-10, like every other game here.[/b] It was gs-ui's
@@ -424,6 +427,7 @@ class Board extends RefCounted:
 				"objectives": FcEvents.objectives_of(record),
 				"seconds": _seconds_on_board(record.key, int(known.get("seconds", -1))), "ping": int(known.get("ping", -1)),
 				"you": record.key == _me or (you != "" and record.key == you),
+				"bot": bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE),
 			})
 			rank += 1
 		snap["players"] = rows

@@ -288,6 +288,12 @@ func _check_hurt_edge(hud: FcHud, player: FcPlayer) -> void:
 	player.health.health = player.health.max_health
 	hud.present_body()
 	_check(hud.hurt_overlay.modulate.a == 0.0, "and healthy, it does not")
+	player.health.health = 0.0
+	player.health.alive = false
+	hud.present_body()
+	_check(hud.hurt_overlay.modulate.a == 0.0, "dead, the rim is gone, so a free camera and the next round start clear")
+	player.health.health = player.health.max_health
+	player.health.alive = true
 
 
 

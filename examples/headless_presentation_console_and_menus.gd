@@ -188,6 +188,19 @@ func _test_the_escape_menu() -> void:
 	for author in ["jayb3e", "SpatialNeglect", "bobeer", "VassKacsoHunor", "Simon Coenen", "Bzovius", "Albin", "Shedmon", "h1ggs"]:
 		_check(shown.contains(author), "the Credits page names " + author)
 	menu.close()
+	# The scoreboard header counts people and bots apart, so each row says which it is.
+	var records := GSScoreboard.new()
+	var _human := records.join("7", "Ada")
+	var _bot := records.join("900000003", "Bot")
+	var scores := GSMenuScoreboard.new()
+	var feed := FcMenus.Board.new(scores, records)
+	var snap := {}
+	feed._rows_from_match(snap)
+	var flags := {}
+	for row: Dictionary in snap.get("players", []):
+		flags[str(row["id"])] = row.get("bot")
+	_check(flags.get("7") == false and flags.get("900000003") == true, "a scoreboard row says whether it is a bot", str(flags))
+	scores.free()
 	_check(p.console != null and p.console_panel != null, "the console is built with the menu")
 	p.console.open()
 	_check(menu.any_open(), "and is one of its overlays: open, the menu counts it")

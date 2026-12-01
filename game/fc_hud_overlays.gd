@@ -23,10 +23,11 @@ func warm_hurt() -> void:
 	_hurt_warm_frames = HURT_WARM_FRAMES
 
 
-## The red edge from low health and from a flash.
+## The red edge from low health and from a flash. Clear while dead: a corpse's zero health would hold it at full strength through the next round.
 func _present_hurt(live: bool) -> void:
 	if hurt_overlay == null:
 		return
+	live = live and player.is_alive()
 	var hurt := 0.0
 	if live and player.health != null and player.health.max_health > 0.0:
 		var fraction := player.health.health / player.health.max_health
