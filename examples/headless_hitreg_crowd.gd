@@ -36,7 +36,7 @@ func _title() -> String:
 
 
 func _default_maps() -> Array[StringName]:
-	return [&"dm_atrium", &"crackhouse", &"cp-orange-x3"]
+	return [&"dm_atrium", &"crackhouse", &"cp-orange-x3", &"welometomexicov6", &"gg-garage", &"dm-scarletdevilmansion"]
 
 
 static func limit(name: String, fallback: float) -> float:
