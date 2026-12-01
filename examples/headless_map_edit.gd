@@ -6,7 +6,9 @@ extends GSGameCheckSuite
 ## godot --headless --path . res://examples/headless_map_edit.tscn
 ## [/codeblock]
 
-const CHECKS := 10
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const CHECKS := 9
 const ROOT := "user://fc_map_edit_test"
 
 

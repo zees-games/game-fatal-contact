@@ -3,6 +3,9 @@ extends RefCounted
 ## Wires gs-game's in-game map editor to this game: the camera, the map's shot trace, the points the match shows, and the live apply.
 
 
+const FcGame := preload("fc_game.gd")
+
+
 ## Builds the mode under [param host] for [param wb]; null when the editor addon is absent or the workbench has no api.
 static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Callable) -> GSGameMapEditMode:
 	if wb == null or wb.api == null or game == null or not GSGameMapEditMode.available():
@@ -15,7 +18,7 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 	mode.ray_fn = func(from: Vector3, dir: Vector3) -> Dictionary: return _ray(game, from, dir)
 	mode.shown_fn = func() -> Array: return shown(game)
 	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())
-	mode.world_fn = func() -> Node: return game.map
+	mode.world_fn = func() -> Node: return game
 	host.add_child(mode)
 	var rt := wb.api.runtime as GSProfileRuntime
 	if rt != null:
