@@ -378,7 +378,13 @@ func _add_remote_render_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.native_r_gate = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.native_r_gate else 0)
 	)
-	local.add_var(&"cl_native_r_parity", "1 also works out the script's answer for each native render stage (cl_native_r_held/tag/anim/gate) and counts mismatches; test only, costs both paths.",
+	local.add_var(&"cl_native_r_pose", "1 turns every remote player's body (its yaw and wall-run roll, skipping one already turned) in one gs-sim call per frame (when the library has remote_render pose); 0 turns each in script. Same turns either way.",
+		func() -> Variant: return 1 if FcPlayer.native_r_pose else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_r_pose = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_r_pose else 0)
+	)
+	local.add_var(&"cl_native_r_parity", "1 also works out the script's answer for each native render stage (cl_native_r_held/tag/anim/gate/pose) and counts mismatches; test only, costs both paths.",
 		func() -> Variant: return 1 if FcPlayer.render_parity else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.render_parity = str(v).strip_edges() != "0"

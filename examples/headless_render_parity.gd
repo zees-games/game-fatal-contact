@@ -8,9 +8,9 @@ const TagRules := preload("../game/fc_name_tag_rules.gd")
 const BOTS := 31
 ## Seconds each phase plays.
 const PLAY_SEC := 6.0
-const STAGES: Array[StringName] = [&"r_held", &"r_tag", &"r_anim", &"r_gate"]
+const STAGES: Array[StringName] = [&"r_held", &"r_tag", &"r_anim", &"r_gate", &"r_pose"]
 
-## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate) against the script: render parity works out both answers
+## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate, r_pose) against the script: render parity works out both answers
 ## every frame per remote player and counts differences. Phases: native, all three off (the script alone, comparing
 ## nothing), native again (the gates start from what the script told).
 var _client: Node = null
@@ -41,6 +41,7 @@ func _set_native(on: bool) -> void:
 	FcNameplateView.native_r_tag = on
 	FcNameplateView.native_r_anim = on
 	FcNameplateView.native_r_gate = on
+	FcNameplateView.native_r_pose = on
 
 
 func _counts() -> String:

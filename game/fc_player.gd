@@ -20,16 +20,17 @@ static var _q_gate_seed := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 var _gate_native := false
 
 
-## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim, cl_native_r_gate):
-## each remote body's present queues its gun, tag and the rest of its present for [method close_render_batch].
+## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim, cl_native_r_gate,
+## cl_native_r_pose): each remote body's present queues its turn, gun, tag and the rest of its present for [method close_render_batch].
 ## Without the gs-sim module every stage stays in script.
 static func open_render_batch() -> void:
-	var r := _render_native() if native_r_held or native_r_tag or native_r_anim or native_r_gate else null
+	var r := _render_native() if native_r_held or native_r_tag or native_r_anim or native_r_gate or native_r_pose else null
 	_batch_held = native_r_held and r != null
 	_batch_tag = native_r_tag and r != null
 	_batch_anim = native_r_anim and r != null
 	_batch_gate = native_r_gate and r != null and _render_gate_ready()
-	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate
+	_batch_pose = native_r_pose and r != null and _render_pose_ready()
+	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate or _batch_pose
 
 
 ## Runs the stages queued since [method open_render_batch]: every gun in one gate call, every tag in one placement,
@@ -41,10 +42,18 @@ static func close_render_batch() -> void:
 	_render_open = false
 	var n := _q_rest_n
 	_q_rest_n = 0
+	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
+	var lap := FcFrameProbe.lap_start()
+	# The turns first: a body's gun and tag were queued after its pose, and are applied after it here too.
+	if _batch_pose:
+		_apply_queued_poses()
+	lap = FcFrameProbe.lap(&"rb_pose", lap)
 	if _batch_held:
 		_apply_queued_held()
+	lap = FcFrameProbe.lap(&"rb_held", lap)
 	if _batch_tag:
 		_place_queued_tags()
+	FcFrameProbe.lap(&"rb_tags", lap)
 	_anim_queueing = _batch_anim
 	if not (_batch_gate and _gate_queued(n)):
 		for i in n:
@@ -54,16 +63,19 @@ static func close_render_batch() -> void:
 	_anim_queueing = false
 	if _batch_anim:
 		_apply_queued_anim()
+	lap = FcFrameProbe.lap_start()
 	for i in n:
 		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body):
 			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
 		_q_rest[i] = null
 		_q_rest_drawn[i] = null
+	FcFrameProbe.lap(&"rb_tail", lap)
 	_batch_held = false
 	_batch_tag = false
 	_batch_anim = false
 	_batch_gate = false
+	_batch_pose = false
 
 
 ## Every queued body's anim gate in one gs-sim call, then [method _animate_figure] for each clip that steps. False
@@ -240,7 +252,7 @@ func present(delta: float) -> void:
 		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
 		# seven clock reads and probe calls a frame bought nothing.
 		var t := FcFrameProbe.lap_start()
-		_pose_body(drawn, yaw, delta)
+		_pose_body(drawn, yaw, delta, true)
 		t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
 		t = FcFrameProbe.lap(&"r_held", t)

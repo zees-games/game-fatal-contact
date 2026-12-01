@@ -12,11 +12,13 @@ static var native_r_held: bool = true
 static var native_r_tag: bool = true
 static var native_r_anim: bool = true
 static var native_r_gate: bool = true
+## `cl_native_r_pose`: every remote body mesh's turn (`_pose_body`'s basis and its skip test) in one gs-sim call.
+static var native_r_pose: bool = true
 ## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
 ## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
 static var render_parity: bool = false
-static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0}
-static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0}
+static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0}
+static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0}
 static var _render: RefCounted = null
 ## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
 static var _render_open: bool = false
@@ -24,8 +26,11 @@ static var _batch_held: bool = false
 static var _batch_tag: bool = false
 static var _batch_anim: bool = false
 static var _batch_gate: bool = false
+static var _batch_pose: bool = false
 ## Whether the library's render stages have the anim gate (`gate`, gs-sim after v0.2.44): -1 until probed, once.
 static var _render_has_gate: int = -1
+## Whether the library's render stages have the body turn (`pose`, gs-sim after 897aecd): -1 until probed, once.
+static var _render_has_pose: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
 static var _frame_camera: Camera3D = null
 static var _frame_camera_at: int = -1
@@ -65,6 +70,12 @@ static func _render_gate_ready() -> bool:
 	if _render_has_gate < 0:
 		_render_has_gate = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"gate") else 0  # perf-lint: allow dynamic_call probed once a process
 	return _render_has_gate == 1
+
+## Whether the gs-sim render stages can turn the body meshes, probed once a process (an older library lacks `pose`).
+static func _render_pose_ready() -> bool:
+	if _render_has_pose < 0:
+		_render_has_pose = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"pose") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _render_has_pose == 1
 
 ## Zeroes the parity counters.
 static func reset_render_parity() -> void:
