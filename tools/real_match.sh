@@ -14,12 +14,12 @@ out=screenshots/real_match
 cap=() capture=1 judge=1 review= weapons=pistol,revolver,smg,rifle,shotgun,sniper,minigun,knife
 while (($#)); do
   case $1 in
-    --maps | --map-count | --modes | --tiers | --poi) cap+=("$1" "$2"); shift 2 ;;
-    --weapons) weapons=$2; cap+=("$1" "$2"); shift 2 ;;
+    --maps | --map-count | --modes | --tiers | --poi) cap+=("$1=$2"); shift 2 ;;
+    --weapons) weapons=$2; cap+=("$1=$2"); shift 2 ;;
     --local-packs)
       [[ -d $2 ]] || { echo "real_match.sh: --local-packs $2 is not a directory" >&2; exit 2; }
       rm -rf local_packs && mkdir local_packs && cp -a "$2"/. local_packs/ || exit 2
-      cap+=("$1" local_packs); shift 2 ;;
+      cap+=("$1=local_packs"); shift 2 ;;
     --no-capture) capture=0; shift ;;
     --no-judge) judge=0; shift ;;
     --review) review=$2; shift 2 ;;
@@ -45,19 +45,10 @@ for dir in "$out"/*/; do
     w=$(basename "$mp4" .mp4)
     [[ ,$weapons, == *,"$w",* ]] || continue
     bash addons/gs_game/tools/gs_game_visual_judge.sh --clips "$out" --only "$item" --anims "$w" --out "$dir$w/judge" \
-      --subject "the real FC client playing $item with the $w drawn: first person (HUD as shipped), behind-right, map overview" --repos game-fatal-contact,fc-weapons
+      --subject "the real FC client playing $item with the $w drawn: first person (HUD as shipped), behind-right, map overview" --repos game-fatal-contact,fc-weapons --asset-pack fc-weapons
     j=$?
     verdict=wrong
     ((j == 0)) && verdict=good
-    # Nightly ingests <auditDir>/verdict.json and needs the asset it is about ("pack/weapon_id") plus a time.
-    [[ -f $dir$w/judge/verdict.json ]] && python3 - "$dir$w/judge/verdict.json" "fc-weapons/$w" << 'PY'
-import json, sys, datetime
-p = sys.argv[1]
-j = json.load(open(p))
-j["asset"] = sys.argv[2]
-j["at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-json.dump(j, open(p, "w"), indent=2)
-PY
     echo "real_match.sh: $item $w judge exit $j ($verdict)"
     ((j == 0)) || rc=1
     [[ -z $review ]] || ((j > 1)) || nightly review verdict "$review" "$w@$item" "$verdict" --note "judge exit $j, $dir$w/judge/verdict.json" || true

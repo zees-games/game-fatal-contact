@@ -34,6 +34,8 @@ var client: Node = null
 const BEHIND_SPOTS: Array[Vector3] = [Vector3(1.4, 1.5, 2.2), Vector3(-1.4, 1.5, 2.2), Vector3(1.6, 1.4, -2.0), Vector3(-1.6, 1.4, -2.0), Vector3(0.0, 2.2, 1.2)]
 var behind_view: SubViewport = null
 var behind_camera: Camera3D = null
+## Index into BEHIND_SPOTS of the side the outside camera last stood on.
+var _spot := 0
 var overview_view: SubViewport = null
 var overview_camera: Camera3D = null
 var _box := AABB()
@@ -41,7 +43,10 @@ var _box_for := 0
 
 
 func _initialize() -> void:
-	var args := OS.get_cmdline_user_args()
+	# `--flag=value`: a bare value after `--flag` would be taken by gs-map's drop intake for a map path (the 'not a map this game can load' error).
+	var args: PackedStringArray = []
+	for a in OS.get_cmdline_user_args():
+		args.append_array(a.split("=", true, 1) if a.begins_with("--") else PackedStringArray([a]))
 	for i in args.size():
 		var next := args[i + 1] if i + 1 < args.size() else ""
 		match args[i]:
@@ -216,7 +221,7 @@ func _clip(item: String, weapon: String) -> void:
 		# Behind-right shows the player as everyone else sees them (the game's own third person): the first-person body has no head, arms
 		# or world-model gun on purpose, and the view model draws at the camera, so the shared world would show a floating gun.
 		client._set_third_person(true)
-		await _seconds(0.1)
+		await _seconds(0.5)
 		_place_outside(me)
 		await RenderingServer.frame_post_draw
 		_save(dir, "t", i, behind_view)
@@ -276,12 +281,15 @@ func _place_outside(me: Node) -> void:
 	var target := feet + Vector3(0.0, 1.1, 0.0)
 	var space := (me as Node3D).get_world_3d().direct_space_state
 	# Behind-right unless the map's own geometry (a car, a wall) is in the way: then the next side that is clear.
-	var spot := feet + turn * BEHIND_SPOTS[0]
-	for offset: Vector3 in BEHIND_SPOTS:
-		var at := feet + turn * offset
+	# The spot of the last frame is tried first, so the camera does not jump between sides mid clip.
+	var spot := feet + turn * BEHIND_SPOTS[_spot]
+	for k in BEHIND_SPOTS.size():
+		var i := (_spot + k) % BEHIND_SPOTS.size()
+		var at := feet + turn * BEHIND_SPOTS[i]
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(target, at))
 		if hit.is_empty():
 			spot = at
+			_spot = i
 			break
 	behind_camera.global_position = spot
 	behind_camera.look_at(target)
