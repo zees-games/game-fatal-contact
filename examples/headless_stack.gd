@@ -309,13 +309,9 @@ func _test_classes_and_spawns() -> void:
 		(choice.value as GSSpawnChoice).site != null,
 		"and answers with a site"
 	)
-	# This test map has 10 points for the bots standing on them, so every point can be in an enemy's sight; gs-spawn
-	# then picks anyway and says so. What matters is that it is never silent (2026-12-01, was: never falls back).
+	# Ten points under the bots standing on them can all be seen: gs-spawn picks anyway and must say why.
 	var picked_choice := choice.value as GSSpawnChoice
-	_check(
-		not picked_choice.fell_back or picked_choice.reason != "",
-		"and a compromise (every point seen) is reported with a reason, never silent"
-	)
+	_check(not picked_choice.fell_back or picked_choice.reason != "", "and a compromise (every point seen) is reported with a reason, never silent")
 
 	# Spawns keep away from enemies (2026-10-06): an enemy on a spawn point, and the site the
 	# director picks for player 1 is the furthest it can find from them, up to the floor.

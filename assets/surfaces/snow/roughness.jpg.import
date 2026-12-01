@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dd4c0e450jx0i"
+path="res://.godot/imported/roughness.jpg-14b9e7d2ff17eb9c30b5233b1e7a8628.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/surfaces/snow/roughness.jpg"
+dest_files=["res://.godot/imported/roughness.jpg-14b9e7d2ff17eb9c30b5233b1e7a8628.ctex"]
 
 [params]
 

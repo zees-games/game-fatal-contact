@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://cxhcm1tm1n5g2"
+path="res://.godot/imported/normal.jpg-4c192d344ad479f1485ba302492ed519.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/surfaces/snow/normal.jpg"
+dest_files=["res://.godot/imported/normal.jpg-4c192d344ad479f1485ba302492ed519.ctex"]
 
 [params]
 

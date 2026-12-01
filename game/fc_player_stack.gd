@@ -381,10 +381,8 @@ func refresh_spawn_rules() -> void:
 	# deathmatch wants — firing out of your own spawn should end the window. But only
 	# ONE of the three gates above can be revoked: [GSHealth] counts to a tick and the
 	# effect expires on its own, and neither has a "somebody shot" input. Revoking the
-	# ledger alone would make a player who fired stop being protected by the resolver
-	# and stay protected by the other two, which is worse than either answer.
-	#
-	# Turning it on is a change to all three at once. It is not a flag to flip here.
+	# ledger alone would leave a player who fired protected by the other two, which is
+	# worse than either answer. Turning it on is a change to all three at once.
 	spawns.rules.protection_breaks_on_attack = false
 
 

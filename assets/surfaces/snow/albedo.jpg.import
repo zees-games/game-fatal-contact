@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d2vdmt81niyfx"
+path="res://.godot/imported/albedo.jpg-1fef8694220f3e4d1afec87131c7f401.ctex"
 metadata={
 "vram_texture": false
 }
@@ -9,6 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/surfaces/snow/albedo.jpg"
+dest_files=["res://.godot/imported/albedo.jpg-1fef8694220f3e4d1afec87131c7f401.ctex"]
 
 [params]
 
