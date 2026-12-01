@@ -37,3 +37,15 @@ func _load_map(id: String, holder: Node3D) -> Dictionary:
 	for t in map.spawns:
 		spawns.append((t as Transform3D).origin)
 	return {"scene": scene, "body": body, "spawns": spawns, "nav_source": map.nav_source()}
+
+
+## FcMap.dev_texture's generated grid (128 px, a 32 px line) rather than a texture a mounted pack's file was read into: both have no resource path.
+func _is_stand_in(tex: Texture2D) -> bool:
+	if tex.get_width() != 128 or tex.get_height() != 128:
+		return false
+	var img := tex.get_image()
+	if img == null or img.is_compressed():
+		return false
+	var grid := FcMap.dev_texture(128, 32, Color(0.80, 0.80, 0.80), Color(0.52, 0.52, 0.52)).get_image()  # the grid maps/fc_bsp_map_materials.gd draws
+	return img.get_pixel(0, 0).is_equal_approx(grid.get_pixel(0, 0)) and img.get_pixel(5, 5).is_equal_approx(grid.get_pixel(5, 5)) \
+		and img.get_pixel(37, 90).is_equal_approx(grid.get_pixel(37, 90))
