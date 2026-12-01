@@ -99,6 +99,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_save(dir, "f", i, root)
 		_aim_orbit(bot, i)
 		_aim_opponent(bot, i)
+		_hide_tag_from_side_views(bot)
 		client._set_third_person(false)
 		await RenderingServer.frame_post_draw
 		_save(dir, "t", i, behind_view)
@@ -184,6 +185,23 @@ func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, 
 		if space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at)).is_empty():
 			return at
 	return centre + Vector3(sin(heading), 0.0, cos(heading)) * radius * 0.4 + Vector3(0.0, height, 0.0)
+
+
+## The bot's name tag turns to the one camera of the main viewport (the player's), so the two side views, which are other viewports with
+## their own cameras, would show it mirrored whenever they look from the far side: a capture artefact, not a defect of the tag. It sits on its own
+## render layer here and the side cameras leave that layer out.
+func _hide_tag_from_side_views(bot: Node) -> void:
+	const TAG_LAYER := 1 << 19
+	var tag: Variant = bot.get(&"_health_tag")
+	if tag is Node:
+		var todo: Array = [tag]
+		while not todo.is_empty():
+			var n: Node = todo.pop_back()
+			if n is VisualInstance3D:
+				(n as VisualInstance3D).layers = TAG_LAYER
+			todo.append_array(n.get_children())
+	behind_camera.cull_mask &= ~TAG_LAYER
+	overview_camera.cull_mask &= ~TAG_LAYER
 
 
 ## The orbit view: a new angle per frame round the bot, full body.

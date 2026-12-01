@@ -119,7 +119,21 @@ func _figure_hold() -> int:
 				GSHumanoidFigure.Hold.NONE if def.slot == AwWeaponIds.thrown_slot() else GSHumanoidFigure.Hold.GUN)
 		_figure_hold_id = id
 		_figure_hold_kind = picked
+		if picked == GSHumanoidFigure.Hold.GUN:
+			figure.carry.set_class(_carry_class(id))
 	return _figure_hold_kind
+
+
+## The carry stance a gun is drawn in by others: its sound class read as the nearest of [constant GSHumanoidCarry.CLASSES], else a rifle.
+## Without a chosen class the gun arm is drawn but the other hand never takes the foregrip, and the gun reads as held in one hand.
+static func _carry_class(id: StringName) -> StringName:
+	var klass := AwWeaponSound.class_for(id, &"")
+	match klass:
+		AwWeaponSound.LIGHT, AwWeaponSound.MAGNUM:
+			return &"pistol"
+		AwWeaponSound.MINIGUN, AwWeaponSound.LAUNCHER:
+			return &"heavy"
+	return klass if GSHumanoidCarry.for_class(klass) != null else &"rifle"
 
 
 ## Hands the figure its hold, and the sprint flag a blade or empty hands pump the free arm with (read only when given).
