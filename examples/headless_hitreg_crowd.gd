@@ -23,6 +23,7 @@ const LAGS: Array[float] = [3.0, 9.0, 20.0]
 const SHOT_EVERY := 6
 const FAR := 70.0
 const MIN_SHOTS := 8
+const HITCH_MS := 60.0
 const SMALL := 4
 
 var _ran := 0
@@ -91,8 +92,23 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var tick := 1000
 	for i in int(seconds * TICK_RATE):
 		var t0 := Time.get_ticks_usec()
-		_tick_bots(game, minds, bots, tick)
-		var cost := (Time.get_ticks_usec() - t0) / 1000.0
+		var commands := {}
+		for b in bots:
+			var bp := game.player_for(b + 1)
+			if bp != null:
+				commands[b + 1] = FcBots.think(game, bp, minds[b + 1], tick, float(TICK_RATE))
+		var t1 := Time.get_ticks_usec()
+		game.tick(commands)
+		var t2 := Time.get_ticks_usec()
+		var cost := (t2 - t0) / 1000.0
+		if cost > HITCH_MS:
+			print("HITREG_HITCH map=%s bots=%d i=%d think_ms=%.1f tick_ms=%.1f nodes=%d objects=%d orphans=%d static_mb=%.0f phys_objs=%d" % [
+				id, bots, i, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0,
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+				int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+				Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+				int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))])
 		tick += 1
 		costs.append(cost)
 		if cost > worst:

@@ -183,7 +183,7 @@ run_suite() {
         return 0
     fi
     printf '%s  %sFAIL%s %s: %s  %s\n' "$CR" "$RED" "$OFF" "$scene" "$out" "$summary"
-    grep -E 'FAIL|SCRIPT ERROR|Parse Error|ERROR' "$log" | head -15 | sed 's/^/       /'
+    grep -E 'FAIL|SCRIPT ERROR|Parse Error|ERROR|HITREG_' "$log" | head -40 | sed 's/^/       /'
     printf '       full log: %s\n' "$log"
     return 1
 }
