@@ -3,7 +3,7 @@
 # HUD-name-vs-drawn-model mismatch, then runs gs-game's fresh-judge loop per map/mode/tier/weapon and writes
 # screenshots/real_match/<item>/<weapon>/judge/verdict.json for each. Run as gamedev from the checkout or a ~/wt worktree.
 #   tools/real_match.sh [--maps a,b] [--map-count 2] [--modes ffa,tdm] [--tiers default,low] [--weapons rifle,revolver]
-#        [--local-packs DIR] [--no-capture] [--no-judge] [--review KEY]   (--review posts each verdict: nightly review verdict KEY <weapon>@<item> good|wrong)
+#        [--local-packs DIR] [--poi x,y,z|NAME[#N]] [--no-capture] [--no-judge] [--review KEY]   (--review posts each verdict: nightly review verdict KEY <weapon>@<item> good|wrong)
 # --local-packs DIR: mount the packs staged in DIR (fc-dm-maps `GS_PY="python3 -P" GS_MAP_CONVERT=dot-map-convert tools/stage_packs.sh DIR ids...`) as delivered
 # content instead of the CDN's: DIR is copied to ./local_packs (gitignored, so the GPU box's sync carries it) and tools/real_match.gd mounts each
 # <id>/ with FcImportedMaps.add_mounted; with no --maps the capture plays those ids.
