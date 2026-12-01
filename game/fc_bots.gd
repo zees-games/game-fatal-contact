@@ -135,6 +135,11 @@ static func coasts_now(world: World, bot: FcPlayer, mind: Mind, tick: int) -> bo
 	return (_every > 1 or _tier_on) and _coasts(mind, tick, world, bot.player_id)
 
 
+## Whether any bot may coast at all (think rates above 1 or think tiers on); [method coasts_now] asks it first.
+static func coasting_on() -> bool:
+	return _every > 1 or _tier_on
+
+
 ## [method think_begin] for a bot that does not coast this tick: the world refreshed, the brain made or kept, and
 ## [member Mind.t_me] and [member Mind.t_world] set (an empty array), or still commands while no brain slot is free.
 static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:

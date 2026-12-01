@@ -380,6 +380,11 @@ func _add_bot_tiers_and_aim_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotCoast.enabled = new_value.to_int() != 0)
+	add_cvar("bot_schedule_columns", "1" if FcBotCoast.columns else "0",
+		"1 (default): with bot_coast_native, the bots that sit a tick out are found from packed schedule columns in one gate call (gs-bot GSBotScheduleColumns, native in gs-sim); 0: bot by bot (the same commands)",
+		GSConVar.FLAG_ARCHIVE).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotCoast.columns = new_value.to_int() != 0)
 
 
 ## How many ticks one frame may run to catch up: solo (`fc_tick_max_steps`) and server (`sv_max_physics_steps`).

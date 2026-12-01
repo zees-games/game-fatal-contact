@@ -111,6 +111,7 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 		t_part = phase_start()
 		for i in pending:
 			out[i] = FcBots.think_finish(game, players[i], minds[i], tick, tick_rate)
+			FcBotCoast.thought(i, minds[i], tick)
 		phase(SB_FINISH, t_part)
 	return out
 
