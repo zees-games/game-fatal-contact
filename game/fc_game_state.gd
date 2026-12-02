@@ -689,7 +689,18 @@ var noblock_bound := false
 var feel_rules: AwViewFeel = AwViewFeel.new()
 
 ## Aim-down-sights and hip-size numbers (`aw_ads_rules`, REPLICATED): the server's cfg over fc-weapons' defaults. One per game, shared by every rig and the view model.
-var ads_rules: AwAdsRules = AwAdsRules.load_config()
+var ads_rules: AwAdsRules = _load_ads_rules()
+
+
+## fc-weapons' ADS config with this game's tier, `cfg/game/game-fatal-contact/fc_weapons/` (the hip hold),
+## between the addon's defaults and the operator's. GSAddonConfig reads a game tier only while `game` is set,
+## and this game leaves it unset (setting it would turn on every addon's game tier), so it is named for this one read.
+static func _load_ads_rules() -> AwAdsRules:
+	var saved := GSAddonConfig.game
+	GSAddonConfig.game = FcContent.GAME_ID
+	var rules := AwAdsRules.load_config()
+	GSAddonConfig.game = saved
+	return rules
 
 ## Whether a death leaves a real weapon in the world, so the client skips its look-alike prop.
 func drops_weapon_on_death() -> bool:

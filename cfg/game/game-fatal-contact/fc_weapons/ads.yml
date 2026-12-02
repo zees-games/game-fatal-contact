@@ -1,0 +1,8 @@
+# game-fatal-contact: the hip hold fc-weapons draws a gun at (AwAdsRules). Layers: fc-weapons defaults < this < operator tiers.
+# A forward bore runs to the crosshair on screen, so the barrel's slant is the grip's place below and right of the eye:
+# at the defaults (0.12, -0.10) a rifle's grip sat 0.33 right and 0.36 below, a barrel climbing ~50 degrees up-left
+# (FC avatar judge, fc-weapons-idle-hold-1). Further right and less low lays it at ~32 degrees, a CS-style hip hold.
+ads:
+  default:
+    view_shift_x: 0.2
+    view_shift_y: -0.02
