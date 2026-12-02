@@ -33,7 +33,7 @@ static func describe(bridge: Object) -> Dictionary:
 		out["rtt_ms"] = c.get("rtt_ms", 0)
 		out["lead_ticks"] = int(c.get("tick", 0)) - int(c.get("server_tick", 0))
 		out["target_lead"] = c.get("lead", 0)
-		for key: String in ["snaps", "lead_reports", "late_reports", "server_pace"]:
+		for key: String in ["snaps", "catch_ups", "floors", "lead_reports", "late_reports", "server_pace"]:
 			if c.has(key):
 				out[key] = c[key]
 	if (net as Object).has_method(&"perf_counters"):
@@ -43,7 +43,10 @@ static func describe(bridge: Object) -> Dictionary:
 		out["replayed_ticks"] = p.get(&"replayed_ticks", 0)
 	var predictor: Variant = (net as Object).get(&"predictor")
 	if predictor is Object:
-		out["mismatches"] = ((predictor as Object).call(&"describe") as Dictionary).get("mismatches", {})
+		var d: Dictionary = (predictor as Object).call(&"describe")
+		for key: String in ["mismatches", "no_prediction", "ticks_jumped", "ticks_repredicted", "replay_gaps", "replays", "unpredicted"]:
+			if d.has(key):
+				out[key] = d[key]
 	return out
 
 
