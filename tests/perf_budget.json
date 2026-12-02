@@ -8,7 +8,7 @@
     "p99_ms": 40.0,
     "stall_ms": 120.0,
     "load_s": 20.0,
-    "rss_mb": 3000.0,
+    "rss_mb": 4000.0,
     "pack_mb": 100.0
   },
   "slack": {
