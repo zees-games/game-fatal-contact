@@ -28,6 +28,7 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array:
 	_idle_entries.clear()
 	_idle_owners.clear()
 	_idle_outs.resize(count)
+	FcPlayer.join_usec = 0
 	for k in range(count):
 		var player: FcPlayer = _post_players[k]
 		var size := _idle_entries.size()
@@ -40,6 +41,8 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array:
 		elif _idle_entries.size() > size:
 			_idle_owners.append(player)
 		_idle_outs[k] = outcome
+	if FcPlayer.join_usec > 0:
+		FcFrameProbe.add_spent(&"p_weapons", FcPlayer.join_usec)
 	if not _idle_owners.is_empty():
 		var t_wp := Time.get_ticks_usec()
 		var declined: PackedInt32Array = _idle_batch.call(&"run", _idle_entries, out, 10)

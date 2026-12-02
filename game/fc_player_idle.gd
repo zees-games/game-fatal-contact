@@ -177,6 +177,16 @@ func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
 		else rig.idle_batch(_command, _posture_tick, entries, k)
 	if out == null:
 		return null
+	if weapon_join_lean:
+		# A server's rig has no hands; the listen host's still carries the sprint. p_weapons is charged once per flush.
+		if _rig_viewed:
+			var view := rig.view_model()
+			if view != null:
+				view.set_sprinting(controller.state.sprinting)
+		join_usec += Time.get_ticks_usec() - t_wp
+		if FcWeaponCensus.on:
+			FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
+		return out
 	var hands := rig.view_model()
 	if hands != null:
 		hands.set_sprinting(controller.state.sprinting)
@@ -184,6 +194,16 @@ func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
 	if FcWeaponCensus.on:
 		FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
 	return out
+
+
+## Cvar [code]fc_weapon_join_lean[/code]: 1 sums the joins' time and FcGame charges p_weapons once per flush
+## ([member join_usec]), and a rig with no view model (a server's) skips the hands call; 0 charges each join and asks
+## every rig for its hands. Same weapon state either way (headless_weapon_idle_batch).
+static var weapon_join_lean := true
+## The time this flush's joins spent ([member weapon_join_lean]); FcGame zeroes it and charges it to p_weapons.
+static var join_usec: int = 0
+## Whether this player's rig was built with a view model (set by [method _build_rig]).
+var _rig_viewed := false
 
 
 ## Cvar [code]fc_weapon_cooling_row[/code]: 1 ticks a server weapon whose trigger is held inside its cadence (nothing

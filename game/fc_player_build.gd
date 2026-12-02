@@ -206,6 +206,7 @@ func _build_rig(role: AwWeaponRig.Role, authority: bool, view_model: Node3D) -> 
 	weapons.catalogue = _catalogue()
 	weapons.arsenal_ref = GSNodeRef.of_path(^"../Arsenal")
 	weapons.player_ref = GSNodeRef.of_path(^"..")
+	_rig_viewed = view_model != null
 	if ads_rules != null:
 		weapons.ads_rules = ads_rules
 

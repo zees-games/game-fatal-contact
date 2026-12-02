@@ -6,7 +6,8 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerIdle := preload("../game/fc_player_idle.gd")
 
 ## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the
-## match one call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, and with `fc_weapon_idle_lean` 0.
+## match one call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0
+## and with `fc_weapon_join_lean` 0.
 ## Without the library only the script lane runs, and the suite says so.
 
 const TICK_RATE := 33
@@ -14,7 +15,7 @@ const BOTS := 16
 const SECONDS := 15.0
 
 const SECTIONS := 1
-const CHECKS := 5
+const CHECKS := 6
 
 var _entered := 0
 var _completed := 0
@@ -43,6 +44,10 @@ func _run() -> void:
 	var unlean := await _play()
 	var flag_seen: bool = AwWeaponRig.idle_batch_lean
 	rig_script.set(&"idle_batch_lean", true)
+	# fc_weapon_join_lean 0: each join charged to p_weapons and asked for its hands, as before the per-flush charge.
+	FcPlayerIdle.weapon_join_lean = false
+	var unjoined := await _play()
+	FcPlayerIdle.weapon_join_lean = true
 	_check(off[0].size() > 10, "the match was played (%d digests, %d kills)" % [off[0].size(), off[1]])
 	_check(off[0] == again[0], "two runs with the batch off are identical (the match is deterministic)")
 	_check(on[0] == off[0], "the batch on plays the match the batch off plays (%d kills, %d batched weapon ticks)" % [on[1], on[2]])
@@ -52,6 +57,8 @@ func _run() -> void:
 		_check(on[2] == 0, "(skipped: no weapon_idle module) nothing batched")
 	_check(not flag_seen and AwWeaponRig.idle_batch_lean and unlean[0] == on[0] and unlean[2] == on[2],
 		"the lean batch join plays the match the helper join plays (%d batched weapon ticks)" % unlean[2])
+	_check(unjoined[0] == on[0] and unjoined[2] == on[2],
+		"the per-flush join charge plays the match the per-join charge plays (%d batched weapon ticks)" % unjoined[2])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 

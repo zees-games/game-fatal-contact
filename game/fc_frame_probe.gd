@@ -197,7 +197,11 @@ static func sections() -> Dictionary:
 ## Adds the time since [param since_usec] to [param section]: `var t := Time.get_ticks_usec()` before the work, `FcFrameProbe.add(&"name", t)` after.
 ## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_held`, `bot_after`, ...) instead of a bare `engine.script`.
 static func add(section: StringName, since_usec: int) -> void:
-	var spent := Time.get_ticks_usec() - since_usec
+	add_spent(section, Time.get_ticks_usec() - since_usec)
+
+
+## [method add] with the time already measured: a sum of several spans charged once.
+static func add_spent(section: StringName, spent: int) -> void:
 	if spent >= FcLoadTimeline.SLOW_SECTION_USEC and FcLoadTimeline.tracing:
 		FcLoadTimeline.mark("section %s %d ms" % [section, spent / 1000])
 	if slow_tick_usec > 0:

@@ -21,6 +21,11 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.weapon_cooling_row = new_value.to_float() >= 0.5)
+	m.add_cvar("fc_weapon_join_lean", "1" if FcPlayer.weapon_join_lean else "0",
+		"1: the idle batch's joins charge p_weapons once per flush and a server rig skips the hands call (same weapon state); 0: each join charged and asked for its hands",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.weapon_join_lean = new_value.to_float() >= 0.5)
 	m.add_cvar("fc_weapon_census", "1" if FcWeaponCensus.on else "0",
 		"1: count each tick which path every server weapon tick takes and why (wc_* and pwx_* in SIM_HOST_SECTIONS; a check, not for play)",
 		0).with_min(0.0).with_max(1.0).changed.connect(
