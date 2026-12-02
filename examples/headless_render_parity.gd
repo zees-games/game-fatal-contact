@@ -80,6 +80,9 @@ func _run() -> void:
 	TagRules.client_bars = TagRules.ALL
 	TagRules.enemy_bar_mode = 2
 	TagRules.enemy_name_mode = 2
+	# Not faded out with distance either: with every enemy past fade_end (60 m) for a whole stage, no tag was placed
+	# and the stage compared nothing (r_tag 0/0). Deaths still hide and show tags again, as the fade did.
+	TagRules.fade_end = 0.0
 	_set_native(true)
 	FcNameplateView.render_parity = true
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
