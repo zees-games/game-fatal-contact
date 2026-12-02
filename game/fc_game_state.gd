@@ -700,7 +700,7 @@ var gungame_weapon_drops: bool = false
 var gungame_drop_pickup_counts_level: bool = false
 
 ## Players holding a weapon they took off the floor since their last gun game arming, by id. Authority side.
-var gungame_picked: Dictionary = {}
+var gungame_picked: Dictionary[int, bool] = {}
 
 
 ## Whether weapons may lie in the world right now: the server's `sv_weapon_drop`, and in a gun game also `gungame_weapon_drops`.

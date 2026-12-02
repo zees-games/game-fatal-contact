@@ -353,7 +353,7 @@ func follow_server_cvars(source: Object) -> bool:
 	var _bodies := ragdoll_rules.follow_cvars(source)
 	var _toys := toy_rules.follow_cvars(source)
 	var _weapon_drops := weapon_drop_rules.follow_cvars(source)
-	_follow_gungame_drops(source)
+	_setup_follow_gungame_drops(source)
 	var _view := view_rules.follow_cvars(source)
 	var _killview := killview_rules.follow_cvars(source)
 	var _mobile := mobile_rules.follow_cvars(source)
@@ -377,7 +377,7 @@ func follow_server_cvars(source: Object) -> bool:
 	return _follow_cvar_source()
 
 ## A client keeps `gungame_weapon_drops` as the server has it (replicated), to know whether a body leaves a gun.
-func _follow_gungame_drops(source: Object) -> void:
+func _setup_follow_gungame_drops(source: Object) -> void:
 	if source == null or not source.has_method(&"replicated_cvar") or not source.has_signal(&"replicated_cvar_changed"):
 		return
 	var held := String(source.call(&"replicated_cvar", "gungame_weapon_drops", ""))

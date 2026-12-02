@@ -659,12 +659,6 @@ func _test_launch_inside_team_mate() -> void:
 	game.queue_free()
 	_done()
 
-func _carried(game: FcGame, id: int) -> Array[StringName]:
-	var out: Array[StringName] = []
-	for slot in game.player_for(id).arsenal.slots():
-		var def: GSWeaponDef = game.player_for(id).arsenal.slot_at(slot).def
-		out.append(def.id)
-	return out
 
 ## Gun game and a weapon pool: the mode decides what a player carries.
 func _test_weapon_modes() -> void:
@@ -747,13 +741,6 @@ func _test_weapon_modes() -> void:
 	await get_tree().process_frame
 	_done()
 
-func _first_other_team(game: FcGame, id: int) -> int:
-	var side := game.team_of(id)
-	for index in range(4):
-		var other := 800 + index
-		if other != id and game.team_of(other) != side:
-			return other
-	return 0
 
 
 ## Gun game drops: off by default (`gungame_weapon_drops`), and a weapon picked up off the floor gives no level by default

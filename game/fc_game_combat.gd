@@ -296,7 +296,7 @@ var _thrown_tags: Array[StringName] = [AwWeaponIds.TAG_THROWN]
 ## Called after the kill is scored and before the killer is re-armed: it takes the point back, so the killer is armed with the
 ## gun of the level they were on. The level weapon and the melee weapon always count, so a player who picked up and then went
 ## back to their own gun is not punished.
-func _refuse_picked_up_level(damage: GSDamage, killer: FcPlayer) -> void:
+func _on_picked_up_level_kill(damage: GSDamage, killer: FcPlayer) -> void:
 	if gungame_drop_pickup_counts_level or not gungame_picked.get(damage.attacker, false) or killer.arsenal == null:
 		return
 	var weapon_id := damage.weapon_id
@@ -396,7 +396,7 @@ func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
 	if is_authority and mode != null and not mode.gun_game.is_empty() and damage.attacker != 0:
 		var killer_player := player_for(damage.attacker)
 		if killer_player != null and killer_player != victim:
-			_refuse_picked_up_level(damage, killer_player)
+			_on_picked_up_level_kill(damage, killer_player)
 			arm_for_mode(killer_player)
 			_demote_for_melee(damage, killer_player)
 

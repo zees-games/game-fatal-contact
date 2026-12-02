@@ -692,19 +692,16 @@ func _add_drop_cvars() -> void:
 
 ## `gungame_weapon_drops` and `gungame_drop_pickup_counts_level`: the gun game's own say over dropped weapons (both 0, so no drops and no level for a pickup). Replicated: the client reads the first to know whether a dead body leaves a gun.
 func _add_gungame_drop_cvars() -> void:
-	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
 	add_cvar("gungame_weapon_drops", "1" if game.gungame_weapon_drops else "0",
 		"Gun game only: weapons can be thrown and a dead player's gun lies where they fell (1), or nothing drops (0, the default). Other modes follow sv_weapon_drop alone",
-		flags).with_min(0.0).with_max(1.0).changed.connect(
+		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
-			game.gungame_weapon_drops = new_value.to_float() != 0.0
-			log_info("gun game drops changed", {"value": new_value}))
+			game.gungame_weapon_drops = new_value.to_float() != 0.0)
 	add_cvar("gungame_drop_pickup_counts_level", "1" if game.gungame_drop_pickup_counts_level else "0",
 		"Gun game with drops on: a kill with a weapon picked up off the floor still moves the killer up a level (1), or gives no level (0, the default)",
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
-			game.gungame_drop_pickup_counts_level = new_value.to_float() != 0.0
-			log_info("gun game pickup level rule changed", {"value": new_value}))
+			game.gungame_drop_pickup_counts_level = new_value.to_float() != 0.0)
 
 
 func _add_jail_cvars() -> void:

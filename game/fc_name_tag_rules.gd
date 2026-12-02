@@ -50,6 +50,10 @@ const ENEMY_COLOUR := Color(0.78, 0.10, 0.10)
 ## The player's choices for [member enemy_colour] (setting `enemy_tag_colour`): the old bright red and an orange for red-green colour blindness.
 const ENEMY_COLOURS := {&"dark_red": ENEMY_COLOUR, &"red": Color(1.0, 0.25, 0.22), &"orange": Color(1.0, 0.55, 0.1)}
 static var enemy_colour: Color = ENEMY_COLOUR
+static func enemy_colour_named(choice: String) -> Color:
+	return ENEMY_COLOURS.get(StringName(choice), ENEMY_COLOUR)
+
+
 const FRIEND_COLOUR := Color(0.55, 1.0, 0.55)
 static var occluder_mask: int = 0  # physics layers that hide a body from the cursor; 0 skips the test
 

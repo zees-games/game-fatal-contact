@@ -699,3 +699,19 @@ func _check_drop_wire() -> void:
 		and drawer.spare_count(0) == parked - 1,
 		"a drawn drop is shown again from the parked models rather than built")
 	drawer.free()
+
+func _carried(game: FcGame, id: int) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for slot in game.player_for(id).arsenal.slots():
+		var def: GSWeaponDef = game.player_for(id).arsenal.slot_at(slot).def
+		out.append(def.id)
+	return out
+
+
+func _first_other_team(game: FcGame, id: int) -> int:
+	var side := game.team_of(id)
+	for index in range(4):
+		var other := 800 + index
+		if other != id and game.team_of(other) != side:
+			return other
+	return 0
