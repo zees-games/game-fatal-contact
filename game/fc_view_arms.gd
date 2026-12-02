@@ -29,7 +29,7 @@ static var hands_gun_ratio := 1.0
 ## The same for the hands alone: how many times larger the gun is drawn than life-size hands would make it look. At 1.6 each
 ## glove was as wide as the pistol's slide is long (the judge's "mitten hands", about twice a believable size); at 3 the
 ## hands were lost inside the grips and the rifle looked held by two bare poles (real_match, 2026-12-02).
-static var hand_gun_ratio := 2.0
+static var hand_gun_ratio := 1.0
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
@@ -75,7 +75,7 @@ static var support_forearm_girth := 0.8
 ## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept). 1 since the arms are drawn at
 ## [member hands_gun_ratio] 1; drawn 1.6 times small and stretched, they needed 1.6 not to read as two thin poles, and at 1
 ## the forearms reaching the art's grips still read as long thin poles (real_match, 2026-12-02).
-static var arm_girth := 1.25
+static var arm_girth := 0.85
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
