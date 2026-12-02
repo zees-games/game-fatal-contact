@@ -11,6 +11,10 @@ const BIAS := 4096
 ## Cvar `fc_hull_grid`: 0 scans the whole roster.
 static var enabled := true
 
+## Cvar `fc_hull_scan`: a gather with no grid filed (a client's prediction and replays) tests the distance in one inlined loop
+## and calls the per-player tests only for players within reach (same hulls); 0: one call per roster player.
+static var scan_inline := true
+
 ## Test hook (scale128 --hullverify): every grid answer is also computed by the full scan and compared.
 ## Cvar `fc_hull_fast`: 0 runs the per-candidate [method FcGame._add_hull] for the grid's candidates.
 static var fast := true

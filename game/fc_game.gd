@@ -45,6 +45,28 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 				if _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z) != out:
 					FcHullGrid.native_mismatches += 1
 		return out
+	if near and FcHullGrid.scan_inline:
+		# The whole-roster gather outside the players' loop (the client's prediction and every replay of it, where no
+		# grid is filed), with the distance test inlined (cvar `fc_hull_scan`): the per-player call into _add_hull and
+		# the position accessor were most of a reconcile's hull cost at 128 players (about 2.5 us a player). The position
+		# is built from the state's columns exactly as the accessor builds it, and _add_hull still runs every test on
+		# the players within reach, in roster order, so the hulls are the per-player loop's to the bit.
+		var roster := _roster
+		for i in range(roster.size()):
+			var other := roster[i]
+			if other == null:
+				continue
+			var ctl := other.controller
+			if ctl == null:
+				continue
+			var st := ctl.state
+			if st == null:
+				continue
+			var f: PackedFloat64Array = st._f
+			if Vector3(f[0], f[1], f[2]).distance_squared_to(me_at) > coarse:
+				continue
+			_add_hull(out, i, id, me_at, true, coarse, remote, tick)
+		return out
 	for i in range(_roster.size()):
 		_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 	return out

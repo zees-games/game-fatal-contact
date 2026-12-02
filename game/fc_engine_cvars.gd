@@ -156,6 +156,11 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcHullGrid.enabled = new_value.to_float() >= 0.5)
+	add_cvar("fc_hull_scan", "1" if FcHullGrid.scan_inline else "0",
+		"1: a hull gather with no grid filed (client prediction and replays) tests distances in one inlined loop (same hulls); 0: one call per roster player",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcHullGrid.scan_inline = new_value.to_float() >= 0.5)
 	add_cvar("fc_demo_flush_gate", "1" if FcHullGrid.demo_flush_gate else "0",
 		"1: the batched loop keeps idle weapon ticks waiting for one gs-sim call past the demo statistics' turn when they read nothing of that player (bots, or not recording); 0: flush before every turn",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
