@@ -26,6 +26,8 @@ const ORBIT_SWEEP := 150.0
 const OPPONENT_SWING := 20.0
 ## Nearest a side camera comes to the bot (metres, level): nearer, the lens is in the subject's body.
 const MIN_STANDOFF := 1.2
+## Least open floor (metres summed over [method _room]'s 8 headings, of 8 x [constant OPPONENT_DISTANCE]) round the bot for a clip to film it.
+const MIN_ROOM := 16.0
 ## Degrees a blocked side camera turns off its path to find a clear spot, nearest first.
 const TURNS: Array[float] = [0.0, 15.0, -15.0, 30.0, -30.0, 50.0, -50.0, 75.0, -75.0]
 
@@ -75,6 +77,8 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	# The spawn-protection bubble would hide the bot in the orbit view: no protection and no bubble for the capture.
 	client.game.config.set(&"spawn_protection_sec", 0.0)
 	client.game.config.set(&"spawn_protection_bubble", false)
+	# Enemy names show only under the cursor by default; the capture cameras have none, so the tag the FFA rules lean on must be always on.
+	client.game.movement_rules["enemy_name_mode"] = 2.0
 	var me: Node = await _arm("rifle")
 	if me == null:
 		errors += 1
@@ -90,7 +94,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var bot: Node = null
 	for i in FRAMES:
-		bot = _find_bot(body, bot)
+		bot = await _roomy_bot(body, bot)
 		if bot == null:
 			# Bots that wear it were killed or have not respawned: wait a little, the clip needs one in view.
 			for _w in 40:
@@ -179,19 +183,37 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 ## A living bot wearing [param body] ([param keep] when it still does), else the one with the most open floor round it
 ## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
-	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body):
+	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _room(keep as Node3D) >= MIN_ROOM:
 		return keep
 	var bots: Dictionary = client.get(&"_bots")
 	var best: Node = null
 	var best_room := -1.0
 	for id: int in bots:
 		var p: Variant = bots[id]
-		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null:
+		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null and _holds_gun(p):
 			var room := _room(p as Node3D)
 			if room > best_room:
 				best_room = room
 				best = p
 	return best
+
+
+## Waits (up to about 15 s) for [param bot] to stand where the level leaves [constant MIN_ROOM] clear round it, else a roomier bot: a bot pressed into
+## a corridor or against a pillar was filmed from above or from behind brick, and read as a wall-run pose. Returns the bot to film (null if none lives).
+func _roomy_bot(body: String, bot: Node) -> Node:
+	var cur: Node = _find_bot(body, bot)
+	for _w in 30:
+		if cur != null and _room(cur as Node3D) >= MIN_ROOM:
+			break
+		await _seconds(0.5)
+		cur = _find_bot(body, null)
+	return cur
+
+
+## Whether [param bot] has a weapon in hand: a bot just respawned is filmed with empty hands and its rifle on the floor, which the judge reads as a missing gun.
+func _holds_gun(bot: Node) -> bool:
+	var arsenal: Variant = bot.get(&"arsenal")
+	return arsenal != null and arsenal.current_def() != null
 
 
 ## How much of a ring [constant OPPONENT_DISTANCE] round [param bot]'s chest the level leaves clear (metres summed over 8 headings).
