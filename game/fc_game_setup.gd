@@ -2,6 +2,8 @@
 extends "fc_game_tick.gd"
 
 const FcKnifeFollow := preload("fc_knife_follow.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
+const FcSpawnModes := preload("../maps/fc_spawn_modes.gd")
 
 ## The monsters and the props the mode asks for.
 func _reconcile_world_layers() -> void:
@@ -281,6 +283,11 @@ func setup_begin(p_map: FcMap = null) -> GSResult:
 		# ERROR above and a null here; every step after it would fail on the null instead of saying so.
 		_setup_step = SETUP_STEPS.size()
 		return GSResult.fail(GSError.CODE_STATE, "no map could be built (see the script error above)")
+
+	# The world doc's per-spawn `modes` tags (set in the map editor) before the team split reads the list.
+	var _out := FcSpawnModes.apply(map, String(mode.id), FcSpawnModes.world_spawns_of(
+		map, FcBspMap.world_prefix(String(map.id), map.manifest_path.get_base_dir())
+	))
 
 	if mode.is_team_mode() and team_spawn_split:
 		var _tagged := map.split_spawns_for_teams()
