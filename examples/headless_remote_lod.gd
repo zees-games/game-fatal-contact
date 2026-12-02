@@ -8,7 +8,7 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 ## story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
 
 const SECTIONS := 11
-const CHECKS := 46
+const CHECKS := 48
 
 var _entered := 0
 var _completed := 0
@@ -153,8 +153,9 @@ func _run() -> void:
 	_section("the kill-cam recording cap")
 	_check(FcKillcamBodies.record_hz == 30.0, "default 30 recordings a second")
 	_check(FcKillcamBodies.record_hz > 0.0 and 1.0e6 / FcKillcamBodies.record_hz < 40000.0, "a gap under 40 ms: the replay interpolates between rows")
-	_check(FcKillcamBodies.hz_for(32) == FcKillcamBodies.record_hz, "32 players: cl_killcam_hz")
+	_check(FcKillcamBodies.crowd_players == 24 and FcKillcamBodies.hz_for(24) == FcKillcamBodies.record_hz, "24 players (cl_killcam_crowd 24): cl_killcam_hz")
 	_check(FcKillcamBodies.hz_for(64) == FcKillcamBodies.crowd_hz and FcKillcamBodies.crowd_hz == 15.0, "64 players: cl_killcam_crowd_hz, 15")
+	_check(FcKillcamBodies.hz_for(32) == FcKillcamBodies.crowd_hz, "32 players, a 16v16: the crowd rate")
 	var crowd := FcKillcamBodies.crowd_players
 	FcKillcamBodies.crowd_players = 0
 	_check(FcKillcamBodies.hz_for(64) == FcKillcamBodies.record_hz, "cl_killcam_crowd 0: never the crowd rate")
@@ -216,7 +217,8 @@ func _test_cvars() -> void:
 ## Above cl_remote_lod_crowd players the anim-gate and far-tier distances shrink by cl_remote_lod_crowd_scale.
 func _test_lod_crowd() -> void:
 	_section("a crowd thins nearer bodies (fc-64p-2)")
-	_check(FcPlayer.lod_distance_scale(32) == FcPlayer.lod_scale, "32 players: the distances as set")
+	_check(FcPlayer.lod_distance_scale(24) == FcPlayer.lod_scale, "24 players (cl_remote_lod_crowd 24): the distances as set")
+	_check(is_equal_approx(FcPlayer.lod_distance_scale(32), FcPlayer.lod_scale * FcPlayer.lod_crowd_scale), "32 players, a 16v16: times the crowd scale")
 	_check(is_equal_approx(FcPlayer.lod_distance_scale(64), FcPlayer.lod_scale * FcPlayer.lod_crowd_scale), "64 players: times the crowd scale")
 	FcPlayer.anim_gate_enabled = true
 	FcPlayer.set_lod_crowd(64)

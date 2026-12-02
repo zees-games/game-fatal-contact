@@ -10,8 +10,9 @@ const FcPlayer := preload("fc_player.gd")
 ## a frame at 32 bodies when taken every frame.
 static var record_hz: float = 30.0
 ## `cl_killcam_crowd`: above this many players the recording rate is [member crowd_hz] instead (0: never). Each
-## recording reads every body, so its cost grows with the crowd (0.54 ms a frame at 64 players and 30 a second).
-static var crowd_players: int = 32
+## recording reads every body, so its cost grows with the crowd (0.54 ms a frame at 64 players and 30 a second; 0.24 at a
+## 16v16's 32). 24 puts a 16v16 in the crowd: 32 was a strict "above", so the 32-player bench never got the crowd rate.
+static var crowd_players: int = 24
 ## `cl_killcam_crowd_hz`: recordings a second above [member crowd_players] (0: every frame). 15 still puts a row under
 ## every 67 ms, and the replay interpolates between rows.
 static var crowd_hz: float = 15.0

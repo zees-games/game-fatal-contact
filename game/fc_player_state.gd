@@ -539,7 +539,8 @@ const POSE_SETTLED_DEG := 1e-3
 static var lod_scale: float = 1.0
 ## `cl_remote_lod_crowd`: above this many players the distances are also times [member lod_crowd_scale] (0: never). At 64 a
 ## frame presents a few dozen bodies in view, and a body 30 m off is a few dozen pixels whose clip at 20 Hz nobody tells apart.
-static var lod_crowd_players: int = 32
+## 24 puts a 16v16 (32 players, the 400 fps target) in the crowd; 32 was a strict "above", so it never was.
+static var lod_crowd_players: int = 24
 ## `cl_remote_lod_crowd_scale`: the distance factor above [member lod_crowd_players] players (1: as few). Must be above 0.
 static var lod_crowd_scale: float = 0.67
 ## The squared tier distances this frame, from [method set_lod_crowd] (the constants times the scales).

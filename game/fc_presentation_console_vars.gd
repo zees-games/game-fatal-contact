@@ -113,7 +113,7 @@ func _skeleton_script() -> Script:
 
 ## Kill-cam recording rate and pose LOD.
 func _add_killcam_vars(local: GSConsoleLocal) -> void:
-	local.add_var(&"cl_killcam_crowd", "Above this many players the kill-cam records at cl_killcam_crowd_hz instead of cl_killcam_hz (0: never; 32 is the default).",
+	local.add_var(&"cl_killcam_crowd", "Above this many players the kill-cam records at cl_killcam_crowd_hz instead of cl_killcam_hz (0: never; 24 is the default).",
 		func() -> Variant: return FcKillcamBodies.crowd_players,
 		func(v: Variant) -> Variant:
 			var text := str(v).strip_edges()
@@ -268,7 +268,7 @@ func _add_remote_lod_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.lod_scale = text.to_float()
 			return GSResult.success(FcPlayer.lod_scale)
 	)
-	local.add_var(&"cl_remote_lod_crowd", "Above this many players the remote-body LOD distances are also times cl_remote_lod_crowd_scale (0: never; 32 is the default).",
+	local.add_var(&"cl_remote_lod_crowd", "Above this many players the remote-body LOD distances are also times cl_remote_lod_crowd_scale (0: never; 24 is the default).",
 		func() -> Variant: return FcPlayer.lod_crowd_players,
 		func(v: Variant) -> Variant:
 			var text := str(v).strip_edges()
