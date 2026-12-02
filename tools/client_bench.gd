@@ -360,10 +360,14 @@ func _run() -> void:
 	link.udp_address = "127.0.0.1:%d" % _relay.port()
 	add_child(link)
 	link.connect_to_server("127.0.0.1:%d" % _port)
+	# On a loaded box the server child can still be loading its map when the fixed startup wait
+	# ends; the first handshake then times out. Retry the connect while the budget lasts.
 	var t := 0.0
-	while not link.is_playing() and t < 30.0:
+	while not link.is_playing() and t < 60.0:
 		await get_tree().create_timer(0.25).timeout
 		t += 0.25
+		if link.phase == GSClientLink.Phase.FAILED:
+			link.connect_to_server("127.0.0.1:%d" % _port)
 	if not link.is_playing():
 		return _fail("never connected")
 
@@ -766,7 +770,6 @@ func _print_perf(sorted: PackedFloat32Array, elapsed: float) -> void:
 	if _rec != null:
 		d["worst_frames"] = Array(_rec.worst(5))
 		d["worst_play"] = Array(_rec.worst(5, maxi(_rec.open_at, 0)))
-	GSGameGpuMem.merge_into(d)
 	GSGameGpuMem.merge_into(d)
 	print("PERF " + JSON.stringify(d))
 
