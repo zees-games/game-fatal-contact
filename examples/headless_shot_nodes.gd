@@ -107,8 +107,13 @@ func _ragdoll() -> void:
 	var t0 := Time.get_ticks_usec()
 	yard.prewarm()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
-	await _frames(1)
-	_check(yard.get_child_count() > 0, "the prewarm built a body in the yard", str(yard.get_child_count()))
+	# Checked before any frame: prewarm builds the body synchronously and frees it after 2 physics frames, and one
+	# process frame on a loaded box can run 2 physics steps (catch-up), so a check after a frame saw an empty yard.
+	var built := 0
+	for child in yard.get_children():
+		if child is GSPlayerRagdoll:
+			built += 1
+	_check(built > 0, "the prewarm built a body in the yard", str(built))
 	for i in 6:
 		await get_tree().physics_frame
 	await _frames(2)

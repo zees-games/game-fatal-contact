@@ -170,6 +170,10 @@ func _present_health_tag(delta: float) -> void:
 		if _health_tag != null:
 			_health_tag.visible = false
 		_tag_told = false
+		# The native stage drops a tag it has not placed for a while (gs-sim's TAG_KEEP calls), so a tag hidden that
+		# long came back with no record there and was written where the script's record left it in place: on showing
+		# again it starts from the script's record, as a tag the script placed does.
+		_tag_by_script = true
 		return
 
 	if _health_tag == null:
