@@ -104,6 +104,11 @@ func _run() -> void:
 	if not _check(live, "the offline match goes live"):
 		_report()
 		return
+	# Kept alive: once the bots kill it, the death replay's camera hides every live tag (FcKillPov) for the rest of
+	# the stage, and the third stage compared no tag at all (r_tag 0/0) while r_held and r_anim, which need no camera,
+	# still did.
+	var me_now: Object = _client.get("player")
+	(me_now.get("health") as Object).set("invulnerable", true)
 	# Long enough for the bots to spread out, run and fight.
 	await _wait(2.0)
 
