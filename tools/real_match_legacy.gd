@@ -191,6 +191,10 @@ func _make_views() -> void:
 	behind_camera = behind_view.get_child(0) as Camera3D
 	overview_view = _view(root.size)
 	overview_camera = overview_view.get_child(0) as Camera3D
+	# The figures judge "in view" by the first-person camera alone, so a bot seen only here lost its carry and aim.
+	if GSAddonApi.build_level("gs_player_char") >= 62:
+		var frames: Script = GSHumanoidFrames
+		(frames.get(&"watchers") as Array).append_array([behind_camera, overview_camera])
 
 
 func _view(size: Vector2i) -> SubViewport:

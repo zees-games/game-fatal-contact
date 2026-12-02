@@ -123,7 +123,7 @@ func _weapon(me: Node, id: StringName) -> void:
 	var yaw: float = sampler.yaw
 	var hip_x := 0.0
 	for phase: String in PHASES:
-		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0}
+		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "ext": 0.0, "scale": 1.0}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
@@ -165,7 +165,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				while me.arsenal.is_reloading():
 					await _sample(worst, 0.0)
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, %d samples" % [id, phase, worst.reach, worst.pixel, worst.n]
-		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
+		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near(), what, detail)
 	_finished += 1
 
@@ -248,6 +248,8 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 				var shoulder: Vector3 = at.call("UpperArm.")
 				worst.need = shoulder.distance_to(target)
 				worst.arm = shoulder.distance_to(at.call("LowerArm.")) + (at.call("LowerArm.") as Vector3).distance_to(hand)
+				worst.ext = float(held.get(&"reach_extended_left" if side == "L" else &"reach_extended_right"))
+				worst.scale = skeleton.global_transform.basis.get_scale().x
 			var drawn: Vector3 = animated.global_transform * (pair[2] as Vector3)
 			worst.pixel = maxf(worst.pixel, camera.unproject_position(pair[1]).distance_to(camera.unproject_position(drawn)))
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)

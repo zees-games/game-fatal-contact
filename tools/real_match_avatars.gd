@@ -334,6 +334,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 			diag = "fig_height=%s model_scale=%s fig_scale=%s crouch=%s" % [fig.get(&"height"), (mdl.global_transform.basis.get_scale() if mdl != null else "none"), fig.global_transform.basis.get_scale(), bot.get(&"crouched")]
 			var carry: Variant = fig.get(&"carry")
 			diag += " carry=%s hold=%s" % [JSON.stringify(carry.describe()) if carry != null else "none", fig.get(&"hold")]
+			diag += " clip=%s overlay=%s seen=%s" % [fig.get(&"clip"), fig.get(&"overlay"), fig.get(&"_step_seen")]
 	var height := box.size.y
 	var feet_off := absf(box.position.y - float((bot as Node3D).global_position.y)) if bot != null and is_instance_valid(bot) else 9.0
 	var stand: float = PlayerTunables.stand_height_m()
