@@ -307,11 +307,16 @@ func _judge(id: StringName, small: Dictionary, big: Dictionary, crowd: int) -> v
 	var p99_ticks := limit("FC_HITREG_P99_TICKS", 3.0)
 	var floor_fid := limit("FC_HITREG_MIN_FIDELITY", 0.9)
 	var max_drop := limit("FC_HITREG_MAX_DROP", 0.05)
-	_ck(big["shots"] >= MIN_SHOTS, "%s: %d bots give a measurable number of shots" % [id, crowd], "%d clear shots" % big["shots"])
+	# Judged on the clear shots: a shot with the map between the muzzle and the rewound target ([method _hidden]) is
+	# stopped by the wall, which is the right answer, not a lost registration. How many such shots a run fires depends on
+	# where the bots wandered, so counting them failed crackhouse at 11 of 12 (its one shot was a hidden one, seen 1.000).
+	var clear_big := int(big["shots"]) - int(big["hidden"])
+	var clear_small := int(small["shots"]) - int(small["hidden"])
+	_ck(clear_big >= MIN_SHOTS, "%s: %d bots give a measurable number of shots" % [id, crowd], "%d clear shots" % clear_big)
 	if floor_fid > 0.0:
-		_ck(big["fidelity"] >= floor_fid, "%s: rewound shots land with %d bots" % [id, crowd], "%d of %d" % [big["landed"], big["shots"]])
-	if max_drop > 0.0 and small["shots"] >= MIN_SHOTS:
-		_ck(big["fidelity"] >= small["fidelity"] - max_drop, "%s: %d bots do not register worse than %d" % [id, crowd, SMALL], "%.3f against %.3f" % [big["fidelity"], small["fidelity"]])
+		_ck(big["seen_fidelity"] >= floor_fid, "%s: rewound shots land with %d bots" % [id, crowd], "%.3f of %d clear shots (%d of %d in all)" % [big["seen_fidelity"], clear_big, big["landed"], big["shots"]])
+	if max_drop > 0.0 and clear_small >= MIN_SHOTS:
+		_ck(big["seen_fidelity"] >= small["seen_fidelity"] - max_drop, "%s: %d bots do not register worse than %d" % [id, crowd, SMALL], "%.3f against %.3f on clear shots" % [big["seen_fidelity"], small["seen_fidelity"]])
 	# Hard failures since they passed on every map (nightly fc-make-headless-1); FC_HITREG_SPIKE_MS / FC_HITREG_P99_TICKS of 0 turn them off.
 	if spike > 0.0:
 		_ck(big["worst"] <= spike, "%s: no tick over %.0f ms with %d bots" % [id, spike, crowd], "worst %.1f ms at %.1f s" % [big["worst"], big["worst_at"]])
