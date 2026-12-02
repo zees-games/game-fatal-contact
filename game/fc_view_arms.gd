@@ -41,6 +41,10 @@ static var team_sleeve_tint := 0.15
 ## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
 ## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
 static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
+## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
+## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
+## Edit or add ids.
+static var team_bare_forearms: Dictionary[StringName, bool] = {&"fc_military": true}
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
 static var debug_pose := false
@@ -248,7 +252,7 @@ static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
 func _dress(team: GSHumanoidLook, worn_body: StringName) -> void:
 	if not _sleeves:
 		return
-	arms.long_sleeves = team != null
+	arms.long_sleeves = team != null and not team_bare_forearms.get(worn_body, false)
 	arms.glove_colour = team_gloves.get(worn_body, Color(0, 0, 0, 0)) if team != null else Color(0, 0, 0, 0)
 
 
