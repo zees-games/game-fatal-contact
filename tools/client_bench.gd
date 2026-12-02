@@ -766,6 +766,7 @@ func _print_perf(sorted: PackedFloat32Array, elapsed: float) -> void:
 	if _rec != null:
 		d["worst_frames"] = Array(_rec.worst(5))
 		d["worst_play"] = Array(_rec.worst(5, maxi(_rec.open_at, 0)))
+	GSGameGpuMem.merge_into(d)
 	print("PERF " + JSON.stringify(d))
 
 
