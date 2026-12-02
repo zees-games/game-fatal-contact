@@ -375,8 +375,6 @@ game/fc_player_figure.gd::_animate_windup::dynamic_call	2
 game/fc_player_figure.gd::_place_third_person::singleton_lookup	1
 game/fc_player_figure.gd::close_figure_batch::dynamic_call	1
 game/fc_player_idle.gd::_idle_row_script::alloc	1
-game/fc_player_idle.gd::_would_cool::dynamic_call	1
-game/fc_player_idle.gd::tick_idle_batch::dynamic_call	3
 game/fc_player_idle.gd::tick_idle_batch::untyped_array	1
 game/fc_player_net.gd::<members>::untyped_array	2
 game/fc_player_net.gd::_follow_empty_hand::dynamic_call	2
@@ -387,7 +385,7 @@ game/fc_player_render_state.gd::_render_position::dynamic_call	1
 game/fc_player_sim.gd::body_delta::dynamic_call	1
 game/fc_player_sim.gd::tick_idle_row::dynamic_call	1
 game/fc_player_stack.gd::_adopt_match_sides::string_build	1
-game/fc_player_stack.gd::_generate_sites::alloc	3
+game/fc_player_stack.gd::_generate_sites::alloc	1
 game/fc_player_stack.gd::apply_class_numbers::dynamic_call	1
 game/fc_player_stack.gd::apply_class_numbers::string_build	1
 game/fc_player_stack.gd::brain_native::dynamic_call	1
