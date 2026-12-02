@@ -64,4 +64,11 @@ static func collect(root: Node) -> Dictionary:
 	mem["objects"] = Performance.get_monitor(Performance.OBJECT_COUNT)
 	mem["resources"] = Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)
 	mem["nodes"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
+	# Pipelines compiled so far by source: each one also holds driver memory outside the engine's static counter.
+	mem["pipelines"] = {
+		"mesh": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+		"surface": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
+		"draw": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
+		"specialization": RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION),
+	}
 	return mem
