@@ -133,7 +133,7 @@ Settings are cvars. Set them in the server config, on the command line, or live 
 | `fc_timelimit` | mode's own | Seconds a match lasts; 0 is the mode's own |
 | `fc_warmup` | mode's own | Seconds of warmup; -1 is the mode's own |
 | `fc_minplayers` | 1 | Players needed before a round starts |
-| `fc_spawn_mode` | `avoid` | `avoid`, `weighted`, `furthest` or `random` |
+| `fc_spawn_mode` | `scatter` | `scatter`, `avoid`, `weighted`, `furthest` or `random` |
 | `fc_spawn_sites_per_player`, `fc_spawn_plan_players`, `fc_spawn_site_clearance`, `fc_spawn_site_open` | 5, 16, 1, 4 | generated spawn sites a free-for-all or GunGame map is topped up to (per player x planned players; 0 = off); see docs/modes.md |
 | `fc_spawn_enemy_radius`, `fc_spawn_seen_factor`, `fc_spawn_min_gap`, `fc_spawn_rest_sec`, `fc_spawn_draws`, `fc_spawn_protection_relief` | 15, 0.05, 2, 8, 0, 0 | scatter (free-for-all, GunGame) tunables, 0 = off; see docs/modes.md |
 | `fc_team_spawn_split` | 1 | Team mode on a map with no team spawns: cut the spawns into two halves, one per team (0 is one shared pool) |

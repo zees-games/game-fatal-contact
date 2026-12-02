@@ -5,6 +5,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcNativesStamp := preload("fc_natives_stamp.gd")
 const FcSpawnScatter := preload("fc_spawn_scatter.gd")
 const FcSpawnGenerate := preload("fc_spawn_generate.gd")
+const FcSpawnFacing := preload("fc_spawn_facing.gd")
 
 const CHANNEL := "arena.stack"
 const SERVICE := &"arena_player_stack"
@@ -405,9 +406,7 @@ func refresh_spawns() -> void:
 
 	for point in game.match_node.spawn_points():
 		var at: Transform3D = point.spawn_transform()
-		var site := GSSpawnSite.point(
-			StringName(point.name), at.origin, at.basis.get_euler().y
-		)
+		var site := GSSpawnSite.point(StringName(point.name), at.origin, FcSpawnFacing.yaw_for(game, at))
 		# gs-match calls it `weight` and means the same thing: which point is preferred
 		# when nothing else separates two. Rounded because gs-spawn's is an integer,
 		# and a weight of 1.0 — the default — has to come out as a priority of 1 rather
