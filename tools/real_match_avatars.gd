@@ -79,6 +79,9 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	client.game.config.set(&"spawn_protection_bubble", false)
 	# Enemy names show only under the cursor by default; the capture cameras have none, so the tag the FFA rules lean on must be always on.
 	client.game.movement_rules["enemy_name_mode"] = 2.0
+	# The orbit cameras see the local player's own first-person body (legs only, upper body hidden): a legs-only second figure that no
+	# other player would ever see. cl_legs off hides it for the capture.
+	var _own: Variant = client.presentation.settings.set_value(GSOwnBodySetting.KEY, false)
 	var me: Node = await _arm("rifle")
 	if me == null:
 		errors += 1
@@ -183,14 +186,14 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 ## A living bot wearing [param body] ([param keep] when it still does), else the one with the most open floor round it
 ## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
-	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _room(keep as Node3D) >= MIN_ROOM:
+	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _on_foot(keep) and _room(keep as Node3D) >= MIN_ROOM:
 		return keep
 	var bots: Dictionary = client.get(&"_bots")
 	var best: Node = null
 	var best_room := -1.0
 	for id: int in bots:
 		var p: Variant = bots[id]
-		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null and _holds_gun(p):
+		if p != null and is_instance_valid(p) and p.is_alive() and String(p.get(&"_team_worn")).begins_with(body) and p.get(&"figure") != null and _holds_gun(p) and _on_foot(p):
 			var room := _room(p as Node3D)
 			if room > best_room:
 				best_room = room
@@ -203,7 +206,7 @@ func _find_bot(body: String, keep: Node) -> Node:
 func _roomy_bot(body: String, bot: Node) -> Node:
 	var cur: Node = _find_bot(body, bot)
 	for _w in 30:
-		if cur != null and _room(cur as Node3D) >= MIN_ROOM:
+		if cur != null and _on_foot(cur) and _room(cur as Node3D) >= MIN_ROOM:
 			break
 		await _seconds(0.5)
 		cur = _find_bot(body, null)
@@ -214,6 +217,15 @@ func _roomy_bot(body: String, bot: Node) -> Node:
 func _holds_gun(bot: Node) -> bool:
 	var arsenal: Variant = bot.get(&"arsenal")
 	return arsenal != null and arsenal.current_def() != null
+
+
+## Whether [param bot] is standing and off the wall (a crouching or sliding bot is filmed only when the pose is the subject, not the clip's run): a wall-run rolls the body onto the wall, and the judge reads that on its side, legs out and rifle hanging, as a broken pose.
+func _on_foot(bot: Node) -> bool:
+	var fig: Variant = bot.get(&"figure")
+	if fig == null:
+		return true
+	var motion: Dictionary = fig.get(&"_motion")
+	return not bool(motion.get("wall_running", false)) and not bool(motion.get("crouched", false)) and not bool(motion.get("sliding", false)) and float(motion.get("crouch", 0.0)) < 0.2
 
 
 ## How much of a ring [constant OPPONENT_DISTANCE] round [param bot]'s chest the level leaves clear (metres summed over 8 headings).
