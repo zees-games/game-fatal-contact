@@ -54,8 +54,9 @@ static func angles_to(from: Vector3, to: Vector3) -> Vector2:
 	return Vector2(rad_to_deg(atan2(-d.x, -d.z)), rad_to_deg(asin(d.y)))
 
 
-## A spot [param dist] metres from [param at] with a clear line at foot, chest and eye height, or INF.
-func _spot_at(space: PhysicsDirectSpaceState3D, at: Vector3, dist: float) -> Vector3:
+## Spots [param dist] metres from [param at] with a clear line at foot, chest and eye height.
+func _spots_at(space: PhysicsDirectSpaceState3D, at: Vector3, dist: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
 	for k in 32:
 		var dir := Vector3.RIGHT.rotated(Vector3.UP, TAU * float(k) / 32.0)
 		var to := at + dir * dist
@@ -66,8 +67,14 @@ func _spot_at(space: PhysicsDirectSpaceState3D, at: Vector3, dist: float) -> Vec
 				clear = false
 		var floor_q := PhysicsRayQueryParameters3D.create(to + Vector3(0.0, 0.5, 0.0), to - Vector3(0.0, 1.0, 0.0), 1)
 		if clear and not space.intersect_ray(floor_q).is_empty():
-			return to
-	return Vector3.INF
+			out.append(to)
+	return out
+
+
+## True when a wall beside the shooter pushes the hip barrel. The wall shot then turns the bullet on purpose,
+## which is not the aim gap this test measures.
+func _barrel_walled(me: FcPlayer) -> bool:
+	return me.weapons.wall_barrel(me.muzzle_position(), me.aim_direction(), me.weapons.current_art(), 0.0, 0.0) != Basis.IDENTITY
 
 
 func _stat(values: Array) -> String:
@@ -162,23 +169,29 @@ func _measure_cell(g: FcGame, me: FcPlayer, bot: FcPlayer, sampler, hits: Array,
 	var origins: Array = []
 	var extra: Array = []
 	var skipped := false
+	var spots := _spots_at(me.get_world_3d().direct_space_state, bot.global_position, d)
+	var walled := 0
 	for burst in BURSTS:
-		var space := me.get_world_3d().direct_space_state
-		var spot := _spot_at(space, bot.global_position, d)
-		if spot == Vector3.INF:
+		var a := Vector2.ZERO
+		var placed := false
+		while not spots.is_empty() and not placed:
+			me.spawn(Transform3D(Basis(), spots[0]), g.current_tick())
+			g.combat.health_of(bot.player_id).health = 100000.0
+			if crouch:
+				Input.action_press(FcBindings.DUCK)
+			if ads:
+				Input.action_press(FcBindings.AIM)
+			for _i in 140:
+				await get_tree().process_frame
+				a = angles_to(me.muzzle_position(), bot.global_position + Vector3(0.0, bot.eye_height() * 0.8, 0.0))
+				sampler.look_at_angles(a.x, a.y)
+			placed = not _barrel_walled(me)
+			if not placed:
+				walled += 1
+				spots.pop_front()
+		if not placed:
 			skipped = true
 			break
-		me.spawn(Transform3D(Basis(), spot), g.current_tick())
-		g.combat.health_of(bot.player_id).health = 100000.0
-		if crouch:
-			Input.action_press(FcBindings.DUCK)
-		if ads:
-			Input.action_press(FcBindings.AIM)
-		var a := Vector2.ZERO
-		for _i in 140:
-			await get_tree().process_frame
-			a = angles_to(me.muzzle_position(), bot.global_position + Vector3(0.0, bot.eye_height() * 0.8, 0.0))
-			sampler.look_at_angles(a.x, a.y)
 		_shots.clear()
 		hits.clear()
 		Input.action_press(FcBindings.FIRE)
@@ -203,6 +216,8 @@ func _measure_cell(g: FcGame, me: FcPlayer, bot: FcPlayer, sampler, hits: Array,
 		Input.action_release(FcBindings.DUCK)
 		for _i in 100:
 			await get_tree().process_frame
+	if walled > 0:
+		print("  %s: %d spot(s) dropped, a wall pushed the hip barrel" % [tag, walled])
 	if skipped:
 		print("  %s: no clear line, skipped" % tag)
 		return 0
