@@ -3,6 +3,7 @@ extends RefCounted
 
 const CHANNEL := "fc_spawn_generate"
 ## Metres of free column above a baked site.
+const BODY_RADIUS := 0.35
 const STAND_HEIGHT := 1.8
 ## The defaults, under `FcPlayerStack.spawn_settings`: `sites_per_player` spawn sites planned for each of `plan_players` players (0 turns generating off and keeps the old fixed top-up of 16 when a map has fewer), `site_clearance` free metres round a site, `site_open` metres a site must see across.
 const DEFAULTS := {"sites_per_player": 5.0, "plan_players": 16.0, "site_clearance": 1.0, "site_open": 4.0}
@@ -29,7 +30,7 @@ static func baked(game: Object, count: int, settings: Dictionary) -> Array[GSSpa
 			break
 
 		# The converter sees the hulls but not props or mechanics: a standing player's column must be free, and the floor where it was baked.
-		if _hazard(map, at.origin, margin) or (trace != null and not _stands(trace, at.origin)):
+		if _hazard(map, at.origin, margin) or (trace != null and (not _stands(trace, at.origin) or embedded(trace, at.origin))):
 			continue
 
 		out.append(GSSpawnSite.point(StringName("bake_%d" % out.size()), at.origin, at.basis.get_euler().y))
@@ -71,10 +72,27 @@ static func sites(game: Object, count: int, settings: Dictionary, existing: Arra
 	walk.open_min = float(settings["site_open"])
 	# Capture the map and the margin, never `walk` or `game`: a lambda that holds the object holding it is a reference cycle that outlives the game.
 	walk.hazard_fn = func(at: Vector3) -> bool: return _hazard(map, at, clearance)
-	var made := walk.sample(game.map.bounds, count, existing, ray)
+	var made: Array[GSSpawnSite] = []
+	for site in walk.sample(game.map.bounds, count, existing, ray):
+		if not embedded(trace, site.position):
+			made.append(site)
 	GSLog.debug(CHANNEL, "generated spawn sites", {"asked": count, "made": made.size(), "map": String(game.map.id)})  # perf-lint: allow alloc
 
 	return made
+
+
+## Geometry round a standing body: the column above is blocked, or two of eight body-height rays end inside the radius.
+static func embedded(trace: GSTrace, at: Vector3) -> bool:
+	if trace == null:
+		return false
+	if trace.ray(at + Vector3(0.0, 0.1, 0.0), Vector3.UP, 1.7).ok():
+		return true
+	var close := 0
+	for k in 8:
+		var a := TAU * float(k) / 8.0
+		if trace.ray(at + Vector3(0.0, 0.9, 0.0), Vector3(cos(a), 0.0, sin(a)), BODY_RADIUS).ok():
+			close += 1
+	return close >= 2
 
 
 static func _stands(trace: GSTrace, at: Vector3) -> bool:

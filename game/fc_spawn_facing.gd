@@ -41,3 +41,11 @@ static func open_yaw(trace: GSTrace, origin: Vector3, yaw: float, eye_height: fl
 static func _room(trace: GSTrace, eye: Vector3, yaw: float) -> float:
 	var hit := trace.ray(eye, Vector3(-sin(yaw), 0.0, -cos(yaw)), LOOK)
 	return LOOK if not hit.ok() else hit.distance
+
+
+## Whether no heading from `origin` has [constant NEAR] metres of room: a point in a slot, which turning cannot save.
+static func cramped(trace: GSTrace, origin: Vector3, eye_height: float) -> bool:
+	if trace == null:
+		return false
+	var eye := origin + Vector3(0.0, eye_height, 0.0)
+	return _room(trace, eye, open_yaw(trace, origin, 0.0, eye_height)) < NEAR

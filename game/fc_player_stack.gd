@@ -6,8 +6,11 @@ const FcNativesStamp := preload("fc_natives_stamp.gd")
 const FcSpawnScatter := preload("fc_spawn_scatter.gd")
 const FcSpawnGenerate := preload("fc_spawn_generate.gd")
 const FcSpawnFacing := preload("fc_spawn_facing.gd")
+const FcSpawnPrune := preload("fc_spawn_prune.gd")
 
 const CHANNEL := "arena.stack"
+## Whether the made sites were checked against the standing geometry since the last [method refresh_spawns].
+var _pruned := false
 const SERVICE := &"arena_player_stack"
 ## The loadout Fatal Contact's one class names.
 const LOADOUT_STANDARD := &"arena_standard"
@@ -391,12 +394,7 @@ func refresh_spawn_rules() -> void:
 
 ## Re-reads the game's spawn points into the director. Call after a map change.
 ##
-## [b]gs-match's spawn points are the source, and are not replaced.[/b] A mapper
-## places a `GSSpawnPoint`, gs-match picks one for a respawn, and this reads the same
-## nodes into `GSSpawnSite` values so that the richer selector — conditions, occupancy,
-## visibility, protection — can be asked as well. Two systems reading one set of markers
-## is fine; two systems owning two sets of markers is a map that spawns people in
-## different places depending on which asked.
+## [b]gs-match's spawn points are the source, and are not replaced.[/b] Two systems reading one set of markers is fine; two systems owning two sets is a map that spawns people in different places depending on which asked.
 func refresh_spawns() -> void:
 	if spawns == null or game == null:
 		return
@@ -404,13 +402,10 @@ func refresh_spawns() -> void:
 	spawns.clear_sites()
 	_sites_from = game.map
 
-	for point in game.match_node.spawn_points():
+	for point in FcSpawnPrune.usable_points(game, game.match_node.spawn_points()):
 		var at: Transform3D = point.spawn_transform()
 		var site := GSSpawnSite.point(StringName(point.name), at.origin, FcSpawnFacing.yaw_for(game, at))
-		# gs-match calls it `weight` and means the same thing: which point is preferred
-		# when nothing else separates two. Rounded because gs-spawn's is an integer,
-		# and a weight of 1.0 — the default — has to come out as a priority of 1 rather
-		# than as a floor to zero that makes every point equal.
+		# gs-match's `weight`, rounded because gs-spawn's priority is an integer: the default 1.0 must stay 1, not floor to zero.
 		site.priority = int(round(point.weight))
 		site.cooldown_ticks = point.cooldown_ticks
 		site.enabled = point.enabled
@@ -432,9 +427,12 @@ func refresh_spawns() -> void:
 
 	if game.map != null:
 		spawns.ensure_generated(String(game.map.id))
+		_pruned = false
 		var applied := spawns.load_overrides(spawn_overrides, String(game.map.id))
 		if not applied.ok:
 			GSLog.warn(CHANNEL, "spawn overrides not read", {"why": applied.error.message})
+
+	FcSpawnPrune.cap_memory(spawns)
 
 	GSLog.debug(CHANNEL, "spawn sites", {"count": spawns.sites().size()})
 
@@ -638,6 +636,8 @@ func _ensure_sites_current() -> void:
 
 	if _sites_from != game.map:
 		refresh_spawns()
+
+	_pruned = _pruned or FcSpawnPrune.prune_generated(spawns, game)
 
 
 ## Where a player should enter the world, and the grant of protection that goes with it.

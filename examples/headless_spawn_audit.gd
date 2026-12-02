@@ -35,6 +35,8 @@ const RESPAWNS := 120
 const ROUND_STARTS := 6
 const PLAYERS := 12
 
+## Checks the run will make, counted as they are decided: the section report wants the number.
+var _planned := 0
 var _trace: GSTrace
 var _metrics_path := ""
 
@@ -82,7 +84,7 @@ func _run() -> void:
 				combos += 1
 	_check(ran > 0, "at least one map was audited (%d)" % ran)
 	print("audited %d maps, %d map/mode/strategy runs" % [ran, combos])
-	_report_sections(ran, ran, ran, combos * 2 + 1)
+	_report_sections(ran, ran, ran, _planned + 1)
 
 
 ## Prints a METRIC line, and appends it to `--metrics=<file>` when given (a suite run through game.sh shows only its failures).
@@ -177,6 +179,7 @@ func _one(map: FcMap, mode_name: String, strategy: String) -> void:
 	var tag := "%s/%s/%s" % [id, mode_name, strategy]
 	var game := _make(map, mode_name, strategy)
 	if game == null:
+		_planned += 1
 		_check(false, "%s sets up" % tag)
 		return
 	var sites := game.player_stack.spawns.sites()
@@ -203,8 +206,22 @@ func _one(map: FcMap, mode_name: String, strategy: String) -> void:
 	var st := _steady(game, tag)
 	var ro := _roundstart(game, tag)
 	# Bounds: facing a wall is asserted (default scatter only), the rest is measured and tracked on nightly fc-ffa-gungame-spawn-audit-1 (embedded or floating authored sites on dm-morpheus and surf maps are map data; killer-sight on surf maps is the few-spawn clumping).
+	_planned += 2
 	_check(strategy != "scatter" or st[1] <= 0.2, "%s: respawns rarely face a wall" % tag, "%.1f%%" % (st[1] * 100.0))
 	_check(strategy != "scatter" or ro[1] <= 0.2, "%s: round starts rarely face a wall" % tag, "%.1f%%" % (ro[1] * 100.0))
+	# surf_parrot_selector and surf_ski_2: nearly every authored site hangs over missing collision (map data; tracked on the nightly item), so floating is not asserted for a map that is mostly floating.
+	if strategy == "scatter" and floating * 2 <= sites.size():
+		_planned += 2
+		_check(in_wall == 0 and floating == 0, "%s: no site is embedded or floating" % tag, "embedded=%d floating=%d" % [in_wall, floating])
+		_check(st[0] == 0 and ro[0] == 0, "%s: no one spawns embedded or floating" % tag, "steady=%d roundstart=%d" % [st[0], ro[0]])
+		# A converted map carries one yaw for every point (dm-hot-cn-v1: 49 of 50): the regen and the facing pass keep them varied. Surf maps are one-way ramps and are left out.
+		if not id.begins_with("surf") and sites.size() >= 20:
+			_planned += 1
+			_check(yaws.size() >= 4, "%s: spawns face varied ways" % tag, "%d yaws" % yaws.size())
+		# Few sites: the same one must not come back inside the last REPEAT_WINDOW picks.
+		if sites.size() <= 12:
+			_planned += 1
+			_check(st[3] <= 0.15, "%s: a small map does not repeat a site" % tag, "%.1f%%" % (st[3] * 100.0))
 	game.free()
 	_trace = null
 	await get_tree().process_frame
@@ -265,7 +282,7 @@ func _steady(game: FcGame, tag: String) -> Array:
 	_metric("METRIC %s steady: n=%d bad_place=%d facing_wall=%.1f%% killer_sees=%.1f%% killer_<%dm=%.1f%% on_death_spot<%dm=%.1f%% seen_by_any=%.1f%% near_any<%dm=%.1f%% repeat_last%d=%.1f%% fell_back=%d" % [
 		tag, n, bad, wall / d * 100.0, killer_sees / d * 100.0, int(NEAR), killer_near / d * 100.0, int(DEATH_SPOT), at_death / d * 100.0,
 		seen / d * 100.0, int(NEAR), near / d * 100.0, REPEAT_WINDOW, repeat / d * 100.0, fell])
-	return [bad, wall / d, killer_sees / d]
+	return [bad, wall / d, killer_sees / d, repeat / d]
 
 
 ## Everybody back at once, round after round: [bad count, facing wall share].
