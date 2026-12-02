@@ -57,7 +57,10 @@ class NavWorld:
 	## The drop, hop and stitch search under way (gs-bot 26), a slice a frame: the map change's longest bot work.
 	var _joining := false
 	var _join_frame := -1
-	const JOIN_SLICE_USEC := 6000
+	## Microseconds of edge and ladder join a frame (0 = the whole join in one call). A slice ends on the wall clock, so
+	## where the join paused varies on a loaded box, and the match played after it can differ (a ground normal);
+	## a suite that compares two matches on an imported map sets 0 (headless_botthreads).
+	static var join_slice_usec := 6000
 	## The link pass after the edge search, a stage a frame: 0 while the search runs, then ledge climbs, roam points, ladders.
 	## The last join slice and the whole pass together were one 40 ms server tick, and the pass alone 21 ms.
 	var _link_stage := 0
@@ -298,7 +301,7 @@ class NavWorld:
 			return false
 		_join_frame = Engine.get_process_frames()
 		var t_link := Time.get_ticks_usec()
-		var done := _edges.join_step(nav, t_link + JOIN_SLICE_USEC)
+		var done := _edges.join_step(nav, _join_until(t_link))
 		FcFrameProbe.add(&"bot_nav_join", t_link)
 		_joining = not done
 		return done
@@ -364,8 +367,12 @@ class NavWorld:
 			ladder_fn = links.ladder_of
 		return true
 
+	## A join slice's deadline from [param now_usec]; 0 (no deadline) at [member join_slice_usec] 0.
+	static func _join_until(now_usec: int) -> int:
+		return now_usec + join_slice_usec if join_slice_usec > 0 else 0
+
 	func _link_ladders_sliced(nav: GSBotNav) -> bool:
-		if not _ladder_join.join_step(nav, Time.get_ticks_usec() + JOIN_SLICE_USEC):
+		if not _ladder_join.join_step(nav, _join_until(Time.get_ticks_usec())):
 			return false
 		if int(_ladder_join.joined.get(JOINED_LADDERS, 0)) > 0:
 			_ladders = _ladder_join

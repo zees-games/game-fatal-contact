@@ -10,6 +10,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcBotContacts := preload("../game/fc_bot_contacts.gd")
 const FcBotThinkMt := preload("../game/fc_bot_think_mt.gd")
+const FcBotsWorldNav := preload("../game/fc_bots_world_nav.gd")
 
 ## `bot_threads`: 24 bots on dm_box play a deathmatch at threads 0, 0 again, 1, 4 and 8 with
 ## bot_native_think's reused command pair off; every bot's position, view, health and commands,
@@ -46,6 +47,9 @@ func _run() -> void:
 	print("game-fatal-contact: bot_threads plays the same match")
 	# 24 bots and no person would coast on think tiers, leaving fewer thinkers a tick than the pool starts for.
 	FcBots.tiers.above = -1
+	# The imported map's edge join whole in one frame: a 6 ms slice ends on the wall clock, and on a loaded box where it
+	# paused changed a bot's ground normal on dm-morpheus later in the match (fc-headless-1), at any thread count.
+	FcBotsWorldNav.NavWorld.join_slice_usec = 0
 	_section("the same match at every thread count")
 	var digests: Array[PackedStringArray] = []
 	var kills: Array[int] = []
