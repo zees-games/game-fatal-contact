@@ -494,14 +494,19 @@ func _killcam_frame() -> void:
 	var again: Array = killcam.get(&"_again")
 	if record_gap == 0 or killcam.is_playing() or t_cam - _killcam_recorded >= record_gap:
 		_killcam_recorded = t_cam
+		var lap := FcFrameProbe.lap_start()
 		if killcam_shots != null and not killcam.is_playing():
 			killcam_shots.record(float(killcam.now_fn.call()), bodies)
+		lap = FcFrameProbe.lap(&"k_shots", lap)
 		killcam.frame()
+		lap = FcFrameProbe.lap(&"k_frame", lap)
 	elif not again.is_empty():
+		var lap := FcFrameProbe.lap_start()
 		if killcam.has_method(&"repose"):  # gs_replay 11: skipped while the replay poses the bodies after this
 			var _r: Variant = killcam.call(&"repose")
 		else:
 			var _posed: Dictionary = killcam.pose(again[0], again[1], again[2])
+		lap = FcFrameProbe.lap(&"k_repose", lap)
 	_fade_for_replay(get_process_delta_time())
 	FcFrameProbe.add(&"c_killcam", t_cam)
 	_restore_hud_if_orphaned()

@@ -158,6 +158,11 @@ static func pose_unchanged(p: Node) -> bool:
 	var at: int = _pose_read_at.get(p.get_instance_id(), -1)
 	if at < 0:
 		return false
+	if p is FcPlayer:
+		var fp := p as FcPlayer
+		if fp.figure == null or fp.body_mesh == null or not fp.body_mesh.visible:
+			return false
+		return Engine.get_process_frames() - at < fp.figure.anim_step
 	var figure: Object = p.get(&"figure")
 	var body: Node3D = p.get(&"body_mesh")
 	if figure == null or body == null or not body.visible:
@@ -167,6 +172,11 @@ static func pose_unchanged(p: Node) -> bool:
 
 ## The body's skeleton pose as drawn; none for a body nobody sees (a first-person player's own).
 static func pose_of(p: Node) -> PackedFloat32Array:
+	if p is FcPlayer:
+		var fp := p as FcPlayer
+		if fp.body_mesh == null or not fp.body_mesh.visible or fp.figure == null:
+			return PackedFloat32Array()
+		return fp.figure.pose_record()
 	var body: Node3D = p.get(&"body_mesh")
 	var figure: Object = p.get(&"figure")
 	if body == null or not body.visible or figure == null or not figure.has_method(&"pose_record"):
@@ -182,6 +192,8 @@ static func apply_pose(p: Node, a: PackedFloat32Array, b: PackedFloat32Array, al
 
 # [feet, yaw, pitch, alive, eye height]: where the body was drawn, not where the tick put it.
 static func state_of(p: Node) -> Array:
+	if p is FcPlayer:
+		return _player_state(p as FcPlayer)
 	var controller: GSFpsController = p.get(&"controller")
 	if controller == null:
 		return []
@@ -205,6 +217,32 @@ static func state_of(p: Node) -> Array:
 		# Reading that back recorded seconds-old positions as now, more of them the more bots are thinned, and the next replay drew bodies jumping between the two.
 		feet = p.call(&"_render_position", float(p.get(&"drawn_alpha")))
 	return [feet, yaw, pitch, bool(p.call(&"is_alive")), eye_h] + Array(KillPov.aux_of_tick(p))
+
+
+## [method state_of] for a Fatal Contact player, by typed members: the kill view records every body each sampled frame, and the
+## reflective reads (a [code]get[/code] per member) were most of that record's cost at 127 bots. Same row, same order.
+static func _player_state(p: FcPlayer) -> Array:
+	var controller := p.controller
+	if controller == null:
+		return []
+	var st := controller.state
+	var eye_h := 1.6
+	if controller.motor != null:
+		eye_h = controller.motor.eye_position(st).y - st.position.y
+	var yaw := st.yaw
+	var pitch := st.pitch
+	var feet := p.global_position
+	if p.camera != null and p.view != null:
+		if p.view_now is Vector2:
+			var look: Vector2 = p.view_now
+			yaw = look.x
+			pitch = look.y
+		feet = p.view.global_position - Vector3(0.0, eye_h, 0.0)
+	elif p.body_mesh != null and p.interpolate_body:
+		feet = p._render_position(p.drawn_alpha)
+	var row: Array = [feet, yaw, pitch, p.is_alive(), eye_h]
+	row.append_array(Array(KillPov.aux_of_tick(p)))
+	return row
 
 
 static func restore_body(p: Node, saved: Array) -> void:

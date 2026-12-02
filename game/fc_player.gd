@@ -345,12 +345,18 @@ func _anim_gate_step(delta: float, drawn: GSFpsState) -> float:
 
 ## What [method _present_rest] does after the figure: beacon, bubble, mend.
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
+	# Each call is skipped when it would do nothing: no beacon or bubble shown or wanted, nothing broken to mend. At 127 bodies
+	# the three calls a frame were most of this tail, and almost every body has none of the three.
 	var t := FcFrameProbe.lap_start()
-	_present_beacon(delta, drawn.position)
+	if beacon or beacon_marker != null:
+		_present_beacon(delta, drawn.position)
 	t = FcFrameProbe.lap(&"r_beacon", t)
-	_present_bubble(drawn.position)
+	if protected_view or protection_bubble != null:
+		_present_bubble(drawn.position)
 	t = FcFrameProbe.lap(&"r_bubble", t)
-	_mend_body()
+	# Still called on a dead body: it notes the death a respawn mends after.
+	if _severed or _fell or not _broken.is_empty() or not is_alive():
+		_mend_body()
 	FcFrameProbe.lap(&"r_mend", t)
 
 ## Whether this remote body has stood still for [constant STILL_AFTER_SEC]: no speed, alive, and the same yaw, pitch,
