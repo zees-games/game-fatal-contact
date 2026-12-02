@@ -111,7 +111,6 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_save(dir, "f", i, root)
 		_aim_orbit(bot, i)
 		_aim_opponent(bot, i)
-		_hide_tag_from_side_views(bot)
 		client._set_third_person(false)
 		await RenderingServer.frame_post_draw
 		_save(dir, "t", i, behind_view)
@@ -244,24 +243,13 @@ func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, 
 	return from + (above - from).normalized() * maxf(GSCameraProbe.clear_length(space, from, above, SIZE, mask) - MARGIN, 0.0)
 
 
-## The bot's name tag turns to the one camera of the main viewport (the player's), so the two side views, which are other viewports with
-## their own cameras, would show it mirrored whenever they look from the far side: a capture artefact, not a defect of the tag. It sits on its own
-## render layer here and the side cameras leave that layer out. Every bot's tag, not just the subject's: another bot's tag in frame reads mirrored too.
-func _hide_tag_from_side_views(_bot: Node) -> void:
-	const TAG_LAYER := 1 << 19
-	var bots: Dictionary = client.get(&"_bots")
-	for id: int in bots:
-		var p: Variant = bots[id]
-		var tag: Variant = p.get(&"_health_tag") if p != null and is_instance_valid(p) else null
-		if tag is Node:
-			var todo: Array = [tag]
-			while not todo.is_empty():
-				var n: Node = todo.pop_back()
-				if n is VisualInstance3D:
-					(n as VisualInstance3D).layers = TAG_LAYER
-				todo.append_array(n.get_children())
-	behind_camera.cull_mask &= ~TAG_LAYER
-	overview_camera.cull_mask &= ~TAG_LAYER
+## The heading (radians, as the side cameras use it: the camera stands at (sin h, cos h) round the bot) of the spot straight in front of [param bot]'s drawn
+## figure. The figure's own basis, not the node's yaw: the body is turned by the aim and the look, and a bot's node can face elsewhere.
+func _front_heading(bot: Node) -> float:
+	var fig: Variant = bot.get(&"figure")
+	var basis: Basis = (fig as Node3D).global_basis if fig is Node3D else (bot as Node3D).global_basis
+	var fwd := -basis.z
+	return atan2(fwd.x, fwd.z)
 
 
 ## The orbit view: a steady sweep round the bot, full body. The path is fixed in the world from the clip's first frame (centred on the bot's side then),
@@ -272,7 +260,7 @@ func _aim_orbit(bot: Node, i: int) -> void:
 	var chest := feet + Vector3(0.0, 1.0, 0.0)
 	if i == 0 or not is_finite(_orbit_from):
 		# Centred on the bot's side: from near its back round to near its front (the opponent view has the front).
-		_orbit_from = float(bot.global_rotation.y) + PI * 0.5
+		_orbit_from = _front_heading(bot) - PI * 0.5
 		_orbit_last = Vector3.INF
 	var heading := _orbit_from - deg_to_rad(ORBIT_SWEEP * 0.5) + deg_to_rad(ORBIT_SWEEP) * float(i) / float(maxi(FRAMES - 1, 1))
 	_orbit_last = _clear_spot(feet, heading, ORBIT_RADIUS, 1.35, chest, _orbit_last)
@@ -280,14 +268,15 @@ func _aim_orbit(bot: Node, i: int) -> void:
 	behind_camera.look_at(chest)
 
 
-## The opponent view: in front of the bot as it stood on the clip's first frame, eye height, [constant OPPONENT_DISTANCE] away, swinging
+## The opponent view: in front of the bot's figure (its facing each frame), eye height, [constant OPPONENT_DISTANCE] away, swinging
 ## slowly [constant OPPONENT_SWING] degrees each way over the clip (it was a new angle and distance every frame).
 func _aim_opponent(bot: Node, i: int) -> void:
 	var feet: Vector3 = (bot as Node3D).global_position
 	var chest := feet + Vector3(0.0, 1.1, 0.0)
 	if i == 0 or not is_finite(_opponent_from):
-		_opponent_from = float(bot.global_rotation.y) + PI
 		_opponent_last = Vector3.INF
+	# Follows the figure's facing every frame: a bot that turns away mid-clip (it walks, it is shot at) otherwise leaves the camera behind it.
+	_opponent_from = _front_heading(bot)
 	var heading := _opponent_from + deg_to_rad(OPPONENT_SWING) * sin(TAU * float(i) / float(maxi(FRAMES - 1, 1)))
 	overview_camera.far = 400.0
 	_opponent_last = _clear_spot(feet, heading, OPPONENT_DISTANCE, 1.6, chest, _opponent_last)
