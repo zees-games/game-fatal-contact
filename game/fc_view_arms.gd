@@ -12,12 +12,24 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
 	&"marksman": &"sniper", &"fists": &"fists"}
-## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view. Below the art's hold (about 0.33 m for a sidearm, 0.45 for a long gun, life size), so the hands stay life size against every gun.
-const HANDS_MIN_DISTANCE := 0.2
+## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
+## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
+## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
+const HANDS_MIN_DISTANCE := 0.36
+## The same down the sights: an aimed gun's grip comes to the eye on purpose, and held at the hip's distance an aimed
+## sniper's frame was enlarged until its forend sat 1.57 m from the shoulder, past the arm (headless_viewarms, 2026-12-02); at 0.2, 1.34 m; at 0.1, 1.20 m (the arm is 1.09). Only the wrist setback is kept.
+const AIMED_HANDS_MIN_DISTANCE := 0.0
 ## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this).
 ## The old view lens gave it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now
 ## the tuned reference one, so the arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
-static var hands_gun_ratio := 1.6
+## At 1.6 the art's grips (about 0.68 m out in life terms) were at the end of the shrunk arms' reach: straight, stretched
+## arms from the screen's corners (real_match judge, 2026-12-02). At 1 the grips sit at a bent arm's reach, and the hands,
+## which would then be too large, are drawn by [member hand_gun_ratio] instead.
+static var hands_gun_ratio := 1.0
+## The same for the hands alone: how many times larger the gun is drawn than life-size hands would make it look. At 1.6 each
+## glove was as wide as the pistol's slide is long (the judge's "mitten hands", about twice a believable size); at 3 the
+## hands were lost inside the grips and the rifle looked held by two bare poles (real_match, 2026-12-02).
+static var hand_gun_ratio := 2.0
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
@@ -59,7 +71,11 @@ static var draw_at_gun_depth := true
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
 static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
 ## The support forearm's girth (length kept): at full girth its sleeve, near the eye, filled a corner of the view.
-static var support_forearm_girth := 0.6
+static var support_forearm_girth := 0.8
+## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept). 1 since the arms are drawn at
+## [member hands_gun_ratio] 1; drawn 1.6 times small and stretched, they needed 1.6 not to read as two thin poles, and at 1
+## the forearms reaching the art's grips still read as long thin poles (real_match, 2026-12-02).
+static var arm_girth := 1.25
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
@@ -103,27 +119,15 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted.arms = GSPlayerViewArms.new()
 	mounted.arms.name = "ViewArms"
 	mounted.add_child(mounted.arms)
+	# Tuned before it is built: the girth is baked into the mesh at build.
+	tune(mounted.arms)
 	mounted.arms.build(look, 1.8)
 	mounted._own_lean = mounted.arms.max_lean
-	if &"support_elbow_pole" in mounted.arms:
-		mounted.arms.support_elbow_pole = support_elbow_pole
-	if &"support_forearm_girth" in mounted.arms:
-		mounted.arms.support_forearm_girth = support_forearm_girth
-	if &"hand_min_depth" in mounted.arms:
-		mounted.arms.hand_min_depth = hand_min_depth
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
 	mounted._sleeves = GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL
 	if mounted._sleeves:
 		mounted._arms_only_fn = Callable(mounted.arms, &"not_arm")  # perf-lint: allow dynamic_call gs-player-char 55 API, once per mount
-	if &"hands_scale" in model:
-		# The hands frame is told the arms' drawn size: it scales the gun's grips about the eye to where arms of that size
-		# reach them (same place on screen). Told the size before the shrink, it set the grips for arms 1.6 times longer.
-		mounted.arms.held_scale /= hands_gun_ratio
-		model.hands_scale = mounted.arms.held_scale
-		# Both are life-size arm lengths (a hand's share of the view, a wrist's setback behind its fingers): arms drawn
-		# hands_gun_ratio times smaller fill the same view and set back as far from that much nearer. Kept at life size,
-		# an aimed sniper's frame stopped scaling at 0.26 m and its support grip sat past the shrunk arm's reach.
-		model.hands_min_distance = (HANDS_MIN_DISTANCE + (real_hand_setback if mounted.arms.get(&"real_hands") == true else 0.0)) / hands_gun_ratio
+	size_model(mounted.arms, model)
 	model.hands_reached.connect(mounted._on_hands)
 	return mounted
 
@@ -141,17 +145,61 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	# A knife's handle is inside the fist and against the wrist, so keeping the arm out of its box swung the elbow
 	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
 	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
-	# Real fingers (gs-player-char 27): which grip they close into and the gun's axes they close round.
-	if "kind" in _grip:
-		_grip.kind = hand_kind(pose, body.weapons.current_art() if body != null and body.weapons != null else null)
-		var held: Dictionary = model.art_hand_grip() if model != null else _NO_GRIP
-		var to_anchor := anchor.global_transform.basis.orthonormalized().inverse()
-		var f: Vector3 = (to_anchor * (held.get("forward", Vector3.ZERO) as Vector3)).normalized()
-		var u: Vector3 = (to_anchor * (held.get("up", Vector3.ZERO) as Vector3)).normalized()
-		# A grenade's art forward is its own up (the fuse): no gun axis to close round, so the view's own.
-		var axes := f.is_normalized() and u.is_normalized() and absf(f.dot(u)) < 0.9
-		_grip.forward = f if axes else Vector3.FORWARD
-		_grip.up = u if axes else Vector3.UP
+	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
+
+
+## Dresses [param rig] for the worn [param look] before it is built: a team body's long sleeves and gloves
+## ([member team_gloves]), bare arms on anything else. The kill view's dress for its killer.
+static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
+	if GSAddonApi.build_level("gs_player_char") < SLEEVES_LEVEL or look == null:
+		return
+	var team := team_gloves.has(look.body)
+	rig.long_sleeves = team and not team_bare_forearms.get(look.body, false)
+	rig.glove_colour = team_gloves.get(look.body, Color(0, 0, 0, 0)) if team else Color(0, 0, 0, 0)
+
+
+## Sets [param rig]'s first-person tuning, once per built rig: the live view's arms and the kill view's (the killer's
+## arms over the replay) are tuned alike, or the replay drew a different, longer pair of arms than the player had held.
+static func tune(rig: GSPlayerViewArms) -> void:
+	if &"support_elbow_pole" in rig:
+		rig.support_elbow_pole = support_elbow_pole
+	if &"support_forearm_girth" in rig:
+		rig.support_forearm_girth = support_forearm_girth
+	if &"hand_min_depth" in rig:
+		rig.hand_min_depth = hand_min_depth
+	if &"arm_girth" in rig:
+		rig.arm_girth = arm_girth
+	rig.held_scale /= hands_gun_ratio
+
+
+## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips
+## about the eye to where arms of that size reach them (same place on screen); told the size before the shrink, it
+## set the grips for arms 1.6 times longer. Both distances are life-size arm lengths (a hand's share of the view, a
+## wrist's setback behind its fingers): kept at life size, an aimed sniper's frame stopped scaling at 0.26 m and its
+## support grip sat past the shrunk arm's reach. [param aim] (0 at the hip, 1 down the sights) eases the nearest grip
+## from [constant HANDS_MIN_DISTANCE] to [constant AIMED_HANDS_MIN_DISTANCE].
+static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0.0) -> void:
+	if model == null or not &"hands_scale" in model:
+		return
+	model.hands_scale = rig.held_scale
+	var nearest := lerpf(HANDS_MIN_DISTANCE, AIMED_HANDS_MIN_DISTANCE, clampf(aim, 0.0, 1.0))
+	model.hands_min_distance = (nearest + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
+
+
+## Real fingers (gs-player-char 27): which grip [param grip] closes into, held in [param pose] on [param art], and the
+## gun's axes it closes round, from [param model]'s art grip.
+static func fit_fingers(grip: GSViewGrip, pose: StringName, model: AwViewModel, art: Resource) -> void:
+	if not "kind" in grip:
+		return
+	grip.kind = hand_kind(pose, art)
+	var held: Dictionary = model.art_hand_grip() if model != null else _NO_GRIP  # perf-lint: allow untyped_array fc-weapons returns an untyped Dictionary, once per weapon
+	var to_anchor := grip.anchor.global_transform.basis.orthonormalized().inverse()
+	var f: Vector3 = (to_anchor * (held.get("forward", Vector3.ZERO) as Vector3)).normalized()
+	var u: Vector3 = (to_anchor * (held.get("up", Vector3.ZERO) as Vector3)).normalized()
+	# A grenade's art forward is its own up (the fuse): no gun axis to close round, so the view's own.
+	var axes := f.is_normalized() and u.is_normalized() and absf(f.dot(u)) < 0.9
+	grip.forward = f if axes else Vector3.FORWARD
+	grip.up = u if axes else Vector3.UP
 
 
 ## The hand pose [param art] is held in: its id's in [member hand_kinds], else its art pose's ([constant POSE_KINDS]),
@@ -255,21 +303,26 @@ func _process(delta: float) -> void:
 	if camera == null or arms == null:
 		return
 	var model: AwViewModel = body.weapons.view_model() if body.weapons != null else null
-	global_position = camera.global_position
-	global_rotation = Vector3(camera.global_rotation.x if holding() else 0.0, camera.global_rotation.y, 0.0)
+	# Built fresh every frame: setting only position and rotation keeps last frame's scale, and the kick (a
+	# conjugate through the scaled weapon anchor) carries a little, so the arms grew to giant gloves over a match.
+	var pitch := camera.global_rotation.x if holding() else 0.0
+	var place := Transform3D(Basis.from_euler(Vector3(pitch, camera.global_rotation.y, 0.0)), camera.global_position)
 	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
 	if model != null and holding() and _kicks_hands(model):
 		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call fc-weapons 50 API, has_method cached per view model
-		global_transform = kick * global_transform
+		place = kick * place
+		place.basis = place.basis.orthonormalized()
+	global_transform = place
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
+		size_model(arms, model, model.aim_fraction())
 	if "draw_depth" in arms:
 		arms.draw_depth = _depth if draw_at_gun_depth else 1.0
 	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
 	if model != null:
 		# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
 		var own := model.art_hand_scale()
-		arms.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult
+		arms.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
 		var fore := model.art_forearm_scale()
 		arms.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
 		model.scope_arms_hide_override = scope_arms_hide_override

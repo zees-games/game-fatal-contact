@@ -250,6 +250,8 @@ func _new_arms(look: GSHumanoidLook) -> GSPlayerViewArms:
 	var rig := GSPlayerViewArms.new()
 	if rig.has_method(&"set_look_override"):
 		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
+	FcViewArms.tune(rig)
+	FcViewArms.dress_for(rig, look)
 	add_child(rig)
 	rig.build(look, 1.8)
 	remove_child(rig)
@@ -515,6 +517,7 @@ func _swap_rig(id: StringName) -> bool:
 	cam.add_child(hands)
 	_grip = null
 	if arms != null and hands.has_signal(&"hands_reached"):
+		FcViewArms.size_model(arms, hands)
 		hands.hands_reached.connect(_on_hands)
 	return true
 
@@ -556,6 +559,7 @@ func _mount_arms(cam: Camera3D) -> void:
 		# Another killer's parked rig: a rebuild with this look, not a new rig.
 		if built_for != key:
 			var rebuilt := Time.get_ticks_usec()
+			FcViewArms.dress_for(arms, who[1])
 			arms.build(who[1], 1.8)
 			FcFrameProbe.add(&"killview_arms_rebuild", rebuilt)
 	else:
@@ -568,6 +572,7 @@ func _mount_arms(cam: Camera3D) -> void:
 	if arms.get_parent() != null:
 		arms.get_parent().remove_child(arms)
 	cam.add_child(arms)
+	FcViewArms.size_model(arms, hands)
 	if not hands.hands_reached.is_connected(_on_hands):
 		hands.hands_reached.connect(_on_hands)
 
@@ -655,7 +660,8 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	_grip.grip = grip
 	if not one:
 		_grip.support = fore
-	_grip.bounds = FcViewArms.weapon_bounds(hands, _boxes)
+	_grip.bounds = AABB() if pose == &"melee" else FcViewArms.weapon_bounds(hands, _boxes)
+	FcViewArms.fit_fingers(_grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
 
 
 func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
