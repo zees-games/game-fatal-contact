@@ -57,7 +57,7 @@ static var debug_pose := false
 ## cl_fp_hand_scale: multiplies the held-hand size of every weapon (1 leaves the profile's).
 static var hand_scale_mult := 1.0
 ## cl_fp_forearm_scale: multiplies the held-forearm size of every weapon.
-static var forearm_scale_mult := 1.5
+static var forearm_scale_mult := 1.0
 ## cl_fp_scope_arms_hide: aim fraction the scoped arms hide at, for every weapon (-1: each weapon's own).
 static var scope_arms_hide_override := -1.0
 ## cl_fp_hold_depth: share of the viewmodel_fov magnification given back as distance (AwViewModel.hands_depth_comp).
@@ -70,12 +70,12 @@ static var draw_at_gun_depth := true
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
 static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
-## The support forearm's girth (length kept): at full girth its sleeve, near the eye, filled a corner of the view.
-static var support_forearm_girth := 0.8
-## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept). 1 since the arms are drawn at
-## [member hands_gun_ratio] 1; drawn 1.6 times small and stretched, they needed 1.6 not to read as two thin poles, and at 1
-## the forearms reaching the art's grips still read as long thin poles (real_match, 2026-12-02).
-static var arm_girth := 0.85
+## The support forearm's girth (length kept): at the kit's girth its sleeve, near the eye, filled a corner of the view.
+## 1 since gs-player-char fits the sleeves to the real hands (GSPlayerViewArms.sleeve_fit).
+static var support_forearm_girth := 1.0
+## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept) on top of the sleeve fit: 1 keeps
+## the forearm as wide as a sleeve over the glove, so the hand reads as the arm's end, not a stub on a pipe.
+static var arm_girth := 1.0
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
