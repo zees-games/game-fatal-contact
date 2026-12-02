@@ -21,7 +21,8 @@ func _test_bot_routes() -> void:
 			b = spawn.origin
 	var route := world.route(a, b)
 	var frames := 0
-	while world.is_route_pending() and frames < 3000:
+	var deadline := Time.get_ticks_msec() + MESH_WAIT_MSEC
+	while world.is_route_pending() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 		frames += 1
 	route = world.route(a, b)
@@ -164,11 +165,17 @@ func _test_recorded_rides(record_edge: int) -> void:
 	var changed := _game.change_map(FcMap.by_id(RIDE_MAP))
 	var world := FcBots.world_for(_game)
 	var _first := world.route(Vector3.ZERO, Vector3.ONE)
-	var frames := 0
-	while world.is_route_pending() and frames < 3000:
+	# The bake and the edge join run in clock-timed slices, so a loaded box needs more frames, not
+	# a bigger frame count: wait on a wall-clock deadline, asking for the surf inside the loop.
+	var deadline := Time.get_ticks_msec() + MESH_WAIT_MSEC
+	var surf: FcSurf = null
+	while changed.ok and Time.get_ticks_msec() < deadline:
+		surf = world.surf_for_map()
+		if surf != null and not world.is_route_pending():
+			break
 		await get_tree().process_frame
-		frames += 1
-	var surf: FcSurf = world.surf_for_map() if changed.ok else null
+	if changed.ok and surf == null:
+		surf = world.surf_for_map()
 	var planned: Array = surf.edges.filter(func(e: FcSurf.Edge) -> bool: return e.linked and e.id == record_edge) if surf != null else []
 	if planned.is_empty():
 		_check(false, "%s has linked ride edge %d to record" % [RIDE_MAP, record_edge])
@@ -421,11 +428,15 @@ func _test_bot_band() -> void:
 		var changed := _game.change_map(FcMap.by_id(map_id))
 		var world := FcBots.world_for(_game)
 		var _first := world.route(Vector3.ZERO, Vector3.ONE)
-		var frames := 0
-		while world.is_route_pending() and frames < 3000:
+		var deadline := Time.get_ticks_msec() + MESH_WAIT_MSEC
+		var surf: FcSurf = null
+		while changed.ok and Time.get_ticks_msec() < deadline:
+			surf = world.surf_for_map()
+			if surf != null and not world.is_route_pending():
+				break
 			await get_tree().process_frame
-			frames += 1
-		var surf: FcSurf = world.surf_for_map() if changed.ok else null
+		if changed.ok and surf == null:
+			surf = world.surf_for_map()
 		var kills: Array[int] = [0]
 		var on_kill := func(_entry: GSKillFeed.Entry) -> void: kills[0] += 1
 		_game.player_killed.connect(on_kill)
@@ -482,6 +493,9 @@ func _test_bot_band() -> void:
 	_done()
 
 
+## Longest wait for a map's mesh to bake and its ride edges to join, in milliseconds (wall clock: the slices are clock-timed).
+const MESH_WAIT_MSEC := 240000
+
 ## Loads [param map_id], waits for its mesh, checks its planned edges are linked and that a route crosses
 ## the first, then rides that edge from [param starts] starts, [param need] of which must land. Returns
 ## the map's surf, the edge and the tick reached, or nothing when there was nothing to ride.
@@ -491,11 +505,19 @@ func _ride_on(map_id: StringName, tick: int, starts: int, need: Array) -> Dictio
 	# The mesh bakes in the background from the first route asked; the rides are linked when
 	# it lands.
 	var _first := world.route(Vector3.ZERO, Vector3.ONE)
+	# The bake and the edge join run in clock-timed slices, so a loaded box needs more frames, not
+	# a bigger frame count: wait on a wall-clock deadline, asking for the surf inside the loop.
 	var frames := 0
-	while world.is_route_pending() and frames < 3000:
+	var deadline := Time.get_ticks_msec() + MESH_WAIT_MSEC
+	var surf: FcSurf = null
+	while changed.ok and Time.get_ticks_msec() < deadline:
+		surf = world.surf_for_map()
+		if surf != null and not world.is_route_pending():
+			break
 		await get_tree().process_frame
 		frames += 1
-	var surf: FcSurf = world.surf_for_map() if changed.ok else null
+	if changed.ok and surf == null:
+		surf = world.surf_for_map()
 	var planned: Array = surf.edges.filter(func(e: FcSurf.Edge) -> bool: return e.cache.size() > 0) if surf != null else []
 	var linked := not planned.is_empty() and planned.all(func(e: FcSurf.Edge) -> bool: return e.linked)
 	_check(linked, "%s's planned ride edges are linked into the bots' mesh (%s)" % [map_id,
