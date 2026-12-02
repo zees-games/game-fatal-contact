@@ -111,30 +111,24 @@ func _imported_map() -> void:
 		var off := await _play(0, IMPORTED_MAP)
 		var off_again := await _play(0, IMPORTED_MAP)
 		var on := await _play(4, IMPORTED_MAP)
-		var first_diff := -1
-		for i in mini(off[0].size(), on[0].size()):
-			if off[0][i] != on[0][i]:
-				first_diff = i
-				break
-		var first_off_diff := -1
-		for i in mini(off[0].size(), off_again[0].size()):
-			if off[0][i] != off_again[0][i]:
-				first_off_diff = i
-				break
 		var one := await _play(1, IMPORTED_MAP)
-		var first_one_diff := -1
-		for i in mini(off[0].size(), one[0].size()):
-			if off[0][i] != one[0][i]:
-				first_one_diff = i
-				break
-		print("imported: threads 1 vs off first differing window %d" % first_one_diff)
-		print("imported: off vs off-again first differing window %d, off vs on %d (of %d)" % [first_off_diff, first_diff, off[0].size()])
+		var first_diff := _first_window(off[0], on[0])
+		var first_off_diff := _first_window(off[0], off_again[0])
+		print("imported: first differing window: off vs off-again %d, off vs on %d, off vs threads 1 %d (of %d)" % [first_off_diff, first_diff, _first_window(off[0], one[0]), off[0].size()])
 		if first_off_diff >= 0 or first_diff >= 0:
 			print("imported: off vs off-again %s" % _first_entry_diff(off[7], off_again[7]))
 			print("imported: off vs on %s" % _first_entry_diff(off[7], on[7]))
 		_check(off[0] == off_again[0], "two runs on one thread are identical on %s too" % IMPORTED_MAP)
 		_check(off[0] == on[0] and off[0].size() > 5, "bot_threads 4 plays the %s match thread 0 plays (%d, %d kills)" % [IMPORTED_MAP, off[1], on[1]])
 		_check(on[2] > 50 and off[2] == 0, "through the parallel path (%d ticks)" % on[2])
+
+
+## The first window where digests [param a] and [param b] differ, or -1.
+static func _first_window(a: PackedStringArray, b: PackedStringArray) -> int:
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return i
+	return -1
 
 
 ## Where two runs' raw windows first differ: window, entry and both entries (a bot's command, then its position).
@@ -353,8 +347,7 @@ func _routes_warm(world: FcBots.World) -> void:
 	while world.is_route_pending() and frames < 3000:
 		await get_tree().process_frame
 		frames += 1
-	# The navigation server syncs its map a frame or more after the bake lands; a match that starts before
-	# warm() is true gets its routes and surf on a load-dependent tick, and no two runs then agree.
+	# The navigation map syncs frames after the bake; starting before warm() puts the routes on a load-dependent tick.
 	while not world.warm() and frames < 3000:
 		await get_tree().process_frame
 		frames += 1
@@ -410,6 +403,26 @@ static func _hash_tick(world: FcBots.World, tick: int, tables: PackedInt64Array,
 		firsts.append(_table_copy(t))
 
 
+## Every one of [param players]' commands this tick, by player id, each also written onto [param window] with where it stands.
+static func _think(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int, window: PackedStringArray) -> Dictionary:
+	var made: Array = []
+	if FcBotThreads.active(players.size()):
+		made = FcBotThreads.think_all(game, players, minds, tick, float(TICK_RATE))
+	else:
+		for i in players.size():
+			made.append(FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE)))
+	var commands := {}
+	for i in players.size():
+		var move: GSFpsCommand = made[i][0]
+		var fire: GSWeaponCommand = made[i][1]
+		commands[players[i].player_id] = made[i]
+		window.append("%d:%.4f,%.4f,%d,%d" % [i, move.yaw, move.pitch, move.buttons, fire.buttons])
+		var state: GSFpsState = players[i].controller.state if players[i].controller != null else null
+		if state != null:
+			window.append("%.4f,%.4f,%.4f" % [state.position.x, state.position.y, state.position.z])
+	return commands
+
+
 ## One match with [param count] threads: [digests, kills, parallel ticks, the bots' FcBots.Mind, the contact table's hash every
 ## tick (with [param hashes]), every player's score]. [param bots] and [param seconds] default to the map kind's.
 func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float = 0.0, hashes: bool = false) -> Array:
@@ -423,7 +436,13 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 	game.headless = true
 	game.is_authority = true
 	game.register_service = false
-	add_child(game)
+	# Own space, unstepped while routes warm: each step rebalances the broadphase cast_motion answers in (fc-headless-1).
+	var top: Node = game if map_id == &"" else SubViewport.new()
+	if top != game:
+		(top as SubViewport).own_world_3d = true
+		top.add_child(game)
+		PhysicsServer3D.set_active(false)
+	add_child(top)
 	var _setup := game.setup(FcMap.dm_box() if map_id == &"" else FcMap.by_id(map_id))
 	game.match_node.rules.warmup_sec = 0.0
 	game.match_node.rules.countdown_sec = 0.0
@@ -432,10 +451,8 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 	game.player_killed.connect(func(_entry: GSKillFeed.Entry) -> void: kills[0] += 1)
 	var players: Array[FcPlayer] = []
 	var minds: Array[FcBots.Mind] = []
-	if bots <= 0:
-		bots = BOTS if map_id == &"" else IMPORTED_BOTS
-	if seconds <= 0.0:
-		seconds = SECONDS if map_id == &"" else IMPORTED_SECONDS
+	bots = bots if bots > 0 else (BOTS if map_id == &"" else IMPORTED_BOTS)
+	seconds = seconds if seconds > 0.0 else (SECONDS if map_id == &"" else IMPORTED_SECONDS)
 	for i in bots:
 		var made := game.add_player(100 + i, "Bot%d" % i)
 		if made.ok:
@@ -449,6 +466,7 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 	var world := FcBots.world_for(game)
 	if map_id != &"":
 		await _routes_warm(world)
+		PhysicsServer3D.set_active(true)
 	var digests := PackedStringArray()
 	var raws: Array[PackedStringArray] = []
 	var window := PackedStringArray()
@@ -458,36 +476,18 @@ func _play(count: int, map_id: StringName = &"", bots: int = 0, seconds: float =
 		var tick := game.current_tick()
 		if hashes:
 			_hash_tick(world, tick, tables, firsts)
-		var made: Array = []
-		if FcBotThreads.active(players.size()):
-			made = FcBotThreads.think_all(game, players, minds, tick, float(TICK_RATE))
-		else:
-			for i in players.size():
-				made.append(FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE)))
-		var commands := {}
-		for i in players.size():
-			var pair: Array = made[i]
-			var move: GSFpsCommand = pair[0]
-			var fire: GSWeaponCommand = pair[1]
-			commands[players[i].player_id] = pair
-			window.append("%d:%.4f,%.4f,%d,%d" % [i, move.yaw, move.pitch, move.buttons, fire.buttons])
-			var state: GSFpsState = players[i].controller.state if players[i].controller != null else null
-			if state != null:
-				window.append("%.4f,%.4f,%.4f" % [state.position.x, state.position.y, state.position.z])
-		game.tick(commands)
+		game.tick(_think(game, players, minds, tick, window))
 		if tick_index % 10 == 9:
 			digests.append(" ".join(window).md5_text())
 			raws.append(window.duplicate())
 			window.clear()
-		# Exactly one physics step every 8 ticks, never "a frame": a frame runs as many steps as the wall clock owes, so a loaded
-		# box stepped the dead bots' weapon drops a different number of times and the space's queries with them; off vs off and
-		# off vs on then differed on dm-morpheus about 1 run in 6 on PH (headless_motor_batch had the same, ecaa619).
+		# One physics step every 8 ticks, never "a frame" (what the wall clock owes): the steps move the queries (ecaa619).
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
 	var parallel := FcBotThreads.par_ticks
 	var scores := _scores(game, players)
-	remove_child(game)
-	game.queue_free()
+	remove_child(top)
+	top.queue_free()
 	await get_tree().process_frame
 	FcBotThreads.threads = 0
 	return [digests, kills[0], parallel, minds, tables, scores, firsts, raws]
