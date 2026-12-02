@@ -6,7 +6,7 @@ const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 
-const EXPECTED_CHECKS := 73
+const EXPECTED_CHECKS := 76
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -416,6 +416,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	view.present({})
 	_check(not KillPov.is_replay_camera(cam), "ending the replay unflags the camera")
 	await _check_rig_pool(view, cam, aux)
+	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
 	cam.queue_free()
@@ -451,6 +452,33 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	_check(swapped and view.hands.equipped() == other and view.hands.get_parent() == cam and view.parked().has(held),
 		"a gun change mid-replay swaps to the parked view model holding it (cl_killview_cache)", "%s %s" % [other, view.parked()])
 	view.present({})
+
+
+## cl_killview_cache: the load parks the starting and scoped guns only (every gun in the table was +247 MB RSS and 1.2 s
+## of load on dm_pit); the others are parked as players carry them, the oldest gun nobody holds making room.
+func _check_held_park(view: KillPovView) -> void:
+	var ids: Array = AwWeaponArtTable.table().keys()
+	if ids.size() <= KillPovView.rig_cap():
+		print("SKIP held park: the art table fits the pool")
+		return
+	var _made: Array = view.warm(ids)
+	var parked: Array = view.parked()
+	var fresh: StringName = &""
+	for id: Variant in ids:
+		if not parked.has(id):
+			fresh = id
+			break
+	var all_held: Array[StringName] = [fresh]
+	for id: Variant in parked:
+		all_held.append(id)
+	_check(parked.size() == KillPovView.rig_cap() and view.park_held(all_held) and view.parked() == parked,
+		"a full pool whose every gun is in a hand builds nothing for another", "%s %s" % [fresh, view.parked()])
+	var only: Array[StringName] = [fresh]
+	var built := not view.park_held(only)
+	var now: Array = view.parked()
+	_check(built and now.has(fresh) and not now.has(parked[0]) and now.size() == parked.size(),
+		"a gun in a hand the pool lacks takes the oldest parked gun nobody holds", "%s %s" % [parked, now])
+	_check(view.park_held(only) and view.parked() == now, "and once parked builds nothing more", str(view.parked()))
 
 
 ## Owner's web profile: each kill view built the killer's arms (25-33 ms), and 0.5 s on a stock spare it then threw

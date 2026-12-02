@@ -611,19 +611,16 @@ func _warm_kill_screen(index: int) -> void:
 		if index > 0:
 			weapons = [FcContent.Roles.resolve(&"primary")]
 		elif preload("fc_hitch_cvars.gd").killview_cache:
-			# cl_killview_cache: every gun after the starting ones, up to the parked cap, so a kill swaps rather than equips.
-			weapons = weapons.duplicate()
-			var table := AwWeaponArtTable.table()
-			# cl_scope_prewarm: the scoped guns next, so their lens, housing and glass are among the parked (a first scoped kill
-			# view built them inside the frame: 103 ms in the owner's profile).
+			# cl_killview_cache: the starting guns, then (cl_scope_prewarm) the scoped ones, so their lens, housing and glass are
+			# among the parked (a first scoped kill view built them inside the frame: 103 ms in the owner's profile). The other
+			# guns are parked as players carry them (KillPovView.warm_held), not all at load (+247 MB, 1.2 s on dm_pit).
 			if preload("fc_hitch_cvars.gd").scope_prewarm:
+				weapons = weapons.duplicate()
+				var table := AwWeaponArtTable.table()
 				for id: Variant in table.keys():
 					var art: Variant = table[id]
 					if art is AwWeaponVisual and (art as AwWeaponVisual).aim_scoped and not weapons.has(id):
 						weapons.append(id)
-			for id: Variant in table.keys():
-				if not weapons.has(id):
-					weapons.append(id)
 		gate.warm_up(screen.call(&"warm", weapons))
 	if index == 0 and killcam_shots != null:
 		gate.warm_up(killcam_shots.warm())

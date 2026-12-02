@@ -4,7 +4,7 @@ extends RefCounted
 
 ## cl_scoreboard_reuse: the Tab board refills its drawn rows (gs-menu 24's reuse_rows) instead of building ~1300 Controls a refresh.
 static var scoreboard_reuse := true
-## cl_killview_cache: the kill view keeps a parked view model per weapon (up to KILLVIEW_RIGS) and swaps to one mid-replay.
+## cl_killview_cache: the kill view keeps a parked view model per weapon in a player's hand (up to KILLVIEW_RIGS, oldest unheld out) and swaps to one mid-replay.
 static var killview_cache := true
 ## cl_scope_prewarm: the scope's lens, housing and glass are built and drawn once under the load cover.
 static var scope_prewarm := true
@@ -45,7 +45,7 @@ const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_killview_cache", &
 	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
-	"1 keeps a parked kill-view model per weapon and swaps to it; 0 re-equips one model (a build per new weapon).",
+	"1 keeps a parked kill-view model per carried weapon and swaps to it; 0 re-equips one model (a build per new weapon).",
 	"1 builds and draws the scope once at load; 0 builds it on the first scope.",
 	"1 reuses parked weapon-drop bodies; 0 builds each drop as it lands.",
 	"1 frees a put-away scope's lens picture and shares one lens environment; 0 keeps both per scope.",

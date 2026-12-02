@@ -51,6 +51,8 @@ var _spare_fx: AwShotFx = null
 var _spare_crosshair: GSCrosshair = null
 var _spare_label: Label = null
 var _warm_rig: AwViewModel = null
+## The guns in the players' hands, gathered by [method warm_held] (reused).
+var _held: Array[StringName] = []
 var _push := Vector3.ZERO
 var _hits := -1.0
 ## The killer's recoil, shot by shot, on the replay camera.
@@ -406,6 +408,76 @@ func warm_meshes(ids: Array, from: int, until_msec: int) -> int:
 		_warm_rig.queue_free()
 		_warm_rig = null
 	return next
+
+
+## cl_killview_cache: parks a view model holding one gun some player has in hand that no parked one holds, so a kill
+## with it swaps rather than equips. The load parks only the starting and scoped guns (every gun in the table was
+## +247 MB RSS and 1.2 s of load on dm_pit); the rest follow what is actually carried. Past the cap the oldest parked
+## rig whose gun nobody holds takes it, and when every parked gun is in a hand nothing is built. One build a call;
+## true when nothing was built.
+func warm_held() -> bool:
+	if not FcHitchCvars.killview_cache or not is_inside_tree() or hands != null or rules == null or not rules.has_method(&"players"):
+		return true
+	_held.clear()
+	for person: Variant in rules.call(&"players"):
+		var p := person as FcPlayer
+		if p == null or p.arsenal == null:
+			continue
+		var def := p.arsenal.current_def()
+		if def != null and not _held.has(def.id):
+			_held.append(def.id)
+	return park_held(_held)
+
+
+## [method warm_held]'s step for the guns [param held] in hand: one parked view model built or re-equipped for the first
+## of them none holds; true when nothing was built.
+func park_held(held: Array[StringName]) -> bool:
+	if held != _held:
+		_held.assign(held)
+	var table := AwWeaponArtTable.table()
+	for id in _held:
+		if not (table.get(id) is AwWeaponVisual):
+			continue
+		if _holds(id):
+			continue
+		var rig := _held_rig()
+		if rig == null:
+			return true
+		if feel_rules != null:
+			rig.feel_rules = feel_rules
+		rig.ads_rules = ads_rules
+		var _drawn := rig.equip(table[id] as AwWeaponVisual)
+		return false
+	return true
+
+
+## The parked rig [method warm_held] equips, moved to the newest: an empty one; else a new one under the cap; else the
+## oldest holding a gun nobody has in hand; else null.
+func _held_rig() -> AwViewModel:
+	var pick := -1
+	var spare := -1
+	for i in _rigs.size():
+		if not _live(_rigs[i]):
+			continue
+		var held := _rigs[i].equipped()
+		if held == &"":
+			pick = i
+			break
+		if spare < 0 and not _held.has(held):
+			spare = i
+	if pick < 0 and _rigs.size() < rig_cap():
+		var made := _new_hands()
+		add_child(made)
+		_park_rig(made)
+		return made
+	if pick < 0:
+		pick = spare
+	if pick < 0:
+		return null
+	var rig := _rigs[pick]
+	_rigs.remove_at(pick)
+	_rigs.append(rig)
+	return rig
 
 
 ## View models kept parked: [constant RIGS], or one per weapon up to FcHitchCvars.KILLVIEW_RIGS with cl_killview_cache.

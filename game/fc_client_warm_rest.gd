@@ -36,8 +36,8 @@ func _warm_rest_tick() -> void:
 const KILLER_ARMS_FRAMES := 24
 
 
-## Builds the arm rigs for the players who may kill the local one, one every [constant KILLER_ARMS_FRAMES] frames, so the
-## first death by each does not build one in its frame (146-149 ms spikes in the first minute of a web match).
+## Builds the arm rigs for the players who may kill the local one, and then view models for the guns they hold, one every
+## [constant KILLER_ARMS_FRAMES] frames, so the first death by each does not build one in its frame (146-149 ms spikes in the first minute of a web match).
 func _warm_killer_arms_tick() -> void:
 	if not is_instance_valid(_killer_arms_pov):
 		get_tree().process_frame.disconnect(_warm_killer_arms_tick)
@@ -46,7 +46,9 @@ func _warm_killer_arms_tick() -> void:
 	if _killer_arms_wait < KILLER_ARMS_FRAMES:
 		return
 	_killer_arms_wait = 0
-	var _done: bool = _killer_arms_pov.call(&"warm_killers")
+	# One build a turn: the killers' arm rigs first, then (cl_killview_cache) a parked view model for a gun in someone's hand.
+	if _killer_arms_pov.call(&"warm_killers"):
+		var _built: bool = _killer_arms_pov.call(&"warm_held")
 
 
 func _begin_warm_rest() -> void:
