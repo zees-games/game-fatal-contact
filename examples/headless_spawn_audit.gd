@@ -200,8 +200,12 @@ func _one(map: FcMap, mode_name: String, strategy: String) -> void:
 		if emb or flo:
 			_metric("METRIC %s bad_site %s %s at=%s generated=%s" % [tag, "embedded" if emb else "floating", s.id, s.position, s.source == GSSpawnFloorSampler.GENERATED])
 		site_wall += 1 if _facing_wall(s.position, yaw) else 0
-	_metric("METRIC %s sites: n=%d authored=%d per_player=%.1f embedded=%d floating=%d facing_wall=%d distinct_yaws=%d" % [
-		tag, sites.size(), authored, float(sites.size()) / PLAYERS, in_wall, floating, site_wall, yaws.size()])
+	var span := 0.0
+	for a in sites:
+		for b in sites:
+			span = maxf(span, a.position.distance_to(b.position))
+	_metric("METRIC %s sites: n=%d authored=%d per_player=%.1f embedded=%d floating=%d facing_wall=%d distinct_yaws=%d span=%.0fm" % [
+		tag, sites.size(), authored, float(sites.size()) / PLAYERS, in_wall, floating, site_wall, yaws.size(), span])
 
 	var st := _steady(game, tag)
 	var ro := _roundstart(game, tag)
@@ -222,6 +226,10 @@ func _one(map: FcMap, mode_name: String, strategy: String) -> void:
 		if sites.size() <= 12:
 			_planned += 1
 			_check(st[3] <= 0.15, "%s: a small map does not repeat a site" % tag, "%.1f%%" % (st[3] * 100.0))
+	# Every strategy, not just scatter, remembers its last picks (baseline was ~29% repeats on small maps).
+	if strategy != "scatter" and sites.size() <= 12:
+		_planned += 1
+		_check(st[3] <= 0.15, "%s: strategy does not repeat a site" % tag, "%.1f%%" % (st[3] * 100.0))
 	game.free()
 	_trace = null
 	await get_tree().process_frame

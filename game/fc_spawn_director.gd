@@ -22,4 +22,15 @@ func _pick_by_strategy(pool: Array[GSSpawnSite], context: Dictionary, rng: Rando
 
 			return bool(plain.call(from, to))
 
-	return super(pool, context, rng)
+	return super(pool if rules.strategy.contains("scatter") else _rested(pool), context, rng)
+
+
+## The sites not used by the last few picks, or all of them when every one was. `scatter` keeps its own memory; the other modes take the one best site every time, so without this a death spot or the furthest corner comes up again and again.
+func _rested(pool: Array[GSSpawnSite]) -> Array[GSSpawnSite]:
+	var fresh: Array[GSSpawnSite] = []
+
+	for site in pool:
+		if not _recent.has(site.position):
+			fresh.append(site)
+
+	return fresh if not fresh.is_empty() else pool
