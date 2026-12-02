@@ -280,6 +280,11 @@ static var head_verify := false
 static var head_fast: int = 0
 static var head_checked: int = 0
 static var head_misses: int = 0
+## Cvar fc_post_head_script_rows: 1 lets a row gs-sim did not answer (its motor slot did not run: the body sat the tick
+## out) take the same fast head from the script's own skip test and scale; 0 sends it down the script's whole head.
+## [member head_script]: player ticks that did.
+static var head_script_rows := true
+static var head_script: int = 0
 ## Floats per answered row (gs_sim_players::post_head OUT).
 const HEAD_OUT := 6
 
@@ -314,25 +319,38 @@ func _post_head_fast(tick: int) -> bool:
 	_head_tick = -1
 	var out := _head_out
 	var b := _head_row * HEAD_OUT
-	if b + HEAD_OUT > out.size() or out[b] != 1.0:
+	if b + HEAD_OUT > out.size():
 		return false
 	var state := controller.state
-	var end := Vector3(out[b + 3], out[b + 4], out[b + 5])
-	if end != state.position or _volumes_clear_tick != tick:
+	var skip := false
+	var k := 1.0
+	if out[b] == 1.0:
+		var end := Vector3(out[b + 3], out[b + 4], out[b + 5])
+		if end != state.position or _volumes_clear_tick != tick:
+			return false
+		skip = out[b + 1] == 1.0
+		k = out[b + 2]
+	elif head_script_rows and _volumes_clear_tick == tick:
+		# No slot ran for the row (a far bot's body sat this tick out, body_delta): the script's own skip test and scale.
+		skip = _volumes_skip(tick, _tick_start)
+		if not skip:
+			return false
+		k = lerpf(1.0, _head_ratio, clampf(state.crouch_fraction, 0.0, 1.0))
+		head_script += 1
+	else:
 		return false
-	var skip := out[b + 1] == 1.0
 	if head_verify or mechanics_verify:
 		var t := controller.tunables
-		var k := lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(state.crouch_fraction, 0.0, 1.0))
 		head_checked += 1
-		if skip != _volumes_skip(tick, _tick_start) or k != out[b + 2]:
+		if skip != _volumes_skip(tick, _tick_start) \
+				or k != lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(state.crouch_fraction, 0.0, 1.0)):
 			head_misses += 1
 		return false
 	if not skip or _tick_start.distance_squared_to(state.position) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
 		return false
 	_post_moved = false
 	if hitboxes != null:
-		_fit_hitboxes_k(out[b + 2])
+		_fit_hitboxes_k(k)
 	if _map != null and _map.mechanics != null:
 		if _map.mechanics.acts() or not ladder.volumes.is_empty() or not swim.volumes.is_empty():
 			_post_moved = true

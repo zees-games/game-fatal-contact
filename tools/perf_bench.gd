@@ -31,6 +31,7 @@ var _brain_us := false
 var _weapon_us := false
 ## `--ctl-native 0|1`: the ctl_native cvar (FcPlayer.body_cols and GSFpsController.direct_getters) for an A/B of the controller's direct reads.
 ## `--post-rows-lean 0|1`: the fc_post_rows_lean cvar (FcPlayer.post_rows_lean) for an A/B of the post lane's reused rows and idle scatter.
+## `--post-head-script-rows 0|1`: the fc_post_head_script_rows cvar (FcPlayer.head_script_rows): sat-out bodies' fast post-head.
 ## `--tick N`: the game and engine tick rate (default: the game's, 66); 128 for the 128 Hz cost.
 var _tick := 0
 var _max_steps := -1
@@ -137,14 +138,7 @@ func _ready() -> void:
 	if int(args.get("carry", 1)) == 0:
 		# By name: a no-op against an fc-weapons older than the switch.
 		(AwWorldModel as Script).set(&"person_carry", false)
-	if args.has("brain-native"):
-		FcPlayerStack.set_brain_native(int(args["brain-native"]) != 0)
-	say("brain: %s" % ("native" if FcPlayerStack.brain_native() else "script"))
-	if args.has("post-rows-lean"):
-		preload("../game/fc_player_idle.gd").post_rows_lean = int(args["post-rows-lean"]) != 0
-	if args.has("weapon-native"):
-		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
-	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))
+	_sim_lane_flags()
 	if args.has("tag-fade"):
 		# By name: a gs-ui older than the switch has no label_fade_transparency (always the text-colour fade).
 		(GSHealthTag as Script).set(&"label_fade_transparency", int(args["tag-fade"]) != 0)
@@ -157,6 +151,20 @@ func _ready() -> void:
 	_ablate = String(args.get("ablate", "")).split(",", false)
 	preload("../game/fc_player.gd").present_ablate = int(args.get("present-ablate", 0))
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
+
+
+## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native` (each 0|1).
+func _sim_lane_flags() -> void:
+	if args.has("brain-native"):
+		FcPlayerStack.set_brain_native(int(args["brain-native"]) != 0)
+	say("brain: %s" % ("native" if FcPlayerStack.brain_native() else "script"))
+	if args.has("post-rows-lean"):
+		preload("../game/fc_player_idle.gd").post_rows_lean = int(args["post-rows-lean"]) != 0
+	if args.has("post-head-script-rows"):
+		preload("../game/fc_player_sim.gd").head_script_rows = int(args["post-head-script-rows"]) != 0
+	if args.has("weapon-native"):
+		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
+	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))
 
 
 ## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`.

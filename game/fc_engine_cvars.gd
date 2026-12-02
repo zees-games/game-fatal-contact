@@ -146,6 +146,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPostHeadPass.enabled = new_value.to_float() >= 0.5)
+	add_cvar("fc_post_head_script_rows", "1" if FcPlayer.head_script_rows else "0",
+		"1: a post-head row gs-sim did not answer (the body sat the tick out) takes the same fast head from the script's skip test (same states to the bit); 0: the script's whole head",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.head_script_rows = new_value.to_float() >= 0.5)
 
 
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
