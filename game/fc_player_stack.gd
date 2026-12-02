@@ -318,6 +318,7 @@ func _build_spawns() -> void:
 	spawns.tick_rate = game.tick_rate
 	spawns.register_service = false
 	spawns.rules = GSSpawnRules.deathmatch()
+	spawns.conditions = [GSSpawnConditions.KindIs.new()]  # a flag stand is never a player spawn
 	spawns.rules.seed_value = 0x4A5E4
 	spawns.enemies_fn = _enemy_positions
 	spawns.friends_fn = _friend_positions
