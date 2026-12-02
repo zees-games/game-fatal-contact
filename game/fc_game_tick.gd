@@ -53,6 +53,28 @@ func _hurt_from_map() -> void:
 			damage.tick = _tick
 			var _dealt := combat.apply_damage(damage)
 
+## The resupply lockers (`func_regenerate`): a living player standing in one that serves their
+## side is healed to full and has their ammunition refilled, once a [constant
+## FcMapMechanics.REGEN_INTERVAL] while they stay. Authority only, as [method _hurt_from_map].
+func _regen_from_map() -> void:
+	if map == null or map.mechanics == null or map.mechanics.regen.is_empty():
+		return
+
+	var interval := maxi(1, roundi(FcMap.FcMapMechanics.REGEN_INTERVAL * float(tick_rate)))
+	for id in player_ids():
+		var player: FcPlayer = _players[id]
+		var state := player.controller.state
+		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
+			continue
+		if int(_regen_due.get(id, 0)) > _tick:
+			continue
+		if not map.mechanics.regen_at(state.position, player.controller.tunables, state.crouch_fraction, team_of(id)):
+			continue
+		_regen_due[id] = _tick + interval
+		var _healed := player.health.heal(player.health.max_health)
+		player.refill_ammo(1.0)
+
+
 ## Everybody against the toys this tick, after they moved: a walk into a ball pushes it, then
 ## the box's own tick (the awake cap, the lost sent home). Authority only.
 func _advance_toys(delta: float) -> void:
@@ -502,6 +524,7 @@ func _tick_world_systems(shots: Array[GSShot], delta: float, t_lap: int) -> void
 	# somebody is a death the win check below has to count this tick.
 	if is_authority:
 		_hurt_from_map()
+		_regen_from_map()
 		t_lap = FcFrameProbe.lap(&"w_hurt", t_lap)
 
 	# After the shots, before the match: a kill from a rocket or a monster must be counted

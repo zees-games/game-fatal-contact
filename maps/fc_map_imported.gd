@@ -56,6 +56,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.jail = FcJail.detect(map.pits)
 	map.mechanics = FcMapMechanics.new()
 	map.mechanics.read(manifest)
+	map.mechanics.read_world(FcBspMap.world_prefix(String(map_id), map.manifest_path.get_base_dir()))
 	return map
 
 ## A map copied in by hand ([code]FcLocalMaps[/code]), or null when there is none by that id or it does not load.

@@ -59,12 +59,16 @@ const TOUCH_BELOW := 2.0 * FcBspMap.METRES_PER_UNIT
 ## The interval a hurt volume deals its damage at, seconds: the engine's own half second.
 const HURT_INTERVAL := 0.5
 
+## Seconds between a locker's resupplies of one player.
+const REGEN_INTERVAL := 1.0
+
 var water: Array[AABB] = []
 var ladders: Array[AABB] = []
 var pushes: Array[Dictionary] = []      # {box: AABB, push: Vector3 m/s, once: bool}
 var gravity: Array[Dictionary] = []     # {box: AABB, scale: float}
 var hurt: Array[Dictionary] = []        # {box: AABB, damage: float per second}
 var conveyors: Array[Dictionary] = []   # {box: AABB, push: Vector3 m/s}
+var regen: Array[Dictionary] = []       # {box: AABB, team: int}: resupply lockers, team 0 = either side
 
 ## Sinking blocks the manifest lists, which this does not run. See the class note.
 var blocks_skipped: int = 0
@@ -98,7 +102,37 @@ func read(manifest: Dictionary) -> void:
 
 func is_empty() -> bool:
 	return water.is_empty() and ladders.is_empty() and pushes.is_empty() \
-		and gravity.is_empty() and hurt.is_empty() and conveyors.is_empty()
+		and gravity.is_empty() and hurt.is_empty() and conveyors.is_empty() and regen.is_empty()
+
+
+## Reads the resupply lockers (`func_regenerate`, recorded as `regenerate` volumes) from the
+## converted world's manifest at [param prefix] (no extension), which carries the gs-map
+## `volumes` the legacy manifest does not. TF's TeamNum 2 is red and 3 blue here (1 and 2);
+## 0 serves both. No world beside the map reads as no lockers.
+func read_world(prefix: String) -> void:
+	if prefix.is_empty():
+		return
+	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))
+	if not doc is Dictionary:
+		return
+	for v: Variant in (doc as Dictionary).get("volumes", []):
+		var rec: Dictionary = v
+		if str(rec.get("kind", "")) != "regenerate":
+			continue
+		var team := maxi(0, int(rec.get("team", 0)) - 1)
+		regen.append({"box": GSMapVolume.from_record(rec).bounds(), "team": team})
+
+
+## Whether a player of [param team] standing at [param feet] is in a locker that serves that side.
+func regen_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, team: int) -> bool:
+	if regen.is_empty():
+		return false
+	var hull := hull_at(feet, tunables, crouch_fraction)
+	for r: Dictionary in regen:
+		var side: int = r["team"]
+		if (side == 0 or side == team) and (r["box"] as AABB).intersects(hull):
+			return true
+	return false
 
 
 ## Whether [method simulate] can change a state: the map has pushes, gravity or conveyors.

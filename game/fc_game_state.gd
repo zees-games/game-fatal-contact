@@ -570,6 +570,9 @@ var _registered_name: StringName = &""
 ## [method _hurt_from_map].
 var _hurt_due: Dictionary[Vector2i, int] = {}
 
+## The tick each player may next be resupplied at a locker (a stale tick reads as due). See [method _regen_from_map].
+var _regen_due: Dictionary[int, int] = {}
+
 ## What [method follow_server_cvars] follows; null on a server and offline.
 var _cvar_source: Object = null
 
