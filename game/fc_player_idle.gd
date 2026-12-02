@@ -165,26 +165,19 @@ static var weapon_idle_batch := true
 static var post_outcome_fast := true
 
 
-## The rig [member _idle_batch_has] was asked of: whether it has [code]idle_batch[/code] (an older pack does not), asked
-## once per rig, not per player per tick.
-var _idle_batch_rig: Object = null
-var _idle_batch_has := false
-
-
 ## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
 ## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
 func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
-	if weapons != _idle_batch_rig:
-		_idle_batch_rig = weapons
-		_idle_batch_has = weapons != null and weapons.has_method(&"idle_batch")
-	if not _idle_batch_has:
+	var rig := weapons
+	if rig == null:
 		return null
+	# Typed calls on the rig (fc-weapons floor 54 has both since 45/48), not call(&"..."): one dispatch less per join.
 	var t_wp := Time.get_ticks_usec()
-	var out: GSWeaponOutcome = weapons.call(&"cooling_batch", _command, _posture_tick, entries, k) if _cool_now \
-		else weapons.call(&"idle_batch", _command, _posture_tick, entries, k)
+	var out := rig.cooling_batch(_command, _posture_tick, entries, k) if _cool_now \
+		else rig.idle_batch(_command, _posture_tick, entries, k)
 	if out == null:
 		return null
-	var hands: Object = weapons.view_model()
+	var hands := rig.view_model()
 	if hands != null:
 		hands.set_sprinting(controller.state.sprinting)
 	FcFrameProbe.add(&"p_weapons", t_wp)
@@ -205,7 +198,7 @@ var _cool_now := false
 
 
 func _would_cool(tick: int) -> bool:
-	return weapon_cooling_row and cooling_lane and controller != null and weapons.call(&"would_cool", _command, tick,
+	return weapon_cooling_row and cooling_lane and controller != null and weapons.would_cool(_command, tick,
 		controller.state.sprinting, not controller.tunables.sprint_can_shoot)
 
 
