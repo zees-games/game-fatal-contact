@@ -28,16 +28,10 @@ static var hand_min_depth := 0.1
 const DEFAULT_HAND_SCALE := 0.5
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
-## The stock kit body a team body's first-person arms are drawn on ([method team_look]).
-const TEAM_ARMS_BODY := &"matt"
 ## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
 const SLEEVES_LEVEL := 55
-## The sleeve colour of each team body's first-person arms (body id -> colour), matched to that body's own arm (fc_swat's
-## brown camo sleeve, fc_military's brown shirt): drawn as a long sleeve to the glove (gs-player-char 55), so no forearm
-## skin shows. A body not listed keeps its look's top. Edit or add ids.
-static var team_sleeves: Dictionary[StringName, Color] = {&"fc_swat": Color("5c4030"), &"fc_military": Color("5c4030")}
-## How far a team mode's sleeves move toward the side's colour (0 none, 1 all).
-static var team_sleeve_tint := 0.15
+## gs-player-char level that draws a registered body's own first-person arms whole ([method arms_of]).
+const OWN_ARMS_LEVEL := 61
 ## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
 ## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
 static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
@@ -219,8 +213,8 @@ static func arm_set_look(p_rules: Object, memo: Array) -> GSHumanoidLook:
 
 
 ## The arms of the body [param p_body] wears as its side's (fc_team_bodies.gd), or null off a team body. [param memo] keeps it one object.
-## [param memo] holds [wear key, arms look, worn body id]. They are the stock kit's arms in that body's sleeve colour ([member team_sleeves]), a little toward the side's: the prepared
-## body's own mesh cut down to its arm bones left torn sleeve flaps and no forearm (fc_military read as having no arms at all).
+## [param memo] holds [wear key, arms look, worn body id]. They are the worn body's own mesh and painted texture (gs-player-char
+## [constant OWN_ARMS_LEVEL]: the shoulder cut scaled to that body's arm, both faces drawn, the hands' lens and depth).
 static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	if p_body == null:
 		return null
@@ -236,14 +230,12 @@ static func team_look(p_body: Object, memo: Array) -> GSHumanoidLook:
 	return memo[1] as GSHumanoidLook
 
 
-## [param worn]'s first-person arms: the stock kit body in the sleeve colour of [param worn]'s body, its top (the side's
-## colour, white in a free-for-all) mixed in by [member team_sleeve_tint] unless white.
+## [param worn]'s first-person arms: the worn body itself, tinted to the side as its third-person body is. Below gs-player-char
+## [constant OWN_ARMS_LEVEL] a registered body's arms tore at the shoulder, so the stock kit's arms stand in.
 static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
 	var out := worn.copy()
-	out.body = TEAM_ARMS_BODY
-	if team_sleeves.has(worn.body):
-		var sleeve: Color = team_sleeves[worn.body]
-		out.top = sleeve if worn.top == Color.WHITE else sleeve.lerp(worn.top, clampf(team_sleeve_tint, 0.0, 1.0))
+	if GSAddonApi.build_level("gs_player_char") < OWN_ARMS_LEVEL:
+		out.body = &"matt"
 	return out
 
 
