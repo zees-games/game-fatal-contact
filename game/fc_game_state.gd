@@ -720,10 +720,10 @@ static func parse_streak_rewards(text: String) -> Dictionary[int, String]:
 	return out
 
 
-## `AwGrenadeRules` with FC's own stop rules as the defaults of `sv_grenade_rest_speed` (1.2 m/s) and
+## `GSGrenadeRules` with FC's own stop rules as the defaults of `sv_grenade_rest_speed` (1.2 m/s) and
 ## `sv_grenade_max_bounces` (12): what `FcProjectiles` always did. Set by name, since both fields are level 27.
-static func _fc_grenade_rules() -> AwGrenadeRules:
-	var rules := AwGrenadeRules.new()
+static func _fc_grenade_rules() -> GSGrenadeRules:
+	var rules := GSGrenadeRules.new()
 	rules.set(&"rest_speed", FcProjectiles.REST_SPEED)
 	rules.set(&"max_bounces", float(FcProjectiles.MAX_BOUNCES))
 	return rules

@@ -98,9 +98,9 @@ var catalogue: GSWeaponCatalogue = null
 ## [method _detonate]. See there for why a projectile layer has to ask.
 var origin_of: Callable = Callable()
 
-## `sv_grenade_*`: how a fused grenade bounces, rolls and stops (fc-weapons' `AwGrenade` bounce helpers, level 27).
+## `sv_grenade_*`: how a fused grenade bounces, rolls and stops (fc-weapons' `GSGrenade` bounce helpers, level 27).
 ## Null, or an older fc-weapons, keeps the constants above.
-var grenade_rules: AwGrenadeRules = null
+var grenade_rules: GSGrenadeRules = null
 
 ## `sv_rocket_*` (`AwRocketRules`, level 27), or null: the Rocketjump's self-damage and launch.
 var rocket_rules: RefCounted = null
@@ -340,16 +340,16 @@ func _touch(f: Flying, hit: GSHitbox.Hit) -> void:
 		f.resting = true
 
 
-## fc-weapons' `AwGrenade` with its bounce helpers, loaded once; static so every map's layer shares it.
+## fc-weapons' `GSGrenade` with its bounce helpers, loaded once; static so every map's layer shares it.
 static var _grenade_script: Script = null
 
 
-## Whether the bounce comes from [member grenade_rules] through `AwGrenade`'s helpers (level 27).
+## Whether the bounce comes from [member grenade_rules] through `GSGrenade`'s helpers (level 27).
 func _bounce_helpers() -> bool:
 	if grenade_rules == null or GSAddonApi.build_level("fc_weapons") < FcRocketJump.MIN_LEVEL:
 		return false
 	if _grenade_script == null:
-		_grenade_script = load("res://addons/fc_weapons/aw_grenade.gd") as Script
+		_grenade_script = load("res://addons/gs_weapon/grenade/gs_grenade.gd") as Script
 	return _grenade_script != null
 
 

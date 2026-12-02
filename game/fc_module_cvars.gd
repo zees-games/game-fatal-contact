@@ -421,7 +421,7 @@ func _add_tick_budget_cvars() -> void:
 			game.activity_every = maxi(int(new_value.to_float()), 1))
 
 
-## `sv_grenade_*` (fc_weapons' [AwGrenadeRules]) and `sv_grenade_utility`: 0 keeps flash, smoke and incendiary out of
+## `sv_grenade_*` (fc_weapons' [GSGrenadeRules]) and `sv_grenade_utility`: 0 keeps flash, smoke and incendiary out of
 ## the loadout menu (the default), 1 entitles everyone to them.
 func _add_grenade_cvars() -> void:
 	if not game.FcGrenades.supported():

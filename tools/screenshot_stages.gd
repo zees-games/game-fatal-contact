@@ -484,9 +484,9 @@ func _stage_fx(map: FcMap, id: StringName, eye: Vector3, aim_at: Vector3) -> voi
 func _fx_grenade_shots(presentation: FcPresentation, id: StringName, eye: Vector3, aim: Vector3, side: Vector3) -> Array:
 	var cloud_at := eye + aim * 5.0
 	var cases := [
-		["smoke", AwUtilityZones.Fx.SMOKE, cloud_at, 4.0, 1.0, 90],
-		["fire", AwUtilityZones.Fx.FIRE, cloud_at + side * 3.0, 3.0, 1.0, 90],
-		["blind", AwUtilityZones.Fx.BLIND, eye, 4.0, 0.6, 2],
+		["smoke", GSUtilityZones.Fx.SMOKE, cloud_at, 4.0, 1.0, 90],
+		["fire", GSUtilityZones.Fx.FIRE, cloud_at + side * 3.0, 3.0, 1.0, 90],
+		["blind", GSUtilityZones.Fx.BLIND, eye, 4.0, 0.6, 2],
 	]
 	var shots := []
 	for c in cases:

@@ -6,12 +6,12 @@ addons/fc_weapons/art/aw_art_dress.gd
 addons/fc_weapons/art/aw_attachment_art.gd
 addons/fc_weapons/content/aw_attachment_pack.gd
 addons/fc_weapons/art/aw_attachment_sockets.gd
-addons/fc_weapons/aw_blind_ledger.gd
+addons/gs_weapon/grenade/gs_blind_ledger.gd
 addons/fc_weapons/view/aw_fx_pool.gd
-addons/fc_weapons/aw_grenade.gd
-addons/fc_weapons/aw_grenade_blast.gd
+addons/gs_weapon/grenade/gs_grenade.gd
+addons/gs_weapon/grenade/gs_grenade_blast.gd
 addons/fc_weapons/aw_grenade_fx.gd
-addons/fc_weapons/aw_grenade_rules.gd
+addons/gs_weapon/grenade/gs_grenade_rules.gd
 addons/fc_weapons/view/aw_gun_cues.gd
 addons/fc_weapons/view/aw_hands_frame.gd
 addons/fc_weapons/view/aw_minigun_spin.gd
@@ -28,7 +28,7 @@ addons/fc_weapons/view/aw_shot_fx.gd
 addons/fc_weapons/view/aw_shot_fx_rules.gd
 addons/fc_weapons/view/aw_shot_layers.gd
 addons/fc_weapons/spawn_provider.gd
-addons/fc_weapons/aw_utility_zones.gd
+addons/gs_weapon/grenade/gs_utility_zones.gd
 addons/fc_weapons/view/aw_view_arms.gd
 addons/fc_weapons/view/aw_view_feel.gd
 addons/fc_weapons/view/aw_view_model.gd

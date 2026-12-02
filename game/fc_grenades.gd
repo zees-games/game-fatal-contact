@@ -1,5 +1,5 @@
 extends RefCounted
-## Utility grenades (flash, smoke, incendiary) on the server: fc_weapons' [AwUtilityZones] does the zones and
+## Utility grenades (flash, smoke, incendiary) on the server: fc_weapons' [GSUtilityZones] does the zones and
 ## blinds; this plugs Fatal Contact's players, world trace and combat into it. Flight, bounce and frag damage stay in
 ## [FcProjectiles], which already does them with the thrower grace and hitbox sweeps.
 
@@ -8,7 +8,7 @@ const FcBots := preload("fc_bots.gd")
 
 const CHANNEL := "arena.grenades"
 
-## fc_weapons API level that has AwUtilityZones (requires.floor.json).
+## fc_weapons API level that has GSUtilityZones (requires.floor.json).
 const MIN_LEVEL := 4
 
 ## gs-bot API level that has GSBotBrain.blind_for and the world's sight blockers.
@@ -18,14 +18,14 @@ const BOT_LEVEL := 8
 const NPC_LEVEL := 6
 
 ## What an [signal effect] shows; the wire values live in the addon.
-const Fx = AwUtilityZones.Fx
+const Fx = GSUtilityZones.Fx
 
 ## `{fx, position, radius, seconds, victim}`: for the bridge to send and an offline client to show.
 signal effect(info: Dictionary)
 
 var game: Node = null
-var rules: AwGrenadeRules = null
-var zones: AwUtilityZones = null
+var rules: GSGrenadeRules = null
+var zones: GSUtilityZones = null
 
 ## Where the grenade being resolved went off and how far it reaches: which monsters [method _victims] offers.
 var _reach_at := Vector3.ZERO
@@ -38,18 +38,18 @@ static func supported() -> bool:
 
 
 static func utility_ids(defs: Array) -> Array[StringName]:
-	return AwUtilityZones.utility_ids(defs)
+	return GSUtilityZones.utility_ids(defs)
 
 
 ## Starts following [param p_game]'s projectile layer. Server only; the game builds one per map.
 func attach(p_game: Node) -> void:
 	game = p_game
 	if rules == null:
-		rules = AwGrenadeRules.new()
-	zones = AwUtilityZones.new()
+		rules = GSGrenadeRules.new()
+	zones = GSUtilityZones.new()
 	zones.rules = rules
 	zones.victims = _victims
-	zones.los = AwUtilityZones.los_from_ray(_blocked)
+	zones.los = GSUtilityZones.los_from_ray(_blocked)
 	zones.damage = _damage
 	zones.effect.connect(effect.emit)
 	game.projectiles.detonated.connect(_on_detonated)
@@ -71,10 +71,10 @@ func tick(delta: float) -> void:
 
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(spawn.id)
-	if not AwUtilityZones.is_utility(def):
+	if not GSUtilityZones.is_utility(def):
 		return
 
-	var g := AwGrenade.from_spawn(spawn, def, rules)
+	var g := GSGrenade.from_spawn(spawn, def, rules)
 	g.position = at
 	_reach_at = at
 	_reach = float(def.params.get(&"effect_radius", 0.0))
@@ -135,7 +135,7 @@ func _victims() -> Array:
 	for id in game.player_ids():
 		var p: FcPlayer = game.player_for(id)
 		if p != null and p.is_alive():
-			out.append(AwUtilityZones.victim(id, p.controller.state.position, p.muzzle_position(), p.aim_direction()))
+			out.append(GSUtilityZones.victim(id, p.controller.state.position, p.muzzle_position(), p.aim_direction()))
 
 	if GSAddonApi.build_level("gs_npc") >= NPC_LEVEL and game.horde != null and game.horde.spawner != null and _reach > 0.0:
 		for npc in game.horde.spawner.npcs_near(_reach_at, _reach):
@@ -145,7 +145,7 @@ func _victims() -> Array:
 
 			var feet: Vector3 = npc.position()
 			var forward := -(npc.node as Node3D).global_transform.basis.z if npc.node is Node3D else Vector3.FORWARD
-			out.append(AwUtilityZones.victim(entity, feet, feet + Vector3(0.0, npc.def.eye_height, 0.0), forward))
+			out.append(GSUtilityZones.victim(entity, feet, feet + Vector3(0.0, npc.def.eye_height, 0.0), forward))
 
 	return out
 
