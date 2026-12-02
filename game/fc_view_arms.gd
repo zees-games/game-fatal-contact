@@ -29,7 +29,7 @@ static var hands_gun_ratio := 1.0
 ## The same for the hands alone: how many times larger the gun is drawn than life-size hands would make it look. At 1.6 each
 ## glove was as wide as the pistol's slide is long (the judge's "mitten hands", about twice a believable size); at 3 the
 ## hands were lost inside the grips and the rifle looked held by two bare poles (real_match, 2026-12-02).
-static var hand_gun_ratio := 1.0
+static var hand_gun_ratio := 0.9
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
@@ -155,7 +155,8 @@ static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 		return
 	var team := team_gloves.has(look.body)
 	rig.long_sleeves = team and not team_bare_forearms.get(look.body, false)
-	rig.glove_colour = team_gloves.get(look.body, Color(0, 0, 0, 0)) if team else Color(0, 0, 0, 0)
+	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
+	rig.glove_colour = team_gloves.get(look.body, Color(0, 0, 0, 0)) if team and not team_bare_forearms.get(look.body, false) else Color(0, 0, 0, 0)
 
 
 ## Sets [param rig]'s first-person tuning, once per built rig: the live view's arms and the kill view's (the killer's
