@@ -57,7 +57,7 @@ static var debug_pose := false
 ## cl_fp_hand_scale: multiplies the held-hand size of every weapon (1 leaves the profile's).
 static var hand_scale_mult := 1.0
 ## cl_fp_forearm_scale: multiplies the held-forearm size of every weapon.
-static var forearm_scale_mult := 1.0
+static var forearm_scale_mult := 1.5
 ## cl_fp_scope_arms_hide: aim fraction the scoped arms hide at, for every weapon (-1: each weapon's own).
 static var scope_arms_hide_override := -1.0
 ## cl_fp_hold_depth: share of the viewmodel_fov magnification given back as distance (AwViewModel.hands_depth_comp).
