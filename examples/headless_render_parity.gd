@@ -8,13 +8,16 @@ const TagRules := preload("../game/fc_name_tag_rules.gd")
 const BOTS := 31
 ## Seconds each phase plays.
 const PLAY_SEC := 6.0
-const STAGES: Array[StringName] = [&"r_held", &"r_tag", &"r_anim", &"r_gate", &"r_pose"]
+## Each stage and the GSSimRemoteRender method it needs: a library older than the stage (the pin is behind gs-sim main) cannot run it,
+## the script answers for that stage, and there is nothing to compare.
+const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose"}
 
 ## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate, r_pose) against the script: render parity works out both answers
 ## every frame per remote player and counts differences. Phases: native, all three off (the script alone, comparing
 ## nothing), native again (the gates start from what the script told).
 var _client: Node = null
 var _game: Object = null
+var _stages_run: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -22,6 +25,18 @@ func _ready() -> void:
 	# A mismatch prints which body and both answers.
 	GSLog.set_channel_level(FcNameplateView.RENDER_PARITY_CHANNEL, GSLog.Level.WARN)
 	_run.call_deferred()
+
+
+## The stages this gs-sim library has.
+func _stages() -> Array[StringName]:
+	var out: Array[StringName] = []
+	for s: StringName in STAGE_METHODS:
+		var method: StringName = STAGE_METHODS[s]
+		if method == &"" or ClassDB.class_has_method(&"GSSimRemoteRender", method):  # perf-lint: allow dynamic_call test probe
+			out.append(s)
+		else:
+			print("  SKIP: this gs-sim library has no GSSimRemoteRender.%s, so %s is not compared" % [method, s])
+	return out
 
 
 func _wait(sec: float) -> void:
@@ -48,7 +63,7 @@ func _set_native(on: bool) -> void:
 
 func _counts() -> String:
 	var parts := PackedStringArray()
-	for s: StringName in STAGES:
+	for s: StringName in _stages_run:
 		parts.append("%s %d/%d" % [s, FcNameplateView.render_parity_mismatches[s], FcNameplateView.render_parity_compared[s]])
 	return ", ".join(parts)
 
@@ -58,6 +73,7 @@ func _run() -> void:
 		print("  SKIP: this gs-sim library has no GSSimRemoteRender")
 		_report()
 		return
+	_stages_run = _stages()
 	var _scratch := FcPresentation.use_scratch_settings("headless_render_parity")
 	# Every enemy's tag drawn steadily, so the tag stage has bodies to place.
 	TagRules.client_names = TagRules.ALL
@@ -90,7 +106,7 @@ func _run() -> void:
 
 	FcNameplateView.reset_render_parity()
 	await _wait(PLAY_SEC)
-	for s: StringName in STAGES:
+	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native: every remote player's %s matches the script" % s, _counts())
 
@@ -98,14 +114,14 @@ func _run() -> void:
 	FcNameplateView.reset_render_parity()
 	await _wait(PLAY_SEC)
 	var compared := 0
-	for s: StringName in STAGES:
+	for s: StringName in _stages_run:
 		compared += FcNameplateView.render_parity_compared[s]
 	_check(compared == 0, "cvars off: the script path runs alone", _counts())
 
 	_set_native(true)
 	FcNameplateView.reset_render_parity()
 	await _wait(PLAY_SEC)
-	for s: StringName in STAGES:
+	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native again after the script: every remote player's %s matches" % s, _counts())
 	FcNameplateView.render_parity = false
