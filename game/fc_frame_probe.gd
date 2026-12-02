@@ -189,6 +189,11 @@ static func set_interval(seconds: float) -> void:
 	_reset()
 
 
+## The sections gathered since [method set_interval]: name to [total usec, calls, max usec]. Read only.
+static func sections() -> Dictionary:
+	return _sections
+
+
 ## Adds the time since [param since_usec] to [param section]: `var t := Time.get_ticks_usec()` before the work, `FcFrameProbe.add(&"name", t)` after.
 ## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_held`, `bot_after`, ...) instead of a bare `engine.script`.
 static func add(section: StringName, since_usec: int) -> void:

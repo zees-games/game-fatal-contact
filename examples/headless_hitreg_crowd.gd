@@ -100,6 +100,8 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var tick := 1000
 	FcFrameProbe.slow_tick_usec = 1
 	FcFrameProbe.fine = true
+	FcFrameProbe.set_interval(1.0e9)
+	var think_usec := 0
 	for i in int(seconds * TICK_RATE):
 		FcFrameProbe.tick_begin()
 		var t0 := Time.get_ticks_usec()
@@ -109,6 +111,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 			if bp != null:
 				commands[b + 1] = FcBots.think(game, bp, minds[b + 1], tick, float(TICK_RATE))
 		var t1 := Time.get_ticks_usec()
+		think_usec += t1 - t0
 		game.tick(commands)
 		var t2 := Time.get_ticks_usec()
 		var cost := (t2 - t0) / 1000.0
@@ -132,6 +135,8 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 		if i % 16 == 0:
 			await get_tree().physics_frame
 	_cost_stats(out, costs, period)
+	print(_cost_line(id, bots, costs.size(), think_usec))
+	FcFrameProbe.set_interval(0.0)
 	out["worst"] = worst
 	out["worst_at"] = worst_at
 	out["shots"] = shots
@@ -167,6 +172,21 @@ func _cost_stats(out: Dictionary, costs: Array[float], period: float) -> void:
 	out["p99"] = costs[int(costs.size() * 0.99)]
 	out["over_tick"] = costs.filter(func(c: float) -> bool: return c > period).size()
 	out["period"] = period
+
+
+## `HITREG_COST`: where a tick went on average, bot think (inline here) first, then the top probe sections in ms/tick.
+static func _cost_line(id: StringName, bots: int, ticks: int, think_usec: int) -> String:
+	var n := float(maxi(ticks, 1))
+	var rows: Array = []
+	var sections := FcFrameProbe.sections()
+	for key: StringName in sections:
+		var row: PackedInt64Array = sections[key]
+		rows.append([row[0] / 1000.0 / n, String(key), row[2] / 1000.0])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var parts := PackedStringArray()
+	for r: Array in rows.slice(0, 14):
+		parts.append("%s %.2f (max %.1f)" % [r[1], r[0], r[2]])
+	return "HITREG_COST map=%s bots=%d think %.2f | %s" % [id, bots, think_usec / 1000.0 / n, ", ".join(parts)]
 
 
 func _print_hitch(id: StringName, bots: int, i: int, tick: int, t0: int, t1: int, t2: int) -> void:

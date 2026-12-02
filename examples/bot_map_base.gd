@@ -76,6 +76,8 @@ func _boot_map(id: StringName, bots: int, human := 0) -> FcGame:
 	while _world.is_route_pending() and frames < 2400:
 		await get_tree().process_frame
 		frames += 1
+	# As FcNetBridge.add_bot does when a bot joins: the persona profiles load before the first bot tick, not in it.
+	var _pool := _world.personas_for(FcBots.personas_mode)
 	return game
 
 
