@@ -88,6 +88,11 @@ func _local_commands() -> GSConsoleLocal:
 	return local
 
 
+## gs-ui's name-tag fade switch, read through the script so an older addon still parses: false there.
+func _tag_fade_transparency() -> bool:
+	return (GSHealthTag as Script).get(&"label_fade_transparency") == true  # perf-lint: allow dynamic_call console read only; an older gs-ui has no such static
+
+
 ## The figure's skeleton switch (gs-player-char 51), read through the script so an older addon still parses: true there.
 func _skeleton_self_process() -> bool:
 	if GSAddonApi.build_level("gs_player_char") < SKELETON_QUIET_LEVEL:
@@ -383,6 +388,15 @@ func _add_remote_render_vars(local: GSConsoleLocal) -> void:
 		func(v: Variant) -> Variant:
 			FcPlayer.native_r_pose = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.native_r_pose else 0)
+	)
+	local.add_var(&"cl_tag_fade_transparency", "1 (default) fades a name tag's name, text and outline, through its instance transparency; 0 fades the text colour, which rebuilds the label's glyph meshes on every change (every frame for a tag fading with distance). A gs-ui without the switch always does 0.",
+		func() -> Variant: return 1 if _tag_fade_transparency() else 0,
+		func(v: Variant) -> Variant:
+			var on := str(v).strip_edges() != "0"
+			if (GSHealthTag as Script).get(&"label_fade_transparency") == null:  # perf-lint: allow dynamic_call console only; an older gs-ui has no such static
+				return GSResult.success(0)
+			(GSHealthTag as Script).set(&"label_fade_transparency", on)  # perf-lint: allow dynamic_call console write only; an older gs-ui has no such static
+			return GSResult.success(1 if _tag_fade_transparency() else 0)
 	)
 	local.add_var(&"cl_native_r_parity", "1 also works out the script's answer for each native render stage (cl_native_r_held/tag/anim/gate/pose) and counts mismatches; test only, costs both paths.",
 		func() -> Variant: return 1 if FcPlayer.render_parity else 0,

@@ -145,6 +145,9 @@ func _ready() -> void:
 	if args.has("weapon-native"):
 		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
 	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))
+	if args.has("tag-fade"):
+		# By name: a gs-ui older than the switch has no label_fade_transparency (always the text-colour fade).
+		(GSHealthTag as Script).set(&"label_fade_transparency", int(args["tag-fade"]) != 0)
 	if args.has("ragdoll-native"):
 		# By name: the bench also runs against a gs-player-char older than the switch.
 		(GSPlayerRagdoll as Script).set(&"native_pose", int(args["ragdoll-native"]) != 0)
