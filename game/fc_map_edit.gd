@@ -1,10 +1,13 @@
 class_name FcMapEdit
 extends RefCounted
 ## Wires gs-game's in-game map editor to this game: the camera, the map's shot trace, the points the match shows, and the live apply.
+## Shift+F9 (or the `world_edit` console command) opens the world-doc editor on the loaded converted map's `worlds/<id>/<id>.json`.
 
 
 const FcGame := preload("fc_game.gd")
 const FcContent := preload("fc_content.gd")
+const FcModes := preload("fc_modes.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 
 
 ## Builds the mode under [param host] for [param wb]; null when the editor addon is absent or the workbench has no api.
@@ -22,6 +25,10 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 	mode.weapon_ids = FcContent.weapon_table().keys()
 	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())
 	mode.world_fn = func() -> Node: return game
+	# gs-game 73 members, set by name so the pinned older shell (no world editor) still loads this pack.
+	if &"world_doc_fn" in mode:
+		mode.set(&"world_doc_fn", func() -> String: return world_doc(game))
+		mode.set(&"world_mode_tags", world_mode_tags())
 	host.add_child(mode)
 	mode.edited.connect(func(_point: String) -> void:
 		if mode.editor != null and game.map != null:
@@ -30,6 +37,37 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 	if rt != null:
 		rt.profile_changed.connect(func(kind: String, id: String, _rev: int) -> void: apply_live(game, kind, id))
 	return mode
+
+
+## The converted world json of the loaded map (a delivered pack's own `worlds/` first, then the linked roots), or "" for a built-in map or one without a world.
+static func world_doc(game: FcGame) -> String:
+	if game == null or game.map == null:
+		return ""
+	var manifest := str(game.map.manifest_path)
+	var prefix := FcBspMap.world_prefix(String(game.map.id), manifest.get_base_dir() if not manifest.is_empty() else "")
+	return prefix + ".json" if not prefix.is_empty() else ""
+
+
+## The tags the world editor's 1..9 keys toggle on a spawn: every mode this game plays, by id.
+static func world_mode_tags() -> PackedStringArray:
+	var out := PackedStringArray()
+	for id: StringName in FcModes.ids():
+		out.append(String(id))
+	return out
+
+
+## Adds `world_edit` to [param client]'s console: it opens or closes [param mode]'s world-doc editor, like Shift+F9. False without a console or without gs-game 73's world editor.
+static func bind_console(mode: GSGameMapEditMode, client: GSGameClient) -> bool:
+	if mode == null or not mode.has_method(&"toggle_world") or client == null or client.console == null or not is_instance_valid(client.console) or not ResourceLoader.exists(GSGameClient.LOCAL_SCRIPT):
+		return false
+	var local: Object = (load(GSGameClient.LOCAL_SCRIPT) as GDScript).new()
+	local.call(&"add_command", &"world_edit", "World editor on the loaded map's world json (Shift+F9): world_edit", func(_args: PackedStringArray) -> Variant:
+		var res: GSResult = mode.call(&"toggle_world")
+		if not res.ok:
+			return res
+		return "world edit " + ("on" if mode.call(&"is_world_active") else "off"))
+	client.console.call(&"add_source", local)
+	return true
 
 
 ## The match's spawn sites as editor entries: every id with its position, yaw, team, enabled, weight, tags and kind.

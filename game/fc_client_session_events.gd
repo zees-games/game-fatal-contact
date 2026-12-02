@@ -713,6 +713,7 @@ func _start_map_edit(wb: GSGameWorkbench, _started: GSResult) -> void:
 	_map_edit = FcMapEdit.attach(self, wb, game, func() -> Camera3D: return get_viewport().get_camera_3d())
 	if _map_edit != null:
 		_map_edit.team_count = 2
+		var _bound := FcMapEdit.bind_console(_map_edit, platform)
 
 ## `--sim_host 1`: the solo game in its own process, joined over loopback. Nothing of this client exists
 ## yet, so its callbacks stay off until the server answers; a failure plays the stock solo game.
