@@ -119,7 +119,7 @@ var _pc_post_fn := Callable()
 var _pc_ids: Array[int] = []
 var _pc_shots: Array[GSShot] = []
 var _pc_hull_world: Object = null
-var _pc_post_from: Object = null
+var _pc_post_from: GSFpsMotorBatch = null
 var _pc_delta := 0.0
 var _pc_knife := false
 var _pc_surfing := false
@@ -150,6 +150,8 @@ var _post_in := PackedFloat64Array()
 var _post_players: Array[FcPlayer] = []
 var _post_ids := PackedInt64Array()
 var _post_moves: Array[GSFpsCommand] = []
+## How many of the rows above wait ([member FcPlayer.post_rows_lean] keeps the arrays at their largest size across ticks).
+var _post_count := 0
 ## The idle weapons' batch ([member FcPlayer.weapon_idle_batch]): gs-sim's runner, its flat entries, each entry's player
 ## and each posted player's outcome.
 var _idle_batch: Object = null

@@ -16,6 +16,11 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.post_outcome_fast = new_value.to_float() >= 0.5)
+	m.add_cvar("fc_post_rows_lean", "1" if FcPlayer.post_rows_lean else "0",
+		"1: the tick's post lane keeps its row arrays across ticks and posts idle outcomes in its loop (bit for bit); 0: rows appended and cleared each flush, each outcome posted by a call",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.post_rows_lean = new_value.to_float() >= 0.5)
 	m.add_cvar("fc_weapon_cooling_row", "1" if FcPlayer.weapon_cooling_row else "0",
 		"1: a server weapon whose held trigger only waits out its cadence ticks from the posture row like an idle one (bit for bit with the full tick); 0: the full weapon context every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

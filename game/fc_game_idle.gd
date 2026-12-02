@@ -24,7 +24,7 @@ func _idle_batch_ready() -> bool:
 ## Each waiting player's weapon tick with the native idle calls in one gs-sim run: each rig ticks around its deferred
 ## call (or alone, when it cannot join), the batch runs, the entries it declined tick in script. Returns the outcomes
 ## in roster order (the caller clears them). The batch only touches weapon state nothing reads in between.
-func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array:
+func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOutcome]:
 	_idle_entries.clear()
 	_idle_owners.clear()
 	_idle_outs.resize(count)
@@ -80,7 +80,7 @@ func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWea
 
 ## The waiting idle players' posture rows in one gs-sim call, then each one's weapon tick and outcome in roster order.
 func _flush_posts(shots: Array[GSShot]) -> void:
-	var count := _post_players.size()
+	var count := _post_count
 	if count == 0:
 		return
 	FcHullGrid.post_flushes += 1
@@ -97,9 +97,11 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 			var at := k * 10
 			var outcome := player.tick_idle_row(out.slice(at, at + 10), out[at + 9] != 0.0)
 			_post_outcome(_post_ids[k], player, _post_moves[k], outcome, shots)
-	_post_players.clear()
-	_post_ids.clear()
-	_post_moves.clear()
+	_post_count = 0
+	if not FcPlayer.post_rows_lean:
+		_post_players.clear()
+		_post_ids.clear()
+		_post_moves.clear()
 
 
 ## [method _flush_posts] with the weapons' native idle calls batched ([method _idle_batch_ticks]); the outcomes are
@@ -107,7 +109,32 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 func _flush_idle_batch(out: PackedFloat64Array, count: int, shots: Array[GSShot]) -> void:
 	var outs := _idle_batch_ticks(out, count)
 	var t_post := FcFrameProbe.lap_start()
-	for k in range(count):
-		_post_outcome(_post_ids[k], _post_players[k], _post_moves[k], outs[k], shots)
+	if FcPlayer.post_rows_lean and FcPlayer.post_outcome_fast:
+		_scatter_idle(outs, count, shots)
+	else:
+		for k in range(count):
+			_post_outcome(_post_ids[k], _post_players[k], _post_moves[k], outs[k], shots)
 	FcFrameProbe.lap(&"tf_post", t_post)
 	outs.fill(null)
+
+
+## [method _post_outcome] over the flush's outcomes with its fast path in the loop ([member FcPlayer.post_rows_lean]): an
+## idle row (its rig's shared empty outcome) of an unprotected player only clears its protection record, with no call;
+## any other row takes [method _post_outcome]. Bit for bit with the per-row post (headless_post_outcome_parity).
+func _scatter_idle(outs: Array[GSWeaponOutcome], count: int, shots: Array[GSShot]) -> void:
+	var anchors := not _protect_anchor.is_empty()
+	var tick := _tick
+	var settled := 0
+	for k in range(count):
+		var outcome := outs[k]
+		var player := _post_players[k]
+		var health := player.health
+		if outcome.shots.is_empty() and outcome.spawns.is_empty() and not health.invulnerable \
+				and tick > health.invulnerable_until_tick:
+			if anchors:
+				_protect_anchor.erase(_post_ids[k])
+			player.protected_view = false
+			settled += 1
+		else:
+			_post_outcome(_post_ids[k], player, _post_moves[k], outcome, shots)
+	post_outcome_fast_count += settled

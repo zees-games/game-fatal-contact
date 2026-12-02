@@ -188,7 +188,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 ## The second half of one player's batched tick: the motor's answer, the rest of the player's tick and what it did.
 ## [param pair_index]: the row's commands in _batch_pairs. [param ended]: the controller's half already ran (`sv_native_players`), [param told_in] the motor batch's answer.
 func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer, delta: float, hull_world: Object, shots: Array[GSShot],
-		fine: bool, post_lane: bool, post_from: Object, ended: bool = false, told_in: bool = false) -> void:
+		fine: bool, post_lane: bool, post_from: GSFpsMotorBatch, ended: bool = false, told_in: bool = false) -> void:
 	var pair := _batch_pairs[pair_index]
 	var controller := player.controller
 	var t_fine := 0
@@ -265,8 +265,27 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 
 
 ## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.
-func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: Object, row: int) -> void:
-	var k := _post_players.size()
+## With [member FcPlayer.post_rows_lean] the row arrays keep their size across ticks (written in place, grown only past
+## the largest flush), without it they are appended to and cleared each flush.
+func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
+	var k := _post_count
+	_post_count = k + 1
+	if FcPlayer.post_rows_lean:
+		if _post_players.size() <= k:
+			_post_players.resize(k + 1)
+			_post_ids.resize(k + 1)
+			_post_moves.resize(k + 1)
+			_post_in.resize((k + 1) * 10)
+		player.post_input(_post_in, k * 10, post_from, row)
+		_post_players[k] = player
+		_post_ids[k] = id
+		_post_moves[k] = move
+		return
+	if _post_players.size() != k:
+		# Left at their largest size by the lean lane (cvar changed between flushes).
+		_post_players.resize(k)
+		_post_ids.resize(k)
+		_post_moves.resize(k)
 	if _post_in.size() < (k + 1) * 10:
 		_post_in.resize((k + 1) * 10)
 	player.post_input(_post_in, k * 10, post_from, row)

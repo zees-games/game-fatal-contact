@@ -354,7 +354,7 @@ func _batched_pass2(ids: Array[int], n: int, rows: GSFpsTickEvents, delta: float
 	var post_lane := FcPlayer.posture_native and GSSim.has(&"players")
 	if post_lane and _post_native == null:
 		_post_native = FcPlayer.make_native_post()
-	var post_from: Object = _motor_batch if post_lane and _motor_post_row else null
+	var post_from: GSFpsMotorBatch = _motor_batch if post_lane and _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
 	for i in range(n):
 		var row := _batch_rows[i]

@@ -30,6 +30,7 @@ var _brain_us := false
 ## `--weapon-us 1`: the rig's and the arsenal's parts of p_weapons, in microseconds per call (off by default: the clocks are inside p_weapons).
 var _weapon_us := false
 ## `--ctl-native 0|1`: the ctl_native cvar (FcPlayer.body_cols and GSFpsController.direct_getters) for an A/B of the controller's direct reads.
+## `--post-rows-lean 0|1`: the fc_post_rows_lean cvar (FcPlayer.post_rows_lean) for an A/B of the post lane's reused rows and idle scatter.
 ## `--tick N`: the game and engine tick rate (default: the game's, 66); 128 for the 128 Hz cost.
 var _tick := 0
 var _max_steps := -1
@@ -139,6 +140,8 @@ func _ready() -> void:
 	if args.has("brain-native"):
 		FcPlayerStack.set_brain_native(int(args["brain-native"]) != 0)
 	say("brain: %s" % ("native" if FcPlayerStack.brain_native() else "script"))
+	if args.has("post-rows-lean"):
+		preload("../game/fc_player_idle.gd").post_rows_lean = int(args["post-rows-lean"]) != 0
 	if args.has("weapon-native"):
 		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
 	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))

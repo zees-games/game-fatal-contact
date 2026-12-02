@@ -17,7 +17,7 @@ const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
 const SECTIONS := 2
-const CHECKS := 10
+const CHECKS := 14
 
 var _entered := 0
 var _completed := 0
@@ -46,11 +46,20 @@ func _run() -> void:
 
 func _lane(def: Variant, lane: String) -> void:
 	var was := FcPlayer.post_outcome_fast
+	var lean_was := FcPlayer.post_rows_lean
+	FcPlayer.post_rows_lean = true
 	FcPlayer.post_outcome_fast = false
 	var full := await _play(def)
 	FcPlayer.post_outcome_fast = true
 	var fast := await _play(def)
+	FcPlayer.post_rows_lean = false
+	var plain := await _play(def)
 	FcPlayer.post_outcome_fast = was
+	FcPlayer.post_rows_lean = lean_was
+	_check(plain[0] == fast[0], "%s: fc_post_rows_lean plays the same match to the bit as rows appended and posted one by one" % lane,
+		"first differing tick %d" % _first_diff(plain[0], fast[0]))
+	_check(plain[1] == fast[1] and plain[2] == fast[2] and plain[3] == fast[3],
+		"%s: the lean flush posts as many fast and full outcomes and shots (%d/%d/%d vs %d/%d/%d)" % [lane, fast[1], fast[2], fast[3], plain[1], plain[2], plain[3]])
 	_check(full[0].size() == int(SECONDS * TICK_RATE), "%s: the match was played (%d ticks)" % [lane, full[0].size()])
 	var first := -1
 	for i in mini(full[0].size(), fast[0].size()):
@@ -62,6 +71,14 @@ func _lane(def: Variant, lane: String) -> void:
 	_check(full[1] == 0 and full[2] > 0, "%s: with the cvar off every outcome took the full post (%d fast, %d full)" % [lane, full[1], full[2]])
 	_check(fast[1] > 0, "%s: with the cvar on empty outcomes took the fast post (%d)" % [lane, fast[1]])
 	_check(fast[2] > 0 and fast[3] > 0 and fast[3] == full[3], "%s: outcomes with shots or protection still took the full post (%d full, %d shots, %d with the cvar off)" % [lane, fast[2], fast[3], full[3]])
+
+
+## `fc_post_rows_lean` (row arrays kept across ticks, the idle posts in the flush's loop) plays the same match as without.
+func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return i
+	return -1 if a.size() == b.size() else mini(a.size(), b.size())
 
 
 ## One match: [per-tick digests, fast posts, full posts, shots resolved].
