@@ -43,3 +43,10 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			rig_script.set(&"idle_batch_lean", new_value.to_float() >= 0.5))
+	# By name: an fc-weapons below API 57 has no bound; the cvar then does nothing.
+	var slam_script: Script = AwWallSlam
+	m.add_cvar("fc_wall_bound", "0" if slam_script.get(&"bound_first") == false else "1",
+		"1: a server weapon's wall-barrel probe first asks one sphere round the eye and skips its rays and sweep in open air (the same barrel); 0: every probe each tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			slam_script.set(&"bound_first", new_value.to_float() >= 0.5))

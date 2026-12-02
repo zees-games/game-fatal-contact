@@ -153,7 +153,7 @@ func _ready() -> void:
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
 
 
-## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native` (each 0|1).
+## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native`, `--wall-bound` (each 0|1).
 func _sim_lane_flags() -> void:
 	if args.has("brain-native"):
 		FcPlayerStack.set_brain_native(int(args["brain-native"]) != 0)
@@ -165,6 +165,9 @@ func _sim_lane_flags() -> void:
 	if args.has("weapon-native"):
 		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
 	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))
+	if args.has("wall-bound"):
+		(AwWallSlam as Script).set(&"bound_first", int(args["wall-bound"]) != 0)
+	say("wall bound: %s" % str((AwWallSlam as Script).get(&"bound_first")))
 
 
 ## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`.
@@ -488,6 +491,8 @@ func _record_begin() -> void:
 	GSBotBrain.phase_timers = _brain_us
 	if _brain_us:
 		GSBotBrain.phase_us.fill(0)
+	# The recording's fine start sets both clocks from weapon_phases ([method FcProfilerContext.begin_fine]): armed here too, or it turns them off.
+	FcFrameProbe.weapon_phases = _weapon_us
 	AwWeaponRig.phase_timers = _weapon_us
 	GSWeaponArsenal.phase_timers = _weapon_us
 	AwWeaponRig.phase_us.fill(0)
