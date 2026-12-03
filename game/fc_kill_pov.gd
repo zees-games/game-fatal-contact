@@ -3,6 +3,8 @@ extends RefCounted
 ## What a kill view records of the killer's screen beyond the camera: held weapon, ADS, shots, ammo, spread, hits.
 
 const Roles := preload("fc_weapon_roles.gd")
+## The player [method fill_aux] reads through typed members (preloaded, as the pack has no class names).
+const FcPlayerScript := preload("fc_player.gd")
 const CHANNEL := "arena.killpov"
 const HITS_META := &"kill_pov_hits"
 const RECOIL_META := &"kill_pov_recoil"
@@ -146,44 +148,49 @@ static func _aux_full(p: Object) -> PackedFloat32Array:
 
 
 ## Writes [param p]'s aux floats ([method aux_of]'s, all [constant SIZE]) into [member aux_buf], in place: no array per call.
+## Reads an FcPlayer through typed members (no property lookup by name); any other object only has its hit count.
 static func fill_aux(p: Object) -> void:
 	if aux_buf.size() != SIZE:
 		aux_buf.resize(SIZE)
 	aux_buf.fill(0.0)
 	if p == null:
 		return
-	var arsenal: Variant = p.get(&"arsenal")
-	var weapons: Variant = p.get(&"weapons")
-	var mirrored := bool(p.get(&"mirrored"))
-	var id := StringName(p.get(&"mirror_weapon")) if mirrored else &""
-	if arsenal != null and arsenal.current() != null:
-		var slot: Variant = arsenal.current()
-		id = slot.def.id
-		aux_buf[MAG] = float(slot.magazine) if slot.def.magazine > 0 else 0.0
-		aux_buf[RESERVE] = float(arsenal.ammo().count(slot.def.ammo_type)) if slot.def.ammo_type != &"" else 0.0
-		aux_buf[SPREAD] = float(p.call(&"spread_degrees"))
+	aux_buf[HITS] = float(int(p.get_meta(HITS_META, 0)) % 4096)
+	var fp := p as FcPlayerScript
+	if fp == null:
+		return
+	var mirrored := fp.mirrored
+	var id: StringName = fp.mirror_weapon if mirrored else &""
+	var arsenal := fp.arsenal
+	var slot: GSWeaponSlot = arsenal.current() if arsenal != null else null
+	if slot != null:
+		var def := slot.def
+		id = def.id
+		aux_buf[MAG] = float(slot.magazine) if def.magazine > 0 else 0.0
+		aux_buf[RESERVE] = float(arsenal.ammo().count(def.ammo_type)) if def.ammo_type != &"" else 0.0
+		aux_buf[SPREAD] = fp.spread_degrees()
 	if id != &"":
 		var hashed: Variant = _weapon_hash.get(id)
 		if hashed == null:
 			hashed = float(int(String(id).hash() & 0xFFFFFF))
 			_weapon_hash[id] = hashed
 		aux_buf[WEAPON] = hashed
-	aux_buf[ADS] = 1.0 if bool(p.get(&"aim_held")) else 0.0
+	aux_buf[ADS] = 1.0 if fp.aim_held else 0.0
+	var weapons := fp.weapons
 	if mirrored:
-		aux_buf[FIRE_SEQ] = float(int(p.get(&"mirror_fire_seq")) % 4096)
-		aux_buf[FIRE_KIND] = float(int(p.get(&"mirror_fire_kind")))
+		aux_buf[FIRE_SEQ] = float(fp.mirror_fire_seq % 4096)
+		aux_buf[FIRE_KIND] = float(fp.mirror_fire_kind)
 	elif weapons != null:
-		aux_buf[FIRE_SEQ] = float(int(weapons.fire_seq) % 4096)
-		aux_buf[FIRE_KIND] = float(int(weapons.fire_kind))
-		_watch_recoil(weapons as Object)
-		var kick: Vector3 = (weapons as Object).get_meta(RECOIL_META, Vector3.ZERO)
+		aux_buf[FIRE_SEQ] = float(weapons.fire_seq % 4096)
+		aux_buf[FIRE_KIND] = float(weapons.fire_kind)
+		_watch_recoil(weapons)
+		var kick: Vector3 = weapons.get_meta(RECOIL_META, Vector3.ZERO)
 		aux_buf[KICK_PITCH] = kick.x
 		aux_buf[KICK_YAW] = kick.y
 		aux_buf[FLAGS] = SIGNED if kick.z > 0.0 else 0
-	aux_buf[HITS] = float(int(p.get_meta(HITS_META, 0)) % 4096)
-	var controller: Variant = p.get(&"controller")
-	if controller is GSFpsController and (controller as GSFpsController).state != null:
-		var st := (controller as GSFpsController).state
+	var controller := fp.controller
+	if controller != null and controller.state != null:
+		var st := controller.state
 		aux_buf[FLAGS] += (GROUNDED if st.is_grounded() else 0) + (CROUCHED if st.is_crouched() else 0)
 		aux_buf[SPEED] = st.horizontal_speed()
 

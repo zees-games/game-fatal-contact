@@ -8,6 +8,10 @@ const TagRules := preload("../game/fc_name_tag_rules.gd")
 const BOTS := 31
 ## Seconds each phase plays.
 const PLAY_SEC := 6.0
+## Comparisons each stage needs in a native phase before it is judged: a phase that saw fewer (the camera player killed
+## after all, so the death replay hid every tag: r_tag 0/0) plays on, up to [constant EXTRA_SEC] more, instead of failing on no sample.
+const MIN_SAMPLES := 20
+const EXTRA_SEC := 12.0
 ## Each stage and the GSSimRemoteRender method it needs: a library older than the stage (the pin is behind gs-sim main) cannot run it,
 ## the script answers for that stage, and there is nothing to compare.
 const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose"}
@@ -61,6 +65,34 @@ func _set_native(on: bool) -> void:
 	FcNameplateView.native_r_pose = on
 
 
+## The camera player made invulnerable again: a respawn (or a round) gives it a fresh health.
+func _keep_me_alive() -> void:
+	var me_now: Object = _client.get("player")
+	if me_now != null and me_now.get("health") != null:
+		(me_now.get("health") as Object).set("invulnerable", true)
+
+
+## One native phase: [constant PLAY_SEC], then on until every stage compared [constant MIN_SAMPLES] or [constant EXTRA_SEC] ran out.
+func _play_native() -> void:
+	_keep_me_alive()
+	FcNameplateView.reset_render_parity()
+	await _wait(PLAY_SEC)
+	var extra := 0.0
+	while extra < EXTRA_SEC and _fewest_compared() < MIN_SAMPLES:
+		_keep_me_alive()
+		await _wait(0.5)
+		extra += 0.5
+	if extra > 0.0:
+		print("  played %.1f s more for samples: %s" % [extra, _counts()])
+
+
+func _fewest_compared() -> int:
+	var low := 1 << 30
+	for s: StringName in _stages_run:
+		low = mini(low, int(FcNameplateView.render_parity_compared[s]))
+	return low
+
+
 func _counts() -> String:
 	var parts := PackedStringArray()
 	for s: StringName in _stages_run:
@@ -107,13 +139,11 @@ func _run() -> void:
 	# Kept alive: once the bots kill it, the death replay's camera hides every live tag (FcKillPov) for the rest of
 	# the stage, and the third stage compared no tag at all (r_tag 0/0) while r_held and r_anim, which need no camera,
 	# still did.
-	var me_now: Object = _client.get("player")
-	(me_now.get("health") as Object).set("invulnerable", true)
+	_keep_me_alive()
 	# Long enough for the bots to spread out, run and fight.
 	await _wait(2.0)
 
-	FcNameplateView.reset_render_parity()
-	await _wait(PLAY_SEC)
+	await _play_native()
 	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native: every remote player's %s matches the script" % s, _counts())
@@ -127,8 +157,7 @@ func _run() -> void:
 	_check(compared == 0, "cvars off: the script path runs alone", _counts())
 
 	_set_native(true)
-	FcNameplateView.reset_render_parity()
-	await _wait(PLAY_SEC)
+	await _play_native()
 	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native again after the script: every remote player's %s matches" % s, _counts())
