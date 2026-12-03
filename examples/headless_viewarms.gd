@@ -237,7 +237,7 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 			var w := pairs.find(pair)
 			if w < wrists.size() and (wrists[w] as Vector3).is_finite():
 				target = wrists[w]
-			# hand_min_depth keeps a wrist off the eye (0.16 m at the hip, 0.1 aimed), so a grip nearer than that (a sniper aimed) is reached to within the shortfall.
+			# hand_min_depth keeps a wrist off the eye (0.28 m at the hip, 0.1 aimed), so a grip nearer than that (a sniper aimed) is reached to within the shortfall.
 			var depth := -(camera.global_transform.affine_inverse() * target).z
 			var off := maxf(hand.distance_to(target) - maxf(held.hand_min_depth - depth, 0.0), 0.0)
 			if off > worst.reach:

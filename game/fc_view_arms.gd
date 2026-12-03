@@ -38,8 +38,9 @@ static var hand_gun_ratio := 0.9
 static var real_hand_setback := 0.06
 ## Nearest a hand's wrist comes to the eye along the view (metres, gs-player-char 30's GSPlayerViewArms.hand_min_depth): a reload that pulls the launcher to the chest, or a wall that pushes the gun
 ## back, slides the hand out along the gun instead of into the camera's near plane (0.05); at 0 a launcher reload's support fingers came 0.012 m from the eye. 0 is off.
-## At 0.1 a derringer reloaded against a wall (its push tips the breech to the eye) drew the loading hand 0.136 m out, a glove 1.2 views wide (real_match, 2026-12-02).
-static var hand_min_depth := 0.16
+## A derringer reloaded against a wall (its push tips the breech to the eye) drew the loading glove 2.5 views wide at 0.1 and
+## 1.56 at 0.16 (headless_viewarms_swap); a hip grip sits at HANDS_MIN_DISTANCE (0.36) or more, so only such a hand is moved.
+static var hand_min_depth := 0.28
 ## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
 static var aimed_hand_min_depth := 0.1
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
