@@ -9,8 +9,8 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
-## `bot_native_resident` (the contact table kept in gs-sim) and `bot_native_setup` (the batched begin, views and brain plan in
-## gs-sim) each play the same seeded match as the script path: commands, states, views and brain map equal every tick through
+## `bot_native_resident` (the contact table kept in gs-sim), `bot_native_setup` (the batched begin, views and brain plan in
+## gs-sim) and `bot_native_gather` (the contact rows and weapon rows gathered in one gs-sim call) each play the same seeded match as the script path: commands, states, views and brain map equal every tick through
 ## joins, leaves, deaths, respawns and swaps (docs/native-server-tick.md). Without the library only the script lane runs.
 
 const TICK_RATE := 66
@@ -18,8 +18,8 @@ const BOTS := 12
 const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
-const SECTIONS := 2
-const CHECKS := 12
+const SECTIONS := 3
+const CHECKS := 16
 
 var _entered := 0
 var _completed := 0
@@ -41,6 +41,15 @@ func _run() -> void:
 	if def == null:
 		print("absent here: %s; playing the built-in box map" % MAP)
 		def = FcMap.dm_box()
+	var ticks := int(SECONDS * TICK_RATE)
+	await _resident_section(def, native, ticks)
+	var setup_native := await _setup_section(def, native, ticks)
+	await _gather_section(def, setup_native, ticks)
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## Section 1: `bot_native_resident` off, on with `verify`, and on.
+func _resident_section(def: Variant, native: bool, ticks: int) -> void:
 	_entered += 1
 	var was := FcBotContacts.resident
 	FcBotContacts.resident = false
@@ -51,7 +60,6 @@ func _run() -> void:
 	FcBotContacts.verify = false
 	var kept := await _play(def)
 	FcBotContacts.resident = was
-	var ticks := int(SECONDS * TICK_RATE)
 	_check(fresh[0].size() == ticks, "the match was played (%d ticks)" % fresh[0].size())
 	_check(fresh[2] == 0, "with the cvar off no table was resident (%d ticks)" % fresh[2])
 	for run: Array in [verify, kept]:
@@ -71,6 +79,11 @@ func _run() -> void:
 		_check(true, "no library: kept rows are not checked")
 		_check(true, "no library: kept weapon rows are not checked")
 	_completed += 1
+
+
+## Section 2: `bot_native_setup` off and on, batched; whether the library has the setup calls.
+func _setup_section(def: Variant, native: bool, ticks: int) -> bool:
+	var was := FcBotContacts.resident
 	_entered += 1
 	var setup_was := FcBotContacts.setup
 	var setup_native := native and ClassDB.class_has_method(&"GSSimBotContacts", &"setup_views") \
@@ -107,7 +120,49 @@ func _run() -> void:
 	else:
 		_check(true, "no library: the brain step plan is not checked")
 	_completed += 1
-	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+	return setup_native
+
+
+## Section 3: `bot_native_gather` off, on with `verify`, and on, batched with the setup on.
+func _gather_section(def: Variant, setup_native: bool, ticks: int) -> void:
+	var was := FcBotContacts.resident
+	var setup_was := FcBotContacts.setup
+	_entered += 1
+	var gather_was := FcBotContacts.gather
+	var gather_native := setup_native and ClassDB.class_has_method(&"GSSimBotContacts", &"gather")
+	if not gather_native:
+		print("gs-sim has no GSSimBotContacts.gather: only the script gather is exercised")
+	_batched = true
+	FcBotContacts.resident = true
+	FcBotContacts.setup = true
+	FcBotContacts.gather = false
+	var looped := await _play(def)
+	FcBotContacts.gather = true
+	FcBotContacts.verify = true
+	var gathered_verify := await _play(def)
+	FcBotContacts.verify = false
+	var gathered := await _play(def)
+	_batched = false
+	FcBotContacts.gather = gather_was
+	FcBotContacts.setup = setup_was
+	FcBotContacts.resident = was
+	_check(looped[11] == 0, "with bot_native_gather off no tick was gathered in gs-sim (%d)" % looped[11])
+	for k in 2:
+		var run: Array = gathered_verify if k == 0 else gathered
+		var first_gather := -1
+		for i in mini(looped[0].size(), run[0].size()):
+			if looped[0][i] != run[0][i]:
+				first_gather = i
+				break
+		_check(first_gather == -1 and run[0].size() == looped[0].size() and looped[0].size() == ticks,
+			"native gather (%s): every tick's commands, states, views and brain map are the script gather's" % ("verified" if k == 0 else "kept"),
+			"first differing tick %d" % first_gather)
+	if gather_native:
+		_check(gathered[11] > 0 and gathered_verify[5] > 0 and gathered_verify[6] == 0,
+			"gs-sim gathered the rows (%d ticks) and they equal the script's records and weapon rows (%d checked, %d differ)" % [gathered[11], gathered_verify[5], gathered_verify[6]])
+	else:
+		_check(true, "no library: the native gather is not checked")
+	_completed += 1
 
 
 ## Kills [param victim] by [param killer] as a lethal bullet.
@@ -136,7 +191,7 @@ func _state_row(players: Array[FcPlayer], row: PackedFloat64Array) -> void:
 
 
 ## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots
-## set up in gs-sim, parts ticks, bots planned]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
+## set up in gs-sim, parts ticks, bots planned, ticks gathered]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
 ## position, handed view, brain-map entry, settings revision, persona and objective role.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
@@ -159,7 +214,7 @@ func _play(def: Variant) -> Array:
 	game.tick({})
 	await get_tree().process_frame
 	var counts0 := [FcBotContacts.resident_ticks, FcBotContacts.resident_kept, FcBotContacts.resident_wrote,
-		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks, FcBotCoast.planned]
+		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks, FcBotCoast.planned, FcBotContacts.gathered]
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -210,7 +265,7 @@ func _play(def: Variant) -> Array:
 	var out := [digests, "batched play" if _batched else "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
 		FcBotContacts.resident_ticks - counts0[0], FcBotContacts.resident_kept - counts0[1], FcBotContacts.resident_wrote - counts0[2],
 		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5],
-		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7], FcBotCoast.planned - counts0[8]]
+		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7], FcBotCoast.planned - counts0[8], FcBotContacts.gathered - counts0[9]]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

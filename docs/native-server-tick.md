@@ -5,7 +5,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
-| bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
+| bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
 | shots | `sv_native_shots`, `sv_native_unlag` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native`, `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 
@@ -36,6 +36,12 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - The plan is exact because every input of a step is a key: the world's `plan_epoch` (bumped when a brain leaves the map, a new objective is made, or any setup runs in script), the game settings' revision, the team, and a fresh flag when a bot's brain or the settings base changed. A bot whose settings follow another base syncs every tick.
 - It needs a table gs-sim filled this tick; otherwise each bot is set up in script (`FcBots.setup_kept`, `FcBots.setup_rest`), the same as `think_setup`. When `setup_plan` declines (or the library lacks it) every step runs in script and the plan starts over.
 - `headless_sb_begin_parity`'s second section plays the match through `FcBotThreads.think_all` with the cvar off and on and needs the same commands, states, teleport flags, last positions, handed views, brain map, settings revisions, personas and objective roles every tick.
+
+## Bots' contact gather (`bot_native_gather`)
+
+- With the parts table and weapon rows on, one `GSSimBotContacts.gather` call per tick reads every player's head (controller, alive, team, pitch, health) and weapon keys and writes the contact records and the rows whose weapon changed (`FcBotContacts._build_gathered`). The script then fills only the moved weapon rows (`gather_arm_rows`).
+- A negative return (or a library without `gather`) drops the bot back to the script loop in the same tick, for the rest of the match.
+- `headless_sb_begin_parity`'s third section plays the batched match with the cvar off, on with `verify` (records and weapon rows compared every tick) and on, and needs the same digests every tick.
 
 ## Activity column (`sv_native_activity`)
 

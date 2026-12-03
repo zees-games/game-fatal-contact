@@ -87,6 +87,11 @@ func _add_bot_contact_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotContacts.resident = new_value.to_float() >= 0.5)
+	add_cvar("bot_native_gather", "1",
+		"1: with bot_native_resident and bot_native_contact_arms on, gs-sim reads every player's record (head and state columns) and the weapon rows that moved in one call a tick (GSSimBotContacts.gather; the same table and weapons to the bit, headless_sb_begin_parity); 0, or a gs-sim without gather: the script loop gathers them",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotContacts.gather = new_value.to_float() >= 0.5)
 	add_cvar("bot_native_setup", "1",
 		"1: with bot_contact_table on, the thinking bots' views are written, recoil-turned and teleport-tested in one gs-sim call a tick after their brains and objectives are set (GSSimBotContacts.setup_views; the same views and flags to the bit, headless_sb_begin_parity); 0, or a gs-sim without setup_views: each bot in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

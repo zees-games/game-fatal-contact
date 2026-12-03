@@ -44,6 +44,12 @@ static var parts_ticks: int = 0
 static var setup: bool = true
 ## Bots whose views gs-sim set up, for the suites.
 static var setup_bots: int = 0
+## Whether every player's record and the weapon rows that moved are read in gs-sim in one call a tick ([method build], cvar
+## `bot_native_gather`; needs a resident parts build with the arms, and GSSimBotContacts.gather): the same table and weapons to the bit as
+## the script loop's (`headless_sb_begin_parity`). Off: the script loop reads them.
+static var gather: bool = true
+## Ticks gs-sim gathered, for the suites.
+static var gathered: int = 0
 ## The suite's check: every resident tick also fills a fresh table and arms every row from the script, and counts what differs.
 static var verify: bool = false
 static var verified: int = 0
@@ -73,6 +79,19 @@ var _has_resident: bool = false
 ## Whether gs-sim has setup_views.
 var _has_setup: bool = false
 var _has_plan: bool = false
+var _has_gather: bool = false
+## Whether the weapon rows were last kept by gs-sim's gather (its keys, not [member _arm_contacts]).
+var _arm_native: bool = false
+## The gather's players as last handed (rebuilt only when the list changes): the world's instance id (the world holds this
+## object, so not the world itself), the list, a plain copy for gs-sim, the contacts, the players by id and the ids.
+var _g_world: int = 0
+var _g_players: Array[FcPlayer] = []
+var _g_list: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+var _g_contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+var _g_by_player: Dictionary[int, FcPlayer] = {}
+var _g_ids := PackedInt64Array()
+## Whether a player of the last [method _gather_check] had a controller.
+var _g_controlled: bool = false
 ## The tick [member _table] was last taken from gs-sim's columns.
 var _tabled_tick: int = -1
 ## Whether gs-sim has fill_resident_parts.
@@ -143,6 +162,7 @@ func _create_sim() -> void:
 	_has_parts = _sim.has_method(&"fill_resident_parts")
 	_has_setup = _sim.has_method(&"setup_views")
 	_has_plan = _sim.has_method(&"setup_plan")
+	_has_gather = _sim.has_method(&"gather")
 	_head.resize(HEAD)
 	_bare.resize(int(_sim.stride()) - HEAD)
 
@@ -164,12 +184,13 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	var records := PackedFloat64Array()
 	var ids := PackedInt64Array()
 	var head := _head
-	var heads := _heads
 	var controlled := false
 	var arming := arms and _has_arms and bool(world.get(&"_styled"))
+	if parts and arming and gather and _has_gather and _build_gathered(world, native, players, tick, eye, aim, teams, rows):
+		return true
 	var row := 0
 	if parts:
-		heads.resize(players.size() * HEAD)
+		_heads.resize(players.size() * HEAD)
 		_states.resize(players.size())
 	for p: FcPlayer in players:
 		var c: GSBotContact = by_id.get(p.player_id)
@@ -231,6 +252,97 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	return true
 
 
+## [method build] in one gs-sim call: the records and the weapon rows that moved read by GSSimBotContacts.gather, then the arms, table
+## and rows as the script loop's. False, with nothing left behind, when gs-sim refused them (the script loop then builds this tick).
+func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], tick: int, eye: float, aim: float, teams: bool, rows: bool) -> bool:
+	var contacts: Array = world._contacts  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+	var by_player: Dictionary[int, FcPlayer] = world._players
+	if world.get_instance_id() != _g_world or players != _g_players:
+		_gather_players(world, players)
+	contacts.assign(_g_contacts)
+	by_player.assign(_g_by_player)
+	var keep := resident and _arms_fresh and _arm_native
+	var launch := _launch_enabled(world)
+	var wrote: int = native.call(&"gather", _g_list, contacts, teams, eye, aim, launch, true, keep)  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
+	if wrote < 0:
+		push_error("bot contacts: gs-sim's gather refused these players; the script loop gathers them from now on")
+		_has_gather = false
+		_arm_native = false
+		_g_world = 0
+		contacts.clear()
+		by_player.clear()
+		return false
+	parts_ticks += 1
+	gathered += 1
+	var records := PackedFloat64Array()
+	if verify:
+		records = _gather_check(native, players, teams)
+	_resident_filled(native, wrote, records, eye, aim, launch and _g_controlled, contacts.size())
+	_fresh = false
+	built += 1
+	_arms_fresh = _arm_gathered(world, native, players, contacts, tick)
+	_take_table(world, native, tick, contacts, _g_ids)
+	if rows:
+		_build_rows(world, native, contacts, _g_ids, true)
+	return true
+
+
+## The gather's players for [param players] (see [member _g_players]), each with its contact (last tick's object, or a new one).
+func _gather_players(world: Object, players: Array[FcPlayer]) -> void:
+	var by_id: Dictionary[int, GSBotContact] = world._by_id
+	_g_world = world.get_instance_id()
+	_g_players.assign(players)
+	_g_list.assign(players)
+	_g_contacts.clear()
+	_g_by_player.clear()
+	# A new array, not cleared in place: the world's table holds the last one by reference and rebuilds its id index only when
+	# the ids it is handed are not that same array.
+	_g_ids = PackedInt64Array()  # perf-lint: allow alloc only when the roster changes
+	for p: FcPlayer in players:
+		var c: GSBotContact = by_id.get(p.player_id)
+		if c == null:
+			c = GSBotContact.new()
+			c.id = p.player_id
+			by_id[c.id] = c
+		_g_contacts.append(c)
+		_g_by_player[c.id] = p
+		_g_ids.append(c.id)
+
+
+## [member verify] on a gathered build: the records the script loop packs for [param players], against gs-sim's (each differing tick counts
+## once in [member mismatches]). The script's records, for the table check.
+func _gather_check(native: Object, players: Array[FcPlayer], teams: bool) -> PackedFloat64Array:
+	var records := PackedFloat64Array()  # perf-lint: allow alloc the suite's check only
+	var head := _head
+	_g_controlled = false
+	for p: FcPlayer in players:
+		var health := p.health
+		var controller := p.controller
+		head[0] = (CONTROLLER if controller != null else 0) | (ALIVE if p.is_alive() else 0) | (HEALTH if health != null else 0)
+		head[1] = p.team if teams else 0
+		if health != null:
+			head[3] = health.health
+			head[4] = health.max_health
+		if controller != null:
+			var state := controller.state
+			head[2] = state.pitch
+			records.append_array(head)
+			records.append_array(state.columns())
+			_g_controlled = true
+		else:
+			var at := p.global_position
+			_bare[0] = at.x
+			_bare[1] = at.y
+			_bare[2] = at.z
+			records.append_array(head)
+			records.append_array(_bare)
+	verified += 1
+	var theirs: PackedFloat64Array = native.call(&"gather_records")  # perf-lint: allow dynamic_call the suite's check only
+	if var_to_bytes(theirs) != var_to_bytes(records):
+		mismatches += 1
+	return records
+
+
 ## [member _head] copied into the roster's head rows at [param row].
 func _build_head(row: int) -> void:
 	var at_head := row * HEAD
@@ -282,18 +394,55 @@ static func _launch_enabled(world: Object) -> bool:
 func _arm(world: Object, native: Object, players: Array[FcPlayer], contacts: Array, tick: int) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 	var t_c := FcFrameProbe.lap_start()
 	var n := players.size()
-	var keep := resident and _arms_fresh and _arm_contacts.size() == n
+	var keep := resident and _arms_fresh and not _arm_native and _arm_contacts.size() == n
+	_arm_native = false
 	arm_rows_kept += _arm_rows(world, native, players, contacts, tick, keep)
 	if keep and verify:
 		_verify_arms(world, native, players, contacts, tick)
-	t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
+	FcFrameProbe.lap(&"brc_loadout", t_c)
+	return _arm_write(world, native, players, contacts)
+
+
+## [method _arm] after gs-sim's gather: only the rows whose contact, arsenal, revision or slot in hand moved
+## (GSSimBotContacts.gather_arm_rows) are read again, the rest keep what they hold. Whether gs-sim wrote them.
+func _arm_gathered(world: Object, native: Object, players: Array[FcPlayer], contacts: Array, tick: int) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+	var n := players.size()
+	var keep := resident and _arms_fresh and _arm_native and _arm_classes.size() == n
+	_arm_classes.resize(n)
+	_arm_rounds.resize(n * 2)
+	var moved: PackedInt32Array = native.call(&"gather_arm_rows")  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
+	if keep:
+		for i: int in moved:
+			_arm_gather_row(world, native, players[i], contacts[i], i, tick)
+		arm_rows_kept += n - moved.size()
+		if verify:
+			_verify_arms(world, native, players, contacts, tick)
+	else:
+		for i in n:
+			_arm_gather_row(world, native, players[i], contacts[i], i, tick)
+	_arm_native = true
+	_arm_contacts.clear()
+	return _arm_write(world, native, players, contacts)
+
+
+## [method _arm_row] for a row gs-sim's gather found moved.
+func _arm_gather_row(world: Object, native: Object, p: FcPlayer, c: GSBotContact, i: int, tick: int) -> void:
+	var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
+	_arm_row(world, native, p, c, slot, i, tick)
+
+
+## gs-sim's fill_arms of [member _arm_classes] and [member _arm_rounds] into [param contacts]; when it declines, the world's
+## [code]_weapon_of[/code] writes them, from now on. Whether gs-sim wrote them.
+func _arm_write(world: Object, native: Object, players: Array[FcPlayer], contacts: Array) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+	var t_c := FcFrameProbe.lap_start()
 	var wrote: bool = native.fill_arms(contacts, _arm_classes, _arm_rounds, delta and _arms_fresh)
 	if wrote:
 		armed += 1
 	else:
 		push_error("bot contacts: gs-sim's fill_arms declined these weapons; the script writes them from now on")
 		_has_arms = false
-		for i in n:
+		_arm_native = false
+		for i in players.size():
 			world._weapon_of(contacts[i], players[i])
 	FcFrameProbe.lap(&"brc_weapon", t_c)
 	if not wrote:
@@ -331,21 +480,26 @@ func _arm_rows(world: Object, native: Object, players: Array[FcPlayer], contacts
 		_arm_arsenals[i] = arsenal
 		_arm_revs[i] = rev
 		_arm_slots[i] = slot
-		c.loadout = world._loadout_of(p, tick)
-		if slot == null or slot.def == null:
-			_arm_classes[i] = -1
-			_arm_rounds[i * 2] = 0
-			_arm_rounds[i * 2 + 1] = 0
-			continue
-		var def := slot.def
-		var k: int = _class_ids.get(def, -1)
-		if k < 0:
-			k = native.intern_class(world._class_of(def))
-			_class_ids[def] = k
-		_arm_classes[i] = k
-		_arm_rounds[i * 2] = slot.magazine
-		_arm_rounds[i * 2 + 1] = def.magazine
+		_arm_row(world, native, p, c, slot, i, tick)
 	return kept
+
+
+## Row [param i]: [param c]'s loadout from [param p], and the class and rounds of [param slot], the weapon in its hand.
+func _arm_row(world: Object, native: Object, p: FcPlayer, c: GSBotContact, slot: GSWeaponSlot, i: int, tick: int) -> void:
+	c.loadout = world._loadout_of(p, tick)
+	if slot == null or slot.def == null:
+		_arm_classes[i] = -1
+		_arm_rounds[i * 2] = 0
+		_arm_rounds[i * 2 + 1] = 0
+		return
+	var def := slot.def
+	var k: int = _class_ids.get(def, -1)
+	if k < 0:
+		k = native.intern_class(world._class_of(def))
+		_class_ids[def] = k
+	_arm_classes[i] = k
+	_arm_rounds[i * 2] = slot.magazine
+	_arm_rounds[i * 2 + 1] = def.magazine
 
 
 ## gs-sim's build of [param records]: the resident table, a fresh table, or [param contacts] written (changed ones only with
