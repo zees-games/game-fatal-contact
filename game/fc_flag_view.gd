@@ -157,8 +157,12 @@ func _mark(team: int, icon: Sprite3D, dist: Label3D) -> void:
 	var through := see_through()
 	icon.visible = on
 	dist.visible = on
-	icon.no_depth_test = through
-	dist.no_depth_test = through
+	# The draw-flag setters rebuild the sprite/label mesh (a deferred update) even when the value
+	# is the same, which cost about 150 us a frame in the message-queue flush; write only on change.
+	if icon.no_depth_test != through:
+		icon.no_depth_test = through
+	if dist.no_depth_test != through:
+		dist.no_depth_test = through
 	if not on:
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null

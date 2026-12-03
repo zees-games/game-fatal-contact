@@ -482,7 +482,9 @@ func _restore_hud_if_orphaned() -> void:
 func _killcam_frame() -> void:
 	if killcam == null or game == null:
 		return
-	killcam.hide_while_playing = [hud, view_model]
+	var hide: Array = killcam.hide_while_playing
+	if hide.size() != 2 or hide[0] != hud or hide[1] != view_model:  # a new array only when the pieces change
+		killcam.hide_while_playing = [hud, view_model]
 	killcam.world_mask = _level_mask()
 	var t_cam := Time.get_ticks_usec()
 	# Recording is capped at cl_killcam_hz (cl_killcam_crowd_hz in a crowd); a replay playing is stepped every frame. A kill view

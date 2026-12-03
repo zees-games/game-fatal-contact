@@ -11,6 +11,11 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 ## from it (the deferred calls queued during the process phase: skeleton and other dirty-flag updates), then `arena.pf_tail_timers`
 ## to a zero SceneTreeTimer's timeout (queue_free deletions and timers). The rest of pf_tail is tweens, transform notifications and
 ## the engine's servers before the draw.
+## `--pf_msgq 1` (with `--pf_split`) splits `arena.pf_tail_msgq` by who queued each deferred call: every marker also queues a
+## call when it runs, and the queue runs in the order it was filled, so the deferred calls the nodes after a marker queued
+## (a Skeleton3D's pose update, a `call_deferred`, a `set_deferred`) run between its call and the next one's. Each lands in
+## `arena.mq.<parent kind>/<kind>`, the marker's own name with `mq` for `pn`; `arena.mq.head` is the time before the first
+## marker's call. Every marker's call costs about a microsecond, so read a row by its excess over the many empty ones.
 
 ## This node's process_priority; its last child runs at the negative of it.
 const EDGE := -1000000
@@ -25,6 +30,8 @@ const PF_TAIL_TIMERS := &"arena.pf_tail_timers"
 var split_depth := 0
 ## Most markers to put in; 0 is no cap. From `--pf_split_max M`.
 var split_max := 0
+## Splits pf_tail_msgq by the marker that queued each deferred call. From `--pf_msgq 1`.
+var msgq_split := false
 
 var _frame_usec := 0
 var _split_done := false
@@ -35,7 +42,12 @@ var _last_usec := 0
 var _msgq_usec := 0
 var _on_msgq := Callable()
 var _on_timers := Callable()
+var _mq_name := &""
+var _mq_usec := 0
 var _added := {}
+
+## The probe with `--pf_msgq 1` on, for [method mq_here]; null otherwise.
+static var _mq_probe: Node = null
 
 
 func _init() -> void:
@@ -57,6 +69,9 @@ func _ready() -> void:
 	var max_text := FcFrameProbe.launch_value("pf_split_max")
 	if max_text.is_valid_int():
 		split_max = maxi(max_text.to_int(), 0)
+	msgq_split = split_depth > 0 and FcFrameProbe.launch_value("pf_msgq") == "1"
+	if msgq_split:
+		_mq_probe = self
 	_on_msgq = _tail_msgq
 	_on_timers = _tail_timers
 
@@ -84,6 +99,8 @@ func _process(_delta: float) -> void:
 	if _frame_usec > 0:
 		GSFrameCost.span(PF_HEAD, _frame_usec, now - _frame_usec)
 	_first_usec = now
+	if msgq_split:
+		call_deferred(&"mq_mark", &"arena.mq.head")
 	if split_depth > 0 and not _split_done:
 		_split_done = true
 		_put_markers.call_deferred()
@@ -108,8 +125,33 @@ func _tail_msgq() -> void:
 	if _last_usec <= 0:
 		return
 	var now := Time.get_ticks_usec()
+	_close_mq(now)
 	GSFrameCost.span(PF_TAIL_MSGQ, _last_usec, now - _last_usec)
 	_msgq_usec = now
+
+
+## From a marker's deferred call (`--pf_msgq 1`): closes the open queue span and opens [param span_name].
+func mq_mark(span_name: StringName) -> void:
+	if _last_usec <= 0:
+		_mq_usec = 0
+		return
+	var now := Time.get_ticks_usec()
+	_close_mq(now)
+	_mq_name = span_name
+	_mq_usec = now
+
+
+## Bills the deferred calls queued from here on, until the next mark, to [param span_name]
+## (`--pf_msgq 1` only; one null check otherwise). For splitting one `_process` by step.
+static func mq_here(span_name: StringName) -> void:
+	if _mq_probe != null:
+		_mq_probe.call_deferred(&"mq_mark", span_name)
+
+
+func _close_mq(now: int) -> void:
+	if _mq_usec > 0:
+		GSFrameCost.span(_mq_name, _mq_usec, now - _mq_usec)
+	_mq_usec = 0
 
 
 func _tail_timers() -> void:
@@ -217,6 +259,8 @@ func _mark_under(parent: Node, depth: int, count: Array) -> void:
 		var mark := _Mark.new()
 		mark.first = self
 		mark.span_name = StringName("arena.pn.%s/%s" % [_kind(parent), _kind(child)])
+		if msgq_split:
+			mark.mq_name = StringName("arena.mq.%s/%s" % [_kind(parent), _kind(child)])
 		parent.add_child(mark)
 		parent.move_child(mark, child.get_index())
 		count[0] += 1
@@ -244,6 +288,7 @@ func _on_pre_draw() -> void:
 class _Mark extends Node:
 	var first: Node = null
 	var span_name := &""
+	var mq_name := &""
 
 	func _init() -> void:
 		name = "PfMark"
@@ -251,6 +296,8 @@ class _Mark extends Node:
 
 	func _process(_delta: float) -> void:
 		first.call(&"split_mark", span_name)
+		if not mq_name.is_empty() and GSFrameCost.trace:
+			first.call_deferred(&"mq_mark", mq_name)
 
 
 class _Last extends Node:

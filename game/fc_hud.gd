@@ -5,6 +5,7 @@ const FcFlagView := preload("fc_flag_view.gd")
 const FcHudAppPoints := preload("fc_hud_app_points.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 const FcMode := preload("fc_mode.gd")
+const Spans := preload("fc_process_spans.gd")
 
 ## Builds every widget for [param p_game] (null: a render tool or a suite building the HUD alone).
 func build(p_game: FcGame) -> void:
@@ -147,14 +148,21 @@ func _process(delta: float) -> void:
 
 
 func _present(delta: float) -> void:
+	Spans.mq_here(&"arena.mq.hud.match_view")
 	match_view()
+	Spans.mq_here(&"arena.mq.hud.blind")
 	present_blind(delta)
+	Spans.mq_here(&"arena.mq.hud.body")
 	present_body()
 
+	Spans.mq_here(&"arena.mq.hud.feed")
 	if feed != null:
 		feed.advance(delta)
+	Spans.mq_here(&"arena.mq.hud.gear")
 	present_gear()
+	Spans.mq_here(&"arena.mq.hud.make_room")
 	make_room()
+	Spans.mq_here(&"arena.mq.hud.end")
 
 
 ## Everything the strip, the portrait row and the text lines show, off the frame path ([constant SLOW_PERIOD]).
