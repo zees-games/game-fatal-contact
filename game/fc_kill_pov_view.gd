@@ -1,10 +1,9 @@
-extends CanvasLayer
+extends "fc_kill_pov_arms.gd"
 
 ## The killer's own screen over a replay camera: their viewmodel, crosshair and ammo, from the recorded aux.
 
 const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcViewArms := preload("fc_view_arms.gd")
 const FcKillPovRecoil := preload("fc_kill_pov_recoil.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
@@ -27,9 +26,6 @@ var arms: GSPlayerViewArms = null
 var _grip: GSViewGrip = null
 ## Returns [key, look] of the killer now playing; unset draws a stock person.
 var killer_look_fn: Callable = Callable()
-## The game whose `fp_arms` rule may put one arm set on everybody (see FcViewArms.arm_set_look).
-var rules: Object = null
-var _arm_set: Array = []
 var _boxes: Dictionary = {}
 ## Whose look [member arms] was built with; it parks under that key, so a kill by the same person reuses the rig.
 var _arms_key := ""
@@ -37,15 +33,9 @@ var crosshair: GSCrosshair = null
 var label: Label = null
 
 var _camera: Camera3D = null
-## Most view models kept parked between kills (each holds one weapon, built).
-const RIGS := 4
 ## View models parked under this layer, hidden and stopped: built in advance and kept after a kill with the
 ## weapon they drew, so a kill starts by moving nodes, not by making them (KillerHands and its weapon cost 100-430 ms).
 var _rigs: Array[AwViewModel] = []
-## Arm rigs parked outside the tree as [key, rig], oldest first, each built with one killer's look ("" a stock
-## spare): a kill by anyone parked moves nodes and builds nothing (an arms build was 25-33 ms of a web frame, at the
-## kill and again for the old stock spare 0.5 s on). Past [constant RIGS] the oldest goes.
-var _parked_arms: Array = []
 ## The flash pool, crosshair and ammo line of the last kill, parked for the next.
 var _spare_fx: AwShotFx = null
 var _spare_crosshair: GSCrosshair = null
@@ -155,10 +145,6 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	FcFrameProbe.add(&"killview_start", began)
 
 
-static func _live(node: Variant) -> bool:
-	return node != null and is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
-
-
 ## A parked view model already holding [param weapon]; else one holding nothing; else the oldest; else a new one.
 func _take_rig(weapon: StringName) -> AwViewModel:
 	var pick := -1
@@ -243,19 +229,6 @@ func _exit_tree() -> void:
 		if rig != null and is_instance_valid(rig) and not (rig as Node).is_inside_tree():
 			(rig as Node).free()
 	_parked_arms.clear()
-
-
-## An arm rig built with [param look], drawn as the server's arm set while one is on; [method _mount_arms] puts it under the replay camera.
-func _new_arms(look: GSHumanoidLook) -> GSPlayerViewArms:
-	var rig := GSPlayerViewArms.new()
-	if rig.has_method(&"set_look_override"):
-		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
-	FcViewArms.tune(rig)
-	FcViewArms.dress_for(rig, look)
-	add_child(rig)
-	rig.build(look, 1.8)
-	remove_child(rig)
-	return rig
 
 
 ## The killer's [key, look]: their avatar's person, or a stock one when nobody is known.
@@ -583,6 +556,8 @@ func _mount_arms(cam: Camera3D) -> void:
 func warm_killers() -> bool:
 	if not is_inside_tree() or _live(arms) or rules == null or not rules.has_method(&"players"):
 		return true
+	if _building_arms != null:
+		return _step_arms()
 	if _rigs.is_empty() or not _live(_rigs[0]) or not _shares_arms(_rigs[0]):
 		return false
 	_prune_arms()
@@ -599,55 +574,9 @@ func warm_killers() -> bool:
 		var key: String = who[0]
 		if parked_keys.has(key):
 			continue
-		_park_arms(key, _new_arms(who[1]))
+		_begin_arms(key, who[1])
 		return false
 	return true
-
-
-## The parked arm rig a kill by [param key] takes: one built with that look; else the stock spare; else, the pool
-## full, the oldest (rebuilt); else -1 (a new rig, so the parked looks stay for their killers).
-func _arms_pick(key: String) -> int:
-	_prune_arms()
-	var stock := -1
-	for i in _parked_arms.size():
-		if _parked_arms[i][0] == key:
-			return i
-		if _parked_arms[i][0] == "" and stock < 0:
-			stock = i
-	if stock >= 0:
-		return stock
-	return 0 if _parked_arms.size() >= RIGS else -1
-
-
-## Drops parked arm rigs that are gone.
-func _prune_arms() -> void:
-	for i in range(_parked_arms.size() - 1, -1, -1):
-		if not _live(_parked_arms[i][1]):
-			_parked_arms.remove_at(i)
-
-
-## Parks [param rig], built with [param key]'s look, as the newest; another parked under that key, and past
-## [constant RIGS] the oldest, go.
-func _park_arms(key: String, rig: GSPlayerViewArms) -> void:
-	_prune_arms()
-	for i in range(_parked_arms.size() - 1, -1, -1):
-		if _parked_arms[i][0] == key and _parked_arms[i][1] != rig:
-			(_parked_arms[i][1] as Node).free()
-			_parked_arms.remove_at(i)
-	_parked_arms.append([key, rig])
-	while _parked_arms.size() > RIGS:
-		var old: Node = _parked_arms.pop_front()[1]
-		if _live(old):
-			old.free()
-
-
-## The killers whose arm rigs wait parked, oldest first ("" is the stock spare; tests, the load timeline).
-func parked_arms() -> Array:
-	_prune_arms()
-	var out: Array = []
-	for entry: Array in _parked_arms:
-		out.append(entry[0])
-	return out
 
 
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:

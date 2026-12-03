@@ -6,7 +6,7 @@ const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 
-const EXPECTED_CHECKS := 76
+const EXPECTED_CHECKS := 77
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -547,8 +547,13 @@ func _check_killer_arms_warm(view: KillPovView) -> void:
 		game.people.append(person)
 	view.rules = game
 	view._exit_tree()  # the pool is full of earlier killers; empty it so the warm-up has room
+	var turns := 0
 	while not view.warm_killers():
-		pass
+		turns += 1
+	var staged := GSPlayerViewArms.new()
+	var steps := staged.has_method(&"build_step")
+	staged.free()
+	_check(not view.arms_building() and turns >= (6 if steps else 2), "each rig builds in stages across warm turns when gs-player-char can", str(turns))
 	var keys: Array = view.parked_arms()
 	_check(keys.has(KillPovView.look_for(game, 31)[0]) and keys.has(KillPovView.look_for(game, 32)[0]), "warming builds an arm rig for each player's look", str(keys))
 	var before := keys.duplicate()
