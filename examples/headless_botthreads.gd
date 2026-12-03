@@ -22,7 +22,7 @@ const SECONDS := 20.0
 const THREADS := [0, 0, 1, 4, 8]
 
 const SECTIONS := 8
-const CHECKS := 53
+const CHECKS := 55
 
 ## `bot_native_refresh`'s parity: seeded matches of this many bots, this long, on these maps, script against gs-sim.
 const REFRESH_BOTS := 31
@@ -170,13 +170,13 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	var batched := FcBotCoast.batched - before
 	var gated := FcBotCoast.gated - gated_before
 	var split_gated := FcBotCoast.split_gated - split_before
-	FcBotCoast.split = false
-	var unsplit := await _play(4)
-	FcBotCoast.split = true
 	FcBotCoast.enabled = false
 	var coasted := await _play(4)
 	FcBotCoast.enabled = true
 	var batched_after := FcBotCoast.batched
+	FcBotCoast.split = false
+	var unsplit := await _play(4)
+	FcBotCoast.split = true
 	FcBotCoast.columns = false
 	var one_by_one := await _play(4)
 	FcBotCoast.columns = true
