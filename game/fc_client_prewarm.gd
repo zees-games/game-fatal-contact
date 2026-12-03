@@ -640,6 +640,9 @@ func _warm_kill_meshes(until_msec: int) -> bool:
 		FcLoadTimeline.mark("prewarm: kill view held %d weapons, own work %d ms" % [arts.size(), int(_warm.kill_usec) / 1000])
 	return true
 
+## Slice of a frame the parked-again refill takes once the cover is up (see [method _repool_drops]).
+const REPOOL_PLAY_SLICE_MSEC := 3
+
 ## Parks the drop bodies again after the game was rebuilt (a map or mode change frees the drop layer and its
 ## parked bodies with it, and the warm-up above runs once): under the new map's cover, a slice a frame.
 func _repool_drops() -> void:
@@ -650,12 +653,15 @@ func _repool_drops() -> void:
 	if not FcWeaponDropWiring.needs_pool(game) and not fx_short:
 		return
 	_repool_next = 0
-	gate.hold(&"pools", "Preparing weapons")
+	# No hold: the first prewarm already showed "Preparing weapons" once. The refill runs in slices beside the map hold under the cover
+	# and, if that lifts first, in 3 ms slices in play; a drop made before it ends is built on demand, as before the pool existed.
 	get_tree().process_frame.connect(_repool_tick)
 
 func _repool_tick() -> void:
 	var ids := FcWeaponDropWiring.prewarm_ids()
 	var slice := int(gate.call(&"slice_msec", 8)) if gate != null and gate.has_method(&"slice_msec") else 8
+	if gate != null and gate.is_open():
+		slice = REPOOL_PLAY_SLICE_MSEC
 	if FcWeaponDropWiring.needs_pool(game):
 		_repool_next = FcWeaponDropWiring.prewarm_step(game, ids, _repool_next, Time.get_ticks_msec() + slice)
 		if _repool_next < ids.size():
@@ -665,8 +671,6 @@ func _repool_tick() -> void:
 	_repool_next = -1
 	get_tree().process_frame.disconnect(_repool_tick)
 	FcLoadTimeline.mark("drop bodies parked again for the new map")
-	if gate != null:
-		gate.release(&"pools")
 
 func _prewarm_end() -> void:
 	if get_tree().process_frame.is_connected(_prewarm_tick):
