@@ -17,6 +17,8 @@ const FcMapControlPoints := preload("../maps/fc_map_control_points.gd")
 
 const TICK_RATE := 64
 const MAP := &"cp-orange-x3"
+## The radius cp-orange-x3's manifest gives its points (the source trigger's), not the 160-unit default.
+const CP_ORANGE_RADIUS_UNITS := 192.0
 const BOTS := 6
 const BOT_SECONDS := 240.0
 const SECTIONS := 3
@@ -177,7 +179,7 @@ func _test_bots() -> void:
 	for p in points:
 		owners.append(str(p["owner"]))
 	_check(owners == ["red", "", "", "", "blue"], "red holds point 1, blue point 5, the rest neutral", str(owners))
-	_check(points.size() > 0 and absf(float(points[0]["radius"]) - FcMapControlPoints.CONTROL_POINT_RADIUS_UNITS * FcBspMap.METRES_PER_UNIT) < 0.05, "the default radius is 160 units",
+	_check(points.size() > 0 and absf(float(points[0]["radius"]) - CP_ORANGE_RADIUS_UNITS * FcBspMap.METRES_PER_UNIT) < 0.05, "the manifest radius is 192 units",
 		"%.2f" % float(points[0]["radius"]) if points.size() > 0 else "")
 	var game := _new_game(map)
 	if game == null:
