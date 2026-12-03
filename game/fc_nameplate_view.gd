@@ -266,14 +266,6 @@ func _queue_health_tag(at: Vector3, camera_now: Camera3D) -> void:
 	_q_tag_bodies[i] = self
 	_q_tag_at[i] = at
 	_q_tag_scales[i] = _tag_draw_scale
-	if render_parity:
-		var eye := _q_tag_eye
-		var code := 1
-		if _tag_placed and eye == _tag_eye and at == _tag_xf.origin and _health_tag.global_transform == _tag_xf:
-			code = 0
-		elif (eye - at).is_zero_approx():
-			code = 2
-		_q_tag_expect[i] = code
 
 ## Places every queued tag in one gs-sim call. With parity on, compares each to the script's answer and keeps the script's
 ## own record of the tag ([member _tag_xf]) as [method _place_health_tag] would have. A wrong-sized answer (an error the
@@ -289,6 +281,18 @@ static func _place_queued_tags() -> void:
 		_q_tag_at.resize(n)
 		_q_tag_scales.resize(n)
 		_q_tag_expect.resize(n)
+	# The script's answers, worked out here rather than at the queue: GSHealthTag.update, which runs between the queue and
+	# this call, sets the tag's scale, which rewrites its transform; the native stage sees that write, and so does this.
+	if render_parity:
+		for i in n:
+			var body = _q_tag_bodies[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+			var at := _q_tag_at[i]
+			var code := 1
+			if body._tag_placed and _q_tag_eye == body._tag_eye and at == body._tag_xf.origin and _q_tags[i].global_transform == body._tag_xf:
+				code = 0
+			elif (_q_tag_eye - at).is_zero_approx():
+				code = 2
+			_q_tag_expect[i] = code
 	var codes: PackedInt32Array = _render.place_tags(_q_tags, _q_tag_at, _q_tag_scales, _q_tag_eye, _q_tag_basis)
 	if codes.size() != n:
 		for i in n:
