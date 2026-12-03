@@ -21,7 +21,9 @@ const LIMITS := {"detach_m": 0.06, "intersect_m": 0.03, "near_cut_m": 0.005, "po
 ## Per-frame steps (a velocity) shrink at a higher fps; a frame count (a duration) grows. A kick is one impulse at any fps.
 const PER_STEP: PackedStringArray = ["pop_m", "pop_deg"]
 const PER_COUNT: PackedStringArray = ["wrong_hand_frames", "hidden_frames"]
-const AVATAR_ANIMS := {"avatar_walk": [&"gs_fps_forward"], "avatar_strafe": [&"gs_fps_left"],
+## The keys each avatar clip holds. FC's plain forward is its run (5.74 m/s, the run clip), so the walk clip holds Walk too:
+## without it the clip named a walk showed a run, and the judge read the gait as a sprint on a walk (SWAT judge).
+const AVATAR_ANIMS := {"avatar_walk": [&"gs_fps_forward", &"gs_fps_walk"], "avatar_strafe": [&"gs_fps_left"],
 	"avatar_run": [&"gs_fps_forward", &"gs_fps_sprint"], "avatar_crouch": [&"gs_fps_crouch"],
 	"avatar_crouch_walk": [&"gs_fps_forward", &"gs_fps_crouch"], "avatar_jump": [&"gs_fps_jump"]}
 ## Hand pose kinds with no barrel: a knife, fists or a grenade has no muzzle to judge in its fire clip.
@@ -429,19 +431,30 @@ func _wear_fits(me, id: StringName) -> void:
 	print("ANIMREVIEW fitted %s: %s" % [id, ",".join(on)])
 
 
-## A locomotion clip: the keys held from 0.2 s to 1.6 s of a 2.4 s clip (jump: one press), the yaw turned back each time so
-## every run walks the same way. The player is put back where it stood afterwards.
+## A locomotion clip: the keys held through the whole 2.4 s clip, from a 0.3 s run-up before its first frame, so every frame
+## is the gait (a clip that stood for its first 0.2 s and last 0.8 s showed a third of a walk: SWAT judge); a jump is one press.
+## The player is first turned to the clearest way out ([method _clear_yaw]): walking at the lab's spawn yaw it met a wall of
+## the hidden map after about 4 m, and the rest of the clip was a gun pulled back off that wall. Put back afterwards.
 func _avatar_clip(a: String, me, id: StringName, def: GSWeaponDef, wdir: String) -> Dictionary:
 	var res := {"status": "ok"}
 	await _ensure_in_hand(me, id, def)
 	var start: Vector3 = me.controller.state.position
+	var sampler: Object = client.get("_sampler")
+	var yaw_was := float(sampler.get(&"yaw")) if sampler != null else 0.0
+	var pitch_was := float(sampler.get(&"pitch")) if sampler != null else 0.0
 	var keys: Array = AVATAR_ANIMS[a]
 	var tap := a == "avatar_jump"
+	if sampler != null and not tap:
+		sampler.call(&"look_at_angles", _clear_yaw(me, start, yaw_was), pitch_was)
+		await _wait(0.1)
+		for k: StringName in keys:
+			Input.action_press(k)
+		await _wait(0.3)
 	await _clip(wdir, "fp_" + a, _f(72), func(i: int) -> void:
-		if i == _f(6):
+		if tap and i == _f(6):
 			for k: StringName in keys:
 				Input.action_press(k)
-		elif i == (_f(9) if tap else _f(48)):
+		elif tap and i == _f(9):
 			for k: StringName in keys:
 				Input.action_release(k), res)
 	for k: StringName in keys:
@@ -450,8 +463,36 @@ func _avatar_clip(a: String, me, id: StringName, def: GSWeaponDef, wdir: String)
 	if a != "avatar_crouch" and a != "avatar_jump" and float(res["moved_m"]) < 0.5:
 		res = {"status": "missing", "why": "the movement keys moved the player %.2f m" % float(res["moved_m"])}
 	me.controller.state.position = start
+	if sampler != null:
+		sampler.call(&"look_at_angles", yaw_was, pitch_was)
 	await _wait(0.6)
 	return res
+
+
+## The yaw (degrees, of 16 around [param yaw]) with the longest clear run from [param at]: the hidden map's colliders, cast
+## at the hip and the chest, and the lab room's own backdrop walls (14 m either side of the spawn along z), out to 20 m.
+func _clear_yaw(me, at: Vector3, yaw: float) -> float:
+	var space: PhysicsDirectSpaceState3D = (me as Node3D).get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.new()
+	if me is CollisionObject3D:
+		query.exclude = [(me as CollisionObject3D).get_rid()]
+	var best := yaw
+	var best_room := -1.0
+	for step in 16:
+		var y := wrapf(yaw + step * 22.5, -180.0, 180.0)
+		var dir := Vector3(-sin(deg_to_rad(y)), 0.0, -cos(deg_to_rad(y)))
+		var room := 20.0 if absf(dir.z) < 0.01 else minf(20.0, 13.0 / absf(dir.z))
+		for h: float in [0.5, 1.2]:
+			query.from = at + Vector3(0.0, h, 0.0)
+			query.to = query.from + dir * room
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				room = minf(room, (hit["position"] as Vector3).distance_to(query.from))
+		if room > best_room + 0.5:
+			best_room = room
+			best = y
+	print("ANIMREVIEW clear way: yaw %.1f, %.1f m" % [best, best_room])
+	return best
 
 
 ## The sprint clip run for real: forward and sprint held from 0.13 s to 1.33 s of a 1.6 s clip. The lab's own sprint clip

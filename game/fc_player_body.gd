@@ -6,6 +6,12 @@ const FcScopePrefs := preload("fc_scope_prefs.gd")
 const FcScopeBody := preload("fc_scope_body.gd")
 ## How far above its origin a drawn body looks for the floor to stand on, metres ([member GSHumanoidFigure.floor_reach]).
 const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it stands under is in reach
+## The fastest this game's figures play the run clip (m/s on a 1.8 m body, see [member GSHumanoidFigure.run_clip_max_speed]).
+## FC's figure is built at the hull's 1.37 m stand height, which scales the cap down to 6.1 m/s: above the plain run (5.74),
+## under the sprint (7.2).
+const RUN_CLIP_MAX_SPEED := 8.0
+## The gs-player-char level with per-game carry styles (GSHumanoidCarryPose.class_styles) and the run clip cap.
+const CARRY_STYLES_LEVEL := 68
 
 ## Breaks this player's body apart on a death: [param rules] decides how much. Client
 ## side, drawing only. [param direction] is the way the killing hit travelled; the seed
@@ -332,6 +338,9 @@ func _wear(avatar: GSAvatar) -> bool:
 	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
 	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
 	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id), height)
+	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
+	if styled:
+		figure.carry.set(&"class_styles", _carry_styles())  # perf-lint: allow dynamic_call once per body built
 	# own_body_back already trails the body as the view tips down; the figure own trail would double it.
 	figure.own_look_down_back = 0.0
 	# A drawn origin can sit about 0.5 m under the tread it stands on (a slow browser frame between two
@@ -345,6 +354,9 @@ func _wear(avatar: GSAvatar) -> bool:
 		figure.set_run_speeds(mid, mid - 0.8)
 		# This game's full run is a sprint: the run clip raced past 4x and popped a foot at full speed.
 		figure.sprint_speed = 6.0
+		# Its plain run (5.74 m/s) is past the shared run clip cap (5.5, 4.2 on its 1.37 m figure): every run played the sprint clip's deep lean.
+		if styled:
+			figure.set(&"run_clip_max_speed", RUN_CLIP_MAX_SPEED)  # perf-lint: allow dynamic_call once per body built
 
 	if not figure.from_art:
 		GSLog.debug(CHANNEL, "the people's art is missing; using the capsule", {"player": player_id})

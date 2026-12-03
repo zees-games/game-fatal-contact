@@ -4,6 +4,8 @@ extends "fc_player_build.gd"
 const FcNewerApi := preload("fc_newer_api.gd")
 ## gs-player-char's first level with `GSHumanoidFigureBatch`.
 const FIGURE_BATCH_LEVEL := 50
+## The carry classes [method _carry_styles] raises to a high ready.
+const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun"]
 
 ## `cl_figure_batch`: 1 steps every body's figure of a frame in one `GSHumanoidFigureBatch.animate_all` (one native restore,
 ## upper and lower call for them all) between [method open_figure_batch] and [method close_figure_batch]; 0, or a
@@ -136,13 +138,34 @@ static func _carry_class(id: StringName) -> StringName:
 	return klass if GSHumanoidCarry.for_class(klass) != null else &"rifle"
 
 
-## Hands the figure its hold, and the sprint flag a blade or empty hands pump the free arm with (read only when given).
+## Built once and shared by every figure (the styles are read, never written, by the carry).
+static var _styles: Dictionary[StringName, GSHumanoidCarry] = {}
+
+
+## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high. The shared ready held the grip
+## at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging
+## muzzle-up at the hip, and its aim (0.86 m) fired from the hip. FC holds it at a high ready, grip at the chest and the
+## muzzle 8 degrees down, and shoulders it to aim (SWAT judge, fc-swat-gait-arms-1). Set on the figure, not handed to one
+## `set_class`: fc-weapons' world model names the class of the gun in hand too, and that drew the shared stance again.
+static func _carry_styles() -> Dictionary[StringName, GSHumanoidCarry]:
+	if not _styles.is_empty():
+		return _styles
+	var out := _styles
+	for kind in LONG_GUNS:
+		var c := GSHumanoidCarry.for_class(kind)
+		c.ready_grip = Vector3(0.15, 1.22, -0.30)
+		c.ready_turn = Vector3(-8.0, 4.0, 0.0)
+		c.aim_grip = Vector3(0.15, 1.30, -0.36)
+		out[c.id] = c
+	return out
+
+
+## Hands the figure its hold and the sprint flag: a blade or empty hands pump the free arm with it, and a gun goes to port
+## arms and the sprint clip only on a real sprint. Without the flag every run past the run speed was drawn as a sprint, the
+## gun at port arms and the body in the sprint's deep lean (SWAT judge, fc-swat-gait-arms-1).
 func _figure_hold_rest(kind: int, drawn: GSFpsState) -> void:
 	figure.set_hold(kind)
-	if kind != GSHumanoidFigure.Hold.GUN:
-		_figure_motion["sprinting"] = drawn.sprinting
-	else:
-		_figure_motion.erase("sprinting")
+	_figure_motion["sprinting"] = drawn.sprinting
 
 
 ## Queues this body's motion numbers for the one native anim call of [method close_render_batch]. The queues keep
