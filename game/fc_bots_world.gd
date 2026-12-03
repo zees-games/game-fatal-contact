@@ -602,20 +602,25 @@ class World:
 			if _par_space == null:
 				return false
 			_par_glass = true
+		var t_pb := FcFrameProbe.lap_start()
 		var _nav_warm := _nav_for_map()
 		var _surf_warm := surf_for_map()
+		t_pb = FcFrameProbe.lap(&"pb_warm", t_pb)
 		# The brain prunes both each think; once here, theirs find nothing to remove.
 		prune_sight_blockers(now())
 		var _heard := sounds_after(1 << 60, now())
 		# The drop table for this tick, packed here once: the pickup on every worker reads it without the lock.
 		if _drops_prep:
 			call(&"prepare_drops")  # perf-lint: allow dynamic_call once per tick; named so a gs-bot below DROPS_PREP_LEVEL parses
+		t_pb = FcFrameProbe.lap(&"pb_prune_drops", t_pb)
 		_sight_par = _sight_bind(true)
+		t_pb = FcFrameProbe.lap(&"pb_sight", t_pb)
 		# Each player's shot speed, once on main: a worker's projectile_speed reads it without a lock (it was the
 		# top world query at 32 bots, 43 us a call waiting on _par_lock). Brains never switch guns while in par.
 		_par_proj_speed.clear()
 		for id: int in _players:
 			_par_proj_speed[id] = _projectile_speed_of(_players[id])
+		FcFrameProbe.lap(&"pb_proj", t_pb)
 		par = true
 		return true
 
@@ -702,7 +707,14 @@ class World:
 
 	func _projectile_speed_of(p: FcPlayer) -> float:
 		var def: GSWeaponDef = p.arsenal.current_def() if p != null and p.arsenal != null else null
-		if def == null or not def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR) or not (def.tuning is GSWeaponBallistics):
+		if def == null:
+			return 0.0
+		# The path test once per definition: par_begin asks for every player every tick, and it was most of the cost.
+		var shoots: Variant = _projectile_def.get(def)
+		if shoots == null:
+			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR)
+			_projectile_def[def] = shoots
+		if not shoots or not (def.tuning is GSWeaponBallistics):
 			return 0.0
 		return (def.tuning as GSWeaponBallistics).speed
 

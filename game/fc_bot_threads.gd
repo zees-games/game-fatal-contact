@@ -134,11 +134,13 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 	if _brain_api < 0:
 		var brain := jobs[0].brain
 		_brain_api = BRAIN_PAR if brain.has_method(&"par_ready") else BRAIN_LEAVE if brain.has_method(&"leave_native") else BRAIN_NEITHER  # perf-lint: allow dynamic_call once per process
+	var t_pr := FcFrameProbe.lap_start()
 	for mind: FcBots.Mind in jobs:
 		if _brain_api == BRAIN_PAR:
 			mind.brain.par_ready(mind.t_world)
 		elif _brain_api == BRAIN_LEAVE:
 			mind.brain.leave_native()
+	FcFrameProbe.lap(&"tm_parready", t_pr)
 	FcBotThinkMt.run(jobs, threads)
 	t_part = phase(SB_READY, t_part)
 	var began := world.par_begin()

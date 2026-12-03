@@ -5,6 +5,7 @@ const ClientBench := preload("client_bench.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcHullGrid := preload("../game/fc_hull_grid.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
+const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcNetContext := preload("../game/fc_net_context.gd")
 const ProcSplit := preload("proc_split.gd")
 const ProcSlices := preload("proc_slices.gd")
@@ -489,8 +490,10 @@ func _record_begin() -> void:
 	# --ctl-us 1: the controller's phases alone, on whichever motor path runs (--motor-us forces the script one).
 	GSFpsController.phase_timers = _ctl_us
 	GSBotBrain.phase_timers = _brain_us
+	FcBotThreads.phase_timers = _brain_us
 	if _brain_us:
 		GSBotBrain.phase_us.fill(0)
+		FcBotThreads.phase_us.fill(0)
 	# The recording's fine start sets both clocks from weapon_phases ([method FcProfilerContext.begin_fine]): armed here too, or it turns them off.
 	FcFrameProbe.weapon_phases = _weapon_us
 	AwWeaponRig.phase_timers = _weapon_us
@@ -533,6 +536,7 @@ func _record_end() -> void:
 	GSFpsMotor.profile = false
 	GSFpsController.phase_timers = false
 	GSBotBrain.phase_timers = false
+	FcBotThreads.phase_timers = false
 	AwWeaponRig.phase_timers = false
 	GSWeaponArsenal.phase_timers = false
 	if _native_us:
@@ -561,6 +565,8 @@ func _sidecar_extra(_game: Object) -> Dictionary:
 	if _brain_us:
 		for i in GSBotBrain.PHASES.size():
 			phases["brain." + GSBotBrain.PHASES[i]] = snappedf(GSBotBrain.phase_us[i] / 1000.0 / n, 0.001)
+		for i in FcBotThreads.PHASES.size():
+			phases["bots." + FcBotThreads.PHASES[i]] = snappedf(FcBotThreads.phase_us[i] / 1000.0 / n, 0.001)
 	if _motor_us:
 		for i in GSFpsMotor.PHASES.size():
 			if GSFpsMotor.PHASES[i] != "":
