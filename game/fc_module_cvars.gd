@@ -389,16 +389,15 @@ func _add_bot_tiers_and_aim_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(-1.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBots.recoil_control = new_value.to_float())
-	add_cvar("bot_coast_native", "1" if FcBotCoast.enabled else "0",
-		"1 (default): the bots that sit a tick out are worked in one gs-sim call (GSSimBotCoast); 0, or without gs-sim: in script, one by one (the same commands)",
-		GSConVar.FLAG_ARCHIVE).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotCoast.enabled = new_value.to_int() != 0)
-	add_cvar("bot_schedule_columns", "1" if FcBotCoast.columns else "0",
-		"1 (default): with bot_coast_native, the bots that sit a tick out are found from packed schedule columns in one gate call (gs-bot GSBotScheduleColumns, native in gs-sim); 0: bot by bot (the same commands)",
-		GSConVar.FLAG_ARCHIVE).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotCoast.columns = new_value.to_int() != 0)
+	_add_coast_switch("bot_coast_native", FcBotCoast.enabled, "1 (default): the bots that sit a tick out are worked in one gs-sim call (GSSimBotCoast); 0, or without gs-sim: in script, one by one (the same commands)", func(on: bool) -> void: FcBotCoast.enabled = on)
+	_add_coast_switch("bot_schedule_columns", FcBotCoast.columns, "1 (default): with bot_coast_native, the bots that sit a tick out are found from packed schedule columns in one gate call (gs-bot GSBotScheduleColumns, native in gs-sim); 0: bot by bot (the same commands)", func(on: bool) -> void: FcBotCoast.columns = on)
+	_add_coast_switch("bot_gate_split", FcBotCoast.split, "1 (default): with bot_schedule_columns, one split gate call (gs-bot GSBotScheduleColumns.gate_split, native in gs-sim) hands the coasting and the thinking bots as two lists; 0: every bot against the coasting answer (the same commands)", func(on: bool) -> void: FcBotCoast.split = on)
+
+
+## A FcBotCoast switch as an archived 0/1 cvar ([param on] its default); [param set_on] takes each new value.
+func _add_coast_switch(cvar: String, on: bool, help: String, set_on: Callable) -> void:
+	add_cvar(cvar, "1" if on else "0", help, GSConVar.FLAG_ARCHIVE).changed.connect(
+		func(_old: String, new_value: String) -> void: set_on.call(new_value.to_int() != 0))
 
 
 ## How many ticks one frame may run to catch up: solo (`fc_tick_max_steps`) and server (`sv_max_physics_steps`).

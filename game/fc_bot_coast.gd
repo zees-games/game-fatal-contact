@@ -22,6 +22,20 @@ static var columns := true
 ## gs-bot's API level with GSBotScheduleColumns.
 const COLS_LEVEL := 57
 const _COLS_PATH := "res://addons/gs_bot/core/gs_bot_schedule_columns.gd"
+## Whether [method _begin_columns] takes the coasting and the thinking rows from one split gate call
+## ([method GSBotScheduleColumns.gate_split], gs-bot [constant SPLIT_LEVEL]) and walks each list alone, rather than every
+## row against the coasting answer (cvar [code]bot_gate_split[/code]; the same commands either way).
+static var split := true
+## gs-bot's API level with GSBotScheduleColumns.gate_split.
+const SPLIT_LEVEL := 60
+## 1 when gs-bot has the split gate, 0 not, -1 not asked yet.
+static var _split_known := -1
+## Ticks [method _begin_columns] took from the split gate since start (the suites read it to know the split ran).
+static var split_gated := 0
+## The schedule row of each bot's player id, from the last repack ([method _begin_columns]).
+static var _row_of: Dictionary[int, int] = {}
+## This tick's woken bots as schedule rows: they think whatever their schedule says.
+static var _skip := PackedInt32Array()
 ## Ticks [method begin_all] gated from the columns since start (the suites read it to know the columns ran).
 static var gated := 0
 
@@ -179,7 +193,14 @@ static func _begin_columns(coast: Object, game: Object, world: FcBots.World, bat
 		for i in minds.size():
 			pack_row(i, minds[i])
 		_cols_minds.assign(minds)
+		_row_of.clear()
+		for i in players.size():
+			if players[i] != null:
+				_row_of[players[i].player_id] = i
 	_cols_tick = tick
+	if FcBots.coasting_on() and split_on():
+		_begin_split(coast, game, world, batch_setup, players, minds, tick, tick_rate, out, pending, t_gate)
+		return
 	var coasting := _coasting
 	var firing := _firing
 	var views := _gated_views
@@ -226,6 +247,85 @@ static func _begin_columns(coast: Object, game: Object, world: FcBots.World, bat
 			if not recoil_row.is_empty():
 				firing.append(i)
 				_recoil.append_array(recoil_row)
+	_finish_columns(coast, game, world, players, minds, tick, tick_rate, out, t_gate)
+
+
+## Whether [method _begin_columns] takes its rows from the split gate: cvar [member split] and a gs-bot that has it.
+static func split_on() -> bool:
+	if _split_known < 0:
+		_split_known = 1 if GSAddonApi.build_level("gs_bot") >= SPLIT_LEVEL else 0
+	return split and _split_known == 1
+
+
+## [method _begin_columns] from one [method GSBotScheduleColumns.gate_split] call: the thinking rows (woken bots among them)
+## set up in row order as the script does, then the coasting rows gathered for [method _finish_columns]; the same commands,
+## brain slots and pending order as the row-by-row walk.
+static func _begin_split(coast: Object, game: Object, world: FcBots.World, batch_setup: bool, players: Array[FcPlayer],
+		minds: Array[FcBots.Mind], tick: int, tick_rate: float, out: Array[Array], pending: Array[int], t_gate: int) -> void:
+	_skip.clear()
+	for id: int in world.woken:
+		var r: int = _row_of.get(id, -1)
+		if r < 0 or r >= players.size() or players[r] == null or players[r].player_id != id:
+			r = -1
+			for i in players.size():
+				if players[i] != null and players[i].player_id == id:
+					r = i
+					break
+		if r >= 0:
+			_skip.append(r)
+	var got: PackedFloat64Array = _cols.gate_split(tick, _skip)  # perf-lint: allow dynamic_call level-gated by path so an older gs-bot parses; once a tick
+	split_gated += 1
+	gated += 1
+	var views := _gated_views
+	views.clear()
+	var coasts := int(got[0]) if not got.is_empty() else 0
+	for k in range(1 + coasts * 3, got.size()):
+		var i := int(got[k])
+		var bot: FcPlayer = players[i]
+		var mind: FcBots.Mind = minds[i]
+		var early: Array[Object]
+		if bot == null:
+			early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+		elif batch_setup:
+			early = FcBots.brain_ready(game, bot, mind, tick, tick_rate, world)
+			if early.is_empty():
+				_setting.append(i)
+		else:
+			early = FcBots.think_setup(game, bot, mind, tick, tick_rate, world)
+		if early.is_empty():
+			pending.append(i)
+		else:
+			out[i] = early
+			pack_row(i, mind)
+	for k in coasts:
+		var i := int(got[1 + k * 3])
+		var bot: FcPlayer = players[i]
+		var mind: FcBots.Mind = minds[i]
+		if bot == null:
+			# No body: its commands as the script hands them (never a brain, so never pending).
+			out[i] = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+			pack_row(i, mind)
+			continue
+		views.append(got[2 + k * 3])
+		views.append(got[3 + k * 3])
+		_coasting.append(i)
+		mind.recoil_comp = Vector2.ZERO
+		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
+				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+			var recoil_row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
+			if not recoil_row.is_empty():
+				_firing.append(i)
+				_recoil.append_array(recoil_row)
+	_finish_columns(coast, game, world, players, minds, tick, tick_rate, out, t_gate)
+
+
+## The end of [method _begin_columns]: the gate lap closed, the thinking bots' batched setup, then the coasting bots'
+## commands from the gated views ([member _gated_views]) and their recoil turns in one coast call.
+static func _finish_columns(coast: Object, game: Object, world: FcBots.World, players: Array[FcPlayer],
+		minds: Array[FcBots.Mind], tick: int, tick_rate: float, out: Array[Array], t_gate: int) -> void:
+	var coasting := _coasting
+	var firing := _firing
+	var views := _gated_views
 	FcFrameProbe.lap(&"bt_gate", t_gate)
 	if not _setting.is_empty():
 		_setup_all(game, world, players, minds)

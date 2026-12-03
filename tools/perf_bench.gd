@@ -154,7 +154,7 @@ func _ready() -> void:
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
 
 
-## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native`, `--wall-bound` (each 0|1).
+## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native`, `--wall-bound`, `--gate-split` (each 0|1).
 func _sim_lane_flags() -> void:
 	if args.has("brain-native"):
 		FcPlayerStack.set_brain_native(int(args["brain-native"]) != 0)
@@ -169,6 +169,9 @@ func _sim_lane_flags() -> void:
 	if args.has("wall-bound"):
 		(AwWallSlam as Script).set(&"bound_first", int(args["wall-bound"]) != 0)
 	say("wall bound: %s" % str((AwWallSlam as Script).get(&"bound_first")))
+	if args.has("gate-split"):
+		preload("../game/fc_bot_coast.gd").split = int(args["gate-split"]) != 0
+	say("bot gate split: %s" % ("on" if preload("../game/fc_bot_coast.gd").split_on() else "off"))
 
 
 ## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`.

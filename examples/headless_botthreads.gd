@@ -150,19 +150,12 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	var fresh := await _play(0)
 	FcBotRows.set_native_think(true)
 	_check(fresh[0] == native, "bot_native_think 0 (script contacts, new commands, script tricks) plays the match its reused pair plays (%d kills)" % fresh[1])
-	# bot_native_pickup 0, bot_native_act 0, bot_native_drops 0 and bot_native_unstick 0 (gs-bot 46/47/49/50, by name): the pickup choice, the
-	# steer, the drop table and the stuck watch in script, on
-	# workers; the same match to the digest (an older gs-bot has neither switch and plays it anyway).
-	var brain := GSBotBrain as Script
-	brain.set(&"native_pickup", false)
-	brain.set(&"native_act", false)
-	(GSBotWorld as Script).set(&"native_drops", false)
-	(GSBotUnstick as Script).set(&"native_enabled", false)
+	# bot_native_pickup 0, bot_native_act 0, bot_native_drops 0 and bot_native_unstick 0 (gs-bot 46/47/49/50, by name): the pickup
+	# choice, the steer, the drop table and the stuck watch in script, on workers; the same match to the digest.
+	var switches: Array[Array] = [[GSBotBrain, &"native_pickup"], [GSBotBrain, &"native_act"], [GSBotWorld, &"native_drops"], [GSBotUnstick, &"native_enabled"]]
+	for sw: Array in switches: (sw[0] as Script).set(sw[1], false)
 	var scripted := await _play(4)
-	brain.set(&"native_pickup", true)
-	brain.set(&"native_act", true)
-	(GSBotWorld as Script).set(&"native_drops", true)
-	(GSBotUnstick as Script).set(&"native_enabled", true)
+	for sw: Array in switches: (sw[0] as Script).set(sw[1], true)
 	_check(scripted[0] == native, "bot_native_pickup 0, bot_native_act 0, bot_native_drops 0 and bot_native_unstick 0 (script pickup, steer, drop table and stuck watch) play the native match (%d kills)" % scripted[1])
 	# bot_coast_native: with think tiers on (every bot nobody sees coasts) the threaded runs work their coasting bots
 	# in one gs-sim call a tick; 0 works them in script one by one, and plays the same match to the digest.
@@ -172,9 +165,14 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	tiers.above = 0
 	var before := FcBotCoast.batched
 	var gated_before := FcBotCoast.gated
+	var split_before := FcBotCoast.split_gated
 	var tiered := await _play(4)
 	var batched := FcBotCoast.batched - before
 	var gated := FcBotCoast.gated - gated_before
+	var split_gated := FcBotCoast.split_gated - split_before
+	FcBotCoast.split = false
+	var unsplit := await _play(4)
+	FcBotCoast.split = true
 	FcBotCoast.enabled = false
 	var coasted := await _play(4)
 	FcBotCoast.enabled = true
@@ -184,6 +182,8 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	FcBotCoast.columns = true
 	tiers.above = was_above
 	_check(not has_coast or gated > 0, "the coasting bots were found from the schedule columns (%d gated ticks)" % gated)
+	_check(not has_coast or not FcBotCoast.split_on() or split_gated > 0, "the split gate handed the coasting and thinking bots (%d ticks)" % split_gated)
+	_check(unsplit[0] == tiered[0], "bot_gate_split 0 (every bot against the coasting answer) plays the match the split gate plays (%d kills, %d)" % [unsplit[1], tiered[1]])
 	_check(one_by_one[0] == tiered[0], "bot_schedule_columns 0 (the coasting bots found bot by bot) plays the match the columns' gate plays (%d kills, %d)" % [one_by_one[1], tiered[1]])
 	_check(not has_coast or batched > 0, "with gs-sim's bot_coast the coasting bots went through it (%d bot ticks, module %s)" % [batched, has_coast])
 	_check(tiered[0].size() > 10 and coasted[0] == tiered[0] and batched_after == before + batched, "bot_coast_native 0 (script coast, one bot at a time) plays the tiered match the native coast plays (%d kills, %d)" % [coasted[1], tiered[1]])
