@@ -86,11 +86,6 @@ signal ready_to_show()
 var platform: GSGameClient = null
 var gate: GSLoadGate
 
-## Seconds the shell's loading cover may wait for the material warm-up (gs-server-deploy reads it from the root or the gate;
-## its own default is 6). On the web the weapon and view materials compile in a few seconds each: a trace on staging
-## stopped at 6 s with 3 of 30 items left, and those compiled in play as ~25 frames of 50-308 ms. 0 waits for all of it.
-var warm_draw_max_sec: float = 30.0
-
 ## Field of view, horizontal at 4:3. Fatal Contact shooter's number, not Godot's.
 const FIELD_OF_VIEW := 100.0
 

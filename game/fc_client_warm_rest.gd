@@ -6,6 +6,9 @@ const GATE_WARM_BUDGET_MSEC := 100.0
 const SPAWN_ARTS: Array[StringName] = [&"pistol", &"knife"]
 ## The load gate's give-up time in a browser (GSLoadGate's default is 20 s); see setup's use.
 const WEB_GATE_TIMEOUT_SEC := 60.0
+## Seconds the shell's loading cover may wait for the gate's warm-up (its own cap is 6). A web trace stopped at 6 s with 3 of 30
+## items left, and those compiled in play as ~25 frames of 50-308 ms. See [member GSLoadGateState.warm_draw_max_sec].
+const WEB_COVER_WARM_MAX_SEC := 30.0
 ## The per-frame slice a desktop client's warm-up steps take under the cover ([method GSLoadGate.slice_msec]), against gs-core's 8 ms
 ## where threads exist: a load frame is also the match's ticks and a draw (~30 ms on staging), so 8 ms slices stretched the
 ## view-model prewarm over 218 frames. `cl_cover_slice_msec N` (launch argument) sets it; -1 keeps gs-core's default, as before.
@@ -109,6 +112,8 @@ func _build_platform() -> void:
 	# "weapons" hold, progressing all along, ended 19.9 s after the gate closed, past the 20 s default.
 	if GSPlatform.is_web():
 		gate.timeout_sec = maxf(gate.timeout_sec, WEB_GATE_TIMEOUT_SEC)
+		if &"warm_draw_max_sec" in gate:
+			gate.set(&"warm_draw_max_sec", WEB_COVER_WARM_MAX_SEC)
 		# The gate's warm-up keeps to the handed-in weapon and effect items: quad copies of the level's
 		# own materials are variants the real draw never uses. On staging02 a return visit went from
 		# 52.8 s to 35.7 s download-to-playable (median of 3), after-open worst frames no worse.
