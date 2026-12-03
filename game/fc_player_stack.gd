@@ -11,6 +11,7 @@ const FcSpawnPrune := preload("fc_spawn_prune.gd")
 const CHANNEL := "arena.stack"
 ## Whether the made sites were checked against the standing geometry since the last [method refresh_spawns].
 var _pruned := false
+var _keep_unusable := false
 const SERVICE := &"arena_player_stack"
 ## The loadout Fatal Contact's one class names.
 const LOADOUT_STANDARD := &"arena_standard"
@@ -383,12 +384,9 @@ func refresh_spawn_rules() -> void:
 	spawns.rules.one_per_spawn = bool(spawn_settings.get("one_per_spawn", false))
 	FcSpawnScatter.apply(spawns.rules, spawn_settings, game.mode)
 
-	# [b]Off, and not because breaking on attack is wrong.[/b] It is the behaviour a
-	# deathmatch wants — firing out of your own spawn should end the window. But only
-	# ONE of the three gates above can be revoked: [GSHealth] counts to a tick and the
-	# effect expires on its own, and neither has a "somebody shot" input. Revoking the
-	# ledger alone would leave a player who fired protected by the other two, which is
-	# worse than either answer. Turning it on is a change to all three at once.
+	# [b]Off, though breaking on attack is what a deathmatch wants:[/b] only ONE of the three protection gates can be revoked ([GSHealth] counts to a tick and the
+	# effect expires on its own; neither has a "somebody shot" input), and revoking the ledger alone leaves a player who fired protected by the other two.
+	# Turning it on is a change to all three at once.
 	spawns.rules.protection_breaks_on_attack = false
 
 
@@ -402,19 +400,14 @@ func refresh_spawns() -> void:
 	spawns.clear_sites()
 	_sites_from = game.map
 
-	for point in FcSpawnPrune.usable_points(game, game.match_node.spawn_points()):
+	for point in FcSpawnPrune.usable_points(game, game.match_node.spawn_points(), _keep_unusable):
 		var at: Transform3D = point.spawn_transform()
 		var site := GSSpawnSite.point(StringName(point.name), at.origin, FcSpawnFacing.yaw_for(game, at))
 		# gs-match's `weight`, rounded because gs-spawn's priority is an integer: the default 1.0 must stay 1, not floor to zero.
 		site.priority = int(round(point.weight))
 		site.cooldown_ticks = point.cooldown_ticks
 		site.enabled = point.enabled
-		# [b]And the side it belongs to, which the copy used to leave out.[/b] The map
-		# tags a team's points and gs-match sends each side to its own through
-		# `GSTeam.spawn_tag`; a site with no team admits everybody, so once the director
-		# was the one choosing, a team mode spawned both sides out of one pool again —
-		# the thing the tags were written to stop. Found by the first check that looked
-		# at WHICH spawn a team player landed on (`[arena-mapchange-floor-1]`).
+		# [b]And the side it belongs to, which the copy used to leave out:[/b] gs-match sends each side to its own tagged points through `GSTeam.spawn_tag`, and a site with no team would put both sides in one pool (`[arena-mapchange-floor-1]`).
 		site.team = _side_of_tags(point.tags)
 		spawns.add_site(site)
 
@@ -428,6 +421,13 @@ func refresh_spawns() -> void:
 	if game.map != null:
 		spawns.ensure_generated(String(game.map.id))
 		_pruned = false
+
+		if spawns.sites().is_empty() and not _keep_unusable:  # Nothing generated either (a floating surf map): a bad authored start beats none.
+			_keep_unusable = true
+			refresh_spawns()
+			_keep_unusable = false
+			return
+
 		var applied := spawns.load_overrides(spawn_overrides, String(game.map.id))
 		if not applied.ok:
 			GSLog.warn(CHANNEL, "spawn overrides not read", {"why": applied.error.message})

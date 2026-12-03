@@ -5,15 +5,11 @@ const FcPlayer := preload("fc_player.gd")
 const FcSpawnGenerate := preload("fc_spawn_generate.gd")
 const FcSpawnFacing := preload("fc_spawn_facing.gd")
 
-## Fewest authored points a free-for-all map keeps after dropping the unusable ones; a bare map is topped up by generation instead.
-const MIN_POINTS := 2
-
-
-## The map's points without those a player cannot start in, or all of them in a team mode or when too few would be left.
-static func usable_points(game: Node, points: Array) -> Array:
+## The map's points without those a player cannot start in, or all of them in a team mode or when [param keep_all]. A map left with too few is topped up by generation (the director's when_few), so an unusable authored point is never kept to fill the count.
+static func usable_points(game: Node, points: Array, keep_all := false) -> Array:
 	var trace: GSTrace = game.combat.trace if game.combat != null else null
 
-	if trace == null or (game.mode != null and game.mode.is_team_mode()):
+	if keep_all or trace == null or (game.mode != null and game.mode.is_team_mode()):
 		return points
 
 	var usable: Array = []
@@ -22,7 +18,7 @@ static func usable_points(game: Node, points: Array) -> Array:
 		if not unusable(trace, p.spawn_transform().origin):
 			usable.append(p)
 
-	return usable if usable.size() >= MIN_POINTS else points
+	return usable
 
 
 ## Inside geometry, hanging with no floor under the feet, or with no [constant FcSpawnFacing.NEAR] metres of room in any direction.
