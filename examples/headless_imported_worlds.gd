@@ -593,7 +593,7 @@ func _test_fallout_all() -> void:
 	var report: Array[String] = []
 	var player := _fresh(2)
 
-	_test_fallout_all_part2(sealed, report, player)
+	_walk_all_pit_exits(sealed, report, player)
 
 
 func _test_jail() -> void:

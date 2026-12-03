@@ -183,14 +183,18 @@ func _test_published_list() -> void:
 	_check(FcMaps.published_keys("user://no_such_published.json").is_empty(), "a missing list is empty and logged as an error, not a crash")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_check(FcMaps.STANDALONE_KEYS.size() >= 200, "the shipped list names every published pack (%d)" % FcMaps.STANDALONE_KEYS.size())
-	var lock_path := ProjectSettings.globalize_path("res://").path_join("../fc-dm-maps/content.lock.json").simplify_path()
+	# The repo behind the maps/imported_dm link, not a sibling of res://: a worktree has no sibling.
+	var linked := _resolve(ProjectSettings.globalize_path("res://maps/imported_dm"))
+	var lock_path := linked.get_base_dir().path_join("content.lock.json") if not linked.is_empty() else ""
 	var unlisted := 0
-	if FileAccess.file_exists(lock_path):
+	if lock_path.is_empty() or not FileAccess.file_exists(lock_path):
+		print("  (skipped: no fc-dm-maps content.lock.json behind maps/imported_dm)")
+	else:
 		var lock: Variant = JSON.parse_string(FileAccess.get_file_as_string(lock_path))
 		for p: Dictionary in (lock as Dictionary)["packs"]:
 			if not FcMaps.STANDALONE_KEYS.has("%s@%s" % [p["id"], p["version"]]):
 				unlisted += 1
-	_check(unlisted == 0, "every pack in fc-dm-maps' content.lock.json is in the list (%d missing; run tools/sync_published_packs.py; skipped without the sibling repo)" % unlisted)
+	_check(unlisted == 0, "every pack in fc-dm-maps' content.lock.json is in the list (%d missing; run tools/sync_published_packs.py; skipped without the linked repo)" % unlisted)
 
 
 func _test_solo_part2(solo: GSMapCatalogue, only: _OnlyVersion) -> void:
