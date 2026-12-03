@@ -41,6 +41,8 @@ var _from_muzzle: Dictionary = {}
 
 ## One drawn node per flying entry, keyed by the entry.
 var _drawn: Dictionary = {}
+## What [method present] reads with no [member projectiles]: every drawn round is released (never added to).
+var _none: Array[FcProjectiles.Flying] = []
 
 var _round_mesh: SphereMesh = null
 var _round_material: StandardMaterial3D = null
@@ -75,11 +77,11 @@ func _process(delta: float) -> void:
 ## Moves every drawn node to where its entry is, adding and freeing as they come and go.
 ## Public so a suite can step it with no frame.
 func present(delta: float = 0.0) -> void:
-	var live: Array = projectiles.flying() if projectiles != null else []
-	var seen := {}
+	var live: Array[FcProjectiles.Flying] = projectiles.flying() if projectiles != null else _none
+	if live.is_empty() and _drawn.is_empty():
+		return
 
 	for f: FcProjectiles.Flying in live:
-		seen[f] = true
 		var node: Node3D = _drawn.get(f)
 
 		if node == null:
@@ -97,8 +99,12 @@ func present(delta: float = 0.0) -> void:
 		elif not f.resting:
 			node.rotate_x(0.2)
 
-	for f in _drawn.keys():
-		if not seen.has(f):
+	# Every live round is drawn, so the drawn ones match the live ones unless some landed: only then find which (no
+	# per-frame set of the live ones).
+	if _drawn.size() == live.size():
+		return
+	for f: FcProjectiles.Flying in _drawn.keys():
+		if not live.has(f):
 			_release(f)
 
 

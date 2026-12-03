@@ -110,6 +110,13 @@ var _arms_only_fn := Callable()
 var _sleeves := false
 var _kick_model := 0
 var _kick := false
+## Which of the newer GSPlayerViewArms knobs (and the body's knife windup) this build has, asked once at mount rather than
+## by name every frame.
+var _has_min_depth := false
+var _has_draw_depth := false
+var _has_debug_pose := false
+var _has_throw_grip := false
+var _body_windup := false
 const _NO_GRIP: Dictionary = {}
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
@@ -140,6 +147,11 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted.arms.build(look, 1.8)
 	mounted._own_lean = mounted.arms.max_lean
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
+	mounted._has_min_depth = &"hand_min_depth" in mounted.arms
+	mounted._has_draw_depth = &"draw_depth" in mounted.arms
+	mounted._has_debug_pose = &"debug_pose" in mounted.arms
+	mounted._has_throw_grip = &"throw_grip" in mounted.arms
+	mounted._body_windup = body != null and &"windup" in body
 	mounted._sleeves = GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL
 	if mounted._sleeves:
 		mounted._arms_only_fn = Callable(mounted.arms, &"not_arm")  # perf-lint: allow dynamic_call gs-player-char 55 API, once per mount
@@ -345,9 +357,9 @@ func _process(delta: float) -> void:
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
 		size_model(arms, model, model.aim_fraction(), _pose)
-		if &"hand_min_depth" in arms:
+		if _has_min_depth:
 			arms.hand_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(model.aim_fraction(), 0.0, 1.0))
-	if "draw_depth" in arms:
+	if _has_draw_depth:
 		arms.draw_depth = _depth if draw_at_gun_depth else 1.0
 	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
 	if model != null:
@@ -369,7 +381,7 @@ func _process(delta: float) -> void:
 		var drawn: GSHumanoidLook = over if over != null else arms.own_look
 		_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
 		arms.set_look_override(over if over != null else team)
-	if &"debug_pose" in arms and arms.debug_pose != debug_pose:
+	if _has_debug_pose and arms.debug_pose != debug_pose:
 		arms.debug_pose = debug_pose
 	var v: Vector3 = body.controller.state.velocity
 	# The knife's and empty hands' sprint stride: the view model works out how much shows and where in it.
@@ -377,8 +389,8 @@ func _process(delta: float) -> void:
 		arms.run = model.run_amount()
 		arms.run_phase = model.run_phase()
 	# The knife throw's wind-back turns the knife fist into the throw's pinch.
-	if &"throw_grip" in arms:
-		var windup: float = body.windup if &"windup" in body else -1.0
+	if _has_throw_grip:
+		var windup: float = body.windup if _body_windup else -1.0
 		arms.throw_grip = clampf(windup, 0.0, 1.0) if windup >= 0.0 else 0.0
 	if not fallback.tick(arms, model, camera, _depth if draw_at_gun_depth and holding() else 1.0):
 		set_process(false)

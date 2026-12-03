@@ -192,7 +192,6 @@ game/fc_game_combat.gd::apply_drop_rules::alloc	1
 game/fc_game_combat.gd::arm_for_mode::alloc	1
 game/fc_game_combat.gd::arm_for_mode::string_build	1
 game/fc_game_idle.gd::_idle_batch_ticks::dynamic_call	1
-game/fc_game_idle.gd::_idle_batch_ticks::untyped_array	1
 game/fc_game_input.gd::_batched_input::alloc	1
 game/fc_game_input.gd::_batched_input::dynamic_call	1
 game/fc_game_input.gd::_batched_input::string_build	1
@@ -324,13 +323,11 @@ game/fc_hud_portrait_cache.gd::portrait::alloc	2
 game/fc_hud_portrait_cache.gd::portrait::string_build	1
 game/fc_hud_portrait_cache.gd::portrait::untyped_array	1
 game/fc_jail_view.gd::_process::dynamic_call	1
-game/fc_kill_pov_view.gd::<members>::untyped_array	3
+game/fc_kill_pov_view.gd::<members>::untyped_array	1
 game/fc_kill_pov_view.gd::_killer_look::alloc	1
 game/fc_kill_pov_view.gd::_killer_look::dynamic_call	1
 game/fc_kill_pov_view.gd::_killer_look::untyped_array	1
 game/fc_kill_pov_view.gd::_mount_arms::dynamic_call	1
-game/fc_kill_pov_view.gd::_new_arms::dynamic_call	1
-game/fc_kill_pov_view.gd::_park_arms::alloc	1
 game/fc_kill_pov_view.gd::_prepare_spare::alloc	1
 game/fc_kill_pov_view.gd::_start::singleton_lookup	1
 game/fc_kill_pov_view.gd::killer_of::dynamic_call	6
@@ -342,8 +339,6 @@ game/fc_kill_pov_view.gd::mount::alloc	1
 game/fc_kill_pov_view.gd::mount::dynamic_call	8
 game/fc_kill_pov_view.gd::parked::alloc	1
 game/fc_kill_pov_view.gd::parked::untyped_array	2
-game/fc_kill_pov_view.gd::parked_arms::alloc	1
-game/fc_kill_pov_view.gd::parked_arms::untyped_array	2
 game/fc_kill_pov_view.gd::present::untyped_array	1
 game/fc_kill_pov_view.gd::warm::alloc	2
 game/fc_kill_pov_view.gd::warm::untyped_array	2
@@ -427,8 +422,6 @@ game/fc_projectile_view.gd::_missile::dynamic_call	2
 game/fc_projectile_view.gd::_missile::untyped_array	1
 game/fc_projectile_view.gd::_note_muzzle_start::alloc	1
 game/fc_projectile_view.gd::_note_muzzle_start::dynamic_call	1
-game/fc_projectile_view.gd::present::alloc	1
-game/fc_projectile_view.gd::present::untyped_array	1
 game/fc_projectile_view.gd::warm::alloc	1
 game/fc_projectile_view.gd::warm::untyped_array	1
 game/fc_sim_server.gd::_per_tick::untyped_array	1
@@ -484,13 +477,12 @@ game/fc_touch.gd::crosshair_kind::dynamic_call	1
 game/fc_touch.gd::crosshair_kind::untyped_array	1
 game/fc_touch.gd::describe::untyped_array	1
 game/fc_view_arms.gd::<members>::untyped_array	3
-game/fc_view_arms.gd::_on_hands::untyped_array	1
 game/fc_view_arms.gd::arm_set_look::alloc	1
 game/fc_view_arms.gd::arm_set_look::dynamic_call	1
 game/fc_view_arms.gd::arm_set_look::untyped_array	1
 game/fc_view_arms.gd::drawn_depth::node_lookup	1
 game/fc_view_arms.gd::hand_kind::dynamic_call	1
-game/fc_view_arms.gd::mount::dynamic_call	2
+game/fc_view_arms.gd::mount::dynamic_call	1
 game/fc_view_arms.gd::team_look::alloc	1
 game/fc_view_arms.gd::team_look::dynamic_call	3
 game/fc_view_arms.gd::team_look::untyped_array	1
