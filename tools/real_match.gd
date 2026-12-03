@@ -10,6 +10,9 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## Settings the low tier sets (the shipped default tier sets none: it is the build's own).
 const LOW_TIER := {&"fx_quality": 0, &"texture_quality": 0, &"render_scale": 0.5}
+## Weapons given before each clip's own and swapped through ([member SWAP_ROUNDS] times every slot) before it is held.
+const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
+const SWAP_ROUNDS := 3
 
 
 func _scene() -> String:
@@ -67,9 +70,17 @@ func _arm(weapon: String) -> Node:
 	if me == null:
 		return null
 	me.health.invulnerable = true
+	# Filmed after swaps through every slot of a full kit: the arms grew on each draw in a real match until a
+	# derringer's glove filled the screen (owner frame, 2026-12-02), which a clip drawn once never showed.
+	for id: StringName in SWAP_KIT:
+		var _kit: GSResult = me.arsenal.give(id)
 	var given: GSResult = me.arsenal.give(StringName(weapon))
 	if not given.ok:
 		return null
+	for _round in SWAP_ROUNDS:
+		for slot: int in me.arsenal.slots():
+			me.arsenal.equip(slot)
+			await _seconds(0.5)
 	me.hold(int(me.arsenal.catalogue.get_def(StringName(weapon)).slot))
 	await _seconds(2.0)
 	return me

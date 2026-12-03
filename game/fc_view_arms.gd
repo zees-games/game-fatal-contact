@@ -19,6 +19,9 @@ const HANDS_MIN_DISTANCE := 0.36
 ## The same down the sights: an aimed gun's grip comes to the eye on purpose, and held at the hip's distance an aimed
 ## sniper's frame was enlarged until its forend sat 1.57 m from the shoulder, past the arm (headless_viewarms, 2026-12-02); at 0.2, 1.34 m; at 0.1, 1.20 m (the arm is 1.09). Only the wrist setback is kept.
 const AIMED_HANDS_MIN_DISTANCE := 0.0
+## A sidearm's aimed minimum: at 0 a derringer's grip came 0.07 m from the eye down the sights and its glove filled the
+## screen (owner's real-match frame, 2026-12-02). A pistol's two hands meet at the grip, so no forend outreaches the arm.
+static var aimed_sidearm_min_distance := 0.28
 ## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this).
 ## The old view lens gave it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now
 ## the tuned reference one, so the arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
@@ -35,7 +38,10 @@ static var hand_gun_ratio := 0.9
 static var real_hand_setback := 0.06
 ## Nearest a hand's wrist comes to the eye along the view (metres, gs-player-char 30's GSPlayerViewArms.hand_min_depth): a reload that pulls the launcher to the chest, or a wall that pushes the gun
 ## back, slides the hand out along the gun instead of into the camera's near plane (0.05); at 0 a launcher reload's support fingers came 0.012 m from the eye. 0 is off.
-static var hand_min_depth := 0.1
+## At 0.1 a derringer reloaded against a wall (its push tips the breech to the eye) drew the loading hand 0.136 m out, a glove 1.2 views wide (real_match, 2026-12-02).
+static var hand_min_depth := 0.16
+## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
+static var aimed_hand_min_depth := 0.1
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
 const DEFAULT_HAND_SCALE := 0.5
 const FcTeamBodies := preload("fc_team_bodies.gd")
@@ -93,6 +99,8 @@ var _team_set: Array = []
 var _boxes: Dictionary = {}
 ## How many times further off than the hands frame the weapon is drawn ([method drawn_depth]); the arms draw their depth at it.
 var _depth := 1.0
+## The held art's pose, from the last [signal AwViewModel.hands_reached].
+var _pose: StringName = &""
 var _look_override := false
 ## The empty hide filter and grip, held so a frame builds neither.
 var _no_hide_fn := Callable()
@@ -141,6 +149,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
 	var one := pose in ONE_HAND
+	_pose = pose
 	_depth = drawn_depth(anchor)
 	if _grip == null or _grip.anchor != anchor or _grip.is_two_hand() == one:
 		_grip = GSViewGrip.one_hand(anchor, grip) if one else GSViewGrip.two_hand(anchor, grip, fore)
@@ -184,12 +193,13 @@ static func tune(rig: GSPlayerViewArms) -> void:
 ## set the grips for arms 1.6 times longer. Both distances are life-size arm lengths (a hand's share of the view, a
 ## wrist's setback behind its fingers): kept at life size, an aimed sniper's frame stopped scaling at 0.26 m and its
 ## support grip sat past the shrunk arm's reach. [param aim] (0 at the hip, 1 down the sights) eases the nearest grip
-## from [constant HANDS_MIN_DISTANCE] to [constant AIMED_HANDS_MIN_DISTANCE].
-static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0.0) -> void:
+## from [constant HANDS_MIN_DISTANCE] to [constant AIMED_HANDS_MIN_DISTANCE] ([member aimed_sidearm_min_distance] in [param pose] pistol).
+static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0.0, pose: StringName = &"") -> void:
 	if model == null or not &"hands_scale" in model:
 		return
 	model.hands_scale = rig.held_scale
-	var nearest := lerpf(HANDS_MIN_DISTANCE, AIMED_HANDS_MIN_DISTANCE, clampf(aim, 0.0, 1.0))
+	var aimed := aimed_sidearm_min_distance if pose == &"pistol" else AIMED_HANDS_MIN_DISTANCE
+	var nearest := lerpf(HANDS_MIN_DISTANCE, aimed, clampf(aim, 0.0, 1.0))
 	model.hands_min_distance = (nearest + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
 
 
@@ -333,7 +343,9 @@ func _process(delta: float) -> void:
 	global_transform = place
 	if model != null:
 		model.hands_depth_comp = hold_depth_comp
-		size_model(arms, model, model.aim_fraction())
+		size_model(arms, model, model.aim_fraction(), _pose)
+		if &"hand_min_depth" in arms:
+			arms.hand_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(model.aim_fraction(), 0.0, 1.0))
 	if "draw_depth" in arms:
 		arms.draw_depth = _depth if draw_at_gun_depth else 1.0
 	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
