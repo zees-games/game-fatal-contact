@@ -76,7 +76,7 @@ static func native() -> Object:
 	if not enabled or not GSSim.has(&"bot_coast"):
 		return null
 	if _native == null:
-		_native = ClassDB.instantiate(GSSim.MODULES[&"bot_coast"])
+		_native = ClassDB.instantiate(GSSim.MODULES.get(&"bot_coast", &""))  # perf-lint: allow dynamic_call made once; MODULES.get keeps an older gs-sim parsing
 	return _native
 
 
