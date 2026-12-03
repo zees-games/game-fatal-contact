@@ -49,8 +49,9 @@ const OWN_ARMS_LEVEL := 61
 static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
 ## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
-## Edit or add ids.
-static var team_bare_forearms: Dictionary[StringName, bool] = {&"fc_military": true}
+## Edit or add ids. Empty: fc_military's bare forearms filled the view as flat orange tubes in every FC judge pass
+## (2026-12-02), so in first person it wears the sleeve too.
+static var team_bare_forearms: Dictionary[StringName, bool] = {}
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
 static var debug_pose := false
@@ -73,9 +74,12 @@ static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
 ## The support forearm's girth (length kept): at the kit's girth its sleeve, near the eye, filled a corner of the view.
 ## 1 since gs-player-char fits the sleeves to the real hands (GSPlayerViewArms.sleeve_fit).
 static var support_forearm_girth := 1.0
-## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept) on top of the sleeve fit: 1 keeps
-## the forearm as wide as a sleeve over the glove, so the hand reads as the arm's end, not a stub on a pipe.
-static var arm_girth := 1.0
+## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept) on top of the sleeve fit: at 1 the
+## forearm entering from the view's bottom corner was a wide tube under the gun (FC FFA judge, 2026-12-02).
+static var arm_girth := 0.85
+## The forearm's girth at the wrist against the elbow's (GSPlayerViewArms.forearm_taper): a straight tube read as a pipe
+## ending in a glove; tapered, the sleeve closes onto the cuff.
+static var forearm_taper := 0.8
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
@@ -121,6 +125,9 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted.add_child(mounted.arms)
 	# Tuned before it is built: the girth is baked into the mesh at build.
 	tune(mounted.arms)
+	# Dressed before it is built too: an FFA look never takes the override rebuild, and built undressed it kept the kit's
+	# short sleeves (a bare skin tube to the elbow) all match.
+	dress_for(mounted.arms, look)
 	mounted.arms.build(look, 1.8)
 	mounted._own_lean = mounted.arms.max_lean
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
@@ -149,14 +156,11 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 
 
 ## Dresses [param rig] for the worn [param look] before it is built: a team body's long sleeves and gloves
-## ([member team_gloves]), bare arms on anything else. The kill view's dress for its killer.
+## ([member team_gloves]), sleeves without them on anything else but a [member team_bare_forearms] body. The kill view's dress for its killer.
 static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 	if GSAddonApi.build_level("gs_player_char") < SLEEVES_LEVEL or look == null:
 		return
-	var team := team_gloves.has(look.body)
-	rig.long_sleeves = team and not team_bare_forearms.get(look.body, false)
-	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
-	rig.glove_colour = team_gloves.get(look.body, Color(0, 0, 0, 0)) if team and not team_bare_forearms.get(look.body, false) else Color(0, 0, 0, 0)
+	_dress_rig(rig, look.body)
 
 
 ## Sets [param rig]'s first-person tuning, once per built rig: the live view's arms and the kill view's (the killer's
@@ -170,6 +174,8 @@ static func tune(rig: GSPlayerViewArms) -> void:
 		rig.hand_min_depth = hand_min_depth
 	if &"arm_girth" in rig:
 		rig.arm_girth = arm_girth
+	if &"forearm_taper" in rig:
+		rig.forearm_taper = forearm_taper
 	rig.held_scale /= hands_gun_ratio
 
 
@@ -288,13 +294,24 @@ static func arms_of(worn: GSHumanoidLook) -> GSHumanoidLook:
 	return out
 
 
-## Dresses [param arms] for [param team] (a team body's arms, or null for the player's own) before a look override
-## rebuilds them: long sleeves and the side body's gloves ([member team_gloves]) on a team body, the player's own dress off one.
-func _dress(team: GSHumanoidLook, worn_body: StringName) -> void:
+## Dresses [param arms] for [param worn_body] (a team body's, or the player's own) before a look override rebuilds
+## them ([method _dress_rig]).
+func _dress(worn_body: StringName) -> void:
 	if not _sleeves:
 		return
-	arms.long_sleeves = team != null and not team_bare_forearms.get(worn_body, false)
-	arms.glove_colour = team_gloves.get(worn_body, Color(0, 0, 0, 0)) if team != null else Color(0, 0, 0, 0)
+	_dress_rig(arms, worn_body)
+
+
+## One dress per body for the live view and the kill view alike: sleeves on all but a [member team_bare_forearms] body,
+## its [member team_gloves] colour (else the look's own glove). The live view gave a team body's gloves only on a team
+## and the kill view by body, so an FFA hand changed from olive to brown between them (FC shotgun judge, glove flicker).
+static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
+	var bare: bool = team_bare_forearms.get(body_id, false)
+	# Every look but a bare-forearm body wears sleeves: an FFA player's own look in short sleeves drew a flat, untextured
+	# skin tube from the cuff to the elbow (FC judge, rifle/pistol/sniper forearm defects).
+	rig.long_sleeves = not bare
+	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
+	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, Color(0, 0, 0, 0))
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
@@ -335,7 +352,9 @@ func _process(delta: float) -> void:
 		# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
 		# Set before the override, which rebuilds the mesh with it.
 		arms.hide_vertex_fn = _arms_only_fn if team != null else _no_hide_fn
-		_dress(team, _team_set[2] if team != null else &"")
+		# Dressed by the body drawn: a team body's id, else the override's or the player's own (an FFA look's gloves too).
+		var drawn: GSHumanoidLook = over if over != null else arms.own_look
+		_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
 		arms.set_look_override(over if over != null else team)
 	if &"debug_pose" in arms and arms.debug_pose != debug_pose:
 		arms.debug_pose = debug_pose
