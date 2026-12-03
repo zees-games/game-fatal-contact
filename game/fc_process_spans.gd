@@ -5,6 +5,12 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 ## Splits a recorded frame's process phase into spans the dot profiler's tree can place, so "process scripts (no span)" names where it went. While [member GSFrameCost.trace] is on: - `arena.pf_head`: from SceneTree.process_frame to the first node's `_process` (message queue, transforms). - `arena.pf_nodes`: from the first node's `_process` to the last one's. Every timed section (`arena.present`, `arena.audio`, ...) nests inside it, so its self time is the nodes nobody times: other `_process` scripts and
 ## the engine's internal process (AnimationMixer/AnimationTree, particles, ...). - `arena.pf_tail`: from the last node's `_process` to RenderingServer.frame_pre_draw: deferred calls (skeleton updates), transform notifications, timers, tweens and the engine work before the draw. This node runs first by process_priority and its child last; outside a trace each pays a call and a test a frame. `--pf_split N` (a bench's `-- --pf_split 3`) splits `arena.pf_nodes` further for one recording: a marker node goes
 ## before each node down to depth N from the root, and each marker opens a span `arena.pn.<parent kind>/<kind>` that the next marker closes. Kinds are script file or class names, so 31 players' nodes sum into one row. Diagnostic only: the markers stay until the scene changes.
+## `--pf_split_max M` caps the markers (0, the default, is no cap). A cap that is hit is logged as an error: every node after the
+## last marker is then billed to that marker's span, which reads as a fake cost there.
+## With `--pf_split` on, `arena.pf_tail` gets two probes inside it: `arena.pf_tail_msgq` from the last node to a call deferred
+## from it (the deferred calls queued during the process phase: skeleton and other dirty-flag updates), then `arena.pf_tail_timers`
+## to a zero SceneTreeTimer's timeout (queue_free deletions and timers). The rest of pf_tail is tweens, transform notifications and
+## the engine's servers before the draw.
 
 ## This node's process_priority; its last child runs at the negative of it.
 const EDGE := -1000000
@@ -12,11 +18,13 @@ const EDGE := -1000000
 const PF_HEAD := &"arena.pf_head"
 const PF_NODES := &"arena.pf_nodes"
 const PF_TAIL := &"arena.pf_tail"
+const PF_TAIL_MSGQ := &"arena.pf_tail_msgq"
+const PF_TAIL_TIMERS := &"arena.pf_tail_timers"
 
 ## Depth from the root to put split markers down to; 0 is off. From `--pf_split N`.
 var split_depth := 0
-## Most markers to put in, so a deep tree cannot drown the recording in spans.
-const SPLIT_MAX := 800
+## Most markers to put in; 0 is no cap. From `--pf_split_max M`.
+var split_max := 0
 
 var _frame_usec := 0
 var _split_done := false
@@ -24,6 +32,9 @@ var _open_name := &""
 var _open_usec := 0
 var _first_usec := 0
 var _last_usec := 0
+var _msgq_usec := 0
+var _on_msgq := Callable()
+var _on_timers := Callable()
 var _added := {}
 
 
@@ -43,6 +54,11 @@ func _ready() -> void:
 	var text := FcFrameProbe.launch_value("pf_split")
 	if text.is_valid_int():
 		split_depth = clampi(text.to_int(), 0, 8)
+	var max_text := FcFrameProbe.launch_value("pf_split_max")
+	if max_text.is_valid_int():
+		split_max = maxi(max_text.to_int(), 0)
+	_on_msgq = _tail_msgq
+	_on_timers = _tail_timers
 
 
 func _enter_tree() -> void:
@@ -82,6 +98,26 @@ func reach_last() -> void:
 	if _first_usec > 0:
 		GSFrameCost.span(PF_NODES, _first_usec, now - _first_usec)
 	_last_usec = now
+	_msgq_usec = 0
+	if split_depth > 0:
+		_on_msgq.call_deferred()
+		var _c := get_tree().create_timer(0.0, true, false, false).timeout.connect(_on_timers)
+
+
+func _tail_msgq() -> void:
+	if _last_usec <= 0:
+		return
+	var now := Time.get_ticks_usec()
+	GSFrameCost.span(PF_TAIL_MSGQ, _last_usec, now - _last_usec)
+	_msgq_usec = now
+
+
+func _tail_timers() -> void:
+	if _msgq_usec <= 0:
+		return
+	var now := Time.get_ticks_usec()
+	GSFrameCost.span(PF_TAIL_TIMERS, _msgq_usec, now - _msgq_usec)
+	_msgq_usec = 0
 
 
 ## From a split marker: closes the open split span and opens [param span_name].
@@ -103,7 +139,11 @@ func _close_split(now: int) -> void:
 func _put_markers() -> void:
 	var count := [0]
 	_mark_under(get_tree().root, 1, count)
-	GSLog.info(FcFrameProbe.CHANNEL, "process split markers", {"depth": split_depth, "markers": count[0]})
+	var info := {"depth": split_depth, "markers": count[0], "max": split_max}
+	if split_max > 0 and count[0] >= split_max:
+		GSLog.error(FcFrameProbe.CHANNEL, "process split hit --pf_split_max: nodes after the last marker are billed to its span", info)
+	else:
+		GSLog.info(FcFrameProbe.CHANNEL, "process split markers", info)
 	# The census of what the engine walks each frame, once, 15 s on (the bots have joined and the bodies are built).
 	get_tree().create_timer(15.0).timeout.connect(census)
 	# And which kinds of node are made while the match runs (each one an add, a ready and a free later).
@@ -170,7 +210,7 @@ func _mark_under(parent: Node, depth: int, count: Array) -> void:
 		return
 	var kids := parent.get_children()
 	for child in kids:
-		if count[0] >= SPLIT_MAX:
+		if split_max > 0 and count[0] >= split_max:
 			return
 		if child == self or child is _Mark:
 			continue
