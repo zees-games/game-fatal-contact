@@ -198,6 +198,11 @@ static func tune(rig: GSPlayerViewArms) -> void:
 		rig.arm_girth = arm_girth
 	if &"forearm_taper" in rig:
 		rig.forearm_taper = forearm_taper
+	# gs-player-char 64 keeps a stretched shoulder out of view and lengthens the upper arm instead, within this cap: the 0.3 default
+	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms, 2026-12-03).
+	rig.reach_extend_max = 0.7
+	# The aimed attachments (a foregrip, a scope rail) put a hand 2.0-2.15 life sizes near the eye; past 3.5 it is drawn smaller as before.
+	rig.hand_max_life = 3.5
 	rig.held_scale /= hands_gun_ratio
 
 
