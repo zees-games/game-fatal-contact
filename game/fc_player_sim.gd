@@ -231,6 +231,9 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		FcFrameProbe.lap(&"pm_follow", t_follow)
 		FcFrameProbe.add(&"p_mechanics", t_mech)
 	t_tail = FcFrameProbe.lap_start()
+	# Fine clocks (perf_bench --weapon-us) split ph_tail into its command copy, health, muzzle and weapon-lane asks.
+	var fine_tail := FcFrameProbe.fine
+	var t_part := Time.get_ticks_usec() if fine_tail else 0
 
 	var state := controller.state
 
@@ -248,19 +251,30 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		FcFlagCarry.filter_command(self, _command)
 	aiming = _command.is_pressed(BUTTON_AIM)
 	_flashlight_hands(_command.is_pressed(FcFlashlight.BUTTON), delta)
+	if fine_tail:
+		FcFrameProbe.add(&"pt_command", t_part)
+		t_part = Time.get_ticks_usec()
 
 	health.tick(tick, delta)
+	if fine_tail:
+		FcFrameProbe.add(&"pt_health", t_part)
+		t_part = Time.get_ticks_usec()
 
 	# Read once: it walks the view's global transform, and the combat origin and the weapon context want the same point.
 	_muzzle = muzzle_position()
 	if _combat != null:
 		_combat.set_authoritative_origin(player_id, _muzzle)
+	if fine_tail:
+		FcFrameProbe.add(&"pt_muzzle", t_part)
+		t_part = Time.get_ticks_usec()
 
 	# The posture feeds the spread (running, air, slide and crouch change the cone): the arsenal asks
 	# [method _idle_posture] for the same fields the context below gets, so a moving player takes this path too.
 	_posture_tick = tick
 	_idle_now = weapons.would_idle(_command)
 	_cool_now = not _idle_now and _would_cool(tick)
+	if fine_tail:
+		FcFrameProbe.add(&"pt_lanes", t_part)
 	FcFrameProbe.lap(&"ph_tail", t_tail)
 	return (_idle_now or _cool_now) and idle_row_lane and controller != null
 
