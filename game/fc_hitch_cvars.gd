@@ -4,6 +4,8 @@ extends RefCounted
 
 ## cl_scoreboard_reuse: the Tab board refills its drawn rows (gs-menu 24's reuse_rows) instead of building ~1300 Controls a refresh.
 static var scoreboard_reuse := true
+## cl_scoreboard_native: the Tab board ranks in gs-sim's GSSimScoreRank and prepares its snapshot shallow (gs-menu 26); 0 sorts and deep-copies in script.
+static var scoreboard_native := true
 ## cl_killview_cache: the kill view keeps a parked view model per weapon in a player's hand (up to KILLVIEW_RIGS, oldest unheld out) and swaps to one mid-replay.
 static var killview_cache := true
 ## cl_scope_prewarm: the scope's lens, housing and glass are built and drawn once under the load cover.
@@ -41,10 +43,11 @@ const KILLVIEW_RIG_KEEPS := 1
 ## View models the kill view keeps parked with [member killview_cache] on (4 without).
 const KILLVIEW_RIGS := 10
 
-const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
+const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_scoreboard_native", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
 	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
+	"1 ranks the scoreboard in gs-sim and prepares its snapshot shallow; 0 sorts and deep-copies in script.",
 	"1 keeps a parked kill-view model per carried weapon and swaps to it; 0 re-equips one model (a build per new weapon).",
 	"1 builds and draws the scope once at load; 0 builds it on the first scope.",
 	"1 reuses parked weapon-drop bodies; 0 builds each drop as it lands.",
@@ -70,6 +73,8 @@ static func value(key: StringName) -> bool:
 	match key:
 		&"cl_scoreboard_reuse":
 			return scoreboard_reuse
+		&"cl_scoreboard_native":
+			return scoreboard_native
 		&"cl_killview_cache":
 			return killview_cache
 		&"cl_scope_prewarm":
@@ -93,6 +98,8 @@ static func store(key: StringName, on: bool) -> void:
 	match key:
 		&"cl_scoreboard_reuse":
 			scoreboard_reuse = on
+		&"cl_scoreboard_native":
+			scoreboard_native = on
 		&"cl_killview_cache":
 			killview_cache = on
 		&"cl_scope_prewarm":

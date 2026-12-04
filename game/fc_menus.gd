@@ -393,11 +393,16 @@ class Board extends RefCounted:
 		# cl_scoreboard_reuse, read each draw so the console flips it live; a gs-menu before 24 has no reuse_rows.
 		if "reuse_rows" in board:
 			board.set(&"reuse_rows", FcHitchCvars.scoreboard_reuse)
+		# cl_scoreboard_native: gs-menu 26's shallow prepare; a gs-match before native_rank sorts in script anyway.
+		if "prepare_shallow" in board:
+			board.set(&"prepare_shallow", FcHitchCvars.scoreboard_native)
 		# Looked up every time, for the reasons at `_init`.
 		if _game != null and is_instance_valid(_game):
 			var match_node: GSMatch = _game.get(&"match_node")
 			if match_node != null and match_node.scoreboard != null:
 				_records = match_node.scoreboard
+				if "native_rank" in _records:
+					_records.set(&"native_rank", FcHitchCvars.scoreboard_native)
 				_teams = match_node.teams
 		if _records == null:
 			return
