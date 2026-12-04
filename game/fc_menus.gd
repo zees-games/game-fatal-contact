@@ -335,6 +335,15 @@ class Board extends RefCounted:
 	var _teams: GSTeamManager = null
 	var _me: String = ""
 	var _game: Object = null
+	## The row dictionary each record key was last drawn with, and the scratch the refresh fills (reused, never rebuilt).
+	var _row_cache: Dictionary = {}
+	var _rows: Array = []
+	var _seen: Dictionary = {}
+
+	## Sets [param key] on [param row] only when the value differs, so an unchanged field costs no write.
+	static func _put(row: Dictionary, key: StringName, value: Variant) -> void:
+		if not row.has(key) or row[key] != value:
+			row[key] = value
 
 	## With [param p_game] (an `FcGame`) the records and teams are read off its current
 	## match each time, because [param records] cannot be trusted to last: a client builds its
@@ -397,7 +406,9 @@ class Board extends RefCounted:
 			if r is Dictionary:
 				roster[str(r.get("id", ""))] = r
 		var you := str(snap.get("you", ""))
-		var rows: Array = []
+		var rows: Array = _rows
+		rows.clear()
+		_seen.clear()
 		var rank := 1
 		# The sides are the game's (a client's records carry no team), so a team mode run solo
 		# still gets its columns; a mode scored by objectives ranks by them, then kills.
@@ -423,15 +434,30 @@ class Board extends RefCounted:
 			if not record.present:
 				continue
 			var known: Dictionary = roster.get(record.key, {})
-			rows.append({
-				"id": record.key, "rank": rank, "name": record.display_name, "team": _team_of(record),
-				"kills": record.kills, "deaths": record.deaths, "assists": record.assists, "score": record.score,
-				"objectives": FcEvents.objectives_of(record),
-				"seconds": _seconds_on_board(record.key, int(known.get("seconds", -1))), "ping": int(known.get("ping", -1)),
-				"you": record.key == _me or (you != "" and record.key == you),
-				"bot": bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE),
-			})
+			# One row dictionary a player, refilled in place: a refresh touches the fields that changed
+			# (cl_scoreboard_reuse 0 builds every row again, as before).
+			var row: Dictionary = _row_cache.get(record.key, {}) if FcHitchCvars.scoreboard_reuse else {}
+			_seen[record.key] = true
+			_put(row, &"id", record.key)
+			_put(row, &"rank", rank)
+			_put(row, &"name", record.display_name)
+			_put(row, &"team", _team_of(record))
+			_put(row, &"kills", record.kills)
+			_put(row, &"deaths", record.deaths)
+			_put(row, &"assists", record.assists)
+			_put(row, &"score", record.score)
+			_put(row, &"objectives", FcEvents.objectives_of(record))
+			_put(row, &"seconds", _seconds_on_board(record.key, int(known.get("seconds", -1))))
+			_put(row, &"ping", int(known.get("ping", -1)))
+			_put(row, &"you", record.key == _me or (you != "" and record.key == you))
+			_put(row, &"bot", bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE))
+			_row_cache[record.key] = row
+			rows.append(row)
 			rank += 1
+		if _row_cache.size() > _seen.size():
+			for key: Variant in _row_cache.keys():
+				if not _seen.has(key):
+					var _gone_row := _row_cache.erase(key)
 		snap["players"] = rows
 		if sides.size() > 1:
 			var ctf: Object = null

@@ -292,6 +292,19 @@ func _check_bot_flag() -> void:
 	for row: Dictionary in snap.get("players", []):
 		flags[str(row["id"])] = row.get("bot")
 	_check(flags.get("7") == false and flags.get("900000003") == true, "a scoreboard row says whether it is a bot", str(flags))
+	# A second refresh refills the same row dictionaries in place, follows a score change, and drops a player who left.
+	var kept: Dictionary = feed._row_cache["7"]
+	var _chg := records.find("900000003")
+	_chg.score = 5
+	var again := {}
+	feed._rows_from_match(again)
+	var top: Dictionary = (again["players"] as Array)[0]
+	_check(top["id"] == "900000003" and int(top["score"]) == 5 and int(top["rank"]) == 1, "a refresh follows a changed score and rank", str(top))
+	_check(is_same(kept, feed._row_cache["7"]) and int(kept["rank"]) == 2, "rows are refilled in place, not rebuilt", str(kept))
+	records.leave("7")
+	var gone := {}
+	feed._rows_from_match(gone)
+	_check((gone["players"] as Array).size() == records.present_count() and feed._row_cache.size() == records.present_count(), "a player who left loses their row", str(feed._row_cache.size()))
 	scores.free()
 	records.free()
 
