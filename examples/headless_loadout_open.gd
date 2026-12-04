@@ -168,14 +168,16 @@ func _phase_reopens() -> void:
 
 ## A node under a player's body in the game world: not something the menu put there.
 func _is_world_body(node: Node) -> bool:
-	return str(node.get_path()).contains("/Game/Player")
+	# LoadTimeline: the first shot any body fires starts its trace nodes (FcLoadTimeline.first_use), tooling, not the menu.
+	var path := str(node.get_path())
+	return path.contains("/Game/Player") or path.contains("/LoadTimeline/")
 
 
-## Nodes under the players' bodies in the game world, which grow on their own as a held gun is used.
+## Nodes under the players' bodies in the game world, which grow on their own as a held gun is used, and the load timeline's.
 func _body_nodes(node: Node) -> int:
 	var total := 0
 	for child in node.get_children():
-		if child.name.begins_with("Player") and child.get_parent().name == "Game":
+		if (child.name.begins_with("Player") and child.get_parent().name == "Game") or child.name == "LoadTimeline":
 			total += _subtree_size(child)
 		else:
 			total += _body_nodes(child)
