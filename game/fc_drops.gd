@@ -355,6 +355,7 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 	if node.get_parent() == null:
 		add_child(node)
 	node.global_position = from + Vector3(0.0, 1.0, 0.0)
+	set_process(true)
 	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
 
 
@@ -382,8 +383,13 @@ func mirror_taken(id: int, taker: int) -> void:
 
 
 ## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
+func _ready() -> void:
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	if _drawn.is_empty():
+		set_process(false)
 		return
 	for id in _drawn.keys():
 		var entry: Dictionary = _drawn[id]

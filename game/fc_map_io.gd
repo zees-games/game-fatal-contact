@@ -139,6 +139,11 @@ func _damage(body, amount: float, _kind: String, _attacker) -> void:
 
 
 ## A client's mirror ticks with the physics clock between the host's messages.
+func _ready() -> void:
+	# Only a client mirrors the clock; the authority's world is stepped by the sim.
+	set_physics_process(not is_authority)
+
+
 func _physics_process(_delta: float) -> void:
 	if not is_authority and world != null:
 		world.io.advance(1)

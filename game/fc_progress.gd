@@ -380,6 +380,7 @@ func begin(player_id: int, display_name: String = "") -> void:
 	stats.begin(StringName(key), display_name)
 
 	_playtime[player_id] = 0.0
+	set_process(true)
 	_round_kills[player_id] = 0
 
 	var began: GSResult = await achievements.begin(key)
@@ -530,8 +531,13 @@ func points_of(player_id: int) -> int:
 ## times a second is a counter whose total is a sum of rounding errors by the end of a
 ## map. The remainder is carried rather than dropped, so a player who joins and leaves
 ## repeatedly is not quietly credited less time than they played.
+func _ready() -> void:
+	set_process(false)
+
+
 func _process(delta: float) -> void:
 	if not _attached or _playtime.is_empty():
+		set_process(false)
 		return
 
 	for id in _playtime.keys():
