@@ -389,7 +389,8 @@ class Board extends RefCounted:
 	func follow(key: String) -> void:
 		_me = key
 
-	func _rows_from_match(snap: Dictionary) -> void:
+	## The cvars the board reads each draw (the console flips them live), and the records and teams looked up again.
+	func _sync_flags() -> void:
 		# cl_scoreboard_reuse, read each draw so the console flips it live; a gs-menu before 24 has no reuse_rows.
 		if "reuse_rows" in board:
 			board.set(&"reuse_rows", FcHitchCvars.scoreboard_reuse)
@@ -404,6 +405,25 @@ class Board extends RefCounted:
 				if "native_rank" in _records:
 					_records.set(&"native_rank", FcHitchCvars.scoreboard_native)
 				_teams = match_node.teams
+
+	## Sets one player's row fields; a refresh touches only the ones that changed.
+	func _fill_row(row: Dictionary, rank: int, record: GSPlayerScore, known: Dictionary, you: String) -> void:
+		_put(row, &"id", record.key)
+		_put(row, &"rank", rank)
+		_put(row, &"name", record.display_name)
+		_put(row, &"team", _team_of(record))
+		_put(row, &"kills", record.kills)
+		_put(row, &"deaths", record.deaths)
+		_put(row, &"assists", record.assists)
+		_put(row, &"score", record.score)
+		_put(row, &"objectives", FcEvents.objectives_of(record))
+		_put(row, &"seconds", _seconds_on_board(record.key, int(known.get("seconds", -1))))
+		_put(row, &"ping", int(known.get("ping", -1)))
+		_put(row, &"you", record.key == _me or (you != "" and record.key == you))
+		_put(row, &"bot", bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE))
+
+	func _rows_from_match(snap: Dictionary) -> void:
+		_sync_flags()
 		if _records == null:
 			return
 		var roster := {}
@@ -443,19 +463,7 @@ class Board extends RefCounted:
 			# (cl_scoreboard_reuse 0 builds every row again, as before).
 			var row: Dictionary = _row_cache.get(record.key, {}) if FcHitchCvars.scoreboard_reuse else {}
 			_seen[record.key] = true
-			_put(row, &"id", record.key)
-			_put(row, &"rank", rank)
-			_put(row, &"name", record.display_name)
-			_put(row, &"team", _team_of(record))
-			_put(row, &"kills", record.kills)
-			_put(row, &"deaths", record.deaths)
-			_put(row, &"assists", record.assists)
-			_put(row, &"score", record.score)
-			_put(row, &"objectives", FcEvents.objectives_of(record))
-			_put(row, &"seconds", _seconds_on_board(record.key, int(known.get("seconds", -1))))
-			_put(row, &"ping", int(known.get("ping", -1)))
-			_put(row, &"you", record.key == _me or (you != "" and record.key == you))
-			_put(row, &"bot", bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE))
+			_fill_row(row, rank, record, known, you)
 			_row_cache[record.key] = row
 			rows.append(row)
 			rank += 1

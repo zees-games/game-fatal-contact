@@ -779,7 +779,6 @@ func _id_from_key(key: String) -> int:
 	var cut := key.rfind("-")
 	return key.substr(cut + 1).to_int() if key.begins_with("arena-player-") else 0
 
-
 func describe() -> Dictionary:
 	return {
 		"attached": _attached,
@@ -789,18 +788,13 @@ func describe() -> Dictionary:
 		"boards": boards.describe() if boards != null else {},
 	}
 
-
 func describe_lines() -> PackedStringArray:
 	var out := PackedStringArray()
 	out.append("progress  %d tracked" % _playtime.size())
-
 	if stats != null:
 		out.append_array(stats.describe_lines())
-
 	if achievements != null:
 		out.append_array(achievements.describe_lines())
-
 	if boards != null:
 		out.append_array(boards.describe_lines())
-
 	return out
