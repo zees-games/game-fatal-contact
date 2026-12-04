@@ -59,6 +59,22 @@ func _fill_fx_pool(budget_msec: float) -> bool:
 
 ## One frame of the warm-up: weapon views, then the flash scenes, then one draw of every flash and
 ## the explosion in front of the camera (the first shot cost 375-420 ms, the first explosion 95).
+## Builds the spare models other players' hands take on an equip, one path a call while the slice lasts, the models read under the cover first
+## (the ones deferred on the web are built when taken). True when every spare is stocked.
+func _stock_model_spares(slice_msec: int) -> bool:
+	var until := Time.get_ticks_msec() + slice_msec
+	var next := int(_warm.get("spare_next", 0))
+	var last := mini(_model_paths_cover, _model_paths.size())
+	while next < last and Time.get_ticks_msec() < until:
+		var _built := AwModelSpares.stock(str(_model_paths[next]), 1)
+		next += 1
+	_warm.spare_next = next
+	if next < last:
+		return false
+	FcLoadTimeline.mark("prewarm: %d spare weapon models for other players' hands" % AwModelSpares.total())
+	return true
+
+
 func _prewarm_tick() -> void:
 	var body: Variant = _warm.get("body")
 	if not is_instance_valid(body) or body.camera == null:
@@ -158,6 +174,8 @@ func _prewarm_phase2(tick_start: int) -> void:
 		_step_mark("kill screen %d" % int(_warm.get("screens", 0)), screen_began)
 		_warm.screens = int(_warm.get("screens", 0)) + 1
 	elif _warm.drop_next >= ids.size() and _warm_kill_meshes(drops_until):
+		pass
+	elif _warm.drop_next >= ids.size() and not _stock_model_spares(slice):
 		pass
 	elif _warm.drop_next >= ids.size() and not _fill_fx_pool(float(slice)):
 		pass
