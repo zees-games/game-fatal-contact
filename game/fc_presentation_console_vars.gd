@@ -307,6 +307,12 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.present_schedule_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.present_schedule_native else 0)
 	)
+	local.add_var(&"cl_remote_follow_native", "1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with cl_remote_lod_native and a gs-sim library that has follow_changes); 0 asks every player in script. Same bodies either way.",
+		func() -> Variant: return 1 if FcPlayer.follow_native else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.follow_native = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.follow_native else 0)
+	)
 	local.add_var(&"cl_remote_gather_native", "1 reads every remote player's position for the crowd judgement in gs-sim (with cl_remote_lod_native and a gs-sim library that has classify_nodes); 0 gathers in script. Same judgement either way.",
 		func() -> Variant: return 1 if FcPlayer.gather_native else 0,
 		func(v: Variant) -> Variant:

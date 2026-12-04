@@ -654,6 +654,21 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		r += 3
 	return true
 
+## `cl_remote_follow_native`: with [member present_native], gs-sim picks the bodies whose side look changed
+## (`GSSimPresentLod.follow_changes`) and only those get [method FcPlayer.follow_team_body]; 0 asks every body in script.
+static var follow_native: bool = true
+
+## Lets every one of [param bodies] follow its side's body ([method follow_team_body]). Natively only the bodies whose
+## (team, [member FcTeamBodies.version]) differs from the one they were judged for are called, which is all the script
+## test lets through; the dead and meshless ones it lets through are still declined by `follow_team_body` itself.
+static func follow_team_bodies(bodies: Array) -> void:
+	if follow_native and _crowd_lod != null and _crowd_lod.has_method(&"follow_changes"):  # perf-lint: allow dynamic_call once per frame
+		for i: int in _crowd_lod.follow_changes(bodies, FcTeamBodies.version):
+			bodies[i].follow_team_body()
+		return
+	for body in bodies:
+		body.follow_team_body()
+
 ## Marks the native thinning stale: the next [method present_crowd] starts every body afresh.
 static func forget_crowd() -> void:
 	_crowd_scheduled = false

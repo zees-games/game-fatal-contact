@@ -88,8 +88,7 @@ func _present_bodies(delta: float) -> void:
 	# Every remote body's gun, tag and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step.
 	FcPlayer.open_render_batch()
 	if coded:
-		for body in bodies:
-			body.follow_team_body()
+		FcPlayer.follow_team_bodies(bodies)
 		lap = FcFrameProbe.lap(&"b_team", lap)
 		if FcPlayer.present_crowd(bodies, delta, view_eye):
 			lap = FcFrameProbe.lap_start()
