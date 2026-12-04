@@ -658,6 +658,9 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 ## (`GSSimPresentLod.follow_changes`) and only those get [method FcPlayer.follow_team_body]; 0 asks every body in script.
 static var follow_native: bool = true
 
+## `cl_drawn_feet_native`: gs-sim writes the lag pass's drawn feet ([method FcNetBridge.draw_frame]); false loops in script.
+static var feet_native: bool = true
+
 ## Lets every one of [param bodies] follow its side's body ([method follow_team_body]). Natively only the bodies whose
 ## (team, [member FcTeamBodies.version]) differs from the one they were judged for are called, which is all the script
 ## test lets through; the dead and meshless ones it lets through are still declined by `follow_team_body` itself.

@@ -374,11 +374,26 @@ func draw_frame(alpha: float = -1.0) -> void:
 		# trimmed when it outgrows the players.
 		if _drawn_feet.size() > _behaviours.size():
 			_drawn_feet.clear()
-		for id: int in _behaviours:
-			var other: FcPlayerNet = _behaviours[id]
-			if other.identity != null and not other.identity.is_predicted():
-				_drawn_feet[other.identity.net_id] = other.net_position
+		if not (FcPlayer.feet_native and _write_feet_native()):
+			for id: int in _behaviours:
+				var other: FcPlayerNet = _behaviours[id]
+				if other.identity != null and not other.identity.is_predicted():
+					_drawn_feet[other.identity.net_id] = other.net_position
 		lap = FcFrameProbe.lap(&"i_feet", lap)
+
+
+var _feet_lod: Object = null
+
+
+## The `_drawn_feet` write in gs-sim (`GSSimPresentLod.write_feet`, `cl_drawn_feet_native`): the same keys and feet as the
+## script loop above. False when the library has no such call, so the caller loops in script.
+func _write_feet_native() -> bool:
+	if _feet_lod == null:
+		if not ClassDB.class_exists(&"GSSimPresentLod") or not ClassDB.class_has_method(&"GSSimPresentLod", &"write_feet"):
+			return false
+		_feet_lod = ClassDB.instantiate(&"GSSimPresentLod")
+	_feet_lod.write_feet(_behaviours, _drawn_feet)  # perf-lint: allow dynamic_call once per frame
+	return true
 
 
 ## The render tick [method GSNetManager.interpolate_frame] draws remote entities at for
