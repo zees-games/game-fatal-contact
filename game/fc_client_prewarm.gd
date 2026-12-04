@@ -11,8 +11,8 @@ func weapon_draws_shots() -> bool:
 
 	return player.weapons.call(&"shot_fx") != null
 
-## How many throwaway people the warm-up builds, so their art and materials are loaded before the first bot.
 const FcNewerApi := preload("fc_newer_api.gd")
+## How many throwaway people the warm-up builds, so their art and materials are loaded before the first bot.
 const PREWARM_FIGURES := 4
 const DEATH_BURST_SCENE := "res://scenes/fx/death_burst.tscn"
 ## How long the prewarm's HEADSHOT tag stays drawn under the cover: a few frames, even on a slow web frame.
