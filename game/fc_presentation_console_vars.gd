@@ -307,13 +307,13 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.present_schedule_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.present_schedule_native else 0)
 	)
-	local.add_var(&"cl_remote_follow_native", "1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with cl_remote_lod_native and a gs-sim library that has follow_changes); 0 asks every player in script. Same bodies either way.",
+	local.add_var(&"cl_remote_follow_native", "Off by default (slower in a measure of 32 bodies). 1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with cl_remote_lod_native and a gs-sim library that has follow_changes); 0 asks every player in script. Same bodies either way.",
 		func() -> Variant: return 1 if FcPlayer.follow_native else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.follow_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.follow_native else 0)
 	)
-	local.add_var(&"cl_drawn_feet_native", "1 has gs-sim write every remote player's drawn feet for the lag pass in one call (with a gs-sim library that has write_feet); 0 loops in script. Same feet either way.",
+	local.add_var(&"cl_drawn_feet_native", "Off by default (slower in a measure of 32 bodies). 1 has gs-sim write every remote player's drawn feet for the lag pass in one call (with a gs-sim library that has write_feet); 0 loops in script. Same feet either way.",
 		func() -> Variant: return 1 if FcPlayer.feet_native else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.feet_native = str(v).strip_edges() != "0"

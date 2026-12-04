@@ -184,6 +184,7 @@ func _follow_parity() -> void:
 	FcPlayer.classify_crowd(a, Vector3.ZERO, Vector3.FORWARD, [])
 	var have: bool = FcPlayer._crowd_lod != null and FcPlayer._crowd_lod.has_method(&"follow_changes")
 	_check(have, "the loaded gs-sim library has GSSimPresentLod.follow_changes (marker: native build in use)")
+	var was := FcPlayer.follow_native
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	for round_at in 6:
@@ -196,10 +197,10 @@ func _follow_parity() -> void:
 		FcPlayer.follow_team_bodies(a)
 		FcPlayer.follow_native = false
 		FcPlayer.follow_team_bodies(b)
-		FcPlayer.follow_native = true
 		var same := true
 		for i in 40:
 			same = same and a[i].asked == b[i].asked and a[i]._team_judged == b[i]._team_judged
 		_check(same, "follow round %d: native list judges the same bodies as the script loop" % round_at)
+	FcPlayer.follow_native = was
 	for p: FcPlayer in a + b:
 		p.free()

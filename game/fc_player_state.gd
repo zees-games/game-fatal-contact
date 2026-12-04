@@ -656,10 +656,14 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 
 ## `cl_remote_follow_native`: with [member present_native], gs-sim picks the bodies whose side look changed
 ## (`GSSimPresentLod.follow_changes`) and only those get [method FcPlayer.follow_team_body]; 0 asks every body in script.
-static var follow_native: bool = true
+## Off by default: measured on 32 bodies (release build) the script loop costs 2 us and this 6 us, the native reads of two
+## script members per body costing more than the script calls they save.
+static var follow_native: bool = false
 
 ## `cl_drawn_feet_native`: gs-sim writes the lag pass's drawn feet ([method FcNetBridge.draw_frame]); false loops in script.
-static var feet_native: bool = true
+## Off by default: measured on 32 bodies (release build) the script loop costs 12 us and write_feet 22 us (four native
+## reads of script members per body).
+static var feet_native: bool = false
 
 ## Lets every one of [param bodies] follow its side's body ([method follow_team_body]). Natively only the bodies whose
 ## (team, [member FcTeamBodies.version]) differs from the one they were judged for are called, which is all the script
