@@ -12,6 +12,7 @@ func weapon_draws_shots() -> bool:
 	return player.weapons.call(&"shot_fx") != null
 
 ## How many throwaway people the warm-up builds, so their art and materials are loaded before the first bot.
+const FcNewerApi := preload("fc_newer_api.gd")
 const PREWARM_FIGURES := 4
 const DEATH_BURST_SCENE := "res://scenes/fx/death_burst.tscn"
 ## How long the prewarm's HEADSHOT tag stays drawn under the cover: a few frames, even on a slow web frame.
@@ -57,24 +58,27 @@ func _fill_fx_pool(budget_msec: float) -> bool:
 	var _drawn := fx_pool.fill_flashes()
 	return full
 
-## One frame of the warm-up: weapon views, then the flash scenes, then one draw of every flash and
-## the explosion in front of the camera (the first shot cost 375-420 ms, the first explosion 95).
 ## Builds the spare models other players' hands take on an equip, one path a call while the slice lasts, the models read under the cover first
-## (the ones deferred on the web are built when taken). True when every spare is stocked.
+## (the ones deferred on the web are built when taken). True when every spare is stocked, or this shell's fc-weapons has no spares (before level 59).
 func _stock_model_spares(slice_msec: int) -> bool:
+	var spares: Script = FcNewerApi.script_of(&"AwModelSpares")
+	if spares == null:
+		return true
 	var until := Time.get_ticks_msec() + slice_msec
 	var next := int(_warm.get("spare_next", 0))
 	var last := mini(_model_paths_cover, _model_paths.size())
 	while next < last and Time.get_ticks_msec() < until:
-		var _built := AwModelSpares.stock(str(_model_paths[next]), 1)
+		spares.call(&"stock", str(_model_paths[next]), 1)
 		next += 1
 	_warm.spare_next = next
 	if next < last:
 		return false
-	FcLoadTimeline.mark("prewarm: %d spare weapon models for other players' hands" % AwModelSpares.total())
+	FcLoadTimeline.mark("prewarm: %d spare weapon models for other players' hands" % int(spares.call(&"total")))
 	return true
 
 
+## One frame of the warm-up: weapon views, then the flash scenes, then one draw of every flash and
+## the explosion in front of the camera (the first shot cost 375-420 ms, the first explosion 95).
 func _prewarm_tick() -> void:
 	var body: Variant = _warm.get("body")
 	if not is_instance_valid(body) or body.camera == null:
