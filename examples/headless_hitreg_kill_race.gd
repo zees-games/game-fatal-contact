@@ -37,6 +37,18 @@ func _ok(cond: bool, what: String) -> void:
 
 func _run() -> void:
 	print("kill race: a shot fired before the kill, processed after it")
+	var game := _setup_race()
+	var spots := _stand(game)
+	var t := game.current_tick()
+	_first_kill(game, spots, t)
+	_late_shots(game, spots, t)
+	print("%d checks, %d failed" % [_checks, _failed])
+	remove_child(game)
+	game.queue_free()
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _setup_race() -> FcGame:
 	var game := FcGame.new()
 	game.name = "KillRace"
 	game.tick_rate = TICK_RATE
@@ -63,8 +75,11 @@ func _run() -> void:
 	game.combat.entity_killed.connect(func(id: int, _d: GSDamage) -> void: _kills.append(id))
 	game.hit_confirmed.connect(func(attacker: int, victim: int, amount: float, _p: Vector3, _h: bool, lethal: bool) -> void:
 		_confirms.append([attacker, victim, amount, lethal]))
+	return game
 
-	# Everybody stands still, the target eight metres in front of both shooters, while the server records them.
+
+## Everybody stands still, the target eight metres in front of both shooters, while the server records them.
+func _stand(game: FcGame) -> Dictionary:
 	var floor_y: float = game.player_for(A).controller.state.position.y
 	var spots := {A: Vector3(-1.0, floor_y, 0.0), B: Vector3(1.0, floor_y, 0.0), TARGET: Vector3(0.0, floor_y, -8.0)}
 	# Past the fresh spawn's protection first (the health window, the PROTECTED effect and gs-spawn's ledger, as
@@ -74,9 +89,12 @@ func _run() -> void:
 	var target := game.player_for(TARGET)
 	_ok(target.is_alive() and not game.combat.health_of(TARGET).is_protected(game.current_tick()),
 		"the target stands alive and out of its spawn protection")
-	var t := game.current_tick()
+	return spots
 
-	# A's command for tick T resolves first and kills; B's, fired on T-1, arrives in the same tick after it.
+
+## A's command for tick T resolves first and kills; B's, fired on T-1, arrives in the same tick after it.
+func _first_kill(game: FcGame, spots: Dictionary, t: int) -> void:
+	var target := game.player_for(TARGET)
 	var a_shot := _fire(game, A, t, float(t - LAG), spots[TARGET], 1000.0)
 	_ok(not target.is_alive(), "A's shot kills the target")
 	_ok(int(game._died_tick.get(TARGET, -1)) == t, "the death is stamped with A's command tick %d (got %s)" % [t, game._died_tick.get(TARGET)])
@@ -97,6 +115,8 @@ func _run() -> void:
 	_ok(game._unlag_traded.is_empty(), "and nothing is left marked as traded")
 	_confirms.clear()
 
+
+func _late_shots(game: FcGame, spots: Dictionary, t: int) -> void:
 	# A shot whose shooter already saw the corpse (view tick after the death) does not hit it.
 	for _k in range(3):
 		_hold(game, spots)
@@ -113,11 +133,6 @@ func _run() -> void:
 	var plain := _make_shot(game, B, now, spots[TARGET], 30.0)
 	var _r := game.combat.resolve_shot(plain, float(t - LAG))
 	_ok(not _hit(plain), "a rewind outside the shot loop does not raise the dead")
-
-	print("%d checks, %d failed" % [_checks, _failed])
-	remove_child(game)
-	game.queue_free()
-	get_tree().quit(0 if _failed == 0 else 1)
 
 
 func _hold(game: FcGame, spots: Dictionary) -> void:

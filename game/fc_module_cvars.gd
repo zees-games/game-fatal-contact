@@ -204,53 +204,6 @@ func _add_unlag_cvar() -> void:
 			log_info("lag compensation limit changed", {"ms": game.max_unlag_ms}))
 
 
-## The hitscan rewind's knobs: `sv_shot_bracket_max_span`, `sv_shot_ease_max` and `sv_shot_rewind_log_sec` (server), `cl_shot_view_cone_deg` (client); see [member FcGame.shot_bracket_max_span].
-func _add_shot_rewind_cvars() -> void:
-	add_cvar("sv_shot_bracket_max_span", str(game.shot_bracket_max_span),
-		"Widest snapshot pair, in ticks, a hitscan shot is rewound across as the shooter drew it; wider is refused to the ring (0 no limit)",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.shot_bracket_max_span = new_value.to_int()
-			log_info("shot bracket span limit changed", {"ticks": game.shot_bracket_max_span}))
-	add_cvar("sv_shot_ease_max", str(game.shot_ease_max),
-		"Largest resume ease, in metres, a shot may say it drew a target off its samples by; larger is refused (0 no limit)",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.shot_ease_max = new_value.to_float()
-			log_info("shot ease limit changed", {"m": game.shot_ease_max}))
-	add_cvar("sv_shot_rewind_log_sec", str(game.shot_rewind_log_sec),
-		"Seconds between log lines of how hitscan rewinds stood their targets, when a fallback grew (0 never)",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.shot_rewind_log_sec = new_value.to_float()
-			log_info("shot rewind log period changed", {"sec": game.shot_rewind_log_sec}))
-	add_cvar("sv_native_shots", str(game.native_shots),
-		"1 walks hitscan pellets natively (GameSpice Sim GSSimShots), 0 runs the script tracer",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.native_shots = new_value.to_int()
-			game.apply_native_shots()
-			log_info("native shots changed", {"on": game.native_shots}))
-	add_cvar("sv_native_unlag", str(game.native_unlag),
-		"1 keeps lag-compensation history natively (GameSpice Sim GSSimUnlagRing), 0 in script",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.native_unlag = new_value.to_int()
-			game.apply_native_unlag()
-			log_info("native unlag changed", {"on": game.native_unlag}))
-	add_cvar("sv_shot_debug", "1" if game.shot_debug else "0",
-		"Logs one line per human hitscan shot: its ray, the nearest rewound target and who was hit (0 off)",
-		GSConVar.FLAG_NOTIFY).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.shot_debug = new_value.to_int() != 0)
-	add_cvar("cl_shot_view_cone_deg", str(game.shot_view_cone_deg),
-		"Degrees off the aim within which a shot names a target's own snapshot pair to the server (0 every target)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.shot_view_cone_deg = new_value.to_float()
-			log_info("shot view cone changed", {"deg": game.shot_view_cone_deg}))
-
-
 ## `stats_report` (gs-game's family cvar): 1 files the players' stats with the backbone. Off by default. The old `arena_stats_report` is a loud renamed shim (fc_renamed_names.gd).
 func _add_stats_report_cvar() -> void:
 	var _cv := GSGameStatsReport.bind(self,

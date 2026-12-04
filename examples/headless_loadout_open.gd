@@ -147,9 +147,11 @@ func _phase_reopens() -> void:
 	var settled_nodes := -1
 	for n in OPENS:
 		var added := [0]
+		var who: Array[String] = []
 		var count := func(_node: Node) -> void:
 			if not _is_world_body(_node):
 				added[0] += 1
+				who.append(str(_node.get_path()))
 		get_tree().node_added.connect(count)
 		await _menu.call(&"open")
 		await _frames(3)
@@ -160,7 +162,7 @@ func _phase_reopens() -> void:
 		if settled_nodes >= 0:
 			_check(nodes == settled_nodes, "open %d leaves the node count where it was" % (n + 2), "%d -> %d" % [settled_nodes, nodes])
 		settled_nodes = nodes
-		_check(added[0] == 0, "open %d puts no node into the tree" % (n + 2), "%d entered" % added[0])
+		_check(added[0] == 0, "open %d puts no node into the tree" % (n + 2), "%d entered %s" % [added[0], who.slice(0, 4)])
 		print("  open %d: %d nodes entered the tree, tree holds %d" % [n + 2, added[0], nodes])
 		_screen.close()
 		await _frames(3)
