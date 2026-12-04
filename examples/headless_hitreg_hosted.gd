@@ -98,9 +98,9 @@ func _run() -> void:
 	print("game-fatal-contact: hosted solo, %d bots, scoped taps at a drawn bot %.0f-%.0f m out; server cvars %s" % [BOTS, NEAR_M, FAR_M, _server_cvars()])
 	# Its own server log: two suites sharing a box's user dir read each other's server from the shared default.
 	FcSimHost.server_log = "user://logs/sim_server_%s.log" % _suite()
-	FcSimHost.ask_cvars = _server_cvars() + PackedStringArray(["sv_shot_debug=1"])
+	FcSimHost.ask_cvars = _server_cvars() + PackedStringArray(["sv_shot_debug=1", "mp_loadout_allow=primary=tag:scoped"])
 	FcSimHost.ask_map = "dm_atrium"
-	FcSimHost.ask_mode = "snipers"
+	# Only snipers is the loadout rule now, not a mode (FcModes.LEGACY_IDS).
 	FcSimHost.hold_joined_sec = 1.0
 	for act in [FcBindings.FIRE, FcBindings.AIM, FcBindings.RELOAD]:
 		if not InputMap.has_action(act):
