@@ -142,6 +142,8 @@ var _offline := true
 var _tick_budget: FcTickBudget = FcTickBudget.new()
 ## `--sim_host 1`: the solo game as a loopback server process this client joined, else null.
 var _sim_host: FcSimHost = null
+## The last map whose level this client drew; where a map it cannot load sends a solo game back to.
+var _last_good_map_id: StringName = &""
 ## The console of that process; null in every other session.
 var host_console: FcHostConsole = null
 var _solo_binder: GSGameConfigBinder = null

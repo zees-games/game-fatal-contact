@@ -22,6 +22,9 @@ const FcControlPoints := preload("../game/fc_control_points.gd")
 
 const PLAYERS := 4
 const TICKS := 8
+## Then the match runs this long (two seconds at 64 Hz) and everyone must stand on floor inside the map: the sky spawn the
+## owner filmed (cp-orange-x3 on 2026-12-04: players floating in an empty sky) is a player with nothing under it.
+const SETTLE_TICKS := 128
 ## Past the map's own bounds plus this, a spawned player is outside the level.
 const REACH_SLACK := 8.0
 
@@ -70,7 +73,7 @@ func _one(id: StringName, catalogue: GSMapCatalogue) -> void:
 	var plays := PackedStringArray()
 	# Imported maps list their modes; a built-in lists none and hosts what it is built for, so free-for-all stands in.
 	for m in (listed if not listed.is_empty() else PackedStringArray(["ffa"])):
-		if ["ffa", "cp", "gungame"].has(m) and not plays.has(m):
+		if ["ffa", "tdm", "cp", "ctf", "gungame"].has(m) and not plays.has(m):
 			plays.append(m)
 	if plays.has("ffa") and plays.has("gungame"):
 		plays.remove_at(plays.find("gungame"))
@@ -99,6 +102,10 @@ func _play(map: FcMap, mode_id: String) -> String:
 	match mode_id:
 		"cp":
 			game.mode = FcMode.control_point()
+		"tdm":
+			game.mode = FcMode.team_deathmatch()
+		"ctf":
+			game.mode = FcMode.capture_the_flag()
 		"gungame":
 			game.mode = FcMode.gun_game_mode()
 		_:
@@ -116,7 +123,19 @@ func _play(map: FcMap, mode_id: String) -> String:
 		game.start(0)
 		for _t in TICKS:
 			game.tick({})
+		var started: Array[Vector3] = []
+		for b in PLAYERS:
+			started.append(game.player_for(b + 1).controller.state.position if game.player_for(b + 1) != null else Vector3.ZERO)
+		var landed: Array[bool] = [false, false, false, false]
+		for _t in SETTLE_TICKS:
+			game.tick({})
+			for b in PLAYERS:
+				var p := game.player_for(b + 1)
+				if p != null and p.controller.state.is_grounded():
+					landed[b] = true
 		var reach := map.extent + REACH_SLACK
+		# A surf map is slid down in the air by design: it counts as standing while the player stays inside the map.
+		var surfing := map.movement_profile == &"surf"
 		for b in PLAYERS:
 			var player := game.player_for(b + 1)
 			if player == null:
@@ -125,6 +144,10 @@ func _play(map: FcMap, mode_id: String) -> String:
 			var at: Vector3 = player.controller.state.position
 			if not is_finite(at.x + at.y + at.z) or absf(at.x) > reach or absf(at.z) > reach:
 				why = "player %d spawned at %s, outside reach %.0f" % [b + 1, at, reach]
+				break
+			# Stood on floor at some point in two seconds, or is in swim or ladder mode (a custom mode: pacific-b1 and the surf islands have water): a spawn over nothing never lands.
+			if absf(at.y) > reach or not (landed[b] or surfing or player.controller.state.mode >= GSFpsState.FIRST_CUSTOM_MODE):
+				why = "player %d at %s is not standing on floor after %d ticks (a sky spawn; spawned at %s, mode %d)" % [b + 1, at, SETTLE_TICKS, started[b], player.controller.state.mode]
 				break
 		if why == "" and mode_id == "cp" and (game.objectives == null or game.objectives.layout != &"cp"):
 			why = "no control point layout was built"

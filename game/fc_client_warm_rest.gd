@@ -107,6 +107,11 @@ func _build_platform() -> void:
 	platform.spawned_fn = func() -> bool: return player != null and player.camera != null
 	add_child(platform)
 	gate = platform.gate
+	# gs-game installs the content client only for an offline game, and a link to this machine's own server is not
+	# offline, so without this the client could not fetch a delivered or converted map's pack: the sync failed, the
+	# cover lifted, and the player the server had spawned hung in an empty sky.
+	if _sim_host != null and DisplayServer.get_name() != "headless":
+		var _cloud := GSGameStandaloneContent.install(self, gate)
 	_widen_cover_slice()
 	# A browser's first start compiles every shader while the weapons warm (slow frames of 0.3 to 3 s): the
 	# "weapons" hold, progressing all along, ended 19.9 s after the gate closed, past the 20 s default.

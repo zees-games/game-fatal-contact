@@ -316,10 +316,10 @@ func _build_netcode() -> GSResult:
 
 	# A map that cannot be had must not leave the cover up forever: let the hold go.
 	if extras.maps != null:
-		extras.maps.fetch_failed.connect(func(_map: GSMapDef, _error: GSError) -> void:
-			gate.release(&"map"))
-		extras.maps.change_aborted.connect(func(_id: StringName, _reason: String) -> void:
-			gate.release(&"map"))
+		extras.maps.fetch_failed.connect(func(map: GSMapDef, error: GSError) -> void:
+			_on_map_unavailable(map.id if map != null else &"", error.message if error != null else "unknown"))
+		extras.maps.change_aborted.connect(func(id: StringName, reason: String) -> void:
+			_on_map_unavailable(id, reason))
 	elif _level_map == null and not _level_busy:
 		# No map sync, so no announcement will draw the level: draw the one the game was set up on.
 		_enter_level.call(true)
@@ -797,3 +797,4 @@ func _launch_offline_bots(count: int) -> void:
 		"offline: %d bots, %d ms over %d frames"
 		% [_bots.size(), (Time.get_ticks_usec() - started) / 1000, frames + 1]
 	)
+

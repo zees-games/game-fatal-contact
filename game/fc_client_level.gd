@@ -171,6 +171,7 @@ func _on_map_changed(map: GSMapDef) -> void:
 
 	if adopted != null:
 		game.map = adopted
+		_last_good_map_id = adopted.id
 		# **And every player already here moves with it**.
 		for player in game.players():
 			if player != null and player.map_in_hand() != adopted:
@@ -183,6 +184,8 @@ func _on_map_changed(map: GSMapDef) -> void:
 		GSLog.warn(CHANNEL, "the announced map has no local geometry", {
 			"map": String(map.id),
 		})
+		_on_map_unavailable(map.id, "this build has no geometry for it")
+		return
 
 	if _level_map != null and _level_map == game.map:
 		# The game was not rebuilt (FcMapSession: the client was set up on this map; a rebuild makes a
@@ -218,3 +221,17 @@ func _on_map_changed(map: GSMapDef) -> void:
 			if game.map != null and game.map.is_imported() and game.map.author != "" else ""
 		)
 		hud.notice("Now playing %s%s." % [map.name_or_id(), by])
+
+
+## A map this client cannot have. [b]Never a sky:[/b] the cover is not lifted onto a world with no level for a player the server
+## has spawned. Say so loudly, and under this machine's own server go back to the map that was loaded.
+func _on_map_unavailable(id: StringName, reason: String) -> void:
+	var back := _last_good_map_id
+	if back == &"" and _level_map != null:
+		back = _level_map.id
+	GSLog.error(CHANNEL, "the map cannot be loaded here", {"map": String(id), "reason": reason, "back_to": String(back)})
+	if hud != null:
+		hud.notice("Could not load map %s: %s" % [id, reason])
+	if _sim_host != null and host_console != null and back != &"" and back != id:
+		GSLog.result(CHANNEL, "back to the previous map", await host_console.ask("host_change %s -" % back))
+	gate.release(&"map")
