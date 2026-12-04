@@ -20,6 +20,17 @@ static var _q_gate_seed := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 var _gate_native := false
 
 
+## The most the view may roll in total, in degrees: the movement roll (strafe, slide, wall-run: capped at
+## its own `roll_limit`), the camera shake and a hit's flinch each stay small alone but summed they stacked
+## to a canted view (the owner's "my view was slanted"). Every one of them decays, so this only bounds the peak.
+const ROLL_TOTAL_LIMIT_DEG := 6.0
+
+
+## The camera's roll in radians: [param effects_rad] (shake and flinch) plus [param motion_deg] (movement), bounded by [constant ROLL_TOTAL_LIMIT_DEG].
+static func view_roll(effects_rad: float, motion_deg: float) -> float:
+	return clampf(effects_rad + deg_to_rad(motion_deg), -deg_to_rad(ROLL_TOTAL_LIMIT_DEG), deg_to_rad(ROLL_TOTAL_LIMIT_DEG))
+
+
 ## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim, cl_native_r_gate,
 ## cl_native_r_pose): each remote body's present queues its turn, gun, tag and the rest of its present for [method close_render_batch].
 ## Without the gs-sim module every stage stays in script.
@@ -287,7 +298,7 @@ func _aim_camera(drawn: GSFpsState, delta: float) -> void:
 	camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
 	camera.global_rotation = Vector3(
 		deg_to_rad(drawn.pitch + punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
-		camera_roll + deg_to_rad(lean)
+		view_roll(camera_roll, lean)
 	)
 	if third_person and camera.current:
 		_place_third_person(drawn, delta)

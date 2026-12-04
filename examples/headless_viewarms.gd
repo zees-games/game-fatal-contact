@@ -16,6 +16,12 @@ const WEAPONS := 27
 ## Metres a hand may sit from its target: the IK lands exactly when the target is in reach. The sniper's aim holds the grip 0.06 m
 ## from the shoulder, inside the arm's folded minimum (the clamp in the arms node keeps the elbow from collapsing), so it stops
 ## 0.030 to 0.034 m short; a hand further than 4 cm is a real miss.
+# A drawn arm (both bones, shoulder to wrist) never grows past this in any phase. Measured 2026-12-04: 0.52 to 1.25 m
+# across weapons (the rifles aiming, the minigun, marksman and the derringer reload are the long ones: the owner's "stretched arms"); the ceiling is
+# the worst seen today, so it catches new stretch and must come DOWN as the arm rig is fixed (see the Nightly item).
+const ARM_CHAIN_MAX_M := 1.30
+const SKELETON_SCALE_MAX := 1.15
+
 const REACH_M := 0.04
 ## Pixels the hand target may sit from the drawn grip on screen.
 const PIXEL_PX := 2.0
@@ -123,7 +129,7 @@ func _weapon(me: Node, id: StringName) -> void:
 	var yaw: float = sampler.yaw
 	var hip_x := 0.0
 	for phase: String in PHASES:
-		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "ext": 0.0, "scale": 1.0}
+		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
@@ -164,9 +170,9 @@ func _weapon(me: Node, id: StringName) -> void:
 					continue
 				while me.arsenal.is_reloading():
 					await _sample(worst, 0.0)
-		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, %d samples" % [id, phase, worst.reach, worst.pixel, worst.n]
+		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
-		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near(), what, detail)
+		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
 
 
@@ -253,6 +259,17 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 			var drawn: Vector3 = animated.global_transform * (pair[2] as Vector3)
 			worst.pixel = maxf(worst.pixel, camera.unproject_position(pair[1]).distance_to(camera.unproject_position(drawn)))
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)
+		# Both arms' bone chains (shoulder to elbow to wrist, metres in the world): a stretched arm is a longer chain.
+		for side: String in ["R", "L"]:
+			var up := skeleton.find_bone("UpperArm." + side)
+			var low := skeleton.find_bone("LowerArm." + side)
+			var wrist := skeleton.find_bone("Middle1." + side)
+			if up < 0 or low < 0 or wrist < 0:
+				continue
+			var a := skeleton.get_bone_global_pose(up).origin
+			var b := skeleton.get_bone_global_pose(low).origin
+			var c := skeleton.get_bone_global_pose(wrist).origin
+			worst.armlen = maxf(worst.armlen, (a.distance_to(b) + b.distance_to(c)) * skeleton.global_transform.basis.get_scale().x)
 		var sets := _arm_sets(camera)
 		if sets != 1:
 			worst.sets = sets

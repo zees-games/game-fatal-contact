@@ -469,6 +469,8 @@ func _note_hit_direction(damage: GSDamage) -> void:
 
 
 func _on_local_died(_damage: GSDamage) -> void:
+	# A flinch still running at death would carry its roll into the next life.
+	_aim_break.clear()
 	if presentation == null or player == null:
 		return
 	FcLoadTimeline.first_use("death")
