@@ -337,6 +337,7 @@ func _tap(g: Object, me: FcPlayer, target: FcPlayer, tally: Dictionary) -> Strin
 		tally["taps"], def.id, range_m, victim, speed, miss_m, pin["cam_deg"], pin["eye_gap"], "HIT" if said_hit else "miss",
 		"HIT" if waited else ("other-tap" if other else "nothing"), _shot.tick, (pin["feet"] as Vector3).snappedf(0.001),
 		_shot.direction.normalized().snappedf(0.00001)]
+	row += "  drawn_crouch %.3f" % float(pin["crouch"])
 	if pin["blocked"]:
 		row += "  (line to the torso blocked as it left)"
 	if pin["invulnerable"]:
@@ -352,7 +353,7 @@ func _tap(g: Object, me: FcPlayer, target: FcPlayer, tally: Dictionary) -> Strin
 ## on the frame the shot left: the target's torso and feet, whether the drawn body was hit, blocked or spawn-protected.
 func _fire(g: Object, me: FcPlayer, target: FcPlayer, def: GSWeaponDef) -> Dictionary:
 	var pin := {"at": torso(target), "feet": target.global_position, "cam_deg": 0.0, "eye_gap": 0.0, "drawn_hit": false,
-		"drawn_why": "", "blocked": false, "invulnerable": false}
+		"drawn_why": "", "blocked": false, "invulnerable": false, "crouch": target.controller.state.crouch_fraction}
 	var pinned := false
 	Input.action_press(FcBindings.FIRE)
 	if me.arsenal.fire_mode() == GSWeaponDef.Fire.CHARGE:
@@ -384,6 +385,7 @@ func _fire(g: Object, me: FcPlayer, target: FcPlayer, def: GSWeaponDef) -> Dicti
 			continue
 		pin["at"] = torso(target)
 		pin["feet"] = target.global_position
+		pin["crouch"] = target.controller.state.crouch_fraction
 		pin["drawn_hit"] = _drawn_on(me, _shot, target)
 		# Protected as the shot left (a bot respawned while tracked): the client draws no flesh on it and
 		# the server lands "invulnerable", both by design (dedicated r1 taps 12, 16, 20, 24, 29).
@@ -392,7 +394,7 @@ func _fire(g: Object, me: FcPlayer, target: FcPlayer, def: GSWeaponDef) -> Dicti
 		# shooter while tracked is the shooter's miss on both ends, not a lost shot.
 		var combat: GSCombatManager = g.get("combat")
 		pin["blocked"] = combat != null and (not _clear(combat, combat.hitbox_sets(), _shot.origin, target)
-			or _world_first(combat, _shot, pin["at"]))
+			or _world_first(combat, _shot, pin["at"]) or _stacked(g, me, target))
 		if not pin["drawn_hit"]:
 			pin["drawn_why"] = _drawn_detail(me, _shot, target)
 	Input.action_release(FcBindings.FIRE)
@@ -423,6 +425,16 @@ func _pick(g: Object, me: FcPlayer) -> FcPlayer:
 			best_d = score
 			best = p
 	return best
+
+
+## Whether another live body stands within a body's width of [param target]: respawned bots can land on one spot, and a
+## ray through both bodies is drawn on one and judged on the other, which is neither end's lost shot.
+static func _stacked(g: Object, me: FcPlayer, target: FcPlayer) -> bool:
+	for p: FcPlayer in g.call("players"):
+		if p != me and p != target and p.is_alive() \
+				and Vector2(p.global_position.x - target.global_position.x, p.global_position.z - target.global_position.z).length() < BODY_RADIUS_M:
+			return true
+	return false
 
 
 ## Whether the first thing on the line from [param eye] to [param p]'s drawn torso, world or body, is that bot's own
@@ -489,7 +501,7 @@ static func _drawn_detail(me: FcPlayer, shot: GSShot, target: FcPlayer) -> Strin
 		var on := target.hitboxes.intersect_ray(shot.origin, dir, 400.0)
 		zones = "zones %s%s" % ["enabled" if target.hitboxes.enabled else "DISABLED", (" hit %s" % str(on.point.snappedf(0.001))) if on.ok() else " missed"]
 		for box in target.hitboxes.hitboxes():
-			zones += " %s@%s" % [box.name, str(box.global_position.snappedf(0.01))]
+			zones += " %s@%s r%.3f h%.3f" % [box.name, str(box.global_position.snappedf(0.001)), box.radius, box.height]
 	return "met %s; %s; invulnerable_view %s" % [met, zones, str(target.invulnerable_view)]
 
 

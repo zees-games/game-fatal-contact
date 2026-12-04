@@ -17,6 +17,9 @@ func fit_hitboxes_to_stance() -> void:
 func shot_fx_trace(from: Vector3, dir: Vector3, reach: float) -> Dictionary:  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 	if hitboxes == null or not hitboxes.enabled:
 		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
+	# A drawn remote body is never ticked here, so its zones stayed standing while the body crouched: the spark (and the
+	# hit marker) landed above a crouched head the server's fitted zones miss (hosted hitreg, 1 tap in 20).
+	fit_hitboxes_to_stance()
 	var hit := hitboxes.intersect_ray(from, dir.normalized(), reach)
 	if not hit.ok():
 		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
