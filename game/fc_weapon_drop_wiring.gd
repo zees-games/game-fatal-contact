@@ -203,7 +203,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 		game.get_physics_process_delta_time(), def, velocity)
 	if held and not was:
 		return
-	if _use_hold(game, id, player, def, use_now):
+	if _use_hold(game, id, player, def, use_now, (pair[1] as GSWeaponCommand).aim_direction()):
 		pass
 	elif auto_pickup and game.weapon_drops.count() > 0:
 		var _taken: int = game.weapon_drops.take_for(player.arsenal, player.controller.state.position + Vector3.UP * 0.5, id, def)
@@ -294,14 +294,15 @@ static func _swallowed(game) -> Dictionary:
 
 
 ## The use key on a dropped weapon: the shared rules in [GSWeaponUseKey].
-static func _use_hold(game, id: int, player, def: GSPlayerClassDef, pressed: bool) -> bool:
+## [param aim] is this tick's look from the command: this runs before the player's own tick takes the command, so the player's aim is the last tick's, and a tap whose edge landed on a turn missed the weapon it was aimed at (no second edge comes).
+static func _use_hold(game, id: int, player, def: GSPlayerClassDef, pressed: bool, aim: Vector3) -> bool:
 	var keys: Dictionary = game.get_meta(&"use_keys", {})
 	game.set_meta(&"use_keys", keys)
 	var key: GSWeaponUseKey = keys.get(id)
 	if key == null:
 		key = GSWeaponUseKey.new()
 		keys[id] = key
-	return key.step(game.weapon_drops, player.arsenal, player.muzzle_position(), player.aim_direction(), id, pressed,
+	return key.step(game.weapon_drops, player.arsenal, player.muzzle_position(), aim, id, pressed,
 		game.get_physics_process_delta_time(), def, game.team_of(id) if not game.teams().is_empty() else 0)
 
 

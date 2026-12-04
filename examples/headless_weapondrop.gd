@@ -18,7 +18,7 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 55
+const EXPECTED_CHECKS := 57
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -253,6 +253,8 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 	var mine_at: Vector3 = player.muzzle_position()
 	_check(Vector2(old_at.x - mine_at.x, old_at.z - mine_at.z).length() < 0.4, "and it dropped where the player stands, not where the taken gun lay", str(old_at, mine_at, aim_at))
 
+	await _check_pickup_while_looking_down(game, drops, player, snap, other)
+
 	_check_railgun_slot()
 
 	_check_pickup_panel(game, drops, player, rules, snap)
@@ -389,6 +391,39 @@ func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, r
 	stub.free()
 	player.camera = null
 	cam.queue_free()
+
+
+## The use key through a command that carries a real look (yaw and pitch), on a weapon lying a couple of metres off and below the eye:
+## the prompt the client draws and the pickup the server runs must agree on it.
+func _check_pickup_while_looking_down(game: FcGame, drops: GSWeaponDrops, player, snap: Dictionary, foreign: StringName) -> void:
+	drops.clear()
+	drops.rules.pickup_delay = 0.0
+	var look := GSWeaponCommand.new()
+	look.yaw = 0.7
+	look.pitch = -0.45
+	var dir := look.aim_direction()
+	var eye: Vector3 = player.muzzle_position()
+	var state: Dictionary = (snap["state"] as Dictionary).duplicate()
+	state["id"] = foreign
+	var lying := drops.spawn(state, eye + dir * 2.0, Vector3.ZERO, 22)
+	var cmd := GSWeaponCommand.new()
+	cmd.yaw = look.yaw
+	cmd.pitch = look.pitch
+	cmd.set_button(GSWeaponCommand.BUTTON_USE, true)
+	game.tick({21: [GSFpsCommand.new(), cmd]})
+	await get_tree().physics_frame
+	var seen := drops.prompt_for(player.arsenal, player.muzzle_position(), player.aim_direction(), game.weapon_drop_class_of(21), game.team_of(21) if not game.teams().is_empty() else 0)
+	_check(not seen.is_empty() or not drops.has_drop(lying), "a weapon 2 m off, looked down at, is offered or taken", str(seen))
+	var up := GSWeaponCommand.new()
+	up.yaw = look.yaw
+	up.pitch = look.pitch
+	game.tick({21: [GSFpsCommand.new(), up]})
+	await get_tree().physics_frame
+	cmd.set_button(GSWeaponCommand.BUTTON_USE, true)
+	game.tick({21: [GSFpsCommand.new(), cmd]})
+	await get_tree().physics_frame
+	_check(not drops.has_drop(lying), "the use key takes a weapon looked down at from 2 m", str(drops.count()))
+
 
 
 func _check_railgun_slot() -> void:
