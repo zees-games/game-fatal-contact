@@ -6,6 +6,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ## presented by the script, by the native codes and by the native thinning (FcPlayer.present_crowd), keep the same thinning counters and animation
 ## gates every frame. Skips without GSSimPresentLod (the third crowd without its schedule). Run: ./game.sh --no-parse test headless_present_native
 
+const FcTeamBodies := preload("../game/fc_team_bodies.gd")
 const BODIES := 200
 const FRAMES := 40
 
@@ -149,5 +150,56 @@ func _run() -> void:
 	FcPlayer.present_schedule_native = true
 	for p: FcPlayer in pair:
 		p.free()
+	_follow_parity()
 	FcPlayer.release_crowd()
 	_report()
+
+
+## follow_team_bodies: with the native list and with the script loop the same bodies end up judged for the same side, and the library
+## must have `follow_changes` (so a box that loads an old library fails here rather than running the script twice).
+class Spy:
+	extends FcPlayer
+	var asked := 0
+
+	func follow_team_body() -> void:
+		if _team_judged == Vector2i(team, FcTeamBodies.version):
+			return
+		asked += 1
+		_team_judged = Vector2i(team, FcTeamBodies.version)
+
+
+func _spies() -> Array:
+	var out: Array = []
+	for i in 40:
+		var p := Spy.new()
+		add_child(p)
+		p.global_position = Vector3(i * 3.0, 0.0, 0.0)
+		out.append(p)
+	return out
+
+
+func _follow_parity() -> void:
+	var a := _spies()
+	var b := _spies()
+	FcPlayer.classify_crowd(a, Vector3.ZERO, Vector3.FORWARD, [])
+	var have: bool = FcPlayer._crowd_lod != null and FcPlayer._crowd_lod.has_method(&"follow_changes")
+	_check(have, "the loaded gs-sim library has GSSimPresentLod.follow_changes (marker: native build in use)")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	for round_at in 6:
+		for i in 40:
+			var t := rng.randi_range(0, 2)
+			a[i].team = t
+			b[i].team = t
+		FcTeamBodies.version += round_at % 2
+		FcPlayer.follow_native = true
+		FcPlayer.follow_team_bodies(a)
+		FcPlayer.follow_native = false
+		FcPlayer.follow_team_bodies(b)
+		FcPlayer.follow_native = true
+		var same := true
+		for i in 40:
+			same = same and a[i].asked == b[i].asked and a[i]._team_judged == b[i]._team_judged
+		_check(same, "follow round %d: native list judges the same bodies as the script loop" % round_at)
+	for p: FcPlayer in a + b:
+		p.free()
