@@ -142,8 +142,8 @@ var _shot_body_trace: Callable
 
 ## Where a drawn shot from [param eye] along [param dir] meets a player within [param reach]: the nearest other live
 ## player's hit zones (FcPlayer.shot_fx_trace), as {position, normal, collider}, or empty. The spark ray's body judge.
-func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
-	var best := {}
+func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+	var best := {}  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	var best_d := reach
 	if game == null:
 		return best
@@ -152,13 +152,13 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 		# A spawn-protected body takes no hit (the server answers "invulnerable"): no flesh is drawn on it.
 		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view:
 			continue
-		var at: Dictionary = p.shot_fx_trace(eye, dir, best_d)
+		var at: Dictionary = p.shot_fx_trace(eye, dir, best_d)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 		if not at.has("position"):
 			continue
 		var d := eye.distance_to(at["position"])
 		if d <= best_d:
 			best_d = d
-			best = {"position": at["position"], "normal": at["normal"], "collider": p}
+			best = {"position": at["position"], "normal": at["normal"], "collider": p}  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	return best
 
 
@@ -168,19 +168,19 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 ## drew a miss on a still bot the server's flat trace let it hit (headless_hitreg_hosted_gd tap 4, 2026-11-28).
 func _shot_world_reach(eye: Vector3, dir: Vector3, reach: float) -> float:
 	var trace: Object = game.combat.trace if game.combat != null else null
-	if trace == null or not trace.has_method(&"_world_ray"):
+	if trace == null or not trace.has_method(&"_world_ray"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 		return reach
 	var full := reach
 	var arsenal: Object = player.arsenal if player != null and is_instance_valid(player) else null
-	var slot: Object = arsenal.call(&"current") if arsenal != null and arsenal.has_method(&"current") else null
-	var def: Object = slot.get(&"def") if slot != null else null
-	var tuning: Object = def.get(&"tuning") if def != null else null
+	var slot: Object = arsenal.call(&"current") if arsenal != null and arsenal.has_method(&"current") else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+	var def: Object = slot.get(&"def") if slot != null else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+	var tuning: Object = def.get(&"tuning") if def != null else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	if tuning != null and &"max_range" in tuning:
-		full = maxf(reach, float(tuning.get(&"max_range")))
+		full = maxf(reach, float(tuning.get(&"max_range")))  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	# The world-only half of GSTrace.ray, as GSTrace.line_of_sight asks it: no hitboxes, no ray observer.
-	var wall: Object = trace.call(&"_world_ray", eye, dir, full)
-	if wall != null and bool(wall.call(&"ok")):
-		return float(wall.get(&"distance"))
+	var wall: Object = trace.call(&"_world_ray", eye, dir, full)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+	if wall != null and bool(wall.call(&"ok")):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+		return float(wall.get(&"distance"))  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	return full
 
 ## The roof the world's physics layout names, for the name tags, the roof sounds and the shot effects.
@@ -209,21 +209,21 @@ func _present_roof(delta: float, eye: Vector3) -> void:
 ## Older fc-weapons have no body_trace: their ray keeps its full mask, since the capsule is then the only body it can meet.
 func _judge_shot_bodies() -> void:
 	var shot_rig: Object = player.weapons if player != null else null
-	if shot_rig == null or not is_instance_valid(shot_rig) or not shot_rig.has_method(&"shot_fx"):
+	if shot_rig == null or not is_instance_valid(shot_rig) or not shot_rig.has_method(&"shot_fx"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 		return
-	var shot_fx: Object = shot_rig.call(&"shot_fx")
+	var shot_fx: Object = shot_rig.call(&"shot_fx")  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	if shot_fx == null:
 		return
 	if not _shot_body_trace.is_valid():
 		_shot_body_trace = shot_body_trace
 	if not &"body_trace" in shot_fx:
 		return
-	shot_fx.set(&"body_trace", _shot_body_trace)
+	shot_fx.set(&"body_trace", _shot_body_trace)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
 	# mirror on another layer drew a miss on a body the server hit. Only with body_trace: a world-only ray without it
 	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted 2026-11-28).
 	if _roof_mask != 0:
-		shot_fx.set(&"collision_mask", _roof_mask)
+		shot_fx.set(&"collision_mask", _roof_mask)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 
 
 func _process(delta: float) -> void:

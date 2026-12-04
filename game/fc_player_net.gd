@@ -254,13 +254,13 @@ func _predict(tick: int, delta: float) -> void:
 	# first tick as the movement is (gs-weapon 62): replayed from the newest state, each replay shed the bloom of ticks
 	# already shed and refused uses the first pass made, and the cone a shot was drawn in drifted from the server's.
 	var arsenal := player.arsenal
-	if arsenal != null and arsenal.has_method(&"rollback_state"):
+	if arsenal != null and arsenal.has_method(&"rollback_state"):  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 		var slot := tick % WEAPON_ROLLBACK_TICKS
 		if replaying and (not _was_replaying or tick != _last_predicted + 1):
-			var saved: Array = _weapon_rollback[slot]
+			var saved: Array = _weapon_rollback[slot]  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 			if not saved.is_empty() and int(saved[0]) == tick:
-				arsenal.call(&"restore_rollback", saved[1])
-		_weapon_rollback[slot] = [tick, arsenal.call(&"rollback_state")]
+				arsenal.call(&"restore_rollback", saved[1])  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
+		_weapon_rollback[slot] = [tick, arsenal.call(&"rollback_state")]  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 	_was_replaying = replaying
 	_last_predicted = tick
 
@@ -283,14 +283,14 @@ func _predict(tick: int, delta: float) -> void:
 
 ## Ticks of weapon clocks [method _predict] keeps for a replay to start from: two seconds at 64 Hz, past any lead.
 const WEAPON_ROLLBACK_TICKS := 128
-var _weapon_rollback: Array = _empty_rollback()
+var _weapon_rollback: Array = _empty_rollback()  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 var _was_replaying := false
 var _last_predicted := -1
 
-static func _empty_rollback() -> Array:
-	var out: Array = []
+static func _empty_rollback() -> Array:  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
+	var out: Array = []  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 	out.resize(WEAPON_ROLLBACK_TICKS)
-	out.fill([])
+	out.fill([])  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 	return out
 
 

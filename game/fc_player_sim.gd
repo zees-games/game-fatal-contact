@@ -14,13 +14,13 @@ func fit_hitboxes_to_stance() -> void:
 ## Where a drawn shot meets this player, for fc-weapons' spark ray (AwShotFx.body_trace, fc-weapons API 51, through FcClient.shot_body_trace): the server's
 ## hit zones, never the movement capsule (0.305 m against a 0.229 m torso), so a spark on the body means the server's
 ## shot can hit it. Empty when the ray passes between the zones or there are no zones to ask.
-func shot_fx_trace(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
+func shot_fx_trace(from: Vector3, dir: Vector3, reach: float) -> Dictionary:  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 	if hitboxes == null or not hitboxes.enabled:
-		return {}
+		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 	var hit := hitboxes.intersect_ray(from, dir.normalized(), reach)
 	if not hit.ok():
-		return {}
-	return {"position": hit.point, "normal": hit.normal}
+		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
+	return {"position": hit.point, "normal": hit.normal}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 
 ## The zones fitted to [param crouch] (0 standing, 1 crouched): the present stance, or the one a rewound shot was drawn at.
 func fit_hitboxes_to_crouch(crouch: float) -> void:
@@ -405,7 +405,7 @@ func _post_head_fast(tick: int) -> bool:
 ## Only a switch already under way that this server has run for at least its holster and deploy ([method _switch_owed]) less [member fire_settle_slack_ticks] is settled,
 ## so a claimed weapon cannot skip a switch: a weapon not carried, or a hand that is not switching to or from it, is left alone.
 func _settle_fired_weapon(index: int, tick: int) -> void:
-	if arsenal == null or not _command.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or not arsenal.has_method(&"settle_in_hand"):
+	if arsenal == null or not _command.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or not arsenal.has_method(&"settle_in_hand"):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 		return
 	var id := FcContent.weapon_at(index)
 	var current := arsenal.current_def()
@@ -421,7 +421,7 @@ func _settle_fired_weapon(index: int, tick: int) -> void:
 			return
 		if tick - _switch_seen_tick + fire_settle_slack_ticks < _switch_owed(s, slot.def):
 			return
-		if arsenal.call(&"settle_in_hand", s):
+		if arsenal.call(&"settle_in_hand", s):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 			fire_settled += 1
 		return
 
@@ -487,8 +487,8 @@ func tick_weapons(tick: int) -> GSWeaponOutcome:
 	out = weapons.simulate_tick(_command, tick, ctx)
 	# A late shot is timed from its own command's tick, as the shooter's client timed it (gs-weapon 62).
 	if _late_behind_now > 0:
-		if out != null and out.used and arsenal != null and arsenal.has_method(&"rebase_next_use"):
-			arsenal.call(&"rebase_next_use", -_late_behind_now)
+		if out != null and out.used and arsenal != null and arsenal.has_method(&"rebase_next_use"):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
+			arsenal.call(&"rebase_next_use", -_late_behind_now)  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 		_late_behind_now = 0
 	FcFrameProbe.add(&"p_weapons", t_wp)
 	if FcWeaponCensus.on:

@@ -509,9 +509,9 @@ func tick(commands: Dictionary = {}) -> void:
 
 ## One shot of this tick, traced where its shooter saw the others: the command carries how far behind the
 ## client was drawing (-1 for a local player or bot: nothing is rewound).
-func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:
+func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	_fired_tick[shot.attacker] = _tick
-	var pair: Array = commands.get(shot.attacker, [])
+	var pair: Array = commands.get(shot.attacker, [])  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	var lag: float = float(pair[2]) if pair.size() > 2 else -1.0
 	# The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
 	# frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).
@@ -522,8 +522,8 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:
 	# missing from these lines.
 	if shot_debug and pair.size() > 2:
 		_unlag_ray = shot
-		_unlag_nearest = {}
-		_unlag_skipped = {}
+		_unlag_nearest = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
+		_unlag_skipped = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	_resolving_shot = shot
 	_unlag_fired_tick = mini(base, _tick)
 	_resolve_shot(shot, float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0)
@@ -539,13 +539,13 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:
 
 ## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back.
 func _log_shot_debug(shot: GSShot, lag: float) -> void:
-	var victims: Array = []
-	var landed: Array = []
+	var victims: Array = []  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
+	var landed: Array = []  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	for damage in shot.damages:
 		victims.append(damage.victim)
 		# What the hit did: health and armour taken, or why it was refused (a protected spawn, a dead body).
-		landed.append(damage.refusal if damage.refusal != "" else str(snappedf(damage.health_lost + damage.armour_absorbed, 0.1)))
-	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0,
+		landed.append(damage.refusal if damage.refusal != "" else str(snappedf(damage.health_lost + damage.armour_absorbed, 0.1)))  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
+	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0,  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 		"origin": shot.origin.snappedf(0.001), "dir": shot.direction.snappedf(0.00001), "hit": victims, "landed": landed,
 		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped})
 	_unlag_ray = null

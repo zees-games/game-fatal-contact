@@ -145,7 +145,7 @@ func _scatter_idle(outs: Array[GSWeaponOutcome], count: int, shots: Array[GSShot
 func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 	if not is_authority:
 		return
-	var pair: Array = _debug_commands.get(id, [])
+	var pair: Array = _debug_commands.get(id, [])  # perf-lint: allow all sv_shot_debug tooling, off by default
 	if pair.size() < 3:
 		return
 	var fire: GSWeaponCommand = pair[1]

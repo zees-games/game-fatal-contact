@@ -205,7 +205,7 @@ func _unlag_rewind(view_tick: float) -> void:
 		if then == null:
 			# shot_debug: why the bridge gave this target the ring rather than a pair the shooter drew.
 			if shot_debug and _unlag_shot and shot_feet_fn.is_valid():
-				why = str(shot_feet_fn.get_object().get(&"shot_ring_why"))
+				why = str(shot_feet_fn.get_object().get(&"shot_ring_why"))  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
 			then = ring_feet(id, view_tick)
 		if then == null:
 			if shot_debug and _unlag_ray != null:
@@ -235,7 +235,7 @@ func _note_nearest(id: int, feet: Vector3, now: Vector3, why: String = "") -> vo
 	var gap := (_unlag_ray.origin + _unlag_ray.direction * along).distance_to(torso)
 	if not _unlag_nearest.is_empty() and float(_unlag_nearest.gap) <= gap:
 		return
-	_unlag_nearest = {"id": id, "gap": snappedf(gap, 0.001), "dist": snappedf(along, 0.01), "how": String(_last_rewind_key),
+	_unlag_nearest = {"id": id, "gap": snappedf(gap, 0.001), "dist": snappedf(along, 0.01), "how": String(_last_rewind_key),  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
 		"feet": feet.snappedf(0.001), "now": now.snappedf(0.001)}
 	if why != "":
 		_unlag_nearest["why"] = why
@@ -269,7 +269,7 @@ func _confirm_traded_hits(shot: GSShot) -> void:
 	for damage in shot.damages:
 		# Refused for being dead and nothing else: friendly fire or spawn protection on the same body is not a hit.
 		if damage.refusal == DEAD_REFUSAL and _unlag_traded.has(damage.victim) and damage.attacker != damage.victim:
-			hit_confirmed.emit(damage.attacker, damage.victim, 0.0, damage.point, damage.is_headshot(), false)
+			hit_confirmed.emit(damage.attacker, damage.victim, 0.0, damage.point, damage.is_headshot(), false)  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
 	_unlag_traded.clear()
 
 

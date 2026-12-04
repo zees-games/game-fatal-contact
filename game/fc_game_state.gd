@@ -528,12 +528,12 @@ var _unlag_refit: Dictionary[int, bool] = {}
 var _unlag_shooter: int = 0
 ## Server side: id -> the tick a player was killed on, the killing hitscan shot's own command tick (a late one keeps
 ## its tick) or the game tick for anything else. A rewound shot whose view tick is no later traces them alive ([method FcGame._unlag_rewind]).
-var _died_tick: Dictionary = {}
+var _died_tick: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## The command tick of the hitscan shot being traced in [method FcGame.tick]'s shot loop; -1 outside it.
 var _unlag_fired_tick: int = -1
 ## id -> true for a dead player the current shot's rewind traced alive (killed after the shooter's view tick), until
 ## the shot's refused damage is confirmed as a hit ([method FcGame._confirm_traded_hits]).
-var _unlag_traded: Dictionary = {}
+var _unlag_traded: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## Flies simulated bullets when `sv_ballistics` is on; null without gs-weapon's ballistics rules.
 var bullet_bridge: GSWeaponBulletBridge = null
 ## Draws their tracers (client side of a local or listen game).
@@ -684,17 +684,17 @@ var shot_rewind_counts: Dictionary[StringName, int] = {}
 ## stood and the ray's gap to its torso, and who was hit); off by default, for chasing a spark the server did not count.
 var shot_debug: bool = false
 ## This tick's commands, for [member shot_debug]'s "fire refused" line (set at the top of the player loop while it is on).
-var _debug_commands: Dictionary = {}
+var _debug_commands: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## Player id -> whether that player's last simulated command held the trigger, for [member shot_debug].
-var _debug_fire_held: Dictionary = {}
+var _debug_fire_held: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## The key [method count_shot_rewind] counted last, so [member shot_debug] can say how a target was stood.
 var _last_rewind_key: StringName = &""
 ## The hitscan shot being traced, for [member shot_debug]; null between shots.
 var _unlag_ray: GSShot = null
 ## The nearest rewound target to [member _unlag_ray]'s line, for [member shot_debug]'s line.
-var _unlag_nearest: Dictionary = {}
+var _unlag_nearest: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## Player id -> why [member _unlag_ray]'s rewind left that target out ("dead" now, or "unrecorded" at the view tick), for [member shot_debug]'s line.
-var _unlag_skipped: Dictionary = {}
+var _unlag_skipped: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 
 ## Adds one to [member shot_rewind_counts] under [param key].
 func count_shot_rewind(key: StringName) -> void:
