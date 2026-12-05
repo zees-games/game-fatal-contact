@@ -170,7 +170,7 @@ func _reveal_winner() -> void:
 	if winner_reveal == null:
 		_show_match_summary()
 		return
-	var entries := FcMatchText.reveal_entries(ranked)
+	var entries := FcMatchText.reveal_entries(ranked, hud.portrait_of if hud != null else Callable())
 	var team := game.mode != null and game.mode.is_team_mode()
 	winner_reveal.reduced_motion = presentation != null and presentation.settings != null \
 		and presentation.settings.get_bool(&"reduce_motion", false)

@@ -256,6 +256,18 @@ func present_scores() -> void:
 ## The ranked row under the strip: a portrait, rank and kill count per player; in a mode scored
 ## by objectives ranked by captures, then kills, and showing both. Yours is kept in the last
 ## place when you rank below what is shown.
+## A scoreboard record's head: their own avatar, or the stock one their key picks; null headless or before the
+## cache is built. The ranked row and the winner's podium both draw these.
+func portrait_of(record: GSPlayerScore) -> Texture2D:
+	if portrait_cache == null or record == null:
+		return null
+	var id := int(record.key) if record.key.is_valid_int() else 0
+	var who := game.player_for(id) if id != 0 else null
+	var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
+		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))
+	return portrait_cache.portrait(id, avatar)
+
+
 func present_portraits() -> void:
 	var entries: Array[Dictionary] = []
 	var me := str(player.player_id) if _live() else ""
@@ -273,16 +285,13 @@ func present_portraits() -> void:
 		if not shown and record.key != me:
 			continue
 		var id := int(record.key) if record.key.is_valid_int() else 0
-		var who := game.player_for(id) if id != 0 else null
-		var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
-			else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))
 		var side := _team_colour(game.team_of(id)) if teams and id != 0 else Color(0, 0, 0, 0)
 		var entry := {
 			"name": record.display_name, "rank": i + 1, "kills": record.kills, "me": record.key == me,
 			"objectives": FcEvents.objectives_of(record),
 			"ring": side if side.a > 0.0 else Color(1, 1, 1, 0.85),
 			"colour": Color.from_hsv(fmod(float(id) * 0.37, 1.0), 0.55, 0.85),
-			"texture": portrait_cache.portrait(id, avatar) if portrait_cache != null else null,
+			"texture": portrait_of(record),
 		}
 		if shown:
 			entries.append(entry)
