@@ -40,6 +40,11 @@ func _run() -> void:
 	_check(is_zero_approx(FcPlayer.view_roll(0.0, 0.0)), "no effect is no roll")
 	_check(is_equal_approx(FcPlayer.view_roll(deg_to_rad(2.0), 1.0), deg_to_rad(3.0)), "a small roll passes through unchanged")
 
+	# The pitch never passes the poles: a look to the zenith plus a recoil punch used to flip the camera upside down.
+	_check(is_equal_approx(FcPlayer.view_pitch(88.0, 10.0), deg_to_rad(FcPlayer.PITCH_TOTAL_LIMIT_DEG)), "looking straight up with a recoil punch stops short of the zenith")
+	_check(is_equal_approx(FcPlayer.view_pitch(-88.0, -10.0), -deg_to_rad(FcPlayer.PITCH_TOTAL_LIMIT_DEG)), "looking straight down with a nod stops short of the nadir")
+	_check(is_equal_approx(FcPlayer.view_pitch(20.0, 3.0), deg_to_rad(23.0)), "an ordinary pitch passes through unchanged")
+
 	# A flinch ends exactly at 0 and a death clears it.
 	var tun := GSFpsTunables.new()
 	var hit := GSFpsAimBreak.new()
@@ -78,4 +83,4 @@ func _run() -> void:
 			s.sample(1.0 / float(fps))
 		angles.append(s.yaw)
 	_check(absf(angles[0] - angles[1]) < 0.01, "the same mouse motion turns the same angle at 30 and 144 fps", "%.4f vs %.4f" % [angles[0], angles[1]])
-	_report_sections(1, 1, 1, 11)
+	_report_sections(1, 1, 1, 14)

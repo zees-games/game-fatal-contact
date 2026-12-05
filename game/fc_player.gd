@@ -31,6 +31,17 @@ static func view_roll(effects_rad: float, motion_deg: float) -> float:
 	return clampf(effects_rad + deg_to_rad(motion_deg), -deg_to_rad(ROLL_TOTAL_LIMIT_DEG), deg_to_rad(ROLL_TOTAL_LIMIT_DEG))
 
 
+## The most the view may look up or down in total, in degrees. The look pitch alone stops at the poles, but the recoil
+## punch, the landing nod and the scope breath are added on top: past 90 the camera flips over the zenith and the view
+## runs upside down (owner footage 2026-12-05, a sand ceiling under a blue floor).
+const PITCH_TOTAL_LIMIT_DEG := 89.0
+
+
+## The camera's pitch in radians: the look [param pitch_deg] plus the view effects [param effects_deg], held short of the poles.
+static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
+	return deg_to_rad(clampf(pitch_deg + effects_deg, -PITCH_TOTAL_LIMIT_DEG, PITCH_TOTAL_LIMIT_DEG))
+
+
 ## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim, cl_native_r_gate,
 ## cl_native_r_pose): each remote body's present queues its turn, gun, tag and the rest of its present for [method close_render_batch].
 ## Without the gs-sim module every stage stays in script.
@@ -297,7 +308,7 @@ func _aim_camera(drawn: GSFpsState, delta: float) -> void:
 	var shift := camera_motion.eye_shift() if camera_motion != null else Vector3.ZERO
 	camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
 	camera.global_rotation = Vector3(
-		deg_to_rad(drawn.pitch + punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
+		view_pitch(drawn.pitch, punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
 		view_roll(camera_roll, lean)
 	)
 	if third_person and camera.current:
