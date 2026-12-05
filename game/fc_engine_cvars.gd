@@ -223,6 +223,11 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWeaponDropWiring.idle_keys_skip = new_value.to_float() >= 0.5)
+	add_cvar("fc_use_retry_sec", str(FcWeaponDropWiring.use_retry_sec),
+		"Seconds after a use press that found no weapon to take (the drop still in its pickup delay, still rolling, or a late look) in which the server tries the same press again each tick, so one tap takes the weapon; 0 = a press is judged on its one tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(5.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWeaponDropWiring.use_retry_sec = new_value.to_float())
 	add_cvar("sv_trace_mirror", "1" if FcTraceMirror.enabled else "0",
 		"1: every player's native motor (server and predicting client) asks gs-sim's collision mirror of the map's static world (GSSimTraceMirror) for its casts, rests and overlaps instead of the physics space; 0: the space answers",
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(

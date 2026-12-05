@@ -613,8 +613,9 @@ func mouse_drives_view() -> bool:
 
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
-## Ticks the use bit stays up after a press (about 60 ms at 64 Hz).
-const USE_LATCH_TICKS := 4
+## Ticks the use bit stays up after a press (about 125 ms at 64 Hz): long enough that a burst of late or lost commands
+## cannot swallow the whole tap, short of the hold that replaces a weapon.
+const USE_LATCH_TICKS := 8
 
 ## The fire command, from the keyboard and the mouse. [b]`GSWeaponCommand` is a button BITMASK, not
 ## a set of booleans.[/b] `set_button` is the accessor; assigning `.attack` creates nothing and

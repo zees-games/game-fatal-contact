@@ -18,7 +18,7 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 59
+const EXPECTED_CHECKS := 64
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -259,6 +259,8 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 
 	_check_pickup_panel(game, drops, player, rules, snap)
 
+	await _check_single_tap_under_lag(game, drops, player, snap, other, held_def)
+
 	# A splash is stopped by a wall: find a blocked and an open spot round one centre in the real level.
 	drops.clear()
 	_check(drops.can_see.is_valid(), "Fatal Contact gives the drop layer its sight check")
@@ -393,6 +395,57 @@ func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, r
 	stub.free()
 	player.camera = null
 	cam.queue_free()
+
+
+## One tap of the use key (the client keeps the bit up for USE_LATCH_TICKS) over a link that lags and loses commands, on a
+## weapon the client already shows a prompt for but the server still holds in its pickup delay. The server used to judge the
+## press on its one rising-edge tick and drop it; the player tapped again and again. [param loss] is the share of ticks whose
+## command never arrived (the server repeats the last one it had); [param lag] ticks pass before the first bit arrives.
+func _tap(game: FcGame, drops: GSWeaponDrops, player, snap: Dictionary, give: StringName, delay_sec: float, lag: int, loss: float, wait_ticks: int, latch: int = 8) -> bool:
+	drops.clear()
+	drops.rules.pickup_delay = delay_sec
+	var state: Dictionary = (snap["state"] as Dictionary).duplicate()
+	state["id"] = give
+	var lying := drops.spawn(state, player.muzzle_position() + player.aim_direction() * 1.0, Vector3.ZERO, 22)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4242
+	for _i in 3:
+		game.tick({21: [GSFpsCommand.new(), _press(false, GSWeaponCommand.BUTTON_USE)]})
+		await get_tree().physics_frame
+	var last := _press(false, GSWeaponCommand.BUTTON_USE)
+	for k in lag + latch + wait_ticks:
+		var want := k >= lag and k < lag + latch
+		if rng.randf() >= loss or k == lag:
+			last = _press(want, GSWeaponCommand.BUTTON_USE)
+		game.tick({21: [GSFpsCommand.new(), last]})
+		await get_tree().physics_frame
+	return not drops.has_drop(lying)
+
+
+func _check_single_tap_under_lag(game: FcGame, drops: GSWeaponDrops, player, snap: Dictionary, other: StringName, mine: StringName) -> void:
+	var saved_delay := drops.rules.pickup_delay
+	var saved_retry := FcWeaponDropWiring.use_retry_sec
+	FcWeaponDropWiring.use_retry_sec = 0.8
+	var give := other if player.arsenal.carries(mine) else mine
+	var clean := await _tap(game, drops, player, snap, give, 0.5, 0, 0.0, 70)
+	_check(clean, "one tap takes a weapon still in its pickup delay (clean link)")
+	give = other if player.arsenal.carries(mine) else mine
+	var lossy := await _tap(game, drops, player, snap, give, 0.5, 6, 0.3, 80)
+	_check(lossy, "one tap takes it through 6 ticks of lag and 30% lost commands")
+	give = other if player.arsenal.carries(mine) else mine
+	var late := await _tap(game, drops, player, snap, give, 0.5, 13, 0.3, 80)
+	_check(late, "and through 200 ms of lag")
+	FcWeaponDropWiring.use_retry_sec = 0.0
+	give = other if player.arsenal.carries(mine) else mine
+	var legacy := await _tap(game, drops, player, snap, give, 0.5, 0, 0.0, 70)
+	_check(not legacy, "with fc_use_retry_sec 0 the same tap is lost (the old behaviour, so the check can fail)")
+	FcWeaponDropWiring.use_retry_sec = 0.8
+	give = other if player.arsenal.carries(mine) else mine
+	var stale := await _tap(game, drops, player, snap, give, 3.0, 0, 0.0, 120)
+	_check(not stale, "a tap does not reach for a weapon that becomes takeable after the retry window")
+	FcWeaponDropWiring.use_retry_sec = saved_retry
+	drops.rules.pickup_delay = saved_delay
+	drops.clear()
 
 
 ## The use key through a command that carries a real look (yaw and pitch), on a weapon lying a couple of metres off and below the eye:

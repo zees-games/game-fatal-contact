@@ -15,6 +15,12 @@ const FitCache := preload("fc_drop_fit_cache.gd")
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
 static var idle_keys_skip := true
 
+## Seconds a use press that found nothing to take is tried again every tick (cvar [code]fc_use_retry_sec[/code]).
+## The server judges a rising edge on one tick: a drop still in its pickup delay, still rolling on the server, or a look that
+## landed a tick late took nothing, and the key's next ticks are not edges, so the player tapped again and again. The press
+## now stays pending; the delay is 0.7 s by default, so this covers it with a margin for the link's round trip.
+static var use_retry_sec := 0.8
+
 ## The drop layer's generator seed (see [method build]).
 const DROP_SEED := 0x5eed_d7
 
@@ -37,7 +43,8 @@ static func build(game) -> void:
 	# A taker is somebody; 0 is expiry and the cap. Gun game reads it to refuse a level for a picked-up weapon.
 	layer.removed.connect(func(_drop_id: int, taker_id: int) -> void:
 		if taker_id != 0 and game.is_authority:
-			game.gungame_picked[taker_id] = true)
+			game.gungame_picked[taker_id] = true
+			game.weapon_takes[taker_id] = game.weapon_takes.get(taker_id, 0) + 1)
 	game.add_child(layer)
 	if layer.is_authority:
 		var spawns: Node = preload("fc_weapon_spawns.gd").new()
@@ -156,6 +163,8 @@ static func teardown(game) -> void:
 		game.weapon_drops = null
 	game.drop_held.clear()
 	game.use_held.clear()
+	game.use_retry.clear()
+	game.weapon_takes.clear()
 	if game.has_meta(SWALLOWED):
 		game.remove_meta(SWALLOWED)
 
@@ -190,7 +199,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 	# `auto_pickup` is a server rule, not a class one (not in GSWeaponDropRules.CLASS_KEYS), so it is read off the rules as they are: `resolve(def)` builds a fresh rules object per call, and this ran for every idle player every tick while any drop lay on the floor.
 	var auto_pickup: bool = game.weapon_drops.rules.auto_pickup
 	# Nobody touched a key this tick or last, and nothing here acts without one (the auto pickup needs a drop and its rule on): the use key's hold has nothing to cancel and the prompt query is skipped. This was ~60 us per player per tick at 64 players.
-	if not held and not was and not use_now and not used:
+	if not held and not was and not use_now and not used and not game.use_retry.has(id):
 		if not auto_pickup or game.weapon_drops.count() == 0:
 			return
 		# Only the auto pickup can act. Both keys' holds are idle: every tick that skips a key's step (an early return
@@ -207,10 +216,44 @@ static func input(game, id: int, player, pair: Array) -> void:
 		game.get_physics_process_delta_time(), def, velocity)
 	if held and not was:
 		return
-	if _use_hold(game, id, player, def, use_now, (pair[1] as GSWeaponCommand).aim_direction()):
-		pass
-	elif auto_pickup and game.weapon_drops.count() > 0:
+	var aim: Vector3 = (pair[1] as GSWeaponCommand).aim_direction()
+	var takes_before: int = game.weapon_takes.get(id, 0)
+	var edge: bool = use_now and not used
+	if edge and use_retry_sec > 0.0:
+		game.use_retry[id] = use_retry_sec
+	var busy: bool = _use_hold(game, id, player, def, use_now, aim)
+	if game.use_retry.has(id):
+		_retry_press(game, id, player, def, aim, takes_before, edge)
+	if not busy and auto_pickup and game.weapon_drops.count() > 0:
 		var _taken: int = game.weapon_drops.take_for(player.arsenal, player.controller.state.position + Vector3.UP * 0.5, id, def)
+
+
+## A use press stays pending for [member use_retry_sec]: from the tick after the press, while nothing was taken, the same
+## tap is tried again against the drop looked at. A prompt that needs a hold (the weapon in hand, a swap with `swap_hold`)
+## is the key's own business and ends the retry, so a retry never turns a tap into a replace.
+static func _retry_press(game, id: int, player, def: GSPlayerClassDef, aim: Vector3, takes_before: int, edge_tick: bool) -> void:
+	if game.weapon_takes.get(id, 0) != takes_before:
+		game.use_retry.erase(id)
+		return
+	if edge_tick:
+		return
+	var left: float = game.use_retry[id] - game.get_physics_process_delta_time()
+	if left <= 0.0 or game.weapon_drops == null or player.arsenal == null:
+		game.use_retry.erase(id)
+		return
+	game.use_retry[id] = left
+	if game.weapon_drops.count() == 0:
+		return
+	var team: int = game.team_of(id) if not game.teams().is_empty() else 0
+	var info: Dictionary = game.weapon_drops.prompt_for(player.arsenal, player.muzzle_position(), aim, def, team)
+	if info.is_empty() or not bool(info.get("can_take", true)):
+		return
+	if info.get("mode", "") == "ammo" or bool(info.get("hold", false)):
+		game.use_retry.erase(id)
+		return
+	var _taken: int = game.weapon_drops.use(player.arsenal, player.muzzle_position(), aim, id, def, false)
+	if game.weapon_takes.get(id, 0) != takes_before:
+		game.use_retry.erase(id)
 
 
 ## Client, every frame: the panel over the dropped weapon looked at, and the circle while the use key is held.

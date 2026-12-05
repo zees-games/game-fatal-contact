@@ -290,6 +290,10 @@ var map_use: GSMapUse = GSMapUse.new()
 var drop_held: Dictionary[int, bool] = {}
 ## Per player: whether the use key was down last tick, for its rising edge.
 var use_held: Dictionary[int, bool] = {}
+## Per player: seconds left in which a use press that found nothing to take is tried again each tick (see FcWeaponDropWiring.use_retry_sec).
+var use_retry: Dictionary[int, float] = {}
+## Per player: how many dropped weapons they have taken, so a retry knows the press worked.
+var weapon_takes: Dictionary[int, int] = {}
 
 
 ## The player-class def that overrides drop rules for [param id], or null.
