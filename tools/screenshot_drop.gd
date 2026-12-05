@@ -1,4 +1,6 @@
 extends RefCounted
+
+const Wiring := preload("../game/fc_weapon_drop_wiring.gd")
 ## `--drop`: a dropped weapon in the local player's view with its panel, the hold ring round the crosshair filling, and a shot drop tumbling.
 
 
@@ -21,6 +23,7 @@ static func stage(game, local, _hud) -> Array[Dictionary]:
 	var other := &"rifle" if held != &"rifle" else &"smg"
 	var state := {"id": other, "magazine": 17, "reserve": 40}
 	var view := GSWeaponPickupView.new()
+	view.text_scale = Wiring.PANEL_TEXT_SCALE
 	view.name_of = func(id: StringName) -> String:
 		var def: Variant = local.arsenal.catalogue.get_def(id)
 		return def.name_or_id() if def != null else String(id)

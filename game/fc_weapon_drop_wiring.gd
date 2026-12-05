@@ -5,6 +5,9 @@ const FcContent := preload("fc_content.gd")
 
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const KillPovRules := preload("fc_kill_pov.gd")
+
+## The [E] panel over a dropped weapon: the addon draws 1.6 (three lines of text as tall as the rifle); this is the size of the HUD's own prompt.
+const PANEL_TEXT_SCALE := 1.0
 const FitCache := preload("fc_drop_fit_cache.gd")
 
 ## Cvar [code]fc_drop_idle_skip[/code]: 1 lets a player with no drop or use key down this tick or last go straight to
@@ -217,6 +220,7 @@ static func update_panel(client, pressed: bool, delta: float) -> void:
 	var hold: GSWeaponUseHold = client.get_meta(&"pickup_hold") if client.has_meta(&"pickup_hold") else null
 	if view == null:
 		view = GSWeaponPickupView.new()
+		view.text_scale = PANEL_TEXT_SCALE
 		view.name = "PickupView"
 		view.visible = false
 		game.add_child(view)

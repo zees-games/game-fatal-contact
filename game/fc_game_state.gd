@@ -274,7 +274,9 @@ var drops: FcDrops = null
 var weapon_drops: GSWeaponDrops = null
 ## The map's authored weapons (`weapon_spawn` profile), server only: [code]fc_weapon_spawns.gd[/code].
 var weapon_spawns: Node = null
-var weapon_drop_rules: GSWeaponDropRules = GSWeaponDropRules.new()
+## A dropped gun is drawn at most [constant DROP_MODEL_LENGTH] long (the addon's own cap is the 1.4 m pickup radius: a rifle then filled a third of the view at arm's length).
+const DROP_MODEL_LENGTH := 0.9
+var weapon_drop_rules: GSWeaponDropRules = _drop_rules()
 ## Thrown knives (GSWeaponKnives, gs-weapon), and their server rules: one dictionary for the game's life, so cvars outlive a map.
 var knives: GSWeaponKnives = null
 ## The throw winds up while the aim key is held (`fc_knife_throw_charge`, on by default; gs-weapon's own default is off).
@@ -783,3 +785,9 @@ static func _fc_grenade_rules() -> GSGrenadeRules:
 ## Re-applies `sv_rocket_*` to the shared weapon and attachment catalogues: on bind and on every change.
 func apply_rocket_rules() -> void:
 	FcRocketJump.apply_rules(rocket_rules, FcPlayer.weapon_catalogue(), FcAttach.catalogue())
+
+
+static func _drop_rules() -> GSWeaponDropRules:
+	var rules := GSWeaponDropRules.new()
+	rules.model_length = DROP_MODEL_LENGTH
+	return rules
