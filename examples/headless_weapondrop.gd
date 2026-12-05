@@ -18,7 +18,7 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 57
+const EXPECTED_CHECKS := 59
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -353,6 +353,8 @@ func _check_prewarm(game: FcGame, drops: GSWeaponDrops, snap: Dictionary, open_s
 
 func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GSWeaponDropRules, snap: Dictionary) -> void:
 	# The world panel: shown for a drop the player looks at, hidden out of reach.
+	_check(is_equal_approx(game.weapon_drop_rules.model_length, 0.9), "a dropped weapon is drawn at most 0.9 m long", str(game.weapon_drop_rules.model_length))
+	_check(FcWeaponDropWiring.PANEL_TEXT_SCALE <= 1.0, "the [E] panel text is not scaled up", str(FcWeaponDropWiring.PANEL_TEXT_SCALE))
 	drops.clear()
 	drops.rules.pickup_delay = 0.0
 	var eye: Vector3 = player.muzzle_position()
