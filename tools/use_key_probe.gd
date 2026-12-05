@@ -56,6 +56,8 @@ func _run() -> void:
 		var id: int = game.weapon_drops.spawn({"id": foreign, "magazine": 5, "reserve": 5}, at, Vector3.ZERO, 22)
 		game.weapon_drops.rules.pickup_delay = 0.0
 		await get_tree().create_timer(0.6).timeout
+		var info: Dictionary = game.weapon_drops.prompt_for(player.arsenal, player.muzzle_position(), player.aim_direction(), player, 0)
+		print("PROBE before tap=", frames, "f have=", have, " foreign=", foreign, " prompt=", info)
 		_key(true)
 		for _f in frames:
 			await get_tree().process_frame
