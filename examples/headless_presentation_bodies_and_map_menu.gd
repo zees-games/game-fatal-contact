@@ -217,15 +217,7 @@ func _test_the_map_menu() -> void:
 	if client.winner_reveal != null:
 		client.winner_reveal.skip()
 	_check(revealed and menu.scoreboard.is_open(), "the end of the match reveals the winner, then raises the board by itself")
-	# The footage's podium was bare blocks: each place carries its player's head from the HUD's portrait cache.
-	var ranked: Array = client.game.match_node.scoreboard.ranked()
-	var face := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
-	var match_text := load("res://game/fc_match_text.gd") as GDScript
-	var pictured: Array = match_text.reveal_entries(ranked, func(_row: GSPlayerScore) -> Texture2D: return face)
-	var bare: Array = match_text.reveal_entries(ranked)
-	_check(not ranked.is_empty() and (pictured[0] as Dictionary).get("avatar") == face and not (bare[0] as Dictionary).has("avatar")
-		and client.hud.has_method(&"portrait_of"),
-		"each podium place carries the player's portrait, and none without a source", "%d ranked" % ranked.size())
+	_check_podium_portraits(client)
 	# A parse error in the client script (a misplaced line in one function) leaves no killcam, podium or board at all.
 	var script := load("res://game/fc_client.gd") as GDScript
 	_check(script != null and script.can_instantiate(), "the client script parses, so the end-of-match flow exists at all")
@@ -438,3 +430,15 @@ func _test_blind_and_beacon() -> void:
 	player.queue_free()
 	p.queue_free()
 	_done()
+
+
+func _check_podium_portraits(client: FcClient) -> void:
+	# The footage's podium was bare blocks: each place carries its player's head from the HUD's portrait cache.
+	var ranked: Array = client.game.match_node.scoreboard.ranked()
+	var face := ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	var match_text := load("res://game/fc_match_text.gd") as GDScript
+	var pictured: Array = match_text.reveal_entries(ranked, func(_row: GSPlayerScore) -> Texture2D: return face)
+	var bare: Array = match_text.reveal_entries(ranked)
+	_check(not ranked.is_empty() and (pictured[0] as Dictionary).get("avatar") == face and not (bare[0] as Dictionary).has("avatar")
+		and client.hud.has_method(&"portrait_of"),
+		"each podium place carries the player's portrait, and none without a source", "%d ranked" % ranked.size())
