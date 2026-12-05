@@ -118,6 +118,11 @@ func _run() -> void:
 			var rows: Array = await _jump_run(m, 0.0, walk)
 			var w := _measure(rows)
 			var what := "mode %d %s" % [m, "walking" if walk > 0.0 else "standing"]
+			# The jump clip tucks Foot.L up and the airborne trail carries it behind the eye: before a143455e it peaked at y -0.19, z -0.47 in front of the lens; now it stays well below the eye line (-0.54 measured).
+			var best := -9.0
+			for r in rows:
+				best = maxf(best, r["bones"]["Foot.L"].y)
+			_check(best < -0.35, "%s: the tucked Foot.L stays below the eye line" % what, "peak y %.2f m" % best)
 			_check(w["frames"] > 30 and w["air"] > 5, "%s: the jump tap was recorded, with frames in the air" % what, "%d frames, %d in the air" % [w["frames"], w["air"]])
 			_check(w["seen"] == 0, "%s: no leg bone is on screen at level pitch from takeoff through landing" % what, "%d bone-frames" % w["seen"])
 			_check(w["trail"] > 0.5, "%s: the body trails further behind the eye in the air, where the jump clip tucks the knee up to the camera" % what, "%.2f m" % w["trail"])
