@@ -220,7 +220,7 @@ var _down_seen_dead: bool = true
 const DOWN_GRACE_MS := 1500
 
 ## Draws a box avatar's own body in first person ([method present_own_body]).
-var _first_person: GSPlayerFirstPersonBody = null
+var _first_person: RefCounted = null  # a GSPlayerFirstPersonBody, loaded when a first-person body is first drawn
 ## How much of your own body shows in first person (GSPlayerViewRules.BODY_*), from the client.
 var own_body_mode: int = 0
 
@@ -262,7 +262,7 @@ var body_mesh: Node3D = null
 ## The person drawn in [member body_mesh]: gs-player-char's people, the family's one style for
 ## players, bots and NPCs, coloured from [member avatar] by `FcAvatars.look_of`. Null on a
 ## server, and for the capsule a build without the people's art falls back to.
-var figure: GSHumanoidFigure = null
+var figure: Node3D = null  # a GSHumanoidFigure, loaded when the body is built (a server never builds one)
 
 ## What this player looks like, as a gs-user-avatar document; null is the stock figure. Set on a
 ## server from the identity layer and carried to every client in JOIN, so a member who dressed on
@@ -487,7 +487,7 @@ static var held_shadows: bool = not GSPlatform.is_web()
 
 ## `cl_figure_draw_range`: the figure's draw range (gs-player-char 27 reads it live), mirrored here for the per-frame
 ## test that hides a gun and crest past it. 0: drawn at every distance.
-static var figure_draw_range: float = GSHumanoidFigure.DRAW_RANGE
+static var figure_draw_range: float = 140.0  # GSHumanoidFigure.DRAW_RANGE, not named so a server does not compile the figure
 ## `cl_figure_lift_range`'s default: past it, or out of view, a remote body stands on the floor only on the frames its
 ## clip steps (a 64-player crowd cast a floor ray per body per frame).
 const FIGURE_LIFT_RANGE := 22.0

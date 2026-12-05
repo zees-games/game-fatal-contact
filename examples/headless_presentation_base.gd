@@ -245,7 +245,7 @@ func _done() -> void:
 static func _shrunk_bones(player: FcPlayer) -> int:
 	if player.figure == null or player.figure.skeleton() == null:
 		return -1
-	var skel := player.figure.skeleton()
+	var skel: Skeleton3D = player.figure.skeleton()
 	var n := 0
 	for i in skel.get_bone_count():
 		if skel.get_bone_pose_scale(i).x < 0.01:

@@ -4,6 +4,11 @@ extends "fc_player_build.gd"
 const FcNewerApi := preload("fc_newer_api.gd")
 ## gs-player-char's first level with `GSHumanoidFigureBatch`.
 const FIGURE_BATCH_LEVEL := 50
+## GSHumanoidFigure.Hold, and the carry script: named by path so a server does not compile the figure's closure.
+const HOLD_NONE := 0
+const HOLD_GUN := 1
+const HOLD_MELEE := 2
+const CARRY_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_carry.gd"
 ## The carry classes [method _carry_styles] raises to a high ready.
 const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun"]
 
@@ -96,7 +101,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	figure.set_motion(motion)
 	var kind := _figure_hold()
 	_figure_hold_rest(kind, drawn)
-	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == GSHumanoidFigure.Hold.MELEE:
+	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == HOLD_MELEE:
 		figure.swing()
 	_figure_fire_seq = seq
 
@@ -115,13 +120,13 @@ func _figure_hold() -> int:
 	var id := mirror_weapon if mirrored else (held_def.id if held_def != null else &"")
 	if id != _figure_hold_id or _figure_hold_kind < 0:
 		var def := weapon_catalogue().get_def(id) if id != &"" else null
-		var picked := GSHumanoidFigure.Hold.NONE
+		var picked := HOLD_NONE
 		if def != null:
-			picked = GSHumanoidFigure.Hold.MELEE if def.slot == AwWeaponIds.SLOT_MELEE else (
-				GSHumanoidFigure.Hold.NONE if def.slot == AwWeaponIds.thrown_slot() else GSHumanoidFigure.Hold.GUN)
+			picked = HOLD_MELEE if def.slot == AwWeaponIds.SLOT_MELEE else (
+				HOLD_NONE if def.slot == AwWeaponIds.thrown_slot() else HOLD_GUN)
 		_figure_hold_id = id
 		_figure_hold_kind = picked
-		if picked == GSHumanoidFigure.Hold.GUN:
+		if picked == HOLD_GUN:
 			figure.carry.set_class(_carry_class(id))
 	return _figure_hold_kind
 
@@ -130,11 +135,11 @@ func _figure_hold() -> int:
 ## gun has no art. Without a chosen class the gun arm is drawn but the other hand never takes the foregrip, and the gun reads as held in one hand.
 static func _carry_class(id: StringName) -> StringName:
 	var klass: Variant = AwWorldModel.carry_class(AwWeaponArtTable.get_art(id))
-	return klass if klass is StringName and GSHumanoidCarry.for_class(klass) != null else &"rifle"
+	return klass if klass is StringName and load(CARRY_SCRIPT).for_class(klass) != null else &"rifle"
 
 
 ## Built once and shared by every figure (the styles are read, never written, by the carry).
-static var _styles: Dictionary[StringName, GSHumanoidCarry] = {}
+static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
 
 
 ## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high. The shared ready held the grip
@@ -142,12 +147,14 @@ static var _styles: Dictionary[StringName, GSHumanoidCarry] = {}
 ## muzzle-up at the hip, and its aim (0.86 m) fired from the hip. FC holds it at a high ready, grip at the chest and the
 ## muzzle 8 degrees down, and shoulders it to aim (SWAT judge, fc-swat-gait-arms-1). Set on the figure, not handed to one
 ## `set_class`: fc-weapons' world model names the class of the gun in hand too, and that drew the shared stance again.
-static func _carry_styles() -> Dictionary[StringName, GSHumanoidCarry]:
+static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	if not _styles.is_empty():
 		return _styles
+	# class_styles is a Dictionary[StringName, GSHumanoidCarry]: an untyped one is refused by set(), so type it by the loaded script.
+	_styles = Dictionary({}, TYPE_STRING_NAME, &"", null, TYPE_OBJECT, &"Resource", load(CARRY_SCRIPT))  # perf-lint: allow alloc built once, on first use
 	var out := _styles
 	for kind in LONG_GUNS:
-		var c := GSHumanoidCarry.for_class(kind)
+		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
 		c.ready_grip = Vector3(0.15, 1.22, -0.30)
 		c.ready_turn = Vector3(-8.0, 4.0, 0.0)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
@@ -195,7 +202,7 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 10] = drawn.pitch
 	rows[r + 11] = _figure_fire_seq
 	rows[r + 12] = seq
-	rows[r + 13] = 1.0 if _figure_hold() == GSHumanoidFigure.Hold.MELEE else 0.0
+	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE else 0.0
 	_figure_fire_seq = seq
 
 
@@ -217,7 +224,7 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 		var speed := Vector2(v.x, v.z).length()
 		var plane := Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 		var aim := deg_to_rad(drawn.pitch)
-		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == GSHumanoidFigure.Hold.MELEE
+		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == HOLD_MELEE
 		if not _parity_count(&"r_anim", speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
 			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_anim", {"body": str(name), "speed": [out[o], speed], "aim": [out[o + 1], aim], "wall": [wall, plane], "swing": [swing, swung]})  # perf-lint: allow all a render parity mismatch only
 	_animate_windup()

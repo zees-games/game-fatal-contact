@@ -67,7 +67,7 @@ func _test_bodies_fall() -> void:
 	player.held = AwWorldModel.new()
 	player.held.add_child(gun_node)
 	player.body_mesh.add_child(player.held)
-	var body := player.fall_body(yard, fall, false)
+	var body: GSPlayerRagdoll = player.fall_body(yard, fall, false)
 	var gun_in_ragdoll := false
 	if body != null:
 		for m in body.find_children("*", "MeshInstance3D", true, false):
@@ -92,7 +92,7 @@ func _test_bodies_fall() -> void:
 
 	yard.rules.enabled = false
 	player.make_dead()
-	var toppled := player.fall_body(yard, fall)
+	var toppled: GSPlayerRagdoll = player.fall_body(yard, fall)
 	_check(toppled != null and toppled.style == GSPlayerRagdollRules.Style.TOPPLE, "sv_ragdoll 0: a topple, no physics")
 	player.health.alive = true
 	player.present(0.016)
@@ -129,7 +129,7 @@ func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerR
 	player.health.alive = true
 	player.present(0.016)
 	var before := yard.live().size()
-	var early := player.fall_body(yard, GSPlayerDeath.new())
+	var early: GSPlayerRagdoll = player.fall_body(yard, GSPlayerDeath.new())
 	player.present(0.016)
 	_check(early != null and not player.body_mesh.visible,
 		"a fall while the mirror still reads alive keeps the standing figure hidden")
@@ -140,7 +140,7 @@ func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerR
 	player.health.alive = true
 	player.present(0.016)
 	_check(player.body_mesh.visible, "once seen dead, the respawn draws the figure again")
-	var _late := player.fall_body(yard, GSPlayerDeath.new())
+	var _late: GSPlayerRagdoll = player.fall_body(yard, GSPlayerDeath.new())
 	player.set(&"_down_at_ms", Time.get_ticks_msec() - 5000)
 	player.present(0.016)
 	_check(player.body_mesh.visible, "and if the dead snapshot never came, it gets up after a grace")

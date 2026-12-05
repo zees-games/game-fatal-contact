@@ -38,7 +38,7 @@ func _physics_process(_d: float) -> void:
 func _sample() -> Dictionary:
 	var cam := _me.camera
 	var inv := cam.global_transform.affine_inverse()
-	var sk := _me.figure.skeleton()
+	var sk: Skeleton3D = _me.figure.skeleton()
 	var bones := Dictionary()
 	for n in ["Hips", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R", "Spine", "Chest", "Head"]:
 		var i := sk.find_bone(n)

@@ -13,18 +13,26 @@ const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it st
 const RUN_CLIP_MAX_SPEED := 8.0
 ## The gs-player-char level with per-game carry styles (GSHumanoidCarryPose.class_styles) and the run clip cap.
 const CARRY_STYLES_LEVEL := 68
+## Client-only gs-player-char scripts, named by path so a server does not compile their closure. OWN_VIEW_* are GSHumanoidOwnView's.
+const FIGURE_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_figure.gd"
+const BODY_BREAK_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_body_break.gd"
+const FIRST_PERSON_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_first_person_body.gd"
+const OWN_VIEW_THIRD := 0
+const OWN_VIEW_LEGS := 1
+const OWN_VIEW_BODY := 2
 
 ## Breaks this player's body apart on a death: [param rules] decides how much. Client
 ## side, drawing only. [param direction] is the way the killing hit travelled; the seed
 ## is the victim and the tick, so every client breaks the same body the same way.
 func break_body(
 	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool
-) -> GSPlayerBodyBreak:
+) -> Node3D:
 	if body_mesh == null or rules == null:
 		return null
 
-	var before := GSPlayerBodyBreak.visible_meshes(body_mesh)
-	var made := GSPlayerBodyBreak.break_apart(
+	var broke: GDScript = load(BODY_BREAK_SCRIPT)
+	var before: Array = broke.visible_meshes(body_mesh)  # perf-lint: allow untyped_array the element type lives in a script loaded by path
+	var made: Node3D = broke.break_apart(
 		body_mesh, get_parent(), rules, global_position, direction, p_seed, true, critical
 	)
 
@@ -43,7 +51,7 @@ func break_body(
 ## This player's body falls: a ragdoll copied from what is drawn, built in [param yard] as [param death] says.
 ## Client side, drawing only; the figure stays hidden until [method _mend_body] draws it on respawn. Null when the
 ## style hides bodies or there is no body to copy. [param gun_prop] false leaves the gun to a real dropped weapon.
-func fall_body(yard: GSPlayerRagdolls, death: GSPlayerDeath, gun_prop: bool = true) -> GSPlayerRagdoll:
+func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Node3D:
 	if yard == null or body_mesh == null or not body_mesh.is_inside_tree():
 		return null
 	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
@@ -55,10 +63,10 @@ func fall_body(yard: GSPlayerRagdolls, death: GSPlayerDeath, gun_prop: bool = tr
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
 	var gun_shown := held != null and held.visible
 	if gun_shown and gun_prop:
-		var _dropped := yard.drop_prop(held, controller.state.velocity)
+		var _dropped: Variant = yard.drop_prop(held, controller.state.velocity)
 	if gun_shown:
 		held.visible = false
-	var made := yard.spawn(body_mesh, death, controller.state.velocity)
+	var made: Node3D = yard.spawn(body_mesh, death, controller.state.velocity)
 	_fell = made != null or not body_mesh.visible
 	if _fell:
 		_went_down()
@@ -330,7 +338,7 @@ func rebuild_body() -> void:
 ## drawn as a capsule — and `conform` already drops a part it does not have, so
 ## reaching this at all means the schema itself would not build.
 func _wear(avatar: GSAvatar) -> bool:
-	figure = GSHumanoidFigure.new()
+	figure = load(FIGURE_SCRIPT).new()
 	figure.name = "Person"
 	# A new figure has no carry class yet: forget the one the old figure was given.
 	_figure_hold_kind = -1
@@ -367,7 +375,7 @@ func _wear(avatar: GSAvatar) -> bool:
 		return false
 
 	var crest := FcAvatars.crest_of(avatar)
-	var crown := figure.attachment(&"crest") if crest != null else null
+	var crown: Node3D = figure.attachment(&"crest") if crest != null else null
 	if crown != null:
 		crown.add_child(crest)
 		_crest = crest
@@ -441,7 +449,7 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		if _first_person != null:
 			_first_person.restore()
 		if figure != null:
-			figure.first_person = GSHumanoidOwnView.THIRD
+			figure.first_person = OWN_VIEW_THIRD
 			figure.position = Vector3.ZERO
 		body_mesh.visible = true
 		_present_held()
@@ -452,7 +460,7 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		if _first_person != null:
 			_first_person.restore()
 		if figure != null:
-			figure.first_person = GSHumanoidOwnView.THIRD
+			figure.first_person = OWN_VIEW_THIRD
 		if body_mesh != null:
 			body_mesh.visible = false
 		if held != null:
@@ -465,10 +473,10 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		held.visible = false
 	body_mesh.visible = true
 	if figure != null:
-		figure.first_person = GSHumanoidOwnView.BODY if mode >= 2 else GSHumanoidOwnView.LEGS
+		figure.first_person = OWN_VIEW_BODY if mode >= 2 else OWN_VIEW_LEGS
 		return
 	if _first_person == null:
-		_first_person = GSPlayerFirstPersonBody.new()
+		_first_person = load(FIRST_PERSON_SCRIPT).new()
 		_first_person.back_offset = 0.0
 		# What to keep, by name: the box avatars' parts are not named what a hide list would guess.
 		_first_person.shown_names = PackedStringArray(["leg", "foot", "shoe", "boot"])

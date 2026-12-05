@@ -160,7 +160,7 @@ func _test_criticals_and_the_body() -> void:
 	player.make_dead()
 	_check(player.break_body(rules, Vector3.FORWARD, 42, false) == null,
 		"an ordinary death leaves the body whole")
-	var broke := player.break_body(rules, Vector3.FORWARD, 42, true)
+	var broke: GSPlayerBodyBreak = player.break_body(rules, Vector3.FORWARD, 42, true)
 	var left := _shrunk_bones(player)
 	_check(broke != null and broke.piece_count() == 1 and left > whole,
 		"a lethal critical takes a limb off (%d bones shrunk to the stump)" % left)
