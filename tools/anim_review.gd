@@ -22,7 +22,7 @@ const LIMITS := {"detach_m": 0.06, "intersect_m": 0.03, "near_cut_m": 0.005, "po
 	"muzzle_behind_m": 0.10, "muzzle_ahead_m": 0.10, "muzzle_off_m": 0.03, "hold_far_m": 1.0,
 	# Model checks (docs/anim-review.md, "Model checks"; footage review theme D): the off-hand's gap to the gun, the hip gun's
 	# across-over-depth ratio and screen share, a part's gap to the rest of the gun, a second gun-sized mesh's share of the gun.
-	"support_off_m": 0.03, "across_ratio": 1.5, "screen_share": 0.5, "float_gap_m": 0.02, "extra_len": 0.5}
+	"support_off_m": 0.30, "across_ratio": 1.5, "screen_share": 0.5, "float_gap_m": 0.02, "extra_len": 0.5}
 ## Per-frame steps (a velocity) shrink at a higher fps; a frame count (a duration) grows. A kick is one impulse at any fps.
 const PER_STEP: PackedStringArray = ["pop_m", "pop_deg"]
 const PER_COUNT: PackedStringArray = ["wrong_hand_frames", "hidden_frames"]
@@ -676,8 +676,9 @@ func _judge_model(frames: Array[Dictionary], worst: Dictionary, fail: Array) -> 
 			counts["across"] += 1
 		if float(f.get("screen", 0.0)) > LIMITS["screen_share"]:
 			counts["screen"] += 1
-	# Reported, not failed: the first calibration read 0.06-0.2 m on rifles whose strips show the hand on the handguard
-	# (the support point is the palm target, off the surface), so the limit waits for nightly fc-test-scenes-all-1.
+	# Reported, not failed. Measured on all 197 weapon clips (2026-12-05 capture): median 0.125 m, p90 0.27, max 0.35, a continuum, so the
+	# old 0.03 flagged every weapon (the support point is the palm target, off the surface) and one-handed pistols read as high as rifles.
+	# 0.30 m sits above p90 and marks the worst clips; it becomes a failure once pistols are excluded (Nightly fc-test-scenes-all-1).
 	if counts["support_off"] > _limit("hidden_frames"):
 		worst["support_off_frames"] = counts["support_off"]
 	if counts["across"] > _limit("hidden_frames"):
