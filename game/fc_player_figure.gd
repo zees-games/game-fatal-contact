@@ -126,16 +126,11 @@ func _figure_hold() -> int:
 	return _figure_hold_kind
 
 
-## The carry stance a gun is drawn in by others: its sound class read as the nearest of [constant GSHumanoidCarry.CLASSES], else a rifle.
-## Without a chosen class the gun arm is drawn but the other hand never takes the foregrip, and the gun reads as held in one hand.
+## The carry stance a gun is drawn in by others: the world model's own class for the gun ([method AwWorldModel.carry_class]), a rifle when the
+## gun has no art. Without a chosen class the gun arm is drawn but the other hand never takes the foregrip, and the gun reads as held in one hand.
 static func _carry_class(id: StringName) -> StringName:
-	var klass := AwWeaponSound.class_for(id, &"")
-	match klass:
-		AwWeaponSound.LIGHT, AwWeaponSound.MAGNUM:
-			return &"pistol"
-		AwWeaponSound.MINIGUN, AwWeaponSound.LAUNCHER:
-			return &"heavy"
-	return klass if GSHumanoidCarry.for_class(klass) != null else &"rifle"
+	var klass: Variant = AwWorldModel.carry_class(AwWeaponArtTable.get_art(id))
+	return klass if klass is StringName and GSHumanoidCarry.for_class(klass) != null else &"rifle"
 
 
 ## Built once and shared by every figure (the styles are read, never written, by the carry).

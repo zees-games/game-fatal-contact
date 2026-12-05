@@ -67,6 +67,9 @@ func _run() -> void:
 				_pose.knee, _pose.head, _head_mid, _pose.zone, _pose.zone - _pose.head])
 			_check(misses.is_empty(), "%s %s: every shot at the drawn body lands in a zone" % [key, case[0]], str(misses))
 		await FigureBlend.new(self, _game).run(target, key)
+	for id: StringName in [&"grenade_launcher", &"quad_launcher", &"launcher", &"minigun"]:
+		_check(FcPlayer._carry_class(id) == &"heavy", "%s is drawn in the heavy carry by others, not as a rifle (got %s)" % [id, FcPlayer._carry_class(id)])
+	_check(FcPlayer._carry_class(&"rifle") == &"rifle" and FcPlayer._carry_class(&"no_such_gun") == &"rifle", "a rifle and an unknown gun are drawn as a rifle")
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
 
