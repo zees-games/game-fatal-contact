@@ -147,6 +147,7 @@ func _run_part2() -> void:
 	_test_jail()
 	_test_shots()
 	_test_mechanics()
+	_test_spawns_not_hurt()
 	await _test_hurt()
 	await _test_surf_rides()
 	await _test_fallout()
@@ -215,11 +216,8 @@ func _check_sight_ray(trace: GSTrace, eye: Vector3) -> void:
 
 # --- The map's mechanics ------------------------------------------------------------
 
-func _test_mechanics() -> void:
-	_section("the map's own mechanics run: a booster, water, a ladder")
-
+func _test_spawns_not_hurt() -> void:
 	var mech := _game.map.mechanics
-
 	# A spawn-room field (the importer cannot carry its team filter) must not stand over a spawn.
 	var spawn_held := 0
 	if mech != null:
@@ -233,6 +231,11 @@ func _test_mechanics() -> void:
 	_check(spawn_held == 0 and dropped == 1 and probe_mech.hurt.size() == 1,
 		"no spawn stands in a damaging hurt volume (%d do); a held one drops, a far one stays" % spawn_held)
 
+
+func _test_mechanics() -> void:
+	_section("the map's own mechanics run: a booster, water, a ladder")
+
+	var mech := _game.map.mechanics
 	_check(mech != null and not mech.pushes.is_empty() and not mech.water.is_empty()
 		and not mech.ladders.is_empty(),
 		"the manifest's mechanics are read (%s)" % (mech.describe_lines()[0] if mech != null else "none"))
