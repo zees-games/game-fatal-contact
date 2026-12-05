@@ -23,17 +23,40 @@ func warm_hurt() -> void:
 	_hurt_warm_frames = HURT_WARM_FRAMES
 
 
+## The rim from low health never goes deeper than this, and eases to [constant HURT_LOW_SETTLED] of it after [constant HURT_LOW_EASE_SEC] seconds
+## of staying hurt: footage showed a player at 2 HP with the screen edge red for 28 s, which hid the map they were fighting on.
+const HURT_LOW_MAX := 0.55
+const HURT_LOW_SETTLED := 0.55
+const HURT_LOW_EASE_SEC := 5.0
+var _low_since_msec := -1
+
+
+## 1 when the player just got hurt, easing to [constant HURT_LOW_SETTLED] the longer they stay hurt; restarts when health recovers.
+func _low_health_ease(low: bool) -> float:
+	if not low:
+		_low_since_msec = -1
+		return 1.0
+	var now := Time.get_ticks_msec()
+	if _low_since_msec < 0:
+		_low_since_msec = now
+	var age := float(now - _low_since_msec) / 1000.0
+	return lerpf(1.0, HURT_LOW_SETTLED, clampf(age / HURT_LOW_EASE_SEC, 0.0, 1.0))
+
+
 ## The red edge from low health and from a flash. Clear while dead: a corpse's zero health would hold it at full strength through the next round.
 func _present_hurt(live: bool) -> void:
 	if hurt_overlay == null:
 		return
 	live = live and player.is_alive()
 	var hurt := 0.0
+	if not live:
+		_low_since_msec = -1
 	if live and player.health != null and player.health.max_health > 0.0:
 		var fraction := player.health.health / player.health.max_health
 		hurt = clampf((HURT_FROM - fraction) / HURT_FROM, 0.0, 1.0)
 		# Squared: a wounded player sees a thin red rim that deepens near death, never a red screen at a third of health.
 		hurt *= hurt
+		hurt = minf(hurt, HURT_LOW_MAX) * _low_health_ease(hurt > 0.0)
 	if live and flash_source != null and is_instance_valid(flash_source):
 		var flash: Color = flash_source.get(&"flash_colour")
 		hurt = maxf(hurt, minf(flash.a * HURT_PULSE_GAIN, HURT_PULSE_MAX))

@@ -284,7 +284,10 @@ func _check_hurt_edge(hud: FcHud, player: FcPlayer) -> void:
 	_check(hud.hurt_overlay.modulate.a > 0.3, "hurt to a tenth, a visible rim (%.2f)" % hud.hurt_overlay.modulate.a)
 	player.health.health = player.health.max_health * 0.02
 	hud.present_body()
-	_check(hud.hurt_overlay.modulate.a > 0.7, "badly hurt, the screen's edge goes red (%.2f)" % hud.hurt_overlay.modulate.a)
+	_check(hud.hurt_overlay.modulate.a > 0.4 and hud.hurt_overlay.modulate.a <= hud.HURT_LOW_MAX, "badly hurt, the edge is red but capped (%.2f)" % hud.hurt_overlay.modulate.a)
+	hud._low_since_msec = Time.get_ticks_msec() - int(hud.HURT_LOW_EASE_SEC * 2000.0)
+	hud.present_body()
+	_check(hud.hurt_overlay.modulate.a < hud.HURT_LOW_MAX * 0.7, "and after staying hurt it eases back so the map stays readable (%.2f)" % hud.hurt_overlay.modulate.a)
 	player.health.health = player.health.max_health
 	hud.present_body()
 	_check(hud.hurt_overlay.modulate.a == 0.0, "and healthy, it does not")
