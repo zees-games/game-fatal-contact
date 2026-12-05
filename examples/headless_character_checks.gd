@@ -47,6 +47,12 @@ func _white_discs(fig: GSHumanoidFigure) -> Array[String]:
 	return out
 
 
+## World y of the crown mount, which follows the head bone (a skinned mesh's AABB stays in the bind pose, so it cannot tell a crouch).
+func _top_y(fig: GSHumanoidFigure) -> float:
+	var crown := fig.attachment(&"head_top")
+	return crown.global_position.y if crown != null else -INF
+
+
 func _run() -> void:
 	for part in FcAvatars.BODIES:
 		var id := String(part).trim_prefix("fc_body_")
@@ -65,6 +71,20 @@ func _run() -> void:
 			var fwd := -hand.global_basis.z
 			pitch = rad_to_deg(asin(clampf(fwd.y, -1.0, 1.0)))
 		_check(hand != null and pitch < MAX_MUZZLE_PITCH_DEG, "%s: the held weapon does not point at the sky" % id, "%.0f deg" % pitch)
+		var stand_top := _top_y(fig)
+		# Driven by hand: the figure's own tick measures its motion from its position and would overwrite the stance.
+		fig.auto_animate = false
+		fig.set_motion({"crouched": true})
+		for i in 12:
+			fig.animate(0.0, 0.1)
+			await get_tree().process_frame
+		var chand := fig.attachment(&"right_hand")
+		var cpitch := 0.0
+		if chand != null:
+			cpitch = rad_to_deg(asin(clampf((-chand.global_basis.z).y, -1.0, 1.0)))
+		_check(chand != null and cpitch < MAX_MUZZLE_PITCH_DEG, "%s: crouched, the held weapon does not point at the sky" % id, "%.0f deg" % cpitch)
+		var crouch_top := _top_y(fig)
+		_check(crouch_top < stand_top - 0.1, "%s: a crouched figure is lower than a standing one" % id, "stand %.2f crouch %.2f amount %.2f" % [stand_top, crouch_top, fig.crouch_amount])
 		fig.queue_free()
 	print("KNOWN podium: gs-ui GSWinnerReveal draws names and bars only; avatars on the podium wait on the addon (Nightly fc-footage-2026-12-05)")
-	_report(2 * FcAvatars.BODIES.size())
+	_report(4 * FcAvatars.BODIES.size())
