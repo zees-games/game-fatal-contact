@@ -86,7 +86,7 @@ var ads_rules: AwAdsRules = null:
 			weapons.ads_rules = value  # a rig built earlier keeps its own copy
 
 ## Somebody else's gun, in their hand. Client side, on every player but the local one.
-var held: AwWorldModel = null
+var held: Node3D = null  # an AwWorldModel, loaded when the body is built (a server never builds one)
 var _held_sprite: FcSpriteWeapon = null
 
 ## What a MIRROR knows of this player's weapon: written from the snapshot by

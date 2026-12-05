@@ -2,6 +2,9 @@
 ## on; 0 puts back the older path, built on first use.
 extends RefCounted
 
+const ScopeGlass := preload("res://addons/fc_weapons/view/aw_scope_glass.gd")
+const VIEW_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_view_model.gd"
+
 ## cl_scoreboard_reuse: the Tab board refills its drawn rows (gs-menu 24's reuse_rows) instead of building ~1300 Controls a refresh.
 static var scoreboard_reuse := true
 ## cl_scoreboard_native: the Tab board ranks in gs-sim's GSSimScoreRank and prepares its snapshot shallow (gs-menu 26); 0 sorts and deep-copies in script.
@@ -17,8 +20,8 @@ static var drop_pool := true
 static var scope_release := true:
 	set(value):
 		scope_release = value
-		AwViewModel.ScopeGlass.release_stowed = value
-		AwViewModel.ScopeGlass.share_environment = value
+		ScopeGlass.release_stowed = value
+		ScopeGlass.share_environment = value
 ## cl_equip_reuse: a build pushed out of a view's cache, or left by a freed view (a kill-view rig past the cap), goes to the shared store
 ## for the next view to take (fc-weapons aw_equip_cache.gd spill_evicted); the shared store is capped at [constant SHARED_PER_WEAPON] builds
 ## a weapon, and a kill-view rig keeps [constant KILLVIEW_RIG_KEEPS] put-away build of its own. 0 frees them, the store unbounded and 6 a rig, as before.
@@ -61,7 +64,9 @@ const HELP: Array[String] = [
 
 ## The shared store's cap for [member equip_reuse]: [constant SHARED_PER_WEAPON] a weapon in the art table on, unbounded (0) off.
 static func apply_store_cap() -> void:
-	AwViewModel.prewarm_keep_limit = AwWeaponArtTable.table().size() * SHARED_PER_WEAPON if equip_reuse else 0
+	# Loaded here, not named: a dedicated server never builds a view model and must not compile its 670 KB.
+	var view_model: GDScript = load(VIEW_MODEL_SCRIPT)
+	view_model.set(&"prewarm_keep_limit", AwWeaponArtTable.table().size() * SHARED_PER_WEAPON if equip_reuse else 0)  # perf-lint: allow dynamic_call once per setting change
 
 
 ## A kill-view rig's own cache size.

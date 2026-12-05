@@ -258,7 +258,7 @@ static func _apply_queued_anim() -> void:
 ## from the hand (a throw), not on a cancel (a death or a switch leaves it in hand or the figure's own reset).
 func _animate_windup() -> void:
 	figure.set_throw_charge(windup)
-	var hands := weapons.view_model() as AwViewModel if weapons != null else null
+	var hands := weapons.view_model() if weapons != null else null
 	if hands != null:
 		hands.on_windup(windup)
 	if _windup_was >= 0.0 and windup < 0.0 and is_alive():

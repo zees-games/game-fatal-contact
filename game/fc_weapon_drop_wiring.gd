@@ -3,6 +3,7 @@ extends RefCounted
 const FcContent := preload("fc_content.gd")
 ## How Fatal Contact feeds the shared dropped-weapon layer: building it, the drop key, and the drop on death.
 
+const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const KillPovRules := preload("fc_kill_pov.gd")
 
@@ -320,12 +321,12 @@ static func look(weapon_id: StringName) -> Node3D:
 	var art: Variant = AwWeaponArtTable.table().get(weapon_id)
 	if not (art is AwWeaponVisual):
 		return null
-	var model := AwWorldModel.new()
+	var model: Node3D = load(WORLD_MODEL_SCRIPT).new()
 	# Its wall probe would slide the mesh out of the collision box beside any wall or step.
 	model.wall_response = false
 	# A lying weapon is a few centimetres of metal: its shadow is not worth a draw in every cascade (128 of them lay in the 32-bot bench).
 	model.cast_shadow = false
-	var _drawn := model.equip(art as AwWeaponVisual)
+	var _drawn: GSResult = model.equip(art as AwWeaponVisual)
 	return model
 
 

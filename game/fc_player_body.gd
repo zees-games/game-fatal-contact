@@ -1,6 +1,7 @@
 @tool
 extends "fc_player_held_gate.gd"
 
+const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
 const FcScopeBody := preload("fc_scope_body.gd")
@@ -188,7 +189,7 @@ func _present_held(remote: bool = false) -> void:
 		var art: Variant = AwWeaponArtTable.table().get(id)
 		_held_fitted = -1
 		if art is AwWeaponVisual:
-			var _drawn := held.equip(art as AwWeaponVisual)
+			var _drawn: GSResult = held.equip(art as AwWeaponVisual)
 		else:
 			held.clear()
 		FcFrameProbe.add(&"r_held_equip", t_equip)
@@ -270,7 +271,7 @@ func _hold_weapon() -> void:
 	if held != null:
 		return
 
-	held = AwWorldModel.new()
+	held = load(WORLD_MODEL_SCRIPT).new()
 	held.name = "Held"
 	held.cast_shadow = held_shadows
 

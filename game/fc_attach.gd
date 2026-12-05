@@ -88,10 +88,10 @@ static func suppressed(id: StringName, code: int) -> bool:
 ## Wraps [param fx]'s report: while its holder carries [constant SUPPRESSED_META], the shot plays through
 ## [param shots] (`func(at: Vector3) -> bool`); otherwise the report it had. Read at each shot, so a pooled
 ## effect that moves to another holder follows that holder. Wrapping an effect already wrapped does nothing.
-static func wrap_report(fx: AwShotFx, shots: Callable) -> void:
+static func wrap_report(fx: Node3D, shots: Callable) -> void:
 	if fx == null or fx.shot_sound == fx.get_meta(&"fc_attach_wrap", Callable()):
 		return
-	var base := fx.shot_sound
+	var base: Callable = fx.shot_sound
 	var wrap := func(id: StringName, kind: StringName, at: Vector3, indoors: bool) -> bool:
 		var holder := fx.get_parent()
 		if holder != null and bool(holder.get_meta(SUPPRESSED_META, false)) and shots.is_valid():

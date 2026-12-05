@@ -114,7 +114,7 @@ func _present_view_model(drawn: GSFpsState) -> void:
 	# Aiming down: the hands come up, and the lens zooms by what the weapon's art says,
 	# from the player's own field of view so a zoom never compounds. Dead or watching
 	# somebody else, nobody is aiming.
-	var hands := view_model as AwViewModel
+	var hands := view_model
 	if hands != null:
 		hands.aim(aim_held and is_alive() and camera.current)
 		FcScopePrefs.apply(hands)

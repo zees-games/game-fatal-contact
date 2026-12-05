@@ -74,11 +74,11 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 	if not _held_native:
 		_render.held_seed(get_instance_id(), _held_told, _held_told_state, _held_told_charge, _seen_fire_seq)
 		_held_native = true
-	var same := id == _held_told_id and held.equipped() == id
+	var same: bool = id == _held_told_id and held.equipped() == id
 	if render_parity:
 		# The script's gate on the script's members, which then follow the native one.
 		_held_told += 1
-		var tell := not (_held_told < HELD_RETELL and state == _held_told_state and charge == _held_told_charge and same)
+		var tell: bool = not (_held_told < HELD_RETELL and state == _held_told_state and charge == _held_told_charge and same)
 		if tell:
 			_held_told = 0
 			_held_told_state = state
