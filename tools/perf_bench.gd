@@ -470,7 +470,14 @@ func _record_begin() -> void:
 	if args.has("script-top") and profiler != null:
 		profiler.config.script_top = int(args["script-top"])
 	if int(args.get("phys-census", 0)) != 0:
-		say("phys census %s" % JSON.stringify(_physics_census(get_tree().root)))
+		var census := _physics_census(get_tree().root)
+		var mesh_by: Dictionary = census["mesh_by"]
+		census.erase("mesh_by")
+		say("phys census %s" % JSON.stringify(census))
+		var keys := mesh_by.keys()
+		keys.sort_custom(func(a: Variant, b: Variant) -> bool: return mesh_by[a] > mesh_by[b])
+		for k: Variant in keys.slice(0, 24):
+			say("mesh census %d %s" % [mesh_by[k], k])
 	if int(args.get("proc-split", 0)) != 0:
 		say("proc census %s" % JSON.stringify(ProcSplit.census(get_tree().root)))
 		# One remote player's own subtree (the first without a camera): the per-player share of the node count.
@@ -724,7 +731,7 @@ static func _subtree_sizes(node: Node, depth: int, least: int = 0) -> Dictionary
 ## `--phys-census 1`: the engine-physics objects in the tree by class and owner kind, how many are awake, and the draw side
 ## (visible MeshInstance3D, shadow casters, GPUParticles3D, MultiMesh) for the frame-budget remainder.
 static func _physics_census(root: Node) -> Dictionary:
-	var out := {"bodies": {}, "areas": {}, "awake": 0, "monitoring": 0, "mesh_visible": 0, "mesh_shadow": 0, "mesh_all": 0, "particles": 0, "multimesh": 0, "lights": 0, "vis_range": 0}
+	var out := {"bodies": {}, "areas": {}, "awake": 0, "monitoring": 0, "mesh_visible": 0, "mesh_shadow": 0, "mesh_all": 0, "particles": 0, "multimesh": 0, "lights": 0, "vis_range": 0, "mesh_by": {}}
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -747,6 +754,15 @@ static func _physics_census(root: Node) -> Dictionary:
 					out["mesh_shadow"] += 1
 				if m.visibility_range_end > 0.0:
 					out["vis_range"] += 1
+				var owner_kind := ""
+				var up: Node = m.get_parent()
+				while up != null and owner_kind.is_empty():
+					if up.get_script() != null:
+						owner_kind = _kind_of(up)
+					up = up.get_parent()
+				var cast := "S" if m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF else "n"
+				var k := "%s|%s|%s" % [owner_kind, cast, m.mesh.get_class() if m.mesh != null else "-"]
+				(out["mesh_by"] as Dictionary)[k] = int((out["mesh_by"] as Dictionary).get(k, 0)) + 1
 		elif n is GPUParticles3D or n is CPUParticles3D:
 			out["particles"] += 1
 		elif n is MultiMeshInstance3D:
