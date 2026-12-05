@@ -4,6 +4,13 @@ const CHANNEL := "arena.bots"
 ## A drop up to this many metres gets a reverse climb edge on a team map, and the ids those take.
 const LEDGE_CLIMB_MAX := 2.2
 const LEDGE_CLIMB_ID := 5000000
+## Maps that bake at a finer voxel than gs-bot's default 0.175 m, by map id. cp-orange-x3's ramp up to point 3 is 1.1 m
+## wide with a 0.81 m body: at 0.175 the eroded strip lands on the ramp's edge and the bots catch its corner and never
+## climb it. The result is sensitive to the cell (0.1 and 0.08 stall them there, 0.125 climbs it): keep
+## headless_control_point green when changing it. Other maps keep the default: 0.125 strands gg-woods' bots
+## (headless_bot_seek) and finer cells slow a surf bake past the ride-edge join's 240 s wait (headless_imported.rest).
+const NAV_CELL_DEFAULT := 0.175
+const NAV_CELL_BY_MAP := {&"cp-orange-x3": 0.125}
 ## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
 const JOINED_LADDERS := "ladders"
 const LADDER_BOX := "box"
@@ -497,7 +504,7 @@ class NavWorld:
 		var source := map.nav_source()
 		# gs-bot parses the source over the next frames, so it lives until the bake reports back.
 		_nav_source = source
-		var started := _nav.bake_in_background(source if source != null else root, {"radius": body.radius, "height": body.stand_height, "climb": body.step_height}, 0, [], _on_nav_baked.bind(source))
+		var started := _nav.bake_in_background(source if source != null else root, {"radius": body.radius, "height": body.stand_height, "climb": body.step_height, "cell": _nav_cell(map)}, 0, [], _on_nav_baked.bind(source))
 		if not started.ok:
 			_free_nav_source(source)
 			GSLog.warn(CHANNEL, "bots cannot route on this map", {"map": String(map.id), "error": started.error.message})
@@ -507,6 +514,10 @@ class NavWorld:
 	## Asks [param nav] once whether its gs-bot has the background release, so the link stages call no has_method.
 	func _setup_nav_release(nav: GSBotNav) -> void:
 		_nav_releases = nav.has_method(&"settled")
+
+	## The bake's voxel size for [param map]: its [constant NAV_CELL_BY_MAP] entry, else [constant NAV_CELL_DEFAULT].
+	func _nav_cell(map: FcMap) -> float:
+		return NAV_CELL_BY_MAP.get(map.id, NAV_CELL_DEFAULT)
 
 	## The bake's [code]done[/code]: its parse is over, so the source it read can go.
 	func _on_nav_baked(_result: GSResult, source: Variant) -> void:

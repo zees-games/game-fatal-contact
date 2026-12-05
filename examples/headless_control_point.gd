@@ -225,6 +225,9 @@ func _test_bots() -> void:
 		if ticks % 4 == 0:
 			await get_tree().process_frame
 	print("  points taken at ticks %s; %.1f s of play" % [took, float(ticks) / TICK_RATE])
+	if took.size() < 5:
+		for id in minds:
+			print("  bot %d stopped at %s" % [id, game.player_for(id).global_position])
 	_check(took.size() == 5, "the bots hold all five points", str(took.keys()))
 	_check(ended[0], "the sweep ends the match", "%.1f s" % (float(ticks) / TICK_RATE))
 	game.queue_free()
