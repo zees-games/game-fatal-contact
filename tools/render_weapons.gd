@@ -102,6 +102,11 @@ func _see_through(role: String) -> void:
 	if vms.is_empty():
 		return
 	var vm := vms[0] as AwViewModel
+	# A slow box (a solo game behind real time) has not finished the aim in a fixed wait: give it up to 4 s, so the check is not skipped or run mid-aim.
+	for i in 40:
+		if vm.aim_fraction() >= 0.99:
+			break
+		await _wait(0.1)
 	if vm.is_scoped() or vm.aim_fraction() < 0.99 or vm._art == null or vm._weapon == null:
 		return
 	var cone: Dictionary = AwViewModel.SightFit.cone_for(vm._art, AwAdsRules.new(), [vm._weapon], vm._holder, vm._aim_target(), vm._sight_line)
