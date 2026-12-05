@@ -13,6 +13,8 @@ const LOW_TIER := {&"fx_quality": 0, &"texture_quality": 0, &"render_scale": 0.5
 ## Weapons given before each clip's own and swapped through ([member SWAP_ROUNDS] times every slot) before it is held.
 const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
 const SWAP_ROUNDS := 3
+const LAUNCHER_CLIPS: Array[String] = ["quad_launcher", "grenade_launcher", "rocket_launcher"]
+const LAUNCHER_WAIT := 0.04
 
 
 func _scene() -> String:
@@ -56,6 +58,16 @@ func _apply_tier(tier: String) -> void:
 			errors += 1
 			printerr("real_match: low tier setting %s refused: %s" % [key, str(res.error)])
 	await _seconds(1.0)
+
+
+## Launcher clips (muzzle flash lasts 0.06 s, the view kick peaks soon after) are filmed a beat after the press, like a
+## swing: a frame saved on the press tick never showed the flash or the kick. The wait is set before the harness reads it.
+func _is_melee(me: Node, clip: String) -> bool:
+	if LAUNCHER_CLIPS.has(clip):
+		melee_wait = LAUNCHER_WAIT
+		return true
+	melee_wait = MELEE_WAIT
+	return super(me, clip)
 
 
 func _armed(me: Node, weapon: String) -> bool:
