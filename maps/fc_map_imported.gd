@@ -19,7 +19,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	if FcLocalMaps.is_local(map_id):
 		return local(map_id, light)
 
-	var manifest := FcImportedMaps.manifest(map_id)
+	var manifest := FcImportedMaps.manifest(map_id, not light)
 
 	if manifest.is_empty():
 		return null
@@ -31,7 +31,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.source_kind = str(manifest.get("kind", ""))
 	map.author = str(manifest.get("author", ""))
 	# Surf maps get the genre's air control; the deathmatch maps (fc-dm-maps) are walked.
-	map.movement_profile = FcImportedMaps.movement_of(map_id) if map.source_kind == FcImportedMaps.KIND else &""
+	map.movement_profile = FcImportedMaps.movement_of(map_id, not light) if map.source_kind == FcImportedMaps.KIND else &""
 	map.bounds = FcBspMap.bounds_of(manifest)
 	map.floor_y = map.bounds.position.y
 	map.wall_height = map.bounds.size.y

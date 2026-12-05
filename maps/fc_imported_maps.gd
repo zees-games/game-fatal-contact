@@ -73,9 +73,9 @@ static func roots() -> PackedStringArray:
 
 ## The movement profile for [param id]: the manifest's own `"movement"` key, else walking for a
 ## map found under the deathmatch root, else surf (the surf maps' air control).
-static func movement_of(id: StringName) -> StringName:
+static func movement_of(id: StringName, keep: bool = true) -> StringName:
 	var key := String(id)
-	var declared := str(manifest(id).get("movement", ""))
+	var declared := str(manifest(id, keep).get("movement", ""))
 
 	if declared != "":
 		return &"" if declared == "walk" else StringName(declared)
@@ -165,8 +165,10 @@ static func kind_at(path: String) -> String:
 	return str(FcBspMap.read_manifest(path).get("kind", ""))
 
 
-## The parsed manifest, or empty.
-static func manifest(id: StringName) -> Dictionary:
+## The parsed manifest, or empty. [param keep] false answers without caching it: a
+## catalogue listing reads every map's manifest once (about 0.7 MB each, 150 MB for the
+## whole set) and a server that plays one map should not hold the rest.
+static func manifest(id: StringName, keep: bool = true) -> Dictionary:
 	var key := String(id)
 
 	if _manifests.has(key):
@@ -179,7 +181,7 @@ static func manifest(id: StringName) -> Dictionary:
 
 	var parsed := FcBspMap.read_manifest(path)
 
-	if not parsed.is_empty():
+	if keep and not parsed.is_empty():
 		_manifests[key] = parsed
 
 	return parsed
@@ -257,6 +259,5 @@ static func _scan() -> void:
 			if root.begins_with(FcPaths.rebase(DM_ROOT)):
 				_profiles[name] = ""
 
-			# A mounted copy of the same id is the one `manifest` answers with.
-			if not _mounted.has(name):
-				_manifests[name] = parsed
+			# Not kept: `manifest` reads on demand and caches only the maps asked for, so a
+			# server playing one map does not hold the whole catalogue's manifests.
