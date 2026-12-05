@@ -17,7 +17,7 @@ const FcScopeBody := preload("../game/fc_scope_body.gd")
 
 const TICK_RATE := 64
 const DISTANCES := [20.0, 40.0, 80.0]
-const EXPECTED_CHECKS := 51
+const EXPECTED_CHECKS := 52
 
 var _checks := 0
 var _failed := 0
@@ -148,6 +148,7 @@ func _run() -> void:
 		_game.tick({})
 		await get_tree().physics_frame
 	_check(shooter.arsenal.current_def().id == AwWeaponIds.SNIPER, "the sniper is in the hands", str(shooter.arsenal.current_def().id))
+	_check(shooter.weapons.ads_rules != null and shooter.weapons.ads_rules == _game.ads_rules, "the server rig has the game's aim-in rules (its bullets scale as the predicting client's do)")
 	for d in DISTANCES:
 		var t := await _trial(d, false, true)
 		var f: Array = t.one

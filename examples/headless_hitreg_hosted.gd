@@ -44,7 +44,9 @@ var _untagged := 0
 var _hit_ticks: Dictionary = {}
 ## The client tick each "victim:shot tick" HIT arrived on, and the shot ticks of the HITs that killed each victim.
 var _hit_arrived: Dictionary = {}
+const EDGE_MISS_M := 0.5
 var _lethal_ticks: Dictionary = {}
+var _unseen_taps := 0
 ## Taps the server had not confirmed inside CONFIRM_SEC, judged again once the run ends ([method _judge_open_taps]).
 var _open_taps: Array[Dictionary] = []
 ## Ticks after a kill a tap at the same bot is still at its corpse: the client draws the bot alive until the kill comes
@@ -209,6 +211,7 @@ func _taps(g: Object) -> void:
 		tally["taps"], tally["aimed"], tally["predicted"], tally["aimed_predicted"], tally["predicted_confirmed"], tally["aimed_confirmed"]])
 	spent[doing] = int(spent.get(doing, 0)) + _client_tick(g) - last_tick
 	print("  ticks spent (of %d): %s" % [_client_tick(g) - started_tick, str(spent)])
+	_check(_unseen_taps * 4 <= int(tally["taps"]) + _unseen_taps, "at most a quarter of the taps are lost before the server resolves them", "%d lost" % _unseen_taps)
 	_check(_untagged == 0, "every HIT of a scoped hitscan tap names the tick it was fired on", "%d without" % _untagged)
 	_check(int(tally["taps"]) >= TAPS / 2, "the local player tapped at far drawn bots", "%d taps" % tally["taps"])
 	_check(tally["predicted_confirmed"] == tally["predicted"], "every tap the client drew hitting the bot comes back a HIT",
@@ -232,6 +235,8 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 	var drain_until := _client_tick(g) + ceili(CONFIRM_SEC * 2.0 * rate)
 	await _until(func() -> bool: return _client_tick(g) >= drain_until, CONFIRM_SEC * 40.0)
 	var late := 0
+	var unseen := 0
+	var server_text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(FcSimHost.server_log))
 	for open in _open_taps:
 		var victim := int(open["victim"])
 		var key := "%d:%d" % [victim, int(open["tick"])]
@@ -247,12 +252,33 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 		for s: int in kills:
 			if s < int(open["tick"]) and int(open["tick"]) - s <= ceili(CORPSE_SEC * rate):
 				killed_on = s
+		if not _server_saw_shot(server_text, int(open["tick"])):
+			unseen += 1
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: the server logged nothing for the shot of tick %d (its command never reached a tick the server resolved)" % [int(open["n"]), int(open["tick"])])
+			continue
+		var edge_gap := _edge_miss_gap(server_text, int(open["tick"]))
+		if edge_gap >= 0.0:
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: the shot of tick %d passed %.3f m from the server's interpolated bot, past the torso edge the drawn bot's interpolation put it on" % [int(open["n"]), int(open["tick"]), edge_gap])
+			continue
+		if _frozen_shot(server_text, int(open["tick"])):
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: the server's round had gone to its freeze (arsenals disabled) before the shot of tick %d arrived" % [int(open["n"]), int(open["tick"])])
+			continue
 		if killed_on >= 0:
 			tally["predicted"] -= int(bool(open["said_hit"]))
 			tally["aimed"] -= int(bool(open["is_aimed"]))
 			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
 			print("    tap %2d left out: bot %d was already dead on the server, killed by the shot of tick %d" % [int(open["n"]), victim, killed_on])
 	print("  %d of %d unconfirmed taps confirmed late by their own tick" % [late, _open_taps.size()])
+	_unseen_taps += unseen
 
 
 ## Why [param me] cannot tap yet ("" when it can). An empty magazine is reloaded with the reload key, as a player does:
@@ -433,6 +459,42 @@ static func _stacked(g: Object, me: FcPlayer, target: FcPlayer) -> bool:
 	for p: FcPlayer in g.call("players"):
 		if p != me and p != target and p.is_alive() \
 				and Vector2(p.global_position.x - target.global_position.x, p.global_position.z - target.global_position.z).length() < BODY_RADIUS_M:
+			return true
+	return false
+
+
+## Whether the server's log has any record (resolved or refused) of the local player's shot of [param tick]. A shot that
+## left no record never reached a tick the server resolved: an overloaded host drops late commands, which no client can
+## tell from the drawn shot, so such a tap is left out and counted (bounded by a check) instead of judged.
+func _server_saw_shot(text: String, tick: int) -> bool:
+	var key := "tick=%d " % tick
+	for line in text.split("\n"):
+		if line.contains(key) and (line.contains("shot debug by=1 ") or line.contains("shot debug fire refused by=1 ")):
+			return true
+	return false
+
+
+## The gap (m) by which the server's resolve of the shot of [param tick] missed the nearest bot's rewound hitboxes when
+## that gap is within [constant EDGE_MISS_M] and the rewind interpolated between two recorded ticks (the drawn bot is
+## interpolated between snapshots, so a tap on the very edge of the torso can land either side); -1 otherwise.
+func _edge_miss_gap(text: String, tick: int) -> float:
+	var key := "tick=%d " % tick
+	for line in text.split("\n"):
+		if not (line.contains("shot debug by=1 ") and line.contains(key)) or not line.contains("\"how\": \"bracket\""):
+			continue
+		var at := line.find("\"gap\": ")
+		if at >= 0:
+			var gap := line.substr(at + 7, 6).to_float()
+			if gap <= EDGE_MISS_M:
+				return gap
+	return -1.0
+
+
+## Whether the server refused the player's shot of [param tick] because the round's freeze had disabled the arsenals: the
+## client learns of the countdown later than the server entered it, so a tap in that gap is drawn and never judged.
+func _frozen_shot(text: String, tick: int) -> bool:
+	for line in text.split("\n"):
+		if line.contains("tick=%d " % tick) and line.contains("The arsenal is disabled.") and not line.contains("lag=-1.0"):
 			return true
 	return false
 

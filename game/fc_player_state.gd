@@ -79,7 +79,11 @@ var before_death: Callable = Callable()
 var weapons: AwWeaponRig = null
 
 ## The game's aim and hip-size numbers, handed to every rig built here; null keeps the addon's own.
-var ads_rules: AwAdsRules = null
+var ads_rules: AwAdsRules = null:
+	set(value):
+		ads_rules = value
+		if weapons != null:
+			weapons.ads_rules = value  # a rig built earlier keeps its own copy
 
 ## Somebody else's gun, in their hand. Client side, on every player but the local one.
 var held: AwWorldModel = null
