@@ -106,6 +106,8 @@ func start(bots: int) -> GSResult:
 	args.append_array(["--", SERVER_FLAG, "1", "--port", str(port), "--bots", str(bots),
 		"--ready", _ready_path])
 	args = _forward_flags(args)
+	if forced != 1 and _arg("--sim_tick_raw") == "" and _arg("--sim_bench_sec") == "":
+		args.append_array(["--sim_quiet", "1"])  # a player's game: the report lines are bench output
 	args.append_array(shell_child_args())
 	_pid = OS.create_process(OS.get_executable_path(), args)
 	if _pid <= 0:

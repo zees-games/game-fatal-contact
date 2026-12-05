@@ -54,6 +54,8 @@ var _bench_usec := 0
 var _bench_from_usec := 0
 ## `--sim_tick_raw 1`: each report window also prints every tick's cost (`SIM_HOST_TICK_US`), so a bench can take its own mean and p99.
 var _tick_raw := false
+## `--sim_quiet 1`: the report window prints no SIM_HOST lines (a player's solo game; a bench or soak leaves it off and reads them).
+var _quiet := false
 
 
 var _standalone_cloud: Node = null
@@ -194,6 +196,7 @@ func _apply_bench_flags() -> void:
 	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
 	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
+	_quiet = _arg("--sim_quiet", "0") == "1"
 	var pace := _arg("--sim_pace", "auto")
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
 	if _arg("--sim_native_timer", "1") != "0":
@@ -340,9 +343,10 @@ func _report(net: GSNetManager) -> void:
 		var ticks := maxi(1, int(now[&"server_ticks"]) - int(last[&"server_ticks"]))
 		var held := ticks / secs
 		var sim_ms := (int(now[&"server_sim_usec"]) - int(last[&"server_sim_usec"])) / 1000.0 / ticks
-		print("SIM_HOST %.1f ticks/s of %d | sim %.3f ms/tick send %.3f ms/tick" % [  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-			held, Engine.physics_ticks_per_second, sim_ms,
-			(int(now[&"server_send_usec"]) - int(last[&"server_send_usec"])) / 1000.0 / ticks])
+		if not _quiet:
+			print("SIM_HOST %.1f ticks/s of %d | sim %.3f ms/tick send %.3f ms/tick" % [  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+				held, Engine.physics_ticks_per_second, sim_ms,
+				(int(now[&"server_send_usec"]) - int(last[&"server_send_usec"])) / 1000.0 / ticks])
 		var rate := Engine.physics_ticks_per_second
 		var period := 1000000 / maxi(rate, 1)
 		var costs: PackedInt32Array = _module.tick_costs if _module != null else PackedInt32Array()
@@ -355,6 +359,14 @@ func _report(net: GSNetManager) -> void:
 			GSLog.warn(CHANNEL, behind)
 		if not boot:
 			_tell_player(held, Engine.physics_ticks_per_second)
+		if _quiet:
+			if _module != null:
+				_module.tick_costs.clear()
+			_frame_gap_max_usec = 0
+			_slow_left = SLOW_LINES_PER_WINDOW
+			last = now
+			t0 = Time.get_ticks_usec()
+			continue
 		if _module != null and _tick_raw:
 			print("SIM_HOST_TICK_US%s %s" % [" boot" if boot else "", ",".join(PackedStringArray(Array(_module.tick_costs)))])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if _module != null:
