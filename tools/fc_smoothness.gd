@@ -1,0 +1,44 @@
+extends RefCounted
+
+## FC's side of gs-game's non-smooth animation check (docs/anim-review.md, "Smoothness"): the clips that are quick on purpose and
+## the row set for one clip's sampled bone rotations. Shared by tools/anim_smoothness.gd (weapons) and
+## tools/anim_smoothness_avatars.gd (avatars, monsters). The checker itself is gs-game's, preloaded by path.
+
+const SMOOTHNESS := preload("res://addons/gs_game/qa/gs_game_anim_smoothness.gd")
+## A swing or a recoil kick moves fast by design: gs-game scales the degree limits by its smooth_fast_tolerance for these.
+const FAST_CLIPS: PackedStringArray = ["fire", "melee", "bolt", "throw", "jump"]
+
+
+## The smoothness rows ({check, pass, value, limit, note}) of [param poses] (one Array of Quaternion per frame, in
+## [param names] order) for [param clip] (the name after any fp_/tp_ prefix).
+static func rows(poses: Array, names: PackedStringArray, fps: float, clip: String) -> Array[Dictionary]:
+	var limits := {"fast": FAST_CLIPS.has(clip.trim_prefix("fp_").trim_prefix("tp_").trim_prefix("avatar_"))}
+	return SMOOTHNESS.evaluate(poses, names, fps, limits)
+
+
+## The names of [param skeleton]'s bones, in the order the poses hold them.
+static func bone_names(skeleton: Skeleton3D) -> PackedStringArray:
+	var out := PackedStringArray()
+	if skeleton != null:
+		for b in skeleton.get_bone_count():
+			out.append(skeleton.get_bone_name(b))
+	return out
+
+
+## One frame's bone rotations of [param skeleton], plus [param extra] rotations (a gun's) after them.
+static func pose_of(skeleton: Skeleton3D, extra: Array[Quaternion] = []) -> Array:
+	var pose: Array = []
+	if skeleton != null:
+		for b in skeleton.get_bone_count():
+			pose.append(skeleton.get_bone_pose_rotation(b))
+	pose.append_array(extra)
+	return pose
+
+
+## The failing rows as "check: note" strings.
+static func failures(result_rows: Array[Dictionary]) -> PackedStringArray:
+	var out := PackedStringArray()
+	for r in result_rows:
+		if not bool(r["pass"]):
+			out.append("%s %s: %s" % [r["check"], r["value"], r["note"]])
+	return out

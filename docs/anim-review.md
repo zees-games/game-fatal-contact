@@ -46,6 +46,16 @@ A draw or holster is a real switch (`GSWeaponArsenal.select`, the holster then t
 
 It exits 0 only when every catalogue weapon (first person, third person, real match, carry), avatar body, head (20), crest (2), team body and monster (the `npcs/fc_*.tscn` roster, read by the preset, not by the capture script) has a scene for every clip, or a waiver with its reason, and writes `tools/scene_matrix.json`.
 
+## Smoothness
+
+gs-game's `gs_game_anim_smoothness.gd` judges a clip's bone rotations frame by frame: `smooth_pop` (a bone turning far more than its neighbours' steps), `smooth_snap` (a clip's last frame not meeting its first, for loops), `smooth_speed` and `smooth_bones` (bones the clip never reached). FC's animations are procedural, so the capture samples the rotations itself:
+
+    sudo -u gamedev tools/anim_smoothness.sh <game-dir> [weapon[,weapon]|all] [--weapons-only|--avatars-only] [--soft]
+
+`tools/anim_smoothness.gd` is `anim_review.gd` recording the first-person arms and the gun's turn (as the bone `weapon`) for each `fp_` clip and the player's body for each `tp_` clip, and prints an `ANIMSMOOTH` line per clip. `tools/anim_smoothness_avatars.gd` is `visual_qa.gd` with the same rows added to every avatar body and monster clip (they appear in the `VISUALQA` line). `fire`, `melee`, `bolt`, `throw` and `jump` use the checker's `fast` limits (`tools/fc_smoothness.gd`). The failing clips are printed and written to `screenshots/anim_smoothness/smoothness.md`. Both scenes have a plan for the scene matrix under their own preset, which writes its own manifest and leaves `tools/scene_matrix.json` alone:
+
+    bash addons/gs_game/tools/gs_game_scene_matrix.sh --preset tools/scene_matrix_smoothness.preset.json -- --out .godot/scene_matrix/smoothness.json
+
 ## The metrics
 
 Every frame is sampled just before it is drawn. Each clip's verdict, with every frame's numbers, is in `<weapon>/fp_<clip>_metrics.json` when the capture ran locally; the GPU route brings back only the sheets and the log, so every clip also prints an `ANIMFRAMES` line with the per-frame numbers. `anim_review.sh` turns those into `<weapon>/<clip>_frames.tsv` and prints the table for every failing clip (every clip with `--frames`): switch (`sw`), reload (`rl`) and deploy state, the weapon's swap id, and each frame's step from the previous one for the weapon, both hands and both forearms, plus hand error, intersection, near-plane and cut. A pop reported "at #n" is the step from frame n-1 to frame n.
