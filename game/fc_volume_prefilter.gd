@@ -57,7 +57,7 @@ static func clear_of_script(boxes: Array[AABB], points: PackedVector3Array, belo
 
 
 ## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
-## [code]_volumes_clear_tick[/code] becomes [param tick]. Off the map's volumes, or without the library, marks nobody.
+## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
 func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
 	_marked.clear()
 	_points.clear()
@@ -96,8 +96,10 @@ func mark_one(tick: int, player: Object) -> void:
 
 
 ## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used here.
+## A built-in map counts too: it has no mechanics and its pits are never followed, so its players are all clear and
+## take [method FcPlayerBuild._post_head_fast] (the slow head there only fitted the hitboxes; any pits are boxes, which only narrows the skip).
 func _ready_for(map: Object) -> bool:
-	if map == null or not map.is_imported():
+	if map == null:
 		return false
 	var mech: Object = map.mechanics
 	var key := PackedInt64Array([map.get_instance_id(), map.pits.size()])

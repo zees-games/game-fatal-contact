@@ -11,15 +11,18 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same
 ## match as `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts
-## rows whose skip or scale disagree. Without the library or the converted map only the script lane runs.
+## rows whose skip or scale disagree, on the converted map and on dm_box (a built-in map: every player is clear, FcVolumePrefilter).
+## Without the library only the script lane runs; without the converted map only dm_box is played.
 
 const TICK_RATE := 66
 const BOTS := 14
 const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
-const SECTIONS := 2
-const CHECKS := 14
+## Two maps (the converted one, then dm_box) in two lanes each.
+const SECTIONS := 4
+const CHECKS_PER_LANE := 7
+const CHECKS := SECTIONS * CHECKS_PER_LANE
 
 var _entered := 0
 var _completed := 0
@@ -35,21 +38,27 @@ func _run() -> void:
 	var native := ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"post_head")
 	if not native:
 		print("gs-sim has no GSSimServerTick.post_head: only the script lane is exercised")
-	var def: Variant = FcMap.by_id(MAP) if FcImportedMaps.has(MAP) else null
-	if def == null:
-		print("absent here: %s; the built-in box map has no volumes to skip" % MAP)
-		def = FcMap.dm_box()
+	# The converted map has volumes to skip; the built-in box map has none, so every row its players fill is a skip.
+	var imported: Variant = FcMap.by_id(MAP) if FcImportedMaps.has(MAP) else null
+	if imported == null:
+		print("absent here: %s; only the built-in box map is played" % MAP)
 	var players_was := FcNativeTick.players
-	for lane_players in [true, false]:
-		_entered += 1
-		FcNativeTick.players = lane_players
-		await _lane(def, native, "call lane" if lane_players else "pass lane")
-		_completed += 1
+	for entry: Array in [[imported, String(MAP)], [FcMap.dm_box(), "dm_box"]]:
+		for lane_players in [true, false]:
+			_entered += 1
+			FcNativeTick.players = lane_players
+			var lane := "%s %s" % [entry[1], "call lane" if lane_players else "pass lane"]
+			if entry[0] == null:
+				for _i in CHECKS_PER_LANE:
+					_check(true, "%s: no converted map: not played" % lane)
+			else:
+				await _lane(entry[0], native, lane, entry[1] != "dm_box")
+			_completed += 1
 	FcNativeTick.players = players_was
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-func _lane(def: Variant, native: bool, lane: String) -> void:
+func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
 	var was := FcPostHeadPass.enabled
 	FcPostHeadPass.enabled = false
 	var script := await _play(def)
@@ -68,17 +77,17 @@ func _lane(def: Variant, native: bool, lane: String) -> void:
 	_check(first == -1 and fast[0].size() == script[0].size(), "%s: every tick's states and hitboxes are the script's" % lane,
 		"first differing tick %d" % first)
 	_check(script[1] == 0 and script[4].x == 0, "%s: with the cvar off no row was answered (%d fast, %d rows)" % [lane, script[1], script[4].x])
-	if native and def != null and FcImportedMaps.has(MAP):
+	if native:
 		_check(verify[2] > 0 and verify[3] == 0, "%s: verified rows agree with the script (%d checked, %d differ)" % [lane, verify[2], verify[3]])
 		_check(fast[1] > 0, "%s: players took the gs-sim path (%d player ticks)" % [lane, fast[1]])
 		_check(fast[4].x > 0, "%s: gs-sim answered rows (%d, %d slot misses)" % [lane, fast[4].x, fast[4].y])
 		# The call lane (sv_native_players, the default) leaves a sat-out body's row unrun; the pass lane need not.
-		_check(fast[5] > 0 or lane != "call lane", "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
+		_check(fast[5] > 0 or not imported or not lane.ends_with("call lane"), "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
 	else:
-		_check(true, "%s: no library or map: the verify play is not checked" % lane)
-		_check(true, "%s: no library or map: the fast path is not checked" % lane)
-		_check(true, "%s: no library or map: the gs-sim rows are not checked" % lane)
-		_check(true, "%s: no library or map: the script rows are not checked" % lane)
+		_check(true, "%s: no library: the verify play is not checked" % lane)
+		_check(true, "%s: no library: the fast path is not checked" % lane)
+		_check(true, "%s: no library: the gs-sim rows are not checked" % lane)
+		_check(true, "%s: no library: the script rows are not checked" % lane)
 
 
 ## One match: [per-tick digests, fast player ticks, verified rows, differing rows, gs-sim (rows, misses), script rows].

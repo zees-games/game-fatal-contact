@@ -263,7 +263,9 @@ func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], ti
 	by_player.assign(_g_by_player)
 	var keep := resident and _arms_fresh and _arm_native
 	var launch := _launch_enabled(world)
+	var t_g := FcFrameProbe.lap_start()
 	var wrote: int = native.call(&"gather", _g_list, contacts, teams, eye, aim, launch, true, keep)  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
+	t_g = FcFrameProbe.lap(&"bcg_gather", t_g)
 	if wrote < 0:
 		push_error("bot contacts: gs-sim's gather refused these players; the script loop gathers them from now on")
 		_has_gather = false
@@ -280,10 +282,14 @@ func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], ti
 	_resident_filled(native, wrote, records, eye, aim, launch and _g_controlled, contacts.size())
 	_fresh = false
 	built += 1
+	t_g = FcFrameProbe.lap(&"bcg_filled", t_g)
 	_arms_fresh = _arm_gathered(world, native, players, contacts, tick)
+	t_g = FcFrameProbe.lap(&"bcg_arm", t_g)
 	_take_table(world, native, tick, contacts, _g_ids)
+	t_g = FcFrameProbe.lap(&"bcg_table", t_g)
 	if rows:
 		_build_rows(world, native, contacts, _g_ids, true)
+	FcFrameProbe.lap(&"bcg_rows", t_g)
 	return true
 
 

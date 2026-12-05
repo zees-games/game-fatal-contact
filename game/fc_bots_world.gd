@@ -374,7 +374,9 @@ class World:
 			_by_id.clear()
 			for c: GSBotContact in _contacts:
 				_by_id[c.id] = c
+		var t_hand := FcFrameProbe.lap_start()
 		_bot_rows.hand(self, tick)
+		FcFrameProbe.lap(&"br_hand", t_hand)
 		var t_obj := FcFrameProbe.lap_start()
 		_objective_refresh(teams)
 		FcFrameProbe.lap(&"brc_objective", t_obj)
