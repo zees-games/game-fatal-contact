@@ -50,3 +50,9 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			slam_script.set(&"bound_first", new_value.to_float() >= 0.5))
+	# By name: an fc-weapons below API 60 has no simulate_empty; the cvar then does nothing.
+	m.add_cvar("fc_weapon_empty_hands", "0" if rig_script.get(&"empty_hands") == false else "1",
+		"1: a server weapon tick with nothing in hand (no slot, nothing drawing or reloading) skips the weapon context, whatever is pressed (same rig state); 0: the full tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			rig_script.set(&"empty_hands", new_value.to_float() >= 0.5))

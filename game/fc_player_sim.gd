@@ -480,6 +480,15 @@ func tick_weapons(tick: int) -> GSWeaponOutcome:
 		if FcFrameProbe.fine:
 			FcFrameProbe.charge_weapon_phases()
 		return out
+	# Nothing in hand (no slot, nothing drawing or reloading): whatever is pressed, no tick reads a context (fc-weapons 60).
+	if empty_lane:
+		out = weapons.call(&"simulate_empty", _command, tick)  # perf-lint: allow dynamic_call fc-weapons below API 60 has no simulate_empty; gated by empty_lane
+		if out != null:
+			_late_behind_now = 0
+			FcFrameProbe.add(&"p_weapons", t_wp)
+			if FcWeaponCensus.on:
+				FcFrameProbe.add(&"pwx_empty", t_wp)
+			return out
 	var ctx := _weapon_context(tick, _muzzle, controller.state)
 	if FcFrameProbe.fine:
 		FcFrameProbe.add(&"p_wctx", t_wp)

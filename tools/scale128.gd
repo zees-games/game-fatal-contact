@@ -156,6 +156,8 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--pvsverify": FcBotPvs.verify = args[i + 1] != "0"
 			# --census 1: FcWeaponCensus (wc_* counts: which path each server weapon tick takes and why).
 			"--census": FcWeaponCensus.on = args[i + 1] != "0"
+			# --empty 0: an unarmed bot's weapon tick builds the context (fc_weapon_empty_hands 0); by name, fc-weapons 60 has the flag.
+			"--empty": (AwWeaponRig as GDScript).set(&"empty_hands", args[i + 1] != "0")
 			"--wlane": _PlayerBody.idle_row_lane = args[i + 1] != "0"
 			"--native": GSBotWorld.native_enabled = args[i + 1] != "0"
 			# --scanbudget/--pairsight/--sightgrid: the bot perception cvars (bot_scan_budget, bot_pair_sight, bot_sight_grid);

@@ -217,6 +217,9 @@ var _rig_viewed := false
 ## fc-weapons 47, gs-weapon API 59; bit for bit: aw_selftest's cooling parity); 0 builds the full context each time.
 static var weapon_cooling_row := true
 static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
+## Whether the rig has [code]simulate_empty[/code] (fc-weapons 60), which [method tick_weapons] asks first; cvar
+## [code]fc_weapon_empty_hands[/code] (the rig's own flag) turns it off.
+static var empty_lane := GSAddonApi.build_level("fc_weapons") >= 60
 
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].
