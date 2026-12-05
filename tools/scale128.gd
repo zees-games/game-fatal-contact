@@ -11,6 +11,7 @@ const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
 const FcBotsWorld := preload("../game/fc_bots_world.gd")
+const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
 
 ## The 128-player scale harness (nightly arena-128-scale-1). Measures; asserts nothing; prints one `SCALE128 {json}` line. Driven by tools/scale128.sh, which runs it through `heavy`.
 ## `godot --headless --path . res://tools/scale128.tscn -- --role server --bots 64 --tick 33 --seconds 30` (or `--role offline --bots 32 --tick 66 --seconds 20`). [b]server[/b]: GSServer + FcModule with N bots, no client, one physics tick timed three ways (script half between sentinels, TIME_PHYSICS_PROCESS, wall-clock ticks/s).
@@ -153,6 +154,8 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--pvs": FcBotPvs.enabled = args[i + 1] != "0"
 			"--pvsnative": FcBotPvs.native = args[i + 1] != "0"
 			"--pvsverify": FcBotPvs.verify = args[i + 1] != "0"
+			# --census 1: FcWeaponCensus (wc_* counts: which path each server weapon tick takes and why).
+			"--census": FcWeaponCensus.on = args[i + 1] != "0"
 			"--wlane": _PlayerBody.idle_row_lane = args[i + 1] != "0"
 			"--native": GSBotWorld.native_enabled = args[i + 1] != "0"
 			# --scanbudget/--pairsight/--sightgrid: the bot perception cvars (bot_scan_budget, bot_pair_sight, bot_sight_grid);

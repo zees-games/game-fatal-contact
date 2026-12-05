@@ -23,6 +23,7 @@ static func _active_reason(player: Object) -> StringName:
 	if ars == null or not rig.get(&"_ready_for_use") or not ars.get(&"_ready_for_use") or ars.disabled:
 		return &"wc_a_unready"
 	if cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		FcFrameProbe.count(_attack_reason(player, ars, rig.get(&"_previous_command")))
 		return &"wc_a_attack"
 	if cmd.buttons != 0:
 		return &"wc_a_button"
@@ -40,6 +41,24 @@ static func _active_reason(player: Object) -> StringName:
 	if ars.current() == null:
 		return &"wc_a_no_slot"
 	return &"wc_a_context"
+
+
+## What a held attack meets: wc_t_<mode>_<held|press>_<cool|ready|dry|sprint> (cadence still running, could fire, nothing to pay, sprint-blocked).
+static func _attack_reason(player: Object, ars: GSWeaponArsenal, prev: GSWeaponCommand) -> StringName:
+	var slot := ars.current()
+	if slot == null:
+		return &"wc_t_noslot"
+	FcFrameProbe.count(StringName("wc_w_" + String(slot.def.id)))
+	var held := "held" if prev != null and prev.is_pressed(GSWeaponCommand.BUTTON_ATTACK) else "press"
+	var state: Variant = player.get(&"controller").get(&"state")
+	var why := "ready"
+	if state != null and state.sprinting:
+		why = "sprint"
+	elif int(player.get(&"_posture_tick")) < int(ars.get(&"_next_use_tick")):
+		why = "cool"
+	elif not ars.call(&"_can_pay", slot):
+		why = "dry"
+	return StringName("wc_t_%d_%s_%s" % [slot.fire_mode(), held, why])
 
 
 ## Why [method AwWeaponRig.idle_batch] handed [param player]'s idle weapon back (the first reason it and
