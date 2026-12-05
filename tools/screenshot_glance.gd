@@ -208,6 +208,17 @@ func _glance_go_live(game: FcGame) -> bool:
 	return true
 
 
+## A bot spawned a metre in front of the first-person camera fills the frame with its body (a red wedge); the
+## others are moved 8 m behind the local player so every glance frame looks at the level.
+func _clear_camera_front(game: FcGame) -> void:
+	var back: Vector3 = _local.camera.global_transform.basis.z
+	back.y = 0.0
+	back = back.normalized() if back.length() > 0.01 else Vector3.BACK
+	for player in game.players():
+		if player.player_id != 112 and player.global_position.distance_to(_local.global_position) < 5.0:
+			player.controller.teleport(_local.global_position + back * 8.0, 0.0, 0.0)
+
+
 func _play_glance() -> void:
 	var game := _glance_game
 	if not _glance_go_live(game):
@@ -230,6 +241,7 @@ func _play_glance() -> void:
 
 	_local = game.player_for(112)
 	_local.attach_camera(100.0)
+	_clear_camera_front(game)
 	AwModelCache.set_asset_root("res://")
 	var hands := AwViewModel.new()
 	hands.name = "Hands"
