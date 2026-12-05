@@ -71,22 +71,28 @@ const WALL_PALE := 0.12
 ## the textures (a checkout not imported, an older shell) draws the Kenney grid as it did.
 const SURFACES_SCRIPT := "res://addons/gs_map/surfaces/gs_map_surfaces.gd"
 const SURFACES_ROOT := "res://assets/surfaces"
+## Structures and slabs use the grained concrete: the smoother plaster and clean concrete came out as flat pastel under a tint (footage frames 1-70).
 const KIND_OF_ROLE := {
 	Role.WALL: &"brick",
-	Role.STRUCTURE: &"plaster",
-	Role.SLAB: &"concrete_clean",
+	Role.STRUCTURE: &"concrete",
+	Role.SLAB: &"concrete",
 	Role.TREAD: &"metal",
 	Role.COVER: &"wood_planks",
 }
 const KIND_GROUND := &"concrete"
 const PHOTO_PALE := {
-	Role.WALL: 0.82, Role.STRUCTURE: 0.62, Role.SLAB: 0.7, Role.TREAD: 0.85, Role.COVER: 0.35,
+	Role.WALL: 0.7, Role.STRUCTURE: 0.45, Role.SLAB: 0.55, Role.TREAD: 0.7, Role.COVER: 0.3,
 }
-const PHOTO_PALE_GROUND := 0.8
-## A photograph is darker than the 0.82 grey grid, so the tint is lifted a little too.
-const PHOTO_GAIN := 1.2
-## Concrete slabs are the brightest photograph and a walkway fills the frame from above.
-const PHOTO_GAIN_SLAB := 0.9
+## The ground was paled 0.8 and lifted 1.2: its tint came out above 1.0 in every channel, the
+## photograph's grain multiplied by more than one and clipped to white under the sun (the
+## blown-out floor of the first play-test footage). Paled less and never lifted, it stays a
+## mid grey with the concrete's grain visible.
+const PHOTO_PALE_GROUND := 0.5
+const PHOTO_GAIN_GROUND := 0.9
+## A photograph is darker than the 0.82 grey grid, so the tint is lifted a little too. The concrete photograph is darker than the plaster it replaced.
+const PHOTO_GAIN := 1.25
+## A walkway fills the frame from above, so its lift is a little under the walls'.
+const PHOTO_GAIN_SLAB := 1.15
 
 const GRID_PATH := "res://assets/prototype/grid.png"
 const TILES_PATH := "res://assets/prototype/tiles.png"
@@ -175,7 +181,7 @@ static func texture_paths() -> PackedStringArray:
 ## The [code][kind, tint][/code] pairs of every photo material [param map]'s floor and boxes are painted with, each once, in the form
 ## [method GSMapSurfaces.prepare_kinds_async] makes ahead ([method Painter.prepare_async]).
 static func photo_wanted(map: Object) -> Array:
-	var wanted: Array = [[KIND_GROUND, Painter.photo_tint(GROUND, PHOTO_PALE_GROUND, PHOTO_GAIN)]]
+	var wanted: Array = [[KIND_GROUND, Painter.photo_tint(GROUND, PHOTO_PALE_GROUND, PHOTO_GAIN_GROUND)]]
 	var seen: Dictionary = {}
 	var boxes: Array = map.boxes
 	var extent: float = map.extent
@@ -217,7 +223,7 @@ class Painter:
 		return _photo(kind, colour, PHOTO_PALE[role], PHOTO_GAIN_SLAB if role == Role.SLAB else PHOTO_GAIN) if kind != &"" else box(colour)
 
 	func photo_ground() -> StandardMaterial3D:
-		var m := _photo(KIND_GROUND, GROUND, PHOTO_PALE_GROUND)
+		var m := _photo(KIND_GROUND, GROUND, PHOTO_PALE_GROUND, PHOTO_GAIN_GROUND)
 		return m if m != null else ground()
 
 	func _photo(kind: StringName, colour: Color, pale_by: float, gain: float = PHOTO_GAIN) -> StandardMaterial3D:
