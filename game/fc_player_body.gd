@@ -474,6 +474,9 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		_first_person.shown_names = PackedStringArray(["leg", "foot", "shoe", "boot"])
 	_first_person.apply(body_mesh)
 
+## Extra metres your own body trails behind the eye while you are in the air: the jump clip tucks the knee and shoe up and forward to eye height, and they showed as a navy slab in front of the camera at the top of every jump (nightly anim-review-knife-1, real capture frames 9, 18, 27).
+const AIRBORNE_BACK := 0.7
+
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
 func own_body_back(pitch: float) -> float:
 	var base := FIRST_PERSON_BACK if own_body_mode >= 2 else FIRST_PERSON_BACK_LEGS
@@ -488,8 +491,13 @@ func _place_own_body(drawn: GSFpsState, delta: float) -> void:
 	if own_body_mode <= 0 or body_mesh == null or not body_mesh.visible:
 		return
 	_pose_body(drawn, drawn.yaw, delta)
-	var back := own_body_back(drawn.pitch)
-	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, 0.0, back)
+	var back := own_body_back(drawn.pitch) + (0.0 if drawn.is_grounded() else AIRBORNE_BACK)
+	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, own_body_sink(drawn), back)
+
+## How far the eye is drawn below the drawn eye (metres, 0 or less): the stair step the eye is still easing out and the landing dip. The body sinks by the same: after a landing on a tread or ledge the eye sits that far under where the feet put it, and the knee and shoe come up in front of it (nightly anim-review-knife-1, the navy slab on the knife sheet's landing frames).
+func own_body_sink(drawn: GSFpsState) -> float:
+	var eye_y := controller.motor.eye_position(drawn).y if controller != null and controller.motor != null else drawn.position.y + eye_height()
+	return minf(camera.global_position.y - camera_offset.y - eye_y, 0.0)
 
 ## What the body is doing now as [enum GSFpsState.Move] bits; remote players too (from the replicated state).
 func move_flags() -> int:

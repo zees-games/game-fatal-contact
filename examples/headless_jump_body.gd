@@ -1,5 +1,5 @@
 extends GSGameCheckSuite
-## Your own body in first person through a jump tap: the legs stay off screen at level pitch and the body keeps its height under the eye (nightly anim-review-knife-1: the knife sheet showed a navy slab on jump frames; this rules out the body placement as its cause).
+## Your own body in first person through a jump tap, standing and walking up the dm_box stairs, takeoff to landing and the frames after it: the legs stay off screen at level pitch and the body keeps its height under the eye. Landing on a tread, the eye eases up its step and dips while the feet are already on it; the body must sink with the eye, or the knee and shoe come up in front of it (nightly anim-review-knife-1: the navy slab on the knife sheet's landing frames).
 const FcPlayer := preload("../game/fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
@@ -16,6 +16,7 @@ var _rows: Array = []
 var _record := false
 var _mode := 2
 var _pitch := 0.0
+var _walk := 0.0
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
@@ -31,14 +32,14 @@ func _process(delta: float) -> void:
 
 func _physics_process(_d: float) -> void:
 	if _me != null and _cmd != null:
-		var _o := _me.simulate_tick(_tick, 1.0 / float(TICK_RATE), _cmd, GSWeaponCommand.new())
+		_me.simulate_tick(_tick, 1.0 / float(TICK_RATE), _cmd, GSWeaponCommand.new())
 		_tick += 1
 
 func _sample() -> Dictionary:
 	var cam := _me.camera
 	var inv := cam.global_transform.affine_inverse()
 	var sk := _me.figure.skeleton()
-	var bones := {}
+	var bones := Dictionary()
 	for n in ["Hips", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R", "Spine", "Chest", "Head"]:
 		var i := sk.find_bone(n)
 		if i >= 0:
@@ -61,10 +62,21 @@ func _measure(rows: Array) -> Dictionary:
 			var ahead := -v.z
 			if ahead > 0.05 and ahead < 1.0 and absf(v.y) < ahead * CONE_Y and absf(v.x) < ahead * CONE_X:
 				seen += 1
-	return {"seen": seen, "drift": hi - lo, "frames": rows.size()}
+	var air := 0
+	var air_hips := 99.0
+	var ground_hips := -99.0
+	for r in rows:
+		var hips: float = r["bones"]["Hips"].z
+		if r["mode"] == 1:
+			air += 1
+			air_hips = minf(air_hips, hips)
+		else:
+			ground_hips = maxf(ground_hips, hips)
+	return {"seen": seen, "drift": hi - lo, "frames": rows.size(), "air": air, "trail": air_hips - ground_hips}
 
 
-func _jump_run(mode: int, pitch: float) -> Array:
+func _jump_run(mode: int, pitch: float, walk: float = 0.0) -> Array:
+	_walk = walk
 	_mode = mode
 	_pitch = pitch
 	_rows = []
@@ -72,16 +84,19 @@ func _jump_run(mode: int, pitch: float) -> Array:
 	_cmd = GSFpsCommand.new()
 	_cmd.yaw = -90.0
 	_cmd.pitch = _pitch
+	_cmd.move = Vector2(0.0, _walk)
 	await get_tree().create_timer(0.8).timeout
 	_record = true
 	_cmd = GSFpsCommand.new()
 	_cmd.yaw = -90.0
 	_cmd.pitch = _pitch
 	_cmd.buttons = GSFpsCommand.BUTTON_JUMP
+	_cmd.move = Vector2(0.0, _walk)
 	await get_tree().create_timer(0.1).timeout
 	_cmd = GSFpsCommand.new()
 	_cmd.yaw = -90.0
 	_cmd.pitch = _pitch
+	_cmd.move = Vector2(0.0, _walk)
 	await get_tree().create_timer(1.0).timeout
 	_record = false
 	return _rows
@@ -98,10 +113,13 @@ func _run() -> void:
 	var _c := _me.attach_camera(100.0)
 	_me.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"nine"))
 	await get_tree().physics_frame
-	for m in [1, 2]:
-		var rows: Array = await _jump_run(m, 0.0)
-		var w := _measure(rows)
-		_check(w["frames"] > 30, "mode %d: the jump tap was recorded" % m, "%d frames" % w["frames"])
-		_check(w["seen"] == 0, "mode %d: no leg bone is on screen at level pitch during a jump tap" % m, "%d bone-frames" % w["seen"])
-		_check(w["drift"] < 0.03, "mode %d: the body keeps its height under the eye through a jump tap" % m, "drift %.3f m" % w["drift"])
+	for walk in [0.0, 1.0]:
+		for m in [1, 2]:
+			var rows: Array = await _jump_run(m, 0.0, walk)
+			var w := _measure(rows)
+			var what := "mode %d %s" % [m, "walking" if walk > 0.0 else "standing"]
+			_check(w["frames"] > 30 and w["air"] > 5, "%s: the jump tap was recorded, with frames in the air" % what, "%d frames, %d in the air" % [w["frames"], w["air"]])
+			_check(w["seen"] == 0, "%s: no leg bone is on screen at level pitch from takeoff through landing" % what, "%d bone-frames" % w["seen"])
+			_check(w["trail"] > 0.5, "%s: the body trails further behind the eye in the air, where the jump clip tucks the knee up to the camera" % what, "%.2f m" % w["trail"])
+			_check(w["drift"] < 0.03, "%s: the body keeps its height under the eye through the jump and the landing" % what, "drift %.3f m" % w["drift"])
 	_report()
