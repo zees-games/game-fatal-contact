@@ -4,14 +4,12 @@
     "weapon_fp": {
       "items": [{"from": "gd_const", "file": "addons/fc_weapons/aw_weapon_pack.gd", "name": "IDS"}],
       "clips": [{"from": "literal", "values": ["idle", "draw", "holster", "fire", "ads", "reload", "reload_tactical", "melee", "sprint", "inspect"]}],
-      "clip_map": {"idle": "fp_idle", "draw": "fp_draw", "holster": "fp_holster", "fire": "fp_fire", "ads": "fp_ads", "reload": "fp_reload_empty",
-                   "reload_tactical": "fp_reload_tactical", "melee": "fp_melee", "sprint": "fp_sprint", "inspect": "fp_inspect"}
+      "clip_map": {"idle": "fp_idle", "draw": "fp_draw", "holster": "fp_holster", "fire": "fp_fire", "ads": "fp_ads", "reload": "fp_reload_empty", "reload_tactical": "fp_reload_tactical", "melee": "fp_melee", "sprint": "fp_sprint", "inspect": "fp_inspect"}
     },
     "weapon_tp": {
       "items": [{"from": "gd_const", "file": "addons/fc_weapons/aw_weapon_pack.gd", "name": "IDS"}],
       "clips": [{"from": "literal", "values": ["idle", "draw", "holster", "fire", "ads", "reload", "reload_tactical", "melee", "sprint", "inspect"]}],
-      "clip_map": {"idle": "tp_idle", "draw": "tp_draw", "holster": "tp_holster", "fire": "tp_fire", "ads": "tp_ads", "reload": "tp_reload_empty",
-                   "reload_tactical": "tp_reload_tactical", "melee": "tp_melee", "sprint": "tp_sprint", "inspect": "tp_inspect"}
+      "clip_map": {"idle": "tp_idle", "draw": "tp_draw", "holster": "tp_holster", "fire": "tp_fire", "ads": "tp_ads", "reload": "tp_reload_empty", "reload_tactical": "tp_reload_tactical", "melee": "tp_melee", "sprint": "tp_sprint", "inspect": "tp_inspect"}
     },
     "weapon_real": {
       "items": [{"from": "gd_const", "file": "addons/fc_weapons/aw_weapon_pack.gd", "name": "IDS"}],
@@ -28,8 +26,18 @@
       "scene_item": "avatar_{id}"
     },
     "monster": {
-      "items": [{"from": "gd_const", "file": "tools/visual_qa.gd", "name": "KINDS"}],
-      "clips": [{"from": "literal", "values": ["idle", "walk", "run"]}]
+      "items": [{"from": "glob", "glob": "npcs/fc_*.tscn", "strip_prefix": "fc_"}],
+      "clips": [{"from": "literal", "values": ["idle", "walk", "run", "attack", "hit", "death"]}]
+    },
+    "head": {
+      "items": [{"from": "gd_const", "file": "game/fc_avatars.gd", "name": "HEADS", "strip_prefix": "fc_head_"}],
+      "clips": [{"from": "literal", "values": ["idle"]}],
+      "scene_item": "head_{id}"
+    },
+    "crest": {
+      "items": [{"from": "gd_const", "file": "game/fc_avatars.gd", "name": "CRESTS", "strip_prefix": "fc_crest_"}],
+      "clips": [{"from": "literal", "values": ["idle"]}],
+      "scene_item": "crest_{id}"
     },
     "team_body": {
       "items": [{"from": "gd_const", "file": "game/fc_team_bodies.gd", "name": "CREDITS"}],
@@ -37,11 +45,11 @@
     }
   },
   "scenes": [
-    {"script": "tools/anim_review.gd", "list_args": ["--list"]},
-    {"script": "tools/real_match.gd", "list_args": ["--list", "--weapons", "all", "--actions", "fire,reload,draw,ads,sprint,jump,melee,crouch"]},
-    {"script": "tools/render_carry.gd", "list_args": ["--list", "--weapon", "all"]},
-    {"script": "tools/visual_qa.gd", "list_args": ["--list"]},
-    {"script": "tools/real_match_avatars.gd", "list_args": ["--list"]}
+    {"script": "tools/anim_review.gd"},
+    {"script": "tools/real_match.gd", "list_args": ["--weapons", "all", "--actions", "fire,reload,draw,ads,sprint,jump,melee,crouch"]},
+    {"script": "tools/render_carry.gd", "list_args": ["--weapon", "all"]},
+    {"script": "tools/visual_qa.gd"},
+    {"script": "tools/real_match_avatars.gd"}
   ],
   "waive": [
     {"category": "weapon_*", "item": "frag", "clip": "reload*", "why": "thrown grenade: no magazine (fc_clip_rules.gd)"},

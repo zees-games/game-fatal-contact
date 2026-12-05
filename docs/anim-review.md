@@ -44,7 +44,7 @@ A draw or holster is a real switch (`GSWeaponArsenal.select`, the holster then t
 
     bash addons/gs_game/tools/gs_game_scene_matrix.sh --preset tools/scene_matrix.preset.json
 
-It exits 0 only when every catalogue weapon (first person, third person, real match, carry), avatar body, team body and monster kind has a scene for every clip, or a waiver with its reason, and writes `tools/scene_matrix.json`.
+It exits 0 only when every catalogue weapon (first person, third person, real match, carry), avatar body, head (20), crest (2), team body and monster (the `npcs/fc_*.tscn` roster, read by the preset, not by the capture script) has a scene for every clip, or a waiver with its reason, and writes `tools/scene_matrix.json`.
 
 ## The metrics
 
@@ -104,4 +104,6 @@ Frame 0 of a third-person sheet can show the scene before the camera is placed; 
 
 ## The horde monsters
 
-`tools/visual_qa.gd` (`tools/visual_qa_shot.sh`, a `GSGameVisualQaCapture`) records each monster kind in `npcs/` (grunt, gunner, brute, stalker) idling, walking and running a circle: the victim's eye, behind-right and the opponent view at 60 fps. Run it with gs-game's driver: `bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/visual_qa_shot.sh --fresh grunt -- --only grunt`, then read the sheets against the same checklist.
+`tools/visual_qa.gd` (`tools/visual_qa_shot.sh`, a `GSGameVisualQaCapture`) records each monster in `npcs/` (grunt, gunner, brute, stalker) idling, walking, running a circle, attacking, taking a hit and dying (the capture drives the figure's swing, flinch and death, which the game's own NPC code does not), and each of the 20 heads and 2 crests on the stock body: the victim's eye, behind-right and the opponent view at 60 fps. Run it with gs-game's driver: `bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/visual_qa_shot.sh --fresh grunt -- --only grunt`, then read the sheets against the same checklist.
+
+Every capture row also carries a `played` check: the figure's own `describe()` is sampled each frame and the clip counts only if it was the one playing for at least half the frames, so a fallback to idle fails instead of passing as covered.

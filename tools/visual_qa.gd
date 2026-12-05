@@ -4,9 +4,18 @@ extends GSGameVisualQaCapture
 ## The loop and the checklist are gs-game's docs/visual-qa.md; the weapons and the player's own locomotion are tools/anim_review.gd (docs/anim-review.md). A monster's figure animates from how far its body moves (`auto_animate`), so a clip moves the body at that pace.
 ##   bash tools/visual_qa_shot.sh [--only grunt,brute] [--clips walk,run]; bash tools/visual_qa_shot.sh --only avatar_kenney_a,avatar_scout --clips walk,run,sprint,crouch_walk,jump
 
-const KINDS: PackedStringArray = ["grunt", "gunner", "brute", "stalker"]
-## Metres per second for each clip: the horde's walk and run pace.
-const PACE := {"idle": 0.0, "walk": 1.4, "run": 5.0}
+## The monster roster is the game's own: one npcs/fc_<kind>.tscn per kind (the scene matrix preset globs the same files).
+const NPC_DIR := "res://npcs/"
+const NPC_PREFIX := "fc_"
+## Metres per second for each clip: the horde's walk and run pace; attack, hit and death stand still and drive the figure.
+const PACE := {"idle": 0.0, "walk": 1.4, "run": 4.4, "attack": 0.0, "hit": 0.0, "death": 0.0}
+## A head or crest is filmed on one body (the first), standing; the item is `head_<id>` or `crest_<id>`.
+const HEAD_PREFIX := "head_"
+const CREST_PREFIX := "crest_"
+## Seconds between swings and flinches in the attack and hit clips.
+const REPEAT := 1.0
+## The share of frames that must show the asked-for clip before the clip counts as played.
+const PLAYED_SHARE := 0.5
 const CIRCLE_RADIUS := 3.0
 const AVATAR_PREFIX := "avatar_"
 ## An avatar's clips: ground speed (m/s) and the motion the figure is told. FC's walk, run mid-point and sprint.
@@ -25,7 +34,11 @@ const LEAD_IN_FRAMES := 30
 
 var _npc: Node3D = null
 var _kind := ""
+var _last_clip := ""
 var _lead_left := 0
+var _played := 0
+var _frames_seen := 0
+var _last_seen := ""
 var _lead_clip := ""
 ## An avatar's jump: this long in the air, then as long standing, so each hop lands and the landing is judged.
 const JUMP_AIR := 0.6
@@ -38,14 +51,35 @@ func _build() -> void:
 	views.behind_offset = Vector3(1.8, 1.6, 3.0)
 
 
-func _items() -> PackedStringArray:
-	var out := KINDS.duplicate()
-	for part in FcAvatars.BODIES:
-		out.append(AVATAR_PREFIX + String(part).trim_prefix("fc_body_"))
+## The roster read from the game's npcs/ folder, not named here.
+static func kinds() -> PackedStringArray:
+	var out := PackedStringArray()
+	for file in DirAccess.get_files_at(NPC_DIR):
+		var name := file.trim_suffix(".remap")
+		if name.begins_with(NPC_PREFIX) and name.ends_with(".tscn"):
+			out.append(name.trim_prefix(NPC_PREFIX).trim_suffix(".tscn"))
+	out.sort()
 	return out
 
 
+func _items() -> PackedStringArray:
+	var out := kinds()
+	for part in FcAvatars.BODIES:
+		out.append(AVATAR_PREFIX + String(part).trim_prefix("fc_body_"))
+	for part in FcAvatars.HEADS:
+		out.append(HEAD_PREFIX + String(part).trim_prefix("fc_head_"))
+	for part in FcAvatars.CRESTS:
+		out.append(CREST_PREFIX + String(part).trim_prefix("fc_crest_"))
+	return out
+
+
+func _is_figure_item(item: String) -> bool:
+	return item.begins_with(AVATAR_PREFIX) or item.begins_with(HEAD_PREFIX) or item.begins_with(CREST_PREFIX)
+
+
 func _clips(item: String) -> PackedStringArray:
+	if item.begins_with(HEAD_PREFIX) or item.begins_with(CREST_PREFIX):
+		return PackedStringArray(["idle"])
 	return PackedStringArray(AVATAR_CLIPS.keys() if item.begins_with(AVATAR_PREFIX) else PACE.keys())
 
 
@@ -53,12 +87,17 @@ func _stage_avatar(item: String, clip: String) -> GSResult:
 	if _kind != item:
 		if _fig != null:
 			_fig.queue_free()
-		var part := item.trim_prefix(AVATAR_PREFIX)
 		var key := StringName("arena-player-00000007")
 		var avatar := FcAvatars.stock_avatar(key)
-		avatar.set_part(FcAvatars.SLOT_BODY, StringName("fc_body_" + part))
-		if part.begins_with("kenney_"):
-			avatar.set_part(FcAvatars.SLOT_HEAD, StringName("fc_head_" + part))
+		if item.begins_with(HEAD_PREFIX):
+			avatar.set_part(FcAvatars.SLOT_HEAD, StringName("fc_head_" + item.trim_prefix(HEAD_PREFIX)))
+		elif item.begins_with(CREST_PREFIX):
+			avatar.set_part(FcAvatars.SLOT_CREST, StringName("fc_crest_" + item.trim_prefix(CREST_PREFIX)))
+		else:
+			var part := item.trim_prefix(AVATAR_PREFIX)
+			avatar.set_part(FcAvatars.SLOT_BODY, StringName("fc_body_" + part))
+			if part.begins_with("kenney_"):
+				avatar.set_part(FcAvatars.SLOT_HEAD, StringName("fc_head_" + part))
 		_fig = GSHumanoidFigure.new()
 		root.add_child(_fig)
 		_fig.build(FcAvatars.look_of(avatar, key), FcPlayerTunables.stand_height_m())
@@ -81,9 +120,12 @@ func _start_lead_in(clip: String) -> void:
 
 
 func _stage(item: String, clip: String) -> GSResult:
-	if item.begins_with(AVATAR_PREFIX):
+	_played = 0
+	_frames_seen = 0
+	if _is_figure_item(item):
 		return _stage_avatar(item, clip)
-	if _npc == null or _kind != item:
+	# A dead figure stays dead: death and the clip after it get a fresh monster.
+	if _npc == null or _kind != item or clip == "death" or _last_clip == "death":
 		if _npc != null:
 			_npc.queue_free()
 		var scene := load("res://npcs/fc_%s.tscn" % item) as PackedScene
@@ -92,6 +134,7 @@ func _stage(item: String, clip: String) -> GSResult:
 		_npc = scene.instantiate() as Node3D
 		root.add_child(_npc)
 		_kind = item
+	_last_clip = clip
 	_npc.position = Vector3(0.0, 0.0, -CIRCLE_RADIUS)
 	_npc.rotation = Vector3.ZERO
 	_lead_left = LEAD_IN_FRAMES if float(PACE[clip]) > 0.0 else 0
@@ -102,7 +145,7 @@ func _stage(item: String, clip: String) -> GSResult:
 
 
 func _warmup_frames(item: String, clip: String) -> int:
-	if item.begins_with(AVATAR_PREFIX):
+	if _is_figure_item(item):
 		return LEAD_IN_FRAMES + 2
 	return LEAD_IN_FRAMES + 2 if float(PACE[clip]) > 0.0 else 2
 
@@ -117,7 +160,7 @@ func _lead_in() -> void:
 
 
 func _subject(item: String) -> Node3D:
-	return _fig if item.begins_with(AVATAR_PREFIX) else _npc
+	return _fig if _is_figure_item(item) else _npc
 
 
 func _seconds(_item: String, _clip: String) -> float:
@@ -147,20 +190,75 @@ func _drive_avatar(clip: String, t: float) -> void:
 
 
 func _grounded(item: String, clip: String, t: float) -> bool:
-	return clip != "jump" or not item.begins_with(AVATAR_PREFIX) or fposmod(t, JUMP_PERIOD) >= JUMP_AIR
+	return clip != "jump" or not _is_figure_item(item) or fposmod(t, JUMP_PERIOD) >= JUMP_AIR
 
 
 func _drive(item: String, clip: String, t: float, _frame: int) -> void:
-	if item.begins_with(AVATAR_PREFIX):
+	if _is_figure_item(item):
 		_drive_avatar(clip, t)
+		_count_played(_fig, clip)
 		return
 	var speed: float = PACE[clip]
+	var person := _npc.get_node_or_null("Figure") as GSHumanoidFigure
 	if speed <= 0.0:
+		_drive_pose(person, clip, t)
 		return
 	var angle := speed * t / CIRCLE_RADIUS
 	_npc.position = Vector3(sin(angle), 0.0, -cos(angle)) * CIRCLE_RADIUS
 	# Faces along the circle (its tangent), as a walker does: facing the centre would be a sidestep.
 	_npc.rotation.y = -angle - PI / 2.0
+	_count_played(person, clip)
+
+
+## A monster standing still: idle, or the figure's own attack (a swing every [constant REPEAT]), hit (a flinch) or death.
+func _drive_pose(person: GSHumanoidFigure, clip: String, t: float) -> void:
+	if person != null and t >= 0.0:
+		var due := fposmod(t, REPEAT) < 1.0 / float(fps)
+		match clip:
+			"attack":
+				if due:
+					person.swing()
+			"hit":
+				if due:
+					person.flinch()
+			"death":
+				person.set_motion({"alive": false})
+	_count_played(person, clip)
+
+
+## What the figure is playing for [param clip]: the clip itself for locomotion, the overlay for attack and hit, the death clip for death.
+## `ual_sprint` and `ual_zombie_walk` count for sprint and walk. A fallback to idle is not the clip.
+static func plays(clip_now: String, overlay_now: String, clip: String) -> bool:
+	match clip:
+		"attack":
+			return overlay_now in ["slash", "stab", "punch"]
+		"hit":
+			return overlay_now == "hit"
+		"death":
+			return clip_now == "death"
+		"jump":
+			return clip_now in ["jump", "fall", "land"]
+	return clip_now.contains(clip)
+
+
+func _count_played(person: GSHumanoidFigure, clip: String) -> void:
+	if person == null:
+		return
+	var d := person.describe()
+	_frames_seen += 1
+	_last_seen = "%s/%s" % [d.get("clip", ""), d.get("overlay", "")]
+	if plays(str(d.get("clip", "")), str(d.get("overlay", "")), clip):
+		_played += 1
+
+
+## Fails a clip the figure did not play for most of its frames (a fallback to idle), and one with no figure to ask.
+func _checks(item: String, clip: String, rows: Array[Dictionary]) -> Array[Dictionary]:
+	var share := float(_played) / float(maxi(_frames_seen, 1))
+	var ok := share >= PLAYED_SHARE and _frames_seen > 0
+	# A head or crest is filmed idling: its clip is the body's idle, which is what is asked.
+	rows.append({"check": "played", "pass": ok, "value": "%d%%" % roundi(share * 100.0), "limit": "%d%%" % roundi(PLAYED_SHARE * 100.0),
+		"note": "frames showing the asked-for clip (%s %s; last seen clip/overlay %s; none seen = no figure)" % [item, clip, _last_seen]})
+	return rows
 
 
 ## The victim's eye at the circle's centre, looking at the monster.
