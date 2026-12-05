@@ -188,6 +188,26 @@ func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float) ->
 	return touched
 
 
+## Removes every damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room fields
+## (`filter_activator_tfteam`: they kill the ENEMY team only) whose filter the importer cannot carry, so with every side
+## spawning in them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took most of its kills.
+func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
+	var kept: Array[Dictionary] = []
+	for v: Dictionary in hurt:
+		var holds := false
+		if float(v["damage"]) > 0.0:
+			for p in points:
+				if (v["box"] as AABB).intersects(hull_at(p, tunables, 0.0)):
+					holds = true
+					break
+		if not holds:
+			kept.append(v)
+
+	var gone := hurt.size() - kept.size()
+	hurt = kept
+	return gone
+
+
 func _pushes(motor: GSFpsMotor, state: GSFpsState, hull: AABB, before: AABB, delta: float) -> void:
 	if pushes.is_empty():
 		return

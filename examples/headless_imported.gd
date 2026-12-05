@@ -1,6 +1,7 @@
 extends "headless_imported_worlds.gd"
 
 const FcContent := preload("../game/fc_content.gd")
+const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 
 
 ## The map whose hurt volumes are checked: MAP has none. surf_mai_redone_final2 has 17 hurt volumes and a healing one; the
@@ -218,6 +219,20 @@ func _test_mechanics() -> void:
 	_section("the map's own mechanics run: a booster, water, a ladder")
 
 	var mech := _game.map.mechanics
+
+	# A spawn-room field (the importer cannot carry its team filter) must not stand over a spawn.
+	var spawn_held := 0
+	if mech != null:
+		for at in _game.map.spawns:
+			if not mech.hurts_at(at.origin, FcPlayer.fc_tunables(), 0.0).is_empty():
+				spawn_held += 1
+	var probe_mech := FcMapMechanics.new()
+	probe_mech.hurt = [{"box": AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2)), "damage": 100.0},
+		{"box": AABB(Vector3(50, 0, 50), Vector3(2, 2, 2)), "damage": 100.0}]
+	var dropped := probe_mech.drop_hurts_holding([Vector3(0, 0.1, 0)] as Array[Vector3], FcPlayer.fc_tunables())
+	_check(spawn_held == 0 and dropped == 1 and probe_mech.hurt.size() == 1,
+		"no spawn stands in a damaging hurt volume (%d do); a held one drops, a far one stays" % spawn_held)
+
 	_check(mech != null and not mech.pushes.is_empty() and not mech.water.is_empty()
 		and not mech.ladders.is_empty(),
 		"the manifest's mechanics are read (%s)" % (mech.describe_lines()[0] if mech != null else "none"))

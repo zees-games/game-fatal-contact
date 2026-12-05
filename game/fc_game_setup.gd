@@ -74,6 +74,12 @@ func _build_world_collision() -> void:
 	# Before `_build_match` turns the spawns into spawn points: a mapper's spawn inside the
 	# floor would otherwise be a player rising through it. See `FcMap.settle_spawns`.
 	var lifted := map.settle_spawns(map.movement_body(), FcPlayer.fc_tunables())
+	var spawn_points: Array[Vector3] = []
+	for at in map.spawns:
+		spawn_points.append(at.origin)
+	var unhurt := map.mechanics.drop_hurts_holding(spawn_points, FcPlayer.fc_tunables()) if map.mechanics != null else 0
+	if unhurt > 0:
+		GSLog.info(CHANNEL, "hurt volumes holding a spawn dropped", {"map": String(map.id), "dropped": unhurt})
 	if not defer_map_io:
 		map_io = FcMapIo.build(self, map_use)
 		if map_io != null:
