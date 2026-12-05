@@ -469,6 +469,8 @@ func _record_begin() -> void:
 	_apply_ablate()
 	if args.has("script-top") and profiler != null:
 		profiler.config.script_top = int(args["script-top"])
+	if int(args.get("phys-census", 0)) != 0:
+		say("phys census %s" % JSON.stringify(_physics_census(get_tree().root)))
 	if int(args.get("proc-split", 0)) != 0:
 		say("proc census %s" % JSON.stringify(ProcSplit.census(get_tree().root)))
 		# One remote player's own subtree (the first without a camera): the per-player share of the node count.
@@ -717,6 +719,48 @@ static func _subtree_sizes(node: Node, depth: int, least: int = 0) -> Dictionary
 		var key := "%s(%s)=%d" % [c.name, c.get_class(), n]
 		out[key] = _subtree_sizes(c, depth - 1, least) if depth > 1 and c.get_child_count(true) > 0 else n
 	return out
+
+
+## `--phys-census 1`: the engine-physics objects in the tree by class and owner kind, how many are awake, and the draw side
+## (visible MeshInstance3D, shadow casters, GPUParticles3D, MultiMesh) for the frame-budget remainder.
+static func _physics_census(root: Node) -> Dictionary:
+	var out := {"bodies": {}, "areas": {}, "awake": 0, "monitoring": 0, "mesh_visible": 0, "mesh_shadow": 0, "mesh_all": 0, "particles": 0, "multimesh": 0, "lights": 0, "vis_range": 0}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c: Node in n.get_children(true):
+			stack.append(c)
+		if n is CollisionObject3D:
+			var kind := "%s/%s" % [n.get_parent().name if n.get_parent() != null else "", _kind_of(n)]
+			var key: String = "areas" if n is Area3D else "bodies"
+			(out[key] as Dictionary)[kind] = int((out[key] as Dictionary).get(kind, 0)) + 1
+			if n is RigidBody3D and not (n as RigidBody3D).sleeping:
+				out["awake"] += 1
+			if n is Area3D and (n as Area3D).monitoring:
+				out["monitoring"] += 1
+		elif n is MeshInstance3D:
+			var m := n as MeshInstance3D
+			out["mesh_all"] += 1
+			if m.is_visible_in_tree():
+				out["mesh_visible"] += 1
+				if m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					out["mesh_shadow"] += 1
+				if m.visibility_range_end > 0.0:
+					out["vis_range"] += 1
+		elif n is GPUParticles3D or n is CPUParticles3D:
+			out["particles"] += 1
+		elif n is MultiMeshInstance3D:
+			out["multimesh"] += 1
+		elif n is Light3D and (n as Light3D).is_visible_in_tree():
+			out["lights"] += 1
+	return out
+
+
+static func _kind_of(n: Node) -> String:
+	var script := n.get_script() as Script
+	if script != null and not script.resource_path.is_empty():
+		return script.resource_path.get_file().get_basename()
+	return n.get_class()
 
 
 static func _count_nodes(node: Node) -> int:

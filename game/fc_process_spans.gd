@@ -21,6 +21,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const EDGE := -1000000
 
 const PF_HEAD := &"arena.pf_head"
+const PF_HEAD_SIGNALS := &"arena.pf_head_signals"
 const PF_NODES := &"arena.pf_nodes"
 const PF_TAIL := &"arena.pf_tail"
 const PF_TAIL_MSGQ := &"arena.pf_tail_msgq"
@@ -34,6 +35,8 @@ var split_max := 0
 var msgq_split := false
 
 var _frame_usec := 0
+var _late_usec := 0
+var _late_connected := false
 var _split_done := false
 var _open_name := &""
 var _open_usec := 0
@@ -84,11 +87,20 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	get_tree().process_frame.disconnect(_on_process_frame)
+	if _late_connected:
+		get_tree().process_frame.disconnect(_on_process_frame_late)
 	RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
 
 
 func _on_process_frame() -> void:
 	_frame_usec = Time.get_ticks_usec() if GSFrameCost.trace else 0
+	_late_usec = 0
+
+
+## Connected once the trace is on, so after every other `process_frame` handler: the time from the first handler to
+## this one is the handlers and resumed coroutines, the time from here to the first `_process` is the message queue.
+func _on_process_frame_late() -> void:
+	_late_usec = Time.get_ticks_usec() if GSFrameCost.trace else 0
 
 
 func _process(_delta: float) -> void:
@@ -96,8 +108,13 @@ func _process(_delta: float) -> void:
 		_first_usec = 0
 		return
 	var now := Time.get_ticks_usec()
+	if not _late_connected:
+		_late_connected = true
+		var _c := get_tree().process_frame.connect(_on_process_frame_late)
 	if _frame_usec > 0:
 		GSFrameCost.span(PF_HEAD, _frame_usec, now - _frame_usec)
+		if _late_usec > _frame_usec:
+			GSFrameCost.span(PF_HEAD_SIGNALS, _frame_usec, _late_usec - _frame_usec)
 	_first_usec = now
 	if msgq_split:
 		call_deferred(&"mq_mark", &"arena.mq.head")
