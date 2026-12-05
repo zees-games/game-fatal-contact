@@ -13,6 +13,7 @@ const ProcSlices := preload("proc_slices.gd")
 const FcPlayerStack := preload("../game/fc_player_stack.gd")
 const RenderState := preload("render_state.gd")
 const DrawCensus := preload("draw_census.gd")
+const CutsProbe := preload("cuts_probe.gd")
 const FirstUse := preload("perf_bench_first_use.gd")
 
 ## The 16v16 benchmark: gs-game's GSGamePerfBench (flags, recording, sidecar; see it) on Fatal Contact's client. Windowed on a GPU box (tools/perf_bench.sh) or headless through hv: `godot --path . res://tools/perf_bench.tscn -- --map cp-orange-x3 --mode ctf --bots 31 --seconds 30`. Fatal Contact's flags: `--pilot 0`, `--pilot-view sweep` (the pilot's look turns through the whole compass instead of swaying on one wall: the owner's draw counts need it), `--pilot-view tour` (the pilot is teleported through the spawn points; offline only, a sim host's reconcile puts it back), `--pilot-view fixed` (the drawn camera is the bench's: every spawn point at eye height, one turn each, the whole pass as long as `--seconds`; draws repeat run to run, the perf gate's view), `--motor-us 1`, `--queries 1` (script query timers; native body off), `--ctl-us 1`, `--brain-us 1` (GSBotBrain.think phases, as brain.bb_*), `--max-steps N`, `--native-us 1`, `--batch 0` (`fc_motor_batch` off), `--hull-min N`, `--hull-scan 0` (`fc_hull_scan` off: the per-player hull gather), `--sim-host 1` (solo game as a loopback server; its cost is the `SIM_HOST` log lines; `--boot-map dm_box` boots there and times a menu map change to the map). `--ragdoll-native 0|1`: gs-player-char's ragdoll bone pose in gs-sim (GSSimRagdollPose) or script; without the library it is script either way (the sidecar's `ragdoll_native` says which ran). `--brain-native 0|1`: gs-bot's native mind (GSSimBotMind: aim, fight step, perception) off or on; without the gs-sim library it is script either way (the sidecar's `brain_native` says which ran). `--tier-idle-seen N`: ticks between thinks of an idle bot a person only sees (bot_tier_every_idle_seen; 1 is the old every tick).
@@ -40,7 +41,6 @@ var _max_steps := -1
 var _fine := true
 var _ablate := PackedStringArray()
 var _fixed: Node = null
-var _cuts_timer: Timer = null
 var _sim_host := false
 var _sched0 := {}
 var _sched := {}
@@ -474,7 +474,7 @@ func _record_begin() -> void:
 	_sched0 = _sched_snapshot()
 	FcFrameProbe.fine = _fine
 	_apply_ablate()
-	_start_cuts()
+	CutsProbe.start(self, args, _fixed)
 	if args.has("script-top") and profiler != null:
 		profiler.config.script_top = int(args["script-top"])
 	if int(args.get("phys-census", 0)) != 0:
@@ -664,71 +664,6 @@ func _shadow_cap(mode: String) -> void:
 	for w in whos:
 		say("census %d %s" % [whos[w], w])
 	say("%s: casters by longest side %s, cut %d" % [mode, buckets, cut])
-
-
-## `--cut-gun-range M`, `--cut-small-shadow M`, `--cut-idle-quads 1` (game/fc_render_cuts.gd): the cuts are swept over the tree at the start of
-## the recorded window and every `--cuts-sweep S` seconds (default 1; nodes spawned later). `--cuts-parity 1` (with `--pilot-view fixed`):
-## time frozen, six stops, each shot cuts off then cuts on (the nodes put back), PNGs under `--cuts-dir`, a CUTS_PARITY line per stop.
-func _start_cuts() -> void:
-	var cuts := preload("../game/fc_render_cuts.gd")
-	if int(args.get("cuts-parity", 0)) != 0:
-		_cuts_parity()
-		return
-	if not cuts.active():
-		return
-	say("cuts sweep %s" % JSON.stringify(cuts.apply(get_tree().root)))
-	_cuts_timer = Timer.new()
-	_cuts_timer.wait_time = float(args.get("cuts-sweep", 1.0))
-	_cuts_timer.timeout.connect(func() -> void: var _r := cuts.apply(get_tree().root))
-	add_child(_cuts_timer)
-	_cuts_timer.start()
-
-
-func _cuts_parity() -> void:
-	var cuts := preload("../game/fc_render_cuts.gd")
-	var dir := String(args.get("cuts-dir", "user://cuts_parity"))
-	DirAccess.make_dir_recursive_absolute(dir)
-	var stops := 6
-	var was_scale := Engine.time_scale
-	Engine.time_scale = 0.0
-	for i in range(stops):
-		if _fixed != null:
-			_fixed.set("_t", (float(i) + 0.3) * float(_fixed.get("cycle")) / float(stops))
-		for _f in 4:
-			await get_tree().process_frame
-		var on_g := cuts.gun_range
-		var on_s := cuts.small_shadow
-		var on_q := cuts.idle_quads
-		cuts.gun_range = 0.0
-		cuts.small_shadow = 0.0
-		cuts.idle_quads = false
-		var _r0 := cuts.apply(get_tree().root)
-		for _f in 3:
-			await get_tree().process_frame
-		var a := get_viewport().get_texture().get_image()
-		cuts.gun_range = on_g
-		cuts.small_shadow = on_s
-		cuts.idle_quads = on_q
-		var counts := cuts.apply(get_tree().root)
-		for _f in 3:
-			await get_tree().process_frame
-		var b := get_viewport().get_texture().get_image()
-		cuts.revert()
-		var differing := 0
-		var worst := 0.0
-		if a.get_size() == b.get_size():
-			for y in range(0, a.get_height()):
-				for x in range(0, a.get_width()):
-					var ca := a.get_pixel(x, y)
-					var cb := b.get_pixel(x, y)
-					var d := maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b)))
-					if d > 2.0 / 255.0:
-						differing += 1
-					worst = maxf(worst, d)
-		var _s0 := a.save_png("%s/stop%d_off.png" % [dir, i])
-		var _s1 := b.save_png("%s/stop%d_on.png" % [dir, i])
-		say("CUTS_PARITY stop %d size %s differing_px %d of %d worst %.3f cuts %s" % [i, a.get_size(), differing, a.get_width() * a.get_height(), worst, JSON.stringify(counts)])
-	Engine.time_scale = was_scale
 
 
 func _apply_ablate() -> void:

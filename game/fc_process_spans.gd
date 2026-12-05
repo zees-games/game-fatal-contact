@@ -103,14 +103,19 @@ func _on_process_frame_late() -> void:
 	_late_usec = Time.get_ticks_usec() if GSFrameCost.trace else 0
 
 
+func _connect_late() -> void:
+	_late_connected = true
+	if not get_tree().process_frame.is_connected(_on_process_frame_late):
+		var _c := get_tree().process_frame.connect(_on_process_frame_late)
+
+
 func _process(_delta: float) -> void:
 	if not GSFrameCost.trace:
 		_first_usec = 0
 		return
 	var now := Time.get_ticks_usec()
 	if not _late_connected:
-		_late_connected = true
-		var _c := get_tree().process_frame.connect(_on_process_frame_late)
+		_connect_late()
 	if _frame_usec > 0:
 		GSFrameCost.span(PF_HEAD, _frame_usec, now - _frame_usec)
 		if _late_usec > _frame_usec:
