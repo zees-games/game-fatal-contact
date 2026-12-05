@@ -5,6 +5,7 @@ extends Node
 const FcModule := preload("fc_module.gd")
 const FcMaps := preload("fc_maps.gd")
 const CHANNEL := "arena.sim_owner"
+const KEEP_ALIVE_SEC := 5.0
 
 var server: GSServer = null
 var module: FcModule = null
@@ -53,7 +54,9 @@ func _on_line(peer_id: int, seq: int, line: String) -> void:
 	var result := GSResult.success(null)
 	match verb:
 		"host_change":
+			var beat := _keep_alive(peer_id, seq)
 			result = await _change(words[1] if words.size() > 1 else "-", words[2] if words.size() > 2 else "-")
+			beat.queue_free()
 		"host_names":
 			_send_names(peer_id, seq)
 		"host_local":
@@ -72,6 +75,19 @@ func _on_line(peer_id: int, seq: int, line: String) -> void:
 	if not result.ok:
 		answer = result.error.message
 	module.bridge.send_host_reply(peer_id, seq, true, result.ok, answer)
+
+
+## An empty reply line at once and every [constant KEEP_ALIVE_SEC] while a change runs: the owner's
+## [code]FcHostConsole.ask[/code] counts silence, and a change waits for every download and the build.
+func _keep_alive(peer_id: int, seq: int) -> Timer:
+	var beat := Timer.new()
+	beat.wait_time = KEEP_ALIVE_SEC
+	beat.process_mode = Node.PROCESS_MODE_ALWAYS
+	beat.timeout.connect(func() -> void: module.bridge.send_host_reply(peer_id, seq, false, true, ""))
+	add_child(beat)
+	beat.start()
+	module.bridge.send_host_reply(peer_id, seq, false, true, "")
+	return beat
 
 
 ## The map first, then the mode on it: a mode the map cannot host is refused and the map stays changed.

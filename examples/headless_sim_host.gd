@@ -5,6 +5,8 @@ const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcMaps := preload("../game/fc_maps.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcSimPacer := preload("../game/fc_sim_pacer.gd")
+const FcHostConsole := preload("../game/fc_host_console.gd")
+const FcHostWire := preload("../game/fc_host_wire.gd")
 
 ## `--sim_host 1`: the solo game runs as a loopback server process and this client joins it, so
 ## the simulation is off the render thread. Off unless asked for; the client sees the bots, lives,
@@ -53,6 +55,7 @@ func _run() -> void:
 	_errors = RouteErrors.new()
 	OS.add_logger(_errors)
 	_check_offline()
+	await _check_silence()
 
 	FcSimHost.forced = 1
 	FcSimHost.ask_map = "dm_box"
@@ -220,6 +223,45 @@ func _check_tick_tiers() -> void:
 		"the net split names srv_net's direct parts, not their children, and what none of them owns", split)
 	_check(FcSimServer.booting(true, false) and FcSimServer.booting(false, true) and not FcSimServer.booting(false, false),
 		"a window that overlapped the boot warm is not counted behind; every later one is, so a slow sim in play is told")
+
+
+## The footage's "The solo server did not answer 'host_change …'" on a 30 s map load: the deadline is
+## silence, so the server's keep-alive lines hold an ask open for as long as it keeps saying them.
+func _check_silence() -> void:
+	var bridge := QuietBridge.new()
+	var asker := FcHostConsole.new()
+	asker.bridge = bridge
+	asker.answer_sec = 0.6
+	add_child(bridge)
+	add_child(asker)
+	var _bound := bridge.host_replied.connect(asker._on_replied)
+	var got: Array = [null]
+	var long_ask := func() -> void: got[0] = await asker.ask("host_change long -")
+	long_ask.call()
+	var started := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - started < 2000:
+		bridge.host_replied.emit(bridge.last_seq, false, true, "")
+		await get_tree().create_timer(0.2).timeout
+	var held := got[0] == null
+	bridge.host_replied.emit(bridge.last_seq, true, true, "")
+	await get_tree().process_frame
+	_check(held and got[0] != null and (got[0] as GSResult).ok, "keep-alive lines hold a slow host_change open past the answer time",
+		"held %s, %s" % [held, "none" if got[0] == null else (got[0] as GSResult).ok])
+	got[0] = null
+	long_ask.call()
+	var _gave_up := await _until(func() -> bool: return got[0] != null, 3.0)
+	var said := "" if got[0] == null else ((got[0] as GSResult).error.message if not (got[0] as GSResult).ok else "ok")
+	_check(said.contains("did not answer"), "a silent server is still answered for", said)
+	asker.queue_free()
+	bridge.queue_free()
+
+
+class QuietBridge extends Node:
+	signal host_replied(seq: int, done: bool, good: bool, text: String)
+	var last_seq := 0
+
+	func send_request(_kind: int, body: PackedByteArray = PackedByteArray()) -> void:
+		last_seq = int(FcHostWire.read_line(GSNetReader.new(body))["seq"])
 
 
 ## The client is built on the server's map, so its announcement keeps that world instead of rebuilding it.
@@ -420,7 +462,17 @@ func _owner_checks(game: Object) -> void:
 		return shown != null and "mode:%s" % shown.get("id") == mode_id, 30.0)
 	_check(moded.ok and mode_seen, "a mode picked in the menu is played", "%s %s" % [mode_id, "" if moded.ok else moded.error.message])
 	var map_id := _row("map:")
+	var beats := [0]
+	var wire: Object = (_client.get("host_console") as Node).get("bridge")
+	var count_beat := func(_seq: int, done: bool, _good: bool, text: String) -> void:
+		if not done and text == "":
+			beats[0] += 1
+	wire.connect(&"host_replied", count_beat)
+	var change_msec := Time.get_ticks_msec()
 	var mapped: GSResult = await _client.call("change_from_menu", StringName(map_id))
+	wire.disconnect(&"host_replied", count_beat)
+	print("  host_change %s answered in %.1f s, %d keep-alive line(s)" % [map_id, (Time.get_ticks_msec() - change_msec) / 1000.0, beats[0]])
+	_check(beats[0] >= 1, "the server says it is still changing while it changes", "%d keep-alive lines" % beats[0])
 	var map_seen := await _until(func() -> bool:
 		return game.get("map") != null and "map:%s" % game.get("map").id == map_id, 60.0)
 	_check(mapped.ok and map_seen, "a map picked in the menu is played", "%s %s" % [map_id, "" if mapped.ok else mapped.error.message])
