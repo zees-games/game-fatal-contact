@@ -1,0 +1,107 @@
+extends GSGameCheckSuite
+## Your own body in first person through a jump tap: the legs stay off screen at level pitch and the body keeps its height under the eye (nightly anim-review-knife-1: the knife sheet showed a navy slab on jump frames; this rules out the body placement as its cause).
+const FcPlayer := preload("../game/fc_player.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcAvatars := preload("../game/fc_avatars.gd")
+const TICK_RATE := 66
+const FPS := 60
+## tan of the half view angle the camera shows at fov 100: legs inside it are on screen.
+const CONE_Y := 1.19
+const CONE_X := 1.19
+
+var _me: FcPlayer
+var _cmd: GSFpsCommand = null
+var _tick := 0
+var _rows: Array = []
+var _record := false
+var _mode := 2
+var _pitch := 0.0
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+func _process(delta: float) -> void:
+	if _me == null:
+		return
+	_me.present_own_body(GSPlayerViewRules.BODY_FULL if _mode == 2 else GSPlayerViewRules.BODY_LEGS)
+	_me.present(delta)
+	if _record:
+		_rows.append(_sample())
+
+func _physics_process(_d: float) -> void:
+	if _me != null and _cmd != null:
+		var _o := _me.simulate_tick(_tick, 1.0 / float(TICK_RATE), _cmd, GSWeaponCommand.new())
+		_tick += 1
+
+func _sample() -> Dictionary:
+	var cam := _me.camera
+	var inv := cam.global_transform.affine_inverse()
+	var sk := _me.figure.skeleton()
+	var bones := {}
+	for n in ["Hips", "UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R", "Spine", "Chest", "Head"]:
+		var i := sk.find_bone(n)
+		if i >= 0:
+			bones[n] = inv * (sk.global_transform * GSHumanoidIk.global_pose(sk, i).origin)
+	return {"eye": cam.global_position, "pos": _me.controller.state.position, "body": _me.body_mesh.global_position, "bones": bones, "mode": _me.controller.state.mode, "vis": _me.body_mesh.visible, "fp": _me.figure.first_person}
+
+## What a jump tap shows of the legs at level pitch: the worst frame's count of leg bones inside the view cone, and how far the body drifts from the eye (height of the eye over the body, min to max).
+func _measure(rows: Array) -> Dictionary:
+	var seen := 0
+	var lo := 99.0
+	var hi := -99.0
+	for r in rows:
+		var h: float = r["eye"].y - r["body"].y
+		lo = minf(lo, h)
+		hi = maxf(hi, h)
+		for n in r["bones"]:
+			if n in ["Spine", "Chest", "Head", "Hips"]:
+				continue
+			var v: Vector3 = r["bones"][n]
+			var ahead := -v.z
+			if ahead > 0.05 and ahead < 1.0 and absf(v.y) < ahead * CONE_Y and absf(v.x) < ahead * CONE_X:
+				seen += 1
+	return {"seen": seen, "drift": hi - lo, "frames": rows.size()}
+
+
+func _jump_run(mode: int, pitch: float) -> Array:
+	_mode = mode
+	_pitch = pitch
+	_rows = []
+	_me.controller.teleport(Vector3(-12.0, 0.05, -12.0), -90.0, _pitch)
+	_cmd = GSFpsCommand.new()
+	_cmd.yaw = -90.0
+	_cmd.pitch = _pitch
+	await get_tree().create_timer(0.8).timeout
+	_record = true
+	_cmd = GSFpsCommand.new()
+	_cmd.yaw = -90.0
+	_cmd.pitch = _pitch
+	_cmd.buttons = GSFpsCommand.BUTTON_JUMP
+	await get_tree().create_timer(0.1).timeout
+	_cmd = GSFpsCommand.new()
+	_cmd.yaw = -90.0
+	_cmd.pitch = _pitch
+	await get_tree().create_timer(1.0).timeout
+	_record = false
+	return _rows
+
+
+func _run() -> void:
+	Engine.physics_ticks_per_second = TICK_RATE
+	Engine.max_fps = FPS
+	var map: FcMap = FcMap.dm_box()
+	_me = FcPlayer.new()
+	_me.setup(FcPlayer.Mode.HEADLESS, map, 7, "Mover")
+	add_child(_me)
+	_me.spawn(Transform3D(Basis(), Vector3(-12.0, 0.05, -12.0)), 0)
+	var _c := _me.attach_camera(100.0)
+	_me.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"nine"))
+	await get_tree().physics_frame
+	for m in [1, 2]:
+		var rows: Array = await _jump_run(m, 0.0)
+		var w := _measure(rows)
+		_check(w["frames"] > 30, "mode %d: the jump tap was recorded" % m, "%d frames" % w["frames"])
+		_check(w["seen"] == 0, "mode %d: no leg bone is on screen at level pitch during a jump tap" % m, "%d bone-frames" % w["seen"])
+		_check(w["drift"] < 0.03, "mode %d: the body keeps its height under the eye through a jump tap" % m, "drift %.3f m" % w["drift"])
+	_report()
