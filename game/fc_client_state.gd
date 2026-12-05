@@ -175,6 +175,8 @@ var _touch: FcTouch = null
 var flash: GSFlashlight = null
 var flash_crowd: GSFlashlightCrowd = null
 var _flash_ticks := 0
+## Client ticks the use bit is still held after a press, so a tap that rose and fell between two polls (or two ticks the server folded into one) still gives the server an edge.
+var _use_ticks := 0
 var _flash_msec := -100000
 var _flash_seen: Array = []
 ## Each player's beam as last drawn (player_id -> lit), so unlit bodies skip the muzzle and aim reads.

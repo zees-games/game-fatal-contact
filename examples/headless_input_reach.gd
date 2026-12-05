@@ -4,7 +4,7 @@ extends Node
 ## from the presentation; if it fails to compile (an addon class the published addon lacks), the
 ## client's InputMap.has_action guards drop every Fatal Contact key, so the chain is load()ed, not preloaded.
 
-const EXPECTED_CHECKS := 7
+const EXPECTED_CHECKS := 10
 
 var _checks := 0
 var _failed := 0
@@ -92,6 +92,24 @@ func _run() -> void:
 	lift.pressed = false
 	Input.parse_input_event(lift)
 	Input.flush_buffered_events()
+
+	# Use (E): a tap that rose and fell between two command polls still reaches the server, and
+	# the bit drops again once the latch runs out (so the next press is a new edge).
+	var use_action: StringName = bindings_script.get(&"USE")
+	client.set(&"mouse_capture_override", true)
+	var use_down := InputEventKey.new()
+	use_down.keycode = KEY_E
+	use_down.physical_keycode = KEY_E
+	use_down.pressed = true
+	_check(InputMap.has_action(use_action) and use_down.is_action(use_action), "E is the use key")
+	client.call(&"_press_action", use_down)
+	var move := GSFpsCommand.new()
+	client.call(&"_read_fire", move)
+	var fire_cmd: GSWeaponCommand = client.get(&"_fire")
+	_check(fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "a use tap already released by the next poll still sets the use bit")
+	for _i in 8:
+		client.call(&"_read_fire", move)
+	_check(not fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "the use bit drops once the latch runs out")
 
 	# Tab: the menu's own key path opens the held scoreboard.
 	var tab := InputEventKey.new()

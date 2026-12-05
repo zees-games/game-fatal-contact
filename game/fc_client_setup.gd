@@ -613,6 +613,9 @@ func mouse_drives_view() -> bool:
 
 	return Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
+## Ticks the use bit stays up after a press (about 60 ms at 64 Hz).
+const USE_LATCH_TICKS := 4
+
 ## The fire command, from the keyboard and the mouse. [b]`GSWeaponCommand` is a button BITMASK, not
 ## a set of booleans.[/b] `set_button` is the accessor; assigning `.attack` creates nothing and
 ## errors at runtime with "Invalid assignment of property or key 'attack'".
@@ -642,7 +645,8 @@ func _read_fire(move: GSFpsCommand) -> void:
 	_fire.set_button(GSWeaponCommand.BUTTON_RELOAD, mouse_drives_view() and (_held(FcBindings.RELOAD) or _touch_held(&"reload")))
 	_fire.set_button(GSWeaponCommand.BUTTON_FIRE_MODE, mouse_drives_view() and _held(FcBindings.FIRE_MODE))
 	_fire.set_button(GSWeaponCommand.BUTTON_DROP, mouse_drives_view() and _held(FcBindings.WEAPON_DROP))
-	_fire.set_button(GSWeaponCommand.BUTTON_USE, mouse_drives_view() and _held(FcBindings.USE))
+	_fire.set_button(GSWeaponCommand.BUTTON_USE, mouse_drives_view() and (_held(FcBindings.USE) or _use_ticks > 0))
+	_use_ticks = maxi(_use_ticks - 1, 0)
 	_note_held_slot()
 	_fire.yaw = move.yaw
 	_fire.pitch = move.pitch

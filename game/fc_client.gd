@@ -435,6 +435,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## A key or button press read through its action in `FcBindings`: the prop tool, the lamp, the views and the slots.
 func _press_action(event: InputEvent) -> void:
+	# The use key is read by polling once a tick; a short tap is kept up for USE_LATCH_TICKS so it cannot fall between two polls.
+	if _is(event, FcBindings.USE):
+		_use_ticks = USE_LATCH_TICKS
 	# In a mode where players use props the Launch key is the prop tool's grab and the Bash
 	# key its freeze (the launch moves to its own key, `launch_action`).
 	if props_on_e() and _is(event, FcBindings.LAUNCH):
