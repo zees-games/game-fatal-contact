@@ -148,3 +148,53 @@ static func screen_share(cam: Camera3D, lo: Vector3, hi: Vector3) -> float:
 		to = to.max(s)
 	var shown := Rect2(from, to - from).intersection(rect)
 	return shown.get_area() / maxf(rect.get_area(), 1.0)
+
+
+static func vec(p: Vector3) -> Array:
+	return [snappedf(p.x, 0.0001), snappedf(p.y, 0.0001), snappedf(p.z, 0.0001)]
+
+
+## The upper arm held straight out sideways and level: a T-pose (no IK applied).
+## An arm folded to its shoulder (a one-hand grip's hidden arm, gs-player-char 28) is not drawn: its rest direction is no pose.
+static func straight_out(to_cam: Transform3D, at: Dictionary, side: String) -> bool:
+	var upper: Vector3 = (at["LowerArm" + side] as Vector3) - (at["UpperArm" + side] as Vector3)
+	if upper.length() < 0.01:
+		return false
+	var dir: Vector3 = (to_cam.basis * upper).normalized()
+	if absf(dir.x) <= 0.95 or absf(dir.y) >= 0.2:
+		return false
+	# A whole arm out sideways is the rest pose; an elbow out with the forearm turned down or in is a reach (a reload's hand going to a pouch).
+	var fore: Vector3 = (at["Middle1" + side] as Vector3) - (at["LowerArm" + side] as Vector3)
+	if fore.length() < 0.01:
+		return true
+	var fdir: Vector3 = (to_cam.basis * fore).normalized()
+	return absf(fdir.x) > 0.9 and absf(fdir.y) < 0.3
+
+
+## How far inside the near plane plus the arm's own radius any visible point of an arm reaches (positive is a cut).
+static func near_depth(cam: Camera3D, at: Dictionary, radius: float, size: Vector2) -> float:
+	var worst := -1.0
+	for side in [".R", ".L"]:
+		for seg in [["UpperArm", "LowerArm"], ["LowerArm", "Middle1"]]:
+			for k in 6:
+				var p: Vector3 = (at[seg[0] + side] as Vector3).lerp(at[seg[1] + side], float(k) / 5.0)
+				var depth := -(cam.global_transform.affine_inverse() * p).z
+				if depth <= 0.0:
+					continue
+				var px := cam.unproject_position(p)
+				if px.x < 0.0 or px.y < 0.0 or px.x > size.x or px.y > size.y:
+					continue
+				worst = maxf(worst, cam.near + radius - depth)
+	return worst
+
+
+## Whether any of an arm's elbow-to-hand line is on screen: the free arm of a one-handed weapon hangs out of view, posed or not.
+static func arm_seen(cam: Camera3D, at: Dictionary, size: Vector2, side: String) -> bool:
+	for k in 5:
+		var p: Vector3 = (at["LowerArm" + side] as Vector3).lerp(at["Middle1" + side], float(k) / 4.0)
+		if cam.is_position_behind(p):
+			continue
+		var px := cam.unproject_position(p)
+		if px.x >= 0.0 and px.y >= 0.0 and px.x <= size.x and px.y <= size.y:
+			return true
+	return false

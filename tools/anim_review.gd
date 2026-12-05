@@ -275,7 +275,7 @@ func _sample(time: float) -> Dictionary:
 	out["cut"] = 0.0 if view.has_scope() and aim > 0.02 else snappedf(view.weapon_cut_depth(cam, cam.near), 0.0001)
 	if weapon != null:
 		var local := to_cam * weapon.global_transform
-		out["weapon"] = _v(local.origin)
+		out["weapon"] = ModelChecks.vec(local.origin)
 		var q := local.basis.get_rotation_quaternion()
 		out["weapon_q"] = [snappedf(q.x, 0.00001), snappedf(q.y, 0.00001), snappedf(q.z, 0.00001), snappedf(q.w, 0.00001)]
 		out["weapon_id"] = weapon.get_instance_id()
@@ -288,6 +288,11 @@ func _sample(time: float) -> Dictionary:
 			_model_facts[out["weapon_id"]] = ModelChecks.model_facts(view, weapon)
 		if view.has_method(&"muzzle_transform"):
 			_muzzle_fit(to_cam, weapon, (view.call(&"muzzle_transform") as Transform3D).origin, out)
+	return _sample_arms(out, view, cam, to_cam, weapon)
+
+
+## The arms half of a sample: where the mounted arms sit against the grip, the weapon and the near plane.
+func _sample_arms(out: Dictionary, view, cam: Camera3D, to_cam: Transform3D, weapon: Node3D) -> Dictionary:
 	var mounted := client.get("view_arms") as Node3D
 	if mounted == null or not (mounted.get("arms") is GSPlayerViewArms):
 		return out
@@ -314,13 +319,14 @@ func _sample(time: float) -> Dictionary:
 	if at.size() < ARM_BONES.size():
 		return out
 	for bone: String in at:
-		out[bone] = _v(to_cam * (at[bone] as Vector3))
+		out[bone] = ModelChecks.vec(to_cam * (at[bone] as Vector3))
 	var grip_at := grip.grip_world()
 	out["hand_swap"] = snappedf((at["Middle1.R"] as Vector3).distance_to(grip_at) - (at["Middle1.L"] as Vector3).distance_to(grip_at), 0.0001) if grip.is_two_hand() else 0.0
-	out["seen.R"] = _arm_seen(cam, at, ".R")
-	out["seen.L"] = _arm_seen(cam, at, ".L")
-	out["tpose"] = (_straight_out(to_cam, at, ".R") and out["seen.R"]) or (_straight_out(to_cam, at, ".L") and out["seen.L"])
-	out["near"] = snappedf(_near_depth(cam, at, arms.arm_radius), 0.0001)
+	var screen := Vector2(root.get_viewport().get_visible_rect().size)
+	out["seen.R"] = ModelChecks.arm_seen(cam, at, screen, ".R")
+	out["seen.L"] = ModelChecks.arm_seen(cam, at, screen, ".L")
+	out["tpose"] = (ModelChecks.straight_out(to_cam, at, ".R") and out["seen.R"]) or (ModelChecks.straight_out(to_cam, at, ".L") and out["seen.L"])
+	out["near"] = snappedf(ModelChecks.near_depth(cam, at, arms.arm_radius, screen), 0.0001)
 	# The arms are simulated at life size beside the shrunk hands frame and DRAWN draw_depth times further out about the eye
 	# (same pixels), where the full-size weapon is: judge them against the weapon where they are seen.
 	var seen_at := {}
@@ -368,7 +374,7 @@ func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out
 	if lo == Vector3.INF:
 		return
 	var m := to_cam * muzzle_world
-	out["muzzle"] = _v(m)
+	out["muzzle"] = ModelChecks.vec(m)
 	# Ahead is measured down the gun's own barrel (its -Z), in metres: in camera space a recoil kick swings the bounds' empty
 	# lower-front corner (in front of the trigger guard) past the muzzle, which read as "muzzle inside the gun" on a big drawn gun.
 	var to_gun := weapon.global_transform.affine_inverse()
@@ -384,58 +390,6 @@ func _muzzle_fit(to_cam: Transform3D, weapon: Node3D, muzzle_world: Vector3, out
 	var stretch := weapon.global_transform.basis.z.length()
 	out["muzzle_ahead"] = snappedf((front - (to_gun * muzzle_world).z) * stretch, 0.0001)
 	out["muzzle_off"] = snappedf(Vector2(maxf(maxf(lo.x - m.x, m.x - hi.x), 0.0), maxf(maxf(lo.y - m.y, m.y - hi.y), 0.0)).length(), 0.0001)
-
-
-func _v(p: Vector3) -> Array:
-	return [snappedf(p.x, 0.0001), snappedf(p.y, 0.0001), snappedf(p.z, 0.0001)]
-
-
-## The upper arm held straight out sideways and level: a T-pose (no IK applied).
-## An arm folded to its shoulder (a one-hand grip's hidden arm, gs-player-char 28) is not drawn: its rest direction is no pose.
-func _straight_out(to_cam: Transform3D, at: Dictionary, side: String) -> bool:
-	var upper: Vector3 = (at["LowerArm" + side] as Vector3) - (at["UpperArm" + side] as Vector3)
-	if upper.length() < 0.01:
-		return false
-	var dir: Vector3 = (to_cam.basis * upper).normalized()
-	if absf(dir.x) <= 0.95 or absf(dir.y) >= 0.2:
-		return false
-	# A whole arm out sideways is the rest pose; an elbow out with the forearm turned down or in is a reach (a reload's hand going to a pouch).
-	var fore: Vector3 = (at["Middle1" + side] as Vector3) - (at["LowerArm" + side] as Vector3)
-	if fore.length() < 0.01:
-		return true
-	var fdir: Vector3 = (to_cam.basis * fore).normalized()
-	return absf(fdir.x) > 0.9 and absf(fdir.y) < 0.3
-
-
-## How far inside the near plane plus the arm's own radius any visible point of an arm reaches (positive is a cut).
-func _near_depth(cam: Camera3D, at: Dictionary, radius: float) -> float:
-	var worst := -1.0
-	var size := Vector2(root.get_viewport().get_visible_rect().size)
-	for side in [".R", ".L"]:
-		for seg in [["UpperArm", "LowerArm"], ["LowerArm", "Middle1"]]:
-			for k in 6:
-				var p: Vector3 = (at[seg[0] + side] as Vector3).lerp(at[seg[1] + side], float(k) / 5.0)
-				var depth := -(cam.global_transform.affine_inverse() * p).z
-				if depth <= 0.0:
-					continue
-				var px := cam.unproject_position(p)
-				if px.x < 0.0 or px.y < 0.0 or px.x > size.x or px.y > size.y:
-					continue
-				worst = maxf(worst, cam.near + radius - depth)
-	return worst
-
-
-## Whether any of an arm's elbow-to-hand line is on screen: the free arm of a one-handed weapon hangs out of view, posed or not.
-func _arm_seen(cam: Camera3D, at: Dictionary, side: String) -> bool:
-	var size := Vector2(root.get_viewport().get_visible_rect().size)
-	for k in 5:
-		var p: Vector3 = (at["LowerArm" + side] as Vector3).lerp(at["Middle1" + side], float(k) / 4.0)
-		if cam.is_position_behind(p):
-			continue
-		var px := cam.unproject_position(p)
-		if px.x >= 0.0 and px.y >= 0.0 and px.x <= size.x and px.y <= size.y:
-			return true
-	return false
 
 
 ## How deep the arm bones (elbow to just short of the wrist) sink into any one part of the weapon (receiver, scope,
