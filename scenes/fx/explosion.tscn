@@ -20,6 +20,9 @@ vertex_color_use_as_albedo = true
 billboard_mode = 3
 billboard_keep_scale = true
 albedo_texture = SubResource("soft_tex")
+distance_fade_mode = 1
+distance_fade_min_distance = 0.8
+distance_fade_max_distance = 3.0
 
 [sub_resource type="QuadMesh" id="fire_quad"]
 material = SubResource("fire_mat")
@@ -36,6 +39,9 @@ vertex_color_use_as_albedo = true
 billboard_mode = 3
 billboard_keep_scale = true
 albedo_texture = SubResource("soft_tex")
+distance_fade_mode = 1
+distance_fade_min_distance = 0.8
+distance_fade_max_distance = 3.0
 
 [sub_resource type="QuadMesh" id="smoke_quad"]
 material = SubResource("smoke_mat")

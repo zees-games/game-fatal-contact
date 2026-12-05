@@ -344,6 +344,21 @@ func _check_render_quality(p) -> void:
 	client.free()
 
 
+## The footage showed a grenade's smoke and fire filling the screen opaque white: the quads are blended,
+## so a few dozen of them at the camera sum to solid. They fade out by distance instead.
+func _check_blast_clouds_fade_near_the_eye() -> void:
+	var scene := load("res://scenes/fx/explosion.tscn") as PackedScene
+	var blast := scene.instantiate()
+	var bad: Array[String] = []
+	for cloud: String in ["Fireball", "Smoke"]:
+		var mesh := (blast.get_node(cloud) as CPUParticles3D).mesh
+		var mat := mesh.surface_get_material(0) as BaseMaterial3D if mesh != null else null
+		if mat == null or mat.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED or mat.distance_fade_max_distance < 2.0:
+			bad.append(cloud)
+	blast.free()
+	_check(bad.is_empty(), "the explosion's fire and smoke fade out near the camera (not: %s)" % ", ".join(bad))
+
+
 ## [b]Every effect this game names was refused once[/b], because `scenes/fx/` did not
 ## exist, and gs-fx logs a missing scene at DEBUG.
 func _test_a_shot_is_drawn() -> void:

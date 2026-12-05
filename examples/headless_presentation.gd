@@ -28,6 +28,7 @@ func _run() -> void:
 	_test_ambience_is_quiet_and_obeys_settings()
 	_test_effects_and_the_player_who_asked_for_none()
 	await _test_a_shot_is_drawn()
+	_check_blast_clouds_fade_near_the_eye()
 	_test_shake_is_computed_not_applied()
 	await _test_blood()
 	_test_console()
