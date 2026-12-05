@@ -264,7 +264,7 @@ func portrait_of(record: GSPlayerScore) -> Texture2D:
 	var id := int(record.key) if record.key.is_valid_int() else 0
 	var who := game.player_for(id) if id != 0 else null
 	var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
-		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))
+		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))  # perf-lint: allow alloc only the podium and scoreboard, once per presentation, for a player with no avatar
 	return portrait_cache.portrait(id, avatar)
 
 
