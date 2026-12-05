@@ -21,8 +21,8 @@ const SHIELD := 5
 const FAN := 13
 const SPAN := 5.0
 
-const CHECKS := 25
-const SECTIONS := 10
+const CHECKS := 27
+const SECTIONS := 11
 
 var _entered := 0
 var _completed := 0
@@ -52,6 +52,7 @@ func _run() -> void:
 	_spread()
 	_lagcomp()
 	_unlag_rings()
+	_frame_proof()
 	_timing()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -413,6 +414,78 @@ func _check_unlag_shots(shots: Dictionary) -> void:
 	_check(shot_diff == "" and hits[STANDING] > 0 and hits[BEHIND] > 0 and misses > 0,
 		"fans rewound from either ring hit and miss alike, near and far",
 		"%d shots: %d near hits, %d far hits, %d misses%s" % [(shots[0] as Array).size(), hits[STANDING], hits[BEHIND], misses, "" if shot_diff == "" else "; " + shot_diff])
+
+
+## The cache is proved once per physics frame; every other shot of the frame checks only that the set list names the
+## same sets. Sixty seeded shots in one frame from three shooters at four targets (so the exclusions change), with sets
+## switched off, crouch-fitted and re-registered between them (same count, new order): native and script agree on every one.
+func _frame_proof() -> void:
+	_section("one frame, sixty shots: sets disabled, refitted and re-registered between them; the shooter changes")
+	if _skip != "":
+		_check(false, "per-frame proof: native and script agree on every shot", _skip)
+		_check(false, "per-frame proof: proved once a frame, again after each re-registration", _skip)
+		_completed += 1
+		return
+	var combat := _game.combat
+	var tracer_was: RefCounted = combat._tracer
+	_native.enabled = true
+	_native.prove_every_shot = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var shooters := [SHOOTER, STANDING, BEHIND]
+	var targets := [STANDING, CROUCHED, SHIELD, BEHIND, SHOOTER]
+	var diff := ""
+	var hit_victims := {}
+	var walked := 0
+	var reregistered := 0
+	var proofs_was := _native.proofs
+	var rebuilds_was := _native.rebuilds
+	var frame := Engine.get_physics_frames()
+	for n in 60:
+		var event := n % 6
+		var who: FcPlayer = _game.player_for(targets[rng.randi_range(0, targets.size() - 2)])
+		if event == 1:
+			who.hitboxes.enabled = not who.hitboxes.enabled
+		elif event == 3:
+			who.fit_hitboxes_to_crouch(rng.randf())
+		elif event == 5:
+			combat.unregister_hitboxes(who.hitboxes)
+			who.hitboxes.register_with(combat, who.player_id)
+			reregistered += 1
+		var attacker: int = shooters[n % shooters.size()]
+		var victim: int = targets[rng.randi_range(0, targets.size() - 1)]
+		if victim == attacker:
+			victim = CROUCHED
+		var from: FcPlayer = _game.player_for(attacker)
+		var to: FcPlayer = _game.player_for(victim)
+		var origin := from.muzzle_position()
+		var aim := to.global_position + Vector3.UP * rng.randf_range(0.4, 1.6) * FcPlayerTunables.body_scale()
+		var shot := _shot(origin, (aim - origin).normalized(), _wood_round(1.6) if n % 2 == 0 else null)
+		shot.attacker = attacker
+		combat._tracer = _script
+		var want := _outputs(shot, -1.0)
+		combat._tracer = _native
+		var before := _native.native_pellets
+		var got := _outputs(shot, -1.0)
+		walked += _native.native_pellets - before
+		var d := _first_difference(want, got)
+		if d != "" and diff == "":
+			diff = "shot %d (P%d at P%d): %s" % [n, attacker, victim, d]
+		for row: Array in want[0]:
+			hit_victims[row[1]] = true
+	combat._tracer = tracer_was
+	for id in targets:
+		var p: FcPlayer = _game.player_for(id)
+		p.hitboxes.enabled = true
+		p.fit_hitboxes_to_crouch(0.0)
+	var same_frame := Engine.get_physics_frames() == frame
+	var proofs := _native.proofs - proofs_was
+	var rebuilds := _native.rebuilds - rebuilds_was
+	_check(diff == "" and walked > 0 and hit_victims.size() >= 3, "per-frame proof: native and script agree on every shot",
+		"%d pellets native, victims hit %s%s" % [walked, str(hit_victims.keys()), "" if diff == "" else "; " + diff])
+	_check(same_frame and proofs <= reregistered + 1 and rebuilds >= 1, "per-frame proof: proved once a frame, again after each re-registration",
+		"same frame %s, %d proofs and %d rebuilds for 60 shots and %d re-registrations" % [same_frame, proofs, rebuilds, reregistered])
+	_completed += 1
 
 
 ## Not a check: microseconds per traced shot (a 169-pellet penetrating fan at P4 in the open map), script then

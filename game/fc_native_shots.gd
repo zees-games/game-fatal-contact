@@ -5,6 +5,7 @@ extends GSPelletTracer
 
 const FcPlayer := preload("fc_player.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcFrameProbe := preload("fc_frame_probe.gd")
 
 const CHANNEL := "fc.native_shots"
 const CLASS := &"GSSimShots"
@@ -17,6 +18,14 @@ var _stride := 20
 var _missing_logged := false
 ## Pellets walked natively (not sent to the script): what a parity check reads to know the native path ran.
 var native_pellets := 0
+## True proves the cache (a box prune and an owner lookup per set) before every shot, the old way; false proves it once per
+## physics frame and, before every other shot of that frame, only that the set list still names the same sets in the same order.
+## Sets are added and removed only by (un)registering, which the per-shot identity check sees; a set's boxes and owner are
+## fixed while it is registered, so the frame's proof holds for its other shots.
+var prove_every_shot := false
+## Cache proofs and rebuilds run, for the parity test.
+var proofs := 0
+var rebuilds := 0
 
 # The hitbox cache, in m._set_list order: the set and box nodes the rows name, and what built it.
 var _sets: Array[GSHitboxSet] = []
@@ -26,6 +35,11 @@ var _boxes: Array[GSHitbox] = []
 var _box_base := PackedInt32Array()
 var _entities := PackedInt64Array()
 var _layout_ok := false
+## The physics frame the cache was last proved current on; -1 when it must be proved again.
+var _proved_frame := -1
+## Cache indices by the instance id of a set and of its entity owner (GSTrace._is_excluded's two matches).
+var _index_of: Dictionary[int, PackedInt32Array] = {}
+var _owner_ids := PackedInt64Array()
 
 # Group names behind the group index of each box row, and the reverse.
 var _groups: Array[StringName] = []
@@ -90,11 +104,15 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 	if shot != _synced_shot or pellet == 0:
 		_synced_shot = shot
 		_shot_ok = _sync(pen, excluded)
+		if not _shot_ok:
+			_proved_frame = -1
 	if not _shot_ok:
 		super(shot, pellet, type, pen, excluded)
 		return
 
+	var lap := FcFrameProbe.lap_start()
 	var rows: PackedFloat64Array = _native.call(&"walk", pellet, shot.origin, shot.pellets[pellet], shot.max_range, _skip_sets)
+	lap = FcFrameProbe.lap(&"sh_walk", lap)
 	var count := rows.size() / _stride
 	for r in count:
 		if rows[r * _stride] == 9.0:
@@ -103,19 +121,26 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 	native_pellets += 1
 	for r in count:
 		_apply(rows, r * _stride, shot, pellet, type)
+	FcFrameProbe.lap(&"sh_apply", lap)
 
 
 ## Brings the cache, the poses, the round and the exclusions up to this shot. False sends the shot to the script.
 func _sync(pen: GSPenetration, excluded: Array) -> bool:
 	var sets: Array[GSHitboxSet] = m._set_list
-	if not _cache_current(sets) and not _rebuild(sets):
-		return false
+	var lap := FcFrameProbe.lap_start()
+	var frame := Engine.get_physics_frames()
+	if prove_every_shot or frame != _proved_frame or sets != _sets:
+		_proved_frame = -1
+		proofs += 1
+		if not _cache_current(sets) and not _rebuild(sets):
+			return false
+		_proved_frame = frame
+	lap = FcFrameProbe.lap(&"sh_cache", lap)
 	if not _layout_ok:
 		return false
 
 	var n := sets.size()
 	_poses.resize(n * 14)
-	_skip_sets.resize(0)
 	for i in n:
 		var set_node := sets[i]
 		var at := i * 14
@@ -124,22 +149,35 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 		_poses[at] = 1.0 if live and set_node.enabled else 0.0
 		if not live:
 			continue
+		# _put_basis inline: one call less per set and shot.
 		var t := root.global_transform
-		_put_basis(_poses, at + 1, t)
+		var b := t.basis
+		_poses[at + 1] = b.x.x
+		_poses[at + 2] = b.y.x
+		_poses[at + 3] = b.z.x
+		_poses[at + 4] = b.x.y
+		_poses[at + 5] = b.y.y
+		_poses[at + 6] = b.z.y
+		_poses[at + 7] = b.x.z
+		_poses[at + 8] = b.y.z
+		_poses[at + 9] = b.z.z
+		_poses[at + 10] = t.origin.x
+		_poses[at + 11] = t.origin.y
+		_poses[at + 12] = t.origin.z
 		var player := _players[i]
-		var k := -1.0
-		if player != null:
-			k = player._fit_k
-		_poses[at + 13] = k
-		if _excluded(set_node, excluded):
-			_skip_sets.append(i)
-	if not bool(_native.call(&"set_poses", _poses)):
+		_poses[at + 13] = player._fit_k if player != null else -1.0
+	_skip_excluded(excluded)
+	lap = FcFrameProbe.lap(&"sh_poses", lap)
+	var posed := bool(_native.call(&"set_poses", _poses))
+	lap = FcFrameProbe.lap(&"sh_setposes", lap)
+	if not posed:
 		return false
 
 	_shot_pen = pen
 	_mat_known.fill(0)
 	if pen == null:
 		_native.call(&"clear_pen")
+		FcFrameProbe.lap(&"sh_pen", lap)
 		return true
 	_pen_params[0] = pen.power
 	_pen_params[1] = pen.max_depth
@@ -158,20 +196,28 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 	for g in _groups.size():
 		var group := _groups[g] if fine else GSHitzone.coarse(_groups[g])
 		_zones[g] = float(pen.body_zones.get(group, pen.body_zones.get(String(group), 1.0)))
-	return bool(_native.call(&"set_pen", _pen_params, _zones))
+	var penned := bool(_native.call(&"set_pen", _pen_params, _zones))
+	FcFrameProbe.lap(&"sh_pen", lap)
+	return penned
 
 
-## [code]GSTrace._is_excluded[/code]: the list holds the set or its entity.
-func _excluded(set_node: GSHitboxSet, excluded: Array) -> bool:
-	if excluded.is_empty():
-		return false
-	var entity := set_node.entity_owner()
+## [code]GSTrace._is_excluded[/code] for every live set: skipped when the list holds the set or its entity. Looked up from
+## the list's side (a shooter and a few pass-throughs) instead of asking all sets for their owner.
+func _skip_excluded(excluded: Array) -> void:
+	_skip_sets.resize(0)
 	for node: Variant in excluded:
-		if node == null:
+		if not is_instance_valid(node):
 			continue
-		if node == entity or node == set_node:
-			return true
-	return false
+		var found: Variant = _index_of.get((node as Object).get_instance_id())
+		if found == null:
+			continue
+		for i: int in (found as PackedInt32Array):
+			if _skip_sets.has(i):
+				continue
+			var set_node := _sets[i]
+			var root := _roots[i]
+			if set_node != null and is_instance_valid(set_node) and root != null and is_instance_valid(root):
+				_skip_sets.append(i)
 
 
 static func _put_basis(out: PackedFloat64Array, at: int, t: Transform3D) -> void:
@@ -206,6 +252,9 @@ func _cache_current(sets: Array[GSHitboxSet]) -> bool:
 			return false
 		if _entities[i] != m._entity_id_of(_owner_of(set_node, boxes)):
 			return false
+		var owner := set_node.entity_owner()
+		if (owner.get_instance_id() if owner != null else 0) != _owner_ids[i]:
+			return false
 	return true
 
 
@@ -214,10 +263,14 @@ func _owner_of(set_node: GSHitboxSet, boxes: Array[GSHitbox]) -> Node:
 
 
 func _rebuild(sets: Array[GSHitboxSet]) -> bool:
+	rebuilds += 1
 	_sets = sets.duplicate()
 	_roots.resize(sets.size())
 	_players.resize(sets.size())
 	_entities.resize(sets.size())
+	_owner_ids.resize(sets.size())
+	_owner_ids.fill(0)
+	_index_of.clear()
 	_box_base.resize(sets.size() + 1)
 	_boxes.clear()
 	_set_rows.resize(sets.size() * 20)
@@ -232,6 +285,12 @@ func _rebuild(sets: Array[GSHitboxSet]) -> bool:
 		var set_node := sets[i]
 		if set_node == null or not is_instance_valid(set_node):
 			continue
+		_index(set_node, i)
+		var owner := set_node.entity_owner()
+		if owner != null:
+			_owner_ids[i] = owner.get_instance_id()
+			if owner != set_node:
+				_index(owner, i)
 		var root := set_node.get_parent() as Node3D
 		var boxes := set_node.hitboxes()
 		if root == null:
@@ -277,6 +336,13 @@ func _rebuild(sets: Array[GSHitboxSet]) -> bool:
 	if not bool(_native.call(&"set_boxes", _set_rows, _box_rows)):
 		_layout_ok = false
 	return true
+
+
+func _index(node: Object, i: int) -> void:
+	var id := node.get_instance_id()
+	var at: PackedInt32Array = _index_of.get(id, PackedInt32Array())
+	at.append(i)
+	_index_of[id] = at
 
 
 func _group_of(group: StringName) -> int:
