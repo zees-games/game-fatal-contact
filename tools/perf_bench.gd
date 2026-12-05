@@ -39,6 +39,8 @@ var _max_steps := -1
 ## `--fine 0`: no sub-spans inside a system (FcFrameProbe.fine), so a report matches one from before they were on by default.
 var _fine := true
 var _ablate := PackedStringArray()
+var _fixed: Node = null
+var _cuts_timer: Timer = null
 var _sim_host := false
 var _sched0 := {}
 var _sched := {}
@@ -150,6 +152,10 @@ func _ready() -> void:
 		# By name: the bench also runs against a gs-bot older than the switch.
 		(GSBotBrain as Script).set(&"target_first", false)
 	_ablate = String(args.get("ablate", "")).split(",", false)
+	var cuts := preload("../game/fc_render_cuts.gd")
+	cuts.gun_range = float(args.get("cut-gun-range", 0.0))
+	cuts.small_shadow = float(args.get("cut-small-shadow", 0.0))
+	cuts.idle_quads = int(args.get("cut-idle-quads", 0)) != 0
 	preload("../game/fc_player.gd").present_ablate = int(args.get("present-ablate", 0))
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
 
@@ -357,6 +363,7 @@ func _start_pilot(_game: Object) -> void:
 			fixed.cycle = maxf(1.0, float(args.get("seconds", 60)))
 			fixed.process_priority = 1 << 30
 			add_child(fixed)
+			_fixed = fixed
 		if args.has("hold"):
 			_hold_weapon(StringName(String(args["hold"])))
 
@@ -467,6 +474,7 @@ func _record_begin() -> void:
 	_sched0 = _sched_snapshot()
 	FcFrameProbe.fine = _fine
 	_apply_ablate()
+	_start_cuts()
 	if args.has("script-top") and profiler != null:
 		profiler.config.script_top = int(args["script-top"])
 	if int(args.get("phys-census", 0)) != 0:
@@ -656,6 +664,71 @@ func _shadow_cap(mode: String) -> void:
 	for w in whos:
 		say("census %d %s" % [whos[w], w])
 	say("%s: casters by longest side %s, cut %d" % [mode, buckets, cut])
+
+
+## `--cut-gun-range M`, `--cut-small-shadow M`, `--cut-idle-quads 1` (game/fc_render_cuts.gd): the cuts are swept over the tree at the start of
+## the recorded window and every `--cuts-sweep S` seconds (default 1; nodes spawned later). `--cuts-parity 1` (with `--pilot-view fixed`):
+## time frozen, six stops, each shot cuts off then cuts on (the nodes put back), PNGs under `--cuts-dir`, a CUTS_PARITY line per stop.
+func _start_cuts() -> void:
+	var cuts := preload("../game/fc_render_cuts.gd")
+	if int(args.get("cuts-parity", 0)) != 0:
+		_cuts_parity()
+		return
+	if not cuts.active():
+		return
+	say("cuts sweep %s" % JSON.stringify(cuts.apply(get_tree().root)))
+	_cuts_timer = Timer.new()
+	_cuts_timer.wait_time = float(args.get("cuts-sweep", 1.0))
+	_cuts_timer.timeout.connect(func() -> void: var _r := cuts.apply(get_tree().root))
+	add_child(_cuts_timer)
+	_cuts_timer.start()
+
+
+func _cuts_parity() -> void:
+	var cuts := preload("../game/fc_render_cuts.gd")
+	var dir := String(args.get("cuts-dir", "user://cuts_parity"))
+	DirAccess.make_dir_recursive_absolute(dir)
+	var stops := 6
+	var was_scale := Engine.time_scale
+	Engine.time_scale = 0.0
+	for i in range(stops):
+		if _fixed != null:
+			_fixed.set("_t", (float(i) + 0.3) * float(_fixed.get("cycle")) / float(stops))
+		for _f in 4:
+			await get_tree().process_frame
+		var on_g := cuts.gun_range
+		var on_s := cuts.small_shadow
+		var on_q := cuts.idle_quads
+		cuts.gun_range = 0.0
+		cuts.small_shadow = 0.0
+		cuts.idle_quads = false
+		var _r0 := cuts.apply(get_tree().root)
+		for _f in 3:
+			await get_tree().process_frame
+		var a := get_viewport().get_texture().get_image()
+		cuts.gun_range = on_g
+		cuts.small_shadow = on_s
+		cuts.idle_quads = on_q
+		var counts := cuts.apply(get_tree().root)
+		for _f in 3:
+			await get_tree().process_frame
+		var b := get_viewport().get_texture().get_image()
+		cuts.revert()
+		var differing := 0
+		var worst := 0.0
+		if a.get_size() == b.get_size():
+			for y in range(0, a.get_height()):
+				for x in range(0, a.get_width()):
+					var ca := a.get_pixel(x, y)
+					var cb := b.get_pixel(x, y)
+					var d := maxf(absf(ca.r - cb.r), maxf(absf(ca.g - cb.g), absf(ca.b - cb.b)))
+					if d > 2.0 / 255.0:
+						differing += 1
+					worst = maxf(worst, d)
+		var _s0 := a.save_png("%s/stop%d_off.png" % [dir, i])
+		var _s1 := b.save_png("%s/stop%d_on.png" % [dir, i])
+		say("CUTS_PARITY stop %d size %s differing_px %d of %d worst %.3f cuts %s" % [i, a.get_size(), differing, a.get_width() * a.get_height(), worst, JSON.stringify(counts)])
+	Engine.time_scale = was_scale
 
 
 func _apply_ablate() -> void:
