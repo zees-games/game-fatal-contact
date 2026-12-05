@@ -154,6 +154,18 @@ func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerR
 	_done()
 
 
+## A kill that lands after the podium is up (24 on the banner, 25 on the board) is on the podium too.
+func _check_late_kill_on_podium(client: FcClient) -> void:
+	if client.winner_reveal == null or not client.winner_reveal.is_active():
+		return
+	var board: GSScoreboard = client.game.match_node.scoreboard
+	var late: GSPlayerScore = board.ranked()[0]
+	late.kills += 7
+	board.score_changed.emit(late)
+	_check(client.winner_reveal.subtitle_label.text.begins_with("%d " % late.kills),
+		"a kill replicated after the podium is up updates the banner", client.winner_reveal.subtitle_label.text)
+
+
 ## The family's rule since the first play test: M opens the maps and the modes, and solo a choice
 ## changes now. A whole offline client, because the change rebuilds its level.
 func _test_the_map_menu() -> void:
@@ -201,8 +213,7 @@ func _test_the_map_menu() -> void:
 	var changed := await client.change_from_menu(StringName("mode:%s" % mode_id))
 	_check(changed.ok and client.game.mode.id == mode_id and client.game.map.id == wanted,
 		"and a mode changes on the same map", "%s: %s" % [mode_id, changed.error.message if not changed.ok else "ok"])
-	# The Tab board draws gs-match's records, not whatever the roster says: the client builds it
-	# before the match node is in the tree.
+	# The Tab board draws gs-match's records, not the roster: the client builds it before the match node is in the tree.
 	var present := client.game.match_node.scoreboard.present_count()
 	menu.close_all()
 	menu.scoreboard.open()
@@ -212,6 +223,7 @@ func _test_the_map_menu() -> void:
 	# The summary board comes up with nobody holding Tab, so the next match closes it.
 	client._on_match({"state": GSMatch.State.MATCH_END, "round": 1, "remaining_ticks": 0})
 	var revealed: bool = client.winner_reveal != null and client.winner_reveal.is_active()
+	_check_late_kill_on_podium(client)
 	if client.killcam != null:
 		client.killcam.skip()
 	if client.winner_reveal != null:

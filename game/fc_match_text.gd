@@ -17,5 +17,22 @@ static func reveal_entries(ranked: Array, portrait_of := Callable()) -> Array:
 	return entries
 
 
+## The last kill's score event can land after the podium was built (24 on the banner, 25 on the board): while it
+## is up, each score on [param board] sets the banner and the podium again. Text only; the animation runs on.
+static func follow_scores(reveal: GSWinnerReveal, board: GSScoreboard) -> void:
+	if reveal.has_meta(&"followed_board") and reveal.get_meta(&"followed_board") == board:
+		return
+	reveal.set_meta(&"followed_board", board)
+	board.score_changed.connect(func(_record: Object) -> void:
+		var entries := reveal_entries(board.ranked())
+		if not is_instance_valid(reveal) or not reveal.is_active() or entries.is_empty():
+			return
+		reveal.name_label.text = String(entries[0]["name"])
+		reveal.subtitle_label.text = String(entries[0]["score"])
+		for i in mini(entries.size(), reveal.places.size()):
+			(reveal.places[i]["name"] as Label).text = String(entries[i]["name"])
+			(reveal.places[i]["score"] as Label).text = String(entries[i]["score"]))
+
+
 static func mvp_notice(best: GSPlayerScore) -> String:
 	return "MVP: %s  -  %d kills, %d deaths, %d assists" % [best.display_name, best.kills, best.deaths, best.assists]

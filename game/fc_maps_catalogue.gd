@@ -334,6 +334,19 @@ static func imported_label(id: StringName) -> String:
 	return "Deathmatch map"
 
 
+## What a menu or ballot prints for an imported or delivered map's id: no owner, no pack prefix, no
+## version, words not dashes ("gamemann/cp-orange-x3@1.0.7" -> "Cp Orange X3"). Never a key; ids stay ids.
+static func pretty_name(id: Variant) -> String:
+	var text := String(id)
+	text = text.get_slice("@", 0).get_slice("/", text.get_slice("@", 0).count("/"))
+	if text.begins_with("fc-surf-dm-maps-"):
+		text = text.trim_prefix("fc-surf-dm-maps-")
+	var words: PackedStringArray = []
+	for w: String in text.replace("_", " ").replace("-", " ").split(" ", false):
+		words.append((w.substr(0, 1).to_upper() + w.substr(1)) if w.to_lower() == w else w)
+	return " ".join(words) if not words.is_empty() else String(id)
+
+
 static func _def_for(id: StringName, map: FcMap) -> GSMapDef:
 	if map.is_imported():
 		return _imported_def_for(id, map)
@@ -413,7 +426,7 @@ static func _imported_def_for(id: StringName, map: FcMap) -> GSMapDef:
 	var def := GSMapDef.new()
 	def.id = id
 	def.version = FcImportedMaps.version_of(id)
-	def.display_name = map.display_name
+	def.display_name = pretty_name(id) if map.display_name == String(id) else map.display_name
 	def.kind = GSMapDef.KIND_ARENA
 	def.scene_path = BUILDER_PATH
 	def.author = map.author if map.author != "" else "unknown"

@@ -171,14 +171,14 @@ func _reveal_winner() -> void:
 		_show_match_summary()
 		return
 	var entries := FcMatchText.reveal_entries(ranked, hud.portrait_of if hud != null else Callable())
-	var team := game.mode != null and game.mode.is_team_mode()
 	winner_reveal.reduced_motion = presentation != null and presentation.settings != null \
 		and presentation.settings.get_bool(&"reduce_motion", false)
-	var shown := winner_reveal.present(entries, {"title": "MATCH MVP" if team else "WINNER",
+	var shown := winner_reveal.present(entries, {"title": "MATCH MVP" if game.mode != null and game.mode.is_team_mode() else "WINNER",
 		"hint": "Jump or Fire to skip"})
 	if not shown.ok:
 		_show_match_summary()
 		return
+	FcMatchText.follow_scores(winner_reveal, game.match_node.scoreboard)
 	for n: Variant in [hud, view_model]:
 		if n is Object and is_instance_valid(n) and not _reveal_hid.has(n):
 			_reveal_hid[n] = bool((n as Object).get(&"visible"))

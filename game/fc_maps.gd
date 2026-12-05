@@ -137,7 +137,7 @@ static func delivered_def(key: String) -> GSMapDef:
 
 	def.scene_path = manifest_in_mount(def)
 	def.version = def.content_version
-	def.display_name = String(def.id)
+	def.display_name = pretty_name(def.id)
 	def.kind = GSMapDef.KIND_ARENA
 	def.author = "unknown"
 	def.enabled = in_rotation(def.id)
