@@ -46,6 +46,26 @@ static func _uncompiled() -> PackedStringArray:
 	return bad
 
 
+## Use (E): a tap that rose and fell between two command polls still reaches the server, and
+## the bit drops again once the latch runs out (so the next press is a new edge).
+func _check_use_tap(client: Node, bindings_script: GDScript) -> void:
+	var use_action: StringName = bindings_script.get(&"USE")
+	client.set(&"mouse_capture_override", true)
+	var use_down := InputEventKey.new()
+	use_down.keycode = KEY_E
+	use_down.physical_keycode = KEY_E
+	use_down.pressed = true
+	_check(InputMap.has_action(use_action) and use_down.is_action(use_action), "E is the use key")
+	client.call(&"_press_action", use_down)
+	var move := GSFpsCommand.new()
+	client.call(&"_read_fire", move)
+	var fire_cmd: GSWeaponCommand = client.get(&"_fire")
+	_check(fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "a use tap already released by the next poll still sets the use bit")
+	for _i in 8:
+		client.call(&"_read_fire", move)
+	_check(not fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "the use bit drops once the latch runs out")
+
+
 func _run() -> void:
 	print("game-fatal-contact: fire, Tab and the console key reach their handlers")
 
@@ -93,23 +113,7 @@ func _run() -> void:
 	Input.parse_input_event(lift)
 	Input.flush_buffered_events()
 
-	# Use (E): a tap that rose and fell between two command polls still reaches the server, and
-	# the bit drops again once the latch runs out (so the next press is a new edge).
-	var use_action: StringName = bindings_script.get(&"USE")
-	client.set(&"mouse_capture_override", true)
-	var use_down := InputEventKey.new()
-	use_down.keycode = KEY_E
-	use_down.physical_keycode = KEY_E
-	use_down.pressed = true
-	_check(InputMap.has_action(use_action) and use_down.is_action(use_action), "E is the use key")
-	client.call(&"_press_action", use_down)
-	var move := GSFpsCommand.new()
-	client.call(&"_read_fire", move)
-	var fire_cmd: GSWeaponCommand = client.get(&"_fire")
-	_check(fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "a use tap already released by the next poll still sets the use bit")
-	for _i in 8:
-		client.call(&"_read_fire", move)
-	_check(not fire_cmd.is_pressed(GSWeaponCommand.BUTTON_USE), "the use bit drops once the latch runs out")
+	_check_use_tap(client, bindings_script)
 
 	# Tab: the menu's own key path opens the held scoreboard.
 	var tab := InputEventKey.new()
