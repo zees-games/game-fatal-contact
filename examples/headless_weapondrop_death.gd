@@ -11,7 +11,7 @@ const FcTestToys := preload("fc_test_toys.gd")
 const Wiring := preload("../game/fc_weapon_drop_wiring.gd")
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
 
-## Deepest a mesh point may sit below the surface, metres. Measured (probe, 2026-12-04): the marksman at (-6, 4) rests with its collision box's lowest corner 0.053 m under the stair surface straight below it, the shape's margin being 0.040 m (Godot's default); the drop is rested, not falling, and 0.02 held when drops were drawn at 1.4 m only because that pose happened to rest on a flat.
+## Deepest a mesh point may sit below the surface, metres. Measured (probe, 2026-12-04): the marksman at (-6, 4) rests with its collision box's lowest corner 0.053 m under the stair surface straight below it, the shape's margin being 0.040 m (Godot's default); the drop is rested, not falling, so the sink is the margin and not a drop that is too low.
 const TOLERANCE := 0.04
 ## Most a settled drop's lowest mesh point may sit above the surface under it, in metres (GSWeaponDrops grounds a drop resting higher than 0.25).
 const FLOAT_MAX := 0.3
