@@ -6,6 +6,8 @@ extends "weapon_lab.gd"
 
 const Solid := preload("anim_review_solid.gd")
 const FcAttach := preload("../game/fc_attach.gd")
+const ClipRules := preload("fc_clip_rules.gd")
+const ModelChecks := preload("fc_view_model_checks.gd")
 
 ## Your own body draws only in the third-person view; the arms only in the first-person one.
 const BODY_LAYER := 1 << 18
@@ -17,7 +19,10 @@ const ARM_BONES: PackedStringArray = ["UpperArm.R", "LowerArm.R", "Middle1.R", "
 ## Failure limits (pop_m 0.06 per 30 fps frame is 1.8 m/s of a part: a quick draw, aim-out or mag grab moves a hand 1.2-1.5 m/s and sat on the old 0.04 limit; a real pop is 0.1-0.3 m in a frame). Distances in metres, angles in degrees; steps and frame counts are per frame at 30 fps and _limit scales them.
 const LIMITS := {"detach_m": 0.06, "intersect_m": 0.03, "near_cut_m": 0.005, "pop_m": 0.06, "pop_deg": 25.0,
 	"pop_ratio": 3.0, "kick_m": 0.09, "wrong_hand_frames": 2, "hidden_frames": 3, "tpose_frames": 1,
-	"muzzle_behind_m": 0.10, "muzzle_ahead_m": 0.10, "muzzle_off_m": 0.03, "hold_far_m": 1.0}
+	"muzzle_behind_m": 0.10, "muzzle_ahead_m": 0.10, "muzzle_off_m": 0.03, "hold_far_m": 1.0,
+	# Model checks (docs/anim-review.md, "Model checks"; footage review theme D): the off-hand's gap to the gun, the hip gun's
+	# across-over-depth ratio and screen share, a part's gap to the rest of the gun, a second gun-sized mesh's share of the gun.
+	"support_off_m": 0.03, "across_ratio": 1.5, "screen_share": 0.5, "float_gap_m": 0.02, "extra_len": 0.5}
 ## Per-frame steps (a velocity) shrink at a higher fps; a frame count (a duration) grows. A kick is one impulse at any fps.
 const PER_STEP: PackedStringArray = ["pop_m", "pop_deg"]
 const PER_COUNT: PackedStringArray = ["wrong_hand_frames", "hidden_frames"]
@@ -37,6 +42,55 @@ var _body_metrics := GSClipMetrics.new()
 var _clip_key := ""
 ## --fit optic=holo,muzzle=suppressor: the attachments every reviewed gun wears for every clip (it must offer them).
 var _fits := ""
+## ModelChecks.model_facts per built weapon (instance id): they do not change over a clip.
+var _model_facts := {}
+
+
+## --list prints the scene matrix plan (gs-game docs/visual-qa.md, Scene matrix) and quits without loading the game: one
+## `VISUALQA_PLAN` row per weapon and clip this review would capture, `fp_<clip>` for the first-person frames and `tp_<clip>`
+## for the outside views of the same clip, after the same n/a rules as a capture ([method _skip_reason]).
+func _initialize() -> void:
+	if OS.get_cmdline_user_args().has("--list"):
+		_list_plan.call_deferred()
+		return
+	super._initialize()
+
+
+func _list_plan() -> void:
+	preload("../game/fc_weapon_roles.gd").ensure()
+	var args := OS.get_cmdline_user_args()
+	var table: Dictionary = AwWeaponCatalogue.table()
+	var ids := ClipRules.weapon_ids()
+	var only := _arg(args, "--only", "")
+	if only != "":
+		ids.assign(only.split(","))
+	var anims: PackedStringArray = ALL_ANIMS
+	var anim_arg := _arg(args, "--anims", "")
+	if anim_arg != "":
+		anims = anim_arg.split(",")
+	var pairs: Array[PackedStringArray] = []
+	for id_s in ids:
+		var def: GSWeaponDef = table.get(StringName(id_s))
+		if def == null:
+			print("ANIMREVIEW " + JSON.stringify({"weapon": id_s, "status": "skip", "why": "unknown weapon"}))
+			continue
+		for a in anims:
+			var why := _skip_reason(a, StringName(id_s), def)
+			if why != "":
+				print("ANIMREVIEW " + JSON.stringify({"weapon": id_s, "anim": a, "status": "n/a", "why": why}))
+				continue
+			pairs.append(PackedStringArray([id_s, "fp_" + a]))
+			pairs.append(PackedStringArray([id_s, "tp_" + a]))
+	for line in GSGameVisualQaCapture.plan_lines("res://tools/anim_review.gd", pairs):
+		print(line)
+	print("VISUALQA_DONE %d planned" % pairs.size())
+	quit(0 if not pairs.is_empty() else 2)
+
+
+## Why weapon [param id] has no clip [param a] ("" when it has one): fc_clip_rules.gd, read from the catalogue and the art
+## table alone, so the --list plan and a capture agree on what is reviewed.
+func _skip_reason(a: String, id: StringName, def: GSWeaponDef) -> String:
+	return ClipRules.skip_reason(a, id, def)
 
 
 ## --team red|blue (or a team id) plays team deathmatch on that side, so the body and the arms are the side's team
@@ -225,6 +279,13 @@ func _sample(time: float) -> Dictionary:
 		var q := local.basis.get_rotation_quaternion()
 		out["weapon_q"] = [snappedf(q.x, 0.00001), snappedf(q.y, 0.00001), snappedf(q.z, 0.00001), snappedf(q.w, 0.00001)]
 		out["weapon_id"] = weapon.get_instance_id()
+		var gun := ModelChecks.parts(weapon)
+		var box := ModelChecks.camera_box(to_cam, gun)
+		if not box.is_empty():
+			out["across"] = snappedf(ModelChecks.across_ratio(box[0], box[1]), 0.001)
+			out["screen"] = snappedf(ModelChecks.screen_share(cam, box[0], box[1]), 0.001)
+		if not _model_facts.has(out["weapon_id"]):
+			_model_facts[out["weapon_id"]] = ModelChecks.model_facts(view, weapon)
 		if view.has_method(&"muzzle_transform"):
 			_muzzle_fit(to_cam, weapon, (view.call(&"muzzle_transform") as Transform3D).origin, out)
 	var mounted := client.get("view_arms") as Node3D
@@ -236,6 +297,9 @@ func _sample(time: float) -> Dictionary:
 	out["holding"] = bool(mounted.call(&"holding"))
 	if grip != null and "kind" in grip:
 		out["kind"] = str(grip.kind)
+	# The off-hand's target against the gun's own parts: a support point in the air is a hand that grips nothing.
+	if grip != null and grip.is_valid() and grip.is_two_hand() and weapon != null and weapon.get_parent() is Node3D:
+		out["support_off"] = snappedf(ModelChecks.gap_to_parts(grip.support_world(), ModelChecks.parts(weapon.get_parent() as Node3D)), 0.0001)
 	if "run" in arms:
 		out["run"] = snappedf(float(arms.get(&"run")), 0.001)
 	if not out["holding"] or not (arms.arms() is GSHumanoidFigure):
@@ -403,6 +467,10 @@ func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"])
 ## A clip the lab cannot play (no magazine, no sights, no inspect animation) is still a line of the report.
 func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String, other_slot: int) -> Dictionary:
 	var res: Dictionary
+	var why := _skip_reason(a, id, def)
+	if why != "":
+		print("ANIMREVIEW " + JSON.stringify({"weapon": str(id), "anim": a, "status": "n/a", "why": why}))
+		return {"status": "n/a", "why": why}
 	if _fits != "":
 		await _ensure_in_hand(me, id, def)
 		await _wear_fits(me, id)
@@ -612,9 +680,69 @@ func _judge(frames: Array[Dictionary]) -> Dictionary:
 		worst["deploy_min"] = low
 		if low > 0.9:
 			fail.append("no %s motion: deploy never below %.2f" % [_clip_key.trim_prefix("fp_"), low])
+	_judge_model(frames, worst, fail)
 	for k in worst:
 		worst[k] = snappedf(float(worst[k]), 0.001)
 	return {"worst": worst, "counts": counts, "fail": fail}
+
+
+## The weapon model's own faults (docs/anim-review.md, "Model checks"; MASTER.md theme D), only measured here: an off-hand
+## target off the gun, a hip gun turned sideways or standing up, one that fills the view, and in the idle and fire clips the
+## model facts (flat colour, a placeholder primitive, a floating part, a second gun-sized mesh beside the held one).
+func _judge_model(frames: Array[Dictionary], worst: Dictionary, fail: Array) -> void:
+	var counts := {"support_off": 0, "across": 0, "screen": 0}
+	var first := {}
+	worst["support_off"] = 0.0
+	worst["across"] = 0.0
+	worst["screen"] = 0.0
+	var no_muzzle := _no_muzzle(frames)
+	var weapon_id := 0
+	for i in frames.size():
+		var f := frames[i]
+		weapon_id = int(f.get("weapon_id", weapon_id))
+		if f.get("switching", false) or f.get("reloading", false) or f.get("scoped", false) or not f.get("holding", false):
+			continue
+		var off := float(f.get("support_off", 0.0))
+		if off > float(worst["support_off"]):
+			worst["support_off"] = off
+			first["support_off"] = i
+		if off > LIMITS["support_off_m"]:
+			counts["support_off"] += 1
+		var hip: bool = float(f.get("deploy", 1.0)) >= 0.99 and float(f.get("aim", 0.0)) < 0.02
+		if not hip or not (_clip_key.ends_with("idle") or _clip_key.ends_with("fire")):
+			continue
+		for k in ["across", "screen"]:
+			if k == "across" and no_muzzle:
+				continue
+			var v := float(f.get(k, 0.0))
+			if v > float(worst[k]):
+				worst[k] = v
+				first[k] = i
+		if not no_muzzle and float(f.get("across", 0.0)) > LIMITS["across_ratio"]:
+			counts["across"] += 1
+		if float(f.get("screen", 0.0)) > LIMITS["screen_share"]:
+			counts["screen"] += 1
+	# Reported, not failed: the first calibration read 0.06-0.2 m on rifles whose strips show the hand on the handguard
+	# (the support point is the palm target, off the surface), so the limit waits for nightly fc-test-scenes-all-1.
+	if counts["support_off"] > _limit("hidden_frames"):
+		worst["support_off_frames"] = counts["support_off"]
+	if counts["across"] > _limit("hidden_frames"):
+		fail.append("weapon turned sideways/vertical: across %.2f x its depth at #%d" % [worst["across"], first["across"]])
+	if counts["screen"] > _limit("hidden_frames"):
+		fail.append("weapon fills %d%% of the view at #%d" % [roundi(float(worst["screen"]) * 100.0), first["screen"]])
+	if not (_clip_key.ends_with("idle") or _clip_key.ends_with("fire")) or not _model_facts.has(weapon_id):
+		return
+	var facts: Dictionary = _model_facts[weapon_id]
+	worst["float_gap"] = facts["float_gap"]
+	worst["extra_len"] = facts["extra_len"]
+	if facts["flat"]:
+		fail.append("flat untextured model")
+	if facts["primitive"] != "":
+		fail.append("placeholder primitive mesh %s" % facts["primitive"])
+	if float(facts["float_gap"]) > LIMITS["float_gap_m"]:
+		fail.append("part floats %.3f m off the gun: %s" % [facts["float_gap"], facts["float_part"]])
+	if float(facts["extra_len"]) > LIMITS["extra_len"]:
+		fail.append("second weapon-sized mesh %s (%.2f of the gun)" % [facts["extra_part"], facts["extra_len"]])
 
 
 ## Whether the clip's weapon is held in a barrel-less hand pose (NO_MUZZLE): its "muzzle" is only where a swing starts.

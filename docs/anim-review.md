@@ -38,6 +38,14 @@ A draw or holster is a real switch (`GSWeaponArsenal.select`, the holster then t
 - `--soft` keeps it on the local machine with software rendering. On dev02 that build crashes (signal 11 in llvmpipe), as `weapon_lab.gd` does too, so use the GPU route.
 - One weapon with one clip takes 1 to 3 minutes; every weapon with every clip takes much longer. Run it in the background and poll.
 
+## Scene matrix
+
+`godot --headless --path . --script res://tools/anim_review.gd -- --list` prints the plan without loading the game: one `VISUALQA_PLAN` row per weapon and clip, `fp_<clip>` and `tp_<clip>`, and an n/a row with the reason for a clip a weapon has none of (`tools/fc_clip_rules.gd`: no magazine, no sights, no cycle). gs-game's gate reads it with the other capture tools' plans:
+
+    bash addons/gs_game/tools/gs_game_scene_matrix.sh --preset tools/scene_matrix.preset.json
+
+It exits 0 only when every catalogue weapon (first person, third person, real match, carry), avatar body, team body and monster kind has a scene for every clip, or a waiver with its reason, and writes `tools/scene_matrix.json`.
+
 ## The metrics
 
 Every frame is sampled just before it is drawn. Each clip's verdict, with every frame's numbers, is in `<weapon>/fp_<clip>_metrics.json` when the capture ran locally; the GPU route brings back only the sheets and the log, so every clip also prints an `ANIMFRAMES` line with the per-frame numbers. `anim_review.sh` turns those into `<weapon>/<clip>_frames.tsv` and prints the table for every failing clip (every clip with `--frames`): switch (`sw`), reload (`rl`) and deploy state, the weapon's swap id, and each frame's step from the previous one for the weapon, both hands and both forearms, plus hand error, intersection, near-plane and cut. A pop reported "at #n" is the step from frame n-1 to frame n.
@@ -58,6 +66,15 @@ Every frame is sampled just before it is drawn. Each clip's verdict, with every 
 | muzzle in front / inside / beside the gun | in a settled fire frame, the muzzle point (where the flash and tracer start) more than 0.10 m in front of the barrel's end, 0.10 m back inside the gun, or 0.03 m beside its outline, measured against the view model's mesh bounds in camera space | a muzzle offset in the def or the art table that does not match the model, a model swapped without its muzzle |
 | avatar did not move | a walk, strafe or run clip moved the player less than 0.5 m | input not reaching the controller, the player stuck in the floor |
 | tp body pop | gs-core's `GSClipMetrics` bone pop on the third-person figure | the body snapping between animations |
+| off-hand grips nothing (reported only) | a two-hand grip's support point more than 0.03 m from every part of the held gun (the holder: gun, magazine, sights) in more than 3 steady frames | a support anchor in the air, the off hand closing on nothing (footage review theme D) |
+| weapon turned sideways/vertical | a settled hip frame of an idle or fire clip whose gun spans more than 1.5 times as far across the screen (x or y) as it runs into it; knife, fists and grenade are not judged | a model imported a quarter turn off, a bad view offset |
+| weapon fills the view | a settled hip frame of an idle or fire clip whose gun's projected box covers more than half the screen | an oversized stock, drum or glove, a model at the wrong scale |
+| flat untextured model | idle and fire clips: no surface of the gun has a texture or a non-standard material | a placeholder colour (the flat-blue SMG) |
+| placeholder primitive mesh | idle and fire clips: a part of the gun is an engine primitive (box, cylinder) | a stand-in (the grey-slab derringer) |
+| part floats | idle and fire clips: a part of the holder (scope ring, magazine) more than 0.02 m from every other part | a floating scope ring or magazine |
+| second weapon-sized mesh | idle and fire clips: a visible mesh in the view model outside the holder longer than half the gun | a second gun drawn beside the held one (the double minigun) |
+
+The last seven rows are the model checks (`tools/fc_view_model_checks.gd`): they measure the weapon model's own faults the footage review found by eye, and fail the clip so it shows in the report. Fixing a model belongs to the models lane, not here. `support_off` (the off-hand target's distance from the gun) is reported, not failed, until its limit is calibrated: the palm target sits off the surface, so a hand on the handguard read 0.06-0.2 m. The per-frame `across`, `screen` and `support_off` numbers are in the frames table; `float_gap` and `extra_len` are in the clip's worst numbers.
 
 Thresholds are written per frame at 30 fps: a pop or turn limit halves at 60 fps (half the time between frames), and a frame count (wrong hand, hidden) doubles.
 

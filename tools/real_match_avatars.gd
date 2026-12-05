@@ -9,6 +9,7 @@ extends "real_match_legacy.gd"
 ## Each clip prints one AVATARMATCH line: the body the HUD side expects against the one drawn, its texturing (no flat-colour materials), its height
 ## and whether it stands upright; ok false fails the run.
 ##   godot --path . --script tools/real_match_avatars.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --bodies fc_swat,fc_military
+## `--list` prints the scene matrix plan (one `real` row per body) and quits without booting anything.
 
 const DEFAULT_BODIES := "fc_swat,fc_military"
 ## A standing operator, as a share of the game's own player height (FcPlayerTunables.stand_height_m(): 72 map units at 0.01905 m is
@@ -44,6 +45,15 @@ func _initialize() -> void:
 	for i in args.size():
 		if args[i] == "--bodies" and i + 1 < args.size():
 			bodies = args[i + 1].split(",", false)
+	if args.has("--list"):
+		var pairs: Array[PackedStringArray] = []
+		for body in bodies:
+			pairs.append(PackedStringArray([body, "real"]))
+		for line in GSGameVisualQaCapture.plan_lines("res://tools/real_match_avatars.gd", pairs):
+			print(line)
+		print("VISUALQA_DONE %d planned" % pairs.size())
+		quit(0)
+		return
 	super._initialize()
 
 

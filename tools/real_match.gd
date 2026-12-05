@@ -4,6 +4,10 @@ extends GSGameRealMatch
 ## the shipped video settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon.
 ## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
 ##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR] [--poi x,y,z]
+## --actions fire,reload,draw,ads,sprint,jump,melee,crouch films each weapon once per action, as clip `<weapon>@<action>`: the action's
+## key pressed on every few frames and the first-person frame saved on the tick after the press (ACTION_EVERY), so the frame shows the
+## shot, the reload start, the draw, the aim-in, the dash, the jump or the swing as a player sees it in the match. --weapons all is the
+## whole catalogue. --list prints the scene matrix plan (item = weapon, clip = action; gs-game docs/visual-qa.md) and quits unloaded.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
@@ -15,6 +19,114 @@ const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
 const SWAP_ROUNDS := 3
 const LAUNCHER_CLIPS: Array[String] = ["quad_launcher", "grenade_launcher", "rocket_launcher"]
 const LAUNCHER_WAIT := 0.04
+const ClipRules := preload("fc_clip_rules.gd")
+const Bindings := preload("../game/fc_bindings.gd")
+## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
+const ACTION_EVERY := 5
+const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch"]
+
+## The actions of --actions; empty films each weapon with the base drive (walk, jump, fire bursts).
+var actions: PackedStringArray = []
+var _listing := false
+
+
+func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
+	_listing = args.has("--list")
+	for a in args:
+		if a.begins_with("--actions="):
+			actions = a.trim_prefix("--actions=").split(",", false)
+	var at := args.find("--actions")
+	if at >= 0 and at + 1 < args.size():
+		actions = args[at + 1].split(",", false)
+	super()
+	preload("../game/fc_weapon_roles.gd").ensure()
+	if clips.size() == 1 and clips[0] == "all":
+		clips = PackedStringArray(ClipRules.weapon_ids())
+	if actions.is_empty():
+		return
+	var expanded := PackedStringArray()
+	for weapon in clips:
+		var def: GSWeaponDef = AwWeaponCatalogue.table().get(StringName(weapon))
+		for action in actions:
+			var why := ClipRules.skip_reason(action, StringName(weapon), def) if def != null else "unknown weapon"
+			if why == "" and not ACTIONS.has(action):
+				why = "unknown action"
+			if why != "":
+				print("VISUALQA " + JSON.stringify({"item": weapon, "clip": action, "status": "skip", "why": why}))
+				continue
+			expanded.append("%s@%s" % [weapon, action])
+	clips = expanded
+
+
+## --list: the plan instead of the run. Each `<weapon>@<action>` clip is the row (weapon, action); a plain clip is (weapon, "play").
+func _run() -> void:
+	if not _listing:
+		await super()
+		return
+	var pairs: Array[PackedStringArray] = []
+	for clip in clips:
+		var parts := clip.split("@")
+		pairs.append(PackedStringArray([parts[0], parts[1] if parts.size() > 1 else "play"]))
+	for line in GSGameVisualQaCapture.plan_lines("res://tools/real_match.gd", pairs):
+		print(line)
+	print("VISUALQA_DONE %d planned" % pairs.size())
+	quit(0 if not pairs.is_empty() else 2)
+
+
+static func _weapon_of(clip: String) -> String:
+	return clip.get_slice("@", 0)
+
+
+static func _action_of(clip: String) -> String:
+	return clip.get_slice("@", 1) if clip.contains("@") else ""
+
+
+## An action clip holds its own key on the press frames and walks the route between them; a plain clip is the base drive.
+func _drive(me: Node, i: int) -> void:
+	var action := _action_of(_asked)
+	if action == "":
+		super(me, i)
+		return
+	var press := i % ACTION_EVERY == 0
+	_steer(me)
+	match action:
+		"fire":
+			_hold(Bindings.FIRE, press)
+		"ads":
+			# Held through half the cycle: the press frame is the aim-in tick, the rest the aim held and let go.
+			_hold(Bindings.AIM, i % ACTION_EVERY < ACTION_EVERY / 2 + 1)
+		"reload":
+			if press:
+				var def: GSWeaponDef = me.arsenal.current_def()
+				if def != null and def.uses_magazine():
+					me.arsenal.current().magazine = 0
+			_hold(Bindings.RELOAD, press)
+		"draw":
+			# The frame before the press goes to another slot at once; the press frame draws the weapon back.
+			var weapon_slot := int(me.arsenal.catalogue.get_def(StringName(_weapon_of(_asked))).slot)
+			if i % ACTION_EVERY == ACTION_EVERY - 1 and i < FRAMES - 1:
+				for slot: int in me.arsenal.slots():
+					if slot != weapon_slot:
+						me.arsenal.equip(slot)
+						break
+			elif press:
+				me.hold(weapon_slot)
+		"sprint":
+			_hold(&"gs_fps_forward", true)
+			_hold(Bindings.DASH, press)
+		"jump":
+			_hold(&"gs_fps_jump", press)
+		"melee":
+			_hold(Bindings.BASH, press)
+		"crouch":
+			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
+
+
+func _release_inputs() -> void:
+	super()
+	for action: StringName in [Bindings.FIRE, Bindings.AIM, Bindings.RELOAD, Bindings.BASH]:
+		_hold(action, false)
 
 
 func _scene() -> String:
@@ -63,6 +175,10 @@ func _apply_tier(tier: String) -> void:
 ## Launcher clips (muzzle flash lasts 0.06 s, the view kick peaks soon after) are filmed a beat after the press, like a
 ## swing: a frame saved on the press tick never showed the flash or the kick. The wait is set before the harness reads it.
 func _is_melee(me: Node, clip: String) -> bool:
+	if _action_of(clip) == "melee":
+		melee_wait = MELEE_WAIT
+		return true
+	clip = _weapon_of(clip)
 	if LAUNCHER_CLIPS.has(clip):
 		melee_wait = LAUNCHER_WAIT
 		return true
@@ -71,6 +187,9 @@ func _is_melee(me: Node, clip: String) -> bool:
 
 
 func _armed(me: Node, weapon: String) -> bool:
+	weapon = _weapon_of(weapon)
+	if _action_of(_asked) == "draw":
+		return super(me, weapon)
 	if not super(me, weapon):
 		return false
 	var held: Object = me.arsenal.current_def()
@@ -78,6 +197,7 @@ func _armed(me: Node, weapon: String) -> bool:
 
 
 func _arm(weapon: String) -> Node:
+	weapon = _weapon_of(weapon)
 	var me: Node = await super(weapon)
 	if me == null:
 		return null
@@ -100,6 +220,7 @@ func _arm(weapon: String) -> Node:
 
 ## The HUD's weapon name (fire-mode suffix allowed) against the drawn model: the arsenal's def for that id.
 func _check_hud(item: String, weapon: String, me: Node) -> void:
+	weapon = _weapon_of(weapon)
 	var drawn: StringName = client.view_model.equipped() if client.view_model != null else &""
 	var def: Object = me.arsenal.catalogue.get_def(drawn) if drawn != &"" else null
 	var held: Object = me.arsenal.current_def()

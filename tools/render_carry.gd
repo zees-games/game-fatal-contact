@@ -2,9 +2,11 @@ extends SceneTree
 
 ## Other players' guns as the carry draws them: the offline client with its bots, a few bots each followed from the side and from the front for a while (running, shooting, and a reload forced part way), every frame logged with what the
 ## carry was doing. Written to screenshots/carry/<bot>_{side,front}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
+## `--list` prints the scene matrix plan instead (one tp_carry row per weapon) and quits; `--weapon all` is every catalogue weapon.
 ## `--weapon smg[,pistol]` hands each followed bot one of those weapons (one bot per id, re-selected each frame if its brain switches), for an outside view of each gun. `--carry 0` turns AwWorldModel.person_carry off: the held gun's own kick and reload dip, for the comparison.
 
 const _Weapons := preload("render_weapons.gd")
+const ClipRules := preload("fc_clip_rules.gd")
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const OUT_DIR := "screenshots/carry"
@@ -31,6 +33,18 @@ func _initialize() -> void:
 			"--carry":
 				(AwWorldModel as Script).set(&"person_carry", int(args[i + 1]) != 0)
 	preload("../game/fc_weapon_roles.gd").ensure()
+	if _weapons.size() == 1 and _weapons[0] == "all":
+		_weapons = PackedStringArray(ClipRules.weapon_ids())
+		_bots = _weapons.size()
+	if args.has("--list"):
+		var pairs: Array[PackedStringArray] = []
+		for id in _weapons:
+			pairs.append(PackedStringArray([id, "tp_carry"]))
+		for line in GSGameVisualQaCapture.plan_lines("res://tools/render_carry.gd", pairs):
+			print(line)
+		print("VISUALQA_DONE %d planned" % pairs.size())
+		quit(0 if not pairs.is_empty() else 2)
+		return
 	var _scratch := FcPresentation.use_scratch_settings("render_carry")
 	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	client.set("force_offline", true)

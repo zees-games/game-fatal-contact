@@ -6,6 +6,8 @@ Every weapon prints a `REALMATCH {json}` line: held id, drawn id (`view_model.eq
 
     bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/real_match_shot.sh --out screenshots/real_match --fresh all --no-report -- --modes ffa,tdm --tiers default,low --map-count 2
 
+`--weapons all` takes every catalogue weapon; `--actions fire,reload,draw,ads,sprint,jump,melee,crouch` drives each weapon through those actions in turn (one action every 5 frames, with the real input actions: `arena_fire`, `arena_reload`, `arena_aim`, `arena_bash`, `gs_fps_sprint`, `gs_fps_jump`, `gs_fps_crouch`, and a re-equip for the draw), so each is captured on the tick in the real FOV, view model, arms and map lighting. A weapon without the action (no magazine, no sights) is skipped with its reason. `--list` prints the plan (`VISUALQA_PLAN` rows per weapon and action) without loading the game, for the scene matrix gate (docs/anim-review.md, "Scene matrix"). `tools/render_carry.gd --weapon all` captures the third-person world model carried by each weapon, and lists as `tp_carry`.
+
 `tests/fixtures/owner_bootstrap/{1,2,3}.png` are the owner's bootstrap screenshots (navy dotted arms, oversized rifle, REVOLVER HUD with a rifle drawn, one hex wall texture); the judge must call all three wrong.
 
 ## Avatars
