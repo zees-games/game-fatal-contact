@@ -28,6 +28,10 @@ set -euo pipefail
 # A short frame sequence beside each still (GSShotSeq), so Nightly -> Review can play and scrub it.
 export GS_SHOT_FRAMES=${GS_SHOT_FRAMES:-16} GS_SHOT_SECS=${GS_SHOT_SECS:-2}
 cd "$(dirname "$0")/.."
+# A fresh checkout has no .godot/imported, and then addons/gs_map/sky/*.jpg loads as null: the sky
+# panorama is missing and the frame shows a black or grey backdrop (fc-footage-2026-12-05). Import first
+# (a no-op when current); SHOT_NO_IMPORT=1 skips it. tools/check_shot_import.sh keeps this line here.
+[ -n "${SHOT_NO_IMPORT:-}" ] || timeout 600 godot --headless --path . --import >/dev/null 2>&1 || true
 # RENDERER picks the rendering method. The client shell runs gl_compatibility everywhere,
 # and a look tuned under the editor's default (Forward+) can come out clipped to white
 # there; see docs/maps.md, "Colour and light".

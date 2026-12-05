@@ -300,6 +300,12 @@ do_test() {
         else
             "$ROOT/tools/check_pack_paths.sh"; fails=$((fails + 1))
         fi
+        # tools/screenshot.sh imports first, or the gs_map sky panorama loads as null in a fresh checkout.
+        if out=$("$ROOT/tools/check_shot_import.sh" 2>&1); then
+            printf '  %sok%s   screenshot.sh imports before it renders\n' "$GRN" "$OFF"
+        else
+            printf '%s\n' "$out"; fails=$((fails + 1))
+        fi
         # The server hot path keeps to the GDScript practices (ci/efficiency/gd-perf-hot.txt); the
         # ratchet only shrinks. Source-only.
         if out=$(python3 "$ROOT/tools/gd_perf_lint.py" 2>&1); then
