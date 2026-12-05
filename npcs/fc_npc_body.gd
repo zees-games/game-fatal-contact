@@ -44,6 +44,8 @@ extends Node3D
 @export var skin: String = ""
 
 const FcPaths := preload("../game/fc_paths.gd")
+## The figure's run_clip_max_speed for every kind (m/s for a 1.8 m body): near zero, so a run is always the sprint clip.
+const NPC_RUN_CLIP_MAX_SPEED := 0.01
 
 
 func _ready() -> void:
@@ -101,4 +103,7 @@ func _build_figure() -> bool:
 		person.free()
 		return false
 	person.auto_animate = true
+	# Every run plays the grounded sprint clip: the kit run clip's flight hovers both feet, and on a tall kind (the
+	# 2.3 m brute) the height-scaled cap kept it on that clip at its whole running pace (floor_contact 0.45).
+	person.run_clip_max_speed = NPC_RUN_CLIP_MAX_SPEED
 	return true

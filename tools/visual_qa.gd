@@ -25,6 +25,7 @@ const AVATAR_CLIPS := {
 }
 const FcAvatars := preload("../game/fc_avatars.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
+const FcPlayerBody := preload("../game/fc_player_body.gd")
 
 var _fig: GSHumanoidFigure = null
 
@@ -101,8 +102,12 @@ func _stage_avatar(item: String, clip: String) -> GSResult:
 		_fig = GSHumanoidFigure.new()
 		root.add_child(_fig)
 		_fig.build(FcAvatars.look_of(avatar, key), FcPlayerTunables.stand_height_m())
-		_fig.set_run_speeds(4.2, 3.4)
+		# The player's own figure settings (FcPlayerBody._build_figure): a QA threshold of its own judged a body the game never draws.
+		var tunables := FcPlayerTunables.make()
+		var mid := tunables.max_speed * (1.0 + tunables.walk_speed_scale) * 0.5
+		_fig.set_run_speeds(mid, mid - 0.8)
 		_fig.sprint_speed = 6.0
+		_fig.set(&"run_clip_max_speed", FcPlayerBody.RUN_CLIP_MAX_SPEED)
 		_kind = item
 	_fig.position = Vector3(0.0, 0.0, -CIRCLE_RADIUS)
 	_fig.rotation = Vector3.ZERO
@@ -196,6 +201,9 @@ func _grounded(item: String, clip: String, t: float) -> bool:
 func _drive(item: String, clip: String, t: float, _frame: int) -> void:
 	if _is_figure_item(item):
 		_drive_avatar(clip, t)
+		# A jump spends half of each period running on the floor between hops: judge the hop only in the air.
+		if _grounded(item, clip, t) and clip == "jump":
+			return
 		_count_played(_fig, clip)
 		return
 	var speed: float = PACE[clip]
@@ -227,9 +235,12 @@ func _drive_pose(person: GSHumanoidFigure, clip: String, t: float) -> void:
 
 
 ## What the figure is playing for [param clip]: the clip itself for locomotion, the overlay for attack and hit, the death clip for death.
-## `ual_sprint` and `ual_zombie_walk` count for sprint and walk. A fallback to idle is not the clip.
+## `ual_sprint` and `ual_zombie_walk` count for sprint and walk. A run counts the sprint clip too: the NPC figures run on it
+## (FcNpcBody.NPC_RUN_CLIP_MAX_SPEED), since the run clip's flight hovers. A fallback to idle is not the clip.
 static func plays(clip_now: String, overlay_now: String, clip: String) -> bool:
 	match clip:
+		"run":
+			return clip_now.contains("run") or clip_now.contains("sprint")
 		"attack":
 			return overlay_now in ["slash", "stab", "punch"]
 		"hit":
@@ -271,3 +282,4 @@ func _place_first_person(item: String) -> void:
 		return
 	first_person.global_position = Vector3(0.0, 1.6, 0.0)
 	first_person.look_at(_subject(item).global_position + Vector3(0.0, 1.0, 0.0))
+
