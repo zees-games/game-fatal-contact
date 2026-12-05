@@ -208,6 +208,11 @@ func _glance_go_live(game: FcGame) -> bool:
 	return true
 
 
+func _attach_and_clear(game: FcGame) -> void:
+	_local.attach_camera(100.0)
+	_clear_camera_front(game)
+
+
 ## A bot spawned a metre in front of the first-person camera fills the frame with its body (a red wedge); the
 ## others are moved 8 m behind the local player so every glance frame looks at the level.
 func _clear_camera_front(game: FcGame) -> void:
@@ -240,8 +245,7 @@ func _play_glance() -> void:
 			_players.append(player)
 
 	_local = game.player_for(112)
-	_local.attach_camera(100.0)
-	_clear_camera_front(game)
+	_attach_and_clear(game)
 	AwModelCache.set_asset_root("res://")
 	var hands := AwViewModel.new()
 	hands.name = "Hands"
