@@ -8,6 +8,9 @@ extends SceneTree
 const FcContent := preload("res://game/fc_content.gd")
 const SEQ_FPS := 15.0
 const SEQ_SEC := 6.0  # the cap; the clip ends with the kill view
+## How long the killer fires before the kill, and how long each strafe leg lasts.
+const FIRE_SEC := 4.0
+const STRAFE_SEC := 1.0
 
 var _out := "res://screenshots/solo_killview"
 var _client: Node = null
@@ -71,19 +74,18 @@ func _run() -> void:
 		await _run_final(gm, me, bots)
 		return
 	var killer: Object = await _with_clear_view(game, me, bots)
-	var type = game.combat.damage_type(&"bullet")
-	if type == null:
-		type = game.combat.damage_type(FcContent.DAMAGE_BULLET)
-	var damage := GSDamage.make(killer.player_id, me.player_id, 1000.0, type)
-	damage.weapon_id = &"smg"
-	damage.tick = game.current_tick()
+	# The killer fires for real before the kill, strafing, so the replay holds shots (flash, recoil) and a moving eye.
+	await _fire_at(killer, me, FIRE_SEC)
 	# Harmless behind the loading cover (FcGame.can_be_harmed), so keep trying until it lifts.
 	for i in 60:
 		game.combat.apply_damage(_lethal(game, killer, me))
 		if not me.is_alive():
 			break
 		await _wait(1.0)
-	print("killed: alive=", me.is_alive())
+	killer.set_meta(&"bot_fire", GSWeaponCommand.new())
+	# Stand still facing the body: a fresh command's yaw 0 would swing the replayed eye to a wall after the kill.
+	_aim_at(killer, me)
+	print("killed: alive=", me.is_alive(), " by ", _held_id(killer))
 	if _seq:
 		await _run_seq()
 		return
@@ -179,10 +181,49 @@ func _aim_at(who: Object, target: Object) -> void:
 		who.set(&"view_now", Vector2(yaw, 0.0))
 
 
+## Holds [param killer]'s trigger on [param target] for [param sec] seconds, strafing left and right, so the kill view's
+## recording has real shots (fire count, recoil) and a moving eye, as a bot's kill in a match has.
+func _fire_at(killer: Object, target: Object, sec: float) -> void:
+	var steps := int(sec / STRAFE_SEC)
+	for i in steps:
+		_aim_at(killer, target)
+		var move: GSFpsCommand = killer.get_meta(&"bot_move")
+		move.move = Vector2(1.0 if i % 2 == 0 else -1.0, 0.0)
+		var fire := GSWeaponCommand.new()
+		fire.buttons = GSWeaponCommand.BUTTON_ATTACK
+		fire.yaw = move.yaw
+		fire.pitch = move.pitch
+		killer.set_meta(&"bot_fire", fire)
+		# The real shots may kill first: stop there, so the kill view's frames are not spent firing at a body.
+		# A quarter magazine is kept, so the replayed eye is not reloading or dry-firing through the clip.
+		for k in int(STRAFE_SEC / 0.1):
+			await _wait(0.1)
+			if not target.is_alive() or _low_magazine(killer):
+				break
+		if not target.is_alive() or _low_magazine(killer):
+			break
+	var fired: int = killer.weapons.fire_seq if killer.weapons != null else -1
+	print("killer ", _held_id(killer), " fire_seq ", fired)
+
+
+## True when [param who]'s held magazine is under a quarter full.
+func _low_magazine(who: Object) -> bool:
+	var slot: GSWeaponSlot = who.arsenal.current() if who.arsenal != null else null
+	if slot == null or slot.def == null or not slot.def.uses_magazine():
+		return false
+	return slot.magazine * 4 < slot.def.magazine
+
+
+## The id of the weapon [param who] holds, so the kill is reported with the gun the replay draws.
+func _held_id(who: Object) -> StringName:
+	var def = who.arsenal.current_def() if who.arsenal != null else null
+	return def.id if def != null else &"smg"
+
+
 func _lethal(game: Object, killer: Object, me: Object) -> GSDamage:
 	_aim_at(killer, me)
 	var damage := GSDamage.make(killer.player_id, me.player_id, 1000.0, game.combat.damage_type(FcContent.DAMAGE_BULLET))
-	damage.weapon_id = &"smg"
+	damage.weapon_id = _held_id(killer)
 	damage.tick = game.current_tick()
 	return damage
 
@@ -191,6 +232,11 @@ func _lethal(game: Object, killer: Object, me: Object) -> GSDamage:
 ## (the held button is no new press) and only then the winner reveal comes.
 func _run_seq() -> void:
 	var view = _client.get("killview")
+	# The clip is cut post_seconds after the death, so the view starts a moment later, not at once.
+	for i in 50:
+		if view == null or view.is_active():
+			break
+		await _wait(0.1)
 	var saved := 0
 	for i in int(SEQ_FPS * SEQ_SEC):
 		await _wait(1.0 / SEQ_FPS)

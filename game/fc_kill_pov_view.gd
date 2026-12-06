@@ -711,6 +711,8 @@ func _end() -> void:
 		if arms.get_parent() != null:
 			arms.get_parent().remove_child(arms)
 		arms.visible = false
+		# Drop the grip so the next kill refits (and stays hidden until fitted) instead of reusing a stale fit.
+		arms.set_held(null)
 		_park_arms(_arms_key, arms)
 	arms = null
 	_arms_key = ""

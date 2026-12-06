@@ -35,6 +35,7 @@ func _new_arms(look: GSHumanoidLook, worn := false) -> GSPlayerViewArms:
 	if rig.has_method(&"set_look_override"):
 		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
 	FcViewArms.tune(rig)
+	_hide_until_fitted(rig)
 	FcViewArms.dress_killer(rig, look, worn)
 	add_child(rig)
 	rig.build(look, 1.8)
@@ -58,6 +59,7 @@ func _begin_arms(key: String, look: GSHumanoidLook) -> void:
 	if rig.has_method(&"set_look_override"):
 		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
 	FcViewArms.tune(rig)
+	_hide_until_fitted(rig)
 	FcViewArms.dress_killer(rig, look, _worn(key))
 	add_child(rig)
 	rig.call(&"build_begin", look, 1.8)
@@ -123,3 +125,10 @@ func parked_arms() -> Array:
 	for entry: Array in _parked_arms:
 		out.append(entry[0])
 	return out
+
+
+## Keeps a kill-view rig hidden until its hands are fitted to the grip, as the live view does, so the first replayed
+## frame never shows the unfitted rest pose (sleeves across the screen).
+static func _hide_until_fitted(rig: GSPlayerViewArms) -> void:
+	if &"hide_until_fitted" in rig:
+		rig.set(&"hide_until_fitted", true)

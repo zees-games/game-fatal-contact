@@ -12,6 +12,12 @@ const FcPresentation := preload("../game/fc_presentation.gd")
 const OUT_DIR := "screenshots/carry"
 const EVERY := 0.15
 const SIZE := Vector2i(480, 480)
+## The follow cameras' distance from the bot, the share of the way they move toward their place each frame, how far in
+## front of a wall they stop, and the nearest they come.
+const CAM_DIST := 2.4
+const CAM_EASE := 0.35
+const CAM_CLEAR := 0.3
+const CAM_MIN := 0.8
 
 var client: Node = null
 var _bots := 3
@@ -109,10 +115,9 @@ func _run() -> void:
 			facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
 			var right := facing.cross(Vector3.UP)
 			var at := figure.global_position + Vector3.UP * 0.8
-			side.global_position = at + right * 2.4 + Vector3.UP * 0.2
-			side.look_at(at, Vector3.UP)
-			front.global_position = at + facing * 2.4 + Vector3.UP * 0.2
-			front.look_at(at, Vector3.UP)
+			var first := n == 0
+			_follow(side, at, at + right * CAM_DIST + Vector3.UP * 0.2, first)
+			_follow(front, at, at + facing * CAM_DIST + Vector3.UP * 0.2, first)
 			# Placed just before the draw, so a running bot is still in frame.
 			await process_frame
 			await RenderingServer.frame_post_draw
@@ -124,6 +129,23 @@ func _run() -> void:
 				bot.controller.state.horizontal_speed(), bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
+
+
+## Moves [param cam] toward [param want] (looking at [param at]) a share of the way per frame, so a bot turning on the spot
+## swings the follow camera round instead of cutting it to the other side, and pulls it in front of any wall between it
+## and the bot, so no ledge is sliced by the near plane across the body. [param snap] places it outright (a new bot).
+func _follow(cam: Camera3D, at: Vector3, want: Vector3, snap: bool) -> void:
+	var to := want if snap else cam.global_position.lerp(want, CAM_EASE)
+	var game: Object = client.get("game")
+	var trace: Variant = game.combat.trace if game != null and game.combat != null else null
+	var off := to - at
+	var dist := off.length()
+	if trace != null and dist > 0.01:
+		var hit: GSHitbox.Hit = trace.ray(at, off / dist, dist + CAM_CLEAR)
+		if hit != null and hit.ok():
+			to = at + off / dist * maxf(at.distance_to(hit.point) - CAM_CLEAR, CAM_MIN)
+	cam.global_position = to
+	cam.look_at(at, Vector3.UP)
 
 
 ## Gives (full) and equips `id` on `bot`. False if the catalogue has no such weapon.
