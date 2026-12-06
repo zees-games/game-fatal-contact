@@ -481,7 +481,7 @@ func _add_arm_vars(local: GSConsoleLocal) -> void:
 			FcViewArms.forearm_scale_mult = clampf(str(v).to_float(), 0.2, 3.0)
 			return GSResult.success(FcViewArms.forearm_scale_mult)
 	)
-	local.add_var(&"cl_fp_scope_arms_hide", "Aim fraction (0 to 1) at which a scoped weapon's first-person arms hide (-1: each weapon's own, 0.6 by default).",
+	local.add_var(&"cl_fp_scope_arms_hide", "Aim fraction (0 to 1) at which a scoped weapon's first-person arms hide (-1: each weapon's own, 1.0 by default).",
 		func() -> Variant: return FcViewArms.scope_arms_hide_override,
 		func(v: Variant) -> Variant:
 			FcViewArms.scope_arms_hide_override = clampf(str(v).to_float(), -1.0, 1.0)
