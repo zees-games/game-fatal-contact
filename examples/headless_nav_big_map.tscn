@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/headless_nav_big_map.gd" id="1_navbig"]
+
+[node name="HeadlessNavBigMap" type="Node"]
+script = ExtResource("1_navbig")
