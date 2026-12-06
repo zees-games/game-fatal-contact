@@ -7,7 +7,8 @@ extends GSGameRealMatch
 ## --actions fire,reload,draw,ads,sprint,jump,melee,crouch films each weapon once per action, as clip `<weapon>@<action>`: the action's
 ## key pressed on every few frames and the first-person frame saved on the tick after the press (ACTION_EVERY), so the frame shows the
 ## shot, the reload start, the draw, the aim-in, the dash, the jump or the swing as a player sees it in the match. --weapons all is the
-## whole catalogue. --list prints the scene matrix plan (item = weapon, clip = action; gs-game docs/visual-qa.md) and quits unloaded.
+## whole catalogue. --fit holo,laser fits those attachments (each on its own mount) to the filmed weapon before it is held; a
+## refused fit fails the run. --list prints the scene matrix plan (item = weapon, clip = action; gs-game docs/visual-qa.md) and quits unloaded.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
@@ -27,6 +28,8 @@ const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "
 
 ## The actions of --actions; empty films each weapon with the base drive (walk, jump, fire bursts).
 var actions: PackedStringArray = []
+## The attachment ids of --fit, put on the filmed weapon.
+var fits: PackedStringArray = []
 var _listing := false
 
 
@@ -36,9 +39,14 @@ func _initialize() -> void:
 	for a in args:
 		if a.begins_with("--actions="):
 			actions = a.trim_prefix("--actions=").split(",", false)
+		elif a.begins_with("--fit="):
+			fits = a.trim_prefix("--fit=").split(",", false)
 	var at := args.find("--actions")
 	if at >= 0 and at + 1 < args.size():
 		actions = args[at + 1].split(",", false)
+	var fit_at := args.find("--fit")
+	if fit_at >= 0 and fit_at + 1 < args.size():
+		fits = args[fit_at + 1].split(",", false)
 	super()
 	preload("../game/fc_weapon_roles.gd").ensure()
 	if clips.size() == 1 and clips[0] == "all":
@@ -209,6 +217,7 @@ func _arm(weapon: String) -> Node:
 	var given: GSResult = me.arsenal.give(StringName(weapon))
 	if not given.ok:
 		return null
+	_fit(me, StringName(weapon))
 	for _round in SWAP_ROUNDS:
 		for slot: int in me.arsenal.slots():
 			me.arsenal.equip(slot)
@@ -216,6 +225,18 @@ func _arm(weapon: String) -> Node:
 	me.hold(int(me.arsenal.catalogue.get_def(StringName(weapon)).slot))
 	await _seconds(2.0)
 	return me
+
+
+## Puts every --fit attachment on [param weapon] the way the server applies a player's ask; a refusal is an error.
+func _fit(me: Node, weapon: StringName) -> void:
+	var slot := int(me.arsenal.catalogue.get_def(weapon).slot)
+	for id in fits:
+		var att: GSWeaponAttachment = me.arsenal.attachments.get_attachment(StringName(id)) if me.arsenal.attachments != null else null
+		var res: GSResult = GSWeaponAttachRequest.make(slot, att.mount, att.id).apply(me.arsenal) if att != null \
+			else GSResult.fail(GSError.CODE_INVALID, "no attachment " + id)
+		if not res.ok:
+			errors += 1
+			printerr("real_match: fit %s on %s refused: %s" % [id, weapon, str(res.error)])
 
 
 ## The HUD's weapon name (fire-mode suffix allowed) against the drawn model: the arsenal's def for that id.
