@@ -97,6 +97,7 @@ func _run() -> void:
 			continue
 		var want := StringName(_weapons[done]) if done < _weapons.size() else &""
 		done += 1
+		bot.health.invulnerable = true
 		for n in _frames:
 			if not is_instance_valid(bot) or not bot.is_alive() or bot.figure == null:
 				print("CARRY ", bot.name, " frame ", n, " gone")
@@ -118,6 +119,16 @@ func _run() -> void:
 			var first := n == 0
 			_follow(side, at, at + right * CAM_DIST + Vector3.UP * 0.2, first)
 			_follow(front, at, at + facing * CAM_DIST + Vector3.UP * 0.2, first)
+			# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
+			if n % 3 == 1:
+				var held := figure.find_child("*WorldModel*", true, false)
+				if held == null:
+					for c in figure.find_children("*", "Node3D", true, false):
+						if c.has_method(&"on_fired") and c.has_method(&"muzzle_transform"):
+							held = c
+							break
+				if held != null:
+					held.on_fired()
 			# Placed just before the draw, so a running bot is still in frame.
 			await process_frame
 			await RenderingServer.frame_post_draw
