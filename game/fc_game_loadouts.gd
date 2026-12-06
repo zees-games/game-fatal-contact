@@ -238,7 +238,21 @@ func _build_loadouts(with_command := true) -> GSResult:
 	add_child(loadouts)
 	if with_command:
 		_build_loadout_command()
+	if is_authority:
+		var _warmed := warm_muzzle_bounds()
 	return GSResult.success(null)
+
+## Measures, once per process, the models of every weapon whose row gives no muzzle distance (the knife, the
+## derringer, the grenades). The wall-barrel aim reads that distance inside the simulated tick, and the first read
+## loaded the .glb there: a hitch and the model's import warnings on a server's tick. Returns how many were loaded.
+static func warm_muzzle_bounds() -> int:
+	var loaded := 0
+	for art: AwWeaponVisual in AwWeaponArtTable.table().values():
+		if art.muzzle_socket.is_finite() or art.muzzle_distance > 0.0 or art.model_path == "":
+			continue
+		if AwModelCache.bounds(art.model_path).size.length_squared() > 0.0:
+			loaded += 1
+	return loaded
 
 ## Statistics, achievements and boards, if this instance keeps any.
 func _build_player_stack() -> GSResult:
