@@ -36,7 +36,7 @@ func _hurt_from_map() -> void:
 		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
 			continue
 
-		for i in map.mechanics.hurts_at(state.position, player.controller.tunables, state.crouch_fraction):
+		for i in map.mechanics.hurts_at(state.position, player.controller.tunables, state.crouch_fraction, team_of(id)):
 			var key := Vector2i(id, i)
 			if _hurt_due.has(key):
 				continue

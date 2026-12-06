@@ -18,7 +18,10 @@ const MIN_CONTROL_POINTS := 2
 ## Mode id -> why the map cannot play it, for every mode [param doc] lists that its objectives do not support.
 ## Two causes, both from the converted data, never the map's id:
 ## - the objective sits [constant GATED_RISE_UNITS] above every spawn on a map whose way up was a `trigger_teleport`
-##   switched on by map logic the converter does not run (`not_run.switched_off`): cp-balloon-race's balloons;
+##   switched on by map logic the converter does not run (`not_run.switched_off`): cp-balloon-race's balloons. Its team
+##   teleports (`team` red or blue, aimed at a balloon) are enabled by logic_relay, math_counter and logic_case capture
+##   logic that neither the converter nor Fatal Contact runs, so honouring them would be a guess: the map stays refused.
+##   A teleport aimed at a spawn is not a way up: it is `not_run.spawn_staging` (wn71's respawn pads), never travel;
 ## - the objective sits inside a hurt volume that kills ([constant KILLING_DAMAGE]).
 static func unplayable(doc: Dictionary) -> Dictionary:
 	var out := {}
@@ -54,19 +57,31 @@ static func _blocked(doc: Dictionary, origin: Variant) -> String:
 	if switched_off_teleports(doc) > 0:
 		var rise := at.y - top_spawn_height(doc)
 		if rise > GATED_RISE_UNITS:
-			return "is %.0f m above every spawn, reached by a teleport the map's logic switches on" % (rise * 0.01905)
+			return "is %.0f m above every spawn, reached by a teleport that capture logic (relays, counters) switches on, which is not run" % (rise * 0.01905)
 	if _in_any(live_killing(doc), at):
 		return "is inside a hurt volume of %.0f+ damage" % KILLING_DAMAGE
 	return ""
 
 
-## The `trigger_teleport`s the converter left off because map logic switches them on.
+## The `trigger_teleport`s the converter left off because map logic switches them on, as travel routes: one aimed at a
+## spawn (a manifest from before the converter split those into `not_run.spawn_staging`) is staging, not a route.
 static func switched_off_teleports(doc: Dictionary) -> int:
 	var n := 0
 	for entry: Variant in (doc.get("not_run", {}) as Dictionary).get("switched_off", []):
-		if str((entry as Dictionary).get("class", "")) == "trigger_teleport":
+		var e: Dictionary = entry
+		if str(e.get("class", "")) == "trigger_teleport" and not str(e.get("target", "")).begins_with("spawn"):
 			n += 1
 	return n
+
+
+## The teleports the converter found aimed at spawns (`not_run.spawn_staging`): respawn pads, ignored as routes.
+static func spawn_staging(doc: Dictionary) -> int:
+	return ((doc.get("not_run", {}) as Dictionary).get("spawn_staging", []) as Array).size()
+
+
+## The team-filtered hurt volumes (`mechanics.hurt_team`): each hurts one side only, so none blocks an objective for both.
+static func team_hurts(doc: Dictionary) -> Array:
+	return (doc.get("mechanics", {}) as Dictionary).get("hurt_team", [])
 
 
 ## The height (manifest units) of the highest spawn, team or free-for-all.
@@ -121,7 +136,7 @@ static func live_killing(doc: Dictionary) -> Array[AABB]:
 
 
 ## The trigger audit of one map: `{hurts, damaging, spawn_rooms (damaging volumes holding a spawn, dropped at load),
-## live_killing, objectives_in_killing, switched_off_teleports, ladders, water}`.
+## live_killing, objectives_in_killing, switched_off_teleports, spawn_staging, team_hurts, ladders, water}`.
 static func trigger_audit(doc: Dictionary) -> Dictionary:
 	var spawns := spawn_points(doc)
 	var damaging := 0
@@ -145,6 +160,7 @@ static func trigger_audit(doc: Dictionary) -> Dictionary:
 	return {
 		"hurts": hurts(doc).size(), "damaging": damaging, "spawn_rooms": rooms, "live_killing": killing.size(),
 		"objectives_in_killing": objectives_in, "switched_off_teleports": switched_off_teleports(doc),
+		"spawn_staging": spawn_staging(doc), "team_hurts": team_hurts(doc).size(),
 		"ladders": (mechanics.get("ladders", []) as Array).size(), "water": (mechanics.get("water", []) as Array).size(),
 	}
 

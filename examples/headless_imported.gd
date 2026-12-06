@@ -231,6 +231,18 @@ func _test_spawns_not_hurt() -> void:
 	_check(spawn_held == 0 and dropped == 1 and probe_mech.hurt.size() == 1,
 		"no spawn stands in a damaging hurt volume (%d do); a held one drops, a far one stays" % spawn_held)
 
+	# A team-filtered volume (`hurt_team`) hurts its side alone, and survives standing over that side's spawn.
+	var teamed := FcMapMechanics.new()
+	teamed.read({"mechanics": {"hurt_team": [{"min": [-50, 0, -50], "max": [50, 200, 50], "damage": 100.0, "team": "red"}]}})
+	var at := Vector3(0, 0.1, 0)
+	var tun := FcPlayer.fc_tunables()
+	_check(teamed.hurt.size() == 1 and int(teamed.hurt[0]["team"]) == 1
+			and teamed.hurts_at(at, tun, 0.0, 1).size() == 1
+			and teamed.hurts_at(at, tun, 0.0, 2).is_empty() and teamed.hurts_at(at, tun, 0.0, 0).is_empty(),
+		"a red-only hurt volume hurts red and neither blue nor a sideless player")
+	_check(teamed.drop_hurts_holding([at] as Array[Vector3], tun) == 0 and teamed.hurt.size() == 1,
+		"a team-tagged hurt over a spawn stays, its filter is carried")
+
 
 func _test_mechanics() -> void:
 	_section("the map's own mechanics run: a booster, water, a ladder")

@@ -4,7 +4,9 @@ extends Node
 ## matrix (playable yes/no with the reason, `FcMapModeAudit.unplayable`) and the per-map trigger audit (hurt volumes,
 ## spawn rooms the game drops, killing volumes over objectives, switched-off teleports, ladders, water), printed. Then:
 ## the catalogue's `supports_mode` refuses exactly the refused modes, so the M menu and the vote never offer them;
-## cp-balloon-race's balloons (reached by logic-switched teleports) refuse Control Point; every offered CP map has
+## cp-balloon-race's balloons (reached by teleports that capture logic switches on, which is not run) refuse Control
+## Point, while teleports aimed at spawns (`not_run.spawn_staging`) are no route and team-filtered hurts
+## (`mechanics.hurt_team`) block no objective for both sides (`_synthetic`); every offered CP map has
 ## two reachable points and every offered CTF map two flag homes. Skips (exit 0, says so) without the link.
 ## Run: [code]./game.sh test headless_map_modes[/code]
 
@@ -53,6 +55,7 @@ func _run() -> void:
 		maps += 1
 		refused += _map(id, doc as Dictionary)
 
+	_synthetic()
 	_check(maps > 0, "at least one converted map present", "%d maps" % maps)
 	print("map_modes: %d maps, %d refused modes, %d checks, %d failed" % [maps, refused, _checks, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
@@ -86,12 +89,45 @@ func _map(id: String, doc: Dictionary) -> int:
 			_check(teams.size() >= 2, "%s ctf has two flag homes" % id)
 
 	var audit := FcMapModeAudit.trigger_audit(doc)
-	print("  %-28s %s | hurt %d (damaging %d, spawn rooms %d, live killing %d, objectives in killing %d) teleports off %d ladders %d water %d" % [
+	print("  %-28s %s | hurt %d (damaging %d, spawn rooms %d, live killing %d, objectives in killing %d) teleports off %d staging %d team hurts %d ladders %d water %d" % [
 		id, " ".join(row) if not row.is_empty() else "(no list)", audit.hurts, audit.damaging, audit.spawn_rooms,
-		audit.live_killing, audit.objectives_in_killing, audit.switched_off_teleports, audit.ladders, audit.water])
+		audit.live_killing, audit.objectives_in_killing, audit.switched_off_teleports, audit.spawn_staging, audit.team_hurts, audit.ladders, audit.water])
 	_check(int(audit.objectives_in_killing) == 0 or not unplayable.is_empty(), "%s no offered objective inside a killing volume" % id)
 
 	if id == "cp-balloon-race":
 		_check(unplayable.has("cp"), "cp-balloon-race refuses Control Point", str(unplayable.get("cp", "offered")))
-		_check(str(unplayable.get("cp", "")).contains("teleport"), "cp-balloon-race's reason names the switched-off teleports")
+		_check(str(unplayable.get("cp", "")).contains("teleport") and str(unplayable.get("cp", "")).contains("capture logic"),
+			"cp-balloon-race's reason names the capture-logic teleports")
 	return unplayable.size()
+
+
+## The audit's rules on small hand-made manifests, so they hold without the converted maps linked.
+func _synthetic() -> void:
+	var spawn := {"origin": [0, 0, 0]}
+	var high := {"name": "A", "origin": [0, 3000, 0]}
+	var low := {"name": "B", "origin": [100, 0, 0]}
+	var off := {"class": "trigger_teleport", "name": "t", "by": ["logic_relay"], "min": [0, 0, 0], "max": [1, 1, 1], "team": "red", "target": "balloon_tele01"}
+	var base := {"modes": ["cp"], "spawns": [spawn], "control_points": [high, low]}
+
+	var gated := base.duplicate(true)
+	gated["not_run"] = {"switched_off": [off]}
+	_check(FcMapModeAudit.unplayable(gated).has("cp"), "a high point behind a team teleport that logic switches on is refused")
+
+	# The same teleport aimed at a spawn is staging, however the manifest files it.
+	var staged := base.duplicate(true)
+	var pad := off.duplicate()
+	pad["target"] = "spawn_allies_shore_16"
+	staged["not_run"] = {"switched_off": [pad]}
+	_check(FcMapModeAudit.switched_off_teleports(staged) == 0 and FcMapModeAudit.unplayable(staged).is_empty(),
+		"a teleport aimed at a spawn is not a travel route")
+	var filed := base.duplicate(true)
+	filed["not_run"] = {"spawn_staging": [pad, pad], "switched_off": []}
+	_check(FcMapModeAudit.spawn_staging(filed) == 2 and FcMapModeAudit.unplayable(filed).is_empty(),
+		"not_run.spawn_staging is counted and is no route")
+
+	# A kill field for one side over a point leaves it to the other: it is not a killing volume.
+	var team := base.duplicate(true)
+	team["mechanics"] = {"hurt_team": [{"min": [-50, 2900, -50], "max": [50, 3100, 50], "damage": 9999999.0, "team": "red"}]}
+	var audit := FcMapModeAudit.trigger_audit(team)
+	_check(int(audit.team_hurts) == 1 and int(audit.live_killing) == 0 and not FcMapModeAudit.unplayable(team).has("cp"),
+		"a team-filtered kill field blocks no objective for both sides")

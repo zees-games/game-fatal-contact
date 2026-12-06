@@ -66,7 +66,7 @@ var water: Array[AABB] = []
 var ladders: Array[AABB] = []
 var pushes: Array[Dictionary] = []      # {box: AABB, push: Vector3 m/s, once: bool}
 var gravity: Array[Dictionary] = []     # {box: AABB, scale: float}
-var hurt: Array[Dictionary] = []        # {box: AABB, damage: float per second}
+var hurt: Array[Dictionary] = []        # {box: AABB, damage: float per second, team: int}: team 0 = hurts everybody, 1 red, 2 blue
 var conveyors: Array[Dictionary] = []   # {box: AABB, push: Vector3 m/s}
 var regen: Array[Dictionary] = []       # {box: AABB, team: int}: resupply lockers, team 0 = either side
 
@@ -92,7 +92,17 @@ func read(manifest: Dictionary) -> void:
 		gravity.append({"box": _box(d), "scale": float(d.get("scale", 1.0))})
 	for v: Variant in block.get("hurt", []):
 		var d: Dictionary = v
-		hurt.append({"box": _box(d), "damage": float(d.get("damage", 0.0))})
+		hurt.append({"box": _box(d), "damage": float(d.get("damage", 0.0)), "team": 0})
+	# A team-filtered `trigger_hurt` (`filter_activator_tfteam`): `team` names the side it hurts, and only that side feels it.
+	for v: Variant in block.get("hurt_team", []):
+		var d: Dictionary = v
+		var side := 0
+		match str(d.get("team", "")):
+			"red":
+				side = 1
+			"blue":
+				side = 2
+		hurt.append({"box": _box(d), "damage": float(d.get("damage", 0.0)), "team": side})
 	for v: Variant in block.get("conveyors", []):
 		var d: Dictionary = v
 		conveyors.append({"box": _box(d), "push": FcBspMap.to_metres(d.get("push"))})
@@ -174,28 +184,33 @@ func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float
 
 ## The indexes into [member hurt] of every volume the hull touches, so a caller can time
 ## each one on its own: the engine these maps come from times a hurt trigger per trigger,
-## and a player stepping from one into the next takes the second's pulse at once.
-func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float) -> PackedInt32Array:
+## and a player stepping from one into the next takes the second's pulse at once. A team-filtered
+## volume is skipped for the other side; [param team] 0 (no side) is hurt by the untagged ones only.
+func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, team: int = 0) -> PackedInt32Array:
 	var touched := PackedInt32Array()
 	if hurt.is_empty():
 		return touched
 
 	var hull := hull_at(feet, tunables, crouch_fraction)
 	for i in range(hurt.size()):
+		var side := int(hurt[i].get("team", 0))
+		if side != 0 and side != team:
+			continue
 		if (hurt[i]["box"] as AABB).intersects(hull):
 			touched.append(i)
 
 	return touched
 
 
-## Removes every damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room fields
-## (`filter_activator_tfteam`: they kill the ENEMY team only) whose filter the importer cannot carry, so with every side
-## spawning in them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took most of its kills.
+## Removes every untagged damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room
+## fields (`filter_activator_tfteam`: they kill the ENEMY team only) from a manifest older than the importer's `hurt_team`, so with
+## every side spawning in them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took
+## most of its kills. A team-tagged volume carries its filter and stays.
 func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 	var kept: Array[Dictionary] = []
 	for v: Dictionary in hurt:
 		var holds := false
-		if float(v["damage"]) > 0.0:
+		if float(v["damage"]) > 0.0 and int(v.get("team", 0)) == 0:
 			for p in points:
 				if (v["box"] as AABB).intersects(hull_at(p, tunables, 0.0)):
 					holds = true
