@@ -45,10 +45,10 @@
     }
   },
   "scenes": [
-    {"script": "tools/anim_review.gd"},
+    {"script": "tools/anim_review.gd", "logs": ".godot/anim_review/*.log", "prefix": "ANIMREVIEW", "item_key": "weapon", "clip_key": "anim", "forbid": {"status": "missing"}},
     {"script": "tools/real_match.gd", "list_args": ["--weapons", "all", "--actions", "fire,reload,draw,ads,sprint,jump,melee,crouch"]},
     {"script": "tools/render_carry.gd", "list_args": ["--weapon", "all"]},
-    {"script": "tools/visual_qa.gd"},
+    {"script": "tools/visual_qa.gd", "logs": "screenshots/visual_qa/capture.log", "prefix": "VISUALQA", "forbid": {"played": false}},
     {"script": "tools/real_match_avatars.gd"}
   ],
   "waive": [
