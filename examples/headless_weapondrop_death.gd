@@ -64,6 +64,21 @@ func _sunk(node: Node, mask: int) -> float:
 	return worst
 
 
+## Notes the fall entry [param e] leaves under each pose in [param gap] / [param gap_at]; returns the client body's own gap to what it rests on.
+func _note_gaps(e: int, drops: GSWeaponDrops, client: GSWeaponDrops, gap: Array, gap_at: Array, label: String) -> float:
+	var held := 0.0
+	for side in 2:
+		var layer: GSWeaponDrops = drops if side == 0 else client
+		var b: RigidBody3D = layer.get("_entries")[e]["body"]
+		var g: float = (layer.call("_sweep_down", b, b.global_transform, 3.0) as Vector3).length()
+		if side == 1:
+			held = g
+		if g > gap[side]:
+			gap[side] = g
+			gap_at[side] = "%s at %s" % [label, b.global_position]
+	return held
+
+
 func _run() -> void:
 	var game := FcGame.new()
 	game.name = "G"
@@ -116,16 +131,7 @@ func _run() -> void:
 			lost += 1
 			continue
 		# floatgun-ak-1: nothing to land on within GAP below either pose, or the gun hangs in the air.
-		var held := 0.0  ## the client body's own gap to what it rests on
-		for side in 2:
-			var layer: GSWeaponDrops = drops if side == 0 else client
-			var b: RigidBody3D = layer.get("_entries")[e]["body"]
-			var g: float = (layer.call("_sweep_down", b, b.global_transform, 3.0) as Vector3).length()
-			if side == 1:
-				held = g
-			if g > gap[side]:
-				gap[side] = g
-				gap_at[side] = "%s at %s" % [sent[e][0], b.global_position]
+		var held := _note_gaps(e, drops, client, gap, gap_at, str(sent[e][0]))
 		if not bool(drops.get("_entries")[e]["rest"]):
 			unrested += 1
 		var s := _sunk(cb, mask)
