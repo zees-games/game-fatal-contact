@@ -441,6 +441,7 @@ static func _imported_def_for(id: StringName, map: FcMap) -> GSMapDef:
 		"teams": _has_team_spawns(map),
 		"tagged": _has_tagged_sides(map),
 		"modes": Array(map.modes),
+		"unplayable": map.unplayable_modes,
 		"imported": true,
 		"manifest": map.manifest_path,
 		"movement": String(map.movement_profile),
@@ -484,6 +485,10 @@ static func supports_mode(def: GSMapDef, mode: FcMode) -> bool:
 
 	if not listed.is_empty():
 		if not listed.has(String(mode.id)):
+			return false
+
+		# Listed, but the converted map's objectives cannot be reached (FcMapModeAudit): never offered.
+		if (def.meta.get("unplayable", {}) as Dictionary).has(String(mode.id)):
 			return false
 
 		if mode.is_team_mode() and not bool(def.meta.get("teams", false)):

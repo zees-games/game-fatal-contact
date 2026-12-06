@@ -286,6 +286,7 @@ static func refresh_delivered_meta(def: GSMapDef) -> void:
 	def.meta["teams"] = _has_team_spawns(map)
 	def.meta["tagged"] = _has_tagged_sides(map)
 	def.meta["modes"] = Array(map.modes)
+	def.meta["unplayable"] = map.unplayable_modes
 	def.meta["movement"] = String(map.movement_profile)
 
 

@@ -170,6 +170,9 @@ var control_points: Array[Dictionary] = []
 ## The mode ids the map says it can host (an imported map's `modes`); empty leaves it to the spawns.
 var modes: PackedStringArray = PackedStringArray()
 
+## Listed mode id -> why the converted map cannot play it (`FcMapModeAudit.unplayable`); the catalogue refuses those modes.
+var unplayable_modes: Dictionary = {}
+
 ## The manifest's `kind` (`arena` for the maps this game plays).
 var source_kind: String = ""
 

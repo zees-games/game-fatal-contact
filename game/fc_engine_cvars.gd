@@ -223,11 +223,7 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWeaponDropWiring.idle_keys_skip = new_value.to_float() >= 0.5)
-	add_cvar("fc_use_retry_sec", str(FcWeaponDropWiring.use_retry_sec),
-		"Seconds after a use press that found no weapon to take (the drop still in its pickup delay, still rolling, or a late look) in which the server tries the same press again each tick, so one tap takes the weapon; 0 = a press is judged on its one tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(5.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWeaponDropWiring.use_retry_sec = new_value.to_float())
+	_add_use_key_cvars()
 	add_cvar("sv_trace_mirror", "1" if FcTraceMirror.enabled else "0",
 		"1: every player's native motor (server and predicting client) asks gs-sim's collision mirror of the map's static world (GSSimTraceMirror) for its casts, rests and overlaps instead of the physics space; 0: the space answers",
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(
@@ -241,6 +237,20 @@ func _add_hull_and_pvs_cvars() -> void:
 
 
 ## The players' batched motors, their edge table and the native player tick (split out of the hull cvars for length).
+## The use key over a dropped weapon: the press retry and the tap on the gun already carried.
+func _add_use_key_cvars() -> void:
+	add_cvar("fc_use_retry_sec", str(FcWeaponDropWiring.use_retry_sec),
+		"Seconds after a use press that found no weapon to take (the drop still in its pickup delay, still rolling, or a late look) in which the server tries the same press again each tick, so one tap takes the weapon; 0 = a press is judged on its one tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(5.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWeaponDropWiring.use_retry_sec = new_value.to_float())
+	add_cvar("fc_use_tap_full", "1" if FcWeaponDropWiring.tap_replaces_full else "0",
+		"1: a use tap on the gun already carried, when none of its rounds fit, takes that gun (the prompt reads Replace); 0: only a hold takes it",
+		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWeaponDropWiring.tap_replaces_full = new_value.to_float() >= 0.5)
+
+
 func _add_motor_tick_cvars() -> void:
 	add_cvar("fc_motor_batch", "1" if FcHullGrid.batch else "0",
 		"1: with fc_hull_native, gs-sim ticks the players' motors in runs of one call a game tick (same states); 0: one call per player",

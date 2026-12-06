@@ -48,6 +48,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.flag_homes = FcBspMap.flag_homes_of(manifest)
 	map.control_points = FcMapControlPoints.control_points_of(manifest)
 	map.modes = PackedStringArray(manifest.get("modes", []))
+	map.unplayable_modes = FcMapControlPoints.FcMapModeAudit.unplayable(manifest)
 
 	if light:
 		return map

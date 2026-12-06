@@ -21,6 +21,10 @@ static var idle_keys_skip := true
 ## now stays pending; the delay is 0.7 s by default, so this covers it with a margin for the link's round trip.
 static var use_retry_sec := 0.8
 
+## Cvar [code]fc_use_tap_full[/code]: 1 lets a tap on the gun already carried take that gun when none of its rounds fit
+## (gs-weapon's tap there moves rounds only, so it did nothing); 0 leaves it to the hold. See [method is_full_same_gun].
+static var tap_replaces_full := true
+
 ## The drop layer's generator seed (see [method build]).
 const DROP_SEED := 0x5eed_d7
 
@@ -221,7 +225,14 @@ static func input(game, id: int, player, pair: Array) -> void:
 	var edge: bool = use_now and not used
 	if edge and use_retry_sec > 0.0:
 		game.use_retry[id] = use_retry_sec
+	# A release ending a short press over a hold prompt is the key's tap: read what it is over before the key acts.
+	var tap_info := {}
+	if tap_replaces_full and used and not use_now and _use_key(game, id).hold.is_holding() and game.weapon_drops.count() > 0:
+		tap_info = game.weapon_drops.prompt_for(player.arsenal, player.muzzle_position(), aim, def, _team_or_none(game, id))
 	var busy: bool = _use_hold(game, id, player, def, use_now, aim)
+	if is_full_same_gun(tap_info) and game.weapon_takes.get(id, 0) == takes_before:
+		# The tap moved no rounds (none fit): it takes the gun itself, as a hold would, instead of doing nothing.
+		var _replaced: int = game.weapon_drops.use(player.arsenal, player.muzzle_position(), aim, id, def, true)
 	if game.use_retry.has(id):
 		_retry_press(game, id, player, def, aim, takes_before, edge)
 	if not busy and auto_pickup and game.weapon_drops.count() > 0:
@@ -275,7 +286,7 @@ static func update_panel(client, pressed: bool, delta: float) -> void:
 	# A replay (killcam) draws a past moment: the live "E to pickup" tag must not hang over its ground weapons.
 	var replaying: bool = client.is_inside_tree() and KillPovRules.is_replay_camera(client.get_viewport().get_camera_3d())
 	if not replaying and game.weapon_drops != null and player != null and player.is_alive() and player.arsenal != null and game.weapon_drops.count() > 0:
-		info = game.weapon_drops.prompt_for(player.arsenal, player.camera.global_position, -player.camera.global_basis.z, game.weapon_drop_class_of(player.player_id), game.team_of(player.player_id) if not game.teams().is_empty() else 0)
+		info = as_tapped(game.weapon_drops.prompt_for(player.arsenal, player.camera.global_position, -player.camera.global_basis.z, game.weapon_drop_class_of(player.player_id), _team_or_none(game, player.player_id)))
 	hold.hold_time = game.weapon_drops.rules.hold_time if game.weapon_drops != null else 0.6
 	var _event := hold.step(pressed, delta, not info.is_empty() and (info.get("mode", "") == "ammo" or bool(info.get("hold", false))))
 	var fill := hold.progress
@@ -344,14 +355,40 @@ static func _swallowed(game) -> Dictionary:
 ## The use key on a dropped weapon: the shared rules in [GSWeaponUseKey].
 ## [param aim] is this tick's look from the command: this runs before the player's own tick takes the command, so the player's aim is the last tick's, and a tap whose edge landed on a turn missed the weapon it was aimed at (no second edge comes).
 static func _use_hold(game, id: int, player, def: GSPlayerClassDef, pressed: bool, aim: Vector3) -> bool:
+	return _use_key(game, id).step(game.weapon_drops, player.arsenal, player.muzzle_position(), aim, id, pressed,
+		game.get_physics_process_delta_time(), def, _team_or_none(game, id))
+
+
+static func _use_key(game, id: int) -> GSWeaponUseKey:
 	var keys: Dictionary = game.get_meta(&"use_keys", {})
 	game.set_meta(&"use_keys", keys)
 	var key: GSWeaponUseKey = keys.get(id)
 	if key == null:
 		key = GSWeaponUseKey.new()
 		keys[id] = key
-	return key.step(game.weapon_drops, player.arsenal, player.muzzle_position(), aim, id, pressed,
-		game.get_physics_process_delta_time(), def, game.team_of(id) if not game.teams().is_empty() else 0)
+	return key
+
+
+static func _team_or_none(game, id: int) -> int:
+	return game.team_of(id) if not game.teams().is_empty() else 0
+
+
+## Whether [param info] (a [method GSWeaponDrops.prompt_for] answer) is the gun already carried with no room for any of its
+## rounds. gs-weapon's tap there only moves rounds, so it did nothing and only a 0.6 s hold took the gun: in a mode where
+## everybody carries the same gun (FFA, dm_box) every body's drop was this case, and pickup read as broken there.
+static func is_full_same_gun(info: Dictionary) -> bool:
+	return tap_replaces_full and not info.is_empty() and bool(info.get("can_take", true)) \
+		and info.get("mode", "") == "ammo" and not bool(info.get("ammo_ok", true))
+
+
+## The prompt as this game's use key acts on it: [method is_full_same_gun] is a plain replace on a tap, no hold.
+static func as_tapped(info: Dictionary) -> Dictionary:
+	if not is_full_same_gun(info):
+		return info
+	var out := info.duplicate()
+	out["mode"] = "swap"
+	out["hold"] = false
+	return out
 
 
 static func class_def_of(game, id: int) -> GSPlayerClassDef:
