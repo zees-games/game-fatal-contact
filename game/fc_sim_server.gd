@@ -36,6 +36,10 @@ var _game: FcGame = null
 var _module: FcModule = null
 ## When the in-game behind line was last said (msec), or -1 while the server keeps its rate.
 var _behind_said_ms := -1
+## Consecutive report windows that ran behind real time (not counting boot or map-change windows).
+var _behind_streak := 0
+## True when the map changed inside the current report window: a map build is a one-off stall, not a slow server.
+var _map_changed := false
 ## The longest gap between two frames in this report window (usec): a stall outside the tick shows here and not in SIM_HOST_TICK.
 var _frame_at_usec := 0
 var _frame_gap_max_usec := 0
@@ -333,11 +337,15 @@ func _report(net: GSNetManager) -> void:
 	var last: Dictionary = net.perf_counters()
 	if _module != null:
 		_module.keep_tick_costs = true
+	if _game != null:
+		var _mc := _game.map_changed.connect(func(_map: Variant) -> void: _map_changed = true)
 	var t0 := Time.get_ticks_usec()
 	while is_inside_tree():
 		var warm_from := FcWeaponDropWiring.server_warming(_game)
+		_map_changed = false
 		await get_tree().create_timer(REPORT_SEC).timeout
-		var boot := booting(warm_from, FcWeaponDropWiring.server_warming(_game))
+		# A window that held a map change is the build's stall (seen as "77% speed" right after Tunisia loaded): said in the log, not to the player.
+		var boot := booting(warm_from, FcWeaponDropWiring.server_warming(_game)) or _map_changed
 		var now: Dictionary = net.perf_counters()
 		var secs := (Time.get_ticks_usec() - t0) / 1.0e6
 		var ticks := maxi(1, int(now[&"server_ticks"]) - int(last[&"server_ticks"]))
@@ -359,6 +367,8 @@ func _report(net: GSNetManager) -> void:
 			GSLog.warn(CHANNEL, behind)
 		if not boot:
 			_tell_player(held, Engine.physics_ticks_per_second)
+		else:
+			_behind_streak = 0
 		if _quiet:
 			if _module != null:
 				_module.tick_costs.clear()
@@ -410,6 +420,8 @@ static func tick_line(costs: PackedInt32Array, rate: int) -> String:
 
 ## Under this share of its rate a report window says the game ran slower than the clock.
 const BEHIND_SHARE := 0.95
+## Behind windows in a row before the player is told: one slow 5 s window (a hitch, a download, a window drag) is not "the server cannot keep up".
+const BEHIND_WINDOWS := 2
 
 
 ## The loud line for a window that held [param held] ticks a second of [param rate], or "" while it kept real time.
@@ -430,7 +442,7 @@ static func booting(warming_at_start: bool, warming_at_end: bool) -> bool:
 	return warming_at_start or warming_at_end
 
 
-## Says in the game, as a server line, that it runs slower than the clock: once as it falls behind, then every
+## Says in the game, as a server line, that it runs slower than the clock: once it ran behind for [constant BEHIND_WINDOWS] windows in a row, then every
 ## [member FcConfig.behind_notice_sec] while it stays behind, and again after it caught up and fell behind again.
 func _tell_player(held: float, rate: int) -> void:
 	var now := Time.get_ticks_msec()
@@ -438,6 +450,10 @@ func _tell_player(held: float, rate: int) -> void:
 	var text := behind_notice(held, rate)
 	if text == "":
 		_behind_said_ms = -1
+		_behind_streak = 0
+		return
+	_behind_streak += 1
+	if _behind_streak < BEHIND_WINDOWS:
 		return
 	if not notice_due(now, _behind_said_ms, every):
 		return
