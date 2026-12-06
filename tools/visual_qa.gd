@@ -32,6 +32,10 @@ var _fig: GSHumanoidFigure = null
 ## Frames a moving clip is driven before frame 0, at negative times along the same path: a figure that animates from its body's motion
 ## (`auto_animate`) stands in its idle for its first few frames, and foot_slide would judge that start-up as a foot dragging.
 const LEAD_IN_FRAMES := 30
+## Frames a freshly spawned monster that stands still (idle, attack, hit, death) runs before frame 0: its figure eases out of the build pose
+## into the idle over about this long, and recording that settling shows run pops and leg snaps no player ever sees. A bound, not a target:
+## the settle is done well inside it (the first swing is not driven until frame 0), and a longer warm-up only waits.
+const SETTLE_FRAMES := 45
 
 var _npc: Node3D = null
 var _kind := ""
@@ -152,7 +156,7 @@ func _stage(item: String, clip: String) -> GSResult:
 func _warmup_frames(item: String, clip: String) -> int:
 	if _is_figure_item(item):
 		return LEAD_IN_FRAMES + 2
-	return LEAD_IN_FRAMES + 2 if float(PACE[clip]) > 0.0 else 2
+	return LEAD_IN_FRAMES + 2 if float(PACE[clip]) > 0.0 else SETTLE_FRAMES
 
 
 ## One lead-in frame: the body already moving when the recording starts.
