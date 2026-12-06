@@ -329,12 +329,27 @@ func prepare_killer_arms(killer_id: int) -> void:
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view
 ## model holding each of [param weapons] (at most [constant RIGS]), the arms, the flash pool, the crosshair
 ## and the ammo line. Returns the materials and meshes made, for the cover to draw once (their shaders).
+## In one frame; a cover that spreads it calls [method warm_rigs] a slice a frame, then [method warm_collect].
 func warm(weapons: Array) -> Array:
 	if not is_inside_tree() or hands != null:
 		return []
-	_prepare_spare()
+	var _done := warm_rigs(weapons, 0, -1)
+	return warm_collect()
+
+
+## [method warm]'s builds from index [param from] of [param weapons] until [param until_msec] (-1: all of them), at least
+## one a call: the starting and scoped guns built in one frame were 1416 ms on staging02. Returns the next index;
+## [code]weapons.size()[/code] when done or past the cap.
+func warm_rigs(weapons: Array, from: int, until_msec: int) -> int:
+	if not is_inside_tree() or hands != null:
+		return weapons.size()
+	if from == 0:
+		_prepare_spare()
 	var table := AwWeaponArtTable.table()
-	for id: Variant in weapons:
+	var next := from
+	while next < weapons.size():
+		var id: Variant = weapons[next]
+		next += 1
 		var art: Variant = table.get(id)
 		if not (art is AwWeaponVisual) or _holds(id):
 			continue
@@ -345,7 +360,7 @@ func warm(weapons: Array) -> Array:
 				break
 		if rig == null:
 			if _rigs.size() >= rig_cap():
-				break
+				return weapons.size()
 			rig = _new_hands()
 			add_child(rig)
 			_park_rig(rig)
@@ -353,7 +368,16 @@ func warm(weapons: Array) -> Array:
 			rig.feel_rules = feel_rules
 		rig.ads_rules = ads_rules
 		var _drawn := rig.equip(art as AwWeaponVisual)
+		if until_msec >= 0 and Time.get_ticks_msec() >= until_msec:
+			break
+	return next
+
+
+## The materials and meshes of the parked view models, arms and flash pool [method warm_rigs] built, for the cover to draw once.
+func warm_collect() -> Array:
 	var out: Array = []
+	if not is_inside_tree() or hands != null:
+		return out
 	for rig in _rigs:
 		if _live(rig):
 			GSRenderWarmup.collect(rig, out)

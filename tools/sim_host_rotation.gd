@@ -5,11 +5,17 @@ extends Node
 ## change fails, the link drops or the server process dies; on any of those it prints the host's state and its log's tail.
 ## [codeblock] godot --headless --path . res://tools/sim_host_rotation.tscn -- [--maps hill-classic,cp-orange-final] [--bots 4] [/codeblock]
 ## Content comes from the game's standalone origin and key (gs-game's content.json), as a delivered game's does.
+## [code]--cold_fetch 1[/code] gives this run an empty pack cache of its own (removed at the end), so every change downloads its
+## map as a first-time player's does; [code]--pack_cache <dir>[/code] names the cache instead and keeps it. Both are gs-cloud's
+## [code]GS_CLOUD_CACHE_DIR[/code], set before either process starts its content client: the sim server inherits it.
+## A cold run also hides the local map roots (`FcImportedMaps.LOCAL_ENV`), or a machine with the maps/imported link would
+## build every map from the link and fetch nothing.
 
 const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcMaps := preload("../game/fc_maps.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
+const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 const DEFAULT_MAPS := "cp-orange-horizon,harrington,cp-orange-final,hill-classic"
 const STEP_LIMIT_SEC := 240.0
@@ -23,13 +29,35 @@ var _worst_frame_usec := 0
 var _last_usec := 0
 var _deadline_msec := 0
 var _answer: GSResult = null
+## The per-run cache of [code]--cold_fetch[/code], removed by [method _end]; empty when the run uses a named or shared one.
+var _cold_dir := ""
 
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.WARN)
 	var _scratch := FcPresentation.use_scratch_settings("sim_host_rotation")
+	_use_pack_cache()
 	_deadline_msec = Time.get_ticks_msec() + int(float(_arg("--budget", str(BUDGET_SEC))) * 1000.0)
 	_run.call_deferred()
+
+
+## Points both processes' content cache at [code]--pack_cache[/code], or at a fresh per-run directory under
+## [code]--cold_fetch 1[/code]; leaves the shared cache alone otherwise.
+func _use_pack_cache() -> void:
+	var dir := _arg("--pack_cache", "")
+	if dir == "" and _arg("--cold_fetch", "0") == "1":
+		dir = ProjectSettings.globalize_path("user://sim_host_rotation_cold/%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+		_cold_dir = dir
+		OS.set_environment(FcImportedMaps.LOCAL_ENV, "0")
+		FcImportedMaps.rescan()
+	if dir == "":
+		return
+	var _made := DirAccess.make_dir_recursive_absolute(dir)
+	OS.set_environment("GS_CLOUD_CACHE_DIR", dir)
+	# The client installs its content client only with a display (a player's), so this headless one could not
+	# fetch the announced map, failed the sync and fell back to dm_box. Install it here, as a player's would be.
+	var _cloud := GSGameStandaloneContent.install(self)
+	print("sim_host_rotation: pack cache %s%s" % [dir, " (cold, removed at the end)" if _cold_dir != "" else ""])
 
 
 func _process(_delta: float) -> void:
@@ -165,5 +193,7 @@ func _end() -> void:
 	FcSimHost.ask_map = ""
 	if _client != null:
 		_client.queue_free()
+	if _cold_dir != "":
+		var _gone := GSPaths.remove_tree(_cold_dir)
 	print("sim_host_rotation: %s" % ("ok" if _failed == 0 else "%d failure(s)" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)

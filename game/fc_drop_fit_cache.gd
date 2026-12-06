@@ -12,6 +12,14 @@ const FORMAT := 2
 static var _book: Dictionary = {}
 static var _loaded := false
 static var _dirty := false
+## StringName -> [fit, unhashed signature]: what this process already recalled or measured. A host's map change
+## rebuilds the drop layer; once a map's pack is mounted, FileAccess reports the unpacked model files as size -1, age 0,
+## so every signature changed and the change measured all 27 models inside one tick (a 10.8 s host frame on PH,
+## `tools/sim_host_rotation --cold_fetch 1`; 548 ms with this).
+static var _this_process: Dictionary = {}
+## StringName -> the unhashed text of the last [method signature], to name what changed.
+static var _raw: Dictionary = {}
+static var _warned := false
 
 
 ## What the box of [param id] was measured from: the art's saved fields and the model file's size and age (its import marker's, when the pack ships no source). "" when nothing says so.
@@ -26,7 +34,10 @@ static func signature(id: StringName) -> String:
 	var path: String = AwModelCache.resolve((art as AwWeaponVisual).model_path)
 	for file: String in [path, path + ".import"]:
 		if FileAccess.file_exists(file):
-			return (text + "%s|%d|%d" % [file, FileAccess.get_size(file), FileAccess.get_modified_time(file)]).md5_text()
+			text += "%s|%d|%d" % [file, FileAccess.get_size(file), FileAccess.get_modified_time(file)]
+			_raw[id] = text
+			return text.md5_text()
+	_raw[id] = text + "<no model file " + path + ">"
 	return ""
 
 
@@ -35,7 +46,16 @@ static func recall(id: StringName, sig: String) -> Array:
 	_load()
 	var entry: Variant = _book.get(id)
 	if sig != "" and entry is Dictionary and entry["sig"] == sig:
+		_this_process[id] = [entry["fit"], _raw.get(id, "")]
 		return entry["fit"]
+	# A weapon's model does not change under a running process; its signature can (a mounted pack), and a miss
+	# here costs a model load inside the map change's tick. Use the box this process already has.
+	var had: Variant = _this_process.get(id)
+	if had is Array:
+		if not _warned:
+			_warned = true
+			GSLog.warn("fc.drops", "a drop box signature changed in this process; kept the box it had", {"weapon": id, "was": had[1], "now": _raw.get(id, "")})
+		return had[0]
 	return []
 
 
@@ -44,6 +64,7 @@ static func keep(id: StringName, sig: String, fit: Array) -> void:
 	if sig == "" or fit.size() < 2:
 		return
 	_book[id] = {"sig": sig, "fit": fit}
+	_this_process[id] = [fit, _raw.get(id, "")]
 	_dirty = true
 
 

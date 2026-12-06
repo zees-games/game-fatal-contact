@@ -172,11 +172,12 @@ func _prewarm_phase2(tick_start: int) -> void:
 		_warm.look_next = FcWeaponDropWiring.warm_looks(ids, int(_warm.get("look_next", 0)), drops_until, looks)
 		gate.warm_up(looks)
 	elif _warm.drop_next >= ids.size() and int(_warm.get("screens", 0)) < KILL_SCREENS.size():
-		# The killer's screen: view models holding the starting weapons, arms, flash pool, crosshair. One screen a frame.
+		# The killer's screen: view models holding the starting weapons, arms, flash pool, crosshair. A slice a frame:
+		# the whole of screen 0 in one frame was 1416 ms on staging02.
 		var screen_began := Time.get_ticks_usec()
-		_warm_kill_screen(int(_warm.get("screens", 0)))
+		if _warm_kill_screen(int(_warm.get("screens", 0)), drops_until):
+			_warm.screens = int(_warm.get("screens", 0)) + 1
 		_step_mark("kill screen %d" % int(_warm.get("screens", 0)), screen_began)
-		_warm.screens = int(_warm.get("screens", 0)) + 1
 	elif _warm.drop_next >= ids.size() and _warm_kill_meshes(drops_until):
 		pass
 	elif _warm.drop_next >= ids.size() and not _stock_model_spares(slice):
@@ -624,28 +625,42 @@ func _step_mark(what: String, began_usec: int) -> void:
 ## The two screens that draw a killer's view: the kill view's and the final killcam's.
 const KILL_SCREENS: Array[String] = ["KillViewScreen", "KillcamScreen"]
 
-## Builds kill screen [param index]'s parked nodes and hands their meshes and materials to the cover.
-func _warm_kill_screen(index: int) -> void:
+## Builds kill screen [param index]'s parked nodes until [param until_msec], at least one view model a call, and hands
+## their meshes and materials to the cover once all are built: true then.
+func _warm_kill_screen(index: int, until_msec: int) -> bool:
 	var screen := get_node_or_null(KILL_SCREENS[index])
-	if screen != null and screen.has_method(&"warm"):
-		# Every starting weapon for the kill view (most kills); the final killcam plays once a match, the primary does.
-		var weapons: Array = FcContent.default_loadout()
-		if index > 0:
-			weapons = [FcContent.Roles.resolve(&"primary")]
-		elif preload("fc_hitch_cvars.gd").killview_cache:
-			# cl_killview_cache: the starting guns, then (cl_scope_prewarm) the scoped ones, so their lens, housing and glass are
-			# among the parked (a first scoped kill view built them inside the frame: 103 ms in the owner's profile). The other
-			# guns are parked as players carry them (KillPovView.warm_held), not all at load (+247 MB, 1.2 s on dm_pit).
-			if preload("fc_hitch_cvars.gd").scope_prewarm:
-				weapons = weapons.duplicate()
-				var table := AwWeaponArtTable.table()
-				for id: Variant in table.keys():
-					var art: Variant = table[id]
-					if art is AwWeaponVisual and (art as AwWeaponVisual).aim_scoped and not weapons.has(id):
-						weapons.append(id)
-		gate.warm_up(screen.call(&"warm", weapons))
+	if screen != null and screen.has_method(&"warm_rigs"):
+		var weapons: Array = _warm.get("screen_ids", [])
+		if int(_warm.get("screen_next", 0)) == 0:
+			weapons = _kill_screen_weapons(index)
+			_warm.screen_ids = weapons
+		_warm.screen_next = int(screen.call(&"warm_rigs", weapons, int(_warm.get("screen_next", 0)), until_msec))
+		if int(_warm.screen_next) < weapons.size():
+			return false
+		_warm.screen_next = 0
+		gate.warm_up(screen.call(&"warm_collect"))
 	if index == 0 and killcam_shots != null:
 		gate.warm_up(killcam_shots.warm())
+	return true
+
+## The weapons kill screen [param index] parks a view model for.
+func _kill_screen_weapons(index: int) -> Array:
+	# Every starting weapon for the kill view (most kills); the final killcam plays once a match, the primary does.
+	var weapons: Array = FcContent.default_loadout()
+	if index > 0:
+		weapons = [FcContent.Roles.resolve(&"primary")]
+	elif preload("fc_hitch_cvars.gd").killview_cache:
+		# cl_killview_cache: the starting guns, then (cl_scope_prewarm) the scoped ones, so their lens, housing and glass are
+		# among the parked (a first scoped kill view built them inside the frame: 103 ms in the owner's profile). The other
+		# guns are parked as players carry them (KillPovView.warm_held), not all at load (+247 MB, 1.2 s on dm_pit).
+		if preload("fc_hitch_cvars.gd").scope_prewarm:
+			weapons = weapons.duplicate()
+			var table := AwWeaponArtTable.table()
+			for id: Variant in table.keys():
+				var art: Variant = table[id]
+				if art is AwWeaponVisual and (art as AwWeaponVisual).aim_scoped and not weapons.has(id):
+					weapons.append(id)
+	return weapons
 
 ## Holds every weapon once on the kill view's own kind of view model, a slice a frame: true while there is more.
 func _warm_kill_meshes(until_msec: int) -> bool:

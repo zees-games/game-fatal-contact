@@ -66,8 +66,16 @@ static var _mounted: Dictionary = {}
 const DM_ROOT := "res://maps/imported_dm"
 
 
-## Where manifests are looked for, in order.
+## Set to [code]0[/code], no local root is scanned, so only mounted (delivered) maps are found: a
+## machine with the map links plays as a first-time player's does (`tools/sim_host_rotation --cold_fetch 1`).
+## An environment variable so the sim host the client starts inherits it.
+const LOCAL_ENV := "FC_IMPORTED_LOCAL"
+
+
+## Where manifests are looked for, in order; none when [constant LOCAL_ENV] is [code]0[/code].
 static func roots() -> PackedStringArray:
+	if OS.get_environment(LOCAL_ENV) == "0":
+		return PackedStringArray()
 	return PackedStringArray([FcPaths.rebase("res://maps/imported"), FcPaths.rebase(DM_ROOT), "user://maps"])
 
 
