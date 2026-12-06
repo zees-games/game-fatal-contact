@@ -78,6 +78,7 @@ static var hold_depth_comp := 0.0
 static var max_lean_override := -1.0
 ## The arms' depth drawn at the gun's ([method drawn_depth]); off draws them in front of the whole gun, as before.
 static var draw_at_gun_depth := true
+const SLEEVE_DRAB := Color("5c6445")
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
 static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
@@ -373,6 +374,8 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	# Every look but a bare-forearm body wears sleeves: an FFA player's own look in short sleeves drew a flat, untextured
 	# skin tube from the cuff to the elbow (FC judge, rifle/pistol/sniper forearm defects).
 	rig.long_sleeves = not bare
+	# The addon's default sleeve (2b2f2a) read as a black pipe under the real-match light (FC judge, marksman/sniper arms): a mid olive drab.
+	rig.sleeve_colour = SLEEVE_DRAB
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
 	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, Color(0, 0, 0, 0))
 
