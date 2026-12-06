@@ -128,7 +128,16 @@ func _start_lead_in(clip: String) -> void:
 		root.get_tree().process_frame.connect(_lead_in)
 
 
+## The capture's cameras count as cameras for the figures' level of detail (GSHumanoidFrames.watchers): a figure only the behind or
+## opponent view sees would be stepped as off-screen, skipping frames and catching them up at a multiplied turn cap (a 39.6 deg snap).
+func _watch_cameras() -> void:
+	for camera in [first_person, views.behind_camera, views.opponent_camera]:
+		if camera != null and not GSHumanoidFrames.watchers.has(camera):
+			GSHumanoidFrames.watchers.append(camera)
+
+
 func _stage(item: String, clip: String) -> GSResult:
+	_watch_cameras()
 	_played = 0
 	_frames_seen = 0
 	if _is_figure_item(item):
@@ -176,18 +185,26 @@ func _seconds(_item: String, _clip: String) -> float:
 	return 3.0
 
 
+## Where the avatar stands on its circle at [param t] seconds (the centre of the circle's start for a clip that stands still).
+func _avatar_at(speed: float, t: float) -> Vector3:
+	var angle := speed * t / CIRCLE_RADIUS
+	return Vector3(sin(angle), 0.0, -cos(angle)) * CIRCLE_RADIUS
+
+
 func _drive_avatar(clip: String, t: float) -> void:
 	var def: Array = AVATAR_CLIPS[clip]
 	var speed: float = def[0]
 	var angle := speed * t / CIRCLE_RADIUS
-	var from := _fig.position
 	if speed > 0.0:
-		_fig.position = Vector3(sin(angle), 0.0, -cos(angle)) * CIRCLE_RADIUS
+		_fig.position = _avatar_at(speed, t)
 		_fig.rotation.y = -angle
+	# The velocity is the path's own, one frame back to now: the capture drives frame 0 twice at t=0, so the position difference
+	# would be 0 there and the clip would start at rate 0.00 (a leg snap into frame 1 no player sees).
+	var velocity := (_avatar_at(speed, t) - _avatar_at(speed, t - 1.0 / float(fps))) * float(fps) if speed > 0.0 else Vector3.ZERO
 	var motion: Dictionary = (def[1] as Dictionary).duplicate()
 	motion["alive"] = true
 	motion["speed"] = speed
-	motion["velocity"] = (_fig.position - from) * float(fps)
+	motion["velocity"] = velocity
 	if clip == "jump":
 		var phase := fposmod(t, JUMP_PERIOD)
 		var air := phase < JUMP_AIR
@@ -222,10 +239,11 @@ func _drive(item: String, clip: String, t: float, _frame: int) -> void:
 	_count_played(person, clip)
 
 
-## A monster standing still: idle, or the figure's own attack (a swing every [constant REPEAT]), hit (a flinch) or death.
+## A monster standing still: idle, or the figure's own attack (a swing after each one ends, [constant REPEAT] apart at the soonest), hit (a flinch) or death.
 func _drive_pose(person: GSHumanoidFigure, clip: String, t: float) -> void:
 	if person != null and t >= 0.0:
-		var due := fposmod(t, REPEAT) < 1.0 / float(fps)
+		# A swing or flinch starts again once the last one has ended (REPEAT apart at the soonest), never cut off halfway.
+		var due := fposmod(t, REPEAT) < 1.0 / float(fps) and str(person.describe().get("overlay", "")) == ""
 		match clip:
 			"attack":
 				if due:
