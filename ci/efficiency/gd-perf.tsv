@@ -219,8 +219,6 @@ game/fc_game_setup.gd::_respawn_for_new_map::string_build	1
 game/fc_game_setup.gd::_teardown_world::dynamic_call	1
 game/fc_game_setup.gd::apply_jail_state::untyped_array	1
 game/fc_game_setup.gd::build_map_io_async::untyped_var	1
-game/fc_game_setup.gd::_rejoin_roster::alloc	1
-game/fc_game_setup.gd::_rejoin_roster::string_build	1
 game/fc_game_setup.gd::change_map::alloc	3
 game/fc_game_setup.gd::follow_server_cvars::dynamic_call	1
 game/fc_game_setup.gd::map_movement::alloc	2
