@@ -29,6 +29,13 @@ var killer_look_fn: Callable = Callable()
 var _boxes: Dictionary = {}
 ## Whose look [member arms] was built with; it parks under that key, so a kill by the same person reuses the rig.
 var _arms_key := ""
+## The shown arms' fit to the gun, as the live view keeps it ([method FcViewArms.follow_model]): the gun's drawn depth
+## and pose from the last hands_reached, and the rig's own lean.
+var _depth := 1.0
+var _pose: StringName = &""
+var _own_lean := 0.4
+var _has_min_depth := false
+var _has_draw_depth := false
 var crosshair: GSCrosshair = null
 var label: Label = null
 
@@ -489,6 +496,8 @@ func _swap_rig(id: StringName) -> bool:
 		hands.get_parent().remove_child(hands)
 	cam.add_child(hands)
 	_grip = null
+	_depth = 1.0
+	_pose = &""
 	if arms != null and hands.has_signal(&"hands_reached"):
 		FcViewArms.size_model(arms, hands)
 		hands.hands_reached.connect(_on_hands)
@@ -545,6 +554,14 @@ func _mount_arms(cam: Camera3D) -> void:
 	if arms.get_parent() != null:
 		arms.get_parent().remove_child(arms)
 	cam.add_child(arms)
+	# A parked rig comes back with the last kill's fitted lean; its own is kept on it from the first mount.
+	if not arms.has_meta(&"fc_own_lean"):
+		arms.set_meta(&"fc_own_lean", arms.max_lean)
+	_own_lean = float(arms.get_meta(&"fc_own_lean"))
+	_has_min_depth = &"hand_min_depth" in arms
+	_has_draw_depth = &"draw_depth" in arms
+	_depth = 1.0
+	_pose = &""
 	FcViewArms.size_model(arms, hands)
 	if not hands.hands_reached.is_connected(_on_hands):
 		hands.hands_reached.connect(_on_hands)
@@ -582,6 +599,8 @@ func warm_killers() -> bool:
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
 	if arms == null:
 		return
+	_depth = FcViewArms.drawn_depth(anchor)
+	_pose = pose
 	var one: bool = pose in FcViewArms.ONE_HAND
 	if _grip == null or _grip.anchor != anchor or _grip.is_two_hand() == one:
 		_grip = GSViewGrip.one_hand(anchor, grip) if one else GSViewGrip.two_hand(anchor, grip, fore)
@@ -612,6 +631,8 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		_fired(id, outcome, cam)
 	hands.advance(get_process_delta_time())
 	if arms != null:
+		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
+		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
 		arms.tick(aux[11], get_process_delta_time())
 
 

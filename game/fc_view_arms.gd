@@ -363,23 +363,8 @@ func _process(delta: float) -> void:
 		place = kick * place
 		place.basis = place.basis.orthonormalized()
 	global_transform = place
-	if model != null:
-		model.hands_depth_comp = hold_depth_comp
-		size_model(arms, model, model.aim_fraction(), _pose)
-		if _has_min_depth:
-			arms.hand_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(model.aim_fraction(), 0.0, 1.0))
-	if _has_draw_depth:
-		arms.draw_depth = _depth if draw_at_gun_depth else 1.0
+	follow_model(arms, model, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
-	if model != null:
-		# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
-		var own := model.art_hand_scale()
-		arms.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
-		var fore := model.art_forearm_scale()
-		arms.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
-		model.scope_arms_hide_override = scope_arms_hide_override
-		var lean := model.art_max_lean()
-		arms.max_lean = max_lean_override if max_lean_override >= 0.0 else (lean if lean >= 0.0 else _own_lean)
 	if _look_override:
 		var over := arm_set_look(rules, _arm_set)
 		var team := team_look(body, _team_set) if over == null else null
@@ -405,6 +390,33 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	arms.tick(Vector2(v.x, v.z).length(), delta)
+
+
+## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the
+## hands frame's size and aim, the arms' drawn depth at the gun's ([param depth], [method drawn_depth]), the art's hand
+## and forearm sizes and lean ([param own_lean] when the art has none). The kill view set none of it, so the killer's
+## arms drew at a third of the gun's depth with the rig's default hand size: giant hands over a weapon that seemed to
+## float beyond them (owner footage f300, 2026-12-05). [param has_min_depth] and [param has_draw_depth] are asked once.
+static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float, pose: StringName, own_lean: float,
+		has_min_depth: bool, has_draw_depth: bool) -> void:
+	if model != null:
+		model.hands_depth_comp = hold_depth_comp
+		var aim := model.aim_fraction()
+		size_model(rig, model, aim, pose)
+		if has_min_depth:
+			rig.hand_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0))
+	if has_draw_depth:
+		rig.draw_depth = depth if draw_at_gun_depth else 1.0
+	if model == null:
+		return
+	# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
+	var own := model.art_hand_scale()
+	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
+	var fore := model.art_forearm_scale()
+	rig.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
+	model.scope_arms_hide_override = scope_arms_hide_override
+	var lean := model.art_max_lean()
+	rig.max_lean = max_lean_override if max_lean_override >= 0.0 else (lean if lean >= 0.0 else own_lean)
 
 
 ## Whether [param model] has hands_kick (fc-weapons API 50; the floor is lower), asked once per view model.
