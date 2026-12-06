@@ -372,7 +372,12 @@ func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, r
 	_check(away.is_empty() and not view.visible, "and out of reach it hides")
 	view.queue_free()
 
-	# Holding E on a dropped weapon draws one progress ring (the crosshair's), not two.
+	# Holding E on a dropped weapon draws one progress ring (the crosshair's), not two. The drop is the gun carried, so it asks
+	# for a hold only while the pool has room for its rounds: with the pool full a tap takes the gun (fc_use_tap_full, no ring).
+	var ring_def: Object = player.arsenal.catalogue.get_def(StringName(str((snap["state"] as Dictionary).get("id", ""))))
+	var ring_ammo: Object = player.arsenal.call(&"ammo")
+	var ring_pool: StringName = ring_def.get(&"ammo_type")
+	ring_ammo.call(&"set_count", ring_pool, maxi(0, int(ring_ammo.call(&"count", ring_pool)) - 1))
 	var stub := _StubClient.new()
 	stub.game = game
 	stub.player = player

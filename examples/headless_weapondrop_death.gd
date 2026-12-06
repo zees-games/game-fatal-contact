@@ -116,17 +116,21 @@ func _run() -> void:
 			lost += 1
 			continue
 		# floatgun-ak-1: nothing to land on within GAP below either pose, or the gun hangs in the air.
+		var held := 0.0  ## the client body's own gap to what it rests on
 		for side in 2:
 			var layer: GSWeaponDrops = drops if side == 0 else client
 			var b: RigidBody3D = layer.get("_entries")[e]["body"]
 			var g: float = (layer.call("_sweep_down", b, b.global_transform, 3.0) as Vector3).length()
+			if side == 1:
+				held = g
 			if g > gap[side]:
 				gap[side] = g
 				gap_at[side] = "%s at %s" % [sent[e][0], b.global_position]
 		if not bool(drops.get("_entries")[e]["rest"]):
 			unrested += 1
 		var s := _sunk(cb, mask)
-		if -s > FLOAT_MAX:
+		# A gun whose body rests on a ledge edge can hang its drawn model past it, with nothing under any sampled point (grenade_launcher at (-6, 4) on dm_atrium, its model 0.17 m off the body): floating is a mesh with no surface under it and a body with none either.
+		if -s > FLOAT_MAX and held > GAP:
 			floating.append("%s at %s y %.2f" % [sent[e][0], sent[e][1], cb.global_position.y])
 		if s > deepest:
 			deepest = s
