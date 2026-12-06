@@ -4,6 +4,7 @@ extends SceneTree
 ## carry was doing. Written to screenshots/carry/<bot>_{side,front,quarter}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
 ## `--list` prints the scene matrix plan instead (one tp_carry row per weapon) and quits; `--weapon all` is every catalogue weapon.
 ## `--dist 1.4` brings the follow cameras closer (default 2.4), `--crouch 1` holds each bot crouched, `--crest ring` puts that crest on it. `--sprint 1` holds each followed figure at a full sprint blend.
+## `--lab 1` is the frozen no-fire lab: every bot stands still holding fire (scripted, empty commands), the others are hidden, the followed bot is turned to a fixed yaw, and the three cameras (side, front, 3/4) sit at a fixed distance (`--dist`, default 3.0 here) without easing, so there is no flash, brass, reload or point-blank camera in the frames.
 ## `--weapon smg[,pistol]` hands each followed bot one of those weapons (one bot per id, re-selected each frame if its brain switches), for an outside view of each gun. `--carry 0` turns AwWorldModel.person_carry off: the held gun's own kick and reload dip, for the comparison.
 
 const _Weapons := preload("render_weapons.gd")
@@ -20,6 +21,8 @@ const CAM_DIST := 2.4
 const CAM_EASE := 0.35
 const CAM_CLEAR := 0.3
 const CAM_MIN := 0.8
+## The lab's camera distance: far enough for the whole figure, boots to helmet, in the 45 degree frame.
+const LAB_DIST := 3.0
 
 var client: Node = null
 var _bots := 3
@@ -29,6 +32,9 @@ var _sprint := false
 var _crouch := false
 var _dist := CAM_DIST
 var _crest: StringName = &""
+var _lab := false
+var _dist_set := false
+var _lab_at: Variant = null
 
 
 func _initialize() -> void:
@@ -46,6 +52,9 @@ func _initialize() -> void:
 				_sprint = int(args[i + 1]) != 0
 			"--dist":
 				_dist = float(args[i + 1])
+				_dist_set = true
+			"--lab":
+				_lab = int(args[i + 1]) != 0
 			"--crouch":
 				_crouch = int(args[i + 1]) != 0
 			"--crest":
@@ -65,6 +74,8 @@ func _initialize() -> void:
 		print("VISUALQA_DONE %d planned" % pairs.size())
 		quit(0 if not pairs.is_empty() else 2)
 		return
+	if _lab and not _dist_set:
+		_dist = LAB_DIST
 	var _scratch := FcPresentation.use_scratch_settings("render_carry")
 	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	client.set("force_offline", true)
@@ -117,6 +128,10 @@ func _run() -> void:
 		var want := StringName(_weapons[done]) if done < _weapons.size() else &""
 		done += 1
 		bot.health.invulnerable = true
+		if _lab:
+			_lab_at = null
+			_stage_lab(bot)
+			await _wait(1.5)  # the pose settles on the standing carry before the first frame
 		if _crest != &"":
 			_wear_crest(bot)
 		for n in _frames:
@@ -130,7 +145,9 @@ func _run() -> void:
 			if want != &"" and bot.held.equipped() != want and not _hand(bot, want):
 				push_error("render_carry: %s cannot hold %s" % [bot.name, want])
 				break
-			if n == _frames / 2:
+			if _lab:
+				_stage_lab(bot)
+			if n == _frames / 2 and not _lab:
 				print("CARRY ", bot.name, " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
 			var figure: Node3D = bot.figure
 			if _crouch:
@@ -143,11 +160,12 @@ func _run() -> void:
 			var right := facing.cross(Vector3.UP)
 			var at := figure.global_position + Vector3.UP * 0.8
 			var first := n == 0
-			_follow(side, at, at + right * _dist + Vector3.UP * 0.2, first)
-			_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, first)
-			_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, first)
+			var snap := first or _lab
+			_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
+			_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
+			_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, snap)
 			# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
-			if n % 3 == 1:
+			if n % 3 == 1 and not _lab:
 				var held := figure.find_child("*WorldModel*", true, false)
 				if held == null:
 					for c in figure.find_children("*", "Node3D", true, false):
@@ -170,6 +188,22 @@ func _run() -> void:
 				bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
+
+
+## The lab's stage: every bot scripted with empty move and fire commands (stands still, no trigger), every other player hidden,
+## and [param bot] held where it first stood, at yaw 0 and level pitch. Asked again each frame (a bot that respawns has no flag).
+func _stage_lab(bot: Object) -> void:
+	for p in client.get("game").players():
+		if p == null or p == client.get("player"):
+			continue
+		p.set_meta(&"bot_scripted", true)
+		p.set_meta(&"bot_move", GSFpsCommand.new())
+		p.set_meta(&"bot_fire", GSWeaponCommand.new())
+		if p is Node3D:
+			(p as Node3D).visible = p == bot
+	if _lab_at == null:
+		_lab_at = bot.global_position + Vector3.UP * 0.02
+	bot.controller.teleport(_lab_at, 0.0, 0.0)
 
 
 ## Moves [param cam] toward [param want] (looking at [param at]) a share of the way per frame, so a bot turning on the spot
