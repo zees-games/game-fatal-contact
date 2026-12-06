@@ -11,16 +11,6 @@ const LEDGE_CLIMB_ID := 5000000
 ## (headless_bot_seek) and finer cells slow a surf bake past the ride-edge join's 240 s wait (headless_imported.rest).
 const NAV_CELL_DEFAULT := 0.175
 const NAV_CELL_BY_MAP := {&"cp-orange-x3": 0.125}
-## Columns (at the map's cell) past which the bake goes in tiles of [constant NAV_TILE] metres.
-## Recast's compact heightfield indexes its spans in 24 bits (16.7 M). A map as wide as Source's
-## whole extent (hill-classic, 624 m square: 12.7 M columns, displacement under a sealed box)
-## overflows that in one grid, well under the engine's 30 M column check, and the bake comes back
-## with 0 polygons or kills the host in rcErodeWalkableArea on a worker (fc-cold-host-crash-1).
-## A map with a surf ride cache stays one grid: its edges were planned on that bake's polygons
-## ([code]fc_surf.gd[/code] skips a cache whose bake id differs), and surf geometry is sparse, so
-## the widest (surf_xiv_v3b, 12 M columns) holds far fewer spans.
-const NAV_TILE_COLUMNS := 4000000
-const NAV_TILE := 128.0
 ## [code]fc_surf.gd[/code]'s CACHE: that script loads by path only (gs-bot 4), so it is not preloaded here.
 const SURF_CACHE := "res://maps/surf/%s.surf.json"
 ## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
@@ -531,13 +521,11 @@ class NavWorld:
 	func _nav_cell(map: FcMap) -> float:
 		return NAV_CELL_BY_MAP.get(map.id, NAV_CELL_DEFAULT)
 
-	## The bake's tile side for [param map]: [constant NAV_TILE] past [constant NAV_TILE_COLUMNS] columns unless it has a
-	## surf ride cache, else 0 (one grid, or gs-bot's own tiles past the engine's limit).
+	## The bake's tile side for [param map]: 0, gs-bot's auto (tiled past its span budget), unless the map has a surf
+	## ride cache: its edges were planned on the one-grid bake's polygons ([code]fc_surf.gd[/code] skips a cache whose
+	## bake id differs), so it stays [constant GSBotNavTiles.ONE_GRID] (surf geometry is sparse in spans).
 	func _nav_tile(map: FcMap) -> float:
-		var cell := _nav_cell(map)
-		if (map.bounds.size.x / cell) * (map.bounds.size.z / cell) <= NAV_TILE_COLUMNS:
-			return 0.0
-		return 0.0 if FileAccess.file_exists(FcPaths.rebase(SURF_CACHE) % String(map.id)) else NAV_TILE
+		return GSBotNavTiles.ONE_GRID if FileAccess.file_exists(FcPaths.rebase(SURF_CACHE) % String(map.id)) else 0.0
 
 	## The bake's [code]done[/code]: its parse is over, so the source it read can go.
 	func _on_nav_baked(_result: GSResult, source: Variant) -> void:
