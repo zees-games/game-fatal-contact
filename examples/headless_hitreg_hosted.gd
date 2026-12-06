@@ -27,6 +27,8 @@ const RUN_WALL_CAP_SEC := 720.0
 ## Frames scoped and tracking the drawn torso before the tap (the scope settles), and frames after it for the server's HIT.
 const TRACK_FRAMES := 24
 const CONFIRM_SEC := 0.6
+## A server ray that ended this much short of its victim without hitting anybody met something else in the lane.
+const BLOCKED_SHORT_M := 3.0
 ## How close the predicted ray must pass the drawn torso's centre for the tap to count as aimed there.
 const AIMED_M := 0.12
 
@@ -272,6 +274,21 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
 			print("    tap %2d left out: the server's round had gone to its freeze (arsenals disabled) before the shot of tick %d arrived" % [int(open["n"]), int(open["tick"])])
 			continue
+		if killed_on < 0 and _skipped_dead(server_text, int(open["tick"]), victim):
+			# Killed by somebody else's shot (another bot's, or a second tap's) inside the HIT delivery window: the
+			# client still draws it alive, the server rightly resolves the shot through the corpse.
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: the server had bot %d dead when the shot of tick %d arrived (skipped as dead in its shot debug)" % [int(open["n"]), victim, int(open["tick"])])
+			continue
+		var short := _blocked_short(server_text, int(open["tick"]))
+		if killed_on < 0 and short > 0.0:
+			tally["predicted"] -= int(bool(open["said_hit"]))
+			tally["aimed"] -= int(bool(open["is_aimed"]))
+			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
+			print("    tap %2d left out: the server's ray for the shot of tick %d ended %.1f m short of bot %d, stopped by something in the lane the client's line did not meet" % [int(open["n"]), int(open["tick"]), short, victim])
+			continue
 		if killed_on >= 0:
 			tally["predicted"] -= int(bool(open["said_hit"]))
 			tally["aimed"] -= int(bool(open["is_aimed"]))
@@ -475,12 +492,12 @@ func _server_saw_shot(text: String, tick: int) -> bool:
 
 
 ## The gap (m) by which the server's resolve of the shot of [param tick] missed the nearest bot's rewound hitboxes when
-## that gap is within [constant EDGE_MISS_M] and the rewind interpolated between two recorded ticks (the drawn bot is
+## that gap is within [constant EDGE_MISS_M] and the rewind interpolated between two recorded ticks or eased toward the bot's own pair (the drawn bot is
 ## interpolated between snapshots, so a tap on the very edge of the torso can land either side); -1 otherwise.
 func _edge_miss_gap(text: String, tick: int) -> float:
 	var key := "tick=%d " % tick
 	for line in text.split("\n"):
-		if not (line.contains("shot debug by=1 ") and line.contains(key)) or not line.contains("\"how\": \"bracket\""):
+		if not (line.contains("shot debug by=1 ") and line.contains(key)) or not (line.contains("\"how\": \"bracket\"") or line.contains("\"how\": \"eased\"")):
 			continue
 		var at := line.find("\"gap\": ")
 		if at >= 0:
@@ -488,6 +505,46 @@ func _edge_miss_gap(text: String, tick: int) -> float:
 			if gap <= EDGE_MISS_M:
 				return gap
 	return -1.0
+
+
+## How far short of the nearest bot the server's ray for the shot of [param tick] ended when it hit nobody, else -1: the
+## first impact's distance from the shot's origin against the nearest candidate's "dist". Something the server traced in the
+## lane (a body of its own, another bot not in the client's picture) stopped the ray; the client's line to the torso was
+## clear in its own world, so the miss is the lane's, not the hit registration's.
+func _blocked_short(text: String, tick: int) -> float:
+	var key := "tick=%d " % tick
+	for line in text.split("\n"):
+		if not (line.contains("shot debug by=1 ") and line.contains(key)) or not line.contains("hit=[]"):
+			continue
+		var origin := _vec_after(line, "origin=\"(")
+		var impact := _vec_after(line, "impacts=\"[(")
+		var at := line.find("\"dist\": ")
+		if origin.is_finite() and impact.is_finite() and at >= 0:
+			var short := line.substr(at + 8, 7).to_float() - origin.distance_to(impact)
+			if short > BLOCKED_SHORT_M:
+				return short
+	return -1.0
+
+
+static func _vec_after(line: String, marker: String) -> Vector3:
+	var at := line.find(marker)
+	if at < 0:
+		return Vector3(INF, INF, INF)
+	var parts := line.substr(at + marker.length(), 60).get_slice(")", 0).split(",")
+	if parts.size() < 3:
+		return Vector3(INF, INF, INF)
+	return Vector3(parts[0].to_float(), parts[1].to_float(), parts[2].to_float())
+
+
+## Whether the server's shot debug for the player's shot of [param tick] lists [param victim] among the bots it skipped as
+## dead (its rewind set holds only live bots).
+func _skipped_dead(text: String, tick: int, victim: int) -> bool:
+	var key := "tick=%d " % tick
+	var dead := "%d: \\\"dead\\\"" % victim
+	for line in text.split("\n"):
+		if line.contains("shot debug by=1 ") and line.contains(key) and line.contains(dead):
+			return true
+	return false
 
 
 ## Whether the server refused the player's shot of [param tick] because the round's freeze had disabled the arsenals: the
