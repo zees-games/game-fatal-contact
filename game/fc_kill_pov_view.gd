@@ -340,7 +340,7 @@ func warm(weapons: Array) -> Array:
 ## [method warm]'s builds from index [param from] of [param weapons] until [param until_msec] (-1: all of them), at least
 ## one a call: the starting and scoped guns built in one frame were 1416 ms on staging02. Returns the next index;
 ## [code]weapons.size()[/code] when done or past the cap.
-func warm_rigs(weapons: Array, from: int, until_msec: int) -> int:
+func warm_rigs(weapons: Array, from: int, until_msec: int) -> int:  # perf-lint: allow untyped_array the ids come from FcContent.default_loadout and the art table's keys (plain Arrays); once a load, under the cover
 	if not is_inside_tree() or hands != null:
 		return weapons.size()
 	if from == 0:
@@ -374,8 +374,8 @@ func warm_rigs(weapons: Array, from: int, until_msec: int) -> int:
 
 
 ## The materials and meshes of the parked view models, arms and flash pool [method warm_rigs] built, for the cover to draw once.
-func warm_collect() -> Array:
-	var out: Array = []
+func warm_collect() -> Array[Resource]:
+	var out: Array[Resource] = []
 	if not is_inside_tree() or hands != null:
 		return out
 	for rig in _rigs:
