@@ -36,6 +36,29 @@ static func pose_of(skeleton: Skeleton3D, extra: Array[Quaternion] = []) -> Arra
 	return pose
 
 
+## Where a failing clip moves fast: for the [param most] bones that turn furthest in one frame, the bone's turn (degrees) every
+## frame, so a pop reads as part of a sweep (an ease too quick) or as one frame alone (a cut).
+static func trace(poses: Array, names: PackedStringArray, most := 3) -> Dictionary:
+	var steps := {}
+	var peak := {}
+	for f in range(1, poses.size()):
+		var a: Array = poses[f - 1]
+		var b: Array = poses[f]
+		for n in mini(mini(a.size(), b.size()), names.size()):
+			var deg := rad_to_deg((a[n] as Quaternion).angle_to(b[n] as Quaternion))
+			if not steps.has(n):
+				steps[n] = []
+				peak[n] = 0.0
+			(steps[n] as Array).append(snappedf(deg, 0.1))
+			peak[n] = maxf(peak[n], deg)
+	var order: Array = peak.keys()
+	order.sort_custom(func(x, y) -> bool: return peak[x] > peak[y])
+	var out := {}
+	for n in order.slice(0, most):
+		out[names[n]] = steps[n]
+	return out
+
+
 ## The failing rows as "check: note" strings.
 static func failures(result_rows: Array[Dictionary]) -> PackedStringArray:
 	var out := PackedStringArray()

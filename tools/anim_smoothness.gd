@@ -77,4 +77,7 @@ func _report(weapon: String, view: String, anim: String, poses: Array, names: Pa
 	var rows := Smooth.rows(poses, names, float(fps), anim) if not poses.is_empty() else [
 		{"check": "smooth_bones", "pass": false, "value": "1", "limit": "0", "note": "no %s skeleton sampled" % view}]
 	var fails := Smooth.failures(rows)
-	print("ANIMSMOOTH " + JSON.stringify({"weapon": weapon, "anim": anim, "view": view, "frames": poses.size(), "pass": fails.is_empty(), "fail": Array(fails), "rows": rows}))
+	var line := {"weapon": weapon, "anim": anim, "view": view, "frames": poses.size(), "pass": fails.is_empty(), "fail": Array(fails), "rows": rows}
+	if not fails.is_empty():
+		line["trace"] = Smooth.trace(poses, names)
+	print("ANIMSMOOTH " + JSON.stringify(line))
