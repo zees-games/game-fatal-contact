@@ -2,13 +2,17 @@ extends SceneTree
 
 ## The standalone flow: the real Fatal Contact scene offline, a bot kills the local player, frames saved at
 ## death + 1 s, +3 s (kill view) and at match end (final killcam). Run: tools/solo_killview.sh [outdir]
-## Exit 1 when the kill view never started.
+## Exit 1 when the kill view never started. `tools/solo_killview.sh <dir> seq` also saves the kill view as a clip's
+## frames, kill_NNN.png at SEQ_FPS from the death on (for gs_game_visual_judge.sh, which judges clips, not stills).
 
 const FcContent := preload("res://game/fc_content.gd")
+const SEQ_FPS := 15.0
+const SEQ_SEC := 6.0  # the cap; the clip ends with the kill view
 
 var _out := "res://screenshots/solo_killview"
 var _client: Node = null
 var _final := false
+var _seq := false
 
 
 func _initialize() -> void:
@@ -16,6 +20,7 @@ func _initialize() -> void:
 	if args.size() > 0:
 		_out = args[0]
 	_final = args.size() > 1 and args[1] == "final"
+	_seq = args.size() > 1 and args[1] == "seq"
 	DirAccess.make_dir_recursive_absolute(_out)
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	_client.set("force_offline", true)
@@ -79,6 +84,9 @@ func _run() -> void:
 			break
 		await _wait(1.0)
 	print("killed: alive=", me.is_alive())
+	if _seq:
+		await _run_seq()
+		return
 	await _wait(1.0)
 	_shot("death_plus_1")
 	await _wait(2.0)
@@ -181,6 +189,19 @@ func _lethal(game: Object, killer: Object, me: Object) -> GSDamage:
 
 ## The last kill is the local player's, with fire held: the final killcam must play its full time
 ## (the held button is no new press) and only then the winner reveal comes.
+func _run_seq() -> void:
+	var view = _client.get("killview")
+	var saved := 0
+	for i in int(SEQ_FPS * SEQ_SEC):
+		await _wait(1.0 / SEQ_FPS)
+		if view == null or not view.is_active():
+			break
+		_shot("kill_%03d" % i)
+		saved += 1
+	print("kill view frames: ", saved)
+	quit(0 if saved > 0 else 1)
+
+
 func _run_final(game: Object, me: Object, bots: Dictionary) -> void:
 	var victim: Object = await _with_clear_view(game, me, bots)
 	Input.action_press(&"arena_fire")
