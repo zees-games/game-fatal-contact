@@ -15,7 +15,7 @@
     "gs_mobile": 1,
     "gs_net": 26,
     "gs_npc": 7,
-    "gs_player_char": 81,
+    "gs_player_char": 84,
     "gs_player_controller": 65,
     "gs_props": 8,
     "gs_replay": 13,
@@ -24,6 +24,6 @@
     "gs_team": 6,
     "gs_ui": 29,
     "gs_weapon": 73,
-    "fc_weapons": 61
+    "fc_weapons": 62
   }
 }

@@ -49,6 +49,9 @@ const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
 ## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
 const SLEEVES_LEVEL := 55
+## gs-player-char 84 turns each hand by its own axes (GSViewGrip.grip_forward); fc-weapons 62 gives the firing hand's on a bolt.
+const HAND_AXES_LEVEL := 84
+const BOLT_HAND_LEVEL := 62
 ## gs-player-char level that draws a registered body's own first-person arms whole ([method arms_of]).
 const OWN_ARMS_LEVEL := 61
 ## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
@@ -117,6 +120,8 @@ var _has_draw_depth := false
 var _has_debug_pose := false
 var _has_throw_grip := false
 var _body_windup := false
+## Whether the firing hand turns with a turn-bolt's handle as it works it ([constant HAND_AXES_LEVEL], [constant BOLT_HAND_LEVEL]).
+var _bolt_axes := false
 const _NO_GRIP: Dictionary = {}
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
@@ -152,6 +157,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted._has_debug_pose = &"debug_pose" in mounted.arms
 	mounted._has_throw_grip = &"throw_grip" in mounted.arms
 	mounted._body_windup = body != null and &"windup" in body
+	mounted._bolt_axes = GSAddonApi.build_level("gs_player_char") >= HAND_AXES_LEVEL and GSAddonApi.build_level("fc_weapons") >= BOLT_HAND_LEVEL
 	mounted._sleeves = GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL
 	if mounted._sleeves:
 		mounted._arms_only_fn = Callable(mounted.arms, &"not_arm")  # perf-lint: allow dynamic_call gs-player-char 55 API, once per mount
@@ -175,6 +181,22 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
 	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
 	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
+	if _bolt_axes:
+		_turn_bolt_hand(model, anchor)
+
+
+## The firing hand turned with a turn-bolt's handle while it works it, back to the gun's own axes on the grip: before it,
+## the fist kept the grip's angle on the knob, the knuckles through the scope's rear bell (fc-bolt-fp-arms-1).
+func _turn_bolt_hand(model: AwViewModel, anchor: Node3D) -> void:
+	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
+	var forward := model.bolt_hand_forward() if model != null else Vector3.INF
+	if not forward.is_finite():
+		held.grip_forward = Vector3.INF
+		held.grip_up = Vector3.INF
+		return
+	var to_anchor := anchor.global_transform.basis.orthonormalized().inverse()
+	held.grip_forward = (to_anchor * forward).normalized()
+	held.grip_up = (to_anchor * model.bolt_hand_up()).normalized()
 
 
 ## Dresses [param rig] for the worn [param look] before it is built: a team body's long sleeves and gloves
