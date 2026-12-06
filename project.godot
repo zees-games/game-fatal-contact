@@ -49,3 +49,7 @@ textures/default_filters/anisotropic_filtering_level=4
 [gamespice]
 
 perf_game_id="fatal-contact"
+
+[gs]
+
+http/use_threads=true

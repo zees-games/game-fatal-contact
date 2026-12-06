@@ -9,6 +9,7 @@ const FcMaps := preload("fc_maps.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcMode := preload("fc_mode.gd")
 const FcModes := preload("fc_modes.gd")
+const FcHostStages := preload("fc_host_stages.gd")
 
 ## A [GSMapSession] whose maps are built rather than loaded.
 ##
@@ -74,7 +75,9 @@ func change_to_map(map: GSMapDef) -> GSResult:
 	if FcMaps.is_delivered(map):
 		# One of this game's delivered maps: a pack of data, not a scene. Fetched and
 		# registered here, then built by `FcMap.by_id` below like any import.
+		FcHostStages.mark("session: mount")
 		var mounted: GSResult = await _mount_delivered(map)
+		FcHostStages.mark("session: mounted")
 
 		if not mounted.ok:
 			return mounted
@@ -97,6 +100,7 @@ func change_to_map(map: GSMapDef) -> GSResult:
 	# The swap respawns everybody, and the map sync's last peer report lands in the idle frame:
 	# on a server the swap itself waits for the next tick (gs_tick_gate.gd).
 	await game.tick_gate.reached()
+	FcHostStages.mark("session: tick gate")
 
 	if changing_now:
 		return GSResult.fail(
@@ -106,6 +110,7 @@ func change_to_map(map: GSMapDef) -> GSResult:
 		)
 
 	var built: FcMap = FcMap.by_id(map.id)
+	FcHostStages.mark("session: FcMap.by_id built")
 
 	if built == null:
 		return GSResult.fail(
@@ -161,6 +166,7 @@ func _swap_to(map: GSMapDef, built: FcMap, wanted: FcMode) -> GSResult:
 	changing.emit(previous, map)
 
 	var changed := game.change_map(built, wanted)
+	FcHostStages.mark("session: game.change_map done")
 
 	if not changed.ok:
 		changing_now = false
@@ -200,6 +206,7 @@ func _swap_to(map: GSMapDef, built: FcMap, wanted: FcMode) -> GSResult:
 	})
 
 	changed_world()
+	FcHostStages.mark("session: changed emitted")
 
 	return GSResult.success(world)
 

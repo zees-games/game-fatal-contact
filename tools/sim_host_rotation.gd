@@ -16,6 +16,7 @@ const FcMaps := preload("../game/fc_maps.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
+const FcHostStages := preload("../game/fc_host_stages.gd")
 
 const DEFAULT_MAPS := "cp-orange-horizon,harrington,cp-orange-final,hill-classic"
 const STEP_LIMIT_SEC := 240.0
@@ -35,6 +36,9 @@ var _cold_dir := ""
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.WARN)
+	# A cold change's client half is gs-cloud's sync: its start and finish lines (files, bytes, seconds) name it.
+	GSLog.set_channel_level("cloud.dl", GSLog.Level.INFO)
+	GSLog.set_channel_level("cloud.mount", GSLog.Level.INFO)
 	var _scratch := FcPresentation.use_scratch_settings("sim_host_rotation")
 	_use_pack_cache()
 	_deadline_msec = Time.get_ticks_msec() + int(float(_arg("--budget", str(BUDGET_SEC))) * 1000.0)
@@ -86,6 +90,12 @@ func _run() -> void:
 		_end()
 		return
 	print("sim_host_rotation: joined and built in %.1f s" % _sec(t0))
+	# The change is measured on a settled client: asked under the join's cover, its worst frame was the join's own warm-up
+	# (headless reads the 27 weapon models inline, 100-760 ms a frame), not the change's.
+	var settled := await _until(func() -> bool:
+		var gate: Object = _client.get("gate")
+		return gate == null or bool(gate.call("is_open")), 120.0)
+	print("sim_host_rotation: cover lifted in %.1f s%s" % [_sec(t0), "" if settled else " (still closed, going on)"])
 	var host: Node = _client.get("_sim_host")
 	var pid: int = int(host.get("_pid"))
 	for key in _arg("--maps", DEFAULT_MAPS).split(",", false):
@@ -104,6 +114,7 @@ func _step(key: String, host: Node, pid: int) -> bool:
 	FcLoadTimeline._marks.clear()
 	_worst_frame_usec = 0
 	var t0 := Time.get_ticks_msec()
+	var t0_unix := int(Time.get_unix_time_from_system() * 1000.0)
 	_answer = null
 	_ask_change(id)
 	var _came := await _until(func() -> bool: return _answer != null, STEP_LIMIT_SEC)
@@ -123,6 +134,7 @@ func _step(key: String, host: Node, pid: int) -> bool:
 		key, "ok" if changed.ok else "FAIL", answered, built_sec, str(alive), "up" if linked else "DOWN",
 		"running" if running else "GONE", _worst_frame_usec / 1000, "" if changed.ok else " (%s)" % changed.error.message])
 	print("  marks: %s" % _marks_line(t0))
+	print("  host: %s" % _host_stages_line(t0_unix))
 	if not (changed.ok and built and alive and linked and running):
 		_fail("%s changed, built and played" % key, _host_state())
 	return linked and running
@@ -149,6 +161,21 @@ func _marks_line(t0: int) -> String:
 	for m: Array in FcLoadTimeline._marks:
 		parts.append("+%.1f %s" % [(int(m[0]) - t0) / 1000.0, str(m[2]) if m[3] == null else "%s: %s" % [m[2], m[3]]])
 	return ", ".join(parts)
+
+
+## The sim server's `SIM_HOST_STAGE` lines (game/fc_host_stages.gd) stamped at or after [param t0_unix], on the client's
+## step clock: the host's stages of this change, and the gap each one closed.
+func _host_stages_line(t0_unix: int) -> String:
+	var parts := PackedStringArray()
+	for line in FileAccess.get_file_as_string(FcSimHost.server_log).split("\n", false):
+		if not line.begins_with(FcHostStages.PREFIX):
+			continue
+		var rest := line.trim_prefix(FcHostStages.PREFIX)
+		var at := rest.find(" ")
+		var unix := int(rest.substr(0, at))
+		if unix >= t0_unix:
+			parts.append("+%.1f %s" % [(unix - t0_unix) / 1000.0, rest.substr(at + 1)])
+	return ", ".join(parts) if not parts.is_empty() else "(no SIM_HOST_STAGE lines)"
 
 
 func _host_state() -> String:

@@ -19,6 +19,7 @@ const FcNativePhases := preload("fc_native_phases.gd")
 ## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcHostStages := preload("fc_host_stages.gd")
 
 const CHANNEL := "arena.sim_server"
 const REPORT_SEC := 5.0
@@ -68,6 +69,8 @@ var _standalone_cloud: Node = null
 ## A standalone export has no shell to hand this process its packs: it fetches (shared user:// cache) and mounts delivered maps itself, as the client does. Null when a shell's content client exists.
 func _enter_tree() -> void:
 	_standalone_cloud = GSGameStandaloneContent.install(self)
+	# A map change names its stages in this log (SIM_HOST_STAGE), for tools/sim_host_rotation.gd.
+	FcHostStages.enabled = true
 
 
 func _ready() -> void:

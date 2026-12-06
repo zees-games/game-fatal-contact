@@ -364,7 +364,14 @@ func _build_maps() -> void:
 	maps.session = session
 	add_child(maps)
 
-	maps.fetching.connect(func(map: GSMapDef) -> void: map_changing.emit(map))
+	maps.fetching.connect(func(map: GSMapDef) -> void:
+		FcLoadTimeline.mark("change: fetching %s" % map.id)
+		map_changing.emit(map))
+	# The cold change's client half, named: fetch, content in hand or failed.
+	maps.content_ready.connect(func(map: GSMapDef) -> void:
+		FcLoadTimeline.mark("change: content ready %s" % map.id))
+	maps.fetch_failed.connect(func(map: GSMapDef, _err: GSError) -> void:
+		FcLoadTimeline.mark("change: fetch failed %s" % map.id))
 	# One argument. `GSMapSyncClient.changed` carries the map and nothing else —
 	# unlike `GSMapSession.changed`, which carries the world as well. A two-argument
 	# handler bound to it is a runtime error on the first map change and on no other

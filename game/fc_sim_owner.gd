@@ -4,6 +4,7 @@ extends Node
 
 const FcModule := preload("fc_module.gd")
 const FcMaps := preload("fc_maps.gd")
+const FcHostStages := preload("fc_host_stages.gd")
 const CHANNEL := "arena.sim_owner"
 const KEEP_ALIVE_SEC := 5.0
 
@@ -98,7 +99,9 @@ func _change(map_id: String, mode_id: String) -> GSResult:
 		var listed: GSMapCatalogue = module.maps.session.catalogue if module.maps != null and module.maps.session != null else null
 		if listed != null and not listed.has(StringName(map_id)):
 			var _local := FcMaps.add_local(listed, StringName(map_id))
+		FcHostStages.mark("host_change %s asked" % map_id)
 		var changed: GSResult = await module.maps.change_to(StringName(map_id))
+		FcHostStages.mark("host_change %s answered" % map_id)
 		if not changed.ok:
 			return changed
 	if mode_id != "-" and mode_id != "" and String(game.mode.id) != mode_id:

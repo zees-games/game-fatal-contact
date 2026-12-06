@@ -19,6 +19,7 @@ const LADDER_BOX := "box"
 
 const FcPaths := preload("fc_paths.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcHostStages := preload("fc_host_stages.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSurfPilot := preload("fc_surf_pilot.gd")
 
@@ -503,10 +504,13 @@ class NavWorld:
 		_link_busy = false
 		_ladder_join = null
 		var body := _body_tunables()
+		FcHostStages.mark("nav: source")
 		var source := map.nav_source()
+		FcHostStages.mark("nav: source read")
 		# gs-bot parses the source over the next frames, so it lives until the bake reports back.
 		_nav_source = source
 		var started := _nav.bake_in_background(source if source != null else root, {"radius": body.radius, "height": body.stand_height, "climb": body.step_height, "cell": _nav_cell(map), "tile": _nav_tile(map)}, 0, [], _on_nav_baked.bind(source))
+		FcHostStages.mark("nav: bake started")
 		if not started.ok:
 			_free_nav_source(source)
 			GSLog.warn(CHANNEL, "bots cannot route on this map", {"map": String(map.id), "error": started.error.message})
@@ -529,6 +533,7 @@ class NavWorld:
 
 	## The bake's [code]done[/code]: its parse is over, so the source it read can go.
 	func _on_nav_baked(_result: GSResult, source: Variant) -> void:
+		FcHostStages.mark("nav: baked")
 		_free_nav_source(source)
 
 	## Untyped: the holder may already be freed (a map change frees the map under it).

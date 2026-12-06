@@ -4,6 +4,7 @@ extends "fc_game_tick.gd"
 const FcKnifeFollow := preload("fc_knife_follow.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcSpawnModes := preload("../maps/fc_spawn_modes.gd")
+const FcHostStages := preload("fc_host_stages.gd")
 
 ## The monsters and the props the mode asks for.
 func _reconcile_world_layers() -> void:
@@ -608,7 +609,7 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 
 	# Read before the teardown: `_players` survives it, but the team a player was on
 	# belongs to the match that is about to be freed.
-	var roster: Array = []
+	var roster: Array[Dictionary] = []
 
 	for id in player_ids():
 		var player: FcPlayer = _players[id]
@@ -616,6 +617,7 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 
 	_teardown_world()
 	_hurt_due.clear()
+	FcHostStages.mark("change_map: torn down")
 
 	map = new_map
 
@@ -626,6 +628,7 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 	# Before the combat manager and before any player is re-bodied: both bind to it.
 	_build_world_collision()
 	_classify_world_collision()
+	FcHostStages.mark("change_map: collision built")
 
 	var combat_result := _build_combat()
 
@@ -637,6 +640,41 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 	if not match_result.ok:
 		return match_result.wrap("The new map's match could not be built")
 
+	_rejoin_roster(roster)
+	FcHostStages.mark("change_map: players rebound")
+
+	if progress != null:
+		progress.rebind_world()
+
+	# The layers the NEW mode asks for, and only them: a changegame must not leave a mode with
+	# objectives whose objectives are null, or a siege with no monsters.
+	_reconcile_world_layers()
+
+	# Before the announcement: the net bridge registers them inside its `map_changed`.
+	_build_toys()
+
+	# Whatever state the last match ended in, the new one starts from the beginning.
+	match_node.start(_tick)
+
+	GSLog.info(CHANNEL, "map changed", {
+		"map": map.display_name, "mode": String(mode.id), "players": _players.size()
+	})
+
+	FcHostStages.mark("change_map: toys built, match started")
+	map_changed.emit(map)
+	FcHostStages.mark("change_map: map_changed handlers")
+	_announce_mode()
+
+	# After the announcement, so every layer that rebinds on it — the player stack's
+	# spawn sites and spawn rules, the effects' resolver hook — has done so before the
+	# first spawn on the new map asks it anything.
+	_respawn_for_new_map()
+	FcHostStages.mark("change_map: respawned")
+
+	return GSResult.success(map)
+
+## Puts the players read before the teardown back on the new map: body, combat, match seat, team.
+func _rejoin_roster(roster: Array[Dictionary]) -> void:
 	for row in roster:
 		var id := int(row["id"])
 		var player := player_for(id)
@@ -662,33 +700,6 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 			continue
 
 		player.team = team_of(id)
-
-	if progress != null:
-		progress.rebind_world()
-
-	# The layers the NEW mode asks for, and only them: a changegame must not leave a mode with
-	# objectives whose objectives are null, or a siege with no monsters.
-	_reconcile_world_layers()
-
-	# Before the announcement: the net bridge registers them inside its `map_changed`.
-	_build_toys()
-
-	# Whatever state the last match ended in, the new one starts from the beginning.
-	match_node.start(_tick)
-
-	GSLog.info(CHANNEL, "map changed", {
-		"map": map.display_name, "mode": String(mode.id), "players": _players.size()
-	})
-
-	map_changed.emit(map)
-	_announce_mode()
-
-	# After the announcement, so every layer that rebinds on it — the player stack's
-	# spawn sites and spawn rules, the effects' resolver hook — has done so before the
-	# first spawn on the new map asks it anything.
-	_respawn_for_new_map()
-
-	return GSResult.success(map)
 
 ## Builds the movers [member defer_map_io] left out, a slice at a time. Call it after setup or change_map.
 func build_map_io_async(slice: GSFrameSlice) -> void:
