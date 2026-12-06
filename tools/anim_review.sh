@@ -2,9 +2,11 @@
 # The animation review loop's capture step (docs/anim-review.md): plays every first-person clip of the named weapons, writes
 # labelled contact sheets per weapon and clip (first person, behind-right, opponent), one side-by-side clip per animation
 # (<weapon>/<clip>.mp4 at --fps, default 60) and a PASS/FAIL report from the glitch metrics.
-#   tools/anim_review.sh <game-dir> <weapon[,weapon]|all> [--anim reload_empty[,draw]] [--avatar] [--fps 60] [--frames] [--soft] [--team red|blue] [--fit optic=holo,muzzle=suppressor]
+#   tools/anim_review.sh <game-dir> <weapon[,weapon]|all> [--anim reload_empty[,draw]] [--avatar] [--unarmed] [--wallrun] [--fps 60] [--frames] [--soft] [--team red|blue] [--fit optic=holo,muzzle=suppressor]
 # --team plays team deathmatch on that side, so the views show its team body (docs/client.md, Avatars).
 # --avatar adds the locomotion clips (avatar_walk, _strafe, _run, _crouch, _crouch_walk, _jump) with the weapon held.
+# --wallrun adds avatar_wallrun_left and _right: a sprint and jump along a lab wall into FC's auto wall run.
+# --unarmed adds unarmed_stand, unarmed_walk and unarmed_run: the weapon put down, the bare fists and the unarmed run.
 # Every clip's per-frame numbers go to <weapon>/<clip>_frames.tsv; a FAIL clip's (every clip's with --frames) are printed too.
 # The capture runs through gs-game's visual QA driver (gs-game docs/visual-qa.md): on a GPU box through gpu.sh shot,
 # through heavy here when no box takes it; run it as gamedev (who holds the box key) from the checkout or a ~/wt worktree. --soft keeps it
@@ -18,6 +20,8 @@ soft=0
 frames=0
 fps=60
 avatar=0
+wallrun=0
+unarmed=0
 team=()
 fit=()
 while (($#)); do
@@ -25,6 +29,8 @@ while (($#)); do
     --anim | --anims) anims=$2; shift 2 ;;
     --soft) soft=1; shift ;;
     --avatar) avatar=1; shift ;;
+    --wallrun) wallrun=1; shift ;;
+    --unarmed) unarmed=1; shift ;;
     --fps) fps=$2; shift 2 ;;
     --frames) frames=1; shift ;;
     --team) team=(--team "$2"); shift 2 ;;
@@ -34,6 +40,8 @@ while (($#)); do
 done
 # --avatar adds to whatever --anim names, in either order, and a clip named twice runs once.
 ((avatar == 0)) || anims="$anims,avatar_walk,avatar_strafe,avatar_run,avatar_crouch,avatar_crouch_walk,avatar_jump"
+((wallrun == 0)) || anims="$anims,avatar_wallrun_left,avatar_wallrun_right"
+((unarmed == 0)) || anims="$anims,unarmed_stand,unarmed_walk,unarmed_run"
 anims=$(tr , '\n' <<< "$anims" | awk 'NF && !seen[$0]++' | paste -sd,)
 cd "$game"
 out=screenshots/anim_review

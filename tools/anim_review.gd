@@ -8,7 +8,7 @@ const Solid := preload("anim_review_solid.gd")
 const FcAttach := preload("../game/fc_attach.gd")
 const ClipRules := preload("fc_clip_rules.gd")
 const ModelChecks := preload("fc_view_model_checks.gd")
-
+const Moves := preload("anim_review_moves.gd")
 ## Your own body draws only in the third-person view; the arms only in the first-person one.
 const BODY_LAYER := 1 << 18
 const ARMS_LAYER := 1 << 17
@@ -309,7 +309,7 @@ func _sample_arms(out: Dictionary, view, cam: Camera3D, to_cam: Transform3D, wea
 		out["run"] = snappedf(float(arms.get(&"run")), 0.001)
 	if not out["holding"] or not (arms.arms() is GSHumanoidFigure):
 		return out
-	_hand_error_fields(arms, grip, to_cam, out)
+	if grip == null or grip.kind != GSViewHandPoses.FISTS: _hand_error_fields(arms, grip, to_cam, out)  # bare fists hold no grip; a sprint pumps them off it
 	var skeleton := (arms.arms() as GSHumanoidFigure).skeleton()
 	var at := {}
 	for bone in ARM_BONES:
@@ -430,6 +430,8 @@ func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String
 		await _wear_fits(me, id)
 	if AVATAR_ANIMS.has(a):
 		res = await _avatar_clip(a, me, id, def, wdir)
+	elif Moves.handles(a):
+		res = await Moves.clip(self, a, me, id, def, wdir)
 	elif a == "sprint":
 		res = await _sprint_clip(me, id, def, wdir)
 	else:
