@@ -420,6 +420,7 @@ func refresh_spawns() -> void:
 
 	if game.map != null:
 		spawns.ensure_generated(String(game.map.id))
+		preload("fc_host_stages.gd").mark("spawns: generated")  # The floor search without baked ffa_spawns: 1.2 s on hill-classic.
 		_pruned = false
 
 		if spawns.sites().is_empty() and not _keep_unusable:  # Nothing generated either (a floating surf map): a bad authored start beats none.
