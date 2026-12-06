@@ -2,19 +2,20 @@
 # The animation smoothness check (docs/anim-review.md, "Smoothness"): gs-game's anim_smoothness rows (smooth_pop, smooth_snap,
 # smooth_speed, smooth_bones) on every weapon clip (first person: arms and gun; third person: the player's body) and on every
 # avatar body and monster clip. Writes screenshots/anim_smoothness/smoothness.md and prints the failing clips.
-#   tools/anim_smoothness.sh <game-dir> [weapon[,weapon]|all] [--avatars-only|--weapons-only] [--items avatar_x,grunt] [--fps 60] [--soft]
+#   tools/anim_smoothness.sh <game-dir> [weapon[,weapon]|all] [--avatars-only|--weapons-only] [--items avatar_x,grunt] [--anims draw,holster] [--fps 60] [--soft]
 # Both captures run through gs-game's visual QA driver (a GPU box through gpu.sh shot, heavy here when none takes it); run as gamedev.
 set -euo pipefail
 game=${1:?usage: anim_smoothness.sh <game-dir> [weapon|all] [--avatars-only|--weapons-only] [--soft]}
 shift
 weapons=all
 [[ ${1:-} != "" && $1 != --* ]] && { weapons=$1; shift; }
-do_w=1 do_a=1 fps=60 soft=() items=()
+do_w=1 do_a=1 fps=60 soft=() items=() anims=()
 while (($#)); do
   case $1 in
     --avatars-only) do_w=0; shift ;;
     --weapons-only) do_a=0; shift ;;
     --items) items=(--only "$2"); shift 2 ;;
+    --anims) anims=(--anims "$2"); shift 2 ;;
     --fps) fps=$2; shift 2 ;;
     --soft) soft=(--soft); shift ;;
     *) echo "anim_smoothness.sh: unknown argument $1" >&2; exit 2 ;;
@@ -26,7 +27,7 @@ pick=()
 [[ $weapons == all ]] || pick=(--only "$weapons")
 if ((do_w)); then
   bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/anim_smoothness_shot.sh --out screenshots/anim_smoothness --fps "$fps" \
-    --fresh "$weapons" --no-report "${soft[@]}" -- "${pick[@]}" || rc=$?
+    --fresh "$weapons" --no-report "${soft[@]}" -- "${pick[@]}" "${anims[@]}" || rc=$?
 fi
 if ((do_a)); then
   bash addons/gs_game/tools/gs_game_visual_qa.sh --shot tools/anim_smoothness_avatars_shot.sh --out screenshots/anim_smoothness_avatars --fps "$fps" \

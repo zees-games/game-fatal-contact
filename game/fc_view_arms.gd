@@ -198,6 +198,10 @@ static func tune(rig: GSPlayerViewArms) -> void:
 		rig.arm_girth = arm_girth
 	if &"forearm_taper" in rig:
 		rig.forearm_taper = forearm_taper
+	# gs-player-char 71: a weapon swap changes the grip, the box and the fingers in one _on_hands call, and the arms
+	# solved for the next weapon jumped there in one frame (the rifle and charge-rifle draws, the pistol holster).
+	if &"swap_ease" in rig:
+		rig.swap_ease = 0.15
 	# gs-player-char 64 keeps a stretched shoulder out of view and lengthens the upper arm instead, within this cap: the 0.3 default
 	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms, 2026-12-03).
 	rig.reach_extend_max = 0.7
