@@ -194,7 +194,8 @@ func _unlag_rewind(view_tick: float) -> void:
 			traded = _unlag_shot and float(_died_tick.get(id, -1)) >= view_tick
 			if not traded:
 				if shot_debug and _unlag_ray != null:
-					_unlag_skipped[id] = "dead"
+					# The tick they died at: a death after the view is traced (above), so this names one before it.
+					_unlag_skipped[id] = "dead since %d" % int(_died_tick.get(id, -1))
 				continue
 		# A hitscan shot: where the shooter's screen blended them, when the command named its two snapshots.
 		var then: Variant = shot_feet_fn.call(id, _unlag_shooter, view_tick) if _unlag_shot and shot_feet_fn.is_valid() else null  # perf-lint: allow dynamic_call a hook Callable held once, not a lookup by name
@@ -224,6 +225,11 @@ func _unlag_rewind(view_tick: float) -> void:
 		if crouch >= 0.0 and player.controller != null and crouch != player.controller.state.crouch_fraction:
 			player.fit_hitboxes_to_crouch(crouch)
 			_unlag_refit[id] = true
+		if shot_debug and _unlag_ray != null and _unlag_nearest.has("id") and int(_unlag_nearest["id"]) == id:
+			# The stance and zones the trace met: a miss at a torso gap the HITs share is told apart from here.
+			_unlag_nearest["crouch"] = snappedf(crouch, 0.01)
+			_unlag_nearest["k"] = snappedf(player._fit_k, 0.001)
+			_unlag_nearest["zones"] = player.hitboxes.enabled
 
 
 ## [member shot_debug]: keeps the rewound target whose torso (feet + 0.98 m) the traced ray passes nearest.

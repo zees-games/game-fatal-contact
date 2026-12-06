@@ -735,7 +735,8 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lin
 		_unlag_skipped = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	_resolving_shot = shot
 	_unlag_fired_tick = mini(base, _tick)
-	_resolve_shot(shot, float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0)
+	var view := float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0
+	_resolve_shot(shot, view)
 	# Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
 	if not _unlag_traded.is_empty():
 		_confirm_traded_hits(shot)
@@ -743,18 +744,20 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lin
 	_resolving_shot = null
 	_unlag_shot = false
 	if _unlag_ray != null:
-		_log_shot_debug(shot, lag)
+		_log_shot_debug(shot, lag, view)
 
 
-## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back.
-func _log_shot_debug(shot: GSShot, lag: float) -> void:
+## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back. "view" is this
+## tick less the lag; "rewound" the tick actually traced, measured from the command's own base tick (a late command's is older).
+func _log_shot_debug(shot: GSShot, lag: float, rewound: float) -> void:
 	var victims: Array = []  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	var landed: Array = []  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	for damage in shot.damages:
 		victims.append(damage.victim)
 		# What the hit did: health and armour taken, or why it was refused (a protected spawn, a dead body).
 		landed.append(damage.refusal if damage.refusal != "" else str(snappedf(damage.health_lost + damage.armour_absorbed, 0.1)))  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0,  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
+	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0, "rewound": snappedf(rewound, 0.001),  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 		"origin": shot.origin.snappedf(0.001), "dir": shot.direction.snappedf(0.00001), "hit": victims, "landed": landed,
-		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped})
+		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped,
+		"spread": snappedf(_players[shot.attacker].spread_degrees(), 0.001) if _players.has(shot.attacker) else -1.0})
 	_unlag_ray = null

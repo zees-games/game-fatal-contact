@@ -244,6 +244,9 @@ var _lag_for_q := -1
 var _back_for := -1
 var _span_for := 0
 var _render_for := -1.0
+## The tick the frame on screen was drawn at, uncapped: where the server traces this tick's shot. Past
+## [constant FcGame.COLLISION_LAG_MAX_SEC] it is older than [member _render_for], and the targets' own pairs are chosen here.
+var _shot_render_for := -1.0
 var _targets_tick := -1
 var _targets_for: Array = []
 
@@ -265,6 +268,7 @@ func _command_for(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> FcNet
 		_span_for = 0
 		var lag := game.collision_lag(float(_lag_for_q) * 0.25) if game != null and _lag_for_q >= 0 else -1.0
 		_render_for = float(tick) - lag if lag >= 0.0 else -1.0
+		_shot_render_for = float(tick) - float(_lag_for_q) * 0.25 if lag >= 0.0 else -1.0
 		if lag >= 0.0 and net.interpolator.has_method(&"bracket_at"):
 			var pair: Vector2i = net.interpolator.call(&"bracket_at", _render_for)
 			if pair.x >= 0 and tick - pair.x < (1 << FcNetCommand.VIEW_BACK_BITS) and pair.y - pair.x < (1 << FcNetCommand.VIEW_SPAN_BITS):
@@ -273,10 +277,12 @@ func _command_for(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> FcNet
 	command.view_lag_q = _lag_for_q
 	command.view_back = _back_for
 	command.view_span = _span_for
-	if _render_for >= 0.0 and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+	if _shot_render_for >= 0.0 and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 		if _targets_tick != tick:
 			_targets_tick = tick
-			_targets_for = _view_targets(tick, _render_for, move)
+			# At the shot's view, not the collision's capped one: a client drawing more than the cap behind named pairs
+			# the server's view tick sat ticks before, and every target fell to the ring (fc-hitreg-hosted-gd-flaky).
+			_targets_for = _view_targets(tick, _shot_render_for, move)
 		command.view_targets = _targets_for
 	if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 		command.weapon = _local_weapon(tick)
@@ -310,7 +316,7 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 		var samples: Array = net.interpolator.track_samples(other.identity.net_id)
 		var own := _own_pair(samples, render, newest)
 		var drawn: Variant = _drawn_feet.get(other.identity.net_id) if fresh and own.x >= 0 else null
-		var ease := _drawn_ease(drawn, samples, own) if drawn is Vector3 else Vector3i.ZERO
+		var ease := _drawn_ease(drawn, samples, own, render) if drawn is Vector3 else Vector3i.ZERO
 		if own.x >= 0 and (own != room or render >= float(own.y) or ease != Vector3i.ZERO):
 			var entry := [other.identity.net_id, tick - own.x, own.y - own.x]
 			if ease != Vector3i.ZERO:
@@ -318,9 +324,10 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 			out.append(entry)
 	return out
 
-## How far, in millimetres, [param drawn] sits off the line through [param pair]'s samples at the drawn tick: the resume ease (GSNetInterpolator._ease_resume) the server cannot see.
-## Held at the newer past `max_extrapolation_sec`, as the interpolator holds it.
-func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i) -> Vector3i:
+## How far, in millimetres, [param drawn] sits off the line through [param pair]'s samples at [param render], the shot's view tick: the resume ease (GSNetInterpolator._ease_resume) the server cannot see.
+## Measured where the server's [method _target_source] puts the line for that view tick (clamped inside the pair, run on past the newer, held past `max_extrapolation_sec`),
+## not at the drawn frame's own tick: the server adds the ease to its line at the view tick, so a fast target's line moving between the two ticks would land the shot off the drawn body.
+func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i, render: float) -> Vector3i:
 	var a: Variant = null
 	var b: Variant = null
 	for sample: Dictionary in samples:
@@ -330,10 +337,13 @@ func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i) -> Vector3i:
 			b = (sample["values"] as Dictionary).get(&"net_position")
 	if not (a is Vector3 and b is Vector3):
 		return Vector3i.ZERO
-	var t := (_drawn_tick - float(pair.x)) / float(pair.y - pair.x)
-	if _drawn_tick - float(pair.y) > net.config.max_extrapolation_sec * float(net.config.tick_rate):
-		t = 1.0
-	var off := (drawn - (a as Vector3).lerp(b as Vector3, maxf(t, 0.0))) * FcNetCommand.EASE_PER_M
+	var at := render
+	if render <= float(pair.y) + SHOT_BRACKET_SLACK:
+		at = clampf(render, float(pair.x), float(pair.y))
+	elif render - float(pair.y) > net.config.max_extrapolation_sec * float(net.config.tick_rate):
+		at = float(pair.y)
+	var t := (at - float(pair.x)) / float(pair.y - pair.x)
+	var off := (drawn - (a as Vector3).lerp(b as Vector3, t)) * FcNetCommand.EASE_PER_M
 	return Vector3i(roundi(off.x), roundi(off.y), roundi(off.z))
 
 ## The [member FcNetCommand.weapon] of a firing command at [param tick]: the predicted player's weapon in hand, 0 while a switch is pending (bar a deploy ending at [param tick]; the server's own switch decides then) or with none.
