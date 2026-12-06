@@ -25,7 +25,7 @@ const OPEN_SIDE_M := 0.8
 static var gap := 0.5
 ## Frames (at 30 fps, lab._f) of each moving clip: the sprint leaves the lab room soon after, and the frames would be the
 ## room's backdrop. The wall run ends before the opponent view (4 m ahead) passes the room's far wall, about frame 46 at 60 fps.
-const RUN_FRAMES := {"unarmed_run": 40, "avatar_wallrun_left": 22, "avatar_wallrun_right": 22}
+const RUN_FRAMES := {"unarmed_run": 36, "avatar_wallrun_left": 22, "avatar_wallrun_right": 22}
 ## Seconds of sprint before the clip's first frame, so the run-up reaches the sprint speed.
 static var run_up := 0.6
 
