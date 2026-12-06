@@ -185,6 +185,15 @@ static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 	_dress_rig(rig, look.body)
 
 
+## Dresses the kill view's [param rig] for its killer's [param look] as [method _process] dresses the live view's own
+## arms: a team body ([param worn], with no server arm set on) shows only its arms and hands, anything else its whole
+## mesh. Without it the replay drew a team killer's collar and chest rig over the gun, unlike the arms they had held.
+static func dress_killer(rig: GSPlayerViewArms, look: GSHumanoidLook, worn: bool) -> void:
+	if GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL:
+		rig.hide_vertex_fn = Callable(rig, &"not_arm") if worn else Callable()  # perf-lint: allow dynamic_call gs-player-char 55 API, once per build
+	dress_for(rig, look)
+
+
 ## Sets [param rig]'s first-person tuning, once per built rig: the live view's arms and the kill view's (the killer's
 ## arms over the replay) are tuned alike, or the replay drew a different, longer pair of arms than the player had held.
 static func tune(rig: GSPlayerViewArms) -> void:

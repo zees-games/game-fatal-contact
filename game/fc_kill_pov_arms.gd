@@ -22,13 +22,20 @@ static func _live(node: Variant) -> bool:
 	return node != null and is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
 
 
+## Whether the rig parked under [param key] (FcKillPovView.look_for's) draws a team body as the live view does, its arms
+## only: the key names a worn body and the server's arm set is off.
+func _worn(key: String) -> bool:
+	return key.contains("|") and FcViewArms.arm_set_look(rules, _arm_set) == null
+
+
 ## An arm rig built with [param look], drawn as the server's arm set while one is on; [method _mount_arms] puts it under the replay camera.
-func _new_arms(look: GSHumanoidLook) -> GSPlayerViewArms:
+## [param worn]: see [method _worn].
+func _new_arms(look: GSHumanoidLook, worn := false) -> GSPlayerViewArms:
 	var rig := GSPlayerViewArms.new()
 	if rig.has_method(&"set_look_override"):
 		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
 	FcViewArms.tune(rig)
-	FcViewArms.dress_for(rig, look)
+	FcViewArms.dress_killer(rig, look, worn)
 	add_child(rig)
 	rig.build(look, 1.8)
 	remove_child(rig)
@@ -46,12 +53,12 @@ func _begin_arms(key: String, look: GSHumanoidLook) -> void:
 	var rig := GSPlayerViewArms.new()
 	if not rig.has_method(&"build_step"):
 		rig.free()
-		_park_arms(key, _new_arms(look))
+		_park_arms(key, _new_arms(look, _worn(key)))
 		return
 	if rig.has_method(&"set_look_override"):
 		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
 	FcViewArms.tune(rig)
-	FcViewArms.dress_for(rig, look)
+	FcViewArms.dress_killer(rig, look, _worn(key))
 	add_child(rig)
 	rig.call(&"build_begin", look, 1.8)
 	_building_arms = rig

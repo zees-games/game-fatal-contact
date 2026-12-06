@@ -6,7 +6,7 @@ const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 
-const EXPECTED_CHECKS := 77
+const EXPECTED_CHECKS := 80
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -513,8 +513,38 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 		view.present({})
 	_check(view.parked_arms().size() == KillPovView.RIGS, "past the pool's size the oldest arms go", str(view.parked_arms()))
+	_check_killer_team_arms(view, cam, aux, killer)
 	view.killer_look_fn = was
 	_check_killer_arms_warm(view)
+
+
+## Owner footage (fc-footage-2026-12-05, theme D): a team killer's arms in the kill view were not the arms they had
+## held. The live view draws a worn team body's arms and hands only (FcViewArms.team_look, `not_arm`); the kill view
+## drew the whole body's mesh. A killer whose key names a worn body gets the live view's arms-only dress, on a parked
+## rig rebuilt for them and on a new one; a killer in their own look keeps the whole mesh, also on that same rig.
+func _check_killer_team_arms(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, killer: Array) -> void:
+	killer[0] = ["arena-player-00000041|fc_swat|ffa", GSHumanoidLook.stock(3)]
+	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	var worn: GSPlayerViewArms = view.arms
+	if worn == null or not (&"hide_vertex_fn" in worn) or not worn.has_method(&"not_arm"):
+		view.present({})
+		print("SKIP killer team arms: this gs-player-char has no arms-only dress")
+		return
+	var fn: Callable = worn.hide_vertex_fn
+	_check(fn.is_valid() and bool(fn.call(&"Spine2", Vector3.ZERO)) and not bool(fn.call(&"LowerArm.L", Vector3.ZERO)), "a team killer's kill-view arms hide all but the arms, as the live view's do", str(fn))
+	view.present({})
+	killer[0] = ["arena-player-00000042", GSHumanoidLook.stock(3)]
+	for i in KillPovView.RIGS:  # each new key rebuilds the oldest parked rig, so the team killer's comes round again
+		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		if view.arms == worn:
+			break
+		view.present({})
+		killer[0] = ["arena-player-%08d" % (43 + i), GSHumanoidLook.stock(3)]
+	_check(view.arms == worn and not view.arms.hide_vertex_fn.is_valid(), "the same rig rebuilt for a killer in their own look draws the whole mesh again", "%s %s" % [view.arms == worn, view.arms.hide_vertex_fn])
+	view.present({})
+	var made: GSPlayerViewArms = view._new_arms(GSHumanoidLook.stock(3), view._worn("arena-player-00000044|fc_swat|ffa"))
+	_check(made.hide_vertex_fn.is_valid() and not view._worn("arena-player-00000044"), "a newly built team killer's rig is dressed arms-only too", str(made.hide_vertex_fn))
+	made.free()
 
 
 class _WarmPerson:

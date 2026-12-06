@@ -272,7 +272,9 @@ static func look_for(game: Object, id: int) -> Array:
 	# A team body is part of the key, so a killer who changed sides is a rebuild of the parked rig.
 	var team := int((player as Object).get(&"team")) if player is Object else -1
 	var wear := FcTeamBodies.wear_key(team, id, avatar)
-	return [String(key) if wear == "" else String(key) + "|" + wear, FcTeamBodies.look_of(avatar, key, team, id)]
+	var look := FcTeamBodies.look_of(avatar, key, team, id)
+	# A team body's arms as the live view draws them (FcViewArms.team_look).
+	return [String(key) if wear == "" else String(key) + "|" + wear, look if wear == "" else FcViewArms.arms_of(look)]
 
 
 ## Builds the spare view model, arms, effects, crosshair and ammo line a kill would otherwise make on its first frame.
@@ -323,7 +325,7 @@ func prepare_killer_arms(killer_id: int) -> void:
 	for entry: Array in _parked_arms:
 		if entry[0] == who[0]:
 			return
-	_park_arms(String(who[0]), _new_arms(who[1]))
+	_park_arms(String(who[0]), _new_arms(who[1], _worn(String(who[0]))))
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view
@@ -565,12 +567,12 @@ func _mount_arms(cam: Camera3D) -> void:
 		# Another killer's parked rig: a rebuild with this look, not a new rig.
 		if built_for != key:
 			var rebuilt := Time.get_ticks_usec()
-			FcViewArms.dress_for(arms, who[1])
+			FcViewArms.dress_killer(arms, who[1], _worn(key))
 			arms.build(who[1], 1.8)
 			FcFrameProbe.add(&"killview_arms_rebuild", rebuilt)
 	else:
 		var made := Time.get_ticks_usec()
-		arms = _new_arms(who[1])
+		arms = _new_arms(who[1], _worn(key))
 		FcFrameProbe.add(&"killview_arms_new", made)
 	_arms_key = key
 	arms.name = "KillerArms"
