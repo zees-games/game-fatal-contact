@@ -1,15 +1,16 @@
 extends SceneTree
 
 ## Other players' guns as the carry draws them: the offline client with its bots, a few bots each followed from the side and from the front for a while (running, shooting, and a reload forced part way), every frame logged with what the
-## carry was doing. Written to screenshots/carry/<bot>_{side,front}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
+## carry was doing. Written to screenshots/carry/<bot>_{side,front,quarter}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
 ## `--list` prints the scene matrix plan instead (one tp_carry row per weapon) and quits; `--weapon all` is every catalogue weapon.
-## `--sprint 1` holds each followed figure at a full sprint blend.
+## `--dist 1.4` brings the follow cameras closer (default 2.4), `--crouch 1` holds each bot crouched, `--crest ring` puts that crest on it. `--sprint 1` holds each followed figure at a full sprint blend.
 ## `--weapon smg[,pistol]` hands each followed bot one of those weapons (one bot per id, re-selected each frame if its brain switches), for an outside view of each gun. `--carry 0` turns AwWorldModel.person_carry off: the held gun's own kick and reload dip, for the comparison.
 
 const _Weapons := preload("render_weapons.gd")
 const ClipRules := preload("fc_clip_rules.gd")
 
 const FcPresentation := preload("../game/fc_presentation.gd")
+const FcAvatars := preload("../game/fc_avatars.gd")
 const OUT_DIR := "screenshots/carry"
 const EVERY := 0.15
 const SIZE := Vector2i(480, 480)
@@ -25,6 +26,9 @@ var _bots := 3
 var _frames := 24
 var _weapons: PackedStringArray = []
 var _sprint := false
+var _crouch := false
+var _dist := CAM_DIST
+var _crest: StringName = &""
 
 
 func _initialize() -> void:
@@ -40,6 +44,12 @@ func _initialize() -> void:
 				_bots = _weapons.size()
 			"--sprint":
 				_sprint = int(args[i + 1]) != 0
+			"--dist":
+				_dist = float(args[i + 1])
+			"--crouch":
+				_crouch = int(args[i + 1]) != 0
+			"--crest":
+				_crest = StringName("fc_crest_" + args[i + 1])
 			"--carry":
 				(AwWorldModel as Script).set(&"person_carry", int(args[i + 1]) != 0)
 	preload("../game/fc_weapon_roles.gd").ensure()
@@ -93,6 +103,7 @@ func _run() -> void:
 	_protect()
 	var side := _view()
 	var front := _view()
+	var quarter := _view()
 	var done := 0
 	for bot in client.get("game").players():
 		if done >= _bots:
@@ -102,6 +113,8 @@ func _run() -> void:
 		var want := StringName(_weapons[done]) if done < _weapons.size() else &""
 		done += 1
 		bot.health.invulnerable = true
+		if _crest != &"":
+			_wear_crest(bot)
 		for n in _frames:
 			if not is_instance_valid(bot) or not bot.is_alive() or bot.figure == null:
 				print("CARRY ", bot.name, " frame ", n, " gone")
@@ -116,6 +129,8 @@ func _run() -> void:
 			if n == _frames / 2:
 				print("CARRY ", bot.name, " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
 			var figure: Node3D = bot.figure
+			if _crouch:
+				bot.controller.state.crouch_fraction = 1.0  # held crouched for the shot (a crest on a crouching head)
 			if _sprint:
 				figure.set(&"_sprint", 1.0)  # held at a full sprint for the shot (a sprint's own pose: the port arms, the folded bipod)
 			var facing := -figure.global_basis.z
@@ -124,8 +139,9 @@ func _run() -> void:
 			var right := facing.cross(Vector3.UP)
 			var at := figure.global_position + Vector3.UP * 0.8
 			var first := n == 0
-			_follow(side, at, at + right * CAM_DIST + Vector3.UP * 0.2, first)
-			_follow(front, at, at + facing * CAM_DIST + Vector3.UP * 0.2, first)
+			_follow(side, at, at + right * _dist + Vector3.UP * 0.2, first)
+			_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, first)
+			_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, first)
 			# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
 			if n % 3 == 1:
 				var held := figure.find_child("*WorldModel*", true, false)
@@ -142,7 +158,10 @@ func _run() -> void:
 			var tag := "%s/%s_%%s_%02d.png" % [OUT_DIR, String(bot.name).to_snake_case(), n]
 			side.get_viewport().get_texture().get_image().save_png(tag % "side")
 			front.get_viewport().get_texture().get_image().save_png(tag % "front")
+			quarter.get_viewport().get_texture().get_image().save_png(tag % "quarter")
 			var carry: Variant = figure.get(&"carry")
+			var bip := figure.find_child("bipod", true, false) as Node3D
+			print("BIPOD %s %02d sprint_raw=%.2f bipod=%s" % [bot.name, n, float(figure.get(&"sprint_raw")), str(bip.transform.basis.get_euler()) if bip != null else "none"])
 			print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
 				bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
@@ -182,3 +201,20 @@ func _hand(bot: Object, id: StringName) -> bool:
 	# Instant, so a bot switching back between frames does not leave the views on a holster.
 	_Weapons._bring_up(bot.arsenal, def.slot)
 	return true
+
+
+## Puts crest `_crest` on `bot` as its avatar would wear it (the crown mount, the level flag FcPlayer reads), in place of any it has.
+func _wear_crest(bot: Object) -> void:
+	var avatar := FcAvatars.stock_avatar(StringName(bot.name))
+	avatar.set_part(FcAvatars.SLOT_CREST, _crest)
+	var crest := FcAvatars.crest_of(avatar)
+	var crown: Node3D = bot.figure.attachment(&"crest")
+	if crest == null or crown == null:
+		push_error("render_carry: no crest %s or crown mount" % _crest)
+		return
+	var old: Variant = bot.get(&"_crest")
+	if is_instance_valid(old):
+		(old as Node).free()
+	crown.add_child(crest)
+	bot.set(&"_crest", crest)
+	bot.set(&"_crest_level", bool(crest.get_meta(&"level", false)))
