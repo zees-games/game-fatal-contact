@@ -100,6 +100,10 @@ func _run() -> void:
 			break
 	await _wait(4.0)
 	var me = client.get("player")
+	# The bots are held invulnerable for the shot; with the spawn bubble on that draws a blue sphere round every one of them.
+	var cfg: Variant = client.get("game").get(&"config")
+	if cfg != null:
+		cfg.set(&"spawn_protection_bubble", false)
 	_protect()
 	var side := _view()
 	var front := _view()
