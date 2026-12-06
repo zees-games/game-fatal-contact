@@ -13,5 +13,5 @@ func _checks(item: String, clip: String, rows: Array[Dictionary]) -> Array[Dicti
 	if skeleton == null:
 		rows.append({"check": "smooth_bones", "pass": false, "value": "1", "limit": "0", "note": "no skeleton to sample"})
 		return rows
-	rows.append_array(Smooth.rows(poses, Smooth.bone_names(skeleton), float(fps), clip))
+	rows.append_array(Smooth.rows(poses, Smooth.bone_names(skeleton), float(fps), clip, lead_pose))
 	return rows

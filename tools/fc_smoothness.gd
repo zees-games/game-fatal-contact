@@ -10,10 +10,11 @@ const FAST_CLIPS: PackedStringArray = ["fire", "melee", "bolt", "throw", "jump"]
 
 
 ## The smoothness rows ({check, pass, value, limit, note}) of [param poses] (one Array of Quaternion per frame, in
-## [param names] order) for [param clip] (the name after any fp_/tp_ prefix).
-static func rows(poses: Array, names: PackedStringArray, fps: float, clip: String) -> Array[Dictionary]:
+## [param names] order) for [param clip] (the name after any fp_/tp_ prefix). [param lead] is the staged pose drawn one frame
+## before the first (the capture's lead_pose), so the step into frame 1 is judged against the motion that led into frame 0.
+static func rows(poses: Array, names: PackedStringArray, fps: float, clip: String, lead: Array = []) -> Array[Dictionary]:
 	var limits := {"fast": FAST_CLIPS.has(clip.trim_prefix("fp_").trim_prefix("tp_").trim_prefix("avatar_"))}
-	return SMOOTHNESS.evaluate(poses, names, fps, limits)
+	return SMOOTHNESS.evaluate(poses, names, fps, limits, PackedStringArray(), lead)
 
 
 ## The names of [param skeleton]'s bones, in the order the poses hold them.

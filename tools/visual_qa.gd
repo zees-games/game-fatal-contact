@@ -128,16 +128,7 @@ func _start_lead_in(clip: String) -> void:
 		root.get_tree().process_frame.connect(_lead_in)
 
 
-## The capture's cameras count as cameras for the figures' level of detail (GSHumanoidFrames.watchers): a figure only the behind or
-## opponent view sees would be stepped as off-screen, skipping frames and catching them up at a multiplied turn cap (a 39.6 deg snap).
-func _watch_cameras() -> void:
-	for camera in [first_person, views.behind_camera, views.opponent_camera]:
-		if camera != null and not GSHumanoidFrames.watchers.has(camera):
-			GSHumanoidFrames.watchers.append(camera)
-
-
 func _stage(item: String, clip: String) -> GSResult:
-	_watch_cameras()
 	_played = 0
 	_frames_seen = 0
 	if _is_figure_item(item):
