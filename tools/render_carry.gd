@@ -3,6 +3,7 @@ extends SceneTree
 ## Other players' guns as the carry draws them: the offline client with its bots, a few bots each followed from the side and from the front for a while (running, shooting, and a reload forced part way), every frame logged with what the
 ## carry was doing. Written to screenshots/carry/<bot>_{side,front}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
 ## `--list` prints the scene matrix plan instead (one tp_carry row per weapon) and quits; `--weapon all` is every catalogue weapon.
+## `--sprint 1` holds each followed figure at a full sprint blend.
 ## `--weapon smg[,pistol]` hands each followed bot one of those weapons (one bot per id, re-selected each frame if its brain switches), for an outside view of each gun. `--carry 0` turns AwWorldModel.person_carry off: the held gun's own kick and reload dip, for the comparison.
 
 const _Weapons := preload("render_weapons.gd")
@@ -23,6 +24,7 @@ var client: Node = null
 var _bots := 3
 var _frames := 24
 var _weapons: PackedStringArray = []
+var _sprint := false
 
 
 func _initialize() -> void:
@@ -36,6 +38,8 @@ func _initialize() -> void:
 			"--weapon":
 				_weapons = args[i + 1].split(",", false)
 				_bots = _weapons.size()
+			"--sprint":
+				_sprint = int(args[i + 1]) != 0
 			"--carry":
 				(AwWorldModel as Script).set(&"person_carry", int(args[i + 1]) != 0)
 	preload("../game/fc_weapon_roles.gd").ensure()
@@ -86,7 +90,7 @@ func _run() -> void:
 			break
 	await _wait(4.0)
 	var me = client.get("player")
-	me.health.invulnerable = true
+	_protect()
 	var side := _view()
 	var front := _view()
 	var done := 0
@@ -103,6 +107,7 @@ func _run() -> void:
 				print("CARRY ", bot.name, " frame ", n, " gone")
 				break
 			await _wait(EVERY)
+			_protect()
 			if not is_instance_valid(bot) or bot.figure == null:
 				break
 			if want != &"" and bot.held.equipped() != want and not _hand(bot, want):
@@ -111,6 +116,8 @@ func _run() -> void:
 			if n == _frames / 2:
 				print("CARRY ", bot.name, " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
 			var figure: Node3D = bot.figure
+			if _sprint:
+				figure.set(&"_sprint", 1.0)  # held at a full sprint for the shot (a sprint's own pose: the port arms, the folded bipod)
 			var facing := -figure.global_basis.z
 			facing.y = 0.0
 			facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
@@ -136,8 +143,8 @@ func _run() -> void:
 			side.get_viewport().get_texture().get_image().save_png(tag % "side")
 			front.get_viewport().get_texture().get_image().save_png(tag % "front")
 			var carry: Variant = figure.get(&"carry")
-			print("CARRY %s %02d held=%s speed=%.1f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
-				bot.controller.state.horizontal_speed(), bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
+			print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
+				bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
 
@@ -157,6 +164,13 @@ func _follow(cam: Camera3D, at: Vector3, want: Vector3, snap: bool) -> void:
 			to = at + off / dist * maxf(at.distance_to(hit.point) - CAM_CLEAR, CAM_MIN)
 	cam.global_position = to
 	cam.look_at(at, Vector3.UP)
+
+
+## Every player invulnerable, so the bots do not shoot the followed one out of the shot (a marksman dropped at frame 0 before this). Asked again each frame: a bot that joins or respawns has no flag.
+func _protect() -> void:
+	for p in client.get("game").players():
+		if p != null and p.health != null:
+			p.health.invulnerable = true
 
 
 ## Gives (full) and equips `id` on `bot`. False if the catalogue has no such weapon.

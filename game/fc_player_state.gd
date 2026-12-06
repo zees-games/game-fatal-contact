@@ -747,6 +747,8 @@ var _still_for: float = 0.0
 ## what hangs off it (gun, held sprite, crest, spawn bubble) is hidden too rather than floating alone.
 var beyond_figure: bool = false
 var _crest: Node3D = null
+## True when the crest stays level whatever the head does ([constant FcAvatars.LEVEL_CRESTS]).
+var _crest_level := false
 var _lod_frames: int = 0
 var _lod_delta: float = 0.0
 

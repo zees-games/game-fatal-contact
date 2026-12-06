@@ -365,11 +365,19 @@ func _anim_gate_step(delta: float, drawn: GSFpsState) -> float:
 	return step
 
 
+## Lays a level crest flat: its axes the world's, turned only with the body's yaw (the crown mount nods and crouches with the head).
+func _level_crest() -> void:
+	var ahead := -global_basis.z
+	_crest.global_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)).scaled(_crest.global_basis.get_scale())
+
+
 ## What [method _present_rest] does after the figure: beacon, bubble, mend.
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	# Each call is skipped when it would do nothing: no beacon or bubble shown or wanted, nothing broken to mend. At 127 bodies
 	# the three calls a frame were most of this tail, and almost every body has none of the three.
 	var t := FcFrameProbe.lap_start()
+	if _crest_level and is_instance_valid(_crest) and _crest.visible:
+		_level_crest()
 	if beacon or beacon_marker != null:
 		_present_beacon(delta, drawn.position)
 	t = FcFrameProbe.lap(&"r_beacon", t)

@@ -379,6 +379,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	if crown != null:
 		crown.add_child(crest)
 		_crest = crest
+		_crest_level = bool(crest.get_meta(&"level", false))
 	elif crest != null:
 		crest.free()
 

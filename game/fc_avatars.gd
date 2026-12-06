@@ -316,6 +316,10 @@ static func look_of(stored: GSAvatar, player_key: StringName) -> GSHumanoidLook:
 ## through it. Read off a rendered head: the crown mount is the top of the mesh.
 const CREST_LIFT := {&"fc_crest_fin": 0.09, &"fc_crest_ring": 0.08}
 
+## The crests that lie flat whatever the head does: a ring on a nodding or crouching head bone was a tilted green ring over the
+## player (FC judge); [method FcPlayer._level_crest] keeps it level and turns it with the body only.
+const LEVEL_CRESTS: Array[StringName] = [&"fc_crest_ring"]
+
 
 ## The avatar's crest as a model to hang on a person's crown mount (`attachment(&"crest")`),
 ## tinted the document's colour; null when the avatar wears none or the part will not load.
@@ -336,6 +340,7 @@ static func crest_of(stored: GSAvatar) -> Node3D:
 		return null
 	var crest := scene.instantiate() as Node3D
 	crest.name = "Crest"
+	crest.set_meta(&"level", LEVEL_CRESTS.has(part))
 	crest.position = Vector3(0.0, float(CREST_LIFT.get(part, 0.08)), 0.0)
 	if crest is GeometryInstance3D:
 		(crest as GeometryInstance3D).set_instance_shader_parameter(
