@@ -67,7 +67,8 @@ func _one(id: StringName, catalogue: GSMapCatalogue) -> void:
 	var refused := PackedStringArray()
 	for m in listed:
 		var mode: FcMode = FcModes.by_id(StringName(m))
-		if mode != null and not FcMaps.supports_mode(def, mode):
+		# A listed mode the map x mode audit refuses (cp-balloon-race: its balloons sit behind logic switches the converter does not run) is refused on purpose, and headless_map_modes holds that row.
+		if mode != null and not map.unplayable_modes.has(m) and not FcMaps.supports_mode(def, mode):
 			refused.append(m)
 	_check(def != null and refused.is_empty(), "%s's catalogue row supports each mode it lists" % id, str(refused))
 	var plays := PackedStringArray()
