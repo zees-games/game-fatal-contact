@@ -9,8 +9,10 @@ const FcContent := preload("res://game/fc_content.gd")
 const SEQ_FPS := 15.0
 const SEQ_SEC := 6.0  # the cap; the clip ends with the kill view
 ## How long the killer fires before the kill, and how long each strafe leg lasts.
-const FIRE_SEC := 4.0
-const STRAFE_SEC := 1.0
+const FIRE_SEC := 2.0
+const LEAD_SEC := 2.0
+const TURN_DEG_PER_STEP := 3.0
+const STRAFE_SEC := 0.6
 
 var _out := "res://screenshots/solo_killview"
 var _client: Node = null
@@ -115,7 +117,7 @@ func _run() -> void:
 	quit(0 if started else 1)
 
 
-## The bot farthest (within 25 m) along an unobstructed line to [param me], so the replayed eye does not stare at a pillar.
+## A bot 5-9 m from [param me] along an unobstructed line (the farthest such), so the replayed eye does not stare at a pillar and the body is near.
 func _with_clear_view(game: Object, me: Object, bots: Dictionary) -> Object:
 	var best: Object = null
 	var best_d := -1.0
@@ -125,7 +127,7 @@ func _with_clear_view(game: Object, me: Object, bots: Dictionary) -> Object:
 		var from: Vector3 = (b as Node3D).global_position + Vector3(0.0, 1.6, 0.0)
 		var to: Vector3 = (me as Node3D).global_position + Vector3(0.0, 1.6, 0.0)
 		var d := from.distance_to(to)
-		if d > 25.0 or d < 4.0 or not (trace as GSTrace).line_of_sight(from, to) or not _open_ahead(trace as GSTrace, from, to):
+		if d > 9.0 or d < 5.0 or not (trace as GSTrace).line_of_sight(from, to) or not _open_ahead(trace as GSTrace, from, to):
 			continue
 		if d > best_d:
 			best_d = d
@@ -145,9 +147,9 @@ func _place_in_view(game: Object, me: Object, bot: Object) -> float:
 	var trace := game.combat.trace as GSTrace
 	var eye := Vector3(0.0, 1.6, 0.0)
 	var at: Vector3 = (me as Node3D).global_position
-	for d: float in [12.0, 9.0, 6.0]:
-		for k in 12:
-			var spot := at + Vector3(0.0, 0.0, d).rotated(Vector3.UP, k * TAU / 12.0)
+	for d: float in [8.0, 7.0, 6.0, 9.0]:
+		for k in 24:
+			var spot := at + Vector3(0.0, 0.0, d).rotated(Vector3.UP, k * TAU / 24.0)
 			if trace.line_of_sight(spot + eye, at + eye) and trace.line_of_sight(spot + eye, spot - Vector3(0.0, 1.0, 0.0)) == false and _open_ahead(trace, spot + eye, at + eye):
 				bot.controller.teleport(spot)
 				await _wait(2.0)
@@ -156,7 +158,7 @@ func _place_in_view(game: Object, me: Object, bot: Object) -> float:
 	return -1.0
 
 
-## True when a fan of rays within 30 degrees of the line to [param to] runs free for 6 m, so the replayed eye looks across open ground, not along a wall.
+## True when a fan of rays within 30 degrees of the line to [param to] runs free for 6 m (and 4 m to each side, 6 m up), so the replayed eye looks across open ground, not along a wall.
 func _open_ahead(trace: GSTrace, eye: Vector3, to: Vector3) -> bool:
 	var ahead := to - eye
 	ahead.y = 0.0
@@ -165,7 +167,14 @@ func _open_ahead(trace: GSTrace, eye: Vector3, to: Vector3) -> bool:
 		var q := PhysicsRayQueryParameters3D.create(eye, eye + ahead.rotated(Vector3.UP, deg_to_rad(deg)), 0xFFFFFFFF)
 		if not root.world_3d.direct_space_state.intersect_ray(q).is_empty():
 			return false
-	return true
+	# The strafe sweeps sideways, and an overhang above the eye fills the frame's top: both must be open too.
+	var side := ahead.normalized() * 4.0
+	for deg: float in [-90.0, 90.0]:
+		var q := PhysicsRayQueryParameters3D.create(eye, eye + side.rotated(Vector3.UP, deg_to_rad(deg)), 0xFFFFFFFF)
+		if not root.world_3d.direct_space_state.intersect_ray(q).is_empty():
+			return false
+	var up := PhysicsRayQueryParameters3D.create(eye, eye + Vector3(0.0, 6.0, 0.0), 0xFFFFFFFF)
+	return root.world_3d.direct_space_state.intersect_ray(up).is_empty()
 
 
 ## Turns [param who] to face [param target] before the shot, so the replayed eye looks at the victim and not a wall.
@@ -181,27 +190,41 @@ func _aim_at(who: Object, target: Object) -> void:
 		who.set(&"view_now", Vector2(yaw, 0.0))
 
 
-## Holds [param killer]'s trigger on [param target] for [param sec] seconds, strafing left and right, so the kill view's
-## recording has real shots (fire count, recoil) and a moving eye, as a bot's kill in a match has.
+## Turns [param who] toward [param target] by at most [param max_deg], the way a player's mouse does: no whole-frame snap in the replayed eye.
+func _track(who: Object, target: Object, max_deg: float) -> void:
+	var d: Vector3 = (target as Node3D).global_position - (who as Node3D).global_position
+	var want := rad_to_deg(atan2(-d.x, -d.z))
+	var yaw: float = who.controller.state.yaw
+	yaw += clampf(wrapf(want - yaw, -180.0, 180.0), -max_deg, max_deg)
+	who.controller.state.yaw = yaw
+	var hold: GSFpsCommand = who.get_meta(&"bot_move")
+	hold.yaw = yaw
+	if who.get(&"view_now") != null:
+		who.set(&"view_now", Vector2(yaw, 0.0))
+
+
+## The killer strafes, tracking the victim with a limited turn rate, for LEAD_SEC (the replay's whole lead window shows a
+## moving eye), then holds the trigger for up to FIRE_SEC so the recording has real shots (fire count, recoil).
 func _fire_at(killer: Object, target: Object, sec: float) -> void:
-	var steps := int(sec / STRAFE_SEC)
-	for i in steps:
-		_aim_at(killer, target)
+	var fire := GSWeaponCommand.new()
+	fire.buttons = GSWeaponCommand.BUTTON_ATTACK
+	var t := 0.0
+	while t < LEAD_SEC + sec:
+		var firing := t >= LEAD_SEC
+		_track(killer, target, TURN_DEG_PER_STEP)
 		var move: GSFpsCommand = killer.get_meta(&"bot_move")
-		move.move = Vector2(1.0 if i % 2 == 0 else -1.0, 0.0)
-		var fire := GSWeaponCommand.new()
-		fire.buttons = GSWeaponCommand.BUTTON_ATTACK
-		fire.yaw = move.yaw
-		fire.pitch = move.pitch
-		killer.set_meta(&"bot_fire", fire)
-		# The real shots may kill first: stop there, so the kill view's frames are not spent firing at a body.
-		# A quarter magazine is kept, so the replayed eye is not reloading or dry-firing through the clip.
-		for k in int(STRAFE_SEC / 0.1):
-			await _wait(0.1)
-			if not target.is_alive() or _low_magazine(killer):
-				break
-		if not target.is_alive() or _low_magazine(killer):
+		move.move = Vector2(1.0 if int(t / STRAFE_SEC) % 2 == 0 else -1.0, 0.0)
+		if firing:
+			fire.yaw = move.yaw
+			fire.pitch = move.pitch
+			killer.set_meta(&"bot_fire", fire)
+		await _wait(0.05)
+		t += 0.05
+		# The real shots may kill first: stop there. A quarter magazine is kept, so the eye is not reloading.
+		if firing and (not target.is_alive() or _low_magazine(killer)):
 			break
+	var still: GSFpsCommand = killer.get_meta(&"bot_move")
+	still.move = Vector2.ZERO
 	var fired: int = killer.weapons.fire_seq if killer.weapons != null else -1
 	print("killer ", _held_id(killer), " fire_seq ", fired)
 
@@ -243,9 +266,20 @@ func _run_seq() -> void:
 		if view == null or not view.is_active():
 			break
 		_shot("kill_%03d" % i)
+		_log_eye(i, view)
 		saved += 1
 	print("kill view frames: ", saved)
 	quit(0 if saved > 0 else 1)
+
+
+## One line per saved frame: the viewport camera's place and aim and the replayed second, to find a snap or a freeze.
+func _log_eye(i: int, view: Object) -> void:
+	var cam := root.get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var f := -cam.global_basis.z
+	var t: float = view.kv.killcam.progress() if view.kv != null and view.kv.killcam != null else -1.0
+	print("EYE %03d pos=(%.2f %.2f %.2f) fwd=(%.3f %.3f %.3f) fov=%.1f prog=%.3f" % [i, cam.global_position.x, cam.global_position.y, cam.global_position.z, f.x, f.y, f.z, cam.fov, t])
 
 
 func _run_final(game: Object, me: Object, bots: Dictionary) -> void:
