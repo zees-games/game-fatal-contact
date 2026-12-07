@@ -214,6 +214,28 @@ func _stage_lab(bot: Object) -> void:
 	if _lab_at == null:
 		_lab_at = bot.global_position + Vector3.UP * 0.02
 	bot.controller.teleport(_lab_at, 0.0, 0.0)
+	_clear_lab_debris(bot)
+
+
+## The lab's clean floor and walls: bullet-hole decals gone and any dropped gun hidden (the bots' earlier weapon swaps leave one on the floor), so the stills show the carry alone.
+func _clear_lab_debris(bot: Object) -> void:
+	var blood := (Engine.get_main_loop() as SceneTree).root.find_child("Blood", true, false) as Node3D
+	if blood != null:
+		blood.visible = false
+	for d in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Decal", true, false):
+		(d as Node3D).visible = false
+	for fx in (Engine.get_main_loop() as SceneTree).root.find_children("*", "", true, false):
+		if fx.has_method(&"decal_count") and fx.has_method(&"clear"):
+			fx.call(&"clear")
+	var near: Vector3 = _lab_at if _lab_at != null else Vector3.ZERO
+	for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Node3D", true, false):
+		var node := n as Node3D
+		if node.global_position.distance_to(near) > 6.0 or bot.is_ancestor_of(node) or node.is_ancestor_of(bot) or node == bot:
+			continue
+		var low := String(node.name).to_lower()
+		if low.contains("pickup") or low.contains("dropped") or low.contains("drop"):
+			node.visible = false
+			print("LABHIDE ", node.get_path(), " ", node.get_class())
 
 
 ## Moves [param cam] toward [param want] (looking at [param at]) a share of the way per frame, so a bot turning on the spot
