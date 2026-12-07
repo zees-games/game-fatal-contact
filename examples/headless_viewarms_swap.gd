@@ -31,6 +31,10 @@ const HAND_SPAN_MAX := 0.8
 const HAND_SPAN_WALL_MAX := 1.0
 ## Seconds a swap is given to settle (the forearm eases at FORE_RATE, under a second end to end).
 const SETTLE_S := 1.6
+## An elbow pole still slewing faster than this (per frame) is a rig still moving: a held two-hand gun's settles under 0.003.
+const POLE_REST := 0.005
+## Seconds the elbows are given to come to rest after the settle (the first rifle draw's support elbow is still turning at 1.6 s).
+const POLE_REST_BY_S := 4.0
 ## Seconds the view model is given to draw the held weapon (a first draw waits on its staged, asynchronous mount).
 const DRAWN_BY_S := 20.0
 
@@ -267,9 +271,16 @@ func _swap(me: Node, slot: int) -> void:
 	while me.arsenal.is_reloading() and Time.get_ticks_msec() < reload_by:
 		_sample()
 		await get_tree().process_frame
+	# The first draw of a two-hand gun brings the support elbow over from the last grip a few degrees a frame
+	# (pole speed 0.023 and a 2.5 degree turn still unwinding at 1.6 s): its upper arm then reads 0.211 against
+	# 0.215..0.224 at rest, which was the rifle's 2026-12 drift flake. Measure once both elbows have stopped.
+	var rest_poles_by := Time.get_ticks_msec() + int(POLE_REST_BY_S * 1000.0)
+	while not _elbows_at_rest() and Time.get_ticks_msec() < rest_poles_by:
+		_sample()
+		await get_tree().process_frame
 	# Never measure a moving rig: a drift then names the timing, not the arms (the 2026-12 flake).
-	if me.arsenal.is_reloading() or not _draws_held(me):
-		_check(false, "slot %d is drawn and still before the measure" % slot, "reloading %s, view model %s" % [me.arsenal.is_reloading(), _view_model_id()])
+	if me.arsenal.is_reloading() or not _draws_held(me) or not _elbows_at_rest():
+		_check(false, "slot %d is drawn and still before the measure" % slot, "reloading %s, view model %s, elbows %s" % [me.arsenal.is_reloading(), _view_model_id(), _elbow_state()])
 		return
 	_swaps += 1
 	var id: StringName = me.arsenal.current().def.id
@@ -427,6 +438,27 @@ func _draws_held(me: Node) -> bool:
 	var vm: Node = _client.get("view_model")
 	var cur = me.arsenal.current()
 	return vm != null and cur != null and vm.get(&"_late_art") == null and _view_model_id() == cur.def.id
+
+
+## The first-person arms (GSPlayerViewArms), or null.
+func _arms() -> Object:
+	var va: Node = _client.get("view_arms")
+	return va.get(&"arms") if va != null else null
+
+
+## Both elbow poles have stopped slewing (under [constant POLE_REST] a frame): the arms are at rest, not still turning over from the last grip.
+func _elbows_at_rest() -> bool:
+	var ar := _arms()
+	if ar == null:
+		return true
+	return absf(float(ar.get(&"_pole_speed_right"))) < POLE_REST and absf(float(ar.get(&"_pole_speed_left"))) < POLE_REST
+
+
+func _elbow_state() -> String:
+	var ar := _arms()
+	if ar == null:
+		return "-"
+	return "pole %.4f/%.4f turn %.2f/%.2f" % [float(ar.get(&"_pole_speed_right")), float(ar.get(&"_pole_speed_left")), float(ar.get(&"_turn_right")), float(ar.get(&"_turn_left"))]
 
 
 ## The weapon in [param slot] is coming up in the view model: drawn by it and part way out of the holster.
