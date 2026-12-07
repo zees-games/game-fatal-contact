@@ -19,7 +19,13 @@ const TAGS := {
 static var shared: GSWeaponIconStyle = _make()
 
 
+## The scoped bolt-actions' own sprites (gs-ui 31): below it the stock tags drew a green modern sniper over the wooden
+## rifle in the hands and a wood-furniture rifle over the grey marksman (fc-sniper-hud-icon-mismatch).
+const BOLT_TAGS := {&"sniper": &"scoped_bolt", &"marksman": &"scoped_bolt_steel"}
+const BOLT_TAGS_LEVEL := 31
+
+
 static func _make() -> GSWeaponIconStyle:
 	var s := GSWeaponIconStyle.new()
-	s.tags = TAGS
+	s.tags = TAGS.merged(BOLT_TAGS, true) if GSAddonApi.build_level("gs_ui") >= BOLT_TAGS_LEVEL else TAGS
 	return s

@@ -374,6 +374,11 @@ func _test_outcome() -> void:
 
 func _test_interface_rest(hud: FcHud, menu, board) -> void:
 	_check(not menu.any_open(), "and closes")
+	if GSAddonApi.build_level("gs_ui") >= FcWeaponIcons.BOLT_TAGS_LEVEL:
+		for id: StringName in FcWeaponIcons.BOLT_TAGS:
+			var drawn := FcWeaponIcons.shared.texture(id) as AtlasTexture
+			var stock := GSWeaponIcons.stock().texture_for(FcWeaponIcons.BOLT_TAGS[id]) as AtlasTexture
+			_check(drawn != null and stock != null and drawn.region == stock.region, "the %s's slot icon is the scoped bolt-action it draws" % id)
 	board.follow("")
 
 	menu.queue_free()
