@@ -20,6 +20,10 @@ const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
 const SWAP_ROUNDS := 3
 const LAUNCHER_CLIPS: Array[String] = ["quad_launcher", "grenade_launcher", "rocket_launcher"]
 const LAUNCHER_WAIT := 0.04
+## Bolt guns fire once per press (gs-game's base drive presses fire every 9th frame and holds it), so their FP frame on the press
+## frame is filmed LAUNCHER_WAIT after it, as a launcher's: saved on the press tick it always showed the gun before the shot and the
+## next frame, 0.3 s on, the bolt already working: no clip ever showed a flash or a kick (FC judge round 6, marksman/sniper).
+const BOLT_CLIPS: Array[String] = ["marksman", "sniper"]
 const ClipRules := preload("fc_clip_rules.gd")
 const Bindings := preload("../game/fc_bindings.gd")
 ## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
@@ -31,6 +35,8 @@ var actions: PackedStringArray = []
 ## The attachment ids of --fit, put on the filmed weapon.
 var fits: PackedStringArray = []
 var _listing := false
+## The frame [method _drive] last drove (the base drive's fire press is every 9th, held for 6).
+var _frame_i := -1
 
 
 func _initialize() -> void:
@@ -92,6 +98,7 @@ static func _action_of(clip: String) -> String:
 
 ## An action clip holds its own key on the press frames and walks the route between them; a plain clip is the base drive.
 func _drive(me: Node, i: int) -> void:
+	_frame_i = i
 	var action := _action_of(_asked)
 	if action == "":
 		super(me, i)
@@ -188,6 +195,9 @@ func _is_melee(me: Node, clip: String) -> bool:
 		return true
 	clip = _weapon_of(clip)
 	if LAUNCHER_CLIPS.has(clip):
+		melee_wait = LAUNCHER_WAIT
+		return true
+	if BOLT_CLIPS.has(clip) and _action_of(_asked) == "" and _frame_i % 9 == 0:
 		melee_wait = LAUNCHER_WAIT
 		return true
 	melee_wait = MELEE_WAIT

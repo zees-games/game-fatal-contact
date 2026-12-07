@@ -46,6 +46,15 @@ func _wait(sec: float) -> void:
 
 
 var _debug_pose := false
+## --cycle: after the measure, a bolt or pump gun is also shot at points through its cycle
+## (screenshots/viewmodel_real_<id>_cycle_<ms>.png), each with a VMPOSE line.
+var _cycle_shots := false
+## Seconds after the shot the --cycle frames are taken at, on the sniper's 45 rpm gap (1.33 s).
+const CYCLE_AT := [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1.05, 1.15]
+## --wall: after the measure, a wall is stood square in front of the eye at each of these distances (m) and, turned 35 degrees, at the
+## middle one (screenshots/viewmodel_real_<id>_wall_<cm>[_angled].png, each with a VMPOSE line): a long gun pushed back by a wall.
+var _wall_shots := false
+const WALL_AT := [1.2, 0.9, 0.7, 0.5, 0.35]
 
 
 ## The name of the bone that weighs most on vertex [param v] (for a VMTORN line).
@@ -68,6 +77,10 @@ func _run() -> void:
 		elif a == "--debug-pose":
 			preload("../game/fc_view_arms.gd").debug_pose = true
 			_debug_pose = true
+		elif a == "--cycle":
+			_cycle_shots = true
+		elif a == "--wall":
+			_wall_shots = true
 	for i in 600:
 		await _wait(0.1)
 		var p: Object = client.get("player")
@@ -148,6 +161,64 @@ func _measure(id: String) -> void:
 	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
 	failed = failed or bad
 	_print_pose(id)
+	if _cycle_shots:
+		await _cycle(id)
+	if _wall_shots:
+		await _walls(id)
+
+
+## Frames with a wall in front of the eye: square at each [constant WALL_AT] distance, then turned at the middle one.
+func _walls(id: String) -> void:
+	var cam := root.get_camera_3d()
+	if cam == null:
+		return
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 0.1)
+	shape.shape = box
+	body.add_child(shape)
+	var mesh := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = box.size
+	mesh.mesh = bm
+	body.add_child(mesh)
+	root.add_child(body)
+	var shots: Array = []
+	for d in WALL_AT:
+		shots.append([float(d), 0.0, ""])
+	shots.append([float(WALL_AT[2]), 35.0, "_angled"])
+	for s in shots:
+		var eye := cam.global_transform
+		var face := Basis(Vector3.UP, eye.basis.get_euler().y + deg_to_rad(float(s[1])))
+		body.global_transform = Transform3D(face, eye.origin - eye.basis.z * float(s[0]) - face.z * 0.05)
+		await _wait(0.8)
+		paused = true
+		await _frame("screenshots/viewmodel_real_%s_wall_%03d%s.png" % [id, int(float(s[0]) * 100.0), s[2]])
+		_print_pose("%s@wall%.2f%s" % [id, float(s[0]), s[2]])
+		paused = false
+	body.queue_free()
+	await _wait(0.8)
+
+
+## Frames through the gun's cycle, each frozen after one process step at its time (the cycle advances with the frame's delta).
+func _cycle(id: String) -> void:
+	var model: Node = client.get("view_model")
+	if model == null or not (model.get(&"_cycle_t") is float):
+		return
+	for t in CYCLE_AT:
+		model.call(&"_start_cycle", 60.0 / 45.0)
+		if float(model.get(&"_cycle_t")) < 0.0:
+			print("VMCYCLE ", id, " no cycle")
+			return
+		model.set(&"_cycle_t", float(t))
+		await process_frame
+		await process_frame
+		paused = true
+		await _frame("screenshots/viewmodel_real_%s_cycle_%04d.png" % [id, int(t * 1000.0)])
+		_print_pose("%s@%.2f" % [id, t])
+		paused = false
+	model.call(&"_end_cycle")
 
 
 ## A `VMPOSE <id>` line: on screen (px) where each wrist is against where it was sent (grip, support), each elbow, and the worst wrist miss (m).
@@ -220,6 +291,7 @@ func _stretch(node: Node) -> Array:
 	var torn := 0
 	var cut := 0
 	var flat := 0
+	var undrawn := 0
 	var cam := node.get_viewport().get_camera_3d()
 	var to_cam := cam.global_transform.affine_inverse()
 	for mi in node.find_children("*", "MeshInstance3D", true, false):
@@ -235,6 +307,9 @@ func _stretch(node: Node) -> Array:
 			var weights = arr[Mesh.ARRAY_WEIGHTS]
 			if idx == null or bones == null or weights == null:
 				continue
+			var palm_param = m.get_instance_shader_parameter(&"palm_from")
+			var palm_from: float = float(palm_param) if palm_param != null else 0.0
+			var rest: PackedFloat32Array = arr[Mesh.ARRAY_CUSTOM0] if arr[Mesh.ARRAY_CUSTOM0] is PackedFloat32Array else PackedFloat32Array()
 			var per: int = bones.size() / verts.size()
 			var posed := PackedVector3Array()
 			posed.resize(verts.size())
@@ -271,6 +346,11 @@ func _stretch(node: Node) -> Array:
 					var bind := verts[i0].distance_to(verts[i1])
 					if bind < 0.002:
 						continue
+					# An edge the arms' material never draws (the kit's palm under real hands, GSPlayerViewArms' palm_from):
+					# its fingers shrink to the wrist, so its skin folds, and it was counted torn though no pixel of it shows.
+					if palm_from > 0.0 and rest.size() >= verts.size() * 4 and absf(rest[i0 * 4]) > palm_from and absf(rest[i1 * 4]) > palm_from and rest[i0 * 4 + 3] < 1.5 and rest[i1 * 4 + 3] < 1.5:
+						undrawn += 1
+						continue
 					var r := posed[i0].distance_to(posed[i1]) / bind
 					worst = maxf(worst, r)
 					if r > MAX_EDGE_STRETCH:
@@ -278,4 +358,6 @@ func _stretch(node: Node) -> Array:
 						if _debug_pose:
 							print("VMTORN %s r=%.2f bones %s / %s" % [m.name, r, _top_bone(m, sk, bones, weights, per, i0), _top_bone(m, sk, bones, weights, per, i1)])
 						break
+	if _debug_pose:
+		print("VMUNDRAWN %d edges past palm_from skipped" % undrawn)
 	return [worst, torn, cut, flat]
