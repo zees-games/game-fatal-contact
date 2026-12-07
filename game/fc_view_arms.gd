@@ -195,7 +195,7 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 ## The hands' closing on a turn-bolt's knob (fc-weapons' bolt_grip_amount), set with each frame's hands: the
 ## model's own arms are hidden and never reach these fields.
 func _close_bolt_hands(model: AwViewModel) -> void:
-	if model == null or not _has_bolt_grip or not model.has_method(&"bolt_grip_amount"):
+	if model == null or not _has_bolt_grip or not model.has_method(&"bolt_grip_amount"):  # perf-lint: allow dynamic_call fc-weapons 63 API, cheap guard
 		return
 	arms.set(&"bolt_grip", model.bolt_grip_amount())  # perf-lint: allow dynamic_call checked once at mount, fc-weapons 63
 	arms.set(&"cycle_grip", model.cycle_grip_amount())  # perf-lint: allow dynamic_call same gate
