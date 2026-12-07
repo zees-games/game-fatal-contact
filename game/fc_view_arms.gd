@@ -57,6 +57,9 @@ const OWN_ARMS_LEVEL := 61
 ## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
 ## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
 static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
+## The glove of every other body (an FFA player's own look): the same coyote tan. The addon's glove for a look is a dark olive that
+## the real-match light drew as flat dark brown hands with no knuckle detail (FC judge round 8, sniper).
+const DEFAULT_GLOVE := Color("7a6449")
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
 ## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
 ## Edit or add ids. Empty: fc_military's bare forearms filled the view as flat orange tubes in every FC judge pass
@@ -381,7 +384,7 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	# The addon's default sleeve (2b2f2a) read as a black pipe under the real-match light (FC judge, marksman/sniper arms): a mid olive drab.
 	rig.sleeve_colour = SLEEVE_DRAB
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
-	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, Color(0, 0, 0, 0))
+	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, DEFAULT_GLOVE)
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
