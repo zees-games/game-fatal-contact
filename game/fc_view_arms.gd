@@ -123,6 +123,7 @@ var _has_min_depth := false
 var _has_draw_depth := false
 var _has_debug_pose := false
 var _has_throw_grip := false
+var _has_bolt_grip := false
 var _body_windup := false
 ## Whether the firing hand turns with a turn-bolt's handle as it works it ([constant HAND_AXES_LEVEL], [constant BOLT_HAND_LEVEL]).
 var _bolt_axes := false
@@ -160,6 +161,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	mounted._has_draw_depth = &"draw_depth" in mounted.arms
 	mounted._has_debug_pose = &"debug_pose" in mounted.arms
 	mounted._has_throw_grip = &"throw_grip" in mounted.arms
+	mounted._has_bolt_grip = &"bolt_grip" in mounted.arms and &"cycle_grip" in mounted.arms
 	mounted._body_windup = body != null and &"windup" in body
 	mounted._bolt_axes = GSAddonApi.build_level("gs_player_char") >= HAND_AXES_LEVEL and GSAddonApi.build_level("fc_weapons") >= BOLT_HAND_LEVEL
 	mounted._sleeves = GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL
@@ -187,6 +189,16 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
 	if _bolt_axes:
 		_turn_bolt_hand(model, anchor)
+		_close_bolt_hands(model)
+
+
+## The hands' closing on a turn-bolt's knob (fc-weapons' bolt_grip_amount), set with each frame's hands: the
+## model's own arms are hidden and never reach these fields.
+func _close_bolt_hands(model: AwViewModel) -> void:
+	if model == null or not _has_bolt_grip or not model.has_method(&"bolt_grip_amount"):
+		return
+	arms.set(&"bolt_grip", model.bolt_grip_amount())  # perf-lint: allow dynamic_call checked once at mount, fc-weapons 63
+	arms.set(&"cycle_grip", model.cycle_grip_amount())  # perf-lint: allow dynamic_call same gate
 
 
 ## The firing hand turned with a turn-bolt's handle while it works it, back to the gun's own axes on the grip: before it,
