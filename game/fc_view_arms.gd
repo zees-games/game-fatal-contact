@@ -240,6 +240,10 @@ static func tune(rig: GSPlayerViewArms) -> void:
 	# The aimed attachments (a foregrip, a scope rail) put a hand 2.0-2.15 life sizes near the eye; past 3.5 it is drawn smaller as before.
 	rig.hand_max_life = 3.5
 	rig.held_scale /= hands_gun_ratio
+	# Split and rounded twice (gs-player-char 43): once still drew the kit's octagonal sleeve as a faceted tube with a
+	# sawtooth cuff at the eye (FC judge, marksman/sniper sleeves). Built once per body mesh.
+	if &"sleeve_smooth_levels" in rig:
+		rig.sleeve_smooth_levels = 2
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips
