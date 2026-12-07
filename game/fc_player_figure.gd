@@ -157,14 +157,17 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
 		# Grip high and in, the stock up in the shoulder pocket, the fore-end within the support arm's reach, the muzzle turned across
 		# so an opponent in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
-		c.ready_grip = Vector3(0.16, 1.28, -0.24)
-		c.ready_turn = Vector3(-8.0, 26.0, 0.0)
+		# Moved in toward the support shoulder, out from the vest and muzzle-down: with the grip at the right hip and the gun turned
+		# 26 degrees across, the torso hid the support hand from the 3/4 and behind-right views (FC carry judge 2026-12-07).
+		c.ready_grip = Vector3(0.09, 1.27, -0.21)
+		c.ready_turn = Vector3(-14.0, 37.0, 0.0)
 		if c.id == &"sniper":
-			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and further out and the
-			# muzzle lower, so the butt rides up into the shoulder pocket instead of into the vest (FC carry judge D2).
-			c.ready_grip = Vector3(0.17, 1.34, -0.32)
-			c.ready_turn = Vector3(-16.0, 22.0, 0.0)
-		c.support = Vector3(0.0, -0.02, -0.50 if c.id == &"sniper" else -0.42)
+			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the
+			# butt rides up toward the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m
+			# reach (FC carry judge D2, D3). The butt still crosses the upper arm from the front: see the nightly item.
+			c.ready_grip = Vector3(0.10, 1.35, -0.19)
+			c.ready_turn = Vector3(-20.0, 35.0, 0.0)
+		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
 	return out

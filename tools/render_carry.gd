@@ -185,7 +185,22 @@ func _lab_environment() -> Environment:
 	# little less sky ambient and more contrast.
 	env.ambient_light_energy *= 0.8
 	env.adjustment_enabled = true
-	env.adjustment_contrast = maxf(env.adjustment_contrast, 1.0) * 1.12
+	env.adjustment_contrast = maxf(env.adjustment_contrast, 1.0) * 1.06
+	# The floor's lone bright texels (specular sparkle at 480 px) read as speckle: the lab's views are multisampled and smoothed
+	# like a game frame.
+	for vp in root.find_children("*", "SubViewport", false, false):
+		(vp as SubViewport).msaa_3d = Viewport.MSAA_4X
+		(vp as SubViewport).screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	# Two soft shadowless fills, nearly level so the floor gets little of them, from in front and behind the bots (they stand at
+	# yaw 0): under the map's sun alone the dark kit and gun went to pure black on the shaded side.
+	for along: float in [1.0, -1.0]:
+		var fill := DirectionalLight3D.new()
+		fill.name = "LabFill"
+		fill.light_energy = 0.35
+		fill.shadow_enabled = false
+		fill.light_specular = 0.0
+		root.add_child(fill)
+		fill.global_basis = Basis.looking_at(Vector3(0.3 * along, -0.15, along).normalized())
 	env.adjustment_saturation = maxf(env.adjustment_saturation, 1.0) * 1.08
 	print("LABENV tonemap=%d white=%.2f exposure=%.2f ambient=%.2f contrast=%.2f" % [env.tonemap_mode, env.tonemap_white, env.tonemap_exposure, env.ambient_light_energy, env.adjustment_contrast])
 	return env
@@ -235,6 +250,18 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 	var carry: Variant = figure.get(&"carry")
 	var bip := figure.find_child("bipod", true, false) as Node3D
 	print("BIPOD %s %02d sprint_raw=%.2f bipod=%s" % [bot.name, n, float(figure.get(&"sprint_raw")), str(bip.transform.basis.get_euler()) if bip != null else "none"])
+	# How far the support hand ends from its point (the weapon's fore-end, else the carry's fallback): the judge saw a hand
+	# short of the fore-end when the point was out of the arm's reach.
+	var sp: Variant = figure.get(&"support_point")
+	var sk: Skeleton3D = null
+	for c in figure.find_children("*", "Skeleton3D", true, false):
+		sk = c
+		break
+	if sk != null and carry != null and sp is Vector3 and not (sp as Vector3).is_finite():
+		sp = sk.global_transform * carry.support_grip
+	if sk != null and sp is Vector3 and (sp as Vector3).is_finite() and sk.find_bone("Middle1.L") >= 0:
+		var at_hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+		print("SUPPORT %s %02d gap=%.3f m" % [bot.name, n, at_hand.distance_to(sp)])
 	print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
 		bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 
