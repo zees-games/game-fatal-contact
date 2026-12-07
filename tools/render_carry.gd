@@ -154,45 +154,50 @@ func _run() -> void:
 				_stage_lab(bot)
 			if n == _frames / 2 and not _lab:
 				print("CARRY ", bot.name, " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
-			var figure: Node3D = bot.figure
-			if _crouch:
-				bot.controller.state.crouch_fraction = 1.0  # held crouched for the shot (a crest on a crouching head)
-			if _sprint:
-				figure.set(&"_sprint", 1.0)  # held at a full sprint for the shot (a sprint's own pose: the port arms, the folded bipod)
-			var facing := -figure.global_basis.z
-			facing.y = 0.0
-			facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
-			var right := facing.cross(Vector3.UP)
-			var at := figure.global_position + Vector3.UP * 0.8
-			var first := n == 0
-			var snap := first or _lab
-			_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
-			_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
-			_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, snap)
-			# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
-			if n % 3 == 1 and not _lab:
-				var held := figure.find_child("*WorldModel*", true, false)
-				if held == null:
-					for c in figure.find_children("*", "Node3D", true, false):
-						if c.has_method(&"on_fired") and c.has_method(&"muzzle_transform"):
-							held = c
-							break
-				if held != null:
-					held.on_fired()
-			# Placed just before the draw, so a running bot is still in frame.
-			await process_frame
-			await RenderingServer.frame_post_draw
-			var tag := "%s/%s_%%s_%02d.png" % [OUT_DIR, String(bot.name).to_snake_case(), n]
-			side.get_viewport().get_texture().get_image().save_png(tag % "side")
-			front.get_viewport().get_texture().get_image().save_png(tag % "front")
-			quarter.get_viewport().get_texture().get_image().save_png(tag % "quarter")
-			var carry: Variant = figure.get(&"carry")
-			var bip := figure.find_child("bipod", true, false) as Node3D
-			print("BIPOD %s %02d sprint_raw=%.2f bipod=%s" % [bot.name, n, float(figure.get(&"sprint_raw")), str(bip.transform.basis.get_euler()) if bip != null else "none"])
-			print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
-				bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
+			await _shoot(bot, side, front, quarter, n)
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
+
+
+## One frame of [param bot]: the three cameras follow it, then each view is saved and the carry state printed.
+func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: int) -> void:
+	var figure: Node3D = bot.figure
+	if _crouch:
+		bot.controller.state.crouch_fraction = 1.0  # held crouched for the shot (a crest on a crouching head)
+	if _sprint:
+		figure.set(&"_sprint", 1.0)  # held at a full sprint for the shot (a sprint's own pose: the port arms, the folded bipod)
+	var facing := -figure.global_basis.z
+	facing.y = 0.0
+	facing = facing.normalized() if facing.length() > 0.01 else Vector3.FORWARD
+	var right := facing.cross(Vector3.UP)
+	var at := figure.global_position + Vector3.UP * 0.8
+	var first := n == 0
+	var snap := first or _lab
+	_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
+	_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
+	_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, snap)
+	# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
+	if n % 3 == 1 and not _lab:
+		var held := figure.find_child("*WorldModel*", true, false)
+		if held == null:
+			for c in figure.find_children("*", "Node3D", true, false):
+				if c.has_method(&"on_fired") and c.has_method(&"muzzle_transform"):
+					held = c
+					break
+		if held != null:
+			held.on_fired()
+	# Placed just before the draw, so a running bot is still in frame.
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var tag := "%s/%s_%%s_%02d.png" % [OUT_DIR, String(bot.name).to_snake_case(), n]
+	side.get_viewport().get_texture().get_image().save_png(tag % "side")
+	front.get_viewport().get_texture().get_image().save_png(tag % "front")
+	quarter.get_viewport().get_texture().get_image().save_png(tag % "quarter")
+	var carry: Variant = figure.get(&"carry")
+	var bip := figure.find_child("bipod", true, false) as Node3D
+	print("BIPOD %s %02d sprint_raw=%.2f bipod=%s" % [bot.name, n, float(figure.get(&"sprint_raw")), str(bip.transform.basis.get_euler()) if bip != null else "none"])
+	print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
+		bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 
 
 ## The lab's stage: every bot scripted with empty move and fire commands (stands still, no trigger), every other player hidden,
