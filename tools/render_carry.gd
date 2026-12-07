@@ -98,6 +98,9 @@ func _view() -> Camera3D:
 	cam.fov = 45.0
 	vp.add_child(cam)
 	cam.current = true
+	# A figure measures its distance and whether it is seen from the main camera and these watchers; without this the support hand,
+	# carry and fingers are drawn at the far LOD for a bot 25 m from the local player, however close the lab camera.
+	GSHumanoidFrames.watchers.append(cam)
 	return cam
 
 
@@ -131,7 +134,9 @@ func _run() -> void:
 		if _lab:
 			_lab_at = null
 			_stage_lab(bot)
-			await _wait(1.5)  # the pose settles on the standing carry before the first frame
+			if want != &"" and bot.held.equipped() != want:
+				_hand(bot, want)  # drawn before the settle, so the first frame is not the draw
+			await _wait(2.5)  # the pose settles on the standing carry before the first frame
 		if _crest != &"":
 			_wear_crest(bot)
 		for n in _frames:
