@@ -45,12 +45,29 @@ func _wait(sec: float) -> void:
 	await create_timer(sec).timeout
 
 
+var _debug_pose := false
+
+
+## The name of the bone that weighs most on vertex [param v] (for a VMTORN line).
+func _top_bone(m: MeshInstance3D, sk: Skeleton3D, bones, weights, per: int, v: int) -> String:
+	var best := -1
+	var bw := 0.0
+	for k in per:
+		if weights[v * per + k] > bw:
+			bw = weights[v * per + k]
+			best = bones[v * per + k]
+	return m.skin.get_bind_name(best) if best >= 0 and m.skin.get_bind_name(best) != &"" else (sk.get_bone_name(m.skin.get_bind_bone(best)) if best >= 0 else "?")
+
+
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("screenshots")
 	var want: PackedStringArray = ["pistol", "marksman", "minigun"]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--weapon="):
 			want = a.substr(9).split(",")
+		elif a == "--debug-pose":
+			preload("../game/fc_view_arms.gd").debug_pose = true
+			_debug_pose = true
 	for i in 600:
 		await _wait(0.1)
 		var p: Object = client.get("player")
@@ -130,6 +147,30 @@ func _measure(id: String) -> void:
 	var bad: bool = vis < MIN_GUN_VISIBLE or gun_px < MIN_GUN_PX or frac > MAX_GUN_FRAC or (ratio > MAX_ARMS_TO_GUN and not small) or share > MAX_ARMS_SHARE or torn > MAX_TORN or cut > MAX_CUT or flat > MAX_FLAT
 	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
 	failed = failed or bad
+	_print_pose(id)
+
+
+## A `VMPOSE <id>` line: on screen (px) where each wrist is against where it was sent (grip, support), each elbow, and the worst wrist miss (m).
+func _print_pose(id: String) -> void:
+	var view_arms: Node = client.get("view_arms")
+	var rig: Node = view_arms.get(&"arms") if view_arms != null else null
+	var grip: Object = view_arms.get(&"_grip") if view_arms != null else null
+	if rig == null or grip == null:
+		print("VMPOSE ", id, " no rig")
+		return
+	var cam := root.get_camera_3d()
+	var at := func(w: Vector3) -> String:
+		var p := cam.unproject_position(w)
+		return "(%d,%d)" % [p.x, p.y]
+	var out := "VMPOSE %s err=%.3f grip=%s support=%s" % [id, float(rig.call(&"hand_error", grip)), at.call(grip.call(&"grip_world")), at.call(grip.call(&"support_world")) if grip.call(&"is_two_hand") else "-"]
+	for sk in rig.find_children("*", "Skeleton3D", true, false):
+		var k := sk as Skeleton3D
+		for b in ["Middle1.R", "LowerArm.R", "UpperArm.R", "Middle1.L", "LowerArm.L", "UpperArm.L"]:
+			var i := k.find_bone(b)
+			if i >= 0:
+				out += " %s=%s" % [b, at.call(k.global_transform * k.get_bone_global_pose(i).origin)]
+		break
+	print(out)
 
 
 ## One frame set: [gun_px, arms_px, gun_visible, stretch, torn, cut, flat]. A non-empty [param path] saves the full frame.
@@ -234,5 +275,7 @@ func _stretch(node: Node) -> Array:
 					worst = maxf(worst, r)
 					if r > MAX_EDGE_STRETCH:
 						torn += 1
+						if _debug_pose:
+							print("VMTORN %s r=%.2f bones %s / %s" % [m.name, r, _top_bone(m, sk, bones, weights, per, i0), _top_bone(m, sk, bones, weights, per, i1)])
 						break
 	return [worst, torn, cut, flat]
