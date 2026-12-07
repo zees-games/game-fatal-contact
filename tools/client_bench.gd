@@ -561,7 +561,24 @@ func _measure() -> void:
 	FcFrameProbe.fine = fine_was
 
 
+## `--ao N`: the graphics setting `ambient_occlusion` (0 off, 1 the map's own, 2 always) for an A/B
+## of what screen-space AO costs; anisotropy is `--render-anisotropy N` (gs-fx's layered config).
+func _apply_ao_override() -> void:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--ao")
+	if at < 0 or at + 1 >= args.size():
+		return
+	var stack: Array[Node] = [get_tree().root]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		stack.append_array(nd.get_children())
+		if nd is GSFxGraphics:
+			(nd as GSFxGraphics).set_value(&"ambient_occlusion", int(args[at + 1]))
+			print("  ao override -> %s" % args[at + 1])
+
+
 func _measure_frames() -> void:
+	_apply_ao_override()
 	var frames := PackedFloat32Array()
 	var steps := PackedInt32Array()
 	var calls := 0.0
