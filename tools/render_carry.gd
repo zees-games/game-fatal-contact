@@ -122,6 +122,10 @@ func _run() -> void:
 	var side := _view()
 	var front := _view()
 	var quarter := _view()
+	if _lab:
+		var env := _lab_environment()
+		for cam in [side, front, quarter]:
+			(cam as Camera3D).environment = env
 	var done := 0
 	for bot in client.get("game").players():
 		if done >= _bots:
@@ -157,6 +161,34 @@ func _run() -> void:
 			await _shoot(bot, side, front, quarter, n)
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
+
+
+## The lab cameras' own copy of the map's environment, judged for the weapon and the hands rather than the map's mood: no screen-space
+## occlusion, reflection or indirect light (their noise speckles the floor and shades the inside of a box as a dark block behind the
+## figure), and no fog or glow (the milky haze).
+func _lab_environment() -> Environment:
+	var base: Environment = root.world_3d.environment if root.world_3d != null else null
+	if base == null:
+		for n in root.find_children("*", "WorldEnvironment", true, false):
+			base = (n as WorldEnvironment).environment
+			if base != null:
+				break
+	var env: Environment = base.duplicate() if base != null else Environment.new()
+	env.ssao_enabled = false
+	env.ssil_enabled = false
+	env.ssr_enabled = false
+	env.sdfgi_enabled = false
+	env.fog_enabled = false
+	env.volumetric_fog_enabled = false
+	env.glow_enabled = false
+	# The map's own filmic curve and white point stay (a higher white point flattens it further); the haze is lifted with a
+	# little less sky ambient and more contrast.
+	env.ambient_light_energy *= 0.8
+	env.adjustment_enabled = true
+	env.adjustment_contrast = maxf(env.adjustment_contrast, 1.0) * 1.12
+	env.adjustment_saturation = maxf(env.adjustment_saturation, 1.0) * 1.08
+	print("LABENV tonemap=%d white=%.2f exposure=%.2f ambient=%.2f contrast=%.2f" % [env.tonemap_mode, env.tonemap_white, env.tonemap_exposure, env.ambient_light_energy, env.adjustment_contrast])
+	return env
 
 
 ## One frame of [param bot]: the three cameras follow it, then each view is saved and the carry state printed.

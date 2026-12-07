@@ -159,6 +159,11 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		# so an opponent in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
 		c.ready_grip = Vector3(0.16, 1.28, -0.24)
 		c.ready_turn = Vector3(-8.0, 26.0, 0.0)
+		if c.id == &"sniper":
+			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and further out and the
+			# muzzle lower, so the butt rides up into the shoulder pocket instead of into the vest (FC carry judge D2).
+			c.ready_grip = Vector3(0.17, 1.34, -0.32)
+			c.ready_turn = Vector3(-16.0, 22.0, 0.0)
 		c.support = Vector3(0.0, -0.02, -0.50 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
