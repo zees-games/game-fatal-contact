@@ -13,6 +13,8 @@ const FcNewerApi := preload("fc_newer_api.gd")
 const BODIES_LEVEL := 26
 
 const CHANNEL := &"arena.team_bodies"
+## How far registered bodies' standing clips are stood up from the kit's bent knees (gs-player-char's default 1.0 locks the legs straight).
+const REGISTERED_STAND := 0.85
 
 ## The pack the bodies come from and the folder a client mounts it in. A desktop checkout has the files fetched into `res://assets/team_bodies` (content.lock.json); the packed game, the web build and
 ## the shell have no such folder (the pack leaves `team_bodies` out), so [method _fetch_pack] fetches this pack through gs-cloud at runtime. Keep [constant PACK_VERSION] equal to the content.lock.json
@@ -67,6 +69,9 @@ static func register(ids: String, dirs: String) -> Array[StringName]:
 		return _bodies
 	_registered_for = key
 	_bodies.clear()
+	# Knees keep some of the kit's bend: the full stand-up (1.0) drew every carrying soldier on locked straight legs (FC carry judge).
+	if has_bodies():
+		FcNewerApi.script_of(&"GSHumanoidAssets").set(&"registered_stand", REGISTERED_STAND)
 	for raw in ids.split(","):
 		var id := StringName(raw.strip_edges())
 		if id == &"":
