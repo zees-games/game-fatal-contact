@@ -273,7 +273,8 @@ func _swap(me: Node, slot: int) -> void:
 		await get_tree().process_frame
 	# The first draw of a two-hand gun brings the support elbow over from the last grip a few degrees a frame
 	# (pole speed 0.023 and a 2.5 degree turn still unwinding at 1.6 s): its upper arm then reads 0.211 against
-	# 0.215..0.224 at rest, which was the rifle's 2026-12 drift flake. Measure once both elbows have stopped.
+	# 0.215..0.224 at rest, which was the rifle's 2026-12 drift flake. Measure once both elbows have stopped and the arms
+	# hold the drawn gun's grip with the free arm folded to it.
 	var rest_poles_by := Time.get_ticks_msec() + int(POLE_REST_BY_S * 1000.0)
 	while not _elbows_at_rest() and Time.get_ticks_msec() < rest_poles_by:
 		_sample()
@@ -451,14 +452,27 @@ func _elbows_at_rest() -> bool:
 	var ar := _arms()
 	if ar == null:
 		return true
-	return absf(float(ar.get(&"_pole_speed_right"))) < POLE_REST and absf(float(ar.get(&"_pole_speed_left"))) < POLE_REST
+	if absf(float(ar.get(&"_pole_speed_right"))) >= POLE_REST or absf(float(ar.get(&"_pole_speed_left"))) >= POLE_REST:
+		return false
+	return _arms_hold_drawn(ar)
+
+
+## The arms hold the drawn view model's own grip and the free arm has finished folding (or unfolding) to it: under load
+## the first rifle draw after the fists was measured while the arms still held the fists' one-hand grip, the support
+## hand folded to 0.006 of its size (the 2026-12 concurrent-run flake).
+func _arms_hold_drawn(ar: Object) -> bool:
+	var vm: Node = _client.get("view_model")
+	var held: Variant = ar.get(&"_grip")
+	if vm == null or held == null or held.anchor == null or held.anchor != vm.get(&"_hands_anchor"):
+		return false
+	return float(ar.get(&"_fold")) == (1.0 if ar.call(&"_left_hidden") else 0.0)
 
 
 func _elbow_state() -> String:
 	var ar := _arms()
 	if ar == null:
 		return "-"
-	return "pole %.4f/%.4f turn %.2f/%.2f" % [float(ar.get(&"_pole_speed_right")), float(ar.get(&"_pole_speed_left")), float(ar.get(&"_turn_right")), float(ar.get(&"_turn_left"))]
+	return "pole %.4f/%.4f turn %.2f/%.2f fold %.3f grip %s" % [float(ar.get(&"_pole_speed_right")), float(ar.get(&"_pole_speed_left")), float(ar.get(&"_turn_right")), float(ar.get(&"_turn_left")), float(ar.get(&"_fold")), _arms_hold_drawn(ar)]
 
 
 ## The weapon in [param slot] is coming up in the view model: drawn by it and part way out of the holster.
