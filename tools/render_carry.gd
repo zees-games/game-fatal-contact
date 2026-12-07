@@ -14,6 +14,9 @@ const FcPresentation := preload("../game/fc_presentation.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
 const OUT_DIR := "screenshots/carry"
 const EVERY := 0.15
+## The lab spreads its frames over about one breath (GSHumanoidSecondary, 3.8 s): at 0.15 s six frames showed under a
+## quarter of it and the idle carry read as frozen, two frames alike (FC carry judge).
+const LAB_EVERY := 0.65
 const SIZE := Vector2i(480, 480)
 ## The follow cameras' distance from the bot, the share of the way they move toward their place each frame, how far in
 ## front of a wall they stop, and the nearest they come.
@@ -147,7 +150,7 @@ func _run() -> void:
 			if not is_instance_valid(bot) or not bot.is_alive() or bot.figure == null:
 				print("CARRY ", bot.name, " frame ", n, " gone")
 				break
-			await _wait(EVERY)
+			await _wait(LAB_EVERY if _lab else EVERY)
 			_protect()
 			if not is_instance_valid(bot) or bot.figure == null:
 				break

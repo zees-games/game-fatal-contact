@@ -164,9 +164,10 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		if c.id == &"sniper":
 			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the
 			# butt rides up toward the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m
-			# reach (FC carry judge D2, D3). The butt still crosses the upper arm from the front: see the nightly item.
-			c.ready_grip = Vector3(0.10, 1.35, -0.19)
-			c.ready_turn = Vector3(-20.0, 35.0, 0.0)
+			# reach (FC carry judge D2, D3). Turned 35 degrees across from 0.10 out, the butt ran past the shoulder over the upper
+			# arm from the front and the scope sat under the chin: in and lower, turned less, it seats in the shoulder pocket.
+			c.ready_grip = Vector3(0.06, 1.31, -0.22)
+			c.ready_turn = Vector3(-20.0, 27.0, 0.0)
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
