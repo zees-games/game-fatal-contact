@@ -244,6 +244,12 @@ func _swap(me: Node, slot: int) -> void:
 	while Time.get_ticks_msec() < settle:
 		_sample()
 		await get_tree().process_frame
+	# A bolt or pump cycling when the clock runs out pinches the support hand (0.73 vs 0.83): measure the gun at rest.
+	var vm_rest: Node = _client.get("view_model")
+	var rest_by := Time.get_ticks_msec() + 3000
+	while vm_rest != null and float(vm_rest.get(&"_cycle_t")) >= 0.0 and Time.get_ticks_msec() < rest_by:
+		_sample()
+		await get_tree().process_frame
 	_swaps += 1
 	var id: StringName = me.arsenal.current().def.id
 	var now := _measure()
