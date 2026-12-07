@@ -31,6 +31,8 @@ const HAND_SPAN_MAX := 0.8
 const HAND_SPAN_WALL_MAX := 1.0
 ## Seconds a swap is given to settle (the forearm eases at FORE_RATE, under a second end to end).
 const SETTLE_S := 1.6
+## Seconds the view model is given to draw the held weapon (a first draw waits on its staged, asynchronous mount).
+const DRAWN_BY_S := 20.0
 
 var _client: Node = null
 var _scratch_dir := ""
@@ -100,7 +102,10 @@ func _cycle(me: Node, loadout: Array) -> void:
 		await _swap(me, slots[rng.randi_range(0, slots.size() - 1)])
 	_section("mid-draw" + tag)
 	for slot in slots:
-		await _equip(me, slots[(slots.find(slot) + 1) % slots.size()])  # four frames: that gun is still coming up
+		var next: int = slots[(slots.find(slot) + 1) % slots.size()]
+		await _equip(me, next)
+		# Interrupted at a state, not after a frame count: four frames on a loaded box were a later point of the draw.
+		await _until(func() -> bool: return _drawing(me, next), 3.0)
 		await _swap(me, slot)
 	_section("mid-reload" + tag)
 	for slot in [slots[1], slots[2]]:
@@ -240,6 +245,13 @@ func _swap(me: Node, slot: int) -> void:
 		var cur = me.arsenal.current()
 		_check(false, "slot %d comes up" % slot, "holding %s, switching %s, slots %s" % [cur.id() if cur != null else &"-", me.arsenal.is_switching(), me.arsenal.slots()])
 		return
+	# The arsenal holds it before the view model draws it: the first draw of a gun is staged (its art and arms mount
+	# asynchronously, 1.5 s alone, longer on a loaded box) and keeps the last gun until then, so the settle clock
+	# starts once the held gun is drawn.
+	var drawn := await _until(func() -> bool: _sample(); return _draws_held(me), DRAWN_BY_S)
+	if not drawn:
+		_check(false, "slot %d is drawn by the view model" % slot, "view model %s, holding %s" % [_view_model_id(), me.arsenal.current().def.id])
+		return
 	var settle := Time.get_ticks_msec() + int(SETTLE_S * 1000.0)
 	while Time.get_ticks_msec() < settle:
 		_sample()
@@ -250,6 +262,15 @@ func _swap(me: Node, slot: int) -> void:
 	while vm_rest != null and float(vm_rest.get(&"_cycle_t")) >= 0.0 and Time.get_ticks_msec() < rest_by:
 		_sample()
 		await get_tree().process_frame
+	# A reload interrupted by an earlier swap resumes on the draw and moves the arms: measure once it has finished.
+	var reload_by := Time.get_ticks_msec() + 6000
+	while me.arsenal.is_reloading() and Time.get_ticks_msec() < reload_by:
+		_sample()
+		await get_tree().process_frame
+	# Never measure a moving rig: a drift then names the timing, not the arms (the 2026-12 flake).
+	if me.arsenal.is_reloading() or not _draws_held(me):
+		_check(false, "slot %d is drawn and still before the measure" % slot, "reloading %s, view model %s" % [me.arsenal.is_reloading(), _view_model_id()])
+		return
 	_swaps += 1
 	var id: StringName = me.arsenal.current().def.id
 	var now := _measure()
@@ -269,6 +290,8 @@ func _swap(me: Node, slot: int) -> void:
 		var b := float(now[k])
 		if absf(b - a) > DRIFT * maxf(absf(a), 0.01):
 			drift += " %s %.4f->%.4f" % [k, a, b]
+	if drift != "":
+		drift += " (reloading %s, ammo %s, cycle %s)" % [me.arsenal.is_reloading(), me.arsenal.current().get(&"ammo"), vm_rest.get(&"_cycle_t") if vm_rest != null else -1]
 	# Down the sights the lens eases from the last weapon's zoom, so an aimed draw is held to the bounds below only.
 	if not key.ends_with(" aimed"):
 		_check(drift == "", "swap %d to %s measures as its first draw" % [_swaps, id], drift)
@@ -397,6 +420,27 @@ func _end() -> void:
 		var _gone := DirAccess.remove_absolute(abs_dir.path_join(f))
 	var _removed := DirAccess.remove_absolute(abs_dir)
 	_report_sections(_sections, _finished, 8 * LOADOUTS.size())
+
+
+## The view model draws the held weapon: its own model, not the last gun kept while a late group streams.
+func _draws_held(me: Node) -> bool:
+	var vm: Node = _client.get("view_model")
+	var cur = me.arsenal.current()
+	return vm != null and cur != null and vm.get(&"_late_art") == null and _view_model_id() == cur.def.id
+
+
+## The weapon in [param slot] is coming up in the view model: drawn by it and part way out of the holster.
+func _drawing(me: Node, slot: int) -> bool:
+	var cur = me.arsenal.current()
+	if cur == null or int(cur.def.slot) != slot or not _draws_held(me):
+		return false
+	var pose: Object = _client.get("view_model").get(&"_pose")
+	return pose != null and float(pose.call(&"deploy_fraction")) > 0.0
+
+
+func _view_model_id() -> StringName:
+	var vm: Node = _client.get("view_model")
+	return vm.call(&"equipped") if vm != null else &""
 
 
 func _frames(n: int) -> void:
