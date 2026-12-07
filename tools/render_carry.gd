@@ -173,9 +173,16 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 	var at := figure.global_position + Vector3.UP * 0.8
 	var first := n == 0
 	var snap := first or _lab
-	_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
-	_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
-	_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, snap)
+	if _lab:
+		# The lab's three cameras are the rubric's three: the opponent's eye (standing 4 m off at head height, 35 degrees off the muzzle line:
+		# `quarter`, the first image of every still), a teammate behind-right (`side`) and the opponent straight in front (`front`).
+		_follow(quarter, at + Vector3.UP * 0.3, at + (facing * 0.82 + right * 0.57) * _dist * 1.15 + Vector3.UP * 0.9, snap)
+		_follow(side, at, at + (right - facing * 0.45).normalized() * _dist + Vector3.UP * 0.2, snap)
+		_follow(front, at, at + facing * _dist + Vector3.UP * 0.6, snap)
+	else:
+		_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
+		_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
+		_follow(quarter, at, at + (facing + right).normalized() * _dist + Vector3.UP * 0.4, snap)
 	# A third person shot every third frame, drawn the frame it is fired (a flash lives 0.06 s), so the sheets show the muzzle flash.
 	if n % 3 == 1 and not _lab:
 		var held := figure.find_child("*WorldModel*", true, false)
@@ -228,6 +235,27 @@ func _clear_lab_debris(bot: Object) -> void:
 		if fx.has_method(&"decal_count") and fx.has_method(&"clear"):
 			fx.call(&"clear")
 	var near: Vector3 = _lab_at if _lab_at != null else Vector3.ZERO
+	var shade := (Engine.get_main_loop() as SceneTree).root.find_child("ContactShade", true, false) as Node3D
+	if shade != null:
+		shade.visible = false
+	for fxname in ["ShotFx", "FxPool", "KillerShotFx", "Tracers", "WeaponDrops"]:
+		for f in (Engine.get_main_loop() as SceneTree).root.find_children(fxname, "", true, false):
+			if f is Node3D:
+				(f as Node3D).visible = false
+			elif f is CanvasItem:
+				(f as CanvasItem).visible = false
+			else:
+				for c in f.get_children():
+					if c is Node3D:
+						(c as Node3D).visible = false
+	for m in (Engine.get_main_loop() as SceneTree).root.find_children("Mesh", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if mi.get_parent() == null or not String(mi.get_parent().name).begins_with("Box"):
+			continue
+		var box: AABB = mi.global_transform * mi.get_aabb()
+		var c := near.clamp(box.position, box.end)
+		if c.distance_to(near) < 6.0:
+			(mi.get_parent() as Node3D).visible = false
 	for n in (Engine.get_main_loop() as SceneTree).root.find_children("*", "Node3D", true, false):
 		var node := n as Node3D
 		if node.global_position.distance_to(near) > 6.0 or bot.is_ancestor_of(node) or node.is_ancestor_of(bot) or node == bot:

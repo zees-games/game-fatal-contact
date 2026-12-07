@@ -10,7 +10,7 @@ const HOLD_GUN := 1
 const HOLD_MELEE := 2
 const CARRY_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_carry.gd"
 ## The carry classes [method _carry_styles] raises to a high ready.
-const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun"]
+const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper"]
 
 ## `cl_figure_batch`: 1 steps every body's figure of a frame in one `GSHumanoidFigureBatch.animate_all` (one native restore,
 ## upper and lower call for them all) between [method open_figure_batch] and [method close_figure_batch]; 0, or a
@@ -155,8 +155,11 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	var out := _styles
 	for kind in LONG_GUNS:
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
-		c.ready_grip = Vector3(0.15, 1.22, -0.30)
-		c.ready_turn = Vector3(-8.0, 4.0, 0.0)
+		# Grip high and in, the stock up in the shoulder pocket, the fore-end within the support arm's reach, the muzzle turned across
+		# so an opponent in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
+		c.ready_grip = Vector3(0.16, 1.28, -0.24)
+		c.ready_turn = Vector3(-8.0, 26.0, 0.0)
+		c.support = Vector3(0.0, -0.02, -0.50 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
 	return out
