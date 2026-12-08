@@ -21,6 +21,52 @@ Fatal Contact is one of Zee's Games, a collection of open source multiplayer gam
 | ![Map overview of dm_pit](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_overview.jpg) | ![In-game map and mode picker](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_picker.jpg) | ![HUD: health, ammo, weapon slots](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/hud.jpg) |
 | Map overview of dm_pit | In-game map and mode picker | HUD: health, ammo, weapon slots |
 
+## Download / Getting started
+
+The easiest path will be the bundled build on the [Releases page](https://github.com/zees-games/game-fatal-contact/releases). A bundled build is coming with the next release; until the Releases page lists one, use the developer path below.
+
+1. Install [Godot 4.7](https://godotengine.org/download).
+2. Download the release zip from the Releases page and unzip it.
+3. Open the project in Godot and press play.
+
+### For developers: GameSpice bootstrap
+
+You need [Godot 4.7](https://godotengine.org/download). The game is built from GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
+
+```bash
+git clone https://github.com/gamespice-platform/bootstrap.git
+cd gs-bootstrap
+./bootstrap.sh
+cd projects/game-fatal-contact
+./game.sh
+```
+
+On Windows, run `bootstrap.ps1` and open the project in Godot.
+
+| Command | What it does |
+| --- | --- |
+| `./game.sh` | Play offline against bots, in a window |
+| `./game.sh online` | Start a local server and the browser client, and print the link |
+| `./game.sh online down` | Stop them |
+| `./game.sh server` | Start a local dedicated server only |
+| `./game.sh test` | Check every script and run every test suite |
+| `./game.sh shot` | Save a screenshot to `screenshots/` |
+| `./game.sh help` | All options |
+
+Without the map packs the game plays its three own maps. With bootstrap, fc-surf-dm-maps is linked at `maps/imported` and fc-dm-maps at `maps/imported_dm`. To play one map offline: `./game.sh -- --offline --map surf_10x_reloaded_fixed` or `--map gg-woods`.
+
+`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
+
+## What works today
+
+| Feature | State |
+| --- | --- |
+| Fast first-person deathmatch on the three built-in maps | works |
+| Offline play against bots (`./game.sh`) | works |
+| Local online play and dedicated server (`./game.sh online`, `./game.sh server`) | works |
+| Surf and deathmatch map packs through bootstrap | partial |
+| Headless test suite (`./game.sh test`) | works |
+
 ## How it plays
 
 You fight on three built-in dev-textured maps (`dm_atrium`, `dm_pit`, `dm_box`), plus optional map packs:
@@ -93,34 +139,6 @@ Every key except Esc can be rebound under Menu, Controls. Changes apply at once 
 | **Esc** | Menu and release the mouse; Leave is at the bottom |
 
 In Siege, **E** picks up and drops a prop, **X** freezes it, **G** punts it, and launch moves to **P**.
-
-## Getting started
-
-You need [Godot 4.7](https://godotengine.org/download). The game is built from GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
-
-```bash
-git clone https://github.com/gamespice-platform/bootstrap.git
-cd gs-bootstrap
-./bootstrap.sh
-cd projects/game-fatal-contact
-./game.sh
-```
-
-On Windows, run `bootstrap.ps1` and open the project in Godot.
-
-| Command | What it does |
-| --- | --- |
-| `./game.sh` | Play offline against bots, in a window |
-| `./game.sh online` | Start a local server and the browser client, and print the link |
-| `./game.sh online down` | Stop them |
-| `./game.sh server` | Start a local dedicated server only |
-| `./game.sh test` | Check every script and run every test suite |
-| `./game.sh shot` | Save a screenshot to `screenshots/` |
-| `./game.sh help` | All options |
-
-Without the map packs the game plays its three own maps. With bootstrap, fc-surf-dm-maps is linked at `maps/imported` and fc-dm-maps at `maps/imported_dm`. To play one map offline: `./game.sh -- --offline --map surf_10x_reloaded_fixed` or `--map gg-woods`.
-
-`online` and `server` use [gs-server-deploy](https://github.com/gamespice-platform/server-deploy), which bootstrap clones next to this project. Run its `./setup.sh` once first.
 
 ## Running a server
 
@@ -278,6 +296,18 @@ These games all run on the same GameSpice addons, so they are the best place to 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Status
+
+Fatal Contact is still a big work in progress and in active development. A lot of it works (see above), but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 160k lines of GDScript, built on roughly 61 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Not ready yet |
+| --- |
+| Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+| Map packs (fc-dm-maps, fc-surf-dm-maps) are still being converted and polished |
+| Content and weapons (fc-weapons) are still low quality in places |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-fatal-contact/issues).
+
 ## Credits
 
 | Asset | Author / source | License | Where |
@@ -308,16 +338,3 @@ The maps are published under the CDN's credited-community-map exception, not as 
 ## License
 
 MIT. See [LICENSE](LICENSE).
-
-## Status: work in progress
-
-Fatal Contact is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 160k lines of GDScript, built on roughly 61 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
-
-| Works today | Not ready yet |
-| --- | --- |
-| Fast first-person deathmatch on three built-in maps, offline against bots (`./game.sh`) | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
-| Local online play and a dedicated server (`./game.sh online`, `./game.sh server`) | Map packs (fc-dm-maps, fc-surf-dm-maps) are still being converted and polished |
-| Surf and deathmatch map packs, linked in through bootstrap | Content and weapons (fc-weapons) are still low quality in places |
-| A full headless test suite (`./game.sh test`) |  |
-
-Report problems on the [issue tracker](https://github.com/zees-games/game-fatal-contact/issues).
