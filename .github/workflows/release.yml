@@ -31,7 +31,7 @@ jobs:
     # Pinned to the same gs-ci tag as ci.yml.
     release:
         needs: validate
-        uses: gamespice-platform/ci/.github/workflows/release.yml@v1.4.8
+        uses: gamespice-platform/ci/.github/workflows/release.yml@v1.4.9
         permissions:
             contents: write
         with:
