@@ -298,15 +298,11 @@ Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
 ## Status
 
-Fatal Contact is still a big work in progress and in active development. A lot of it works (see above), but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 160k lines of GDScript, built on roughly 61 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
-
-| Not ready yet |
-| --- |
-| Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
-| Map packs (fc-dm-maps, fc-surf-dm-maps) are still being converted and polished |
-| Content and weapons (fc-weapons) are still low quality in places |
-
-Report problems on the [issue tracker](https://github.com/zees-games/game-fatal-contact/issues).
+- This game is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.
+- [GameSpice](https://gamespice.net) and the games together are now over 1.5 million lines of code as a whole. There is a lot to it, and that is a big part of why things take time.
+- It is developed by one person right now, [gamemann](https://github.com/gamemann).
+- Expect rough edges, crashes and breaking changes.
+- Report problems on the [issue tracker](https://github.com/zees-games/game-fatal-contact/issues).
 
 ## Credits
 
