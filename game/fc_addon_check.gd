@@ -27,7 +27,6 @@ func _ready() -> void:
 	var broken: bool = script == null or not script.can_instantiate()
 	var text: String = message(missing)
 	if not broken:
-		push_warning(text)
 		queue_free()
 		return
 	push_error(text)
