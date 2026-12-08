@@ -15,7 +15,9 @@ func _ready() -> void:
 		queue_free()
 		return
 	var missing: PackedStringArray = missing_addons()
-	if missing.is_empty():
+	# One optional native addon (godot-sqlite in CI and the pack step) is not a checkout without addons:
+	# act only when at least half of what .gitignore declares is gone.
+	if missing.is_empty() or missing.size() * 2 < declared_addons():
 		queue_free()
 		return
 	# The main scene is added after the autoloads; wait one frame to see whether it compiled.
@@ -55,6 +57,18 @@ static func missing_addons() -> PackedStringArray:
 			out.append(m.get_string(1))
 		optional = false
 	return out
+
+
+static func declared_addons() -> int:
+	var f: FileAccess = FileAccess.open("res://.gitignore", FileAccess.READ)
+	if f == null:
+		return 0
+	var rule: RegEx = RegEx.create_from_string("^/addons/([^/]+)/?$")
+	var n: int = 0
+	while not f.eof_reached():
+		if rule.search(f.get_line().strip_edges()) != null:
+			n += 1
+	return n
 
 
 static func message(missing: PackedStringArray) -> String:
