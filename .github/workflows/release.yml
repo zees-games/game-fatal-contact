@@ -36,6 +36,7 @@ jobs:
             contents: write
         with:
             pack: true
+            bundle: true
             pack-deny: 'tmcdev(?:games)?\.net|x-tmc-dev'
         secrets:
             DEPS_TOKEN: ${{ secrets.GS_DEPS_TOKEN }}
