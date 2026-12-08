@@ -308,3 +308,16 @@ The maps are published under the CDN's credited-community-map exception, not as 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Status: work in progress
+
+Fatal Contact is still a big work in progress and in active development. A lot of features work, but it is not ready for general release or use yet: expect rough edges, crashes and breaking changes. No dates are promised. The game and GameSpice already form a very large codebase (this repository alone has roughly 160k lines of GDScript, built on roughly 61 GameSpice addons, and there are many more games), and that size is a big part of why things take time to finish and polish.
+
+| Works today | Not ready yet |
+| --- | --- |
+| Fast first-person deathmatch on three built-in maps, offline against bots (`./game.sh`) | Needs the GameSpice addons: the repository alone does not run, use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) to link them (without them Godot fails on press play) |
+| Local online play and a dedicated server (`./game.sh online`, `./game.sh server`) | Map packs (fc-dm-maps, fc-surf-dm-maps) are still being converted and polished |
+| Surf and deathmatch map packs, linked in through bootstrap | Content and weapons (fc-weapons) are still low quality in places |
+| A full headless test suite (`./game.sh test`) |  |
+
+Report problems on the [issue tracker](https://github.com/zees-games/game-fatal-contact/issues).
