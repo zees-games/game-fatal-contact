@@ -50,5 +50,24 @@
       "rss_mb": 1347.395,
       "pack_mb": 3.189
     }
+  },
+  "present": {
+    "xorg": {
+      "gpu": "NVIDIA GeForce GTX 1660 Ti",
+      "resolution": "1152x648",
+      "recorded": "2026-12-10T05:15:16-0500",
+      "commit": "f580fe07f5f447c3d8fec45c28456c1d636f4887",
+      "maps": {
+        "dm_pit": {
+          "p50_ms": 4.126,
+          "p95_ms": 6.786,
+          "p99_ms": 8.118,
+          "stall_ms": 743.566,
+          "load_s": 17.242,
+          "rss_mb": 4360.789,
+          "pack_mb": 0.309
+        }
+      }
+    }
   }
 }
