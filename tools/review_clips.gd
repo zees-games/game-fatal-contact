@@ -63,9 +63,20 @@ func _run() -> void:
 		var given: GSResult = me.arsenal.give(id)
 		if not given.ok:
 			print("%s: give failed: %s" % [id, given.message])
-		me.arsenal.equip(def.slot)
+		# The arsenal files a weapon under the slot its own catalogue names (the game pins utility grenades to slot 5 and
+		# every gun to 3), not the pack row's raw slot, so equip that one or frag stays in hand and the throwable is skipped.
+		var held_def: GSWeaponDef = me.arsenal.catalogue.get_def(id)
+		var hand_slot: int = held_def.slot if held_def != null else def.slot
+		me.arsenal.equip(hand_slot)
 		await _wait(1.4)
+		# Wait (bounded) for the weapon to be in hand: a deploy still running is not a missing weapon.
 		var slot: GSWeaponSlot = me.arsenal.current()
+		for _try in 20:
+			if slot != null and slot.def.id == id:
+				break
+			me.arsenal.equip(hand_slot)
+			await _wait(0.25)
+			slot = me.arsenal.current()
 		if slot == null or slot.def.id != id:
 			print("%s: not in hand, skipped" % id)
 			continue
