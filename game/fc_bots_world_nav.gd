@@ -11,6 +11,11 @@ const LEDGE_CLIMB_ID := 5000000
 ## (headless_bot_seek) and finer cells slow a surf bake past the ride-edge join's 240 s wait (headless_imported.rest).
 const NAV_CELL_DEFAULT := 0.175
 const NAV_CELL_BY_MAP := {&"cp-orange-x3": 0.125}
+## Maps whose bake erodes by less than the body's radius, by map id. The ramp up to cp-orange-x3's point 3 is 1.1 m wide:
+## eroded by the 0.405 m body at any cell the strip left is 0 to 1 cells wide, so whether it joins the mesh depends on how
+## the bake grid lands on the geometry and the bots flip between climbing it and standing 13 m below the point (the suite
+## passed or stalled run to run on the same commit). 0.3 m leaves a 3-cell strip at 0.125 m.
+const NAV_RADIUS_BY_MAP := {&"cp-orange-x3": 0.3}
 ## [code]fc_surf.gd[/code]'s CACHE: that script loads by path only (gs-bot 4), so it is not preloaded here.
 const SURF_CACHE := "res://maps/surf/%s.surf.json"
 ## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
@@ -509,7 +514,7 @@ class NavWorld:
 		FcHostStages.mark("nav: source read")
 		# gs-bot parses the source over the next frames, so it lives until the bake reports back.
 		_nav_source = source
-		var started := _nav.bake_in_background(source if source != null else root, {"radius": body.radius, "height": body.stand_height, "climb": body.step_height, "cell": _nav_cell(map), "tile": _nav_tile(map)}, 0, [], _on_nav_baked.bind(source))
+		var started := _nav.bake_in_background(source if source != null else root, {"radius": _nav_radius(map, body.radius), "height": body.stand_height, "climb": body.step_height, "cell": _nav_cell(map), "tile": _nav_tile(map)}, 0, [], _on_nav_baked.bind(source))
 		FcHostStages.mark("nav: bake started")
 		if not started.ok:
 			_free_nav_source(source)
@@ -524,6 +529,10 @@ class NavWorld:
 	## The bake's voxel size for [param map]: its [constant NAV_CELL_BY_MAP] entry, else [constant NAV_CELL_DEFAULT].
 	func _nav_cell(map: FcMap) -> float:
 		return NAV_CELL_BY_MAP.get(map.id, NAV_CELL_DEFAULT)
+
+	## The bake's agent radius for [param map]: its [constant NAV_RADIUS_BY_MAP] entry, else the body's [param radius].
+	func _nav_radius(map: FcMap, radius: float) -> float:
+		return NAV_RADIUS_BY_MAP.get(map.id, radius)
 
 	## The bake's tile side for [param map]: 0, gs-bot's auto (tiled past its span budget), unless the map has a surf
 	## ride cache: its edges were planned on the one-grid bake's polygons ([code]fc_surf.gd[/code] skips a cache whose
