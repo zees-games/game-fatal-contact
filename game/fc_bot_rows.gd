@@ -28,7 +28,7 @@ var _positions := PackedVector3Array()
 static func set_native_think(on: bool) -> void:
 	enabled = on
 	# By path: FcBots names this class, so naming FcBots here is a cycle the parser refuses.
-	(load("res://game/fc_bots.gd") as Script).set(&"reuse_commands", on)
+	(load(preload("fc_paths.gd").rebase("res://game/fc_bots.gd")) as Script).set(&"reuse_commands", on)
 	(GSBotTricks as Script).set(&"native_enabled", on)
 
 

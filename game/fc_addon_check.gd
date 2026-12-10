@@ -42,7 +42,7 @@ func _ready() -> void:
 ## so a line right after "# bootstrap-optional" is skipped.
 static func missing_addons() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	var f: FileAccess = FileAccess.open("res://.gitignore", FileAccess.READ)
+	var f: FileAccess = FileAccess.open("res://.gitignore", FileAccess.READ)  # pack-paths: host
 	if f == null:
 		return out
 	var rule: RegEx = RegEx.create_from_string("^/addons/([^/]+)/?$")
@@ -60,7 +60,7 @@ static func missing_addons() -> PackedStringArray:
 
 
 static func declared_addons() -> int:
-	var f: FileAccess = FileAccess.open("res://.gitignore", FileAccess.READ)
+	var f: FileAccess = FileAccess.open("res://.gitignore", FileAccess.READ)  # pack-paths: host
 	if f == null:
 		return 0
 	var rule: RegEx = RegEx.create_from_string("^/addons/([^/]+)/?$")

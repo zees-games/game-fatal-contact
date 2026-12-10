@@ -403,7 +403,7 @@ static func recorded_directory(folder: StringName) -> String:
 		&"toys":
 			return GSPropBodySounds.directory()
 		&"fc":
-			return FC_AUDIO_DIR
+			return preload("fc_paths.gd").rebase(FC_AUDIO_DIR)
 	return GSAudioStock.directory()
 
 

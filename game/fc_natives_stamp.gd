@@ -32,8 +32,8 @@ static func tag() -> String:
 			var t := FileAccess.get_file_as_string(path).strip_edges().get_slice(" ", 0)
 			if not t.is_empty():
 				return t
-	if FileAccess.file_exists(ID_FILE):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ID_FILE))
+	if FileAccess.file_exists(preload("fc_paths.gd").rebase(ID_FILE)):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(preload("fc_paths.gd").rebase(ID_FILE)))
 		if parsed is Dictionary:
 			var t := str((parsed as Dictionary).get(plat, ""))
 			if not t.is_empty():

@@ -507,7 +507,7 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 			if presentation.fx.has_method(&"prefill"):
 				presentation.fx.call(&"prefill", &"bullet_hole")
 		# The burst's mist and drops drawn whatever the quality gate lets spawn, and the hurt overlay's shader.
-		var burst: PackedScene = load(DEATH_BURST_SCENE) if ResourceLoader.exists(DEATH_BURST_SCENE) else null
+		var burst: PackedScene = load(preload("fc_paths.gd").rebase(DEATH_BURST_SCENE)) if ResourceLoader.exists(preload("fc_paths.gd").rebase(DEATH_BURST_SCENE)) else null
 		if burst != null:
 			var made := burst.instantiate()
 			gate.warm_up(GSRenderWarmup.collect(made))
