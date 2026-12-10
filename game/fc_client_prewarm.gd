@@ -23,6 +23,21 @@ const FX_POOL_CHARGES := 12
 const FX_POOL_FLASH_FRAMES := 600
 ## False skips the weapon warm-up below (views, flashes, effect pool, drop bodies, kill screens; read at the first spawn): `--prewarm 0`.
 static var prewarm_weapons_enabled := true
+## `--cl_prewarm_defer 1` (launch argument; 0 or unset keeps the warm-up under the load cover): the weapon warm-up (phases 0 to 3) holds no
+## "weapons" cover hold and runs in [constant REPOOL_PLAY_SLICE_MSEC] slices once the cover is open, so the map is playable ~10 s sooner and the
+## ~830 MB of its draws and copies arrive after the first frame. A weapon, flash or drop met before its step is built on first use, as before the prewarm.
+func _prewarm_deferred() -> bool:
+	return FcFrameProbe.launch_value("cl_prewarm_defer") == "1"
+
+
+## The slice of a frame one warm-up step may take: the gate's under the cover, [constant REPOOL_PLAY_SLICE_MSEC] in play (deferred warm-up).
+func _warm_slice_msec() -> int:
+	if gate == null:
+		return 8
+	if gate.is_open() and _warm_deferred:
+		return REPOOL_PLAY_SLICE_MSEC
+	return int(gate.call(&"slice_msec", 8)) if gate.has_method(&"slice_msec") else 8
+
 
 ## GameSpice Core's GSLoadProgress (API 57), loaded by path so the pack still compiles on a shell with an older core
 ## (requires.pins.json); null there, and the busy bar shows only the hold text.
@@ -133,7 +148,7 @@ func _prewarm_phase3(tick_start: int) -> void:
 	# What the first bot, the first hit and the first kill would otherwise load mid-match:
 	# a few people's figures (rig, art, materials), the health bar's mesh and the hit sounds.
 	FcPlayer.warm_health_tag()
-	var slice_end := Time.get_ticks_msec() + (int(gate.call(&"slice_msec", 8)) if gate.has_method(&"slice_msec") else 8)
+	var slice_end := Time.get_ticks_msec() + _warm_slice_msec()
 	while int(_warm.get("figures", 0)) < PREWARM_FIGURES and Time.get_ticks_msec() < slice_end:
 		var figure_began := Time.get_ticks_usec()
 		var key := StringName("prewarm-%d" % int(_warm.get("figures", 0)))
@@ -159,7 +174,7 @@ func _prewarm_phase2(tick_start: int) -> void:
 	# Drop bodies for the first throw (a death drops one), a slice a frame like the views.
 	var ids: Array = _warm.get("drop_ids", FcWeaponDropWiring.prewarm_ids())
 	_warm.drop_ids = ids
-	var slice := int(gate.call(&"slice_msec", 8)) if gate.has_method(&"slice_msec") else 8
+	var slice := _warm_slice_msec()
 	var drops_until := Time.get_ticks_msec() + slice
 	_warm.drop_next = FcWeaponDropWiring.prewarm_step(game, ids, int(_warm.get("drop_next", 0)), drops_until)
 	# Their shaders too: a parked body is outside the tree and a carried weapon is built at its carrier's
@@ -193,7 +208,7 @@ func _prewarm_phase2(tick_start: int) -> void:
 ## Phase 1: the muzzle flash scenes, the shot pools, the first explosion.
 func _prewarm_phase1(body: Variant, tick_start: int) -> void:
 	# Items while the slice lasts: built together these were one 410-650 ms frame on staging02, one a frame 14 frames.
-	var items_until := Time.get_ticks_msec() + (int(gate.call(&"slice_msec", 8)) if gate.has_method(&"slice_msec") else 8)
+	var items_until := Time.get_ticks_msec() + _warm_slice_msec()
 	while int(_warm.get("step", 0)) < PHASE1_STEPS and Time.get_ticks_msec() < items_until:
 		if not _prewarm_one_step(body, int(_warm.get("step", 0))):
 			break
@@ -206,7 +221,7 @@ func _prewarm_phase1(body: Variant, tick_start: int) -> void:
 ## Phase 0: the view models of every weapon art (the carried ones where [method _defers_views]), a slice a frame.
 func _prewarm_phase0(tick_start: int) -> void:
 	var arts: Array = _warm.arts
-	var until := Time.get_ticks_msec() + (int(gate.call(&"slice_msec", 8)) if gate.has_method(&"slice_msec") else 8)
+	var until := Time.get_ticks_msec() + _warm_slice_msec()
 	# As many stages a frame as fit the slice: one a frame was ~250 frames for 27 weapons, most stages well under the
 	# slice, and every load frame also runs the match's ticks (11.6 s of a 21 s cover on staging02).
 	while _warm.next < arts.size() and Time.get_ticks_msec() < until:
@@ -730,7 +745,7 @@ func _prewarm_end() -> void:
 	if _model_paths_next < 0 or _model_paths_next >= _model_paths_cover:
 		_warm_previews()
 	FcLoadTimeline.mark("prewarm end")
-	if gate != null:
+	if gate != null and not _warm_deferred:
 		gate.release(&"weapons")
 	if not _late_views.is_empty() and not get_tree().process_frame.is_connected(_late_views_tick):
 		get_tree().process_frame.connect(_late_views_tick)
@@ -742,10 +757,12 @@ func _prewarm_weapons(body: FcPlayer) -> void:
 	# cl_equip_reuse: the shared store of built weapons is capped by the art table (unbounded off), headless too.
 	preload("fc_hitch_cvars.gd").apply_store_cap()
 	# Headless draws nothing, so the spare views only add nodes, memory and frames (perf smoke).
-	if not prewarm_weapons_enabled or GSPlatform.is_headless() or gate == null or gate.is_open() or body == null or body.camera == null or view_model == null:
+	_warm_deferred = _prewarm_deferred()
+	if not prewarm_weapons_enabled or GSPlatform.is_headless() or gate == null or (gate.is_open() and not _warm_deferred) or body == null or body.camera == null or view_model == null:
 		return
 	var spare := _spare_view(body.camera)
-	gate.hold(&"weapons", "Preparing weapons")
+	if not _warm_deferred:
+		gate.hold(&"weapons", "Preparing weapons")
 	_prewarm_sounds()
 	# The loadout menu's weapon pictures, one a frame beside the view models below (they wait on the renderer, this on a frame each), so B finds them drawn.
 	if loadout_menu != null:

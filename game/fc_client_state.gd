@@ -260,6 +260,8 @@ var _repool_next := -1
 var _frame_at_usec := 0
 ## State of the load-gate warm-up, see [method _prewarm_tick]; empty when idle.
 var _warm := {}
+## True while the weapon warm-up runs deferred (`--cl_prewarm_defer 1`): no cover hold, small slices once the cover is open.
+var _warm_deferred := false
 ## The weapon views a web client builds after the cover drops ([method _late_views_tick]); empty when none are left.
 var _late_views := {}
 ## Ids of the weapons whose views are built (under the cover, late, or for a carried slot), so none is built twice.
