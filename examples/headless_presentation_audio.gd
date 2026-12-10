@@ -1,5 +1,7 @@
 extends "headless_presentation_ballot_and_criticals.gd"
 
+const FcAnnouncer := preload("../game/fc_announcer.gd")
+
 func _test_schema() -> void:
 	_section("What a player may change, and what a server may cap")
 

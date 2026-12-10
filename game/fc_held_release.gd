@@ -1,4 +1,3 @@
-class_name FcHeldRelease
 extends RefCounted
 ## Lets go of every action the sampler and the binding table poll. A key released while another window has the
 ## keyboard (alt-tab, an OS dialog) sends no release event here, and every held input here is polled each tick:

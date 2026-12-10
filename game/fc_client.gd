@@ -1,5 +1,7 @@
 extends "fc_client_frame_presentation.gd"
 
+const FcHeldRelease := preload("fc_held_release.gd")
+
 func _present_frame(delta: float) -> void:
 	if net != null and not _offline:
 		# Every frame: remote players otherwise step at the snapshot rate.

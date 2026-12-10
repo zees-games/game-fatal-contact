@@ -3,6 +3,7 @@ extends "fc_module_cvars.gd"
 const FcBoards := preload("fc_boards.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcMapEdit := preload("fc_map_edit.gd")
 
 
 const FcAmbience := preload("fc_ambience.gd")

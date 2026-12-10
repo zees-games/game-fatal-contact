@@ -7,6 +7,7 @@ extends GSGameCheckSuite
 ## [/codeblock]
 
 const FcGame := preload("../game/fc_game.gd")
+const FcMapEdit := preload("../game/fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const CHECKS := 10
 var ROOT := "user://fc_weapon_spawns_test_%d" % Time.get_ticks_usec()

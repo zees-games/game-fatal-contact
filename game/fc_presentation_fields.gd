@@ -22,6 +22,7 @@ const FcViewArms := preload("fc_view_arms.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcKillcamBodies := preload("fc_killcam_bodies.gd")
+const FcAnnouncer := preload("fc_announcer.gd")
 
 ## Settings, audio, effects and a console, on the client.
 

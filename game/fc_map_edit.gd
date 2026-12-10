@@ -1,4 +1,3 @@
-class_name FcMapEdit
 extends RefCounted
 ## Wires gs-game's in-game map editor to this game: the camera, the map's shot trace, the points the match shows, and the live apply.
 ## Shift+F9 (or the `world_edit` console command) opens the world-doc editor on the loaded converted map's `worlds/<id>/<id>.json`.

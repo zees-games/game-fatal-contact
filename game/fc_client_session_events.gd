@@ -1,6 +1,7 @@
 extends "fc_client_warm_rest.gd"
 
 const _PlayerNet := preload("fc_player_net.gd")
+const FcMapEdit := preload("fc_map_edit.gd")
 
 ## A drawing client's share of a frame for the server's events; the join backlog spreads over frames.
 const EVENT_BUDGET_USEC := 8000

@@ -1,4 +1,3 @@
-class_name FcAnnouncer
 extends RefCounted
 ## The arena announcer: which spoken line a kill, streak, round or match end earns, and when it may play. Pure logic with an
 ## injected clock; the presentation plays what [method next_line] returns. Each line has a threshold (0 = off); one line at a
