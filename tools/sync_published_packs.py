@@ -15,16 +15,24 @@ REPOS = ["fc-dm-maps", "fc-surf-dm-maps"]
 
 def build(root):
     packs = []
+    aliases = {}
     for repo in REPOS:
         path = os.path.join(root, repo, "content.lock.json")
         if not os.path.exists(path):
             sys.exit("missing %s (clone %s beside this repository)" % (path, repo))
         for p in json.load(open(path))["packs"]:
             packs.append("%s@%s" % (p["id"], p["version"]))
+            # A pack id cannot always spell the map id (surf_ny__resist is published as ...-surf-ny-resist): the map keeps
+            # its own id, which names the files inside the pack, so the list records it.
+            tail = p["id"].split("/")[1]
+            tail = tail[len("fc-surf-dm-maps-"):] if tail.startswith("fc-surf-dm-maps-") else tail
+            into = os.path.basename(p["into"])
+            if tail != into:
+                aliases[tail] = into
     old = {}
     if os.path.exists(OUT):
         old = json.load(open(OUT))
-    return {"schema": 1, "from": REPOS, "exclude": old.get("exclude", []), "packs": packs}
+    return {"schema": 1, "from": REPOS, "exclude": old.get("exclude", []), "aliases": aliases, "packs": packs}
 
 
 def main():

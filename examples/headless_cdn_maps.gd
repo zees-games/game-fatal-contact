@@ -116,7 +116,7 @@ func _test_every_pack() -> void:
 	_done()
 
 
-## The mounted map builds with spawns and meshes, and a converted cp/ctf map can host its mode.
+## The mounted map builds with spawns and meshes, and a converted cp/ctf map hosts its mode or declines it by its manifest.
 func _check_built(key: String, def: GSMapDef) -> void:
 	var map: FcMap = FcMap.by_id(def.id)
 	var spawns := map.spawns.size() if map != null else -1
@@ -133,7 +133,16 @@ func _check_built(key: String, def: GSMapDef) -> void:
 
 	if PREFIX_MODES.has(prefix):
 		var mode := FcModes.by_id(PREFIX_MODES[prefix])
-		_check(FcMaps.supports_mode(def, mode), "%s can host %s" % [key, prefix], "modes %s" % str(def.meta.get("modes", [])))
+		var listed: Array = def.meta.get("modes", [])
+		var unplayable: Dictionary = def.meta.get("unplayable", {})
+		var hosts := FcMaps.supports_mode(def, mode)
+		# The prefix is only the converter's hint: a map the audit refuses on purpose (cp-balloon-race: its
+		# balloons sit behind logic switches) or whose author put flags, not points, in it (cp-towerbridge, ctf
+		# only) is declared as such, is never offered for the mode (supports_mode false) and still hosts free-for-all.
+		var declined: bool = not listed.has(String(mode.id)) or unplayable.has(String(mode.id))
+		var ffa := FcModes.by_id(&"ffa")
+		var ok: bool = hosts or (declined and not hosts and not listed.is_empty() and FcMaps.supports_mode(def, ffa))
+		_check(ok, "%s hosts %s, or declines it by its manifest and is not offered for it" % [key, prefix], "modes %s, unplayable %s" % [str(listed), str(unplayable.keys())])
 
 
 ## The HTTP status of a GET of [param url], 0 when nothing answered.
