@@ -46,7 +46,7 @@ func _warm_killer_arms_tick() -> void:
 		get_tree().process_frame.disconnect(_warm_killer_arms_tick)
 		return
 	_killer_arms_wait += 1
-	if _killer_arms_wait < KILLER_ARMS_FRAMES and not bool(_killer_arms_pov.call(&"arms_building")):
+	if _killer_arms_wait < KILLER_ARMS_FRAMES and not bool(_killer_arms_pov.call(&"arms_building")) and not bool(_killer_arms_pov.call(&"held_building")):
 		return
 	_killer_arms_wait = 0
 	# One build a turn: the killers' arm rigs first, then (cl_killview_cache) a parked view model for a gun in someone's hand.

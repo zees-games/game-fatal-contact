@@ -443,6 +443,8 @@ func park_held(held: Array[StringName]) -> bool:
 	if held != _held:
 		_held.assign(held)
 	var table := AwWeaponArtTable.table()
+	if _slice_id != &"":
+		return _slice_step(table.get(_slice_id) as AwWeaponVisual)
 	for id in _held:
 		if not (table.get(id) is AwWeaponVisual):
 			continue
@@ -454,9 +456,47 @@ func park_held(held: Array[StringName]) -> bool:
 		if feel_rules != null:
 			rig.feel_rules = feel_rules
 		rig.ads_rules = ads_rules
+		if slice_builds and not GSPlatform.is_headless() and _slice_begin(rig, id, table[id] as AwWeaponVisual):
+			return false
 		var _drawn := rig.equip(table[id] as AwWeaponVisual)
 		return false
 	return true
+
+
+## cl_killview_slice: a gun nobody has built yet is built on its parked rig a stage a call ([method AwViewModel.prewarm_step], the
+## stages the loading cover's own prewarm runs), and only then equipped, which takes the finished build back whole. One call
+## equipping it cold was a 694 ms frame (a 505 ms sight cut, 84 ms of albedo means) the first time anyone held a gun the cover had not built.
+static var slice_builds := true
+## The gun [method park_held] is building a stage a call, and the rig doing it.
+var _slice_id: StringName = &""
+var _slice_rig: AwViewModel = null
+
+
+## Whether [method park_held]'s rig has a gun's build in the shared store of finished prewarms, so equipping it is a put-back.
+func _built(rig: AwViewModel, art: AwWeaponVisual) -> bool:
+	return AwViewModel.prewarmed.has(rig._equip_key(art))
+
+
+## Starts the staged build of [param id] on [param rig]; true when stages remain (this call did the head).
+func _slice_begin(rig: AwViewModel, id: StringName, art: AwWeaponVisual) -> bool:
+	if _built(rig, art) or not rig.prewarm_begin(art):
+		return false
+	_slice_id = id
+	_slice_rig = rig
+	return true
+
+
+## One more stage of the build [method _slice_begin] started; false once the rig stands empty with the build stored, and [method park_held] then equips it.
+func _slice_step(art: AwWeaponVisual) -> bool:
+	if art == null or not is_instance_valid(_slice_rig) or not _slice_rig.prewarm_step():
+		_slice_id = &""
+		return art == null
+	return false
+
+
+## True while a gun's staged build is part done; the warm-up then steps it every frame instead of every 24th.
+func held_building() -> bool:
+	return _slice_id != &""
 
 
 ## The parked rig [method warm_held] equips, moved to the newest: an empty one; else a new one under the cap; else the
