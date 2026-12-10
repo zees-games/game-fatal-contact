@@ -4,20 +4,20 @@
 	"origin": "https://content.gamespice.net/content",
 	"packs": [
 		{
-			"id": "gamemann/game-fatal-contact",
-			"into": "",
-			"kind": "pack",
-			"manifest_sha256": "9bd4d63aa34c7bbc3e0376042bba827d1426a8b2f213169296d60405beec0f78",
-			"optional": true,
-			"version": "0.1.73"
-		},
-		{
 			"id": "gamemann/fc-player-classes",
 			"into": "assets/team_bodies",
 			"kind": "store",
 			"manifest_sha256": "aed74e542c8075ed32c66e80dcdf1948574dc8ce575414c38b403eb47b393ec8",
 			"optional": true,
 			"version": "0.1.0"
+		},
+		{
+			"id": "gamemann/game-fatal-contact",
+			"into": "",
+			"kind": "pack",
+			"manifest_sha256": "a975ef0e4b8be45da82732858e39959c76cd92a8785e10711a89538b3e4f8129",
+			"optional": true,
+			"version": "0.1.109"
 		}
 	]
 }
