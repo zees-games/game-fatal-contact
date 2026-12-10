@@ -45,6 +45,23 @@ static func server_map_keys(server: Object) -> PackedStringArray:
 const PUBLISHED_PACKS_PATH := "res://game/fc_published_packs.json"
 
 
+static var _aliases: Dictionary = {}
+static var _aliases_read := false
+
+
+## pack id (without the surf prefix) -> the map id, from the `aliases` of [constant PUBLISHED_PACKS_PATH].
+static func _pack_aliases() -> Dictionary:
+	if not _aliases_read:
+		_aliases_read = true
+		var file := FcPaths.rebase(PUBLISHED_PACKS_PATH)
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+
+		if parsed is Dictionary and (parsed as Dictionary).get("aliases") is Dictionary:
+			_aliases = (parsed as Dictionary)["aliases"]
+
+	return _aliases
+
+
 ## The deathmatch, gun game and surf packs a serverless game (solo, offline) lists, as `<owner>/<pack id>@<version>` keys, read
 ## from [constant PUBLISHED_PACKS_PATH] (a list in code went stale), no cap. A key a CDN lacks is retried at its `latest.json`
 ## in solo (see mount_delivered); one that fails to fetch leaves the list for the session.
@@ -134,6 +151,10 @@ static func delivered_def(key: String) -> GSMapDef:
 
 	if String(def.id).begins_with(PACK_PREFIX):
 		def.id = StringName(String(def.id).trim_prefix(PACK_PREFIX))
+
+	# The pack id could not spell the map id (surf_ny__resist is published as ...-surf-ny-resist), and the files in the
+	# pack are named by the map's: without this the mount has no `<pack id>.json` ("The delivered map has no manifest").
+	def.id = StringName(_pack_aliases().get(String(def.id), String(def.id)))
 
 	def.scene_path = manifest_in_mount(def)
 	def.version = def.content_version

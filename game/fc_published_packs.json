@@ -5,6 +5,9 @@
   "fc-surf-dm-maps"
  ],
  "exclude": [],
+ "aliases": {
+  "surf-ny-resist": "surf_ny__resist"
+ },
  "packs": [
   "gamemann/3houses@1.0.14",
   "gamemann/abandoned-house@1.0.14",
