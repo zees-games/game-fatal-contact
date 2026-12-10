@@ -356,7 +356,6 @@ func _build_netcode() -> GSResult:
 	FcLoadTimeline.mark("netcode: wired")
 	return net.start()
 
-
 ## The client's netcode settings: the server's rates, prediction on, rewinding left to the server.
 func _client_net_config() -> GSNetConfig:
 	var config := GSNetConfig.new()
