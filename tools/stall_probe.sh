@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.." || exit 2
 GAME=$(basename "$PWD")
 export GPU_XORG=1
 GPU_TIMEOUT=${GPU_TIMEOUT:-1500} exec timeout -k 10 1800 ../gpu.sh run "$GAME" res://tools/client_bench.tscn -- \
-    --map "${1:-dm_pit}" --bots 3 --delay 20 --play --seconds "${2:-20}" --json --stall --profile
+    --map "${1:-dm_pit}" --bots 3 --delay 20 --play --seconds "${2:-20}" ${PROBE_ARGS:---json --stall --profile}

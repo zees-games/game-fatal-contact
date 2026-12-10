@@ -56,11 +56,22 @@ var _trace_items := false
 var _warm_new: Array[String] = []
 var _drawn_usec := 0
 const WARM_ITEM_MARK_MS := 100
+## A mark names its resident memory in the log once it has moved this far (MB) from the last one named.
+const RSS_MARK_MB := 40
 
 
 ## A named moment in the client's own load, e.g. `mark("level_built")`. A frame's own stamps pass [param detail] (a hold, a gap, a state) instead of a built string; [method _report] words them once.
 static func mark(label: String, detail: Variant = null) -> void:
-	_marks.append([Time.get_ticks_msec(), Engine.get_process_frames(), label, detail])
+	_marks.append([Time.get_ticks_msec(), Engine.get_process_frames(), label, detail, resident_mb() if detail == null else -1])
+
+
+## This process's resident memory in MB (Linux /proc; -1 elsewhere), so a stage's mark says what it cost in RSS, not only in ms.
+static func resident_mb() -> int:
+	var f := FileAccess.open("/proc/self/statm", FileAccess.READ)
+	if f == null:
+		return -1
+	var parts := f.get_as_text().split(" ")
+	return int(parts[1]) * 4 / 1024 if parts.size() > 1 else -1
 
 
 ## Each first-use moment seen ([method first_use]), to its watch.
@@ -400,6 +411,7 @@ func _rows(list: Array) -> Array:
 	var rows: PackedStringArray = []
 	var marks: Array = []
 	var prev := int(list[0][0]) if not list.is_empty() else 0
+	var prev_mb := -1000
 	for m: Array in list:
 		var label := String(m[2])
 		if label == "gate":
@@ -408,6 +420,10 @@ func _rows(list: Array) -> Array:
 			label = "slow_frame %d ms" % int(m[3])
 		elif m[3] != null:
 			label += " " + str(m[3])
+		var mb := int(m[4]) if m.size() > 4 else -1
+		if mb >= 0 and absi(mb - prev_mb) >= RSS_MARK_MB:
+			label += " [rss %d MB, %+d]" % [mb, mb - maxi(prev_mb, 0)]
+			prev_mb = mb
 		rows.append("%d(+%d,f%d) %s" % [int(m[0]), int(m[0]) - prev, int(m[1]), label])
 		marks.append([m[0], m[1], label])
 		prev = int(m[0])
