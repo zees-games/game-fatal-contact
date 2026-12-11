@@ -101,6 +101,8 @@ func _classify_world_collision() -> void:
 func _apply_ctf_teams() -> void:
 	if mode != null and mode.objective_layout == &"ctf":
 		mode.team_count = ctf_rules.team_count
+	if mode != null and not mode.gun_game.is_empty():
+		mode.set_gun_game_teams(gungame_teams)
 
 
 func apply_match_limits() -> void:
@@ -155,6 +157,7 @@ func set_movement_rules(rules: Dictionary) -> void:
 		var index := int(rules["mode_index"])
 		if index >= 0 and index < all.size() and (shown_mode == null or shown_mode.id != all[index].id):
 			shown_mode = all[index]
+			shown_mode.set_gun_game_teams(gungame_teams)
 			if map != null:
 				_reconcile_client_objectives()
 			mode_shown.emit(shown_mode)
@@ -390,13 +393,17 @@ func follow_server_cvars(source: Object) -> bool:
 	var _mirror := FcTraceMirror.follow_cvars(source)
 	return _follow_cvar_source()
 
-## A client keeps `gungame_weapon_drops` as the server has it (replicated), to know whether a body leaves a gun.
+## A client keeps `gungame_weapon_drops` (whether a body leaves a gun) and `gungame_teams` (whether the gun game it
+## shows has sides) as the server has them (replicated).
 func _setup_follow_gungame_drops(source: Object) -> void:
 	if source == null or not source.has_method(&"replicated_cvar") or not source.has_signal(&"replicated_cvar_changed"):
 		return
 	var held := String(source.call(&"replicated_cvar", "gungame_weapon_drops", ""))
 	if held != "":
 		gungame_weapon_drops = held.to_float() != 0.0
+	var teams := String(source.call(&"replicated_cvar", "gungame_teams", ""))
+	if teams != "":
+		_on_gungame_cvar("gungame_teams", teams)
 	if not source.is_connected(&"replicated_cvar_changed", _on_gungame_cvar):
 		source.connect(&"replicated_cvar_changed", _on_gungame_cvar)
 
@@ -404,6 +411,11 @@ func _setup_follow_gungame_drops(source: Object) -> void:
 func _on_gungame_cvar(cvar_name: String, value: String) -> void:
 	if cvar_name == "gungame_weapon_drops":
 		gungame_weapon_drops = value.to_float() != 0.0
+	elif cvar_name == "gungame_teams":
+		gungame_teams = value.to_float() != 0.0
+		if shown_mode != null and not shown_mode.gun_game.is_empty():
+			shown_mode.set_gun_game_teams(gungame_teams)
+			mode_shown.emit(shown_mode)
 
 
 func _forget_mirror(local_id: int) -> void:

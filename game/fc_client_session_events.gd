@@ -189,7 +189,11 @@ func _reveal_winner() -> void:
 func _begin_match_end() -> void:
 	if killcam == null:
 		_reveal_winner()
-	elif killcam.match_ended():
+		return
+	# The winner's kill, not whichever bot killed last (owner 2026-12-11: a match a human won showed a bot's view).
+	# Through `set`: a shell's gs-replay below level 14 has no `winner` and keeps the newest kill.
+	killcam.set(&"winner", _final_killcam_winner())
+	if killcam.match_ended():
 		GSLog.debug(CHANNEL, "the summary waits for the final killcam")
 
 ## The server's match state, put where the HUD already reads it.
@@ -456,15 +460,6 @@ func _build_killcam() -> void:
 	add_child(killcam)
 	_scale_killcam_events()
 
-## The kills the killcam buffer keeps, grown with the players: gs-replay's default 64 is a few
-## seconds of kills at 128 bots, and a kill evicted before its view starts plays no bodies at all.
-## A player dies at most a few times in the window, so this bounds what the window can hold.
-func _scale_killcam_events() -> void:
-	if killcam == null or game == null:
-		return
-	var wanted := game.players().size() * killcam_events_per_player
-	killcam.buffer.max_events = maxi(killcam.buffer.max_events, wanted)
-
 ## A player exists. Ours is one of them; the rest need something to be seen as. [b]`player_added`,
 ## not `player_spawned`.[/b] `player_spawned` comes out of gs-match's respawn queue, which runs on
 ## the AUTHORITY — a mirroring client never fires it, so a client waiting on it waits for ever.
@@ -564,8 +559,6 @@ func _build_due_bodies() -> void:
 const BODY_BUDGET_MS := 12
 ## Milliseconds of offline bots added a frame at a solo start (each is ~4 ms with its body).
 const OFFLINE_BOT_BUDGET_MS := 8
-## Kill events the killcam keeps per player (see [method _scale_killcam_events]); a tool may raise it.
-static var killcam_events_per_player := 4
 
 ## A stock avatar until the server says otherwise.
 func _attach_stock_body(added: FcPlayer) -> void:

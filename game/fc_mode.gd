@@ -1,5 +1,7 @@
 extends Resource
 
+const FcGunGameRules := preload("fc_gun_game_rules.gd")
+
 ## The factories below return Resource and build with a bare new() on purpose: naming this script
 ## inside itself is a self-preload, and GDScript never frees the parser tree of a script in a
 ## cycle (CI perf-smoke mem_mb). Callers that want the type: `var m: FcMode = FcMode.siege()`.
@@ -140,20 +142,50 @@ extends Resource
 
 
 ## Gun game: every kill gives you the next gun; the first through the list wins.
-static func gun_game_mode() -> Resource:
+##
+## Two sides by default (`gungame_teams`, [method set_gun_game_teams]): each player still climbs their own list, and the
+## first through it wins the match for their side. The match rules are `fc_gun_game_rules.gd`, whose outcome is one
+## player's level whether or not there are sides.
+static func gun_game_mode(teams: bool = true) -> Resource:
 	var mode := free_for_all(0)
 	mode.id = &"gungame"
 	mode.display_name = "Gun Game"
-	mode.description = "Every kill gives you a different gun. First through the list wins."
-	mode.gun_game = PackedStringArray([
-		"minigun", "lmg", "grenade_launcher", "rifle", "bullpup", "battle_rifle", "burst_rifle",
-		"smg", "carbine", "shotgun", "drum_shotgun", "marksman", "sniper",
-		"machine_pistol", "revolver", "pistol",
-		"derringer", "knife",
-	])
+	mode.gun_game = PackedStringArray(GUN_GAME_LINEUP)
+	mode.rules = FcGunGameRules.from_rules(mode.rules)
 	mode.rules.score_limit = mode.gun_game.size()
 	mode.rules.display_name = "Gun Game"
+	mode.rules.friendly_points = 0
+	mode.set_gun_game_teams(teams)
 	return mode
+
+
+## The default gun game list: every lethal weapon fc-weapons ships, heaviest first, ending on the knife. `flash` and
+## `smoke` are left out on purpose ([constant GUN_GAME_LEFT_OUT]): they do no damage, so their level could only be
+## passed with the knife. `headless_match` checks the list against the catalogue, so a new weapon fails it until it
+## is placed here.
+const GUN_GAME_LINEUP: Array[String] = [
+	"minigun", "beamer", "lmg", "quad_launcher", "launcher", "grenade_launcher",
+	"rifle", "bullpup", "battle_rifle", "burst_rifle", "smg", "carbine",
+	"shotgun", "drum_shotgun", "charge_rifle", "marksman", "sniper",
+	"machine_pistol", "revolver", "pistol", "derringer",
+	"incendiary", "sticky", "frag", "knife",
+]
+
+## Catalogue weapons the default gun game list leaves out, and why.
+const GUN_GAME_LEFT_OUT := {"flash": "does no damage", "smoke": "does no damage"}
+
+
+## Gun game with two sides (true) or everybody for themselves (false). Changes the sides and the rules together,
+## because `validate` refuses a mode whose two halves disagree. Nothing for a mode that is not a gun game.
+func set_gun_game_teams(teams: bool) -> void:
+	if gun_game.is_empty() or rules == null:
+		return
+	team_count = 2 if teams else 0
+	rules.team_based = teams
+	description = (
+		"Two sides; every kill gives you a different gun. The first player through the list wins it for their side."
+		if teams else "Every kill gives you a different gun. First through the list wins."
+	)
 
 
 ## Whether this mode decides what a player carries, rather than their loadout.

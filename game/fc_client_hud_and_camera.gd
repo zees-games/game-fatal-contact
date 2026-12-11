@@ -290,6 +290,28 @@ func _replay_lens() -> Camera3D:
 		return killcam.camera
 	return null
 
+## Kill events the killcam keeps per player (see [method _scale_killcam_events]); a tool may raise it.
+static var killcam_events_per_player := 4
+
+## The id the final killcam follows: the top of the scoreboard (the winner, or a team match's MVP); null when empty.
+func _final_killcam_winner() -> Variant:
+	if game == null or game.match_node == null or game.match_node.scoreboard == null:
+		return null
+	var ranked: Array = game.match_node.scoreboard.ranked()
+	if ranked.is_empty():
+		return null
+	var key := (ranked[0] as GSPlayerScore).key
+	return int(key) if key.is_valid_int() else null
+
+## The kills the killcam buffer keeps, grown with the players: gs-replay's default 64 is a few
+## seconds of kills at 128 bots, and a kill evicted before its view starts plays no bodies at all.
+## A player dies at most a few times in the window, so this bounds what the window can hold.
+func _scale_killcam_events() -> void:
+	if killcam == null or game == null:
+		return
+	var wanted := game.players().size() * killcam_events_per_player
+	killcam.buffer.max_events = maxi(killcam.buffer.max_events, wanted)
+
 ## The camera fade follows the camera on screen. It hangs off the player's camera, which a dead player's death camera keeps moving while a replay plays: left to itself it faded whoever the
 ## replay had posed near that unseen camera (a figure gone see-through mid-replay) and nothing at the replay's own lens (a torso filling the screen). Called after the replay has posed the bodies.
 func _fade_for_replay(delta: float) -> void:

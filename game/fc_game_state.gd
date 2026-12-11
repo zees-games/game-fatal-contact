@@ -261,8 +261,8 @@ var grenades_rules := _fc_grenade_rules()
 var rocket_rules: RefCounted = FcRocketJump.make_rules()
 ## The jail glass rule (`sv_glass_block_*`), kept across maps; takes the cell of each map as it loads and is inert on one without.
 var glass_rules := GSMapGlassSight.new()
-## `sv_grenade_utility`: whether the utility grenades can be picked in a loadout.
-var utility_grenades := false
+## `sv_grenade_utility`: whether the utility grenades can be picked in a loadout; on, so B lists every weapon (owner 2026-12-11).
+var utility_grenades := true
 
 ## What a critical kill drops: points and a health pack. Rebuilt with the combat layer on a
 ## map change, like the projectiles; its rules live here in [member drop_rules] so a map
@@ -755,6 +755,9 @@ var gungame_weapon_drops: bool = false
 
 ## Cvar `gungame_drop_pickup_counts_level`: whether a kill with a weapon picked up off the floor still moves a gun game player up a level (0, the default: such a kill is a kill on the board but gives no level).
 var gungame_drop_pickup_counts_level: bool = false
+
+## Cvar `gungame_teams`: gun game in two sides (the default) or free for all; next map on a server. [method FcMode.set_gun_game_teams]
+var gungame_teams: bool = true
 
 ## Players holding a weapon they took off the floor since their last gun game arming, by id. Authority side.
 var gungame_picked: Dictionary[int, bool] = {}

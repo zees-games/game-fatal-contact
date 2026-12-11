@@ -44,6 +44,7 @@ func _run() -> void:
 	await _test_capture_the_flag()
 	await _test_drops()
 	await _test_weapon_modes()
+	await _test_gungame_teams()
 	await _test_lag_compensation()
 	await _test_lag_compensation_stance()
 	await _test_launch_inside_team_mate()

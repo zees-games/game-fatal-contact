@@ -1,6 +1,7 @@
 extends "headless_presentation_console_and_menus.gd"
 
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
+const FcContent := preload("../game/fc_content.gd")
 
 
 ## Records 9.5 s of the killer running down +x with the victim standing down its aim, and a kill at 8 s.
@@ -66,6 +67,19 @@ func _test_the_loadout_menu() -> void:
 	var offer: Dictionary = await client.loadout_offer()
 	var slot_ids: Array = (offer.get("slots", []) as Array).map(func(sl: Dictionary) -> String: return str(sl["id"]))
 	_check(slot_ids == ["primary", "secondary", "melee", "thrown", "gear"], "primary, secondary, melee, grenades and gear, in that order", str(slot_ids))
+	var offered := {}
+	for sl: Dictionary in offer.get("slots", []):
+		for c: Dictionary in sl.get("choices", []):
+			offered[str(c["id"])] = true
+	var missing: Array[String] = []
+	for weapon in FcContent.weapons():
+		if not offered.has(String(weapon.id)):
+			missing.append(String(weapon.id))
+	_check(missing.is_empty(), "B offers every weapon the pack ships", ", ".join(missing))
+	var ranked: Array = game.match_node.scoreboard.ranked() if game.match_node.scoreboard != null else []
+	_check(client.killcam != null and &"winner" in client.killcam and not ranked.is_empty()
+		and client._final_killcam_winner() == int((ranked[0] as GSPlayerScore).key),
+		"the final killcam follows the top of the scoreboard, not the last kill")
 	var decorated: Dictionary = client.decorate_loadout_choice("primary", {"id": "rifle"})
 	_check(decorated.get("icon") is Texture2D and (decorated.get("stats", []) as Array).size() >= 4 and str(decorated.get("detail", "")) != "",
 		"a card has the weapon's picture, a line and its numbers")

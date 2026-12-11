@@ -20,7 +20,7 @@ const FcNpcs := preload("../game/fc_npcs.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 4
-const EXPECTED_CHECKS := 32
+const EXPECTED_CHECKS := 34
 
 var _checks := 0
 var _failed := 0
@@ -163,13 +163,21 @@ func _test_loadout(game: FcGame) -> void:
 	var cat := FcContent.catalogue()
 	var flash := cat.find(&"flash")
 	_check(flash != null and not flash.free, "the flash is not a free item")
+	_check(game.utility_grenades, "sv_grenade_utility defaults to 1: every weapon is in the B menu")
+	var all_in: GSLoadoutEntitlements = game.loadouts.entitlement_source.call("k")
+	var refused: Array[String] = []
+	for weapon in FcContent.weapons():
+		var item := cat.find(weapon.id)
+		if item == null or not (item.free or all_in.allows(item)):
+			refused.append(String(weapon.id))
+	_check(refused.is_empty(), "by default the B menu offers every weapon (refused: %s)" % [", ".join(refused)])
+	game.utility_grenades = false
 	var off: GSLoadoutEntitlements = game.loadouts.entitlement_source.call("k")
 	_check(not off.allows(flash), "sv_grenade_utility 0: the flash is refused")
 	_check(off.allows(cat.find(&"frag")), "and the frag grenade stays free")
 	game.utility_grenades = true
 	var on: GSLoadoutEntitlements = game.loadouts.entitlement_source.call("k")
 	_check(on.allows(flash) and on.allows(cat.find(&"smoke")) and on.allows(cat.find(&"incendiary")), "sv_grenade_utility 1: flash, smoke and incendiary are allowed")
-	game.utility_grenades = false
 	_finished += 1
 
 

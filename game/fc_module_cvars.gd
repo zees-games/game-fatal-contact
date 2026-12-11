@@ -379,7 +379,7 @@ func _add_tick_budget_cvars() -> void:
 
 
 ## `sv_grenade_*` (fc_weapons' [GSGrenadeRules]) and `sv_grenade_utility`: 0 keeps flash, smoke and incendiary out of
-## the loadout menu (the default), 1 entitles everyone to them.
+## the loadout menu, 1 (the default) entitles everyone to them.
 func _add_grenade_cvars() -> void:
 	if not game.FcGrenades.supported():
 		return
@@ -659,6 +659,12 @@ func _add_gungame_drop_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			game.gungame_drop_pickup_counts_level = new_value.to_float() != 0.0)
+	add_cvar("gungame_teams", "1" if game.gungame_teams else "0",
+		"Gun game is played by two sides, the first player through the list winning for their side (1, the default), or everybody for themselves (0). From the next map",
+		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			game.gungame_teams = new_value.to_float() != 0.0
+			log_info("gun game sides changed, from the next map", {"teams": new_value}))
 
 
 func _add_jail_cvars() -> void:

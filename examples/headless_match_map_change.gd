@@ -418,3 +418,69 @@ func _test_map_change_box_trap() -> void:
 			"and after half a second of play nobody is inside a box or under the floor",
 			"%d under it, inside: %s" % [under, str(inside)]
 		)
+
+
+## Gun game sides (`gungame_teams`): two by default, the first player through the list wins for their side, and the
+## match ends on one player's level, never on a side's summed score; 0 is everybody for themselves.
+func _test_gungame_teams() -> void:
+	var gun: FcMode = FcMode.gun_game_mode()
+	_check(gun.is_team_mode() and gun.rules.team_based and gun.validate().ok, "a gun game has two sides by default")
+	# The default list holds every lethal weapon the catalogue has (flash and smoke do no damage).
+	var catalogue: GSWeaponCatalogue = FcPlayer.weapon_catalogue()
+	var missing: Array[String] = []
+	for wid: StringName in catalogue.ids():
+		if not gun.gun_game.has(String(wid)) and not FcMode.GUN_GAME_LEFT_OUT.has(String(wid)):
+			missing.append(String(wid))
+	var unknown: Array[String] = []
+	for id in gun.gun_game:
+		if not catalogue.has(StringName(id)):
+			unknown.append(id)
+	_check(missing.is_empty() and unknown.is_empty(),
+		"the default gun game list is every lethal weapon in the catalogue (missing %s, unknown %s)" % [missing, unknown])
+	var game := _weapon_mode_game(gun, [960, 961, 962, 963])
+	if not _check(game != null, "a team gun game sets up"):
+		return
+	for _i in range(4):
+		await get_tree().process_frame
+	var board := game.match_node.scoreboard
+	var a := board.find("960")
+	var mate: GSPlayerScore = null
+	var foe: GSPlayerScore = null
+	for key in ["961", "962", "963"]:
+		var r := board.find(key)
+		if r != null and r.team == a.team and mate == null:
+			mate = r
+		elif r != null and r.team != a.team and r.team > 0 and foe == null:
+			foe = r
+	if not _check(a.team > 0 and mate != null and foe != null, "and puts its players on two sides (960 on %d)" % a.team):
+		remove_child(game)
+		game.queue_free()
+		return
+	# Two team-mates half way through the list each: a summed side score past the limit, nobody through it.
+	var half := gun.gun_game.size() / 2 + 1
+	a.score = half
+	mate.score = half
+	board.score_changed.emit(a)
+	_check(game.match_node.rules.round_outcome(board, game.match_node.teams, 0.0) == GSMatchRules.Outcome.NONE,
+		"two team-mates half way through the list do not end the match (%d each of %d)" % [half, gun.gun_game.size()])
+	foe.score = gun.gun_game.size()
+	_check(game.match_node.rules.round_outcome(board, game.match_node.teams, 0.0) == GSMatchRules.Outcome.SCORE
+		and game.match_node.rules.round_winner(board, game.match_node.teams) == foe.team,
+		"the first player through the list ends it and wins for their side (%d)" % foe.team)
+	remove_child(game)
+	game.queue_free()
+	await get_tree().process_frame
+
+	var ffa: FcMode = FcMode.gun_game_mode()
+	var solo := _weapon_mode_game(ffa, [964, 965])
+	if not _check(solo != null, "a gun game sets up with gungame_teams 0"):
+		return
+	solo.gungame_teams = false
+	var _changed := solo.change_map(FcMap.dm_box(), ffa)
+	for _i in range(4):
+		await get_tree().process_frame
+	_check(not solo.mode.is_team_mode() and not solo.match_node.rules.team_based and solo.mode.validate().ok,
+		"with gungame_teams 0 the next map is everybody for themselves")
+	remove_child(solo)
+	solo.queue_free()
+	await get_tree().process_frame
