@@ -340,6 +340,25 @@ class Board extends RefCounted:
 	var _rows: Array = []
 	var _seen: Dictionary = {}
 
+	## Roster size the hidden board was last drawn for; -1 before the first warm-up.
+	var _warmed := -1
+
+	## Draws the board's rows while it is hidden (cl_scoreboard_warm), so its first open refills them instead of building them in one
+	## step. A first call, and one after the roster grew by [constant FcHitchCvars.SCOREBOARD_WARM_GROWTH], draw; the rest cost one count.
+	## Returns whether it drew.
+	func warm() -> bool:
+		if not FcHitchCvars.scoreboard_warm or board == null or board.visible or not board.is_inside_tree():
+			return false
+		_sync_flags()
+		if _records == null:
+			return false
+		var present := _records.present_players().size()
+		if _warmed >= 0 and present < _warmed + FcHitchCvars.SCOREBOARD_WARM_GROWTH:
+			return false
+		_warmed = present
+		board.redraw()
+		return true
+
 	## Sets [param key] on [param row] only when the value differs, so an unchanged field costs no write.
 	static func _put(row: Dictionary, key: StringName, value: Variant) -> void:
 		if not row.has(key) or row[key] != value:

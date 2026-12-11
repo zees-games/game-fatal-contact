@@ -36,6 +36,12 @@ static var trail_share := true
 ## cover, so their lit, fogged pass compiles there (a first battle_rifle drop was 9 shader compiles, 71 ms); 0 leaves only the collected warm-up.
 static var drop_warm := true
 
+## cl_scoreboard_warm: the Tab board draws its rows once while hidden, once the cover lifts and again when the roster has grown by
+## SCOREBOARD_WARM_GROWTH, so the first open (a match end's board, 2.4-3.6k Controls in one net step at 64 players) only refills them; 0 builds them on that open.
+static var scoreboard_warm := true
+## Roster growth, in players, that draws the hidden board again.
+const SCOREBOARD_WARM_GROWTH := 8
+
 const _EarlyReads := preload("fc_early_reads.gd")
 const _EquipCache := preload("res://addons/fc_weapons/view/aw_equip_cache.gd")
 ## Shared-store builds allowed per weapon in the art table with [member equip_reuse] on.
@@ -47,7 +53,7 @@ const KILLVIEW_RIG_KEEPS := 1
 const KILLVIEW_RIGS := 10
 
 const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_scoreboard_native", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
-	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads"]
+	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads", &"cl_scoreboard_warm"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
 	"1 ranks the scoreboard in gs-sim and prepares its snapshot shallow; 0 sorts and deep-copies in script.",
@@ -59,6 +65,7 @@ const HELP: Array[String] = [
 	"1 shares the thrown-knife streak's material and glint, warmed at load; 0 builds them per knife.",
 	"1 draws every weapon drop and pickup once ahead of the camera at load; 0 compiles them on the first drop.",
 	"1 asks a map's surface photographs and bake of the loader threads early (gs-core 58); 0 reads them when the level build starts.",
+	"1 draws the Tab board's rows once while it is hidden (after the load cover, and as the roster grows), so opening it refills them; 0 builds them on the first open.",
 ]
 
 
@@ -96,6 +103,8 @@ static func value(key: StringName) -> bool:
 			return drop_warm
 		&"cl_threaded_reads":
 			return _EarlyReads.enabled
+		&"cl_scoreboard_warm":
+			return scoreboard_warm
 	return false
 
 
@@ -121,6 +130,8 @@ static func store(key: StringName, on: bool) -> void:
 			drop_warm = on
 		&"cl_threaded_reads":
 			_EarlyReads.enabled = on
+		&"cl_scoreboard_warm":
+			scoreboard_warm = on
 
 
 static func add_vars(local: GSConsoleLocal) -> void:

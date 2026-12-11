@@ -14,6 +14,7 @@ const WEB_COVER_WARM_MAX_SEC := 30.0
 ## view-model prewarm over 218 frames. `cl_cover_slice_msec N` (launch argument) sets it; -1 keeps gs-core's default, as before.
 const NATIVE_COVER_SLICE_MSEC := 32
 var _rest_paths: Array[String] = []
+var _board_wait := 0
 
 ## The client's platform build and the warm-up of what the gate does not cover (spawn models, weapons) after it lifts. Split out of fc_client_session_events.gd for file size.
 
@@ -54,7 +55,18 @@ func _warm_killer_arms_tick() -> void:
 		var _built: bool = _killer_arms_pov.call(&"warm_held")
 
 
+## Every [constant KILLER_ARMS_FRAMES] frames, lets the hidden Tab board draw its rows if the roster grew (cl_scoreboard_warm).
+func _warm_board_tick() -> void:
+	_board_wait += 1
+	if _board_wait < KILLER_ARMS_FRAMES or board == null:
+		return
+	_board_wait = 0
+	var _drew := board.warm()
+
+
 func _begin_warm_rest() -> void:
+	if not GSPlatform.is_headless() and not get_tree().process_frame.is_connected(_warm_board_tick):
+		get_tree().process_frame.connect(_warm_board_tick)
 	var first := _spawn_model_paths()
 	for path in AwWeaponArtTable.model_paths():
 		if not first.has(path):
