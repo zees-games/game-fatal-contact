@@ -522,8 +522,9 @@ func _start_bake() -> void:
 		_bake_hold(true)
 	GSLog.info(
 		CHANNEL,
-		"synthesised stand-ins baked for ids whose files this build lacks",
-		{"ids": _bake_ids.size(), "behind_files": _bake_shadowed, "dir": FcPaths.rebase(SOUND_DIR)}
+		# `missing` is what is heard as a stand-in; `behind_files` only bake a fallback the sink never plays while the file is there.
+		"synthesised stand-ins baked (heard only for missing ids; the rest sit behind their files)",
+		{"ids": _bake_ids.size(), "missing": _bake_ids.size() - _bake_shadowed, "behind_files": _bake_shadowed, "dir": FcPaths.rebase(SOUND_DIR)}
 	)
 
 

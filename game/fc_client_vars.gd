@@ -1,7 +1,6 @@
 extends "fc_client_bots.gd"
 
 const FcFlashlight := preload("fc_flashlight.gd")
-const FcMatchText := preload("fc_match_text.gd")
 const FcTeamMenu := preload("fc_team_menu.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 

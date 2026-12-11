@@ -20,6 +20,11 @@ const FIRST_PERSON_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_first_
 const OWN_VIEW_THIRD := 0
 const OWN_VIEW_LEGS := 1
 const OWN_VIEW_BODY := 2
+## The render layer of your own body's shadow-only copy in first person: the sun still throws it, the flashlight
+## at your eye does not (it would draw your own head on the wall in front of you). Layer 20 is the view model's.
+const OWN_SHADOW_LAYER := 19
+## The figure [constant OWN_SHADOW_LAYER] was last given to (a new figure gets it once).
+var _own_shadow_figure: Object = null
 
 ## Breaks this player's body apart on a death: [param rules] decides how much. Client
 ## side, drawing only. [param direction] is the way the killing hit travelled; the seed
@@ -475,6 +480,10 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 	body_mesh.visible = true
 	if figure != null:
 		figure.first_person = OWN_VIEW_BODY if mode >= 2 else OWN_VIEW_LEGS
+		# The shadow-only copy (head included) goes on its own layer, which the eye's flashlight leaves out.
+		if _own_shadow_figure != figure and &"own_shadow_layers" in figure:  # gs-player-char 87; a shell below it draws the old shadow
+			_own_shadow_figure = figure
+			figure.set(&"own_shadow_layers", 1 << (OWN_SHADOW_LAYER - 1))  # perf-lint: allow dynamic_call once per figure
 		return
 	if _first_person == null:
 		_first_person = load(FIRST_PERSON_SCRIPT).new()

@@ -361,6 +361,9 @@ func _present_flashlights() -> void:
 		if not flash.switch_requested.is_connected(_on_flash_switch):
 			flash.switch_requested.connect(_on_flash_switch)
 		player.camera.add_child(flash)
+		if flash.beam != null:
+			# Your own first-person shadow copy is on its own layer: the light at your eye throws no shadow of you.
+			flash.beam.shadow_caster_mask = 0xFFFFFFFF & ~(1 << (player.OWN_SHADOW_LAYER - 1))
 	if flash.get_parent() != player.camera:
 		flash.reparent(player.camera, false)
 	if _watching_other():

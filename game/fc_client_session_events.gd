@@ -139,6 +139,7 @@ func _show_match_summary() -> void:
 		_summary_board_open = true
 
 func _on_reveal_finished(_skipped: bool) -> void:
+	_podium_ids.clear()
 	for n: Variant in _reveal_hid:
 		if is_instance_valid(n):
 			(n as Object).set(&"visible", _reveal_hid[n])
@@ -172,7 +173,9 @@ func _reveal_winner() -> void:
 		_show_match_summary()
 		return
 	# The podium is set once: its faces render now, not one a frame (a held-back face was the old avatar).
-	var entries := FcMatchText.reveal_entries(ranked, hud.portrait_of.bind(true) if hud != null else Callable())
+	var people := hud != null and winner_reveal.has_method(&"figure_of")  # gs-ui 32: each person, else the heads
+	var entries := FcMatchText.reveal_entries(ranked, hud.portrait_of.bind(true) if hud != null else Callable(),
+		hud.podium_figure_of if people else Callable())
 	winner_reveal.reduced_motion = presentation != null and presentation.settings != null \
 		and presentation.settings.get_bool(&"reduce_motion", false)
 	var shown := winner_reveal.present(entries, {"title": "MATCH MVP" if game.mode != null and game.mode.is_team_mode() else "WINNER",
@@ -181,6 +184,8 @@ func _reveal_winner() -> void:
 		_show_match_summary()
 		return
 	FcMatchText.follow_scores(winner_reveal, game.match_node.scoreboard)
+	if people:
+		_podium_ids = FcMatchText.stand_podium(winner_reveal, ranked)
 	for n: Variant in [hud, view_model]:
 		if n is Object and is_instance_valid(n) and not _reveal_hid.has(n):
 			_reveal_hid[n] = bool((n as Object).get(&"visible"))

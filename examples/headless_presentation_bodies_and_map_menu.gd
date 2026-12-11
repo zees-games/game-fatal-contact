@@ -156,6 +156,7 @@ func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerR
 
 ## A kill that lands after the podium is up (24 on the banner, 25 on the board) is on the podium too.
 func _check_late_kill_on_podium(client: FcClient) -> void:
+	_check_podium_people(client)
 	if client.winner_reveal == null or not client.winner_reveal.is_active():
 		return
 	var board: GSScoreboard = client.game.match_node.scoreboard
@@ -164,6 +165,23 @@ func _check_late_kill_on_podium(client: FcClient) -> void:
 	board.score_changed.emit(late)
 	_check(client.winner_reveal.subtitle_label.text.begins_with("%d " % late.kills),
 		"a kill replicated after the podium is up updates the banner", client.winner_reveal.subtitle_label.text)
+
+
+## The video review (2026-12-11): the podium showed cartoon heads. Each place now stands the player's person as the
+## match drew them (gs-ui 32's figure), and an emote key pressed by a player on the podium plays on that person.
+func _check_podium_people(client: FcClient) -> void:
+	if client.winner_reveal == null or not client.winner_reveal.is_active():
+		_check(false, "the podium stands each player's person, and an emote plays on the one standing there", "no podium")
+		return
+	var standing: Node3D = client.winner_reveal.figure_of(0)
+	var built := standing is GSHumanoidFigure and (standing as GSHumanoidFigure).skeleton() != null
+	var emoted := client.winner_reveal.emote(0, &"wave")
+	var place: int = client._podium_ids.find(client.player.player_id) if client.player != null else -1
+	var mine: Object = client._avatar_figure(0)
+	_check(built and emoted and client._podium_ids.size() == mini(client.game.match_node.scoreboard.ranked().size(), 3)
+		and (place < 0 or mine == client.winner_reveal.figure_of(place)) and (place >= 0 or client.player == null or mine == client.player.figure),
+		"the podium stands each player's person, and an emote plays on the one standing there",
+		"built %s, emoted %s, ids %s, local place %d" % [built, emoted, client._podium_ids, place])
 
 
 ## The family's rule since the first play test: M opens the maps and the modes, and solo a choice

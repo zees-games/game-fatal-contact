@@ -8,6 +8,7 @@ const FcAttachPanel := preload("fc_attach_panel.gd")
 const FcSourceInstall := preload("fc_source_install.gd")
 const FcMapDrop := preload("fc_map_drop.gd")
 const FcMapPredownload := preload("fc_map_predownload.gd")
+const FcMatchText := preload("fc_match_text.gd")
 
 ## The attachments menu, built on the first press of its key (see [method open_attachments]).
 var attach_panel: FcAttachPanel = null
@@ -20,7 +21,7 @@ func _avatar_figure(peer_id: int) -> Object:
 		who = game.player_for(bridge.session_for_peer(peer_id))
 	if who == null and player != null and (net == null or peer_id == net.local_peer_id):
 		who = player
-	return who.figure if who != null else null
+	return FcMatchText.podium_figure(winner_reveal, _podium_ids, who) if who != null else null
 
 
 func _exit_tree() -> void:

@@ -6,6 +6,7 @@ const FcHudAppPoints := preload("fc_hud_app_points.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 const FcMode := preload("fc_mode.gd")
 const Spans := preload("fc_process_spans.gd")
+const FcTeamBodies := preload("fc_team_bodies.gd")
 
 ## Builds every widget for [param p_game] (null: a render tool or a suite building the HUD alone).
 func build(p_game: FcGame) -> void:
@@ -266,6 +267,24 @@ func portrait_of(record: GSPlayerScore, now := false) -> Texture2D:
 	var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
 		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))  # perf-lint: allow alloc only the podium and scoreboard, once per presentation, for a player with no avatar
 	return portrait_cache.portrait(id, avatar, now)
+
+
+## A scoreboard record's whole person for the podium, as the match drew them: their side's body, else their own
+## look ([method FcTeamBodies.look_of], what [FcPlayer] wears), idling. Built when the reveal stands it on its
+## place (the figure builds in the tree, as every body does); the reveal owns and frees it.
+func podium_figure_of(record: GSPlayerScore) -> Node3D:
+	if record == null:
+		return null
+	var id := int(record.key) if record.key.is_valid_int() else 0
+	var who := game.player_for(id) if id != 0 else null
+	var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
+		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))  # perf-lint: allow alloc three people once per match end
+	var look := FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % id), game.team_of(id) if id != 0 else 0, id)  # perf-lint: allow all a name and look for three people once per match end
+	var person := GSHumanoidFigure.new()  # perf-lint: allow alloc three people once per match end
+	person.name = "Podium%d" % id  # perf-lint: allow string_build three people once per match end
+	person.auto_animate = true
+	var _built := person.ready.connect(person.build.bind(look, 1.8), CONNECT_ONE_SHOT)  # perf-lint: allow dynamic_call three people once per match end
+	return person
 
 
 func present_portraits() -> void:
