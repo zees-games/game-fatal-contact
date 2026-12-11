@@ -19,7 +19,7 @@ on:
 
 jobs:
     validate:
-        uses: gamespice-platform/ci/.github/workflows/validate.yml@v1.4.11
+        uses: gamespice-platform/ci/.github/workflows/validate.yml@v1.4.12
         with:
             suite-timeout: 900
             # From v1.4.4 this also runs check-gd-perf.py over ci/efficiency/gd-perf-hot.txt
