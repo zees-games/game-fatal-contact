@@ -9,6 +9,9 @@ const FcSourceInstall := preload("fc_source_install.gd")
 const FcMapDrop := preload("fc_map_drop.gd")
 const FcMapPredownload := preload("fc_map_predownload.gd")
 const FcMatchText := preload("fc_match_text.gd")
+const FcPacks := preload("fc_packs.gd")
+## Seconds the missing-pack toast stays up.
+const MISSING_PACK_SEC := 12.0
 
 ## The attachments menu, built on the first press of its key (see [method open_attachments]).
 var attach_panel: FcAttachPanel = null
@@ -526,6 +529,14 @@ func _load_solo_config() -> void:
 	game.tick_rate = game.config.tick_rate
 	Engine.physics_ticks_per_second = game.tick_rate
 	GSLog.result(CHANNEL, "solo noblock", game.make_noblock())
+
+
+## The HUD's notice line and the menu's toast for the CDN packs the player has not installed (the weapons, the avatars), in one line; returns the lines said.
+func say_missing_packs() -> PackedStringArray:
+	var lines := FcPacks.notices(game.config) if game != null else PackedStringArray()
+	if not lines.is_empty():
+		var _said := _drop_say(" ".join(lines), MISSING_PACK_SEC)
+	return lines
 
 
 func _say_ready() -> void:

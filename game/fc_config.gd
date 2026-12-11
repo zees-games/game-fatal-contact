@@ -91,6 +91,12 @@ func validate() -> GSResult:
 ## Free-for-all avatars: 1 (default) deals every player one of the team_bodies (the operators) by player id, alternating, in their own colours, unless the player's own look is a choice; 0 draws the library people. The same operators are what a team mode puts on the sides; emptying team_bodies removes them everywhere, the server's fc_team_avatars 0 removes them for every client of that server.
 @export_range(0, 1, 1) var ffa_bodies: int = 1
 
+## The line shown on the HUD when the weapons pack (fc-weapons) is not installed or is turned off on this device. Players then spawn with empty hands. Empty says nothing.
+@export var no_weapons_notice: String = "No weapons pack is installed. Install the Fatal Contact weapons pack to get weapons."
+
+## The line shown on the HUD when the avatar pack (fc-player-classes) is not installed or is turned off on this device. Nobody's body is drawn then. Empty says nothing.
+@export var no_avatars_notice: String = "No avatar pack is installed. Players are invisible until you install the avatar pack."
+
 ## Directories searched in order for the team bodies' <id>.glb (comma list). The files are not in this repository: content.lock.json pins them from the fc-player-classes pack into res://assets/team_bodies.
 @export var team_body_dirs: String = "user://team_bodies,res://assets/team_bodies"
 

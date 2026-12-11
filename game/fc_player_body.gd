@@ -1,6 +1,7 @@
 @tool
 extends "fc_player_held_gate.gd"
 
+const FcPacks := preload("fc_packs.gd")
 const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
@@ -412,6 +413,10 @@ func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
 	body_mesh.name = "Body"
 	add_child(body_mesh)
 	_refresh_crowd_bits()
+
+	# No avatar pack installed: nobody draws a body (the player's own look is the pack's too).
+	if not FcPacks.avatars_installed():
+		return
 
 	if _wear(avatar):
 		_hold_weapon()

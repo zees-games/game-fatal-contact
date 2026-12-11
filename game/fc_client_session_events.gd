@@ -417,6 +417,7 @@ func _connect_bridge_events() -> void:
 ## READY, and the field of view setting the kill view of a victim of mine draws through.
 func _announce() -> void:
 	_say_ready()
+	var _missing := say_missing_packs()
 	send_field_of_view()
 
 

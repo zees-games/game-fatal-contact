@@ -1,5 +1,6 @@
 extends RefCounted
 
+const FcPacks := preload("fc_packs.gd")
 const Roles := preload("fc_weapon_roles.gd")
 const Grenades := preload("fc_grenades.gd")
 
@@ -432,7 +433,9 @@ static func loadout_schema() -> GSLoadoutSchema:
 	# these slots existed is not refused for lacking them: this game conforms on load
 	# (`GSLoadoutConfig.conform_on_load`), and conforming fills an empty required slot
 	# with its default before it trims to the budget.
-	var melee := GSLoadoutSlot.make(&"melee", true, Roles.resolve(&"melee"))
+	# Without the weapons pack there is no default to give, and a required slot with none makes the whole schema unusable: the slots turn optional and stay empty.
+	var weapons_here := FcPacks.weapons_installed()
+	var melee := GSLoadoutSlot.make(&"melee", weapons_here, Roles.resolve(&"melee"))
 	melee.display_name = "Melee"
 	melee.kinds = [GSItem.KIND_WEAPON]
 	melee.arsenal_slot = AwWeaponIds.SLOT_MELEE
@@ -441,19 +444,19 @@ static func loadout_schema() -> GSLoadoutSchema:
 	# holds is FcPlayer._better_hand's, not the first slot given.
 	melee.order = 22
 
-	var primary := GSLoadoutSlot.make(&"primary", true, Roles.resolve(&"primary"))
+	var primary := GSLoadoutSlot.make(&"primary", weapons_here, Roles.resolve(&"primary"))
 	primary.display_name = "Primary"
 	primary.kinds = [GSItem.KIND_WEAPON]
 	primary.arsenal_slot = AwWeaponIds.SLOT_PRIMARY
 	primary.order = 10
 
-	var secondary := GSLoadoutSlot.make(&"secondary", true, Roles.resolve(&"secondary"))
+	var secondary := GSLoadoutSlot.make(&"secondary", weapons_here, Roles.resolve(&"secondary"))
 	secondary.display_name = "Secondary"
 	secondary.kinds = [GSItem.KIND_WEAPON]
 	secondary.arsenal_slot = AwWeaponIds.SLOT_SIDEARM
 	secondary.order = 20
 
-	var thrown := GSLoadoutSlot.make(&"thrown", true, Roles.resolve(&"thrown"))
+	var thrown := GSLoadoutSlot.make(&"thrown", weapons_here, Roles.resolve(&"thrown"))
 	thrown.display_name = "Grenades"
 	thrown.kinds = [GSItem.KIND_WEAPON]
 	thrown.arsenal_slot = AwWeaponIds.thrown_slot()

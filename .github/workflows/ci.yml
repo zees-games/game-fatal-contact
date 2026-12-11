@@ -29,7 +29,7 @@ jobs:
             perf: true
             # game.sh's SUITES, so the runner checks what a person checks, and release.yml
             # runs the same list. headless_lossy is in it again since 2026-10-09.
-            suites: 'examples/headless_match examples/headless_net examples/headless_presentation examples/headless_stack examples/headless_admin examples/headless_imported examples/dedicated examples/headless_lossy'
+            suites: 'examples/headless_match examples/headless_net examples/headless_presentation examples/headless_stack examples/headless_admin examples/headless_imported examples/dedicated examples/headless_lossy examples/headless_no_packs'
             hygiene: true
             # The release's pack gates, run on every push: the static gate hard-fails (it
             # always fails the release), server-compat (default true) only warns until the addon is tagged.

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const FcPacks := preload("fc_packs.gd")
+
 ## Which weapon fills each of this game's roles, and which weapon packs add weapons. The game names a role (melee,
 ## secondary, primary, heavy, thrown), never a pack: any addon with `spawn_provider.gd` and a static `weapon_defs()`
 ## can fill them, so a zz pack can drive Fatal Contact and, the other way, fc-weapons can drive Zombie Zone.
@@ -108,7 +110,14 @@ static func scan(from: String = "") -> void:
 	var dirs := AwPackScan.provider_dirs(base, PROVIDER)
 	var own_script: GDScript = null
 
-	if own != "" and dirs.has(own):
+	# Turned off or not downloaded: no weapons, said once as a warning (the HUD tells the player), not as an error.
+	var installed := FcPacks.weapons_installed()
+
+	if not installed:
+		wanted = []
+		GSLog.warn(CHANNEL, "the weapons pack is not installed; players have no weapons", {"pack": own})
+
+	if installed and own != "" and dirs.has(own):
 		own_script = AwPackScan.load_provider(CHANNEL, own, base.path_join(own).path_join(PROVIDER), true)
 
 	if own_script != null and own_script.has_method(&"set_id_prefix"):
@@ -119,7 +128,7 @@ static func scan(from: String = "") -> void:
 		dirs.insert(0, own_pack)
 		wanted = wanted.duplicate()
 		wanted.append(own_pack)
-	else:
+	elif installed:
 		GSLog.error(CHANNEL, "the game's own weapon pack is missing; Fatal Contact has no weapons", {"pack": own})
 
 	var taken: Array = []
@@ -203,6 +212,8 @@ static func clear() -> void:
 ## The weapon id that fills [param role]; the default when no pack does.
 static func resolve(role: StringName) -> StringName:
 	ensure()
+	if not FcPacks.weapons_installed():
+		return &""
 	return _by_role.get(role, ROLE_DEFAULT.get(role, &""))
 
 

@@ -22,7 +22,7 @@ jobs:
             suite-timeout: 900
             # The same list as ci.yml and game.sh. Auto-detect ran every headless_* and
             # none of dedicated, so a release checked something different from a push.
-            suites: 'examples/headless_match examples/headless_net examples/headless_presentation examples/headless_stack examples/headless_admin examples/headless_imported examples/dedicated examples/headless_lossy'
+            suites: 'examples/headless_match examples/headless_net examples/headless_presentation examples/headless_stack examples/headless_admin examples/headless_imported examples/dedicated examples/headless_lossy examples/headless_no_packs'
         secrets:
             DEPS_TOKEN: ${{ secrets.GS_DEPS_TOKEN }}
 
