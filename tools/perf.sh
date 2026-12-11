@@ -5,4 +5,13 @@ export PERF_GAME=fc
 export PERF_SERVER_SCENE=res://tools/soak.tscn
 export PERF_SERVER_BOTS_ARG='--bots %d'
 export PERF_SERVER_MAP_ARG='--map %s'
+# The frozen client bench is the owner's match, not the old in-process one (which read 7.7/9.2 ms against the owner's 16.5/22.5):
+# the bots think in a loopback sim host, on omaha-v2, at 2560x1440, with the fixed camera (draws repeat run to run). `--bots 31` is 32 players,
+# `--bots 63` is 64. PERF_PRESET=legacy is the old row (cp-orange-x3, in-process bots, 1152x648), kept as the secondary.
+if [[ ${PERF_PRESET:-owner} == owner ]]; then
+	export PERF_BENCH_ARGS="--sim-host 1 --res 2560x1440 --pilot-view fixed ${PERF_BENCH_ARGS:-}"
+	has_map=0
+	for a in "$@"; do [[ $a == --map ]] && has_map=1; [[ $a == -- ]] && break; done
+	[[ $has_map == 1 ]] || set -- "$@" --map omaha-v2
+fi
 exec bash "$(dirname "$0")/../addons/gs_game/tools/gs_game_perf.sh" "$@"

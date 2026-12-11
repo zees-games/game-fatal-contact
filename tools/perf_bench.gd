@@ -475,6 +475,11 @@ func _record_begin() -> void:
 	FcFrameProbe.fine = _fine
 	_apply_ablate()
 	CutsProbe.start(self, args, _fixed)
+	var n := _players(client.get("game"))  # perf report v1.1 context: who the client draws, where bots think
+	if profiler != null:
+		profiler.set_perf_option("players", n)
+		profiler.set_perf_option("bots_hosted", bots if _sim_host else 0)
+		profiler.set_perf_option("remotes_drawn", maxi(n - 1, 0))
 	if args.has("script-top") and profiler != null:
 		profiler.config.script_top = int(args["script-top"])
 	if int(args.get("phys-census", 0)) != 0:
