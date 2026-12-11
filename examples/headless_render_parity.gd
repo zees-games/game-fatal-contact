@@ -161,5 +161,14 @@ func _run() -> void:
 	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native again after the script: every remote player's %s matches" % s, _counts())
+	# cl_remote_pipeline_native 0: every stage stays in script whatever the per-stage cvars say.
+	FcNameplateView.remote_pipeline_native = false
+	FcNameplateView.reset_render_parity()
+	await _wait(PLAY_SEC)
+	compared = 0
+	for s: StringName in _stages_run:
+		compared += FcNameplateView.render_parity_compared[s]
+	_check(compared == 0, "cl_remote_pipeline_native 0: the script path runs alone", _counts())
+	FcNameplateView.remote_pipeline_native = true
 	FcNameplateView.render_parity = false
 	_report()

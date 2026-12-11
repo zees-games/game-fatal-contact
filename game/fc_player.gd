@@ -46,7 +46,7 @@ static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
 ## cl_native_r_pose): each remote body's present queues its turn, gun, tag and the rest of its present for [method close_render_batch].
 ## Without the gs-sim module every stage stays in script.
 static func open_render_batch() -> void:
-	var r := _render_native() if native_r_held or native_r_tag or native_r_anim or native_r_gate or native_r_pose else null
+	var r := _render_native() if remote_pipeline_native and (native_r_held or native_r_tag or native_r_anim or native_r_gate or native_r_pose) else null
 	_batch_held = native_r_held and r != null
 	_batch_tag = native_r_tag and r != null
 	_batch_anim = native_r_anim and r != null

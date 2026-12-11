@@ -8,6 +8,9 @@ const RENDER_PARITY_CHANNEL := "fc.render_parity"
 ## placements, figure motion and anim gates in one gs-sim `GSSimRemoteRender` call per stage (between
 ## [method open_render_batch] and [method close_render_batch]). Same answers; off, or without the class, each body
 ## draws them itself.
+## `cl_remote_pipeline_native`: the master switch over the five stages below. 0 runs every stage in script whatever the
+## per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
+static var remote_pipeline_native: bool = true
 static var native_r_held: bool = true
 static var native_r_tag: bool = true
 static var native_r_anim: bool = true

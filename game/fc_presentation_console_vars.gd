@@ -372,6 +372,12 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 
 ## The native remote render stages (gs-sim remote_render) and their parity check.
 func _add_remote_render_vars(local: GSConsoleLocal) -> void:
+	local.add_var(&"cl_remote_pipeline_native", "1 (default) lets each native remote render stage (cl_native_r_held/tag/anim/gate/pose) run in gs-sim as its own cvar says; 0 runs every one in script. Same bodies, guns and tags either way.",
+		func() -> Variant: return 1 if FcPlayer.remote_pipeline_native else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.remote_pipeline_native = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.remote_pipeline_native else 0)
+	)
 	local.add_var(&"cl_native_r_held", "1 runs every remote player's held-gun retell gate and shot count in one gs-sim call per frame (when the library has remote_render); 0 runs each in script. Same guns either way.",
 		func() -> Variant: return 1 if FcPlayer.native_r_held else 0,
 		func(v: Variant) -> Variant:
