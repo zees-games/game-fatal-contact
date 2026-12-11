@@ -768,6 +768,8 @@ func _test_gungame_drops() -> void:
 	_check(game.weapon_drops.count() > 0, "with gungame_weapon_drops on, a death leaves a weapon (%d)" % game.weapon_drops.count())
 	_check(game.drops_weapon_on_death(), "and the client skips its look-alike prop")
 	_check(game.match_node.scoreboard.find("940").score == before + 1, "a kill with the level gun still moves the killer on")
+	game._on_match_state_changed(GSMatch.State.WARMUP, GSMatch.State.LIVE)
+	_check(game.weapon_drops.count() == 0, "a round going live clears the weapons on the floor (%d)" % game.weapon_drops.count())
 
 	# 941 takes the weapon off the floor, then kills with it.
 	_revive(game, 941)

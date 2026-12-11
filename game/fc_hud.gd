@@ -258,14 +258,14 @@ func present_scores() -> void:
 ## place when you rank below what is shown.
 ## A scoreboard record's head: their own avatar, or the stock one their key picks; null headless or before the
 ## cache is built. The ranked row and the winner's podium both draw these.
-func portrait_of(record: GSPlayerScore) -> Texture2D:
+func portrait_of(record: GSPlayerScore, now := false) -> Texture2D:
 	if portrait_cache == null or record == null:
 		return null
 	var id := int(record.key) if record.key.is_valid_int() else 0
 	var who := game.player_for(id) if id != 0 else null
 	var avatar: GSAvatar = who.avatar if who != null and who.avatar != null \
 		else FcAvatars.stock_avatar(StringName(FcGame.storage_key(id)))  # perf-lint: allow alloc only the podium and scoreboard, once per presentation, for a player with no avatar
-	return portrait_cache.portrait(id, avatar)
+	return portrait_cache.portrait(id, avatar, now)
 
 
 func present_portraits() -> void:

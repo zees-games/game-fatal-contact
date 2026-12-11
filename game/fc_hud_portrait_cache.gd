@@ -42,8 +42,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_studio) and not _studio.is_inside_tree():
 		_studio.free()
 
-## The portrait for [param id] wearing [param avatar], or null with no display.
-func portrait(id: int, avatar: GSAvatar) -> Texture2D:
+## The portrait for [param id] wearing [param avatar], or null with no display. [param now] renders a changed face
+## this frame past [member builds_per_frame]: the podium is set once, so a face held back there stayed the old one.
+func portrait(id: int, avatar: GSAvatar, now := false) -> Texture2D:
 	if DisplayServer.get_name() == "headless" or avatar == null:
 		return null
 	var digest := avatar.digest()
@@ -53,17 +54,23 @@ func portrait(id: int, avatar: GSAvatar) -> Texture2D:
 	if old != null and str(have[1]) == digest:
 		have[2] = frame
 		return old.get_texture()
-	if frame != _build_frame:
-		_build_frame = frame
-		_builds = 0
-	if builds_per_frame > 0 and _builds >= builds_per_frame:
+	if not may_build(frame, now):
 		return old.get_texture() if old != null else null
-	_builds += 1
 	if old != null:
 		old.queue_free()
 	var view := _render(avatar, id)
 	_made[id] = [view, digest, frame]
 	return view.get_texture()
+
+## Whether a portrait may render in [param frame] (counting it if so): [member builds_per_frame] a frame, or any with [param now].
+func may_build(frame: int, now := false) -> bool:
+	if frame != _build_frame:
+		_build_frame = frame
+		_builds = 0
+	if not now and builds_per_frame > 0 and _builds >= builds_per_frame:
+		return false
+	_builds += 1
+	return true
 
 ## Forgets players out of the row beyond the [member keep_extra] most recently shown.
 func keep_only(ids: Array) -> void:

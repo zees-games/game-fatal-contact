@@ -748,6 +748,9 @@ func _test_remote_beams_follow_the_light() -> void:
 	var beam: SpotLight3D = crowd._beams.get(lit.player_id, null)
 	_check(crowd._beams.size() == 1 and beam != null, "one beam, the lit other player's (not my own, not the dark one's)",
 		str(crowd._beams.keys()))
+	# My own beam sits ahead of my face: at the eye, inside the shadow-only head, it threw my face's shadow.
+	_check(client.flash == null or client.flash.beam_offset.z <= -0.15, "my own beam is ahead of my face, not inside my head",
+		str(client.flash.beam_offset if client.flash != null else null))
 	_check(beam != null and beam.global_position.distance_to(lit.muzzle_position()) < 0.001,
 		"and it sits on their muzzle")
 

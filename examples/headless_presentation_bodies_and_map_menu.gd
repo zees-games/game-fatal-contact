@@ -451,6 +451,10 @@ func _check_podium_portraits(client: FcClient) -> void:
 	var match_text := load("res://game/fc_match_text.gd") as GDScript
 	var pictured: Array = match_text.reveal_entries(ranked, func(_row: GSPlayerScore) -> Texture2D: return face)
 	var bare: Array = match_text.reveal_entries(ranked)
+	# The podium is set once, so its three faces render that frame past the one-a-frame budget (a held-back face stayed the old avatar).
+	var cache: Object = client.hud.portrait_cache
+	var spent := cache != null and bool(cache.call(&"may_build", -7)) and not bool(cache.call(&"may_build", -7)) \
+		and bool(cache.call(&"may_build", -7, true))
 	_check(not ranked.is_empty() and (pictured[0] as Dictionary).get("avatar") == face and not (bare[0] as Dictionary).has("avatar")
-		and client.hud.has_method(&"portrait_of"),
-		"each podium place carries the player's portrait, and none without a source", "%d ranked" % ranked.size())
+		and client.hud.has_method(&"portrait_of") and spent,
+		"each podium place carries the player's portrait, rendered at once past the budget, and none without a source", "%d ranked" % ranked.size())

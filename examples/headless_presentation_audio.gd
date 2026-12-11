@@ -72,6 +72,12 @@ func _test_ambience_is_quiet_and_obeys_settings() -> void:
 	_check(p.ambience != null and is_equal_approx(p.ambience._gain(), p.ambience.level * 1.6), "on_map_changed(id) alone reaches the bed with the map definition's ambient.level through the lookup")
 	p.on_map_changed(&"zz_plain")
 	_check(p.ambience != null and is_equal_approx(p.ambience._gain(), p.ambience.level), "and the next map without one is back at the quiet default")
+	p.on_match_phase(false, false)
+	# No wall under it here: placed as the effect itself, as a hole on a wall is.
+	var _hole := p.fx.spawn(&"bullet_hole", Transform3D.IDENTITY)
+	var held := p.fx.decal_count()
+	p.on_match_phase(true, false)
+	_check(held > 0 and p.fx.decal_count() == 0, "a round going live clears warmup's holes, as a map change does (%d to %d)" % [held, p.fx.decal_count()])
 	_check(a.ambient.config.enabled and a.ambient.config.volume <= 0.35, "the level is quiet by default (%.2f)" % a.ambient.config.volume)
 	_check(a.ambient.target_level() < 0.5, "and the layer's target level is under half (%.2f)" % a.ambient.target_level())
 

@@ -253,6 +253,9 @@ var _chat_screen: Control = null
 ## The frame the chat box was last fitted to.
 var _chat_frame := Vector2.ZERO
 
+## Whether [method on_match_phase] last heard the round live: only the step into live clears the world's marks.
+var _phase_live := false
+
 
 func _fit_chat() -> void:
 	if _chat_screen == null:
@@ -294,8 +297,15 @@ func on_own_kill(streak: int, medals: Array) -> void:
 
 
 ## The round went live or the match ended: "prepare to fight", "flawless victory".
+## A round going live also starts clean, as a map change does: warmup's or the last round's holes and blood go.
 func on_match_phase(live: bool, match_end: bool) -> void:
 	announcer.on_phase(Time.get_ticks_msec() * 0.001, live, match_end)
+	if live and not _phase_live:
+		if fx != null:
+			fx.clear()
+		if blood != null:
+			blood.clear()
+	_phase_live = live
 
 
 func _process(_delta: float) -> void:

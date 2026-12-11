@@ -340,6 +340,10 @@ func _on_flash_switch(_want: bool) -> void:
 	_flash_ticks = _flash_hold_ticks()
 	_flash_msec = Time.get_ticks_msec()
 
+## Where the eye's beam sits on the camera: ahead of the face, still inside the 0.3 m hull. Worn at the eye it lit
+## the own body's head (drawn as a shadow only) from inside, and threw the player's own face shadow down the beam.
+const EYE_BEAM_OFFSET := Vector3(0.0, 0.05, -0.2)
+
 ## The eye's light follows the server (but not for 0.4 s after our own switch, which shows at once); everyone else's beams follow theirs.
 func _present_flashlights() -> void:
 	if player == null or player.camera == null or game == null:
@@ -350,6 +354,7 @@ func _present_flashlights() -> void:
 		flash.name = "Flashlight"
 		flash.config = cfg
 		flash.handle_input = false
+		flash.beam_offset = EYE_BEAM_OFFSET
 		flash.authoritative = false
 		flash.allowed = GSFlashlightRules.allowed_on(cfg, String(game.map.id if game.map != null else ""))
 		flash.audio = _flash_audio_ref()

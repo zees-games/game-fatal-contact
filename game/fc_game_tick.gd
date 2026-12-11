@@ -691,6 +691,9 @@ func _on_match_state_changed(from: GSMatch.State, to: GSMatch.State) -> void:
 		# head start for anybody.
 		if toys != null and is_authority:
 			toys.reset()
+		# Weapons dropped in warmup or the last round are not this round's to pick up.
+		if weapon_drops != null and is_authority:
+			weapon_drops.clear()
 	match_state_changed.emit(from, to)
 
 func _build_match() -> GSResult:
