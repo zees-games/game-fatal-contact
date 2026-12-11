@@ -15,9 +15,9 @@
 			"id": "gamemann/game-fatal-contact",
 			"into": "",
 			"kind": "pack",
-			"manifest_sha256": "a975ef0e4b8be45da82732858e39959c76cd92a8785e10711a89538b3e4f8129",
+			"manifest_sha256": "8215993ad69888deb12fa1507f2c7e2b555d0d19b7b8057af1f5dffaeda1399e",
 			"optional": true,
-			"version": "0.1.109"
+			"version": "0.1.110"
 		}
 	]
 }
