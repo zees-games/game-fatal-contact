@@ -50,5 +50,14 @@ while IFS=: read -r f n line; do
     printf '%s:%s: a class_name in a pack (not a global on a web shell; preload by relative path):%s\n' "$f" "$n" "$line"
     bad=1
 done < <(git grep -nE '^[[:space:]]*(@[a-z_]+[[:space:]]+)*class_name[[:space:]]' -- '*.gd')
-[ "$bad" = 0 ] && echo "check_pack_paths: every shipped res:// path is rebased and no shipped script declares a class_name"
+# A shipped scene or resource must not point into a directory publish.sh leaves out: the shell warms every
+# shipped scene, so 0.1.109's scenes/ded_bare.tscn (a dev ladder) failed the release smoke on its
+# res://tools/ded_bare.gd ("File not found"). Dev scenes belong next to their script, in tools/.
+EXCLUDED='res://(examples|tests|tools|docs|images|screenshots|shots_boot|ci|\.github)/'
+while IFS=: read -r f n line; do
+    [[ "$f" =~ $SHIPPED ]] && continue
+    printf '%s:%s: a shipped scene/resource loads a file the pack leaves out:%s\n' "$f" "$n" "$line"
+    bad=1
+done < <(git grep -nE "path=\"$EXCLUDED" -- '*.tscn' '*.tres')
+[ "$bad" = 0 ] && echo "check_pack_paths: every shipped res:// path is rebased, no shipped script declares a class_name and no shipped scene loads an excluded file"
 exit "$bad"
