@@ -347,7 +347,7 @@ class Board extends RefCounted:
 	## step. A first call, and one after the roster grew by [constant FcHitchCvars.SCOREBOARD_WARM_GROWTH], draw; the rest cost one count.
 	## Returns whether it drew.
 	func warm() -> bool:
-		if not FcHitchCvars.scoreboard_warm or board == null or board.visible or not board.is_inside_tree():
+		if not FcHitchCvars.scoreboard_warm or board == null or board.visible or not board.is_inside_tree() or not ("reuse_rows" in board):
 			return false
 		_sync_flags()
 		if _records == null:
