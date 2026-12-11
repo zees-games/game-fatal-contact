@@ -545,6 +545,7 @@ func _record_begin() -> void:
 
 
 func _record_end() -> void:
+	if int(args.get("tex-census", 0)) > 0: GSProfilerTextureCensus.report(int(args["tex-census"]), get_tree().root, say)
 	_sched = _sched_report(_sched0, _sched_snapshot())
 	if _census != null:
 		_census.queue_free()
