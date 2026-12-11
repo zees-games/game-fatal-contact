@@ -17,7 +17,7 @@ on:
 
 jobs:
     validate:
-        uses: gamespice-platform/ci/.github/workflows/validate.yml@v1.4.9
+        uses: gamespice-platform/ci/.github/workflows/validate.yml@v1.4.10
         with:
             suite-timeout: 900
             # The same list as ci.yml and game.sh. Auto-detect ran every headless_* and
@@ -31,12 +31,13 @@ jobs:
     # Pinned to the same gs-ci tag as ci.yml.
     release:
         needs: validate
-        uses: gamespice-platform/ci/.github/workflows/release.yml@v1.4.9
+        uses: gamespice-platform/ci/.github/workflows/release.yml@v1.4.10
         permissions:
             contents: write
         with:
             pack: true
             bundle: true
+            native: true
             pack-deny: 'tmcdev(?:games)?\.net|x-tmc-dev'
         secrets:
             DEPS_TOKEN: ${{ secrets.GS_DEPS_TOKEN }}
