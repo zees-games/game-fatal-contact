@@ -6,6 +6,8 @@ const FcNetLink := preload("fc_net_link.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 ## gs-player-char API level with GSHumanoidFigure.skeleton_self_process.
 const SKELETON_QUIET_LEVEL := 51
+## gs-player-char API level with GSHumanoidFigure.air_legs_free.
+const AIR_LEGS_LEVEL := 89
 
 ## The client's own console: its local commands and every `cl_*` var it registers ([method _local_commands]), once at setup.
 ## Each var's getter and setter run on a console command, never per frame. The layer under
@@ -98,6 +100,13 @@ func _skeleton_self_process() -> bool:
 	if GSAddonApi.build_level("gs_player_char") < SKELETON_QUIET_LEVEL:
 		return true
 	return bool(_skeleton_script().get(&"skeleton_self_process"))  # perf-lint: allow dynamic_call console read only; an older gs-player-char has no such static
+
+
+## The figure's air-legs switch (gs-player-char 89), read through the script so an older addon still parses: false there.
+func _air_legs_free() -> bool:
+	if GSAddonApi.build_level("gs_player_char") < AIR_LEGS_LEVEL:
+		return false
+	return _skeleton_script().get(&"air_legs_free") == true  # perf-lint: allow dynamic_call console read only; an older gs-player-char has no such static
 
 
 ## The script in GSHumanoidFigure's chain that declares the static (gs_humanoid_figure_tuning.gd today): [method Object.get]
@@ -352,6 +361,14 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 		func(v: Variant) -> Variant:
 			FcPlayer.figure_batch = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.figure_batch else 0)
+	)
+	local.add_var(&"cl_figure_air_legs", "1 (default) draws a body's legs as posed while it is off the floor, so a take-off's held knee never leaves the shoe off the leg; 0 holds them to the limb turn rate.",
+		func() -> Variant: return 1 if _air_legs_free() else 0,
+		func(v: Variant) -> Variant:
+			if GSAddonApi.build_level("gs_player_char") < AIR_LEGS_LEVEL:
+				return GSResult.fail(GSError.CODE_STATE, "gs_player_char %d has no air_legs_free (needs %d)" % [GSAddonApi.build_level("gs_player_char"), AIR_LEGS_LEVEL])
+			_skeleton_script().set(&"air_legs_free", str(v).strip_edges() != "0")  # perf-lint: allow dynamic_call console write only; an older gs-player-char has no such static
+			return GSResult.success(1 if _air_legs_free() else 0)
 	)
 	local.add_var(&"cl_remote_pose_skip", "1 leaves a remote body's placement alone while its drawn turn and lean are unchanged, 0 writes it every frame.",
 		func() -> Variant: return 1 if FcPlayer.pose_skip_enabled else 0,
