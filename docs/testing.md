@@ -223,3 +223,5 @@ Carrying a flag: the carrier is held to one-handed items (a thinking bot too), t
 ## Hit registration at 32 bots
 
 `headless_hitreg_crowd` runs 4 then 32 bots on dm_atrium, crackhouse, cp-orange-x3, welometomexicov6, gg-garage and dm-scarletdevilmansion and checks rewound shots still land (fidelity, ring entries). Ticks over 100 ms print `HITREG_HITCH` and `HITREG_SPANS` (where the tick went) and fail, as does a p99 tick over 3 tick lengths (`FC_HITREG_SPIKE_MS` / `FC_HITREG_P99_TICKS`, 0 turns one off). Run it on staging02: `GPU_BOX=staging02 ./game.sh test headless_hitreg_crowd`.
+
+`headless_hitreg_slow` (hit-reg behind a server held to 56 of 66 ticks, `cl_pace_hold`) is **not in `game.sh test`**: its precondition needs every window at 50.4 ticks/s or more with no frame gap over 250 ms, and a loaded CI box (PH, dev02) stalls its server for over a second, so it fails there for the box, not the code. Run it alone on staging02: `GPU_BOX=staging02 ./game.sh test headless_hitreg_slow` (routing it there by default is Nightly item `gsb-realtime-hitreg-slow-1`). It goes back into `SUITES` after a green staging02 run.
