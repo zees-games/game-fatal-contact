@@ -733,6 +733,7 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lin
 		_unlag_ray = shot
 		_unlag_nearest = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 		_unlag_skipped = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
+		_unlag_ahead = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	_resolving_shot = shot
 	_unlag_fired_tick = mini(base, _tick)
 	var view := float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0
@@ -758,6 +759,6 @@ func _log_shot_debug(shot: GSShot, lag: float, rewound: float) -> void:
 		landed.append(damage.refusal if damage.refusal != "" else str(snappedf(damage.health_lost + damage.armour_absorbed, 0.1)))  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 	GSLog.warn(CHANNEL, "shot debug", {"by": shot.attacker, "tick": _tick, "view": snappedf(float(_tick) - lag, 0.001) if lag >= 0.0 else -1.0, "rewound": snappedf(rewound, 0.001),  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
 		"origin": shot.origin.snappedf(0.001), "dir": shot.direction.snappedf(0.00001), "hit": victims, "landed": landed,
-		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped,
+		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped, "ahead": _unlag_ahead,
 		"spread": snappedf(_players[shot.attacker].spread_degrees(), 0.001) if _players.has(shot.attacker) else -1.0})
 	_unlag_ray = null
