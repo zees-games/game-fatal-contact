@@ -155,7 +155,6 @@ func _ready() -> void:
 	owner_node.setup(server, module)
 
 	var ready_path := _arg("--ready", "")
-	_stop_path = "" if ready_path == "" else ready_path + ".stop"  # FcSimHost.stop_path
 	if ready_path != "":
 		var f := FileAccess.open(ready_path, FileAccess.WRITE)
 		if f != null:
@@ -214,6 +213,7 @@ func _apply_bench_flags() -> void:
 		# By name: gs-bot 26 (the live shell's) has no native tier to switch.
 		FcBots.tiers.set(&"native", native_loop.to_int() != 0)
 	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
+	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
 	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
 	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
@@ -300,7 +300,7 @@ func _process(delta: float) -> void:
 		_since_stop_poll = 0.0
 		if FileAccess.file_exists(_stop_path):
 			_stop_path = ""
-			print("SIM_HOST_STOPPED asked by its host; quitting so the log is closed")  # check-logging: allow print (once, at exit)
+			print("SIM_HOST_STOPPED asked by its host; quitting so the log is closed")  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
 			FcNativePhases.print_calls_once()
 			get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
 			return

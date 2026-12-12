@@ -81,6 +81,15 @@ static func apply_store_cap() -> void:
 	view_model.set(&"prewarm_keep_limit", AwWeaponArtTable.table().size() * SHARED_PER_WEAPON if equip_reuse else 0)  # perf-lint: allow dynamic_call once per setting change
 
 
+## gs-net 33's pace_hold on the client's clock: the server's pace from a line over 10.5 s, kept across an in-session anchor, so a
+## client behind a slow server (0.856 in the owner's 2026-12-12 match) stops flicking to 1.0 and snapping every 4-5 s. By name,
+## not a floor: the live shell pins gs-net 26 (requires.pins.json), which has no pace_hold and follows the median of three
+## windows. `cl_pace_hold 0` on the command line keeps that old follower on a newer gs-net.
+static func apply_pace_hold(clock: Object) -> void:
+	if clock != null and &"pace_hold" in clock:
+		clock.set(&"pace_hold", preload("fc_frame_probe.gd").launch_value("cl_pace_hold") != "0")  # perf-lint: allow dynamic_call once, at link setup
+
+
 ## A kill-view rig's own cache size.
 static func killview_rig_keeps() -> int:
 	return KILLVIEW_RIG_KEEPS if equip_reuse else 6

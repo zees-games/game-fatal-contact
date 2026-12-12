@@ -342,7 +342,7 @@ func _shot_source(other_id: int, shooter_id: int, view_tick: float, count: bool)
 			else:
 				own.append(_judged_ease(named[1], count))
 				if count and game.shot_debug and own[0] != &"target":
-					_note_ahead(other_id, shooter, named[0], view_tick, own[0])
+					game.note_shot_ahead(other_id, shooter, named[0], view_tick, own[0])
 			return own
 	if shooter.last_view_back < 0:
 		shot_ring_why = "no pair sent"
@@ -363,15 +363,6 @@ func _shot_source(other_id: int, shooter_id: int, view_tick: float, count: bool)
 		return []
 	_count_shot(&"bracket", count)
 	return [&"bracket", older, older + span, clampf(view_tick, float(older), float(older + span))]
-
-
-## [member FcGame.shot_debug]: how a named target stood past the shooter's samples: its own pair, the view tick, the
-## room's newest snapshot the same command named (newer than the target's = the target was left out of snapshots; no newer
-## = the client's view ran past everything it had received) and the command's base tick.
-func _note_ahead(other_id: int, shooter: FcPlayerNet, pair: Vector2i, view_tick: float, kind: StringName) -> void:
-	var base := shooter.last_view_base if shooter.last_view_base >= 0 else shooter.last_view_tick
-	var room_newer := base - shooter.last_view_back + shooter.last_view_span if shooter.last_view_back >= 0 else -1
-	game._unlag_ahead[other_id] = "%s pair %d..%d view %.2f room_newer %d base %d" % [kind, pair.x, pair.y, view_tick, room_newer, base]
 
 
 ## Between the snapshot ticks [param older] and older + [param span] when the command named them

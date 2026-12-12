@@ -247,6 +247,19 @@ func _note_nearest(id: int, feet: Vector3, now: Vector3, why: String = "") -> vo
 		_unlag_nearest["why"] = why
 
 
+## Player id -> how a named target stood past the shooter's samples (target_ahead or target_held): its pair, the view tick and the room's newest snapshot, for [member shot_debug]'s line.
+var _unlag_ahead: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
+
+
+## [member shot_debug]: how a named target stood past the shooter's samples: its own pair, the view tick, the room's newest
+## snapshot the same command named (newer than the target's = the target was left out of snapshots; no newer = the client's
+## view ran past everything it had received) and the command's base tick. Called by FcNetBridge's shot source with its FcPlayerNet.
+func note_shot_ahead(other_id: int, shooter, pair: Vector2i, view_tick: float, kind: StringName) -> void: # perf-lint: allow untyped_param an FcPlayerNet, which this server half does not preload; only under shot_debug
+	var base: int = shooter.last_view_base if shooter.last_view_base >= 0 else shooter.last_view_tick
+	var room_newer: int = base - shooter.last_view_back + shooter.last_view_span if shooter.last_view_back >= 0 else -1
+	_unlag_ahead[other_id] = "%s pair %d..%d view %.2f room_newer %d base %d" % [kind, pair.x, pair.y, view_tick, room_newer, base]  # perf-lint: allow all only under shot_debug, once per shot
+
+
 ## And back, after the trace.
 func _unlag_restore() -> void:
 	for id in _unlag_moved:

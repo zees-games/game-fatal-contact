@@ -258,7 +258,7 @@ func _exit_tree() -> void:
 
 ## The file that asks the server started with `--ready ready_path` to quit; it polls for it ([code]FcSimServer[/code]).
 static func stop_path(ready_path: String) -> String:
-	return "" if ready_path == "" else ready_path + ".stop"
+	return "" if ready_path == "" else ready_path + ".stop"  # perf-lint: allow string_build once per server start and stop
 
 
 ## Asks the child to quit, so it closes (and so flushes) its log, and kills it only if it is still running after

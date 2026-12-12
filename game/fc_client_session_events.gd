@@ -280,18 +280,12 @@ func _build_netcode() -> GSResult:
 	net.auto_tick = false
 	net.config_file = ""
 
-	var config := _client_net_config()
-	net.config = config
+	net.config = _client_net_config()
 	add_child(net)
 	var started := net.setup()
 	if not started.ok:
 		return started
-	# gs-net 33's pace_hold: the server's pace from a line over 10.5 s, kept across an in-session anchor, so a client
-	# behind a slow server (0.856 in the owner's 2026-12-12 match) stops flicking to 1.0 and snapping every 4-5 s.
-	# By name, not a floor: the live shell pins gs-net 26 (requires.pins.json), which has no pace_hold and follows
-	# the median of three windows. `cl_pace_hold 0` keeps that old follower on a newer gs-net.
-	if &"pace_hold" in net.clock:
-		net.clock.set(&"pace_hold", FcFrameProbe.launch_value("cl_pace_hold") != "0")
+	preload("fc_hitch_cvars.gd").apply_pace_hold(net.clock)
 	FcLoadTimeline.mark("netcode: manager set up")
 
 	bridge = FcNetBridge.new()
