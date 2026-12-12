@@ -5,8 +5,10 @@ const KillPov := preload("../game/fc_kill_pov.gd")
 const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
+const Prewarm := preload("../game/fc_client_prewarm.gd")
+const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 80
+const EXPECTED_CHECKS := 84
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -56,6 +58,7 @@ func _run() -> void:
 	while gm == null or gm.match_node == null:
 		await _wait(0.1)
 		gm = _client.get("game")
+	_test_kill_mesh_ids()
 	gm.match_node.rules.warmup_sec = 0.0
 	gm.match_node.rules.countdown_sec = 0.0
 	gm.match_node.rules.min_players = 1
@@ -124,6 +127,24 @@ func _run() -> void:
 
 
 ## The match-ending kill starts a final killcam that shows the real last kill.
+## killview_equip (261 ms in the owner's match): with deferred views the cover held only the carried and default guns
+## on the kill view, so a killer's other gun was equipped cold on the kill screen. Under the cover it now holds all.
+func _test_kill_mesh_ids() -> void:
+	var table: Array = AwWeaponArtTable.table().keys()
+	var cover: Array = []
+	for id: Variant in table.slice(0, 2):
+		cover.append(AwWeaponArtTable.table()[id])
+	_check(HitchCvars.VARS.has(&"cl_killview_warm_all") and HitchCvars.killview_warm_all, "cl_killview_warm_all is a hitch cvar, on by default")
+	var all: Array = Prewarm.kill_mesh_ids(cover, false, true)
+	_check(table.size() > 2 and all.size() == table.size(), "with late views the cover holds every weapon on the kill view", "%d of %d" % [all.size(), table.size()])
+	_check(Prewarm.kill_mesh_ids(cover, false, false) == table.slice(0, 2), "cl_killview_warm_all 0 holds only the cover's guns")
+	var late: Array = []
+	for id: Variant in table:
+		late.append(AwWeaponArtTable.table()[id])
+	_check(Prewarm.late_kill_ids(late, all).is_empty() and Prewarm.late_kill_ids(late, table.slice(0, 2)).size() == table.size() - 2,
+		"the late views hold on the kill view only what the cover did not")
+
+
 func _test_final_killcam(gm: Object, me: Object, killer: Object, bots: Dictionary) -> void:
 	var host: Node = _client.get("killcam")
 	_check(host != null, "the client has a final killcam")

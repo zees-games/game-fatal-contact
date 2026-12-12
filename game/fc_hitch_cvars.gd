@@ -13,6 +13,9 @@ static var scoreboard_native := true
 static var killview_cache := true
 ## cl_scope_prewarm: the scope's lens, housing and glass are built and drawn once under the load cover.
 static var scope_prewarm := true
+## cl_killview_warm_all: under the load cover the kill view holds every weapon in the art table once, not only the guns
+## whose views are built there, so a killer's gun outside that set is not equipped cold on the kill screen (killview_equip).
+static var killview_warm_all := true
 ## cl_drop_pool: a dropped weapon's pickup body is taken from a parked pool rather than built when it lands.
 static var drop_pool := true
 ## cl_scope_release: a put-away scope gives back its lens picture (fc-weapons AwScopeGlass.release_stowed) and every lens shares one
@@ -53,7 +56,8 @@ const KILLVIEW_RIG_KEEPS := 1
 const KILLVIEW_RIGS := 10
 
 const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_scoreboard_native", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
-	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads", &"cl_scoreboard_warm"]
+	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads", &"cl_scoreboard_warm",
+	&"cl_killview_warm_all"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
 	"1 ranks the scoreboard in gs-sim and prepares its snapshot shallow; 0 sorts and deep-copies in script.",
@@ -66,6 +70,7 @@ const HELP: Array[String] = [
 	"1 draws every weapon drop and pickup once ahead of the camera at load; 0 compiles them on the first drop.",
 	"1 asks a map's surface photographs and bake of the loader threads early (gs-core 58); 0 reads them when the level build starts.",
 	"1 draws the Tab board's rows once while it is hidden (after the load cover, and as the roster grows), so opening it refills them; 0 builds them on the first open.",
+	"1 holds every weapon on the kill view under the load cover; 0 holds only the guns built there, the rest after the late views.",
 ]
 
 
@@ -91,6 +96,8 @@ static func value(key: StringName) -> bool:
 			return killview_cache
 		&"cl_scope_prewarm":
 			return scope_prewarm
+		&"cl_killview_warm_all":
+			return killview_warm_all
 		&"cl_drop_pool":
 			return drop_pool
 		&"cl_scope_release":
@@ -118,6 +125,8 @@ static func store(key: StringName, on: bool) -> void:
 			killview_cache = on
 		&"cl_scope_prewarm":
 			scope_prewarm = on
+		&"cl_killview_warm_all":
+			killview_warm_all = on
 		&"cl_drop_pool":
 			drop_pool = on
 		&"cl_scope_release":

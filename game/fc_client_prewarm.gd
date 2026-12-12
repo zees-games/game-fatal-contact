@@ -329,7 +329,9 @@ func _late_views_tick() -> void:
 		_view_step(_late_views)
 		_late_views.work = int(_late_views.get("work", 0)) + Time.get_ticks_usec() - work
 		return
-	var kill_ids := _late_ids(_late_views.arts)
+	if not _late_views.has("kill_ids"):
+		_late_views.kill_ids = late_kill_ids(_late_views.arts, _late_views.get("kill_held", []))
+	var kill_ids: Array = _late_views.kill_ids
 	var screen := get_node_or_null(KILL_SCREENS[0])
 	if screen != null and screen.has_method(&"warm_meshes") and int(_late_views.get("kill_next", 0)) < kill_ids.size():
 		var work := Time.get_ticks_usec()
@@ -677,10 +679,25 @@ func _kill_screen_weapons(index: int) -> Array:
 					weapons.append(id)
 	return weapons
 
+## The weapons the kill view holds under the cover: every one in the art table, or, with late views and
+## [code]cl_killview_warm_all 0[/code], only the cover's ([param cover_arts]; the late tick holds the rest after their views).
+static func kill_mesh_ids(cover_arts: Array, no_late_views: bool, warm_all: bool) -> Array:
+	if no_late_views or warm_all:
+		return AwWeaponArtTable.table().keys()
+	return _late_ids(cover_arts)
+
+## The late views' weapons the kill view has not held yet ([param held]: the ones the cover held).
+static func late_kill_ids(late_arts: Array, held: Array) -> Array:
+	var ids: Array = []
+	for id: Variant in _late_ids(late_arts):
+		if not held.has(id):
+			ids.append(id)
+	return ids
+
 ## Holds every weapon once on the kill view's own kind of view model, a slice a frame: true while there is more.
 func _warm_kill_meshes(until_msec: int) -> bool:
 	var screen := get_node_or_null(KILL_SCREENS[0])
-	var arts: Array = _warm.get("kill_ids", _late_ids(_warm.get("arts", [])) if not _late_views.is_empty() else AwWeaponArtTable.table().keys())
+	var arts: Array = _warm.get("kill_ids", kill_mesh_ids(_warm.get("arts", []), _late_views.is_empty(), preload("fc_hitch_cvars.gd").killview_warm_all))
 	_warm.kill_ids = arts
 	var at := int(_warm.get("kill_next", 0))
 	if screen == null or not screen.has_method(&"warm_meshes") or at >= arts.size():
@@ -689,6 +706,8 @@ func _warm_kill_meshes(until_msec: int) -> bool:
 	_warm.kill_next = int(screen.call(&"warm_meshes", arts, at, until_msec))
 	_warm.kill_usec = int(_warm.get("kill_usec", 0)) + Time.get_ticks_usec() - began
 	if int(_warm.kill_next) >= arts.size():
+		if not _late_views.is_empty():
+			_late_views.kill_held = arts
 		FcLoadTimeline.mark("prewarm: kill view held %d weapons, own work %d ms" % [arts.size(), int(_warm.kill_usec) / 1000])
 	return true
 
