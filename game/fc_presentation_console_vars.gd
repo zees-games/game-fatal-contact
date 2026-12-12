@@ -55,6 +55,7 @@ func _local_commands() -> GSConsoleLocal:
 			return GSResult.success(1 if _addon_static(AwWorldModel, &"native_hold", false, str(v).strip_edges() != "0") else 0)
 	)
 	_add_remote_vars(local)
+	_add_remote_pose_vars(local)
 	_add_remote_render_vars(local)
 	_add_slow_frame_vars(local)
 	_add_killcam_vars(local)
@@ -298,6 +299,7 @@ func _add_remote_lod_vars(local: GSConsoleLocal) -> void:
 	)
 
 
+## Which remote-body passes run in gs-sim rather than script.
 func _add_remote_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"cl_remote_lod", "1 draws remote players nobody can see (off screen, far away) less often; 0 presents every remote player every frame.",
 		func() -> Variant: return 1 if FcPlayer.present_lod_enabled else 0,
@@ -335,6 +337,10 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.gather_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.gather_native else 0)
 	)
+
+
+## How remote bodies are judged out of sight, how often their clips step, and how their figures are posed.
+func _add_remote_pose_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"cl_remote_lod_frustum", "1 judges a remote player out of sight by the camera's real view frustum, 0 by a wide cone round the view axis.",
 		func() -> Variant: return 1 if FcPlayer.lod_frustum else 0,
 		func(v: Variant) -> Variant:
