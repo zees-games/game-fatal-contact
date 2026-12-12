@@ -701,6 +701,8 @@ var _unlag_ray: GSShot = null
 var _unlag_nearest: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 ## Player id -> why [member _unlag_ray]'s rewind left that target out ("dead" now, or "unrecorded" at the view tick), for [member shot_debug]'s line.
 var _unlag_skipped: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
+## Player id -> how a named target stood past the shooter's samples (target_ahead or target_held): its pair, the view tick and the room's newest snapshot, for [member shot_debug]'s line.
+var _unlag_ahead: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 
 ## Adds one to [member shot_rewind_counts] under [param key].
 func count_shot_rewind(key: StringName) -> void:
