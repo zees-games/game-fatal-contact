@@ -44,7 +44,7 @@ var _map_changed := false
 ## The longest gap between two frames in this report window (usec): a stall outside the tick shows here and not in SIM_HOST_TICK.
 var _frame_at_usec := 0
 var _frame_gap_max_usec := 0
-## Paces the frames to the tick rate with a sleep then a spin (the OS timer may be coarse) and measures late ticks; `--sim_pace auto` (default) only on a coarse timer, `1` always, `0` never.
+## Paces the frames to the tick rate with a sleep then a spin (the OS timer may be coarse) and measures late ticks; `--sim_pace auto` (default) on a coarse timer or Windows ([method paces_here]), `1` always, `0` never.
 var _pacer := FcSimPacer.new()
 ## `--sim_slow_tick MS`: a tick (or a frame gap) over this prints a `SIM_HOST_SLOW_TICK` (`SIM_HOST_SLOW_FRAME`) line saying where it went; 0 (default) none.
 var _slow_tick_ms := 0
@@ -52,6 +52,11 @@ var _slow_tick_ms := 0
 var _slow_left := SLOW_LINES_PER_WINDOW
 ## Physics ticks run since the last frame (a slow frame's catch-up).
 var _ticks_this_frame := 0
+## Frames in this report window, and those whose catch-up hit the engine's step cap (the only way the engine drops ticks).
+var _frames := 0
+var _capped_frames := 0
+## Engine.max_physics_steps_per_frame, read once a window so the frame path reads no singleton for it.
+var _step_cap := 8
 ## The most slow-tick and slow-frame lines in one report window.
 const SLOW_LINES_PER_WINDOW := 30
 ## `--sim_bench_sec N`: quit N seconds after the server is up, with no client (a bench or a coverage suite); 0 (default) waits for one.
@@ -208,7 +213,8 @@ func _apply_bench_flags() -> void:
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
 	if _arg("--sim_native_timer", "1") != "0":
 		_pacer.use_native_timer()
-	_pacer.enabled = pace == "1" or (pace == "auto" and FcSimPacer.timer_is_coarse())
+	_pacer.enabled = paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
+	_step_cap = Engine.max_physics_steps_per_frame
 	print("SIM_HOST_PACE path: %s" % _pacer.path())  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	set_physics_process(true)
 	# Where a tick goes: the [FcFrameProbe] sections the server's tick records (srv_*, tick_*, p_*, bot_*, w_*),
@@ -271,6 +277,10 @@ func _process(delta: float) -> void:
 			_slow_left -= 1
 			_report_slow_frame(now_usec - _frame_at_usec)
 	_frame_at_usec = now_usec
+	# Physics runs before _process in a frame: the count is this frame's catch-up.
+	_frames += 1
+	if _ticks_this_frame >= _step_cap:
+		_capped_frames += 1
 	_ticks_this_frame = 0
 	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
 	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
@@ -365,7 +375,12 @@ func _report(net: GSNetManager) -> void:
 		for c in costs:
 			if c > period:
 				over += 1
-		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period) if _pacer.enabled else "")
+		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
+			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
+		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period) if _pacer.enabled else "", frames)
+		_frames = 0
+		_capped_frames = 0
+		_step_cap = Engine.max_physics_steps_per_frame
 		if behind != "" and not boot:
 			GSLog.warn(CHANNEL, behind)
 		if not boot:
@@ -376,6 +391,8 @@ func _report(net: GSNetManager) -> void:
 			if _module != null:
 				_module.tick_costs.clear()
 			_frame_gap_max_usec = 0
+			# window_line resets the pacer in a bench; a player's game must too, or its gap list grows all match.
+			_pacer.reset_window()
 			_slow_left = SLOW_LINES_PER_WINDOW
 			last = now
 			t0 = Time.get_ticks_usec()
@@ -430,12 +447,32 @@ const BEHIND_WINDOWS := 2
 ## The loud line for a window that held [param held] ticks a second of [param rate], or "" while it kept real time.
 ## The solo client follows this server's pace, so a short window is a game (gravity included) slowed by that share.
 ## [param cause] (from [method FcSimPacer.cause]) is appended when given, so a log says why: tick cost, timer or starvation.
-static func behind_line(held: float, rate: int, sim_ms: float, cause: String = "") -> String:
+## [param frames] (from [method frame_line]) follows it: a player's quiet game prints no other line, so this one carries the frame evidence.
+static func behind_line(held: float, rate: int, sim_ms: float, cause: String = "", frames: String = "") -> String:
 	if rate <= 0 or held >= rate * BEHIND_SHARE:
 		return ""
-	return "SIM_HOST BEHIND real time: %.1f of %d ticks/s, the game runs at %d%% speed (a tick costs %.1f ms of %.1f); %s" % [
+	return "SIM_HOST BEHIND real time: %.1f of %d ticks/s, the game runs at %d%% speed (a tick costs %.1f ms of %.1f); %s%s" % [
 		held, rate, roundi(held * 100.0 / rate), sim_ms, 1000.0 / rate,
-		"likely cause: " + cause if cause != "" else "lower solo_tick_tiers or the bots"]
+		"likely cause: " + cause if cause != "" else "lower solo_tick_tiers or the bots",
+		" | " + frames if frames != "" else ""]
+
+
+## Where a window's ticks went at the frame level: frames a second, the longest gap, frames whose catch-up hit the step cap
+## ([param capped] of them at [param cap]; the engine drops the rest of such a frame's time), the engine's frame cap and time
+## scale, the ticks short of real time ([param lost]) and who paces. Low tick cost with no capped frame and time scale 1 says
+## the ticks went missing outside the engine's catch-up (a pace follower, a stretched clock), not in a slow frame.
+static func frame_line(frames: int, secs: float, gap_max_usec: int, capped: int, cap: int, max_fps: int, time_scale: float,
+		lost: int, pace_path: String) -> String:
+	return "frames %.1f/s, gap max %.1f ms, at the step cap %d (cap %d), max_fps %d, time_scale %.3f, ticks short %d, %s" % [
+		frames / maxf(secs, 0.001), gap_max_usec / 1000.0, capped, cap, max_fps, time_scale, maxi(0, lost), pace_path]
+
+
+## Whether the server paces its own frames (the sleep then spin of [FcSimPacer]) for `--sim_pace` [param pace]: `1` always,
+## `0` never, `auto` on a coarse timer ([param coarse]) and on Windows, where the engine's frame delay rounds its Sleep to the
+## timer's resolution and a windowless background process may be given a coarse timer or EcoQoS after the boot probe ran
+## (the owner's 2026-12-12 run held 56 of 66 at 2-8 ms ticks with the engine pacing).
+static func paces_here(pace: String, os_name: String, coarse: bool) -> bool:
+	return pace == "1" or (pace == "auto" and (coarse or os_name == "Windows"))
 
 
 ## Whether a report window overlapped the boot's one-off work (the server drop warm, [param warming_at_start] or

@@ -168,6 +168,17 @@ func _check_pacer() -> void:
 	_check(FcSimPacer.cause(0, 330, 0, 300, 500, 400, period).contains("no stall seen"), "nothing measured says so instead of guessing")
 	var line := FcSimServer.behind_line(40.0, 66, 3.0, "timer: x")
 	_check(line.contains("BEHIND") and line.contains("likely cause: timer: x"), "the behind line carries the cause", line)
+	var frames := FcSimServer.frame_line(280, 5.0, 61000, 3, 16, 66, 1.0, 47, "paced by the engine")
+	_check(frames.contains("frames 56.0/s") and frames.contains("gap max 61.0 ms") and frames.contains("at the step cap 3 (cap 16)")
+		and frames.contains("time_scale 1.000") and frames.contains("ticks short 47") and frames.ends_with("paced by the engine"),
+		"the frame line says frames a second, the longest gap, capped frames, time scale, the ticks short and who paces", frames)
+	line = FcSimServer.behind_line(56.5, 66, 3.0, "", frames)
+	_check(line.ends_with(" | " + frames), "a quiet game's behind line carries the frame evidence, no pacer needed", line)
+	_check(FcSimServer.behind_line(65.0, 66, 3.0, "", frames) == "", "a window that held its rate stays quiet with frame evidence too")
+	_check(FcSimServer.paces_here("auto", "Windows", false), "auto paces on Windows even when the boot probe found a fine timer")
+	_check(not FcSimServer.paces_here("auto", "Linux", false) and FcSimServer.paces_here("auto", "Linux", true),
+		"auto on Linux paces only on a coarse timer")
+	_check(not FcSimServer.paces_here("0", "Windows", true) and FcSimServer.paces_here("1", "Linux", false), "0 never paces, 1 always")
 	var pacer := FcSimPacer.new()
 	var t0 := Time.get_ticks_usec()
 	for i in 20:
