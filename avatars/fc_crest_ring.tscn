@@ -6,11 +6,12 @@
 shader = ExtResource("1_shader")
 
 [sub_resource type="TorusMesh" id="Mesh_1"]
-inner_radius = 0.18
+inner_radius = 0.105
 rings = 32
-ring_segments = 10
-outer_radius = 0.24
+ring_segments = 8
+outer_radius = 0.125
 material = SubResource("ShaderMaterial_1")
 
 [node name="fc_crest_ring" type="MeshInstance3D"]
+cast_shadow = 0
 mesh = SubResource("Mesh_1")

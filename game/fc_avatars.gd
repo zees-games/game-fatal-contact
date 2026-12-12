@@ -314,7 +314,9 @@ static func look_of(stored: GSAvatar, player_key: StringName) -> GSHumanoidLook:
 
 ## How far above the crown each crest's middle sits, so it stands on the hair rather than
 ## through it. Read off a rendered head: the crown mount is the top of the mesh.
-const CREST_LIFT := {&"fc_crest_fin": 0.09, &"fc_crest_ring": 0.08}
+## The ring is a slim band round the crown, never a halo: 0.24 m wide and 0.08 m up it floated over the head as a thick green
+## torus that read as a debug marker, clipped the cap and threw a ring on the floor (FC judge, revolver round 3 D3); it casts no shadow.
+const CREST_LIFT := {&"fc_crest_fin": 0.09, &"fc_crest_ring": 0.02}
 
 ## The crests that lie flat whatever the head does: a ring on a nodding or crouching head bone was a tilted green ring over the
 ## player (FC judge); [method FcPlayer._level_crest] keeps it level and turns it with the body only.
