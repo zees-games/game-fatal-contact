@@ -142,7 +142,7 @@ static func _carry_class(id: StringName) -> StringName:
 static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
 
 
-## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high. The shared ready held the grip
+## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held the grip
 ## at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging
 ## muzzle-up at the hip, and its aim (0.86 m) fired from the hip. FC holds it at a high ready, grip at the chest and the
 ## muzzle 8 degrees down, and shoulders it to aim (SWAT judge, fc-swat-gait-arms-1). Set on the figure, not handed to one
@@ -171,7 +171,27 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
+	out[&"pistol"] = _sidearm_style()
 	return out
+
+
+## The pistol and revolver carry, raised. The shared one held the grip at the belt (ready 0.76 m, turned 35 degrees down) and
+## at port arms on a sprint (0.60 m, 65 degrees down): a probe measured the muzzle 32 degrees down at 0.50 m standing, 39 on a run
+## and 74 degrees down at 0.14 m, by the knee, sprinting, and the aim fired from the hip (0.90 m). From behind it read as a gun
+## pointed at the floor between the knees, down and back past the thigh while running (FC judge, real_match revolver D2, D8).
+## A low ready at the chest, the muzzle a little down, and an aim out at shoulder height, all within the arm's reach. The sprint
+## grip is set higher than the ready: the sprint's lean carries the hands 0.35 m lower (1.14 here drew the muzzle at 0.70 m).
+static func _sidearm_style() -> Resource:
+	var c: Resource = load(CARRY_SCRIPT).for_class(&"pistol")
+	c.ready_grip = Vector3(0.06, 1.18, -0.34)
+	c.ready_turn = Vector3(-8.0, 4.0, 0.0)
+	c.aim_grip = Vector3(0.06, 1.38, -0.48)
+	c.sprint_grip = Vector3(0.14, 1.28, -0.22)
+	c.sprint_turn = Vector3(-10.0, 8.0, 0.0)
+	c.reload_grip = Vector3(0.08, 1.12, -0.30)
+	c.swap_grip = Vector3(0.14, 1.10, -0.22)
+	c.swap_turn = Vector3(-18.0, 0.0, 0.0)
+	return c
 
 
 ## Hands the figure its hold and the sprint flag: a blade or empty hands pump the free arm with it, and a gun goes to port

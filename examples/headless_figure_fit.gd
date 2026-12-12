@@ -8,6 +8,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
 const FigureBlend := preload("headless_figure_blend.gd")
+const FigureCarry := preload("headless_figure_carry.gd")
 
 const RANGE_M := 65.0
 const WARMUP_TICKS := 40
@@ -67,7 +68,11 @@ func _run() -> void:
 				_pose.knee, _pose.head, _head_mid, _pose.zone, _pose.zone - _pose.head])
 			_check(misses.is_empty(), "%s %s: every shot at the drawn body lands in a zone" % [key, case[0]], str(misses))
 		await FigureBlend.new(self, _game).run(target, key)
-	for id: StringName in [&"grenade_launcher", &"quad_launcher", &"launcher", &"minigun"]:
+	if target.figure != null and target.held != null:
+		await FigureCarry.new(self).run(target)
+	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
+	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
+	for id: StringName in [&"quad_launcher", &"launcher", &"minigun"]:
 		_check(FcPlayer._carry_class(id) == &"heavy", "%s is drawn in the heavy carry by others, not as a rifle (got %s)" % [id, FcPlayer._carry_class(id)])
 	_check(FcPlayer._carry_class(&"rifle") == &"rifle" and FcPlayer._carry_class(&"no_such_gun") == &"rifle", "a rifle and an unknown gun are drawn as a rifle")
 	_report()
