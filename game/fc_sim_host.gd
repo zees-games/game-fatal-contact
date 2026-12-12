@@ -184,6 +184,11 @@ func _forward_flags(args: PackedStringArray) -> PackedStringArray:
 	var bot_threads := _arg("--bot_threads")
 	if bot_threads != "":
 		args.append_array(["--bot_threads", bot_threads])
+	# The child's Windows process settings and native timer (both on by default): `--sim_process_qos 0` on the game's own
+	# command line keeps the path before gs-sim's apply_process_qos (2 asks above normal), `--sim_native_timer 0` the engine's timer.
+	for flag in ["--sim_process_qos", "--sim_native_timer"]:
+		if _arg(flag) != "":
+			args.append_array([flag, _arg(flag)])
 	var load_us := _arg("--sim_load_us")
 	if load_us != "":
 		args.append_array(["--sim_load_us", load_us])

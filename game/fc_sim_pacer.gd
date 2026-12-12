@@ -54,8 +54,33 @@ func use_native_timer() -> bool:
 	return true
 
 
-## How the wait sleeps, for the `SIM_HOST_PACE` line.
+## What gs-sim's process settings set at boot (its one line, e.g. "process qos 1: power throttling off, timer 1 ms,
+## priority normal"), or "" before or without them.
+var boot := ""
+var _qos: Object = null
+
+
+## Calls gs-sim's `GSSimTimer.apply_process_qos(mode)` when the library has it. On Windows, mode 1 opts the process out of
+## power throttling (EcoQoS), holds a 1 ms timer and raises the priority class to at least normal; mode 2 raises it to at
+## least above normal. So a windowless server child is not slowed after the boot probe ran. Elsewhere it sets nothing
+## and says so. Mode 0, or a library without it, keeps today's path (the resolution request alone): `--sim_process_qos`.
+func apply_process_qos(mode: int) -> bool:
+	if mode <= 0 or not ClassDB.class_exists(&"GSSimTimer") or not ClassDB.class_has_method(&"GSSimTimer", &"apply_process_qos"):
+		return false
+	_qos = ClassDB.instantiate(&"GSSimTimer")  # holds the timer resolution it asked for while the server lives
+	if _qos == null:
+		return false
+	var got: Dictionary = _qos.call(&"apply_process_qos", mode)
+	boot = str(got.get("line", ""))
+	return true
+
+
+## How the wait sleeps, for the `SIM_HOST_PACE` line and the BEHIND line's frames; ends with what the Windows boot set.
 func path() -> String:
+	return _wait_path() + ("; boot: " + boot if boot != "" else "")
+
+
+func _wait_path() -> String:
 	if not enabled:
 		return "paced by the engine"
 	if _timer != null:
