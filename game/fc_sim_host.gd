@@ -23,6 +23,9 @@ const BOOT_LIMIT_SEC := 60.0
 const JOIN_LIMIT_SEC := 30.0
 ## How often the boot and the join are looked at: a coarser step is the average of half of it added to the load, twice.
 const POLL_SEC := 0.02
+## How long [method stop] waits for the server to quit on its own before killing it. A kill (TerminateProcess on
+## Windows, SIGKILL here) loses the log the child still buffers: the owner's sim_server.log stopped at 4096 bytes.
+const STOP_WAIT_SEC := 1.5
 
 ## Set by a tool before the client loads: 1 on, 0 off, -1 the command line decides.
 static var forced := -1
@@ -231,7 +234,7 @@ func stop() -> void:
 		_anchor.queue_free()
 	_anchor = null
 	if _pid > 0:
-		var _killed := OS.kill(_pid)
+		_stop_child(_pid, stop_path(_ready_path))
 		_pid = -1
 	if _ready_path != "" and FileAccess.file_exists(_ready_path):
 		var _gone := DirAccess.remove_absolute(_ready_path)
@@ -239,6 +242,30 @@ func stop() -> void:
 
 func _exit_tree() -> void:
 	stop()
+
+
+## The file that asks the server started with `--ready ready_path` to quit; it polls for it ([code]FcSimServer[/code]).
+static func stop_path(ready_path: String) -> String:
+	return "" if ready_path == "" else ready_path + ".stop"
+
+
+## Asks the child to quit, so it closes (and so flushes) its log, and kills it only if it is still running after
+## [constant STOP_WAIT_SEC]. Blocks: stop() also runs from _exit_tree, where nothing can be awaited.
+static func _stop_child(pid: int, ask_path: String) -> void:
+	var asked := false
+	if ask_path != "":
+		var f := FileAccess.open(ask_path, FileAccess.WRITE)
+		if f != null:
+			f.close()
+			asked = true
+	var waited_ms := 0
+	while asked and OS.is_process_running(pid) and waited_ms < int(STOP_WAIT_SEC * 1000.0):
+		OS.delay_msec(20)
+		waited_ms += 20
+	if OS.is_process_running(pid):
+		var _killed := OS.kill(pid)
+	if asked and FileAccess.file_exists(ask_path):
+		var _gone := DirAccess.remove_absolute(ask_path)
 
 
 ## Why the child ended: its exit code and the last error lines of its log.
