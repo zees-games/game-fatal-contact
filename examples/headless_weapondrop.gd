@@ -18,7 +18,9 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 64
+## Match state changes after the start; going live mid-suite clears the drops under the checks.
+var _round_changes := 0
+const EXPECTED_CHECKS := 66
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -84,10 +86,16 @@ func _run() -> void:
 	add_child(game)
 	var ready := game.setup(FcTestToys.give(FcMap.dm_atrium()))
 	_check(ready.ok, "a game sets up", str(ready.error))
+	# Live from the first tick: going live clears every drop (a new round starts clean), so a warmup running out
+	# mid-suite emptied the floor under the checks (2026-12-12, "an explosion's sphere wakes it" on a drop gone).
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
 	game.start(0)
 	var _a := game.add_player(21, "A")
 	var _b := game.add_player(22, "B")
 	game.tick({})
+	_check(game.match_node.state == GSMatch.State.LIVE, "the match is live before the first drop", str(game.match_node.state))
+	game.match_state_changed.connect(func(_f: GSMatch.State, _t: GSMatch.State) -> void: _round_changes += 1)
 	var drops := game.weapon_drops
 	_check(drops != null and drops.is_authority, "the server game builds the weapon layer")
 	var player := game.player_for(21)
@@ -187,7 +195,8 @@ func _run_end(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GSWea
 func _run_middle(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GSWeaponDropRules) -> void:
 	var before := drops.count()
 	var fatal := GSDamage.make(21, 22, 5000.0, game.combat.damage_type(&""))
-	game.combat.health_of(22).spawn_protection_ticks = 0
+	# All three records (health window, PROTECTED effect, spawn ledger): live from the first tick, the victim is still inside its spawn protection.
+	game.end_spawn_protection(22)
 	game.combat.apply_damage(fatal)
 	game.tick({})
 	_check(drops.count() == before + 1, "a kill leaves the dead player's weapon lying", "%d -> %d" % [before, drops.count()])
@@ -220,6 +229,7 @@ func _run_middle(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 		await _step(game, 21, false, 1)
 	_check(drops.active_count() == 0, "the shot drop comes to rest again", str(drops.active_count()))
 	var _spl := tr.sphere_overlap(lie_body.global_position, 3.0, game.combat.hitbox_sets(), true)
+	_check(_round_changes == 0, "no round change cleared the drops under the checks", str(_round_changes))
 	await _run_second(game, drops, player, rules, snap)
 
 
