@@ -11,7 +11,10 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 	&"thrown": &"grenade", &"fists": &"fists"}
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
-	&"marksman": &"sniper", &"fists": &"fists"}
+	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM}
+## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
+## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge, 2026-12-11).
+const FOREGRIP_SIDEARM := &"foregrip_sidearm"
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -43,6 +46,12 @@ static var real_hand_setback := 0.06
 static var hand_min_depth := 0.28
 ## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
 static var aimed_hand_min_depth := 0.1
+## The two-handed sidearm support hand (pistol, machine pistol, revolver), laid over gs-player-char's pistol support pose:
+## the fingers run forward round the front of the firing hand instead of down the grip, half closed and a little apart. The
+## stock pose's fingers pointed down, so its wrist rode up beside the slide and the back of a closed fist hid the gun (FC
+## judge, real_match 2026-12-11: "mitten" support hands). Edit any key of a GSViewHandPoses hand.
+static var sidearm_support := {&"fingers": Vector3(0.3, -0.3, 0.9), &"index": Vector3(56.0, 70.0, 44.0),
+	&"middle": Vector3(60.0, 74.0, 46.0), &"ring": Vector3(62.0, 76.0, 46.0), &"pinky": Vector3(64.0, 74.0, 44.0), &"spread": 6.0}
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
 const DEFAULT_HAND_SCALE := 0.5
 const FcTeamBodies := preload("fc_team_bodies.gd")
@@ -249,6 +258,7 @@ static func tune(rig: GSPlayerViewArms) -> void:
 	# solved for the next weapon jumped there in one frame (the rifle and charge-rifle draws, the pistol holster).
 	if &"swap_ease" in rig:
 		rig.swap_ease = 0.15
+	_build_sidearm_poses(rig)
 	# gs-player-char 64 keeps a stretched shoulder out of view and lengthens the upper arm instead, within this cap: the 0.3 default
 	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms, 2026-12-03).
 	rig.reach_extend_max = 0.7
@@ -259,6 +269,20 @@ static func tune(rig: GSPlayerViewArms) -> void:
 	# sawtooth cuff at the eye (FC judge, marksman/sniper sleeves). Built once per body mesh.
 	if &"sleeve_smooth_levels" in rig:
 		rig.sleeve_smooth_levels = 2
+
+
+## The sidearm poses, built once when the rig is tuned: the pistol's support hand wraps the grip
+## ([member sidearm_support]) and the machine pistol holds its front grip ([constant FOREGRIP_SIDEARM]).
+static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
+	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"pistol"):
+		var pistol := (rig.hand_poses[&"pistol"] as Dictionary).duplicate()
+		var support := (pistol.get(&"support", {}) as Dictionary).duplicate()
+		support.merge(sidearm_support, true)
+		pistol[&"support"] = support
+		rig.hand_poses[&"pistol"] = pistol
+		if (rig.hand_poses as Dictionary).has(&"launcher"):
+			rig.hand_poses[FOREGRIP_SIDEARM] = {&"firing": (pistol[&"firing"] as Dictionary).duplicate(),
+				&"support": ((rig.hand_poses[&"launcher"] as Dictionary)[&"support"] as Dictionary).duplicate()}
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips

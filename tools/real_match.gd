@@ -197,11 +197,21 @@ func _is_melee(me: Node, clip: String) -> bool:
 	if LAUNCHER_CLIPS.has(clip):
 		melee_wait = LAUNCHER_WAIT
 		return true
-	if BOLT_CLIPS.has(clip) and _action_of(_asked) == "" and _frame_i % 9 == 0:
+	if (BOLT_CLIPS.has(clip) or _one_per_press(me, clip)) and _action_of(_asked) == "" and _frame_i % 9 == 0:
 		melee_wait = LAUNCHER_WAIT
 		return true
 	melee_wait = MELEE_WAIT
 	return super(me, clip)
+
+
+## A gun that fires once per press (semi): its shot is on the press frame, filmed as a bolt gun's. Saved on the press tick, the revolver's
+## and the pistol's frames never showed a flash or a kick, and the next frame was 0.3 s on (FC judge 2026-12-11, revolver D3, pistol D3).
+static func _one_per_press(me: Node, clip: String) -> bool:
+	var arsenal: Variant = me.get(&"arsenal") if me != null else null
+	if arsenal == null or (arsenal as Object).get(&"catalogue") == null:
+		return false
+	var def: GSWeaponDef = arsenal.catalogue.get_def(StringName(clip))
+	return def != null and def.fire_mode == GSWeaponDef.Fire.SEMI
 
 
 func _armed(me: Node, weapon: String) -> bool:

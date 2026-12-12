@@ -30,6 +30,14 @@ const HOLD_FAR_M := 1.0
 ## Seconds the reload key is held for the arsenal to begin a reload (the reload itself then runs to its end).
 const RELOAD_BEGIN_S := 5.0
 const PHASES := ["hip", "aim", "look down", "look up", "run into the wall", "reload"]
+## The two-handed sidearms: at the hip the support hand's knuckles sit no higher on screen than the firing hand's (metres up the
+## view, camera space) plus this. The stock pistol support pose pointed its fingers down the grip, so the wrist rode up beside
+## the slide and the back of a closed fist covered the gun (FC judge, real_match 2026-12-11: "mitten" support hands on the
+## pistol, machine pistol and revolver). The machine pistol has a front grip ahead of its trigger guard, its middle 0.03 m
+## above the pistol grip's: its support hand holds it in the fore grip's pose (palm in, thumb up), not the pistol's wrap.
+const SIDEARMS: Array[StringName] = [&"pistol", &"revolver"]
+const SUPPORT_RISE_M := 0.01
+const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
 
 var _client: Node = null
 var _entered := 0
@@ -85,7 +93,7 @@ func _run() -> void:
 	var shard := GSGameShardArgs.shard()
 	var play: Array = []
 	for i in ids.size():
-		if shard == "" or shard == "w%d" % (i % SHARDS):
+		if (shard == "" or shard == "w%d" % (i % SHARDS)) and (_only().is_empty() or _only().has(String(ids[i]))):
 			play.append(ids[i])
 	_sections = play.size()
 	for id: StringName in play:
@@ -134,6 +142,11 @@ func _weapon(me: Node, id: StringName) -> void:
 			"hip":
 				await _sample(worst, 0.4)
 				hip_x = _holder_x()
+				if id in SIDEARMS:
+					_check_support_height(id)
+				if id in FRONT_GRIP_SIDEARMS:
+					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
+					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
 			"aim":
 				Input.action_press(&"arena_aim")
 				await _sample(worst, 0.8)
@@ -174,6 +187,25 @@ func _weapon(me: Node, id: StringName) -> void:
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
+
+
+## `-- --only a,b` plays only those weapon ids (a quick rerun of one family).
+func _only() -> PackedStringArray:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--only")
+	return args[at + 1].split(",") if at >= 0 and at + 1 < args.size() else PackedStringArray()
+
+
+## A sidearm's support hand wraps the firing hand, not above it ([constant SIDEARMS]).
+func _check_support_height(id: StringName) -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var skeleton := (held.arms() as GSHumanoidFigure).skeleton()
+	var to_eye: Transform3D = (_client.get("player").camera as Camera3D).global_transform.affine_inverse()
+	var y := func(bone: String) -> float: return (to_eye * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin)).y
+	var firing: float = y.call("Middle1.R")
+	var support: float = y.call("Middle1.L")
+	_check(support <= firing + SUPPORT_RISE_M, "%s hip: the support hand sits no higher than the firing hand (%.3f m above it, at most %.2f)" % [id, support - firing, SUPPORT_RISE_M])
 
 
 ## How far the gun sits right of the eye's centre line, metres.
