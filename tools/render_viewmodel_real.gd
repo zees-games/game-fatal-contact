@@ -46,6 +46,8 @@ func _wait(sec: float) -> void:
 
 
 var _debug_pose := false
+## Near-plane cuts off the view rectangle in the last sample (never drawn; printed so a changed count is seen).
+var _cut_off := 0
 ## --cycle: after the measure, a bolt or pump gun is also shot at points through its cycle
 ## (screenshots/viewmodel_real_<id>_cycle_<ms>.png), each with a VMPOSE line.
 var _cycle_shots := false
@@ -165,7 +167,7 @@ func _measure(id: String) -> void:
 	var frac := float(gun_px) / maxf(float(get_root().size.x * get_root().size.y), 1.0)
 	var small := gun_px < SMALL_GUN_PX
 	var bad: bool = vis < MIN_GUN_VISIBLE or gun_px < MIN_GUN_PX or frac > MAX_GUN_FRAC or (ratio > MAX_ARMS_TO_GUN and not small) or share > MAX_ARMS_SHARE or torn > MAX_TORN or cut > MAX_CUT or flat > MAX_FLAT
-	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
+	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d cut_off=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, _cut_off, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
 	failed = failed or bad
 	_print_pose(id)
 	if _cycle_shots:
@@ -336,6 +338,7 @@ func _stretch(node: Node) -> Array:
 	var worst := 1.0
 	var torn := 0
 	var cut := 0
+	var cut_off := 0
 	var flat := 0
 	var undrawn := 0
 	var cam := node.get_viewport().get_camera_3d()
@@ -371,17 +374,10 @@ func _stretch(node: Node) -> Array:
 						bone_idx = sk.find_bone(m.skin.get_bind_name(bi))
 					p += w * ((sk.get_bone_global_pose(bone_idx) * m.skin.get_bind_pose(bi)) * verts[v])
 				posed[v] = p
-			var seen := PackedFloat32Array()
-			seen.resize(verts.size())
-			for v in verts.size():
-				seen[v] = (to_cam * (sk.global_transform * posed[v])).z
+			var cuts := _near_cuts(cam, to_cam * sk.global_transform, posed, idx)
+			cut += cuts.x
+			cut_off += cuts.y
 			for t in range(0, idx.size() - 2, 3):
-				var z0: float = seen[idx[t]]
-				var z1: float = seen[idx[t + 1]]
-				var z2: float = seen[idx[t + 2]]
-				var lim := -cam.near
-				if (z0 > lim or z1 > lim or z2 > lim) and (z0 < lim or z1 < lim or z2 < lim):
-					cut += 1
 				var bind_area := (verts[idx[t + 1]] - verts[idx[t]]).cross(verts[idx[t + 2]] - verts[idx[t]]).length()
 				var posed_area := (posed[idx[t + 1]] - posed[idx[t]]).cross(posed[idx[t + 2]] - posed[idx[t]]).length()
 				if bind_area > 0.00005 and posed_area < bind_area * FLAT_AREA:
@@ -406,4 +402,41 @@ func _stretch(node: Node) -> Array:
 						break
 	if _debug_pose:
 		print("VMUNDRAWN %d edges past palm_from skipped" % undrawn)
+	_cut_off = cut_off
 	return [worst, torn, cut, flat]
+
+
+## [triangles the near plane cuts inside the view rectangle, cut off it] for [param posed] vertices ([param to_eye] takes them to camera space).
+## Only a crossing inside the rectangle opens on screen: the sleeve behind and below the eye always crosses the near plane
+## (2026-12-12: pistol 89, revolver 68 counted with no torn pixel in the frame; on screen both were 0).
+func _near_cuts(cam: Camera3D, to_eye: Transform3D, posed: PackedVector3Array, idx: Variant) -> Vector2i:
+	var eye := PackedVector3Array()
+	eye.resize(posed.size())
+	for v in posed.size():
+		eye[v] = to_eye * posed[v]
+	var lim := -cam.near
+	var out := Vector2i.ZERO
+	for t in range(0, idx.size() - 2, 3):
+		var z0: float = eye[idx[t]].z
+		var z1: float = eye[idx[t + 1]].z
+		var z2: float = eye[idx[t + 2]].z
+		if (z0 > lim or z1 > lim or z2 > lim) and (z0 < lim or z1 < lim or z2 < lim):
+			if _cut_on_screen(cam, eye[idx[t]], eye[idx[t + 1]], eye[idx[t + 2]], lim):
+				out.x += 1
+			else:
+				out.y += 1
+	return out
+
+
+## Whether the near plane (camera-space z = [param lim]) crosses the triangle [param a] [param b] [param c] inside the view rectangle.
+func _cut_on_screen(cam: Camera3D, a: Vector3, b: Vector3, c: Vector3, lim: float) -> bool:
+	var rect := Rect2(Vector2.ZERO, Vector2(cam.get_viewport().get_visible_rect().size))
+	for e in [[a, b], [b, c], [c, a]]:
+		var p: Vector3 = e[0]
+		var q: Vector3 = e[1]
+		if (p.z > lim) == (q.z > lim):
+			continue
+		var at := p.lerp(q, (lim - p.z) / (q.z - p.z))
+		if rect.has_point(cam.unproject_position(cam.global_transform * at)):
+			return true
+	return false
