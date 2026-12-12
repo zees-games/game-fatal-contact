@@ -123,12 +123,27 @@ func _run() -> void:
 	await _drop_checks()
 	await _owner_checks(game)
 	_check(OS.is_process_running(pid), "the server process outlived all of that")
+	_check_graceful_stop(host, pid)
 
 	_client.queue_free()
 	_client = null
 	var gone := await _until(func() -> bool: return not OS.is_process_running(pid), 20.0)
 	_check(gone, "the server process ends with the client")
 	_end()
+
+
+## The host asks its server to quit before killing it: a killed child loses the log it still buffers (the owner's
+## sim_server.log stopped at exactly 4096 bytes), so the line the server prints on the way out must be in the log.
+func _check_graceful_stop(host: Node, pid: int) -> void:
+	var log_path := ProjectSettings.globalize_path(FcSimHost.server_log)
+	var t0 := Time.get_ticks_msec()
+	host.call(&"stop")
+	var took := Time.get_ticks_msec() - t0
+	_check(not OS.is_process_running(pid), "the host's stop ends the server process")
+	var text := FileAccess.get_file_as_string(log_path)
+	_check(text.contains("SIM_HOST_STOPPED"), "the server quits when asked, so its log is complete",
+		"%d bytes, %d ms" % [text.length(), took])
+	_check(took < int(FcSimHost.STOP_WAIT_SEC * 1000.0), "it quit before the host would have killed it", "%d ms" % took)
 
 
 func _synced_checks() -> void:

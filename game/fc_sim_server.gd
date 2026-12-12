@@ -30,6 +30,10 @@ var _server: GSServer = null
 var _joined := false
 var _alone_sec := 0.0
 var _since_check := 0.0
+## The file the host writes to ask this server to quit (`--ready` PATH + ".stop"), polled every [constant STOP_POLL_SEC].
+var _stop_path := ""
+var _since_stop_poll := 0.0
+const STOP_POLL_SEC := 0.1
 ## `--sim_load_us N`, a bench knob: N microseconds of busy wait on every physics tick, to stand in for a
 ## slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
 var _load_us := 0
@@ -148,6 +152,7 @@ func _ready() -> void:
 	owner_node.setup(server, module)
 
 	var ready_path := _arg("--ready", "")
+	_stop_path = "" if ready_path == "" else ready_path + ".stop"  # FcSimHost.stop_path
 	if ready_path != "":
 		var f := FileAccess.open(ready_path, FileAccess.WRITE)
 		if f != null:
@@ -285,6 +290,15 @@ func _process(delta: float) -> void:
 	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
 	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
 	_since_check += delta
+	_since_stop_poll += delta
+	if _since_stop_poll >= STOP_POLL_SEC and _stop_path != "":
+		_since_stop_poll = 0.0
+		if FileAccess.file_exists(_stop_path):
+			_stop_path = ""
+			print("SIM_HOST_STOPPED asked by its host; quitting so the log is closed")  # check-logging: allow print (once, at exit)
+			FcNativePhases.print_calls_once()
+			get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
+			return
 	if _pacer.enabled:
 		# gs-server sets the engine's cap at every tick rate change; the pacer is the only limiter.
 		Engine.max_fps = 0
