@@ -37,6 +37,9 @@ const STOP_POLL_SEC := 0.1
 ## `--sim_load_us N`, a bench knob: N microseconds of busy wait on every physics tick, to stand in for a
 ## slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
 var _load_us := 0
+## `--sim_slow_fps N`, a bench knob: N frames a second with one tick a frame, a server that keeps N of its tick rate's
+## ticks each second (the owner's 2026-12-12 server held 55.4-57.5 of 66, pace 0.856). 0, the default, leaves the pacing alone.
+var _slow_fps := 0
 var _game: FcGame = null
 var _module: FcModule = null
 ## When the in-game behind line was last said (msec), or -1 while the server keeps its rate.
@@ -211,6 +214,7 @@ func _apply_bench_flags() -> void:
 		# By name: gs-bot 26 (the live shell's) has no native tier to switch.
 		FcBots.tiers.set(&"native", native_loop.to_int() != 0)
 	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
+	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
 	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
 	_quiet = _arg("--sim_quiet", "0") == "1"
@@ -299,7 +303,11 @@ func _process(delta: float) -> void:
 			FcNativePhases.print_calls_once()
 			get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
 			return
-	if _pacer.enabled:
+	if _slow_fps > 0:
+		# After gs-server, which sets the cap at every tick rate change: one tick a frame, so the lost time is never caught up.
+		Engine.max_fps = _slow_fps  # perf-lint: allow singleton_lookup a bench knob only, off in every real server
+		Engine.max_physics_steps_per_frame = 1  # perf-lint: allow singleton_lookup as above
+	elif _pacer.enabled:
 		# gs-server sets the engine's cap at every tick rate change; the pacer is the only limiter.
 		Engine.max_fps = 0
 		_pacer.pace(Engine.physics_ticks_per_second)
