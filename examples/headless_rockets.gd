@@ -8,13 +8,14 @@ const FcAttach := preload("../game/fc_attach.gd")
 const FcRocketJump := preload("../game/fc_rocket_jump.gd")
 const FcProjectileView := preload("../game/fc_projectile_view.gd")
 const FcProjectiles := preload("../game/fc_projectiles.gd")
+const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 ## The launchers and grenades of fc-weapons level 27 through the whole FC game: the single-missile launcher's one-missile tube and bigger blast under `sv_rocket_*`, grenades bouncing off the floor under `sv_grenade_*` (a sticky still sticks), the Rocketjump warhead's damage cut and self-throw (a plain missile hurts and does not throw), each launcher drawn with its own missile, and the loadout menu's Warhead row.
 ## [codeblock] godot --headless --path . res://examples/headless_rockets.tscn [/codeblock]
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 4
-const EXPECTED_CHECKS := 40
+const EXPECTED_CHECKS := 43
 
 var _checks := 0
 var _failed := 0
@@ -152,6 +153,15 @@ func _test_muzzle_start(game: FcGame) -> void:
 	_check(frag_light.visible, "the fuse light comes on once the grenade has left the hand")
 	_check(frag_node.global_position.distance_to(hand) > 0.3, "and the frag has moved off the hand onto its path", str(frag_node.global_position))
 	view.queue_free()
+	_test_gun_muzzle()
+
+
+## A launch starts at the gun the camera sees: the view model's muzzle in first person, the held gun's in third person
+## (the view model is hidden at the eye there) and for everyone else.
+func _test_gun_muzzle() -> void:
+	_check(FcClientFrame.muzzle_from_rig(true, false), "in first person your launch starts at the view model's muzzle")
+	_check(not FcClientFrame.muzzle_from_rig(true, true), "in third person it starts at the held gun's muzzle, not the hidden view at the eye")
+	_check(not FcClientFrame.muzzle_from_rig(false, false), "somebody else's starts at their held gun's muzzle")
 
 
 ## A grenade dropped onto the floor at [param at] from 2 m, with a fuse far longer than the test.

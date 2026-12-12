@@ -72,17 +72,23 @@ func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if presentation != null:
 		presentation.on_explosion(at, camera_position(), spawn.id)
 
-## Where [param id]'s gun muzzle is: the first-person rig's for you (the gun you see), the held gun's for everyone else.
+## Where [param id]'s gun muzzle is: the first-person rig's for you in first person (the gun you see), the held gun's for
+## everyone else and for you in third person ([method muzzle_from_rig]).
 func _muzzle_of_entity(id: int) -> Variant:
 	var who: FcPlayer = player if player != null and player.player_id == id else (game.player_for(id) if game != null else null)
 	if who == null:
 		return null
-	if who == player and who.weapons != null:
+	if muzzle_from_rig(who == player, who.third_person) and who.weapons != null:
 		return who.weapons.muzzle_transform().origin
 	var held: Variant = who.get(&"held")
 	if held is Object and (held as Object).has_method(&"muzzle_transform"):
 		return ((held as Object).call(&"muzzle_transform") as Transform3D).origin
 	return null
+
+## Whether a launch starts at the first-person rig's muzzle: yours ([param mine]) in first person only. In third person the
+## rig's view model is hidden at the eye and the gun the camera sees is the held one.
+static func muzzle_from_rig(mine: bool, third_person: bool) -> bool:
+	return mine and not third_person
 
 ## Points the drawing and the explosions at whichever projectile layer the game has now. Every frame
 ## and cheap, because a map change builds a new layer on the authority and a layer connected once at
