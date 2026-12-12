@@ -220,6 +220,7 @@ func _apply_bench_flags() -> void:
 	_quiet = _arg("--sim_quiet", "0") == "1"
 	var pace := _arg("--sim_pace", "auto")
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
+	_pacer.apply_process_qos(int(_arg("--sim_process_qos", "1")))
 	if _arg("--sim_native_timer", "1") != "0":
 		_pacer.use_native_timer()
 	_pacer.enabled = paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
