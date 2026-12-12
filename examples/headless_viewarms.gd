@@ -142,6 +142,7 @@ func _weapon(me: Node, id: StringName) -> void:
 			"hip":
 				await _sample(worst, 0.4)
 				hip_x = _holder_x()
+				_check_arms_layer(me, id)
 				if id in SIDEARMS:
 					_check_support_height(id)
 				if id in FRONT_GRIP_SIDEARMS:
@@ -187,6 +188,20 @@ func _weapon(me: Node, id: StringName) -> void:
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
+
+
+## Near a wall AwViewOverlay draws only the view model's layer over the world: arms on any other layer stay behind
+## the wall while the gun is drawn over it (the hands vanished for seconds in the atrium real-match frames).
+func _check_arms_layer(me: Node, id: StringName) -> void:
+	var model: AwViewModel = me.weapons.view_model()
+	var arms: Node = (_client.get("view_arms") as Node3D).get(&"arms")
+	var mask := 1 << (model.view_layer - 1)
+	var off: Array[String] = []
+	var meshes := arms.find_children("*", "VisualInstance3D", true, false)
+	for vi: Node in meshes:
+		if (vi as VisualInstance3D).layers & mask == 0:
+			off.append("%s (layers %d)" % [vi.name, (vi as VisualInstance3D).layers])
+	_check(not meshes.is_empty() and off.is_empty(), "%s hip: the arms' %d meshes are on the view model's layer %d, which the wall overlay draws" % [id, meshes.size(), model.view_layer], "off it: %s" % [off])
 
 
 ## `-- --only a,b` plays only those weapon ids (a quick rerun of one family).
