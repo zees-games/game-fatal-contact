@@ -36,6 +36,8 @@ static var ask_mode := ""
 static var ask_sections := ""
 ## Server cvars (`name=value`) a tool asks the child for, as `--cvar` on the command line is (fc_sim_server refuses an unknown name).
 static var ask_cvars := PackedStringArray()
+## A suite's `--sim_slow_fps` for the server (a server that keeps only that many ticks a second); 0 none.
+static var ask_slow_fps := 0
 ## Seconds a suite holds the joined client before it builds: the window a slow machine's 30 s load is, in which the server already sends.
 static var hold_joined_sec := 0.0
 
@@ -185,6 +187,11 @@ func _forward_flags(args: PackedStringArray) -> PackedStringArray:
 	var load_us := _arg("--sim_load_us")
 	if load_us != "":
 		args.append_array(["--sim_load_us", load_us])
+	var slow_fps := _arg("--sim_slow_fps")
+	if slow_fps == "" and ask_slow_fps > 0:
+		slow_fps = str(ask_slow_fps)
+	if slow_fps != "":
+		args.append_array(["--sim_slow_fps", slow_fps])
 	var sim_sections := _arg("--sim_sections")
 	if sim_sections == "":
 		sim_sections = ask_sections
