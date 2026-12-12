@@ -11,10 +11,19 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 	&"thrown": &"grenade", &"fists": &"fists"}
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
-	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM}
+	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM}
 ## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
 ## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge, 2026-12-11).
 const FOREGRIP_SIDEARM := &"foregrip_sidearm"
+## The revolver's hands: the pistol's, with the firing hand's last three fingers closed a quarter further round its long
+## raked grip and the index hooked onto the trigger ([member revolver_firing]). In the pistol's firing hand the middle and
+## ring tips hung 2.4 to 2.8 cm off the grip in the air and the index ran straight forward under the guard (FC judge, revolver
+## round 4 D1: "fingers not wrapped, no trigger finger"; headless_viewarms measures the tips against the drawn mesh).
+const REVOLVER_SIDEARM := &"revolver_sidearm"
+## Curls laid over the pistol's firing hand for [constant REVOLVER_SIDEARM] (degrees per joint, GSViewHandPoses keys).
+## The middle and ring stop on the handle's far side (headless_viewarms' wrap check): closed further their tips crossed its line.
+static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
+	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0)}
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -287,6 +296,9 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		if (rig.hand_poses as Dictionary).has(&"launcher"):
 			rig.hand_poses[FOREGRIP_SIDEARM] = {&"firing": (pistol[&"firing"] as Dictionary).duplicate(),
 				&"support": ((rig.hand_poses[&"launcher"] as Dictionary)[&"support"] as Dictionary).duplicate()}
+		var firing := (pistol[&"firing"] as Dictionary).duplicate()
+		firing.merge(revolver_firing, true)
+		rig.hand_poses[REVOLVER_SIDEARM] = {&"firing": firing, &"support": support.duplicate()}
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips

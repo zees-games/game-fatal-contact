@@ -42,6 +42,12 @@ const SUPPORT_RISE_M := 0.01
 const WRAP_TIP_M := 0.035
 const WRAP_ALONG := 0.5
 const WRAP_PALM := 0.5
+## The firing hand on the drawn gun ([method _check_mesh_contact]): the most a closed fingertip or the palm may sit off the
+## weapon's own mesh (metres). The wrap check measures against the grip socket, which the rows place; this one against the
+## triangles the eye sees (weapon-prod-gate-1 C). The revolver's gloves wrapped a socket left of its handle (judge rev4).
+const CONTACT_M := 0.02
+## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
+const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
 
 var _client: Node = null
@@ -151,6 +157,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				if id in SIDEARMS:
 					_check_support_height(id)
 					_check_firing_wrap(id)
+					_check_mesh_contact(id)
 				if id in FRONT_GRIP_SIDEARMS:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
@@ -264,6 +271,99 @@ func _check_firing_wrap(id: StringName) -> void:
 	_check(off <= WRAP_TIP_M and left >= 0.0 and along >= WRAP_ALONG and palm_in >= WRAP_PALM,
 		"%s hip: the firing fingers close round the handle (tips %.3f m off its line, at most %.3f; %.3f m to its left)" % [id, off, WRAP_TIP_M, left],
 		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, WRAP_ALONG, palm_in, WRAP_PALM])
+
+
+## A sidearm's firing hand touches the drawn gun: the middle and ring tips and the palm's centre each within CONTACT_M of
+## the weapon's mesh (closest point on its triangles, world), so a socket off the handle cannot pass.
+func _check_mesh_contact(id: StringName) -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var vm: AwViewModel = _client.get("view_model")
+	var hand: GSViewHand = held.hands()[0]
+	var weapon: Node3D = vm.get(&"_weapon")
+	var tris := PackedVector3Array()
+	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var xf := m.global_transform
+		for v in m.mesh.get_faces():
+			tris.append(xf * v)
+	var grip: GSViewGrip = arms.get(&"_grip")
+	var b := weapon.global_transform.basis.orthonormalized()
+	# The arms are drawn [member FcViewArms._depth] times further off about the eye than they stand (same pixels), so each
+	# hand point is pushed out by it to where the eye sees it, and its distance to the mesh brought back to life size.
+	var k: float = arms.get(&"_depth")
+	var cam := (_client.get("player").camera as Camera3D).global_transform
+	var seen := func(p: Vector3) -> Vector3: return cam * ((cam.affine_inverse() * p) * k)
+	var points := {&"socket": grip.grip_world(), &"palm": hand.global_transform * Vector3(0.0, 0.05, 0.0),
+		&"middle": hand.global_transform * hand.tip(&"middle"), &"ring": hand.global_transform * hand.tip(&"ring"),
+		&"index": hand.global_transform * hand.tip(&"index")}
+	var worst := 0.0
+	var line := "depth x%.2f" % k
+	for key: StringName in points:
+		var p: Vector3 = seen.call(points[key])
+		var d := (_closest_on(tris, p) - p) / k
+		line += " %s %.3f (%.3f,%.3f,%.3f)" % [key, d.length(), d.dot(b.x), d.dot(b.y), d.dot(b.z)]
+		# The index is shown, not judged: it hooks the trigger inside the guard, and no art row marks the trigger yet.
+		if key != &"socket" and key != &"index":
+			worst = maxf(worst, d.length())
+	# The tracer and the flash leave from muzzle_transform: it must be on the drawn barrel's front, not beside or under it
+	# (revolver round 4 D2: the first-person tracer started at the screen's bottom edge, below and left of the gun).
+	var muzzle := vm.muzzle_transform().origin
+	var ahead := -cam.basis.z.normalized()
+	var front := -INF
+	for v in tris:
+		front = maxf(front, (v - cam.origin).dot(ahead))
+	var off_mesh := _closest_on(tris, muzzle).distance_to(muzzle)
+	var short := front - (muzzle - cam.origin).dot(ahead)
+	_check(off_mesh <= MUZZLE_M and short <= MUZZLE_M, "%s hip: the muzzle point is on the drawn barrel's front (%.3f m off the mesh, %.3f m behind its front, at most %.2f)" % [id, off_mesh, short, MUZZLE_M])
+	_check(worst <= CONTACT_M, "%s hip: the firing hand touches the gun's mesh (worst %.3f m, at most %.2f)" % [id, worst, CONTACT_M], line)
+
+
+## The nearest point to [param p] on the triangles [param tris] (three vertices each).
+static func _closest_on(tris: PackedVector3Array, p: Vector3) -> Vector3:
+	var best := Vector3.INF
+	var best_d := INF
+	for i in range(0, tris.size() - 2, 3):
+		var q := _closest_on_triangle(p, tris[i], tris[i + 1], tris[i + 2])
+		var d := q.distance_squared_to(p)
+		if d < best_d:
+			best_d = d
+			best = q
+	return best
+
+
+## Ericson's closest point on triangle abc to p.
+static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var ab := b - a
+	var ac := c - a
+	var ap := p - a
+	var d1 := ab.dot(ap)
+	var d2 := ac.dot(ap)
+	if d1 <= 0.0 and d2 <= 0.0:
+		return a
+	var bp := p - b
+	var d3 := ab.dot(bp)
+	var d4 := ac.dot(bp)
+	if d3 >= 0.0 and d4 <= d3:
+		return b
+	var vc := d1 * d4 - d3 * d2
+	if vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0:
+		return a + ab * (d1 / (d1 - d3))
+	var cp := p - c
+	var d5 := ab.dot(cp)
+	var d6 := ac.dot(cp)
+	if d6 >= 0.0 and d5 <= d6:
+		return c
+	var vb := d5 * d2 - d1 * d6
+	if vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0:
+		return a + ac * (d2 / (d2 - d6))
+	var va := d3 * d6 - d5 * d4
+	if va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0:
+		return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)))
+	var denom := 1.0 / (va + vb + vc)
+	return a + ab * (vb * denom) + ac * (vc * denom)
 
 
 ## How far the gun sits right of the eye's centre line, metres.
