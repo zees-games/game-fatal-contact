@@ -83,7 +83,7 @@ static func apply_store_cap() -> void:
 
 ## gs-net 33's pace_hold on the client's clock: the server's pace from a line over 10.5 s, kept across an in-session anchor, so a
 ## client behind a slow server (0.856 in the owner's 2026-12-12 match) stops flicking to 1.0 and snapping every 4-5 s. By name,
-## not a floor: the live shell pins gs-net 26 (requires.pins.json), which has no pace_hold and follows the median of three
+## not a floor: a shell below gs-net 33 (the pin is 33, requires.pins.json) has no pace_hold and follows the median of three
 ## windows. `cl_pace_hold 0` on the command line keeps that old follower on a newer gs-net.
 static func apply_pace_hold(clock: Object) -> void:
 	if clock != null and &"pace_hold" in clock:
