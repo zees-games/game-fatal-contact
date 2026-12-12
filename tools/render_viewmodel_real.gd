@@ -54,6 +54,11 @@ const CYCLE_AT := [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1
 ## --wall: after the measure, a wall is stood square in front of the eye at each of these distances (m) and, turned 35 degrees, at the
 ## middle one (screenshots/viewmodel_real_<id>_wall_<cm>[_angled].png, each with a VMPOSE line): a long gun pushed back by a wall.
 var _wall_shots := false
+## --flash: after the measure, one shot is fired through the rig and frames are taken [constant FLASH_FRAMES] process steps after it
+## (screenshots/viewmodel_real_<id>_flash_<n>.png), each with a `VMFLASH <id>` line: the frame's mean light and its near-white
+## pixels against the frame before the shot (the flash's size, and how far its light washes the gun).
+var _flash_shots := false
+const FLASH_FRAMES := [1, 2, 4]
 const WALL_AT := [1.2, 0.9, 0.7, 0.5, 0.35]
 
 
@@ -81,6 +86,8 @@ func _run() -> void:
 			_cycle_shots = true
 		elif a == "--wall":
 			_wall_shots = true
+		elif a == "--flash":
+			_flash_shots = true
 	for i in 600:
 		await _wait(0.1)
 		var p: Object = client.get("player")
@@ -165,6 +172,8 @@ func _measure(id: String) -> void:
 		await _cycle(id)
 	if _wall_shots:
 		await _walls(id)
+	if _flash_shots:
+		await _flash(id)
 
 
 ## Frames with a wall in front of the eye: square at each [constant WALL_AT] distance, then turned at the middle one.
@@ -199,6 +208,43 @@ func _walls(id: String) -> void:
 		paused = false
 	body.queue_free()
 	await _wait(0.8)
+
+
+## Mean luma and the share of near-white pixels (luma over 0.9) of [param img], every fourth pixel.
+func _light(img: Image) -> Vector2:
+	var sum := 0.0
+	var white := 0
+	var n := 0
+	for y in range(0, img.get_height(), 4):
+		for x in range(0, img.get_width(), 4):
+			var l := img.get_pixel(x, y).get_luminance()
+			sum += l
+			white += 1 if l > 0.9 else 0
+			n += 1
+	return Vector2(sum / maxf(n, 1.0), float(white) / maxf(n, 1.0))
+
+
+## One shot through the rig, frozen [constant FLASH_FRAMES] process steps after it.
+func _flash(id: String) -> void:
+	var me: Object = client.get("player")
+	var rig: Object = me.get("weapons") if me != null else null
+	if rig == null or not rig.has_method(&"_record_use"):
+		print("VMFLASH ", id, " no rig")
+		return
+	paused = true
+	var before := _light(await _frame("screenshots/viewmodel_real_%s_flash_0.png" % id))
+	paused = false
+	for n: int in FLASH_FRAMES:
+		await _wait(1.0)
+		var shot := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
+		shot.used = true
+		rig.call(&"_record_use", shot)
+		for _i in n:
+			await process_frame
+		paused = true
+		var at := _light(await _frame("screenshots/viewmodel_real_%s_flash_%d.png" % [id, n]))
+		paused = false
+		print("VMFLASH %s frame=%d luma=%.3f (before %.3f) white=%.4f (before %.4f)" % [id, n, at.x, before.x, at.y, before.y])
 
 
 ## Frames through the gun's cycle, each frozen after one process step at its time (the cycle advances with the frame's delta).
