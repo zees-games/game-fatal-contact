@@ -49,6 +49,11 @@ const CONTACT_M := 0.02
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
+## The handle trace: slices this thick (m), at most this many below the grip point, each slice's vertices within this far
+## (m, across the gun) of the slice above's centre.
+const HANDLE_STEP := 0.008
+const HANDLE_SLICES := 12
+const HANDLE_R := 0.03
 
 var _client: Node = null
 var _entered := 0
@@ -158,6 +163,7 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_support_height(id)
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
+					_check_handle_loop(id)
 				if id in FRONT_GRIP_SIDEARMS:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
@@ -319,6 +325,131 @@ func _check_mesh_contact(id: StringName) -> void:
 	var short := front - (muzzle - cam.origin).dot(ahead)
 	_check(off_mesh <= MUZZLE_M and short <= MUZZLE_M, "%s hip: the muzzle point is on the drawn barrel's front (%.3f m off the mesh, %.3f m behind its front, at most %.2f)" % [id, off_mesh, short, MUZZLE_M])
 	_check(worst <= CONTACT_M, "%s hip: the firing hand touches the gun's mesh (worst %.3f m, at most %.2f)" % [id, worst, CONTACT_M], line)
+
+
+## A sidearm's drawn handle runs THROUGH the firing hand's middle and ring finger loops, seen from the eye: each finger's
+## loop (palm under its knuckle, knuckle, both joints, tip) at the arms' drawn depth is pierced by the handle's own axis,
+## measured from the gun's mesh (slice centres traced down from the grip point), inside the loop. The wrap and contact checks
+## passed with the loops closed 3.8 cm in front of the revolver's handle: the frame held the grip at the arms' wrist floor,
+## so the arms pushed the wrist, and the whole hand, out along the gun by its setback (revolver round 7).
+func _check_handle_loop(id: StringName) -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var grip: GSViewGrip = arms.get(&"_grip")
+	var vm: AwViewModel = _client.get("view_model")
+	var hand: GSViewHand = held.hands()[0]
+	var k: float = arms.get(&"_depth")
+	var cam := (_client.get("player").camera as Camera3D).global_transform
+	var to_cam := cam.affine_inverse()
+	# The gun is drawn where it stands; the grip point is in the arms' space, k times nearer the eye.
+	var axis := _handle_axis(vm.get(&"_weapon"), cam * ((to_cam * grip.grip_world()) * k), grip.up_world(), grip.forward_world())
+	if not _check(axis.size() == 2, "%s hip: the drawn handle's axis is measured from the mesh" % id):
+		return
+	var skeleton: Skeleton3D = hand.get(&"_skeleton")
+	var joints: Array = hand.get(&"_joints")
+	var line := "handle down (%.2f,%.2f,%.2f) rake %.1f deg" % [axis[1].dot(grip.forward_world().cross(grip.up_world())), axis[1].dot(grip.up_world()),
+		axis[1].dot(grip.forward_world()), rad_to_deg(atan2(-axis[1].dot(grip.forward_world()), -axis[1].dot(grip.up_world())))]
+	var inside := 0
+	for f: int in [2, 3]:
+		var chain: Array = joints[f]
+		var local: Array[Vector3] = []
+		for j in 3:
+			local.append(skeleton.transform * skeleton.get_bone_global_pose(int(chain[j])).origin)
+		local.append(hand.tip(GSViewHand.FINGERS[f]))
+		local.push_front(local[0] - Vector3(0.0, 0.04, 0.0))
+		var loop := PackedVector3Array()
+		for p in local:
+			loop.append(cam * ((to_cam * (hand.global_transform * p)) * k))
+		var hit := _pierce(loop, axis[0], axis[1])
+		line += " %s %s" % [GSViewHand.FINGERS[f], hit]
+		if hit.begins_with("in"):
+			inside += 1
+	_check(inside == 2, "%s hip: the drawn handle's axis passes inside the firing hand's middle and ring loops (%d of 2)" % [id, inside], line)
+
+
+## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice
+## centres of the gun's mesh traced down [param up] (each slice's box centre within HANDLE_R of the last); empty when
+## fewer than three slices cut the mesh.
+static func _handle_axis(weapon: Node3D, at: Vector3, up: Vector3, forward: Vector3) -> Array[Vector3]:
+	var right := forward.cross(up).normalized()
+	var verts := PackedVector3Array()
+	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var xf := m.global_transform
+		for v in m.mesh.get_faces():
+			verts.append(xf * v - at)
+	var centre := Vector2.ZERO  # (right, forward) of the slice above
+	var centres: Array[Vector3] = []
+	for s in HANDLE_SLICES:
+		var h := -float(s) * HANDLE_STEP
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		# The section: where the triangles' edges cross the slice plane (a low-poly handle has no vertex in most slices).
+		for t in range(0, verts.size() - 2, 3):
+			for e in 3:
+				var p := verts[t + e]
+				var q3 := verts[t + (e + 1) % 3]
+				var hp := p.dot(up) - h
+				var hq := q3.dot(up) - h
+				if (hp > 0.0) == (hq > 0.0) or hp == hq:
+					continue
+				var c := p.lerp(q3, hp / (hp - hq))
+				var q := Vector2(c.dot(right), c.dot(forward))
+				if q.distance_to(centre) > HANDLE_R:
+					continue
+				lo = lo.min(q)
+				hi = hi.max(q)
+		if lo.x > hi.x:
+			break
+		centre = (lo + hi) * 0.5
+		centres.append(at + right * centre.x + up * h + forward * centre.y)
+	if centres.size() < 3:
+		return []
+	var mean := Vector3.ZERO
+	for c in centres:
+		mean += c / centres.size()
+	var dir := centres[centres.size() - 1] - centres[0]
+	# The line through the centres (least squares): power iteration from the end-to-end guess.
+	for _i in 8:
+		var next := Vector3.ZERO
+		for c in centres:
+			next += (c - mean) * (c - mean).dot(dir)
+		if next.length() < 1e-9:
+			break
+		dir = next.normalized()
+	if dir.dot(up) > 0.0:
+		dir = -dir
+	return [mean, dir.normalized()]
+
+
+## Where the line through [param a] along [param d] meets the plane of the closed polygon [param loop]: "in" or "out" of
+## it, with the crossing's distance from the loop's centre and the line's angle to the loop's plane.
+static func _pierce(loop: PackedVector3Array, a: Vector3, d: Vector3) -> String:
+	var n := Vector3.ZERO
+	var mid := Vector3.ZERO
+	for i in loop.size():
+		var p := loop[i]
+		var q := loop[(i + 1) % loop.size()]
+		n += Vector3((p.y - q.y) * (p.z + q.z), (p.z - q.z) * (p.x + q.x), (p.x - q.x) * (p.y + q.y))
+		mid += p / loop.size()
+	n = n.normalized()
+	var facing := absf(d.dot(n))
+	if facing < 0.05:
+		return "out(edge-on)"
+	var x := a + d * ((mid - a).dot(n) / d.dot(n))
+	var e1 := (loop[1] - loop[0]).normalized()
+	e1 = (e1 - n * e1.dot(n)).normalized()
+	var e2 := n.cross(e1)
+	var px := Vector2((x - mid).dot(e1), (x - mid).dot(e2))
+	var crossings := 0
+	for i in loop.size():
+		var p := Vector2((loop[i] - mid).dot(e1), (loop[i] - mid).dot(e2))
+		var q := Vector2((loop[(i + 1) % loop.size()] - mid).dot(e1), (loop[(i + 1) % loop.size()] - mid).dot(e2))
+		if (p.y > px.y) != (q.y > px.y) and px.x < p.x + (px.y - p.y) / (q.y - p.y) * (q.x - p.x):
+			crossings += 1
+	return "%s(%.3f m from its centre, %.0f deg to its plane)" % ["in" if crossings % 2 == 1 else "out", px.length(), rad_to_deg(asin(clampf(facing, 0.0, 1.0)))]
 
 
 ## The nearest point to [param p] on the triangles [param tris] (three vertices each).

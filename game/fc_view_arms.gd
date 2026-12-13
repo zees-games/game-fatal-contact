@@ -316,8 +316,12 @@ static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0
 	model.hands_min_distance = (nearest + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
 	# fc-weapons 64: the frame also keeps the hands as deep as the arms keep the wrists, so the arms never slide a hip
 	# grip's hand off it (the revolver's low-right grip met the 0.42 m distance only 0.252 m deep, judge round 11 D1).
+	# The frame places grips and the arms floor wrists, and a real hand's wrist sits its setback nearer the eye than the
+	# grip it closes on: a grip held exactly at the floor had its wrist pushed out by a hand, and the curled fingers closed
+	# 3.8 cm in front of the revolver's handle (headless_viewarms handle loop, revolver round 7).
 	if &"hands_min_depth" in model:
-		model.hands_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0)) / hands_gun_ratio
+		var floor_depth := lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0))
+		model.hands_min_depth = (floor_depth + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
 
 
 ## Real fingers (gs-player-char 27): which grip [param grip] closes into, held in [param pose] on [param art], and the
