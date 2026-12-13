@@ -46,6 +46,13 @@ const WRAP_PALM := 0.5
 ## weapon's own mesh (metres). The wrap check measures against the grip socket, which the rows place; this one against the
 ## triangles the eye sees (weapon-prod-gate-1 C). The revolver's gloves wrapped a socket left of its handle (judge rev4).
 const CONTACT_M := 0.02
+## The sidearm hands on screen at the hip ([method _check_hands_on_screen]), on a 16:9 view (0..1, y down): every
+## knuckle of both hands left of the HUD's right column (the weapon slots and the ammo panel start 1110 px across a
+## 1280 px window) and above the bottom edge. The revolver's hands sat at x 0.78-0.91, y 0.85-0.99, under the slots
+## and cut by the edge, so the judge read them as flat paddles beside a grip it could not see (real_match round 14).
+const SCREEN_ASPECT := 16.0 / 9.0
+const HUD_COLUMN_X := 1110.0 / 1280.0
+const SCREEN_BOTTOM_Y := 0.97
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
@@ -164,6 +171,7 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
 					_check_handle_loop(id)
+					_check_hands_on_screen(id)
 				if id in FRONT_GRIP_SIDEARMS:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
@@ -365,6 +373,35 @@ func _check_handle_loop(id: StringName) -> void:
 		if hit.begins_with("in"):
 			inside += 1
 	_check(inside == 2, "%s hip: the drawn handle's axis passes inside the firing hand's middle and ring loops (%d of 2)" % [id, inside], line)
+
+
+## Both hands' knuckles (every finger's first joint) and wrists, projected through the eye's lens on a 16:9 view, sit
+## left of the HUD's right column and above the bottom edge ([constant HUD_COLUMN_X], [constant SCREEN_BOTTOM_Y]).
+func _check_hands_on_screen(id: StringName) -> void:
+	var held: GSPlayerViewArms = (_client.get("view_arms") as Node3D).get(&"arms")
+	var camera: Camera3D = _client.get("player").camera
+	var to_cam := camera.global_transform.affine_inverse()
+	var half := tan(deg_to_rad(camera.fov) * 0.5)
+	var most := Vector2(-INF, -INF)
+	var line := ""
+	for hand: GSViewHand in held.hands():
+		var skeleton: Skeleton3D = hand.get(&"_skeleton")
+		var points: Array[Vector3] = [hand.global_position]
+		for chain: Array in hand.get(&"_joints"):
+			points.append(skeleton.global_transform * skeleton.get_bone_global_pose(int(chain[0])).origin)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for p in points:
+			var c := to_cam * p
+			if c.z > -0.001:
+				hi = Vector2(INF, INF)
+				continue
+			var s := Vector2(0.5 + 0.5 * (c.x / -c.z) / (half * SCREEN_ASPECT), 0.5 - 0.5 * (c.y / -c.z) / half)
+			lo = lo.min(s)
+			hi = hi.max(s)
+		most = most.max(hi)
+		line += " %s x %.2f-%.2f y %.2f-%.2f" % [hand.name, lo.x, hi.x, lo.y, hi.y]
+	_check(most.x <= HUD_COLUMN_X and most.y <= SCREEN_BOTTOM_Y, "%s hip: both hands are on screen left of the HUD column (x %.2f <= %.2f, y %.2f <= %.2f)" % [id, most.x, HUD_COLUMN_X, most.y, SCREEN_BOTTOM_Y], line)
 
 
 ## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice
