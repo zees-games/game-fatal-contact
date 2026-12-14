@@ -19,6 +19,15 @@ func _section(title: String) -> void:
 func _done() -> void:
 	_completed += 1
 
+## After the win (map vote) nobody fights on: bots killed the player there (2026-12-14).
+func _check_end_states_frozen(game: FcGame, a: FcPlayer, cmds: Dictionary) -> void:
+	for end_state in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END]:
+		game.match_node.state = end_state
+		game.tick(cmds)
+		_check(game.round_frozen() and a.health.invulnerable and a.arsenal.disabled
+			and GSFpsAdminModifiers.is_frozen(a.controller),
+			"nobody fights or moves in state %d (vote/intermission)" % end_state)
+
 # --- Modes -----------------------------------------------------------------
 
 ## The catalogue, and the one disagreement a mode can have with itself.
