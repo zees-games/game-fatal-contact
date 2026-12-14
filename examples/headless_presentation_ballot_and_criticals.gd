@@ -292,6 +292,16 @@ func _check_hurt_edge(hud: FcHud, player: FcPlayer) -> void:
 	player.health.health = player.health.max_health
 	hud.present_body()
 	_check(hud.hurt_overlay.modulate.a == 0.0, "and healthy, it does not")
+	# The hit pulse at gs-fx's peak (0.28): a soft edge, not a red wash, and gone the frame the pulse is (fc-video-1214).
+	var pulse := _HurtPulse.new()
+	hud.flash_source = pulse
+	pulse.flash_colour.a = 0.28
+	hud.present_body()
+	_check(hud.hurt_overlay.modulate.a > 0.15 and hud.hurt_overlay.modulate.a <= 0.23, "a hit pulse at its peak is a soft edge (%.2f)" % hud.hurt_overlay.modulate.a)
+	pulse.flash_colour.a = 0.0
+	hud.present_body()
+	_check(hud.hurt_overlay.modulate.a == 0.0, "and the edge does not outlast the pulse (%.2f)" % hud.hurt_overlay.modulate.a)
+	hud.flash_source = null
 	player.health.health = 0.0
 	player.health.alive = false
 	hud.present_body()
@@ -503,3 +513,9 @@ func _check_tag_colours(Rules) -> void:
 	Rules.team_count = saved_count
 	Rules.team_colours = saved_cols
 	_check(Rules.tag_scale < 1.0 and Rules.tag_height < 2.25, "the tag is smaller and lower than before")
+
+
+## A stand-in for gs-fx's flash: the hud only reads [member flash_colour].
+class _HurtPulse:
+	extends RefCounted
+	var flash_colour := Color(1.0, 0.0, 0.0, 0.0)

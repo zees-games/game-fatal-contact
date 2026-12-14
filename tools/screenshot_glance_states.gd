@@ -1,8 +1,9 @@
 extends RefCounted
-## The glance flags that stage a player state to look at: --dead, --killcam and --dropped.
+## The glance flags that stage a player state to look at: --dead, --slain, --killcam and --dropped.
 
 const FcGame := preload("../game/fc_game.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcModTools := preload("../game/fc_mod_tools.gd")
 
 
 ## Stages the flags given; true when the staging took over the shots (so the caller stops).
@@ -15,12 +16,22 @@ static func stage(host: Object, game: FcGame, late: Array) -> bool:
 	if args.has("--killcam"):
 		host._local.make_dead()
 		late.append([20, func() -> void: host._play_killview(game, 113)])
+	if args.has("--slain"):
+		# The real death: a slay through the combat manager, so the death event, the spectate camera and the death effects run.
+		late.append([4, func() -> void: _slay_local(host, game)])
 	if args.has("--hitdir"):
 		late.append([8, func() -> void: _hit_directions(host)])
 	if args.has("--dropped"):
 		_dropped(host)
 		return true
 	return false
+
+
+## `--slain`: kills the local player as the server would (health, death event, death camera), unlike `--dead`, which only flips flags.
+static func _slay_local(host: Object, game: FcGame) -> void:
+	var result := FcModTools.slay(game, StringName(str(host._local.player_id)))
+	if not result.ok:
+		push_error("--slain: %s" % result.error.message)
 
 
 ## `--hitdir`: three hits at once from behind, from the left and from ahead on the right, to look at the damage direction chevrons.
@@ -84,6 +95,8 @@ static func shot_name(host: Object, game: FcGame, args: PackedStringArray, strea
 		parts.append("streak")
 	if OS.get_cmdline_user_args().has("--killcam"):
 		parts.append("killcam")
+	if OS.get_cmdline_user_args().has("--slain"):
+		parts.append("slain")
 	if host._glance_theme != "":
 		parts.append(host._glance_theme)
 	return "_".join(parts)

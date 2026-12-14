@@ -113,8 +113,8 @@ const HURT_FROM := 0.35
 ## The hit pulse: gs-fx's `hurt_flash` (strength in [member flash_source]'s `flash_colour`), drawn at
 ## the edge. Read through gs-fx so "no flashes" and the three-a-second limit hold; the gain maps its peak (0.28) to about the max.
 var flash_source: Object = null
-const HURT_PULSE_GAIN := 2.2
-const HURT_PULSE_MAX := 0.4
+const HURT_PULSE_GAIN := 0.8
+const HURT_PULSE_MAX := 0.22  # 0.4 filled the view red on every hit (video 2026-12-14)
 
 
 ## The edge, per pixel. Distance is measured in the screen's own shape (an ellipse touching the edges), so the clear middle is the same share of a 4:3 and a 21:9 frame; `smoothstep` then a square gives a soft start and a deep rim.
