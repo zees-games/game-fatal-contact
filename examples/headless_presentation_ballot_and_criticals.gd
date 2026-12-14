@@ -460,6 +460,12 @@ func _test_stock_avatars_differ() -> void:
 		"%d of 15 neighbours" % shared_with_previous)
 	_check(bodies.size() >= 8, "and at least 8 different bodies", "%d distinct" % bodies.size())
 
+	var crested := 0
+	for id in range(0, 200):
+		if FcAvatars.stock_avatar(StringName(FcGame.storage_key(id))).part_in(FcAvatars.SLOT_CREST) != &"":
+			crested += 1
+	_check(crested == 0, "no stock player wears the crest block on the head", "%d of 200 did" % crested)
+
 	var again := FcAvatars.stock_avatar(StringName(FcGame.storage_key(117)))
 	_check(
 		again.equals(FcAvatars.stock_avatar(StringName(FcGame.storage_key(117)))),

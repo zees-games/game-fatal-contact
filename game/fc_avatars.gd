@@ -190,8 +190,8 @@ static func stock_avatar(player_key: StringName) -> GSAvatar:
 	var head := HEADS[_pick(seed_value, 2, HEADS.size())]
 	avatar.set_part(SLOT_HEAD, STOCK_INSTEAD_HEAD if head == STOCK_SKIPS_HEAD else head)
 
-	if _pick(seed_value, 3, 3) == 0:
-		avatar.set_part(SLOT_CREST, CRESTS[_pick(seed_value, 4, CRESTS.size())])
+	# No stock crest: the fin was a tall solid block on a third of the crowd, read as a placeholder hat in every
+	# video review (2026-12-14); a crest is only worn when a player picks one.
 
 	var body_colour := PALETTE[_pick(seed_value, 5, PALETTE.size())]
 
