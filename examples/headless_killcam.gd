@@ -8,7 +8,7 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 84
+const EXPECTED_CHECKS := 85
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -537,6 +537,7 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 	_check_killer_team_arms(view, cam, aux, killer)
 	view.killer_look_fn = was
 	_check_killer_arms_warm(view)
+	_check_prepare_staged(view)
 
 
 ## Owner footage (fc-footage-2026-12-05, theme D): a team killer's arms in the kill view were not the arms they had
@@ -609,6 +610,27 @@ func _check_killer_arms_warm(view: KillPovView) -> void:
 	_check(keys.has(KillPovView.look_for(game, 31)[0]) and keys.has(KillPovView.look_for(game, 32)[0]), "warming builds an arm rig for each player's look", str(keys))
 	var before := keys.duplicate()
 	_check(view.warm_killers() and view.parked_arms() == before, "and builds nothing once every look is parked", str(view.parked_arms()))
+	view.rules = was_rules
+
+
+## Owner win-native profiles 2026-12-14: every kill view hitched 230-310 ms building the killer's rig whole in one frame. prepare_killer_arms
+## (called 0.25 s after the death) must only begin a staged build, finished a stage a frame by _process.
+func _check_prepare_staged(view: KillPovView) -> void:
+	var was_rules: Object = view.rules
+	var game := _WarmGame.new()
+	var person := _WarmPerson.new()
+	person.player_id = 51
+	game.people.append(person)
+	view.rules = game
+	view._exit_tree()
+	view.prepare_killer_arms(51)
+	var key: String = KillPovView.look_for(game, 51)[0]
+	var began: bool = view.arms_building() and not view.parked_arms().has(key)
+	var frames := 0
+	while view.arms_building() and frames < 200:
+		view._process(0.016)
+		frames += 1
+	_check(began and frames >= 2 and view.parked_arms().has(key), "prepare_killer_arms builds the killer's rig in stages, not whole in the death frame", "began=%s frames=%d keys=%s" % [began, frames, view.parked_arms()])
 	view.rules = was_rules
 
 

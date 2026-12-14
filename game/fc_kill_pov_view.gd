@@ -325,7 +325,21 @@ func prepare_killer_arms(killer_id: int) -> void:
 	for entry: Array in _parked_arms:
 		if entry[0] == who[0]:
 			return
-	_park_arms(String(who[0]), _new_arms(who[1], _worn(String(who[0]))))
+	if _building_arms != null:
+		return
+	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles 2026-12-14).
+	_begin_arms(String(who[0]), who[1])
+	set_process(_building_arms != null)
+
+
+## Steps the killer's arm rig the beat after a kill began, a stage a frame, until it is parked.
+func _process(_delta: float) -> void:
+	if _building_arms == null:
+		set_process(false)
+		return
+	_step_arms()
+	if _building_arms == null:
+		set_process(false)
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view
@@ -557,6 +571,12 @@ func _mount_arms(cam: Camera3D) -> void:
 		return
 	var who := _killer_look()
 	var key := String(who[0])
+	# The staged build of this killer is still going: finish its remaining stages here (a few ms) rather than build a second rig.
+	if _building_arms != null and _building_key == key:
+		var guard := 0
+		while _building_arms != null and guard < 64:
+			_step_arms()
+			guard += 1
 	var pick := _arms_pick(key)
 	if pick >= 0:
 		arms = _parked_arms[pick][1]
