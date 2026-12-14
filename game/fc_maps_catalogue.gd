@@ -290,13 +290,15 @@ static func _build_workshop_imported(def: GSMapDef, doc_id: String) -> GSResult:
 
 ## The rows of the solo map menu (M), in the ballot's ids so a server's list reads the same:
 ## every map that can host [param mode] (`map:<id>`), then every mode [param here] can host
-## (`mode:<id>`) from [param modes] (passed in: `fc_modes.gd` preloads this file). A pack's map is named with its pack, "Name [Pack]".
+## (`mode:<id>`) from [param modes] (passed in: `fc_modes.gd` preloads this file). [param show_suggested] false leaves out the CDN's maps ([GSMapSuggested]), keeping the workshop's and the player's own. A pack's map is named with its pack, "Name [Pack]".
 static func menu_rows(
-	catalogue: GSMapCatalogue, here: StringName, mode: FcMode, modes: Array
+	catalogue: GSMapCatalogue, here: StringName, mode: FcMode, modes: Array, show_suggested: bool = true
 ) -> Array:
 	var out: Array = []
 	var surf: Array = []
 	for def in catalogue.available():
+		if not GSMapSuggested.is_listed(def, show_suggested):
+			continue
 		if mode != null and not supports_mode(def, mode):
 			continue
 		if is_workshop(def) and not build_workshop(def).ok:

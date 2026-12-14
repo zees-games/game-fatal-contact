@@ -149,6 +149,7 @@ static func schema() -> GSSettingsSchema:
 		"Blood when a player dies, and on the wall behind a body you hit. Bullet holes stay on either way."
 	))
 
+	GSMenuStock.declare_suggested_maps(s)
 	_add_chat_and_comfort(s)
 
 	# One binding setting per key in the table. The two chat keys are declared above with

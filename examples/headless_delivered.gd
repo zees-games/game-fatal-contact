@@ -46,7 +46,7 @@ var PACK_ROOT := "user://fc_pack_maps_check_%d" % OS.get_process_id()
 var GROUPS_ROOT := "user://fc_map_groups_check_%d" % OS.get_process_id()
 const SECTIONS := 9
 ## Without a frame; two more with `--shot`.
-const CHECKS := 40
+const CHECKS := 43
 ## The groups section's mount checks, skipped (and not expected) on a gs-cloud before API 22.
 const GROUP_MOUNT_CHECKS := 5
 
@@ -491,6 +491,13 @@ func _test_surf_keys() -> void:
 		has10x = has10x or key.begins_with("gamemann/fc-surf-dm-maps-surf_10x_final@")
 	_check(has10x, "standalone_keys() lists a surf pack")
 	_check(listed.size() >= surf, "standalone_keys() lists at least all of them (%d)" % listed.size())
+	_check(GSMapSuggested.is_suggested(def), "a CDN map is a suggestion")
+	var pick := GSMapCatalogue.new()
+	var _added := pick.add(def)
+	var on_rows := FcMaps.menu_rows(pick, &"", null, [], true)
+	var off_rows := FcMaps.menu_rows(pick, &"", null, [], false)
+	_check(on_rows.any(func(r: Dictionary) -> bool: return str(r["id"]) == "map:surf_10x_final"), "the solo picker lists it with Show suggested maps on")
+	_check(not off_rows.any(func(r: Dictionary) -> bool: return str(r["id"]) == "map:surf_10x_final"), "and leaves it out with the setting off")
 	_done()
 
 

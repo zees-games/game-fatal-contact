@@ -172,6 +172,8 @@ static func delivered_def(key: String) -> GSMapDef:
 		"teams": true,
 		"movement": "surf",
 	}
+	# The CDN's maps are the game's suggestions: the "Show suggested maps" setting hides them from the pickers.
+	var _marked := GSMapSuggested.mark(def)
 	return def
 
 

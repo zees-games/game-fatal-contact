@@ -127,6 +127,8 @@ static func _add_video_audio_controls(menu: GSMenu) -> void:
 static func add_pages(menu: GSMenu, browser: FcBrowser = null) -> void:
 	# Interface: the look of the screen. The theme and the counter move here from General.
 	var general := menu.page(&"general")
+	if menu.settings != null and menu.settings.schema.has(GSMenuStock.SUGGESTED_MAPS_KEY):
+		GSMenuStock.add_suggested_maps_row(general)
 	var interface := GSMenuPage.make(&"interface", "Interface", "The crosshair, the HUD and the colours of the menus.")
 	var look := interface.section("Look")
 	if general != null:
