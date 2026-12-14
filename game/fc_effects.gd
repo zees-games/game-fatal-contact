@@ -199,6 +199,12 @@ func adjust_damage(damage: GSDamage) -> void:
 		})
 		return
 
+	# [b]Warmup is the time everybody gets to arrive.[/b] A player who loads slowly, or on a slower link, is
+	# standing in the arena while the rest of the room is shooting: nothing hurts anybody until the countdown starts.
+	if game.match_node != null and game.match_node.state == GSMatch.State.WARMUP:
+		damage.refuse("warmup")
+		return
+
 	if manager.is_invulnerable(damage.victim):
 		damage.refuse("invulnerable")
 		GSLog.debug(CHANNEL, "a hit was refused", {

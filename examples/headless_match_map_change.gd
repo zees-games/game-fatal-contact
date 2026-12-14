@@ -164,7 +164,6 @@ func _test_map_change() -> void:
 			_game.current_tick(),
 			0
 		)
-
 		# [b]And out of gs-spawn's ledger, which `victim.spawn(..., 0)` does not clear.[/b] The
 		# zero above is `GSHealth`'s window; the map change respawned everybody through
 		# `_on_respawn_due` and that is what grants the session-scoped protection the resolver now.
@@ -181,6 +180,7 @@ func _test_map_change() -> void:
 				FcEffects.PROTECTED, victim.player_id
 			)
 
+		_check_warmup_refuses(shooter, victim)
 		var before := _game.progress.session_values(shooter.player_id).get_value(
 			FcStats.DAMAGE_DEALT, 0.0
 		)
@@ -484,3 +484,13 @@ func _test_gungame_teams() -> void:
 	remove_child(solo)
 	solo.queue_free()
 	await get_tree().process_frame
+
+
+## Warmup refuses every hit (the arrival window); the rest of the caller plays in a live round.
+func _check_warmup_refuses(shooter: FcPlayer, victim: FcPlayer) -> void:
+	if _game.match_node.state != GSMatch.State.WARMUP:
+		return
+	var early := GSDamage.make(shooter.player_id, victim.player_id, 10.0, _game.combat.damage_type(FcContent.DAMAGE_BULLET))
+	early.tick = _game.current_tick()
+	_check(_game.combat.apply_damage(early).health_lost <= 0.0, "nobody is hurt during warmup")
+	_game.match_node.state = GSMatch.State.LIVE
