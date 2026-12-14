@@ -180,6 +180,7 @@ func add_player(
 	)
 	# Before it enters the tree, so the controller that readies (and logs) is the map's.
 	FcPlayer.configure_body(config.avatar_height_units, config.avatar_crouch_units, config.avatar_radius_units, config.avatar_unit_metres)
+	FcPlayerTunables.avatar_girth = clampf(config.avatar_girth, 0.5, 2.0)
 	player.apply_map_movement(map_movement())
 	player.apply_vitals(config.player_health, config.player_armour, config.player_regen, config.fall_out_depth)
 	player.volume_pre = _volume_pre

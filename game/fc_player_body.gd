@@ -13,6 +13,8 @@ const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it st
 const RUN_CLIP_MAX_SPEED := 8.0
 ## The gs-player-char level with per-game carry styles (GSHumanoidCarryPose.class_styles) and the run clip cap.
 const CARRY_STYLES_LEVEL := 68
+## gs_player_char level that draws the figure at a girth.
+const GIRTH_LEVEL := 92
 ## Client-only gs-player-char scripts, named by path so a server does not compile their closure. OWN_VIEW_* are GSHumanoidOwnView's.
 const FIGURE_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_figure.gd"
 const BODY_BREAK_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_body_break.gd"
@@ -351,6 +353,8 @@ func _wear(avatar: GSAvatar) -> bool:
 	var height := controller.tunables.stand_height if controller != null and controller.tunables != null else FcPlayerTunables.stand_height_m()
 	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
 	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
+	if GSAddonApi.build_level("gs_player_char") >= GIRTH_LEVEL:
+		figure.set(&"girth", FcPlayerTunables.avatar_girth)
 	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id), height)
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:

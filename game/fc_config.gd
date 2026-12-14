@@ -85,6 +85,9 @@ func validate() -> GSResult:
 ## Metres in a map unit. 0.01905 is the scale imported maps are drawn at, so a 72 unit player is 1.37 m beside a 2.13 m door; 0.0254 makes the player 1.83 m but 96 map units tall.
 @export_range(0.005, 0.1, 0.00005) var avatar_unit_metres: float = 0.01905
 
+## How much wider and deeper than its natural proportions the drawn figure is, so its trunk fills the hull (1.2: the 72 unit body is 1.37 m, and the stock 1.8 m proportions drawn that small left the trunk about half the hull). 1 draws the body as modelled. Needs gs_player_char level 92; older addons ignore it.
+@export_range(0.5, 2.0, 0.01) var avatar_girth: float = 1.2
+
 ## Team avatars: the body each side wears in a team mode, in team order (comma list; an empty entry leaves that side its own looks). Each is <id>.glb (web builds: <id>.webp.glb first) in team_body_dirs; a missing one falls back to the player's own look. The server's fc_team_avatars turns them on or off.
 @export var team_bodies: String = "fc_swat,fc_military"
 

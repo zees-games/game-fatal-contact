@@ -12,6 +12,8 @@ static var avatar_height_units: float = 72.0
 static var avatar_crouch_units: float = 54.0
 static var avatar_radius_units: float = 16.0
 static var avatar_unit_metres: float = 0.01905
+## Width and depth of the drawn figure relative to its natural build (`avatar_girth`); the hull is unchanged.
+static var avatar_girth: float = 1.0
 ## The height Fatal Contact's hit zones, view and fallbacks were drawn for, metres.
 const LEGACY_HEIGHT := 1.8
 
