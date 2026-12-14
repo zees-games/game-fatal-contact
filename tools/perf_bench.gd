@@ -59,7 +59,6 @@ func _configure() -> void:
 	preload("../game/fc_weapon_roles.gd").ensure()
 	var _scratch := FcPresentation.use_scratch_settings("perf_bench")
 
-
 ## `--world-shadow`, `--world-shadow-cell`, `--central-tick`, `--figure-central-tick`: FcRenderCvars' values, pushed before the map is drawn.
 func _render_cvar_flags() -> void:
 	var rc := preload("../game/fc_render_cvars.gd")
@@ -70,7 +69,6 @@ func _render_cvar_flags() -> void:
 	rc.apply()
 	say("world shadow %s cell %.0f, held central tick %s, figure central tick %s" % [rc.world_shadow, rc.world_shadow_cell,
 		rc.held_central_tick, rc.figure_central_tick])
-
 
 ## `--ctl-native 0|1`: what the ctl_native cvar sets, before the players exist (by name: direct_getters is gs-player-controller 44).
 func _ctl_native_flag() -> void:
@@ -161,7 +159,6 @@ func _ready() -> void:
 	preload("../game/fc_player.gd").present_ablate = int(args.get("present-ablate", 0))
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
 
-
 ## Server tick lane switches: `--brain-native`, `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native`, `--wall-bound`, `--gate-split`,
 ## `--gather` (each 0|1).
 func _sim_lane_flags() -> void:
@@ -184,7 +181,6 @@ func _sim_lane_flags() -> void:
 	if args.has("gather"):
 		preload("../game/fc_bot_contacts.gd").gather = int(args["gather"]) != 0
 	say("bot contact gather: %s" % ("on" if preload("../game/fc_bot_contacts.gd").gather else "off"))
-
 
 ## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`.
 func _present_flags() -> void:
@@ -516,10 +512,7 @@ func _record_begin() -> void:
 		_census.top = int(args.get("census-top", 12))
 		_census.say = say
 		add_child(_census)
-	if float(args.get("obj-soak", 0)) > 0.0:
-		_obj_soak = GSProfilerObjectSoak.new()
-		_obj_soak.interval_sec = float(args["obj-soak"])
-		add_child(_obj_soak)
+	_obj_soak = GSProfilerObjectSoak.attach(self, float(args.get("obj-soak", 0)))
 	GSFpsPhysicsBody.profile = _queries
 	GSFpsPhysicsBody.prof.fill(0)
 	# --ctl-us 1: the controller's phases alone, on whichever motor path runs (--motor-us forces the script one).
@@ -553,10 +546,7 @@ func _record_begin() -> void:
 func _record_end() -> void:
 	if int(args.get("tex-census", 0)) > 0: GSProfilerTextureCensus.report(int(args["tex-census"]), get_tree().root, say)
 	_sched = _sched_report(_sched0, _sched_snapshot())
-	if _obj_soak != null:
-		_obj_soak.finish()
-		_obj_soak.queue_free()
-		_obj_soak = null
+	if _obj_soak != null: _obj_soak.finish()
 	if _census != null:
 		_census.queue_free()
 		_census = null
