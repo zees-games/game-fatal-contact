@@ -411,6 +411,14 @@ func _test_freeze_countdown() -> void:
 	_check(not a.health.invulnerable and not GSFpsAdminModifiers.is_frozen(a.controller),
 		"and are released exactly: no god mode, no freeze left")
 
+	# After the win (map vote) nobody fights on: bots killed the player there (2026-12-14).
+	for end_state in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END]:
+		game.match_node.state = end_state
+		game.tick(cmds)
+		_check(game.round_frozen() and a.health.invulnerable and a.arsenal.disabled
+			and GSFpsAdminModifiers.is_frozen(a.controller),
+			"nobody fights or moves in state %d (vote/intermission)" % end_state)
+
 	game.freeze_sec = 0.0
 	game.apply_match_limits()
 	_check(game.match_node.rules.countdown_sec == 0.0, "mp_freezetime 0 leaves no countdown")

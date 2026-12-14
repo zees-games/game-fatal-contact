@@ -60,11 +60,17 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	return pair if pair.size() == 2 else [move, fire]
 
 
-## Whether the round is waiting to go live with everyone held still. The client reads the
-## state MATCH told it; a countdown only exists when its length is above zero.
+## Whether combat is held: the round is waiting to go live with everyone held still (a countdown only exists when its
+## length is above zero), or it is over. After a win the scoreboard, the final killcam and the map vote run on the
+## clock, and bots that kept fighting killed the player under the vote panel (fc-video-1214-gameplay): the match-end
+## and intermission states always hold every living body still, unarmed and unhurtable. The client reads the state MATCH told it.
 func round_frozen() -> bool:
-	return match_node != null and match_node.state == GSMatch.State.COUNTDOWN \
-			and match_node.rules != null and match_node.rules.freeze_during_countdown
+	if match_node == null:
+		return false
+	var state := match_node.state
+	if state == GSMatch.State.MATCH_END or state == GSMatch.State.INTERMISSION:
+		return true
+	return state == GSMatch.State.COUNTDOWN and match_node.rules != null and match_node.rules.freeze_during_countdown
 
 func _freeze_for_round(id: int, player: FcPlayer) -> void:
 	if _round_frozen_ids.has(id) or GSFpsAdminModifiers.is_frozen(player.controller):
