@@ -230,7 +230,7 @@ func _build_loadouts(with_command := true) -> GSResult:
 	loadouts.entitlement_source = func(_key: String) -> GSLoadoutEntitlements:
 		var owned: Array = [FcContent.PAID_WEAPON]
 		if utility_grenades:
-			owned.append_array(FcGrenades.utility_ids(FcContent.weapons()))
+			owned.append_array(FcContent.utility_ids())
 		return GSLoadoutEntitlements.of(owned)
 	# Adds what the site store says the player owns (no-op without a backbone client).
 	GSGameStoreEntitlements.attach(loadouts)

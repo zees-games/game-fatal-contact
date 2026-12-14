@@ -190,12 +190,19 @@ func reset_window() -> void:
 
 ## The likely cause of a window that fell behind: a tick dearer than its budget, a descheduled thread (CPU contention), overshooting sleeps
 ## (a coarse timer), or none seen. [param over] of [param n] ticks, or [param frames_over] of [param frames] frames, cost more than the
-## budget; the times are usec against [param period].
-static func cause(over: int, n: int, frames_over: int, frames: int, stall_max: int, over_max: int, period: int) -> String:
+## budget; the times are usec against [param period]. [param gap_max] is the longest frame gap of the window and [param tick_max] its
+## dearest tick: one hitch longer than [param step_cap] periods loses ticks the engine never catches up (the owner's respawn snaps,
+## fc-owner-lag-1), and is too rare for the 5% shares above, so it is named on its own.
+static func cause(over: int, n: int, frames_over: int, frames: int, stall_max: int, over_max: int, period: int,
+		gap_max: int = 0, tick_max: int = 0, step_cap: int = 16) -> String:
 	if n > 0 and over * 20 >= n:
 		return "ticks too dear (%d of %d over the budget): fewer bots or a lower solo_tick_tiers" % [over, n]
 	if frames > 0 and frames_over * 20 >= frames:
 		return "frames too dear (%d of %d took over a period outside the wait; a tick plus the rest of the process): fewer bots or a lower solo_tick_tiers" % [frames_over, frames]
+	if gap_max >= period * maxi(step_cap, 1):
+		if tick_max * 2 >= gap_max:
+			return "one tick of %.1f ms (a frame gap of %.1f ms past the step cap): a game event built inside the tick; run --sim_slow_tick to name it" % [tick_max / 1000.0, gap_max / 1000.0]
+		return "one frame gap of %.1f ms past the step cap, the dearest tick %.1f ms: a stall outside the tick (a load, a build or the box); run --sim_slow_tick to name it" % [gap_max / 1000.0, tick_max / 1000.0]
 	if stall_max >= maxi(period / 4, STALL_USEC * 2):
 		return "starved: the sim thread was off a core for up to %.1f ms (the render client or other programs hold the cores)" % (stall_max / 1000.0)
 	if over_max >= maxi(period / 4, STALL_USEC * 2):

@@ -395,12 +395,14 @@ func _report(net: GSNetManager) -> void:
 		var period := 1000000 / maxi(rate, 1)
 		var costs: PackedInt32Array = _module.tick_costs if _module != null else PackedInt32Array()
 		var over := 0
+		var tick_max := 0
 		for c in costs:
+			tick_max = maxi(tick_max, c)
 			if c > period:
 				over += 1
 		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
 			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
-		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period) if _pacer.enabled else "", frames)
+		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period, _frame_gap_max_usec, tick_max, _step_cap) if _pacer.enabled else "", frames)
 		_frames = 0
 		_capped_frames = 0
 		_step_cap = Engine.max_physics_steps_per_frame

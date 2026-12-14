@@ -10,6 +10,10 @@ const PLAYERS := 11
 const BUDGET_MS := 4.0
 ## The very first respawn pays lazy loadout/resource setup once (5-9 ms on PH, 12-20 ms before); budget is one 60 fps frame.
 const FIRST_BUDGET_MS := 16.0
+## A bot's respawn kit (draw, give, arm) after the first: a 66 Hz tick is 15 ms, and the
+## entitlement source rebuilding the weapon table made it ~100 ms a respawn (fc-owner-lag-1).
+const KIT_BUDGET_MS := 5.0
+const KIT_ROUNDS := 8
 
 var _class_checked := false
 
@@ -34,7 +38,7 @@ func _run() -> void:
 		await _one(id)
 		ran += 1
 	var native_checks := _pick_parity()
-	_report_sections(maps.size(), ran, maps.size(), ran * 5 + (1 if ran > 0 else 0) + native_checks)
+	_report_sections(maps.size(), ran, maps.size(), ran * 6 + (1 if ran > 0 else 0) + native_checks)
 
 
 func _one(id: StringName) -> void:
@@ -78,6 +82,7 @@ func _one(id: StringName) -> void:
 		var _tb := t_batch
 	_sight_parity(game, id)
 	_batched_sight_parity(game, id)
+	_bot_kit_cost(game, id)
 	if not _class_checked:
 		_class_checked = true
 		_class_base_parity(game.player_for(1))
@@ -87,6 +92,21 @@ func _one(id: StringName) -> void:
 	_check(first_respawn <= FIRST_BUDGET_MS, "%s: first respawn_player under %.0f ms" % [id, FIRST_BUDGET_MS], "first %.2f ms" % first_respawn)
 	_check(worst_respawn <= BUDGET_MS * 4.0, "%s: respawn_player worst under %.0f ms" % [id, BUDGET_MS * 4.0], "%.2f ms" % worst_respawn)
 	game.queue_free()
+
+
+## A respawning bot's kit, the sp_loadout lap of a sim host's respawn tick: worst of
+## [constant KIT_ROUNDS] after a first that pays the lazy setup.
+func _bot_kit_cost(game: FcGame, id: StringName) -> void:
+	var player: FcPlayer = game.player_for(1)
+	var worst := 0.0
+	var gave := 0
+	var _first := game._give_bot_loadout(player)
+	for r in KIT_ROUNDS:
+		var t0 := Time.get_ticks_usec()
+		gave += 1 if game._give_bot_loadout(player) else 0
+		worst = maxf(worst, (Time.get_ticks_usec() - t0) / 1000.0)
+	print("KIT %s: bot respawn kit worst %.2f ms over %d (%d drawn)" % [id, worst, KIT_ROUNDS, gave])
+	_check(gave == KIT_ROUNDS and worst <= KIT_BUDGET_MS, "%s: a bot's respawn kit under %.0f ms" % [id, KIT_BUDGET_MS], "worst %.2f ms, %d of %d drawn" % [worst, gave, KIT_ROUNDS])
 
 
 ## The spawn sight answer (a flat map's native line_of_sight) against the ray() it replaced: every standing player against every site, the same answer.

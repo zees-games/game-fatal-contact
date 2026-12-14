@@ -181,6 +181,10 @@ func _check_pacer() -> void:
 	_check(FcSimPacer.cause(0, 330, 0, 300, 9000, 0, period).contains("starved"), "a spin loop descheduled for 9 ms is starvation")
 	_check(FcSimPacer.cause(0, 330, 0, 300, 0, 14500, period).contains("timer"), "sleeps overshooting by 14.5 ms are a coarse timer")
 	_check(FcSimPacer.cause(0, 330, 0, 300, 500, 400, period).contains("no stall seen"), "nothing measured says so instead of guessing")
+	# The owner's dm_box windows (fc-owner-lag-1): one 1.15 s gap at the step cap, cheap ticks, read "no stall seen".
+	_check(FcSimPacer.cause(0, 330, 0, 250, 500, 400, period, 1150000, 2500).contains("one frame gap of 1150.0 ms"), "one frame gap past the step cap is named, not 'no stall seen'")
+	_check(FcSimPacer.cause(1, 330, 0, 250, 500, 400, period, 1150000, 1100000).contains("one tick of 1100.0 ms"), "one huge tick behind the gap is named as a tick")
+	_check(FcSimPacer.cause(0, 330, 0, 300, 500, 400, period, period * 4, 2500).contains("no stall seen"), "a gap the step cap catches up is not a lost-tick stall")
 	var line := FcSimServer.behind_line(40.0, 66, 3.0, "timer: x")
 	_check(line.contains("BEHIND") and line.contains("likely cause: timer: x"), "the behind line carries the cause", line)
 	var frames := FcSimServer.frame_line(280, 5.0, 61000, 3, 16, 66, 1.0, 47, "paced by the engine")

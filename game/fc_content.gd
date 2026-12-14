@@ -79,6 +79,8 @@ static func world() -> GSDamageType:
 static var _damage: Dictionary = {}
 static var _item_catalogue: GSItemCatalogue = null
 static var _item_catalogue_generation := -1
+static var _utility_ids: Array[StringName] = []
+static var _utility_generation := -1
 
 
 static func damage_table() -> Dictionary:
@@ -140,6 +142,17 @@ static func weapons() -> Array[GSWeaponDef]:
 		if def.id == melee_id() and not def.mounts.has(KNIFE_MOUNT):
 			def.mounts.append(KNIFE_MOUNT)
 	return out
+
+
+## The utility grenades' ids, built once per role table. The loadout entitlement source asks
+## on every spawn, and rebuilding [method weapons] there cost a respawn tick ~100 ms
+## (fc-owner-lag-1). Read-only: callers copy before changing it.
+static func utility_ids() -> Array[StringName]:
+	Roles.ensure()
+	if _utility_generation != Roles.generation:
+		_utility_ids = Grenades.utility_ids(weapons())
+		_utility_generation = Roles.generation
+	return _utility_ids
 
 
 static func special_slot() -> int:
@@ -394,7 +407,7 @@ static func catalogue() -> GSItemCatalogue:
 	var all_weapons := weapons()
 
 	# Utility grenades are entitled by `sv_grenade_utility`, like the launcher is by the game's source.
-	var utility := Grenades.utility_ids(all_weapons)
+	var utility := utility_ids()
 	for weapon in all_weapons:
 		var item := GSItem.make(weapon.id, GSItem.KIND_WEAPON, weapon.id != PAID_WEAPON and not utility.has(weapon.id))
 		item.display_name = weapon.display_name
