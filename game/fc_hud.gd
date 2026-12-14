@@ -546,8 +546,10 @@ func present_body() -> void:
 	_present_hurt(live)
 	present_throw_meter(get_process_delta_time(), live)
 
-	var state: GSFpsState = player.controller.state if live else null
-	var tunables: GSFpsTunables = player.controller.tunables if live else null
+	# Dead, nothing moves: the ability buttons and the slide prompt of a body that is down would stay over the death view.
+	var breathing := live and player.is_alive()
+	var state: GSFpsState = player.controller.state if breathing else null
+	var tunables: GSFpsTunables = player.controller.tunables if breathing else null
 	present_abilities(state, tunables)
 
 	_present_prompt(state, live)

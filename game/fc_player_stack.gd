@@ -119,7 +119,7 @@ static func _print_gs_sim_status() -> void:
 	if _gs_sim_status_printed:
 		return
 	_gs_sim_status_printed = true
-	print(gs_sim_status())
+	print(preload("fc_game_version.gd").version_line() + "\n" + gs_sim_status())
 
 
 ## [code]gs-sim: native motor=on bots=on snapshot=on[/code], or that the library is not loaded.

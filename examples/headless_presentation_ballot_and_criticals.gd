@@ -231,7 +231,7 @@ func _test_criticals_and_the_body() -> void:
 		"dead, it says who did it and with what")
 	hud.crosshair.call(&"_process", 0.016)
 	_check(hud.crosshair != null and not hud.crosshair.is_shown(), "and the crosshair is gone: nothing in hand to aim")
-
+	_test_dead_body_hud(player, hud)
 	hud.note_kill({"killer_id": 6, "victim_id": 7, "weapon": "rifle"}, 6, "Broken")
 	hud.note_award({"killer_id": 6, "victim_id": 7, "medals": [FcAwards.Medal.REVENGE], "points": 150, "streak": 1}, 6, "Sniper", "Broken")
 	hud.medal_row.advance(0.05)
@@ -519,3 +519,12 @@ func _check_tag_colours(Rules) -> void:
 class _HurtPulse:
 	extends RefCounted
 	var flash_colour := Color(1.0, 0.0, 0.0, 0.0)
+
+
+func _test_dead_body_hud(player: FcPlayer, hud: FcHud) -> void:
+	# The glance's --slain frame kept the ability buttons and "Cancel slide" over a body that was down.
+	player.controller.state.slide_time = 0.2
+	hud.present_body()
+	_check(not hud.abilities.visible and not hud.slide_label.visible,
+		"dead, the ability buttons and the slide prompt are gone too")
+	player.controller.state.slide_time = -1.0

@@ -252,6 +252,10 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 	shown["weapon"] = def.display_name if def != null and def.display_name != "" else weapon.capitalize()
 	# Stamped before the play, so its watch holds the frame the play's own setup lands in.
 	FcLoadTimeline.first_use("killview")
+	# A board left up (the summary one, or a Tab whose release the death swallowed) would sit over the view.
+	if game_menu != null and game_menu.scoreboard != null and game_menu.scoreboard.visible and not Input.is_action_pressed(FcBindings.SCOREBOARD):
+		game_menu.scoreboard.close()
+		_summary_board_open = false
 	var _started := killview.play(clip, shown)
 
 ## Where a roster row's player stands, for gs-game's look-to-gag key (J, K).
