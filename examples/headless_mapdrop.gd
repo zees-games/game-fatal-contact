@@ -1,15 +1,15 @@
 extends GSGameCheckSuite
 
-## Maps handed to Fatal Contact outside the window (FcMapDrop, gs-map's GSMapDropIntake, API 30): dropped on the executable or named by `--map-path=`, through the same intake and the same on-screen answer as a window drop.
+## Maps handed to Fatal Contact outside the window (gs-map's GSMapImport, API 52): dropped on the executable or named by `--map-path=`, through the same intake and the same on-screen answer as a window drop.
 ## A path that holds no converted map is refused out loud with what the game takes. Window drops: headless_local_maps. [codeblock] ./game.sh test headless_mapdrop [/codeblock]
 
 const FcClient := preload("../game/fc_client.gd")
 const FcMaps := preload("../game/fc_maps.gd")
-const FcMapDrop := preload("../game/fc_map_drop.gd")
 
 const FIXTURE_DIR := "res://examples/local_maps"
 const SOURCE := "user://headless_mapdrop"
 const MAP := "zz_headless_mapdrop"
+const NEEDS_LEVEL := 52
 const SECTIONS := 3
 
 
@@ -19,8 +19,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	if GSAddonApi.build_level("gs_map") < FcMapDrop.NEEDS_LEVEL:
-		print("-- skipped: gs-map API %d < %d (no GSMapDropIntake)" % [GSAddonApi.build_level("gs_map"), FcMapDrop.NEEDS_LEVEL])
+	if GSAddonApi.build_level("gs_map") < NEEDS_LEVEL:
+		print("-- skipped: gs-map API %d < %d (no GSMapDropIntake)" % [GSAddonApi.build_level("gs_map"), NEEDS_LEVEL])
 		_report_sections(0, 0, 0)
 		return
 	var entered := 0
@@ -44,7 +44,7 @@ func _test_args() -> void:
 	var folder := ProjectSettings.globalize_path(SOURCE.path_join("args"))
 	DirAccess.make_dir_recursive_absolute(folder)
 	var client := FcClient.new()
-	var intake := client.drop_intake()
+	var intake := client.install_drop_intake()
 	if not _check(intake != null, "the client makes the shared intake"):
 		client.free()
 		return
@@ -76,12 +76,12 @@ func _test_intake() -> void:
 	var client := FcClient.new()
 	client._menu_catalogue = FcMaps.catalogue()
 	client.source_game_path = SOURCE.path_join("no_such_install")
-	var intake := client.drop_intake()
+	var intake := client.install_drop_intake()
 	var id := StringName(MAP + GSMapLocalMaps.ID_SUFFIX)
 	var deep := SOURCE.path_join("deep")
 	_pack_as(deep.path_join("a/b/c/d/convert"), MAP)
 	var said: String = await client.import_dropped(PackedStringArray([ProjectSettings.globalize_path(deep)]))
-	_check(said.contains("not a map this game can load (it takes %s)" % FcMapDrop.TAKES),
+	_check(said.contains("not a map this game can load (it takes %s)" % FcClient.DROP_TAKES),
 		"a pack deeper than search_depth (3) is refused with what the game takes", said)
 	_check(not client._menu_catalogue.has(id), "and not listed")
 	intake.set(&"search_depth", 0)
@@ -123,7 +123,7 @@ func _test_cmdline() -> void:
 	var id := StringName(MAP + GSMapLocalMaps.ID_SUFFIX)
 	_check(said.begins_with("Added %s" % (MAP + GSMapLocalMaps.TAG)), "a --map-path map is added and said", said)
 	_check(client._menu_catalogue.has(id), "M lists it")
-	_check(str((client.drop_intake().get(&"last_result") as Dictionary).get("source", "")) == "command line",
+	_check(str((client.install_drop_intake().get(&"last_result") as Dictionary).get("source", "")) == "command line",
 		"the intake knows it came from the command line")
 	_check(GSMapLocalMaps.prefix_in("user://maps".path_join(MAP).path_join("convert")) != "",
 		"copied as user://maps/<map>/convert, as a window drop is")

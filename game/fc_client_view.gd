@@ -6,9 +6,9 @@ const KillPovView := preload("fc_kill_pov_view.gd")
 const FcAttach := preload("fc_attach.gd")
 const FcAttachPanel := preload("fc_attach_panel.gd")
 const FcSourceInstall := preload("fc_source_install.gd")
-const FcMapDrop := preload("fc_map_drop.gd")
 const FcMapPredownload := preload("fc_map_predownload.gd")
 const FcMatchText := preload("fc_match_text.gd")
+const FcDropPaths := preload("fc_drop_paths.gd")
 
 ## The attachments menu, built on the first press of its key (see [method open_attachments]).
 var attach_panel: FcAttachPanel = null
@@ -133,21 +133,48 @@ func watch_map_drops() -> void:
 	if not is_inside_tree() or get_window().files_dropped.is_connected(_on_files_dropped):
 		return
 	get_window().files_dropped.connect(_on_files_dropped)
+	# Solo: the menu's "Import a map" row opens gs-map's picker; a joined session takes no local map.
+	if FcMaps.list_local and game_menu != null and install_drop_intake() != null:
+		var _row := GSMapImport.add_menu_row(game_menu, map_import)
 	# A map dropped on the executable, or named by --map-path: imported like a window drop, then played.
-	_take_cmdline_drops.call_deferred(FcMapDrop.cmdline())
+	_take_cmdline_drops.call_deferred(FcDropPaths.cmdline_args())
 
 
-## The shared drop intake (gs-map's GSMapDropIntake, API 30, FcMapDrop) every drop goes through, made on first use;
-## null on an older gs-map, where a window drop goes to [method accept_drop] directly and the command line is not read.
+## What the refusal says this game takes.
+const DROP_TAKES := "a converted map folder (or a download holding one), its .zip, or its .json beside its .bin"
+## Fatal Contact's own options whose next argument is their value (never read as a dropped path).
+const DROP_VALUE_FLAGS := ["--map", "--mode", "--bots", "--port", "--cvar", "--ready", "--config", "--source-game"]
+
+## gs-map's [GSMapImport] (its drop intake and the menu's picker) every drop goes through, made on first use. The window is
+## watched by [method _on_files_dropped] ("Importing…" first), not by the intake.
+var map_import: GSMapImport = null
 var map_drop: Node = null
 
 
-func drop_intake() -> Node:
+func install_drop_intake() -> Node:
 	if map_drop == null:
-		map_drop = FcMapDrop.make(_claim_drop)
-		if map_drop != null:
-			add_child(map_drop)
+		map_import = GSMapImport.install(self, false)
+		map_import.show_status = false
+		map_drop = map_import.intake
+		map_import.intake.watch_window = false
+		map_import.intake.unwatch()
+		map_import.intake.value_flags.append_array(PackedStringArray(DROP_VALUE_FLAGS))
+		# gs-core reads `--arena-<key> <value>`; `--arena-no-<thing>` is a switch (FcWeaponRoles.OFF_ARG), so no value follows it.
+		map_import.intake.config_prefixes = PackedStringArray(["--arena-"])
+		map_import.intake.option_takes_value = func(_prefix: String, stem: String) -> bool: return not stem.begins_with("no-")
+		map_import.intake.add_acceptor(DROP_TAKES, _claim_drop)
+		map_import.imported.connect(_on_map_picked)
 	return map_drop
+
+
+## A map chosen with the menu's picker: the same after-import steps (copy report, source-install fill, host listing) as a drop.
+func _on_map_picked(picked: Variant) -> void:
+	if str((picked as Dictionary).get("source", "")) != "picker":
+		return
+	var shown := PackedStringArray()
+	for f: String in (picked as Dictionary).get("paths", PackedStringArray()):
+		shown.append(f.replace("\\", "/").rstrip("/").get_file())
+	var _said := await _on_import_finished(_load_entries((picked as Dictionary).get("added", [])), (picked as Dictionary).get("errors", PackedStringArray()), ", ".join(shown))
 
 
 ## The paths in [param args] (a drop on the executable, `--map-path=<path>`), imported and said like a window drop; the
@@ -157,7 +184,7 @@ func _take_cmdline_drops(args: PackedStringArray) -> String:
 	# line holds (the connect address it was started with is not a dropped path).
 	if not FcMaps.list_local:
 		return ""
-	var intake := drop_intake()
+	var intake := install_drop_intake()
 	if intake == null:
 		return ""
 	var paths: PackedStringArray = intake.call(&"paths_in", args)
@@ -178,7 +205,7 @@ func _claim_drop(path: String, into: String) -> Dictionary:
 	var depth := int(map_drop.get(&"search_depth")) if map_drop != null else 3
 	var ext := path.get_extension().to_lower()
 	if DirAccess.dir_exists_absolute(path):
-		if _pack_dir_under(GSMapLocalMaps, path.replace("\\", "/").rstrip("/"), depth if depth > 0 else -1) == "":
+		if FcDropPaths.pack_dir_under(GSMapLocalMaps, path.replace("\\", "/").rstrip("/"), depth if depth > 0 else -1) == "":
 			return {}
 	elif ext != "zip" and ext != "json" and ext != "bin":
 		return {}
@@ -228,7 +255,7 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 
 
 ## Imports [param files] dropped onto the window (or the executable: [param source] "command line") and says each step on
-## screen. Returns the last line said. Each path goes through [method drop_intake] when gs-map has it.
+## screen. Returns the last line said. Each path goes through [method install_drop_intake] when gs-map has it.
 func import_dropped(files: PackedStringArray, source: String = "window") -> String:
 	var shown := PackedStringArray()
 	for f in files:
@@ -245,18 +272,32 @@ func import_dropped(files: PackedStringArray, source: String = "window") -> Stri
 	if is_inside_tree():
 		await get_tree().process_frame
 		await get_tree().process_frame
-	var added: Array = []
+	var added: Array[Dictionary] = []
 	var errors := PackedStringArray()
-	var intake := drop_intake()
+	var intake := install_drop_intake()
 	if intake != null:
 		var result: Dictionary = intake.call(&"handle", files, source)
-		added.append_array(result.get("added", []))
+		added.append_array(_load_entries(result.get("added", [])))
 		errors.append_array(result.get("errors", PackedStringArray()))
 	else:
 		for f in files:
 			var one := accept_drop(f)
-			added.append_array(one.get("added", []))
+			added.append_array(_load_entries(one.get("added", [])))
 			errors.append_array(one.get("errors", PackedStringArray()))
+	return await _on_import_finished(added, errors, names)
+
+
+## The dictionaries in [param v], an untyped result's `added` list, as a typed array.
+static func _load_entries(v: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for e: Variant in v:
+		if e is Dictionary:
+			out.append(e)
+	return out
+
+
+## What a finished import says on screen, and the steps after it ([param added] entries, [param errors] lines, [param names] the paths).
+func _on_import_finished(added: Array[Dictionary], errors: PackedStringArray, names: String) -> String:
 	var text := on_maps_dropped({"added": added, "errors": errors})
 	for entry: Dictionary in added:
 		if str(entry.get("name", "")).to_lower().ends_with(ORIG_MARK) and not entry.has("zip"):
@@ -288,66 +329,20 @@ func accept_drop(path: String, into: String = "user://maps", depth: int = 3) -> 
 	var local_maps: Object = GSMapLocalMaps  # API 24 by name: a call on the class itself does not parse on older hosts
 	path = path.replace("\\", "/").simplify_path().rstrip("/")
 	if DirAccess.dir_exists_absolute(path):
-		var pack := _pack_dir_under(local_maps, path, depth if depth > 0 else -1)
+		var pack := FcDropPaths.pack_dir_under(local_maps, path, depth if depth > 0 else -1)
 		if pack.get_file().to_lower().ends_with(ORIG_MARK):
 			path = pack  # copied as user://maps/<map>_orig: drawn with its own textures (GSMapLocalMaps.is_original)
 		elif pack != "" and pack.get_file() == "convert":
 			var map_name := str(local_maps.call(&"prefix_in", pack)).get_file()
 			into = into.path_join(map_name)
-			_forget_bare_convert(local_maps, map_name)
+			FcDropPaths.forget_bare_convert(local_maps, map_name)
 			path = pack
 		elif pack != "" and pack != path and pack.get_base_dir() != path:
 			path = pack  # deeper than gs-map looks (one level)
 	return local_maps.call(&"accept_dropped", PackedStringArray([path]), into)
 
 
-## The first folder at or under [param dir], at most [param depth] folders down, holding a converted map (`<name>.json`
-## beside `<name>.bin`; a negative depth is no limit), `convert` first then by name; empty when there is none. A `<map>_orig` pack in a pack's folder
-## (`gs-map-convert regen --orig-textures` writes it there) is taken instead of that free one.
-static func _pack_dir_under(local_maps: Object, dir: String, depth: int) -> String:
-	if str(local_maps.call(&"prefix_in", dir)) != "":
-		for sub in DirAccess.get_directories_at(dir):
-			if sub.to_lower().ends_with(ORIG_MARK) and str(local_maps.call(&"prefix_in", dir.path_join(sub))) != "":
-				return dir.path_join(sub)
-		return dir
-	if depth == 0:
-		return ""
-	var subs := DirAccess.get_directories_at(dir)
-	subs.sort()
-	if subs.has("convert"):
-		subs.remove_at(subs.find("convert"))
-		subs.insert(0, "convert")
-	for sub in subs:
-		if sub.begins_with(".") or sub == "__MACOSX":
-			continue
-		var found := _pack_dir_under(local_maps, dir.path_join(sub), depth - 1 if depth > 0 else depth)
-		if found != "":
-			return found
-	return ""
-
-
-## A `convert` folder dropped before this fix was copied as `user://maps/convert`; that copy of the same map would be found
-## before the new `user://maps/<map>/convert` (scan order), so it goes.
-static func _forget_bare_convert(local_maps: Object, map_name: String) -> void:
-	var old := "user://maps/convert"
-	if str(local_maps.call(&"prefix_in", old)).get_file() == map_name:
-		_remove_tree(old)
-
-
-static func _remove_tree(dir: String) -> void:
-	var d := DirAccess.open(dir)
-	if d == null:
-		return
-	d.include_hidden = true
-	for sub in d.get_directories():
-		_remove_tree(dir.path_join(sub))
-	for file in d.get_files():
-		var _gone := DirAccess.remove_absolute(dir.path_join(file))
-	var _removed := DirAccess.remove_absolute(dir)
-
-
-## The name end of an original-textures pack (GSMapLocalMaps.ORIG_MARK, not reachable on older hosts).
-const ORIG_MARK := "_orig"
+const ORIG_MARK := FcDropPaths.ORIG_MARK
 ## Missing texture names a drop's answer lists before "and N more".
 const LOOKS_LIST := 16
 

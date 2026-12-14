@@ -1067,7 +1067,6 @@ game/fc_link_rtt.gd
 game/fc_load_timeline.gd
 game/fc_loadout_guard.gd
 game/fc_loadout_identity.gd
-game/fc_map_drop.gd
 game/fc_map_io.gd
 game/fc_maps.gd
 game/fc_maps_catalogue.gd
