@@ -9,6 +9,7 @@ const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
+const FcKillPovWarm := preload("fc_kill_pov_warm.gd")
 const AMMO_FONT := 22
 ## Metres per second the lens may slide out of a wall.
 const EASE_SPEED := 6.0
@@ -405,31 +406,10 @@ func warm_collect() -> Array[Resource]:
 	return out
 
 
-## Holds each of [param ids] once on a scratch view model set up as a killer's hands are, from index [param from] until [param until_msec]: the view model's mesh work (sight cut, hand reach, magazine carve) is cached by its rules,
-## so a killer's weapon outside the parked [constant RIGS] costs a swap, not a build (350 ms mid-match in the owner's profile). Returns the next index; [code]ids.size()[/code] when done.
+## Holds each of [param ids] once on a scratch view model, from index [param from] until [param until_msec] (see [FcKillPovWarm]).
+## Returns the next index; [code]ids.size()[/code] when done.
 func warm_meshes(ids: Array, from: int, until_msec: int) -> int:
-	if not is_inside_tree():
-		return ids.size()
-	if not _live(_warm_rig):
-		_warm_rig = _new_hands()
-		_warm_rig.visible = false
-		add_child(_warm_rig)
-	if feel_rules != null:
-		_warm_rig.feel_rules = feel_rules
-	_warm_rig.ads_rules = ads_rules
-	var table := AwWeaponArtTable.table()
-	var next := from
-	while next < ids.size():
-		var art: Variant = table.get(ids[next])
-		if art is AwWeaponVisual:
-			var _drawn := _warm_rig.equip(art as AwWeaponVisual)
-		next += 1
-		if Time.get_ticks_msec() >= until_msec:
-			break
-	if next >= ids.size():
-		_warm_rig.queue_free()
-		_warm_rig = null
-	return next
+	return FcKillPovWarm.meshes(self, ids, from, until_msec)
 
 
 ## cl_killview_cache: parks a view model holding one gun some player has in hand that no parked one holds, so a kill
