@@ -107,6 +107,12 @@ Run gs-bootstrap first: https://github.com/gamespice-platform/bootstrap" 2
     done < <(awk '/^# bootstrap-link: /{src=$3; next} src!="" && /^\//{print $0 "\t" src} {src=""}' .gitignore 2>/dev/null)
     [ -z "$gone" ] || die "Content not linked:$gone
 Run gs-bootstrap, or in a git worktree: tools/link_worktree.sh <main checkout>" 2
+    # A shared addon checkout with local commits that is also behind origin/main parses stale code (and the sync cron will
+    # not discard the commits): fail here with the cause, not later on a missing member.
+    local chk="$ROOT/../gs-bootstrap/tools/check_shared_checkouts.sh" gsg
+    # a git worktree sits elsewhere: find gs-bootstrap beside the checkout that addons/gs_game links to
+    [ -x "$chk" ] || { gsg="$(readlink -f addons/gs_game 2>/dev/null)" && chk="${gsg%/gs-game/*}/gs-bootstrap/tools/check_shared_checkouts.sh"; }
+    [ ! -x "$chk" ] || "$chk" "$ROOT" || die "A shared checkout under addons/ has diverged from origin/main (see above)." 2
 }
 
 deploy_dir() {
