@@ -282,6 +282,7 @@ func respawn_player(id: int) -> GSResult:
 const BOT_RECORD_DIR := "res://addons/gs_bot_record/"
 ## FC's kill view server: builds an eye only when the ring keeps it, straight into the ring.
 const FcKillViewServer := preload("fc_killview_server.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 ## The kill view's server half over this game: every living eye, respawns held in gs-match's queue.
 func make_killview_server() -> GSKillViewServer:

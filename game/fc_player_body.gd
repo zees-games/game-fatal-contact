@@ -354,7 +354,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
 	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
 	if GSAddonApi.build_level("gs_player_char") >= GIRTH_LEVEL:
-		figure.set(&"girth", FcPlayerTunables.avatar_girth)
+		figure.set(&"girth", FcPlayerTunables.avatar_girth)  # perf-lint: allow dynamic_call once per body built
 	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id), height)
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:
