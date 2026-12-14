@@ -8,6 +8,7 @@ extends GSGameCheckSuite
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
+const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
 
 const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
@@ -37,6 +38,16 @@ const PHASES := ["hip", "aim", "look down", "look up", "run into the wall", "rel
 ## above the pistol grip's: its support hand holds it in the fore grip's pose (palm in, thumb up), not the pistol's wrap.
 const SIDEARMS: Array[StringName] = [&"pistol", &"revolver"]
 const SUPPORT_RISE_M := 0.01
+## The big two-handed launchers: at the hip the drawn gun covers no more of a 16:9 frame than its ADS rules' `hip_cover`
+## (the budget `AwHipHold.covered` fits it to and fc-weapons' aw_selftest_hip_cover holds), measured the same way (the
+## model's cached box, clipped to the frame), and lands where the hip hold planned it ([method _check_gun_on_screen]).
+## The quad launcher drew 45% wide (weapon-polish judge round 1, D2). A first draft summed every mesh's own box unclipped
+## (1.24-1.78 of the frame at the row's scale 0.4, against a planned 0.41 x 0.49) while the fit measured the model's box
+## clipped: no row could satisfy both. Its grip hand is still drawn below the frame (y 1.13-1.33, D1): the hands-on-screen
+## check joins this list with the row that fixes it.
+const LAUNCHERS: Array[StringName] = [&"quad_launcher"]
+## How far (0..1 of the frame) the drawn gun's box may sit from the hip hold's planned box at rest.
+const PLAN_SLACK := 0.03
 ## The firing hand's wrap ([method _check_firing_wrap]): tip distance from the handle's line (metres, world), and the
 ## least cosines of fingers to barrel and palm to the gun's side.
 const WRAP_TIP_M := 0.035
@@ -172,6 +183,8 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_mesh_contact(id)
 					_check_handle_loop(id)
 					_check_hands_on_screen(id)
+				if id in LAUNCHERS:
+					_check_gun_on_screen(id)
 				if id in FRONT_GRIP_SIDEARMS:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
@@ -402,6 +415,40 @@ func _check_hands_on_screen(id: StringName) -> void:
 		most = most.max(hi)
 		line += " %s x %.2f-%.2f y %.2f-%.2f" % [hand.name, lo.x, hi.x, lo.y, hi.y]
 	_check(most.x <= HUD_COLUMN_X and most.y <= SCREEN_BOTTOM_Y, "%s hip: both hands are on screen left of the HUD column (x %.2f <= %.2f, y %.2f <= %.2f)" % [id, most.x, HUD_COLUMN_X, most.y, SCREEN_BOTTOM_Y], line)
+
+
+## The drawn gun at the hip on a 16:9 view: the model's cached box ([method AwModelCache.bounds]) through the weapon node
+## as drawn, clipped to the frame, against the box the hip hold planned ([method AwHipHold.sized] under the view model's
+## own lens) and against the row's `hip_cover` budget.
+func _check_gun_on_screen(id: StringName) -> void:
+	var view := _client.get("view_model") as AwViewModel
+	var weapon: Node3D = view.get(&"_weapon")
+	var art: AwWeaponVisual = view.get(&"_art")
+	var camera: Camera3D = _client.get("player").camera
+	var to_cam := camera.global_transform.affine_inverse() * weapon.global_transform
+	var box := AwModelCache.bounds(art.model_path)
+	var lens := view.fit_lens()
+	var plan_xf := art.view_transform()
+	var drawn := Rect2()
+	var plan := Rect2()
+	for i in 8:
+		var corner := box.get_endpoint(i)
+		var d := Rect2(HipHold.screen_point(to_cam * corner, camera.fov, 0.0), Vector2.ZERO)
+		var p := Rect2(HipHold.screen_point(plan_xf * corner, lens.x, lens.y), Vector2.ZERO)
+		drawn = d if i == 0 else drawn.merge(d)
+		plan = p if i == 0 else plan.merge(p)
+	drawn = _clipped(drawn)
+	plan = _clipped(plan)
+	var most: Vector2 = view.ads_rules.hip_cover_for(art.id)
+	var off := maxf(maxf(absf(drawn.position.x - plan.position.x), absf(drawn.position.y - plan.position.y)), maxf(absf(drawn.end.x - plan.end.x), absf(drawn.end.y - plan.end.y)))
+	_check(off <= PLAN_SLACK, "%s hip: the gun is drawn where the hip hold planned it (box off by %.3f <= %.2f; drawn %s, planned %s)" % [id, off, PLAN_SLACK, drawn, plan])
+	_check((most.x <= 0.0 or drawn.size.x <= most.x + 0.005) and (most.y <= 0.0 or drawn.size.y <= most.y + 0.005), "%s hip: the gun covers at most its hip_cover %.2f x %.2f of the frame (drawn %.2f x %.2f)" % [id, most.x, most.y, drawn.size.x, drawn.size.y])
+
+
+## [param r] cut to the 0..1 frame.
+static func _clipped(r: Rect2) -> Rect2:
+	var lo := r.position.clamp(Vector2.ZERO, Vector2.ONE)
+	return Rect2(lo, r.end.clamp(Vector2.ZERO, Vector2.ONE) - lo)
 
 
 ## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice
