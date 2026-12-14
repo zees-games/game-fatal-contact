@@ -5,6 +5,7 @@ extends "fc_attach_studio_state.gd"
 
 const FcAttachIcons := preload("fc_attach_icons.gd")
 const LN2 := log(2.0)
+const Port := preload("fc_attach_studio_port.gd")
 
 
 func _init() -> void:
@@ -36,6 +37,8 @@ func _ready() -> void:
 	_port.msaa_3d = Viewport.MSAA_4X
 	_port.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_port_box.add_child(_port)
+	visibility_changed.connect(Port.follow.bind(self, _port_box, _port))
+	Port.follow(self, _port_box, _port)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_CLEAR_COLOR
