@@ -20,7 +20,7 @@ static func meshes(view: Node, ids: Array, from: int, until_msec: int) -> int:
 	while next < ids.size():
 		var art: Variant = table.get(ids[next])
 		if art is AwWeaponVisual:
-			var _drawn := view._warm_rig.equip(art as AwWeaponVisual)
+			var _drawn: GSResult = view._warm_rig.equip(art as AwWeaponVisual)
 		next += 1
 		if Time.get_ticks_msec() >= until_msec:
 			break
