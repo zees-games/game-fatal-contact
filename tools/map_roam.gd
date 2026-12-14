@@ -8,6 +8,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcMapLighting := preload("../maps/fc_map_lighting.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
+const FcLocalMaps := preload("../maps/fc_local_maps.gd")
 
 
 func _scratch() -> Variant:
@@ -27,10 +28,28 @@ func _load_map(id: String, holder: Node3D) -> Dictionary:
 	if map == null:
 		return {}
 	var manifest := FcImportedMaps.manifest_path(StringName(id))
+	var body := Bsp.build_collision(Bsp.read_manifest(manifest), manifest.get_base_dir())
+	return _built(map, body, holder)
+
+
+## The unconverted `<id>_orig` pack (gs-map-convert `regen --orig-textures`, staged by `--orig-packs`) dropped into user://maps as a local map and drawn
+## the way the game draws one: its own textures and models, the same brushes at the same coordinates as the converted map.
+func _load_original(id: String, holder: Node3D) -> Dictionary:
+	var src := _orig_packs.path_join(id + GSGameMapRoam.ORIG_SUFFIX)
+	if _orig_packs == "" or not DirAccess.dir_exists_absolute(src) or not FcLocalMaps.can_drop():
+		return {}
+	var local_maps: Object = GSMapLocalMaps  # API 24 by name, as FcLocalMaps does
+	local_maps.call(&"accept_dropped", PackedStringArray([src]))
+	var map: FcMap = FcMap.by_id(StringName(id + GSGameMapRoam.ORIG_SUFFIX + GSMapLocalMaps.ID_SUFFIX))
+	if map == null:
+		return {}
+	return _built(map, map.to_collision(), holder)
+
+
+func _built(map: FcMap, body: Node3D, holder: Node3D) -> Dictionary:
 	var scene := map.to_scene()
 	holder.add_child(scene)
 	holder.add_child(FcMapLighting.build(map))
-	var body := Bsp.build_collision(Bsp.read_manifest(manifest), manifest.get_base_dir())
 	holder.add_child(body)
 	map.collision_root = body
 	var spawns: Array[Vector3] = []
