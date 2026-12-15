@@ -387,8 +387,19 @@ func _blast_cards() -> Array[String]:
 			elif mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
 					and (mat.albedo_texture == null or mat.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED):
 				bad.append("%s/%s" % [name, bit.name])
+			elif _is_disc_smoke(mat, particles):
+				bad.append("%s/%s (smooth disc)" % [name, bit.name])
 		blast.free()
 	return bad
+
+
+## The launcher's judge saw its backblast as flat white round discs: a blended puff drawn with a smooth
+## radial gradient has no edge breakup, and every puff at the same angle repeats the same circle.
+## Smoke is a textured puff (not a generated gradient) spun to a random angle.
+func _is_disc_smoke(mat: BaseMaterial3D, particles: CPUParticles3D) -> bool:
+	if mat.blend_mode != BaseMaterial3D.BLEND_MODE_MIX or mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return false
+	return mat.albedo_texture is GradientTexture2D or particles.angle_max - particles.angle_min < 90.0
 
 
 ## [b]Every effect this game names was refused once[/b], because `scenes/fx/` did not

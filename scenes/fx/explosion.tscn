@@ -1,4 +1,6 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Texture2D" path="res://scenes/fx/smoke_puff.png" id="smoke_png"]
 
 [sub_resource type="Gradient" id="soft"]
 offsets = PackedFloat32Array(0, 0.35, 1)
@@ -38,7 +40,7 @@ shading_mode = 0
 vertex_color_use_as_albedo = true
 billboard_mode = 3
 billboard_keep_scale = true
-albedo_texture = SubResource("soft_tex")
+albedo_texture = ExtResource("smoke_png")
 distance_fade_mode = 1
 distance_fade_min_distance = 0.8
 distance_fade_max_distance = 3.0
@@ -143,6 +145,8 @@ initial_velocity_min = 0.6
 initial_velocity_max = 2.0
 damping_min = 1.0
 damping_max = 2.0
+angle_min = -180.0
+angle_max = 180.0
 scale_amount_min = 1.0
 scale_amount_max = 2.0
 color_ramp = SubResource("smoke_ramp")
