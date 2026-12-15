@@ -27,9 +27,12 @@ func shot_fx_trace(from: Vector3, dir: Vector3, reach: float) -> Dictionary:  # 
 
 ## The zones fitted to [param crouch] (0 standing, 1 crouched): the present stance, or the one a rewound shot was drawn at.
 func fit_hitboxes_to_crouch(crouch: float) -> void:
-	if hitboxes == null or controller == null or controller.tunables == null:
+	if hitboxes == null or controller == null:
 		return
+	# The tunables read once (a named get on the controller), not for the test and again for the use.
 	var t := controller.tunables
+	if t == null:
+		return
 	_fit_hitboxes_k(lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(crouch, 0.0, 1.0)))
 
 ## The zones at height scale [param k] ([method fit_hitboxes_to_crouch]'s, or gs-sim's post-head row's).
@@ -146,13 +149,15 @@ func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 	var t_fine := Time.get_ticks_usec() if fine else 0
 	# Where the tick starts, for the pushes: "was this player in a booster last tick" is
 	# asked of this position rather than remembered. See `fc_map_mechanics.gd`.
-	_tick_start = controller.state.position
-	_yaw_before_tick = controller.state.yaw
+	# The state read once (a named get on the controller) for the start, the yaw and the view below.
+	var s := controller.state
+	_tick_start = s.position
+	_yaw_before_tick = s.yaw
 	# The previous state's position before this tick replaces it: two ticks back after it.
 	# previous_position() (gs-player-controller 25) is render_state(0.0).position without duplicating the state, once per player per tick.
 	_position_two_back = controller.previous_position()
 	ladder.now = tick
-	var view := GSFpsMotor._view_basis(controller.state.yaw, 0.0)
+	var view := GSFpsMotor._view_basis(s.yaw, 0.0)
 	var intent: Vector3 = view.right * movement_command.move.x + view.forward * movement_command.move.y
 	ladder.wish = Vector3(intent.x, 0.0, intent.z).normalized()
 	_hull_tick = tick
@@ -329,10 +334,15 @@ const HEAD_OUT := 6
 ## The post-head pass's gate for this player on [param tick]: 1 marked clear with a body inside the prefilter's
 ## reaches ([method _volumes_skip]'s tests but the distance), 0 not, -1 no row (no motor or tunables).
 func head_gate(tick: int) -> float:
-	if controller == null or controller.motor == null or controller.tunables == null:
+	var ctl := controller
+	if ctl == null:
 		return -1.0
-	var mt := controller.motor.tunables
-	var t := controller.tunables
+	# The motor and the tunables read once each (named gets on the controller), per player per tick in the head pass.
+	var motor := ctl.motor
+	var t := ctl.tunables
+	if motor == null or t == null:
+		return -1.0
+	var mt := motor.tunables
 	var rev := mt.revision * 65536 + t.revision if mt != null else -1
 	if rev < 0:
 		return -1.0
