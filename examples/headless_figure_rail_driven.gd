@@ -1,0 +1,126 @@
+extends RefCounted
+
+## The Rail Rifle carried by a body driven the way tools/real_match.sh drives its own player: real game ticks and a real
+## [method FcPlayer.present] each frame, the charge_rifle really in the arsenal, and the keys real_match holds for its
+## `crouch` and `sprint` clips. The verifier's real match (FC 8d0a1526, gs-player-char c61180a) filmed `charge_rifle@crouch`
+## with the rifle thrown over the head and swung (muzzle -23..+15 deg) while crouch-running, which every posed check
+## ([code]headless_figure_carry.gd[/code], the figure told a velocity) missed: none of them went through the controller.
+## Asserted on every settled frame: nothing of the gun stands more than MAX_TOP_OVER_SHOULDER_M over the gun shoulder, the
+## muzzle points at most MAX_RAIL_DOWN_DEG down and MAX_RAIL_UP_DEG up, and the support hand is on the fore-end.
+
+const FcPlayer := preload("../game/fc_player.gd")
+const FigureCarry := preload("headless_figure_carry.gd")
+
+const STEP := 1.0 / 64.0
+## Game ticks per real_match frame: it saves first person, waits BEHIND_WAIT (0.2 s), saves behind, waits FRAME_GAP (0.1 s).
+const FRAME_TICKS := 19
+## real_match's ACTION_EVERY: the crouch clip holds Duck on four frames of five, the sprint clip presses Shift on one.
+const ACTION_EVERY := 5
+const FRAMES := 30
+## The most the Rail Rifle's muzzle may point up at the ready (degrees): a carry is not a gun thrown over the head.
+const MAX_RAIL_UP_DEG := 25.0
+## Frames after spawning before the carry is judged (the deploy).
+const SETTLE_TICKS := 48
+
+var suite: GSGameCheckSuite
+var game: Node
+
+
+func _init(p_suite: GSGameCheckSuite, p_game: Node) -> void:
+	suite = p_suite
+	game = p_game
+
+
+func run(target: FcPlayer) -> void:
+	print("arena: the Rail Rifle carried through real_match's crouch and sprint drives")
+	var id := &"charge_rifle"
+	var given := target.arsenal.give(id)
+	if not suite._check(given.ok, "%s is given to the driven body" % id, str(given.error.message if not given.ok else "")):
+		return
+	game.player_for(1).controller.teleport(Vector3(60.0, 0.05, 60.0), 0.0, 0.0)
+	# In the open, then along the west perimeter wall's inner face (x = -150), 1 m off it, where the clip ran.
+	for place: Array in [["open", Vector3(-100.0, 0.05, 100.0)], ["by a wall", Vector3(-149.0, 0.05, 100.0)]]:
+		for action: String in ["crouch", "sprint"]:
+			await _drive(target, id, action, place[0], place[1])
+
+
+func _drive(target: FcPlayer, id: StringName, action: String, place: String, at: Vector3) -> void:
+	target.controller.teleport(at, 0.0, 0.0)
+	target.hold(int(target.arsenal.catalogue.get_def(id).slot))
+	var name := "%s %s" % [action, place]
+	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0}
+	var bad := 0
+	var judged := 0
+	var first_bad := ""
+	for t in SETTLE_TICKS + FRAMES * FRAME_TICKS:
+		var i := maxi(t - SETTLE_TICKS, 0) / FRAME_TICKS
+		var cmd := GSFpsCommand.new()
+		cmd.yaw = target.controller.state.yaw
+		cmd.move = Vector2(0, 1)
+		if t >= SETTLE_TICKS:
+			if action == "crouch":
+				cmd.buttons = GSFpsCommand.BUTTON_CROUCH if i % ACTION_EVERY < ACTION_EVERY - 1 else 0
+			else:
+				cmd.buttons = GSFpsCommand.BUTTON_SPRINT if i % ACTION_EVERY == 0 else 0
+		game.tick({1: [GSFpsCommand.new(), GSWeaponCommand.new()], 2: [cmd, GSWeaponCommand.new()]})
+		target.present(STEP)
+		await suite.get_tree().process_frame
+		if t < SETTLE_TICKS or target.held.equipped() != id:
+			continue
+		var m := _measure(target)
+		judged += 1
+		worst.top = maxf(worst.top, m.top)
+		worst.down = maxf(worst.down, m.down)
+		worst.up = maxf(worst.up, -m.down)
+		worst.gap = maxf(worst.gap, m.gap)
+		var wrong: bool = m.top >= FigureCarry.MAX_TOP_OVER_SHOULDER_M or m.down >= FigureCarry.MAX_RAIL_DOWN_DEG \
+			or -m.down >= MAX_RAIL_UP_DEG or m.gap >= FigureCarry.MAX_SUPPORT_GAP_M
+		if wrong:
+			bad += 1
+		if (wrong and bad <= 6) or t % FRAME_TICKS == 0:
+			var line := "    %s t%d f%d%s: %s" % [name, t, i, " BAD" if wrong else "", _line(target, m)]
+			print(line)
+			if wrong and first_bad == "":
+				first_bad = line.strip_edges()
+	print("  rail driven %s: %d of %d frames wrong; gun top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off" % [
+		name, bad, judged, worst.top, worst.down, worst.up, worst.gap])
+	suite._check(judged >= FRAMES * FRAME_TICKS / 2, "rail driven %s: the Rail Rifle is drawn in the hand" % name, "%d frames" % judged)
+	suite._check(bad == 0, "rail driven %s: carried at the ready every frame (top under %.2f m, muzzle under %.0f down and %.0f up, support under %.2f m)" % [
+		name, FigureCarry.MAX_TOP_OVER_SHOULDER_M, FigureCarry.MAX_RAIL_DOWN_DEG, MAX_RAIL_UP_DEG, FigureCarry.MAX_SUPPORT_GAP_M],
+		"%d of %d frames; first %s" % [bad, judged, first_bad])
+
+
+## The gun top over the gun shoulder (metres), the muzzle's angle below level (degrees, negative up), the support gap.
+func _measure(target: FcPlayer) -> Dictionary:
+	var fig: Node3D = target.figure
+	var held := target.held as AwWorldModel
+	var sk: Skeleton3D = fig.skeleton()
+	var inv: Transform3D = fig.global_transform.affine_inverse()
+	var mz: Transform3D = inv * held.muzzle_transform()
+	var down := rad_to_deg(asin(clampf(-(-mz.basis.z).normalized().y, -1.0, 1.0)))
+	var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
+	var top := -INF
+	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.top_level or mi.mesh == null:
+			continue
+		var aabb: AABB = mi.get_aabb()
+		var xf: Transform3D = inv * mi.global_transform
+		var box := -INF
+		for k in 8:
+			box = maxf(box, (xf * aabb.get_endpoint(k)).y - shoulder.y)
+		if box < FigureCarry.MAX_TOP_OVER_SHOULDER_M:
+			top = maxf(top, box)
+			continue
+		# The box's corners stand above the mesh once it turns: only a box over the line is measured face by face.
+		for v: Vector3 in mi.mesh.get_faces():
+			top = maxf(top, (xf * v).y - shoulder.y)
+	return {"top": top, "down": down, "gap": FigureCarry._support_gap(fig, held)}
+
+
+func _line(target: FcPlayer, m: Dictionary) -> String:
+	var fig: Node3D = target.figure
+	var st: GSFpsState = target.controller.state
+	var carry: Object = fig.carry
+	return "state %s clip %s overlay %s crouch %.2f speed %.1f slide %s ground %s wall %s sprint %.2f port %s top %.3f down %.0f gap %.3f aim %.2f raised %s swap %.2f wall_pull %.2f" % [
+		fig.state, fig.clip, fig.overlay, fig.crouch_amount, Vector2(st.velocity.x, st.velocity.z).length(), target._drawn_sliding(st),
+		st.is_grounded(), st.is_wall_running(), fig._sprint, fig._wall_hit, m.top, m.down, m.gap, carry.aim, carry.raised, carry.swap, carry.wall_pull]
