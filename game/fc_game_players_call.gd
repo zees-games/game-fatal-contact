@@ -191,7 +191,6 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 ## [param pair_index]: the row's commands in _batch_pairs. [param ended]: the controller's half already ran (`sv_native_players`), [param told_in] the motor batch's answer.
 func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer, delta: float, hull_world: Object, shots: Array[GSShot],
 		fine: bool, post_lane: bool, post_from: GSFpsMotorBatch, ended: bool = false, told_in: bool = false) -> void:
-	var pair := _batch_pairs[pair_index]
 	var controller := player.controller
 	# The state object is the controller's for life: read once here, not at each position read below.
 	var state := controller.state
@@ -199,8 +198,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	var t_post := 0
 	if fine:
 		t_fine = Time.get_ticks_usec()
-	var move: GSFpsCommand = pair[0]
-	var fire: GSWeaponCommand = pair[1]
+	var move: GSFpsCommand = _batch_pairs[pair_index][0]
+	var fire: GSWeaponCommand = _batch_pairs[pair_index][1]
 	var told := told_in
 	var t_ctl := Time.get_ticks_usec()
 	if row >= 0 and not ended:
