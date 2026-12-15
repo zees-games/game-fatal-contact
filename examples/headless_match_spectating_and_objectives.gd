@@ -1,5 +1,7 @@
 extends "headless_match_streaks_and_lag.gd"
 
+const FcFreeCamClip := preload("../game/fc_free_cam_clip.gd")
+
 # --- Spectating ------------------------------------------------------------
 
 func _test_spectating() -> void:
@@ -100,11 +102,39 @@ func _test_free_roam_rest(game: FcGame, victim: int, rules: GSSpectatorRules) ->
 	_check(not game.spectate.toggle_roam(str(victim)).ok, "and refuses the roam key")
 	_check(rules.set_cvar("mp_freeroam_speed", "20"), "mp_freeroam_speed is read")
 	_check(is_equal_approx(rules.roam_speed, 20.0), "and sets the speed", str(rules.roam_speed))
+	await _test_free_cam_clip()
 
 	game.queue_free()
 	remove_child(game)
 	await get_tree().process_frame
 	_done()
+
+## The free camera cannot be flown into a wall (`FcFreeCamClip`, called by the client's `_fly_free_camera`): gs-spectate's
+## free cam reads no level, so the dead spectator used to end up inside the brushes. A 1 m thick wall at x = 5.
+func _test_free_cam_clip() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.0, 6.0, 20.0)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(5.5, 3.0, 0.0)
+	add_child(wall)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var space := wall.get_world_3d().direct_space_state
+	var start := Vector3(0.0, 2.0, 0.0)
+	var into := FcFreeCamClip.clip(space, start, Vector3(12.0, 2.0, 0.0), 1)
+	_check(into.x < 5.0 - FcFreeCamClip.RADIUS + 0.05, "flying into a wall stops in front of it", str(into))
+	_check(into.x > 3.5, "and not far short of it", str(into))
+	var slid := FcFreeCamClip.clip(space, start, Vector3(12.0, 2.0, 4.0), 1)
+	_check(slid.z > 3.9 and slid.x < 5.0, "flying at it slantwise slides along it", str(slid))
+	var open := FcFreeCamClip.clip(space, start, Vector3(-3.0, 4.0, 2.0), 1)
+	_check(open.is_equal_approx(Vector3(-3.0, 4.0, 2.0)), "open air is flown through unchanged", str(open))
+	_check(FcFreeCamClip.clip(null, start, Vector3(12.0, 2.0, 0.0), 1).x == 12.0, "no physics world yet: not clipped")
+	remove_child(wall)
+	wall.free()
+
 
 ## Three checks: what the director is told about players 901..903 when 900 respawns in [param game]'s free-for-all, and which
 ## of two sites it picks. One shares 900's roster side and stands 2 m from one site; the other two stand 12 m from the other.

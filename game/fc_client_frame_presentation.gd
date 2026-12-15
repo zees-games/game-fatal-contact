@@ -1,5 +1,7 @@
 extends "fc_client_setup.gd"
 
+const FcFreeCamClip := preload("fc_free_cam_clip.gd")
+
 ## What the renderer drew last frame, and the lights that cast shadows: the web's budget is draw calls.
 func _render_cost() -> Dictionary:
 	var lights := 0
@@ -126,6 +128,9 @@ func _pickup_hint() -> String:
 static func _strength(action: StringName) -> float:
 	return Input.get_action_strength(action) if InputMap.has_action(action) else 0.0
 
+## The physics space the free camera is clipped in, taken when a roam starts.
+var _free_space: PhysicsDirectSpaceState3D
+
 ## One frame of the free camera: the mouse turn folded in, then the movement keys. Seeded from
 ## where the camera was on the first frame of a roam, so it starts where the spectator looked.
 func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
@@ -133,6 +138,8 @@ func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
 		_free_cam = GSSpectatorFreeCam.new()
 		_free_cam.rules = game.spectate_rules
 		_free_cam.seed_from(current)
+		# Once per fly: the space the camera is clipped in (null outside the tree, which clips nothing).
+		_free_space = player.camera.get_world_3d().direct_space_state if player.camera.is_inside_tree() else null  # perf-lint: allow singleton_lookup once per roam start
 	var tunables := player.controller.tunables if player.controller != null else null
 	var sens := deg_to_rad(tunables.mouse_sensitivity) if tunables != null else 0.0025
 	_free_cam.look(Vector2(-_roam_look.x, -_roam_look.y) * sens)
@@ -144,7 +151,11 @@ func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
 	)
 	if not mouse_drives_view():
 		move = Vector3.ZERO
+	var from := _free_cam.position
 	var pose := _free_cam.step(move, _held(FcBindings.DASH), _held(FcBindings.WALK), get_process_delta_time())
+	# gs-spectate's free cam reads no level: keep it out of the brushes ([FcFreeCamClip]).
+	_free_cam.position = FcFreeCamClip.clip(_free_space, from, pose.origin, _level_mask())
+	pose = _free_cam.transform()
 	var _kept := game.spectate.manager.move_free(str(id), pose.origin, pose.basis)
 	return pose
 

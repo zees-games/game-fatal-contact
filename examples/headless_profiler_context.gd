@@ -8,11 +8,12 @@ const FcProfilerContext := preload("../game/fc_profiler_context.gd")
 
 const FcAudioManager := preload("../game/fc_audio_manager.gd")
 const FcGame := preload("../game/fc_game.gd")
+const FcModes := preload("../game/fc_modes.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcNativesStamp := preload("../game/fc_natives_stamp.gd")
 
 const SECTIONS := 5
-const CHECKS := 44
+const CHECKS := 46
 
 var _entered := 0
 var _completed := 0
@@ -122,6 +123,11 @@ class _Roster extends RefCounted:
 		return ids
 
 
+class _ModeGame extends RefCounted:
+	var mode: Object = null
+	var mode_id: StringName = &"ffa"
+
+
 class _Bridge extends RefCounted:
 	var bots: Array[int] = []
 
@@ -147,6 +153,13 @@ func _test_roster() -> void:
 	_check(host.bots == 3 and host.bots_hosted == 3, "a host counts the same bots once", str(host))
 	roster.ids = [7]
 	_check(FcProfilerContext.game_context(roster, null).bots == 0, "no bots, no bridge: zero")
+	# The live mode, not the `mode_id` export default: a CTF match reported "ffa" in every profile.
+	var ctf := _ModeGame.new()
+	ctf.mode = FcModes.by_id_or_default(&"ctf")
+	_check(FcProfilerContext.game_context(ctf).get("mode") == "ctf", "a CTF match reports ctf, not the export default", str(FcProfilerContext.game_context(ctf)))
+	var unset := _ModeGame.new()
+	unset.mode_id = &"tdm"
+	_check(FcProfilerContext.game_context(unset).get("mode") == "tdm", "no mode yet: the mode_id default is named")
 	_done()
 
 

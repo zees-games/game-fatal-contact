@@ -81,9 +81,15 @@ static func game_context(game: Object, bridge: Object = null) -> Dictionary:
 	var map: Variant = game.get(&"map")
 	if map is Object and (map as Object).get(&"id") != null:
 		out["map"] = str((map as Object).get(&"id"))
-	var mode: Variant = game.get(&"mode_id")
-	if mode != null:
-		out["mode"] = str(mode)
+	# The live mode, never the `mode_id` export alone: it is only the default for a null `mode`, so a CTF match
+	# set up through `host_change` or a map's own mode still said "ffa" in every report.
+	var live: Variant = game.get(&"mode")
+	if live is Object and (live as Object).get(&"id") != null:
+		out["mode"] = str((live as Object).get(&"id"))
+	else:
+		var mode: Variant = game.get(&"mode_id")
+		if mode != null:
+			out["mode"] = str(mode)
 	var hosted := 0
 	if bridge != null and bridge.has_method(&"bot_ids"):
 		hosted = (bridge.call(&"bot_ids") as Array).size()
