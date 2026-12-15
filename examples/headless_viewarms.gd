@@ -9,6 +9,7 @@ extends GSGameCheckSuite
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
 const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
+const ArmsGate := preload("res://addons/gs_game/qa/gs_game_arms_gate.gd")
 
 const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
@@ -43,8 +44,9 @@ const SUPPORT_RISE_M := 0.01
 ## model's cached box, clipped to the frame), and lands where the hip hold planned it ([method _check_gun_on_screen]).
 ## The quad launcher drew 45% wide (weapon-polish judge round 1, D2). A first draft summed every mesh's own box unclipped
 ## (1.24-1.78 of the frame at the row's scale 0.4, against a planned 0.41 x 0.49) while the fit measured the model's box
-## clipped: no row could satisfy both. Its grip hand is still drawn below the frame (y 1.13-1.33, D1): the hands-on-screen
-## check joins this list with the row that fixes it.
+## clipped: no row could satisfy both. Its grip hand is still drawn below the frame (y 1.13-1.33, D1; 1.03 at the default
+## `hip_fit_grip_y` 0.88, 0.89 at 0.8, which shrinks the gun to 0.18 screen heights and fails aw_selftest's hip bands):
+## the hands-on-screen check joins this list with the model change that fixes it.
 const LAUNCHERS: Array[StringName] = [&"quad_launcher"]
 ## How far (0..1 of the frame) the drawn gun's box may sit from the hip hold's planned box at rest.
 const PLAN_SLACK := 0.03
@@ -170,12 +172,14 @@ func _weapon(me: Node, id: StringName) -> void:
 	var sampler: GSFpsSampler = _client.get("_sampler")
 	var yaw: float = sampler.yaw
 	var hip_x := 0.0
+	var first_size := {}
 	for phase: String in PHASES:
 		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
 				hip_x = _holder_x()
+				first_size = _drawn_size()
 				_check_arms_layer(me, id)
 				if id in SIDEARMS:
 					_check_support_height(id)
@@ -212,6 +216,14 @@ func _weapon(me: Node, id: StringName) -> void:
 			"reload":
 				if not def.uses_magazine():
 					continue
+				# The reload is the named gun's: in `--only launcher,quad_launcher` an earlier phase left a rifle in the quad's
+				# slot 3 (2026-12-15, likely a floor pickup), so this phase emptied and reloaded the rifle and blamed the quad.
+				if me.arsenal.current() == null or me.arsenal.current().def.id != id:
+					print("  note  %s reload: %s was in the hands; giving %s again" % [id, me.arsenal.current().def.id if me.arsenal.current() != null else &"nothing", id])
+					var _again = me.arsenal.give(id)
+					me.arsenal.equip(me.arsenal.catalogue.get_def(id).slot)
+					if not _check(await _until(func() -> bool: return me.arsenal.current() != null and me.arsenal.current().def.id == id and _holding() and not me.arsenal.is_switching(), 3.0), "%s is in the hands for its reload" % id):
+						continue
 				me.arsenal.current().magazine = 1 if def.magazine > 1 else 0
 				# Hold the key until the arsenal takes it. The press is read on the next simulated tick and a reload is
 				# refused while a sprint, a draw or the previous phase's state is still settling, so a fixed wall-clock hold
@@ -222,8 +234,11 @@ func _weapon(me: Node, id: StringName) -> void:
 				Input.action_release(&"arena_reload")
 				if not _check(began, "%s reloads" % id, "key held %d ms, switching %s, magazine %d" % [Time.get_ticks_msec() - began_ms, me.arsenal.is_switching(), me.arsenal.current().magazine]):
 					continue
+				var grew := {"drift": 0.0, "key": "", "mesh": "-", "n": 0}
 				while me.arsenal.is_reloading():
 					await _sample(worst, 0.0)
+					_size_drift(first_size, grew, me, id)
+				_check(grew.n > 0 and absf(grew.drift) <= ArmsGate.new().max_drift, "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
@@ -242,6 +257,45 @@ func _check_arms_layer(me: Node, id: StringName) -> void:
 		if (vi as VisualInstance3D).layers & mask == 0:
 			off.append("%s (layers %d)" % [vi.name, (vi as VisualInstance3D).layers])
 	_check(not meshes.is_empty() and off.is_empty(), "%s hip: the arms' %d meshes are on the view model's layer %d, which the wall overlay draws" % [id, meshes.size(), model.view_layer], "off it: %s" % [off])
+
+
+## The view model's size as real_match's arms gate signs it (gs-game GSGameArmsGate.signature over the view model and
+## the arms), plus the largest mesh's path. The launcher's arms gate read +40% mesh_scale from its first draw on every
+## reload frame (real_match 2026-12-15, frames 11-16 and 29 of 30): a check that measures the same thing in the lab.
+func _drawn_size() -> Dictionary:
+	var nodes: Array[Node3D] = []
+	for prop: StringName in GSGameRealMatch.VIEW_MODEL_PROPS:
+		var n: Variant = _client.get(prop)
+		if n is Node3D and is_instance_valid(n) and (n as Node3D).is_visible_in_tree():
+			nodes.append(n as Node3D)
+	var sig := ArmsGate.signature(nodes)
+	var most := 0.0
+	sig["mesh"] = "-"
+	for mi: MeshInstance3D in ArmsGate.meshes(nodes):
+		var s := mi.global_transform.basis.get_scale() / ArmsGate.pull_share(mi)
+		var size := (absf(s.x) + absf(s.y) + absf(s.z)) / 3.0
+		if size > most:
+			most = size
+			sig["mesh"] = "%s (x%.2f)" % [String(nodes[0].get_path_to(mi)) if nodes[0].is_ancestor_of(mi) else String(mi.get_path()), size]
+	return sig
+
+
+## Keeps in [param grew] the largest relative change of any measure of [method _drawn_size] from [param first].
+func _size_drift(first: Dictionary, grew: Dictionary, me: Node, id: StringName) -> void:
+	# Only the weapon being reloaded: in `--only launcher,quad_launcher` the arsenal handed over a rifle (2.6x the quad's
+	# mesh scale) while is_reloading() still read true, and the check blamed the quad for the rifle.
+	if first.is_empty() or not _holding() or me.arsenal.current() == null or me.arsenal.current().def.id != id:
+		return
+	grew.n += 1
+	var now := _drawn_size()
+	for k: String in first:
+		if k == "mesh" or not now.has(k):
+			continue
+		var rel := (float(now[k]) - float(first[k])) / maxf(absf(float(first[k])), 0.001)
+		if absf(rel) > absf(float(grew.drift)):
+			grew.drift = rel
+			grew.key = k
+			grew.mesh = "%s (hip: %s)" % [now.mesh, first.mesh]
 
 
 ## `-- --only a,b` plays only those weapon ids (a quick rerun of one family).
