@@ -22,6 +22,7 @@ extends RefCounted
 const FcImportedMaps := preload("fc_imported_maps.gd")
 const FcBspMap := preload("fc_bsp_map.gd")
 const FcPaths := preload("../game/fc_paths.gd")
+const FcMapPaint := preload("fc_map_paint.gd")
 
 const CHANNEL := "arena.lighting"
 const SKY_SHADER := preload("fc_sky.gdshader")
@@ -57,8 +58,29 @@ static func build(map: Object) -> Node3D:
 
 	if sun != null:
 		_cloud_sky(root, sun)
+		root.add_child(bounce(sun, profile()))
 
 	return root
+
+
+## The share of the profile's fill the light thrown back up off the floor gets.
+const BOUNCE_SHARE := 0.8
+
+
+## The sunlit floor's light thrown back up: a shadowless light straight from below, in the
+## ground's colour, that reaches only faces turned down. painted()'s sun and fill both come
+## from above and its ambient is a flat colour, so an overhang's underside got the ambient
+## alone and drew near black (FC judge, dm_box's corridor ceiling, real_match 2026-12-15).
+static func bounce(sun: DirectionalLight3D, p: GSLightProfile) -> DirectionalLight3D:
+	var light := DirectionalLight3D.new()
+	light.name = "Bounce"
+	light.rotation_degrees = Vector3(90.0, 0.0, 0.0)  # -Z, the way it shines, turned to +Y
+	light.light_color = FcMapPaint.GROUND * sun.light_color
+	light.light_energy = p.fill_energy * BOUNCE_SHARE
+	light.light_specular = 0.0
+	light.shadow_enabled = false
+	light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	return light
 
 
 ## The rig's gradient sky replaced by `fc_sky.gdshader`: the same colours (so the horizon

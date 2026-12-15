@@ -376,6 +376,9 @@ func _test_map_look() -> void:
 	# Compatibility renderer has no occlusion, and the grade from the adjustment pass.
 	_check(fill != null and not fill.shadow_enabled and env != null and env.adjustment_enabled,
 		"and a shadowless fill and a grade (gs-lighting's painted())")
+	# Sun and fill both come from above and the ambient is a flat colour: an overhang's underside drew near black
+	# (FC judge, dm_box's corridor ceiling). A shadowless light from below lights the faces turned down.
+	_check_bounce(lit)
 	_check(
 		env != null and env.background_mode == Environment.BG_SKY and env.sky != null,
 		"and a sky, not a flat background"
@@ -638,3 +641,12 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 		"and the perch sees down every tread of the shelf stair west of the bridge",
 		", ".join(hidden)
 	)
+
+
+## The dm_box corridor ceiling rendered black in the real-match judge (2026-12-15): sun and fill both come from above,
+## so a down-facing surface needs a light of its own.
+func _check_bounce(lit: Node) -> void:
+	var bounce := lit.get_node_or_null("Bounce") as DirectionalLight3D
+	var up := -bounce.transform.basis.z if bounce != null else Vector3.ZERO
+	_check(bounce != null and not bounce.shadow_enabled and bounce.light_energy > 0.0 and up.dot(Vector3.UP) > 0.99,
+		"and a shadowless light from below for the ceilings (an overhang's underside is not ambient alone)")

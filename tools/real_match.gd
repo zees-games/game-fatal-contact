@@ -259,6 +259,52 @@ func _fit(me: Node, weapon: StringName) -> void:
 			printerr("real_match: fit %s on %s refused: %s" % [id, weapon, str(res.error)])
 
 
+## Each behind-right frame also prints one "real_match: figure" line (real_match_shot.sh keeps only `^REALMATCH |real_match:`): what the figure the judge looks at was doing when it was filmed
+## (the weapon in the arsenal and on the world model, the carry class and stance, the support hand, crouch, speed, the wall), and
+## the weapons of the other people within [constant NEAR_M]: the judge's third-person defects are read against these, not guessed.
+const NEAR_M := 8.0
+
+
+func _save(dir: String, tag: String, i: int, view: Viewport) -> void:
+	super(dir, tag, i, view)
+	if tag == "t":
+		print("real_match: figure " + JSON.stringify(figure_state(client.get(&"player") as Node, _asked, i)))
+
+
+## The figure state of [param me] for one frame (also read by examples/headless_figure_fit's real-path rail check).
+static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
+	var out := {"clip": clip, "frame": i}
+	if me == null or me.get(&"figure") == null:
+		return out
+	var fig: Node3D = me.figure
+	var carry: Object = fig.carry
+	var held: Node3D = me.held
+	var def: GSWeaponDef = me.arsenal.current_def() if me.arsenal != null else null
+	out.merge({"weapon": str(def.id) if def != null else "", "world": str(held.equipped()) if held != null else "",
+		"hold": fig.hold, "class": str(carry.style.id) if carry.style != null else "", "explicit": carry.explicit,
+		"swap": snappedf(carry.swap, 0.01), "switching": carry.switching, "aim": snappedf(carry.aim, 0.01), "raised": carry.raised,
+		"reload": snappedf(carry.reload, 0.01), "wall_pull": snappedf(carry.wall_pull, 0.01), "support_set": carry.support_grip.is_finite(),
+		"crouch": snappedf(float(fig.crouch_amount), 0.01), "speed": snappedf(float(fig._speed), 0.1), "sprinting": fig.sprinting,
+		"sprint_clip": fig._sprint_clip, "pitch": snappedf(rad_to_deg(float(fig.aim_pitch)), 1.0), "wall_hit": fig._wall_hit, "first_person": fig.first_person, "held_visible": held != null and held.is_visible_in_tree(),
+		"windup": snappedf(float(me.windup), 0.01)})
+	var sk: Skeleton3D = fig.skeleton()
+	if held != null and sk != null and held.has_method(&"_support_world"):
+		var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
+		out["support_gap"] = snappedf(hand.distance_to(held._support_world()), 0.001)
+		var m: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
+		out["muzzle_down"] = snappedf(rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0))), 1.0)
+		out["muzzle_y"] = snappedf(m.origin.y, 0.01)
+	var near: Array = []
+	var game: Object = me.get(&"game")
+	if game != null:
+		for id: Variant in game.player_ids():
+			var other: Node3D = game.player_for(id)
+			if other != null and other != me and other.global_position.distance_to((me as Node3D).global_position) < NEAR_M:
+				near.append({"weapon": str(other.mirror_weapon) if other.mirrored else "", "d": snappedf(other.global_position.distance_to((me as Node3D).global_position), 0.1)})
+	out["near"] = near
+	return out
+
+
 ## The HUD's weapon name (fire-mode suffix allowed) against the drawn model: the arsenal's def for that id.
 func _check_hud(item: String, weapon: String, me: Node) -> void:
 	weapon = _weapon_of(weapon)
