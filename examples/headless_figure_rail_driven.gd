@@ -14,11 +14,19 @@ const FigureCarry := preload("headless_figure_carry.gd")
 const STEP := 1.0 / 64.0
 ## Game ticks per real_match frame: it saves first person, waits BEHIND_WAIT (0.2 s), saves behind, waits FRAME_GAP (0.1 s).
 const FRAME_TICKS := 19
-## real_match's ACTION_EVERY: the crouch clip holds Duck on four frames of five, the sprint clip presses Shift on one.
+## real_match's ACTION_EVERY: the crouch clip holds Duck on four frames of five; the sprint clip holds Shift (FC 8a4216e7).
 const ACTION_EVERY := 5
 const FRAMES := 30
 ## The most the Rail Rifle's muzzle may point up at the ready (degrees): a carry is not a gun thrown over the head.
 const MAX_RAIL_UP_DEG := 25.0
+## A sprint is an upright run: the hips at least this share of their standing height (real_match 2026-12-15 drew the sprint
+## as a deep crouch-lunge, knee near the floor, Rail Rifle sprint judge D5).
+const MIN_SPRINT_HIPS := 0.85
+## Nothing of the carried gun more than this share of the standing hips below the drawn hips: a gun hung muzzle-down by
+## the knees, or a stock through the thigh, reaches below it (sprint judge D3, D4; crouch judge D2). Measured from the drawn
+## hips, not the floor: a slide or a deep crouch lowers the whole body, and the gun with it (2026-12-15: slide hips 0.40,
+## gun low 0.60, carried right).
+const MAX_GUN_BELOW_HIPS := 0.10
 ## Frames after spawning before the carry is judged (the deploy).
 const SETTLE_TICKS := 48
 
@@ -48,7 +56,8 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 	target.controller.teleport(at, 0.0, 0.0)
 	target.hold(int(target.arsenal.catalogue.get_def(id).slot))
 	var name := "%s %s" % [action, place]
-	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0}
+	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0, "hips": INF, "low": INF}
+	var stand_hips := _standing_hips(target)
 	var bad := 0
 	var judged := 0
 	var first_bad := ""
@@ -61,7 +70,7 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 			if action == "crouch":
 				cmd.buttons = GSFpsCommand.BUTTON_CROUCH if i % ACTION_EVERY < ACTION_EVERY - 1 else 0
 			else:
-				cmd.buttons = GSFpsCommand.BUTTON_SPRINT if i % ACTION_EVERY == 0 else 0
+				cmd.buttons = GSFpsCommand.BUTTON_SPRINT
 		game.tick({1: [GSFpsCommand.new(), GSWeaponCommand.new()], 2: [cmd, GSWeaponCommand.new()]})
 		target.present(STEP)
 		await suite.get_tree().process_frame
@@ -73,20 +82,28 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 		worst.down = maxf(worst.down, m.down)
 		worst.up = maxf(worst.up, -m.down)
 		worst.gap = maxf(worst.gap, m.gap)
+		var hips: float = m.hips / stand_hips
+		var low: float = m.low / stand_hips
+		worst.low = minf(worst.low, low - hips)
+		var sprinting: bool = action == "sprint" and target.controller.state.sprinting and not target._drawn_sliding(target.controller.state)
+		if sprinting:
+			worst.hips = minf(worst.hips, hips)
 		var wrong: bool = m.top >= FigureCarry.MAX_TOP_OVER_SHOULDER_M or m.down >= FigureCarry.MAX_RAIL_DOWN_DEG \
-			or -m.down >= MAX_RAIL_UP_DEG or m.gap >= FigureCarry.MAX_SUPPORT_GAP_M
+			or -m.down >= MAX_RAIL_UP_DEG or m.gap >= FigureCarry.MAX_SUPPORT_GAP_M or low < hips - MAX_GUN_BELOW_HIPS \
+			or (sprinting and hips < MIN_SPRINT_HIPS)
 		if wrong:
 			bad += 1
 		if (wrong and bad <= 6) or t % FRAME_TICKS == 0:
-			var line := "    %s t%d f%d%s: %s" % [name, t, i, " BAD" if wrong else "", _line(target, m)]
+			var line := "    %s t%d f%d%s: hips %.2f low %.2f %s" % [name, t, i, " BAD" if wrong else "", hips, low, _line(target, m)]
 			print(line)
 			if wrong and first_bad == "":
 				first_bad = line.strip_edges()
-	print("  rail driven %s: %d of %d frames wrong; gun top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off" % [
-		name, bad, judged, worst.top, worst.down, worst.up, worst.gap])
+	print("  rail driven %s: %d of %d frames wrong; gun top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off, sprint hips %.2f, gun low %+.2f over the hips" % [
+		name, bad, judged, worst.top, worst.down, worst.up, worst.gap, worst.hips, worst.low])
 	suite._check(judged >= FRAMES * FRAME_TICKS / 2, "rail driven %s: the Rail Rifle is drawn in the hand" % name, "%d frames" % judged)
-	suite._check(bad == 0, "rail driven %s: carried at the ready every frame (top under %.2f m, muzzle under %.0f down and %.0f up, support under %.2f m)" % [
-		name, FigureCarry.MAX_TOP_OVER_SHOULDER_M, FigureCarry.MAX_RAIL_DOWN_DEG, MAX_RAIL_UP_DEG, FigureCarry.MAX_SUPPORT_GAP_M],
+	suite._check(bad == 0, "rail driven %s: carried at the ready every frame (top under %.2f m, muzzle under %.0f down and %.0f up, support under %.2f m, gun at most %.2f under the hips, sprint hips over %.2f)" % [
+		name, FigureCarry.MAX_TOP_OVER_SHOULDER_M, FigureCarry.MAX_RAIL_DOWN_DEG, MAX_RAIL_UP_DEG, FigureCarry.MAX_SUPPORT_GAP_M,
+		MAX_GUN_BELOW_HIPS, MIN_SPRINT_HIPS],
 		"%d of %d frames; first %s" % [bad, judged, first_bad])
 
 
@@ -100,21 +117,36 @@ func _measure(target: FcPlayer) -> Dictionary:
 	var down := rad_to_deg(asin(clampf(-(-mz.basis.z).normalized().y, -1.0, 1.0)))
 	var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
 	var top := -INF
+	var low := INF
 	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
 		if not mi.is_visible_in_tree() or mi.top_level or mi.mesh == null:
 			continue
 		var aabb: AABB = mi.get_aabb()
 		var xf: Transform3D = inv * mi.global_transform
 		var box := -INF
+		var floor_box := INF
 		for k in 8:
 			box = maxf(box, (xf * aabb.get_endpoint(k)).y - shoulder.y)
+			floor_box = minf(floor_box, (xf * aabb.get_endpoint(k)).y)
+		if floor_box < low:
+			for v: Vector3 in mi.mesh.get_faces():
+				low = minf(low, (xf * v).y)
 		if box < FigureCarry.MAX_TOP_OVER_SHOULDER_M:
 			top = maxf(top, box)
 			continue
 		# The box's corners stand above the mesh once it turns: only a box over the line is measured face by face.
 		for v: Vector3 in mi.mesh.get_faces():
 			top = maxf(top, (xf * v).y - shoulder.y)
-	return {"top": top, "down": down, "gap": FigureCarry._support_gap(fig, held)}
+	var hips: float = (inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Hips"))).origin).y
+	return {"top": top, "down": down, "gap": FigureCarry._support_gap(fig, held), "hips": hips, "low": low}
+
+
+## The Hips bone's height over the figure's origin in its rest pose (standing), the yardstick for the sprint and the gun's low point.
+func _standing_hips(target: FcPlayer) -> float:
+	var sk: Skeleton3D = target.figure.skeleton()
+	var inv: Transform3D = target.figure.global_transform.affine_inverse()
+	var hips := sk.find_bone("Hips")
+	return maxf((inv * (sk.global_transform * sk.get_bone_global_rest(hips))).origin.y, 0.1)
 
 
 func _line(target: FcPlayer, m: Dictionary) -> String:
