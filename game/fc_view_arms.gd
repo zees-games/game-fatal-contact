@@ -88,6 +88,10 @@ static var team_bare_forearms: Dictionary[StringName, bool] = {}
 static var debug_pose := false
 ## cl_fp_hand_scale: multiplies the held-hand size of every weapon (1 leaves the profile's).
 static var hand_scale_mult := 1.0
+## Extra size of a sidearm's hands against the family's (1 leaves it). At the family's size a revolver's two hands were each
+## three times the grip's width: the back of the firing hand read as a flat paddle with one finger on top and the support hand
+## as a mitten, the fingers' separation lost (vis-hands, 2026-12-15).
+static var sidearm_hand_scale := 0.72
 ## cl_fp_forearm_scale: multiplies the held-forearm size of every weapon.
 static var forearm_scale_mult := 1.0
 ## cl_fp_scope_arms_hide: aim fraction the scoped arms hide at, for every weapon (-1: each weapon's own).
@@ -539,6 +543,8 @@ static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float
 	# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
 	var own := model.art_hand_scale()
 	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
+	if pose == &"pistol":
+		rig.hand_scale *= sidearm_hand_scale
 	var fore := model.art_forearm_scale()
 	rig.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
 	model.scope_arms_hide_override = scope_arms_hide_override
