@@ -12,6 +12,25 @@ const CONTROL_POINT_RADIUS_UNITS := 160.0
 const CONTROL_POINT_SECONDS := 8.0
 
 
+## Maps whose capture-the-flag flags stand on a control point other than the manifest's `flag_spawns`, by map id: side tag
+## -> the point's `order` (1 = the red end). cp-orange-x3's authored flags sit on its end points, which are the spawn
+## rooms' own doorsteps: attackers walk into the enemy's respawn fire 40-60 m short of the flag (147 attacker deaths
+## against 5 defender deaths in a 25v25 bot match, no flag taken in 240 s), so its flags stand on the second points,
+## 55-65 m from the spawns, and 25v25 bots take them from the first minute. Remove the entry when the map's `flag_spawns` say this.
+const CTF_FLAG_POINT_BY_MAP := {&"cp-orange-x3": {"red": 2, "blue": 4}}
+
+
+## The flag homes (side tag -> metres) a map hosts capture the flag with: the manifest's own, or [constant CTF_FLAG_POINT_BY_MAP]'s control points.
+static func flag_homes_for(map_id: StringName, homes: Dictionary, points: Array[Dictionary]) -> Dictionary:
+	var on_point: Dictionary = CTF_FLAG_POINT_BY_MAP.get(map_id, {})
+	var out := homes.duplicate()
+	for tag: String in on_point:
+		for point in points:
+			if int(point["order"]) == int(on_point[tag]):
+				out[tag] = point["at"]
+	return out
+
+
 ## A converted map that came with its document next to its mesh (control points, the modes it lists, flag homes) hosts those modes; a bare mesh (no file) hosts the plain ones.
 static func apply_document(map: RefCounted, path: String) -> void:
 	if not FileAccess.file_exists(path):

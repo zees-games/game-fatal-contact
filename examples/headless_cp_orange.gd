@@ -61,9 +61,9 @@ func _run() -> void:
 		"a flag home per side, more than 60 m apart")
 	_check(map.modes.has("ctf") and map.modes.has("tdm"), "the map lists ctf and tdm")
 
-	print("-- the flags sit on the circular capture plates just outside each spawn, both sides identical")
-	# The plates are the map's cap_point_base props under control points 1 (red) and 5 (blue), at the manifest's
-	# `control_points` origins; the flags are authored on them, well past each side's spawn block.
+	print("-- the flags stand on the second control point of each side, well clear of its spawn block")
+	# CTF_FLAG_POINT_BY_MAP: the end points (the authored `flag_spawns`) sit 40-60 m short of the enemy's respawns,
+	# where a 25v25 bot match took no flag in 240 s; the second points take them.
 	var centre := {"red": Vector3.ZERO, "blue": Vector3.ZERO}
 	var count := {"red": 0, "blue": 0}
 	for index in map.spawns.size():
@@ -77,17 +77,14 @@ func _run() -> void:
 	var fb: Vector3 = map.flag_homes["blue"]
 	var own_red := Vector2(fr.x - centre["red"].x, fr.z - centre["red"].z).length()
 	var own_blue := Vector2(fb.x - centre["blue"].x, fb.z - centre["blue"].z).length()
-	_check(own_red > 10.0 and own_red < 40.0 and own_blue > 10.0 and own_blue < 40.0,
-		"each flag is just outside its own spawn block (%.1f m, %.1f m)" % [own_red, own_blue])
-	_check(absf(own_red - own_blue) < 1.0, "the two flags are the same distance from their spawns")
-	var mid := (fr + fb) * 0.5
-	var spun := Vector2(2.0 * mid.x - centre["red"].x, 2.0 * mid.z - centre["red"].z)
-	_check(spun.distance_to(Vector2(centre["blue"].x, centre["blue"].z)) < 1.5 and absf(fr.y - fb.y) < 0.3,
-		"the red side turned half a turn about the plates' midpoint is the blue side")
-	var plate_red := Vector3(1164.64, -2052.75, -6222.64) * 0.01905
-	var plate_blue := Vector3(-2623.36, -2052.75, -888.64) * 0.01905
-	_check(Vector2(fr.x - plate_red.x, fr.z - plate_red.z).length() < 0.5 and Vector2(fb.x - plate_blue.x, fb.z - plate_blue.z).length() < 0.5,
-		"each flag stands on its capture plate (within 0.5 m of the plate centre)")
+	_check(own_red > 45.0 and own_red < 75.0 and own_blue > 45.0 and own_blue < 75.0,
+		"each flag is 45-75 m from its own spawn block (%.1f m, %.1f m)" % [own_red, own_blue])
+	_check(absf(own_red - own_blue) < 8.0 and absf(fr.y - fb.y) < 0.3,
+		"the two flags are about the same distance from their spawns, on one level")
+	var point_red := Vector3(-1495.42, -1965.75, -6424.63) * 0.01905
+	var point_blue := Vector3(-29.42, -1965.75, -667.63) * 0.01905
+	_check(fr.distance_to(point_red) < 0.5 and fb.distance_to(point_blue) < 0.5,
+		"each flag stands on control point 2 (red) and 4 (blue), within 0.5 m of its centre")
 
 	await _run_part2(map, red, blue)
 
