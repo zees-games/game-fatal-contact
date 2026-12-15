@@ -246,8 +246,8 @@ func _arm(weapon: String) -> Node:
 		return null
 	_fit(me, StringName(weapon))
 	for _round in SWAP_ROUNDS:
-		for slot: int in me.arsenal.slots():
-			me.arsenal.equip(slot)
+		for each_slot: int in me.arsenal.slots():
+			me.arsenal.equip(each_slot)
 			await _seconds(0.5)
 	me.hold(slot)
 	await _seconds(2.0)
