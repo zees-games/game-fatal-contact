@@ -110,6 +110,7 @@ static func measure(suite: Node) -> Dictionary:
 ## The hip phase's checks of one gun.
 static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	suite._check_arms_layer(me, id)
+	grip_follows_pose(suite, id)
 	var hip_seen := ViewarmsScreen.hands(suite._client)
 	print("  note  %s hip: hands on the 16:9 frame%s" % [id, hip_seen.line])
 	if id in Footage.HIP_CLEAR_OF_HUD:
@@ -173,3 +174,17 @@ static func gun_in_view(client: Node, me: Node) -> Variant:
 		return null
 	return cam.global_transform.affine_inverse() * gun.global_position
 
+
+## The weapon checked before this one, named by a grip miss.
+static var previous_id: StringName = &"nothing"
+
+
+## The grip is the drawn weapon's, not the previous weapon's: one hand for a thrown weapon, a knife or fists, two for a gun,
+## whatever was held before it (a rifle's two-hand grip kept on the incendiary read as its 0.6 to 1.0 m look-down miss).
+static func grip_follows_pose(suite: Node, id: StringName) -> void:
+	var arms: Node3D = suite._client.get("view_arms")
+	var grip: GSViewGrip = arms.get(&"_grip")
+	var pose: StringName = arms.get(&"_pose")
+	var one := pose in FcViewArms.ONE_HAND
+	suite._check(grip.is_two_hand() != one, "%s hip: the grip is %s for the %s pose, after %s" % [id, "one hand" if one else "two hands", pose, previous_id], "holds %s" % ["two hands" if grip.is_two_hand() else "one hand"])
+	previous_id = id

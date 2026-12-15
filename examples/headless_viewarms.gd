@@ -14,6 +14,8 @@ const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
 
 const SHARDS := 4
+## How long the sights get to come fully up (the fastest aim time is 0.16 s; a loaded box takes several frames more).
+const AIM_UP_S := 4.0
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
 const WEAPONS := 27
 
@@ -126,7 +128,9 @@ func _run() -> void:
 	var me = _client.get("player")
 	me.health.invulnerable = true
 	var ids: Array = AwWeaponCatalogue.table().keys()
-	ids.sort()
+	# By text: Array.sort() orders StringNames by their interned address, so the order (and with it which weapon
+	# precedes which, and which shard a weapon lands in) changed with the load order of the run.
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	var shard := GSGameShardArgs.shard()
 	var play: Array = []
 	for i in ids.size():
@@ -183,17 +187,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				first_size = ViewarmsSize.drawn(_client)
 				await ViewarmsWrap.hip_checks(self, me, id)
 			"aim":
-				# A reload lowers the aim by design (AwViewModel._advance_aim): a tube still loading from the draw
-				# held the shotgun at fraction 0.46 on some runs. Aim from a gun that is idle, and say when it was not.
-				var busy: bool = me.arsenal.is_reloading() or me.arsenal.is_switching()
-				if busy:
-					print("  note  %s aim: waiting for a %s (magazine %d)" % [id, "reload" if me.arsenal.is_reloading() else "draw", me.arsenal.current().magazine])
-				_check(await _until(func() -> bool: return not me.arsenal.is_reloading() and not me.arsenal.is_switching(), 6.0), "%s aim: the gun is idle before the sights go up" % id)
-				Input.action_press(&"arena_aim")
-				await _sample(worst, 0.8)
-				_check_centred(id, hip_x)
-				Input.action_release(&"arena_aim")
-				await _seconds(0.5)
+				await _aim(me, id, worst, hip_x)
 			"look down", "look up":
 				sampler.look_at_angles(yaw, -70.0 if phase == "look down" else 70.0)
 				# The pitch snaps 70 degrees in one frame and the arms follow it over a few: sampling from the snap measured
@@ -224,6 +218,26 @@ func _weapon(me: Node, id: StringName) -> void:
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, figure scale %.3f, skeleton %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.skel, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
+
+
+## Holds the sights up on [param id] and checks the gun is centred. The gun is idle first (a reload lowers the aim by design,
+## AwViewModel._advance_aim), then the aim is awaited until fully up (bounded) instead of sampled for a fixed time: the
+## fraction ramps over frames, so a loaded machine's slow frames left the shotgun at 0.01 to 0.46 when a fixed 0.8 s ended.
+## A miss names what held the aim down (a reload, a draw, another weapon in the hands, the key not taken).
+func _aim(me: Node, id: StringName, worst: Dictionary, hip_x: float) -> void:
+	var vm: AwViewModel = _client.get("view_model")
+	var busy: bool = me.arsenal.is_reloading() or me.arsenal.is_switching()
+	if busy:
+		print("  note  %s aim: waiting for a %s (magazine %d)" % [id, "reload" if me.arsenal.is_reloading() else "draw", me.arsenal.current().magazine])
+	_check(await _until(func() -> bool: return not me.arsenal.is_reloading() and not me.arsenal.is_switching(), 6.0), "%s aim: the gun is idle before the sights go up" % id)
+	Input.action_press(&"arena_aim")
+	var up: bool = not vm.can_aim() or await _until(func() -> bool: return vm.aim_fraction() >= 0.99, AIM_UP_S)
+	if not up:
+		print("  note  %s aim: fraction %.2f after %.0f s; reloading %s, switching %s, in hand %s, drawn %s" % [id, vm.aim_fraction(), AIM_UP_S, me.arsenal.is_reloading(), me.arsenal.is_switching(), me.arsenal.current().def.id, vm.get(&"_id")])
+	await _sample(worst, 0.3)
+	_check_centred(id, hip_x)
+	Input.action_release(&"arena_aim")
+	await _seconds(0.5)
 
 
 ## Empties the named gun and holds reload until it begins, then samples every reload frame and gates the drawn size;
