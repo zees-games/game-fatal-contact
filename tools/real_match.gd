@@ -129,7 +129,9 @@ func _drive(me: Node, i: int) -> void:
 				me.hold(weapon_slot)
 		"sprint":
 			_hold(&"gs_fps_forward", true)
-			_hold(Bindings.DASH, press)
+			# Held all clip: sprint is a hold by default, so a press one frame in five sprinted only on those frames and the
+			# carry swung between the sprint's low hang and the run's level hold (judge: carry switches every frame).
+			_hold(Bindings.DASH, true)
 		"jump":
 			_hold(&"gs_fps_jump", press)
 		"melee":

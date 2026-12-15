@@ -4,6 +4,8 @@ extends "fc_player_build.gd"
 const FcNewerApi := preload("fc_newer_api.gd")
 ## gs-player-char's first level with `GSHumanoidFigureBatch`.
 const FIGURE_BATCH_LEVEL := 50
+## gs-player-char's first level with `GSHumanoidFigure.resume`.
+const FIGURE_RESUME_LEVEL := 97
 ## GSHumanoidFigure.Hold, and the carry script: named by path so a server does not compile the figure's closure.
 const HOLD_NONE := 0
 const HOLD_GUN := 1
@@ -70,11 +72,21 @@ func _step_figure(speed: float, delta: float) -> void:
 	_batch_speeds.append(speed)
 	_batch_deltas.append(delta)
 
+## True while the figure was skipped for a hidden body; the next frame shown resumes it fresh.
+var _figure_frozen := false
+
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.
 ## The weapon kind picks the arms: a gun, a melee weapon (a swing plays the slash over the legs), or empty hands.
 func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	if figure == null or body_mesh == null or not body_mesh.visible:
+		_figure_frozen = figure != null
 		return
+	if _figure_frozen:
+		# Hidden (your own body in first person) it was not animated: seed it like a first frame, or the first third-person frame
+		# eases out of the pose frozen when it was hidden (the frag's raised free arm under a fresh Rail Rifle, real match).
+		_figure_frozen = false
+		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
+			figure.resume()
 
 	var v := drawn.velocity
 	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
