@@ -230,6 +230,13 @@ func _arm(weapon: String) -> Node:
 	if me == null:
 		return null
 	me.health.invulnerable = true
+	var slot := int(me.arsenal.catalogue.get_def(StringName(weapon)).slot)
+	# A re-arm mid-clip (the held weapon changed) must not give again: give() tops the reserve up by a full pool and
+	# swaps in a new slot object, so the judge saw the launcher's reserve go 12 -> 24 and its loaded count stay 0 (wplc D6).
+	if _carries(me, StringName(weapon)):
+		me.hold(slot)
+		await _seconds(0.5)
+		return me
 	# Filmed after swaps through every slot of a full kit: the arms grew on each draw in a real match until a
 	# derringer's glove filled the screen (owner frame, 2026-12-02), which a clip drawn once never showed.
 	for id: StringName in SWAP_KIT:
@@ -242,9 +249,20 @@ func _arm(weapon: String) -> Node:
 		for slot: int in me.arsenal.slots():
 			me.arsenal.equip(slot)
 			await _seconds(0.5)
-	me.hold(int(me.arsenal.catalogue.get_def(StringName(weapon)).slot))
+	me.hold(slot)
 	await _seconds(2.0)
 	return me
+
+
+## Whether [param me]'s arsenal already carries [param weapon] (in hand or shelved in its slot).
+static func _carries(me: Node, weapon: StringName) -> bool:
+	var def: GSWeaponDef = me.arsenal.catalogue.get_def(weapon)
+	if def == null:
+		return false
+	for held: GSWeaponSlot in me.arsenal.weapons_in(int(def.slot)):
+		if held != null and held.id() == weapon:
+			return true
+	return false
 
 
 ## Puts every --fit attachment on [param weapon] the way the server applies a player's ask; a refusal is an error.
