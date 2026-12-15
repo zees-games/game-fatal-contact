@@ -200,6 +200,10 @@ func _weapon(me: Node, id: StringName) -> void:
 				await _seconds(0.5)
 			"look down", "look up":
 				sampler.look_at_angles(yaw, -70.0 if phase == "look down" else 70.0)
+				# The pitch snaps 70 degrees in one frame and the arms follow it over a few: sampling from the snap measured
+				# the catch-up (incendiary look down 0.58-0.95 m on some runs, 0 on others). Measure the held pose once still.
+				var still := await _hands_still(1.5)
+				_check(still, "%s %s: the hands come to rest after the look" % [id, phase])
 				await _sample(worst, 0.6)
 				sampler.look_at_angles(yaw, 0.0)
 				await _seconds(0.4)
@@ -743,6 +747,34 @@ func _arm_sets(camera: Camera3D) -> int:
 		if named in ["AwViewArms", "GSPlayerViewArms"] and (node as Node3D).is_visible_in_tree() and (node as Node3D).global_position.distance_to(camera.global_position) < 2.0:
 			found.append(node)
 	return found.size()
+
+
+## Waits (at most [param seconds]) until both hands hold still in the camera's frame, under 2 mm a drawn frame for
+## 3 frames running, so a check measures the held pose and not the arms catching up to a snapped view.
+func _hands_still(seconds: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	var last: Array = []
+	var calm := 0
+	while Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		await get_tree().create_timer(0.0).timeout
+		var arms: Node3D = _client.get("view_arms")
+		if arms == null or not _holding():
+			calm = 0
+			continue
+		var skeleton := ((arms.get(&"arms") as GSPlayerViewArms).arms() as GSHumanoidFigure).skeleton()
+		var camera: Camera3D = _client.get("player").camera
+		var now: Array = []
+		for bone: String in ["Middle1.R", "Middle1.L"]:
+			now.append(camera.global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin))
+		var moved := INF
+		if last.size() == now.size():
+			moved = maxf((now[0] as Vector3).distance_to(last[0]), (now[1] as Vector3).distance_to(last[1]))
+		last = now
+		calm = calm + 1 if moved < 0.002 else 0
+		if calm >= 3:
+			return true
+	return false
 
 
 func _holding() -> bool:
