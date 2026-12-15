@@ -77,8 +77,7 @@ func present(view: Dictionary) -> void:
 	if cam != _camera:
 		_start(cam, KillPov.weapon_of(aux[0]))
 	KillPov.mark_replay_camera(cam, true)
-	if not behind:
-		_clear_lens(cam)
+	_clear_lens(cam)
 	visible = not behind
 	if hands != null:
 		hands.visible = not behind
@@ -153,13 +152,16 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	FcFrameProbe.add(&"killview_start", began)
 
 
-## A parked view model already holding [param weapon]; else one holding nothing; else the oldest; else a new one.
+## A parked view model already holding [param weapon]; else one holding nothing; else the oldest (an unknown weapon: never one holding a gun); else a new one.
 func _take_rig(weapon: StringName) -> AwViewModel:
 	var pick := -1
 	for i in _rigs.size():
 		if not _live(_rigs[i]):
 			continue
 		var held := _rigs[i].equipped()
+		# No known weapon: only an empty rig, never the last kill's gun.
+		if weapon == &"" and held != &"":
+			continue
 		if weapon != &"" and held == weapon:
 			pick = i
 			break

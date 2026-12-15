@@ -8,7 +8,7 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 85
+const EXPECTED_CHECKS := 87
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -440,6 +440,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
+	await _check_behind_clear(view, cam, aux, wall_eye, wall_dir, mask)
 	cam.queue_free()
 	view.queue_free()
 
@@ -538,6 +539,7 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 	view.killer_look_fn = was
 	_check_killer_arms_warm(view)
 	_check_prepare_staged(view)
+	_check_unknown_weapon(view, cam, aux)
 
 
 ## Owner footage (fc-footage-2026-12-05, theme D): a team killer's arms in the kill view were not the arms they had
@@ -632,6 +634,41 @@ func _check_prepare_staged(view: KillPovView) -> void:
 		frames += 1
 	_check(began and frames >= 2 and view.parked_arms().has(key), "prepare_killer_arms builds the killer's rig in stages, not whole in the death frame", "began=%s frames=%d keys=%s" % [began, frames, view.parked_arms()])
 	view.rules = was_rules
+
+
+## Owner video 2026-12-14: "Killed by Bot 3" over a camera inside a wall. The behind-the-killer framing (`behind`) skipped the lens clearance, so a killcam
+## camera placed against a wall stayed in it. Any replay camera ends outside a solid.
+func _check_behind_clear(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, wall_eye: Vector3, wall_dir: Vector3, mask: int) -> void:
+	var space := cam.get_world_3d().direct_space_state
+	var sunk := wall_eye + wall_dir * 0.35
+	if not GSCameraProbe.is_inside(space, sunk, KillPov.CLEAR_RADIUS, mask):
+		print("SKIP behind clear: the wall is too thin to sink a camera in")
+		_check(true, "a behind-the-killer camera sunk in a wall ends outside it (skipped: wall too thin)")
+		return
+	cam.look_at_from_position(sunk, sunk + wall_dir)
+	for i in 10:
+		cam.look_at_from_position(sunk, sunk + wall_dir)
+		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": true})
+		await get_tree().physics_frame
+	var inside := GSCameraProbe.is_inside(space, cam.global_position, 0.05, mask)
+	view.present({})
+	_check(not inside, "a behind-the-killer camera sunk in a wall ends outside it", str(cam.global_position))
+
+
+## Owner video 2026-12-14: the kill view showed Bot 3's machine pistol while Sorrel's battle rifle killed. A recording whose weapon hash reads empty
+## (a remote killer whose mirrored weapon was not known yet) left the parked rig of the LAST kill's gun in the killer's hands. No known weapon: no gun.
+func _check_unknown_weapon(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
+	var held := aux.duplicate()
+	held[0] = float(String(&"machine_pistol").hash() & 0xFFFFFF)
+	view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+	var first: StringName = view.hands.equipped() if view.hands != null else &"?"
+	view.present({})
+	var blank := aux.duplicate()
+	blank[0] = 0.0
+	view.present({"camera": cam, "aux": blank, "fov": 75.0, "behind": false})
+	var shown: StringName = view.hands.equipped() if view.hands != null else &"none"
+	view.present({})
+	_check(first != &"" and shown == &"", "a kill view whose recorded weapon is unknown draws no stale gun from the last kill", "first=%s unknown=%s" % [first, shown])
 
 
 ## Owner video: small dark copies of the player's gun floated in the map, switching and reloading with it, up to one per kill-view rig. A rig parked hidden at a wall kept its wall pass (a CanvasLayer, which no hidden or stopped
