@@ -14,6 +14,12 @@ const MIN_MUZZLE_Y := 0.80
 const MIN_AIM_Y := 1.0
 ## Frames each way of moving is held before it is measured.
 const SETTLE := 90
+## The farthest the drawn support hand may be from the Rail Rifle's fore-end point (metres): the judge saw it off the gun.
+const MAX_SUPPORT_GAP_M := 0.08
+## The highest any of the Rail Rifle may stand over the gun shoulder (metres): the judge saw a dark block above it.
+const MAX_TOP_OVER_SHOULDER_M := 0.15
+## The most the Rail Rifle's muzzle may point down at the ready (degrees): the judge saw it aimed at the floor while running.
+const MAX_RAIL_DOWN_DEG := 10.0
 
 var suite: GSGameCheckSuite
 
@@ -46,3 +52,53 @@ func run(target: FcPlayer) -> void:
 			var low := MIN_AIM_Y if case[3] else MIN_MUZZLE_Y
 			suite._check(down < MAX_DOWN_DEG and m.origin.y > low, "%s %s by others: the muzzle %.0f deg down at %.2f m (under %.0f, over %.2f)" % [
 				id, case[0], down, m.origin.y, MAX_DOWN_DEG, low])
+
+
+## The Rail Rifle carried by others (the sniper carry): FC judge, real_match charge_rifle round 8: the run carry pointed
+## straight at the floor, the support hand was off the gun, and a dark block stood above the right shoulder.
+func run_rail(target: FcPlayer) -> void:
+	var id := &"charge_rifle"
+	var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
+	if not suite._check(art != null and FcPlayer._carry_class(id) == &"sniper", "%s is drawn in the sniper carry by others" % id):
+		return
+	var held := target.held as AwWorldModel
+	var _e := held.equip(art)
+	held.visible = true
+	var fig: Node3D = target.figure
+	fig.carry.set_class(&"sniper")
+	fig.set_hold(FcPlayer.HOLD_GUN)
+	var sk: Skeleton3D = fig.skeleton()
+	for case: Array in [["standing", 0.0, false], ["running", 5.0, false], ["sprinting", 7.0, true]]:
+		var worst_down := -INF
+		var worst_gap := 0.0
+		var worst_reach := 0.0
+		var worst_top := -INF
+		for i in SETTLE * 2:
+			fig.set_motion({"sprinting": case[2], "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0})
+			fig.animate(float(case[1]), 1.0 / 60.0)
+			await suite.get_tree().process_frame
+			if i < SETTLE:
+				continue
+			var inv: Transform3D = fig.global_transform.affine_inverse()
+			var m: Transform3D = inv * held.muzzle_transform()
+			var down := rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0)))
+			worst_down = maxf(worst_down, down)
+			var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
+			worst_gap = maxf(worst_gap, hand.distance_to(held._support_world()))
+			worst_reach = maxf(worst_reach, held._reachable(held._support_world(), fig).distance_to(held._support_world()))
+			var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
+			if i % 15 != 0:
+				continue
+			for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+				if not mi.is_visible_in_tree() or mi.top_level or mi.mesh == null:
+					continue
+				var xf: Transform3D = inv * mi.global_transform
+				for v: Vector3 in mi.mesh.get_faces():
+					worst_top = maxf(worst_top, (xf * v).y - shoulder.y)
+		print("  rail %s: muzzle %.0f deg down, support hand %.3f m off the fore-end, gun top %.3f m over the shoulder" % [
+			case[0], worst_down, worst_gap, worst_top])
+		suite._check(worst_down < MAX_RAIL_DOWN_DEG, "%s %s by others: the muzzle at most %.0f deg down (worst %.0f)" % [id, case[0], MAX_RAIL_DOWN_DEG, worst_down])
+		suite._check(worst_gap < MAX_SUPPORT_GAP_M, "%s %s by others: the support hand on the fore-end (worst %.3f m off, under %.2f; reachable %.3f off)" % [
+			id, case[0], worst_gap, MAX_SUPPORT_GAP_M, worst_reach])
+		suite._check(worst_top < MAX_TOP_OVER_SHOULDER_M, "%s %s by others: nothing of the gun stands above the shoulder (worst %.3f m, under %.2f)" % [
+			id, case[0], worst_top, MAX_TOP_OVER_SHOULDER_M])

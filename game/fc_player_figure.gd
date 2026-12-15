@@ -166,8 +166,11 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			# butt rides up toward the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m
 			# reach (FC carry judge D2, D3). Turned 35 degrees across from 0.10 out, the butt ran past the shoulder over the upper
 			# arm from the front and the scope sat under the chin: in and lower, turned less, it seats in the shoulder pocket.
-			c.ready_grip = Vector3(0.06, 1.31, -0.22)
-			c.ready_turn = Vector3(-20.0, 27.0, 0.0)
+			# At 1.31 the arm could not get the hand that high: it stood 0.33 m over the shoulder, the gun turned 14-18 degrees
+			# down from it, the stock 0.56 m over the shoulder (the judge's dark block) and the fore-end 0.27 m past the support
+			# hand while running (Rail Rifle judge D1, D2, D4; headless_figure_fit's rail checks). At the shoulder, nearly level.
+			c.ready_grip = Vector3(0.06, 0.76, -0.22)
+			c.ready_turn = Vector3(-1.0, 20.0, 0.0)
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
