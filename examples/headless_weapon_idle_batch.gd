@@ -5,16 +5,18 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerIdle := preload("../game/fc_player_idle.gd")
 
-## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the match one
-## call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0 and with
-## `fc_weapon_join_lean` 0. Without the library only the script lane runs, and the suite says so.
+## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the
+## match one call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0
+## and with `fc_weapon_join_lean` 0. `sv_native_lanes` 0 (two script asks) and 2 (every native lane answer checked
+## against the script) play it too, with no lane miss.
+## Without the library only the script lane runs, and the suite says so.
 
 const TICK_RATE := 33
 const BOTS := 16
 const SECONDS := 15.0
 
 const SECTIONS := 1
-const CHECKS := 6
+const CHECKS := 8
 
 var _entered := 0
 var _completed := 0
@@ -47,6 +49,16 @@ func _run() -> void:
 	FcPlayerIdle.weapon_join_lean = false
 	var unjoined := await _play()
 	FcPlayerIdle.weapon_join_lean = true
+	FcPlayerIdle.set_native_lanes(0)
+	var two_asks := await _play()
+	var arsenal_script: Script = preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
+	var counted := GSAddonApi.build_level("gs_weapon") >= 79
+	if counted:
+		arsenal_script.set(&"lane_misses", 0)
+	FcPlayerIdle.set_native_lanes(2)
+	var verified := await _play()
+	var misses: int = arsenal_script.get(&"lane_misses") if counted else 0
+	FcPlayerIdle.set_native_lanes(1)
 	_check(off[0].size() > 10, "the match was played (%d digests, %d kills)" % [off[0].size(), off[1]])
 	_check(off[0] == again[0], "two runs with the batch off are identical (the match is deterministic)")
 	_check(on[0] == off[0], "the batch on plays the match the batch off plays (%d kills, %d batched weapon ticks)" % [on[1], on[2]])
@@ -58,6 +70,10 @@ func _run() -> void:
 		"the lean batch join plays the match the helper join plays (%d batched weapon ticks)" % unlean[2])
 	_check(unjoined[0] == on[0] and unjoined[2] == on[2],
 		"the per-flush join charge plays the match the per-join charge plays (%d batched weapon ticks)" % unjoined[2])
+	_check(two_asks[0] == on[0] and two_asks[2] == on[2],
+		"sv_native_lanes 0 (would_idle, then would_cool) plays the match the one lane ask plays (lanes ask %s, kernel %s)" % [FcPlayerIdle.lanes_ask, GSSim.has(&"weapon_lanes")])
+	_check(verified[0] == on[0] and misses == 0,
+		"sv_native_lanes 2 checks every lane answer against the script: the same match, %d misses" % misses)
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 

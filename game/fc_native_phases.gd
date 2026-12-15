@@ -11,7 +11,7 @@ const MASTER := "sv_native_tick"
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
-		"sv_native_post_head", "sv_native_players_rows"],
+		"sv_native_post_head", "sv_native_players_rows", "sv_native_lanes"],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
@@ -211,8 +211,21 @@ static func status_line(console: GSConsole) -> String:
 				fallback.append("%s: %s" % [row["id"], row["reason"]])
 			_:
 				absent.append("%s: %s" % [row["id"], row["reason"]])
-	return "master=%s native=[%s] fallback=[%s] absent=[%s]" % [
-		master.get_string() if master != null else "?", ", ".join(native), "; ".join(fallback), "; ".join(absent)]
+	return "master=%s native=[%s] fallback=[%s] absent=[%s] lanes=%s" % [
+		master.get_string() if master != null else "?", ", ".join(native), "; ".join(fallback), "; ".join(absent), lanes_status(console)]
+
+
+## Which path answers the weapon lanes (`sv_native_lanes`): `native`, or `script (why)`. Not a phase requirement: an older gs-sim,
+## gs-weapon or fc-weapons keeps the players phase native and only this ask in script.
+static func lanes_status(console: GSConsole) -> String:
+	var cvar: GSConVar = console.find_cvar("sv_native_lanes")
+	if cvar == null or not cvar.get_bool():
+		return "script (sv_native_lanes 0)"
+	if GSAddonApi.build_level("fc_weapons") < 74 or GSAddonApi.build_level("gs_weapon") < 79:
+		return "script (weapon addons too old)"
+	if not ClassDB.class_exists(&"GSSimWeaponLanes"):
+		return "script (gs-sim lacks GSSimWeaponLanes)"
+	return "native"
 
 
 static func _warn_fallbacks(console: GSConsole) -> void:

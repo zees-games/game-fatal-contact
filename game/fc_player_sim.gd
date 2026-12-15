@@ -299,12 +299,25 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	# The posture feeds the spread (running, air, slide and crouch change the cone): the arsenal asks
 	# [method _idle_posture] for the same fields the context below gets, so a moving player takes this path too.
 	_posture_tick = tick
-	_idle_now = weapons.would_idle(_command)
-	_cool_now = not _idle_now and _would_cool(tick)
+	_ask_lanes(tick)
 	if fine_tail:
 		FcFrameProbe.add(&"pt_lanes", t_part)
 		FcFrameProbe.lap(&"ph_tail", t_tail)
 	return (_idle_now or _cool_now) and idle_row_lane and controller != null
+
+
+## Which weapon lane this tick takes, into [member _idle_now] and [member _cool_now]: one ask of the rig's
+## [code]lane_for[/code] ([member native_lanes]), or would_idle, then would_cool.
+func _ask_lanes(tick: int) -> void:
+	if native_lanes != 0 and lanes_ask:
+		var cool_ok := weapon_cooling_row and cooling_lane and controller != null
+		var lane: int = weapons.call(&"lane_for", _command, tick, cool_ok and controller.state.sprinting,  # perf-lint: allow dynamic_call fc-weapons below 74 has no lane_for; gated by lanes_ask
+			cool_ok and not controller.tunables.sprint_can_shoot, cool_ok)
+		_idle_now = lane == 1
+		_cool_now = lane == 2
+	else:
+		_idle_now = weapons.would_idle(_command)
+		_cool_now = not _idle_now and _would_cool(tick)
 
 
 ## gs-sim's post-head row for this player ([code]fc_post_head_pass.gd[/code]): the tick it was answered on and its

@@ -21,6 +21,11 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.post_rows_lean = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_lanes", str(FcPlayer.native_lanes),
+		"1: a server weapon's idle and cooling lanes come from one ask, answered by gs-sim from gs-weapon's packed lane row (the same lanes); 2: also checked against the script each tick; 0: two script asks",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.set_native_lanes(new_value.to_int()))
 	m.add_cvar("fc_weapon_cooling_row", "1" if FcPlayer.weapon_cooling_row else "0",
 		"1: a server weapon whose held trigger only waits out its cadence ticks from the posture row like an idle one (bit for bit with the full tick); 0: the full weapon context every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
