@@ -541,6 +541,7 @@ func _present_sprite_view() -> void:
 		player.camera.add_child(_sprite_view)
 	var def: Variant = player.arsenal.current_def() if player.arsenal != null else null
 	_sprite_view.show_weapon(def.id if def != null else &"")
+	_sprite_view.set_alive(player.is_alive())
 	view_model.visible = _sprite_view.texture == null
 
 ## Whether right mouse aims (the player's setting, on by default) rather than bashes.

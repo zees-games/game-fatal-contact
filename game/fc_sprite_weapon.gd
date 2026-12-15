@@ -30,6 +30,11 @@ static func make(p_mode: Mode) -> Variant:
 	return s
 
 
+## Hides the sprite while its owner is dead (a ghost gun after death), shows it again alive when it has a texture.
+func set_alive(alive: bool) -> void:
+	visible = alive and texture != null
+
+
 ## Draws weapon [param id]; hidden when the set has no sprite for it.
 func show_weapon(id: StringName) -> void:
 	var key := StringName("%s/%s" % [id, FcWeaponIcons.shared.style])
