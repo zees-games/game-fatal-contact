@@ -371,6 +371,16 @@ func _add_tick_budget_cvars() -> void:
 	server_steps.changed.connect(func(_old: String, new_value: String) -> void:
 		FcTickBudget.apply_server_steps(int(new_value.to_float())))
 	FcTickBudget.apply_server_steps(server_steps.get_int())
+	add_cvar("sv_tick_budget_ms", str(FcTickBudget.server_budget_ms),
+		"Server: wall time (ms) one frame may spend catching up on ticks; the step cap follows the measured tick cost (never over sv_max_physics_steps). 100 (default) stops dear ticks making quarter-second frames; 0 = off",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcTickBudget.server_budget_ms = maxi(int(new_value.to_float()), 0))
+	add_cvar("sv_load_shed", "1" if FcTickBudget.server_shed else "0",
+		"Server: 1 (default) = while ticks cost more than their length, bots think less often (up to 3x the period); 0 = never. Hit reg and the simulation of players are unchanged",
+		GSConVar.FLAG_ARCHIVE).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcTickBudget.server_shed = new_value.to_int() != 0)
 	add_cvar("sv_activity_every", str(game.activity_every),
 		"Ticks between two notes that a player sent a command, for the idle check (8, 0.12 s at 66 Hz; never over a quarter of the idle time); 1 = every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(1.0).changed.connect(

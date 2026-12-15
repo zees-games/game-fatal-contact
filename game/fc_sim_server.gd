@@ -73,6 +73,8 @@ var _bench_from_usec := 0
 var _tick_raw := false
 ## `--sim_quiet 1`: the report window prints no SIM_HOST lines (a player's solo game; a bench or soak leaves it off and reads them).
 var _quiet := false
+var _budget := FcTickBudget.new()
+var _cost_seen := 0
 
 
 var _standalone_cloud: Node = null
@@ -139,6 +141,8 @@ func _ready() -> void:
 		return
 	var module := server.modules.get_module("arena") as FcModule
 	_module = module
+	if module != null:
+		module.keep_tick_costs = true  # the step cap and bot shedding (_adapt_to_load) follow these costs
 	_watch_slow_ticks(module)
 	var quota: GSBotQuota = module.get("_bot_quota")
 	if quota != null and quota.mode_cvar != null:
@@ -292,6 +296,7 @@ func _process(delta: float) -> void:
 	if _ticks_this_frame >= _step_cap:
 		_capped_frames += 1
 	_ticks_this_frame = 0
+	_adapt_to_load(delta)
 	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
 	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
 	_since_check += delta
@@ -327,6 +332,27 @@ func _process(delta: float) -> void:
 
 
 # Only on a slow frame (--slow-tick-ms), at most _slow_left times: kept out of _process's every-frame path.
+## Follows what this frame's ticks cost: the step cap fits `sv_tick_budget_ms` and, while ticks outrun their length, the bots'
+## think periods stretch (`sv_load_shed`). Only bots think less often; no tick is skipped or changed.
+func _adapt_to_load(frame_sec: float) -> void:
+	if _module == null:
+		return
+	var costs := _module.tick_costs
+	var n := costs.size()
+	if n < _cost_seen:
+		_cost_seen = 0
+	var sum_usec := 0
+	for i in range(_cost_seen, n):
+		sum_usec += costs[i]
+	var fresh := n - _cost_seen
+	_cost_seen = n
+	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
+	var cap := Engine.max_physics_steps_per_frame
+	_budget.note_frame(frame_sec, period, cap)
+	Engine.max_physics_steps_per_frame = _budget.server_steps(float(sum_usec) / float(fresh) * 0.000001 if fresh > 0 else 0.0)
+	FcBots.tiers.load_scale = _budget.load_scale(period) if FcTickBudget.server_shed else 1.0
+
+
 func _report_slow_frame(gap_usec: int) -> void:
 	print("SIM_HOST_SLOW_FRAME ", snappedf(gap_usec / 1000.0, 0.1), " ms | ticks ", _ticks_this_frame,  # check-logging: allow print (bench output)
 		" | objects ", int(Performance.get_monitor(Performance.OBJECT_COUNT)), " | static mem ",
@@ -336,6 +362,7 @@ func _report_slow_frame(gap_usec: int) -> void:
 func _physics_process(_delta: float) -> void:
 	_pacer.note_tick()
 	_ticks_this_frame += 1
+	_budget.note_tick()
 	var until := Time.get_ticks_usec() + _load_us
 	while Time.get_ticks_usec() < until:
 		pass

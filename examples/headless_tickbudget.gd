@@ -7,8 +7,8 @@ const FcAudioManager := preload("../game/fc_audio_manager.gd")
 ## accumulates, at most `cap` ticks run) with FcTickBudget choosing the cap from the cost of
 ## a tick, and checks the simulated ticks per wall second at 17 fps with cheap ticks.
 
-const SECTIONS := 6
-const CHECKS := 35
+const SECTIONS := 7
+const CHECKS := 43
 
 var _entered := 0
 var _completed := 0
@@ -181,6 +181,36 @@ func _run_part2(hitched) -> void:
 	_done()
 
 	await _run_slow_frames()
+	_run_server_budget()
+
+
+## `sv_tick_budget_ms`: a server frame's step cap follows the tick cost, so 15 ms ticks no longer make 16-step frames.
+func _run_server_budget() -> void:
+	_section("a server's step cap follows what its ticks cost")
+	var was_limit := FcTickBudget.server_limit
+	var was_ms := FcTickBudget.server_budget_ms
+	FcTickBudget.server_limit = 16
+	FcTickBudget.server_budget_ms = 100
+	var sb := FcTickBudget.new()
+	_check(sb.server_steps(0.0) == 16, "no measurement yet: the whole sv_max_physics_steps", "%d" % sb.server_steps(0.0))
+	var cheap := FcTickBudget.new().server_steps(0.002)
+	_check(cheap == 16, "2 ms ticks may catch up the most", "%d" % cheap)
+	var dear := FcTickBudget.new().server_steps(0.015)
+	_check(dear == 6, "15 ms ticks fit 6 in 100 ms, not 16", "%d" % dear)
+	_check(FcTickBudget.new().server_steps(0.2) == FcTickBudget.MIN_STEPS, "a tick over the budget falls to the floor")
+	FcTickBudget.server_budget_ms = 0
+	_check(FcTickBudget.new().server_steps(0.015) == 16, "sv_tick_budget_ms 0: only sv_max_physics_steps caps", "%d" % FcTickBudget.new().server_steps(0.015))
+	FcTickBudget.server_limit = 0
+	_check(FcTickBudget.new().server_steps(0.015) == FcTickBudget.UNLIMITED_STEPS, "limit 0 and budget 0: no cap at all")
+	FcTickBudget.server_budget_ms = 100
+	_check(FcTickBudget.new().server_steps(0.015) == 6, "limit 0, budget 100: the budget alone caps", "%d" % FcTickBudget.new().server_steps(0.015))
+	var hb := FcTickBudget.new()
+	for _i in 60:
+		hb.server_steps(0.0145)
+	_check(hb.load_scale(1.0 / 66.0) > 1.1, "ticks near a 66 Hz period stretch the bots' think periods", "%.2f" % hb.load_scale(1.0 / 66.0))
+	FcTickBudget.server_limit = was_limit
+	FcTickBudget.server_budget_ms = was_ms
+	_done()
 
 
 ## `cl_shed_slow_frames`: a client of a server never drops owed ticks (its clock is the server's), so

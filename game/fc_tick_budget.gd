@@ -48,6 +48,15 @@ const SERVER_STEPS := 16
 const UNLIMITED_STEPS := 1 << 30
 ## True in a process that only serves (FcServer, the sim host): set before the module loads.
 static var server_process := false
+## Cvar `sv_tick_budget_ms`: wall time a server frame may spend catching up. The step cap follows the measured tick cost
+## (budget / cost, never over `sv_max_physics_steps`), so ticks that cost 15 ms do not make 16-step, 240 ms frames
+## that starve the network and the frame clock. 0 = off: only `sv_max_physics_steps` caps the frame.
+static var server_budget_ms := 100
+## Cvar `sv_load_shed`: 1 = a server whose ticks cost more than their length (or whose frames drop owed ticks) stretches
+## its bots' think periods ([method load_scale]); 0 = never. Bots only think less often: hit reg and lag comp are untouched.
+static var server_shed := true
+## `sv_max_physics_steps` as last applied (0 = no limit), the ceiling of [method server_steps].
+static var server_limit := SERVER_STEPS
 
 
 ## Applies `sv_max_physics_steps` [param steps] (0 = no limit) when this process is only a server.
@@ -57,6 +66,7 @@ static func apply_server_steps(steps: int) -> void:
 	if steps < 0:
 		push_error("sv_max_physics_steps must be 0 (no limit) or more, got %d" % steps)
 		return
+	server_limit = steps
 	Engine.max_physics_steps_per_frame = steps if steps > 0 else UNLIMITED_STEPS
 
 var _cost_sec := 0.0
@@ -68,13 +78,29 @@ var _said_behind := false
 ## The cap for the next frame given what a tick just cost; [param tick_cost_sec] is one
 ## tick's wall time.
 func steps_for(tick_cost_sec: float) -> int:
-	_cost_sec = tick_cost_sec if _cost_sec <= 0.0 else lerpf(_cost_sec, minf(tick_cost_sec, _cost_sec * OUTLIER), SMOOTHING)
+	_smooth(tick_cost_sec)
 	if _cost_sec <= 0.0:
 		return max_steps if max_steps > 0 else MAX_STEPS
 	var fit := int(floorf(PHYSICS_BUDGET_SEC / _cost_sec))
 	if max_steps <= 0:
 		return maxi(fit, MIN_STEPS)
 	return clampi(fit, mini(MIN_STEPS, max_steps), max_steps)
+
+
+func _smooth(tick_cost_sec: float) -> void:
+	_cost_sec = tick_cost_sec if _cost_sec <= 0.0 else lerpf(_cost_sec, minf(tick_cost_sec, _cost_sec * OUTLIER), SMOOTHING)
+
+
+## The cap for a server's next frame given what its ticks just cost ([param tick_cost_sec], 0 = none ran): as many
+## as fit in `sv_tick_budget_ms`, at least [constant MIN_STEPS], at most `sv_max_physics_steps` ([member server_limit]).
+func server_steps(tick_cost_sec: float) -> int:
+	if tick_cost_sec > 0.0:
+		_smooth(tick_cost_sec)
+	var limit := server_limit if server_limit > 0 else UNLIMITED_STEPS
+	if server_budget_ms <= 0 or _cost_sec <= 0.0:
+		return limit
+	var fit := int(floorf(float(server_budget_ms) * 0.001 / _cost_sec))
+	return clampi(fit, mini(MIN_STEPS, limit), limit)
 
 
 func cost() -> float:

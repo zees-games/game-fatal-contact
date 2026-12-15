@@ -216,7 +216,7 @@ func validate() -> GSResult:
 ## Ticks a second for solo and a listen host (project.godot's physics rate is the same default); a dedicated server runs the host's sv_tickrate instead. Above 66 costs CPU in proportion; not yet measured with 32 bots.
 @export_range(20, 128, 1) var tick_rate: int = FcContent.TICK_RATE
 
-## Solo on its own server process (FcSimHost): the tick rate by player count (bots and you) in gs-server's `sv_tickrate_tiers` grammar (GSTickTiers), read once as the solo server starts; it overrides [member tick_rate]. A tick dearer than its length cannot keep real time, and then the whole game, gravity included, runs slower than the clock: on PH 64 players cost about 32 ms a tick and held 20-30 ticks a second of 66. Empty keeps [member tick_rate] at every count.
+## Solo on its own server process (FcSimHost): the tick rate by player count (bots and you) in gs-server's `sv_tickrate_tiers` grammar (GSTickTiers), read once as the solo server starts (a later bot-count or map change does not re-tier; sv_tick_budget_ms and sv_load_shed absorb the overload); it overrides [member tick_rate]. A tick dearer than its length cannot keep real time, and then the whole game, gravity included, runs slower than the clock: on PH 64 players cost about 32 ms a tick and held 20-30 ticks a second of 66. Empty keeps [member tick_rate] at every count.
 @export var solo_tick_tiers: String = "players<=32:66,<=64:33,else:22"
 
 ## Solo on its own server process: seconds between repeats of the in-game "server behind" line while the server stays under its tick rate. It is said as the server falls behind and again after it caught up; 0 says it on every 5 s report that is behind.
