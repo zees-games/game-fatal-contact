@@ -4,6 +4,7 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcEffects := preload("../game/fc_effects.gd")
+const FcPlayer := preload("../game/fc_player.gd")
 
 ## Team deathmatch must spawn each side at its own spots; a free-for-all stays random.
 ## Every built-in dm_ map and every imported map that is linked: per team, many respawns, each landing on a
@@ -37,7 +38,7 @@ func _run() -> void:
 	_split_is_documented()
 	_protection()
 	_jump_gate()
-	_report_sections(ids.size() + 4, ids.size() + 4, ids.size() + 4, ids.size() * 2 + 27)
+	_report_sections(ids.size() + 4, ids.size() + 4, ids.size() + 4, ids.size() * 2 + 29)
 
 
 func _game(map: FcMap, mode: FcMode, split := true) -> FcGame:
@@ -198,7 +199,30 @@ func _protection() -> void:
 	game.tick({3: [GSFpsCommand.new(), fire]})
 	_check(not game.player_for(3).health.is_protected(game.current_tick()), "the first shot ends it when the cvar says shot")
 	_check(not game.player_for(3).protected_view, "and the bubble goes with it")
+	_protection_projectile(game)
 	_protection_distance(game, walk)
+
+
+## A launcher's shot is a spawn, not a hitscan shot: firing it ends protection and the bubble all the same (a bot that
+## fights with rockets or grenades kept its bubble up while it shot).
+func _protection_projectile(game: FcGame) -> void:
+	game.config.spawn_protection_break = 1
+	game.config.spawn_protection_move_feet = 0.0
+	game.config.spawn_protection_sec = 10.0
+	var _r := game.respawn_player(3)
+	var p := game.player_for(3)
+	var given := p.arsenal.give(&"launcher")
+	var _held := p.arsenal.equip(FcPlayer.weapon_catalogue().get_def(&"launcher").slot)
+	game.tick({})
+	_check(given.ok and p.arsenal.current_def().id == &"launcher" and p.health.is_protected(game.current_tick()), "a protected player holds a launcher")
+	var fire := GSWeaponCommand.new()
+	fire.set_button(GSWeaponCommand.BUTTON_ATTACK, true)
+	var ticks := 0
+	while p.health.is_protected(game.current_tick()) and ticks < game.tick_rate * 3:
+		game.tick({3: [GSFpsCommand.new(), fire]})
+		ticks += 1
+	_check(not p.health.is_protected(game.current_tick()) and not p.protected_view, "firing a launcher ends protection and the bubble", "still protected after %d ticks" % ticks)
+	game.config.spawn_protection_move_feet = 2.0
 
 
 ## Spawn protection by distance walked, the bubble cvar and a 0.5 s window; frees [param game].
