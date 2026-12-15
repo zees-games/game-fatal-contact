@@ -344,6 +344,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 	var expect := String(TeamBodies.call(&"wear_key", int(bot.team), int(bot.player_id), bot.avatar)) if bot != null and is_instance_valid(bot) else ""
 	var meshes := 0
 	var flat := 0
+	var flat_names: Array[String] = []
 	var box := AABB()
 	var first := true
 	var upright := -2.0
@@ -353,10 +354,15 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 			var mi := node as MeshInstance3D
 			if mi.mesh == null or not mi.is_visible_in_tree():
 				continue
+			# The gun in the hand is the weapon pack's art (flat sight metal is its own); this judges the people's body.
+			var gun: Node = bot.get(&"held")
+			if gun != null and is_instance_valid(gun) and gun.is_ancestor_of(mi):
+				continue
 			meshes += 1
 			for s in mi.mesh.get_surface_count():
 				if _is_flat(mi.get_active_material(s)):
 					flat += 1
+					flat_names.append("%s/%d:%s" % [mi.get_path_to(bot.body_mesh), s, mi.get_active_material(s)])
 			var b := mi.global_transform * mi.get_aabb()
 			box = b if first else box.merge(b)
 			first = false
@@ -376,7 +382,7 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 	if not ok:
 		errors += 1
 	print("AVATARMATCH " + JSON.stringify({"item": item, "asset": "fc-player-classes/" + body, "mode": mode, "team": team_name, "team_colour": colour,
-		"worn": worn, "expected": expect, "player_worn": mine, "meshes": meshes, "flat_materials": flat, "height_m": snappedf(height, 0.01),
+		"worn": worn, "expected": expect, "player_worn": mine, "meshes": meshes, "flat_materials": flat, "flat_at": flat_names, "height_m": snappedf(height, 0.01),
 		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "diag": diag, "hud_weapon": hud_weapon, "ok": ok}))
 
 
