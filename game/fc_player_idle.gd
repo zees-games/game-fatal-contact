@@ -222,6 +222,22 @@ static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
 static var empty_lane := GSAddonApi.build_level("fc_weapons") >= 60
 
 
+## Cvar [code]sv_native_lanes[/code]: 1 asks the rig's [code]lane_for[/code] (fc-weapons 74) for both lanes at once, which
+## gs-weapon 79 answers from its packed lane row through gs-sim's GSSimWeaponLanes; 2 also checks every answer against
+## the script (GSWeaponArsenal.lane_misses); 0 asks would_idle, then would_cool, in script. The same lanes.
+static var native_lanes: int = 1
+static var lanes_ask := GSAddonApi.build_level("fc_weapons") >= 74
+const _ARSENAL_SCRIPT := preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
+
+
+## Sets [member native_lanes] and gs-weapon's own switch (API 79; older ones have none).
+static func set_native_lanes(mode: int) -> void:
+	native_lanes = mode
+	if GSAddonApi.build_level("gs_weapon") >= 79:
+		var arsenal_script: Script = _ARSENAL_SCRIPT
+		arsenal_script.set(&"native_lanes", mode)  # perf-lint: allow dynamic_call gs-weapon below 79 has no native_lanes; cvar change only
+
+
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].
 var _cool_now := false
 

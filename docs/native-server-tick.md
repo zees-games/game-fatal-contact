@@ -2,7 +2,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head` |
+| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
@@ -16,6 +16,10 @@ The batched loop gathers each ticking player's body gate inputs and ladder move 
 ## Players' post-head pass (`sv_native_post_head`)
 
 After the batched loop's motor run, one `GSSimServerTick.post_head` call answers every motor row: whether the tick may skip the map's volumes (the prefilter's clear mark, the body's reaches, and feet within the slack of the tick start), the hitbox height scale and the end feet (`game/fc_post_head_pass.gd`). A player whose row says skip, and whose state still stands on those feet, takes `FcPlayerBody._post_head_fast`; every other player takes the script path, so a disagreement only costs time. The states, hitbox scales and moved marks match the script to the bit in both lanes (headless_post_head_parity, on the converted map and on dm_box; its verify play, `FcPlayerBody.head_verify`, runs the script after every answered row and counts the rows that differ). On a built-in map (no mechanics, pits never followed) the prefilter marks every player clear, so the fast head is the usual one there too. Set it to 0, or run without the library, to use the per-player script.
+
+## Weapon lanes (`sv_native_lanes`)
+
+After the head, each player asks which lane its weapon takes this tick: idle (`would_idle`), cooling inside its cadence (`would_cool`), or the full tick. With the cvar on, one rig call (`AwWeaponRig.lane_for`, fc-weapons 74) answers both. gs-weapon 79 keeps the arsenal's lane inputs in a packed row, written by its setters, and gs-sim's `GSSimWeaponLanes` reads that row in one call. A row older than the arsenal's revision is refreshed first, and anything the kernel cannot judge (a custom behaviour that reads the context) goes to the script. 2 checks every answer against the script and counts `GSWeaponArsenal.lane_misses`; gs-weapon's weapon_selftest checks the same over its rest stream. Set it to 0 for the two script asks.
 
 ## Players' outcome post in the flush (`fc_post_outcome_fast`)
 
