@@ -50,6 +50,13 @@ static var setup_bots: int = 0
 static var gather: bool = true
 ## Ticks gs-sim gathered, for the suites.
 static var gathered: int = 0
+## Whether the bots' worlds work out each player's shot speed again only for the weapon rows gs-sim's gather found moved
+## ([method take_arm_moved], cvar `bot_native_proj`): the same speeds as reading every player's gun each tick (`headless_sb_begin_parity`,
+## counted in [member mismatches] under [member verify]). Off, or on a tick the script loop built: every player is read.
+static var proj_moved: bool = true
+## Ticks whose shot speeds were worked out only for the moved rows, and the rows kept, for the suites.
+static var proj_ticks: int = 0
+static var proj_kept: int = 0
 ## The suite's check: every resident tick also fills a fresh table and arms every row from the script, and counts what differs.
 static var verify: bool = false
 static var verified: int = 0
@@ -90,6 +97,11 @@ var _g_list: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain V
 var _g_contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 var _g_by_player: Dictionary[int, FcPlayer] = {}
 var _g_ids := PackedInt64Array()
+## The weapon rows gs-sim's gather found moved since the last [method take_arm_moved], and whether every row must be read again
+## instead (the roster changed, gs-sim did not keep the rows, or the script loop built); the tick they were gathered on.
+var _proj_moved := PackedInt32Array()
+var _proj_full: bool = true
+var _proj_tick: int = -1
 ## Whether a player of the last [method _gather_check] had a controller.
 var _g_controlled: bool = false
 ## The tick [member _table] was last taken from gs-sim's columns.
@@ -173,9 +185,7 @@ func _create_sim() -> void:
 func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: float, teams: bool, rows: bool) -> bool:
 	var native := sim()
 	if native == null:
-		_fresh = false
-		_arms_fresh = false
-		return false
+		return _no_sim()
 	var contacts: Array = world._contacts  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 	var by_id: Dictionary[int, GSBotContact] = world._by_id
 	var by_player: Dictionary[int, FcPlayer] = world._players
@@ -188,6 +198,7 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	var arming := arms and _has_arms and bool(world.get(&"_styled"))
 	if parts and arming and gather and _has_gather and _build_gathered(world, native, players, tick, eye, aim, teams, rows):
 		return true
+	_proj_full = true
 	var row := 0
 	if parts:
 		_heads.resize(players.size() * HEAD)
@@ -297,6 +308,7 @@ func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], ti
 func _gather_players(world: Object, players: Array[FcPlayer]) -> void:
 	var by_id: Dictionary[int, GSBotContact] = world._by_id
 	_g_world = world.get_instance_id()
+	_proj_full = true
 	_g_players.assign(players)
 	_g_list.assign(players)
 	_g_contacts.clear()
@@ -313,6 +325,28 @@ func _gather_players(world: Object, players: Array[FcPlayer]) -> void:
 		_g_contacts.append(c)
 		_g_by_player[c.id] = p
 		_g_ids.append(c.id)
+
+
+## For [param world]'s shot speeds ([member proj_moved]): the gather's players and the rows of them whose weapon moved since the last
+## call, gathered on [param tick]; null when every player must be read again (not gathered this tick, another world or roster, or a
+## row not kept). Either way the next call starts from here.
+func take_arm_moved(world: Object, tick: int) -> Variant:
+	var full := _proj_full or _proj_tick != tick or world.get_instance_id() != _g_world
+	_proj_full = false
+	if full:
+		_proj_moved.clear()
+		return null
+	var out := [_g_list, _proj_moved.duplicate()]  # perf-lint: allow alloc once a tick, a handful of rows
+	_proj_moved.clear()
+	return out
+
+
+## [method build] without gs-sim: nothing is fresh and the shot speeds read every player again. Always false.
+func _no_sim() -> bool:
+	_proj_full = true
+	_fresh = false
+	_arms_fresh = false
+	return false
 
 
 ## [member verify] on a gathered build: the records the script loop packs for [param players], against gs-sim's (each differing tick counts
@@ -417,6 +451,13 @@ func _arm_gathered(world: Object, native: Object, players: Array[FcPlayer], cont
 	_arm_classes.resize(n)
 	_arm_rounds.resize(n * 2)
 	var moved: PackedInt32Array = native.call(&"gather_arm_rows")  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
+	# Kept only up to a row a player: a world that never takes them (no brains in par) reads every row on its next take.
+	if keep and _proj_moved.size() + moved.size() <= n:
+		_proj_moved.append_array(moved)
+	else:
+		_proj_full = true
+		_proj_moved.clear()
+	_proj_tick = tick
 	if keep:
 		for i: int in moved:
 			_arm_gather_row(world, native, players[i], contacts[i], i, tick)

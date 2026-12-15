@@ -102,8 +102,9 @@ class NavWorld:
 	var _par_trace_glass: GSMapGlassSight = null
 	## Any player's arsenal, taken on the main thread (walking the roster is not for a worker).
 	var _par_arsenal: Array = [null]
-	## Player id -> projectile speed, written by par_begin on the main thread, read lock-free by workers.
-	var _par_proj_speed: Dictionary = {}
+	## Player id -> the held projectile weapon's ballistics (null for none), written by par_begin on the main thread
+	## ([method _proj_prepare]), read lock-free by workers; the speed is read live from it.
+	var _par_proj_tuning: Dictionary = {}
 	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
 	## The trace's ray observer (dropped weapons nudged by a shot) is called on the main thread: a worker's wall

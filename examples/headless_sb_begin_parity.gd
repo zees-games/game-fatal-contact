@@ -19,7 +19,7 @@ const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
 const SECTIONS := 3
-const CHECKS := 16
+const CHECKS := 17
 
 var _entered := 0
 var _completed := 0
@@ -160,8 +160,11 @@ func _gather_section(def: Variant, setup_native: bool, ticks: int) -> void:
 	if gather_native:
 		_check(gathered[11] > 0 and gathered_verify[5] > 0 and gathered_verify[6] == 0,
 			"gs-sim gathered the rows (%d ticks) and they equal the script's records and weapon rows (%d checked, %d differ)" % [gathered[11], gathered_verify[5], gathered_verify[6]])
+		_check(looped[12] == 0 and gathered[12] > 0 and gathered[13] > 0 and gathered_verify[12] > 0,
+			"bot_native_proj: shot speeds came from the moved rows only when gathered (%d ticks off, %d on, %d kept; equal to every gun under verify, counted above)" % [looped[12], gathered[12], gathered[13]])
 	else:
 		_check(true, "no library: the native gather is not checked")
+		_check(looped[12] == 0 and gathered[12] == 0, "no library: no shot speeds came from moved rows (%d, %d)" % [looped[12], gathered[12]])
 	_completed += 1
 
 
@@ -191,7 +194,8 @@ func _state_row(players: Array[FcPlayer], row: PackedFloat64Array) -> void:
 
 
 ## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots
-## set up in gs-sim, parts ticks, bots planned, ticks gathered]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
+## set up in gs-sim, parts ticks, bots planned, ticks gathered, ticks whose shot speeds came from the moved rows, players' speeds
+## kept]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
 ## position, handed view, brain-map entry, settings revision, persona and objective role.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
@@ -214,7 +218,8 @@ func _play(def: Variant) -> Array:
 	game.tick({})
 	await get_tree().process_frame
 	var counts0 := [FcBotContacts.resident_ticks, FcBotContacts.resident_kept, FcBotContacts.resident_wrote,
-		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks, FcBotCoast.planned, FcBotContacts.gathered]
+		FcBotContacts.verified, FcBotContacts.mismatches, FcBotContacts.arm_rows_kept, FcBotContacts.setup_bots, FcBotContacts.parts_ticks, FcBotCoast.planned, FcBotContacts.gathered,
+		FcBotContacts.proj_ticks, FcBotContacts.proj_kept]
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -265,7 +270,8 @@ func _play(def: Variant) -> Array:
 	var out := [digests, "batched play" if _batched else "verify play" if FcBotContacts.verify else "resident play" if FcBotContacts.resident else "fresh play",
 		FcBotContacts.resident_ticks - counts0[0], FcBotContacts.resident_kept - counts0[1], FcBotContacts.resident_wrote - counts0[2],
 		FcBotContacts.verified - counts0[3], FcBotContacts.mismatches - counts0[4], FcBotContacts.arm_rows_kept - counts0[5],
-		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7], FcBotCoast.planned - counts0[8], FcBotContacts.gathered - counts0[9]]
+		FcBotContacts.setup_bots - counts0[6], FcBotContacts.parts_ticks - counts0[7], FcBotCoast.planned - counts0[8], FcBotContacts.gathered - counts0[9],
+		FcBotContacts.proj_ticks - counts0[10], FcBotContacts.proj_kept - counts0[11]]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

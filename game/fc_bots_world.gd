@@ -619,9 +619,7 @@ class World:
 		t_pb = FcFrameProbe.lap(&"pb_sight", t_pb)
 		# Each player's shot speed, once on main: a worker's projectile_speed reads it without a lock (it was the
 		# top world query at 32 bots, 43 us a call waiting on _par_lock). Brains never switch guns while in par.
-		_par_proj_speed.clear()
-		for id: int in _players:
-			_par_proj_speed[id] = _projectile_speed_of(_players[id])
+		_proj_prepare()
 		FcFrameProbe.lap(&"pb_proj", t_pb)
 		par = true
 		return true
@@ -698,7 +696,8 @@ class World:
 	func projectile_speed(shooter: GSBotContact) -> float:
 		if par:
 			# Filled by par_begin and only read while par is on: no lock.
-			return _par_proj_speed.get(shooter.id, 0.0) if shooter != null else 0.0
+			var tuning: GSWeaponBallistics = _par_proj_tuning.get(shooter.id) if shooter != null else null
+			return tuning.speed if tuning != null else 0.0
 		var t_lap := FcFrameProbe.lap_start()
 		var speed := _projectile_speed(shooter)
 		FcFrameProbe.lap(&"bot_proj_speed", t_lap)
@@ -707,18 +706,50 @@ class World:
 	func _projectile_speed(shooter: GSBotContact) -> float:
 		return _projectile_speed_of(_players.get(shooter.id) if shooter != null else null)
 
+	## Each player's projectile tuning for [method projectile_speed] in par, worked out again only for the players whose weapon
+	## row gs-sim's gather found moved (FcBotContacts.proj_moved), else for every player.
+	func _proj_prepare() -> void:
+		var moved: Variant = _native_contacts.take_arm_moved(self, _tick)
+		if moved == null or not FcBotContacts.proj_moved:
+			_par_proj_tuning.clear()
+			for id: int in _players:
+				_par_proj_tuning[id] = _projectile_tuning_of(_players[id])
+			return
+		var list: Array = moved[0]  # perf-lint: allow untyped_array the gather's plain list
+		var rows: PackedInt32Array = moved[1]
+		for i: int in rows:
+			var p: FcPlayer = list[i]
+			_par_proj_tuning[p.player_id] = _projectile_tuning_of(p)
+		FcBotContacts.proj_ticks += 1
+		FcBotContacts.proj_kept += _players.size() - rows.size()
+		if FcBotContacts.verify:
+			FcBotContacts.verified += 1
+			var differs := _par_proj_tuning.size() != _players.size()
+			for id: int in _players:
+				if differs:
+					break
+				differs = _par_proj_tuning.get(id) != _projectile_tuning_of(_players[id])
+			if differs:
+				FcBotContacts.mismatches += 1
+				push_error("bot contacts: the shot speeds kept from the moved rows differ from every player's gun")
+
 	func _projectile_speed_of(p: FcPlayer) -> float:
+		var tuning := _projectile_tuning_of(p)
+		return tuning.speed if tuning != null else 0.0
+
+	## [param p]'s held weapon's ballistics when it shoots a projectile, else null.
+	func _projectile_tuning_of(p: FcPlayer) -> GSWeaponBallistics:
 		var def: GSWeaponDef = p.arsenal.current_def() if p != null and p.arsenal != null else null
 		if def == null:
-			return 0.0
+			return null
 		# The path test once per definition: par_begin asks for every player every tick, and it was most of the cost.
 		var shoots: Variant = _projectile_def.get(def)
 		if shoots == null:
 			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR)
 			_projectile_def[def] = shoots
 		if not shoots or not (def.tuning is GSWeaponBallistics):
-			return 0.0
-		return (def.tuning as GSWeaponBallistics).speed
+			return null
+		return def.tuning as GSWeaponBallistics
 
 	func _team_mode() -> bool:
 		var mode: Variant = game.get("mode")
