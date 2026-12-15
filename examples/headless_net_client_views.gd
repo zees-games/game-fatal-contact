@@ -277,6 +277,10 @@ func _test_killview_reaches_the_victim() -> void:
 	_clients[3]["bridge"].killview_received.connect(func(clip: Dictionary, info: Dictionary) -> void: other_heard.append(clip))
 	_check(bot != 0 and _server_game.killview_rules.enabled, "a bot is in, and the kill view is on in this game")
 
+	# An earlier section can leave the match over or between rounds, when every body is held unhurtable (round_frozen): the kill needs a live round.
+	if _server_game.round_frozen():
+		_check(_server_game.match_node.begin_round_now(), "a round that ended earlier is started again for this section")
+		_pump(2)
 	var target := _server_game.player_for(victim)
 	if not target.is_alive():
 		target.spawn(_server_game.map.spawns[0], _server_game.current_tick())
@@ -291,9 +295,9 @@ func _test_killview_reaches_the_victim() -> void:
 	_server_game.combat.health_of(victim).invulnerable_until_tick = -1
 	var kill := GSDamage.make(bot, victim, 5000.0, _server_game.combat.damage_type(&""))
 	kill.tick = _server_game.current_tick()
-	var _applied := _server_game.combat.apply_damage(kill)
+	var applied := _server_game.combat.apply_damage(kill)
 	var died_at := _server_game.current_tick()
-	_check(not target.is_alive(), "the bot kills the player")
+	_check(not target.is_alive(), "the bot kills the player", "refused %s: %s, match state %d" % [applied.refused, applied.refusal, _server_game.match_node.state])
 	sent.clear()
 	_pump(int(_server_game.killview_rules.post_seconds * TICK_RATE) + 6)
 
