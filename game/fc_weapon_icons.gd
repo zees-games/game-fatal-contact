@@ -4,7 +4,7 @@ extends RefCounted
 
 const TAGS := {
 	&"battle_rifle": &"battle_rifle", &"beamer": &"energy_rifle", &"bullpup": &"bullpup",
-	&"burst_rifle": &"assault_rifle", &"carbine": &"carbine", &"charge_rifle": &"charge_rifle",
+	&"burst_rifle": &"assault_rifle", &"carbine": &"carbine", &"charge_rifle": &"energy_rifle",
 	&"derringer": &"derringer", &"drum_shotgun": &"drum_shotgun", &"frag": &"grenade",
 	&"hatchet": &"hatchet", &"knife": &"knife", &"launcher": &"launcher",
 	&"machine_pistol": &"machine_pistol", &"mallet": &"hammer", &"marksman": &"marksman",
@@ -14,6 +14,10 @@ const TAGS := {
 	&"flash": &"flashbang", &"smoke": &"grenade", &"incendiary": &"grenade",
 	&"lmg": &"lmg",
 }
+
+## The Rail Rifle (model `energy_rifle`, a dark scoped long rifle) draws the stock `energy_rifle` sprite: gs-ui's own `charge_rifle`
+## is an olive-and-gold bullpup, nothing like the gun in the hands (judge round 3, 2026-12-14).
+const RAIL_TAG := &"energy_rifle"
 
 ## The one instance the client, HUD and tests share.
 static var shared: GSWeaponIconStyle = _make()
