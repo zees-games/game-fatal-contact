@@ -69,8 +69,8 @@ const SCREEN_BOTTOM_Y := 0.97
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
-## The handle trace: slices this thick (m), at most this many below the grip point, each slice's vertices within this far
-## (m, across the gun) of the slice above's centre.
+## The handle trace, in the gun model's own metres (the drawn gun is scaled, unevenly, to its depth): slices this thick, at
+## most this many below the grip point, each slice's vertices within this far (across the gun) of the slice above's centre.
 const HANDLE_STEP := 0.008
 const HANDLE_SLICES := 12
 const HANDLE_R := 0.03
@@ -487,10 +487,13 @@ static func _clipped(r: Rect2) -> Rect2:
 
 
 ## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice
-## centres of the gun's mesh traced down [param up] (each slice's box centre within HANDLE_R of the last); empty when
-## fewer than three slices cut the mesh.
+## centres of the gun's mesh traced down [param up] (each slice's box centre within HANDLE_R of the last, in the model's
+## metres: a grip point in the handle's middle was 6 cm from either face of the revolver drawn 4.3 times its size, so a
+## world 3 cm gate found nothing since the hand closes on the section's middle); empty when fewer than three slices cut it.
 static func _handle_axis(weapon: Node3D, at: Vector3, up: Vector3, forward: Vector3) -> Array[Vector3]:
 	var right := forward.cross(up).normalized()
+	var to_model := weapon.global_basis.inverse()
+	var step := HANDLE_STEP / (to_model * up).length()
 	var verts := PackedVector3Array()
 	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
@@ -502,7 +505,7 @@ static func _handle_axis(weapon: Node3D, at: Vector3, up: Vector3, forward: Vect
 	var centre := Vector2.ZERO  # (right, forward) of the slice above
 	var centres: Array[Vector3] = []
 	for s in HANDLE_SLICES:
-		var h := -float(s) * HANDLE_STEP
+		var h := -float(s) * step
 		var lo := Vector2(INF, INF)
 		var hi := Vector2(-INF, -INF)
 		# The section: where the triangles' edges cross the slice plane (a low-poly handle has no vertex in most slices).
@@ -516,7 +519,7 @@ static func _handle_axis(weapon: Node3D, at: Vector3, up: Vector3, forward: Vect
 					continue
 				var c := p.lerp(q3, hp / (hp - hq))
 				var q := Vector2(c.dot(right), c.dot(forward))
-				if q.distance_to(centre) > HANDLE_R:
+				if (to_model * (right * (q.x - centre.x) + forward * (q.y - centre.y))).length() > HANDLE_R:
 					continue
 				lo = lo.min(q)
 				hi = hi.max(q)
