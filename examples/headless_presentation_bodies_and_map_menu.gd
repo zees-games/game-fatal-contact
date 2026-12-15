@@ -114,7 +114,16 @@ func _test_bodies_fall() -> void:
 	var entry := GSKillFeed.Entry.new()
 	entry.victim_key = "11"
 	entry.set_meta(&"death", fall)
+	_test_bodies_fall_critical(g, floor_body, yard, player, client, entry, eleven)
+
+
+## A lethal critical, solo: the body comes apart before it falls, as a KILL message's does.
+func _test_bodies_fall_critical(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerRagdolls, player: FcPlayer, client: FcClient, entry: GSKillFeed.Entry, victim: FcPlayer) -> void:
+	entry.set_meta(&"critical", true)
+	var whole := _shrunk_bones(victim)
 	_test_bodies_fall_rest(g, floor_body, yard, player, client, entry)
+	_check(whole >= 0 and _shrunk_bones(victim) > whole,
+		"solo, a lethal critical takes a limb off the victim, as the connected path does (%d to %d bones shrunk)" % [whole, _shrunk_bones(victim)])
 
 
 func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerRagdolls, player: FcPlayer, client: FcClient, entry: GSKillFeed.Entry) -> void:

@@ -329,8 +329,10 @@ func present_gear() -> void:
 	var live := shown and player.is_alive()
 	var touch := GSPlatform.has_touch()
 	if vitals != null:
-		vitals.visible = shown
-		if shown and player.health != null:
+		# A followed player who is dead has nothing to read: an empty bar and a 0 over the death screen, and
+		# the killstreak row of a streak that just ended. The ammunition and the slots hide the same way.
+		vitals.visible = live
+		if live and player.health != null:
 			vitals.show_vitals(player.health.health, player.health.max_health, player.health.armour, player.health.max_armour)
 
 	var slot: GSWeaponSlot = player.arsenal.current() if live and player.arsenal != null else null

@@ -750,28 +750,29 @@ func _on_kill(info: Dictionary) -> void:
 		rise.parallel().tween_property(tag, "modulate:a", 0.0, 1.2)
 		rise.tween_callback(tag.queue_free)
 
-	# The body comes apart, if the server's rules say this death breaks one. Seeded from
-	# the victim and the tick so every client breaks it the same way; pushed away from
-	# the killer, which every client knows. Then what is left of it falls, the way the
-	# server picked (`death_*` on the KILL), so every client draws the same fall.
-	if victim != null and victim != player:
-		var away := Vector3.ZERO
-		if killer != null:
-			away = victim.global_position - killer.global_position
-			away.y = 0.0
-		var _broke := victim.break_body(
-			game.break_rules(),
-			away,
-			# Not the tick: each client receives this at its own tick, and a seed that
-			# differs per client breaks a different arm on every screen.
-			int(info["victim_id"]) * 7919 + int(info["killer_id"]),
-			bool(info.get("critical", false))
-		)
-		var death := GSPlayerDeath.from_dict(info)
-		if death.direction == Vector3.ZERO and away != Vector3.ZERO:
-			# An older server sent no direction: away from the killer is the honest guess.
-			death.direction = away.normalized()
-		var _fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
+	_draw_body_fall(victim, killer, int(info["killer_id"]), int(info["victim_id"]),
+		bool(info.get("critical", false)), GSPlayerDeath.from_dict(info))
+
+
+## The body of a kill, drawn the same in a solo game and from the KILL message: it comes apart if the
+## server's rules say this death breaks one (seeded from the two ids, so every client breaks it the same
+## way, pushed away from the killer), then what is left of it falls the way [param death] says.
+func _draw_body_fall(
+	victim: FcPlayer, killer: FcPlayer, killer_id: int, victim_id: int, critical: bool, death: GSPlayerDeath
+) -> void:
+	if victim == null or victim == player:
+		return
+	var away := Vector3.ZERO
+	if killer != null:
+		away = victim.global_position - killer.global_position
+		away.y = 0.0
+	# Not the tick: each client receives this at its own tick, and a seed that differs per client breaks a
+	# different arm on every screen.
+	var _broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical)
+	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
+		# An older server sent no direction: away from the killer is the honest guess.
+		death.direction = away.normalized()
+	var _fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
 
 
 ## A kill in a solo game: the same fall a connected client draws from the KILL message, from
@@ -790,7 +791,7 @@ func _on_solo_kill(entry: GSKillFeed.Entry) -> void:
 		if not noted.ok:
 			GSLog.trace(CHANNEL, "no kill view", {"why": noted.error.message})
 	var victim := game.player_for(int(entry.victim_key))
-	if victim == null or victim == player:
-		return
 	var death: GSPlayerDeath = entry.get_meta(&"death", null)
-	var _fell := victim.fall_body(ragdolls, death if death != null else GSPlayerDeath.new(), not game.drops_weapon_on_death())
+	var killer_id := int(entry.killer_key) if String(entry.killer_key).is_valid_int() else 0
+	_draw_body_fall(victim, game.player_for(killer_id), killer_id, int(entry.victim_key),
+		bool(entry.get_meta(&"critical", false)), death if death != null else GSPlayerDeath.new())

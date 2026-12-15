@@ -515,12 +515,7 @@ func _test_interface() -> void:
 		"%s vs %.1f" % [hud.vitals.health, subject.health.health]
 	)
 
-	subject.health.health = 33.0
-	hud.present_gear()
-	_check(
-		absf(hud.vitals.health - 33.0) < 0.01 and hud.vitals.number_text() == "33",
-		"and follows it when it changes"
-	)
+	_test_vitals_follow(hud, subject)
 
 	# The crosshair opens by the real projection (a fixed gap would mean the binding never reaches the weapon). Both readings
 	# are taken AFTER a refresh, since `gap_pixels()` reports the spread of the last `refresh_all()`. The subject holds a weapon
@@ -691,3 +686,20 @@ func _test_interface() -> void:
 	_check(menu.any_open() and not menu.scoreboard.is_open(), "the menu opened over the board drops the board")
 	menu.close()
 	_test_interface_rest(hud, menu, board)
+
+
+## The vitals follow the player, and a dead one has nothing to read: no empty bar and no 0 over the death screen.
+func _test_vitals_follow(hud: FcHud, subject: FcPlayer) -> void:
+	subject.health.health = 33.0
+	hud.present_gear()
+	_check(
+		absf(hud.vitals.health - 33.0) < 0.01 and hud.vitals.number_text() == "33",
+		"and follows it when it changes"
+	)
+	_check(hud.vitals.visible, "alive, the vitals are drawn")
+	subject.health.alive = false
+	hud.present_gear()
+	_check(not hud.vitals.visible, "a dead followed player has no vitals over the death screen (no empty bar, no 0)")
+	subject.health.alive = true
+	hud.present_gear()
+	_check(hud.vitals.visible, "and the respawn brings them back")
