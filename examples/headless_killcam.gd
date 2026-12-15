@@ -97,6 +97,19 @@ func _run() -> void:
 			break
 		await _wait(1.0)
 	_check(not me.is_alive(), "a bot kills the local player")
+	await _test_kill_view(me, killer, bots)
+	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
+
+	await _test_final_killcam(gm, me, killer, bots)
+	await get_tree().process_frame
+	_check(_ghost_passes(get_tree().root).is_empty(), "after the deaths, kill views and final killcam no hidden view model still draws its gun", str(_ghost_passes(get_tree().root)))
+	_check(_shown_guns(get_tree().root) <= 1, "and at most one first-person gun is shown", str(_shown_guns(get_tree().root)))
+	_report(EXPECTED_CHECKS)
+
+
+## The killer's view after the local player's death: it draws at once, hides health bars and a shell ballot,
+## runs its time, then hands the camera and the ballot back.
+func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	# A stand-in for the client shell's map ballot (gs-ui GSBallotPanel joins gs_hud_cover): drawn over the game, not built by it.
 	var ballot := Control.new()
 	ballot.add_to_group(&"gs_hud_cover")
@@ -129,13 +142,6 @@ func _run() -> void:
 	_check(ballot.modulate.a == 1.0 and ballot.visible, "the ballot is drawn again once the replay ends", str(ballot.modulate.a))
 	ballot.queue_free()
 	await _check_recoil(screen, killer)
-	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
-
-	await _test_final_killcam(gm, me, killer, bots)
-	await get_tree().process_frame
-	_check(_ghost_passes(get_tree().root).is_empty(), "after the deaths, kill views and final killcam no hidden view model still draws its gun", str(_ghost_passes(get_tree().root)))
-	_check(_shown_guns(get_tree().root) <= 1, "and at most one first-person gun is shown", str(_shown_guns(get_tree().root)))
-	_report(EXPECTED_CHECKS)
 
 
 ## The match-ending kill starts a final killcam that shows the real last kill.
