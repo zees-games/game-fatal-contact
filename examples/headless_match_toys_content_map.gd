@@ -379,21 +379,7 @@ func _test_map_look() -> void:
 	# Sun and fill both come from above and the ambient is a flat colour: an overhang's underside drew near black
 	# (FC judge, dm_box's corridor ceiling). A shadowless light from below lights the faces turned down.
 	_check_bounce(lit)
-	_check(
-		env != null and env.background_mode == Environment.BG_SKY and env.sky != null,
-		"and a sky, not a flat background"
-	)
-	_check(
-		env != null and env.tonemap_mode != Environment.TONE_MAPPER_LINEAR and env.glow_enabled,
-		"tone-mapped, with glow"
-	)
-	var top: Array = atrium.lighting["sky_top"]
-	var sky_material := env.sky.sky_material as ShaderMaterial if env != null and env.sky != null else null
-	var zenith = sky_material.get_shader_parameter("top_colour") if sky_material != null else null
-	_check(
-		zenith is Color and zenith.is_equal_approx(Color(top[0], top[1], top[2])),
-		"whose zenith is the map's own sky_top"
-	)
+	_check_sky(env, atrium)
 	lit.free()
 	_done()
 
@@ -642,6 +628,24 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 		", ".join(hidden)
 	)
 
+
+## The built-in map's sky: a real sky, tone-mapped with glow, its zenith the map's own sky_top.
+func _check_sky(env: Environment, map: FcMap) -> void:
+	_check(
+		env != null and env.background_mode == Environment.BG_SKY and env.sky != null,
+		"and a sky, not a flat background"
+	)
+	_check(
+		env != null and env.tonemap_mode != Environment.TONE_MAPPER_LINEAR and env.glow_enabled,
+		"tone-mapped, with glow"
+	)
+	var top: Array = map.lighting["sky_top"]
+	var sky_material := env.sky.sky_material as ShaderMaterial if env != null and env.sky != null else null
+	var zenith = sky_material.get_shader_parameter("top_colour") if sky_material != null else null
+	_check(
+		zenith is Color and zenith.is_equal_approx(Color(top[0], top[1], top[2])),
+		"whose zenith is the map's own sky_top"
+	)
 
 ## The dm_box corridor ceiling rendered black in the real-match judge (2026-12-15): sun and fill both come from above,
 ## so a down-facing surface needs a light of its own.
