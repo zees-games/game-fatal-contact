@@ -77,10 +77,8 @@ func _gather(game: FcGame, ids: Array, together: Array, here: Vector3) -> void:
 		game.tick({})
 
 
-func _run() -> void:
-	_check(FcGrenades.supported(), "fc_weapons is at the level the glue needs", str(GSAddonApi.build_level("fc_weapons")))
-	_test_wire()
-
+## A team game in live play: warmup refuses all damage (99180233), and this suite is about what hurts once play is live.
+func _live_game() -> FcGame:
 	var game := FcGame.new()
 	game.name = "G"
 	game.tick_rate = TICK_RATE
@@ -91,6 +89,15 @@ func _run() -> void:
 	var ready := game.setup(FcMap.dm_atrium())
 	_check(ready.ok, "a team game sets up", str(ready.error))
 	game.start(0)
+	game.match_node.rules.warmup_sec = 0.0
+	return game
+
+
+func _run() -> void:
+	_check(FcGrenades.supported(), "fc_weapons is at the level the glue needs", str(GSAddonApi.build_level("fc_weapons")))
+	_test_wire()
+
+	var game := _live_game()
 
 	_test_loadout(game)
 
