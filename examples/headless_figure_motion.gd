@@ -10,6 +10,7 @@ extends RefCounted
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FcContent := preload("../game/fc_content.gd")
+const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 
 ## The most the drawn gun may turn against the figure from one 64 Hz frame to the next (gs-player-char's carry check holds
 ## its own figure to the same at 60 Hz).
@@ -20,6 +21,9 @@ const SETTLE_FRAMES := 8
 const DEATH_FRAMES := 2
 ## The most the left hand may jump against the figure in one frame (metres) while a two-handed gun is drawn and settled.
 const MAX_HAND_JUMP_M := 0.25
+## The steepest the drawn barrel may stand against the figure in the climb phase (degrees from level): with the carry off on
+## a ladder the climb clip's raised arms held the gun straight up (owner footage 4Rrf); gs-player-char API 94 carries it.
+const MAX_CLIMB_BARREL_DEG := 45.0
 const STEP := 1.0 / 64.0
 
 var suite: GSGameCheckSuite
@@ -44,6 +48,9 @@ var _slide_frames := 0
 var _two_frames := 0
 var _hand_frames := 0
 var _ids_seen := {}
+var _climb_frames := 0
+## The steepest the gun's barrel points off the figure's level once settled, per phase (degrees).
+var _steep := {}
 
 
 func _init(p_suite: GSGameCheckSuite, p_game: Node) -> void:
@@ -68,6 +75,19 @@ func run(target: FcPlayer) -> void:
 	await _phase(target, "jump", 96, func(i: int, c: GSFpsCommand, _w: GSWeaponCommand) -> void:
 		c.move = Vector2(0, 1)
 		c.buttons = GSFpsCommand.BUTTON_SPRINT | (GSFpsCommand.BUTTON_JUMP if i % 40 == 0 else 0))
+	# A ladder in the open, 0.3 m deep and 5 m tall, its face to the east: walking west into it grabs it (bots climb the
+	# converted maps' ladders, and the 4Rrf footage saw a climbing bot's shotgun stood on end).
+	var mech := FcMapMechanics.new()
+	mech.ladders.append(AABB(Vector3(-130.3, 0.0, 99.5), Vector3(0.3, 5.0, 1.0)))
+	var no_mech: Variant = game.map.mechanics
+	game.map.mechanics = mech
+	target._use_map_volumes()
+	_respawn(target, Vector3(-129.5, 0.05, 100.0), 90.0)
+	await _phase(target, "climb", 96, func(_i: int, c: GSFpsCommand, _w: GSWeaponCommand) -> void:
+		c.yaw = 90.0
+		c.move = Vector2(0, 1))
+	game.map.mechanics = no_mech
+	target._use_map_volumes()
 	# A sprint along the west wall 1 m off its inner face (x = -150), turning 25 degrees into it early enough that the body
 	# carries sideways speed, a slide for the boost (the no-press run needs more than a sprint, as `wall_route_driver.gd`
 	# drives it), then a jump: touching the wall in the air that fast starts a run (`wall_run_auto`).
@@ -96,7 +116,12 @@ func run(target: FcPlayer) -> void:
 	await _phase(target, "dead", 96, func(_i: int, _c: GSFpsCommand, _w: GSWeaponCommand) -> void: pass)
 	_respawn(target, Vector3(-120.0, 0.05, 60.0), 0.0)
 	await _phase(target, "respawn", 96, func(_i: int, c: GSFpsCommand, _w: GSWeaponCommand) -> void: c.move = Vector2(0, 1))
+	_report()
 
+
+## Prints what each phase drew and checks it.
+func _report() -> void:
+	print("  climb frames %d; steepest barrel per phase: %s" % [_climb_frames, _steep])
 	for phase: String in _worst.keys():
 		print("  %s: worst gun turn %.1f deg/frame, %d hidden frames, %d flips, worst left-hand jump %.2f m, %d unsupported frames" % [
 			phase, _worst[phase], _hidden.get(phase, 0), _flips.get(phase, 0), _hand_jump.get(phase, 0.0), _unsupported.get(phase, 0)])
@@ -107,6 +132,9 @@ func run(target: FcPlayer) -> void:
 	suite._check(_ids_seen.size() >= 3, "the swaps draw at least three guns", str(_ids_seen.keys()))
 	suite._check(_wall_frames >= 8, "the wall-run phase draws a wall run", "%d frames" % _wall_frames)
 	suite._check(_slide_frames >= 8, "the slide phase draws a slide", "%d frames" % _slide_frames)
+	suite._check(_climb_frames >= 8, "the climb phase draws a ladder climb", "%d frames" % _climb_frames)
+	suite._check(_steep.get("climb", 90.0) <= MAX_CLIMB_BARREL_DEG, "climb: the barrel stays within %.0f deg of level, not up at the sky" % MAX_CLIMB_BARREL_DEG,
+		"steepest %.1f deg" % _steep.get("climb", 90.0))
 	for phase: String in _worst.keys():
 		suite._check(_flips.get(phase, 0) == 0, "%s: the gun never turns over %.0f deg against the figure between frames" % [phase, MAX_TURN_DEG],
 			"%d flips, worst %.1f deg" % [_flips.get(phase, 0), _worst[phase]])
@@ -171,6 +199,8 @@ func _sample(target: FcPlayer, phase: String) -> void:
 			state.position.z, Vector2(state.velocity.x, state.velocity.z).length(), state.is_grounded()])
 	if phase == "wall run":
 		_trace_frame += 1
+	if state.mode == target.ladder.mode_id:
+		_climb_frames += 1
 	if target._drawn_sliding(state):
 		_slide_frames += 1
 
@@ -192,6 +222,8 @@ func _sample(target: FcPlayer, phase: String) -> void:
 	var rel := Basis()
 	if drawn:
 		rel = (fig.global_transform.basis.orthonormalized().inverse() * weapon.global_transform.basis.orthonormalized())
+		if _since_change > SETTLE_FRAMES and not melee:
+			_steep[phase] = maxf(_steep.get(phase, 0.0), rad_to_deg(asin(clampf(absf((rel * Vector3.FORWARD).y), 0.0, 1.0))))
 		if _prev_drawn and _prev_id == id and _since_change > 0 and not melee:
 			var turn := rad_to_deg((_prev_basis.inverse() * rel).get_rotation_quaternion().get_angle())
 			_worst[phase] = maxf(_worst[phase], turn)
