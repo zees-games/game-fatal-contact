@@ -109,13 +109,13 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	_columns = 0
 	var natively := applies_natively()
 	# Fine laps (a recording): the script's gather (nb_gather), gs-sim's call and its writes (nb_call); np_* are the rest.
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	for net: Object in nets:
 		if net.batch_wants(tick):
 			_gather(net, natively)
 	if _nets.is_empty():
 		return 0
-	lap = FcFrameProbe.lap(&"nb_gather", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"nb_gather", lap)
 	_sync_wire()
 	if natively:
 		if _native.pull_apply(_nets, _moves, _columns, _weapons, _ids, GSFpsNetSync.timer_scale, _extras) != _nets.size():
@@ -127,7 +127,7 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 			return 0
 		for i in _nets.size():
 			_apply(_nets[i], out, i * _out_stride, _fitted[i])
-	FcFrameProbe.lap(&"nb_call", lap)
+	if lap != 0: FcFrameProbe.lap(&"nb_call", lap)
 	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 	var fine := FcFrameProbe.fine
 	for net: Object in _nets:

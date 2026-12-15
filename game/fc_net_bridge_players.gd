@@ -305,7 +305,7 @@ func _commands() -> Dictionary:
 
 	# A bot's commands are made here, in the slot a client's input lands in, so the game
 	# ticks it exactly as it ticks a person. It sees the present, so no view lag.
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
 	var driven: Array = []
 	var players: Array[FcPlayer] = []
@@ -332,7 +332,7 @@ func _commands() -> Dictionary:
 		behaviour.last_view_base = -1
 	# The serial path's thinks are in this loop too: sb_apply is the apply alone only under bot_threads.
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
-	t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
 
 	for session_id in _behaviours:
 		var behaviour: FcPlayerNet = _behaviours[session_id]
@@ -341,7 +341,7 @@ func _commands() -> Dictionary:
 		# The fourth is the tick that lag was measured from (the command's own tick, -1 for a bot): the shot
 		# rewinds from it, not from the tick the server applied the command on.
 		out[int(session_id)] = [behaviour.last_move, behaviour.last_fire, behaviour.last_view_lag, behaviour.last_view_base]
-	FcFrameProbe.lap(&"bc_table", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"bc_table", t_lap)
 
 	return out
 
@@ -669,17 +669,17 @@ func _tick_killview() -> void:
 		killview = game.make_killview_server()
 	var tick := game.current_tick()
 	var now := float(tick) / float(game.tick_rate)
-	var t_kv := FcFrameProbe.lap_start()
+	var t_kv := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The ring drops a row younger than its record gap, so skip building every eye (and its aux) on the ticks in between.
 	if now - _killview_recorded_at >= 1.0 / game.killview_rules.record_hz - 0.0001:
 		_killview_recorded_at = now
 		killview.record(now)
-	t_kv = FcFrameProbe.lap(&"kv_record", t_kv)
+	if t_kv != 0: t_kv = FcFrameProbe.lap(&"kv_record", t_kv)
 	for ready: Dictionary in killview.collect(now, tick):
 		var peer := peer_for_session(int(ready["victim"]))
 		if peer != 0:
 			send_event(peer, FcEvents.Kind.KILLVIEW, GSKillViewClip.pack(ready["clip"], ready["info"], FcEvents.KILLVIEW_BYTES))
-	FcFrameProbe.lap(&"kv_collect", t_kv)
+	if t_kv != 0: FcFrameProbe.lap(&"kv_collect", t_kv)
 
 
 ## Sends this tick's hits, each to the player who dealt it. A bot has no peer and is told

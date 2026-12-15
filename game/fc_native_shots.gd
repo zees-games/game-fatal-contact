@@ -110,9 +110,9 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 		super(shot, pellet, type, pen, excluded)
 		return
 
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var rows: PackedFloat64Array = _native.call(&"walk", pellet, shot.origin, shot.pellets[pellet], shot.max_range, _skip_sets)
-	lap = FcFrameProbe.lap(&"sh_walk", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"sh_walk", lap)
 	var count := rows.size() / _stride
 	for r in count:
 		if rows[r * _stride] == 9.0:
@@ -121,13 +121,13 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 	native_pellets += 1
 	for r in count:
 		_apply(rows, r * _stride, shot, pellet, type)
-	FcFrameProbe.lap(&"sh_apply", lap)
+	if lap != 0: FcFrameProbe.lap(&"sh_apply", lap)
 
 
 ## Brings the cache, the poses, the round and the exclusions up to this shot. False sends the shot to the script.
 func _sync(pen: GSPenetration, excluded: Array) -> bool:
 	var sets: Array[GSHitboxSet] = m._set_list
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var frame := Engine.get_physics_frames()
 	if prove_every_shot or frame != _proved_frame or sets != _sets:
 		_proved_frame = -1
@@ -135,7 +135,7 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 		if not _cache_current(sets) and not _rebuild(sets):
 			return false
 		_proved_frame = frame
-	lap = FcFrameProbe.lap(&"sh_cache", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"sh_cache", lap)
 	if not _layout_ok:
 		return false
 
@@ -167,9 +167,9 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 		var player := _players[i]
 		_poses[at + 13] = player._fit_k if player != null else -1.0
 	_skip_excluded(excluded)
-	lap = FcFrameProbe.lap(&"sh_poses", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"sh_poses", lap)
 	var posed := bool(_native.call(&"set_poses", _poses))
-	lap = FcFrameProbe.lap(&"sh_setposes", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"sh_setposes", lap)
 	if not posed:
 		return false
 
@@ -177,7 +177,7 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 	_mat_known.fill(0)
 	if pen == null:
 		_native.call(&"clear_pen")
-		FcFrameProbe.lap(&"sh_pen", lap)
+		if lap != 0: FcFrameProbe.lap(&"sh_pen", lap)
 		return true
 	_pen_params[0] = pen.power
 	_pen_params[1] = pen.max_depth
@@ -197,7 +197,7 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 		var group := _groups[g] if fine else GSHitzone.coarse(_groups[g])
 		_zones[g] = float(pen.body_zones.get(group, pen.body_zones.get(String(group), 1.0)))
 	var penned := bool(_native.call(&"set_pen", _pen_params, _zones))
-	FcFrameProbe.lap(&"sh_pen", lap)
+	if lap != 0: FcFrameProbe.lap(&"sh_pen", lap)
 	return penned
 
 

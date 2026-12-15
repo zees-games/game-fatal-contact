@@ -445,23 +445,23 @@ func _run_map_mechanics(start: Vector3, delta: float, clear := false) -> void:
 	var state := controller.state
 	if _map.mechanics.acts() or not ladder.volumes.is_empty() or not swim.volumes.is_empty():
 		_post_moved = true
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if clear and mechanics_verify:
 		_verify_clear(start, delta)
 	elif clear:
 		mechanics_skips += 1
 	else:
 		_map_volumes_act(start, delta)
-	t_lap = FcFrameProbe.lap(&"pm_sim", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"pm_sim", t_lap)
 
 	# A push moved the state after the controller wrote it out; the node follows, as the
 	# controller's own publish does, so the muzzle and the hitboxes are where the player is.
 	# Nothing moved it (most ticks): the node is already there, and a write would only send every child's transform round again.
 	if lean_tick and global_position == state.position:
-		FcFrameProbe.lap(&"pm_pos", t_lap)
+		if t_lap != 0: FcFrameProbe.lap(&"pm_pos", t_lap)
 		return
 	global_position = state.position
-	FcFrameProbe.lap(&"pm_pos", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"pm_pos", t_lap)
 
 ## The map's pushes, gravity and conveyors on the state, then the ladder and the water.
 func _map_volumes_act(start: Vector3, delta: float) -> void:
@@ -660,9 +660,9 @@ func hold(slot: int) -> void:
 ## GSLoadoutManager.resolve] returns: dictionaries of `slot`, `arsenal_slot`, `item` and `count`.
 func give_loadout(entries: Array[Dictionary]) -> void:
 	# sg_* laps (--sim_sections 2) split sl_give: clear, the item gives, the melee fallback, the hold.
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	arsenal.clear()
-	t_lap = FcFrameProbe.lap(&"sg_clear", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_clear", t_lap)
 
 	var catalogue := arsenal.catalogue
 	var hand := 0
@@ -698,14 +698,14 @@ func give_loadout(entries: Array[Dictionary]) -> void:
 	# Something under the 1 key whatever the document said. A loadout from before the
 	# melee slot names none, and a player whose last magazine runs dry should still have
 	# something to swing.
-	t_lap = FcFrameProbe.lap(&"sg_items", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_items", t_lap)
 	if not arsenal.has_slot(AwWeaponIds.SLOT_MELEE):
 		var _knife := arsenal.give(FcContent.melee_id())
-	t_lap = FcFrameProbe.lap(&"sg_melee", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_melee", t_lap)
 
 	if hand > 0:
 		hold(hand)
-	FcFrameProbe.lap(&"sg_hold", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sg_hold", t_lap)
 
 ## The default loadout, for a player who has not chosen one.
 func give_default_loadout() -> void:

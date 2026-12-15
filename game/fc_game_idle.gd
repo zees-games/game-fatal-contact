@@ -88,9 +88,9 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 	FcHullGrid.post_flushes += 1
 	if FcWeaponCensus.on: FcFrameProbe.count(&"wc_flush")
 	var input := _post_in if _post_in.size() == count * 10 else _post_in.slice(0, count * 10)
-	var t_rows := FcFrameProbe.lap_start()
+	var t_rows := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var out: PackedFloat64Array = _post_native.run_rows(input)
-	FcFrameProbe.lap(&"tf_rows", t_rows)
+	if t_rows != 0: FcFrameProbe.lap(&"tf_rows", t_rows)
 	if FcPlayer.weapon_idle_batch and _idle_batch_ready():
 		_flush_idle_batch(out, count, shots)
 	else:
@@ -110,13 +110,13 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 ## posted in roster order as before.
 func _flush_idle_batch(out: PackedFloat64Array, count: int, shots: Array[GSShot]) -> void:
 	var outs := _idle_batch_ticks(out, count)
-	var t_post := FcFrameProbe.lap_start()
+	var t_post := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if FcPlayer.post_rows_lean and FcPlayer.post_outcome_fast:
 		_scatter_idle(outs, count, shots)
 	else:
 		for k in range(count):
 			_post_outcome(_post_ids[k], _post_players[k], _post_moves[k], outs[k], shots)
-	FcFrameProbe.lap(&"tf_post", t_post)
+	if t_post != 0: FcFrameProbe.lap(&"tf_post", t_post)
 	outs.fill(null)
 
 

@@ -271,11 +271,11 @@ func tick(_delta: float) -> void:
 	if manager == null:
 		return
 	# Sub-spans of the sim host's w_effects (`--sim_sections 2`).
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	manager.advance(game.current_tick())
-	t_lap = FcFrameProbe.lap(&"ef_advance", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ef_advance", t_lap)
 	_apply_movement()
-	t_lap = FcFrameProbe.lap(&"ef_move", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ef_move", t_lap)
 
 
 ## Movement effects reach the controller through its tunables.

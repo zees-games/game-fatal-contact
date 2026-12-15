@@ -85,10 +85,10 @@ var _handles_cover: bool = false
 
 
 func _on_player_spawned_for_tools(player: FcPlayer) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if services != null and services.mod_tools != null:
 		services.mod_tools.respawned(StringName(str(player.player_id)))
-	FcFrameProbe.lap(&"sg_tools", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sg_tools", t_lap)
 
 
 ## maps.yml's `commands:` block (prefix and names), or empty with no file.

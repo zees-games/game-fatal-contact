@@ -115,9 +115,13 @@ static func think_begin(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 	if game == null or bot == null:
 		return [GSFpsCommand.new(), GSWeaponCommand.new()]
 
-	var t_gate := FcFrameProbe.lap_start()
+	# Per bot per tick: outside a recording the laps are skipped here, not called to return 0 (a static call each).
+	var fine := FcFrameProbe.fine
+	var t_gate := Time.get_ticks_usec() if fine else 0
 	var world := _tick_world(game, tick)
 	if coasts_now(world, bot, mind, tick):
+		if not fine:
+			return _recoil_comp(bot, mind, _coast(mind, tick), tick, tick_rate)
 		t_gate = FcFrameProbe.lap(&"bt_gate", t_gate)
 		var moved := _coast(mind, tick)
 		var t_move := FcFrameProbe.lap(&"bt_coast_move", t_gate)
@@ -125,7 +129,8 @@ static func think_begin(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 		FcFrameProbe.lap(&"bt_coast_recoil", t_move)
 		FcFrameProbe.lap(&"bt_coast", t_gate)
 		return coasted
-	FcFrameProbe.lap(&"bt_gate", t_gate)
+	if fine:
+		FcFrameProbe.lap(&"bt_gate", t_gate)
 	return think_setup(game, bot, mind, tick, tick_rate, world)
 
 
@@ -146,9 +151,11 @@ static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 	var idle := setup_brain(game, bot, mind, tick, tick_rate, world)
 	if not idle.is_empty():
 		return idle
-	var t_setup := FcFrameProbe.lap_start()
+	var fine := FcFrameProbe.fine
+	var t_setup := Time.get_ticks_usec() if fine else 0
 	setup_rest(world, bot, mind)
-	FcFrameProbe.lap(&"bt_setup", t_setup)
+	if fine:
+		FcFrameProbe.lap(&"bt_setup", t_setup)
 	return _PENDING
 
 
@@ -206,20 +213,20 @@ static func brain_ready(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 	var t_refresh := Time.get_ticks_usec()
 	world.refresh(tick, tick_rate)
 	FcFrameProbe.add(&"bot_refresh", t_refresh)
-	var t_setup := FcFrameProbe.lap_start()
+	var t_setup := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 
 	var pool := world.personas_for(personas_mode)
-	t_setup = FcFrameProbe.lap(&"bt_personas", t_setup)
+	if t_setup != 0: t_setup = FcFrameProbe.lap(&"bt_personas", t_setup)
 	# A brain a caller made itself (persona_epoch -1) is never replaced.
 	if mind.brain != null and mind.persona_epoch >= 0 and mind.persona_epoch != world.persona_epoch:
 		mind.brain = null
 	if mind.brain == null:
 		if not _take_brain_slot(world, tick):
-			FcFrameProbe.lap(&"bt_setup", t_setup)
+			if t_setup != 0: FcFrameProbe.lap(&"bt_setup", t_setup)
 			var idle := _out_pair(mind)
 			_clear(idle[0], idle[1])
 			return idle
-		var t_new := FcFrameProbe.lap_start()
+		var t_new := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var bot_seed := mind.seed if mind.seed != 0 else bot.player_id
 		var base := settings_base(world, game)
 		mind.settings_gen = world.plan_gen
@@ -233,8 +240,8 @@ static func brain_ready(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 		if body_tunables != null:
 			mind.brain.tricks.slide_speed = body_tunables.slide_min_speed * 1.18
 			mind.brain.tricks.wall_run_speed = body_tunables.wall_run_min_speed * 1.17
-		FcFrameProbe.lap(&"bt_brain_new", t_new)
-	FcFrameProbe.lap(&"bt_setup", t_setup)
+		if t_new != 0: FcFrameProbe.lap(&"bt_brain_new", t_new)
+	if t_setup != 0: FcFrameProbe.lap(&"bt_setup", t_setup)
 	return _PENDING
 
 
@@ -293,26 +300,26 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 	mind.t_world = null
 	mind.t_intent = null
 	var t_after := Time.get_ticks_usec()
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	unstrand(_game, bot, mind, intent)
 	var surf := world.surf_at(tick)
 	if surf != null:
 		surf.steer(bot, mind, intent, tick, tick_rate)
 	elif mind.ride != null:
 		mind.ride = null
-	t_lap = FcFrameProbe.lap(&"ba_surf", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_surf", t_lap)
 	_write(intent, move, fire)
-	t_lap = FcFrameProbe.lap(&"ba_write", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_write", t_lap)
 	_throw(bot, mind, intent, move, fire, tick, tick_rate)
 	# Only a bot that drew a kit switches; one on the default loadout plays as it always has.
 	if bot.has_meta(&"bot_loadout"):
 		_choose_gun(bot, mind, world, me, intent, fire, tick)
-	t_lap = FcFrameProbe.lap(&"ba_throw", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_throw", t_lap)
 	move.sanitise()
 	fire.sanitise()
-	FcFrameProbe.lap(&"ba_sanitise", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"ba_sanitise", t_lap)
 	FcFrameProbe.add(&"bot_after", t_after)
-	var t_tail := FcFrameProbe.lap_start()
+	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_schedule_beat(bot, mind, world, me, intent, move, fire, tick, tick_rate)
 	mind.last_think_tick = tick
 	# Copied into the bot's own pair, never handed out (a coast returns copies of it), so no two new commands a think.
@@ -323,7 +330,7 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 		mind.last_move.buttons &= _COAST_MOVE if intent.state != &"dead" else 0
 		mind.last_fire.buttons &= _COAST_FIRE if intent.state != &"dead" else 0
 	made = _recoil_comp(bot, mind, made, tick, tick_rate)
-	FcFrameProbe.lap(&"ba_tail", t_tail)
+	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
 	return made
 
 

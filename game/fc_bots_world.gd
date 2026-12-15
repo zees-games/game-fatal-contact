@@ -356,7 +356,7 @@ class World:
 		_players.clear()
 		_rated.clear()
 		_tunables = null
-		var t_lap := FcFrameProbe.lap_start()
+		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var teams := _team_mode()
 		var eye := FcPlayer.eye_height()
 		var aim := CHEST * FcPlayer.stand_height() / 1.8
@@ -374,18 +374,18 @@ class World:
 			_by_id.clear()
 			for c: GSBotContact in _contacts:
 				_by_id[c.id] = c
-		var t_hand := FcFrameProbe.lap_start()
+		var t_hand := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		_bot_rows.hand(self, tick)
-		FcFrameProbe.lap(&"br_hand", t_hand)
-		var t_obj := FcFrameProbe.lap_start()
+		if t_hand != 0: FcFrameProbe.lap(&"br_hand", t_hand)
+		var t_obj := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		_objective_refresh(teams)
-		FcFrameProbe.lap(&"brc_objective", t_obj)
-		t_lap = FcFrameProbe.lap(&"br_contacts", t_lap)
+		if t_obj != 0: FcFrameProbe.lap(&"brc_objective", t_obj)
+		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_contacts", t_lap)
 		if tiers != null:
 			_tier_begin()
-		t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
+		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
 		_near_refresh(_contacts, FcHullGrid.enabled)
-		FcFrameProbe.lap(&"br_near", t_lap)
+		if t_lap != 0: FcFrameProbe.lap(&"br_near", t_lap)
 
 	## [param p]'s contact for this tick: last tick's object, every field written again, as a fresh one would be, without a
 	## new object per player per tick.
@@ -425,11 +425,11 @@ class World:
 			c.wall_running = false
 			c.air_jump_ready = false
 		c.health = p.health.health / p.health.max_health if p.health != null and p.health.max_health > 0.0 else 1.0
-		var t_c := FcFrameProbe.lap_start()
+		var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		c.loadout = _loadout_of(p, tick)
-		t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
+		if t_c != 0: t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
 		_weapon_of(c, p)
-		FcFrameProbe.lap(&"brc_weapon", t_c)
+		if t_c != 0: FcFrameProbe.lap(&"brc_weapon", t_c)
 		return c
 
 	## The flags as the HUD shows them, or the hill, into [member GSBotWorld.objective], for the bots' team jobs (defend,
@@ -604,23 +604,23 @@ class World:
 			if _par_space == null:
 				return false
 			_par_glass = true
-		var t_pb := FcFrameProbe.lap_start()
+		var t_pb := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var _nav_warm := _nav_for_map()
 		var _surf_warm := surf_for_map()
-		t_pb = FcFrameProbe.lap(&"pb_warm", t_pb)
+		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_warm", t_pb)
 		# The brain prunes both each think; once here, theirs find nothing to remove.
 		prune_sight_blockers(now())
 		var _heard := sounds_after(1 << 60, now())
 		# The drop table for this tick, packed here once: the pickup on every worker reads it without the lock.
 		if _drops_prep:
 			call(&"prepare_drops")  # perf-lint: allow dynamic_call once per tick; named so a gs-bot below DROPS_PREP_LEVEL parses
-		t_pb = FcFrameProbe.lap(&"pb_prune_drops", t_pb)
+		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_prune_drops", t_pb)
 		_sight_par = _sight_bind(true)
-		t_pb = FcFrameProbe.lap(&"pb_sight", t_pb)
+		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_sight", t_pb)
 		# Each player's shot speed, once on main: a worker's projectile_speed reads it without a lock (it was the
 		# top world query at 32 bots, 43 us a call waiting on _par_lock). Brains never switch guns while in par.
 		_proj_prepare()
-		FcFrameProbe.lap(&"pb_proj", t_pb)
+		if t_pb != 0: FcFrameProbe.lap(&"pb_proj", t_pb)
 		par = true
 		return true
 
@@ -653,9 +653,9 @@ class World:
 			var held := _waypoints()
 			_par_lock.unlock()
 			return held
-		var t_lap := FcFrameProbe.lap_start()
+		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var points := _waypoints()
-		FcFrameProbe.lap(&"bot_waypoints", t_lap)
+		if t_lap != 0: FcFrameProbe.lap(&"bot_waypoints", t_lap)
 		return points
 
 	func _waypoints() -> PackedVector3Array:
@@ -698,9 +698,9 @@ class World:
 			# Filled by par_begin and only read while par is on: no lock.
 			var tuning: GSWeaponBallistics = _par_proj_tuning.get(shooter.id) if shooter != null else null
 			return tuning.speed if tuning != null else 0.0
-		var t_lap := FcFrameProbe.lap_start()
+		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var speed := _projectile_speed(shooter)
-		FcFrameProbe.lap(&"bot_proj_speed", t_lap)
+		if t_lap != 0: FcFrameProbe.lap(&"bot_proj_speed", t_lap)
 		return speed
 
 	func _projectile_speed(shooter: GSBotContact) -> float:

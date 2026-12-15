@@ -198,9 +198,9 @@ func _on_killed(entry: GSKillFeed.Entry) -> void:
 
 
 func _on_spawned(player: FcPlayer) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	spawned(str(player.player_id))
-	FcFrameProbe.lap(&"sg_spectate", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sg_spectate", t_lap)
 
 
 func on_leave(id: int) -> void:

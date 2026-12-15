@@ -448,7 +448,7 @@ func tick(commands: Dictionary = {}) -> void:
 
 	_pre_vy.clear()
 	var t_sim := Time.get_ticks_usec()
-	var t_tp := FcFrameProbe.lap_start()
+	var t_tp := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_ensure_roster()
 	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
 	# client alike, the space is the fallback.
@@ -457,32 +457,32 @@ func tick(commands: Dictionary = {}) -> void:
 	var hull_world: Object = null
 	if use_grid:
 		hull_world = _begin_hull_world()
-		t_tp = FcFrameProbe.lap(&"tp_hullw", t_tp)
+		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_hullw", t_tp)
 		if FcHullGrid.can_file(hull_world):
 			_hull_grid.begin_native(hull_world, _roster, _roster_ids)
 		else:
 			_hull_grid.begin(_roster, _roster_ids)
-		t_tp = FcFrameProbe.lap(&"tp_grid", t_tp)
+		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_grid", t_tp)
 	if is_authority:
 		# Once a tick, not once per player in the drop wiring's input: the trace is built later than the drop layer.
 		FcWeaponDropWiring.hook_shots(self)
 	if hull_world != null and FcHullGrid.batch and not GSFpsMotor.profile and _start_motor_batch(delta):
-		t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
+		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players_batched(commands, delta, hull_world, shots)
 		if _native_tick_on:
 			_native_tick.step(_roster, _roster_ids, hull_world, delta)
 		FcNativePhases.tally(FcNativePhases.MOTOR, true)
 	else:
-		t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
+		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players(commands, delta, use_grid, hull_world, shots)
 		if not _roster.is_empty():
 			FcNativePhases.tally(FcNativePhases.MOTOR, GSFpsPhysicsBody.native_enabled)
-	t_tp = FcFrameProbe.lap(&"tp_loop", t_tp)
+	if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_loop", t_tp)
 
 	_hull_grid.live = false
 	if hull_world != null:
 		hull_world.end()
-	FcFrameProbe.lap(&"tp_end", t_tp)
+	if t_tp != 0: FcFrameProbe.lap(&"tp_end", t_tp)
 	FcFrameProbe.add(&"tick_players", t_sim)
 
 	# The toys after everybody moved: a walk into a ball sends it on. Then every shot that
@@ -636,7 +636,7 @@ func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 		at = spawn.spawn_transform()
 
 	# Fine laps (`--sim_sections 2`): a round start respawns everybody in one tick.
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if player_stack != null:
 		var chosen := player_stack.choose_spawn(id)
 
@@ -650,10 +650,10 @@ func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 				"key": key, "why": chosen.error.message
 			})
 
-	t_lap = FcFrameProbe.lap(&"sp_choose", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_choose", t_lap)
 	player.hitboxes.enabled = true
 	player.spawn(at, tick, match_node.spawn_protection_ticks())
-	t_lap = FcFrameProbe.lap(&"sp_spawn", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_spawn", t_lap)
 	_spawned_tick[id] = _tick
 	_protect_anchor.erase(id)
 	_fired_tick.erase(id)
@@ -665,7 +665,7 @@ func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 		_sync_round_freeze()
 	elif want and player.is_alive():
 		_freeze_for_round(id, player)
-	t_lap = FcFrameProbe.lap(&"sp_freeze", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_freeze", t_lap)
 
 	# [b]`FcEffects.on_spawn` was written, documented, and called by nothing.[/b] It
 	# clears what survived the last life, stands the player up, and applies `PROTECTED` —
@@ -675,13 +675,13 @@ func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	# one respawn path.
 	if effects != null:
 		effects.on_spawn(id)
-	t_lap = FcFrameProbe.lap(&"sp_effects", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_effects", t_lap)
 
 	_apply_loadout_deferred(id)
-	t_lap = FcFrameProbe.lap(&"sp_loadout", t_lap)
+	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_loadout", t_lap)
 
 	player_spawned.emit(player)
-	FcFrameProbe.lap(&"sp_signal", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sp_signal", t_lap)
 
 func _on_match_state_changed(from: GSMatch.State, to: GSMatch.State) -> void:
 	# A new round has its own first blood, and nobody's revenge carries over from warmup.

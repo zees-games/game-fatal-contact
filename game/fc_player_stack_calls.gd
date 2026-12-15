@@ -141,9 +141,9 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	var known: Variant = _seen.get(key)
 	if known != null:
 		return bool(known)
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var sees := _traced_sight(from, to)
-	FcFrameProbe.lap(&"sp_see", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sp_see", t_lap)
 	_seen[key] = sees
 	return sees
 
@@ -170,9 +170,9 @@ func _site_seen_by_any(at: Vector3, enemies: Array) -> bool:
 			return true
 	if unknown.is_empty():
 		return false
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var seen := _traced_sights(unknown, at)
-	FcFrameProbe.lap(&"sp_see", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sp_see", t_lap)
 	var any := false
 	for k in unknown.size():
 		_seen[[unknown[k], at]] = seen[k] != 0
@@ -285,7 +285,7 @@ const SPAWN_OCCUPIED_RADIUS := 1.5
 
 ## Tells gs-spawn who stands on which site; only needed for the strict `one_per_spawn` rule, which refuses an occupied site. The spawning player does not occupy a site against themselves.
 func _push_spawn_occupancy(director: GSSpawnDirector, except_key: String) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var standing: Array[Vector3] = []
 
 	for player in game.players():
@@ -320,4 +320,4 @@ func _push_spawn_occupancy(director: GSSpawnDirector, except_key: String) -> voi
 
 	for site in sites:
 		site.occupants = maxi(0, by_id[site.id])
-	FcFrameProbe.lap(&"sp_occupancy", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"sp_occupancy", t_lap)

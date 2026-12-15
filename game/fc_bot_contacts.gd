@@ -274,9 +274,9 @@ func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], ti
 	by_player.assign(_g_by_player)
 	var keep := resident and _arms_fresh and _arm_native
 	var launch := _launch_enabled(world)
-	var t_g := FcFrameProbe.lap_start()
+	var t_g := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var wrote: int = native.call(&"gather", _g_list, contacts, teams, eye, aim, launch, true, keep)  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
-	t_g = FcFrameProbe.lap(&"bcg_gather", t_g)
+	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_gather", t_g)
 	if wrote < 0:
 		push_error("bot contacts: gs-sim's gather refused these players; the script loop gathers them from now on")
 		_has_gather = false
@@ -293,14 +293,14 @@ func _build_gathered(world: Object, native: Object, players: Array[FcPlayer], ti
 	_resident_filled(native, wrote, records, eye, aim, launch and _g_controlled, contacts.size())
 	_fresh = false
 	built += 1
-	t_g = FcFrameProbe.lap(&"bcg_filled", t_g)
+	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_filled", t_g)
 	_arms_fresh = _arm_gathered(world, native, players, contacts, tick)
-	t_g = FcFrameProbe.lap(&"bcg_arm", t_g)
+	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_arm", t_g)
 	_take_table(world, native, tick, contacts, _g_ids)
-	t_g = FcFrameProbe.lap(&"bcg_table", t_g)
+	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_table", t_g)
 	if rows:
 		_build_rows(world, native, contacts, _g_ids, true)
-	FcFrameProbe.lap(&"bcg_rows", t_g)
+	if t_g != 0: FcFrameProbe.lap(&"bcg_rows", t_g)
 	return true
 
 
@@ -392,11 +392,11 @@ func _build_head(row: int) -> void:
 
 ## [param c]'s loadout and weapon from [param p], as the script loop gives them when the arms are not built in gs-sim.
 func _build_dress(world: Object, c: GSBotContact, p: FcPlayer, tick: int) -> void:
-	var t_c := FcFrameProbe.lap_start()
+	var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	c.loadout = world._loadout_of(p, tick)
-	t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
+	if t_c != 0: t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
 	world._weapon_of(c, p)
-	FcFrameProbe.lap(&"brc_weapon", t_c)
+	if t_c != 0: FcFrameProbe.lap(&"brc_weapon", t_c)
 
 
 ## [method build] when gs-sim refused the records: off for good, the half-built contacts cleared, so the script loop builds them. Always false.
@@ -432,14 +432,14 @@ static func _launch_enabled(world: Object) -> bool:
 ## The loadouts, then the weapons in hand of [param contacts] through gs-sim's fill_arms (each style class interned once per definition);
 ## a gs-sim that declines them leaves it to the world's [code]_weapon_of[/code] from now on. Whether gs-sim wrote them.
 func _arm(world: Object, native: Object, players: Array[FcPlayer], contacts: Array, tick: int) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var t_c := FcFrameProbe.lap_start()
+	var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var n := players.size()
 	var keep := resident and _arms_fresh and not _arm_native and _arm_contacts.size() == n
 	_arm_native = false
 	arm_rows_kept += _arm_rows(world, native, players, contacts, tick, keep)
 	if keep and verify:
 		_verify_arms(world, native, players, contacts, tick)
-	FcFrameProbe.lap(&"brc_loadout", t_c)
+	if t_c != 0: FcFrameProbe.lap(&"brc_loadout", t_c)
 	return _arm_write(world, native, players, contacts)
 
 
@@ -481,7 +481,7 @@ func _arm_gather_row(world: Object, native: Object, p: FcPlayer, c: GSBotContact
 ## gs-sim's fill_arms of [member _arm_classes] and [member _arm_rounds] into [param contacts]; when it declines, the world's
 ## [code]_weapon_of[/code] writes them, from now on. Whether gs-sim wrote them.
 func _arm_write(world: Object, native: Object, players: Array[FcPlayer], contacts: Array) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var t_c := FcFrameProbe.lap_start()
+	var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var wrote: bool = native.fill_arms(contacts, _arm_classes, _arm_rounds, delta and _arms_fresh)
 	if wrote:
 		armed += 1
@@ -491,7 +491,7 @@ func _arm_write(world: Object, native: Object, players: Array[FcPlayer], contact
 		_arm_native = false
 		for i in players.size():
 			world._weapon_of(contacts[i], players[i])
-	FcFrameProbe.lap(&"brc_weapon", t_c)
+	if t_c != 0: FcFrameProbe.lap(&"brc_weapon", t_c)
 	if not wrote:
 		_arm_contacts.clear()
 	return wrote

@@ -194,9 +194,9 @@ func _present_held(remote: bool = false) -> void:
 	var shown := held_may_show()
 	held.visible = shown
 	# Sub-spans only in a recording (FcFrameProbe.fine): this runs per drawn body per frame.
-	var t_sprite := FcFrameProbe.lap_start()
+	var t_sprite := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_present_held_sprite(id)
-	FcFrameProbe.lap(&"r_held_sprite", t_sprite)
+	if t_sprite != 0: FcFrameProbe.lap(&"r_held_sprite", t_sprite)
 
 	# A remote body over this frame's budget keeps its old gun and tries again next frame.
 	if id != held.equipped() and (not remote or id == &"" or held_equip_allowed()):
@@ -211,7 +211,7 @@ func _present_held(remote: bool = false) -> void:
 
 	_present_fitting(id)
 
-	var t_hooks := FcFrameProbe.lap_start()
+	var t_hooks := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The hooks are told what the snapshot said; a remote gun whose switching/reloading/aim/charge/shown are what it was last told
 	# (and whose model is the same) is not told again except every HELD_RETELL frames (a person's carry can appear late).
 	var charge := mirror_charge if mirrored else 0.0
@@ -232,7 +232,7 @@ func _present_held(remote: bool = false) -> void:
 		_held_told_state = state
 		_held_told_charge = charge
 		_tell_held(id, state, charge)
-	FcFrameProbe.lap(&"r_held_hooks", t_hooks)
+	if t_hooks != 0: FcFrameProbe.lap(&"r_held_hooks", t_hooks)
 	_present_inspect(alive)
 
 	var fired := AwWeaponNet.uses_between(_seen_fire_seq, seq)

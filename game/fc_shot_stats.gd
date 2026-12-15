@@ -70,9 +70,9 @@ func _on_refused(shot: GSShot, reason: String) -> void:
 
 
 func _on_resolved(shot: GSShot) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_resolved(shot)
-	FcFrameProbe.lap(&"st_shotstats", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"st_shotstats", t_lap)
 
 
 func _resolved(shot: GSShot) -> void:

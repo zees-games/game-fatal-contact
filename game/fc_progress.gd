@@ -623,9 +623,9 @@ func _report_kill(killer: int, victim: int, entry: GSKillFeed.Entry) -> void:
 
 
 func _on_shot_resolved(shot: GSShot) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_shot_resolved(shot)
-	FcFrameProbe.lap(&"st_prog_shot", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"st_prog_shot", t_lap)
 
 
 func _shot_resolved(shot: GSShot) -> void:
@@ -648,9 +648,9 @@ func _shot_resolved(shot: GSShot) -> void:
 
 
 func _on_damage_applied(damage: GSDamage) -> void:
-	var t_lap := FcFrameProbe.lap_start()
+	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_damage_applied(damage)
-	FcFrameProbe.lap(&"st_prog_dmg", t_lap)
+	if t_lap != 0: FcFrameProbe.lap(&"st_prog_dmg", t_lap)
 
 
 func _damage_applied(damage: GSDamage) -> void:

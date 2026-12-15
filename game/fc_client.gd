@@ -95,9 +95,9 @@ func _present_bodies(delta: float) -> void:
 		if FcPlayer.present_crowd(bodies, delta, view_eye):
 			lap = FcFrameProbe.lap_start()
 			FcPlayer.close_render_batch()
-			var fig := FcFrameProbe.lap_start()
+			var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 			FcPlayer.close_figure_batch()
-			FcFrameProbe.lap(&"b_animate", fig)
+			if fig != 0: FcFrameProbe.lap(&"b_animate", fig)
 			FcFrameProbe.lap(&"b_figures", lap)
 			FcFrameProbe.add(&"bodies", t)
 			return

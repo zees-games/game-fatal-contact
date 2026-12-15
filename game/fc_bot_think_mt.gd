@@ -29,7 +29,7 @@ static func run(jobs: Array[FcBots.Mind], threads: int) -> void:
 	minds.clear()
 	var rows := PackedFloat64Array()
 	var world: FcBots.World = null
-	var t_mt := FcFrameProbe.lap_start()
+	var t_mt := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	for mind: FcBots.Mind in jobs:
 		var brain: Object = mind.brain  # Untyped: think_mt_row is gs-bot API 53, above the floor.
 		var row: PackedFloat64Array = brain.think_mt_row(mind.t_me, mind.t_world, mind.t_world.now())
@@ -43,9 +43,9 @@ static func run(jobs: Array[FcBots.Mind], threads: int) -> void:
 		return
 	if _pass == null:
 		_pass = ClassDB.instantiate(CLASS)
-	t_mt = FcFrameProbe.lap(&"tm_rows", t_mt)
+	if t_mt != 0: t_mt = FcFrameProbe.lap(&"tm_rows", t_mt)
 	var r: PackedInt32Array = _pass.perceive_all(minds, rows, world.sight_callable(), threads)
-	t_mt = FcFrameProbe.lap(&"tm_perceive", t_mt)
+	if t_mt != 0: t_mt = FcFrameProbe.lap(&"tm_perceive", t_mt)
 	for k in brains.size():
 		brains[k].think_mt_put(r.slice(2 * k, 2 * k + 2))
-	FcFrameProbe.lap(&"tm_put", t_mt)
+	if t_mt != 0: FcFrameProbe.lap(&"tm_put", t_mt)

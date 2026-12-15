@@ -467,16 +467,16 @@ func _net_state_applied(tick: int) -> void:
 		if groups != -1 and (groups & 7) != 7:
 			group_skips += 1
 
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if groups & (1 << GROUP_FPS):
 		_push_fps(player.controller.state)
-	lap = FcFrameProbe.lap(&"ns_fps", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"ns_fps", lap)
 	if groups & (1 << GROUP_COMBAT):
 		GSCombatNetSync.push(self, player.health)
-	lap = FcFrameProbe.lap(&"ns_combat", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"ns_combat", lap)
 	if groups & (1 << GROUP_WEAPONS):
 		_push_weapons()
-	lap = FcFrameProbe.lap(&"ns_weapons", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"ns_weapons", lap)
 
 	player.blinded = net_blind
 	player.challenge = net_challenge - 1
@@ -517,7 +517,7 @@ func _net_state_applied(tick: int) -> void:
 	elif player.health.alive and not player.hitboxes.enabled:
 		player.hitboxes.enabled = true
 		player.arsenal.disabled = false
-	var _lap := FcFrameProbe.lap(&"ns_rest", lap)
+	var _lap := FcFrameProbe.lap(&"ns_rest", lap) if lap != 0 else 0
 
 
 ## The weapon half of a snapshot, on whichever end is not the authority.

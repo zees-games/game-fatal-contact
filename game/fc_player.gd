@@ -65,17 +65,17 @@ static func close_render_batch() -> void:
 	var n := _q_rest_n
 	_q_rest_n = 0
 	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The turns first: a body's gun and tag were queued after its pose, and are applied after it here too.
 	if _batch_pose:
 		_apply_queued_poses()
-	lap = FcFrameProbe.lap(&"rb_pose", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
 	if _batch_held:
 		_apply_queued_held()
-	lap = FcFrameProbe.lap(&"rb_held", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
 	if _batch_tag:
 		_place_queued_tags()
-	FcFrameProbe.lap(&"rb_tags", lap)
+	if lap != 0: FcFrameProbe.lap(&"rb_tags", lap)
 	_anim_queueing = _batch_anim
 	if not (_batch_gate and _gate_queued(n)):
 		for i in n:
@@ -85,14 +85,14 @@ static func close_render_batch() -> void:
 	_anim_queueing = false
 	if _batch_anim:
 		_apply_queued_anim()
-	lap = FcFrameProbe.lap_start()
+	lap = Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	for i in n:
 		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body):
 			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
 		_q_rest[i] = null
 		_q_rest_drawn[i] = null
-	FcFrameProbe.lap(&"rb_tail", lap)
+	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
 	_batch_held = false
 	_batch_tag = false
 	_batch_anim = false
@@ -103,7 +103,7 @@ static func close_render_batch() -> void:
 ## Every queued body's anim gate in one gs-sim call, then [method _animate_figure] for each clip that steps. False
 ## (nothing done) on a wrong-sized answer, an error the extension already printed: the script gates the frame.
 static func _gate_queued(n: int) -> bool:
-	var t := FcFrameProbe.lap_start()
+	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if _q_gate_ids.size() != n:
 		_q_gate_ids.resize(n)
 		_q_gate_rows.resize(n * GATE_IN)
@@ -113,7 +113,7 @@ static func _gate_queued(n: int) -> bool:
 	_q_gate_rules[3] = STILL_AFTER_SEC
 	_q_gate_rules[4] = STILL_SPEED2
 	var steps: PackedFloat64Array = _render.gate(_q_gate_ids, _q_gate_rows, _q_gate_rules)
-	t = FcFrameProbe.lap(&"r_gate", t)
+	if t != 0: t = FcFrameProbe.lap(&"r_gate", t)
 	if steps.size() != n:
 		return false
 	for i in n:
@@ -128,7 +128,7 @@ static func _gate_queued(n: int) -> bool:
 				_render.gate_seed(_q_gate_ids[i], body._gate_slot())
 		if not is_nan(step):
 			body._animate_figure(_q_rest_drawn[i], step)
-	FcFrameProbe.lap(&"r_anim", t)
+	if t != 0: FcFrameProbe.lap(&"r_anim", t)
 	return true
 
 
@@ -273,13 +273,13 @@ func present(delta: float) -> void:
 			return
 		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
 		# seven clock reads and probe calls a frame bought nothing.
-		var t := FcFrameProbe.lap_start()
+		var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		_pose_body(drawn, yaw, delta, true)
-		t = FcFrameProbe.lap(&"r_pose", t)
+		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
-		t = FcFrameProbe.lap(&"r_held", t)
+		if t != 0: t = FcFrameProbe.lap(&"r_held", t)
 		_present_health_tag(delta)
-		FcFrameProbe.lap(&"r_tag", t)
+		if t != 0: FcFrameProbe.lap(&"r_tag", t)
 		if _render_open:
 			_defer_rest(delta, drawn)
 			return
@@ -327,13 +327,13 @@ func _present_rest(delta: float, drawn: GSFpsState) -> void:
 
 ## The figure's half of [method _present_rest]: the anim gate, then [method _animate_figure].
 func _present_anim_gate(delta: float, drawn: GSFpsState) -> void:
-	var t := FcFrameProbe.lap_start()
+	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if _gate_native:
 		_gate_take_back()
 	var step := _anim_gate_step(delta, drawn)
 	if not is_nan(step):
 		_animate_figure(drawn, step)
-	FcFrameProbe.lap(&"r_anim", t)
+	if t != 0: FcFrameProbe.lap(&"r_anim", t)
 
 
 ## The anim gate (`GSSimRemoteRender.gate` is its native twin): the game time the clip steps by this present, or NAN
@@ -375,19 +375,19 @@ func _level_crest() -> void:
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	# Each call is skipped when it would do nothing: no beacon or bubble shown or wanted, nothing broken to mend. At 127 bodies
 	# the three calls a frame were most of this tail, and almost every body has none of the three.
-	var t := FcFrameProbe.lap_start()
+	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if _crest_level and is_instance_valid(_crest) and _crest.visible:
 		_level_crest()
 	if beacon or beacon_marker != null:
 		_present_beacon(delta, drawn.position)
-	t = FcFrameProbe.lap(&"r_beacon", t)
+	if t != 0: t = FcFrameProbe.lap(&"r_beacon", t)
 	if protected_view or protection_bubble != null:
 		_present_bubble(drawn.position)
-	t = FcFrameProbe.lap(&"r_bubble", t)
+	if t != 0: t = FcFrameProbe.lap(&"r_bubble", t)
 	# Still called on a dead body: it notes the death a respawn mends after.
 	if _severed or _fell or not _broken.is_empty() or not is_alive():
 		_mend_body()
-	FcFrameProbe.lap(&"r_mend", t)
+	if t != 0: FcFrameProbe.lap(&"r_mend", t)
 
 ## Whether this remote body has stood still for [constant STILL_AFTER_SEC]: no speed, alive, and the same yaw, pitch,
 ## crouch, mode and shot count as at its last present. Any change restarts the count, so the very present it moves is full rate.

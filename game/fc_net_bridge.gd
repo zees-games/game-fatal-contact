@@ -434,11 +434,11 @@ func draw_frame(alpha: float = -1.0) -> void:
 	if alpha < 0.0:
 		alpha = net.clock.render_alpha()
 	# Laps (free outside a fine recording): the reconcile the manager flushes first, the draw, the feet below.
-	var lap := FcFrameProbe.lap_start()
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	net.flush_reconcile()
-	lap = FcFrameProbe.lap(&"i_recon", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"i_recon", lap)
 	net.interpolate_frame(alpha)
-	lap = FcFrameProbe.lap(&"i_apply", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"i_apply", lap)
 	_drawn_tick = -1.0
 	if net.interpolator != null and net.clock.is_synced():
 		_drawn_received = net.clock.received_tick()
@@ -455,7 +455,7 @@ func draw_frame(alpha: float = -1.0) -> void:
 				var other: FcPlayerNet = _behaviours[id]
 				if other.identity != null and not other.identity.is_predicted():
 					_drawn_feet[other.identity.net_id] = other.net_position
-		lap = FcFrameProbe.lap(&"i_feet", lap)
+		if lap != 0: lap = FcFrameProbe.lap(&"i_feet", lap)
 
 
 var _feet_lod: Object = null

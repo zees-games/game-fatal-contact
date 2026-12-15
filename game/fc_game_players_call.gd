@@ -144,9 +144,10 @@ func _pc_fill(n: int) -> void:
 		_pc_deltas = deltas
 		_ctl_batch.deltas = deltas
 		return
-	var t_run := FcFrameProbe.lap_start()
+	var t_run := Time.get_ticks_usec() if _pc_fine else 0
 	_player_pass.run(k)
-	FcFrameProbe.lap(&"pl_rows", t_run)
+	if _pc_fine:
+		FcFrameProbe.lap(&"pl_rows", t_run)
 	var out := _player_pass.out
 	for j in range(k):
 		var i: int = _pass_index[j]
@@ -214,15 +215,18 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if _head_due:
 		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
 		_head_due = false
-		var t_hp := FcFrameProbe.lap_start()
+		var t_hp := Time.get_ticks_usec() if fine else 0
 		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
-		FcFrameProbe.lap(&"pb_head_pass", t_hp)
+		if fine:
+			FcFrameProbe.lap(&"pb_head_pass", t_hp)
 	var rested := controller.state.position
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
 	var outcome: GSWeaponOutcome = null
-	var t_h := FcFrameProbe.lap_start()
+	# The laps here are skipped outside a recording ([param fine] is FcFrameProbe.fine), not called to return 0.
+	var t_h := Time.get_ticks_usec() if fine else 0
 	var head := player.tick_post_head(_tick, delta, fire)
-	t_h = FcFrameProbe.lap(&"pb_head", t_h)
+	if fine:
+		t_h = FcFrameProbe.lap(&"pb_head", t_h)
 	if not head:
 		if FcWeaponCensus.on: FcWeaponCensus.active(player)
 		# A weapon tick that does more than idle can reach other players: the waiting idle ones tick first, in order.
@@ -230,7 +234,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		outcome = player.tick_weapons(_tick)
 	elif post_lane:
 		_queue_post(id, player, move, post_from, row)
-		FcFrameProbe.lap(&"pb_postin", t_h)
+		if fine:
+			FcFrameProbe.lap(&"pb_postin", t_h)
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
 	else:
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_idle_alone")
