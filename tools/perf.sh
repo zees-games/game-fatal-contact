@@ -14,4 +14,7 @@ if [[ ${PERF_PRESET:-owner} == owner ]]; then
 	for a in "$@"; do [[ $a == --map ]] && has_map=1; [[ $a == -- ]] && break; done
 	[[ $has_map == 1 ]] || set -- "$@" --map omaha-v2
 fi
+# The box: --box beats PERF_BOX beats GPU_BOX (the fleet's "use staging" switch, which this preset ignored: a run told GPU_BOX=staging
+# still queued on staging02, behind a release smoke's Chrome holding the shared lock for up to 2 h, and ended at heavy's 100 min cap).
+[[ -n ${PERF_BOX:-} || -z ${GPU_BOX:-} ]] || export PERF_BOX=$GPU_BOX
 exec bash "$(dirname "$0")/../addons/gs_game/tools/gs_game_perf.sh" "$@"
