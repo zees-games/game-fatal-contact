@@ -135,8 +135,9 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 		_steps.append(tick - mind.last_think_tick)
 		_steps.append(mind.every)
 		mind.recoil_comp = Vector2.ZERO
-		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
-				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		var last_fire := mind.last_fire
+		if FcBots.recoil_compensation and last_fire != null \
+				and (last_fire.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0 and bot.arsenal != null:
 			var row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
 			if not row.is_empty():
 				firing.append(i)
@@ -319,8 +320,9 @@ static func _begin_columns(coast: Object, game: Object, world: FcBots.World, bat
 			continue
 		coasting.append(i)
 		mind.recoil_comp = Vector2.ZERO
-		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
-				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		var last_fire := mind.last_fire
+		if FcBots.recoil_compensation and last_fire != null \
+				and (last_fire.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0 and bot.arsenal != null:
 			var recoil_row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
 			if not recoil_row.is_empty():
 				firing.append(i)
@@ -388,8 +390,9 @@ static func _begin_split(coast: Object, game: Object, world: FcBots.World, batch
 		views.append(got[3 + k * 3])
 		_coasting.append(i)
 		mind.recoil_comp = Vector2.ZERO
-		if FcBots.recoil_compensation and bot.arsenal != null and mind.last_fire != null \
-				and mind.last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+		var last_fire := mind.last_fire
+		if FcBots.recoil_compensation and last_fire != null \
+				and (last_fire.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0 and bot.arsenal != null:
 			var recoil_row := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
 			if not recoil_row.is_empty():
 				_firing.append(i)

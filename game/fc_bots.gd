@@ -512,8 +512,9 @@ static func _recoil_comp(bot: FcPlayer, mind: Mind, cmds: Array[Object], tick: i
 	mind.recoil_comp = Vector2.ZERO
 	if not recoil_compensation:
 		return cmds
+	# The trigger first, and as a field read: most bots are not firing, so no arsenal read and no is_pressed call for them.
 	var fire: GSWeaponCommand = cmds[1]
-	if bot == null or bot.arsenal == null or not fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+	if (fire.buttons & GSWeaponCommand.BUTTON_ATTACK) == 0 or bot == null or bot.arsenal == null:
 		return cmds
 	var row := recoil_row(bot, recoil_share(mind))
 	return recoil_turn(mind, cmds, recoil_preview(row, tick, tick_rate) if not row.is_empty() else Vector2.ZERO)
@@ -614,11 +615,12 @@ static func _coast(mind: Mind, tick: int) -> Array[Object]:
 ## its last move's too ([method _coast] works them here, [code]GSSimBotCoast[/code] for a whole tick in FcBotCoast).
 static func coast_pair(mind: Mind, yaw: float, pitch: float) -> Array[Object]:
 	var made := _out_pair(mind)
-	var move := _keep_move(made[0], mind.last_move)
+	var last := mind.last_move
+	var move := _keep_move(made[0], last)
 	move.yaw = yaw
 	move.pitch = pitch
-	mind.last_move.yaw = yaw
-	mind.last_move.pitch = pitch
+	last.yaw = yaw
+	last.pitch = pitch
 	made[1] = _keep_fire(made[1], mind.last_fire)
 	return made
 
@@ -717,12 +719,16 @@ static func _nobody_near(me: GSBotContact, world: World) -> bool:
 ## Turns the brain's [member GSBotIntent.throw] into a person's presses: draw the throwable, cook it, let go along the brain's view,
 ## and draw what was held. While a throw is under way it owns the trigger, the slot and the view; the legs stay the brain's.
 static func _throw(bot: FcPlayer, mind: Mind, intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponCommand, tick: int, tick_rate: float) -> void:
+	var stage := mind.throw_stage
+	# Idle and not asked to throw (nearly every bot every tick): nothing below changes, and the stage is already 0.
+	if stage == 0 and not intent.throw:
+		return
 	var arsenal := bot.arsenal
 	if arsenal == null or not bot.is_alive():
 		mind.throw_stage = 0
 		return
-	if mind.throw_stage == 0:
-		if not intent.throw or not _has_throwable(arsenal):
+	if stage == 0:
+		if not _has_throwable(arsenal):
 			return
 		mind.throw_stage = THROW_DRAW
 		mind.throw_view = Vector2(intent.yaw, intent.pitch)
