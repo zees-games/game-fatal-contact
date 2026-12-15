@@ -46,9 +46,9 @@ const SUPPORT_RISE_M := 0.01
 ## model's cached box, clipped to the frame), and lands where the hip hold planned it ([method _check_gun_on_screen]).
 ## The quad launcher drew 45% wide (weapon-polish judge round 1, D2). A first draft summed every mesh's own box unclipped
 ## (1.24-1.78 of the frame at the row's scale 0.4, against a planned 0.41 x 0.49) while the fit measured the model's box
-## clipped: no row could satisfy both. Its grip hand is still drawn below the frame (y 1.13-1.33, D1; 1.03 at the default
-## `hip_fit_grip_y` 0.88, 0.89 at 0.8, which shrinks the gun to 0.18 screen heights and fails aw_selftest's hip bands):
-## the hands-on-screen check joins this list with the model change that fixes it.
+## clipped: no row could satisfy both. Its grip hand drew below the frame (y 1.03 at `hip_fit_grip_y` 0.88) while the
+## model's origin sat 0.06 above the grip socket; fc-weapons re-origined it at the socket (2026-12-15), so the quad is in
+## SCREEN_RELOADS too.
 const LAUNCHERS: Array[StringName] = [&"quad_launcher"]
 ## How far (0..1 of the frame) the drawn gun's box may sit from the hip hold's planned box at rest.
 const PLAN_SLACK := 0.03
@@ -63,7 +63,7 @@ const WRAP_PALM := 0.5
 const CONTACT_M := 0.02
 ## The launchers whose hands stay on screen (ViewarmsScreen) at the hip and on every reload frame: the rocket launcher's
 ## support hand reached for a point ahead of its muzzle, off the frame, and popped back clamped (weapon-polish judge D1).
-const SCREEN_RELOADS: Array[StringName] = [&"launcher"]
+const SCREEN_RELOADS: Array[StringName] = [&"launcher", &"quad_launcher"]
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
