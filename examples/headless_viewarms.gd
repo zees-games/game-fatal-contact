@@ -9,6 +9,7 @@ extends GSGameCheckSuite
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
 const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
+const ViewarmsMatch := preload("viewarms_match.gd")
 const ViewarmsSize := preload("viewarms_size.gd")
 
 const SHARDS := 4
@@ -115,6 +116,7 @@ func _run() -> void:
 		_check(false, "the offline client arms its player")
 		_report_sections(0, 0, 1)
 		return
+	ViewarmsMatch.hold(_client)
 	# What a player sees starts when the loading cover lifts: under it the gate holds the player frozen and the
 	# first equip's arms are still settling, which is not drawn. The cover now also waits for the weapon models.
 	if not await _until(func() -> bool: return bool(_client.call(&"is_ready_to_show")), 60.0):
@@ -122,6 +124,9 @@ func _run() -> void:
 		_report_sections(0, 0, 1)
 		return
 	_check_models_warmed()
+	# The match is held (ViewarmsMatch): a warmup's or a match's end re-arms everybody with the default loadout.
+	var settled: bool = await _until(func() -> bool: return ViewarmsMatch.settled(_client) and _holding(), 30.0)
+	_check(settled, "the match is held in warmup or a live round before the first weapon (its end re-arms everybody)", "match state %d" % ViewarmsMatch.state(_client))
 	var me = _client.get("player")
 	me.health.invulnerable = true
 	var ids: Array = AwWeaponCatalogue.table().keys()
@@ -707,7 +712,9 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 				worst.scale = skeleton.global_transform.basis.get_scale().x
 				# Where the hand and its target sat in the eye's frame, and the hold: an intermittent miss (incendiary look down 0.9 m) is read from the line alone.
 				var eye_of: Transform3D = camera.global_transform.affine_inverse()
-				worst.seen = "pose %s, %s, hand %s, target %s in the eye's frame" % [arms.get(&"_pose"), "two hands" if grip.is_two_hand() else "one hand", (eye_of * hand).snapped(Vector3.ONE * 0.01), (eye_of * target).snapped(Vector3.ONE * 0.01)]
+				var player: Node = _client.get("player")
+				var cur: Variant = player.arsenal.current() if player != null and player.arsenal != null else null
+				worst.seen = "pose %s, %s, hand %s, target %s in the eye's frame; drawn %s, in hand %s" % [arms.get(&"_pose"), "two hands" if grip.is_two_hand() else "one hand", (eye_of * hand).snapped(Vector3.ONE * 0.01), (eye_of * target).snapped(Vector3.ONE * 0.01), vm.get(&"_id"), cur.def.id if cur != null else &"-"]
 			var drawn: Vector3 = animated.global_transform * (pair[2] as Vector3)
 			worst.pixel = maxf(worst.pixel, camera.unproject_position(pair[1]).distance_to(camera.unproject_position(drawn)))
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)
