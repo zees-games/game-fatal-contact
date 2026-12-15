@@ -5,6 +5,7 @@ extends "fc_nameplate_cvars.gd"
 const FcPlayer := preload("fc_player.gd")
 const FcBotBrain := preload("fc_bot_brain.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
+const FcSimPool := preload("fc_sim_pool.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcHullNear := preload("fc_hull_near.gd")
@@ -43,6 +44,7 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(64.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotThreads.threads = maxi(0, int(new_value.to_float())))
+	_add_sim_pool_cvars()
 	# On by default (FcPlayerStack._static_init): with a gs-sim whose mind is worker_safe, native brains
 	# stay native on bot_threads workers (gs-bot API 34 par_ready), and a 64-player sim host on staging02 spends
 	# ~0.25 ms/tick less on bot_brain (nightly simhost-bot-native-glue-1). An older library thinks in script there.
@@ -221,6 +223,22 @@ func _add_motor_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcContent.carry_fast = new_value.to_float() >= 0.5)
+
+
+## gs-sim's pool of helper threads, which its parallel batches (bot perception, motors, snapshots) share; see [FcSimPool].
+func _add_sim_pool_cvars() -> void:
+	add_cvar("sv_native_pool_threads", str(FcSimPool.threads),
+		"Most threads a gs-sim batch runs on, the calling one included (0 every hardware thread; 1 every batch on its caller). Needs a gs-sim with GSSimPool; an older one ignores it",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSimPool.threads = maxi(0, int(new_value.to_float()))
+			FcSimPool.apply())
+	add_cvar("sv_native_pool_spin_usec", str(FcSimPool.spin_usec),
+		"Microseconds an idle gs-sim helper spins before it sleeps, so a batch soon after the last finds it awake (0 sleeps at once, the default). Needs a gs-sim with GSSimPool; an older one ignores it",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSimPool.spin_usec = maxi(0, int(new_value.to_float()))
+			FcSimPool.apply())
 
 
 ## The batched players' loop passes that answer the whole roster in one gs-sim call (activity, body gates, rows fill, post head).

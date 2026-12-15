@@ -1,6 +1,7 @@
 extends "fc_server_suite.gd"
 
 const FcTestPorts := preload("test_ports.gd")
+const FcSimPool := preload("../game/fc_sim_pool.gd")
 
 ## Fatal Contact's console names on a real dedicated server: the game's own are `fc_*`, the map
 ## change is gs-map's `map`, and an old `arena_*` name is only a hidden shim that says loudly
@@ -10,8 +11,8 @@ var PORT := FcTestPorts.free_port()
 const SERVER_DIR := "user://fc_console_names"
 const TICK_RATE := 64
 
-const SECTIONS := 3
-const CHECKS := 13
+const SECTIONS := 4
+const CHECKS := 18
 
 
 func _ready() -> void:
@@ -27,6 +28,7 @@ func _run() -> void:
 		_test_new_names()
 		_test_no_old_names_listed()
 		_test_old_names_forward()
+		_test_sim_pool_cvars()
 
 	_teardown()
 	GSPaths.remove_tree(SERVER_DIR)
@@ -87,4 +89,25 @@ func _test_old_names_forward() -> void:
 		"arena_stats_report points at stats_report, and is no silent alias")
 	_check(console.find_cvar("arena_stats_report") == null and console.find_cvar("fc_stats_report") == null,
 		"no stats_report alias cvar is left")
+	_done()
+
+
+func _test_sim_pool_cvars() -> void:
+	_section("gs-sim's pool cvars: 0 is auto, a library without GSSimPool is left alone")
+	var console := _server.console
+	var threads := console.find_cvar("sv_native_pool_threads")
+	var spin := console.find_cvar("sv_native_pool_spin_usec")
+	_check(threads != null and spin != null, "sv_native_pool_threads and sv_native_pool_spin_usec exist")
+	_check(threads.get_int() == 0 and spin.get_int() == 0, "both default to 0 (every core, sleep at once)")
+	threads.force_set("3")
+	spin.force_set("50")
+	_check(FcSimPool.threads == 3 and FcSimPool.spin_usec == 50, "the cvars set the pool's values")
+	if FcSimPool.available():
+		var pool: Object = ClassDB.instantiate(FcSimPool.CLASS)
+		_check(int(pool.call(&"max_threads")) == 3, "and the library's cap follows", str(pool.call(&"max_threads")))
+	else:
+		_check(not FcSimPool.apply(), "without GSSimPool, apply does nothing and does not fail")
+	threads.force_set("0")
+	spin.force_set("0")
+	_check(FcSimPool.threads == 0 and FcSimPool.spin_usec == 0, "0 puts both back to auto")
 	_done()
