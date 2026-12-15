@@ -79,7 +79,7 @@ func _test_bots_capture(label: String, ids: Array, map: FcMap = null, home: bool
 	var total := 0
 	for k in ctf.scores:
 		total += int(ctf.scores[k])
-	print("takes=%d captures=%d closest %.1f/%.1f m" % [takes, total, near[1], near[2]])
+	print("takes=%d captures=%d closest %.1f/%.1f m, flags %.0f m apart" % [takes, total, near[1], near[2], (flag_at[1] as Vector3).distance_to(flag_at[2])])
 	_check(takes > 0, "bots pick up the enemy flag within %d s" % SIM_SECONDS, "takes %d, closest approach to flag1 %.1f m and flag2 %.1f m, flags at %s" % [takes, near[1], near[2], flag_at])
 	if home:
 		_check(total > 0, "and bring one home within %d s" % SIM_SECONDS, str(ctf.scores))
