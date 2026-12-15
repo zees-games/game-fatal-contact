@@ -11,6 +11,7 @@ const FcViewArms := preload("../game/fc_view_arms.gd")
 const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
 const ViewarmsMatch := preload("viewarms_match.gd")
 const ViewarmsSize := preload("viewarms_size.gd")
+const ViewarmsScreen := preload("viewarms_screen.gd")
 
 const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
@@ -60,13 +61,9 @@ const WRAP_PALM := 0.5
 ## weapon's own mesh (metres). The wrap check measures against the grip socket, which the rows place; this one against the
 ## triangles the eye sees (weapon-prod-gate-1 C). The revolver's gloves wrapped a socket left of its handle (judge rev4).
 const CONTACT_M := 0.02
-## The sidearm hands on screen at the hip ([method _check_hands_on_screen]), on a 16:9 view (0..1, y down): every
-## knuckle of both hands left of the HUD's right column (the weapon slots and the ammo panel start 1110 px across a
-## 1280 px window) and above the bottom edge. The revolver's hands sat at x 0.78-0.91, y 0.85-0.99, under the slots
-## and cut by the edge, so the judge read them as flat paddles beside a grip it could not see (real_match round 14).
-const SCREEN_ASPECT := 16.0 / 9.0
-const HUD_COLUMN_X := 1110.0 / 1280.0
-const SCREEN_BOTTOM_Y := 0.97
+## The launchers whose hands stay on screen (ViewarmsScreen) at the hip and on every reload frame: the rocket launcher's
+## support hand reached for a point ahead of its muzzle, off the frame, and popped back clamped (weapon-polish judge D1).
+const SCREEN_RELOADS: Array[StringName] = [&"launcher"]
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
@@ -194,6 +191,8 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_hands_on_screen(id)
 				if id in LAUNCHERS:
 					_check_gun_on_screen(id)
+				if id in SCREEN_RELOADS:
+					_check_hands_on_screen(id)
 				if id in FRONT_GRIP_SIDEARMS:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
@@ -261,9 +260,14 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	if not _check(began, "%s reloads" % id, "key held %d ms, switching %s, magazine %d" % [Time.get_ticks_msec() - began_ms, me.arsenal.is_switching(), me.arsenal.current().magazine]):
 		return false
 	var grew := {"drift": 0.0, "key": "", "mesh": "-", "n": 0}
+	var seen := {"n": 0, "out": 0, "off": -INF, "line": "-"}
 	while me.arsenal.is_reloading():
 		await _sample(worst, 0.0)
 		_size_drift(first_size, grew, me, id)
+		if id in SCREEN_RELOADS and _holding():
+			ViewarmsScreen.worst(_client, seen)
+	if id in SCREEN_RELOADS:
+		_check(seen.n > 0 and seen.out == 0, "%s reload: both hands stay on screen on every frame (%d of %d frames off it, worst %+.2f past the edge)" % [id, seen.out, seen.n, seen.off], "%s; off by phase %s" % [seen.line, seen.get("phases", {})])
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 	return true
 
@@ -434,33 +438,11 @@ func _check_handle_loop(id: StringName) -> void:
 	_check(inside == 2, "%s hip: the drawn handle's axis passes inside the firing hand's middle and ring loops (%d of 2)" % [id, inside], line)
 
 
-## Both hands' knuckles (every finger's first joint) and wrists, projected through the eye's lens on a 16:9 view, sit
-## left of the HUD's right column and above the bottom edge ([constant HUD_COLUMN_X], [constant SCREEN_BOTTOM_Y]).
+## Both hands sit left of the HUD's right column and above the bottom edge (ViewarmsScreen).
 func _check_hands_on_screen(id: StringName) -> void:
-	var held: GSPlayerViewArms = (_client.get("view_arms") as Node3D).get(&"arms")
-	var camera: Camera3D = _client.get("player").camera
-	var to_cam := camera.global_transform.affine_inverse()
-	var half := tan(deg_to_rad(camera.fov) * 0.5)
-	var most := Vector2(-INF, -INF)
-	var line := ""
-	for hand: GSViewHand in held.hands():
-		var skeleton: Skeleton3D = hand.get(&"_skeleton")
-		var points: Array[Vector3] = [hand.global_position]
-		for chain: Array in hand.get(&"_joints"):
-			points.append(skeleton.global_transform * skeleton.get_bone_global_pose(int(chain[0])).origin)
-		var lo := Vector2(INF, INF)
-		var hi := Vector2(-INF, -INF)
-		for p in points:
-			var c := to_cam * p
-			if c.z > -0.001:
-				hi = Vector2(INF, INF)
-				continue
-			var s := Vector2(0.5 + 0.5 * (c.x / -c.z) / (half * SCREEN_ASPECT), 0.5 - 0.5 * (c.y / -c.z) / half)
-			lo = lo.min(s)
-			hi = hi.max(s)
-		most = most.max(hi)
-		line += " %s x %.2f-%.2f y %.2f-%.2f" % [hand.name, lo.x, hi.x, lo.y, hi.y]
-	_check(most.x <= HUD_COLUMN_X and most.y <= SCREEN_BOTTOM_Y, "%s hip: both hands are on screen left of the HUD column (x %.2f <= %.2f, y %.2f <= %.2f)" % [id, most.x, HUD_COLUMN_X, most.y, SCREEN_BOTTOM_Y], line)
+	var now := ViewarmsScreen.hands(_client)
+	var most: Vector2 = now.most
+	_check(ViewarmsScreen.on_screen(most), "%s hip: both hands are on screen left of the HUD column (x %.2f <= %.2f, y %.2f <= %.2f)" % [id, most.x, ViewarmsScreen.HUD_COLUMN_X, most.y, ViewarmsScreen.SCREEN_BOTTOM_Y], now.line)
 
 
 ## The drawn gun at the hip on a 16:9 view: the model's cached box ([method AwModelCache.bounds]) through the weapon node
