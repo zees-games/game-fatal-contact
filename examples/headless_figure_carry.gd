@@ -20,6 +20,9 @@ const MAX_SUPPORT_GAP_M := 0.08
 const MAX_TOP_OVER_SHOULDER_M := 0.15
 ## The most the Rail Rifle's muzzle may point down at the ready (degrees): the judge saw it aimed at the floor while running.
 const MAX_RAIL_DOWN_DEG := 10.0
+## tools/real_match.sh (gs-game's real match capture) films first person, then turns the view behind for 0.2 s and saves it.
+const HIDDEN_FRAMES := 6
+const SEEN_FRAMES := 12
 
 var suite: GSGameCheckSuite
 
@@ -58,8 +61,13 @@ func run(target: FcPlayer) -> void:
 ## straight at the floor, the support hand was off the gun, and a dark block stood above the right shoulder. Judge round 9
 ## (after the hold fixes): crouched, idle or running, the support hand hung a hand-width under the fore-end (D1), and at spawn
 ## and walking the gun hung one-handed, muzzle down at the hip (D3): the crouch, walk, deploy and after-a-shot cases.
-func run_rail(target: FcPlayer) -> void:
+## [param batched] steps the figure as the real client does with cl_figure_batch on: queued by the body and stepped in one
+## GSHumanoidFigureBatch.animate_all, not by the figure's own animate.
+## [param toggled]: drawn as tools/real_match.sh films its own player, first person (the body's own view, the held gun hidden)
+## then seen from behind for [constant SEEN_FRAMES] frames, measured on that last frame, the one the capture saves.
+func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 	var id := &"charge_rifle"
+	var path := ("batched" if batched else "own") + (", seen from behind for 0.2 s" if toggled else "")
 	var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
 	if not suite._check(art != null and FcPlayer._carry_class(id) == &"sniper", "%s is drawn in the sniper carry by others" % id):
 		return
@@ -81,13 +89,23 @@ func run_rail(target: FcPlayer) -> void:
 		var worst_top := -INF
 		fig.carry.switching = case[4]
 		for i in SETTLE * 2:
+			var phase := i % (HIDDEN_FRAMES + SEEN_FRAMES)
+			if toggled:
+				var seen := phase >= HIDDEN_FRAMES
+				fig.first_person = FcPlayer.OWN_VIEW_THIRD if seen else FcPlayer.OWN_VIEW_BODY
+				held.visible = seen
 			fig.set_motion({"sprinting": case[2], "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
 					"crouched": float(case[3]) > 0.5, "crouch": float(case[3])})
 			if case[5] and i % 40 == 0:
 				held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
-			fig.animate(float(case[1]), 1.0 / 60.0)
+			if batched:
+				FcPlayer.open_figure_batch()
+				target._step_figure(float(case[1]), 1.0 / 60.0)
+				FcPlayer.close_figure_batch()
+			else:
+				fig.animate(float(case[1]), 1.0 / 60.0)
 			await suite.get_tree().process_frame
-			if i < SETTLE:
+			if i < SETTLE or (toggled and phase != HIDDEN_FRAMES + SEEN_FRAMES - 1):
 				continue
 			var inv: Transform3D = fig.global_transform.affine_inverse()
 			var m: Transform3D = inv * held.muzzle_transform()
@@ -97,7 +115,7 @@ func run_rail(target: FcPlayer) -> void:
 			worst_gap = maxf(worst_gap, hand.distance_to(held._support_world()))
 			worst_reach = maxf(worst_reach, held._reachable(held._support_world(), fig).distance_to(held._support_world()))
 			var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
-			if i % 15 != 0:
+			if i % 15 != 0 and not toggled:
 				continue
 			for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
 				if not mi.is_visible_in_tree() or mi.top_level or mi.mesh == null:
@@ -105,14 +123,16 @@ func run_rail(target: FcPlayer) -> void:
 				var xf: Transform3D = inv * mi.global_transform
 				for v: Vector3 in mi.mesh.get_faces():
 					worst_top = maxf(worst_top, (xf * v).y - shoulder.y)
-		print("  rail %s: muzzle %.0f deg down, support hand %.3f m off the fore-end, gun top %.3f m over the shoulder" % [
-			case[0], worst_down, worst_gap, worst_top])
-		suite._check(worst_down < MAX_RAIL_DOWN_DEG, "%s %s by others: the muzzle at most %.0f deg down (worst %.0f)" % [id, case[0], MAX_RAIL_DOWN_DEG, worst_down])
+		print("  rail %s (%s): muzzle %.0f deg down, support hand %.3f m off the fore-end, gun top %.3f m over the shoulder" % [
+			case[0], path, worst_down, worst_gap, worst_top])
+		suite._check(worst_down < MAX_RAIL_DOWN_DEG, "%s %s by others (%s): the muzzle at most %.0f deg down (worst %.0f)" % [id, case[0], path, MAX_RAIL_DOWN_DEG, worst_down])
 		# Through a swap gs-player-char frees the support hand on purpose (GSHumanoidCarryPose.FREE_FROM: it leaves the
 		# foregrip for free_hand); a held two-handed deploy is that addon's to give, so here only the gun's line is judged.
 		if not case[4]:
-			suite._check(worst_gap < MAX_SUPPORT_GAP_M, "%s %s by others: the support hand on the fore-end (worst %.3f m off, under %.2f; reachable %.3f off)" % [
-				id, case[0], worst_gap, MAX_SUPPORT_GAP_M, worst_reach])
-		suite._check(worst_top < MAX_TOP_OVER_SHOULDER_M, "%s %s by others: nothing of the gun stands above the shoulder (worst %.3f m, under %.2f)" % [
-			id, case[0], worst_top, MAX_TOP_OVER_SHOULDER_M])
+			suite._check(worst_gap < MAX_SUPPORT_GAP_M, "%s %s by others (%s): the support hand on the fore-end (worst %.3f m off, under %.2f; reachable %.3f off)" % [
+				id, case[0], path, worst_gap, MAX_SUPPORT_GAP_M, worst_reach])
+		suite._check(worst_top < MAX_TOP_OVER_SHOULDER_M, "%s %s by others (%s): nothing of the gun stands above the shoulder (worst %.3f m, under %.2f)" % [
+			id, case[0], path, worst_top, MAX_TOP_OVER_SHOULDER_M])
 	fig.carry.switching = false
+	fig.first_person = FcPlayer.OWN_VIEW_THIRD
+	held.visible = true

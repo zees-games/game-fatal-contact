@@ -73,6 +73,8 @@ func _run() -> void:
 	if target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
 		await FigureCarry.new(self).run_rail(target)
+		await FigureCarry.new(self).run_rail(target, true)
+		await FigureCarry.new(self).run_rail(target, false, true)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
