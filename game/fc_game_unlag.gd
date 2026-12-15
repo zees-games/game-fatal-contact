@@ -360,7 +360,8 @@ func _unlag_record() -> void:
 			ticks.fill(-1)
 		positions[slot] = player.global_position
 		ticks[slot] = _tick
-		crouches[slot] = player.controller.state.crouch_fraction if player.controller != null else 0.0
+		var ctl := player.controller  # one named get, not two
+		crouches[slot] = ctl.state.crouch_fraction if ctl != null else 0.0
 		ring[0] = positions
 		ring[1] = ticks
 		ring[2] = crouches
@@ -378,7 +379,8 @@ func _unlag_record_native(native: RefCounted) -> void:
 		var player: FcPlayer = _players[id]
 		_ur_ids[i] = id
 		_ur_feet[i] = player.global_position
-		_ur_crouch[i] = player.controller.state.crouch_fraction if player.controller != null else 0.0
+		var ctl := player.controller  # one named get, not two
+		_ur_crouch[i] = ctl.state.crouch_fraction if ctl != null else 0.0
 		i += 1
 	native.set_history(unlag_history())
 	var _ok: bool = native.record(_tick, _ur_ids, _ur_feet, _ur_crouch, TELEPORT_CUT)
