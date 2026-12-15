@@ -169,10 +169,20 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			# At 1.31 the arm could not get the hand that high: it stood 0.33 m over the shoulder, the gun turned 14-18 degrees
 			# down from it, the stock 0.56 m over the shoulder (the judge's dark block) and the fore-end 0.27 m past the support
 			# hand while running (Rail Rifle judge D1, D2, D4; headless_figure_fit's rail checks). At the shoulder, nearly level.
-			c.ready_grip = Vector3(0.06, 0.76, -0.22)
+			# Walking and crouch-running that still stood 0.15-0.17 m over the shoulder: 0.03 lower (Rail Rifle judge round 9).
+			c.ready_grip = Vector3(0.06, 0.73, -0.22)
 			c.ready_turn = Vector3(-1.0, 20.0, 0.0)
+			# A shot holds the aim stance for a while: the long guns' shouldered 1.30 was the height that put the stock 0.56 m
+			# over the shoulder again (the dark block, walking after a shot), so this aim stays at the ready's height, out.
+			c.aim_grip = Vector3(0.08, 0.76, -0.30)
+			c.aim_turn = Vector3(0.0, 8.0, 0.0)
+			# The stock swap stance (0.58 m, turned 65 degrees down) read at spawn as the gun hung at the hip pointing at the
+			# floor (Rail Rifle judge D3): a deploy now drops the gun only a little from the ready, near level.
+			c.swap_grip = Vector3(0.08, 0.68, -0.18)
+			c.swap_turn = Vector3(-4.0, 16.0, 0.0)
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
-		c.aim_grip = Vector3(0.15, 1.30, -0.36)
+		if c.id != &"sniper":
+			c.aim_grip = Vector3(0.15, 1.30, -0.36)
 		out[c.id] = c
 	out[&"pistol"] = _sidearm_style()
 	return out
