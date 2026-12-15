@@ -174,7 +174,7 @@ func _weapon(me: Node, id: StringName) -> void:
 	var hip_x := 0.0
 	var first_size := {}
 	for phase: String in PHASES:
-		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0}
+		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0, "seen": "-"}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
@@ -193,6 +193,12 @@ func _weapon(me: Node, id: StringName) -> void:
 					var kind: StringName = ((_client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 					_check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
 			"aim":
+				# A reload lowers the aim by design (AwViewModel._advance_aim): a tube still loading from the draw
+				# held the shotgun at fraction 0.46 on some runs. Aim from a gun that is idle, and say when it was not.
+				var busy: bool = me.arsenal.is_reloading() or me.arsenal.is_switching()
+				if busy:
+					print("  note  %s aim: waiting for a %s (magazine %d)" % [id, "reload" if me.arsenal.is_reloading() else "draw", me.arsenal.current().magazine])
+				_check(await _until(func() -> bool: return not me.arsenal.is_reloading() and not me.arsenal.is_switching(), 6.0), "%s aim: the gun is idle before the sights go up" % id)
 				Input.action_press(&"arena_aim")
 				await _sample(worst, 0.8)
 				_check_centred(id, hip_x)
@@ -221,7 +227,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				if not await _reload(me, id, def, worst, first_size):
 					continue
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
-		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
+		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
 
@@ -699,6 +705,9 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 				worst.arm = shoulder.distance_to(at.call("LowerArm.")) + (at.call("LowerArm.") as Vector3).distance_to(hand)
 				worst.ext = float(held.get(&"reach_extended_left" if side == "L" else &"reach_extended_right"))
 				worst.scale = skeleton.global_transform.basis.get_scale().x
+				# Where the hand and its target sat in the eye's frame, and the hold: an intermittent miss (incendiary look down 0.9 m) is read from the line alone.
+				var eye_of: Transform3D = camera.global_transform.affine_inverse()
+				worst.seen = "pose %s, %s, hand %s, target %s in the eye's frame" % [arms.get(&"_pose"), "two hands" if grip.is_two_hand() else "one hand", (eye_of * hand).snapped(Vector3.ONE * 0.01), (eye_of * target).snapped(Vector3.ONE * 0.01)]
 			var drawn: Vector3 = animated.global_transform * (pair[2] as Vector3)
 			worst.pixel = maxf(worst.pixel, camera.unproject_position(pair[1]).distance_to(camera.unproject_position(drawn)))
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)
