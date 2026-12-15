@@ -165,7 +165,8 @@ func run_rail_moving(target: FcPlayer) -> void:
 				worst = maxf(worst, _support_gap(fig, held))
 		var moved := fig.global_position.distance_to(from)
 		print("  rail moving %.1f m/s: the body went %.2f m, support hand %.3f m off the fore-end" % [speed, moved, worst])
-		suite._check(is_equal_approx(moved, speed * SETTLE * 2 / 60.0) and worst < MAX_SUPPORT_GAP_M, "charge_rifle carried at %.1f m/s by others: the support hand on the fore-end (worst %.3f m off, under %.2f; body moved %.2f m)" % [
+		# 180 float32 steps of 9.5 cm drift past is_equal_approx's 1e-5 relative tolerance; a millimetre still proves the body moved.
+		suite._check(absf(moved - speed * SETTLE * 2 / 60.0) < 0.001 and worst < MAX_SUPPORT_GAP_M, "charge_rifle carried at %.1f m/s by others: the support hand on the fore-end (worst %.3f m off, under %.2f; body moved %.2f m)" % [
 			speed, worst, MAX_SUPPORT_GAP_M, moved])
 	target.global_position = start
 
