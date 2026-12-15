@@ -34,6 +34,8 @@ const CASES: Array = [
 	["aim up", Vector2(0, 1), false, 10.0, true],
 	["crouch", Vector2.ZERO, true, 0.0, false],
 	["crouch walk", Vector2(1, 0), true, 0.0, false],
+	# The other way too: the legs twist the other way, and the drawn head swung off the zone further on this side.
+	["crouch walk left", Vector2(-1, 0), true, 0.0, false],
 	# A run at the shooter, then crouch: the slide (leant back, legs forward) on the crouch hull. Only the ticks drawn
 	# sliding are sampled, after the clip's blend; slide shots must hit the drawn body.
 	["slide", Vector2(0, 1), true, 0.0, false, true],
