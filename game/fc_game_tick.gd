@@ -124,9 +124,12 @@ func _begin_hull_world() -> Object:
 		var p := _roster[i]
 		var o := i * 6
 		var flags := 0
-		if p != null and p.controller != null and p.controller.state != null:
-			var feet := p.controller.state.position
-			var tunables := p.controller.tunables
+		# The controller and its state read once each (named gets on another object), not per field.
+		var ctl: GSFpsController = p.controller if p != null else null
+		var st: GSFpsState = ctl.state if ctl != null else null
+		if st != null:
+			var feet := st.position
+			var tunables := ctl.tunables
 			_hull_world_data[o] = feet.x
 			_hull_world_data[o + 1] = feet.y
 			_hull_world_data[o + 2] = feet.z

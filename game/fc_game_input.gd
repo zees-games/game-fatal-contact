@@ -37,26 +37,32 @@ func _activity_stride_now() -> int:
 ## or empty when the move or fire command is null.
 func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, surfing: bool, t_fine: int) -> Array:
 	var t_lap := t_fine
+	# The pp_* laps are skipped outside a recording (FcFrameProbe.lap answers 0 there and does nothing): four static calls less per player per tick.
+	var fine := FcFrameProbe.fine
 	FcWeaponDropWiring.input(self, id, player, pair)
-	t_lap = FcFrameProbe.lap(&"pp_drop", t_lap)
+	if fine:
+		t_lap = FcFrameProbe.lap(&"pp_drop", t_lap)
 	var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()
 	var fire: GSWeaponCommand = pair[1] if pair.size() > 1 else GSWeaponCommand.new()
 	if knives != null:
 		knives.input(id, player, fire)
 		player.windup = knives.call(&"charge_of", id) if knife_charge else -1.0
-	t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
+	if fine:
+		t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
 	if move == null or fire == null:
 		return []
 	# With the column on (sv_native_activity), the whole roster is noted in one call after the loop's first pass;
 	# otherwise each player is noted on its sv_activity_every stride.
 	if not _activity.active:
 		_note_activity(id, player.score_key if player.player_id == id else str(id))
-	t_lap = FcFrameProbe.lap(&"pp_note", t_lap)
+	if fine:
+		t_lap = FcFrameProbe.lap(&"pp_note", t_lap)
 	if surfing:
 		surf_rides.before_synced(id, player)
 	elif not FcPlayer.lean_tick and surf_rides != null:
 		surf_rides.before(id, player)
-	FcFrameProbe.lap(&"pp_surf", t_lap)
+	if fine:
+		FcFrameProbe.lap(&"pp_surf", t_lap)
 	return pair if pair.size() == 2 else [move, fire]
 
 

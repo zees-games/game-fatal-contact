@@ -82,7 +82,8 @@ func _pc_pre(i: int) -> float:
 	if not player.health.alive:
 		return -1.0
 	var t_fine := Time.get_ticks_usec() if _pc_fine else 0
-	_pre_vy[id] = player.controller.state.velocity.y
+	var controller := player.controller
+	_pre_vy[id] = controller.state.velocity.y
 	var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
 	if pair.is_empty():
 		return -1.0
@@ -95,7 +96,7 @@ func _pc_pre(i: int) -> float:
 	player.tick_pre(_tick, pair[0])
 	var t_ctl := Time.get_ticks_usec()
 	# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
-	var d := player.body_delta(_tick, _pc_delta, player.controller.current_command)
+	var d := player.body_delta(_tick, _pc_delta, controller.current_command)
 	player.ctl_usec = Time.get_ticks_usec() - t_ctl
 	if _pc_fine:
 		FcFrameProbe.lap(&"c_delta", t_ctl)
@@ -192,6 +193,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		fine: bool, post_lane: bool, post_from: GSFpsMotorBatch, ended: bool = false, told_in: bool = false) -> void:
 	var pair := _batch_pairs[pair_index]
 	var controller := player.controller
+	# The state object is the controller's for life: read once here, not at each position read below.
+	var state := controller.state
 	var t_fine := 0
 	var t_post := 0
 	if fine:
@@ -219,7 +222,7 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
 		if fine:
 			FcFrameProbe.lap(&"pb_head_pass", t_hp)
-	var rested := controller.state.position
+	var rested := state.position
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
 	var outcome: GSWeaponOutcome = null
 	# The laps here are skipped outside a recording ([param fine] is FcFrameProbe.fine), not called to return 0.
@@ -249,7 +252,7 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		surf_rides.after(id, player, move, _tick)
 	if fine:
 		t_fine = FcFrameProbe.lap(&"po_surf", t_fine)
-	var feet := controller.state.position
+	var feet := state.position
 	var alive := player.health.alive
 	_hull_grid.turned(hull_world, id, player, feet, not told or feet != rested, alive)
 	if row >= 0 and (feet != rested or not alive):
