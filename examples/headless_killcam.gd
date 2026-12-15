@@ -8,7 +8,7 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 87
+const EXPECTED_CHECKS := 90
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -97,6 +97,10 @@ func _run() -> void:
 			break
 		await _wait(1.0)
 	_check(not me.is_alive(), "a bot kills the local player")
+	# A stand-in for the client shell's map ballot (gs-ui GSBallotPanel joins gs_hud_cover): drawn over the game, not built by it.
+	var ballot := Control.new()
+	ballot.add_to_group(&"gs_hud_cover")
+	get_tree().root.add_child(ballot)
 	var kv: Node = _client.get("killview")
 	_check(kv != null and await _until(func() -> bool: return kv.is_active(), 3.0),
 		"the killer's view plays after the death, offline")
@@ -109,6 +113,11 @@ func _run() -> void:
 	await _wait(1.05)
 	_check(KillPov.is_replay_camera(kv.camera), "the kill view's camera is flagged as a replay")
 	_check(_tags_visible(bots, me) == 0, "no health bar shows over anybody during the kill view")
+	_check(ballot.modulate.a == 0.0, "a shell ballot is not drawn over the kill view (owner's match: the vote sat on the killer's view)", str(ballot.modulate.a))
+	ballot.visible = false
+	ballot.visible = true
+	await get_tree().process_frame
+	_check(ballot.modulate.a == 0.0 and ballot.visible, "and stays hidden when the vote updates and shows itself again, without taking its visibility", str(ballot.modulate.a))
 	await _check_killer_screen(kv, killer)
 	_check(kv.is_active(), "and is still playing a second on")
 	await _until(func() -> bool: return not kv.is_active(), 10.0)
@@ -116,6 +125,9 @@ func _run() -> void:
 	var screen: Node = _client.get_node_or_null("KillViewScreen")
 	_check(screen != null and screen.hands == null, "the killer's viewmodel is gone when the replay ends")
 	_check(not KillPov.is_replay_camera(kv.camera), "and the camera is no longer flagged")
+	await get_tree().process_frame
+	_check(ballot.modulate.a == 1.0 and ballot.visible, "the ballot is drawn again once the replay ends", str(ballot.modulate.a))
+	ballot.queue_free()
 	await _check_recoil(screen, killer)
 	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
 

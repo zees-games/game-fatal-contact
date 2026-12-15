@@ -499,12 +499,18 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 ## Extra metres your own body trails behind the eye while you are in the air: the jump clip tucks the knee and shoe up and forward to eye height, and they showed as a navy slab in front of the camera at the top of every jump (nightly anim-review-knife-1, real capture frames 9, 18, 27).
 const AIRBORNE_BACK := 0.7
 
+## The view pitch (degrees down) your own body starts trailing back at, and the one it is fully back by. Past 55 down
+## at the field of view setting's top the disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen
+## and read as a head (owner's match 2026-12-14, "brown disk head"); before 60 down the feet must stay in view.
+const LOOK_DOWN_FROM := 55.0
+const LOOK_DOWN_FULL := 86.0
+
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
 func own_body_back(pitch: float) -> float:
 	var base := FIRST_PERSON_BACK if own_body_mode >= 2 else FIRST_PERSON_BACK_LEGS
 	var down := clampf(-pitch, 0.0, 90.0)
 	var extra := first_person_look_down_back if look_down_back_override < 0.0 else look_down_back_override
-	return base + extra * clampf((down - 60.0) / 25.0, 0.0, 1.0)
+	return base + extra * clampf((down - LOOK_DOWN_FROM) / (LOOK_DOWN_FULL - LOOK_DOWN_FROM), 0.0, 1.0)
 
 ## In first person: places your own body, when one is drawn, at the drawn feet behind the eye, with the wall-run roll.
 func _place_own_body(drawn: GSFpsState, delta: float) -> void:

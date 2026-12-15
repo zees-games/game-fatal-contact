@@ -221,6 +221,35 @@ func _present_frame_rest() -> void:
 	_drive_spectator_camera()
 	FcFrameProbe.add(&"c_spectate", t_spec)
 	_killcam_frame()
+	_cover_shell_hud(_in_replay_view())
+
+## What [method _cover_shell_hud] faded, with the alpha each had: instance id to alpha (an id, so a
+## widget freed mid-replay is never a key).
+var _faded_covers: Dictionary[int, float] = {}
+
+## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b]
+## The kill view hides the game's own HUD through `hide_fn`, but a ballot is drawn by the client shell
+## over the game, so it sat on top of the killer's view (owner's match 2026-12-14, three times). Its
+## `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote
+## still counts keys. Back as it was the frame the replay ends.
+func _cover_shell_hud(replay: bool) -> void:
+	if not replay:
+		if not _faded_covers.is_empty():
+			for id: int in _faded_covers:
+				var was := instance_from_id(id) as CanvasItem
+				if was != null:
+					was.modulate.a = _faded_covers[id]
+			_faded_covers.clear()
+		return
+	var tree := get_tree()  # perf-lint: allow singleton_lookup only during a replay, once a frame
+	# Asked every frame of a replay; with no shell widget in the tree no group array is built.
+	if not tree.has_group(&"gs_hud_cover"):
+		return
+	for node in tree.get_nodes_in_group(&"gs_hud_cover"):  # perf-lint: allow node_lookup only during a replay, behind has_group
+		var item := node as CanvasItem
+		if item != null and not _faded_covers.has(item.get_instance_id()):
+			_faded_covers[item.get_instance_id()] = item.modulate.a
+			item.modulate.a = 0.0
 
 ## Hands the local player this frame's view, this frame's mouse motion folded in, so a frame on
 ## which no tick ran still turns. See [member FcPlayer.view_now].

@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 518
+const CHECKS := 520
 
 var _entered := 0
 var _completed := 0
@@ -486,11 +486,44 @@ func _test_own_body() -> void:
 	_check(ankles.size() == 2 and off_centre < me.camera.fov * 0.5,
 		"and the feet are in view (%.0f degrees off centre of a %.0f degree view)" % [off_centre, me.camera.fov])
 	_check(low < 0.06, "the lower foot is on the floor under the eye (%.3f m off it)" % low)
+	_check_own_hip_cap(me)
 	client.player = null
 	client.game = null
 	client.free()
 	g.queue_free()
 	_done()
+
+
+## [b]Looking down never puts the cut waist in the middle of the screen.[/b] In LEGS mode gs-player-char closes
+## the cut belly with a flat disc on the hips (`OwnHipCap`); seen from above it reads as a head (owner's match
+## 2026-12-14: "looking down shows own body: brown disk head and camo legs"). Swept over the pitch and the
+## field-of-view setting's top half (100, the default, and 120, its top; horizontal at 4:3 as the setting is): from 50
+## degrees down the disc's centre is off screen or at its rim.
+func _check_own_hip_cap(me: FcPlayer) -> void:
+	var cap: Node3D = me.figure.find_child("OwnHipCap", true, false) if me.figure != null else null
+	if not _check(cap != null and me.figure.first_person == GSHumanoidOwnView.LEGS, "legs mode closes the waist with gs-player-char's hip cap"):
+		return
+	var seen: PackedStringArray = []
+	var swept := 0
+	for fov: float in [100.0, 120.0]:
+		me.set_field_of_view(fov)
+		for pitch: float in [-50.0, -60.0, -70.0, -80.0, -89.0]:
+			me.view_now = Vector2(me.controller.state.yaw, pitch)
+			for _i in 4:
+				me.present_own_body(GSPlayerViewRules.BODY_LEGS)
+				me.present(1.0 / 60.0)
+			var at := (cap.get_child(0) as Node3D).global_position if cap.get_child_count() > 0 else cap.global_position
+			swept += 1
+			if me.camera.is_position_behind(at):
+				continue
+			# Godot's fov is vertical here; the rim is the outer fifth of the half-height.
+			var local := me.camera.global_transform.affine_inverse() * at
+			var half := tan(deg_to_rad(me.camera.fov * 0.5))
+			var y := absf(local.y / -local.z) / half
+			var x := absf(local.x / -local.z) / half
+			if y < 0.8 and x < 1.6:
+				seen.append("%d deg at fov %d: %.2f,%.2f" % [int(pitch), int(fov), x, y])
+	_check(swept == 10 and seen.is_empty(), "looking 50 to 89 degrees down, the hip cap is never inside the screen (fields of view 100 and 120)", ", ".join(seen))
 
 
 ## A converted world's small props stop casting the sun shadow once gs-game has

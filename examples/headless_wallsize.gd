@@ -69,7 +69,7 @@ func _run() -> void:
 
 	var tall_def := GSPlayerClassDef.new()
 	tall_def.attributes = {"look_down_back": 0.8}
-	_check(is_equal_approx(FcPlayer.look_down_back_of(tall_def), 0.8) and is_equal_approx(FcPlayer.look_down_back_of(GSPlayerClassDef.new()), 0.45),
+	_check(is_equal_approx(FcPlayer.look_down_back_of(tall_def), 0.8) and is_equal_approx(FcPlayer.look_down_back_of(GSPlayerClassDef.new()), 0.65),
 		"a class profile sets how far the own body trails back looking down; none keeps the default")
 
 	var st := GSFpsState.new()

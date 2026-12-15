@@ -533,7 +533,7 @@ func _add_arm_vars(local: GSConsoleLocal) -> void:
 			FcViewArms.max_lean_override = clampf(str(v).to_float(), -1.0, 3.0)
 			return GSResult.success(FcViewArms.max_lean_override)
 	)
-	local.add_var(&"cl_fp_look_down_back", "Metres your own body trails back as the view tips fully down (-1: the player's own setting, 0.45 by default).",
+	local.add_var(&"cl_fp_look_down_back", "Metres your own body trails back as the view tips fully down (-1: the player's own setting, 0.65 by default).",
 		func() -> Variant: return FcPlayer.look_down_back_override,
 		func(v: Variant) -> Variant:
 			FcPlayer.look_down_back_override = clampf(str(v).to_float(), -1.0, 2.0)
