@@ -9,7 +9,7 @@ extends GSGameCheckSuite
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
 const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
-const ArmsGate := preload("res://addons/gs_game/qa/gs_game_arms_gate.gd")
+const ViewarmsSize := preload("viewarms_size.gd")
 
 const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
@@ -179,7 +179,7 @@ func _weapon(me: Node, id: StringName) -> void:
 			"hip":
 				await _sample(worst, 0.4)
 				hip_x = _holder_x()
-				first_size = _drawn_size()
+				first_size = ViewarmsSize.drawn(_client)
 				_check_arms_layer(me, id)
 				if id in SIDEARMS:
 					_check_support_height(id)
@@ -218,35 +218,43 @@ func _weapon(me: Node, id: StringName) -> void:
 				yaw += 180.0
 				await _seconds(0.5)
 			"reload":
-				if not def.uses_magazine():
+				if not await _reload(me, id, def, worst, first_size):
 					continue
-				# The reload is the named gun's: in `--only launcher,quad_launcher` an earlier phase left a rifle in the quad's
-				# slot 3 (2026-12-15, likely a floor pickup), so this phase emptied and reloaded the rifle and blamed the quad.
-				if me.arsenal.current() == null or me.arsenal.current().def.id != id:
-					print("  note  %s reload: %s was in the hands; giving %s again" % [id, me.arsenal.current().def.id if me.arsenal.current() != null else &"nothing", id])
-					var _again = me.arsenal.give(id)
-					me.arsenal.equip(me.arsenal.catalogue.get_def(id).slot)
-					if not _check(await _until(func() -> bool: return me.arsenal.current() != null and me.arsenal.current().def.id == id and _holding() and not me.arsenal.is_switching(), 3.0), "%s is in the hands for its reload" % id):
-						continue
-				me.arsenal.current().magazine = 1 if def.magazine > 1 else 0
-				# Hold the key until the arsenal takes it. The press is read on the next simulated tick and a reload is
-				# refused while a sprint, a draw or the previous phase's state is still settling, so a fixed wall-clock hold
-				# (0.2 s) released the key before a loaded machine had ticked once.
-				var began_ms := Time.get_ticks_msec()
-				Input.action_press(&"arena_reload")
-				var began := await _until(func() -> bool: return me.arsenal.is_reloading(), RELOAD_BEGIN_S)
-				Input.action_release(&"arena_reload")
-				if not _check(began, "%s reloads" % id, "key held %d ms, switching %s, magazine %d" % [Time.get_ticks_msec() - began_ms, me.arsenal.is_switching(), me.arsenal.current().magazine]):
-					continue
-				var grew := {"drift": 0.0, "key": "", "mesh": "-", "n": 0}
-				while me.arsenal.is_reloading():
-					await _sample(worst, 0.0)
-					_size_drift(first_size, grew, me, id)
-				_check(grew.n > 0 and absf(grew.drift) <= ArmsGate.new().max_drift, "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
+
+
+## Empties the named gun and holds reload until it begins, then samples every reload frame and gates the drawn size;
+## false when the phase does not apply or the reload never began (no phase line then).
+func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, first_size: Dictionary) -> bool:
+	if not def.uses_magazine():
+		return false
+	# The reload is the named gun's: in `--only launcher,quad_launcher` an earlier phase left a rifle in the quad's
+	# slot 3 (2026-12-15, likely a floor pickup), so this phase emptied and reloaded the rifle and blamed the quad.
+	if me.arsenal.current() == null or me.arsenal.current().def.id != id:
+		print("  note  %s reload: %s was in the hands; giving %s again" % [id, me.arsenal.current().def.id if me.arsenal.current() != null else &"nothing", id])
+		var _again = me.arsenal.give(id)
+		me.arsenal.equip(me.arsenal.catalogue.get_def(id).slot)
+		if not _check(await _until(func() -> bool: return me.arsenal.current() != null and me.arsenal.current().def.id == id and _holding() and not me.arsenal.is_switching(), 3.0), "%s is in the hands for its reload" % id):
+			return false
+	me.arsenal.current().magazine = 1 if def.magazine > 1 else 0
+	# Hold the key until the arsenal takes it. The press is read on the next simulated tick and a reload is
+	# refused while a sprint, a draw or the previous phase's state is still settling, so a fixed wall-clock hold
+	# (0.2 s) released the key before a loaded machine had ticked once.
+	var began_ms := Time.get_ticks_msec()
+	Input.action_press(&"arena_reload")
+	var began := await _until(func() -> bool: return me.arsenal.is_reloading(), RELOAD_BEGIN_S)
+	Input.action_release(&"arena_reload")
+	if not _check(began, "%s reloads" % id, "key held %d ms, switching %s, magazine %d" % [Time.get_ticks_msec() - began_ms, me.arsenal.is_switching(), me.arsenal.current().magazine]):
+		return false
+	var grew := {"drift": 0.0, "key": "", "mesh": "-", "n": 0}
+	while me.arsenal.is_reloading():
+		await _sample(worst, 0.0)
+		_size_drift(first_size, grew, me, id)
+	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
+	return true
 
 
 ## Near a wall AwViewOverlay draws only the view model's layer over the world: arms on any other layer stay behind
@@ -263,43 +271,12 @@ func _check_arms_layer(me: Node, id: StringName) -> void:
 	_check(not meshes.is_empty() and off.is_empty(), "%s hip: the arms' %d meshes are on the view model's layer %d, which the wall overlay draws" % [id, meshes.size(), model.view_layer], "off it: %s" % [off])
 
 
-## The view model's size as real_match's arms gate signs it (gs-game GSGameArmsGate.signature over the view model and
-## the arms), plus the largest mesh's path. The launcher's arms gate read +40% mesh_scale from its first draw on every
-## reload frame (real_match 2026-12-15, frames 11-16 and 29 of 30): a check that measures the same thing in the lab.
-func _drawn_size() -> Dictionary:
-	var nodes: Array[Node3D] = []
-	for prop: StringName in GSGameRealMatch.VIEW_MODEL_PROPS:
-		var n: Variant = _client.get(prop)
-		if n is Node3D and is_instance_valid(n) and (n as Node3D).is_visible_in_tree():
-			nodes.append(n as Node3D)
-	var sig := ArmsGate.signature(nodes)
-	var most := 0.0
-	sig["mesh"] = "-"
-	for mi: MeshInstance3D in ArmsGate.meshes(nodes):
-		var s := mi.global_transform.basis.get_scale() / ArmsGate.pull_share(mi)
-		var size := (absf(s.x) + absf(s.y) + absf(s.z)) / 3.0
-		if size > most:
-			most = size
-			sig["mesh"] = "%s (x%.2f)" % [String(nodes[0].get_path_to(mi)) if nodes[0].is_ancestor_of(mi) else String(mi.get_path()), size]
-	return sig
-
-
-## Keeps in [param grew] the largest relative change of any measure of [method _drawn_size] from [param first].
+## Keeps in [param grew] the largest relative change of the drawn size from [param first] (ViewarmsSize).
 func _size_drift(first: Dictionary, grew: Dictionary, me: Node, id: StringName) -> void:
 	# Only the weapon being reloaded: in `--only launcher,quad_launcher` the arsenal handed over a rifle (2.6x the quad's
 	# mesh scale) while is_reloading() still read true, and the check blamed the quad for the rifle.
-	if first.is_empty() or not _holding() or me.arsenal.current() == null or me.arsenal.current().def.id != id:
-		return
-	grew.n += 1
-	var now := _drawn_size()
-	for k: String in first:
-		if k == "mesh" or not now.has(k):
-			continue
-		var rel := (float(now[k]) - float(first[k])) / maxf(absf(float(first[k])), 0.001)
-		if absf(rel) > absf(float(grew.drift)):
-			grew.drift = rel
-			grew.key = k
-			grew.mesh = "%s (hip: %s)" % [now.mesh, first.mesh]
+	if not first.is_empty() and _holding() and me.arsenal.current() != null and me.arsenal.current().def.id == id:
+		ViewarmsSize.drift(first, ViewarmsSize.drawn(_client), grew)
 
 
 ## `-- --only a,b` plays only those weapon ids (a quick rerun of one family).
