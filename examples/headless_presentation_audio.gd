@@ -364,7 +364,31 @@ func _check_blast_clouds_fade_near_the_eye() -> void:
 		if mat == null or mat.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED or mat.distance_fade_max_distance < 2.0:
 			bad.append(cloud)
 	blast.free()
-	_check(bad.is_empty(), "the explosion's fire and smoke fade out near the camera (not: %s)" % ", ".join(bad))
+	var cards := _blast_cards()
+	_check(bad.is_empty() and cards.is_empty(),
+			"the explosion's fire and smoke fade out near the camera (not: %s), and its sparks and debris are soft glows or lit chunks, never flat cards (not: %s)"
+			% [", ".join(bad), ", ".join(cards)])
+
+
+## The grenade launcher's judge saw a blast's sparks and debris as flat white, yellow and black squares:
+## an unshaded mesh with no texture draws as one flat colour, a card. A glowing bit is a soft billboard;
+## a solid bit is lit, so its faces differ. Counted inside the blast-cloud check, so the suite's total holds.
+func _blast_cards() -> Array[String]:
+	var bad: Array[String] = []
+	for name: String in ["explosion", "backblast"]:
+		var blast := (load("res://scenes/fx/%s.tscn" % name) as PackedScene).instantiate()
+		for bit: Node in blast.get_children():
+			var particles := bit as CPUParticles3D
+			if particles == null or particles.mesh == null:
+				continue
+			var mat := particles.mesh.surface_get_material(0) as BaseMaterial3D
+			if mat == null:
+				bad.append("%s/%s (no material)" % [name, bit.name])
+			elif mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
+					and (mat.albedo_texture == null or mat.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED):
+				bad.append("%s/%s" % [name, bit.name])
+		blast.free()
+	return bad
 
 
 ## [b]Every effect this game names was refused once[/b], because `scenes/fx/` did not

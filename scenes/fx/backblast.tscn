@@ -29,12 +29,17 @@ offsets = PackedFloat32Array(0, 0.2, 1)
 colors = PackedColorArray(1, 0.8, 0.45, 0.8, 0.6, 0.57, 0.54, 0.5, 0.5, 0.5, 0.5, 0)
 
 [sub_resource type="StandardMaterial3D" id="spark_mat"]
+transparency = 1
+blend_mode = 1
 shading_mode = 0
 vertex_color_use_as_albedo = true
+billboard_mode = 3
+billboard_keep_scale = true
+albedo_texture = SubResource("soft_tex")
 
-[sub_resource type="BoxMesh" id="spark_box"]
+[sub_resource type="QuadMesh" id="spark_box"]
 material = SubResource("spark_mat")
-size = Vector3(0.03, 0.03, 0.06)
+size = Vector2(0.09, 0.09)
 
 [node name="Backblast" type="Node3D"]
 
