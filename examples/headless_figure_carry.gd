@@ -136,3 +136,42 @@ func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 	fig.carry.switching = false
 	fig.first_person = FcPlayer.OWN_VIEW_THIRD
 	held.visible = true
+
+
+## The Rail Rifle carried by a body that really moves (FC judge, real_match charge_rifle: "the support hand leaves the rifle when
+## running"). The real match measured the support hand 0.051 m off the fore-end standing, 0.143 m at 1.1 m/s and 0.259 m at
+## 5.7 m/s, while [method run_rail] (the figure animated in place, the velocity only told) held it under 0.07 m: here the body
+## is carried along its velocity every frame, as [method FcPlayer.present] places it, and the figure steps in the batch.
+func run_rail_moving(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var _e := held.equip(AwWeaponArtTable.get_art(&"charge_rifle"))
+	held.visible = true
+	var fig: Node3D = target.figure
+	fig.carry.set_class(&"sniper")
+	fig.set_hold(FcPlayer.HOLD_GUN)
+	var start := target.global_position
+	for speed: float in [0.0, 1.1, 5.7]:
+		target.global_position = start
+		var from := fig.global_position
+		var worst := 0.0
+		for i in SETTLE * 2:
+			target.global_position += Vector3(0.0, 0.0, -speed) / 60.0
+			fig.set_motion({"velocity": Vector3(0.0, 0.0, -speed), "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+			FcPlayer.open_figure_batch()
+			target._step_figure(speed, 1.0 / 60.0)
+			FcPlayer.close_figure_batch()
+			await suite.get_tree().process_frame
+			if i >= SETTLE:
+				worst = maxf(worst, _support_gap(fig, held))
+		var moved := fig.global_position.distance_to(from)
+		print("  rail moving %.1f m/s: the body went %.2f m, support hand %.3f m off the fore-end" % [speed, moved, worst])
+		suite._check(is_equal_approx(moved, speed * SETTLE * 2 / 60.0) and worst < MAX_SUPPORT_GAP_M, "charge_rifle carried at %.1f m/s by others: the support hand on the fore-end (worst %.3f m off, under %.2f; body moved %.2f m)" % [
+			speed, worst, MAX_SUPPORT_GAP_M, moved])
+	target.global_position = start
+
+
+## Metres from the drawn support hand (Middle1.L) to the held gun's fore-end point.
+static func _support_gap(fig: Node3D, held: AwWorldModel) -> float:
+	var sk: Skeleton3D = fig.skeleton()
+	var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
+	return hand.distance_to(held._support_world())
