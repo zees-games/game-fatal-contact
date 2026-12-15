@@ -26,6 +26,7 @@ const LAUNCHER_WAIT := 0.04
 const BOLT_CLIPS: Array[String] = ["marksman", "sniper"]
 const ClipRules := preload("fc_clip_rules.gd")
 const Bindings := preload("../game/fc_bindings.gd")
+const RailDriven := preload("../examples/headless_figure_rail_driven.gd")
 ## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
 const ACTION_EVERY := 5
 const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch"]
@@ -308,6 +309,18 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 		"sprint_clip": fig._sprint_clip, "pitch": snappedf(rad_to_deg(float(fig.aim_pitch)), 1.0), "wall_hit": fig._wall_hit, "first_person": fig.first_person, "held_visible": held != null and held.is_visible_in_tree(),
 		"windup": snappedf(float(me.windup), 0.01)})
 	var sk: Skeleton3D = fig.skeleton()
+	# The body's height state: the hips over the figure's origin against the rest pose's (a sprint lunge reads well under 0.85),
+	# and what moves the drawn body (state, clip, floor lift, run-flight drop, the sprint blend, the frozen own body, the anim path).
+	if sk != null and sk.find_bone("Hips") >= 0:
+		var inv: Transform3D = fig.global_transform.affine_inverse()
+		var hb := sk.find_bone("Hips")
+		var rest := maxf((inv * (sk.global_transform * sk.get_bone_global_rest(hb))).origin.y, 0.1)
+		out["hips"] = snappedf((inv * (sk.global_transform * sk.get_bone_global_pose(hb))).origin.y / rest, 0.01)
+		out["knee"] = snappedf(RailDriven.lowest_knee(fig), 0.01)
+	out.merge({"state": fig.state, "fig_clip": str(fig.clip), "overlay": str(fig.overlay), "floor_lift": snappedf(float(fig.floor_lift), 0.001),
+		"flight_drop": snappedf(float(fig._flight_drop), 0.001), "sprint_blend": snappedf(float(fig._sprint), 0.01),
+		"frozen": me.get(&"_figure_frozen"), "visible": fig.is_visible_in_tree(), "at_eye": fig.at_eye,
+		"fig_y": snappedf(fig.global_position.y - (me as Node3D).global_position.y, 0.01)})
 	if held != null and sk != null and held.has_method(&"_support_world"):
 		var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
 		out["support_gap"] = snappedf(hand.distance_to(held._support_world()), 0.001)

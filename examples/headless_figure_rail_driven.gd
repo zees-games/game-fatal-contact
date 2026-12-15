@@ -56,7 +56,7 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 	target.controller.teleport(at, 0.0, 0.0)
 	target.hold(int(target.arsenal.catalogue.get_def(id).slot))
 	var name := "%s %s" % [action, place]
-	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0, "hips": INF, "low": INF}
+	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0, "hips": INF, "low": INF, "knee": INF}
 	var stand_hips := _standing_hips(target)
 	var bad := 0
 	var judged := 0
@@ -88,18 +88,19 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 		var sprinting: bool = action == "sprint" and target.controller.state.sprinting and not target._drawn_sliding(target.controller.state)
 		if sprinting:
 			worst.hips = minf(worst.hips, hips)
+			worst.knee = minf(worst.knee, m.knee)
 		var wrong: bool = m.top >= FigureCarry.MAX_TOP_OVER_SHOULDER_M or m.down >= FigureCarry.MAX_RAIL_DOWN_DEG \
 			or -m.down >= MAX_RAIL_UP_DEG or m.gap >= FigureCarry.MAX_SUPPORT_GAP_M or low < hips - MAX_GUN_BELOW_HIPS \
 			or (sprinting and hips < MIN_SPRINT_HIPS)
 		if wrong:
 			bad += 1
 		if (wrong and bad <= 6) or t % FRAME_TICKS == 0:
-			var line := "    %s t%d f%d%s: hips %.2f low %.2f %s" % [name, t, i, " BAD" if wrong else "", hips, low, _line(target, m)]
+			var line := "    %s t%d f%d%s: hips %.2f knee %.2f low %.2f %s" % [name, t, i, " BAD" if wrong else "", hips, m.knee, low, _line(target, m)]
 			print(line)
 			if wrong and first_bad == "":
 				first_bad = line.strip_edges()
-	print("  rail driven %s: %d of %d frames wrong; gun top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off, sprint hips %.2f, gun low %+.2f over the hips" % [
-		name, bad, judged, worst.top, worst.down, worst.up, worst.gap, worst.hips, worst.low])
+	print("  rail driven %s: %d of %d frames wrong; gun top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off, sprint hips %.2f knee %.2f, gun low %+.2f over the hips" % [
+		name, bad, judged, worst.top, worst.down, worst.up, worst.gap, worst.hips, worst.knee, worst.low])
 	suite._check(judged >= FRAMES * FRAME_TICKS / 2, "rail driven %s: the Rail Rifle is drawn in the hand" % name, "%d frames" % judged)
 	suite._check(bad == 0, "rail driven %s: carried at the ready every frame (top under %.2f m, muzzle under %.0f down and %.0f up, support under %.2f m, gun at most %.2f under the hips, sprint hips over %.2f)" % [
 		name, FigureCarry.MAX_TOP_OVER_SHOULDER_M, FigureCarry.MAX_RAIL_DOWN_DEG, MAX_RAIL_UP_DEG, FigureCarry.MAX_SUPPORT_GAP_M,
@@ -138,7 +139,22 @@ func _measure(target: FcPlayer) -> Dictionary:
 		for v: Vector3 in mi.mesh.get_faces():
 			top = maxf(top, (xf * v).y - shoulder.y)
 	var hips: float = (inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Hips"))).origin).y
-	return {"top": top, "down": down, "gap": FigureCarry._support_gap(fig, held), "hips": hips, "low": low}
+	return {"top": top, "down": down, "gap": FigureCarry._support_gap(fig, held), "hips": hips, "low": low, "knee": lowest_knee(fig)}
+
+
+## The lower knee's height over the figure's origin against its standing height: a sprint stride's trailing knee stays
+## well off the floor, a lunge drops it to the floor (real_match 2026-12-15 frame 0: hips 0.85 and the knee on the floor).
+static func lowest_knee(fig: Node3D) -> float:
+	var sk: Skeleton3D = fig.skeleton()
+	var inv: Transform3D = fig.global_transform.affine_inverse()
+	var out := INF
+	for bone: String in ["LowerLeg.L", "LowerLeg.R"]:
+		var b := sk.find_bone(bone)
+		if b < 0:
+			continue
+		var rest := maxf((inv * (sk.global_transform * sk.get_bone_global_rest(b))).origin.y, 0.05)
+		out = minf(out, (inv * (sk.global_transform * sk.get_bone_global_pose(b))).origin.y / rest)
+	return out
 
 
 ## The Hips bone's height over the figure's origin in its rest pose (standing), the yardstick for the sprint and the gun's low point.
