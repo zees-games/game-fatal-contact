@@ -35,6 +35,13 @@ func _prewarm_sounds() -> void:
 	for def in GSAudioStock.footstep_defs():
 		ids.append(def.id)
 	ids.append_array(GSAudioStock.LANDING_IDS)
+	# Every other sound the catalogue names (pickups, hit and kill sounds, announcers, interface): each loaded on its first play, 38 ms
+	# inside a fight on staging (arena.audio at 30 s of the 31-bot bench). `cl_warm_all_sounds 0` keeps the footsteps and landings only.
+	var heard_now: Object = presentation.audio if presentation != null else null
+	if heard_now != null and FcFrameProbe.launch_value("cl_warm_all_sounds") != "0" and heard_now.get(&"catalogue") != null:
+		for id: Variant in (heard_now.get(&"catalogue") as Object).call(&"ids"):
+			if not ids.has(id):
+				ids.append(id)
 	for id: Variant in ids:
 		_sound_units.append([&"id", id])
 	gate.hold(&"sounds", "Preparing sounds")
