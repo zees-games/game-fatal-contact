@@ -113,9 +113,8 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
-func _avatar_clip(item: String, body: String, mode: String) -> void:
-	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
+## The capture's match rules: nothing hides or clutters the filmed bot, and the cameras see what a player would.
+func _prepare_capture() -> void:
 	# The spawn-protection bubble would hide the bot in the orbit view: no protection and no bubble for the capture.
 	client.game.config.set(&"spawn_protection_sec", 0.0)
 	client.game.config.set(&"spawn_protection_bubble", false)
@@ -128,6 +127,12 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	# The orbit cameras see the local player's own first-person body (legs only, upper body hidden): a legs-only second figure that no
 	# other player would ever see. cl_legs off hides it for the capture.
 	var _own: Variant = client.presentation.settings.set_value(GSOwnBodySetting.KEY, false)
+
+
+## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
+func _avatar_clip(item: String, body: String, mode: String) -> void:
+	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
+	_prepare_capture()
 	var me: Node = await _arm("rifle")
 	if me == null:
 		errors += 1
