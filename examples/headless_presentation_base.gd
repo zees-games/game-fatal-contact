@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 521
+const CHECKS := 523
 
 var _entered := 0
 var _completed := 0
@@ -487,6 +487,7 @@ func _test_own_body() -> void:
 		"and the feet are in view (%.0f degrees off centre of a %.0f degree view)" % [off_centre, me.camera.fov])
 	_check(low < 0.06, "the lower foot is on the floor under the eye (%.3f m off it)" % low)
 	_check_own_hip_cap(me)
+	_check_launcher_reload_hides_body(me, client)
 	client.player = null
 	client.game = null
 	client.free()
@@ -589,3 +590,21 @@ func _check_bot_flag() -> void:
 	_check((gone["players"] as Array).size() == records.present_count() and feed._row_cache.size() == records.present_count(), "a player who left loses their row", str(feed._row_cache.size()))
 	scores.free()
 	records.free()
+
+
+## Reloading the launcher hides your own body in first person: the tube swings down past the hip and the drawn legs and
+## torso covered it (FC judge, launcher reload, #22266). Any other weapon's reload keeps the legs.
+func _check_launcher_reload_hides_body(me: FcPlayer, client: FcClient) -> void:
+	var given: GSResult = me.arsenal.give(AwWeaponIds.LAUNCHER)
+	var slot: GSWeaponSlot = given.value if given.ok else null
+	if slot != null:
+		var _held := me.arsenal.equip(slot.def.slot)
+		slot.magazine = 0
+	var reloading := slot != null and me.arsenal.begin_reload(0)
+	me.present_own_body(client.own_body_mode())
+	var hidden := not me.body_mesh.visible
+	me.arsenal.cancel_reload()
+	me.present_own_body(client.own_body_mode())
+	_check(reloading and hidden and me.body_mesh.visible,
+		"reloading the launcher hides your own body, and it comes back after (reloading %s, hidden %s, back %s)"
+		% [reloading, hidden, me.body_mesh.visible])

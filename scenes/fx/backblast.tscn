@@ -31,7 +31,7 @@ size = Vector2(0.5, 0.5)
 
 [sub_resource type="Gradient" id="puff_ramp"]
 offsets = PackedFloat32Array(0, 0.2, 1)
-colors = PackedColorArray(0.95, 0.72, 0.42, 0.75, 0.5, 0.47, 0.44, 0.55, 0.4, 0.39, 0.38, 0)
+colors = PackedColorArray(0.95, 0.72, 0.42, 0.42, 0.5, 0.47, 0.44, 0.3, 0.4, 0.39, 0.38, 0)
 
 [sub_resource type="Curve" id="puff_grow"]
 _data = [Vector2(0, 0.45), 0.0, 1.2, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
@@ -68,7 +68,7 @@ damping_max = 5.0
 angle_min = -180.0
 angle_max = 180.0
 scale_amount_min = 0.8
-scale_amount_max = 2.2
+scale_amount_max = 1.6
 scale_amount_curve = SubResource("puff_grow")
 color_ramp = SubResource("puff_ramp")
 

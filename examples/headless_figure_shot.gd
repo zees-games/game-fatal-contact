@@ -71,3 +71,63 @@ func run(target: FcPlayer) -> void:
 				id, step, MAX_STEP_DEG, up, MAX_UP_DEG, gap, MAX_GAP])
 	# Back on the floor for whatever runs next.
 	target.figure.set_motion({"on_floor": true, "alive": true, "velocity": Vector3.ZERO})
+
+
+## Somebody else's SMG carried at the thigh, barrel to the floor, fires: the tracer must start at their eye's line and fly
+## where they look, not from the floor-pointing muzzle (FC judge, SMG "tracer and orange glow at the floor").
+func run_aim(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var art: AwWeaponVisual = AwWeaponArtTable.get_art(&"smg")
+	if not suite._check(art != null and (target._held_hooks & FcPlayer.HELD_SHOT_AIM) != 0,
+			"the held gun takes the carrier's aim for its shots (fc-weapons on_fired_at)"):
+		return
+	var _e := held.equip(art)
+	held.visible = true
+	held.effects = true
+	await suite.get_tree().process_frame
+	target.controller.state.yaw = 30.0
+	target.controller.state.pitch = -5.0
+	var keep := held.transform
+	var eye := target.muzzle_position()
+	var aim := target.shot_aim()
+	held.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), eye - Vector3(0.0, 1.0, 0.0))
+	var fx := held._shot_fx()
+	var before := fx.tracer_count()
+	target._held_fired(1, AwWeaponNet.KIND_SHOT)
+	var from := Vector3.INF
+	var to := Vector3.INF
+	for live: Dictionary in fx._live:
+		if live["kind"] == &"tracer":
+			from = live["from"]
+			to = live["to"]
+	var along := (from - eye).dot(aim) if from.is_finite() else -1.0
+	var off := (from - eye - aim * along).length() if from.is_finite() else INF
+	var dir := (to - from).normalized() if from.is_finite() else Vector3.ZERO
+	suite._check(fx.tracer_count() == before + 1 and along >= 0.0 and off < 0.05 and dir.dot(aim) > 0.99,
+			"a remote SMG carried barrel-down fires its tracer from the eye's line (%.2f m ahead, %.2f m off) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
+	_burst_follows_recoil(target, fx, aim)
+	# Put the gun and the look back for whatever runs next.
+	held.transform = keep
+	target.controller.state.yaw = 0.0
+	target.controller.state.pitch = 0.0
+
+
+## With recoil patterns on, the server turns a burst's later bullets by the kick's residue while the shooter pulls the view
+## down: the remote tracer must follow the bullet (above the view), or a held burst draws into the floor (FC judge, LMG).
+func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
+	var keep: GSWeaponRecoilRules = target.arsenal.recoil_rules
+	var rules := GSWeaponRecoilRules.new()
+	rules.enabled = true
+	target.arsenal.recoil_rules = rules
+	target._shot_recoil = null
+	for i in 4:
+		target._held_fired(1, AwWeaponNet.KIND_SHOT)
+	var dir := Vector3.ZERO
+	for live: Dictionary in fx._live:
+		if live["kind"] == &"tracer":
+			dir = (Vector3(live["to"]) - Vector3(live["from"])).normalized()
+	target.arsenal.recoil_rules = keep
+	target._shot_recoil = null
+	var up := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)) - asin(clampf(aim.y, -1.0, 1.0)))
+	suite._check(up > 0.2 and dir.dot(aim) > 0.98,
+			"a remote SMG's fourth round in a burst draws its tracer %.2f deg above the view, where the server's recoil turned the bullet (above 0.2, dot %.3f)" % [up, dir.dot(aim)])
