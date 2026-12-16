@@ -185,12 +185,9 @@ func _weapon(me: Node, id: StringName) -> void:
 				_check_arms_layer(me, id)
 				if id in SIDEARMS:
 					_check_support_height(id)
-					_check_firing_wrap(id)
-					_check_mesh_contact(id)
-					_check_handle_loop(id)
 					_check_hands_on_screen(id)
-				# The long guns' firing hand closes round the grip too (a flat "paddle" was reported on the rifle, SMG and LMG, FC judge 2026-12-16).
-				if id in [&"rifle", &"smg", &"lmg"]:
+				# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge 2026-12-16).
+				if id in SIDEARMS or id in [&"rifle", &"smg", &"lmg"]:
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
 					_check_handle_loop(id)
