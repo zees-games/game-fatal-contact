@@ -67,6 +67,8 @@ const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
 ## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
 const SLEEVES_LEVEL := 55
+## [method GSViewArmsMaterial.set_sleeve_camo].
+const CAMO_LEVEL := 100
 ## gs-player-char 84 turns each hand by its own axes (GSViewGrip.grip_forward); fc-weapons 62 gives the firing hand's on a bolt.
 const HAND_AXES_LEVEL := 84
 const BOLT_HAND_LEVEL := 62
@@ -74,7 +76,7 @@ const BOLT_HAND_LEVEL := 62
 const OWN_ARMS_LEVEL := 61
 ## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
 ## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
-static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("7a6449"), &"fc_military": Color("7a6449")}
+static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("4a4232"), &"fc_military": Color("4a4232")}
 ## The glove of every other body (an FFA player's own look): the same coyote tan. The addon's glove for a look is a dark olive that
 ## the real-match light drew as flat dark brown hands with no knuckle detail (FC judge round 8, sniper).
 const DEFAULT_GLOVE := Color("7a6449")
@@ -100,6 +102,12 @@ static var max_lean_override := -1.0
 ## The arms' depth drawn at the gun's ([method drawn_depth]); off draws them in front of the whole gun, as before.
 static var draw_at_gun_depth := true
 const SLEEVE_DRAB := Color("5c6445")
+## The first-person sleeve of the tan multicam team bodies (fc_swat, fc_military), and its camouflage tones (light, brown, near black): the arms matched the
+## body's own tan cloth, not the woodland patches on olive they were drawn in (FC judge round 7, "FP sleeves/gloves woodland vs tan multicam body").
+const SLEEVE_TAN := Color("5e5238")
+const CAMO_TAN: Array[Color] = [Color("6f633f"), Color("3b2f1d"), Color("1c190f")]
+## The bodies that wear [constant SLEEVE_TAN]; edit or add ids.
+static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_military": true}
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
 static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
@@ -442,7 +450,10 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	# skin tube from the cuff to the elbow (FC judge, rifle/pistol/sniper forearm defects).
 	rig.long_sleeves = not bare
 	# The addon's default sleeve (2b2f2a) read as a black pipe under the real-match light (FC judge, marksman/sniper arms): a mid olive drab.
-	rig.sleeve_colour = SLEEVE_DRAB
+	var tan: bool = tan_bodies.get(body_id, false)
+	rig.sleeve_colour = SLEEVE_TAN if tan else SLEEVE_DRAB
+	if tan and GSAddonApi.build_level("gs_player_char") >= CAMO_LEVEL:
+		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
 	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, DEFAULT_GLOVE)
 
