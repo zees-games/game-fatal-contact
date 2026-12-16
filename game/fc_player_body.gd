@@ -210,6 +210,7 @@ func _present_held(remote: bool = false) -> void:
 		FcFrameProbe.add(&"r_held_equip", t_equip)
 
 	_present_fitting(id)
+	_follow_fore_end(reloading)
 
 	var t_hooks := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The hooks are told what the snapshot said; a remote gun whose switching/reloading/aim/charge/shown are what it was last told
@@ -238,6 +239,34 @@ func _present_held(remote: bool = false) -> void:
 	var fired := AwWeaponNet.uses_between(_seen_fire_seq, seq)
 	_seen_fire_seq = seq
 	_held_fired(fired, kind)
+
+
+## The held gun model's own `fore_end` node, for the figure's support hand (gs_player_char 102, `set_support_node`): the
+## figure reads it at the arm IK from this frame's gun hand, so the hand closes on the real fore-end, not fc-weapons'
+## foregrip point pulled short by its reach clamp. A model without one keeps that point: a stand-in node under the holder
+## read the holder before fc-weapons moved it for the kick and the wall run (headless_figure_fit, 0.18 m and 0.37 m).
+var _fore_gun: StringName = &"-"
+var _fore_own: Node3D = null
+## The figure and node last told, so a rebuilt body, a new gun or a reload's end tells it again.
+var _fore_figure: Node3D = null
+var _fore_node: Node3D = null
+
+
+func _follow_fore_end(reloading: bool) -> void:
+	if figure == null or held == null:
+		return
+	var gun: StringName = held.equipped()
+	if gun != _fore_gun or (_fore_own != null and not is_instance_valid(_fore_own)):
+		_fore_gun = gun
+		var model := held.get(&"_weapon") as Node3D  # perf-lint: allow dynamic_call once per gun equipped
+		_fore_own = model.find_child("fore_end", true, false) as Node3D if model != null else null  # perf-lint: allow node_lookup once per gun model
+	# Not while reloading: the hand leaves the fore-end for the well and the belt.
+	var node: Node3D = null if reloading else _fore_own
+	if figure != _fore_figure or node != _fore_node:
+		_fore_figure = figure
+		_fore_node = node
+		if figure.has_method(&"set_support_node"):  # perf-lint: allow dynamic_call once per figure and gun
+			figure.call(&"set_support_node", node)  # perf-lint: allow dynamic_call once per figure and gun
 
 
 ## Draws the held gun's attachments, and marks the hand (and the local rig) suppressed for FcAttach.wrap_report.

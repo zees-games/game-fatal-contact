@@ -35,7 +35,7 @@ side_note() {
   if [[ $1 == *_ffa_* ]]; then
     echo "that, in this free-for-all, there are no sides so the body keeps its own colours with no team tint (the player is told apart by the name tag)"
   else
-    echo "that the side's colour reads as a light tint over the textured uniform (texture detail intact, skin and boots keep their colour), not a flat repaint"
+    echo "that the side reads at a distance from team markers drawn in the side's full colour by design (an armband on each upper arm, a band round the helmet and a patch on the back of the vest, each a cloth part with its own shading) while the rest of the uniform keeps its own textured camo with a light side tint (texture detail intact, skin and boots keep their colour), not the whole body flatly repainted; judge the markers as intended side identification, and flag them only if they lack shading, float off the body or are missing on a side"
   fi
 }
 subject_for() {

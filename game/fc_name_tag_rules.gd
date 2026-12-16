@@ -37,12 +37,12 @@ static var team_colours: Dictionary = {}
 ## Bar colour: &"team" (red enemies, light green mates, a side's own colour with 3+ sides) or &"health" (the old green-to-red by health).
 static var bar_colour_mode: StringName = &"team"
 ## Size of the bar and name against the original, and the metres above the feet the tag floats at.
-static var tag_scale: float = 0.7
+static var tag_scale: float = 0.55
 ## What size a tag may take ON SCREEN, as a multiple of the size it has at [constant REFERENCE_DISTANCE]: a tag in the world
 ## grows as you walk up to it (huge at arm's length) and shrinks to nothing far off. The world scale is eased so the picture stays
 ## between these two. 0 on either side leaves that side unlimited (the tag then follows perspective alone).
 static var screen_scale_min: float = 0.4
-static var screen_scale_max: float = 1.5
+static var screen_scale_max: float = 1.0
 const REFERENCE_DISTANCE := 10.0
 static var tag_height: float = 1.62  # the avatar stands 1.37 m (72 units): the tag floats about 0.25 m over the head
 ## The default enemy tag colour: a dark red (about 3.5:1 against black, 4.8:1 under the team-mate green), kept off pure red so it reads on bright maps.

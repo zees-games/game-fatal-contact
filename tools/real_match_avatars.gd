@@ -19,7 +19,8 @@ const FULL_EVERY := 4
 ## The clip is AV_FRAMES frames AV_GAP seconds apart (the weapon capture's 12 at 0.2 s made a 14-degree step a frame, read as a jumping camera); the
 ## full-resolution PNGs are written after the loop, never mid-clip: each save stalled the loop and the bot ran on, which showed as a jump every FULL_EVERY frames.
 const AV_FRAMES := 36
-const AV_GAP := 0.03
+## 0: no timer, the next iteration starts on the next frame (a 0.03 s timer cost two frames at 60 fps, so a clip was sampled about every fourth rendered frame and the judge read it as a 30 fps cadence).
+const AV_GAP := 0.0
 ## Share of the way a side camera moves toward its clear spot each frame (relative to the bot), so a spot that changes with the geometry glides.
 const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
@@ -175,6 +176,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			if me == null:
 				errors += 1
 				return
+		_hide_flashes(bot)
 		await RenderingServer.frame_post_draw
 		_save(dir, "f", i, root)
 		_aim_orbit(bot, i)
@@ -190,7 +192,10 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
-		await _seconds(AV_GAP)
+		if i % 12 == 0:
+			_log_meshes(item, body, i, bot)
+		if AV_GAP > 0.0:
+			await _seconds(AV_GAP)
 	# Regression check (fc_swat D1/D2): every frame of the clip holds the rifle in two hands. A frame with empty hands or a support hand off the
 	# fore-end is a failed clip.
 	var held_ok := _bad_hold.is_empty() and _bad_reach.is_empty()
@@ -275,6 +280,18 @@ func _find_bot(body: String, keep: Node) -> Node:
 		best.health.invulnerable = true   # filmed bot cannot die mid-clip, so the cameras never cut to another figure
 	_no_reload(best)
 	return best
+
+
+## The clip judges the body, not the gun's effects: a muzzle flash or tracer under the filmed bot (a shot it took at an enemy) was read as a yellow beam
+## at the waist. Any node under [param bot] that can be fired and asked if it shows (the duck type GSPlayerRagdolls uses) is hidden for the frame.
+func _hide_flashes(bot: Node) -> void:
+	var stack: Array[Node] = [bot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.has_method(&"is_showing") and n.has_method(&"fire") and n is Node3D:
+			(n as Node3D).visible = false
+			continue
+		stack.append_array(n.get_children())
 
 
 ## The filmed bot never reloads mid-clip: a real match's bot empties its magazine now and then, and the reload path takes the support hand off the
@@ -563,11 +580,60 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 	for side in ["L", "R"]:
 		var a: Vector3 = bones["UpperLeg." + side]
 		var k: Vector3 = bones["LowerLeg." + side]
-		var f: Vector3 = bones["Foot." + side]
+		# The drawn ankle is the shin's end (the floor IK bends the leg and leaves the Foot control where the clip put it: measured at the Foot bone a
+		# planted leg read 94 degrees where it drew 137).
+		var lower := sk.find_bone("LowerLeg." + side)
+		var f: Vector3 = w * sk.get_bone_global_pose(lower) * (sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(sk.find_bone("Foot." + side)).origin)
 		knees.append(snappedf(rad_to_deg((a - k).angle_to(f - k)), 1.0))
-	print("AVATARLEG " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
+	# Knee splay (the knees' distance across the pelvis over the hips': the legs are turned toward the way it moves, so across is the hips' own line,
+	# not the skeleton's x) and each foot's toe as yaw from the pelvis's forward and pitch, so a frog squat or a boot turned out or flat is a number per frame.
+	var at: Dictionary = {}
+	for n in ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]:
+		at[n] = sk.get_bone_global_pose(sk.find_bone(n))
+	var across: Vector3 = (at["UpperLeg.L"] as Transform3D).origin - (at["UpperLeg.R"] as Transform3D).origin
+	across.y = 0.0
+	var rest_across := sk.get_bone_global_rest(sk.find_bone("UpperLeg.L")).origin - sk.get_bone_global_rest(sk.find_bone("UpperLeg.R")).origin
+	var ahead := Vector3.UP.cross(across).normalized() * signf(Vector3.UP.cross(rest_across).z)
+	var hip_w := maxf(across.length(), 0.001)
+	var knee_w := absf(((at["LowerLeg.L"] as Transform3D).origin - (at["LowerLeg.R"] as Transform3D).origin).dot(across / hip_w))
+	var toes: Array = []
+	for side in ["L", "R"]:
+		var b := sk.find_bone("Foot." + side)
+		var toe: Vector3 = ((at["Foot." + side] as Transform3D).basis * sk.get_bone_global_rest(b).basis.inverse() * Vector3(0, 0, 1)).normalized()
+		var out := toe.dot(across / hip_w) * (1.0 if side == "L" else -1.0)
+		toes.append([snappedf(rad_to_deg(atan2(out, toe.dot(ahead))), 1.0), snappedf(rad_to_deg(asin(clampf(toe.y, -1.0, 1.0))), 1.0)])
+	print("AVATARLEG " + JSON.stringify({"splay": snappedf(knee_w / hip_w, 0.01), "toes": toes, "item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
 		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
 		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
+
+
+## One AVATARMESH line now and then: every drawn mesh under the filmed bot but its skinned body, with its box and its distance to each hand,
+## so a stray object in a hand (a second gun, a dropped magazine, a dress part) is named rather than guessed at from a frame.
+func _log_meshes(item: String, body: String, i: int, bot: Node) -> void:
+	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
+	if fig == null:
+		return
+	var sk: Skeleton3D = fig.skeleton()
+	var hands: Array[Vector3] = []
+	for n: String in ["Middle1.L", "Middle1.R"]:
+		var b := sk.find_bone(n)
+		hands.append(sk.global_transform * sk.get_bone_global_pose(b).origin if b >= 0 else Vector3.INF)
+	var rows: Array = []
+	var stack: Array[Node] = [bot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if not (n is GeometryInstance3D) or n == fig.mesh():
+			continue
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var box: AABB = g.global_transform * g.get_aabb()
+		var mid := box.get_center()
+		rows.append({"path": str(bot.get_path_to(g)).right(90), "cls": g.get_class(), "size": str(box.size.snapped(Vector3.ONE * 0.01)),
+			"to_l": snappedf(mid.distance_to(hands[0]), 0.01) if hands[0].is_finite() else -1.0, "to_r": snappedf(mid.distance_to(hands[1]), 0.01) if hands[1].is_finite() else -1.0})
+	print("AVATARMESH " + JSON.stringify({"item": item, "body": body, "i": i, "rows": rows}))
 
 
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).
