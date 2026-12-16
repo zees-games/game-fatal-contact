@@ -64,9 +64,16 @@ func _probe_extra() -> Dictionary:
 	})
 	return out
 
+## A launch this near the eye is your own (first person, no third person here): its backblast leaves the back of the tube, past
+## your ear, and drawn it filled a third of the view with a cream cloud and spark boxes at the lens (FC judge 2026-12-16, launcher D5/D6).
+const OWN_BACKBLAST_NEAR := 2.5
+
 func _on_launched(at: Vector3, direction: Vector3, _weapon_id: StringName) -> void:
-	if presentation != null:
-		presentation.on_backblast(FcPresentation.facing(at, direction))
+	if presentation == null:
+		return
+	if player != null and player.camera != null and camera_position().distance_to(at) < OWN_BACKBLAST_NEAR:
+		return
+	presentation.on_backblast(FcPresentation.facing(at, direction))
 
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if presentation != null:

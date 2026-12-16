@@ -18,7 +18,10 @@ const LOW_TIER := {&"fx_quality": 0, &"texture_quality": 0, &"render_scale": 0.5
 ## Weapons given before each clip's own and swapped through ([member SWAP_ROUNDS] times every slot) before it is held.
 const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
 const SWAP_ROUNDS := 3
-const LAUNCHER_CLIPS: Array[String] = ["quad_launcher", "grenade_launcher", "rocket_launcher"]
+const LAUNCHER_CLIPS: Array[String] = ["quad_launcher", "grenade_launcher", "rocket_launcher", "launcher"]
+## Frames a single-round weapon (magazine 1) is held loaded before the base drive may fire it: fired the tick the round seated, the
+## launcher spent every frame reloading and the HUD read 0 in all of them, the loaded hold never filmed (FC judge 2026-12-16, launcher D1/D3).
+const LOADED_HOLD := 3
 const LAUNCHER_WAIT := 0.04
 ## Bolt guns fire once per press (gs-game's base drive presses fire every 9th frame and holds it), so their FP frame on the press
 ## frame is filmed LAUNCHER_WAIT after it, as a launcher's: saved on the press tick it always showed the gun before the shot and the
@@ -37,6 +40,8 @@ var fits: PackedStringArray = []
 var _listing := false
 ## The frame [method _drive] last drove (the base drive's fire press is every 9th, held for 6).
 var _frame_i := -1
+## The frame a single-round weapon was first seen loaded (-1: empty or not single-round).
+var _loaded_at := -1
 
 
 func _initialize() -> void:
@@ -102,6 +107,7 @@ func _drive(me: Node, i: int) -> void:
 	var action := _action_of(_asked)
 	if action == "":
 		super(me, i)
+		_hold_single_round(me, i)
 		return
 	var press := i % ACTION_EVERY == 0
 	_steer(me)
@@ -136,6 +142,24 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.BASH, press)
 		"crouch":
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
+
+
+## Lets go of fire on a single-round weapon until its round has been loaded [constant LOADED_HOLD] frames.
+func _hold_single_round(me: Node, i: int) -> void:
+	var def: GSWeaponDef = me.arsenal.current_def()
+	if def == null or def.magazine != 1:
+		_loaded_at = -1
+		return
+	if me.arsenal.current().magazine < 1:
+		# Empty: a player reloads (fire let go on an empty tube never started one: 6.5 s at 0 | 12, judge round 6 D4).
+		_loaded_at = -1
+		_hold(Bindings.RELOAD, true)
+	else:
+		_hold(Bindings.RELOAD, false)
+		if _loaded_at < 0 or _loaded_at > i:
+			_loaded_at = i
+	if _loaded_at < 0 or i - _loaded_at < LOADED_HOLD:
+		_hold(Bindings.FIRE, false)
 
 
 func _release_inputs() -> void:
