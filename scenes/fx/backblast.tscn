@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [sub_resource type="Gradient" id="soft"]
 offsets = PackedFloat32Array(0, 0.35, 1)
@@ -36,6 +36,10 @@ vertex_color_use_as_albedo = true
 material = SubResource("spark_mat")
 size = Vector3(0.03, 0.03, 0.06)
 
+[sub_resource type="Gradient" id="spark_ramp"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 0.78, 0.35, 1, 0.9, 0.3, 0.05, 0)
+
 [node name="Backblast" type="Node3D"]
 
 [node name="Puff" type="CPUParticles3D" parent="."]
@@ -61,6 +65,7 @@ lifetime = 0.35
 one_shot = true
 explosiveness = 1.0
 mesh = SubResource("spark_box")
+color_ramp = SubResource("spark_ramp")
 direction = Vector3(0, 0, 1)
 spread = 28.0
 gravity = Vector3(0, -6, 0)
