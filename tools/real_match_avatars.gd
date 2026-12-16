@@ -16,6 +16,12 @@ const DEFAULT_BODIES := "fc_swat,fc_military"
 ## 1.37 m, not the 1.8 m of classes.json, which is the body's nominal height before the game fits it to its world); drawn mesh bounds.
 ## Every FULL_EVERY-th frame of a clip is also kept as a full-resolution PNG.
 const FULL_EVERY := 4
+## The clip is AV_FRAMES frames AV_GAP seconds apart (the weapon capture's 12 at 0.2 s made a 14-degree step a frame, read as a jumping camera); the
+## full-resolution PNGs are written after the loop, never mid-clip: each save stalled the loop and the bot ran on, which showed as a jump every FULL_EVERY frames.
+const AV_FRAMES := 36
+const AV_GAP := 0.03
+## Share of the way a side camera moves toward its clear spot each frame (relative to the bot), so a spot that changes with the geometry glides.
+const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
 const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
@@ -40,6 +46,9 @@ var _orbit_from := NAN
 var _orbit_last := Vector3.INF
 var _opponent_from := NAN
 var _opponent_last := Vector3.INF
+var _pending_full: Array = []
+var _orbit_feet := Vector3.INF
+var _opponent_feet := Vector3.INF
 
 
 func _initialize() -> void:
@@ -89,6 +98,9 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	# The spawn-protection bubble would hide the bot in the orbit view: no protection and no bubble for the capture.
 	client.game.config.set(&"spawn_protection_sec", 0.0)
 	client.game.config.set(&"spawn_protection_bubble", false)
+	# A bot killed in the match leaves its rifle lying (and spinning) on the floor; in the orbit view those read as rifles floating beside the filmed bot
+	# (round 10). No weapon lies in the world for the capture: the dead's guns are not the subject.
+	client.game.weapon_drop_rules.enabled = false
 	# Enemy names show only under the cursor by default; the capture cameras have none, so the tag the FFA rules lean on must be always on.
 	client.game.movement_rules["enemy_name_mode"] = 2.0
 	# The orbit cameras see the local player's own first-person body (legs only, upper body hidden): a legs-only second figure that no
@@ -108,7 +120,8 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	var dir := "%s/%s/_frames/%s" % [out_dir, item, body]
 	DirAccess.make_dir_recursive_absolute(dir)
 	var bot: Node = null
-	for i in FRAMES:
+	_pending_full.clear()
+	for i in AV_FRAMES:
 		bot = await _roomy_bot(body, bot)
 		if bot == null:
 			# Bots that wear it were killed or have not respawned: wait a little, the clip needs one in view.
@@ -135,11 +148,14 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_save(dir, "t", i, behind_view)
 		_save(dir, "o", i, overview_view)
 		if i % FULL_EVERY == 0:
-			_save_full("%s/%s/%s_full" % [out_dir, item, body], i, {"fp": root, "tp": behind_view, "op": overview_view})
+			_pending_full.append([i, root.get_texture().get_image(), behind_view.get_texture().get_image(), overview_view.get_texture().get_image()])
 		# Checked on a frame where the bot was just found alive: after the loop it may be dead and its body hidden.
 		if i == CHECK_FRAME:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
-		await _seconds(FRAME_GAP)
+		await _seconds(AV_GAP)
+	for f: Array in _pending_full:
+		_save_full("%s/%s/%s_full" % [out_dir, item, body], int(f[0]), {"fp": f[1], "tp": f[2], "op": f[3]})
+	_pending_full.clear()
 
 
 ## Full-resolution PNGs of a few frames per clip, outside _frames (which the shot tool deletes after building the sheets), so gpu.sh pulls them
@@ -148,7 +164,7 @@ func _save_full(dir: String, i: int, views: Dictionary) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	for k in views:
 		var path := "%s/%s_%03d.png" % [dir, k, i]
-		if (views[k] as Viewport).get_texture().get_image().save_png(path) != OK:
+		if (views[k] as Image).save_png(path) != OK:
 			errors += 1
 			printerr("real_match_avatars: cannot save %s" % path)
 
@@ -315,10 +331,26 @@ func _aim_orbit(bot: Node, i: int) -> void:
 		# Centred on the bot's side: from near its back round to near its front (the opponent view has the front).
 		_orbit_from = _front_heading(bot) - PI * 0.5
 		_orbit_last = Vector3.INF
-	var heading := _orbit_from - deg_to_rad(ORBIT_SWEEP * 0.5) + deg_to_rad(ORBIT_SWEEP) * float(i) / float(maxi(FRAMES - 1, 1))
-	_orbit_last = _clear_spot(feet, heading, ORBIT_RADIUS, 1.35, chest, _orbit_last)
+	var heading := _orbit_from - deg_to_rad(ORBIT_SWEEP * 0.5) + deg_to_rad(ORBIT_SWEEP) * float(i) / float(maxi(AV_FRAMES - 1, 1))
+	_orbit_last = _eased(feet, _orbit_feet, _clear_spot(feet, heading, ORBIT_RADIUS, 1.35, chest, _orbit_last), _orbit_last, chest)
+	_orbit_feet = feet
 	behind_camera.global_position = _orbit_last
 	behind_camera.look_at(chest)
+
+
+## [param target] eased from [param last] in the bot's frame (the bot runs, so world positions would drag): a spot the geometry moves jumps never more than
+## [constant CAM_EASE] of the way a frame. The eased spot is kept only when it is clear of the level, else the target stands.
+func _eased(feet: Vector3, prev_feet: Vector3, target: Vector3, last: Vector3, chest: Vector3) -> Vector3:
+	if not last.is_finite():
+		return target
+	# [param last] is a world spot from the previous frame; the bot has moved since, so ease its offset from the bot, not the position.
+	var rel := (last - prev_feet).lerp(target - feet, CAM_EASE)
+	var spot := feet + rel
+	var space := root.world_3d.direct_space_state
+	var mask: int = client._level_mask()
+	if Vector2(rel.x, rel.z).length() < MIN_STANDOFF or GSCameraProbe.is_inside(space, spot, 0.3, mask) or GSCameraProbe.clear_length(space, chest, spot, 0.3, mask) < chest.distance_to(spot) - 0.01:
+		return target
+	return spot
 
 
 ## The opponent view: in front of the bot's figure (its facing each frame), eye height, [constant OPPONENT_DISTANCE] away, swinging
@@ -330,9 +362,10 @@ func _aim_opponent(bot: Node, i: int) -> void:
 		_opponent_last = Vector3.INF
 	# Follows the figure's facing every frame: a bot that turns away mid-clip (it walks, it is shot at) otherwise leaves the camera behind it.
 	_opponent_from = _front_heading(bot)
-	var heading := _opponent_from + deg_to_rad(OPPONENT_SWING) * sin(TAU * float(i) / float(maxi(FRAMES - 1, 1)))
+	var heading := _opponent_from + deg_to_rad(OPPONENT_SWING) * sin(TAU * float(i) / float(maxi(AV_FRAMES - 1, 1)))
 	overview_camera.far = 400.0
-	_opponent_last = _clear_spot(feet, heading, OPPONENT_DISTANCE, 1.6, chest, _opponent_last)
+	_opponent_last = _eased(feet, _opponent_feet, _clear_spot(feet, heading, OPPONENT_DISTANCE, 1.6, chest, _opponent_last), _opponent_last, chest)
+	_opponent_feet = feet
 	overview_camera.global_position = _opponent_last
 	overview_camera.look_at(chest)
 
