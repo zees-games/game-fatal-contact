@@ -132,6 +132,8 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_aim_orbit(bot, 0)
 		_aim_opponent(bot, 0)
 		await _seconds(0.6)
+	_bad_hold.clear()
+	_bad_reach.clear()
 	for i in AV_FRAMES:
 		bot = await _roomy_bot(body, bot)
 		if bot == null:
@@ -166,6 +168,12 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
 		await _seconds(AV_GAP)
+	# Regression check (fc_swat D1/D2): every frame of the clip holds the rifle in two hands. A frame with empty hands or a support hand off the
+	# fore-end is a failed clip.
+	var held_ok := _bad_hold.is_empty() and _bad_reach.is_empty()
+	if not held_ok:
+		errors += 1
+	print("AVATARHOLD " + JSON.stringify({"item": item, "body": body, "ok": held_ok, "empty_hands_frames": _bad_hold, "support_off_frames": _bad_reach}))
 	for f: Array in _pending_full:
 		_save_full("%s/%s/%s_full" % [out_dir, item, body], int(f[0]), {"fp": f[1], "tp": f[2], "op": f[3]})
 	_pending_full.clear()
@@ -258,6 +266,10 @@ func _no_reload(bot: Node) -> void:
 	var slot: Variant = arsenal.current()
 	if slot.def != null and slot.def.uses_magazine():
 		slot.magazine = slot.def.magazine
+	# No grenade either: a bot that draws and lobs one is HOLD_NONE by design (empty hands), which the judge read as the dropped-gun defect.
+	var thrown: Variant = arsenal.slot_at(AwWeaponIds.thrown_slot())
+	if thrown != null and thrown.def != null and thrown.def.uses_magazine():
+		thrown.magazine = 0
 
 
 ## Waits (up to about 15 s) for [param bot] to stand where the level leaves [constant MIN_ROOM] clear round it, else a roomier bot: a bot pressed into
@@ -472,6 +484,12 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "diag": diag, "hud_weapon": hud_weapon, "ok": ok}))
 
 
+## Frames of the running clip whose figure held no gun (empty hands) or whose support hand was off the fore-end of a two-handed carry.
+var _bad_hold: Array[int] = []
+var _bad_reach: Array[int] = []
+const SUPPORT_OFF_M := 0.25
+
+
 ## One AVATARSUP line a frame: where the filmed bot's support hand is against the fore-end it was sent to, and the weights that drive it
 ## (the empty-palm arm: a stale or far grip, or a weight that fell off). Metres on the figure's own scale.
 func _log_support(item: String, body: String, i: int, bot: Node) -> void:
@@ -484,6 +502,10 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 	var carry: Variant = fig.carry
 	var grip: Vector3 = carry.support_grip
 	var target: Variant = fig.call(&"_support_target") if grip.is_finite() or fig.support_point.is_finite() else null
+	if int(bot.get(&"_figure_hold_kind")) != 1 or bool(bot.get(&"_figure_hold_wait")):
+		_bad_hold.append(i)
+	elif carry.style != null and carry.style.two_handed and grip.is_finite() and hand.is_finite() and hand.distance_to(grip) > SUPPORT_OFF_M:
+		_bad_reach.append(i)
 	print("AVATARSUP " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "seen": fig.get(&"_step_seen"),
 		"far": snappedf(float(fig.get(&"_step_distance")), 0.1), "step": fig.get(&"anim_step"), "sw": snappedf(float(fig.get(&"_support_weight")), 0.01),
 		"expl": carry.explicit, "two_h": (carry.style != null and carry.style.two_handed), "cid": (str(carry.style.id) if carry.style != null else ""), "rw": snappedf(float(fig.call(&"_reach_weight")), 0.01), "cw": snappedf(float(carry.weight), 0.01), "reload": snappedf(float(carry.reload), 0.01),
@@ -521,7 +543,8 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 		var f: Vector3 = bones["Foot." + side]
 		knees.append(snappedf(rad_to_deg((a - k).angle_to(f - k)), 1.0))
 	print("AVATARLEG " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
-		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01)}))
+		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
+		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
 
 
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).
