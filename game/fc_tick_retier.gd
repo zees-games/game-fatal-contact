@@ -1,0 +1,114 @@
+extends RefCounted
+
+const FcGame := preload("fc_game.gd")
+const FcModule := preload("fc_module.gd")
+const FcBots := preload("fc_bots.gd")
+
+## Re-evaluates a solo server's tick rate while it runs. [b]Why it exists.[/b] `solo_tick_tiers` was read once as the sim host booted ("bots=3" picked 66 Hz); raising the bots to 64 or changing the map never re-tiered, so 64 bots ran at 66 Hz instead of 33,
+## a tick cost 14.5 ms and frames ran 240 ms (3.4-5 fps).
+## [b]What re-tiers.[/b] The player count (bots and humans) moving into another tier of `solo_tick_tiers`, and ticks that cost more than their length for `sv_retier_over_sec` seconds (one tier down until the player count changes again).
+## [b]How a rate is applied.[/b] The engine's rate, every player's ([method FcGame.set_tick_rate]), gs-net's config and clock (snapshot rate kept an exact divisor), the lag-comp rings (per-tick, so emptied), bullet mirrors and the bots' think period (same thinks a second).
+## Match, effects, objectives, drops and horde count ticks and cached the old rate when they were built, so by default (`sv_retier_reload` 1) the current map is rebuilt through [method FcGame.change_map], which is the one path that builds them all at the new rate;
+## a re-tier restarts the match. Every client is then sent HELLO, which they adopt hot.
+## Everything is a cvar and 0 turns each off: `sv_retier` 0 never re-tiers, `sv_retier_min_sec` 0 has no wait, `sv_retier_over_sec` 0 never steps down for load.
+
+const CHANNEL := "arena.retier"
+
+## Cvar `sv_retier`: 1 = re-tier by player count; 0 = the rate chosen at boot stays.
+static var enabled := true
+## Cvar `sv_retier_min_sec`: least seconds between two re-tiers, so a bot count that wobbles on a tier's edge does not rebuild the map each time. 0 = no wait.
+static var min_sec := 20.0
+## Cvar `sv_retier_over_sec`: seconds ticks must cost more than their length before stepping one tier down. 0 = never for load.
+static var over_sec := 10.0
+## Cvar `sv_retier_reload`: 1 = rebuild the current map so every tick-counted system takes the new rate (restarts the match); 0 = only the cheap hot parts change, and the systems built earlier keep counting at the old rate.
+static var rebuild_map := true
+
+var _since := 1.0e9
+var _over_for := 0.0
+var _ceiling := 0
+var _players := -1
+var rate_now := 0
+
+
+## The rate `spec` names for [param players], [param default_rate] when it is off or names a rate the game cannot run. Silent, unlike [method FcSimServer.solo_tick_rate].
+static func tier_rate(spec: String, players: int, default_rate: int) -> int:
+	var tiers := GSTickTiers.parse(spec)
+	if tiers.error != "" or tiers.is_off():
+		return default_rate
+	var rate := tiers.rate_for(players, default_rate)
+	return rate if rate >= FcGame.MIN_TICK_RATE and rate <= FcGame.MAX_TICK_RATE else default_rate
+
+
+## The next lower rate the table names under [param current], or [param current] when there is none.
+static func lower_rate(spec: String, current: int) -> int:
+	var tiers := GSTickTiers.parse(spec)
+	if tiers.error != "" or tiers.is_off():
+		return current
+	var best := 0
+	var rates: Array[int] = [tiers.fallback]
+	for row: Array in tiers.tiers:
+		rates.append(int(row[1]))
+	for r in rates:
+		if r < current and r >= FcGame.MIN_TICK_RATE and r > best:
+			best = r
+	return best if best > 0 else current
+
+
+## One step of the driver: [param players] now, whether ticks [param over_budget] their length for [param dt] seconds. Returns the rate to move to, or 0 to stay.
+func step(spec: String, players: int, current: int, default_rate: int, over_budget: bool, dt: float) -> int:
+	_since += dt
+	if players != _players:
+		_players = players
+		_ceiling = 0
+		_over_for = 0.0
+	if over_sec > 0.0 and over_budget:
+		_over_for += dt
+	else:
+		_over_for = 0.0
+	if not enabled or (min_sec > 0.0 and _since < min_sec):
+		return 0
+	var want := tier_rate(spec, players, default_rate)
+	if over_sec > 0.0 and _over_for >= over_sec:
+		var lower := lower_rate(spec, current)
+		if lower < current:
+			_ceiling = lower
+		_over_for = 0.0
+	if _ceiling > 0:
+		want = mini(want, _ceiling)
+	if want == current or want < FcGame.MIN_TICK_RATE:
+		return 0
+	return want
+
+
+## Moves the running server to [param rate]. [param module] is the loaded FcModule (net, bridge). Returns false when nothing was applied.
+func apply(game: FcGame, module: FcModule, rate: int) -> bool:
+	if game == null or rate == game.tick_rate or rate < FcGame.MIN_TICK_RATE or rate > FcGame.MAX_TICK_RATE:
+		return false
+	var old := game.tick_rate
+	# The bots keep their thinks a second: 33 Hz of thinking was every 2nd tick at 66 and is every tick at 33.
+	var hz := float(old) / float(maxi(FcBots.think_every, 1)) if FcBots.think_every > 0 else 0.0
+	game.set_tick_rate(rate)
+	Engine.physics_ticks_per_second = rate
+	if hz > 0.0:
+		FcBots.think_every = FcBots.every_for_hz(hz, rate)
+	game.apply_native_unlag()
+	if game.bullet_mirrors != null:
+		game.bullet_mirrors.tick_rate = rate
+	var net: GSNetManager = module.net if module != null else null
+	if net != null and net.config != null:
+		net.config.tick_rate = rate
+		net.config.snapshot_rate = FcGame.snapshot_rate_for(rate, module.snapshot_target())
+		if net.clock != null:
+			net.clock.tick_rate = rate
+	if rebuild_map and game.map != null and game.match_node != null:
+		var res := game.change_map(game.map)
+		if not res.ok:
+			GSLog.error(CHANNEL, "re-tier rebuild failed: %s" % str(res))
+	if module != null and module.bridge != null and net != null:
+		for peer in net.peers():
+			module.bridge.send_hello(peer)
+	rate_now = rate
+	_since = 0.0
+	GSLog.info(CHANNEL, "tick rate %d -> %d Hz (%d players)" % [old, rate, game.player_ids().size()])
+	print("SIM_HOST retier %d -> %d Hz for %d players" % [old, rate, game.player_ids().size()])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+	return true

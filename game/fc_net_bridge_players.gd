@@ -379,9 +379,8 @@ func _jail_body() -> PackedByteArray:
 	return FcEvents.write_jail(jail.enabled, jail.open_ticks, jail.cooldown_ticks, jail.opened_at)
 
 
-## Everything a joining peer has to be told, in the order it has to be told it. HELLO first, because it carries the tick rate and the client's own id and nothing else can be interpreted without them;
-## then one JOIN per player already in the match, including the joining peer's own; then the match state.
-func send_signon(peer_id: int) -> void:
+## HELLO to one peer: the tick rate, the client's own id, the clock and the limits. Sent first at sign-on, and again to every peer when the server re-tiers ([FcTickRetier]): the client adopts the rate hot ([method FcNetBridgeLink._adopt_tick_rate]).
+func send_hello(peer_id: int) -> void:
 	if net == null or not net.is_server:
 		return
 
@@ -397,6 +396,15 @@ func send_signon(peer_id: int) -> void:
 		game.time_limit_sec,
 		net.config.snapshot_rate
 	))
+
+
+## Everything a joining peer has to be told, in the order it has to be told it. HELLO first, because it carries the tick rate and the client's own id and nothing else can be interpreted without them;
+## then one JOIN per player already in the match, including the joining peer's own; then the match state.
+func send_signon(peer_id: int) -> void:
+	if net == null or not net.is_server:
+		return
+
+	send_hello(peer_id)
 
 	# Straight after HELLO and before any JOIN: the players about to be described are
 	# predicted with these numbers, so they have to be in place before the first of them.

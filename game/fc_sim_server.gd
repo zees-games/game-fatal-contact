@@ -8,6 +8,7 @@ const FcSimOwner := preload("fc_sim_owner.gd")
 const FcBots := preload("fc_bots.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
+const FcTickRetier := preload("fc_tick_retier.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
@@ -16,7 +17,7 @@ const FcSimPacer := preload("fc_sim_pacer.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 
 ## The authoritative game of a solo session in its own process (`--sim_host 1`, [FcSimHost]): a loopback dedicated server the solo client spawns and joins, so the 66 Hz simulation never runs on the render thread. The same [FcModule] a public server runs.
-## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
+## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHostStages := preload("fc_host_stages.gd")
@@ -75,6 +76,12 @@ var _tick_raw := false
 var _quiet := false
 var _budget := FcTickBudget.new()
 var _cost_seen := 0
+var _retier := FcTickRetier.new()
+var _retier_acc := 0.0
+## `--sim_grow_bots N --sim_grow_sec S`: S seconds after the server is up the bots grow to N (a bench of the live re-tier: 3 bots at boot, then 64). 0 (default) never.
+var _grow_bots := 0
+var _grow_at_usec := 0
+var _retier_costs := 0.0
 
 
 var _standalone_cloud: Node = null
@@ -167,6 +174,8 @@ func _ready() -> void:
 	_server = server
 	# --sim_bench_sec counts from here: a slow box can spend longer than the bench loading the map and bots.
 	_bench_from_usec = Time.get_ticks_usec()
+	if _grow_bots > 0:
+		_grow_at_usec = _bench_from_usec + int(maxf(0.0, _arg("--sim_grow_sec", "30").to_float()) * 1.0e6)
 	_print_ready(String(game.map.id), String(game.mode.id), bots)
 	_report(module.net)
 
@@ -220,6 +229,7 @@ func _apply_bench_flags() -> void:
 	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
 	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
 	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
+	_grow_bots = maxi(0, int(_arg("--sim_grow_bots", "0")))
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
 	_quiet = _arg("--sim_quiet", "0") == "1"
 	var pace := _arg("--sim_pace", "auto")
@@ -297,6 +307,10 @@ func _process(delta: float) -> void:
 		_capped_frames += 1
 	_ticks_this_frame = 0
 	_adapt_to_load(delta)
+	_retier_tick(delta)
+	if _grow_at_usec > 0 and now_usec >= _grow_at_usec:
+		_grow_at_usec = 0
+		_grow_to(_grow_bots)
 	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
 	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
 	_since_check += delta
@@ -329,6 +343,20 @@ func _process(delta: float) -> void:
 	if _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):
 		FcNativePhases.print_calls_once()
 		get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
+
+
+## Once a second: the player count and the measured tick cost go to [FcTickRetier], which says when the rate should change (`sv_retier*`).
+func _retier_tick(frame_sec: float) -> void:
+	_retier_acc += frame_sec
+	if _retier_acc < 1.0 or _module == null or _game == null:
+		return
+	var dt := _retier_acc
+	_retier_acc = 0.0
+	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
+	var over := _budget.cost_sec() > period
+	var rate := _retier.step(_game.config.solo_tick_tiers, _game.player_ids().size() + (1 if _remote_players() == 0 else 0), _game.tick_rate, _game.config.tick_rate, over, dt)
+	if rate > 0:
+		var _applied := _retier.apply(_game, _module, rate)
 
 
 # Only on a slow frame (--slow-tick-ms), at most _slow_left times: kept out of _process's every-frame path.
@@ -675,6 +703,20 @@ static func _arg(flag: String, fallback: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find(flag)
 	return args[index + 1] if index >= 0 and index + 1 < args.size() else fallback
+
+
+## Adds bots until there are [param total] (bench only: see [member _grow_bots]).
+func _grow_to(total: int) -> void:
+	if _module == null or _game == null:
+		return
+	# The server's bot quota is "fixed" at the boot count and trims any extra bot within a second: it grows too.
+	var quota: GSBotQuota = _module.get("_bot_quota")  # perf-lint: allow dynamic_call bench-only, once
+	if quota != null and quota.quota_cvar != null:
+		quota.quota_cvar.force_set(str(total))  # perf-lint: allow string_build bench-only, once
+	var have := _game.player_ids().size()
+	for i in maxi(0, total - have):
+		var _id: int = _module.bridge.add_bot("Bot %d" % (have + i + 1))  # perf-lint: allow string_build bench-only one-off growth, not a frame path
+	print("SIM_HOST grew to %d bots" % _game.player_ids().size())  # perf-lint: allow string_build once per bench run  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 
 
 ## The bench's ready line: the map, the bots and which bot paths run natively (perf_bench and soak read it).

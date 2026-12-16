@@ -116,6 +116,11 @@ func load_scale(period_sec: float) -> float:
 	return maxf(clampf(_cost_sec / (period_sec * LOAD_HEADROOM), 1.0, MAX_LOAD_SCALE), lerpf(1.0, BEHIND_SCALE, _shed))
 
 
+## The smoothed cost of one tick in seconds (0 until one ran).
+func cost_sec() -> float:
+	return _cost_sec
+
+
 ## One physics tick ran in the frame being drawn.
 func note_tick() -> void:
 	_ticks += 1
