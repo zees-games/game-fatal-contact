@@ -76,7 +76,8 @@ func _make(map: FcMap, mode_name: String) -> FcGame:
 	game.headless = true
 	game.is_authority = true
 	game.register_service = false
-	game.mode = FcMode.gun_game_mode() if mode_name == "gungame" else FcMode.free_for_all(25)
+	game.mode = FcMode.gun_game_mode(false) if mode_name == "gungame" else FcMode.free_for_all(25)
+	game.gungame_teams = false  # The spawn audit is the free-for-all pool; gun game defaults to two sides (2b8dcf54), which spawn on team points only.
 	add_child(game)
 	if not game.setup(map).ok:
 		return null
