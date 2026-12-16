@@ -8,8 +8,8 @@ const FcTickRetier := preload("../game/fc_tick_retier.gd")
 ## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring and the rebuilt map.
 
 const SPEC := "players<=32:66,<=64:33,else:22"
-const SECTIONS := 3
-const CHECKS := 24
+const SECTIONS := 4
+const CHECKS := 44
 
 var _entered := 0
 var _completed := 0
@@ -22,15 +22,21 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("game-fatal-contact: the tick rate follows the player count while the server runs")
-	var saved := [FcTickRetier.enabled, FcTickRetier.min_sec, FcTickRetier.over_sec, FcTickRetier.rebuild_map, Engine.physics_ticks_per_second]
+	var saved := [FcTickRetier.enabled, FcTickRetier.min_sec, FcTickRetier.over_sec, FcTickRetier.rebuild_map, Engine.physics_ticks_per_second, FcTickRetier.ladder, FcTickRetier.headroom, FcTickRetier.up_sec, FcTickRetier.retry_sec]
+	FcTickRetier.ladder = ""  # the first three sections are the table-only behaviour
 	_decide()
 	await _apply_mid_session()
 	_knobs()
+	_ladder()
 	FcTickRetier.enabled = saved[0]
 	FcTickRetier.min_sec = saved[1]
 	FcTickRetier.over_sec = saved[2]
 	FcTickRetier.rebuild_map = saved[3]
 	Engine.physics_ticks_per_second = saved[4]
+	FcTickRetier.ladder = saved[5]
+	FcTickRetier.headroom = saved[6]
+	FcTickRetier.up_sec = saved[7]
+	FcTickRetier.retry_sec = saved[8]
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -123,4 +129,96 @@ func _knobs() -> void:
 		got = maxi(got, o.step(SPEC, 20, 66, 66, true, 1.0))
 	_check(got == 0, "sv_retier_over_sec 0 never steps down for load")
 	_check(FcTickRetier.tier_rate("", 65, 66) == 66 and FcTickRetier.tier_rate("garbage", 65, 66) == 66, "an empty or broken table keeps the default rate")
+	_completed += 1
+
+
+## Feeds [param n] ticks of [param usec] each into the retier's ring.
+func _feed(r: FcTickRetier, n: int, usec: int) -> void:
+	for i in n:
+		r.note_usec(usec)
+
+
+func _ladder() -> void:
+	_entered += 1
+	FcTickRetier.enabled = true
+	FcTickRetier.min_sec = 0.0
+	FcTickRetier.over_sec = 10.0
+	FcTickRetier.ladder = "22,66,33,44,5,33"
+	FcTickRetier.headroom = 0.8
+	FcTickRetier.up_sec = 30.0
+	FcTickRetier.retry_sec = 120.0
+	var r := FcTickRetier.new()
+	_check(r.rungs(FcTickRetier.ladder) == [66, 44, 33, 22], "the ladder is sorted high to low, repeats and rates the game cannot run dropped", str(r.rungs(FcTickRetier.ladder)))
+	_check(FcTickRetier.fits(0.012, 66) and not FcTickRetier.fits(0.013, 66), "a rung fits while p95 stays under headroom of its length (0.8 x 15.15 ms = 12.1 ms)")
+	_check(r.cost_p95_sec(66) < 0.0, "no cost is claimed before there are ticks")
+	_feed(r, 100, 8000)
+	_check(r.cost_p95_sec(66) < 0.0, "nor before 4 s of ticks at this rate")
+	_feed(r, 200, 8000)
+	_feed(r, 10, 30000)
+	_check(absf(r.cost_p95_sec(66) - 0.008) < 0.0001, "p95 ignores the slowest 5% of ticks", str(r.cost_p95_sec(66)))
+	_feed(r, 100, 30000)
+	_check(absf(r.cost_p95_sec(66) - 0.030) < 0.0001, "and sees a tail that is more than 5%", str(r.cost_p95_sec(66)))
+	var ring_ok := true
+	for i in 3000:
+		r.note_usec(9000)
+	ring_ok = r._ring_n == FcTickRetier.RING and absf(r.cost_p95_sec(66) - 0.009) < 0.0001
+	_check(ring_ok, "the ring holds the last %d ticks and forgets older ones" % FcTickRetier.RING)
+	# 64 players at 66 Hz, cost 21 ms: over; 44 Hz (period 22.7 ms, 18.2 ms to use) does not fit, 33 Hz (24.2 ms) does.
+	var d := FcTickRetier.new()
+	_check(d.step(SPEC, 64, 66, 66, false, 1.0, -1.0) == 33, "the table names the starting rate (64 players: 33 Hz)")
+	var got := 0
+	for i in 12:
+		got = d.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
+		if got != 0:
+			break
+	_check(got == 33, "21 ms ticks at 66 Hz for 10 s step to the highest rung that fits, 33 Hz", str(got))
+	var low := FcTickRetier.new()
+	var _g := low.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
+	got = 0
+	for i in 12:
+		got = low.step(SPEC, 64, 44, 66, false, 1.0, 0.040)
+		if got != 0:
+			break
+	_check(got == 22, "40 ms ticks fit no rung: the lowest, 22 Hz", str(got))
+	_check(low.step(SPEC, 64, 22, 66, false, 1.0, 0.040) == 0, "nothing is below the lowest rung")
+	# Step up only after up_sec of fitting, never above a ceiling, and not for a cost that does not fit.
+	var u := FcTickRetier.new()
+	var _s := u.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
+	var up := 0
+	for i in 29:
+		up = maxi(up, u.step(SPEC, 64, 22, 66, false, 1.0, 0.015))
+	_check(up == 0, "a higher rung that fits is not taken before 30 s")
+	_check(u.step(SPEC, 64, 22, 66, false, 3.0, 0.015) == 44, "after 30 s it steps up to the highest that fits (44 Hz: 0.8 x 22.7 ms = 18 ms)")
+	var w := FcTickRetier.new()
+	var _s2 := w.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
+	got = 0
+	for i in 40:
+		got = maxi(got, w.step(SPEC, 64, 22, 66, false, 1.0, 0.025))
+	_check(got == 0, "a cost that fits no higher rung never steps up")
+	# A step down holds the ceiling for retry_sec.
+	var h := FcTickRetier.new()
+	var _s3 := h.step(SPEC, 64, 66, 66, false, 1.0, -1.0)
+	for i in 12:
+		got = h.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
+	_check(h._ceiling == 33, "a step down for load sets the ceiling")
+	got = 0
+	for i in 60:
+		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
+	_check(got == 0, "the cost fits 66 Hz again but the ceiling holds it for 120 s")
+	for i in 100:
+		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
+	_check(got == 66, "and after the hold the step up is taken", str(got))
+	FcTickRetier.up_sec = 0.0
+	var z := FcTickRetier.new()
+	var _s4 := z.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
+	got = 0
+	for i in 60:
+		got = maxi(got, z.step(SPEC, 64, 22, 66, false, 1.0, 0.005))
+	_check(got == 0, "sv_retier_up_sec 0 never steps up")
+	FcTickRetier.up_sec = 30.0
+	FcTickRetier.enabled = false
+	_check(FcTickRetier.new().step(SPEC, 64, 66, 66, true, 100.0, 0.05) == 0, "sv_retier 0 holds the ladder still too")
+	FcTickRetier.enabled = true
+	FcTickRetier.ladder = ""
+	_check(FcTickRetier.new().rungs("").is_empty(), "an empty ladder is the table-only behaviour")
 	_completed += 1

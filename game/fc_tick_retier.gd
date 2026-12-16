@@ -13,6 +13,8 @@ const FcBots := preload("fc_bots.gd")
 ## Everything is a cvar and 0 turns each off: `sv_retier` 0 never re-tiers, `sv_retier_min_sec` 0 has no wait, `sv_retier_over_sec` 0 never steps down for load.
 
 const CHANNEL := "arena.retier"
+## Ticks kept for the cost percentile (about 15 s at 66 Hz, 46 s at 22 Hz).
+const RING := 1024
 
 ## Cvar `sv_retier`: 1 = re-tier by player count; 0 = the rate chosen at boot stays.
 static var enabled := true
@@ -23,11 +25,28 @@ static var over_sec := 10.0
 ## Cvar `sv_retier_reload`: 1 = rebuild the current map so every tick-counted system takes the new rate (restarts the match); 0 = only the cheap hot parts change, and the systems built earlier keep counting at the old rate.
 static var rebuild_map := true
 
+## Cvar `sv_retier_ladder`: the rates the server may run, highest first (default "66,44,33,22"). It picks the highest whose measured tick cost (95th percentile) times 1/`sv_retier_headroom` fits the tick's length. "" = no ladder, `solo_tick_tiers` and the mean-cost step-down only.
+static var ladder := "66,44,33,22"
+## Cvar `sv_retier_headroom`: the share of a tick's length its 95th-percentile cost may use on a ladder rung (0.85 = 15% to spare, which is what keeps a slow tick from stretching the next ones and hit reg's timing).
+static var headroom := 0.85
+## Cvar `sv_retier_up_sec`: seconds a higher rung must fit before the rate steps up to it. 0 = never steps up.
+static var up_sec := 30.0
+## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again (each change rebuilds the map). 0 = never held.
+static var retry_sec := 120.0
+
 var _since := 1.0e9
 var _over_for := 0.0
+var _up_for := 0.0
 var _ceiling := 0
+var _ceiling_age := 0.0
+var _guess := true
 var _players := -1
 var rate_now := 0
+var _ring := PackedInt32Array()
+var _ring_at := 0
+var _ring_n := 0
+var _rungs: Array[int] = []
+var _rungs_spec := "\u0001"
 
 
 ## The rate `spec` names for [param players], [param default_rate] when it is off or names a rate the game cannot run. Silent, unlike [method FcSimServer.solo_tick_rate].
@@ -54,19 +73,105 @@ static func lower_rate(spec: String, current: int) -> int:
 	return best if best > 0 else current
 
 
+## Records one tick's cost in microseconds (the ring is preallocated; nothing is allocated here).
+func note_usec(usec: int) -> void:
+	if _ring.size() != RING:
+		_ring.resize(RING)
+	_ring[_ring_at] = usec
+	_ring_at = (_ring_at + 1) % RING
+	if _ring_n < RING:
+		_ring_n += 1
+
+
+## The 95th-percentile tick cost in seconds since the rate last changed, or -1.0 until [param current] rate has had 4 s of ticks.
+func cost_p95_sec(current: int) -> float:
+	if _ring_n < 4 * maxi(current, 1) or _ring_n < 16:
+		return -1.0
+	var window := _ring.slice(0, _ring_n)  # perf-lint: allow alloc once a second
+	window.sort()
+	return float(window[mini(int(float(_ring_n) * 0.95), _ring_n - 1)]) * 0.000001
+
+
+## The ladder's rates, highest first, only those the game can run ([param spec] parsed once per change).
+func rungs(spec: String) -> Array[int]:
+	if spec != _rungs_spec:
+		_rungs_spec = spec
+		_rungs = []
+		for part in spec.split(",", false):  # perf-lint: allow alloc parsed only when the cvar changes
+			var r := part.to_int()
+			if r >= FcGame.MIN_TICK_RATE and r <= FcGame.MAX_TICK_RATE and not _rungs.has(r):
+				_rungs.append(r)
+		_rungs.sort()
+		_rungs.reverse()
+	return _rungs
+
+
+## Whether a tick of [param cost] seconds (95th percentile) fits rate [param rate] with [member headroom] to spare.
+static func fits(cost: float, rate: int) -> bool:
+	return cost <= headroom / float(maxi(rate, 1))
+
+
 ## One step of the driver: [param players] now, whether ticks [param over_budget] their length for [param dt] seconds. Returns the rate to move to, or 0 to stay.
-func step(spec: String, players: int, current: int, default_rate: int, over_budget: bool, dt: float) -> int:
+func step(spec: String, players: int, current: int, default_rate: int, over_budget: bool, dt: float, cost: float = -1.0) -> int:
 	_since += dt
+	_ceiling_age += dt
 	if players != _players:
 		_players = players
 		_ceiling = 0
 		_over_for = 0.0
+		_up_for = 0.0
+		_guess = true
+	var rungs_now := rungs(ladder)
+	if not rungs_now.is_empty() and cost >= 0.0:
+		over_budget = not fits(cost, current)
 	if over_sec > 0.0 and over_budget:
 		_over_for += dt
 	else:
 		_over_for = 0.0
 	if not enabled or (min_sec > 0.0 and _since < min_sec):
 		return 0
+	if rungs_now.is_empty():
+		return _step_tiers(spec, players, current, default_rate)
+	# The player count moving to another tier of the table is where the cost ladder starts; the measured cost refines it.
+	if _guess:
+		_guess = false
+		var start := tier_rate(spec, players, default_rate)
+		if start != current and start >= FcGame.MIN_TICK_RATE:
+			return start
+	if cost < 0.0:
+		return 0
+	if over_sec > 0.0 and _over_for >= over_sec:
+		_over_for = 0.0
+		var target := 0
+		for r in rungs_now:
+			if r < current:
+				target = r
+				if fits(cost, r):
+					break
+		if target > 0:
+			_ceiling = target
+			_ceiling_age = 0.0
+			return target
+		return 0
+	if _ceiling > 0 and retry_sec > 0.0 and _ceiling_age >= retry_sec:
+		_ceiling = 0
+	var best := 0
+	for r in rungs_now:
+		if r > current and fits(cost, r) and (_ceiling == 0 or retry_sec <= 0.0 or r <= _ceiling):
+			best = r
+			break
+	if best > 0 and up_sec > 0.0 and not over_budget:
+		_up_for += dt
+		if _up_for >= up_sec:
+			_up_for = 0.0
+			return best
+	else:
+		_up_for = 0.0
+	return 0
+
+
+## The table-only step (`sv_retier_ladder` empty): the rate the table names for the players, one tier down while ticks stay over their length.
+func _step_tiers(spec: String, players: int, current: int, default_rate: int) -> int:
 	var want := tier_rate(spec, players, default_rate)
 	if over_sec > 0.0 and _over_for >= over_sec:
 		var lower := lower_rate(spec, current)
@@ -109,6 +214,10 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 			module.bridge.send_hello(peer)
 	rate_now = rate
 	_since = 0.0
+	_over_for = 0.0
+	_up_for = 0.0
+	_ring_n = 0
+	_ring_at = 0
 	GSLog.info(CHANNEL, "tick rate %d -> %d Hz (%d players)" % [old, rate, game.player_ids().size()])
 	print("SIM_HOST retier %d -> %d Hz for %d players" % [old, rate, game.player_ids().size()])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	return true
