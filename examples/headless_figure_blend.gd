@@ -9,6 +9,12 @@ const FcPlayer := preload("../game/fc_player.gd")
 const RANGE_M := 65.0
 ## The most a head may move in one 64 Hz tick while changing stance (metres): a pop is well over this.
 const MAX_STEP := 0.05
+## The least a crouch lowers the head under standing (metres).
+const MIN_CROUCH_DROP := 0.1
+## The least a slide does: the slide pose is turned 0.75 of the way to the crouch (gs-player-char SLIDE_HULL_FIT) because a
+## lower fit leans the head back into a splayed seat (its people_carry_motion lean cap, 8 degrees: 0.55 sat 16 back), so it
+## sits 0.05 to 0.15 under a stand where a crouch sits 0.15; the hit-zone check below is what holds the shots.
+const MIN_SLIDE_DROP := 0.04
 
 var suite: GSGameCheckSuite
 var game: Node
@@ -61,5 +67,5 @@ func run(target: FcPlayer, tag: String) -> void:
 		var rose := absf(amounts[amounts.size() - 1] - 1.0) < 0.01 and amounts[0] < 0.5 and amounts[4] > amounts[0]
 		suite._check(rose, "%s: the drawn crouch amount lerps up to 1 (%.2f, %.2f, %.2f)" % [label, amounts[0], amounts[4], amounts[-1]])
 		suite._check(worst < MAX_STEP, "%s: the head glides down, at most %.3f m a tick (stood at %.2f, now %.2f)" % [label, worst, stand_head, last])
-		suite._check(lowest < stand_head - 0.1, "%s: the head goes lower than standing (%.2f to %.2f)" % [label, stand_head, lowest])
+		suite._check(lowest < stand_head - (MIN_SLIDE_DROP if slide else MIN_CROUCH_DROP), "%s: the head goes lower than standing (%.2f to %.2f)" % [label, stand_head, lowest])
 		suite._check(settled > 0 and inside == settled, "%s: the drawn head is inside a hit zone once settled (%d of %d ticks)" % [label, inside, settled])

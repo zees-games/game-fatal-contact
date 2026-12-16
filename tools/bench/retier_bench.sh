@@ -5,7 +5,7 @@
 # counts, rewind fallbacks, stranded bots) and, with --ingest, writes a perf report v1.1 and runs `nightly perf ingest` (the ledger row).
 #
 #   tools/bench/retier_bench.sh [--box staging02] [--bots 64] [--start-bots 3] [--grow-sec 30] [--seconds 150] [--label L]
-#                               [--retier 1|0] [--ingest] [--functions] [--logs DIR] [--cvar name=value]...
+#                               [--retier 1|0] [--ingest] [--functions|--fine] [--logs DIR] [--cvar name=value]...
 # One run per call; run it once before and once after a batch (label before/after), never an A/B per change.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/../.." && pwd)
@@ -26,6 +26,7 @@ while (($#)); do
 	--map) map=$2; shift 2 ;;
 	--ingest) ingest=1; shift ;;
 	--functions) fn=1; shift ;;
+	--fine) fn=2; shift ;;
 	--logs) logs=$2; shift 2 ;;
 	--cvar) cvars+=(--cvar "$2"); shift 2 ;;
 	-h | --help) sed -n '2,10p' "$0"; exit 0 ;;
