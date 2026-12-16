@@ -25,8 +25,12 @@ const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
 const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
+## Vertical field of view of the two outside cameras: at 2.4 m the default 75 degrees leaves a 1.4 m body a third of the frame; this fills about 60%.
+const OUTSIDE_FOV := 48.0
 ## Close enough that the bot fills a third of the frame, so the judge can read the model.
 const CHECK_FRAME := 2
+## The room (metres) the lens wants clear across its view before a spot is taken at once ([method _lens_room]).
+const LENS_ROOM := 1.6
 const OPPONENT_DISTANCE := 3.2
 ## Degrees the orbit view sweeps over a clip (FRAMES frames), and the opponent view's swing each way.
 const ORBIT_SWEEP := 150.0
@@ -121,6 +125,13 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	var bot: Node = null
 	_pending_full.clear()
+	# Settle first: a figure met for the first time has stepped from where it was built (a 30 m stride), and its support arm is still reaching for the
+	# rifle (frame 0 of the judge's round 4: the arm out sideways, the hand empty). The clip starts on a figure that has already been seen.
+	bot = await _roomy_bot(body, null)
+	if bot != null:
+		_aim_orbit(bot, 0)
+		_aim_opponent(bot, 0)
+		await _seconds(0.6)
 	for i in AV_FRAMES:
 		bot = await _roomy_bot(body, bot)
 		if bot == null:
@@ -153,6 +164,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		if i == CHECK_FRAME:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
+		_log_legs(item, body, i, bot)
 		await _seconds(AV_GAP)
 	for f: Array in _pending_full:
 		_save_full("%s/%s/%s_full" % [out_dir, item, body], int(f[0]), {"fp": f[1], "tp": f[2], "op": f[3]})
@@ -313,9 +325,11 @@ func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, 
 			if Vector2(spot.x - centre.x, spot.z - centre.z).length() < MIN_STANDOFF or GSCameraProbe.is_inside(space, spot, SIZE, mask):
 				continue
 			# The first full-length spot wins; else the one that stays nearest the asked path (turn and shrink both cost).
-			if spot == at and shrink == 1.0:
+			var lens_open := _lens_room(space, spot, centre + Vector3(0.0, height * 0.6, 0.0), mask)
+			if spot == at and shrink == 1.0 and lens_open >= LENS_ROOM:
 				return at
-			var cost := absf(turn) / 30.0 + (1.0 - shrink) * 4.0 + (at.distance_to(spot) * 2.0)
+			# A pillar a hand from the lens fills the frame (the judge's "40-60% of the frame"): the less room the view cone has, the dearer the spot.
+			var cost := absf(turn) / 30.0 + (1.0 - shrink) * 4.0 + (at.distance_to(spot) * 2.0) + maxf(LENS_ROOM - lens_open, 0.0) * 4.0
 			if cost < best_cost:
 				best_cost = cost
 				best = spot
@@ -327,6 +341,17 @@ func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, 
 		return last
 	var above := centre + Vector3(0.0, height + MIN_STANDOFF * 2.0, 0.0)
 	return from + (above - from).normalized() * maxf(GSCameraProbe.clear_length(space, from, above, SIZE, mask) - MARGIN, 0.0)
+
+
+## The least free run (metres) of five sweeps from [param spot] across the view toward [param target], fanned 35 degrees each way: how much room the
+## lens has before level geometry fills its frame.
+func _lens_room(space: PhysicsDirectSpaceState3D, spot: Vector3, target: Vector3, mask: int) -> float:
+	var dir := (target - spot).normalized()
+	var least := INF
+	for yaw: float in [-35.0, -17.0, 0.0, 17.0, 35.0]:
+		var d := dir.rotated(Vector3.UP, deg_to_rad(yaw))
+		least = minf(least, GSCameraProbe.clear_length(space, spot, spot + d * minf(LENS_ROOM * 2.0, spot.distance_to(target)), 0.15, mask))
+	return least
 
 
 ## The heading (radians, as the side cameras use it: the camera stands at (sin h, cos h) round the bot) of the spot straight in front of [param bot]'s drawn
@@ -351,6 +376,7 @@ func _aim_orbit(bot: Node, i: int) -> void:
 	var heading := _orbit_from - deg_to_rad(ORBIT_SWEEP * 0.5) + deg_to_rad(ORBIT_SWEEP) * float(i) / float(maxi(AV_FRAMES - 1, 1))
 	_orbit_last = _eased(feet, _orbit_feet, _clear_spot(feet, heading, ORBIT_RADIUS, 1.35, chest, _orbit_last), _orbit_last, chest)
 	_orbit_feet = feet
+	behind_camera.fov = OUTSIDE_FOV
 	behind_camera.global_position = _orbit_last
 	behind_camera.look_at(chest)
 
@@ -381,6 +407,7 @@ func _aim_opponent(bot: Node, i: int) -> void:
 	_opponent_from = _front_heading(bot)
 	var heading := _opponent_from + deg_to_rad(OPPONENT_SWING) * sin(TAU * float(i) / float(maxi(AV_FRAMES - 1, 1)))
 	overview_camera.far = 400.0
+	overview_camera.fov = OUTSIDE_FOV
 	_opponent_last = _eased(feet, _opponent_feet, _clear_spot(feet, heading, OPPONENT_DISTANCE, 1.6, chest, _opponent_last), _opponent_last, chest)
 	_opponent_feet = feet
 	overview_camera.global_position = _opponent_last
@@ -468,6 +495,33 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 		"arm_len": snappedf(sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin.distance_to(hand) * sk.global_transform.basis.get_scale().x, 0.001) if hb >= 0 else -1.0,
 		"sp_to_shoulder": snappedf((sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin).distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 		"scale": str(sk.global_transform.basis.get_scale()), "wm": _wm_probe(bot, fig)}))
+
+
+## One AVATARLEG line a frame: the filmed bot's hip height over its ankles, the knee angles and the ankles' spread, as shares of the head's height over
+## the floor, so a stride that sits the hips at knee height or splits the legs is a number (a stand is hip about 0.25, spread 0.19).
+func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
+	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
+	if fig == null:
+		return
+	var sk: Skeleton3D = fig.skeleton()
+	var w := sk.global_transform
+	var bones: Dictionary = {}
+	for n in ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R", "Head"]:
+		var b := sk.find_bone(n)
+		if b < 0:
+			return
+		bones[n] = w * sk.get_bone_global_pose(b).origin
+	var feet_y := minf((bones["Foot.L"] as Vector3).y, (bones["Foot.R"] as Vector3).y)
+	var tall := maxf((bones["Head"] as Vector3).y - feet_y, 0.01)
+	var hip := (((bones["UpperLeg.L"] as Vector3).y + (bones["UpperLeg.R"] as Vector3).y) * 0.5 - feet_y) / tall
+	var knees: Array[float] = []
+	for side in ["L", "R"]:
+		var a: Vector3 = bones["UpperLeg." + side]
+		var k: Vector3 = bones["LowerLeg." + side]
+		var f: Vector3 = bones["Foot." + side]
+		knees.append(snappedf(rad_to_deg((a - k).angle_to(f - k)), 1.0))
+	print("AVATARLEG " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
+		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01)}))
 
 
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).

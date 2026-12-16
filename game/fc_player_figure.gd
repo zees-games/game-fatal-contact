@@ -156,10 +156,10 @@ func _figure_hold() -> int:
 
 ## Whether the held gun's model is in the hand (or there is no model node to ask).
 func _figure_gun_drawn() -> bool:
-	if held == null or not is_instance_valid(held) or not held.has_method(&"describe"):
+	var model := held as AwWorldModel
+	if model == null or not is_instance_valid(model):
 		return true
-	var shown: Dictionary = held.call(&"describe")  # perf-lint: allow dynamic_call only while a gun's build is pending
-	return bool(shown.get("has_model", true))
+	return bool(model.describe()["has_model"])
 
 
 ## True from a gun hold being chosen until its model is drawn ([method _figure_hold]).
