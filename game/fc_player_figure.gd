@@ -130,17 +130,43 @@ func _figure_radius() -> float:
 func _figure_hold() -> int:
 	var held_def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
 	var id := mirror_weapon if mirrored else (held_def.id if held_def != null else &"")
+	if _figure_hold_wait:
+		# The gun's model is built a few frames late (deferred build): until it is in the hand the body shows empty hands, not
+		# the carry's arms holding nothing (the judge's support arm held out with an empty palm, frame 0 to 12 of a spawn).
+		_figure_hold_waited += 1
+		if _figure_hold_waited > HOLD_WAIT_FRAMES or _figure_gun_drawn():
+			_figure_hold_wait = false
 	if id != _figure_hold_id or _figure_hold_kind < 0:
 		var def := weapon_catalogue().get_def(id) if id != &"" else null
 		var picked := HOLD_NONE
 		if def != null:
 			picked = HOLD_MELEE if def.slot == AwWeaponIds.SLOT_MELEE else (
 				HOLD_NONE if def.slot == AwWeaponIds.thrown_slot() else HOLD_GUN)
+		var was_gun := _figure_hold_kind == HOLD_GUN
 		_figure_hold_id = id
 		_figure_hold_kind = picked
+		_figure_hold_wait = false
 		if picked == HOLD_GUN:
 			figure.carry.set_class(_carry_class(id))
-	return _figure_hold_kind
+			_figure_hold_waited = 0
+			# Only a gun taken up from empty hands (a spawn): a switch between guns has its own swap to cover the build.
+			_figure_hold_wait = not was_gun and not _figure_gun_drawn()
+	return HOLD_NONE if _figure_hold_wait else _figure_hold_kind
+
+
+## Whether the held gun's model is in the hand (or there is no model node to ask).
+func _figure_gun_drawn() -> bool:
+	if held == null or not is_instance_valid(held) or not held.has_method(&"describe"):
+		return true
+	var shown: Dictionary = held.call(&"describe")  # perf-lint: allow dynamic_call only while a gun's build is pending
+	return bool(shown.get("has_model", true))
+
+
+## True from a gun hold being chosen until its model is drawn ([method _figure_hold]).
+var _figure_hold_wait := false
+var _figure_hold_waited := 0
+## A gun with no model to draw is not waited for past this many frames.
+const HOLD_WAIT_FRAMES := 90
 
 
 ## The carry stance a gun is drawn in by others: the world model's own class for the gun ([method AwWorldModel.carry_class]), a rifle when the
@@ -271,7 +297,7 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 	motion["wall"] = wall
 	motion["aim"] = out[o + 1]
 	figure.set_motion(motion)
-	var kind := _figure_hold_kind
+	var kind := HOLD_NONE if _figure_hold_wait else _figure_hold_kind
 	_figure_hold_rest(kind, drawn)
 	var swing := out[o + 6] != 0.0
 	if swing:

@@ -6,4 +6,4 @@
 # A stale extracted atlas (Godot never overwrites it) puts the old atlas under a newer pack's UVs: drop it before the import.
 bash "$(dirname "$0")/clean_team_body_atlas.sh"
 exec bash "$(dirname "$0")/../addons/gs_game/tools/gs_game_visual_qa_shot.sh" --script tools/real_match_avatars.gd \
-  --out screenshots/real_match_avatars --fps 12 --keep '^AVATARMATCH |real_match' -- "$@"
+  --out screenshots/real_match_avatars --fps 12 --keep '^AVATARMATCH |^AVATARSUP |real_match' -- "$@"

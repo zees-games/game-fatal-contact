@@ -152,6 +152,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 		# Checked on a frame where the bot was just found alive: after the loop it may be dead and its body hidden.
 		if i == CHECK_FRAME:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
+		_log_support(item, body, i, bot)
 		await _seconds(AV_GAP)
 	for f: Array in _pending_full:
 		_save_full("%s/%s/%s_full" % [out_dir, item, body], int(f[0]), {"fp": f[1], "tp": f[2], "op": f[3]})
@@ -428,6 +429,31 @@ func _check_avatar(item: String, body: String, mode: String, me: Node, bot: Node
 		"feet_offset_m": snappedf(feet_off, 0.01), "upright": snappedf(upright, 0.01), "diag": diag, "hud_weapon": hud_weapon, "ok": ok}))
 
 
+## One AVATARSUP line a frame: where the filmed bot's support hand is against the fore-end it was sent to, and the weights that drive it
+## (the empty-palm arm: a stale or far grip, or a weight that fell off). Metres on the figure's own scale.
+func _log_support(item: String, body: String, i: int, bot: Node) -> void:
+	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
+	if fig == null:
+		return
+	var sk: Skeleton3D = fig.skeleton()
+	var hb := sk.find_bone("Middle1.L")
+	var hand: Vector3 = sk.get_bone_global_pose(hb).origin if hb >= 0 else Vector3.INF
+	var carry: Variant = fig.carry
+	var grip: Vector3 = carry.support_grip
+	var target: Variant = fig.call(&"_support_target") if grip.is_finite() or fig.support_point.is_finite() else null
+	print("AVATARSUP " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "seen": fig.get(&"_step_seen"),
+		"far": snappedf(float(fig.get(&"_step_distance")), 0.1), "step": fig.get(&"anim_step"), "sw": snappedf(float(fig.get(&"_support_weight")), 0.01),
+		"expl": carry.explicit, "two_h": (carry.style != null and carry.style.two_handed), "cid": (str(carry.style.id) if carry.style != null else ""), "rw": snappedf(float(fig.call(&"_reach_weight")), 0.01), "cw": snappedf(float(carry.weight), 0.01), "reload": snappedf(float(carry.reload), 0.01),
+		"sprint": snappedf(float(fig.get(&"_sprint")), 0.01), "grip_ok": grip.is_finite(), "sp_ok": fig.support_point.is_finite(),
+		"eased": carry.eased, "hand_to_target": snappedf(hand.distance_to(target), 0.001) if target is Vector3 and hand.is_finite() and target.is_finite() else -1.0,
+		"hand_to_grip": snappedf(hand.distance_to(grip), 0.001) if grip.is_finite() and hand.is_finite() else -1.0,
+		"sp_shoulder": snappedf(sk.global_transform.origin.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
+		"sp_vs_grip_world": snappedf((sk.global_transform * grip).distance_to(fig.support_point), 0.001) if grip.is_finite() and fig.support_point.is_finite() else -1.0,
+		"arm_len": snappedf(sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin.distance_to(hand) * sk.global_transform.basis.get_scale().x, 0.001) if hb >= 0 else -1.0,
+		"sp_to_shoulder": snappedf((sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin).distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
+		"scale": str(sk.global_transform.basis.get_scale()), "wm": _wm_probe(bot, fig)}))
+
+
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).
 func _is_flat(mat: Material) -> bool:
 	if mat == null:
@@ -444,3 +470,21 @@ func _is_flat(mat: Material) -> bool:
 				return false
 		return true
 	return false
+
+
+func _wm_probe(bot: Node, fig: Variant) -> Dictionary:
+	var stack: Array[Node] = [bot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.has_method(&"_support_world") and n.get(&"_holder") != null:
+			var w: Vector3 = n.call(&"_support_world")
+			var lsp: Vector3 = n.get(&"_support_local")
+			var sk: Skeleton3D = fig.skeleton()
+			var hand: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+			var gunhand: Vector3 = (n.get(&"_holder") as Node3D).global_position
+			return {"fore_to_sp": snappedf(w.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
+				"fore_to_hand": snappedf(w.distance_to(hand), 0.001), "holder_to_hand": snappedf(gunhand.distance_to(hand), 0.001),
+				"lsp": str(lsp), "two": n.get(&"_two_art"), "has": n.get(&"_weapon") != null, "vis": (n.get(&"_weapon") as Node3D).is_visible_in_tree() if n.get(&"_weapon") != null else false, "dfr": n.get(&"_deferred"), "path": str(n.get_path()).right(60)}
+		for c in n.get_children():
+			stack.append(c)
+	return {}
