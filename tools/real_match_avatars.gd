@@ -187,6 +187,8 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
+		if i % 12 == 0:
+			_log_meshes(item, body, i, bot)
 		if AV_GAP > 0.0:
 			await _seconds(AV_GAP)
 	# Regression check (fc_swat D1/D2): every frame of the clip holds the rifle in two hands. A frame with empty hands or a support hand off the
@@ -578,6 +580,35 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 	print("AVATARLEG " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
 		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
 		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
+
+
+## One AVATARMESH line now and then: every drawn mesh under the filmed bot but its skinned body, with its box and its distance to each hand,
+## so a stray object in a hand (a second gun, a dropped magazine, a dress part) is named rather than guessed at from a frame.
+func _log_meshes(item: String, body: String, i: int, bot: Node) -> void:
+	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
+	if fig == null:
+		return
+	var sk: Skeleton3D = fig.skeleton()
+	var hands: Array[Vector3] = []
+	for n: String in ["Middle1.L", "Middle1.R"]:
+		var b := sk.find_bone(n)
+		hands.append(sk.global_transform * sk.get_bone_global_pose(b).origin if b >= 0 else Vector3.INF)
+	var rows: Array = []
+	var stack: Array[Node] = [bot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if not (n is GeometryInstance3D) or n == fig.mesh():
+			continue
+		var g := n as GeometryInstance3D
+		if not g.is_visible_in_tree():
+			continue
+		var box: AABB = g.global_transform * g.get_aabb()
+		var mid := box.get_center()
+		rows.append({"path": str(bot.get_path_to(g)).right(90), "cls": g.get_class(), "size": str(box.size.snapped(Vector3.ONE * 0.01)),
+			"to_l": snappedf(mid.distance_to(hands[0]), 0.01) if hands[0].is_finite() else -1.0, "to_r": snappedf(mid.distance_to(hands[1]), 0.01) if hands[1].is_finite() else -1.0})
+	print("AVATARMESH " + JSON.stringify({"item": item, "body": body, "i": i, "rows": rows}))
 
 
 ## Whether [param mat] draws one plain colour: no texture of any kind (an albedo texture, or a texture uniform of a shader material).
