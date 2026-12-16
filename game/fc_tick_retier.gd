@@ -112,3 +112,25 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 	GSLog.info(CHANNEL, "tick rate %d -> %d Hz (%d players)" % [old, rate, game.player_ids().size()])
 	print("SIM_HOST retier %d -> %d Hz for %d players" % [old, rate, game.player_ids().size()])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	return true
+
+
+## Holds the server's bot quota at [param bots] (it trims or tops up to the quota, so a count set any other way is undone within a second).
+static func fix_bot_quota(module: FcModule, bots: int) -> void:
+	var quota: GSBotQuota = module.get("_bot_quota")  # perf-lint: allow dynamic_call once at boot
+	if quota != null and quota.mode_cvar != null:
+		quota.mode_cvar.force_set("fixed")
+		quota.quota_cvar.force_set(str(bots))  # perf-lint: allow string_build once at boot
+		quota.empty_cvar.force_set("1")
+
+
+## Adds bots until there are [param total] (bench only: `--sim_grow_bots`).
+static func grow_bots(module: FcModule, game: FcGame, total: int) -> void:
+	if module == null or game == null:
+		return
+	var quota: GSBotQuota = module.get("_bot_quota")  # perf-lint: allow dynamic_call bench-only, once
+	if quota != null and quota.quota_cvar != null:
+		quota.quota_cvar.force_set(str(total))  # perf-lint: allow string_build bench-only, once
+	var have := game.player_ids().size()
+	for i in maxi(0, total - have):
+		var _id: int = module.bridge.add_bot("Bot %d" % (have + i + 1))  # perf-lint: allow string_build bench-only one-off growth
+	print("SIM_HOST grew to %d bots" % game.player_ids().size())  # perf-lint: allow string_build once per bench run  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)

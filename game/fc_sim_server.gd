@@ -151,11 +151,7 @@ func _ready() -> void:
 	if module != null:
 		module.keep_tick_costs = true  # the step cap and bot shedding (_adapt_to_load) follow these costs
 	_watch_slow_ticks(module)
-	var quota: GSBotQuota = module.get("_bot_quota")
-	if quota != null and quota.mode_cvar != null:
-		quota.mode_cvar.force_set("fixed")
-		quota.quota_cvar.force_set(str(bots))
-		quota.empty_cvar.force_set("1")
+	FcTickRetier.fix_bot_quota(module, bots)
 	if not _apply_cvars(server):
 		return
 	for i in bots:
@@ -310,7 +306,7 @@ func _process(delta: float) -> void:
 	_retier_tick(delta)
 	if _grow_at_usec > 0 and now_usec >= _grow_at_usec:
 		_grow_at_usec = 0
-		_grow_to(_grow_bots)
+		FcTickRetier.grow_bots(_module, _game, _grow_bots)
 	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
 	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
 	_since_check += delta
@@ -703,20 +699,6 @@ static func _arg(flag: String, fallback: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find(flag)
 	return args[index + 1] if index >= 0 and index + 1 < args.size() else fallback
-
-
-## Adds bots until there are [param total] (bench only: see [member _grow_bots]).
-func _grow_to(total: int) -> void:
-	if _module == null or _game == null:
-		return
-	# The server's bot quota is "fixed" at the boot count and trims any extra bot within a second: it grows too.
-	var quota: GSBotQuota = _module.get("_bot_quota")  # perf-lint: allow dynamic_call bench-only, once
-	if quota != null and quota.quota_cvar != null:
-		quota.quota_cvar.force_set(str(total))  # perf-lint: allow string_build bench-only, once
-	var have := _game.player_ids().size()
-	for i in maxi(0, total - have):
-		var _id: int = _module.bridge.add_bot("Bot %d" % (have + i + 1))  # perf-lint: allow string_build bench-only one-off growth, not a frame path
-	print("SIM_HOST grew to %d bots" % _game.player_ids().size())  # perf-lint: allow string_build once per bench run  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 
 
 ## The bench's ready line: the map, the bots and which bot paths run natively (perf_bench and soak read it).
