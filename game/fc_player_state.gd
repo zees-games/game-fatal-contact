@@ -431,13 +431,15 @@ static var _shared_warm := false
 
 ## How far behind the eye your own body is drawn in first person, in metres: far enough that the
 ## chest under a hidden neck stays out of the near plane.
+## Metres your own body trails back as the view tips fully down (the class profile and cl_fp_look_down_back override it).
+const DEFAULT_LOOK_DOWN_BACK := 0.75
 const FIRST_PERSON_BACK := 0.18
 ## The same with only the legs drawn: nothing above the belly reaches the near plane, and further back the feet leave the view.
 const FIRST_PERSON_BACK_LEGS := 0.0
 
 ## Extra metres the body trails behind as the view tips past 60 degrees down, full at 85:
 ## straight down, the open hips (the cut where the belly bone is gone) would fill the screen.
-@export var first_person_look_down_back: float = 0.45
+@export var first_person_look_down_back: float = DEFAULT_LOOK_DOWN_BACK
 ## cl_fp_look_down_back: a value of 0 or more replaces the export for every player on this client.
 static var look_down_back_override: float = -1.0
 

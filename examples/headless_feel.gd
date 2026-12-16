@@ -85,10 +85,10 @@ func _run() -> void:
 	await _teardown()
 
 	# The total the section counter cannot be: a script error aborts the rest of a section
-	# after it announced itself. Offline 5, moves 8, boot 5, connect 4, and 4 a window
+	# after it announced itself. Offline 6, moves 8, boot 5, connect 4, and 4 a window
 	# (3 where the eye is not judged).
 	if _only == "" and _completed == _entered:
-		var expected := 5 + 8 + 5 + 4
+		var expected := 6 + 8 + 5 + 4
 		for window in WINDOWS:
 			expected += 4 if bool(window[8]) else 3
 		_check(_passed + _failed == expected, "every check ran (%d of %d)" % [_passed + _failed, expected])
@@ -273,6 +273,12 @@ func _test_moves() -> void:
 	_check(back_down > back_level + 0.3 and is_equal_approx(_mover.own_body_back(-20.0), back_level),
 		"looking down: the own body stands %.2f m further back, and not at all for a glance" % (back_down - back_level),
 		"level %.2f, down %.2f" % [back_level, back_down])
+	# Owner 2026-12-15: looking down the hip disc and the open hip tube sat under the eye (a brown disc ringed in navy
+	# where the legs start). Fully down the body must stand 0.7 m back so they fall below the bottom edge; a
+	# glance at 60 degrees keeps the feet in view (headless_presentation), half way down (70) trails it already.
+	_check(back_down - back_level >= 0.7 and _mover.own_body_back(-70.0) - back_level >= 0.3 and is_equal_approx(_mover.own_body_back(-60.0), back_level),
+		"looking down: the hips trail %.2f m at 85 degrees and %.2f m at 70 (no disc under the eye)" % [back_down - back_level, _mover.own_body_back(-70.0) - back_level],
+		"level %.2f, 85 %.2f, 70 %.2f" % [back_level, back_down, _mover.own_body_back(-70.0)])
 	_mover.queue_free()
 	_mover = null
 

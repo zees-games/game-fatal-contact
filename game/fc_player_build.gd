@@ -353,7 +353,7 @@ static func look_down_back_of(def: GSPlayerClassDef) -> float:
 	var attrs: Variant = def.get("attributes") if def != null else null
 	if attrs is Dictionary and (attrs as Dictionary).has("look_down_back"):
 		return clampf(float((attrs as Dictionary)["look_down_back"]), 0.0, 2.0)
-	return 0.45
+	return DEFAULT_LOOK_DOWN_BACK
 
 ## Scales this player's movement by their class.
 func apply_class_movement(def: GSPlayerClassDef) -> void:

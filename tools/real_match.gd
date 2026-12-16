@@ -28,7 +28,7 @@ const ClipRules := preload("fc_clip_rules.gd")
 const Bindings := preload("../game/fc_bindings.gd")
 ## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
 const ACTION_EVERY := 5
-const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch"]
+const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch", "lookdown", "lookdown_run"]
 
 ## The actions of --actions; empty films each weapon with the base drive (walk, jump, fire bursts).
 var actions: PackedStringArray = []
@@ -136,11 +136,15 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.BASH, press)
 		"crouch":
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
+		"lookdown", "lookdown_run":
+			# The owner's own-body view (the legs where the player stands): the view tips down at full look speed, walking or standing.
+			_hold(&"gs_fps_forward", action == "lookdown_run")
+			_look(&"gs_fps_look_down", 1.0)
 
 
 func _release_inputs() -> void:
 	super()
-	for action: StringName in [Bindings.FIRE, Bindings.AIM, Bindings.RELOAD, Bindings.BASH]:
+	for action: StringName in [Bindings.FIRE, Bindings.AIM, Bindings.RELOAD, Bindings.BASH, &"gs_fps_look_down"]:
 		_hold(action, false)
 
 

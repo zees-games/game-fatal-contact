@@ -500,7 +500,7 @@ func own_body_back(pitch: float) -> float:
 	var base := FIRST_PERSON_BACK if own_body_mode >= 2 else FIRST_PERSON_BACK_LEGS
 	var down := clampf(-pitch, 0.0, 90.0)
 	var extra := first_person_look_down_back if look_down_back_override < 0.0 else look_down_back_override
-	return base + extra * clampf((down - 60.0) / 25.0, 0.0, 1.0)
+	return base + extra * clampf((down - 60.0) / 20.0, 0.0, 1.0)
 
 ## In first person: places your own body, when one is drawn, at the drawn feet behind the eye, with the wall-run roll.
 func _place_own_body(drawn: GSFpsState, delta: float) -> void:
