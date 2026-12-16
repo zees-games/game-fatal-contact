@@ -21,7 +21,7 @@ const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
 ## Close enough that the bot fills a third of the frame, so the judge can read the model.
 const CHECK_FRAME := 2
-const OPPONENT_DISTANCE := 3.6
+const OPPONENT_DISTANCE := 3.2
 ## Degrees the orbit view sweeps over a clip (FRAMES frames), and the opponent view's swing each way.
 const ORBIT_SWEEP := 150.0
 const OPPONENT_SWING := 20.0
@@ -198,8 +198,8 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 ## A living bot wearing [param body] ([param keep] when it still does), else the one with the most open floor round it
 ## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
-	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _on_foot(keep) and _room(keep as Node3D) >= MIN_ROOM:
-		return keep
+	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _on_foot(keep):
+		return keep   # one bot for the whole clip: a roomier one would cut the camera to another figure
 	var bots: Dictionary = client.get(&"_bots")
 	var best: Node = null
 	var best_room := -1.0
@@ -217,6 +217,8 @@ func _find_bot(body: String, keep: Node) -> Node:
 ## a corridor or against a pillar was filmed from above or from behind brick, and read as a wall-run pose. Returns the bot to film (null if none lives).
 func _roomy_bot(body: String, bot: Node) -> Node:
 	var cur: Node = _find_bot(body, bot)
+	if cur != null and cur == bot:
+		return cur
 	for _w in 30:
 		if cur != null and _on_foot(cur) and _room(cur as Node3D) >= MIN_ROOM:
 			break
