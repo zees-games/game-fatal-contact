@@ -28,7 +28,9 @@ const OPPONENT_SWING := 20.0
 ## Nearest a side camera comes to the bot (metres, level): nearer, the lens is in the subject's body.
 const MIN_STANDOFF := 1.2
 ## Least open floor (metres summed over [method _room]'s 8 headings, of 8 x [constant OPPONENT_DISTANCE]) round the bot for a clip to film it.
-const MIN_ROOM := 16.0
+const MIN_ROOM := 24.0
+## Least clear run (metres) on any of the 8 headings: the orbit (radius [constant ORBIT_RADIUS]) must not graze a crate or wall anywhere on its sweep.
+const MIN_ARC := 3.0
 ## Degrees a blocked side camera turns off its path to find a clear spot, nearest first.
 const TURNS: Array[float] = [0.0, 15.0, -15.0, 30.0, -30.0, 50.0, -50.0, 75.0, -75.0]
 
@@ -244,10 +246,13 @@ func _room(bot: Node3D) -> float:
 	var mask: int = client._level_mask()
 	var chest := bot.global_position + Vector3(0.0, 1.1, 0.0)
 	var total := 0.0
+	var tight := false
 	for k in 8:
 		var h := TAU * float(k) / 8.0
-		total += minf(GSCameraProbe.clear_length(space, chest, chest + Vector3(sin(h), 0.0, cos(h)) * OPPONENT_DISTANCE, 0.3, mask), OPPONENT_DISTANCE)
-	return total
+		var run := minf(GSCameraProbe.clear_length(space, chest, chest + Vector3(sin(h), 0.0, cos(h)) * OPPONENT_DISTANCE, 0.3, mask), OPPONENT_DISTANCE)
+		tight = tight or run < MIN_ARC
+		total += run
+	return total * 0.5 if tight else total
 
 
 ## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level
