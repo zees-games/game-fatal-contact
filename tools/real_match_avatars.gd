@@ -198,7 +198,7 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 ## A living bot wearing [param body] ([param keep] when it still does), else the one with the most open floor round it
 ## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
-	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body) and _holds_gun(keep) and _on_foot(keep):
+	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body):
 		return keep   # one bot for the whole clip: a roomier one would cut the camera to another figure
 	var bots: Dictionary = client.get(&"_bots")
 	var best: Node = null
@@ -210,6 +210,8 @@ func _find_bot(body: String, keep: Node) -> Node:
 			if room > best_room:
 				best_room = room
 				best = p
+	if best != null and best.get(&"health") != null:
+		best.health.invulnerable = true   # filmed bot cannot die mid-clip, so the cameras never cut to another figure
 	return best
 
 
