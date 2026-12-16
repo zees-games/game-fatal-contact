@@ -44,7 +44,7 @@ static var tag_scale: float = 0.7
 static var screen_scale_min: float = 0.4
 static var screen_scale_max: float = 1.5
 const REFERENCE_DISTANCE := 10.0
-static var tag_height: float = 2.0
+static var tag_height: float = 1.62  # the avatar stands 1.37 m (72 units): the tag floats about 0.25 m over the head
 ## The default enemy tag colour: a dark red (about 3.5:1 against black, 4.8:1 under the team-mate green), kept off pure red so it reads on bright maps.
 const ENEMY_COLOUR := Color(0.78, 0.10, 0.10)
 ## The player's choices for [member enemy_colour] (setting `enemy_tag_colour`): the old bright red and an orange for red-green colour blindness.
@@ -67,7 +67,7 @@ static var hover_hold: float = 0.35
 static var hover_fade: float = 0.25
 ## A team-mate's tag hangs [member team_offset_y] metres from the head anchor ([member tag_height]; negative = lower), its bar is
 ## [member team_bar_width] by [member team_bar_height] metres, styled 0 classic glass or 1 modern slim, and wears the name when [member show_team_names].
-static var team_offset_y: float = -0.3
+static var team_offset_y: float = -0.1
 static var team_bar_width: float = 0.8
 static var team_bar_height: float = 0.065
 static var team_bar_style: int = 1

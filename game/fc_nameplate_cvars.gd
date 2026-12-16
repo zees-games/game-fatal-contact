@@ -20,7 +20,7 @@ const TAG_LOOK_CVARS := {
 	"mp_hover_range": ["hover_range", "Metres at which the cursor still counts as on a body (0 = unlimited; 80 is the default)", 0.0, NAN],
 	"mp_hover_hold": ["hover_hold", "Seconds an enemy's hover tag stays after the cursor leaves, before it fades (0 = it goes at once)", 0.0, NAN],
 	"mp_hover_fade": ["hover_fade", "Seconds an enemy's hover tag takes to fade out after the hold (0 = a hard cut)", 0.0, NAN],
-	"mp_team_bar_offset_y": ["team_bar_offset_y", "Metres a team-mate's bar and name hang from the head anchor: negative is lower (-0.3 is the default), positive higher", -10.0, 10.0],
+	"mp_team_bar_offset_y": ["team_bar_offset_y", "Metres a team-mate's bar and name hang from the head anchor: negative is lower (-0.1 is the default), positive higher", -10.0, 10.0],
 	"mp_team_bar_width": ["team_bar_width", "Width of a team-mate's health bar, metres (0.8 is the default)", 0.01, NAN],
 	"mp_team_bar_height": ["team_bar_height", "Height of a team-mate's health bar, metres (0.065 is the default)", 0.005, NAN],
 	"mp_team_bar_style": ["team_bar_style", "A team-mate's bar: 0 the classic glass pill, 1 modern (slim, soft backing, flat fill; the default)", 0.0, 1.0],

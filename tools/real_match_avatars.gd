@@ -216,6 +216,7 @@ func _wear(me: Node, body: String, TeamBodies: Object, mode_now: String = "") ->
 ## ([method _room]), else null. The first one found was often running along a wall, and both side cameras then framed brick.
 func _find_bot(body: String, keep: Node) -> Node:
 	if keep != null and is_instance_valid(keep) and keep.is_alive() and String(keep.get(&"_team_worn")).begins_with(body):
+		_no_reload(keep)
 		return keep   # one bot for the whole clip: a roomier one would cut the camera to another figure
 	var bots: Dictionary = client.get(&"_bots")
 	var best: Node = null
@@ -229,7 +230,22 @@ func _find_bot(body: String, keep: Node) -> Node:
 				best = p
 	if best != null and best.get(&"health") != null:
 		best.health.invulnerable = true   # filmed bot cannot die mid-clip, so the cameras never cut to another figure
+	_no_reload(best)
 	return best
+
+
+## The filmed bot never reloads mid-clip: a real match's bot empties its magazine now and then, and the reload path takes the support hand off the
+## fore-end for a second or more, which the judge read as an arm held out (the intermittent defect: reload 1.0 and reach weight 0.0 on every
+## flagged clip). The reload has its own clips (anim_review); the avatar clip is judged on the carried pose.
+func _no_reload(bot: Node) -> void:
+	var arsenal: Variant = bot.get(&"arsenal") if bot != null else null
+	if arsenal == null or arsenal.current() == null:
+		return
+	if arsenal.is_reloading():
+		arsenal.cancel_reload()
+	var slot: Variant = arsenal.current()
+	if slot.def != null and slot.def.uses_magazine():
+		slot.magazine = slot.def.magazine
 
 
 ## Waits (up to about 15 s) for [param bot] to stand where the level leaves [constant MIN_ROOM] clear round it, else a roomier bot: a bot pressed into
@@ -472,6 +488,31 @@ func _is_flat(mat: Material) -> bool:
 	return false
 
 
+## Drawn meshes under the held gun: how many are visible in the tree, their combined box in metres, and the gun root's world scale. A gun that
+## "exists and is visible" yet draws nothing has none, an empty box or a zero scale.
+func _mesh_probe(weapon: Variant) -> Dictionary:
+	if weapon == null or not is_instance_valid(weapon):
+		return {"n": -1}
+	var shown := 0
+	var total := 0
+	var box := AABB()
+	var first := true
+	var stack: Array[Node] = [weapon]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			total += 1
+			var m := n as MeshInstance3D
+			if m.is_visible_in_tree() and m.mesh != null:
+				shown += 1
+				var b: AABB = m.global_transform * m.get_aabb()
+				box = b if first else box.merge(b)
+				first = false
+		for c in n.get_children():
+			stack.append(c)
+	return {"n": total, "shown": shown, "size": str(box.size.snapped(Vector3.ONE * 0.01)), "scale": str((weapon as Node3D).global_basis.get_scale().snapped(Vector3.ONE * 0.01))}
+
+
 func _wm_probe(bot: Node, fig: Variant) -> Dictionary:
 	var stack: Array[Node] = [bot]
 	while not stack.is_empty():
@@ -484,7 +525,7 @@ func _wm_probe(bot: Node, fig: Variant) -> Dictionary:
 			var gunhand: Vector3 = (n.get(&"_holder") as Node3D).global_position
 			return {"fore_to_sp": snappedf(w.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 				"fore_to_hand": snappedf(w.distance_to(hand), 0.001), "holder_to_hand": snappedf(gunhand.distance_to(hand), 0.001),
-				"lsp": str(lsp), "two": n.get(&"_two_art"), "has": n.get(&"_weapon") != null, "vis": (n.get(&"_weapon") as Node3D).is_visible_in_tree() if n.get(&"_weapon") != null else false, "dfr": n.get(&"_deferred"), "path": str(n.get_path()).right(60)}
+				"lsp": str(lsp), "two": n.get(&"_two_art"), "has": n.get(&"_weapon") != null, "vis": (n.get(&"_weapon") as Node3D).is_visible_in_tree() if n.get(&"_weapon") != null else false, "dfr": n.get(&"_deferred"), "mesh": _mesh_probe(n.get(&"_weapon")), "path": str(n.get_path()).right(60)}
 		for c in n.get_children():
 			stack.append(c)
 	return {}
