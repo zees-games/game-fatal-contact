@@ -467,7 +467,7 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		return
 
 	# Wall running poses the legs against the wall: the thigh and shoe fill the view over the gun. No body then.
-	if mode <= 0 or not is_alive() or camera == null or not camera.current or (controller != null and controller.state != null and controller.state.is_wall_running()):
+	if mode <= 0 or not is_alive() or camera == null or not camera.current or (controller != null and controller.state != null and controller.state.is_wall_running()) or _reload_hides_body():
 		if _first_person != null:
 			_first_person.restore()
 		if figure != null:
@@ -496,6 +496,17 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		# What to keep, by name: the box avatars' parts are not named what a hide list would guess.
 		_first_person.shown_names = PackedStringArray(["leg", "foot", "shoe", "boot"])
 	_first_person.apply(body_mesh)
+
+## The weapons whose reload hides your own body in first person: a launcher reload brings the tube and the loading hand down
+## past the chest, and the hips and legs drew under them (FC judge, launcher reload, #22266). Empty hides none.
+static var reload_hides_body: Array[StringName] = [&"launcher", &"quad_launcher"]
+
+## Whether the gun in hand is being reloaded and is one of [member reload_hides_body].
+func _reload_hides_body() -> bool:
+	if arsenal == null or reload_hides_body.is_empty() or not arsenal.is_reloading():
+		return false
+	var def := arsenal.current_def()
+	return def != null and reload_hides_body.has(def.id)
 
 ## Extra metres your own body trails behind the eye while you are in the air: the jump clip tucks the knee and shoe up and forward to eye height, and they showed as a navy slab in front of the camera at the top of every jump (nightly anim-review-knife-1, real capture frames 9, 18, 27).
 const AIRBORNE_BACK := 0.7
