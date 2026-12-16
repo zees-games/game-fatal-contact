@@ -71,3 +71,41 @@ func run(target: FcPlayer) -> void:
 				id, step, MAX_STEP_DEG, up, MAX_UP_DEG, gap, MAX_GAP])
 	# Back on the floor for whatever runs next.
 	target.figure.set_motion({"on_floor": true, "alive": true, "velocity": Vector3.ZERO})
+
+
+## Somebody else's SMG carried at the thigh, barrel to the floor, fires: the tracer must start at their eye's line and fly
+## where they look, not from the floor-pointing muzzle (FC judge, SMG "tracer and orange glow at the floor").
+func run_aim(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var art: AwWeaponVisual = AwWeaponArtTable.get_art(&"smg")
+	if not suite._check(art != null and (target._held_hooks & FcPlayer.HELD_SHOT_AIM) != 0,
+			"the held gun takes the carrier's aim for its shots (fc-weapons on_fired_at)"):
+		return
+	var _e := held.equip(art)
+	held.visible = true
+	held.effects = true
+	await suite.get_tree().process_frame
+	target.controller.state.yaw = 30.0
+	target.controller.state.pitch = -5.0
+	var keep := held.transform
+	var eye := target.muzzle_position()
+	var aim := target.shot_aim()
+	held.global_transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), eye - Vector3(0.0, 1.0, 0.0))
+	var fx := held._shot_fx()
+	var before := fx.tracer_count()
+	target._held_fired(1, AwWeaponNet.KIND_SHOT)
+	var from := Vector3.INF
+	var to := Vector3.INF
+	for live: Dictionary in fx._live:
+		if live["kind"] == &"tracer":
+			from = live["from"]
+			to = live["to"]
+	var along := (from - eye).dot(aim) if from.is_finite() else -1.0
+	var off := (from - eye - aim * along).length() if from.is_finite() else INF
+	var dir := (to - from).normalized() if from.is_finite() else Vector3.ZERO
+	suite._check(fx.tracer_count() == before + 1 and along >= 0.0 and off < 0.05 and dir.dot(aim) > 0.99,
+			"a remote SMG carried barrel-down fires its tracer from the eye's line (%.2f m ahead, %.2f m off) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
+	# Put the gun and the look back for whatever runs next.
+	held.transform = keep
+	target.controller.state.yaw = 0.0
+	target.controller.state.pitch = 0.0

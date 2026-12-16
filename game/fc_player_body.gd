@@ -299,7 +299,8 @@ func _hold_weapon() -> void:
 	held.visible = false
 	_held_hooks = ((HELD_RELOADING if held.has_method(&"on_reloading") else 0)  # perf-lint: allow dynamic_call once per gun built
 		| (HELD_AIMING if held.has_method(&"on_aiming") else 0)  # perf-lint: allow dynamic_call once per gun built
-		| (HELD_CHARGE if held.has_method(&"on_charge") else 0))  # perf-lint: allow dynamic_call once per gun built
+		| (HELD_CHARGE if held.has_method(&"on_charge") else 0)  # perf-lint: allow dynamic_call once per gun built
+		| (HELD_SHOT_AIM if held.has_method(&"on_fired_at") else 0))  # perf-lint: allow dynamic_call once per gun built
 	# A new gun processes; the thinning's record of the old one would keep the next switch from reaching it.
 	_held_thin = false
 	_refresh_crowd_bits()

@@ -82,6 +82,7 @@ func _run() -> void:
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)
+		await FigureShot.new(self).run_aim(target)
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
 	for id: StringName in [&"quad_launcher", &"launcher", &"minigun"]:

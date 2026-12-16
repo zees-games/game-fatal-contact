@@ -74,12 +74,14 @@ const HAND_AXES_LEVEL := 84
 const BOLT_HAND_LEVEL := 62
 ## gs-player-char level that draws a registered body's own first-person arms whole ([method arms_of]).
 const OWN_ARMS_LEVEL := 61
-## The glove colour of each team body's first-person hands (body id -> colour): coyote tan, so the fingers stand off a
-## black rifle. A body not listed keeps gs-player-char's glove. Edit or add ids.
-static var team_gloves: Dictionary[StringName, Color] = {&"fc_swat": Color("4a4232"), &"fc_military": Color("4a4232")}
-## The glove of every other body (an FFA player's own look): the same coyote tan. The addon's glove for a look is a dark olive that
-## the real-match light drew as flat dark brown hands with no knuckle detail (FC judge round 8, sniper).
-const DEFAULT_GLOVE := Color("7a6449")
+## A glove colour set by hand for a body (body id -> colour), over [method glove_for]'s. Empty: every body's glove is its sleeve's
+## hue lightened. Edit or add ids.
+static var team_gloves: Dictionary[StringName, Color] = {}
+## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew
+## the hands as dark brown blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value
+## 0.69, saturation 0.32 from the tan sleeve's 0.40) read as a glove with its knuckles in the real-match light.
+const GLOVE_VALUE := 0.69
+const GLOVE_SATURATION := 0.8
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
 ## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
 ## Edit or add ids. Empty: fc_military's bare forearms filled the view as flat orange tubes in every FC judge pass
@@ -442,8 +444,18 @@ func _dress(worn_body: StringName) -> void:
 
 
 ## One dress per body for the live view and the kill view alike: sleeves on all but a [member team_bare_forearms] body,
-## its [member team_gloves] colour (else the look's own glove). The live view gave a team body's gloves only on a team
+## its [method glove_for] colour. The live view gave a team body's gloves only on a team
 ## and the kill view by body, so an FFA hand changed from olive to brown between them (FC shotgun judge, glove flicker).
+## The first-person glove of [param body_id]: its [member team_gloves] colour, else its sleeve's hue (tan on a
+## [member tan_bodies] body, olive drab on any other) at [constant GLOVE_VALUE], so the hand stands off a dark gun and wood
+## and still belongs to the sleeve it comes out of.
+static func glove_for(body_id: StringName) -> Color:
+	if team_gloves.has(body_id):
+		return team_gloves[body_id]
+	var sleeve := SLEEVE_TAN if tan_bodies.get(body_id, false) else SLEEVE_DRAB
+	return Color.from_hsv(sleeve.h, sleeve.s * GLOVE_SATURATION, maxf(sleeve.v, GLOVE_VALUE))
+
+
 static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	var bare: bool = team_bare_forearms.get(body_id, false)
 	# Every look but a bare-forearm body wears sleeves: an FFA player's own look in short sleeves drew a flat, untextured
@@ -455,7 +467,7 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	if tan and GSAddonApi.build_level("gs_player_char") >= CAMO_LEVEL:
 		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
-	rig.glove_colour = Color(0, 0, 0, 0) if bare else team_gloves.get(body_id, DEFAULT_GLOVE)
+	rig.glove_colour = Color(0, 0, 0, 0) if bare else glove_for(body_id)
 
 
 ## Puts every mesh under [param node] on render [param layer] alone (0 leaves them as they are).
