@@ -21,7 +21,7 @@ const REGISTERED_STAND := 0.85
 ## pin (headless_presentation checks it).
 const PACK_ID := &"gamemann/fc-player-classes"
 const PACK_VERSION := "0.1.2-dev.14"
-const PACK_MOUNT := "res://gs_cloud/gamemann/fc-player-classes/0.1.1"
+const PACK_MOUNT := "res://gs_cloud/gamemann/fc-player-classes/" + PACK_VERSION
 
 ## The server rules that bind a registered body to the first and second playing side (the app's
 ## `team:<body>:a` / `team:<body>:b` avatar slots); -1 keeps the config order.
