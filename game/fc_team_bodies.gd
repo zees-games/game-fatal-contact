@@ -20,7 +20,7 @@ const REGISTERED_STAND := 0.85
 ## the shell have no such folder (the pack leaves `team_bodies` out), so [method _fetch_pack] fetches this pack through gs-cloud at runtime. Keep [constant PACK_VERSION] equal to the content.lock.json
 ## pin (headless_presentation checks it).
 const PACK_ID := &"gamemann/fc-player-classes"
-const PACK_VERSION := "0.1.2-dev.25"
+const PACK_VERSION := "0.1.2-dev.26"
 const PACK_MOUNT := "res://gs_cloud/gamemann/fc-player-classes/" + PACK_VERSION
 
 ## The server rules that bind a registered body to the first and second playing side (the app's

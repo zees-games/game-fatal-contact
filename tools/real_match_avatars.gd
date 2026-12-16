@@ -575,9 +575,29 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 	for side in ["L", "R"]:
 		var a: Vector3 = bones["UpperLeg." + side]
 		var k: Vector3 = bones["LowerLeg." + side]
-		var f: Vector3 = bones["Foot." + side]
+		# The drawn ankle is the shin's end (the floor IK bends the leg and leaves the Foot control where the clip put it: measured at the Foot bone a
+		# planted leg read 94 degrees where it drew 137).
+		var lower := sk.find_bone("LowerLeg." + side)
+		var f: Vector3 = w * sk.get_bone_global_pose(lower) * (sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(sk.find_bone("Foot." + side)).origin)
 		knees.append(snappedf(rad_to_deg((a - k).angle_to(f - k)), 1.0))
-	print("AVATARLEG " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
+	# Knee splay (the knees' distance across the pelvis over the hips': the legs are turned toward the way it moves, so across is the hips' own line,
+	# not the skeleton's x) and each foot's toe as yaw from the pelvis's forward and pitch, so a frog squat or a boot turned out or flat is a number per frame.
+	var at: Dictionary = {}
+	for n in ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]:
+		at[n] = sk.get_bone_global_pose(sk.find_bone(n))
+	var across: Vector3 = (at["UpperLeg.L"] as Transform3D).origin - (at["UpperLeg.R"] as Transform3D).origin
+	across.y = 0.0
+	var rest_across := sk.get_bone_global_rest(sk.find_bone("UpperLeg.L")).origin - sk.get_bone_global_rest(sk.find_bone("UpperLeg.R")).origin
+	var ahead := Vector3.UP.cross(across).normalized() * signf(Vector3.UP.cross(rest_across).z)
+	var hip_w := maxf(across.length(), 0.001)
+	var knee_w := absf(((at["LowerLeg.L"] as Transform3D).origin - (at["LowerLeg.R"] as Transform3D).origin).dot(across / hip_w))
+	var toes: Array = []
+	for side in ["L", "R"]:
+		var b := sk.find_bone("Foot." + side)
+		var toe: Vector3 = ((at["Foot." + side] as Transform3D).basis * sk.get_bone_global_rest(b).basis.inverse() * Vector3(0, 0, 1)).normalized()
+		var out := toe.dot(across / hip_w) * (1.0 if side == "L" else -1.0)
+		toes.append([snappedf(rad_to_deg(atan2(out, toe.dot(ahead))), 1.0), snappedf(rad_to_deg(asin(clampf(toe.y, -1.0, 1.0))), 1.0)])
+	print("AVATARLEG " + JSON.stringify({"splay": snappedf(knee_w / hip_w, 0.01), "toes": toes, "item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
 		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
 		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
 
