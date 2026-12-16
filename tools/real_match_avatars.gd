@@ -90,10 +90,27 @@ func _run() -> void:
 				for body in bodies:
 					await _avatar_clip(item, body, mode)
 					clips += 1
+			_no_world_guns = false
 			client.queue_free()
 			await process_frame
 	print("VISUALQA_DONE %d clips, %d errors" % [clips, errors])
 	quit(1 if errors > 0 else 0)
+
+
+## True while a clip films: no weapon lies in the world. The rule above stops a dead bot's drop, but the map's own weapon points (fc_weapon_spawns) lay
+## their rifles regardless and refill after a take; the judge read each as a bodiless rifle or a second rifle beside the bot. Cleared every frame.
+var _no_world_guns := false
+
+
+func _process(_delta: float) -> bool:
+	if _no_world_guns and is_instance_valid(client) and client.game != null:
+		var spawns: Variant = client.game.get(&"weapon_spawns")
+		if spawns != null:
+			(spawns as Node).set_physics_process(false)
+		var drops: Variant = client.game.get(&"weapon_drops")
+		if drops != null and (drops as GSWeaponDrops).count() > 0:
+			(drops as GSWeaponDrops).clear()
+	return false
 
 
 ## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
@@ -105,6 +122,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	# A bot killed in the match leaves its rifle lying (and spinning) on the floor; in the orbit view those read as rifles floating beside the filmed bot
 	# (round 10). No weapon lies in the world for the capture: the dead's guns are not the subject.
 	client.game.weapon_drop_rules.enabled = false
+	_no_world_guns = true
 	# Enemy names show only under the cursor by default; the capture cameras have none, so the tag the FFA rules lean on must be always on.
 	client.game.movement_rules["enemy_name_mode"] = 2.0
 	# The orbit cameras see the local player's own first-person body (legs only, upper body hidden): a legs-only second figure that no
