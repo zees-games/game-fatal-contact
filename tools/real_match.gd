@@ -335,6 +335,43 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 			if other != null and other != me and other.global_position.distance_to((me as Node3D).global_position) < NEAR_M:
 				near.append({"weapon": str(other.mirror_weapon) if other.mirrored else "", "d": snappedf(other.global_position.distance_to((me as Node3D).global_position), 0.1)})
 	out["near"] = near
+	out["tracers"] = live_tracers(me)
+	return out
+
+
+## Every tracer alive in [param me]'s tree as the frame is filmed, relative to [param me] (metres): where it starts and ends, and which
+## node's shot effects drew it (the held gun's ShotFx, the rig's, a bot's): a "tracer along the floor" is read against these.
+## Every case in flight too, with its drawn length: "casings oversized" is read against these.
+static func live_tracers(me: Node) -> Array:
+	var out: Array = []
+	var base: Vector3 = (me as Node3D).global_position
+	for n: Node in me.get_tree().root.find_children("*", "Node3D", true, false):
+		if not n is AwShotFx:
+			continue
+		for live: Dictionary in (n as AwShotFx)._live:
+			if live.get("kind") == &"tracer":
+				var a: Vector3 = live["from"] - base
+				var b: Vector3 = live["to"] - base
+				var row := {"by": str(n.get_parent().get_path()).get_slice("/", 4) + "/" + str(n.get_parent().name),
+					"from": [snappedf(a.x, 0.01), snappedf(a.y, 0.01), snappedf(a.z, 0.01)],
+					"to": [snappedf(b.x, 0.01), snappedf(b.y, 0.01), snappedf(b.z, 0.01)]}
+				var who: Node = n.get_parent()
+				while who != null and not (who.has_method(&"muzzle_position") and who.has_method(&"shot_aim")):
+					who = who.get_parent()
+				if who != null:
+					var eye: Vector3 = who.call(&"muzzle_position") - base
+					var feet: Vector3 = (who as Node3D).global_position - base
+					row["eye"] = [snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01)]
+					row["feet_y"] = snappedf(feet.y, 0.01)
+					row["pitch"] = snappedf(float(who.get(&"controller").state.pitch), 0.1)
+					row["aim"] = str(who.call(&"shot_aim"))
+				out.append(row)
+		for shell: Dictionary in (n as AwShotFx)._shells:
+			var at: Vector3 = (shell["pos"] as Vector3) - base
+			var node: Node3D = shell.get("node")
+			out.append({"by": str(n.get_parent().name), "case": [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)],
+				"len": snappedf(node.scale.y if node != null else 0.0, 0.001), "drawn": snappedf(float(shell.get("drawn", 1.0)), 0.01),
+				"age": snappedf(float(shell["age"]), 0.01)})
 	return out
 
 

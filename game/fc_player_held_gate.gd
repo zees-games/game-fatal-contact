@@ -5,6 +5,11 @@ extends "fc_player_figure.gd"
 ## kick per snapshot ([method _held_fired]), and the queue sending every remote gun through gs-sim's gate in one call a frame
 ## ([method _queue_held], [method _apply_queued_held]). Drawing only; fc_player_body.gd draws and places the gun.
 
+const ShotRecoilTrace := preload("fc_shot_recoil_trace.gd")
+## This body's rebuilt burst, made on its first shot ([method _held_fired]).
+var _shot_recoil: ShotRecoilTrace = null
+
+
 ## A gun not told again this frame: only what the model's own switching may have shown is hidden.
 func _held_untold(state: int) -> void:
 	if ((state & 1) != 0 and held.hide_while_switching) or (state & 8) == 0:
@@ -37,7 +42,12 @@ func _held_fired(fired: int, kind: int) -> void:
 		# The shot's line from the shooter's eye and view angles: a gun carried low (an SMG at the thigh) points at the
 		# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
 		if (_held_hooks & HELD_SHOT_AIM) != 0:
-			held.call(&"on_fired_at", recoil, kind, muzzle_position(), shot_aim())  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
+			# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
+			if _shot_recoil == null:
+				_shot_recoil = ShotRecoilTrace.new()
+			var aim := _shot_recoil.turned(shot_aim(), held.equipped(), weapon_catalogue(), arsenal,
+				controller.state if controller != null else null, fired)
+			held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
 		else:
 			held.on_fired(recoil, kind)
 		FcFrameProbe.add(&"r_held_fired", t_fired)
