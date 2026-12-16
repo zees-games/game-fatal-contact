@@ -60,9 +60,9 @@ static var aimed_hand_min_depth := 0.1
 ## stock pose's fingers pointed down, so its wrist rode up beside the slide and the back of a closed fist hid the gun (FC
 ## judge, real_match 2026-12-11: "mitten" support hands). Edit any key of a GSViewHandPoses hand.
 static var sidearm_support := {&"fingers": Vector3(0.3, -0.3, 0.9), &"index": Vector3(56.0, 70.0, 44.0),
-	&"middle": Vector3(60.0, 74.0, 46.0), &"ring": Vector3(62.0, 76.0, 46.0), &"pinky": Vector3(64.0, 74.0, 44.0), &"spread": 6.0}
+	&"middle": Vector3(60.0, 78.0, 46.0), &"ring": Vector3(66.0, 82.0, 50.0), &"pinky": Vector3(58.0, 70.0, 52.0), &"spread": 11.0}
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
-const DEFAULT_HAND_SCALE := 0.5
+const DEFAULT_HAND_SCALE := 0.45
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
 ## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
