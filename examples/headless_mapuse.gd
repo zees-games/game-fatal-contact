@@ -129,7 +129,7 @@ func _run() -> void:
 	_check(sky_info.is_empty(), "looking away shows no prompt, so a pickup's prompt may show")
 	_check(not mio.press_for(_AimAway.new(stand + Vector3(0.0, 1.6, 0.0)), 21), "and the key is not spent on nothing, so a dropped weapon can take it")
 
-	_test_bodies_and_plain(mio, world, player)
+	_test_bodies_and_plain(mio, world, player, game)
 
 	var ok := _failed == 0 and _checks == EXPECTED_CHECKS
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, EXPECTED_CHECKS])
@@ -137,13 +137,15 @@ func _run() -> void:
 
 
 ## Movers see the host's living players as bodies; a map without movers builds none.
-func _test_bodies_and_plain(mio: Object, world: GSMapWorld, player: Object) -> void:
+func _test_bodies_and_plain(mio: Object, world: GSMapWorld, player: Object, game: FcGame) -> void:
 	var live: Array = mio.bodies()
 	_check(live.size() == 1 and int(live[0]["id"]) == 21 and (live[0]["position"] as Vector3).is_equal_approx(player.controller.state.position), "the host hands its living players to the movers as bodies")
 	var before: Vector3 = player.controller.state.position
 	world.io.carry_body(21, Vector3(0.0, 2.0, 0.0), null)
 	_check(absf(player.controller.state.position.y - before.y - 2.0 / TICK_RATE) < 0.0001, "a mover's carry displaces the player by velocity over the tick")
 	var hp: float = player.health.health
+	# Warmup refuses every hit (99180233); the crush is judged in a live match.
+	game.match_node.state = GSMatch.State.LIVE
 	world.io.damage_fn.call(21, 10.0, "crush", null)
 	_check(player.health.health < hp, "and a crush is world damage through gs-combat", "%s -> %s" % [hp, player.health.health])
 

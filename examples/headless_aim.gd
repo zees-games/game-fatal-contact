@@ -246,6 +246,10 @@ func _wait_live(client: Node) -> bool:
 		await get_tree().process_frame
 		var p: FcPlayer = client.get("player")
 		var g: FcGame = client.get("game")
+		if g != null and g.match_node != null and g.match_node.state == GSMatch.State.WARMUP:
+			# The 15 s arrival warmup (99180233) is not what this probe measures.
+			g.match_node.rules.warmup_sec = 0.0
+			g.match_node.rules.countdown_sec = 0.0
 		if p != null and g != null and p.is_alive() and g.match_node != null and g.match_node.state == GSMatch.State.LIVE:
 			for o in g.players():
 				if o != p and o.is_alive():
@@ -335,6 +339,11 @@ func _shoot_bot(client: Node, g: FcGame, me: FcPlayer, bot: FcPlayer, audio: GSA
 		# Chest, not head: a hip shot leaves the muzzle and crosses the crosshair at hip_zero, so it lands a hand below the muzzle line and a head-height aim missed the capsule top.
 		var a := angles_to(me.muzzle_position(), bot.global_position + Vector3(0.0, 1.2 * FcPlayer.stand_height() / 1.8, 0.0))
 		sampler.look_at_angles(a.x, a.y)
+	# Both of them just spawned, and spawn protection (1.5 s in deathmatch) refuses the shot until it lapses.
+	for _i in 1200:
+		if not g.player_stack.blocks_damage(str(me.player_id), str(bot.player_id), g.current_tick()):
+			break
+		await get_tree().process_frame
 	var hud = client.get("hud")
 	_check(not scoped or me.aim_zoom() < 0.9, "client: the sights are up before the shot" if scoped else "client: hip fire")
 	_check(not scoped or float(me.get("_view_fov_scale")) < 0.9, "client: with the full-screen scope (cl_scope_mode 2) the camera takes the scope's zoom")

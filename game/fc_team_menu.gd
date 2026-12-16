@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FcGame := preload("fc_game.gd")
+const FcEffects := preload("fc_effects.gd")
 const CHANNEL := "arena.teams"
 ## Colours for the sides past the stock pair, and for any a config names without a colour.
 const PALETTE: PackedStringArray = ["#d94040", "#4073e6", "#40b85a", "#e6c040", "#a050d0", "#e68a30", "#40c8c8", "#d060a0"]
@@ -175,6 +176,9 @@ func _silent_kill(id: int) -> void:
 	game.end_spawn_protection(id)
 	var damage := GSDamage.make(0, id, 100000.0, game.combat.damage_type(&"world"))
 	damage.tick = game._tick
+	# The server's own act, not a hit: warmup refuses every hit (99180233), and a player who chose Spectate
+	# or a team there stayed alive in the arena with a body no one could see.
+	damage.context[FcEffects.ADMIN_KILL] = true
 	var _dealt := game.combat.apply_damage(damage)
 	record.deaths = deaths
 	game.match_node.respawns.cancel(str(id))
