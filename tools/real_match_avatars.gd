@@ -19,7 +19,8 @@ const FULL_EVERY := 4
 ## The clip is AV_FRAMES frames AV_GAP seconds apart (the weapon capture's 12 at 0.2 s made a 14-degree step a frame, read as a jumping camera); the
 ## full-resolution PNGs are written after the loop, never mid-clip: each save stalled the loop and the bot ran on, which showed as a jump every FULL_EVERY frames.
 const AV_FRAMES := 36
-const AV_GAP := 0.03
+## 0: no timer, the next iteration starts on the next frame (a 0.03 s timer cost two frames at 60 fps, so a clip was sampled about every fourth rendered frame and the judge read it as a 30 fps cadence).
+const AV_GAP := 0.0
 ## Share of the way a side camera moves toward its clear spot each frame (relative to the bot), so a spot that changes with the geometry glides.
 const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
@@ -170,6 +171,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			if me == null:
 				errors += 1
 				return
+		_hide_flashes(bot)
 		await RenderingServer.frame_post_draw
 		_save(dir, "f", i, root)
 		_aim_orbit(bot, i)
@@ -185,7 +187,8 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
-		await _seconds(AV_GAP)
+		if AV_GAP > 0.0:
+			await _seconds(AV_GAP)
 	# Regression check (fc_swat D1/D2): every frame of the clip holds the rifle in two hands. A frame with empty hands or a support hand off the
 	# fore-end is a failed clip.
 	var held_ok := _bad_hold.is_empty() and _bad_reach.is_empty()
@@ -270,6 +273,18 @@ func _find_bot(body: String, keep: Node) -> Node:
 		best.health.invulnerable = true   # filmed bot cannot die mid-clip, so the cameras never cut to another figure
 	_no_reload(best)
 	return best
+
+
+## The clip judges the body, not the gun's effects: a muzzle flash or tracer under the filmed bot (a shot it took at an enemy) was read as a yellow beam
+## at the waist. Any node under [param bot] that can be fired and asked if it shows (the duck type GSPlayerRagdolls uses) is hidden for the frame.
+func _hide_flashes(bot: Node) -> void:
+	var stack: Array[Node] = [bot]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.has_method(&"is_showing") and n.has_method(&"fire") and n is Node3D:
+			(n as Node3D).visible = false
+			continue
+		stack.append_array(n.get_children())
 
 
 ## The filmed bot never reloads mid-clip: a real match's bot empties its magazine now and then, and the reload path takes the support hand off the
