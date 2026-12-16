@@ -350,7 +350,7 @@ func _retier_tick(frame_sec: float) -> void:
 	_retier_acc = 0.0
 	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
 	var over := _budget.cost_sec() > period
-	var rate := _retier.step(_game.config.solo_tick_tiers, _game.player_ids().size() + (1 if _remote_players() == 0 else 0), _game.tick_rate, _game.config.tick_rate, over, dt, _retier.cost_p95_sec(_game.tick_rate))
+	var rate := _retier.step(_game.config.solo_tick_tiers, _game.player_ids().size() + (1 if _remote_players() == 0 else 0), _game.tick_rate, _game.config.tick_rate, over, dt, _retier.cost_sec(_game.tick_rate))
 	if rate > 0:
 		var _applied := _retier.apply(_game, _module, rate)
 

@@ -398,15 +398,20 @@ func _add_tick_budget_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcTickRetier.over_sec = maxf(new_value.to_float(), 0.0))
 	add_cvar("sv_retier_ladder", FcTickRetier.ladder,
-		"Solo server: the tick rates it may run, highest first (default 66,44,33,22): it runs the highest whose 95th-percentile tick cost fits with sv_retier_headroom to spare, stepping down under load and back up when a higher one fits; empty = only solo_tick_tiers and the step down",
+		"Solo server: the tick rates it may run, highest first (default 66,44,33,22): it runs the highest whose tick cost (sv_retier_quantile, the median) fits with sv_retier_headroom to spare, stepping down under load and back up when a higher one fits; empty = only solo_tick_tiers and the step down",
 		GSConVar.FLAG_ARCHIVE).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcTickRetier.ladder = new_value.strip_edges())
 	add_cvar("sv_retier_headroom", str(FcTickRetier.headroom),
-		"Share of a tick's length its 95th-percentile cost may use on a ladder rung (0.85 = 15% spare)",
+		"Share of a tick's length its tick cost (sv_retier_quantile) may use on a ladder rung (0.85 = 15% spare)",
 		GSConVar.FLAG_ARCHIVE).with_min(0.1).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcTickRetier.headroom = clampf(new_value.to_float(), 0.1, 1.0))
+	add_cvar("sv_retier_quantile", str(FcTickRetier.quantile),
+		"Which share of recent tick costs the ladder judges: 0.5 = the median, 0.95 = the slow tail",
+		GSConVar.FLAG_ARCHIVE).with_min(0.5).with_max(0.99).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcTickRetier.quantile = clampf(new_value.to_float(), 0.5, 0.99))
 	add_cvar("sv_retier_up_sec", str(FcTickRetier.up_sec),
 		"Seconds a higher ladder rung must fit before the tick rate steps up to it; 0 = never steps up",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(

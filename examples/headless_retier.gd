@@ -35,6 +35,7 @@ func _run() -> void:
 	Engine.physics_ticks_per_second = saved[4]
 	FcTickRetier.ladder = saved[5]
 	FcTickRetier.headroom = saved[6]
+	FcTickRetier.quantile = 0.5
 	FcTickRetier.up_sec = saved[7]
 	FcTickRetier.retry_sec = saved[8]
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
@@ -145,23 +146,24 @@ func _ladder() -> void:
 	FcTickRetier.over_sec = 10.0
 	FcTickRetier.ladder = "22,66,33,44,5,33"
 	FcTickRetier.headroom = 0.8
+	FcTickRetier.quantile = 0.95
 	FcTickRetier.up_sec = 30.0
 	FcTickRetier.retry_sec = 120.0
 	var r := FcTickRetier.new()
 	_check(r.rungs(FcTickRetier.ladder) == [66, 44, 33, 22], "the ladder is sorted high to low, repeats and rates the game cannot run dropped", str(r.rungs(FcTickRetier.ladder)))
 	_check(FcTickRetier.fits(0.012, 66) and not FcTickRetier.fits(0.013, 66), "a rung fits while p95 stays under headroom of its length (0.8 x 15.15 ms = 12.1 ms)")
-	_check(r.cost_p95_sec(66) < 0.0, "no cost is claimed before there are ticks")
+	_check(r.cost_sec(66) < 0.0, "no cost is claimed before there are ticks")
 	_feed(r, 100, 8000)
-	_check(r.cost_p95_sec(66) < 0.0, "nor before 4 s of ticks at this rate")
+	_check(r.cost_sec(66) < 0.0, "nor before 4 s of ticks at this rate")
 	_feed(r, 200, 8000)
 	_feed(r, 10, 30000)
-	_check(absf(r.cost_p95_sec(66) - 0.008) < 0.0001, "p95 ignores the slowest 5% of ticks", str(r.cost_p95_sec(66)))
+	_check(absf(r.cost_sec(66) - 0.008) < 0.0001, "p95 ignores the slowest 5% of ticks", str(r.cost_sec(66)))
 	_feed(r, 100, 30000)
-	_check(absf(r.cost_p95_sec(66) - 0.030) < 0.0001, "and sees a tail that is more than 5%", str(r.cost_p95_sec(66)))
+	_check(absf(r.cost_sec(66) - 0.030) < 0.0001, "and sees a tail that is more than 5%", str(r.cost_sec(66)))
 	var ring_ok := true
 	for i in 3000:
 		r.note_usec(9000)
-	ring_ok = r._ring_n == FcTickRetier.RING and absf(r.cost_p95_sec(66) - 0.009) < 0.0001
+	ring_ok = r._ring_n == FcTickRetier.RING and absf(r.cost_sec(66) - 0.009) < 0.0001
 	_check(ring_ok, "the ring holds the last %d ticks and forgets older ones" % FcTickRetier.RING)
 	# 64 players at 66 Hz, cost 21 ms: over; 44 Hz (period 22.7 ms, 18.2 ms to use) does not fit, 33 Hz (24.2 ms) does.
 	var d := FcTickRetier.new()

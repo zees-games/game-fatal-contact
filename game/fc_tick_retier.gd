@@ -25,10 +25,12 @@ static var over_sec := 10.0
 ## Cvar `sv_retier_reload`: 1 = rebuild the current map so every tick-counted system takes the new rate (restarts the match); 0 = only the cheap hot parts change, and the systems built earlier keep counting at the old rate.
 static var rebuild_map := true
 
-## Cvar `sv_retier_ladder`: the rates the server may run, highest first (default "66,44,33,22"). It picks the highest whose measured tick cost (95th percentile) times 1/`sv_retier_headroom` fits the tick's length. "" = no ladder, `solo_tick_tiers` and the mean-cost step-down only.
+## Cvar `sv_retier_ladder`: the rates the server may run, highest first (default "66,44,33,22"). It picks the highest whose measured tick cost (at [member quantile]) times 1/`sv_retier_headroom` fits the tick's length. "" = no ladder, `solo_tick_tiers` and the mean-cost step-down only.
 static var ladder := "66,44,33,22"
-## Cvar `sv_retier_headroom`: the share of a tick's length its 95th-percentile cost may use on a ladder rung (0.85 = 15% to spare, which is what keeps a slow tick from stretching the next ones and hit reg's timing).
+## Cvar `sv_retier_headroom`: the share of a tick's length its tick cost may use on a ladder rung (0.85 = 15% to spare, which is what keeps a slow tick from stretching the next ones and hit reg's timing).
 static var headroom := 0.85
+## Cvar `sv_retier_quantile`: which share of recent tick costs the ladder judges (0.5 = the median). Measured on cp-orange-x3 the cost per second is the same at every rate (6.7 ms x 66 Hz = 19.9 ms x 22 Hz), so a lower rung does not shed load, and the slow tail (p95 23 ms at 66 Hz, 49 ms at 22 Hz) is the same spikes at any rate: judging p95 stepped 32 bots down to 22 Hz for nothing.
+static var quantile := 0.5
 ## Cvar `sv_retier_up_sec`: seconds a higher rung must fit before the rate steps up to it. 0 = never steps up.
 static var up_sec := 30.0
 ## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again (each change rebuilds the map). 0 = never held.
@@ -82,13 +84,13 @@ func note_usec(usec: int) -> void:
 		_ring_n += 1
 
 
-## The 95th-percentile tick cost in seconds since the rate last changed, or -1.0 until [param current] rate has had 4 s of ticks.
-func cost_p95_sec(current: int) -> float:
+## The [member quantile] tick cost in seconds since the rate last changed, or -1.0 until [param current] rate has had 4 s of ticks.
+func cost_sec(current: int) -> float:
 	if _ring_n < 4 * maxi(current, 1) or _ring_n < 16:
 		return -1.0
 	var window := _ring.slice(0, _ring_n)  # perf-lint: allow alloc once a second
 	window.sort()
-	return float(window[mini(int(float(_ring_n) * 0.95), _ring_n - 1)]) * 0.000001
+	return float(window[mini(int(float(_ring_n) * quantile), _ring_n - 1)]) * 0.000001
 
 
 ## The ladder's rates, highest first, only those the game can run ([param spec] parsed once per change).
@@ -105,7 +107,7 @@ func rungs(spec: String) -> Array[int]:
 	return _rungs
 
 
-## Whether a tick of [param cost] seconds (95th percentile) fits rate [param rate] with [member headroom] to spare.
+## Whether a tick of [param cost] seconds (at [member quantile]) fits rate [param rate] with [member headroom] to spare.
 static func fits(cost: float, rate: int) -> bool:
 	return cost <= headroom / float(maxi(rate, 1))
 
