@@ -6,7 +6,7 @@ const FcBots := preload("fc_bots.gd")
 
 ## Re-evaluates a solo server's tick rate while it runs. [b]Why it exists.[/b] `solo_tick_tiers` was read once as the sim host booted ("bots=3" picked 66 Hz); raising the bots to 64 or changing the map never re-tiered, so 64 bots ran at 66 Hz instead of 33,
 ## a tick cost 14.5 ms and frames ran 240 ms (3.4-5 fps).
-## [b]What re-tiers.[/b] The player count (bots and humans) moving into another tier of `solo_tick_tiers`, and ticks that cost more than their length for `sv_retier_over_sec` seconds (one tier down until the player count changes again).
+## [b]What re-tiers.[/b] With `sv_retier_ladder` (default 66,44,33,22) the measured p95 tick cost alone (see [method step]); with it empty the player count (bots and humans) moving into another tier of `solo_tick_tiers`, and ticks that cost more than their length for `sv_retier_over_sec` seconds (one tier down until the player count changes again).
 ## [b]How a rate is applied.[/b] The engine's rate, every player's ([method FcGame.set_tick_rate]), gs-net's config and clock (snapshot rate kept an exact divisor), the lag-comp rings (per-tick, so emptied), bullet mirrors and the bots' think period (same thinks a second).
 ## Match, effects, objectives, drops and horde count ticks and cached the old rate when they were built, so by default (`sv_retier_reload` 1) the current map is rebuilt through [method FcGame.change_map], which is the one path that builds them all at the new rate;
 ## a re-tier restarts the match. Every client is then sent HELLO, which they adopt hot.
@@ -39,7 +39,6 @@ var _over_for := 0.0
 var _up_for := 0.0
 var _ceiling := 0
 var _ceiling_age := 0.0
-var _guess := true
 var _players := -1
 var rate_now := 0
 var _ring := PackedInt32Array()
@@ -120,7 +119,6 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 		_ceiling = 0
 		_over_for = 0.0
 		_up_for = 0.0
-		_guess = true
 	var rungs_now := rungs(ladder)
 	if not rungs_now.is_empty() and cost >= 0.0:
 		over_budget = not fits(cost, current)
@@ -132,12 +130,7 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 		return 0
 	if rungs_now.is_empty():
 		return _step_tiers(spec, players, current, default_rate)
-	# The player count moving to another tier of the table is where the cost ladder starts; the measured cost refines it.
-	if _guess:
-		_guess = false
-		var start := tier_rate(spec, players, default_rate)
-		if start != current and start >= FcGame.MIN_TICK_RATE:
-			return start
+	# The table is not consulted: a rate chosen without a measured cost is a guess (65 players asked for 22 Hz and ran at 60% of its budget).
 	if cost < 0.0:
 		return 0
 	if over_sec > 0.0 and _over_for >= over_sec:

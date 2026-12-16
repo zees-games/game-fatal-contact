@@ -165,7 +165,7 @@ func _ladder() -> void:
 	_check(ring_ok, "the ring holds the last %d ticks and forgets older ones" % FcTickRetier.RING)
 	# 64 players at 66 Hz, cost 21 ms: over; 44 Hz (period 22.7 ms, 18.2 ms to use) does not fit, 33 Hz (24.2 ms) does.
 	var d := FcTickRetier.new()
-	_check(d.step(SPEC, 64, 66, 66, false, 1.0, -1.0) == 33, "the table names the starting rate (64 players: 33 Hz)")
+	_check(d.step(SPEC, 64, 66, 66, false, 1.0, -1.0) == 0, "with a ladder and no measured cost the rate stays (the table is not a guess to act on)")
 	var got := 0
 	for i in 12:
 		got = d.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
@@ -173,7 +173,6 @@ func _ladder() -> void:
 			break
 	_check(got == 33, "21 ms ticks at 66 Hz for 10 s step to the highest rung that fits, 33 Hz", str(got))
 	var low := FcTickRetier.new()
-	var _g := low.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
 	got = 0
 	for i in 12:
 		got = low.step(SPEC, 64, 44, 66, false, 1.0, 0.040)
@@ -183,21 +182,18 @@ func _ladder() -> void:
 	_check(low.step(SPEC, 64, 22, 66, false, 1.0, 0.040) == 0, "nothing is below the lowest rung")
 	# Step up only after up_sec of fitting, never above a ceiling, and not for a cost that does not fit.
 	var u := FcTickRetier.new()
-	var _s := u.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
 	var up := 0
 	for i in 29:
 		up = maxi(up, u.step(SPEC, 64, 22, 66, false, 1.0, 0.015))
 	_check(up == 0, "a higher rung that fits is not taken before 30 s")
 	_check(u.step(SPEC, 64, 22, 66, false, 3.0, 0.015) == 44, "after 30 s it steps up to the highest that fits (44 Hz: 0.8 x 22.7 ms = 18 ms)")
 	var w := FcTickRetier.new()
-	var _s2 := w.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
 	got = 0
 	for i in 40:
 		got = maxi(got, w.step(SPEC, 64, 22, 66, false, 1.0, 0.025))
 	_check(got == 0, "a cost that fits no higher rung never steps up")
 	# A step down holds the ceiling for retry_sec.
 	var h := FcTickRetier.new()
-	var _s3 := h.step(SPEC, 64, 66, 66, false, 1.0, -1.0)
 	for i in 12:
 		got = h.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
 	_check(h._ceiling == 33, "a step down for load sets the ceiling")
@@ -210,7 +206,6 @@ func _ladder() -> void:
 	_check(got == 66, "and after the hold the step up is taken", str(got))
 	FcTickRetier.up_sec = 0.0
 	var z := FcTickRetier.new()
-	var _s4 := z.step(SPEC, 64, 22, 66, false, 1.0, -1.0)
 	got = 0
 	for i in 60:
 		got = maxi(got, z.step(SPEC, 64, 22, 66, false, 1.0, 0.005))
