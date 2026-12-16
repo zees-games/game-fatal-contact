@@ -247,6 +247,9 @@ func _present_held(remote: bool = false) -> void:
 ## read the holder before fc-weapons moved it for the kick and the wall run (headless_figure_fit, 0.18 m and 0.37 m).
 var _fore_gun: StringName = &"-"
 var _fore_own: Node3D = null
+## Whether a node was found: a freed `_fore_own` compares equal to null, so "found one and it is gone" needs this flag
+## (capture 34: a freed fore-end handed to `set_support_node`).
+var _fore_found := false
 ## The figure and node last told, so a rebuilt body, a new gun or a reload's end tells it again.
 var _fore_figure: Node3D = null
 var _fore_node: Node3D = null
@@ -256,14 +259,17 @@ func _follow_fore_end(reloading: bool) -> void:
 	if figure == null or held == null:
 		return
 	var gun: StringName = held.equipped()
-	if gun != _fore_gun or (_fore_own != null and not is_instance_valid(_fore_own)):
+	if gun != _fore_gun or (_fore_found and not is_instance_valid(_fore_own)):
 		_fore_gun = gun
-		var model := held.get(&"_weapon") as Node3D  # perf-lint: allow dynamic_call once per gun equipped
-		_fore_own = model.find_child("fore_end", true, false) as Node3D if is_instance_valid(model) else null  # perf-lint: allow node_lookup once per gun model
-	# Not while reloading: the hand leaves the fore-end for the well and the belt. A node freed since (the gun model rebuilt
-	# under it) is not handed over: set_support_node on a freed argument was a script error, and a break in a -d run.
-	var node: Node3D = null if reloading or not is_instance_valid(_fore_own) else _fore_own
-	if figure != _fore_figure or node != _fore_node:
+		var got: Variant = held.get(&"_weapon")  # perf-lint: allow dynamic_call once per gun equipped
+		var model: Node3D = got as Node3D if is_instance_valid(got) else null
+		_fore_own = model.find_child("fore_end", true, false) as Node3D if model != null else null  # perf-lint: allow node_lookup once per gun model
+		_fore_found = _fore_own != null
+	if _fore_found and not is_instance_valid(_fore_own):
+		_fore_own = null
+	# Not while reloading: the hand leaves the fore-end for the well and the belt.
+	var node: Node3D = null if reloading else _fore_own
+	if figure != _fore_figure or node != _fore_node or (_fore_node != null and not is_instance_valid(_fore_node)):
 		_fore_figure = figure
 		_fore_node = node
 		if figure.has_method(&"set_support_node"):  # perf-lint: allow dynamic_call once per figure and gun

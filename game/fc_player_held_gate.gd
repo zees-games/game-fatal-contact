@@ -35,22 +35,65 @@ func _tell_held(id: StringName, state: int, charge: float) -> void:
 
 ## One kick however many uses the snapshot covered, the way `AwWeaponNet.apply` does:
 ## a burst's worth of recoil in one frame reads as the gun jumping.
+## While the client presents its bodies ([method open_fire_batch]) a shot waits for [method flush_fired]: the flash is drawn
+## from the gun hand, and before the figures are stepped that hand still holds the last pose drawn, a frozen or hidden body's
+## from frames ago (the real match's flash at the shin, the swat's gun gone from the hands as it fired).
 func _held_fired(fired: int, kind: int) -> void:
-	if fired > 0 and is_alive():
-		var t_fired := Time.get_ticks_usec()
-		var recoil: Vector2 = WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1))
-		# The shot's line from the shooter's eye and view angles: a gun carried low (an SMG at the thigh) points at the
-		# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
-		if (_held_hooks & HELD_SHOT_AIM) != 0:
-			# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
-			if _shot_recoil == null:
-				_shot_recoil = ShotRecoilTrace.new()
-			var aim := _shot_recoil.turned(shot_aim(), held.equipped(), weapon_catalogue(), arsenal,
-				controller.state if controller != null else null, fired)
-			held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
-		else:
-			held.on_fired(recoil, kind)
-		FcFrameProbe.add(&"r_held_fired", t_fired)
+	if fired <= 0 or not is_alive():
+		return
+	if _fire_later:
+		_q_fired.append(self)
+		_q_fired_kinds.append(kind)
+		_q_fired_counts.append(fired)
+		return
+	_held_fired_now(kind, fired)
+
+
+func _held_fired_now(kind: int, fired: int) -> void:
+	var t_fired := Time.get_ticks_usec()
+	# The gun hangs under the figure's hand bone attachment, which follows the skeleton only at the next skeleton update:
+	# brought to this frame's pose first, so the flash and tracer start at the muzzle drawn this frame.
+	var mount := held.get_parent()
+	var bone := mount.get_parent() as BoneAttachment3D if mount != null else null
+	if bone != null:
+		bone.on_skeleton_update()
+	var recoil: Vector2 = WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1))
+	# The shot's line from the shooter's eye and view angles: a gun carried low (an SMG at the thigh) points at the
+	# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
+	if (_held_hooks & HELD_SHOT_AIM) != 0:
+		# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
+		if _shot_recoil == null:
+			_shot_recoil = ShotRecoilTrace.new()
+		var aim := _shot_recoil.turned(shot_aim(), held.equipped(), weapon_catalogue(), arsenal,
+			controller.state if controller != null else null, fired)
+		held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
+	else:
+		held.on_fired(recoil, kind)
+	FcFrameProbe.add(&"r_held_fired", t_fired)
+
+
+## Shots queued by [method _held_fired] while the bodies are presented, drawn by [method flush_fired].
+static var _fire_later := false
+static var _q_fired: Array[Node3D] = []
+static var _q_fired_kinds := PackedInt64Array()
+static var _q_fired_counts := PackedInt64Array()
+
+
+## Holds this frame's shots until [method flush_fired], after the figures are stepped.
+static func open_fire_batch() -> void:
+	_fire_later = true
+
+
+## Draws the shots held since [method open_fire_batch], each from its gun as drawn this frame.
+static func flush_fired() -> void:
+	_fire_later = false
+	for i in _q_fired.size():
+		var body = _q_fired[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(body) and body.held != null and body.is_alive():
+			body._held_fired_now(int(_q_fired_kinds[i]), int(_q_fired_counts[i]))
+	_q_fired.clear()
+	_q_fired_kinds.resize(0)
+	_q_fired_counts.resize(0)
 
 
 ## The unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):

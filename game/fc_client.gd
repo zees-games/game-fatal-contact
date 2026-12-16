@@ -87,6 +87,7 @@ func _present_bodies(delta: float) -> void:
 	var coded := codes.size() == bodies.size()
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()
+	FcPlayer.open_fire_batch()
 	# Every remote body's gun, tag and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step.
 	FcPlayer.open_render_batch()
 	if coded:
@@ -97,6 +98,7 @@ func _present_bodies(delta: float) -> void:
 			FcPlayer.close_render_batch()
 			var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 			FcPlayer.close_figure_batch()
+			FcPlayer.flush_fired()
 			if fig != 0: FcFrameProbe.lap(&"b_animate", fig)
 			FcFrameProbe.lap(&"b_figures", lap)
 			FcFrameProbe.add(&"bodies", t)
@@ -116,6 +118,7 @@ func _present_bodies(delta: float) -> void:
 		at += 1
 	FcPlayer.close_render_batch()
 	FcPlayer.close_figure_batch()
+	FcPlayer.flush_fired()
 	FcFrameProbe.add(&"bodies", t)
 
 

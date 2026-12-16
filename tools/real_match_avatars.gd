@@ -192,6 +192,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
+		_log_flashes(item, body, i, bot)
 		if i % 12 == 0:
 			_log_meshes(item, body, i, bot)
 		if AV_GAP > 0.0:
@@ -549,14 +550,80 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 	print("AVATARSUP " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "seen": fig.get(&"_step_seen"),
 		"far": snappedf(float(fig.get(&"_step_distance")), 0.1), "step": fig.get(&"anim_step"), "sw": snappedf(float(fig.get(&"_support_weight")), 0.01),
 		"expl": carry.explicit, "two_h": (carry.style != null and carry.style.two_handed), "cid": (str(carry.style.id) if carry.style != null else ""), "rw": snappedf(float(fig.call(&"_reach_weight")), 0.01), "cw": snappedf(float(carry.weight), 0.01), "reload": snappedf(float(carry.reload), 0.01),
-		"sprint": snappedf(float(fig.get(&"_sprint")), 0.01), "grip_ok": grip.is_finite(), "sp_ok": fig.support_point.is_finite(),
+		"sprint": snappedf(float(fig.get(&"_sprint")), 0.01), "aim": snappedf(float(carry.aim), 0.01), "wall": snappedf(float(carry.wall_pull), 0.01),
+		"wall_hit": fig.get(&"_wall_hit"), "state": fig.get(&"state"), "grip_ok": grip.is_finite(), "sp_ok": fig.support_point.is_finite(),
 		"eased": carry.eased, "hand_to_target": snappedf(hand.distance_to(target), 0.001) if target is Vector3 and hand.is_finite() and target.is_finite() else -1.0,
 		"hand_to_grip": snappedf(hand.distance_to(grip), 0.001) if grip.is_finite() and hand.is_finite() else -1.0,
 		"sp_shoulder": snappedf(sk.global_transform.origin.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 		"sp_vs_grip_world": snappedf((sk.global_transform * grip).distance_to(fig.support_point), 0.001) if grip.is_finite() and fig.support_point.is_finite() else -1.0,
 		"arm_len": snappedf(sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin.distance_to(hand) * sk.global_transform.basis.get_scale().x, 0.001) if hb >= 0 else -1.0,
 		"sp_to_shoulder": snappedf((sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin).distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
-		"scale": str(sk.global_transform.basis.get_scale()), "wm": _wm_probe(bot, fig)}))
+		"scale": str(sk.global_transform.basis.get_scale()), "wm": _wm_probe(bot, fig),
+		"fig_yaw": snappedf(rad_to_deg((fig as Node3D).global_rotation.y), 0.1), "gun_yaw": _gun_yaw(bot), "gun_pitch": _gun_pitch(bot)}))
+
+
+## The drawn gun's barrel heading and pitch in degrees (muzzle -Z), so a gun turning against a still body (the carry snap) is a number.
+func _gun_yaw(bot: Node) -> float:
+	var held: Variant = bot.get(&"held")
+	if held == null or not held.has_method(&"muzzle_transform"):
+		return 999.0
+	var f: Vector3 = -(held.call(&"muzzle_transform") as Transform3D).basis.z
+	return snappedf(rad_to_deg(atan2(-f.x, -f.z)), 0.1)
+
+
+func _gun_pitch(bot: Node) -> float:
+	var held: Variant = bot.get(&"held")
+	if held == null or not held.has_method(&"muzzle_transform"):
+		return 999.0
+	var f: Vector3 = -(held.call(&"muzzle_transform") as Transform3D).basis.z.normalized()
+	return snappedf(rad_to_deg(asin(clampf(f.y, -1.0, 1.0))), 0.1)
+
+
+## One AVATARFLASH line a frame: every muzzle flash showing within 4 m of the filmed bot (the pool's shared ring as well as any under a body), as its
+## height over the bot's feet and its distance to the bot's drawn muzzle and to the nearest other bot's, so a flash left at the shins (fc_swat D2) is a
+## number and its shooter is known. "held_vis" and "has_model": whether the gun the flash belongs to is drawn.
+func _log_flashes(item: String, body: String, i: int, bot: Node) -> void:
+	if bot == null or not is_instance_valid(bot):
+		return
+	var held: Variant = bot.get(&"held")
+	if held == null:
+		return
+	var feet := (bot as Node3D).global_position
+	var muzzle: Vector3 = (held.call(&"muzzle_transform") as Transform3D).origin
+	var others: Array[Vector3] = []
+	var bots: Dictionary = client.get(&"_bots")
+	for id: int in bots:
+		var p: Variant = bots[id]
+		if p != null and is_instance_valid(p) and p != bot and p.get(&"held") != null and (p as Node3D).global_position.distance_to(feet) < 8.0:
+			others.append((p.get(&"held").call(&"muzzle_transform") as Transform3D).origin)
+	var flashes: Array = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n.has_method(&"is_showing") and n.has_method(&"fire") and n is Node3D:
+			if bool(n.call(&"is_showing")) and (n as Node3D).global_position.distance_to(feet) < 4.0:
+				var at := (n as Node3D).global_position
+				var near_other := INF
+				for o in others:
+					near_other = minf(near_other, at.distance_to(o))
+				flashes.append({"h": snappedf(at.y - feet.y, 0.01), "to_muzzle": snappedf(at.distance_to(muzzle), 0.01), "to_other": snappedf(near_other, 0.01) if near_other < INF else -1.0,
+					"vis": (n as Node3D).is_visible_in_tree(), "mine": bot.is_ancestor_of(n), "path": str(n.get_path()).right(48)})
+			continue
+		stack.append_array(n.get_children())
+	var head_h := -1.0
+	var fig: Variant = bot.get(&"figure")
+	if fig != null:
+		var sk: Skeleton3D = fig.skeleton()
+		var hb := sk.find_bone("Head")
+		if hb >= 0:
+			head_h = snappedf((sk.global_transform * sk.get_bone_global_pose(hb).origin).y - feet.y, 0.01)
+	var gun_h := -1.0
+	var weapon: Variant = held.get(&"_weapon")
+	if weapon is Node3D:
+		gun_h = snappedf((weapon as Node3D).global_position.y - feet.y, 0.01)
+	print("AVATARFLASH " + JSON.stringify({"item": item, "body": body, "i": i, "muzzle_h": snappedf(muzzle.y - feet.y, 0.01), "held_h": snappedf((held as Node3D).global_position.y - feet.y, 0.01),
+		"gun_h": gun_h, "head_h": head_h, "held_vis": (held as Node3D).is_visible_in_tree(),
+		"has_model": held.get(&"_weapon") != null, "eq": str(held.call(&"equipped")), "flashes": flashes}))
 
 
 ## One AVATARLEG line a frame: the filmed bot's hip height over its ankles, the knee angles and the ankles' spread, as shares of the head's height over
