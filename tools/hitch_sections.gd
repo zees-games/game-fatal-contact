@@ -62,9 +62,10 @@ func _watch() -> void:
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, nodes - _prev_nodes,
 				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ", ".join(text)])
 		var orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		# Against the last census, not the last frame, so a slow climb (a few per death) still gets a census.
 		if orphans - _prev_orphans >= 40:
 			_orphan_census()
-		_prev_orphans = orphans
+			_prev_orphans = orphans
 		if now - _census_at > 10_000_000:
 			_census_at = now
 			_census()
@@ -114,6 +115,10 @@ func _orphan_census() -> void:
 		by_class[n.get_class()] = int(by_class.get(n.get_class(), 0)) + 1
 		if n.get_parent() == null:
 			var sc: Script = n.get_script()
-			var key := "%s:%s:%s" % [n.get_class(), String(n.name).left(30), sc.resource_path.get_file() if sc != null else ""]
+			# Auto names (@RigidBody3D@432) differ per node; strip the number so the roots aggregate.
+			var nm := String(n.name)
+			if nm.begins_with("@"):
+				nm = nm.rstrip("0123456789")
+			var key := "%s:%s:%s" % [n.get_class(), nm.left(30), sc.resource_path.get_file() if sc != null else ""]
 			roots[key] = int(roots.get(key, 0)) + 1
 	print("ORPHANS t=%.1fs %d | classes %s | roots %s" % [Time.get_ticks_usec() / 1.0e6, ids.size(), JSON.stringify(by_class), JSON.stringify(roots).left(1500)])
