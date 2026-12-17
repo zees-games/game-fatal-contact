@@ -85,8 +85,9 @@ static var _flush_frames := 0
 ## `cl_fire_budget_us`: microseconds a frame spends drawing other bodies' shots (flash, tracer, impact, report: about 0.2 to
 ## 0.6 ms each). A snapshot that covers many shooters used to draw every one of them in the frame it arrived, a 20 to 30 ms
 ## frame among 8 ms ones (the p95 tail at 64 bots); the rest wait for the next frames, a remote tracer a frame or two late
-## being unseen. 0 draws them all at once, as before.
-static var fire_budget_usec := 3000
+## being unseen. 0 (the default) draws them all at once. Measured 2026-12-17 at 63 bots, 4 alternating pairs: p95 20.51 ms
+## unlimited vs 20.80 ms at 3000, within noise, so it stays off until a run shows a gain.
+static var fire_budget_usec := 0
 ## `cl_fire_max_wait`: frames a held shot may wait; one that waited that long is drawn whatever the budget. 0 = no limit.
 static var fire_max_wait := 4
 
