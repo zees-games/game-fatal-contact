@@ -146,10 +146,20 @@ func _roam_takes_ride(surf: FcSurf, start: Vector3, tick: int) -> int:
 	roam_mind.seed = 5
 	var begun_before := surf.begun
 	var landed_before := surf.landed
-	for t in range(int(ROAM_SECONDS * TICK_RATE)):
+	# The nav bake and edge join run in clock-timed slices that only advance on frames, and a bot
+	# whose route is still pending stands waiting for it: those ticks are the box's load, not the
+	# bot's roaming. Count a tick only once the mesh has an answer, under a wall-clock cap.
+	var world := FcBots.world_for(_game)
+	var cap_msec := Time.get_ticks_msec() + MESH_WAIT_MSEC
+	var counted := 0
+	var spent := 0
+	while counted < int(ROAM_SECONDS * TICK_RATE) and Time.get_ticks_msec() < cap_msec:
 		_game.tick({5: FcBots.think(_game, roamer, roam_mind, tick, float(TICK_RATE))})
 		tick += 1
-		if t % 32 == 0:
+		spent += 1
+		if not world.is_route_pending():
+			counted += 1
+		if spent % 32 == 0:
 			await get_tree().physics_frame
 		if surf.begun > begun_before and roam_mind.ride == null:
 			break
