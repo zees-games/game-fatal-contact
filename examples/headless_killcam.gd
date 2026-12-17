@@ -8,7 +8,10 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 90
+const EXPECTED_CHECKS := 91
+## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
+const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
+const LIFTED_LEG_MAX_RAD := 0.1
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -264,6 +267,7 @@ func _check_poses(host: Node, killer: Object, me: Object) -> void:
 	var drawn: Dictionary = host.poses.sample(at[0]) if at[1] == Engine.get_process_frames() else {}
 	var compared := 0
 	var worst := 0.0
+	var worst_leg := 0.0
 	var off_rest := INF
 	for id: Variant in (drawn.get("b", {}) as Dictionary):
 		var p: Object = _client.get("game").call(&"player_for", id)
@@ -275,13 +279,20 @@ func _check_poses(host: Node, killer: Object, me: Object) -> void:
 		for i in sk.get_bone_count():
 			var k := 13 + i * 4
 			var want := Quaternion(a[k], a[k + 1], a[k + 2], a[k + 3]).normalized().slerp(Quaternion(b[k], b[k + 1], b[k + 2], b[k + 3]).normalized(), drawn["alpha"])
-			worst = maxf(worst, sk.get_bone_pose_rotation(i).normalized().angle_to(want))
+			var off := sk.get_bone_pose_rotation(i).normalized().angle_to(want)
+			# gs-player-char's pose_apply lifts a foot the blend between two rows carried under the floor (two-bone, visual
+			# only, aa9b263): the leg bones are drawn off the blend on purpose (fc_swat 0.027 rad), bounded, not compared exact.
+			if LIFTED_LEG_BONES.has(sk.get_bone_name(i)):
+				worst_leg = maxf(worst_leg, off)
+			else:
+				worst = maxf(worst, off)
 		var rest := 0.0
 		for i in sk.get_bone_count():
 			rest = maxf(rest, sk.get_bone_pose_rotation(i).normalized().angle_to(sk.get_bone_rest(i).basis.get_rotation_quaternion()))
 		off_rest = minf(off_rest, rest)
 		compared += 1
 	_check(compared > 0 and worst < 0.02, "the final killcam draws each body in its recorded pose (%d bodies, worst %.3f rad)" % [compared, worst])
+	_check(compared > 0 and worst_leg < LIFTED_LEG_MAX_RAD, "and its legs within the floor lift of it (worst %.3f rad, limit %.2f)" % [worst_leg, LIFTED_LEG_MAX_RAD])
 	_check(compared > 0 and off_rest > 0.3, "and none stands in its rest pose (least %.2f rad from it)" % off_rest)
 
 
