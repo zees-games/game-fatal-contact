@@ -91,7 +91,7 @@ func _pose(target: FcPlayer) -> Dictionary:
 			return out
 	# The zones are authored for a 1.8 m body and scaled with the configured one, then squeezed by the crouch.
 	var body: float = FcPlayerTunables.body_scale()
-	var squeeze: float = FcPlayerTunables.crouch_height_m() / maxf(FcPlayerTunables.stand_height_m(), 0.01)
+	var squeeze: float = FcPlayerTunables.crouch_zone_ratio(FcPlayerTunables.stand_height_m(), FcPlayerTunables.crouch_height_m())
 	var k: float = body * lerpf(1.0, squeeze, target.controller.state.crouch_fraction)
 	return {
 		"head": base + Vector3(0, 1.62 * k, 0), "chest": base + Vector3(0, 1.2 * k, 0),

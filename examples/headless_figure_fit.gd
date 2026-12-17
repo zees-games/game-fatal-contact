@@ -44,6 +44,10 @@ const CASES: Array = [
 	# sliding are sampled, after the clip's blend; slide shots must hit the drawn body.
 	["slide", Vector2(0, 1), true, 0.0, false, true],
 ]
+## The least mean knee angle (degrees, 180 straight) a crouch walk draws: under it the bent legs read as a deep knees-out
+## squat rather than a crouched step (#22475; gs-player-char's CROUCH_WALK_RISE, 0.15 then, drew it). The hit zones are
+## lifted to the head this draws (fc_avatar_crouch_zone_lift_units), so a lower rise would miss them here too.
+const CROUCH_WALK_KNEE_MIN := 100.0
 ## Ticks into a slide before it is sampled: the figure blends into the slide clip over these.
 const SLIDE_SETTLE_TICKS := 10
 ## The fewest sampled slide ticks for the slide case to count (the run preset slides 0.9 s, 57 ticks).
@@ -76,6 +80,8 @@ func _run() -> void:
 			print("  %s %s: knee %.0f deg, head bone %.3f m (middle +%.3f), head zone %.3f m (zone - bone %+.3f)" % [key, case[0],
 				_pose.knee, _pose.head, _head_mid, _pose.zone, _pose.zone - _pose.head])
 			_check(misses.is_empty(), "%s %s: every shot at the drawn body lands in a zone" % [key, case[0]], str(misses))
+			if str(case[0]).begins_with("crouch walk"):
+				_check(_pose.knee >= CROUCH_WALK_KNEE_MIN, "%s %s: the crouch walk is a crouched step, not a squat (mean knee %.0f deg, at least %.0f; head bone %.3f m)" % [key, case[0], _pose.knee, CROUCH_WALK_KNEE_MIN, _pose.head])
 		await FigureBlend.new(self, _game).run(target, key)
 	if target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)

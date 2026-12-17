@@ -79,6 +79,9 @@ func validate() -> GSResult:
 ## Crouched height in map units: the crouched hull, the crouched eye (8 under it) and the height the hit zones squeeze to, so all three agree. 54, three quarters of standing as in the later classic shooters, is where the drawn figure crouches with its knees near square; the original's 36 squeezed the zones under the drawn head.
 @export_range(8.0, 400.0, 1.0) var avatar_crouch_units: float = 54.0
 
+## How far above the crouched hull the hit zones squeeze to, in map units (0 = with the hull): gs-player-char's crouch walk draws the head about 6 cm over a zone squeezed to 54 units. Only the zones; the hull and the eye keep avatar_crouch_units.
+@export_range(0.0, 100.0, 0.5) var avatar_crouch_zone_lift_units: float = 4.0
+
 ## Half the hull's width in map units (16, a 32 wide hull).
 @export_range(2.0, 100.0, 0.5) var avatar_radius_units: float = 16.0
 
