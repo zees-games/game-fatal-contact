@@ -3,7 +3,7 @@
   "addons": {
     "gs_audio": 22,
     "gs_camera": 1,
-    "gs_bot": 62,
+    "gs_bot": 63,
     "gs_combat": 7,
     "gs_core": 64,
     "gs_fx": 12,
@@ -15,7 +15,7 @@
     "gs_mobile": 1,
     "gs_net": 33,
     "gs_npc": 7,
-    "gs_player_char": 92,
+    "gs_player_char": 105,
     "gs_player_controller": 67,
     "gs_props": 8,
     "gs_replay": 14,
