@@ -259,9 +259,10 @@ func _follow_fore_end(reloading: bool) -> void:
 	if gun != _fore_gun or (_fore_own != null and not is_instance_valid(_fore_own)):
 		_fore_gun = gun
 		var model := held.get(&"_weapon") as Node3D  # perf-lint: allow dynamic_call once per gun equipped
-		_fore_own = model.find_child("fore_end", true, false) as Node3D if model != null else null  # perf-lint: allow node_lookup once per gun model
-	# Not while reloading: the hand leaves the fore-end for the well and the belt.
-	var node: Node3D = null if reloading else _fore_own
+		_fore_own = model.find_child("fore_end", true, false) as Node3D if is_instance_valid(model) else null  # perf-lint: allow node_lookup once per gun model
+	# Not while reloading: the hand leaves the fore-end for the well and the belt. A node freed since (the gun model rebuilt
+	# under it) is not handed over: set_support_node on a freed argument was a script error, and a break in a -d run.
+	var node: Node3D = null if reloading or not is_instance_valid(_fore_own) else _fore_own
 	if figure != _fore_figure or node != _fore_node:
 		_fore_figure = figure
 		_fore_node = node
