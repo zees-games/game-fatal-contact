@@ -73,6 +73,22 @@ func run(target: FcPlayer) -> void:
 	target.figure.set_motion({"on_floor": true, "alive": true, "velocity": Vector3.ZERO})
 
 
+## Somebody else switching guns keeps the carry pose, so the gun stays in the hands: hidden while switching, the judge saw a
+## swat's hands empty for about 10 frames with a muzzle spark at the chest (2026-12-17). Told and untold, as the gate does.
+func run_switch(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var _e := held.equip(AwWeaponArtTable.get_art(&"rifle"))
+	held.visible = true
+	target._tell_held(&"rifle", 1 | 8, 0.0)
+	var told := held.visible
+	held.visible = true
+	target._held_untold(1 | 8)
+	var untold := held.visible
+	target._tell_held(&"rifle", 8, 0.0)
+	suite._check(told and untold and held.visible,
+			"a remote body switching guns keeps its gun in the hands (told %s, untold %s, after %s)" % [told, untold, held.visible])
+
+
 ## Somebody else's SMG carried at the thigh, barrel to the floor, fires: the tracer starts at the drawn muzzle (within the
 ## model's aim_muzzle_reach of the eye) and flies where they look, not along the floor-pointing barrel.
 func run_aim(target: FcPlayer) -> void:
