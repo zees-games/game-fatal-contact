@@ -309,8 +309,14 @@ func _no_reload(bot: Node) -> void:
 		slot.magazine = slot.def.magazine
 	# No grenade either: a bot that draws and lobs one is HOLD_NONE by design (empty hands), which the judge read as the dropped-gun defect.
 	var thrown: Variant = arsenal.slot_at(AwWeaponIds.thrown_slot())
-	if thrown != null and thrown.def != null and thrown.def.uses_magazine():
-		thrown.magazine = 0
+	if thrown != null and thrown.def != null:
+		if thrown.def.uses_magazine():
+			thrown.magazine = 0
+		elif thrown.def.uses_ammo():
+			# A frag paid from the reserve pool, not a magazine: cap29's bot still drew one (frames 23-35, rifle gone from the hands).
+			arsenal.ammo().set_count(thrown.def.ammo_type, 0)
+		if thrown.def.uses_ammo() and thrown.def.infinite_reserve:
+			printerr("real_match_avatars: the thrown slot has an infinite reserve; the filmed bot may still draw a grenade")
 
 
 ## Waits (up to about 15 s) for [param bot] to stand where the level leaves [constant MIN_ROOM] clear round it, else a roomier bot: a bot pressed into
