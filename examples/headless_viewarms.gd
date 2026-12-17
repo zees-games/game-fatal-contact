@@ -24,6 +24,7 @@ const WEAPONS := 27
 # across weapons (the rifles aiming, the minigun, marksman and the derringer reload are the long ones: the owner's "stretched arms"); the ceiling is
 # the worst seen today, so it catches new stretch and must come DOWN as the arm rig is fixed (see the Nightly item).
 const ARM_CHAIN_MAX_M := 1.30
+## The arms figure's world scale (its skeleton's own fit to a registered body's height left out).
 const SKELETON_SCALE_MAX := 1.15
 
 const REACH_M := 0.04
@@ -176,7 +177,7 @@ func _weapon(me: Node, id: StringName) -> void:
 	var hip_x := 0.0
 	var first_size := {}
 	for phase: String in PHASES:
-		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0, "seen": "-"}
+		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0, "skel": 1.0, "seen": "-"}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
@@ -233,7 +234,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				if not await _reload(me, id, def, worst, first_size):
 					continue
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
-		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, skeleton scale %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
+		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, figure scale %.3f, skeleton %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.skel, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
 	_finished += 1
 
@@ -693,7 +694,10 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 				worst.need = shoulder.distance_to(target)
 				worst.arm = shoulder.distance_to(at.call("LowerArm.")) + (at.call("LowerArm.") as Vector3).distance_to(hand)
 				worst.ext = float(held.get(&"reach_extended_left" if side == "L" else &"reach_extended_right"))
-				worst.scale = skeleton.global_transform.basis.get_scale().x
+				# The figure's scale, not the skeleton's: a registered team body's skeleton carries its own fit to the figure's
+				# height (fc_swat's raw 1.2 m rig drew at 1.57), which is not the arms node growing.
+				worst.scale = (held.arms() as Node3D).global_transform.basis.get_scale().x
+				worst.skel = skeleton.global_transform.basis.get_scale().x
 				# Where the hand and its target sat in the eye's frame, and the hold: an intermittent miss (incendiary look down 0.9 m) is read from the line alone.
 				var eye_of: Transform3D = camera.global_transform.affine_inverse()
 				var player: Node = _client.get("player")
