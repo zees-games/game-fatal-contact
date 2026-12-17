@@ -199,6 +199,11 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		# 26 degrees across, the torso hid the support hand from the 3/4 and behind-right views (FC carry judge 2026-12-07).
 		c.ready_grip = Vector3(0.09, 1.27, -0.21)
 		c.ready_turn = Vector3(-14.0, 37.0, 0.0)
+		# The shared sprint grip (0.88 m) under the sprint's lean drew the gun at the hip, muzzle down across it, and the
+		# support hand 0.12-0.18 m off the fore-end: from behind and in front a rifle run one-handed, the other arm swinging
+		# (fc_swat judge D1). Sprinting, the ready's high port a little lower and turned a little less.
+		c.sprint_grip = Vector3(0.09, 1.16, -0.22)
+		c.sprint_turn = Vector3(-12.0, 32.0, 0.0)
 		if c.id == &"sniper":
 			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the
 			# butt rides up toward the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m
@@ -210,6 +215,9 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			# Walking and crouch-running that still stood 0.15-0.17 m over the shoulder: 0.03 lower (Rail Rifle judge round 9).
 			c.ready_grip = Vector3(0.06, 0.73, -0.22)
 			c.ready_turn = Vector3(-1.0, 20.0, 0.0)
+			# The sprint stays the shared marksman one the Rail Rifle judge passed.
+			c.sprint_grip = Vector3(0.13, 0.77, -0.28)
+			c.sprint_turn = Vector3(0.0, 14.0, -4.0)
 			# A shot holds the aim stance for a while: the long guns' shouldered 1.30 was the height that put the stock 0.56 m
 			# over the shoulder again (the dark block, walking after a shot), so this aim stays at the ready's height, out.
 			c.aim_grip = Vector3(0.08, 0.76, -0.30)
@@ -223,7 +231,10 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head
 			# bone aimed level; fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support
 			# arm dragged across the face (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
-			c.aim_grip = Vector3(0.12, 1.12, -0.30)
+			# Straight out at 0.30 the fore-end stood 0.86 m from the support shoulder, 0.17 m past the arm's reach: the support
+			# hand hung short of the gun in every aimed and fired frame (carry probe). In toward the chest and turned across.
+			c.aim_grip = Vector3(0.07, 1.12, -0.17)
+			c.aim_turn = Vector3(0.0, 22.0, 0.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
 		c.set(&"pitch_up", 12.0)
