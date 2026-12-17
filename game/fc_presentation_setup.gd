@@ -5,6 +5,7 @@ const FcAmbience := preload("fc_ambience.gd")
 const FcBindings := preload("fc_bindings.gd")
 const FcFxCatalogue := preload("fc_fx_catalogue.gd")
 const FcNameTagRules := preload("fc_name_tag_rules.gd")
+const FcTeamBodies := preload("fc_team_bodies.gd")
 
 
 const SCHEMA_VERSION := 1
@@ -305,6 +306,8 @@ func _on_setting_changed(key: StringName, value: Variant, _why: StringName) -> v
 			fx.config.penetration_decals = bool(value)
 		&"fx_quality":
 			fx.config.quality = int(value)
+		&"texture_quality", &"mip_bias":
+			FcTeamBodies.follow_texture_quality(settings)
 		&"chat_window":
 			_apply_chat_visibility()
 		&"chat_open_key":

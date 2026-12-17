@@ -113,6 +113,36 @@ static func _fetch_pack() -> void:
 		GSLog.warn(CHANNEL, "the team bodies pack could not be fetched; the sides wear their own looks", {"pack": "%s@%s" % [PACK_ID, PACK_VERSION], "why": str(result)})
 
 
+## The gs-player-char level whose registered bodies take an atlas mip bias (`GSHumanoidAssets.set_atlas_mip_bias`).
+const ATLAS_BIAS_LEVEL := 110
+## GameSpice FX's per-quality viewport mip bias (`GSFxGraphics.TEXTURE_BIAS`), used when the class is missing.
+const TEXTURE_BIAS_FALLBACK := [1.5, 0.75, 0.0, -0.25]
+
+
+## The mip bias a team body's atlas takes against the viewport's: minus whatever blur the texture quality and the
+## player's own `mip_bias` add (never sharper than the viewport at 0 or below). The bodies pack parts in 128 px tiles, so
+## the low tier's +1.5 mips sampled the neighbouring tiles: a pale face, a white eye band and a pink collar V (FC low-tier
+## judge, 2026-12-17). [param biased] is false where the renderer ignores the viewport's bias (compatibility, every web client).
+static func atlas_counter_bias(texture_quality: int, user_bias: float, biased: bool) -> float:
+	if not biased:
+		return 0.0
+	var table: Array = TEXTURE_BIAS_FALLBACK
+	var fx := FcNewerApi.script_of(&"GSFxGraphics")
+	if fx != null and fx.get_script_constant_map().has("TEXTURE_BIAS"):
+		table = fx.get_script_constant_map()["TEXTURE_BIAS"]
+	return -maxf(user_bias + float(table[clampi(texture_quality, 0, table.size() - 1)]), 0.0)
+
+
+## Pushes [method atlas_counter_bias] for [param settings]' `texture_quality` and `mip_bias` to gs-player-char (from
+## [constant ATLAS_BIAS_LEVEL]; an older build keeps the blur). Called when either setting changes.
+static func follow_texture_quality(settings: Object) -> void:
+	if settings == null or GSAddonApi.build_level("gs_player_char") < ATLAS_BIAS_LEVEL:
+		return
+	var biased := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	var bias := atlas_counter_bias(int(settings.call(&"get_int", &"texture_quality", 3)), float(settings.call(&"get_float", &"mip_bias", 0.0)), biased)
+	FcNewerApi.call_static(&"GSHumanoidAssets", &"set_atlas_mip_bias", [bias])
+
+
 ## Whether this build's gs-player-char draws registered bodies ([constant BODIES_LEVEL]).
 static func has_bodies() -> bool:
 	return GSAddonApi.build_level("gs_player_char") >= BODIES_LEVEL
