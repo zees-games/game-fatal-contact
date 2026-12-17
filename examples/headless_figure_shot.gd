@@ -123,6 +123,7 @@ func run_aim(target: FcPlayer) -> void:
 			"a remote SMG carried barrel-down fires its tracer from the drawn muzzle (%.2f m ahead of the eye, %.2f m from it) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
 	_burst_follows_recoil(target, fx, aim)
 	_fire_budget_spreads(target, fx)
+	_figure_budget_spreads(target)
 	# Put the gun and the look back for whatever runs next.
 	held.transform = keep
 	target.controller.state.yaw = 0.0
@@ -183,3 +184,41 @@ func _fire_budget_spreads(target: FcPlayer, fx: Object) -> void:
 			"shots held in a batch draw nothing until the flush, and a budget of 0 draws all of them there (%d held back, %d drawn)" % [held_back, all_at_once])
 	suite._check(first >= 1 and first < all_at_once and FcPlayer._q_fired.is_empty() and frames <= 3,
 			"a 1 us budget draws the first shot at once (%d of %d), the rest within cl_fire_max_wait frames (%d flushes, %d drawn, %d still held)" % [first, all_at_once, frames, total, FcPlayer._q_fired.size()])
+
+
+## The same for the figure batch: with a budget the first chunk steps at once, the rest carry, every queued step runs exactly once
+## with its own delta within cl_figure_max_wait frames, and budget 0 steps them all in the frame. A counting stand-in replaces the native batch.
+func _figure_budget_spreads(target: FcPlayer) -> void:
+	var stub := GDScript.new()
+	stub.source_code = "extends RefCounted\nstatic var steps := 0\nstatic var calls := 0\nstatic var delta := 0.0\nstatic func animate_all(figs: Array, speeds: PackedFloat64Array, deltas: PackedFloat64Array) -> void:\n\tcalls += 1\n\tsteps += figs.size()\n\tfor d in deltas:\n\t\tdelta += d\n"
+	var _r := stub.reload()
+	var keep := [FcPlayer.figure_batch, FcPlayer._batch_script, FcPlayer.figure_budget_usec, FcPlayer.figure_max_wait]
+	FcPlayer._batch_script = stub
+	FcPlayer.figure_batch = true
+	var n := 20
+	var results: Array = []
+	for budget: int in [0, 1]:
+		FcPlayer.figure_budget_usec = budget
+		FcPlayer.figure_max_wait = 3
+		stub.set(&"steps", 0)
+		stub.set(&"calls", 0)
+		stub.set(&"delta", 0.0)
+		FcPlayer.open_figure_batch()
+		for i in n:
+			target._step_figure(1.0, 1.0 / 60.0)
+		FcPlayer.close_figure_batch()
+		var first: int = stub.get(&"steps")
+		var frames := 1
+		while int(stub.get(&"steps")) < n and frames < 10:
+			FcPlayer.open_figure_batch()
+			FcPlayer.close_figure_batch()
+			frames += 1
+		results.append([first, frames, int(stub.get(&"steps")), float(stub.get(&"delta")), int(stub.get(&"calls"))])
+	FcPlayer.figure_batch = keep[0]
+	FcPlayer._batch_script = keep[1]
+	FcPlayer.figure_budget_usec = keep[2]
+	FcPlayer.figure_max_wait = keep[3]
+	suite._check(results[0][0] == n and results[0][4] == 1,
+			"a figure budget of 0 steps all %d queued figures in one batch call (%d stepped, %d calls)" % [n, results[0][0], results[0][4]])
+	suite._check(results[1][0] >= 1 and results[1][0] < n and results[1][1] <= 3 and results[1][2] == n and absf(results[1][3] - n / 60.0) < 1e-6,
+			"a 1 us figure budget steps a first chunk (%d of %d), the rest within cl_figure_max_wait frames (%d frames), each once, the whole delta kept (%.4f s of %.4f)" % [results[1][0], n, results[1][1], results[1][3], n / 60.0])

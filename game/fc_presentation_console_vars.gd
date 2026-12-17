@@ -374,6 +374,18 @@ func _add_remote_pose_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.fire_max_wait = maxi(0, int(str(v).to_float()))
 			return GSResult.success(FcPlayer.fire_max_wait)
 	)
+	local.add_var(&"cl_figure_budget_us", "Microseconds a frame spends stepping body figures; the rest carry to the next frames (each steps with its own delta). 0 steps them all the frame they are queued.",
+		func() -> Variant: return FcPlayer.figure_budget_usec,
+		func(v: Variant) -> Variant:
+			FcPlayer.figure_budget_usec = maxi(0, int(str(v).to_float()))
+			return GSResult.success(FcPlayer.figure_budget_usec)
+	)
+	local.add_var(&"cl_figure_max_wait", "Frames a carry of figures may last before they are all stepped anyway; 0 = no limit.",
+		func() -> Variant: return FcPlayer.figure_max_wait,
+		func(v: Variant) -> Variant:
+			FcPlayer.figure_max_wait = maxi(0, int(str(v).to_float()))
+			return GSResult.success(FcPlayer.figure_max_wait)
+	)
 	local.add_var(&"cl_figure_batch", "1 steps every body's figure in one batch a frame (one native call a stage for them all, with gs-player-char 50 and a gs-sim library that has it); 0 steps each figure on its own. Same poses either way.",
 		func() -> Variant: return 1 if FcPlayer.figure_batch else 0,
 		func(v: Variant) -> Variant:

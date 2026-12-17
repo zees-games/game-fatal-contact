@@ -32,7 +32,19 @@ static func open_figure_batch() -> void:
 	_batch_open = figure_batch and _batch_script != null
 
 
+## `cl_figure_budget_us`: microseconds a frame spends stepping figures in [method close_figure_batch]; the figures left carry to
+## the next frame, each stepping once more with its own delta (a figure queued twice steps twice, so the time is never lost).
+## 0 steps all of them at once.
+static var figure_budget_usec := 0
+## `cl_figure_max_wait`: consecutive frames a carry may last before the whole queue is stepped anyway; 0 = no limit.
+static var figure_max_wait := 4
+## Figures stepped per native call while a budget is set (the budget is checked between calls).
+const FIGURE_CHUNK := 8
+static var _carry_frames := 0
+
+
 ## Steps every figure queued since [method open_figure_batch] in one batch, each with its own speed and delta.
+## With [member figure_budget_usec] it runs in chunks until the budget is spent and the rest carry to the next frame.
 static func close_figure_batch() -> void:
 	if not _batch_open:
 		return
@@ -44,11 +56,28 @@ static func close_figure_batch() -> void:
 			_batch_speeds.remove_at(i)
 			_batch_deltas.remove_at(i)
 	if _batch_figures.is_empty():
+		_carry_frames = 0
 		return
-	_batch_script.call(&"animate_all", _batch_figures, _batch_speeds, _batch_deltas)
-	_batch_figures.clear()
-	_batch_speeds.resize(0)
-	_batch_deltas.resize(0)
+	if figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait):
+		_batch_script.call(&"animate_all", _batch_figures, _batch_speeds, _batch_deltas)
+		_batch_figures.clear()
+		_batch_speeds.resize(0)
+		_batch_deltas.resize(0)
+		_carry_frames = 0
+		return
+	var started := Time.get_ticks_usec()
+	var done := 0
+	var count := _batch_figures.size()
+	while done < count:
+		var stop := mini(done + FIGURE_CHUNK, count)
+		_batch_script.call(&"animate_all", _batch_figures.slice(done, stop), _batch_speeds.slice(done, stop), _batch_deltas.slice(done, stop))
+		done = stop
+		if Time.get_ticks_usec() - started >= figure_budget_usec:
+			break
+	_batch_figures = _batch_figures.slice(done)
+	_batch_speeds = _batch_speeds.slice(done)
+	_batch_deltas = _batch_deltas.slice(done)
+	_carry_frames = _carry_frames + 1 if done < count else 0
 
 
 ## Values per body of the native motion rows ([method _queue_anim]) and of their answers.
