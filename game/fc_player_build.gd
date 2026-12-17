@@ -472,7 +472,9 @@ func _map_volumes_act(start: Vector3, delta: float) -> void:
 	_map.mechanics.simulate(controller.motor, state, start, delta)
 	if not ladder.volumes.is_empty():
 		ladder.update(controller.motor, state)
-	if not swim.volumes.is_empty() and state.mode != ladder.mode_id:
+	# The swim mode puts a player in only when the waist is in the water: ask the map's grid first.
+	if not swim.volumes.is_empty() and state.mode != ladder.mode_id \
+			and _map.mechanics.water_holds(state.position + Vector3.UP * swim.waist):
 		swim.update(controller.motor, state)
 
 

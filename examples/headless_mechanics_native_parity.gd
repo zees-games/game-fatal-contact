@@ -7,6 +7,7 @@ extends "imported_base.gd"
 const FcMode := preload("../game/fc_mode.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcHullGrid := preload("../game/fc_hull_grid.gd")
+const FcBoxGrid := preload("../maps/fc_box_grid.gd")
 const FcVolumePrefilter := preload("../game/fc_volume_prefilter.gd")
 
 const POINTS := 20000
@@ -45,6 +46,7 @@ func _run() -> void:
 	print("  %d points, %d clear" % [POINTS, clear])
 	_check(clear > POINTS / 10 and clear < POINTS - POINTS / 10, "the seeded points are both clear and near", "%d" % clear)
 	var checks := 1
+	checks += _verify_box_grid(boxes, rng)
 	if native:
 		var vol: Object = ClassDB.instantiate(&"GSSimVolumes")
 		vol.add_boxes(boxes)
@@ -71,6 +73,28 @@ func _run() -> void:
 
 
 ## A point near a box (on a grown face, one step either side of it, inside), far from all, or not finite.
+## The broadphase grid FcMapMechanics tests volumes through hands back every box a region touches, ascending and unique.
+func _verify_box_grid(boxes: Array[AABB], rng: RandomNumberGenerator) -> int:
+	var grid := FcBoxGrid.new()
+	grid.build(boxes)
+	var near := PackedInt32Array()
+	var missed := 0
+	var unsorted := 0
+	for i in 4000:
+		var at := Vector3(rng.randf_range(-70, 70), rng.randf_range(-12, 12), rng.randf_range(-70, 70))
+		var region := AABB(at, Vector3(rng.randf_range(0, 20), rng.randf_range(0, 4), rng.randf_range(0, 20)))
+		grid.query(region, near)
+		for j in range(1, near.size()):
+			if near[j] <= near[j - 1]:
+				unsorted += 1
+		for k in boxes.size():
+			if boxes[k].abs().intersects(region) and near.find(k) < 0:
+				missed += 1
+	_check(missed == 0, "the box grid never drops a box a region intersects", "%d missed" % missed)
+	_check(unsorted == 0, "the box grid lists indexes ascending and unique", "%d out of order" % unsorted)
+	return 2
+
+
 func _point(rng: RandomNumberGenerator, boxes: Array[AABB]) -> Vector3:
 	var roll := rng.randf()
 	if roll < 0.01:
