@@ -88,6 +88,7 @@ func _run() -> void:
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)
 		await FigureShot.new(self).run_aim(target)
+		FigureShot.new(self).run_switch(target)
 		await FigurePalm.new(self).run(target)
 		await FigureBreakTint.new(self).run(target)
 		await FigureForeEnd.new(self).run(target)

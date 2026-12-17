@@ -327,6 +327,9 @@ func _hold_weapon() -> void:
 	held = load(WORLD_MODEL_SCRIPT).new()
 	held.name = "Held"
 	held.cast_shadow = held_shadows
+	# The hands keep the carry pose through a switch, so the gun stays in them: hidden while switching, the judge saw a
+	# swat's hands empty for about 10 frames with a muzzle spark at the chest (2026-12-17).
+	held.hide_while_switching = false
 
 	if not held.attach_to(self):
 		held.free()
