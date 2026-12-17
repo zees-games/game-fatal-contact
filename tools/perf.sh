@@ -17,6 +17,13 @@ fi
 # The box: --box beats PERF_BOX beats GPU_BOX (the fleet's "use staging" switch, which this preset ignored: a run told GPU_BOX=staging
 # still queued on staging02, behind a release smoke's Chrome holding the shared lock for up to 2 h, and ended at heavy's 100 min cap).
 [[ -n ${PERF_BOX:-} || -z ${GPU_BOX:-} ]] || export PERF_BOX=$GPU_BOX
+# PERF_RELEASE=1 benches a release export (the binary players run, tools/perf_bench_release.sh), not the editor binary. A --functions-run
+# needs -d, which is editor-only: it keeps the editor binary whatever this says.
+if [[ ${PERF_RELEASE:-0} == 1 ]]; then
+	fn=0
+	for a in "$@"; do [[ $a == --functions || $a == --functions-run ]] && fn=1; [[ $a == -- ]] && break; done
+	[[ $fn == 1 ]] || export PERF_BENCH=$(dirname "$0")/perf_bench_release.sh
+fi
 # A bench on world bins that do not match their manifests measures the legacy-mesh fallback, not the map: refuse it.
 _gsg="$(readlink -f "$(dirname "$0")/../addons/gs_game" 2>/dev/null)"
 _wchk="${_gsg%/gs-game/*}/gs-bootstrap/tools/check_world_bins.py"
