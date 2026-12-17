@@ -113,6 +113,14 @@ Run gs-bootstrap, or in a git worktree: tools/link_worktree.sh <main checkout>" 
     # a git worktree sits elsewhere: find gs-bootstrap beside the checkout that addons/gs_game links to
     [ -x "$chk" ] || { gsg="$(readlink -f addons/gs_game 2>/dev/null)" && chk="${gsg%/gs-game/*}/gs-bootstrap/tools/check_shared_checkouts.sh"; }
     [ ! -x "$chk" ] || "$chk" "$ROOT" || die "A shared checkout under addons/ has diverged from origin/main (see above)." 2
+    # World bins that do not match their manifests make the game log "its legacy meshes are drawn" and every suite and bench
+    # then measures that fallback (2026-12-16: 100 of 133 maps). A warning here (the CDN packs are still the Dec-2 bins, so a box
+    # cannot always fetch the fix); GS_STRICT_WORLDS=1 makes it fatal, and tools/perf.sh always refuses.
+    local wchk="${chk%/*}/check_world_bins.py"
+    if [ -f "$wchk" ]; then
+        if [ "${GS_STRICT_WORLDS:-}" = 1 ]; then python3 "$wchk" "$ROOT" || die "World bins do not match their manifests (see above)." 2
+        else GS_ALLOW_STALE_WORLDS=1 python3 "$wchk" "$ROOT" || true; fi
+    fi
 }
 
 deploy_dir() {

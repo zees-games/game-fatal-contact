@@ -17,4 +17,8 @@ fi
 # The box: --box beats PERF_BOX beats GPU_BOX (the fleet's "use staging" switch, which this preset ignored: a run told GPU_BOX=staging
 # still queued on staging02, behind a release smoke's Chrome holding the shared lock for up to 2 h, and ended at heavy's 100 min cap).
 [[ -n ${PERF_BOX:-} || -z ${GPU_BOX:-} ]] || export PERF_BOX=$GPU_BOX
+# A bench on world bins that do not match their manifests measures the legacy-mesh fallback, not the map: refuse it.
+_gsg="$(readlink -f "$(dirname "$0")/../addons/gs_game" 2>/dev/null)"
+_wchk="${_gsg%/gs-game/*}/gs-bootstrap/tools/check_world_bins.py"
+[[ ! -f $_wchk ]] || python3 "$_wchk" "$(dirname "$0")/.." || exit 2
 exec bash "$(dirname "$0")/../addons/gs_game/tools/gs_game_perf.sh" "$@"
