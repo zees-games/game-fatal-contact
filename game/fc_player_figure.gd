@@ -88,7 +88,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
 			figure.resume()
 
-	var v := drawn.velocity
+	var v := _stride_velocity(drawn, delta)
 	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
 	var motion := _figure_motion
 	motion["on_floor"] = drawn.mode == GSFpsState.Mode.GROUND
@@ -119,6 +119,41 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 
 	_animate_windup()
 	_step_figure(Vector2(v.x, v.z).length(), delta)
+
+
+## The velocity the figure strides and leans by: the drawn velocity, its ground part cut to the ground the drawn body
+## really covered since the clip last stepped. The replicated velocity is what the mover asked for; a body pushing into a
+## wall or a step it cannot take (the stair block on dm_atrium) keeps a run speed while it stands still, and was drawn
+## running on the spot (moonwalk) and leaning into the wall (the SWAT's head and gun in the wall). The cut never raises the
+## speed (a teleport or respawn stays at the drawn speed) and eases over [constant STRIDE_EASE_HZ], so a frame the drawn
+## position holds (snapshot timing) does not drop a stride. Once per rendered frame: the fallback path asks again.
+func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
+	var frame := Engine.get_process_frames()
+	if frame == _stride_frame:
+		return _stride_v
+	_stride_frame = frame
+	var v := drawn.velocity
+	var p := drawn.position
+	var speed := Vector2(v.x, v.z).length()
+	var target := 1.0
+	if _stride_seeded and delta > 0.0 and speed > STRIDE_MIN_SPEED:
+		target = clampf(Vector2(p.x - _stride_from.x, p.z - _stride_from.z).length() / (delta * speed), 0.0, 1.0)
+	_stride_from = p
+	_stride_seeded = true
+	_stride_scale = lerpf(_stride_scale, target, 1.0 - exp(-STRIDE_EASE_HZ * delta)) if target < _stride_scale else target
+	_stride_v = Vector3(v.x * _stride_scale, v.y, v.z * _stride_scale)
+	return _stride_v
+
+
+## The ground speed below which the stride is not cut (a standing body's drift is the clip's own).
+const STRIDE_MIN_SPEED := 0.3
+## How fast the stride scale falls to a blocked body's covered ground (per second); it rises at once.
+const STRIDE_EASE_HZ := 10.0
+var _stride_v := Vector3.ZERO
+var _stride_from := Vector3.ZERO
+var _stride_seeded := false
+var _stride_scale := 1.0
+var _stride_frame := -1
 
 
 ## The controller's radius the wall plane is drawn back by.
@@ -284,7 +319,7 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	_q_anim[i] = self
 	_q_anim_drawn[i] = drawn
 	_q_anim_delta[i] = delta
-	var v := drawn.velocity
+	var v := _stride_v
 	var p := drawn.position
 	var n := drawn.wall_normal
 	var r := i * ANIM_IN
@@ -320,7 +355,7 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 	if swing:
 		figure.swing()
 	if render_parity:
-		var v := drawn.velocity
+		var v := _stride_v
 		var speed := Vector2(v.x, v.z).length()
 		var plane := Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 		var aim := deg_to_rad(drawn.pitch)

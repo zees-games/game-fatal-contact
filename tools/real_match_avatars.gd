@@ -24,6 +24,7 @@ const AV_GAP := 0.0
 ## Share of the way a side camera moves toward its clear spot each frame (relative to the bot), so a spot that changes with the geometry glides.
 const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
+const FcPlayerState := preload("../game/fc_player_state.gd")
 const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
 ## Vertical field of view of the two outside cameras: at 2.4 m the default 75 degrees leaves a 1.4 m body a third of the frame; this fills about 60%.
@@ -128,6 +129,11 @@ func _prepare_capture() -> void:
 	# The orbit cameras see the local player's own first-person body (legs only, upper body hidden): a legs-only second figure that no
 	# other player would ever see. cl_legs off hides it for the capture.
 	var _own: Variant = client.presentation.settings.set_value(GSOwnBodySetting.KEY, false)
+	# The orbit cameras film the bot from 2.4 m, but the remote anim gate and present LOD judge distance and frustum from the local player's
+	# camera, usually more than 8 m away (5.4 m with the crowd scale) or facing elsewhere: the clip stepped at 30/20/10 Hz and 26 of 35 sample
+	# pairs repeated one pose (capture34, both bodies at 5.7 m/s). Draw the bot as a viewer at 2.4 m sees it (cl_remote_anim_gate 0, LOD off).
+	FcPlayerState.anim_gate_enabled = false
+	FcPlayerState.present_lod_enabled = false
 
 
 ## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
