@@ -122,6 +122,7 @@ func run_aim(target: FcPlayer) -> void:
 	suite._check(fx.tracer_count() == before + 1 and along >= 0.0 and off <= held.aim_muzzle_reach and dir.dot(aim) > 0.99,
 			"a remote SMG carried barrel-down fires its tracer from the drawn muzzle (%.2f m ahead of the eye, %.2f m from it) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
 	_burst_follows_recoil(target, fx, aim)
+	_fire_budget_spreads(target, fx)
 	# Put the gun and the look back for whatever runs next.
 	held.transform = keep
 	target.controller.state.yaw = 0.0
@@ -147,3 +148,38 @@ func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
 	var up := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)) - asin(clampf(aim.y, -1.0, 1.0)))
 	suite._check(up > 0.2 and dir.dot(aim) > 0.98,
 			"a remote SMG's fourth round in a burst draws its tracer %.2f deg above the view, where the server's recoil turned the bullet (above 0.2, dot %.3f)" % [up, dir.dot(aim)])
+
+
+## A snapshot that covers many shooters used to draw every shot in one frame (the 64-bot p95 tail): with a budget the first shot
+## is drawn, the rest wait for later frames, and none waits past cl_fire_max_wait; budget 0 draws all at once.
+func _fire_budget_spreads(target: FcPlayer, fx: Object) -> void:
+	var keep_budget := FcPlayer.fire_budget_usec
+	var keep_wait := FcPlayer.fire_max_wait
+	var shots := 6
+	FcPlayer.fire_budget_usec = 0
+	var before: int = fx.tracer_count()
+	FcPlayer.open_fire_batch()
+	for i in shots:
+		target._held_fired(1, AwWeaponNet.KIND_SHOT)
+	var held_back: int = fx.tracer_count() - before
+	FcPlayer.flush_fired()
+	var all_at_once: int = fx.tracer_count() - before
+	FcPlayer.fire_budget_usec = 1
+	FcPlayer.fire_max_wait = 3
+	before = fx.tracer_count()
+	FcPlayer.open_fire_batch()
+	for i in shots:
+		target._held_fired(1, AwWeaponNet.KIND_SHOT)
+	FcPlayer.flush_fired()
+	var first: int = fx.tracer_count() - before
+	var frames := 1
+	while not FcPlayer._q_fired.is_empty() and frames < 10:
+		FcPlayer.flush_fired()
+		frames += 1
+	var total: int = fx.tracer_count() - before
+	FcPlayer.fire_budget_usec = keep_budget
+	FcPlayer.fire_max_wait = keep_wait
+	suite._check(held_back == 0 and all_at_once > 1,
+			"shots held in a batch draw nothing until the flush, and a budget of 0 draws all of them there (%d held back, %d drawn)" % [held_back, all_at_once])
+	suite._check(first >= 1 and first < all_at_once and FcPlayer._q_fired.is_empty() and frames <= 3,
+			"a 1 us budget draws the first shot at once (%d of %d), the rest within cl_fire_max_wait frames (%d flushes, %d drawn, %d still held)" % [first, all_at_once, frames, total, FcPlayer._q_fired.size()])

@@ -45,6 +45,7 @@ func _held_fired(fired: int, kind: int) -> void:
 		_q_fired.append(self)
 		_q_fired_kinds.append(kind)
 		_q_fired_counts.append(fired)
+		_q_fired_frames.append(_flush_frames)
 		return
 	_held_fired_now(kind, fired)
 
@@ -77,6 +78,17 @@ static var _fire_later := false
 static var _q_fired: Array[Node3D] = []
 static var _q_fired_kinds := PackedInt64Array()
 static var _q_fired_counts := PackedInt64Array()
+## The [member _flush_frames] each queued shot was held at, so a late one is told from a fresh one.
+static var _q_fired_frames := PackedInt64Array()
+## Frames [method flush_fired] has run: what [member fire_max_wait] counts in.
+static var _flush_frames := 0
+## `cl_fire_budget_us`: microseconds a frame spends drawing other bodies' shots (flash, tracer, impact, report: about 0.2 to
+## 0.6 ms each). A snapshot that covers many shooters used to draw every one of them in the frame it arrived, a 20 to 30 ms
+## frame among 8 ms ones (the p95 tail at 64 bots); the rest wait for the next frames, a remote tracer a frame or two late
+## being unseen. 0 draws them all at once, as before.
+static var fire_budget_usec := 3000
+## `cl_fire_max_wait`: frames a held shot may wait; one that waited that long is drawn whatever the budget. 0 = no limit.
+static var fire_max_wait := 4
 
 
 ## Holds this frame's shots until [method flush_fired], after the figures are stepped.
@@ -84,16 +96,35 @@ static func open_fire_batch() -> void:
 	_fire_later = true
 
 
-## Draws the shots held since [method open_fire_batch], each from its gun as drawn this frame.
+## Draws the shots held since [method open_fire_batch], each from its gun as drawn this frame, oldest first, until
+## [member fire_budget_usec] is spent; the rest stay held for the next frame (a shot held [member fire_max_wait] frames is drawn
+## regardless).
 static func flush_fired() -> void:
 	_fire_later = false
-	for i in _q_fired.size():
-		var body = _q_fired[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+	_flush_frames += 1
+	var count := _q_fired.size()
+	if count == 0:
+		return
+	var started := Time.get_ticks_usec()
+	var done := 0
+	while done < count:
+		if fire_budget_usec > 0 and done > 0 and Time.get_ticks_usec() - started >= fire_budget_usec \
+				and (fire_max_wait <= 0 or _flush_frames - _q_fired_frames[done] < fire_max_wait):
+			break
+		var body = _q_fired[done]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body) and body.held != null and body.is_alive():
-			body._held_fired_now(int(_q_fired_kinds[i]), int(_q_fired_counts[i]))
-	_q_fired.clear()
-	_q_fired_kinds.resize(0)
-	_q_fired_counts.resize(0)
+			body._held_fired_now(int(_q_fired_kinds[done]), int(_q_fired_counts[done]))
+		done += 1
+	if done >= count:
+		_q_fired.clear()
+		_q_fired_kinds.resize(0)
+		_q_fired_counts.resize(0)
+		_q_fired_frames.resize(0)
+		return
+	_q_fired = _q_fired.slice(done)
+	_q_fired_kinds = _q_fired_kinds.slice(done)
+	_q_fired_counts = _q_fired_counts.slice(done)
+	_q_fired_frames = _q_fired_frames.slice(done)
 
 
 ## The unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):

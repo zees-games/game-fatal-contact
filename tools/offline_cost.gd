@@ -49,6 +49,7 @@ func _ready() -> void:
 			"--tier-idle-seen": preload("../game/fc_bots.gd").tiers.idle_view_every = int(args[i + 1])
 			"--tier-body-near": preload("../game/fc_bots.gd").tiers.body_near_every = int(args[i + 1])
 			"--tier-body-far": preload("../game/fc_bots.gd").tiers.body_far_every = int(args[i + 1])
+			"--fire-budget": FcPlayer.fire_budget_usec = int(args[i + 1])
 			"--lod": FcPlayer.present_lod_enabled = int(args[i + 1]) != 0
 			"--native": GSBotWorld.native_enabled = int(args[i + 1]) != 0
 			"--brain-native": FcPlayerStack.set_brain_native(int(args[i + 1]) != 0)

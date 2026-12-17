@@ -182,7 +182,7 @@ func _sim_lane_flags() -> void:
 		preload("../game/fc_bot_contacts.gd").gather = int(args["gather"]) != 0
 	say("bot contact gather: %s" % ("on" if preload("../game/fc_bot_contacts.gd").gather else "off"))
 
-## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`.
+## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`, `--fire-budget US` (cl_fire_budget_us; 0 draws every remote shot the frame it arrives).
 func _present_flags() -> void:
 	if int(args.get("lod", 1)) == 0:
 		preload("../game/fc_player.gd").present_lod_enabled = false
@@ -195,6 +195,8 @@ func _present_flags() -> void:
 	if int(args.get("figure-batch", 1)) == 0:
 		# cl_figure_batch 0: every body's figure steps on its own instead of in one animate_all a frame.
 		preload("../game/fc_player.gd").figure_batch = false
+	if args.has("fire-budget"):
+		preload("../game/fc_player.gd").fire_budget_usec = maxi(0, int(args["fire-budget"]))
 
 
 func _setup_client(c: Node) -> void:

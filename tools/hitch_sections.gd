@@ -2,6 +2,7 @@ extends "offline_cost.gd"
 
 ## offline_cost with a per-frame hitch breakdown: every frame over `--hitch MS` (default 150) prints which FcFrameProbe sections grew in it, the monitors and the node count change.
 ## `godot --headless --path . res://tools/hitch_sections.tscn -- --map cp-orange-x3 --bots 31 --seconds 40`.
+## The run ends with a TAIL table: the sections that grow most in the frames at or over p95 against the frames under p50.
 ## `--fine` adds the r_*/b_*/rb_* sub-span laps (FcFrameProbe.fine) so a bodies or present hitch names its part.
 
 var _hitch_ms := 150.0
@@ -13,6 +14,8 @@ var _census_at := 0
 var _last_census := {}
 var _prev_orphans := 0
 var _legacy := false
+## Per measured frame: [ms, {section: ms}], for the tail table (frames at or over p95 against the frames under p50).
+var _tail_rows: Array = []
 const FcHud := preload("../game/fc_hud.gd")
 
 
@@ -65,6 +68,15 @@ func _watch() -> void:
 				now / 1.0e6, ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 				Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, nodes - _prev_nodes,
 				int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), ", ".join(text)])
+		if _n > 0:
+			var deltas := {}
+			for key: StringName in rows:
+				var row2: PackedInt64Array = rows[key]
+				var was2: PackedInt64Array = _prev_rows.get(key, PackedInt64Array([0, 0, 0]))
+				var d2 := float(row2[0] - was2[0]) / 1000.0
+				if d2 >= 0.02:
+					deltas[key] = d2
+			_tail_rows.append([ms, deltas])
 		var orphans := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 		# Against the last census, not the last frame, so a slow climb (a few per death) still gets a census.
 		if orphans - _prev_orphans >= 40:
@@ -126,3 +138,55 @@ func _orphan_census() -> void:
 			var key := "%s:%s:%s" % [n.get_class(), nm.left(30), sc.resource_path.get_file() if sc != null else ""]
 			roots[key] = int(roots.get(key, 0)) + 1
 	print("ORPHANS t=%.1fs %d | classes %s | roots %s" % [Time.get_ticks_usec() / 1.0e6, ids.size(), JSON.stringify(by_class), JSON.stringify(roots).left(1500)])
+
+
+func _report() -> void:
+	super._report()
+	_tail_table()
+
+
+## What the slow frames spend that the typical ones do not: the mean ms of every section over the frames at or over p95, over the frames under p50, and the difference, largest first.
+func _tail_table() -> void:
+	var count := _tail_rows.size()
+	if count < 40:
+		return
+	var times := PackedFloat64Array()
+	for r: Array in _tail_rows:
+		times.append(r[0])
+	times.sort()
+	var p95 := times[int(count * 0.95)]
+	var p50 := times[count / 2]
+	var slow := {}
+	var fast := {}
+	var n_slow := 0
+	var n_fast := 0
+	var slow_ms := 0.0
+	var fast_ms := 0.0
+	for r: Array in _tail_rows:
+		var into: Dictionary = {}
+		if r[0] >= p95:
+			into = slow
+			n_slow += 1
+			slow_ms += r[0]
+		elif r[0] < p50:
+			into = fast
+			n_fast += 1
+			fast_ms += r[0]
+		else:
+			continue
+		for key: StringName in r[1]:
+			into[key] = float(into.get(key, 0.0)) + float(r[1][key])
+	var rows: Array = []
+	var keys := {}
+	for k: StringName in slow:
+		keys[k] = true
+	for k: StringName in fast:
+		keys[k] = true
+	for k: StringName in keys:
+		var a := float(slow.get(k, 0.0)) / maxi(n_slow, 1)
+		var b := float(fast.get(k, 0.0)) / maxi(n_fast, 1)
+		rows.append([a - b, k, a, b])
+	rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	print("TAIL frames %d p50 %.2f p95 %.2f | slow n=%d mean %.2f ms, fast n=%d mean %.2f ms" % [count, p50, p95, n_slow, slow_ms / maxi(n_slow, 1), n_fast, fast_ms / maxi(n_fast, 1)])
+	for r: Array in rows.slice(0, 16):
+		print("TAIL   %-16s slow %.2f ms  fast %.2f ms  extra %+.2f ms" % [r[1], r[2], r[3], r[0]])
