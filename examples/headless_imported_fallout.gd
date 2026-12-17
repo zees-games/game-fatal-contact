@@ -1,5 +1,8 @@
 extends "headless_imported_rides.gd"
 
+## One tick moving this far is a teleport or a respawn, not a walk or a ride (a push is about 10 m/s, 0.2 m a tick).
+const FALLOUT_TELEPORT_M := 2.0
+
 ## Set by `-- --fallout=<map id>`: the one map the walk-off check visits.
 var _fallout_only := ""
 
@@ -86,6 +89,7 @@ func _check_pit_exit(id: Variant, index: int, cell: Vector3, sealed: Array[Strin
 func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 	var reach := 0.0
 	var lowest := start.y
+	var before := start
 	for tick in range(int(TICK_RATE * FALLOUT_WALK)):
 		var move := GSFpsCommand.new()
 		move.yaw = yaw
@@ -93,6 +97,13 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		move.sanitise()
 		_game.tick({player.player_id: [move, GSWeaponCommand.new()]})
 		var here := player.controller.state.position
+		# A respawn is not a way out. The faller is a bot, and gs-bot sends one that stands still
+		# a few seconds with no way off back to a spawn (FcBots.unstrand): surf_flowing's noob
+		# room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
+		# A body carried by a lift or push moves metres a second, never FALLOUT_TELEPORT_M a tick.
+		if here.distance_to(before) >= FALLOUT_TELEPORT_M:
+			break
+		before = here
 		# Only ground counts: a body walked off a ledge keeps its sideways
 		# speed through the whole fall, which is not a way out of a cell.
 		if player.controller.state.is_grounded():

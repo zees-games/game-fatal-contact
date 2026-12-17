@@ -29,6 +29,10 @@ const HAND_SPAN_MAX := 0.8
 ## At a wall fc-weapons pushes the gun, with its support hand, toward the eye (nightly fcw-keep-distance-support-hand-1):
 ## there a hand may span up to the whole view, never more (it spanned 2.5 before the arms held it off).
 const HAND_SPAN_WALL_MAX := 1.0
+## Down the sights the grip hand comes to the eye on purpose (aimed_hand_min_depth 0.1) and the lens is the gun's zoom, so the
+## span (a hand node's size over its distance, not its drawn area) reads 1.0 for a rifle whose drawn glove is a quarter of the
+## screen (anim_review ads, 2026-12-16). The bound is the same one view as at a wall.
+const HAND_SPAN_AIMED_MAX := 1.2
 ## Seconds a swap is given to settle (the forearm eases at FORE_RATE, under a second end to end).
 const SETTLE_S := 1.6
 ## An elbow pole still slewing faster than this (per frame) is a rig still moving: a held two-hand gun's settles under 0.003.
@@ -310,7 +314,8 @@ func _swap(me: Node, slot: int) -> void:
 	var hand := float(now.get("hand_x_life", 0.0))
 	_check(hand > 0.0 and hand < HAND_MAX, "swap %d to %s: the hand is life size (%.2fx)" % [_swaps, id, hand])
 	_check(_near > WRIST_NEAR_M, "swap %d to %s: no hand or forearm joint comes nearer the eye than %.2f m on the way (%.3f)" % [_swaps, id, WRIST_NEAR_M, _near])
-	_check(_big < HAND_SPAN_MAX, "swap %d to %s: no hand spans more than %.2f of the view on the way (%.2f)" % [_swaps, id, HAND_SPAN_MAX, _big])
+	var span_max := HAND_SPAN_AIMED_MAX if key.ends_with(" aimed") else HAND_SPAN_MAX
+	_check(_big < span_max, "swap %d to %s: no hand spans more than %.2f of the view on the way (%.2f)" % [_swaps, id, span_max, _big])
 	_check(_close.is_empty(), "swap %d to %s: no drawn mesh comes nearer the eye than %.2f m" % [_swaps, id, MESH_NEAR_M], str(_close))
 	if now.has("wrist_eye"):
 		var d := float(now.wrist_eye)
