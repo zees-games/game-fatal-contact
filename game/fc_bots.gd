@@ -301,7 +301,10 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 	mind.t_intent = null
 	var t_after := Time.get_ticks_usec()
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	unstrand(_game, bot, mind, intent)
+	if unstrand(_game, bot, mind, intent) and bot.controller != null:
+		# The respawn turned the body to the spawn's view; the brain's aim was for the old place. Commanding that aim would snap the view the whole gap in one tick (headless_bots.medium, 8586 deg/s), so the tick holds the view the spawn gave.
+		intent.yaw = bot.controller.state.yaw
+		intent.pitch = bot.controller.state.pitch
 	var surf := world.surf_at(tick)
 	if surf != null:
 		surf.steer(bot, mind, intent, tick, tick_rate)
