@@ -30,7 +30,7 @@ func run(_target: FcPlayer) -> void:
 	suite._check(absf(free - RUN) < 0.05, "stride: a free run strides at its speed", "%.3f m/s (want %.1f)" % [free, RUN])
 	# Blocked: the same velocity, the drawn body held at the block.
 	var blocked := _drive(body, s, 0.0)
-	suite._check(blocked < 0.1 * RUN, "stride: a body pushing into a wall stands (no moonwalk)", "%.3f m/s after %d frames" % [blocked, FRAMES])
+	suite._check(blocked == 0.0, "stride: a body pushing into a wall stands (no moonwalk, no stride frozen mid-step)", "%.3f m/s after %d frames" % [blocked, FRAMES])
 	# Sliding along the wall at a third of the speed it asks for.
 	var along := _drive(body, s, RUN * DT / 3.0)
 	suite._check(absf(along - RUN / 3.0) < 0.1, "stride: a body sliding along a wall strides at the ground it covers", "%.3f m/s (want %.2f)" % [along, RUN / 3.0])

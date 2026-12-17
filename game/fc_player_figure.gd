@@ -141,7 +141,10 @@ func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
 	_stride_from = p
 	_stride_seeded = true
 	_stride_scale = lerpf(_stride_scale, target, 1.0 - exp(-STRIDE_EASE_HZ * delta)) if target < _stride_scale else target
-	_stride_v = Vector3(v.x * _stride_scale, v.y, v.z * _stride_scale)
+	# Cut under the stride floor, the body stands: at 0.1 m/s it kept the walk clip frozen mid-stride, legs wide against
+	# a pillar (FC real match 2026-12-17, read as running on the spot); standing, the feet step onto the stance.
+	var cut := _stride_scale if speed * _stride_scale >= STRIDE_MIN_SPEED or speed <= STRIDE_MIN_SPEED else 0.0
+	_stride_v = Vector3(v.x * cut, v.y, v.z * cut)
 	return _stride_v
 
 
