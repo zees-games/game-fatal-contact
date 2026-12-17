@@ -5,6 +5,7 @@ extends RefCounted
 ## 74 degrees down at the knee sprinting (FC judge, real_match revolver: "points at the floor between the knees").
 
 const FcPlayer := preload("../game/fc_player.gd")
+const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
 ## The steepest a carried sidearm's muzzle may point down (degrees below level) standing, running and sprinting.
 const MAX_DOWN_DEG := 30.0
@@ -78,6 +79,8 @@ func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 	var held := target.held as AwWorldModel
 	var _e := held.equip(art)
 	held.visible = true
+	# The fore-end node the hand closes on, as FcPlayer.present tells the figure (_follow_fore_end).
+	target._follow_fore_end(false)
 	var fig: Node3D = target.figure
 	fig.carry.set_class(&"sniper")
 	fig.set_hold(FcPlayer.HOLD_GUN)
@@ -102,6 +105,8 @@ func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 					"crouched": float(case[3]) > 0.5, "crouch": float(case[3])})
 			if case[5] and i % 40 == 0:
 				held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+			# Every frame, as FcPlayer.present does: a re-equip frees the model the node was found on.
+			target._follow_fore_end(false)
 			if batched:
 				FcPlayer.open_figure_batch()
 				target._step_figure(float(case[1]), 1.0 / 60.0)
@@ -115,8 +120,8 @@ func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 			var m: Transform3D = inv * held.muzzle_transform()
 			var down := rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0)))
 			worst_down = maxf(worst_down, down)
-			var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
-			worst_gap = maxf(worst_gap, hand.distance_to(held._support_world()))
+			var hand := FigureForeEnd.support_palm(sk)
+			worst_gap = maxf(worst_gap, hand.distance_to(FigureForeEnd._fore_end(held)))
 			worst_reach = maxf(worst_reach, held._reachable(held._support_world(), fig).distance_to(held._support_world()))
 			var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
 			if i % 15 != 0 and not toggled:
@@ -150,6 +155,8 @@ func run_rail_moving(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var _e := held.equip(AwWeaponArtTable.get_art(&"charge_rifle"))
 	held.visible = true
+	# The fore-end node the hand closes on, as FcPlayer.present tells the figure (_follow_fore_end).
+	target._follow_fore_end(false)
 	var fig: Node3D = target.figure
 	fig.carry.set_class(&"sniper")
 	fig.set_hold(FcPlayer.HOLD_GUN)
@@ -161,6 +168,7 @@ func run_rail_moving(target: FcPlayer) -> void:
 		for i in SETTLE * 2:
 			target.global_position += Vector3(0.0, 0.0, -speed) / 60.0
 			fig.set_motion({"velocity": Vector3(0.0, 0.0, -speed), "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+			target._follow_fore_end(false)
 			FcPlayer.open_figure_batch()
 			target._step_figure(speed, 1.0 / 60.0)
 			FcPlayer.close_figure_batch()
@@ -175,11 +183,11 @@ func run_rail_moving(target: FcPlayer) -> void:
 	target.global_position = start
 
 
-## Metres from the drawn support hand (Middle1.L) to the held gun's fore-end point.
+## Metres from the drawn support palm ([method FigureForeEnd.support_palm], where the arm's solve seats it) to the held gun's
+## fore-end node as drawn now (the one [method FcPlayer._follow_fore_end] hands the figure).
 static func _support_gap(fig: Node3D, held: AwWorldModel) -> float:
-	var sk: Skeleton3D = fig.skeleton()
-	var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
-	return hand.distance_to(held._support_world())
+	var hand := FigureForeEnd.support_palm(fig.skeleton())
+	return hand.distance_to(FigureForeEnd._fore_end(held))
 
 
 ## A rifle fired by others while looking up (FC judge, real_match fc_military D3: "running with the rifle vertical through
@@ -194,6 +202,8 @@ func run_rifle_up(target: FcPlayer) -> void:
 		return
 	var _e := held.equip(art)
 	held.visible = true
+	# The fore-end node the hand closes on, as FcPlayer.present tells the figure (_follow_fore_end).
+	target._follow_fore_end(false)
 	var fig: Node3D = target.figure
 	fig.carry.set_class(&"rifle")
 	fig.set_hold(FcPlayer.HOLD_GUN)
@@ -209,6 +219,7 @@ func run_rifle_up(target: FcPlayer) -> void:
 					"crouched": false, "crouch": 0.0})
 			if i % 12 == 0:
 				held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+			target._follow_fore_end(false)
 			fig.animate(float(case[1]), 1.0 / 60.0)
 			await suite.get_tree().process_frame
 			if i < SETTLE:
