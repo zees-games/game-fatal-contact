@@ -20,6 +20,10 @@ const MAX_SUPPORT_GAP_M := 0.08
 const MAX_TOP_OVER_SHOULDER_M := 0.15
 ## The most the Rail Rifle's muzzle may point down at the ready (degrees): the judge saw it aimed at the floor while running.
 const MAX_RAIL_DOWN_DEG := 10.0
+## A rifle fired by others looking up: the most its muzzle may point up (degrees) and the most it may stand over the head bone
+## (metres). Before the FC long-gun pitch_up cap and lower aim grip: 28 and 26 degrees, 0.60 m (fc_military judge D3).
+const MAX_RIFLE_UP_DEG := 22.0
+const MAX_RIFLE_OVER_HEAD_M := 0.40
 ## tools/real_match.sh (gs-game's real match capture) films first person, then turns the view behind for 0.2 s and saves it.
 const HIDDEN_FRAMES := 6
 const SEEN_FRAMES := 12
@@ -176,3 +180,53 @@ static func _support_gap(fig: Node3D, held: AwWorldModel) -> float:
 	var sk: Skeleton3D = fig.skeleton()
 	var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
 	return hand.distance_to(held._support_world())
+
+
+## A rifle fired by others while looking up (FC judge, real_match fc_military D3: "running with the rifle vertical through
+## the helmet, the left upper arm wrenched across the face", bots firing 20-28 degrees up). The carry's aim stance turns
+## the gun about the shoulder by the view's pitch: from behind a barrel aimed up reads as a stick standing over the head, and
+## a fore-end pushed out and up past the support arm's reach drags that arm across the face.
+func run_rifle_up(target: FcPlayer) -> void:
+	var id := &"carbine"
+	var held := target.held as AwWorldModel
+	var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
+	if not suite._check(art != null and FcPlayer._carry_class(id) == &"rifle", "%s is drawn in the rifle carry by others" % id):
+		return
+	var _e := held.equip(art)
+	held.visible = true
+	var fig: Node3D = target.figure
+	fig.carry.set_class(&"rifle")
+	fig.set_hold(FcPlayer.HOLD_GUN)
+	var sk: Skeleton3D = fig.skeleton()
+	# name, speed, pitch (degrees, up positive)
+	for case: Array in [["standing level", 0.0, 0.0], ["standing 25 up", 0.0, 25.0], ["running 25 up", 5.0, 25.0], ["running 40 up", 5.0, 40.0]]:
+		var worst_up := -INF
+		var worst_gap := 0.0
+		var worst_top := -INF
+		var grip_y := 0.0
+		for i in SETTLE * 2:
+			fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": deg_to_rad(float(case[2])),
+					"crouched": false, "crouch": 0.0})
+			if i % 12 == 0:
+				held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+			fig.animate(float(case[1]), 1.0 / 60.0)
+			await suite.get_tree().process_frame
+			if i < SETTLE:
+				continue
+			var inv: Transform3D = fig.global_transform.affine_inverse()
+			var m: Transform3D = inv * held.muzzle_transform()
+			worst_up = maxf(worst_up, rad_to_deg(asin(clampf((-m.basis.z).normalized().y, -1.0, 1.0))))
+			worst_gap = maxf(worst_gap, _support_gap(fig, held))
+			var head: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
+			worst_top = maxf(worst_top, m.origin.y - head.y)
+			grip_y = (inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.R"))).origin).y - head.y
+		print("  rifle %s: muzzle %.0f deg up, support hand %.3f m off the fore-end, muzzle %.3f m over the head bone, grip %.3f" % [
+			case[0], worst_up, worst_gap, worst_top, grip_y])
+		suite._check(worst_up < MAX_RIFLE_UP_DEG and worst_top < MAX_RIFLE_OVER_HEAD_M and worst_gap < MAX_SUPPORT_GAP_M,
+				"rifle fired by others %s: muzzle %.0f deg up (under %.0f), %.2f m over the head (under %.2f), support hand %.3f m off (under %.2f)" % [
+				case[0], worst_up, MAX_RIFLE_UP_DEG, worst_top, MAX_RIFLE_OVER_HEAD_M, worst_gap, MAX_SUPPORT_GAP_M])
+	# Level and still again for whatever runs next.
+	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+	for i in 30:
+		fig.animate(0.0, 1.0 / 60.0)
+		await suite.get_tree().process_frame

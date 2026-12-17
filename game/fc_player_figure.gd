@@ -220,7 +220,13 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			c.swap_turn = Vector3(-4.0, 16.0, 0.0)
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		if c.id != &"sniper":
-			c.aim_grip = Vector3(0.15, 1.30, -0.36)
+			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head
+			# bone aimed level; fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support
+			# arm dragged across the face (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
+			c.aim_grip = Vector3(0.12, 1.12, -0.30)
+		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
+		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
+		c.set(&"pitch_up", 12.0)
 		out[c.id] = c
 	out[&"pistol"] = _sidearm_style()
 	return out

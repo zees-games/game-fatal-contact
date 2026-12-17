@@ -79,6 +79,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rail(target, true)
 		await FigureCarry.new(self).run_rail(target, false, true)
 		await FigureCarry.new(self).run_rail_moving(target)
+		await FigureCarry.new(self).run_rifle_up(target)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)
