@@ -34,8 +34,8 @@ static func open_figure_batch() -> void:
 
 ## `cl_figure_budget_us`: microseconds a frame spends stepping figures in [method close_figure_batch]; the figures left carry to
 ## the next frame, each stepping once more with its own delta (a figure queued twice steps twice, so the time is never lost).
-## 0 steps all of them at once.
-static var figure_budget_usec := 0
+## 0 steps all of them at once. Default 1000: 63-bot A/B 2026-12-17, p95 about 20.9 ms at 0 vs 19.5 ms at 1000, p99 28.5 vs 25.7.
+static var figure_budget_usec := 1000
 ## `cl_figure_max_wait`: consecutive frames a carry may last before the whole queue is stepped anyway; 0 = no limit.
 static var figure_max_wait := 4
 ## Figures stepped per native call while a budget is set (the budget is checked between calls).
