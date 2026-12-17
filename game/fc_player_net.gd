@@ -461,8 +461,10 @@ func _net_state_applied(tick: int) -> void:
 	last_state_tick = tick
 
 	# The groups this snapshot changed; -1 (everything) for the first, the predicted player, a rewind or the cvar off.
+	# One answer for the tests below (is_predicted is a call into gs-net, 1380 a frame at 32 bots).
+	var predicted: bool = identity != null and identity.is_predicted()
 	var groups := -1
-	if native_snapshot and not first and identity != null and not identity.is_predicted():
+	if native_snapshot and not first and identity != null and not predicted:
 		groups = int(get(&"_changed_groups")) if &"_changed_groups" in self else -1
 		if groups != -1 and (groups & 7) != 7:
 			group_skips += 1
@@ -503,7 +505,7 @@ func _net_state_applied(tick: int) -> void:
 	# family's notes have named it as unfixed here ever since; nothing in this
 	# repository could see it, because `headless_net` drives the bridge directly and
 	# there has never been a client to feel it.
-	if identity == null or not identity.is_predicted():
+	if not predicted:
 		player.global_position = player.controller.state.position
 
 	if first:
