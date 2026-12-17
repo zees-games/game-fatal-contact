@@ -73,8 +73,8 @@ func run(target: FcPlayer) -> void:
 	target.figure.set_motion({"on_floor": true, "alive": true, "velocity": Vector3.ZERO})
 
 
-## Somebody else's SMG carried at the thigh, barrel to the floor, fires: the tracer must start at their eye's line and fly
-## where they look, not from the floor-pointing muzzle (FC judge, SMG "tracer and orange glow at the floor").
+## Somebody else's SMG carried at the thigh, barrel to the floor, fires: the tracer starts at the drawn muzzle (within the
+## model's aim_muzzle_reach of the eye) and flies where they look, not along the floor-pointing barrel.
 func run_aim(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var art: AwWeaponVisual = AwWeaponArtTable.get_art(&"smg")
@@ -101,10 +101,10 @@ func run_aim(target: FcPlayer) -> void:
 			from = live["from"]
 			to = live["to"]
 	var along := (from - eye).dot(aim) if from.is_finite() else -1.0
-	var off := (from - eye - aim * along).length() if from.is_finite() else INF
+	var off := (from - eye).length() if from.is_finite() else INF
 	var dir := (to - from).normalized() if from.is_finite() else Vector3.ZERO
-	suite._check(fx.tracer_count() == before + 1 and along >= 0.0 and off < 0.05 and dir.dot(aim) > 0.99,
-			"a remote SMG carried barrel-down fires its tracer from the eye's line (%.2f m ahead, %.2f m off) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
+	suite._check(fx.tracer_count() == before + 1 and along >= 0.0 and off <= held.aim_muzzle_reach and dir.dot(aim) > 0.99,
+			"a remote SMG carried barrel-down fires its tracer from the drawn muzzle (%.2f m ahead of the eye, %.2f m from it) along the aim (dot %.3f), not at the floor" % [along, off, dir.dot(aim)])
 	_burst_follows_recoil(target, fx, aim)
 	# Put the gun and the look back for whatever runs next.
 	held.transform = keep

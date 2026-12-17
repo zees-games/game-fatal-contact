@@ -259,6 +259,10 @@ func _sample(target: FcPlayer, phase: String) -> void:
 	if two and _since_change > SETTLE_FRAMES and _prev_hand.is_finite() and hand.is_finite():
 		_hand_frames += 1
 		_hand_jump[phase] = maxf(_hand_jump.get(phase, 0.0), hand.distance_to(_prev_hand))
+		if hand.distance_to(_prev_hand) > MAX_HAND_JUMP_M:
+			print("    %s %s: support hand moved %.2f m (%s -> %s), wall running %s, sliding %s, grounded %s, speed %.1f, support %s" % [phase, id,
+				hand.distance_to(_prev_hand), _prev_hand, hand, state.is_wall_running(), target._drawn_sliding(state), state.is_grounded(),
+				state.velocity.length(), fig.get(&"support_point")])
 	_prev_hand = hand if two else Vector3.INF
 	_prev_basis = rel
 	_prev_id = id
