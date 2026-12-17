@@ -8,6 +8,7 @@ const EXPECTED_CHECKS := 14
 ## off and on, then none may end behind the one-sided collision with it on (off never clipped in testing). Then the queries a bullet, a blade
 ## or a blast uses find no part, and a shot from the far side of the wall does not hit one.
 var _client: Node = null
+var _notes := ""
 
 
 func _ready() -> void:
@@ -56,6 +57,14 @@ func _fall(me: Object, yard: GSPlayerRagdolls, wall: Dictionary, out_body: Array
 	var n: Vector3 = wall.normal
 	me.controller.state.position = (wall.position as Vector3) + n * 0.05 - Vector3.UP * 0.9
 	me.controller.state.velocity = -n * 30.0
+	# The drawn body follows the state a frame or more later (more under load): a body copied from where the last one fell
+	# lands at the previous wall, and a straight line from there to its resting place crosses unrelated geometry.
+	var at: Vector3 = me.controller.state.position
+	for i in 120:
+		var shown: Vector3 = me.body_mesh.global_position
+		if Vector2(shown.x - at.x, shown.z - at.z).length() < 0.5:
+			break
+		await get_tree().physics_frame
 	var death := GSPlayerDeath.new()
 	death.reaction = GSPlayerDeathReactions.LIMP
 	death.direction = -n
@@ -71,6 +80,8 @@ func _fall(me: Object, yard: GSPlayerRagdolls, wall: Dictionary, out_body: Array
 		var anchor: Vector3 = body._anchor
 		if not GSPlayerRagdoll.crossing(_space(), anchor, p.global_position, 0xFFFFFFFF).is_empty():
 			behind += 1
+	if behind > 0:
+		_notes += " [wall %s n %s: %d of %d behind, age %.2f settled %s anchor %s]" % [wall.position, n, behind, _parts(body).size(), body.age, body.settled, body._anchor]
 	return behind
 
 
@@ -139,7 +150,7 @@ func _run() -> void:
 	# Jolt's own contact pushes a body out of these walls even at 30 m/s from 5 cm, so the unguarded run
 	# never clipped here; the guard-on check below is the regression, this only proves the runs happened.
 	_check(off_total >= 0 and off_bodies.size() == walls.size(), "the unguarded run dropped a body at every wall", "%d parts behind" % off_total)
-	_check(on_total == 0, "with the guard no part is behind a wall", "%d parts" % on_total)
+	_check(on_total == 0, "with the guard no part is behind a wall", "%d parts%s" % [on_total, _notes])
 
 	var body: GSPlayerRagdoll = on_bodies.back() if not on_bodies.is_empty() else null
 	if not _check(body != null, "a body lies against the last wall"):
