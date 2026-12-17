@@ -466,6 +466,8 @@ class World:
 			if flag.state == GSObjectiveFlag.State.CARRIED and flag.carrier.is_valid_int():
 				carrier = flag.carrier.to_int()
 			objective.set_flag(team, flag.def.area.centre, flag.position(), carrier, int(flag.state), capture)
+		# Attackers on a long route gather first (gs-bot GSBotMuster).
+		objective.muster.update(objective, _contacts, float(_tick) / tick_rate)
 
 	## The hill of a hill mode, or null.
 	func _hill_of(objectives: Variant) -> GSObjective:

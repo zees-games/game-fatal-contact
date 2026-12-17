@@ -8,7 +8,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 const SECTIONS_SIM := 3
-const CHECKS_SIM := 8
+const CHECKS_SIM := 9
 const ORANGE := &"cp-orange-x3"
 const SIM_SECONDS := 240
 
@@ -21,13 +21,12 @@ func _run() -> void:
 	for i in 64:
 		crowd.append(1000 + i)
 	await _test_bots_capture("32v32", crowd)
-	# The owner's play test (2026-12-14): 14 minutes of ~25 bots a side on cp-orange-x3 stayed 0-0. Held to a take
-	# within SIM_SECONDS: a capture there is not yet sure enough to gate on.
+	# The owner's play test (2026-12-14): 14 minutes of ~25 bots a side on cp-orange-x3 stayed 0-0. Held to a capture within SIM_SECONDS, like the other sizes.
 	if FcImportedMaps.has(ORANGE):
 		var many: Array = []
 		for i in 50:
 			many.append(2000 + i)
-		await _test_bots_capture("cp-orange-x3 25v25", many, FcMap.by_id(ORANGE), false)
+		await _test_bots_capture("cp-orange-x3 25v25", many, FcMap.by_id(ORANGE))
 	else:
 		_section("ctf bot sim cp-orange-x3: not imported here")
 		_check(true, "skipped, the map is not in this checkout")
