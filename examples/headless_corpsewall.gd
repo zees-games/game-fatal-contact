@@ -74,7 +74,11 @@ func _fall(me: Object, yard: GSPlayerRagdolls, wall: Dictionary, out_body: Array
 	out_body.append(body)
 	if body == null:
 		return -1
-	await _wait(2.5)
+	# Judge the body after 2.5 s of its own time, not of the wall clock: a loaded box runs fewer physics
+	# ticks per second, and a body judged mid-fall is the box's load, not the guard. Settled ends it early.
+	var cap_msec := Time.get_ticks_msec() + 120000
+	while not body.settled and body.age < 2.5 and Time.get_ticks_msec() < cap_msec:
+		await get_tree().physics_frame
 	var behind := 0
 	for p: RigidBody3D in _parts(body):
 		var anchor: Vector3 = body._anchor
