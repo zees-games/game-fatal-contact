@@ -275,7 +275,7 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			c.aim_turn = Vector3(0.0, 22.0, 0.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
-		c.set(&"pitch_up", 12.0)
+		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
 		out[c.id] = c
 	out[&"pistol"] = _sidearm_style()
 	return out
