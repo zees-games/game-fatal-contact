@@ -58,21 +58,17 @@ static func close_figure_batch() -> void:
 	if _batch_figures.is_empty():
 		_carry_frames = 0
 		return
-	if figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait):
-		_batch_script.call(&"animate_all", _batch_figures, _batch_speeds, _batch_deltas)
-		_batch_figures.clear()
-		_batch_speeds.resize(0)
-		_batch_deltas.resize(0)
-		_carry_frames = 0
-		return
+	var count := _batch_figures.size()
+	# One animate_all over everything: no budget, or a carry that has already lasted figure_max_wait frames.
+	var unlimited := figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait)
+	var step := count if unlimited else FIGURE_CHUNK
 	var started := Time.get_ticks_usec()
 	var done := 0
-	var count := _batch_figures.size()
 	while done < count:
-		var stop := mini(done + FIGURE_CHUNK, count)
+		var stop := mini(done + step, count)
 		_batch_script.call(&"animate_all", _batch_figures.slice(done, stop), _batch_speeds.slice(done, stop), _batch_deltas.slice(done, stop))
 		done = stop
-		if Time.get_ticks_usec() - started >= figure_budget_usec:
+		if not unlimited and Time.get_ticks_usec() - started >= figure_budget_usec:
 			break
 	_batch_figures = _batch_figures.slice(done)
 	_batch_speeds = _batch_speeds.slice(done)
