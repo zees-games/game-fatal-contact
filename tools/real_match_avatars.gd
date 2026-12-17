@@ -543,7 +543,10 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 	var carry: Variant = fig.carry
 	var grip: Vector3 = carry.support_grip
 	var target: Variant = fig.call(&"_support_target") if grip.is_finite() or fig.support_point.is_finite() else null
-	if int(bot.get(&"_figure_hold_kind")) != 1 or bool(bot.get(&"_figure_hold_wait")):
+	# Only a gun in hand owes a two-hand hold: a bot holding a frag or a knife (thrown or melee slot) carries none by design.
+	var held_def: Variant = bot.arsenal.current_def() if bot.get(&"arsenal") != null else null
+	var gun_in_hand: bool = held_def != null and held_def.slot != AwWeaponIds.SLOT_MELEE and held_def.slot != AwWeaponIds.thrown_slot()
+	if gun_in_hand and (int(bot.get(&"_figure_hold_kind")) != 1 or bool(bot.get(&"_figure_hold_wait"))):
 		_bad_hold.append(i)
 	elif carry.style != null and carry.style.two_handed and grip.is_finite() and hand.is_finite() and hand.distance_to(grip) > SUPPORT_OFF_M:
 		_bad_reach.append(i)
