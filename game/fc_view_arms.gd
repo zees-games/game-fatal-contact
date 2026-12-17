@@ -108,8 +108,18 @@ const SLEEVE_DRAB := Color("5c6445")
 ## body's own tan cloth, not the woodland patches on olive they were drawn in (FC judge round 7, "FP sleeves/gloves woodland vs tan multicam body").
 const SLEEVE_TAN := Color("5e5238")
 const CAMO_TAN: Array[Color] = [Color("6f633f"), Color("3b2f1d"), Color("1c190f")]
-## The bodies that wear [constant SLEEVE_TAN]; edit or add ids.
+## The bodies that wear [constant SLEEVE_TAN] below [constant BODY_SLEEVES_LEVEL]; edit or add ids.
 static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_military": true}
+## gs-player-char level whose sleeve and camo tones are sRGB colours drawn as named. Below it they were read raw and drawn
+## lighter, so [constant SLEEVE_TAN] (5e5238) came out a pale desert tan.
+const BODY_SLEEVES_LEVEL := 111
+## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas
+## (the arm's cloth, quantized): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
+## SWAT's darker multicam (FC judge 2026-12-17, 16 of 16 configs). Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
+	&"fc_military": PackedColorArray([Color("383f38"), Color("605c41"), Color("252b2b"), Color("2b230e")]),
+	&"fc_swat": PackedColorArray([Color("57452f"), Color("635a51"), Color("3b2824"), Color("202624")]),
+}
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
 static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
@@ -447,13 +457,21 @@ func _dress(worn_body: StringName) -> void:
 ## its [method glove_for] colour. The live view gave a team body's gloves only on a team
 ## and the kill view by body, so an FFA hand changed from olive to brown between them (FC shotgun judge, glove flicker).
 ## The first-person glove of [param body_id]: its [member team_gloves] colour, else its sleeve's hue (tan on a
-## [member tan_bodies] body, olive drab on any other) at [constant GLOVE_VALUE], so the hand stands off a dark gun and wood
+## [method sleeve_for]) at [constant GLOVE_VALUE], so the hand stands off a dark gun and wood
 ## and still belongs to the sleeve it comes out of.
 static func glove_for(body_id: StringName) -> Color:
 	if team_gloves.has(body_id):
 		return team_gloves[body_id]
-	var sleeve := SLEEVE_TAN if tan_bodies.get(body_id, false) else SLEEVE_DRAB
+	var sleeve := sleeve_for(body_id)
 	return Color.from_hsv(sleeve.h, sleeve.s * GLOVE_SATURATION, maxf(sleeve.v, GLOVE_VALUE))
+
+
+## The first-person sleeve colour of [param body_id]: its [member body_sleeves] one, below [constant BODY_SLEEVES_LEVEL]
+## [constant SLEEVE_TAN] on a [member tan_bodies] body, else [constant SLEEVE_DRAB].
+static func sleeve_for(body_id: StringName) -> Color:
+	if GSAddonApi.build_level("gs_player_char") >= BODY_SLEEVES_LEVEL:
+		return body_sleeves[body_id][0] if body_sleeves.has(body_id) else SLEEVE_DRAB
+	return SLEEVE_TAN if tan_bodies.get(body_id, false) else SLEEVE_DRAB
 
 
 static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
@@ -462,9 +480,12 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	# skin tube from the cuff to the elbow (FC judge, rifle/pistol/sniper forearm defects).
 	rig.long_sleeves = not bare
 	# The addon's default sleeve (2b2f2a) read as a black pipe under the real-match light (FC judge, marksman/sniper arms): a mid olive drab.
-	var tan: bool = tan_bodies.get(body_id, false)
-	rig.sleeve_colour = SLEEVE_TAN if tan else SLEEVE_DRAB
-	if tan and GSAddonApi.build_level("gs_player_char") >= CAMO_LEVEL:
+	rig.sleeve_colour = sleeve_for(body_id)
+	var level := GSAddonApi.build_level("gs_player_char")
+	if level >= BODY_SLEEVES_LEVEL and body_sleeves.has(body_id):
+		var tones: PackedColorArray = body_sleeves[body_id]
+		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", tones[0], tones[1], tones[2], tones[3])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
+	elif level >= CAMO_LEVEL and tan_bodies.get(body_id, false):
 		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
 	rig.glove_colour = Color(0, 0, 0, 0) if bare else glove_for(body_id)

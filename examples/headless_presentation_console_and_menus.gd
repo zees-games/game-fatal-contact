@@ -789,6 +789,6 @@ func _test_remote_beams_follow_the_light() -> void:
 func _check_glove_hue() -> void:
 	var tan_glove := FcViewArms.glove_for(&"fc_swat")
 	var ffa_glove := FcViewArms.glove_for(&"no_such_body")
-	_check(tan_glove.v >= 0.65 and ffa_glove.v >= 0.65 and absf(tan_glove.h - FcViewArms.SLEEVE_TAN.h) < 0.01
+	_check(tan_glove.v >= 0.65 and ffa_glove.v >= 0.65 and absf(tan_glove.h - FcViewArms.sleeve_for(&"fc_swat").h) < 0.01
 		and absf(ffa_glove.h - FcViewArms.SLEEVE_DRAB.h) < 0.01 and tan_glove.to_html(false) != ffa_glove.to_html(false),
 		"the first-person glove is its sleeve's hue, light enough to read on a dark gun (team %s, other %s)" % [tan_glove.to_html(false), ffa_glove.to_html(false)])
