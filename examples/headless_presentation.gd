@@ -578,5 +578,17 @@ func _test_texture_quality_reaches_the_map_art() -> void:
 	var lib: Object = painter._surfaces
 	_check(lib != null and int(lib.get(&"max_texture_size")) == 1024, "the built-in maps' photographs take the medium cap", str(lib.get(&"max_texture_size")) if lib != null else "no library")
 	GSMapTextureTier.current_quality = -1
+	# The team bodies' atlas cancels the low tier's viewport blur (pale face, white eye band, pink collar V on the low tier).
+	_check(is_equal_approx(FcTeamBodies.atlas_counter_bias(0, 0.0, true), -1.5) and is_equal_approx(FcTeamBodies.atlas_counter_bias(3, 0.0, true), 0.0)
+		and is_equal_approx(FcTeamBodies.atlas_counter_bias(1, 0.5, true), -1.25) and FcTeamBodies.atlas_counter_bias(0, 0.0, false) == 0.0,
+		"a team body's atlas cancels the texture quality's mip blur, never sharper than the viewport, and only where the bias applies")
+	if GSAddonApi.build_level("gs_player_char") >= FcTeamBodies.ATLAS_BIAS_LEVEL:
+		p.settings.set_value(&"texture_quality", 0)
+		var biased := RenderingServer.get_current_rendering_method() != "gl_compatibility"
+		var want := FcTeamBodies.atlas_counter_bias(0, p.settings.get_float(&"mip_bias", 0.0), biased)
+		var got: float = float(FcNewerApi.script_of(&"GSHumanoidAssets").get(&"atlas_mip_bias"))
+		_check(is_equal_approx(got, want), "the texture quality setting reaches the team bodies' atlas bias", "%.2f, want %.2f" % [got, want])
+		p.settings.set_value(&"texture_quality", 3)
+		FcNewerApi.call_static(&"GSHumanoidAssets", &"set_atlas_mip_bias", [0.0])
 	p.queue_free()
 	_done()

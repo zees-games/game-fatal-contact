@@ -33,7 +33,7 @@ func fit_hitboxes_to_crouch(crouch: float) -> void:
 	var t := controller.tunables
 	if t == null:
 		return
-	_fit_hitboxes_k(lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(crouch, 0.0, 1.0)))
+	_fit_hitboxes_k(lerpf(1.0, FcPlayerTunables.crouch_zone_ratio(t.stand_height, t.crouch_height), clampf(crouch, 0.0, 1.0)))
 
 ## The zones at height scale [param k] ([method fit_hitboxes_to_crouch]'s, or gs-sim's post-head row's).
 func _fit_hitboxes_k(k: float) -> void:
@@ -353,7 +353,7 @@ func head_gate(tick: int) -> float:
 		var up := maxf(mt.stand_height, swim.waist) + slack
 		_head_reach = side <= minf(minf(FcVolumePrefilter.BELOW.x, FcVolumePrefilter.BELOW.z), minf(FcVolumePrefilter.ABOVE.x, FcVolumePrefilter.ABOVE.z)) \
 			and up <= FcVolumePrefilter.BELOW.y and slack <= FcVolumePrefilter.ABOVE.y
-		_head_ratio = t.crouch_height / maxf(t.stand_height, 0.01)
+		_head_ratio = FcPlayerTunables.crouch_zone_ratio(t.stand_height, t.crouch_height)
 	return 1.0 if _head_reach and _volumes_clear_tick == tick else 0.0
 
 
@@ -390,7 +390,7 @@ func _post_head_fast(tick: int) -> bool:
 		var t := controller.tunables
 		head_checked += 1
 		if skip != _volumes_skip(tick, _tick_start) \
-				or k != lerpf(1.0, t.crouch_height / maxf(t.stand_height, 0.01), clampf(state.crouch_fraction, 0.0, 1.0)):
+				or k != lerpf(1.0, FcPlayerTunables.crouch_zone_ratio(t.stand_height, t.crouch_height), clampf(state.crouch_fraction, 0.0, 1.0)):
 			head_misses += 1
 		return false
 	if not skip or _tick_start.distance_squared_to(state.position) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
