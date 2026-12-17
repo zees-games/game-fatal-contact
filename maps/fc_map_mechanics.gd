@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FcBspMap := preload("fc_bsp_map.gd")
+const FcBoxGrid := preload("fc_box_grid.gd")
 
 ## What an imported combat surf map's brush entities DO to a player: its pushes, gravity
 ## volumes, conveyors, water, ladders and hurt volumes.
@@ -69,6 +70,15 @@ var gravity: Array[Dictionary] = []     # {box: AABB, scale: float}
 var hurt: Array[Dictionary] = []        # {box: AABB, damage: float per second, team: int}: team 0 = hurts everybody, 1 red, 2 blue
 var conveyors: Array[Dictionary] = []   # {box: AABB, push: Vector3 m/s}
 var regen: Array[Dictionary] = []       # {box: AABB, team: int}: resupply lockers, team 0 = either side
+
+## Broadphase grids over the lists above, built on first use and again when a list changes size
+## (a test or [method drop_hurts_holding] edits them). One player tests only the few boxes near it.
+var _grid_push: FcBoxGrid = null
+var _grid_gravity: FcBoxGrid = null
+var _grid_conveyor: FcBoxGrid = null
+var _grid_hurt: FcBoxGrid = null
+var _grid_water: FcBoxGrid = null
+var _near := PackedInt32Array()
 
 ## Sinking blocks the manifest lists, which this does not run. See the class note.
 var blocks_skipped: int = 0
@@ -171,12 +181,24 @@ func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float
 	_pushes(motor, state, hull, hull_at(start, tunables, state.crouch_fraction), delta)
 
 	if not state.is_grounded():
-		for g: Dictionary in gravity:
+		if gravity.is_empty():
+			return
+		_grid_gravity = _fresh(_grid_gravity, gravity)
+		_grid_gravity.query(hull, _near)
+		for i in _near:
+			var g: Dictionary = gravity[i]
 			if (g["box"] as AABB).intersects(hull):
 				state.velocity.y += (1.0 - float(g["scale"])) * tunables.gravity * delta
 				break
 	else:
-		for c: Dictionary in conveyors:
+		if conveyors.is_empty():
+			return
+		_grid_conveyor = _fresh(_grid_conveyor, conveyors)
+		var reach := tunables.radius
+		var feet := state.position
+		_grid_conveyor.query(AABB(feet - Vector3(reach, 0.0, reach), Vector3(reach * 2.0, 0.0, reach * 2.0)), _near)
+		for i in _near:
+			var c: Dictionary = conveyors[i]
 			if _standing_on(c["box"], state.position, tunables.radius):
 				_displace(motor, state, c["push"], delta)
 				break
@@ -192,7 +214,9 @@ func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, te
 		return touched
 
 	var hull := hull_at(feet, tunables, crouch_fraction)
-	for i in range(hurt.size()):
+	_grid_hurt = _fresh(_grid_hurt, hurt)
+	_grid_hurt.query(hull, _near)
+	for i in _near:
 		var side := int(hurt[i].get("team", 0))
 		if side != 0 and side != team:
 			continue
@@ -220,6 +244,7 @@ func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 
 	var gone := hurt.size() - kept.size()
 	hurt = kept
+	_grid_hurt = null
 	return gone
 
 
@@ -230,7 +255,10 @@ func _pushes(motor: GSFpsMotor, state: GSFpsState, hull: AABB, before: AABB, del
 	var base := Vector3.ZERO
 	var was := Vector3.ZERO
 
-	for p: Dictionary in pushes:
+	_grid_push = _fresh(_grid_push, pushes)
+	_grid_push.query(hull.merge(before), _near)
+	for pi in _near:
+		var p: Dictionary = pushes[pi]
 		var box: AABB = p["box"]
 		var push: Vector3 = p["push"]
 		var inside := box.intersects(hull)
@@ -259,7 +287,9 @@ func _pushes(motor: GSFpsMotor, state: GSFpsState, hull: AABB, before: AABB, del
 		# how nearly every booster is left — a floor sheet pushes you off its own end.
 		var after := hull_at(state.position, motor.tunables, state.crouch_fraction)
 		var still := false
-		for p: Dictionary in pushes:
+		_grid_push.query(after, _near)
+		for pi in _near:
+			var p: Dictionary = pushes[pi]
 			if not p["once"] and (p["box"] as AABB).intersects(after):
 				still = true
 				break
@@ -285,6 +315,38 @@ static func _standing_on(box: AABB, feet: Vector3, reach: float) -> bool:
 		return false
 	return feet.x > box.position.x - reach and feet.x < box.end.x + reach \
 		and feet.z > box.position.z - reach and feet.z < box.end.z + reach
+
+
+static func _boxes_of(rows: Array[Dictionary]) -> Array[AABB]:
+	var out: Array[AABB] = []
+	for r: Dictionary in rows:
+		out.append(r["box"])
+	return out
+
+
+## The grid of [param rows] in [param grid], rebuilt when it is missing or the list changed size.
+static func _fresh(grid: FcBoxGrid, rows: Array[Dictionary]) -> FcBoxGrid:
+	if grid != null and grid.size() == rows.size():
+		return grid
+	var g := FcBoxGrid.new()
+	g.build(_boxes_of(rows))
+	return g
+
+
+## Whether any water box holds [param point] (a waist). [GSFpsSwimMode.update] does nothing for a
+## player the water does not hold, so a caller may skip it for those.
+func water_holds(point: Vector3) -> bool:
+	if water.is_empty():
+		return false
+	if _grid_water == null or _grid_water.size() != water.size():
+		_grid_water = FcBoxGrid.new()
+		_grid_water.build(water)
+	var near := PackedInt32Array()
+	_grid_water.query(AABB(point, Vector3.ZERO), near)
+	for i in near:
+		if water[i].has_point(point):
+			return true
+	return false
 
 
 ## A manifest box in metres. `abs()` for [method FcBspMap.bounds_of]'s reason: the
