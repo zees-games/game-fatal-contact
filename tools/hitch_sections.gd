@@ -2,6 +2,7 @@ extends "offline_cost.gd"
 
 ## offline_cost with a per-frame hitch breakdown: every frame over `--hitch MS` (default 150) prints which FcFrameProbe sections grew in it, the monitors and the node count change.
 ## `godot --headless --path . res://tools/hitch_sections.tscn -- --map cp-orange-x3 --bots 31 --seconds 40`.
+## `--fine` adds the r_*/b_*/rb_* sub-span laps (FcFrameProbe.fine) so a bodies or present hitch names its part.
 
 var _hitch_ms := 150.0
 var _prev_rows := {}
@@ -20,6 +21,9 @@ func _ready() -> void:
 	var i := args.find("--hitch")
 	if i >= 0 and i + 1 < args.size():
 		_hitch_ms = float(args[i + 1])
+	# `--fine`: the r_*/b_*/rb_* laps on, so a hitch names the sub-span inside bodies and present.
+	if args.has("--fine"):
+		FcFrameProbe.fine = true
 	# `--legacy`: the lag16 caps off, so one build measures before and after.
 	if args.has("--legacy"):
 		FcPlayer.held_equips_per_frame = 0
