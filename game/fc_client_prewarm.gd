@@ -325,8 +325,7 @@ func _late_views_tick() -> void:
 				(_late_views.spare as Node).queue_free()
 			_late_views.stepping = false
 			_late_views.spare = _spare_view(cam)
-			if _spare_apart():
-				return
+			if preload("fc_hitch_cvars.gd").spare_apart(): return
 		var work := Time.get_ticks_usec()
 		_view_step(_late_views)
 		_late_views.work = int(_late_views.get("work", 0)) + Time.get_ticks_usec() - work
@@ -386,8 +385,7 @@ func _carried_tick() -> void:
 			(_carried.spare as Node).queue_free()
 		_carried.stepping = false
 		_carried.spare = _spare_view(cam)
-		if _spare_apart():
-			return
+		if preload("fc_hitch_cvars.gd").spare_apart(): return
 	_view_step(_carried)
 	if int(_carried.next) >= (_carried.arts as Array).size():
 		var items: Array = []
@@ -405,12 +403,6 @@ func _carried_tick() -> void:
 		(_carried.spare as Node).queue_free()
 		_carried = {}
 
-## `cl_spare_apart 0` (launch argument; default on): the spare view's own build (a view model and its arms, 26 to 30 ms on staging) takes its frame alone,
-## the first weapon stage following on the next, rather than both in one frame (the 99 ms hitch at 4 s of a bot match).
-func _spare_apart() -> bool:
-	return FcFrameProbe.launch_value("cl_spare_apart") != "0"
-
-## Whether the carried check has nothing to watch for: this client builds every view under the cover.
 func _carried_idle() -> bool:
 	return not _defers_views()
 
