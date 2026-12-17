@@ -34,6 +34,8 @@ const CASES: Array = [
 	["walk away", Vector2(0, -1), false, 0.0, true],
 	["strafe", Vector2(1, 0), false, 0.0, false],
 	["walk at", Vector2(0, 1), false, 0.0, true],
+	# Sprinting at the shooter: the run cycle the bots draw, judged for knees bent out (a splayed, bow-legged run).
+	["run at", Vector2(0, 1), false, 0.0, false, false, true],
 	["aim down", Vector2(0, 1), false, -10.0, true],
 	["aim up", Vector2(0, 1), false, 10.0, true],
 	["crouch", Vector2.ZERO, true, 0.0, false],
@@ -48,6 +50,9 @@ const CASES: Array = [
 ## squat rather than a crouched step (#22475; gs-player-char's CROUCH_WALK_RISE, 0.15 then, drew it). The hit zones are
 ## lifted to the head this draws (fc_avatar_crouch_zone_lift_units), so a lower rise would miss them here too.
 const CROUCH_WALK_KNEE_MIN := 100.0
+## The most a knee may stand out of line from its hip to its ankle, sideways, over the hips' width, in the run and the crouch walk
+## (FC judge 2026-12-17, a splayed squat run: the crouch walk read 8.5 before gs-player-char squared its crouched clips' knees).
+const SPLAY_MAX := 1.0
 ## Ticks into a slide before it is sampled: the figure blends into the slide clip over these.
 const SLIDE_SETTLE_TICKS := 10
 ## The fewest sampled slide ticks for the slide case to count (the run preset slides 0.9 s, 57 ticks).
@@ -77,11 +82,13 @@ func _run() -> void:
 			continue
 		for case: Array in CASES:
 			var misses := await _measure(target, case)
-			print("  %s %s: knee %.0f deg, head bone %.3f m (middle +%.3f), head zone %.3f m (zone - bone %+.3f)" % [key, case[0],
-				_pose.knee, _pose.head, _head_mid, _pose.zone, _pose.zone - _pose.head])
+			print("  %s %s: knee %.0f deg, splay %.2f, head bone %.3f m (middle +%.3f), head zone %.3f m (zone - bone %+.3f)" % [key, case[0],
+				_pose.knee, _pose.splay, _pose.head, _head_mid, _pose.zone, _pose.zone - _pose.head])
 			_check(misses.is_empty(), "%s %s: every shot at the drawn body lands in a zone" % [key, case[0]], str(misses))
 			if str(case[0]).begins_with("crouch walk"):
 				_check(_pose.knee >= CROUCH_WALK_KNEE_MIN, "%s %s: the crouch walk is a crouched step, not a squat (mean knee %.0f deg, at least %.0f; head bone %.3f m)" % [key, case[0], _pose.knee, CROUCH_WALK_KNEE_MIN, _pose.head])
+			if str(case[0]).begins_with("crouch walk") or case[0] == "run at":
+				_check(_pose.splay <= SPLAY_MAX, "%s %s: the knees bend over the feet, not out (splay %.2f of the hips' width, at most %.1f)" % [key, case[0], _pose.splay, SPLAY_MAX])
 		await FigureBlend.new(self, _game).run(target, key)
 	if target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
@@ -167,6 +174,7 @@ func _measure(target: FcPlayer, case: Array) -> Dictionary:
 		bones.append_array(ARMS)
 	var missed := {}
 	var knee_sum := 0.0
+	var splay_max := 0.0
 	var head_sum := 0.0
 	var zone_sum := 0.0
 	var slide := case.size() > 5 and bool(case[5])
@@ -176,6 +184,8 @@ func _measure(target: FcPlayer, case: Array) -> Dictionary:
 		var cmd := GSFpsCommand.new()
 		cmd.move = case[1]
 		cmd.buttons = GSFpsCommand.BUTTON_CROUCH if case[2] else 0
+		if case.size() > 6 and bool(case[6]):
+			cmd.buttons |= GSFpsCommand.BUTTON_SPRINT
 		if slide:
 			cmd.buttons = GSFpsCommand.BUTTON_SPRINT | (GSFpsCommand.BUTTON_CROUCH if i >= WARMUP_TICKS else 0)
 		cmd.pitch = case[3]
@@ -195,6 +205,7 @@ func _measure(target: FcPlayer, case: Array) -> Dictionary:
 		var boxes: Array = target.hitboxes.hitboxes()
 		var feet_y := target.global_position.y
 		knee_sum += (_knee(sk, ".L") + _knee(sk, ".R")) * 0.5
+		splay_max = maxf(splay_max, maxf(_splay(sk, ".L"), _splay(sk, ".R")))
 		head_sum += (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin).y - feet_y
 		for b: GSHitbox in boxes:
 			if b.group == GSHitGroup.HEAD:
@@ -218,7 +229,7 @@ func _measure(target: FcPlayer, case: Array) -> Dictionary:
 			if not hit:
 				missed[bone] = int(missed.get(bone, 0)) + 1
 	var n := maxi(sampled, 1)
-	_pose = {"knee": knee_sum / n, "head": head_sum / n, "zone": zone_sum / n}
+	_pose = {"knee": knee_sum / n, "splay": splay_max, "head": head_sum / n, "zone": zone_sum / n}
 	var out := {}
 	if slide and sampled < SLIDE_MIN_SAMPLES:
 		out["slide"] = "only %d ticks drawn sliding" % sampled
@@ -238,3 +249,26 @@ static func _knee(sk: Skeleton3D, side: String) -> float:
 	var shin := sk.get_bone_global_pose(knee)
 	var ankle: Vector3 = shin * (sk.get_bone_global_rest(knee).affine_inverse() * sk.get_bone_global_rest(foot).origin)
 	return rad_to_deg((sk.get_bone_global_pose(hip).origin - shin.origin).angle_to(ankle - shin.origin))
+
+
+## How far the drawn knee stands out to the side of its hip-to-ankle line, over the hips' width (0 a knee bent straight
+## forward over its foot; outward is away from the other hip).
+static func _splay(sk: Skeleton3D, side: String) -> float:
+	var hip := sk.find_bone("UpperLeg" + side)
+	var other := sk.find_bone("UpperLeg" + (".R" if side == ".L" else ".L"))
+	var knee := sk.find_bone("LowerLeg" + side)
+	var foot := sk.find_bone("Foot" + side)
+	if hip < 0 or other < 0 or knee < 0 or foot < 0:
+		return 0.0
+	var h := sk.get_bone_global_pose(hip).origin
+	var o := sk.get_bone_global_pose(other).origin
+	var shin := sk.get_bone_global_pose(knee)
+	var ankle: Vector3 = shin * (sk.get_bone_global_rest(knee).affine_inverse() * sk.get_bone_global_rest(foot).origin)
+	# Measured along the hips' own side axis, not skeleton x: a strafe turns the hips, and their x width shrank to a fraction (splay 8 read).
+	var across := h - o
+	var width := across.length()
+	if width < 0.01:
+		return 0.0
+	var line := ankle - h
+	var t := clampf(line.dot(shin.origin - h) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
+	return (shin.origin - (h + line * t)).dot(across / width) / width

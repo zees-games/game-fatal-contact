@@ -123,6 +123,8 @@ func _prepare_capture() -> void:
 	# A bot killed in the match leaves its rifle lying (and spinning) on the floor; in the orbit view those read as rifles floating beside the filmed bot
 	# (round 10). No weapon lies in the world for the capture: the dead's guns are not the subject.
 	client.game.weapon_drop_rules.enabled = false
+	# With real drops off, fall_body drops the gun as a cosmetic ragdoll prop instead (gun_prop): the "floating unowned AK" of round 30.
+	client.game.ragdoll_rules.weapon_drop = false
 	_no_world_guns = true
 	# Enemy names show only under the cursor by default; the capture cameras have none, so the tag the FFA rules lean on must be always on.
 	client.game.movement_rules["enemy_name_mode"] = 2.0

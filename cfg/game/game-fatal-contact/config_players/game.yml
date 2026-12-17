@@ -14,6 +14,8 @@
 # avatar_height_units: 72.0
 # Crouched height in map units: the crouched hull, the crouched eye (8 under it) and the height the hit zones... [8.0..400.0]
 # avatar_crouch_units: 54.0
+# How far above the crouched hull the hit zones squeeze to, in map units (0 = with the hull): gs-player-char'... [0.0..100.0]
+# avatar_crouch_zone_lift_units: 4.0
 # Half the hull's width in map units (16, a 32 wide hull). [2.0..100.0]
 # avatar_radius_units: 16.0
 # Metres in a map unit. 0.01905 is the scale imported maps are drawn at, so a 72 unit player is 1.37 m beside... [0.005..0.1]
