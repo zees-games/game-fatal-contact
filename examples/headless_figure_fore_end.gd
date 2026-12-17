@@ -5,6 +5,8 @@ extends RefCounted
 ## fc-weapons' foregrip point, read off last frame's holder and pulled short by its reach clamp, not to the fore-end the
 ## gun is drawn with. Measured as the capture draws it: the figure stepped in the batch, then the gun's own frame, then
 ## the hand bone (Middle1.L, the arm IK's end) against the marker's world position.
+## The same run also reads the hips: the gun run at 5.7 m/s dipped the pelvis to 0.40 of the body's height against the carry's 0.57
+## (capture35, fc_swat: a lunge onto every stride), so its least hip height over the carry's must stay above [constant MIN_RUN_HIPS].
 ## Skipped (no checks) when res://assets/team_bodies is not fetched.
 
 const FcPlayer := preload("../game/fc_player.gd")
@@ -20,6 +22,8 @@ const SETTLE := 90
 const MEASURED := 120
 ## A shot every this many frames while firing (the AK's 600 rpm at 60 fps).
 const SHOT_EVERY := 6
+## The least the gun run's lowest hips (pelvis over the lowest foot, of head over it) may be of the standing carry's.
+const MIN_RUN_HIPS := 0.85
 
 var suite: GSGameCheckSuite
 
@@ -48,10 +52,12 @@ func run(target: FcPlayer) -> void:
 		fig.set_hold(FcPlayer.HOLD_GUN)
 		var sk: Skeleton3D = fig.skeleton()
 		var hand_bone := sk.find_bone("Middle1.L")
+		var hips := {}
 		# name, speed, firing
 		for case: Array in [["rifle carry", 0.0, false], ["running", 5.74, false], ["firing", 0.0, true], ["running firing", 5.74, true]]:
 			var worst := 0.0
 			var sum := 0.0
+			var pelvis := INF
 			for i in SETTLE + MEASURED:
 				fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
 				if case[2] and i % SHOT_EVERY == 0:
@@ -65,9 +71,14 @@ func run(target: FcPlayer) -> void:
 					continue
 				var gap := (sk.global_transform * sk.get_bone_global_pose(hand_bone)).origin.distance_to(_fore_end(held))
 				worst = maxf(worst, gap)
+				pelvis = minf(pelvis, _hip_share(sk))
 				sum += gap
-			print("  fore-end %s %s: support hand %.3f m off the live marker (mean %.3f)" % [body, case[0], worst, sum / MEASURED])
+			hips[case[0]] = pelvis
+			print("  fore-end %s %s: support hand %.3f m off the live marker (mean %.3f), hips %.3f" % [body, case[0], worst, sum / MEASURED, pelvis])
 			suite._check(worst < MAX_GAP_M, "%s %s: the support hand on the AK's fore_end marker" % [body, case[0]], "worst %.3f m (limit %.2f)" % [worst, MAX_GAP_M])
+		var dip: float = float(hips["running"]) / maxf(float(hips["rifle carry"]), 0.001)
+		suite._check(dip >= MIN_RUN_HIPS, "%s gun run: the hips are carried, no lunge onto each stride" % body,
+			"least %.2f of the carry's hip height (want %.2f)" % [dip, MIN_RUN_HIPS])
 	var _reset := FcTeamBodies.register("", "")
 	FcTeamBodies._ffa = ffa
 	_rewear(target)
@@ -78,6 +89,13 @@ static func _fore_end(held: AwWorldModel) -> Vector3:
 	var model := held.get(&"_weapon") as Node3D
 	var mark := model.find_child("fore_end", true, false) as Node3D if model != null else null
 	return mark.global_position if mark != null else held.fore_end_transform().origin
+
+
+## The pelvis (the thighs' tops) over the lowest foot, as a share of the head over it: the real-match capture's AVATARLEG hip.
+static func _hip_share(sk: Skeleton3D) -> float:
+	var y := func(bone: String) -> float: return sk.get_bone_global_pose(sk.find_bone(bone)).origin.y
+	var feet := minf(y.call("Foot.L"), y.call("Foot.R"))
+	return ((y.call("UpperLeg.L") + y.call("UpperLeg.R")) * 0.5 - feet) / maxf(y.call("Head") - feet, 0.001)
 
 
 func _rewear(target: FcPlayer) -> void:
