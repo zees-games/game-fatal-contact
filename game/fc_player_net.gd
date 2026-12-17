@@ -428,7 +428,7 @@ func _pull_exact(state: GSFpsState) -> void:
 	# Both ends go on from the float32 copy, as a rewind does: from the float64 state the next
 	# server tick differed from a replay by an ulp, and every such snapshot replayed the whole lead.
 	# Only a player some client predicts: a bot's planned surf rides are open-loop and miss rounded.
-	if identity != null and (identity.is_predicted() or (identity.is_authoritative and identity.owner_peer_id != 0)):
+	if identity != null and (identity.predicted or (identity.is_authoritative and identity.owner_peer_id != 0)):
 		var _pushed := GSFpsNetSync.push_exact(state, net_exact)
 
 
@@ -461,8 +461,8 @@ func _net_state_applied(tick: int) -> void:
 	last_state_tick = tick
 
 	# The groups this snapshot changed; -1 (everything) for the first, the predicted player, a rewind or the cvar off.
-	# One answer for the tests below (is_predicted is a call into gs-net, 1380 a frame at 32 bots).
-	var predicted: bool = identity != null and identity.is_predicted()
+	# One answer for the tests below (is_predicted was a call into gs-net, 1380 a frame at 32 bots; the cached predicted field replaces it).
+	var predicted: bool = identity != null and identity.predicted
 	var groups := -1
 	if native_snapshot and not first and identity != null and not predicted:
 		groups = int(get(&"_changed_groups")) if &"_changed_groups" in self else -1
@@ -533,7 +533,7 @@ func _push_weapons() -> void:
 	if identity != null and identity.is_authoritative:
 		return
 
-	var owned: bool = identity != null and identity.is_predicted()
+	var owned: bool = identity != null and identity.predicted
 
 	if owned:
 		var changed := FcContent.apply_carry_memo(player.arsenal, net_carry, _carry_memo)

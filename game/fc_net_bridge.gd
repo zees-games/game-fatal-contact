@@ -308,7 +308,7 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var newest := _drawn_newest if fresh else 1 << 62
 	for id: int in _behaviours:
 		var other: FcPlayerNet = _behaviours[id]
-		if other.identity == null or other.identity.is_predicted() or other.player == null or not other.player.is_alive():
+		if other.identity == null or other.identity.predicted or other.player == null or not other.player.is_alive():
 			continue
 		var to := other.player.global_position + Vector3.UP - eye
 		if eye != Vector3.INF and cone > -1.5 and to.length_squared() > 0.01 and aim.dot(to.normalized()) < cone:
@@ -351,7 +351,7 @@ func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i, render: float) 
 func _local_weapon(tick: int) -> int:
 	for id: int in _behaviours:
 		var mine: FcPlayerNet = _behaviours[id]
-		if mine.identity != null and mine.identity.is_predicted() and mine.player != null:
+		if mine.identity != null and mine.identity.predicted and mine.player != null:
 			var arsenal: GSWeaponArsenal = mine.player.arsenal
 			if arsenal == null:
 				return 0
@@ -367,7 +367,7 @@ func _local_weapon(tick: int) -> int:
 func _local_eye() -> Vector3:
 	for id: int in _behaviours:
 		var mine: FcPlayerNet = _behaviours[id]
-		if mine.identity != null and mine.identity.is_predicted() and mine.player != null:
+		if mine.identity != null and mine.identity.predicted and mine.player != null:
 			return mine.player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0)
 	return Vector3.INF
 
@@ -453,7 +453,7 @@ func draw_frame(alpha: float = -1.0) -> void:
 		if not (FcPlayer.feet_native and _write_feet_native()):
 			for id: int in _behaviours:
 				var other: FcPlayerNet = _behaviours[id]
-				if other.identity != null and not other.identity.is_predicted():
+				if other.identity != null and not other.identity.predicted:
 					_drawn_feet[other.identity.net_id] = other.net_position
 		if lap != 0: lap = FcFrameProbe.lap(&"i_feet", lap)
 

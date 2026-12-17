@@ -281,7 +281,7 @@ func _fold_correction() -> void:
 	if _offline or net == null or net.predictor == null or bridge == null:
 		return
 	var mine := bridge.behaviour_for(player.player_id)
-	if mine != null and mine.identity != null and mine.identity.is_predicted():
+	if mine != null and mine.identity != null and mine.identity.predicted:
 		player.drawn_offset = net.predictor.visual_offset(mine.identity.net_id)
 
 ## Hands the local player how far through the clock's current tick this frame is, which a connected
@@ -489,4 +489,4 @@ func _is_predicted() -> bool:
 
 	return behaviour != null \
 		and behaviour.identity != null \
-		and behaviour.identity.is_predicted()
+		and behaviour.identity.predicted
