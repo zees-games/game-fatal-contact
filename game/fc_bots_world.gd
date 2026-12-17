@@ -41,6 +41,10 @@ const STYLE_LEVEL := 32
 ## gs-bot API level of [code]GSBotWorld.prepare_drops[/code] (the drop table built on the main thread before the threaded
 ## thinks, read there without the lock). Below it the first worker to ask builds it under the lock, as before.
 const DROPS_PREP_LEVEL := 59
+## gs-bot API level of [code]GSBotObjective.muster[/code] ([code]GSBotMuster[/code]: attackers on a long route gather at a
+## staging point first). Below it the attackers go one by one, as before, so [code]requires.floor.json[/code] keeps gs_bot at
+## the shell's level rather than this one.
+const MUSTER_LEVEL := 63
 ## Metres inside which a scoped gun gives way to the sidearm.
 const GUN_CLOSE := 10.0
 
@@ -246,6 +250,8 @@ class World:
 	var _styled: bool = GSAddonApi.build_level("gs_bot") >= STYLE_LEVEL
 	## Whether this build's gs-bot builds the drop table ahead ([constant DROPS_PREP_LEVEL]); asked once per world.
 	var _drops_prep: bool = GSAddonApi.build_level("gs_bot") >= DROPS_PREP_LEVEL
+	## Whether this build's gs-bot gathers attackers on a long route ([constant MUSTER_LEVEL]); asked once per world.
+	var _musters: bool = GSAddonApi.build_level("gs_bot") >= MUSTER_LEVEL
 	var _waypoints_tick: int = -1
 	var _waypoints_held := PackedVector3Array()
 	var _contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
@@ -466,8 +472,11 @@ class World:
 			if flag.state == GSObjectiveFlag.State.CARRIED and flag.carrier.is_valid_int():
 				carrier = flag.carrier.to_int()
 			objective.set_flag(team, flag.def.area.centre, flag.position(), carrier, int(flag.state), capture)
-		# Attackers on a long route gather first (gs-bot GSBotMuster).
-		objective.muster.update(objective, _contacts, float(_tick) / tick_rate)
+		# Attackers on a long route gather first (gs-bot GSBotMuster), on a host that has it.
+		if _musters:
+			var muster: Object = objective.get(&"muster")  # perf-lint: allow dynamic_call read by name so a gs-bot below MUSTER_LEVEL still parses; one read per objective refresh
+			if muster != null:
+				muster.call(&"update", objective, _contacts, float(_tick) / tick_rate)  # perf-lint: allow dynamic_call as above
 
 	## The hill of a hill mode, or null.
 	func _hill_of(objectives: Variant) -> GSObjective:

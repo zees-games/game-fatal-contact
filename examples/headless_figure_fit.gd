@@ -13,6 +13,7 @@ const FigureShot := preload("headless_figure_shot.gd")
 const FigureMotion := preload("headless_figure_motion.gd")
 const FigureRailDriven := preload("headless_figure_rail_driven.gd")
 const FigurePalm := preload("headless_figure_palm.gd")
+const FigureBreakTint := preload("headless_figure_break_tint.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 const FigureStride := preload("headless_figure_stride.gd")
 
@@ -88,6 +89,7 @@ func _run() -> void:
 		await FigureRailDriven.new(self, _game).run(target)
 		await FigureShot.new(self).run_aim(target)
 		await FigurePalm.new(self).run(target)
+		await FigureBreakTint.new(self).run(target)
 		await FigureForeEnd.new(self).run(target)
 		await FigureStride.new(self).run(target)
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
