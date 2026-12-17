@@ -1,11 +1,18 @@
 extends "fc_map_state.gd"
 
+## The height of the body a pit's box is tested against, in metres (the player's 1.8 m).
+const PIT_BODY := 1.8
+
 ## What a body with its feet at [param feet] on simulation tick [param tick] is sent through: a
 ## pit's `{box, to, yaw}`, or an empty dictionary for none. The pits as the map ships them, but
 ## through the jail when it has one and the jail is on. Both ends call this from the tick.
 func pit_at(feet: Vector3, tick: int) -> Dictionary:
 	for index in range(pits.size()):
-		if (pits[index]["box"] as AABB).has_point(feet):
+		var box: AABB = pits[index]["box"]
+		# The body's height counts, as Source's trigger touch does: surf_snipers_island's doors start 1.3 m above the floor, which a
+		# walker's feet never reach and its head does.
+		if feet.x >= box.position.x and feet.x <= box.end.x and feet.z >= box.position.z and feet.z <= box.end.z \
+				and feet.y <= box.end.y and feet.y + PIT_BODY >= box.position.y:
 			if jail != null:
 				return jail.resolve(index, tick)
 			return pits[index]

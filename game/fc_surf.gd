@@ -368,6 +368,35 @@ func pad_ride_at(at: Vector3) -> int:
 	return -1
 
 
+## A teleport door is a pit about a metre wide. The brain passes a route's door corner at 1 m and then heads for the landing
+## across the map, past the pit, and a free roamer whose waypoint is the door counts it reached at 2 m. When the bot gets
+## to a door either way, walk to its centre until the teleport takes it (a second).
+func _walk_into_door(mind: FcBotsWorld.Mind, intent: GSBotIntent, state: GSFpsState, tick: int, tick_rate: float) -> void:
+	if state == null:
+		return
+	if intent.ride >= TELEPORT_BASE and teleports.has(intent.ride):
+		mind.door = (teleports[intent.ride] as Array)[0]
+		mind.door_until = tick + int(tick_rate)
+	elif mind.door == Vector3.INF and mind.brain != null and not intent.fire and intent.state == &"roam":
+		var target: Vector3 = mind.brain.roam_target()
+		for id in teleports:
+			var near: Vector3 = (teleports[id] as Array)[0]
+			if target != Vector3.INF and Vector2(target.x - near.x, target.z - near.z).length() < 0.2 and absf(target.y - near.y) < 1.0 \
+					and Vector2(near.x - state.position.x, near.z - state.position.z).length() < 3.0:
+				mind.door = near
+				mind.door_until = tick + int(tick_rate)
+				break
+	if mind.door == Vector3.INF:
+		return
+	var flat := Vector2(mind.door.x - state.position.x, mind.door.z - state.position.z)
+	if mind.teleported or tick >= mind.door_until or flat.length() < 0.15 or absf(mind.door.y - state.position.y) > 2.0:
+		mind.door = Vector3.INF
+		return
+	var yaw := deg_to_rad(intent.yaw)
+	var dir := flat.normalized()
+	intent.move = Vector2(dir.dot(Vector2(cos(yaw), -sin(yaw))), dir.dot(Vector2(-sin(yaw), -cos(yaw)))).limit_length(1.0)
+
+
 ## The legs of [param bot] this tick, when its route reached a ride edge or it is riding one:
 ## [param intent] (the brain's) gets the pilot's move and jump for its own view.
 func steer(p_bot: Object, p_mind: RefCounted, intent: GSBotIntent, tick: int, tick_rate: float) -> void:
@@ -378,6 +407,7 @@ func steer(p_bot: Object, p_mind: RefCounted, intent: GSBotIntent, tick: int, ti
 	var state: GSFpsState = controller.state if controller != null else null
 	var alive := state != null and bot.is_alive()
 	if ride == null:
+		_walk_into_door(mind, intent, state, tick, tick_rate)
 		var id := intent.ride
 		if id < 0 and mind.teleported:
 			id = pad_ride_at(state.position if state != null else Vector3.INF)
