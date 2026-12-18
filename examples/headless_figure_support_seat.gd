@@ -16,6 +16,9 @@ const WEAPONS: Array[StringName] = [&"shotgun", &"launcher", &"revolver", &"lmg"
 const MAX_GAP_M := 0.05
 ## The least the support palm must travel, gun-relative, over a reload (metres): fc-weapons' path goes to the well and the belt.
 const MIN_RELOAD_TRAVEL_M := 0.12
+## The least bend of the support hand's middle finger (degrees from rest) while it holds the gun: closed round it, 78-100
+## measured; an open palm is near 0.
+const MIN_SUPPORT_CURL_DEG := 60.0
 ## Cases printed, not failed, up to their own cap (metres), each with why: owned by another lane, with the gap measured then.
 ## Over the cap they fail like any case, so a known gap cannot grow unseen.
 const KNOWN := {
@@ -113,6 +116,9 @@ func run(target: FcPlayer) -> void:
 				travel_lo = travel_lo.min(local)
 				travel_hi = travel_hi.max(local)
 			held.on_reloading(false)
+			# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
+			# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
+			var curl := _bend(sk, "Middle2.L")
 			if two == 0:
 				print("  support seat %s %s: one-handed (no support point)" % [id, case[0]])
 				continue
@@ -126,6 +132,17 @@ func run(target: FcPlayer) -> void:
 			else:
 				suite._check(worst < limit, "%s %s: the support palm on the gun, not off it" % [id, case[0]],
 					"worst %.3f m (limit %.3f) at %s" % [worst, limit, worst_at])
+			if not case[4]:
+				suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun, not an open palm" % [id, case[0]],
+					"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
 			if case[4]:
 				suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
 					"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
+
+
+## How far [param bone] is bent from its rest, in degrees.
+static func _bend(sk: Skeleton3D, bone: String) -> float:
+	var b := sk.find_bone(bone)
+	if b < 0:
+		return 0.0
+	return rad_to_deg((sk.get_bone_rest(b).basis.get_rotation_quaternion().inverse() * sk.get_bone_pose_rotation(b)).get_angle())
