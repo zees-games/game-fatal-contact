@@ -61,6 +61,8 @@ var _hit_ticks: Dictionary = {}
 var _hit_arrived: Dictionary = {}
 var _lethal_ticks: Dictionary = {}
 var _unseen_taps := 0
+## "shot debug" lines the server logged for the local player: a matcher that no longer reads the log format finds none.
+var _server_shot_lines := 0
 ## Taps the server had not confirmed inside CONFIRM_SEC, judged again once the run ends ([method _judge_open_taps]).
 var _open_taps: Array[Dictionary] = []
 ## Ticks after a kill a tap at the same bot is still at its corpse: the client draws the bot alive until the kill comes
@@ -248,6 +250,7 @@ func _taps(g: Object) -> void:
 		tally["taps"], tally["aimed"], tally["predicted"], tally["aimed_predicted"], tally["predicted_confirmed"], tally["aimed_confirmed"]])
 	spent[doing] = int(spent.get(doing, 0)) + _client_tick(g) - last_tick
 	print("  ticks spent (of %d): %s; asked for a new spawn %d times" % [_client_tick(g) - started_tick, str(spent), respawns_asked])
+	_check(_server_shot_lines > 0 or _unseen_taps == 0, "the server's shot log is readable (a shot line of the local player was found)", "%d unseen taps, no shot line" % _unseen_taps)
 	_check(_unseen_taps * 4 <= int(tally["taps"]) + _unseen_taps, "at most a quarter of the taps are lost before the server resolves them", "%d lost" % _unseen_taps)
 	_check(_untagged == 0, "every HIT of a scoped hitscan tap names the tick it was fired on", "%d without" % _untagged)
 	_check(int(tally["taps"]) >= TAPS / 2, "the local player tapped at far drawn bots", "%d taps" % tally["taps"])
@@ -274,6 +277,8 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 	var late := 0
 	var unseen := 0
 	var server_text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(FcSimHost.server_log))
+	for line in server_text.split("\n"):
+		_server_shot_lines += int(_is_my_shot_line(line))
 	for open in _open_taps:
 		var victim := int(open["victim"])
 		var key := "%d:%d" % [victim, int(open["tick"])]
@@ -295,6 +300,8 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 			tally["aimed"] -= int(bool(open["is_aimed"]))
 			tally["aimed_predicted"] -= int(bool(open["is_aimed"]) and bool(open["said_hit"]))
 			print("    tap %2d left out: the server logged nothing for the shot of tick %d (its command never reached a tick the server resolved)" % [int(open["n"]), int(open["tick"])])
+			for near in _server_shots_near(server_text, int(open["tick"]), 6):
+				print("        server: %s" % near)
 			continue
 		if _frozen_shot(server_text, int(open["tick"])):
 			tally["predicted"] -= int(bool(open["said_hit"]))
@@ -539,11 +546,42 @@ static func _stacked(g: Object, me: FcPlayer, target: FcPlayer) -> bool:
 ## left no record never reached a tick the server resolved: an overloaded host drops late commands, which no client can
 ## tell from the drawn shot, so such a tap is left out and counted (bounded by a check) instead of judged.
 func _server_saw_shot(text: String, tick: int) -> bool:
-	var key := "tick=%d " % tick
 	for line in text.split("\n"):
-		if line.contains(key) and (line.contains("shot debug by=1 ") or line.contains("shot debug fire refused by=1 ")):
+		if _is_my_shot_line(line):
+			# One tick either side: a press the server's cooldown buffer released a tick before the client's own did
+			# is the same tap (fc-hitreg-late 2026-12-18, tap 10: refused at 1728, traced at 1731, drawn at 1732).
+			var at := _line_tick(line)
+			if at >= 0 and absi(at - tick) <= 1:
+				return true
+		elif line.contains("shot debug fire refused by=1 ") and line.contains("tick=%d " % tick):
 			return true
 	return false
+
+
+## Whether [param line] is the server's "shot debug" line for a shot of the local player (id 1). The fields are logged
+## in key order (`ahead` first), so "shot debug by=1" never matched: every tap counted as unseen unless the server had
+## also logged a refusal on it, which is what made the hosted run "lose" 6 to 21 taps a run (fc-hitreg-late 2026-12-18).
+static func _is_my_shot_line(line: String) -> bool:
+	return line.contains("shot debug") and line.contains(" by=1 ") and not line.contains("fire refused") \
+		and not line.contains("input overflow")
+
+
+## The server tick a "shot debug" line was logged on, -1 without one.
+static func _line_tick(line: String) -> int:
+	var at := line.find(" tick=")
+	return line.substr(at + 6).to_int() if at >= 0 else -1
+
+
+## The server's own lines about the local player's shots within [param span] ticks of [param tick], for a tap it has no record of.
+func _server_shots_near(text: String, tick: int, span: int) -> PackedStringArray:
+	var out := PackedStringArray()
+	for line in text.split("\n"):
+		if not (_is_my_shot_line(line) or line.contains("shot debug fire refused by=1 ") or line.contains("input overflow")):
+			continue
+		var at := line.find("tick=")
+		if at >= 0 and absi(line.substr(at + 5).to_int() - tick) <= span:
+			out.append(line.substr(0, 160))
+	return out
 
 
 ## The server tick [param victim] died at when the server's shot debug for the player's shot of [param tick] lists it among
@@ -553,7 +591,7 @@ func _skipped_dead(text: String, tick: int, victim: int) -> int:
 	var dead := "%d: \\\"dead since " % victim
 	for line in text.split("\n"):
 		var at := line.find(dead)
-		if at >= 0 and line.contains("shot debug by=1 ") and line.contains(key):
+		if at >= 0 and _is_my_shot_line(line) and line.contains(key):
 			# Only the digits: String.to_int() would run on into the next entry's id after the closing quote.
 			return line.substr(at + dead.length()).get_slice("\\", 0).to_int()
 	return -1
