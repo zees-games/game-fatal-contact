@@ -83,6 +83,8 @@ const SPRINT_SWING_M := 0.01
 const KNIFE_OFF_ARM_DEG := 45.0
 const KNIFE_OFF_ARM_FRAME_DEG := 25.0
 ## The least the knife's blade leans from upright toward the screen centre, on the frame.
+## How far across the 16:9 frame (0-1) the knife's tip has moved when the capture films a swing: 0.16 read as one pose (1218 D1).
+const KNIFE_SWING_FRAME := 0.2
 const KNIFE_LEAN_DEG := 8.0
 ## The shipped knife's handle (fc-weapons tools/build_thrown_melee.py): its pommel end, its axis, and the guard
 ## 0.126 m up it; the index finger closes no further than KNIFE_GUARD_GAP_M below the guard.
@@ -258,6 +260,7 @@ func _weapon(me: Node, id: StringName) -> void:
 				# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10).
 				if id == &"knife":
 					_check_knife_grip()
+					await _check_knife_swing()
 				if id in SIDEARMS or id in WRAPPED_LONG:
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
@@ -711,6 +714,50 @@ func _check_knife_grip() -> void:
 	var fist: Rect2 = seen.boxes.get(hand.name, Rect2(Vector2(INF, INF), Vector2.ONE))
 	var shown := clampf((1.0 - fist.position.y) / maxf(fist.size.y, 0.001), 0.0, 1.0)
 	_check(shown >= KNIFE_FIST_SHOWN, "knife hip: the fist shows on the frame (%.2f of its height above the bottom edge, at least %.2f)" % [shown, KNIFE_FIST_SHOWN], seen.line)
+
+
+## A press swings the knife across the frame: filmed at the capture's melee wait, the 1218 judge saw one pose in 30
+## frames (D1). The blade's tip must have moved on the frame by the time the capture shoots it, and at most it swings.
+func _check_knife_swing() -> void:
+	var vm: AwViewModel = _client.get("view_model")
+	var cam3d := _client.get("player").camera as Camera3D
+	var half := tan(deg_to_rad(cam3d.fov) * 0.5)
+	var tip := func() -> Vector2:
+		var cam_inv := cam3d.global_transform.affine_inverse()
+		var top := Vector2(INF, INF)
+		for v in _weapon_tris(vm.get(&"_weapon")):
+			var c := cam_inv * v
+			if c.z < -0.001:
+				var f := _frame_of(c, half)
+				if f.y < top.y:
+					top = f
+		return top
+	var rest: Vector2 = tip.call()
+	var wait := ClipRules.swing_peak_wait()
+	var me: Node = _client.get("player")
+	var fired := [0]
+	var on_used := func(o: GSWeaponOutcome) -> void: fired[0] += 1 if o != null and o.used else 0
+	me.weapons.used.connect(on_used)
+	Input.action_press(&"arena_fire")
+	var gone := 0.0
+	var at_wait := -1.0
+	var most := 0.0
+	var frames := 0
+	while gone < 0.6 or frames < 10:
+		await get_tree().process_frame
+		if frames == 2:
+			Input.action_release(&"arena_fire")
+		frames += 1
+		gone += get_process_delta_time()
+		var moved: float = ((tip.call() as Vector2) - rest).length()
+		most = maxf(most, moved)
+		if at_wait < 0.0 and gone >= wait:
+			at_wait = moved
+	Input.action_release(&"arena_fire")
+	me.weapons.used.disconnect(on_used)
+	_check(fired[0] > 0 and at_wait >= KNIFE_SWING_FRAME, "knife swing: the blade's tip has moved %.2f of the frame by the capture's wait (%.3f s, at least %.2f; %.2f at most)" % [at_wait, wait, KNIFE_SWING_FRAME, most],
+		"rest %s, %d uses, %d frames over %.2f s" % [rest, fired[0], frames, gone])
+	await _seconds(0.4)
 
 
 ## A camera-local point on the 16:9 frame, 0 to 1 across and down ([param half]: the tangent of half the field of view).
