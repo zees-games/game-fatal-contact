@@ -184,21 +184,14 @@ func _sim_lane_flags() -> void:
 
 ## FcPlayer presentation switches, each on by default: `--lod 0`, `--occl 0`, `--anim-gate 0`, `--present-native 0`, `--figure-batch 0`, `--fire-budget US` (cl_fire_budget_us; 0 draws every remote shot the frame it arrives), `--figure-budget US` (cl_figure_budget_us; 0 steps every figure the frame it is queued).
 func _present_flags() -> void:
-	if int(args.get("lod", 1)) == 0:
-		preload("../game/fc_player.gd").present_lod_enabled = false
-	if int(args.get("occl", 1)) == 0:
-		preload("../game/fc_player.gd").occlusion_enabled = false
-	if int(args.get("anim-gate", 1)) == 0:
-		preload("../game/fc_player.gd").anim_gate_enabled = false
-	if int(args.get("present-native", 1)) == 0:
-		preload("../game/fc_player.gd").present_schedule_native = false
+	if int(args.get("lod", 1)) == 0: preload("../game/fc_player.gd").present_lod_enabled = false
+	if int(args.get("occl", 1)) == 0: preload("../game/fc_player.gd").occlusion_enabled = false
+	if int(args.get("anim-gate", 1)) == 0: preload("../game/fc_player.gd").anim_gate_enabled = false
+	if int(args.get("present-native", 1)) == 0: preload("../game/fc_player.gd").present_schedule_native = false
 	if int(args.get("figure-batch", 1)) == 0:
-		# cl_figure_batch 0: every body's figure steps on its own instead of in one animate_all a frame.
 		preload("../game/fc_player.gd").figure_batch = false
-	if args.has("fire-budget"):
-		preload("../game/fc_player.gd").fire_budget_usec = maxi(0, int(args["fire-budget"]))
-	if args.has("figure-budget"):
-		preload("../game/fc_player.gd").figure_budget_usec = maxi(0, int(args["figure-budget"]))
+	if args.has("fire-budget"): preload("../game/fc_player.gd").fire_budget_usec = maxi(0, int(args["fire-budget"]))
+	if args.has("figure-budget"): preload("../game/fc_player.gd").figure_budget_usec = maxi(0, int(args["figure-budget"]))
 
 
 func _setup_client(c: Node) -> void:
