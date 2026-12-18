@@ -98,6 +98,10 @@ static func reload_mag_in_hand(suite: Node, me: Node, id: StringName, mag: Dicti
 	var middle := node.global_transform * ((props as Object).get(&"_own_centre") as Vector3)
 	var d: float = screen_gap(c, palm, middle, k)
 	mag.n += 1
+	# FC judge B9 (smg, rifle FP reload): the hand reached the magazine with the fore-end's fingers, a fist closed on air.
+	var grip: Variant = arms.get(&"_grip")
+	if grip is Object and (grip as Object).get(&"support_kind") != GSViewHandPoses.MAGAZINE:
+		mag.open = int(mag.get("open", 0)) + 1
 	if d > float(mag.far):
 		mag.far = d
 		mag.phase = phase

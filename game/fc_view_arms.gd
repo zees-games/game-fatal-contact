@@ -52,7 +52,7 @@ static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": V
 ## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3 2026-12-18).
 const LAUNCHER_TUBE := &"launcher_tube"
 ## Degrees the launcher's support hand turns round the tube onto its eye-side flank ([method _roll_tube_hand]); 0 holds it palm up.
-static var tube_support_roll := 55.0
+static var tube_support_roll := 80.0
 ## Degrees every other two-handed kind's support hand turns round the barrel onto the flank that faces the eye ([method
 ## _roll_tube_hand]; 0 or a missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the
 ## handguard, the glove sat below the receiver at the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2,
@@ -269,11 +269,19 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
 	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
 	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
+	if not one:
+		_grip.support_kind = GSViewHandPoses.MAGAZINE if _holds_magazine(model) else &""
 	if _bolt_axes and not one:
 		_roll_tube_hand(anchor)
 	if _bolt_axes:
 		_turn_bolt_hand(model, anchor)
 		_close_bolt_hands(model)
+
+
+## Whether the reload has a magazine in the support hand now (fc-weapons' [method AwViewModelHands.support_holds_magazine]), so the
+## glove closes on it instead of keeping the fore-end's fingers (FC judge B9: the smg and rifle reload hand floated closed on air).
+func _holds_magazine(model: AwViewModel) -> bool:
+	return model != null and model.has_method(&"support_holds_magazine") and bool(model.call(&"support_holds_magazine"))  # perf-lint: allow dynamic_call fc-weapons API, one call a frame
 
 
 ## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye,

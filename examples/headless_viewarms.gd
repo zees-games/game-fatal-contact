@@ -286,6 +286,7 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	_check(turned.most <= Footage.RELOAD_TURN_DEG, "%s reload: the muzzle swings at most %.0f degrees sideways off its hip line (turned %.0f, in %s)" % [id, Footage.RELOAD_TURN_DEG, turned.most, turned.phase])
 	# footage-1217 seg1 #13: the burst rifle's magazine read as detached and low through its reload.
 	if mag.n > 0:
+		_check(int(mag.get("open", 0)) == 0, "%s reload: the support hand takes the magazine pose on every frame it carries one (%d of %d frames with the fore-end's fingers)" % [id, int(mag.get("open", 0)), mag.n])
 		_check(mag.far <= Footage.MAG_HAND_M, "%s reload: a magazine out of its well is in the support hand on every carried frame (%.3f m at worst, at most %.2f, in %s; %d frames)" % [id, mag.far, Footage.MAG_HAND_M, mag.phase, mag.n])
 	ViewarmsWrap.reload_checks(self, id, wrap)
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
