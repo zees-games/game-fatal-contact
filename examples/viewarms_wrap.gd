@@ -17,17 +17,56 @@ const WRAP_ALONG_WRIST := 0.35
 const WRAP_LEFT_WRIST_M := -0.01
 
 
+## Guns whose firing hand stays on its grip through the whole reload, checked frame by frame (the rifle's opened into
+## a claw under the receiver, FC judge rifle D1 2026-12-17).
+const RELOAD_WRAPS: Array[StringName] = [&"rifle"]
+
+
 ## A sidearm's firing hand wraps its handle: the palm on the handle's right side, the middle and ring tips closed round
 ## to its left, within WRAP_TIP_M of the handle's line, and the fingers along the barrel, not across it. Reach and pixel
 ## only hold the wrist on its target; the revolver's gloves met theirs lying flat under the cylinder (FC judge round 11, D1).
 static func check(suite: Node, id: StringName) -> void:
+	var w := measure(suite)
+	if not suite._check(not w.is_empty(), "%s hip: the real firing hand is drawn" % id):
+		return
+	suite._check(w.depth >= w.min_depth, "%s hip: the firing grip sits %.3f m out, at least the arms' nearest wrist %.2f, so the hand stays on it" % [id, w.depth, w.min_depth])
+	var wrist: bool = FcViewArms.hand_kinds.get(id, &"") == &"sniper"
+	suite._check(wrapped(w, wrist),
+		"%s hip: the firing fingers close round the %s (tips %.3f m off its line, at most %.3f; %.3f m to its left, at least %.2f)" % [id, "stock wrist" if wrist else "handle", w.off, WRAP_TIP_M, w.left, WRAP_LEFT_WRIST_M if wrist else 0.0],
+		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [w.along, WRAP_ALONG_WRIST if wrist else WRAP_ALONG, w.palm_in, WRAP_PALM])
+
+
+## One reload frame of the firing hand's wrap into [param wrap]; the first open frame's numbers and phase are kept.
+static func reload_frame(suite: Node, wrap: Dictionary) -> void:
+	var w := measure(suite)
+	if w.is_empty():
+		return
+	wrap.n += 1
+	if wrapped(w) and w.depth >= w.min_depth:
+		return
+	wrap.open += 1
+	if wrap.open == 1:
+		var vm: AwViewModel = suite._client.get("view_model")
+		var seq: Variant = vm.get(&"_seq") if vm != null else null
+		var phase: String = str(seq.phase_at(float(vm.get(&"_reload_fraction")))) if seq != null and vm.get(&"_reload_fraction") != null else "?"
+		wrap.line = "first open frame in %s: tips %.3f m off, %.3f m left, along %.2f, palm %.2f, grip depth %.3f (nearest wrist %.2f)" % [phase, w.off, w.left, w.along, w.palm_in, w.depth, w.min_depth]
+
+
+static func wrapped(w: Dictionary, wrist: bool = false) -> bool:
+	return float(w.off) <= WRAP_TIP_M and float(w.left) >= (WRAP_LEFT_WRIST_M if wrist else 0.0) \
+		and float(w.along) >= (WRAP_ALONG_WRIST if wrist else WRAP_ALONG) and float(w.palm_in) >= WRAP_PALM
+
+
+## The firing hand's wrap round its grip now: tips off the handle's line, to its left, fingers along the barrel, palm in,
+## and the grip's depth against the arms' nearest wrist; empty when no firing hand is drawn.
+static func measure(suite: Node) -> Dictionary:
 	var arms: Node3D = suite._client.get("view_arms")
 	var held: GSPlayerViewArms = arms.get(&"arms")
 	var grip: GSViewGrip = arms.get(&"_grip")
 	var vm: AwViewModel = suite._client.get("view_model")
 	var hands := held.hands()
-	if not suite._check(hands.size() == 2 and hands[0].visible, "%s hip: the real firing hand is drawn" % id):
-		return
+	if hands.size() != 2 or not hands[0].visible:
+		return {}
 	var hand: GSViewHand = hands[0]
 	var weapon: Node3D = vm.get(&"_weapon")
 	var b := weapon.global_transform.basis.orthonormalized()
@@ -42,19 +81,10 @@ static func check(suite: Node, id: StringName) -> void:
 		var d := hand.global_transform * hand.tip(finger) - at
 		off = maxf(off, (d - b.y * d.dot(b.y)).length())
 		left = minf(left, -d.dot(b.x))
-	var along := fingers.dot(barrel)
-	var palm_in := -palm.dot(b.x)
 	# The arms' nearest-wrist rule (hand_min_depth) moves a wrist out along the view when its grip is nearer the eye, and
 	# the hand then slides off the handle toward the muzzle: the grip itself must sit at least that deep.
 	var depth := -(held.global_transform.affine_inverse() * at).z
-	var min_depth: float = held.get(&"hand_min_depth")
-	suite._check(depth >= min_depth, "%s hip: the firing grip sits %.3f m out, at least the arms' nearest wrist %.2f, so the hand stays on it" % [id, depth, min_depth])
-	var wrist: bool = FcViewArms.hand_kinds.get(id, &"") == &"sniper"
-	var want_along := WRAP_ALONG_WRIST if wrist else WRAP_ALONG
-	var want_left := WRAP_LEFT_WRIST_M if wrist else 0.0
-	suite._check(off <= WRAP_TIP_M and left >= want_left and along >= want_along and palm_in >= WRAP_PALM,
-		"%s hip: the firing fingers close round the %s (tips %.3f m off its line, at most %.3f; %.3f m to its left, at least %.2f)" % [id, "stock wrist" if wrist else "handle", off, WRAP_TIP_M, left, want_left],
-		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, want_along, palm_in, WRAP_PALM])
+	return {"off": off, "left": left, "along": fingers.dot(barrel), "palm_in": -palm.dot(b.x), "depth": depth, "min_depth": float(held.get(&"hand_min_depth"))}
 
 
 ## The hip phase's checks of one gun.
@@ -76,11 +106,12 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 		suite._check_hands_on_screen(id)
 	# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge 2026-12-16).
 	# The machine pistol, battle, burst and marksman rifles and the minigun too: their firing hands sat beside or
-	# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10).
+	# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10); and round the launcher's pistol grip (a flat
+	# open glove under it, FC judge, launcher, 2026-12-17).
 	if id == &"knife":
 		Footage.check_knife_grip(suite)
 		await Footage.check_knife_swing(suite)
-	if id in suite.SIDEARMS or id in suite.WRAPPED_LONG:
+	if id in suite.SIDEARMS or id in suite.WRAPPED_LONG or id == &"launcher":
 		check(suite, id)
 		suite._check_mesh_contact(id)
 		suite._check_handle_loop(id)

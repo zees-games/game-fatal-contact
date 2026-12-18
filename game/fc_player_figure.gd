@@ -301,9 +301,37 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
 		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+		if c.id == &"shotgun":
+			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew the shotgun's long shell-by-shell reload and its
+			# deploy at the hip, one-handed and muzzle down (FC judge, real_match shotgun D4): both stay at the chest, near level.
+			c.reload_grip = Vector3(0.10, 1.14, -0.24)
+			c.reload_turn = Vector3(-8.0, 28.0, 12.0)
+			c.swap_grip = Vector3(0.10, 1.10, -0.22)
+			c.swap_turn = Vector3(-18.0, 28.0, 0.0)
 		out[c.id] = c
 	out[&"pistol"] = _sidearm_style()
+	out[&"launcher"] = _launcher_style()
 	return out
+
+
+## The rocket launcher, shouldered (gs-player-char 112 names it its own class; an older one reads it as the heavy hip carry and
+## never looks this up). The heavy carry held it at the hip and sprinted it at the thigh, turned 30 degrees down and across:
+## from behind one-handed with the bell to the floor, from in front a tube across the waist (FC judge, real_match launcher D1, D2).
+## The grip under the shoulder, the tube level along the look, the same stance moving, reloading and deploying.
+static func _launcher_style() -> Resource:
+	var c: Resource = load(CARRY_SCRIPT).for_class(&"launcher")
+	c.ready_grip = Vector3(0.13, 1.31, -0.14)
+	c.ready_turn = Vector3(0.0, 2.0, 0.0)
+	c.aim_grip = Vector3(0.13, 1.32, -0.14)
+	c.aim_turn = Vector3(0.0, 2.0, 0.0)
+	c.sprint_grip = Vector3(0.13, 1.30, -0.14)
+	c.sprint_turn = Vector3(6.0, 6.0, 0.0)
+	c.reload_grip = Vector3(0.13, 1.22, -0.16)
+	c.reload_turn = Vector3(2.0, 8.0, 0.0)
+	c.swap_grip = Vector3(0.13, 1.20, -0.14)
+	c.swap_turn = Vector3(0.0, 6.0, 0.0)
+	c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+	return c
 
 
 ## The pistol and revolver carry, raised. The shared one held the grip at the belt (ready 0.76 m, turned 35 degrees down) and
