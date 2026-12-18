@@ -27,6 +27,11 @@ const KNOWN := {
 	"launcher run": [0.075, "the launcher's fore-end node sits 0.15 m past the arm stretched its most, more in the run's swung chest (palm 0.059 m worst, 0.018 mean); the launcher carry is lane B5b's (fc-weapons-visual-refill-b)"],
 	"launcher fire": [0.075, "the launcher's fore-end node sits 0.15 m past the arm stretched its most, more in the recoil (palm 0.052 m worst, 0.035 mean); the launcher carry is lane B5b's (fc-weapons-visual-refill-b)"],
 }
+## A long gun's reload stays at the chest, near level: the most degrees its muzzle may point down, and the least height of its grip
+## over the figure's feet (metres on a 1.8 m figure). The shared reload drew the smg, rifle and lmg at the hip, muzzle down along
+## the thigh, the support hand off it (FC judge, B5a round 3: smg D3/D4, rifle D6, shotgun D4).
+const MAX_RELOAD_DROP_DEG := 30.0
+const MIN_RELOAD_GRIP_M := 0.8
 const SETTLE := 60
 const MEASURED := 90
 const SHOT_EVERY := 6
@@ -49,6 +54,8 @@ var _m_travel_lo: Vector3 = Vector3.INF
 var _m_travel_hi: Vector3 = -Vector3.INF
 var _m_cups: int = 0
 var _m_cup_worst: float = 0.0
+var _m_drop_worst: float = -90.0
+var _m_grip_low: float = INF
 
 
 func _init(p_suite: GSGameCheckSuite) -> void:
@@ -99,6 +106,8 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 	_m_travel_hi = -Vector3.INF
 	_m_cups = 0
 	_m_cup_worst = 0.0
+	_m_drop_worst = -90.0
+	_m_grip_low = INF
 	# A reload is watched for one whole cycle of the support hand (a launcher's is three seconds), not a fixed second.
 	var reload_frames := maxi(MEASURED, ceili(float(held._cycle_seconds()) * 60.0) + 10) if case[4] else MEASURED
 	for i in SETTLE + reload_frames:
@@ -149,6 +158,13 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 		var local := held._holder.global_transform.affine_inverse() * palm
 		_m_travel_lo = _m_travel_lo.min(local)
 		_m_travel_hi = _m_travel_hi.max(local)
+		if case[4] and float(fig.carry.reload) >= 0.99:
+			var gun_now := held.get(&"_weapon") as Node3D
+			if gun_now != null:
+				var to_fig := fig.global_transform.affine_inverse()
+				var fwd := (to_fig.basis * -gun_now.global_transform.basis.z).normalized()
+				_m_drop_worst = maxf(_m_drop_worst, rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0))))
+				_m_grip_low = minf(_m_grip_low, (to_fig * held._holder.global_position).y)
 
 
 ## Judges what [method _measure] gathered for [param id] doing [param case].
@@ -193,6 +209,10 @@ func _judge(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, id: StringName, cas
 	if not case[4] and _m_short <= REACH_SLACK_M:
 		suite._check(across >= MIN_ACROSS, "%s %s: the support hand across the fore-end, not along the barrel" % [id, case[0]],
 			"wrist-to-knuckle line %.2f across the bore (want %.2f)" % [across, MIN_ACROSS])
+	if case[4] and id != &"launcher" and _m_grip_low < INF:
+		print("  support seat %s reload: muzzle %.0f degrees down worst, grip %.3f m over the feet lowest" % [id, _m_drop_worst, _m_grip_low])
+		suite._check(_m_drop_worst <= MAX_RELOAD_DROP_DEG and _m_grip_low >= MIN_RELOAD_GRIP_M, "%s reload: the gun at the chest, near level, not at the hip muzzle down" % id,
+			"muzzle %.0f degrees down (most %.0f), grip %.3f m (least %.2f)" % [_m_drop_worst, MAX_RELOAD_DROP_DEG, _m_grip_low, MIN_RELOAD_GRIP_M])
 	if case[4]:
 		suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
 			"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
