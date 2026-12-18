@@ -3,6 +3,11 @@ extends SceneTree
 ## The real offline frame of the local first-person weapon in the game's camera and viewmodel_fov (not anim_review). Per
 ## --weapon a,b: screenshots/viewmodel_real_<id>.png and a `VMREAL <id> gun_px arms_px ratio stretch torn` line; exit 1 when
 ## a ratio or tear check fails. Run by tools/viewmodel_real.sh on a GPU box.
+## Then each scoped family (--scoped=a,b, default SCOPED; --scoped= for none) is aimed in until the scope is up and frozen:
+## screenshots/viewmodel_scoped_<id>.png and a `VMSCOPE <id> cover=...` line, FAIL when the gun and arms cover more than
+## MAX_SCOPED_COVER of the lower centre under the scope (the grown scope tube of 2026-12-11). A pixel count against the same
+## frame with the view model hidden, not a golden, so the renderer does not move it. --scope-body=1 forces cl_scope_body on
+## (the drawn tube) to see the check fail.
 
 const FcContent := preload("../game/fc_content.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -26,6 +31,13 @@ const SMALL_GUN_PX := 30000
 const MIN_GUN_PX := 3000
 ## Frames averaged per weapon: one frame's pixel counts swing 3-5x with the idle sway and the draw settling; the world is frozen inside a sample so the diffs are exact.
 const SAMPLES := 3
+## Scoped families aimed in by default: marksman, sniper and the scoped rifle.
+const SCOPED: PackedStringArray = ["marksman", "sniper", "charge_rifle"]
+## The lower-centre box under the scope (fractions of the frame) and the most of it the view model may cover while scoped.
+const SCOPED_BOX := Rect2(0.3, 0.58, 0.4, 0.42)
+const MAX_SCOPED_COVER := 0.03
+## Seconds the aim may take to bring the scope up.
+const SCOPE_UP_SEC := 6.0
 
 var client: Node = null
 var failed := false
@@ -78,6 +90,7 @@ func _top_bone(m: MeshInstance3D, sk: Skeleton3D, bones, weights, per: int, v: i
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute("screenshots")
 	var want: PackedStringArray = ["pistol", "marksman", "minigun"]
+	var scoped := SCOPED
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--weapon="):
 			want = a.substr(9).split(",")
@@ -90,6 +103,10 @@ func _run() -> void:
 			_wall_shots = true
 		elif a == "--flash":
 			_flash_shots = true
+		elif a.begins_with("--scoped="):
+			scoped = a.substr(9).split(",", false)
+		elif a.begins_with("--scope-body="):
+			preload("../game/fc_scope_body.gd").body = a.substr(13).to_int() != 0
 	for i in 600:
 		await _wait(0.1)
 		var p: Object = client.get("player")
@@ -117,7 +134,68 @@ func _run() -> void:
 			failed = true
 			continue
 		await _measure(w)
+	for w in scoped:
+		await _measure_scoped(me, w)
 	quit(1 if failed else 0)
+
+
+## Aims [param id] in until its scope is up, freezes, and counts what the view model draws in [constant SCOPED_BOX].
+func _measure_scoped(me: Object, id: String) -> void:
+	var res = me.arsenal.give(StringName(id))
+	if not res.ok:
+		print("VMSCOPE ", id, " MISSING (arsenal refused it)")
+		failed = true
+		return
+	me.hold(int(me.arsenal.catalogue.get_def(StringName(id)).slot))
+	await _wait(2.0)
+	var model: Node3D = client.get("view_model")
+	var def = me.arsenal.current_def()
+	if def == null or str(def.id) != id or model == null:
+		print("VMSCOPE ", id, " MISSING (holds ", def.id if def else "nothing", ")")
+		failed = true
+		return
+	if not model.call(&"has_scope"):
+		print("VMSCOPE ", id, " MISSING (no scope on this weapon)")
+		failed = true
+		return
+	Input.action_press(&"arena_aim")
+	var t := 0.0
+	while t < SCOPE_UP_SEC and not (model.call(&"is_scoped") and float(model.call(&"aim_fraction")) >= 0.999):
+		await _wait(0.1)
+		t += 0.1
+	await _wait(0.8)
+	var up: bool = model.call(&"is_scoped")
+	paused = true
+	var full := await _frame("screenshots/viewmodel_scoped_%s.png" % id)
+	var arms: Node3D = client.get("view_arms")
+	var arms_vis := arms.visible if arms != null else false
+	var gun_vis := model.visible
+	if arms != null:
+		arms.visible = false
+	model.visible = false
+	var empty := await _frame("")
+	if arms != null:
+		arms.visible = arms_vis
+	model.visible = gun_vis
+	paused = false
+	Input.action_release(&"arena_aim")
+	var w := full.get_width()
+	var h := full.get_height()
+	var box := Rect2i(int(SCOPED_BOX.position.x * w), int(SCOPED_BOX.position.y * h), int(SCOPED_BOX.size.x * w), int(SCOPED_BOX.size.y * h))
+	var n := 0
+	var all := 0
+	for y in range(box.position.y, box.end.y, 2):
+		for x in range(box.position.x, box.end.x, 2):
+			all += 1
+			var a := empty.get_pixel(x, y)
+			var b := full.get_pixel(x, y)
+			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06:
+				n += 1
+	var cover := float(n) / maxf(float(all), 1.0)
+	var bad := not up or cover > MAX_SCOPED_COVER
+	print("VMSCOPE %s cover=%.3f max=%.3f scoped=%s scope_body=%s lower-centre box %s %s" % [id, cover, MAX_SCOPED_COVER, up, model.get(&"scope_body"), str(box), "FAIL" if bad else "ok"])
+	failed = failed or bad
+	await _wait(1.0)
 
 
 func _frame(path: String) -> Image:

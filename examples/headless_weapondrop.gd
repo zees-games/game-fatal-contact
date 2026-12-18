@@ -20,7 +20,7 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 const TICK_RATE := 64
 ## Match state changes after the start; going live mid-suite clears the drops under the checks.
 var _round_changes := 0
-const EXPECTED_CHECKS := 66
+const EXPECTED_CHECKS := 67
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -266,6 +266,7 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 	await _check_pickup_while_looking_down(game, drops, player, snap, other)
 
 	_check_railgun_slot()
+	_check_world_finish()
 
 	_check_pickup_panel(game, drops, player, rules, snap)
 
@@ -508,3 +509,36 @@ func _check_railgun_slot() -> void:
 	for role in [&"melee", &"secondary", &"primary", &"heavy", &"thrown"]:
 		_check(role == &"primary" or FcRoles.resolve(role) != AwWeaponIds.CHARGE_RIFLE, "the %s role never resolves to the railgun" % role)
 
+
+
+## footage-1217 seg3 #42: dropped rifles lay as flat black shapes. Every weapon's dropped look, as the client draws it: each surface's
+## drawn material (override, else the mesh's) is not near-black and not mirror metal (no reflection to show in most rooms, so black).
+func _check_world_finish() -> void:
+	var bad: PackedStringArray = []
+	var surfaces := 0
+	for id: Variant in AwWeaponArtTable.table().keys():
+		var model := FcWeaponDropWiring.look(id)
+		if model == null:
+			continue
+		add_child(model)
+		for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if mesh.mesh == null or not mesh.is_visible_in_tree():
+				continue
+			for i in mesh.mesh.get_surface_count():
+				var mat: Material = mesh.material_override
+				if mat == null:
+					mat = mesh.get_surface_override_material(i)
+				if mat == null:
+					mat = mesh.mesh.surface_get_material(i)
+				if not (mat is BaseMaterial3D):
+					continue
+				surfaces += 1
+				var m := mat as BaseMaterial3D
+				var lum := m.albedo_color.get_luminance()
+				var metal := m.metallic
+				if lum < 0.06 or (metal > 0.6 and m.roughness < 0.4):
+					bad.append("%s/%s/%s lum=%.2f metal=%.2f rough=%.2f tex=%s" % [id, mesh.name, m.resource_name, lum, metal, m.roughness, m.albedo_texture != null])
+		model.queue_free()
+	if OS.get_environment("VERBOSE") == "1" or not bad.is_empty():
+		print("WORLD_FINISH ", surfaces, " ", bad)
+	_check(surfaces > 20 and bad.is_empty(), "every dropped weapon's drawn surfaces are lit, not near-black or mirror metal", "%d of %d: %s" % [bad.size(), surfaces, bad.slice(0, 6)])

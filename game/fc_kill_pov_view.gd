@@ -162,7 +162,7 @@ func _take_rig(weapon: StringName) -> AwViewModel:
 		# No known weapon: only an empty rig, never the last kill's gun.
 		if weapon == &"" and held != &"":
 			continue
-		if weapon != &"" and held == weapon:
+		if weapon != &"" and _holds_current(_rigs[i], weapon):
 			pick = i
 			break
 		if pick < 0 or (held == &"" and _rigs[pick].equipped() != &""):
@@ -496,7 +496,7 @@ func _swap_rig(id: StringName) -> bool:
 		return false
 	var pick := -1
 	for i in _rigs.size():
-		if _live(_rigs[i]) and _rigs[i].equipped() == id:
+		if _live(_rigs[i]) and _holds_current(_rigs[i], id):
 			pick = i
 			break
 	if pick < 0:
@@ -528,9 +528,20 @@ func _swap_rig(id: StringName) -> bool:
 
 func _holds(weapon: Variant) -> bool:
 	for rig in _rigs:
-		if _live(rig) and rig.equipped() == weapon:
+		if _live(rig) and _holds_current(rig, weapon):
 			return true
 	return false
+
+
+## True when [param rig] holds [param id] as the art table has it now. A rig equipped while a late addon group streamed
+## holds the table's base-rifle stand-in under the right id, and a parked rig never re-equips once the group mounts
+## (its processing is stopped): footage-1217 showed a bolt sniper for a whole Carbine kill, and for the first frame of a
+## Machine Pistol one. Such a rig is re-equipped, never taken as holding the gun.
+func _holds_current(rig: AwViewModel, id: StringName) -> bool:
+	if rig.equipped() != id:
+		return false
+	var row: Variant = AwWeaponArtTable.table().get(id)
+	return row == null or rig._source_art == row
 
 
 ## How many view models wait parked, and which weapons they hold (tests, the load timeline).
@@ -642,7 +653,7 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 
 func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 	var id := KillPov.weapon_of(aux[0])
-	if id != &"" and hands.equipped() != id:
+	if id != &"" and not _holds_current(hands, id):
 		var art: Variant = AwWeaponArtTable.table().get(id)
 		if art is AwWeaponVisual:
 			var began := Time.get_ticks_usec()
