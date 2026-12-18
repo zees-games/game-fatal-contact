@@ -70,23 +70,6 @@ func _render_cvar_flags() -> void:
 	say("world shadow %s cell %.0f, held central tick %s, figure central tick %s" % [rc.world_shadow, rc.world_shadow_cell,
 		rc.held_central_tick, rc.figure_central_tick])
 
-## `--overlay-old 1`: the view-overlay port levers (cl_view_overlay_strip_fx, _max_ports, _picture) at their pre-fc_weapons-70 behavior (0, 0, 0),
-## for the soak's before run. Two frames late, so the console's own defaults (FcViewCvars.add_vars) are already set and this wins.
-func _overlay_old_flag() -> void:
-	if int(args.get("overlay-old", 0)) == 0:
-		return
-	await get_tree().process_frame
-	await get_tree().process_frame
-	var script: Script = preload("../game/fc_newer_api.gd").script_of(&"AwViewOverlay")
-	if script == null:
-		say("overlay-old: no AwViewOverlay lever script (fc_weapons below 70)")
-		return
-	script.set(&"strip_post_fx", false)
-	script.set(&"max_full_ports", 0)
-	script.set(&"size_to_picture", false)
-	say("view overlay levers at the old behavior: strip_fx %s, max_ports %s, picture %s" % [script.get(&"strip_post_fx"),
-		script.get(&"max_full_ports"), script.get(&"size_to_picture")])
-
 ## `--ctl-native 0|1`: what the ctl_native cvar sets, before the players exist (by name: direct_getters is gs-player-controller 44).
 func _ctl_native_flag() -> void:
 	if not args.has("ctl-native"):
@@ -126,7 +109,7 @@ func _ready() -> void:
 		ap.lod_off_every = ap.WEB_LOD_OFF_EVERY
 		say("web defaults: lod_off_every %d" % ap.lod_off_every)
 	_ctl_native_flag()
-	_overlay_old_flag()
+	if int(args.get("overlay-old", 0)) != 0: preload("../game/fc_view_cvars.gd").old_port_levers_later(get_tree(), say)  # --overlay-old 1: the soak's before run
 	if args.has("killcam-hz"):
 		preload("../game/fc_killcam_bodies.gd").record_hz = float(args["killcam-hz"])
 	if args.has("killcam-crowd"):

@@ -52,6 +52,24 @@ static func has_port_levers() -> bool:
 	return GSAddonApi.build_level("fc_weapons") >= PORT_LEVEL
 
 
+## Sets the port levers to the pre-level-70 behavior (strip_fx off, no cap, window-size target); returns a line saying what happened.
+static func set_old_port_levers() -> String:
+	var script: Script = FcNewerApi.script_of(&"AwViewOverlay") if has_port_levers() else null
+	if script == null:
+		return "no AwViewOverlay lever script (fc_weapons below %d)" % PORT_LEVEL
+	script.set(&"strip_post_fx", false)
+	script.set(&"max_full_ports", 0)
+	script.set(&"size_to_picture", false)
+	return "strip_fx false, max_ports 0, picture false"
+
+
+## Two frames late (so it wins over the console defaults), sets the old port levers and reports through [param say].
+static func old_port_levers_later(tree: SceneTree, say: Callable) -> void:
+	await tree.process_frame
+	await tree.process_frame
+	say.call("view overlay levers at the old behavior: %s" % set_old_port_levers())
+
+
 ## One addon static (reached by name, so a shell with an older fc_weapons still parses) as a console var; [param is_bool] reads 0/1.
 static func _add_port_var(local: GSConsoleLocal, id: StringName, help: String, field: StringName, default: Variant, is_bool: bool) -> void:
 	var script: Script = FcNewerApi.script_of(&"AwViewOverlay") if has_port_levers() else null
