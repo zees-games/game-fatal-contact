@@ -301,11 +301,12 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
 		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
-		if c.id == &"shotgun":
-			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew the shotgun's long shell-by-shell reload and its
-			# deploy at the hip, one-handed and muzzle down (FC judge, real_match shotgun D4): both stay at the chest, near level.
+		if c.id != &"sniper":
+			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew every long gun's reload and deploy at the hip,
+			# one-handed and muzzle down along the thigh (FC judge, real_match shotgun D4, smg D3/D4, rifle D6): both stay at the
+			# chest, near level, the magazine well rolled toward the support hand (the shotgun, loaded through the port, rolls less).
 			c.reload_grip = Vector3(0.10, 1.14, -0.24)
-			c.reload_turn = Vector3(-8.0, 28.0, 12.0)
+			c.reload_turn = Vector3(-8.0, 28.0, 12.0 if c.id == &"shotgun" else 24.0)
 			c.swap_grip = Vector3(0.10, 1.10, -0.22)
 			c.swap_turn = Vector3(-18.0, 28.0, 0.0)
 		out[c.id] = c
