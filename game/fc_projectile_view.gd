@@ -34,6 +34,9 @@ var projectiles: FcProjectiles = null
 ## from the shooter's eye, so it is drawn leaving the muzzle and easing onto its true path over [constant MUZZLE_EASE].
 var muzzle_of: Callable = Callable()
 const MUZZLE_EASE := 0.18
+const TRAIL_AMOUNT := 48
+const TRAIL_LIFETIME := 1.1
+const TRAIL_PUFF := 0.35
 ## A round left the muzzle at [param at], flying along [param direction] (a rocket; the client draws the backblast from it).
 signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 ## Entry -> its launch offset (muzzle minus true origin) and the seconds it has been drawn.
@@ -173,6 +176,8 @@ func _make(f: FcProjectiles.Flying) -> Node3D:
 		root.set_meta(&"missile", missile)
 		root.set_meta(&"missile_id", f.spawn.id)
 		root.add_child(_fuse_light(root) if f.spawn.fuse_ticks > 0 else _exhaust_light())
+		if f.spawn.fuse_ticks <= 0:
+			root.add_child(_smoke_trail())
 		return root
 
 	var art: Variant = AwWeaponArtTable.table().get(f.spawn.id)
@@ -222,6 +227,42 @@ func _exhaust_light() -> OmniLight3D:
 	light.position = Vector3(0.0, 0.0, 0.45)
 	light.shadow_enabled = false
 	return light
+
+
+## A rocket's smoke trail: grey puffs left in the world behind the motor, so a missile at forty metres is a
+## line of smoke and not a hair-thin dart (launcher D4 in the real-match audit).
+func _smoke_trail() -> CPUParticles3D:
+	var trail := CPUParticles3D.new()
+	trail.name = "Trail"
+	trail.amount = TRAIL_AMOUNT
+	trail.lifetime = TRAIL_LIFETIME
+	trail.local_coords = false
+	trail.position = Vector3(0.0, 0.0, 0.4)
+	trail.direction = Vector3(0.0, 0.0, 1.0)
+	trail.spread = 12.0
+	trail.initial_velocity_min = 0.2
+	trail.initial_velocity_max = 0.6
+	trail.gravity = Vector3(0.0, 0.25, 0.0)
+	trail.scale_amount_min = 0.7
+	trail.scale_amount_max = 1.0
+	var grow := Curve.new()
+	grow.add_point(Vector2(0.0, 0.4))
+	grow.add_point(Vector2(1.0, 1.0))
+	trail.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.85, 0.85, 0.85, 0.7))
+	fade.set_color(1, Color(0.6, 0.6, 0.6, 0.0))
+	trail.color_ramp = fade
+	var quad := QuadMesh.new()
+	quad.size = Vector2(TRAIL_PUFF, TRAIL_PUFF)
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	material.vertex_color_use_as_albedo = true
+	quad.material = material
+	trail.mesh = quad
+	return trail
 
 
 ## A lit fuse: a small red light on a grenade.

@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 5
-const EXPECTED_CHECKS := 48
+const EXPECTED_CHECKS := 51
 
 var _checks := 0
 var _failed := 0
@@ -375,9 +375,13 @@ func _test_view_and_menu(game: FcGame) -> void:
 
 	for id: StringName in [&"launcher", &"quad_launcher"]:
 		var node: Node = drawn[id]
-		_check(node.get_node_or_null(^"Exhaust") != null and node.get_child_count() == 2, "the %s flies its own missile, with a motor glow" % id, str(node.get_children()))
+		_check(node.get_node_or_null(^"Exhaust") != null and node.get_child_count() == 3, "the %s flies its own missile, with a motor glow" % id, str(node.get_children()))
+		var trail := node.get_node_or_null(^"Trail") as CPUParticles3D
+		_check(trail != null and not trail.local_coords and trail.lifetime >= 0.8 and trail.amount >= 24 and trail.position.z > 0.0,
+			"the %s leaves a smoke trail behind it in world space (never a hair-thin dart)" % id, str(trail))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Fuse") != null, "the grenade launcher's round is its own, fused")
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
+	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
 	view.queue_free()
 	_test_muzzle_start(game)
 
