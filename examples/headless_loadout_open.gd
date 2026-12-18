@@ -164,7 +164,7 @@ func _phase_reopens() -> void:
 		_check(_previews.ports_made() == _ports_before, "open %d makes no preview viewport" % (n + 2))
 		_check(_viewports(get_tree().root) == _views_before, "open %d makes no viewport" % (n + 2))
 		if settled_nodes >= 0:
-			_check(nodes == settled_nodes, "open %d leaves the node count where it was" % (n + 2), "%d -> %d %s" % [settled_nodes, nodes, moved])
+			_check(nodes <= settled_nodes, "open %d does not grow the node count (the idle pool trim may shrink it)" % (n + 2), "%d -> %d %s" % [settled_nodes, nodes, moved])
 		settled_nodes = nodes
 		_check(added[0] == 0, "open %d puts no node into the tree" % (n + 2), "%d entered %s" % [added[0], who.slice(0, 4)])
 		print("  open %d: %d nodes entered the tree, tree holds %d" % [n + 2, added[0], nodes])
