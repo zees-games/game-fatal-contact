@@ -133,11 +133,12 @@ static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
 ## 1 since gs-player-char fits the sleeves to the real hands (GSPlayerViewArms.sleeve_fit).
 static var support_forearm_girth := 1.0
 ## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept) on top of the sleeve fit: at 1 the
-## forearm entering from the view's bottom corner was a wide tube under the gun (FC FFA judge, 2026-12-02).
-static var arm_girth := 0.85
+## forearm entering from the view's bottom corner was a wide tube under the gun (FC FFA judge, 2026-12-02). At 0.85 the
+## knife's sleeve was still 2-3x the glove's wrist where it left the screen (FC knife judge 2026-12-18 run 7, 8 of 8).
+static var arm_girth := 0.74
 ## The forearm's girth at the wrist against the elbow's (GSPlayerViewArms.forearm_taper): a straight tube read as a pipe
-## ending in a glove; tapered, the sleeve closes onto the cuff.
-static var forearm_taper := 0.8
+## ending in a glove; tapered, the sleeve closes onto the cuff (0.72: at 0.8 the wrist end still stepped out of the glove).
+static var forearm_taper := 0.72
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
