@@ -58,10 +58,37 @@ const PLAN_SLACK := 0.03
 const WRAP_TIP_M := 0.035
 const WRAP_ALONG := 0.5
 const WRAP_PALM := 0.5
+## A stock-wrist firing hand (FcViewArms kind `sniper`: the marksman and the sniper) points its fingers down and forward
+## round the wrist's underside by design (GSViewHandPoses `_sniper_wrist`, fingers (0, -0.9, 0.45)), so it is held to a
+## lower along-the-barrel cosine and its tips may close under the wrist's line instead of to its left.
+const WRAP_ALONG_WRIST := 0.35
+const WRAP_LEFT_WRIST_M := -0.01
 ## The firing hand on the drawn gun ([method _check_mesh_contact]): the most a closed fingertip or the palm may sit off the
 ## weapon's own mesh (metres). The wrap check measures against the grip socket, which the rows place; this one against the
 ## triangles the eye sees (weapon-prod-gate-1 C). The revolver's gloves wrapped a socket left of its handle (judge rev4).
 const CONTACT_M := 0.02
+## The knife's fist closes on its handle: palm and the middle and ring tips within this of the knife's mesh, seen from the eye
+## at the arms' drawn depth (footage-1217 seg1 #9, seg3 #16: the knife floated with no hand round it).
+const KNIFE_GRIP_M := 0.035
+## The knife's fist shows on the frame: at least this share of its own height above the frame's bottom edge. In the
+## footage-1217 real match it began at 0.96 of the height and ran off it, a glove sliver with the knife floating above.
+const KNIFE_FIST_SHOWN := 0.75
+## The least the drawn weapon travels over a sprint (camera-local), so a stride shows on every weapon.
+const SPRINT_SWING_M := 0.01
+## The shipped knife's handle (fc-weapons tools/build_thrown_melee.py): its pommel end, its axis, and the guard
+## 0.126 m up it; the index finger closes no further than KNIFE_GUARD_GAP_M below the guard.
+const KNIFE_POMMEL := Vector3(0.0, -0.083, 0.052)
+const KNIFE_AXIS := Vector3(0.0, 0.8678, -0.4970)
+const KNIFE_GUARD_T := 0.126
+const KNIFE_GUARD_GAP_M := 0.03
+## Guns whose hip hands stay left of the HUD's right column and above the bottom edge (ViewarmsScreen.on_screen).
+## footage-1217 real match: the minigun's trigger hand sat under the weapon slots and the ammo panel.
+const HIP_CLEAR_OF_HUD: Array[StringName] = [&"minigun", &"knife", &"machine_pistol", &"marksman"]
+## How far past the column a gun's hip hand may still reach. The minigun holds its rear housing off the eye, so its muzzle
+## cannot rise and its grip cannot move further left without canting the bore past the selftest's heavy slope (38 degrees)
+## or drawing it shorter than its 0.23 floor: its trigger hand went from x 0.87-0.96 to 0.83-0.91 (hip_fit_clear 0.12 -> 0.07),
+## its centre left of the column. The rest is the straightening on Nightly fc-weapons-visual-refill-b.
+const HIP_HUD_SLACK := {&"minigun": 0.05}
 ## The support hand on a two-handed gun ([method _check_support_contact]): the most its palm's centre may sit off the mesh.
 const SUPPORT_CONTACT_M := 0.03
 ## A cupped support hand: its palm may sit this far off when its middle and index tips are within SUPPORT_TIP_M of the mesh.
@@ -72,7 +99,13 @@ const SUPPORT_TIP_M := 0.005
 const SCREEN_RELOADS: Array[StringName] = [&"launcher", &"quad_launcher"]
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
+## A rotary gun's muzzle point is the spin axis at the front of its barrel ring, the centre the tracers leave from, with no
+## mesh on it: it may sit off the mesh by up to the ring's inner radius (world metres; the minigun's is 0.030).
+const ROTARY: Array[StringName] = [&"minigun"]
+const MUZZLE_ROTARY_M := 0.04
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
+## Long guns and the machine pistol whose firing hand is held to the sidearms' wrap, mesh contact and handle loop.
+const WRAPPED_LONG: Array[StringName] = [&"rifle", &"smg", &"lmg", &"machine_pistol", &"battle_rifle", &"burst_rifle", &"marksman", &"minigun"]
 ## The handle trace, in the gun model's own metres (the drawn gun is scaled, unevenly, to its depth): slices this thick, at
 ## most this many below the grip point, each slice's vertices within this far (across the gun) of the slice above's centre.
 const HANDLE_STEP := 0.008
@@ -182,23 +215,40 @@ func _weapon(me: Node, id: StringName) -> void:
 	var hip_x := 0.0
 	var first_size := {}
 	for phase: String in PHASES:
-		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0, "skel": 1.0, "seen": "-"}
+		var worst := {"reach": 0.0, "pixel": 0.0, "near": INF, "sets": 1, "n": 0, "wall": 0.0, "sprint": 0.0, "hand": "-", "behind": 0, "need": 0.0, "arm": 0.0, "armlen": 0.0, "ext": 0.0, "scale": 1.0, "skel": 1.0, "seen": "-", "bob_lo": null, "bob_hi": null}
 		match phase:
 			"hip":
 				await _sample(worst, 0.4)
 				hip_x = _holder_x()
 				first_size = ViewarmsSize.drawn(_client)
 				_check_arms_layer(me, id)
+				var hip_seen := ViewarmsScreen.hands(_client)
+				print("  note  %s hip: hands on the 16:9 frame%s" % [id, hip_seen.line])
+				if StringName(id) in HIP_CLEAR_OF_HUD:
+					# Only hands drawn on the frame: the knife parks its empty hand far off it (x -4, y 10).
+					var drawn_most := Vector2(-INF, -INF)
+					for box: Rect2 in (hip_seen.boxes as Dictionary).values():
+						if box.intersects(Rect2(0.0, 0.0, 1.0, 1.0)):
+							drawn_most = drawn_most.max(box.end)
+					var slack := float(HIP_HUD_SLACK.get(StringName(id), 0.0))
+					_check(drawn_most.x <= ViewarmsScreen.HUD_COLUMN_X + slack and drawn_most.y <= ViewarmsScreen.SCREEN_BOTTOM_Y,
+						"%s hip: the drawn hands are clear of the HUD column (+%.2f) and the bottom edge" % [id, slack], hip_seen.line)
 				if id in SIDEARMS:
 					_check_support_height(id)
 					_check_hands_on_screen(id)
 				# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge 2026-12-16).
-				if id in SIDEARMS or id in [&"rifle", &"smg", &"lmg"]:
+				# The machine pistol, battle, burst and marksman rifles and the minigun too: their firing hands sat beside or
+				# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10).
+				if id == &"knife":
+					_check_knife_grip()
+				if id in SIDEARMS or id in WRAPPED_LONG:
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
 					_check_handle_loop(id)
 				if String(AwWeaponArt.row_of(id).get("tier", "")) in ["primary", "heavy"]:
 					_check_support_contact(id)
+				if float(AwWeaponArt.row_of(id).get("bolt_lift", 0.0)) != 0.0:
+					await _check_bolt_hand(me, id)
 				if id in LAUNCHERS:
 					_check_gun_on_screen(id)
 				if id in SCREEN_RELOADS:
@@ -232,6 +282,9 @@ func _weapon(me: Node, id: StringName) -> void:
 				Input.action_press(&"gs_fps_sprint")
 				await _sample(worst, 3.0)
 				_check(worst.sprint >= 0.99, "%s sprint: the gun goes to its sprint carry with no weapon key down" % id, "sprint blend %.2f over %d samples" % [worst.sprint, worst.n])
+				# The 1217 judge saw the knife frozen in one place over 7 s of sprinting: the stride moves what is held.
+				var swing := 0.0 if worst.bob_lo == null else ((worst.bob_hi as Vector3) - (worst.bob_lo as Vector3)).length()
+				_check(swing >= SPRINT_SWING_M, "%s sprint: the held weapon swings with the stride (%.3f m, at least %.3f)" % [id, swing, SPRINT_SWING_M])
 				Input.action_release(&"gs_fps_forward")
 				Input.action_release(&"gs_fps_sprint")
 				sampler.look_at_angles(yaw + 180.0, 0.0)
@@ -271,15 +324,156 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 		return false
 	var grew := {"drift": 0.0, "key": "", "mesh": "-", "n": 0}
 	var seen := {"n": 0, "out": 0, "off": -INF, "line": "-"}
+	var turned := {"rest": INF, "most": 0.0, "phase": "-"}
+	var mag := {"n": 0, "far": 0.0, "phase": "-"}
 	while me.arsenal.is_reloading():
 		await _sample(worst, 0.0)
 		_size_drift(first_size, grew, me, id)
+		_reload_turn(me, id, turned)
+		_reload_mag_in_hand(me, id, mag)
 		if id in SCREEN_RELOADS and _holding():
 			ViewarmsScreen.worst(_client, seen)
 	if id in SCREEN_RELOADS:
 		_check(seen.n > 0 and seen.out == 0, "%s reload: both hands stay on screen on every frame (%d of %d frames off it, worst %+.2f past the edge)" % [id, seen.out, seen.n, seen.off], "%s; off by phase %s" % [seen.line, seen.get("phases", {})])
+	# footage-1217 seg1 #11, seg2 #17: the quad launcher's rear-tube reload swung it about the grip until the screen showed
+	# the back of its tubes, a gun turned sideways; seg3 #39: the battle rifle tilted 45 degrees.
+	_check(turned.most <= RELOAD_TURN_DEG, "%s reload: the muzzle swings at most %.0f degrees sideways off its hip line (turned %.0f, in %s)" % [id, RELOAD_TURN_DEG, turned.most, turned.phase])
+	# footage-1217 seg1 #13: the burst rifle's magazine read as detached and low through its reload.
+	if mag.n > 0:
+		_check(mag.far <= MAG_HAND_M, "%s reload: a magazine out of its well is in the support hand on every carried frame (%.3f m at worst, at most %.2f, in %s; %d frames)" % [id, mag.far, MAG_HAND_M, mag.phase, mag.n])
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 	return true
+
+
+## How far a reload may swing the muzzle off its hip line, seen from the eye (yaw and pitch together).
+const RELOAD_TURN_DEG := 30.0
+
+
+## Keeps in [param turned] the largest sideways angle (about the eye's up) between the gun's forward this frame and its first
+## reload frame's, and the reload phase it happened in.
+## How far the gun's own magazine (its middle) may sit from the drawn support palm while the hand carries it (metres).
+const MAG_HAND_M := 0.08
+## The reload phases in which the hand carries the gun's own magazine; `pouch` only when it was not dropped.
+const MAG_CARRIED: Array[String] = ["mag_out", "rise", "mag_in"]
+
+
+## Keeps in [param mag] the farthest the gun's own magazine, out of its well, sat from the drawn support palm.
+func _reload_mag_in_hand(me: Node, id: StringName, mag: Dictionary) -> void:
+	if not _holding() or me.arsenal.current() == null or me.arsenal.current().def.id != id:
+		return
+	var model: AwViewModel = me.weapons.view_model()
+	var props: Variant = model.get(&"_props") if model != null else null
+	var seq: Variant = model.get(&"_seq") if model != null else null
+	if not (props is Object) or not (seq is Object):
+		return
+	var own: Variant = (props as Object).get(&"_own")
+	if not (own is Node3D) or not is_instance_valid(own) or not (own as Node3D).is_visible_in_tree():
+		return
+	var phase := str((seq as Object).call(&"phase_at", float(model.get(&"_reload_fraction"))))
+	if not (phase in MAG_CARRIED or (phase == "pouch" and not bool((seq as Object).get(&"dropped")))):
+		return
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	if held == null or held.hands().size() < 2:
+		return
+	var cam: Camera3D = _client.get("player").camera
+	var c := cam.global_transform
+	var palm := held.hands()[1].global_transform * Vector3(0.0, 0.05, 0.0)
+	var k: float = arms.get(&"_depth")
+	palm = c * ((c.affine_inverse() * palm) * k)
+	var node := own as Node3D
+	var middle := node.global_transform * ((props as Object).get(&"_own_centre") as Vector3)
+	var d := _screen_gap(c, palm, middle, k)
+	mag.n += 1
+	if d > float(mag.far):
+		mag.far = d
+		mag.phase = phase
+
+
+func _reload_turn(me: Node, id: StringName, turned: Dictionary) -> void:
+	if not _holding() or me.arsenal.current() == null or me.arsenal.current().def.id != id:
+		return
+	var model: AwViewModel = me.weapons.view_model()
+	var gun: Node3D = model.get(&"_weapon") if model != null else null
+	if gun == null:
+		return
+	var art: Variant = model.get(&"_art")
+	var forward: Vector3 = (art as Object).get(&"model_forward") if art is Object else Vector3.FORWARD
+	var cam: Camera3D = _client.get("player").camera
+	var along := (cam.global_basis.inverse() * (gun.global_basis * forward)).normalized()
+	if turned.rest is float:
+		turned.rest = along
+		return
+	# Sideways only: a magazine gun lifts its muzzle on purpose, a gun swung across the view shows its back.
+	var flat := Vector3(along.x, 0.0, along.z)
+	var rest_flat := Vector3((turned.rest as Vector3).x, 0.0, (turned.rest as Vector3).z)
+	if flat.length() < 0.2 or rest_flat.length() < 0.2:
+		return
+	var deg := rad_to_deg(flat.angle_to(rest_flat))
+	if deg > float(turned.most):
+		turned.most = deg
+		var seq: Variant = model.get(&"_seq")
+		turned.phase = str((seq as Object).call(&"phase_at", float(model.get(&"_reload_fraction")))) if seq is Object else "-"
+
+
+## How far apart on screen a drawn hand point [param seen] (already pushed out to the gun's depth) and a point on the gun
+## [param at] are, in life-size metres at the gun point: the angle between their eye rays times its distance. Depth is left out
+## on purpose: GSPlayerViewArms keeps a wrist [member FcViewArms.hand_min_depth] off the eye, so a hand on a knob or magazine
+## nearer than that is drawn further along the same ray, the same pixels a little larger.
+static func _screen_gap(c: Transform3D, seen: Vector3, at: Vector3, k: float) -> float:
+	var p := c.affine_inverse() * seen
+	var t := c.affine_inverse() * at
+	return p.normalized().angle_to(t.normalized()) * t.length() / k
+
+
+## How near the drawn firing palm stays to a turn-bolt's knob while the hand is on it, and how far the gun may swing off its
+## hip line through the cycle. footage-1217 seg1 #10, #12, seg3 #29: on the marksman the right hand stayed a fist beside the
+## grip, the bolt floated off the rifle and the rifle swung near-vertical between shots.
+const BOLT_HAND_M := 0.08
+const BOLT_SWING_DEG := 30.0
+
+## Fires one shot from the hip and follows the cycle frame by frame: the firing hand (seen where the eye sees it, as
+## [method _check_mesh_contact] does) must reach the handle's knob while [method AwViewModel.bolt_grip_amount] says it is
+## on it, and the muzzle must stay within [constant BOLT_SWING_DEG] of where it pointed before the shot.
+func _check_bolt_hand(me: Node, id: StringName) -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var vm: AwViewModel = _client.get("view_model")
+	var art: AwWeaponVisual = vm.get(&"_art")
+	var holder: Node3D = vm.get(&"_holder")
+	var cam: Camera3D = _client.get("player").camera
+	var k: float = arms.get(&"_depth")
+	var along := func() -> Vector3:
+		var gun: Node3D = vm.get(&"_weapon")
+		return (cam.global_basis.inverse() * (gun.global_basis * art.model_forward)).normalized()
+	var rest: Vector3 = along.call()
+	me.arsenal.current().magazine = maxi(me.arsenal.current().magazine, 3)
+	Input.action_press(&"arena_fire")
+	await get_tree().process_frame
+	Input.action_release(&"arena_fire")
+	var on := 0
+	var far := 0.0
+	var worst := ""
+	var swing := 0.0
+	var end := Time.get_ticks_msec() + int((art.cycle_time + 0.6) * 1000.0)
+	while Time.get_ticks_msec() < end:
+		await get_tree().process_frame
+		swing = maxf(swing, rad_to_deg((along.call() as Vector3).angle_to(rest)))
+		if vm.bolt_grip_amount() < 0.9 or held.hands().is_empty():
+			continue
+		var c := cam.global_transform
+		var palm := held.hands()[0].global_transform * Vector3(0.0, 0.05, 0.0)
+		palm = c * ((c.affine_inverse() * palm) * k)
+		var shift: Vector3 = vm.get(&"_cycle_shift")
+		var knob := holder.get_parent_node_3d().global_transform * (holder.transform * art.cycle_at + shift)
+		var gap := _screen_gap(c, palm, knob, k)
+		if gap > far:
+			far = gap
+			worst = "palm %s knob %s in the eye's space" % [c.affine_inverse() * palm, c.affine_inverse() * knob]
+		on += 1
+	_check(on > 0 and far <= BOLT_HAND_M, "%s bolt: the firing hand is on the handle's knob while it works it (%.3f m at worst, at most %.2f; %d frames on it)" % [id, far, BOLT_HAND_M, on], "depth x%.2f, %s" % [k, worst])
+	_check(swing <= BOLT_SWING_DEG, "%s bolt: the gun swings at most %.0f degrees off its hip line through the cycle (%.0f)" % [id, BOLT_SWING_DEG, swing])
+	await _seconds(0.3)
 
 
 ## Near a wall AwViewOverlay draws only the view model's layer over the world: arms on any other layer stay behind
@@ -355,9 +549,12 @@ func _check_firing_wrap(id: StringName) -> void:
 	var depth := -(held.global_transform.affine_inverse() * at).z
 	var min_depth: float = held.get(&"hand_min_depth")
 	_check(depth >= min_depth, "%s hip: the firing grip sits %.3f m out, at least the arms' nearest wrist %.2f, so the hand stays on it" % [id, depth, min_depth])
-	_check(off <= WRAP_TIP_M and left >= 0.0 and along >= WRAP_ALONG and palm_in >= WRAP_PALM,
-		"%s hip: the firing fingers close round the handle (tips %.3f m off its line, at most %.3f; %.3f m to its left)" % [id, off, WRAP_TIP_M, left],
-		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, WRAP_ALONG, palm_in, WRAP_PALM])
+	var wrist: bool = FcViewArms.hand_kinds.get(id, &"") == &"sniper"
+	var want_along := WRAP_ALONG_WRIST if wrist else WRAP_ALONG
+	var want_left := WRAP_LEFT_WRIST_M if wrist else 0.0
+	_check(off <= WRAP_TIP_M and left >= want_left and along >= want_along and palm_in >= WRAP_PALM,
+		"%s hip: the firing fingers close round the %s (tips %.3f m off its line, at most %.3f; %.3f m to its left, at least %.2f)" % [id, "stock wrist" if wrist else "handle", off, WRAP_TIP_M, left, want_left],
+		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, want_along, palm_in, WRAP_PALM])
 
 
 ## A sidearm's firing hand touches the drawn gun: the middle and ring tips and the palm's centre each within CONTACT_M of
@@ -397,8 +594,40 @@ func _check_mesh_contact(id: StringName) -> void:
 		front = maxf(front, (v - cam.origin).dot(ahead))
 	var off_mesh := _closest_on(tris, muzzle).distance_to(muzzle)
 	var short := front - (muzzle - cam.origin).dot(ahead)
-	_check(off_mesh <= MUZZLE_M and short <= MUZZLE_M, "%s hip: the muzzle point is on the drawn barrel's front (%.3f m off the mesh, %.3f m behind its front, at most %.2f)" % [id, off_mesh, short, MUZZLE_M])
+	var off_most := MUZZLE_ROTARY_M if id in ROTARY else MUZZLE_M
+	_check(off_mesh <= off_most and short <= MUZZLE_M, "%s hip: the muzzle point is on the drawn barrel's front (%.3f m off the mesh, at most %.2f; %.3f m behind its front, at most %.2f)" % [id, off_mesh, off_most, short, MUZZLE_M])
 	_check(worst <= CONTACT_M, "%s hip: the firing hand touches the gun's mesh (worst %.3f m, at most %.2f)" % [id, worst, CONTACT_M], line)
+
+
+## The knife is in the fist, not beside it: palm and the middle and ring tips within KNIFE_GRIP_M of the knife's own mesh.
+func _check_knife_grip() -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var weapon: Node3D = (_client.get("view_model") as AwViewModel).get(&"_weapon")
+	var tris := _weapon_tris(weapon) if weapon != null else PackedVector3Array()
+	if not _check(not tris.is_empty(), "knife hip: the knife is drawn with a mesh"):
+		return
+	var hand: GSViewHand = held.hands()[0]
+	var k: float = arms.get(&"_depth")
+	var cam := (_client.get("player").camera as Camera3D).global_transform
+	var worst := 0.0
+	var line := "depth x%.2f" % k
+	for key: StringName in [&"palm", &"middle", &"ring"]:
+		var local := Vector3(0.0, 0.05, 0.0) if key == &"palm" else hand.tip(key)
+		var p := cam * ((cam.affine_inverse() * (hand.global_transform * local)) * k)
+		var d := _closest_on(tris, p).distance_to(p) / k
+		line += " %s %.3f" % [key, d]
+		worst = maxf(worst, d)
+	_check(worst <= KNIFE_GRIP_M, "knife hip: the fist closes on the knife's handle (worst %.3f m off its mesh, at most %.3f)" % [worst, KNIFE_GRIP_M], line)
+	# Up against the guard, not at the pommel: the 1217 judge saw the ribbed grip bare between the guard and the
+	# fingers. The index finger's place along the handle, from the guard, in the model's own metres.
+	var index_w := cam * ((cam.affine_inverse() * (hand.global_transform * hand.tip(&"index"))) * k)
+	var t := (weapon.global_transform.affine_inverse() * index_w - KNIFE_POMMEL).dot(KNIFE_AXIS)
+	_check(KNIFE_GUARD_T - t <= KNIFE_GUARD_GAP_M, "knife hip: the index finger rides up against the guard (%.3f m below it along the handle, at most %.3f)" % [KNIFE_GUARD_T - t, KNIFE_GUARD_GAP_M], "index t %.3f of guard %.3f" % [t, KNIFE_GUARD_T])
+	var seen := ViewarmsScreen.hands(_client)
+	var fist: Rect2 = seen.boxes.get(hand.name, Rect2(Vector2(INF, INF), Vector2.ONE))
+	var shown := clampf((1.0 - fist.position.y) / maxf(fist.size.y, 0.001), 0.0, 1.0)
+	_check(shown >= KNIFE_FIST_SHOWN, "knife hip: the fist shows on the frame (%.2f of its height above the bottom edge, at least %.2f)" % [shown, KNIFE_FIST_SHOWN], seen.line)
 
 
 ## The visible faces of the drawn weapon, world space.
@@ -473,6 +702,11 @@ func _check_handle_loop(id: StringName) -> void:
 	var joints: Array = hand.get(&"_joints")
 	var line := "handle down (%.2f,%.2f,%.2f) rake %.1f deg" % [axis[1].dot(grip.forward_world().cross(grip.up_world())), axis[1].dot(grip.up_world()),
 		axis[1].dot(grip.forward_world()), rad_to_deg(atan2(-axis[1].dot(grip.forward_world()), -axis[1].dot(grip.up_world())))]
+	# Where the palm's centre sits off the handle's axis, in the grip's frame (metres, the arms' drawn depth): the way to move
+	# a socket that misses (minigun, footage-1217 seg3 #10).
+	var palm := cam * ((to_cam * (hand.global_transform * Vector3(0.0, 0.05, 0.0))) * k) - axis[0]
+	palm -= axis[1] * palm.dot(axis[1])
+	line += " palm off axis right %+.3f fwd %+.3f" % [palm.dot(grip.forward_world().cross(grip.up_world())), palm.dot(grip.forward_world())]
 	var inside := 0
 	for f: int in [2, 3]:
 		var chain: Array = joints[f]
@@ -712,11 +946,15 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 		worst.n += 1
 		worst.wall = maxf(worst.wall, float(vm.get(&"_wall").get(&"amount")))
 		worst.sprint = maxf(worst.sprint, float(vm.get(&"_sprint")))
+		var animated: Node3D = vm.get(&"_animated")
+		if float(vm.get(&"_sprint")) > 0.5:
+			var at := animated.transform.origin
+			worst.bob_lo = at if worst.bob_lo == null else (worst.bob_lo as Vector3).min(at)
+			worst.bob_hi = at if worst.bob_hi == null else (worst.bob_hi as Vector3).max(at)
 		var grip: GSViewGrip = arms.get(&"_grip")
 		var held: GSPlayerViewArms = arms.get(&"arms")
 		var skeleton := (held.arms() as GSHumanoidFigure).skeleton()
 		var camera: Camera3D = _client.get("player").camera
-		var animated: Node3D = vm.get(&"_animated")
 		var pairs := [["Middle1.R", grip.grip_world(), grip.grip, held.palm_offset]]
 		if grip.is_two_hand():
 			var p: Vector3 = held.palm_offset

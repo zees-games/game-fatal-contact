@@ -542,7 +542,8 @@ func _present_sprite_view() -> void:
 	var def: Variant = player.arsenal.current_def() if player.arsenal != null else null
 	_sprite_view.show_weapon(def.id if def != null else &"")
 	_sprite_view.set_alive(player.is_alive())
-	view_model.visible = _sprite_view.texture == null
+	# Only ever hides: who is alive and whose camera is on screen is FcPlayer's call (fc_player_render_state.gd).
+	view_model.visible = view_model.visible and _sprite_view.texture == null
 
 ## Whether right mouse aims (the player's setting, on by default) rather than bashes.
 func right_mouse_aims() -> bool:

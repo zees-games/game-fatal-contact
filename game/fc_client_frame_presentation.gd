@@ -181,7 +181,9 @@ func _drive_spectator_camera() -> void:
 			# The world panel over a dropped weapon already says "Take ammo"; the HUD line would repeat it.
 			var panel: Node3D = get_meta(&"pickup_view") if has_meta(&"pickup_view") else null
 			hud.use_hint = "" if (panel != null and panel.visible) or _in_replay_view() else _pickup_hint()
-		if not player.camera.current:
+		# Never off a replay: the kill view starts on the kill event, before the health that says dead, and taking the camera
+		# back each frame showed the player's own gun over the killer's screen (footage-1217 seg3 #20).
+		if not player.camera.current and not _in_replay_view():
 			player.camera.current = true
 		return
 

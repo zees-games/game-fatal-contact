@@ -7,8 +7,9 @@ const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
+const ViewarmsScreen := preload("viewarms_screen.gd")
 
-const EXPECTED_CHECKS := 91
+const EXPECTED_CHECKS := 93
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -129,6 +130,15 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	await _wait(1.05)
 	_check(KillPov.is_replay_camera(kv.camera), "the kill view's camera is flagged as a replay")
 	_check(_tags_visible(bots, me) == 0, "no health bar shows over anybody during the kill view")
+	# footage-1217 seg3 #20: the dead player's own gun drew over the killer's screen (its camera taken back each frame).
+	var own_shown := 0
+	for _i in 10:
+		await get_tree().process_frame
+		var vm: Node3D = _client.get("view_model")
+		var own_cam: Camera3D = _client.get("player").camera if _client.get("player") != null else null
+		if (vm != null and vm.is_visible_in_tree()) or (own_cam != null and own_cam.current) or not kv.camera.current:
+			own_shown += 1
+	_check(own_shown == 0, "the dead player's own gun and camera stay off for every frame of the kill view", "%d of 10 frames" % own_shown)
 	_check(ballot.modulate.a == 0.0, "a shell ballot is not drawn over the kill view (owner's match: the vote sat on the killer's view)", str(ballot.modulate.a))
 	ballot.visible = false
 	ballot.visible = true
@@ -141,6 +151,9 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	var screen: Node = _client.get_node_or_null("KillViewScreen")
 	_check(screen != null and screen.hands == null, "the killer's viewmodel is gone when the replay ends")
 	_check(not KillPov.is_replay_camera(kv.camera), "and the camera is no longer flagged")
+	# process_frame fires before that frame's _process: the kill view may end after the presentation ran in its frame, so
+	# the restore lands one frame later. Two signals put one whole frame of _process between the end and the check.
+	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(ballot.modulate.a == 1.0 and ballot.visible, "the ballot is drawn again once the replay ends", str(ballot.modulate.a))
 	ballot.queue_free()
@@ -468,6 +481,8 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	await _check_rig_pool(view, cam, aux)
 	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
+	# Looking away from the wall: 2 m off it a long gun was still pulled back by it, off the frame (a wall pose, not the hold).
+	await _check_replay_hands(view, cam, aux, wall_eye - wall_dir * 2.0, -wall_dir)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
 	await _check_behind_clear(view, cam, aux, wall_eye, wall_dir, mask)
 	cam.queue_free()
@@ -761,3 +776,44 @@ func _shown_guns(root: Node) -> int:
 		if node is AwViewModel and (node as AwViewModel).is_visible_in_tree() and (node as AwViewModel).equipped() != &"":
 			n += 1
 	return n
+
+
+## A death's replay draws the killer's gun held: the shared arms shown, both hands' knuckles inside the replay lens's
+## 16:9 frame, for the heavy and the sidearms too. footage-1217 seg2 t233: the dead player's free camera showed a
+## firing gun with no arm or hand on it.
+func _check_replay_hands(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, eye: Vector3, dir: Vector3) -> void:
+	var bad: Array[String] = []
+	var tried := 0
+	for id: StringName in [&"minigun", &"bullpup", &"pistol", &"machine_pistol", &"battle_rifle", &"marksman"]:
+		if not AwWeaponArtTable.table().has(String(id)):
+			continue
+		var held := aux.duplicate()
+		held[0] = float(String(id).hash() & 0xFFFFFF)
+		for i in 30:
+			# The host or client sets the replay lens afresh each frame (the recorded fov); present() scales it.
+			cam.fov = 75.0
+			cam.look_at_from_position(eye, eye + dir)
+			view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+			await get_tree().physics_frame
+		if view.hands == null or view.hands.equipped() != id:
+			bad.append("%s: not held (%s)" % [id, view.hands.equipped() if view.hands != null else &"-"])
+		elif view.arms == null:
+			view.present({})
+			print("SKIP replay hands: this build draws the view model's own sleeves")
+			return
+		else:
+			tried += 1
+			var seen := ViewarmsScreen.hands_of(view.arms, cam)
+			var shown := view.arms.is_visible_in_tree()
+			for hand: GSViewHand in view.arms.hands():
+				shown = shown and hand.is_visible_in_tree()
+			# Each hand's middle inside the frame: the replay draws the live hip hold, whose HUD-column margin is the live
+			# game's own check (headless_viewarms), not this one's.
+			var framed := (seen.boxes as Dictionary).size() >= 2
+			for box: Rect2 in (seen.boxes as Dictionary).values():
+				var mid := box.get_center()
+				framed = framed and mid.x >= 0.0 and mid.x <= 1.0 and mid.y >= 0.0 and mid.y <= ViewarmsScreen.SCREEN_BOTTOM_Y
+			if not shown or not framed:
+				bad.append("%s: shown %s wall %.2f speed %.1f%s" % [id, shown, view.hands.wall_amount(), held[KillPov.SPEED], seen.line])
+		view.present({})
+	_check(tried >= 4 and bad.is_empty(), "a replayed kill draws the killer's arms holding the gun, both hands inside the frame", "%d tried %s" % [tried, bad])
