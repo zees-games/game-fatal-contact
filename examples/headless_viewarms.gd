@@ -259,8 +259,11 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	var seen := {"n": 0, "out": 0, "off": -INF, "line": "-"}
 	var turned := {"rest": INF, "most": 0.0, "phase": "-"}
 	var mag := {"n": 0, "far": 0.0, "phase": "-"}
+	var wrap := {"n": 0, "open": 0, "line": "-"}
 	while me.arsenal.is_reloading():
 		await _sample(worst, 0.0)
+		if id in ViewarmsWrap.RELOAD_WRAPS and _holding():
+			ViewarmsWrap.reload_frame(self, wrap)
 		_size_drift(first_size, grew, me, id)
 		Footage.reload_turn(self, me, id, turned)
 		Footage.reload_mag_in_hand(self, me, id, mag)
@@ -274,6 +277,8 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	# footage-1217 seg1 #13: the burst rifle's magazine read as detached and low through its reload.
 	if mag.n > 0:
 		_check(mag.far <= Footage.MAG_HAND_M, "%s reload: a magazine out of its well is in the support hand on every carried frame (%.3f m at worst, at most %.2f, in %s; %d frames)" % [id, mag.far, Footage.MAG_HAND_M, mag.phase, mag.n])
+	if id in ViewarmsWrap.RELOAD_WRAPS:
+		_check(wrap.n > 0 and wrap.open == 0, "%s reload: the firing fingers stay closed round the handle on every frame (%d of %d frames open)" % [id, wrap.open, wrap.n], wrap.line)
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 	return true
 
@@ -348,11 +353,12 @@ func _check_mesh_contact(id: StringName) -> void:
 		if key != &"socket" and key != &"index":
 			worst = maxf(worst, d.length())
 	# The tracer and the flash leave from muzzle_transform: it must be on the drawn barrel's front, not beside or under it
-	# (revolver round 4 D2: the first-person tracer started at the screen's bottom edge, below and left of the gun).
+	# (revolver round 4 D2: the first-person tracer started at the screen's bottom edge, below and left of the gun). The
+	# launcher's loaded rocket (LoadedRound) stands 0.2 m out of the tube's mouth, where the flash belongs: the front is the gun's.
 	var muzzle := vm.muzzle_transform().origin
 	var ahead := -cam.basis.z.normalized()
 	var front := -INF
-	for v in tris:
+	for v in _weapon_tris(weapon, true):
 		front = maxf(front, (v - cam.origin).dot(ahead))
 	var off_mesh := _closest_on(tris, muzzle).distance_to(muzzle)
 	var short := front - (muzzle - cam.origin).dot(ahead)
@@ -362,11 +368,14 @@ func _check_mesh_contact(id: StringName) -> void:
 
 
 ## The visible faces of the drawn weapon, world space.
-static func _weapon_tris(weapon: Node3D) -> PackedVector3Array:
+static func _weapon_tris(weapon: Node3D, gun_only := false) -> PackedVector3Array:
 	var tris := PackedVector3Array()
+	var round_node := weapon.get_node_or_null(^"LoadedRound")
 	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		if gun_only and round_node != null and (m == round_node or round_node.is_ancestor_of(m)):
 			continue
 		var xf := m.global_transform
 		for v in m.mesh.get_faces():
