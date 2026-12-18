@@ -26,6 +26,7 @@ const LAUNCHER_WAIT := 0.04
 const BOLT_CLIPS: Array[String] = ["marksman", "sniper"]
 const ClipRules := preload("fc_clip_rules.gd")
 const Bindings := preload("../game/fc_bindings.gd")
+const PlayerBody := preload("../game/fc_player_body.gd")
 const RailDriven := preload("../examples/headless_figure_rail_driven.gd")
 ## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
 const ACTION_EVERY := 5
@@ -236,6 +237,7 @@ func _arm(weapon: String) -> Node:
 	var slot := int(me.arsenal.catalogue.get_def(StringName(weapon)).slot)
 	# A re-arm mid-clip (the held weapon changed) must not give again: give() tops the reserve up by a full pool and
 	# swaps in a new slot object, so the judge saw the launcher's reserve go 12 -> 24 and its loaded count stay 0 (wplc D6).
+	_outside_skips_the_eye(me)
 	if _carries(me, StringName(weapon)):
 		me.hold(slot)
 		await _seconds(0.5)
@@ -255,6 +257,21 @@ func _arm(weapon: String) -> Node:
 	me.hold(slot)
 	await _seconds(2.0)
 	return me
+
+
+## The behind and opponent cameras stand in for another player's eye, which never has this player's view model, first
+## person cases (layer 20) or own-shadow copy (layer 19): drawn there, the first-person cases hung a body-width above the
+## shoulder at twice life size (LMG judge 2026-12-16, D2).
+func _outside_skips_the_eye(me: Node) -> void:
+	var mask := 0xFFFFF & ~(1 << (PlayerBody.OWN_SHADOW_LAYER - 1))
+	var weapons: Object = me.get(&"weapons")
+	var model: Object = weapons.call(&"view_model") if weapons != null and weapons.has_method(&"view_model") else null
+	var layer: int = int(model.get(&"view_layer")) if model != null and model.get(&"view_layer") != null else 20
+	if layer > 0:
+		mask &= ~(1 << (layer - 1))
+	for cam: Camera3D in [behind_camera, opponent_camera]:
+		if cam != null:
+			cam.cull_mask = mask
 
 
 ## Whether [param me]'s arsenal already carries [param weapon] (in hand or shelved in its slot).
