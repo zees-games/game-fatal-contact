@@ -19,6 +19,11 @@ const MIN_RELOAD_TRAVEL_M := 0.12
 ## The least bend of the support hand's middle finger (degrees from rest) while it holds the gun: closed round it, 78-100
 ## measured; an open palm is near 0.
 const MIN_SUPPORT_CURL_DEG := 60.0
+## The least share of the support hand's wrist-to-knuckle line that lies across the bore (0 along it, 1 square across):
+## 0.82 to 0.94 measured with the hand turned, 0.36 to 0.45 along the barrel.
+const MIN_ACROSS := 0.6
+## Past its reach by more than this (metres) the support arm is stretched straight and the hand is not turned across.
+const REACH_SLACK_M := 0.01
 ## Cases printed, not failed, up to their own cap (metres), each with why: owned by another lane, with the gap measured then.
 ## Over the cap they fail like any case, so a known gap cannot grow unseen.
 const KNOWN := {
@@ -71,6 +76,8 @@ func run(target: FcPlayer) -> void:
 			var on_node := 0
 			var travel_lo := Vector3.INF
 			var travel_hi := -Vector3.INF
+			var cups := 0
+			var cup_worst := 0.0
 			# A reload is watched for one whole cycle of the support hand (a launcher's is three seconds), not a fixed second.
 			var reload_frames := maxi(MEASURED, ceili(float(held._cycle_seconds()) * 60.0) + 10) if case[4] else MEASURED
 			for i in SETTLE + reload_frames:
@@ -85,7 +92,13 @@ func run(target: FcPlayer) -> void:
 				target._step_figure(float(case[1]), 1.0 / 60.0)
 				FcPlayer.close_figure_batch()
 				await suite.get_tree().process_frame
-				if i < SETTLE or not held._two_art:
+				if i < SETTLE:
+					continue
+				if not held._two_art:
+					# A sidearm's support hand cups under the gun hand at the carry's own point (gs-player-char CUP_REACH).
+					if fig.has_method(&"_cup") and fig._cup():
+						cups += 1
+						cup_worst = maxf(cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * fig._support_target()))
 					continue
 				two += 1
 				var palm := FigureForeEnd.support_palm(sk)
@@ -119,8 +132,25 @@ func run(target: FcPlayer) -> void:
 			# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
 			# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
 			var curl := _bend(sk, "Middle2.L")
+			# The hand across the bore, not along it: the kit has no hand bone, so the fingers ran along the forearm, along the
+			# barrel, and curled up out of sight behind the gun; from outside only the flat back of the hand showed (FC judge,
+			# B5a round 2, shotgun "open palm under the fore-end"). The wrist-to-knuckle line, in the gun's frame, must lie
+			# mostly across the barrel (its X) where the arm reaches; past the reach the hand is not turned (launcher).
+			var gun := held.get(&"_weapon") as Node3D
+			var across := 1.0
+			if gun != null:
+				var w0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
+				var k0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle2.L"))).origin
+				var line := gun.global_transform.basis.orthonormalized().inverse() * (k0 - w0)
+				across = absf(line.x) / maxf(line.length(), 1e-6)
+			if two == 0 and cups > 0 and not case[4]:
+				print("  support seat %s %s: cup grip, palm %.3f m off the carry's cup point worst, %d frames, middle finger bent %.0f degrees" % [id, case[0], cup_worst, cups, curl])
+				suite._check(cup_worst < MAX_GAP_M, "%s %s: the support palm cupped under the gun hand" % [id, case[0]],
+					"worst %.3f m (limit %.3f)" % [cup_worst, MAX_GAP_M])
+				suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun hand, not an open palm" % [id, case[0]],
+					"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
 			if two == 0:
-				print("  support seat %s %s: one-handed (no support point)" % [id, case[0]])
+				print("  support seat %s %s: one-handed (no support point), cup frames %d" % [id, case[0], cups])
 				continue
 			var travel := (travel_hi - travel_lo).length()
 			print("  support seat %s %s: palm %.3f m off the support point worst (mean %.3f), palm travel on the gun %.3f m; off the figure's own target %.3f, off the fore_end marker %.3f, support weight %.2f, wrist off target %.3f, wrap %.2f, handed %d, on node %d of %d, target past the arm by %.3f (skeleton units)"
@@ -135,6 +165,9 @@ func run(target: FcPlayer) -> void:
 			if not case[4]:
 				suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun, not an open palm" % [id, case[0]],
 					"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
+			if not case[4] and short <= REACH_SLACK_M:
+				suite._check(across >= MIN_ACROSS, "%s %s: the support hand across the fore-end, not along the barrel" % [id, case[0]],
+					"wrist-to-knuckle line %.2f across the bore (want %.2f)" % [across, MIN_ACROSS])
 			if case[4]:
 				suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
 					"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
