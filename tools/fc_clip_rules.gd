@@ -33,3 +33,10 @@ static func skip_reason(clip: String, id: StringName, def: GSWeaponDef) -> Strin
 			if id != &"knife":
 				return "only the knife is thrown with a wind-up"
 	return ""
+
+
+## Whether a clip of [param def] is filmed on its fire press as a gun that shoots once per press (semi): its shot lands
+## on the press tick, so the frame is saved a beat after it. A melee weapon is semi too, but its swing needs the longer
+## melee wait: filmed 0.04 s after the press the knife never showed a slash in 30 frames (FC knife judge 2026-12-18 D4).
+static func one_per_press(def: GSWeaponDef) -> bool:
+	return def != null and def.fire_mode == GSWeaponDef.Fire.SEMI and not def.tags.has(&"melee")

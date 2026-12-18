@@ -12,6 +12,7 @@ const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
 const ViewarmsMatch := preload("viewarms_match.gd")
 const ViewarmsSize := preload("viewarms_size.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
+const ClipRules := preload("../tools/fc_clip_rules.gd")
 
 const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
@@ -75,12 +76,28 @@ const KNIFE_GRIP_M := 0.035
 const KNIFE_FIST_SHOWN := 0.75
 ## The least the drawn weapon travels over a sprint (camera-local), so a stride shows on every weapon.
 const SPRINT_SWING_M := 0.01
+## The least angle between the knife's handle (toward its pommel) and the forearm, in space and on the frame. The 1217
+## footage measured 8 degrees on the frame (the handle in line with the sleeve). The frame's limit is lower: a blade
+## leaning toward the screen centre (the 1218 judge: "held straight up like a candle") points the pommel down
+## and to the right, the sleeve's way on the frame, while it still crosses the palm in space.
+const KNIFE_OFF_ARM_DEG := 45.0
+const KNIFE_OFF_ARM_FRAME_DEG := 25.0
+## The least the knife's blade leans from upright toward the screen centre, on the frame.
+const KNIFE_LEAN_DEG := 8.0
 ## The shipped knife's handle (fc-weapons tools/build_thrown_melee.py): its pommel end, its axis, and the guard
 ## 0.126 m up it; the index finger closes no further than KNIFE_GUARD_GAP_M below the guard.
 const KNIFE_POMMEL := Vector3(0.0, -0.083, 0.052)
 const KNIFE_AXIS := Vector3(0.0, 0.8678, -0.4970)
 const KNIFE_GUARD_T := 0.126
+## Where the ribbed grip starts above the pommel cap (the cap's height).
+const KNIFE_GRIP_FROM_T := 0.014
 const KNIFE_GUARD_GAP_M := 0.03
+## The most ribbed grip left bare below the little finger: the fist spans about 0.045 of the 0.112 grip, so the
+## index at the guard leaves about 0.04 below; footage-1217 showed most of the grip and the pommel below the glove.
+const KNIFE_POMMEL_BARE_M := 0.045
+## The ability prompts (C and Space) on a 1280x720 frame of the 1217 knife real match, 16:9 view units: the blade
+## ran up behind them. Grown by 0.01 for the sway a still frame does not draw.
+const ABILITY_PROMPTS := Rect2(1003.0 / 1280.0 - 0.01, 318.0 / 720.0 - 0.01, 127.0 / 1280.0 + 0.02, 67.0 / 720.0 + 0.02)
 ## Guns whose hip hands stay left of the HUD's right column and above the bottom edge (ViewarmsScreen.on_screen).
 ## footage-1217 real match: the minigun's trigger hand sat under the weapon slots and the ammo panel.
 const HIP_CLEAR_OF_HUD: Array[StringName] = [&"minigun", &"knife", &"machine_pistol", &"marksman"]
@@ -607,6 +624,12 @@ func _check_knife_grip() -> void:
 	var tris := _weapon_tris(weapon) if weapon != null else PackedVector3Array()
 	if not _check(not tris.is_empty(), "knife hip: the knife is drawn with a mesh"):
 		return
+	# The real-match capture films a semi gun's press 0.04 s on, a swing after the melee wait: on the gun's wait the knife
+	# never showed a slash in 30 frames (1218 judge D4).
+	var catalogue: Object = _client.get("player").arsenal.catalogue
+	var knife_early := ClipRules.one_per_press(catalogue.get_def(&"knife"))
+	var pistol_early := ClipRules.one_per_press(catalogue.get_def(&"pistol"))
+	_check(not knife_early and pistol_early, "knife hip: the capture films the knife's swing on the melee wait, a pistol's press on the gun's (knife early %s, pistol early %s)" % [knife_early, pistol_early])
 	var hand: GSViewHand = held.hands()[0]
 	var k: float = arms.get(&"_depth")
 	var cam := (_client.get("player").camera as Camera3D).global_transform
@@ -624,10 +647,57 @@ func _check_knife_grip() -> void:
 	var index_w := cam * ((cam.affine_inverse() * (hand.global_transform * hand.tip(&"index"))) * k)
 	var t := (weapon.global_transform.affine_inverse() * index_w - KNIFE_POMMEL).dot(KNIFE_AXIS)
 	_check(KNIFE_GUARD_T - t <= KNIFE_GUARD_GAP_M, "knife hip: the index finger rides up against the guard (%.3f m below it along the handle, at most %.3f)" % [KNIFE_GUARD_T - t, KNIFE_GUARD_GAP_M], "index t %.3f of guard %.3f" % [t, KNIFE_GUARD_T])
+	# Nor the pommel half bare below the little finger (1217 real match: the ribbed handle ran on past the fist "through the wrist").
+	var pinky_w := cam * ((cam.affine_inverse() * (hand.global_transform * hand.tip(&"pinky"))) * k)
+	var tp := (weapon.global_transform.affine_inverse() * pinky_w - KNIFE_POMMEL).dot(KNIFE_AXIS)
+	_check(tp - KNIFE_GRIP_FROM_T <= KNIFE_POMMEL_BARE_M, "knife hip: the little finger closes near the handle's end (%.3f m of bare handle below it, at most %.3f)" % [tp - KNIFE_GRIP_FROM_T, KNIFE_POMMEL_BARE_M], "pinky t %.3f, index t %.3f, handle %.3f-%.3f" % [tp, t, KNIFE_GRIP_FROM_T, KNIFE_GUARD_T])
+	# Across the palm, out of the little-finger side: the 1217 real match drew the pommel running on down the forearm
+	# (the handle in line with the sleeve, "through the wrist"). The hand's -Y is the forearm (GSViewHand's frame).
+	var to_pommel := -(weapon.global_transform.basis * KNIFE_AXIS).normalized()
+	var forearm := -hand.global_transform.basis.y.normalized()
+	# The drawn forearm where the skeleton has one: wrist to elbow, as bent, not the hand's own frame.
+	var skels := held.find_children("*", "Skeleton3D", true, false)
+	if not skels.is_empty():
+		var skel := skels[0] as Skeleton3D
+		var lower := skel.find_bone("LowerArm.R")
+		if lower >= 0:
+			var elbow_w := skel.global_transform * skel.get_bone_global_pose(lower).origin
+			forearm = (elbow_w - hand.global_position).normalized()
+	var off_arm := rad_to_deg(to_pommel.angle_to(forearm))
+	var cam3d := _client.get("player").camera as Camera3D
+	var grip_px := cam3d.unproject_position(index_w)
+	var pommel_px := cam3d.unproject_position(cam * ((cam.affine_inverse() * (weapon.global_transform * KNIFE_POMMEL)) * k))
+	var wrist_px := cam3d.unproject_position(cam * ((cam.affine_inverse() * hand.global_position) * k))
+	var elbow_px := cam3d.unproject_position(cam * ((cam.affine_inverse() * (hand.global_position + forearm * 0.25)) * k))
+	var on_screen := rad_to_deg((pommel_px - grip_px).angle_to(elbow_px - wrist_px))
+	_check(off_arm >= KNIFE_OFF_ARM_DEG and absf(on_screen) >= KNIFE_OFF_ARM_FRAME_DEG, "knife hip: the handle crosses the palm, not down the forearm (%.0f deg off it, %.0f on the frame, at least %.0f and %.0f)" % [off_arm, absf(on_screen), KNIFE_OFF_ARM_DEG, KNIFE_OFF_ARM_FRAME_DEG],
+		"pommel %s forearm %s on the frame; handle %s, forearm %s in the camera" % [(pommel_px - grip_px).normalized(), (elbow_px - wrist_px).normalized(), cam.basis.inverse() * -to_pommel, cam.basis.inverse() * forearm])
+	var cam_inv := cam.affine_inverse()
+	var half := tan(deg_to_rad(cam3d.fov) * 0.5)
+	var under := 0
+	var top := Vector2(INF, INF)
+	for v in tris:
+		var c := cam_inv * v
+		if c.z > -0.001:
+			continue
+		var s := _frame_of(c, half)
+		if s.y < top.y:
+			top = s
+		if ABILITY_PROMPTS.has_point(s):
+			under += 1
+	_check(under == 0, "knife hip: the blade stays clear of the ability prompts (%d of %d corners under them)" % [under, tris.size()], "tip at %s on the frame, prompts %s" % [top, ABILITY_PROMPTS])
+	# Leaning toward the screen centre, not upright: the blade's tip left of the index finger on the frame.
+	var lean := rad_to_deg(Vector2(0.0, -1.0).angle_to(top - _frame_of(cam_inv * index_w, half)))
+	_check(lean <= -KNIFE_LEAN_DEG, "knife hip: the blade leans toward the screen centre (%.0f deg from upright, at least %.0f to the left)" % [lean, KNIFE_LEAN_DEG], "tip %s" % top)
 	var seen := ViewarmsScreen.hands(_client)
 	var fist: Rect2 = seen.boxes.get(hand.name, Rect2(Vector2(INF, INF), Vector2.ONE))
 	var shown := clampf((1.0 - fist.position.y) / maxf(fist.size.y, 0.001), 0.0, 1.0)
 	_check(shown >= KNIFE_FIST_SHOWN, "knife hip: the fist shows on the frame (%.2f of its height above the bottom edge, at least %.2f)" % [shown, KNIFE_FIST_SHOWN], seen.line)
+
+
+## A camera-local point on the 16:9 frame, 0 to 1 across and down ([param half]: the tangent of half the field of view).
+static func _frame_of(c: Vector3, half: float) -> Vector2:
+	return Vector2(0.5 + 0.5 * (c.x / -c.z) / (half * ViewarmsScreen.SCREEN_ASPECT), 0.5 - 0.5 * (c.y / -c.z) / half)
 
 
 ## The visible faces of the drawn weapon, world space.
