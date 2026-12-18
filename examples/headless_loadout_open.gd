@@ -145,6 +145,7 @@ func _phase_slots() -> void:
 ## Second and later opens: the same nodes, nothing new.
 func _phase_reopens() -> void:
 	var settled_nodes := -1
+	var last_tally := _tally(get_tree().root, 5)
 	for n in OPENS:
 		var added := [0]
 		var who: Array[String] = []
@@ -157,10 +158,13 @@ func _phase_reopens() -> void:
 		await _frames(3)
 		get_tree().node_added.disconnect(count)
 		var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)) - _body_nodes(get_tree().root)
+		var by_path := _tally(get_tree().root, 5)
+		var moved := _tally_diff(last_tally, by_path)
+		last_tally = by_path
 		_check(_previews.ports_made() == _ports_before, "open %d makes no preview viewport" % (n + 2))
 		_check(_viewports(get_tree().root) == _views_before, "open %d makes no viewport" % (n + 2))
 		if settled_nodes >= 0:
-			_check(nodes == settled_nodes, "open %d leaves the node count where it was" % (n + 2), "%d -> %d" % [settled_nodes, nodes])
+			_check(nodes == settled_nodes, "open %d leaves the node count where it was" % (n + 2), "%d -> %d %s" % [settled_nodes, nodes, moved])
 		settled_nodes = nodes
 		_check(added[0] == 0, "open %d puts no node into the tree" % (n + 2), "%d entered %s" % [added[0], who.slice(0, 4)])
 		print("  open %d: %d nodes entered the tree, tree holds %d" % [n + 2, added[0], nodes])
@@ -175,11 +179,12 @@ func _is_world_body(node: Node) -> bool:
 	return path.contains("/Game/Player") or path.contains("/LoadTimeline/")
 
 
-## Nodes under the players' bodies in the game world, which grow on their own as a held gun is used, and the load timeline's.
+## Nodes under the players' bodies in the game world, which grow on their own as a held gun is used, the load timeline's, and the
+## shot-fx pool's: it trims its idle shared meshes on a timer (AwSharedMeshPool.trim_secs), a shrink the menu did not cause.
 func _body_nodes(node: Node) -> int:
 	var total := 0
 	for child in node.get_children():
-		if (child.name.begins_with("Player") and child.get_parent().name == "Game") or child.name == "LoadTimeline":
+		if (child.name.begins_with("Player") and child.get_parent().name == "Game") or child.name == "LoadTimeline" or child.name == "FxPool":
 			total += _subtree_size(child)
 		else:
 			total += _body_nodes(child)
@@ -191,3 +196,25 @@ func _subtree_size(node: Node) -> int:
 	for child in node.get_children():
 		total += _subtree_size(child)
 	return total
+
+
+## Tree nodes counted under each path cut to [param depth] segments, for naming where a count moved.
+func _tally(node: Node, depth: int, out: Dictionary = {}, key: String = "") -> Dictionary:
+	if key.count("/") < depth:
+		key += "/" + str(node.name)
+	out[key] = int(out.get(key, 0)) + 1
+	for child in node.get_children():
+		_tally(child, depth, out, key)
+	return out
+
+
+func _tally_diff(before: Dictionary, after: Dictionary) -> String:
+	var parts: Array[String] = []
+	for key: String in after:
+		var d := int(after[key]) - int(before.get(key, 0))
+		if d != 0:
+			parts.append("%s %+d" % [key, d])
+	for key: String in before:
+		if not after.has(key):
+			parts.append("%s %+d" % [key, -int(before[key])])
+	return str(parts.slice(0, 6))
