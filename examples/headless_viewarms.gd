@@ -619,6 +619,14 @@ func _check_centred(id: StringName, hip_x: float) -> void:
 	_check(vm.aim_fraction() >= 0.99 and (x < hip_x - 0.02 or x < 0.03), "%s aim: sights up and gun centred" % id, "fraction %.2f, gun %.3f m off centre, %.3f at the hip" % [vm.aim_fraction(), x, hip_x])
 
 
+## The drawn weapon's least and greatest place while sprinting, camera-local.
+func _note_bob(worst: Dictionary, vm: AwViewModel, animated: Node3D) -> void:
+	if float(vm.get(&"_sprint")) > 0.5:
+		var at := animated.transform.origin
+		worst.bob_lo = at if worst.bob_lo == null else (worst.bob_lo as Vector3).min(at)
+		worst.bob_hi = at if worst.bob_hi == null else (worst.bob_hi as Vector3).max(at)
+
+
 ## Every frame for [param seconds] (at least one), each measured while the arms hold the weapon.
 func _sample(worst: Dictionary, seconds: float) -> void:
 	var until := Time.get_ticks_msec() + int(seconds * 1000.0)
@@ -641,10 +649,7 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 		worst.wall = maxf(worst.wall, float(vm.get(&"_wall").get(&"amount")))
 		worst.sprint = maxf(worst.sprint, float(vm.get(&"_sprint")))
 		var animated: Node3D = vm.get(&"_animated")
-		if float(vm.get(&"_sprint")) > 0.5:
-			var at := animated.transform.origin
-			worst.bob_lo = at if worst.bob_lo == null else (worst.bob_lo as Vector3).min(at)
-			worst.bob_hi = at if worst.bob_hi == null else (worst.bob_hi as Vector3).max(at)
+		_note_bob(worst, vm, animated)
 		var grip: GSViewGrip = arms.get(&"_grip")
 		var held: GSPlayerViewArms = arms.get(&"arms")
 		var skeleton := (held.arms() as GSHumanoidFigure).skeleton()

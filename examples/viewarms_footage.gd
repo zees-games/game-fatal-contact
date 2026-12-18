@@ -257,6 +257,11 @@ static func check_knife_grip(suite: Node) -> void:
 	var on_screen := rad_to_deg((pommel_px - grip_px).angle_to(elbow_px - wrist_px))
 	suite._check(off_arm >= KNIFE_OFF_ARM_DEG and absf(on_screen) >= KNIFE_OFF_ARM_FRAME_DEG, "knife hip: the handle crosses the palm, not down the forearm (%.0f deg off it, %.0f on the frame, at least %.0f and %.0f)" % [off_arm, absf(on_screen), KNIFE_OFF_ARM_DEG, KNIFE_OFF_ARM_FRAME_DEG],
 		"pommel %s forearm %s on the frame; handle %s, forearm %s in the camera" % [(pommel_px - grip_px).normalized(), (elbow_px - wrist_px).normalized(), cam.basis.inverse() * -to_pommel, cam.basis.inverse() * forearm])
+	check_knife_view(suite, tris, hand, cam, cam3d, index_w, k)
+
+
+## The knife hip checks read off the frame: clear of the ability prompts, leaning in, the fist shown.
+static func check_knife_view(suite: Node, tris: PackedVector3Array, hand: GSViewHand, cam: Transform3D, cam3d: Camera3D, index_w: Vector3, k: float) -> void:
 	var cam_inv := cam.affine_inverse()
 	var half := tan(deg_to_rad(cam3d.fov) * 0.5)
 	var under := 0
