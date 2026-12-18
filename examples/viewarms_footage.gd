@@ -312,16 +312,20 @@ static func check_knife_swing(suite: Node) -> void:
 	var at_wait := -1.0
 	var most := 0.0
 	var frames := 0
+	var last_moved := 0.0
 	while gone < 0.6 or frames < 10:
 		await suite.get_tree().process_frame
 		if frames == 2:
 			Input.action_release(&"arena_fire")
 		frames += 1
+		var before := gone
 		gone += suite.get_process_delta_time()
 		var moved: float = ((tip.call() as Vector2) - rest).length()
-		most = maxf(most, moved)
+		# Read at the wait itself, not at the first frame past it: the frame that straddles it is a load-dependent phase.
 		if at_wait < 0.0 and gone >= wait:
-			at_wait = moved
+			at_wait = lerpf(last_moved, moved, clampf((wait - before) / maxf(gone - before, 0.0001), 0.0, 1.0))
+		last_moved = moved
+		most = maxf(most, moved)
 	Input.action_release(&"arena_fire")
 	me.weapons.used.disconnect(on_used)
 	suite._check(fired[0] > 0 and at_wait >= KNIFE_SWING_FRAME, "knife swing: the blade's tip has moved %.2f of the frame by the capture's wait (%.3f s, at least %.2f; %.2f at most)" % [at_wait, wait, KNIFE_SWING_FRAME, most],
