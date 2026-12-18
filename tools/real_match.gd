@@ -214,8 +214,7 @@ static func _one_per_press(me: Node, clip: String) -> bool:
 	var arsenal: Variant = me.get(&"arsenal") if me != null else null
 	if arsenal == null or (arsenal as Object).get(&"catalogue") == null:
 		return false
-	var def: GSWeaponDef = arsenal.catalogue.get_def(StringName(clip))
-	return def != null and def.fire_mode == GSWeaponDef.Fire.SEMI
+	return ClipRules.one_per_press(arsenal.catalogue.get_def(StringName(clip)))
 
 
 func _armed(me: Node, weapon: String) -> bool:
