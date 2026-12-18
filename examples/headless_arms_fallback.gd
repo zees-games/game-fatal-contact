@@ -4,6 +4,7 @@ extends GSGameCheckSuite
 ## Run: [code]godot --headless --path . res://examples/headless_arms_fallback.tscn[/code]
 
 const Fallback := preload("../game/fc_view_arms_fallback.gd")
+const ViewArms := preload("../game/fc_view_arms.gd")
 
 var _bad_builds := 0
 
@@ -65,11 +66,20 @@ func _run() -> void:
 	broken.build(GSHumanoidLook.stock(0), 1.8)
 	_check(not Fallback.drawable(Fallback.figure(broken)), "a factory yielding no figure leaves undrawable arms")
 	var fb2 := Fallback.new()
+	fb2.prepare = ViewArms.prepare_rig
+	var dressable := GSAddonApi.build_level("gs_player_char") >= ViewArms.SLEEVES_LEVEL
+	if dressable:
+		broken.long_sleeves = false  # the stock kit's short sleeves: bare skin to the elbow
+		broken.glove_colour = Color(0, 0, 0, 0)
 	_frames(fb2, broken, Fallback.AFTER_FRAMES - 1)
 	_check(fb2.state == 0 and broken.visible, "undrawable arms are given a moment")
 	_frames(fb2, broken, 1)
 	_check(fb2.state == Fallback.STOCK, "then rebuilt as the stock person")
 	_check(Fallback.drawable(Fallback.figure(broken)), "which draws")
+	if dressable:
+		# FC footage 2026-12-17: rebuilt bare, a respawn kept pink sleeveless hands for the rest of the match.
+		_check(broken.long_sleeves and broken.glove_colour.a > 0.0,
+				"the stock rebuild is dressed as the first build was (sleeves %s, glove alpha %.2f)" % [broken.long_sleeves, broken.glove_colour.a])
 	_check(fb2.tick(broken, null, null, 1.0), "and stays the arms' to draw")
 
 	var hopeless := _arms()
@@ -81,4 +91,4 @@ func _run() -> void:
 	var drawn := _frames(fb3, hopeless, Fallback.AFTER_FRAMES)
 	_check(fb3.state == Fallback.VIEW_MODEL and not drawn, "and then give way to the view model's hands")
 	_check(not hopeless.visible, "hiding the arms")
-	_report_sections(1, 1, 1, 13)
+	_report_sections(1, 1, 1, 13 + int(dressable))

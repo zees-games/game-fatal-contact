@@ -62,6 +62,11 @@ const WRAP_PALM := 0.5
 ## weapon's own mesh (metres). The wrap check measures against the grip socket, which the rows place; this one against the
 ## triangles the eye sees (weapon-prod-gate-1 C). The revolver's gloves wrapped a socket left of its handle (judge rev4).
 const CONTACT_M := 0.02
+## The support hand on a two-handed gun ([method _check_support_contact]): the most its palm's centre may sit off the mesh.
+const SUPPORT_CONTACT_M := 0.03
+## A cupped support hand: its palm may sit this far off when its middle and index tips are within SUPPORT_TIP_M of the mesh.
+const SUPPORT_CUPPED_M := 0.04
+const SUPPORT_TIP_M := 0.005
 ## The launchers whose hands stay on screen (ViewarmsScreen) at the hip and on every reload frame: the rocket launcher's
 ## support hand reached for a point ahead of its muzzle, off the frame, and popped back clamped (weapon-polish judge D1).
 const SCREEN_RELOADS: Array[StringName] = [&"launcher", &"quad_launcher"]
@@ -192,6 +197,8 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_firing_wrap(id)
 					_check_mesh_contact(id)
 					_check_handle_loop(id)
+				if String(AwWeaponArt.row_of(id).get("tier", "")) in ["primary", "heavy"]:
+					_check_support_contact(id)
 				if id in LAUNCHERS:
 					_check_gun_on_screen(id)
 				if id in SCREEN_RELOADS:
@@ -361,14 +368,7 @@ func _check_mesh_contact(id: StringName) -> void:
 	var vm: AwViewModel = _client.get("view_model")
 	var hand: GSViewHand = held.hands()[0]
 	var weapon: Node3D = vm.get(&"_weapon")
-	var tris := PackedVector3Array()
-	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh == null or not m.is_visible_in_tree():
-			continue
-		var xf := m.global_transform
-		for v in m.mesh.get_faces():
-			tris.append(xf * v)
+	var tris := _weapon_tris(weapon)
 	var grip: GSViewGrip = arms.get(&"_grip")
 	var b := weapon.global_transform.basis.orthonormalized()
 	# The arms are drawn [member FcViewArms._depth] times further off about the eye than they stand (same pixels), so each
@@ -399,6 +399,56 @@ func _check_mesh_contact(id: StringName) -> void:
 	var short := front - (muzzle - cam.origin).dot(ahead)
 	_check(off_mesh <= MUZZLE_M and short <= MUZZLE_M, "%s hip: the muzzle point is on the drawn barrel's front (%.3f m off the mesh, %.3f m behind its front, at most %.2f)" % [id, off_mesh, short, MUZZLE_M])
 	_check(worst <= CONTACT_M, "%s hip: the firing hand touches the gun's mesh (worst %.3f m, at most %.2f)" % [id, worst, CONTACT_M], line)
+
+
+## The visible faces of the drawn weapon, world space.
+static func _weapon_tris(weapon: Node3D) -> PackedVector3Array:
+	var tris := PackedVector3Array()
+	for mi: Node in weapon.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var xf := m.global_transform
+		for v in m.mesh.get_faces():
+			tris.append(xf * v)
+	return tris
+
+
+## A two-handed gun's support hand holds the drawn gun at the hip: its palm's centre within SUPPORT_CONTACT_M of the weapon's
+## mesh, as seen from the eye at the arms' drawn depth. Reach and pixel compare the hand with its own target, so a target
+## moved off the gun (in-view lift, flank shift) passed with the hand floating beside the handguard (footage 2026-12-17:
+## quad launcher, rail rifle, shotgun, carbine, marksman). A palm up to SUPPORT_CUPPED_M off passes when the middle and
+## index tips are within SUPPORT_TIP_M: fingers closed on a thin tube hold the palm a hand's thickness off (the shotgun).
+func _check_support_contact(id: StringName) -> void:
+	var arms: Node3D = _client.get("view_arms")
+	var held: GSPlayerViewArms = arms.get(&"arms")
+	var vm: AwViewModel = _client.get("view_model")
+	var hands := held.hands()
+	if hands.size() < 2 or not hands[1].visible:
+		print("  note  %s hip: no drawn support hand, contact not measured" % id)
+		return
+	var hand: GSViewHand = hands[1]
+	var weapon: Node3D = vm.get(&"_weapon")
+	var tris := _weapon_tris(weapon)
+	if not _check(not tris.is_empty(), "%s hip: the drawn gun has faces to hold" % id):
+		return
+	var grip: GSViewGrip = arms.get(&"_grip")
+	var b := weapon.global_transform.basis.orthonormalized()
+	var k: float = arms.get(&"_depth")
+	var cam := (_client.get("player").camera as Camera3D).global_transform
+	var seen := func(p: Vector3) -> Vector3: return cam * ((cam.affine_inverse() * p) * k)
+	var points := {&"target": grip.support_world(), &"palm": hand.global_transform * Vector3(0.0, 0.05, 0.0),
+		&"middle": hand.global_transform * hand.tip(&"middle"), &"index": hand.global_transform * hand.tip(&"index")}
+	var dist := {}
+	var line := "depth x%.2f" % k
+	for key: StringName in points:
+		var p: Vector3 = seen.call(points[key])
+		var d := (_closest_on(tris, p) - p) / k
+		line += " %s %.3f (%.3f,%.3f,%.3f)" % [key, d.length(), d.dot(b.x), d.dot(b.y), d.dot(b.z)]
+		dist[key] = d.length()
+	var palm: float = dist[&"palm"]
+	var cupped: bool = palm <= SUPPORT_CUPPED_M and float(dist[&"middle"]) <= SUPPORT_TIP_M and float(dist[&"index"]) <= SUPPORT_TIP_M
+	_check(palm <= SUPPORT_CONTACT_M or cupped, "%s hip: the support hand holds the gun's mesh (palm %.3f m off it, at most %.2f, or %.2f with both fingertips on it)" % [id, palm, SUPPORT_CONTACT_M, SUPPORT_CUPPED_M], line)
 
 
 ## A sidearm's drawn handle runs THROUGH the firing hand's middle and ring finger loops, seen from the eye: each finger's
