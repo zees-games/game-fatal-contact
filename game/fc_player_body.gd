@@ -518,6 +518,11 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		if _own_shadow_figure != figure and &"own_shadow_layers" in figure:  # gs-player-char 87; a shell below it draws the old shadow
 			_own_shadow_figure = figure
 			figure.set(&"own_shadow_layers", 1 << (OWN_SHADOW_LAYER - 1))  # perf-lint: allow dynamic_call once per figure
+		# The eye never draws that layer: the shadow-only copy still reached the colour pass as a dark cut-out of the arms
+		# beside the gun (LMG judge 2026-12-16, gone with the bit off and the sun's shadow unchanged). The lights cast it.
+		var own_bit := 1 << (OWN_SHADOW_LAYER - 1)
+		if camera.cull_mask & own_bit:
+			camera.cull_mask &= ~own_bit
 		return
 	if _first_person == null:
 		_first_person = load(FIRST_PERSON_SCRIPT).new()

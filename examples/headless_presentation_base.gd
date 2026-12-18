@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 523
+const CHECKS := 524
 
 var _entered := 0
 var _completed := 0
@@ -608,3 +608,7 @@ func _check_launcher_reload_hides_body(me: FcPlayer, client: FcClient) -> void:
 	_check(reloading and hidden and me.body_mesh.visible,
 		"reloading the launcher hides your own body, and it comes back after (reloading %s, hidden %s, back %s)"
 		% [reloading, hidden, me.body_mesh.visible])
+	# The shadow-only copy of your own body is for the lights: drawn by the eye it was a dark cut-out beside the gun (LMG judge 2026-12-16).
+	var own_bit := 1 << (me.OWN_SHADOW_LAYER - 1)
+	_check(me.camera != null and me.camera.cull_mask & own_bit == 0,
+		"the eye leaves out your own shadow copy's layer (cull mask %d)" % (me.camera.cull_mask if me.camera != null else -1))
