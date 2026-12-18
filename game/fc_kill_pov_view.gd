@@ -55,6 +55,12 @@ var _push := Vector3.ZERO
 var _hits := -1.0
 ## The killer's recoil, shot by shot, on the replay camera.
 var recoil := FcKillPovRecoil.new()
+## The weapon the kill event names, drawn while the recording's own weapon is unknown (a remote killer whose mirrored
+## weapon had not arrived, a hash the art table lacks). Set by the client before each kill view; empty when it has no
+## art row, so the fallback never picks a gun it cannot equip.
+var kill_weapon: StringName = &"":
+	set(value):
+		kill_weapon = value if value != &"" and AwWeaponArtTable.table().get(value) is AwWeaponVisual else &""
 
 
 func _init() -> void:
@@ -75,7 +81,7 @@ func present(view: Dictionary) -> void:
 	if own is CanvasItem:
 		(own as CanvasItem).visible = false
 	if cam != _camera:
-		_start(cam, KillPov.weapon_of(aux[0]))
+		_start(cam, _weapon_in(aux[0]))
 	KillPov.mark_replay_camera(cam, true)
 	_clear_lens(cam)
 	visible = not behind
@@ -640,8 +646,15 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	FcViewArms.fit_fingers(_grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
 
 
+## The weapon a recorded aux hash names, else [member kill_weapon]: owner footage 2026-12-17 showed a kill view of an
+## Assault Rifle kill in bare hands (an unknown recorded weapon), and before that the last kill's parked shotgun.
+func _weapon_in(hash_value: float) -> StringName:
+	var id := KillPov.weapon_of(hash_value)
+	return id if id != &"" else kill_weapon
+
+
 func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
-	var id := KillPov.weapon_of(aux[0])
+	var id := _weapon_in(aux[0])
 	if id != &"" and hands.equipped() != id:
 		var art: Variant = AwWeaponArtTable.table().get(id)
 		if art is AwWeaponVisual:

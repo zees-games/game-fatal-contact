@@ -500,7 +500,7 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 		if ragdolls != null:
 			ragdolls.prewarm()
 	else:
-		what = "explosion, impact spark, death burst, hurt flash, headshot tag"
+		what = "explosion, impact spark, death burst, hurt flash"
 		if presentation != null and presentation.fx != null:
 			var cam: Transform3D = body.camera.global_transform
 			var at := Transform3D(Basis.IDENTITY, cam.origin - cam.basis.z * 6.0)
@@ -527,12 +527,6 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 		# the first battle_rifle drop still compiled 9 shaders (Drop108/Holder/battle_rifle, 71 ms). Every look drawn for real once here.
 		if preload("fc_hitch_cvars.gd").drop_warm:
 			_prime_drops(body.camera)
-		# The first headshot's tag compiled its shader and rasterized its outlined glyphs mid-match. Drawn
-		# for real (not collected) six metres ahead under the cover, then dropped.
-		var tag := headshot_tag()
-		body.camera.add_child(tag)
-		tag.position = Vector3(0.0, 0.0, -6.0)
-		get_tree().create_timer(HEADSHOT_WARM_SEC).timeout.connect(tag.queue_free)
 	_step_mark(what, began)
 	return true
 

@@ -8,7 +8,7 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 91
+const EXPECTED_CHECKS := 93
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -129,6 +129,9 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	await _wait(1.05)
 	_check(KillPov.is_replay_camera(kv.camera), "the kill view's camera is flagged as a replay")
 	_check(_tags_visible(bots, me) == 0, "no health bar shows over anybody during the kill view")
+	var hud: Object = _client.get("hud")
+	_check(hud != null and String(hud.get(&"roam_hint")) == "", "no spectate key prompt (Free camera) over the killer's screen (owner 2026-12-17)",
+		str(hud.get(&"roam_hint")) if hud != null else "no hud")
 	_check(ballot.modulate.a == 0.0, "a shell ballot is not drawn over the kill view (owner's match: the vote sat on the killer's view)", str(ballot.modulate.a))
 	ballot.visible = false
 	ballot.visible = true
@@ -698,6 +701,20 @@ func _check_unknown_weapon(view: KillPovView, cam: Camera3D, aux: PackedFloat32A
 	var shown: StringName = view.hands.equipped() if view.hands != null else &"none"
 	view.present({})
 	_check(first != &"" and shown == &"", "a kill view whose recorded weapon is unknown draws no stale gun from the last kill", "first=%s unknown=%s" % [first, shown])
+	# Owner footage 2026-12-17: an Assault Rifle kill drawn in bare hands (or, shipped, the last kill's shotgun). The
+	# kill event's weapon is drawn while the recording's reads unknown; a recorded one still wins.
+	view.kill_weapon = &"rifle"
+	view.present({"camera": cam, "aux": blank, "fov": 75.0, "behind": false})
+	var fallback: StringName = view.hands.equipped() if view.hands != null else &"none"
+	view.present({})
+	view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+	var recorded: StringName = view.hands.equipped() if view.hands != null else &"none"
+	view.present({})
+	view.kill_weapon = &"no_such_gun"
+	var dropped := view.kill_weapon
+	view.kill_weapon = &""
+	_check(fallback == &"rifle" and recorded == &"machine_pistol" and dropped == &"", "an unknown recorded weapon draws the kill's weapon; a recorded one wins; an id without art is ignored",
+		"fallback=%s recorded=%s dropped=%s" % [fallback, recorded, dropped])
 
 
 ## Owner video: small dark copies of the player's gun floated in the map, switching and reloading with it, up to one per kill-view rig. A rig parked hidden at a wall kept its wall pass (a CanvasLayer, which no hidden or stopped
