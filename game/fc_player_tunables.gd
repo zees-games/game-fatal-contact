@@ -12,6 +12,11 @@ static var avatar_height_units: float = 72.0
 static var avatar_crouch_units: float = 54.0
 static var avatar_radius_units: float = 16.0
 static var avatar_unit_metres: float = 0.01905
+## How far above the crouched hull the hit zones squeeze to, in map units (`avatar_crouch_zone_lift_units`; 0 = with the
+## hull). gs-player-char's crouch walk rides its hips 0.21 over the idle crouch (CROUCH_WALK_RISE, so it is no knees-out
+## frog squat, #22475): the drawn crouched head (pitched ~25 degrees) stands 2 cm clear of a zone squeezed to the 54 unit hull, and a shot at
+## the middle of it missed (headless_figure_fit HeadMid). The hull, the eye and movement keep the crouch height.
+static var avatar_crouch_zone_lift_units: float = 4.0
 ## Width and depth of the drawn figure relative to its natural build (`avatar_girth`); the hull is unchanged.
 static var avatar_girth: float = 1.0
 ## The height Fatal Contact's hit zones, view and fallbacks were drawn for, metres.
@@ -43,6 +48,13 @@ static func crouch_height_m() -> float:
 
 static func radius_m() -> float:
 	return avatar_radius_units * avatar_unit_metres
+
+
+## The share of standing height the hit zones squeeze to fully crouched: the crouched hull's, lifted by
+## [member avatar_crouch_zone_lift_units], never over standing. [param stand] and [param crouch] are the controller's
+## tunables (metres), so a player built on other numbers still squeezes with its own hull.
+static func crouch_zone_ratio(stand: float, crouch: float) -> float:
+	return clampf((crouch + maxf(avatar_crouch_zone_lift_units, 0.0) * avatar_unit_metres) / maxf(stand, 0.01), 0.0, 1.0)
 
 
 ## Standing eye height above the feet, metres: what [GSFpsMotor] reports (height less half the radius).
