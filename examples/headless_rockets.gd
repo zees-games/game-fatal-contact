@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 5
-const EXPECTED_CHECKS := 51
+const EXPECTED_CHECKS := 53
 
 var _checks := 0
 var _failed := 0
@@ -381,6 +381,11 @@ func _test_view_and_menu(game: FcGame) -> void:
 			"the %s leaves a smoke trail behind it in world space (never a hair-thin dart)" % id, str(trail))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Fuse") != null, "the grenade launcher's round is its own, fused")
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
+	var puff := ((drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).mesh as QuadMesh).material as StandardMaterial3D
+	_check(puff.albedo_texture is GradientTexture2D and (puff.albedo_texture as GradientTexture2D).fill == GradientTexture2D.FILL_RADIAL,
+		"the smoke puff is a soft round texture, never a flat square")
+	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
+	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
 	view.queue_free()
 	_test_muzzle_start(game)
