@@ -250,8 +250,10 @@ func _smoke_trail() -> CPUParticles3D:
 	grow.add_point(Vector2(1.0, 1.0))
 	trail.scale_amount_curve = grow
 	var fade := Gradient.new()
-	fade.set_color(0, Color(0.85, 0.85, 0.85, 0.7))
+	# Clear at birth (a puff born at the muzzle must not sit in the shooter's face), grey in the middle, clear at the end.
+	fade.set_color(0, Color(0.85, 0.85, 0.85, 0.0))
 	fade.set_color(1, Color(0.6, 0.6, 0.6, 0.0))
+	fade.add_point(0.2, Color(0.85, 0.85, 0.85, 0.5))
 	trail.color_ramp = fade
 	var quad := QuadMesh.new()
 	quad.size = Vector2(TRAIL_PUFF, TRAIL_PUFF)
@@ -260,9 +262,25 @@ func _smoke_trail() -> CPUParticles3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	material.vertex_color_use_as_albedo = true
+	material.albedo_texture = _puff_texture()
 	quad.material = material
 	trail.mesh = quad
 	return trail
+
+
+## A soft round puff: white at the centre, falling to clear at the rim (a flat quad reads as a placeholder square).
+static func _puff_texture() -> GradientTexture2D:
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
+	ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	var tex := GradientTexture2D.new()
+	tex.gradient = ramp
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	return tex
 
 
 ## A lit fuse: a small red light on a grenade.
