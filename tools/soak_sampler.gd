@@ -39,12 +39,30 @@ func _sample() -> void:
 		secs, OS.get_static_memory_usage() / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS))])
+	# Which resource grows: the object monitors and the GPU-side pools, so a climbing memory_mb names textures, buffers (meshes, ArrayMesh) or plain resources.
+	say.call("SOAK_RES t=%d resources=%d tex_mb=%.1f buf_mb=%.1f vram_mb=%.1f static_peak_mb=%.1f audio_playing=%d" % [
+		secs, int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, OS.get_static_memory_peak_usage() / 1048576.0,
+		_playing_streams()])
 	say.call("SOAK_CLASSES t=%d %s" % [secs, SimServer.node_classes_line(get_tree().root, top)])
 	say.call("SOAK_TREE t=%d %s" % [secs, tree_line(get_tree().root, depth, top)])
 	if orphans:
 		say.call("SOAK_ORPHANS_BEGIN t=%d" % secs)
 		print_orphan_nodes()
 		say.call("SOAK_ORPHANS_END t=%d" % secs)
+
+
+## Audio players currently playing under the root (a 3D or 2D one that never stops would be a leak the node count shows only as a class).
+func _playing_streams() -> int:
+	var n := 0
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if (node is AudioStreamPlayer3D or node is AudioStreamPlayer or node is AudioStreamPlayer2D) and node.get("playing"):
+			n += 1
+		stack.append_array(node.get_children())
+	return n
 
 
 ## `SOAK_TREE | /root/A/B 123, ...`: the `top` subtrees at `depth` below the root by node count (a deeper node counts for its ancestor at that depth).

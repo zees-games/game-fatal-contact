@@ -121,7 +121,9 @@ func _kick(cam: Camera3D) -> void:
 
 func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	var began := Time.get_ticks_usec()
+	var lap := FcFrameProbe.lap_start()
 	_end()
+	lap = FcFrameProbe.lap(&"kv_end", lap)
 	_camera = cam
 	_hits = -1.0
 	recoil.clear()
@@ -133,16 +135,22 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	hands.name = "KillerHands"
 	if feel_rules != null:
 		hands.feel_rules = feel_rules
-	hands.ads_rules = ads_rules
+	# The same rules again would still clear the rig's equip cache (the setter always does): a parked rig keeps its built guns, so the kill-screen equip is a swap, not a build (kv_rig 13 ms in the slow frames).
+	if hands.ads_rules != ads_rules:
+		hands.ads_rules = ads_rules
 	if hands.get_parent() != null:
 		hands.get_parent().remove_child(hands)
+	lap = FcFrameProbe.lap(&"kv_rig", lap)
 	cam.add_child(hands)
+	lap = FcFrameProbe.lap(&"kv_attach", lap)
 	_mount_arms(cam)
+	lap = FcFrameProbe.lap(&"kv_arms", lap)
 	flashes = _spare_fx if _live(_spare_fx) else _new_fx()
 	_spare_fx = null
 	if flashes.get_parent() != null:
 		flashes.get_parent().remove_child(flashes)
 	cam.add_child(flashes)
+	lap = FcFrameProbe.lap(&"kv_fx", lap)
 	crosshair = _spare_crosshair if _live(_spare_crosshair) else _new_crosshair()
 	_spare_crosshair = null
 	crosshair.visible = true
@@ -154,6 +162,7 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	label.visible = true
 	# A frame or so on, not this one: the next kill finds it built.
 	get_tree().create_timer(0.5).timeout.connect(_prepare_spare)
+	FcFrameProbe.lap(&"kv_hud", lap)
 	FcFrameProbe.add(&"killview_start", began)
 
 
@@ -359,7 +368,8 @@ func warm_rigs(weapons: Array, from: int, until_msec: int) -> int:  # perf-lint:
 			_park_rig(rig)
 		if feel_rules != null:
 			rig.feel_rules = feel_rules
-		rig.ads_rules = ads_rules
+		if rig.ads_rules != ads_rules:
+			rig.ads_rules = ads_rules
 		var _drawn := rig.equip(art as AwWeaponVisual)
 		if until_msec >= 0 and Time.get_ticks_msec() >= until_msec:
 			break
@@ -423,7 +433,8 @@ func park_held(held: Array[StringName]) -> bool:
 			return true
 		if feel_rules != null:
 			rig.feel_rules = feel_rules
-		rig.ads_rules = ads_rules
+		if rig.ads_rules != ads_rules:
+			rig.ads_rules = ads_rules
 		var _drawn := rig.equip(table[id] as AwWeaponVisual)
 		return false
 	return true
@@ -487,7 +498,8 @@ func _swap_rig(id: StringName) -> bool:
 	hands.name = "KillerHands"
 	if feel_rules != null:
 		hands.feel_rules = feel_rules
-	hands.ads_rules = ads_rules
+	if hands.ads_rules != ads_rules:
+		hands.ads_rules = ads_rules
 	if hands.get_parent() != null:
 		hands.get_parent().remove_child(hands)
 	cam.add_child(hands)
