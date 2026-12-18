@@ -204,7 +204,8 @@ func _is_melee(me: Node, clip: String) -> bool:
 	if (BOLT_CLIPS.has(clip) or _one_per_press(me, clip)) and _action_of(_asked) == "" and _frame_i % 9 == 0:
 		melee_wait = LAUNCHER_WAIT
 		return true
-	melee_wait = MELEE_WAIT
+	# A melee weapon's swing is filmed at its widest, not at gs-game's 0.12 s (FC knife judge 2026-12-18 D1).
+	melee_wait = ClipRules.swing_peak_wait()
 	return super(me, clip)
 
 
