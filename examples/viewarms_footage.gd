@@ -304,8 +304,15 @@ static func check_knife_swing(suite: Node) -> void:
 	var rest: Vector2 = tip.call()
 	var wait := ClipRules.swing_peak_wait()
 	var me: Node = suite._client.get("player")
-	var fired := [0]
-	var on_used := func(o: GSWeaponOutcome) -> void: fired[0] += 1 if o != null and o.used else 0
+	# [uses, the capture clock when the first one landed]: the swing runs from the use, not from the press, so a loaded
+	# host's frames between the two are not counted against it.
+	var fired := [0, -1.0]
+	var clock := [0.0]
+	var on_used := func(o: GSWeaponOutcome) -> void:
+		if o != null and o.used:
+			fired[0] += 1
+			if fired[1] < 0.0:
+				fired[1] = clock[0]
 	me.weapons.used.connect(on_used)
 	Input.action_press(&"arena_fire")
 	var gone := 0.0
@@ -320,10 +327,12 @@ static func check_knife_swing(suite: Node) -> void:
 		frames += 1
 		var before := gone
 		gone += suite.get_process_delta_time()
+		clock[0] = before
 		var moved: float = ((tip.call() as Vector2) - rest).length()
 		# Read at the wait itself, not at the first frame past it: the frame that straddles it is a load-dependent phase.
-		if at_wait < 0.0 and gone >= wait:
-			at_wait = lerpf(last_moved, moved, clampf((wait - before) / maxf(gone - before, 0.0001), 0.0, 1.0))
+		var since: float = gone - float(fired[1]) if fired[1] >= 0.0 else 0.0
+		if at_wait < 0.0 and fired[1] >= 0.0 and since >= wait:
+			at_wait = lerpf(last_moved, moved, clampf((wait - (before - float(fired[1]))) / maxf(gone - before, 0.0001), 0.0, 1.0))
 		last_moved = moved
 		most = maxf(most, moved)
 	Input.action_release(&"arena_fire")
