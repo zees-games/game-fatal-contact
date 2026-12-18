@@ -84,7 +84,9 @@ func _one(id: StringName) -> void:
 			var at: Vector3 = game.player_for(b + 1).controller.state.position
 			var ok := false
 			for p: Vector3 in spots.get(team, []):
-				if p.distance_to(at) < 0.6:
+				# A site whose column is blocked is seated on the floor below it (fc_spawn_site_settle): same X/Z, lower Y.
+				var drop := p.y - at.y
+				if Vector2(p.x - at.x, p.z - at.z).length() < 0.6 and drop > -0.6 and drop < 1.6:
 					ok = true
 					break
 			total += 1
