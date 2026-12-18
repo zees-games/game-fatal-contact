@@ -5,6 +5,7 @@ extends Node
 ## tools/soak_curve.sh --client compares the first window with the last. A Timer drives it, so the scan never runs inside `_process`.
 
 const SimServer := preload("../game/fc_sim_server.gd")
+const FcNewerApi := preload("../game/fc_newer_api.gd")
 
 var every := 30.0
 var top := 12
@@ -151,6 +152,10 @@ static func owners_lines(root: Node, top: int) -> PackedStringArray:
 	for i in mini(top, mbs.size()):
 		mb_parts.append("%s %.1f" % [mbs[i][1], mbs[i][0]])
 	out.append("SubViewportMB %.1f | %s" % [view_mb_total, ", ".join(mb_parts)])
+	# Overlay ports holding a full-size target now (fc_weapons 70+; -1 when this build lacks the count).
+	var port_script: Script = FcNewerApi.script_of(&"AwViewOverlay")
+	var ports := int(port_script.call(&"full_port_count")) if port_script != null and GSAddonApi.build_level("fc_weapons") >= 70 else -1
+	out.append("OverlayFullPorts %d" % ports)
 	return out
 
 
