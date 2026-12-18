@@ -24,6 +24,11 @@ const MIN_SUPPORT_CURL_DEG := 60.0
 const MIN_ACROSS := 0.6
 ## Past its reach by more than this (metres) the support arm is stretched straight and the hand is not turned across.
 const REACH_SLACK_M := 0.01
+## A long gun's reload stays at the chest, near level: the most degrees its muzzle may point down, and the least height of its grip
+## over the figure's feet (metres on a 1.8 m figure; the reload path pulls the gun in about 0.25 m under the style's grip). The shared reload drew the smg, rifle and lmg at the hip, muzzle down along
+## the thigh, the support hand off it (FC judge, B5a round 3: smg D3/D4, rifle D6, shotgun D4).
+const MAX_RELOAD_DROP_DEG := 30.0
+const MIN_RELOAD_GRIP_M := 0.8
 ## Cases printed, not failed, up to their own cap (metres), each with why: owned by another lane, with the gap measured then.
 ## Over the cap they fail like any case, so a known gap cannot grow unseen.
 const KNOWN := {
@@ -78,6 +83,8 @@ func run(target: FcPlayer) -> void:
 			var travel_hi := -Vector3.INF
 			var cups := 0
 			var cup_worst := 0.0
+			var drop_worst := -90.0
+			var grip_low := INF
 			# A reload is watched for one whole cycle of the support hand (a launcher's is three seconds), not a fixed second.
 			var reload_frames := maxi(MEASURED, ceili(float(held._cycle_seconds()) * 60.0) + 10) if case[4] else MEASURED
 			for i in SETTLE + reload_frames:
@@ -128,6 +135,13 @@ func run(target: FcPlayer) -> void:
 				var local := held._holder.global_transform.affine_inverse() * palm
 				travel_lo = travel_lo.min(local)
 				travel_hi = travel_hi.max(local)
+				if case[4] and float(fig.carry.reload) >= 0.99:
+					var gun_now := held.get(&"_weapon") as Node3D
+					if gun_now != null:
+						var to_fig := fig.global_transform.affine_inverse()
+						var fwd := (to_fig.basis * -gun_now.global_transform.basis.z).normalized()
+						drop_worst = maxf(drop_worst, rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0))))
+						grip_low = minf(grip_low, (to_fig * held._holder.global_position).y)
 			held.on_reloading(false)
 			# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
 			# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
@@ -168,6 +182,10 @@ func run(target: FcPlayer) -> void:
 			if not case[4] and short <= REACH_SLACK_M:
 				suite._check(across >= MIN_ACROSS, "%s %s: the support hand across the fore-end, not along the barrel" % [id, case[0]],
 					"wrist-to-knuckle line %.2f across the bore (want %.2f)" % [across, MIN_ACROSS])
+			if case[4] and id != &"launcher" and grip_low < INF:
+				print("  support seat %s reload: muzzle %.0f degrees down worst, grip %.2f m over the feet lowest" % [id, drop_worst, grip_low])
+				suite._check(drop_worst <= MAX_RELOAD_DROP_DEG and grip_low >= MIN_RELOAD_GRIP_M, "%s reload: the gun at the chest, near level, not at the hip muzzle down" % id,
+					"muzzle %.0f degrees down (most %.0f), grip %.2f m (least %.2f)" % [drop_worst, MAX_RELOAD_DROP_DEG, grip_low, MIN_RELOAD_GRIP_M])
 			if case[4]:
 				suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
 					"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
