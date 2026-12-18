@@ -47,6 +47,8 @@ var _drawn: Dictionary = {}
 ## What [method present] reads with no [member projectiles]: every drawn round is released (never added to).
 var _none: Array[FcProjectiles.Flying] = []
 
+## Radius, in metres, of the of the motor's flame ball.
+const FLAME_RADIUS := 0.12
 var _round_mesh: SphereMesh = null
 var _round_material: StandardMaterial3D = null
 var _missile_art: Script = null
@@ -178,6 +180,7 @@ func _make(f: FcProjectiles.Flying) -> Node3D:
 		root.add_child(_fuse_light(root) if f.spawn.fuse_ticks > 0 else _exhaust_light())
 		if f.spawn.fuse_ticks <= 0:
 			root.add_child(_smoke_trail())
+			root.add_child(_exhaust_flame())
 		return root
 
 	var art: Variant = AwWeaponArtTable.table().get(f.spawn.id)
@@ -227,6 +230,25 @@ func _exhaust_light() -> OmniLight3D:
 	light.position = Vector3(0.0, 0.0, 0.45)
 	light.shadow_enabled = false
 	return light
+
+
+## The motor's flame: a lit, unshaded ball at the tail, so a rocket seen from behind is an orange glow and not the flat
+## black disc of its dark nozzle (launcher D1 in the real-match audit).
+func _exhaust_flame() -> MeshInstance3D:
+	var ball := SphereMesh.new()
+	ball.radius = FLAME_RADIUS
+	ball.height = FLAME_RADIUS * 2.0
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.albedo_color = Color(1.0, 0.62, 0.2)
+	material.no_depth_test = false
+	ball.material = material
+	var flame := MeshInstance3D.new()
+	flame.name = "Flame"
+	flame.mesh = ball
+	flame.position = Vector3(0.0, 0.0, 0.55)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return flame
 
 
 ## A rocket's smoke trail: grey puffs left in the world behind the motor, so a missile at forty metres is a
