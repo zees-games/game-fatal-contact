@@ -8,6 +8,7 @@ extends SceneTree
 const FcContent := preload("res://game/fc_content.gd")
 const SEQ_FPS := 15.0
 const SEQ_SEC := 6.0  # the cap; the clip ends with the kill view
+const AFTER_SEC := 8.0  # the cap after the view: spectator cameras until the respawn
 ## How long the killer fires before the kill, and how long each strafe leg lasts.
 const FIRE_SEC := 2.0
 const LEAD_SEC := 2.0
@@ -89,7 +90,7 @@ func _run() -> void:
 	_aim_at(killer, me)
 	print("killed: alive=", me.is_alive(), " by ", _held_id(killer))
 	if _seq:
-		await _run_seq()
+		await _run_seq(me)
 		return
 	await _wait(1.0)
 	_shot("death_plus_1")
@@ -253,7 +254,7 @@ func _lethal(game: Object, killer: Object, me: Object) -> GSDamage:
 
 ## The last kill is the local player's, with fire held: the final killcam must play its full time
 ## (the held button is no new press) and only then the winner reveal comes.
-func _run_seq() -> void:
+func _run_seq(me: Object) -> void:
 	var view = _client.get("killview")
 	# The clip is cut post_seconds after the death, so the view starts a moment later, not at once.
 	for i in 50:
@@ -269,7 +270,38 @@ func _run_seq() -> void:
 		_log_eye(i, view)
 		saved += 1
 	print("kill view frames: ", saved)
-	quit(0 if saved > 0 else 1)
+	# Then on to the respawn: the spectator's freeze and first-person cameras and the first alive frames
+	# (footage 1217 #6: the camera inside the killer's body and gun after the view handed back).
+	var after := 0
+	var alive_frames := 0
+	for i in int(SEQ_FPS * AFTER_SEC):
+		await _wait(1.0 / SEQ_FPS)
+		_shot("after_%03d" % i)
+		_log_eye(1000 + i, view)
+		after += 1
+		if me.is_alive():
+			alive_frames += 1
+			if alive_frames >= 8:
+				break
+	print("after frames: ", after, " respawned alive=", me.is_alive())
+	# And a map change with the player alive (footage 1217 #19: the own body rebuilt whole around the eye).
+	var changing: Object = _client
+	var done := [false]
+	var go := func() -> void:
+		var r: GSResult = await changing.call(&"change_from_menu", StringName("map:dm_pit"))
+		print("map change ok=", r.ok)
+		done[0] = true
+	go.call()
+	var change := 0
+	for i in int(SEQ_FPS * 12.0):
+		await _wait(1.0 / SEQ_FPS)
+		if i % 2 == 0:
+			_shot("change_%03d" % i)
+			change += 1
+		if done[0] and i > 30:
+			break
+	print("map change frames: ", change, " done=", done[0])
+	quit(0 if saved > 0 and after > 0 and done[0] else 1)
 
 
 ## One line per saved frame: the viewport camera's place and aim and the replayed second, to find a snap or a freeze.

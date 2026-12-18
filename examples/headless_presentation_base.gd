@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 523
+const CHECKS := 528
 
 var _entered := 0
 var _completed := 0
@@ -488,6 +488,9 @@ func _test_own_body() -> void:
 	_check(low < 0.06, "the lower foot is on the floor under the eye (%.3f m off it)" % low)
 	_check_own_hip_cap(me)
 	_check_launcher_reload_hides_body(me, client)
+	_check_rebuilt_own_body(me)
+	_check_eye_killview_hides_killer(g, me, client)
+	_check_eye_spectate_hides_watched(g, me, client)
 	client.player = null
 	client.game = null
 	client.free()
@@ -590,6 +593,102 @@ func _check_bot_flag() -> void:
 	_check((gone["players"] as Array).size() == records.present_count() and feed._row_cache.size() == records.present_count(), "a player who left loses their row", str(feed._row_cache.size()))
 	scores.free()
 	records.free()
+
+
+## [b]An eye-view kill view never draws the killer's live body at its lens[/b], not even on the frame the play
+## starts and not when the replay cannot pose it (no stage here: the kill is not found). Footage 1217 #20.
+func _check_eye_killview_hides_killer(g: FcGame, me: FcPlayer, client: FcClient) -> void:
+	var added: GSResult = g.add_player(12, "Twelve")
+	var killer: FcPlayer = added.value if added.ok else null
+	if not _check(killer != null, "a killer to watch through"):
+		return
+	killer.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"twelve"))
+	var rules := GSKillViewRules.new()
+	rules.enabled = true
+	rules.camera = GSKillViewRules.Camera.EYE
+	var ring := GSKillViewRing.new(rules)
+	for i in 120:
+		var _r := ring.record(12, float(i) / 30.0, Transform3D(Basis(), killer.global_position + Vector3(0.0, 1.6, 0.0)), 80.0, Vector2(0.5, 0.5))
+	var _n := ring.note_kill(12, 9, 3.0, {"killer": "Twelve", "weapon": "carbine"})
+	var clips := ring.collect(4.0)
+	var port := SubViewport.new()
+	add_child(port)
+	var view := GSKillViewClient.new()
+	port.add_child(view)
+	view.setup(rules)
+	view.kv.auto_process = false
+	client.killview = view
+	client.player = null  # dead: a living player defers the view
+	killer.body_mesh.visible = true
+	client._on_killview(clips[0]["clip"] if not clips.is_empty() else {}, {"killer": "Twelve", "weapon": "carbine"})
+	var first := view.is_active() and not killer.body_mesh.visible
+	var during := true
+	for _i in 4:
+		view.kv.advance(0.25)
+		client._fade_for_replay(0.25)
+		during = during and not killer.body_mesh.visible
+	view.kv.killcam.skip()
+	client._fade_for_replay(1.0 / 60.0)
+	_check(first and during and killer.body_mesh.visible,
+		"an eye-view kill view hides the killer's live body from its first frame, and shows it after (first %s, during %s, after %s)"
+			% [first, during, killer.body_mesh.visible])
+	client.player = me
+	client.killview = null
+	port.queue_free()
+	g.remove_player(12)
+
+
+## [b]Dead and watching through somebody's eye (the freeze camera on your killer, first person on whoever is next),
+## their live body is not drawn around the lens[/b], also on the frame the kill view hands back after re-showing the
+## bodies, and it is drawn again once you respawn. Footage 1217 #6: bare arms and a scope filling the screen.
+func _check_eye_spectate_hides_watched(g: FcGame, me: FcPlayer, client: FcClient) -> void:
+	var added: GSResult = g.add_player(13, "Thirteen")
+	var watched: FcPlayer = added.value if added.ok else null
+	if not _check(watched != null and g.spectate != null and g.spectate.manager != null, "somebody to watch through"):
+		return
+	watched.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"thirteen"))
+	watched.body_mesh.visible = true
+	var key := str(me.player_id)
+	me.health.alive = false
+	me.health.health = 0.0
+	g.spectate.death(key, me.global_position, "13")
+	var seen: PackedStringArray = []
+	for mode: int in [GSSpectatorView.Mode.FREEZE_CAM, GSSpectatorView.Mode.FIRST_PERSON]:
+		var view := g.spectate.manager.view(key)
+		view.mode = mode as GSSpectatorView.Mode
+		view.target = "13"
+		view.until_tick = -1
+		client._drive_spectator_camera()
+		var framed := not watched.body_mesh.visible
+		watched.body_mesh.visible = true  # the kill view's end restores every body it posed
+		client._show_killview_killer()
+		if not (framed and not watched.body_mesh.visible):
+			seen.append("mode %d: framed %s, after the kill view %s" % [mode, framed, not watched.body_mesh.visible])
+	me.health.alive = true
+	me.health.health = me.health.max_health
+	g.spectate.spawned(key)
+	client._drive_spectator_camera()
+	_check(seen.is_empty() and watched.body_mesh.visible,
+		"watching through somebody's eye hides their live body, and it is back once you respawn (back %s)" % watched.body_mesh.visible,
+		", ".join(seen))
+	g.remove_player(13)
+
+
+## Your own body rebuilt after the frame's own-body pass (a team mode starting at a map vote: `follow_team_body`)
+## comes back as first person drew it, never the whole figure around the eye (footage 1217 #19: giant stretched
+## camo and a red-tinted polygon over the screen, frozen by the map load).
+func _check_rebuilt_own_body(me: FcPlayer) -> void:
+	var seen: PackedStringArray = []
+	for mode: int in [GSPlayerViewRules.BODY_OFF, GSPlayerViewRules.BODY_LEGS]:
+		me.present_own_body(mode)
+		var old_figure := me.figure
+		me.rebuild_body()
+		var drawn := me.body_mesh != null and me.body_mesh.visible
+		var view: int = me.figure.first_person if me.figure != null else -1
+		var ok := me.figure != old_figure and (not drawn if mode == GSPlayerViewRules.BODY_OFF else drawn and view == GSHumanoidOwnView.LEGS)
+		if not ok:
+			seen.append("mode %d: drawn %s, view %d" % [mode, drawn, view])
+	_check(seen.is_empty(), "a rebuilt own body is drawn as first person drew it, never whole around the eye", ", ".join(seen))
 
 
 ## Reloading the launcher hides your own body in first person: the tube swings down past the hip and the drawn legs and

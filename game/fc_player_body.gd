@@ -378,6 +378,11 @@ func rebuild_body() -> void:
 	_held_sprite = null
 	figure = null
 	attach_body_mesh(Color.WHITE, avatar)
+	# Your own body is rebuilt after this frame's own-body pass (a team mode starting at a map vote, a side switch):
+	# unpresented, the new figure drew whole around the eye, camo and team tint stretched over the screen until
+	# the next frame, and the map load froze that frame (footage 1217 #19).
+	if camera != null:
+		present_own_body(own_body_mode)
 
 
 ## Builds the avatar's rig under [member body_mesh]. Returns whether anything drew.
