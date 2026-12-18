@@ -315,6 +315,14 @@ func _outside_skips_the_eye(me: Node) -> void:
 	for cam: Camera3D in [behind_camera, opponent_camera]:
 		if cam != null:
 			cam.cull_mask = mask
+	# The figures judge "in view" (and so whether the carry, the support hand's wrap and the finger poses run) by the
+	# first-person camera alone unless these count too: the legacy capture added them, the gs-game one does not (lane B5a).
+	if GSAddonApi.build_level("gs_player_char") >= 62:
+		var watchers: Variant = (GSHumanoidFrames as Script).get(&"watchers")
+		if watchers is Array:
+			for cam: Camera3D in [behind_camera, opponent_camera]:
+				if cam != null and not (watchers as Array).has(cam):
+					(watchers as Array).append(cam)
 
 
 ## Whether [param me]'s arsenal already carries [param weapon] (in hand or shelved in its slot).
@@ -418,6 +426,14 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 	if held != null and sk != null and held.has_method(&"_support_world"):
 		var hand: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
 		out["support_gap"] = snappedf(hand.distance_to(held._support_world()), 0.001)
+		# The support hand as drawn: in view by the figure's own reckoning, its wrap weight and the middle finger's bend
+		# (degrees from rest; about 100 closed round a fore-end, under 40 open): "an open flat palm" is read against these.
+		var bend := sk.find_bone("Middle2.L")
+		out["seen"] = fig.get(&"_st_seen")
+		out["far"] = snappedf(float(fig.get(&"_st_far")), 0.1)
+		out["wrap"] = snappedf(float(fig.get(&"_wrap_w")), 0.01)
+		if bend >= 0:
+			out["curl_l"] = snappedf(rad_to_deg((sk.get_bone_rest(bend).basis.get_rotation_quaternion().inverse() * sk.get_bone_pose_rotation(bend)).get_angle()), 1.0)
 		var m: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
 		out["muzzle_down"] = snappedf(rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0))), 1.0)
 		out["muzzle_y"] = snappedf(m.origin.y, 0.01)
