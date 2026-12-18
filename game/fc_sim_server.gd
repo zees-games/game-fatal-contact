@@ -616,13 +616,13 @@ static func node_classes_line(root: Node, top: int) -> String:
 		var key: String = (script as Script).resource_path.get_file() if script != null else n.get_class()
 		counts[key] = int(counts.get(key, 0)) + 1
 		stack.append_array(n.get_children())
-	var rows: Array = []
+	var keys: Array[String] = []
 	for key: String in counts:
-		rows.append([counts[key], key])
-	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		keys.append(key)
+	keys.sort_custom(func(a: String, b: String) -> bool: return int(counts[a]) > int(counts[b]))
 	var parts := PackedStringArray()
-	for i in mini(top, rows.size()):
-		parts.append("%s %d" % [rows[i][1], rows[i][0]])
+	for i in mini(top, keys.size()):
+		parts.append("%s %d" % [keys[i], int(counts[keys[i]])])
 	return "SOAK_NODES total=%d | %s" % [total, ", ".join(parts)]
 
 
