@@ -10,7 +10,7 @@ extends RefCounted
 ## rm16 shotgun D1/D2: 18%, reached by bringing the whole gun 0.14 m in and 0.17 m down for the whole cycle, read as a second,
 ## toy-sized gun pitched up at the bottom centre, and the stroke still went unseen (D9). The gun now dips less and only while the
 ## fore-end is back, and its firing grip may travel at most GRIP_MOST of the screen's height, so the dip never becomes a pose.
-const STROKE_SHARE := 0.13  # rm15 shotgun D4: 13% was not seen at 4 fps; rm16 D1: 18% by moving the whole gun was a second pose
+const STROKE_SHARE := 0.18  # rm15 shotgun D4: 13% was not seen at the real match's 4 fps; never loosened (rm16 D1: reach it with the stroke, not a second pose)
 const GRIP_MOST := 0.2
 const HELD_S := 0.3
 ## ...but the gun is never flung: at a 30 degree tilt the next real match read each shot as the gun thrown about 40 degrees up, the
