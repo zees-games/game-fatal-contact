@@ -37,8 +37,10 @@ static var shotgun_firing := {&"middle": Vector3(72.0, 88.0, 44.0), &"ring": Vec
 ## the other rifle-pose guns keep theirs.
 const RIFLE_GRIP := &"rifle_grip"
 ## Curls laid over the rifle pose's firing hand for [constant RIFLE_GRIP] (degrees per joint, GSViewHandPoses keys).
-static var rifle_firing := {&"middle": Vector3(86.0, 92.0, 52.0), &"ring": Vector3(84.0, 94.0, 56.0),
-	&"pinky": Vector3(80.0, 92.0, 60.0), &"spread": 0.0}
+## Closed to the handle's far side and no further: at (86, 92, 52) / (84, 94, 56) the tips crossed its line in the reload's
+## tilt (headless_viewarms, rifle reload wrap).
+static var rifle_firing := {&"middle": Vector3(84.0, 90.0, 42.0), &"ring": Vector3(82.0, 92.0, 46.0),
+	&"pinky": Vector3(78.0, 90.0, 56.0), &"spread": 0.0}
 ## The shotgun's support hand on the pump: from its left side and under it, the fingers forward and up over its top so they
 ## show to the eye. gs-player-char's round-the-pump hand lay palm up under the fore-end with its fingers closed out of sight
 ## up the far side, a flat open glove (FC judge, shotgun D2, lane B3 2026-12-18).
