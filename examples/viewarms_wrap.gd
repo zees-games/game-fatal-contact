@@ -6,6 +6,7 @@ const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
 const ViewarmsSeen := preload("viewarms_seen.gd")
 const ViewarmsPump := preload("viewarms_pump.gd")
+const ViewarmsBurst := preload("viewarms_burst.gd")
 const ViewarmsScale := preload("viewarms_scale.gd")
 const ViewarmsMag := preload("viewarms_mag.gd")
 const ViewarmsStray := preload("viewarms_stray.gd")
@@ -142,6 +143,7 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	await ViewarmsCase.check(suite, id)
 	ViewarmsScale.check(suite, id)
 	await ViewarmsPump.check(suite, id)
+	await ViewarmsBurst.check(suite, me, id)
 	# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
 	# (FC judge, shotgun D1, 2026-12-17). No upright handle, so no handle loop.
 	if id == &"shotgun":
