@@ -67,8 +67,10 @@ var _capped_frames := 0
 var _step_cap := 8
 ## The most slow-tick and slow-frame lines in one report window.
 const SLOW_LINES_PER_WINDOW := 30
-## `--sim_bench_sec N`: quit N seconds after the server is up, with no client (a bench or a coverage suite); 0 (default) waits for one.
+## `--soak_nodes N`: with each report window also print the N most numerous node classes (`SOAK_NODES`), for a soak on a client that hosts the sim.
+## `--sim_bench_sec N`: quit N seconds after the server is up, with no client (a bench, a soak or a coverage suite; the 120 s wait for a first player does not apply); 0 (default) waits for one.
 var _bench_usec := 0
+var _soak_nodes := 0
 var _bench_from_usec := 0
 ## `--sim_tick_raw 1`: each report window also prints every tick's cost (`SIM_HOST_TICK_US`), so a bench can take its own mean and p99.
 var _tick_raw := false
@@ -225,6 +227,7 @@ func _apply_bench_flags() -> void:
 	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
 	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
 	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
+	_soak_nodes = maxi(0, _arg("--soak_nodes", "0").to_int())
 	_grow_bots = maxi(0, int(_arg("--sim_grow_bots", "0")))
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
 	_quiet = _arg("--sim_quiet", "0") == "1"
@@ -336,7 +339,7 @@ func _process(delta: float) -> void:
 	_alone_sec = 0.0 if _remote_players() > 0 else _alone_sec + _since_check
 	_since_check = 0.0
 	_joined = _joined or _alone_sec == 0.0
-	if _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):
+	if _bench_usec <= 0 and _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):  # a bench ends on its own clock, never on being alone
 		FcNativePhases.print_calls_once()
 		get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
 
@@ -488,6 +491,9 @@ func _report(net: GSNetManager) -> void:
 		print("SIM_HOST_NET ms/tick | input %.3f, check %.3f, hist %.3f" % [  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			_per_tick(now, last, &"server_input_usec", ticks), _per_tick(now, last, &"server_check_usec", ticks),
 			_per_tick(now, last, &"server_history_usec", ticks)])
+		print(soak_line(_game))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+		if _soak_nodes > 0:
+			print(node_classes_line(get_tree().root, _soak_nodes))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if FcFrameProbe.on():
 			print(sections_line(FcFrameProbe._sections, ticks))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			print(net_split_line(FcFrameProbe._sections, ticks, _per_tick(now, last, &"server_input_usec", ticks),  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
@@ -593,6 +599,42 @@ static func notice_due(now_ms: int, last_ms: int, every_sec: float) -> bool:
 
 static func _per_tick(now: Dictionary, last: Dictionary, key: StringName, ticks: int) -> float:
 	return (int(now.get(key, 0)) - int(last.get(key, 0))) / 1000.0 / ticks
+
+
+## `SOAK_SAMPLE`: what could grow with match time, once per report window, for gs-game's gs_game_soak_curve.py: memory, objects, nodes, orphans, players, the rewind history's own sizes and the shot_rewind_counts (cumulative: the curve's slope is the rate).
+## `SOAK_NODES total=N | Class a, Class b, ...`: the `top` most numerous node classes (a script's file name where it has one)
+## in the whole process tree, so a soak run on a client that hosts the sim names what grows, not only how much. Walks the tree:
+## on only with `--soak_nodes N`.
+static func node_classes_line(root: Node, top: int) -> String:
+	var counts := {}
+	var stack: Array[Node] = [root]
+	var total := 0
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		total += 1
+		var script: Variant = n.get_script()
+		var key: String = (script as Script).resource_path.get_file() if script != null else n.get_class()
+		counts[key] = int(counts.get(key, 0)) + 1
+		stack.append_array(n.get_children())
+	var rows: Array = []
+	for key: String in counts:
+		rows.append([counts[key], key])
+	rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var parts := PackedStringArray()
+	for i in mini(top, rows.size()):
+		parts.append("%s %d" % [rows[i][1], rows[i][0]])
+	return "SOAK_NODES total=%d | %s" % [total, ", ".join(parts)]
+
+
+static func soak_line(game: Variant) -> String:
+	var line := "SOAK_SAMPLE memory_mb=%.1f objects=%d nodes=%d orphans=%d" % [
+		OS.get_static_memory_usage() / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))]
+	if game != null:
+		line += " players=%d rings=%d died=%d" % [game.player_ids().size(), game._unlag.size(), game._died_tick.size()]
+		for key in game.shot_rewind_counts:
+			line += " shot_%s=%d" % [key, game.shot_rewind_counts[key]]
+	return line
 
 
 ## `SIM_HOST_SECTIONS name ms/tick xcalls/tick, ...`, costliest first. Sections nest (srv_game holds tick_players,
