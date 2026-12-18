@@ -53,6 +53,11 @@ static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": V
 const LAUNCHER_TUBE := &"launcher_tube"
 ## Degrees the launcher's support hand turns round the tube onto its eye-side flank ([method _roll_tube_hand]); 0 holds it palm up.
 static var tube_support_roll := 55.0
+## Degrees every other two-handed kind's support hand turns round the barrel onto the flank that faces the eye ([method
+## _roll_tube_hand]; 0 or a missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the
+## handguard, the glove sat below the receiver at the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2,
+## smg D1, rifle D3, "no support hand on the gun"). The shotgun's pump hand has its own pose ([member shotgun_support]).
+static var support_rolls := {&"rifle": 40.0, RIFLE_GRIP: 40.0}
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -121,6 +126,10 @@ static var team_bare_forearms: Dictionary[StringName, bool] = {}
 static var debug_pose := false
 ## cl_fp_hand_scale: multiplies the held-hand size of every weapon (1 leaves the profile's).
 static var hand_scale_mult := 1.0
+## Per weapon id, a further multiplier on its held-hand size ([method follow_model]); edit or add ids. The revolver's
+## sidearm hands (fc-weapons' tier size floored at the family's) drew a glove 1.7 to 1.8 times the gun's length, a mitten
+## the revolver perched on (FC judge rm14, revolver D1/D2).
+static var hand_scale_by_id := {&"revolver": 0.78}
 ## cl_fp_forearm_scale: multiplies the held-forearm size of every weapon.
 static var forearm_scale_mult := 1.0
 ## cl_fp_scope_arms_hide: aim fraction the scoped arms hide at, for every weapon (-1: each weapon's own).
@@ -268,10 +277,12 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 
 ## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye,
 ## palm in toward the tube's middle: palm up under the wide tube it showed only its edge under the tube and read as no hand
-## at all, both gloves stacked at the pistol grip (FC judge, launcher D1, lane B3 2026-12-18). Any other kind keeps the gun's up.
+## at all, both gloves stacked at the pistol grip (FC judge, launcher D1, lane B3 2026-12-18). The other long guns turn by
+## [member support_rolls]; a kind without a roll keeps the gun's up.
 func _roll_tube_hand(anchor: Node3D) -> void:
 	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
-	if _grip.kind != LAUNCHER_TUBE or _grip.support_kind != &"" or tube_support_roll == 0.0:
+	var roll: float = tube_support_roll if _grip.kind == LAUNCHER_TUBE else float(support_rolls.get(_grip.kind, 0.0))
+	if _grip.support_kind != &"" or roll == 0.0:
 		held.support_up = Vector3.INF
 		return
 	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
@@ -279,7 +290,7 @@ func _roll_tube_hand(anchor: Node3D) -> void:
 	# The palm faces away from the eye's side: the hand sits on the flank toward the eye, its palm turned to the tube (a turn
 	# round the forward, -Z, by a positive angle tips the up toward +X).
 	var away := 1.0 if eye.x < _grip.support.x else -1.0
-	held.support_up = _grip.up.normalized().rotated(_grip.forward.normalized(), deg_to_rad(tube_support_roll) * away)
+	held.support_up = _grip.up.normalized().rotated(_grip.forward.normalized(), deg_to_rad(roll) * away)
 
 
 ## The hands' closing on a turn-bolt's knob (fc-weapons' bolt_grip_amount), set with each frame's hands: the
@@ -658,7 +669,9 @@ static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float
 		return
 	# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
 	var own := model.art_hand_scale()
-	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
+	var art: Variant = model.get(&"_art")
+	var by_id := float(hand_scale_by_id.get(art.id, 1.0)) if art != null else 1.0
+	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * by_id * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
 	var fore := model.art_forearm_scale()
 	rig.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
 	model.scope_arms_hide_override = scope_arms_hide_override
