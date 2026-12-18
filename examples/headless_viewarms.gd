@@ -262,8 +262,8 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	var wrap := {"n": 0, "open": 0, "line": "-"}
 	while me.arsenal.is_reloading():
 		await _sample(worst, 0.0)
-		if id in ViewarmsWrap.RELOAD_WRAPS and _holding():
-			ViewarmsWrap.reload_frame(self, wrap)
+		if _holding():
+			ViewarmsWrap.reload_frame(self, wrap, id)
 		_size_drift(first_size, grew, me, id)
 		Footage.reload_turn(self, me, id, turned)
 		Footage.reload_mag_in_hand(self, me, id, mag)
@@ -277,8 +277,7 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	# footage-1217 seg1 #13: the burst rifle's magazine read as detached and low through its reload.
 	if mag.n > 0:
 		_check(mag.far <= Footage.MAG_HAND_M, "%s reload: a magazine out of its well is in the support hand on every carried frame (%.3f m at worst, at most %.2f, in %s; %d frames)" % [id, mag.far, Footage.MAG_HAND_M, mag.phase, mag.n])
-	if id in ViewarmsWrap.RELOAD_WRAPS:
-		_check(wrap.n > 0 and wrap.open == 0, "%s reload: the firing fingers stay closed round the handle on every frame (%d of %d frames open)" % [id, wrap.open, wrap.n], wrap.line)
+	ViewarmsWrap.reload_checks(self, id, wrap)
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 	return true
 
