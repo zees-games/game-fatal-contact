@@ -10,7 +10,7 @@ const Passes := preload("headless_killcam_passes.gd")
 const ReplayHands := preload("killcam_replay_hands.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 96
+const EXPECTED_CHECKS := 99
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -482,6 +482,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	await ReplayHands.check(self, view, cam, aux, wall_eye - wall_dir * 2.0, -wall_dir)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
 	await _check_behind_clear(view, cam, aux, wall_eye, wall_dir, mask)
+	await _check_churn(view, cam, aux)
 	cam.queue_free()
 	view.queue_free()
 
@@ -515,6 +516,49 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	_check(swapped and view.hands.equipped() == other and view.hands.get_parent() == cam and view.parked().has(held),
 		"a gun change mid-replay swaps to the parked view model holding it (cl_killview_cache)", "%s %s" % [other, view.parked()])
 	view.present({})
+
+
+## footage soak 63 bots: SubViewports (42 -> 51) and pooled muzzle flashes only ever rose over a match. Every viewport
+## and flash node the kill view owns is bounded by its rig pool: many kills by many guns add none past the first laps.
+func _check_churn(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
+	var ids: Array = AwWeaponArtTable.table().keys()
+	for lap in 2:
+		await _churn_lap(view, cam, aux, ids)
+	var base := _owned(view)
+	var worst := base.duplicate()
+	for lap in 3:
+		await _churn_lap(view, cam, aux, ids)
+		var now := _owned(view)
+		for k: String in now:
+			worst[k] = maxi(int(worst[k]), int(now[k]))
+	_check(int(worst["SubViewport"]) <= int(base["SubViewport"]), "%d kills by every gun add no SubViewport to the kill view past the pool's first laps" % (3 * ids.size()), "%s -> %s" % [base, worst])
+	_check(int(worst["GPUParticles3D"]) <= int(base["GPUParticles3D"]) and int(worst["Node"]) <= int(base["Node"]), "and no flash, particle or node either", "%s -> %s" % [base, worst])
+	_check(int(base["SubViewport"]) <= KillPovView.rig_cap() * 4, "the viewports it holds stay within the rig pool's size", str(base))
+
+
+func _churn_lap(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, ids: Array) -> void:
+	for id: Variant in ids:
+		var shot := aux.duplicate()
+		shot[0] = float(String(id).hash() & 0xFFFFFF)
+		view.present({"camera": cam, "aux": shot, "fov": 75.0, "behind": false})
+		await get_tree().process_frame
+		view.present({})
+	await get_tree().process_frame
+
+
+## SubViewports, particle emitters and all nodes under [param root].
+func _owned(root: Node) -> Dictionary:
+	var out := {"SubViewport": 0, "GPUParticles3D": 0, "Node": 0}
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		out["Node"] += 1
+		if n is SubViewport:
+			out["SubViewport"] += 1
+		elif n is GPUParticles3D:
+			out["GPUParticles3D"] += 1
+		stack.append_array(n.get_children())
+	return out
 
 
 ## footage-1217 #16/#17: a rig parked while a late addon group streamed holds the table's base-rifle stand-in under the

@@ -106,6 +106,8 @@ const OWNER_PARTS := 6
 static func owners_lines(root: Node, top: int) -> PackedStringArray:
 	var counts := {}
 	var totals := {}
+	var view_mb := {}
+	var view_mb_total := 0.0
 	var stack: Array = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
@@ -120,6 +122,13 @@ static func owners_lines(root: Node, top: int) -> PackedStringArray:
 			var key := "%s|/%s" % [kind, "/".join(parts)]
 			counts[key] = int(counts.get(key, 0)) + 1
 			totals[kind] = int(totals.get(kind, 0)) + 1
+			if n is SubViewport:
+				var view := n as SubViewport
+				# Colour target (and its depth, about the same again), times the MSAA samples a 3D view resolves from.
+				var samples: int = [1, 2, 4, 8][clampi(int(view.msaa_3d), 0, 3)]
+				var mb: float = float(view.size.x * view.size.y) * 8.0 * float(samples) / 1048576.0
+				view_mb[key] = float(view_mb.get(key, 0.0)) + mb
+				view_mb_total += mb
 		stack.append_array(n.get_children())
 	var out := PackedStringArray()
 	for kind in OWNED:
@@ -132,6 +141,15 @@ static func owners_lines(root: Node, top: int) -> PackedStringArray:
 		for i in mini(top, rows.size()):
 			parts.append("%s %d" % [rows[i][1], rows[i][0]])
 		out.append("%s %d | %s" % [kind, int(totals.get(kind, 0)), ", ".join(parts)])
+	# The texture memory the viewports hold (render targets count in tex_mb): by owner, so a tex_mb climb says whose.
+	var mbs: Array = []
+	for key: String in view_mb:
+		mbs.append([view_mb[key], key.substr("SubViewport|".length())])
+	mbs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var mb_parts := PackedStringArray()
+	for i in mini(top, mbs.size()):
+		mb_parts.append("%s %.1f" % [mbs[i][1], mbs[i][0]])
+	out.append("SubViewportMB %.1f | %s" % [view_mb_total, ", ".join(mb_parts)])
 	return out
 
 
