@@ -13,11 +13,16 @@ const SCREEN_BOTTOM_Y := 0.97
 ## Both hands' knuckles (every finger's first joint) and wrists, projected through the eye's lens on a 16:9 view:
 ## {most: the largest x and y of any point (INF for a point behind the eye), line: each hand's box}.
 static func hands(client: Node) -> Dictionary:
-	var held: GSPlayerViewArms = (client.get("view_arms") as Node3D).get(&"arms")
-	var camera: Camera3D = client.get("player").camera
+	return hands_of((client.get("view_arms") as Node3D).get(&"arms"), client.get("player").camera)
+
+
+## [method hands] for any arm rig and lens (the kill view's replay camera too).
+static func hands_of(held: GSPlayerViewArms, camera: Camera3D) -> Dictionary:
 	var to_cam := camera.global_transform.affine_inverse()
 	var half := tan(deg_to_rad(camera.fov) * 0.5)
 	var most := Vector2(-INF, -INF)
+	var least := Vector2(INF, INF)
+	var boxes := {}
 	var line := ""
 	for hand: GSViewHand in held.hands():
 		var skeleton: Skeleton3D = hand.get(&"_skeleton")
@@ -35,8 +40,10 @@ static func hands(client: Node) -> Dictionary:
 			lo = lo.min(s)
 			hi = hi.max(s)
 		most = most.max(hi)
+		least = least.min(lo)
+		boxes[hand.name] = Rect2(lo, hi - lo)
 		line += " %s x %.2f-%.2f y %.2f-%.2f" % [hand.name, lo.x, hi.x, lo.y, hi.y]
-	return {"most": most, "line": line}
+	return {"most": most, "least": least, "boxes": boxes, "line": line}
 
 
 static func on_screen(most: Vector2) -> bool:

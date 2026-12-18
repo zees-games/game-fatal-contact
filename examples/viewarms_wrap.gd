@@ -2,12 +2,19 @@ extends RefCounted
 ## headless_viewarms' firing-hand wrap measure, split out for the file size gate.
 
 const FcViewArms := preload("../game/fc_view_arms.gd")
+const Footage := preload("viewarms_footage.gd")
+const ViewarmsScreen := preload("viewarms_screen.gd")
 
 ## The firing hand's wrap ([method check]): tip distance from the handle's line (metres, world), and the
 ## least cosines of fingers to barrel and palm to the gun's side.
 const WRAP_TIP_M := 0.035
 const WRAP_ALONG := 0.5
 const WRAP_PALM := 0.5
+## A stock-wrist firing hand (FcViewArms kind `sniper`: the marksman and the sniper) points its fingers down and forward
+## round the wrist's underside by design (GSViewHandPoses `_sniper_wrist`, fingers (0, -0.9, 0.45)), so it is held to a
+## lower along-the-barrel cosine and its tips may close under the wrist's line instead of to its left.
+const WRAP_ALONG_WRIST := 0.35
+const WRAP_LEFT_WRIST_M := -0.01
 
 
 ## A sidearm's firing hand wraps its handle: the palm on the handle's right side, the middle and ring tips closed round
@@ -42,24 +49,45 @@ static func check(suite: Node, id: StringName) -> void:
 	var depth := -(held.global_transform.affine_inverse() * at).z
 	var min_depth: float = held.get(&"hand_min_depth")
 	suite._check(depth >= min_depth, "%s hip: the firing grip sits %.3f m out, at least the arms' nearest wrist %.2f, so the hand stays on it" % [id, depth, min_depth])
-	suite._check(off <= WRAP_TIP_M and left >= 0.0 and along >= WRAP_ALONG and palm_in >= WRAP_PALM,
-		"%s hip: the firing fingers close round the handle (tips %.3f m off its line, at most %.3f; %.3f m to its left)" % [id, off, WRAP_TIP_M, left],
-		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, WRAP_ALONG, palm_in, WRAP_PALM])
+	var wrist: bool = FcViewArms.hand_kinds.get(id, &"") == &"sniper"
+	var want_along := WRAP_ALONG_WRIST if wrist else WRAP_ALONG
+	var want_left := WRAP_LEFT_WRIST_M if wrist else 0.0
+	suite._check(off <= WRAP_TIP_M and left >= want_left and along >= want_along and palm_in >= WRAP_PALM,
+		"%s hip: the firing fingers close round the %s (tips %.3f m off its line, at most %.3f; %.3f m to its left, at least %.2f)" % [id, "stock wrist" if wrist else "handle", off, WRAP_TIP_M, left, want_left],
+		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [along, want_along, palm_in, WRAP_PALM])
 
 
 ## The hip phase's checks of one gun.
 static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	suite._check_arms_layer(me, id)
+	var hip_seen := ViewarmsScreen.hands(suite._client)
+	print("  note  %s hip: hands on the 16:9 frame%s" % [id, hip_seen.line])
+	if id in Footage.HIP_CLEAR_OF_HUD:
+		# Only hands drawn on the frame: the knife parks its empty hand far off it (x -4, y 10).
+		var drawn_most := Vector2(-INF, -INF)
+		for box: Rect2 in (hip_seen.boxes as Dictionary).values():
+			if box.intersects(Rect2(0.0, 0.0, 1.0, 1.0)):
+				drawn_most = drawn_most.max(box.end)
+		var slack := float(Footage.HIP_HUD_SLACK.get(id, 0.0))
+		suite._check(drawn_most.x <= ViewarmsScreen.HUD_COLUMN_X + slack and drawn_most.y <= ViewarmsScreen.SCREEN_BOTTOM_Y,
+			"%s hip: the drawn hands are clear of the HUD column (+%.2f) and the bottom edge" % [id, slack], hip_seen.line)
 	if id in suite.SIDEARMS:
 		suite._check_support_height(id)
 		suite._check_hands_on_screen(id)
 	# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge 2026-12-16).
-	if id in suite.SIDEARMS or id in [&"rifle", &"smg", &"lmg"]:
+	# The machine pistol, battle, burst and marksman rifles and the minigun too: their firing hands sat beside or
+	# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10).
+	if id == &"knife":
+		Footage.check_knife_grip(suite)
+		await Footage.check_knife_swing(suite)
+	if id in suite.SIDEARMS or id in suite.WRAPPED_LONG:
 		check(suite, id)
 		suite._check_mesh_contact(id)
 		suite._check_handle_loop(id)
 	if String(AwWeaponArt.row_of(id).get("tier", "")) in ["primary", "heavy"]:
-		suite._check_support_contact(id)
+		Footage.check_support_contact(suite, id)
+	if float(AwWeaponArt.row_of(id).get("bolt_lift", 0.0)) != 0.0:
+		await Footage.check_bolt_hand(suite, me, id)
 	# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
 	# (FC judge, shotgun D1, 2026-12-17). No upright handle, so no handle loop.
 	if id == &"shotgun":

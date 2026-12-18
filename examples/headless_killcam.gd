@@ -7,9 +7,10 @@ const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const Passes := preload("headless_killcam_passes.gd")
+const ReplayHands := preload("killcam_replay_hands.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 94
+const EXPECTED_CHECKS := 96
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -130,6 +131,7 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	await _wait(1.05)
 	_check(KillPov.is_replay_camera(kv.camera), "the kill view's camera is flagged as a replay")
 	_check(_tags_visible(bots, me) == 0, "no health bar shows over anybody during the kill view")
+	await ReplayHands.check_own_gun_off(self, kv)
 	var hud: Object = _client.get("hud")
 	_check(hud != null and String(hud.get(&"roam_hint")) == "", "no spectate key prompt (Free camera) over the killer's screen (owner 2026-12-17)",
 		str(hud.get(&"roam_hint")) if hud != null else "no hud")
@@ -145,6 +147,9 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	var screen: Node = _client.get_node_or_null("KillViewScreen")
 	_check(screen != null and screen.hands == null, "the killer's viewmodel is gone when the replay ends")
 	_check(not KillPov.is_replay_camera(kv.camera), "and the camera is no longer flagged")
+	# process_frame fires before that frame's _process: the kill view may end after the presentation ran in its frame, so
+	# the restore lands one frame later. Two signals put one whole frame of _process between the end and the check.
+	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(ballot.modulate.a == 1.0 and ballot.visible, "the ballot is drawn again once the replay ends", str(ballot.modulate.a))
 	ballot.queue_free()
@@ -473,6 +478,8 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	_check_stand_in_rig(view, cam, aux)
 	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
+	# Looking away from the wall: 2 m off it a long gun was still pulled back by it, off the frame (a wall pose, not the hold).
+	await ReplayHands.check(self, view, cam, aux, wall_eye - wall_dir * 2.0, -wall_dir)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
 	await _check_behind_clear(view, cam, aux, wall_eye, wall_dir, mask)
 	cam.queue_free()
