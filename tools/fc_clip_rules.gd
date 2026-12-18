@@ -40,3 +40,18 @@ static func skip_reason(clip: String, id: StringName, def: GSWeaponDef) -> Strin
 ## melee wait: filmed 0.04 s after the press the knife never showed a slash in 30 frames (FC knife judge 2026-12-18 D4).
 static func one_per_press(def: GSWeaponDef) -> bool:
 	return def != null and def.fire_mode == GSWeaponDef.Fire.SEMI and not def.tags.has(&"melee")
+
+
+## Seconds after a melee press when the view model's swing is at its widest (the key turned furthest off the hold, at
+## the family's swing time): when a knife clip is filmed. At gs-game's 0.12 s the blade had barely left the hold, and 30
+## frames showed no slash on any camera (FC knife judge 2026-12-18 D1); the swing's big keys are at about 0.16-0.21 s.
+static func swing_peak_wait() -> float:
+	var tun := AwWeaponPoseTunables.new()
+	var best_t := 0.0
+	var best := -1.0
+	for key: Array in tun.swing_keys:
+		var turn: float = (key[2] as Vector3).length()
+		if turn > best:
+			best = turn
+			best_t = float(key[0])
+	return best_t * tun.swing_seconds

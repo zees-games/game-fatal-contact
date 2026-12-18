@@ -617,6 +617,17 @@ func _check_mesh_contact(id: StringName) -> void:
 
 
 ## The knife is in the fist, not beside it: palm and the middle and ring tips within KNIFE_GRIP_M of the knife's own mesh.
+## Degrees a swing's keys [param keys] ([t, offset, rot]) are turned at fraction [param t], linear between keys.
+static func _key_turn(keys: Array, t: float) -> float:
+	for i in range(1, keys.size()):
+		var b: Array = keys[i]
+		if t <= float(b[0]):
+			var a: Array = keys[i - 1]
+			var f := inverse_lerp(float(a[0]), float(b[0]), t)
+			return (a[2] as Vector3).lerp(b[2] as Vector3, f).length()
+	return 0.0
+
+
 func _check_knife_grip() -> void:
 	var arms: Node3D = _client.get("view_arms")
 	var held: GSPlayerViewArms = arms.get(&"arms")
@@ -630,6 +641,13 @@ func _check_knife_grip() -> void:
 	var knife_early := ClipRules.one_per_press(catalogue.get_def(&"knife"))
 	var pistol_early := ClipRules.one_per_press(catalogue.get_def(&"pistol"))
 	_check(not knife_early and pistol_early, "knife hip: the capture films the knife's swing on the melee wait, a pistol's press on the gun's (knife early %s, pistol early %s)" % [knife_early, pistol_early])
+	# And the melee wait lands in the swing, not before it: at 0.12 s the blade had barely left the hold and 30 frames
+	# showed no slash on any camera (1218 judge D1). Both the view swing and the person's (world model) are well turned.
+	var wait := ClipRules.swing_peak_wait()
+	var world_turn := _key_turn(AwWorldModel.SWING_KEYS, wait / AwWorldModel.SWING_SECONDS)
+	var tun := AwWeaponPoseTunables.new()
+	var view_turn := _key_turn(tun.swing_keys, wait / tun.swing_seconds)
+	_check(wait >= 0.15 and wait <= 0.3 and view_turn >= 30.0 and world_turn >= 30.0, "knife hip: the capture films the swing at its peak (wait %.3f s, view turned %.0f deg, person's arm %.0f deg; 0.15-0.3 s, both at least 30)" % [wait, view_turn, world_turn])
 	var hand: GSViewHand = held.hands()[0]
 	var k: float = arms.get(&"_depth")
 	var cam := (_client.get("player").camera as Camera3D).global_transform
