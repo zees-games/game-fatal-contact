@@ -260,6 +260,7 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	var turned := {"rest": INF, "most": 0.0, "phase": "-"}
 	var mag := {"n": 0, "far": 0.0, "phase": "-"}
 	var wrap := {"n": 0, "open": 0, "line": "-"}
+	var step := {"last": null, "most": 0.0}
 	while me.arsenal.is_reloading():
 		await _sample(worst, 0.0)
 		if _holding():
@@ -269,6 +270,15 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 		Footage.reload_mag_in_hand(self, me, id, mag)
 		if id in SCREEN_RELOADS and _holding():
 			ViewarmsScreen.worst(_client, seen)
+		step.last = _gun_in_view(me)
+	# Lab reload_empty #45 (launcher): the slide held back through the reload was let go in one frame as it ended (0.073 m).
+	for _i in 8:
+		await _sample(worst, 0.0)
+		var now: Variant = _gun_in_view(me)
+		if step.last is Vector3 and now is Vector3:
+			step.most = maxf(float(step.most), (now - (step.last as Vector3)).length())
+		step.last = now
+	_check(float(step.most) <= RELOAD_END_STEP_M, "%s reload end: the gun moves at most %.2f m a frame as the reload lets go (%.3f m)" % [id, RELOAD_END_STEP_M, step.most])
 	if id in SCREEN_RELOADS:
 		_check(seen.n > 0 and seen.out == 0, "%s reload: both hands stay on screen on every frame (%d of %d frames off it, worst %+.2f past the edge)" % [id, seen.out, seen.n, seen.off], "%s; off by phase %s" % [seen.line, seen.get("phases", {})])
 	# footage-1217 seg1 #11, seg2 #17: the quad launcher's rear-tube reload swung it about the grip until the screen showed
@@ -280,6 +290,20 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	ViewarmsWrap.reload_checks(self, id, wrap)
 	_check(grew.n > 0 and absf(grew.drift) <= ViewarmsSize.max_drift(), "%s reload: the drawn view model keeps its hip size (%s %+.0f%%, largest mesh %s, %d frames)" % [id, grew.key, grew.drift * 100.0, grew.mesh, grew.n])
 	return true
+
+
+## The most the drawn gun may move between two frames across a reload's end, metres.
+const RELOAD_END_STEP_M := 0.03
+
+
+## The drawn gun's position in the camera's frame, or null when there is none.
+func _gun_in_view(me: Node) -> Variant:
+	var model: AwViewModel = me.weapons.view_model()
+	var gun: Node3D = model.get(&"_weapon") if model != null else null
+	var cam: Camera3D = _client.get("player").camera if _client != null else null
+	if gun == null or cam == null or not gun.is_inside_tree():
+		return null
+	return cam.global_transform.affine_inverse() * gun.global_position
 
 
 ## Near a wall AwViewOverlay draws only the view model's layer over the world: arms on any other layer stay behind
