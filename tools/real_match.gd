@@ -38,7 +38,9 @@ var actions: PackedStringArray = []
 var fits: PackedStringArray = []
 var _listing := false
 ## The frame [method _drive] last drove (the base drive's fire press is every 9th, held for 6).
-var _was_reloading := false
+## Capture frames (about 0.3 s each) the drive keeps fire off after a reload ends.
+const RELOAD_HOLD_FRAMES := 4
+var _hold_left := 0
 var _frame_i := -1
 
 
@@ -144,17 +146,22 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
 
 
-## The frame after a reload ends holds fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD
-## never showed the loaded count and read as a reload that changed nothing (rm13 launcher D1).
+## The frames after a reload ends hold fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD
+## never showed the loaded count and read as a reload that changed nothing (rm13 launcher D1). One held frame was not enough either:
+## rm17/rm18 filmed 1 | 11 in two 4 fps cells and the judge read the next shot's 0 | 11 as "never loads" (headless_rockets proves the
+## game loads it), so the loaded gun is held for [constant RELOAD_HOLD_FRAMES] frames.
 func _hold_after_reload(me: Node) -> void:
 	var arsenal: Variant = me.get(&"arsenal") if me != null else null
 	if arsenal == null:
 		return
 	var reloading := bool((arsenal as Object).call(&"is_reloading"))
+	if reloading:
+		_hold_left = RELOAD_HOLD_FRAMES
 	# Also while it runs: a drive that pressed fire just before the reload ended fired as it ended.
-	if _was_reloading or reloading:
+	if reloading or _hold_left > 0:
 		_hold(Bindings.FIRE, false)
-	_was_reloading = reloading
+	if not reloading and _hold_left > 0:
+		_hold_left -= 1
 
 
 func _release_inputs() -> void:

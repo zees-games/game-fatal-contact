@@ -14,8 +14,8 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 ## [codeblock] godot --headless --path . res://examples/headless_rockets.tscn [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_SECTIONS := 4
-const EXPECTED_CHECKS := 43
+const EXPECTED_SECTIONS := 5
+const EXPECTED_CHECKS := 48
 
 var _checks := 0
 var _failed := 0
@@ -60,6 +60,7 @@ func _run() -> void:
 	_test_rules(game)
 	await _test_grenades(game)
 	await _test_rocketjump(game, 10, 11)
+	await _test_launcher_reload(game, 11)
 	_test_view_and_menu(game)
 
 	print("")
@@ -252,6 +253,45 @@ func _rise(game: FcGame, id: int, ticks: int) -> float:
 		await get_tree().physics_frame
 		top = maxf(top, game.player_for(id).controller.state.position.y)
 	return top - start
+
+
+## One tick of [param id]'s commands with [param buttons] held on the weapon command.
+func _press(game: FcGame, id: int, buttons: int) -> void:
+	var w := GSWeaponCommand.new()
+	w.buttons = buttons
+	game.tick({id: [GSFpsCommand.new(), w]})
+	await get_tree().physics_frame
+
+
+## rm17/rm18 launcher D1 ("reload spends reserve but never loads"): the single launcher fired, reloaded and fired again through the
+## player's own commands. The filmed HUD showed 1 | 11 for two cells and the capture drive then fired it; this keeps the game side honest.
+func _test_launcher_reload(game: FcGame, id: int) -> void:
+	_entered += 1
+	print("launcher reload")
+	var arsenal := game.player_for(id).arsenal
+	var given := arsenal.give(&"launcher")
+	var def: GSWeaponDef = arsenal.catalogue.get_def(&"launcher")
+	var _held := arsenal.equip(def.slot)
+	for _k in TICK_RATE:
+		await _press(game, id, 0)
+	var slot := arsenal.current()
+	_check(given.ok and slot != null and slot.magazine == 1 and arsenal.ammo().count(def.ammo_type) == 12, "the launcher comes loaded 1 | 12", "%s | %s" % [slot.magazine if slot != null else -1, arsenal.ammo().count(def.ammo_type)])
+	await _press(game, id, GSWeaponCommand.BUTTON_ATTACK)
+	for _k in TICK_RATE:
+		await _press(game, id, 0)
+	_check(slot.magazine == 0, "one shot empties it", "%d | %d, reloading %s" % [slot.magazine, arsenal.ammo().count(def.ammo_type), arsenal.is_reloading()])
+	await _press(game, id, GSWeaponCommand.BUTTON_RELOAD)
+	var ticks := 0
+	while ticks < TICK_RATE * 6 and (arsenal.is_reloading() or ticks == 0):
+		await _press(game, id, 0)
+		ticks += 1
+	_check(not arsenal.is_reloading(), "the reload finishes", "%d ticks" % ticks)
+	_check(slot.magazine == 1 and arsenal.ammo().count(def.ammo_type) == 11, "and loads the round it spent: 1 | 11", "%d | %d" % [slot.magazine, arsenal.ammo().count(def.ammo_type)])
+	await _press(game, id, GSWeaponCommand.BUTTON_ATTACK)
+	for _k in 4:
+		await _press(game, id, 0)
+	_check(slot.magazine == 0 and arsenal.ammo().count(def.ammo_type) == 11, "and the loaded round fires", "%d | %d" % [slot.magazine, arsenal.ammo().count(def.ammo_type)])
+	_finished += 1
 
 
 ## Owner batch item 10: the Rocketjump throws its own shooter and spares them; a plain missile hurts and does not.
