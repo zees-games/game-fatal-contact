@@ -11,20 +11,21 @@ const SCREEN_BOTTOM_Y := 0.97
 
 
 ## Both hands' knuckles (every finger's first joint) and wrists, projected through the eye's lens on a 16:9 view:
-## {most: the largest x and y of any point (INF for a point behind the eye), line: each hand's box}.
-static func hands(client: Node) -> Dictionary:
-	return hands_of((client.get("view_arms") as Node3D).get(&"arms"), client.get("player").camera)
+## {most: the largest x and y of any point (INF for a point behind the eye), line: each hand's box}. [param firing_only]
+## measures the firing hand alone: a one-handed knife leaves the free hand down out of the view on purpose.
+static func hands(client: Node, firing_only := false) -> Dictionary:
+	return hands_of((client.get("view_arms") as Node3D).get(&"arms"), client.get("player").camera, firing_only)
 
 
 ## [method hands] for any arm rig and lens (the kill view's replay camera too).
-static func hands_of(held: GSPlayerViewArms, camera: Camera3D) -> Dictionary:
+static func hands_of(held: GSPlayerViewArms, camera: Camera3D, firing_only := false) -> Dictionary:
 	var to_cam := camera.global_transform.affine_inverse()
 	var half := tan(deg_to_rad(camera.fov) * 0.5)
 	var most := Vector2(-INF, -INF)
 	var least := Vector2(INF, INF)
 	var boxes := {}
 	var line := ""
-	for hand: GSViewHand in held.hands():
+	for hand: GSViewHand in held.hands().slice(0, 1 if firing_only else 2):
 		var skeleton: Skeleton3D = hand.get(&"_skeleton")
 		var points: Array[Vector3] = [hand.global_position]
 		for chain: Array in hand.get(&"_joints"):
