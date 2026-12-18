@@ -243,9 +243,9 @@ func _new_hands() -> AwViewModel:
 	model.hands_depth_comp = FcViewArms.hold_depth_comp
 	# cl_equip_reuse: a parked rig keeps one put-away build; the rest go to the shared store, not one cache of six per rig (ten rigs).
 	model.equip_cache_limit = preload("fc_hitch_cvars.gd").killview_rig_keeps()
-	# cl_killview_overlay_scale (fc_weapons 70+): the wall-free pass's target as a fraction of the picture; 1 changes nothing.
-	if preload("fc_view_cvars.gd").has_port_levers() and preload("fc_view_cvars.gd").killview_scale < 1.0:
-		model.set("overlay_scale", preload("fc_view_cvars.gd").killview_scale)
+	# cl_killview_overlay_scale: the wall-free pass's target as a fraction of the picture; 1 changes nothing.
+	if preload("fc_view_cvars.gd").killview_scale < 1.0:
+		model.set_overlay_scale(preload("fc_view_cvars.gd").killview_scale)
 	return model
 
 
