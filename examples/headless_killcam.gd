@@ -10,8 +10,9 @@ const Passes := preload("headless_killcam_passes.gd")
 const ReplayHands := preload("killcam_replay_hands.gd")
 const Churn := preload("killcam_churn.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
+const ViewCvars := preload("../game/fc_view_cvars.gd")
 
-const EXPECTED_CHECKS := 99
+const EXPECTED_CHECKS := 100
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -166,6 +167,7 @@ func _test_kill_mesh_ids() -> void:
 	for id: Variant in table.slice(0, 2):
 		cover.append(AwWeaponArtTable.table()[id])
 	_check(HitchCvars.VARS.has(&"cl_killview_warm_all") and HitchCvars.killview_warm_all, "cl_killview_warm_all is a hitch cvar, on by default")
+	_check(is_equal_approx(AwViewOverlay.release_idle_sec, ViewCvars.DEFAULT_IDLE_SEC) and ViewCvars.DEFAULT_IDLE_SEC < 4.0, "cl_view_overlay_idle_sec holds idle overlay ports shorter than the addon's 4 s", str(AwViewOverlay.release_idle_sec))
 	var all: Array = Prewarm.kill_mesh_ids(cover, false, true)
 	_check(table.size() > 2 and all.size() == table.size(), "with late views the cover holds every weapon on the kill view", "%d of %d" % [all.size(), table.size()])
 	_check(Prewarm.kill_mesh_ids(cover, false, false) == table.slice(0, 2), "cl_killview_warm_all 0 holds only the cover's guns")

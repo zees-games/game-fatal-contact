@@ -124,9 +124,10 @@ static func owners_lines(root: Node, top: int) -> PackedStringArray:
 			totals[kind] = int(totals.get(kind, 0)) + 1
 			if n is SubViewport:
 				var view := n as SubViewport
-				# Colour target (and its depth, about the same again), times the MSAA samples a 3D view resolves from.
+				# Measured with tools/viewport_mem.sh (RD, 1080p): about 20 bytes a pixel per MSAA sample (colour, depth and the 3D buffers),
+				# more again when the view's environment has glow, SSAO or SSR.
 				var samples: int = [1, 2, 4, 8][clampi(int(view.msaa_3d), 0, 3)]
-				var mb: float = float(view.size.x * view.size.y) * 8.0 * float(samples) / 1048576.0
+				var mb: float = float(view.size.x * view.size.y) * 20.0 * float(samples) / 1048576.0
 				view_mb[key] = float(view_mb.get(key, 0.0)) + mb
 				view_mb_total += mb
 		stack.append_array(n.get_children())
