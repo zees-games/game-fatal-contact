@@ -117,6 +117,9 @@ static var team_gloves: Dictionary[StringName, Color] = {}
 ## and seams washed out to a flat pale grey under the sun (FC judge, B5a round 1: revolver D2 "no leather or knuckle detail").
 const GLOVE_VALUE := 0.6
 const GLOVE_SATURATION := 0.8
+## The glove's own leather: a warm brown (hue, saturation, value) apart from both the sleeve's grey-green and skin, so it
+## reads as a glove in the sun and keeps its seams (FC judge B9: lmg glove read as flesh, revolver glove flat grey).
+const GLOVE_LEATHER := Color(0.36, 0.25, 0.17)
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
 ## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
 ## Edit or add ids. Empty: fc_military's bare forearms filled the view as flat orange tubes in every FC judge pass
@@ -558,8 +561,7 @@ func _dress(worn_body: StringName) -> void:
 static func glove_for(body_id: StringName) -> Color:
 	if team_gloves.has(body_id):
 		return team_gloves[body_id]
-	var sleeve := sleeve_for(body_id)
-	return Color.from_hsv(sleeve.h, sleeve.s * GLOVE_SATURATION, maxf(sleeve.v, GLOVE_VALUE))
+	return GLOVE_LEATHER
 
 
 ## The first-person sleeve colour of [param body_id]: its [member body_sleeves] one, below [constant BODY_SLEEVES_LEVEL]
