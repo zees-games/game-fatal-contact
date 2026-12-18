@@ -7,12 +7,17 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 const CROWDS := [32, 64, 128]
 const KILLS_PER_CROWD := 2
 ## One to go live, then per crowd: two setup checks, three per kill and two over the round.
-const EXPECTED_CHECKS := 31
+const EXPECTED_CHECKS := 34
 ## How far a recorded body may sit from the authoritative one: the recording is the drawn body,
 ## at most a tick behind the tick state, plus the frame the two clocks are read apart.
 const RECORD_TOLERANCE_M := 0.6
 ## A body that moved more than this between two of our samples respawned or teleported: not compared.
 const JUMP_M := 1.5
+## Nodes the tree may gain across the second death of a crowd: the pools (ragdolls, kill view, effects, drops) fill on the first
+## and are reused after, so a death that leaves nodes behind shows here (the 10-minute soak is tools/soak_curve.sh --client).
+const DEATH_NODE_SLACK := 100
+## ... plus this per bot: the crowd's own effects pool grows with it (180 at 128 bots on the first run).
+const DEATH_NODE_PER_BOT := 2
 
 ## The kill view and the final killcam replay from rows recorded as the match runs. With many bots, a recorded row must be where the body was then
 ## (the remote LOD skips presenting most of them each frame), not where it was last posed. Every bot's tick position is kept here as the authority,
@@ -141,6 +146,7 @@ func _test_crowd(crowd: int) -> void:
 	await _wait(4.0)
 	var since: float = _host.now_fn.call()
 	var thinned := 0
+	var nodes_after_first := 0
 	for k in KILLS_PER_CROWD:
 		var me: Object = _client.get("player")
 		await _until(func() -> bool: return me.is_alive(), 20.0)
@@ -168,7 +174,13 @@ func _test_crowd(crowd: int) -> void:
 		_check(posed[0] > 0 and posed[1] == 0,
 			"%d bots, kill %d: every body the replay drew stands where its row puts it" % [crowd, k + 1],
 			"%d compared, %d off, worst %.2f m (id %s)" % posed)
+		if k == 0:
+			nodes_after_first = get_tree().get_node_count()
 	await _wait(1.0)
+	var gained := get_tree().get_node_count() - nodes_after_first
+	var allowed := DEATH_NODE_SLACK + DEATH_NODE_PER_BOT * crowd
+	_check(gained <= allowed, "%d bots: the second death adds at most %d nodes (pools are reused, nothing is left behind)" % [crowd, allowed],
+		"%d gained, %d in the tree" % [gained, get_tree().get_node_count()])
 	_check(thinned > 0, "%d bots: the remote LOD skipped bodies while a replay was posed (the case this covers)" % crowd, str(thinned))
 	var swept := _sweep(buffer, since)
 	# Above cl_killcam_crowd the killcam records at cl_killcam_crowd_hz, so the row floor scales with it.
