@@ -16,7 +16,7 @@ const FcModes := preload("../game/fc_modes.gd")
 
 ## Checks _test_solo makes (with _test_dead_maps and part 2), the same on every machine. Both
 ## report paths add to this one number, so a new solo check is counted once, in one place.
-const SOLO_CHECKS := 44
+const SOLO_CHECKS := 46
 ## Checks per present map: four in "every listed map loads" and one in the picker section.
 const PER_MAP_CHECKS := 5
 ## Checks of the linked path that do not depend on the map count: "at least one present" and
@@ -124,6 +124,13 @@ func _test_solo() -> void:
 		"cp-orange-x3 is a suggested pack")
 	_check(solo_detail.get("map:crackhouse", "") == "Deathmatch map", "crackhouse reads 'Deathmatch map'")
 	_check(solo_detail.get("map:gg-garage", "") == "Gun game map", "gg-garage reads 'Gun game map'")
+	# Footage 2026-12-17: the change-map menu read "Deathmatch map, delivered as gamemann/cp-..." for the cp maps.
+	_check(solo_detail.get("map:cp-orange-x3", "") == "Control point map", "cp-orange-x3 reads 'Control point map'")
+	var keyed: Array[String] = []
+	for def: GSMapDef in solo.maps:
+		if def.description.contains("@") or def.description.contains("gamemann/"):
+			keyed.append(String(def.id))
+	_check(keyed.is_empty(), "no published map's description prints its pack key (%s)" % ", ".join(keyed))
 	var pick := await FcMaps.mount_delivered(solo.get_map(&"crackhouse"), GSMapLoader.new(), solo)
 	_check(not pick.ok, "picking an unfetched pack with no cloud client fails")
 	_check(solo.get_map(&"gg-garage") != null, "the failed pick leaves the catalogue usable")

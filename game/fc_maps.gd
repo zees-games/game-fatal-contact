@@ -163,7 +163,8 @@ static func delivered_def(key: String) -> GSMapDef:
 	def.author = "unknown"
 	def.enabled = in_rotation(def.id)
 	def.tier = 1
-	def.description = "%s, delivered as %s." % [imported_label(def.id), key]
+	# Never the key: a menu or ballot prints the description, and "gamemann/cp-orange-x3@1.0.7" is an id, not words.
+	def.description = "%s, downloaded when it is played." % imported_label(def.id)
 	def.meta = {
 		"builder": "FcMap.by_id",
 		"imported": true,

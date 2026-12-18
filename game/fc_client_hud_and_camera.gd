@@ -250,6 +250,9 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 	var weapon := String(info.get("weapon", ""))
 	var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(StringName(weapon)) if weapon != "" else null
 	shown["weapon"] = def.display_name if def != null and def.display_name != "" else weapon.capitalize()
+	# The gun the label names is the one drawn when the recording's own weapon reads unknown.
+	if is_instance_valid(_killer_arms_pov):
+		_killer_arms_pov.set(&"kill_weapon", StringName(weapon))
 	# Stamped before the play, so its watch holds the frame the play's own setup lands in.
 	FcLoadTimeline.first_use("killview")
 	# A board left up (the summary one, or a Tab whose release the death swallowed) would sit over the view.

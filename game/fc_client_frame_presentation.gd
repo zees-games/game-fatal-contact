@@ -113,6 +113,10 @@ func _watch_projectiles() -> void:
 	if layer != null and not layer.detonated.is_connected(_on_detonated):
 		layer.detonated.connect(_on_detonated)
 
+## The spectator's key hint: how to leave free flight, or how to start it when this spectator may.
+static func roam_hint_for(roaming: bool, can_roam: bool) -> String:
+	return "Back to players" if roaming else ("Free camera" if can_roam else "")
+
 ## Whether the screen shows a replay (the kill view or final killcam): live pickup prompts do not belong over it.
 func _in_replay_view() -> bool:
 	return is_inside_tree() and KillPovRules.is_replay_camera(get_viewport().get_camera_3d())
@@ -193,7 +197,8 @@ func _drive_spectator_camera() -> void:
 
 	var roaming := game.spectate.is_roaming(key)
 	if hud != null:
-		hud.roam_hint = "Back to players" if roaming else ("Free camera" if game.spectate.can_roam(key) else "")
+		# A replay (the kill view) is the killer's screen: the dead player's spectate key does nothing there.
+		hud.roam_hint = "" if _in_replay_view() else roam_hint_for(roaming, game.spectate.can_roam(key))
 
 	# The chase and death cameras are pulled out of the level by gs-spectate, given it.
 	var manager := game.spectate.manager
