@@ -67,7 +67,7 @@ const RELOAD_TURN_DEG := 30.0
 ## How far the gun's own magazine (its middle) may sit from the drawn support palm while the hand carries it (metres).
 const MAG_HAND_M := 0.08
 ## The reload phases in which the hand carries the gun's own magazine; `pouch` only when it was not dropped.
-const MAG_CARRIED: Array[String] = ["mag_out", "rise", "mag_in"]
+const MAG_CARRIED: Array[String] = ["mag_out", "rise", "show", "mag_in"]
 
 
 ## Keeps in [param mag] the farthest the gun's own magazine, out of its well, sat from the drawn support palm.

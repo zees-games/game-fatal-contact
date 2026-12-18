@@ -17,9 +17,13 @@ const EDGE := 0.02
 ## The magazine's larger drawn side out of the well, as a share of the screen's height: at the judge's sheet size a smaller
 ## one reads as a fleck in the glove (rm12 smg frame 12).
 const MAG_TALL_MIN := 0.15
+## How far (a share of the screen's height) the fresh magazine must be shown from its seat at least once: raised straight
+## under the receiver it stayed behind the gun and inside the glove, and the judge saw no magazine at all (rm14 smg D2, rifle D2).
+const MAG_CLEAR_MIN := 0.09
 
-## Guns checked: the real-match magazine guns the judge saw reload empty-handed.
-const WEAPONS: Array[StringName] = [&"smg", &"rifle"]
+## Guns checked: every rifle-style magazine gun, as a family (the judge saw the SMG and rifle reload empty-handed, rm12-rm14);
+## the bullpup is out until its model has its own magazine node (measured on another part, 0.56 m from the glove).
+const WEAPONS: Array[StringName] = [&"smg", &"rifle", &"carbine", &"battle_rifle", &"burst_rifle", &"marksman", &"drum_shotgun"]
 
 
 ## One reload frame into [param into] (keys mag_*, made on first use).
@@ -51,6 +55,7 @@ static func frame(suite: Node, into: Dictionary) -> void:
 		return
 	var dt := float(now - last) / 1000.0
 	into["mag_seen"] = float(into.get("mag_seen", 0.0)) + dt
+	into["mag_clear"] = maxf(float(into.get("mag_clear", 0.0)), at.distance_to(into.mag_rest) / size.y)
 	into["mag_tall"] = maxf(float(into.get("mag_tall", 0.0)), _drawn_size(camera, mag) / size.y)
 	var depth := -(camera.global_transform.affine_inverse() * (mag.global_transform * AwViewModel.HandReach.bounds_in(mag, mag).get_center())).z
 	into["mag_near"] = minf(float(into.get("mag_near", 99.0)), depth)
@@ -66,8 +71,9 @@ static func check(suite: Node, id: StringName, from: Dictionary) -> void:
 	var seen: float = from.get("mag_seen", 0.0)
 	var held: float = from.get("mag_held", 0.0)
 	var tall: float = from.get("mag_tall", 0.0)
-	suite._check(seen >= MAG_SEEN_S and held >= seen * MAG_HELD_SHARE and tall >= MAG_TALL_MIN,
-		"%s reload: the magazine is seen out of its well, on the screen clear of the HUD's corner, for %.2f s (at least %.2f), in the support glove for %.0f%% of it (at least %.0f%%), drawn up to %.2f of the screen's height (at least %.2f)" % [id, seen, MAG_SEEN_S, 100.0 * held / maxf(seen, 0.001), 100.0 * MAG_HELD_SHARE, tall, MAG_TALL_MIN],
+	var clear: float = from.get("mag_clear", 0.0)
+	suite._check(seen >= MAG_SEEN_S and held >= seen * MAG_HELD_SHARE and tall >= MAG_TALL_MIN and clear >= MAG_CLEAR_MIN,
+		"%s reload: the magazine is seen out of its well, on the screen clear of the HUD's corner, for %.2f s (at least %.2f), in the support glove for %.0f%% of it (at least %.0f%%), drawn up to %.2f of the screen's height (at least %.2f), shown %.2f of it from its seat (at least %.2f)" % [id, seen, MAG_SEEN_S, 100.0 * held / maxf(seen, 0.001), 100.0 * MAG_HELD_SHARE, tall, MAG_TALL_MIN, clear, MAG_CLEAR_MIN],
 		"%d frames, %d with it out, last out off the screen at %s, nearest %.3f m (camera near %.3f)" % [from.get("mag_n", 0), from.get("mag_out", 0), from.get("mag_off", "-"), from.get("mag_near", -1.0), from.get("cam_near", -1.0)])
 
 

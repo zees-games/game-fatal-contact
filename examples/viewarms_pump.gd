@@ -10,8 +10,9 @@ extends RefCounted
 const STROKE_SHARE := 0.12
 const HELD_S := 0.3
 ## ...but the gun is never flung: at a 30 degree tilt the next real match read each shot as the gun thrown about 40 degrees up, the
-## muzzle at the top of the screen (rm13 shotgun D1). The barrel's line may turn at most TURN_MAX_DEG from its rest line, shot included.
-const TURN_MAX_DEG := 24.0
+## muzzle at the top of the screen (rm13 shotgun D1), and at 22 degrees of roll plus 12 of tilt still about 40 (rm14 shotgun D1).
+## The pump is now a translation only, so the barrel's line may turn at most TURN_MAX_DEG from its rest line: the shot's kick.
+const TURN_MAX_DEG := 12.0
 
 
 static func check(suite: Node, id: StringName) -> void:
