@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 5
-const EXPECTED_CHECKS := 53
+const EXPECTED_CHECKS := 54
 
 var _checks := 0
 var _failed := 0
@@ -375,7 +375,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 
 	for id: StringName in [&"launcher", &"quad_launcher"]:
 		var node: Node = drawn[id]
-		_check(node.get_node_or_null(^"Exhaust") != null and node.get_child_count() == 3, "the %s flies its own missile, with a motor glow" % id, str(node.get_children()))
+		_check(node.get_node_or_null(^"Exhaust") != null and node.get_child_count() == 4, "the %s flies its own missile, with a motor glow" % id, str(node.get_children()))
 		var trail := node.get_node_or_null(^"Trail") as CPUParticles3D
 		_check(trail != null and not trail.local_coords and trail.lifetime >= 0.8 and trail.amount >= 24 and trail.position.z > 0.0,
 			"the %s leaves a smoke trail behind it in world space (never a hair-thin dart)" % id, str(trail))
@@ -386,6 +386,9 @@ func _test_view_and_menu(game: FcGame) -> void:
 		"the smoke puff is a soft round texture, never a flat square")
 	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
 	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
+	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D
+	_check(flame != null and flame.position.z > 0.4 and ((flame.mesh as SphereMesh).material as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED,
+		"a rocket has a lit flame ball at its tail, so from behind it is not a flat black disc", str(flame))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
 	view.queue_free()
 	_test_muzzle_start(game)
