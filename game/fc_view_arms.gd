@@ -113,8 +113,9 @@ const OWN_ARMS_LEVEL := 61
 static var team_gloves: Dictionary[StringName, Color] = {}
 ## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew
 ## the hands as dark brown blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value
-## 0.69, saturation 0.32 from the tan sleeve's 0.40) read as a glove with its knuckles in the real-match light.
-const GLOVE_VALUE := 0.69
+## 0.69, saturation 0.32 from the tan sleeve's 0.40) read as a glove with its knuckles in the real-match light, but its pads
+## and seams washed out to a flat pale grey under the sun (FC judge, B5a round 1: revolver D2 "no leather or knuckle detail").
+const GLOVE_VALUE := 0.6
 const GLOVE_SATURATION := 0.8
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
 ## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.

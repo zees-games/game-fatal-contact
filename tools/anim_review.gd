@@ -304,7 +304,7 @@ func _sample_arms(out: Dictionary, view, cam: Camera3D, to_cam: Transform3D, wea
 		out["kind"] = str(grip.kind)
 	# The off-hand's target against the gun's own parts: a support point in the air is a hand that grips nothing.
 	if grip != null and grip.is_valid() and grip.is_two_hand() and weapon != null and weapon.get_parent() is Node3D:
-		out["support_off"] = snappedf(ModelChecks.gap_to_parts(grip.support_world(), ModelChecks.parts(weapon.get_parent() as Node3D)), 0.0001)
+		out["support_off"] = snappedf(ModelChecks.gap_to_parts(_support_on_gun(view, grip), ModelChecks.parts(weapon.get_parent() as Node3D)), 0.0001)
 	if "run" in arms:
 		out["run"] = snappedf(float(arms.get(&"run")), 0.001)
 	if not out["holding"] or not (arms.arms() is GSHumanoidFigure):
@@ -343,6 +343,17 @@ func _sample_arms(out: Dictionary, view, cam: Camera3D, to_cam: Transform3D, wea
 
 
 ## The hand-to-grip error fields of a sample: the wrist target miss per hand in camera space, and the reach debug line.
+## The support target in the gun's own space: the hands are posed in a frame shrunk toward the eye (AwHandsFrame, life-size
+## hands), so grip.support_world() lies on the same eye ray as the gun's fore-end but nearer, and measured against the gun's
+## parts it read 0.3-0.7 m "off" on a hand that sat on the fore-end on screen (lane B5a 2026-12-18).
+func _support_on_gun(view, grip: GSViewGrip) -> Vector3:
+	var animated = view.get("_animated") if view != null else null
+	var frame = view.get("_hands_frame") if view != null else null
+	if animated is Node3D and frame != null and grip.anchor == frame and (view as Node3D).is_inside_tree():
+		return (view as Node3D).global_transform * (animated as Node3D).transform * grip.support
+	return grip.support_world()
+
+
 func _hand_error_fields(arms: GSPlayerViewArms, grip: GSViewGrip, to_cam: Transform3D, out: Dictionary) -> void:
 	out["hand_error"] = snappedf(arms.hand_error(grip), 0.0001)
 	var wrist := arms.wrist_targets(grip)
