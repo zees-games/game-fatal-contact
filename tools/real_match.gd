@@ -38,6 +38,7 @@ var actions: PackedStringArray = []
 var fits: PackedStringArray = []
 var _listing := false
 ## The frame [method _drive] last drove (the base drive's fire press is every 9th, held for 6).
+var _was_reloading := false
 var _frame_i := -1
 
 
@@ -104,6 +105,7 @@ func _drive(me: Node, i: int) -> void:
 	var action := _action_of(_asked)
 	if action == "":
 		super(me, i)
+		_hold_after_reload(me)
 		return
 	var press := i % ACTION_EVERY == 0
 	_steer(me)
@@ -140,6 +142,19 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.BASH, press)
 		"crouch":
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
+
+
+## The frame after a reload ends holds fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD
+## never showed the loaded count and read as a reload that changed nothing (rm13 launcher D1).
+func _hold_after_reload(me: Node) -> void:
+	var arsenal: Variant = me.get(&"arsenal") if me != null else null
+	if arsenal == null:
+		return
+	var reloading := bool((arsenal as Object).call(&"is_reloading"))
+	# Also while it runs: a drive that pressed fire just before the reload ended fired as it ended.
+	if _was_reloading or reloading:
+		_hold(Bindings.FIRE, false)
+	_was_reloading = reloading
 
 
 func _release_inputs() -> void:
@@ -207,6 +222,34 @@ func _is_melee(me: Node, clip: String) -> bool:
 	# A melee weapon's swing is filmed at its widest, not at gs-game's 0.12 s (FC knife judge 2026-12-18 D1).
 	melee_wait = ClipRules.swing_peak_wait()
 	return super(me, clip)
+
+
+## Most a press frame waits for its shot to count off the magazine (state, not a guessed beat).
+const SHOT_WAIT := 0.4
+
+
+## On a one-per-press gun's press frame the shot is waited for (its round leaves the magazine), then [member melee_wait] films its flash
+## and kick: LAUNCHER_WAIT after the press alone landed before the shot on the server tick, and the revolver's press frames showed it
+## still loaded, no flash and no kick (rm13 revolver D1).
+func _burst(item: String, clip: String, i: int, dir: String, me: Node) -> bool:
+	if _action_of(_asked) == "" and i % 9 == 0 and _armed(me, _weapon_of(clip)):
+		var weapon := _weapon_of(clip)
+		if BOLT_CLIPS.has(weapon) or LAUNCHER_CLIPS.has(weapon) or _one_per_press(me, weapon):
+			await _until_shot(me)
+	return await super(item, clip, i, dir, me)
+
+
+## Waits (at most [constant SHOT_WAIT]) until the held weapon's magazine drops below its count now; an empty or reloading gun returns at once.
+func _until_shot(me: Node) -> void:
+	var arsenal: Variant = me.get(&"arsenal")
+	if arsenal == null or arsenal.current() == null or bool(arsenal.call(&"is_reloading")):
+		return
+	var before := int(arsenal.current().magazine)
+	if before <= 0:
+		return
+	var until := Time.get_ticks_msec() + int(SHOT_WAIT * 1000.0)
+	while Time.get_ticks_msec() < until and is_instance_valid(me) and arsenal.current() != null and int(arsenal.current().magazine) >= before:
+		await process_frame
 
 
 ## A gun that fires once per press (semi): its shot is on the press frame, filmed as a bolt gun's. Saved on the press tick, the revolver's
@@ -307,6 +350,40 @@ func _save(dir: String, tag: String, i: int, view: Viewport) -> void:
 	super(dir, tag, i, view)
 	if tag == "t":
 		print("real_match: figure " + JSON.stringify(figure_state(client.get(&"player") as Node, _asked, i)))
+	elif tag == "f":
+		print("real_match: vm " + JSON.stringify(view_state(client.get(&"player") as Node, _asked, i)))
+
+
+## The first-person view model's state when frame [param i] was filmed: the bolt/pump cycle (seconds in, wait, length, how far
+## back), the aim fraction, a running reload sequence and the last fire interval. A cycle invisible in the match but seen in
+## the lab is read from these (FC judge, shotgun D2, 2026-12-18).
+static func view_state(me: Node, clip: String, i: int) -> Dictionary:
+	var out := {"clip": clip, "frame": i}
+	var weapons: Variant = me.get(&"weapons") if me != null else null
+	var vm: Node3D = weapons.view_model() if weapons != null and weapons.has_method(&"view_model") else null
+	if vm == null:
+		return out
+	out.merge({"visible": vm.is_visible_in_tree(), "cycle_t": snappedf(float(vm.get(&"_cycle_t")), 0.01),
+		"wait": snappedf(float(vm.get(&"_cycle_wait")), 0.01), "len": snappedf(float(vm.get(&"_cycle_len")), 0.01),
+		"back": snappedf(float(vm.get(&"_cycle_back")), 0.01), "cant": snappedf(float(vm.get(&"_cycle_cant")), 0.01),
+		"aim": snappedf(float(vm.get(&"_aim_fraction")), 0.01), "seq": vm.get(&"_seq") != null,
+		"interval": snappedf(float(vm.get(&"fire_interval")), 0.01), "replaying": bool(weapons.call(&"is_replaying")) if weapons.has_method(&"is_replaying") else false})
+	# The wall response (LMG D1: a frame of bare wall with no gun): whether the drawn gun is in the world and the wall-free pass is up.
+	var overlay: Variant = vm.get(&"_overlay")
+	var canvas: Variant = (overlay as Object).get(&"_canvas") if overlay is Object else null
+	out.merge({"clip_left": snappedf(float(vm.get(&"_clip_left")), 0.01), "overlay": canvas is CanvasItem and (canvas as CanvasItem).visible,
+		"animated": vm.get(&"_animated") is Node3D and (vm.get(&"_animated") as Node3D).visible})
+	if vm.has_method(&"reload_magazines_visible"):
+		out["mags"] = vm.call(&"reload_magazines_visible")
+	# The SMG's reload magazine (rm12 D1): where the carried magazine is drawn, as screen shares and camera depth.
+	var props: Variant = vm.get(&"_props")
+	var own: Variant = (props as Object).get(&"_own") if props is Object else null
+	var camera := vm.get_viewport().get_camera_3d() if vm.is_inside_tree() else null
+	if own is Node3D and is_instance_valid(own) and camera != null:
+		var at: Vector3 = (own as Node3D).global_position
+		var px := camera.unproject_position(at) / camera.get_viewport().get_visible_rect().size
+		out["mag"] = [snappedf(px.x, 0.01), snappedf(px.y, 0.01), snappedf(-(camera.global_transform.affine_inverse() * at).z, 0.001), (own as Node3D).is_visible_in_tree()]
+	return out
 
 
 ## The figure state of [param me] for one frame (also read by examples/headless_figure_fit's real-path rail check).
@@ -344,6 +421,8 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 		var m: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
 		out["muzzle_down"] = snappedf(rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0))), 1.0)
 		out["muzzle_y"] = snappedf(m.origin.y, 0.01)
+		# Across the body too (the figure faces -Z): a tube turned back over the shoulder read level by muzzle_down alone (launcher D4).
+		out["muzzle_yaw"] = snappedf(rad_to_deg(atan2(m.basis.z.x, m.basis.z.z)), 1.0)
 	var near: Array = []
 	var game: Object = me.get(&"game")
 	if game != null:

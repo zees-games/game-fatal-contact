@@ -4,6 +4,12 @@ extends RefCounted
 const FcViewArms := preload("../game/fc_view_arms.gd")
 const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
+const ViewarmsSeen := preload("viewarms_seen.gd")
+const ViewarmsPump := preload("viewarms_pump.gd")
+const ViewarmsScale := preload("viewarms_scale.gd")
+const ViewarmsMag := preload("viewarms_mag.gd")
+const ViewarmsStray := preload("viewarms_stray.gd")
+const ViewarmsCase := preload("viewarms_case.gd")
 
 ## The firing hand's wrap ([method check]): tip distance from the handle's line (metres, world), and the
 ## least cosines of fingers to barrel and palm to the gun's side.
@@ -36,8 +42,13 @@ static func check(suite: Node, id: StringName) -> void:
 		"fingers along the barrel %.2f (at least %.2f), palm toward the gun %.2f (at least %.2f)" % [w.along, WRAP_ALONG_WRIST if wrist else WRAP_ALONG, w.palm_in, WRAP_PALM])
 
 
-## One reload frame of the firing hand's wrap into [param wrap]; the first open frame's numbers and phase are kept.
-static func reload_frame(suite: Node, wrap: Dictionary) -> void:
+## One reload frame of the firing hand's wrap into [param wrap]; the first open frame's numbers and phase are kept. The
+## magazine's measure (ViewarmsMag) rides along in the same dictionary.
+static func reload_frame(suite: Node, wrap: Dictionary, id: StringName) -> void:
+	if id in ViewarmsMag.WEAPONS:
+		ViewarmsMag.frame(suite, wrap)
+	if not id in RELOAD_WRAPS:
+		return
 	var w := measure(suite)
 	if w.is_empty():
 		return
@@ -50,6 +61,13 @@ static func reload_frame(suite: Node, wrap: Dictionary) -> void:
 		var seq: Variant = vm.get(&"_seq") if vm != null else null
 		var phase: String = str(seq.phase_at(float(vm.get(&"_reload_fraction")))) if seq != null and vm.get(&"_reload_fraction") != null else "?"
 		wrap.line = "first open frame in %s: tips %.3f m off, %.3f m left, along %.2f, palm %.2f, grip depth %.3f (nearest wrist %.2f)" % [phase, w.off, w.left, w.along, w.palm_in, w.depth, w.min_depth]
+
+
+## The reload's verdicts from what [method reload_frame] kept.
+static func reload_checks(suite: Node, id: StringName, wrap: Dictionary) -> void:
+	if id in RELOAD_WRAPS:
+		suite._check(wrap.n > 0 and wrap.open == 0, "%s reload: the firing fingers stay closed round the handle on every frame (%d of %d frames open)" % [id, wrap.open, wrap.n], wrap.line)
+	ViewarmsMag.check(suite, id, wrap)
 
 
 static func wrapped(w: Dictionary, wrist: bool = false) -> bool:
@@ -119,6 +137,11 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 		Footage.check_support_contact(suite, id)
 	if float(AwWeaponArt.row_of(id).get("bolt_lift", 0.0)) != 0.0:
 		await Footage.check_bolt_hand(suite, me, id)
+	ViewarmsSeen.check(suite, id)
+	ViewarmsStray.check(suite, id)
+	await ViewarmsCase.check(suite, id)
+	ViewarmsScale.check(suite, id)
+	await ViewarmsPump.check(suite, id)
 	# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
 	# (FC judge, shotgun D1, 2026-12-17). No upright handle, so no handle loop.
 	if id == &"shotgun":
