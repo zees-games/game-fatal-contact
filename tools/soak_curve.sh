@@ -24,7 +24,7 @@ done
 if [[ $client == 1 ]]; then
 	# The bench's box timeout defaults to 900 s, which ended a 1200 s ask at ~812 s (exit 124): give it the run plus startup and warmup.
 	export GPU_TIMEOUT=${GPU_TIMEOUT:-$((seconds + 600))}
-	PERF_SOAK_ARGS_BEFORE="--box $box --tag soak" PERF_SOAK_ARGS="--map cp-orange-x3 --mode ffa --bots $((bots - 1)) --pilot-view sweep --sim-host 1 --soak-every 30 --soak-nodes $((nodes > 0 ? nodes : 12)) --soak-orphans 1 $([ "$depth" -gt 0 ] && echo "--soak-depth $depth")" \
+	PERF_SOAK_ARGS_BEFORE="--box $box --tag soak" PERF_SOAK_ARGS="--map cp-orange-x3 --mode ffa --bots $((bots - 1)) --pilot-view sweep --sim-host 1 --soak-every 30 --soak-nodes $((nodes > 0 ? nodes : 12)) --soak-orphans 1 --soak-owners ${SOAK_OWNERS:-8} $([ "$depth" -gt 0 ] && echo "--soak-depth $depth")" \
 		exec bash "$here/../addons/gs_game/tools/gs_game_soak.sh" --seconds "$seconds" --warmup 60
 fi
 [[ -n $out ]] || out=$HOME/logs/perf/fc/soak-$(date +%Y%m%d-%H%M)-$bots-$box.log

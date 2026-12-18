@@ -510,7 +510,7 @@ func _record_begin() -> void:
 		_census.say = say
 		add_child(_census)
 	_obj_soak = GSProfilerObjectSoak.attach(self, float(args.get("obj-soak", 0)))
-	if float(args.get("soak-every", 0)) > 0.0: add_child(preload("soak_sampler.gd").new().setup(float(args["soak-every"]), int(args.get("soak-nodes", 12)), say, int(args.get("soak-orphans", 0)) != 0, int(args.get("soak-depth", 3))))
+	if float(args.get("soak-every", 0)) > 0.0: add_child(preload("soak_sampler.gd").new().setup(float(args["soak-every"]), int(args.get("soak-nodes", 12)), say, int(args.get("soak-orphans", 0)) != 0, int(args.get("soak-depth", 3)), int(args.get("soak-owners", 0))))
 	GSFpsPhysicsBody.profile = _queries
 	GSFpsPhysicsBody.prof.fill(0)
 	# --ctl-us 1: the controller's phases alone, on whichever motor path runs (--motor-us forces the script one).

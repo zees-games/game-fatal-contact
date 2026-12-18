@@ -12,11 +12,14 @@ var depth := 3
 var say: Callable
 ## `--soak-orphans 1`: each sample also lists the orphan nodes (Node.print_orphan_nodes, between SOAK_ORPHANS markers).
 var orphans := false
+## `--soak-owners N`: each sample also lists, per growth-prone class ([constant OWNED]), the N owner paths holding most of them ([method owners_lines]).
+var owners := 0
 var _t0 := 0
 
 
-func setup(every_sec: float, top_n: int, say_to: Callable, list_orphans := false, tree_depth := 3) -> Node:
+func setup(every_sec: float, top_n: int, say_to: Callable, list_orphans := false, tree_depth := 3, owner_top := 0) -> Node:
 	depth = tree_depth
+	owners = owner_top
 	orphans = list_orphans
 	every = every_sec
 	top = top_n
@@ -48,6 +51,9 @@ func _sample() -> void:
 		_playing_streams()])
 	say.call("SOAK_CLASSES t=%d %s" % [secs, SimServer.node_classes_line(get_tree().root, top)])
 	say.call("SOAK_TREE t=%d %s" % [secs, tree_line(get_tree().root, depth, top)])
+	if owners > 0:
+		for line in owners_lines(get_tree().root, owners):
+			say.call("SOAK_OWNERS t=%d %s" % [secs, line])
 	if orphans:
 		say.call("SOAK_ORPHANS_BEGIN t=%d" % secs)
 		print_orphan_nodes()
@@ -88,3 +94,59 @@ static func tree_line(root: Node, depth: int, top: int) -> String:
 	for i in mini(top, rows.size()):
 		parts.append("%s %d" % [rows[i][1], rows[i][0]])
 	return "| ".join(["", ", ".join(parts)])
+
+
+## Classes (or script file names) whose owner paths `--soak-owners` lists: the ones that carry video memory (flash particles, lens viewports).
+const OWNED: PackedStringArray = ["GPUParticles3D", "SubViewport", "gs_muzzle_flash.gd", "vfx_controller.gd"]
+## Path components kept for an owner key, counted from the node's parent upward (digits in names become #).
+const OWNER_PARTS := 6
+
+
+## One line per class of [constant OWNED]: `CLASS total | /owner/path 12, ...` with the [param top] owner paths by count.
+static func owners_lines(root: Node, top: int) -> PackedStringArray:
+	var counts := {}
+	var totals := {}
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		var kind := _owned_class(n)
+		if kind != "":
+			var parts := PackedStringArray()
+			var up: Node = n.get_parent()
+			while up != null and parts.size() < OWNER_PARTS:
+				parts.append(_normal_name(up.name))
+				up = up.get_parent()
+			parts.reverse()
+			var key := "%s|/%s" % [kind, "/".join(parts)]
+			counts[key] = int(counts.get(key, 0)) + 1
+			totals[kind] = int(totals.get(kind, 0)) + 1
+		stack.append_array(n.get_children())
+	var out := PackedStringArray()
+	for kind in OWNED:
+		var rows: Array = []
+		for key: String in counts:
+			if key.begins_with(kind + "|"):
+				rows.append([counts[key], key.substr(kind.length() + 1)])
+		rows.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+		var parts := PackedStringArray()
+		for i in mini(top, rows.size()):
+			parts.append("%s %d" % [rows[i][1], rows[i][0]])
+		out.append("%s %d | %s" % [kind, int(totals.get(kind, 0)), ", ".join(parts)])
+	return out
+
+
+static func _owned_class(n: Node) -> String:
+	var script: Script = n.get_script()
+	if script != null:
+		var file: String = script.resource_path.get_file()
+		if OWNED.has(file):
+			return file
+	var cls := n.get_class()
+	return cls if OWNED.has(cls) else ""
+
+
+static func _normal_name(node_name: StringName) -> String:
+	var out := ""
+	for ch in String(node_name):
+		out += "#" if ch >= "0" and ch <= "9" else ch
+	return out
