@@ -267,6 +267,7 @@ func run_launcher(target: FcPlayer) -> void:
 		target._follow_fore_end(false)
 		fig.carry.set_class(&"launcher")
 		fig.set_hold(FcPlayer.HOLD_GUN)
+		var last_dir := Vector3.ZERO
 		# name, speed, sprinting, crouch, reloading, deploying, firing
 		for case: Array in [["standing", 0.0, false, 0.0, false, false, false], ["walking", 2.5, false, 0.0, false, false, false],
 				["running", 5.0, false, 0.0, false, false, false], ["sprinting", 7.0, true, 0.0, false, false, false],
@@ -280,7 +281,6 @@ func run_launcher(target: FcPlayer) -> void:
 			var lowest := INF
 			var worst_gap := 0.0
 			var worst_step := 0.0
-			var last_dir := Vector3.ZERO
 			for i in SETTLE * 2:
 				fig.set_motion({"sprinting": case[2], "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
 						"crouched": float(case[3]) > 0.5, "crouch": float(case[3])})
@@ -289,18 +289,20 @@ func run_launcher(target: FcPlayer) -> void:
 				target._follow_fore_end(case[4])
 				fig.animate(float(case[1]), 1.0 / 60.0)
 				await suite.get_tree().process_frame
-				if i < SETTLE:
-					continue
 				var inv: Transform3D = fig.global_transform.affine_inverse()
 				var m: Transform3D = inv * held.muzzle_transform()
 				var dir := (-m.basis.z).normalized()
+				# The step is measured from the stance before too: going into and out of a reload snapped the tube between
+				# level and upright from one frame to the next (FC judge, launcher D3, lane B3 2026-12-18).
+				if last_dir != Vector3.ZERO:
+					worst_step = maxf(worst_step, rad_to_deg(last_dir.angle_to(dir)))
+				last_dir = dir
+				if i < SETTLE:
+					continue
 				var pitch := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)))
 				worst_down = maxf(worst_down, -pitch)
 				worst_up = maxf(worst_up, pitch)
 				worst_side = maxf(worst_side, rad_to_deg(absf(atan2(dir.x, -dir.z))))
-				if last_dir != Vector3.ZERO:
-					worst_step = maxf(worst_step, rad_to_deg(last_dir.angle_to(dir)))
-				last_dir = dir
 				var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
 				lowest = minf(lowest, m.origin.y - shoulder.y)
 				if not case[4] and not case[5]:

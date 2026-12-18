@@ -320,17 +320,18 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 ## The grip under the shoulder, the tube level along the look, the same stance moving, reloading and deploying.
 static func _launcher_style() -> Resource:
 	var c: Resource = load(CARRY_SCRIPT).for_class(&"launcher")
-	c.ready_grip = Vector3(0.13, 1.31, -0.14)
+	c.ready_grip = Vector3(0.13, 1.34, -0.12)
 	c.ready_turn = Vector3(0.0, 2.0, 0.0)
-	c.aim_grip = Vector3(0.13, 1.32, -0.14)
+	c.aim_grip = Vector3(0.13, 1.35, -0.12)
 	c.aim_turn = Vector3(0.0, 2.0, 0.0)
-	c.sprint_grip = Vector3(0.13, 1.30, -0.14)
+	c.sprint_grip = Vector3(0.13, 1.33, -0.12)
 	c.sprint_turn = Vector3(6.0, 6.0, 0.0)
-	# Reloading it comes off the shoulder and tips in, so others see a reload: the old 9 cm drop with no turn read as the
-	# shoulder pose held through it (FC judge, launcher D5, lane B3 2026-12-18).
-	c.reload_grip = Vector3(0.13, 1.18, -0.18)
-	c.reload_turn = Vector3(-8.0, 16.0, 4.0)
-	c.swap_grip = Vector3(0.13, 1.20, -0.14)
+	# Reloading keeps it on the shoulder, a little lower and tipped in, so the support hand reaches the muzzle: coming off the
+	# shoulder 13 cm and turning 16 degrees across read from in front as the tube snapping vertical between frames, its end
+	# through the thigh (FC judge, launcher D3, D4, lane B3 2026-12-18).
+	c.reload_grip = Vector3(0.13, 1.28, -0.16)
+	c.reload_turn = Vector3(-4.0, 6.0, 2.0)
+	c.swap_grip = Vector3(0.13, 1.24, -0.14)
 	c.swap_turn = Vector3(0.0, 6.0, 0.0)
 	c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
 	return c
