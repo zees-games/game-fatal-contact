@@ -51,6 +51,8 @@ static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": V
 ## ahead of it. Its tube has no fore grip, and the launcher pose's vertical fore-grip hand sat under the pistol grip beside
 ## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3 2026-12-18).
 const LAUNCHER_TUBE := &"launcher_tube"
+## Degrees the launcher's support hand turns round the tube onto its eye-side flank ([method _roll_tube_hand]); 0 holds it palm up.
+static var tube_support_roll := 55.0
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -257,9 +259,27 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
 	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
 	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
+	if _bolt_axes and not one:
+		_roll_tube_hand(anchor)
 	if _bolt_axes:
 		_turn_bolt_hand(model, anchor)
 		_close_bolt_hands(model)
+
+
+## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye,
+## palm in toward the tube's middle: palm up under the wide tube it showed only its edge under the tube and read as no hand
+## at all, both gloves stacked at the pistol grip (FC judge, launcher D1, lane B3 2026-12-18). Any other kind keeps the gun's up.
+func _roll_tube_hand(anchor: Node3D) -> void:
+	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
+	if _grip.kind != LAUNCHER_TUBE or _grip.support_kind != &"" or tube_support_roll == 0.0:
+		held.support_up = Vector3.INF
+		return
+	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var eye := anchor.global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
+	# The palm faces away from the eye's side: the hand sits on the flank toward the eye, its palm turned to the tube (a turn
+	# round the forward, -Z, by a positive angle tips the up toward +X).
+	var away := 1.0 if eye.x < _grip.support.x else -1.0
+	held.support_up = _grip.up.normalized().rotated(_grip.forward.normalized(), deg_to_rad(tube_support_roll) * away)
 
 
 ## The hands' closing on a turn-bolt's knob (fc-weapons' bolt_grip_amount), set with each frame's hands: the
@@ -371,6 +391,9 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		if (rig.hand_poses as Dictionary).has(&"launcher"):
 			var tube := (rig.hand_poses[&"launcher"] as Dictionary).duplicate()
 			tube[&"support"] = ((rifle.get(&"support", {}) as Dictionary)).duplicate()
+			# The tube's pistol grip is held as the rifle's: the launcher pose's firing fingers stood splayed under the trigger
+			# guard beside the grip (FC judge, launcher D2, lane B3 2026-12-18).
+			tube[&"firing"] = closed.duplicate()
 			rig.hand_poses[LAUNCHER_TUBE] = tube
 
 
