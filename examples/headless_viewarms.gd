@@ -199,6 +199,11 @@ func _weapon(me: Node, id: StringName) -> void:
 					_check_handle_loop(id)
 				if String(AwWeaponArt.row_of(id).get("tier", "")) in ["primary", "heavy"]:
 					_check_support_contact(id)
+				# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
+				# (FC judge, shotgun D1, 2026-12-17). No upright handle, so no handle loop.
+				if id == &"shotgun":
+					_check_firing_wrap(id)
+					_check_mesh_contact(id)
 				if id in LAUNCHERS:
 					_check_gun_on_screen(id)
 				if id in SCREEN_RELOADS:

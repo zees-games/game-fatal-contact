@@ -24,6 +24,12 @@ const REVOLVER_SIDEARM := &"revolver_sidearm"
 ## The middle and ring stop on the handle's far side (headless_viewarms' wrap check): closed further their tips crossed its line.
 static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
 	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0)}
+## Curls laid over gs-player-char's shotgun firing hand (its stock wrist): the last three fingers' first joints opened and
+## their last joints eased. The stock wrap drove the tips 4 mm through the wrist to its wrong side, so the glove read as a
+## flat paddle bent through the receiver; closing it further only went deeper (9 mm). These wrap round its far side, 6 mm
+## clear (FC judge, shotgun D1, 2026-12-17; headless_viewarms' wrap and mesh-contact checks for the shotgun).
+static var shotgun_firing := {&"middle": Vector3(72.0, 88.0, 44.0), &"ring": Vector3(80.0, 92.0, 50.0),
+	&"pinky": Vector3(86.0, 96.0, 56.0)}
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -326,6 +332,12 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		var firing := (pistol[&"firing"] as Dictionary).duplicate()
 		firing.merge(revolver_firing, true)
 		rig.hand_poses[REVOLVER_SIDEARM] = {&"firing": firing, &"support": support.duplicate()}
+	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"shotgun"):
+		var shotgun := (rig.hand_poses[&"shotgun"] as Dictionary).duplicate()
+		var grip := (shotgun.get(&"firing", {}) as Dictionary).duplicate()
+		grip.merge(shotgun_firing, true)
+		shotgun[&"firing"] = grip
+		rig.hand_poses[&"shotgun"] = shotgun
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips

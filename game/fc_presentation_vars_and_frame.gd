@@ -135,7 +135,7 @@ func on_explosion(at: Vector3, eye: Vector3, weapon_id: StringName = &"") -> voi
 
 ## A launcher fired at [param muzzle] (its -Z is the way the round flies): the blast out of the back of the tube.
 func on_backblast(muzzle: Transform3D) -> void:
-	fx.spawn(&"backblast", muzzle)
+	fx.spawn(&"backblast", muzzle.translated(muzzle.basis.z * BACKBLAST_TUBE))
 
 
 func on_impact(at: Transform3D, on_player: bool, weapon_id: StringName = &"") -> void:

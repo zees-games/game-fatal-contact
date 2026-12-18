@@ -470,6 +470,16 @@ func _test_a_shot_is_drawn() -> void:
 		"and a shot straight up puts its hole on the ceiling (%s)" % str(drawn.get(&"bullet_hole"))
 	)
 
+	# A first-person launcher's muzzle is about 0.9 m out: its backblast starts behind the eye, out of the shooter's view.
+	drawn.clear()
+	var tube_mouth := eye + aim * 0.9 + Vector3(0.0, -0.12, 0.0)
+	p.on_backblast(FcPresentation.facing(tube_mouth, aim))
+	var blast: Variant = drawn.get(&"backblast")
+	# Culled as behind the viewer is out of view too.
+	var blast_off: float = ((blast as Node3D).global_position - eye).dot(aim) if blast is Node3D \
+			else (-1.0 if blast == &"behind" else 1.0)
+	_check(blast_off < 0.0, "a launcher's backblast starts out of the back of the tube, behind the shooter's eye (%.2f m along the aim)" % blast_off)
+
 	drawn.clear()
 	var dead := Transform3D.IDENTITY
 	dead.origin = Vector3(3.0, 0.0, 0.0)
