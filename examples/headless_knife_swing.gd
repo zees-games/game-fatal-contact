@@ -24,6 +24,8 @@ const REST_GRIP := 0.03
 const MAX_FLARE := 1.6
 ## The least the knife hand must travel (metres, in the figure's frame) through one slash seen from outside.
 const MIN_HAND_TRAVEL := 0.35
+## Worst finger segment, in degrees off the closed grip, a drawn blade hand may show in any frame of a slash.
+const MAX_FINGER_OPEN_DEG := 8.0
 ## The highest the blade tip may reach on the screen (0 is the top edge; the judge saw it cut off).
 const TIP_TOP_MIN := 0.03
 
@@ -148,6 +150,7 @@ func _third_person() -> void:
 			Input.action_press(&"move_forward")
 			await _frames(45)
 		var slashed := false
+		var open_deg := 0.0
 		var lo := Vector3(INF, INF, INF)
 		var hi := -lo
 		Input.action_press(&"arena_fire")
@@ -161,10 +164,12 @@ func _third_person() -> void:
 			var at: Vector3 = (fig as Node3D).global_transform.affine_inverse() * (skel.global_transform * skel.get_bone_global_pose(bone)).origin
 			lo = lo.min(at)
 			hi = hi.max(at)
+			open_deg = maxf(open_deg, _finger_open_deg(fig, skel))
 		Input.action_release(&"arena_fire")
 		var travel := (hi - lo).length()
 		print("  knife third person %s: slash overlay %s, hand travel %.2f m" % [pace, slashed, travel])
 		_check(slashed, "third person %s: one press plays the slash on the figure" % pace)
+		_check(open_deg <= MAX_FINGER_OPEN_DEG, "third person %s: both hands stay closed round the grip through the slash, no splayed fingers (worst %.1f deg off it, limit %.0f)" % [pace, open_deg, MAX_FINGER_OPEN_DEG])
 		_check(travel >= MIN_HAND_TRAVEL, "third person %s: the knife hand travels at least %.2f m in the slash (%.2f)" % [pace, MIN_HAND_TRAVEL, travel])
 	Input.action_release(&"move_forward")
 
@@ -287,3 +292,18 @@ func _until(condition: Callable, seconds: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return bool(condition.call())
+
+
+## The worst finger segment of either hand, in degrees off the blade's closed grip; 360 when the figure has no grip to measure.
+func _finger_open_deg(fig: Object, skel: Skeleton3D) -> float:
+	var arms = fig.get("arms")
+	if arms == null:
+		return 360.0
+	var bones: PackedInt32Array = arms.get("_fist_bones")
+	var pose: Array = arms.get("_fist_pose")
+	if bones.size() < 10 or pose.size() != bones.size():
+		return 360.0
+	var worst := 0.0
+	for i in bones.size():
+		worst = maxf(worst, rad_to_deg(skel.get_bone_pose_rotation(bones[i]).angle_to(pose[i])))
+	return worst
