@@ -555,6 +555,7 @@ func present_body() -> void:
 	present_abilities(state, tunables)
 
 	_present_prompt(state, live)
+	_step_aside_for_swing(hands)
 
 	_build_feedback()
 	if death_label == null:
@@ -637,6 +638,17 @@ var _points_shown := -1
 ## The key a prompt names; none on a touch device, which has no keyboard.
 func _key_label(action: StringName) -> String:
 	return "" if GSPlatform.has_touch() else String(keys[action])
+
+
+## While a melee swing plays the blade is raised over the screen's right half: the ability tiles and the prompt are hidden for it (judge:
+## the C/Space prompts drawn over the knife), and the next frame after it shows them again (both are rewritten every frame).
+func _step_aside_for_swing(hands: AwViewModel) -> void:
+	var swinging := hands != null and hands.has_method(&"swing_playing") and hands.swing_playing()
+	if swinging:
+		if abilities != null:
+			abilities.visible = false
+		if slide_label != null:
+			slide_label.visible = false
 
 
 ## The ability buttons from the followed player's movement state: slide, launch and dash

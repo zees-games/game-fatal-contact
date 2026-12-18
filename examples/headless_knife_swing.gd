@@ -67,6 +67,7 @@ func _run() -> void:
 	await _swing("held", true)
 	await _held_long("held", false)
 	await _held_long("mashed", true)
+	await _hud_steps_aside()
 	await _third_person()
 	_drop_scratch()
 	_report_sections(1, 1, 1)
@@ -172,6 +173,28 @@ func _third_person() -> void:
 		_check(open_deg <= MAX_FINGER_OPEN_DEG, "third person %s: both hands stay closed round the grip through the slash, no splayed fingers (worst %.1f deg off it, limit %.0f)" % [pace, open_deg, MAX_FINGER_OPEN_DEG])
 		_check(travel >= MIN_HAND_TRAVEL, "third person %s: the knife hand travels at least %.2f m in the slash (%.2f)" % [pace, MIN_HAND_TRAVEL, travel])
 	Input.action_release(&"move_forward")
+
+
+## FC knife judge round 5: the C/Space tiles and the prompt were drawn over the raised blade. While a swing plays neither is shown.
+func _hud_steps_aside() -> void:
+	await _frames(90)
+	var view := _client.get("view_model") as AwViewModel
+	var hud: Control = _client.get("hud")
+	var swinging := 0
+	var drawn := 0
+	Input.action_press(&"arena_fire")
+	for i in 40:
+		await get_tree().process_frame
+		if i == 1:
+			Input.action_release(&"arena_fire")
+		# The HUD is presented before the press starts the swing in the same frame: the first frames still have the blade at rest.
+		if view.swing_playing() and (view.get(&"_pose") as Object).call(&"action_fraction") >= 0.1:
+			swinging += 1
+			if (hud.get("abilities") as Control).visible or (hud.get("slide_label") as Control).visible:
+				drawn += 1
+	Input.action_release(&"arena_fire")
+	_check(swinging >= 10, "hud: a swing plays for several frames (%d)" % swinging)
+	_check(drawn == 0, "hud: the ability tiles and the prompt are hidden on every frame of a swing (%d of %d drawn)" % [drawn, swinging])
 
 
 ## Fire held for two seconds, as a player does (FC knife judge, tdm_default 2026-12-18: the knife parked raised for 1.25 s under held
