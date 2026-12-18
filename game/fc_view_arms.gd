@@ -197,6 +197,7 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	# short sleeves (a bare skin tube to the elbow) all match.
 	dress_for(mounted.arms, look)
 	mounted.arms.build(look, 1.8)
+	mounted.fallback.prepare = prepare_rig
 	mounted._own_lean = mounted.arms.max_lean
 	mounted._look_override = mounted.arms.has_method(&"set_look_override")
 	mounted._has_min_depth = &"hand_min_depth" in mounted.arms
@@ -271,6 +272,12 @@ static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 static func dress_killer(rig: GSPlayerViewArms, look: GSHumanoidLook, worn: bool) -> void:
 	if GSAddonApi.build_level("gs_player_char") >= SLEEVES_LEVEL:
 		rig.hide_vertex_fn = Callable(rig, &"not_arm") if worn else Callable()  # perf-lint: allow dynamic_call gs-player-char 55 API, once per build
+	dress_for(rig, look)
+
+
+## Tunes and dresses [param rig] for [param look] before a build: the mount's first build and the fallback's stock rebuild.
+static func prepare_rig(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
+	tune(rig)
 	dress_for(rig, look)
 
 

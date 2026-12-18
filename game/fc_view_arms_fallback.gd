@@ -15,6 +15,10 @@ var state := 0
 var _frames := 0
 var _key := ""
 var _plain: Array[ShaderMaterial] = []
+## Called with the rig and the stock look before the stock rebuild, to tune and dress it as the first build was
+## ([code]fc_view_arms.gd[/code] sets it). Rebuilt bare, a respawn whose arms were slow to draw kept the stock kit's short
+## sleeves, pink skin to the elbow, for the rest of the match (FC footage 2026-12-17: "bare pink sleeveless hands on respawn").
+var prepare := Callable()
 
 
 static func needs_plain_material() -> bool:
@@ -62,7 +66,10 @@ func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
 	if state == 0:
 		state = STOCK
 		GSLog.warn(&"fc.view_arms", "arms undrawable; rebuilding as the stock person")
-		arms.build(GSHumanoidLook.stock(0), 1.8)
+		var stock := GSHumanoidLook.stock(0)
+		if prepare.is_valid():
+			prepare.call(arms, stock)
+		arms.build(stock, 1.8)
 		_key = ""
 		return
 	state = VIEW_MODEL
