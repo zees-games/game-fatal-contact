@@ -51,6 +51,14 @@ func _players() -> int:
 	return (game.call("players") as Array).size() if game != null else 0
 
 
+## What a tool asks of the host. quiet "2" is a player's level: the log keeps the NATIVE, TICK and PACE windows (checked after the stop).
+func _set_asks() -> void:
+	FcSimHost.forced = 1
+	FcSimHost.ask_quiet = "2"
+	FcSimHost.ask_map = "dm_box"
+	FcSimHost.ask_mode = "ctf"
+
+
 func _run() -> void:
 	print("game-fatal-contact: the solo game hosted beside the client")
 	_errors = RouteErrors.new()
@@ -59,11 +67,7 @@ func _run() -> void:
 	await _check_silence()
 
 	_check_boot_diag()
-	FcSimHost.forced = 1
-	# A player's quiet level: the log keeps the NATIVE, TICK and PACE windows (checked after the stop).
-	FcSimHost.ask_quiet = "2"
-	FcSimHost.ask_map = "dm_box"
-	FcSimHost.ask_mode = "ctf"
+	_set_asks()
 	# As long as a slow machine builds after joining; headless builds in the same frame and hid the spam.
 	FcSimHost.hold_joined_sec = 3.0
 	_check(FcSimHost.wanted(), "a tool can ask for it")

@@ -430,6 +430,14 @@ func _watch_slow_ticks(module: FcModule) -> void:
 	var _n := game.non_player_killed.connect(func(_id: Variant, _d: Variant) -> void: FcFrameProbe.tick_event(&"npc_kill"))
 
 
+## The windows a player's quiet level (`--sim_quiet 2`) keeps in the log: NATIVE, TICK and PACE.
+func _print_kept_window(rate: int) -> void:
+	if _module != null:
+		print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
+		print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame_gap_max_usec / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
+		print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
+
+
 ## Every few seconds, one line: the tick rate held and what a tick cost (gs-net server counters).
 func _report(net: GSNetManager) -> void:
 	var last: Dictionary = net.perf_counters()
@@ -476,9 +484,7 @@ func _report(net: GSNetManager) -> void:
 			_behind_streak = 0
 		if _quiet:
 			if _quiet_keep and not boot and _module != null:
-				print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-				print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame_gap_max_usec / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-				print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+				_print_kept_window(rate)
 			if _module != null:
 				_module.tick_costs.clear()
 			_frame_gap_max_usec = 0
