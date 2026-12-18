@@ -18,6 +18,7 @@ static func check(suite: Node, id: StringName) -> void:
 	var s := measure(suite._client, Callable(suite, &"_weapon_tris"))
 	if not suite._check(not s.is_empty(), "%s hip: a support hand is drawn" % id):
 		return
+	print("  %s hip support glove: %s" % [id, s.line])
 	suite._check(s.share >= SEEN_SHARE, "%s hip: the support glove is seen, not hidden behind the gun (%.0f%% of its points in sight, at least %.0f%%)" % [id, s.share * 100.0, SEEN_SHARE * 100.0], s.line)
 
 
@@ -32,7 +33,9 @@ static func measure(client: Node, tris_of: Callable) -> Dictionary:
 	var vm: Node = client.get("view_model")
 	var tris: PackedVector3Array = tris_of.call(vm.get(&"_weapon"))
 	var k: float = arms.get(&"_depth")
-	var cam := (client.get("player").camera as Camera3D).global_transform
+	var eye: Camera3D = client.get("player").camera
+	var cam := eye.global_transform
+	var screen := eye.get_viewport().get_visible_rect() if eye.get_viewport() != null else Rect2()
 	var points: Array[Vector3] = [hand.global_position]
 	var skeleton: Skeleton3D = hand.get(&"_skeleton")
 	for chain: Array in hand.get(&"_joints"):
@@ -41,12 +44,16 @@ static func measure(client: Node, tris_of: Callable) -> Dictionary:
 	for finger: StringName in GSViewHand.FINGERS:
 		points.append(hand.global_transform * hand.tip(finger))
 	var seen := 0
+	var off := 0
 	for p in points:
 		var drawn := cam * ((cam.affine_inverse() * p) * k)
-		if not _blocked(tris, cam.origin, drawn):
+		# Off the screen (below its bottom edge, the real match's sleeve ending under the frame) is as unseen as behind the gun.
+		if screen.has_area() and (eye.is_position_behind(drawn) or not screen.has_point(eye.unproject_position(drawn))):
+			off += 1
+		elif not _blocked(tris, cam.origin, drawn):
 			seen += 1
 	var share := float(seen) / float(points.size())
-	return {"share": share, "line": "%d of %d points seen, depth x%.2f" % [seen, points.size(), k]}
+	return {"share": share, "line": "%d of %d points seen, %d off the screen, depth x%.2f" % [seen, points.size(), off, k]}
 
 
 ## Whether a gun triangle crosses the sight line from [param eye] to 2 mm short of [param at].
