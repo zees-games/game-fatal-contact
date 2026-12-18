@@ -51,6 +51,10 @@ const HIP_HUD_SLACK := {&"minigun": 0.05}
 const SUPPORT_CONTACT_M := 0.03
 ## A cupped support hand: its palm may sit this far off when its middle and index tips are within SUPPORT_TIP_M of the mesh.
 const SUPPORT_CUPPED_M := 0.04
+## The support palm's least run ahead of the firing grip along the barrel, as a share of its target's run, for a target at
+## least SUPPORT_AHEAD_MIN_M ahead ([method check_support_contact]).
+const SUPPORT_AHEAD_SHARE := 0.6
+const SUPPORT_AHEAD_MIN_M := 0.08
 const SUPPORT_TIP_M := 0.005
 
 
@@ -384,5 +388,12 @@ static func check_support_contact(suite: Node, id: StringName) -> void:
 	var palm: float = dist[&"palm"]
 	var cupped: bool = palm <= SUPPORT_CUPPED_M and float(dist[&"middle"]) <= SUPPORT_TIP_M and float(dist[&"index"]) <= SUPPORT_TIP_M
 	suite._check(palm <= SUPPORT_CONTACT_M or cupped, "%s hip: the support hand holds the gun's mesh (palm %.3f m off it, at most %.2f, or %.2f with both fingertips on it)" % [id, palm, SUPPORT_CONTACT_M, SUPPORT_CUPPED_M], line)
+	# On the mesh is not on the fore-end: the launcher's support palm passed above while it lay under the firing grip, both
+	# gloves stacked on the handle (FC footage 2026-12-18). The palm sits ahead of the firing grip along the barrel.
+	var fwd := -b.z
+	var ahead := (points[&"palm"] as Vector3 - grip.grip_world()).dot(fwd)
+	var wanted := (grip.support_world() - grip.grip_world()).dot(fwd)
+	if wanted > SUPPORT_AHEAD_MIN_M:
+		suite._check(ahead >= wanted * SUPPORT_AHEAD_SHARE, "%s hip: the support palm is ahead of the firing grip along the barrel (%.3f m, at least %.0f%% of its target's %.3f)" % [id, ahead, SUPPORT_AHEAD_SHARE * 100.0, wanted])
 
 
