@@ -5,6 +5,7 @@ const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcMaps := preload("../game/fc_maps.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcSimPacer := preload("../game/fc_sim_pacer.gd")
+const FcSimBootDiag := preload("../game/fc_sim_boot_diag.gd")
 const FcHostConsole := preload("../game/fc_host_console.gd")
 const FcHostWire := preload("../game/fc_host_wire.gd")
 
@@ -57,7 +58,10 @@ func _run() -> void:
 	_check_offline()
 	await _check_silence()
 
+	_check_boot_diag()
 	FcSimHost.forced = 1
+	# A player's quiet level: the log keeps the NATIVE, TICK and PACE windows (checked after the stop).
+	FcSimHost.ask_quiet = "2"
 	FcSimHost.ask_map = "dm_box"
 	FcSimHost.ask_mode = "ctf"
 	# As long as a slow machine builds after joining; headless builds in the same frame and hid the spam.
@@ -143,7 +147,37 @@ func _check_graceful_stop(host: Node, pid: int) -> void:
 	var text := FileAccess.get_file_as_string(log_path)
 	_check(text.contains("SIM_HOST_STOPPED"), "the server quits when asked, so its log is complete",
 		"%d bytes, %d ms" % [text.length(), took])
+	_check_kept_windows(text)
 	_check(took < int(FcSimHost.STOP_WAIT_SEC * 1000.0), "it quit before the host would have killed it", "%d ms" % took)
+
+
+## The child's own log must carry what an owner's Windows run is analysed from: the boot lines (library, process QoS, priority)
+## and, at the player's quiet level, each window's NATIVE, TICK and PACE lines, but not the bench-only ones.
+func _check_kept_windows(text: String) -> void:
+	_check(text.contains("SIM_HOST_BOOT gs-sim tag="), "the child's log says which gs-sim library it runs")
+	_check(text.contains("SIM_HOST_BOOT process qos:"), "the child's log says what the process QoS call did")
+	_check(text.contains("SIM_HOST_BOOT priority"), "the child's log says its priority class (or why not)")
+	_check(text.contains("SIM_HOST_TICK ms |"), "the child's log keeps the SIM_HOST_TICK windows at quiet 2")
+	_check(text.contains("SIM_HOST_PACE ms |"), "the child's log keeps the SIM_HOST_PACE windows at quiet 2")
+	_check(text.contains("SIM_HOST_NATIVE "), "the child's log keeps the SIM_HOST_NATIVE windows at quiet 2")
+	_check(not text.contains("SIM_HOST_NET ms/tick"), "quiet 2 leaves the bench-only lines out of the log")
+
+
+func _check_boot_diag() -> void:
+	_check(FcSimHost.quiet_level(-1, false) == "2" and FcSimHost.quiet_level(1, false) == "" and FcSimHost.quiet_level(-1, true) == ""
+		and FcSimHost.quiet_level(1, false, "1") == "1", "a player's game runs the child at quiet 2; a tool or a bench reads every line")
+	var old := FcSimBootDiag.library_line("unknown", true, false, 1, PackedStringArray())
+	_check(old.contains("tag=unknown") and old.contains("apply_process_qos=NO") and old.contains("no gs_sim library file found"),
+		"a library without apply_process_qos is named as such", old)
+	var fresh := FcSimBootDiag.library_line("v0.2.53", true, true, 1, PackedStringArray(["gs_sim.dll 100 bytes t"]))
+	_check(fresh.contains("tag=v0.2.53") and fresh.contains("apply_process_qos=yes") and fresh.contains("gs_sim.dll 100 bytes"), "a current library line", fresh)
+	_check(FcSimBootDiag.qos_line("process qos 1: ok", true, 1) == "SIM_HOST_BOOT process qos: process qos 1: ok", "the QoS line quotes gs-sim's own")
+	_check(FcSimBootDiag.qos_line("", false, 1).contains("no GSSimTimer.apply_process_qos") and FcSimBootDiag.qos_line("", true, 0).contains("off"),
+		"a missing QoS call and a flagged-off one are told apart")
+	_check(FcSimBootDiag.priority_probe_command(42, "x.txt", "Windows").contains("-Id 42") and FcSimBootDiag.priority_probe_command(42, "x.txt", "Linux") == "",
+		"the priority probe is a Windows command")
+	_check(FcSimBootDiag.priority_line("class=AboveNormal cpu_sec=1.0 threads=9\n", "Windows") == "SIM_HOST_BOOT priority class=AboveNormal cpu_sec=1.0 threads=9"
+		and FcSimBootDiag.priority_line("", "Windows").contains("wrote nothing"), "the priority line carries the class or says why not")
 
 
 func _synced_checks() -> void:

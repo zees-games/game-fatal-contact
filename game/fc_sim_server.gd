@@ -15,6 +15,7 @@ const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSimPacer := preload("fc_sim_pacer.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcSimBootDiag := preload("fc_sim_boot_diag.gd")
 
 ## The authoritative game of a solo session in its own process (`--sim_host 1`, [FcSimHost]): a loopback dedicated server the solo client spawns and joins, so the 66 Hz simulation never runs on the render thread. The same [FcModule] a public server runs.
 ## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
@@ -76,6 +77,8 @@ var _bench_from_usec := 0
 var _tick_raw := false
 ## `--sim_quiet 1`: the report window prints no SIM_HOST lines (a player's solo game; a bench or soak leaves it off and reads them).
 var _quiet := false
+## `--sim_quiet 2` (a player's game): quiet like `1` but each window keeps SIM_HOST_NATIVE, SIM_HOST_TICK and SIM_HOST_PACE in the log, so a run on the owner's machine can be analysed.
+var _quiet_keep := false
 var _budget := FcTickBudget.new()
 var _cost_seen := 0
 var _retier := FcTickRetier.new()
@@ -230,7 +233,8 @@ func _apply_bench_flags() -> void:
 	_soak_nodes = maxi(0, _arg("--soak_nodes", "0").to_int())
 	_grow_bots = maxi(0, int(_arg("--sim_grow_bots", "0")))
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
-	_quiet = _arg("--sim_quiet", "0") == "1"
+	_quiet = _arg("--sim_quiet", "0") in ["1", "2"]
+	_quiet_keep = _arg("--sim_quiet", "0") == "2"
 	var pace := _arg("--sim_pace", "auto")
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
 	_pacer.apply_process_qos(int(_arg("--sim_process_qos", "1")))
@@ -239,6 +243,9 @@ func _apply_bench_flags() -> void:
 	_pacer.enabled = paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
 	_step_cap = Engine.max_physics_steps_per_frame
 	print("SIM_HOST_PACE path: %s" % _pacer.path())  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+	for boot_line in FcSimBootDiag.boot_lines(_pacer.boot, int(_arg("--sim_process_qos", "1"))):
+		print(boot_line)  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+	FcSimBootDiag.probe_priority(get_tree())
 	set_physics_process(true)
 	# Where a tick goes: the [FcFrameProbe] sections the server's tick records (srv_*, tick_*, p_*, bot_*, w_*),
 	# printed per tick beside each SIM_HOST line. Off by default: each section costs two clock reads.
@@ -468,6 +475,10 @@ func _report(net: GSNetManager) -> void:
 		else:
 			_behind_streak = 0
 		if _quiet:
+			if _quiet_keep and not boot and _module != null:
+				print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+				print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame_gap_max_usec / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+				print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			if _module != null:
 				_module.tick_costs.clear()
 			_frame_gap_max_usec = 0

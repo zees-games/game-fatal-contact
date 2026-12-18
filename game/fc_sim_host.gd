@@ -38,6 +38,8 @@ static var ask_sections := ""
 static var ask_cvars := PackedStringArray()
 ## A suite's `--sim_slow_fps` for the server (a server that keeps only that many ticks a second); 0 none.
 static var ask_slow_fps := 0
+## A suite's `--sim_quiet` level for the child ("" lets [method quiet_level] decide): `2` is the player's game.
+static var ask_quiet := ""
 ## Seconds a suite holds the joined client before it builds: the window a slow machine's 30 s load is, in which the server already sends.
 static var hold_joined_sec := 0.0
 
@@ -111,8 +113,9 @@ func start(bots: int) -> GSResult:
 	args.append_array(["--", SERVER_FLAG, "1", "--port", str(port), "--bots", str(bots),
 		"--ready", _ready_path])
 	args = _forward_flags(args)
-	if forced != 1 and _arg("--sim_tick_raw") == "" and _arg("--sim_bench_sec") == "":
-		args.append_array(["--sim_quiet", "1"])  # a player's game: the report lines are bench output
+	var quiet := quiet_level(forced, _arg("--sim_tick_raw") != "" or _arg("--sim_bench_sec") != "", ask_quiet)
+	if quiet != "":
+		args.append_array(["--sim_quiet", quiet])
 	args.append_array(shell_child_args())
 	_pid = OS.create_process(OS.get_executable_path(), args)
 	if _pid <= 0:
@@ -155,6 +158,15 @@ func start(bots: int) -> GSResult:
 	up = true
 	live = self
 	return GSResult.success({"port": port, "pid": _pid, "boot_sec": t})
+
+
+## The child's `--sim_quiet` level: a player's game gets `2` (the report lines stay out of the log except SIM_HOST_NATIVE, SIM_HOST_TICK and
+## SIM_HOST_PACE, the windows a run on the owner's machine is analysed from; the rest is bench output); a tool ([param tool_forced] 1) or a
+## bench ([param bench]: raw ticks or a timed run) reads every line, so "". [param asked] overrides.
+static func quiet_level(tool_forced: int, bench: bool, asked: String = "") -> String:
+	if asked != "":
+		return asked
+	return "" if tool_forced == 1 or bench else "2"
 
 
 ## The PowerShell command that lifts process [param pid] to AboveNormal, or "" off Windows.
