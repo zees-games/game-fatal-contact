@@ -327,6 +327,17 @@ do_test() {
         else
             printf '%s\n' "$out" | tail -40; fails=$((fails + 1))
         fi
+        # The team bodies the lock pins (what a native build wears) carry the side markers and the LowerArm palm the
+        # code draws them with; the suites that would see it skip without the pack (2026-12-18: 0.1.1 had neither).
+        # Fetches the pin (about 5 MB, cached by nobody); an unreachable CDN is a warning, a body lacking content fails.
+        out=$(timeout 120 python3 "$ROOT/tools/check_team_body_pack.py" --fetch 2>&1); f=$?
+        if [ "$f" -eq 0 ]; then
+            printf '  %sok%s   %s\n' "$GRN" "$OFF" "${out#ok }"
+        elif [ "$f" -eq 1 ]; then
+            printf '%s\n' "$out" | tail -25; fails=$((fails + 1))
+        else
+            printf '  warn %s\n' "$out"
+        fi
     fi
     if [ "$PARSE" = 1 ] && [ $# -eq 0 ]; then
         echo "parsing every script"
