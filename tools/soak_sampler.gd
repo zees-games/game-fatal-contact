@@ -15,7 +15,8 @@ var orphans := false
 var _t0 := 0
 
 
-func setup(every_sec: float, top_n: int, say_to: Callable, list_orphans := false) -> Node:
+func setup(every_sec: float, top_n: int, say_to: Callable, list_orphans := false, tree_depth := 3) -> Node:
+	depth = tree_depth
 	orphans = list_orphans
 	every = every_sec
 	top = top_n
