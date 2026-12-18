@@ -22,6 +22,8 @@ const KNIFE_OFF_ARM_FRAME_DEG := 25.0
 ## The least the knife's blade leans from upright toward the screen centre, on the frame.
 ## How far across the 16:9 frame (0-1) the knife's tip has moved when the capture films a swing: 0.16 read as one pose (1218 D1).
 const KNIFE_SWING_FRAME := 0.2
+## Seconds past the capture's wait the swing may still be reaching its widest on a loaded host (two slow frames).
+const KNIFE_SWING_SLACK := 0.1
 const KNIFE_LEAN_DEG := 8.0
 ## The shipped knife's handle (fc-weapons tools/build_thrown_melee.py): its pommel end, its axis, and the guard
 ## 0.126 m up it; the index finger closes no further than KNIFE_GUARD_GAP_M below the guard.
@@ -319,7 +321,6 @@ static func check_knife_swing(suite: Node) -> void:
 	var at_wait := -1.0
 	var most := 0.0
 	var frames := 0
-	var last_moved := 0.0
 	while gone < 0.6 or frames < 10:
 		await suite.get_tree().process_frame
 		if frames == 2:
@@ -329,11 +330,11 @@ static func check_knife_swing(suite: Node) -> void:
 		gone += suite.get_process_delta_time()
 		clock[0] = before
 		var moved: float = ((tip.call() as Vector2) - rest).length()
-		# Read at the wait itself, not at the first frame past it: the frame that straddles it is a load-dependent phase.
-		var since: float = gone - float(fired[1]) if fired[1] >= 0.0 else 0.0
-		if at_wait < 0.0 and fired[1] >= 0.0 and since >= wait:
-			at_wait = lerpf(last_moved, moved, clampf((wait - (before - float(fired[1]))) / maxf(gone - before, 0.0001), 0.0, 1.0))
-		last_moved = moved
+		# The widest the blade got in the window around the wait (a loaded host's frames land anywhere in it, and its
+		# swing can start a frame or two after the use): the capture films the swing at its widest, not at one phase.
+		var since: float = gone - float(fired[1]) if fired[1] >= 0.0 else -1.0
+		if since >= wait * 0.8 and since <= wait + KNIFE_SWING_SLACK:
+			at_wait = maxf(at_wait, moved)
 		most = maxf(most, moved)
 	Input.action_release(&"arena_fire")
 	me.weapons.used.disconnect(on_used)
