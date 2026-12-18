@@ -643,7 +643,7 @@ func _key_label(action: StringName) -> String:
 ## While a melee swing plays the blade is raised over the screen's right half: the ability tiles and the prompt are hidden for it (judge:
 ## the C/Space prompts drawn over the knife), and the next frame after it shows them again (both are rewritten every frame).
 func _step_aside_for_swing(hands: AwViewModel) -> void:
-	var swinging := hands != null and hands.has_method(&"swing_playing") and hands.swing_playing()
+	var swinging := hands != null and hands.swing_playing()
 	if swinging:
 		if abilities != null:
 			abilities.visible = false
