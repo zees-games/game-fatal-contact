@@ -50,6 +50,15 @@ func _run() -> void:
 	if not _check(held, "the knife is in the hands"):
 		_report_sections(1, 0, 1)
 		return
+	await _swing("tapped", false)
+	await _swing("held", true)
+	_drop_scratch()
+	_report_sections(1, 1, 1)
+
+
+## One press measured frame by frame: [param held] keeps fire down through the whole swing, as a player (and the real
+## match's burst) holds it; otherwise it is let go on the second frame.
+func _swing(how: String, held: bool) -> void:
 	await _frames(90)
 	var angs: Array[float] = []
 	var grips: Array[Vector2] = []
@@ -59,7 +68,7 @@ func _run() -> void:
 	Input.action_press(&"arena_fire")
 	for i in FRAMES:
 		await get_tree().process_frame
-		if i == 1:
+		if i == 1 and not held:
 			Input.action_release(&"arena_fire")
 		var s := _shot()
 		angs.append(s[0])
@@ -80,7 +89,7 @@ func _run() -> void:
 			snap_at = i
 		last = angs[i]
 		trace.append("%d:%.0f/%.2f,%.2f" % [i, angs[i], grips[i].x, grips[i].y])
-	print("  knife on screen (frame:angle/grip): rest %.0f " % rest[0], " ".join(trace))
+	print("  knife %s on screen (frame:angle/grip): rest %.0f " % [how, rest[0]], " ".join(trace))
 	var lo := 999.0
 	var hi := -999.0
 	for a in angs:
@@ -93,13 +102,11 @@ func _run() -> void:
 			break  # home
 		still = still + 1 if absf(angs[i] - angs[i - 1]) < 2.0 and grips[i].distance_to(grips[i - 1]) < 0.006 else 0
 		longest = maxi(longest, still)
-	_check(hi - lo >= 60.0, "the knife's blade sweeps at least 60 degrees on the screen (%.0f to %.0f)" % [lo, hi])
-	_check(snap <= SNAP_DEG, "the knife's blade turns at most %.0f degrees on the screen in one 60 fps frame (%.1f at frame %d)" % [SNAP_DEG, snap, snap_at],
+	_check(hi - lo >= 60.0, "%s: the knife's blade sweeps at least 60 degrees on the screen (%.0f to %.0f)" % [how, lo, hi])
+	_check(snap <= SNAP_DEG, "%s: the knife's blade turns at most %.0f degrees on the screen in one 60 fps frame (%.1f at frame %d)" % [how, SNAP_DEG, snap, snap_at],
 			"rest %.0f %s" % [rest[0], " ".join(trace)])
-	_check(longest <= STILL_FRAMES, "the knife never freezes between its strike and its rest: at most %d still frames in a row (%d)" % [STILL_FRAMES, longest])
-	_check(ViewarmsScreen.on_screen(most), "the knife hand stays on the screen through the swing (x %.2f, y %.2f)" % [most.x, most.y], worst_line)
-	_drop_scratch()
-	_report_sections(1, 1, 1)
+	_check(longest <= STILL_FRAMES, "%s: the knife never freezes between its strike and its rest: at most %d still frames in a row (%d)" % [how, STILL_FRAMES, longest])
+	_check(ViewarmsScreen.on_screen(most), "%s: the knife hand stays on the screen through the swing (x %.2f, y %.2f)" % [how, most.x, most.y], worst_line)
 
 
 ## [the blade's angle on a 16:9 screen (0 up, positive leaning right), the firing hand on the screen].
