@@ -68,7 +68,7 @@ func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
 		GSLog.warn(&"fc.view_arms", "arms undrawable; rebuilding as the stock person")
 		var stock := GSHumanoidLook.stock(0)
 		if prepare.is_valid():
-			prepare.call(arms, stock)
+			prepare.call(arms, stock)  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
 		arms.build(stock, 1.8)
 		_key = ""
 		return
