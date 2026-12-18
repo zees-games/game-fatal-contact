@@ -22,6 +22,8 @@ const MAX_RAISED_FRAMES := 40
 const REST_GRIP := 0.03
 ## The most the forearm may be nearer the eye than the wrist (FC knife judge 2026-12-18: the raised sleeve read 2-3 times the glove's wrist).
 const MAX_FLARE := 1.6
+## The least the knife hand must travel (metres, in the figure's frame) through one slash seen from outside.
+const MIN_HAND_TRAVEL := 0.35
 ## The highest the blade tip may reach on the screen (0 is the top edge; the judge saw it cut off).
 const TIP_TOP_MIN := 0.03
 
@@ -63,6 +65,7 @@ func _run() -> void:
 	await _swing("held", true)
 	await _held_long("held", false)
 	await _held_long("mashed", true)
+	await _third_person()
 	_drop_scratch()
 	_report_sections(1, 1, 1)
 
@@ -127,6 +130,43 @@ func _swing(how: String, held: bool) -> void:
 			"rest %.0f %s" % [rest[0], " ".join(trace)])
 	_check(longest <= STILL_FRAMES, "%s: the knife never freezes between its strike and its rest: at most %d still frames in a row (%d)" % [how, STILL_FRAMES, longest])
 	_check(ViewarmsScreen.on_screen(most), "%s: the knife hand stays on the screen through the swing (x %.2f, y %.2f)" % [how, most.x, most.y], worst_line)
+
+
+## The body the outside cameras film: one press of the knife must play the slash on the player's own figure and its hand
+## must travel (FC knife judge, dm_box ffa: the outside body never showed the swing).
+func _third_person() -> void:
+	await _frames(90)
+	var me = _client.get("player")
+	var fig = me.get("figure")
+	if not _check(fig != null, "third person: the player has a figure the outside cameras draw"):
+		return
+	# The outside cameras film the whole body; in first person the shoulders are shrunk away, so the hand has no arm to move it.
+	me.set("third_person", true)
+	await _frames(30)
+	for pace in ["standing", "running"]:
+		if pace == "running":
+			Input.action_press(&"move_forward")
+			await _frames(45)
+		var slashed := false
+		var lo := Vector3(INF, INF, INF)
+		var hi := -lo
+		Input.action_press(&"arena_fire")
+		for i in FRAMES:
+			await get_tree().process_frame
+			if i == 1:
+				Input.action_release(&"arena_fire")
+			slashed = slashed or String(fig.get("overlay")) == "slash"
+			var skel: Skeleton3D = fig.call(&"skeleton")
+			var bone := skel.find_bone("Middle1.R")
+			var at: Vector3 = (fig as Node3D).global_transform.affine_inverse() * (skel.global_transform * skel.get_bone_global_pose(bone)).origin
+			lo = lo.min(at)
+			hi = hi.max(at)
+		Input.action_release(&"arena_fire")
+		var travel := (hi - lo).length()
+		print("  knife third person %s: slash overlay %s, hand travel %.2f m" % [pace, slashed, travel])
+		_check(slashed, "third person %s: one press plays the slash on the figure" % pace)
+		_check(travel >= MIN_HAND_TRAVEL, "third person %s: the knife hand travels at least %.2f m in the slash (%.2f)" % [pace, MIN_HAND_TRAVEL, travel])
+	Input.action_release(&"move_forward")
 
 
 ## Fire held for two seconds, as a player does (FC knife judge, tdm_default 2026-12-18: the knife parked raised for 1.25 s under held
