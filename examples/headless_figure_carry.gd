@@ -25,6 +25,13 @@ const MAX_RAIL_DOWN_DEG := 10.0
 ## (metres). Before the FC long-gun pitch_up cap and lower aim grip: 28 and 26 degrees, 0.60 m (fc_military judge D3).
 const MAX_RIFLE_UP_DEG := 22.0
 const MAX_RIFLE_OVER_HEAD_M := 0.40
+## A shouldered launcher ([method run_launcher]): the most its muzzle may point down and up (degrees), the most it may turn off
+## the look (degrees), how far under the gun shoulder the muzzle may sit (metres) and the most it may turn between two frames.
+const MAX_LAUNCHER_DOWN_DEG := 15.0
+const MAX_LAUNCHER_UP_DEG := 20.0
+const MAX_LAUNCHER_SIDE_DEG := 30.0
+const MAX_LAUNCHER_BELOW_SHOULDER_M := 0.20
+const MAX_LAUNCHER_STEP_DEG := 6.0
 ## tools/real_match.sh (gs-game's real match capture) films first person, then turns the view behind for 0.2 s and saves it.
 const HIDDEN_FRAMES := 6
 const SEEN_FRAMES := 12
@@ -237,6 +244,76 @@ func run_rifle_up(target: FcPlayer) -> void:
 				"rifle fired by others %s: muzzle %.0f deg up (under %.0f), %.2f m over the head (under %.2f), support hand %.3f m off (under %.2f)" % [
 				case[0], worst_up, MAX_RIFLE_UP_DEG, worst_top, MAX_RIFLE_OVER_HEAD_M, worst_gap, MAX_SUPPORT_GAP_M])
 	# Level and still again for whatever runs next.
+	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+	for i in 30:
+		fig.animate(0.0, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+
+
+## The rocket launcher carried by others, shouldered (the quad stays a hip-held heavy) (FC judge, real_match launcher: D1 one-handed at the right thigh with the
+## bell to the floor, D2 held across the waist pointing sideways, D3 the tube turning about 90 degrees between frames). Every
+## stance: the tube along the look and near level, at shoulder height, the support hand on it (not through a deploy), and no
+## turn of more than [constant MAX_LAUNCHER_STEP_DEG] between two frames.
+func run_launcher(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	for id: StringName in [&"launcher"]:
+		var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
+		if not suite._check(art != null and FcPlayer._carry_class(id) == &"launcher", "%s is drawn in the launcher carry by others" % id):
+			continue
+		var _e := held.equip(art)
+		held.visible = true
+		target._follow_fore_end(false)
+		fig.carry.set_class(&"launcher")
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		# name, speed, sprinting, crouch, reloading, deploying, firing
+		for case: Array in [["standing", 0.0, false, 0.0, false, false, false], ["walking", 2.5, false, 0.0, false, false, false],
+				["running", 5.0, false, 0.0, false, false, false], ["sprinting", 7.0, true, 0.0, false, false, false],
+				["crouch running", 3.0, false, 1.0, false, false, false], ["firing", 2.5, false, 0.0, false, false, true],
+				["reloading", 2.5, false, 0.0, true, false, false], ["deploying", 0.0, false, 0.0, false, true, false]]:
+			fig.carry.reloading = case[4]
+			fig.carry.switching = case[5]
+			var worst_down := -INF
+			var worst_up := -INF
+			var worst_side := 0.0
+			var lowest := INF
+			var worst_gap := 0.0
+			var worst_step := 0.0
+			var last_dir := Vector3.ZERO
+			for i in SETTLE * 2:
+				fig.set_motion({"sprinting": case[2], "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
+						"crouched": float(case[3]) > 0.5, "crouch": float(case[3])})
+				if case[6] and i % 40 == 0:
+					held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+				target._follow_fore_end(case[4])
+				fig.animate(float(case[1]), 1.0 / 60.0)
+				await suite.get_tree().process_frame
+				if i < SETTLE:
+					continue
+				var inv: Transform3D = fig.global_transform.affine_inverse()
+				var m: Transform3D = inv * held.muzzle_transform()
+				var dir := (-m.basis.z).normalized()
+				var pitch := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)))
+				worst_down = maxf(worst_down, -pitch)
+				worst_up = maxf(worst_up, pitch)
+				worst_side = maxf(worst_side, rad_to_deg(absf(atan2(dir.x, -dir.z))))
+				if last_dir != Vector3.ZERO:
+					worst_step = maxf(worst_step, rad_to_deg(last_dir.angle_to(dir)))
+				last_dir = dir
+				var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
+				lowest = minf(lowest, m.origin.y - shoulder.y)
+				if not case[4] and not case[5]:
+					worst_gap = maxf(worst_gap, _support_gap(fig, held))
+			print("  %s %s: muzzle %.0f down / %.0f up, %.0f deg off the look, %.3f m from shoulder height, support %.3f m off, step %.1f deg" % [
+				id, case[0], worst_down, worst_up, worst_side, lowest, worst_gap, worst_step])
+			suite._check(worst_down < MAX_LAUNCHER_DOWN_DEG and worst_up < MAX_LAUNCHER_UP_DEG and worst_side < MAX_LAUNCHER_SIDE_DEG
+					and lowest > -MAX_LAUNCHER_BELOW_SHOULDER_M and worst_gap < MAX_SUPPORT_GAP_M and worst_step < MAX_LAUNCHER_STEP_DEG,
+					"%s %s by others, shouldered: muzzle %.0f deg down (under %.0f), %.0f up (under %.0f), %.0f off the look (under %.0f), %.2f m from the shoulder (over -%.2f), support %.3f m off (under %.2f), %.1f deg a frame (under %.0f)" % [
+					id, case[0], worst_down, MAX_LAUNCHER_DOWN_DEG, worst_up, MAX_LAUNCHER_UP_DEG, worst_side, MAX_LAUNCHER_SIDE_DEG,
+					lowest, MAX_LAUNCHER_BELOW_SHOULDER_M, worst_gap, MAX_SUPPORT_GAP_M, worst_step, MAX_LAUNCHER_STEP_DEG])
+	fig.carry.reloading = false
+	fig.carry.switching = false
 	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
 	for i in 30:
 		fig.animate(0.0, 1.0 / 60.0)
