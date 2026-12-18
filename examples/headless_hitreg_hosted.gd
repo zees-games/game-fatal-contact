@@ -37,6 +37,13 @@ const STEADY_DEG := 0.05
 ## new spawn: it never walks, and a spawn with no long line held a hosted_gd run there for 14034 of 15920 ticks (14 taps
 ## of 48, PH 2026-12-06).
 const STUCK_SEC := 12.0
+## Game time with no late input report before a tap, and the most the input clock may be off its steered lead (ticks): a
+## command that reaches the server after its tick is discarded, and the tap the client drew vanishes (a server running at
+## 2-3 ticks of wall time per tick, or a clock still finding its lead right after the join, lost 6-17 of 48 taps).
+const CLOCK_QUIET_SEC := 0.5
+const CLOCK_LEAD_TICKS := 4.0
+var _late_reports := -1
+var _late_report_tick := 0
 
 var _checks := 0
 var _failed := 0
@@ -212,6 +219,10 @@ func _taps(g: Object) -> void:
 		doing = _not_ready(me)
 		if doing != "":
 			continue
+		doing = _clock_unsettled(g, now_tick)
+		if doing != "":
+			Input.action_release(FcBindings.AIM)
+			continue
 		var target := _pick(g, me)
 		if target == null:
 			doing = "no clear bot %d-%d m" % [int(NEAR_M), int(FAR_M)]
@@ -307,6 +318,28 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 			print("    tap %2d left out: bot %d was already dead on the server, killed by the shot of tick %d" % [int(open["n"]), victim, killed_on])
 	print("  %d of %d unconfirmed taps confirmed late by their own tick" % [late, _open_taps.size()])
 	_unseen_taps += unseen
+
+
+## Why the client's input clock is not fit for a tap yet ("" when it is): the server's reports have not taken over the lead,
+## the clock is more than [constant CLOCK_LEAD_TICKS] off it, or a command reached the server late within [constant CLOCK_QUIET_SEC]
+## (those are the ticks the server discards, taps included). A bounded state wait: the run's own wall and tick caps still end it.
+func _clock_unsettled(g: Object, now_tick: int) -> String:
+	var bridge: Object = _client.get("bridge") if _client != null else null
+	var net: Object = bridge.get("net") if bridge != null else null
+	var clock: Object = net.get("clock") if net != null else null
+	if clock == null or not clock.has_method(&"late_lead_reports"):
+		return ""
+	var late := int(clock.call(&"late_lead_reports"))
+	if late != _late_reports:
+		_late_reports = late
+		_late_report_tick = now_tick
+	if not bool(clock.call(&"is_lead_reported")):
+		return "input clock finding its lead"
+	if absf(float(clock.call(&"lead_error"))) > CLOCK_LEAD_TICKS:
+		return "input clock off its lead"
+	if now_tick - _late_report_tick < ceili(CLOCK_QUIET_SEC * float(g.get("tick_rate"))):
+		return "a command reached the server late"
+	return ""
 
 
 ## Why [param me] cannot tap yet ("" when it can). An empty magazine is reloaded with the reload key, as a player does:
