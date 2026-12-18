@@ -5,8 +5,8 @@ const CHANNEL := "fc_spawn_generate"
 ## Metres of free column above a baked site.
 const BODY_RADIUS := 0.35
 const STAND_HEIGHT := 1.8
-## The defaults, under `FcPlayerStack.spawn_settings`: `sites_per_player` spawn sites planned for each of `plan_players` players (0 turns generating off and keeps the old fixed top-up of 16 when a map has fewer), `site_clearance` free metres round a site, `site_open` metres a site must see across.
-const DEFAULTS := {"sites_per_player": 5.0, "plan_players": 16.0, "site_clearance": 1.0, "site_open": 4.0}
+## The defaults, under `FcPlayerStack.spawn_settings`: `sites_per_player` spawn sites planned for each of `plan_players` players (0 turns generating off and keeps the old fixed top-up of 16 when a map has fewer), `site_clearance` free metres round a site, `site_open` metres a site must see across, `site_settle` metres an authored point is dropped to the floor (0 off).
+const DEFAULTS := {"sites_per_player": 5.0, "plan_players": 16.0, "site_clearance": 1.0, "site_open": 4.0, "site_settle": 1.5}
 
 
 ## The sites in all a map should reach (0 when generating is off).

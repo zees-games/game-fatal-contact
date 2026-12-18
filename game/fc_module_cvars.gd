@@ -180,6 +180,7 @@ const SPAWN_CVARS := {
 	"fc_spawn_plan_players": ["plan_players", "Players the per-player site target plans for (fc_spawn_sites_per_player times this is the site count a map is topped up to)"],
 	"fc_spawn_site_clearance": ["site_clearance", "Metres a generated spawn site keeps from walls and hurt volumes"],
 	"fc_spawn_site_open": ["site_open", "Metres of open space a generated spawn site must see across"],
+	"fc_spawn_site_settle": ["site_settle", "Metres an authored spawn point is dropped to the floor below it, as a Source player falls from it (0 off)"],
 	"fc_spawn_one_per_spawn": ["one_per_spawn", "Spawns are shared by default (0), so a map with 19 spawns holds more than 19 players; 1 is strictly one player per spawn, and once every spawn is taken the next player shares one anyway"],
 }
 

@@ -400,8 +400,12 @@ func refresh_spawns() -> void:
 	spawns.clear_sites()
 	_sites_from = game.map
 
-	for point in FcSpawnPrune.usable_points(game, game.match_node.spawn_points(), _keep_unusable):
+	var reach := float(spawn_settings["site_settle"])
+	var trace: GSTrace = game.combat.trace if game.combat != null else null
+
+	for point in FcSpawnPrune.usable_points(game, game.match_node.spawn_points(), _keep_unusable, reach):
 		var at: Transform3D = point.spawn_transform()
+		at.origin = FcSpawnPrune.settle(trace, at.origin, reach)
 		var site := GSSpawnSite.point(StringName(point.name), at.origin, FcSpawnFacing.yaw_for(game, at))
 		# gs-match's `weight`, rounded because gs-spawn's priority is an integer: the default 1.0 must stay 1, not floor to zero.
 		site.priority = int(round(point.weight))

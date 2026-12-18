@@ -6,7 +6,7 @@ const FcSpawnGenerate := preload("fc_spawn_generate.gd")
 const FcSpawnFacing := preload("fc_spawn_facing.gd")
 
 ## The map's points without those a player cannot start in, or all of them in a team mode or when [param keep_all]. A map left with too few is topped up by generation (the director's when_few), so an unusable authored point is never kept to fill the count.
-static func usable_points(game: Node, points: Array, keep_all := false) -> Array:
+static func usable_points(game: Node, points: Array, keep_all := false, settle_reach := 0.0) -> Array:
 	var trace: GSTrace = game.combat.trace if game.combat != null else null
 
 	if keep_all or trace == null or (game.mode != null and game.mode.is_team_mode()):
@@ -15,10 +15,26 @@ static func usable_points(game: Node, points: Array, keep_all := false) -> Array
 	var usable: Array = []
 
 	for p: Object in points:
-		if not unusable(trace, p.spawn_transform().origin):
+		if not unusable(trace, settle(trace, p.spawn_transform().origin, settle_reach)):
 			usable.append(p)
 
 	return usable
+
+
+## Where a player authored at [param at] stands: a Source spawn is a point the player drops from (the TF2 spawns of ctf-cruise-b3a hang 0.91 m over the floor, under a 1.68 m ceiling), so a point whose column is blocked is seated on the floor up to [param reach] metres below when that frees it. [param at] itself when it is not blocked, when there is no such floor or [param reach] is 0 (off).
+static func settle(trace: GSTrace, at: Vector3, reach: float) -> Vector3:
+	if trace == null or reach <= 0.0 or not FcSpawnGenerate.embedded(trace, at):
+		return at
+
+	var hit := trace.ray(at + Vector3(0.0, 0.05, 0.0), Vector3.DOWN, reach + 0.05)
+
+	if hit.ok() and hit.point.y < at.y:
+		var seated := Vector3(at.x, hit.point.y, at.z)
+
+		if not FcSpawnGenerate.embedded(trace, seated):
+			return seated
+
+	return at
 
 
 ## Inside geometry, hanging with no floor under the feet, or with no [constant FcSpawnFacing.NEAR] metres of room in any direction.
