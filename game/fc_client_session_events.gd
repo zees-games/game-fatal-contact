@@ -432,6 +432,7 @@ func _build_killview() -> void:
 	killview.setup(game.killview_rules)
 	killview.hide_fn = func() -> Array: return [hud, view_model]
 	killview.stage = killcam
+	killview.over.connect(func(_skipped: bool) -> void: _show_killview_killer())
 	_killer_arms_pov = KillPovView.mount(self, game, killview, "KillViewScreen", not _builds_in_frames())
 	_pov_spares.append(_killer_arms_pov)
 	killview.respawn_requested.connect(func() -> void:
