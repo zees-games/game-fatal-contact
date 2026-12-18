@@ -71,9 +71,11 @@ func _run() -> void:
 	print("arena: the drawn figure stands inside the hit zones at %d m" % int(RANGE_M))
 	_build()
 	var target: FcPlayer = _game.player_for(2)
-	for key in AVATARS:
+	# `-- --launcher` runs only the launcher carry on the last avatar: the whole suite is twenty minutes.
+	var launcher_only := OS.get_cmdline_user_args().has("--launcher")
+	for key in AVATARS.slice(-1) if launcher_only else AVATARS:
 		_wear(target, key)
-		if not _check(target.figure != null, "%s has a figure" % key):
+		if not _check(target.figure != null, "%s has a figure" % key) or launcher_only:
 			continue
 		for case: Array in CASES:
 			var misses := await _measure(target, case)
@@ -83,13 +85,16 @@ func _run() -> void:
 			if str(case[0]).begins_with("crouch walk"):
 				_check(_pose.knee >= CROUCH_WALK_KNEE_MIN, "%s %s: the crouch walk is a crouched step, not a squat (mean knee %.0f deg, at least %.0f; head bone %.3f m)" % [key, case[0], _pose.knee, CROUCH_WALK_KNEE_MIN, _pose.head])
 		await FigureBlend.new(self, _game).run(target, key)
-	if target.figure != null and target.held != null:
+	if launcher_only and target.figure != null and target.held != null:
+		await FigureCarry.new(self).run_launcher(target)
+	elif target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
 		await FigureCarry.new(self).run_rail(target)
 		await FigureCarry.new(self).run_rail(target, true)
 		await FigureCarry.new(self).run_rail(target, false, true)
 		await FigureCarry.new(self).run_rail_moving(target)
 		await FigureCarry.new(self).run_rifle_up(target)
+		await FigureCarry.new(self).run_launcher(target)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)
@@ -101,8 +106,10 @@ func _run() -> void:
 		await FigureStride.new(self).run(target)
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
-	for id: StringName in [&"quad_launcher", &"launcher", &"minigun"]:
-		_check(FcPlayer._carry_class(id) == &"heavy", "%s is drawn in the heavy carry by others, not as a rifle (got %s)" % [id, FcPlayer._carry_class(id)])
+	_check(FcPlayer._carry_class(&"minigun") == &"heavy", "minigun is drawn in the heavy carry by others, not as a rifle (got %s)" % FcPlayer._carry_class(&"minigun"))
+	_check(FcPlayer._carry_class(&"launcher") == &"launcher", "launcher is shouldered in the launcher carry by others, not the heavy hip carry (got %s)" % FcPlayer._carry_class(&"launcher"))
+	# The quad's four-tube box stays a hip-held heavy (AwCarryClass): shouldered, its support palm sat 9 cm off the fore end.
+	_check(FcPlayer._carry_class(&"quad_launcher") == &"heavy", "quad_launcher is held in the heavy carry by others (got %s)" % FcPlayer._carry_class(&"quad_launcher"))
 	_check(FcPlayer._carry_class(&"rifle") == &"rifle" and FcPlayer._carry_class(&"no_such_gun") == &"rifle", "a rifle and an unknown gun are drawn as a rifle")
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
