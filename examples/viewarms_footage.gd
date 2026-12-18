@@ -84,13 +84,13 @@ static func reload_mag_in_hand(suite: Node, me: Node, id: StringName, mag: Dicti
 	if held == null or held.hands().size() < 2:
 		return
 	var cam: Camera3D = suite._client.get("player").camera
-	var c := cam.global_transform
+	var c: Transform3D = cam.global_transform
 	var palm := held.hands()[1].global_transform * Vector3(0.0, 0.05, 0.0)
 	var k: float = arms.get(&"_depth")
 	palm = c * ((c.affine_inverse() * palm) * k)
 	var node := own as Node3D
 	var middle := node.global_transform * ((props as Object).get(&"_own_centre") as Vector3)
-	var d := screen_gap(c, palm, middle, k)
+	var d: float = screen_gap(c, palm, middle, k)
 	mag.n += 1
 	if d > float(mag.far):
 		mag.far = d
@@ -168,7 +168,7 @@ static func check_bolt_hand(suite: Node, me: Node, id: StringName) -> void:
 		swing = maxf(swing, rad_to_deg((along.call() as Vector3).angle_to(rest)))
 		if vm.bolt_grip_amount() < 0.9 or held.hands().is_empty():
 			continue
-		var c := cam.global_transform
+		var c: Transform3D = cam.global_transform
 		var palm := held.hands()[0].global_transform * Vector3(0.0, 0.05, 0.0)
 		palm = c * ((c.affine_inverse() * palm) * k)
 		var shift: Vector3 = vm.get(&"_cycle_shift")
@@ -199,7 +199,7 @@ static func check_knife_grip(suite: Node) -> void:
 	var arms: Node3D = suite._client.get("view_arms")
 	var held: GSPlayerViewArms = arms.get(&"arms")
 	var weapon: Node3D = (suite._client.get("view_model") as AwViewModel).get(&"_weapon")
-	var tris := suite._weapon_tris(weapon) if weapon != null else PackedVector3Array()
+	var tris: PackedVector3Array = suite._weapon_tris(weapon) if weapon != null else PackedVector3Array()
 	if not suite._check(not tris.is_empty(), "knife hip: the knife is drawn with a mesh"):
 		return
 	# The real-match capture films a semi gun's press 0.04 s on, a swing after the melee wait: on the gun's wait the knife
@@ -223,7 +223,7 @@ static func check_knife_grip(suite: Node) -> void:
 	for key: StringName in [&"palm", &"middle", &"ring"]:
 		var local := Vector3(0.0, 0.05, 0.0) if key == &"palm" else hand.tip(key)
 		var p := cam * ((cam.affine_inverse() * (hand.global_transform * local)) * k)
-		var d := suite._closest_on(tris, p).distance_to(p) / k
+		var d: float = suite._closest_on(tris, p).distance_to(p) / k
 		line += " %s %.3f" % [key, d]
 		worst = maxf(worst, d)
 	suite._check(worst <= KNIFE_GRIP_M, "knife hip: the fist closes on the knife's handle (worst %.3f m off its mesh, at most %.3f)" % [worst, KNIFE_GRIP_M], line)
@@ -262,7 +262,7 @@ static func check_knife_grip(suite: Node) -> void:
 	var under := 0
 	var top := Vector2(INF, INF)
 	for v in tris:
-		var c := cam_inv * v
+		var c: Vector3 = cam_inv * v
 		if c.z > -0.001:
 			continue
 		var s := frame_of(c, half)
@@ -290,7 +290,7 @@ static func check_knife_swing(suite: Node) -> void:
 		var cam_inv := cam3d.global_transform.affine_inverse()
 		var top := Vector2(INF, INF)
 		for v in suite._weapon_tris(vm.get(&"_weapon")):
-			var c := cam_inv * v
+			var c: Vector3 = cam_inv * v
 			if c.z < -0.001:
 				var f := frame_of(c, half)
 				if f.y < top.y:
@@ -345,7 +345,7 @@ static func check_support_contact(suite: Node, id: StringName) -> void:
 		return
 	var hand: GSViewHand = hands[1]
 	var weapon: Node3D = vm.get(&"_weapon")
-	var tris := suite._weapon_tris(weapon)
+	var tris: PackedVector3Array = suite._weapon_tris(weapon)
 	if not suite._check(not tris.is_empty(), "%s hip: the drawn gun has faces to hold" % id):
 		return
 	var grip: GSViewGrip = arms.get(&"_grip")
@@ -359,7 +359,7 @@ static func check_support_contact(suite: Node, id: StringName) -> void:
 	var line := "depth x%.2f" % k
 	for key: StringName in points:
 		var p: Vector3 = seen.call(points[key])
-		var d := (suite._closest_on(tris, p) - p) / k
+		var d: Vector3 = (suite._closest_on(tris, p) - p) / k
 		line += " %s %.3f (%.3f,%.3f,%.3f)" % [key, d.length(), d.dot(b.x), d.dot(b.y), d.dot(b.z)]
 		dist[key] = d.length()
 	var palm: float = dist[&"palm"]
