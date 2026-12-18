@@ -276,6 +276,11 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 	await _until(func() -> bool: return _client_tick(g) >= drain_until, CONFIRM_SEC * 40.0)
 	var late := 0
 	var unseen := 0
+	# The server buffers its log while it runs (a shot line of tick 1012 was missing from the file at this point and
+	# present once the server had quit, fc-hitreg-late 2026-12-18 PH run): stop it so it flushes, then read. Every
+	# judgement below works from the recorded ticks and the file, nothing needs the live server.
+	if FcSimHost.live != null:
+		FcSimHost.live.call("stop")
 	var server_text := FileAccess.get_file_as_string(ProjectSettings.globalize_path(FcSimHost.server_log))
 	for line in server_text.split("\n"):
 		_server_shot_lines += int(_is_my_shot_line(line))
