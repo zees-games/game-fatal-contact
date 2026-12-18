@@ -16,6 +16,7 @@ const FigurePalm := preload("headless_figure_palm.gd")
 const FigureBreakTint := preload("headless_figure_break_tint.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 const FigureStride := preload("headless_figure_stride.gd")
+const FigureSupportSeat := preload("headless_figure_support_seat.gd")
 
 const RANGE_M := 65.0
 const WARMUP_TICKS := 40
@@ -73,6 +74,13 @@ func _run() -> void:
 	var target: FcPlayer = _game.player_for(2)
 	# `-- --launcher` runs only the launcher carry on the last avatar: the whole suite is twenty minutes.
 	var launcher_only := OS.get_cmdline_user_args().has("--launcher")
+	# `-- --support-seat` runs only the six guns' support hand from outside (headless_figure_support_seat.gd).
+	if OS.get_cmdline_user_args().has("--support-seat"):
+		_wear(target, AVATARS[0])
+		await FigureSupportSeat.new(self).run(target)
+		_report()
+		get_tree().quit(0 if _failed == 0 else 1)
+		return
 	for key in AVATARS.slice(-1) if launcher_only else AVATARS:
 		_wear(target, key)
 		if not _check(target.figure != null, "%s has a figure" % key) or launcher_only:
@@ -104,6 +112,7 @@ func _run() -> void:
 		await FigureBreakTint.new(self).run(target)
 		await FigureForeEnd.new(self).run(target)
 		await FigureStride.new(self).run(target)
+		await FigureSupportSeat.new(self).run(target)
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
 	_check(FcPlayer._carry_class(&"minigun") == &"heavy", "minigun is drawn in the heavy carry by others, not as a rifle (got %s)" % FcPlayer._carry_class(&"minigun"))
