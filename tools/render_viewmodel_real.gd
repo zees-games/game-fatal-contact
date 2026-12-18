@@ -49,6 +49,8 @@ func _initialize() -> void:
 	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	client.set("force_offline", true)
 	client.set("mouse_capture_override", true)
+	# No bots: one killed the player before the shots and every frame was the kill view (shotgun, 2026-12-18).
+	client.set("offline_bots", 0)
 	root.add_child(client)
 	_run.call_deferred()
 
@@ -113,8 +115,12 @@ func _run() -> void:
 		var g: Object = client.get("game")
 		if p != null and g != null and p.is_alive() and g.match_node != null and g.match_node.state == GSMatch.State.LIVE:
 			break
-	await _wait(4.0)
+	# Invulnerable before the settle wait: a bot killed the player inside those 4 s and every frame was the kill view (shotgun, 2026-12-18).
 	var me = client.get("player")
+	if me != null:
+		me.health.invulnerable = true
+	await _wait(4.0)
+	me = client.get("player")
 	me.health.invulnerable = true
 	if want.size() == 1 and want[0] == "all":
 		want = PackedStringArray()

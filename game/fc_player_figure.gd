@@ -326,8 +326,10 @@ static func _launcher_style() -> Resource:
 	c.aim_turn = Vector3(0.0, 2.0, 0.0)
 	c.sprint_grip = Vector3(0.13, 1.30, -0.14)
 	c.sprint_turn = Vector3(6.0, 6.0, 0.0)
-	c.reload_grip = Vector3(0.13, 1.22, -0.16)
-	c.reload_turn = Vector3(2.0, 8.0, 0.0)
+	# Reloading it comes off the shoulder and tips in, so others see a reload: the old 9 cm drop with no turn read as the
+	# shoulder pose held through it (FC judge, launcher D5, lane B3 2026-12-18).
+	c.reload_grip = Vector3(0.13, 1.18, -0.18)
+	c.reload_turn = Vector3(-8.0, 16.0, 4.0)
 	c.swap_grip = Vector3(0.13, 1.20, -0.14)
 	c.swap_turn = Vector3(0.0, 6.0, 0.0)
 	c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build

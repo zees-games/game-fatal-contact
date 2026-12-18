@@ -11,7 +11,8 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launc
 	&"thrown": &"grenade", &"fists": &"fists"}
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
-	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM}
+	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
+	&"rifle": RIFLE_GRIP, &"launcher": LAUNCHER_TUBE}
 ## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
 ## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge, 2026-12-11).
 const FOREGRIP_SIDEARM := &"foregrip_sidearm"
@@ -30,6 +31,24 @@ static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": V
 ## clear (FC judge, shotgun D1, 2026-12-17; headless_viewarms' wrap and mesh-contact checks for the shotgun).
 static var shotgun_firing := {&"middle": Vector3(72.0, 88.0, 44.0), &"ring": Vector3(80.0, 92.0, 50.0),
 	&"pinky": Vector3(86.0, 96.0, 56.0)}
+## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip
+## ([member rifle_firing]). In the shared rifle pose their last joints stood straight across the grip's face and read as an
+## open hand once the reload's tilt brought it out from under the HUD (FC judge, rifle, lane B3 2026-12-18). Its own kind so
+## the other rifle-pose guns keep theirs.
+const RIFLE_GRIP := &"rifle_grip"
+## Curls laid over the rifle pose's firing hand for [constant RIFLE_GRIP] (degrees per joint, GSViewHandPoses keys).
+static var rifle_firing := {&"middle": Vector3(86.0, 92.0, 52.0), &"ring": Vector3(84.0, 94.0, 56.0),
+	&"pinky": Vector3(80.0, 92.0, 60.0), &"spread": 0.0}
+## The shotgun's support hand on the pump: from its left side and under it, the fingers forward and up over its top so they
+## show to the eye. gs-player-char's round-the-pump hand lay palm up under the fore-end with its fingers closed out of sight
+## up the far side, a flat open glove (FC judge, shotgun D2, lane B3 2026-12-18).
+static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": Vector3(0.55, 0.8, 0.0),
+	&"thumb": Vector3(30.0, 30.0, 20.0), &"index": Vector3(62.0, 74.0, 44.0), &"middle": Vector3(70.0, 82.0, 50.0),
+	&"ring": Vector3(76.0, 88.0, 54.0), &"pinky": Vector3(80.0, 92.0, 58.0), &"spread": 8.0}
+## The rocket launcher's hands: the launcher's firing hand on its pistol grip and the rifle's support hand cradling the tube
+## ahead of it. Its tube has no fore grip, and the launcher pose's vertical fore-grip hand sat under the pistol grip beside
+## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3 2026-12-18).
+const LAUNCHER_TUBE := &"launcher_tube"
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
 ## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
@@ -337,7 +356,20 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		var grip := (shotgun.get(&"firing", {}) as Dictionary).duplicate()
 		grip.merge(shotgun_firing, true)
 		shotgun[&"firing"] = grip
+		var pump := (shotgun.get(&"support", {}) as Dictionary).duplicate()
+		pump.merge(shotgun_support, true)
+		shotgun[&"support"] = pump
 		rig.hand_poses[&"shotgun"] = shotgun
+	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"rifle"):
+		var rifle := (rig.hand_poses[&"rifle"] as Dictionary).duplicate()
+		var closed := (rifle.get(&"firing", {}) as Dictionary).duplicate()
+		closed.merge(rifle_firing, true)
+		rifle[&"firing"] = closed
+		rig.hand_poses[RIFLE_GRIP] = rifle
+		if (rig.hand_poses as Dictionary).has(&"launcher"):
+			var tube := (rig.hand_poses[&"launcher"] as Dictionary).duplicate()
+			tube[&"support"] = ((rifle.get(&"support", {}) as Dictionary)).duplicate()
+			rig.hand_poses[LAUNCHER_TUBE] = tube
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips
