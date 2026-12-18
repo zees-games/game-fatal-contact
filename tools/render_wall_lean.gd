@@ -8,7 +8,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ## views (level, looking down, looking up, turned to each side). Writes `screenshots/wall_lean/<distance>_<view>.png`.
 ## Usage: `tools/render_wall_lean.sh [weapon-slot-less]`; needs xvfb-run (headless frames are empty).
 
-const OUT_DIR := "screenshots/wall_lean"
+var OUT_DIR := "screenshots/wall_lean"
 const TICK_RATE := 64
 const WALL_Z := 24.0
 
@@ -39,8 +39,17 @@ func _initialize() -> void:
 	var views := {"level": Vector2(180.0, 0.0), "down": Vector2(180.0, -25.0), "up": Vector2(180.0, 25.0),
 		"left": Vector2(145.0, 0.0), "right": Vector2(215.0, 0.0)}
 	var dists: Array = [0.9, 0.6, 0.4]
-	if not OS.get_cmdline_user_args().is_empty():
-		dists = Array(OS.get_cmdline_user_args()).map(func(a: String) -> float: return a.to_float())
+	var args := Array(OS.get_cmdline_user_args())
+	# --old: the overlay port as before the memory levers (post fx kept, window-size target, no cap), into wall_lean_old/ to compare.
+	if args.has("--old"):
+		args.erase("--old")
+		AwViewOverlay.strip_post_fx = false
+		AwViewOverlay.size_to_picture = false
+		AwViewOverlay.max_full_ports = 0
+		OUT_DIR = "screenshots/wall_lean_old"
+		DirAccess.make_dir_recursive_absolute(OUT_DIR)
+	if not args.is_empty():
+		dists = args.map(func(a: String) -> float: return a.to_float())
 	for dist: float in dists:
 		for view: String in views:
 			_cases.append({"name": "d%.1f_%s" % [dist, view], "file": "d%.1f_%s.png" % [dist, view], "dist": dist, "view": views[view]})
