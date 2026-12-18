@@ -590,5 +590,7 @@ func _test_texture_quality_reaches_the_map_art() -> void:
 		_check(is_equal_approx(got, want), "the texture quality setting reaches the team bodies' atlas bias", "%.2f, want %.2f" % [got, want])
 		p.settings.set_value(&"texture_quality", 3)
 		FcNewerApi.call_static(&"GSHumanoidAssets", &"set_atlas_mip_bias", [0.0])
+	else:
+		_skipped += 1
 	p.queue_free()
 	_done()
