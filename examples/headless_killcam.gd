@@ -8,7 +8,7 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
-const EXPECTED_CHECKS := 93
+const EXPECTED_CHECKS := 94
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -469,6 +469,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	view.present({})
 	_check(not KillPov.is_replay_camera(cam), "ending the replay unflags the camera")
 	await _check_rig_pool(view, cam, aux)
+	_check_stand_in_rig(view, cam, aux)
 	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
 	await _check_ghost_guns(view, cam, aux, wall_eye, wall_dir)
@@ -506,6 +507,41 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	_check(swapped and view.hands.equipped() == other and view.hands.get_parent() == cam and view.parked().has(held),
 		"a gun change mid-replay swaps to the parked view model holding it (cl_killview_cache)", "%s %s" % [other, view.parked()])
 	view.present({})
+
+
+## footage-1217 #16/#17: a rig parked while a late addon group streamed holds the table's base-rifle stand-in under the
+## right id (a bolt sniper for a Carbine kill, or for the first frame of a Machine Pistol one). The art table rebuilt
+## since: the kill view must draw the current row, from its first frame and on a mid-replay swap.
+func _check_stand_in_rig(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
+	var id := KillPov.weapon_of(aux[0])
+	var row: Variant = AwWeaponArtTable.table().get(id)
+	var stale: AwViewModel = null
+	for child in view.get_children():
+		if child is AwViewModel and (child as AwViewModel).equipped() == id:
+			stale = child
+	if stale == null or not (row is AwWeaponVisual):
+		_check(false, "a parked rig holds the replayed gun for the stand-in check", str(view.parked()))
+		return
+	# The row it was equipped from, before the rebuild: another object of the same id.
+	stale._source_art = (row as AwWeaponVisual).duplicate() as AwWeaponVisual
+	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	var first_ok: bool = view.hands != null and view.hands._source_art == row and view.hands.equipped() == id
+	var other: StringName = &""
+	for o: Variant in view.parked():
+		if o != id and o != &"":
+			other = o
+	var swap_ok := true
+	if other != &"":
+		for child in view.get_children():
+			if child is AwViewModel and (child as AwViewModel).equipped() == other:
+				(child as AwViewModel)._source_art = (AwWeaponArtTable.table()[other] as AwWeaponVisual).duplicate() as AwWeaponVisual
+		var changed := aux.duplicate()
+		changed[0] = float(String(other).hash() & 0xFFFFFF)
+		view.present({"camera": cam, "aux": changed, "fov": 75.0, "behind": false})
+		swap_ok = view.hands._source_art == AwWeaponArtTable.table()[other] and view.hands.equipped() == other
+	view.present({})
+	_check(first_ok and swap_ok, "a kill view never draws a parked rig's stand-in from before the art table's rebuild (first frame and swap)",
+		"first=%s swap=%s other=%s" % [first_ok, swap_ok, other])
 
 
 ## cl_killview_cache: the load parks the starting and scoped guns only (every gun in the table was +247 MB RSS and 1.2 s

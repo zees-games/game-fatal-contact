@@ -133,9 +133,9 @@ func _trial(dist: float, crouch: bool, follow_up: bool) -> Dictionary:
 func _run() -> void:
 	# The lens is too small to aim through (and flat grey in the browser), so every build starts in the full-screen scope.
 	_check(FcScopePrefs.default_mode(true) == 2, "web: cl_scope_mode defaults to the full-screen scope (2)")
-	_check(FcScopePrefs.default_mode(false) == 1, "native: cl_scope_mode defaults to the lens view (1), the rifle stays drawn")
+	_check(FcScopePrefs.default_mode(false) == 1, "native: cl_scope_mode defaults to the lens view (1)")
 	_check(FcScopePrefs.mode == FcScopePrefs.default_mode(OS.has_feature("web")), "cl_scope_mode starts at this platform's default")
-	_check(FcScopeBody.default_body(true) and FcScopeBody.default_body(false), "cl_scope_body defaults on, web and native")
+	_check(not FcScopeBody.default_body(true) and not FcScopeBody.default_body(false), "cl_scope_body defaults off, web and native: no gun under a scope picture")
 	_scope_bodies()
 	await _boot()
 	var shooter := _game.player_for(1)
@@ -172,14 +172,15 @@ func _run() -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-## Every weapon row equips a view model; every scoped one, aimed in the lens view with this machine's cl_scope_body,
-## keeps its gun drawn with the zoom in its own ocular. Without that the lens view hides the gun and draws a bare circle.
+## Every weapon row equips a view model; every scoped one, aimed in the lens view with this machine's cl_scope_body (off),
+## hides its gun once the scope is up. Drawn, the grown scope tube filled the lower centre under the 2D ring (item
+## fc-footage-d02-sniper-double-scope); the GPU lane's VMSCOPE lines measure the same on real frames.
 func _scope_bodies() -> void:
 	var camera := Camera3D.new()
 	add_child(camera)
 	var rows: Dictionary = AwWeaponArt.weapon_rows("")
 	var unequipped: Array[String] = []
-	var bare: Array[String] = []
+	var bare: Array[String] = []  # scoped weapons still drawing their gun under the scope
 	var scoped := 0
 	for id: StringName in rows:
 		var view := AwViewModel.new()
@@ -197,14 +198,14 @@ func _scope_bodies() -> void:
 			for _i in 80:
 				view._process(0.02)
 				FcScopeBody.apply(view)
-			if not (view.is_scoped() and view.scope_body_active() and view._animated.visible):
+			if not view.is_scoped() or view.scope_body_active() or view._animated.visible:
 				bare.append(String(id))
 		view.queue_free()
 	camera.queue_free()
 	_check(rows.size() > 0, "weapon rows load", str(rows.size()))
 	_check(unequipped.is_empty(), "every weapon equips a view model", ", ".join(unequipped))
 	_check(scoped > 0, "some weapons are scoped", str(scoped))
-	_check(bare.is_empty(), "every scoped weapon keeps its gun in the lens view (scope body, ocular)", ", ".join(bare))
+	_check(bare.is_empty(), "every scoped weapon hides its gun under the lens view (no scope tube under the ring)", ", ".join(bare))
 
 
 func _select_sniper(shooter: FcPlayer) -> void:

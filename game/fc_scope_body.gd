@@ -8,17 +8,19 @@ const CHANNEL := &"fc.scope"
 ## GSWeaponScopeView.FULL: the scope fills the screen. (The view model's own `scope_mode` int.)
 const FULL_SCOPE := 2
 
-## On everywhere. Off, the lens view hides the gun and arms and draws only a flat circle: on the web build (where it was
-## off) a scoped sniper showed a lens over nothing.
+## Off everywhere. On, the lens view keeps the gun drawn and grows it about the eye until its ocular is the lens: the tube
+## and bell then fill the lower centre under the 2D scope ring (owner screenshot 2026-12-11, marksman, item
+## fc-footage-d02-sniper-double-scope). Off, the gun and arms leave once the scope picture is half up. (It was turned on in
+## 2026-11 because the web lens view showed a lens over nothing; the web build now starts in the full-screen scope.)
 static var body := default_body(OS.has_feature("web"))
 
 ## Scope styles already reported as having no ocular, so the warning prints once per weapon, not every frame.
 static var _warned: Dictionary = {}
 
 
-## The scope-body default for a platform: on for both, so the scoped gun is never hidden behind a bare lens.
+## The scope-body default for a platform: off for both, so no gun is drawn under a scope picture.
 static func default_body(_web: bool) -> bool:
-	return true
+	return false
 
 
 ## Gives [param model] this machine's scope-body choice; a view model without the setting (an older fc-weapons) is left alone. A scoped lens view that wants the body but cannot draw it (the weapon's
@@ -40,7 +42,7 @@ static func apply(model: Object) -> void:
 
 ## Registers `cl_scope_body` on [param local] (a GSConsoleLocal).
 static func bind_cvars(local: Object) -> void:
-	local.call(&"add_var", &"cl_scope_body", "Scope lens view (cl_scope_mode 1): 1 shows the rifle's own scope with the zoom in its eyepiece, 0 a flat lens over a hidden gun.",
+	local.call(&"add_var", &"cl_scope_body", "Scope lens view (cl_scope_mode 1): 0 (default) hides the gun under the lens, 1 keeps the rifle drawn with the zoom in its own eyepiece.",
 		func() -> Variant: return 1 if body else 0,
 		func(v: Variant) -> Variant:
 			body = str(v).to_int() != 0
