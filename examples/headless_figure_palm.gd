@@ -10,6 +10,7 @@ extends RefCounted
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
 const FcTeamBodies := preload("../game/fc_team_bodies.gd")
+const FigureFit := preload("headless_figure_fit.gd")
 
 const DIR := "res://assets/team_bodies"
 const BODIES: Array[String] = ["fc_swat", "fc_military"]
@@ -60,6 +61,12 @@ func run(target: FcPlayer) -> void:
 				target._step_figure(float(case[1]), 1.0 / 60.0)
 				FcPlayer.close_figure_batch()
 				await suite.get_tree().process_frame
+			# The registered bodies' run knees (FC judge 2026-12-17, low tier swat and military: a splayed, bow-legged run): the hip-width spread
+			# the stock avatars' "run at" holds, on the team bodies, whose clips gs-player-char squares (GSHumanoidStand.SQUARED, API 112).
+			if case[1] > 0.0:
+				var splay := maxf(FigureFit._splay(fig.skeleton(), ".L"), FigureFit._splay(fig.skeleton(), ".R"))
+				print("  knees %s %s: splay %.2f" % [body, case[0], splay])
+				suite._check(splay <= FigureFit.SPLAY_MAX, "%s %s: the knees bend over the feet, not out" % [body, case[0]], "splay %.2f of the hips' width (at most %.1f)" % [splay, FigureFit.SPLAY_MAX])
 			for side in ["L", "R"]:
 				var fold := _fold_deg(fig.skeleton(), mi, side)
 				print("  palm %s %s %s: fold %.1f deg" % [body, case[0], side, fold])

@@ -75,8 +75,10 @@ const BOLT_HAND_LEVEL := 62
 ## gs-player-char level that draws a registered body's own first-person arms whole ([method arms_of]).
 const OWN_ARMS_LEVEL := 61
 ## A glove colour set by hand for a body (body id -> colour), over [method glove_for]'s. Empty: every body's glove is its sleeve's
-## hue lightened. Edit or add ids.
-static var team_gloves: Dictionary[StringName, Color] = {}
+## hue lightened. Edit or add ids. fc_military: its own model's gloves are a dark brown (atlas 29241d at the hands); its sleeve's
+## grey-green lightened drew a pale grey-blue first-person glove that matched nothing outside (FC judge 2026-12-18, dm_atrium
+## ffa). The same brown, lifted to value 0.42 so it still stands off a black rifle (4a4232 read as a blob, FC rifle judge).
+static var team_gloves: Dictionary[StringName, Color] = {&"fc_military": Color("6a5a45")}
 ## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew
 ## the hands as dark brown blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value
 ## 0.69, saturation 0.32 from the tan sleeve's 0.40) read as a glove with its knuckles in the real-match light.
@@ -119,6 +121,20 @@ const BODY_SLEEVES_LEVEL := 111
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
 	&"fc_military": PackedColorArray([Color("383f38"), Color("605c41"), Color("252b2b"), Color("2b230e")]),
 	&"fc_swat": PackedColorArray([Color("57452f"), Color("635a51"), Color("3b2824"), Color("202624")]),
+}
+## gs-player-char level that cuts a registered body's sleeve from a patch of its own atlas ([method GSViewArmsMaterial.set_sleeve_patch]).
+const BODY_PATCH_LEVEL := 112
+## Each team body's sleeve patch: a plain run of its cloth print in its atlas (UV rect) and the metres it covers on the body. The drawn
+## tones of [member body_sleeves] never matched the military's digital or the SWAT's multicam print (FC judge 2026-12-17, FP sleeve
+## vs body in 16 of 16 configs); the atlas's own print does. Each rect is where the body's own arm (LOD0, x 0.2 to 0.4 m) is
+## mapped, read from the glb's UVs: military the woodland sleeve swatch, SWAT its tan multicam
+## block (the dark fabric at 0.634, 0.756 drew a near-black sleeve on a multicam body, FC judge 2026-12-18). The first try sampled
+## the military trousers' grey digital and drew a grey-blue sleeve on a green body (dm_box tdm, same day). Edit or add ids; a body
+## not here keeps its drawn tones. The size is in the glb's own units (the arms' rest space, not metres: military is 1.085 tall),
+## from the median UV per unit of the faces in the rect; guessed at 0.2 m, the SWAT's tile was twice its print's size.
+static var body_patches: Dictionary[StringName, Array] = {
+	&"fc_military": [Rect2(0.389, 0.812, 0.097, 0.076), Vector2(0.16, 0.125)],
+	&"fc_swat": [Rect2(0.02, 0.02, 0.13, 0.11), Vector2(0.133, 0.112)],
 }
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
@@ -485,6 +501,9 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	if level >= BODY_SLEEVES_LEVEL and body_sleeves.has(body_id):
 		var tones: PackedColorArray = body_sleeves[body_id]
 		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", tones[0], tones[1], tones[2], tones[3])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
+		if level >= BODY_PATCH_LEVEL and body_patches.has(body_id):
+			var patch: Array = body_patches[body_id]
+			(GSViewArmsMaterial as Object).call(&"set_sleeve_patch", tones[0], patch[0], patch[1])  # perf-lint: allow dynamic_call gs-player-char 112 API, once per dress
 	elif level >= CAMO_LEVEL and tan_bodies.get(body_id, false):
 		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).

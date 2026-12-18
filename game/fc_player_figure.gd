@@ -96,7 +96,9 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["crouched"] = drawn.crouch_fraction > 0.5
 	# The figure lerps its own crouch amount toward this (render side only), so a remote's crouch and slide ease in and out.
 	motion["crouch"] = drawn.crouch_fraction
-	motion["sliding"] = _drawn_sliding(drawn)
+	# A slide stopped against a wall keeps its timer and drew the body seated on the floor, legs out under the block, for the
+	# rest of the timer (FC judge 2026-12-17, dm_atrium tdm, frames 0 to 4): it is drawn sliding only while it covers ground.
+	motion["sliding"] = _drawn_sliding(drawn) and Vector2(v.x, v.z).length() >= SLIDE_DRAWN_MIN_SPEED
 	motion["swimming"] = drawn.mode == swim.mode_id
 	motion["climbing"] = drawn.mode == ladder.mode_id
 	motion["alive"] = is_alive()
@@ -422,6 +424,10 @@ func _place_third_person(drawn: GSFpsState, delta: float) -> void:
 	if body_mesh != null:
 		body_mesh.global_position = drawn.position
 		_pose_body(drawn, drawn.yaw, delta)
+
+
+## Ground speed (m/s, of the ground really covered) under which a slide is drawn as the crouch it eases into, not the seated slide pose.
+const SLIDE_DRAWN_MIN_SPEED := 1.5
 
 
 ## Whether the body is drawn sliding: the replicated slide timer (net_flags), for bots, humans and remote copies alike.
