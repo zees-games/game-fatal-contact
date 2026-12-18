@@ -15,6 +15,15 @@ const SNAP_DEG := 20.0
 const STILL_FRAMES := 2
 ## Frames sampled after the press: the swing (0.39 s) and its settle.
 const FRAMES := 34
+## The long hold, and the longest the knife may stay away from rest in it: one swing (0.5 s) and its settle.
+const HELD_FRAMES := 120
+const MAX_RAISED_FRAMES := 40
+## How far the grip may sit from its rest and still be at rest: the idle sway moves it about 0.01 of the screen.
+const REST_GRIP := 0.03
+## The most the forearm may be nearer the eye than the wrist (FC knife judge 2026-12-18: the raised sleeve read 2-3 times the glove's wrist).
+const MAX_FLARE := 1.6
+## The highest the blade tip may reach on the screen (0 is the top edge; the judge saw it cut off).
+const TIP_TOP_MIN := 0.03
 
 var _client: Node = null
 var _scratch_dir := ""
@@ -52,6 +61,8 @@ func _run() -> void:
 		return
 	await _swing("tapped", false)
 	await _swing("held", true)
+	await _held_long("held", false)
+	await _held_long("mashed", true)
 	_drop_scratch()
 	_report_sections(1, 1, 1)
 
@@ -64,6 +75,8 @@ func _swing(how: String, held: bool) -> void:
 	var grips: Array[Vector2] = []
 	var most := Vector2(-INF, -INF)
 	var worst_line := ""
+	var flare := 0.0
+	var tip_top := INF
 	var rest := _shot()
 	Input.action_press(&"arena_fire")
 	for i in FRAMES:
@@ -77,7 +90,14 @@ func _swing(how: String, held: bool) -> void:
 		if (on.most as Vector2).y > most.y:
 			worst_line = "frame %d:%s" % [i, on.line]
 		most = most.max(on.most)
+		var fl := _flare()
+		flare = maxf(flare, fl)
+		var ty := _tip_y()
+		tip_top = minf(tip_top, ty)
 	Input.action_release(&"arena_fire")
+	print("  knife %s: forearm flare (wrist distance / elbow distance from the eye) %.2f, tip top y %.3f" % [how, flare, tip_top])
+	_check(flare <= MAX_FLARE, "%s: the forearm is at most %.1f times nearer the eye than the wrist, so the sleeve does not flare (%.2f)" % [how, MAX_FLARE, flare])
+	_check(tip_top >= TIP_TOP_MIN, "%s: the blade tip stays below the top edge of the screen (y %.3f, at least %.2f)" % [how, tip_top, TIP_TOP_MIN])
 	var trace := PackedStringArray()
 	var snap := 0.0
 	var snap_at := 0
@@ -109,6 +129,38 @@ func _swing(how: String, held: bool) -> void:
 	_check(ViewarmsScreen.on_screen(most), "%s: the knife hand stays on the screen through the swing (x %.2f, y %.2f)" % [how, most.x, most.y], worst_line)
 
 
+## Fire held for two seconds, as a player does (FC knife judge, tdm_default 2026-12-18: the knife parked raised for 1.25 s under held
+## fire): the blade is back at rest between swings, not raised for longer than one swing, and it rests before the hold ends.
+func _held_long(how: String, mash: bool) -> void:
+	await _frames(90)
+	var rest := _shot()
+	var away: Array[bool] = []
+	var trace := PackedStringArray()
+	Input.action_press(&"arena_fire")
+	for _i in HELD_FRAMES:
+		await get_tree().process_frame
+		if mash:
+			if _i % 2 == 0:
+				Input.action_release(&"arena_fire")
+			else:
+				Input.action_press(&"arena_fire")
+		var s := _shot()
+		trace.append("%d:%.0f" % [_i, s[0]])
+		away.append(absf(s[0] - rest[0]) >= 4.0 or (s[1] as Vector2).distance_to(rest[1]) >= REST_GRIP)
+	Input.action_release(&"arena_fire")
+	var run := 0
+	var longest := 0
+	var up := 0
+	for a in away:
+		run = run + 1 if a else 0
+		longest = maxi(longest, run)
+		up += 1 if a else 0
+	print("  knife %s trace (frame:angle, rest %.0f): %s" % [how, rest[0], " ".join(trace)])
+	print("  knife %s %d frames: raised %d, longest raised run %d" % [how, HELD_FRAMES, up, longest])
+	_check(longest <= MAX_RAISED_FRAMES, "%s: the knife is raised for at most %d frames in a row under held fire (%d)" % [how, MAX_RAISED_FRAMES, longest])
+	_check(mash or up * 2 <= HELD_FRAMES, "%s: the knife rests at least half of a two second hold (raised %d of %d frames)" % [how, up, HELD_FRAMES])
+
+
 ## [the blade's angle on a 16:9 screen (0 up, positive leaning right), the firing hand on the screen].
 func _shot() -> Array:
 	var view := _client.get("view_model") as AwViewModel
@@ -135,6 +187,33 @@ static func _blade_tip(box: AABB, hand_local: Vector3) -> Vector3:
 	var tip := c
 	tip[axis] = box.end[axis] if absf(box.end[axis] - hand_local[axis]) > absf(box.position[axis] - hand_local[axis]) else box.position[axis]
 	return tip
+
+
+## The wrist's distance from the eye over the lower arm's: how much nearer the forearm draws than the glove, so how far the sleeve flares.
+func _flare() -> float:
+	var arms: GSPlayerViewArms = (_client.get("view_arms") as Node3D).get(&"arms")
+	var camera: Camera3D = _client.get("player").camera
+	var sk := arms.arms().find_children("*", "Skeleton3D", true, false)
+	if sk.is_empty():
+		return 0.0
+	var skel := sk[0] as Skeleton3D
+	var lo := skel.find_bone("LowerArm.R")
+	var wr := skel.find_bone("Middle1.R")
+	if lo < 0 or wr < 0:
+		return 0.0
+	var eye := camera.global_position
+	var a := (skel.global_transform * skel.get_bone_global_pose(lo).origin).distance_to(eye)
+	var b := (skel.global_transform * skel.get_bone_global_pose(wr).origin).distance_to(eye)
+	return b / maxf(a, 0.001)
+
+
+## The blade tip's height on the screen (0 the top edge).
+func _tip_y() -> float:
+	var view := _client.get("view_model") as AwViewModel
+	var weapon: Node3D = view.get(&"_weapon")
+	if _tip_local == Vector3.INF:
+		return 1.0
+	return _scr(_client.get("player").camera, weapon.global_transform * _tip_local).y
 
 
 func _scr(cam: Camera3D, p: Vector3) -> Vector2:
