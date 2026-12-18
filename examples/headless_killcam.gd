@@ -6,6 +6,7 @@ const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const Prewarm := preload("../game/fc_client_prewarm.gd")
+const Passes := preload("headless_killcam_passes.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 
 const EXPECTED_CHECKS := 94
@@ -105,8 +106,8 @@ func _run() -> void:
 
 	await _test_final_killcam(gm, me, killer, bots)
 	await get_tree().process_frame
-	_check(_ghost_passes(get_tree().root).is_empty(), "after the deaths, kill views and final killcam no hidden view model still draws its gun", str(_ghost_passes(get_tree().root)))
-	_check(_shown_guns(get_tree().root) <= 1, "and at most one first-person gun is shown", str(_shown_guns(get_tree().root)))
+	_check(Passes.ghost_passes(get_tree().root).is_empty(), "after the deaths, kill views and final killcam no hidden view model still draws its gun", str(Passes.ghost_passes(get_tree().root)))
+	_check(Passes.shown_guns(get_tree().root) <= 1, "and at most one first-person gun is shown", str(Passes.shown_guns(get_tree().root)))
 	_report(EXPECTED_CHECKS)
 
 
@@ -771,46 +772,17 @@ func _check_ghost_guns(view: Node, cam: Camera3D, aux: PackedFloat32Array, wall_
 			cam.look_at_from_position(wall_eye, wall_eye + wall_dir)
 			view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
 			await get_tree().physics_frame
-		if not _wall_passes(cam).is_empty():
+		if not Passes.wall_passes(cam).is_empty():
 			lit += 1
 		view.present({})
 		await get_tree().process_frame
-		ghosts += _ghost_passes(view).size()
+		ghosts += Passes.ghost_passes(view).size()
 	_check(lit > 0, "control: the replayed gun at a wall draws its wall pass", "%d of 12" % lit)
 	_check(ghosts == 0, "no parked kill-view rig keeps drawing its gun after 12 kill views at a wall", "%d left on" % ghosts)
-	_check(_ghost_passes(get_tree().root).is_empty() and _shown_guns(view) == 0, "nor any other hidden view model, and no rig shows a gun", str(_ghost_passes(get_tree().root)))
+	_check(Passes.ghost_passes(get_tree().root).is_empty() and Passes.shown_guns(view) == 0, "nor any other hidden view model, and no rig shows a gun", str(Passes.ghost_passes(get_tree().root)))
 	cam.current = false
 	if was != null:
 		was.current = true
 	_client.set_process(client_ran)
 	await get_tree().process_frame
-	_check(_ghost_passes(get_tree().root).is_empty(), "nor once the replay camera is no longer the one on screen")
-
-
-## The view models' wall passes that are on.
-func _wall_passes(root: Node) -> Array[Node]:
-	var out: Array[Node] = []
-	for canvas in root.find_children("ViewOverlay", "CanvasLayer", true, false):
-		if (canvas as CanvasLayer).visible and canvas.get_parent() is AwViewModel:
-			out.append(canvas)
-	return out
-
-
-## Wall passes that are on for a view model not drawn on the screen's camera: each draws a ghost gun.
-func _ghost_passes(root: Node) -> Array[String]:
-	var out: Array[String] = []
-	for canvas in _wall_passes(root):
-		var host := canvas.get_parent() as AwViewModel
-		var camera := host.get_parent() as Camera3D
-		if not host.is_visible_in_tree() or not host.can_process() or camera == null or not camera.current:
-			out.append(str(host.get_path()))
-	return out
-
-
-## First-person guns shown under [param root].
-func _shown_guns(root: Node) -> int:
-	var n := 0
-	for node in root.find_children("*", "Node3D", true, false):
-		if node is AwViewModel and (node as AwViewModel).is_visible_in_tree() and (node as AwViewModel).equipped() != &"":
-			n += 1
-	return n
+	_check(Passes.ghost_passes(get_tree().root).is_empty(), "nor once the replay camera is no longer the one on screen")

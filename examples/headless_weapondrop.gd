@@ -267,7 +267,6 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 
 	_check_railgun_slot()
 	_check_world_finish()
-
 	_check_pickup_panel(game, drops, player, rules, snap)
 
 	await _check_single_tap_under_lag(game, drops, player, snap, other, held_def)

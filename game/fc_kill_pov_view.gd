@@ -7,7 +7,6 @@ const FcPlayer := preload("fc_player.gd")
 const FcKillPovRecoil := preload("fc_kill_pov_recoil.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcKillPovWarm := preload("fc_kill_pov_warm.gd")
 const AMMO_FONT := 22
@@ -253,37 +252,6 @@ func _killer_look() -> Array:
 	if got is Array and (got as Array).size() == 2 and got[1] is GSHumanoidLook:
 		return got
 	return ["", GSHumanoidLook.stock(1)]
-
-
-## The kill's killer, read from the kill view (its describe) or the final killcam (its last kill); 0 when neither says.
-static func killer_of(target: Object) -> int:
-	if target == null:
-		return 0
-	if target.has_method(&"describe"):
-		var said: Variant = target.call(&"describe")
-		if said is Dictionary and (said as Dictionary).has("killer"):
-			return int(said["killer"])
-	var buffer: Variant = target.get(&"buffer")
-	if buffer is Object and (buffer as Object).has_method(&"last_event"):
-		var kill: Variant = (buffer as Object).call(&"last_event", &"kill")
-		if kill is Dictionary and (kill as Dictionary).has("data"):
-			var data: Variant = kill["data"]
-			if data is Dictionary:
-				return int((data as Dictionary).get("killer", 0))
-	return 0
-
-
-## [key, look] for player [param id] of [param game], keyed like the live view's own arms.
-static func look_for(game: Object, id: int) -> Array:
-	var key := StringName("arena-player-%08d" % id)
-	var player: Variant = game.call(&"player_for", id) if id != 0 and game != null and game.has_method(&"player_for") else null
-	var avatar: GSAvatar = (player as Object).get(&"avatar") as GSAvatar if player is Object else null
-	# A team body is part of the key, so a killer who changed sides is a rebuild of the parked rig.
-	var team := int((player as Object).get(&"team")) if player is Object else -1
-	var wear := FcTeamBodies.wear_key(team, id, avatar)
-	var look := FcTeamBodies.look_of(avatar, key, team, id)
-	# A team body's arms as the live view draws them (FcViewArms.team_look).
-	return [String(key) if wear == "" else String(key) + "|" + wear, look if wear == "" else FcViewArms.arms_of(look)]
 
 
 ## Builds the spare view model, arms, effects, crosshair and ammo line a kill would otherwise make on its first frame.
