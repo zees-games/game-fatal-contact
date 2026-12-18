@@ -7,7 +7,7 @@ extends RefCounted
 ## screen's height, which reads as a gun held still. Measured here on the real client, the real camera and the real arms:
 ## the fore-end's centre and the support glove must each travel at least STROKE_SHARE of the screen's height from where
 ## they rest, and stay at least half of that away for HELD_S, so two 5 fps frames catch the stroke.
-const STROKE_SHARE := 0.12
+const STROKE_SHARE := 0.18  # rm15 shotgun D4: 13% was not seen at the real match's 4 fps
 const HELD_S := 0.3
 ## ...but the gun is never flung: at a 30 degree tilt the next real match read each shot as the gun thrown about 40 degrees up, the
 ## muzzle at the top of the screen (rm13 shotgun D1), and at 22 degrees of roll plus 12 of tilt still about 40 (rm14 shotgun D1).
