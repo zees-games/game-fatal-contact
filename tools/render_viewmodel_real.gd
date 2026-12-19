@@ -4,10 +4,10 @@ extends SceneTree
 ## --weapon a,b: screenshots/viewmodel_real_<id>.png and a `VMREAL <id> gun_px arms_px ratio stretch torn` line; exit 1 when
 ## a ratio or tear check fails. Run by tools/viewmodel_real.sh on a GPU box.
 ## Then each scoped family (--scoped=a,b, default SCOPED; --scoped= for none) is aimed in until the scope is up and frozen:
-## screenshots/viewmodel_scoped_<id>.png and a `VMSCOPE <id> cover=...` line, FAIL when the gun and arms cover more than
-## MAX_SCOPED_COVER of the lower centre under the scope (the grown scope tube of 2026-12-11). A pixel count against the same
+## screenshots/viewmodel_scoped_<id>.png and a `VMSCOPE <id> cover=...` line, FAIL when the gun and arms cover less than
+## MIN_SCOPED_COVER of the lower centre under the scope (the gun must show on the scope; 8f9dff54 hid it). A pixel count against the same
 ## frame with the view model hidden, not a golden, so the renderer does not move it. --scope-body=1 forces cl_scope_body on
-## (the drawn tube) to see the check fail.
+## (the default); --scope-body=0 hides the gun and makes the check fail.
 
 const FcContent := preload("../game/fc_content.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -35,7 +35,7 @@ const SAMPLES := 3
 const SCOPED: PackedStringArray = ["marksman", "sniper", "charge_rifle"]
 ## The lower-centre box under the scope (fractions of the frame) and the most of it the view model may cover while scoped.
 const SCOPED_BOX := Rect2(0.3, 0.58, 0.4, 0.42)
-const MAX_SCOPED_COVER := 0.03
+const MIN_SCOPED_COVER := 0.005
 ## Seconds the aim may take to bring the scope up.
 const SCOPE_UP_SEC := 6.0
 
@@ -198,8 +198,8 @@ func _measure_scoped(me: Object, id: String) -> void:
 			if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.06:
 				n += 1
 	var cover := float(n) / maxf(float(all), 1.0)
-	var bad := not up or cover > MAX_SCOPED_COVER
-	print("VMSCOPE %s cover=%.3f max=%.3f scoped=%s scope_body=%s lower-centre box %s %s" % [id, cover, MAX_SCOPED_COVER, up, model.get(&"scope_body"), str(box), "FAIL" if bad else "ok"])
+	var bad := not up or cover < MIN_SCOPED_COVER
+	print("VMSCOPE %s cover=%.3f min=%.3f scoped=%s scope_body=%s lower-centre box %s %s" % [id, cover, MIN_SCOPED_COVER, up, model.get(&"scope_body"), str(box), "FAIL" if bad else "ok"])
 	failed = failed or bad
 	await _wait(1.0)
 
