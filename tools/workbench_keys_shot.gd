@@ -1,0 +1,71 @@
+extends SceneTree
+
+## The real keys in a real offline match: boots the client scene (a solo match with bots), presses F9 and then `;` as key
+## events (the path a player's keyboard takes, not the API), and saves a frame after each to res://screenshots/.
+## Prints one `KEYS` line per step with the state it found. Run on a GPU box: tools/workbench_keys_shot.sh
+
+const FRAMES_BOOT := 600
+const FRAMES_SETTLE := 45
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var client: Node = (load("res://game/fc.tscn") as PackedScene).instantiate()
+	root.add_child(client)
+	for _i in range(FRAMES_BOOT):
+		await process_frame
+	var wb := _find_workbench(root)
+	print("KEYS workbench found: ", wb != null)
+	_shot("fc_keys_0_match")
+	_press(KEY_F9)
+	for _i in range(FRAMES_SETTLE):
+		await process_frame
+	print("KEYS after F9: map editor active: ", _any_mode_active(root))
+	_shot("fc_keys_1_f9")
+	_press(KEY_F9)
+	for _i in range(FRAMES_SETTLE):
+		await process_frame
+	_press(KEY_SEMICOLON)
+	for _i in range(FRAMES_SETTLE):
+		await process_frame
+	print("KEYS after ; : workbench open: ", wb != null and wb.is_open())
+	_shot("fc_keys_2_workbench")
+	quit(0 if wb != null and wb.is_open() else 1)
+
+
+func _press(code: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.physical_keycode = code
+		ev.pressed = down
+		Input.parse_input_event(ev)
+
+
+func _find_workbench(node: Node) -> GSGameWorkbench:
+	if node is GSGameWorkbench:
+		return node
+	for child in node.get_children():
+		var found := _find_workbench(child)
+		if found != null:
+			return found
+	return null
+
+
+func _any_mode_active(node: Node) -> bool:
+	if node is GSGameMapEditMode and (node as GSGameMapEditMode).is_active():
+		return true
+	for child in node.get_children():
+		if _any_mode_active(child):
+			return true
+	return false
+
+
+func _shot(name: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://screenshots"))
+	var img := root.get_texture().get_image()
+	var path := "res://screenshots/%s.png" % name
+	print("KEYS saved ", path, " ", img.save_png(ProjectSettings.globalize_path(path)))
