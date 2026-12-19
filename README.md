@@ -99,7 +99,7 @@ The goals below are defaults. Set `fc_scorelimit` and `fc_timelimit` to change t
 | Capture the Flag | Take their flag to yours | 3 captures |
 | Gun Game | Every kill gives you a different gun | first through the list |
 
-A match starts in warmup, counts down, then goes live. Nobody spawns until it is live (about 13 seconds on the default rules), so an empty room at the start is normal.
+Every round opens with one warmup: 5 seconds with everybody placed at their spawn and frozen (no moving, no shooting), then it goes live. There is no separate free-play warmup before it; a room waiting for its minimum number of players is the only time anybody moves before a round.
 
 ### Weapons and feedback
 
@@ -159,7 +159,8 @@ Settings are cvars. Set them in the server config, on the command line, or live 
 | `fc_mode` | `free_for_all` | `free_for_all`, `team_deathmatch`, `siege`, `king_of_the_hill`, `capture_the_flag`, `gun_game` (the old `snipers` id now means `free_for_all`; snipers only is `mp_loadout_allow "primary=tag:scoped"`) |
 | `fc_scorelimit` | mode's own | Kills to win (a side's, in team modes); 0 is the mode's own; gun game ends at its last gun |
 | `fc_timelimit` | mode's own | Seconds a match lasts; 0 is the mode's own |
-| `fc_warmup` | mode's own | Seconds of warmup; -1 is the mode's own |
+| `fc_warmup` | mode's own (0) | Seconds of free-play warmup before the first round; 0 is none, -1 is the mode's own. The frozen warmup every round gets is `mp_freezetime` |
+| `mp_freezetime` | mode's own (5) | Seconds everybody is frozen at their spawn before every round; 0 is none, -1 is the mode's own |
 | `fc_minplayers` | 1 | Players needed before a round starts |
 | `fc_spawn_mode` | `scatter` | `scatter`, `avoid`, `weighted`, `furthest` or `random` |
 | `fc_spawn_sites_per_player`, `fc_spawn_plan_players`, `fc_spawn_site_clearance`, `fc_spawn_site_open` | 5, 16, 1, 4 | generated spawn sites a free-for-all or GunGame map is topped up to (per player x planned players; 0 = off); see docs/modes.md |

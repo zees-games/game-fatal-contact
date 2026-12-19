@@ -247,8 +247,8 @@ func _wait_live(client: Node) -> bool:
 		await get_tree().process_frame
 		var p: FcPlayer = client.get("player")
 		var g: FcGame = client.get("game")
-		if g != null and g.match_node != null and g.match_node.state == GSMatch.State.WARMUP:
-			# The 15 s arrival warmup (99180233) is not what this probe measures.
+		if g != null and g.match_node != null and (g.match_node.state == GSMatch.State.WARMUP or g.match_node.state == GSMatch.State.COUNTDOWN):
+			# The arrival wait and the round's frozen warmup (5 s) are not what this probe measures.
 			g.match_node.rules.warmup_sec = 0.0
 			g.match_node.rules.countdown_sec = 0.0
 		if p != null and g != null and p.is_alive() and g.match_node != null and g.match_node.state == GSMatch.State.LIVE:

@@ -145,12 +145,12 @@ func rearm_instant(id: int) -> bool:
 
 ## Whether a new loadout goes into [param id]'s hands now rather than at the next spawn: in
 ## warmup, and while their spawn protection lasts (they have not been in a fight with what they
-## spawned holding). Anything later would be a free reload and a weapon swap mid-fight.
+## spawned holding). The frozen countdown before a round is the warmup, so it counts too (it outlasts spawn protection). Anything later would be a free reload and a weapon swap mid-fight.
 func loadout_now_allowed(id: int) -> bool:
 	var player := player_for(id)
 	if player == null or not player.is_alive():
 		return false
-	if match_node != null and match_node.state == GSMatch.State.WARMUP:
+	if match_node != null and (match_node.state == GSMatch.State.WARMUP or match_node.state == GSMatch.State.COUNTDOWN):
 		return true
 	return player.health != null and player.health.is_protected(_tick)
 

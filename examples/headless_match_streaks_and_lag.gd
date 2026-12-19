@@ -352,6 +352,17 @@ func _jump_and_fire(a: FcPlayer) -> Array:
 ## exactly when the round is live; `mp_freezetime` 0 has no countdown at all.
 func _test_freeze_countdown() -> void:
 	_section("the pre-round freeze")
+	# One warmup a round, and it is the frozen one: no free-play warmup in front of it, 5 s by default, in every mode.
+	var modes := [
+		FcMode.free_for_all(25), FcMode.siege(), FcMode.team_deathmatch(), FcMode.king_of_the_hill(),
+		FcMode.control_point(), FcMode.capture_the_flag(), FcMode.gun_game_mode(),
+	]
+	var odd: Array[String] = []
+	for m in modes:
+		var r: GSMatchRules = (m as FcMode).rules
+		if r.warmup_sec != 0.0 or r.countdown_sec != 5.0 or not r.freeze_during_countdown:
+			odd.append("%s %.1f/%.1f/%s" % [(m as FcMode).id, r.warmup_sec, r.countdown_sec, r.freeze_during_countdown])
+	_check(odd.is_empty(), "every mode has no free-play warmup and a 5 s frozen one", str(odd))
 	var game := _weapon_mode_game(FcMode.free_for_all(25), [960, 961])
 	if not _check(game != null, "a two-player game sets up"):
 		return
