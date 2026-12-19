@@ -12,11 +12,9 @@ const CONTROL_POINT_RADIUS_UNITS := 160.0
 const CONTROL_POINT_SECONDS := 8.0
 
 
-## Maps whose capture-the-flag flags stand on a control point other than the manifest's `flag_spawns`, by map id: side tag
-## -> the point's `order` (1 = the red end). cp-orange-x3's authored flags sit on its end points, which are the spawn
-## rooms' own doorsteps: attackers walk into the enemy's respawn fire 40-60 m short of the flag (147 attacker deaths
-## against 5 defender deaths in a 25v25 bot match, no flag taken in 240 s), so its flags stand on the second points,
-## 55-65 m from the spawns, and 25v25 bots take them from the first minute. Remove the entry when the map's `flag_spawns` say this.
+## Maps whose capture-the-flag flags stand on a control point other than the manifest's `flag_spawns`, by map id: side tag -> the point's `order` (1 =
+## the red end). cp-orange-x3's authored flags sit on its end points, which are the spawn rooms' own doorsteps: attackers walk into the enemy's
+## respawn fire 40-60 m short of the flag (147 attacker deaths against 5 defender deaths in a 25v25 bot match, no flag taken in 240 s).
 const CTF_FLAG_POINT_BY_MAP := {&"cp-orange-x3": {"red": 2, "blue": 4}}
 
 
@@ -72,3 +70,4 @@ static func control_points_of(manifest: Dictionary) -> Array[Dictionary]:
 	# Sorted by the int order, never by id: StringNames sort by interning.
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["order"]) < int(b["order"]))
 	return out
+

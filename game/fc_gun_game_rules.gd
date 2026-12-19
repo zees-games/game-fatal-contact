@@ -1,12 +1,6 @@
 extends GSMatchRules
 
 ## Gun game's match rules: the level is a player's own score whether or not there are teams.
-##
-## [b]Why not GSMatchRules.team_deathmatch.[/b] A team gun game (`gungame_teams 1`, the default) needs sides, so the
-## match must be [member GSMatchRules.team_based] for gs-match to assign them; but the stock team outcome ends the match
-## when a SIDE's summed score reaches the limit, and in gun game the limit is the length of the list: two players half
-## way through it would end a match nobody finished. Here the match ends when one player is through the list, as in a
-## free-for-all, and in a team game that player's side wins.
 
 
 ## A copy of [param from]'s settings under these rules.
@@ -44,3 +38,4 @@ func _round_winner(scoreboard: GSScoreboard, teams: GSTeamManager) -> int:
 		elif record.score == best and record.team != side:
 			tied = true
 	return 0 if tied else side
+

@@ -4,13 +4,9 @@ const FcGame := preload("fc_game.gd")
 const FcModule := preload("fc_module.gd")
 const FcBots := preload("fc_bots.gd")
 
-## Re-evaluates a solo server's tick rate while it runs. [b]Why it exists.[/b] `solo_tick_tiers` was read once as the sim host booted ("bots=3" picked 66 Hz); raising the bots to 64 or changing the map never re-tiered, so 64 bots ran at 66 Hz instead of 33,
-## a tick cost 14.5 ms and frames ran 240 ms (3.4-5 fps).
-## [b]What re-tiers.[/b] With `sv_retier_ladder` (default 66,44,33,22) the measured p95 tick cost alone (see [method step]); with it empty the player count (bots and humans) moving into another tier of `solo_tick_tiers`, and ticks that cost more than their length for `sv_retier_over_sec` seconds (one tier down until the player count changes again).
-## [b]How a rate is applied.[/b] The engine's rate, every player's ([method FcGame.set_tick_rate]), gs-net's config and clock (snapshot rate kept an exact divisor), the lag-comp rings (per-tick, so emptied), bullet mirrors and the bots' think period (same thinks a second).
-## Match, effects, objectives, drops and horde count ticks and cached the old rate when they were built, so by default (`sv_retier_reload` 1) the current map is rebuilt through [method FcGame.change_map], which is the one path that builds them all at the new rate;
-## a re-tier restarts the match. Every client is then sent HELLO, which they adopt hot.
-## Everything is a cvar and 0 turns each off: `sv_retier` 0 never re-tiers, `sv_retier_min_sec` 0 has no wait, `sv_retier_over_sec` 0 never steps down for load.
+## Re-evaluates a solo server's tick rate while it runs. [b]Why it exists.[/b] `solo_tick_tiers` was read once as the sim host booted ("bots=3" picked
+## 66 Hz); raising the bots to 64 or changing the map never re-tiered, so 64 bots ran at 66 Hz instead of 33, a tick cost 14.5 ms and frames ran 240
+## ms (3.4-5 fps).
 
 const CHANNEL := "arena.retier"
 ## Ticks kept for the cost percentile (about 15 s at 66 Hz, 46 s at 22 Hz).
@@ -238,3 +234,4 @@ static func grow_bots(module: FcModule, game: FcGame, total: int) -> void:
 	for i in maxi(0, total - have):
 		var _id: int = module.bridge.add_bot("Bot %d" % (have + i + 1))  # perf-lint: allow string_build bench-only one-off growth
 	print("SIM_HOST grew to %d bots" % game.player_ids().size())  # perf-lint: allow string_build once per bench run  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+

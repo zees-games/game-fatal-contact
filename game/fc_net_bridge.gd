@@ -408,10 +408,9 @@ func view_lag_q(tick: int) -> int:
 	return clampi(int(roundf((float(tick) - drawn) * 4.0)), 0, FcNetCommand.MAX_VIEW_LAG_Q)
 
 
-## How long the receive clock may walk past the last frame drawn before that frame stops being
-## what the player is looking at (a stall, a re-anchor). A duration, not a tick count: a slow
-## client (or a host behind its tick) still shows that frame, and measuring the shot against the
-## later receive tick rewound the target to where the screen had not yet drawn it.
+## How long the receive clock may walk past the last frame drawn before that frame stops being what the player is looking at (a stall, a re-anchor). A
+## duration, not a tick count: a slow client (or a host behind its tick) still shows that frame, and measuring the shot against the later receive tick
+## rewound the target to where the screen had not yet drawn it.
 const DRAWN_FRESH_SEC := 0.25
 
 func _drawn_fresh_ticks() -> int:
@@ -723,3 +722,4 @@ func add_bot(display_name: String) -> int:
 	player_announced.emit(payload)
 	send_event(0, FcEvents.Kind.JOIN, payload)
 	return session_id
+

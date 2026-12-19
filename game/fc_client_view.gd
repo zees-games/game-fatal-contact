@@ -725,7 +725,7 @@ func _on_kill(info: Dictionary) -> void:
 	hud.note_kill(info, player.player_id if player != null else 0, entry.killer_name)
 
 	# No floating "HEADSHOT!" tag over the body: the medal row's "Headshot!" (the server's award) is the one
-	# headshot call-out, and the two together read as a duplicate (owner footage 2026-12-17).
+	# headshot call-out, and the two together read as a duplicate (owner footage).
 	_draw_body_fall(victim, killer, int(info["killer_id"]), int(info["victim_id"]),
 		bool(info.get("critical", false)), GSPlayerDeath.from_dict(info))
 

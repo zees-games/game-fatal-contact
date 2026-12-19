@@ -25,7 +25,7 @@ const WRAP_LEFT_WRIST_M := -0.01
 
 
 ## Guns whose firing hand stays on its grip through the whole reload, checked frame by frame (the rifle's opened into
-## a claw under the receiver, FC judge rifle D1 2026-12-17).
+## a claw under the receiver, FC judge rifle D1).
 const RELOAD_WRAPS: Array[StringName] = [&"rifle"]
 
 
@@ -123,10 +123,9 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	if id in suite.SIDEARMS:
 		suite._check_support_height(id)
 		suite._check_hands_on_screen(id)
-	# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge 2026-12-16).
-	# The machine pistol, battle, burst and marksman rifles and the minigun too: their firing hands sat beside or
-	# below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10); and round the launcher's pistol grip (a flat
-	# open glove under it, FC judge, launcher, 2026-12-17).
+	# The firing hand closes round the grip on a sidearm and on the long guns too (a flat "paddle", FC judge). The machine pistol, battle, burst and
+	# marksman rifles and the minigun too: their firing hands sat beside or below the grip in footage-1217 (seg3 #28, #34, seg1 #10, seg3 #10); and
+	# round the launcher's pistol grip (a flat open glove under it, FC judge, launcher).
 	if id == &"knife":
 		Footage.check_knife_grip(suite)
 		await Footage.check_knife_swing(suite)
@@ -145,7 +144,7 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	await ViewarmsPump.check(suite, id)
 	await ViewarmsBurst.check(suite, me, id)
 	# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
-	# (FC judge, shotgun D1, 2026-12-17). No upright handle, so no handle loop.
+	# (FC judge, shotgun D1). No upright handle, so no handle loop.
 	if id == &"shotgun":
 		check(suite, id)
 		suite._check_mesh_contact(id)
@@ -170,3 +169,4 @@ static func gun_in_view(client: Node, me: Node) -> Variant:
 	if gun == null or cam == null or not gun.is_inside_tree():
 		return null
 	return cam.global_transform.affine_inverse() * gun.global_position
+

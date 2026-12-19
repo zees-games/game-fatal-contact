@@ -1,8 +1,7 @@
 extends Node
-## `--soak-every S` in tools/perf_bench.gd: every S seconds of the recorded window, what could grow with match time in THIS process (the client,
-## which a sim host does not share): `SOAK_CLIENT` (nodes, orphans, objects, memory, draws, active bodies, deaths seen), `SOAK_CLASSES`
-## (the `--soak-nodes N` most numerous node classes, a script's file name where it has one) and `SOAK_TREE` (nodes per subtree, depth `--soak-depth`).
-## tools/soak_curve.sh --client compares the first window with the last. A Timer drives it, so the scan never runs inside `_process`.
+## `--soak-every S` in tools/perf_bench.gd: every S seconds of the recorded window, what could grow with match time in THIS process (the client, which
+## a sim host does not share): `SOAK_CLIENT` (nodes, orphans, objects, memory, draws, active bodies, deaths seen), `SOAK_CLASSES` (the `--soak-nodes
+## N` most numerous node classes, a script's file name where it has one) and `SOAK_TREE` (nodes per subtree.
 
 const SimServer := preload("../game/fc_sim_server.gd")
 const FcNewerApi := preload("../game/fc_newer_api.gd")
@@ -174,3 +173,4 @@ static func _normal_name(node_name: StringName) -> String:
 	for ch in String(node_name):
 		out += "#" if ch >= "0" and ch <= "9" else ch
 	return out
+

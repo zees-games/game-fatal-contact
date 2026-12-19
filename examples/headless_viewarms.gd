@@ -1,10 +1,7 @@
 extends GSGameCheckSuite
-## The first-person arms hold the gun as it is drawn: for every weapon, at the hip, down the sights, looking up and
-## down, running into a wall and through every reload frame, each hand reaches its grip point (within REACH_M of the
-## arms' own palm offset), that point lands on the drawn grip's pixel, and exactly one set of arms is shown.
-##   godot --headless --path . res://examples/headless_viewarms.tscn
-## `-- --shard wN` plays every SHARDS-th weapon of the sorted catalogue (N of SHARDS); `-- --merge LOG...` holds that
-## every shard's log is there and that together they entered one section per weapon.
+## The first-person arms hold the gun as it is drawn: for every weapon, at the hip, down the sights, looking up and down, running into a wall and
+## through every reload frame, each hand reaches its grip point (within REACH_M of the arms' own palm offset), that point lands on the drawn grip's
+## pixel.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
@@ -19,12 +16,9 @@ const SHARDS := 4
 ## The catalogue size (the merge has no booted client to count it from): add a weapon and the merge says so.
 const WEAPONS := 27
 
-## Metres a hand may sit from its target: the IK lands exactly when the target is in reach. The sniper's aim holds the grip 0.06 m
-## from the shoulder, inside the arm's folded minimum (the clamp in the arms node keeps the elbow from collapsing), so it stops
-## 0.030 to 0.034 m short; a hand further than 4 cm is a real miss.
-# A drawn arm (both bones, shoulder to wrist) never grows past this in any phase. Measured 2026-12-04: 0.52 to 1.25 m
-# across weapons (the rifles aiming, the minigun, marksman and the derringer reload are the long ones: the owner's "stretched arms"); the ceiling is
-# the worst seen today, so it catches new stretch and must come DOWN as the arm rig is fixed (see the Nightly item).
+## Metres a hand may sit from its target: the IK lands exactly when the target is in reach. The sniper's aim holds the grip 0.06 m from the shoulder,
+## inside the arm's folded minimum (the clamp in the arms node keeps the elbow from collapsing), so it stops 0.030 to 0.034 m short; a hand further
+## than 4 cm is a real miss. A drawn arm (both bones, shoulder to wrist) never grows past this in any phase.
 const ARM_CHAIN_MAX_M := 1.30
 ## The arms figure's world scale (its skeleton's own fit to a registered body's height left out).
 const SKELETON_SCALE_MAX := 1.15
@@ -37,11 +31,9 @@ const HOLD_FAR_M := 1.0
 ## Seconds the reload key is held for the arsenal to begin a reload (the reload itself then runs to its end).
 const RELOAD_BEGIN_S := 5.0
 const PHASES := ["hip", "aim", "look down", "look up", "run into the wall", "reload"]
-## The two-handed sidearms: at the hip the support hand's knuckles sit no higher on screen than the firing hand's (metres up the
-## view, camera space) plus this. The stock pistol support pose pointed its fingers down the grip, so the wrist rode up beside
-## the slide and the back of a closed fist covered the gun (FC judge, real_match 2026-12-11: "mitten" support hands on the
-## pistol, machine pistol and revolver). The machine pistol has a front grip ahead of its trigger guard, its middle 0.03 m
-## above the pistol grip's: its support hand holds it in the fore grip's pose (palm in, thumb up), not the pistol's wrap.
+## The two-handed sidearms: at the hip the support hand's knuckles sit no higher on screen than the firing hand's (metres up the view, camera space)
+## plus this. The stock pistol support pose pointed its fingers down the grip, so the wrist rode up beside the slide and the back of a closed fist
+## covered the gun (FC judge, real_match: "mitten" support hands on the pistol, machine pistol and revolver).
 const SIDEARMS: Array[StringName] = [&"pistol", &"revolver"]
 const SUPPORT_RISE_M := 0.01
 ## The big two-handed launchers: at the hip the drawn gun covers no more of a 16:9 frame than its ADS rules' `hip_cover`
@@ -50,7 +42,7 @@ const SUPPORT_RISE_M := 0.01
 ## The quad launcher drew 45% wide (weapon-polish judge round 1, D2). A first draft summed every mesh's own box unclipped
 ## (1.24-1.78 of the frame at the row's scale 0.4, against a planned 0.41 x 0.49) while the fit measured the model's box
 ## clipped: no row could satisfy both. Its grip hand drew below the frame (y 1.03 at `hip_fit_grip_y` 0.88) while the
-## model's origin sat 0.06 above the grip socket; fc-weapons re-origined it at the socket (2026-12-15), so the quad is in
+## model's origin sat 0.06 above the grip socket; fc-weapons re-origined it at the socket, so the quad is in
 ## SCREEN_RELOADS too.
 const LAUNCHERS: Array[StringName] = [&"quad_launcher"]
 ## How far (0..1 of the frame) the drawn gun's box may sit from the hip hold's planned box at rest.
@@ -238,7 +230,7 @@ func _reload(me: Node, id: StringName, def: GSWeaponDef, worst: Dictionary, firs
 	if not def.uses_magazine():
 		return false
 	# The reload is the named gun's: in `--only launcher,quad_launcher` an earlier phase left a rifle in the quad's
-	# slot 3 (2026-12-15, likely a floor pickup), so this phase emptied and reloaded the rifle and blamed the quad.
+	# slot 3 (likely a floor pickup), so this phase emptied and reloaded the rifle and blamed the quad.
 	if me.arsenal.current() == null or me.arsenal.current().def.id != id:
 		print("  note  %s reload: %s was in the hands; giving %s again" % [id, me.arsenal.current().def.id if me.arsenal.current() != null else &"nothing", id])
 		var _again = me.arsenal.give(id)
@@ -393,11 +385,9 @@ static func _weapon_tris(weapon: Node3D, gun_only := false) -> PackedVector3Arra
 	return tris
 
 
-## A sidearm's drawn handle runs THROUGH the firing hand's middle and ring finger loops, seen from the eye: each finger's
-## loop (palm under its knuckle, knuckle, both joints, tip) at the arms' drawn depth is pierced by the handle's own axis,
-## measured from the gun's mesh (slice centres traced down from the grip point), inside the loop. The wrap and contact checks
-## passed with the loops closed 3.8 cm in front of the revolver's handle: the frame held the grip at the arms' wrist floor,
-## so the arms pushed the wrist, and the whole hand, out along the gun by its setback (revolver round 7).
+## A sidearm's drawn handle runs THROUGH the firing hand's middle and ring finger loops, seen from the eye: each finger's loop (palm under its
+## knuckle, knuckle, both joints, tip) at the arms' drawn depth is pierced by the handle's own axis, measured from the gun's mesh (slice centres
+## traced down from the grip point), inside the loop.
 func _check_handle_loop(id: StringName) -> void:
 	var arms: Node3D = _client.get("view_arms")
 	var held: GSPlayerViewArms = arms.get(&"arms")
@@ -479,10 +469,9 @@ static func _clipped(r: Rect2) -> Rect2:
 	return Rect2(lo, r.end.clamp(Vector2.ZERO, Vector2.ONE) - lo)
 
 
-## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice
-## centres of the gun's mesh traced down [param up] (each slice's box centre within HANDLE_R of the last, in the model's
-## metres: a grip point in the handle's middle was 6 cm from either face of the revolver drawn 4.3 times its size, so a
-## world 3 cm gate found nothing since the hand closes on the section's middle); empty when fewer than three slices cut it.
+## The drawn handle's axis under [param at] (world): [a point on it, its direction toward the butt], from the slice centres of the gun's mesh traced
+## down [param up] (each slice's box centre within HANDLE_R of the last, in the model's metres: a grip point in the handle's middle was 6 cm from
+## either face of the revolver drawn 4.3 times its size, so a world 3 cm gate found nothing since the hand closes on the section's middle).
 static func _handle_axis(weapon: Node3D, at: Vector3, up: Vector3, forward: Vector3) -> Array[Vector3]:
 	var right := forward.cross(up).normalized()
 	var to_model := weapon.global_basis.inverse()
@@ -792,3 +781,4 @@ func _until(condition: Callable, seconds: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return bool(condition.call())
+

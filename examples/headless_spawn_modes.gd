@@ -6,11 +6,9 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcSpawnModes := preload("../maps/fc_spawn_modes.gd")
 
-## A world doc's per-spawn `modes` tags keep spawns out of the other modes (maps/fc_spawn_modes.gd).
-## Per linked FFA / GunGame map: its own world doc, half the spawns tagged gungame-only, must leave the
-## other half in ffa and all of them in gungame; an untagged doc changes nothing; `disabled` drops a
-## spawn everywhere; tags that would empty the map keep every spawn; and a real game set up on the
-## untagged map registers every spawn.
+## A world doc's per-spawn `modes` tags keep spawns out of the other modes (maps/fc_spawn_modes.gd). Per linked FFA / GunGame map: its own world doc,
+## half the spawns tagged gungame-only, must leave the other half in ffa and all of them in gungame; an untagged doc changes nothing; `disabled` drops
+## a spawn everywhere; tags that would empty the map keep every spawn; and a real game set up on the untagged map registers every spawn.
 const MAPS: Array[StringName] = [&"crackhouse", &"gg-woods", &"dm-morpheus"]
 
 
@@ -91,3 +89,4 @@ func _game(map: FcMap, mode: FcMode) -> FcGame:
 	if not game.setup(map).ok:
 		return null
 	return game
+

@@ -34,7 +34,6 @@ var _weapon_us := false
 ## `--ctl-native 0|1`: the ctl_native cvar (FcPlayer.body_cols and GSFpsController.direct_getters) for an A/B of the controller's direct reads.
 ## `--post-rows-lean 0|1`: the fc_post_rows_lean cvar (FcPlayer.post_rows_lean) for an A/B of the post lane's reused rows and idle scatter.
 ## `--post-head-script-rows 0|1`: the fc_post_head_script_rows cvar (FcPlayer.head_script_rows): sat-out bodies' fast post-head.
-## `--tick N`: the game and engine tick rate (default: the game's, 66); 128 for the 128 Hz cost.
 var _tick := 0
 var _max_steps := -1
 ## `--fine 0`: no sub-spans inside a system (FcFrameProbe.fine), so a report matches one from before they were on by default.
@@ -797,3 +796,4 @@ static func _count_nodes(node: Node) -> int:
 	for c: Node in node.get_children(true):
 		n += _count_nodes(c)
 	return n
+

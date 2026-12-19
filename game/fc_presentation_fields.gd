@@ -57,7 +57,7 @@ const EXPLOSION_SHAKE_RANGE := 18.0
 const EXPLOSION_SHAKE := 0.6
 
 ## How far behind the muzzle a launcher's backblast starts: the back of the tube. Started at the muzzle, its puffs flew back
-## along the barrel into the shooter's own view as white balls over the gun (judge 2026-12-17); from the tube's back end
+## along the barrel into the shooter's own view as white balls over the gun (judge); from the tube's back end
 ## they start behind the eye in first person and behind the shoulder seen from outside.
 const BACKBLAST_TUBE := 1.2
 

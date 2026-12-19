@@ -303,7 +303,7 @@ func _build_classes() -> void:
 ## - `mode`: "avoid" (the default: safest-first, and never closer to an enemy than `min_enemy`
 ##   metres when anywhere else will do), "weighted" (safest-first, no hard floor), "furthest"
 ##   (as far from every enemy as the map allows), or "random" (what Fatal Contact did until
-##   2026-10-06: any of the side's points).
+##: any of the side's points).
 ## - `min_enemy`: the hard floor for "avoid", in metres.
 ## - `sight_penalty`: what an enemy being able to see a site costs it.
 ## - `enemy_weight`: what each metre from the nearest enemy is worth.

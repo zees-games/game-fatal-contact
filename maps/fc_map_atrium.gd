@@ -35,7 +35,7 @@ extends "fc_map_routes_and_dm_box.gd"
 ## nothing else. Its roof is a firing position 0.4 m below the ring, reached by a ten
 ## tread stair at the back of the yard or by stepping across from the crates.
 ##
-## [b]The north-west keep[/b] (2026-09-27) is the same answer for the other half: until
+## [b]The north-west keep[/b] is the same answer for the other half: until
 ## it, all the ground the ring cannot see was in the south, which is blue's. A roofed
 ## room with a doorway at each end and a firing slit to the west, and a roof at 5.5 --
 ## over the ring -- reached by one jump west off the ring's north arm.

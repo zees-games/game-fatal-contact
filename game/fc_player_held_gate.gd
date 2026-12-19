@@ -33,11 +33,7 @@ func _tell_held(id: StringName, state: int, charge: float) -> void:
 		held.call(&"on_charge", charge)  # perf-lint: allow dynamic_call a newer fc-weapons hook
 
 
-## One kick however many uses the snapshot covered, the way `AwWeaponNet.apply` does:
-## a burst's worth of recoil in one frame reads as the gun jumping.
-## While the client presents its bodies ([method open_fire_batch]) a shot waits for [method flush_fired]: the flash is drawn
-## from the gun hand, and before the figures are stepped that hand still holds the last pose drawn, a frozen or hidden body's
-## from frames ago (the real match's flash at the shin, the swat's gun gone from the hands as it fired).
+## One kick however many uses the snapshot covered, the way `AwWeaponNet.apply` does: a burst's worth of recoil in one frame reads as the gun jumping.
 func _held_fired(fired: int, kind: int) -> void:
 	if fired <= 0 or not is_alive():
 		return
@@ -82,11 +78,9 @@ static var _q_fired_counts := PackedInt64Array()
 static var _q_fired_frames := PackedInt64Array()
 ## Frames [method flush_fired] has run: what [member fire_max_wait] counts in.
 static var _flush_frames := 0
-## `cl_fire_budget_us`: microseconds a frame spends drawing other bodies' shots (flash, tracer, impact, report: about 0.2 to
-## 0.6 ms each). A snapshot that covers many shooters used to draw every one of them in the frame it arrived, a 20 to 30 ms
-## frame among 8 ms ones (the p95 tail at 64 bots); the rest wait for the next frames, a remote tracer a frame or two late
-## being unseen. 0 (the default) draws them all at once. Measured 2026-12-17 at 63 bots, 4 alternating pairs: p95 20.51 ms
-## unlimited vs 20.80 ms at 3000, within noise, so it stays off until a run shows a gain.
+## `cl_fire_budget_us`: microseconds a frame spends drawing other bodies' shots (flash, tracer, impact, report: about 0.2 to 0.6 ms each). A snapshot
+## that covers many shooters would draw every one of them in the frame it arrived, a 20 to 30 ms frame among 8 ms ones (the p95 tail at 64 bots);
+## the rest wait for the next frames, a remote tracer a frame or two late being unseen. 0 (the default) draws them all at once.
 static var fire_budget_usec := 0
 ## `cl_fire_max_wait`: frames a held shot may wait; one that waited that long is drawn whatever the budget. 0 = no limit.
 static var fire_max_wait := 4
@@ -265,3 +259,4 @@ func _present_inspect(alive: bool) -> void:
 	var hands := weapons.view_model()
 	if hands != null:
 		held.on_inspect(hands.inspect_fraction())
+

@@ -12,10 +12,6 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 ## Dropped weapons through the whole game: the drop key throws the gun in hand, the thrower's empty
 ## slot takes it back once the delay is up, a rule turns the key off, a kill leaves the dead player's
 ## weapon lying, and the cap removes the oldest first.
-##
-## [codeblock]
-## godot --headless --path . res://examples/headless_weapondrop.tscn
-## [/codeblock]
 
 const TICK_RATE := 64
 ## Match state changes after the start; going live mid-suite clears the drops under the checks.
@@ -87,7 +83,7 @@ func _run() -> void:
 	var ready := game.setup(FcTestToys.give(FcMap.dm_atrium()))
 	_check(ready.ok, "a game sets up", str(ready.error))
 	# Live from the first tick: going live clears every drop (a new round starts clean), so a warmup running out
-	# mid-suite emptied the floor under the checks (2026-12-12, "an explosion's sphere wakes it" on a drop gone).
+	# mid-suite emptied the floor under the checks ("an explosion's sphere wakes it" on a drop gone).
 	game.match_node.rules.warmup_sec = 0.0
 	game.match_node.rules.countdown_sec = 0.0
 	game.start(0)
@@ -413,7 +409,7 @@ func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, r
 
 
 ## One tap of the use key (the client keeps the bit up for USE_LATCH_TICKS) over a link that lags and loses commands, on a
-## weapon the client already shows a prompt for but the server still holds in its pickup delay. The server used to judge the
+## weapon the client already shows a prompt for but the server still holds in its pickup delay. The server judged the
 ## press on its one rising-edge tick and drop it; the player tapped again and again. [param loss] is the share of ticks whose
 ## command never arrived (the server repeats the last one it had); [param lag] ticks pass before the first bit arrives.
 func _tap(game: FcGame, drops: GSWeaponDrops, player, snap: Dictionary, give: StringName, delay_sec: float, lag: int, loss: float, wait_ticks: int, latch: int = 8) -> bool:
@@ -541,3 +537,4 @@ func _check_world_finish() -> void:
 	if OS.get_environment("VERBOSE") == "1" or not bad.is_empty():
 		print("WORLD_FINISH ", surfaces, " ", bad)
 	_check(surfaces > 20 and bad.is_empty(), "every dropped weapon's drawn surfaces are lit, not near-black or mirror metal", "%d of %d: %s" % [bad.size(), surfaces, bad.slice(0, 6)])
+

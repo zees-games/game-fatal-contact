@@ -313,7 +313,7 @@ func _test_classes_and_spawns() -> void:
 	var picked_choice := choice.value as GSSpawnChoice
 	_check(not picked_choice.fell_back or picked_choice.reason != "", "and a compromise (every point seen) is reported with a reason, never silent")
 
-	# Spawns keep away from enemies (2026-10-06): an enemy on a spawn point, and the site the
+	# Spawns keep away from enemies: an enemy on a spawn point, and the site the
 	# director picks for player 1 is the furthest it can find from them, up to the floor.
 	var stack := _stack()
 	stack.spawn_settings["mode"] = "avoid"

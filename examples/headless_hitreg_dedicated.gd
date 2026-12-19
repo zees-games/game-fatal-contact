@@ -1,9 +1,8 @@
 extends "headless_hitreg_hosted.gd"
 
-## headless_hitreg_hosted against a server the client did not start: the same server scene in its own process
-## (GSServer + FcModule, 31 bots, dm_atrium snipers, 66 tick), and the client a plain online client that finds the
-## link in the registry and joins it as it would join any dedicated server (no sim host, no local link, its own map
-## load). The same taps must register the same way as on the hosted solo game.
+## headless_hitreg_hosted against a server the client did not start: the same server scene in its own process (GSServer + FcModule, 31 bots, dm_atrium
+## snipers, 66 tick), and the client a plain online client that finds the link in the registry and joins it as it would join any dedicated server (no
+## sim host, no local link, its own map load). The same taps must register the same way as on the hosted solo game.
 
 var _host: FcSimHost = null
 
@@ -36,3 +35,4 @@ func _end() -> void:
 	if _host != null and is_instance_valid(_host):
 		_host.stop()
 	await super()
+

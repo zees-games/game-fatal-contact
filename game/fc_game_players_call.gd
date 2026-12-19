@@ -105,10 +105,8 @@ func _pc_pre(i: int) -> float:
 	return maxf(d, 0.0)
 
 
-## The players call's rows pass (`sv_native_players_rows`): [method _pc_pre] for all [param n] rows as two plain loops
-## around one gs-sim call ([code]GSSimServerTick.pre[/code] through FcPlayerPass), writing the controller batch's
-## [code]deltas[/code] (-1 leaves a row out). Every row's input comes before the first controller starts, the order
-## FcPlayerPass's own lane already plays (headless_player_pass_parity); headless_players_rows_parity holds it to the hook.
+## The players call's rows pass (`sv_native_players_rows`): [method _pc_pre] for all [param n] rows as two plain loops around one gs-sim call
+## ([code]GSSimServerTick.pre[/code] through FcPlayerPass), writing the controller batch's [code]deltas[/code] (-1 leaves a row out).
 func _pc_fill(n: int) -> void:
 	# The game's own column, handed to the batch once at the end (_ctl_batch is untyped: gs-player-controller may be absent).
 	var deltas := _pc_deltas
@@ -299,3 +297,4 @@ func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFps
 	_post_players.append(player)
 	_post_ids.append(id)
 	_post_moves.append(move)
+

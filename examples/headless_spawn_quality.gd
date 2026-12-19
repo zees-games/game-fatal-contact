@@ -7,11 +7,6 @@ const FcBspMap := preload("../maps/fc_bsp_map.gd")
 
 ## What a free-for-all and Gun Game spawn actually does to the player who lands: how close the nearest enemy is,
 ## whether an enemy can see the spot, how often two spawns of one round start clump, and how soon a spot repeats.
-##
-## Two scenarios per map and mode: `steady` (one random player respawns while the rest stand where they are, as in a
-## live match) and `roundstart` (everybody is put back in one go, as at a round reset). Every number is printed as a
-## METRIC line so a before and an after can be diffed; the checks are the bounds the fix has to keep.
-## Arguments after `--` are map ids; `SPAWN_MODES` (comma list of ffa, gungame) and `SPAWN_PLAYERS` override the defaults.
 const DEFAULT_MAPS: Array[StringName] = [&"crackhouse", &"blackhawkdown", &"dm-morpheus", &"gg-woods", &"dm-overwatch", &"gg-garage", &"aim-forts"]
 const NEAR := 10.0
 const CLUMP := 8.0
@@ -238,3 +233,4 @@ func _roundstart(game: FcGame, tag: String) -> Array:
 		clumped_pairs, pairs, worst_cluster, float(rrepeat) / maxf(rn, 1) * 100.0, rfell])
 
 	return [round_clump, rfell, worst_cluster]
+

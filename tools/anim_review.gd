@@ -455,10 +455,8 @@ func _wear_fits(me, id: StringName) -> void:
 	print("ANIMREVIEW fitted %s: %s" % [id, ",".join(on)])
 
 
-## A locomotion clip: the keys held through the whole 2.4 s clip, from a 0.3 s run-up before its first frame, so every frame
-## is the gait (a clip that stood for its first 0.2 s and last 0.8 s showed a third of a walk: SWAT judge); a jump is one press.
-## The player is first turned to the clearest way out ([method _clear_yaw]): walking at the lab's spawn yaw it met a wall of
-## the hidden map after about 4 m, and the rest of the clip was a gun pulled back off that wall. Put back afterwards.
+## A locomotion clip: the keys held through the whole 2.4 s clip, from a 0.3 s run-up before its first frame, so every frame is the gait (a clip that
+## stood for its first 0.2 s and last 0.8 s showed a third of a walk: SWAT judge); a jump is one press.
 func _avatar_clip(a: String, me, id: StringName, def: GSWeaponDef, wdir: String) -> Dictionary:
 	var res := {"status": "ok"}
 	await _ensure_in_hand(me, id, def)
@@ -678,7 +676,7 @@ func _judge_model(frames: Array[Dictionary], worst: Dictionary, fail: Array) -> 
 			counts["across"] += 1
 		if float(f.get("screen", 0.0)) > LIMITS["screen_share"]:
 			counts["screen"] += 1
-	# Reported, not failed. Measured on all 197 weapon clips (2026-12-05 capture): median 0.125 m, p90 0.27, max 0.35, a continuum, so the
+	# Reported, not failed. Measured on all 197 weapon clips: median 0.125 m, p90 0.27, max 0.35, a continuum, so the
 	# old 0.03 flagged every weapon (the support point is the palm target, off the surface) and one-handed pistols read as high as rifles.
 	# 0.30 m sits above p90 and marks the worst clips; it becomes a failure once pistols are excluded (Nightly fc-test-scenes-all-1).
 	if counts["support_off"] > _limit("hidden_frames"):
@@ -798,3 +796,5 @@ func _spikes(steps: Array[float], limit: float, text: String, key: String, out: 
 		var after := steps[i + 1] if i + 1 < steps.size() else 0.0
 		if v > limit and v > float(LIMITS["pop_ratio"]) * maxf(maxf(before, after), limit * 0.1):
 			(out["at"] as Array).append(text % [key, v, i + 1])
+
+

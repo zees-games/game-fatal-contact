@@ -1,0 +1,5 @@
+# texture-memory
+# Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
+tests/fixtures/owner_bootstrap/1.png	12637
+tests/fixtures/owner_bootstrap/2.png	12637
+tests/fixtures/owner_bootstrap/3.png	12637

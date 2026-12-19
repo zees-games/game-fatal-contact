@@ -6,11 +6,7 @@ const FcHullGrid := preload("../game/fc_hull_grid.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 
-## `fc_hull_scan`: a hull gather with no grid filed (a client's prediction and every reconcile replay of it) tests the
-## distances in one inlined loop. Over a seeded 600-tick crowd with injected snapshot corrections (the predicted player
-## put somewhere else, as a rewind does) and replays of four ticks after each, every gather of every player, lag
-## compensated or not, returns the per-player loop's hulls, and the replayed player's position and velocity are the
-## per-player loop's to the bit.
+## `fc_hull_scan`: a hull gather with no grid filed (a client's prediction and every reconcile replay of it) tests the distances in one inlined loop.
 
 const TICK_RATE := 66
 const BOTS := 47
@@ -169,3 +165,4 @@ func _replay_both(ctl: GSFpsController, replay_tick: int, delta: float) -> void:
 		if slow_f[c] != fast_f[c]:
 			_replay_diffs += 1
 			break
+

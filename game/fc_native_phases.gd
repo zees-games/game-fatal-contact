@@ -6,10 +6,9 @@ extends RefCounted
 const CHANNEL := "arena.native_tick"
 const MASTER := "sv_native_tick"
 
-## id: the phase. cvars: its switches (1 = native). classes: the gs-sim classes it needs.
-## opt_in: the master never turns it on (only off) and the coverage suite does not expect it; the
-## mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd).
-## methods: [class, method] pairs a too-old library lacks.
+## id: the phase. cvars: its switches (1 = native). classes: the gs-sim classes it needs. opt_in: the master never turns it on (only off) and the
+## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
+## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
 		"sv_native_post_head", "sv_native_players_rows"],
@@ -227,3 +226,4 @@ static func _warn_fallbacks(console: GSConsole) -> void:
 		return
 	_warned = true
 	GSLog.warn(CHANNEL, "server tick phases on the GDScript path: " + ", ".join(why))
+

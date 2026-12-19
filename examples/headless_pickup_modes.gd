@@ -1,10 +1,7 @@
 extends Node
 
-## A dropped weapon is taken with one press of the use key in every mode (FFA, TDM, siege, KotH, CTF, gun game, CP): a
-## kill in front of the player leaves the victim's gun, the player looks at it and taps E once. Four cases each: an empty
-## slot takes it, a different gun in the slot is swapped for it, the same gun already carried takes its rounds, and the same
-## gun with no room for its rounds (FFA, where every body drops the gun everybody carries) is taken itself.
-## Run: [code]./game.sh test headless_pickup_modes[/code]
+## A dropped weapon is taken with one press of the use key in every mode (FFA, TDM, siege, KotH, CTF, gun game, CP): a kill in front of the player
+## leaves the victim's gun, the player looks at it and taps E once.
 
 const FcGame := preload("../game/fc_game.gd")
 const FcMode := preload("../game/fc_mode.gd")
@@ -207,3 +204,4 @@ func _reserve(player: Object, cat: GSWeaponCatalogue, id: StringName) -> int:
 	var ammo: GSWeaponAmmo = player.arsenal.ammo()
 	var pool: StringName = cat.get_def(id).ammo_type
 	return ammo.count(pool) if ammo != null and pool != &"" else 0
+

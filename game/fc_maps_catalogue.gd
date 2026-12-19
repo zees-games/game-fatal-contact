@@ -327,7 +327,7 @@ static func menu_rows(
 
 
 ## What an imported map is, by id: the surf maps are `surf_*`, gun game `gg-*`, control point `cp-*`/`cp_*`,
-## capture the flag `ctf-*`/`ctf_*`, the rest deathmatch (a delivered cp map read "Deathmatch map", footage 2026-12-17).
+## capture the flag `ctf-*`/`ctf_*`, the rest deathmatch (a delivered cp map read "Deathmatch map", footage).
 static func imported_label(id: StringName) -> String:
 	var text := String(id)
 	if text.begins_with("surf_"):

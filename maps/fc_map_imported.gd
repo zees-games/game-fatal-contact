@@ -625,7 +625,7 @@ static func dm_pit() -> RefCounted:
 	#
 	# [b]At ±5.75, not ±6.[/b] At 6 the pillars beside the two stairs stood 0.75 m off
 	# the stairs' sides — a pinch 0.9 m long and narrower than a player, between two
-	# things a player runs along. `[gate-sweep-1]`'s slot rule found both (2026-09-24);
+	# things a player runs along. `[gate-sweep-1]`'s slot rule found both;
 	# a quarter of a metre toward the middle makes each a metre.
 	map.add_box(AABB(Vector3(-2.5, 0.0, -2.5), Vector3(5.0, 0.8, 5.0)))
 

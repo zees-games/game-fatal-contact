@@ -6,7 +6,7 @@ const ArmsGate := preload("res://addons/gs_game/qa/gs_game_arms_gate.gd")
 
 ## The view model's size as real_match's arms gate signs it (gs-game GSGameArmsGate.signature over the view model and
 ## the arms), plus the largest mesh's path. The launcher's arms gate read +40% mesh_scale from its first draw on every
-## reload frame (real_match 2026-12-15, frames 11-16 and 29 of 30): a check that measures the same thing in the lab.
+## reload frame: a check that measures the same thing in the lab.
 static func drawn(client: Node) -> Dictionary:
 	var nodes: Array[Node3D] = []
 	for prop: StringName in GSGameRealMatch.VIEW_MODEL_PROPS:
@@ -41,3 +41,4 @@ static func drift(first: Dictionary, now: Dictionary, grew: Dictionary) -> void:
 ## The most a reload may change the drawn size (the arms gate's own limit).
 static func max_drift() -> float:
 	return ArmsGate.new().max_drift
+

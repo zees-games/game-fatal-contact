@@ -6,22 +6,6 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 
 ## The spawn audit over every offered map (`FcMap.ids() + FcMap.imported_ids()`), not only headless_spawn_quality's seven.
-## Per map, mode and strategy it measures what the player who lands sees: a spawn that faces a wall, is inside geometry or off
-## the floor, lands in the sight or beside the player who just killed it, on the spot it just died, repeats a recent spot, or
-## clusters at a round start; and, per map, how many sites there are and how many sit in a wall or face one.
-##
-## METRIC lines are the quantification, one per map, mode and strategy. The checks are bounds on what a fix must keep: no
-## spawn inside geometry or facing a wall at round start, whatever the map's size. Crowd checks (sight, nearness) stay in
-## headless_spawn_quality, which knows which maps are roomy.
-##
-## [codeblock]
-## ./game.sh test headless_spawn_audit                       # every offered map, ffa, the default scatter strategy
-## ./game.sh test headless_spawn_audit -- crackhouse         # named maps
-## ./game.sh test headless_spawn_audit -- --shard=0/6        # every sixth map (run the six in parallel)
-## ./game.sh test headless_spawn_audit -- --modes=ffa,gungame --strategies=scatter,avoid,furthest,random,weighted
-## [/codeblock]
-## [codeblock]
-## [/codeblock]
 
 ## A forward ray at eye height that ends inside this many metres is a spawn that looks at a wall.
 const WALL_NEAR := 1.5
@@ -325,3 +309,4 @@ func _roundstart(game: FcGame, tag: String) -> Array:
 	_metric("METRIC %s roundstart: n=%d bad_place=%d facing_wall=%.1f%% clumped_pairs<%dm=%.1f%% fell_back=%d" % [
 		tag, n, bad, wall / d * 100.0, int(CLUMP), float(clumped) / maxf(pairs, 1) * 100.0, fell])
 	return [bad, wall / d]
+

@@ -1,10 +1,9 @@
 extends RefCounted
 ## headless_viewarms' hands-on-screen measure, split out for the file size gate.
 
-## On a 16:9 view (0..1, y down): every knuckle of both hands left of the HUD's right column (the weapon slots and the ammo
-## panel start 1110 px across a 1280 px window) and above the bottom edge. The revolver's hands sat at x 0.78-0.91,
-## y 0.85-0.99, under the slots and cut by the edge, so the judge read them as flat paddles beside a grip it could not
-## see (real_match round 14).
+## On a 16:9 view (0..1, y down): every knuckle of both hands left of the HUD's right column (the weapon slots and the ammo panel start 1110 px across
+## a 1280 px window) and above the bottom edge. The revolver's hands sat at x 0.78-0.91, y 0.85-0.99, under the slots and cut by the edge, so the
+## judge read them as flat paddles beside a grip it could not see (real_match round 14).
 const SCREEN_ASPECT := 16.0 / 9.0
 const HUD_COLUMN_X := 1110.0 / 1280.0
 const SCREEN_BOTTOM_Y := 0.97
@@ -68,3 +67,4 @@ static func worst(client: Node, worst: Dictionary) -> void:
 	if off > float(worst.get("off", -INF)):
 		worst.off = off
 		worst.line = "%s in %s" % [now.line, phase]
+

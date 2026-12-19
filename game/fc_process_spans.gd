@@ -2,20 +2,9 @@ extends Node
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 
-## Splits a recorded frame's process phase into spans the dot profiler's tree can place, so "process scripts (no span)" names where it went. While [member GSFrameCost.trace] is on: - `arena.pf_head`: from SceneTree.process_frame to the first node's `_process` (message queue, transforms). - `arena.pf_nodes`: from the first node's `_process` to the last one's. Every timed section (`arena.present`, `arena.audio`, ...) nests inside it, so its self time is the nodes nobody times: other `_process` scripts and
-## the engine's internal process (AnimationMixer/AnimationTree, particles, ...). - `arena.pf_tail`: from the last node's `_process` to RenderingServer.frame_pre_draw: deferred calls (skeleton updates), transform notifications, timers, tweens and the engine work before the draw. This node runs first by process_priority and its child last; outside a trace each pays a call and a test a frame. `--pf_split N` (a bench's `-- --pf_split 3`) splits `arena.pf_nodes` further for one recording: a marker node goes
-## before each node down to depth N from the root, and each marker opens a span `arena.pn.<parent kind>/<kind>` that the next marker closes. Kinds are script file or class names, so 31 players' nodes sum into one row. Diagnostic only: the markers stay until the scene changes.
-## `--pf_split_max M` caps the markers (0, the default, is no cap). A cap that is hit is logged as an error: every node after the
-## last marker is then billed to that marker's span, which reads as a fake cost there.
-## With `--pf_split` on, `arena.pf_tail` gets two probes inside it: `arena.pf_tail_msgq` from the last node to a call deferred
-## from it (the deferred calls queued during the process phase: skeleton and other dirty-flag updates), then `arena.pf_tail_timers`
-## to a zero SceneTreeTimer's timeout (queue_free deletions and timers). The rest of pf_tail is tweens, transform notifications and
-## the engine's servers before the draw.
-## `--pf_msgq 1` (with `--pf_split`) splits `arena.pf_tail_msgq` by who queued each deferred call: every marker also queues a
-## call when it runs, and the queue runs in the order it was filled, so the deferred calls the nodes after a marker queued
-## (a Skeleton3D's pose update, a `call_deferred`, a `set_deferred`) run between its call and the next one's. Each lands in
-## `arena.mq.<parent kind>/<kind>`, the marker's own name with `mq` for `pn`; `arena.mq.head` is the time before the first
-## marker's call. Every marker's call costs about a microsecond, so read a row by its excess over the many empty ones.
+## Splits a recorded frame's process phase into spans the dot profiler's tree can place, so "process scripts (no span)" names where it went. While
+## [member GSFrameCost.trace] is on: - `arena.pf_head`: from SceneTree.process_frame to the first node's `_process` (message queue, transforms). -
+## `arena.pf_nodes`: from the first node's `_process` to the last one's.
 
 ## This node's process_priority; its last child runs at the negative of it.
 const EDGE := -1000000
@@ -327,3 +316,4 @@ class _Last extends Node:
 
 	func _process(_delta: float) -> void:
 		first.call(&"reach_last")
+

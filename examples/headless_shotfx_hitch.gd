@@ -100,7 +100,7 @@ func _run() -> void:
 	_check(float(shared.mean) < float(own.mean), "and the shared first shot is cheaper", "%.2f vs %.2f ms" % [shared.mean, own.mean])
 
 	await _test_pool(world, p, float(shared.worst))
-	# The owner heard no marksman report on 2026-12-06 (after the pool timing, which these plays would skew): every gun with a sound class has its own, and it plays.
+	# After the pool timing, which these plays would skew: every gun with a sound class has its own, and it plays.
 	var silent: PackedStringArray = []
 	for gun: StringName in AwWeaponPack.SOUND_CLASSES:
 		if not (p.shots.has_shot(AwShotLayers.gun_shot_id(gun)) and p.remote_shot(gun, &"shot", Vector3(0, 1, -5), false)):

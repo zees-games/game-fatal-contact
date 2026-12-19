@@ -199,7 +199,7 @@ static func dm_box() -> RefCounted:
 			west_ledge if side < 0.0 else east_ledge
 		)
 
-	# --- The gantries and the two nests (2026-09-24) -----------------------
+	# --- The gantries and the two nests -----------------------
 	#
 	# [b]The ledges were two dead ends.[/b] Once the crates made them reachable, each
 	# was 36 m of high ground with one way on and every way off being down: a player
@@ -262,7 +262,7 @@ static func dm_box() -> RefCounted:
 		map.add_climb("dm_box: the %s gantry onto its nest step" % which, gantry, step)
 		map.add_climb("dm_box: the %s nest step onto the pillar" % which, step, pillar)
 
-	# --- The two nest stairs (2026-09-29) ----------------------------------
+	# --- The two nest stairs ----------------------------------
 	#
 	# [b]Every way onto the upper loop was a jump, and every one was at a wall.[/b] The
 	# crates stand against the ledges at x ±17, so the loop could be joined only at its
@@ -310,7 +310,7 @@ static func dm_box() -> RefCounted:
 		map.add_box(tread)
 		map.add_box(AABB(Vector3(-tread.end.x, 0.0, -tread.end.z), tread.size))
 
-	# --- The two corner stairs (2026-10-02) --------------------------------
+	# --- The two corner stairs --------------------------------
 	#
 	# [b]Each ledge ended in a stub.[/b] The gantries meet the ledges at |z| 8..10.5 and
 	# the ledges run on to |z| 18, so every ledge carried 7.5 m of high ground past its

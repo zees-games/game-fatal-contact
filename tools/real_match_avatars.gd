@@ -1,15 +1,7 @@
 extends "real_match_legacy.gd"
 
 ## The real-match avatar capture (docs/real-match-review.md "Avatars"): the shipped client playing a real map with bots, one clip per team body
-## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture. It reuses tools/real_match.gd's boot, map entry,
-## views and saving, so only what differs lives here:
-##   f_NNN  first person, the window itself with its HUD, the player wearing that body (arms, rifle in hand)
-##   t_NNN  a camera orbiting a bot that wears the body, 2.4 m out, full body, a steady 150-degree sweep over the clip (in the map's own light)
-##   o_NNN  the opponent's view: the same bot from 3.6 m in front at eye height, the way another player meets it
-## Each clip prints one AVATARMATCH line: the body the HUD side expects against the one drawn, its texturing (no flat-colour materials), its height
-## and whether it stands upright; ok false fails the run.
-##   godot --path . --script tools/real_match_avatars.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --bodies fc_swat,fc_military
-## `--list` prints the scene matrix plan (one `real` row per body) and quits without booting anything.
+## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture.
 
 const DEFAULT_BODIES := "fc_swat,fc_military"
 ## A standing operator, as a share of the game's own player height (FcPlayerTunables.stand_height_m(): 72 map units at 0.01905 m is
@@ -371,10 +363,8 @@ func _room(bot: Node3D) -> float:
 	return total * 0.5 if tight else total
 
 
-## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level
-## (the player's own level mask), so the lens is never in a wall. Tried at [param heading] first, then turned a little further each way, then
-## shrunk; a spot nearer the bot than [constant MIN_STANDOFF] is never taken (pulled in to where the sweep stopped, the lens ended inside the
-## subject's own body). With no such spot it keeps [param last] while that is still [constant MIN_STANDOFF] off, else rises above the bot.
+## A camera spot around [param centre] at [param radius]/[param height] that a sphere swept from [param from] reaches without touching the level (the
+## player's own level mask), so the lens is never in a wall.
 func _clear_spot(centre: Vector3, heading: float, radius: float, height: float, from: Vector3, last: Vector3) -> Vector3:
 	const SIZE := 0.3
 	const MARGIN := 0.15
@@ -431,8 +421,8 @@ func _front_heading(bot: Node) -> float:
 
 
 ## The orbit view: a steady sweep round the bot, full body. The path is fixed in the world from the clip's first frame (centred on the bot's side then),
-## [constant ORBIT_SWEEP] degrees over the clip at one height, so it moves a few degrees a frame; it used to turn with the bot's own yaw and bob
-## by sin(frame), and jumped every frame.
+## [constant ORBIT_SWEEP] degrees over the clip at one height, so it moves a few degrees a frame; turning with the bot's own yaw and bob
+## by sin(frame) would jump every frame.
 func _aim_orbit(bot: Node, i: int) -> void:
 	var feet: Vector3 = (bot as Node3D).global_position
 	var chest := feet + Vector3(0.0, 1.0, 0.0)
@@ -779,3 +769,4 @@ func _wm_probe(bot: Node, fig: Variant) -> Dictionary:
 		for c in n.get_children():
 			stack.append(c)
 	return {}
+

@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The first-person weapon model's own faults, for tools/anim_review.gd (docs/anim-review.md, "Model checks"): what the
-## footage review (MASTER.md theme D) found by eye, measured on the built view model so a capture fails on it. Only
+## footage review (MASTER.md theme D) spotted by eye, measured on the built view model so a capture fails on it. Only
 ## measures; the fixes belong to the models. Distances in world metres, the weapon being drawn full size.
 
 ## Mesh parts whose names say they are effects, not the gun (a muzzle flash quad, a tracer, an ejected case).
@@ -65,13 +65,9 @@ static func _box_gap(a: AABB, b: AABB) -> float:
 	return d.length()
 
 
-## The model facts that do not change over a clip, measured once per built weapon:
-##   flat        every surface of the gun is an untextured colour (the flat-blue SMG)
-##   primitive   a part of the gun is an engine primitive (box, cylinder): a placeholder (the grey-slab derringer)
-##   float_gap   the widest gap (m) between a part of the holder (gun, magazine, sight, attachments) and every other part,
-##               with float_part naming it (a floating scope ring or magazine)
-##   extra_len   the longest visible mesh in the view model outside the holder, as a share of the gun's length, with extra_part
-##               naming it (a second minigun beside the held one)
+## The model facts that do not change over a clip, measured once per built weapon: flat        every surface of the gun is an untextured colour (the
+## flat-blue SMG) primitive   a part of the gun is an engine primitive (box, cylinder): a placeholder (the grey-slab derringer) float_gap   the widest
+## gap (m) between a part of the holder (gun, magazine, sight, attachments) and every other part, with float_part naming it.
 static func model_facts(view: Node3D, weapon: Node3D) -> Dictionary:
 	var out := {"flat": false, "primitive": "", "float_gap": 0.0, "float_part": "", "extra_len": 0.0, "extra_part": ""}
 	var gun := parts(weapon)
@@ -202,10 +198,11 @@ static func arm_seen(cam: Camera3D, at: Dictionary, size: Vector2, side: String)
 
 ## The support target in the gun's own space: the hands are posed in a frame shrunk toward the eye (AwHandsFrame, life-size
 ## hands), so grip.support_world() lies on the same eye ray as the gun's fore-end but nearer, and measured against the gun's
-## parts it read 0.3-0.7 m "off" on a hand that sat on the fore-end on screen (lane B5a 2026-12-18).
+## parts it read 0.3-0.7 m "off" on a hand that sat on the fore-end on screen (lane B5a).
 static func support_on_gun(view, grip: GSViewGrip) -> Vector3:
 	var animated = view.get("_animated") if view != null else null
 	var frame = view.get("_hands_frame") if view != null else null
 	if animated is Node3D and frame != null and grip.anchor == frame and (view as Node3D).is_inside_tree():
 		return (view as Node3D).global_transform * (animated as Node3D).transform * grip.support
 	return grip.support_world()
+

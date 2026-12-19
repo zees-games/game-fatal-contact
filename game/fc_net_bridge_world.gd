@@ -91,10 +91,7 @@ func _apply_scores(told: Dictionary) -> void:
 
 ## How far, in ticks, a shot's view tick may sit outside its bracket and still be blended in it.
 const SHOT_BRACKET_SLACK := 0.2
-## How far, in ticks, a shot's view tick may sit before its bracket's older end and still be clamped onto it. A client
-## never draws before the older sample it names ([method GSNetInterpolator.bracket_at]), but one that stalled a frame
-## measured its view lag on the frame before the command's tick moved on, so the view tick it sends lands up to one
-## tick before the pair it drew: the body was drawn at the older sample, and the shot is traced there, not refused.
+## How far, in ticks, a shot's view tick may sit before its bracket's older end and still be clamped onto it.
 const SHOT_STALL_TICKS := 1.0
 
 ## The resume ease a firing command says it drew a target off its samples by, when within `sv_shot_ease_max`; a larger one is refused, counted and logged, and the samples stand alone.
@@ -132,3 +129,4 @@ var shot_ring_why := ""
 func _count_shot(key: StringName, count: bool) -> void:
 	if count:
 		game.count_shot_rewind(key)
+

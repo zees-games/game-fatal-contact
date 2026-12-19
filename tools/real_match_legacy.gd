@@ -1,12 +1,9 @@
 extends SceneTree
 ## Frozen copy of the pre-shared-class capture, kept only for real_match_avatars.gd until that is ported onto GSGameRealMatch (Nightly rsi-real-match-all-games-1).
 
-## The real-match capture (docs/real-match-review.md): the client exactly as it ships (res://game/fc.tscn, offline, its own HUD, the shipped
-## video settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon: first person is the
-## window's own frame (HUD and all, never cropped or moved), the second view is a camera behind-right of the player, the third a map overview.
-## Frames land where gs_game_visual_qa_shot.sh expects them (<out>/<item>/_frames/<weapon>/{f,t,o}_NNN.jpg), item = <map>_<mode>_<tier>.
-## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
-##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR] [--poi x,y,z]
+## The real-match capture (docs/real-match-review.md): the client exactly as it ships (res://game/fc.tscn, offline, its own HUD, the shipped video
+## settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon: first person is the window's own
+## frame (HUD and all, never cropped or moved), the second view is a camera behind-right of the player, the third a map overview.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
@@ -378,3 +375,4 @@ func _map_box(feet: Vector3) -> AABB:
 	_box = box
 	_box_for = id
 	return box
+

@@ -15,10 +15,9 @@ const FitCache := preload("fc_drop_fit_cache.gd")
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
 static var idle_keys_skip := true
 
-## Seconds a use press that found nothing to take is tried again every tick (cvar [code]fc_use_retry_sec[/code]).
-## The server judges a rising edge on one tick: a drop still in its pickup delay, still rolling on the server, or a look that
-## landed a tick late took nothing, and the key's next ticks are not edges, so the player tapped again and again. The press
-## now stays pending; the delay is 0.7 s by default, so this covers it with a margin for the link's round trip.
+## Seconds a use press that found nothing to take is tried again every tick (cvar [code]fc_use_retry_sec[/code]). The server judges a rising edge on
+## one tick: a drop still in its pickup delay, still rolling on the server, or a look that landed a tick late took nothing, and the key's next ticks
+## are not edges, so the player tapped again and again.
 static var use_retry_sec := 0.8
 
 ## Cvar [code]fc_use_tap_full[/code]: 1 lets a tap on the gun already carried take that gun when none of its rounds fit
@@ -417,3 +416,4 @@ static func drop_for_death(game, player) -> void:
 		return
 	var state: Variant = player.controller.state
 	var _gun: Variant = game.weapon_drops.drop_dead(player.arsenal, state.position + Vector3.UP, state.velocity * 0.5 + Vector3.UP * 2.0, player.player_id, class_def_of(game, player.player_id))
+

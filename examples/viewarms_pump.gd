@@ -1,15 +1,9 @@
 extends RefCounted
 ## headless_viewarms' "is the pump stroke seen on the screen" measure, split out for the file size gate.
 
-## The real match judge never saw the shotgun pump in its fifth-of-a-second frames (FC judge rm11 and rm12, shotgun D2/D3)
-## while the fcw selftest passed: the fore-end did go back (capture log: _cycle_back 1.0 on two frames after each shot), but
-## it slides along the line of sight, so on the real client's screen the fore-end and the glove on it moved about 6% of the
-## screen's height, which reads as a gun held still. Measured here on the real client, the real camera and the real arms:
-## the fore-end's centre and the support glove must each travel at least STROKE_SHARE of the screen's height from where
-## they rest, and stay at least half of that away for HELD_S, so two 5 fps frames catch the stroke.
-## rm16 shotgun D1/D2: 18%, reached by bringing the whole gun 0.14 m in and 0.17 m down for the whole cycle, read as a second,
-## toy-sized gun pitched up at the bottom centre, and the stroke still went unseen (D9). The gun now dips less and only while the
-## fore-end is back, and its firing grip may travel at most GRIP_MOST of the screen's height, so the dip never becomes a pose.
+## The real match judge never saw the shotgun pump in its fifth-of-a-second frames (FC judge rm11 and rm12, shotgun D2/D3) while the fcw selftest
+## passed: the fore-end did go back (capture log: _cycle_back 1.0 on two frames after each shot), but it slides along the line of sight, so on the
+## real client's screen the fore-end and the glove on it moved about 6% of the screen's height, which reads as a gun held still.
 const STROKE_SHARE := 0.18  # rm15 shotgun D4: 13% was not seen at the real match's 4 fps; never loosened (rm16 D1: reach it with the stroke, not a second pose)
 const GRIP_MOST := 0.2
 const HELD_S := 0.3
@@ -79,3 +73,4 @@ static func _line(camera: Camera3D, vm: AwViewModel) -> Vector3:
 static func _drawn(camera: Camera3D, part: MeshInstance3D, hand: Node3D) -> Array[Vector2]:
 	var centre := part.global_transform * part.get_aabb().get_center()
 	return [camera.unproject_position(centre), camera.unproject_position(hand.global_position)]
+

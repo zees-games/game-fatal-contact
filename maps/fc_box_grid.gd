@@ -1,14 +1,8 @@
 extends RefCounted
 
-## A uniform grid over the XZ plane that answers "which boxes could touch this region" without
-## walking the whole list. A map such as dm-scarletdevilmansion carries 100+ push, 130+ hurt and
-## 140+ water boxes, and every player used to test every one of them every tick; most are
-## nowhere near. The grid hands back a short candidate list, and the caller runs its own exact
-## test on those, so the answer is the one the linear loop gave.
-##
-## Indexes come back ascending and unique, the order the list holds them in, so a caller that
-## takes the first match, or sums in order, sees what the linear loop saw. Stateless per query
-## (no stamp array), so a threaded tick may share one grid.
+## A uniform grid over the XZ plane that answers "which boxes could touch this region" without walking the whole list. A map such as
+## dm-scarletdevilmansion carries 100+ push, 130+ hurt and 140+ water boxes, and every player would test every one of them every tick; most are
+## nowhere near.
 
 ## Cell edge, metres.
 const CELL := 8.0
@@ -72,3 +66,4 @@ static func _cell(v: float) -> int:
 
 static func _key(cx: int, cz: int) -> int:
 	return ((cx + 1048576) << 24) | (cz + 8388608)
+

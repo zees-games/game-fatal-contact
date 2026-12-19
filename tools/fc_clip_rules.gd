@@ -37,14 +37,14 @@ static func skip_reason(clip: String, id: StringName, def: GSWeaponDef) -> Strin
 
 ## Whether a clip of [param def] is filmed on its fire press as a gun that shoots once per press (semi): its shot lands
 ## on the press tick, so the frame is saved a beat after it. A melee weapon is semi too, but its swing needs the longer
-## melee wait: filmed 0.04 s after the press the knife never showed a slash in 30 frames (FC knife judge 2026-12-18 D4).
+## melee wait: filmed 0.04 s after the press the knife never showed a slash in 30 frames.
 static func one_per_press(def: GSWeaponDef) -> bool:
 	return def != null and def.fire_mode == GSWeaponDef.Fire.SEMI and not def.tags.has(&"melee")
 
 
 ## Seconds after a melee press when the view model's swing is at its widest (the key turned furthest off the hold, at
 ## the family's swing time): when a knife clip is filmed. At gs-game's 0.12 s the blade had barely left the hold, and 30
-## frames showed no slash on any camera (FC knife judge 2026-12-18 D1); the swing's big keys are at about 0.16-0.21 s.
+## frames showed no slash on any camera; the swing's big keys are at about 0.16-0.21 s.
 static func swing_peak_wait() -> float:
 	var tun := AwWeaponPoseTunables.new()
 	var best_t := 0.0
@@ -55,3 +55,4 @@ static func swing_peak_wait() -> float:
 			best = turn
 			best_t = float(key[0])
 	return best_t * tun.swing_seconds
+

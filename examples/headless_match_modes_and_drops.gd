@@ -19,7 +19,7 @@ func _section(title: String) -> void:
 func _done() -> void:
 	_completed += 1
 
-## After the win (map vote) nobody fights on: bots killed the player there (2026-12-14).
+## After the win (map vote) nobody fights on: bots killed the player there.
 func _check_end_states_frozen(game: FcGame, a: FcPlayer, cmds: Dictionary) -> void:
 	for end_state in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END]:
 		game.match_node.state = end_state

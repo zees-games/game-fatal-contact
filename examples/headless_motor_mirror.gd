@@ -5,17 +5,9 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcTraceMirror := preload("../game/fc_trace_mirror.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
-## The native motor (cvar `sv_trace_mirror`) colliding against gs-sim's collision mirror instead of the physics
-## space: the same bodies, inputs and start on the same solid, ticked once against Godot Physics and once against
-## the mirror, the whole tick native both times. Bodies stand at the map's spawns and run seeded random commands
-## (as motor_native_tick_parity) and scripted bot-like ones (run a heading, strafe-jump, turn at walls).
-## The bar: every body, every tick, the mirror's state within POS_EPS / VEL_EPS of the space's and in the same mode.
-## Each map prints how many bodies part, and for the first parting the tick, both states, the previous states and
-## the command, so a divergence can be handed on as a sample. Then: two mirrors built apart from the same map (the
-## server's and a client's) tick to the bit (prediction asks the same world), the client follows the replicated
-## cvar, anything the motor's mirror does not hold sends a body back to the space, and the microseconds per tick of
-## 31 bodies on cp-orange-x3, space against mirror. Imported maps skip when not linked, the suite without gs-sim's
-## mirror motor or gs-player-controller's trace-world seam (level 64).
+## The native motor (cvar `sv_trace_mirror`) colliding against gs-sim's collision mirror instead of the physics space: the same bodies, inputs and
+## start on the same solid, ticked once against Godot Physics and once against the mirror, the whole tick native both times. Bodies stand at the map's
+## spawns and run seeded random commands (as motor_native_tick_parity) and scripted bot-like ones (run a heading, strafe-jump, turn at walls).
 
 const SEED := 20261127
 const BODIES := 12
@@ -28,11 +20,9 @@ const VEL_EPS := 1e-2
 const BENCH_BODIES := 31
 const BENCH_TICKS := 300
 const IMPORTED: Array[StringName] = [&"dm-industrial-gamma", &"surf_ski_2", &"cp-orange-x3"]
-## Bodies a map may part by, while sv_trace_mirror stays off by default: rest and overlap are a port of Godot's SAT,
-## but (1) Godot's cast_motion carries one shape's shortened motion into the next object's test in BVH order
-## (godot_space_3d.cpp cast_motion), so it can miss a nearer brush the mirror finds (dm-industrial-gamma), and (2) its
-## hull faces are merged on ConvexHullComputer's integer grid, the mirror's within a tolerance, so a sloped face can be
-## two triangles there and one polygon here, normals ~5e-6 apart (surf_ski_2). A ratchet: lower it when a fix lands.
+## Bodies a map may part by, while sv_trace_mirror stays off by default: rest and overlap are a port of Godot's SAT, but (1) Godot's cast_motion
+## carries one shape's shortened motion into the next object's test in BVH order (godot_space_3d.cpp cast_motion), so it can miss a nearer brush the
+## mirror finds (dm-industrial-gamma), and (2) its hull faces are merged on ConvexHullComputer's integer grid, the mirror's within a tolerance.
 const PARTED_AT_MOST := {"dm-industrial-gamma": 5, "surf_ski_2": 5}
 
 var _sections := 0
@@ -350,3 +340,4 @@ func _cmd(c: GSFpsCommand) -> String:
 func _drop(solid: Node) -> void:
 	remove_child(solid)
 	solid.free()
+

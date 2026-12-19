@@ -1,14 +1,8 @@
 extends Node
 
-## Every converted deathmatch map (fc-dm-maps, linked at maps/imported_dm) against every mode it lists: the map x mode
-## matrix (playable yes/no with the reason, `FcMapModeAudit.unplayable`) and the per-map trigger audit (hurt volumes,
-## spawn rooms the game drops, killing volumes over objectives, switched-off teleports, ladders, water), printed. Then:
-## the catalogue's `supports_mode` refuses exactly the refused modes, so the M menu and the vote never offer them;
-## cp-balloon-race's balloons (reached by teleports that capture logic switches on, which is not run) refuse Control
-## Point, while teleports aimed at spawns (`not_run.spawn_staging`) are no route and team-filtered hurts
-## (`mechanics.hurt_team`) block no objective for both sides (`_synthetic`); every offered CP map has
-## two reachable points and every offered CTF map two flag homes. Skips (exit 0, says so) without the link.
-## Run: [code]./game.sh test headless_map_modes[/code]
+## Every converted deathmatch map (fc-dm-maps, linked at maps/imported_dm) against every mode it lists: the map x mode matrix (playable yes/no with
+## the reason, `FcMapModeAudit.unplayable`) and the per-map trigger audit (hurt volumes, spawn rooms the game drops, killing volumes over objectives,
+## switched-off teleports, ladders, water), printed.
 
 const FcMaps := preload("../game/fc_maps.gd")
 const FcModes := preload("../game/fc_modes.gd")
@@ -131,3 +125,4 @@ func _synthetic() -> void:
 	var audit := FcMapModeAudit.trigger_audit(team)
 	_check(int(audit.team_hurts) == 1 and int(audit.live_killing) == 0 and not FcMapModeAudit.unplayable(team).has("cp"),
 		"a team-filtered kill field blocks no objective for both sides")
+

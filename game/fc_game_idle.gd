@@ -56,10 +56,9 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOut
 	return _idle_outs
 
 
-## What a player's weapon tick did, in roster order: its shots, its protection and the horde's and rockets' share.
-## With [member FcPlayer.post_outcome_fast] an empty outcome of an unprotected player does only what the full path would:
-## its protection record cleared ([method _note_protected_action]'s first branch); no shots to add, no fire for the horde,
-## nothing for the rockets. The counters are for headless_post_outcome_parity.
+## What a player's weapon tick did, in roster order: its shots, its protection and the horde's and rockets' share. With [member
+## FcPlayer.post_outcome_fast] an empty outcome of an unprotected player does only what the full path would: its protection record cleared ([method
+## _note_protected_action]'s first branch); no shots to add, no fire for the horde, nothing for the rockets.
 func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWeaponOutcome, shots: Array[GSShot]) -> void:
 	if FcPlayer.post_outcome_fast and outcome.shots.is_empty() and outcome.spawns.is_empty() \
 			and not player.health.is_protected(_tick):
@@ -161,3 +160,4 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 	GSLog.warn(CHANNEL, "shot debug fire refused", {"by": id, "tick": _tick, "why": outcome.refusal,
 		"weapon": def.id if def != null else &"", "ready": arsenal.is_ready() if arsenal != null else false,
 		"next_use": next_use, "lag": float(pair[2])})
+

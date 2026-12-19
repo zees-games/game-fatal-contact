@@ -1,10 +1,8 @@
 extends RefCounted
 
-## The boot's resource reads asked of the loader threads as soon as the client knows it needs them, and taken where they
-## are used, through gs-core's GSThreadedReads (gs-core 58 and up). The map's surface photographs and bake were read on
-## threads only once the level build started (FcMap.to_scene_async), behind the map io and the shader warm; asked at setup,
-## they are read by then. Off ([member enabled] false, an older core, or no usable loader threads) every caller keeps its own
-## path: the map its in-frame threaded reads, as before.
+## The boot's resource reads asked of the loader threads as soon as the client knows it needs them, and taken where they are used, through gs-core's
+## GSThreadedReads (gs-core 58 and up). The map's surface photographs and bake were read on threads only once the level build started
+## (FcMap.to_scene_async), behind the map io and the shader warm; asked at setup, they are read by then.
 
 ## The core level GSThreadedReads arrived in.
 const READS_LEVEL := 58
@@ -61,3 +59,4 @@ static func take(path: String) -> Resource:
 static func drop() -> void:
 	if _reads != null:
 		_reads.call(&"drop")
+

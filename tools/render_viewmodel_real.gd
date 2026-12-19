@@ -1,13 +1,8 @@
 extends SceneTree
 
-## The real offline frame of the local first-person weapon in the game's camera and viewmodel_fov (not anim_review). Per
-## --weapon a,b: screenshots/viewmodel_real_<id>.png and a `VMREAL <id> gun_px arms_px ratio stretch torn` line; exit 1 when
-## a ratio or tear check fails. Run by tools/viewmodel_real.sh on a GPU box.
-## Then each scoped family (--scoped=a,b, default SCOPED; --scoped= for none) is aimed in until the scope is up and frozen:
-## screenshots/viewmodel_scoped_<id>.png and a `VMSCOPE <id> cover=...` line, FAIL when the gun and arms cover less than
-## MIN_SCOPED_COVER of the lower centre under the scope (the gun must show on the scope; 8f9dff54 hid it). A pixel count against the same
-## frame with the view model hidden, not a golden, so the renderer does not move it. --scope-body=1 forces cl_scope_body on
-## (the default); --scope-body=0 hides the gun and makes the check fail.
+## The real offline frame of the local first-person weapon in the game's camera and viewmodel_fov (not anim_review). Per --weapon a,b:
+## screenshots/viewmodel_real_<id>.png and a `VMREAL <id> gun_px arms_px ratio stretch torn` line; exit 1 when a ratio or tear check fails. Run by
+## tools/viewmodel_real.sh on a GPU box.
 
 const FcContent := preload("../game/fc_content.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -49,7 +44,7 @@ func _initialize() -> void:
 	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	client.set("force_offline", true)
 	client.set("mouse_capture_override", true)
-	# No bots: one killed the player before the shots and every frame was the kill view (shotgun, 2026-12-18).
+	# No bots: one killed the player before the shots and every frame was the kill view (shotgun).
 	client.set("offline_bots", 0)
 	root.add_child(client)
 	_run.call_deferred()
@@ -115,7 +110,7 @@ func _run() -> void:
 		var g: Object = client.get("game")
 		if p != null and g != null and p.is_alive() and g.match_node != null and g.match_node.state == GSMatch.State.LIVE:
 			break
-	# Invulnerable before the settle wait: a bot killed the player inside those 4 s and every frame was the kill view (shotgun, 2026-12-18).
+	# Invulnerable before the settle wait: a bot killed the player inside those 4 s and every frame was the kill view (shotgun).
 	var me = client.get("player")
 	if me != null:
 		me.health.invulnerable = true
@@ -492,7 +487,6 @@ func _stretch(node: Node) -> Array:
 
 ## [triangles the near plane cuts inside the view rectangle, cut off it] for [param posed] vertices ([param to_eye] takes them to camera space).
 ## Only a crossing inside the rectangle opens on screen: the sleeve behind and below the eye always crosses the near plane
-## (2026-12-12: pistol 89, revolver 68 counted with no torn pixel in the frame; on screen both were 0).
 func _near_cuts(cam: Camera3D, to_eye: Transform3D, posed: PackedVector3Array, idx: Variant) -> Vector2i:
 	var eye := PackedVector3Array()
 	eye.resize(posed.size())
@@ -524,3 +518,5 @@ func _cut_on_screen(cam: Camera3D, a: Vector3, b: Vector3, c: Vector3, lim: floa
 		if rect.has_point(cam.unproject_position(cam.global_transform * at)):
 			return true
 	return false
+
+

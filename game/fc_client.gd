@@ -167,10 +167,9 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:  #
 	return best
 
 
-## How far a drawn shot from [param eye] along [param dir] travels before the level stops it, by the server's own
-## trace (`combat.trace`, FcMap.shot_trace) out to the weapon's range, not the spark ray's physics reach
-## [param reach]. The two disagree at a box's edge: a sniper shot 1 mm inside the corner of a physics box 25 m out
-## drew a miss on a still bot the server's flat trace let it hit (headless_hitreg_hosted_gd tap 4, 2026-11-28).
+## How far a drawn shot from [param eye] along [param dir] travels before the level stops it, by the server's own trace (`combat.trace`,
+## FcMap.shot_trace) out to the weapon's range, not the spark ray's physics reach [param reach]. The two disagree at a box's edge: a sniper shot 1 mm
+## inside the corner of a physics box 25 m out drew a miss on a still bot the server's flat trace let it hit (headless_hitreg_hosted_gd tap 4).
 func _shot_world_reach(eye: Vector3, dir: Vector3, reach: float) -> float:
 	var trace: Object = game.combat.trace if game.combat != null else null
 	if trace == null or not trace.has_method(&"_world_ray"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
@@ -226,7 +225,7 @@ func _judge_shot_bodies() -> void:
 	shot_fx.set(&"body_trace", _shot_body_trace)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
 	# mirror on another layer drew a miss on a body the server hit. Only with body_trace: a world-only ray without it
-	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted 2026-11-28).
+	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted).
 	if _roof_mask != 0:
 		shot_fx.set(&"collision_mask", _roof_mask)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 
@@ -523,3 +522,4 @@ func describe() -> Dictionary:
 		"bots": _bots.size(),
 		"net": bridge.describe() if bridge != null else "none",
 	}
+

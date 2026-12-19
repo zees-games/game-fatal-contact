@@ -171,7 +171,7 @@ func _present_slow() -> void:
 	if Engine.is_editor_hint() or game == null or strip == null:
 		return
 	present_scores()
-	# No ranked portrait row at the top any more (owner 2026-12-19): the ranking is the Tab board's.
+	# No ranked portrait row at the top any more (owner): the ranking is the Tab board's.
 	# [method present_portraits] stays for a suite or tool that draws the row on purpose.
 
 	if objective_label != null:
@@ -207,11 +207,11 @@ func present_scores() -> void:
 	var clock := (
 		String(GSMatch.State.keys()[game.match_node.state]).capitalize() if remaining < 0.0
 		# Rounded up, so the clock never says 0:00 with time left (gs-ui's; Fatal Contact's own
-		# rounded down until 2026-10-11).
+		# rounded down until).
 		else GSScoreStrip.clock_text(remaining)
 	)
 	var mode := game.displayed_mode()
-	# The target and the mode are not drawn under the strip (owner 2026-12-19): the Tab board's header
+	# The target and the mode are not drawn under the strip (owner): the Tab board's header
 	# carries them ([method FcMenus.Board.match_facts]).
 	strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0, "", "")
 
@@ -252,11 +252,9 @@ func present_scores() -> void:
 		FcHudGlance.BLUE, FcHudGlance.RED)
 
 
-## The ranked row under the strip: a portrait, rank and kill count per player; in a mode scored
-## by objectives ranked by captures, then kills, and showing both. Yours is kept in the last
-## place when you rank below what is shown.
-## A scoreboard record's head: their own avatar, or the stock one their key picks; null headless or before the
-## cache is built. The ranked row and the winner's podium both draw these.
+## The ranked row under the strip: a portrait, rank and kill count per player; in a mode scored by objectives ranked by captures, then kills, and
+## showing both. Yours is kept in the last place when you rank below what is shown. A scoreboard record's head: their own avatar, or the stock one
+## their key picks; null headless or before the cache is built. The ranked row and the winner's podium both draw these.
 func portrait_of(record: GSPlayerScore, now := false) -> Texture2D:
 	if portrait_cache == null or record == null:
 		return null
@@ -753,5 +751,6 @@ func carrying_flag_text() -> String:
 		if flag.state == GSObjectiveFlag.State.CARRIED and flag.carrier == me:
 			return "YOU HAVE THE %s FLAG - TAKE IT TO YOUR BASE" % FcFlagView.name_of(flag.home_team())
 	return ""
+
 
 

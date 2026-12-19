@@ -164,11 +164,9 @@ func _read(reader: GSNetReader) -> void:
 ## anyone else — [method GSFpsCommand.sanitise] is what clamps the length.
 func _sanitise() -> void:
 	move.sanitise()
-	# `max_slots` matches FcPlayer's arsenal: the pack's five. A slot outside it cannot
-	# select anything, but bounding it here keeps a nonsense value out of the simulation
-	# rather than relying on every downstream reader to range-check. It was 4 when the
-	# arsenal had four, and a hard 4 here would have made the throwable slot unreachable
-	# over the wire while it worked offline.
+	# `max_slots` matches FcPlayer's arsenal: the pack's five. A slot outside it cannot select anything, but bounding it here keeps a nonsense value
+	# out of the simulation rather than relying on every downstream reader to range-check. It was 4 when the arsenal had four, and a hard 4 here would
+	# have made the throwable slot unreachable over the wire while it worked offline.
 	fire.sanitise(FcPlayer.MAX_SLOTS)
 	# Re-derived after both sanitise calls, so a clamped pitch cannot leave the
 	# aim pointing somewhere the movement never looked.
@@ -236,3 +234,4 @@ func describe() -> Dictionary:
 		"view_targets": view_targets,
 		"weapon": weapon,
 	}
+

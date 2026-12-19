@@ -8,22 +8,13 @@ const FcModes := preload("../game/fc_modes.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcControlPoints := preload("../game/fc_control_points.gd")
 
-## Every map the picker offers, loaded and started the way a server starts it: the built-in maps and every linked converted
-## map (`FcMap.ids() + FcMap.imported_ids()`, the catalogue's own list, so a new map is covered with nothing edited).
-## Per map: it builds with spawns; it lists modes, every one a mode this game has; the catalogue row supports each listed mode
-## (a control point map that lists `cp` but whose row refuses it was "cannot host Control Point"); a match is set up in the
-## first mode it lists, and in `cp` when it lists it, four players join and tick, and each stands alive inside the map's reach.
-## A map not linked here is not checked (content is delivered, not in git); the count says how many were.
-##
-## [codeblock]
-## ./game.sh test headless_every_map
-## ./game.sh test headless_every_map -- cp-orange-x3     # only the named maps
-## [/codeblock]
+## Every map the picker offers, loaded and started the way a server starts it: the built-in maps and every linked converted map (`FcMap.ids() +
+## FcMap.imported_ids()`, the catalogue's own list, so a new map is covered with nothing edited).
 
 const PLAYERS := 4
 const TICKS := 8
 ## Then the match runs this long (two seconds at 64 Hz) and everyone must stand on floor inside the map: the sky spawn the
-## owner filmed (cp-orange-x3 on 2026-12-04: players floating in an empty sky) is a player with nothing under it.
+## owner filmed (cp-orange-x3 on: players floating in an empty sky) is a player with nothing under it.
 const SETTLE_TICKS := 128
 ## Past the map's own bounds plus this, a spawned player is outside the level.
 const REACH_SLACK := 8.0
@@ -155,3 +146,4 @@ func _play(map: FcMap, mode_id: String) -> String:
 	game.free()
 	await get_tree().process_frame
 	return why
+

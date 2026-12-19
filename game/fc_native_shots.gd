@@ -18,10 +18,8 @@ var _stride := 20
 var _missing_logged := false
 ## Pellets walked natively (not sent to the script): what a parity check reads to know the native path ran.
 var native_pellets := 0
-## True proves the cache (a box prune and an owner lookup per set) before every shot, the old way; false proves it once per
-## physics frame and, before every other shot of that frame, only that the set list still names the same sets in the same order.
-## Sets are added and removed only by (un)registering, which the per-shot identity check sees; a set's boxes and owner are
-## fixed while it is registered, so the frame's proof holds for its other shots.
+## True proves the cache (a box prune and an owner lookup per set) before every shot, the old way; false proves it once per physics frame and, before
+## every other shot of that frame, only that the set list still names the same sets in the same order.
 var prove_every_shot := false
 ## Cache proofs and rebuilds run, for the parity test.
 var proofs := 0
@@ -463,3 +461,4 @@ func _last_direction(shot: GSShot, pellet: int, fallback: Vector3) -> Vector3:
 		if int(r["pellet"]) == pellet:
 			return r["direction"]
 	return fallback
+

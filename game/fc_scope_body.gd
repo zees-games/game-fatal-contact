@@ -9,8 +9,7 @@ const CHANNEL := &"fc.scope"
 const FULL_SCOPE := 2
 
 ## On everywhere. On, the lens view keeps the gun and arms drawn and grows the gun about the eye until its own ocular is the
-## lens, so a scoped player still sees the weapon. Off, the lens view hides the gun and arms and draws a bare circle (the
-## 2026-12-18 regression, 8f9dff54). The marksman's 'double scope' of 2026-12-11 is fixed in fc-weapons (ocular re-seated).
+## lens, so a scoped player still sees the weapon. Off, the lens view hides the gun and arms and draws a bare circle.
 static var body := default_body(OS.has_feature("web"))
 
 ## Scope styles already reported as having no ocular, so the warning prints once per weapon, not every frame.

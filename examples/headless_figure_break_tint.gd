@@ -1,11 +1,8 @@
 extends RefCounted
 
-## A team body's limb broken off by a critical keeps the side dye of the body it came from. The team shader dyes by vertex
-## colour (how far, the side marker); the baked piece had no vertex colours and took surface 0's material, so it lay on
-## the floor dyed whole in the side's navy beside a camo corpse (FC judge, fc-avatar-footage-parts-1, fc_swat D1).
-## Each team body is worn in a team side's colour and both arms and both legs are baked off the skin as a critical does
-## (gs-player-char's GSPlayerBodyBreak.bake_bones); every piece surface must carry its source surface's vertex colours
-## and the body's material. Skipped (no checks) when res://assets/team_bodies is not fetched.
+## A team body's limb broken off by a critical keeps the side dye of the body it came from. The team shader dyes by vertex colour (how far, the side
+## marker); the baked piece had no vertex colours and took surface 0's material, so it lay on the floor dyed whole in the side's navy beside a camo
+## corpse (FC judge, fc-avatar-footage-parts-1, fc_swat D1).
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
@@ -97,3 +94,4 @@ func _rewear(target: FcPlayer) -> void:
 		target.figure = null
 		target.held = null
 	target.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(FcTeamBodies.look_key(target.player_id)))
+

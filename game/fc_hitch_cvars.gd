@@ -81,10 +81,9 @@ static func apply_store_cap() -> void:
 	view_model.set(&"prewarm_keep_limit", AwWeaponArtTable.table().size() * SHARED_PER_WEAPON if equip_reuse else 0)  # perf-lint: allow dynamic_call once per setting change
 
 
-## gs-net 33's pace_hold on the client's clock: the server's pace from a line over 10.5 s, kept across an in-session anchor, so a
-## client behind a slow server (0.856 in the owner's 2026-12-12 match) stops flicking to 1.0 and snapping every 4-5 s. By name,
-## not a floor: a shell below gs-net 33 (the pin is 33, requires.pins.json) has no pace_hold and follows the median of three
-## windows. `cl_pace_hold 0` on the command line keeps that old follower on a newer gs-net.
+## gs-net 33's pace_hold on the client's clock: the server's pace from a line over 10.5 s, kept across an in-session anchor, so a client behind a slow
+## server stops flicking to 1.0 and snapping every 4-5 s. By name, not a floor: a shell below gs-net 33 (the
+## pin is 33, requires.pins.json) has no pace_hold and follows the median of three windows.
 static func apply_pace_hold(clock: Object) -> void:
 	if clock != null and &"pace_hold" in clock:
 		clock.set(&"pace_hold", preload("fc_frame_probe.gd").launch_value("cl_pace_hold") != "0")  # perf-lint: allow dynamic_call once, at link setup
@@ -170,3 +169,5 @@ static func add_vars(local: GSConsoleLocal) -> void:
 ## the first weapon stage following on the next, rather than both in one frame (the 99 ms hitch at 4 s of a bot match).
 static func spare_apart() -> bool:
 	return preload("fc_frame_probe.gd").launch_value("cl_spare_apart") != "0"
+
+

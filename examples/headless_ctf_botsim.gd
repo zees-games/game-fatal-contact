@@ -25,7 +25,7 @@ func _run() -> void:
 	for i in 64:
 		crowd.append(1000 + i)
 	await _test_bots_capture("32v32", crowd)
-	# The owner's play test (2026-12-14): 14 minutes of ~25 bots a side on cp-orange-x3 stayed 0-0. Held to a capture within ORANGE_SECONDS.
+	# The owner's play test: 14 minutes of ~25 bots a side on cp-orange-x3 stayed 0-0. Held to a capture within ORANGE_SECONDS.
 	if FcImportedMaps.has(ORANGE):
 		var many: Array = []
 		for i in 50:

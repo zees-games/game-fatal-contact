@@ -1,10 +1,8 @@
 extends "anim_review.gd"
 
-## The weapon half of the animation smoothness check (docs/anim-review.md, "Smoothness"): tools/anim_review.gd's capture of
-## every weapon's first-person clips, recording per frame the first-person arms' bone rotations and the gun's own turn (as one more
-## "weapon" bone) for the fp_ clip, and the player's third-person body's for the tp_ clip, then judging both with gs-game's
-## smooth_pop, smooth_snap and smooth_bones rows. Per clip it prints `ANIMSMOOTH {json}` lines (weapon, anim, view, pass, rows).
-## Run through tools/anim_smoothness.sh. A capture's other numbers (hand error, intersections) stay anim_review's.
+## The weapon half of the animation smoothness check (docs/anim-review.md, "Smoothness"): tools/anim_review.gd's capture of every weapon's
+## first-person clips, recording per frame the first-person arms' bone rotations and the gun's own turn (as one more "weapon" bone) for the fp_ clip,
+## and the player's third-person body's for the tp_ clip, then judging both with gs-game's smooth_pop, smooth_snap and smooth_bones rows.
 
 const Smooth := preload("fc_smoothness.gd")
 
@@ -81,3 +79,4 @@ func _report(weapon: String, view: String, anim: String, poses: Array, names: Pa
 	if not fails.is_empty():
 		line["trace"] = Smooth.trace(poses, names)
 	print("ANIMSMOOTH " + JSON.stringify(line))
+

@@ -1,7 +1,6 @@
-## The kill race (fc-hitreg-2): two shooters drew the same living target, and the shot the server
-## processed first killed it. The later shot, fired before that kill as its shooter saw the world, is
-## traced against a target that was still alive at that view tick: it hits, takes no health (the target
-## is dead), and the shooter's hit marker is confirmed. A shot that saw the corpse still misses it.
+## The kill race (fc-hitreg-2): two shooters drew the same living target, and the shot the server processed first killed it. The later shot, fired
+## before that kill as its shooter saw the world, is traced against a target that was still alive at that view tick: it hits, takes no health (the
+## target is dead), and the shooter's hit marker is confirmed. A shot that saw the corpse still misses it.
 extends Node
 
 const FcGame := preload("../game/fc_game.gd")
@@ -177,3 +176,4 @@ func _refused(shot: GSShot) -> bool:
 		if d.victim == TARGET:
 			return d.refusal == FcGame.DEAD_REFUSAL and d.amount == 0.0
 	return false
+

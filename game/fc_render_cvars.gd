@@ -1,6 +1,5 @@
-## Client cvars for addon-side draw and tick folds: the map's per-cell world shadow casters
-## (gs-map's GSMapWorldShadow) the held guns' one shared ticker (fc-weapons' AwWorldModel)
-## and the player bodies' (gs-player-char's GSHumanoidFigure), and the input sampler's action cache
+## Client cvars for addon-side draw and tick folds: the map's per-cell world shadow casters (gs-map's GSMapWorldShadow) the held guns' one shared
+## ticker (fc-weapons' AwWorldModel) and the player bodies' (gs-player-char's GSHumanoidFigure), and the input sampler's action cache
 ## (gs-player-controller's GSFpsSampler).
 extends RefCounted
 
@@ -81,3 +80,4 @@ static func _world_shadow_script() -> Script:
 	if not ResourceLoader.exists(WORLD_SHADOW):
 		return null
 	return load(WORLD_SHADOW) as Script
+

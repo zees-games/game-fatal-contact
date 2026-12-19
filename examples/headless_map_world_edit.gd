@@ -1,10 +1,6 @@
 extends GSGameCheckSuite
 
 ## FC's wiring of the world-doc editor (Shift+F9, `world_edit`): the loaded map's converted world json, FC's modes as the 1..9 tags, a built-in map that has no world refused cleanly, and a world json opening with its panel and closing again. Skips when gs-workbench or gs-spawn is not linked.
-##
-## [codeblock]
-## godot --headless --path . res://examples/headless_map_world_edit.tscn
-## [/codeblock]
 
 const FcGame := preload("../game/fc_game.gd")
 const FcMapEdit := preload("../game/fc_map_edit.gd")
@@ -84,3 +80,4 @@ func _fixture() -> String:
 	f.store_string(JSON.stringify(doc, "\t"))
 	f.close()
 	return path
+

@@ -1,12 +1,7 @@
 extends RefCounted
 
-## Somebody else's gun, frame by frame, through everything a body does in a match: standing, running, sprinting, a slide, a
-## jump, a wall run, weapon swaps, a reload, firing, a death and a respawn. Each frame is a real game tick and a real
-## [method FcPlayer.present] (the remote-body path: pose, held gate, central gun tick), and three things are asserted on it:
-## the gun never turns more than [constant MAX_TURN_DEG] against the figure between two frames it is drawn with the same
-## weapon (the Rail Rifle judge saw it flip 60-120 degrees), it is never missing for a frame a live, settled body holds it
-## (the judge saw it vanish for about 4 frames), and a two-handed gun drawn in the hand always gives the support hand a finite
-## target. The left hand's per-frame jump against the figure is printed too.
+## Somebody else's gun, frame by frame, through everything a body does in a match: standing, running, sprinting, a slide, a jump, a wall run, weapon
+## swaps, a reload, firing, a death and a respawn.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FcContent := preload("../game/fc_content.gd")
@@ -283,3 +278,4 @@ func _left_hand(fig: Node3D) -> Vector3:
 		return Vector3.INF
 	var at := sk.global_transform * sk.get_bone_global_pose(bone).origin
 	return fig.global_transform.affine_inverse() * at
+

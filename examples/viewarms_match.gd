@@ -1,12 +1,5 @@
 extends RefCounted
 ## headless_viewarms' hold on the match, split out for the file size gate.
-##
-## Warmup's end and a match's end both respawn everybody with the default loadout (gs-match `_prepare_round`, then the
-## game's `apply_loadout`): landing mid-run, it put the knife and then the rifle in the hands of whichever weapon was
-## being sampled, so the arms took the rifle's two-hand grip (incendiary look down, 0.58-1.06 m, on about 16 shard
-## runs). Going live early made it worse (2026-12-15): twice a weapon the knife and rifle came back mid-run, under a
-## replay that hid the arms, as a live match's end re-arms too. So the match is held where it is: no warmup end, no
-## score or clock to end it.
 
 
 ## Holds [param client]'s match: a warmup that does not end and no score or time limit.
@@ -30,3 +23,4 @@ static func state(client: Node) -> int:
 
 static func _match(client: Node) -> GSMatch:
 	return (client.get("game") as Node).get(&"match_node") as GSMatch
+

@@ -647,7 +647,7 @@ func _check_sky(env: Environment, map: FcMap) -> void:
 		"whose zenith is the map's own sky_top"
 	)
 
-## The dm_box corridor ceiling rendered black in the real-match judge (2026-12-15): sun and fill both come from above,
+## The dm_box corridor ceiling rendered black in the real-match judge: sun and fill both come from above,
 ## so a down-facing surface needs a light of its own.
 func _check_bounce(lit: Node) -> void:
 	var bounce := lit.get_node_or_null("Bounce") as DirectionalLight3D

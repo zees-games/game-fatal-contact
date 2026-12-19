@@ -1,9 +1,7 @@
 extends RefCounted
 
-## FC's team avatars: in a team mode every player on a side is drawn as that side's own body (gs-player-char's registered bodies, `GSHumanoidAssets.register_body`), tinted the side's colour.
-## A free-for-all has no sides, so there each player is dealt one of the registered bodies by id (alternating, the same on every machine) with no tint, unless the player's own look is a choice and not the stock one; the client config `ffa_bodies` = 0 turns that off.
-## The bodies are other people's art prepared on the kit rig (gs-player-char docs/avatar-prep.md) and are not in this repository: they come from the fc-player-classes pack (a store entry in content.lock.json, fetched into `res://assets/team_bodies` by `./fetch-content.sh`/gs-bootstrap). Each is a `<id>.glb` (web builds take the `<id>.webp.glb` the pack ships for them) in one of [member FcConfig.team_body_dirs], registered the first time a look asks. A side whose body is missing, the client config `team_bodies` empty, or the server's `team_avatars` rule at 0 draw each player's own look ([method FcAvatars.look_of]), the library people.
-## Static, like the name tags' rules: the client follows the server's rules and sides once a frame ([method follow]) and every look built after asks here, the own view's arms and the portraits included.
+## FC's team avatars: in a team mode every player on a side is drawn as that side's own body (gs-player-char's registered bodies,
+## `GSHumanoidAssets.register_body`), tinted the side's colour.
 
 const FcAvatars := preload("fc_avatars.gd")
 const FcNewerApi := preload("fc_newer_api.gd")
@@ -119,10 +117,9 @@ const ATLAS_BIAS_LEVEL := 110
 const TEXTURE_BIAS_FALLBACK := [1.5, 0.75, 0.0, -0.25]
 
 
-## The mip bias a team body's atlas takes against the viewport's: minus whatever blur the texture quality and the
-## player's own `mip_bias` add (never sharper than the viewport at 0 or below). The bodies pack parts in 128 px tiles, so
-## the low tier's +1.5 mips sampled the neighbouring tiles: a pale face, a white eye band and a pink collar V (FC low-tier
-## judge, 2026-12-17). [param biased] is false where the renderer ignores the viewport's bias (compatibility, every web client).
+## The mip bias a team body's atlas takes against the viewport's: minus whatever blur the texture quality and the player's own `mip_bias` add (never
+## sharper than the viewport at 0 or below). The bodies pack parts in 128 px tiles, so the low tier's +1.5 mips sampled the neighbouring tiles: a pale
+## face, a white eye band and a pink collar V (FC low-tier judge).
 static func atlas_counter_bias(texture_quality: int, user_bias: float, biased: bool) -> float:
 	if not biased:
 		return 0.0
@@ -281,3 +278,4 @@ static func look_of(avatar: GSAvatar, player_key: StringName, team: int, player_
 	look.body = body
 	look.top = Color.WHITE if _ffa else _sides[team][1]
 	return look
+

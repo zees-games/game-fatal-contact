@@ -1,13 +1,7 @@
 extends SceneTree
 
-## Top-down frames of a map's placed spawns, so a person (or a fresh judge) can see where they stand: the map's own spawns green, the
-## converter's baked free-for-all sites magenta, each with a tick for the way it looks. One frame per floor level (spawns grouped by
-## height): the camera sits above the highest spawn of the level and clips everything higher than a head above it, so a roof or an upper
-## storey does not hide the rooms under it. A site inside a wall or under a floor shows half-buried or not at all.
-##
-##   xvfb-run -a godot --path . --resolution 1400x1400 --script tools/spawn_topdown.gd -- --local-packs DIR [--maps a,b] [--out DIR]
-##
-## Prints one `SPAWNTOP` line per frame with the counts and the closest pair of sites. Run it on a GPU box through tools/spawn_topdown.sh.
+## Top-down frames of a map's placed spawns, so a person (or a fresh judge) can see where they stand: the map's own spawns green, the converter's
+## baked free-for-all sites magenta, each with a tick for the way it looks.
 
 const FcMap := preload("../maps/fc_map.gd")
 const FcMapLighting := preload("../maps/fc_map_lighting.gd")
@@ -163,3 +157,4 @@ func _marker(t: Transform3D, colour: Color) -> Node3D:
 	tick.rotation.y = yaw
 	m.add_child(tick)
 	return m
+

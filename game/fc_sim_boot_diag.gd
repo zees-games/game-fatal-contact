@@ -2,10 +2,9 @@ extends RefCounted
 
 const FcNativesStamp := preload("fc_natives_stamp.gd")
 
-## What the sim server child says about itself at boot, so the owner's Windows log (the child's own `sim_server.log`) answers three
-## questions without a second run: which gs-sim library is loaded, whether its process-QoS call exists and what it set, and which
-## priority class the child really holds (the parent's AboveNormal bump is a fire-and-forget PowerShell nobody verifies).
-## All lines start with `SIM_HOST_BOOT`.
+## What the sim server child says about itself at boot, so the owner's Windows log (the child's own `sim_server.log`) answers three questions without
+## a second run: which gs-sim library is loaded, whether its process-QoS call exists and what it set, and which priority class the child really holds
+## (the parent's AboveNormal bump is a fire-and-forget PowerShell nobody verifies). All lines start with `SIM_HOST_BOOT`.
 
 
 ## The gs-sim library line: the release tag the build was stamped with ("unknown" when none reached the pack), whether the loaded
@@ -76,3 +75,4 @@ static func probe_priority(tree: SceneTree, after_sec: float = 4.0) -> void:
 		var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 		print(priority_line(text, OS.get_name()))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		var _gone := DirAccess.remove_absolute(path))
+

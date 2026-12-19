@@ -1,9 +1,8 @@
 extends GSGameCheckSuite
 
-## Footage review theme E (MASTER.md, "Characters"), measured on the figure the client draws for every FcAvatars body: no head
-## surface is a bare white disc (the corpse's helmet), the held weapon points forward and not at the sky standing or crouched
-## (the bot at f51), and a crouch is lower than a stand. The podium's missing avatars are a gs-ui gap (Nightly
-## fc-footage-2026-12-05) and stay a printed KNOWN line until the addon takes avatars, not a failing check.
+## Footage review theme E (MASTER.md, "Characters"), measured on the figure the client draws for every FcAvatars body: no head surface is a bare white
+## disc (the corpse's helmet), the held weapon points forward and not at the sky standing or crouched (the bot at f51), and a crouch is lower than a
+## stand.
 
 const FcAvatars := preload("../game/fc_avatars.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
@@ -88,3 +87,4 @@ func _run() -> void:
 		fig.queue_free()
 	print("KNOWN podium: gs-ui GSWinnerReveal draws names and bars only; avatars on the podium wait on the addon (Nightly fc-footage-2026-12-05)")
 	_report(4 * FcAvatars.BODIES.size())
+

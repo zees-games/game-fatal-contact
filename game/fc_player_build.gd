@@ -281,7 +281,7 @@ func _build_hitboxes() -> void:
 			"head": {"position": [0.0, 1.62 * k, 0.0], "radius": 0.15 * k, "precedence": 10},
 			"neck": {"position": [0.0, 1.46 * k, 0.0], "radius": 0.09 * k, "precedence": 5},
 			# The torso's tip reaches 1.555 (bottom kept at 0.455): with its tip at 1.505 a shot at the side of a running body's
-			# drawn head, between the neck and head spheres, hit nothing (headless_figure_fit HeadMid, 2026-12-16).
+			# drawn head, between the neck and head spheres, hit nothing (headless_figure_fit HeadMid).
 			# Neck and head outrank it, so only those misses become chest hits.
 			"torso": {"position": [0.0, 1.005 * k, 0.0], "radius": 0.30 * k, "height": 1.10 * k, "precedence": 0},
 			"legs": {"group": "leg", "shape": "capsule", "position": [0.0, 0.45 * k, 0.0], "radius": 0.24 * k, "height": 0.9 * k, "precedence": 0},

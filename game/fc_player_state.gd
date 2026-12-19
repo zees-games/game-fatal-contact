@@ -679,10 +679,9 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		r += 3
 	return true
 
-## `cl_remote_follow_native`: with [member present_native], gs-sim picks the bodies whose side look changed
-## (`GSSimPresentLod.follow_changes`) and only those get [method FcPlayer.follow_team_body]; 0 asks every body in script.
-## Off by default: measured on 32 bodies (release build) the script loop costs 2 us and this 6 us, the native reads of two
-## script members per body costing more than the script calls they save.
+## `cl_remote_follow_native`: with [member present_native], gs-sim picks the bodies whose side look changed (`GSSimPresentLod.follow_changes`) and
+## only those get [method FcPlayer.follow_team_body]; 0 asks every body in script. Off by default: measured on 32 bodies (release build) the script
+## loop costs 2 us and this 6 us, the native reads of two script members per body costing more than the script calls they save.
 static var follow_native: bool = false
 
 ## `cl_drawn_feet_native`: gs-sim writes the lag pass's drawn feet ([method FcNetBridge.draw_frame]); false loops in script.
@@ -791,3 +790,4 @@ const WATCHED_RECOIL := {
 
 ## Where [method attachment]'s hand is, in the body's frame. -Z is the way they face.
 const HAND_POSITION := Vector3(0.26, 1.12, -0.34)
+

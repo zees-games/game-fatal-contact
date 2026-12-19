@@ -177,13 +177,9 @@ func unlag_crouch_at(id: int, at: float) -> float:
 	return lerpf(crouches[a], crouches[b], at - float(lo))
 
 
-## gs-combat's rewind: every other living player, put where they were at [param view_tick], in the stance they had then:
-## the zones fit the present crouch, and a target that crouched since would be traced a standing head too short.
-## [b]Alive as of [param view_tick], not as of now[/b]: a hitscan shot whose view tick is no later than a player's death
-## ([member _died_tick]) traces them too. The shooter drew them alive, and they were; the kill landed in the one
-## interpolation delay and round trip that shooter could not see yet, or earlier in this same tick's shot loop.
-## Skipping everybody dead now made the first shot the server processed win: a second shooter's hit drawn on a
-## live target was lost (the hosted hitreg suite's 11 of 12, `skipped={id:"dead"}`).
+## gs-combat's rewind: every other living player, put where they were at [param view_tick], in the stance they had then: the zones fit the present
+## crouch, and a target that crouched since would be traced a standing head too short. [b]Alive as of [param view_tick], not as of now[/b]: a hitscan
+## shot whose view tick is no later than a player's death ([member _died_tick]) traces them too.
 func _unlag_rewind(view_tick: float) -> void:
 	for id in _players:
 		if id == _unlag_shooter:
@@ -445,3 +441,4 @@ var _shown_sides_for: FcMode = null
 
 
 var _no_sides: Array[GSTeam] = []
+

@@ -1,11 +1,9 @@
 extends RefCounted
 ## headless_viewarms' "is the support glove seen" measure, split out for the file size gate.
 
-## The arms draw at the gun's depth (FcViewArms.drawn_depth) with the depth test on, so a support hand seated on the far side
-## of a fore-end is hidden by the gun's own faces: the real match showed a sleeve ending under the receiver and no glove on
-## the rifle, SMG, LMG, launcher and revolver (FC judge rm11: rifle D3, smg D1, lmg D2, launcher D1, revolver D2) while
-## reach, pixel and contact all passed. Share of the support glove's points (wrist, every finger joint, every tip) the eye
-## sees past the gun's triangles, at the arms' drawn depth.
+## The arms draw at the gun's depth (FcViewArms.drawn_depth) with the depth test on, so a support hand seated on the far side of a fore-end is hidden
+## by the gun's own faces: the real match showed a sleeve ending under the receiver and no glove on the rifle, SMG, LMG, launcher and revolver (FC
+## judge rm11: rifle D3, smg D1, lmg D2, launcher D1, revolver D2) while reach, pixel and contact all passed.
 const SEEN_SHARE := 0.4
 
 ## Guns checked: the six the real-match judge rounds film.
@@ -63,3 +61,4 @@ static func _blocked(tris: PackedVector3Array, eye: Vector3, at: Vector3) -> boo
 		if Geometry3D.segment_intersects_triangle(eye, end, tris[i], tris[i + 1], tris[i + 2]) != null:
 			return true
 	return false
+

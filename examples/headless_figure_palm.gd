@@ -1,11 +1,8 @@
 extends RefCounted
 
-## The team bodies' hands hold the AK with the palm in line with the forearm, standing, running and sprinting. Their
-## re-rig mapped Mixamo's Hand onto Middle1 (the middle finger's root), so the support-hand wrap, which curls Middle1,
-## folded the whole palm down at the wrist: the left hand hung open under the handguard while running (FC judge,
-## fc_swat D1). The skeleton measured right (the wrap on, the hand bone 0.02 m from the fore-end); only the skinned
-## mesh showed it, so this skins the drawn LOD0's palm vertices on the CPU and measures the fold.
-## Skipped (no checks) when res://assets/team_bodies is not fetched.
+## The team bodies' hands hold the AK with the palm in line with the forearm, standing, running and sprinting. Their re-rig mapped Mixamo's Hand onto
+## Middle1 (the middle finger's root), so the support-hand wrap, which curls Middle1, folded the whole palm down at the wrist: the left hand hung open
+## under the handguard while running (FC judge, fc_swat D1).
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
@@ -142,3 +139,4 @@ static func _fold_deg(sk: Skeleton3D, mi: MeshInstance3D, side: String) -> float
 	var rest_palm: Vector3 = far[2] / far[1] - near[2] / near[1]
 	var rigid := sk.get_bone_global_pose(arm).basis * (sk.get_bone_global_rest(arm).basis.inverse() * rest_palm)
 	return rad_to_deg(palm.angle_to(rigid))
+

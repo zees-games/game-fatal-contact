@@ -461,7 +461,7 @@ func _play_window(window: Array) -> void:
 		print("    interpolator %s; relay %s" % [net.interpolator.describe(), _relay.describe()])
 
 	# Where the runners went is judged under the same rule: stalled frames turn the circle
-	# unevenly and a starved runner drifts into the stair (measured, 2026-10-12).
+	# unevenly and a starved runner drifts into the stair (measured).
 	_starved_reason = str(w.get("starved_reason", ""))
 	_check_open_floor(w)
 	var lossy := float(window[2]) > 0.0

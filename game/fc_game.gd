@@ -225,10 +225,8 @@ func add_player(
 	player.team = team_of(id)
 
 	if progress != null:
-		# Not awaited. An achievement store may be remote and a join may not wait on
-		# it; readings that arrive during the load are still counted, because
-		# `GSAchievementStatsLink` holds its baseline until the tracker has the
-		# player. See `FcProgress.begin`.
+		# Not awaited. An achievement store may be remote and a join may not wait on it; readings that arrive during the load are still counted,
+		# because `GSAchievementStatsLink` holds its baseline until the tracker has the player. See `FcProgress.begin`.
 		progress.begin(id, display_name)
 
 	# [b]Warmup is not a reason to stand at the origin with empty hands.[/b] gs-match spawns nobody until the countdown, so
@@ -455,3 +453,4 @@ func describe_lines() -> PackedStringArray:
 		out.append_array(props.describe_lines())
 
 	return out
+

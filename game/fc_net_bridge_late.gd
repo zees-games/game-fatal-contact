@@ -23,10 +23,8 @@ var _seen_ticks: Dictionary = {}
 const LATE_FIRE_MAX_TICKS := 16
 
 
-## How many ticks after its own a late shot is still fired: the shot rewind's window (`fc_max_unlag_ms`, at most
-## [constant FcGame.COLLISION_LAG_MAX_SEC], 32 ticks at 66 Hz), never under [constant LATE_FIRE_MAX_TICKS]. A server running far below
-## its tick rate (64 bots: 4-10 frames a second, 7-16 ticks a frame) hands commands a whole frame late, and a fixed 16 dropped
-## those taps although the rewind could still stand the target where the shooter drew it.
+## How many ticks after its own a late shot is still fired: the shot rewind's window (`fc_max_unlag_ms`, at most [constant
+## FcGame.COLLISION_LAG_MAX_SEC], 32 ticks at 66 Hz), never under [constant LATE_FIRE_MAX_TICKS].
 func late_fire_max_ticks() -> int:
 	if game == null or game.max_unlag_ms <= 0.0:
 		return LATE_FIRE_MAX_TICKS
@@ -44,11 +42,9 @@ func _count_late_fire(honoured: bool) -> void:
 		game.count_shot_rewind(&"late_fired" if honoured else &"late_dropped")
 
 
-## Finds the shots in [param batch] whose command is new here but for a tick the server has simulated.
-## Three lost packets and a late fourth left the only copy of a tap behind its tick, and
-## [method GSNetInput.Buffer.push_batch] skips such a copy without a count: the shooter saw the
-## shot and the server never fired it. It is queued to fire on the next command with the view
-## the shooter drew ([method take_late_fire]); one too old is counted as late and dropped.
+## Finds the shots in [param batch] whose command is new here but for a tick the server has simulated. Three lost packets and a late fourth left the
+## only copy of a tap behind its tick, and [method GSNetInput.Buffer.push_batch] skips such a copy without a count: the shooter saw the shot and the
+## server never fired it.
 func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> void:
 	var seen: Dictionary = _seen_ticks.get_or_add(peer_id, {})
 	var consumed := buffer.last_consumed_tick()
@@ -92,10 +88,9 @@ func _note_late_fires(peer_id: int, buffer: GSNetInput.Buffer, batch: Array) -> 
 				seen.erase(tick)
 
 
-## Keeps a release edge whose command reached the server after its tick, for [method take_late_release]: gs-net repeated the
-## held trigger over the ticks it starved, so a weapon that fires on release (the charge rifle) fired on the first on-time
-## command after it, ticks later, and its HIT named that tick, not the one the shooter's client fired on (#13788 tap 19:
-## client 8367, server 8370).
+## Keeps a release edge whose command reached the server after its tick, for [method take_late_release]: gs-net repeated the held trigger over the
+## ticks it starved, so a weapon that fires on release (the charge rifle) fired on the first on-time command after it, ticks later, and its HIT named
+## that tick, not the one the shooter's client fired on (#13788 tap 19: client 8367, server 8370).
 func _note_late_release(peer_id: int, command: FcNetCommand) -> void:
 	var queue: Array = late_releases.get_or_add(peer_id, [])
 	var view := float(command.tick) - command.view_lag_ticks() if command.view_lag_q >= 0 else -1.0
@@ -104,10 +99,9 @@ func _note_late_release(peer_id: int, command: FcNetCommand) -> void:
 		queue.pop_front()
 
 
-## The late release of [param peer_id] that [param command] (applied on [param tick], trigger up, after a held one) ends, in
-## [method take_late_fire]'s shape: [fire, lag, back, span, yaw, pitch, targets, the release's own tick, its weapon]; empty for
-## none. The shot this command fires on release is then the one the shooter's client fired on that tick, aimed and rewound
-## as drawn there.
+## The late release of [param peer_id] that [param command] (applied on [param tick], trigger up, after a held one) ends, in [method take_late_fire]'s
+## shape: [fire, lag, back, span, yaw, pitch, targets, the release's own tick, its weapon]; empty for none. The shot this command fires on release is
+## then the one the shooter's client fired on that tick, aimed and rewound as drawn there.
 func take_late_release(peer_id: int, tick: int, command: FcNetCommand) -> Array:
 	var queue: Array = late_releases.get(peer_id, [])
 	if queue.is_empty() or command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
@@ -133,10 +127,9 @@ func take_late_release(peer_id: int, tick: int, command: FcNetCommand) -> Array:
 		float(found[4]), float(found[5]), found[6], int(found[0]), int(found[7])]
 
 
-## Queues the taps among the commands [method GSNetInput.Buffer.push_batch] just dropped unconsumed past its capacity
-## (those older than the buffer's oldest now, from [param before] the push and [param batch]), as late shots for their own
-## tick: the server reaches that tick on a starved, neutralised command and [method take_late_fire] fires the tap there,
-## aimed as the shooter drew it. Only a trigger edge is a tap, as in [method _note_late_fires].
+## Queues the taps among the commands [method GSNetInput.Buffer.push_batch] just dropped unconsumed past its capacity (those older than the buffer's
+## oldest now, from [param before] the push and [param batch]), as late shots for their own tick: the server reaches that tick on a starved,
+## neutralised command and [method take_late_fire] fires the tap there, aimed as the shooter drew it.
 func _note_overflow_fires(peer_id: int, buffer: GSNetInput.Buffer, before: Array, batch: Array) -> void:
 	var consumed := buffer.last_consumed_tick()
 	var oldest := buffer.oldest()
@@ -222,3 +215,4 @@ func _held_since(peer_id: int, from_tick: int, to_tick: int) -> bool:
 		if not bool(seen.get(t, false)):
 			return false
 	return true
+

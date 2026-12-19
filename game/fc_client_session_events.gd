@@ -196,7 +196,7 @@ func _begin_match_end() -> void:
 	if killcam == null:
 		_reveal_winner()
 		return
-	# The winner's kill, not whichever bot killed last (owner 2026-12-11: a match a human won showed a bot's view).
+	# The winner's kill, not whichever bot killed last (owner: a match a human won showed a bot's view).
 	# Through `set`: a shell's gs-replay below level 14 has no `winner` and keeps the newest kill.
 	killcam.set(&"winner", _final_killcam_winner())
 	if killcam.match_ended():

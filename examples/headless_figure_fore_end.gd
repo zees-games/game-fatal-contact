@@ -1,14 +1,8 @@
 extends RefCounted
 
 ## The team bodies' support hand on the held gun's live `fore_end` marker: the AK carried, run with and fired. The FC judge
-## (fc-avatar-footage-parts-1) saw the left hand off the handguard on both fc_swat and fc_military: the hand went to
-## fc-weapons' foregrip point, read off last frame's holder and pulled short by its reach clamp, not to the fore-end the
-## gun is drawn with. Measured as the capture draws it: the figure stepped in the batch, then the gun's own frame, then
-## the middle of the palm (from the wrist, Middle1.L, toward the knuckle) against the marker's world position, the
-## support fingertips not past it along the barrel, and the boots on the drawn shins.
-## The same run also reads the hips: the gun run at 5.7 m/s dipped the pelvis to 0.40 of the body's height against the carry's 0.57
-## (capture35, fc_swat: a lunge onto every stride), so its least hip height over the carry's must stay above [constant MIN_RUN_HIPS].
-## Skipped (no checks) when res://assets/team_bodies is not fetched.
+## (fc-avatar-footage-parts-1) saw the left hand off the handguard on both fc_swat and fc_military: the hand went to fc-weapons' foregrip point, read
+## off last frame's holder and pulled short by its reach clamp, not to the fore-end the gun is drawn with.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FcAvatars := preload("../game/fc_avatars.gd")
@@ -178,3 +172,4 @@ static func _tips_ahead(sk: Skeleton3D, held: AwWorldModel) -> float:
 			walk = sk.get_bone_children(walk)[0]
 		most = maxf(most, ((sk.global_transform * sk.get_bone_global_pose(walk)).origin - mark).dot(forward))
 	return most
+

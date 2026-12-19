@@ -1,14 +1,7 @@
 extends GSGameRealMatch
 
-## The real-match capture (docs/real-match-review.md) on gs-game's GSGameRealMatch: the shipped client (res://game/fc.tscn, offline, its own HUD,
-## the shipped video settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon.
-## Each weapon also prints one REALMATCH line: the HUD's weapon name against the drawn model's name (a mismatch fails the run).
-##   godot --path . --script tools/real_match.gd -- --maps m1,m2 --modes ffa,tdm --tiers default,low --weapons rifle,revolver --bots 4 [--local-packs DIR] [--poi x,y,z]
-## --actions fire,reload,draw,ads,sprint,jump,melee,crouch films each weapon once per action, as clip `<weapon>@<action>`: the action's
-## key pressed on every few frames and the first-person frame saved on the tick after the press (ACTION_EVERY), so the frame shows the
-## shot, the reload start, the draw, the aim-in, the dash, the jump or the swing as a player sees it in the match. --weapons all is the
-## whole catalogue. --fit holo,laser fits those attachments (each on its own mount) to the filmed weapon before it is held; a
-## refused fit fails the run. --list prints the scene matrix plan (item = weapon, clip = action; gs-game docs/visual-qa.md) and quits unloaded.
+## The real-match capture (docs/real-match-review.md) on gs-game's GSGameRealMatch: the shipped client (res://game/fc.tscn, offline, its own HUD, the
+## shipped video settings or the low tier) playing a real map in free-for-all or team deathmatch with bots, one clip per weapon.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
@@ -146,10 +139,8 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
 
 
-## The frames after a reload ends hold fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD
-## never showed the loaded count and read as a reload that changed nothing (rm13 launcher D1). One held frame was not enough either:
-## rm17/rm18 filmed 1 | 11 in two 4 fps cells and the judge read the next shot's 0 | 11 as "never loads" (headless_rockets proves the
-## game loads it), so the loaded gun is held for [constant RELOAD_HOLD_FRAMES] frames.
+## The frames after a reload ends hold fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD never showed
+## the loaded count and read as a reload that changed nothing (rm13 launcher D1).
 func _hold_after_reload(me: Node) -> void:
 	var arsenal: Variant = me.get(&"arsenal") if me != null else null
 	if arsenal == null:
@@ -226,7 +217,7 @@ func _is_melee(me: Node, clip: String) -> bool:
 	if (BOLT_CLIPS.has(clip) or _one_per_press(me, clip)) and _action_of(_asked) == "" and _frame_i % 9 == 0:
 		melee_wait = LAUNCHER_WAIT
 		return true
-	# A melee weapon's swing is filmed at its widest, not at gs-game's 0.12 s (FC knife judge 2026-12-18 D1).
+	# A melee weapon's swing is filmed at its widest, not at gs-game's 0.12 s.
 	melee_wait = ClipRules.swing_peak_wait()
 	return super(me, clip)
 
@@ -260,7 +251,7 @@ func _until_shot(me: Node) -> void:
 
 
 ## A gun that fires once per press (semi): its shot is on the press frame, filmed as a bolt gun's. Saved on the press tick, the revolver's
-## and the pistol's frames never showed a flash or a kick, and the next frame was 0.3 s on (FC judge 2026-12-11, revolver D3, pistol D3).
+## and the pistol's frames never showed a flash or a kick, and the next frame was 0.3 s on.
 static func _one_per_press(me: Node, clip: String) -> bool:
 	var arsenal: Variant = me.get(&"arsenal") if me != null else null
 	if arsenal == null or (arsenal as Object).get(&"catalogue") == null:
@@ -293,7 +284,7 @@ func _arm(weapon: String) -> Node:
 		await _seconds(0.5)
 		return me
 	# Filmed after swaps through every slot of a full kit: the arms grew on each draw in a real match until a
-	# derringer's glove filled the screen (owner frame, 2026-12-02), which a clip drawn once never showed.
+	# derringer's glove filled the screen (owner frame), which a clip drawn once never showed.
 	for id: StringName in SWAP_KIT:
 		var _kit: GSResult = me.arsenal.give(id)
 	var given: GSResult = me.arsenal.give(StringName(weapon))
@@ -311,7 +302,7 @@ func _arm(weapon: String) -> Node:
 
 ## The behind and opponent cameras stand in for another player's eye, which never has this player's view model, first
 ## person cases (layer 20) or own-shadow copy (layer 19): drawn there, the first-person cases hung a body-width above the
-## shoulder at twice life size (LMG judge 2026-12-16, D2).
+## shoulder at twice life size.
 func _outside_skips_the_eye(me: Node) -> void:
 	var mask := 0xFFFFF & ~(1 << (PlayerBody.OWN_SHADOW_LAYER - 1))
 	var weapons: Object = me.get(&"weapons")
@@ -371,7 +362,7 @@ func _save(dir: String, tag: String, i: int, view: Viewport) -> void:
 
 ## The first-person view model's state when frame [param i] was filmed: the bolt/pump cycle (seconds in, wait, length, how far
 ## back), the aim fraction, a running reload sequence and the last fire interval. A cycle invisible in the match but seen in
-## the lab is read from these (FC judge, shotgun D2, 2026-12-18).
+## the lab is read from these (FC judge, shotgun D2).
 static func view_state(me: Node, clip: String, i: int) -> Dictionary:
 	var out := {"clip": clip, "frame": i}
 	var weapons: Variant = me.get(&"weapons") if me != null else null
@@ -508,3 +499,5 @@ func _check_hud(item: String, weapon: String, me: Node) -> void:
 		errors += 1
 	print("REALMATCH " + JSON.stringify({"item": item, "weapon": weapon, "held": str(held.id) if held != null else "", "drawn": str(drawn),
 		"drawn_name": want, "hud": hud_name, "ok": ok}))
+
+

@@ -1,10 +1,7 @@
 extends Node
-## Added as a child by the FcAddonCheck autoload (fc_addon_check.tscn) only when addons are missing.
-## Startup check for a checkout that has no addons. A plain git clone has no addons/ folder,
-## because every addon is its own repository (listed in .gitignore and linked in by gs-bootstrap).
-## Without them the game's scripts do not compile and the window stays empty, so this names
-## what is missing and where to get it. Depends on no addon, so it still runs in that clone.
-## Editor builds only: an exported game or a mounted pack gets its addons from the host.
+## Added as a child by the FcAddonCheck autoload (fc_addon_check.tscn) only when addons are missing. Startup check for a checkout that has no addons.
+## A plain git clone has no addons/ folder, because every addon is its own repository (listed in .gitignore and linked in by gs-bootstrap). Without
+## them the game's scripts do not compile and the window stays empty, so this names what is missing and where to get it.
 
 const RELEASES := "https://github.com/zees-games/game-fatal-contact/releases"
 const BOOTSTRAP := "https://github.com/gamespice-platform/bootstrap"
@@ -93,3 +90,4 @@ func _show(text: String) -> void:
 	var layer: CanvasLayer = CanvasLayer.new()
 	layer.add_child(panel)
 	add_child(layer)
+

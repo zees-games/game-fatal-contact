@@ -5,10 +5,9 @@ const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcBindings := preload("../game/fc_bindings.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 
-## The owner's recording (3:24, strip_204.20): the hosted solo game (a loopback server process, 32 bots, 66 tick), a scoped rifle, a bot 40-80 m out walking,
-## a spark on its body and no hit marker. This plays that game as the owner did: the local player scopes in on the body its own screen draws, holds the
-## crosshair on the middle of the torso, and taps. Every tap whose predicted shot hits that bot must come back from the server as a HIT; and a tap
-## aimed at the drawn torso should be predicted to hit it. Each tap prints its range, the bot's drawn speed, where the ray passed the torso and both verdicts.
+## The owner's recording (3:24, strip_204.20): the hosted solo game (a loopback server process, 32 bots, 66 tick), a scoped rifle, a bot 40-80 m out
+## walking, a spark on its body and no hit marker. This plays that game as the owner did: the local player scopes in on the body its own screen draws,
+## holds the crosshair on the middle of the torso, and taps.
 
 ## 31 bots and the player are 32 players, the top of the hosted room's 66-tick tier (`solo_tick_tiers`); one more drops it to 33.
 const BOTS := 31
@@ -20,7 +19,7 @@ const NEAR_M := 38.0
 const FAR_M := 85.0
 const TAPS := 48
 ## Game time the taps get, counted in the game's ticks, not the wall clock: a loaded test box runs the hosted sim at
-## 15-70% of real time, and a wall-clock cap there handed the run a third of the play (4-7 taps of 48 on PH, 2026-11-28).
+## 15-70% of real time, and a wall-clock cap there handed the run a third of the play (4-7 taps of 48 on PH).
 const RUN_CAP_SEC := 240.0
 ## The wall clock's own bound on the taps, so a stalled game still ends the run (inside game.sh's MIN_TIMEOUTS 1200 for these suites).
 const RUN_WALL_CAP_SEC := 720.0
@@ -31,11 +30,11 @@ const CONFIRM_SEC := 0.6
 const AIMED_M := 0.12
 ## Spread (degrees) the local player waits under before the tap, as a player waits for the reticle to settle: the server
 ## scatters the pellet by it and the client judges the base ray, so a tap at 0.778 deg (bloom, flinch) passed 0.13 m over
-## a torso the client drew hit (hosted_gd tap 6, PH 2026-12-06).
+## a torso the client drew hit (hosted_gd tap 6, PH).
 const STEADY_DEG := 0.05
 ## Game time the local player waits at one spot with no clear bot in the band before it asks the server for `!kill` and a
 ## new spawn: it never walks, and a spawn with no long line held a hosted_gd run there for 14034 of 15920 ticks (14 taps
-## of 48, PH 2026-12-06).
+## of 48, PH).
 const STUCK_SEC := 12.0
 ## Game time with no late input report before a tap, and the most the input clock may be off its steered lead (ticks): a
 ## command that reaches the server after its tick is discarded, and the tap the client drew vanishes (a server running at
@@ -262,12 +261,7 @@ func _taps(g: Object) -> void:
 		"%d of %d" % [tally["aimed_confirmed"], tally["aimed"]])
 
 
-## Judges again the taps the server had not confirmed inside CONFIRM_SEC, once the run is over and every HIT sent has had
-## time to come back. [b]A HIT naming the tap's own tick is that tap's confirmation whenever it arrives[/b]: the server tags
-## each HIT with the command tick the shooter fired on ([method FcPlayerNet.shot_tick_of]), so a late one cannot be another
-## tap's, and its lateness is the server's delivery (a 375 ms host hitch put taps 32-33 past the window, #13792), not its hit
-## registration. A tap at a bot the server had already killed, inside [constant CORPSE_SEC] of the kill, is left out: the
-## client still drew the corpse alive, and the server rightly refuses to hit a dead bot (tap 34 there).
+## Judges again the taps the server had not confirmed inside CONFIRM_SEC, once the run is over and every HIT sent has had time to come back.
 func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 	if _open_taps.is_empty():
 		return
@@ -276,8 +270,8 @@ func _judge_open_taps(g: Object, tally: Dictionary) -> void:
 	await _until(func() -> bool: return _client_tick(g) >= drain_until, CONFIRM_SEC * 40.0)
 	var late := 0
 	var unseen := 0
-	# The server buffers its log while it runs (a shot line of tick 1012 was missing from the file at this point and
-	# present once the server had quit, fc-hitreg-late 2026-12-18 PH run): stop it so it flushes, then read. Every
+	# The server buffers its log while it runs (a shot line can be missing from the file at this point and
+	# present once the server has quit): stop it so it flushes, then read. Every
 	# judgement below works from the recorded ticks and the file, nothing needs the live server.
 	if FcSimHost.live != null:
 		FcSimHost.live.call("stop")
@@ -554,7 +548,7 @@ func _server_saw_shot(text: String, tick: int) -> bool:
 	for line in text.split("\n"):
 		if _is_my_shot_line(line):
 			# One tick either side: a press the server's cooldown buffer released a tick before the client's own did
-			# is the same tap (fc-hitreg-late 2026-12-18, tap 10: refused at 1728, traced at 1731, drawn at 1732).
+			# is the same tap.
 			var at := _line_tick(line)
 			if at >= 0 and absi(at - tick) <= 1:
 				return true
@@ -565,7 +559,7 @@ func _server_saw_shot(text: String, tick: int) -> bool:
 
 ## Whether [param line] is the server's "shot debug" line for a shot of the local player (id 1). The fields are logged
 ## in key order (`ahead` first), so "shot debug by=1" never matched: every tap counted as unseen unless the server had
-## also logged a refusal on it, which is what made the hosted run "lose" 6 to 21 taps a run (fc-hitreg-late 2026-12-18).
+## also logged a refusal on it, which is what made the hosted run "lose" 6 to 21 taps a run (fc-hitreg-late).
 static func _is_my_shot_line(line: String) -> bool:
 	return line.contains("shot debug") and line.contains(" by=1 ") and not line.contains("fire refused") \
 		and not line.contains("input overflow")
@@ -734,3 +728,5 @@ func _end() -> void:
 		await get_tree().process_frame
 	print("%s: %d checks, %d failed" % [_suite(), _checks, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+

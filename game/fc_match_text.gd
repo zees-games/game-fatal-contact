@@ -2,10 +2,9 @@ extends RefCounted
 ## Wording for the end-of-match reveal and summary.
 
 
-## Reveal rows for the top three of a ranked scoreboard.
-## The podium's top three. [param figure_of] (GSPlayerScore -> Node3D or null) stands each player's whole person
-## on their place (gs-ui 32's "figure", which the reveal frees); where it gives none, [param portrait_of]
-## (GSPlayerScore -> Texture2D or null) stands their head (gs-ui 30's "avatar"; an older gs-ui ignores the key).
+## Reveal rows for the top three of a ranked scoreboard. The podium's top three. [param figure_of] (GSPlayerScore -> Node3D or null) stands each
+## player's whole person on their place (gs-ui 32's "figure", which the reveal frees); where it gives none, [param portrait_of] (GSPlayerScore ->
+## Texture2D or null) stands their head (gs-ui 30's "avatar"; an older gs-ui ignores the key).
 static func reveal_entries(ranked: Array, portrait_of := Callable(), figure_of := Callable()) -> Array:
 	var entries: Array = []
 	for row: GSPlayerScore in ranked.slice(0, 3):
@@ -61,3 +60,4 @@ static func follow_scores(reveal: GSWinnerReveal, board: GSScoreboard) -> void:
 
 static func mvp_notice(best: GSPlayerScore) -> String:
 	return "MVP: %s  -  %d kills, %d deaths, %d assists" % [best.display_name, best.kills, best.deaths, best.assists]
+

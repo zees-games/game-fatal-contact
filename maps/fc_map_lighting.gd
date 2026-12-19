@@ -67,10 +67,9 @@ static func build(map: Object) -> Node3D:
 const BOUNCE_SHARE := 0.8
 
 
-## The sunlit floor's light thrown back up: a shadowless light straight from below, in the
-## ground's colour, that reaches only faces turned down. painted()'s sun and fill both come
-## from above and its ambient is a flat colour, so an overhang's underside got the ambient
-## alone and drew near black (FC judge, dm_box's corridor ceiling, real_match 2026-12-15).
+## The sunlit floor's light thrown back up: a shadowless light straight from below, in the ground's colour, that reaches only faces turned down.
+## painted()'s sun and fill both come from above and its ambient is a flat colour, so an overhang's underside got the ambient alone and drew near
+## black (FC judge, dm_box's corridor ceiling, real_match).
 static func bounce(sun: DirectionalLight3D, p: GSLightProfile) -> DirectionalLight3D:
 	var light := DirectionalLight3D.new()
 	light.name = "Bounce"
@@ -423,3 +422,4 @@ static func _fixed(root: Node3D) -> void:
 	environment.ambient_light_energy = 0.75
 	world.environment = environment
 	root.add_child(world)
+

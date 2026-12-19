@@ -2,11 +2,6 @@ extends RefCounted
 
 const FcPlayer := preload("fc_player.gd")
 ## Turns a spawn that looks at a wall to look along the longest open line.
-##
-## A converted map can hand every spawn one yaw (dm-hot-cn-v1: 49 of 50 points at -90) or none (the surf maps: all 0), so a point in
-## a corner starts its player staring at brick (nightly fc-ffa-gungame-spawn-audit-1; `headless_spawn_audit` counts it per map). A
-## point whose own yaw has a clear line is left exactly as authored; only one that ends inside [constant NEAR] metres is turned,
-## to the nearest of [constant STEPS] headings whose line runs farthest.
 
 ## A forward line at eye height that ends inside this many metres is a wall in the player's face.
 const NEAR := 1.5
@@ -49,3 +44,4 @@ static func cramped(trace: GSTrace, origin: Vector3, eye_height: float) -> bool:
 		return false
 	var eye := origin + Vector3(0.0, eye_height, 0.0)
 	return _room(trace, eye, open_yaw(trace, origin, 0.0, eye_height)) < NEAR
+

@@ -60,10 +60,9 @@ var boot := ""
 var _qos: Object = null
 
 
-## Calls gs-sim's `GSSimTimer.apply_process_qos(mode)` when the library has it. On Windows, mode 1 opts the process out of
-## power throttling (EcoQoS), holds a 1 ms timer and raises the priority class to at least normal; mode 2 raises it to at
-## least above normal. So a windowless server child is not slowed after the boot probe ran. Elsewhere it sets nothing
-## and says so. Mode 0, or a library without it, keeps today's path (the resolution request alone): `--sim_process_qos`.
+## Calls gs-sim's `GSSimTimer.apply_process_qos(mode)` when the library has it. On Windows, mode 1 opts the process out of power throttling (EcoQoS),
+## holds a 1 ms timer and raises the priority class to at least normal; mode 2 raises it to at least above normal. So a windowless server child is not
+## slowed after the boot probe ran. Elsewhere it sets nothing and says so.
 func apply_process_qos(mode: int) -> bool:
 	if mode <= 0 or not ClassDB.class_exists(&"GSSimTimer") or not ClassDB.class_has_method(&"GSSimTimer", &"apply_process_qos"):
 		return false
@@ -188,11 +187,9 @@ func reset_window() -> void:
 	_window_start_usec = Time.get_ticks_usec()
 
 
-## The likely cause of a window that fell behind: a tick dearer than its budget, a descheduled thread (CPU contention), overshooting sleeps
-## (a coarse timer), or none seen. [param over] of [param n] ticks, or [param frames_over] of [param frames] frames, cost more than the
-## budget; the times are usec against [param period]. [param gap_max] is the longest frame gap of the window and [param tick_max] its
-## dearest tick: one hitch longer than [param step_cap] periods loses ticks the engine never catches up (the owner's respawn snaps,
-## fc-owner-lag-1), and is too rare for the 5% shares above, so it is named on its own.
+## The likely cause of a window that fell behind: a tick dearer than its budget, a descheduled thread (CPU contention), overshooting sleeps (a coarse
+## timer), or none seen. [param over] of [param n] ticks, or [param frames_over] of [param frames] frames, cost more than the budget; the times are
+## usec against [param period].
 static func cause(over: int, n: int, frames_over: int, frames: int, stall_max: int, over_max: int, period: int,
 		gap_max: int = 0, tick_max: int = 0, step_cap: int = 16) -> String:
 	if n > 0 and over * 20 >= n:
@@ -214,3 +211,4 @@ static func _pick(sorted: PackedInt32Array, share: float) -> int:
 	if sorted.is_empty():
 		return 0
 	return sorted[mini(sorted.size() - 1, int((sorted.size() - 1) * share))]
+

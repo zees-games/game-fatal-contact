@@ -261,7 +261,7 @@ var grenades_rules := _fc_grenade_rules()
 var rocket_rules: RefCounted = FcRocketJump.make_rules()
 ## The jail glass rule (`sv_glass_block_*`), kept across maps; takes the cell of each map as it loads and is inert on one without.
 var glass_rules := GSMapGlassSight.new()
-## `sv_grenade_utility`: whether the utility grenades can be picked in a loadout; on, so B lists every weapon (owner 2026-12-11).
+## `sv_grenade_utility`: whether the utility grenades can be picked in a loadout; on, so B lists every weapon (owner).
 var utility_grenades := true
 
 ## What a critical kill drops: points and a health pack. Rebuilt with the combat layer on a

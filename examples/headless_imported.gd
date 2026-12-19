@@ -525,7 +525,7 @@ func _test_every_map() -> void:
 		# Its own collision layer, and the body asks only that one. The game from the
 		# earlier sections still has its map loaded in this same physics world, and a
 		# spawn of the map under test standing where that map has a wall was counted
-		# stuck: surf_akai_final, 24 of 32, and none when checked on its own (2026-10-09).
+		# stuck: surf_akai_final, 24 of 32, and none when checked on its own.
 		if solid is CollisionObject3D:
 			(solid as CollisionObject3D).collision_layer = ISOLATED_LAYER
 		# Glass the importer split onto its own layers is still a floor to this map's rays.

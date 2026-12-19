@@ -1,24 +1,14 @@
 extends "headless_hitreg_hosted.gd"
 
-## headless_hitreg_hosted against a server that keeps only 56 of its 66 ticks a second (`--sim_slow_fps 56`, pace
-## 0.85): the owner's 2026-12-12 match, whose server held 55.4-57.5 of 66 for eight minutes while the shots' rewinds
-## drifted onto targets the client had run past (target_ahead 143, target_held 191) and view ticks the server had not
-## stood (unrecorded 85). A client that follows the slow server's pace draws inside the samples it has; this checks the
-## server's own count of how each named target was stood, from the moment the client's clock follows that pace.
-##
-## unrecorded is not a named target's error and is not counted: it is the ring path (a target the client did not name),
-## and the server's view tick is `min(base, tick) - lag`, never past its own tick, so the ring always holds an entry at
-## or before it; unrecorded means the body was reset after that tick (a respawn or teleport). On 2026-12-12's runs every
-## unrecorded id was a bystander logged "dead since N" a window before, never the tap's target.
+## headless_hitreg_hosted against a server that keeps only 56 of its 66 ticks a second (`--sim_slow_fps 56`, pace 0.85): the match of a slow server,
+## whose server held 55.4-57.5 of 66 for eight minutes while the shots' rewinds drifted onto targets the client had run past (target_ahead 143,
+## target_held 191) and view ticks the server had not stood (unrecorded 85).
 
 const SLOW_FPS := 56
 ## The largest share of the named-target rewinds that may land past the client's newest sample of the target.
 const AHEAD_SHARE_MAX := 0.05
-## What a server at [constant SLOW_FPS] must hold in every BEHIND window of play for the share above to measure the
-## client's pace following: at least this share of SLOW_FPS's ticks a second, and no frame gap over [constant STALL_MAX_MSEC].
-## On a loaded PH (2026-12-12) the server ran 29-54 of 66 with frame gaps of 1.0-3.7 s; every one of the 41 named rewinds
-## past the samples had the target's newest sample equal to the room's newest (room_newer == pair end, 41 of 41): the
-## client had drawn past everything it had received while no snapshot came, a stall, not the pace this suite is about.
+## What a server at [constant SLOW_FPS] must hold in every BEHIND window of play for the share above to measure the client's pace following: at least
+## this share of SLOW_FPS's ticks a second, and no frame gap over [constant STALL_MAX_MSEC].
 const PACE_HELD_SHARE := 0.9
 const STALL_MAX_MSEC := 250.0
 ## The client's clock follows the slow server once its pace is below this (56/66 is 0.85; 1.0 is "not following").
@@ -27,7 +17,7 @@ const PACE_FOLLOWED := 0.95
 const PACE_WAIT_SEC := 30.0
 
 ## The server log's length when the client's clock followed the server's pace: play is measured from there. Before it
-## (6.7-9 s after the join on 2026-12-12) the client ran 0.8-1.1 s past its samples, and those two shots held every
+## (6.7-9 s after the join on) the client ran 0.8-1.1 s past its samples, and those two shots held every
 ## target_ahead and target_held of the run (11 of 11); the 25 steady windows after it held none.
 var _played_from := 0
 
@@ -124,3 +114,4 @@ static func played_stalls(text: String) -> Dictionary:
 func _end() -> void:
 	FcSimHost.ask_slow_fps = 0
 	await super()
+

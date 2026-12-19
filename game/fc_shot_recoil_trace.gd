@@ -1,11 +1,6 @@
 extends RefCounted
 
 ## Where a drawn body's bullets went off its view, rebuilt on this client so its tracer follows the bullet, not the view.
-## The server turns every hitscan bullet by [method GSWeaponRecoilRules.apply]'s offset (the residue of earlier kicks), and
-## a shooter holds a burst on target by pulling the view down by as much: a tracer drawn along the replicated view alone
-## went that far under the bullet, a sustained burst's into the floor at the target's feet (the judge's floor tracers).
-## The burst is rebuilt here with the server's rules and the weapon's tuning, the way fc_kill_pov_recoil.gd rebuilds a
-## killer's kick; the clock is this client's, so a shot's tick is near, not equal to, the server's. Drawing only.
 
 ## The most rounds one frame may rebuild (a hitch is not a 4000-round burst).
 const MAX_SHOTS := 8
@@ -49,3 +44,4 @@ func turned(aim: Vector3, id: StringName, catalogue: GSWeaponCatalogue, arsenal:
 		ctx.tick = now - (n - 1 - i) * interval
 		offset = rules.apply(out, b, _state, ctx, def.id, rate, weapon)
 	return GSWeaponRecoilRules.offset_direction(aim, offset)
+

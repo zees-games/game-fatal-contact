@@ -125,10 +125,9 @@ func is_empty() -> bool:
 		and gravity.is_empty() and hurt.is_empty() and conveyors.is_empty() and regen.is_empty()
 
 
-## Reads the resupply lockers (`func_regenerate`, recorded as `regenerate` volumes) from the
-## converted world's manifest at [param prefix] (no extension), which carries the gs-map
-## `volumes` the legacy manifest does not. TF's TeamNum 2 is red and 3 blue here (1 and 2);
-## 0 serves both. No world beside the map reads as no lockers.
+## Reads the resupply lockers (`func_regenerate`, recorded as `regenerate` volumes) from the converted world's manifest at [param prefix] (no
+## extension), which carries the gs-map `volumes` the legacy manifest does not. TF's TeamNum 2 is red and 3 blue here (1 and 2); 0 serves both. No
+## world beside the map reads as no lockers.
 func read_world(prefix: String) -> void:
 	if prefix.is_empty():
 		return
@@ -204,10 +203,9 @@ func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float
 				break
 
 
-## The indexes into [member hurt] of every volume the hull touches, so a caller can time
-## each one on its own: the engine these maps come from times a hurt trigger per trigger,
-## and a player stepping from one into the next takes the second's pulse at once. A team-filtered
-## volume is skipped for the other side; [param team] 0 (no side) is hurt by the untagged ones only.
+## The indexes into [member hurt] of every volume the hull touches, so a caller can time each one on its own: the engine these maps come from times a
+## hurt trigger per trigger, and a player stepping from one into the next takes the second's pulse at once. A team-filtered volume is skipped for the
+## other side; [param team] 0 (no side) is hurt by the untagged ones only.
 func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, team: int = 0) -> PackedInt32Array:
 	var touched := PackedInt32Array()
 	if hurt.is_empty():
@@ -226,10 +224,9 @@ func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, te
 	return touched
 
 
-## Removes every untagged damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room
-## fields (`filter_activator_tfteam`: they kill the ENEMY team only) from a manifest older than the importer's `hurt_team`, so with
-## every side spawning in them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took
-## most of its kills. A team-tagged volume carries its filter and stays.
+## Removes every untagged damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room fields
+## (`filter_activator_tfteam`: they kill the ENEMY team only) from a manifest older than the importer's `hurt_team`, so with every side spawning in
+## them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took most of its kills.
 func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 	var kept: Array[Dictionary] = []
 	for v: Dictionary in hurt:
@@ -364,3 +361,4 @@ func describe_lines() -> PackedStringArray:
 			% [water.size(), ladders.size(), pushes.size(), gravity.size(), hurt.size(),
 				conveyors.size(), blocks_skipped],
 	])
+

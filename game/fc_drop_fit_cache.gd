@@ -12,10 +12,9 @@ const FORMAT := 2
 static var _book: Dictionary = {}
 static var _loaded := false
 static var _dirty := false
-## StringName -> [fit, unhashed signature]: what this process already recalled or measured. A host's map change
-## rebuilds the drop layer; once a map's pack is mounted, FileAccess reports the unpacked model files as size -1, age 0,
-## so every signature changed and the change measured all 27 models inside one tick (a 10.8 s host frame on PH,
-## `tools/sim_host_rotation --cold_fetch 1`; 548 ms with this).
+## StringName -> [fit, unhashed signature]: what this process already recalled or measured. A host's map change rebuilds the drop layer; once a map's
+## pack is mounted, FileAccess reports the unpacked model files as size -1, age 0, so every signature changed and the change measured all 27 models
+## inside one tick (a 10.8 s host frame on PH, `tools/sim_host_rotation --cold_fetch 1`; 548 ms with this).
 static var _this_process: Dictionary = {}
 ## StringName -> the unhashed text of the last [method signature], to name what changed.
 static var _raw: Dictionary = {}
@@ -99,3 +98,4 @@ static func _load() -> void:
 			var s: Array = e["size"]
 			var c: Array = e["centre"]
 			_book[StringName(id)] = {"sig": str(e.get("sig", "")), "fit": [Vector3(s[0], s[1], s[2]), Vector3(c[0], c[1], c[2])]}
+

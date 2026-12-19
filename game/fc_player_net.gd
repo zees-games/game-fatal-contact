@@ -78,10 +78,9 @@ var last_view_span: int = 0
 ## bracket's two snapshot ticks stay where they were ([method FcNetBridge.remote_feet]).
 var last_view_tick: int = -1
 
-## The tick the client drew the view lag, bracket and targets above against: the command's own tick (or a late
-## shot's press tick), never the tick the server happened to apply it on. Shots rewind to exactly this
-## (`base - lag`, bracket `base - back`), so a command applied late or repeated is still traced against the frame
-## the shooter saw. -1: none (bots, or no command yet).
+## The tick the client drew the view lag, bracket and targets above against: the command's own tick (or a late shot's press tick), never the tick the
+## server happened to apply it on. Shots rewind to exactly this (`base - lag`, bracket `base - back`), so a command applied late or repeated is still
+## traced against the frame the shooter saw. -1: none (bots, or no command yet).
 var last_view_base: int = -1
 
 ## The newest firing command's targets drawn across a sample pair of their own, `{net_id: Vector2i(older, newer)}` in absolute ticks
@@ -700,3 +699,4 @@ func describe() -> Dictionary:
 		"flashlight": net_flashlight,
 		"state_tick": last_state_tick,
 	}
+

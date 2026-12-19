@@ -398,97 +398,6 @@ func _run_ticks() -> void:
 
 # --- What it proves --------------------------------------------------------
 
-## A client follows the server onto an imported combat surf map, and predicts on it.
-##
-## [b]Three things only an imported map exercises over the wire[/b]: the client builds the
-## map's solid itself (its own `change_map`, from its own copy of the files) and its player
-## moves against the physics space; its movement is the surf profile the map asks for,
-## derived on its own end rather than sent; and the map is far bigger than any built-in —
-## its spawns stand 190 m from the origin, past the 128 m `NET_WORLD_EXTENT` was until
-## this map, where every position the server sent was clamped to the edge of the quantiser.
-func _follow_onto_imported(
-	host: GSMapSyncHost, client_game: FcGame, client_entry: Dictionary, peer: int,
-	back_to: StringName
-) -> void:
-	var changed: GSResult = await host.change_to(IMPORTED_MAP)
-	_check(changed.ok and _server_game.map.id == IMPORTED_MAP and client_game.map.id == IMPORTED_MAP,
-		"the server changes to an imported combat surf map and the client follows",
-		str(changed.error) if not changed.ok else String(client_game.map.id))
-
-	var solid := client_game.map.collision_root
-	_check(solid != null and solid.is_inside_tree() and solid.get_child_count() > 0
-		and solid != _server_game.map.collision_root,
-		"the client built the map's solid itself",
-		"%d shapes" % (solid.get_child_count() if solid != null else -1))
-
-	var session_id := int(client_entry["session"])
-	var client_bridge: FcNetBridge = client_entry["bridge"]
-	var on_server: FcPlayer = _server_bridge.behaviour_for(session_id).player
-	var on_client: FcPlayer = client_bridge.behaviour_for(session_id).player
-	_check(is_equal_approx(on_client.controller.tunables.gravity, float(FcPlayer.SURF_TUNABLES["gravity"]))
-		and is_equal_approx(on_client.controller.tunables.air_accelerate, 150.0),
-		"and moves its player on the genre's air control there, as the server does",
-		"gravity %.2f, air %.0f" % [on_client.controller.tunables.gravity, on_client.controller.tunables.air_accelerate])
-
-	var at := on_server.controller.state.position
-	var nearest := INF
-
-	for spawn in _server_game.map.spawns:
-		nearest = minf(nearest, spawn.origin.distance_to(at))
-
-	_check(nearest < 0.5, "the server put the player at one of the map's spawns, %.0f m out" % Vector2(at.x, at.z).length(),
-		"%.1f m from the nearest" % nearest)
-
-	var _settle := _flight_window(peer, 48, 0)
-	var gap := on_client.controller.state.position.distance_to(on_server.controller.state.position)
-	_check(gap < 0.1, "and the client's predicted player followed it, past the old 128 m extent",
-		"%.2f m apart (client %s, server %s)" % [gap, on_client.controller.state.position, at])
-
-	var start_y := on_server.controller.state.position.y
-	var peak := [start_y]
-	var watch := func(_t: int, state: GSFpsState) -> void: peak[0] = maxf(peak[0], state.position.y)
-	on_server.controller.simulated.connect(watch)
-	var hop := _flight_window(peer, 64, GSFpsCommand.BUTTON_JUMP)
-	on_server.controller.simulated.disconnect(watch)
-	print("  measured: imported map, jump peak %.2f m, worst gap %.2f m (%s)" % [
-		float(peak[0]) - start_y, float(hop["worst_gap"]), hop["worst_at"]
-	])
-	_check(float(peak[0]) - start_y > 0.8 and float(hop["worst_gap"]) < 0.05,
-		"jumping on it, the client predicts the server to within five centimetres",
-		"peak %.2f m, worst %.2f m" % [float(peak[0]) - start_y, float(hop["worst_gap"])])
-
-	# A booster: the map's mechanics run inside prediction on the client exactly as on the
-	# server, from the map each end loaded, so a player thrown at 47 m/s is predicted
-	# thrown. A client that left them to the server would be corrected across the map.
-	var booster := {}
-	for p: Dictionary in _server_game.map.mechanics.pushes:
-		var push: Vector3 = p["push"]
-		if not p["once"] and (p["box"] as AABB).size.y < 0.5 and Vector2(push.x, push.z).length() \
-				> Vector2(booster.get("push", Vector3.ZERO).x, booster.get("push", Vector3.ZERO).z).length():
-			booster = p
-	var pad: AABB = booster["box"]
-	var on_pad := Vector3(pad.get_center().x, pad.end.y + 0.02, pad.get_center().z)
-	on_server.controller.teleport(on_pad, 0.0, 0.0)
-	var boosted := _flight_window(peer, 48, 0)
-	var carried := on_server.controller.state.position.distance_to(on_pad)
-	print("  measured: imported map, booster carried the player %.1f m, worst gap %.2f m, %.3f m against the server's same tick" % [
-		carried, float(boosted["worst_gap"]), float(boosted["worst_aligned"])
-	])
-	_check(carried > 20.0, "a booster on it carries the server's player on at its speed",
-		"%.1f m in 48 ticks" % carried)
-	# Both ends on the same tick (a real link's order); measured 0.02 m at 47 m/s. This
-	# used to allow 0.1 because the harness's tick of lead was 0.74 m by itself.
-	_check(float(boosted["worst_aligned"]) < 0.05,
-		"and the client predicts the push with it, tick for tick",
-		"worst %.3f m against the server's same tick, %.2f m at the same moment" % [
-			float(boosted["worst_aligned"]), float(boosted["worst_gap"])])
-
-	var back: GSResult = await host.change_to(back_to)
-	_check(back.ok and client_game.map.id == back_to and client_game.map.collision_root == null,
-		"and back to %s, with the imported solid gone from the client too" % back_to,
-		str(back.error) if not back.ok else "")
-
-
 ## Runs the harness for [param ticks] more ticks: inputs up, the server, snapshots down,
 ## the clients. What [method _run_ticks] does, from wherever the server has got to.
 func _pump(ticks: int) -> void:
@@ -709,6 +618,14 @@ func _lag_repeat_gap(peer: int, tick: int) -> float:
 	if held.last_view_tick >= 0 and held.last_view_tick < tick and sent.last_view_lag >= 0.0:
 		return absf(held.last_view_lag - sent.last_view_lag)
 	return -1.0
+
+
+## A map change or a new round starts a countdown that holds every player still: runs idle windows until the match is live.
+func _wait_until_live() -> void:
+	var waited := 0
+	while not _server_game.match_node.is_live() and waited < 40:
+		var _idle := _flight_window(0, 32, 0)
+		waited += 1
 
 
 ## Runs [param ticks] more ticks with [param peer] holding [param buttons] and nothing else

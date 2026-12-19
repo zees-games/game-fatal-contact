@@ -5,10 +5,6 @@ const FcPresentation := preload("../game/fc_presentation.gd")
 ## The use key in a real window: the real offline client with the mouse truly captured (no
 ## `mouse_capture_override`), a foreign weapon on the floor in front of the player, and E
 ## injected through Input for 1, 3 and 6 frames. Prints whether each tap took the weapon.
-##
-## [codeblock]
-## godot --path . res://tools/use_key_probe.tscn
-## [/codeblock]
 
 
 func _ready() -> void:
@@ -65,3 +61,4 @@ func _run() -> void:
 		await get_tree().create_timer(0.8).timeout
 		print("PROBE tap=", frames, "f taken=", not game.weapon_drops.has_drop(id), " pressed_now=", Input.is_action_pressed(&"arena_use"))
 	get_tree().quit(0)
+

@@ -4,12 +4,9 @@ extends "fc_player_ammo.gd"
 
 ## The log channel a render parity mismatch is reported on (the parity suites count mismatches themselves).
 const RENDER_PARITY_CHANNEL := "fc.render_parity"
-## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`, `cl_native_r_gate`: a frame's remote held-gun gates, name-tag
-## placements, figure motion and anim gates in one gs-sim `GSSimRemoteRender` call per stage (between
-## [method open_render_batch] and [method close_render_batch]). Same answers; off, or without the class, each body
-## draws them itself.
-## `cl_remote_pipeline_native`: the master switch over the five stages below. 0 runs every stage in script whatever the
-## per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
+## `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`, `cl_native_r_gate`: a frame's remote held-gun gates, name-tag placements, figure motion
+## and anim gates in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and [method close_render_batch]). Same answers;
+## off, or without the class, each body draws them itself.
 static var remote_pipeline_native: bool = true
 static var native_r_held: bool = true
 static var native_r_tag: bool = true
@@ -348,3 +345,4 @@ func _under_cursor(camera_now: Camera3D) -> bool:
 		return true
 	var query := PhysicsRayQueryParameters3D.create(eye, feet + Vector3(0.0, FcPlayerTunables.stand_height_m() * 0.6, 0.0), TagRules.occluder_mask)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+

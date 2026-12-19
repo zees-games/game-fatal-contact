@@ -1,14 +1,8 @@
 extends RefCounted
 ## headless_viewarms' "a held burst keeps the gun on its hip line" measure, split out for the file size gate.
 
-## The real match judge read the rifle "canted about 40 degrees up and out" while it fired from the hip (rm14, rm18 rifle D1;
-## a 01:02 capture showed it too) while the hip pose itself, drawn at rest, sits where the hip hold plans it. Measured here on the
-## real client, the real rig and the real recoil: the trigger held for BURST_S through the game's own fire key, the barrel's line
-## (camera-local, so the camera's own climb is not counted) may turn at most TURN_MAX_DEG off its rest line, and the gun may roll
-## at most ROLL_MAX_DEG about its barrel, on every drawn frame. A bore running into the screen reads a pitch about the grip two
-## to three times as steep, so the line the player sees is bounded too: the grip-to-muzzle line on screen may climb at most
-## CLIMB_MAX_DEG above its rest climb (rest about 30 degrees, so the held burst stays under the judge's 40 degree reading;
-## the rifle climbed 15 above rest on 16 shots before automatics' drawn kick was capped).
+## The real match judge read the rifle "canted about 40 degrees up and out" while it fired from the hip (rm14, rm18 rifle D1; a 01:02 capture showed
+## it too) while the hip pose itself, drawn at rest, sits where the hip hold plans it.
 const BURST_S := 1.5
 const TURN_MAX_DEG := 12.0
 const ROLL_MAX_DEG := 10.0
@@ -82,3 +76,4 @@ static func _slope(camera: Camera3D, vm: AwViewModel) -> float:
 	var muzzle := camera.unproject_position(vm.muzzle_transform().origin)
 	var d := muzzle - grip
 	return rad_to_deg(atan2(-d.y, absf(d.x)))
+

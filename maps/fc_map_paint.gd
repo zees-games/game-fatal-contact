@@ -25,10 +25,9 @@ const FcPaths := preload("../game/fc_paths.gd")
 
 enum Role { WALL, STRUCTURE, SLAB, TREAD, COVER }
 
-## The zone colours. Albedo, sRGB; the grid texture under them is about 0.82 grey, so they
-## land a step darker. Saturated pastels rather than pale ones: the first play test's
-## frames were near white everywhere (pale paint, a white floor, a full ambient), and a
-## player in them had nothing to stand out against.
+## The zone colours. Albedo, sRGB; the grid texture under them is about 0.82 grey, so they land a step darker. Saturated pastels rather than pale
+## ones: the first play test's frames were near white everywhere (pale paint, a white floor, a full ambient), and a player in them had nothing to
+## stand out against.
 const LAVENDER := Color(0.62, 0.48, 0.96)
 const MINT := Color(0.30, 0.84, 0.60)
 const PINK := Color(0.98, 0.50, 0.72)
@@ -316,3 +315,4 @@ class Painter:
 				image.set_pixel(i, j, Color.WHITE)
 				image.set_pixel(j, i, Color.WHITE)
 		return ImageTexture.create_from_image(image)
+

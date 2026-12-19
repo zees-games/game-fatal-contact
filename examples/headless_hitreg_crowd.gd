@@ -3,21 +3,9 @@ extends "bot_map_base.gd"
 const FcPlayer := preload("../game/fc_player.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 
-## Hit registration with a crowd: the same shots at roaming bots at 4 and at 32 bots must register alike, and no
-## server tick may spike. One player stands still and fires hitscan shots at the nearest bot he can see, aimed where
-## that bot WAS 3, 9 and 20 ticks ago (what a lagging shooter's screen showed), resolved through the server's rewind
-## as FcGame.tick resolves a fired weapon. A shot counts when the same shot aimed at the bot's present place also
-## hits (the line is clear and in range), so walls and distance cancel; of those, the rewound shot must land.
-## Also read per map and bot count: the cost of setup, each tick's wall time (p50, p99, worst, ticks over the tick's
-## own length and over the spike limit), and how the rewind stood the targets (`shot_rewind_counts`: a ring entry
-## missing is `unrecorded`, a shot judged against the present). One `HITREG_PROBE` line per map and count is the
-## latency probe: a map that spikes the server's tick for 300 ms shows its worst tick and the sim second it came in.
-##
-## Limits are configurable (environment, then defaults): FC_HITREG_SPIKE_MS (worst tick, default 100),
-## FC_HITREG_P99_TICKS (p99 tick in tick lengths, default 3.0: the harness thinks every bot inline on one thread, production thinks on the bot threads), FC_HITREG_MIN_FIDELITY (default 0.9),
-## FC_HITREG_MAX_DROP (fidelity lost from 4 to 32 bots, default 0.05), FC_HITREG_SECONDS (simulated seconds per run, default 20),
-## FC_HITREG_BOTS (the crowd, default 32). 0 on a limit turns it off. Map ids after `--`, or `--all` for every map.
-## Run: [code]./game.sh test headless_hitreg_crowd[/code]
+## Hit registration with a crowd: the same shots at roaming bots at 4 and at 32 bots must register alike, and no server tick may spike. One player
+## stands still and fires hitscan shots at the nearest bot he can see, aimed where that bot WAS 3, 9 and 20 ticks ago (what a lagging shooter's screen
+## showed), resolved through the server's rewind as FcGame.tick resolves a fired weapon.
 
 const HUMAN := 100
 const LAGS: Array[float] = [3.0, 9.0, 20.0]
@@ -323,3 +311,4 @@ func _judge(id: StringName, small: Dictionary, big: Dictionary, crowd: int) -> v
 	if p99_ticks > 0.0:
 		_ck(big["p99"] <= p99_ticks * big["period"], "%s: p99 tick within %.1f tick lengths with %d bots" % [id, p99_ticks, crowd], "%.2f ms against %.2f" % [big["p99"], p99_ticks * big["period"]])
 	_ck(int(big["rewinds"].get(&"unrecorded", 0)) <= int(0.05 * float(maxi(big["shots"], 1)) * 2.0 + 2.0), "%s: the rewind finds the ring entries" % id, str(big["rewinds"]))
+

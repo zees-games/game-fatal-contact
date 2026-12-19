@@ -34,7 +34,7 @@ static func open_figure_batch() -> void:
 
 ## `cl_figure_budget_us`: microseconds a frame spends stepping figures in [method close_figure_batch]; the figures left carry to
 ## the next frame, each stepping once more with its own delta (a figure queued twice steps twice, so the time is never lost).
-## 0 steps all of them at once. Default 1000: 63-bot A/B 2026-12-17, p95 about 20.9 ms at 0 vs 19.5 ms at 1000, p99 28.5 vs 25.7.
+## 0 steps all of them at once. Default 1000: at 63 bots it cut p95 from about 20.9 to 19.5 ms.
 static var figure_budget_usec := 1000
 ## `cl_figure_max_wait`: consecutive frames a carry may last before the whole queue is stepped anyway; 0 = no limit.
 static var figure_max_wait := 4
@@ -146,12 +146,8 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	_step_figure(Vector2(v.x, v.z).length(), delta)
 
 
-## The velocity the figure strides and leans by: the drawn velocity, its ground part cut to the ground the drawn body
-## really covered since the clip last stepped. The replicated velocity is what the mover asked for; a body pushing into a
-## wall or a step it cannot take (the stair block on dm_atrium) keeps a run speed while it stands still, and was drawn
-## running on the spot (moonwalk) and leaning into the wall (the SWAT's head and gun in the wall). The cut never raises the
-## speed (a teleport or respawn stays at the drawn speed) and eases over [constant STRIDE_EASE_HZ], so a frame the drawn
-## position holds (snapshot timing) does not drop a stride. Once per rendered frame: the fallback path asks again.
+## The velocity the figure strides and leans by: the drawn velocity, its ground part cut to the ground the drawn body really covered since the clip
+## last stepped.
 func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
 	var frame := Engine.get_process_frames()
 	if frame == _stride_frame:
@@ -167,7 +163,7 @@ func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
 	_stride_seeded = true
 	_stride_scale = lerpf(_stride_scale, target, 1.0 - exp(-STRIDE_EASE_HZ * delta)) if target < _stride_scale else target
 	# Cut under the stride floor, the body stands: at 0.1 m/s it kept the walk clip frozen mid-stride, legs wide against
-	# a pillar (FC real match 2026-12-17, read as running on the spot); standing, the feet step onto the stance.
+	# a pillar; standing, the feet step onto the stance.
 	var cut := _stride_scale if speed * _stride_scale >= STRIDE_MIN_SPEED or speed <= STRIDE_MIN_SPEED else 0.0
 	_stride_v = Vector3(v.x * cut, v.y, v.z * cut)
 	return _stride_v
@@ -243,11 +239,9 @@ static func _carry_class(id: StringName) -> StringName:
 static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
 
 
-## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held the grip
-## at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging
-## muzzle-up at the hip, and its aim (0.86 m) fired from the hip. FC holds it at a high ready, grip at the chest and the
-## muzzle 8 degrees down, and shoulders it to aim (SWAT judge, fc-swat-gait-arms-1). Set on the figure, not handed to one
-## `set_class`: fc-weapons' world model names the class of the gun in hand too, and that drew the shared stance again.
+## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
+## the grip at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging muzzle-up at
+## the hip, and its aim (0.86 m) fired from the hip.
 static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	if not _styles.is_empty():
 		return _styles
@@ -256,10 +250,8 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	var out := _styles
 	for kind in LONG_GUNS:
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
-		# Grip high and in, the stock up in the shoulder pocket, the fore-end within the support arm's reach, the muzzle turned across
-		# so an opponent in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
-		# Moved in toward the support shoulder, out from the vest and muzzle-down: with the grip at the right hip and the gun turned
-		# 26 degrees across, the torso hid the support hand from the 3/4 and behind-right views (FC carry judge 2026-12-07).
+		# Grip high and in, the stock up in the shoulder pocket, the fore-end within the support arm's reach, the muzzle turned across so an opponent
+		# in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
 		c.ready_grip = Vector3(0.09, 1.27, -0.21)
 		c.ready_turn = Vector3(-14.0, 37.0, 0.0)
 		# The shared sprint grip (0.88 m) under the sprint's lean drew the gun at the hip, muzzle down across it, and the
@@ -268,14 +260,8 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		c.sprint_grip = Vector3(0.09, 1.16, -0.22)
 		c.sprint_turn = Vector3(-12.0, 32.0, 0.0)
 		if c.id == &"sniper":
-			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the
-			# butt rides up toward the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m
-			# reach (FC carry judge D2, D3). Turned 35 degrees across from 0.10 out, the butt ran past the shoulder over the upper
-			# arm from the front and the scope sat under the chin: in and lower, turned less, it seats in the shoulder pocket.
-			# At 1.31 the arm could not get the hand that high: it stood 0.33 m over the shoulder, the gun turned 14-18 degrees
-			# down from it, the stock 0.56 m over the shoulder (the judge's dark block) and the fore-end 0.27 m past the support
-			# hand while running (Rail Rifle judge D1, D2, D4; headless_figure_fit's rail checks). At the shoulder, nearly level.
-			# Walking and crouch-running that still stood 0.15-0.17 m over the shoulder: 0.03 lower (Rail Rifle judge round 9).
+			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the butt rides up toward
+			# the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m reach (FC carry judge D2, D3).
 			c.ready_grip = Vector3(0.06, 0.73, -0.22)
 			c.ready_turn = Vector3(-1.0, 20.0, 0.0)
 			# The sprint stays the shared marksman one the Rail Rifle judge passed.
@@ -291,11 +277,9 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			c.swap_turn = Vector3(-4.0, 16.0, 0.0)
 		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
 		if c.id != &"sniper":
-			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head
-			# bone aimed level; fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support
-			# arm dragged across the face (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
-			# Straight out at 0.30 the fore-end stood 0.86 m from the support shoulder, 0.17 m past the arm's reach: the support
-			# hand hung short of the gun in every aimed and fired frame (carry probe). In toward the chest and turned across.
+			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head bone aimed level;
+			# fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support arm dragged across the face
+			# (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
 			c.aim_grip = Vector3(0.07, 1.12, -0.17)
 			c.aim_turn = Vector3(0.0, 22.0, 0.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
@@ -314,10 +298,9 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	return out
 
 
-## The rocket launcher, shouldered (gs-player-char 112 names it its own class; an older one reads it as the heavy hip carry and
-## never looks this up). The heavy carry held it at the hip and sprinted it at the thigh, turned 30 degrees down and across:
-## from behind one-handed with the bell to the floor, from in front a tube across the waist (FC judge, real_match launcher D1, D2).
-## The grip under the shoulder, the tube level along the look, the same stance moving, reloading and deploying.
+## The rocket launcher, shouldered (gs-player-char 112 names it its own class; an older one reads it as the heavy hip carry and never looks this up).
+## The heavy carry held it at the hip and sprinted it at the thigh, turned 30 degrees down and across: from behind one-handed with the bell to the
+## floor, from in front a tube across the waist (FC judge, real_match launcher D1, D2).
 static func _launcher_style() -> Resource:
 	var c: Resource = load(CARRY_SCRIPT).for_class(&"launcher")
 	c.ready_grip = Vector3(0.13, 1.34, -0.12)
@@ -328,7 +311,7 @@ static func _launcher_style() -> Resource:
 	c.sprint_turn = Vector3(6.0, 6.0, 0.0)
 	# Reloading keeps it on the shoulder, a little lower and tipped in, so the support hand reaches the muzzle: coming off the
 	# shoulder 13 cm and turning 16 degrees across read from in front as the tube snapping vertical between frames, its end
-	# through the thigh (FC judge, launcher D3, D4, lane B3 2026-12-18).
+	# through the thigh (FC judge, launcher D3, D4, lane B3).
 	c.reload_grip = Vector3(0.13, 1.28, -0.16)
 	c.reload_turn = Vector3(-4.0, 6.0, 2.0)
 	c.swap_grip = Vector3(0.13, 1.24, -0.14)
@@ -337,12 +320,9 @@ static func _launcher_style() -> Resource:
 	return c
 
 
-## The pistol and revolver carry, raised. The shared one held the grip at the belt (ready 0.76 m, turned 35 degrees down) and
-## at port arms on a sprint (0.60 m, 65 degrees down): a probe measured the muzzle 32 degrees down at 0.50 m standing, 39 on a run
-## and 74 degrees down at 0.14 m, by the knee, sprinting, and the aim fired from the hip (0.90 m). From behind it read as a gun
-## pointed at the floor between the knees, down and back past the thigh while running (FC judge, real_match revolver D2, D8).
-## A low ready at the chest, the muzzle a little down, and an aim out at shoulder height, all within the arm's reach. The sprint
-## grip is set higher than the ready: the sprint's lean carries the hands 0.35 m lower (1.14 here drew the muzzle at 0.70 m).
+## The pistol and revolver carry, raised. The shared one held the grip at the belt (ready 0.76 m, turned 35 degrees down) and at port arms on a sprint
+## (0.60 m, 65 degrees down): a probe measured the muzzle 32 degrees down at 0.50 m standing, 39 on a run and 74 degrees down at 0.14 m, by the knee,
+## sprinting, and the aim fired from the hip (0.90 m).
 static func _sidearm_style() -> Resource:
 	var c: Resource = load(CARRY_SCRIPT).for_class(&"pistol")
 	c.ready_grip = Vector3(0.06, 1.18, -0.34)
@@ -483,3 +463,5 @@ func _place_third_person(drawn: GSFpsState, delta: float) -> void:
 ## Whether the body is drawn sliding: the replicated slide timer (net_flags), for bots, humans and remote copies alike.
 func _drawn_sliding(drawn: GSFpsState) -> bool:
 	return (drawn.move_flags() & GSFpsState.Move.SLIDE) != 0 and drawn.mode == GSFpsState.Mode.GROUND
+
+

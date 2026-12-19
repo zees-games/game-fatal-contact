@@ -1,11 +1,8 @@
 extends RefCounted
 
-## The support hand of a stock body on each of the six guns the real-match judge rates (shotgun, launcher, revolver, lmg, smg,
-## rifle), seen from outside: stood, run with, fired, crouch-walked and reloaded. The judge (rm14, fc-weapons-visual-refill-b)
-## saw the left hand hanging at the chest or splayed in front of the magazine on the launcher, lmg, shotgun, rifle and smg, and
-## no reload on any of them. Measured as the capture draws it: the figure stepped in the batch, then the gun's own frame, then the
-## middle of the support palm against the point fc-weapons sends (`_support_world`: the fore-end, or the reload's path while
-## one shows). A reload must move that hand off the fore-end and back (the watcher sees it), and the gun must stay in the hands.
+## The support hand of a stock body on each of the six guns the real-match judge rates (shotgun, launcher, revolver, lmg, smg, rifle), seen from
+## outside: stood, run with, fired, crouch-walked and reloaded. The judge (rm14, fc-weapons-visual-refill-b) saw the left hand hanging at the chest or
+## splayed in front of the magazine on the launcher, lmg, shotgun, rifle and smg, and no reload on any of them.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
@@ -160,10 +157,8 @@ func _judge(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, id: StringName, cas
 	# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
 	# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
 	var curl := _bend(sk, "Middle2.L")
-	# The hand across the bore, not along it: the kit has no hand bone, so the fingers ran along the forearm, along the
-	# barrel, and curled up out of sight behind the gun; from outside only the flat back of the hand showed (FC judge,
-	# B5a round 2, shotgun "open palm under the fore-end"). The wrist-to-knuckle line, in the gun's frame, must lie
-	# mostly across the barrel (its X) where the arm reaches; past the reach the hand is not turned (launcher).
+	# The hand across the bore, not along it: the kit has no hand bone, so the fingers ran along the forearm, along the barrel, and curled up out of
+	# sight behind the gun; from outside only the flat back of the hand showed (FC judge, B5a round 2, shotgun "open palm under the fore-end").
 	var gun := held.get(&"_weapon") as Node3D
 	var across := 1.0
 	if gun != null:
@@ -207,3 +202,4 @@ static func _bend(sk: Skeleton3D, bone: String) -> float:
 	if b < 0:
 		return 0.0
 	return rad_to_deg((sk.get_bone_rest(b).basis.get_rotation_quaternion().inverse() * sk.get_bone_pose_rotation(b)).get_angle())
+

@@ -246,11 +246,8 @@ func _present_frame_rest() -> void:
 ## widget freed mid-replay is never a key).
 var _faded_covers: Dictionary[int, float] = {}
 
-## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b]
-## The kill view hides the game's own HUD through `hide_fn`, but a ballot is drawn by the client shell
-## over the game, so it sat on top of the killer's view (owner's match 2026-12-14, three times). Its
-## `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote
-## still counts keys. Back as it was the frame the replay ends.
+## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b] The kill view hides the game's own HUD
+## through `hide_fn`, but a ballot is drawn by the client shell over the game, so it sat on top of the killer's view (seen in a real match). Its `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote still counts keys.
 func _cover_shell_hud(replay: bool) -> void:
 	if not replay:
 		if not _faded_covers.is_empty():
@@ -498,3 +495,4 @@ func _is_predicted() -> bool:
 	return behaviour != null \
 		and behaviour.identity != null \
 		and behaviour.identity.predicted
+

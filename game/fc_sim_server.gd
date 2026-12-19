@@ -40,7 +40,7 @@ const STOP_POLL_SEC := 0.1
 ## slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
 var _load_us := 0
 ## `--sim_slow_fps N`, a bench knob: N frames a second with one tick a frame, a server that keeps N of its tick rate's
-## ticks each second (the owner's 2026-12-12 server held 55.4-57.5 of 66, pace 0.856). 0, the default, leaves the pacing alone.
+## ticks each second. 0, the default, leaves the pacing alone.
 var _slow_fps := 0
 var _game: FcGame = null
 var _module: FcModule = null
@@ -544,10 +544,9 @@ const BEHIND_SHARE := 0.95
 const BEHIND_WINDOWS := 2
 
 
-## The loud line for a window that held [param held] ticks a second of [param rate], or "" while it kept real time.
-## The solo client follows this server's pace, so a short window is a game (gravity included) slowed by that share.
-## [param cause] (from [method FcSimPacer.cause]) is appended when given, so a log says why: tick cost, timer or starvation.
-## [param frames] (from [method frame_line]) follows it: a player's quiet game prints no other line, so this one carries the frame evidence.
+## The loud line for a window that held [param held] ticks a second of [param rate], or "" while it kept real time. The solo client follows this
+## server's pace, so a short window is a game (gravity included) slowed by that share. [param cause] (from [method FcSimPacer.cause]) is appended when
+## given, so a log says why: tick cost, timer or starvation.
 static func behind_line(held: float, rate: int, sim_ms: float, cause: String = "", frames: String = "") -> String:
 	if rate <= 0 or held >= rate * BEHIND_SHARE:
 		return ""
@@ -557,20 +556,18 @@ static func behind_line(held: float, rate: int, sim_ms: float, cause: String = "
 		" | " + frames if frames != "" else ""]
 
 
-## Where a window's ticks went at the frame level: frames a second, the longest gap, frames whose catch-up hit the step cap
-## ([param capped] of them at [param cap]; the engine drops the rest of such a frame's time), the engine's frame cap and time
-## scale, the ticks short of real time ([param lost]) and who paces. Low tick cost with no capped frame and time scale 1 says
-## the ticks went missing outside the engine's catch-up (a pace follower, a stretched clock), not in a slow frame.
+## Where a window's ticks went at the frame level: frames a second, the longest gap, frames whose catch-up hit the step cap ([param capped] of them at
+## [param cap]; the engine drops the rest of such a frame's time), the engine's frame cap and time scale, the ticks short of real time ([param lost])
+## and who paces.
 static func frame_line(frames: int, secs: float, gap_max_usec: int, capped: int, cap: int, max_fps: int, time_scale: float,
 		lost: int, pace_path: String) -> String:
 	return "frames %.1f/s, gap max %.1f ms, at the step cap %d (cap %d), max_fps %d, time_scale %.3f, ticks short %d, %s" % [
 		frames / maxf(secs, 0.001), gap_max_usec / 1000.0, capped, cap, max_fps, time_scale, maxi(0, lost), pace_path]
 
 
-## Whether the server paces its own frames (the sleep then spin of [FcSimPacer]) for `--sim_pace` [param pace]: `1` always,
-## `0` never, `auto` on a coarse timer ([param coarse]) and on Windows, where the engine's frame delay rounds its Sleep to the
-## timer's resolution and a windowless background process may be given a coarse timer or EcoQoS after the boot probe ran
-## (the owner's 2026-12-12 run held 56 of 66 at 2-8 ms ticks with the engine pacing).
+## Whether the server paces its own frames (the sleep then spin of [FcSimPacer]) for `--sim_pace` [param pace]: `1` always, `0` never, `auto` on a
+## coarse timer ([param coarse]) and on Windows, where the engine's frame delay rounds its Sleep to the timer's resolution and a windowless background
+## process may be given a coarse timer or EcoQoS after the boot probe ran.
 static func paces_here(pace: String, os_name: String, coarse: bool) -> bool:
 	return pace == "1" or (pace == "auto" and (coarse or os_name == "Windows"))
 
@@ -618,10 +615,8 @@ static func _per_tick(now: Dictionary, last: Dictionary, key: StringName, ticks:
 	return (int(now.get(key, 0)) - int(last.get(key, 0))) / 1000.0 / ticks
 
 
-## `SOAK_SAMPLE`: what could grow with match time, once per report window, for gs-game's gs_game_soak_curve.py: memory, objects, nodes, orphans, players, the rewind history's own sizes and the shot_rewind_counts (cumulative: the curve's slope is the rate).
-## `SOAK_NODES total=N | Class a, Class b, ...`: the `top` most numerous node classes (a script's file name where it has one)
-## in the whole process tree, so a soak run on a client that hosts the sim names what grows, not only how much. Walks the tree:
-## on only with `--soak_nodes N`.
+## `SOAK_SAMPLE`: what could grow with match time, once per report window, for gs-game's gs_game_soak_curve.py: memory, objects, nodes, orphans,
+## players, the rewind history's own sizes and the shot_rewind_counts (cumulative: the curve's slope is the rate).
 static func node_classes_line(root: Node, top: int) -> String:
 	var counts := {}
 	var stack: Array[Node] = [root]
@@ -768,3 +763,5 @@ static func _print_ready(map_id: String, mode_id: String, bots: int) -> void:
 		"native" if FcBots.tier_schedule and bool(FcBots.tiers.get(&"native")) and ClassDB.class_exists(&"GSSimThinkTier") else "script",
 		"native" if bool((GSBotWorld as Script).get(&"native_drops")) and ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
 		"native" if bool((GSBotUnstick as Script).get(&"native_enabled")) and ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
+
+

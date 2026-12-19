@@ -130,10 +130,8 @@ func _run() -> void:
 	var ready := game.setup(FcMap.dm_atrium())
 	_check(ready.ok, "a team game sets up", str(ready.error))
 	game.start(0)
-	# The charged throws hold the key for a second each, so the match clock could run past the warmup into a round's
-	# countdown: no freeze there, or the arsenal would be disabled mid-throw. And a warmup longer than the whole run,
-	# because the round's start re-places everyone and re-arms them, and where that lands depends on how long each
-	# knife takes to settle: moving the thrower off the plinth put it inside the one-second hold, which then threw nothing.
+	# The charged throws hold the key for a second each, so the match clock could run past the warmup into a round's countdown: no freeze there, or
+	# the arsenal would be disabled mid-throw.
 	game.match_node.rules.freeze_during_countdown = false
 	game.match_node.rules.warmup_sec = 600.0
 	var ids: Array = []
@@ -403,3 +401,4 @@ func _test_wire() -> void:
 	_check((back["motion"] as Vector3).distance_to(Vector3(0.0, -0.6, 0.8)) < 0.05, "and its motion")
 	_check(FcEvents.Kind.MORE == FcEvents.Kind.TEAM + 1 and FcEvent.fits(), "MORE is appended after TEAM and the kinds still fit")
 	_finished += 1
+

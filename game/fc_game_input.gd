@@ -66,10 +66,9 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	return pair if pair.size() == 2 else [move, fire]
 
 
-## Whether combat is held: the round is waiting to go live with everyone held still (a countdown only exists when its
-## length is above zero), or it is over. After a win the scoreboard, the final killcam and the map vote run on the
-## clock, and bots that kept fighting killed the player under the vote panel (fc-video-1214-gameplay): the match-end
-## and intermission states always hold every living body still, unarmed and unhurtable. The client reads the state MATCH told it.
+## Whether combat is held: the round is waiting to go live with everyone held still (a countdown only exists when its length is above zero), or it is
+## over. After a win the scoreboard, the final killcam and the map vote run on the clock, and bots that kept fighting killed the player under the vote
+## panel (fc-video-1214-gameplay): the match-end and intermission states always hold every living body still, unarmed and unhurtable.
 func round_frozen() -> bool:
 	if match_node == null:
 		return false
@@ -104,3 +103,4 @@ func _sync_round_freeze() -> void:
 			_freeze_for_round(id, player)
 		elif _round_frozen_ids.has(id):
 			_release_from_round(id, player)
+

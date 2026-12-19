@@ -102,16 +102,13 @@ const FcGunGameRules := preload("fc_gun_game_rules.gd")
 ## dry still has something to swing.
 @export var pool_keeps_melee: bool = true
 
-## Gun game: the weapons in order. Non-empty, a player holds the one at their score and
-## is re-armed on every kill, and the score limit is the list's length — so finishing
-## the list is winning, and "advance on a kill" is the scoreboard rather than a second
-## counter that could disagree with it.
+## Gun game: the weapons in order. Non-empty, a player holds the one at their score and is re-armed on every kill, and the score limit is the list's
+## length — so finishing the list is winning, and "advance on a kill" is the scoreboard rather than a second counter that could disagree with it.
 @export var gun_game: PackedStringArray = PackedStringArray()
 
-## Gun game: a kill with a melee weapon (any weapon tagged `melee`) also sets the VICTIM
-## back one gun. On by default, because it is what makes the knife worth carrying through
-## a list that otherwise never uses it until the last step; off makes the knife just
-## another kill. A victim on the first gun has nowhere to go back to and stays there.
+## Gun game: a kill with a melee weapon (any weapon tagged `melee`) also sets the VICTIM back one gun. On by default, because it is what makes the
+## knife worth carrying through a list that otherwise never uses it until the last step; off makes the knife just another kill. A victim on the first
+## gun has nowhere to go back to and stays there.
 @export var gun_game_melee_demotes: bool = true
 
 @export_group("Objectives")
@@ -507,3 +504,4 @@ func describe() -> Dictionary:
 
 func _to_string() -> String:
 	return "FcMode(%s, %d team(s))" % [id, team_count]
+

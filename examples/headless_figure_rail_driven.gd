@@ -1,12 +1,7 @@
 extends RefCounted
 
-## The Rail Rifle carried by a body driven the way tools/real_match.sh drives its own player: real game ticks and a real
-## [method FcPlayer.present] each frame, the charge_rifle really in the arsenal, and the keys real_match holds for its
-## `crouch` and `sprint` clips. The verifier's real match (FC 8d0a1526, gs-player-char c61180a) filmed `charge_rifle@crouch`
-## with the rifle thrown over the head and swung (muzzle -23..+15 deg) while crouch-running, which every posed check
-## ([code]headless_figure_carry.gd[/code], the figure told a velocity) missed: none of them went through the controller.
-## Asserted on every settled frame: nothing of the gun stands more than MAX_TOP_OVER_SHOULDER_M over the gun shoulder, the
-## muzzle points at most MAX_RAIL_DOWN_DEG down and MAX_RAIL_UP_DEG up, and the support hand is on the fore-end.
+## The Rail Rifle carried by a body driven the way tools/real_match.sh drives its own player: real game ticks and a real [method FcPlayer.present]
+## each frame, the charge_rifle really in the arsenal, and the keys real_match holds for its `crouch` and `sprint` clips.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FigureCarry := preload("headless_figure_carry.gd")
@@ -19,13 +14,12 @@ const ACTION_EVERY := 5
 const FRAMES := 30
 ## The most the Rail Rifle's muzzle may point up at the ready (degrees): a carry is not a gun thrown over the head.
 const MAX_RAIL_UP_DEG := 25.0
-## A sprint is an upright run: the hips at least this share of their standing height (real_match 2026-12-15 drew the sprint
-## as a deep crouch-lunge, knee near the floor, Rail Rifle sprint judge D5).
+## A sprint is an upright run: the hips at least this share of their standing height (a deep crouch-lunge with the knee near
+## the floor is not a sprint).
 const MIN_SPRINT_HIPS := 0.85
-## Nothing of the carried gun more than this share of the standing hips below the drawn hips: a gun hung muzzle-down by
-## the knees, or a stock through the thigh, reaches below it (sprint judge D3, D4; crouch judge D2). Measured from the drawn
-## hips, not the floor: a slide or a deep crouch lowers the whole body, and the gun with it (2026-12-15: slide hips 0.40,
-## gun low 0.60, carried right).
+## Nothing of the carried gun more than this share of the standing hips below the drawn hips: a gun hung muzzle-down by the knees, or a stock through
+## the thigh, reaches below it (sprint judge D3, D4; crouch judge D2). Measured from the drawn hips, not the floor: a slide or a deep crouch lowers
+## the whole body, and the gun with it.
 const MAX_GUN_BELOW_HIPS := 0.10
 ## Frames after spawning before the carry is judged (the deploy).
 const SETTLE_TICKS := 48
@@ -143,7 +137,7 @@ func _measure(target: FcPlayer) -> Dictionary:
 
 
 ## The lower knee's height over the figure's origin against its standing height: a sprint stride's trailing knee stays
-## well off the floor, a lunge drops it to the floor (real_match 2026-12-15 frame 0: hips 0.85 and the knee on the floor).
+## well off the floor, a lunge drops it to the floor.
 static func lowest_knee(fig: Node3D) -> float:
 	var sk: Skeleton3D = fig.skeleton()
 	var inv: Transform3D = fig.global_transform.affine_inverse()
@@ -172,3 +166,5 @@ func _line(target: FcPlayer, m: Dictionary) -> String:
 	return "state %s clip %s overlay %s crouch %.2f speed %.1f slide %s ground %s wall %s sprint %.2f port %s top %.3f down %.0f gap %.3f aim %.2f raised %s swap %.2f wall_pull %.2f" % [
 		fig.state, fig.clip, fig.overlay, fig.crouch_amount, Vector2(st.velocity.x, st.velocity.z).length(), target._drawn_sliding(st),
 		st.is_grounded(), st.is_wall_running(), fig._sprint, fig._wall_hit, m.top, m.down, m.gap, carry.aim, carry.raised, carry.swap, carry.wall_pull]
+
+

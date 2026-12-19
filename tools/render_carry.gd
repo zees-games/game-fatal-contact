@@ -1,11 +1,7 @@
 extends SceneTree
 
-## Other players' guns as the carry draws them: the offline client with its bots, a few bots each followed from the side and from the front for a while (running, shooting, and a reload forced part way), every frame logged with what the
-## carry was doing. Written to screenshots/carry/<bot>_{side,front,quarter}_NN.png (tools/render_carry.sh joins them into strips). xvfb-run -a godot --path . --resolution 1280x720 --script tools/render_carry.gd [-- --bots 3 --frames 24 --carry 0]
-## `--list` prints the scene matrix plan instead (one tp_carry row per weapon) and quits; `--weapon all` is every catalogue weapon.
-## `--dist 1.4` brings the follow cameras closer (default 2.4), `--crouch 1` holds each bot crouched, `--crest ring` puts that crest on it. `--sprint 1` holds each followed figure at a full sprint blend.
-## `--lab 1` is the frozen no-fire lab: every bot stands still holding fire (scripted, empty commands), the others are hidden, the followed bot is turned to a fixed yaw, and the three cameras (side, front, 3/4) sit at a fixed distance (`--dist`, default 3.0 here) without easing, so there is no flash, brass, reload or point-blank camera in the frames.
-## `--weapon smg[,pistol]` hands each followed bot one of those weapons (one bot per id, re-selected each frame if its brain switches), for an outside view of each gun. `--carry 0` turns AwWorldModel.person_carry off: the held gun's own kick and reload dip, for the comparison.
+## Other players' guns as the carry draws them: the offline client with its bots, a few bots each followed from the side and from the front for a
+## while (running, shooting, and a reload forced part way), every frame logged with what the carry was doing.
 
 const _Weapons := preload("render_weapons.gd")
 const ClipRules := preload("fc_clip_rules.gd")
@@ -378,3 +374,4 @@ func _wear_crest(bot: Object) -> void:
 	crown.add_child(crest)
 	bot.set(&"_crest", crest)
 	bot.set(&"_crest_level", bool(crest.get_meta(&"level", false)))
+

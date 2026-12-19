@@ -1,10 +1,9 @@
 extends RefCounted
 ## headless_viewarms' "is the gun drawn big enough against the glove holding it" measure, split out for the file size gate.
 
-## The real match judge read the revolver's firing glove as 2.5 times the size of the frame it held, a mitten over a toy (FC lane
-## B rm12 revolver D1, 2026-12-18). Longest extent of the gun's drawn triangles along its bore over the firing glove's wrist to
-## middle finger tip as drawn (the arms' depth factor shortens the hand, so the number is larger than a real revolver's 1.5).
-## Calibrated on the real hip pose: the judged view scale 0.75 measures about 4.2, the fixed 0.9 measures 5.05.
+## The real match judge read the revolver's firing glove as 2.5 times the size of the frame it held, a mitten over a toy (FC lane B rm12 revolver D1).
+## Longest extent of the gun's drawn triangles along its bore over the firing glove's wrist to middle finger tip as drawn (the arms' depth factor
+## shortens the hand, so the number is larger than a real revolver's 1.5).
 const GUN_HANDS_MIN := 4.6
 
 ## Guns checked: the real-match six whose glove the judge read as too big.
@@ -45,3 +44,4 @@ static func measure(client: Node, tris_of: Callable) -> Dictionary:
 	if length <= 0.0:
 		return {}
 	return {"ratio": gun / length, "gun": gun, "hand": length}
+

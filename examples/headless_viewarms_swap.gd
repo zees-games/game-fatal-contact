@@ -1,9 +1,7 @@
 extends GSGameCheckSuite
-## Swapping weapons never grows the first-person arms: every slot of a real loadout (the knife, a pocket pistol, a
-## machine gun, a launcher, the thrown) is drawn by its key over and over, in order, at random, mid-draw, mid-reload,
-## reloaded walking into a wall and after a respawn, and after each settled swap the hands, forearms and arms measure what they did the first
-## time that weapon was drawn, life size, and in front of the eye.
-##   godot --headless --path . res://examples/headless_viewarms_swap.tscn
+## Swapping weapons never grows the first-person arms: every slot of a real loadout (the knife, a pocket pistol, a machine gun, a launcher, the
+## thrown) is drawn by its key over and over, in order, at random, mid-draw, mid-reload, reloaded walking into a wall and after a respawn, and after
+## each settled swap the hands, forearms and arms measure what they did the first time that weapon was drawn, life size.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 
@@ -31,7 +29,7 @@ const HAND_SPAN_MAX := 0.8
 const HAND_SPAN_WALL_MAX := 1.0
 ## Down the sights the grip hand comes to the eye on purpose (aimed_hand_min_depth 0.1) and the lens is the gun's zoom, so the
 ## span (a hand node's size over its distance, not its drawn area) reads 1.0 for a rifle whose drawn glove is a quarter of the
-## screen (anim_review ads, 2026-12-16). The bound is the same one view as at a wall.
+## screen (anim_review ads). The bound is the same one view as at a wall.
 const HAND_SPAN_AIMED_MAX := 1.2
 ## Seconds a swap is given to settle (the forearm eases at FORE_RATE, under a second end to end).
 const SETTLE_S := 1.6
@@ -202,7 +200,7 @@ func _section(what: String) -> void:
 
 
 ## Walks into a wall firing [param slot] dry and reloading, as real_match's driver does: the wall's push tipped a
-## derringer's breech to the eye and drew the loading glove 1.2 views wide (real_match, 2026-12-02).
+## derringer's breech to the eye and drew the loading glove 1.2 views wide (real_match).
 func _reload_at_wall(me: Node, loadout: Array, slot: int) -> void:
 	_arm_loadout(me, loadout)  # the round's kit can arrive after ours and replace it
 	await _swap(me, slot)
@@ -275,10 +273,9 @@ func _swap(me: Node, slot: int) -> void:
 	while me.arsenal.is_reloading() and Time.get_ticks_msec() < reload_by:
 		_sample()
 		await get_tree().process_frame
-	# The first draw of a two-hand gun brings the support elbow over from the last grip a few degrees a frame
-	# (pole speed 0.023 and a 2.5 degree turn still unwinding at 1.6 s): its upper arm then reads 0.211 against
-	# 0.215..0.224 at rest, which was the rifle's 2026-12 drift flake. Measure once both elbows have stopped and the arms
-	# hold the drawn gun's grip with the free arm folded to it.
+	# The first draw of a two-hand gun brings the support elbow over from the last grip a few degrees a frame (pole speed 0.023 and a 2.5 degree turn
+	# still unwinding at 1.6 s): its upper arm then reads 0.211 against 0.215..0.224 at rest, which was the rifle's 2026-12 drift flake. Measure once
+	# both elbows have stopped and the arms hold the drawn gun's grip with the free arm folded to it.
 	var rest_poles_by := Time.get_ticks_msec() + int(POLE_REST_BY_S * 1000.0)
 	while not _elbows_at_rest() and Time.get_ticks_msec() < rest_poles_by:
 		_sample()
@@ -510,3 +507,4 @@ func _until(condition: Callable, seconds: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return bool(condition.call())
+

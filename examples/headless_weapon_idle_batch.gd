@@ -5,10 +5,9 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerIdle := preload("../game/fc_player_idle.gd")
 
-## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the
-## match one call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0
-## and with `fc_weapon_join_lean` 0.
-## Without the library only the script lane runs, and the suite says so.
+## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the match one
+## call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0 and with
+## `fc_weapon_join_lean` 0. Without the library only the script lane runs, and the suite says so.
 
 const TICK_RATE := 33
 const BOTS := 16
@@ -122,3 +121,4 @@ func _play() -> Array:
 	game.queue_free()
 	await get_tree().process_frame
 	return [digests, kills[0], batched]
+

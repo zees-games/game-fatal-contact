@@ -124,7 +124,7 @@ func _test_solo() -> void:
 		"cp-orange-x3 is a suggested pack")
 	_check(solo_detail.get("map:crackhouse", "") == "Deathmatch map", "crackhouse reads 'Deathmatch map'")
 	_check(solo_detail.get("map:gg-garage", "") == "Gun game map", "gg-garage reads 'Gun game map'")
-	# Footage 2026-12-17: the change-map menu read "Deathmatch map, delivered as gamemann/cp-..." for the cp maps.
+	# Footage: the change-map menu read "Deathmatch map, delivered as gamemann/cp-..." for the cp maps.
 	_check(solo_detail.get("map:cp-orange-x3", "") == "Control point map", "cp-orange-x3 reads 'Control point map'")
 	var keyed: Array[String] = []
 	for def: GSMapDef in solo.maps:

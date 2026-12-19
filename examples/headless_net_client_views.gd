@@ -506,6 +506,8 @@ func _test_forced_noclip_is_predicted() -> void:
 	var on := GSFpsAdminModifiers.set_noclip(server_player.controller, true)
 	_check(on.ok, "the server holds player %d in noclip" % session, str(on.error))
 
+	_wait_until_live()
+
 	var start_y: float = server_player.controller.state.position.y
 	var shipped := _flight_window(2, 64, GSFpsCommand.BUTTON_JUMP)
 

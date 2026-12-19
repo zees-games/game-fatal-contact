@@ -336,10 +336,9 @@ func _commands() -> Dictionary:
 
 	for session_id in _behaviours:
 		var behaviour: FcPlayerNet = _behaviours[session_id]
-		# The lag as it was sent, on a repeated command too: the client's view runs that far behind
-		# its tick on every tick, so the lost command carried the same (headless_net measures it).
-		# The fourth is the tick that lag was measured from (the command's own tick, -1 for a bot): the shot
-		# rewinds from it, not from the tick the server applied the command on.
+		# The lag as it was sent, on a repeated command too: the client's view runs that far behind its tick on every tick, so the lost command
+		# carried the same (headless_net measures it). The fourth is the tick that lag was measured from (the command's own tick, -1 for a bot): the
+		# shot rewinds from it, not from the tick the server applied the command on.
 		out[int(session_id)] = [behaviour.last_move, behaviour.last_fire, behaviour.last_view_lag, behaviour.last_view_base]
 	if t_lap != 0: FcFrameProbe.lap(&"bc_table", t_lap)
 
@@ -765,3 +764,4 @@ func mark_ready(peer_id: int) -> void:
 		peer_ready_fn.call(peer_id)
 
 	GSLog.info(CHANNEL, "a peer is ready", {"peer": peer_id})
+

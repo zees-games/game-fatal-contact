@@ -33,7 +33,7 @@ static func view_roll(effects_rad: float, motion_deg: float) -> float:
 
 ## The most the view may look up or down in total, in degrees. The look pitch alone stops at the poles, but the recoil
 ## punch, the landing nod and the scope breath are added on top: past 90 the camera flips over the zenith and the view
-## runs upside down (owner footage 2026-12-05, a sand ceiling under a blue floor).
+## runs upside down.
 const PITCH_TOTAL_LIMIT_DEG := 89.0
 
 
@@ -767,3 +767,4 @@ func describe_lines() -> PackedStringArray:
 	out.append_array(health.describe_lines())
 	out.append_array(arsenal.describe_lines())
 	return out
+

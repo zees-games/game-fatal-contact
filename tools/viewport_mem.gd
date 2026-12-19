@@ -1,8 +1,7 @@
 extends SceneTree
-## What a SubViewport really costs on the GPU, beside the size x 8 x MSAA estimate tools/soak_sampler.gd prints as SubViewportMB.
-## Needs a real renderer (tools/viewport_mem.sh, on a GPU box). Each case builds one 3D viewport, renders a few frames, and prints the
-## growth of RENDER_TEXTURE_MEM_USED / RENDER_BUFFER_MEM_USED in MB, then the same after the viewport shrinks to 1x1 and after it is freed.
-## Run with `godot --path <any project> --script tools/viewport_mem.gd -- 1920 1080`.
+## What a SubViewport really costs on the GPU, beside the size x 8 x MSAA estimate tools/soak_sampler.gd prints as SubViewportMB. Needs a real
+## renderer (tools/viewport_mem.sh, on a GPU box). Each case builds one 3D viewport, renders a few frames, and prints the growth of
+## RENDER_TEXTURE_MEM_USED / RENDER_BUFFER_MEM_USED in MB, then the same after the viewport shrinks to 1x1 and after it is freed.
 
 const MB := 1048576.0
 
@@ -79,3 +78,4 @@ func _case(label: String, size: Vector2i, msaa: int, transparent: bool, env: boo
 	var t3 := _tex()
 	print("VPMEM %-42s tex +%.1f buf +%.1f (estimate %.1f) | at 1x1 tex %+.1f | freed tex %+.1f buf %+.1f" % [
 		label, t1 - t0, b1 - b0, estimate, t2 - t0, t3 - t0, _buf() - b0])
+

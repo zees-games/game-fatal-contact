@@ -193,10 +193,9 @@ func _state_row(players: Array[FcPlayer], row: PackedFloat64Array) -> void:
 		row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
 
 
-## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots
-## set up in gs-sim, parts ticks, bots planned, ticks gathered, ticks whose shot speeds came from the moved rows, players' speeds
-## kept]. Batched ([member _batched]) digests also hold each mind's teleport flag, last
-## position, handed view, brain-map entry, settings revision, persona and objective role.
+## One match: [per-tick digests, name, resident ticks, rows kept, rows written, verified, mismatches, weapon rows kept, bots set up in gs-sim, parts
+## ticks, bots planned, ticks gathered, ticks whose shot speeds came from the moved rows, players' speeds kept]. Batched ([member _batched]) digests
+## also hold each mind's teleport flag, last position, handed view, brain-map entry, settings revision, persona and objective role.
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_resident_%d" % (1 if FcBotContacts.resident else 0)
@@ -295,3 +294,4 @@ func _brain_digest(game: FcGame, id: int, mind: FcBots.Mind) -> String:
 	var role: StringName = world.objective.role_of(id) if world.objective != null else &"-"
 	return "%s:%s:%d:%s:%s" % [held != null, held == mind.brain, mind.settings.revision if mind.settings != null else -1,
 		mind.persona.id if mind.persona != null else &"-", role]
+

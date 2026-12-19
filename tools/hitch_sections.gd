@@ -1,9 +1,8 @@
 extends "offline_cost.gd"
 
-## offline_cost with a per-frame hitch breakdown: every frame over `--hitch MS` (default 150) prints which FcFrameProbe sections grew in it, the monitors and the node count change.
-## `godot --headless --path . res://tools/hitch_sections.tscn -- --map cp-orange-x3 --bots 31 --seconds 40`.
-## The run ends with a TAIL table: the sections that grow most in the frames at or over p95 against the frames under p50.
-## `--fine` adds the r_*/b_*/rb_* sub-span laps (FcFrameProbe.fine) so a bodies or present hitch names its part.
+## offline_cost with a per-frame hitch breakdown: every frame over `--hitch MS` (default 150) prints which FcFrameProbe sections grew in it, the
+## monitors and the node count change. `godot --headless --path . res://tools/hitch_sections.tscn -- --map cp-orange-x3 --bots 31 --seconds 40`. The
+## run ends with a TAIL table: the sections that grow most in the frames at or over p95 against the frames under p50.
 
 var _hitch_ms := 150.0
 var _prev_rows := {}
@@ -190,3 +189,4 @@ func _tail_table() -> void:
 	print("TAIL frames %d p50 %.2f p95 %.2f | slow n=%d mean %.2f ms, fast n=%d mean %.2f ms" % [count, p50, p95, n_slow, slow_ms / maxi(n_slow, 1), n_fast, fast_ms / maxi(n_fast, 1)])
 	for r: Array in rows.slice(0, 16):
 		print("TAIL   %-16s slow %.2f ms  fast %.2f ms  extra %+.2f ms" % [r[1], r[2], r[3], r[0]])
+

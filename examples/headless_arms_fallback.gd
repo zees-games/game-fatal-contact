@@ -77,7 +77,7 @@ func _run() -> void:
 	_check(fb2.state == Fallback.STOCK, "then rebuilt as the stock person")
 	_check(Fallback.drawable(Fallback.figure(broken)), "which draws")
 	if dressable:
-		# FC footage 2026-12-17: rebuilt bare, a respawn kept pink sleeveless hands for the rest of the match.
+		# FC footage: rebuilt bare, a respawn kept pink sleeveless hands for the rest of the match.
 		_check(broken.long_sleeves and broken.glove_colour.a > 0.0,
 				"the stock rebuild is dressed as the first build was (sleeves %s, glove alpha %.2f)" % [broken.long_sleeves, broken.glove_colour.a])
 	_check(fb2.tick(broken, null, null, 1.0), "and stays the arms' to draw")

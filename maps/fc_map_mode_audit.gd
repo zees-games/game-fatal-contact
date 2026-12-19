@@ -1,9 +1,7 @@
 extends RefCounted
 
-## Which of the modes a converted map lists it can really play, read off its manifest alone (no mesh, no
-## match): a listed objective mode whose objectives the converted map cannot reach is refused with a reason.
-## The catalogue stores the refusals in `def.meta.unplayable` (`FcMaps.supports_mode`), so the M menu, the
-## vote and the director never offer them; `headless_map_modes` prints the map x mode matrix and trigger audit.
+## Which of the modes a converted map lists it can really play, read off its manifest alone (no mesh, no match): a listed objective mode whose
+## objectives the converted map cannot reach is refused with a reason.
 
 ## An objective this far above the highest spawn (source units, about 19 m) is not walked to.
 const GATED_RISE_UNITS := 1000.0
@@ -15,14 +13,9 @@ const KILLING_DAMAGE := 100.0
 const MIN_CONTROL_POINTS := 2
 
 
-## Mode id -> why the map cannot play it, for every mode [param doc] lists that its objectives do not support.
-## Two causes, both from the converted data, never the map's id:
-## - the objective sits [constant GATED_RISE_UNITS] above every spawn on a map whose way up was a `trigger_teleport`
-##   switched on by map logic the converter does not run (`not_run.switched_off`): cp-balloon-race's balloons. Its team
-##   teleports (`team` red or blue, aimed at a balloon) are enabled by logic_relay, math_counter and logic_case capture
-##   logic that neither the converter nor Fatal Contact runs, so honouring them would be a guess: the map stays refused.
-##   A teleport aimed at a spawn is not a way up: it is `not_run.spawn_staging` (wn71's respawn pads), never travel;
-## - the objective sits inside a hurt volume that kills ([constant KILLING_DAMAGE]).
+## Mode id -> why the map cannot play it, for every mode [param doc] lists that its objectives do not support. Two causes, both from the converted
+## data, never the map's id: - the objective sits [constant GATED_RISE_UNITS] above every spawn on a map whose way up was a `trigger_teleport`
+## switched on by map logic the converter does not run (`not_run.switched_off`): cp-balloon-race's balloons.
 static func unplayable(doc: Dictionary) -> Dictionary:
 	var out := {}
 	var listed: Array = doc.get("modes", [])
@@ -175,3 +168,4 @@ static func _in_any(boxes: Array[AABB], at: Vector3) -> bool:
 static func _vec(v: Variant) -> Vector3:
 	var a: Array = v if v is Array else [0, 0, 0]
 	return Vector3(float(a[0]), float(a[1]), float(a[2])) if a.size() >= 3 else Vector3.ZERO
+

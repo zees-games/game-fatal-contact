@@ -653,7 +653,7 @@ func _test_interface() -> void:
 	FcWeaponIcons.shared.set_profile(&"")
 	_check(overridden and FcWeaponIcons.shared.texture(&"pistol") is AtlasTexture, "a profile's override replaces one weapon's picture and only for that profile")
 
-	# The Escape menu and the Tab board are gs-menu's (since 2026-10-10), built with no
+	# The Escape menu and the Tab board are gs-menu's (since), built with no
 	# presentation layer here: no settings document, so only rows that need none draw.
 	var menu := FcMenus.build(self, null)
 	_check(menu != null and menu.screen != null, "the menu builds without a settings document")

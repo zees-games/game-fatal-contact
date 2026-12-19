@@ -17,7 +17,7 @@ var _key := ""
 var _plain: Array[ShaderMaterial] = []
 ## Called with the rig and the stock look before the stock rebuild, to tune and dress it as the first build was
 ## ([code]fc_view_arms.gd[/code] sets it). Rebuilt bare, a respawn whose arms were slow to draw kept the stock kit's short
-## sleeves, pink skin to the elbow, for the rest of the match (FC footage 2026-12-17: "bare pink sleeveless hands on respawn").
+## sleeves, pink skin to the elbow, for the rest of the match (FC footage: "bare pink sleeveless hands on respawn").
 var prepare := Callable()
 
 

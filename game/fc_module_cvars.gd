@@ -423,7 +423,7 @@ func _add_rocket_cvars(flags: int) -> void:
 
 ## `sv_maxrate`: bytes a second each client may be sent, 0 for no cap (the default).
 ##
-## [b]0, because a cap here can only ever hurt[/b] (2026-10-15, `tools/net_probe.gd`): the
+## [b]0, because a cap here can only ever hurt[/b] (`tools/net_probe.gd`): the
 ## stream to one client is ~6 kB/s steady and ~16 kB/s at a join with up to 31 bots, and a
 ## snapshot is already bounded by `max_entities_per_snapshot` and the mtu. What a cap does
 ## when it bites is hold a snapshot back, which a player reads as a ping spike. It is here

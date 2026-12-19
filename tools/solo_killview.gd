@@ -1,9 +1,8 @@
 extends SceneTree
 
-## The standalone flow: the real Fatal Contact scene offline, a bot kills the local player, frames saved at
-## death + 1 s, +3 s (kill view) and at match end (final killcam). Run: tools/solo_killview.sh [outdir]
-## Exit 1 when the kill view never started. `tools/solo_killview.sh <dir> seq` also saves the kill view as a clip's
-## frames, kill_NNN.png at SEQ_FPS from the death on (for gs_game_visual_judge.sh, which judges clips, not stills).
+## The standalone flow: the real Fatal Contact scene offline, a bot kills the local player, frames saved at death + 1 s, +3 s (kill view) and at match
+## end (final killcam). Run: tools/solo_killview.sh [outdir] Exit 1 when the kill view never started. `tools/solo_killview.sh <dir> seq` also saves
+## the kill view as a clip's frames, kill_NNN.png at SEQ_FPS from the death on (for gs_game_visual_judge.sh, which judges clips, not stills).
 
 const FcContent := preload("res://game/fc_content.gd")
 const SEQ_FPS := 15.0
@@ -338,3 +337,4 @@ func _run_final(game: Object, me: Object, bots: Dictionary) -> void:
 	Input.action_release(&"arena_fire")
 	print("killcam started at %.1f, ended at %.1f (seconds after the kill)" % [started_at, ended_at])
 	quit(0 if started_at >= 0.0 and ended_at - started_at > 5.0 else 1)
+

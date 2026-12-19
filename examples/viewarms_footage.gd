@@ -13,10 +13,9 @@ const KNIFE_GRIP_M := 0.035
 const KNIFE_FIST_SHOWN := 0.75
 ## The least the drawn weapon travels over a sprint (camera-local), so a stride shows on every weapon.
 const SPRINT_SWING_M := 0.01
-## The least angle between the knife's handle (toward its pommel) and the forearm, in space and on the frame. The 1217
-## footage measured 8 degrees on the frame (the handle in line with the sleeve). The frame's limit is lower: a blade
-## leaning toward the screen centre (the 1218 judge: "held straight up like a candle") points the pommel down
-## and to the right, the sleeve's way on the frame, while it still crosses the palm in space.
+## The least angle between the knife's handle (toward its pommel) and the forearm, in space and on the frame. The 1217 footage measured 8 degrees on
+## the frame (the handle in line with the sleeve). The frame's limit is lower: a blade leaning toward the screen centre (the 1218 judge: "held
+## straight up like a candle") points the pommel down and to the right, the sleeve's way on the frame, while it still crosses the palm in space.
 const KNIFE_OFF_ARM_DEG := 45.0
 const KNIFE_OFF_ARM_FRAME_DEG := 25.0
 ## The least the knife's blade leans from upright toward the screen centre, on the frame.
@@ -42,10 +41,9 @@ const ABILITY_PROMPTS := Rect2(1003.0 / 1280.0 - 0.01, 318.0 / 720.0 - 0.01, 127
 ## Guns whose hip hands stay left of the HUD's right column and above the bottom edge (ViewarmsScreen.on_screen).
 ## footage-1217 real match: the minigun's trigger hand sat under the weapon slots and the ammo panel.
 const HIP_CLEAR_OF_HUD: Array[StringName] = [&"minigun", &"knife", &"machine_pistol", &"marksman"]
-## How far past the column a gun's hip hand may still reach. The minigun holds its rear housing off the eye, so its muzzle
-## cannot rise and its grip cannot move further left without canting the bore past the selftest's heavy slope (38 degrees)
-## or drawing it shorter than its 0.23 floor: its trigger hand went from x 0.87-0.96 to 0.83-0.91 (hip_fit_clear 0.12 -> 0.07),
-## its centre left of the column. The rest is the straightening on Nightly fc-weapons-visual-refill-b.
+## How far past the column a gun's hip hand may still reach. The minigun holds its rear housing off the eye, so its muzzle cannot rise and its grip
+## cannot move further left without canting the bore past the selftest's heavy slope (38 degrees) or drawing it shorter than its 0.23 floor: its
+## trigger hand went from x 0.87-0.96 to 0.83-0.91 (hip_fit_clear 0.12 -> 0.07), its centre left of the column.
 const HIP_HUD_SLACK := {&"minigun": 0.05}
 ## The support hand on a two-handed gun ([method _check_support_contact]): the most its palm's centre may sit off the mesh.
 const SUPPORT_CONTACT_M := 0.03
@@ -133,10 +131,8 @@ static func reload_turn(suite: Node, me: Node, id: StringName, turned: Dictionar
 		turned.phase = str((seq as Object).call(&"phase_at", float(model.get(&"_reload_fraction")))) if seq is Object else "-"
 
 
-## How far apart on screen a drawn hand point [param seen] (already pushed out to the gun's depth) and a point on the gun
-## [param at] are, in life-size metres at the gun point: the angle between their eye rays times its distance. Depth is left out
-## on purpose: GSPlayerViewArms keeps a wrist [member FcViewArms.hand_min_depth] off the eye, so a hand on a knob or magazine
-## nearer than that is drawn further along the same ray, the same pixels a little larger.
+## How far apart on screen a drawn hand point [param seen] (already pushed out to the gun's depth) and a point on the gun [param at] are, in life-size
+## metres at the gun point: the angle between their eye rays times its distance.
 static func screen_gap(c: Transform3D, seen: Vector3, at: Vector3, k: float) -> float:
 	var p := c.affine_inverse() * seen
 	var t := c.affine_inverse() * at
@@ -357,11 +353,9 @@ static func frame_of(c: Vector3, half: float) -> Vector2:
 
 
 
-## A two-handed gun's support hand holds the drawn gun at the hip: its palm's centre within SUPPORT_CONTACT_M of the weapon's
-## mesh, as seen from the eye at the arms' drawn depth. Reach and pixel compare the hand with its own target, so a target
-## moved off the gun (in-view lift, flank shift) passed with the hand floating beside the handguard (footage 2026-12-17:
-## quad launcher, rail rifle, shotgun, carbine, marksman). A palm up to SUPPORT_CUPPED_M off passes when the middle and
-## index tips are within SUPPORT_TIP_M: fingers closed on a thin tube hold the palm a hand's thickness off (the shotgun).
+## A two-handed gun's support hand holds the drawn gun at the hip: its palm's centre within SUPPORT_CONTACT_M of the weapon's mesh, as seen from the
+## eye at the arms' drawn depth. Reach and pixel compare the hand with its own target, so a target moved off the gun (in-view lift, flank shift)
+## passed with the hand floating beside the handguard (footage: quad launcher, rail rifle, shotgun, carbine, marksman).
 static func check_support_contact(suite: Node, id: StringName) -> void:
 	var arms: Node3D = suite._client.get("view_arms")
 	var held: GSPlayerViewArms = arms.get(&"arms")
@@ -393,11 +387,12 @@ static func check_support_contact(suite: Node, id: StringName) -> void:
 	var cupped: bool = palm <= SUPPORT_CUPPED_M and float(dist[&"middle"]) <= SUPPORT_TIP_M and float(dist[&"index"]) <= SUPPORT_TIP_M
 	suite._check(palm <= SUPPORT_CONTACT_M or cupped, "%s hip: the support hand holds the gun's mesh (palm %.3f m off it, at most %.2f, or %.2f with both fingertips on it)" % [id, palm, SUPPORT_CONTACT_M, SUPPORT_CUPPED_M], line)
 	# On the mesh is not on the fore-end: the launcher's support palm passed above while it lay under the firing grip, both
-	# gloves stacked on the handle (FC footage 2026-12-18). The palm sits ahead of the firing grip along the barrel.
+	# gloves stacked on the handle (FC footage). The palm sits ahead of the firing grip along the barrel.
 	var fwd := -b.z
 	var ahead := (points[&"palm"] as Vector3 - grip.grip_world()).dot(fwd)
 	var wanted := (grip.support_world() - grip.grip_world()).dot(fwd)
 	if wanted > SUPPORT_AHEAD_MIN_M:
 		suite._check(ahead >= wanted * SUPPORT_AHEAD_SHARE, "%s hip: the support palm is ahead of the firing grip along the barrel (%.3f m, at least %.0f%% of its target's %.3f)" % [id, ahead, SUPPORT_AHEAD_SHARE * 100.0, wanted])
+
 
 

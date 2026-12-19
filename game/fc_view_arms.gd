@@ -14,27 +14,23 @@ static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &
 	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
 	&"rifle": RIFLE_GRIP, &"launcher": LAUNCHER_TUBE}
 ## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
-## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge, 2026-12-11).
+## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge).
 const FOREGRIP_SIDEARM := &"foregrip_sidearm"
-## The revolver's hands: the pistol's, with the firing hand's last three fingers closed a quarter further round its long
-## raked grip and the index hooked onto the trigger ([member revolver_firing]). In the pistol's firing hand the middle and
-## ring tips hung 2.4 to 2.8 cm off the grip in the air and the index ran straight forward under the guard (FC judge, revolver
-## round 4 D1: "fingers not wrapped, no trigger finger"; headless_viewarms measures the tips against the drawn mesh).
+## The revolver's hands: the pistol's, with the firing hand's last three fingers closed a quarter further round its long raked grip and the index
+## hooked onto the trigger ([member revolver_firing]).
 const REVOLVER_SIDEARM := &"revolver_sidearm"
 ## Curls laid over the pistol's firing hand for [constant REVOLVER_SIDEARM] (degrees per joint, GSViewHandPoses keys).
 ## The middle and ring stop on the handle's far side (headless_viewarms' wrap check): closed further their tips crossed its line.
 static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
 	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0)}
-## Curls laid over gs-player-char's shotgun firing hand (its stock wrist): the last three fingers' first joints opened and
-## their last joints eased. The stock wrap drove the tips 4 mm through the wrist to its wrong side, so the glove read as a
-## flat paddle bent through the receiver; closing it further only went deeper (9 mm). These wrap round its far side, 6 mm
-## clear (FC judge, shotgun D1, 2026-12-17; headless_viewarms' wrap and mesh-contact checks for the shotgun).
+## Curls laid over gs-player-char's shotgun firing hand (its stock wrist): the last three fingers' first joints opened and their last joints eased.
+## The stock wrap drove the tips 4 mm through the wrist to its wrong side, so the glove read as a flat paddle bent through the receiver; closing it
+## further only went deeper (9 mm).
 static var shotgun_firing := {&"middle": Vector3(72.0, 88.0, 44.0), &"ring": Vector3(80.0, 92.0, 50.0),
 	&"pinky": Vector3(86.0, 96.0, 56.0)}
-## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip
-## ([member rifle_firing]). In the shared rifle pose their last joints stood straight across the grip's face and read as an
-## open hand once the reload's tilt brought it out from under the HUD (FC judge, rifle, lane B3 2026-12-18). Its own kind so
-## the other rifle-pose guns keep theirs.
+## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip ([member rifle_firing]). In the shared
+## rifle pose their last joints stood straight across the grip's face and read as an open hand once the reload's tilt brought it out from under the
+## HUD (FC judge, rifle, lane B3). Its own kind so the other rifle-pose guns keep theirs.
 const RIFLE_GRIP := &"rifle_grip"
 ## Curls laid over the rifle pose's firing hand for [constant RIFLE_GRIP] (degrees per joint, GSViewHandPoses keys).
 ## Closed to the handle's far side and no further: at (86, 92, 52) / (84, 94, 56) the tips crossed its line in the reload's
@@ -43,56 +39,50 @@ static var rifle_firing := {&"middle": Vector3(84.0, 90.0, 42.0), &"ring": Vecto
 	&"pinky": Vector3(78.0, 90.0, 56.0), &"spread": 0.0}
 ## The shotgun's support hand on the pump: from its left side and under it, the fingers forward and up over its top so they
 ## show to the eye. gs-player-char's round-the-pump hand lay palm up under the fore-end with its fingers closed out of sight
-## up the far side, a flat open glove (FC judge, shotgun D2, lane B3 2026-12-18).
+## up the far side, a flat open glove (FC judge, shotgun D2, lane B3).
 static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": Vector3(0.55, 0.8, 0.0),
 	&"thumb": Vector3(30.0, 30.0, 20.0), &"index": Vector3(62.0, 74.0, 44.0), &"middle": Vector3(70.0, 82.0, 50.0),
 	&"ring": Vector3(76.0, 88.0, 54.0), &"pinky": Vector3(80.0, 92.0, 58.0), &"spread": 8.0}
 ## The rocket launcher's hands: the launcher's firing hand on its pistol grip and the rifle's support hand cradling the tube
 ## ahead of it. Its tube has no fore grip, and the launcher pose's vertical fore-grip hand sat under the pistol grip beside
-## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3 2026-12-18).
+## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3).
 const LAUNCHER_TUBE := &"launcher_tube"
 ## Degrees the launcher's support hand turns round the tube onto its eye-side flank ([method _roll_tube_hand]); 0 holds it palm up.
 static var tube_support_roll := 92.0
-## Degrees every other two-handed kind's support hand turns round the barrel onto the flank that faces the eye ([method
-## _roll_tube_hand]; 0 or a missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the
-## handguard, the glove sat below the receiver at the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2,
-## smg D1, rifle D3, "no support hand on the gun"). The shotgun's pump hand has its own pose ([member shotgun_support]).
+## Degrees every other two-handed kind's support hand turns round the barrel onto the flank that faces the eye ([method _roll_tube_hand]; 0 or a
+## missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the handguard, the glove sat below the receiver at
+## the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2, smg D1, rifle D3, "no support hand on the gun").
 static var support_rolls := {&"rifle": 40.0, RIFLE_GRIP: 40.0}
 ## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
-## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match 2026-12-02). A long gun's
+## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match). A long gun's
 ## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
 const HANDS_MIN_DISTANCE := 0.36
 ## The same down the sights: an aimed gun's grip comes to the eye on purpose, and held at the hip's distance an aimed
-## sniper's frame was enlarged until its forend sat 1.57 m from the shoulder, past the arm (headless_viewarms, 2026-12-02); at 0.2, 1.34 m; at 0.1, 1.20 m (the arm is 1.09). Only the wrist setback is kept.
+## sniper's frame was enlarged until its forend sat 1.57 m from the shoulder, past the arm (headless_viewarms); at 0.2, 1.34 m; at 0.1, 1.20 m (the arm is 1.09). Only the wrist setback is kept.
 const AIMED_HANDS_MIN_DISTANCE := 0.0
 ## A sidearm's aimed minimum: at 0 a derringer's grip came 0.07 m from the eye down the sights and its glove filled the
-## screen (owner's real-match frame, 2026-12-02). A pistol's two hands meet at the grip, so no forend outreaches the arm.
+## screen (owner's real-match frame). A pistol's two hands meet at the grip, so no forend outreaches the arm.
 static var aimed_sidearm_min_distance := 0.28
-## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this).
-## The old view lens gave it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now
-## the tuned reference one, so the arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
-## At 1.6 the art's grips (about 0.68 m out in life terms) were at the end of the shrunk arms' reach: straight, stretched
-## arms from the screen's corners (real_match judge, 2026-12-02). At 1 the grips sit at a bent arm's reach, and the hands,
-## which would then be too large, are drawn by [member hand_gun_ratio] instead.
+## How many times larger the gun is drawn than the life-size arms that hold it make it look (the arms' share of the view is 1 / this). The old view
+## lens gave it (viewmodel_fov 54 drew the guns about 2.3 times up while the arms stayed life size); the lens is now the tuned reference one, so the
+## arms are drawn this many times smaller (held_scale / it) so they keep the gun's proportion.
 static var hands_gun_ratio := 1.0
 ## The same for the hands alone: how many times larger the gun is drawn than life-size hands would make it look. At 1.6 each
 ## glove was as wide as the pistol's slide is long (the judge's "mitten hands", about twice a believable size); at 3 the
-## hands were lost inside the grips and the rifle looked held by two bare poles (real_match, 2026-12-02).
+## hands were lost inside the grips and the rifle looked held by two bare poles (real_match).
 static var hand_gun_ratio := 0.9
 ## Added to it with real hands (gs-player-char 28), whose wrist sits this far behind the grip the fingers close on:
 ## at 0.3 alone an aimed revolver's wrist came 0.041 m from the eye, inside the camera's near plane (0.04 still 0.048).
 static var real_hand_setback := 0.06
-## Nearest a hand's wrist comes to the eye along the view (metres, gs-player-char 30's GSPlayerViewArms.hand_min_depth): a reload that pulls the launcher to the chest, or a wall that pushes the gun
-## back, slides the hand out along the gun instead of into the camera's near plane (0.05); at 0 a launcher reload's support fingers came 0.012 m from the eye. 0 is off.
-## A derringer reloaded against a wall (its push tips the breech to the eye) drew the loading glove 2.5 views wide at 0.1 and
-## 1.56 at 0.16 (headless_viewarms_swap); a hip grip sits at HANDS_MIN_DISTANCE (0.36) or more, so only such a hand is moved.
+## Nearest a hand's wrist comes to the eye along the view (metres, gs-player-char 30's GSPlayerViewArms.hand_min_depth): a reload that pulls the
+## launcher to the chest, or a wall that pushes the gun back, slides the hand out along the gun instead of into the camera's near plane (0.05); at 0 a
+## launcher reload's support fingers came 0.012 m from the eye. 0 is off.
 static var hand_min_depth := 0.28
 ## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
 static var aimed_hand_min_depth := 0.1
-## The two-handed sidearm support hand (pistol, machine pistol, revolver), laid over gs-player-char's pistol support pose:
-## the fingers run forward round the front of the firing hand instead of down the grip, half closed and a little apart. The
-## stock pose's fingers pointed down, so its wrist rode up beside the slide and the back of a closed fist hid the gun (FC
-## judge, real_match 2026-12-11: "mitten" support hands). Edit any key of a GSViewHandPoses hand.
+## The two-handed sidearm support hand (pistol, machine pistol, revolver), laid over gs-player-char's pistol support pose: the fingers run forward
+## round the front of the firing hand instead of down the grip, half closed and a little apart. The stock pose's fingers pointed down, so its wrist
+## rode up beside the slide and the back of a closed fist hid the gun (FC judge, real_match: "mitten" support hands).
 static var sidearm_support := {&"fingers": Vector3(0.3, -0.3, 0.9), &"index": Vector3(56.0, 70.0, 44.0),
 	&"middle": Vector3(60.0, 78.0, 46.0), &"ring": Vector3(66.0, 82.0, 50.0), &"pinky": Vector3(58.0, 70.0, 52.0), &"spread": 11.0}
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
@@ -111,16 +101,14 @@ const OWN_ARMS_LEVEL := 61
 ## A glove colour set by hand for a body (body id -> colour), over [method glove_for]'s. Empty: every body's glove is its sleeve's
 ## hue lightened. Edit or add ids.
 static var team_gloves: Dictionary[StringName, Color] = {}
-## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew
-## the hands as dark brown blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value
-## 0.69, saturation 0.32 from the tan sleeve's 0.40) read as a glove with its knuckles in the real-match light, but its pads
-## and seams washed out to a flat pale grey under the sun (FC judge, B5a round 1: revolver D2 "no leather or knuckle detail").
+## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew the hands as dark brown
+## blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value 0.69, saturation 0.32 from the tan sleeve's 0.40)
+## read as a glove with its knuckles in the real-match light, but its pads and seams washed out to a flat pale grey under the sun (FC judge.
 const GLOVE_VALUE := 0.6
 const GLOVE_SATURATION := 0.8
-## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the
-## shirt's short sleeve and the wearer's skin to the glove, as the third-person body shows, instead of a long sleeve.
-## Edit or add ids. Empty: fc_military's bare forearms filled the view as flat orange tubes in every FC judge pass
-## (2026-12-02), so in first person it wears the sleeve too.
+## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the shirt's short sleeve and the
+## wearer's skin to the glove, as the third-person body shows, instead of a long sleeve. Edit or add ids. Empty: fc_military's bare forearms filled
+## the view as flat orange tubes in every FC judge pass , so in first person it wears the sleeve too.
 static var team_bare_forearms: Dictionary[StringName, bool] = {}
 
 ## cl_pose_debug: draws the grip sockets, hand targets and arm bones over the view.
@@ -154,7 +142,7 @@ static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_mi
 const BODY_SLEEVES_LEVEL := 111
 ## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas
 ## (the arm's cloth, quantized): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
-## SWAT's darker multicam (FC judge 2026-12-17, 16 of 16 configs). Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+## SWAT's darker multicam. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
 	&"fc_military": PackedColorArray([Color("383f38"), Color("605c41"), Color("252b2b"), Color("2b230e")]),
 	&"fc_swat": PackedColorArray([Color("57452f"), Color("635a51"), Color("3b2824"), Color("202624")]),
@@ -166,8 +154,8 @@ static var support_elbow_pole := Vector3(0.25, -1.5, -0.1)
 ## 1 since gs-player-char fits the sleeves to the real hands (GSPlayerViewArms.sleeve_fit).
 static var support_forearm_girth := 1.0
 ## The held arms' girth (gs-player-char 64's GSPlayerViewArms.arm_girth, length kept) on top of the sleeve fit: at 1 the
-## forearm entering from the view's bottom corner was a wide tube under the gun (FC FFA judge, 2026-12-02). At 0.85 the
-## knife's sleeve was still 2-3x the glove's wrist where it left the screen (FC knife judge 2026-12-18 run 7, 8 of 8).
+## forearm entering from the view's bottom corner was a wide tube under the gun (FC FFA judge). At 0.85 the
+## knife's sleeve was still 2-3x the glove's wrist where it left the screen.
 static var arm_girth := 0.74
 ## The forearm's girth at the wrist against the elbow's (GSPlayerViewArms.forearm_taper): a straight tube read as a pipe
 ## ending in a glove; tapered, the sleeve closes onto the cuff (0.72: at 0.8 the wrist end still stepped out of the glove).
@@ -285,10 +273,9 @@ func _holds_magazine(model: AwViewModel) -> bool:
 	return model != null and model.has_method(&"support_holds_magazine") and bool(model.call(&"support_holds_magazine"))  # perf-lint: allow dynamic_call fc-weapons API, one call a frame
 
 
-## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye,
-## palm in toward the tube's middle: palm up under the wide tube it showed only its edge under the tube and read as no hand
-## at all, both gloves stacked at the pistol grip (FC judge, launcher D1, lane B3 2026-12-18). The other long guns turn by
-## [member support_rolls]; a kind without a roll keeps the gun's up.
+## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye, palm in toward the tube's
+## middle: palm up under the wide tube it showed only its edge under the tube and read as no hand at all, both gloves stacked at the pistol grip (FC
+## judge, launcher D1, lane B3). The other long guns turn by [member support_rolls]; a kind without a roll keeps the gun's up.
 func _roll_tube_hand(anchor: Node3D) -> void:
 	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
 	var roll: float = tube_support_roll if _grip.kind == LAUNCHER_TUBE else float(support_rolls.get(_grip.kind, 0.0))
@@ -368,7 +355,7 @@ static func tune(rig: GSPlayerViewArms) -> void:
 		rig.swap_ease = 0.15
 	_build_sidearm_poses(rig)
 	# gs-player-char 64 keeps a stretched shoulder out of view and lengthens the upper arm instead, within this cap: the 0.3 default
-	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms, 2026-12-03).
+	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms).
 	rig.reach_extend_max = 0.7
 	# The aimed attachments (a foregrip, a scope rail) put a hand 2.0-2.15 life sizes near the eye; past 3.5 it is drawn smaller as before.
 	rig.hand_max_life = 3.5
@@ -413,17 +400,13 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 			var tube := (rig.hand_poses[&"launcher"] as Dictionary).duplicate()
 			tube[&"support"] = ((rifle.get(&"support", {}) as Dictionary)).duplicate()
 			# The tube's pistol grip is held as the rifle's: the launcher pose's firing fingers stood splayed under the trigger
-			# guard beside the grip (FC judge, launcher D2, lane B3 2026-12-18).
+			# guard beside the grip (FC judge, launcher D2, lane B3).
 			tube[&"firing"] = closed.duplicate()
 			rig.hand_poses[LAUNCHER_TUBE] = tube
 
 
-## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips
-## about the eye to where arms of that size reach them (same place on screen); told the size before the shrink, it
-## set the grips for arms 1.6 times longer. Both distances are life-size arm lengths (a hand's share of the view, a
-## wrist's setback behind its fingers): kept at life size, an aimed sniper's frame stopped scaling at 0.26 m and its
-## support grip sat past the shrunk arm's reach. [param aim] (0 at the hip, 1 down the sights) eases the nearest grip
-## from [constant HANDS_MIN_DISTANCE] to [constant AIMED_HANDS_MIN_DISTANCE] ([member aimed_sidearm_min_distance] in [param pose] pistol).
+## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips about the eye to where arms of
+## that size reach them (same place on screen); told the size before the shrink, it set the grips for arms 1.6 times longer.
 static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0.0, pose: StringName = &"") -> void:
 	if model == null or not &"hands_scale" in model:
 		return
@@ -431,11 +414,8 @@ static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0
 	var aimed := aimed_sidearm_min_distance if pose == &"pistol" else AIMED_HANDS_MIN_DISTANCE
 	var nearest := lerpf(HANDS_MIN_DISTANCE, aimed, clampf(aim, 0.0, 1.0))
 	model.hands_min_distance = (nearest + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
-	# fc-weapons 64: the frame also keeps the hands as deep as the arms keep the wrists, so the arms never slide a hip
-	# grip's hand off it (the revolver's low-right grip met the 0.42 m distance only 0.252 m deep, judge round 11 D1).
-	# The frame places grips and the arms floor wrists, and a real hand's wrist sits its setback nearer the eye than the
-	# grip it closes on: a grip held exactly at the floor had its wrist pushed out by a hand, and the curled fingers closed
-	# 3.8 cm in front of the revolver's handle (headless_viewarms handle loop, revolver round 7).
+	# fc-weapons 64: the frame also keeps the hands as deep as the arms keep the wrists, so the arms never slide a hip grip's hand off it (the
+	# revolver's low-right grip met the 0.42 m distance only 0.252 m deep, judge round 11 D1).
 	if &"hands_min_depth" in model:
 		var floor_depth := lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0))
 		model.hands_min_depth = (floor_depth + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
@@ -550,12 +530,9 @@ func _dress(worn_body: StringName) -> void:
 	_dress_rig(arms, worn_body)
 
 
-## One dress per body for the live view and the kill view alike: sleeves on all but a [member team_bare_forearms] body,
-## its [method glove_for] colour. The live view gave a team body's gloves only on a team
-## and the kill view by body, so an FFA hand changed from olive to brown between them (FC shotgun judge, glove flicker).
-## The first-person glove of [param body_id]: its [member team_gloves] colour, else its sleeve's hue (tan on a
-## [method sleeve_for]) at [constant GLOVE_VALUE], so the hand stands off a dark gun and wood
-## and still belongs to the sleeve it comes out of.
+## One dress per body for the live view and the kill view alike: sleeves on all but a [member team_bare_forearms] body, its [method glove_for] colour.
+## The live view gave a team body's gloves only on a team and the kill view by body, so an FFA hand changed from olive to brown between them (FC
+## shotgun judge, glove flicker).
 static func glove_for(body_id: StringName) -> Color:
 	if team_gloves.has(body_id):
 		return team_gloves[body_id]
@@ -600,7 +577,7 @@ static func put_on_layer(node: Node, layer: int) -> void:
 
 ## The arms on the view model's layer, again after each rebuild: near a wall AwViewOverlay draws only that layer over
 ## the world, so arms left on layer 1 stayed behind the wall while the gun was drawn over it and the hands vanished
-## for seconds at a time (the atrium real-match judge's blocker, 2026-12-12).
+## for seconds at a time (the atrium real-match judge's blocker).
 func _layer_arms(model: AwViewModel) -> void:
 	if model == null:
 		return
@@ -660,11 +637,9 @@ func _process(delta: float) -> void:
 	arms.tick(Vector2(v.x, v.z).length(), delta)
 
 
-## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the
-## hands frame's size and aim, the arms' drawn depth at the gun's ([param depth], [method drawn_depth]), the art's hand
-## and forearm sizes and lean ([param own_lean] when the art has none). The kill view set none of it, so the killer's
-## arms drew at a third of the gun's depth with the rig's default hand size: giant hands over a weapon that seemed to
-## float beyond them (owner footage f300, 2026-12-05). [param has_min_depth] and [param has_draw_depth] are asked once.
+## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the hands frame's size and aim, the
+## arms' drawn depth at the gun's ([param depth], [method drawn_depth]), the art's hand and forearm sizes and lean ([param own_lean] when the art has
+## none).
 static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float, pose: StringName, own_lean: float,
 		has_min_depth: bool, has_draw_depth: bool) -> void:
 	if model != null:
@@ -700,3 +675,5 @@ func _kicks_hands(model: AwViewModel) -> bool:
 
 func holding() -> bool:
 	return arms != null and arms.shown and _grip != null and _grip.is_valid()
+
+

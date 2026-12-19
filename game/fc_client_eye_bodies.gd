@@ -5,10 +5,9 @@ extends "fc_client_level.gd"
 ## The killer whose live body an eye-view kill view keeps hidden; null when none is.
 var _killview_eye_killer: FcPlayer = null
 
-## At the killer's eye, the killer's live body stands where the recording's eye is: the replay's posing covers it only
-## once its first moment is drawn, and only when it finds the kill and the killer in the sample. Until then the live
-## figure drew around the lens for the first frame, a see-through pink and red wedge at the screen's edge (footage
-## 1217 #20). Hidden from the play on, kept hidden each frame, shown again when the view ends (alive).
+## At the killer's eye, the killer's live body stands where the recording's eye is: the replay's posing covers it only once its first moment is drawn,
+## and only when it finds the kill and the killer in the sample. Until then the live figure drew around the lens for the first frame, a see-through
+## pink and red wedge at the screen's edge (footage 1217 #20).
 func _hide_killview_killer(killer_id: int) -> void:
 	_killview_eye_killer = null
 	if game == null or killview == null or killview.kv == null or killview.kv.rules.camera != GSKillViewRules.Camera.EYE:
@@ -38,11 +37,9 @@ func _show_killview_killer() -> void:
 ## The player whose live body the death view hides because it looks out of their eye; null when none is.
 var _eye_view_body: FcPlayer = null
 
-## gs-spectate's first-person and freeze cameras sit at the watched player's eye (`camera_of`), and nothing hid that
-## player's live body: once the kill view handed back, the dead player looked out from inside the killer's figure and
-## held gun (bare arms and a scope filling the screen, footage 1217 #6). Hidden while watched so, shown again when the
-## view moves on or you respawn. Left alone while a replay plays: it poses and shows the bodies itself. Every frame,
-## and from the kill view's end ([param replay_over]), which re-showed the bodies just before that frame drew.
+## gs-spectate's first-person and freeze cameras sit at the watched player's eye (`camera_of`), and nothing hid that player's live body: once the kill
+## view handed back, the dead player looked out from inside the killer's figure and held gun (bare arms and a scope filling the screen, footage 1217
+## #6). Hidden while watched so, shown again when the view moves on or you respawn.
 func _present_eye_view_body(replay_over := false) -> void:
 	var watched := _eye_watched_player(replay_over)
 	if watched != _eye_view_body:
@@ -66,3 +63,4 @@ func _eye_watched_player(replay_over: bool) -> FcPlayer:
 		return null
 	var watched := game.player_for(int(view.target))
 	return null if watched == player else watched
+

@@ -1,10 +1,6 @@
 extends GSGameCheckSuite
 
 ## Map weapons in a running match: the editor's W tool places one through the workbench api, the match lays it out at once, a taken one comes back after its respawn time.
-##
-## [codeblock]
-## godot --headless --path . res://examples/headless_weapon_spawns.tscn
-## [/codeblock]
 
 const FcGame := preload("../game/fc_game.gd")
 const FcMapEdit := preload("../game/fc_map_edit.gd")
@@ -75,3 +71,4 @@ func _run() -> void:
 	game.free()
 	wb.free()
 	_report(CHECKS)
+

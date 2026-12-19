@@ -52,7 +52,6 @@ const CASES: Array = [
 ## lifted to the head this draws (avatar_crouch_zone_lift_units), so a lower rise would miss them here too.
 const CROUCH_WALK_KNEE_MIN := 100.0
 ## The most a knee may stand out of line from its hip to its ankle, sideways, over the hips' width, in the run and the crouch walk
-## (FC judge 2026-12-17, a splayed squat run: the crouch walk read 8.5 before gs-player-char squared its crouched clips' knees).
 const SPLAY_MAX := 1.0
 ## Ticks into a slide before it is sampled: the figure blends into the slide clip over these.
 const SLIDE_SETTLE_TICKS := 10
@@ -288,3 +287,4 @@ static func _splay(sk: Skeleton3D, side: String) -> float:
 	var line := ankle - h
 	var t := clampf(line.dot(shin.origin - h) / maxf(line.length_squared(), 1e-6), 0.0, 1.0)
 	return (shin.origin - (h + line * t)).dot(across / width) / width
+

@@ -1,9 +1,8 @@
 extends RefCounted
 
-## A remote body strides by the ground it covers, not by the velocity it replicates. The FC judge
-## (fc-avatar-footage-parts-1) saw a bot pushing into the stair block on dm_atrium run on the spot (moonwalk) and lean its head
-## and gun into the wall: the mover kept a run velocity while the drawn body stood still. Checked on
-## [method FcPlayer._stride_velocity], the one value the script path, the native rows and the parity check all read.
+## A remote body strides by the ground it covers, not by the velocity it replicates. The FC judge (fc-avatar-footage-parts-1) saw a bot pushing into
+## the stair block on dm_atrium run on the spot (moonwalk) and lean its head and gun into the wall: the mover kept a run velocity while the drawn body
+## stood still. Checked on [method FcPlayer._stride_velocity], the one value the script path, the native rows and the parity check all read.
 
 const FcPlayer := preload("../game/fc_player.gd")
 
@@ -53,3 +52,4 @@ func _drive(body: FcPlayer, s: GSFpsState, step: float, frames := FRAMES) -> flo
 		body._stride_frame = -1  # a new rendered frame each step
 		out = body._stride_velocity(s, DT)
 	return Vector2(out.x, out.z).length()
+

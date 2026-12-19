@@ -1,18 +1,6 @@
 extends RefCounted
 
 ## Drops the spawns a map's world doc keeps out of the mode being played.
-##
-## A spawn in [code]worlds/<id>/<id>.json[/code] may carry [code]modes[/code] (ffa, tdm, gungame, cp, ...),
-## set with the in-game map editor and applied by gs-map-convert's regen. The rule for "is this spawn in
-## that mode" is gs-spawn's [code]GSSpawnWorldDoc.in_mode[/code] (untagged = every mode, [code]disabled[/code]
-## = none), used here rather than restated.
-##
-## FC still builds its spawns from the legacy manifest, so each one is matched to the world doc's spawn at
-## the same spot (within [constant MATCH_METRES] across, [constant MATCH_RISE] up: a spawn settled out of
-## the floor has moved up a little). A spawn the doc does not list is kept.
-##
-## [b]Never empties a map.[/b] When the tags would leave no spawn, every spawn stays and it warns: a match
-## nobody can appear in is worse than one on the wrong spots.
 
 const CHANNEL := "arena.spawn_modes"
 ## The shared rule. Loaded by path so an older gs-spawn without the editor leaves spawns unfiltered.
@@ -90,3 +78,4 @@ static func _record_at(records: Array, at: Vector3) -> Dictionary:
 			best_d = d
 			best = rec
 	return best
+

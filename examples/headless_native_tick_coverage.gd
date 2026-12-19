@@ -4,11 +4,9 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcNativePhases := preload("../game/fc_native_phases.gd")
 
-## Native server tick coverage (docs/native-server-tick.md): a dedicated server plays 31-bot CTF with
-## `sv_native_tick 1`; every expected phase (main's native ones plus every registered one) must run native,
-## FC_NATIVE_TICK_CALLS must show no script call. A short `sv_native_tick 0` run must be all fallback.
-## The players phase counts each players call too: a call that ran the per-row pre hook instead of its rows pass
-## (`sv_native_players_rows`, gs-player-controller below level 60) is a script call and fails the native run.
+## Native server tick coverage (docs/native-server-tick.md): a dedicated server plays 31-bot CTF with `sv_native_tick 1`; every expected phase (main's
+## native ones plus every registered one) must run native, FC_NATIVE_TICK_CALLS must show no script call. A short `sv_native_tick 0` run must be all
+## fallback.
 
 const MAP := &"cp-orange-x3"
 const FALLBACK_MAP := &"dm_box"
@@ -163,3 +161,4 @@ static func parse_native_line(line: String) -> Dictionary:
 			var id := part.get_slice(":", 0).strip_edges()
 			out[id] = key if key == "native" else "%s:%s" % [key, part.substr(id.length() + 1)]
 	return out
+

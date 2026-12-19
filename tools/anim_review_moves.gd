@@ -1,13 +1,5 @@
 extends RefCounted
 ## The animation review's movement clips that need more than held keys (tools/anim_review.gd, docs/anim-review.md).
-##
-## The unarmed clips lower the weapon at once (GSWeaponArsenal.empty_hand), so the first-person arms are the bare fists
-## (gs-player-char API 79: the guard, and the pump while sprinting) and the outside views show the figure's unarmed run.
-##
-## The wall-run clips: a lab wall is raised beside the
-## clearest axis-aligned way out, the player sprints along it and jumps, and FC's auto wall run (fc_player_tunables.gd: touching a
-## wall in the air at 5 m/s or more starts it) carries it along the wall for the rest of the run. The figure's wall-run
-## pose (gs-player-char API 81: the lean into the wall, the wall-side hand to it) is what the outside views show.
 
 ## Clip name -> the strafe key toward the wall, held in the air so the run keeps its contact.
 const ANIMS := {"avatar_wallrun_left": &"gs_fps_left", "avatar_wallrun_right": &"gs_fps_right"}
@@ -186,3 +178,4 @@ static func _draw_wall(parent: Node, box: AABB) -> MeshInstance3D:
 	parent.add_child(mesh)
 	mesh.global_position = box.get_center()
 	return mesh
+

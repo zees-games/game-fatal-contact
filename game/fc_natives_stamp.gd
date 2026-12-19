@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Which gs-sim release this process runs, for the profiler's `natives` line and the startup status line.
-## Bootstrap leaves `addons/gs_sim/bin/.natives-<platform>` ("<tag> <platform>"), but a dot-file is never in an export's pack, so an
-## exported client used to report "unknown". The chain: that file, the same file beside the executable, then `natives_id.json`
-## (tools/stamp_natives.sh writes it before an export; `*.json` is in the preset's include_filter, so it ships), else "unknown".
+## Which gs-sim release this process runs, for the profiler's `natives` line and the startup status line. Bootstrap leaves
+## `addons/gs_sim/bin/.natives-<platform>` ("<tag> <platform>"), but a dot-file is never in an export's pack, so an exported client reports
+## "unknown" unless it is stamped elsewhere.
 
 const DIR := "res://addons/gs_sim/bin/"
 const ID_FILE := "res://natives_id.json"
@@ -39,3 +38,4 @@ static func tag() -> String:
 			if not t.is_empty():
 				return t
 	return "unknown"
+

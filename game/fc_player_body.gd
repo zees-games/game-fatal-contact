@@ -328,7 +328,7 @@ func _hold_weapon() -> void:
 	held.name = "Held"
 	held.cast_shadow = held_shadows
 	# The hands keep the carry pose through a switch, so the gun stays in them: hidden while switching, the judge saw a
-	# swat's hands empty for about 10 frames with a muzzle spark at the chest (2026-12-17).
+	# swat's hands empty for about 10 frames with a muzzle spark at the chest.
 	held.hide_while_switching = false
 
 	if not held.attach_to(self):
@@ -386,11 +386,6 @@ func rebuild_body() -> void:
 
 
 ## Builds the avatar's rig under [member body_mesh]. Returns whether anything drew.
-##
-## [b]A failure here falls back to the capsule rather than leaving nothing.[/b] A
-## player who is invisible because their crest is from a newer build is worse than one
-## drawn as a capsule — and `conform` already drops a part it does not have, so
-## reaching this at all means the schema itself would not build.
 func _wear(avatar: GSAvatar) -> bool:
 	figure = load(FIGURE_SCRIPT).new()
 	figure.name = "Person"
@@ -536,7 +531,7 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 			_own_shadow_figure = figure
 			figure.set(&"own_shadow_layers", 1 << (OWN_SHADOW_LAYER - 1))  # perf-lint: allow dynamic_call once per figure
 		# The eye never draws that layer: the shadow-only copy still reached the colour pass as a dark cut-out of the arms
-		# beside the gun (LMG judge 2026-12-16, gone with the bit off and the sun's shadow unchanged). The lights cast it.
+		# beside the gun. The lights cast it.
 		var own_bit := 1 << (OWN_SHADOW_LAYER - 1)
 		if camera.cull_mask & own_bit:
 			camera.cull_mask &= ~own_bit
@@ -564,7 +559,7 @@ const AIRBORNE_BACK := 0.7
 
 ## The view pitch (degrees down) your own body starts trailing back at, and the one it is fully back by. Past 55 down
 ## at the field of view setting's top the disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen
-## and read as a head (owner's match 2026-12-14, "brown disk head"); before 60 down the feet must stay in view.
+## and read as a head; before 60 down the feet must stay in view.
 const LOOK_DOWN_FROM := 55.0
 const LOOK_DOWN_FULL := 86.0
 
@@ -609,3 +604,5 @@ func _flashlight_hands(pressed: bool, delta: float) -> void:
 		flashlight_charge = GSFlashlightRules.step_charge(flashlight_cfg, flashlight_charge, flashlight, delta)
 		if flashlight and flashlight_charge <= 0.0:
 			flashlight = false
+
+

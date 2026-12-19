@@ -162,10 +162,9 @@ func request_drawn() -> int:
 	return FcEarlyReads.request(_drawn_paths())
 
 
-## Reads [param paths] on loader threads, a frame at a time, and returns what loaded. Missing paths are skipped.
-## Nothing where loader threads do not run beside the frame ([method FcFrameProbe.loader_threads_usable]:
-## not on the threaded web engine either), so the Painter reads them inline as on the single-threaded build.
-## Through [code]fc_early_reads.gd[/code] when it is active: paths [method request_drawn] asked earlier are only taken.
+## Reads [param paths] on loader threads, a frame at a time, and returns what loaded. Missing paths are skipped. Nothing where loader threads do not
+## run beside the frame ([method FcFrameProbe.loader_threads_usable]: not on the threaded web engine either), so the Painter reads them inline as on
+## the single-threaded build. Through [code]fc_early_reads.gd[/code] when it is active: paths [method request_drawn] asked earlier are only taken.
 static func _read_threaded(paths: PackedStringArray, slice: GSFrameSlice) -> Array[Resource]:
 	var held: Array[Resource] = []
 	if not FcFrameProbe.loader_threads_usable():
@@ -298,3 +297,4 @@ func describe() -> Dictionary:
 			out["mechanics"] = mechanics.describe_lines()[0]
 
 	return out
+

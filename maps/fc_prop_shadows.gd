@@ -1,12 +1,7 @@
 extends RefCounted
-## A converted world's small static props cast no sun shadow: gs-game GSGameShadowRules (API 68) with FC's minimum,
-## [constant PROP_SHADOW_MIN]; `cl_prop_shadow_min` overrides it (-1 FC's own, 0 every prop casts). The cascades stay
-## `r_sun_shadow_splits`' (fc_client_setup.gd), so FC hands the rules 0 splits.
-## Only a drawn world's `Props` are trimmed: gs-props bodies (crates, barrels: cover), players and weapons never are.
-## The trim measures world sizes, so it runs once the level is in the tree; gs-map's prop shadow fold (GSMapPropShadow)
-## must come after it, or each cell's shadows-only proxy keeps every small prop's shadow. So while the rules are here the
-## world is drawn without the fold ([method fold_in_world]) and [method after_attach] trims, then folds.
-## Older shells (gs-game under 68) keep gs-map's fold and every prop's shadow.
+## A converted world's small static props cast no sun shadow: gs-game GSGameShadowRules (API 68) with FC's minimum, [constant PROP_SHADOW_MIN];
+## `cl_prop_shadow_min` overrides it (-1 FC's own, 0 every prop casts). The cascades stay `r_sun_shadow_splits`' (fc_client_setup.gd), so FC hands the
+## rules 0 splits. Only a drawn world's `Props` are trimmed: gs-props bodies (crates, barrels: cover), players and weapons never are.
 
 const FcNewerApi := preload("../game/fc_newer_api.gd")
 
@@ -15,7 +10,7 @@ const RULES_LEVEL := 68
 const FOLD_LEVEL := 33
 ## Metres: a prop whose longest side is shorter casts no sun shadow (plants, extinguishers, lamp parts, duct bits,
 ## small boxes). Chairs, barrels and crates are 0.5 m or more and keep theirs: they are cover. Sun casters x 1 cascade,
-## headless on 2026-11-30: welcometomexicov6 1696 to 1303, dm-industrial-gamma 2013 to 1452 (1.0 m would cut crates).
+## headless on: welcometomexicov6 1696 to 1303, dm-industrial-gamma 2013 to 1452 (1.0 m would cut crates).
 const PROP_SHADOW_MIN := 0.5
 
 
@@ -48,3 +43,4 @@ static func after_attach(level: Node) -> int:
 		if fold != null:
 			var _proxies: Variant = (fold.new() as Object).call(&"fold", props)
 	return cut
+

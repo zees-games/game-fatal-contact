@@ -9,10 +9,9 @@ const FcPostHeadPass := preload("../game/fc_post_head_pass.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
-## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same
-## match as `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts
-## rows whose skip or scale disagree, on the converted map and on dm_box (a built-in map: every player is clear, FcVolumePrefilter).
-## Without the library only the script lane runs; without the converted map only dm_box is played.
+## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same match as
+## `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts rows whose skip or scale disagree,
+## on the converted map and on dm_box (a built-in map: every player is clear, FcVolumePrefilter).
 
 const TICK_RATE := 66
 const BOTS := 14
@@ -147,3 +146,4 @@ func _play(def: Variant) -> Array:
 	game.queue_free()
 	await get_tree().process_frame
 	return out
+

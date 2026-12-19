@@ -8,11 +8,9 @@ const FcNativeShots := preload("fc_native_shots.gd")
 ## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
 var _native_tracer: FcNativeShots = null
 
-## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default
-## [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a server) that is an EXACT divisor of the tick rate,
-## so a snapshot lands on every n-th tick (64 and 128 give 32, 60 gives 30, 66 gives 33, 33 gives 33, 22 gives 22).
-## A target above the tick rate is the tick rate. A rate that does not divide the tick rate (16 at 33 Hz) made the
-## client's death-camera chain stall in `headless_net`, so it is never returned.
+## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
+## server) that is an EXACT divisor of the tick rate, so a snapshot lands on every n-th tick (64 and 128 give 32, 60 gives 30, 66 gives 33, 33 gives
+## 33, 22 gives 22). A target above the tick rate is the tick rate.
 static func snapshot_rate_for(rate: int, target: int = NET_SNAPSHOT_RATE) -> int:
 	var want := target if target > 0 else NET_SNAPSHOT_RATE
 	var total := maxi(rate, 1)
@@ -762,3 +760,4 @@ func _log_shot_debug(shot: GSShot, lag: float, rewound: float) -> void:
 		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped, "ahead": _unlag_ahead,
 		"spread": snappedf(_players[shot.attacker].spread_degrees(), 0.001) if _players.has(shot.attacker) else -1.0})
 	_unlag_ray = null
+

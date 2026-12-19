@@ -1,10 +1,6 @@
 extends GSGameCheckSuite
 
 ## The in-game map editor in a running match: F9's mode over the workbench, a crosshair click that adds a spawn through the api, and the director's sites changing at once.
-##
-## [codeblock]
-## godot --headless --path . res://examples/headless_map_edit.tscn
-## [/codeblock]
 
 const FcGame := preload("../game/fc_game.gd")
 const FcMapEdit := preload("../game/fc_map_edit.gd")
@@ -66,3 +62,4 @@ func _run() -> void:
 	game.free()
 	wb.free()
 	_report(CHECKS)
+

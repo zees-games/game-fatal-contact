@@ -1,9 +1,7 @@
 extends GSGameCheckSuite
-## The knife's slash as the real client draws it (FC knife burst judge, 2026-12-18): the offline client, the knife in the
-## first-person arms, one press, every 60 fps frame measured on a 16:9 view. The judge saw the blade snap 50-60 degrees
-## between two frames and freeze at the bottom edge for 120 ms although fc-weapons' lab swing turned it 20 a frame: the
-## lab drew the knife without the arms frame the game draws it in. Stepped at 60 fps (FIXED_FPS in game.sh).
-##   godot --headless --fixed-fps 60 --path . res://examples/headless_knife_swing.tscn
+## The knife's slash as the real client draws it (FC knife burst judge): the offline client, the knife in the first-person arms, one press, every 60
+## fps frame measured on a 16:9 view. The judge saw the blade snap 50-60 degrees between two frames and freeze at the bottom edge for 120 ms although
+## fc-weapons' lab swing turned it 20 a frame: the lab drew the knife without the arms frame the game draws it in.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const ViewarmsMatch := preload("viewarms_match.gd")
@@ -20,7 +18,7 @@ const HELD_FRAMES := 120
 const MAX_RAISED_FRAMES := 40
 ## How far the grip may sit from its rest and still be at rest: the idle sway moves it about 0.01 of the screen.
 const REST_GRIP := 0.03
-## The most the forearm may be nearer the eye than the wrist (FC knife judge 2026-12-18: the raised sleeve read 2-3 times the glove's wrist).
+## The most the forearm may be nearer the eye than the wrist (FC knife judge: the raised sleeve read 2-3 times the glove's wrist).
 const MAX_FLARE := 1.6
 ## The least the knife hand must travel (metres, in the figure's frame) through one slash seen from outside.
 const MIN_HAND_TRAVEL := 0.35
@@ -197,7 +195,7 @@ func _hud_steps_aside() -> void:
 	_check(drawn == 0, "hud: the ability tiles and the prompt are hidden on every frame of a swing (%d of %d drawn)" % [drawn, swinging])
 
 
-## Fire held for two seconds, as a player does (FC knife judge, tdm_default 2026-12-18: the knife parked raised for 1.25 s under held
+## Fire held for two seconds, as a player does (FC knife judge, tdm_default: the knife parked raised for 1.25 s under held
 ## fire): the blade is back at rest between swings, not raised for longer than one swing, and it rests before the hold ends.
 func _held_long(how: String, mash: bool) -> void:
 	await _frames(90)
@@ -330,3 +328,4 @@ func _finger_open_deg(fig: Object, skel: Skeleton3D) -> float:
 	for i in bones.size():
 		worst = maxf(worst, rad_to_deg(skel.get_bone_pose_rotation(bones[i]).angle_to(pose[i])))
 	return worst
+

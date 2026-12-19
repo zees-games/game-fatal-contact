@@ -60,7 +60,7 @@ class EdgeCourse:
 	var nav: GSBotNav = null
 	var landing_island: int = -1
 	## The landing island and its neighbours at its height: a floor a kerb splits is two islands
-	## to the mesh and one floor to a rider (surf_ski_2's bottom, 2026-10-13).
+	## to the mesh and one floor to a rider (surf_ski_2's bottom).
 	var landing_islands: PackedInt32Array = PackedInt32Array()
 	var pit_boxes: Array[AABB] = []
 

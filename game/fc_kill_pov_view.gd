@@ -316,7 +316,7 @@ func prepare_killer_arms(killer_id: int) -> void:
 			return
 	if _building_arms != null:
 		return
-	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles 2026-12-14).
+	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles).
 	_begin_arms(String(who[0]), who[1])
 	set_process(_building_arms != null)
 
@@ -331,10 +331,9 @@ func _process(_delta: float) -> void:
 		set_process(false)
 
 
-## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view
-## model holding each of [param weapons] (at most [constant RIGS]), the arms, the flash pool, the crosshair
-## and the ammo line. Returns the materials and meshes made, for the cover to draw once (their shaders).
-## In one frame; a cover that spreads it calls [method warm_rigs] a slice a frame, then [method warm_collect].
+## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view model holding each of [param weapons] (at
+## most [constant RIGS]), the arms, the flash pool, the crosshair and the ammo line. Returns the materials and meshes made, for the cover to draw once
+## (their shaders). In one frame; a cover that spreads it calls [method warm_rigs] a slice a frame, then [method warm_collect].
 func warm(weapons: Array) -> Array:
 	if not is_inside_tree() or hands != null:
 		return []
@@ -401,11 +400,9 @@ func warm_meshes(ids: Array, from: int, until_msec: int) -> int:
 	return FcKillPovWarm.meshes(self, ids, from, until_msec)
 
 
-## cl_killview_cache: parks a view model holding one gun some player has in hand that no parked one holds, so a kill
-## with it swaps rather than equips. The load parks only the starting and scoped guns (every gun in the table was
-## +247 MB RSS and 1.2 s of load on dm_pit); the rest follow what is actually carried. Past the cap the oldest parked
-## rig whose gun nobody holds takes it, and when every parked gun is in a hand nothing is built. One build a call;
-## true when nothing was built.
+## cl_killview_cache: parks a view model holding one gun some player has in hand that no parked one holds, so a kill with it swaps rather than equips.
+## The load parks only the starting and scoped guns (every gun in the table was +247 MB RSS and 1.2 s of load on dm_pit); the rest follow what is
+## actually carried. Past the cap the oldest parked rig whose gun nobody holds takes it, and when every parked gun is in a hand nothing is built.
 func warm_held() -> bool:
 	if not FcHitchCvars.killview_cache or not is_inside_tree() or hands != null or rules == null or not rules.has_method(&"players"):
 		return true
@@ -522,10 +519,9 @@ func _holds(weapon: Variant) -> bool:
 	return false
 
 
-## True when [param rig] holds [param id] as the art table has it now. A rig equipped while a late addon group streamed
-## holds the table's base-rifle stand-in under the right id, and a parked rig never re-equips once the group mounts
-## (its processing is stopped): footage-1217 showed a bolt sniper for a whole Carbine kill, and for the first frame of a
-## Machine Pistol one. Such a rig is re-equipped, never taken as holding the gun.
+## True when [param rig] holds [param id] as the art table has it now. A rig equipped while a late addon group streamed holds the table's base-rifle
+## stand-in under the right id, and a parked rig never re-equips once the group mounts (its processing is stopped): footage-1217 showed a bolt sniper
+## for a whole Carbine kill, and for the first frame of a Machine Pistol one. Such a rig is re-equipped, never taken as holding the gun.
 func _holds_current(rig: AwViewModel, id: StringName) -> bool:
 	if rig.equipped() != id:
 		return false
@@ -640,8 +636,8 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	FcViewArms.fit_fingers(_grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
 
 
-## The weapon a recorded aux hash names, else [member kill_weapon]: owner footage 2026-12-17 showed a kill view of an
-## Assault Rifle kill in bare hands (an unknown recorded weapon), and before that the last kill's parked shotgun.
+## The weapon a recorded aux hash names, else [member kill_weapon]: an unknown recorded weapon must not
+## show a kill view in bare hands or the last kill's parked weapon.
 func _weapon_in(hash_value: float) -> StringName:
 	var id := KillPov.weapon_of(hash_value)
 	return id if id != &"" else kill_weapon
@@ -792,3 +788,4 @@ static func mount(parent: Node, game: Object, target: Object, label: String, def
 	if defer_spare:
 		view._prepare_spare.call_deferred()
 	return view
+

@@ -115,12 +115,8 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		move.sanitise()
 		_game.tick({player.player_id: [move, GSWeaponCommand.new()]})
 		var here := player.controller.state.position
-		# A respawn is not a way out. The faller is a bot, and gs-bot sends one that stands still
-		# a few seconds with no way off back to a spawn (FcBots.unstrand): surf_flowing's noob
-		# room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
-		# A map's own teleport or lift is a way out, and so is a pit that kills (the death is the map's catch-all):
-		# only a spawn of a faller that never died, nor was swimming or on a ladder, is the bot's unstrand
-		# (a pool the walk cannot measure, surf_machine's pit 0, is not a sealed cell).
+		# A respawn is not a way out. The faller is a bot, and gs-bot sends one that stands still a few seconds with no way off back to a spawn
+		# (FcBots.unstrand): surf_flowing's noob room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
 		died = died or not player.is_alive()
 		var spawn_now := int(_game._spawned_tick.get(player.player_id, -1))
 		if spawn_now != spawned:
@@ -140,3 +136,4 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		if reach >= FALLOUT_OUT_AT:
 			break
 	return [reach, lowest]
+

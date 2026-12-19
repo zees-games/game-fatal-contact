@@ -159,12 +159,12 @@ func _play_window(window: Array) -> void:
 
 	# Everything sent in the window gets RELIABLE_SECONDS to land; the wait ends the moment
 	# it has. A drop fails "still connected" above. Twenty failed one run in twenty
-	# (2026-10-09). ENet doubles a reliable command's resend timeout every time it goes
+	#. ENet doubles a reliable command's resend timeout every time it goes
 	# unacknowledged, and a resend fails if the data OR its acknowledgement is lost: 36% a try at 20% each
 	# way, not 20%. Five failures in a row, about one command in a hundred and seventy (a
 	# window sends a few hundred), is 31 resend timeouts of ~230 ms, seven seconds; everything
 	# behind it on the channel waits too, because ENet delivers a channel in order. Six
-	# seconds was written for 20% a try and failed a run in eight on exactly that (2026-10-09).
+	# seconds was written for 20% a try and failed a run in eight on exactly that.
 	# Late is allowed; lost, duplicated or reordered is not, and that is what is checked.
 	await _until(func() -> bool:
 		return _got_notices.size() - got_notices_from >= _sent_notices.size() - notices_from \

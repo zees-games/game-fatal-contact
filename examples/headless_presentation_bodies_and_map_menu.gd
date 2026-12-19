@@ -176,7 +176,7 @@ func _check_late_kill_on_podium(client: FcClient) -> void:
 		"a kill replicated after the podium is up updates the banner", client.winner_reveal.subtitle_label.text)
 
 
-## The video review (2026-12-11): the podium showed cartoon heads. Each place now stands the player's person as the
+## The video review: the podium showed cartoon heads. Each place now stands the player's person as the
 ## match drew them (gs-ui 32's figure), and an emote key pressed by a player on the podium plays on that person.
 func _check_podium_people(client: FcClient) -> void:
 	if client.winner_reveal == null or not client.winner_reveal.is_active():

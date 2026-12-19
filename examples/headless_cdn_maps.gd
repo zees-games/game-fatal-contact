@@ -7,21 +7,6 @@ const FcModes := preload("../game/fc_modes.gd")
 ## Every published map pack the solo picker lists, fetched from a real content origin the way a
 ## native player's first launch meets it: the game's own content client ([GSGameStandaloneContent]),
 ## [method FcMaps.mount_delivered] with the latest.json fallback, then the map built from the mount.
-##
-## [codeblock]
-## XDG_DATA_HOME=<scratch> godot --headless --path . res://examples/headless_cdn_maps.tscn -- \
-##     --content-url https://x-tmc-storez/content --trust-key tmc-dev=$HOME/.config/dot/pack-dev.pub [--filter cp-] [--require-published]
-## [/codeblock]
-##
-## [b]Why it exists[/b] (Nightly fc-native-maps-not-loading): `headless_delivered` publishes its own
-## pack and fetches it, so it stayed green while 187 of the 205 listed packs were on no CDN after the
-## dev storez moved node. A pack that fails is asked for again over plain HTTP, so the run tells a pack the origin
-## does not have (its pinned manifest and latest.json both answer 404: a publish job, counted and listed)
-## from one it has but the game cannot load (a check failure: the CDN path, signature, mount or build broke).
-## `--require-published` makes the missing ones fail too.
-##
-## Opt-in, not in game.sh SUITES: it needs the network and a published origin. Use a scratch
-## XDG_DATA_HOME, or packs already in `user://gs_cloud` are mounted without a fetch.
 
 const SECTIONS := 2
 ## Map id prefix -> the mode such a map is converted for, which it must be able to host once mounted.
@@ -210,3 +195,4 @@ func _done() -> void:
 
 func _line(text: String) -> void:
 	print(text)
+

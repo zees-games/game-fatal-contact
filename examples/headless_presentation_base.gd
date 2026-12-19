@@ -48,10 +48,9 @@ var _skipped := 0
 var _player_file_was: int = -1
 
 
-## A presentation layer, set up. [param console] builds its console with no menu, which is
-## what a suite that wants the console alone needs; the client builds it after its menu
-## ([method FcPresentation.build_console]).
-## When the player's own settings document was last written, or -1 when there is none.
+## A presentation layer, set up. [param console] builds its console with no menu, which is what a suite that wants the console alone needs; the client
+## builds it after its menu ([method FcPresentation.build_console]). When the player's own settings document was last written, or -1 when there is
+## none.
 static func _player_file_stamp() -> int:
 	var path := ProjectSettings.globalize_path(FcPresentation.PLAYER_SETTINGS).path_join("game_fatal_contact.local.json")
 	return FileAccess.get_modified_time(path) if FileAccess.file_exists(path) else -1
@@ -500,7 +499,7 @@ func _test_own_body() -> void:
 
 ## [b]Looking down never puts the cut waist in the middle of the screen.[/b] In LEGS mode gs-player-char closes
 ## the cut belly with a flat disc on the hips (`OwnHipCap`); seen from above it reads as a head (owner's match
-## 2026-12-14: "looking down shows own body: brown disk head and camo legs"). Swept over the pitch and the
+##: "looking down shows own body: brown disk head and camo legs"). Swept over the pitch and the
 ## field-of-view setting's top half (100, the default, and 120, its top; horizontal at 4:3 as the setting is): from 50
 ## degrees down the disc's centre is off screen or at its rim.
 func _check_own_hip_cap(me: FcPlayer) -> void:
@@ -707,7 +706,8 @@ func _check_launcher_reload_hides_body(me: FcPlayer, client: FcClient) -> void:
 	_check(reloading and hidden and me.body_mesh.visible,
 		"reloading the launcher hides your own body, and it comes back after (reloading %s, hidden %s, back %s)"
 		% [reloading, hidden, me.body_mesh.visible])
-	# The shadow-only copy of your own body is for the lights: drawn by the eye it was a dark cut-out beside the gun (LMG judge 2026-12-16).
+	# The shadow-only copy of your own body is for the lights: drawn by the eye it was a dark cut-out beside the gun (LMG judge).
 	var own_bit := 1 << (me.OWN_SHADOW_LAYER - 1)
 	_check(me.camera != null and me.camera.cull_mask & own_bit == 0,
 		"the eye leaves out your own shadow copy's layer (cull mask %d)" % (me.camera.cull_mask if me.camera != null else -1))
+

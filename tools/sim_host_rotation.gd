@@ -1,15 +1,8 @@
 extends Node
 
-## The solo game as a player runs it (the client beside its own sim host), changed through delivered maps from the M menu
-## one after another, each change timed: the fetch, the host's answer, the client's build, the first life. Exits 1 when a
-## change fails, the link drops or the server process dies; on any of those it prints the host's state and its log's tail.
-## [codeblock] godot --headless --path . res://tools/sim_host_rotation.tscn -- [--maps hill-classic,cp-orange-final] [--bots 4] [/codeblock]
-## Content comes from the game's standalone origin and key (gs-game's content.json), as a delivered game's does.
-## [code]--cold_fetch 1[/code] gives this run an empty pack cache of its own (removed at the end), so every change downloads its
-## map as a first-time player's does; [code]--pack_cache <dir>[/code] names the cache instead and keeps it. Both are gs-cloud's
-## [code]GS_CLOUD_CACHE_DIR[/code], set before either process starts its content client: the sim server inherits it.
-## A cold run also hides the local map roots (`FcImportedMaps.LOCAL_ENV`), or a machine with the maps/imported link would
-## build every map from the link and fetch nothing.
+## The solo game as a player runs it (the client beside its own sim host), changed through delivered maps from the M menu one after another, each
+## change timed: the fetch, the host's answer, the client's build, the first life. Exits 1 when a change fails, the link drops or the server process
+## dies; on any of those it prints the host's state and its log's tail.
 
 const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcMaps := preload("../game/fc_maps.gd")
@@ -224,3 +217,4 @@ func _end() -> void:
 		var _gone := GSPaths.remove_tree(_cold_dir)
 	print("sim_host_rotation: %s" % ("ok" if _failed == 0 else "%d failure(s)" % _failed))
 	get_tree().quit(1 if _failed > 0 else 0)
+

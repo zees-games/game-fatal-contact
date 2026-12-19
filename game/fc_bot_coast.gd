@@ -56,10 +56,9 @@ static var _setup_last := PackedVector3Array()
 ## The setting bots' player ids and plan input bits (see [method FcBotContacts.setup_plan]).
 static var _setup_ids := PackedInt32Array()
 static var _setup_flags := PackedByteArray()
-## The schedule columns, one row per bot of [member _cols_minds] (see [method pack_row]); the tick they were last
-## gated at, so a tick that skipped them (or other bots) repacks them from the minds.
-## Loaded by path once gs-bot is at [constant COLS_LEVEL]: an older shell's gs-bot has no GSBotScheduleColumns and
-## coasts bot by bot (the class name would not parse there).
+## The schedule columns, one row per bot of [member _cols_minds] (see [method pack_row]); the tick they were last gated at, so a tick that skipped
+## them (or other bots) repacks them from the minds. Loaded by path once gs-bot is at [constant COLS_LEVEL]: an older shell's gs-bot has no
+## GSBotScheduleColumns and coasts bot by bot (the class name would not parse there).
 static var _cols: Variant = null
 static var _cols_known := -1
 static var _cols_minds: Array[FcBots.Mind] = []
@@ -437,3 +436,4 @@ static func _setup_brains(game: Object, world: FcBots.World, contacts: FcBotCont
 			var _resynced := mind.settings.sync()
 		if (a & 4) != 0:
 			var _role := objective.assign(_setup_ids[k], t.teams[_setup_rows[k]], mind.brain.settings.profile, mind.persona_bias)
+

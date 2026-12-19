@@ -1,13 +1,9 @@
 extends RefCounted
 ## headless_viewarms' "a first-person case reads as a case" measure, split out for the file size gate.
 
-## The real match judge saw a small dark gun-shaped piece hang right of the LMG's muzzle in every first-person frame
-## (FC lane B rm11 to rm13, lmg D2, 2026-12-18): with the gun firing all the time, a spent case just out of the port was
-## always on the screen, thrown up beside the barrel at 1.7 times life size, unlit brass in the shade of the gun. Measured
-## here from the real client's own shot effects, thrown from the real view model's port as the rig throws it: over its
-## first CASE_WATCH_S, the case is never longer on the screen than CASE_LONG_MAX of the screen's height, never above the
-## muzzle on the screen (it falls away beside the receiver, not into the sight picture), and its brass glows enough to
-## read in the gun's shade.
+## The real match judge saw a small dark gun-shaped piece hang right of the LMG's muzzle in every first-person frame (FC lane B rm11 to rm13, lmg D2):
+## with the gun firing all the time, a spent case just out of the port was always on the screen, thrown up beside the barrel at 1.7 times life size,
+## unlit brass in the shade of the gun.
 const CASE_WATCH_S := 0.35
 const CASE_LONG_MAX := 0.07
 const CASE_GLOW_MIN := 0.15
@@ -65,3 +61,4 @@ static func measure(suite: Node, vm: AwViewModel, fx: Node3D, id: StringName) ->
 
 static func body_camera(suite: Node) -> Camera3D:
 	return suite._client.get("player").camera
+

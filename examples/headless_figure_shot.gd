@@ -1,9 +1,8 @@
 extends RefCounted
 
-## A gun fired by others through a running jump. The judge saw the third-person rifle and revolver stand upright for one
-## frame on shots (real_match rifle burst f9, revolver f9, f18, f27): it was the front shoe, drawn 0.58 shins off the tucked
-## leg as a long dark rod beside the gun (the limb turn limit held the knee back while the foot control followed the clip).
-## Followed frame by frame: the muzzle's line, and each shoe on the end of its leg.
+## A gun fired by others through a running jump. The judge saw the third-person rifle and revolver stand upright for one frame on shots (real_match
+## rifle burst f9, revolver f9, f18, f27): it was the front shoe, drawn 0.58 shins off the tucked leg as a long dark rod beside the gun (the limb turn
+## limit held the knee back while the foot control followed the clip).
 
 const FcPlayer := preload("../game/fc_player.gd")
 
@@ -74,7 +73,7 @@ func run(target: FcPlayer) -> void:
 
 
 ## Somebody else switching guns keeps the carry pose, so the gun stays in the hands: hidden while switching, the judge saw a
-## swat's hands empty for about 10 frames with a muzzle spark at the chest (2026-12-17). Told and untold, as the gate does.
+## swat's hands empty for about 10 frames with a muzzle spark at the chest. Told and untold, as the gate does.
 func run_switch(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var _e := held.equip(AwWeaponArtTable.get_art(&"rifle"))
@@ -151,7 +150,7 @@ func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
 			"a remote SMG's fourth round in a burst draws its tracer %.2f deg above the view, where the server's recoil turned the bullet (above 0.2, dot %.3f)" % [up, dir.dot(aim)])
 
 
-## A snapshot that covers many shooters used to draw every shot in one frame (the 64-bot p95 tail): with a budget the first shot
+## A snapshot that covers many shooters would draw every shot in one frame (the 64-bot p95 tail): with a budget the first shot
 ## is drawn, the rest wait for later frames, and none waits past cl_fire_max_wait; budget 0 draws all at once.
 func _fire_budget_spreads(target: FcPlayer, fx: Object) -> void:
 	var keep_budget := FcPlayer.fire_budget_usec
@@ -222,3 +221,4 @@ func _figure_budget_spreads(target: FcPlayer) -> void:
 			"a figure budget of 0 steps all %d queued figures in one batch call (%d stepped, %d calls)" % [n, results[0][0], results[0][4]])
 	suite._check(results[1][0] >= 1 and results[1][0] < n and results[1][1] <= 3 and results[1][2] == n and absf(results[1][3] - n / 60.0) < 1e-6,
 			"a 1 us figure budget steps a first chunk (%d of %d), the rest within cl_figure_max_wait frames (%d frames), each once, the whole delta kept (%.4f s of %.4f)" % [results[1][0], n, results[1][1], results[1][3], n / 60.0])
+

@@ -416,10 +416,8 @@ func _post_head_fast(tick: int) -> bool:
 
 
 ## Settles the weapon a client's firing command says it fired with ([member fire_weapon]) in hand before the weapon tick judges the shot, when this
-## server's copy of the switch runs behind the client's: a slot request carried on a lost or repeated command started the switch a tick or more
-## later here, and the shot the client drew was refused as "Switching." (or fired the holstered gun) while the client counted a hit.
-## Only a switch already under way that this server has run for at least its holster and deploy ([method _switch_owed]) less [member fire_settle_slack_ticks] is settled,
-## so a claimed weapon cannot skip a switch: a weapon not carried, or a hand that is not switching to or from it, is left alone.
+## server's copy of the switch runs behind the client's: a slot request carried on a lost or repeated command started the switch a tick or more later
+## here, and the shot the client drew was refused as "Switching." (or fired the holstered gun) while the client counted a hit.
 func _settle_fired_weapon(index: int, tick: int) -> void:
 	if arsenal == null or not _command.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or not arsenal.has_method(&"settle_in_hand"):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
 		return
@@ -551,6 +549,7 @@ func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponC
 	# Sideways speed across the aim, positive right: the client's gun tilts with it, so the wall shot must too.
 	ctx.extra[&"strafe"] = wall_shot_strafe(state)
 	return ctx
+
 
 
 

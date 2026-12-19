@@ -69,14 +69,8 @@ func run(target: FcPlayer) -> void:
 				id, case[0], down, m.origin.y, MAX_DOWN_DEG, low])
 
 
-## The Rail Rifle carried by others (the sniper carry): FC judge, real_match charge_rifle round 8: the run carry pointed
-## straight at the floor, the support hand was off the gun, and a dark block stood above the right shoulder. Judge round 9
-## (after the hold fixes): crouched, idle or running, the support hand hung a hand-width under the fore-end (D1), and at spawn
-## and walking the gun hung one-handed, muzzle down at the hip (D3): the crouch, walk, deploy and after-a-shot cases.
-## [param batched] steps the figure as the real client does with cl_figure_batch on: queued by the body and stepped in one
-## GSHumanoidFigureBatch.animate_all, not by the figure's own animate.
-## [param toggled]: drawn as tools/real_match.sh films its own player, first person (the body's own view, the held gun hidden)
-## then seen from behind for [constant SEEN_FRAMES] frames, measured on that last frame, the one the capture saves.
+## The Rail Rifle carried by others (the sniper carry): FC judge, real_match charge_rifle round 8: the run carry pointed straight at the floor, the
+## support hand was off the gun, and a dark block stood above the right shoulder.
 func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 	var id := &"charge_rifle"
 	var path := ("batched" if batched else "own") + (", seen from behind for 0.2 s" if toggled else "")
@@ -154,10 +148,7 @@ func run_rail(target: FcPlayer, batched := false, toggled := false) -> void:
 	held.visible = true
 
 
-## The Rail Rifle carried by a body that really moves (FC judge, real_match charge_rifle: "the support hand leaves the rifle when
-## running"). The real match measured the support hand 0.051 m off the fore-end standing, 0.143 m at 1.1 m/s and 0.259 m at
-## 5.7 m/s, while [method run_rail] (the figure animated in place, the velocity only told) held it under 0.07 m: here the body
-## is carried along its velocity every frame, as [method FcPlayer.present] places it, and the figure steps in the batch.
+## The Rail Rifle carried by a body that really moves (FC judge, real_match charge_rifle: "the support hand leaves the rifle when running").
 func run_rail_moving(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var _e := held.equip(AwWeaponArtTable.get_art(&"charge_rifle"))
@@ -197,10 +188,8 @@ static func _support_gap(fig: Node3D, held: AwWorldModel) -> float:
 	return hand.distance_to(FigureForeEnd._fore_end(held))
 
 
-## A rifle fired by others while looking up (FC judge, real_match fc_military D3: "running with the rifle vertical through
-## the helmet, the left upper arm wrenched across the face", bots firing 20-28 degrees up). The carry's aim stance turns
-## the gun about the shoulder by the view's pitch: from behind a barrel aimed up reads as a stick standing over the head, and
-## a fore-end pushed out and up past the support arm's reach drags that arm across the face.
+## A rifle fired by others while looking up (FC judge, real_match fc_military D3: "running with the rifle vertical through the helmet, the left upper
+## arm wrenched across the face", bots firing 20-28 degrees up).
 func run_rifle_up(target: FcPlayer) -> void:
 	var id := &"carbine"
 	var held := target.held as AwWorldModel
@@ -250,10 +239,8 @@ func run_rifle_up(target: FcPlayer) -> void:
 		await suite.get_tree().process_frame
 
 
-## The rocket launcher carried by others, shouldered (the quad stays a hip-held heavy) (FC judge, real_match launcher: D1 one-handed at the right thigh with the
-## bell to the floor, D2 held across the waist pointing sideways, D3 the tube turning about 90 degrees between frames). Every
-## stance: the tube along the look and near level, at shoulder height, the support hand on it (not through a deploy), and no
-## turn of more than [constant MAX_LAUNCHER_STEP_DEG] between two frames.
+## The rocket launcher carried by others, shouldered (the quad stays a hip-held heavy) (FC judge, real_match launcher: D1 one-handed at the right
+## thigh with the bell to the floor, D2 held across the waist pointing sideways, D3 the tube turning about 90 degrees between frames).
 func run_launcher(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var fig: Node3D = target.figure
@@ -293,7 +280,7 @@ func run_launcher(target: FcPlayer) -> void:
 				var m: Transform3D = inv * held.muzzle_transform()
 				var dir := (-m.basis.z).normalized()
 				# The step is measured from the stance before too: going into and out of a reload snapped the tube between
-				# level and upright from one frame to the next (FC judge, launcher D3, lane B3 2026-12-18).
+				# level and upright from one frame to the next (FC judge, launcher D3, lane B3).
 				if last_dir != Vector3.ZERO:
 					worst_step = maxf(worst_step, rad_to_deg(last_dir.angle_to(dir)))
 				last_dir = dir
@@ -320,3 +307,4 @@ func run_launcher(target: FcPlayer) -> void:
 	for i in 30:
 		fig.animate(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
+

@@ -4,17 +4,9 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 
-## A map as wide as Source's whole extent gets a nav mesh, and a map change during its bake does not kill the host
-## (Nightly fc-cold-host-crash-1). hill-classic is 624 m square: in one grid its spans overflowed Recast's 24-bit compact
-## heightfield index, and the bake came back with 0 polygons or died with signal 11 in rcErodeWalkableArea on a worker,
-## which showed as a crash a few seconds into a cold change. It now bakes in tiles (gs-bot's span budget).
-## The bake and its edge join are waited out as bots wait (is_route_pending: on the tiled mesh the join's
-## SETTLE once waited forever, Nightly gsbot-nav-settle-hang-1), a route is asked between two spawns and the
-## bots must walk; then the map is reloaded and switched to harrington while hill-classic bakes.
-##
-## [codeblock]
-## ./game.sh test headless_nav_big_map
-## [/codeblock]
+## A map as wide as Source's whole extent gets a nav mesh, and a map change during its bake does not kill the host (Nightly fc-cold-host-crash-1).
+## hill-classic is 624 m square: in one grid its spans overflowed Recast's 24-bit compact heightfield index, and the bake came back with 0 polygons or
+## died with signal 11 in rcErodeWalkableArea on a worker, which showed as a crash a few seconds into a cold change.
 const BIG := &"hill-classic"
 const OTHER := &"harrington"
 const TICK_RATE := 64
@@ -152,3 +144,4 @@ func _walk(game: FcGame) -> float:
 func _baked(world: FcBots.World) -> bool:
 	var nav := world.nav_for_rides()
 	return nav != null and not nav.is_baking() and nav.mesh != null and nav.mesh.get_polygon_count() > 0
+

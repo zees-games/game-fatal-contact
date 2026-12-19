@@ -622,10 +622,9 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 	_check_unknown_weapon(view, cam, aux)
 
 
-## Owner footage (fc-footage-2026-12-05, theme D): a team killer's arms in the kill view were not the arms they had
-## held. The live view draws a worn team body's arms and hands only (FcViewArms.team_look, `not_arm`); the kill view
-## drew the whole body's mesh. A killer whose key names a worn body gets the live view's arms-only dress, on a parked
-## rig rebuilt for them and on a new one; a killer in their own look keeps the whole mesh, also on that same rig.
+## Owner footage (fc-footage, theme D): a team killer's arms in the kill view were not the arms they had held. The live view draws a worn team body's
+## arms and hands only (FcViewArms.team_look, `not_arm`); the kill view drew the whole body's mesh. A killer whose key names a worn body gets the live
+## view's arms-only dress, on a parked rig rebuilt for them and on a new one; a killer in their own look keeps the whole mesh, also on that same rig.
 func _check_killer_team_arms(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, killer: Array) -> void:
 	killer[0] = ["arena-player-00000041|fc_swat|ffa", GSHumanoidLook.stock(3)]
 	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
@@ -695,7 +694,7 @@ func _check_killer_arms_warm(view: KillPovView) -> void:
 	view.rules = was_rules
 
 
-## Owner win-native profiles 2026-12-14: every kill view hitched 230-310 ms building the killer's rig whole in one frame. prepare_killer_arms
+## Owner win-native profiles: every kill view hitched 230-310 ms building the killer's rig whole in one frame. prepare_killer_arms
 ## (called 0.25 s after the death) must only begin a staged build, finished a stage a frame by _process.
 func _check_prepare_staged(view: KillPovView) -> void:
 	var was_rules: Object = view.rules
@@ -716,7 +715,7 @@ func _check_prepare_staged(view: KillPovView) -> void:
 	view.rules = was_rules
 
 
-## Owner video 2026-12-14: "Killed by Bot 3" over a camera inside a wall. The behind-the-killer framing (`behind`) skipped the lens clearance, so a killcam
+## Owner video: "Killed by Bot 3" over a camera inside a wall. The behind-the-killer framing (`behind`) skipped the lens clearance, so a killcam
 ## camera placed against a wall stayed in it. Any replay camera ends outside a solid.
 func _check_behind_clear(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, wall_eye: Vector3, wall_dir: Vector3, mask: int) -> void:
 	var space := cam.get_world_3d().direct_space_state
@@ -735,7 +734,7 @@ func _check_behind_clear(view: KillPovView, cam: Camera3D, aux: PackedFloat32Arr
 	_check(not inside, "a behind-the-killer camera sunk in a wall ends outside it", str(cam.global_position))
 
 
-## Owner video 2026-12-14: the kill view showed Bot 3's machine pistol while Sorrel's battle rifle killed. A recording whose weapon hash reads empty
+## Owner video: the kill view showed Bot 3's machine pistol while Sorrel's battle rifle killed. A recording whose weapon hash reads empty
 ## (a remote killer whose mirrored weapon was not known yet) left the parked rig of the LAST kill's gun in the killer's hands. No known weapon: no gun.
 func _check_unknown_weapon(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
 	var held := aux.duplicate()
@@ -749,7 +748,7 @@ func _check_unknown_weapon(view: KillPovView, cam: Camera3D, aux: PackedFloat32A
 	var shown: StringName = view.hands.equipped() if view.hands != null else &"none"
 	view.present({})
 	_check(first != &"" and shown == &"", "a kill view whose recorded weapon is unknown draws no stale gun from the last kill", "first=%s unknown=%s" % [first, shown])
-	# Owner footage 2026-12-17: an Assault Rifle kill drawn in bare hands (or, shipped, the last kill's shotgun). The
+	# Owner footage: an Assault Rifle kill drawn in bare hands (or, shipped, the last kill's shotgun). The
 	# kill event's weapon is drawn while the recording's reads unknown; a recorded one still wins.
 	view.kill_weapon = &"rifle"
 	view.present({"camera": cam, "aux": blank, "fov": 75.0, "behind": false})
@@ -797,3 +796,4 @@ func _check_ghost_guns(view: Node, cam: Camera3D, aux: PackedFloat32Array, wall_
 	_client.set_process(client_ran)
 	await get_tree().process_frame
 	_check(Passes.ghost_passes(get_tree().root).is_empty(), "nor once the replay camera is no longer the one on screen")
+

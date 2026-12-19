@@ -2,10 +2,9 @@ extends RefCounted
 ## headless_viewarms' "nothing drawn in the first-person view apart from the gun and the arms" measure, split out for the
 ## file size gate.
 
-## The real match judge saw a small dark gun-shaped piece hang in the air right of the LMG's muzzle, at the same place on
-## the screen in every first-person frame while the world moved behind it (FC lane B rm11 to rm13, lmg D2, 2026-12-18): a
-## part of the held model's subtree drawn apart from the gun. Every visible mesh under the view model must touch, on the
-## screen, the box of the rest of the gun (within STRAY_GAP of the screen's height).
+## The real match judge saw a small dark gun-shaped piece hang in the air right of the LMG's muzzle, at the same place on the screen in every
+## first-person frame while the world moved behind it (FC lane B rm11 to rm13, lmg D2): a part of the held model's subtree drawn apart from the gun.
+## Every visible mesh under the view model must touch, on the screen, the box of the rest of the gun (within STRAY_GAP of the screen's height).
 const STRAY_GAP := 0.03
 ## Meshes smaller than this (a share of the screen's height) are effects' sparks, not parts.
 const STRAY_MIN := 0.004
@@ -55,4 +54,5 @@ static func _drawn(camera: Camera3D, g: GeometryInstance3D, size: Vector2) -> Re
 		var s := camera.unproject_position(p) / size
 		out = Rect2(s, Vector2.ZERO) if i == 0 else out.expand(s)
 	return out
+
 

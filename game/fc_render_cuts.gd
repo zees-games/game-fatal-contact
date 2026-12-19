@@ -1,7 +1,6 @@
-## Draw cuts for the crowd's small meshes (nightly perf-fc-render-prop-lead): a held gun's parts, a pooled effect quad, a
-## small shadow caster. One sweep over the tree applies them, [method revert] puts every touched node back, so a bench
-## can toggle them on the same frozen frame and compare pixels. Each cut is a number (0 = off) so it is a cvar too.
-## The sweep is cold (a tree walk); the cuts themselves cost nothing per frame.
+## Draw cuts for the crowd's small meshes (nightly perf-fc-render-prop-lead): a held gun's parts, a pooled effect quad, a small shadow caster. One
+## sweep over the tree applies them, [method revert] puts every touched node back, so a bench can toggle them on the same frozen frame and compare
+## pixels. Each cut is a number (0 = off) so it is a cvar too. The sweep is cold (a tree walk); the cuts themselves cost nothing per frame.
 extends RefCounted
 
 const OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -116,3 +115,4 @@ static func add_vars(local: GSConsoleLocal) -> void:
 			idle_quads = str(v).strip_edges() != "0"
 			return GSResult.success(1 if idle_quads else 0)
 	)
+

@@ -4,17 +4,12 @@ const CHANNEL := "arena.bots"
 ## A drop up to this many metres gets a reverse climb edge on a team map, and the ids those take.
 const LEDGE_CLIMB_MAX := 2.2
 const LEDGE_CLIMB_ID := 5000000
-## Maps that bake at a finer voxel than gs-bot's default 0.175 m, by map id. cp-orange-x3's ramp up to point 3 is 1.1 m
-## wide with a 0.81 m body: at 0.175 the eroded strip lands on the ramp's edge and the bots catch its corner and never
-## climb it. The result is sensitive to the cell (0.1 and 0.08 stall them there, 0.125 climbs it): keep
-## headless_control_point green when changing it. Other maps keep the default: 0.125 strands gg-woods' bots
-## (headless_bot_seek) and finer cells slow a surf bake past the ride-edge join's 240 s wait (headless_imported.rest).
+## Maps that bake at a finer voxel than gs-bot's default 0.175 m, by map id. cp-orange-x3's ramp up to point 3 is 1.1 m wide with a 0.81 m body: at
+## 0.175 the eroded strip lands on the ramp's edge and the bots catch its corner and never climb it. The result is sensitive to the cell (0.1 and 0.08
+## stall them there, 0.125 climbs it): keep headless_control_point green when changing it.
 const NAV_CELL_DEFAULT := 0.175
 const NAV_CELL_BY_MAP := {&"cp-orange-x3": 0.125}
-## Maps whose bake erodes by less than the body's radius, by map id. The ramp up to cp-orange-x3's point 3 is 1.1 m wide:
-## eroded by the 0.405 m body at any cell the strip left is 0 to 1 cells wide, so whether it joins the mesh depends on how
-## the bake grid lands on the geometry and the bots flip between climbing it and standing 13 m below the point (the suite
-## passed or stalled run to run on the same commit). 0.3 m leaves a 3-cell strip at 0.125 m.
+## Maps whose bake erodes by less than the body's radius, by map id.
 const NAV_RADIUS_BY_MAP := {&"cp-orange-x3": 0.3}
 ## [code]fc_surf.gd[/code]'s CACHE: that script loads by path only (gs-bot 4), so it is not preloaded here.
 const SURF_CACHE := "res://maps/surf/%s.surf.json"
@@ -624,3 +619,4 @@ class NavWorld:
 			_graph = graph
 		_graph_at = _tick
 		return _graph
+

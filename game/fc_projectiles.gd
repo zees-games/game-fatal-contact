@@ -397,10 +397,9 @@ func _sweep(f: Flying, step: Vector3) -> GSHitbox.Hit:
 	var grace := 1 if f.spawn.fuse_ticks <= 0 else maxi(1, roundi(THROWER_GRACE_SEC / _tick_seconds))
 	var excluded: Array = [shooter] if shooter != null and f.age_ticks <= grace else []
 
-	# [b]Running or surfing, the rocket went off inside the shooter.[/b] The shooter's boxes move on at their own
-	# speed while the missile leaves the muzzle at its own; past the grace they still hold the missile's position,
-	# so the sweep hit them at 0 m. Keep the shooter out for as long as the missile is inside them, bounded so a
-	# rocket cannot ride in a body forever.
+	# [b]Running or surfing, the rocket went off inside the shooter.[/b] The shooter's boxes move on at their own speed while the missile leaves the
+	# muzzle at its own; past the grace they still hold the missile's position, so the sweep hit them at 0 m. Keep the shooter out for as long as the
+	# missile is inside them, bounded so a rocket cannot ride in a body forever.
 	if shooter != null and excluded.is_empty() and float(f.age_ticks) * _tick_seconds <= SHOOTER_INSIDE_MAX_SEC \
 			and shooter.has_method(&"contains_point") and bool(shooter.call(&"contains_point", f.position)):
 		excluded.append(shooter)
@@ -489,3 +488,4 @@ func describe() -> Dictionary:
 		if f.resting:
 			resting += 1
 	return {"live": _live.size(), "resting": resting}
+

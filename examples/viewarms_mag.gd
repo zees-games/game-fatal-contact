@@ -1,11 +1,9 @@
 extends RefCounted
 ## headless_viewarms' "is the magazine seen leaving and entering, in the support hand" measure, split out for the file size gate.
 
-## The real match judge saw the SMG's reload as a support glove travelling round an empty magwell while the count jumped 0 to
-## 30 (FC lane B rm12 smg D1, D2 and D8, 2026-12-18): the magazine was pulled below the screen's edge or under the HUD's
-## ammo and slot column, so no frame showed it, and the glove floated in the air beside the gun. Measured on the real client's
-## real reload: the magazine out of its well, drawn on the screen clear of the HUD's corner, for at least MAG_SEEN_S, and the
-## support glove within MAG_HAND_SHARE of the screen's height of it for at least MAG_HELD_SHARE of that time.
+## The real match judge saw the SMG's reload as a support glove travelling round an empty magwell while the count jumped 0 to 30 (FC lane B rm12 smg
+## D1, D2 and D8): the magazine was pulled below the screen's edge or under the HUD's ammo and slot column, so no frame showed it, and the glove
+## floated in the air beside the gun.
 const MAG_SEEN_S := 0.35
 const MAG_HAND_SHARE := 0.12
 const MAG_HELD_SHARE := 0.6
@@ -97,3 +95,4 @@ static func _magazine(vm: AwViewModel) -> Node3D:
 			if child is Node3D and (child as Node3D).visible and child.get_meta(&"part", &"") in [&"box_magazine", &"drum_magazine", &"ammo_box"]:
 				return child
 	return null
+

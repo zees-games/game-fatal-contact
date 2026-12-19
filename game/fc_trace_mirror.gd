@@ -1,15 +1,7 @@
 extends RefCounted
-## gs-sim's collision mirror of the map in play (cvar `sv_trace_mirror`): the static bodies under the map's
-## collision root copied once into a native BVH (`GSSimTraceMirror`), so a player's native motor asks it for its
-## cast, rest and overlap queries instead of the physics space, server and predicting client alike (the cvar is
-## replicated), except near anything it does not hold ([method clear_near]). Moving bodies (AnimatableBody3D, the
-## `trace_dynamic` group) are re-posed once a tick.
-## Off by default: rest and overlap match Godot Physics exactly (SAT port), but Godot's cast_motion carries a shape's
-## shortened motion into the next object's test in BVH order, so the mirror's casts can report an earlier hit than
-## the space does; the suite headless_motor_mirror counts those. Without the library, or at 0, every query asks the space.
-## A map that ships a baked blob beside its manifest ([method bake_path], written by [code]to_bytes[/code]) loads its
-## static part from it instead of walking the scene; moving bodies are still read from the scene.
-## Typed loosely on purpose: a build without the class still parses this file.
+## gs-sim's collision mirror of the map in play (cvar `sv_trace_mirror`): the static bodies under the map's collision root copied once into a native
+## BVH (`GSSimTraceMirror`), so a player's native motor asks it for its cast, rest and overlap queries instead of the physics space, server and
+## predicting client alike (the cvar is replicated), except near anything it does not hold ([method clear_near]).
 
 ## Cvar `sv_trace_mirror`: 0 asks the physics space for every motor query (the reference and the fallback).
 static var enabled := false
@@ -130,10 +122,8 @@ static func bind_body(body: Object, mirror: Object) -> bool:
 	return bool(world.call(&"set_trace_world", mirror))
 
 
-## Whether everything [param world] could touch this tick is in the motor's mirror: within [constant NEAR_RADIUS] plus
-## [param travel] of its middle there is only static brush under [param root] that it does not exclude. A mover (the
-## motor's mirror does not follow movers yet), a toy or weapon drop (never mirrored), a physics hull, or a mirrored
-## brush the body excludes sends the body back to the space, so those still collide exactly as before.
+## Whether everything [param world] could touch this tick is in the motor's mirror: within [constant NEAR_RADIUS] plus [param travel] of its middle
+## there is only static brush under [param root] that it does not exclude.
 static func clear_near(world: GSFpsPhysicsBody, feet: Vector3, height: float, travel: float, root: Node3D) -> bool:
 	var space := root.get_world_3d().direct_space_state if root.is_inside_tree() else null
 	if space == null:
@@ -156,10 +146,9 @@ static func clear_near(world: GSFpsPhysicsBody, feet: Vector3, height: float, tr
 	return true
 
 
-## Once a tick before the players' loop, on every end that simulates (the server, and a client predicting its own
-## player, so both ask the same world): every player's native motor collides against the map's mirror while
-## [member enabled] (a replicated cvar) and gs-sim has it, except a player with something unmirrored near
-## ([method clear_near]), who asks the space that tick. [param players] holds FcPlayer nodes.
+## Once a tick before the players' loop, on every end that simulates (the server, and a client predicting its own player, so both ask the same world):
+## every player's native motor collides against the map's mirror while [member enabled] (a replicated cvar) and gs-sim has it, except a player with
+## something unmirrored near ([method clear_near]), who asks the space that tick. [param players] holds FcPlayer nodes.
 static func bind_players(game: Object, players: Array) -> void:
 	var mirror: Object = of_game(game) if motor_available() else null
 	if mirror == null and _bound_mirror == 0:
@@ -184,3 +173,4 @@ static func bind_players(game: Object, players: Array) -> void:
 			near_fallbacks += 1
 		if bind_body(world, use):
 			FcNativePhases.tally(FcNativePhases.MIRROR, true)
+

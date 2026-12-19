@@ -102,6 +102,8 @@ func _test_the_loadout_menu() -> void:
 		"in warmup a choice is in the player's hands at once", str(now))
 
 	game.match_node.state = GSMatch.State.LIVE
+	# Forcing the state past a round's countdown leaves its freeze (unhurtable) on until the next sync; let it go now.
+	game._sync_round_freeze()
 	me.health.spawn_protection_ticks = 0
 	me.health.invulnerable_until_tick = -1
 	# A joiner is spawned in the warmup now, and the instant-swap rule's window runs from that spawn: they are past it.
