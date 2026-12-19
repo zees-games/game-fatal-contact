@@ -78,6 +78,8 @@ const MAX_BOUNCES := 12
 ## Seconds a thrown grenade ignores its thrower (8 ticks at 66; the same time at any rate), against one tick for a rocket.
 ## Longer, because a grenade lobbed while running forward is overtaken by its thrower's own hull on the second or third tick, and then bounces off their face.
 const THROWER_GRACE_SEC := 0.12
+## The longest a projectile keeps passing through its own shooter while it is still inside their body (see [method _sweep]).
+const SHOOTER_INSIDE_MAX_SEC := 0.5
 
 ## How far off the surface it struck an impact goes off, in metres: enough that the splash's line-of-sight rays
 ## start in the air (see [method _off_surface]).
@@ -394,6 +396,14 @@ func _sweep(f: Flying, step: Vector3) -> GSHitbox.Hit:
 	# face. After that it may.
 	var grace := 1 if f.spawn.fuse_ticks <= 0 else maxi(1, roundi(THROWER_GRACE_SEC / _tick_seconds))
 	var excluded: Array = [shooter] if shooter != null and f.age_ticks <= grace else []
+
+	# [b]Running or surfing, the rocket went off inside the shooter.[/b] The shooter's boxes move on at their own
+	# speed while the missile leaves the muzzle at its own; past the grace they still hold the missile's position,
+	# so the sweep hit them at 0 m. Keep the shooter out for as long as the missile is inside them, bounded so a
+	# rocket cannot ride in a body forever.
+	if shooter != null and excluded.is_empty() and float(f.age_ticks) * _tick_seconds <= SHOOTER_INSIDE_MAX_SEC \
+			and shooter.has_method(&"contains_point") and bool(shooter.call(&"contains_point", f.position)):
+		excluded.append(shooter)
 
 	# Team-mates it was launched inside, for the same grace and then for as long as it is
 	# still inside them: a rocket aimed down through a friend's chest is in their boxes for

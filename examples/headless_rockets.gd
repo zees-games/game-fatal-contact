@@ -14,8 +14,8 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 ## [codeblock] godot --headless --path . res://examples/headless_rockets.tscn [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_SECTIONS := 5
-const EXPECTED_CHECKS := 54
+const EXPECTED_SECTIONS := 6
+const EXPECTED_CHECKS := 56
 
 var _checks := 0
 var _failed := 0
@@ -60,6 +60,7 @@ func _run() -> void:
 	_test_rules(game)
 	await _test_grenades(game)
 	await _test_rocketjump(game, 10, 11)
+	await _test_no_self_burst(game, 10)
 	await _test_launcher_reload(game, 11)
 	_test_view_and_menu(game)
 
@@ -242,6 +243,39 @@ func _fire_down(game: FcGame, shooter: int, def: GSWeaponDef) -> void:
 	spawn.owner_entity = shooter
 	spawn.tick = game.current_tick()
 	game.projectiles.launch(spawn)
+
+
+## A missile that leaves the muzzle slower than the shooter moves is still inside their body after the one-tick grace:
+## it must stay in flight (self-burst while running or surfing), then fly on.
+func _test_no_self_burst(game: FcGame, shooter: int) -> void:
+	_entered += 1
+	print("no self burst")
+	game.combat.rules.self_damage = true
+	game.end_spawn_protection(shooter)
+	game.projectiles.clear()
+	var def := _rocketjump_def()
+	var b := def.tuning as GSWeaponBallistics
+	var at := game.player_for(shooter).controller.state.position
+	var hp := game.combat.health_of(shooter).health
+	var spawn := GSWeaponSpawn.new()
+	spawn.id = def.id
+	spawn.origin = at + Vector3(0.0, 1.0, 0.0)
+	spawn.velocity = Vector3(0.0, 0.0, 2.0)
+	spawn.radius = 0.1
+	spawn.life_ticks = TICK_RATE * 2
+	spawn.damage_type = b.splash_type if b.splash_type != null else b.damage_type
+	spawn.splash_radius = b.splash_radius
+	spawn.splash_damage = b.splash_damage
+	spawn.owner_entity = shooter
+	spawn.tick = game.current_tick()
+	game.projectiles.launch(spawn)
+	for _k in 4:
+		game.tick({})
+		await get_tree().physics_frame
+	_check(game.projectiles.live_count() == 1, "a missile still inside its shooter after the first tick is not detonated on them", str(game.projectiles.live_count()))
+	_check(is_equal_approx(game.combat.health_of(shooter).health, hp), "and the shooter is unhurt", "%s -> %s" % [hp, game.combat.health_of(shooter).health])
+	game.projectiles.clear()
+	_finished += 1
 
 
 ## How far [param id] rises over [param ticks] from where they stand now.
