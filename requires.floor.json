@@ -1,9 +1,9 @@
 {
   "format": 1,
   "addons": {
-    "fc_weapons": 70,
+    "fc_weapons": 73,
     "gs_fx": 12,
-    "gs_game": 68,
+    "gs_game": 75,
     "gs_weapon": 71,
     "gs_bot": 65,
     "gs_audio": 22,
@@ -12,7 +12,7 @@
     "gs_map": 53,
     "gs_menu": 27,
     "gs_net": 34,
-    "gs_player_char": 109,
+    "gs_player_char": 116,
     "gs_player_controller": 63,
     "gs_props": 6,
     "gs_replay": 13,

@@ -198,3 +198,14 @@ static func arm_seen(cam: Camera3D, at: Dictionary, size: Vector2, side: String)
 		if px.x >= 0.0 and px.y >= 0.0 and px.x <= size.x and px.y <= size.y:
 			return true
 	return false
+
+
+## The support target in the gun's own space: the hands are posed in a frame shrunk toward the eye (AwHandsFrame, life-size
+## hands), so grip.support_world() lies on the same eye ray as the gun's fore-end but nearer, and measured against the gun's
+## parts it read 0.3-0.7 m "off" on a hand that sat on the fore-end on screen (lane B5a 2026-12-18).
+static func support_on_gun(view, grip: GSViewGrip) -> Vector3:
+	var animated = view.get("_animated") if view != null else null
+	var frame = view.get("_hands_frame") if view != null else null
+	if animated is Node3D and frame != null and grip.anchor == frame and (view as Node3D).is_inside_tree():
+		return (view as Node3D).global_transform * (animated as Node3D).transform * grip.support
+	return grip.support_world()

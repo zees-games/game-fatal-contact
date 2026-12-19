@@ -681,7 +681,7 @@ static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float
 		return
 	# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
 	var own := model.art_hand_scale()
-	var art: Variant = model.get(&"_art")
+	var art: AwWeaponVisual = model._art
 	var by_id := float(hand_scale_by_id.get(art.id, 1.0)) if art != null else 1.0
 	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * by_id * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
 	var fore := model.art_forearm_scale()

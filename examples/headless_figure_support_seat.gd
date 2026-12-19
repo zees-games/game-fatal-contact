@@ -40,6 +40,25 @@ const MEASURED := 90
 const SHOT_EVERY := 6
 
 var suite: GSGameCheckSuite
+var _m_worst: float = 0.0
+var _m_worst_at: String = ""
+var _m_sum: float = 0.0
+var _m_n: int = 0
+var _m_two: int = 0
+var _m_aim_gap: float = 0.0
+var _m_mark_gap: float = 0.0
+var _m_sw: float = 0.0
+var _m_wrist_gap: float = 0.0
+var _m_short: float = -9.0
+var _m_wrap: float = 0.0
+var _m_handed: int = 0
+var _m_on_node: int = 0
+var _m_travel_lo: Vector3 = Vector3.INF
+var _m_travel_hi: Vector3 = -Vector3.INF
+var _m_cups: int = 0
+var _m_cup_worst: float = 0.0
+var _m_drop_worst: float = -90.0
+var _m_grip_low: float = INF
 
 
 func _init(p_suite: GSGameCheckSuite) -> void:
@@ -66,129 +85,140 @@ func run(target: FcPlayer) -> void:
 		# name, speed, firing, crouched, reloading
 		for case: Array in [["stand", 0.0, false, false, false], ["run", 5.74, false, false, false], ["fire", 0.0, true, false, false],
 				["crouch walk", 1.6, false, true, false], ["reload", 0.0, false, false, true]]:
-			var worst := 0.0
-			var worst_at := ""
-			var sum := 0.0
-			var n := 0
-			var two := 0
-			var aim_gap := 0.0
-			var mark_gap := 0.0
-			var sw := 0.0
-			var wrist_gap := 0.0
-			var short := -9.0
-			var wrap := 0.0
-			var handed := 0
-			var on_node := 0
-			var travel_lo := Vector3.INF
-			var travel_hi := -Vector3.INF
-			var cups := 0
-			var cup_worst := 0.0
-			var drop_worst := -90.0
-			var grip_low := INF
-			# A reload is watched for one whole cycle of the support hand (a launcher's is three seconds), not a fixed second.
-			var reload_frames := maxi(MEASURED, ceili(float(held._cycle_seconds()) * 60.0) + 10) if case[4] else MEASURED
-			for i in SETTLE + reload_frames:
-				fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
-						"crouched": case[3], "crouch": 1.0 if case[3] else 0.0, "on_floor": true, "vertical": 0.0})
-				if case[2] and i % SHOT_EVERY == 0:
-					held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
-				if case[4]:
-					held.on_reloading(i >= SETTLE / 2 and i < SETTLE / 2 + reload_frames)
-				target._follow_fore_end(false)
-				FcPlayer.open_figure_batch()
-				target._step_figure(float(case[1]), 1.0 / 60.0)
-				FcPlayer.close_figure_batch()
-				await suite.get_tree().process_frame
-				if i < SETTLE:
-					continue
-				if not held._two_art:
-					# A sidearm's support hand cups under the gun hand at the carry's own point (gs-player-char CUP_REACH).
-					if fig.has_method(&"_cup") and fig._cup():
-						cups += 1
-						cup_worst = maxf(cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * fig._support_target()))
-					continue
-				two += 1
-				var palm := FigureForeEnd.support_palm(sk)
-				# The point as the figure was handed it this step (fc-weapons' reachable fore-end or reload path), not one
-				# sampled again after: a reload moves it 5 cm a frame.
-				var want: Vector3 = fig.support_point if fig.support_point.is_finite() else held._reachable(held._support_world(), fig)
-				var gap := palm.distance_to(want)
-				# Holding the gun's own drawn fore-end is on the gun too, as the reload eases out on fc-weapons' side.
-				if fig._support_on_node().is_finite():
-					gap = minf(gap, palm.distance_to(sk.global_transform * fig._support_on_node()))
-				if gap > worst:
-					worst_at = "frame %d, on node %s, reload %.2f, swap %.2f, own target %.3f, regrip %.2f, handed %s, wrap %.2f, eased %s, clip %s" % [i, fig._support_on_node().is_finite(), float(fig.carry.reload), float(fig.carry.swap), palm.distance_to(sk.global_transform * fig._support_target()), float(fig._regrip_blend), fig._handed(), float(fig._wrap_w), fig.carry.eased, fig.clip]
-				worst = maxf(worst, gap)
-				aim_gap = maxf(aim_gap, palm.distance_to(sk.global_transform * fig._support_target()))
-				mark_gap = maxf(mark_gap, palm.distance_to(FigureForeEnd._fore_end(held)))
-				sw += float(fig._support_weight)
-				wrap += float(fig._wrap_w)
-				handed += 1 if fig._handed() else 0
-				on_node += 1 if fig._support_on_node().is_finite() else 0
-				var p_s := sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin
-				var p_e := sk.get_bone_global_pose(sk.find_bone("LowerArm.L")).origin
-				var p_w := sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
-				short = maxf(short, fig._support_target().distance_to(p_s) - p_s.distance_to(p_e) - p_e.distance_to(p_w))
-				wrist_gap = maxf(wrist_gap, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin.distance_to(sk.global_transform * fig._support_target()))
-				sum += gap
-				n += 1
-				var local := held._holder.global_transform.affine_inverse() * palm
-				travel_lo = travel_lo.min(local)
-				travel_hi = travel_hi.max(local)
-				if case[4] and float(fig.carry.reload) >= 0.99:
-					var gun_now := held.get(&"_weapon") as Node3D
-					if gun_now != null:
-						var to_fig := fig.global_transform.affine_inverse()
-						var fwd := (to_fig.basis * -gun_now.global_transform.basis.z).normalized()
-						drop_worst = maxf(drop_worst, rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0))))
-						grip_low = minf(grip_low, (to_fig * held._holder.global_position).y)
-			held.on_reloading(false)
-			# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
-			# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
-			var curl := _bend(sk, "Middle2.L")
-			# The hand across the bore, not along it: the kit has no hand bone, so the fingers ran along the forearm, along the
-			# barrel, and curled up out of sight behind the gun; from outside only the flat back of the hand showed (FC judge,
-			# B5a round 2, shotgun "open palm under the fore-end"). The wrist-to-knuckle line, in the gun's frame, must lie
-			# mostly across the barrel (its X) where the arm reaches; past the reach the hand is not turned (launcher).
-			var gun := held.get(&"_weapon") as Node3D
-			var across := 1.0
-			if gun != null:
-				var w0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
-				var k0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle2.L"))).origin
-				var line := gun.global_transform.basis.orthonormalized().inverse() * (k0 - w0)
-				across = absf(line.x) / maxf(line.length(), 1e-6)
-			if two == 0 and cups > 0 and not case[4]:
-				print("  support seat %s %s: cup grip, palm %.3f m off the carry's cup point worst, %d frames, middle finger bent %.0f degrees" % [id, case[0], cup_worst, cups, curl])
-				suite._check(cup_worst < MAX_GAP_M, "%s %s: the support palm cupped under the gun hand" % [id, case[0]],
-					"worst %.3f m (limit %.3f)" % [cup_worst, MAX_GAP_M])
-				suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun hand, not an open palm" % [id, case[0]],
-					"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
-			if two == 0:
-				print("  support seat %s %s: one-handed (no support point), cup frames %d" % [id, case[0], cups])
-				continue
-			var travel := (travel_hi - travel_lo).length()
-			print("  support seat %s %s: palm %.3f m off the support point worst (mean %.3f), palm travel on the gun %.3f m; off the figure's own target %.3f, off the fore_end marker %.3f, support weight %.2f, wrist off target %.3f, wrap %.2f, handed %d, on node %d of %d, target past the arm by %.3f (skeleton units)"
-				% [id, case[0], worst, sum / maxi(n, 1), travel, aim_gap, mark_gap, sw / maxi(n, 1), wrist_gap, wrap / maxi(n, 1), handed, on_node, n, short])
-			var known := "%s %s" % [id, case[0]]
-			var limit: float = float(KNOWN[known][0]) if KNOWN.has(known) else MAX_GAP_M
-			if KNOWN.has(known) and worst >= MAX_GAP_M and worst < limit:
-				print("  KNOWN %s: palm %.3f m off (limit %.2f, known cap %.3f): %s" % [known, worst, MAX_GAP_M, limit, KNOWN[known][1]])
-			else:
-				suite._check(worst < limit, "%s %s: the support palm on the gun, not off it" % [id, case[0]],
-					"worst %.3f m (limit %.3f) at %s" % [worst, limit, worst_at])
-			if not case[4]:
-				suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun, not an open palm" % [id, case[0]],
-					"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
-			if not case[4] and short <= REACH_SLACK_M:
-				suite._check(across >= MIN_ACROSS, "%s %s: the support hand across the fore-end, not along the barrel" % [id, case[0]],
-					"wrist-to-knuckle line %.2f across the bore (want %.2f)" % [across, MIN_ACROSS])
-			if case[4] and id != &"launcher" and grip_low < INF:
-				print("  support seat %s reload: muzzle %.0f degrees down worst, grip %.2f m over the feet lowest" % [id, drop_worst, grip_low])
-				suite._check(drop_worst <= MAX_RELOAD_DROP_DEG and grip_low >= MIN_RELOAD_GRIP_M, "%s reload: the gun at the chest, near level, not at the hip muzzle down" % id,
-					"muzzle %.0f degrees down (most %.0f), grip %.2f m (least %.2f)" % [drop_worst, MAX_RELOAD_DROP_DEG, grip_low, MIN_RELOAD_GRIP_M])
-			if case[4]:
-				suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
-					"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
+			await _measure(target, fig, held, case)
+			_judge(fig, held, sk, id, case)
+
+
+## Steps [param fig] through [param case] (name, speed, firing, crouched, reloading) and gathers the support hand's numbers.
+func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) -> void:
+	var sk: Skeleton3D = fig.skeleton()
+	_m_worst = 0.0
+	_m_worst_at = ""
+	_m_sum = 0.0
+	_m_n = 0
+	_m_two = 0
+	_m_aim_gap = 0.0
+	_m_mark_gap = 0.0
+	_m_sw = 0.0
+	_m_wrist_gap = 0.0
+	_m_short = -9.0
+	_m_wrap = 0.0
+	_m_handed = 0
+	_m_on_node = 0
+	_m_travel_lo = Vector3.INF
+	_m_travel_hi = -Vector3.INF
+	_m_cups = 0
+	_m_cup_worst = 0.0
+	_m_drop_worst = -90.0
+	_m_grip_low = INF
+	# A reload is watched for one whole cycle of the support hand (a launcher's is three seconds), not a fixed second.
+	var reload_frames := maxi(MEASURED, ceili(float(held._cycle_seconds()) * 60.0) + 10) if case[4] else MEASURED
+	for i in SETTLE + reload_frames:
+		fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
+				"crouched": case[3], "crouch": 1.0 if case[3] else 0.0, "on_floor": true, "vertical": 0.0})
+		if case[2] and i % SHOT_EVERY == 0:
+			held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+		if case[4]:
+			held.on_reloading(i >= SETTLE / 2 and i < SETTLE / 2 + reload_frames)
+		target._follow_fore_end(false)
+		FcPlayer.open_figure_batch()
+		target._step_figure(float(case[1]), 1.0 / 60.0)
+		FcPlayer.close_figure_batch()
+		await suite.get_tree().process_frame
+		if i < SETTLE:
+			continue
+		if not held._two_art:
+			# A sidearm's support hand cups under the gun hand at the carry's own point (gs-player-char CUP_REACH).
+			if fig.has_method(&"_cup") and fig._cup():
+				_m_cups += 1
+				_m_cup_worst = maxf(_m_cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * fig._support_target()))
+			continue
+		_m_two += 1
+		var palm := FigureForeEnd.support_palm(sk)
+		# The point as the figure was handed it this step (fc-weapons' reachable fore-end or reload path), not one
+		# sampled again after: a reload moves it 5 cm a frame.
+		var want: Vector3 = fig.support_point if fig.support_point.is_finite() else held._reachable(held._support_world(), fig)
+		var gap := palm.distance_to(want)
+		# Holding the gun's own drawn fore-end is on the gun too, as the reload eases out on fc-weapons' side.
+		if fig._support_on_node().is_finite():
+			gap = minf(gap, palm.distance_to(sk.global_transform * fig._support_on_node()))
+		if gap > _m_worst:
+			_m_worst_at = "frame %d, on node %s, reload %.2f, swap %.2f, own target %.3f, regrip %.2f, handed %s, wrap %.2f, eased %s, clip %s" % [i, fig._support_on_node().is_finite(), float(fig.carry.reload), float(fig.carry.swap), palm.distance_to(sk.global_transform * fig._support_target()), float(fig._regrip_blend), fig._handed(), float(fig._wrap_w), fig.carry.eased, fig.clip]
+		_m_worst = maxf(_m_worst, gap)
+		_m_aim_gap = maxf(_m_aim_gap, palm.distance_to(sk.global_transform * fig._support_target()))
+		_m_mark_gap = maxf(_m_mark_gap, palm.distance_to(FigureForeEnd._fore_end(held)))
+		_m_sw += float(fig._support_weight)
+		_m_wrap += float(fig._wrap_w)
+		_m_handed += 1 if fig._handed() else 0
+		_m_on_node += 1 if fig._support_on_node().is_finite() else 0
+		var p_s := sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin
+		var p_e := sk.get_bone_global_pose(sk.find_bone("LowerArm.L")).origin
+		var p_w := sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
+		_m_short = maxf(_m_short, fig._support_target().distance_to(p_s) - p_s.distance_to(p_e) - p_e.distance_to(p_w))
+		_m_wrist_gap = maxf(_m_wrist_gap, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin.distance_to(sk.global_transform * fig._support_target()))
+		_m_sum += gap
+		_m_n += 1
+		var local := held._holder.global_transform.affine_inverse() * palm
+		_m_travel_lo = _m_travel_lo.min(local)
+		_m_travel_hi = _m_travel_hi.max(local)
+		if case[4] and float(fig.carry.reload) >= 0.99:
+			var gun_now := held.get(&"_weapon") as Node3D
+			if gun_now != null:
+				var to_fig := fig.global_transform.affine_inverse()
+				var fwd := (to_fig.basis * -gun_now.global_transform.basis.z).normalized()
+				_m_drop_worst = maxf(_m_drop_worst, rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0))))
+				_m_grip_low = minf(_m_grip_low, (to_fig * held._holder.global_position).y)
+
+
+## Judges what [method _measure] gathered for [param id] doing [param case].
+func _judge(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, id: StringName, case: Array) -> void:
+	held.on_reloading(false)
+	# The support fingers closed round the fore-end, read after the last measured frame: the outside view's open flat
+	# palm under the gun (FC judge, B5a round 1: shotgun D1, launcher D2, revolver D3) is a support Middle2.L at rest.
+	var curl := _bend(sk, "Middle2.L")
+	# The hand across the bore, not along it: the kit has no hand bone, so the fingers ran along the forearm, along the
+	# barrel, and curled up out of sight behind the gun; from outside only the flat back of the hand showed (FC judge,
+	# B5a round 2, shotgun "open palm under the fore-end"). The wrist-to-knuckle line, in the gun's frame, must lie
+	# mostly across the barrel (its X) where the arm reaches; past the reach the hand is not turned (launcher).
+	var gun := held.get(&"_weapon") as Node3D
+	var across := 1.0
+	if gun != null:
+		var w0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin
+		var k0 := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle2.L"))).origin
+		var line := gun.global_transform.basis.orthonormalized().inverse() * (k0 - w0)
+		across = absf(line.x) / maxf(line.length(), 1e-6)
+	if _m_two == 0 and _m_cups > 0 and not case[4]:
+		print("  support seat %s %s: cup grip, palm %.3f m off the carry's cup point worst, %d frames, middle finger bent %.0f degrees" % [id, case[0], _m_cup_worst, _m_cups, curl])
+		suite._check(_m_cup_worst < MAX_GAP_M, "%s %s: the support palm cupped under the gun hand" % [id, case[0]],
+			"worst %.3f m (limit %.3f)" % [_m_cup_worst, MAX_GAP_M])
+		suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun hand, not an open palm" % [id, case[0]],
+			"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
+	if _m_two == 0:
+		print("  support seat %s %s: one-handed (no support point), cup frames %d" % [id, case[0], _m_cups])
+		return
+	var travel := (_m_travel_hi - _m_travel_lo).length()
+	print("  support seat %s %s: palm %.3f m off the support point worst (mean %.3f), palm travel on the gun %.3f m; off the figure's own target %.3f, off the fore_end marker %.3f, support weight %.2f, wrist off target %.3f, wrap %.2f, handed %d, on node %d of %d, target past the arm by %.3f (skeleton units)"
+		% [id, case[0], _m_worst, _m_sum / maxi(_m_n, 1), travel, _m_aim_gap, _m_mark_gap, _m_sw / maxi(_m_n, 1), _m_wrist_gap, _m_wrap / maxi(_m_n, 1), _m_handed, _m_on_node, _m_n, _m_short])
+	var known := "%s %s" % [id, case[0]]
+	var limit: float = float(KNOWN[known][0]) if KNOWN.has(known) else MAX_GAP_M
+	if KNOWN.has(known) and _m_worst >= MAX_GAP_M and _m_worst < limit:
+		print("  KNOWN %s: palm %.3f m off (limit %.2f, known cap %.3f): %s" % [known, _m_worst, MAX_GAP_M, limit, KNOWN[known][1]])
+	else:
+		suite._check(_m_worst < limit, "%s %s: the support palm on the gun, not off it" % [id, case[0]],
+			"worst %.3f m (limit %.3f) at %s" % [_m_worst, limit, _m_worst_at])
+	if not case[4]:
+		suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun, not an open palm" % [id, case[0]],
+			"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
+	if not case[4] and _m_short <= REACH_SLACK_M:
+		suite._check(across >= MIN_ACROSS, "%s %s: the support hand across the fore-end, not along the barrel" % [id, case[0]],
+			"wrist-to-knuckle line %.2f across the bore (want %.2f)" % [across, MIN_ACROSS])
+	if case[4] and id != &"launcher" and _m_grip_low < INF:
+		print("  support seat %s reload: muzzle %.0f degrees down worst, grip %.2f m over the feet lowest" % [id, _m_drop_worst, _m_grip_low])
+		suite._check(_m_drop_worst <= MAX_RELOAD_DROP_DEG and _m_grip_low >= MIN_RELOAD_GRIP_M, "%s reload: the gun at the chest, near level, not at the hip muzzle down" % id,
+			"muzzle %.0f degrees down (most %.0f), grip %.2f m (least %.2f)" % [_m_drop_worst, MAX_RELOAD_DROP_DEG, _m_grip_low, MIN_RELOAD_GRIP_M])
+	if case[4]:
+		suite._check(travel >= MIN_RELOAD_TRAVEL_M, "%s reload: the support hand works the reload, seen from outside" % id,
+			"palm travel %.3f m on the gun (want %.2f)" % [travel, MIN_RELOAD_TRAVEL_M])
 
 
 ## How far [param bone] is bent from its rest, in degrees.

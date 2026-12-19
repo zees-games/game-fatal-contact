@@ -156,3 +156,17 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	if id in suite.FRONT_GRIP_SIDEARMS:
 		var kind: StringName = ((suite._client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
 		suite._check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
+
+
+## The most the drawn gun may move between two frames across a reload's end, metres.
+const RELOAD_END_STEP_M := 0.03
+
+
+## The drawn gun's position in the camera's frame, or null when there is none.
+static func gun_in_view(client: Node, me: Node) -> Variant:
+	var model: AwViewModel = me.weapons.view_model()
+	var gun: Node3D = model.get(&"_weapon") if model != null else null
+	var cam: Camera3D = client.get("player").camera if client != null else null
+	if gun == null or cam == null or not gun.is_inside_tree():
+		return null
+	return cam.global_transform.affine_inverse() * gun.global_position

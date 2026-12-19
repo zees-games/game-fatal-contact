@@ -7,7 +7,7 @@
     "gs_combat": 7,
     "gs_core": 64,
     "gs_fx": 12,
-    "gs_game": 68,
+    "gs_game": 75,
     "gs_loadout": 5,
     "gs_objective": 2,
     "gs_map": 53,
@@ -15,7 +15,7 @@
     "gs_mobile": 1,
     "gs_net": 34,
     "gs_npc": 7,
-    "gs_player_char": 109,
+    "gs_player_char": 116,
     "gs_player_controller": 67,
     "gs_props": 8,
     "gs_replay": 14,
@@ -24,6 +24,6 @@
     "gs_team": 6,
     "gs_ui": 29,
     "gs_weapon": 78,
-    "fc_weapons": 70
+    "fc_weapons": 73
   }
 }
