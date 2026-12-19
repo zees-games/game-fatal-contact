@@ -16,7 +16,7 @@ func build(p_game: FcGame) -> void:
 
 	# No match, nothing to score: a render tool or a suite building the HUD alone.
 	strip.visible = game != null
-	portraits.visible = game != null
+	portraits.visible = false  # the ranked row left the top of the screen; Tab shows the ranking
 
 	if game != null:
 		game.player_killed.connect(_on_kill)
@@ -171,10 +171,8 @@ func _present_slow() -> void:
 	if Engine.is_editor_hint() or game == null or strip == null:
 		return
 	present_scores()
-	_portraits_in -= SLOW_PERIOD
-	if _portraits_in <= 0.0:
-		_portraits_in = 0.25
-		present_portraits()
+	# No ranked portrait row at the top any more (owner 2026-12-19): the ranking is the Tab board's.
+	# [method present_portraits] stays for a suite or tool that draws the row on purpose.
 
 	if objective_label != null:
 		objective_label.text = _objective_line()
@@ -213,9 +211,9 @@ func present_scores() -> void:
 		else GSScoreStrip.clock_text(remaining)
 	)
 	var mode := game.displayed_mode()
-	var limit := game.match_node.rules.score_limit if game.match_node.rules != null else 0
-	strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0,
-		"First to %d" % limit if limit > 0 else "", mode.display_name if mode != null else "")
+	# The target and the mode are not drawn under the strip (owner 2026-12-19): the Tab board's header
+	# carries them ([method FcMenus.Board.match_facts]).
+	strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0, "", "")
 
 	var board := game.match_node.scoreboard
 	var me := str(player.player_id) if _live() else ""
@@ -499,7 +497,7 @@ func _show_over_scope(shown: bool) -> void:
 	if strip != null:
 		strip.visible = shown and game != null
 	if portraits != null:
-		portraits.visible = shown and game != null
+		portraits.visible = false
 	if feed != null:
 		feed.visible = shown
 

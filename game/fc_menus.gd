@@ -505,6 +505,27 @@ class Board extends RefCounted:
 			snap["teams"] = listed
 		if not snap.has("server"):
 			snap["server"] = {"name": "Fatal Contact"}
+		# The mode and the score limit, no longer on the HUD's strip, in the board's facts line.
+		var facts := match_facts()
+		if not facts.is_empty():
+			var header: Dictionary = (snap.get("header", {}) as Dictionary).duplicate() if snap.get("header", {}) is Dictionary else {}
+			header.merge(facts)
+			snap["header"] = header
+
+	## The mode's name and the score limit, as the board's header facts: `{"": "Team Deathmatch", "First to": "10000"}`,
+	## which draws "Team Deathmatch  ·  First to 10000". A limit of 0 (none) leaves that fact out; no game, no facts.
+	func match_facts() -> Dictionary:
+		var facts := {}
+		if _game == null or not is_instance_valid(_game):
+			return facts
+		var mode: Resource = _game.call(&"displayed_mode")
+		if mode != null and str(mode.get(&"display_name")) != "":
+			facts[""] = str(mode.get(&"display_name"))
+		var match_node: GSMatch = _game.get(&"match_node")
+		var limit := match_node.rules.score_limit if match_node != null and match_node.rules != null else 0
+		if limit > 0:
+			facts["First to"] = str(limit)
+		return facts
 
 	## A client's records carry no side; the game's own map (the server's TEAM event) does.
 	func _team_of(record: GSPlayerScore) -> int:

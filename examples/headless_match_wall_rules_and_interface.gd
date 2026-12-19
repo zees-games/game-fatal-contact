@@ -679,6 +679,7 @@ func _test_interface() -> void:
 		"the board fills from the match that just ended",
 		"%d rows" % menu.scoreboard.rows().size()
 	)
+	_test_board_header(hud, menu)
 	# Held, never one of the menu's overlays: holding Tab must not stop the player or take
 	# the pointer, which is what `any_open()` drives in the client.
 	_check(not menu.any_open(), "a held board is not an open menu")
@@ -703,3 +704,18 @@ func _test_vitals_follow(hud: FcHud, subject: FcPlayer) -> void:
 	subject.health.alive = true
 	hud.present_gear()
 	_check(hud.vitals.visible, "and the respawn brings them back")
+
+
+## The mode and the score limit are the Tab board's header, not the HUD strip's.
+func _test_board_header(hud: FcHud, menu: GSMenu) -> void:
+	var with_game := FcMenus.Board.new(menu.scoreboard, _game.match_node.scoreboard, null, _game.match_node.teams, _game)
+	var facts := with_game.match_facts()
+	var limit := _game.match_node.rules.score_limit if _game.match_node.rules != null else 0
+	_check(
+		_game.displayed_mode() == null or facts.get("", "") == _game.displayed_mode().display_name,
+		"the board's header names the mode", str(facts)
+	)
+	_check(limit <= 0 or facts.get("First to", "") == str(limit), "and the score limit", str(facts))
+	hud.present_scores()
+	_check(hud.strip.under_text() == "" and not hud.portraits.visible,
+		"the HUD strip draws no mode, no limit and no portrait row")
