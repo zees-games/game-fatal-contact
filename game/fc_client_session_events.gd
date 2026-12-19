@@ -688,6 +688,13 @@ func _start_solo_workbench() -> void:
 	var _fl := game.flashlight_conf()
 	for set: GSProfileSet in game.flashlight_binder.profile_sets():
 		wb.add_set(set, "Flashlight")
+	# No GSServer console offline: the bot rows and a restart run on the match itself.
+	wb.solo_handlers = GSGameAdminActions.bot_handlers(
+		func() -> int: return _bots.size(),
+		func(n: int) -> void: _keep_offline_bots(n))
+	wb.restart_round_fn = func(_args: Variant) -> GSResult:
+		game.tick_gate.run(func() -> void: game.start(game.current_tick()))
+		return GSResult.success("match restarted")
 	add_child(wb)
 	var started := wb.start()
 	GSLog.result(CHANNEL, "the workbench", started)
