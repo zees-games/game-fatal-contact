@@ -34,6 +34,7 @@ func _run() -> void:
 
 	await _test_horde()
 	await _test_siege()
+	_check_one_frozen_warmup()
 	await _test_freeze_countdown()
 
 	await _test_effects()
