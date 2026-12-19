@@ -2,7 +2,7 @@
 # Regression check: renders the game's own first-person frame (game camera, viewmodel_fov, real arms) on a GPU box for pistol, marksman and minigun
 # marksman (or --weapon=a,b) and fails on a hands/sleeve-to-gun size ratio or a stretched (torn) arm triangle. anim_review measures
 # the lab scene, never this frame. Run as gamedev from a checkout or ~/wt worktree; screenshots/viewmodel_real_<id>.png come back.
-# Then marksman, sniper and charge_rifle aimed in (VMSCOPE lines): fails when the view model covers less than 0.5% of the
+# Then marksman, sniper and charge_rifle aimed in (VMSCOPE lines): fails when the view model covers less than 10% of the
 # lower centre under the scope (gun not drawn) (a pixel count, not a golden). screenshots/viewmodel_scoped_<id>.png come back too.
 #   tools/viewmodel_real_check.sh [--weapon=pistol,marksman,minigun|all] [--scoped=marksman,sniper,charge_rifle] [--scope-body=1]
 set -uo pipefail

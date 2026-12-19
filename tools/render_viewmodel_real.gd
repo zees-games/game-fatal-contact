@@ -35,7 +35,7 @@ const SAMPLES := 3
 const SCOPED: PackedStringArray = ["marksman", "sniper", "charge_rifle"]
 ## The lower-centre box under the scope (fractions of the frame) and the most of it the view model may cover while scoped.
 const SCOPED_BOX := Rect2(0.3, 0.58, 0.4, 0.42)
-const MIN_SCOPED_COVER := 0.005
+const MIN_SCOPED_COVER := 0.10
 ## Seconds the aim may take to bring the scope up.
 const SCOPE_UP_SEC := 6.0
 
