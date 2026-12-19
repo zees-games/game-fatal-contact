@@ -77,9 +77,10 @@ func _mode_case(mode: FcMode) -> void:
 		game.queue_free()
 		return
 	game.start(0)
-	# The warmup ends some cases in, and the round's countdown would hold everyone unarmed (no gun to drop): not under test here.
+	# The round's countdown would hold everyone unarmed (no gun to drop) and its end starts a round that clears the floor: not under test here.
 	if game.match_node != null and game.match_node.rules != null:
 		game.match_node.rules.freeze_during_countdown = false
+		game.match_node.rules.countdown_sec = 100000.0
 	var _a := game.add_player(21, "A")
 	var _b := game.add_player(22, "B")
 	game.tick({})
