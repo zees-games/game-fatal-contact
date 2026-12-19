@@ -132,7 +132,7 @@ static func startup_map() -> FcMap:
 	return map
 
 
-## gs-workbench: the F9 panel in the editor and debug builds, the loopback page when `workbench.enabled` is set in cfg/server.yml.
+## gs-workbench: no panel on the headless server (the `;` panel and F9 map editor live on clients), the loopback page when `workbench.enabled` is set in cfg/server.yml.
 func _start_workbench(binder: GSGameConfigBinder) -> void:
 	var wb := GSGameWorkbench.new()
 	wb.name = "Workbench"

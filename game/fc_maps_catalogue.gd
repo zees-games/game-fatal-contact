@@ -310,6 +310,9 @@ static func menu_rows(
 			detail = "Workshop map"
 		var row := {"id": "map:%s" % def.id, "name": def.label(), "mode": "Map",
 			"detail": detail, "current": def.id == here or (is_workshop(def) and workshop_map_id(def) == here)}
+		var banner: Variant = banner_for(def)
+		if banner != null:
+			row["banner"] = banner
 		# Fifty surf maps would otherwise push the deathmatch ones onto page 3.
 		if detail == "Combat surf map":
 			surf.append(row)
@@ -324,6 +327,25 @@ static func menu_rows(
 			"detail": each.description.get_slice("\n", 0),
 			"current": mode != null and each.id == mode.id})
 	return out
+
+
+## A map's wide picture for the map menu: the manifest's `meta.banner` (a res://, user:// or pack path) when it
+## names one that loads, else a generated gradient keyed by the id so each map still has its own colour.
+static func banner_for(def: GSMapDef) -> Variant:
+	var named := str(def.meta.get("banner", ""))
+	if named != "" and ResourceLoader.exists(named):
+		return named
+	var hue := float(hash(String(def.id)) % 360) / 360.0
+	var gradient := Gradient.new()
+	gradient.set_color(0, Color.from_hsv(hue, 0.55, 0.42))
+	gradient.set_color(1, Color.from_hsv(fmod(hue + 0.08, 1.0), 0.6, 0.18))
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0.0, 0.0)
+	texture.fill_to = Vector2(1.0, 1.0)
+	texture.width = 256
+	texture.height = 64
+	return texture
 
 
 ## What an imported map is, by id: the surf maps are `surf_*`, gun game `gg-*`, control point `cp-*`/`cp_*`,

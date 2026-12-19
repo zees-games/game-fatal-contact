@@ -211,6 +211,10 @@ func _start_workbench() -> void:
 	var speed_set := GSGameWorkbench.cvar_set(console, speed_types, SPEED_KIND)
 	if speed_set != null:
 		wb.add_set(speed_set, "Speeds (fc_speed_scale, fc_run_speed, ...)")
+	# The "Restart round" server action: everybody respawns at the top of the next tick, like fc_restart.
+	wb.restart_round_fn = func(_args: Dictionary) -> GSResult:
+		game.tick_gate.run(func() -> void: game.start(game.current_tick()))
+		return GSResult.success("match restarted")
 	var started := wb.start()
 	if not started.ok:
 		GSLog.result(CHANNEL, "the workbench", started)
