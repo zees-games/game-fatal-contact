@@ -69,7 +69,7 @@ func _run() -> void:
 			if not given.ok:
 				print("ERROR give %s: %s" % [role, given])
 				continue
-			# The game pins a slot by kind (flash, smoke and incendiary go to the special slot), so take the one it gave.
+			# The game pins a slot by kind (every grenade goes to slot 4), so take the one it gave.
 			var slot: int = (given.value as GSWeaponSlot).def.slot
 			_bring_up(me.arsenal, slot)
 			if me.arsenal.current() == null or me.arsenal.current().id() != id:

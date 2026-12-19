@@ -63,7 +63,7 @@ func _run() -> void:
 		var given: GSResult = me.arsenal.give(id)
 		if not given.ok:
 			print("%s: give failed: %s" % [id, given.message])
-		# The arsenal files a weapon under the slot its own catalogue names (the game pins utility grenades to slot 5 and
+		# The arsenal files a weapon under the slot its own catalogue names (the game pins every grenade to slot 4 and
 		# every gun to 3), not the pack row's raw slot, so equip that one or frag stays in hand and the throwable is skipped.
 		var held_def: GSWeaponDef = me.arsenal.catalogue.get_def(id)
 		var hand_slot: int = held_def.slot if held_def != null else def.slot
