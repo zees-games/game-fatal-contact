@@ -52,7 +52,7 @@ static var shotgun_support := {&"fingers": Vector3(0.35, 0.55, 0.75), &"palm": V
 ## the firing glove, both stacked under the gun (FC judge, launcher D2, lane B3 2026-12-18).
 const LAUNCHER_TUBE := &"launcher_tube"
 ## Degrees the launcher's support hand turns round the tube onto its eye-side flank ([method _roll_tube_hand]); 0 holds it palm up.
-static var tube_support_roll := 80.0
+static var tube_support_roll := 92.0
 ## Degrees every other two-handed kind's support hand turns round the barrel onto the flank that faces the eye ([method
 ## _roll_tube_hand]; 0 or a missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the
 ## handguard, the glove sat below the receiver at the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2,
