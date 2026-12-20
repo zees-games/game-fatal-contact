@@ -14,6 +14,8 @@ const FitCache := preload("fc_drop_fit_cache.gd")
 ## Cvar [code]fc_drop_idle_skip[/code]: 1 lets a player with no drop or use key down this tick or last go straight to
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
 static var idle_keys_skip := true
+## `fc_drop_input_fast`: 1 lets the game answer an idle player's keys from its own typed fields (FcGameInput._drop_input_idle); 0 always runs [method input].
+static var input_fast := true
 
 ## Seconds a use press that found nothing to take is tried again every tick (cvar [code]fc_use_retry_sec[/code]). The server judges a rising edge on
 ## one tick: a drop still in its pickup delay, still rolling on the server, or a look that landed a tick late took nothing, and the key's next ticks

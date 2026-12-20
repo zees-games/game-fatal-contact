@@ -32,6 +32,27 @@ func _activity_stride_now() -> int:
 	return _activity_stride
 
 
+## Whether [method FcWeaponDropWiring.input] has nothing to do for [param id] this tick, answered from the game's own typed fields
+## (the wiring reads them through an untyped `game`, one named get each): no drop or use key down now or last tick, no use retry
+## pending, and no floor weapon an auto pickup could take. The key tables are written exactly as the wiring writes them
+## (both false), so the next tick sees the same edges. False (the wiring runs) whenever any of that differs;
+## `fc_drop_input_fast` 0 always runs the wiring.
+func _drop_input_idle(id: int, pair: Array) -> bool:  # perf-lint: allow untyped_array the command pair is a [move, fire] Array of the batch
+	if not FcWeaponDropWiring.input_fast or not is_authority or pair.size() < 2:
+		return false
+	var fire := pair[1] as GSWeaponCommand
+	if fire == null or fire.is_pressed(GSWeaponCommand.BUTTON_DROP) or fire.is_pressed(GSWeaponCommand.BUTTON_USE):
+		return false
+	if drop_held.get(id, false) or use_held.get(id, false) or use_retry.has(id):
+		return false
+	var drops := weapon_drops
+	if drops != null and weapon_drops_allowed() and drops.rules.auto_pickup and drops.count() > 0:
+		return false
+	drop_held[id] = false
+	use_held[id] = false
+	return true
+
+
 ## A player's command input before its controller ticks (weapon drop, knife, activity note, surf ride), with
 ## [code]pp_*[/code] laps from [param t_fine]: the command pair as it came (no new two-item array per player per tick),
 ## or empty when the move or fire command is null.
@@ -39,7 +60,8 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	var t_lap := t_fine
 	# The pp_* laps are skipped outside a recording (FcFrameProbe.lap answers 0 there and does nothing): four static calls less per player per tick.
 	var fine := FcFrameProbe.fine
-	FcWeaponDropWiring.input(self, id, player, pair)
+	if not _drop_input_idle(id, pair):
+		FcWeaponDropWiring.input(self, id, player, pair)
 	if fine:
 		t_lap = FcFrameProbe.lap(&"pp_drop", t_lap)
 	var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()

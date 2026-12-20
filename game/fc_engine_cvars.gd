@@ -228,6 +228,11 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWeaponDropWiring.idle_keys_skip = new_value.to_float() >= 0.5)
+	add_cvar("fc_drop_input_fast", "1" if FcWeaponDropWiring.input_fast else "0",
+		"1: a player with no drop or use key down, no retry pending and nothing to auto pick up skips the drop wiring's untyped reads (same key tables, same result); 0: every player runs the wiring",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWeaponDropWiring.input_fast = new_value.to_float() >= 0.5)
 	_add_use_key_cvars()
 	add_cvar("sv_trace_mirror", "1" if FcTraceMirror.enabled else "0",
 		"1: every player's native motor (server and predicting client) asks gs-sim's collision mirror of the map's static world (GSSimTraceMirror) for its casts, rests and overlaps instead of the physics space; 0: the space answers",
