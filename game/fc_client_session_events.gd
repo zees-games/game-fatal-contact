@@ -584,8 +584,7 @@ func _attach_stock_body(added: FcPlayer) -> void:
 ## out of `_unhandled_input`, but movement here is POLLED — `GSFpsSampler.sample` reads
 ## the device every physics frame and does not care what consumed an event. Without
 ## `suspended`, typing "sw" walks you backwards off whatever you were standing on.
-## `GSFpsSampler.suspended` is documented "for a chat box or a menu" and until now
-## nothing in this game had ever set it.
+## `GSFpsSampler.suspended` is documented "for a chat box or a menu".
 func _wire_chat_window() -> void:
 	var window: GSChatWindow = presentation.chat_window if presentation != null else null
 
@@ -593,9 +592,7 @@ func _wire_chat_window() -> void:
 		return
 
 	window.submitted.connect(_on_chat_submitted)
-	# The server's emoji/links policy reaches the box with no further call. Links stay inert here: nothing opens them.
-	window.follow_client(chat)
-	window.link_clicked.connect(func(_url: String) -> void: pass)
+	_follow_chat_policy(window)
 
 ## Settings, audio, effects and the console.
 func _build_presentation() -> void:
