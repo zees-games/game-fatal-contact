@@ -161,6 +161,10 @@ static func server_warming(game) -> bool:
 
 static func teardown(game) -> void:
 	if game.weapon_drops != null:
+		# Tell the clients every lying weapon is gone (the layer's `removed` becomes WEAPON_GONE). A re-tier rebuilds the world under
+		# connected clients with no map change to make them rebuild theirs, so a mirrored drop the server no longer has stayed on
+		# the floor: its [E] prompt showed and the press took nothing until the map changed.
+		game.weapon_drops.clear()
 		game.remove_child(game.weapon_drops)
 		game.weapon_drops.queue_free()
 		game.weapon_drops = null
