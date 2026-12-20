@@ -81,6 +81,41 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 		held.visible = gun_shown
 	return made
 
+## Where a respawn put this remote player, while the body drawn (delayed behind the snapshots) has not got there yet; INF when none is waited for. The
+## health and the protection arrive with the snapshot, ahead of the drawn position: without this the respawned body, its shield bubble and its beacon showed
+## at the death spot, or part-way through the glide to the spawn, for as long as the interpolation delay (seconds under server lag).
+var respawn_at := Vector3.INF
+var _respawn_since_ms := 0
+## Set by [method _present_tail] each frame: the drawn body is not at its respawn yet, so nothing of it is drawn.
+var _respawn_hidden := false
+## How near the drawn body must be to count as at the spawn, and how long to wait for it before drawing anyway (a stalled stream).
+const RESPAWN_ARRIVE_M := 1.5
+const RESPAWN_WAIT_MS := 3000
+
+## The snapshot that made this player alive again placed it at [param at].
+func note_respawn(at: Vector3) -> void:
+	respawn_at = at
+	_respawn_since_ms = Time.get_ticks_msec()
+
+## Whether the body drawn at [param drawn_at] is still on its way to the respawn [method note_respawn] noted; clears once it arrives or the wait runs out.
+func respawn_waiting(drawn_at: Vector3) -> bool:
+	if respawn_at.x == INF:
+		return false
+	if drawn_at.distance_to(respawn_at) < RESPAWN_ARRIVE_M or Time.get_ticks_msec() - _respawn_since_ms > RESPAWN_WAIT_MS:
+		respawn_at = Vector3.INF
+		return false
+	return true
+
+## Hides what is still showing of a body drawn before its respawn; [method _mend_body] draws it once [method respawn_waiting] lets go.
+func _hold_for_respawn() -> void:
+	if body_mesh == null or not body_mesh.visible:
+		return
+	body_mesh.visible = false
+	if held != null:
+		held.visible = false
+	_fell = true
+	_down_seen_dead = true
+
 func _went_down() -> void:
 	_down_at_ms = Time.get_ticks_msec()
 	_down_seen_dead = not is_alive()
@@ -90,6 +125,8 @@ func _went_down() -> void:
 func _mend_body() -> void:
 	if not is_alive():
 		_down_seen_dead = true
+	if _respawn_hidden:
+		return
 	elif not _down_seen_dead and Time.get_ticks_msec() - _down_at_ms < DOWN_GRACE_MS:
 		return
 	if _severed and is_alive() and figure != null:

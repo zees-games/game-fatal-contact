@@ -130,7 +130,7 @@ static var _bubble_made_frame := -1
 ## Draws [member protected_view] as a bubble round the body. Not on your own camera (inside it you would
 ## see nothing but its inner edge), and only while alive.
 func _present_bubble(at: Vector3) -> void:
-	var want := protected_view and is_alive() and not (camera != null and camera.current) and not beyond_figure
+	var want := protected_view and is_alive() and not _respawn_hidden and not (camera != null and camera.current) and not beyond_figure
 	if not want:
 		if protection_bubble != null:
 			protection_bubble.sync(false)
@@ -153,7 +153,7 @@ func _present_bubble(at: Vector3) -> void:
 ## respawn — but a ring round a corpse that is about to vanish marks nothing, and a column over a spectating player's last position points everybody at an empty floor.
 ## Placed at the DRAWN position, which is the render state on the local player and the interpolated one on a remote player, for the reason [GSFxBeacon] is top level.
 func _present_beacon(delta: float, at: Vector3) -> void:
-	if not beacon or not is_alive():
+	if not beacon or not is_alive() or _respawn_hidden:
 		if beacon_marker != null:
 			beacon_marker.queue_free()
 			beacon_marker = null

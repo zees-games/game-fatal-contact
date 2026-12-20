@@ -378,6 +378,9 @@ func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if _crest_level and is_instance_valid(_crest) and _crest.visible:
 		_level_crest()
+	_respawn_hidden = respawn_at.x != INF and respawn_waiting(drawn.position)
+	if _respawn_hidden:
+		_hold_for_respawn()
 	if beacon or beacon_marker != null:
 		_present_beacon(delta, drawn.position)
 	if t != 0: t = FcFrameProbe.lap(&"r_beacon", t)

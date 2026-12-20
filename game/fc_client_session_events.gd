@@ -386,14 +386,14 @@ func _client_net_config() -> GSNetConfig:
 	# And no replay when the snapshot matches the prediction; `cl_replay_always 1` replays every one.
 	if &"skip_matching_replays" in config:
 		config.set(&"skip_matching_replays", FcFrameProbe.launch_value("cl_replay_always") != "1")
-	# And no rewrite of a remote whose drawn values match last frame's (a player standing still):
-	# every FC `_net_interpolated` only copies net_* onto the node. `cl_interp_always 1` writes every frame.
+	# And no rewrite of a remote whose drawn values match last frame's (standing still); `cl_interp_always 1` writes every frame.
 	if &"skip_settled_interp" in config:
 		config.set(&"skip_settled_interp", FcFrameProbe.launch_value("cl_interp_always") != "1")
 	# And remote samples kept only in gs-sim's interpolator, fed straight from the native snapshot decode (no GDScript track per
 	# entity); every FC read goes through GSNetInterpolator.track_samples. `cl_interp_script_tracks 1` keeps the GDScript tracks.
 	if &"sim_interp_tracks_only" in config:
 		config.set(&"sim_interp_tracks_only", FcFrameProbe.launch_value("cl_interp_script_tracks") != "1")
+	_PlayerNet.tune_teleport(config)
 	# And each remote player's per-frame copy onto its node done inside gs-sim's one interpolator call
 	# (FcPlayerNet.native_present); `cl_present_script 1` keeps the script copy per player.
 	_PlayerNet.native_present = FcFrameProbe.launch_value("cl_present_script") != "1"

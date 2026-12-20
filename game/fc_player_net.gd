@@ -452,6 +452,9 @@ func _push_fps(state: GSFpsState) -> void:
 ## is adopted wholesale and [GSNetPredictor] replays every unacknowledged command on
 ## top of it. Everything the simulation reads has to be restored, which is why
 ## [GSFpsNetSync.push] takes the whole [GSFpsState] rather than a position.
+## The last snapshot applied left this player dead, so the next that leaves it alive is a respawn ([method _net_state_applied]).
+var _was_dead := false
+
 func _net_state_applied(tick: int) -> void:
 	if player == null:
 		return
@@ -509,6 +512,14 @@ func _net_state_applied(tick: int) -> void:
 
 	if first:
 		first_state_applied.emit()
+
+	# A remote player the snapshot has just made alive again was put at net_position, which the drawn body (delayed) has not reached.
+	if not predicted:
+		if not player.health.alive:
+			_was_dead = true
+		elif _was_dead:
+			_was_dead = false
+			player.note_respawn(net_position)
 
 	if not player.health.alive and player.hitboxes.enabled:
 		# The server's word that this player is dead. `make_dead` is what takes them
@@ -657,6 +668,17 @@ func _net_interpolated(_tick: int) -> void:
 	# A standing player's position repeats: setting it anyway re-sends the move through every node under the player.
 	if player.global_position != state.position:
 		player.global_position = state.position
+
+
+## A remote player's position that jumps further than this, in metres, between two snapshots is a respawn or a teleport, drawn at once and not interpolated
+## across the gap (GSNetConfig.teleport_distance): far above what a sprint, a fall or a launch covers in one gap.
+const TELEPORT_METRES := 30.0
+
+
+## Sets the client's interpolator to cut a respawn teleport (the body flew through the sky across seconds of server lag). Absent in an older gs-net.
+static func tune_teleport(config: Object) -> void:
+	if &"teleport_distance" in config:
+		config.set(&"teleport_distance", TELEPORT_METRES)  # perf-lint: allow dynamic_call once at client start, and the setting is absent in an older gs-net
 
 
 ## Whether gs-sim's interpolator does [method _net_interpolated]'s copy in its one call per frame ([method GSNetInterpolator.bind_mirror],
