@@ -597,8 +597,8 @@ func _on_chat_submitted(text: String, channel: StringName) -> void:
 
 ## The server's emoji and links policy reaches the box with the client's chat; a link is shown, never opened.
 func _follow_chat_policy(window: GSChatWindow) -> void:
-	if chat != null:
-		window.follow_client(chat)
+	if extras != null and extras.get("chat") != null:
+		window.follow_client(extras.get("chat"))
 
 	window.link_clicked.connect(func(_url: String) -> void: pass)
 
