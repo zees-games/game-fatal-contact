@@ -14,6 +14,8 @@ const FAR := 70.0
 const MIN_SHOTS := 8
 const HITCH_MS := 60.0
 const SMALL := 4
+const WARM_WINDOW := 20
+const WARM_STEADY := 0.25
 
 var _ran := 0
 var _checks := 0
@@ -86,6 +88,7 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	var ring_off := 0
 	var misses := PackedInt32Array([0, 0, 0, 0])
 	var tick := 1000
+	tick = await _warm_up(game, bots, minds, tick)
 	FcFrameProbe.slow_tick_usec = 1
 	FcFrameProbe.fine = true
 	FcFrameProbe.set_interval(1.0e9)
@@ -144,6 +147,39 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 ## Lifts the human's shot limit to 1000/s (as headless_hitbox) and counts what it still refuses, in the one entry.
 ## The limiter counts per wall-clock second (60 by default) and 4 bots run ticks about 10x real time, so it refused
 ## two probe shots in three, which showed up as rewind misses (fc-4-bot-rewind-1).
+## Runs unmeasured ticks until the tick cost has settled (the median of two consecutive [constant WARM_WINDOW]-tick windows within
+## [constant WARM_STEADY] of each other), at most FC_HITREG_WARM_MAX seconds (default 6; 0 = no warm-up). Caches, nav workers and a box
+## still busy with its neighbours make the first seconds slower than the steady state this suite judges; waiting on the state, not widening
+## the limit, keeps the p99 check meaning the same thing on a loaded box. Returns the next tick number.
+func _warm_up(game: FcGame, bots: int, minds: Dictionary, tick: int) -> int:
+	var budget := int(limit("FC_HITREG_WARM_MAX", 6.0) * TICK_RATE)
+	var window: Array[float] = []
+	var last := -1.0
+	var used := 0
+	while used < budget:
+		var t0 := Time.get_ticks_usec()
+		var commands := {}
+		for b in bots:
+			var bp := game.player_for(b + 1)
+			if bp != null:
+				commands[b + 1] = FcBots.think(game, bp, minds[b + 1], tick, float(TICK_RATE))
+		game.tick(commands)
+		window.append((Time.get_ticks_usec() - t0) / 1000.0)
+		tick += 1
+		used += 1
+		if used % 16 == 0:
+			await get_tree().physics_frame
+		if window.size() >= WARM_WINDOW:
+			window.sort()
+			var median := window[window.size() / 2]
+			window.clear()
+			if last >= 0.0 and absf(median - last) <= WARM_STEADY * last:
+				break
+			last = median
+	print("HITREG_WARM bots=%d ticks=%d settled=%s" % [bots, used, str(used < budget)])
+	return tick
+
+
 func _count_refusals(game: FcGame) -> PackedInt32Array:
 	game.combat.config.shots_per_second = 1000.0
 	var refused := PackedInt32Array([0])
