@@ -661,14 +661,7 @@ func _start_remote_workbench() -> void:
 	if not started.ok:
 		wb.queue_free()
 		return
-	wb.open_changed.connect(func(open: bool) -> void:
-		_workbench_open = open
-		if open:
-			platform.hold_pointer(&"workbench")
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			platform.release_pointer(&"workbench")
-			_apply_mouse())
+	wb.open_changed.connect(_on_workbench_open)
 	_workbench = wb
 	_start_map_edit(wb, started)
 
@@ -689,9 +682,7 @@ func _start_solo_workbench() -> void:
 	for set: GSProfileSet in game.flashlight_binder.profile_sets():
 		wb.add_set(set, "Flashlight")
 	# No GSServer console offline: the bot rows and a restart run on the match itself.
-	wb.solo_handlers = GSGameAdminActions.bot_handlers(
-		func() -> int: return _bots.size(),
-		func(n: int) -> void: _keep_offline_bots(n))
+	wb.solo_handlers = GSGameAdminActions.bot_handlers(func() -> int: return _bots.size(), func(n: int) -> void: _keep_offline_bots(n))
 	wb.restart_round_fn = func(_args: Variant) -> GSResult:
 		game.tick_gate.run(func() -> void: game.start(game.current_tick()))
 		return GSResult.success("match restarted")
@@ -704,16 +695,18 @@ func _start_solo_workbench() -> void:
 	if game.noblock != null:
 		game.noblock.binder.attach(wb.api.runtime)
 	game.flashlight_binder.attach(wb.api.runtime)
-	wb.open_changed.connect(func(open: bool) -> void:
-		_workbench_open = open
-		if open:
-			platform.hold_pointer(&"workbench")
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			platform.release_pointer(&"workbench")
-			_apply_mouse())
+	wb.open_changed.connect(_on_workbench_open)
 	_workbench = wb
 	_start_map_edit(wb, started)
+
+func _on_workbench_open(open: bool) -> void:
+	_workbench_open = open
+	if open:
+		platform.hold_pointer(&"workbench")
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		platform.release_pointer(&"workbench")
+		_apply_mouse()
 
 ## The map editor over [param wb] (F9): look and move stay live while it is on, fire and weapon slots do not.
 func _start_map_edit(wb: GSGameWorkbench, _started: GSResult) -> void:
