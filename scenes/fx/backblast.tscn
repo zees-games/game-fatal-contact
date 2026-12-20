@@ -1,6 +1,6 @@
 [gd_scene load_steps=10 format=3]
 
-[ext_resource type="Texture2D" path="res://scenes/fx/smoke_puff.png" id="smoke_png"]
+[ext_resource type="Texture2D" path="smoke_puff.png" id="smoke_png"]
 
 [sub_resource type="Gradient" id="soft"]
 offsets = PackedFloat32Array(0, 0.35, 1)
