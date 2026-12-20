@@ -706,6 +706,8 @@ func _test_packs() -> void:
 	var player := game.player_for(1)
 	game.respawn_player(1)
 
+	_check(not player.controller.tunables.auto_hop and not FcPlayer.fc_tunables().auto_hop,
+		"auto bunny hop is off by default (fc_auto_hop turns it on)")
 	_check(not player.controller.tunables.dash_enabled and not FcPlayer.fc_tunables().dash_enabled,
 		"the dash is off by default (fc_dash turns it on)")
 	_check(game.drops.pack_count() == game.map.packs.size() and game.map.packs.size() >= 4

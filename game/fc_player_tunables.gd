@@ -89,7 +89,8 @@ static func make() -> GSFpsTunables:
 	tunables.max_air_wish_speed = 1.2
 	tunables.gravity = 22.0
 	tunables.jump_height = 1.25
-	tunables.auto_hop = true
+	# Off by default: holding jump does not bunny hop, each hop needs a fresh press. fc_auto_hop 1 turns it on (a mode or an operator's choice).
+	tunables.auto_hop = false
 	tunables.coyote_time = 0.08
 	tunables.jump_buffer_time = 0.12
 	# Shift sprints: a quarter over the run, unlimited (no stamina) and fireable. It was 1.0, so Shift did nothing
@@ -137,6 +138,7 @@ const MOVEMENT_RULES: PackedStringArray = [
 	"speed_scale", "max_speed", "walk_speed_scale", "sprint_speed_scale", "crouch_speed_scale", "aim_speed_scale",
 	"slide_enabled", "slide_min_speed", "slide_boost", "slide_max_speed",
 	"slide_friction", "slide_duration", "slide_cooldown",
+	"auto_hop",
 	"launch_enabled", "launch_velocity", "launch_forward", "launch_cooldown",
 	"dash_enabled", "dash_speed", "dash_lift", "dash_cooldown",
 	"wall_run_enabled", "wall_run_min_speed", "wall_run_max_time", "wall_run_gravity_scale",
