@@ -593,6 +593,9 @@ func _wire_chat_window() -> void:
 		return
 
 	window.submitted.connect(_on_chat_submitted)
+	# The server's emoji/links policy reaches the box with no further call. Links stay inert here: nothing opens them.
+	window.follow_client(chat)
+	window.link_clicked.connect(func(_url: String) -> void: pass)
 
 ## Settings, audio, effects and the console.
 func _build_presentation() -> void:

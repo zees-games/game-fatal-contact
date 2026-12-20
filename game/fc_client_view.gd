@@ -614,6 +614,9 @@ func _on_said(speaker: String, text: String, kind: String) -> void:
 	if presentation == null or presentation.chat_window == null:
 		return
 
+	presentation.chat_window.own_name = _local_display_name()
+	presentation.chat_window.mention_name = presentation.chat_window.own_name
+
 	# The server has already decided who hears a team line; the colour is only so that a
 	# player can see which of their own lines went where.
 	var speaker_colour := Color(0.55, 0.85, 0.60) if kind == "team" else Color(0.62, 0.78, 1.0)

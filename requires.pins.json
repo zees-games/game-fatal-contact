@@ -11,7 +11,7 @@
     "gs_loadout": 5,
     "gs_objective": 2,
     "gs_map": 53,
-    "gs_menu": 27,
+    "gs_menu": 28,
     "gs_mobile": 1,
     "gs_net": 34,
     "gs_npc": 7,
@@ -22,7 +22,7 @@
     "gs_server": 19,
     "gs_stats": 2,
     "gs_team": 6,
-    "gs_ui": 29,
+    "gs_ui": 35,
     "gs_weapon": 78,
     "fc_weapons": 73
   }

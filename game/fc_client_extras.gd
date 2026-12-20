@@ -175,6 +175,11 @@ func receive_wire(payload: Dictionary) -> void:
 		chat_relay_changed.emit(bool(payload.get("relay", false)))
 		return
 
+	# The server's emoji/links policy, the first backlog row (no `m`): the chat box follows the client's policy.
+	if chat != null and GSChatClient.is_policy(payload):
+		var _policy := chat.receive(payload)
+		return
+
 	# Only gs-chat's wire form (it always writes `m`): handed gs-server's simpler payload,
 	# `receive` refuses it with a WARN, once per server line.
 	if chat != null and payload.has("m"):

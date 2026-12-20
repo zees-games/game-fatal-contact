@@ -705,7 +705,7 @@ func add_peer(peer: int) -> void:
 
 	if session != null:
 		for row in chat.backlog_for(peer):
-			if row is Dictionary and GSChatMessage.from_dictionary(row).ok:
+			if row is Dictionary and (GSChatClient.is_policy(row) or GSChatMessage.from_dictionary(row).ok):
 				_send_wire(session, row)
 
 	chat.join_notice(peer, CH_ALL)
