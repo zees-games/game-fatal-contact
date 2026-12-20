@@ -236,6 +236,7 @@ func _on_award(info: Dictionary) -> void:
 ## A kill view that arrived while this client still showed its player alive: the kill event leaves the server with the
 ## shot, the health that says dead comes a snapshot later. Played from [method _on_local_died]; dropped on respawn.
 var _pending_killview: Array = []
+var _killview_delayed := false
 
 ## The server sent the replay of the view that killed this player. Not over the final killcam.
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
@@ -247,6 +248,17 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 		_pending_killview = [clip, info]
 		return
 	_pending_killview = []
+	# Watch the body fall first (cl_killview_delay), then the replay; a respawn in between drops it.
+	var delay := FcKillcamBodies.killview_delay
+	if delay > 0.0 and not _killview_delayed and is_inside_tree():
+		_killview_delayed = true
+		var id := player.player_id if player != null else 0
+		await get_tree().create_timer(delay).timeout
+		_killview_delayed = false
+		if killview == null or player == null or player.player_id != id or player.is_alive():
+			return
+		if killcam != null and killcam.is_playing():
+			return
 	var shown := info.merged({})
 	shown["killer"] = String(info.get("killer", ""))
 	shown["victim_id"] = player.player_id if player != null else 0

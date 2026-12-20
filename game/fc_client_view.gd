@@ -748,7 +748,7 @@ func _on_kill(info: Dictionary) -> void:
 func _draw_body_fall(
 	victim: FcPlayer, killer: FcPlayer, killer_id: int, victim_id: int, critical: bool, death: GSPlayerDeath
 ) -> void:
-	if victim == null or victim == player:
+	if victim == null:
 		return
 	var away := Vector3.ZERO
 	if killer != null:
