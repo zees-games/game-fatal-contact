@@ -37,6 +37,7 @@ const _OTHER_MOVEMENT_CVARS := {
 	"fc_sprint_scale": ["sprint_speed_scale", "Sprint speed as a fraction of run"],
 	"fc_crouch_scale": ["crouch_speed_scale", "Crouch speed as a fraction of run"],
 	"sv_ads_speed_mult": ["aim_speed_scale", "Ground speed while aiming down the sights, as a fraction (1 for no slowdown)"],
+	"fc_auto_hop": ["auto_hop", "Holding jump hops again the tick you land (1) or each hop needs a fresh press (0, the default)"],
 	"fc_launch": ["launch_enabled", "E throws the player into the air (1) or does nothing (0, the default)"],
 	"fc_launch_velocity": ["launch_velocity", "Upward speed of a launch, m/s"],
 	"fc_launch_forward": ["launch_forward", "Forward speed a launch adds, m/s"],
