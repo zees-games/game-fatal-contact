@@ -59,5 +59,14 @@ while IFS=: read -r f n line; do
     printf '%s:%s: a shipped scene/resource loads a file the pack leaves out:%s\n' "$f" "$n" "$line"
     bad=1
 done < <(git grep -nE "path=\"$EXCLUDED" -- '*.tscn' '*.tres')
+# A texture (or other imported asset) must be referenced by a path relative to its scene: the mount remaps
+# scripts, shaders and scenes, but a Texture2D at "res://scenes/fx/smoke_puff.png" has no loader inside the
+# pack ("No loader found for resource"), so 0.1.118's explosion.tscn failed to parse and the real-shell Solo
+# sweep went red. The dev checkout has the file at both paths, so no suite sees it.
+while IFS=: read -r f n line; do
+    [[ "$f" =~ $SHIPPED ]] && continue
+    printf '%s:%s: a shipped scene/resource loads an imported texture by absolute res:// path (use a path relative to the scene):%s\n' "$f" "$n" "$line"
+    bad=1
+done < <(git grep -nP 'ext_resource[^\]]*type="Texture2D"[^\]]*path="res://(?!gs_cloud/|\.godot/)' -- '*.tscn' '*.tres')
 [ "$bad" = 0 ] && echo "check_pack_paths: every shipped res:// path is rebased, no shipped script declares a class_name and no shipped scene loads an excluded file"
 exit "$bad"
