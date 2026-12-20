@@ -9,7 +9,7 @@ extends GSGameCheckSuite
 
 const FcConfig := preload("../game/fc_config.gd")
 const FcGame := preload("../game/fc_game.gd")
-const CHECKS := 12
+const CHECKS := 15
 
 
 
@@ -58,6 +58,7 @@ func _run() -> void:
 	_check(not other.ok, "another actor is refused without a permit")
 	wb.permit_fn = func(actor: Variant, _flag: String) -> bool: return actor == "mod"
 	_check(wb.api.handle("mod", {"op": "set", "kind": set.rel_path, "id": binder.profile_id, "key": "horde_cap", "value": 14}).ok, "a permitted actor edits")
+	_section_server_page(wb)
 	wb.free()
 	var lazy := GSGameWorkbench.new()
 	lazy.panel_mode = 2
