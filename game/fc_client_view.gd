@@ -754,7 +754,7 @@ func _on_kill(info: Dictionary) -> void:
 	# the victim and the tick so every client breaks it the same way; pushed away from
 	# the killer, which every client knows. Then what is left of it falls, the way the
 	# server picked (`death_*` on the KILL), so every client draws the same fall.
-	if victim != null and victim != player:
+	if victim != null:
 		var away := Vector3.ZERO
 		if killer != null:
 			away = victim.global_position - killer.global_position
@@ -790,7 +790,7 @@ func _on_solo_kill(entry: GSKillFeed.Entry) -> void:
 		if not noted.ok:
 			GSLog.trace(CHANNEL, "no kill view", {"why": noted.error.message})
 	var victim := game.player_for(int(entry.victim_key))
-	if victim == null or victim == player:
+	if victim == null:
 		return
 	var death: GSPlayerDeath = entry.get_meta(&"death", null)
 	var _fell := victim.fall_body(ragdolls, death if death != null else GSPlayerDeath.new(), not game.drops_weapon_on_death())
