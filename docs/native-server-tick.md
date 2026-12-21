@@ -5,7 +5,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
-| bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
+| bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
 | shots | `sv_native_shots`, `sv_native_unlag` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native`, `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 
@@ -57,6 +57,13 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - A negative return (or a library without `gather`) drops the bot back to the script loop in the same tick, for the rest of the match.
 - `bot_native_proj`: `par_begin` works out a shot's projectile tuning again only for the players in those moved rows (`FcBotContacts.take_arm_moved`); a roster change, a row gs-sim did not keep or a tick the script loop built reads every player. Under `verify` the kept tunings are compared against every player's gun each tick.
 - `headless_sb_begin_parity`'s third section plays the batched match with the cvar off, on with `verify` (records and weapon rows compared every tick) and on, and needs the same digests every tick.
+
+## Think tiers' rows and typed loadouts (`bot_native_tier_rows`, `bot_typed_loadout`, `bot_near_when_read`)
+
+- `bot_native_tier_rows`: the think tiers read the live people's eyes and views and the live bots' places from the table gs-sim already holds (`GSSimBotContacts.world_rows`, `FcBotContacts.read_tier_rows`). Without a table, or without `world_rows`, the script loop (`FcBotContacts.tier_rows`) reads them.
+- `bot_typed_loadout` (script only): a moved weapon row's loadout is read through this game's typed fields (`game/fc_bot_arms.gd`) instead of gs-bot's by-name reader.
+- `bot_near_when_read` (script only): with staggered thinking and no tiers, the near cells are built only on ticks a bot asks for them.
+- `headless_bot_state` needs the same digests every tick with each switch off and on, and equal rows and loadouts by `var_to_bytes`. `tools/bench/bot_state_bench.tscn -- --switch=<bots|contacts|arms>.<var>` times one switch.
 
 ## Activity column (`sv_native_activity`)
 

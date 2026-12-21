@@ -66,6 +66,10 @@ static var mismatches: int = 0
 static var native_refresh: bool = true
 ## Whether a missing native half of the refresh was reported (once a process).
 static var _refresh_warned: bool = false
+## Whether gs-sim reads the think tiers' rows off the table it holds (cvar `bot_native_tier_rows`; needs world_rows).
+static var native_tiers: bool = true
+## Ticks whose tier rows gs-sim read, for the suites.
+static var tiers_read: int = 0
 ## The rows [method tier_rows] last filled, reused tick to tick.
 static var tier_eyes := PackedVector3Array()
 static var tier_looks := PackedVector3Array()
@@ -87,6 +91,8 @@ var _has_resident: bool = false
 var _has_setup: bool = false
 var _has_plan: bool = false
 var _has_gather: bool = false
+## Whether gs-sim has world_rows.
+var _has_world_rows: bool = false
 ## Whether the weapon rows were last kept by gs-sim's gather (its keys, not [member _arm_contacts]).
 var _arm_native: bool = false
 ## The gather's players as last handed (rebuilt only when the list changes): the world's instance id (the world holds this
@@ -106,6 +112,8 @@ var _proj_tick: int = -1
 var _g_controlled: bool = false
 ## The tick [member _table] was last taken from gs-sim's columns.
 var _tabled_tick: int = -1
+## That table's player ids, one a row.
+var _tabled_ids := PackedInt64Array()
 ## Whether gs-sim has fill_resident_parts.
 var _has_parts: bool = false
 ## The resident build's heads, [constant HEAD] per player, written in place tick to tick.
@@ -175,6 +183,7 @@ func _create_sim() -> void:
 	_has_setup = _sim.has_method(&"setup_views")
 	_has_plan = _sim.has_method(&"setup_plan")
 	_has_gather = _sim.has_method(&"gather")
+	_has_world_rows = _sim.has_method(&"world_rows")
 	_head.resize(HEAD)
 	_bare.resize(int(_sim.stride()) - HEAD)
 
@@ -632,6 +641,7 @@ func _take_table(world: Object, native: Object, tick: int, contacts: Array, ids:
 		native.teams(), native.flags(), native.points(), native.eyes(), native.alive())
 	world.set_table(_table)
 	_tabled_tick = tick
+	_tabled_ids = ids
 	tabled += 1
 
 
@@ -659,6 +669,24 @@ func setup_plan(ids: PackedInt32Array, rows: PackedInt32Array, flags: PackedByte
 	if not _has_plan:
 		return PackedByteArray()
 	return _sim.call(&"setup_plan", ids, rows, flags, epoch, revision, objective)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
+
+
+## [method tier_rows] of the table gs-sim filled at [param tick], read by gs-sim in one call. False when it did not (off, no
+## world_rows, or another tick's table): the script reads them.
+func read_tier_rows(brains: Dictionary[int, GSBotBrain], tick: int) -> bool:
+	if not native_tiers or not _has_world_rows or _sim == null or tick != _tabled_tick:
+		return false
+	var got: Array = _sim.call(&"world_rows", _tabled_ids, PackedInt64Array(brains.keys()), true, 0.0)  # perf-lint: allow all by name so a gs-sim without it parses; one call a tick hands back packed arrays of different types
+	if got.size() != 7:
+		push_error("bot contacts: gs-sim's world_rows does not fit this table; the script reads the tier rows from now on")
+		_has_world_rows = false
+		return false
+	tier_eyes = got[0]
+	tier_looks = got[1]
+	tier_ids = got[2]
+	tier_at = got[3]
+	tiers_read += 1
+	return true
 
 
 ## Fills the tiers' rows [member tier_eyes], [member tier_looks], [member tier_ids], [member tier_at]: the live people's eyes and views

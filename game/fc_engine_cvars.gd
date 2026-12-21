@@ -104,6 +104,11 @@ func _add_bot_contact_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBots.near_when_read = new_value.to_float() >= 0.5)
+	add_cvar("bot_native_tier_rows", "1",
+		"1: with bot_contact_table on, gs-sim reads the think tiers' rows (the live people's eyes and views, the live bots' places) off the table it holds, one call a tick (GSSimBotContacts.world_rows; the same rows to the bit, headless_bot_state); 0, or a gs-sim without world_rows: the script walks the table",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotContacts.native_tiers = new_value.to_float() >= 0.5)
 	add_cvar("bot_typed_loadout", "1",
 		"1: a bot world reads a moved arsenal's loadout through this game's typed weapon fields (FcBotArms; the same loadout to the bit, headless_bot_state); 0: through gs-bot's generic reader, which asks every value by name",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

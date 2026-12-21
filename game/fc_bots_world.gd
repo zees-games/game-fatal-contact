@@ -498,7 +498,9 @@ class World:
 	## or empty lists when the tiers do not apply at this many contacts.
 	func _tier_begin() -> void:
 		var t := table()
-		FcBotContacts.tier_rows(t, _contacts, brains, tiers.applies(t.size() if t != null else _contacts.size()))
+		var applies: bool = tiers.applies(t.size() if t != null else _contacts.size())
+		if not (applies and t != null and _native_contacts.read_tier_rows(brains, _tick)):
+			FcBotContacts.tier_rows(t, _contacts, brains, applies)
 		tiers.begin(_contacts.size(), FcBotContacts.tier_eyes, FcBotContacts.tier_looks, FcBotContacts.tier_ids, FcBotContacts.tier_at)
 
 	## What the player carries, rated: 33 slot reads and ratings per player for what only a pickup, a shot or a
