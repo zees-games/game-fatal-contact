@@ -1,8 +1,8 @@
 extends "dedicated_module_and_bots.gd"
 
 
-const SECTIONS := 15
-const CHECKS := 196
+const SECTIONS := 16
+const CHECKS := 198
 
 
 func _ready() -> void:
@@ -61,6 +61,7 @@ func _run() -> void:
 		await _test_bots()
 		_test_unload()
 		_test_no_message_preloads_itself()
+		await _test_freed_game_tick()
 
 	if not probe.is_empty():
 		_test_exits_clean(probe)
@@ -222,3 +223,22 @@ func _check_old_part_ids(site_avatars: Variant) -> void:
 		"an avatar stored with the old arena_* part ids still loads: read as fc_*, kept by conform, the stored copy untouched",
 		str(read_back.to_dict()) if read_back != null else "null"
 	)
+
+
+## Prod spam (v0.1.118): the scene freed the game while the module still ticked, and `game.tick_rate` was read on a freed object every physics frame.
+func _test_freed_game_tick() -> void:
+	_begin()
+	print("")
+	print("a tick after the game is freed")
+
+	var module := _server.modules.get_module("arena") as FcModule
+	if not _check(module != null, "the module is loaded"):
+		return
+
+	_game.free()
+	_game = null
+	# `free()` (not queued) leaves module.game a dangling reference: only the validity guard protects the tick.
+	module._physics_process(1.0 / 64.0)
+	module._server_frame(1.0 / 64.0)
+	_check(true, "a tick on a freed game returns without a script error")
+	_end()

@@ -462,7 +462,7 @@ var _last_short := -1
 ## Adds or removes bots until there are as many as the quota wants for the people here. Newest out first, so a person joining takes the place of the bot that came last and the longest-standing bots keep their scores.
 ## A bot an admin's map change or a mode change took out is simply counted again.
 func _keep_bots() -> void:
-	if _bot_quota == null or bridge == null or game == null:
+	if _bot_quota == null or bridge == null or not is_instance_valid(game):
 		return
 
 	var humans := _joined.size()
@@ -484,7 +484,8 @@ func _keep_bots() -> void:
 
 ## One authoritative tick.
 func _physics_process(delta: float) -> void:
-	if not loaded or bridge == null:
+	# A freed game (scene torn down before the module unloads) is not null: `!= null` passes on it.
+	if not loaded or bridge == null or not is_instance_valid(game):
 		return
 
 	_tick += 1
@@ -538,10 +539,12 @@ func _server_frame(delta: float) -> void:
 	# The clock, once a second rather than once a state change. `match_state_changed` covers the transitions and nothing covers the time passing INSIDE one,
 	# so a client told the state at signon showed a frozen clock for the whole round (this family's most repeated shape: produced on the server and never sent).
 	# Once a second because it is displayed to whole seconds; at the tick rate it would be 64 reliable messages a second per client.
+	if not is_instance_valid(game):
+		return
 	if _tick % maxi(game.tick_rate, 1) == 0:
 		bridge.announce_match_state()
 
-	_follow_npc_lod(game.horde.spawner if game != null and game.horde != null else null, delta)
+	_follow_npc_lod(game.horde.spawner if is_instance_valid(game) and game.horde != null else null, delta)
 
 
 ## The NPC level of detail and sense workers follow the `npc_lod*` cvars (gs-game's GSGameNpcLod; all off by default). This module is a GSModule, so it holds the attachment itself.

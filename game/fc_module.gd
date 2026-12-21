@@ -104,6 +104,9 @@ func _module_load() -> GSResult:
 	# This module's _physics_process is the server tick and opens the gate first: from here a
 	# respawn, restart or map change heard between ticks waits for it (gs_tick_gate.gd).
 	game.tick_gate.armed = true
+	# The scene frees the game before the server unloads modules on shutdown: let go of it then, so no per-tick path touches a freed object.
+	if not game.tree_exiting.is_connected(_on_game_freed):
+		game.tree_exiting.connect(_on_game_freed, 0)
 
 	_bind_commands_and_cvars()
 
@@ -336,3 +339,8 @@ func _cmd_restart(ctx: GSCmdContext) -> void:
 	# Everybody respawns, so on a server it happens at the top of the next tick (gs_tick_gate.gd).
 	game.tick_gate.run(func() -> void: game.start(game.current_tick()))
 	ctx.reply("Match restarted.")
+
+
+func _on_game_freed() -> void:
+	if is_instance_valid(game) and game.is_queued_for_deletion():
+		game = null

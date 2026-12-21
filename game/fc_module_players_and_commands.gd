@@ -238,9 +238,9 @@ func _start_workbench() -> void:
 func _module_unload() -> void:
 	# The per-phase native/script counts, once per run (a bench's end printed them already).
 	FcNativePhases.print_calls_once()
-	if game != null:
+	if is_instance_valid(game):
 		game.tick_gate.disarm()
-		var scene := game.get_parent() if is_instance_valid(game) else null
+		var scene := game.get_parent()
 		if scene != null and scene.has_method(&"attach_maps"):
 			scene.call(&"attach_maps", null)
 	if team_menu != null:

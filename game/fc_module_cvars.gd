@@ -743,7 +743,7 @@ func _add_aoi_cvars() -> void:
 
 ## Once a second from the module: turns the rings on or off for the current player count.
 func _refresh_aoi() -> void:
-	if net_aoi != null and net != null and game != null and net.interest != null:
+	if net_aoi != null and net != null and is_instance_valid(game) and net.interest != null:
 		if net_aoi.refresh(net.interest, game.players().size()):
 			log_info("net relevance rings", {"on": net_aoi.active, "players": game.players().size()})
 
@@ -764,7 +764,7 @@ var _shot_logged: Dictionary = {}
 
 ## Logs every hitscan rewind count once `sv_shot_rewind_log_sec` has passed and a fallback in [constant SHOT_FALLBACKS] grew since the last line.
 func _log_shot_rewinds(delta: float) -> void:
-	if game == null or game.shot_rewind_log_sec <= 0.0:
+	if not is_instance_valid(game) or game.shot_rewind_log_sec <= 0.0:
 		return
 	_shot_log_since += delta
 	if _shot_log_since < game.shot_rewind_log_sec:
