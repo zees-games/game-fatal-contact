@@ -198,6 +198,9 @@ func _on_hit(info: Dictionary) -> void:
 		# A hit with no point (world damage passed on): the chest of who took it.
 		point = victim.global_position + Vector3(0.0, 1.3, 0.0)
 	var lethal := bool(info.get("lethal", false))
+	if presentation != null and presentation.settings != null:
+		hud.hitmarker_enabled = presentation.settings.get_bool(&"hitmarker", true)
+		hud.hit_numbers_enabled = presentation.settings.get_bool(&"hitmarker_hp", false)
 	hud.note_hit(int(info.get("victim_id", 0)), float(info.get("amount", 0.0)), point, bool(info.get("headshot", false)), lethal)
 	if presentation != null:
 		presentation.on_hit_confirmed(lethal, bool(info.get("headshot", false)), bool(info.get("armored", false)))

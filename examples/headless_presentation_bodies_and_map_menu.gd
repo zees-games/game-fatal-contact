@@ -303,6 +303,14 @@ func _key_press(key: Key) -> InputEventKey:
 	return e
 
 
+## By default a confirmed hit flashes the marker and raises no HP counter.
+func _check_hit_without_hp_counter(client, hud, at: Vector3) -> void:
+	client._on_hit(FcEvents.read_hit(GSNetReader.new(FcEvents.write_hit(7, 5.0, at, false, false))))
+	_check(hud.hit_marker.alpha() > 0.9 and hud.damage_numbers.entries.is_empty(),
+		"by default a hit flashes the marker and raises no HP counter")
+	hud.hit_marker.advance(1.0)
+
+
 func _test_feedback_from_the_wire() -> void:
 	_section("The server's hits and medals become a hit marker, numbers, medals and points")
 	var M := FcAwards.Medal
@@ -328,6 +336,8 @@ func _test_feedback_from_the_wire() -> void:
 	client.hud = hud
 
 	var at := them.global_position + Vector3(0.0, 1.4, 0.0)
+	_check_hit_without_hp_counter(client, hud, at)
+	hud.hit_numbers_enabled = true
 	client._on_hit(FcEvents.read_hit(GSNetReader.new(FcEvents.write_hit(7, 34.0, at, false, false))))
 	_check(hud.hit_marker.alpha() > 0.9 and not hud.hit_marker.kill, "a HIT flashes the hit marker, white")
 	_check(hud.damage_numbers.entries.size() == 1 and int(hud.damage_numbers.entries[0]["amount"]) == 34,

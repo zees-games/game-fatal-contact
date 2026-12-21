@@ -179,6 +179,14 @@ var hit_marker: GSHitMarker = null
 var damage_numbers: GSDamageNumbers = null
 
 
+## Whether a confirmed hit flashes the hit marker (cvar cl_hitmarker, on by default).
+var hitmarker_enabled := true
+
+
+## Whether a confirmed hit also raises the damage number, the HP counter (cvar cl_hitmarker_hp, off by default).
+var hit_numbers_enabled := false
+
+
 ## The medals of the followed player's last kills: icon, name, scale in, hold, fade.
 var medal_row: MedalRow = null
 
@@ -369,9 +377,10 @@ func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
 ## a number rises from [param point]. Nothing here is predicted.
 func note_hit(victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool) -> void:
 	_build_feedback()
-	hit_marker.flash(lethal, headshot)
+	if hitmarker_enabled:
+		hit_marker.flash(lethal, headshot)
 	# Nothing dealt: a hit on somebody killed the moment before ([method FcGame._confirm_traded_hits]) has no number.
-	if amount > 0.0:
+	if amount > 0.0 and hit_numbers_enabled:
 		damage_numbers.add(victim, amount, point, headshot)
 
 

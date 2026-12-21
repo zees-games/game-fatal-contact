@@ -39,6 +39,7 @@ func _local_commands() -> GSConsoleLocal:
 			var _set := settings.set_value(&"respawn_jump_gate", str(v).strip_edges() != "0")
 			return GSResult.success(1 if settings.get_bool(&"respawn_jump_gate", true) else 0)
 	)
+	_add_hitmarker_vars(local)
 	_add_perf_vars(local)
 	local.add_var(&"cl_def_cache", "1 keeps one weapon catalogue for watched hands' lookups; 0 builds it again on each (a reload start, a fitted code).",
 		func() -> Variant: return 1 if _addon_static(AwWeaponCatalogue, &"def_cache", false) else 0,
@@ -89,6 +90,22 @@ func _local_commands() -> GSConsoleLocal:
 	)
 
 	return local
+
+
+## cl_hitmarker and cl_hitmarker_hp: the hit marker on, its HP counter off, by default.
+func _add_hitmarker_vars(local: GSConsoleLocal) -> void:
+	local.add_var(&"cl_hitmarker", "1 flashes the hit marker round the crosshair when your hit is confirmed (the default), 0 hides it.",
+		func() -> Variant: return 1 if settings.get_bool(&"hitmarker", true) else 0,
+		func(v: Variant) -> Variant:
+			var _set := settings.set_value(&"hitmarker", str(v).strip_edges() != "0")
+			return GSResult.success(1 if settings.get_bool(&"hitmarker", true) else 0)
+	)
+	local.add_var(&"cl_hitmarker_hp", "1 also raises the damage number (HP counter) off what you hit, 0 shows none (the default).",
+		func() -> Variant: return 1 if settings.get_bool(&"hitmarker_hp", false) else 0,
+		func(v: Variant) -> Variant:
+			var _set := settings.set_value(&"hitmarker_hp", str(v).strip_edges() == "1")
+			return GSResult.success(1 if settings.get_bool(&"hitmarker_hp", false) else 0)
+	)
 
 
 ## gs-ui's name-tag fade switch, read through the script so an older addon still parses: false there.
