@@ -76,6 +76,15 @@ func _first_team_mate(game: FcGame, id: int) -> int:
 
 	return 0
 
+## A game nobody configured has no server limit, so team deathmatch plays to its own 75.
+func _check_default_limit(game: FcGame, ready) -> void:
+	_check(ready.ok, "a team game sets up", str(ready.error))
+	_check(game.score_limit == 0, "a default game has no server score limit")
+	if ready.ok:
+		_check(game.match_node.rules.score_limit == 75,
+			"a default team deathmatch plays to the mode's own limit, not the server's (%d)" % game.match_node.rules.score_limit)
+
+
 ## Two sides, tagged spawns, and a friendly-fire rule that protects somebody.
 func _test_team_deathmatch() -> void:
 	print("")
@@ -90,7 +99,7 @@ func _test_team_deathmatch() -> void:
 	add_child(game)
 
 	var ready := game.setup(FcMap.dm_atrium())
-	_check(ready.ok, "a team game sets up", str(ready.error))
+	_check_default_limit(game, ready)
 
 	if not ready.ok:
 		game.queue_free()

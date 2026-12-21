@@ -138,7 +138,7 @@ signal mode_shown(shown: FcMode)
 
 @export_group("Rules")
 
-## Kills to win. Zero uses the ruleset's own. Gun game ignores it: its limit is its list.
+## Kills to win. Zero (the default) uses the ruleset's own (ffa 25, tdm 75, siege 20, ctf 3, cp 1). Gun game ignores it: its limit is its list.
 ##
 ## [b]These four are the server's say over the mode's numbers[/b], and they are read in two
 ## places: [method _build_match], for every match this game builds (each map change builds
@@ -147,7 +147,7 @@ signal mode_shown(shown: FcMode)
 ## them through the latter. Writing only the live match lost the value at the next map
 ## change; writing only these exports changed nothing until then, and `fc_scorelimit` did
 ## neither for as long as it existed.
-@export_range(0, 200, 1) var score_limit: int = 25
+@export_range(0, 200, 1) var score_limit: int = 0
 
 ## The match's length in seconds. Zero uses the ruleset's own.
 @export_range(0.0, 3600.0, 30.0) var time_limit_sec: float = 600.0

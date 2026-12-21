@@ -11,6 +11,7 @@ func _weapon_mode_game(mode: FcMode, ids: Array) -> FcGame:
 	game.headless = true
 	game.register_service = false
 	game.mode = mode
+	game.score_limit = 25  # the server's limit; gun game must ignore it
 	add_child(game)
 	var ready := game.setup(FcMap.dm_box())
 	if not ready.ok:
@@ -679,8 +680,7 @@ func _test_weapon_modes() -> void:
 	var game := _weapon_mode_game(gun, [920, 921])
 	if not _check(game != null, "a gun game sets up"):
 		return
-	# The server's limit (`fc_scorelimit`, 25 here) is kills; gun game's is levels. It
-	# used to win, so a gun game needed ten knife kills after the last gun to end.
+	# The server's limit (`fc_scorelimit`, 25 here) is kills; gun game's is levels and wins.
 	_check(game.score_limit == 25 and game.match_node.rules.score_limit == gun.gun_game.size(),
 		"and its match ends at the last gun, not at the server's score limit (%d)" % game.match_node.rules.score_limit)
 	for _i in range(6):
