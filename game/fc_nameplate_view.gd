@@ -37,6 +37,14 @@ static var _render_has_adopt: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
 static var _frame_camera: Camera3D = null
 static var _frame_camera_at: int = -1
+## The camera's eye, look and replay flag as every tag of an open render batch reads them. The local body's own present
+## moves the camera part way through the batch, so it clears [member _view_read] and the next tag reads them again.
+static var _view_read: bool = false
+static var _view_eye := Vector3.ZERO
+static var _view_forward := Vector3.FORWARD
+static var _view_replay: bool = false
+## Whether the first render batch of this process has logged which native stages run.
+static var _render_said: bool = false
 ## The tags queued for this frame's one placement call, with what they are placed from.
 static var _q_tags: Array[Node3D] = []
 static var _q_tag_bodies: Array[Node3D] = []
@@ -64,6 +72,16 @@ func _camera_now() -> Camera3D:
 		_frame_camera_at = frame
 		_frame_camera = get_viewport().get_camera_3d()
 	return _frame_camera
+
+## Reads [param camera_now] into the `_view_*` members, once per render batch; outside one, on every call.
+func _read_view(camera_now: Camera3D) -> void:
+	if _render_open and _view_read:
+		return
+	_view_read = true
+	_view_replay = FcKillPov.is_replay_camera(camera_now)
+	if camera_now != null:
+		_view_eye = camera_now.global_position
+		_view_forward = -camera_now.global_basis.z
 
 ## The gs-sim render stages, made on first use; null with a library that lacks them.
 static func _render_native() -> RefCounted:
@@ -112,7 +130,8 @@ static func warm_health_tag() -> void:
 func _tag_shown(camera_now: Camera3D, friend: bool, delta: float) -> void:
 	# A replay camera shows a past moment: the live world's tags would hang over it, and a body
 	# the replay hides (the killer's own, at the lens) has no head to float over.
-	var show := health.alive and health.max_health > 0.0 and not FcKillPov.is_replay_camera(camera_now)
+	_read_view(camera_now)
+	var show := health.alive and health.max_health > 0.0 and not _view_replay
 	show = show and (body_mesh == null or body_mesh.is_visible_in_tree())
 	_shown_opacity = 1.0
 	if not show:
@@ -332,17 +351,25 @@ static func _place_queued_tags() -> void:
 		_q_tag_bodies[i] = null
 
 
-## Whether the camera's crosshair is on this body and nothing solid is in between.
+## Whether the camera's crosshair is on this body and nothing solid is in between, from the view [method _read_view] read.
 func _under_cursor(camera_now: Camera3D) -> bool:
 	if camera_now == null:
 		return false
-	var eye := camera_now.global_position
-	var forward := -camera_now.global_basis.z
+	var eye := _view_eye
+	var forward := _view_forward
 	var feet := body_mesh.global_position if body_mesh != null else global_position
-	if not TagRules.ray_hits_body(eye, forward, feet, FcPlayerTunables.stand_height_m(), TagRules.hover_range):
+	var height := FcPlayerTunables.stand_height_m()
+	# Nearly every body is nowhere near the crosshair. No point of one is further than its height from its feet, so feet
+	# further than that and the body's radius from the look line cannot be hit, and the full test is skipped.
+	var to_feet := feet - eye
+	var along := to_feet.dot(forward)
+	var reach := height + TagRules.BODY_RADIUS + 0.01
+	if to_feet.length_squared() - along * along > reach * reach:
+		return false
+	if not TagRules.ray_hits_body(eye, forward, feet, height, TagRules.hover_range):
 		return false
 	if TagRules.occluder_mask == 0 or not is_inside_tree():
 		return true
-	var query := PhysicsRayQueryParameters3D.create(eye, feet + Vector3(0.0, FcPlayerTunables.stand_height_m() * 0.6, 0.0), TagRules.occluder_mask)
+	var query := PhysicsRayQueryParameters3D.create(eye, feet + Vector3(0.0, height * 0.6, 0.0), TagRules.occluder_mask)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 

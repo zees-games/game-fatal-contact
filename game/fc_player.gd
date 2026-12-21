@@ -52,7 +52,12 @@ static func open_render_batch() -> void:
 	_batch_anim = native_r_anim and r != null
 	_batch_gate = native_r_gate and r != null and _render_gate_ready()
 	_batch_pose = native_r_pose and r != null and _render_pose_ready()
+	_view_read = false
 	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate or _batch_pose
+	if not _render_said:
+		_render_said = true
+		print("fc present: native render stages %s (held=%s tag=%s anim=%s gate=%s pose=%s)" % ["on" if _render_open else "off, script only",
+			_batch_held, _batch_tag, _batch_anim, _batch_gate, _batch_pose])
 
 
 ## Runs the stages queued since [method open_render_batch]: every gun in one gate call, every tag in one placement,
@@ -257,6 +262,7 @@ func present(delta: float) -> void:
 
 		_present_view_model(drawn)
 		_aim_camera(drawn, delta)
+		_view_read = false
 	elif body_mesh != null:
 		# A remote player. Its node is moved by `_net_interpolated`, so all that is
 		# left is to face it the way its yaw says -- unless this machine ticks it, when
