@@ -139,6 +139,7 @@ func _awards() -> void:
 	await plain.flush()
 	store.finish()
 	_check(_same_files(store, plain_store) == PLAYERS, "awards: finish() writes the last autosave without waiting for a frame", str(_same_files(store, plain_store)))
+	await _web_awards(store as FcAwardStore, batched, plain, plain_store)
 	print("  worst autosave frame: %.2f ms batched, %.2f ms per-player writes (%d players)" % [worst_batched, worst_plain, PLAYERS])
 	_check(worst_batched < worst_plain, "the batched autosave frame is cheaper than per-player writes", "%.2f vs %.2f ms" % [worst_batched, worst_plain])
 	batched.free()
@@ -148,6 +149,28 @@ func _awards() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(plain_store.path_for("p%d" % i)))
 	for dir in [AWARDS_BATCHED, AWARDS_PLAIN]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(str(dir)))
+
+
+## A web build's save of user:// fails on a temporary file another thread renames under it, so no award file may be written off the main thread there.
+func _web_awards(store: FcAwardStore, batched: GSAchievementTracker, plain: GSAchievementTracker, plain_store: GSAchievementStoreFile) -> void:
+	_check(not FcAwardStore.writes_on_worker(true, true) and FcAwardStore.writes_on_worker(true, false) and not FcAwardStore.writes_on_worker(false, false),
+		"awards: a web build writes on the main thread even with threads, a native one on a worker")
+	store.on_worker = false
+	for i in PLAYERS:
+		batched.record("p%d" % i, FcStats.KILLS, 1.0)
+		plain.record("p%d" % i, FcStats.KILLS, 1.0)
+	var before: int = store.writes
+	await batched.flush()
+	await plain.flush()
+	var most := 0
+	var waited := 0
+	while store.writes - before < PLAYERS and waited < 600:
+		var held := store.writes
+		await get_tree().process_frame
+		most = maxi(most, store.writes - held)
+		waited += 1
+	_check(store.writes - before == PLAYERS and most == 1, "awards: the web path writes one file a frame", "%d files, most %d a frame" % [store.writes - before, most])
+	_check(_same_files(store, plain_store) == PLAYERS, "awards: and they are the files the addon's store writes", str(_same_files(store, plain_store)))
 
 
 func _run() -> void:

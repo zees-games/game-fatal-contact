@@ -3,11 +3,15 @@ extends GSAchievementStoreFile
 ## Achievement progress files, written behind the frame that saved them. The tracker's autosave saves every dirty player in one frame and [GSAchievementStoreFile] writes a file for each as asked:
 ## 24 atomic writes on the main thread every autosave interval (the owner's 55 ms spike).
 ## Here a save keeps the snapshot and returns; a worker writes the batch, or one file a frame goes out where there are no threads.
+## A web build writes on the main thread too: its IndexedDB save of user:// lists the files and reads them later, so a worker's temporary file renamed in between fails the save
+## ("Failed to save IDB file system: undefined", errno 44).
 
 const LOG := "arena.award_store"
 
 ## How many files have been written; the suite counts it.
 var writes: int = 0
+## False writes one file a frame on the main thread; the suite sets it to walk the web path.
+var on_worker: bool = writes_on_worker(GSPlatform.has_threads(), GSPlatform.is_web())
 
 ## Where progress goes when the game names no directory; empty is the tracker's own user:// store.
 ## A suite on scratch settings sets it to one of its process alone ([method FcPresentation.use_scratch_settings]):
@@ -78,11 +82,15 @@ func _tick() -> void:
 	if _pending.is_empty():
 		_stop_ticking()
 		return
-	if GSPlatform.has_threads():
+	if on_worker:
 		_task = WorkerThreadPool.add_task(_write.bind(_take(_pending.size()), atomic, _done), false, "arena award files")
 	else:
 		_write(_take(1), atomic, _done)
 		_collect(true)
+
+
+static func writes_on_worker(threads: bool, web: bool) -> bool:
+	return threads and not web
 
 
 ## Moves up to [param count] saves out of the queue as [player, path, data] rows, plain data the worker owns from here.
