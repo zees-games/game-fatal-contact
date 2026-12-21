@@ -12,7 +12,7 @@ const Churn := preload("killcam_churn.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 const ViewCvars := preload("../game/fc_view_cvars.gd")
 
-const EXPECTED_CHECKS := 100
+const EXPECTED_CHECKS := 101
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -478,6 +478,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	view.present({})
 	_check(not KillPov.is_replay_camera(cam), "ending the replay unflags the camera")
 	await _check_rig_pool(view, cam, aux)
+	await _check_parked_port(view, cam, aux)
 	_check_stand_in_rig(view, cam, aux)
 	_check_held_park(view)
 	_check_arms_pool(view, cam, aux)
@@ -519,6 +520,38 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	_check(swapped and view.hands.equipped() == other and view.hands.get_parent() == cam and view.parked().has(held),
 		"a gun change mid-replay swaps to the parked view model holding it (cl_killview_cache)", "%s %s" % [other, view.parked()])
 	view.present({})
+
+
+## fc-memory-growth-1: a rig parked after its wall-free pass ran kept a screen-size render target for the rest of the match.
+func _check_parked_port(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
+	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	var rig: AwViewModel = view.hands
+	if rig == null or rig._overlay == null:
+		_check(false, "the kill view's gun has a wall-free pass for the parked port check")
+		view.present({})
+		return
+	var was_current := cam.current
+	cam.current = true
+	rig._overlay.update(true, cam)
+	var port: SubViewport = rig._overlay._viewport
+	var full := port.size
+	# A hitch in the frame that parks it: the next delta counts this time too, so a timer on deltas rings before the wall clock is there.
+	OS.delay_msec(700)
+	view.present({})
+	var kept := port.size
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var held_mb := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0
+	var give_up := Time.get_ticks_msec() + int((AwViewOverlay.release_idle_sec + 5.0) * 1000.0)
+	while port.size.x > 2 and Time.get_ticks_msec() < give_up:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# 0 headless; on a GPU box this is what the parked port cost.
+	print("parked port: texture memory %.0f MB at park, %.0f MB after the idle time (%s)" % [held_mb, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, full])
+	cam.current = was_current
+	_check(full.x > 2 and kept == full and port.size.x <= 2, "a parked view model's wall-free pass gives its render target back after the idle time",
+		"full %s, at park %s, after %s" % [full, kept, port.size])
 
 
 ## footage-1217 #16/#17: a rig parked while a late addon group streamed holds the table's base-rifle stand-in under the

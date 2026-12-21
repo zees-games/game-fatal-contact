@@ -34,7 +34,11 @@ func _run(size: Vector2i) -> void:
 	var cases := [
 		["plain msaa0", Viewport.MSAA_DISABLED, false, false],
 		["plain msaa4x", Viewport.MSAA_4X, false, false],
+		["plain msaa8x", Viewport.MSAA_8X, false, false],
+		["transparent msaa0", Viewport.MSAA_DISABLED, true, false],
+		["transparent msaa2x", Viewport.MSAA_2X, true, false],
 		["transparent msaa4x", Viewport.MSAA_4X, true, false],
+		["transparent msaa8x", Viewport.MSAA_8X, true, false],
 		["transparent msaa4x +env(glow,ssao,ssr)", Viewport.MSAA_4X, true, true],
 		["transparent msaa0 +env(glow,ssao,ssr)", Viewport.MSAA_DISABLED, true, true],
 	]
