@@ -20,6 +20,7 @@ static func lines(root: Node) -> PackedStringArray:
 	out.append("viewport msaa3d=%d msaa2d=%d ss_aa=%d taa=%s scaling=%d@%.2f lod_threshold=%.2f occlusion=%s" % [
 		vp.msaa_3d, vp.msaa_2d, vp.screen_space_aa, vp.use_taa, vp.scaling_3d_mode, vp.scaling_3d_scale, vp.mesh_lod_threshold,
 		vp.use_occlusion_culling])
+	out.append_array(_visibility(root))
 	var keys := ["rendering/lights_and_shadows/directional_shadow/size", "rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality",
 		"rendering/lights_and_shadows/positional_shadow/atlas_size", "rendering/lights_and_shadows/positional_shadow/soft_shadow_filter_quality",
 		"rendering/occlusion_culling/use_occlusion_culling", "rendering/anti_aliasing/quality/msaa_3d",
@@ -34,6 +35,16 @@ static func lines(root: Node) -> PackedStringArray:
 	out.append_array(_subviewports(root))
 	out.append(_fxpools(root))
 	out.append_array(_geometry(root))
+	return out
+
+
+## The drawn map's culling (gs-map's GSMapVisibility under r_vis_mode): mode, clusters, chunks and props drawn of all, occluder triangles.
+static func _visibility(root: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	for n: Node in root.get_tree().get_nodes_in_group(preload("../game/fc_render_cvars.gd").VIS_GROUP):
+		out.append_array((n as GSMapVisibility).describe_lines())
+	if out.is_empty():
+		out.append("visibility none (headless, a built-in map, or a pack without visibility data)")
 	return out
 
 

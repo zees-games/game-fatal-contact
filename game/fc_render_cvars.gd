@@ -1,6 +1,6 @@
 ## Client cvars for addon-side draw and tick folds: the map's per-cell world shadow casters (gs-map's GSMapWorldShadow) the held guns' one shared
 ## ticker (fc-weapons' AwWorldModel) and the player bodies' (gs-player-char's GSHumanoidFigure), and the input sampler's action cache
-## (gs-player-controller's GSFpsSampler).
+## (gs-player-controller's GSFpsSampler), and the converted map's culling (gs-map's GSMapVisibility).
 extends RefCounted
 
 ## By path: an older gs-map has no world shadow fold, and then these cvars do nothing.
@@ -20,6 +20,12 @@ static var figure_central_tick := true
 ## cl_input_cache: the sampler resolves its action names once (and every 30 samples) rather than
 ## each role per sample (a has_action per role per frame). 0 restores the per-sample lookups.
 static var input_cache := true
+## r_vis_mode: the converted map's culling (gs-map's GSMapVisibility: BSP PVS per camera cluster plus the baked
+## occluder mesh). both (the default), pvs, occluders or off; off draws every world chunk and prop. Applies at once.
+static var vis_mode := "both"
+
+## The group every drawn map's GSMapVisibility joins (fc_bsp_map.gd), so r_vis_mode reaches the map in play.
+const VIS_GROUP := &"fc_map_visibility"
 
 
 ## Pushes every value at its addon. Safe to call again; a map already drawn keeps its casters.
@@ -33,6 +39,21 @@ static func apply() -> void:
 		(GSHumanoidFigure as Script).set(&"central_tick", figure_central_tick)
 	if (GSFpsSampler as Script).get(&"cache_actions") != null:
 		(GSFpsSampler as Script).set(&"cache_actions", input_cache)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		for vis: Node in tree.get_nodes_in_group(VIS_GROUP):
+			apply_vis(vis as GSMapVisibility)
+
+
+## Joins [param vis] (a drawn map's culling node, or null when the map has none) to [constant VIS_GROUP] and sets r_vis_mode on it.
+static func apply_vis(vis: GSMapVisibility) -> void:
+	if vis == null:
+		return
+	if not vis.is_in_group(VIS_GROUP):
+		vis.add_to_group(VIS_GROUP)
+	var want := GSMapVisibility.parse_mode(vis_mode)
+	if vis.mode != want:
+		vis.set_mode(want)
 
 
 static func add_vars(local: GSConsoleLocal) -> void:
@@ -73,6 +94,16 @@ static func add_vars(local: GSConsoleLocal) -> void:
 			input_cache = str(v).strip_edges() != "0"
 			apply()
 			return GSResult.success(1 if input_cache else 0)
+	)
+	local.add_var(&"r_vis_mode", "The map's culling: both (BSP PVS and baked occluders, the default), pvs, occluders, or off (draw the whole map). Applies at once.",
+		func() -> Variant: return vis_mode,
+		func(v: Variant) -> Variant:
+			var text := str(v).strip_edges().to_lower()
+			if not GSMapVisibility.MODE_NAMES.has(text):
+				return GSResult.fail(GSError.CODE_INVALID, "r_vis_mode takes both, pvs, occluders or off")
+			vis_mode = text
+			apply()
+			return GSResult.success(vis_mode)
 	)
 
 
