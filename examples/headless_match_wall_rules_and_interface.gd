@@ -658,10 +658,8 @@ func _test_interface() -> void:
 	var menu := FcMenus.build(self, null)
 	_check(menu != null and menu.screen != null, "the menu builds without a settings document")
 	var page_ids: Array[StringName] = []
-	for page in menu.pages:
-		# gs-menu's Server page (API 29) is the shell's: a shell below it has none, so it is not this game's to list.
-		if page.id != &"server":
-			page_ids.append(page.id)
+	# Not the shell's own Server page (gs-menu 29): a shell below it has none.
+	page_ids.assign(menu.pages.filter(func(p) -> bool: return p.id != &"server").map(func(p) -> StringName: return p.id))
 	_check(
 		page_ids == ([&"general", &"interface", &"video", &"audio", &"controls", &"advanced", &"credits"] as Array[StringName]),
 		"the stock pages, this game's Interface page and Credits, in order", str(page_ids)

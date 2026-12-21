@@ -551,17 +551,22 @@ func _test_wall_routes() -> void:
 		", ".join(hidden))
 	_done()
 
+## A bot that holds jump and relies on it hopping again on landing, which is off by default.
+func _hopping_climber(map: FcMap) -> FcPlayer:
+	var climber := FcPlayer.new()
+	climber.name = "Climber"
+	add_child(climber)
+	climber.setup(FcPlayer.Mode.HEADLESS, map, 9002, "climber")
+	climber.controller.tunables.auto_hop = true
+	return climber
+
+
 func _test_crate_climb() -> void:
 	_section("dm_atrium: the crates, climbed")
 
 	var map: FcMap = FcMap.dm_atrium()
 
-	var climber := FcPlayer.new()
-	climber.name = "Climber"
-	add_child(climber)
-	climber.setup(FcPlayer.Mode.HEADLESS, map, 9002, "climber")
-	# The bot holds jump and relies on it hopping again on landing, which is off by default.
-	climber.controller.tunables.auto_hop = true
+	var climber := _hopping_climber(map)
 
 	# On the yard floor south of the first crate. The column runs north up x 12.5..16,
 	# so the bot starts in the middle of it and holds north.
