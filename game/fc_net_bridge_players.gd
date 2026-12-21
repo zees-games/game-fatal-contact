@@ -10,6 +10,7 @@ const FcNpcNet := preload("fc_npc_net.gd")
 const FcBots := preload("fc_bots.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcKillViewServer := preload("fc_killview_server.gd")
 
 
 ## Announced a player. Server side: these bytes go to every client.
@@ -61,9 +62,7 @@ var _tick_asks: Array = []
 
 
 ## Server: records every view and cuts the victims' clips (null until the first tick).
-var killview: GSKillViewServer = null
-## When the kill view last recorded the eyes; the ring keeps one row per 1/record_hz, so the eyes are only gathered when one is due.
-var _killview_recorded_at := -1.0e9
+var killview: FcKillViewServer = null
 
 
 ## This tick's confirmed hits, summed: attacker -> victim -> [amount, point, headshot,
@@ -636,7 +635,8 @@ var _scores_wire := PackedByteArray()
 func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 	if game == null or game.match_node == null or game.match_node.scoreboard == null:
 		return
-	if peer_id == 0 and not force and tick % 15 != 0:
+	# Not on the tick _send_teams looks: each walks every player.
+	if peer_id == 0 and not force and tick % 15 != 8:
 		return
 	var board: GSScoreboard = game.match_node.scoreboard
 	var rows: Array[Dictionary] = []
@@ -673,14 +673,11 @@ func _tick_killview() -> void:
 	if net == null or not net.is_server or not game.killview_rules.enabled:
 		return
 	if killview == null:
-		killview = game.make_killview_server()
+		killview = game.make_killview_server() as FcKillViewServer
 	var tick := game.current_tick()
 	var now := game.sim_sec()
 	var t_kv := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	# The ring drops a row younger than its record gap, so skip building every eye (and its aux) on the ticks in between.
-	if now - _killview_recorded_at >= 1.0 / game.killview_rules.record_hz - 0.0001:
-		_killview_recorded_at = now
-		killview.record(now)
+	killview.record_tick(tick, game.tick_rate)
 	if t_kv != 0: t_kv = FcFrameProbe.lap(&"kv_record", t_kv)
 	for ready: Dictionary in killview.collect(now, tick):
 		var peer := peer_for_session(int(ready["victim"]))

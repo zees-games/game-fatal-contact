@@ -17,7 +17,7 @@ const BOTS := 16
 const SECONDS := 12.0
 
 const SECTIONS := 1
-const CHECKS := 6
+const CHECKS := 8
 
 var _entered := 0
 var _completed := 0
@@ -47,6 +47,9 @@ func _run() -> void:
 	_check(int(every[4]) > 50 and every[3] == skipped[3], "every bot's kill view clip is identical, asked every tick or only when due (%d clips)" % int(every[4]), "first differing read %d" % _first_diff(every[3], skipped[3]))
 	_check(int(every[2]) == 0, "pulling every tick leaves no copy behind between snapshots", "%d stale" % int(every[2]))
 	_check(int(skipped[2]) > 50, "and the skip really skipped: copies behind the sim between snapshots", "%d stale" % int(skipped[2]))
+	var most: int = skipped[6]
+	_check(most > 0 and most <= ceili(BOTS / 3.0), "the kill view builds a third of the eyes a tick, never all at once", "%d of %d on one tick" % [most, BOTS])
+	_check(int(skipped[7]) > 1000 and int(skipped[8]) == 0, "and a living bot keeps a row every third tick", "%d on time, %d not" % [skipped[7], skipped[8]])
 	_done()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -82,7 +85,8 @@ func _entry_diff(a: PackedStringArray, b: PackedStringArray, tick: int) -> Strin
 
 
 ## One match through a server bridge: [sim digests per tick, property digests per snapshot, stale copies seen between
-## snapshots, kill view clip digests per second, clips read, each tick's entries before digesting].
+## snapshots, kill view clip digests per second, clips read, each tick's entries before digesting,
+## most kill view rows kept on one tick, rows three ticks after the last, rows not].
 func _play() -> Array:
 	var game := _make_game()
 	# A drop's roll and spin (and the random cap) come from the drop layer's own stream, randomised per layer:
@@ -120,6 +124,10 @@ func _play() -> Array:
 	var clips := PackedStringArray()
 	var clip_count := 0
 	var ids := bridge.bot_ids()
+	var most_rows := 0
+	var on_time := 0
+	var off_time := 0
+	var row_ticks := {}
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick() + 1
 		bridge.server_tick(tick)
@@ -140,6 +148,23 @@ func _play() -> Array:
 				props.append(str(b.identity.always_relevant))
 			elif b.net_position != state.position:
 				stale += 1
+		var rows := 0
+		for id in ids:
+			var b: FcPlayerNet = bridge.behaviour_for(id)
+			if bridge.killview == null or b == null or b.player == null or not b.player.is_alive():
+				row_ticks.erase(id)
+				continue
+			var time: Variant = bridge.killview.ring.get(&"_newest").get(id)
+			if time == null or roundi(float(time) * game.tick_rate) != game.current_tick():
+				if row_ticks.has(id) and game.current_tick() - int(row_ticks[id]) >= 3:
+					off_time += 1
+				continue
+			rows += 1
+			if row_ticks.has(id):
+				on_time += int(game.current_tick() - int(row_ticks[id]) == 3)
+				off_time += int(game.current_tick() - int(row_ticks[id]) != 3)
+			row_ticks[id] = game.current_tick()
+		most_rows = maxi(most_rows, rows)
 		sims.append(" ".join(sim).md5_text())
 		raws.append(" ".join(sim))
 		if tick_index % TICK_RATE == TICK_RATE - 1 and bridge.killview != null:
@@ -159,7 +184,7 @@ func _play() -> Array:
 		remove_child(node)
 		node.queue_free()
 	await get_tree().process_frame
-	return [sims, snaps, stale, clips, clip_count, raws]
+	return [sims, snaps, stale, clips, clip_count, raws, most_rows, on_time, off_time]
 
 
 ## A headless authority game on dm_box with no warm-up, named after the pull mode.

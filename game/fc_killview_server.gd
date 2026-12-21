@@ -12,8 +12,15 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 ## headless_bot_pull holds the two to the same samples.
 static var ask_due_only := true
 
+## Whether [method record_tick] spreads the players over the ticks between two rows. Off records them all on the same tick.
+static var stagger := true
+
 ## The FC game whose players are the eyes. A Node, so holding it makes no reference cycle.
 var game: Node = null
+
+## Ticks between two rows of one player, and this tick's turn among them. 1 and 0 outside a staggered [method record_tick]: everybody.
+var _turns := 1
+var _turn := 0
 
 
 func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
@@ -21,6 +28,21 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	game = p_game
 	# A bound method holds no strong reference to this server: no cycle.
 	eyes_fn = _eyes
+
+
+## One server tick's [method record]: each player keeps a row every 1/record_hz as before, but on its own tick of the ones in
+## between, so 64 eyes are never all built on one tick (nor always on a snapshot's). Call it every tick.
+func record_tick(tick: int, rate: int) -> void:
+	# The same rounding as GSKillViewRing.is_due, so a player's turn is never refused as too soon.
+	var turns := maxi(ceili(float(rate) * (1.0 / rules.record_hz - 0.0001)), 1)
+	if stagger:
+		_turns = turns
+		_turn = posmod(tick, turns)
+	elif posmod(tick, turns) != 0:
+		return
+	record(float(tick) / float(rate))
+	_turns = 1
+	_turn = 0
 
 
 func record(time: float) -> void:
@@ -34,6 +56,8 @@ func record(time: float) -> void:
 	var t := Time.get_ticks_usec() if fine else 0
 	var cursor := Vector2(0.5, 0.5)
 	for p: FcPlayer in game.call(&"players"):
+		if _turns > 1 and posmod(p.player_id, _turns) != _turn:
+			continue
 		if not _alive(p) or (ask_due_only and not ring.is_due(p.player_id, time)):
 			continue
 		var xf := eye_transform(p)
