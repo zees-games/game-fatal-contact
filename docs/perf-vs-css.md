@@ -70,6 +70,15 @@ What is left of FC's drawing is small and already measured:
 - The GPU takes 2.7 ms in parallel with the CPU, and is not fill-bound: 640x360 changes nothing.
 - Draw calls run 450 (cp-orange-x3) to 880 (dm-scarletdevilmansion). On the second map, 613 of the 880 are the shadow pass.
 
+**At 64 players the same holds** (omaha-v2, 63 bots, 2560x1440 on staging02, `tools/perf.sh`, 2026-12-21 at d7e204b2, one 30 s run each):
+
+| Run | Frame avg / p50 / p95 ms | Render phase ms | Process phase ms | Main view CPU / GPU ms | Draws avg / p95 |
+| --- | --- | --- | --- | --- | --- |
+| as shipped | 9.72 / 9.29 / 14.90 | 1.73 | 6.70 | 1.00 / 2.82 | 436 / 1127 |
+| `--ablate no3d` | 9.91 / 9.52 / 14.43 | 0.86 | 7.35 | 0.18 / 0.30 | 102 / 113 |
+
+Removing all 3D takes 0.87 ms off the render phase and no measurable time off the average frame: the script time moved by 0.65 ms between the two runs, so one run each cannot resolve a saving this small. The 0.87 ms is about the most that render scale, shadow settings, mesh LOD or MultiMesh could save together on this machine, so none was changed (`fc-render-settings-1`). The settings exist already: gs-game's `r_scale` and `r_shadow_*`, gs-fx's `lod_bias`. The browser build (GL Compatibility) was not measured here.
+
 **Source SDK 2013 (github.com/ValveSoftware/source-sdk-2013, `src/game/client/`)** shows how the client side of Source works:
 
 - **Interpolation.** Every entity's interpolation is compiled code: `C_BaseEntity::GetInterpolationAmount` in `c_baseentity.cpp` returns `cl_interp`, rounded to ticks, plus one tick. Each networked variable is a `CInterpolatedVar` history.
