@@ -16,6 +16,7 @@ const FcBotPvs := preload("fc_bot_pvs.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
+const FcBots := preload("fc_bots.gd")
 const FcBotThinkMt := preload("fc_bot_think_mt.gd")
 const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcWeaponTickCvars := preload("fc_weapon_tick_cvars.gd")
@@ -97,6 +98,11 @@ func _add_bot_contact_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotContacts.proj_moved = new_value.to_float() >= 0.5)
+	add_cvar("bot_near_when_read", "1",
+		"1: the bots' near cells are built only on the ticks a bot asks for them (staggered thinking without think tiers; the same decisions, headless_bot_state); 0: every tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBots.near_when_read = new_value.to_float() >= 0.5)
 	add_cvar("bot_native_setup", "1",
 		"1: with bot_contact_table on, the thinking bots' views are written, recoil-turned and teleport-tested in one gs-sim call a tick after their brains and objectives are set (GSSimBotContacts.setup_views; the same views and flags to the bit, headless_sb_begin_parity); 0, or a gs-sim without setup_views: each bot in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

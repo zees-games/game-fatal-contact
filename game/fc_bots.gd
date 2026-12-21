@@ -85,7 +85,8 @@ static func _tick_world(game: Object, tick: int) -> World:
 	var players := world.player_count(tick)
 	_every = think_every if think_every > 0 else (2 if players > AUTO_STAGGER_ABOVE else 1)
 	_tier_on = tiers.applies(players)
-	world.near_reach = think_near
+	# The near cells have one reader, _nobody_near, asked only on a staggered tick without tiers: not built for the rest.
+	world.near_reach = think_near if not near_when_read or (_every > 1 and not _tier_on) else 0.0
 	world.sight_far = sight_far_now()
 	world.sight_far_reuse = sight_far_reuse
 	if _scan_known < 0:
@@ -103,6 +104,8 @@ static func _tick_world(game: Object, tick: int) -> World:
 	_begun_world = weakref(world)
 	return world
 
+## False builds the near cells every tick, read or not (cvar `bot_near_when_read`).
+static var near_when_read := true
 static var _begun_tick: int = -1
 static var _begun_game: int = 0
 ## Weak: a static World would outlive its game and be freed in script teardown at exit (headless_net aborted, 134).
