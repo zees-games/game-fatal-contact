@@ -690,7 +690,7 @@ func _test_wall_moves_predicted() -> void:
 
 	# The routes hold jump and rely on it hopping again on landing, which is off by default now: turn it on and let RULES carry it.
 	_server_game.set_movement_rules({"auto_hop": 1.0})
-	var _armed := _flight_window(peer, 8, 0)
+	var _armed := _flight_window(peer, 40, 0)
 
 	for route: Dictionary in _server_game.map.wall_routes:
 		var driver := WallRouteDriver.new(route, &"walls")
