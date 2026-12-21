@@ -7,6 +7,7 @@ const FcPlayer := preload("fc_player.gd")
 const FcBotBrain := preload("fc_bot_brain.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
+const FcBotArms := preload("fc_bot_arms.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 
@@ -519,7 +520,7 @@ class World:
 				var rev: int = arsenal.call(&"revision")  # perf-lint: allow dynamic_call by name so gs-weapon below API 51 parses; one call replaces 33 slot reads
 				if held.by_revision and held.at == rev:
 					return held.loadout
-				held.loadout = GSBotArms.loadout_of(arsenal, _rater)
+				held.loadout = FcBotArms.loadout_of(p.arsenal, _rated) if FcBotArms.enabled else GSBotArms.loadout_of(arsenal, _rater)
 				held.by_revision = true
 				held.rated = true
 				held.at = rev
