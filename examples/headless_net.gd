@@ -68,13 +68,62 @@ func _run() -> void:
 	_report_sections(_entered, _completed, SECTIONS, CHECKS - _skipped_checks)
 
 
+## FcClient's platform layer and HUD as `_build_platform` wires them: a refused workbench or map-editor key reaches
+## `FcHud.notice`.
+func _workbench_notice_target(wb: GSGameWorkbench) -> Dictionary:
+	var hud := FcHud.new()
+	add_child(hud)
+	var platform := GSGameClient.new()
+	platform.use_gate = false
+	platform.use_settings = false
+	platform.use_console = false
+	platform.capture_pointer = false
+	platform.set(&"notice_fn", func(text: String) -> void: hud.notice(text))
+	add_child(platform)
+	platform._wire_pointer_modals()
+	GSGameWorkbench.ensure_action(wb.toggle_action)
+	return {"hud": hud, "platform": platform}
+
+
+func _press_workbench_key(wb: GSGameWorkbench) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_SEMICOLON
+	key.pressed = true
+	get_viewport().push_input(key)
+	key = key.duplicate()
+	key.pressed = false
+	get_viewport().push_input(key)
+
+
+## A non-admin's workbench key says why on the HUD line; returns the HUD and platform for `_check_admin_key`.
+func _check_refused_notice(cwb: GSGameWorkbench) -> Dictionary:
+	var notices := _workbench_notice_target(cwb)
+	_press_workbench_key(cwb)
+	var hud: FcHud = notices["hud"]
+	_check(hud.notice_label != null and hud.notice_label.text == cwb.denied_reason() and hud.notice_label.text.contains("admin"),
+		"the workbench key while refused says why on the HUD line, as FcClient wires it", hud.notice_label.text if hud.notice_label != null else "no notice")
+	return notices
+
+
+## An admin's workbench key opens the panel with no refusal; frees what `_check_refused_notice` built.
+func _check_admin_key(cwb: GSGameWorkbench, notices: Dictionary) -> void:
+	var hud: FcHud = notices["hud"]
+	if hud.notice_label != null:
+		hud.notice_label.text = ""
+	_press_workbench_key(cwb)
+	_check(cwb.is_open() and (hud.notice_label == null or hud.notice_label.text.is_empty()), "and the key opens it with no refusal on the HUD")
+	cwb.toggle()
+	(notices["platform"] as Node).free()
+	hud.free()
+
+
 ## sv_workbench_remote over the real frames, in the order FcModule and FcClient register them: an admin gets a
 ## panel and an edit that applies and replicates; a guest, a non-admin, a revoked admin and the cvar off are refused.
 func _test_the_remote_workbench() -> void:
 	_section("[a flagged admin edits the server's profiles, and nobody else can]")
 	if not GSGameWorkbench.available():
 		print("  gs-workbench is not linked: skipped")
-		_passed += 18
+		_passed += 20
 		_done()
 		return
 	var flags := {"boss": ["cvar", "root"], "plain": []}
@@ -130,11 +179,13 @@ func _test_the_remote_workbench() -> void:
 	_check(not cremote.allowed and cwb.overlay == null, "with the cvar off even an admin is told no and gets no panel")
 	var _q1 := cremote.request(edit)
 	_check(sgame.config.horde_cap == base, "and a request it forges anyway changes nothing on the server")
+	var notices := _check_refused_notice(cwb)
 
 	state["on"] = true
 	cremote.ask()
 	_check(cremote.allowed and cremote.flags.has("cvar"), "with the cvar on an admin is told the flags it holds")
 	_check(cwb.overlay != null, "and gets the panel")
+	_check_admin_key(cwb, notices)
 	var applied: GSResult = cwb.api.handle(GSGameWorkbenchRemoteClient.ACTOR, edit)
 	_check(applied.ok and sgame.config.horde_cap == 11, "an edit from the panel reaches the server's live config", "" if applied.ok else applied.error.message)
 	_check(crt.revision(kind, sbinder.profile_id) > 0 and crt.revision(kind, sbinder.profile_id) == srt.revision(kind, sbinder.profile_id), "and its row replicated to the client")

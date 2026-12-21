@@ -117,6 +117,12 @@ func _build_platform() -> void:
 	platform.capture_pointer = false
 	platform.scoreboard_action = &""
 	platform.spawned_fn = func() -> bool: return player != null and player.camera != null
+	# A refused workbench or map-editor key (not an admin online) says why on the HUD line. gs-game 83, set by name so
+	# an older shell still loads this pack.
+	if &"notice_fn" in platform:
+		platform.set(&"notice_fn", func(text: String) -> void:
+			if hud != null:
+				hud.notice(text))
 	add_child(platform)
 	gate = platform.gate
 	# gs-game installs the content client only for an offline game, and a link to this machine's own server is not
