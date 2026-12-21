@@ -473,7 +473,7 @@ func present_throw_meter(delta: float, live: bool) -> float:
 	if throw_bar != null:
 		throw_bar.visible = fill >= 0.0
 		_throw_fill = maxf(fill, 0.0)
-		throw_bar.refresh()
+		throw_bar.call("refresh")
 	return fill
 
 

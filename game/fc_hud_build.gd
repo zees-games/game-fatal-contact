@@ -7,9 +7,11 @@ extends "fc_hud_overlays.gd"
 const FcThrowMeter := preload("fc_throw_meter.gd")
 const FcHudDamageDirs := preload("fc_hud_damage_dirs.gd")
 const FcHudControlPoints := preload("fc_hud_control_points.gd")
+const FcNewerApi := preload("fc_newer_api.gd")
 
-## The knife throw's power bar under the crosshair: shown only while the aim key winds a throw up.
-var throw_bar: GSStatBar = null
+const STAT_BAR_LEVEL := 34
+## The knife throw's power bar under the crosshair, shown only while the aim key winds a throw up: a gs-ui GSStatBar where the shell has one (gs-ui 34), else none.
+var throw_bar: Control = null
 var throw_meter := FcThrowMeter.new()
 var _throw_fill: float = 0.0
 ## The control point row under the portraits: shown only in that layout.
@@ -104,16 +106,20 @@ func _build_widgets() -> void:
 	_place(slide_label, Control.PRESET_CENTER, Rect2(-330.0, 120.0, 300.0, 36.0))
 	slide_label.visible = false
 
-	throw_bar = GSStatBar.new()
+	var bar_script: Script = FcNewerApi.script_of(&"GSStatBar") if GSAddonApi.build_level("gs_ui") >= STAT_BAR_LEVEL else null
+	if bar_script == null:
+		_build_top()
+		return
+	throw_bar = bar_script.new()
 	throw_bar.name = "ThrowMeter"
-	throw_bar.max_value = 1.0
-	throw_bar.show_text = false
-	throw_bar.bar_height = 8.0
-	throw_bar.ease_sec = 0.0
-	throw_bar.low_fraction = 0.0
-	throw_bar.fill_colour = Color(0.95, 0.78, 0.25, 1.0)
+	throw_bar.set("max_value", 1.0)
+	throw_bar.set("show_text", false)
+	throw_bar.set("bar_height", 8.0)
+	throw_bar.set("ease_sec", 0.0)
+	throw_bar.set("low_fraction", 0.0)
+	throw_bar.set("fill_colour", Color(0.95, 0.78, 0.25, 1.0))
 	_place(throw_bar, Control.PRESET_CENTER, Rect2(-60.0, 52.0, 120.0, 10.0))
-	var _bound := throw_bar.bind(func() -> float: return _throw_fill)
+	var _bound: Variant = throw_bar.call("bind", func() -> float: return _throw_fill)
 	throw_bar.visible = false
 
 	_build_top()
