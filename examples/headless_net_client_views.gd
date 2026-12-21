@@ -688,9 +688,9 @@ func _test_wall_moves_predicted() -> void:
 		var _wait := _flight_window(peer, 32, 0)
 		waited += 1
 
-	# The routes hold jump and rely on it hopping again on landing, which is off by default now: turn it on and let RULES carry it.
-	_server_game.set_movement_rules({"auto_hop": 1.0})
-	var _armed := _flight_window(peer, 40, 0)
+	# The routes hold jump and rely on it hopping again on landing, which is off by default now: turned on at both ends.
+	server_player.controller.tunables.auto_hop = true
+	client_player.controller.tunables.auto_hop = true
 
 	for route: Dictionary in _server_game.map.wall_routes:
 		var driver := WallRouteDriver.new(route, &"walls")
@@ -723,7 +723,8 @@ func _test_wall_moves_predicted() -> void:
 			"worst %.3f m at %s, %.3f m apart once down" % [float(measured["worst_aligned"]), measured["worst_at"], landed_apart]
 		)
 
-	_server_game.set_movement_rules({"auto_hop": 0.0})
+	server_player.controller.tunables.auto_hop = false
+	client_player.controller.tunables.auto_hop = false
 	server_player.controller.teleport(Vector3(0.0, 0.1, 18.0))
 	server_player.controller.state.velocity = Vector3.ZERO
 	var _back := _flight_window(0, 32, 0)
