@@ -24,6 +24,14 @@ if [[ ${PERF_RELEASE:-0} == 1 ]]; then
 	for a in "$@"; do [[ $a == --functions || $a == --functions-run ]] && fn=1; [[ $a == -- ]] && break; done
 	[[ $fn == 1 ]] || export PERF_BENCH=$(dirname "$0")/perf_bench_release.sh
 fi
+# --platform web: the frozen web bench (tools/perf_web.sh: pinned prod shell, solo with 4 bots, Chrome on 2 cores, cross-origin isolated so the threaded engine can
+# run; the report's tags and notes carry engine/natives/isolated). The page is tunnelled from port 8431.
+prev=""
+for a in "$@"; do
+	[[ $a == -- ]] && break
+	[[ $prev == --platform && $a == web ]] && export PERF_WEB_CMD=${PERF_WEB_CMD:-"bash '$(cd "$(dirname "$0")" && pwd)/perf_web.sh'"} PERF_WEB_SERVE=${PERF_WEB_SERVE:-8431}
+	prev=$a
+done
 # A bench on world bins that do not match their manifests measures the legacy-mesh fallback, not the map: refuse it.
 _gsg="$(readlink -f "$(dirname "$0")/../addons/gs_game" 2>/dev/null)"
 _wchk="${_gsg%/gs-game/*}/gs-bootstrap/tools/check_world_bins.py"
