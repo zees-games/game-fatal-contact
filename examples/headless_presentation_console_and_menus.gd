@@ -189,7 +189,9 @@ func _test_the_escape_menu() -> void:
 
 	var ids: Array[StringName] = []
 	for page in menu.pages:
-		ids.append(page.id)
+		# gs-menu's Server page (API 29) is the shell's: a shell below it has none, so it is not this game's to list.
+		if page.id != &"server":
+			ids.append(page.id)
 	_check(
 		ids == ([&"general", &"interface", &"video", &"audio", &"controls", &"servers", &"advanced", &"credits"] as Array[StringName]),
 		"the stock pages, Interface, Servers and Credits", str(ids)

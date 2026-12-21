@@ -659,7 +659,9 @@ func _test_interface() -> void:
 	_check(menu != null and menu.screen != null, "the menu builds without a settings document")
 	var page_ids: Array[StringName] = []
 	for page in menu.pages:
-		page_ids.append(page.id)
+		# gs-menu's Server page (API 29) is the shell's: a shell below it has none, so it is not this game's to list.
+		if page.id != &"server":
+			page_ids.append(page.id)
 	_check(
 		page_ids == ([&"general", &"interface", &"video", &"audio", &"controls", &"advanced", &"credits"] as Array[StringName]),
 		"the stock pages, this game's Interface page and Credits, in order", str(page_ids)
