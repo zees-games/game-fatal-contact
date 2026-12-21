@@ -24,6 +24,8 @@ const PROBE_SLEEPS := 9
 const HINT_IDLE_DECAY := 0.999
 
 var enabled := true
+## A late frame starts the next one at once ([method next_deadline]); false waits a whole period after it, as before (`--sim_pace_catchup 0`).
+var catch_up := true
 ## gs-sim's GSSimTimer when loaded (untyped: reached by name), else null and `OS.delay_usec` steps.
 var _timer: Object = null
 var _deadline := 0
@@ -108,6 +110,17 @@ func note_tick() -> void:
 	_last_tick_usec = now
 
 
+## When the next frame is due, from the last one's [param deadline], at [param now] (usec). With [param catching_up] a frame that ran past it is not
+## followed by a wait: the engine already owes the ticks, and a wait would add a period to the debt, so one spike of two ticks kept every later
+## frame at several ticks (3 to 7 a frame on Windows, 8 to 13 frames a second). Without it, a frame late by a period waits a whole one.
+static func next_deadline(deadline: int, now: int, period: int, catching_up: bool) -> int:
+	if deadline == 0:
+		return now + period
+	if catching_up:
+		return now if now > deadline + period * 2 else deadline + period
+	return now + period if now > deadline + period else deadline + period
+
+
 ## Call once per frame, last thing in `_process`: waits until the next tick is due.
 func pace(rate: int) -> void:
 	if not enabled or rate <= 0:
@@ -120,9 +133,7 @@ func pace(rate: int) -> void:
 			frames_over += 1
 	if _window_start_usec == 0:
 		_window_start_usec = now
-	if _deadline == 0 or now > _deadline + period:
-		_deadline = now
-	_deadline += period
+	_deadline = next_deadline(_deadline, now, period, catch_up)
 	var target := _deadline + WAKE_LATE_USEC
 	var margin := mini(maxi(int(_over_hint * 1.25) + MIN_MARGIN_USEC, MIN_MARGIN_USEC), period)
 	var slept := false

@@ -254,8 +254,45 @@ func _check_pacer() -> void:
 	_check(took >= 19 * 5000 and took < 20 * 5000 + 40000, "20 frames at 200 Hz on %s take 100 ms" % ("GSSimTimer" if has_native else "the fallback"), "%d usec" % took)
 	var path := native.window_line(200)
 	_check(path.contains("paced here: GSSimTimer") == has_native, "the window line names the native timer exactly when it is used", path)
+	_check_pacer_catches_up(period)
 	native.enabled = false
 	_check(native.path() == "paced by the engine", "a pacer left off says the engine paces")
+
+
+## One 60 ms spike with 9.5 ms ticks (the owner's Windows run): the pacer must be back at one tick a frame; the wait before it stayed at three.
+func _check_pacer_catches_up(period: int) -> void:
+	var caught := _paced_frames(period, 9500, true)
+	_check(caught.x >= 65 and caught.y == 1, "after a spike the pacer is back at one tick a frame", str(caught))
+	var waited := _paced_frames(period, 9500, false)
+	_check(waited.x < 30 and waited.y >= 3, "--sim_pace_catchup 0 keeps the wait that bunched ticks", str(waited))
+	_check(FcSimPacer.next_deadline(0, 500, period, true) == 500 + period, "the first frame waits one period")
+	_check(FcSimPacer.next_deadline(1000, 1000 + period / 2, period, true) == 1000 + period, "a frame on time keeps the schedule")
+
+
+## The engine's accumulator and the pacer on a made-up clock: (frames a second, most ticks in one frame) well after a 60 ms spike.
+func _paced_frames(period: int, tick_usec: int, catching_up: bool) -> Vector2i:
+	var now := 0
+	var last := 0
+	var owed := 0
+	var deadline := 0
+	var frames := 0
+	var most := 0
+	var spiked := false
+	while now < 12000000:
+		owed += now - last
+		last = now
+		var ticks := mini(owed / period, 8)
+		owed -= ticks * period
+		now += ticks * tick_usec + 1500
+		if not spiked and now > 1000000:
+			spiked = true
+			now += 60000
+		deadline = FcSimPacer.next_deadline(deadline, now, period, catching_up)
+		now = maxi(now, deadline + FcSimPacer.WAKE_LATE_USEC)
+		if now > 2000000:
+			frames += 1
+			most = maxi(most, ticks)
+	return Vector2i(frames / 10, most)
 
 
 ## The solo server's rate by player count (FcConfig.solo_tick_tiers), and its loud line when it falls behind the clock.
