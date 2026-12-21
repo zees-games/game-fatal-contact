@@ -188,10 +188,8 @@ func _test_the_escape_menu() -> void:
 	var menu := FcMenus.build(self, p, browser)
 
 	var ids: Array[StringName] = []
-	for page in menu.pages:
-		# gs-menu's Server page (API 29) is the shell's: a shell below it has none, so it is not this game's to list.
-		if page.id != &"server":
-			ids.append(page.id)
+	# gs-menu's Server page (API 29) is the shell's, not this game's to list.
+	ids.assign(menu.pages.filter(func(p: Variant) -> bool: return p.id != &"server").map(func(p: Variant) -> StringName: return p.id))
 	_check(
 		ids == ([&"general", &"interface", &"video", &"audio", &"controls", &"servers", &"advanced", &"credits"] as Array[StringName]),
 		"the stock pages, Interface, Servers and Credits", str(ids)
