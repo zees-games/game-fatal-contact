@@ -17,6 +17,7 @@ const SERVER_LOG := "user://logs/sim_server.log"
 ## two suites sharing a box's user dir do not read each other's server.
 static var server_log := SERVER_LOG
 const ANCHOR := "ArenaSimServer"
+const HOST_PROOF := "res://addons/gs_game/net/gs_game_host_proof.gd"
 ## The shell's solo session, duck-typed: one with `sim_child_args()` can start this game again in a second process.
 const SOLO_SERVICE := &"gs_solo"
 const BOOT_LIMIT_SEC := 60.0
@@ -49,6 +50,8 @@ static var live: Node = null
 ## True once the link is playing on the local server.
 var up := false
 var link: GSClientLink = null
+## What proves to the server that this process started it; "" when the shell has no such proof. Never log it.
+var proof := ""
 var _pid := -1
 var _anchor: Node = null
 var _ready_path := ""
@@ -95,6 +98,18 @@ static func server_scene() -> String:
 	return FcPaths.rebase(SERVER_SCENE)
 
 
+## Starts the server with a secret only it and this process know, so the player who started it may edit its workbench and
+## maps ([code]GSGameHostProof[/code], gs-game 84). By path: an older shell starts the server without one, and solo plays as before.
+func _start_process(path: String, args: PackedStringArray) -> void:
+	proof = ""
+	if not ResourceLoader.exists(HOST_PROOF):
+		_pid = OS.create_process(path, args)
+		return
+	var made: Dictionary[String, Variant] = (load(HOST_PROOF) as GDScript).call(&"start_process", path, args)
+	_pid = int(made["pid"])
+	proof = str(made["proof"])
+
+
 func start(bots: int) -> GSResult:
 	if not ResourceLoader.exists(server_scene()):
 		return GSResult.fail(GSError.CODE_UNSUPPORTED, "the server scene is not in this build")
@@ -117,7 +132,7 @@ func start(bots: int) -> GSResult:
 	if quiet != "":
 		args.append_array(["--sim_quiet", quiet])
 	args.append_array(shell_child_args())
-	_pid = OS.create_process(OS.get_executable_path(), args)
+	_start_process(OS.get_executable_path(), args)
 	if _pid <= 0:
 		return GSResult.fail(GSError.CODE_INVALID, "the server process did not start")
 	raise_priority(_pid)
@@ -350,3 +365,10 @@ static func _arg(flag: String) -> String:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find(flag)
 	return args[index + 1] if index >= 0 and index + 1 < args.size() else ""
+
+
+## In the child: the secret of the client that started it ([method _start_process]); never logged.
+static func take_proof() -> String:
+	if not ResourceLoader.exists(HOST_PROOF):
+		return ""
+	return str((load(HOST_PROOF) as GDScript).call(&"take"))

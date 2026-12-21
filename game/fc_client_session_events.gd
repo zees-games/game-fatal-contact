@@ -303,7 +303,7 @@ func _build_netcode() -> GSResult:
 	# Before the seal and in the server's order (after the bridge), or the actions stay local.
 	GSLog.result(CHANNEL, "avatar action message", GSGameAvatarActionMessage.register(net))
 	# The server's order again (after the avatar frame): the remote workbench's frame and the profile rows.
-	_workbench_remote = GSGameWorkbenchRemoteClient.attach(net)
+	_workbench_remote = FcMapEdit.remote_client(net, _sim_host)
 	_profile_runtime = GSProfileRuntime.new()
 	_profile_link = GSNetProfileLink.attach(net, _profile_runtime)
 	net.messages.seal()
@@ -655,6 +655,7 @@ func _start_remote_workbench() -> void:
 	if game != null and game.player_stack != null and game.player_stack.spawn_overrides != null:
 		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
 		wb.add_set(game.player_stack.weapon_spawn_overrides, "Map weapons (per map)")
+	FcMapEdit.hosted_solo(wb, _sim_host, game)
 	add_child(wb)
 	var started := wb.start(_profile_runtime)
 	GSLog.result(CHANNEL, "the remote workbench", started)
@@ -674,13 +675,9 @@ func _start_solo_workbench() -> void:
 	if game.player_stack != null and game.player_stack.spawn_overrides != null:
 		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
 		wb.add_set(game.player_stack.weapon_spawn_overrides, "Map weapons (per map)")
-	for set: GSProfileSet in _solo_binder.profile_sets():
-		wb.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
+	FcMapEdit.add_config_sets(wb, game, _solo_binder)
 	if game.noblock != null:
 		wb.add_set(game.noblock.binder.profile_set(), "Noblock")
-	var _fl := game.flashlight_conf()
-	for set: GSProfileSet in game.flashlight_binder.profile_sets():
-		wb.add_set(set, "Flashlight")
 	# No GSServer console offline: the bot rows and a restart run on the match itself.
 	wb.solo_handlers = GSGameAdminActions.bot_handlers(func() -> int: return _bots.size(), func(n: int) -> void: _keep_offline_bots(n))
 	wb.restart_round_fn = func(_args: Variant) -> GSResult:

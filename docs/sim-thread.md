@@ -17,6 +17,12 @@ Measured numbers live on the nightly item `arena-perf-bench-1`, not here.
 
 ### What the owner of the process can do
 
+The player who started the process also has full workbench (`;`) and map editor (F9) rights, with no admin account and no `sv_workbench_remote`. The proof is a secret made for this launch and handed to the child in its environment (`GSGameHostProof`, gs-game API 84); the port listens on 127.0.0.1 only, and another process that joins it without the secret is an ordinary player. With an older shell there is no secret and solo plays without edit rights. A dedicated server takes no such proof: its admin rules stand.
+
+- An edit applies in the running match and is saved at once under `user://cfg/server`, so the next start has it.
+- `workbench export` in the console (or Export in the panel) writes every saved edit to one zip and prints its path. `workbench import <zip>` on a dedicated server's console, or Import in an admin's panel there, applies and saves it. Player spawns and map weapons travel, and so do game settings and the flashlight; zones, props and flags are not edited here.
+- `headless_solo_edit` covers all of it through a real child process.
+
 The client owns its server process (`FcSimOwner`, `game/fc_sim_owner.gd`; the client half is `FcHostConsole`). A console line no local command claims goes up as `Ask.HOST` and the answer comes down as the HOST sub-kind of the MORE event (`fc_host_wire.gd`); every other server drops the ask. So `bot_quota` (counted with the player, as solo counts it), `bot_difficulty` (the menu's saved pick and `--bot_difficulty` too), `sv_cheats` and every other server name work at the solo console and as `+name value` launch lines. Three verbs are the owner's own: `host_names` (the names Tab and launch lines learn), `host_change <map|-> [mode]` (what M calls; a pack map is fetched by the client first, both read one `user://`) and `host_pause 0|1` (the game stops ticking; the link and snapshots carry on). The server process plays a map until it is changed: no map clock, so no vote or rotation.
 
 Match end, the kill view, the team menu and chat take the connected paths, the ones a public server tests.

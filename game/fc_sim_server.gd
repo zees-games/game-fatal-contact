@@ -11,6 +11,8 @@ const FcTickBudget := preload("fc_tick_budget.gd")
 const FcTickRetier := preload("fc_tick_retier.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcMaps := preload("fc_maps.gd")
+const FcMapEdit := preload("fc_map_edit.gd")
+const FcSimHost := preload("fc_sim_host.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSimPacer := preload("fc_sim_pacer.gd")
@@ -102,6 +104,8 @@ func _enter_tree() -> void:
 func _ready() -> void:
 	# A sim host serves one solo client, so it offers the maps copied onto this machine as that client does.
 	FcMaps.list_local = true
+	# Taken first, so nothing started later inherits it. "" from an older shell or by hand: nobody may edit, as before.
+	var proof := FcSimHost.take_proof()
 	var port := int(_arg("--port", "0"))
 	var bots := int(_arg("--bots", "0"))
 	if port <= 0:
@@ -134,7 +138,7 @@ func _ready() -> void:
 	# As FcServer does: without it the boot map's match stays IDLE (nobody spawns, no
 	# rounds) until the first host_change restarts it.
 	game.start(0)
-
+	_add_workbench(binder, proof)
 	var config := _server_config(port, game.tick_rate, data)
 	var server := GSServer.new()
 	server.name = "Server"
@@ -155,6 +159,7 @@ func _ready() -> void:
 	_module = module
 	if module != null:
 		module.keep_tick_costs = true  # the step cap and bot shedding (_adapt_to_load) follow these costs
+	_grant_owner(proof)
 	_watch_slow_ticks(module)
 	FcTickRetier.fix_bot_quota(module, bots)
 	if not _apply_cvars(server):
@@ -168,10 +173,7 @@ func _ready() -> void:
 
 	var ready_path := _arg("--ready", "")
 	if ready_path != "":
-		var f := FileAccess.open(ready_path, FileAccess.WRITE)
-		if f != null:
-			var _stored := f.store_string(str(config.effective_enet_port()))
-			f.close()
+		_write_ready(ready_path, config.effective_enet_port())
 	_server = server
 	# --sim_bench_sec counts from here: a slow box can spend longer than the bench loading the map and bots.
 	_bench_from_usec = Time.get_ticks_usec()
@@ -179,6 +181,30 @@ func _ready() -> void:
 		_grow_at_usec = _bench_from_usec + int(maxf(0.0, _arg("--sim_grow_sec", "30").to_float()) * 1.0e6)
 	_print_ready(String(game.map.id), String(game.mode.id), bots)
 	_report(module.net)
+
+
+## The workbench the player who started this process edits through (FcModule adds the map sets and starts it).
+func _add_workbench(binder: GSGameConfigBinder, proof: String) -> void:
+	if proof == "":
+		return
+	var wb := FcMapEdit.server_workbench(_game, binder)
+	wb.config = {"enabled": false, "panel": false}
+	# One player on loopback: a map with many edited points is one row, larger than the default bound.
+	GSNetProfileLink.max_row_bytes = 0
+	add_child(wb)
+
+
+## Whoever joins with [param proof] owns this server's workbench. By name: an older shell's gs-game has no such field.
+func _grant_owner(proof: String) -> void:
+	if proof != "" and _game.workbench != null and _game.workbench.remote_server != null:
+		_game.workbench.remote_server.set(&"owner_proof", proof)
+
+
+## Tells the client that started this process the port to join.
+static func _write_ready(path: String, port: int) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f != null:
+		var _stored := f.store_string(str(port))  # closed, so on disk, when `f` goes
 
 
 ## The tick rate for [param players] from [member FcConfig.solo_tick_tiers] ([param spec]), else [param default_rate].

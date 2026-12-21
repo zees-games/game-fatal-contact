@@ -14,7 +14,7 @@ game/fc_surf*.gd
 game/fc_net_pull*.gd
 game/fc_sim_host.gd
 # fc_sim_host.gd starts and watches the server process: none of it runs per tick.
-cold+: start|_forward_flags|_exit_reason|priority_command|raise_priority|shell_child_args|solo_start_map|_free_port
+cold+: start|_forward_flags|_exit_reason|priority_command|raise_priority|shell_child_args|solo_start_map|_free_port|_start_process|take_proof
 # Once per recorder start, map change, console change or status print, never per tick.
 cold+: start_ride_recording|start_demo_stats|refresh_spawn_rules|refresh_spawns|_rejoin_roster|gs_sim_status|_print_gs_sim_status|describe
 # The client's per-frame path: the frame driver, its presentation, the HUD and the views.
@@ -33,7 +33,7 @@ game/fc_sim_server.gd
 # Not per frame: the presentation's console vars and local commands are registered once at setup (their lambdas run on a
 # console command), and the listen server's boot steps and its periodic SIM_HOST report lines run at boot
 # or once a report interval.
-cold+: _add_\w+_vars|_local_commands|_apply_cvars|_apply_bench_flags|_server_config|_print_ready|_die|_watch_slow_ticks|solo_tick_rate
+cold+: _add_\w+_vars|_local_commands|_apply_cvars|_apply_bench_flags|_server_config|_print_ready|_die|_watch_slow_ticks|solo_tick_rate|_add_workbench|_grant_owner|_write_ready
 cold+: \w+_line|behind_notice
 # Once per load cover, per drop pool event, per new glint look or per player setup, never per frame: the load-cover
 # warmers, drop pool takes and returns, the knife trail's shared mesh and material makers, and the snapshot state-group assignment.

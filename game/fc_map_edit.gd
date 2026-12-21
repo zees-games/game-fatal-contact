@@ -3,10 +3,51 @@ extends RefCounted
 ## Shift+F9 (or the `world_edit` console command) opens the world-doc editor on the loaded converted map's `worlds/<id>/<id>.json`.
 
 
+const FcConfig := preload("fc_config.gd")
 const FcGame := preload("fc_game.gd")
 const FcContent := preload("fc_content.gd")
 const FcModes := preload("fc_modes.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
+
+
+## A server's workbench over [param binder]'s config: no panel (the `;` panel and F9 map editor live on clients).
+## The caller adds it to the tree; FcModule adds the map sets and starts it once the fc_ambient* cvars exist.
+static func server_workbench(game: FcGame, binder: GSGameConfigBinder) -> GSGameWorkbench:
+	var wb := GSGameWorkbench.new()
+	wb.name = "Workbench"
+	wb.dedicated = DisplayServer.get_name() == "headless"
+	add_config_sets(wb, game, binder)
+	game.workbench = wb
+	return wb
+
+
+## The game settings and flashlight sets, the same on every side that may edit them.
+static func add_config_sets(wb: GSGameWorkbench, game: FcGame, binder: GSGameConfigBinder) -> void:
+	for set: GSProfileSet in binder.profile_sets():
+		wb.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
+	var _fl := game.flashlight_conf()
+	for set: GSProfileSet in game.flashlight_binder.profile_sets():
+		wb.add_set(set, "Flashlight")
+
+
+## The client end of the remote workbench on [param net]. With the proof that this client started [param sim_host] (null on
+## anybody else's server) from the start: a sim host's link is already playing, so the ask goes out during the netcode build.
+static func remote_client(net: GSNetManager, sim_host: Node) -> GSGameWorkbenchRemoteClient:
+	var remote := GSGameWorkbenchRemoteClient.attach(net)
+	# By name: an older shell's gs-game has no such field, and solo there plays without edit rights.
+	if remote != null and sim_host != null and &"proof" in remote:
+		remote.set(&"proof", sim_host.get(&"proof"))
+	return remote
+
+
+## A client's remote workbench when its server is [param sim_host], started by this client (null on anybody else's):
+## the sets in-process solo edits. Call before [param wb] is in the tree.
+static func hosted_solo(wb: GSGameWorkbench, sim_host: Node, game: FcGame) -> void:
+	GSNetProfileLink.max_row_bytes = GSNetProfileLink.MAX_ROW if sim_host == null else 0
+	if sim_host == null:
+		return
+	# On a config of its own: this client's rules come from the server, not from the files.
+	add_config_sets(wb, game, FcConfig.make_binder(FcConfig.new(), "user://cfg/arena.json"))
 
 
 ## Builds the mode under [param host] for [param wb]; null when the editor addon is absent or the workbench has no api.

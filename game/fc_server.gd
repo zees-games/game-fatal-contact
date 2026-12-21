@@ -3,6 +3,7 @@ extends Node
 const FcConfig := preload("fc_config.gd")
 const FcGame := preload("fc_game.gd")
 const FcMaps := preload("fc_maps.gd")
+const FcMapEdit := preload("fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 
@@ -134,18 +135,7 @@ static func startup_map() -> FcMap:
 
 ## gs-workbench: no panel on the headless server (the `;` panel and F9 map editor live on clients), the loopback page when `workbench.enabled` is set in cfg/server.yml.
 func _start_workbench(binder: GSGameConfigBinder) -> void:
-	var wb := GSGameWorkbench.new()
-	wb.name = "Workbench"
-	wb.dedicated = DisplayServer.get_name() == "headless"
-	for set: GSProfileSet in binder.profile_sets():
-		wb.add_set(set, "Game settings: %s" % set.rel_path.trim_prefix("config_"))
-	var _fl := game.flashlight_conf()
-	for set: GSProfileSet in game.flashlight_binder.profile_sets():
-		wb.add_set(set, "Flashlight")
-	add_child(wb)
-	# Started by FcModule once the fc_ambient* cvars exist, so they are a set beside the config.
-	game.workbench = wb
-
+	add_child(FcMapEdit.server_workbench(game, binder))
 
 
 ## Ids of the delivered packs the server's map list names (`GSGameManager.current_maps`, from cfg/content.yml): known

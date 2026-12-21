@@ -328,6 +328,10 @@ func _build_maps() -> GSResult:
 			maps.admit_peer(peer)
 		if profile_link != null:
 			profile_link.peer_joined(peer)
+		# It asked while the bridge still held its sends. By name: an older shell's gs-game has no such call.
+		var bench := GSGameWorkbenchRemote.of(net)
+		if bench != null and bench.has_method(&"peer_ready"):
+			bench.call(&"peer_ready", peer)
 
 	maps.map_changed.connect(_on_map_changed)
 	maps.map_over.connect(_on_map_over)

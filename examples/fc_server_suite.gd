@@ -33,7 +33,7 @@ func _done() -> void:
 ## Boots the game and the server and loads the module. False (after printing why) when any
 ## step fails. [param dir] is this run's own directory, wiped by the caller on the way in
 ## and out.
-func _boot_server(hostname: String, port: int, dir: String, tick_rate: int) -> bool:
+func _boot_server(hostname: String, port: int, dir: String, tick_rate: int, map: FcMap = null) -> bool:
 	print("")
 	print("booting")
 
@@ -45,7 +45,7 @@ func _boot_server(hostname: String, port: int, dir: String, tick_rate: int) -> b
 	_game.register_service = true
 	add_child(_game)
 
-	if not _game.setup(FcMap.dm_box()).ok:
+	if not _game.setup(map if map != null else FcMap.dm_box()).ok:
 		print("  Fatal Contact would not set up")
 		return false
 
@@ -85,6 +85,7 @@ func _boot_server(hostname: String, port: int, dir: String, tick_rate: int) -> b
 	# unset the module falls back to the one a real server enforces, and every run filed
 	# its slaps and blinds against userid 73 there — and then read them back.
 	FcModule.punishments_file = "%s/punishments.json" % dir
+	_before_module()
 	var loaded: GSResult = await _server.modules.load_module("res://game/fc_module.gd")
 
 	if not loaded.ok:
@@ -111,6 +112,11 @@ func _boot_server(hostname: String, port: int, dir: String, tick_rate: int) -> b
 		pass
 
 	return true
+
+
+## What a suite adds to the set up game before [FcModule] loads (the server scene's workbench); nothing here.
+func _before_module() -> void:
+	pass
 
 
 func _adopt(

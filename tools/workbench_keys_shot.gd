@@ -5,6 +5,8 @@ extends Node
 ## Prints one `KEYS` line per step with the state it found. Run on a GPU box (scene, so the client boots as in a real launch): tools/workbench_keys_shot.sh
 
 const FRAMES_BOOT := 600
+## A hosted match starts a second process first.
+const BUILD_LIMIT_SEC := 180.0
 const FRAMES_SETTLE := 45
 
 
@@ -15,15 +17,21 @@ func _ready() -> void:
 func _run() -> void:
 	var client: Node = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	add_child(client)
+	var deadline := Time.get_ticks_msec() + int(BUILD_LIMIT_SEC * 1000.0)
+	while client.get("game") == null and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
 	for _i in range(FRAMES_BOOT):
 		await get_tree().process_frame
 	var wb := _find_workbench(get_tree().root)
-	print("KEYS workbench found: ", wb != null)
+	var remote: Variant = client.get("_workbench_remote")
+	print("KEYS workbench found: ", wb != null, ", hosted: ", client.get("_sim_host") != null,
+		", owner: ", remote != null and bool((remote as Object).get("owner")))
 	_shot("fc_keys_0_match")
 	_press(KEY_F9)
 	for _i in range(FRAMES_SETTLE):
 		await get_tree().process_frame
-	print("KEYS after F9: map editor active: ", _any_mode_active(get_tree().root))
+	var editing := _any_mode_active(get_tree().root)
+	print("KEYS after F9: map editor active: ", editing)
 	_shot("fc_keys_1_f9")
 	_press(KEY_F9)
 	for _i in range(FRAMES_SETTLE):
@@ -33,7 +41,7 @@ func _run() -> void:
 		await get_tree().process_frame
 	print("KEYS after ; : workbench open: ", wb != null and wb.is_open())
 	_shot("fc_keys_2_workbench")
-	get_tree().quit(0 if wb != null and wb.is_open() else 1)
+	get_tree().quit(0 if editing and wb != null and wb.is_open() else 1)
 
 
 func _press(code: Key) -> void:
