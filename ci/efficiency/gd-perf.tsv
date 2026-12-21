@@ -411,9 +411,7 @@ game/fc_presentation_vars_and_frame.gd::on_medals::untyped_array	1
 game/fc_presentation_vars_and_frame.gd::without_sky::alloc	1
 game/fc_presentation_vars_and_frame.gd::without_sky::untyped_array	1
 game/fc_projectile_view.gd::<members>::untyped_array	4
-game/fc_projectile_view.gd::_missile::alloc	1
-game/fc_projectile_view.gd::_missile::dynamic_call	2
-game/fc_projectile_view.gd::_missile::untyped_array	1
+game/fc_projectile_view.gd::_missile::dynamic_call	1
 game/fc_projectile_view.gd::_note_muzzle_start::alloc	1
 game/fc_projectile_view.gd::_note_muzzle_start::dynamic_call	1
 game/fc_projectile_view.gd::warm::alloc	1

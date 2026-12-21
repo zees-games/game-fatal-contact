@@ -52,19 +52,27 @@ const FLAME_RADIUS := 0.12
 var _round_mesh: SphereMesh = null
 var _round_material: StandardMaterial3D = null
 var _missile_art: Script = null
-## Weapon id -> the built missiles kept off the tree for the next shot (a spent one is taken back, so a shot copies nothing).
-var _missiles: Dictionary = {}
+## Weapon id -> [motor rounds, fused rounds]: the whole drawn nodes (model or missile, light, flame, trail) kept off the tree for
+## that weapon's next shot. A landed round is taken back, so only the first of a kind builds anything, and [method warm_rounds] builds
+## that one under the loading cover.
+var _spares: Dictionary = {}
+## The motor's flame and smoke-trail meshes, built once and shared by every rocket: one material each, so one pipeline each.
+var _flame_mesh: SphereMesh = null
+var _trail_mesh: QuadMesh = null
+var _trail_grow: Curve = null
+var _trail_fade: Gradient = null
 ## Weapon ids whose missile could not be built, so they are not tried again.
 var _missile_failed: Dictionary = {}
 
 
 func _notification(what: int) -> void:
-	# The kept missiles are off the tree, so nothing else frees them.
+	# The kept rounds are off the tree, so nothing else frees them.
 	if what == NOTIFICATION_PREDELETE:
-		for spare: Variant in _missiles.values():
-			for node: Variant in spare:
-				(node as Node).free()
-		_missiles.clear()
+		for kinds: Variant in _spares.values():
+			for spare: Variant in kinds:
+				for node: Variant in spare:
+					(node as Node).free()
+		_spares.clear()
 
 
 func _ready() -> void:
@@ -90,8 +98,12 @@ func present(delta: float = 0.0) -> void:
 		var node: Node3D = _drawn.get(f)
 
 		if node == null:
-			node = _make(f)
+			node = _take(f.spawn.id, f.spawn.fuse_ticks > 0)
 			add_child(node)
+			# A kept rocket's trail still holds the last flight's puffs, in world space: start it clean.
+			var trail: Variant = node.get_meta(&"trail", null)
+			if trail != null:
+				(trail as CPUParticles3D).restart()
 			_drawn[f] = node
 			_note_muzzle_start(f)
 
@@ -155,37 +167,94 @@ func clear() -> void:
 		_release(f)
 
 
-## Frees the drawn node of [param f], taking its missile back for the next shot.
+## Takes the drawn node of [param f] back for its weapon's next shot.
 func _release(f: Variant) -> void:
 	var node := _drawn[f] as Node3D
-	if node.has_meta(&"missile"):
-		var missile := node.get_meta(&"missile") as Node
-		node.remove_child(missile)
-		(_missiles[node.get_meta(&"missile_id")] as Array).append(missile)
-	node.queue_free()
 	_drawn.erase(f)
 	_from_muzzle.erase(f)
+	_park(node)
 
 
-func _make(f: FcProjectiles.Flying) -> Node3D:
+## Takes [param node] off the tree and keeps it for the next round of its weapon and kind.
+func _park(node: Node3D) -> void:
+	var fuse: Variant = node.get_meta(&"fuse", null)
+	if fuse != null:
+		(fuse as Light3D).visible = true
+	remove_child(node)
+	(_kinds(node.get_meta(&"id"))[int(node.get_meta(&"fused"))] as Array).append(node)
+
+
+## [motor rounds, fused rounds] kept for [param weapon_id].
+func _kinds(weapon_id: StringName) -> Array:  # perf-lint: allow untyped_array [motor, fused], once a new round
+	var kinds: Variant = _spares.get(weapon_id)
+	if kinds == null:
+		kinds = [[], []]  # perf-lint: allow alloc once a weapon id
+		_spares[weapon_id] = kinds
+	return kinds
+
+
+## A kept round of [param weapon_id] and kind, or a new one: the first of a kind builds its nodes (and compiled their pipelines).
+func _take(weapon_id: StringName, fused: bool) -> Node3D:
+	var spare: Array = _kinds(weapon_id)[int(fused)]  # perf-lint: allow untyped_array once a new round
+	if spare.is_empty():
+		return _make(weapon_id, fused)
+	var node := spare.pop_back() as Node3D
+	node.transform = Transform3D.IDENTITY
+	return node
+
+
+## Draws one round of every launcher and every thrown weapon in a row [param metres] ahead of [param camera] for
+## [param seconds], then keeps each for its weapon's first shot; returns how many. The first rocket or grenade of a match built
+## its model, light, flame and trail and compiled their pipelines mid-match (the owner's native profile, 2026-12-19: net_event
+## frames of 82-122 ms, each with 3 shader compiles and a new Projectile, Body and Merged node). A collected tiny-quad warm-up
+## misses the lit and fogged variants; the real nodes in view do not (the same lesson as the weapon drops' prime).
+func warm_rounds(camera: Camera3D, metres: float, seconds: float) -> int:
+	if camera == null or not is_inside_tree():
+		return 0
+	var made: Array[Node3D] = []
+	var table: Dictionary = AwWeaponCatalogue.table()  # perf-lint: allow untyped_array the pack's own return type, once a load
+	for id: StringName in table:
+		var def := table[id] as GSWeaponDef
+		var fused := def != null and def.tags.has(&"thrown")
+		if fused or _has_missile(id):
+			made.append(_take(id, fused))
+	var cam := camera.global_transform
+	var gap := 0.4
+	for i in made.size():
+		add_child(made[i])
+		var across := (float(i) - float(made.size() - 1) * 0.5) * gap
+		made[i].global_position = cam.origin - cam.basis.z * metres + cam.basis.x * across
+	get_tree().create_timer(seconds).timeout.connect(_park_warmed.bind(made))
+	return made.size()
+
+
+func _park_warmed(made: Array[Node3D]) -> void:
+	for node in made:
+		if is_instance_valid(node) and node.get_parent() == self:
+			_park(node)
+
+
+func _make(weapon_id: StringName, fused: bool) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Projectile"
+	root.set_meta(&"id", weapon_id)
+	root.set_meta(&"fused", fused)
 
 	# A launcher's own missile (fc-weapons level 27), nose along the flight: the shot reads as the weapon fired it.
-	var missile := _missile(f.spawn.id)
+	var missile := _missile(weapon_id)
 	if missile != null:
 		root.add_child(missile)
-		root.set_meta(&"missile", missile)
-		root.set_meta(&"missile_id", f.spawn.id)
-		root.add_child(_fuse_light(root) if f.spawn.fuse_ticks > 0 else _exhaust_light())
-		if f.spawn.fuse_ticks <= 0:
-			root.add_child(_smoke_trail())
+		root.add_child(_fuse_light(root) if fused else _exhaust_light())
+		if not fused:
+			var trail := _smoke_trail()
+			root.add_child(trail)
+			root.set_meta(&"trail", trail)
 			root.add_child(_exhaust_flame())
 		return root
 
-	var art: Variant = AwWeaponArtTable.table().get(f.spawn.id)
+	var art: Variant = AwWeaponArtTable.table().get(weapon_id)
 
-	if f.spawn.fuse_ticks > 0 and art is AwWeaponVisual and (art as AwWeaponVisual).has_model():
+	if fused and art is AwWeaponVisual and (art as AwWeaponVisual).has_model():
 		var model := AwModelCache.instantiate((art as AwWeaponVisual).model_path)
 
 		if model != null:
@@ -202,17 +271,18 @@ func _make(f: FcProjectiles.Flying) -> Node3D:
 	return root
 
 
+## Whether [param weapon_id] has a missile of its own to draw (fc-weapons level 27).
+func _has_missile(weapon_id: StringName) -> bool:
+	if GSAddonApi.build_level("fc_weapons") < MISSILE_LEVEL:
+		return false
+	return _missile_art != null and not _missile_failed.has(weapon_id) and bool(_missile_art.call(&"has_missile", weapon_id))  # perf-lint: allow dynamic_call once a new round; by path, FC's floor is below 27
+
+
 ## fc-weapons' `AwMissileArt` model for [param weapon_id], or null: below level 27, for a weapon without a
 ## missile of its own, or when its model is not loaded. Reached by path; FC's floor is below 27.
 func _missile(weapon_id: StringName) -> Node3D:
-	if GSAddonApi.build_level("fc_weapons") < MISSILE_LEVEL:
+	if not _has_missile(weapon_id):
 		return null
-	if _missile_art == null or _missile_failed.has(weapon_id) or not bool(_missile_art.call(&"has_missile", weapon_id)):
-		return null
-	var spare: Array = _missiles.get(weapon_id, [])
-	_missiles[weapon_id] = spare
-	if not spare.is_empty():
-		return spare.pop_back() as Node3D
 	var built: Variant = _missile_art.call(&"build", weapon_id)
 	if built is Node3D:
 		return built as Node3D
@@ -235,17 +305,10 @@ func _exhaust_light() -> OmniLight3D:
 ## The motor's flame: a lit, unshaded ball at the tail, so a rocket seen from behind is an orange glow and not the flat
 ## black disc of its dark nozzle (launcher D1 in the real-match audit).
 func _exhaust_flame() -> MeshInstance3D:
-	var ball := SphereMesh.new()
-	ball.radius = FLAME_RADIUS
-	ball.height = FLAME_RADIUS * 2.0
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.62, 0.2)
-	material.no_depth_test = false
-	ball.material = material
+	_motor_assets()
 	var flame := MeshInstance3D.new()
 	flame.name = "Flame"
-	flame.mesh = ball
+	flame.mesh = _flame_mesh
 	flame.position = Vector3(0.0, 0.0, 0.55)
 	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return flame
@@ -267,27 +330,43 @@ func _smoke_trail() -> CPUParticles3D:
 	trail.gravity = Vector3(0.0, 0.25, 0.0)
 	trail.scale_amount_min = 0.7
 	trail.scale_amount_max = 1.0
-	var grow := Curve.new()
-	grow.add_point(Vector2(0.0, 0.4))
-	grow.add_point(Vector2(1.0, 1.0))
-	trail.scale_amount_curve = grow
-	var fade := Gradient.new()
-	# Clear at birth (a puff born at the muzzle must not sit in the shooter's face), grey in the middle, clear at the end.
-	fade.set_color(0, Color(0.85, 0.85, 0.85, 0.0))
-	fade.set_color(1, Color(0.6, 0.6, 0.6, 0.0))
-	fade.add_point(0.2, Color(0.85, 0.85, 0.85, 0.5))
-	trail.color_ramp = fade
-	var quad := QuadMesh.new()
-	quad.size = Vector2(TRAIL_PUFF, TRAIL_PUFF)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	material.vertex_color_use_as_albedo = true
-	material.albedo_texture = _puff_texture()
-	quad.material = material
-	trail.mesh = quad
+	_motor_assets()
+	trail.scale_amount_curve = _trail_grow
+	trail.color_ramp = _trail_fade
+	trail.mesh = _trail_mesh
 	return trail
+
+
+## The flame ball and the trail's puff, curve and fade: built on the first rocket, shared by every one after it (each rocket
+## built its own material and a 64x64 texture, a new pipeline per shot).
+func _motor_assets() -> void:
+	if _flame_mesh != null:
+		return
+	_flame_mesh = SphereMesh.new()
+	_flame_mesh.radius = FLAME_RADIUS
+	_flame_mesh.height = FLAME_RADIUS * 2.0
+	var flame := StandardMaterial3D.new()
+	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	flame.albedo_color = Color(1.0, 0.62, 0.2)
+	flame.no_depth_test = false
+	_flame_mesh.material = flame
+	_trail_grow = Curve.new()
+	_trail_grow.add_point(Vector2(0.0, 0.4))
+	_trail_grow.add_point(Vector2(1.0, 1.0))
+	_trail_fade = Gradient.new()
+	# Clear at birth (a puff born at the muzzle must not sit in the shooter's face), grey in the middle, clear at the end.
+	_trail_fade.set_color(0, Color(0.85, 0.85, 0.85, 0.0))
+	_trail_fade.set_color(1, Color(0.6, 0.6, 0.6, 0.0))
+	_trail_fade.add_point(0.2, Color(0.85, 0.85, 0.85, 0.5))
+	_trail_mesh = QuadMesh.new()
+	_trail_mesh.size = Vector2(TRAIL_PUFF, TRAIL_PUFF)
+	var puff := StandardMaterial3D.new()
+	puff.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	puff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	puff.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	puff.vertex_color_use_as_albedo = true
+	puff.albedo_texture = _puff_texture()
+	_trail_mesh.material = puff
 
 
 ## A soft round puff: white at the centre, falling to clear at the rim (a flat quad reads as a placeholder square).

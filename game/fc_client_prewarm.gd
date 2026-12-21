@@ -490,10 +490,12 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 		if host != self and host.has_method(&"prewarm_layers"):
 			var _layered: Variant = host.call(&"prewarm_layers")
 	elif step == 11:
-		# The launcher's round: its glowing sphere compiled on the first launcher shot.
-		what = "launcher round"
+		# The launcher's round: its glowing sphere compiled on the first launcher shot. Then one real rocket and grenade of every
+		# launcher and thrown weapon drawn ahead and kept for the first shot (82-122 ms first-throw frames in the owner's profile).
+		what = "launcher round, rockets and grenades"
 		if projectile_view != null:
 			gate.warm_up(projectile_view.warm())
+			var _primed := projectile_view.warm_rounds(body.camera, 6.0, HEADSHOT_WARM_SEC)
 	elif step == 12:
 		# The first death builds bodies, joints and shapes the physics server has never made (32 ms in a web build): make and drop one now.
 		what = "ragdoll"
