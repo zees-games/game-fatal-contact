@@ -311,6 +311,8 @@ func _test_bot_ground_speed() -> void:
 
 	var map: FcMap = FcMap.dm_atrium()
 	var tunables := FcPlayer.fc_tunables()
+	# Holding jump only means hopping with auto_hop, which is off by default; the hopping bot below needs it.
+	tunables.auto_hop = true
 
 	var holder := Node3D.new()
 	holder.name = "SpeedBot"

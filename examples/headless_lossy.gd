@@ -454,6 +454,8 @@ func _test_wall_pilot() -> void:
 func _hop_section(title: String, pilot: bool, seconds: float) -> void:
 	_section(title)
 	_hop_pilot = pilot
+	# Holding jump hops again on landing only with auto_hop, which is off by default.
+	var _hop_on := _server.console.set_cvar("fc_auto_hop", "1")
 
 	var a: Dictionary = _clients["A"]
 	var net: GSNetManager = a["net"]
@@ -562,6 +564,7 @@ func _hop_section_part2(pilot: bool, a: Dictionary, own: FcPlayer, replays, corr
 
 	_hop_from = -1
 	_hop_pilot = false
+	var _hop_off := _server.console.set_cvar("fc_auto_hop", "0")
 	_done()
 
 

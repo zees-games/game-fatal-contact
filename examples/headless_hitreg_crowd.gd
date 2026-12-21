@@ -144,13 +144,9 @@ func _measure(id: StringName, bots: int) -> Dictionary:
 	return out
 
 
-## Lifts the human's shot limit to 1000/s (as headless_hitbox) and counts what it still refuses, in the one entry.
-## The limiter counts per wall-clock second (60 by default) and 4 bots run ticks about 10x real time, so it refused
-## two probe shots in three, which showed up as rewind misses (fc-4-bot-rewind-1).
 ## Runs unmeasured ticks until the tick cost has settled (the median of two consecutive [constant WARM_WINDOW]-tick windows within
-## [constant WARM_STEADY] of each other), at most FC_HITREG_WARM_MAX seconds (default 6; 0 = no warm-up). Caches, nav workers and a box
-## still busy with its neighbours make the first seconds slower than the steady state this suite judges; waiting on the state, not widening
-## the limit, keeps the p99 check meaning the same thing on a loaded box. Returns the next tick number.
+## [constant WARM_STEADY] of each other), at most FC_HITREG_WARM_MAX seconds (default 6; 0 = no warm-up): a box busy with its neighbours
+## is slow at first, and waiting on that state keeps the p99 check meaning the same thing. Returns the next tick number.
 func _warm_up(game: FcGame, bots: int, minds: Dictionary, tick: int) -> int:
 	var budget := int(limit("FC_HITREG_WARM_MAX", 6.0) * TICK_RATE)
 	var window: Array[float] = []
