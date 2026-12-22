@@ -127,4 +127,41 @@ func _run() -> void:
 			_check(w["seen"] == 0, "%s: no leg bone is on screen at level pitch from takeoff through landing" % what, "%d bone-frames" % w["seen"])
 			_check(w["trail"] > 0.5, "%s: the body trails further behind the eye in the air, where the jump clip tucks the knee up to the camera" % what, "%.2f m" % w["trail"])
 			_check(w["drift"] < 0.03, "%s: the body keeps its height under the eye through the jump and the landing" % what, "drift %.3f m" % w["drift"])
+	await _look_down()
 	_report()
+
+
+## Looking down with only the legs drawn: the cut waist never comes on screen at any pitch, and standing the feet still do.
+func _look_down() -> void:
+	const RIM := 0.17
+	_mode = 1
+	for crouched: bool in [false, true]:
+		var worst := -9.0
+		var worst_at := 0
+		var feet := 0
+		for pitch in range(20, 90, 3):
+			_pitch = -float(pitch)
+			_cmd = GSFpsCommand.new()
+			_cmd.yaw = -90.0
+			_cmd.pitch = _pitch
+			_cmd.buttons = GSFpsCommand.BUTTON_CROUCH if crouched else 0
+			await get_tree().create_timer(0.5 if pitch == 20 else 0.15).timeout
+			var cam := _me.camera
+			var low := tan(deg_to_rad(cam.fov * 0.5))
+			var sk: Skeleton3D = _me.figure.skeleton()
+			var waist: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("Abdomen")).origin
+			for i in 16:
+				var v := cam.global_transform.affine_inverse() * (waist + Vector3(RIM, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0))
+				# Above 0 the point is over the bottom edge, in metres at its own depth.
+				if v.z < -0.02 and v.y - v.z * low > worst:
+					worst = v.y - v.z * low
+					worst_at = pitch
+			var foot := cam.global_transform.affine_inverse() * (sk.global_transform * GSHumanoidIk.global_pose(sk, sk.find_bone("Foot.R")).origin)
+			feet += int(foot.z < -0.02 and foot.y > foot.z * low)
+		var what := "crouched" if crouched else "standing"
+		_check(worst < 0.0, "looking down %s: the cut waist stays under the bottom of the view" % what, "%.3f m over it at %d down" % [worst, worst_at])
+		# Crouched the eye is so low and the folded legs so far under it that keeping the waist out of view keeps the feet out too.
+		if crouched:
+			print("  note looking down crouched: the feet are in view at %d of 24 pitches" % feet)
+		else:
+			_check(feet >= 4, "looking down standing: the feet still come into view", "%d of 24 pitches" % feet)

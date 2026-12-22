@@ -635,7 +635,7 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	if not one:
 		_grip.support = fore
 	_grip.bounds = AABB() if pose == &"melee" else FcViewArms.weapon_bounds(hands, _boxes)
-	FcViewArms.fit_fingers(_grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
+	FcViewArms.fit_fingers(arms, _grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
 
 
 ## The weapon a recorded aux hash names, else [member kill_weapon]: an unknown recorded weapon must not
@@ -667,6 +667,7 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
 		arms.tick(aux[11], get_process_delta_time())
+		FcViewArms.GloveCuff.follow(arms)
 
 
 ## A round in the replay: its kick through the view model's spring and the camera's share, and the muzzle flash.

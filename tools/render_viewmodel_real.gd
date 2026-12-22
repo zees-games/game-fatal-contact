@@ -249,6 +249,8 @@ func _measure(id: String) -> void:
 	print("VMREAL %s gun_px=%d arms_px=%d ratio=%.2f share=%.3f gun_visible=%.2f gun_frac=%.3f stretch=%.2f torn=%d cut=%d cut_off=%d flat=%d (mean of %d frames, arms_px %s) %s" % [id, gun_px, arms_px, ratio, share, vis, frac, worst, torn, cut, _cut_off, flat, SAMPLES, str(spread), "FAIL" if bad else "ok"])
 	failed = failed or bad
 	_print_pose(id)
+	if _debug_pose:
+		_print_plugs(id, client.get("view_model"))
 	if _cycle_shots:
 		await _cycle(id)
 	if _wall_shots:
@@ -349,6 +351,16 @@ func _cycle(id: String) -> void:
 
 
 ## A `VMPOSE <id>` line: on screen (px) where each wrist is against where it was sent (grip, support), each elbow, and the worst wrist miss (m).
+## The parts of the gun only the hip draws (the filling of its sight hole, the split stock), one VMPLUG line each, under --debug-pose.
+func _print_plugs(id: String, model: Node) -> void:
+	for node: Node in model.find_children("*", "MeshInstance3D", true, false):
+		var part := node as MeshInstance3D
+		var cut := part.mesh != null and part.mesh.has_meta(&"aw_cut_source")
+		if cut or part.name == &"sight_plug":
+			var box := part.mesh.get_aabb() if part.mesh != null else AABB()
+			print("VMPLUG %s %s/%s cut=%s shown=%s clear=%.2f layers=%d box=%s" % [id, part.get_parent().name, part.name, cut, part.is_visible_in_tree(), part.transparency, part.layers, box])
+
+
 func _print_pose(id: String) -> void:
 	var view_arms: Node = client.get("view_arms")
 	var rig: Node = view_arms.get(&"arms") if view_arms != null else null
