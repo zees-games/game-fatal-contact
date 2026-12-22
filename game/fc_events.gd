@@ -363,6 +363,8 @@ static func write_match(
 
 
 static func read_match(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.match_state(reader)
+	if not native.is_empty(): return native
 	var out := {
 		"state": reader.read_uint(4),
 		"remaining_ticks": reader.read_svarint(),
@@ -496,7 +498,8 @@ static func write_npc(net_id: int, kind_id: StringName, at: Vector3) -> PackedBy
 
 
 static func read_npc(reader: GSNetReader) -> Dictionary:
-	var out := {
+	var out := _Layouts.npc(reader)
+	if out.is_empty(): out = {
 		"net_id": reader.read_varint(),
 		"kind_id": StringName(reader.read_string(NPC_ID_BYTES)),
 		"position": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 24),
@@ -549,6 +552,8 @@ static func write_rules(rules: Dictionary) -> PackedByteArray:
 
 
 static func read_rules(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.rules(reader)
+	if not native.is_empty(): return native
 	var rules := {}
 	# No key cap: the count is whatever the server sent, and a short or
 	# corrupt packet stops at the first failed read instead of a fixed limit.
@@ -593,6 +598,8 @@ static func write_drop(id: int, kind: int, value: int, from: Vector3, at: Vector
 
 
 static func read_drop(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.drop(reader)
+	if not native.is_empty(): return native
 	var out := {"id": reader.read_varint(), "kind": reader.read_uint(4), "value": reader.read_uint(16)}
 	out["from"] = Vector3(reader.read_float32(), reader.read_float32(), reader.read_float32())
 	out["at"] = Vector3(reader.read_float32(), reader.read_float32(), reader.read_float32())
@@ -627,7 +634,8 @@ static func write_launch(spawn: GSWeaponSpawn, weapon_index: int) -> PackedByteA
 
 
 static func read_launch(reader: GSNetReader) -> Dictionary:
-	var out := {
+	var out := _Layouts.launch(reader)
+	if out.is_empty(): out = {
 		"owner": reader.read_varint(),
 		"weapon": reader.read_varint(),
 		"origin": reader.read_vector3_range(-LAUNCH_EXTENT, LAUNCH_EXTENT, 24),
@@ -670,7 +678,8 @@ static func write_bullet(id: int, owner: int, weapon_index: int, origin: Vector3
 
 
 static func read_bullet(reader: GSNetReader) -> Dictionary:
-	var out := {
+	var out := _Layouts.bullet(reader)
+	if out.is_empty(): out = {
 		"id": reader.read_varint(),
 		"owner": reader.read_varint(),
 		"weapon": reader.read_varint(),
@@ -720,6 +729,8 @@ static func write_hit(
 
 
 static func read_hit(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.hit(reader)
+	if not native.is_empty(): return native
 	var out := {
 		"victim_id": reader.read_varint(),
 		"amount": reader.read_uint(12),
@@ -746,7 +757,8 @@ static func write_stomp(
 
 
 static func read_stomp(reader: GSNetReader) -> Dictionary:
-	var out := {
+	var out := _Layouts.stomp(reader)
+	if out.is_empty(): out = {
 		"attacker_id": reader.read_varint(),
 		"victim_id": reader.read_varint(),
 		"fall_speed": float(reader.read_uint(8)),
@@ -771,7 +783,8 @@ static func write_grenade_fx(fx: int, point: Vector3, radius: float, seconds: fl
 
 
 static func read_grenade_fx(reader: GSNetReader) -> Dictionary:
-	var out := {
+	var out := _Layouts.grenade_fx(reader)
+	if out.is_empty(): out = {
 		"fx": reader.read_uint(2),
 		"position": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 20),
 		"radius": reader.read_float_range(0.0, 63.75, 8),

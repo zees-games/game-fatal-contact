@@ -6,6 +6,7 @@ extends RefCounted
 static func _w() -> GSNetWriter:
 	return GSNetWriter.new()
 
+const _Layouts := preload("fc_event_layouts.gd")
 const NPC_ID_BYTES := 64
 
 

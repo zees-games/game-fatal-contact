@@ -8,6 +8,8 @@ const MAX_SCORE_ROWS := 512
 
 
 static func read_scores(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.scores(reader)
+	if not native.is_empty(): return native
 	var rows: Array[Dictionary] = []
 	var teams := {}
 	var count := reader.read_varint()

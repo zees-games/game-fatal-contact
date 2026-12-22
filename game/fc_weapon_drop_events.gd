@@ -1,6 +1,7 @@
 extends RefCounted
 ## The wire format of the WEAPON_DROP and WEAPON_SETTLED events, split from FcEvents; WEAPON_GONE reuses its taken pair.
 
+const _Layouts := preload("fc_event_layouts.gd")
 const _EXTENT := 4096.0
 
 
@@ -24,6 +25,8 @@ static func write_weapon_drop(id: int, weapon_index: int, magazine: int, reserve
 
 
 static func read_weapon_drop(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.weapon_drop(reader)
+	if not native.is_empty(): return native
 	var out := {"id": reader.read_varint(), "weapon": reader.read_varint(), "magazine": reader.read_varint(), "reserve": reader.read_varint()}
 	var origin := reader.read_vector3_range(-_EXTENT, _EXTENT, 20)
 	out["at"] = Transform3D(Basis(reader.read_quaternion(9)), origin)
@@ -44,6 +47,8 @@ static func write_weapon_settled(id: int, at: Transform3D) -> PackedByteArray:
 
 
 static func read_weapon_settled(reader: GSNetReader) -> Dictionary:
+	var native := _Layouts.weapon_settled(reader)
+	if not native.is_empty(): return native
 	var out := {"id": reader.read_varint()}
 	var origin := reader.read_vector3_range(-_EXTENT, _EXTENT, 20)
 	out["at"] = Transform3D(Basis(reader.read_quaternion(9)), origin)
