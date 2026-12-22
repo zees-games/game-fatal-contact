@@ -10,6 +10,7 @@ const ACK_BYTES := 4
 ## Microseconds of event handling a frame may spend before later events wait a frame; 0 handles each on arrival.
 var event_budget_usec := 0
 
+var _shot_targets := FcShotTargets.new()
 var _events_waiting: Array[PackedByteArray] = []
 var _event_frame := -1
 var _event_usec := 0
@@ -357,7 +358,7 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
 	var newest := _drawn_newest if fresh else 1 << 62
 	if _library_feet:
-		var named: Variant = FcShotTargets.ask(net.interpolator, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
+		var named: Variant = _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
 				SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
 		if named is Array:
 			return named
