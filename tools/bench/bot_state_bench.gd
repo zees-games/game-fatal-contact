@@ -1,9 +1,7 @@
 extends Node
-## Server bot cost, one switch off against on: the same seeded 63-player match (62 bots and a person) played in turns by every lane, `think_all`
-## timed per tick, each tick taken at its fastest over the rounds. The lanes must play the same match to the bit (digests compared), so
-## the work is equal and the difference is the switch. Run it on one box through hv:
-##   hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=bots.near_when_read,arms.enabled --rounds=4 --seconds=6 [--fine]
-## With no --switch it plays one lane; --fine prints the refresh, gate and finish sub-spans instead (their clocks cost, so compare totals without it).
+## Server bot cost, one switch off against on: the same seeded match per lane, `think_all` timed, fastest round per tick, digests equal.
+## hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=bots.near_when_read,arms.enabled --rounds=4 --seconds=6
+## Without --switch it plays one lane; --fine prints the refresh, gate and finish sub-spans (their clocks cost).
 
 const FcBots := preload("../../game/fc_bots.gd")
 const FcBotContacts := preload("../../game/fc_bot_contacts.gd")

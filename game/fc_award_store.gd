@@ -1,10 +1,8 @@
 extends GSAchievementStoreFile
 
-## Achievement progress files, written behind the frame that saved them. The tracker's autosave saves every dirty player in one frame and [GSAchievementStoreFile] writes a file for each as asked:
-## 24 atomic writes on the main thread every autosave interval (the owner's 55 ms spike).
-## Here a save keeps the snapshot and returns; a worker writes the batch, or one file a frame goes out where there are no threads.
-## A web build writes on the main thread too: its IndexedDB save of user:// lists the files and reads them later, so a worker's temporary file renamed in between fails the save
-## ("Failed to save IDB file system: undefined", errno 44).
+## Achievement files written behind the frame that saved them: a save keeps the snapshot, a worker writes the batch (or one file
+## a frame without threads), so 24 atomic writes never land in one frame. A web build writes on the main thread: its IndexedDB
+## save lists files and reads them later, so a temporary file renamed in between fails it (errno 44).
 
 const LOG := "arena.award_store"
 

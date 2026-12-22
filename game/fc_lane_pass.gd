@@ -1,8 +1,7 @@
 extends RefCounted
-## Every player's weapon lane in one gs-sim call (cvar sv_native_weapon_lanes, docs/native-server-tick.md): idle, cooling or
-## the full tick, from the arsenal's row and the command, which stay in gs-sim's resident player table and are written
-## there only when they change ([code]fc_player_row.gd[/code]). [code]FcPlayerBody.tick_post_head[/code] takes the answer
-## while both still hold and asks the script otherwise.
+## Every player's weapon lane (idle, cooling or full tick) in one gs-sim call (cvar sv_native_weapon_lanes,
+## docs/native-server-tick.md), from the resident player table (fc_player_row.gd). [code]FcPlayerBody.tick_post_head[/code]
+## takes the answer while it still holds and asks the script otherwise.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcNativeTick := preload("fc_native_tick.gd")

@@ -203,11 +203,9 @@ func _take(weapon_id: StringName, fused: bool) -> Node3D:
 	return node
 
 
-## Draws one round of every launcher and every thrown weapon in a row [param metres] ahead of [param camera] for
-## [param seconds], then keeps each for its weapon's first shot; returns how many. The first rocket or grenade of a match built
-## its model, light, flame and trail and compiled their pipelines mid-match (the owner's native profile, 2026-12-19: net_event
-## frames of 82-122 ms, each with 3 shader compiles and a new Projectile, Body and Merged node). A collected tiny-quad warm-up
-## misses the lit and fogged variants; the real nodes in view do not (the same lesson as the weapon drops' prime).
+## Draws one of every rocket and thrown weapon [param metres] ahead of [param camera] for [param seconds] and keeps each for its
+## weapon's first shot; returns how many. Real nodes in view compile the lit and fogged pipelines before the match, which a
+## tiny-quad warm-up misses; otherwise the first rocket or grenade costs a long frame.
 func warm_rounds(camera: Camera3D, metres: float, seconds: float) -> int:
 	if camera == null or not is_inside_tree():
 		return 0

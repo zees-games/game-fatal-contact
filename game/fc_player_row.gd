@@ -1,10 +1,8 @@
 extends RefCounted
 
-## One player's row in gs-sim's resident state table (`GSSimPlayerState`, held by the native server tick): team, vitals,
-## the heights others see and aim at, and the weapon in hand. Each value is written here when it changes and never
-## copied per tick: GSHealth's signals, [signal GSWeaponArsenal.held_changed], the player's team setter, and
-## [method push_vitals] after a direct write to the health node. The motor's resident row is joined by the slot
-## ([member GSFpsMotor.batch_key]). [FcNativeTick] binds and releases it.
+## One player's row in gs-sim's resident table (`GSSimPlayerState`): team, vitals, heights and held weapon, written on change and
+## never copied per tick (GSHealth signals, [signal GSWeaponArsenal.held_changed], the team setter, [method push_vitals]).
+## The motor's row joins by [member GSFpsMotor.batch_key]; [FcNativeTick] binds and releases it.
 
 const FcContent := preload("fc_content.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
@@ -75,7 +73,7 @@ static func _build_status() -> bool:
 	if gsw < GSW_LEVEL:
 		missing.append("gs_weapon level %d (have %d)" % [GSW_LEVEL, gsw])
 	if not missing.is_empty():
-		push_warning("FcPlayerRow: the resident player state needs %s; the script packs the players' rows each tick instead" % ", ".join(missing))
+		push_warning("FcPlayerRow: the resident player state needs %s; the script packs the players' rows each tick instead" % ", ".join(missing))  # check-logging: allow push_warning
 		return false
 	return true
 

@@ -5,10 +5,8 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerIdle := preload("../game/fc_player_idle.gd")
 
-## `fc_weapon_idle_batch`: the idle weapons' native calls joined into one gs-sim call per tick (`GSSimWeaponIdleBatch`) play exactly the
-## match one call per weapon plays: 16 bots on dm_box hash identically with the batch off, off again, on, with `fc_weapon_idle_lean` 0
-## and with `fc_weapon_join_lean` 0. `sv_native_lanes` 0 (two script asks) and 2 (every native lane answer checked
-## against the script) play it too, with no lane miss.
+## `fc_weapon_idle_batch` (one GSSimWeaponIdleBatch call a tick) plays the same match as one call per weapon: hashes compare with
+## it off and on, with the lean cvars at 0 and with `sv_native_lanes` 0 and 2 (no lane miss).
 ## Without the library only the script lane runs, and the suite says so.
 
 const TICK_RATE := 33

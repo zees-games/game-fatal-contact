@@ -56,7 +56,7 @@ static func open_render_batch() -> void:
 	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate or _batch_pose
 	if not _render_said:
 		_render_said = true
-		print("fc present: native render stages %s (held=%s tag=%s anim=%s gate=%s pose=%s)" % ["on" if _render_open else "off, script only", # perf-lint: allow string_build printed once per process
+		print("fc present: native render stages %s (held=%s tag=%s anim=%s gate=%s pose=%s)" % ["on" if _render_open else "off, script only", # perf-lint: allow string_build printed once per process check-logging: allow print
 			_batch_held, _batch_tag, _batch_anim, _batch_gate, _batch_pose])
 
 

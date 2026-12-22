@@ -5,13 +5,9 @@ const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcRenderCvars := preload("../game/fc_render_cvars.gd")
 
-## The converted maps' culling (gs-map's GSMapVisibility, attached by GSMapDrawnWorld on a windowed client): the benchmark maps
-## carry a PVS and a baked occluder mesh, FC's draw plan leaves culling on, the PVS hides part of an enclosed map from most spawns,
-## and r_vis_mode (FcRenderCvars) turns it off and back on through fc_bsp_map.gd's hook. Headless the drawn world gets no
-## culling node, so this one is built by hand with run_headless. Skips (exit 0, says so) a map that is not linked.
-## Measured draws per mode on a GPU box: tools/perf_bench.gd `--vis-mode off` against the default, `--ablate rstate`.
-## gs-map's tools/shot_vis_proof.sh, GTX 1660 Ti, 640x360, draws summed over 6 spots, 2026-12-21, off / pvs / occluders / both:
-## cp-orange-x3 1909 / 1752 / 1575 / 1472 (-23%); omaha-v2 1784 / 1784 / 1780 / 1779 (the culling runs and finds nothing to hide).
+## Converted maps' culling (gs-map's GSMapVisibility): the PVS hides part of an enclosed map, and r_vis_mode turns it off and on.
+## Headless has no culling node, so one is built by hand (run_headless); a map that is not linked is skipped with a message.
+## GPU draw counts: tools/perf_bench.gd `--vis-mode off` against the default, `--ablate rstate`.
 
 const MAPS: Array[StringName] = [&"omaha-v2", &"cp-orange-x3"]
 ## Spawns sampled per map: enough to show the PVS hides something from the usual camera spots.

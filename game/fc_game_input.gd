@@ -32,11 +32,9 @@ func _activity_stride_now() -> int:
 	return _activity_stride
 
 
-## Whether [method FcWeaponDropWiring.input] has nothing to do for [param id] this tick, answered from the game's own typed fields
-## (the wiring reads them through an untyped `game`, one named get each): no drop or use key down now or last tick, no use retry
-## pending, and no floor weapon an auto pickup could take. The key tables are written exactly as the wiring writes them
-## (both false), so the next tick sees the same edges. False (the wiring runs) whenever any of that differs;
-## `fc_drop_input_fast` 0 always runs the wiring.
+## Whether [method FcWeaponDropWiring.input] has nothing to do for [param id] this tick (no drop or use edge, no pending retry, no
+## floor weapon to auto-pick), answered from typed fields; writes the key tables as the wiring would. False, so the wiring runs,
+## whenever any of that differs; `fc_drop_input_fast` 0 always runs the wiring.
 func _drop_input_idle(id: int, pair: Array) -> bool:  # perf-lint: allow untyped_array the command pair is a [move, fire] Array of the batch
 	if not FcWeaponDropWiring.input_fast or not is_authority or pair.size() < 2:
 		return false
