@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 62
+const EXPECTED_CHECKS := 65
 
 var _checks := 0
 var _failed := 0
@@ -423,6 +423,18 @@ func _smoke_fade() -> float:
 	return mat.proximity_fade_distance if mat.proximity_fade_enabled else 0.0
 
 
+## [param rocket] lands: its smoke stays in the world while a puff lives, and only then is the node taken back whole.
+func _landed_trail(game: FcGame, view: FcProjectileView, rocket: Node3D) -> void:
+	var trail := rocket.get_node(^"Trail") as CPUParticles3D
+	game.projectiles.clear()
+	view.present(0.1)
+	_check(rocket.is_inside_tree() and trail.is_visible_in_tree() and not trail.emitting and not (rocket.get_node(^"Flame") as Node3D).visible,
+		"a rocket that hit leaves its smoke in the air, without its flame")
+	view.present(trail.lifetime)
+	_check(not rocket.is_inside_tree() and (rocket.get_node(^"Flame") as Node3D).visible and view.drawn_count() == 0,
+		"once the smoke is gone the rocket is kept for the next shot, whole")
+
+
 func _test_view_and_menu(game: FcGame) -> void:
 	_entered += 1
 	print("view and menu")
@@ -451,6 +463,11 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Fuse") != null, "the grenade launcher's round is its own, fused")
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
 	var trail_node := drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D
+	drawn[&"launcher"].global_position -= Vector3(3.0, 0.0, 0.0)
+	view.present()
+	var back := trail_node.position.z - trail_node.emission_box_extents.z
+	_check(trail_node.emission_box_extents.z >= 1.45 and back > 0.0 and back < 0.5,
+		"a frame that moves a rocket 3 m smokes along all of it, not in one clump", "half length %.2f, starts %.2f behind" % [trail_node.emission_box_extents.z, back])
 	var puff := (trail_node.mesh as QuadMesh).material as StandardMaterial3D
 	_check(puff.albedo_texture != null and not puff.albedo_texture is GradientTexture2D and trail_node.angle_max - trail_node.angle_min > 90.0,
 		"the smoke puff is a ragged texture spun to any angle, never a square or a smooth ball")
@@ -469,6 +486,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check(shell.get_node_or_null(^"Flame") == null and shell.get_node_or_null(^"Trail") == null and shell.get_node_or_null(^"Fuse") != null,
 		"the grenade launcher's own round has no rocket motor, only its fuse light", str(shell.get_children()))
 	shell.free()
+	_landed_trail(game, view, drawn[&"launcher"])
 	view.queue_free()
 	_test_muzzle_start(game)
 
