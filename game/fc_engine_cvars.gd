@@ -105,6 +105,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotBrain as Script).set(&"native_body", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_walk", "1",
+		"Bots ask for their routes and rides in the native mind. 0: script asks and passes the corners, the same way.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_walk", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
