@@ -10,7 +10,8 @@ const FcPlayerPass := preload("../game/fc_player_pass.gd")
 
 ## `sv_native_players_rows`: the players call (`sv_native_players`) with its rows filled up front (every row's input, the roster's body gates and
 ## ladder wishes in one gs-sim call, then gs-player-controller's `tick_filled`) plays the same 31-bot match as the per-row pre hook, bit for bit every
-## tick, with bots on near and far body rates. Without the library or gs-player-controller level 60 only the hook lane runs.
+## tick, with bots on near and far body rates, and so does `sv_native_pre_states` (the rows read from the state columns, volume marks in the same
+## answer). Without the library or gs-player-controller level 60 only the hook lane runs.
 
 const TICK_RATE := 66
 const BOTS := 31
@@ -18,7 +19,7 @@ const SECONDS := 6.0
 const FILL_LEVEL := 60
 
 const SECTIONS := 1
-const CHECKS := 6
+const CHECKS := 9
 
 var _entered := 0
 var _completed := 0
@@ -36,7 +37,11 @@ func _run() -> void:
 	if not native:
 		print("no GSSimServerTick.pre or gs_player_controller below level %d: only the hook lane is exercised" % FILL_LEVEL)
 	_entered += 1
+	var by_state := native and ClassDB.class_has_method(&"GSSimServerTick", &"pre_states")
+	if not by_state:
+		print("no GSSimServerTick.pre_states (API 9): the state columns lane is not exercised")
 	var fill_was := FcPlayerPass.rows_fill
+	var states_was := FcPlayerPass.states_fill
 	var pass_was := FcPlayerPass.enabled
 	var players_was := FcNativeTick.players
 	var events_was := FcHullGrid.events
@@ -47,8 +52,14 @@ func _run() -> void:
 	var hook := await _play()
 	FcPlayerPass.rows_fill = true
 	var lane := hook
+	FcPlayerPass.states_fill = false
 	if native:
 		lane = await _play()
+	FcPlayerPass.states_fill = true
+	var states := lane
+	if by_state:
+		states = await _play()
+	FcPlayerPass.states_fill = states_was
 	FcPlayerPass.rows_fill = fill_was
 	FcPlayerPass.enabled = pass_was
 	FcNativeTick.players = players_was
@@ -69,11 +80,31 @@ func _run() -> void:
 	else:
 		_check(true, "no library: the rows lane is not checked")
 		_check(true, "no library: the hook lane is the only lane")
+	_check(states[0] == lane[0], "the state columns lane plays the same match, volume marks included")
+	if by_state:
+		_check(states[4] == states[3].x and lane[4] == 0, "it answered every filled call, and none with the cvar off (%d of %d, %d)" % [
+			states[4], states[3].x, lane[4]])
+		_check(states[5], "rows widened in script after no answer give what the state columns give")
+	else:
+		_check(true, "no pre_states: its calls are not counted")
+		_check(true, "no pre_states: nothing to widen")
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-## One match: [per-tick digests, bodies run, bodies sat out, players calls (filled, hooked)].
+## Whether [param pass_]'s last gathered rows answer the same through pre_states and, widened, through pre.
+func _widened_same(pass_: FcPlayerPass, count: int, tick: int) -> bool:
+	if not pass_.run_states(count, tick, 1.0 / TICK_RATE, null, Vector3.ZERO, Vector3.ZERO):
+		return false
+	var got := pass_.out
+	pass_.run_widened(count, tick, 1.0 / TICK_RATE)
+	for k in count:
+		if got.slice(k * 5, k * 5 + 4) != pass_.out.slice(k * 4, k * 4 + 4):
+			return false
+	return true
+
+
+## One match: [per-tick digests, bodies run, bodies sat out, players calls (filled, hooked), calls by state columns, widened rows agree].
 func _play() -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_rows_%d" % (1 if FcPlayerPass.rows_fill else 0)
@@ -101,6 +132,7 @@ func _play() -> Array:
 	await get_tree().process_frame
 	var filled0 := FcPlayerPass.fill_calls
 	var hooked0 := FcPlayerPass.hook_calls
+	var states0 := FcPlayerPass.states_calls
 	var digests := PackedStringArray()
 	var ran := 0
 	var sat := 0
@@ -120,7 +152,7 @@ func _play() -> Array:
 				continue
 			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
 				s.tick, s.mode, p.body_last_tick, p.body_d, p.ladder.wish.x, p.ladder.wish.z, p.ladder.now,
-				1.0 if p.health.alive else 0.0, p.health.health])
+				1.0 if p.health.alive else 0.0, p.health.health, p._volumes_clear_tick, p._volumes_asked_tick])
 			if p.health.alive:
 				if p.body_last_tick == tick:
 					ran += 1
@@ -130,8 +162,10 @@ func _play() -> Array:
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
 	var calls := Vector2i(FcPlayerPass.fill_calls - filled0, FcPlayerPass.hook_calls - hooked0)
+	var by_state := FcPlayerPass.states_calls - states0
+	var same := by_state > 0 and _widened_same(game._player_pass, BOTS, game.current_tick())
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
-	return [digests, ran, sat, calls]
+	return [digests, ran, sat, calls, by_state, same]
 

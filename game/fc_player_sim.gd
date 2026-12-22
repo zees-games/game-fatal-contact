@@ -200,6 +200,29 @@ func pre_row(tick: int, delta: float, movement_command: GSFpsCommand, row: Packe
 	row[at + 9] = f[22]
 
 
+## [method pre_row] for the pass that reads the state's columns itself (FcPlayerPass.run_states): the same saves, then
+## [param row] at [param at] gets only the 6 floats the columns do not hold.
+func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:
+	var fine := FcFrameProbe.fine
+	var t_fine := Time.get_ticks_usec() if fine else 0
+	var s := controller.state
+	_tick_start = s.position
+	_yaw_before_tick = s.yaw
+	_position_two_back = controller.previous_position()
+	ladder.now = tick
+	# The wish is the unsanitised move's, as in tick_pre.
+	row[at + 4] = movement_command.move.x
+	row[at + 5] = movement_command.move.y
+	_hull_tick = tick
+	controller.apply_command(movement_command)
+	row[at] = body_last_tick
+	row[at + 1] = body_every
+	row[at + 2] = controller.current_command.buttons
+	row[at + 3] = 1.0 if controller.has_external_velocity() else 0.0
+	if fine:
+		FcFrameProbe.add(&"p_pre", t_fine)
+
+
 ## The native pass's answer for this player ([param out] at [param at]: kind, delta, wish x, wish z), applied as
 ## [method tick_pre]'s wish and [method body_delta]'s bookkeeping; returns the delta [method body_delta] would have.
 func pre_apply(tick: int, out: PackedFloat64Array, at: int) -> float:

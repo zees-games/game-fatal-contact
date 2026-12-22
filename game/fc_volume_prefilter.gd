@@ -80,6 +80,17 @@ func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) 
 			_marked[k]._volumes_clear_tick = tick
 
 
+## [method mark] for a call that tests the points itself (FcPlayerPass.run_states): whether players on [param map] can be
+## marked at all; [method volumes] is then what to test against.
+func can_mark(map: Object) -> bool:
+	return _ready_for(map)
+
+
+## The volume set of the map [method can_mark] was last asked about; null when it has none, so every player is clear.
+func volumes() -> Object:
+	return _native if _boxes > 0 else null
+
+
 ## The one-by-one loop's question, after [param player]'s motor ran: clear when both its tick start and where
 ## the motor left it are clear (its [code]_volumes_clear_tick[/code] becomes [param tick]).
 func mark_one(tick: int, player: Object) -> void:

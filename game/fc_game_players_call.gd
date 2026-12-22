@@ -113,6 +113,8 @@ func _pc_fill(n: int) -> void:
 	if deltas.size() != n:
 		var _d := deltas.resize(n)
 	_player_pass.begin(n)
+	var by_state := _player_pass.states_ready(n)
+	var states := _player_pass.states
 	var rows_in := _player_pass.rows
 	if _pass_index.size() < n:
 		_pass_index.resize(n)
@@ -136,27 +138,55 @@ func _pc_fill(n: int) -> void:
 		_batch_pairs[i] = pair
 		if _pc_fine:
 			FcFrameProbe.add(&"pl_pre", t_fine)
-		player.pre_row(_tick, _pc_delta, pair[0], rows_in, k * FcPlayerPass.IN)
+		if by_state:
+			states[k] = player.controller.state._f
+			player.pre_head(_tick, pair[0], rows_in, k * FcPlayerPass.HEAD)
+		else:
+			player.pre_row(_tick, _pc_delta, pair[0], rows_in, k * FcPlayerPass.IN)
 		_pass_index[k] = i
 		k += 1
-	if k == 0:
-		_pc_deltas = deltas
-		_ctl_batch.deltas = deltas
-		return
+	_pc_deltas = deltas
+	if k > 0:
+		_pc_fill_run(k, by_state)
+	_ctl_batch.deltas = _pc_deltas
+
+
+## [method _pc_fill]'s gs-sim call over its [param k] gathered rows, and the answers written back. [param by_state]: the
+## rows are state columns (`sv_native_pre_states`), whose answer also holds the volume marks [method _pc_live] would ask.
+func _pc_fill_run(k: int, by_state: bool) -> void:
 	var t_run := Time.get_ticks_usec() if _pc_fine else 0
-	_player_pass.run(k)
+	var stride := FcPlayerPass.OUT
+	var marks := false
+	var all_clear := false
+	if not by_state:
+		_player_pass.run(k)
+	else:
+		var first: FcPlayer = _players[_pc_ids[_pass_index[0]]]
+		var usable := _pc_mark_due and _volume_pre.can_mark(first._map)
+		var volumes: Object = _volume_pre.volumes() if usable else null
+		if _player_pass.run_states(k, _tick, _pc_delta, volumes, _volume_pre.BELOW, _volume_pre.ABOVE):
+			stride = FcPlayerPass.STATES_OUT
+			marks = _pc_mark_due
+			all_clear = usable and volumes == null
+			_pc_mark_due = false
+		else:
+			_player_pass.run_widened(k, _tick, _pc_delta)
 	if _pc_fine:
 		FcFrameProbe.lap(&"pl_rows", t_run)
 	var out := _player_pass.out
+	var deltas := _pc_deltas
 	for j in range(k):
 		var i: int = _pass_index[j]
 		var player: FcPlayer = _players[_pc_ids[i]]
 		var t_ctl := Time.get_ticks_usec()
 		# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
-		deltas[i] = maxf(player.pre_apply(_tick, out, j * FcPlayerPass.OUT), 0.0)
+		deltas[i] = maxf(player.pre_apply(_tick, out, j * stride), 0.0)
 		player.ctl_usec = Time.get_ticks_usec() - t_ctl
+		if marks:
+			player._volumes_asked_tick = _tick
+			if all_clear or out[j * stride + 4] == 1.0:
+				player._volumes_clear_tick = _tick
 	_pc_deltas = deltas
-	_ctl_batch.deltas = deltas
 
 
 ## Whether row [param i]'s player is still alive to finish (an earlier turn may have killed it); the first one asked

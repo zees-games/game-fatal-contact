@@ -204,6 +204,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayerPass.rows_fill = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_pre_states", "1" if FcPlayerPass.states_fill else "0",
+		"1: the filled players call (sv_native_players_rows) hands gs-sim each player's own state columns and takes the map volume marks from the same answer (same states to the bit); 0: script writes every row and asks the marks apart",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayerPass.states_fill = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_post_head", "1" if FcPostHeadPass.enabled else "0",
 		"1: the batched players' loop answers every motor row's volume skip and hitbox scale in one gs-sim call (same states to the bit); 0: per player in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
