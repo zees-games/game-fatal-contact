@@ -4,6 +4,7 @@ const FcBoards := preload("fc_boards.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
 
 
 const FcAmbience := preload("fc_ambience.gd")
@@ -611,6 +612,7 @@ func _attach_visibility(map) -> void:
 ## Tells gs-server which map this is, so A2S and DQP print it in their map field (and
 ## the backbone report does too) rather than this game's content id.
 func _report_map(map_id: String) -> void:
+	FcMapLayer.open(net, map_id)
 	if server == null or server.games == null:
 		return
 	# gs-server 19 sends the map's download group to joining clients with the pack's own groups.

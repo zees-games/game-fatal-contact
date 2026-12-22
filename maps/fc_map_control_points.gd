@@ -4,6 +4,7 @@ extends RefCounted
 
 const FcBspMap := preload("fc_bsp_map.gd")
 const FcMapModeAudit := preload("fc_map_mode_audit.gd")
+const FcMapLayer := preload("../game/fc_map_layer.gd")
 
 ## Radius of a control point whose entry gives none, in source units (about 3 m).
 const CONTROL_POINT_RADIUS_UNITS := 160.0
@@ -35,6 +36,7 @@ static func apply_document(map: RefCounted, path: String) -> void:
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if doc is Dictionary:
+		doc = FcMapLayer.patched(doc, str(map.get("id")))
 		map.control_points = control_points_of(doc)
 		map.flag_homes = FcBspMap.flag_homes_of(doc)
 		map.modes = PackedStringArray(doc.get("modes", []))

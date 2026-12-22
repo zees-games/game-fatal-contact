@@ -2,6 +2,7 @@ extends Node
 ## The map's authored weapons (the `weapon_spawn` profile): each lies on its point until someone takes it, then comes back after its respawn time. Server only.
 
 const FcContent := preload("fc_content.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
 const CHANNEL := &"fc.weapon_spawns"
 
 var game: Object = null
@@ -34,7 +35,7 @@ func refresh() -> void:
 	var stack: Object = game.get("player_stack")
 	if map == null or stack == null:
 		return
-	for p: Dictionary in GSWeaponSpawnOverrides.load_points(stack.get("weapon_spawn_overrides"), String(map.get("id"))):
+	for p: Dictionary in FcMapLayer.weapon_points(stack.get("weapon_spawn_overrides"), String(map.get("id"))):
 		_points[p["id"]] = p
 		_fill(str(p["id"]))
 	set_physics_process(true)

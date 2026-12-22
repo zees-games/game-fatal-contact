@@ -1,0 +1,121 @@
+extends RefCounted
+## Fatal Contact's side of gs-game's map layer (gs-game 88, its docs/map-layer.md): the server opens it, imported maps are patched with its world edits, and its player and weapon spawns go into the match.
+## Everything here is by path and by name, so a shell without the layer still loads this pack.
+
+const SCRIPT := "res://addons/gs_game/runtime/gs_game_map_layers.gd"
+const NET_META := &"gs_map_layers"
+const DIR := "user://map_layers"
+const CHANNEL := &"fc.map_layer"
+const WATCH_META := &"fc_watch"
+
+
+## The layers script, or null on a shell older than the layer.
+static func script() -> GDScript:
+	return load(SCRIPT) as GDScript if ResourceLoader.exists(SCRIPT) else null
+
+
+## The node on [param net] (before its schema seals), with [param game] following its spawn edits.
+static func attach(game: Node, net: GSNetManager) -> void:
+	var s := script()
+	if s == null:
+		return
+	var layers: Node = s.call(&"attach", net)
+	if layers == null or layers.has_meta(WATCH_META):
+		return
+	var watch := Watch.new()
+	watch.game = game
+	watch.layers = layers
+	# The node holds the watch: a signal connection alone would not keep it.
+	layers.set_meta(WATCH_META, watch)
+	var doc: Object = layers.get(&"layer")
+	doc.connect(&"changed", watch.on_changed)
+	doc.connect(&"replaced", watch.on_replaced)
+
+
+## The server's: loads [param map_id]'s layer. Nothing on a client, which is sent the server's.
+static func open(net: GSNetManager, map_id: String) -> void:
+	if net == null or not net.is_server or not net.has_meta(NET_META):
+		return
+	var res: GSResult = net.get_meta(NET_META).call(&"open", map_id)
+	if not res.ok:
+		GSLog.warn(CHANNEL, "map layer not opened", {"map": map_id, "why": res.error.message})
+
+
+## What the open layer holds of [param kind] ("spawns", "weapons") for [param map_id]; empty without one.
+static func table(map_id: String, kind: String) -> Dictionary:
+	var s := script()
+	var layers: Object = s.call(&"current", map_id) if s != null else null
+	return layers.get(&"layer").call(&"table", kind) if layers != null else {}
+
+
+## [param world] (a converted map's manifest or world doc) with [param map_id]'s world edits over it: a copy when there are any, since manifests are cached.
+static func patched(world: Dictionary, map_id: String) -> Dictionary:
+	var s := script()
+	if s == null or world.is_empty() or (s.call(&"current", map_id) == null and not FileAccess.file_exists(str(s.call(&"file_in", DIR, map_id)))):
+		return world
+	var copy := world.duplicate(true)
+	var res: GSResult = s.call(&"patch_world", copy, map_id)
+	if not res.ok:
+		GSLog.warn(CHANNEL, "map layer world edits not applied", {"map": map_id, "why": res.error.message})
+		return world
+	return copy if int((res.value as Dictionary).get("applied", 0)) > 0 else world
+
+
+## Puts the layer's player spawns over [param sites].
+static func apply_spawns(sites: Array[GSSpawnSite], map_id: String) -> void:
+	var points := table(map_id, "spawns")
+	if not points.is_empty():
+		GSSpawnOverrides.apply(sites, points)
+
+
+## The map's weapon points: the layer's, then [param profiles]' (F9) entries over them by id.
+static func weapon_points(profiles: GSProfileSet, map_id: String) -> Array[Dictionary]:
+	var points := table(map_id, "weapons").duplicate(true)
+	if points.is_empty():
+		return GSWeaponSpawnOverrides.load_points(profiles, map_id)
+	if profiles != null and profiles.has_id(map_id):
+		var res := profiles.load_profile(map_id)
+		var saved: Variant = (res.value as GSProfile).get_value("points", {}) if res.ok else null
+		if saved is Dictionary:
+			for id: Variant in (saved as Dictionary):
+				var over: Variant = saved[id]
+				if over is Dictionary and points.get(str(id)) is Dictionary:
+					(points[str(id)] as Dictionary).merge(over as Dictionary, true)
+				else:
+					points[str(id)] = over
+	return GSWeaponSpawnOverrides.points_of(points)
+
+
+## Re-reads a kind of point once a frame when the layer's changes, and only if the layer has or had some: rebuilding spawn sites is not free.
+class Watch extends RefCounted:
+	var game: Node = null
+	var layers: Node = null
+	var _had := {"spawns": false, "weapons": false}
+	var _due := {}
+
+	func on_changed(kind: String, _id: String, _item: Dictionary) -> void:
+		if _had.has(kind):
+			_later(kind)
+
+	func on_replaced() -> void:
+		var doc: Object = layers.get(&"layer")
+		for kind: String in _had:
+			if _had[kind] or not (doc.call(&"table", kind) as Dictionary).is_empty():
+				_later(kind)
+
+	func _later(kind: String) -> void:
+		if _due.is_empty():
+			_run.call_deferred()
+		_due[kind] = true
+
+	func _run() -> void:
+		var due := _due.keys()
+		_due = {}
+		if not is_instance_valid(game) or not is_instance_valid(layers):
+			return
+		var doc: Object = layers.get(&"layer")
+		for kind: String in due:
+			_had[kind] = not (doc.call(&"table", kind) as Dictionary).is_empty()
+			var target: Object = game.get(&"player_stack" if kind == "spawns" else &"weapon_spawns")
+			if target != null:
+				target.call(&"refresh_spawns" if kind == "spawns" else &"refresh")

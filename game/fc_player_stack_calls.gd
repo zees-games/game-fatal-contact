@@ -2,6 +2,7 @@ extends Node
 
 
 
+const FcMapLayer := preload("fc_map_layer.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
@@ -321,3 +322,9 @@ func _push_spawn_occupancy(director: GSSpawnDirector, except_key: String) -> voi
 	for site in sites:
 		site.occupants = maxi(0, by_id[site.id])
 	if t_lap != 0: FcFrameProbe.lap(&"sp_occupancy", t_lap)
+
+
+## The map layer's spawns, then [param profiles]' (F9) over them.
+func _load_overrides(profiles: GSProfileSet) -> GSResult:
+	FcMapLayer.apply_spawns(spawns.sites(), String(game.map.id))
+	return spawns.load_overrides(profiles, String(game.map.id))

@@ -2,6 +2,7 @@ extends RefCounted
 
 const FcBspMap := preload("fc_bsp_map.gd")
 const FcBoxGrid := preload("fc_box_grid.gd")
+const FcMapLayer := preload("../game/fc_map_layer.gd")
 
 ## What an imported combat surf map's brush entities DO to a player: its pushes, gravity
 ## volumes, conveyors, water, ladders and hurt volumes.
@@ -128,12 +129,14 @@ func is_empty() -> bool:
 ## Reads the resupply lockers (`func_regenerate`, recorded as `regenerate` volumes) from the converted world's manifest at [param prefix] (no
 ## extension), which carries the gs-map `volumes` the legacy manifest does not. TF's TeamNum 2 is red and 3 blue here (1 and 2); 0 serves both. No
 ## world beside the map reads as no lockers.
-func read_world(prefix: String) -> void:
+func read_world(prefix: String, map_id: String = "") -> void:
 	if prefix.is_empty():
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))
 	if not doc is Dictionary:
 		return
+	if not map_id.is_empty():
+		doc = FcMapLayer.patched(doc, map_id)
 	for v: Variant in (doc as Dictionary).get("volumes", []):
 		var rec: Dictionary = v
 		if str(rec.get("kind", "")) != "regenerate":

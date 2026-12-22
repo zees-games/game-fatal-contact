@@ -303,7 +303,7 @@ func _build_netcode() -> GSResult:
 	# Before the seal and in the server's order (after the bridge), or the actions stay local.
 	GSLog.result(CHANNEL, "avatar action message", GSGameAvatarActionMessage.register(net))
 	# The server's order again (after the avatar frame): the remote workbench's frame and the profile rows.
-	_workbench_remote = FcMapEdit.remote_client(net, _sim_host)
+	_workbench_remote = FcMapEdit.remote_client(net, _sim_host, game)
 	_profile_runtime = GSProfileRuntime.new()
 	_profile_link = GSNetProfileLink.attach(net, _profile_runtime)
 	net.messages.seal()

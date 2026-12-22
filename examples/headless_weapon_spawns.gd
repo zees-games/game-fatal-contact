@@ -5,7 +5,8 @@ extends GSGameCheckSuite
 const FcGame := preload("../game/fc_game.gd")
 const FcMapEdit := preload("../game/fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const CHECKS := 10
+const FcMapLayer := preload("../game/fc_map_layer.gd")
+const CHECKS := 13
 var ROOT := "user://fc_weapon_spawns_test_%d" % Time.get_ticks_usec()
 
 
@@ -68,7 +69,34 @@ func _run() -> void:
 	_check(not map_ids.is_empty() and drops.is_pinned(int(map_ids[0])) and not drops.is_pinned(theirs), "a map weapon is pinned, a player's drop is not")
 	spawns.refresh()
 	_check(drops.has_drop(theirs), "a refresh leaves a player's drop where it lies")
+	await _check_layer(game, cam.global_position)
 	game.free()
 	wb.free()
 	_report(CHECKS)
 
+
+## The server's map layer (gs-game's GSGameMapLayers), as the module opens it.
+func _check_layer(game: FcGame, at: Vector3) -> void:
+	var stack := game.player_stack
+	var drops := game.weapon_drops
+	var net := GSNetManager.new()
+	net.config_file = ""
+	var _s := net.setup()
+	add_child(net)
+	FcMapLayer.attach(game, net)
+	var layers: Node = net.get_meta(&"gs_map_layers")
+	layers.set("dir", ROOT)
+	layers.set("save_delay", -1.0)
+	FcMapLayer.open(net, String(game.map.id))
+	var doc: RefCounted = layers.get("layer")
+	var held := drops.count()
+	var _w: GSResult = doc.call("add", "weapons", {"pos": [at.x, at.y - 2.0, at.z + 2.0], "weapon": "rifle"}, "layer_gun")
+	var _p: GSResult = doc.call("add", "spawns", {"pos": [at.x, at.y, at.z]}, "layer_spawn")
+	await get_tree().process_frame
+	_check(drops.count() == held + 1, "a layer weapon is laid out in the match", "%d -> %d" % [held, drops.count()])
+	var has_site := func() -> bool: return stack.spawns.sites().any(func(s: GSSpawnSite) -> bool: return s.id == &"layer_spawn")
+	_check(has_site.call(), "and a layer spawn is a site")
+	FcMapLayer.open(net, "nowhere")
+	await get_tree().process_frame
+	_check(drops.count() == held and not has_site.call(), "another map's layer takes both away")
+	net.free()

@@ -8,6 +8,7 @@ const FcGame := preload("fc_game.gd")
 const FcContent := preload("fc_content.gd")
 const FcModes := preload("fc_modes.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
 
 
 ## A server's workbench over [param binder]'s config: no panel (the `;` panel and F9 map editor live on clients).
@@ -32,7 +33,9 @@ static func add_config_sets(wb: GSGameWorkbench, game: FcGame, binder: GSGameCon
 
 ## The client end of the remote workbench on [param net]. With the proof that this client started [param sim_host] (null on
 ## anybody else's server) from the start: a sim host's link is already playing, so the ask goes out during the netcode build.
-static func remote_client(net: GSNetManager, sim_host: Node) -> GSGameWorkbenchRemoteClient:
+static func remote_client(net: GSNetManager, sim_host: Node, game: FcGame) -> GSGameWorkbenchRemoteClient:
+	# The map layer, whose edits the remote workbench permits.
+	FcMapLayer.attach(game, net)
 	var remote := GSGameWorkbenchRemoteClient.attach(net)
 	# By name: an older shell's gs-game has no such field, and solo there plays without edit rights.
 	if remote != null and sim_host != null and &"proof" in remote:
@@ -127,7 +130,7 @@ static func shown_weapons(game: FcGame) -> Array:
 	var out: Array = []
 	if game == null or game.map == null or game.player_stack == null:
 		return out
-	for p: Dictionary in GSWeaponSpawnOverrides.load_points(game.player_stack.weapon_spawn_overrides, String(game.map.id)):
+	for p: Dictionary in FcMapLayer.weapon_points(game.player_stack.weapon_spawn_overrides, String(game.map.id)):
 		var at: Vector3 = p["position"]
 		out.append({"id": p["id"], "pos": [at.x, at.y, at.z], "yaw": p["yaw"], "weapon": p["weapon"], "respawn_sec": p["respawn_sec"], "enabled": true})
 	return out

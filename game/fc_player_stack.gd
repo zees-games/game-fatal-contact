@@ -429,7 +429,7 @@ func refresh_spawns() -> void:
 			_keep_unusable = false
 			return
 
-		var applied := spawns.load_overrides(spawn_overrides, String(game.map.id))
+		var applied := _load_overrides(spawn_overrides)
 		if not applied.ok:
 			GSLog.warn(CHANNEL, "spawn overrides not read", {"why": applied.error.message})
 

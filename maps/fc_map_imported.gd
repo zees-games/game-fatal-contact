@@ -19,7 +19,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	if FcLocalMaps.is_local(map_id):
 		return local(map_id, light)
 
-	var manifest := FcImportedMaps.manifest(map_id, not light)
+	var manifest := FcImportedMaps.manifest(map_id, true) if light else FcMapControlPoints.FcMapLayer.patched(FcImportedMaps.manifest(map_id, false), String(map_id))
 
 	if manifest.is_empty():
 		return null
@@ -57,7 +57,7 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.jail = FcJail.detect(map.pits)
 	map.mechanics = FcMapMechanics.new()
 	map.mechanics.read(manifest)
-	map.mechanics.read_world(FcBspMap.world_prefix(String(map_id), map.manifest_path.get_base_dir()))
+	map.mechanics.read_world(FcBspMap.world_prefix(String(map_id), map.manifest_path.get_base_dir()), String(map_id))
 	return map
 
 ## A map copied in by hand ([code]FcLocalMaps[/code]), or null when there is none by that id or it does not load.

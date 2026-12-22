@@ -161,6 +161,8 @@ func _build_netcode() -> GSResult:
 		if bench.ok and game.workbench.serve_remote(net) == null:
 			log_warn("remote workbench not bound", {})
 
+	FcMapLayer.attach(game, net)
+
 	# Sealed after every type is registered: a type added later is one the peer was told is absent.
 	net.messages.seal()
 
