@@ -52,11 +52,26 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotRows.set_native_think(new_value.to_float() >= 0.5))
+	_add_bot_mind_cvars()
 	_add_bot_contact_cvars()
 	# GameSpice Game's switches for the addons' own fast paths (bot_native*, motor_native*, ragdoll_native, net_pack_native);
 	# motor_native_tick reads FcPlayerStack._static_init's default, on.
 	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()
+
+
+## The bots' memory and what they do with it in gs-sim's mind. Set by name: an older gs-bot has no such switch.
+func _add_bot_mind_cvars() -> void:
+	add_cvar("bot_native_sense", "1",
+		"1: a bot notices pain, sees and hears in one gs-sim call, on the memory of its target the bot mind keeps (gs-bot 66 and GSSimBotMind.sense; the same choices and draws); 0, or without them: the separate steps",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_sense", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_recall", "1",
+		"1: a bot with nobody in sight searches, listens and picks its next waypoint in gs-sim (gs-bot 67 and GSSimBotMind.recall, with bot_native_sense on; the same choices and draws); 0, or without them: in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_recall", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
