@@ -43,7 +43,7 @@ func _run() -> void:
 	for players: int in [6, 31]:
 		_round(players)
 	FcNetNativeCore.enabled = was
-	_finish(12)
+	_finish(14)
 
 
 func _finish(expected: int) -> void:
@@ -100,6 +100,9 @@ func _round(players: int) -> void:
 	_check(compared > TICKS, "%d players: every client was sent snapshots" % players, "%d" % compared)
 	_check(differ == 0, "%d players: every client's bytes identical, native and GDScript" % players, "%d differ; %s" % [differ, first])
 	_check(lanes[0].net._native != null and lanes[0].net.config.native, "%d players: the native core was never dropped" % players)
+	var core: Object = lanes[0].net._native
+	var able := core != null and core.has_method(&"reads_positions")
+	_check(lanes[0].net._core_reads_positions(core) == able, "%d players: a core that can read positions does (this one: %s)" % [players, able])
 	for lane: Dictionary in lanes:
 		(lane.root as Node).queue_free()
 
