@@ -10,8 +10,7 @@ const FcKillViewNative := preload("../game/fc_killview_native.gd")
 
 ## A bot's replicated copy is pulled only on the ticks a snapshot is written (`FcPlayerNet.skip_idle_pull`). The same bots on dm_box play the same match through the server's bridge with it off and on: every bot's
 ## position, view, health and commands every tick, and every replicated property of every bot on every snapshot tick as it goes out on the wire, are identical. Only what is sent is read from those properties, so that is the whole claim.
-## The kill view asks for an eye only on the ticks its ring keeps one (`FcKillViewServer.ask_due_only`): with it off and on, every bot's kill view clip, read every second, is identical too.
-## The first match builds those samples in script (`sv_killview_native` off), the second in gs-sim where the library has it.
+## The kill view asks for an eye only on the ticks its ring keeps one (`FcKillViewServer.ask_due_only`): with it off and on, every bot's kill view clip, read every second, is identical too. The first match builds those samples in script (`sv_killview_native` off), the second in gs-sim where the library has it.
 
 const TICK_RATE := 66
 const SNAPSHOT_RATE := 33

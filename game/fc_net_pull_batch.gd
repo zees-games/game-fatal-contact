@@ -1,7 +1,6 @@
 extends RefCounted
 ## Every player's movement and weapon pull in one gs-sim call a tick ([code]GSSimFpsNetPullBatch.pull[/code], with
-## [code]sv_net_pull_apply_native[/code] also writing the nets), to the bit the per-player pulls ([code]headless_netpull_batch_parity[/code]).
-## With [code]sv_net_pull_resident[/code] gs-sim keeps each player's weapon row and last written fields ([class Row]).
+## [code]sv_net_pull_apply_native[/code] also writing the nets), to the bit the per-player pulls ([code]headless_netpull_batch_parity[/code]). With [code]sv_net_pull_resident[/code] gs-sim keeps each player's weapon row and last written fields ([class Row]).
 ## A player it leaves out pulls alone in [code]_net_simulate[/code]; the nets are Objects so the scripts make no compile cycle.
 
 const CHANNEL := "fc.net_pull"
