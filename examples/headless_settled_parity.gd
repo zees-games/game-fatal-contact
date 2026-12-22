@@ -25,7 +25,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 22
+const CHECKS := 23
 
 var _entered := 0
 var _completed := 0
@@ -111,6 +111,8 @@ func _run() -> void:
 		"so did quiet turns (%d, %d turned over)" % [asked[9], asked_turned[9]])
 	_check(through[10] == 0 and (not rows or not FcWalkTold.available() or (asked[10] > 0 and asked_turned[10] < asked[10])),
 		"the rows were asked from told commands only with the cvars on (%d, %d turned over)" % [asked[10], asked_turned[10]])
+	_check(rows and FcSpreadPass._due_ok and FcWalkRows._leaves_ok and FcWalkRows._quiet_leaves_ok and FcWalkTold.available(),
+		"the library has every lane this suite compares")
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
