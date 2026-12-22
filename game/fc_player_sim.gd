@@ -523,10 +523,12 @@ const LEFT_MOVED := 2
 const LEFT_COMMAND := 4
 const LEFT_SPRINT := 8
 const LEFT_COOL := 16
+const LEFT_QUIET := 32
 
 
 ## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn straight after another: only what [param word]
 ## says changed is written, the rest stands from the tick before. A spawn may have rebuilt the hitboxes, so their scale is compared.
+## A quiet one ([constant LEFT_QUIET]) leaves its muzzle too: its weapon only idles or cools, so nothing is shot from it.
 func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, word: int) -> void:
 	var state := controller.state
 	var row := state_row
@@ -547,6 +549,10 @@ func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, wor
 	_posture_tick = tick
 	_cool_now = (word & LEFT_COOL) != 0
 	_idle_now = not _cool_now
+	if (word & LEFT_QUIET) != 0:
+		_quiet_tick = -1
+		_note_switch(tick)
+		return
 	protected_view = false
 	weapons._last_tick = tick
 	row._idle_rev = row.hands_rev

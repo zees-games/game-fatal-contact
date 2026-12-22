@@ -106,6 +106,8 @@ func _run() -> void:
 		"gs-sim queued spreads itself only in the walks it asked (%d, %d turned over)" % [asked[7], asked_turned[7]])
 	_check(through[8] == 0 and (not rows or not FcWalkRows._leaves_ok or (asked[8] > 0 and asked_turned[8] < asked[8])),
 		"settled turns wrote back only their changes where gs-sim named them (%d, %d turned over)" % [asked[8], asked_turned[8]])
+	_check(through[9] == 0 and (not rows or not FcWalkRows._quiet_leaves_ok or (asked[9] > 0 and asked_turned[9] < asked[9])),
+		"so did quiet turns (%d, %d turned over)" % [asked[9], asked_turned[9]])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -121,7 +123,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
 		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled,
-		FcWalkRows.leaves]
+		FcWalkRows.leaves, FcWalkRows.quiet_leaves]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -137,6 +139,7 @@ func _restore(was: Array[bool]) -> void:
 	FcWalkRows.commands = was[9]
 	FcWalkAims.enabled = was[10]
 	FcWalkRows.leaves = was[11]
+	FcWalkRows.quiet_leaves = was[12]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -154,6 +157,7 @@ func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> v
 		FcWalkRows.commands = second % 3 != 1
 		FcWalkAims.enabled = second % 3 != 2
 		FcWalkRows.leaves = second % 4 != 3
+		FcWalkRows.quiet_leaves = second % 5 != 2
 
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
@@ -164,10 +168,33 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 	FcWalkRows.commands = true
 	FcWalkAims.enabled = true
 	FcWalkRows.leaves = true
+	FcWalkRows.quiet_leaves = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
 	FcSettledPass.turns_enabled = quiet
+
+
+## The counters [method _play] answers the rise of, in its order.
+func _counts() -> Array[int]:
+	return [FcSettledPass.turns, FcSettledPass.quiets, FcWalkSpans.taken, FcWalkSpans.quiet_taken, FcWalkRows.passes,
+		FcSpreadPass.due_ticks, FcWalkRows.left_lean, FcWalkRows.quiet_lean]
+
+
+## The bots of [param game], a mind each into [param minds].
+func _join(game: FcGame, minds: Array) -> Array:
+	var players: Array = []
+	for i in BOTS:
+		var made := game.add_player(100 + i, "Bot%d" % i)
+		if made.ok:
+			players.append(made.value)
+			var mind := FcBots.Mind.new()
+			mind.seed = 100 + i
+			minds.append(mind)
+	for p: FcPlayer in players:
+		p.health.regen_per_second = REGEN
+		p.health.regen_delay_sec = DELAY_SEC
+	return players
 
 
 ## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
@@ -188,28 +215,12 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 	var _setup := game.setup(FcMap.dm_box())
 	game.match_node.rules.warmup_sec = 0.0
 	game.match_node.rules.countdown_sec = 0.0
-	var players: Array = []
 	var minds: Array = []
-	for i in BOTS:
-		var made := game.add_player(100 + i, "Bot%d" % i)
-		if made.ok:
-			players.append(made.value)
-			var mind := FcBots.Mind.new()
-			mind.seed = 100 + i
-			minds.append(mind)
-	for p: FcPlayer in players:
-		p.health.regen_per_second = REGEN
-		p.health.regen_delay_sec = DELAY_SEC
+	var players := _join(game, minds)
 	game.start(0)
 	game.tick({})
 	await get_tree().process_frame
-	var turns0 := FcSettledPass.turns
-	var quiets0 := FcSettledPass.quiets
-	var taken0 := FcWalkSpans.taken
-	var quiet_taken0 := FcWalkSpans.quiet_taken
-	var passes0 := FcWalkRows.passes
-	var due0 := FcSpreadPass.due_ticks
-	var lean0 := FcWalkRows.left_lean
+	var was := _counts()
 	var digests := PackedStringArray()
 	var rose := 0
 	var held := PackedFloat64Array()
@@ -249,7 +260,10 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0, FcWalkSpans.quiet_taken - quiet_taken0, FcWalkRows.passes - passes0, FcSpreadPass.due_ticks - due0, FcWalkRows.left_lean - lean0]
+	var out := [digests, rose]
+	var now := _counts()
+	for i in now.size():
+		out.append(now[i] - was[i])
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

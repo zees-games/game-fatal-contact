@@ -26,6 +26,7 @@ const COMMANDS_API := 12
 const COMMAND_NONE := -9223372036854775807 - 1
 ## `GSSimPlayerState`'s level with `leave_walk`.
 const LEAVE_API := 14
+const QUIET_LEAVE_API := 15
 ## `GSSimPlayerState`'s GATE and WALK flags.
 const GATE_OPEN := 1
 const GATE_SHOOTS_SPRINTING := 2
@@ -39,9 +40,14 @@ static var enabled := true
 static var commands := true
 ## cvar sv_native_walk_leave: 1 has gs-sim say what each settled turn it took still changes on the player, 0 writes it all.
 static var leaves := true
+## cvar sv_native_walk_quiet_leave: 1 has it say the same of the quiet turns, 0 writes the body's half of those whole.
+static var quiet_leaves := true
 ## Settled turns that wrote only that, for the parity suite.
 static var left_lean: int = 0
+## Quiet turns that did.
+static var quiet_lean: int = 0
 static var _leaves_ok := false
+static var _quiet_leaves_ok := false
 static var _commands_ok := false
 static var _aims_ok := false
 static var _checked := false
@@ -77,6 +83,7 @@ static func available() -> bool:
 		_commands_ok = _ok and state >= COMMANDS_API
 		_aims_ok = _ok and state >= FcWalkAims.STATE_API
 		_leaves_ok = _ok and state >= LEAVE_API
+		_quiet_leaves_ok = _ok and state >= QUIET_LEAVE_API
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
 	return _ok
@@ -218,9 +225,17 @@ func reach(from: int, limit: int, native: Object) -> int:
 	return end
 
 
-## One word per row of the run [method reach] just took: -1 for a quiet turn, else [FcPlayerBody]'s LEFT flags. Empty when
+## One word per row of the run [method reach] just took: [FcPlayerBody]'s LEFT flags, or -1 for a quiet turn script writes whole. Empty when
 ## script writes every turn whole.
 func left(from: int, to: int) -> PackedInt32Array:
 	if not (leaves and _leaves_ok and queues) or overruled or not FcPlayerBody.eyes_on_shot or not FcPlayerBody.lean_tick:
 		return PackedInt32Array()
+	if quiet_leaves and _quiet_leaves_ok and not FcPlayerBody.lane_verify:
+		return _ruled.leave_turns(from, to)
 	return _ruled.leave_walk(from, to)
+
+
+## [param player]'s quiet turn was walked whole after all, so his next is written whole.
+func unleft(player: FcPlayerBody) -> void:
+	if quiet_leaves and _quiet_leaves_ok:
+		_ruled.forget_leave(player.state_row.slot)

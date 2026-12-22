@@ -280,6 +280,7 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 	var spent := 0
 	var lean := 0
 	var cooled := 0
+	var quiet := 0
 	var out := _settled_pass._out
 	var anchored := not _protect_anchor.is_empty()
 	var motor_rows: PackedInt32Array = _ctl_batch.rows
@@ -288,11 +289,17 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 		var word := words[k]
 		var id: int = _pc_ids[i]
 		var player: FcPlayer = _players[id]
-		if word < 0:
+		var fire: GSWeaponCommand = _batch_pairs[i][1]
+		# The script's own marks may have refused a quiet turn gs-sim took: [method _span_quiet] asks them.
+		if word < 0 or ((word & FcPlayer.LEFT_QUIET) != 0 and ((word & FcPlayer.LEFT_FRESH) != 0 or player._quiet_tick != _tick)):
 			spent += _span_quiet(i, motor_rows[i], id, player)
 			continue
 		spent += player.ctl_usec
-		var fire: GSWeaponCommand = _batch_pairs[i][1]
+		if (word & FcPlayer.LEFT_QUIET) != 0:
+			player.settled_again(_tick, _pc_delta, fire, out[player._settled_at + 1], word)
+			_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, motor_rows[i])
+			quiet += 1
+			continue
 		if (word & FcPlayer.LEFT_FRESH) != 0:
 			_settled_pass.leave(player, _tick, _pc_delta, fire, _spread_pass, true)
 			_post_unprotected(id, player)
@@ -307,10 +314,13 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 		lean += 1
 		cooled += int((word & FcPlayer.LEFT_COOL) != 0)
 	FcWalkRows.left_lean += lean
+	FcWalkRows.quiet_lean += quiet
+	FcWalkSpans.quiet_taken += quiet
+	FcSettledPass.quiets += quiet
 	FcSettledPass.turns += lean
-	FcPlayer.head_fast += lean
+	FcPlayer.head_fast += lean + quiet
 	if map.mechanics != null:
-		FcPlayer.mechanics_skips += lean
+		FcPlayer.mechanics_skips += lean + quiet
 	FcSpreadPass.cool_ticks += cooled
 	FcPlayerRow.clock_skips += cooled
 	post_outcome_fast_count += lean
@@ -322,6 +332,7 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 func _span_quiet(i: int, row: int, id: int, player: FcPlayer) -> int:
 	if not _settled_pass.quiet(player, _tick, _pc_delta, _batch_pairs[i][1]) or not (player._idle_now or player._cool_now):
 		# Not reached while the run's asks hold: the ordinary turn, whose head asks everything again.
+		_walk_rows.unleft(player)
 		_finish_batched_player(i, row, id, player, _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 				_pc_post_from, true, true)
 		return 0
