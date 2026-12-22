@@ -17,6 +17,8 @@ const CARRY_STYLES_LEVEL := 68
 ## gs_player_char level that draws the figure at a girth.
 const GIRTH_LEVEL := 92
 ## Client-only gs-player-char scripts, named by path so a server does not compile their closure. OWN_VIEW_* are GSHumanoidOwnView's.
+const FIGURE_ARMS_SCRIPT := "res://game/fc_figure_arms.gd"
+const BODY_FINGERS_SCRIPT := "res://game/fc_body_fingers.gd"
 const FIGURE_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_figure.gd"
 const BODY_BREAK_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_body_break.gd"
 const FIRST_PERSON_SCRIPT := "res://addons/gs_player_char/nodes/gs_player_first_person_body.gd"
@@ -504,6 +506,7 @@ func rebuild_body() -> void:
 func _wear(avatar: GSAvatar) -> bool:
 	figure = load(FIGURE_SCRIPT).new()
 	figure.name = "Person"
+	figure.arms = load(FIGURE_ARMS_SCRIPT).new()
 	# A new figure has no carry class yet: forget the one the old figure was given.
 	_figure_hold_kind = -1
 	body_mesh.add_child(figure)
@@ -512,7 +515,9 @@ func _wear(avatar: GSAvatar) -> bool:
 	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
 	if GSAddonApi.build_level("gs_player_char") >= GIRTH_LEVEL:
 		figure.set(&"girth", FcPlayerTunables.avatar_girth)  # perf-lint: allow dynamic_call once per body built
-	figure.build(FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id), height)
+	var look := FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id)
+	load(BODY_FINGERS_SCRIPT).mend(look.body)
+	figure.build(look, height)
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:
 		figure.carry.set(&"class_styles", _carry_styles())  # perf-lint: allow dynamic_call once per body built

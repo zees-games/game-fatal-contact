@@ -514,6 +514,7 @@ func _grenade_thrown(target: FcPlayer) -> void:
 	target.mirror_weapon = GRENADES[0]
 	target._animate_figure(target.controller.state, 1.0 / 60.0)
 	suite._check(fig.hold == FcPlayer.HOLD_MELEE, "a held grenade closes the hand round it", str(fig.hold))
+	_free_hand_curled(target)
 	var idle: bool = fig.arms.release_at >= 1.0
 	target.mirror_fire_seq += 1
 	target._animate_figure(target.controller.state, 1.0 / 60.0)
@@ -522,6 +523,33 @@ func _grenade_thrown(target: FcPlayer) -> void:
 	target.mirror_weapon = was[1]
 	target.mirror_fire_seq = was[2]
 	target._animate_figure(target.controller.state, 1.0 / 60.0)
+
+
+## The hand beside the grenade hangs curled, not flat with its fingers spread.
+func _free_hand_curled(target: FcPlayer) -> void:
+	var arms: RefCounted = target.figure.arms
+	var share: float = arms.free_hand
+	var left: Array[float] = []
+	for closed: float in [0.0, share]:
+		arms.free_hand = closed
+		for i in 20:
+			target._animate_figure(target.controller.state, 1.0 / 60.0)
+		left.append(_open_angle(target.figure))
+	arms.free_hand = share
+	suite._check(left[0] > 5.0 and left[1] <= left[0] * 0.6, "the hand beside a grenade hangs curled", "%.0f degrees from closed, %.0f without the curl" % [left[1], left[0]])
+
+
+## The left fingers' mean angle from the closed hand's.
+static func _open_angle(fig: Node3D) -> float:
+	var sk: Skeleton3D = fig.skeleton()
+	var bones: PackedInt32Array = fig.arms._fist_bones
+	var sum := 0.0
+	var count := 0
+	for i in bones.size():
+		if sk.get_bone_name(bones[i]).ends_with(".L"):
+			sum += rad_to_deg(sk.get_bone_pose_rotation(bones[i]).angle_to(fig.arms._fist_pose[i]))
+			count += 1
+	return sum / maxi(count, 1)
 
 
 ## The way the firing palm faces: square to the wrist-to-knuckle line, on the side the fingers curl to.

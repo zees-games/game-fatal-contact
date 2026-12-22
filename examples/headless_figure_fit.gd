@@ -16,6 +16,7 @@ const FigurePalm := preload("headless_figure_palm.gd")
 const FigureBreakTint := preload("headless_figure_break_tint.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 const FigureStride := preload("headless_figure_stride.gd")
+const FigureFingers := preload("headless_figure_fingers.gd")
 const FigureSupportSeat := preload("headless_figure_support_seat.gd")
 
 const RANGE_M := 65.0
@@ -125,6 +126,7 @@ func _run() -> void:
 		await FigureForeEnd.new(self).run(target)
 		await FigureStride.new(self).run(target)
 		await FigureSupportSeat.new(self).run(target)
+	FigureFingers.new(self).run()
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
 	_check(FcPlayer._carry_class(&"minigun") == &"heavy", "minigun is drawn in the heavy carry by others, not as a rifle (got %s)" % FcPlayer._carry_class(&"minigun"))
