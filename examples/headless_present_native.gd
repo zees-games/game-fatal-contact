@@ -151,6 +151,7 @@ func _run() -> void:
 	for p: FcPlayer in pair:
 		p.free()
 	_follow_parity()
+	await _occlusion_parity()
 	FcPlayer.release_crowd()
 	_report()
 
@@ -204,3 +205,52 @@ func _follow_parity() -> void:
 	FcPlayer.follow_native = was
 	for p: FcPlayer in a + b:
 		p.free()
+
+
+## Bodies behind and beside walls, judged by gs-sim's rays (`GSSimPresentLod.hidden_behind`) and by each body's own
+## [method FcPlayer._behind_world]: the same ones hidden, some hidden and some not, the answer kept for the recheck time.
+func _occlusion_parity() -> void:
+	const MASK := 1 << 19
+	var root := Node3D.new()
+	add_child(root)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for i in 24:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = MASK
+		var shape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(6.0, rng.randf_range(1.0, 5.0), 6.0)
+		shape.shape = box
+		wall.add_child(shape)
+		root.add_child(wall)
+		var a := TAU * i / 24.0
+		wall.global_position = Vector3(cos(a) * 25.0, box.size.y * 0.5, sin(a) * 25.0)
+	var spots: Array = []
+	for i in BODIES:
+		var a := rng.randf() * TAU
+		spots.append(Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(12.0, 60.0))
+	var bodies := _crowd(root, spots)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var was_mask: int = FcPlayer.TagRules.occluder_mask
+	FcPlayer.TagRules.occluder_mask = MASK
+	var eye := Vector3(0.0, 1.7, 0.0)
+	FcPlayer.classify_crowd(bodies, eye, Vector3.FORWARD, [])
+	var have: bool = FcPlayer._crowd_occludes
+	_check(have, "the loaded gs-sim library has GSSimPresentLod.hidden_behind")
+	if have:
+		var candidates: PackedInt32Array = FcPlayer._crowd_lod.occlusion_candidates()
+		var want := PackedInt32Array()
+		for i in candidates:
+			if bodies[i]._behind_world(eye):
+				want.append(i)
+		var space: PhysicsDirectSpaceState3D = root.get_world_3d().direct_space_state
+		var got: PackedInt32Array = FcPlayer._crowd_lod.hidden_behind(space, eye, MASK, 1000, 100)
+		_check(got == want, "gs-sim hides the bodies the script hides (%d of %d)" % [want.size(), candidates.size()], "script %s native %s" % [want, got])
+		_check(want.size() > 0 and want.size() < candidates.size(), "the walls hide some of them and not others")
+		_check(FcPlayer._crowd_lod.hidden_behind(space, eye, 0, 1099, 100) == want, "an answer is kept until the recheck")
+		_check(FcPlayer._crowd_lod.hidden_behind(space, eye, 0, 1100, 100).is_empty(), "without a world mask nothing is hidden")
+	FcPlayer.TagRules.occluder_mask = was_mask
+	FcPlayer.forget_crowd()
+	root.free()

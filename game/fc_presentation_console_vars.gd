@@ -358,6 +358,12 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.feet_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.feet_native else 0)
 	)
+	local.add_var(&"cl_remote_occlusion_native", "1 casts the rays of cl_remote_occlusion in gs-sim (with cl_remote_gather_native and a gs-sim library that has hidden_behind); 0 casts them in script. Same answers either way.",
+		func() -> Variant: return 1 if FcPlayer.occlusion_native else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.occlusion_native = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.occlusion_native else 0)
+	)
 	local.add_var(&"cl_remote_gather_native", "1 reads every remote player's position for the crowd judgement in gs-sim (with cl_remote_lod_native and a gs-sim library that has classify_nodes); 0 gathers in script. Same judgement either way.",
 		func() -> Variant: return 1 if FcPlayer.gather_native else 0,
 		func(v: Variant) -> Variant:

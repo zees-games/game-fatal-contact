@@ -604,6 +604,7 @@ static var present_native: bool = true
 static var _crowd_lod: RefCounted = null
 ## Whether [member _crowd_lod] has classify_nodes (asked once when it is made, never per frame).
 static var _crowd_gathers := false
+static var _crowd_occludes := false
 static var _crowd_positions := PackedVector3Array()
 static var _crowd_planes: Array[Plane] = []
 ## `cl_remote_present_native`: with [member present_native], thin the whole crowd in the same gs-sim object
@@ -614,6 +615,9 @@ static var present_schedule_native: bool = true
 ## (`GSSimPresentLod.classify_nodes`) instead of a script loop over the crowd. Same codes and ids; off, or with a library
 ## that lacks it, the script gathers.
 static var gather_native: bool = true
+## `cl_remote_occlusion_native`: with [member gather_native], gs-sim casts the crowd's occluder rays and keeps each body's answer
+## (`GSSimPresentLod.hidden_behind`); off, or with a library that lacks it, each body asks for itself ([method FcPlayer._behind_world]).
+static var occlusion_native: bool = true
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
 static var _crowd_hidden := PackedInt32Array()
@@ -632,6 +636,7 @@ static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustu
 			return PackedInt32Array()
 		_crowd_lod = ClassDB.instantiate(&"GSSimPresentLod")
 		_crowd_gathers = _crowd_lod.has_method(&"classify_nodes")  # perf-lint: allow dynamic_call once per judge
+		_crowd_occludes = _crowd_lod.has_method(&"hidden_behind")  # perf-lint: allow dynamic_call once per judge
 	_crowd_planes.assign(frustum)
 	var range2 := figure_draw_range * figure_draw_range if figure_draw_range > 0.0 else 0.0
 	var settings := PackedFloat64Array([
@@ -662,10 +667,14 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		_crowd_lod.reset()
 		_crowd_scheduled = true
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_crowd_hidden.clear()
-	for i: int in _crowd_lod.occlusion_candidates():
-		if _crowd_ids[i] != 0 and bodies[i]._behind_world(eye):
-			_crowd_hidden.append(i)
+	if occlusion_native and gather_native and _crowd_occludes and not bodies.is_empty() and bodies[0].is_inside_tree():
+		_crowd_hidden = _crowd_lod.hidden_behind(bodies[0].get_world_3d().direct_space_state, eye, TagRules.occluder_mask,
+				Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC)
+	else:
+		_crowd_hidden.clear()
+		for i: int in _crowd_lod.occlusion_candidates():
+			if _crowd_ids[i] != 0 and bodies[i]._behind_world(eye):
+				_crowd_hidden.append(i)
 	var rows: PackedFloat64Array = _crowd_lod.schedule(_crowd_ids, _crowd_hidden, delta, PackedFloat64Array([
 		lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
 		1.0 if anim_gate_enabled else 0.0]))
@@ -715,6 +724,7 @@ static func forget_crowd() -> void:
 static func release_crowd() -> void:
 	_crowd_lod = null
 	_crowd_gathers = false
+	_crowd_occludes = false
 	_crowd_scheduled = false
 	_crowd_positions = PackedVector3Array()
 	_crowd_planes = []
