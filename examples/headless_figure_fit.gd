@@ -103,6 +103,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rifle_up(target)
 		await FigureCarry.new(self).run_launcher(target)
 		await FigureCarry.new(self).run_heavy_grips(target)
+		await FigureCarry.new(self).run_grenades(target)
 	elif target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
 		await FigureCarry.new(self).run_rail(target)
@@ -113,6 +114,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rifle_wide(target)
 		await FigureCarry.new(self).run_launcher(target)
 		await FigureCarry.new(self).run_heavy_grips(target)
+		await FigureCarry.new(self).run_grenades(target)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)

@@ -52,6 +52,11 @@ const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.01, 0.005), &"quad_launcher":
 const MAX_GRIP_GAP_M := 0.05
 ## How far ahead of the spine the minigun's firing hand is held (metres, at least): the hip carry held it behind the back.
 const MIN_MINIGUN_AHEAD_M := 0.05
+## Where a held grenade's middle may sit off the hand's bones (metres): on the palm's side of them, no further out than a closed
+## hand holds, and near the palm's middle. On the other side it rode on the back of the hand.
+const GRENADES: Array[StringName] = [&"frag", &"sticky", &"flash", &"smoke", &"incendiary"]
+const GRENADE_OUT_M := Vector2(0.02, 0.065)
+const MAX_GRENADE_SIDE_M := 0.03
 
 var suite: GSGameCheckSuite
 
@@ -417,6 +422,43 @@ func run_heavy_grips(target: FcPlayer) -> void:
 				var spine := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Abdomen")).origin
 				var ahead := (palm - spine).dot(-fig.global_basis.z.normalized())
 				suite._check(ahead > MIN_MINIGUN_AHEAD_M, "%s: the firing hand is %.2f m ahead of the spine (over %.2f)" % [how, ahead, MIN_MINIGUN_AHEAD_M])
+
+
+## Every grenade carried by others lies in the firing palm; a failure prints how far to move the row's `world_offset`.
+func run_grenades(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	for id in GRENADES:
+		var art := AwWeaponArtTable.get_art(id)
+		var _e := held.equip(art)
+		held.visible = true
+		fig.set_hold(FcPlayer.HOLD_NONE)
+		for i in SETTLE:
+			fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+			fig.animate(0.0, 1.0 / 60.0)
+			await suite.get_tree().process_frame
+		var model := held.get(&"_weapon") as Node3D
+		var off := model.global_transform * AwModelCache.bounds(art.model_path).get_center() - _firing_palm(sk)
+		var out := _palm_out(sk)
+		var side := (off - out * off.dot(out)).length()
+		var need := (model.get_parent().get_parent() as Node3D).global_basis.inverse() * (out * 0.042 - off)
+		suite._check(off.dot(out) >= GRENADE_OUT_M.x and off.dot(out) <= GRENADE_OUT_M.y,
+				"%s by others: its middle is %.3f m out of the palm (%.2f to %.3f)" % [id, off.dot(out), GRENADE_OUT_M.x, GRENADE_OUT_M.y], str(need))
+		suite._check(side < MAX_GRENADE_SIDE_M, "%s by others: %.3f m off the palm's middle (under %.2f)" % [id, side, MAX_GRENADE_SIDE_M], str(need))
+
+
+## The way the firing palm faces: square to the wrist-to-knuckle line, on the side the fingers curl to.
+static func _palm_out(sk: Skeleton3D) -> Vector3:
+	var wrist := sk.find_bone("Middle1.R")
+	var knuckle := sk.get_bone_children(wrist)[0]
+	var tip := knuckle
+	while not sk.get_bone_children(tip).is_empty():
+		tip = sk.get_bone_children(tip)[0]
+	var at := sk.get_bone_global_pose(knuckle).origin
+	var along := (at - sk.get_bone_global_pose(wrist).origin).normalized()
+	var curl := sk.get_bone_global_pose(tip).origin - at
+	return (sk.global_basis * (curl - along * curl.dot(along))).normalized()
 
 
 static func _firing_palm(sk: Skeleton3D) -> Vector3:
