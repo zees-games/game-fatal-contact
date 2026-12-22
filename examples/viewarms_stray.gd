@@ -43,16 +43,25 @@ static func check(suite: Node, id: StringName) -> void:
 	suite._check(apart.is_empty(), "%s hip: every drawn part of the held gun touches the rest of it on the screen (%d parts, %d apart)" % [id, parts.size(), apart.size()], "; ".join(apart))
 
 
-## [param g]'s box as drawn, in shares of the screen; a negative height when any corner is behind the eye.
+## [param g]'s box as drawn, in shares of the screen; a negative height when all of it is behind the eye. A box that runs past the eye (a
+## launcher's tube on the shoulder) is cut at the near plane: left out, the gun has no body and its sight reads as a stray part.
 static func _drawn(camera: Camera3D, g: GeometryInstance3D, size: Vector2) -> Rect2:
 	var box := g.get_aabb()
-	var out := Rect2()
+	var eye := camera.global_transform.affine_inverse() * g.global_transform
+	var near := -camera.near - 0.001
+	var seen: Array[Vector3] = []
 	for i in 8:
-		var p := g.global_transform * box.get_endpoint(i)
-		if camera.is_position_behind(p):
-			return Rect2(0, 0, 0, -1)
-		var s := camera.unproject_position(p) / size
+		var a := eye * box.get_endpoint(i)
+		if a.z <= near:
+			seen.append(a)
+		for bit: int in [1, 2, 4]:
+			var b := eye * box.get_endpoint(i ^ bit)
+			if a.z <= near and b.z > near:
+				seen.append(a.lerp(b, (near - a.z) / (b.z - a.z)))
+	if seen.is_empty():
+		return Rect2(0, 0, 0, -1)
+	var out := Rect2()
+	for i in seen.size():
+		var s := camera.unproject_position(camera.global_transform * seen[i]) / size
 		out = Rect2(s, Vector2.ZERO) if i == 0 else out.expand(s)
 	return out
-
-
