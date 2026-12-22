@@ -12,7 +12,7 @@ const Churn := preload("killcam_churn.gd")
 const HitchCvars := preload("../game/fc_hitch_cvars.gd")
 const ViewCvars := preload("../game/fc_view_cvars.gd")
 
-const EXPECTED_CHECKS := 101
+const EXPECTED_CHECKS := 102
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
