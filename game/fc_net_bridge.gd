@@ -1,6 +1,7 @@
 extends "fc_net_bridge_late.gd"
 
 const FcHullNear := preload("fc_hull_near.gd")
+const FcShotTargets := preload("fc_shot_targets.gd")
 
 ## Bytes [method GSNetManager.encode_ack] produces, and the prefix of every input
 ## packet. Fixed width, so the command that follows starts at a known offset.
@@ -355,6 +356,11 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var since := net.clock.received_tick() - _drawn_received
 	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
 	var newest := _drawn_newest if fresh else 1 << 62
+	if _library_feet:
+		var named: Variant = FcShotTargets.ask(net.interpolator, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
+				SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
+		if named is Array:
+			return named
 	for id: int in _behaviours:
 		var other: FcPlayerNet = _behaviours[id]
 		if other.identity == null or other.identity.predicted or other.player == null or not other.player.is_alive():
