@@ -1,7 +1,7 @@
 @tool
 ## The remote bodies' turns batched into one gs-sim call per frame (cl_native_r_pose): the queue that
 ## [method _pose_body] fills and the apply the render batch runs before guns and tags.
-extends "fc_nameplate_view.gd"
+extends "fc_player_crowd.gd"
 
 ## The body turns queued for this frame's one pose call ([method _apply_queued_poses]): the mesh, two angles each
 ## (the summed yaw and the roll, degrees), and with parity on the script's code and basis.
