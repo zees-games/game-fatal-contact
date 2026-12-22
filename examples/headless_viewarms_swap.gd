@@ -54,6 +54,23 @@ var _big_at := ""
 ## Over the swap so far, every drawn mesh of the arms and the view model nearer the eye than MESH_NEAR_M: path -> nearest (m).
 var _close := {}
 const MESH_NEAR_M := 0.08
+## Runs [method _sample_drawn] after every other node's _process: at process_frame the physics step has already moved the
+## camera under the gun, while the arms only follow it in their own _process, so a hand read there is not where it is drawn.
+var _tail := FrameTail.new()
+
+
+## Calls [member read] at the end of a frame it was asked for.
+class FrameTail extends Node:
+	var read := Callable()
+	var wanted := false
+
+	func _init() -> void:
+		process_priority = 1 << 30
+
+	func _process(_delta: float) -> void:
+		if wanted:
+			wanted = false
+			read.call()
 
 
 func _ready() -> void:
@@ -63,6 +80,8 @@ func _ready() -> void:
 	_client.set("force_offline", true)
 	_client.set("mouse_capture_override", true)
 	add_child(_client)
+	_tail.read = _sample_drawn
+	add_child(_tail)
 	_run.call_deferred()
 
 
@@ -370,8 +389,13 @@ func _arm_bones(sk: Skeleton3D, camera: Camera3D) -> Dictionary:
 	return {"upper_len": upper.distance_to(lower), "fore_len": lower.distance_to(wrist), "wrist_eye": wrist.distance_to(camera.global_position)}
 
 
-## Every frame of a swap: the drawn hands' and forearm joints' nearest distance to the eye, the biggest share of the view a hand spans.
+## Asks for this frame's drawn hands to be read once every node has posed.
 func _sample() -> void:
+	_tail.wanted = true
+
+
+## Every frame of a swap: the drawn hands' and forearm joints' nearest distance to the eye, the biggest share of the view a hand spans.
+func _sample_drawn() -> void:
 	var va: Node = _client.get("view_arms")
 	var arms: GSPlayerViewArms = va.get("arms") if va != null else null
 	var camera: Camera3D = _client.get("player").camera
