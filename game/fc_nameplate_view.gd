@@ -60,6 +60,15 @@ static var _q_tag_n := 0
 ## placement takes it over with the script's record ([member _tag_xf], [member _tag_eye], [member _tag_placed]).
 var _tag_by_script: bool = false
 
+## `cl_remote_tag_quiet_native`: an enemy's tag that shows nothing and is drawn on hover only is left alone until gs-sim says the look line comes
+## near the body (`GSSimPresentLod.wake_tags`); off, or with a library that lacks it, every presented body works its tag out. Same tags either way.
+static var native_tag_quiet: bool = true
+## The rules the quiet tags were judged by: a change of them starts a new epoch, in which no tag is quiet yet. Never below 1.
+static var _tag_epoch: int = 1
+## The epoch this body's tag went quiet in: 0 woken, -1 not quiet. And the side the body had then.
+var _tag_quiet: int = -1
+var _tag_quiet_team: int = -1
+
 ## What [method _tag_shown] decided, written in place of a fresh array per body per frame.
 var _shown_bar: bool = false
 var _shown_named: bool = false
@@ -169,6 +178,11 @@ func _present_health_tag(delta: float) -> void:
 		return
 
 	var now := health.health
+	if _tag_quiet >= 0:
+		# Back from being quiet: the health lost meanwhile is not a hit to show now.
+		_tag_quiet = -1
+		_last_health = now
+		_hurt_age = HEALTH_TAG_SEC
 	if _last_health >= 0.0 and now < _last_health - 0.01:
 		_hurt_age = 0.0
 	_last_health = now
@@ -193,6 +207,12 @@ func _present_health_tag(delta: float) -> void:
 		# long came back with no record there and was written where the script's record left it in place: on showing
 		# again it starts from the script's record, as a tag the script placed does.
 		_tag_by_script = true
+		if _tags_watched and not friend and TagRules.enemy_bar_mode < 2 and TagRules.enemy_name_mode < 2 \
+				and TagRules.hover_opacity(_hover_age) <= 0.0:
+			_hover_age = 999.0
+			_tag_quiet = _tag_epoch
+			_tag_quiet_team = team
+			_crowd_lod.watch_tag(get_instance_id())
 		return
 
 	if _health_tag == null:

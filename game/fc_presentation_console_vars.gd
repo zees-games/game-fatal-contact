@@ -364,6 +364,12 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.occlusion_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.occlusion_native else 0)
 	)
+	local.add_var(&"cl_remote_tag_quiet_native", "1 leaves an enemy's hidden name tag alone until the crosshair nears the body, watched in gs-sim (with cl_remote_gather_native and a gs-sim library that has wake_tags); 0 works out every tag. Same tags either way.",
+		func() -> Variant: return 1 if FcPlayer.native_tag_quiet else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_tag_quiet = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_tag_quiet else 0)
+	)
 	local.add_var(&"cl_remote_gather_native", "1 reads every remote player's position for the crowd judgement in gs-sim (with cl_remote_lod_native and a gs-sim library that has classify_nodes); 0 gathers in script. Same judgement either way.",
 		func() -> Variant: return 1 if FcPlayer.gather_native else 0,
 		func(v: Variant) -> Variant:

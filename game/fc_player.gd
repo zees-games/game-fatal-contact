@@ -284,7 +284,8 @@ func present(delta: float) -> void:
 		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
 		if t != 0: t = FcFrameProbe.lap(&"r_held", t)
-		_present_health_tag(delta)
+		if not _tags_watched or _tag_quiet != _tag_epoch or team != _tag_quiet_team:
+			_present_health_tag(delta)
 		if t != 0: FcFrameProbe.lap(&"r_tag", t)
 		if _render_open:
 			_defer_rest(delta, drawn)

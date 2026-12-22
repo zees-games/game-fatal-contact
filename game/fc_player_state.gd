@@ -624,6 +624,8 @@ static var _crowd_hidden := PackedInt32Array()
 ## Whether the native object holds this crowd's thinning: false after a frame thinned in script, so the next native frame
 ## starts every body afresh rather than from counts and bits the script has since moved on from.
 static var _crowd_scheduled := false
+## True inside [method present_crowd] while gs-sim watches the quiet name tags (fc_player_crowd.gd's [method _wake_tags]).
+static var _tags_watched := false
 
 ## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, [constant CODE_BEYOND_FIGURE],
 ## [constant CODE_OCCLUSION]) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
@@ -685,6 +687,7 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 	for bit: int in _crowd_lod.held_changes():
 		bodies[bit >> 1]._set_held_lod((bit & 1) != 0)
 	if lap != 0: FcFrameProbe.lap(&"b_changes", lap)
+	_tags_watched = not bodies.is_empty() and bodies[0]._wake_tags(bodies)
 	var r := 0
 	while r < rows.size():
 		var b = bodies[int(rows[r])]
@@ -692,7 +695,10 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		if not is_nan(anim):
 			b._anim_min_dt = anim
 		b.present(rows[r + 1])
+		if _tags_watched and _crowd_ids[int(rows[r])] == 0:
+			b._wake_tags(bodies)  # the viewer's own body just moved the camera
 		r += 3
+	_tags_watched = false
 	return true
 
 ## Marks the native thinning stale: the next [method present_crowd] starts every body afresh.
