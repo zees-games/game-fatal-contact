@@ -61,7 +61,7 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOut
 ## FcPlayer.post_outcome_fast] an empty outcome of an unprotected player does only what the full path would: its protection record cleared ([method
 ## _note_protected_action]'s first branch); no shots to add, no fire for the horde, nothing for the rockets.
 func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWeaponOutcome, shots: Array[GSShot]) -> void:
-	if FcPlayer.post_outcome_fast and outcome.shots.is_empty() and outcome.spawns.is_empty() \
+	if FcPlayer.post_outcome_fast and not shot_debug and outcome.shots.is_empty() and outcome.spawns.is_empty() \
 			and not player.health.is_protected(_tick):
 		if not _protect_anchor.is_empty():
 			_protect_anchor.erase(id)
@@ -115,7 +115,7 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 func _flush_idle_batch(out: PackedFloat64Array, count: int, shots: Array[GSShot]) -> void:
 	var outs := _idle_batch_ticks(out, count)
 	var t_post := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if FcPlayer.post_rows_lean and FcPlayer.post_outcome_fast:
+	if FcPlayer.post_rows_lean and FcPlayer.post_outcome_fast and not shot_debug:
 		_scatter_idle(outs, count, shots)
 	else:
 		for k in range(count):
@@ -160,9 +160,11 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 		return
 	var arsenal := player.arsenal
 	var def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
-	# next_use is gs-weapon 60's; an older link logs -1 rather than failing the line.
-	var next_use: int = arsenal.call(&"next_use_tick") if arsenal != null and arsenal.has_method(&"next_use_tick") else -1
+	var before: Object = player.weapons.get(&"_previous_command") if player.weapons != null else null
 	GSLog.warn(CHANNEL, "shot debug fire refused", {"by": id, "tick": _tick, "why": outcome.refusal,
 		"weapon": def.id if def != null else &"", "ready": arsenal.is_ready() if arsenal != null else false,
-		"next_use": next_use, "lag": float(pair[2])})
+		"next_use": arsenal._next_use_tick if arsenal != null else -1, "buffer_until": arsenal._buffer_until if arsenal != null else -1,
+		"switch_done": arsenal._switch_done_tick if arsenal != null else -1, "reload_done": arsenal._reload_done_tick if arsenal != null else -1,
+		"uses": arsenal._use_index if arsenal != null else -1, "had": before.get(&"buttons") if before != null else -1,
+		"lane": Array(arsenal.lane_row) if arsenal != null else [], "lag": float(pair[2])})
 

@@ -199,7 +199,8 @@ func roster_generation() -> int:
 	_ensure_roster()
 	return _roster_gen
 
-## Rebuilds [member _roster] (the players in join order, and their ids) after a join or a leave.
+## Rebuilds [member _roster] (the players by id, and their ids) after a join or a leave. The order is that of
+## [method player_ids]: gs-sim answers by roster index, and the players' passes read those answers by that one.
 func _ensure_roster() -> void:
 	if not _roster_dirty:
 		return
@@ -207,9 +208,11 @@ func _ensure_roster() -> void:
 	_roster_ids.resize(0)
 	_roster_at.clear()
 	for key: Variant in _players.keys():
-		_roster_at[int(key)] = _roster.size()
-		_roster.append(_players[key])
 		_roster_ids.append(int(key))
+	_roster_ids.sort()
+	for id: int in _roster_ids:
+		_roster_at[id] = _roster.size()
+		_roster.append(_players[id])
 	_roster_dirty = false
 	_roster_gen += 1
 	_pair_memo_tick = -1
