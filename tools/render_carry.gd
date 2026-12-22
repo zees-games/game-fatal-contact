@@ -22,6 +22,8 @@ const CAM_CLEAR := 0.3
 const CAM_MIN := 0.8
 ## The lab's camera distance: far enough for the whole figure, boots to helmet, in the 45 degree frame.
 const LAB_DIST := 3.0
+## `--hand 1`: the lab's cameras look at the firing hand through this field of view (degrees), its fingers a few hundred pixels.
+const HAND_FOV := 8.0
 
 var client: Node = null
 var _bots := 3
@@ -32,6 +34,7 @@ var _crouch := false
 var _dist := CAM_DIST
 var _crest: StringName = &""
 var _lab := false
+var _hand_close := false
 var _dist_set := false
 var _lab_at: Variant = null
 
@@ -54,6 +57,8 @@ func _initialize() -> void:
 				_dist_set = true
 			"--lab":
 				_lab = int(args[i + 1]) != 0
+			"--hand":
+				_hand_close = int(args[i + 1]) != 0
 			"--crouch":
 				_crouch = int(args[i + 1]) != 0
 			"--crest":
@@ -225,6 +230,12 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 		_follow(quarter, at + Vector3.UP * 0.3, at + (facing * 0.82 + right * 0.57) * _dist * 1.15 + Vector3.UP * 0.9, snap)
 		_follow(side, at, at + (right - facing * 0.45).normalized() * _dist + Vector3.UP * 0.2, snap)
 		_follow(front, at, at + facing * _dist + Vector3.UP * 0.6, snap)
+		if _hand_close:
+			var sk_hand := figure.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+			var palm := sk_hand.global_transform * sk_hand.get_bone_global_pose(sk_hand.find_bone("Middle1.R")).origin
+			for cam: Camera3D in [side, front, quarter]:
+				cam.fov = HAND_FOV
+				cam.look_at(palm, Vector3.UP)
 	else:
 		_follow(side, at, at + right * _dist + Vector3.UP * 0.2, snap)
 		_follow(front, at, at + facing * _dist + Vector3.UP * 0.2, snap)
