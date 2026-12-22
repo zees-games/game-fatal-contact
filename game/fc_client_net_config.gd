@@ -37,6 +37,9 @@ static func make(tick_rate: int) -> GSNetConfig:
 	# from the library (FcNetBridge). `cl_interp_lean 0` asks every frame.
 	if &"lean_interp" in config:
 		config.set(&"lean_interp", FcFrameProbe.launch_value("cl_interp_lean") != "0")
+	# And each predicted tick and every reconcile run in gs-sim (gs-net API 38). `cl_native_predict 0` keeps gs-net's script predictor.
+	if &"native_predict" in config:
+		config.set(&"native_predict", FcFrameProbe.launch_value("cl_native_predict") != "0")
 	FcPlayerNet.tune_teleport(config)
 	FcNetStateMirror.adopt(config, FcPlayerNet.native_snapshot)
 	# And each remote player's per-frame copy onto its node done inside gs-sim's one interpolator call
