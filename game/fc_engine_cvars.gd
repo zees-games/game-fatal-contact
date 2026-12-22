@@ -239,6 +239,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcSettledPass.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_turns", "1" if FcSettledPass.turns_enabled else "0",
+		"1: the same gs-sim call finds the players whose body is near nothing while the weapon is busy, and their turns skip the head's and tail's asks (same states to the bit); 0: script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSettledPass.turns_enabled = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_vitals", "1" if FcNativeVitals.enabled else "0",
 		"1: gs-sim owns each player's health regeneration and steps it on the ticks it is due (same health to the bit); 0: GSHealth.tick every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

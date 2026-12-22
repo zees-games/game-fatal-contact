@@ -384,8 +384,9 @@ var _head_row := 0
 var _head_rev := -1
 var _head_reach := false
 var _head_ratio := 1.0
-## The tick [code]FcSettledPass[/code] found this player's turn settled on, and where in its answer.
+## The tick [code]FcSettledPass[/code] found this player's turn settled on, quiet up to its weapon on, and where in its answer.
 var _settled_tick := -1
+var _quiet_tick := -1
 var _settled_at := 0
 ## The answer the row indexes ([code]FcPostHeadPass[/code] hands every row's player the one array).
 var _head_out := PackedFloat64Array()
@@ -488,9 +489,9 @@ func _post_head_fast(tick: int) -> bool:
 	return true
 
 
-## [method tick_post_head] for a turn [code]FcSettledPass[/code] found settled: its writes, in its order, without its asks.
-## [param k]: the hitbox height scale. [param cool]: the weapon cools, else it rests.
-func settled_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: float, cool: bool) -> void:
+## [method tick_post_head] for a turn [code]FcSettledPass[/code] found settled or quiet: its writes, in its order, without
+## its asks; the caller sets the weapon lane. [param k]: the hitbox height scale.
+func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: float) -> void:
 	var state := controller.state
 	_post_moved = false
 	if hitboxes != null:
@@ -512,8 +513,6 @@ func settled_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: f
 	if _combat != null:
 		_combat.set_authoritative_origin(player_id, _muzzle)
 	_posture_tick = tick
-	_idle_now = not cool
-	_cool_now = cool
 
 
 ## Settles the weapon a client's firing command says it fired with ([member fire_weapon]) in hand before the weapon tick judges the shot, when this

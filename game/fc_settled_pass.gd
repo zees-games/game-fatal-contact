@@ -1,7 +1,8 @@
 extends RefCounted
 ## The turns of settled players (cvar sv_native_settled, docs/native-server-tick.md): weapon at rest or cooling with its spread
 ## state lent, no map volume or fall-out near. One [code]GSSimPlayerState.run_settled[/code] call answers head and lane for the
-## roster, and [method take] writes what such a turn leaves behind (bit for bit: headless_settled_parity).
+## roster, and [method take] writes what such a turn leaves behind (bit for bit: headless_settled_parity). With sv_native_turns
+## the same call also answers the players quiet in all but the weapon, whose turn up to its weapon is [method quiet].
 
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -13,6 +14,8 @@ const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 ## `GSSimPlayerState`'s level with `run_settled`.
 const STATE_API := 6
+## The level with `run_turns`.
+const TURNS_API := 7
 ## Floats per row in and out (gs_sim_players::settled IN and OUT).
 const IN := 3
 const OUT := 5
@@ -21,8 +24,13 @@ const FLOOR_MARGIN := 0.01
 
 ## cvar sv_native_settled: 1 takes settled turns from gs-sim's answer, 0 walks every player's whole turn.
 static var enabled := true
+## cvar sv_native_turns: 1 also takes the body's half of a turn from that answer when the weapon is busy, 0 walks it in script.
+static var turns_enabled := true
 static var _checked := false
 static var _ok := false
+static var _turns_ok := false
+## Quiet turns taken, for the parity suite.
+static var quiets: int = 0
 ## Turns taken, for the parity suite.
 static var turns: int = 0
 
@@ -42,18 +50,26 @@ static func available() -> bool:
 		_checked = true
 		var api: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"API") if ClassDB.class_exists(FcPlayerRow.CLASS) else 0
 		_ok = api >= STATE_API
+		_turns_ok = api >= TURNS_API
+		if _ok and not _turns_ok:
+			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_turns needs %s API %d (have %d); turns with a busy weapon are walked in script" % [FcPlayerRow.CLASS, TURNS_API, api])
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_settled needs %s API %d (have %d); every player's turn is walked in script" % [FcPlayerRow.CLASS, STATE_API, api])
 	return _ok
 
 
-## Asks gs-sim about this tick's candidates after the lane pass, and marks the settled ones with the tick.
-func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object) -> void:
+## Asks gs-sim about this tick's candidates after the lane pass, and marks the settled ones with the tick, and with
+## sv_native_turns the quiet ones. [param lending]: the spread pass runs this tick, without which no turn is settled.
+func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object, lending: bool) -> void:
 	clean = true
 	_asked.clear()
 	_map = null
-	if not (enabled and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
+	var settles := enabled and lending
+	if not ((settles or turns_enabled) and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
 			or FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify or FcPlayerBody.lane_verify:
+		return
+	var turns_on := turns_enabled and _turns_ok
+	if not (settles or turns_on):
 		return
 	if _rows.size() != ids.size() * IN:
 		_rows.resize(ids.size() * IN)
@@ -63,8 +79,10 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 			continue
 		var player: FcPlayerBody = players[ids[i]]
 		var fire: GSWeaponCommand = pairs[i][1]
-		if not _may(player, tick, fire) or player.head_gate(tick) != 1.0:
+		var rested := settles and _weapon_may(player, tick)
+		if not (rested or turns_on) or not _body_may(player, fire) or player.head_gate(tick) != 1.0:
 			continue
+		player._settled_tick = tick if rested else -1
 		var b := _asked.size() * IN
 		_rows[b] = player.state_row.slot
 		_rows[b + 1] = player._head_ratio
@@ -72,19 +90,33 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		_asked.append(player)
 	if _asked.is_empty():
 		return
-	_out = state.run_settled(_rows, FcVolumePrefilter.SLACK)
+	_out = state.run_turns(_rows, FcVolumePrefilter.SLACK) if turns_on else state.run_settled(_rows, FcVolumePrefilter.SLACK)
+	var settled := 2.0 if turns_on else 1.0
 	for k in range(_asked.size()):
-		if _out[k * OUT] == 1.0:
-			_asked[k]._settled_tick = tick
-			_asked[k]._settled_at = k * OUT
+		var player := _asked[k]
+		var answer := _out[k * OUT]
+		player._settled_at = k * OUT
+		if answer != settled:
+			player._settled_tick = -1
+		if turns_on and answer != 0.0:
+			player._quiet_tick = tick
 
 
 ## Whether nothing on [param player]'s side needs the whole turn at [param tick] with the command [param fire].
 func _may(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> bool:
+	return _weapon_may(player, tick) and _body_may(player, fire)
+
+
+## [method _may]'s weapon half: it rests or cools by its due ticks, and nobody watches the rig.
+func _weapon_may(player: FcPlayerBody, tick: int) -> bool:
 	var row := player.state_row
-	if not row.rests(tick, player.weapons) and not (FcSpreadPass._cooling and row.cool_counted(tick) and row.cools(tick, player.weapons)):
-		return false
-	if player._rig_viewed or not row.owns_regen or player.flag_one_hand or player.fire_weapon != 0 or player.late_fire_behind != 0 \
+	return not player._rig_viewed and (row.rests(tick, player.weapons) \
+			or (FcSpreadPass._cooling and row.cool_counted(tick) and row.cools(tick, player.weapons)))
+
+
+## [method _may]'s other half, which only this player's own command and turn change within a tick.
+func _body_may(player: FcPlayerBody, fire: GSWeaponCommand) -> bool:
+	if not player.state_row.owns_regen or player.flag_one_hand or player.fire_weapon != 0 or player.late_fire_behind != 0 \
 			or not is_nan(player.late_fire_aim.x):
 		return false
 	# The light switch is as it was, and there is no battery to run down.
@@ -121,10 +153,29 @@ func take(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, 
 	var cool := row.lane == FcPlayerRow.LANE_COOL
 	if cool and state.sprinting and not player.controller.tunables.sprint_can_shoot:
 		return false
-	player.settled_turn(tick, delta, fire, _out[at + 1], cool)
+	player.quiet_turn(tick, delta, fire, _out[at + 1])
+	player._idle_now = not cool
+	player._cool_now = cool
 	if cool:
 		FcSpreadPass.cool_ticks += 1
 		FcPlayerRow.clock_skips += 1
 	spread.put(player, tick)
 	turns += 1
+	return true
+
+
+## Whether [method run] found [param player]'s turn quiet up to its weapon and that still holds: then the writes of
+## [code]tick_post_head[/code] are made and its lane is taken ([member FcPlayerBody._idle_now], [member FcPlayerBody._cool_now]).
+## Another player's turn cannot undo [method _body_may], so it is not asked again; false changed nothing.
+func quiet(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand) -> bool:
+	player._quiet_tick = -1
+	var at := player._settled_at
+	var feet := player.controller.state.position
+	if Vector3(_out[at + 2], _out[at + 3], _out[at + 4]) != feet or player._volumes_clear_tick != tick or not player.state_row.owns_regen \
+			or player._tick_start.distance_squared_to(feet) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
+		return false
+	player.quiet_turn(tick, delta, fire, _out[at + 1])
+	player._note_switch(tick)
+	player._take_lane(tick)
+	quiets += 1
 	return true

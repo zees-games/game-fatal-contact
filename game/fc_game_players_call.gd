@@ -250,7 +250,10 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	# The laps here are skipped outside a recording ([param fine] is FcFrameProbe.fine), not called to return 0.
 	var t_h := Time.get_ticks_usec() if fine else 0
 	var settled := post_lane and row >= 0 and player._settled_tick == _tick and _settled_pass.take(player, _tick, delta, fire, _spread_pass)
-	var head := settled or player.tick_post_head(_tick, delta, fire)
+	var head := settled
+	if not settled:
+		var quiet := player._quiet_tick == _tick and _settled_pass.quiet(player, _tick, delta, fire)
+		head = (player._idle_now or player._cool_now) if quiet else player.tick_post_head(_tick, delta, fire)
 	if fine:
 		t_h = FcFrameProbe.lap(&"pb_head", t_h)
 	if settled:
@@ -317,8 +320,8 @@ func _run_roster_passes(fine: bool) -> void:
 		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
 		_spread_pass.begin(_native_tick.state)
 		# Before the head pass, which leaves the settled players out.
-		if _head_due and _spread_pass.on:
-			_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
+		if _head_due:
+			_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state, _spread_pass.on)
 		_lanes_due = false
 		if fine:
 			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
