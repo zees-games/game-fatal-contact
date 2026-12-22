@@ -1,5 +1,7 @@
 extends "fc_net_bridge_late.gd"
 
+const FcHullNear := preload("fc_hull_near.gd")
+
 ## Bytes [method GSNetManager.encode_ack] produces, and the prefix of every input
 ## packet. Fixed width, so the command that follows starts at a known offset.
 const ACK_BYTES := 4
@@ -464,6 +466,10 @@ func draw_frame(alpha: float = -1.0) -> void:
 		if _feet_asked != net.interpolator:
 			_feet_asked = net.interpolator
 			_library_feet = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
+			if not net.is_server and game != null:
+				if game.hull_near == null:
+					game.hull_near = FcHullNear.new()
+				game.hull_near.bind(_feet_asked if _library_feet else null, _behaviours)
 		if not _library_feet and not (FcPlayer.feet_native and _write_feet_native()):
 			for id: int in _behaviours:
 				var other: FcPlayerNet = _behaviours[id]

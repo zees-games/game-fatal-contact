@@ -7,6 +7,7 @@ const FcBotBrain := preload("fc_bot_brain.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
+const FcHullNear := preload("fc_hull_near.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
@@ -400,3 +401,11 @@ func _add_shot_rewind_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			game.shot_view_cone_deg = new_value.to_float()
 			log_info("shot view cone changed", {"deg": game.shot_view_cone_deg}))
+
+
+func _add_hull_near_cvar() -> void:
+	add_cvar("cl_hull_near", "1" if FcHullNear.enabled else "0",
+		"1: a client's hull gather asks gs-net's interpolator (gs-sim) which players can be near and tests only those (same hulls); 0, or an older library: the whole roster in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcHullNear.enabled = new_value.to_float() >= 0.5)

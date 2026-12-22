@@ -34,17 +34,21 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 			for i: int in cand:
 				_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 		if FcHullGrid.verify:
-			var full: Array = []
-			for i in range(_roster.size()):
-				_add_hull(full, i, id, me_at, near, coarse, remote, tick)
-			FcHullGrid.verified += 1
-			if str(full) != str(out):
-				FcHullGrid.mismatches += 1
+			_verify_hulls(out, id, me_at, coarse, remote, tick)
 			if not remote and _hull_world != null and _hull_world.is_live():
 				FcHullGrid.native_verified += 1
 				if _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z) != out:
 					FcHullGrid.native_mismatches += 1
 		return out
+	if near and hull_near != null and FcHullNear.enabled:
+		var named: Variant = hull_near.near(_roster_ids, _roster_gen, me_at, coarse)
+		if named is PackedInt32Array:
+			var few: PackedInt32Array = named
+			for i in few:
+				_add_hull(out, i, id, me_at, true, coarse, remote, tick)
+			if FcHullGrid.verify:
+				_verify_hulls(out, id, me_at, coarse, remote, tick)
+			return out
 	if near and FcHullGrid.scan_inline:
 		# The whole-roster gather outside the players' loop (the client's prediction and every replay of it, where no
 		# grid is filed), with the distance test inlined (cvar `fc_hull_scan`): the per-player call into _add_hull and
@@ -70,6 +74,16 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 	for i in range(_roster.size()):
 		_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 	return out
+
+
+## Counts [param out] against the whole-roster scan's hulls ([member FcHullGrid.verify]).
+func _verify_hulls(out: Array, id: int, me_at: Vector3, coarse: float, remote: bool, tick: int) -> void:  # perf-lint: allow untyped_array test hook, off in a match
+	var full: Array[AABB] = []  # perf-lint: allow alloc test hook, off in a match
+	for i in range(_roster.size()):
+		_add_hull(full, i, id, me_at, true, coarse, remote, tick)
+	FcHullGrid.verified += 1
+	if str(full) != str(out):  # perf-lint: allow string_build test hook, off in a match
+		FcHullGrid.mismatches += 1
 
 
 ## [method _add_hull] over [param cand] for a mover whose neighbours are where they stand now (no lag compensation): the same tests, with the loop invariants (ids, roster, the pair callable) hoisted out of the per-candidate call. Cvar `fc_hull_fast`.

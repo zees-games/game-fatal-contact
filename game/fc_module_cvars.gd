@@ -319,6 +319,7 @@ func _add_bot_think_cvars() -> void:
 	_add_bot_tiers_and_aim_cvars()
 	_add_bot_engine_cvars()
 	_add_hull_and_pvs_cvars()
+	_add_hull_near_cvar()
 	_add_tick_budget_cvars()
 
 

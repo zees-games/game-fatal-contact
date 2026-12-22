@@ -1,9 +1,7 @@
 extends RefCounted
 
-## A remote player's movement-only snapshot hook done inside gs-sim's snapshot batch (cvar [code]cl_native_state_mirror[/code]):
-## [method FcPlayerNet._net_state_applied] asks for it after a snapshot that changed nothing but the view and the movement,
-## and the library then writes the packed state, the pitch, the tick and the body's position itself. The hook still runs when
-## anything else changed or a guard below fails. Without the library's binding, on the web or with the cvar off it always runs.
+## A remote player's movement-only snapshot hook done inside gs-sim's snapshot batch (cvar [code]cl_native_state_mirror[/code]): the library writes the packed state, pitch, tick and body position itself.
+## [method FcPlayerNet._net_state_applied] still runs when anything else changed or a guard below fails, and always without the library's binding, on the web or with the cvar off.
 
 static var enabled := true
 
