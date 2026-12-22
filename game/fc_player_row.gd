@@ -5,6 +5,7 @@ extends RefCounted
 ## The motor's row joins by [member GSFpsMotor.batch_key]; [FcNativeTick] binds and releases it.
 
 const FcContent := preload("fc_content.gd")
+const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const CLASS := &"GSSimPlayerState"
 const TICK_CLASS := &"GSSimServerTick"
@@ -58,6 +59,10 @@ var _recall := Callable()
 var _cool_lend := Callable()
 var _cool_lent := Callable()
 var _cool_tick := Callable()
+## Whether gs-sim holds this player's regeneration rules and [method step_regen] may stand in for [method GSHealth.tick].
+var owns_regen := false
+## The first tick a step is due on as the row stands; asked again after every write to it.
+var regen_at: int = 0
 
 
 ## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
@@ -107,7 +112,13 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	slot = table.add(id)
 	push_team(team)
 	push_heights()
-	push_vitals()
+	owns_regen = FcNativeVitals.available()
+	if owns_regen:
+		# By name: an older gs-combat has no regen_changed.
+		var _r := health.connect(&"regen_changed", push_regen)
+		push_regen()
+	else:
+		push_vitals()
 	push_weapon()
 	# By name: an older gs-player-controller or gs-weapon must still parse this file and take the script's rows.
 	motor.set(&"batch_key", slot)  # perf-lint: allow dynamic_call once per bind; an older gs-player-controller has no batch_key
@@ -139,6 +150,8 @@ func release() -> void:
 		_health.healed.disconnect(_on_healed)
 		_health.revived.disconnect(push_vitals)
 		_health.armour_changed.disconnect(_on_armour)
+		if owns_regen:
+			_health.disconnect(&"regen_changed", push_regen)
 	if is_instance_valid(_arsenal):
 		_arsenal.disconnect(&"held_changed", push_weapon)
 		# Before the row goes: a lent spread state comes back from it.
@@ -146,6 +159,7 @@ func release() -> void:
 	_motor.set(&"batch_key", -1)  # perf-lint: allow dynamic_call once per release; an older gs-player-controller has no batch_key
 	var _r: bool = _table.remove(slot)
 	slot = -1
+	owns_regen = false
 	_weapon = -1
 	_lane_push = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
@@ -177,6 +191,26 @@ func push_heights() -> void:
 func push_vitals() -> void:
 	if slot >= 0:
 		var _w: bool = _table.write_vitals(slot, _health.alive, _health.health, _health.max_health, _health.armour, _health.last_damage_tick)
+		if owns_regen:
+			regen_at = _table.regen_at(slot)
+
+
+## The regeneration rules, then the vitals: the max health is one of them.
+func push_regen() -> void:
+	if owns_regen:
+		var _w: bool = _table.write_regen(slot, _health.regen_per_second, _health.call(&"regen_delay_ticks"), _health.regen_ceiling)  # perf-lint: allow dynamic_call on a rule change; an older gs-combat has no regen_delay_ticks
+		push_vitals()
+
+
+## [method GSHealth.tick] for a tick at or past [member regen_at]: gs-sim steps the row and the node takes its health.
+func step_regen(tick: int, delta: float) -> void:
+	FcNativeVitals.steps += 1
+	var health: float = _table.step_regen(slot, tick, delta)
+	if health > _health.health:
+		# Its healed signal pushes the vitals, which asks for the next due tick.
+		_health.call(&"regen_to", health)  # perf-lint: allow dynamic_call only while a player regenerates; an older gs-combat has no regen_to
+	else:
+		regen_at = _table.regen_at(slot)
 
 
 func push_weapon() -> void:

@@ -3,6 +3,8 @@
 ## the body's presentation ([code]fc_player_body.gd[/code]).
 extends "fc_player_body.gd"
 
+const FcNativeVitals := preload("fc_native_vitals.gd")
+
 
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
 ## floated above the crouched head, so a shot at the drawn head landed on the chest. Heights (and capsule lengths) scale,
@@ -283,7 +285,11 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		FcFrameProbe.add(&"pt_command", t_part)
 		t_part = Time.get_ticks_usec()
 
-	health.tick(tick, delta)
+	if FcNativeVitals.enabled and state_row.owns_regen:
+		if tick >= state_row.regen_at:
+			state_row.step_regen(tick, delta)
+	else:
+		health.tick(tick, delta)
 	if fine_tail:
 		FcFrameProbe.add(&"pt_health", t_part)
 		t_part = Time.get_ticks_usec()

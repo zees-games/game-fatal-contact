@@ -70,6 +70,9 @@ static func _stamps(d: Variant, now: int, r: float) -> void:
 static func _players(game: Object, now: int, r: float, rate: int) -> void:
 	for p: Object in (game.get(&"_players") as Dictionary).values():
 		_health(p.get(&"health"), now, r)
+		var row: Object = p.get(&"state_row")
+		if row != null:
+			row.call(&"push_vitals")
 		var arsenal: Object = p.get(&"arsenal")
 		if arsenal != null:
 			for key: StringName in [&"_buffer_until", &"_next_use_tick", &"_switch_done_tick", &"_reload_done_tick", &"_charge_started"]:
