@@ -8,8 +8,11 @@ const CHANNEL := "arena.maps"
 ## The gs-map API level with `watch_drops`, `accept_dropped`, zips and `is_original`.
 const DROP_LEVEL := 24
 
-## prefix -> {version, mesh}: the listing and the load read the same copy once, and a re-converted copy (a new version) is read again.
-static var _meshes: Dictionary = {}
+## The one mesh kept, `{prefix, version, mesh}`: the map being loaded. Its solid, spawns and drawing read the same copy.
+static var _kept: Dictionary = {}
+## prefix -> {version, bounds, spawns}: all a listing needs. The meshes behind it are dropped, since keeping one per
+## local map was 3.7 GB in the sim host on a machine with 127 of them.
+static var _rows: Dictionary = {}
 
 
 ## Whether [param id] names a local copy (it ends in [code]GSMapLocalMaps.ID_SUFFIX[/code]).
@@ -53,18 +56,46 @@ static func prefix_in(id: String, map_dir: String) -> String:
 	return prefix if FileAccess.file_exists(prefix + ".json") and FileAccess.file_exists(prefix + ".bin") else ""
 
 
-## The read mesh of [param found], or null when it does not load (gs-map logs why).
+## The read mesh of [param found], or null when it does not load (gs-map logs why). Kept until another map's is read.
 static func mesh(found: Dictionary) -> GSMapBspMesh:
-	var prefix := str(found.get("prefix", ""))
 	var version := GSMapLocalMaps.version_of(found)
-	var cached: Dictionary = _meshes.get(prefix, {})
-	if not cached.is_empty() and str(cached["version"]) == version:
-		return cached["mesh"]
+	var held := _held(found, version)
+	if held != null:
+		return held
 	var opened := GSMapLocalMaps.open(found)
 	if not opened.ok:
 		return null
-	_meshes[prefix] = {"version": version, "mesh": opened.value}
+	_kept = {"prefix": str(found.get("prefix", "")), "version": version, "mesh": opened.value}
 	return opened.value
+
+
+static func _held(found: Dictionary, version: String) -> GSMapBspMesh:
+	if _kept.is_empty() or str(_kept["prefix"]) != str(found.get("prefix", "")) or str(_kept["version"]) != version:
+		return null
+	return _kept["mesh"]
+
+
+## The `{version, bounds, spawns}` of [param found], or empty when it does not load. [param keep] holds its mesh, for a
+## map about to be played; a listing's is kept nowhere (gs-map's own cache would hold the last 24).
+static func row(found: Dictionary, keep: bool = false) -> Dictionary:
+	if keep and mesh(found) == null:
+		return {}
+	var prefix := str(found.get("prefix", ""))
+	var version := GSMapLocalMaps.version_of(found)
+	var cached: Dictionary = _rows.get(prefix, {})
+	if not cached.is_empty() and str(cached["version"]) == version:
+		return cached
+	var got := _held(found, version)
+	if got == null:
+		var caching := GSMapBspMesh.cache_meshes
+		GSMapBspMesh.cache_meshes = false
+		var opened := GSMapLocalMaps.open(found)
+		GSMapBspMesh.cache_meshes = caching
+		if not opened.ok:
+			return {}
+		got = opened.value
+	_rows[prefix] = {"version": version, "bounds": bounds_of(got), "spawns": spawns_of(got)}
+	return _rows[prefix]
 
 
 ## The space the world's solid hulls fill, in metres.

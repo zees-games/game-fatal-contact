@@ -64,9 +64,8 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 ## It has no pits, jail, mechanics or listed modes: a raw convert carries none of the legacy manifest's extras.
 static func local(map_id: StringName, light: bool = false) -> RefCounted:
 	var found := FcLocalMaps.entry(map_id)
-	var got: GSMapBspMesh = FcLocalMaps.mesh(found) if not found.is_empty() else null
-
-	if got == null:
+	var row := FcLocalMaps.row(found, not light) if not found.is_empty() else {}
+	if row.is_empty():
 		return null
 
 	var map: RefCounted = _blank_map()
@@ -76,7 +75,7 @@ static func local(map_id: StringName, light: bool = false) -> RefCounted:
 	map.manifest_path = map.local_prefix + ".json"
 	map.source_kind = String(found["kind"])
 	map.movement_profile = &"surf" if found["kind"] == GSMapDef.KIND_SURF else &""
-	map.bounds = FcLocalMaps.bounds_of(got)
+	map.bounds = row["bounds"]
 	map.floor_y = map.bounds.position.y
 	map.wall_height = map.bounds.size.y
 	map.extent = maxf(
@@ -84,7 +83,7 @@ static func local(map_id: StringName, light: bool = false) -> RefCounted:
 		maxf(absf(map.bounds.position.z), absf(map.bounds.end.z))
 	)
 
-	for spot: Dictionary in FcLocalMaps.spawns_of(got):
+	for spot: Dictionary in row["spawns"]:
 		var _m: RefCounted = map.add_spawn(spot["at"], StringName(str(spot["tag"])))
 
 	FcMapControlPoints.apply_document(map, map.manifest_path)
