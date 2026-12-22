@@ -12,6 +12,7 @@ const FcBotThreads := preload("fc_bot_threads.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewServer := preload("fc_killview_server.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
+const FcScoreWire := preload("fc_score_wire.gd")
 
 
 ## Announced a player. Server side: these bytes go to every client.
@@ -610,6 +611,8 @@ func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
 
 ## The last sides text sent to everybody.
 var _teams_wire := ""
+## The two messages below out of the scoreboard's native table.
+var _score_wire := FcScoreWire.new()
 
 
 ## Sends who is on which side to [param peer_id] (0 for everyone) when it changed, checked a few times a second.
@@ -620,10 +623,16 @@ func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
 		return
 	var text := ""
 	if not game.teams().is_empty():
-		var parts := PackedStringArray()
-		for id in game.player_ids():
-			parts.append("%d:%d" % [id, game.team_of(id)])
-		text = ";".join(parts)
+		var ids: Array[int] = game.player_ids()
+		if game.match_node != null and game.match_node.scoreboard != null and _score_wire.open(game.match_node.scoreboard, ids):
+			if peer_id == 0 and not _score_wire.sides_moved():
+				return
+			text = _score_wire.sides_text()
+		else:
+			var parts := PackedStringArray()
+			for id in ids:
+				parts.append("%d:%d" % [id, game.team_of(id)])
+			text = ";".join(parts)
 	if peer_id == 0:
 		if text == _teams_wire:
 			return
@@ -646,6 +655,22 @@ func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 	if peer_id == 0 and not force and tick % 15 != 8:
 		return
 	var board: GSScoreboard = game.match_node.scoreboard
+	var body: PackedByteArray
+	if _score_wire.open(board, game.player_ids()):
+		if peer_id == 0 and not _score_wire.scores_moved():
+			return
+		body = _score_wire.score_body()
+	else:
+		body = _script_scores(board)
+	if peer_id == 0:
+		if body == _scores_wire:
+			return
+		_scores_wire = body
+	send_event(peer_id, FcEvents.Kind.SCORE, body)
+
+
+## The SCORE body built here, for a scoreboard without the native table.
+func _script_scores(board: GSScoreboard) -> PackedByteArray:
 	var rows: Array[Dictionary] = []
 	for id in game.player_ids():
 		var record := board.find(str(id))
@@ -653,12 +678,7 @@ func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 			continue
 		rows.append({"session_id": id, "kills": record.kills, "deaths": record.deaths,
 			"assists": record.assists, "score": record.score, "objectives": FcEvents.objectives_of(record)})
-	var body := FcEvents.write_scores(rows, board.team_scores())
-	if peer_id == 0:
-		if body == _scores_wire:
-			return
-		_scores_wire = body
-	send_event(peer_id, FcEvents.Kind.SCORE, body)
+	return FcEvents.write_scores(rows, board.team_scores())
 
 
 func _send_match_state(peer_id: int) -> void:

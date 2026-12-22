@@ -9,6 +9,8 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | shots | `sv_native_shots`, `sv_native_unlag`, `sv_native_projectiles` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native`, `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 
+`sv_native_scores` (`game/fc_score_wire.gd`) is outside the master switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
+
 ## Players' pre-motor pass (`sv_native_player_pass`)
 
 The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.
