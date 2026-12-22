@@ -5,6 +5,7 @@ extends Node3D
 
 const GloveCuff := preload("fc_glove_cuff.gd")
 const GripCurl := preload("fc_grip_curl.gd")
+const ArmsLayer := preload("fc_arms_layer.gd")
 const NEEDS_LEVEL := 8
 ## Poses held with the firing hand alone.
 const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
@@ -202,10 +203,8 @@ var _body_windup := false
 ## Whether the firing hand turns with a turn-bolt's handle as it works it ([constant HAND_AXES_LEVEL], [constant BOLT_HAND_LEVEL]).
 var _bolt_axes := false
 const _NO_GRIP: Dictionary = {}
-## The look and view layer the arms' meshes were last put on ([method put_on_layer]); a rebuild makes new meshes.
-var _layered_look: GSHumanoidLook = null
-var _layered_layer := -1
-var _layered_built := false
+## Keeps the arms on the gun's view layer ([ArmsLayer]).
+var arms_layer := ArmsLayer.new()
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
 
@@ -587,31 +586,6 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	rig.glove_colour = Color(0, 0, 0, 0) if bare else glove_for(body_id)
 
 
-## Puts every mesh under [param node] on render [param layer] alone (0 leaves them as they are).
-static func put_on_layer(node: Node, layer: int) -> void:
-	if node == null or layer <= 0:
-		return
-	if node is VisualInstance3D:
-		(node as VisualInstance3D).layers = 1 << (layer - 1)
-	for child: Node in node.get_children():
-		put_on_layer(child, layer)
-
-
-## The arms on the view model's layer, again after each rebuild: near a wall AwViewOverlay draws only that layer over
-## the world, so arms left on layer 1 stayed behind the wall while the gun was drawn over it and the hands vanished
-## for seconds at a time (the atrium real-match judge's blocker).
-func _layer_arms(model: AwViewModel) -> void:
-	if model == null:
-		return
-	var built := not arms.building()
-	if arms.look == _layered_look and model.view_layer == _layered_layer and built == _layered_built:
-		return
-	_layered_look = arms.look
-	_layered_layer = model.view_layer
-	_layered_built = built
-	put_on_layer(arms, model.view_layer)
-
-
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
 ## (a downed crawl), by yaw only. Hidden with the view model or a scope.
 func _process(delta: float) -> void:
@@ -630,7 +604,7 @@ func _process(delta: float) -> void:
 		place.basis = place.basis.orthonormalized()
 	global_transform = place
 	follow_model(arms, model, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
-	_layer_arms(model)
+	arms_layer.follow(arms, model)
 	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
 	if _look_override:
 		var over := arm_set_look(rules, _arm_set)
@@ -655,6 +629,9 @@ func _process(delta: float) -> void:
 		arms.throw_grip = clampf(windup, 0.0, 1.0) if windup >= 0.0 else 0.0
 	if not fallback.tick(arms, model, camera, _depth if draw_at_gun_depth and holding() else 1.0):
 		set_process(false)
+		return
+	# Not while dead: a tick counts as a drawn frame, so the next life's first grip would be eased in from the dead hand's pose.
+	if not body.is_alive():
 		return
 	arms.tick(Vector2(v.x, v.z).length(), delta)
 	GloveCuff.follow(arms)

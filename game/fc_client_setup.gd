@@ -607,6 +607,8 @@ func _note_held_slot() -> void:
 		if _held_slot > 0:
 			_last_slot = _held_slot
 		_held_slot = now
+	if _wanted_slot == 0 and player.is_alive():
+		_wanted_slot = _spent_throw.wanted(player.arsenal, _last_slot)
 
 ## Whether the pointer is currently the player's aim rather than a pointer.
 func mouse_drives_view() -> bool:

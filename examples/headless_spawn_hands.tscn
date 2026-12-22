@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/headless_spawn_hands.gd" id="1_gs"]
+
+[node name="HeadlessSpawnHands" type="Node"]
+script = ExtResource("1_gs")

@@ -37,6 +37,7 @@ var _pose: StringName = &""
 var _own_lean := 0.4
 var _has_min_depth := false
 var _has_draw_depth := false
+var _arms_layer := FcViewArms.ArmsLayer.new()
 var crosshair: GSCrosshair = null
 var label: Label = null
 
@@ -667,6 +668,7 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
 		arms.tick(aux[11], get_process_delta_time())
+		_arms_layer.follow(arms, hands)
 		FcViewArms.GloveCuff.follow(arms)
 
 

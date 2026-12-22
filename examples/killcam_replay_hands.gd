@@ -25,6 +25,7 @@ static func check_own_gun_off(suite: Node, kv: Object) -> void:
 static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, eye: Vector3, dir: Vector3) -> void:
 	var bad: Array[String] = []
 	var tried := 0
+	var off_layer: Array[String] = []
 	for id: StringName in [&"minigun", &"bullpup", &"pistol", &"machine_pistol", &"battle_rifle", &"marksman"]:
 		if not AwWeaponArtTable.table().has(String(id)):
 			continue
@@ -48,6 +49,9 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 			var shown := view.arms.is_visible_in_tree()
 			for hand: GSViewHand in view.arms.hands():
 				shown = shown and hand.is_visible_in_tree()
+			for node: Node in view.arms.find_children("*", "VisualInstance3D", true, false):
+				if (node as VisualInstance3D).layers != 1 << (view.hands.view_layer - 1) and off_layer.size() < 4:
+					off_layer.append("%s/%s: %d" % [id, node.name, (node as VisualInstance3D).layers])
 			# Each hand's middle inside the frame: the replay draws the live hip hold, whose HUD-column margin is the live
 			# game's own check (headless_viewarms), not this one's.
 			var framed := (seen.boxes as Dictionary).size() >= 2
@@ -58,3 +62,5 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 				bad.append("%s: shown %s wall %.2f speed %.1f%s" % [id, shown, view.hands.wall_amount(), held[KillPov.SPEED], seen.line])
 		view.present({})
 	suite._check(tried >= 4 and bad.is_empty(), "a replayed kill draws the killer's arms holding the gun, both hands inside the frame", "%d tried %s" % [tried, bad])
+	# The judge's battle_rifle clip: with the killer at a wall the replay's gun was drawn over it by the wall-free pass and the hands were not, for 20 frames.
+	suite._check(tried >= 4 and off_layer.is_empty(), "the killer's arms are on the gun's view layer, so a near wall never hides the hands alone", str(off_layer))

@@ -393,8 +393,9 @@ func _fuse_light(owner_node: Node3D) -> OmniLight3D:
 	var light := OmniLight3D.new()
 	light.name = "Fuse"
 	light.light_color = FUSE_COLOUR
-	light.light_energy = 2.2
-	light.omni_range = 1.6
+	# A small pool under the grenade: at 2.2 over 1.6 m a throw beside a wall painted the whole wall and floor red.
+	light.light_energy = 0.8
+	light.omni_range = 0.9
 	light.position = Vector3(0.0, 0.15, 0.0)
 	light.shadow_enabled = false
 	owner_node.set_meta(&"fuse", light)
