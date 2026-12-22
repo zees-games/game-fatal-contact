@@ -1,6 +1,7 @@
 extends Node
 
 const FcContent := preload("fc_content.gd")
+const FcHordeRows := preload("fc_horde_rows.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNpcs := preload("fc_npcs.gd")
@@ -152,6 +153,9 @@ var _hitboxes: Dictionary = {}
 ## Once per tick and not once per monster: forty monsters each building their own list
 ## of sixteen players is six hundred allocations a tick to answer one question.
 var _candidates: Array = []
+
+## The same players from their native rows, while `sv_native_horde` is on.
+var _rows := FcHordeRows.new()
 
 var _registered: bool = false
 
@@ -337,10 +341,12 @@ func tick(delta: float) -> void:
 	if spawner == null or game == null:
 		return
 
-	_rebuild_candidates()
-	spawner.set_candidates(_candidates)
+	var by_rows := _rows.note(game.state_table()) and _rows.perceive(spawner)
+	if not by_rows:
+		_rebuild_candidates()
+		spawner.set_candidates(_candidates)
 	_hear_rockets(delta)
-	_learn(delta)
+	_learn(delta, by_rows)
 	spawner.tick(delta)
 	squads.prune()
 
@@ -348,7 +354,13 @@ func tick(delta: float) -> void:
 		return
 
 	director.enabled = enabled
+	if not _rows.report(director, game.state_table()):
+		_report_players()
 
+	director.tick(delta)
+
+
+func _report_players() -> void:
 	for player in game.players():
 		if not player.is_alive():
 			continue
@@ -358,8 +370,6 @@ func tick(delta: float) -> void:
 			player.controller.state.position,
 			player.health.health / maxf(player.health.max_health, 1.0)
 		)
-
-	director.tick(delta)
 
 
 ## A player fired. Every monster in earshot hears it, and knows who.
@@ -435,12 +445,15 @@ func npc_shoot(npc: GSNpcInstance, origin: Vector3, aim_at: Vector3, amount: flo
 
 
 ## Samples where the players are into the heat map, and keeps it per map.
-func _learn(delta: float) -> void:
+func _learn(delta: float, by_rows: bool) -> void:
 	var positions: Array = []
 
-	for player in game.players():
-		if player.is_alive():
-			positions.append(player.controller.state.position)
+	if by_rows:
+		positions = Array(_rows.feet())
+	else:
+		for player in game.players():
+			if player.is_alive():
+				positions.append(player.controller.state.position)
 
 	heat.tick(delta, game.map.id if game.map != null else &"", positions, spawner.now(), spawner)
 

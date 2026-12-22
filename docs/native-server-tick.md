@@ -20,6 +20,11 @@ way, under `sv_killview_native`.
 when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal
 instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
 
+`sv_native_horde` (`game/fc_horde_rows.gd`): `GSSimLivingPlayers` reads the living players off their native rows for the horde:
+whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave
+director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. With an older addon, a stale row or 0, the
+script walks the players. Still script: the heat map's samples, the monsters' brains and the waves (headless_horde_parity).
+
 ## Players' pre-motor pass (`sv_native_player_pass`)
 
 The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.
