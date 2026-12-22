@@ -34,6 +34,9 @@ static var presence := true
 ## Only the players near a thrown knife lying still are asked to take it (`fc_knife_near.gd`).
 static var knives := true
 
+## Only the players near a loose toy are pushed against it (`fc_toy_near.gd`).
+static var toys := true
+
 ## The gs-player-controller level that marks a motor row stale whenever script writes the state it mirrors.
 const _MARKS_LEVEL := 72
 ## 1 when it does, 0 when it is older, -1 before the first ask.
@@ -41,6 +44,8 @@ static var _marks := -1
 
 ## GameSpice Stats' summing class, by path: the pinned addon may be older than it.
 const _STAT_TALLY := "res://addons/gs_stats/runtime/gs_stats_tally.gd"
+## GS-map's volume step, by path for the same reason.
+const _MAP_VOLUMES := "res://addons/gs_map/io/gs_map_volumes.gd"
 
 
 static func bind_cvars(add_cvar: Callable) -> void:
@@ -55,6 +60,8 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_stomps", stomps, "GameSpice Sim names who fell fast enough to stomp and who is under them", _set_stomps)
 	_bind(add_cvar, "sv_native_presence", presence, "GameSpice Sim names the players near a capture area or a flag", _set_presence)
 	_bind(add_cvar, "sv_native_knives", knives, "GameSpice Sim names the players near a thrown knife lying still", _set_knives)
+	_bind(add_cvar, "sv_native_toys", toys, "GameSpice Sim names the players near a loose toy", _set_toys)
+	_bind(add_cvar, "sv_native_map_volumes", true, "GameSpice Sim names the map volumes some player touches", _set_map_volumes)
 
 
 static func _bind(add_cvar: Callable, cvar: String, on: bool, what: String, changed: Callable) -> void:
@@ -104,6 +111,15 @@ static func _set_knives(_old: String, value: String) -> void:
 static func _set_stat_tally(_old: String, value: String) -> void:
 	if ResourceLoader.exists(_STAT_TALLY):
 		load(_STAT_TALLY).set(&"native", value.to_float() >= 0.5)
+
+
+static func _set_toys(_old: String, value: String) -> void:
+	toys = value.to_float() >= 0.5
+
+
+static func _set_map_volumes(_old: String, value: String) -> void:
+	if ResourceLoader.exists(_MAP_VOLUMES):
+		load(_MAP_VOLUMES).set(&"native", value.to_float() >= 0.5)
 
 
 ## Whether a motor row that is not marked stale can be read in place of the player's own state.

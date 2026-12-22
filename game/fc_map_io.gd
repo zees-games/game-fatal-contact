@@ -14,6 +14,11 @@ var use: GSMapUse = null
 var transport: GSMapStateTransport = GSMapStateTransport.new()
 var is_authority := true
 var game = null
+## One body dictionary per player, refilled each tick, and the tick's living ones.
+var _body_of: Dictionary[int, Dictionary] = {}
+var _living: Array[Dictionary] = []
+## The map's team number of each side this tick, so it is worked out once per side.
+var _source_teams: Dictionary[int, int] = {}
 
 
 ## The world for the game's current map, or null when the map is built in, has no converted world, or has no movers.
@@ -89,22 +94,34 @@ func tick() -> void:
 		world.step(bodies())
 
 
-## GS-map body dictionaries for the living players; `body` is the player id.
+## GS-map body dictionaries for the living players; `body` is the player id. The dictionaries and the array are the
+## same ones every tick: copy what must outlive it.
 func bodies() -> Array:
-	var out: Array = []
+	_living.clear()
+	_source_teams.clear()
 	if game == null:
-		return out
-	for id in game.player_ids():
+		return _living
+	for id: int in game.player_ids():
 		var p = game.player_for(id)
 		if p == null or not p.is_alive() or p.controller == null:
 			continue
-		var body := {"id": id, "body": id, "position": p.controller.state.position,
-				"height": p.controller.tunables.stand_height, "radius": p.controller.tunables.radius}
-		var source_team := source_team_of(game.team_of(id))
+		if not _body_of.has(id):
+			_body_of[id] = {"id": id, "body": id}
+		var body: Dictionary = _body_of[id]
+		var tunables: GSFpsTunables = p.controller.tunables
+		body["position"] = p.controller.state.position
+		body["height"] = tunables.stand_height
+		body["radius"] = tunables.radius
+		var team: int = game.team_of(id)
+		if not _source_teams.has(team):
+			_source_teams[team] = source_team_of(team)
+		var source_team := _source_teams[team]
 		if source_team != 0:
 			body["team"] = source_team
-		out.append(body)
-	return out
+		else:
+			body.erase("team")
+		_living.append(body)
+	return _living
 
 
 ## The team number the map's filters speak (Source's 2 red, 3 blue) for one of this game's sides, by the spawn tag that

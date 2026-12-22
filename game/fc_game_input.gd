@@ -117,6 +117,8 @@ func _release_from_round(id: int, player: FcPlayer) -> void:
 func _sync_round_freeze() -> void:
 	var want := round_frozen()
 	_round_frozen_want = want
+	if not want and _round_frozen_ids.is_empty():
+		return
 	for id in player_ids():
 		var player: FcPlayer = _players[id]
 		if want and player.health.alive:

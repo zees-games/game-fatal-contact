@@ -3,6 +3,7 @@ extends "fc_game_players_call.gd"
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
+const FcToyNear := preload("fc_toy_near.gd")
 
 ## Who is near the map's hurt volumes and its lockers ([method FcPlayerZones.near]).
 var _hurt_zones := FcPlayerZones.new()
@@ -85,12 +86,15 @@ func _regen_from_map() -> void:
 		player.refill_ammo(1.0)
 
 
-## Everybody against the toys this tick, after they moved: a walk into a ball pushes it, then
+var _toy_near := FcToyNear.new()
+
+## Everybody near a toy against the toys this tick, after they moved: a walk into a ball pushes it, then
 ## the box's own tick (the awake cap, the lost sent home). Authority only.
 func _advance_toys(delta: float) -> void:
 	if toys == null or toys.count() == 0:
 		return
-	for id in player_ids():
+	var near: Variant = _toy_near.ids(toys, state_table())
+	for id: int in (near if near != null else player_ids()):
 		var player: FcPlayer = _players[id]
 		if not player.health.alive:
 			continue
