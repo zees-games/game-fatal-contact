@@ -157,6 +157,23 @@ func ask_of(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> int:
 	return player._settled_at / OUT
 
 
+## The ask of [param player], when its turn is quiet at [param tick] and its weapon tick, idle or cooling with [param fire],
+## reaches nobody; else -1. Its motor's answer is [code]GSSimServerTick.walk_turns[/code]'s to compare. Changes nothing.
+func quiet_ask_of(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> int:
+	var row := player.state_row
+	if player._quiet_tick != tick or player._volumes_clear_tick != tick or not row.owns_regen or not player.health.alive:
+		return -1
+	var at := player._settled_at
+	if player._tick_start.distance_squared_to(Vector3(_out[at + 2], _out[at + 3], _out[at + 4])) \
+			> FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
+		return -1
+	var lane := row.lane_for(tick, fire)
+	if lane == FcPlayerRow.LANE_IDLE or (lane == FcPlayerRow.LANE_COOL \
+			and (not player.controller.state.sprinting or player.controller.tunables.sprint_can_shoot)):
+		return at / OUT
+	return -1
+
+
 ## Whether everything about [param player]'s settled turn still holds on the feet it was answered for.
 func _holds(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> bool:
 	var at := player._settled_at

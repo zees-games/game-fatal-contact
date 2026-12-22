@@ -270,6 +270,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkSpans.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_walk_quiet", "1" if FcWalkSpans.quiet_enabled else "0",
+		"1: sv_native_walk's runs also take players quiet in all but an idle or cooling weapon (same states to the bit); 0: they are walked one by one",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkSpans.quiet_enabled = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_vitals", "1" if FcNativeVitals.enabled else "0",
 		"1: gs-sim owns each player's health regeneration and steps it on the ticks it is due (same health to the bit); 0: GSHealth.tick every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

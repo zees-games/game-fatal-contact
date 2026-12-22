@@ -238,7 +238,7 @@ func _spans_ready() -> bool:
 			and _native_tick.native != null and FcWalkSpans.available()
 
 
-## gs-player-controller's span hook: the row the run of settled turns from [param from] on ends before.
+## gs-player-controller's span hook: the row the run of settled and quiet turns from [param from] on ends before.
 func _pc_span(from: int, limit: int) -> int:
 	return _walk_spans.reach(from, limit, _tick, _pc_ids, _players, _batch_pairs, _settled_pass, _native_tick.native)
 
@@ -246,13 +246,30 @@ func _pc_span(from: int, limit: int) -> int:
 ## What the turns [method _pc_span] took leave behind; gs-sim filed their hulls.
 func _pc_span_post(from: int, to: int) -> void:
 	var spent := 0
+	var motor_rows: PackedInt32Array = _ctl_batch.rows
 	for i in range(from, to):
 		var id: int = _pc_ids[i]
 		var player: FcPlayer = _players[id]
-		_settled_pass.leave(player, _tick, _pc_delta, _batch_pairs[i][1], _spread_pass)
-		_post_unprotected(id, player)
-		spent += player.ctl_usec
+		if player._settled_tick == _tick:
+			_settled_pass.leave(player, _tick, _pc_delta, _batch_pairs[i][1], _spread_pass)
+			_post_unprotected(id, player)
+			spent += player.ctl_usec
+		else:
+			spent += _span_quiet(i, motor_rows[i], id, player)
 	FcFrameProbe.add_spent(&"p_controller", spent)
+
+
+## A quiet turn of a run: its body's writes, then its weapon tick waits in the post lane as [method _finish_batched_player]
+## leaves it. Returns the microseconds its controller took.
+func _span_quiet(i: int, row: int, id: int, player: FcPlayer) -> int:
+	if not _settled_pass.quiet(player, _tick, _pc_delta, _batch_pairs[i][1]) or not (player._idle_now or player._cool_now):
+		# Not reached while the run's asks hold: the ordinary turn, whose head asks everything again.
+		_finish_batched_player(i, row, id, player, _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
+				_pc_post_from, true, true)
+		return 0
+	FcWalkSpans.quiet_taken += 1
+	_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, row)
+	return player.ctl_usec
 
 
 ## [method _finish_batched_player] for a settled row outside a fine recording (`fc_walk_lean`): the turn moves and kills nobody,
