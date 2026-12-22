@@ -639,9 +639,10 @@ func _sweep_jail_button() -> void:
 	# The game tick, which every player's pits are asked on and a client predicts on too.
 	var at: int = _tick
 	var by := -1
-	for id in player_ids():
-		var p: FcPlayer = _players[id]
-		if p.is_alive() and box.has_point(p.controller.state.position) and jail.press(at):
+	var near: Variant = _jail_zone.near_box(box, state_table())
+	for id: int in player_ids() if near == null else near:
+		var p: FcPlayer = _players.get(id)
+		if p != null and p.is_alive() and box.has_point(p.controller.state.position) and jail.press(at):
 			by = id
 			break
 	if by < 0:
@@ -697,6 +698,11 @@ func _tick_rest(delta: float) -> void:
 	if demo_stats != null:
 		demo_stats.process(delta)
 
+## gs-sim's table of the players when its rows are this tick's roster, else null: the script walks the players itself.
+func state_table() -> Object:
+	return _native_tick.state if _native_tick_on and _native_tick.state_holds(_roster_gen) else null
+
+
 ## Who can pick up a drop this tick, keyed by player id.
 ## One dictionary for the game's life, refilled each tick: the drops read it only inside that tick's sweep.
 ## Left empty while the drops have nothing to sweep (most ticks of a map with no packs), as they never read it then.
@@ -705,8 +711,9 @@ func _drop_sweepers() -> Dictionary:
 	sweepers.clear()
 	if drops != null and not drops.has_work():
 		return sweepers
-	if FcSideLoops.roster_takers and _native_tick_on and _native_tick.state_holds(_roster_gen):
-		var named: Variant = drops.takers_in(_native_tick.state, _tick)
+	var table := state_table() if FcSideLoops.roster_takers else null
+	if table != null:
+		var named: Variant = drops.takers_in(table, _tick)
 		if named != null:
 			for id: int in named:
 				var near: FcPlayer = _players.get(id)

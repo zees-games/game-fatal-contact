@@ -11,6 +11,11 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 `sv_native_scores` (`game/fc_score_wire.gd`) is outside the master switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
 
+`sv_native_zones` (`game/fc_player_zones.gd`): `GSSimPlayerZones` names the living players whose hull is near a hurt volume, a
+resupply locker or the jail's button. The script tests each one named and does what follows (damage, healing, ammunition, the
+press); at 0, or without the class, it walks the players. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same
+way, under `sv_killview_native`.
+
 ## Players' pre-motor pass (`sv_native_player_pass`)
 
 The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.

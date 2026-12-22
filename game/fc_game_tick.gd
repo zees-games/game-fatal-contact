@@ -30,8 +30,11 @@ func _hurt_from_map() -> void:
 		if int(_hurt_due[key]) <= _tick:
 			var _gone: bool = _hurt_due.erase(key)
 
-	for id in player_ids():
-		var player: FcPlayer = _players[id]
+	var near: Variant = _hurt_zones.near(map.mechanics.hurt, state_table(), FcMap.FcMapMechanics.TOUCH_BELOW)
+	for id: int in player_ids() if near == null else near:
+		var player: FcPlayer = _players.get(id)
+		if player == null:
+			continue
 		var state := player.controller.state
 		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
 			continue
@@ -61,8 +64,11 @@ func _regen_from_map() -> void:
 		return
 
 	var interval := maxi(1, roundi(FcMap.FcMapMechanics.REGEN_INTERVAL * float(tick_rate)))
-	for id in player_ids():
-		var player: FcPlayer = _players[id]
+	var near: Variant = _regen_zones.near(map.mechanics.regen, state_table(), FcMap.FcMapMechanics.TOUCH_BELOW)
+	for id: int in player_ids() if near == null else near:
+		var player: FcPlayer = _players.get(id)
+		if player == null:
+			continue
 		var state := player.controller.state
 		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
 			continue

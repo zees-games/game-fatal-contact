@@ -23,6 +23,7 @@ const FcModes := preload("fc_modes.gd")
 const FcObjectives := preload("fc_objectives.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
+const FcPlayerZones := preload("fc_player_zones.gd")
 const FcProgress := preload("fc_progress.gd")
 const FcStats := preload("fc_stats.gd")
 const FcProjectiles := preload("fc_projectiles.gd")
@@ -586,6 +587,11 @@ var _hurt_due: Dictionary[Vector2i, int] = {}
 
 ## The tick each player may next be resupplied at a locker (a stale tick reads as due). See [method _regen_from_map].
 var _regen_due: Dictionary[int, int] = {}
+
+## Who is near the map's hurt volumes, its lockers and the jail's button ([method FcPlayerZones.near]).
+var _hurt_zones := FcPlayerZones.new()
+var _regen_zones := FcPlayerZones.new()
+var _jail_zone := FcPlayerZones.new()
 
 ## What [method follow_server_cvars] follows; null on a server and offline.
 var _cvar_source: Object = null

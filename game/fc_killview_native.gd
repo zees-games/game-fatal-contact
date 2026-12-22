@@ -147,6 +147,26 @@ static func available() -> bool:
 	return _ok
 
 
+## The living players whose turn [param turn] of [param turns] is, from gs-sim's table of [param game]'s roster; null when the
+## script walks the players: no table of this tick, or a library older than the call.
+func due(game: Node, turns: int, turn: int) -> Variant:
+	if not game.has_method(&"state_table"):
+		return null
+	var table: Object = game.state_table()  # perf-lint: allow dynamic_call one call a tick; a test's game has no table
+	if table == null:
+		return null
+	if table != _table:
+		_bind(table)
+	if not _batch.has_method(&"due"):
+		return null
+	var out: Array[FcPlayer] = []
+	for id: int in _batch.due(turns, turn):  # perf-lint: allow dynamic_call one call a tick; an older gs-sim lacks it
+		var p: FcPlayer = game.player_for(id)  # perf-lint: allow dynamic_call one call per due player
+		if p != null:
+			out.append(p)
+	return out
+
+
 ## Whether gs-sim records [param p] into [param track] at the next [method flush]. False leaves him to the script: no
 ## track or resident row yet, a state a script wrote since the last tick, a camera whose lens is drawn here, or a mirror.
 func add(p: FcPlayer, track: Object) -> bool:

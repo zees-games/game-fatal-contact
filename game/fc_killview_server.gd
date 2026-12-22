@@ -57,7 +57,8 @@ func record(time: float) -> void:
 	# The killcam bodies' copy of the aux (KillPov.keep_tick_aux) is the script's: gs-sim keeps only the ring's.
 	var native := not KillPov._tick_read and FcKillViewNative.available()
 	var cursor := Vector2(0.5, 0.5)
-	for p: FcPlayer in game.call(&"players"):
+	var named: Variant = _native.due(game, _turns, _turn) if native else null
+	for p: FcPlayer in game.call(&"players") if named == null else named:
 		if _turns > 1 and posmod(p.player_id, _turns) != _turn:
 			continue
 		if not _alive(p) or (ask_due_only and not ring.is_due(p.player_id, time)):
