@@ -100,7 +100,9 @@ func _run() -> void:
 				_check(_pose.splay <= SPLAY_MAX, "%s %s: the knees bend over the feet, not out (splay %.2f of the hips' width, at most %.1f)" % [key, case[0], _pose.splay, SPLAY_MAX])
 		await FigureBlend.new(self, _game).run(target, key)
 	if launcher_only and target.figure != null and target.held != null:
+		await FigureCarry.new(self).run_rifle_up(target)
 		await FigureCarry.new(self).run_launcher(target)
+		await FigureCarry.new(self).run_heavy_grips(target)
 	elif target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
 		await FigureCarry.new(self).run_rail(target)
@@ -109,6 +111,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rail_moving(target)
 		await FigureCarry.new(self).run_rifle_up(target)
 		await FigureCarry.new(self).run_launcher(target)
+		await FigureCarry.new(self).run_heavy_grips(target)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)
 		await FigureRailDriven.new(self, _game).run(target)
@@ -123,8 +126,7 @@ func _run() -> void:
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))
 	_check(FcPlayer._carry_class(&"minigun") == &"heavy", "minigun is drawn in the heavy carry by others, not as a rifle (got %s)" % FcPlayer._carry_class(&"minigun"))
 	_check(FcPlayer._carry_class(&"launcher") == &"launcher", "launcher is shouldered in the launcher carry by others, not the heavy hip carry (got %s)" % FcPlayer._carry_class(&"launcher"))
-	# The quad's four-tube box stays a hip-held heavy (AwCarryClass): shouldered, its support palm sat 9 cm off the fore end.
-	_check(FcPlayer._carry_class(&"quad_launcher") == &"heavy", "quad_launcher is held in the heavy carry by others (got %s)" % FcPlayer._carry_class(&"quad_launcher"))
+	_check(FcPlayer._carry_class(&"quad_launcher") == &"launcher", "quad_launcher is shouldered in the launcher carry by others (got %s)" % FcPlayer._carry_class(&"quad_launcher"))
 	_check(FcPlayer._carry_class(&"rifle") == &"rifle" and FcPlayer._carry_class(&"no_such_gun") == &"rifle", "a rifle and an unknown gun are drawn as a rifle")
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)

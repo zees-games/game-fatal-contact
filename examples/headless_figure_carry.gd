@@ -32,9 +32,22 @@ const MAX_LAUNCHER_UP_DEG := 20.0
 const MAX_LAUNCHER_SIDE_DEG := 30.0
 const MAX_LAUNCHER_BELOW_SHOULDER_M := 0.20
 const MAX_LAUNCHER_STEP_DEG := 6.0
+## The nearest a launcher's bore may pass the line from the spine to the head (metres): nearer, its tubes cut the body.
+const MIN_LAUNCHER_FROM_SPINE_M := 0.12
+const LAUNCHER_REAR_M := 0.8
+## The longest the aim held up after a shot may take to be let go (frames).
+const RELEASE_FRAMES := 300
 ## tools/real_match.sh (gs-game's real match capture) films first person, then turns the view behind for 0.2 s and saves it.
 const HIDDEN_FRAMES := 6
 const SEEN_FRAMES := 12
+
+## Where the firing hand closes on each heavy gun's own model (its grip's middle, model metres), and the farthest the palm may be off
+## it: the launcher's hand hung at the chest 10 cm behind the grip.
+const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.01, 0.005), &"quad_launcher": Vector3(0.0, -0.005, 0.025),
+		&"minigun": Vector3(0.0, -0.015, -0.003)}
+const MAX_GRIP_GAP_M := 0.05
+## How far ahead of the spine the minigun's firing hand is held (metres, at least): the hip carry held it behind the back.
+const MIN_MINIGUN_AHEAD_M := 0.05
 
 var suite: GSGameCheckSuite
 
@@ -239,13 +252,13 @@ func run_rifle_up(target: FcPlayer) -> void:
 		await suite.get_tree().process_frame
 
 
-## The rocket launcher carried by others, shouldered (the quad stays a hip-held heavy) (FC judge, real_match launcher: D1 one-handed at the right
+## The rocket launchers carried by others, shouldered, clear of the spine: held at the hip, the quad's tubes ran through the body (FC judge, real_match launcher: D1 one-handed at the right
 ## thigh with the bell to the floor, D2 held across the waist pointing sideways, D3 the tube turning about 90 degrees between frames).
 func run_launcher(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var fig: Node3D = target.figure
 	var sk: Skeleton3D = fig.skeleton()
-	for id: StringName in [&"launcher"]:
+	for id: StringName in [&"launcher", &"quad_launcher"]:
 		var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
 		if not suite._check(art != null and FcPlayer._carry_class(id) == &"launcher", "%s is drawn in the launcher carry by others" % id):
 			continue
@@ -254,10 +267,11 @@ func run_launcher(target: FcPlayer) -> void:
 		target._follow_fore_end(false)
 		fig.carry.set_class(&"launcher")
 		fig.set_hold(FcPlayer.HOLD_GUN)
+		await _release_aim(target, id)
 		var last_dir := Vector3.ZERO
 		# name, speed, sprinting, crouch, reloading, deploying, firing
-		for case: Array in [["standing", 0.0, false, 0.0, false, false, false], ["walking", 2.5, false, 0.0, false, false, false],
-				["running", 5.0, false, 0.0, false, false, false], ["sprinting", 7.0, true, 0.0, false, false, false],
+		for case: Array in [["drawn", 0.0, false, 0.0, false, true, false], ["standing", 0.0, false, 0.0, false, false, false],
+				["walking", 2.5, false, 0.0, false, false, false], ["running", 5.0, false, 0.0, false, false, false], ["sprinting", 7.0, true, 0.0, false, false, false],
 				["crouch running", 3.0, false, 1.0, false, false, false], ["firing", 2.5, false, 0.0, false, false, true],
 				["reloading", 2.5, false, 0.0, true, false, false], ["deploying", 0.0, false, 0.0, false, true, false]]:
 			fig.carry.reloading = case[4]
@@ -268,6 +282,8 @@ func run_launcher(target: FcPlayer) -> void:
 			var lowest := INF
 			var worst_gap := 0.0
 			var worst_step := 0.0
+			var step_at := ""
+			var spine_gap := INF
 			for i in SETTLE * 2:
 				fig.set_motion({"sprinting": case[2], "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
 						"crouched": float(case[3]) > 0.5, "crouch": float(case[3])})
@@ -281,8 +297,10 @@ func run_launcher(target: FcPlayer) -> void:
 				var dir := (-m.basis.z).normalized()
 				# The step is measured from the stance before too: going into and out of a reload snapped the tube between
 				# level and upright from one frame to the next (FC judge, launcher D3, lane B3).
-				if last_dir != Vector3.ZERO:
-					worst_step = maxf(worst_step, rad_to_deg(last_dir.angle_to(dir)))
+				var turned := 0.0 if last_dir == Vector3.ZERO else rad_to_deg(last_dir.angle_to(dir))
+				if turned > worst_step:
+					worst_step = turned
+					step_at = "frame %d, swap %.2f, weight %.2f, aim %.2f" % [i, fig.carry.swap, fig.carry.weight, fig.carry.aim]
 				last_dir = dir
 				if i < SETTLE:
 					continue
@@ -292,15 +310,20 @@ func run_launcher(target: FcPlayer) -> void:
 				worst_side = maxf(worst_side, rad_to_deg(absf(atan2(dir.x, -dir.z))))
 				var shoulder: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.R"))).origin
 				lowest = minf(lowest, m.origin.y - shoulder.y)
+				var low: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Abdomen"))).origin
+				var high: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
+				var near := Geometry3D.get_closest_points_between_segments(m.origin, m.origin - dir * LAUNCHER_REAR_M, low, high)
+				spine_gap = minf(spine_gap, near[0].distance_to(near[1]))
 				if not case[4] and not case[5]:
 					worst_gap = maxf(worst_gap, _support_gap(fig, held))
-			print("  %s %s: muzzle %.0f down / %.0f up, %.0f deg off the look, %.3f m from shoulder height, support %.3f m off, step %.1f deg" % [
-				id, case[0], worst_down, worst_up, worst_side, lowest, worst_gap, worst_step])
+			print("  %s %s: muzzle %.0f down / %.0f up, %.0f deg off the look, %.3f m from shoulder height, support %.3f m off, step %.1f deg, bore %.3f m off the spine" % [
+				id, case[0], worst_down, worst_up, worst_side, lowest, worst_gap, worst_step, spine_gap])
+			suite._check(spine_gap > MIN_LAUNCHER_FROM_SPINE_M, "%s %s by others: the bore passes %.3f m off the spine (over %.2f)" % [id, case[0], spine_gap, MIN_LAUNCHER_FROM_SPINE_M])
 			suite._check(worst_down < MAX_LAUNCHER_DOWN_DEG and worst_up < MAX_LAUNCHER_UP_DEG and worst_side < MAX_LAUNCHER_SIDE_DEG
 					and lowest > -MAX_LAUNCHER_BELOW_SHOULDER_M and worst_gap < MAX_SUPPORT_GAP_M and worst_step < MAX_LAUNCHER_STEP_DEG,
-					"%s %s by others, shouldered: muzzle %.0f deg down (under %.0f), %.0f up (under %.0f), %.0f off the look (under %.0f), %.2f m from the shoulder (over -%.2f), support %.3f m off (under %.2f), %.1f deg a frame (under %.0f)" % [
+					"%s %s by others, shouldered: muzzle %.0f deg down (under %.0f), %.0f up (under %.0f), %.0f off the look (under %.0f), %.2f m from the shoulder (over -%.2f), support %.3f m off (under %.2f), %.1f deg a frame (under %.0f) at %s" % [
 					id, case[0], worst_down, MAX_LAUNCHER_DOWN_DEG, worst_up, MAX_LAUNCHER_UP_DEG, worst_side, MAX_LAUNCHER_SIDE_DEG,
-					lowest, MAX_LAUNCHER_BELOW_SHOULDER_M, worst_gap, MAX_SUPPORT_GAP_M, worst_step, MAX_LAUNCHER_STEP_DEG])
+					lowest, MAX_LAUNCHER_BELOW_SHOULDER_M, worst_gap, MAX_SUPPORT_GAP_M, worst_step, MAX_LAUNCHER_STEP_DEG, step_at])
 	fig.carry.reloading = false
 	fig.carry.switching = false
 	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
@@ -308,3 +331,57 @@ func run_launcher(target: FcPlayer) -> void:
 		fig.animate(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
 
+
+## Stands still until the aim held up by the last weapon's shots is let go and the gun has stopped turning, so the first stance
+## is measured from this weapon's own hold.
+func _release_aim(target: FcPlayer, id: StringName) -> void:
+	var fig: Node3D = target.figure
+	var held := target.held as AwWorldModel
+	var last := Vector3.ZERO
+	var still := 0
+	for i in RELEASE_FRAMES:
+		fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+		target._follow_fore_end(false)
+		fig.animate(0.0, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+		var dir := (-held.muzzle_transform().basis.z).normalized()
+		still = still + 1 if fig.carry.aim < 0.01 and rad_to_deg(last.angle_to(dir)) < 0.2 else 0
+		last = dir
+		if still >= 6:
+			break
+	suite._check(still >= 6, "%s by others: the last shot's aim is let go before the stances are measured" % id)
+
+
+## The heavy guns carried by others, standing and sprinting: the firing hand on the grip, and the minigun held in front of the body.
+func run_heavy_grips(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	for id: StringName in [&"launcher", &"quad_launcher", &"minigun"]:
+		var _e := held.equip(AwWeaponArtTable.get_art(id))
+		held.visible = true
+		target._follow_fore_end(false)
+		fig.carry.set_class(FcPlayer._carry_class(id))
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		for sprinting: bool in [false, true]:
+			for i in SETTLE:
+				fig.set_motion({"sprinting": sprinting, "velocity": Vector3(0.0, 0.0, -7.0 if sprinting else 0.0), "alive": true, "aim": 0.0,
+						"crouched": false, "crouch": 0.0})
+				target._follow_fore_end(false)
+				fig.animate(7.0 if sprinting else 0.0, 1.0 / 60.0)
+				await suite.get_tree().process_frame
+			var palm := _firing_palm(sk)
+			var how := "%s %s by others" % [id, "sprinting" if sprinting else "standing"]
+			var grip: Vector3 = (held.get(&"_weapon") as Node3D).global_transform * (HEAVY_GRIPS[id] as Vector3)
+			suite._check(palm.distance_to(grip) < MAX_GRIP_GAP_M, "%s: the firing palm is %.3f m off the grip (under %.2f)" % [how, palm.distance_to(grip), MAX_GRIP_GAP_M],
+					str(sk.global_basis.inverse() * (grip - palm)))
+			if id == &"minigun":
+				var spine := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Abdomen")).origin
+				var ahead := (palm - spine).dot(-fig.global_basis.z.normalized())
+				suite._check(ahead > MIN_MINIGUN_AHEAD_M, "%s: the firing hand is %.2f m ahead of the spine (over %.2f)" % [how, ahead, MIN_MINIGUN_AHEAD_M])
+
+
+static func _firing_palm(sk: Skeleton3D) -> Vector3:
+	var wrist := sk.find_bone("Middle1.R")
+	var knuckle := sk.get_bone_children(wrist)[0]
+	return sk.global_transform * sk.get_bone_global_pose(wrist).origin.lerp(sk.get_bone_global_pose(knuckle).origin, FigureForeEnd.PALM_SEAT)
