@@ -210,7 +210,7 @@ func _add_unlag_cvar() -> void:
 			log_info("lag compensation limit changed", {"ms": game.max_unlag_ms}))
 
 
-## `stats_report` (gs-game's family cvar): 1 files the players' stats with the backbone. Off by default. The old `arena_stats_report` is a loud renamed shim (fc_renamed_names.gd).
+## `stats_report` (gs-game's family cvar): 1 (the default) files the players' stats, achievements and boards with the backbone. The old `arena_stats_report` is a loud renamed shim (fc_renamed_names.gd).
 func _add_stats_report_cvar() -> void:
 	var _cv := GSGameStatsReport.bind(self,
 		func(on: bool) -> GSResult:

@@ -184,15 +184,14 @@ func rebind_world() -> void:
 	bind_world()
 
 
-## Switches the stats report to the backbone on or off at run time (cvar fc_stats_report, off by default).
-##
-## Needs a backbone client holding STATS_WRITE; the token stays in that client and is never read or logged here.
+## Turns stats, achievement and board reporting on or off (cvar stats_report). The STATS_WRITE token stays in the client.
 func set_reporting(on: bool) -> GSResult:
 	if stats == null:
 		return GSResult.fail(GSError.CODE_STATE, "There is no stats tracker.")
 
 	if not on:
 		stats.report_to_backbone = false
+		FcBoards.follow_stats(achievements, boards, false)
 		return GSResult.success(false)
 
 	if stats.reporter.client == null:
@@ -200,10 +199,11 @@ func set_reporting(on: bool) -> GSResult:
 
 	if not stats.reporter.is_available():
 		stats.report_to_backbone = false
-		GSLog.warn(CHANNEL, "stats reporting needs a backbone client with STATS_WRITE; staying off")
+		GSLog.info(CHANNEL, "stats reporting needs a backbone client with STATS_WRITE; staying off")
 		return GSResult.fail(GSError.CODE_STATE, "No backbone client to report stats through.")
 
 	stats.report_to_backbone = true
+	FcBoards.follow_stats(achievements, boards, true, stats.reporter.client)
 
 	if _report_timer == null and report_interval > 0.0 and stats.get_node_or_null("ReportTimer") == null:
 		_report_timer = Timer.new()

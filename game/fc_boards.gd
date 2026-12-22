@@ -65,6 +65,29 @@ static func scope_for(mode_id: StringName) -> Dictionary:
 	return {"mode": String(mode_id)}
 
 
+## Achievements and boards follow the stats switch, through the same client.
+static func follow_stats(
+	achievements: GSAchievementTracker, manager: GSLeaderboardManager, on: bool, client: Object = null
+) -> void:
+	if not on:
+		achievements.report_to_backbone = false
+		manager.report_to_backbone = false
+		return
+
+	if achievements.reporter.client == null:
+		achievements.reporter.client = client
+	achievements.report_to_backbone = true
+
+	if manager.reporter.client == null:
+		manager.reporter.client = client
+	if manager.report_to_backbone:
+		return
+	manager.report_to_backbone = true
+	# The site is told each board's name, order and unit before anybody has scored; not awaited.
+	for board: GSLeaderboardDef in manager.definitions():
+		manager.reporter.define(board)
+
+
 ## Files everything a player's session earned, from their gs-stats values.
 ##
 ## [b]One call site, on purpose.[/b] Six boards derived from one values bag is six
@@ -143,4 +166,6 @@ static func _board(
 	board.unit = unit
 	board.decimals = decimals
 	board.page_size = 25
+	# Sent only while the manager's report_to_backbone is on (cvar stats_report).
+	board.publish = true
 	return board

@@ -33,7 +33,7 @@ cvars:
   fc_launch: "0"
   # 1 files the players' stats with the backbone using the server's own ticket; 0 keeps them here.
   # The family cvar; arena_stats_report is its old name (an ERROR shim for one release).
-  stats_report: "0"
+  stats_report: "1"
   # Loadouts on B: players choose by default. An owner restricts them in their cfg/content.yml
   # (docs/modes.md "Loadouts and the owner's rules"), for example snipers only:
   #   mp_loadout_allow: "primary=tag:scoped"

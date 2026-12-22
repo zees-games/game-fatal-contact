@@ -251,7 +251,7 @@ func _setup_finish(timeline: FcLoadTimeline) -> void:
 	if split:
 		FcLoadTimeline.mark("setup: render quality followed")
 		await _setup_frame()
-	# The starter set: the equipped list needs a credential the client does not hold (the server reads it).
+	# The starter set, then the signed-in player's own equipped keys (gs-game follows gs_auth_client where it can).
 	GSLog.result(CHANNEL, "avatar actions", platform.add_avatar_actions(net, _avatar_figure))
 	_suspend_input(platform.is_input_blocked())
 	FcLoadTimeline.mark("setup: platform")

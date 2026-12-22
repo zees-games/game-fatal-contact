@@ -392,7 +392,7 @@ func _test_interface_rest(hud: FcHud, menu, board) -> void:
 ## A kill on the feed becomes a kill reading on the registry's tracker, and reporting is off by default.
 func _stats_event_check(progress) -> void:
 	_check(GSRegistry.get_service(&"gs_stats_tracker") == progress.stats, "the tracker is the gs_stats_tracker service")
-	_check(not progress.stats.report_to_backbone, "stats reporting is off by default")
+	_check(not progress.stats.report_to_backbone, "a game with no module files nothing")
 	var players := _game.players()
 	if players.size() < 2:
 		return
@@ -419,6 +419,39 @@ func _stats_event_check(progress) -> void:
 	var filed: Dictionary = progress.stats.reporter._kills[0] if progress.stats.reporter.pending_kills() > 0 else {}
 	_check(bool(filed.get("killer_bot", false)) and not bool(filed.get("victim_bot", true)) and filed.get("weapon", "") == "rifle", "flagged as a bot killer with its weapon", str(filed))
 	progress.stats.report_to_backbone = false
+	_reporting_switch_check(progress)
+
+
+## Records what a backbone client would be asked to post.
+class FakeBackbone extends RefCounted:
+	var posted: Array[String] = []
+
+	func post_integration(path: String, _body: Dictionary) -> GSResult:
+		posted.append(path)
+		return GSResult.success({})
+
+
+func _reporting_switch_check(progress) -> void:
+	var fake := FakeBackbone.new()
+	progress.stats.reporter.client = fake
+	var on: GSResult = progress.set_reporting(true)
+	_check(
+		on.ok and progress.stats.report_to_backbone and progress.achievements.report_to_backbone
+			and progress.boards.report_to_backbone,
+		"stats_report turns on stats, achievement and board reporting"
+	)
+	_check(fake.posted.size() == progress.boards.definitions().size(), "each board is defined on the site", str(fake.posted))
+	var published: bool = progress.boards.definitions().all(func(board: GSLeaderboardDef) -> bool: return board.publish)
+	_check(published, "every board is published")
+	progress.set_reporting(false)
+	_check(
+		not progress.stats.report_to_backbone and not progress.achievements.report_to_backbone
+			and not progress.boards.report_to_backbone,
+		"and off turns all three off"
+	)
+	progress.stats.reporter.client = null
+	progress.achievements.reporter.client = null
+	progress.boards.reporter.client = null
 
 func _test_progression_rest(defined: int) -> void:
 	_check(
