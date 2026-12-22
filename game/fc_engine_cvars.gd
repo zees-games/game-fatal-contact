@@ -24,6 +24,7 @@ const FcBotThinkMt := preload("fc_bot_think_mt.gd")
 const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcWeaponTickCvars := preload("fc_weapon_tick_cvars.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
+const FcNewerApi := preload("fc_newer_api.gd")
 
 
 ## The native/threaded switches of the bot and motor engines.
