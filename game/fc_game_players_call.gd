@@ -212,13 +212,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		controller.end_tick(_tick, player.body_d)
 		if fine:
 			FcFrameProbe.lap(&"c_end", t_fine)
-	if _head_due:
-		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
-		_head_due = false
-		var t_hp := Time.get_ticks_usec() if fine else 0
-		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
-		if fine:
-			FcFrameProbe.lap(&"pb_head_pass", t_hp)
+	if _head_due or _lanes_due:
+		_run_roster_passes(fine)
 	var rested := state.position
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
 	var outcome: GSWeaponOutcome = null
@@ -267,6 +262,23 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if fine:
 		FcFrameProbe.lap(&"po_out", t_fine)
 		FcFrameProbe.add(&"pl_post", t_post)
+
+
+## The roster-wide native passes of this tick, once each: the post-head pass and the weapon lanes.
+func _run_roster_passes(fine: bool) -> void:
+	if _head_due:
+		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
+		_head_due = false
+		var t_hp := Time.get_ticks_usec() if fine else 0
+		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
+		if fine:
+			FcFrameProbe.lap(&"pb_head_pass", t_hp)
+	if _lanes_due:
+		_lanes_due = false
+		var t_lp := Time.get_ticks_usec() if fine else 0
+		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
+		if fine:
+			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
 
 
 ## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.

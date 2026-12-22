@@ -8,6 +8,8 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcModTools := preload("../game/fc_mod_tools.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
+const FcLanePass := preload("../game/fc_lane_pass.gd")
+const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcDemoSource := preload("../game/fc_demo_source.gd")
 const FcNativePhases := preload("../game/fc_native_phases.gd")
@@ -30,7 +32,7 @@ const MEDDLES: Array[StringName] = [&"slay", &"slap", &"push"]
 const PUSH := Vector3(3.0, 6.0, -2.0)
 
 const SECTIONS := 7
-const CHECKS := 48
+const CHECKS := 50
 ## The idle check's threshold in the activity column's section: short enough that a dead player goes idle.
 const IDLE_SECONDS := 0.5
 
@@ -317,10 +319,16 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	FcNativeTick.state_rows = PackedInt64Array([0, 0])
 	FcNativeTick.state_diff = ""
 	var begun := FcNativeTick.state_steps
+	FcPlayerBody.lane_verify = true
+	FcPlayerBody.lane_told = 0
+	FcPlayerBody.lane_misses = 0
+	var lane_passes := FcLanePass.passes
 	var long_way: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
 	FcNativeTick.check_weapons = false
 	stepped = FcNativeTick.steps - stepped
 	begun = FcNativeTick.state_steps - begun
+	FcPlayerBody.lane_verify = false
+	lane_passes = FcLanePass.passes - lane_passes
 	FcPlayer.lean_tick = true
 	# sv_native_motor_state 1 steps gs-sim's server tick once a tick when the library has it (FcNativeTick says loudly what is missing).
 	var has_tick := FcNativeTick.available()
@@ -335,6 +343,11 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	print("  resident player state (GSSimPlayerState): %s, %d ticks begun from it, %d rows compared, %d differ" % [resident_state, begun, sr[0], sr[1]])
 	_check((begun == stepped and sr[0] > 0) if resident_state else begun == 0, "every native tick begins from the resident player state when the library has it (%d of %d)" % [begun, stepped])
 	_check(sr[1] == 0, "the resident rows and senses are the script's values after every step (%d rows)" % sr[0], FcNativeTick.state_diff)
+	# sv_native_weapon_lanes: the lanes answered from resident weapon rows, each one also asked of the script.
+	var lanes := resident_state and FcLanePass._available()
+	print("  weapon lanes from the resident rows (sv_native_weapon_lanes): %s, %d passes, %d player ticks answered, %d differ" % [lanes, lane_passes, FcPlayerBody.lane_told, FcPlayerBody.lane_misses])
+	_check((lane_passes > 0 and FcPlayerBody.lane_told > lane_passes) if lanes else lane_passes == 0, "gs-sim answers the players' weapon lanes when the library and gs-weapon have them (%d passes, %d answers)" % [lane_passes, FcPlayerBody.lane_told])
+	_check(FcPlayerBody.lane_misses == 0, "every lane gs-sim answers is would_idle's and would_cool's (%d differ)" % FcPlayerBody.lane_misses)
 	var derives := has_tick and ClassDB.class_has_method(&"GSSimServerTick", &"derive") and GSFpsTickEvents.new().has_method(&"use_native")
 	print("  native server tick derives the motor edges (GSSimServerTick API 2): %s, %d events" % [derives, FcNativeTick.native_events])
 	_check(FcNativeTick.native_events > 0 if derives else FcNativeTick.native_events == 0, "with gs-sim's derive the native server tick answers the tick's motor edges from events() (%d events)" % FcNativeTick.native_events)

@@ -292,7 +292,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)
 	_activity.begin(match_node)
-	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
+	_arm_roster_passes()
 	_head_ids = ids
 	var rows: GSFpsTickEvents = _tick_events if FcHullGrid.events else null
 	if rows != null and FcNativeTick.players and _players_call_ready():
@@ -353,6 +353,12 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
 	_dispatch_tick_events(rows, ids, t_tb)
 	_close_batch_counts(fine)
+
+
+## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
+func _arm_roster_passes() -> void:
+	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
+	_lanes_due = _native_tick_on and _lane_pass.ready_on(_native_tick, _roster_gen)
 
 
 ## The batched loop's second pass: each prepared player's motor row finished in roster order, with its edges written to

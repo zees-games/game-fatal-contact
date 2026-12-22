@@ -22,6 +22,9 @@ const COL_AIM_HEIGHT := 7
 const COL_WEAPON := 9
 ## The chest a bot aims at on a 1.8 m body (`FcBotsWorld.CHEST`).
 const CHEST := 1.25
+## `GSWeaponArsenal`'s lanes, which an older gs-weapon does not name.
+const LANE_IDLE := 1
+const LANE_COOL := 2
 
 static var _checked := false
 static var _ok := false
@@ -33,6 +36,16 @@ var _arsenal: GSWeaponArsenal = null
 var _motor: GSFpsMotor = null
 ## Written last, so a signal that changed nothing here makes no native call.
 var _weapon: int = -1
+## The command last written ([method push_hands]); -2: none yet.
+var _buttons: int = -2
+var _wanted: int = 0
+var _prev: int = -1
+var _cool := false
+## [code]GSWeaponArsenal.lane_push[/code], bound by name: an older gs-weapon has none and [code]FcLanePass[/code] never asks.
+var _lane_push := Callable()
+## The weapon lane [code]FcLanePass[/code] answered for [member lane_tick] (gs-weapon's LANE_*; -1 ask the script).
+var lane: int = -1
+var lane_tick: int = -1
 
 
 ## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
@@ -92,6 +105,9 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_c = health.revived.connect(push_vitals)
 	_c = health.armour_changed.connect(_on_armour)
 	_c = arsenal.connect(&"held_changed", push_weapon)
+	_lane_push = Callable(arsenal, &"lane_push")
+	_buttons = -2
+	lane_tick = -1
 
 
 ## Gives the row back and stops following the player (who may be leaving the tree).
@@ -110,6 +126,8 @@ func release() -> void:
 	var _r: bool = _table.remove(slot)
 	slot = -1
 	_weapon = -1
+	_lane_push = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	lane_tick = -1
 	_table = null
 	_health = null
 	_arsenal = null
@@ -142,6 +160,30 @@ func push_weapon() -> void:
 	if weapon != _weapon:
 		_weapon = weapon
 		var _w: bool = _table.write(slot, COL_WEAPON, float(weapon))
+
+
+## The weapon's row and the command [param fire] its next tick runs, each written only when it changed. [param cooling]:
+## whether the host takes the cooling lane at all.
+func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
+	var _p: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
+	var buttons := fire.buttons
+	var previous: GSWeaponCommand = weapons._previous_command
+	var prev := previous.buttons if previous != null else -1
+	var cool := cooling and weapons.role == AwWeaponRig.Role.SERVER and (buttons & weapons.ads_button) == 0
+	if buttons != _buttons or fire.slot != _wanted or prev != _prev or cool != _cool:
+		_buttons = buttons
+		_wanted = fire.slot
+		_prev = prev
+		_cool = cool
+		var _w: bool = _table.write_command(slot, buttons, fire.slot, prev, cool)
+
+
+## The lane gs-sim answered for [param tick] when it was asked about [param command] and the weapon is as it was then,
+## else -1.
+func lane_for(tick: int, command: GSWeaponCommand) -> int:
+	if lane_tick != tick or command.buttons != _buttons or command.slot != _wanted or _lane_push.call(_table, slot):  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
+		return -1
+	return lane
 
 
 func _on_damage(_damage: GSDamage) -> void:

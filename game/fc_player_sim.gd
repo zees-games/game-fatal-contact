@@ -299,7 +299,7 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	# The posture feeds the spread (running, air, slide and crouch change the cone): the arsenal asks
 	# [method _idle_posture] for the same fields the context below gets, so a moving player takes this path too.
 	_posture_tick = tick
-	_ask_lanes(tick)
+	_take_lane(tick)
 	if fine_tail:
 		FcFrameProbe.add(&"pt_lanes", t_part)
 		FcFrameProbe.lap(&"ph_tail", t_tail)
@@ -318,6 +318,33 @@ func _ask_lanes(tick: int) -> void:
 	else:
 		_idle_now = weapons.would_idle(_command)
 		_cool_now = not _idle_now and _would_cool(tick)
+
+
+## For the parity suite: an answered lane also asks the script; [member lane_misses] counts the ones that disagree and
+## the script's answer stands. Off in play. [member lane_told]: player ticks gs-sim answered, counted with it on.
+static var lane_verify := false
+static var lane_told: int = 0
+static var lane_misses: int = 0
+
+
+## This tick's weapon lane: [code]FcLanePass[/code]'s answer while it holds, else [method _ask_lanes].
+func _take_lane(tick: int) -> void:
+	var told := state_row.lane_for(tick, _command)
+	if told < 0:
+		_ask_lanes(tick)
+		return
+	_idle_now = told == FcPlayerRow.LANE_IDLE
+	# gs-sim's row does not know the sprint: a carrier who sprints and may not shoot takes the full tick.
+	_cool_now = told == FcPlayerRow.LANE_COOL and controller != null \
+		and not (controller.state.sprinting and not controller.tunables.sprint_can_shoot)
+	if lane_verify:
+		lane_told += 1
+		var idle := weapons.would_idle(_command)
+		var cool := not idle and _would_cool(tick)
+		if idle != _idle_now or cool != _cool_now:
+			lane_misses += 1
+			_idle_now = idle
+			_cool_now = cool
 
 
 ## gs-sim's post-head row for this player ([code]fc_post_head_pass.gd[/code]): the tick it was answered on and its

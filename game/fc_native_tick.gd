@@ -170,6 +170,11 @@ func _rebind_script(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 	return false
 
 
+## Whether every player of the roster built at [param gen] has its row in [member state], in roster order.
+func state_holds(gen: int) -> bool:
+	return _state_ok and state != null and gen == _state_gen
+
+
 ## Ends the players' loop: the tick begun from the players' resident rows (or [method _begin_script]'s), the hull world
 ## bound, one native step [param delta] long. [param gen] moves whenever [param roster] is rebuilt.
 func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, delta: float, gen: int) -> void:
