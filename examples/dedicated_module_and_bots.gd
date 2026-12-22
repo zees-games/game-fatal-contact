@@ -110,6 +110,11 @@ func _teardown() -> void:
 		_game.queue_free()
 
 
+func _test_profiler_commands() -> void:
+	for name: String in ["sv_profiler_record", "sv_profiler_stop", "sv_profiler_status"]:
+		_check(_server.console.find_command(name) != null, "%s is on the server's console" % name)
+
+
 func _test_module_loaded() -> void:
 	_begin()
 	print("")

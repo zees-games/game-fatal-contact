@@ -4,6 +4,8 @@ extends "fc_module_build.gd"
 const FcTeamMenu := preload("fc_team_menu.gd")
 const _Content := preload("fc_content.gd")
 const FcRenamedNames := preload("fc_renamed_names.gd")
+const FcProfilerContext := preload("fc_profiler_context.gd")
+const _Profiler := preload("res://addons/gs_game/runtime/gs_game_profiler.gd")
 ## fc-weapons' `AwWeaponGroups` (API 14), loaded by path: a build on an older fc-weapons has no such class, and naming it would not parse.
 const WEAPON_GROUPS_SCRIPT := "res://addons/fc_weapons/aw_weapon_groups.gd"
 
@@ -148,6 +150,7 @@ func _module_load() -> GSResult:
 	if not netted.ok:
 		return netted.wrap("Fatal Contact netcode could not start")
 
+	_place_profiler()
 	await _build_optional()
 
 	_follow_hibernation()
@@ -344,3 +347,11 @@ func _cmd_restart(ctx: GSCmdContext) -> void:
 func _on_game_freed() -> void:
 	if is_instance_valid(game) and game.is_queued_for_deletion():
 		game = null
+
+
+## sv_profiler_record/stop/status for a dedicated server's console and RCON, and for the solo server process. Null
+## where a profiler is already placed in this process (it covers the server too). Idle until a recording starts.
+func _place_profiler() -> void:
+	var profiler := _Profiler.add(self)
+	_Profiler.install_server(profiler)
+	FcProfilerContext.install(profiler, game, bridge)

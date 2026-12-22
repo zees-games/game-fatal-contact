@@ -163,6 +163,7 @@ func _bind_host_console() -> void:
 	add_child(host_console)
 	await host_console.attach(bridge, presentation.console if presentation != null else null,
 		presentation.local_console if presentation != null else null)
+	_link_host_profiler()
 	var args := OS.get_cmdline_user_args()
 	var index := args.find("--bot_difficulty")
 	var settings: Object = presentation.settings if presentation != null else null
@@ -173,6 +174,23 @@ func _bind_host_console() -> void:
 	if settings != null and not settings.changed.is_connected(_on_host_bot_setting):
 		settings.changed.connect(_on_host_bot_setting)
 	host_console.run_launch_commands(args)
+
+
+## The server process is recorded over the same window as this client (F10, `profiler_capture`), its report
+## beside the client's as `server-profile-*`. Loaded by path: an older gs-profiler has no companion.
+func _link_host_profiler() -> void:
+	const COMPANION := "res://addons/gs_profiler/runtime/gs_profiler_companion.gd"
+	if not ResourceLoader.exists(COMPANION):
+		return
+	var profiler: Object = GSRegistry.get_service(&"gs_profiler")
+	while profiler == null:
+		var registered: Array = await GSRegistry.signals().service_registered
+		if registered[0] == &"gs_profiler":
+			profiler = registered[1]
+	var companion: Node = (load(COMPANION) as GDScript).new()
+	companion.name = "ProfilerCompanion"
+	host_console.add_child(companion)
+	companion.call(&"link", profiler, host_console.ask)
 
 
 func _on_host_bot_setting(key: StringName, value: Variant, _why: StringName) -> void:
