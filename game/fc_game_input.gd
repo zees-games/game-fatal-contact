@@ -112,6 +112,14 @@ func _release_from_round(id: int, player: FcPlayer) -> void:
 	player.arsenal.disabled = false
 	var _r := GSFpsAdminModifiers.set_frozen(player.controller, false)
 
+## The players [method _sync_round_freeze] looks at: gs-sim names those whose hold must change (`sv_native_round_freeze`), else everybody.
+func _freeze_moves(want: bool) -> Variant:
+	var table: Object = state_table() if FcSideLoops.round_freeze else null
+	if table == null or not table.has_method(&"hold_moves"):  # perf-lint: allow dynamic_call older gs-sim has no hold_moves; only while frozen or releasing
+		return player_ids()
+	return table.call(&"hold_moves", PackedInt64Array(_round_frozen_ids.keys()), want)  # perf-lint: allow dynamic_call,alloc the same older gs-sim; only the few held
+
+
 ## Holds every living player still, unarmed and unhurtable while [method round_frozen], and
 ## lets exactly those go afterwards; an admin's own freeze or god mode is left alone.
 func _sync_round_freeze() -> void:
@@ -119,8 +127,10 @@ func _sync_round_freeze() -> void:
 	_round_frozen_want = want
 	if not want and _round_frozen_ids.is_empty():
 		return
-	for id in player_ids():
-		var player: FcPlayer = _players[id]
+	for id: int in _freeze_moves(want):
+		var player: FcPlayer = _players.get(id)
+		if player == null:
+			continue
 		if want and player.health.alive:
 			_freeze_for_round(id, player)
 		elif _round_frozen_ids.has(id):

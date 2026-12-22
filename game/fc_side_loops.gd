@@ -43,6 +43,12 @@ static var grenades := true
 ## The living players the horde reads three times a tick come from their native rows (`fc_horde_rows.gd`).
 static var horde := true
 
+## Only the players whose round-freeze hold must change are named, from their native rows (`fc_game_input.gd`).
+static var round_freeze := true
+
+## Which map weapon points refill this tick comes from GameSpice Sim's deadlines (`fc_weapon_spawns.gd`).
+static var spawn_waits := true
+
 ## The gs-player-controller level that marks a motor row stale whenever script writes the state it mirrors.
 const _MARKS_LEVEL := 72
 ## 1 when it does, 0 when it is older, -1 before the first ask.
@@ -69,6 +75,8 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_toys", toys, "GameSpice Sim names the players near a loose toy", _set_toys)
 	_bind(add_cvar, "sv_native_grenades", grenades, "GameSpice Sim names the players near a fire or a utility grenade", _set_grenades)
 	_bind(add_cvar, "sv_native_horde", horde, "GameSpice Sim tells the horde who lives, where and how loud", _set_horde)
+	_bind(add_cvar, "sv_native_round_freeze", round_freeze, "GameSpice Sim names whom the round freeze must hold or let go", _set_round_freeze)
+	_bind(add_cvar, "sv_native_spawn_waits", spawn_waits, "GameSpice Sim holds the map weapons' respawn waits, from the next map", _set_spawn_waits)
 	_bind(add_cvar, "sv_native_map_volumes", true, "GameSpice Sim names the map volumes some player touches", _set_map_volumes)
 
 
@@ -131,6 +139,14 @@ static func _set_grenades(_old: String, value: String) -> void:
 
 static func _set_horde(_old: String, value: String) -> void:
 	horde = value.to_float() >= 0.5
+
+
+static func _set_round_freeze(_old: String, value: String) -> void:
+	round_freeze = value.to_float() >= 0.5
+
+
+static func _set_spawn_waits(_old: String, value: String) -> void:
+	spawn_waits = value.to_float() >= 0.5
 
 
 static func _set_map_volumes(_old: String, value: String) -> void:

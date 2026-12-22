@@ -12,20 +12,21 @@ const FcPlayerZones := preload("../game/fc_player_zones.gd")
 const FcPresenceNear := preload("../game/fc_presence_near.gd")
 const FcSideLoops := preload("../game/fc_side_loops.gd")
 const FcToyNear := preload("../game/fc_toy_near.gd")
+const FcWeaponSpawns := preload("../game/fc_weapon_spawns.gd")
 
 ## `sv_native_unlag_rows`, `sv_native_stomps`, `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
-## `sv_native_grenades`, `sv_native_zones` and `sv_native_progress`, each at 0 against 1: a bot match with forced stomps plays
+## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze` and `sv_native_spawn_waits`, each at 0 against 1: a bot match with forced stomps plays
 ## the same both ways, and every "who is near" answer keeps whoever the script's test would accept. A missing native class fails.
 
 const TICK_RATE := 66
 const BOTS := 8
 const SECONDS := 8.0
-const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"GSSimFalls", &"GSSimUnlagRing", &"GSSimGoals"]
+const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"GSSimFalls", &"GSSimUnlagRing", &"GSSimGoals", &"GSSimDeadlines"]
 ## Where the placed players stand; the last is far from everything.
 const SPOTS: Array[Vector3] = [Vector3(0, 0.1, 0), Vector3(8, 0.1, 0), Vector3(-8, 0.1, 0), Vector3(0, 0.1, 8), Vector3(70, 0.1, 70)]
 
-const SECTIONS := 4
-const CHECKS := 34
+const SECTIONS := 6
+const CHECKS := 42
 
 var _entered := 0
 var _completed := 0
@@ -44,13 +45,16 @@ func _run() -> void:
 	await _test_match()
 	await _test_near()
 	_test_progress()
+	await _test_freeze()
+	_test_spawn_waits()
 	_restore(was)
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
 func _switches() -> Array[bool]:
 	return [FcSideLoops.unlag_rows, FcSideLoops.stomps, FcSideLoops.presence, FcSideLoops.knives, FcSideLoops.toys,
-		FcSideLoops.grenades, FcSideLoops.player_zones, FcSideLoops.progress_goals]
+		FcSideLoops.grenades, FcSideLoops.player_zones, FcSideLoops.progress_goals,
+		FcSideLoops.round_freeze, FcSideLoops.spawn_waits]
 
 
 func _restore(to: Array[bool]) -> void:
@@ -62,10 +66,12 @@ func _restore(to: Array[bool]) -> void:
 	FcSideLoops.grenades = to[5]
 	FcSideLoops.player_zones = to[6]
 	FcSideLoops.progress_goals = to[7]
+	FcSideLoops.round_freeze = to[8]
+	FcSideLoops.spawn_waits = to[9]
 
 
 func _set_all(on: bool) -> void:
-	_restore([on, on, on, on, on, on, on, on])
+	_restore([on, on, on, on, on, on, on, on, on, on])
 
 
 func _test_classes() -> void:
@@ -322,4 +328,75 @@ func _test_progress() -> void:
 	_check(on and apart == 0 and flushes == 2 and is_equal_approx(table.played(1), held), "played seconds fall due when the script's do", "%d apart, %d flushes" % [apart, flushes])
 	FcSideLoops.progress_goals = false
 	_check(not table.on(played), "sv_native_progress 0: the script walks")
+	_completed += 1
+
+
+## Who is held after a freeze, a death under it, an admin's own freeze and the release, plus whether rows named them.
+func _freeze_run(on: bool) -> Array:
+	_set_all(on)
+	var game := _arena(4)
+	game.tick({})
+	var table: Object = game.state_table()
+	var named := table != null and table.has_method(&"hold_moves")
+	var seen := PackedStringArray()
+	var _a := GSFpsAdminModifiers.set_frozen((game._players[103] as FcPlayer).controller, true)
+	for state: int in [GSMatch.State.MATCH_END, GSMatch.State.MATCH_END, GSMatch.State.LIVE]:
+		game.match_node.state = state
+		game._sync_round_freeze()
+		var row := PackedStringArray()
+		for id in 4:
+			var p: FcPlayer = game._players[100 + id]
+			var _r := row.append("%s%s" % [int(GSFpsAdminModifiers.is_frozen(p.controller)), int(p.arsenal.disabled)])
+		var _s := seen.append(" ".join(row))
+		(game._players[102] as FcPlayer).health.alive = false
+		(game._players[102] as FcPlayer).state_row.push_vitals()
+	await _drop(game)
+	return [seen, named]
+
+
+func _test_freeze() -> void:
+	_entered += 1
+	var script: Array = await _freeze_run(false)
+	var native: Array = await _freeze_run(true)
+	_check(native[1], "sv_native_round_freeze 1: the player table names the holds (GSSimPlayerState.hold_moves)")
+	_check(script[0][0] == "11 11 11 10" and script[0][2] == "00 00 00 10", "the script holds, then lets go all but the admin's", str(script[0]))
+	_check(native[0] == script[0], "the same holds with the rows", "script %s native %s" % [script[0], native[0]])
+	_completed += 1
+
+
+## What refills on each step of a fixed walk over three waits, with no match behind the points.
+func _spawn_run(on: bool) -> Array:
+	_set_all(on)
+	var spawns := FcWeaponSpawns.new()
+	spawns.refresh()
+	spawns._due = FcSideLoops.create(FcSideLoops.spawn_waits, &"GSSimDeadlines")
+	var native := spawns._due != null
+	var seen := PackedStringArray()
+	for i in 3:
+		var point := "p%d" % i
+		spawns._points[point] = {"respawn_sec": [2.05, 1.05, 2.05][i]}
+		spawns._drop_point[i] = point
+		spawns._on_removed(i, 0)
+	for step in 30:
+		spawns._physics_process(0.1)
+		var left := PackedStringArray()
+		for i in 3:
+			var point := "p%d" % i
+			var waits: bool = int(spawns._due.call(&"due", 1 << 62).find(spawns._due_keys.get(point, -1))) >= 0 if native else spawns._waiting.has(point)
+			if waits:
+				var _l := left.append(point)
+		var _s := seen.append(",".join(left))
+	spawns.free()
+	return [seen, native]
+
+
+func _test_spawn_waits() -> void:
+	_entered += 1
+	# The refills themselves warn about a point with no weapon; only their timing is read.
+	var script := _spawn_run(false)
+	var native := _spawn_run(true)
+	_check(native[1], "sv_native_spawn_waits 1: GSSimDeadlines holds the waits")
+	_check(not script[1], "sv_native_spawn_waits 0: the script walks them")
+	_check(script[0][0] == "p0,p1,p2" and script[0][15] == "p0,p2" and script[0][29] == "", "the waits end in turn", str(script[0]))
+	_check(native[0] == script[0], "each point refills on the script's step", "script %s native %s" % [script[0], native[0]])
 	_completed += 1

@@ -3,6 +3,7 @@ extends Node
 
 const FcContent := preload("fc_content.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const CHANNEL := &"fc.weapon_spawns"
 
 var game: Object = null
@@ -11,6 +12,13 @@ var _on_point: Dictionary = {}
 var _drop_point: Dictionary = {}
 ## Point id -> seconds until it refills.
 var _waiting: Dictionary = {}
+## `sv_native_spawn_waits`: GSSimDeadlines holds the waits instead of [member _waiting], read at each [method refresh]; null walks them here.
+var _due: Object = null
+## Its key -> point id, and back.
+var _due_ids: Array[String] = []
+var _due_keys: Dictionary[String, int] = {}
+## The clock its waits are due on, in nanoseconds: it runs while one is held.
+var _clock_ns := 0
 var _points: Dictionary = {}
 var _rules: GSWeaponDropRules = null
 var _wired: GSWeaponDrops = null
@@ -30,6 +38,9 @@ func refresh() -> void:
 	_on_point.clear()
 	_drop_point.clear()
 	_waiting.clear()
+	_due = FcSideLoops.create(FcSideLoops.spawn_waits, &"GSSimDeadlines")
+	_due_ids.clear()
+	_due_keys.clear()
 	_points.clear()
 	var map: Object = game.get("map")
 	var stack: Object = game.get("player_stack")
@@ -76,11 +87,21 @@ func _on_removed(drop_id: int, _taker: int) -> void:
 	_drop_point.erase(drop_id)
 	_on_point.erase(point_id)
 	var wait := float(_points.get(point_id, {}).get("respawn_sec", 0.0))
-	if wait > 0.0:
+	if wait <= 0.0:
+		return
+	if _due == null:
 		_waiting[point_id] = wait
+		return
+	if not _due_keys.has(point_id):
+		_due_keys[point_id] = _due_ids.size()
+		_due_ids.append(point_id)
+	_due.call(&"set_due", _due_keys[point_id], _clock_ns + roundi(wait * 1e9))
 
 
 func _physics_process(delta: float) -> void:
+	if _due != null:
+		_refill_due(delta)
+		return
 	if _waiting.is_empty():
 		return
 	for point_id: String in _waiting.keys():
@@ -88,3 +109,14 @@ func _physics_process(delta: float) -> void:
 		if float(_waiting[point_id]) <= 0.0:
 			_waiting.erase(point_id)
 			_fill(point_id)
+
+
+## [method _physics_process] with the waits in gs-sim: only the points due this tick come back, in the order they emptied.
+func _refill_due(delta: float) -> void:
+	if int(_due.call(&"size")) == 0:  # perf-lint: allow dynamic_call GSSimDeadlines may be missing, so it is not a type here
+		return
+	_clock_ns += roundi(delta * 1e9)
+	var due: PackedInt64Array = _due.call(&"due", _clock_ns)  # perf-lint: allow dynamic_call the same
+	for key: int in due:
+		_due.call(&"clear", key)  # perf-lint: allow dynamic_call the same, only on a refill
+		_fill(_due_ids[key])
