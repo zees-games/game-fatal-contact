@@ -1,9 +1,7 @@
 extends RefCounted
-## The spread states of resting and cooling weapons in gs-sim (cvar sv_native_weapon_spread, docs/native-server-tick.md). From a player's
-## second idle tick in a row its weapon's spread state is lent to the resident table (gs-weapon's
-## [code]idle_lend[/code]) and one [code]run_spreads[/code] call ticks every lent state from the motor's own row: no posture
-## row, batch entry or outcome is made for it. A weapon whose trigger is held inside its cadence lends the same way (gs-weapon's
-## [code]cooling_lend[/code]); its arsenal still counts the tick in script. Any read or write of the state by script takes it back first.
+## The spread states of resting and cooling weapons in gs-sim (cvar sv_native_weapon_spread, docs/native-server-tick.md):
+## gs-weapon's [code]idle_lend[/code] / [code]cooling_lend[/code] lends one, one [code]run_spreads[/code] call ticks them all
+## from the motor's row, and any script read or write of a state takes it back first.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
