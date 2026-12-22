@@ -24,6 +24,8 @@ const GSW_LEVEL := 88
 ## `GSSimPlayerState`'s level with `moved_commands`, and its buttons for a player not asked about.
 const COMMANDS_API := 12
 const COMMAND_NONE := -9223372036854775807 - 1
+## `GSSimPlayerState`'s level with `leave_walk`.
+const LEAVE_API := 14
 ## `GSSimPlayerState`'s GATE and WALK flags.
 const GATE_OPEN := 1
 const GATE_SHOOTS_SPRINTING := 2
@@ -35,6 +37,11 @@ const WALK_SPREADS := 8
 static var enabled := true
 ## cvar sv_native_walk_commands: 1 has gs-sim say whose command moved, 0 compares each player's in script.
 static var commands := true
+## cvar sv_native_walk_leave: 1 has gs-sim say what each settled turn it took still changes on the player, 0 writes it all.
+static var leaves := true
+## Settled turns that wrote only that, for the parity suite.
+static var left_lean: int = 0
+static var _leaves_ok := false
 static var _commands_ok := false
 static var _aims_ok := false
 static var _checked := false
@@ -69,6 +76,7 @@ static func available() -> bool:
 		FcPlayerRow.resident = _ok
 		_commands_ok = _ok and state >= COMMANDS_API
 		_aims_ok = _ok and state >= FcWalkAims.STATE_API
+		_leaves_ok = _ok and state >= LEAVE_API
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
 	return _ok
@@ -208,3 +216,11 @@ func reach(from: int, limit: int, native: Object) -> int:
 	var end: int = native.walk_rows(from, limit)
 	FcWalkSpans.taken += end - from
 	return end
+
+
+## One word per row of the run [method reach] just took: -1 for a quiet turn, else [FcPlayerBody]'s LEFT flags. Empty when
+## script writes every turn whole.
+func left(from: int, to: int) -> PackedInt32Array:
+	if not (leaves and _leaves_ok and queues) or overruled or not FcPlayerBody.eyes_on_shot or not FcPlayerBody.lean_tick:
+		return PackedInt32Array()
+	return _ruled.leave_walk(from, to)

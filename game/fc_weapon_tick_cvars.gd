@@ -114,3 +114,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkAims.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_walk_leave", "1" if FcWalkRows.leaves else "0",
+		"1: gs-sim says what each settled turn it took still changes on the player, and only that is written (same states); 0: script writes every such turn whole",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkRows.leaves = new_value.to_float() >= 0.5)

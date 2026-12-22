@@ -24,7 +24,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 20
+const CHECKS := 21
 
 var _entered := 0
 var _completed := 0
@@ -104,6 +104,8 @@ func _run() -> void:
 		"the rows answered ticks only with the cvar on, with no fewer turns in runs (%d, %d turned over; %d turns to %d)" % [asked[6], asked_turned[6], asked[4], through[4]])
 	_check(through[7] == 0 and (not rows or not FcSpreadPass._due_ok or (asked[7] > 0 and asked_turned[7] < asked[7])),
 		"gs-sim queued spreads itself only in the walks it asked (%d, %d turned over)" % [asked[7], asked_turned[7]])
+	_check(through[8] == 0 and (not rows or not FcWalkRows._leaves_ok or (asked[8] > 0 and asked_turned[8] < asked[8])),
+		"settled turns wrote back only their changes where gs-sim named them (%d, %d turned over)" % [asked[8], asked_turned[8]])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -118,7 +120,8 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 ## The cvars the matches turn, in [method _restore]'s order.
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
-		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled]
+		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled,
+		FcWalkRows.leaves]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -133,6 +136,7 @@ func _restore(was: Array[bool]) -> void:
 	FcSpreadPass.due_enabled = was[8]
 	FcWalkRows.commands = was[9]
 	FcWalkAims.enabled = was[10]
+	FcWalkRows.leaves = was[11]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -149,6 +153,7 @@ func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> v
 		FcSpreadPass.due_enabled = second % 8 < 4
 		FcWalkRows.commands = second % 3 != 1
 		FcWalkAims.enabled = second % 3 != 2
+		FcWalkRows.leaves = second % 4 != 3
 
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
@@ -158,6 +163,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 	FcSpreadPass.due_enabled = true
 	FcWalkRows.commands = true
 	FcWalkAims.enabled = true
+	FcWalkRows.leaves = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
@@ -203,6 +209,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 	var quiet_taken0 := FcWalkSpans.quiet_taken
 	var passes0 := FcWalkRows.passes
 	var due0 := FcSpreadPass.due_ticks
+	var lean0 := FcWalkRows.left_lean
 	var digests := PackedStringArray()
 	var rose := 0
 	var held := PackedFloat64Array()
@@ -233,13 +240,16 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
 				s.tick, s.mode, p.health.health, p.health.armour, p.health.last_damage_tick, 1.0 if p.health.alive else 0.0,
 				p._fit_k, eye.x, eye.y, eye.z, 1.0 if p.aiming else 0.0, 1.0 if p._idle_now else 0.0, 1.0 if p._cool_now else 0.0])
+			# What a lean write-back (sv_native_walk_leave) may skip.
+			if p.health.alive:
+				row.append_array([p.global_position.x, p.global_position.y, p.global_position.z, p._command.slot, p._command.buttons, p._command.yaw, p._command.pitch])
 			# Now and then: the read takes the lent spread state back.
 			if tick_index % 47 == 46:
 				var _a := row.append(p.weapons.spread_now())
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0, FcWalkSpans.quiet_taken - quiet_taken0, FcWalkRows.passes - passes0, FcSpreadPass.due_ticks - due0]
+	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0, FcWalkSpans.quiet_taken - quiet_taken0, FcWalkRows.passes - passes0, FcSpreadPass.due_ticks - due0, FcWalkRows.left_lean - lean0]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

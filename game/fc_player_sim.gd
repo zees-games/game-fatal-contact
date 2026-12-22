@@ -517,6 +517,42 @@ func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: flo
 	_posture_tick = tick
 
 
+## `GSSimPlayerState.leave_walk`'s flags.
+const LEFT_FRESH := 1
+const LEFT_MOVED := 2
+const LEFT_COMMAND := 4
+const LEFT_SPRINT := 8
+const LEFT_COOL := 16
+
+
+## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn straight after another: only what [param word]
+## says changed is written, the rest stands from the tick before. A spawn may have rebuilt the hitboxes, so their scale is compared.
+func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, word: int) -> void:
+	var state := controller.state
+	var row := state_row
+	_settled_tick = -1
+	_post_moved = false
+	if hitboxes != null and (k != _fit_k or not FcHullGrid.enabled):
+		_fit_hitboxes_k(k)
+	if (word & LEFT_MOVED) != 0 and _map.mechanics != null:
+		global_position = state.position
+	if (word & LEFT_COMMAND) != 0:
+		_command.slot = fire.slot
+		_command.buttons = fire.buttons
+		aiming = _command.is_pressed(BUTTON_AIM)
+	_command.yaw = state.yaw
+	_command.pitch = state.pitch
+	if tick >= row.regen_at:
+		row.step_regen(tick, delta)
+	_posture_tick = tick
+	_cool_now = (word & LEFT_COOL) != 0
+	_idle_now = not _cool_now
+	protected_view = false
+	weapons._last_tick = tick
+	row._idle_rev = row.hands_rev
+	row._idle_tick = tick
+
+
 ## Settles the weapon a client's firing command says it fired with ([member fire_weapon]) in hand before the weapon tick judges the shot, when this
 ## server's copy of the switch runs behind the client's: a slot request carried on a lost or repeated command started the switch a tick or more later
 ## here, and the shot the client drew was refused as "Switching." (or fired the holstered gun) while the client counted a hit.

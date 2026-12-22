@@ -7,6 +7,8 @@ extends "fc_game_input.gd"
 
 ## gs-player-controller's level whose batched call takes rows the game filled ([code]tick_filled[/code]).
 const FILL_LEVEL := 60
+const FcPlayerRow := preload("fc_player_row.gd")
+const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 
 
@@ -256,6 +258,11 @@ func _pc_span_post(from: int, to: int) -> void:
 			var walked: FcPlayer = _players[_pc_ids[i]]
 			if walked._settled_tick != _tick:
 				_spread_pass.withdraw(walked)
+	elif queued:
+		var words := _walk_rows.left(from, to)
+		if words.size() == to - from:
+			FcFrameProbe.add_spent(&"p_controller", _span_left(from, words))
+			return
 	for i in range(from, to):
 		var id: int = _pc_ids[i]
 		var player: FcPlayer = _players[id]
@@ -266,6 +273,48 @@ func _pc_span_post(from: int, to: int) -> void:
 		else:
 			spent += _span_quiet(i, motor_rows[i], id, player)
 	FcFrameProbe.add_spent(&"p_controller", spent)
+
+
+## [method _pc_span_post] with [param words] from [method FcWalkRows.left]. Returns the microseconds the controllers took.
+func _span_left(from: int, words: PackedInt32Array) -> int:
+	var spent := 0
+	var lean := 0
+	var cooled := 0
+	var out := _settled_pass._out
+	var anchored := not _protect_anchor.is_empty()
+	var motor_rows: PackedInt32Array = _ctl_batch.rows
+	for k in range(words.size()):
+		var i := from + k
+		var word := words[k]
+		var id: int = _pc_ids[i]
+		var player: FcPlayer = _players[id]
+		if word < 0:
+			spent += _span_quiet(i, motor_rows[i], id, player)
+			continue
+		spent += player.ctl_usec
+		var fire: GSWeaponCommand = _batch_pairs[i][1]
+		if (word & FcPlayer.LEFT_FRESH) != 0:
+			_settled_pass.leave(player, _tick, _pc_delta, fire, _spread_pass, true)
+			_post_unprotected(id, player)
+			continue
+		player.settled_again(_tick, _pc_delta, fire, out[player._settled_at + 1], word)
+		if anchored:
+			_protect_anchor.erase(id)
+		if (word & FcPlayer.LEFT_SPRINT) != 0:
+			_spread_pass.put(player, _tick)
+		else:
+			_spread_pass._due += 1
+		lean += 1
+		cooled += int((word & FcPlayer.LEFT_COOL) != 0)
+	FcWalkRows.left_lean += lean
+	FcSettledPass.turns += lean
+	FcPlayer.head_fast += lean
+	if map.mechanics != null:
+		FcPlayer.mechanics_skips += lean
+	FcSpreadPass.cool_ticks += cooled
+	FcPlayerRow.clock_skips += cooled
+	post_outcome_fast_count += lean
+	return spent
 
 
 ## A quiet turn of a run: its body's writes, then its weapon tick waits in the post lane as [method _finish_batched_player]
