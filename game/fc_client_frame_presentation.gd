@@ -121,11 +121,29 @@ static func roam_hint_for(roaming: bool, can_roam: bool) -> String:
 func _in_replay_view() -> bool:
 	return is_inside_tree() and KillPovRules.is_replay_camera(get_viewport().get_camera_3d())
 
+const FcMapIo := preload("fc_map_io.gd")
+## How often the use prompt's ray is cast, in milliseconds: a prompt 50 ms late reads the same, and it was a ray every frame.
+const PICKUP_HINT_MSEC := 50
+var _pickup_hint_msec: int = -PICKUP_HINT_MSEC
+var _pickup_hint_text: String = ""
+
 ## The prompt for the dropped weapon in front of the player, which the use key takes; empty when none.
 func _pickup_hint() -> String:
-	if game.map_io != null and player != null and player.is_alive():
-		var aimed: Dictionary = game.map_io.aim_from(player.camera.global_position, -player.camera.global_basis.z)
-		if not aimed.is_empty() and game.map_io.use.in_reach(aimed):
+	if game.map_io == null or player == null or not player.is_alive():
+		_pickup_hint_msec = -PICKUP_HINT_MSEC
+		return ""
+	var now := Time.get_ticks_msec()
+	if now - _pickup_hint_msec >= PICKUP_HINT_MSEC:
+		_pickup_hint_msec = now
+		_pickup_hint_text = _aimed_hint()
+	return _pickup_hint_text
+
+## The usable map entity under the crosshair and in reach, by one ray; empty when none.
+func _aimed_hint() -> String:
+	if player.camera != null:
+		var io: FcMapIo = game.map_io
+		var aimed := io.aim_from(player.camera.global_position, -player.camera.global_basis.z)
+		if not aimed.is_empty() and io.use.in_reach(aimed):
 			return String(aimed["label"])
 	return ""
 
@@ -395,6 +413,10 @@ func _on_flash_switch(_want: bool) -> void:
 ## the own body's head (drawn as a shadow only) from inside, and threw the player's own face shadow down the beam.
 const EYE_BEAM_OFFSET := Vector3(0.0, 0.05, -0.2)
 
+## What the eye's light is told, kept so a frame builds no dictionary ([method GSFlashlight.apply_state] only reads it).
+const FLASH_ON := {"on": true}
+const FLASH_OFF := {"on": false}
+
 ## The eye's light follows the server (but not for 0.4 s after our own switch, which shows at once); everyone else's beams follow theirs.
 func _present_flashlights() -> void:
 	if player == null or player.camera == null or game == null:
@@ -419,36 +441,48 @@ func _present_flashlights() -> void:
 		flash.reparent(player.camera, false)
 	if _watching_other():
 		_flash_ticks = 0
-		flash.apply_state({"on": false})
+		flash.apply_state(FLASH_OFF)
 	elif Time.get_ticks_msec() - _flash_msec > 400:
-		flash.apply_state({"on": player.flashlight and player.is_alive()})
+		flash.apply_state(FLASH_ON if player.flashlight and player.is_alive() else FLASH_OFF)
 	if flash_crowd == null or not is_instance_valid(flash_crowd):
 		flash_crowd = GSFlashlightCrowd.new()
 		flash_crowd.name = "Flashlights"
 		flash_crowd.config = cfg
 		flash_crowd.audio = _flash_audio_ref()
 		add_child(flash_crowd)
+		_flash_lit_was.clear()
 	flash_crowd.set_viewer(camera_position())
-	_flash_seen.clear()
-	# Only lit beams (and a beam switching) need the muzzle and aim: an unlit body that was unlit
-	# skips both reads and the place, which most of 32 bodies are every frame.
-	for other: FcPlayer in game.players():
-		var key: Variant = other.player_id
-		_flash_seen.append(key)
+	# Only a lit beam, a beam switching and a player's first sighting (told once, so their first switch clicks) cost
+	# anything: an unlit body that stays unlit, which most of 32 are every frame, is two field reads and a lookup.
+	var players := game.players()
+	for other: FcPlayer in players:
+		var key := other.player_id
 		var lit: bool = other != player and other.flashlight and other.is_alive()
-		var was: bool = _flash_lit_was.get(key, false)
-		if lit or lit != was:
+		var known := _flash_lit_was.has(key)
+		var was: bool = known and _flash_lit_was[key]
+		if known and not lit and not was:
+			continue
+		if lit or was:
 			# Placed before set_lit, so a switch click sounds where the beam is now.
 			flash_crowd.place(key, other.muzzle_position(), other.aim_direction())
+		if known and lit == was:
+			continue
 		flash_crowd.set_lit(key, lit)
-		if lit and not was:
-			flash_crowd.place(key, other.muzzle_position(), other.aim_direction())
 		_flash_lit_was[key] = lit
+		if lit:
+			flash_crowd.place(key, other.muzzle_position(), other.aim_direction())
+	# Every player drawn is in the table by now, so it is longer only when somebody left.
+	if _flash_lit_was.size() > players.size():
+		_forget_gone_beams(players)
+
+func _forget_gone_beams(players: Array[FcPlayer]) -> void:
+	_flash_seen.clear()
+	for other: FcPlayer in players:
+		_flash_seen.append(other.player_id)
 	flash_crowd.retain(_flash_seen)
-	if _flash_lit_was.size() != _flash_seen.size():
-		for key: Variant in _flash_lit_was.keys():
-			if not _flash_seen.has(key):
-				_flash_lit_was.erase(key)
+	for key: Variant in _flash_lit_was.keys():
+		if not _flash_seen.has(key):
+			_flash_lit_was.erase(key)
 
 ## Settles the view along the wall over about a tenth of a second instead of snapping it.
 func _ease_view_turn(delta: float) -> void:
