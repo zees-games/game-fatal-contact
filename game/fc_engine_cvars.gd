@@ -73,6 +73,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotBrain as Script).set(&"native_recall", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_roam", "1",
+		"Bots hold their goal's post, walk their route and find a hunt's nearest enemy in Rust (GSSimBotMind.roam) when gs_sim has it and bot_native_act is on. 0: in script, the same steps.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_roam", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
