@@ -13,11 +13,19 @@ static var speed_writes := 0
 ## Ticks between two looks at every spectator's target when no death, spawn or departure asks for one; 0 looks every tick.
 static var spectate_recheck := 16
 
+## The players near a pickup come from their native rows, so the drops look at nobody else.
+static var roster_takers := true
+
+## GameSpice Stats' summing class, by path: the pinned addon may be older than it.
+const _STAT_TALLY := "res://addons/gs_stats/runtime/gs_stats_tally.gd"
+
 
 static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_shot_stats", shot_stats, "GameSpice Sim counts the shots and classes the misses, from the next match", _set_shot_stats)
 	_bind(add_cvar, "sv_effect_events", effect_events, "effect speeds are written when something changed them", _set_effect_events)
 	_bind(add_cvar, "sv_spectate_events", spectate_recheck > 0, "a spectator's target is looked at when somebody dies, spawns or leaves, and four times a second", _set_spectate_events)
+	_bind(add_cvar, "sv_native_stat_tally", true, "GameSpice Sim sums the stat readings, from the next map", _set_stat_tally)
+	_bind(add_cvar, "sv_native_drop_takers", roster_takers, "GameSpice Sim names the players near a pickup from their own rows", _set_roster_takers)
 
 
 static func _bind(add_cvar: Callable, cvar: String, on: bool, what: String, changed: Callable) -> void:
@@ -34,6 +42,15 @@ static func _set_effect_events(_old: String, value: String) -> void:
 
 static func _set_spectate_events(_old: String, value: String) -> void:
 	spectate_recheck = 16 if value.to_float() >= 0.5 else 0
+
+
+static func _set_roster_takers(_old: String, value: String) -> void:
+	roster_takers = value.to_float() >= 0.5
+
+
+static func _set_stat_tally(_old: String, value: String) -> void:
+	if ResourceLoader.exists(_STAT_TALLY):
+		load(_STAT_TALLY).set(&"native", value.to_float() >= 0.5)
 
 
 ## A new [param cls] when [param on] and the library has it, else null for the script's path.

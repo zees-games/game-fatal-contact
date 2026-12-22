@@ -4,6 +4,7 @@ extends "fc_game_unlag.gd"
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
 const FcNativeShots := preload("fc_native_shots.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
 var _native_tracer: FcNativeShots = null
@@ -704,6 +705,14 @@ func _drop_sweepers() -> Dictionary:
 	sweepers.clear()
 	if drops != null and not drops.has_work():
 		return sweepers
+	if FcSideLoops.roster_takers and _native_tick_on and _native_tick.state_holds(_roster_gen):
+		var named: Variant = drops.takers_in(_native_tick.state, _tick)
+		if named != null:
+			for id: int in named:
+				var near: FcPlayer = _players.get(id)
+				if near != null and near.is_alive():
+					sweepers[id] = near
+			return sweepers
 	for id in player_ids():
 		var p: FcPlayer = _players[id]
 		if p.is_alive():

@@ -270,6 +270,16 @@ func has_work() -> bool:
 	return is_authority and field != null and not (_live.is_empty() and _packs.is_empty())
 
 
+## The living players of [param state] (GSSimPlayerState) that may have a pickup in reach, in id order as the game's own
+## walk; null when the field or the library cannot say, and the game hands over everybody.
+func takers_in(state: Object, tick: int) -> Variant:
+	if not pickup_native or not field.has_method(&"names_takers") or not field.call(&"names_takers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
+		return null
+	var named: PackedInt64Array = field.call(&"takers_in", state, tick)  # perf-lint: allow dynamic_call same
+	named.sort()
+	return named
+
+
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
 ## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
 ## in reach of a pickup is replaced by such an entry.
