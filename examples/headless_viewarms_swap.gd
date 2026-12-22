@@ -49,6 +49,8 @@ var _finished := 0
 ## Over the swap so far: the nearest a drawn hand or forearm joint came to the eye (m), the most of the view a hand spanned.
 var _near := INF
 var _big := 0.0
+## Which hand spanned the most of the view, how far off it was and what it was doing.
+var _big_at := ""
 ## Over the swap so far, every drawn mesh of the arms and the view model nearer the eye than MESH_NEAR_M: path -> nearest (m).
 var _close := {}
 const MESH_NEAR_M := 0.08
@@ -216,9 +218,10 @@ func _reload_at_wall(me: Node, loadout: Array, slot: int) -> void:
 	var reloads := 0
 	var was := false
 	_press(&"gs_fps_forward", true)
-	var end := Time.get_ticks_msec() + 12000
+	var began := Time.get_ticks_msec()
 	var i := 0
-	while Time.get_ticks_msec() < end:
+	# At least 12 s, and until the magazine has run dry and been changed: the trigger is pulled by frames, so a slow box fires slower.
+	while Time.get_ticks_msec() < began + 12000 or ((reloads == 0 or was) and Time.get_ticks_msec() < began + 60000):
 		_press(&"arena_fire", (i / 15) % 3 != 2)
 		i += 1
 		_sample()
@@ -231,10 +234,10 @@ func _reload_at_wall(me: Node, loadout: Array, slot: int) -> void:
 	_press(&"arena_fire", false)
 	_press(&"gs_fps_forward", false)
 	var id: StringName = me.arsenal.current().def.id
-	print("  %s at a wall: %d reloads, wall push %.2f, nearest hand %.3f m, widest hand %.2f of the view" % [id, reloads, pushed, _near, _big])
+	print("  %s at a wall: %d reloads, wall push %.2f, nearest hand %.3f m, widest hand %.2f of the view (%s), %d frames" % [id, reloads, pushed, _near, _big, _big_at, i])
 	_check(reloads > 0 and pushed > 0.0, "%s reloads against a wall (%d reloads, push %.2f)" % [id, reloads, pushed])
 	_check(_near > WRIST_NEAR_M, "%s at a wall: no hand comes nearer the eye than %.2f m (%.3f)" % [id, WRIST_NEAR_M, _near])
-	_check(_big < HAND_SPAN_WALL_MAX, "%s at a wall: no hand spans more than %.2f of the view (%.2f)" % [id, HAND_SPAN_WALL_MAX, _big])
+	_check(_big < HAND_SPAN_WALL_MAX, "%s at a wall: no hand spans more than %.2f of the view (%.2f)" % [id, HAND_SPAN_WALL_MAX, _big], _big_at)
 	# The gun and its reload props are fc-weapons' (its world pull stops at life size): reported, not judged here.
 	if _big >= HAND_SPAN_MAX or not _close.is_empty():
 		print("  NOTE  %s at a wall: widest hand %.2f, meshes nearer than %.2f m %s (nightly fcw-keep-distance-support-hand-1)" % [id, _big, MESH_NEAR_M, str(_close)])
@@ -390,7 +393,10 @@ func _sample() -> void:
 		if hand.is_visible_in_tree():
 			var d := hand.global_position.distance_to(eye)
 			_near = minf(_near, d)
-			_big = maxf(_big, k * size * 0.2 / maxf(d, 0.001))
+			var span := k * size * 0.2 / maxf(d, 0.001)
+			if span > _big:
+				_big = span
+				_big_at = "%s %.3f m off, hand %.2f, reloading %s" % [hand.name, d, size, _client.get("player").arsenal.is_reloading()]
 	var sk := arms.arms().find_children("*", "Skeleton3D", true, false)
 	if sk.is_empty():
 		return
@@ -507,4 +513,3 @@ func _until(condition: Callable, seconds: float) -> bool:
 			return true
 		await get_tree().process_frame
 	return bool(condition.call())
-
