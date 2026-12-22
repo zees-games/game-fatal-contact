@@ -1,13 +1,13 @@
 extends RefCounted
 
-## The support hand of a stock body on each of the six guns the real-match judge rates (shotgun, launcher, revolver, lmg, smg, rifle), seen from
+## The support hand of a stock body on seven guns (shotgun, launcher, revolver, lmg, smg, rifle, machine pistol), seen from
 ## outside: stood, run with, fired, crouch-walked and reloaded. The judge (rm14, fc-weapons-visual-refill-b) saw the left hand hanging at the chest or
 ## splayed in front of the magazine on the launcher, lmg, shotgun, rifle and smg, and no reload on any of them.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
-const WEAPONS: Array[StringName] = [&"shotgun", &"launcher", &"revolver", &"lmg", &"smg", &"rifle"]
+const WEAPONS: Array[StringName] = [&"shotgun", &"launcher", &"revolver", &"lmg", &"smg", &"rifle", &"machine_pistol"]
 ## The farthest the drawn support palm may be from the point fc-weapons sends (metres). The reload's path counts too: a
 ## hand that stays on the fore-end through a reload is as wrong as one hanging at the hip.
 const MAX_GAP_M := 0.05
@@ -56,7 +56,7 @@ func _init(p_suite: GSGameCheckSuite) -> void:
 
 
 func run(target: FcPlayer) -> void:
-	print("arena: the support hand on the gun from outside, six guns, stood, run, fired, crouched and reloaded")
+	print("arena: the support hand on the gun from outside, seven guns, stood, run, fired, run with and fired, crouched and reloaded")
 	var fig: Node3D = target.figure
 	var held := target.held as AwWorldModel
 	if not suite._check(fig != null and held != null, "a figure holding a gun"):
@@ -73,7 +73,7 @@ func run(target: FcPlayer) -> void:
 		fig.carry.set_class(AwWorldModel.carry_class(art))
 		fig.set_hold(FcPlayer.HOLD_GUN)
 		# name, speed, firing, crouched, reloading
-		for case: Array in [["stand", 0.0, false, false, false], ["run", 5.74, false, false, false], ["fire", 0.0, true, false, false],
+		for case: Array in [["stand", 0.0, false, false, false], ["run", 5.74, false, false, false], ["fire", 0.0, true, false, false], ["run fire", 5.74, true, false, false],
 				["crouch walk", 1.6, false, true, false], ["reload", 0.0, false, false, true]]:
 			await _measure(target, fig, held, case)
 			_judge(fig, held, sk, id, case)
@@ -173,6 +173,8 @@ func _judge(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, id: StringName, cas
 		suite._check(curl >= MIN_SUPPORT_CURL_DEG, "%s %s: the support fingers closed round the gun hand, not an open palm" % [id, case[0]],
 			"Middle2.L bent %.0f degrees (want %.0f)" % [curl, MIN_SUPPORT_CURL_DEG])
 	if _m_two == 0:
+		if not case[4]:
+			suite._check(_m_cups > 0, "%s %s: the support hand was measured on the gun or cupped under it" % [id, case[0]], "neither in any frame")
 		print("  support seat %s %s: one-handed (no support point), cup frames %d" % [id, case[0], _m_cups])
 		return
 	var travel := (_m_travel_hi - _m_travel_lo).length()
