@@ -589,7 +589,8 @@ func _misses() -> void:
 	combat._tracer = tracer_was
 	stats.reset()
 	_check(diff == "", "misses: native and script file every shot the same", diff)
-	_check(measured == 400 and classes.size() == 3, "misses: every class was seen, measured natively", "%d measured, classes %s" % [measured, str(classes.keys())])
+	_check(measured == 400 and classes.size() == 3 and stats._tally != null, "misses: every class was seen, measured natively and filed by the library tally (missed)",
+		"%d measured, classes %s, tally %s" % [measured, str(classes.keys()), stats._tally != null])
 	_completed += 1
 
 

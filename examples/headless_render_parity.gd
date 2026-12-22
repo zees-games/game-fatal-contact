@@ -12,8 +12,7 @@ const PLAY_SEC := 6.0
 ## after all, so the death replay hid every tag: r_tag 0/0) plays on, up to [constant EXTRA_SEC] more, instead of failing on no sample.
 const MIN_SAMPLES := 20
 const EXTRA_SEC := 12.0
-## Each stage and the GSSimRemoteRender method it needs: a library older than the stage (the pin is behind gs-sim main) cannot run it,
-## the script answers for that stage, and there is nothing to compare.
+## Each stage and the GSSimRemoteRender method it needs. A library without it FAILS the suite: the script alone would compare nothing.
 const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose", &"r_rest": &"rest"}
 
 ## Settled name tags (cl_native_r_tag_steady), compared in phases of their own: while they are left to gs-sim, r_tag has few tags to compare.
@@ -44,7 +43,7 @@ func _stages() -> Array[StringName]:
 		if method == &"" or ClassDB.class_has_method(&"GSSimRemoteRender", method):  # perf-lint: allow dynamic_call test probe
 			out.append(s)
 		else:
-			print("  SKIP: this gs-sim library has no GSSimRemoteRender.%s, so %s is not compared" % [method, s])
+			_check(false, "the loaded gs-sim library has GSSimRemoteRender.%s (else %s is not compared)" % [method, s])
 	return out
 
 
@@ -95,7 +94,7 @@ func _play_native() -> void:
 ## Settled tags left to gs-sim and compared with the script's answer: at full strength, then fading with distance.
 func _play_steady() -> void:
 	if not ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags"):  # perf-lint: allow dynamic_call test probe
-		print("  SKIP: this gs-sim library has no GSSimRemoteRender.step_tags, so settled tags are not compared")
+		_check(false, "the loaded gs-sim library has GSSimRemoteRender.step_tags (else settled tags are not compared)")
 		return
 	var stages := _stages_run
 	var fade := Vector2(TagRules.fade_start, TagRules.fade_end)
@@ -131,10 +130,12 @@ func _counts() -> String:
 
 func _run() -> void:
 	if not GSSim.has(&"remote_render"):
-		print("  SKIP: this gs-sim library has no GSSimRemoteRender")
+		_check(false, "the loaded gs-sim library has GSSimRemoteRender")
 		_report()
 		return
 	_stages_run = _stages()
+	# cl_native_r_due: the due lists are what the r_rest stage compares.
+	_check(FcNameplateView._render_due_ready(), "cl_native_r_due: the render stages answer due lists (GSSimRemoteRender.rest)")
 	var _scratch := FcPresentation.use_scratch_settings("headless_render_parity")
 	# Every enemy's tag drawn steadily, so the tag stage has bodies to place.
 	TagRules.client_names = TagRules.ALL

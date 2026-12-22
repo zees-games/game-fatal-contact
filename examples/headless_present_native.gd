@@ -4,7 +4,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 
 ## The native present pass (one GSSimPresentLod call a frame) judges every remote body as FcPlayer.present_lod does: three seeded crowds,
 ## presented by the script, by the native codes and by the native thinning (FcPlayer.present_crowd), keep the same thinning counters and animation
-## gates every frame. Skips without GSSimPresentLod (the third crowd without its schedule). Run: ./game.sh --no-parse test headless_present_native
+## gates every frame. FAILS without GSSimPresentLod or its schedule. Run: ./game.sh --no-parse test headless_present_native
 
 const FcTeamBodies := preload("../game/fc_team_bodies.gd")
 const BODIES := 200
@@ -118,14 +118,14 @@ func _parity(frustum_on: bool, label: String) -> void:
 	if scheduled:
 		_check(sched_same, "%d bodies x %d frames, %s: native thinning presents as the script" % [BODIES, FRAMES, label], sched_diff)
 	else:
-		print("  SKIP: this gs-sim library has no GSSimPresentLod.schedule")
+		_check(false, "the loaded gs-sim library has GSSimPresentLod.schedule")
 	FcPlayer.forget_crowd()
 	root.free()
 
 
 func _run() -> void:
 	if not GSSim.has(&"present"):
-		print("  SKIP: this gs-sim library has no GSSimPresentLod")
+		_check(false, "the loaded gs-sim library has GSSimPresentLod")
 		_report()
 		return
 	FcPlayer.classify_crowd([], Vector3.ZERO, Vector3.FORWARD, [])

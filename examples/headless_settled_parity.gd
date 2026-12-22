@@ -25,7 +25,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 23
+const CHECKS := 25
 
 var _entered := 0
 var _completed := 0
@@ -43,10 +43,15 @@ func _run() -> void:
 		print("no GSSimPlayerState API %d: only the script lane is exercised" % FcSettledPass.STATE_API)
 	_entered += 1
 	var was := _cvars()
+	FcSpreadPass.enabled = true
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
 	FcPlayer.walk_lean = true
 	var script := await _play(false, false)
+	# sv_native_weapon_spread 0: every resting weapon's spread joins the script's idle batch.
+	FcSpreadPass.enabled = false
+	var unlent := await _play(false, false)
+	FcSpreadPass.enabled = true
 	var lane := script
 	var turned := script
 	if native:
@@ -99,6 +104,17 @@ func _run() -> void:
 	_check(through_turned[0] == script[0], "and with every cvar turned over every second", "first differing tick %d" % _first_diff(script[0], through_turned[0]))
 	_check(walked[5] == 0 and (not quiet_spans or (through[5] > 0 and through_turned[5] > 0)),
 		"quiet turns were taken in runs only with the cvar on (%d, %d turned over)" % [through[5], through_turned[5]])
+	_check_rows(rows, script, through, asked, asked_turned)
+	_check(unlent[0] == script[0], "sv_native_weapon_spread 0 and 1 play the same match to the bit", "first differing tick %d" % _first_diff(script[0], unlent[0]))
+	_check(script[11] > 0 and unlent[11] == 0, "resting spreads were ticked in gs-sim only with sv_native_weapon_spread on (%d, %d off)" % [script[11], unlent[11]])
+	_check(rows and FcSpreadPass._due_ok and FcWalkRows._leaves_ok and FcWalkRows._quiet_leaves_ok and FcWalkTold.available(),
+		"the library has every lane this suite compares")
+	_completed += 1
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## What asking the turns from gs-sim's own rows changed, and what it did not.
+func _check_rows(rows: bool, script: Array, through: Array, asked: Array, asked_turned: Array) -> void:
 	_check(asked[0] == script[0], "turns asked from gs-sim's own rows are the script's to the bit", "first differing tick %d" % _first_diff(script[0], asked[0]))
 	_check(asked_turned[0] == script[0], "and with sv_native_walk_rows turned over every second", "first differing tick %d" % _first_diff(script[0], asked_turned[0]))
 	_check(not rows or (through[6] == 0 and asked[6] > 0 and asked_turned[6] > 0 and asked_turned[6] < asked[6] and asked[4] >= through[4]),
@@ -111,10 +127,6 @@ func _run() -> void:
 		"so did quiet turns (%d, %d turned over)" % [asked[9], asked_turned[9]])
 	_check(through[10] == 0 and (not rows or not FcWalkTold.available() or (asked[10] > 0 and asked_turned[10] < asked[10])),
 		"the rows were asked from told commands only with the cvars on (%d, %d turned over)" % [asked[10], asked_turned[10]])
-	_check(rows and FcSpreadPass._due_ok and FcWalkRows._leaves_ok and FcWalkRows._quiet_leaves_ok and FcWalkTold.available(),
-		"the library has every lane this suite compares")
-	_completed += 1
-	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
 func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
@@ -128,7 +140,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
 		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled,
-		FcWalkRows.leaves, FcWalkRows.quiet_leaves, FcWalkTold.enabled]
+		FcWalkRows.leaves, FcWalkRows.quiet_leaves, FcWalkTold.enabled, FcSpreadPass.enabled]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -146,6 +158,7 @@ func _restore(was: Array[bool]) -> void:
 	FcWalkRows.leaves = was[11]
 	FcWalkRows.quiet_leaves = was[12]
 	FcWalkTold.enabled = was[13]
+	FcSpreadPass.enabled = was[14]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -186,7 +199,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 ## The counters [method _play] answers the rise of, in its order.
 func _counts() -> Array[int]:
 	return [FcSettledPass.turns, FcSettledPass.quiets, FcWalkSpans.taken, FcWalkSpans.quiet_taken, FcWalkRows.passes,
-		FcSpreadPass.due_ticks, FcWalkRows.left_lean, FcWalkRows.quiet_lean, FcWalkTold.passes]
+		FcSpreadPass.due_ticks, FcWalkRows.left_lean, FcWalkRows.quiet_lean, FcWalkTold.passes, FcSpreadPass.ticks]
 
 
 ## The bots of [param game], a mind each into [param minds].
