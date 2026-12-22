@@ -81,6 +81,9 @@ var _packs: Array[Dictionary] = []
 ## id -> {"node": Node3D, "value": int, "kind": int, "from": Vector3, "at": Vector3, "age": float,
 ## "taker_at": Variant}. Drawing side.
 var _drawn: Dictionary = {}
+## gs-sim's motion rows for [member _drawn]: it ages and moves the models. Null without the library (or with one
+## older than the class), and then [method _process] runs the loop itself.
+var _rows: Object = ClassDB.instantiate(&"GSSimDropRows") if ClassDB.class_exists(&"GSSimDropRows") else null
 ## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
 var _tick_players := {}
 ## This tick's takers and where they are, side by side (reused).
@@ -380,6 +383,8 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 	node.global_position = from + Vector3(0.0, 1.0, 0.0)
 	set_process(true)
 	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
+	if _rows != null:
+		_rows.add(id, node, from, at)
 
 
 ## A drop the server says is gone: flown to its taker and counted, or simply gone.
@@ -399,10 +404,14 @@ func mirror_taken(id: int, taker: int) -> void:
 	if taker == 0:
 		_give_back(entry["node"] as Node3D, int(entry["kind"]))
 		_drawn.erase(id)
+		if _rows != null:
+			_rows.remove(id)
 		return
 
 	entry["taker"] = taker
 	entry["age"] = 0.0
+	if _rows != null:
+		_rows.take(id, taker)
 
 
 ## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
@@ -413,6 +422,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _drawn.is_empty():
 		set_process(false)
+		return
+	if _rows != null:
+		_process_rows(delta)
 		return
 	for id in _drawn.keys():
 		var entry: Dictionary = _drawn[id]
@@ -437,6 +449,22 @@ func _process(delta: float) -> void:
 		var arc := 1.0 + 1.6 * sin(burst * PI) * (1.0 - burst * 0.5)
 		node.global_position = ground + Vector3(0.0, (arc if burst < 1.0 else 0.45 + 0.08 * sin(age * 4.0)), 0.0)
 		node.rotation.y = age * 4.0
+
+
+## [method _process] with the rows in gs-sim: only a taken drop comes back here, for where its taker is.
+func _process_rows(delta: float) -> void:
+	var taken_rows: PackedInt64Array = _rows.step(delta)
+	for i in range(0, taken_rows.size(), 2):
+		var id := int(taken_rows[i])
+		var taker := int(taken_rows[i + 1])
+		var target: Variant = position_of.call(taker) if position_of.is_valid() else null  # perf-lint: allow dynamic_call only a taken drop, for 0.3 s
+		if target != null and _rows.fly(id, target):
+			continue
+		var entry: Dictionary = _drawn.get(id, {})  # perf-lint: allow all only a finished flight
+		if not entry.is_empty():
+			_give_back(entry["node"] as Node3D, int(entry["kind"]))
+		_drawn.erase(id)
+		_rows.remove(id)
 
 
 ## A model for a drop of [param kind]: a parked one shown again (already a child), or with cl_drop_pool 0 a new one.
