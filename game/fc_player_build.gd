@@ -131,6 +131,9 @@ func _on_died(damage: GSDamage) -> void:
 	make_dead()
 	died.emit(damage)
 
+func _on_alive_changed(_alive: bool) -> void:
+	flash_revision += 1
+
 func _build_health() -> void:
 	health = GSHealth.new()
 	health.name = "Health"
@@ -142,6 +145,10 @@ func _build_health() -> void:
 	health.set_tick_rate(_tick_rate)
 	add_child(health)
 
+	flash_hears_lives = health.has_signal(&"alive_changed")
+	if flash_hears_lives:
+		var _heard := health.connect(&"alive_changed", _on_alive_changed)
+	flash_revision += 1
 	health.died.connect(_on_died)
 	health.damaged.connect(_on_damaged)
 

@@ -291,7 +291,15 @@ var invulnerable_view: bool = false
 
 ## Whether this player's flashlight is on. The server decides it ([method switch_flashlight]) and
 ## replicates it ([member FcPlayerNet.net_flashlight]); everyone draws the beam from it.
-var flashlight: bool = false
+var flashlight: bool = false:
+	set(on):
+		if on != flashlight:
+			flashlight = on
+			flash_revision += 1
+## Up by one when any player's flashlight, life or existence changes: a client then looks at every player's beam again.
+static var flash_revision: int = 0
+## Whether deaths and returns reach [member flash_revision] (`GSHealth.alive_changed`, gs-combat API 10).
+static var flash_hears_lives: bool = false
 var flashlight_charge: float = 1.0
 var flashlight_map: String = ""
 

@@ -417,6 +417,9 @@ const EYE_BEAM_OFFSET := Vector3(0.0, 0.05, -0.2)
 const FLASH_ON := {"on": true}
 const FLASH_OFF := {"on": false}
 
+## [code]cl_native_flash_crowd 0[/code]: every player's switch is looked at every frame, and script places each beam.
+static var flash_crowd_on: bool = FcFrameProbe.launch_value("cl_native_flash_crowd") != "0"
+
 ## The eye's light follows the server (but not for 0.4 s after our own switch, which shows at once); everyone else's beams follow theirs.
 func _present_flashlights() -> void:
 	if player == null or player.camera == null or game == null:
@@ -451,13 +454,39 @@ func _present_flashlights() -> void:
 		flash_crowd.audio = _flash_audio_ref()
 		add_child(flash_crowd)
 		_flash_lit_was.clear()
+		_flash_looked.x = -1
 	flash_crowd.set_viewer(camera_position())
+	var look := Vector3i(FcPlayer.flash_revision, game._players.size(), player.player_id)
+	if flash_crowd_on and FcPlayer.flash_hears_lives and look == _flash_looked:
+		_place_lit_beams()
+		return
+	_flash_looked = look
+	_look_at_beams()
+
+## A frame on which nobody switched, died, came back, joined or left: the lit beams follow their players.
+func _place_lit_beams() -> void:
+	if _flash_ids.is_empty():
+		for other in _flash_lit:
+			flash_crowd.place(other.player_id, other.muzzle_position(), other.aim_direction())
+		return
+	var origins := PackedVector3Array()
+	var aims := PackedVector3Array()
+	for other in _flash_lit:
+		origins.append(other.muzzle_position())
+		aims.append(other.aim_direction())
+	flash_crowd.call(&"place_beams", _flash_ids, origins, aims)  # perf-lint: allow dynamic_call gs-flashlight 2 API, one call a frame
+
+func _look_at_beams() -> void:
+	_flash_lit.clear()
+	_flash_ids.clear()
 	# Only a lit beam, a beam switching and a player's first sighting (told once, so their first switch clicks) cost
 	# anything: an unlit body that stays unlit, which most of 32 are every frame, is two field reads and a lookup.
 	var players := game.players()
 	for other: FcPlayer in players:
 		var key := other.player_id
 		var lit: bool = other != player and other.flashlight and other.is_alive()
+		if lit:
+			_flash_lit.append(other)
 		var known := _flash_lit_was.has(key)
 		var was: bool = known and _flash_lit_was[key]
 		if known and not lit and not was:
@@ -474,6 +503,11 @@ func _present_flashlights() -> void:
 	# Every player drawn is in the table by now, so it is longer only when somebody left.
 	if _flash_lit_was.size() > players.size():
 		_forget_gone_beams(players)
+	if flash_crowd_on and flash_crowd.has_method(&"beam_ids"):  # perf-lint: allow dynamic_call an older pin has none, once a switch
+		_flash_seen.clear()
+		for other in _flash_lit:
+			_flash_seen.append(other.player_id)
+		_flash_ids = flash_crowd.call(&"beam_ids", _flash_seen)  # perf-lint: allow dynamic_call gs-flashlight 2 API, once a switch
 
 func _forget_gone_beams(players: Array[FcPlayer]) -> void:
 	_flash_seen.clear()
