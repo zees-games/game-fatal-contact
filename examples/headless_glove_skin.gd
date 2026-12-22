@@ -59,6 +59,9 @@ func _run() -> void:
 		if FcViewArms.body_sleeves.has(body):
 			_check(odd == 0, "%s: every sleeve tone is an olive or tan of its own trousers, none teal or orange (%d odd)" % [body, odd])
 		_check(least >= FcViewArms.SLEEVE_TONE_LEAST, "%s: no sleeve tone reads as a black hole (darkest %.2f, at least %.2f)" % [body, least, FcViewArms.SLEEVE_TONE_LEAST])
+	for half: float in [GripCurl.narrowest, 0.012, 0.018, GripCurl.widest]:
+		var bends := GripCurl.trigger(Vector3(22, 48, 18), GripCurl.palm + half)
+		_check(bends.x <= 10.0 and bends.y >= 40.0, "on a handle %.0f mm wide the trigger finger runs along the gun and hooks to the trigger (%s)" % [half * 2000.0, bends])
 	_check(GloveCuff.cuff_turn(Vector3.UP, 80.0).is_equal_approx(Quaternion.IDENTITY), "a straight wrist leaves the cuff alone")
 	var bent := GloveCuff.cuff_turn(Vector3(0, 1, 1).normalized(), 80.0) * Vector3.UP
 	_check(bent.is_equal_approx(Vector3(0, 1, 1).normalized()), "a bent wrist runs the cuff along the forearm")

@@ -1,8 +1,7 @@
 extends RefCounted
-## Bends each first-person glove at the wrist, so its cuff stays on the sleeve. The addon's glove ([GSViewHand]) has finger joints only: its
-## cuff is one piece with the palm, so whenever the grip turned the hand from the forearm (30 to 60 degrees on every gun) the cuff stuck out
-## empty and the sleeve ran into the back of the hand (owner's footage 2026-12-20 and 12-21). This adds the missing wrist joint to the built
-## hand: a Cuff bone at the wrist, the glove below the heel of the hand weighted to it, turned each frame to the forearm.
+## Bends each first-person glove at the wrist, so its cuff stays on the sleeve. The addon's glove ([GSViewHand]) has finger joints only: its cuff
+## is one piece with the palm, so a hand turned from its forearm (30 to 60 degrees on every gun) leaves the cuff empty. This adds the wrist joint:
+## a Cuff bone, the glove below the heel of the hand weighted to it, turned each frame to the forearm.
 
 const GloveSkin := preload("fc_glove_skin.gd")
 const BONE := "Cuff"

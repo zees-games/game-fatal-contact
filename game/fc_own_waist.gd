@@ -1,6 +1,6 @@
 ## Keeps the cut waist of your own body under the bottom edge of the view. With only the legs drawn the body ends at the
 ## belly in a flat disc and a torn hem; a fixed trail by pitch showed them for any view between about 45 and 75 down
-## (owner footage 2026-12-21: a tan disc in a blue fringe over the feet), and more of them the wider the field of view.
+## (a tan disc in a blue fringe over the feet), and more of them the wider the field of view.
 extends RefCounted
 
 ## Metres from the belly bone to the furthest hem or pouch in front of it.

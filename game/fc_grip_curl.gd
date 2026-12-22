@@ -34,6 +34,10 @@ static var wide_deeper := 1.0
 static var first_most := 80.0
 static var first_least := 30.0
 static var second_most := 112.0
+## The trigger finger: its first joint's most bend, its second's (the third takes half of it), and how far past the gun's centre its tip goes.
+static var trigger_first := 4.0
+static var trigger_hook := 72.0
+static var trigger_past := 0.018
 ## The grenade's hold: the hand upright round its body, the fingers passing its far side and coming back on the left where the eye sees them, the
 ## thumb on the near side. The stock pose is a ball in an open palm; round a real body it left only the fingertips poking through the paint.
 static var round_hold := {&"fingers": Vector3(-0.5, 0.15, 0.85), &"palm": Vector3(-0.85, 0.0, -0.5), &"thumb": Vector3(26.0, 30.0, 18.0), &"spread": 3.0}
@@ -81,16 +85,20 @@ static func fit(rig: GSPlayerViewArms, kind: StringName, radius: float) -> Strin
 	return twin
 
 
-## The trigger finger's bends: [param curls] opened until its tip stops [param out] metres in front of its knuckle, on the gun's centre line where
-## the trigger is. Bent as authored it crossed the whole gun and stuck out of its far side under the guard, a loose straight finger.
+## The trigger finger's bends: the first joint runs along the gun as far as [param curls] lets it and the other two hook across to the trigger, the
+## tip [member trigger_past] beyond [param out], the gun's centre line in metres in front of the knuckle. Opened evenly instead, the finger lay
+## straight past the trigger and pointed into the air from a guard with an open front.
 static func trigger(curls: Vector3, out: float) -> Vector3:
-	var part := 1.0
-	while part > 0.2:
-		var c := curls * part
-		if INDEX.x * sin(deg_to_rad(c.x)) + INDEX.y * sin(deg_to_rad(c.x + c.y)) + INDEX.z * sin(deg_to_rad(c.x + c.y + c.z)) <= out:
-			return c
-		part -= 0.05
-	return curls * part
+	var first := minf(curls.x, trigger_first)
+	var hook := trigger_hook
+	while hook > 40.0 and _index_out(Vector3(first, hook, hook * 0.5)) > out + trigger_past:
+		hook -= 2.0
+	return Vector3(first, hook, hook * 0.5)
+
+
+## How far in front of its knuckle the trigger finger's tip stands at [param c] degrees, metres.
+static func _index_out(c: Vector3) -> float:
+	return INDEX.x * sin(deg_to_rad(c.x)) + INDEX.y * sin(deg_to_rad(c.x + c.y)) + INDEX.z * sin(deg_to_rad(c.x + c.y + c.z))
 
 
 ## The three joint bends (degrees) that put a finger of [param lengths] over a face [param out] metres in front of its knuckle.
