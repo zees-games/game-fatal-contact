@@ -51,6 +51,12 @@ var _mat_ricochet := PackedByteArray()
 var _mat_sheet := PackedFloat64Array()
 var _mat_known := PackedByteArray()
 
+# The library reads the poses itself (gs-sim's pose_live), and _roots, _sets reached it with the last rebuild.
+var _has_live := false
+var _nodes_ok := false
+## The shot [method begin_shot] posed and no pellet has been traced of yet.
+var _posed_shot: GSShot = null
+
 # Per shot.
 var _synced_shot: GSShot = null
 var _shot_ok := false
@@ -78,11 +84,41 @@ func _init(manager: GSCombatManager) -> void:
 		return
 	_stride = int(ClassDB.class_get_integer_constant(CLASS, &"STRIDE"))
 	_native.call(&"set_world", _world_fn)
+	_has_live = _native.has_method(&"pose_live")
 
 
 ## Whether pellets are walked natively when [member enabled]: the library is loaded and has the class.
 func is_native() -> bool:
 	return _native != null
+
+
+## gs-combat 8 asks this inside the rewind, before it looks for bodies at the muzzle: every set's pose is read here, natively.
+func begin_shot(shot: GSShot) -> bool:
+	_posed_shot = null
+	if not enabled or _native == null or not _has_live:
+		return false
+	if not _pose():
+		_proved_frame = -1
+		return false
+	_posed_shot = shot
+	return true
+
+
+## The sets whose bounds hold [param point], after a [method begin_shot] that said true.
+func sets_near(point: Vector3, out: Array[GSHitboxSet]) -> void:
+	var near: PackedInt32Array = _native.call(&"sets_near", point)
+	for i in near:
+		out.append(_sets[i])
+
+
+## Whether [method nearest_to_line] can answer for [param shot]: the native path just traced it, over live nodes.
+func measures(shot: GSShot) -> bool:
+	return enabled and _nodes_ok and _shot_ok and shot == _synced_shot
+
+
+## `[entity, lateral, along]` of the living player nearest the line of a shot, where they stand now; empty for nobody.
+func nearest_to_line(origin: Vector3, direction: Vector3, chest: Vector3, attacker: int) -> PackedFloat64Array:
+	return _native.call(&"nearest_to_line", origin, direction, chest, attacker)
 
 
 func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetration, excluded: Array) -> void:
@@ -101,7 +137,8 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 		return
 	if shot != _synced_shot or pellet == 0:
 		_synced_shot = shot
-		_shot_ok = _sync(pen, excluded)
+		_shot_ok = (_posed_shot == shot or _pose()) and _arm(pen, excluded)
+		_posed_shot = null
 		if not _shot_ok:
 			_proved_frame = -1
 	if not _shot_ok:
@@ -122,8 +159,8 @@ func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetrat
 	if lap != 0: FcFrameProbe.lap(&"sh_apply", lap)
 
 
-## Brings the cache, the poses, the round and the exclusions up to this shot. False sends the shot to the script.
-func _sync(pen: GSPenetration, excluded: Array) -> bool:
+## Brings the cache and the poses up to now. False sends the shot to the script.
+func _pose() -> bool:
 	var sets: Array[GSHitboxSet] = m._set_list
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var frame := Engine.get_physics_frames()
@@ -137,6 +174,15 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 	if not _layout_ok:
 		return false
 
+	if _nodes_ok:
+		var read := bool(_native.call(&"pose_live"))
+		if lap != 0: FcFrameProbe.lap(&"sh_poses", lap)
+		return read
+	return _pose_by_rows(sets, lap)
+
+
+## The poses gathered here for a library without pose_live.
+func _pose_by_rows(sets: Array[GSHitboxSet], lap: int) -> bool:
 	var n := sets.size()
 	_poses.resize(n * 14)
 	for i in n:
@@ -164,13 +210,16 @@ func _sync(pen: GSPenetration, excluded: Array) -> bool:
 		_poses[at + 12] = t.origin.z
 		var player := _players[i]
 		_poses[at + 13] = player._fit_k if player != null else -1.0
-	_skip_excluded(excluded)
 	if lap != 0: lap = FcFrameProbe.lap(&"sh_poses", lap)
 	var posed := bool(_native.call(&"set_poses", _poses))
-	if lap != 0: lap = FcFrameProbe.lap(&"sh_setposes", lap)
-	if not posed:
-		return false
+	if lap != 0: FcFrameProbe.lap(&"sh_setposes", lap)
+	return posed
 
+
+## Hands over this shot's exclusions and what its round can pass. False sends the shot to the script.
+func _arm(pen: GSPenetration, excluded: Array) -> bool:
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	_skip_excluded(excluded)
 	_shot_pen = pen
 	_mat_known.fill(0)
 	if pen == null:
@@ -333,7 +382,21 @@ func _rebuild(sets: Array[GSHitboxSet]) -> bool:
 	_box_base[sets.size()] = _boxes.size()
 	if not bool(_native.call(&"set_boxes", _set_rows, _box_rows)):
 		_layout_ok = false
+	_nodes_ok = _has_live and _layout_ok and _hand_nodes()
 	return true
+
+
+## The nodes behind the rows, for the library to read poses from. Untyped arrays: the call refuses typed ones.
+func _hand_nodes() -> bool:
+	var roots: Array = []  # perf-lint: allow alloc, untyped_array only when the roster or a hitbox changes
+	var sets: Array = []  # perf-lint: allow alloc, untyped_array only when the roster or a hitbox changes
+	var players := PackedByteArray()
+	roots.assign(_roots)
+	sets.assign(_sets)
+	players.resize(_players.size())
+	for i in _players.size():
+		players[i] = 1 if _players[i] != null else 0
+	return bool(_native.call(&"set_nodes", roots, sets, players))
 
 
 func _index(node: Object, i: int) -> void:

@@ -5,6 +5,7 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNativeShots := preload("../game/fc_native_shots.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcShotStats := preload("../game/fc_shot_stats.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
 ## Hitscan parity: GSSimShots (sv_native_shots 1) and gs-combat's GSPelletTracer give the same damage rows, impacts, wall passes and
@@ -21,8 +22,8 @@ const SHIELD := 5
 const FAN := 13
 const SPAN := 5.0
 
-const CHECKS := 27
-const SECTIONS := 11
+const CHECKS := 30
+const SECTIONS := 13
 
 var _entered := 0
 var _completed := 0
@@ -53,6 +54,8 @@ func _run() -> void:
 	_lagcomp()
 	_unlag_rings()
 	_frame_proof()
+	_at_the_muzzle()
+	_misses()
 	_timing()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -486,6 +489,119 @@ func _frame_proof() -> void:
 	_check(same_frame and proofs <= reregistered + 1 and rebuilds >= 1, "per-frame proof: proved once a frame, again after each re-registration",
 		"same frame %s, %d proofs and %d rebuilds for 60 shots and %d re-registrations" % [same_frame, proofs, rebuilds, reregistered])
 	_completed += 1
+
+
+## Bodies holding the muzzle: which team-mates a shot leaves is asked only of the sets the native tracer names (gs-combat 8's begin_shot).
+func _at_the_muzzle() -> void:
+	_section("shots from inside a team-mate and an enemy, at every pass-through level")
+	if _skip != "":
+		_check(false, "at the muzzle: native and script agree on every shot", _skip)
+		_completed += 1
+		return
+	var combat := _game.combat
+	var tracer_was: RefCounted = combat._tracer
+	var level_was: int = combat.rules.pass_through_level()
+	var teams_was := {}
+	for id: int in [SHOOTER, SHIELD, BEHIND, STANDING]:
+		teams_was[id] = _game.player_for(id).team
+		_game.player_for(id).team = 2 if id == STANDING else 1
+	_native.enabled = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var diff := ""
+	var passed := 0
+	var walked := 0
+	for n in 90:
+		combat.rules.set_pass_through_level(n % 3)
+		var host: FcPlayer = _game.player_for([SHIELD, STANDING, BEHIND][n / 3 % 3])
+		var origin := host.global_position + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.3, 1.5), rng.randf_range(-0.3, 0.3))
+		var to: FcPlayer = _game.player_for([BEHIND, CROUCHED, SHIELD][n % 7 % 3])
+		var shot := _shot(origin, (to.global_position + Vector3.UP * 0.9 - origin).normalized(), _wood_round(1.6) if n % 2 == 0 else null)
+		passed += combat.pass_through_sets(shot).size()
+		combat._tracer = _script
+		var want := _outputs(shot, -1.0)
+		var left_out: Array = combat._shot_exclude.duplicate()
+		combat._tracer = _native
+		var before := _native.native_pellets
+		var got := _outputs(shot, -1.0)
+		walked += _native.native_pellets - before
+		var d := _first_difference(want, got)
+		if d == "" and combat._shot_exclude != left_out:
+			d = "left out %s (script) vs %s (native)" % [left_out, combat._shot_exclude]
+		if d != "" and diff == "":
+			diff = "shot %d: %s" % [n, d]
+	combat._tracer = tracer_was
+	combat.rules.set_pass_through_level(level_was)
+	for id: int in teams_was:
+		_game.player_for(id).team = teams_was[id]
+	_check(diff == "" and passed > 10 and walked > 0, "at the muzzle: native and script agree on every shot",
+		"%d bodies passed, %d pellets native%s" % [passed, walked, "" if diff == "" else "; " + diff])
+	_completed += 1
+
+
+## Why a shot missed (fc_shot_stats.gd): the nearest living player to its line, from the library against the script's loop.
+func _misses() -> void:
+	_section("the class of a miss, one player dead")
+	if _skip != "":
+		_check(false, "misses: native and script file every shot the same", _skip)
+		_check(false, "misses: every class was seen, measured natively", _skip)
+		_completed += 1
+		return
+	var combat := _game.combat
+	var tracer_was: RefCounted = combat._tracer
+	var tick: int = _game.current_tick()
+	combat._tracer = _native
+	_native.enabled = true
+	var dead := _game.player_for(CROUCHED)
+	var alive_was: bool = dead.health.alive
+	dead.health.alive = false
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var stats := _game.shot_stats
+	var diff := ""
+	var measured := 0
+	var classes := {}
+	for n in 400:
+		var attacker: int = [SHOOTER, STANDING, BEHIND][n % 3]
+		var from: FcPlayer = _game.player_for(attacker)
+		var to: FcPlayer = _game.player_for([SHOOTER, STANDING, CROUCHED, BEHIND, SHIELD][rng.randi_range(0, 4)])
+		var origin := from.muzzle_position()
+		var aim := to.global_position + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.5, 1.5), rng.randf_range(-0.6, 0.6))
+		if to == from:
+			aim = origin + Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+		var shot := _shot(origin, (aim - origin).normalized(), null)
+		shot.attacker = attacker
+		shot.tick = tick
+		var _o := _outputs(shot, -1.0)
+		if n % 4 == 0:
+			# Stopped short, as by a wall: the class a clear lane never gives.
+			shot.impacts.clear()
+			shot.impacts.append(origin + shot.direction)
+		measured += 1 if _native.measures(shot) else 0
+		var native := _miss_of(stats, shot)
+		_native.enabled = false
+		var script := _miss_of(stats, shot)
+		_native.enabled = true
+		classes[script[0]] = true
+		if native != script and diff == "":
+			diff = "shot %d: script %s vs native %s" % [n, var_to_str(script), var_to_str(native)]
+	dead.health.alive = alive_was
+	combat._tracer = tracer_was
+	stats.reset()
+	_check(diff == "", "misses: native and script file every shot the same", diff)
+	_check(measured == 400 and classes.size() == 3, "misses: every class was seen, measured natively", "%d measured, classes %s" % [measured, str(classes.keys())])
+	_completed += 1
+
+
+## [class, the on-line log entry or null] of [param shot] filed as a miss.
+static func _miss_of(stats: FcShotStats, shot: GSShot) -> Array:
+	stats.reset()
+	var row := stats.row(shot.attacker)
+	stats._classify_miss(shot, row)
+	for kind: String in ["miss_aim", "miss_blocked", "miss_on_line"]:
+		if row[kind] == 1:
+			return [kind, stats.on_line_log[0] if not stats.on_line_log.is_empty() else null]
+	return ["none", null]
 
 
 ## Not a check: microseconds per traced shot (a 169-pellet penetrating fan at P4 in the open map), script then

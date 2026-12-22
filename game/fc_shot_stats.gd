@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcNativeShots := preload("fc_native_shots.gd")
 
 ## Shots fired against damage applied, per shooter: the debug counter behind "the bots shoot at me and I take nothing". Every shot the combat resolves (or refuses) is filed under its attacker. Read with [method report]; one signal call per shot.
 ## fired shots handed to the combat; damaged took health or armour; refused turned away before tracing (rate limit, shooter dead); prevented struck a body whose damage was refused (spawn protection, friendly fire)
@@ -112,7 +113,14 @@ func _classify_miss(shot: GSShot, r: Dictionary) -> void:
 	var best_lateral := INF
 	var best_t := 0.0
 	var best_id := 0
-	if _game != null and is_instance_valid(_game):
+	var tracer: FcNativeShots = _game._native_tracer if _game != null and is_instance_valid(_game) else null
+	if tracer != null and tracer.measures(shot):
+		var near := tracer.nearest_to_line(shot.origin, dir, CHEST, shot.attacker)
+		if not near.is_empty():
+			best_id = int(near[0])
+			best_lateral = near[1]
+			best_t = near[2]
+	elif _game != null and is_instance_valid(_game):
 		_gather_chests()
 		var origin: Vector3 = shot.origin
 		var attacker: int = shot.attacker
