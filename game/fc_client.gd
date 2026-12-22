@@ -350,6 +350,10 @@ func _scoped() -> bool:
 static func _is(event: InputEvent, action: StringName) -> bool:
 	return InputMap.has_action(action) and event.is_action(action)
 
+## Ahead of the GUI and the console, so nothing can consume the event that shows Shift is up.
+func _input(event: InputEvent) -> void:
+	FcHeldRelease.heal_shift(event, _sampler, presentation)
+
 func _unhandled_input(event: InputEvent) -> void:
 	# [b]The console first, and before the click that captures the mouse.[/b] Without it, a click
 	# inside an open console grabs pointer lock and the next keystroke goes to movement.
