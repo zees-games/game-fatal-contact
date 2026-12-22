@@ -93,6 +93,21 @@ static func shell_child_args() -> PackedStringArray:
 	return PackedStringArray()
 
 
+## GameSpice Profiler's GSProfilerCompanion, loaded by path; null on an addon copy without it.
+static func profiler_companion() -> GDScript:
+	const PATH := "res://addons/gs_profiler/runtime/gs_profiler_companion.gd"
+	var script: GDScript = load(PATH) if ResourceLoader.exists(PATH) else null
+	if script == null or not script.get_script_method_list().any(func(m: Dictionary) -> bool: return m.name == "attach"):
+		return null
+	return script
+
+
+## `-d` for the server process when this one can time GDScript functions, so its report does too.
+static func _profiler_args() -> PackedStringArray:
+	var companion := profiler_companion()
+	return PackedStringArray() if companion == null else companion.call(&"child_args") as PackedStringArray
+
+
 ## [constant SERVER_SCENE] where this copy of the game is: under its pack's mount when delivered.
 static func server_scene() -> String:
 	return FcPaths.rebase(SERVER_SCENE)
@@ -125,6 +140,7 @@ func start(bots: int) -> GSResult:
 	var project := ProjectSettings.globalize_path("res://")
 	if project != "" and not OS.has_feature("template"):
 		args.append_array(["--path", project])
+	args.append_array(_profiler_args())
 	args.append_array(["--", SERVER_FLAG, "1", "--port", str(port), "--bots", str(bots),
 		"--ready", _ready_path])
 	args = _forward_flags(args)
