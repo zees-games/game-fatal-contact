@@ -83,6 +83,9 @@ var _packs: Array[Dictionary] = []
 var _drawn: Dictionary = {}
 ## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
 var _tick_players := {}
+## This tick's takers and where they are, side by side (reused).
+var _ids: PackedInt32Array = PackedInt32Array()
+var _at: PackedVector3Array = PackedVector3Array()
 ## Drop ids that expired this tick, reused so a tick allocates nothing for them.
 var _expired: Array[int] = []
 
@@ -114,6 +117,8 @@ func setup(tick_rate: int) -> void:
 	field.name = "Field"
 	field.tick_rate = _tick_rate
 	field.is_authority = is_authority
+	# Packs and drops never move and every add or remove calls refresh(), so the reach table is kept.
+	field.set(&"static_pickups", true)
 	add_child(field)
 
 
@@ -247,7 +252,8 @@ func has_work() -> bool:
 
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
 ##
-## [param players] is id -> {"position": Vector3, "hurt": bool, "heal": Callable}.
+## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
+## in reach of a pickup is replaced by such an entry.
 func tick(tick: int, players: Dictionary) -> void:
 	if not is_authority or field == null or (_live.is_empty() and _packs.is_empty()):
 		return
@@ -260,9 +266,19 @@ func tick(tick: int, players: Dictionary) -> void:
 	if not field.wants_fn.is_valid():
 		field.wants_fn = _wants
 
-	for id in players:
+	_ids.clear()
+	_at.clear()
+	for id: int in players:
+		var who: Variant = players[id]
+		_ids.append(id)
+		_at.append((who as Dictionary)["position"] if who is Dictionary else (who as FcPlayer).controller.state.position)
+
+	for i in _near(tick):
+		var id := _ids[i]
+		if not players[id] is Dictionary:
+			players[id] = {"position": _at[i], "player": players[id]}  # perf-lint: allow alloc only a player not yet given as an entry, once per tick it is looked at
 		var entry: Dictionary = players[id]
-		var swept := field.sweep(int(id), entry["position"], tick)
+		var swept := field.sweep(id, _at[i], tick)
 		if swept.is_empty():
 			continue
 		entry = _filled(entry)
@@ -274,16 +290,16 @@ func tick(tick: int, players: Dictionary) -> void:
 					(entry["ammo"] as Callable).call(pack_ammo_share)
 				elif give == &"heal" and entry.has("heal"):
 					(entry["heal"] as Callable).call(float(pickup.count))
-				taken.emit(int(pack["id"]), int(id))
-				mirror_taken(int(pack["id"]), int(id))
+				taken.emit(int(pack["id"]), id)
+				mirror_taken(int(pack["id"]), id)
 				continue
 			var drop_id := int(pickup.get_meta(&"drop_id", 0))
 			if pickup.item_id == &"point":
-				points[int(id)] = int(points.get(int(id), 0)) + pickup.count
-				points_collected.emit(int(id), pickup.count)
+				points[id] = int(points.get(id, 0)) + pickup.count
+				points_collected.emit(id, pickup.count)
 			elif entry.has("heal"):
 				(entry["heal"] as Callable).call(float(pickup.count))
-			_forget(drop_id, int(id))
+			_forget(drop_id, id)
 
 	# Collected first (_forget erases from _live); no keys() copy on the ticks nothing expires.
 	for drop_id: Variant in _live:
@@ -293,6 +309,13 @@ func tick(tick: int, players: Dictionary) -> void:
 		for drop_id: int in _expired:
 			_forget(drop_id, 0)
 		_expired.clear()
+
+
+## Indices into [member _at] of the takers to sweep: the field's native prefilter where it has one, else all.
+func _near(tick: int) -> PackedInt32Array:
+	if field.has_method(&"reachers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
+		return field.call(&"reachers", _at, tick)  # perf-lint: allow dynamic_call same
+	return PackedInt32Array(range(_at.size()))  # perf-lint: allow alloc older gs-loadout only
 
 
 ## The field's wants_fn: whether [param taker] (in this tick's players) wants [param pickup].

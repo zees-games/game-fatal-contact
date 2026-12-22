@@ -706,12 +706,12 @@ func _drop_sweepers() -> Dictionary:
 		var p: FcPlayer = _players[id]
 		if p.is_alive():
 			# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots.
-			# A fresh entry each: the drops fill in what a pickup asks ("hurt", "heal") and must not see last tick's.
-			sweepers[id] = {"position": p.controller.state.position, "player": p}
+			# The drops replace a player in reach with an entry of their own, so most ticks build none.
+			sweepers[id] = p
 	return sweepers
 
 
-var _sweepers: Dictionary[int, Dictionary] = {}
+var _sweepers: Dictionary[int, Variant] = {}
 
 
 ## One shot of this tick, traced where its shooter saw the others: the command carries how far behind the
