@@ -101,7 +101,7 @@ func present(delta: float = 0.0) -> void:
 			node = _take(f.spawn.id, f.spawn.fuse_ticks > 0)
 			add_child(node)
 			# A kept rocket's trail still holds the last flight's puffs, in world space: start it clean.
-			var trail: Variant = node.get_meta(&"trail", null)
+			var trail: Variant = node.get_meta(&"trail") if node.has_meta(&"trail") else null
 			if trail != null:
 				(trail as CPUParticles3D).restart()
 			_drawn[f] = node
@@ -134,7 +134,7 @@ func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
 	if at is Vector3 and (at as Vector3).is_finite():
 		var offset: Vector3 = (at as Vector3) - f.position
 		if offset.length() < 3.0:
-			var light: Variant = (_drawn[f] as Node).get_meta(&"fuse", null) if f.spawn.fuse_ticks > 0 else null
+			var light: Variant = (_drawn[f] as Node).get_meta(&"fuse") if f.spawn.fuse_ticks > 0 and (_drawn[f] as Node).has_meta(&"fuse") else null
 			if light != null:
 				(light as Light3D).visible = false
 			_from_muzzle[f] = [offset, 0.0, light]
@@ -177,7 +177,7 @@ func _release(f: Variant) -> void:
 
 ## Takes [param node] off the tree and keeps it for the next round of its weapon and kind.
 func _park(node: Node3D) -> void:
-	var fuse: Variant = node.get_meta(&"fuse", null)
+	var fuse: Variant = node.get_meta(&"fuse") if node.has_meta(&"fuse") else null
 	if fuse != null:
 		(fuse as Light3D).visible = true
 	remove_child(node)

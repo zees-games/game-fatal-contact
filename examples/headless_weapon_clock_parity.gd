@@ -108,7 +108,7 @@ func _play(native: bool, turn: bool) -> Array:
 			if mag < held[i]:
 				fired += held[i] - mag
 			held[i] = mag
-			row.append_array([mag, w.reserve if w != null else 0, p.arsenal._next_use_tick, p.arsenal._reload_done_tick, p.arsenal._buffer_until])
+			row.append_array([mag, p.arsenal.ammo().count(w.def.ammo_type) if w != null else 0, p.arsenal._next_use_tick, p.arsenal._reload_done_tick, p.arsenal._buffer_until])
 			var s: GSFpsState = p.controller.state if p.controller != null else null
 			if s == null:
 				continue

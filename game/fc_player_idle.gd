@@ -269,7 +269,7 @@ static func set_native_reload(on: bool) -> bool:
 	return native_reload
 
 
-## Cvar [code]sv_native_shots[/code]: gs-sim (player state API 17) works out what a use leaves in the weapon, when the next
+## Cvar [code]sv_native_use_clocks[/code]: gs-sim (player state API 17) works out what a use leaves in the weapon, when the next
 ## may come, and the clocks after a switch (gs-weapon 91). The same rounds, ticks and signals.
 static var native_shots := set_native_shots(true)
 

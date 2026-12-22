@@ -156,6 +156,11 @@ func _test_input() -> void:
 	var net: GSNetManager = _clients[2]["net"]
 	var library: RefCounted = bridge._native_batch()
 	_check(library != null, "gs-sim packs the input (GSSimInputBatch)")
+	# Both start empty: a tap left from the pumps above sat in the library's list only, and failed the run at tick 0.
+	if library != null:
+		library.call(&"clear")
+	bridge._pending_taps.clear()
+	net.local_inputs().clear()
 	var first := _server_game.current_tick() + 1
 	var differ := -1
 	var tapped := 0
@@ -176,7 +181,10 @@ func _test_input() -> void:
 		var script := bridge.encode_input(tick, move, fire)
 		if differ < 0 and native != script:
 			differ = i
-		net.local_inputs().push(bridge._command_for(tick, move, fire))
+		var made := bridge._command_for(tick, move, fire)
+		net.local_inputs().push(made)
+		if library != null:
+			library.call(&"push_command", made.native_row(), made.native_targets())
 	bridge._input_batch = library
 	_check(tapped > 8, "the run held taps and held fire")
 	_check(library != null and differ < 0, "every packet is the script's", "first differing tick %d" % differ)
