@@ -584,7 +584,7 @@ func _on_player_killed(entry: GSKillFeed.Entry) -> void:
 		entry.headshot,
 		bool(entry.get_meta(&"critical", false)),
 		# The fall the server picked (FcGame.decide_death), so every client draws the same.
-		entry.get_meta(&"death", null) as GSPlayerDeath
+		(entry.get_meta(&"death") if entry.has_meta(&"death") else null) as GSPlayerDeath
 	))
 
 

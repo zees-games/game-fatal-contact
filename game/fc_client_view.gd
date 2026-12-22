@@ -779,7 +779,7 @@ func _on_solo_kill(entry: GSKillFeed.Entry) -> void:
 		if not noted.ok:
 			GSLog.trace(CHANNEL, "no kill view", {"why": noted.error.message})
 	var victim := game.player_for(int(entry.victim_key))
-	var death: GSPlayerDeath = entry.get_meta(&"death", null)
+	var death: GSPlayerDeath = entry.get_meta(&"death") if entry.has_meta(&"death") else null
 	var killer_id := int(entry.killer_key) if String(entry.killer_key).is_valid_int() else 0
 	_draw_body_fall(victim, game.player_for(killer_id), killer_id, int(entry.victim_key),
 		bool(entry.get_meta(&"critical", false)), death if death != null else GSPlayerDeath.new())
