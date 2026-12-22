@@ -67,8 +67,13 @@ var score_key := "0"
 
 @export var display_name: String = "Player"
 
+## Some body's side changed or a body was built since [method follow_team_bodies] last settled every body.
+static var follow_dirty: bool = true
+
 @export var team: int = 0:
 	set(value):
+		if team != value:
+			follow_dirty = true
 		team = value
 		state_row.push_team(value)
 

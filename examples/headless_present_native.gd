@@ -183,10 +183,12 @@ func _spies() -> Array:
 func _follow_parity() -> void:
 	var a := _spies()
 	var b := _spies()
+	var c := _spies()
 	FcPlayer.classify_crowd(a, Vector3.ZERO, Vector3.FORWARD, [])
 	var have: bool = FcPlayer._crowd_lod != null and FcPlayer._crowd_lod.has_method(&"follow_changes")
 	_check(have, "the loaded gs-sim library has GSSimPresentLod.follow_changes (marker: native build in use)")
 	var was := FcPlayer.follow_native
+	var was_events := FcPlayer.follow_events
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	for round_at in 6:
@@ -194,17 +196,27 @@ func _follow_parity() -> void:
 			var t := rng.randi_range(0, 2)
 			a[i].team = t
 			b[i].team = t
+			c[i].team = t
 		FcTeamBodies.version += round_at % 2
+		FcPlayer.follow_events = false
 		FcPlayer.follow_native = true
 		FcPlayer.follow_team_bodies(a)
 		FcPlayer.follow_native = false
 		FcPlayer.follow_team_bodies(b)
+		FcPlayer.follow_events = true
+		FcPlayer.follow_team_bodies(c)
+		var settled := not FcPlayer.follow_dirty
+		FcPlayer.follow_team_bodies(c)
 		var same := true
+		var same_events := settled
 		for i in 40:
 			same = same and a[i].asked == b[i].asked and a[i]._team_judged == b[i]._team_judged
+			same_events = same_events and c[i].asked == b[i].asked and c[i]._team_judged == b[i]._team_judged
 		_check(same, "follow round %d: native list judges the same bodies as the script loop" % round_at)
+		_check(same_events, "follow round %d: the change-driven pass judges the same bodies and then rests" % round_at)
 	FcPlayer.follow_native = was
-	for p: FcPlayer in a + b:
+	FcPlayer.follow_events = was_events
+	for p: FcPlayer in a + b + c:
 		p.free()
 
 

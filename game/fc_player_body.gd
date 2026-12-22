@@ -572,6 +572,7 @@ func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
 	body_mesh = Node3D.new()
 	body_mesh.name = "Body"
 	add_child(body_mesh)
+	follow_dirty = true
 	_refresh_crowd_bits()
 
 	if _wear(avatar):
