@@ -216,6 +216,8 @@ func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
 		var id := ids[i]
 		var row: FcPlayerRow = p.state_row
 		if not row.is_for(state, p.health, p.controller.motor):
+			if p._view_owed:
+				p.take_view()
 			# The id's former player first: a row is one id's.
 			if _state_rows.has(id):
 				_state_rows[id].release()

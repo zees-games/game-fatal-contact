@@ -613,6 +613,8 @@ func rewear(next: GSAvatar) -> void:
 	rebuild_body()
 
 func aim_direction() -> Vector3:
+	if _view_owed:
+		take_view()
 	return _command.aim_direction()
 
 ## The current cone half-angle, for a crosshair.

@@ -8,6 +8,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
+const FcWalkViews := preload("fc_walk_views.gd")
 const Roles := preload("fc_weapon_roles.gd")
 
 ## cvar [code]sv_net_pull_batch[/code] (default on): one gs-sim call for every player a tick, where the per-player
@@ -51,8 +52,13 @@ static var _extras := PackedFloat64Array()
 ## per handle, for [code]pull_resident[/code].
 static var _handles := PackedInt64Array()
 static var _loose := PackedFloat64Array()
-## [code][yaw, pitch][/code] of each tracked net's command, for [code]write_aims[/code].
+## [code][yaw, pitch][/code] of each tracked net's command and its handle, for [code]write_aims[/code].
 static var _angles := PackedFloat64Array()
+static var _aim_handles := PackedInt64Array()
+## The nets whose view gs-sim keeps ([code]FcWalkViews[/code]): handle, state row and player, for [code]write_aims_left[/code].
+static var _owed_handles := PackedInt64Array()
+static var _owed_slots := PackedInt32Array()
+static var _owed: Array[Object] = []
 static var _no_hold := PackedFloat64Array(FcNetPullNative._NO_HOLD)
 
 
@@ -281,6 +287,10 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	_handles.clear()
 	_loose.clear()
 	_angles.clear()
+	_aim_handles.clear()
+	_owed_handles.clear()
+	_owed_slots.clear()
+	_owed.clear()
 	_columns = 0
 	var keeps := resides()
 	var natively := applies_natively()
@@ -334,7 +344,12 @@ static func _pull_rests(tick: int) -> void:
 		net._pull_rest(fine, FcFrameProbe.lap_start() if fine else 0)
 	if natively:
 		var lap := FcFrameProbe.lap_start() if fine else 0
-		var _set: int = _native.write_aims(_handles, _angles)
+		if not _owed.is_empty():
+			var left: PackedInt32Array = _native.write_aims_left(FcWalkViews.table, _owed_handles, _owed_slots)
+			for i in left:
+				_push_aim(_owed_handles[i], _owed[i])
+			FcWalkViews.used += _owed.size() - left.size()
+		var _set: int = _native.write_aims(_aim_handles, _angles)
 		if fine: FcFrameProbe.lap(&"np_rest", lap)
 
 
@@ -368,10 +383,23 @@ static func _gather_resident(net: Object) -> void:
 	_loose.append(1.0 if state.stamina_exhausted else 0.0)
 	_loose.append(state.stamina_delay_left)
 	_loose.append(GSFpsNetSync.pack_modifiers(state) if not state.modifiers.is_empty() else 0)
+	if player._view_owed and FcWalkViews.held_by(_native, &"write_aims_left", player.state_row._table):
+		_owed_handles.append(row.handle)
+		_owed_slots.append(player.state_row.slot)
+		_owed.append(player)
+	else:
+		_push_aim(row.handle, player)
+	_nets.append(net)
+
+
+## Appends [param player]'s own view for the net row [param handle].
+static func _push_aim(handle: int, player: Object) -> void:
+	if player._view_owed:
+		player.take_view()
 	var command: GSWeaponCommand = player._command
+	_aim_handles.append(handle)
 	_angles.append(command.yaw)
 	_angles.append(command.pitch)
-	_nets.append(net)
 
 
 ## Appends [param net]'s rows (and its apply row where gs-sim writes the fields, [param natively]), or nothing where

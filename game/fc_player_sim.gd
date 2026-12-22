@@ -252,7 +252,6 @@ func tick_post(tick: int, delta: float, combat_command: GSWeaponCommand) -> GSWe
 ## [method tick_post] up to its weapons. True when they tick idle through the row lane: the caller then hands
 ## [method tick_idle_row] the posture row (FcGame's batched loop fills every such player's in one gs-sim call).
 func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
-	var t_tail := 0
 	if not _post_head_fast(tick):
 		var fine := FcFrameProbe.fine
 		var t_fine := Time.get_ticks_usec() if fine else 0
@@ -277,7 +276,7 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	# Fine clocks (perf_bench --weapon-us) split ph_tail into its command copy, health, muzzle and weapon-lane asks.
 	# Read once: outside a recording the laps below are skipped here, not called to return 0 (a static call each).
 	var fine_tail := FcFrameProbe.fine
-	t_tail = Time.get_ticks_usec() if fine_tail else 0
+	var t_tail := Time.get_ticks_usec() if fine_tail else 0
 	var t_part := Time.get_ticks_usec() if fine_tail else 0
 
 	var state := controller.state
@@ -288,6 +287,7 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	_command.buttons = combat_command.buttons
 	_command.yaw = state.yaw
 	_command.pitch = state.pitch
+	_view_owed = false
 	if not is_nan(late_fire_aim.x):
 		_command.yaw = late_fire_aim.x
 		_command.pitch = late_fire_aim.y
@@ -506,6 +506,7 @@ func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: flo
 	_command.buttons = combat_command.buttons
 	_command.yaw = state.yaw
 	_command.pitch = state.pitch
+	_view_owed = false
 	_late_behind_now = 0
 	aiming = _command.is_pressed(BUTTON_AIM)
 	if tick >= state_row.regen_at:
@@ -524,6 +525,19 @@ const LEFT_COMMAND := 4
 const LEFT_SPRINT := 8
 const LEFT_COOL := 16
 const LEFT_QUIET := 32
+const LEFT_VIEW := 64
+
+
+## Writes the view gs-sim kept for the last settled turn ([constant LEFT_VIEW]) on [member _command], for a script that reads it.
+func take_view() -> void:
+	_view_owed = false
+	var row := state_row
+	var held := PackedFloat64Array()
+	if row._table != null and row.slot >= 0:
+		held = row._table.aim_view(row.slot)
+	var kept := held.size() == 2
+	_command.yaw = held[0] if kept else controller.state.yaw
+	_command.pitch = held[1] if kept else controller.state.pitch
 
 
 ## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn straight after another: only what [param word]
@@ -542,8 +556,10 @@ func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, wor
 		_command.slot = fire.slot
 		_command.buttons = fire.buttons
 		aiming = _command.is_pressed(BUTTON_AIM)
-	_command.yaw = state.yaw
-	_command.pitch = state.pitch
+	_view_owed = (word & LEFT_VIEW) != 0
+	if not _view_owed:
+		_command.yaw = state.yaw
+		_command.pitch = state.pitch
 	if tick >= row.regen_at:
 		row.step_regen(tick, delta)
 	_posture_tick = tick
@@ -627,6 +643,8 @@ func tick_weapons(tick: int) -> GSWeaponOutcome:
 	# A shooter with nothing pressed and nothing under way ticks the weapon in hand and no more: the rig
 	# builds its own posture then, so the context below (a dozen writes and an extra dictionary) is skipped.
 	if _idle_now:
+		if _view_owed and not idle_tick:
+			take_view()
 		out = weapons.simulate_idle(_command, tick) if idle_tick else weapons.simulate_tick(_command, tick, null)
 		_idle_hands()
 		FcFrameProbe.add(&"p_weapons", t_wp)
@@ -683,6 +701,8 @@ func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponC
 	# Pushed in from the simulated state, never read out of a rendered one: an
 	# interpolated position differs between client and server by design, and feeding it
 	# to the spread makes the spread differ too.
+	if _view_owed:
+		take_view()
 	var ctx: GSWeaponContext
 	if walk_lean:
 		ctx = _refilled_context()

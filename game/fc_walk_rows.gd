@@ -17,6 +17,7 @@ const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
+const FcWalkViews := preload("fc_walk_views.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 ## `GSSimPlayerState`'s level with `run_walk`, `GSSimServerTick`'s with `walk_rows` and gs-weapon's whose arsenal tells the table.
 const STATE_API := 9
@@ -71,6 +72,8 @@ var _asked_at := PackedInt32Array()
 var _clear := PackedByteArray()
 ## Each roster player's buttons and wanted slot, as `moved_commands` takes them.
 var _commands := PackedInt64Array()
+## Each roster player's view pitch, NaN for one not asked about; empty where script keeps the views.
+var _pitches := PackedFloat64Array()
 
 
 static func available() -> bool:
@@ -104,6 +107,11 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if state != _ruled:
 		_ruled = state
 		state.set_walk_rules(FcVolumePrefilter.SLACK, FcSettledPass.FLOOR_MARGIN, FcFlashlight.BUTTON, FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
+	var views := FcWalkViews.enabled and FcWalkViews.available()
+	_pitches.clear()
+	if views:
+		var _r := _pitches.resize(ids.size())
+		_pitches.fill(NAN)
 	_push(tick, ids, players, rows, pairs, state, lanes, map)
 	if _asked.is_empty():
 		return false
@@ -113,6 +121,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if queues:
 		how |= WALK_SPREADS
 	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
+	var told_views := views and FcWalkViews.tell(state, tick, _pitches)
 	var out: PackedFloat64Array = state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes())
 	var told: PackedInt32Array = state.walk_lanes()
 	if told.size() != ids.size() or out.size() != ids.size() * FcSettledPass.OUT:
@@ -123,7 +132,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		FcWalkAims.begin(motors)
 	_stamp(tick, out, told, aims)
 	if aims:
-		FcWalkAims.run(state, FcPlayerBody.eye_height())
+		FcWalkAims.run(state, FcPlayerBody.eye_height(), tick if told_views else -1)
 	answered = tick
 	passes += 1
 	FcLanePass.passes += 1
@@ -146,6 +155,7 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 	_mechanics = map.mechanics
 	var compare := not FcPlayerRow.guard_on_write
 	var ask := commands and _commands_ok
+	var views := not _pitches.is_empty()
 	var told: bool = ask and FcWalkTold.live != null and FcWalkTold.live == state
 	if ask and not told and _commands.size() != ids.size() * 2:
 		var _r := _commands.resize(ids.size() * 2)
@@ -158,6 +168,8 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 			if ask and not told:
 				_commands[i * 2] = COMMAND_NONE
 			continue
+		if views:
+			_pitches[i] = player.controller.state.pitch
 		lanes.rule(state, player.arsenal)
 		if not told:
 			var fire: GSWeaponCommand = pairs[i][1]

@@ -8,6 +8,7 @@ const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcWalkViews := preload("fc_walk_views.gd")
 const CHANNEL := "arena.killpov"
 const CLASS := &"GSSimKillViewBatch"
 ## The class's layout level this file writes for.
@@ -31,6 +32,9 @@ var _rows: Dictionary[int, Row] = {}
 ## This record's players and [code][handle, yaw, pitch, spread][/code] each.
 var _players: Array[FcPlayer] = []
 var _packed := PackedFloat64Array()
+## This record's players whose view gs-sim keeps ([code]FcWalkViews[/code]) and [code][handle, spread][/code] each.
+var _told_players: Array[FcPlayer] = []
+var _told_rows := PackedFloat64Array()
 
 
 ## One player's row in gs-sim and what it was last written from; dropping it untracks.
@@ -186,22 +190,53 @@ func add(p: FcPlayer, track: Object) -> bool:
 		row = Row.new(_batch, track, p)
 		_rows[id] = row
 	row.sync(p)
+	# Only a turn of the tick last told: an older view's pitch may have moved since.
+	if p._view_owed and p._posture_tick == FcWalkViews.tick and FcWalkViews.held_by(_batch, &"record_told", _table):
+		var _h := _told_rows.append(float(row.handle))
+		var _c := _told_rows.append(_cone(p, row))
+		_told_players.append(p)
+		return true
+	_pack(p, row.handle, _cone(p, row))
+	return true
+
+
+func _pack(p: FcPlayer, handle: float, cone: float) -> void:
 	var at := _packed.size()
 	var _r := _packed.resize(at + 4)
-	_packed[at] = row.handle
-	_packed[at + 1] = state.yaw
-	_packed[at + 2] = state.pitch
-	_packed[at + 3] = _cone(p, row)
+	_packed[at] = handle
+	_packed[at + 1] = p.controller.state.yaw
+	_packed[at + 2] = p.controller.state.pitch
+	_packed[at + 3] = cone
 	_players.append(p)
-	return true
+
+
+## The samples of the players whose view gs-sim keeps; one it declines joins [member _players].
+func _flush_told(time: float, ring: GSKillViewRing, cursor: Vector2) -> void:
+	var declined: PackedInt32Array = _batch.record_told(time, cursor, FcWalkViews.tick, _told_rows)
+	for i in _told_players.size():
+		var p := _told_players[i]
+		if declined.has(i):
+			_pack(p, _told_rows[i * 2], _told_rows[i * 2 + 1])
+		else:
+			ring._newest[p.player_id] = time
+	var stored := _told_players.size() - declined.size()
+	taken += stored
+	FcWalkViews.used += stored
+	_told_players.clear()
+	_told_rows.clear()
 
 
 ## Stores the added players' samples at [param time]; returns the ones gs-sim declined, for the script.
 func flush(time: float, ring: GSKillViewRing, cursor: Vector2) -> Array[FcPlayer]:
 	var left: Array[FcPlayer] = []
+	var at := cursor if ring.rules.include_cursor else Vector2.ZERO
+	if not _told_players.is_empty():
+		_flush_told(time, ring, at)
+		if _players.is_empty():
+			FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 	if _players.is_empty():
 		return left
-	var declined: PackedInt32Array = _batch.record(time, cursor if ring.rules.include_cursor else Vector2.ZERO, _packed)
+	var declined: PackedInt32Array = _batch.record(time, at, _packed)
 	for i in declined:
 		left.append(_players[i])
 	for p in _players:

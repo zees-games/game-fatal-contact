@@ -37,12 +37,16 @@ static func ask(row: int, pitch: float) -> int:
 	return at
 
 
-## Answers what was asked, for eyes [param eye] metres over the feet.
-static func run(state: Object, eye: float) -> void:
+## Answers what was asked, for eyes [param eye] metres over the feet, along the pitches told for [param told_tick]
+## ([code]FcWalkViews.tell[/code]) or, on -1, the ones asked with.
+static func run(state: Object, eye: float, told_tick: int = -1) -> void:
 	_runs = -1
 	if _rows.is_empty():
 		return
-	out = state.walk_aims(_rows, _pitches, eye)
+	if told_tick >= 0:
+		out = state.walk_aims_told(_rows, told_tick, eye)
+	if told_tick < 0 or out.size() != _rows.size() * WIDTH:
+		out = state.walk_aims(_rows, _pitches, eye)
 	if out.size() == _rows.size() * WIDTH:
 		_runs = _motors.runs
 

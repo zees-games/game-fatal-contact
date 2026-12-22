@@ -218,6 +218,11 @@ func _join(game: FcGame, minds: Array) -> Array:
 	return players
 
 
+## What a suite built on this one also reads of each tick, into [param row], before anything asks the players.
+func _watch(_game: FcGame, _players: Array, _tick_index: int, _row: PackedFloat64Array) -> void:
+	pass
+
+
 ## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
 ## taken, players taken in runs, the quiet ones among them, ticks answered from rows, spread ticks gs-sim queued]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
 ## [param walk]: sv_native_walk off, on, or turned over every second (2). [param walk_quiet]: sv_native_walk_quiet.
@@ -265,6 +270,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 		game.tick(commands)
 		FcWalkTold.close()
 		var row := PackedFloat64Array()
+		_watch(game, players, tick_index, row)
 		for i in players.size():
 			var p: FcPlayer = players[i]
 			if p.health.alive and p.health.health > held[i] and held[i] > 0.0:
@@ -280,6 +286,8 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 				p._fit_k, eye.x, eye.y, eye.z, 1.0 if p.aiming else 0.0, 1.0 if p._idle_now else 0.0, 1.0 if p._cool_now else 0.0])
 			# What a lean write-back (sv_native_walk_leave) may skip.
 			if p.health.alive:
+				if p._view_owed:
+					p.take_view()
 				row.append_array([p.global_position.x, p.global_position.y, p.global_position.z, p._command.slot, p._command.buttons, p._command.yaw, p._command.pitch])
 			# Now and then: the read takes the lent spread state back.
 			if tick_index % 47 == 46:
