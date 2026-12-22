@@ -80,13 +80,14 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - The matching `Mind` fields are stale while `Mind.held` is set. Call `take_back()` before reading or writing one outside FcBotState; the next tick then hands every bot over again. A tick rate change does this.
 - `bot_state_native 0`, `bot_coast_native 0`, `bot_native_think 0`, fewer bots than `FcBotThreads.MIN_BOTS`, or a gs-sim without the module: script, from where the table left off. `headless_botthreads` plays both and needs the same digests.
 
-## Bots' memory (`bot_native_sense`, `bot_native_recall`, `bot_native_roam`, `bot_native_style`, `bot_native_calm`)
+## Bots' memory (`bot_native_sense`, `bot_native_recall`, `bot_native_roam`, `bot_native_style`, `bot_native_calm`, `bot_native_fight`)
 
 - gs-sim's `GSSimBotMind` keeps a bot's memory: its target, when and where it was last seen, pain, sounds and the rolls made when it is lost.
 - `bot_native_sense` (gs-bot API 66): noticing pain, seeing and hearing are one `sense` call a think. `bot_native_recall` (gs-bot API 67) needs it on: searching for a lost target, listening and picking the next waypoint are `recall` and `waypoint` calls.
 - `bot_native_roam` (gs-bot API 68) needs `bot_native_act` on: holding a goal's post and walking the route are one `roam` call, and a hunt's nearest enemy is a `nearest_enemy` call. Script still asks for each route and takes the rides and ladders on it.
 - `bot_native_style` (gs-bot API 69) needs `bot_native_act` on: a style's hiding, peeking, vantage points and rushes are `style_lead` and `style_after_fight` calls. The mind keeps the phase until script asks for it. Script still answers walkable points, waypoints, routes and rides.
 - `bot_native_calm` (gs-bot API 70) needs the style, recall and roam cvars on: a bot with nobody in sight chooses among them and acts in one `act_calm` call. Picking a waypoint, asking for a route, a ride and looking over the drops go back to script.
+- `bot_native_fight` (gs-bot API 71): aiming, firing, strafing and the walk in on a long standoff are one `fight_act` call, for a flag carrier and an attacker too. The mind keeps the profile and the standoff clock. Script still answers the shot's speed and the way to the goal, and fights when an aim solver leads the shot.
 - gs-bot's script fields hold the same values, so either switch can change during a match and script carries on from there.
 - Still in script: goal planning, policy, walking to pickups, asking for routes, rides, ladders, and the order of the choices with an enemy in sight.
 - An older gs-bot or gs-sim runs the script steps. gs-bot's `examples/native_parity_mind.gd` compares both to the bit, and `headless_botthreads` compares whole matches.
