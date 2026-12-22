@@ -677,8 +677,7 @@ func _gate_jump_after_death(move: GSFpsCommand) -> void:
 func _physics_step(delta: float) -> void:
 	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
 	_gate_jump_after_death(move)
-	if hud != null and presentation != null and presentation.bindings != null:
-		hud.launch_key_text = presentation.bindings.key_for(launch_action())
+	_name_launch_key()
 
 	# The launch: the movement command's first user bit, which the motor reads when the
 	# server's rules have the launch on. Same guard as the trigger, so typing in the chat

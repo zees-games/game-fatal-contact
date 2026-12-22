@@ -490,15 +490,16 @@ func _net_state_applied(tick: int) -> void:
 		_push_weapons()
 	if lap != 0: lap = FcFrameProbe.lap(&"ns_weapons", lap)
 
-	player.blinded = net_blind
-	player.challenge = net_challenge - 1
-	player.challenge_value = net_challenge_value
-	player.app_points_on = net_app_points_on
-	player.app_points = net_app_points
-	player.beacon = net_beacon
-	player.flashlight = net_flashlight
-	player.protected_view = net_protected
-	player.invulnerable_view = net_invulnerable
+	if groups & (1 << GROUP_MISC):
+		player.blinded = net_blind
+		player.challenge = net_challenge - 1
+		player.challenge_value = net_challenge_value
+		player.app_points_on = net_app_points_on
+		player.app_points = net_app_points
+		player.beacon = net_beacon
+		player.flashlight = net_flashlight
+		player.protected_view = net_protected
+		player.invulnerable_view = net_invulnerable
 
 	# The controller writes its state out to the body node during simulation, and a
 	# receiving client does not simulate this player. Without this the state moves and

@@ -222,8 +222,7 @@ func _flush_held() -> void:
 	ticks.resize(held.size())
 	var newest := -1
 	for i in held.size():
-		var reader := GSNetReader.new(held[i])
-		var tick := reader.read_uint(32) if held[i].size() >= 4 else -1
+		var tick := held[i].decode_u32(0) if held[i].size() >= 4 else -1
 		ticks[i] = tick
 		newest = maxi(newest, tick)
 

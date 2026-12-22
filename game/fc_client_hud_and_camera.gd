@@ -19,6 +19,24 @@ func props_on_e() -> bool:
 func launch_action() -> StringName:
 	return FcBindings.LAUNCH_PROPS if props_on_e() else FcBindings.LAUNCH
 
+## Ticks between two reads of the launch key's name, which goes through the InputMap: a rebind shows within a quarter second.
+const LAUNCH_KEY_TICKS := 16
+var _launch_key_wait := 0
+var _launch_key_action := &""
+
+
+func _name_launch_key() -> void:
+	var action := launch_action()
+	_launch_key_wait -= 1
+	if _launch_key_wait > 0 and action == _launch_key_action:
+		return
+	if hud == null or presentation == null or presentation.bindings == null:
+		return
+	_launch_key_wait = LAUNCH_KEY_TICKS
+	_launch_key_action = action
+	hud.launch_key_text = presentation.bindings.key_for(action)
+
+
 ## The keys the HUD's buttons, hints and prompts name, from the key table as the player
 ## has it bound. Slide says C while Duck is on its default, because that is where C slides.
 func _hud_keys() -> void:

@@ -109,6 +109,12 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 			if remember:
 				net.predictor.call(&"_remember", identity, tick)
 	FcFrameProbe.add(&"predict", t)
+	# After the predict, which rounds the command as the wire does: the copies sent again are the rounded ones.
+	var batch := _native_batch()
+	if batch != null:
+		var body := GSNetWriter.new(32)
+		command._write(body)
+		batch.call(&"push", tick, command.delta, fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK), body.to_bytes(), body.bit_length())  # perf-lint: allow dynamic_call one call a tick, an optional library's class
 
 
 ## Applies a snapshot. Client side.
@@ -182,6 +188,9 @@ func probe_replays_after(before: int) -> void:
 ## ones it has already simulated.
 func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> PackedByteArray:
 	var command := _command_for(tick, move, fire)
+	var native := _native_batch()
+	if native != null:
+		return _encode_native(native, command)
 
 	# The ones before this tick from the replay history; this one from the arguments,
 	# because a caller may encode before or after `client_tick` recorded it.
@@ -196,6 +205,33 @@ func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> Packe
 
 	var out := net.encode_ack()
 	out.append_array(writer.to_bytes())
+	return out
+
+
+## gs-sim's [code]GSSimInputBatch[/code], which keeps the commands and taps and packs the packet; null for the script
+## below: `cl_native_input 0`, or a gs-sim without it.
+var _input_batch: RefCounted = null
+var _input_batch_asked := false
+
+
+func _native_batch() -> RefCounted:
+	if not _input_batch_asked:
+		_input_batch_asked = true
+		if ClassDB.class_exists(&"GSSimInputBatch") and FcFrameProbe.launch_value("cl_native_input") != "0":
+			_input_batch = ClassDB.instantiate(&"GSSimInputBatch") as RefCounted
+	return _input_batch
+
+
+## [method encode_input] in one call: only this command's own fields are written here.
+func _encode_native(batch: RefCounted, command: FcNetCommand) -> PackedByteArray:
+	var body := GSNetWriter.new(32)
+	command._write(body)
+	var oldest := net.local_inputs().oldest()
+	var limits := PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()])
+	var packed: PackedByteArray = batch.call(&"encode", command.tick, command.delta, command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK),  # perf-lint: allow dynamic_call one call a tick, an optional library's class
+			body.to_bytes(), body.bit_length(), oldest.tick if oldest != null else command.tick, limits)
+	var out := net.encode_ack()
+	out.append_array(packed)
 	return out
 
 
@@ -219,6 +255,9 @@ func _note_own_tap(command: FcNetCommand, before: Array) -> void:
 		prior = before[-1] as FcNetCommand
 	if prior != null and prior.tick == command.tick - 1 and prior.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 		return
+	# Its own copy: the client's fire command is one object it rewrites every tick, so a tap sent again
+	# carried that tick's buttons, the trigger already up.
+	command.fire = command.fire.duplicate_command()
 	_pending_taps.append(command)
 
 
