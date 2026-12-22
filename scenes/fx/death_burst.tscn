@@ -1,16 +1,6 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=10 format=3]
 
-[sub_resource type="Gradient" id="soft"]
-offsets = PackedFloat32Array(0, 0.4, 1)
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0.5, 1, 1, 1, 0)
-
-[sub_resource type="GradientTexture2D" id="soft_tex"]
-gradient = SubResource("soft")
-width = 64
-height = 64
-fill = 1
-fill_from = Vector2(0.5, 0.5)
-fill_to = Vector2(1, 0.5)
+[ext_resource type="Texture2D" path="smoke_puff.png" id="smoke_png"]
 
 [sub_resource type="StandardMaterial3D" id="mist_mat"]
 transparency = 1
@@ -18,15 +8,20 @@ shading_mode = 0
 vertex_color_use_as_albedo = true
 billboard_mode = 3
 billboard_keep_scale = true
-albedo_texture = SubResource("soft_tex")
+albedo_texture = ExtResource("smoke_png")
+proximity_fade_enabled = true
+proximity_fade_distance = 0.2
+distance_fade_mode = 1
+distance_fade_min_distance = 0.4
+distance_fade_max_distance = 1.5
 
 [sub_resource type="QuadMesh" id="mist_quad"]
 material = SubResource("mist_mat")
-size = Vector2(0.9, 0.9)
+size = Vector2(0.85, 0.85)
 
 [sub_resource type="Gradient" id="mist_ramp"]
 offsets = PackedFloat32Array(0, 0.25, 1)
-colors = PackedColorArray(0.55, 0.03, 0.04, 0.75, 0.42, 0.02, 0.03, 0.45, 0.3, 0.02, 0.02, 0)
+colors = PackedColorArray(0.5, 0.03, 0.04, 1, 0.38, 0.02, 0.03, 0.7, 0.3, 0.02, 0.02, 0)
 
 [sub_resource type="Curve" id="mist_grow"]
 _data = [Vector2(0, 0.45), 0.0, 1.6, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
@@ -40,14 +35,14 @@ metallic_specular = 0.3
 
 [sub_resource type="SphereMesh" id="drop_mesh"]
 material = SubResource("drop_mat")
-radius = 0.035
-height = 0.07
+radius = 0.009
+height = 0.075
 radial_segments = 6
 rings = 3
 
 [sub_resource type="Gradient" id="drop_ramp"]
 offsets = PackedFloat32Array(0, 0.75, 1)
-colors = PackedColorArray(0.6, 0.02, 0.03, 1, 0.42, 0.01, 0.02, 1, 0.32, 0.01, 0.01, 0)
+colors = PackedColorArray(0.45, 0.02, 0.03, 1, 0.36, 0.01, 0.02, 1, 0.32, 0.01, 0.01, 0)
 
 [sub_resource type="Curve" id="drop_shrink"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(1, 0.4), -0.6, 0.0, 0, 0]
@@ -63,7 +58,9 @@ one_shot = true
 explosiveness = 0.9
 mesh = SubResource("mist_quad")
 emission_shape = 1
-emission_sphere_radius = 0.25
+emission_sphere_radius = 0.18
+angle_min = -180.0
+angle_max = 180.0
 direction = Vector3(0, 1, 0)
 spread = 180.0
 gravity = Vector3(0, -0.6, 0)
@@ -83,6 +80,7 @@ lifetime = 0.9
 one_shot = true
 explosiveness = 0.95
 mesh = SubResource("drop_mesh")
+particle_flag_align_y = true
 emission_shape = 1
 emission_sphere_radius = 0.2
 direction = Vector3(0, 1, 0)
