@@ -7,7 +7,8 @@ const Roles := preload("fc_weapon_roles.gd")
 const FcPlayerScript := preload("fc_player.gd")
 const CHANNEL := "arena.killpov"
 const HITS_META := &"kill_pov_hits"
-const RECOIL_META := &"kill_pov_recoil"
+## The [class Marks] of a player or a rig ([method marks_of]).
+const MARKS_META := &"kill_pov_marks"
 const REPLAY_META := &"fc_replay_camera"
 ## How far behind the eye the clearance sweep starts, and the lens sphere it sweeps.
 const CLEAR_BACK := 0.6
@@ -36,12 +37,21 @@ const GROUNDED := 1
 const CROUCHED := 2
 const SIGNED := 4
 
-const FOV_META := &"kill_pov_fov"
 ## What a killer whose setting never reached the server is drawn with: the addon's default, 100 at 4:3 as a vertical lens.
 const DEFAULT_FOV := 83.6
 ## The horizontal-at-4:3 settings a client may name (the settings slider's range, with room).
 const FOV_MIN := 40.0
 const FOV_MAX := 160.0
+
+## What this file keeps on a player (hits, lens) or a weapon rig (the last shot's recoil); [member rev] moves with every write.
+class Marks extends RefCounted:
+	var hits := 0
+	## The last shot's recoil pitch and yaw, and 1 in z when it was signed.
+	var kick := Vector3.ZERO
+	## The vertical field of view a client reported; 0 none yet.
+	var fov := 0.0
+	var rev := 0
+
 
 static var _ids: Dictionary = {}
 ## [code]String(id).hash() & 0xFFFFFF[/code] as a float, by weapon id: the aux's weapon slot, hashed once per id instead of per player per tick.
@@ -155,7 +165,7 @@ static func fill_aux(p: Object) -> void:
 	aux_buf.fill(0.0)
 	if p == null:
 		return
-	aux_buf[HITS] = float(int(p.get_meta(HITS_META, 0)) % 4096)
+	aux_buf[HITS] = float(marks_of(p).hits % 4096)
 	var fp := p as FcPlayerScript
 	if fp == null:
 		return
@@ -170,11 +180,7 @@ static func fill_aux(p: Object) -> void:
 		aux_buf[RESERVE] = float(arsenal.ammo().count(def.ammo_type)) if def.ammo_type != &"" else 0.0
 		aux_buf[SPREAD] = fp.spread_degrees()
 	if id != &"":
-		var hashed: Variant = _weapon_hash.get(id)
-		if hashed == null:
-			hashed = float(int(String(id).hash() & 0xFFFFFF))
-			_weapon_hash[id] = hashed
-		aux_buf[WEAPON] = hashed
+		aux_buf[WEAPON] = weapon_hash(id)
 	aux_buf[ADS] = 1.0 if fp.aim_held else 0.0
 	var weapons := fp.weapons
 	if mirrored:
@@ -183,8 +189,7 @@ static func fill_aux(p: Object) -> void:
 	elif weapons != null:
 		aux_buf[FIRE_SEQ] = float(weapons.fire_seq % 4096)
 		aux_buf[FIRE_KIND] = float(weapons.fire_kind)
-		_watch_recoil(weapons)
-		var kick: Vector3 = weapons.get_meta(RECOIL_META, Vector3.ZERO)
+		var kick := watch_recoil(weapons).kick
 		aux_buf[KICK_PITCH] = kick.x
 		aux_buf[KICK_YAW] = kick.y
 		aux_buf[FLAGS] = SIGNED if kick.z > 0.0 else 0
@@ -195,23 +200,46 @@ static func fill_aux(p: Object) -> void:
 		aux_buf[SPEED] = st.horizontal_speed()
 
 
-## Keeps the rig's last shot's recoil (pitch, yaw, signed) where [method aux_of] reads it: the per-weapon
+## The aux's weapon slot for weapon [param id].
+static func weapon_hash(id: StringName) -> float:
+	var hashed: Variant = _weapon_hash.get(id)
+	if hashed == null:
+		hashed = float(int(String(id).hash() & 0xFFFFFF))
+		_weapon_hash[id] = hashed
+	return hashed
+
+
+## The [class Marks] kept on [param o], made on the first ask.
+static func marks_of(o: Object) -> Marks:
+	if o.has_meta(MARKS_META):
+		return o.get_meta(MARKS_META)
+	var marks := Marks.new()
+	o.set_meta(MARKS_META, marks)
+	return marks
+
+
+## [param rig]'s marks, which from the first ask on keep its last shot's recoil (pitch, yaw, signed): the per-weapon
 ## recoil model's own output, wherever the outcome is decided (the server, the local player).
-static func _watch_recoil(rig: Object) -> void:
-	if rig.has_meta(RECOIL_META) or not rig.has_signal(&"used"):
-		return
-	rig.set_meta(RECOIL_META, Vector3.ZERO)
-	rig.connect(&"used", func(outcome: Object) -> void:
-		var r: Variant = outcome.get(&"recoil")
-		if r is Vector2 and (r as Vector2).is_finite():
-			rig.set_meta(RECOIL_META, Vector3(r.x, r.y, 1.0 if bool(outcome.get(&"recoil_signed")) else 0.0)))
+static func watch_recoil(rig: Object) -> Marks:
+	if rig.has_meta(MARKS_META):
+		return rig.get_meta(MARKS_META)
+	var marks := marks_of(rig)
+	if rig.has_signal(&"used"):
+		rig.connect(&"used", func(outcome: Object) -> void:
+			var r: Variant = outcome.get(&"recoil")
+			if r is Vector2 and (r as Vector2).is_finite():
+				marks.kick = Vector3(r.x, r.y, 1.0 if bool(outcome.get(&"recoil_signed")) else 0.0)
+				marks.rev += 1)
+	return marks
 
 
 ## Counts a confirmed hit against its attacker, so the replay can flash the crosshair when it lands.
 static func count_hit(attacker: int, _victim: int, _amount: float, _point: Vector3, _headshot: bool, _lethal: bool, game: Node) -> void:
 	var who: Object = game.call(&"player_for", attacker)
 	if who != null:
-		who.set_meta(HITS_META, int(who.get_meta(HITS_META, 0)) + 1)
+		var marks := marks_of(who)
+		marks.hits += 1
+		marks.rev += 1
 
 
 ## Counts hits on [param game] once, however many kill views ask.
@@ -224,7 +252,9 @@ static func watch_hits(game: Node) -> void:
 ## Keeps the field of view [param degrees] (horizontal at 4:3, as the setting is) a client reported for [param p].
 static func note_field_of_view(p: Object, degrees: float) -> void:
 	if p != null and degrees >= FOV_MIN and degrees <= FOV_MAX:
-		p.set_meta(FOV_META, degrees_to_vertical(degrees))
+		var marks := marks_of(p)
+		marks.fov = degrees_to_vertical(degrees)
+		marks.rev += 1
 
 
 ## The vertical field of view a horizontal one at 4:3 makes, as the camera is set.
@@ -237,8 +267,9 @@ static func degrees_to_vertical(horizontal_at_4_3: float) -> float:
 static func fov_of(p: Object) -> float:
 	if p == null:
 		return DEFAULT_FOV
-	if p.has_meta(FOV_META):
-		return float(p.get_meta(FOV_META))
+	var marks := marks_of(p)
+	if marks.fov > 0.0:
+		return marks.fov
 	if p.get(&"camera") != null:
 		var base: Variant = p.get(&"_base_fov")
 		if base is float and base > 0.0:

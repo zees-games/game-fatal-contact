@@ -7,6 +7,7 @@ extends GSKillViewServer
 const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcKillViewNative := preload("fc_killview_native.gd")
 
 ## Off builds every living eye and lets the ring refuse the ones it does not keep, as before:
 ## headless_bot_pull holds the two to the same samples.
@@ -21,6 +22,10 @@ var game: Node = null
 ## Ticks between two rows of one player, and this tick's turn among them. 1 and 0 outside a staggered [method record_tick]: everybody.
 var _turns := 1
 var _turn := 0
+
+var _native := FcKillViewNative.new()
+## The players of one [method record] the script builds.
+var _script_eyes: Array[FcPlayer] = []
 
 
 func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
@@ -49,17 +54,31 @@ func record(time: float) -> void:
 	if not rules.enabled or game == null or not is_instance_valid(game) or GSKillViewRing.AUX != KillPov.SIZE:
 		super.record(time)
 		return
-	var fine: bool = FcFrameProbe.fine
-	var eyes_us := 0
-	var aux_us := 0
-	var ring_us := 0
-	var t := Time.get_ticks_usec() if fine else 0
+	# The killcam bodies' copy of the aux (KillPov.keep_tick_aux) is the script's: gs-sim keeps only the ring's.
+	var native := not KillPov._tick_read and FcKillViewNative.available()
 	var cursor := Vector2(0.5, 0.5)
 	for p: FcPlayer in game.call(&"players"):
 		if _turns > 1 and posmod(p.player_id, _turns) != _turn:
 			continue
 		if not _alive(p) or (ask_due_only and not ring.is_due(p.player_id, time)):
 			continue
+		if not (native and ring.is_due(p.player_id, time) and _native.add(p, ring._tracks.get(p.player_id))):
+			_script_eyes.append(p)
+	if native:
+		_script_eyes.append_array(_native.flush(time, ring, cursor))
+	if not _script_eyes.is_empty():
+		_record_script(time, cursor)
+		_script_eyes.clear()
+
+
+## The samples of [member _script_eyes], built here one by one.
+func _record_script(time: float, cursor: Vector2) -> void:
+	var fine: bool = FcFrameProbe.fine
+	var eyes_us := 0
+	var aux_us := 0
+	var ring_us := 0
+	var t := Time.get_ticks_usec() if fine else 0
+	for p in _script_eyes:
 		var xf := eye_transform(p)
 		var fov := KillPov.fov_of(p)
 		if fine:
@@ -83,6 +102,11 @@ func record(time: float) -> void:
 		FcFrameProbe.lap(&"kv_eyes", now - eyes_us)
 		FcFrameProbe.lap(&"kv_aux", now - aux_us)
 		FcFrameProbe.lap(&"kv_ring", now - ring_us)
+
+
+func forget(id: Variant) -> void:
+	super.forget(id)
+	_native.forget(id)
 
 
 ## Where [param p]'s eye is and looks: the motor's eye, else eye height above the feet.

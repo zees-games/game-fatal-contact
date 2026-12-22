@@ -5,6 +5,7 @@ const FcPlayerNet := preload("fc_player_net.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetPullBatch := preload("fc_net_pull_batch.gd")
+const FcKillViewNative := preload("fc_killview_native.gd")
 const FcBotLoadouts := preload("fc_bot_loadouts.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
 const FcBotState := preload("fc_bot_state.gd")
@@ -735,6 +736,7 @@ func _add_aoi_cvars() -> void:
 			FcNetPullNative.enabled = new_value.to_float() >= 0.5)
 	FcNetPullWeapons.bind_cvars(add_cvar)
 	FcNetPullBatch.bind_cvars(add_cvar)
+	FcKillViewNative.bind_cvars(add_cvar)
 	add_cvar("cl_native_snapshot", "1" if FcPlayerNet.native_snapshot else "0",
 		"1: a remote player's snapshot hook skips the movement, health and weapon pushes whose values the snapshot left unchanged (gs-sim's batch or gs-net's read marks them); 0: every push on every snapshot",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

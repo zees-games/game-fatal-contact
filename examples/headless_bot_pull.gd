@@ -6,10 +6,12 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcNetBridge := preload("../game/fc_net_bridge.gd")
 const FcPlayerNet := preload("../game/fc_player_net.gd")
 const FcKillViewServer := preload("../game/fc_killview_server.gd")
+const FcKillViewNative := preload("../game/fc_killview_native.gd")
 
 ## A bot's replicated copy is pulled only on the ticks a snapshot is written (`FcPlayerNet.skip_idle_pull`). The same bots on dm_box play the same match through the server's bridge with it off and on: every bot's
 ## position, view, health and commands every tick, and every replicated property of every bot on every snapshot tick as it goes out on the wire, are identical. Only what is sent is read from those properties, so that is the whole claim.
 ## The kill view asks for an eye only on the ticks its ring keeps one (`FcKillViewServer.ask_due_only`): with it off and on, every bot's kill view clip, read every second, is identical too.
+## The first match builds those samples in script (`sv_killview_native` off), the second in gs-sim where the library has it.
 
 const TICK_RATE := 66
 const SNAPSHOT_RATE := 33
@@ -17,7 +19,7 @@ const BOTS := 16
 const SECONDS := 12.0
 
 const SECTIONS := 1
-const CHECKS := 8
+const CHECKS := 9
 
 var _entered := 0
 var _completed := 0
@@ -35,12 +37,19 @@ func _run() -> void:
 	var was_due: bool = FcKillViewServer.ask_due_only
 	FcPlayerNet.skip_idle_pull = false
 	FcKillViewServer.ask_due_only = false
+	var was_native: bool = FcKillViewNative.enabled
+	FcKillViewNative.enabled = false
 	var every := await _play()
 	FcPlayerNet.skip_idle_pull = true
 	FcKillViewServer.ask_due_only = true
+	FcKillViewNative.enabled = true
+	var taken_before: int = FcKillViewNative.taken
 	var skipped := await _play()
 	FcPlayerNet.skip_idle_pull = was
 	FcKillViewServer.ask_due_only = was_due
+	var taken: int = FcKillViewNative.taken - taken_before
+	_check(taken > 1000 or not FcKillViewNative.available(), "gs-sim stored the second match's kill view samples (none without its library)", "%d taken" % taken)
+	FcKillViewNative.enabled = was_native
 	_check(every[0].size() > 100 and every[1].size() > 100, "the match was played (%d ticks, %d snapshots)" % [every[0].size(), every[1].size()])
 	_check(every[0] == skipped[0], "the simulation is identical, tick for tick", "first differing tick %d%s" % [_first_diff(every[0], skipped[0]), _entry_diff(every[5], skipped[5], _first_diff(every[0], skipped[0]))])
 	_check(every[1] == skipped[1], "every bot's replicated properties are identical on every snapshot tick", "first differing snapshot %d" % _first_diff(every[1], skipped[1]))
