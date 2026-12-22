@@ -115,6 +115,8 @@ var _newest_simulated: int = -1
 var _native_pull := FcNetPullNative.new()
 ## The tick FcNetPullBatch last pulled this player for: its own pull skips that tick.
 var _batched_tick := -1
+## His row in gs-sim (FcNetPullBatch.Row), dropped by any other pull: those write fields the row thinks it wrote last.
+var _pull_row: RefCounted = null
 ## A person's carry mask, kept until his arsenal changes (fc_net_carry.gd).
 var _carry := FcNetCarry.new()
 
@@ -334,6 +336,7 @@ func is_replay(tick: int) -> bool:
 func pull() -> void:
 	if player == null:
 		return
+	_pull_row = null
 
 	# The laps only count in a recording ([member FcFrameProbe.fine]); outside one, six calls a pull were a test each.
 	var fine := FcFrameProbe.fine
