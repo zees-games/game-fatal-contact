@@ -10,10 +10,14 @@ static var effect_events := true
 ## Counts the writes of any player's tunables: `fc_effects.gd` scales everybody again when it moved.
 static var speed_writes := 0
 
+## Ticks between two looks at every spectator's target when no death, spawn or departure asks for one; 0 looks every tick.
+static var spectate_recheck := 16
+
 
 static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_shot_stats", shot_stats, "GameSpice Sim counts the shots and classes the misses, from the next match", _set_shot_stats)
 	_bind(add_cvar, "sv_effect_events", effect_events, "effect speeds are written when something changed them", _set_effect_events)
+	_bind(add_cvar, "sv_spectate_events", spectate_recheck > 0, "a spectator's target is looked at when somebody dies, spawns or leaves, and four times a second", _set_spectate_events)
 
 
 static func _bind(add_cvar: Callable, cvar: String, on: bool, what: String, changed: Callable) -> void:
@@ -26,6 +30,10 @@ static func _set_shot_stats(_old: String, value: String) -> void:
 
 static func _set_effect_events(_old: String, value: String) -> void:
 	effect_events = value.to_float() >= 0.5
+
+
+static func _set_spectate_events(_old: String, value: String) -> void:
+	spectate_recheck = 16 if value.to_float() >= 0.5 else 0
 
 
 ## A new [param cls] when [param on] and the library has it, else null for the script's path.

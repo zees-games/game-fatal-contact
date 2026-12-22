@@ -2,6 +2,7 @@ extends GSSpectatorHost
 
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Where a dead player looks.
 ##
@@ -32,6 +33,8 @@ const CHANNEL := "arena.spectate"
 var game: Node = null
 var _participant_ids: Array[int] = []
 var _participant_keys := PackedStringArray()
+## The recheck interval the manager was last given; -1 before the first tick.
+var _recheck := -1
 
 
 func setup() -> GSResult:
@@ -145,6 +148,10 @@ func _pose_of(key: String) -> Transform3D:
 
 
 func tick(_delta: float) -> void:
+	if _recheck != FcSideLoops.spectate_recheck and manager != null:
+		_recheck = FcSideLoops.spectate_recheck
+		# By name: a pinned gs-spectate without the property looks every tick.
+		manager.set(&"recheck_ticks", _recheck)
 	advance_live()
 
 

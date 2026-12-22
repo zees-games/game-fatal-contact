@@ -605,10 +605,8 @@ func drop_player(id: int) -> void:
 
 ## One tick of everything this node runs on its own.
 ##
-## Deliberately small: the respawn timers are gs-match's, not gs-spawn's, because
-## gs-match already owns the round clock and two systems queuing respawns would
-## respawn everybody twice. What this drains is spawn protection and the roster's
-## reconnect windows.
+## Respawn timers are gs-match's: two systems queuing respawns would respawn everybody twice.
+## This drains spawn protection and the roster's reconnect windows.
 func tick(current_tick: int) -> void:
 	if not game.is_authority:
 		return
@@ -616,7 +614,9 @@ func tick(current_tick: int) -> void:
 	if spawns.protection != null:
 		spawns.protection.advance(current_tick)
 
-	var _dropped := roster.advance(current_tick)
+	# A held seat is minutes long, and the walk over every record finds nothing on nearly every tick.
+	if current_tick % maxi(game.tick_rate, 1) == 0:
+		var _dropped := roster.advance(current_tick)
 	spectate.advance(current_tick)
 
 
