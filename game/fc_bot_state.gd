@@ -7,6 +7,7 @@ const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
 const CHANNEL := "fc.bots"
 
 ## Whether the bots' beat state lives in gs-sim (cvar [code]bot_state_native[/code]); the same commands either way.
@@ -46,6 +47,8 @@ var _at := PackedVector3Array()
 var _seeds := PackedInt64Array()
 var _woken := PackedInt32Array()
 var _commands := FcBotCommands.new()
+## The player table [member _table] tells each weapon command it makes ([FcWalkTold]).
+var _told_to: Object = null
 
 
 ## The gs-sim tier this tick's beats may come from, for the bot table; null when tiers are off or run in script.
@@ -101,9 +104,11 @@ func stop(row: int) -> void:
 func coast(coasting: PackedInt32Array, firing: PackedInt32Array, recoil: PackedFloat64Array, tick: int, tick_rate: float,
 		out: Array[Array]) -> bool:
 	var n := coasting.size()
+	_tell()
 	var got: PackedFloat64Array = _table.coast(tick, tick_rate, firing, recoil)
 	if got.size() < n * 4 or (got.size() - n * 4) % 6 != 0:
 		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.coast gave the wrong number of values; the bots play in script")
+		FcWalkTold.to = null
 		let_go()
 		return false
 	for k in n:
@@ -125,6 +130,13 @@ func coast(coasting: PackedInt32Array, firing: PackedInt32Array, recoil: PackedF
 	return true
 
 
+## Has the table tell this tick's player table what it makes, or nobody.
+func _tell() -> void:
+	if _told_to != FcWalkTold.to:
+		_told_to = FcWalkTold.to
+		_table.tell_to(_told_to)
+
+
 ## [method FcBots.think_finish] of the [param pending] bots: script turns each intent into presses and picks the next beat, then
 ## the table keeps every decision and turns the views in one call.
 func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
@@ -136,6 +148,7 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 	_recoil.clear()
 	# An older gs-sim has the table without finish_tiered: its beats come from script.
 	_tier = native_tiers() if _table.has_method(&"finish_tiered") else null  # perf-lint: allow dynamic_call once a tick
+	_tell()
 	if _commands.ready(_table, _tier):
 		if not _commands.act(_table, _tier, game, players, minds, pending, tick, tick_rate, out):
 			_stand(pending, out)

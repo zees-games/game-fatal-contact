@@ -6,6 +6,7 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 
@@ -124,3 +125,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.quiet_leaves = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_walk_told", "1" if FcWalkTold.enabled else "0",
+		"1: bots and net input tell gs-sim their weapon commands as they are made (same states); 0: script reads each player's command to ask whose moved",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkTold.enabled = new_value.to_float() >= 0.5)

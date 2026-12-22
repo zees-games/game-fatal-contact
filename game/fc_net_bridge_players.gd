@@ -11,6 +11,7 @@ const FcBots := preload("fc_bots.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewServer := preload("fc_killview_server.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
 
 
 ## Announced a player. Server side: these bytes go to every client.
@@ -275,10 +276,13 @@ func ensure_game_ticked(tick: int) -> void:
 
 	_game_ticked_for = tick
 	var t_cmd := Time.get_ticks_usec()
+	FcWalkTold.begin(game._native_tick.state)
 	var cmds := _commands()
+	FcWalkTold.seal()
 	FcFrameProbe.add(&"srv_bots", t_cmd)
 	var t_game := Time.get_ticks_usec()
 	game.tick(cmds)
+	FcWalkTold.close()
 	FcFrameProbe.add(&"srv_game", t_game)
 	var t_kv := Time.get_ticks_usec()
 	_tick_killview()
@@ -333,8 +337,11 @@ func _commands() -> Dictionary:
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
 
+	var tell := FcWalkTold.to != null
 	for session_id in _behaviours:
 		var behaviour: FcPlayerNet = _behaviours[session_id]
+		if tell and not _bot_minds.has(session_id):
+			FcWalkTold.net(int(session_id), behaviour.last_fire)
 		# The lag as it was sent, on a repeated command too: the client's view runs that far behind its tick on every tick, so the lost command
 		# carried the same (headless_net measures it). The fourth is the tick that lag was measured from (the command's own tick, -1 for a bot): the
 		# shot rewinds from it, not from the tick the server applied the command on.

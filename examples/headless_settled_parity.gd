@@ -9,6 +9,7 @@ const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcSpreadPass := preload("../game/fc_spread_pass.gd")
 const FcWalkAims := preload("../game/fc_walk_aims.gd")
 const FcWalkRows := preload("../game/fc_walk_rows.gd")
+const FcWalkTold := preload("../game/fc_walk_told.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
 ## `sv_native_settled`: turns taken from gs-sim's one answer play the same bot match as the whole script turn, bit for bit
@@ -24,7 +25,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 21
+const CHECKS := 22
 
 var _entered := 0
 var _completed := 0
@@ -108,6 +109,8 @@ func _run() -> void:
 		"settled turns wrote back only their changes where gs-sim named them (%d, %d turned over)" % [asked[8], asked_turned[8]])
 	_check(through[9] == 0 and (not rows or not FcWalkRows._quiet_leaves_ok or (asked[9] > 0 and asked_turned[9] < asked[9])),
 		"so did quiet turns (%d, %d turned over)" % [asked[9], asked_turned[9]])
+	_check(through[10] == 0 and (not rows or not FcWalkTold.available() or (asked[10] > 0 and asked_turned[10] < asked[10])),
+		"the rows were asked from told commands only with the cvars on (%d, %d turned over)" % [asked[10], asked_turned[10]])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -123,7 +126,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
 		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled,
-		FcWalkRows.leaves, FcWalkRows.quiet_leaves]
+		FcWalkRows.leaves, FcWalkRows.quiet_leaves, FcWalkTold.enabled]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -140,6 +143,7 @@ func _restore(was: Array[bool]) -> void:
 	FcWalkAims.enabled = was[10]
 	FcWalkRows.leaves = was[11]
 	FcWalkRows.quiet_leaves = was[12]
+	FcWalkTold.enabled = was[13]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -158,6 +162,7 @@ func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> v
 		FcWalkAims.enabled = second % 3 != 2
 		FcWalkRows.leaves = second % 4 != 3
 		FcWalkRows.quiet_leaves = second % 5 != 2
+		FcWalkTold.enabled = second % 5 != 3
 
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
@@ -169,6 +174,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 	FcWalkAims.enabled = true
 	FcWalkRows.leaves = true
 	FcWalkRows.quiet_leaves = true
+	FcWalkTold.enabled = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
@@ -178,7 +184,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 ## The counters [method _play] answers the rise of, in its order.
 func _counts() -> Array[int]:
 	return [FcSettledPass.turns, FcSettledPass.quiets, FcWalkSpans.taken, FcWalkSpans.quiet_taken, FcWalkRows.passes,
-		FcSpreadPass.due_ticks, FcWalkRows.left_lean, FcWalkRows.quiet_lean]
+		FcSpreadPass.due_ticks, FcWalkRows.left_lean, FcWalkRows.quiet_lean, FcWalkTold.passes]
 
 
 ## The bots of [param game], a mind each into [param minds].
@@ -236,7 +242,13 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 		if tick_index == int(SECONDS * TICK_RATE * 0.66):
 			for p: FcPlayer in players:
 				p.health.regen_ceiling = 80.0
+		# As the net bridge tells them.
+		FcWalkTold.begin(game._native_tick.state)
+		for id: int in commands:
+			FcWalkTold.net(id, commands[id][1])
+		FcWalkTold.seal()
 		game.tick(commands)
+		FcWalkTold.close()
 		var row := PackedFloat64Array()
 		for i in players.size():
 			var p: FcPlayer = players[i]

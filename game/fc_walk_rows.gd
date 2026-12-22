@@ -16,6 +16,7 @@ const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 ## `GSSimPlayerState`'s level with `run_walk`, `GSSimServerTick`'s with `walk_rows` and gs-weapon's whose arsenal tells the table.
 const STATE_API := 9
@@ -145,7 +146,8 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 	_mechanics = map.mechanics
 	var compare := not FcPlayerRow.guard_on_write
 	var ask := commands and _commands_ok
-	if ask and _commands.size() != ids.size() * 2:
+	var told: bool = ask and FcWalkTold.live != null and FcWalkTold.live == state
+	if ask and not told and _commands.size() != ids.size() * 2:
 		var _r := _commands.resize(ids.size() * 2)
 	for i in range(ids.size()):
 		var player: FcPlayerBody = players[ids[i]]
@@ -153,16 +155,17 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 		if turned:
 			row.gate_moved()
 		if rows[i] < 0 or not player.weapons.is_ready():
-			if ask:
+			if ask and not told:
 				_commands[i * 2] = COMMAND_NONE
 			continue
 		lanes.rule(state, player.arsenal)
-		var fire: GSWeaponCommand = pairs[i][1]
-		if ask:
-			_commands[i * 2] = fire.buttons
-			_commands[i * 2 + 1] = fire.slot
-		else:
-			row.push_told(player.weapons, fire, cooling)
+		if not told:
+			var fire: GSWeaponCommand = pairs[i][1]
+			if ask:
+				_commands[i * 2] = fire.buttons
+				_commands[i * 2 + 1] = fire.slot
+			else:
+				row.push_told(player.weapons, fire, cooling)
 		if compare or not row.guard_linked:
 			row.push_guard()
 		var clear := player.head_gate(tick) == 1.0
@@ -172,7 +175,11 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 		var _a := _asked_at.append(i)
 		var _c := _clear.append(int(clear))
 	if ask:
-		var moved: PackedInt32Array = state.moved_commands(_commands, cooling)
+		# A knife's wind-up may have let go of the aim key since the command was told.
+		var moved: PackedInt32Array = state.moved_told(_asked_at, GSWeaponCommand.BUTTON_AIM, cooling) if told \
+				else state.moved_commands(_commands, cooling)
+		if told:
+			FcWalkTold.passes += 1
 		for i in moved:
 			var player: FcPlayerBody = players[ids[i]]
 			player.state_row.push_told(player.weapons, pairs[i][1], cooling)
