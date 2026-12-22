@@ -42,6 +42,10 @@ static func measure(suite: Node, me: Node) -> Dictionary:
 	while Time.get_ticks_msec() < until:
 		await tree.process_frame
 		await tree.create_timer(0.0).timeout
+		# A magazine shorter than the burst (the machine pistol's 25) runs dry inside it, and the reload that starts then turns the gun on purpose.
+		var held: Variant = me.arsenal.current()
+		if held == null or int(held.magazine) <= 0:
+			break
 		var at := _frame(camera, vm)
 		best.n += 1
 		var line: Vector3 = -at.z

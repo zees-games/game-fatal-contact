@@ -23,7 +23,7 @@ const PlayerBody := preload("../game/fc_player_body.gd")
 const RailDriven := preload("../examples/headless_figure_rail_driven.gd")
 ## Frames between two presses of an action clip's key (the press frame is filmed on its tick; the rest show the action play out).
 const ACTION_EVERY := 5
-const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch"]
+const ACTIONS: PackedStringArray = ["fire", "reload", "draw", "ads", "sprint", "jump", "melee", "crouch", "lookdown", "lookdown_run"]
 
 ## The actions of --actions; empty films each weapon with the base drive (walk, jump, fire bursts).
 var actions: PackedStringArray = []
@@ -137,6 +137,10 @@ func _drive(me: Node, i: int) -> void:
 			_hold(Bindings.BASH, press)
 		"crouch":
 			_hold(Bindings.DUCK, i % ACTION_EVERY < ACTION_EVERY - 1)
+		"lookdown", "lookdown_run":
+			# The player's own legs: the view tips down at full look speed, standing or walking.
+			_hold(&"gs_fps_forward", action == "lookdown_run")
+			Route.look(&"gs_fps_look_down", 1.0)
 
 
 ## The frames after a reload ends hold fire: the base drive's bursts fired a launcher the tick its one round was counted in, so the HUD never showed
@@ -159,6 +163,7 @@ func _release_inputs() -> void:
 	super()
 	for action: StringName in [Bindings.FIRE, Bindings.AIM, Bindings.RELOAD, Bindings.BASH]:
 		_hold(action, false)
+	Route.look(&"gs_fps_look_down", 0.0)
 
 
 func _scene() -> String:

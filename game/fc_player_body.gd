@@ -1,6 +1,7 @@
 @tool
 extends "fc_player_held_gate.gd"
 
+const OwnWaist := preload("fc_own_waist.gd")
 const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
@@ -693,7 +694,10 @@ func _place_own_body(drawn: GSFpsState, delta: float) -> void:
 		return
 	_pose_body(drawn, drawn.yaw, delta)
 	var back := own_body_back(drawn.pitch) + (0.0 if drawn.is_grounded() else AIRBORNE_BACK)
-	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, own_body_sink(drawn), back)
+	var sink := own_body_sink(drawn)
+	if own_body_mode == 1 and figure != null:
+		back = maxf(back, OwnWaist.back(camera, figure.skeleton(), body_mesh, drawn.position + Vector3(0.0, sink, 0.0), deg_to_rad(drawn.yaw)))
+	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, sink, back)
 
 ## How far the eye is drawn below the drawn eye (metres, 0 or less): the stair step the eye is still easing out and the landing dip. The body sinks by the same: after a landing on a tread or ledge the eye sits that far under where the feet put it, and the knee and shoe come up in front of it (nightly anim-review-knife-1, the navy slab on the knife sheet's landing frames).
 func own_body_sink(drawn: GSFpsState) -> float:

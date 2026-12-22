@@ -11,6 +11,7 @@ const ViewarmsScale := preload("viewarms_scale.gd")
 const ViewarmsMag := preload("viewarms_mag.gd")
 const ViewarmsStray := preload("viewarms_stray.gd")
 const ViewarmsCase := preload("viewarms_case.gd")
+const ViewarmsGripWidth := preload("viewarms_grip_width.gd")
 
 ## The firing hand's wrap ([method check]): tip distance from the handle's line (metres, world), and the
 ## least cosines of fingers to barrel and palm to the gun's side.
@@ -137,14 +138,15 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 		Footage.check_support_contact(suite, id)
 	if float(AwWeaponArt.row_of(id).get("bolt_lift", 0.0)) != 0.0:
 		await Footage.check_bolt_hand(suite, me, id)
+	if ((suite._client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).hands().size() == 2 and id not in [&"knife", &"fists"]:
+		ViewarmsGripWidth.check(suite, id, suite._weapon_tris(suite._client.get("view_model").get(&"_weapon")))
 	ViewarmsSeen.check(suite, id)
 	ViewarmsStray.check(suite, id)
 	await ViewarmsCase.check(suite, id)
 	ViewarmsScale.check(suite, id)
 	await ViewarmsPump.check(suite, id)
 	await ViewarmsBurst.check(suite, me, id)
-	# The shotgun's stock-wrist hand closes round the wrist too: its fingers stood open under the receiver
-	# (FC judge, shotgun D1). No upright handle, so no handle loop.
+	# The pump gun's fingers stood open under the receiver, then on the stock with the pistol grip bare (FC judge, shotgun D1).
 	if id == &"shotgun":
 		check(suite, id)
 		suite._check_mesh_contact(id)
@@ -154,6 +156,7 @@ static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 		suite._check_hands_on_screen(id)
 	if id in suite.FRONT_GRIP_SIDEARMS:
 		var kind: StringName = ((suite._client.get("view_arms") as Node3D).get(&"arms") as GSPlayerViewArms).get(&"_grip").kind
+		kind = FcViewArms.GripCurl.bare(kind)
 		suite._check(kind == FcViewArms.FOREGRIP_SIDEARM, "%s hip: the support hand holds the front grip in the fore grip's pose (%s, want %s)" % [id, kind, FcViewArms.FOREGRIP_SIDEARM])
 
 

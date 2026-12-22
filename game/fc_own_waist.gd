@@ -1,0 +1,37 @@
+## Keeps the cut waist of your own body under the bottom edge of the view. With only the legs drawn the body ends at the
+## belly in a flat disc and a torn hem; a fixed trail by pitch showed them for any view between about 45 and 75 down
+## (owner footage 2026-12-21: a tan disc in a blue fringe over the feet), and more of them the wider the field of view.
+extends RefCounted
+
+## Metres from the belly bone to the furthest hem or pouch in front of it.
+const REACH := 0.2
+## Degrees the bottom edge must point down before the waist can be in view at all: above it nothing is looked up.
+const EDGE_FROM := 60.0
+
+static var _skeleton_id := 0
+static var _belly := -1
+
+
+## How far behind [param feet] the body must stand (metres, 0 or more) for its waist to stay out of [param camera]'s view.
+## [param body] is the node that is placed; its skeleton is read as last posed.
+static func back(camera: Camera3D, skeleton: Skeleton3D, body: Node3D, feet: Vector3, yaw: float) -> float:
+	if camera == null or skeleton == null:
+		return 0.0
+	var edge := -rad_to_deg(camera.global_rotation.x) + camera.fov * 0.5
+	if edge < EDGE_FROM:
+		return 0.0
+	if skeleton.get_instance_id() != _skeleton_id:
+		_skeleton_id = skeleton.get_instance_id()
+		_belly = skeleton.find_bone("Abdomen")
+	if _belly < 0:
+		return 0.0
+	var waist := feet + skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, _belly).origin - body.global_position
+	var from_eye := waist - camera.global_position
+	var ahead := from_eye.dot(Basis(Vector3.UP, yaw) * Vector3.FORWARD)
+	return maxf(ahead + REACH - edge_ahead(-from_eye.y, edge), 0.0)
+
+
+## How far ahead of the eye the view's bottom edge is, [param drop] metres below it, when it points [param edge] degrees
+## under the horizon; negative past straight down.
+static func edge_ahead(drop: float, edge: float) -> float:
+	return maxf(drop, 0.0) / tan(deg_to_rad(clampf(edge, 1.0, 179.0)))

@@ -9,6 +9,7 @@ const HipHold := preload("res://addons/fc_weapons/view/aw_hip_hold.gd")
 const ViewarmsMatch := preload("viewarms_match.gd")
 const ViewarmsSize := preload("viewarms_size.gd")
 const ViewarmsWrap := preload("viewarms_wrap.gd")
+const ViewarmsWrist := preload("viewarms_wrist.gd")
 const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
 
@@ -218,6 +219,7 @@ func _weapon(me: Node, id: StringName) -> void:
 			"reload":
 				if not await _reload(me, id, def, worst, first_size):
 					continue
+		print("  wrist %s %s: %s" % [id, phase, ViewarmsWrist.line(worst)])
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, figure scale %.3f, skeleton %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.skel, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
@@ -553,7 +555,7 @@ static func _pierce(loop: PackedVector3Array, a: Vector3, d: Vector3) -> String:
 		var q := Vector2((loop[(i + 1) % loop.size()] - mid).dot(e1), (loop[(i + 1) % loop.size()] - mid).dot(e2))
 		if (p.y > px.y) != (q.y > px.y) and px.x < p.x + (px.y - p.y) / (q.y - p.y) * (q.x - p.x):
 			crossings += 1
-	return "%s(%.3f m from its centre, %.0f deg to its plane)" % ["in" if crossings % 2 == 1 else "out", px.length(), rad_to_deg(asin(clampf(facing, 0.0, 1.0)))]
+	return "%s(%.3f m from its centre, %+.3f to the knuckles, %.0f deg to its plane)" % ["in" if crossings % 2 == 1 else "out", px.length(), px.x, rad_to_deg(asin(clampf(facing, 0.0, 1.0)))]
 
 
 ## The nearest point to [param p] on the triangles [param tris] (three vertices each).
@@ -647,6 +649,9 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 		var vm: AwViewModel = _client.get("view_model")
 		var arms: Node3D = _client.get("view_arms")
 		if vm == null or vm.is_scoped() or not _holding() or not arms.visible:
+			if not worst.has("lost"):
+				worst["lost"] = true
+				print("  note  no gun in the hands: %s" % ViewarmsMatch.standing(_client))
 			continue
 		var eye: Vector3 = _client.get("player").camera.global_position
 		var jumped := eye.distance_to(_last_eye) > 1.0
@@ -662,6 +667,7 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 		var held: GSPlayerViewArms = arms.get(&"arms")
 		var skeleton := (held.arms() as GSHumanoidFigure).skeleton()
 		var camera: Camera3D = _client.get("player").camera
+		ViewarmsWrist.note(worst, held, skeleton, camera, grip.is_two_hand())
 		var pairs := [["Middle1.R", grip.grip_world(), grip.grip, held.palm_offset]]
 		if grip.is_two_hand():
 			var p: Vector3 = held.palm_offset
@@ -703,15 +709,7 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)
 		# Both arms' bone chains (shoulder to elbow to wrist, metres in the world): a stretched arm is a longer chain.
 		for side: String in ["R", "L"]:
-			var up := skeleton.find_bone("UpperArm." + side)
-			var low := skeleton.find_bone("LowerArm." + side)
-			var wrist := skeleton.find_bone("Middle1." + side)
-			if up < 0 or low < 0 or wrist < 0:
-				continue
-			var a := skeleton.get_bone_global_pose(up).origin
-			var b := skeleton.get_bone_global_pose(low).origin
-			var c := skeleton.get_bone_global_pose(wrist).origin
-			worst.armlen = maxf(worst.armlen, (a.distance_to(b) + b.distance_to(c)) * skeleton.global_transform.basis.get_scale().x)
+			worst.armlen = maxf(worst.armlen, ViewarmsWrist.arm_length(skeleton, side))
 		var sets := _arm_sets(camera)
 		if sets != 1:
 			worst.sets = sets

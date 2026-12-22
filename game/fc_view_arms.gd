@@ -3,6 +3,8 @@ extends Node3D
 ## Your own arms on gs-player-char's GSPlayerViewArms, holding the weapon where AwViewModel
 ## measured its grip. Absent below API 8: the view model draws its own hands then.
 
+const GloveCuff := preload("fc_glove_cuff.gd")
+const GripCurl := preload("fc_grip_curl.gd")
 const NEEDS_LEVEL := 8
 ## Poses held with the firing hand alone.
 const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
@@ -10,8 +12,8 @@ const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
 const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launcher", &"melee": &"knife",
 	&"thrown": &"grenade", &"fists": &"fists"}
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
-static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": &"shotgun", &"sniper": &"sniper",
-	&"marksman": &"sniper", &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
+static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": FOREGRIP_RIFLE, &"beamer": FOREGRIP_RIFLE, &"sniper": &"sniper",
+	&"marksman": RIFLE_GRIP, &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
 	&"rifle": RIFLE_GRIP, &"launcher": LAUNCHER_TUBE}
 ## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
 ## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge).
@@ -23,11 +25,8 @@ const REVOLVER_SIDEARM := &"revolver_sidearm"
 ## The middle and ring stop on the handle's far side (headless_viewarms' wrap check): closed further their tips crossed its line.
 static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
 	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0)}
-## Curls laid over gs-player-char's shotgun firing hand (its stock wrist): the last three fingers' first joints opened and their last joints eased.
-## The stock wrap drove the tips 4 mm through the wrist to its wrong side, so the glove read as a flat paddle bent through the receiver; closing it
-## further only went deeper (9 mm).
-static var shotgun_firing := {&"middle": Vector3(72.0, 88.0, 44.0), &"ring": Vector3(80.0, 92.0, 50.0),
-	&"pinky": Vector3(86.0, 96.0, 56.0)}
+## A long gun held by a pistol grip and a vertical fore grip (the drum shotgun, the beamer): the rifle's closed firing hand and the launcher pose's fore-grip hand.
+const FOREGRIP_RIFLE := &"foregrip_rifle"
 ## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip ([member rifle_firing]). In the shared
 ## rifle pose their last joints stood straight across the grip's face and read as an open hand once the reload's tilt brought it out from under the
 ## HUD (FC judge, rifle, lane B3). Its own kind so the other rifle-pose guns keep theirs.
@@ -131,6 +130,11 @@ static var max_lean_override := -1.0
 ## The arms' depth drawn at the gun's ([method drawn_depth]); off draws them in front of the whole gun, as before.
 static var draw_at_gun_depth := true
 const SLEEVE_DRAB := Color("5c6445")
+## [constant SLEEVE_DRAB]'s camouflage tones (light, brown, dark green). The addon's own near black (0f120b) covered a third of the sleeve with
+## black holes under a real map's light.
+const CAMO_DRAB: Array[Color] = [Color("857d55"), Color("625338"), Color("4a543b")]
+## The three tones [method _name_camo] last gave each sleeve colour, one per column.
+static var _camo_named: Dictionary[Color, Basis] = {}
 ## The first-person sleeve of the tan multicam team bodies (fc_swat, fc_military), and its camouflage tones (light, brown, near black): the arms matched the
 ## body's own tan cloth, not the woodland patches on olive they were drawn in (FC judge round 7, "FP sleeves/gloves woodland vs tan multicam body").
 const SLEEVE_TAN := Color("5e5238")
@@ -140,12 +144,15 @@ static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_mi
 ## gs-player-char level whose sleeve and camo tones are sRGB colours drawn as named. Below it they were read raw and drawn
 ## lighter, so [constant SLEEVE_TAN] (5e5238) came out a pale desert tan.
 const BODY_SLEEVES_LEVEL := 111
+## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
+const SLEEVE_TONE_LEAST := 0.27
 ## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas
 ## (the arm's cloth, quantized): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
-## SWAT's darker multicam. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+## SWAT's darker multicam. The atlas's darkest tones are lifted at the same hue to [constant SLEEVE_TONE_LEAST]: as sampled (2b230e, 202624) they drew
+## black holes on a sleeve in shadow. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
-	&"fc_military": PackedColorArray([Color("383f38"), Color("605c41"), Color("252b2b"), Color("2b230e")]),
-	&"fc_swat": PackedColorArray([Color("57452f"), Color("635a51"), Color("3b2824"), Color("202624")]),
+	&"fc_military": PackedColorArray([Color("4a5349"), Color("6b6749"), Color("3c4646"), Color("473c22")]),
+	&"fc_swat": PackedColorArray([Color("5f4c34"), Color("6b6158"), Color("4a3630"), Color("3b4642")]),
 }
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
@@ -158,8 +165,9 @@ static var support_forearm_girth := 1.0
 ## knife's sleeve was still 2-3x the glove's wrist where it left the screen.
 static var arm_girth := 0.74
 ## The forearm's girth at the wrist against the elbow's (GSPlayerViewArms.forearm_taper): a straight tube read as a pipe
-## ending in a glove; tapered, the sleeve closes onto the cuff (0.72: at 0.8 the wrist end still stepped out of the glove).
-static var forearm_taper := 0.72
+## ending in a glove, tapered, the sleeve closes onto the cuff. 0.72 while the glove's own cuff did not follow the forearm;
+## since fc_glove_cuff.gd makes it, that much taper only made the forearm a stick.
+static var forearm_taper := 0.88
 
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
@@ -257,7 +265,7 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	# A knife's handle is inside the fist and against the wrist, so keeping the arm out of its box swung the elbow
 	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
 	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
-	fit_fingers(_grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
+	fit_fingers(arms, _grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
 	if not one:
 		_grip.support_kind = GSViewHandPoses.MAGAZINE if _holds_magazine(model) else &""
 	if _bolt_axes and not one:
@@ -278,7 +286,7 @@ func _holds_magazine(model: AwViewModel) -> bool:
 ## judge, launcher D1, lane B3). The other long guns turn by [member support_rolls]; a kind without a roll keeps the gun's up.
 func _roll_tube_hand(anchor: Node3D) -> void:
 	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
-	var roll: float = tube_support_roll if _grip.kind == LAUNCHER_TUBE else float(support_rolls.get(_grip.kind, 0.0))
+	var roll: float = tube_support_roll if GripCurl.bare(_grip.kind) == LAUNCHER_TUBE else float(support_rolls.get(GripCurl.bare(_grip.kind), 0.0))
 	if _grip.support_kind != &"" or roll == 0.0:
 		held.support_up = Vector3.INF
 		return
@@ -383,9 +391,6 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		rig.hand_poses[REVOLVER_SIDEARM] = {&"firing": firing, &"support": support.duplicate()}
 	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"shotgun"):
 		var shotgun := (rig.hand_poses[&"shotgun"] as Dictionary).duplicate()
-		var grip := (shotgun.get(&"firing", {}) as Dictionary).duplicate()
-		grip.merge(shotgun_firing, true)
-		shotgun[&"firing"] = grip
 		var pump := (shotgun.get(&"support", {}) as Dictionary).duplicate()
 		pump.merge(shotgun_support, true)
 		shotgun[&"support"] = pump
@@ -396,6 +401,9 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 		closed.merge(rifle_firing, true)
 		rifle[&"firing"] = closed
 		rig.hand_poses[RIFLE_GRIP] = rifle
+		# The pump gun has a pistol grip too. Held round its stock's wrist, the glove sat on the stock with the grip bare below it.
+		if (rig.hand_poses as Dictionary).has(&"shotgun"):
+			(rig.hand_poses[&"shotgun"] as Dictionary)[&"firing"] = closed.duplicate()
 		if (rig.hand_poses as Dictionary).has(&"launcher"):
 			var tube := (rig.hand_poses[&"launcher"] as Dictionary).duplicate()
 			tube[&"support"] = ((rifle.get(&"support", {}) as Dictionary)).duplicate()
@@ -403,6 +411,8 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 			# guard beside the grip (FC judge, launcher D2, lane B3).
 			tube[&"firing"] = closed.duplicate()
 			rig.hand_poses[LAUNCHER_TUBE] = tube
+			rig.hand_poses[FOREGRIP_RIFLE] = {&"firing": closed.duplicate(),
+				&"support": ((rig.hand_poses[&"launcher"] as Dictionary)[&"support"] as Dictionary).duplicate()}
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips about the eye to where arms of
@@ -423,10 +433,10 @@ static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0
 
 ## Real fingers (gs-player-char 27): which grip [param grip] closes into, held in [param pose] on [param art], and the
 ## gun's axes it closes round, from [param model]'s art grip.
-static func fit_fingers(grip: GSViewGrip, pose: StringName, model: AwViewModel, art: Resource) -> void:
+static func fit_fingers(rig: GSPlayerViewArms, grip: GSViewGrip, pose: StringName, model: AwViewModel, art: Resource) -> void:
 	if not "kind" in grip:
 		return
-	grip.kind = hand_kind(pose, art)
+	var kind := hand_kind(pose, art)
 	var held: Dictionary = model.art_hand_grip() if model != null else _NO_GRIP  # perf-lint: allow untyped_array fc-weapons returns an untyped Dictionary, once per weapon
 	var to_anchor := grip.anchor.global_transform.basis.orthonormalized().inverse()
 	var f: Vector3 = (to_anchor * (held.get("forward", Vector3.ZERO) as Vector3)).normalized()
@@ -435,6 +445,7 @@ static func fit_fingers(grip: GSViewGrip, pose: StringName, model: AwViewModel, 
 	var axes := f.is_normalized() and u.is_normalized() and absf(f.dot(u)) < 0.9
 	grip.forward = f if axes else Vector3.FORWARD
 	grip.up = u if axes else Vector3.UP
+	grip.kind = GripCurl.fit(rig, kind, float(held.get("radius", 0.0)) * grip.anchor.global_basis.y.length())
 
 
 ## The hand pose [param art] is held in: its id's in [member hand_kinds], else its art pose's ([constant POSE_KINDS]),
@@ -548,6 +559,15 @@ static func sleeve_for(body_id: StringName) -> Color:
 	return SLEEVE_TAN if tan_bodies.get(body_id, false) else SLEEVE_DRAB
 
 
+## Names [param sleeve]'s camouflage tones to gs-player-char once: the live arms are dressed every frame, and naming them drops its sleeve materials.
+static func _name_camo(sleeve: Color, light: Color, brown: Color, dark: Color) -> void:
+	var tones := Basis(Vector3(light.r, light.g, light.b), Vector3(brown.r, brown.g, brown.b), Vector3(dark.r, dark.g, dark.b))
+	if _camo_named.get(sleeve) == tones:
+		return
+	_camo_named[sleeve] = tones
+	(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", sleeve, light, brown, dark)  # perf-lint: allow dynamic_call gs-player-char 100 API, once per sleeve
+
+
 static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	var bare: bool = team_bare_forearms.get(body_id, false)
 	# Every look but a bare-forearm body wears sleeves: an FFA player's own look in short sleeves drew a flat, untextured
@@ -558,9 +578,11 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 	var level := GSAddonApi.build_level("gs_player_char")
 	if level >= BODY_SLEEVES_LEVEL and body_sleeves.has(body_id):
 		var tones: PackedColorArray = body_sleeves[body_id]
-		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", tones[0], tones[1], tones[2], tones[3])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
+		_name_camo(tones[0], tones[1], tones[2], tones[3])
 	elif level >= CAMO_LEVEL and tan_bodies.get(body_id, false):
-		(GSViewArmsMaterial as Object).call(&"set_sleeve_camo", SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])  # perf-lint: allow dynamic_call gs-player-char 100 API, once per dress
+		_name_camo(SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])
+	elif level >= CAMO_LEVEL:
+		_name_camo(SLEEVE_DRAB, CAMO_DRAB[0], CAMO_DRAB[1], CAMO_DRAB[2])
 	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
 	rig.glove_colour = Color(0, 0, 0, 0) if bare else glove_for(body_id)
 
@@ -635,6 +657,7 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 	arms.tick(Vector2(v.x, v.z).length(), delta)
+	GloveCuff.follow(arms)
 
 
 ## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the hands frame's size and aim, the
