@@ -23,7 +23,8 @@ static func settle(camera: Camera3D, skeleton: Skeleton3D, body: Node3D, feet: V
 	var tall := maxf((skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, _belly).origin).y - body.global_position.y, 0.1)
 	var lean := minf(atan2(short, tall), deg_to_rad(LEAN_MOST))
 	body.global_basis = body.global_basis * Basis(Vector3.RIGHT, lean)
-	return trail + maxf(short - tall * sin(lean), 0.0)
+	# Measured again on the leaned body: a lean also lowers the belly, and past straight down a lower waist must stand further back.
+	return maxf(trail, back(camera, skeleton, body, feet, yaw))
 
 
 ## How far behind [param feet] the body must stand (metres, 0 or more) for its waist to stay out of [param camera]'s view.
