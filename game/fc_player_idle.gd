@@ -265,12 +265,28 @@ static var native_reload := set_native_reload(true)
 
 ## Sets [member native_reload] in gs-weapon; whether it took (off with an older addon).
 static func set_native_reload(on: bool) -> bool:
-	native_reload = false
-	if GSAddonApi.build_level("gs_weapon") >= 89:
-		var arsenal_script: Script = _ARSENAL_SCRIPT
-		arsenal_script.set(&"native_reload", on)  # perf-lint: allow dynamic_call gs-weapon below 89 has no native_reload; cvar change only
-		native_reload = on
+	native_reload = _set_arsenal(&"native_reload", 89, on)
 	return native_reload
+
+
+## Cvar [code]sv_native_shots[/code]: gs-sim (player state API 17) works out what a use leaves in the weapon, when the next
+## may come, and the clocks after a switch (gs-weapon 91). The same rounds, ticks and signals.
+static var native_shots := set_native_shots(true)
+
+
+## Sets [member native_shots] in gs-weapon; whether it took (off with an older addon).
+static func set_native_shots(on: bool) -> bool:
+	native_shots = _set_arsenal(&"native_shots", 91, on)
+	return native_shots
+
+
+## Sets the switch [param which] of gs-weapon's arsenal, new in its [param level]; whether it is on now.
+static func _set_arsenal(which: StringName, level: int, on: bool) -> bool:
+	if GSAddonApi.build_level("gs_weapon") < level:
+		return false
+	var arsenal_script: Script = _ARSENAL_SCRIPT
+	arsenal_script.set(which, on)  # perf-lint: allow dynamic_call an older gs-weapon has no such switch; cvar change only
+	return on
 
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].

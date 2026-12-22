@@ -100,6 +100,11 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			var _took := FcPlayer.set_native_reload(new_value.to_float() >= 0.5))
+	m.add_cvar("sv_native_shots", "1" if FcPlayer.native_shots else "0",
+		"1: gs-sim works out what a shot leaves in the weapon, when the next may come and the clocks after a switch (same rounds, same ticks); 0: the weapon does it in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			var _took := FcPlayer.set_native_shots(new_value.to_float() >= 0.5))
 	m.add_cvar("sv_native_walk_spread", "1" if FcSpreadPass.due_enabled else "0",
 		"1: gs-sim's walk queues and ticks the weapon spread of the settled turns it takes (same states to the bit); 0: script lists them for it",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
