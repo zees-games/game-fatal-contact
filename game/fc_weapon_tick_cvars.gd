@@ -3,6 +3,7 @@
 
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
+const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
@@ -97,3 +98,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			var _took := FcPlayer.set_native_reload(new_value.to_float() >= 0.5))
+	m.add_cvar("sv_native_walk_spread", "1" if FcSpreadPass.due_enabled else "0",
+		"1: gs-sim's walk queues and ticks the weapon spread of the settled turns it takes (same states to the bit); 0: script lists them for it",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSpreadPass.due_enabled = new_value.to_float() >= 0.5)

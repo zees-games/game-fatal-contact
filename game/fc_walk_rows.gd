@@ -25,6 +25,7 @@ const GATE_OPEN := 1
 const GATE_SHOOTS_SPRINTING := 2
 const GATE_LIGHT_HELD := 4
 const WALK_COOLING := 4
+const WALK_SPREADS := 8
 
 ## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 asks each player in script.
 static var enabled := true
@@ -35,6 +36,10 @@ static var passes: int = 0
 
 ## The tick [method run] last answered.
 var answered: int = -1
+## Whether gs-sim's walk queues the spreads of the settled turns it takes in that tick.
+var queues := false
+## Whether gs-sim called a turn settled that [method _stamp] did not: its queued spread must be withdrawn.
+var overruled := false
 var _ruled: Object = null
 ## The mechanics of the map last seen: a new object is every gate's business.
 var _mechanics: FcMapMechanics = null
@@ -76,6 +81,9 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		return false
 	if FcSpreadPass._cooling:
 		how |= WALK_COOLING
+	queues = FcSpreadPass.due_enabled and FcSpreadPass._due_ok
+	if queues:
+		how |= WALK_SPREADS
 	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
 	var out: PackedFloat64Array = state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes())
 	var told: PackedInt32Array = state.walk_lanes()
@@ -143,6 +151,7 @@ func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
 
 ## Hands each asked player his lane ([param told]) and his turn ([param out]), as [method FcSettledPass.run] leaves them.
 func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array) -> void:
+	overruled = false
 	for k in range(_asked.size()):
 		var i := _asked_at[k]
 		var player := _asked[k]
@@ -151,6 +160,8 @@ func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array) -> void:
 		row.lane_tick = tick
 		player._settled_at = i * FcSettledPass.OUT
 		var answer := out[i * FcSettledPass.OUT] if _clear[k] != 0 else 0.0
+		if _clear[k] == 0 and out[i * FcSettledPass.OUT] == 2.0:
+			overruled = true
 		player._settled_tick = tick if answer == 2.0 else -1
 		player._quiet_tick = tick if answer != 0.0 else -1
 

@@ -206,7 +206,8 @@ func _holds(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> bool:
 
 
 ## What the settled turn of [param player] leaves behind, its motor's answer applied. The caller asked [method _holds].
-func leave(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, spread: FcSpreadPass) -> void:
+## [param queued]: gs-sim's walk took it and queued its spread.
+func leave(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, spread: FcSpreadPass, queued: bool = false) -> void:
 	player._settled_tick = -1
 	var cool := player.state_row.lane == FcPlayerRow.LANE_COOL
 	player.quiet_turn(tick, delta, fire, _out[player._settled_at + 1], true)
@@ -215,7 +216,10 @@ func leave(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand,
 	if cool:
 		FcSpreadPass.cool_ticks += 1
 		FcPlayerRow.clock_skips += 1
-	spread.put(player, tick)
+	if queued:
+		spread.put_walked(player, tick)
+	else:
+		spread.put(player, tick)
 	turns += 1
 
 

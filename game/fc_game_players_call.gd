@@ -248,12 +248,19 @@ func _pc_span(from: int, limit: int) -> int:
 ## What the turns [method _pc_span] took leave behind; gs-sim filed their hulls.
 func _pc_span_post(from: int, to: int) -> void:
 	var spent := 0
+	var queued := _walk_rows.answered == _tick and _walk_rows.queues
 	var motor_rows: PackedInt32Array = _ctl_batch.rows
+	if queued and _walk_rows.overruled:
+		# Before any turn, which may flush the queue.
+		for i in range(from, to):
+			var walked: FcPlayer = _players[_pc_ids[i]]
+			if walked._settled_tick != _tick:
+				_spread_pass.withdraw(walked)
 	for i in range(from, to):
 		var id: int = _pc_ids[i]
 		var player: FcPlayer = _players[id]
 		if player._settled_tick == _tick:
-			_settled_pass.leave(player, _tick, _pc_delta, _batch_pairs[i][1], _spread_pass)
+			_settled_pass.leave(player, _tick, _pc_delta, _batch_pairs[i][1], _spread_pass, queued)
 			_post_unprotected(id, player)
 			spent += player.ctl_usec
 		else:
