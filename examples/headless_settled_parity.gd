@@ -39,13 +39,7 @@ func _run() -> void:
 	if not native:
 		print("no GSSimPlayerState API %d: only the script lane is exercised" % FcSettledPass.STATE_API)
 	_entered += 1
-	var was := FcSettledPass.enabled
-	var was_turns := FcSettledPass.turns_enabled
-	var was_lean := FcPlayer.walk_lean
-	var was_spans := FcWalkSpans.enabled
-	var was_quiet_spans := FcWalkSpans.quiet_enabled
-	var was_rows := FcWalkRows.enabled
-	var was_guard := FcPlayerRow.guard_on_write
+	var was := _cvars()
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
 	FcPlayer.walk_lean = true
@@ -80,13 +74,7 @@ func _run() -> void:
 		print("no GSSimPlayerState API %d, GSSimServerTick API %d or gs_weapon level %d: no rows are asked" % [FcWalkRows.STATE_API, FcWalkRows.TICK_API, FcWalkRows.GSW_LEVEL])
 	var asked := await _play(true, false, true, 1, true, 1) if rows else script
 	var asked_turned := await _play(true, false, true, 1, true, 2) if rows else script
-	FcWalkRows.enabled = was_rows
-	FcPlayerRow.guard_on_write = was_guard
-	FcWalkSpans.enabled = was_spans
-	FcWalkSpans.quiet_enabled = was_quiet_spans
-	FcPlayer.walk_lean = was_lean
-	FcSettledPass.enabled = was
-	FcSettledPass.turns_enabled = was_turns
+	_restore(was)
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
 	_check(script[1] > 0, "health regenerated in it (%d player ticks)" % script[1])
 	_check(long[0] == script[0], "fc_walk_lean 0 plays the same match to the bit", "first differing tick %d" % _first_diff(script[0], long[0]))
@@ -123,9 +111,40 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 	return -1 if a.size() == b.size() else mini(a.size(), b.size())
 
 
+## The cvars the matches turn, in [method _restore]'s order.
+func _cvars() -> Array[bool]:
+	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
+		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot]
+
+
+func _restore(was: Array[bool]) -> void:
+	FcSettledPass.enabled = was[0]
+	FcSettledPass.turns_enabled = was[1]
+	FcPlayer.walk_lean = was[2]
+	FcWalkSpans.enabled = was[3]
+	FcWalkSpans.quiet_enabled = was[4]
+	FcWalkRows.enabled = was[5]
+	FcPlayerRow.guard_on_write = was[6]
+	FcPlayer.eyes_on_shot = was[7]
+
+
+## Turns the cvars [method _play] was asked to over, at the start of [param second].
+func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> void:
+	if turn:
+		FcSettledPass.enabled = second % 2 == 0
+		FcSettledPass.turns_enabled = quiet and FcSettledPass.enabled
+	if walk == 2:
+		FcWalkSpans.enabled = second % 2 == 0
+	if asks == 2:
+		FcWalkRows.enabled = second % 2 == 0
+		FcPlayerRow.guard_on_write = second % 4 < 2
+		FcPlayer.eyes_on_shot = second % 8 < 4
+
+
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
 	FcWalkRows.enabled = asks > 0
 	FcPlayerRow.guard_on_write = true
+	FcPlayer.eyes_on_shot = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
@@ -179,14 +198,8 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 		var commands := {}
 		for i in players.size():
 			commands[players[i].player_id] = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
-		if turn and tick_index % TICK_RATE == 0:
-			FcSettledPass.enabled = (tick_index / TICK_RATE) % 2 == 0
-			FcSettledPass.turns_enabled = quiet and FcSettledPass.enabled
-		if walk == 2 and tick_index % TICK_RATE == 0:
-			FcWalkSpans.enabled = (tick_index / TICK_RATE) % 2 == 0
-		if asks == 2 and tick_index % TICK_RATE == 0:
-			FcWalkRows.enabled = (tick_index / TICK_RATE) % 2 == 0
-			FcPlayerRow.guard_on_write = (tick_index / TICK_RATE) % 4 < 2
+		if tick_index % TICK_RATE == 0:
+			_turn_over(tick_index / TICK_RATE, turn, quiet, walk, asks)
 		# The rules change mid-match: a ceiling under the maximum for the last third.
 		if tick_index == int(SECONDS * TICK_RATE * 0.66):
 			for p: FcPlayer in players:
@@ -197,13 +210,15 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 			var p: FcPlayer = players[i]
 			if p.health.alive and p.health.health > held[i] and held[i] > 0.0:
 				rose += 1
+			# Asked, not read: with fc_walk_eyes a settled turn leaves the last eye standing.
+			var eye := p.muzzle_position()
 			held[i] = p.health.health if p.health.alive else 0.0
 			var s: GSFpsState = p.controller.state if p.controller != null else null
 			if s == null:
 				continue
 			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
 				s.tick, s.mode, p.health.health, p.health.armour, p.health.last_damage_tick, 1.0 if p.health.alive else 0.0,
-				p._fit_k, p._muzzle.x, p._muzzle.y, p._muzzle.z, 1.0 if p.aiming else 0.0, 1.0 if p._idle_now else 0.0, 1.0 if p._cool_now else 0.0])
+				p._fit_k, eye.x, eye.y, eye.z, 1.0 if p.aiming else 0.0, 1.0 if p._idle_now else 0.0, 1.0 if p._cool_now else 0.0])
 			# Now and then: the read takes the lent spread state back.
 			if tick_index % 47 == 46:
 				var _a := row.append(p.weapons.spread_now())

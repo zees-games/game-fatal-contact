@@ -209,7 +209,7 @@ func _holds(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> bool:
 func leave(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, spread: FcSpreadPass) -> void:
 	player._settled_tick = -1
 	var cool := player.state_row.lane == FcPlayerRow.LANE_COOL
-	player.quiet_turn(tick, delta, fire, _out[player._settled_at + 1])
+	player.quiet_turn(tick, delta, fire, _out[player._settled_at + 1], true)
 	player._idle_now = not cool
 	player._cool_now = cool
 	if cool:

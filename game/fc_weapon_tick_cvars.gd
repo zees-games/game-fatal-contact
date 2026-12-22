@@ -82,6 +82,11 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("fc_walk_eyes", "1" if FcPlayer.eyes_on_shot else "0",
+		"1: a settled player's turn leaves its eye and shot origin as they were, as only a shot reads them and its turn writes both first (same shots); 0: written every turn",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.eyes_on_shot = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_guard", "1" if FcPlayerRow.guard_on_write else "0",
 		"1: a player's spawn protection reaches gs-sim's row when it changes (gs-combat 11); 0: it is also compared once a player each tick (same states)",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

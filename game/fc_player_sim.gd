@@ -486,8 +486,8 @@ func _post_head_fast(tick: int) -> bool:
 
 
 ## [method tick_post_head] for a turn [code]FcSettledPass[/code] found settled or quiet: its writes, in its order, without
-## its asks; the caller sets the weapon lane. [param k]: the hitbox height scale.
-func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: float) -> void:
+## its asks; the caller sets the weapon lane. [param k]: the hitbox height scale. [param settled]: no weapon tick follows it.
+func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: float, settled: bool = false) -> void:
 	var state := controller.state
 	_post_moved = false
 	if hitboxes != null:
@@ -505,9 +505,10 @@ func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: flo
 	aiming = _command.is_pressed(BUTTON_AIM)
 	if tick >= state_row.regen_at:
 		state_row.step_regen(tick, delta)
-	_muzzle = muzzle_position()
-	if _combat != null:
-		_combat.set_authoritative_origin(player_id, _muzzle)
+	if not (settled and eyes_on_shot):
+		_muzzle = muzzle_position()
+		if _combat != null:
+			_combat.set_authoritative_origin(player_id, _muzzle)
 	_posture_tick = tick
 
 
