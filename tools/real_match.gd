@@ -33,6 +33,8 @@ var _listing := false
 ## The frame [method _drive] last drove (the base drive's fire press is every 9th, held for 6).
 ## Capture frames (about 0.3 s each) the drive keeps fire off after a reload ends.
 const RELOAD_HOLD_FRAMES := 4
+## Below this much of a switch both weapons are out of the frame.
+const SWAP_BOTTOM := 0.1
 var _hold_left := 0
 var _frame_i := -1
 
@@ -329,10 +331,16 @@ func _outside_skips_the_eye(me: Node) -> void:
 					(watchers as Array).append(cam)
 
 
+## Whether [param def] is a throwable [param me] has none left of: the hand is empty until the next weapon comes up.
+static func _spent(me: Node, def: GSWeaponDef) -> bool:
+	return def != null and int(def.slot) == AwWeaponIds.thrown_slot() \
+			and me.arsenal.ammo().count(def.ammo_type) < def.cost_per_use
+
+
 ## Gives a spent throwable again: the game puts it away at 0, so holding it back up filmed a grenade nobody has.
 static func _restock_thrown(me: Node, weapon: StringName) -> void:
 	var def: GSWeaponDef = me.arsenal.catalogue.get_def(weapon)
-	if def != null and int(def.slot) == AwWeaponIds.thrown_slot() and me.arsenal.ammo().count(def.ammo_type) < def.cost_per_use:
+	if _spent(me, def):
 		var _given: GSResult = me.arsenal.give(weapon)
 
 
@@ -345,6 +353,18 @@ static func _carries(me: Node, weapon: StringName) -> bool:
 		if held != null and held.id() == weapon:
 			return true
 	return false
+
+
+## A thrown grenade leaves the hand empty until the next one comes up, with the last one gone the arsenal holds nothing for a moment, and
+## between two weapons both are out of the frame: the arms gate has no weapon to look for in any of them.
+func _draws_weapon() -> bool:
+	var me: Node = client.get(&"player")
+	if not super() or not is_instance_valid(me) or me.arsenal == null or me.arsenal.current_def() == null:
+		return false
+	if _spent(me, me.arsenal.current_def()):
+		return false
+	var view := client.get(&"view_model") as AwViewModel
+	return view == null or (view._pose.deploy_fraction() > SWAP_BOTTOM and not view._pose.thrown_out())
 
 
 ## Puts every --fit attachment on [param weapon] the way the server applies a player's ask; a refusal is an error.
@@ -443,6 +463,10 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 		out["seen"] = fig.get(&"_st_seen")
 		out["far"] = snappedf(float(fig.get(&"_st_far")), 0.1)
 		out["wrap"] = snappedf(float(fig.get(&"_wrap_w")), 0.01)
+		# The mesh really drawn: the bends above show only on one whose fingers are weighted to their own bones.
+		var body: MeshInstance3D = fig.get(&"_mesh")
+		if body != null and body.mesh != null:
+			out["drawn"] = [(fig.get(&"_details") as Array).find(body.mesh), body.mesh.resource_name, body.lod_bias]
 		if bend >= 0:
 			out["curl_l"] = snappedf(rad_to_deg((sk.get_bone_rest(bend).basis.get_rotation_quaternion().inverse() * sk.get_bone_pose_rotation(bend)).get_angle()), 1.0)
 		var m: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
