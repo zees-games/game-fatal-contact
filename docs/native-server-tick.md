@@ -71,6 +71,7 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 
 - gs-sim's `GSSimBotTable` (module `bot_table`) owns each threaded bot's beat state by player id: think period, last think tick, the views a coast walks between, the commands it repeats and the recoil its view was turned by. `game/fc_bot_state.gd` is the only caller.
 - Per tick: `begin` names the coasting and thinking bots, `coast` gives the coasting bots' commands, `finish` takes each thinking bot's decision once and gives its view. The schedule columns (`bot_schedule_columns`) are not used while it is on.
+- With the think tiers on, the table also holds the tier schedule (`finish_tiered`, over gs-bot's native `GSSimThinkTier`): script pushes engaged, idle and rooted from the intent, the table gives each bot's beat and body rate. An older gs-sim, or a decline, runs `FcBots.schedule_tiered`.
 - The matching `Mind` fields are stale while `Mind.held` is set. Call `take_back()` before reading or writing one outside FcBotState; the next tick then hands every bot over again. A tick rate change does this.
 - `bot_state_native 0`, `bot_coast_native 0`, `bot_native_think 0`, fewer bots than `FcBotThreads.MIN_BOTS`, or a gs-sim without the module: script, from where the table left off. `headless_botthreads` plays both and needs the same digests.
 

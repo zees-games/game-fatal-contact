@@ -298,7 +298,7 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 
 ## [method think_finish] up to the presses: the intent into [member Mind.out] and the bot's next beat picked. What is left is the
 ## beat's own state: [method think_tail] here, or gs-sim's table (FcBotState.finish).
-static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> void:
+static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, table_tiers := false) -> void:
 	# Kept for the tail, also when every tick makes new commands.
 	mind.out = _out_pair(mind)
 	var move: GSFpsCommand = mind.out[0]
@@ -333,7 +333,7 @@ static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_
 	if t_lap != 0: FcFrameProbe.lap(&"ba_sanitise", t_lap)
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_schedule_beat(bot, mind, world, me, intent, move, fire, tick)
+	_schedule_beat(bot, mind, world, me, intent, move, fire, tick, table_tiers)
 	if t_beat != 0: FcFrameProbe.lap(&"ba_tail", t_beat)
 
 
@@ -363,22 +363,33 @@ static func think_tail(bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -
 
 ## The bot's next beat: its tier's period, or a coast over the ticks until it.
 static func _schedule_beat(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent,
-		move: GSFpsCommand, fire: GSWeaponCommand, tick: int) -> void:
+		move: GSFpsCommand, fire: GSWeaponCommand, tick: int, table_tiers: bool) -> void:
 	world.woken.erase(bot.player_id)
 	if _tier_on and tiers.is_on():
 		mind.far = false
-		var engaged := intent.target_id >= 0 and not world.brains.has(intent.target_id)
-		# every here is the coast's length: to the bot's next beat at its tier's period.
-		# Idle: no target, or dead (a bot fighting a bot is neither); a seen idle bot thins to tiers.idle_view_every.
-		var idle := intent.target_id < 0
-		# Body tiers (on above tiers.body_above players, bot_tier_body_every_near/far; 1 is off): a coasting bot nobody sees, nears or fights moves every few ticks.
-		_schedule_tiers(bot, mind, me.position, engaged, idle, tick, _tier_coastable(mind, intent))
+		# gs-sim's table picks the beat itself as it closes the think (FcBotState.finish).
+		if not table_tiers:
+			schedule_tiered(bot, mind, world, me, intent, tick)
 	else:
 		bot.body_every = 1
 		mind.far = _every > 1 and _nobody_near(me, world)
 		mind.every = _every if mind.far else 1
 		# Only a think on the bot's own beat starts a coast, so the coast's steps count from it.
 		mind.coasting = mind.far and (tick + mind.seed) % _every == 0 and _coastable(mind, intent, move, fire)
+
+
+static func schedule_tiered(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent, tick: int) -> void:  # every: the coast's length
+	_schedule_tiers(bot, mind, me.position, engaged_person(world, intent), idle_intent(intent), tick, _tier_coastable(mind, intent))
+
+
+## Whether the bot fights a person (a bot fighting a bot does not count).
+static func engaged_person(world: World, intent: GSBotIntent) -> bool:
+	return intent.target_id >= 0 and not world.brains.has(intent.target_id)
+
+
+## Idle: no target, or dead; a seen idle bot thins to tiers.idle_view_every.
+static func idle_intent(intent: GSBotIntent) -> bool:
+	return intent.target_id < 0
 
 
 ## How far the bot's view turns this tick: a coast spreads the brain's turn over the beat, a think after coasted ticks
