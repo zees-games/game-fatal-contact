@@ -26,6 +26,9 @@ const MISSILE_LEVEL := 27
 
 ## A grenade's fuse light.
 const FUSE_COLOUR := Color(1.0, 0.18, 0.12)
+## A round's light reaches every render layer but 20, the first-person hands' (`AwViewModel.view_layer`): a grenade leaves
+## the eye, and its fuse painted the whole glove orange on each throw.
+const WORLD_LIGHT_MASK := 0xFFFFF & ~(1 << 19)
 
 ## The layer whose list is drawn. Re-pointed by the client whenever the game builds a new
 ## one, which a map change does.
@@ -349,6 +352,7 @@ func _exhaust_light() -> OmniLight3D:
 	light.name = "Exhaust"
 	light.light_color = ROUND_COLOUR
 	light.light_energy = 1.6
+	light.light_cull_mask = WORLD_LIGHT_MASK
 	light.omni_range = 4.0
 	light.position = Vector3(0.0, 0.0, FLAME_BACK)
 	light.shadow_enabled = false
@@ -475,6 +479,7 @@ func _fuse_light(owner_node: Node3D) -> OmniLight3D:
 	light.light_color = FUSE_COLOUR
 	# A small pool under the grenade: at 2.2 over 1.6 m a throw beside a wall painted the whole wall and floor red.
 	light.light_energy = 0.45
+	light.light_cull_mask = WORLD_LIGHT_MASK
 	light.omni_range = 0.9
 	light.position = Vector3(0.0, 0.15, 0.0)
 	light.shadow_enabled = false
@@ -503,6 +508,7 @@ func _round() -> Node3D:
 	var light := OmniLight3D.new()
 	light.light_color = ROUND_COLOUR
 	light.light_energy = 1.6
+	light.light_cull_mask = WORLD_LIGHT_MASK
 	light.omni_range = 4.0
 	holder.add_child(light)
 

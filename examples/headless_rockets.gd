@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 65
+const EXPECTED_CHECKS := 66
 
 var _checks := 0
 var _failed := 0
@@ -414,6 +414,18 @@ func _unscaled_puffs() -> PackedStringArray:
 	return out
 
 
+## The lights under [param view] that reach the first-person layer, or "none" with no light to look at.
+func _lights_on_hands(view: Node) -> PackedStringArray:
+	var out := PackedStringArray()
+	var lights := view.find_children("*", "Light3D", true, false)
+	for light: Light3D in lights:
+		if light.light_cull_mask & (1 << 19) != 0:
+			out.append(str(light.get_path()))
+	if lights.is_empty():
+		out.append("none")
+	return out
+
+
 ## How far from a surface the explosion's smoke starts to thin, in metres; 0 with no fade.
 func _smoke_fade() -> float:
 	var root := (load("res://scenes/fx/explosion.tscn") as PackedScene).instantiate()
@@ -454,6 +466,8 @@ func _test_view_and_menu(game: FcGame) -> void:
 		view.present()
 		drawn[id] = view.get_child(view.get_child_count() - 1)
 
+	var on_hands := _lights_on_hands(view)
+	_check(on_hands.is_empty(), "no round's light falls on the first-person hands it leaves", ", ".join(on_hands))
 	for id: StringName in [&"launcher", &"quad_launcher"]:
 		var node: Node = drawn[id]
 		_check(node.get_node_or_null(^"Exhaust") != null and node.get_child_count() == 4, "the %s flies its own missile, with a motor glow" % id, str(node.get_children()))
