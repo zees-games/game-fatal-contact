@@ -9,12 +9,15 @@ func _resolve_stomps() -> void:
 		return
 	# The hulls are gathered only once someone falls fast enough to stomp: GSStomp.find
 	# returns 0 below min_speed without reading them, and most ticks nobody does.
+	# The fall speeds are read first, in the order the walk noted them (the roster's), so no player is fetched for the rest.
 	var gathered := false
-	for id in player_ids():
-		var player: FcPlayer = _players[id]
-		if not _pre_vy.has(id) or not player.health.alive:
+	var least: float = stomp.rules.min_speed
+	for id: int in _pre_vy:
+		var fall: float = -_pre_vy[id]
+		if fall < least:
 			continue
-		if -float(_pre_vy[id]) < stomp.rules.min_speed:
+		var player: FcPlayer = _players.get(id)
+		if player == null or not player.health.alive:
 			continue
 		if not gathered:
 			_gather_stomp_hulls()
@@ -26,7 +29,7 @@ func _resolve_stomps() -> void:
 		if hulls.is_empty():
 			continue
 		var victim := stomp.find(
-			id, state.position, radius, -float(_pre_vy[id]),
+			id, state.position, radius, fall,
 			team_of(id) if not teams().is_empty() else -1, hulls, _tick, tick_rate
 		)
 		if victim == 0:
@@ -41,7 +44,7 @@ func _resolve_stomps() -> void:
 			continue
 		if stomp.rules.bounce > 0.0:
 			state.velocity.y = stomp.rules.bounce
-		stomped.emit(id, victim, -float(_pre_vy[id]), state.position, stomp.rules.sound, stomp.rules.effect)
+		stomped.emit(id, victim, fall, state.position, stomp.rules.sound, stomp.rules.effect)
 		if progress != null:
 			progress.record(id, FcStats.STOMPS)
 
