@@ -4,6 +4,10 @@ extends "fc_game_players_call.gd"
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
 
+## Who is near the map's hurt volumes and its lockers ([method FcPlayerZones.near]).
+var _hurt_zones := FcPlayerZones.new()
+var _regen_zones := FcPlayerZones.new()
+
 ## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
 ## world damage through gs-combat.
 ##

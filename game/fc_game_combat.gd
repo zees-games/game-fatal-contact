@@ -9,6 +9,11 @@ const FcSideLoops := preload("fc_side_loops.gd")
 ## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
 var _native_tracer: FcNativeShots = null
 
+const FcPlayerZones := preload("fc_player_zones.gd")
+
+## Who is near the jail's button ([method FcPlayerZones.near_box]).
+var _jail_zone := FcPlayerZones.new()
+
 ## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
 ## server) that is an EXACT divisor of the tick rate, so a snapshot lands on every n-th tick (64 and 128 give 32, 60 gives 30, 66 gives 33, 33 gives
 ## 33, 22 gives 22). A target above the tick rate is the tick rate.

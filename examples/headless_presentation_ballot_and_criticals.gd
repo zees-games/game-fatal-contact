@@ -215,7 +215,7 @@ func _test_criticals_and_the_body() -> void:
 	var awards: GSAchievementCatalogue = load("res://game/fc_awards.gd").catalogue()
 	var progress := GSAchievementProgress.new()
 	progress.set_value(&"arena.kills", 11.0)
-	var picked: Array = load("res://game/fc_progress.gd").challenge_for(awards, progress)
+	var picked: Array = load("res://game/fc_goal_table.gd").challenge_for(awards, progress)
 	var picked_def: GSAchievement = awards.achievements[int(picked[0])] if int(picked[0]) >= 0 else null
 	_check(picked_def != null and int(picked[1]) == 11 and picked_def.requirements[0].stat == &"arena.kills",
 		"a challenge is the goal a player is furthest along (%s)" % (picked_def.display_name if picked_def != null else "none"))

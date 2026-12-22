@@ -83,7 +83,7 @@ func _seat(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievementPr
 			_native.earn(id, _earnable[achievement])
 
 
-## The goals `FcProgress.challenge_for` would weigh, in its order.
+## The goals [method challenge_for] would weigh, in its order.
 func _read(catalogue: GSAchievementCatalogue) -> void:
 	for i in catalogue.achievements.size():
 		var a: GSAchievement = catalogue.achievements[i]
@@ -96,3 +96,36 @@ func _read(catalogue: GSAchievementCatalogue) -> void:
 			_stats[rule.stat] = _stats.size()
 		_earnable[a.id] = i
 		_native.add_goal(i, _stats[rule.stat], rule.value)
+
+
+## The achievement a player is nearest to, as the HUD's challenge bar: an index into
+## [method FcAwards.catalogue] and how far along it they are, or -1 when there is none.
+##
+## [b]Chosen, not configured:[/b] the locked, unhidden achievement with one counting rule that
+## the player has the most of, by fraction. The video's "Get 30 sniper kills (11/30)" is what
+## a player should be one push from, and that is whichever goal they are already closest to.
+static func challenge_for(catalogue: GSAchievementCatalogue, progress: GSAchievementProgress) -> Array:
+	var best := -1
+	var best_fraction := -1.0
+	var best_value := 0
+
+	for i in catalogue.achievements.size():
+		var a: GSAchievement = catalogue.achievements[i]
+
+		if a.hidden or a.secret or a.requirements.size() != 1 or progress.is_unlocked(a.id):
+			continue
+
+		var rule: GSAchievementRule = a.requirements[0]
+
+		if rule.op != GSAchievementRule.Op.AT_LEAST or rule.value <= 1.0:
+			continue
+
+		var held := progress.value_of(rule.stat)
+		var fraction := held / rule.value
+
+		if fraction < 1.0 and fraction > best_fraction:
+			best = i
+			best_fraction = fraction
+			best_value = int(held)
+
+	return [best, best_value]
