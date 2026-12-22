@@ -113,7 +113,7 @@ func players() -> Array[FcPlayer]:
 func loadout_instant_facts(key: String) -> Dictionary:
 	var id := loadout_identity.id_of(key)
 	var rate := float(maxi(tick_rate, 1))
-	var out := {"now": float(_tick) / rate, "since_spawn": -1.0, "since_fire": -1.0, "enemy_dist": -1.0}
+	var out := {"now": float(_tick) / rate + clock_shift, "since_spawn": -1.0, "since_fire": -1.0, "enemy_dist": -1.0}
 	var me := player_for(id)
 	if me == null or not me.is_alive():
 		return out

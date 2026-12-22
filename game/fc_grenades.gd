@@ -91,7 +91,7 @@ func _tell_bots(events: Array, at: Vector3) -> void:
 		return
 
 	var world := FcBots.world_for(game)
-	var now := float(game.current_tick()) / float(game.tick_rate)
+	var now: float = game.sim_sec()
 
 	for e: Dictionary in events:
 		match String(e["event"]):

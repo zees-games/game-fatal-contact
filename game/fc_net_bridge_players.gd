@@ -675,7 +675,7 @@ func _tick_killview() -> void:
 	if killview == null:
 		killview = game.make_killview_server()
 	var tick := game.current_tick()
-	var now := float(tick) / float(game.tick_rate)
+	var now := game.sim_sec()
 	var t_kv := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The ring drops a row younger than its record gap, so skip building every eye (and its aux) on the ticks in between.
 	if now - _killview_recorded_at >= 1.0 / game.killview_rules.record_hz - 0.0001:

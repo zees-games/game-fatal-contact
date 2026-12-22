@@ -43,12 +43,7 @@ static func register(module) -> void:
 		func(_old: String, new_value: String) -> void:
 			FcTickRetier.up_sec = maxf(new_value.to_float(), 0.0))
 	module.add_cvar("sv_retier_retry_sec", str(FcTickRetier.retry_sec),
-		"Seconds after a step down for load before a higher rung is tried again (each change rebuilds the map); 0 = no hold",
+		"Seconds after a step down for load before a higher rung is tried again, doubling with each further step down at the same player count; 0 = no hold",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcTickRetier.retry_sec = maxf(new_value.to_float(), 0.0))
-	module.add_cvar("sv_retier_reload", "1" if FcTickRetier.rebuild_map else "0",
-		"1 (default) = a tick-rate change rebuilds the current map so match, effects, objectives and drops count ticks at the new rate (restarts the match); 0 = only the cheap parts change",
-		GSConVar.FLAG_ARCHIVE).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcTickRetier.rebuild_map = new_value.to_int() != 0)

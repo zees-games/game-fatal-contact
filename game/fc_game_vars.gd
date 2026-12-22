@@ -164,6 +164,9 @@ var _demo_gated := false
 var _surf_after := false
 
 
+## Seconds added to ticks over the rate so second-based clocks read on across a rate change (fc_tick_rescale.gd).
+var clock_shift: float = 0.0
+
 ## Rebuilds [member _roster] (the players in join order, and their ids) after a join or a leave.
 func _ensure_roster() -> void:
 	if not _roster_dirty:

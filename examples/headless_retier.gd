@@ -5,11 +5,11 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcTickRetier := preload("../game/fc_tick_retier.gd")
 
 ## A solo server picks its tick rate by player count, and keeps picking it: 3 bots then 64 bots mid-session moves 66 Hz to 33 Hz,
-## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring and the rebuilt map.
+## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring, and a live match carries on through it: no rebuild, no restart.
 
 const SPEC := "players<=32:66,<=64:33,else:22"
-const SECTIONS := 4
-const CHECKS := 44
+const SECTIONS := 5
+const CHECKS := 80
 
 var _entered := 0
 var _completed := 0
@@ -22,22 +22,22 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("game-fatal-contact: the tick rate follows the player count while the server runs")
-	var saved := [FcTickRetier.enabled, FcTickRetier.min_sec, FcTickRetier.over_sec, FcTickRetier.rebuild_map, Engine.physics_ticks_per_second, FcTickRetier.ladder, FcTickRetier.headroom, FcTickRetier.up_sec, FcTickRetier.retry_sec]
+	var saved := [FcTickRetier.enabled, FcTickRetier.min_sec, FcTickRetier.over_sec, Engine.physics_ticks_per_second, FcTickRetier.ladder, FcTickRetier.headroom, FcTickRetier.up_sec, FcTickRetier.retry_sec]
 	FcTickRetier.ladder = ""  # the first three sections are the table-only behaviour
 	_decide()
 	await _apply_mid_session()
+	await _live_match_survives()
 	_knobs()
 	_ladder()
 	FcTickRetier.enabled = saved[0]
 	FcTickRetier.min_sec = saved[1]
 	FcTickRetier.over_sec = saved[2]
-	FcTickRetier.rebuild_map = saved[3]
-	Engine.physics_ticks_per_second = saved[4]
-	FcTickRetier.ladder = saved[5]
-	FcTickRetier.headroom = saved[6]
+	Engine.physics_ticks_per_second = saved[3]
+	FcTickRetier.ladder = saved[4]
+	FcTickRetier.headroom = saved[5]
 	FcTickRetier.quantile = 0.5
-	FcTickRetier.up_sec = saved[7]
-	FcTickRetier.retry_sec = saved[8]
+	FcTickRetier.up_sec = saved[6]
+	FcTickRetier.retry_sec = saved[7]
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -67,7 +67,6 @@ func _decide() -> void:
 
 func _apply_mid_session() -> void:
 	_entered += 1
-	FcTickRetier.rebuild_map = true
 	var game := FcGame.new()
 	game.name = "Arena_retier"
 	game.tick_rate = 66
@@ -99,12 +98,68 @@ func _apply_mid_session() -> void:
 			all_new = false
 	_check(all_new, "every player took the new rate")
 	_check(game.unlag_history() < ring66, "the rewind ring is sized for the new rate (%d -> %d slots)" % [ring66, game.unlag_history()])
-	_check(game.player_ids().size() == 64, "the rebuilt map kept all 64 players")
+	_check(game.player_ids().size() == 64, "all 64 players are still in")
 	game.tick({})
 	game.tick({})
 	_check(game.current_tick() > 0, "the game ticks on after the re-tier")
 	_check(not r.apply(game, null, 33), "re-applying the same rate does nothing")
 	_check(not r.apply(game, null, 10), "a rate outside 20-128 is refused")
+	game.queue_free()
+	await get_tree().process_frame
+	_completed += 1
+
+
+func _live_match_survives() -> void:
+	_entered += 1
+	var game := FcGame.new()
+	game.name = "Arena_retier_live"
+	game.tick_rate = 66
+	Engine.physics_ticks_per_second = 66
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	game.time_limit_sec = 600.0
+	add_child(game)
+	var _setup := game.setup(FcMap.dm_box())
+	game.start(0)
+	for i in 4:
+		var _made := game.add_player(100 + i, "Bot%d" % i)
+	var m := game.match_node
+	for i in 66 * 40:
+		if m.is_live():
+			break
+		game.tick({})
+	for i in 66 * 5:
+		game.tick({})
+	_check(m.is_live() and m.seconds_in_state(game.current_tick()) >= 5.0, "a match is live and 5 s old")
+	var score := m.scoreboard.record_for("100")
+	score.score = 7
+	score.kills = 3
+	m.scoreboard.add_team_score(1, 4)
+	m.rounds_won[1] = 2
+	var p: Object = game.player_for(101)
+	p.health.health = 41.0
+	var r := FcTickRetier.new()
+	for rate: int in [33, 22, 44, 66]:
+		var now := game.current_tick()
+		var round_was := m.round_number
+		var left := m.seconds_remaining(now)
+		var clock := game.sim_sec()
+		var old := game.tick_rate
+		p.health.invulnerable_until_tick = now + old * 3
+		_check(r.apply(game, null, rate), "re-tier %d -> %d Hz applies" % [old, rate])
+		_check(m.is_live() and m.round_number == round_was and game.current_tick() == now, "%d Hz: the same round carries on" % rate)
+		_check(score.score == 7 and score.kills == 3 and m.scoreboard.team_score(1) == 4 and m.rounds_won[1] == 2, "%d Hz: the scores stay" % rate)
+		_check(game.player_for(101) == p and is_equal_approx(p.health.health, 41.0), "%d Hz: the player and their health stay" % rate)
+		var tol := 1.0 / float(rate) + 0.001
+		_check(absf(m.seconds_remaining(now) - left) <= tol, "%d Hz: the round timer shows the same time left" % rate, "%.3f -> %.3f" % [left, m.seconds_remaining(now)])
+		_check(absf(game.sim_sec() - clock) <= 0.001, "%d Hz: the seconds clock reads on" % rate)
+		var guard := float(p.health.invulnerable_until_tick - now) / float(rate)
+		_check(absf(guard - 3.0) <= tol, "%d Hz: 3 s of protection are still 3 s" % rate, "%.3f" % guard)
+		for i in rate * 2:
+			game.tick({})
+		var gone := left - m.seconds_remaining(game.current_tick())
+		_check(absf(gone - 2.0) <= 2.0 * tol, "%d Hz: 2 s of ticks take 2 s off the round" % rate, "%.3f" % gone)
 	game.queue_free()
 	await get_tree().process_frame
 	_completed += 1
@@ -206,6 +261,7 @@ func _ladder() -> void:
 	for i in 100:
 		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
 	_check(got == 66, "and after the hold the step up is taken", str(got))
+	_backoff(h)
 	FcTickRetier.up_sec = 0.0
 	var z := FcTickRetier.new()
 	got = 0
@@ -213,9 +269,24 @@ func _ladder() -> void:
 		got = maxi(got, z.step(SPEC, 64, 22, 66, false, 1.0, 0.005))
 	_check(got == 0, "sv_retier_up_sec 0 never steps up")
 	FcTickRetier.up_sec = 30.0
-	FcTickRetier.enabled = false
-	_check(FcTickRetier.new().step(SPEC, 64, 66, 66, true, 100.0, 0.05) == 0, "sv_retier 0 holds the ladder still too")
-	FcTickRetier.enabled = true
 	FcTickRetier.ladder = ""
 	_check(FcTickRetier.new().rungs("").is_empty(), "an empty ladder is the table-only behaviour")
 	_completed += 1
+
+## A steady count cannot flap: each further step down doubles the hold, a changed count starts over.
+func _backoff(h: FcTickRetier) -> void:
+	for i in 12:
+		var _down := h.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
+	var got := 0
+	for i in 200:
+		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
+	_check(got == 0, "after a second step down 200 s is still held")
+	for i in 70:
+		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
+	_check(got == 66, "and 240 s lifts it", str(got))
+	var _moved := h.step(SPEC, 63, 66, 66, false, 1.0, 0.012)
+	_check(h._downs == 0, "a changed count forgets the step downs")
+	FcTickRetier.enabled = false
+	_check(FcTickRetier.new().step(SPEC, 64, 66, 66, true, 100.0, 0.05) == 0, "sv_retier 0 holds the ladder still too")
+	FcTickRetier.enabled = true
+

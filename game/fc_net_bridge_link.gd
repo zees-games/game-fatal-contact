@@ -7,6 +7,7 @@ const FcLinkRtt := preload("fc_link_rtt.gd")
 
 const FcNpcs := preload("fc_npcs.gd")
 const FcRequest := preload("fc_request.gd")
+const FcTickRescale := preload("fc_tick_rescale.gd")
 
 ## Joins [FcGame] to a [GSNetManager]. The netcode seam, and the only file in game-fatal-contact that
 ## names both.
@@ -568,7 +569,7 @@ func _on_match_state_changed(_from: int, _to: int) -> void:
 func _on_player_killed(entry: GSKillFeed.Entry) -> void:
 	if killview != null and net != null and String(entry.killer_key).is_valid_int() and String(entry.victim_key).is_valid_int():
 		var named: FcPlayer = game.player_for(int(entry.killer_key))
-		var res := killview.note_kill(int(entry.killer_key), int(entry.victim_key), float(game.current_tick()) / float(game.tick_rate), {
+		var res := killview.note_kill(int(entry.killer_key), int(entry.victim_key), game.sim_sec(), {
 			"killer": named.display_name if named != null else "", "weapon": String(entry.cause)})
 		if not res.ok:
 			GSLog.trace(CHANNEL, "no kill view", {"why": res.error.message})
@@ -758,8 +759,9 @@ func _adopt_tick_rate(rate: int, snapshot_rate: int = 0) -> void:
 	if rate <= 0 or game == null or net == null:
 		return
 
-	# Players that already exist too, not only the ones added after this.
+	var old := game.tick_rate
 	game.set_tick_rate(rate)
+	FcTickRescale.apply(game, old, rate, self)
 	net.config.tick_rate = rate
 	# The server's own number when HELLO carried one (sv_snapshot_rate), else derived as before.
 	net.config.snapshot_rate = snapshot_rate if snapshot_rate > 0 and snapshot_rate <= rate else FcGame.snapshot_rate_for(rate)

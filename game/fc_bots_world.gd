@@ -245,6 +245,8 @@ const THROW_BACK := 4
 class World:
 	extends SightWorld
 
+	## The game's [member FcGame.clock_shift], read once a tick.
+	var clock_shift: float = 0.0
 	var tick_rate: float = float(FcContent.TICK_RATE)
 	var _loadouts: Dictionary[int, LoadoutHeld] = {}
 	## [constant STYLE_CLASS] by weapon definition, so a contact's class is one lookup a tick.
@@ -359,6 +361,8 @@ class World:
 		if tick == _tick:
 			return
 		_tick = tick
+		var shifted: Variant = game.get(&"clock_shift") if game != null else null  # perf-lint: allow dynamic_call once a tick, the game is untyped here
+		clock_shift = shifted if shifted is float else 0.0
 		pvs.bind(game)
 		contacts_version = tick
 		_contacts.clear()
@@ -479,7 +483,7 @@ class World:
 		if _musters:
 			var muster: Object = objective.get(&"muster")  # perf-lint: allow dynamic_call read by name so a gs-bot below MUSTER_LEVEL still parses; one read per objective refresh
 			if muster != null:
-				muster.call(&"update", objective, _contacts, float(_tick) / tick_rate)  # perf-lint: allow dynamic_call as above
+				muster.call(&"update", objective, _contacts, float(_tick) / tick_rate + clock_shift)  # perf-lint: allow dynamic_call as above
 
 	## The hill of a hill mode, or null.
 	func _hill_of(objectives: Variant) -> GSObjective:
@@ -639,7 +643,7 @@ class World:
 		return true
 
 	func now() -> float:
-		return float(maxi(_tick, 0)) / tick_rate
+		return float(maxi(_tick, 0)) / tick_rate + clock_shift
 
 	## Through this tick's [GSBotContactTable] when gs-sim filled one (cvar `bot_contact_table`): its view, written on this read.
 	func contact(id: int) -> GSBotContact:

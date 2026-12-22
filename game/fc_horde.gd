@@ -540,7 +540,7 @@ func _register_combat(npc: GSNpcInstance) -> void:
 		npc.node,
 		&"",
 		&"",
-		float(game.current_tick()) / float(maxi(game.tick_rate, 1))
+		game.sim_sec()
 	)
 
 	if not opened.ok:

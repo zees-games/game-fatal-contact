@@ -34,7 +34,7 @@ func bind(p_game: FcGame, add: Callable, host: Object) -> void:
 	server.play_fn = func(key: Variant) -> GSResult: return set_spectating(int(key), false)
 	server.window_fn = func(_key: Variant) -> bool:
 		return game.match_node == null or not game.match_node.is_live()
-	server.clock_fn = func() -> float: return float(game._tick) / maxf(1.0, float(game.tick_rate))
+	server.clock_fn = func() -> float: return game.sim_sec()
 	var _installed: Variant = server.install(host)
 	apply_layout()
 

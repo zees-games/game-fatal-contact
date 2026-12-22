@@ -370,6 +370,11 @@ func collision_lag(view_lag: float) -> float:
 func current_tick() -> int:
 	return _tick
 
+
+## The game's clock in seconds: ticks over the rate, continuous across a live rate change.
+func sim_sec() -> float:
+	return float(_tick) / float(maxi(tick_rate, 1)) + clock_shift
+
 ## Records the surf rides real players take (`fc_surf_rides.gd`), off unless `bot_record` is on in the config, environment, command line or console; a no-op on a shell without gs-bot's recorder.
 func start_ride_recording(add_cvar: Callable = Callable(), config_file: String = "user://bot_record.json") -> GSResult:
 	if surf_rides != null:

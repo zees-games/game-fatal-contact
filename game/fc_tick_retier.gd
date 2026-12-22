@@ -2,6 +2,7 @@ extends RefCounted
 
 const FcGame := preload("fc_game.gd")
 const FcModule := preload("fc_module.gd")
+const FcTickRescale := preload("fc_tick_rescale.gd")
 const FcBots := preload("fc_bots.gd")
 
 ## Re-evaluates a solo server's tick rate while it runs. [b]Why it exists.[/b] `solo_tick_tiers` was read once as the sim host booted ("bots=3" picked
@@ -14,12 +15,10 @@ const RING := 1024
 
 ## Cvar `sv_retier`: 1 = re-tier by player count; 0 = the rate chosen at boot stays.
 static var enabled := true
-## Cvar `sv_retier_min_sec`: least seconds between two re-tiers, so a bot count that wobbles on a tier's edge does not rebuild the map each time. 0 = no wait.
+## Cvar `sv_retier_min_sec`: least seconds between two re-tiers, so a bot count that wobbles on a tier's edge does not re-tier each time. 0 = no wait.
 static var min_sec := 20.0
 ## Cvar `sv_retier_over_sec`: seconds ticks must cost more than their length before stepping one tier down. 0 = never for load.
 static var over_sec := 10.0
-## Cvar `sv_retier_reload`: 1 = rebuild the current map so every tick-counted system takes the new rate (restarts the match); 0 = only the cheap hot parts change, and the systems built earlier keep counting at the old rate.
-static var rebuild_map := true
 
 ## Cvar `sv_retier_ladder`: the rates the server may run, highest first (default "66,44,33,22"). It picks the highest whose measured tick cost (at [member quantile]) times 1/`sv_retier_headroom` fits the tick's length. "" = no ladder, `solo_tick_tiers` and the mean-cost step-down only.
 static var ladder := "66,44,33,22"
@@ -29,7 +28,7 @@ static var headroom := 0.85
 static var quantile := 0.5
 ## Cvar `sv_retier_up_sec`: seconds a higher rung must fit before the rate steps up to it. 0 = never steps up.
 static var up_sec := 30.0
-## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again (each change rebuilds the map). 0 = never held.
+## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again; the wait doubles with each further step down at the same player count, so a steady server settles. 0 = never held.
 static var retry_sec := 120.0
 
 var _since := 1.0e9
@@ -38,6 +37,8 @@ var _up_for := 0.0
 var _ceiling := 0
 var _ceiling_age := 0.0
 var _players := -1
+## Step downs for load since the player count last changed.
+var _downs := 0
 var rate_now := 0
 var _ring := PackedInt32Array()
 var _ring_at := 0
@@ -115,6 +116,7 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 	if players != _players:
 		_players = players
 		_ceiling = 0
+		_downs = 0
 		_over_for = 0.0
 		_up_for = 0.0
 	var rungs_now := rungs(ladder)
@@ -142,9 +144,10 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 		if target > 0:
 			_ceiling = target
 			_ceiling_age = 0.0
+			_downs += 1
 			return target
 		return 0
-	if _ceiling > 0 and retry_sec > 0.0 and _ceiling_age >= retry_sec:
+	if _ceiling > 0 and retry_sec > 0.0 and _ceiling_age >= retry_sec * pow(2.0, maxi(_downs - 1, 0)):
 		_ceiling = 0
 	var best := 0
 	for r in rungs_now:
@@ -196,10 +199,8 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 		net.config.snapshot_rate = FcGame.snapshot_rate_for(rate, module.snapshot_target())
 		if net.clock != null:
 			net.clock.tick_rate = rate
-	if rebuild_map and game.map != null and game.match_node != null:
-		var res := game.change_map(game.map)
-		if not res.ok:
-			GSLog.error(CHANNEL, "re-tier rebuild failed: %s" % str(res))
+	# Everything else that counts in ticks is moved in place: a change never restarts the round.
+	FcTickRescale.apply(game, old, rate, module.bridge if module != null else null)
 	if module != null and module.bridge != null and net != null:
 		for peer in net.peers():
 			module.bridge.send_hello(peer)
