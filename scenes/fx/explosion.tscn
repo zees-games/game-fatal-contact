@@ -96,10 +96,16 @@ colors = PackedColorArray(1, 0.9, 0.65, 0.7, 1, 0.65, 0.28, 0.5, 1, 0.4, 0.1, 0)
 [sub_resource type="StandardMaterial3D" id="debris_mat"]
 albedo_color = Color(0.22, 0.19, 0.16, 1)
 roughness = 0.95
+distance_fade_mode = 2
+distance_fade_min_distance = 0.6
+distance_fade_max_distance = 1.8
 
-[sub_resource type="BoxMesh" id="debris_box"]
+[sub_resource type="SphereMesh" id="debris_chip"]
 material = SubResource("debris_mat")
-size = Vector3(0.09, 0.07, 0.11)
+radius = 0.036
+height = 0.05
+radial_segments = 5
+rings = 1
 
 [sub_resource type="Animation" id="light_fade"]
 resource_name = "boom"
@@ -201,11 +207,11 @@ color_ramp = SubResource("flash_ramp")
 
 [node name="Debris" type="CPUParticles3D" parent="."]
 position = Vector3(0, 0.3, 0)
-amount = 14
+amount = 22
 lifetime = 0.9
 one_shot = true
 explosiveness = 1.0
-mesh = SubResource("debris_box")
+mesh = SubResource("debris_chip")
 direction = Vector3(0, 1, 0)
 spread = 70.0
 gravity = Vector3(0, -16, 0)
@@ -213,8 +219,8 @@ initial_velocity_min = 4.0
 initial_velocity_max = 9.0
 angular_velocity_min = -360.0
 angular_velocity_max = 360.0
-scale_amount_min = 0.45
-scale_amount_max = 1.2
+scale_amount_min = 0.3
+scale_amount_max = 1.25
 
 [node name="Anim" type="AnimationPlayer" parent="."]
 libraries = {
