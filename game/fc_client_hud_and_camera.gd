@@ -317,10 +317,10 @@ func _other_figures() -> Array:
 	var out: Array = []
 	if game == null:
 		return out
-	for id in game.player_ids():
-		var other := game.player_for(id)
-		# During a replay our own body is posed like everybody else's, and can stand at its lens.
-		if other != null and (other != player or _replay_lens() != null) and other.body_mesh != null:
+	# During a replay our own body is posed like everybody else's, and can stand at its lens.
+	var replaying := _replay_lens() != null
+	for other: FcPlayer in game.players():
+		if other != null and (other != player or replaying) and other.body_mesh != null:
 			out.append(other.body_mesh)
 	return out
 

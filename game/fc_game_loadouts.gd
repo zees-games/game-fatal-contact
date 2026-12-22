@@ -103,9 +103,9 @@ func loadout_closed_reason() -> String:
 	return ""
 
 func players() -> Array[FcPlayer]:
+	# One engine copy: asked for several times a frame, and a script loop here ran once per player each time.
 	var out: Array[FcPlayer] = []
-	for key in _players.keys():
-		out.append(_players[key])
+	out.assign(_players.values())
 	return out
 
 ## The facts GSLoadoutInstantSwap judges for a loadout key: seconds since spawn and last shot
