@@ -34,6 +34,9 @@ var projectiles: FcProjectiles = null
 ## from the shooter's eye, so it is drawn leaving the muzzle and easing onto its true path over [constant MUZZLE_EASE].
 var muzzle_of: Callable = Callable()
 const MUZZLE_EASE := 0.18
+## A round is not drawn while it eases out within this many metres of the camera: your own rocket's tail sits at the eye when
+## its nose is at the muzzle, and its nozzle and flame filled half the screen.
+const NEAR_HIDE := 1.8
 const TRAIL_AMOUNT := 48
 const TRAIL_LIFETIME := 1.1
 const TRAIL_PUFF := 0.35
@@ -47,8 +50,8 @@ var _drawn: Dictionary = {}
 ## What [method present] reads with no [member projectiles]: every drawn round is released (never added to).
 var _none: Array[FcProjectiles.Flying] = []
 
-## Radius, in metres, of the of the motor's flame ball.
-const FLAME_RADIUS := 0.12
+## Radius, in metres, of the motor's flame at its clear rim (the hot core is about half of it).
+const FLAME_RADIUS := 0.2
 var _round_mesh: SphereMesh = null
 var _round_material: StandardMaterial3D = null
 var _missile_art: Script = null
@@ -57,7 +60,7 @@ var _missile_art: Script = null
 ## that one under the loading cover.
 var _spares: Dictionary = {}
 ## The motor's flame and smoke-trail meshes, built once and shared by every rocket: one material each, so one pipeline each.
-var _flame_mesh: SphereMesh = null
+var _flame_mesh: QuadMesh = null
 var _trail_mesh: QuadMesh = null
 var _trail_grow: Curve = null
 var _trail_fade: Gradient = null
@@ -108,6 +111,7 @@ func present(delta: float = 0.0) -> void:
 			_note_muzzle_start(f)
 
 		node.global_position = f.position + _muzzle_offset(f, delta)
+		node.visible = f.spawn.fuse_ticks > 0 or not _from_muzzle.has(f) or not _at_the_eye(node.global_position)
 
 		# A rocket points where it is going; a grenade tumbles, which is what a thrown
 		# object does and what tells a watcher it is not a rocket.
@@ -140,6 +144,12 @@ func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
 			_from_muzzle[f] = [offset, 0.0, light]
 			if f.spawn.fuse_ticks <= 0 and f.velocity.length_squared() > 0.01:
 				launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
+
+
+## Whether [param at] is within [constant NEAR_HIDE] of the camera that draws it.
+func _at_the_eye(at: Vector3) -> bool:
+	var camera := get_viewport().get_camera_3d()  # perf-lint: allow singleton_lookup only in a rocket's first 0.18 s
+	return camera != null and camera.global_position.distance_squared_to(at) < NEAR_HIDE * NEAR_HIDE
 
 
 ## The launch offset of [param f] at this frame: all of it at launch, none after [constant MUZZLE_EASE].
@@ -200,6 +210,7 @@ func _take(weapon_id: StringName, fused: bool) -> Node3D:
 		return _make(weapon_id, fused)
 	var node := spare.pop_back() as Node3D
 	node.transform = Transform3D.IDENTITY
+	node.visible = true
 	return node
 
 
@@ -300,8 +311,8 @@ func _exhaust_light() -> OmniLight3D:
 	return light
 
 
-## The motor's flame: a lit, unshaded ball at the tail, so a rocket seen from behind is an orange glow and not the flat
-## black disc of its dark nozzle (launcher D1 in the real-match audit).
+## The motor's flame: an unshaded glow at the tail, white-hot in the middle and clear at the rim, so a rocket seen from
+## behind is a flame and not the flat black disc of its dark nozzle, nor a flat orange one (launcher D1 in the real-match audit).
 func _exhaust_flame() -> MeshInstance3D:
 	_motor_assets()
 	var flame := MeshInstance3D.new()
@@ -335,18 +346,18 @@ func _smoke_trail() -> CPUParticles3D:
 	return trail
 
 
-## The flame ball and the trail's puff, curve and fade: built on the first rocket, shared by every one after it (each rocket
+## The flame and the trail's puff, curve and fade: built on the first rocket, shared by every one after it (each rocket
 ## built its own material and a 64x64 texture, a new pipeline per shot).
 func _motor_assets() -> void:
 	if _flame_mesh != null:
 		return
-	_flame_mesh = SphereMesh.new()
-	_flame_mesh.radius = FLAME_RADIUS
-	_flame_mesh.height = FLAME_RADIUS * 2.0
+	_flame_mesh = QuadMesh.new()
+	_flame_mesh.size = Vector2.ONE * FLAME_RADIUS * 2.0
 	var flame := StandardMaterial3D.new()
 	flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flame.albedo_color = Color(1.0, 0.62, 0.2)
-	flame.no_depth_test = false
+	flame.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	flame.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	flame.albedo_texture = _flame_texture()
 	_flame_mesh.material = flame
 	_trail_grow = Curve.new()
 	_trail_grow.add_point(Vector2(0.0, 0.4))
@@ -372,6 +383,20 @@ static func _puff_texture() -> GradientTexture2D:
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(1.0, 1.0, 1.0, 1.0))
 	ramp.set_color(1, Color(1.0, 1.0, 1.0, 0.0))
+	return _radial(ramp)
+
+
+## The motor's flame: near white at the core, orange around it, clear at the rim.
+static func _flame_texture() -> GradientTexture2D:
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.96, 0.8, 1.0))
+	ramp.set_color(1, Color(1.0, 0.3, 0.05, 0.0))
+	ramp.add_point(0.3, Color(1.0, 0.8, 0.4, 1.0))
+	ramp.add_point(0.6, Color(1.0, 0.5, 0.12, 0.6))
+	return _radial(ramp)
+
+
+static func _radial(ramp: Gradient) -> GradientTexture2D:
 	var tex := GradientTexture2D.new()
 	tex.gradient = ramp
 	tex.width = 64
