@@ -150,6 +150,7 @@ static func _combat(game: Object, now: int, r: float, rate: int) -> void:
 				done[spawn] = true
 				_span(spawn, &"fuse_ticks", r)
 				_span(spawn, &"life_ticks", r)
+		projectiles.call(&"times_changed")
 
 
 static func _spawns(game: Object, now: int, r: float, rate: int) -> void:

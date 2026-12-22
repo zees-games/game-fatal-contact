@@ -1,6 +1,7 @@
 extends RefCounted
 
 const FcRocketJump := preload("fc_rocket_jump.gd")
+const FcProjectileRows := preload("fc_projectile_rows.gd")
 
 ## Rockets and grenades in flight, and what happens where they land.
 ##
@@ -33,9 +34,25 @@ const FcRocketJump := preload("fc_rocket_jump.gd")
 ## One projectile, mid-air, rolling, or stuck to something.
 class Flying extends RefCounted:
 	var spawn: GSWeaponSpawn = null
-	var position: Vector3 = Vector3.ZERO
-	var velocity: Vector3 = Vector3.ZERO
-	var age_ticks: int = 0
+	## The gs-sim rows that fly it ([FcProjectileRows]) and its id there; null while the script does.
+	## With rows, these three live there and only there.
+	var rows: Object = null
+	var row_id := 0
+	var position: Vector3 = Vector3.ZERO:
+		get: return position if rows == null else rows.call(&"position_of", row_id)
+		set(value):
+			position = value
+			if rows != null: rows.call(&"set_position", row_id, value)
+	var velocity: Vector3 = Vector3.ZERO:
+		get: return velocity if rows == null else rows.call(&"velocity_of", row_id)
+		set(value):
+			velocity = value
+			if rows != null: rows.call(&"set_velocity", row_id, value)
+	var age_ticks: int = 0:
+		get: return age_ticks if rows == null else rows.call(&"age_of", row_id)
+		set(value):
+			age_ticks = value
+			if rows != null: rows.call(&"set_times", row_id, value, spawn.fuse_ticks, spawn.life_ticks)
 	## Bounces on a fuse, and stops on whatever it touches with `sticks`.
 	var sticks: bool = false
 	## A fused grenade that goes off on first contact (the incendiary's `explode_on_impact`).
@@ -55,6 +72,36 @@ class Flying extends RefCounted:
 	## The fitted def that fired it, on the authority ([member FcProjectiles.def_of]); null elsewhere.
 	## What says a missile carries the Rocketjump warhead.
 	var def: GSWeaponDef = null
+
+	## Hands it to gs-sim's rows.
+	func enter(to: Object, id: int) -> void:
+		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
+		to.call(&"add", id, position, velocity, times, spawn.gravity_scale, not passes.is_empty())
+		rows = to
+		row_id = id
+		push_contact()
+
+	## Takes it back, as far as it has flown.
+	func leave() -> void:
+		if rows == null:
+			return
+		var from := rows
+		var at := position
+		var speed := velocity
+		var age := age_ticks
+		rows = null
+		position = at
+		velocity = speed
+		age_ticks = age
+		from.call(&"remove", row_id)
+
+	## What a sweep decides besides its place: whether it stopped, and on whom, and whom it still passes through.
+	func push_contact() -> void:
+		if rows == null:
+			return
+		rows.call(&"set_passes", row_id, not passes.is_empty())
+		if resting:
+			rows.call(&"rest", row_id, stuck_to if is_instance_valid(stuck_to) else null, stuck_offset)
 
 
 ## How much speed a fused grenade keeps off a bounce, into the surface and along it, when there are no
@@ -91,6 +138,11 @@ var _combat: GSCombatManager = null
 var _gravity: float = 20.0
 ## Seconds a tick lasts, as the last [method tick] was given it.
 var _tick_seconds: float = 1.0 / 66.0
+var _rows: FcProjectileRows = null
+
+## `func() -> Object`: gs-sim's shot walker with every hitbox set posed for now, or null when it cannot hold them
+## (FcNativeShots.posed). Invalid leaves every projectile to the script.
+var posed_shots: Callable = Callable()
 
 ## What the [code]sticks[/code] param is read from: a spawn carries the weapon's id and
 ## the definition carries the rule. Null leaves every fused spawn a bouncer.
@@ -225,7 +277,19 @@ func in_flight() -> Array:
 
 
 func clear() -> void:
+	_leave_rows()
 	_live.clear()
+
+
+## A spawn's fuse or life was rewritten (the tick rate changed): gs-sim's rows hold their own copy.
+func times_changed() -> void:
+	for f in _live:
+		f.age_ticks = f.age_ticks
+
+
+func _leave_rows() -> void:
+	for f in _live:
+		f.leave()
 
 
 ## Advances every projectile one tick and detonates the ones that are due.
@@ -241,6 +305,15 @@ func clear() -> void:
 ## met, and one cooked in the hand floated where it was for twelve seconds.
 func tick(delta: float) -> void:
 	_tick_seconds = maxf(delta, 0.0001)
+	if _live.is_empty():
+		return
+	if posed_shots.is_valid() and FcProjectileRows.available():
+		var shots: Object = posed_shots.call()
+		if shots != null:
+			_tick_rows(delta, shots)
+			return
+	_leave_rows()
+	var damp := _damp(delta)
 	for i in range(_live.size() - 1, -1, -1):
 		var f: Flying = _live[i]
 		f.age_ticks += 1
@@ -256,24 +329,65 @@ func tick(delta: float) -> void:
 			if f.spawn.gravity_scale > 0.0:
 				f.velocity.y -= _gravity * f.spawn.gravity_scale * delta
 
-			if f.spawn.fuse_ticks > 0 and _bounce_helpers() and grenade_rules.damping > 0.0:
-				f.velocity *= float(_grenade_script.call(&"damp_factor", grenade_rules, delta))
+			if f.spawn.fuse_ticks > 0:
+				f.velocity *= damp
 
-			var step := f.velocity * delta
-			var hit := _sweep(f, step)
-
-			if hit == null:
-				f.position += step
-			elif f.spawn.fuse_ticks <= 0 or f.explodes:
-				_detonate(f, _off_surface(hit))
+			if _advance(f, delta):
 				_live.remove_at(i)
 				continue
-			else:
-				_touch(f, hit)
 
 		if f.age_ticks >= f.spawn.life_ticks:
 			_detonate(f, f.position)
 			_live.remove_at(i)
+
+
+## The same tick with gs-sim flying the ones that meet nothing. Its one difference: those have all moved before any of this
+## tick's detonations, which push players about but never a projectile.
+func _tick_rows(delta: float, shots: Object) -> void:
+	if _rows == null:
+		_rows = FcProjectileRows.new()
+	for f in _live:
+		if f.rows == null:
+			f.enter(_rows.native, _rows.next_id())
+	var acts := _rows.tick(delta, _gravity, _damp(delta), shots, _combat.trace if _combat != null else null)
+	for k in range(0, acts.size(), 2):
+		var i := acts[k]
+		# A detonation that ended the round cleared the list.
+		if i >= _live.size():
+			return
+		var f: Flying = _live[i]
+		var gone := false
+		if acts[k + 1] == FcProjectileRows.SWEEP:
+			gone = _advance(f, delta)
+			if not gone:
+				f.push_contact()
+		if not gone and (acts[k + 1] != FcProjectileRows.SWEEP or f.age_ticks >= f.spawn.life_ticks):
+			_detonate(f, f.position)
+			gone = true
+		if gone:
+			f.leave()
+			_live.erase(f)
+
+
+## What a fused projectile keeps of its speed over a tick: `sv_grenade_damping`, 1 without it.
+func _damp(delta: float) -> float:
+	if not _bounce_helpers() or grenade_rules.damping <= 0.0:
+		return 1.0
+	return float(_grenade_script.call(&"damp_factor", grenade_rules, delta))
+
+
+## Sweeps one tick of flight and moves, bounces or sets it off. True when it went off.
+func _advance(f: Flying, delta: float) -> bool:
+	var step := f.velocity * delta
+	var hit := _sweep(f, step)
+	if hit == null:
+		f.position += step
+	elif f.spawn.fuse_ticks <= 0 or f.explodes:
+		_detonate(f, _off_surface(hit))
+		return true
+	else:
+		_touch(f, hit)
+	return false
 
 
 ## Where an impact goes off: [param hit]'s point, lifted [constant IMPACT_LIFT] off the surface it struck.

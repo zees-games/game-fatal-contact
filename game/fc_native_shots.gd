@@ -104,6 +104,18 @@ func begin_shot(shot: GSShot) -> bool:
 	return true
 
 
+## The library's walker with every set posed where it is now, for a sweep that is not a shot (FcProjectileRows); null when it
+## does not hold them.
+func posed() -> Object:
+	if _native == null or not _has_live:
+		return null
+	_posed_shot = null
+	if _pose() and _nodes_ok:
+		return _native
+	_proved_frame = -1
+	return null
+
+
 ## The sets whose bounds hold [param point], after a [method begin_shot] that said true.
 func sets_near(point: Vector3, out: Array[GSHitboxSet]) -> void:
 	var near: PackedInt32Array = _native.call(&"sets_near", point)

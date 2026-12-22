@@ -26,7 +26,7 @@ const PHASES: Array[Dictionary] = [
 		"bot_native_refresh", "bot_native_contacts", "fc_hull_grid_native", "bot_native_resident",
 		"bot_native_setup", "bot_native_gather", "bot_native_proj", "bot_native_tier_rows"],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
-	{"id": "shots", "cvars": ["sv_native_shots", "sv_native_unlag"],
+	{"id": "shots", "cvars": ["sv_native_shots", "sv_native_unlag", "sv_native_projectiles"],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
 	{"id": "snapshots", "cvars": ["net_pack_native", "sv_net_pull_native", "sv_net_pull_weapons_native",
 		"sv_net_pull_content_native", "sv_native_snapshots", "sv_net_pull_apply_native", "sv_net_pull_batch",
