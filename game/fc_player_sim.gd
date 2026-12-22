@@ -4,6 +4,7 @@
 extends "fc_player_body.gd"
 
 const FcNativeVitals := preload("fc_native_vitals.gd")
+const FcWalkAims := preload("fc_walk_aims.gd")
 
 
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
@@ -384,6 +385,10 @@ var _head_ratio := 1.0
 var _settled_tick := -1
 var _quiet_tick := -1
 var _settled_at := 0
+## Where [code]FcWalkAims.out[/code] answers this player, on which tick and for which pitch.
+var _aim_at := 0
+var _aim_tick := -1
+var _aim_pitch := 0.0
 ## The answer the row indexes ([code]FcPostHeadPass[/code] hands every row's player the one array).
 var _head_out := PackedFloat64Array()
 ## For the parity suite: an answered row also runs the script's tests, [member head_misses] counts the rows that
@@ -506,7 +511,7 @@ func quiet_turn(tick: int, delta: float, combat_command: GSWeaponCommand, k: flo
 	if tick >= state_row.regen_at:
 		state_row.step_regen(tick, delta)
 	if not (settled and eyes_on_shot):
-		_muzzle = muzzle_position()
+		_muzzle = FcWalkAims.out[_aim_at + 1] if _aim_holds(tick, state) else muzzle_position()
 		if _combat != null:
 			_combat.set_authoritative_origin(player_id, _muzzle)
 	_posture_tick = tick
@@ -625,6 +630,12 @@ func _idle_hands() -> void:
 	if hands != null:
 		hands.set_sprinting(controller.state.sprinting)
 
+## Whether gs-sim's answer for this player is the one script would work out: same columns, same view.
+func _aim_holds(tick: int, state: GSFpsState) -> bool:
+	return _aim_tick == tick and not state.batch_dirty and _command.pitch == _aim_pitch and _command.yaw == state.yaw \
+			and FcWalkAims.hold()
+
+
 ## The weapon context of a tick that does more than idle.
 func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponContext:
 	# Pushed in from the simulated state, never read out of a rendered one: an
@@ -636,22 +647,40 @@ func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponC
 		ctx.entity = player_id
 		ctx.tick = tick
 		ctx.origin = muzzle
-		ctx.direction = _command.aim_direction().normalized()
 	else:
 		ctx = GSWeaponContext.make(player_id, tick, muzzle, _command.aim_direction())
-	ctx.speed = state.horizontal_speed()
-	ctx.airborne = not state.is_grounded()
-	ctx.crouched = state.is_crouched()
-	ctx.sliding = state.is_sliding()
+	if walk_lean and _aim_holds(tick, state):
+		_aim_context(ctx)
+	else:
+		if walk_lean:
+			ctx.direction = _command.aim_direction().normalized()
+		ctx.speed = state.horizontal_speed()
+		ctx.airborne = not state.is_grounded()
+		ctx.crouched = state.is_crouched()
+		ctx.sliding = state.is_sliding()
+		ctx.wall_running = state.is_wall_running()
+		# Sideways speed across the aim, positive right: the client's gun tilts with it, so the wall shot must too.
+		ctx.extra[&"strafe"] = wall_shot_strafe(state)
 	ctx.sprinting = state.sprinting
-	ctx.wall_running = state.is_wall_running()
 	ctx.hurt_tick = health.last_damage_tick if health.last_damage_tick >= 0 else -1
 	ctx.sprint_blocks_fire = not controller.tunables.sprint_can_shoot
 	ctx.sprint_shot_follows_barrel = controller.tunables.sprint_shot_follows_barrel
 	ctx.authority = arsenal.authority
-	# Sideways speed across the aim, positive right: the client's gun tilts with it, so the wall shot must too.
-	ctx.extra[&"strafe"] = wall_shot_strafe(state)
 	return ctx
+
+
+## [method _weapon_context]'s reads of the body, from gs-sim's answer.
+func _aim_context(ctx: GSWeaponContext) -> void:
+	var told := FcWalkAims.out[_aim_at + 2]
+	var flags := int(told.z)
+	ctx.direction = FcWalkAims.out[_aim_at]
+	ctx.speed = told.x
+	ctx.airborne = (flags & FcWalkAims.AIRBORNE) != 0
+	ctx.crouched = (flags & FcWalkAims.CROUCHED) != 0
+	ctx.sliding = (flags & FcWalkAims.SLIDING) != 0
+	ctx.wall_running = (flags & FcWalkAims.WALL_RUNNING) != 0
+	ctx.extra[&"strafe"] = told.y
+	FcWalkAims.used += 1
 
 
 ## [method _weapon_context]'s kept context: nothing holds one past its tick.

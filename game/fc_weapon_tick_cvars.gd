@@ -4,6 +4,7 @@
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
+const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
@@ -108,3 +109,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.commands = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_walk_context", "1" if FcWalkAims.enabled else "0",
+		"1: gs-sim answers the aim, muzzle, speeds and posture of the quiet players whose weapon needs its whole tick (same shots to the bit); 0: script works them out",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkAims.enabled = new_value.to_float() >= 0.5)

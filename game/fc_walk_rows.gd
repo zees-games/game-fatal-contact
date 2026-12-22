@@ -15,6 +15,7 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
+const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 ## `GSSimPlayerState`'s level with `run_walk`, `GSSimServerTick`'s with `walk_rows` and gs-weapon's whose arsenal tells the table.
 const STATE_API := 9
@@ -35,6 +36,7 @@ static var enabled := true
 ## cvar sv_native_walk_commands: 1 has gs-sim say whose command moved, 0 compares each player's in script.
 static var commands := true
 static var _commands_ok := false
+static var _aims_ok := false
 static var _checked := false
 static var _ok := false
 ## Ticks answered, for the parity suite.
@@ -66,6 +68,7 @@ static func available() -> bool:
 		_ok = state >= STATE_API and tick >= TICK_API and gsw >= GSW_LEVEL
 		FcPlayerRow.resident = _ok
 		_commands_ok = _ok and state >= COMMANDS_API
+		_aims_ok = _ok and state >= FcWalkAims.STATE_API
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
 	return _ok
@@ -75,7 +78,7 @@ static func available() -> bool:
 ## takes them) and stamps each player's lane and turn; false when the script's passes must. [param settled] gets the answers,
 ## [param lending] as [method FcSettledPass.run] has it.
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
-		lanes: FcLanePass, settled: FcSettledPass, prefilter: FcVolumePrefilter, lending: bool) -> bool:
+		lanes: FcLanePass, settled: FcSettledPass, prefilter: FcVolumePrefilter, lending: bool, motors: GSFpsMotorBatch) -> bool:
 	if not enabled or ids.is_empty() or not available():
 		return false
 	var how := FcSettledPass.wants(lending)
@@ -99,7 +102,12 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if told.size() != ids.size() or out.size() != ids.size() * FcSettledPass.OUT:
 		return false
 	settled.adopt(out)
-	_stamp(tick, out, told)
+	var aims := _aims_ok and FcWalkAims.enabled
+	if aims:
+		FcWalkAims.begin(motors)
+	_stamp(tick, out, told, aims)
+	if aims:
+		FcWalkAims.run(state, FcPlayerBody.eye_height())
 	answered = tick
 	passes += 1
 	FcLanePass.passes += 1
@@ -173,7 +181,8 @@ func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
 
 
 ## Hands each asked player his lane ([param told]) and his turn ([param out]), as [method FcSettledPass.run] leaves them.
-func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array) -> void:
+## [param aims]: ask [FcWalkAims] for the quiet ones whose weapon needs its whole tick.
+func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array, aims: bool) -> void:
 	overruled = false
 	for k in range(_asked.size()):
 		var i := _asked_at[k]
@@ -187,6 +196,10 @@ func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array) -> void:
 			overruled = true
 		player._settled_tick = tick if answer == 2.0 else -1
 		player._quiet_tick = tick if answer != 0.0 else -1
+		if aims and answer != 0.0 and row.lane <= 0 and player.view == null:
+			player._aim_tick = tick
+			player._aim_pitch = player.controller.state.pitch
+			player._aim_at = FcWalkAims.ask(i, player._aim_pitch)
 
 
 ## Where the run of settled and quiet turns from row [param from] on ends, before [param limit], as

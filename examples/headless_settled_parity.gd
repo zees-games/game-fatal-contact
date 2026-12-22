@@ -7,6 +7,7 @@ const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcSpreadPass := preload("../game/fc_spread_pass.gd")
+const FcWalkAims := preload("../game/fc_walk_aims.gd")
 const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
@@ -117,7 +118,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 ## The cvars the matches turn, in [method _restore]'s order.
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
-		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands]
+		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands, FcWalkAims.enabled]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -131,6 +132,7 @@ func _restore(was: Array[bool]) -> void:
 	FcPlayer.eyes_on_shot = was[7]
 	FcSpreadPass.due_enabled = was[8]
 	FcWalkRows.commands = was[9]
+	FcWalkAims.enabled = was[10]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -146,6 +148,7 @@ func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> v
 		FcPlayer.eyes_on_shot = second % 8 < 4
 		FcSpreadPass.due_enabled = second % 8 < 4
 		FcWalkRows.commands = second % 3 != 1
+		FcWalkAims.enabled = second % 3 != 2
 
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
@@ -154,6 +157,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 	FcPlayer.eyes_on_shot = true
 	FcSpreadPass.due_enabled = true
 	FcWalkRows.commands = true
+	FcWalkAims.enabled = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native

@@ -402,7 +402,7 @@ func _run_roster_passes(fine: bool) -> void:
 		var t_lp := Time.get_ticks_usec() if fine else 0
 		_spread_pass.begin(_native_tick.state)
 		var told := _head_due and _pc_spans_set and _walk_rows.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs,
-				_native_tick.state, _lane_pass, _settled_pass, _volume_pre, _spread_pass.on)
+				_native_tick.state, _lane_pass, _settled_pass, _volume_pre, _spread_pass.on, _motor_batch)
 		if not told:
 			_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
 		# Before the head pass, which leaves the settled players out.
