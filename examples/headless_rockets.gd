@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 60
+const EXPECTED_CHECKS := 61
 
 var _checks := 0
 var _failed := 0
@@ -395,6 +395,25 @@ func _labels(node: Node, out: PackedStringArray) -> PackedStringArray:
 
 
 ## Owner batch item 3 and the loadout: each launcher draws its own missile, and the menu names the mount.
+## The effect scenes' particle cards that would draw a particle not born yet at full size.
+func _unscaled_puffs() -> PackedStringArray:
+	var out := PackedStringArray()
+	for dir: String in ["res://scenes/fx", "res://addons/fc_weapons/fx"]:
+		for file: String in ResourceLoader.list_directory(dir):
+			if not file.ends_with(".tscn"):
+				continue
+			var root := (load(dir.path_join(file)) as PackedScene).instantiate()
+			for node: Node in root.find_children("*", "CPUParticles3D", true, false):
+				var mesh := (node as CPUParticles3D).mesh
+				var mat := (node as CPUParticles3D).material_override as BaseMaterial3D
+				if mat == null and mesh != null and mesh.get_surface_count() > 0:
+					mat = mesh.surface_get_material(0) as BaseMaterial3D
+				if mat != null and mat.billboard_mode == BaseMaterial3D.BILLBOARD_PARTICLES and not mat.billboard_keep_scale:
+					out.append("%s/%s" % [file, node.name])
+			root.free()
+	return out
+
+
 func _test_view_and_menu(game: FcGame) -> void:
 	_entered += 1
 	print("view and menu")
@@ -427,6 +446,8 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check(puff.albedo_texture != null and not puff.albedo_texture is GradientTexture2D and trail_node.angle_max - trail_node.angle_min > 90.0,
 		"the smoke puff is a ragged texture spun to any angle, never a square or a smooth ball")
 	_check(puff.billboard_keep_scale, "a puff keeps its scale, so one not born yet is not a black ball on the rocket")
+	var loose := _unscaled_puffs()
+	_check(loose.is_empty(), "every particle card in the effect scenes keeps its scale too", ", ".join(loose))
 	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
 	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
 	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D
