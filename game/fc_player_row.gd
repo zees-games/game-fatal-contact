@@ -54,6 +54,10 @@ var _idle_tick: int = -1
 var _lend := Callable()
 var _lent := Callable()
 var _recall := Callable()
+## [code]GSWeaponArsenal.cooling_lend[/code], [code]cooling_lent[/code] and [code]cooling_lent_tick[/code] (gs-weapon 83).
+var _cool_lend := Callable()
+var _cool_lent := Callable()
+var _cool_tick := Callable()
 
 
 ## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
@@ -117,6 +121,9 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_lend = Callable(arsenal, &"idle_lend")
 	_lent = Callable(arsenal, &"idle_lent")
 	_recall = Callable(arsenal, &"idle_recall")
+	_cool_lend = Callable(arsenal, &"cooling_lend")
+	_cool_lent = Callable(arsenal, &"cooling_lent")
+	_cool_tick = Callable(arsenal, &"cooling_lent_tick")
 	_buttons = -2
 	lane_tick = -1
 	_idle_rev = -1
@@ -144,6 +151,9 @@ func release() -> void:
 	_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_lent = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_recall = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_cool_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_cool_lent = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_cool_tick = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	lane_tick = -1
 	_table = null
 	_health = null
@@ -207,7 +217,7 @@ func lane_for(tick: int, command: GSWeaponCommand) -> int:
 	return lane
 
 
-## The weapon [param weapons] just had an idle tick at [param tick] that left the rig's own bookkeeping settled.
+## The weapon [param weapons] just had an idle or cooling tick at [param tick] that left the rig's own bookkeeping settled.
 func idled(tick: int) -> void:
 	_idle_rev = hands_rev
 	_idle_tick = tick
@@ -218,6 +228,23 @@ func idled(tick: int) -> void:
 func rests(tick: int, weapons: AwWeaponRig) -> bool:
 	return lane == LANE_IDLE and lane_tick == tick and _idle_rev == hands_rev and _buttons == 0 and _prev == 0 \
 			and weapons._last_tick == _idle_tick
+
+
+## [method rests] for a trigger held inside the cadence: gs-sim answered cooling, the buttons are those of the command
+## before, and the weapon's last tick was a joined or lent one with the same row and command.
+func cools(tick: int, weapons: AwWeaponRig) -> bool:
+	return lane == LANE_COOL and lane_tick == tick and _idle_rev == hands_rev and _prev == _buttons \
+			and weapons._last_tick == _idle_tick
+
+
+## [method spread_lent] for a cooling weapon.
+func cooling_lent() -> bool:
+	return _cool_lent.call() or _cool_lend.call(_table, slot)  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
+
+
+## The arsenal's part of a lent cooling tick; false when a reload finishes and the caller runs the whole tick.
+func cooling_tick(tick: int) -> bool:
+	return _cool_tick.call(tick) != null  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
 
 
 ## Whether the held weapon's spread state is in this row, lent now if it was not.

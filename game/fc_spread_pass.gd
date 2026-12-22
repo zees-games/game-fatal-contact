@@ -1,8 +1,9 @@
 extends RefCounted
-## The spread states of resting weapons in gs-sim (cvar sv_native_weapon_spread, docs/native-server-tick.md). From a player's
+## The spread states of resting and cooling weapons in gs-sim (cvar sv_native_weapon_spread, docs/native-server-tick.md). From a player's
 ## second idle tick in a row its weapon's spread state is lent to the resident table (gs-weapon's
 ## [code]idle_lend[/code]) and one [code]run_spreads[/code] call ticks every lent state from the motor's own row: no posture
-## row, batch entry or outcome is made for it. Any read or write of the state by script takes it back first.
+## row, batch entry or outcome is made for it. A weapon whose trigger is held inside its cadence lends the same way (gs-weapon's
+## [code]cooling_lend[/code]); its arsenal still counts the tick in script. Any read or write of the state by script takes it back first.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
@@ -11,6 +12,8 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const STATE_API := 3
 ## gs-weapon's level with `GSWeaponArsenal.idle_lend`.
 const GSW_LEVEL := 82
+## gs-weapon's level with `GSWeaponArsenal.cooling_lend`.
+const GSW_COOL_LEVEL := 83
 
 ## cvar sv_native_weapon_spread: 1 lends resting weapons' spread states, 0 joins each to the idle batch every tick.
 static var enabled := true
@@ -19,6 +22,9 @@ static var _ok := false
 ## Idle ticks run on lent states, and the ones gs-sim declined, for the parity suite.
 static var ticks: int = 0
 static var declines: int = 0
+## The cooling ticks among [member ticks].
+static var cool_ticks: int = 0
+static var _cooling := false
 
 ## Whether this tick's resting players may be taken ([method begin]).
 var on := false
@@ -45,20 +51,33 @@ static func _available() -> bool:
 		var api: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"API")
 		var gsw := GSAddonApi.build_level("gs_weapon")
 		_ok = api >= STATE_API and gsw >= GSW_LEVEL
+		_cooling = gsw >= GSW_COOL_LEVEL
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_weapon_spread needs GSSimPlayerState API %d (have %d) and gs_weapon level %d (have %d); idle weapons stay in the per-tick batch" % [STATE_API, api, GSW_LEVEL, gsw])
 	return _ok
 
 
-## Whether [param player]'s idle weapon tick at [param tick] is gs-sim's (run by [method flush]). False leaves it to the
-## caller: not resting, moved after the motor, seen in first person, under spawn protection, or not lendable.
+## Whether [param player]'s idle or cooling weapon tick at [param tick] is gs-sim's (run by [method flush]). False leaves it
+## to the caller: not resting or cooling, moved after the motor, seen in first person, under spawn protection, or not lendable.
 func take(player: FcPlayerBody, tick: int) -> bool:
 	var row: FcPlayerRow = player.state_row
 	var weapons := player.weapons
-	if player._post_moved or player._rig_viewed or not row.rests(tick, weapons):
+	var cool := player._cool_now
+	if player._post_moved or player._rig_viewed:
+		return false
+	if cool:
+		if not _cooling or not row.cools(tick, weapons):
+			return false
+	elif not row.rests(tick, weapons):
 		return false
 	var health := player.health
-	if health.invulnerable or tick <= health.invulnerable_until_tick or not row.spread_lent():
+	if health.invulnerable or tick <= health.invulnerable_until_tick:
+		return false
+	if cool:
+		if not row.cooling_lent() or not row.cooling_tick(tick):
+			return false
+		cool_ticks += 1
+	elif not row.spread_lent():
 		return false
 	var _a := _slots.append(~row.slot if player.controller.state.sprinting else row.slot)
 	_players.append(player)
@@ -67,7 +86,8 @@ func take(player: FcPlayerBody, tick: int) -> bool:
 	return true
 
 
-## Runs the taken ticks. Returns the players gs-sim declined, their states back in script and not ticked.
+## Runs the taken ticks. Returns the resting players gs-sim declined, their states back in script and not ticked; a
+## declined cooling one gets its spread tick here.
 func flush(tick: int) -> Array[FcPlayerBody]:
 	var left: Array[FcPlayerBody] = []
 	if _slots.is_empty():
@@ -77,8 +97,12 @@ func flush(tick: int) -> Array[FcPlayerBody]:
 	for entry in declined:
 		var player := _players[_slots.find(entry)]
 		player.state_row.recall_spread()
-		left.append(player)
-	declines += left.size()
+		declines += 1
+		if player._cool_now:
+			var _still := player._idle_row()
+			player.arsenal.cooling_batch_declined()
+		else:
+			left.append(player)
 	_slots.clear()
 	_players.clear()
 	return left

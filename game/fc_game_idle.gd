@@ -40,8 +40,7 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOut
 			outcome = player.tick_idle_row(out.slice(at, at + 10), out[at + 9] != 0.0)
 		elif _idle_entries.size() > size:
 			_idle_owners.append(player)
-			if not player._cool_now:
-				player.state_row.idled(_tick)
+			player.state_row.idled(_tick)
 		_idle_outs[k] = outcome
 	if FcPlayer.join_usec > 0:
 		FcFrameProbe.add_spent(&"p_weapons", FcPlayer.join_usec)
