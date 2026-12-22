@@ -85,6 +85,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotBrain as Script).set(&"native_style", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_calm", "1",
+		"Bots with nobody in sight choose what to do and do it in one native call, with bot_native_style, bot_native_recall and bot_native_roam on. 0: script chooses, the same steps.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_calm", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
