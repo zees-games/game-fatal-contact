@@ -68,6 +68,9 @@ var draws: bool = false
 var points: Dictionary = {}
 
 var field: GSPickupField = null
+## cvar sv_pickup_native: whether the field's respawn waits and reach test run in gs-sim.
+static var pickup_native := true
+var _field_native := true
 var _tick_rate: int = FcContent.TICK_RATE
 var _next_id: int = 1
 
@@ -115,6 +118,15 @@ const POOLED_KINDS: Array[int] = [Kind.POINT, Kind.HEALTH, Kind.AMMO]
 const SPARES_WARM := 12
 ## Models kept parked per kind at most; a model given back past this is freed.
 const SPARES_KEEP := 48
+
+
+static func bind_cvars(add_cvar: Callable) -> void:
+	add_cvar.call("sv_pickup_native", "1" if pickup_native else "0", "Map packs and drops: gs-sim answers which respawns are due and which pickups are in reach; 0 asks each one in script, to the same takes.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_pickup_native)
+
+
+static func _set_pickup_native(_old: String, new_value: String) -> void:
+	pickup_native = new_value.to_float() >= 0.5
 
 
 func setup(tick_rate: int) -> void:
@@ -264,6 +276,12 @@ func has_work() -> bool:
 func tick(tick: int, players: Dictionary) -> void:
 	if not is_authority or field == null or (_live.is_empty() and _packs.is_empty()):
 		return
+
+	if _field_native != pickup_native:
+		_field_native = pickup_native
+		# By name: a pinned gs-loadout may be older than either.
+		field.set(&"tick_native", pickup_native)  # perf-lint: allow dynamic_call only when the cvar changes
+		field.set(&"sweep_native", pickup_native)  # perf-lint: allow dynamic_call same
 
 	# Respawns first, so a pack that comes back this tick can be taken this tick.
 	var _back := field.tick(tick)
