@@ -5,6 +5,8 @@ extends RefCounted
 
 const FcPlayer := preload("fc_player.gd")
 const FcBots := preload("fc_bots.gd")
+const FcPlayerZones := preload("fc_player_zones.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 const CHANNEL := "arena.grenades"
 
@@ -30,6 +32,7 @@ var zones: GSUtilityZones = null
 ## Where the grenade being resolved went off and how far it reaches: which monsters [method _victims] offers.
 var _reach_at := Vector3.ZERO
 var _reach := 0.0
+var _zones := FcPlayerZones.new()
 
 
 ## Whether this build of fc_weapons can do it; the glue stays off below that.
@@ -130,9 +133,31 @@ func _monster_for(entity: int) -> GSNpcInstance:
 	return null
 
 
+## The players who may stand in a burning fire or in the last blast's reach, lowest id first: the rows gs-sim names, or everybody
+## for the script's walk. A superset: gs-weapon measures each one.
+func _near_ids() -> Variant:
+	if not FcSideLoops.grenades or _reach <= 0.0:
+		return game.player_ids()
+	var rows := PackedFloat32Array()  # perf-lint: allow alloc once a blast and twice a second for a fire
+	_append_reach(rows, _reach_at, _reach)
+	for fire: Dictionary in zones._fires:
+		_append_reach(rows, fire["position"], maxf(float(fire["radius"]), GSUtilityZones.FIRE_HEIGHT))
+	var near: Variant = _zones.near_rows(rows, game.state_table(), true)
+	if near == null:
+		return game.player_ids()
+	var sorted: PackedInt64Array = near
+	sorted.sort()
+	return sorted
+
+
+static func _append_reach(rows: PackedFloat32Array, at: Vector3, reach: float) -> void:
+	var half := Vector3.ONE * (reach + 0.5)
+	FcPlayerZones.append(rows, AABB(at - half, half * 2.0))
+
+
 func _victims() -> Array:
 	var out: Array = []
-	for id in game.player_ids():
+	for id: int in _near_ids():
 		var p: FcPlayer = game.player_for(id)
 		if p != null and p.is_alive():
 			out.append(GSUtilityZones.victim(id, p.controller.state.position, p.muzzle_position(), p.aim_direction()))
