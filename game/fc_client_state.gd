@@ -311,3 +311,4 @@ var _heard_projectiles: RefCounted = null
 ## "back" to a weapon the server already took away.
 var _held_slot: int = 0
 var _last_slot: int = 0
+var _spent_throw := preload("fc_spent_throw.gd").new()
