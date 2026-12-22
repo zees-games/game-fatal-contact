@@ -24,8 +24,10 @@ const FOREGRIP_SIDEARM := &"foregrip_sidearm"
 const REVOLVER_SIDEARM := &"revolver_sidearm"
 ## Curls laid over the pistol's firing hand for [constant REVOLVER_SIDEARM] (degrees per joint, GSViewHandPoses keys).
 ## The middle and ring stop on the handle's far side (headless_viewarms' wrap check): closed further their tips crossed its line.
+## The palm turns onto the backstrap and sits a centimetre higher, so the web of the hand is behind the grip and not beside it.
 static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
-	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0)}
+	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0),
+	&"palm": Vector3(-0.88, 0.0, 0.47), &"centre": Vector3(0.0, 0.078, 0.024)}
 ## A long gun held by a pistol grip and a vertical fore grip (the drum shotgun, the beamer): the rifle's closed firing hand and the launcher pose's fore-grip hand.
 const FOREGRIP_RIFLE := &"foregrip_rifle"
 ## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip ([member rifle_firing]). In the shared
