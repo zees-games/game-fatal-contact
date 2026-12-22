@@ -80,11 +80,12 @@ static var real_hand_setback := 0.06
 static var hand_min_depth := 0.28
 ## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
 static var aimed_hand_min_depth := 0.1
-## The two-handed sidearm support hand (pistol, machine pistol, revolver), laid over gs-player-char's pistol support pose: the fingers run forward
-## round the front of the firing hand instead of down the grip, half closed and a little apart. The stock pose's fingers pointed down, so its wrist
-## rode up beside the slide and the back of a closed fist hid the gun (FC judge, real_match: "mitten" support hands).
-static var sidearm_support := {&"fingers": Vector3(0.3, -0.3, 0.9), &"index": Vector3(56.0, 70.0, 44.0),
-	&"middle": Vector3(60.0, 78.0, 46.0), &"ring": Vector3(66.0, 82.0, 50.0), &"pinky": Vector3(58.0, 70.0, 52.0), &"spread": 11.0}
+## The two-handed sidearm support hand (pistol, revolver), laid over gs-player-char's pistol support pose: the palm faces the grip from the left and
+## a little back, so the fingers close over the front of the firing hand's and the thumb lies forward along the frame. With the palm square to
+## the gun the eye saw only the flat back of a fist beside the grip.
+static var sidearm_support := {&"fingers": Vector3(0.45, 0.1, 0.9), &"palm": Vector3(0.9, 0.1, -0.45),
+	&"centre": Vector3(0.0, 0.06, 0.036), &"index": Vector3(48.0, 74.0, 44.0), &"middle": Vector3(54.0, 80.0, 46.0),
+	&"ring": Vector3(58.0, 84.0, 50.0), &"pinky": Vector3(56.0, 78.0, 52.0), &"spread": 5.0}
 ## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
 const DEFAULT_HAND_SCALE := 0.45
 const FcTeamBodies := preload("fc_team_bodies.gd")
