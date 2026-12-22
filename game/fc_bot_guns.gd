@@ -7,19 +7,27 @@ extends "fc_bots_world.gd"
 ## can still pay for a shot, the primary before the sidearm, the sidearm inside [constant GUN_CLOSE]
 ## when the primary is scoped. Only for a bot that drew a kit; checked one tick in [constant GUN_CHECK_EVERY].
 static func _choose_gun(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent, fire: GSWeaponCommand, tick: int) -> void:
-	if mind.throw_stage != 0 or fire.slot != 0 or (tick + mind.seed) % GUN_CHECK_EVERY != 0:
+	if mind.throw_stage != 0 or fire.slot != 0:
 		return
+	var want := gun_wanted(bot, mind, world, me, intent, tick)
+	if want > 0:
+		fire.slot = want
+
+
+## The slot [method _choose_gun] would draw at [param tick], 0 for no change.
+static func gun_wanted(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent, tick: int) -> int:
+	if (tick + mind.seed) % GUN_CHECK_EVERY != 0:
+		return 0
 	var arsenal := bot.arsenal
 	if arsenal == null or me == null or arsenal.is_switching() or not bot.is_alive():
-		return
+		return 0
 	var dist := -1.0
 	if intent.target_id >= 0:
 		var target := world.contact(intent.target_id)
 		if target != null:
 			dist = target.position.distance_to(me.position)
 	var want := gun_for(arsenal, dist)
-	if want > 0 and want != arsenal.current_slot():
-		fire.slot = want
+	return want if want != arsenal.current_slot() else 0
 
 
 ## The slot of the gun to hold against a target [param dist] metres off (-1 for none), or 0 for no

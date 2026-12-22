@@ -3,6 +3,7 @@ extends RefCounted
 ## their commands and closes every think; script hands over a think's decision once and copies answers into the bots' command pairs.
 ## One per game ([member FcBots.World.bot_state]); [method FcBots.Mind.take_back] lets script carry on at any tick (headless_botthreads).
 
+const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
@@ -44,6 +45,7 @@ var _tier: Object = null
 var _at := PackedVector3Array()
 var _seeds := PackedInt64Array()
 var _woken := PackedInt32Array()
+var _commands := FcBotCommands.new()
 
 
 ## The gs-sim tier this tick's beats may come from, for the bot table; null when tiers are off or run in script.
@@ -134,6 +136,11 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 	_recoil.clear()
 	# An older gs-sim has the table without finish_tiered: its beats come from script.
 	_tier = native_tiers() if _table.has_method(&"finish_tiered") else null  # perf-lint: allow dynamic_call once a tick
+	if _commands.ready(_table, _tier):
+		if not _commands.act(_table, _tier, game, players, minds, pending, tick, tick_rate, out):
+			_stand(pending, out)
+		return
+	_commands.synced = false
 	_at.resize(n)
 	_seeds.resize(n)
 	for k in n:
@@ -185,6 +192,17 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 		mind.t_intent = null
 		out[pending[k]] = pair
 	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
+
+
+## The table declined the [param pending] bots' intents: they press nothing this tick, and script plays from the next.
+func _stand(pending: Array[int], out: Array[Array]) -> void:
+	GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.act gave the wrong number of values; the bots play in script")
+	FcBotCommands.enabled = false
+	for i in pending:
+		var pair := FcBots.pair_of(_minds[i])
+		FcBots._clear(pair[0], pair[1])
+		out[i] = pair
+	let_go()
 
 
 ## Every bot's state back in its [FcBots.Mind], and none held: the script paths play from there.
@@ -256,6 +274,7 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick_rate: float)
 ## Every bot's state from its mind into the table: on the first tick, and when the bots or the tick jumped.
 func _hand_over(players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
 	let_go()
+	_commands.synced = false
 	_players.assign(players)
 	_minds.assign(minds)
 	var ids := PackedInt32Array()

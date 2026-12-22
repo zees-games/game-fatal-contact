@@ -4,6 +4,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBotRows := preload("../game/fc_bot_rows.gd")
+const FcBotCommands := preload("../game/fc_bot_commands.gd")
 const FcBotCoast := preload("../game/fc_bot_coast.gd")
 const FcBotState := preload("../game/fc_bot_state.gd")
 const Tables := preload("botthreads_tables.gd")
@@ -188,9 +189,15 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	var ticks_before := FcBotState.native_ticks
 	var resident := await _play(4)
 	var native_ticks := FcBotState.native_ticks - ticks_before
+	var pressed := FcBotCommands.native_thinks
+	FcBotCommands.enabled = false
+	var unpressed := await _play(4)
+	FcBotCommands.enabled = true
 	tiers.above = was_above
 	_check(native_ticks > 0 or not GSSim.has(&"bot_table"), "with gs-sim's bot_table the bots' beat state lived in it (%d ticks, module %s)" % [native_ticks, GSSim.has(&"bot_table")])
 	_check(resident[0] == tiered[0], "bot_state_native 1 (beat state in gs-sim) plays the tiered match the script state plays (%d kills, %d)" % [resident[1], tiered[1]])
+	_check(pressed > 0 or not ClassDB.class_has_method(GSSim.MODULES.get(&"bot_table", &""), &"act"), "with gs-sim's act the bots' commands were pressed in it (%d thinks)" % pressed)
+	_check(resident[0] == unpressed[0], "bot_native_command 0 (commands pressed in script) plays the match gs-sim's presses play (%d kills, %d)" % [unpressed[1], resident[1]])
 	_check(not has_coast or gated > 0, "the coasting bots were found from the schedule columns (%d gated ticks)" % gated)
 	_check(not has_coast or not FcBotCoast.split_on() or split_gated > 0, "the split gate handed the coasting and thinking bots (%d ticks)" % split_gated)
 	_check(unsplit[0] == tiered[0], "bot_gate_split 0 (every bot against the coasting answer) plays the match the split gate plays (%d kills, %d)" % [unsplit[1], tiered[1]])

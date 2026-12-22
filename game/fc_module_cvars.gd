@@ -8,6 +8,7 @@ const FcNetPullBatch := preload("fc_net_pull_batch.gd")
 const FcKillViewNative := preload("fc_killview_native.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcBotLoadouts := preload("fc_bot_loadouts.gd")
+const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
 const FcBotState := preload("fc_bot_state.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
@@ -357,6 +358,7 @@ func _add_bot_tiers_and_aim_cvars() -> void:
 	_add_coast_switch("bot_schedule_columns", FcBotCoast.columns, "1 (default): with bot_coast_native, the bots that sit a tick out are found from packed schedule columns in one gate call (gs-bot GSBotScheduleColumns, native in gs-sim); 0: bot by bot (the same commands)", func(on: bool) -> void: FcBotCoast.columns = on)
 	_add_coast_switch("bot_gate_split", FcBotCoast.split, "1 (default): with bot_schedule_columns, one split gate call (gs-bot GSBotScheduleColumns.gate_split, native in gs-sim) hands the coasting and the thinking bots as two lists; 0: every bot against the coasting answer (the same commands)", func(on: bool) -> void: FcBotCoast.split = on)
 	_add_coast_switch("bot_state_native", FcBotState.resident, "1 (default): with bot_coast_native and bot_native_think, every bot's beat state (last think, coast views, repeated commands, recoil turn) lives in gs-sim (GSSimBotTable), which gates, coasts and closes the thinks; 0, or without gs-sim: in script (the same commands)", func(on: bool) -> void: FcBotState.resident = on)
+	_add_coast_switch("bot_native_command", FcBotCommands.enabled, "1 (default): with bot_state_native and the think tiers, gs-sim presses the buttons a bot's brain asks for and works its grenade throws (GSSimBotTable.act); 0, or with an older gs-sim: in script (the same commands)", func(on: bool) -> void: FcBotCommands.enabled = on)
 
 
 ## A FcBotCoast switch as an archived 0/1 cvar ([param on] its default); [param set_on] takes each new value.
