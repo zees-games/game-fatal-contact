@@ -596,8 +596,11 @@ func _misses() -> void:
 ## [class, the on-line log entry or null] of [param shot] filed as a miss.
 static func _miss_of(stats: FcShotStats, shot: GSShot) -> Array:
 	stats.reset()
+	if stats._tally != null:
+		stats._file_miss(shot)
+	else:
+		stats._classify_miss(shot, stats.row(shot.attacker))
 	var row := stats.row(shot.attacker)
-	stats._classify_miss(shot, row)
 	for kind: String in ["miss_aim", "miss_blocked", "miss_on_line"]:
 		if row[kind] == 1:
 			return [kind, stats.on_line_log[0] if not stats.on_line_log.is_empty() else null]

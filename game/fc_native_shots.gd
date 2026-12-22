@@ -128,6 +128,11 @@ func measures(shot: GSShot) -> bool:
 	return enabled and _nodes_ok and _shot_ok and shot == _synced_shot
 
 
+## The GSSimShots behind [method nearest_to_line], for a library class that measures by itself.
+func library() -> Object:
+	return _native
+
+
 ## `[entity, lateral, along]` of the living player nearest the line of a shot, where they stand now; empty for nobody.
 func nearest_to_line(origin: Vector3, direction: Vector3, chest: Vector3, attacker: int) -> PackedFloat64Array:
 	return _native.call(&"nearest_to_line", origin, direction, chest, attacker)

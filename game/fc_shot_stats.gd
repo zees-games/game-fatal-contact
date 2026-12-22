@@ -2,6 +2,7 @@ extends RefCounted
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativeShots := preload("fc_native_shots.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Shots fired against damage applied, per shooter: the debug counter behind "the bots shoot at me and I take nothing". Every shot the combat resolves (or refuses) is filed under its attacker. Read with [method report]; one signal call per shot.
 ## fired shots handed to the combat; damaged took health or armour; refused turned away before tracing (rate limit, shooter dead); prevented struck a body whose damage was refused (spawn protection, friendly fire)
@@ -17,16 +18,27 @@ const KEEP := 32
 
 const CHEST := Vector3.UP * BODY_HEIGHT
 
+## What GSSimShotTally.count files a shot as.
+const DAMAGED := 0
+const REFUSED := 1
+const PREVENTED := 2
+
 ## Reason -> count, for refused shots and prevented damage.
-var refusals: Dictionary = {}
+var refusals: Dictionary = {}:
+	get: return refusals if _tally == null else _tally.call(&"refusals")
 
 ## attacker id -> {fired, damaged, refused, prevented, miss_aim, miss_blocked, miss_on_line}
-var by_shooter: Dictionary = {}
+var by_shooter: Dictionary = {}:
+	get: return by_shooter if _tally == null else _tally.call(&"rows")
 
 ## The last KEEP shots that were on line and still hit nothing.
-var on_line_log: Array[Dictionary] = []
+var on_line_log: Array[Dictionary] = []:
+	get: return on_line_log if _tally == null else _tally.call(&"on_line")
 
 var _game: Object = null
+
+## The GSSimShotTally that holds all of the above, or null for the script's own; chosen by [method reset].
+var _tally: Object = null
 
 ## Reason -> its refusals key, so a refused shot or damage builds no string.
 var _shot_keys: Dictionary = {}
@@ -41,6 +53,7 @@ var _chests := PackedVector3Array()
 ## Starts counting what [param game]'s combat resolves. Call after the combat is built.
 func attach(game: Object) -> void:
 	_game = game
+	reset()
 	var combat: Object = game.get("combat")
 	if combat == null:
 		return
@@ -50,12 +63,16 @@ func attach(game: Object) -> void:
 
 
 func reset() -> void:
+	_tally = FcSideLoops.create(FcSideLoops.shot_stats, &"GSSimShotTally")
 	by_shooter.clear()
 	refusals.clear()
 	on_line_log.clear()
 
 
+## The counts of [param attacker]: the live row in script, a copy from the library.
 func row(attacker: int) -> Dictionary:
+	if _tally != null:
+		return _tally.call(&"row", attacker)
 	if not by_shooter.has(attacker):
 		by_shooter[attacker] = {
 			"fired": 0, "damaged": 0, "refused": 0, "prevented": 0,
@@ -65,6 +82,10 @@ func row(attacker: int) -> Dictionary:
 
 
 func _on_refused(shot: GSShot, reason: String) -> void:
+	if _tally != null:
+		_tally.call(&"count", shot.attacker, REFUSED)
+		_tally.call(&"refuse", "shot", reason)
+		return
 	var r := row(shot.attacker)
 	r["fired"] += 1
 	r["refused"] += 1
@@ -82,6 +103,9 @@ func _on_resolved(shot: GSShot) -> void:
 
 
 func _resolved(shot: GSShot) -> void:
+	if _tally != null:
+		_file(shot)
+		return
 	var r := row(shot.attacker)
 	r["fired"] += 1
 	var applied := false
@@ -104,41 +128,52 @@ func _resolved(shot: GSShot) -> void:
 		_classify_miss(shot, r)
 
 
+## [method _resolved] into the library: what the damages say, or the miss with the numbers it is classed by.
+func _file(shot: GSShot) -> void:
+	var applied := false
+	var prevented := false
+	for damage: GSDamage in shot.damages:
+		if damage.refused:
+			prevented = true
+			_tally.call(&"refuse", "damage", str(damage.refusal))
+		elif damage.health_lost + damage.armour_absorbed > 0.0:
+			applied = true
+	if applied:
+		_tally.call(&"count", shot.attacker, DAMAGED)
+	elif prevented:
+		_tally.call(&"count", shot.attacker, PREVENTED)
+	else:
+		_file_miss(shot)
+
+
+func _file_miss(shot: GSShot) -> void:
+	var tracer := _tracer()
+	if tracer != null and tracer.measures(shot):
+		_tally.call(&"missed", shot.attacker, shot.tick, shot.origin, shot.direction, CHEST, _impact_of(shot), tracer.library())
+	else:
+		_tally.call(&"missed_near", shot.attacker, shot.tick, _impact_of(shot), _nearest(shot))
+
+
+func _tracer() -> FcNativeShots:
+	return _game._native_tracer if _game != null and is_instance_valid(_game) else null
+
+
+## How far the shot flew before the level stopped it; INF when nothing did.
+static func _impact_of(shot: GSShot) -> float:
+	return INF if shot.impacts.is_empty() else shot.origin.distance_to(shot.impacts[0])
+
+
 ## Why a shot that touched nobody touched nobody: aimed off, stopped by the level, or (the bug class) on line.
 func _classify_miss(shot: GSShot, r: Dictionary) -> void:
-	var dir: Vector3 = shot.direction
-	var impact_t := INF
-	if not shot.impacts.is_empty():
-		impact_t = shot.origin.distance_to(shot.impacts[0])
+	var impact_t := _impact_of(shot)
 	var best_lateral := INF
 	var best_t := 0.0
 	var best_id := 0
-	var tracer: FcNativeShots = _game._native_tracer if _game != null and is_instance_valid(_game) else null
-	if tracer != null and tracer.measures(shot):
-		var near := tracer.nearest_to_line(shot.origin, dir, CHEST, shot.attacker)
-		if not near.is_empty():
-			best_id = int(near[0])
-			best_lateral = near[1]
-			best_t = near[2]
-	elif _game != null and is_instance_valid(_game):
-		_gather_chests()
-		var origin: Vector3 = shot.origin
-		var attacker: int = shot.attacker
-		for i in _chests.size():
-			var v := _chests[i] - origin
-			var t := v.dot(dir)
-			if t <= 0.0:
-				continue
-			var lateral := (v - dir * t).length()
-			if lateral >= best_lateral or _chest_ids[i] == attacker:
-				continue
-			# Asked last, and at the shot: an earlier shot of this tick may have killed them.
-			var p: Node3D = _game.player_for(_chest_ids[i])
-			if p == null or not p.is_alive():
-				continue
-			best_lateral = lateral
-			best_t = t
-			best_id = _chest_ids[i]
+	var near := _nearest(shot)
+	if not near.is_empty():
+		best_id = int(near[0])
+		best_lateral = near[1]
+		best_t = near[2]
 	if best_lateral > BODY_RADIUS:
 		r["miss_aim"] += 1
 	elif impact_t < best_t - BODY_RADIUS:
@@ -149,6 +184,40 @@ func _classify_miss(shot: GSShot, r: Dictionary) -> void:
 			"lateral": best_lateral, "distance": best_t, "impact": impact_t})
 		if on_line_log.size() > KEEP:
 			on_line_log.pop_front()
+
+
+## `[id, lateral, along]` of the living player nearest the line of [param shot]; empty for nobody.
+func _nearest(shot: GSShot) -> PackedFloat64Array:
+	var tracer := _tracer()
+	if tracer != null and tracer.measures(shot):
+		return tracer.nearest_to_line(shot.origin, shot.direction, CHEST, shot.attacker)
+	if _game == null or not is_instance_valid(_game):
+		return PackedFloat64Array()
+	_gather_chests()
+	var origin: Vector3 = shot.origin
+	var dir: Vector3 = shot.direction
+	var attacker: int = shot.attacker
+	var best_lateral := INF
+	var best_t := 0.0
+	var best_id := 0
+	for i in _chests.size():
+		var v := _chests[i] - origin
+		var t := v.dot(dir)
+		if t <= 0.0:
+			continue
+		var lateral := (v - dir * t).length()
+		if lateral >= best_lateral or _chest_ids[i] == attacker:
+			continue
+		# Asked last, and at the shot: an earlier shot of this tick may have killed them.
+		var p: Node3D = _game.player_for(_chest_ids[i])
+		if p == null or not p.is_alive():
+			continue
+		best_lateral = lateral
+		best_t = t
+		best_id = _chest_ids[i]
+	if best_lateral == INF:
+		return PackedFloat64Array()
+	return PackedFloat64Array([best_id, best_lateral, best_t])
 
 
 ## [member _chests] for this tick. A flying bullet's hit resolves inside its own rewind: those places are read for it alone.
@@ -169,30 +238,34 @@ func _gather_chests() -> void:
 
 ## Totals over every shooter (or only [param ids] when given).
 func total(ids: Array = []) -> Dictionary:
+	var rows := by_shooter
 	var out := {"fired": 0, "damaged": 0, "refused": 0, "prevented": 0, "miss_aim": 0, "miss_blocked": 0, "miss_on_line": 0}
-	for id in by_shooter:
+	for id in rows:
 		if not ids.is_empty() and not ids.has(id):
 			continue
 		for k in out:
-			out[k] += int(by_shooter[id][k])
+			out[k] += int(rows[id][k])
 	return out
 
 
 ## One line per shooter that fired, busiest first, then the refusal reasons and the last on-line misses.
 func report(limit: int = 40) -> String:
-	var ids: Array = by_shooter.keys()
-	ids.sort_custom(func(a: int, b: int) -> bool: return by_shooter[a]["fired"] > by_shooter[b]["fired"])
+	var rows := by_shooter
+	var ids: Array = rows.keys()
+	ids.sort_custom(func(a: int, b: int) -> bool: return rows[a]["fired"] > rows[b]["fired"])
 	var lines: PackedStringArray = []
 	var t := total()
 	lines.append("shots: fired %d damaged %d (%.0f%%) prevented %d refused %d | misses: aim %d blocked %d on_line %d" % [
 		t["fired"], t["damaged"], 100.0 * float(t["damaged"]) / maxf(float(t["fired"]), 1.0),
 		t["prevented"], t["refused"], t["miss_aim"], t["miss_blocked"], t["miss_on_line"]])
 	for id: int in ids.slice(0, limit):
-		var r: Dictionary = by_shooter[id]
+		var r: Dictionary = rows[id]
 		lines.append("  #%d: fired %d damaged %d prevented %d refused %d aim %d blocked %d on_line %d" % [
 			id, r["fired"], r["damaged"], r["prevented"], r["refused"], r["miss_aim"], r["miss_blocked"], r["miss_on_line"]])
-	for reason: String in refusals:
-		lines.append("  reason %s x%d" % [reason, refusals[reason]])
-	for entry in on_line_log.slice(maxi(on_line_log.size() - 5, 0)):
+	var reasons := refusals
+	for reason: String in reasons:
+		lines.append("  reason %s x%d" % [reason, reasons[reason]])
+	var log := on_line_log
+	for entry in log.slice(maxi(log.size() - 5, 0)):
 		lines.append("  on-line miss: %s" % str(entry))
 	return "\n".join(lines)
