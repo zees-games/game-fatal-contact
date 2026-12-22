@@ -98,7 +98,7 @@ func flush(tick: int) -> Array[FcPlayerBody]:
 		declines += 1
 		if player._cool_now:
 			var _still := player._idle_row()
-			player.arsenal.cooling_batch_declined()
+			player.state_row.cooling_declined(tick)
 		else:
 			left.append(player)
 	_slots.clear()

@@ -213,6 +213,12 @@ func _add_players_pass_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			# By name: a gs-weapon older than level 85 has no such switch, and the write does nothing there.
 			FcNewerApi.script_of(&"GSWeaponHitscan").set(&"native_fire", new_value.to_float() >= 0.5))
+	add_cvar("sv_native_weapon_clock", "1",
+		"1: gs-sim counts a cooling weapon's held trigger while its spread state is lent, and script runs only the ticks something is due (same weapon to the bit); 0: script counts every tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			# By name: a gs-weapon older than level 86 has no such switch, and the write does nothing there.
+			FcNewerApi.script_of(&"GSWeaponArsenal").set(&"clock_loans", new_value.to_float() >= 0.5))
 	add_cvar("fc_post_head_script_rows", "1" if FcPlayer.head_script_rows else "0",
 		"1: a post-head row gs-sim did not answer (the body sat the tick out) takes the same fast head from the script's skip test (same states to the bit); 0: the script's whole head",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

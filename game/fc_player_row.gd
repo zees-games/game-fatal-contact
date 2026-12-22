@@ -15,6 +15,8 @@ const TICK_API := 8
 const GSPC_LEVEL := 69
 ## gs-weapon's level with [signal GSWeaponArsenal.held_changed].
 const GSW_LEVEL := 80
+## gs-weapon's level with [code]GSWeaponArsenal.cooling_clock[/code].
+const GSW_CLOCK_LEVEL := 86
 const COL_TEAM := 0
 const COL_EYE_HEIGHT := 6
 const COL_AIM_HEIGHT := 7
@@ -59,6 +61,13 @@ var _recall := Callable()
 var _cool_lend := Callable()
 var _cool_lent := Callable()
 var _cool_tick := Callable()
+## [code]GSWeaponArsenal.cooling_clock[/code] (gs-weapon 86; invalid before it): the first tick [member _cool_tick] has
+## work on the loan now out, as answered at [member _cool_rev] of [member hands_rev].
+var _cool_clock := Callable()
+var _cool_until: int = 0
+var _cool_rev: int = -1
+## Cooling ticks that made no arsenal call, for the parity suite.
+static var clock_skips: int = 0
 ## Whether gs-sim holds this player's regeneration rules and [method step_regen] may stand in for [method GSHealth.tick].
 var owns_regen := false
 ## The first tick a step is due on as the row stands; asked again after every write to it.
@@ -135,6 +144,8 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_cool_lend = Callable(arsenal, &"cooling_lend")
 	_cool_lent = Callable(arsenal, &"cooling_lent")
 	_cool_tick = Callable(arsenal, &"cooling_lent_tick")
+	_cool_clock = Callable(arsenal, &"cooling_clock") if GSAddonApi.build_level("gs_weapon") >= GSW_CLOCK_LEVEL else Callable()
+	_cool_rev = -1
 	_buttons = -2
 	lane_tick = -1
 	_idle_rev = -1
@@ -168,6 +179,7 @@ func release() -> void:
 	_cool_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_cool_lent = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_cool_tick = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_cool_clock = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	lane_tick = -1
 	_table = null
 	_health = null
@@ -276,12 +288,32 @@ func cools(tick: int, weapons: AwWeaponRig) -> bool:
 
 ## [method spread_lent] for a cooling weapon.
 func cooling_lent() -> bool:
-	return _cool_lent.call() or _cool_lend.call(_table, slot)  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
+	if _cool_lent.call():  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
+		return true
+	_cool_rev = -1
+	return _cool_lend.call(_table, slot)  # perf-lint: allow dynamic_call once per cooling spell; gs-weapon 83 may be absent
 
 
-## The arsenal's part of a lent cooling tick; false when a reload finishes and the caller runs the whole tick.
+## The arsenal's part of a lent cooling tick; false when a reload finishes and the caller runs the whole tick. No call
+## while gs-sim counts the tick and nothing else is due ([member _cool_until]): a write to the weapon moves [member hands_rev].
 func cooling_tick(tick: int) -> bool:
-	return _cool_tick.call(tick) != null  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
+	if _cool_rev == hands_rev and tick < _cool_until:
+		clock_skips += 1
+		return true
+	if _cool_tick.call(tick) == null:  # perf-lint: allow dynamic_call only when a tick is due; gs-weapon 83 may be absent
+		return false
+	if _cool_clock.is_valid():
+		_cool_until = _cool_clock.call(tick)  # perf-lint: allow dynamic_call only when a tick is due; gs-weapon 86 may be absent
+		_cool_rev = hands_rev
+	return true
+
+
+## The spread tick of a cooling weapon gs-sim declined at [param tick], its state back in script.
+func cooling_declined(tick: int) -> void:
+	if _cool_clock.is_valid():
+		_arsenal.call(&"cooling_lent_declined", tick)  # perf-lint: allow dynamic_call a declined row only; gs-weapon 86 may be absent
+	else:
+		_arsenal.cooling_batch_declined()
 
 
 ## Whether the held weapon's spread state is in this row, lent now if it was not.
