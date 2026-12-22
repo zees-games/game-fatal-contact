@@ -95,6 +95,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotBrain as Script).set(&"native_fight", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_goal", "1",
+		"Bots plan their goal and ride a ladder natively. 0: in script, the same goals and rides.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_goal", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
