@@ -33,7 +33,7 @@ func _activity_stride_now() -> int:
 
 
 ## Whether [method FcWeaponDropWiring.input] has nothing to do for [param id] this tick (no drop or use edge, no pending retry, no
-## floor weapon to auto-pick), answered from typed fields; writes the key tables as the wiring would. False, so the wiring runs,
+## floor weapon to auto-pick), answered from typed fields. False, so the wiring runs,
 ## whenever any of that differs; `fc_drop_input_fast` 0 always runs the wiring.
 func _drop_input_idle(id: int, pair: Array) -> bool:  # perf-lint: allow untyped_array the command pair is a [move, fire] Array of the batch
 	if not FcWeaponDropWiring.input_fast or not is_authority or pair.size() < 2:
@@ -41,13 +41,13 @@ func _drop_input_idle(id: int, pair: Array) -> bool:  # perf-lint: allow untyped
 	var fire := pair[1] as GSWeaponCommand
 	if fire == null or fire.is_pressed(GSWeaponCommand.BUTTON_DROP) or fire.is_pressed(GSWeaponCommand.BUTTON_USE):
 		return false
-	if drop_held.get(id, false) or use_held.get(id, false) or use_retry.has(id):
+	# Each table holds only the ids it is true for, so all three are empty on most ticks and no player is looked up.
+	if (not drop_held.is_empty() and drop_held.has(id)) or (not use_held.is_empty() and use_held.has(id)) \
+			or (not use_retry.is_empty() and use_retry.has(id)):
 		return false
 	var drops := weapon_drops
 	if drops != null and weapon_drops_allowed() and drops.rules.auto_pickup and drops.count() > 0:
 		return false
-	drop_held[id] = false
-	use_held[id] = false
 	return true
 
 

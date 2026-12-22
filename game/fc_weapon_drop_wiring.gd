@@ -178,6 +178,14 @@ static func teardown(game) -> void:
 		game.remove_meta(SWALLOWED)
 
 
+## A key table holds only the ids whose key is down.
+static func _hold(table: Dictionary[int, bool], id: int, down: bool, was: bool) -> void:
+	if down:
+		table[id] = true
+	elif was:
+		var _up := table.erase(id)
+
+
 ## The drop key's rising edge throws the weapon in hand along the aim; the use key's takes the
 ## dropped weapon looked at; with `sv_weapon_drop_auto` an empty slot also takes one in reach.
 static func input(game, id: int, player, pair: Array) -> void:
@@ -186,10 +194,10 @@ static func input(game, id: int, player, pair: Array) -> void:
 	# The shot hooks are put on once a tick by the game's tick ([method hook_shots]), not here once per player.
 	var held: bool = (pair[1] as GSWeaponCommand).is_pressed(GSWeaponCommand.BUTTON_DROP)
 	var was: bool = game.drop_held.get(id, false)
-	game.drop_held[id] = held
+	_hold(game.drop_held, id, held, was)
 	var use_now: bool = (pair[1] as GSWeaponCommand).is_pressed(GSWeaponCommand.BUTTON_USE)
 	var used: bool = game.use_held.get(id, false)
-	game.use_held[id] = use_now
+	_hold(game.use_held, id, use_now, used)
 	# A flag carrier's drop key lets go of the flag, not the gun. An id is only swallowed while its key is held (set on a
 	# held tick, cleared on the first tick up; teardown clears it with `drop_held`), so a key up last tick and this one has
 	# nothing to clear: the per-player per-tick meta lookup and its throwaway default dictionary are skipped then.
