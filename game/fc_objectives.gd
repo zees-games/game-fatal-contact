@@ -6,6 +6,7 @@ const FcFlagView := preload("fc_flag_view.gd")
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcControlPoints := preload("fc_control_points.gd")
+const FcPresenceNear := preload("fc_presence_near.gd")
 
 ## What the round is about, when the mode says it is about something.
 ##
@@ -472,11 +473,25 @@ func _presence() -> GSObjectivePresence:
 	return presence
 
 
-## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body.
+var _near := FcPresenceNear.new()
+
+
+## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a
+## flag when gs-sim can name them (`sv_native_presence`): its callers only ask who is inside one.
 func _living() -> Array:
 	var keys := PackedStringArray()
 	var at := PackedVector3Array()
 	var names := _player_keys()
+	var near: Variant = _near.ids(manager.objectives if manager != null else null, game.state_table())
+	if near != null:
+		for id: int in near:
+			var i := _keys_for.bsearch(id)
+			var close: FcPlayer = game.player_for(id)
+			if i >= _keys_for.size() or _keys_for[i] != id or close == null or close.controller == null or not close.is_alive():
+				continue
+			keys.append(names[i])
+			at.append(close.controller.state.position)
+		return [keys, at]
 	for i in _keys_for.size():
 		var player: FcPlayer = game.player_for(_keys_for[i])
 		if player == null or player.controller == null or not player.is_alive():

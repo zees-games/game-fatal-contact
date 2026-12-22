@@ -34,6 +34,11 @@ var avatar_fn: Callable = Callable()
 var _behaviours: Dictionary = {}
 ## [member _behaviours]' nets for the batched pull, refilled each tick.
 var _pull_nets: Array[Object] = []
+## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
+var _command_table: Dictionary = {}
+var _driven: Array[FcPlayerNet] = []
+var _driven_players: Array[FcPlayer] = []
+var _driven_minds: Array[FcBots.Mind] = []
 
 
 ## peer id -> player id.
@@ -305,29 +310,29 @@ func ensure_game_ticked(tick: int) -> void:
 
 ## The command table [method FcGame.tick] takes, built from what each peer sent.
 func _commands() -> Dictionary:
-	var out: Dictionary = {}
+	var out := _command_table
+	out.clear()
 
-	# A bot's commands are made here, in the slot a client's input lands in, so the game
-	# ticks it exactly as it ticks a person. It sees the present, so no view lag.
+	# A bot's commands are made here, in the slot a client's input lands in: ticked as a person is. It sees the present, so no view lag.
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
-	var driven: Array = []
-	var players: Array[FcPlayer] = []
-	var minds: Array[FcBots.Mind] = []
+	_driven.clear()
+	_driven_players.clear()
+	_driven_minds.clear()
 	for session_id in _bot_minds:
 		var behaviour: FcPlayerNet = _behaviours.get(session_id)
 		if behaviour == null or behaviour.player == null:
 			continue
-		driven.append(behaviour)
-		players.append(behaviour.player)
-		minds.append(_bot_minds[session_id])
+		_driven.append(behaviour)
+		_driven_players.append(behaviour.player)
+		_driven_minds.append(_bot_minds[session_id])
 	# bot_threads: every brain decides at once on worker threads; 0 thinks one bot after another.
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
-	var made_all: Array = FcBotThreads.think_all(game, players, minds, _tick, float(game.tick_rate)) if FcBotThreads.active(players.size()) else []
+	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.active(_driven.size()) else []
 	t_part = FcBotThreads.phase_start()
-	for i in driven.size():
-		var behaviour: FcPlayerNet = driven[i]
-		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, players[i], minds[i], _tick, float(game.tick_rate))
+	for i in _driven.size():
+		var behaviour := _driven[i]
+		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, _driven_players[i], _driven_minds[i], _tick, float(game.tick_rate))
 		behaviour.last_move = made[0]
 		behaviour.last_fire = made[1]
 		behaviour.last_view_lag = -1.0
@@ -343,10 +348,14 @@ func _commands() -> Dictionary:
 		var behaviour: FcPlayerNet = _behaviours[session_id]
 		if tell and not _bot_minds.has(session_id):
 			FcWalkTold.net(int(session_id), behaviour.last_fire)
-		# The lag as it was sent, on a repeated command too: the client's view runs that far behind its tick on every tick, so the lost command
-		# carried the same (headless_net measures it). The fourth is the tick that lag was measured from (the command's own tick, -1 for a bot): the
-		# shot rewinds from it, not from the tick the server applied the command on.
-		out[int(session_id)] = [behaviour.last_move, behaviour.last_fire, behaviour.last_view_lag, behaviour.last_view_base]
+		# The lag as it was sent, on a repeated command too (the lost command carried the same; headless_net measures it). The fourth is the tick it
+		# was measured from (the command's own, -1 for a bot): the shot rewinds from it, not from the tick the server applied the command on.
+		var row := behaviour.command_row
+		row[0] = behaviour.last_move
+		row[1] = behaviour.last_fire
+		row[2] = behaviour.last_view_lag
+		row[3] = behaviour.last_view_base
+		out[int(session_id)] = row
 	if t_lap != 0: FcFrameProbe.lap(&"bc_table", t_lap)
 
 	return out

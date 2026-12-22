@@ -4,12 +4,11 @@ extends "fc_game_unlag.gd"
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
 const FcNativeShots := preload("fc_native_shots.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
+const FcKnifeNear := preload("fc_knife_near.gd")
 
 ## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
 var _native_tracer: FcNativeShots = null
 
-const FcPlayerZones := preload("fc_player_zones.gd")
 
 ## Who is near the jail's button ([method FcPlayerZones.near_box]).
 var _jail_zone := FcPlayerZones.new()
@@ -556,6 +555,9 @@ func _build_combat() -> GSResult:
 
 	return GSResult.success(null)
 
+var _knife_near: FcKnifeNear = null
+
+
 func _build_knives() -> void:
 	knives = GSWeaponKnives.new()
 	knives.name = "Knives"
@@ -566,6 +568,10 @@ func _build_knives() -> void:
 	knives.combat = combat
 	knives.player_for = player_for
 	knives.player_ids = player_ids
+	# By name: an older gs-weapon has no such hook.
+	if &"near_ids" in knives:
+		_knife_near = FcKnifeNear.new(state_table)
+		knives.set(&"near_ids", _knife_near.ids)
 	knives.look_of = _thrown_knife_look
 	add_child(knives)
 
@@ -702,11 +708,6 @@ func _tick_rest(delta: float) -> void:
 		surf_rides.process(delta)
 	if demo_stats != null:
 		demo_stats.process(delta)
-
-## gs-sim's table of the players when its rows are this tick's roster, else null: the script walks the players itself.
-func state_table() -> Object:
-	return _native_tick.state if _native_tick_on and _native_tick.state_holds(_roster_gen) else null
-
 
 ## Who can pick up a drop this tick, keyed by player id.
 ## One dictionary for the game's life, refilled each tick: the drops read it only inside that tick's sweep.

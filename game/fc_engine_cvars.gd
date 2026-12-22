@@ -121,6 +121,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotAim as Script).set(&"native_solver", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_mlp", "1",
+		"1: a learned policy's net (GSBotMlp) runs its forward pass in gs-sim (GSSimBotMlp) when the library has it; 0, or without it: in script (the same answers)",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotMlp as Script).set(&"native", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.

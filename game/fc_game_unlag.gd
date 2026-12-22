@@ -1,6 +1,14 @@
 @tool
 extends "fc_game_vars.gd"
 
+const FcSideLoops := preload("fc_side_loops.gd")
+const FcPlayerZones := preload("fc_player_zones.gd")
+
+## gs-sim's table of the players when its rows are this tick's roster, else null: the script walks the players itself.
+func state_table() -> Object:
+	return _native_tick.state if _native_tick_on and _native_tick.state_holds(_roster_gen) else null
+
+
 ## After everybody moved: a player who came down onto another's head kills them, and bounces.
 ## Server-authoritative; a client's prediction of the bounce is corrected by the next snapshot.
 func _resolve_stomps() -> void:
@@ -12,17 +20,38 @@ func _resolve_stomps() -> void:
 	# The fall speeds are read first, in the order the walk noted them (the roster's), so no player is fetched for the rest.
 	var gathered := false
 	var least: float = stomp.rules.min_speed
-	for id: int in _pre_vy:
-		var fall: float = -_pre_vy[id]
-		if fall < least:
-			continue
+	var ids := PackedInt64Array()
+	var falls := PackedFloat64Array()
+	if _falls_on:
+		ids = _falls.fallers(least)
+		if ids.is_empty():
+			return
+		falls = _falls.speeds(least)
+	else:
+		for id: int in _pre_vy:
+			var down: float = -_pre_vy[id]
+			if down >= least:
+				ids.append(id)
+				falls.append(down)
+	for k in ids.size():
+		var id := ids[k]
+		var fall := falls[k]
 		var player: FcPlayer = _players.get(id)
 		if player == null or not player.health.alive:
 			continue
-		if not gathered:
+		var state: GSFpsState = player.controller.state
+		var near: Variant = _stomp_zone.near_box(AABB(state.position - _STOMP_REACH, _STOMP_REACH * 2.0), state_table(), FcSideLoops.stomps)
+		if near != null:
+			# In player_ids' order, which breaks a tie between two heads.
+			var close: PackedInt64Array = near
+			close.sort()
+			_clear_stomp_hulls()
+			for other: int in close:
+				_add_stomp_hull(other)
+			gathered = false
+		elif not gathered:
 			_gather_stomp_hulls()
 			gathered = true
-		var state: GSFpsState = player.controller.state
 		var radius: float = player.controller.tunables.radius
 		# Only the hulls under these feet: GSStomp.find refuses the rest on these same two tests, so its answer is unchanged.
 		var hulls := _stomp_hulls_under(id, state.position, radius)
@@ -49,22 +78,50 @@ func _resolve_stomps() -> void:
 			progress.record(id, FcStats.STOMPS)
 
 
-func _gather_stomp_hulls() -> void:
+## Notes in Rust how fast each living player falls as the tick begins, off their own rows; false leaves
+## [member _pre_vy] to the walk. A speed is the tick's first one, where the walk reads each at that player's turn.
+func _note_falls() -> bool:
+	if not FcSideLoops.stomps or not config.stomp_enabled or not FcSideLoops.rows_marked():
+		return false
+	var table := state_table()
+	if table == null:
+		return false
+	if not _falls_asked:
+		_falls_asked = true
+		_falls = FcSideLoops.create(true, &"GSSimFalls")
+	if _falls == null:
+		return false
+	var owed: PackedInt64Array = _falls.note(table)
+	for id in owed:
+		var player: FcPlayer = _players.get(id)
+		if player != null and player.controller != null:
+			_falls.tell(id, player.controller.state.velocity.y)
+	return true
+
+
+func _clear_stomp_hulls() -> void:
 	_st_ids.clear()
 	_st_feet.clear()
 	_st_team.clear()
 	_st_height.clear()
 	_st_radius.clear()
-	var teamed := not teams().is_empty()
+
+
+func _gather_stomp_hulls() -> void:
+	_clear_stomp_hulls()
 	for id in player_ids():
-		var other: FcPlayer = _players[id]
-		if not other.health.alive or other.controller == null:
-			continue
-		_st_ids.append(id)
-		_st_feet.append(other.controller.state.position)
-		_st_team.append(team_of(id) if teamed else -1)
-		_st_height.append(other.controller.tunables.stand_height)
-		_st_radius.append(other.controller.tunables.radius)
+		_add_stomp_hull(id)
+
+
+func _add_stomp_hull(id: int) -> void:
+	var other: FcPlayer = _players.get(id)
+	if other == null or not other.health.alive or other.controller == null:
+		return
+	_st_ids.append(id)
+	_st_feet.append(other.controller.state.position)
+	_st_team.append(team_of(id) if not teams().is_empty() else -1)
+	_st_height.append(other.controller.tunables.stand_height)
+	_st_radius.append(other.controller.tunables.radius)
 
 
 ## The hulls GSStomp.find would weigh for feet at [param feet]: its head-gap and reach tests, same arithmetic, same order.
@@ -102,6 +159,15 @@ func _sync_stomp_config() -> void:
 		r.effect = StringName(_stomp_effect_of)  # perf-lint: allow alloc only when the cfg's effect changes
 
 
+## Around a faller's feet, metres each way: past any head gap, height and pair of radii a cfg allows.
+const _STOMP_REACH := Vector3(8.0, 8.0, 8.0)
+
+## gs-sim's [code]GSSimFalls[/code], or null; asked for once.
+var _falls: Object = null
+var _falls_asked := false
+var _stomp_zone := FcPlayerZones.new()
+
+
 ## The cfg strings [member stomp]'s sound and effect were last interned from.
 var _stomp_sound_of := ""
 
@@ -135,6 +201,9 @@ var _st_radius := PackedFloat64Array()
 var _ur_ids := PackedInt64Array()
 var _ur_feet := PackedVector3Array()
 var _ur_crouch := PackedFloat32Array()
+## The ring last asked whether it can read the players' rows, and its answer.
+var _ur_native: RefCounted = null
+var _ur_rows := false
 
 
 ## Where player [param id] was at [param at] (a fractional tick), between the two
@@ -368,7 +437,18 @@ func _unlag_record() -> void:
 
 
 ## [method _unlag_record] in one call: the same feet, crouch fractions and teleport cut, in Rust's rings.
+## With the players' own rows in Rust (`sv_native_unlag_rows`) only those whose row is out of date are gathered here.
 func _unlag_record_native(native: RefCounted) -> void:
+	if native != _ur_native:
+		_ur_native = native
+		_ur_rows = native.has_method(&"record_state")  # perf-lint: allow dynamic_call once a library object; an older gs-sim lacks it
+	var table := state_table() if _ur_rows and FcSideLoops.unlag_rows and FcSideLoops.rows_marked() else null
+	if table != null:
+		native.set_history(unlag_history())
+		var owed: PackedInt64Array = native.record_state(_tick, table, TELEPORT_CUT)
+		if not owed.is_empty():
+			_unlag_record_owed(native, owed)
+		return
 	var n := _players.size()
 	_ur_ids.resize(n)
 	_ur_feet.resize(n)
@@ -382,6 +462,22 @@ func _unlag_record_native(native: RefCounted) -> void:
 		_ur_crouch[i] = ctl.state.crouch_fraction if ctl != null else 0.0
 		i += 1
 	native.set_history(unlag_history())
+	var _ok: bool = native.record(_tick, _ur_ids, _ur_feet, _ur_crouch, TELEPORT_CUT)
+
+
+## The players [code]record_state[/code] could not read, from their nodes.
+func _unlag_record_owed(native: RefCounted, owed: PackedInt64Array) -> void:
+	_ur_ids.clear()
+	_ur_feet.clear()
+	_ur_crouch.clear()
+	for id in owed:
+		var player: FcPlayer = _players.get(id)
+		if player == null:
+			continue
+		_ur_ids.append(id)
+		_ur_feet.append(player.global_position)
+		var ctl := player.controller
+		_ur_crouch.append(ctl.state.crouch_fraction if ctl != null else 0.0)
 	var _ok: bool = native.record(_tick, _ur_ids, _ur_feet, _ur_crouch, TELEPORT_CUT)
 
 

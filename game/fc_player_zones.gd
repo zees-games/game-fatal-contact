@@ -22,27 +22,38 @@ func near(volumes: Array[Dictionary], table: Object, below: float) -> Variant:
 		_from = volumes
 		var rows := PackedFloat32Array()
 		for v in volumes:
-			_append(rows, v["box"])
+			append(rows, v["box"])
 		_native.set_boxes(rows)
 	_size(below)
 	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; an older gs-sim has no such class
 
 
-## As [method near] over the one box [param box].
-func near_box(box: AABB, table: Object) -> Variant:
-	if not _ready_on(table):
+## As [method near] over the one box [param box]; [param on] is the caller's own switch.
+func near_box(box: AABB, table: Object, on: bool = FcSideLoops.player_zones) -> Variant:
+	if not _ready_on(table, on):
 		return null
 	if _from != box:
 		_from = box
 		var rows := PackedFloat32Array()
-		_append(rows, box)
+		append(rows, box)
 		_native.set_boxes(rows)
 	_size(0.0)
 	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; an older gs-sim has no such class
 
 
-func _ready_on(table: Object) -> bool:
-	if table == null or not FcSideLoops.player_zones:
+## As [method near] over [param rows], six floats a box (position, then size); [param on] is the caller's own switch.
+func near_rows(rows: PackedFloat32Array, table: Object, on: bool) -> Variant:
+	if not _ready_on(table, on):
+		return null
+	if not _from is PackedFloat32Array or _from != rows:
+		_from = rows
+		_native.set_boxes(rows)
+	_size(0.0)
+	return _native.touching(table)  # perf-lint: allow dynamic_call one call an area; an older gs-sim has no such class
+
+
+func _ready_on(table: Object, on: bool = FcSideLoops.player_zones) -> bool:
+	if table == null or not on:
 		return false
 	if not _asked:
 		_asked = true
@@ -58,5 +69,5 @@ func _size(below: float) -> void:
 		_native.set_body(body.x, body.y, body.z)
 
 
-static func _append(rows: PackedFloat32Array, box: AABB) -> void:
+static func append(rows: PackedFloat32Array, box: AABB) -> void:
 	rows.append_array(PackedFloat32Array([box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]))  # perf-lint: allow alloc once a map

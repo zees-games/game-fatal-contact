@@ -28,6 +28,8 @@ var fall_rules: GSFallDamageRules = make_fall_rules()
 ## Landing on a head (`sv_stomp*`, the cfg `stomp_*` keys); the numbers are copied from [member config] each tick.
 var stomp := GSStomp.new()
 var _pre_vy: Dictionary[int, float] = {}
+## gs-sim noted this tick's falls (`_note_falls`), so the walk does not fill [member _pre_vy].
+var _falls_on := false
 ## Where each player's saved loadouts are filed (a stable key when they have one).
 var loadout_identity := FcLoadoutIdentity.new()
 
