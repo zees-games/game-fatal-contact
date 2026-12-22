@@ -40,6 +40,9 @@ signal beacon_pulsed(at: Vector3)
 ## Spawned or respawned.
 signal spawned(at: Transform3D)
 
+## A bot's brain is stuck on an island with no way off; the game that holds the player puts it back at a spawn, inside the emit.
+signal stranded(id: int)
+
 ## How the collision and tracing backends are chosen.
 enum Mode {
 	## Analytic geometry from [FcMap]. A dedicated server, and every test. Not a degraded mode:

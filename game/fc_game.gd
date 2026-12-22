@@ -218,6 +218,7 @@ func add_player(
 	player.apply_movement_rules(movement_rules)
 	player.arsenal.fire_buffer_seconds = fire_buffer_seconds
 	player.solid_hulls_fn = solid_hulls_for
+	var _s := player.stranded.connect(respawn_player)
 	_players[id] = player
 	_roster_dirty = true
 	_ids_cache = []

@@ -214,12 +214,14 @@ func _test_unstrand() -> void:
 	var game := StubGame.new()
 	var bot := FcPlayer.new()
 	bot.player_id = 7
+	var _c := bot.stranded.connect(game.respawn_player)
 	var mind := FcBots.Mind.new()
 	var intent := GSBotIntent.new()
-	_check(not FcBots.unstrand(game, bot, mind, intent) and game.respawned.is_empty(), "an intent that is not stranded respawns nobody")
+	_check(not FcBots.unstrand(bot, mind, intent) and game.respawned.is_empty(), "an intent that is not stranded respawns nobody")
 	intent.stranded = true
-	_check(FcBots.unstrand(game, bot, mind, intent), "a stranded intent respawns")
+	_check(FcBots.unstrand(bot, mind, intent), "a stranded intent respawns")
 	_check(game.respawned == [7], "the bot's own id is respawned", str(game.respawned))
-	_check(not FcBots.unstrand(null, bot, mind, intent), "no game, no respawn, no crash")
+	bot.stranded.disconnect(game.respawn_player)
+	_check(not FcBots.unstrand(bot, mind, intent), "no game, no respawn, no crash")
 	bot.free()
 	_done()
