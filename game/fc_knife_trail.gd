@@ -23,6 +23,10 @@ extends Node3D
 ## Only for this long after the knife appears (seconds): a knife lying or stuck near the camera later is drawn as it is.
 @export var near_window: float = 0.5
 
+## GameSpice Sim's streak, optional (cl_native_trails): it owns the points, the clock, the near fade and the ribbon. The glint, the model's
+## scale and hiding it stay engine writes here. The look is handed over once, as the streak is built.
+const NATIVE_CLASS := &"GSSimKnifeTrail"
+var _native: RefCounted = null
 var _points: Array[Vector3] = []
 var _ages: PackedFloat32Array = PackedFloat32Array()
 var _last: Vector3 = Vector3.ZERO
@@ -67,6 +71,11 @@ func _build() -> void:
 	if glint_size > 0.0:
 		_glint = _make_glint()
 		add_child(_glint)
+	if _Cvars.native_trails and ClassDB.class_exists(NATIVE_CLASS):
+		_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
+		_native.call(&"attach", _mesh, _material)
+		_native.call(&"set_style", life, width, min_angle, min_speed, color)
+		_native.call(&"set_near", near_hide, near_full, near_window)
 
 
 ## The streak's material: shared with cl_trail_share on, a new one per knife off.
@@ -161,6 +170,15 @@ func _process(delta: float) -> void:
 	# The knife's centre: the parent spins about it, so its origin would draw a corkscrew.
 	var holder := parent.get_parent() as Node3D
 	var at := (holder if holder != null else parent).global_position
+	if _native != null:
+		var view := get_viewport().get_camera_3d() if get_viewport() != null else null
+		var seen := view != null
+		var from_eye := view.global_position if seen else Vector3.ZERO
+		_flying = _native.call(&"step", delta, at, seen, from_eye)  # perf-lint: allow dynamic_call optional native class, one call a thrown knife a frame
+		_near = _native.call(&"near")  # perf-lint: allow dynamic_call optional native class
+		_hide_model(parent, _near >= 1.0)
+		_show_flight(parent, at)
+		return
 	for i in _ages.size():
 		_ages[i] += delta
 	while not _ages.is_empty() and _ages[0] >= life:

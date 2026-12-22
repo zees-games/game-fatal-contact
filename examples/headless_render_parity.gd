@@ -16,6 +16,11 @@ const EXTRA_SEC := 12.0
 ## the script answers for that stage, and there is nothing to compare.
 const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose", &"r_rest": &"rest"}
 
+## Settled name tags (cl_native_r_tag_steady), compared in phases of their own: while they are left to gs-sim, r_tag has few tags to compare.
+const STEADY := &"r_tag_steady"
+## Metres over which the second settled phase fades tags out, short enough that a crowd stands on both sides and inside it.
+const STEADY_FADE := Vector2(5.0, 45.0)
+
 ## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate, r_pose, r_due) against the script: render parity works out both answers
 ## every frame per remote player and counts differences. Phases: native, all three off (the script alone, comparing
 ## nothing), native again (the gates start from what the script told).
@@ -85,6 +90,29 @@ func _play_native() -> void:
 		extra += 0.5
 	if extra > 0.0:
 		print("  played %.1f s more for samples: %s" % [extra, _counts()])
+
+
+## Settled tags left to gs-sim and compared with the script's answer: at full strength, then fading with distance.
+func _play_steady() -> void:
+	if not ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags"):  # perf-lint: allow dynamic_call test probe
+		print("  SKIP: this gs-sim library has no GSSimRemoteRender.step_tags, so settled tags are not compared")
+		return
+	var stages := _stages_run
+	var fade := Vector2(TagRules.fade_start, TagRules.fade_end)
+	_stages_run = [STEADY]
+	FcNameplateView.native_tag_steady = true
+	FcNameplateView.render_parity_steady = true
+	for fading: bool in [false, true]:
+		TagRules.fade_start = STEADY_FADE.x if fading else fade.x
+		TagRules.fade_end = STEADY_FADE.y if fading else 0.0
+		await _play_native()
+		_check(FcNameplateView.render_parity_compared[STEADY] > 0 and FcNameplateView.render_parity_mismatches[STEADY] == 0
+				and FcNameplateView.render_parity_mismatches[&"r_tag"] == 0,
+			"settled tags%s: gs-sim's size, fade and place match the script" % (", fading with distance" if fading else ""), _counts())
+	FcNameplateView.render_parity_steady = false
+	TagRules.fade_start = fade.x
+	TagRules.fade_end = fade.y
+	_stages_run = stages
 
 
 func _fewest_compared() -> int:
@@ -162,6 +190,7 @@ func _run() -> void:
 	for s: StringName in _stages_run:
 		_check(FcNameplateView.render_parity_compared[s] > 0 and FcNameplateView.render_parity_mismatches[s] == 0,
 			"native again after the script: every remote player's %s matches" % s, _counts())
+	await _play_steady()
 	# cl_remote_pipeline_native 0: every stage stays in script whatever the per-stage cvars say.
 	FcNameplateView.remote_pipeline_native = false
 	FcNameplateView.reset_render_parity()

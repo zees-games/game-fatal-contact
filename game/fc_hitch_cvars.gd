@@ -35,6 +35,28 @@ static var equip_reuse := true:
 		apply_store_cap()
 ## cl_trail_share: thrown-knife streaks share one material, gradient and glint (made and drawn under the load cover); 0 builds them per knife.
 static var trail_share := true
+## cl_native_trails: thrown-knife streaks, weapon tracers and map sprite trails made from now on sample and draw in gs-sim; 0 runs their script loops.
+static var native_trails := true:
+	set(value):
+		native_trails = value
+		_switch_addons(ADDON_TRAILS, value)
+## The addon ribbons cl_native_trails switches: script, then its static switch.
+const ADDON_TRAILS: Dictionary[String, StringName] = {
+	"res://addons/gs_map/bsp/gs_map_trail.gd": &"native_trail",
+	"res://addons/gs_weapon/runtime/gs_weapon_tracers.gd": &"native_tracers",
+}
+## cl_native_voice: voice streams opened from now on code, resample, gate and mix their samples in gs-sim; 0 runs the script loops.
+static var native_voice := true:
+	set(value):
+		native_voice = value
+		_switch_addons(ADDON_VOICE, value)
+## cl_native_map_vis: maps loaded from now on decide their drawn chunks and props in gs-sim; 0 walks clusters, items and lights in script.
+static var native_map_vis := true:
+	set(value):
+		native_map_vis = value
+		_switch_addons(ADDON_MAP_VIS, value)
+const ADDON_MAP_VIS: Dictionary[String, StringName] = {"res://addons/gs_map/bsp/gs_map_visibility.gd": &"native_walk"}
+const ADDON_VOICE: Dictionary[String, StringName] = {"res://addons/gs_voice/runtime/gs_voice_native.gd": &"native"}
 ## cl_drop_warm: every weapon's drop look and a kill's point, health and ammo pickups drawn for real ahead of the camera under the load
 ## cover, so their lit, fogged pass compiles there (a first battle_rifle drop was 9 shader compiles, 71 ms); 0 leaves only the collected warm-up.
 static var drop_warm := true
@@ -57,7 +79,7 @@ const KILLVIEW_RIGS := 10
 
 const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_scoreboard_native", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
 	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads", &"cl_scoreboard_warm",
-	&"cl_killview_warm_all"]
+	&"cl_killview_warm_all", &"cl_native_trails", &"cl_native_voice", &"cl_native_map_vis"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
 	"1 ranks the scoreboard in gs-sim and prepares its snapshot shallow; 0 sorts and deep-copies in script.",
@@ -71,6 +93,9 @@ const HELP: Array[String] = [
 	"1 asks a map's surface photographs and bake of the loader threads early (gs-core 58); 0 reads them when the level build starts.",
 	"1 draws the Tab board's rows once while it is hidden (after the load cover, and as the roster grows), so opening it refills them; 0 builds them on the first open.",
 	"1 holds every weapon on the kill view under the load cover; 0 holds only the guns built there, the rest after the late views.",
+	"1 samples and draws knife streaks, tracers and map trails in gs-sim (those made after the change); 0 runs their script loops.",
+	"1 runs voice chat's codec, resample, gate and gain in gs-sim (streams opened after the change); 0 runs the script loops.",
+	"1 decides a map's drawn chunks and props in gs-sim (maps loaded after the change); 0 walks them in script.",
 ]
 
 
@@ -94,6 +119,14 @@ static func killview_rig_keeps() -> int:
 	return KILLVIEW_RIG_KEEPS if equip_reuse else 6
 
 
+## Sets each addon script's static [param switches] entry; an addon too old to ship the script or the switch is left alone.
+static func _switch_addons(switches: Dictionary[String, StringName], on: bool) -> void:
+	for path: String in switches:
+		if ResourceLoader.exists(path):
+			var script: GDScript = load(path)
+			script.set(switches[path], on)  # perf-lint: allow dynamic_call once per setting change
+
+
 static func value(key: StringName) -> bool:
 	match key:
 		&"cl_scoreboard_reuse":
@@ -114,6 +147,12 @@ static func value(key: StringName) -> bool:
 			return equip_reuse
 		&"cl_trail_share":
 			return trail_share
+		&"cl_native_trails":
+			return native_trails
+		&"cl_native_voice":
+			return native_voice
+		&"cl_native_map_vis":
+			return native_map_vis
 		&"cl_drop_warm":
 			return drop_warm
 		&"cl_threaded_reads":
@@ -143,6 +182,12 @@ static func store(key: StringName, on: bool) -> void:
 			equip_reuse = on
 		&"cl_trail_share":
 			trail_share = on
+		&"cl_native_trails":
+			native_trails = on
+		&"cl_native_voice":
+			native_voice = on
+		&"cl_native_map_vis":
+			native_map_vis = on
 		&"cl_drop_warm":
 			drop_warm = on
 		&"cl_threaded_reads":

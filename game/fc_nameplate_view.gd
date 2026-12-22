@@ -21,8 +21,13 @@ static var native_r_pose: bool = false
 ## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
 ## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
 static var render_parity: bool = false
-static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
-static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
+## With [member render_parity], leaves settled tags to gs-sim (cl_native_r_tag_steady) and compares each of them to the script's answer; off,
+## render parity keeps every tag on the per-body placement that r_tag compares.
+static var render_parity_steady: bool = false
+## The bodies whose tag gs-sim has settled, by instance id, kept only for that comparison.
+static var _steady_watched := {}
+static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0, &"r_tag_steady": 0}
+static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0, &"r_tag_steady": 0}
 static var _render: RefCounted = null
 ## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
 static var _render_open: bool = false
@@ -148,9 +153,9 @@ static func _render_adopt_ready() -> bool:
 	return _render_has_adopt == 1
 
 ## Whether this frame's batch leaves settled tags to gs-sim. A change of any rule a tag is drawn by takes every tag back. Off with
-## [member render_parity], which compares the per-body placement.
+## [member render_parity], which compares the per-body placement, unless [member render_parity_steady] compares these.
 static func _open_steady() -> bool:
-	if not native_tag_steady or not _batch_tag or render_parity:
+	if not native_tag_steady or not _batch_tag or (render_parity and not render_parity_steady):
 		return false
 	if _render_has_steady < 0:
 		_render_has_steady = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags") else 0  # perf-lint: allow dynamic_call probed once a process
@@ -193,6 +198,8 @@ func _settle_tag(friend: bool, wanted: bool, drawn: bool, opacity: float) -> voi
 	if wanted:
 		var lift := TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0)
 		_render.watch_tag(self, body_mesh, _health_tag, lift, opacity, drawn)
+		if render_parity:
+			_steady_watched[get_instance_id()] = lift
 	_tag_steady = _steady_epoch
 	_tag_steady_team = team
 	_tag_steady_max = health.max_health
@@ -206,6 +213,8 @@ static func _step_steady_tags() -> void:
 	var look := PackedFloat64Array([TagRules.tag_scale, TagRules.screen_scale_min, TagRules.screen_scale_max, TagRules.fade_start, TagRules.fade_end])  # perf-lint: allow alloc once a frame, for every tag
 	var ids: PackedInt64Array = _render.step_tags(_frame_camera.global_position, _frame_camera.global_basis.orthonormalized(), look)
 	if ids.is_empty():
+		if render_parity:
+			_compare_steady_tags(ids)
 		return
 	var faded: PackedFloat64Array = _render.faded_tags()
 	for i in ids.size():
@@ -219,6 +228,44 @@ static func _step_steady_tags() -> void:
 		else:
 			body._tag_opacity = faded[i]
 			body._health_tag.fade(faded[i])
+			ids[i] = 0   # still settled: compared below with the rest
+	if render_parity:
+		_compare_steady_tags(ids)
+
+## Render parity's r_tag_steady: every tag gs-sim just stepped against the script's own size, fade and transform for it. [param redone] are the
+## bodies the script worked out again this frame, whose tags the per-body placement compares.
+static func _compare_steady_tags(redone: PackedInt64Array) -> void:
+	var eye := _frame_camera.global_position
+	var screen := _frame_camera.global_basis.orthonormalized()
+	for id: int in _steady_watched.keys():
+		var body = instance_from_id(id)  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if body == null or not body.is_inside_tree() or body._tag_steady != _steady_epoch:
+			_steady_watched.erase(id)
+			continue
+		if redone.has(id):
+			continue
+		var tag: Node3D = body._health_tag
+		var opacity := TagRules.distance_opacity(eye.distance_to(body.global_position))
+		if tag == null or not tag.visible:
+			if not _parity_count(&"r_tag_steady", opacity <= 0.003):
+				GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag_steady", {"body": str(body.get_path()), "hidden": true, "script_opacity": opacity})  # perf-lint: allow all a render parity mismatch only
+			continue
+		var over: Vector3 = body.body_mesh.global_position if body.body_mesh != null else body.global_position
+		var at := over + Vector3(0.0, _steady_watched[id], 0.0)
+		var got := tag.global_transform
+		var want := got
+		if (eye - at).is_zero_approx():
+			want.origin = at
+			body._tag_placed = false
+		else:
+			# Written and read back, so both answers went through the tag's parent the same way; the script's record of the tag follows it.
+			tag.global_transform = Transform3D(screen.scaled_local(Vector3.ONE * TagRules.distance_scale(TagRules.tag_scale, eye.distance_to(at))), at)
+			want = tag.global_transform
+			body._tag_xf = want
+			body._tag_eye = eye
+			body._tag_placed = true
+		if not _parity_count(&"r_tag_steady", got == want and body._tag_opacity == opacity):
+			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag_steady", {"tag": str(tag.get_path()), "native": got, "script": want, "native_opacity": body._tag_opacity, "script_opacity": opacity, "eye": eye})  # perf-lint: allow all a render parity mismatch only
 
 ## Whether gs-ui's tag has `fade` (after API level 37), probed once a process: without it a fading tag is worked out in script.
 static func _tag_fades(tag: GSHealthTag) -> bool:
