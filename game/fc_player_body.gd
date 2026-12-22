@@ -696,7 +696,7 @@ func _place_own_body(drawn: GSFpsState, delta: float) -> void:
 	var back := own_body_back(drawn.pitch) + (0.0 if drawn.is_grounded() else AIRBORNE_BACK)
 	var sink := own_body_sink(drawn)
 	if own_body_mode == 1 and figure != null:
-		back = maxf(back, OwnWaist.back(camera, figure.skeleton(), body_mesh, drawn.position + Vector3(0.0, sink, 0.0), deg_to_rad(drawn.yaw)))
+		back = OwnWaist.settle(camera, figure.skeleton(), body_mesh, drawn.position + Vector3(0.0, sink, 0.0), deg_to_rad(drawn.yaw), back)
 	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, sink, back)
 
 ## How far the eye is drawn below the drawn eye (metres, 0 or less): the stair step the eye is still easing out and the landing dip. The body sinks by the same: after a landing on a tread or ledge the eye sits that far under where the feet put it, and the knee and shoe come up in front of it (nightly anim-review-knife-1, the navy slab on the knife sheet's landing frames).

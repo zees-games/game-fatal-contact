@@ -9,6 +9,10 @@ const WINDOW := 0.045
 ## The widest a drawn handle may be in the hand: the hip fit draws a short gun nearer to the same length on screen, and the
 ## derringer's handle came out 79 mm across, four times its own, with the fingertips sunk in it.
 const WIDEST := 0.065
+## The widest a grenade's body may be: a round one is held in a bigger loop than a handle, but the first ones were drawn 0.09-0.23 m long at the
+## eye and filled the hand and the corner of the screen. The widest real body here is 68 mm, its lever a centimetre more.
+const WIDEST_ROUND := 0.082
+const ROUND: Array[StringName] = [&"frag", &"sticky", &"flash", &"smoke", &"incendiary"]
 
 
 ## Finger name to [the grip's near face, its far face, the tip], each along the palm normal from the wrist (INF where the grip has none there).
@@ -78,4 +82,5 @@ static func check(suite: Node, id: StringName, tris: PackedVector3Array, sunk :=
 			widest = maxf(widest, f[1] - f[0])
 	print("  GRIPW %s %s" % [id, line])
 	suite._check(deepest <= sunk, "%s hip: the firing fingertips lie on the grip's far face, not in it (%.3f m under it, at most %.3f)" % [id, deepest, sunk], line)
-	suite._check(widest <= WIDEST, "%s hip: the drawn handle is no wider than a hand closes round (%.3f m, at most %.3f)" % [id, widest, WIDEST], line)
+	var most := WIDEST_ROUND if id in ROUND else WIDEST
+	suite._check(widest <= most, "%s hip: the drawn handle is no wider than a hand closes round (%.3f m, at most %.3f)" % [id, widest, most], line)

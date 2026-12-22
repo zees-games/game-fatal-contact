@@ -147,12 +147,12 @@ const BODY_SLEEVES_LEVEL := 111
 ## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
 const SLEEVE_TONE_LEAST := 0.27
 ## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas
-## (the arm's cloth, quantized): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
+## (the military's trousers, since its forearms are bare; the SWAT's forearm; quantized, all olive: teal and orange patches drew another uniform than the legs below): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
 ## SWAT's darker multicam. The atlas's darkest tones are lifted at the same hue to [constant SLEEVE_TONE_LEAST]: as sampled (2b230e, 202624) they drew
 ## black holes on a sleeve in shadow. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
-	&"fc_military": PackedColorArray([Color("4a5349"), Color("6b6749"), Color("3c4646"), Color("473c22")]),
-	&"fc_swat": PackedColorArray([Color("5f4c34"), Color("6b6158"), Color("4a3630"), Color("3b4642")]),
+	&"fc_military": PackedColorArray([Color("5e5d46"), Color("817c62"), Color("4c4b38"), Color("454430")]),
+	&"fc_swat": PackedColorArray([Color("5a513d"), Color("726850"), Color("4e4734"), Color("453d2c")]),
 }
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.

@@ -8,10 +8,14 @@ const FITTED: Dictionary[StringName, StringName] = {
 	&"rifle": &"rifle@fit", &"rifle_grip": &"rifle_grip@fit", &"shotgun": &"shotgun@fit", &"launcher": &"launcher@fit",
 	&"launcher_tube": &"launcher_tube@fit", &"foregrip_rifle": &"foregrip_rifle@fit",
 	&"pistol": &"pistol@fit", &"foregrip_sidearm": &"foregrip_sidearm@fit", &"sniper": &"sniper@fit",
+	&"grenade": &"grenade@fit",
 }
 ## The hand's segment lengths past each knuckle (GSViewHand.SEGMENTS), metres.
 const SEGMENTS: Dictionary[StringName, Vector2] = {&"middle": Vector2(0.046, 0.029), &"ring": Vector2(0.043, 0.027), &"pinky": Vector2(0.034, 0.021)}
 const INDEX := Vector3(0.042, 0.025, 0.021)
+## A grenade's body is round and wider than any handle, so its fingers follow the circle: each one's knuckle (metres up the hand) and segments.
+const ROUND: Dictionary[StringName, Array] = {&"index": [0.088, INDEX], &"middle": [0.092, Vector3(0.046, 0.029, 0.022)],
+	&"ring": [0.088, Vector3(0.043, 0.027, 0.021)], &"pinky": [0.078, Vector3(0.034, 0.021, 0.018)]}
 
 ## Fits the hand at all (0 keeps the kinds' own poses).
 static var amount := 1.0
@@ -30,6 +34,14 @@ static var wide_deeper := 1.0
 static var first_most := 80.0
 static var first_least := 30.0
 static var second_most := 112.0
+## The grenade's hold: the hand upright round its body, the fingers passing its far side and coming back on the left where the eye sees them, the
+## thumb on the near side. The stock pose is a ball in an open palm; round a real body it left only the fingertips poking through the paint.
+static var round_hold := {&"fingers": Vector3(-0.5, 0.15, 0.85), &"palm": Vector3(-0.85, 0.0, -0.5), &"thumb": Vector3(26.0, 30.0, 18.0), &"spread": 3.0}
+## The widest body fitted, metres of half width; how far up the hand its middle lies, and how far toward the thumb: with the middle level with the
+## palm's, the hand closed round the fuse and the body hung out below it.
+static var round_widest := 0.036
+static var round_up := 0.076
+static var round_thumbward := 0.02
 
 
 ## The kind [param rig] closes into for a handle [param radius] metres (world) in half width held in [param kind]: its fitted twin, kept up to date.
@@ -40,7 +52,8 @@ static func fit(rig: GSPlayerViewArms, kind: StringName, radius: float) -> Strin
 	if size <= 0.0:
 		return kind
 	size *= float(((rig.hand_poses[kind] as Dictionary)[&"firing"] as Dictionary).get(&"size", 1.0))
-	var half := clampf(radius / size, narrowest, widest)
+	var round_body := kind == &"grenade"
+	var half := clampf(radius / size, narrowest, round_widest if round_body else widest)
 	var twin := FITTED[kind]
 	if not rig.hand_poses.has(twin):
 		var own: Dictionary = (rig.hand_poses[kind] as Dictionary).duplicate()
@@ -50,6 +63,12 @@ static func fit(rig: GSPlayerViewArms, kind: StringName, radius: float) -> Strin
 	if absf(float(firing.get(&"half", -1.0)) - half) < 0.0003:
 		return twin
 	firing[&"half"] = half
+	if round_body:
+		firing.merge(round_hold, true)
+		firing[&"centre"] = Vector3(round_thumbward, round_up, palm + half)
+		for digit: StringName in ROUND:
+			firing[digit] = around(ROUND[digit][0], ROUND[digit][1], Vector2(round_up, palm + half), half + finger)
+		return twin
 	var centre: Vector3 = firing.get(&"centre", Vector3(0.0, 0.066, 0.026))
 	centre.z = palm + half
 	var own_centre: Vector3 = ((rig.hand_poses[kind] as Dictionary)[&"firing"] as Dictionary).get(&"centre", Vector3(0.0, 0.066, 0.026))
@@ -85,6 +104,26 @@ static func curl(lengths: Vector2, out: float) -> Vector3:
 		first -= 2.0
 	# Too short to come round (a little finger on a wide grip): straight across the handle's front, its last joint folded over the far edge.
 	return Vector3(80.0, 10.0, 70.0)
+
+
+## The three joint bends (degrees) that lay a finger of [param lengths] from the knuckle [param up] the hand round a circle about [param centre]
+## (up the hand, out of the palm) of radius [param reach]: each segment bends as far as it can without cutting it.
+static func around(up: float, lengths: Vector3, centre: Vector2, reach: float) -> Vector3:
+	var out := Vector3.ZERO
+	var at := Vector2(up, 0.0)
+	var turned := 0.0
+	for j in 3:
+		var bend := 100.0
+		var to := at
+		while bend >= 0.0:
+			to = at + Vector2.from_angle(deg_to_rad(turned + bend)) * lengths[j]
+			if Geometry2D.get_closest_point_to_segment(centre, at, to).distance_to(centre) >= minf(reach, at.distance_to(centre)) - 0.0005:
+				break
+			bend -= 1.0
+		out[j] = maxf(bend, 0.0)
+		turned += out[j]
+		at = to
+	return out
 
 
 ## The kind [param kind] was fitted from.
