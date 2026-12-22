@@ -57,13 +57,13 @@ const CONTACT_M := 0.02
 const SCREEN_RELOADS: Array[StringName] = [&"launcher", &"quad_launcher"]
 ## How far the drawn muzzle point may sit off the gun's mesh or behind its frontmost point (world metres).
 const MUZZLE_M := 0.03
-## A rotary gun's muzzle point is the spin axis at the front of its barrel ring, the centre the tracers leave from, with no
-## mesh on it: it may sit off the mesh by up to the ring's inner radius (world metres; the minigun's is 0.030).
-const ROTARY: Array[StringName] = [&"minigun"]
+## A gun of several barrels fires from the middle of them, with no mesh on it: its muzzle point may sit off the mesh by up to
+## the space between the barrels (world metres; the minigun's ring is 0.030, the quad launcher's four tubes 0.037).
+const ROTARY: Array[StringName] = [&"minigun", &"quad_launcher"]
 const MUZZLE_ROTARY_M := 0.04
 const FRONT_GRIP_SIDEARMS: Array[StringName] = [&"machine_pistol"]
 ## Long guns and the machine pistol whose firing hand is held to the sidearms' wrap, mesh contact and handle loop.
-const WRAPPED_LONG: Array[StringName] = [&"rifle", &"smg", &"lmg", &"machine_pistol", &"battle_rifle", &"burst_rifle", &"marksman", &"minigun"]
+const WRAPPED_LONG: Array[StringName] = [&"rifle", &"smg", &"lmg", &"machine_pistol", &"battle_rifle", &"burst_rifle", &"marksman", &"minigun", &"grenade_launcher", &"quad_launcher"]
 ## The least the drawn weapon travels over a sprint (camera-local), so a stride shows on every weapon.
 const SPRINT_SWING_M := 0.01
 ## The handle trace, in the gun model's own metres (the drawn gun is scaled, unevenly, to its depth): slices this thick, at
