@@ -366,15 +366,14 @@ func _take_lane(tick: int) -> void:
 	# gs-sim's row does not know the sprint: a carrier who sprints and may not shoot takes the full tick.
 	_cool_now = told == FcPlayerRow.LANE_COOL and controller != null \
 		and not (controller.state.sprinting and not controller.tunables.sprint_can_shoot)
-	# would_idle knows no due tick, so a waiting reload or switch is not compared.
+	# would_idle (sv_native_lanes 0) knows no due tick, so a waiting reload or switch is not compared.
 	if lane_verify and not (weapons.arsenal.is_reloading() or weapons.arsenal.is_switching()):
 		lane_told += 1
-		var idle := weapons.would_idle(_command)
-		var cool := not idle and _would_cool(tick)
+		var idle := _idle_now
+		var cool := _cool_now
+		_ask_lanes(tick)
 		if idle != _idle_now or cool != _cool_now:
 			lane_misses += 1
-			_idle_now = idle
-			_cool_now = cool
 
 
 ## gs-sim's post-head row for this player ([code]fc_post_head_pass.gd[/code]): the tick it was answered on and its

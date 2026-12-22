@@ -238,6 +238,20 @@ static func set_native_lanes(mode: int) -> void:
 		arsenal_script.set(&"native_lanes", mode)  # perf-lint: allow dynamic_call gs-weapon below 79 has no native_lanes; cvar change only
 
 
+## Cvar [code]sv_wide_lanes[/code]: the idle and cooling lanes also take the tick a trigger comes up on, a trigger held
+## through a switch and a held burst between its shots (gs-weapon 87, fc-weapons 75, gs-sim's set_wide). The same weapon state.
+static var wide_lanes := set_wide_lanes(true)
+
+
+## Sets [member wide_lanes] in gs-weapon and gs-sim; whether it took (off with an older addon or library).
+static func set_wide_lanes(on: bool) -> bool:
+	wide_lanes = false
+	if GSAddonApi.build_level("gs_weapon") >= 87 and GSAddonApi.build_level("fc_weapons") >= 75:
+		var arsenal_script: Script = _ARSENAL_SCRIPT
+		wide_lanes = arsenal_script.call(&"set_wide_lanes", on)  # perf-lint: allow dynamic_call gs-weapon below 87 has no set_wide_lanes; cvar change only
+	return wide_lanes
+
+
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].
 var _cool_now := false
 

@@ -21,6 +21,7 @@ static var passes: int = 0
 
 ## The table whose lane rules are set.
 var _ruled: Object = null
+var _ruled_wide := false
 var _asked: Array[FcPlayerRow] = []
 var _asked_at := PackedInt32Array()
 
@@ -54,8 +55,9 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		var row: FcPlayerRow = player.state_row
 		if not player.weapons.is_ready():
 			continue
-		if state != _ruled:
+		if state != _ruled or _ruled_wide != FcPlayerBody.wide_lanes:
 			_ruled = state
+			_ruled_wide = FcPlayerBody.wide_lanes
 			player.arsenal.call(&"lane_rules", state)  # perf-lint: allow dynamic_call once per table; an older gs-weapon has no lane_rules
 		var fire: GSWeaponCommand = pairs[i][1]
 		row.push_hands(player.weapons, fire, cooling)

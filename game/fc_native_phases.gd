@@ -11,7 +11,7 @@ const MASTER := "sv_native_tick"
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
-		"sv_native_post_head", "sv_native_players_rows", "sv_native_lanes",
+		"sv_native_post_head", "sv_native_players_rows", "sv_native_lanes", "sv_wide_lanes",
 		"sv_native_weapon_lanes", "sv_native_weapon_spread", "sv_native_fire", "sv_native_vitals",
 		"sv_native_weapon_clock", "sv_native_settled", "sv_native_turns", "sv_native_pre_states"],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre"],

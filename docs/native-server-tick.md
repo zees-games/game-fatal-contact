@@ -2,7 +2,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes`, `sv_native_players_rows`, `sv_native_pre_states`, `sv_native_weapon_lanes`, `sv_native_weapon_spread`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_settled`, `sv_native_turns` |
+| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes`, `sv_wide_lanes`, `sv_native_players_rows`, `sv_native_pre_states`, `sv_native_weapon_lanes`, `sv_native_weapon_spread`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_settled`, `sv_native_turns` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
@@ -20,6 +20,8 @@ After the batched loop's motor run, one `GSSimServerTick.post_head` call answers
 ## Weapon lanes (`sv_native_lanes`)
 
 After the head, each player asks which lane its weapon takes this tick: idle (`would_idle`), cooling inside its cadence (`would_cool`), or the full tick. With the cvar on, one rig call (`AwWeaponRig.lane_for`, fc-weapons 74) answers both. gs-weapon 79 keeps the arsenal's lane inputs in a packed row, written by its setters, and gs-sim's `GSSimWeaponLanes` reads that row in one call. A row older than the arsenal's revision is refreshed first, and anything the kernel cannot judge (a custom behaviour that reads the context) goes to the script. 2 checks every answer against the script and counts `GSWeaponArsenal.lane_misses`; gs-weapon's weapon_selftest checks the same over its rest stream. Set it to 0 for the two script asks.
+
+`sv_wide_lanes` (gs-weapon 87, fc-weapons 75, gs-sim's `GSSimPlayerState` API 8) gives the two lanes three more ticks that fire nothing: the one a trigger comes up on (only for behaviours that do not listen for the release), a trigger held through a switch that is not due, and a held burst trigger between its shots. The weapon state is the full tick's, except the refusal text of a tick that fired nothing. With an older addon or library the cvar stays 0.
 
 ## Players' outcome post in the flush (`fc_post_outcome_fast`)
 
