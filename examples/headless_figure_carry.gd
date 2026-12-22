@@ -52,13 +52,17 @@ const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.01, 0.005), &"quad_launcher":
 const MAX_GRIP_GAP_M := 0.05
 ## How far ahead of the spine the minigun's firing hand is held (metres, at least): the hip carry held it behind the back.
 const MIN_MINIGUN_AHEAD_M := 0.05
-## Where a held grenade's middle may sit off the hand's bones (metres): on the palm's side of them, no further out than a closed
-## hand holds, and near the palm's middle. On the other side it rode on the back of the hand.
+## How far a held grenade's body may stand off the hand's bones on the palm's side (metres): the palm's own flesh. Nearer, the hand is
+## swallowed by it; on the other side it rides on the back of the hand.
 const GRENADES: Array[StringName] = [&"frag", &"sticky", &"flash", &"smoke", &"incendiary"]
-const GRENADE_OUT_M := Vector2(0.02, 0.065)
+const GRENADE_OUT_M := Vector2(0.012, 0.028)
 const MAX_GRENADE_SIDE_M := 0.03
 ## The most a held grenade's length may lean from lying across the palm, its top at the thumb (degrees): along the fingers, a can hung off their tips.
 const MAX_GRENADE_LEAN_DEG := 15.0
+## How far off a held grenade's body the middle of each fingertip may lie (metres), and each tip's length past its last joint: nearer
+## than half a finger it comes through the paint, far off the hand is open.
+const TIP_CLEAR_M: Dictionary[StringName, Vector2] = {&"Index3.R": Vector2(0.008, 0.04), &"Middle3.R": Vector2(0.008, 0.04), &"Pinky3.R": Vector2(-0.008, 0.04)}
+const TIP_M: Dictionary[StringName, float] = {&"Index3.R": 0.05, &"Middle3.R": 0.07, &"Pinky3.R": 0.052}
 
 var suite: GSGameCheckSuite
 
@@ -431,25 +435,42 @@ func run_grenades(target: FcPlayer) -> void:
 	var held := target.held as AwWorldModel
 	var fig: Node3D = target.figure
 	var sk: Skeleton3D = fig.skeleton()
+	target._figure_throws = true
+	target._figure_hold_kind = FcPlayer.HOLD_MELEE
 	for id in GRENADES:
+		target._figure_fist = FcPlayer.grenade_fist(id)
 		var art := AwWeaponArtTable.get_art(id)
 		var _e := held.equip(art)
 		held.visible = true
 		fig.set_hold(FcPlayer.HOLD_MELEE)
 		for i in SETTLE:
 			fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
-			fig.animate(0.0, 1.0 / 60.0)
+			target._step_figure(0.0, 1.0 / 60.0)
 			await suite.get_tree().process_frame
 		var model := held.get(&"_weapon") as Node3D
-		var off := model.global_transform * AwModelCache.bounds(art.model_path).get_center() - _firing_palm(sk)
 		var out := _palm_out(sk)
+		var body := AwModelCache.bounds(art.model_path)
+		var off := model.global_transform * body.get_center() - _firing_palm(sk)
+		var stands := off.dot(out) - _body_radius(body, model)
 		var side := (off - out * off.dot(out)).length()
-		var need := (model.get_parent().get_parent() as Node3D).global_basis.inverse() * (out * 0.042 - off)
-		suite._check(off.dot(out) >= GRENADE_OUT_M.x and off.dot(out) <= GRENADE_OUT_M.y,
-				"%s by others: its middle is %.3f m out of the palm (%.2f to %.3f)" % [id, off.dot(out), GRENADE_OUT_M.x, GRENADE_OUT_M.y], str(need))
-		suite._check(side < MAX_GRENADE_SIDE_M, "%s by others: %.3f m off the palm's middle (under %.2f)" % [id, side, MAX_GRENADE_SIDE_M], str(need))
+		var hand := (model.get_parent().get_parent() as Node3D).global_basis.inverse()
+		var need := "move %.4v, out %.4v" % [hand * (out * (0.019 - stands) - (off - out * off.dot(out))), hand * out]
+		suite._check(stands >= GRENADE_OUT_M.x and stands <= GRENADE_OUT_M.y,
+				"%s by others: its body stands %.3f m off the hand's bones (%.3f to %.3f)" % [id, stands, GRENADE_OUT_M.x, GRENADE_OUT_M.y], need)
+		suite._check(side < MAX_GRENADE_SIDE_M, "%s by others: %.3f m off the palm's middle (under %.2f)" % [id, side, MAX_GRENADE_SIDE_M], need)
 		_grenade_across(id, art, model, sk)
+		_grenade_wrapped(id, art, model, sk)
 	_grenade_thrown(target)
+	_gun_first_seen(target)
+
+
+## A gun whose model came late is held from the first frame others see it, not raised from hanging arms.
+func _gun_first_seen(target: FcPlayer) -> void:
+	var _settled := target._figure_hold()
+	target.figure.carry.weight = 0.0
+	target._figure_hold_wait = true
+	var _seen := target._figure_hold()
+	suite._check(is_equal_approx(target.figure.carry.weight, 1.0), "a gun drawn late is held the frame it appears", "weight %.2f" % target.figure.carry.weight)
 
 
 ## A held grenade lies across the palm as a handle does; a failure prints the row's `world_rotation` and `world_offset`.
@@ -462,11 +483,27 @@ func _grenade_across(id: StringName, art: AwWeaponVisual, model: Node3D, sk: Ske
 	var hand := (model.get_parent().get_parent() as Node3D).global_transform.affine_inverse()
 	var turn := Basis(Quaternion((hand.basis * model.global_basis.y).normalized(), (hand.basis * across).normalized()))
 	var middle := hand.basis * (model.global_transform * AwModelCache.bounds(art.model_path).get_center() - (model.get_parent() as Node3D).global_position)
-	var seat := hand * (_firing_palm(sk) + out * 0.042) - turn * middle
+	var seat := hand * (_firing_palm(sk) + out * (_body_radius(AwModelCache.bounds(art.model_path), model) + 0.019)) - turn * middle
 	var held := (hand.basis * (model.get_parent() as Node3D).global_basis).orthonormalized()
 	var degrees := (Basis.from_euler(art.world_rotation * (PI / 180.0)) * held.inverse() * turn * held).get_euler() * (180.0 / PI)
 	suite._check(lean < MAX_GRENADE_LEAN_DEG, "%s by others: leans %.0f deg from across the palm (under %.0f)" % [id, lean, MAX_GRENADE_LEAN_DEG],
 			"rotation %.1v offset %.3v" % [degrees, seat])
+
+
+## The fingers pass round a grenade's body: closed further, their tips came through its paint.
+func _grenade_wrapped(id: StringName, art: AwWeaponVisual, model: Node3D, sk: Skeleton3D) -> void:
+	var box := AwModelCache.bounds(art.model_path)
+	var axis := model.global_basis.y.normalized()
+	for finger in TIP_CLEAR_M:
+		var bone := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(finger))
+		var tip := bone.origin + bone.basis.y.normalized() * TIP_M[finger] - model.global_transform * box.get_center()
+		var clear := (tip - axis * tip.dot(axis)).length() - _body_radius(box, model)
+		suite._check(clear > TIP_CLEAR_M[finger].x and clear < TIP_CLEAR_M[finger].y,
+				"%s by others: the tip of %s is %.3f m off its body (%.3f to %.2f)" % [id, finger, clear, TIP_CLEAR_M[finger].x, TIP_CLEAR_M[finger].y])
+
+
+static func _body_radius(box: AABB, model: Node3D) -> float:
+	return minf(box.size.x, box.size.z) * 0.5 * model.global_basis.x.length()
 
 
 ## Others see the throw: a grenade's use whips the arm over, and the hand is a fist while it holds one.

@@ -90,6 +90,8 @@ static var _q_anim_n := 0
 
 ## [method GSHumanoidFigure.animate] now, or queued for [method close_figure_batch] while a batch is open.
 func _step_figure(speed: float, delta: float) -> void:
+	if _figure_throws and _figure_hold_kind == HOLD_MELEE:
+		figure.arms.fist = minf(figure.arms.fist, _figure_fist - delta / figure.arms.FIST_SECONDS)
 	if not _batch_open:
 		figure.animate(speed, delta)
 		return
@@ -195,11 +197,14 @@ func _figure_hold() -> int:
 		_figure_hold_waited += 1
 		if _figure_hold_waited > HOLD_WAIT_FRAMES or _figure_gun_drawn():
 			_figure_hold_wait = false
+			# The gun is first seen now: eased up from hanging arms, it pointed back over the shoulder for two frames.
+			figure.carry.weight = 1.0
 	if id != _figure_hold_id or _figure_hold_kind < 0:
 		var def := weapon_catalogue().get_def(id) if id != &"" else null
 		var picked := HOLD_NONE
 		if def != null:
 			_figure_throws = def.slot == AwWeaponIds.thrown_slot()
+			_figure_fist = grenade_fist(id)
 			# A grenade is held as a blade is: in a closed fist, with the arms tucked at a run.
 			picked = HOLD_MELEE if _figure_throws or def.slot == AwWeaponIds.SLOT_MELEE else HOLD_GUN
 		var was_gun := _figure_hold_kind == HOLD_GUN
@@ -212,6 +217,11 @@ func _figure_hold() -> int:
 			# Only a gun taken up from empty hands (a spawn): a switch between guns has its own swap to cover the build.
 			_figure_hold_wait = not was_gun and not _figure_gun_drawn()
 	return HOLD_NONE if _figure_hold_wait else _figure_hold_kind
+
+
+## How far the hand closes on the grenade [param id], of a whole fist.
+static func grenade_fist(id: StringName) -> float:
+	return THIN_GRENADE_FIST.get(id, GRENADE_FIST)
 
 
 ## A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
@@ -233,6 +243,12 @@ func _figure_gun_drawn() -> bool:
 ## True from a gun hold being chosen until its model is drawn ([method _figure_hold]).
 var _figure_hold_wait := false
 var _figure_hold_waited := 0
+## How far the hand closes on a grenade, of a whole fist: its body is wider than a handle, and closed further the fingertips came through it.
+const GRENADE_FIST := 0.15
+## The thinner bodies, which a hand closes further on.
+const THIN_GRENADE_FIST: Dictionary[StringName, float] = {&"flash": 0.35, &"incendiary": 0.3, &"smoke": 0.2}
+## [method grenade_fist] of the thrown weapon in hand.
+var _figure_fist := GRENADE_FIST
 ## True while the hand holds something thrown ([method _strike_figure]).
 var _figure_throws := false
 ## A gun with no model to draw is not waited for past this many frames.
