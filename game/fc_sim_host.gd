@@ -105,7 +105,7 @@ static func profiler_companion() -> GDScript:
 ## `-d` for the server process when this one can time GDScript functions, so its report does too.
 static func _profiler_args() -> PackedStringArray:
 	var companion := profiler_companion()
-	return PackedStringArray() if companion == null else companion.call(&"child_args") as PackedStringArray
+	return PackedStringArray() if companion == null else companion.call(&"child_args") as PackedStringArray  # perf-lint: allow dynamic_call (once per server launch; the addon is loaded by path)
 
 
 ## [constant SERVER_SCENE] where this copy of the game is: under its pack's mount when delivered.
