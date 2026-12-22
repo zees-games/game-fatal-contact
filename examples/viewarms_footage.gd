@@ -220,7 +220,7 @@ static func check_knife_grip(suite: Node) -> void:
 	var world_turn := key_turn(AwWorldModel.SWING_KEYS, wait / AwWorldModel.SWING_SECONDS)
 	var tun := AwWeaponPoseTunables.new()
 	var view_turn := key_turn(tun.swing_keys, wait / tun.swing_seconds)
-	suite._check(wait >= 0.15 and wait <= 0.3 and view_turn >= 30.0 and world_turn >= 30.0, "knife hip: the capture films the swing at its peak (wait %.3f s, view turned %.0f deg, person's arm %.0f deg; 0.15-0.3 s, both at least 30)" % [wait, view_turn, world_turn])
+	suite._check(wait >= 0.15 and wait <= tun.swing_seconds * 0.75 and view_turn >= 30.0 and world_turn >= 30.0, "knife hip: the capture films the swing at its peak (wait %.3f s, view turned %.0f deg, person's arm %.0f deg; 0.15-%.2f s, both at least 30)" % [wait, view_turn, world_turn, tun.swing_seconds * 0.75])
 	var hand: GSViewHand = held.hands()[0]
 	var k: float = arms.get(&"_depth")
 	var cam := (suite._client.get("player").camera as Camera3D).global_transform
