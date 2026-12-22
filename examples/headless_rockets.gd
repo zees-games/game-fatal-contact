@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 56
+const EXPECTED_CHECKS := 58
 
 var _checks := 0
 var _failed := 0
@@ -126,6 +126,10 @@ func _test_muzzle_start(game: FcGame) -> void:
 	add_child(view)
 	view.projectiles = game.projectiles
 	view.muzzle_of = func(_id: int) -> Variant: return hand
+	var eye := Camera3D.new()
+	add_child(eye)
+	eye.global_position = Vector3(0.0, 30.0, 0.0)
+	eye.make_current()
 	var launches: Array = []
 	view.launched.connect(func(at: Vector3, dir: Vector3, id: StringName) -> void: launches.append([at, dir, id]))
 	var nodes := {}
@@ -151,10 +155,13 @@ func _test_muzzle_start(game: FcGame) -> void:
 	_check(frag_light != null and not frag_light.visible, "its fuse light is dark while it leaves the hand")
 	_check(launches.any(func(l: Array) -> bool: return l[2] == &"launcher" and (l[1] as Vector3).is_equal_approx(Vector3(0, 0, -1)) and (l[0] as Vector3).is_equal_approx(hand)), "a rocket reports its launch at the muzzle", str(launches))
 	_check((nodes[&"launcher"] as Node3D).global_position.distance_to(hand) < 0.05, "a rocket starts at the muzzle")
+	_check(not (nodes[&"launcher"] as Node3D).visible and frag_node.visible, "your own rocket is not drawn at the eye, where its nozzle and flame filled half the screen; a frag is")
 	view.present(0.5)
+	_check((nodes[&"launcher"] as Node3D).visible, "the rocket is drawn once it has left the gun")
 	_check(frag_light.visible, "the fuse light comes on once the grenade has left the hand")
 	_check(frag_node.global_position.distance_to(hand) > 0.3, "and the frag has moved off the hand onto its path", str(frag_node.global_position))
 	view.queue_free()
+	eye.queue_free()
 	_test_gun_muzzle()
 
 
@@ -421,8 +428,8 @@ func _test_view_and_menu(game: FcGame) -> void:
 	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
 	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
 	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D
-	_check(flame != null and flame.position.z > 0.4 and ((flame.mesh as SphereMesh).material as StandardMaterial3D).shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED,
-		"a rocket has a lit flame ball at its tail, so from behind it is not a flat black disc", str(flame))
+	_check(flame != null and flame.position.z > 0.4 and ((flame.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture != null,
+		"a rocket has a soft flame at its tail, so from behind it is not a flat black or orange disc", str(flame))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
 	view.queue_free()
 	_test_muzzle_start(game)
