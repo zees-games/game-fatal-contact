@@ -46,12 +46,15 @@ func _respawn(id: StringName) -> void:
 	var me: Node = _client.get("player")
 	_arm(me, id)
 	await _seconds(1.5)
+	var faced: float = _client._sampler.yaw
 	me.health.invulnerable = false
 	var _dead: GSResult = FcModTools.slay(game, StringName(str(me.player_id)))
 	_check(not me.is_alive(), "%s: the holder is dead" % id)
 	await _seconds(0.6)
 	var _back: GSResult = game.respawn_player(int(me.player_id))
 	me = _client.get("player")
+	# Faced away from where the last life looked: whatever the arms keep from it in world axes shows.
+	_client._sampler.look_at_angles(faced + 180.0, 0.0)
 	_arm(me, id)
 	var rows: Array[Dictionary] = []
 	for i in FRAMES * 3:

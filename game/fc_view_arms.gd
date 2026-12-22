@@ -605,6 +605,9 @@ func _process(delta: float) -> void:
 		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call fc-weapons 50 API, has_method cached per view model
 		place = kick * place
 		place.basis = place.basis.orthonormalized()
+	# The arms keep their lean in world axes from frame to frame: turned with the view, or a turn or a respawn leaves the elbows
+	# leaning where the last view faced.
+	arms._leaned = place.basis * global_transform.basis.inverse() * arms._leaned
 	global_transform = place
 	follow_model(arms, model, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 	arms_layer.follow(arms, model)
