@@ -21,11 +21,11 @@ const SHOT_TICKS := 1280
 const TAP_TICKS := 32
 const BRAIN_SECONDS := 60.0
 
-const CHECKS := 54
+const CHECKS := 57
 const SECTIONS := 5
 ## `-- --shard NAME` plays one part as a run of its own: NAME = [sections, checks] it declares. `-- --merge LOG...` holds that
 ## every shard's log is there and that together they entered the whole run's sections.
-const SHARDS := {"direct": [2, 26], "brain": [1, 12], "crowd": [2, 16]}
+const SHARDS := {"direct": [2, 26], "brain": [1, 12], "crowd": [2, 19]}
 
 var _entered := 0
 var _completed := 0
@@ -325,4 +325,67 @@ func _counter() -> void:
 	_check(text.contains("#%d:" % ATTACKER), "and has a line for the shooter")
 	_game.shot_stats.reset()
 	_check(_game.shot_stats.total()["fired"] == 0, "reset clears it")
+	_miss_classes()
 	_done()
+
+
+## Every miss is filed as a walk over the live players files it: 32 strafing shooters a tick, near and wide of a player, with
+## and without a wall short of them; one shot in five judged inside a rewind (the tick's first too), and one player dead halfway.
+func _miss_classes() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var ids := _game.player_ids()
+	var got := {"miss_aim": 0, "miss_blocked": 0, "miss_on_line": 0}
+	var wrong := 0
+	var moved := 0
+	for i in 48:
+		var commands := {}
+		for id in ids:
+			commands[id] = _strafe(i, true)
+		_game.tick(commands)
+		var dead: int = ids[i % ids.size()]
+		for n in ids.size():
+			if n == ids.size() / 2:
+				_game.combat.health_of(dead).alive = false
+			var shot := GSShot.make(&"class_probe", ids[n], _game.current_tick(), 0)
+			shot.origin = _game.player_for(ids[n]).muzzle_position()
+			var at: Vector3 = _game.player_for(ids[rng.randi() % ids.size()]).global_position + Vector3.UP
+			var wide := 0.2 if n % 2 == 0 else 2.0
+			at += Vector3(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
+			shot.direction = (at - shot.origin).normalized()
+			if n % 3 == 0:
+				shot.impacts.append(shot.origin.lerp(at, 0.5))
+			_game._unlag_shooter = ids[n]
+			if n % 5 == 0:
+				_game._unlag_rewind(float(_game.current_tick()) - 8.0)
+				moved += _game._unlag_moved.size()
+			var before: Dictionary = _game.shot_stats.row(ids[n]).duplicate()
+			_game.shot_stats._resolved(shot)
+			var want := _miss_class(shot)
+			got[want] += 1
+			if int(_game.shot_stats.row(ids[n])[want]) != int(before[want]) + 1:
+				wrong += 1
+			_game._unlag_restore()
+		_game.combat.health_of(dead).alive = true
+	print("    misses by class: %s, %d players rewound" % [got, moved])
+	_check(got.values().min() >= 50, "the probe makes misses of every class", str(got))
+	_check(moved >= 1000, "and judges some inside a rewind", "%d players moved" % moved)
+	_check(wrong == 0, "every miss is filed as a walk over the living files it", "%d wrong of %s" % [wrong, got])
+
+
+func _miss_class(shot: GSShot) -> String:
+	var impact := shot.origin.distance_to(shot.impacts[0]) if not shot.impacts.is_empty() else INF
+	var best := INF
+	var along := 0.0
+	for id in _game.player_ids():
+		var p: FcPlayer = _game.player_for(id)
+		if id == shot.attacker or not p.is_alive():
+			continue
+		var v := p.global_position + Vector3.UP - shot.origin
+		var t := v.dot(shot.direction)
+		if t > 0.0 and (v - shot.direction * t).length() < best:
+			best = (v - shot.direction * t).length()
+			along = t
+	if best > 0.3:
+		return "miss_aim"
+	return "miss_blocked" if impact < along - 0.3 else "miss_on_line"

@@ -31,6 +31,11 @@ var _game: Object = null
 var _shot_keys: Dictionary = {}
 var _damage_keys: Dictionary = {}
 
+## Every player's id and chest this game tick, gathered at the tick's first miss: everybody has moved before its shots resolve.
+var _chests_tick := -1
+var _chest_ids := PackedInt64Array()
+var _chests := PackedVector3Array()
+
 
 ## Starts counting what [param game]'s combat resolves. Call after the combat is built.
 func attach(game: Object) -> void:
@@ -108,21 +113,24 @@ func _classify_miss(shot: GSShot, r: Dictionary) -> void:
 	var best_t := 0.0
 	var best_id := 0
 	if _game != null and is_instance_valid(_game):
-		for id in _game.player_ids():
-			if id == shot.attacker:
-				continue
-			var p: Node3D = _game.player_for(id)
-			if p == null or not p.is_alive():
-				continue
-			var v: Vector3 = p.global_position + CHEST - shot.origin
+		_gather_chests()
+		var origin: Vector3 = shot.origin
+		var attacker: int = shot.attacker
+		for i in _chests.size():
+			var v := _chests[i] - origin
 			var t := v.dot(dir)
 			if t <= 0.0:
 				continue
 			var lateral := (v - dir * t).length()
-			if lateral < best_lateral:
-				best_lateral = lateral
-				best_t = t
-				best_id = id
+			if lateral >= best_lateral or _chest_ids[i] == attacker:
+				continue
+			# Asked last, and at the shot: an earlier shot of this tick may have killed them.
+			var p: Node3D = _game.player_for(_chest_ids[i])
+			if p == null or not p.is_alive():
+				continue
+			best_lateral = lateral
+			best_t = t
+			best_id = _chest_ids[i]
 	if best_lateral > BODY_RADIUS:
 		r["miss_aim"] += 1
 	elif impact_t < best_t - BODY_RADIUS:
@@ -133,6 +141,22 @@ func _classify_miss(shot: GSShot, r: Dictionary) -> void:
 			"lateral": best_lateral, "distance": best_t, "impact": impact_t})
 		if on_line_log.size() > KEEP:
 			on_line_log.pop_front()
+
+
+## [member _chests] for this tick. A flying bullet's hit resolves inside its own rewind: those places are read for it alone.
+func _gather_chests() -> void:
+	var tick: int = _game.current_tick()
+	var rewound: bool = not _game._unlag_moved.is_empty()
+	if tick == _chests_tick and not rewound:
+		return
+	_chests_tick = -1 if rewound else tick
+	_chest_ids.clear()
+	_chests.clear()
+	for id: int in _game.player_ids():
+		var p: Node3D = _game.player_for(id)
+		if p != null:
+			_chest_ids.append(id)
+			_chests.append(p.global_position + CHEST)
 
 
 ## Totals over every shooter (or only [param ids] when given).
