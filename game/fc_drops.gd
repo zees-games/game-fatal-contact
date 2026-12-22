@@ -16,6 +16,7 @@ extends Node3D
 
 const FcContent := preload("fc_content.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
+const FcPlayer := preload("fc_player.gd")
 
 enum Kind { POINT, HEALTH, AMMO }
 
