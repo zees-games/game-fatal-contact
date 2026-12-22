@@ -7,6 +7,7 @@ const FcHullGrid := preload("fc_hull_grid.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcAvatars := preload("fc_avatars.gd")
+const FcPlayerRow := preload("fc_player_row.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcContent := preload("fc_content.gd")
 const FcKillPov := preload("fc_kill_pov.gd")
@@ -65,7 +66,13 @@ var score_key := "0"
 
 @export var display_name: String = "Player"
 
-@export var team: int = 0
+@export var team: int = 0:
+	set(value):
+		team = value
+		state_row.push_team(value)
+
+## This player's row in gs-sim's resident state table; unbound (every push a no-op) off the native server tick.
+var state_row := FcPlayerRow.new()
 
 var mode: Mode = Mode.HEADLESS
 

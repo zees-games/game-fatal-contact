@@ -1,0 +1,156 @@
+extends RefCounted
+
+## One player's row in gs-sim's resident state table (`GSSimPlayerState`, held by the native server tick): team, vitals,
+## the heights others see and aim at, and the weapon in hand. Each value is written here when it changes and never
+## copied per tick: GSHealth's signals, [signal GSWeaponArsenal.held_changed], the player's team setter, and
+## [method push_vitals] after a direct write to the health node. The motor's resident row is joined by the slot
+## ([member GSFpsMotor.batch_key]). [FcNativeTick] binds and releases it.
+
+const FcContent := preload("fc_content.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
+const CLASS := &"GSSimPlayerState"
+const TICK_CLASS := &"GSSimServerTick"
+## `GSSimServerTick`'s level with `state` and `begin_state`.
+const TICK_API := 8
+## gs-player-controller's level with [member GSFpsMotor.batch_key].
+const GSPC_LEVEL := 69
+## gs-weapon's level with [signal GSWeaponArsenal.held_changed].
+const GSW_LEVEL := 80
+const COL_TEAM := 0
+const COL_EYE_HEIGHT := 6
+const COL_AIM_HEIGHT := 7
+const COL_WEAPON := 9
+## The chest a bot aims at on a 1.8 m body (`FcBotsWorld.CHEST`).
+const CHEST := 1.25
+
+static var _checked := false
+static var _ok := false
+
+var slot: int = -1
+var _table: Object = null
+var _health: GSHealth = null
+var _arsenal: GSWeaponArsenal = null
+var _motor: GSFpsMotor = null
+## Written last, so a signal that changed nothing here makes no native call.
+var _weapon: int = -1
+
+
+## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
+static func available() -> bool:
+	if not _checked:
+		_checked = true
+		_ok = _build_status()
+	return _ok
+
+
+static func _build_status() -> bool:
+	var missing: Array[String] = []
+	if not ClassDB.class_exists(CLASS):
+		missing.append("class %s" % CLASS)
+	else:
+		for col: Array in [[&"COL_TEAM", COL_TEAM], [&"COL_EYE_HEIGHT", COL_EYE_HEIGHT], [&"COL_AIM_HEIGHT", COL_AIM_HEIGHT], [&"COL_WEAPON", COL_WEAPON]]:
+			var have: int = ClassDB.class_get_integer_constant(CLASS, col[0])
+			if have != col[1]:
+				missing.append("%s.%s %d (have %d)" % [CLASS, col[0], col[1], have])
+	var api: int = ClassDB.class_get_integer_constant(TICK_CLASS, &"API") if ClassDB.class_exists(TICK_CLASS) else 0
+	if api < TICK_API:
+		missing.append("%s API %d (have %d)" % [TICK_CLASS, TICK_API, api])
+	var gspc := GSAddonApi.build_level("gs_player_controller")
+	if gspc < GSPC_LEVEL:
+		missing.append("gs_player_controller level %d (have %d)" % [GSPC_LEVEL, gspc])
+	var gsw := GSAddonApi.build_level("gs_weapon")
+	if gsw < GSW_LEVEL:
+		missing.append("gs_weapon level %d (have %d)" % [GSW_LEVEL, gsw])
+	if not missing.is_empty():
+		push_warning("FcPlayerRow: the resident player state needs %s; the script packs the players' rows each tick instead" % ", ".join(missing))
+		return false
+	return true
+
+
+## Whether this row is [param health]'s and [param motor]'s in [param table].
+func is_for(table: Object, health: GSHealth, motor: GSFpsMotor) -> bool:
+	return slot >= 0 and _table == table and _health == health and _motor == motor
+
+
+## Takes player [param id]'s row in [param table], writes every value and follows the changes from here on.
+func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeaponArsenal, motor: GSFpsMotor) -> void:
+	release()
+	_table = table
+	_health = health
+	_arsenal = arsenal
+	_motor = motor
+	slot = table.add(id)
+	push_team(team)
+	push_heights()
+	push_vitals()
+	push_weapon()
+	# By name: an older gs-player-controller or gs-weapon must still parse this file and take the script's rows.
+	motor.set(&"batch_key", slot)  # perf-lint: allow dynamic_call once per bind; an older gs-player-controller has no batch_key
+	var _c := health.damaged.connect(_on_damage)
+	_c = health.died.connect(_on_damage)
+	_c = health.healed.connect(_on_healed)
+	_c = health.revived.connect(push_vitals)
+	_c = health.armour_changed.connect(_on_armour)
+	_c = arsenal.connect(&"held_changed", push_weapon)
+
+
+## Gives the row back and stops following the player (who may be leaving the tree).
+func release() -> void:
+	if slot < 0:
+		return
+	if is_instance_valid(_health):
+		_health.damaged.disconnect(_on_damage)
+		_health.died.disconnect(_on_damage)
+		_health.healed.disconnect(_on_healed)
+		_health.revived.disconnect(push_vitals)
+		_health.armour_changed.disconnect(_on_armour)
+	if is_instance_valid(_arsenal):
+		_arsenal.disconnect(&"held_changed", push_weapon)
+	_motor.set(&"batch_key", -1)  # perf-lint: allow dynamic_call once per release; an older gs-player-controller has no batch_key
+	var _r: bool = _table.remove(slot)
+	slot = -1
+	_weapon = -1
+	_table = null
+	_health = null
+	_arsenal = null
+	_motor = null
+
+
+func push_team(team: int) -> void:
+	if slot >= 0:
+		var _w: bool = _table.write(slot, COL_TEAM, float(team))
+
+
+## The eye and aim heights of the body in play ([method FcPlayerTunables.configure_body]).
+func push_heights() -> void:
+	if slot >= 0:
+		var _w: bool = _table.write(slot, COL_EYE_HEIGHT, FcPlayerTunables.eye_height_m())
+		_w = _table.write(slot, COL_AIM_HEIGHT, CHEST * FcPlayerTunables.stand_height_m() / 1.8)
+
+
+## The health node's values; call it after writing one of them directly (its own methods signal the change).
+func push_vitals() -> void:
+	if slot >= 0:
+		var _w: bool = _table.write_vitals(slot, _health.alive, _health.health, _health.max_health, _health.armour, _health.last_damage_tick)
+
+
+func push_weapon() -> void:
+	if slot < 0:
+		return
+	var def := _arsenal.current_def()
+	var weapon := FcContent.weapon_index(def.id) if def != null else 0
+	if weapon != _weapon:
+		_weapon = weapon
+		var _w: bool = _table.write(slot, COL_WEAPON, float(weapon))
+
+
+func _on_damage(_damage: GSDamage) -> void:
+	push_vitals()
+
+
+func _on_healed(_amount: float, _source: int) -> void:
+	push_vitals()
+
+
+func _on_armour(_value: float) -> void:
+	push_vitals()

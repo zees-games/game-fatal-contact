@@ -90,6 +90,7 @@ static func handlers(game: FcGame) -> Dictionary:
 			if not player.is_alive():
 				return GSResult.fail(GSError.CODE_STATE, "They are dead. Respawn them first.")
 			player.health.health = minf(float(args["value"]), MAX_HEALTH)
+			player.state_row.push_vitals()
 			return GSResult.success(player.health.health),
 
 		GSModTools.ACTION_SPEED: func(id: StringName, args: Dictionary) -> GSResult:

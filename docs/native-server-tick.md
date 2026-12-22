@@ -21,6 +21,16 @@ After the batched loop's motor run, one `GSSimServerTick.post_head` call answers
 
 The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each waiting player's weapon outcome in roster order. Most outcomes are empty: no shots, no spawns, and the player is not spawn-protected. With the cvar on, such an outcome only clears the protection record, which is what the full post does for it; the shot append, the horde's fire note and the rockets' accept are skipped. This is script, not gs-sim: every input is an object read the full path also makes, so a Rust call would marshal the same reads and save nothing. `headless_post_outcome_parity` plays the same match with the cvar off and on in both batched lanes. States, health, protection and resolved shots must match to the bit. Fine laps: `tf_rows` (posture rows), `p_weapons` (idle batch) and `tf_post` (the posting loop); `pm_mark` (the per-player volume ask) is inside `p_mechanics`, not `p_hitbox`.
 
+## Resident player state
+
+`GSSimServerTick.state()` is gs-sim's `GSSimPlayerState`: one row per player that stays from tick to tick, holding the team, alive, health, armour, last hurt tick, eye and aim heights and the weapon in hand. Position, velocity, yaw and mode are the motor's own resident row, joined by `GSFpsMotor.batch_key`, so they are not written twice.
+
+- `game/fc_player_row.gd` writes a value when it changes: GSHealth's signals, `GSWeaponArsenal.held_changed` and the team setter. Code that writes the health node's fields directly calls `player.state_row.push_vitals()` after it. GSHealth is still the object the rules act on; the row is what native code reads.
+- `FcNativeTick` binds the rows when the roster is rebuilt (`_roster_gen`) and then begins each tick with `begin_state()`: no row is packed and no player object is read for it.
+- `GSSimPlayerState.senses()` gives every player in roster order as others see them, for the bots.
+- Without `GSSimPlayerState`, `GSSimServerTick` API 8, gs-player-controller level 69 or gs-weapon level 80, `_begin_script` packs the rows each tick as before; a warning names what is missing once.
+- `headless_motor_batch` compares every resident row with the script's objects after every step.
+
 ## Bots' resident contact table (`bot_native_resident`)
 
 - Part of `sb_begin` (the bots' per-tick snapshot, `FcBotThreads.SB_BEGIN`): the world's refresh packs every player into records and gs-sim builds the bots' contact table from them (`game/fc_bot_contacts.gd`).

@@ -11,6 +11,7 @@ const GSPC_LEVEL := 51
 const FcPlayer := preload("fc_player.gd")
 const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
+const FcPlayerRow := preload("fc_player_row.gd")
 const CLASS := &"GSSimServerTick"
 const METHODS: Array[StringName] = [&"configure", &"motor", &"bind_world", &"begin", &"run_rows", &"step", &"table", &"digest", &"events", &"counters"]
 
@@ -22,6 +23,12 @@ static var steps := 0
 ## [member weapon_rows] `[rows compared, rows differing, rows holding a weapon]`.
 static var check_weapons := false
 static var weapon_rows := PackedInt64Array([0, 0, 0])
+## Suites only (with [member check_weapons]): the resident rows against the script's values after every step, adding up
+## `[rows compared, rows differing]`, and what the first differing row held.
+static var state_rows := PackedInt64Array([0, 0])
+static var state_diff := ""
+## Ticks begun from the resident state table, with no row packed by script.
+static var state_steps := 0
 ## Suites only (with [member check_weapons]): events the native tick answered from `events()` after its steps.
 static var native_events := 0
 
@@ -70,6 +77,12 @@ static func rows_dispatch() -> GDScript:
 ## The `GSSimServerTick` (null until [method start] first answers true).
 var native: Object = null
 var _begin_rows := PackedFloat64Array()
+## gs-sim's resident player state (`GSSimPlayerState`), null when the rows are packed by script ([method _begin_script]).
+var state: Object = null
+## Each bound player's row by id, and the roster rebuild ([param gen] of [method step]) they were bound at.
+var _state_rows: Dictionary[int, FcPlayerRow] = {}
+var _state_gen := -1
+var _state_ok := false
 var _world: Object = null
 var _motor: Object = null
 ## Whether [member native] has `derive` (API 2+), asked once when it is made.
@@ -131,6 +144,8 @@ func _bind_native(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 		native.call(&"configure", GSFpsState.Mode.GROUND, GSWeaponAccuracyClass.FLINCH_SEC)
 		_motor = native.call(&"motor")
 		_native_derives = native.has_method(&"derive")
+		if FcPlayerRow.available():
+			state = native.state()
 	if batch.native() != _motor:
 		var _used := batch.use_native(_motor)
 	var derives := events != null and events.has_method(&"use_native")
@@ -155,9 +170,63 @@ func _rebind_script(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 	return false
 
 
-## Ends the players' loop: the roster's begin rows (after the loop, so each motor's resident slot is this tick's),
-## the hull world bound, one native step [param delta] long.
-func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, delta: float) -> void:
+## Ends the players' loop: the tick begun from the players' resident rows (or [method _begin_script]'s), the hull world
+## bound, one native step [param delta] long. [param gen] moves whenever [param roster] is rebuilt.
+func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, delta: float, gen: int) -> void:
+	if state != null and gen != _state_gen:
+		_state_gen = gen
+		_state_ok = _bind_rows(roster, ids)
+	if _state_ok:
+		var _begun: int = native.begin_state()
+		state_steps += 1
+	else:
+		_begin_script(roster, ids)
+	if hull_world != _world:
+		_world = hull_world
+		native.bind_world(hull_world)
+	var _rows: int = native.step(delta)
+	steps += 1
+	if check_weapons:
+		var w := table_weapons(roster)
+		for k in range(3):
+			weapon_rows[k] += w[k]
+		if _state_ok:
+			_check_rows(roster)
+		if _native_derives:
+			var ev: PackedInt64Array = native.events()
+			native_events += ev.size() / 4
+
+
+## Gives every player of [param roster] a resident row, drops the rows of those who left and sets the order the tick
+## runs them in; false (the script packs the rows) when a player is not built.
+func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
+	var slots := PackedInt64Array()
+	var kept: Dictionary[int, FcPlayerRow] = {}
+	var whole := true
+	for i in range(roster.size()):
+		var p := roster[i]
+		if p == null or p.controller == null or p.health == null or p.arsenal == null:
+			whole = false
+			continue
+		var id := ids[i]
+		var row: FcPlayerRow = p.state_row
+		if not row.is_for(state, p.health, p.controller.motor):
+			# The id's former player first: a row is one id's.
+			if _state_rows.has(id):
+				_state_rows[id].release()
+			row.bind(state, id, p.team, p.health, p.arsenal, p.controller.motor)
+		kept[id] = row
+		var _a := slots.append(row.slot)
+	for id: int in _state_rows:
+		if not kept.has(id):
+			_state_rows[id].release()
+	_state_rows = kept
+	var set_ok: bool = state.set_roster(slots)
+	return whole and set_ok
+
+
+## The begin rows packed from the script's objects, for a library or addon without the resident state.
+func _begin_script(roster: Array[FcPlayer], ids: PackedInt64Array) -> void:
 	var n := roster.size()
 	var stride := 5
 	if _begin_rows.size() != n * stride:
@@ -176,18 +245,36 @@ func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, de
 			_begin_rows[o + 3] = p.health.health
 		_begin_rows[o + 4] = float(weapon_of(p))
 	native.begin(_begin_rows)
-	if hull_world != _world:
-		_world = hull_world
-		native.bind_world(hull_world)
-	var _rows: int = native.step(delta)
-	steps += 1
-	if check_weapons:
-		var w := table_weapons(roster)
-		for k in range(3):
-			weapon_rows[k] += w[k]
-		if _native_derives:
-			var ev: PackedInt64Array = native.events()
-			native_events += ev.size() / 4
+
+
+## Suites only: the resident rows and what others sense from them, against the script's objects, value for value.
+func _check_rows(roster: Array[FcPlayer]) -> void:
+	var table: PackedFloat64Array = native.table()
+	var senses: PackedFloat64Array = state.senses()
+	var stride: int = ClassDB.class_get_integer_constant(CLASS, &"TABLE_STRIDE")
+	var wide: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"SENSE_STRIDE")
+	var aim := FcPlayerRow.CHEST * FcPlayer.stand_height() / 1.8
+	for i in range(roster.size()):
+		var p := roster[i]
+		var alive := 1.0 if p.health.alive else 0.0
+		var at := p.controller.state.position
+		var want: Array[float] = [float(p.player_id), p.health.health, float(p.controller.motor.batch_slot), alive,
+			float(p.player_id), alive, float(p.team), p.health.health / p.health.max_health, FcPlayer.eye_height(), aim]
+		var have: Array[float] = []
+		if table.size() == roster.size() * stride and senses.size() == roster.size() * wide:
+			var t := i * stride
+			var s := i * wide
+			have = [table[t], table[t + 10], table[t + 12], float(int(table[t + 9]) & 1),
+				senses[s], senses[s + 1], senses[s + 3], senses[s + 4], senses[s + 5], senses[s + 6]]
+			# The motor row is the feet of a player who has one.
+			if senses[s + 2] != 0.0 and alive != 0.0:
+				want.append_array([at.x, at.y, at.z])
+				have.append_array([senses[s + 7], senses[s + 8], senses[s + 9]])
+		state_rows[0] += 1
+		if have != want:
+			state_rows[1] += 1
+			if state_diff == "":
+				state_diff = "tick %d player %d: native %s, script %s" % [steps, p.player_id, have, want]
 
 
 ## The table's weapon column for [param p]: the weapon in hand as [method FcContent.weapon_index] (0 for none), what

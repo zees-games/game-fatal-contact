@@ -473,7 +473,7 @@ func tick(commands: Dictionary = {}) -> void:
 		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players_batched(commands, delta, hull_world, shots)
 		if _native_tick_on:
-			_native_tick.step(_roster, _roster_ids, hull_world, delta)
+			_native_tick.step(_roster, _roster_ids, hull_world, delta, _roster_gen)
 		FcNativePhases.tally(FcNativePhases.MOTOR, true)
 	else:
 		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)

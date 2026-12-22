@@ -103,6 +103,7 @@ func _on_damaged(_damage: GSDamage) -> void:
 func make_dead() -> void:
 	arsenal.disabled = true
 	health.alive = false
+	state_row.push_vitals()
 	hitboxes.enabled = false
 	if hull_world != null:
 		hull_world.set_alive(hull_slot, false)
@@ -438,6 +439,7 @@ func apply_vitals(max_health: float, max_armour: float, regen: float, fall_out_d
 		health.max_armour = max_armour
 		health.regen_per_second = regen
 		health.health = minf(health.health, max_health) if health.alive else health.health
+		state_row.push_vitals()
 
 ## What the map's brush entities do to this player this tick: its pushes, gravity and conveyors,
 ## then into the water or onto a ladder. [param clear]: none of them can reach the player this tick ([method _volumes_skip]).

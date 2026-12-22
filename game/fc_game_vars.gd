@@ -86,6 +86,8 @@ var _player_pass := FcPlayerPass.new()
 ## Row k of the pass to its index in the batched loop.
 var _pass_index := PackedInt32Array()
 var _roster_dirty := true
+## Moves on every rebuild of [member _roster]: the native tick re-reads who plays only then.
+var _roster_gen := 0
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
 ## [method _add_hulls_local]'s pair answers this tick, row-major by roster index: 0 unasked, 1 blocks, 2 passes.
@@ -179,6 +181,7 @@ func _ensure_roster() -> void:
 		_roster.append(_players[key])
 		_roster_ids.append(int(key))
 	_roster_dirty = false
+	_roster_gen += 1
 	_pair_memo_tick = -1
 	_hull_grid.live = false
 ## The sorted ids of [member _players], rebuilt when somebody joins or leaves ([method player_ids]); empty means stale.
