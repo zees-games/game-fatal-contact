@@ -12,14 +12,17 @@ static var native_r_held: bool = true
 static var native_r_tag: bool = true
 static var native_r_anim: bool = true
 static var native_r_gate: bool = true
+## `cl_native_r_due`: the held-gun and anim gates answer only the bodies with something to do (`held_due`, `rest`), so the script no longer visits
+## every body to apply them. Off, or with a library that lacks them, every queued body is visited.
+static var native_r_due: bool = true
 ## `cl_native_r_pose`: every remote body mesh's turn (`_pose_body`'s basis and its skip test) in one gs-sim call.
 ## Off by default: at 127 bots it saved 0.05 ms of math but the native basis writes cost as much as the script's.
 static var native_r_pose: bool = false
 ## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
 ## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
 static var render_parity: bool = false
-static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0}
-static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0}
+static var render_parity_compared := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
+static var render_parity_mismatches := {&"r_held": 0, &"r_tag": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
 static var _render: RefCounted = null
 ## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
 static var _render_open: bool = false
@@ -28,10 +31,13 @@ static var _batch_tag: bool = false
 static var _batch_anim: bool = false
 static var _batch_gate: bool = false
 static var _batch_pose: bool = false
+static var _batch_due: bool = false
 ## Whether the library's render stages have the anim gate (`gate`, gs-sim after v0.2.44): -1 until probed, once.
 static var _render_has_gate: int = -1
 ## Whether the library's render stages have the body turn (`pose`, gs-sim after 897aecd): -1 until probed, once.
 static var _render_has_pose: int = -1
+## Whether the library's render stages answer only the bodies with work (`held_due`, `rest`): -1 until probed, once.
+static var _render_has_due: int = -1
 ## Whether the library can take a tag over from the script's placement (`adopt_tag`): -1 until probed, once.
 static var _render_has_adopt: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
@@ -110,6 +116,12 @@ static func _render_pose_ready() -> bool:
 	if _render_has_pose < 0:
 		_render_has_pose = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"pose") else 0  # perf-lint: allow dynamic_call probed once a process
 	return _render_has_pose == 1
+
+## Whether the gs-sim render stages can answer only the bodies with work, probed once a process (an older library lacks `rest`).
+static func _render_due_ready() -> bool:
+	if _render_has_due < 0:
+		_render_has_due = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"rest") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _render_has_due == 1
 
 ## Whether the gs-sim tag stage can take a tag over from the script (`adopt_tag`), probed once a process.
 static func _render_adopt_ready() -> bool:

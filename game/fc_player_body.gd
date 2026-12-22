@@ -50,6 +50,7 @@ func break_body(
 		for mesh in before:
 			if not mesh.visible:
 				_broken.append(mesh)
+		_tail_changed()
 		if held != null and not body_mesh.visible:
 			held.visible = false
 
@@ -81,13 +82,89 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 		held.visible = gun_shown
 	return made
 
+## What [method _present_tail] has work for. Each tells the native frame rest ([method _tail_changed]) when it is written.
+## An administrator's `beacon`: a pulsing ring and a column over this player that every client
+## draws, and a ping every client hears, until it is turned off. Set on the server and replicated to
+## everybody (`FcPlayerNet.net_beacon`), who each draw it in [method present].
+var beacon: bool = false:
+	set(v):
+		beacon = v
+		_tail_changed()
+
+## Whether to draw the spawn-protection bubble round this player. The server decides it (protected and
+## `spawn_protection_bubble`) and replicates it (`FcPlayerNet.net_protected`).
+var protected_view: bool = false:
+	set(v):
+		protected_view = v
+		_tail_changed()
+
+## The bubble node while one is drawn. See [method _present_bubble].
+var protection_bubble: GSSpawnBubble3D = null:
+	set(v):
+		protection_bubble = v
+		_tail_changed()
+
+## The marker [member beacon] draws, while it does. Client side; built and freed by
+## [method present].
+var beacon_marker: GSFxBeacon = null:
+	set(v):
+		beacon_marker = v
+		_tail_changed()
+
+## The meshes a body break hid, so a respawn can draw them again (its writers call [method _tail_changed]). Client side.
+var _broken: Array[MeshInstance3D] = []
+var _severed: bool = false:
+	set(v):
+		_severed = v
+		_tail_changed()
+
+## This player's body went down as a ragdoll (or was hidden by the server's style), so a
+## respawn has to draw it again. Client side.
+var _fell: bool = false:
+	set(v):
+		_fell = v
+		_tail_changed()
+
+## True when the crest stays level whatever the head does ([constant FcAvatars.LEVEL_CRESTS]).
+var _crest_level := false:
+	set(v):
+		_crest_level = v
+		_tail_changed()
+
+## Whether the native anim gate holds this body's gate counters (the script's `_anim_*` and `_still_*` go stale until
+## [method FcPlayer._gate_take_back]); seeded from them when it takes the body over.
+var _gate_native := false
+## The last [method _tail_wanted] told to the native frame rest.
+var _tail_told := false
+
+## Whether [method _present_tail] has work for this body while it is alive (a dead one always has).
+func _tail_wanted() -> bool:
+	return _crest_level or respawn_at.x != INF or _respawn_hidden or beacon or beacon_marker != null or protected_view \
+			or protection_bubble != null or _severed or _fell or not _broken.is_empty()
+
+## Tells the native frame rest (`GSSimRemoteRender.rest`) that this body's tail has work, or no longer has.
+func _tail_changed() -> void:
+	if not _gate_native or _render == null or not _render_due_ready():
+		return
+	var want := _tail_wanted()
+	if want != _tail_told:
+		_tail_told = want
+		_render.rest_set(get_instance_id(), want)
+
 ## Where a respawn put this remote player, while the body drawn (delayed behind the snapshots) has not got there yet; INF when none is waited for. The
 ## health and the protection arrive with the snapshot, ahead of the drawn position: without this the respawned body, its shield bubble and its beacon showed
 ## at the death spot, or part-way through the glide to the spawn, for as long as the interpolation delay (seconds under server lag).
-var respawn_at := Vector3.INF
+var respawn_at := Vector3.INF:
+	set(v):
+		respawn_at = v
+		_tail_changed()
 var _respawn_since_ms := 0
 ## Set by [method _present_tail] each frame: the drawn body is not at its respawn yet, so nothing of it is drawn.
-var _respawn_hidden := false
+var _respawn_hidden := false:
+	set(v):
+		if v != _respawn_hidden:
+			_respawn_hidden = v
+			_tail_changed()
 ## How near the drawn body must be to count as at the spawn, and how long to wait for it before drawing anyway (a stalled stream).
 const RESPAWN_ARRIVE_M := 1.5
 const RESPAWN_WAIT_MS := 3000
@@ -147,6 +224,7 @@ func _mend_body() -> void:
 			mesh.visible = true
 
 	_broken.clear()
+	_tail_changed()
 	body_mesh.visible = true
 
 	if held != null:

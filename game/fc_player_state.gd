@@ -211,13 +211,6 @@ var _held_told_charge: float = 0.0
 const HELD_RETELL := 8
 const HEALTH_TAG_SEC := 3.0
 
-## The meshes a body break hid, so a respawn can draw them again. Client side.
-var _broken: Array[MeshInstance3D] = []
-var _severed: bool = false
-
-## This player's body went down as a ragdoll (or was hidden by the server's style), so a
-## respawn has to draw it again. Client side.
-var _fell: bool = false
 ## When the body last went down, and whether this client has since seen the player dead: a mirror's
 ## death arrives by snapshot, often after the KILL, and mending on the stale alive flag stood the
 ## figure back up to play its own death fall, a second body.
@@ -291,26 +284,10 @@ var challenge_value: int = 0
 var app_points_on: bool = false
 var app_points: int = 0
 
-## An administrator's `beacon`: a pulsing ring and a column over this player that every client
-## draws, and a ping every client hears, until it is turned off. Set on the server and replicated to
-## everybody (`FcPlayerNet.net_beacon`), who each draw it in [method present].
-var beacon: bool = false
-
-## Whether to draw the spawn-protection bubble round this player. The server decides it (protected and
-## `spawn_protection_bubble`) and replicates it (`FcPlayerNet.net_protected`).
-var protected_view: bool = false
-
 ## Whether this player takes no hit now (spawn protection), bubble drawn or not. The server decides it with
 ## [member protected_view] and replicates it to everybody (`FcPlayerNet.net_invulnerable`): a shooter's client draws
 ## no flesh impact on an invulnerable body (`FcClient.shot_body_trace`), the hit the server will refuse.
 var invulnerable_view: bool = false
-
-## The bubble node while one is drawn. See [method _present_bubble].
-var protection_bubble: GSSpawnBubble3D = null
-
-## The marker [member beacon] draws, while it does. Client side; built and freed by
-## [method present].
-var beacon_marker: GSFxBeacon = null
 
 ## Whether this player's flashlight is on. The server decides it ([method switch_flashlight]) and
 ## replicates it ([member FcPlayerNet.net_flashlight]); everyone draws the beam from it.
@@ -730,8 +707,6 @@ var _still_for: float = 0.0
 ## what hangs off it (gun, held sprite, crest, spawn bubble) is hidden too rather than floating alone.
 var beyond_figure: bool = false
 var _crest: Node3D = null
-## True when the crest stays level whatever the head does ([constant FcAvatars.LEVEL_CRESTS]).
-var _crest_level := false
 var _lod_frames: int = 0
 var _lod_delta: float = 0.0
 

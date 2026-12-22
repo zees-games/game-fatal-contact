@@ -14,9 +14,9 @@ const MIN_SAMPLES := 20
 const EXTRA_SEC := 12.0
 ## Each stage and the GSSimRemoteRender method it needs: a library older than the stage (the pin is behind gs-sim main) cannot run it,
 ## the script answers for that stage, and there is nothing to compare.
-const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose"}
+const STAGE_METHODS := {&"r_held": &"", &"r_tag": &"", &"r_anim": &"", &"r_gate": &"gate", &"r_pose": &"pose", &"r_rest": &"rest"}
 
-## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate, r_pose) against the script: render parity works out both answers
+## gs-sim's remote render stages (cl_native_r_held, r_tag, r_anim, r_gate, r_pose, r_due) against the script: render parity works out both answers
 ## every frame per remote player and counts differences. Phases: native, all three off (the script alone, comparing
 ## nothing), native again (the gates start from what the script told).
 var _client: Node = null
@@ -63,6 +63,7 @@ func _set_native(on: bool) -> void:
 	FcNameplateView.native_r_anim = on
 	FcNameplateView.native_r_gate = on
 	FcNameplateView.native_r_pose = on
+	FcNameplateView.native_r_due = on
 
 
 ## The camera player made invulnerable again: a respawn (or a round) gives it a fresh health.

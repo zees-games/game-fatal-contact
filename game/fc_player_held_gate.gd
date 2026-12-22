@@ -143,7 +143,7 @@ var _held_hooks := 0
 static var _q_held: Array[Node3D] = []
 static var _q_held_ids := PackedInt64Array()
 static var _q_held_charges := PackedFloat64Array()
-## Three per body: flags (1 remote, 2 the same gun), state, fire sequence.
+## Three per body: flags (1 remote, 2 the same gun, 4 its hands are read every frame), state, fire sequence.
 static var _q_held_rows := PackedInt64Array()
 static var _q_held_n := 0
 ## Whether the native gate holds this body's gun state (the script members are stale until [method _held_take_back]).
@@ -199,7 +199,7 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 	_q_held[i] = self
 	_q_held_ids[i] = get_instance_id()
 	_q_held_charges[i] = charge
-	_q_held_rows[i * 3] = 1 | (int(same) << 1)
+	_q_held_rows[i * 3] = 1 | (int(same) << 1) | (int(weapons != null and not mirrored) << 2)
 	_q_held_rows[i * 3 + 1] = state
 	_q_held_rows[i * 3 + 2] = seq
 
@@ -240,6 +240,9 @@ static func _apply_queued_held() -> void:
 		_q_held_ids.resize(n)
 		_q_held_charges.resize(n)
 		_q_held_rows.resize(n * 3)
+	if _batch_due:
+		_apply_due_held(n)
+		return
 	var codes: PackedInt64Array = _render.held(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
 	var native := codes.size() == n
 	for i in n:
@@ -247,6 +250,33 @@ static func _apply_queued_held() -> void:
 		_q_held[i] = null
 		if is_instance_valid(body) and body.held != null:
 			body._apply_held(codes[i] if native else 1)
+
+
+## [method _apply_queued_held] with a library that lists only the guns with work: two per gun, its index and its code.
+static func _apply_due_held(n: int) -> void:
+	var due: PackedInt64Array = _render.held_due(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
+	var native := due.size() % 2 == 0
+	var listed := due.size() >> 1 if native else n
+	var next := 0
+	for k in listed:
+		var i := due[k * 2] if native else k
+		if render_parity:
+			_count_unlisted_held(next, i)
+			next = i + 1
+		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(body) and body.held != null:
+			body._apply_held(due[k * 2 + 1] if native else 1)
+	if render_parity:
+		_count_unlisted_held(next, n)
+	_q_held.fill(null)
+
+
+## Render parity for the guns [param from] up to [param to] the native gate left out: the script had nothing to do either.
+static func _count_unlisted_held(from: int, to: int) -> void:
+	for i in range(from, to):
+		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(body) and body.held != null and not _parity_count(&"r_held", body._hq_expect == 0):
+			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(body.name), "native": "left out", "script": body._hq_expect})  # perf-lint: allow all a render parity mismatch only
 
 
 ## Turns the held gun through the first-person inspect playing on this client's hands (fc-weapons API 42), so the

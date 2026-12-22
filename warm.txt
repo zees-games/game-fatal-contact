@@ -1104,6 +1104,7 @@ game/fc_player_figure.gd
 game/fc_player_idle.gd
 game/fc_player_net.gd
 game/fc_player_render_state.gd
+game/fc_player_rest_batch.gd
 game/fc_player_stack.gd
 game/fc_player_stack_calls.gd
 game/fc_player_state.gd
