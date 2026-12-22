@@ -53,6 +53,11 @@ func _run() -> void:
 		var least := 1.0
 		for tone: Color in sleeves[body]:
 			least = minf(least, tone.v)
+		var odd := 0
+		for tone: Color in sleeves[body]:
+			odd += int(tone.b > tone.g or tone.g < tone.r * 0.84 or (tone.r - tone.b) > tone.r * 0.4)
+		if FcViewArms.body_sleeves.has(body):
+			_check(odd == 0, "%s: every sleeve tone is an olive or tan of its own trousers, none teal or orange (%d odd)" % [body, odd])
 		_check(least >= FcViewArms.SLEEVE_TONE_LEAST, "%s: no sleeve tone reads as a black hole (darkest %.2f, at least %.2f)" % [body, least, FcViewArms.SLEEVE_TONE_LEAST])
 	_check(GloveCuff.cuff_turn(Vector3.UP, 80.0).is_equal_approx(Quaternion.IDENTITY), "a straight wrist leaves the cuff alone")
 	var bent := GloveCuff.cuff_turn(Vector3(0, 1, 1).normalized(), 80.0) * Vector3.UP

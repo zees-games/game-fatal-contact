@@ -7,9 +7,23 @@ extends RefCounted
 const REACH := 0.2
 ## Degrees the bottom edge must point down before the waist can be in view at all: above it nothing is looked up.
 const EDGE_FROM := 60.0
+## The most the body leans back over its feet, in degrees. A lean takes the waist out of view and leaves the feet in it; sliding the body back takes both.
+const LEAN_MOST := 12.0
 
 static var _skeleton_id := 0
 static var _belly := -1
+
+
+## Leans [param body], just posed upright, back over its feet as far as its waist needs, and returns how far behind [param feet]
+## it must stand (metres, [param trail] or more) for what the lean could not cover.
+static func settle(camera: Camera3D, skeleton: Skeleton3D, body: Node3D, feet: Vector3, yaw: float, trail: float) -> float:
+	var short := back(camera, skeleton, body, feet, yaw) - trail
+	if short <= 0.0:
+		return trail
+	var tall := maxf((skeleton.global_transform * GSHumanoidIk.global_pose(skeleton, _belly).origin).y - body.global_position.y, 0.1)
+	var lean := minf(atan2(short, tall), deg_to_rad(LEAN_MOST))
+	body.global_basis = body.global_basis * Basis(Vector3.RIGHT, lean)
+	return trail + maxf(short - tall * sin(lean), 0.0)
 
 
 ## How far behind [param feet] the body must stand (metres, 0 or more) for its waist to stay out of [param camera]'s view.
