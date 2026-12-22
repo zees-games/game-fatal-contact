@@ -65,8 +65,7 @@ func _render_cvar_flags() -> void:
 	rc.world_shadow_cell = float(args.get("world-shadow-cell", rc.world_shadow_cell))
 	rc.held_central_tick = int(args.get("central-tick", 1 if rc.held_central_tick else 0)) != 0
 	rc.figure_central_tick = int(args.get("figure-central-tick", 1 if rc.figure_central_tick else 0)) != 0
-	var vis := str(args.get("vis-mode", rc.vis_mode)).strip_edges().to_lower()
-	rc.vis_mode = vis if GSMapVisibility.MODE_NAMES.has(vis) else rc.vis_mode
+	rc.set_vis_mode(args.get("vis-mode", rc.vis_mode))
 	rc.apply()
 	say("world shadow %s cell %.0f, held central tick %s, figure central tick %s, vis mode %s" % [rc.world_shadow, rc.world_shadow_cell,
 		rc.held_central_tick, rc.figure_central_tick, rc.vis_mode])

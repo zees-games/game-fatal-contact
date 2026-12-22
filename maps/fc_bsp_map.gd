@@ -94,7 +94,7 @@ static func draw_world(drawn: Node3D, id: String, map_dir: String = "") -> bool:
 	var plan := {} if prefix.is_empty() else _draw_plan(drawn, id, GSMapBspMesh.load_prefix(prefix))
 	if plan.is_empty():
 		return false
-	_culled((plan.script as GDScript).call("attach", drawn, plan.mesh, plan.options))
+	_RenderCvars.apply_world((plan.script as GDScript).call("attach", drawn, plan.mesh, plan.options))
 	return true
 
 
@@ -121,14 +121,8 @@ static func draw_world_async(drawn: Node3D, id: String, map_dir: String, slice: 
 	if plan.is_empty():
 		return false
 	FcLoadTimeline.mark("world: planned")
-	_culled(await (plan.script as GDScript).call("attach_async", drawn, plan.mesh, plan.options, slice))
+	_RenderCvars.apply_world(await (plan.script as GDScript).call("attach_async", drawn, plan.mesh, plan.options, slice))
 	return true
-
-
-## Puts the drawn world's culling node (GSMapVisibility; null headless or for a pack without visibility data) under r_vis_mode.
-static func _culled(world: Object) -> void:
-	if world != null:
-		_RenderCvars.apply_vis(world.get(&"visibility") as GSMapVisibility)
 
 
 ## [method world_prefix], or "" when the drawn-world script is not linked either.

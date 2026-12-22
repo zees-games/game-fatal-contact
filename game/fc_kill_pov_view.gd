@@ -9,11 +9,10 @@ const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcKillPovWarm := preload("fc_kill_pov_warm.gd")
+const FcKillPovPortRelease := preload("fc_kill_pov_port_release.gd")
 const AMMO_FONT := 22
 ## Metres per second the lens may slide out of a wall.
 const EASE_SPEED := 6.0
-## Seconds past the overlay's idle time a parked rig's port is asked to let go, so the ask never comes just short of it.
-const PORT_RELEASE_MARGIN := 0.1
 
 ## Layers the replay lens must stay out of (world and props); 0 skips the clearance.
 var world_mask := 0
@@ -202,36 +201,11 @@ func _park_rig(rig: AwViewModel) -> void:
 			rig.get_parent().remove_child(rig)
 		add_child(rig, true)
 	_rigs.append(rig)
-	_release_port_later(rig)
+	FcKillPovPortRelease.later(self, _rigs, rig)
 	while _rigs.size() > rig_cap():
 		var old: AwViewModel = _rigs.pop_front()
 		if _live(old):
 			old.queue_free()
-
-
-## A parked rig runs no frames, so nothing told its wall-free pass that the idle time was over: its port kept a
-## screen-size render target (colour, depth, MSAA) until the rig was used again. Asked once more after that time, it lets go.
-func _release_port_later(rig: AwViewModel) -> void:
-	if AwViewOverlay.release_idle_sec > 0.0:
-		_ask_release_at(rig.get_instance_id(), Time.get_ticks_msec() + int((AwViewOverlay.release_idle_sec + PORT_RELEASE_MARGIN) * 1000.0)) # perf-lint: allow all once a park
-
-
-func _ask_release_at(id: int, due_ms: int) -> void:
-	if is_inside_tree():
-		var wait := maxf((due_ms - Time.get_ticks_msec()) / 1000.0, 0.01)
-		get_tree().create_timer(wait, true, false, true).timeout.connect(_release_port.bind(id, due_ms)) # perf-lint: allow all once a park
-
-
-## The overlay reads the wall clock; a tree timer adds up frame deltas, and the first one after a hitch counts time from
-## before the park. A timer that rang early waits out the rest, or the port would be told "not yet" and never asked again.
-func _release_port(id: int, due_ms: int) -> void:
-	var rig := instance_from_id(id) as AwViewModel
-	if rig == null or not _rigs.has(rig):
-		return
-	if Time.get_ticks_msec() < due_ms:
-		_ask_release_at(id, due_ms)
-		return
-	rig.on_reset()
 
 
 func _new_fx() -> AwShotFx:

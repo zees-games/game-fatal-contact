@@ -124,10 +124,7 @@ func _play() -> Array:
 	var clips := PackedStringArray()
 	var clip_count := 0
 	var ids := bridge.bot_ids()
-	var most_rows := 0
-	var on_time := 0
-	var off_time := 0
-	var row_ticks := {}
+	var tally := {"most": 0, "on_time": 0, "off_time": 0, "ticks": {}}
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick() + 1
 		bridge.server_tick(tick)
@@ -148,23 +145,7 @@ func _play() -> Array:
 				props.append(str(b.identity.always_relevant))
 			elif b.net_position != state.position:
 				stale += 1
-		var rows := 0
-		for id in ids:
-			var b: FcPlayerNet = bridge.behaviour_for(id)
-			if bridge.killview == null or b == null or b.player == null or not b.player.is_alive():
-				row_ticks.erase(id)
-				continue
-			var time: Variant = bridge.killview.ring.get(&"_newest").get(id)
-			if time == null or roundi(float(time) * game.tick_rate) != game.current_tick():
-				if row_ticks.has(id) and game.current_tick() - int(row_ticks[id]) >= 3:
-					off_time += 1
-				continue
-			rows += 1
-			if row_ticks.has(id):
-				on_time += int(game.current_tick() - int(row_ticks[id]) == 3)
-				off_time += int(game.current_tick() - int(row_ticks[id]) != 3)
-			row_ticks[id] = game.current_tick()
-		most_rows = maxi(most_rows, rows)
+		_tally_rows(game, bridge, ids, tally)
 		sims.append(" ".join(sim).md5_text())
 		raws.append(" ".join(sim))
 		if tick_index % TICK_RATE == TICK_RATE - 1 and bridge.killview != null:
@@ -184,7 +165,29 @@ func _play() -> Array:
 		remove_child(node)
 		node.queue_free()
 	await get_tree().process_frame
-	return [sims, snaps, stale, clips, clip_count, raws, most_rows, on_time, off_time]
+	return [sims, snaps, stale, clips, clip_count, raws, tally.most, tally.on_time, tally.off_time]
+
+
+## Counts the kill view rows kept this tick, and whether each living bot's row came three ticks after its last.
+func _tally_rows(game: Object, bridge: Object, ids: Array, tally: Dictionary) -> void:
+	var rows := 0
+	var row_ticks: Dictionary = tally.ticks
+	for id: int in ids:
+		var b: FcPlayerNet = bridge.behaviour_for(id)
+		if bridge.killview == null or b == null or b.player == null or not b.player.is_alive():
+			row_ticks.erase(id)
+			continue
+		var time: Variant = bridge.killview.ring.get(&"_newest").get(id)
+		if time == null or roundi(float(time) * game.tick_rate) != game.current_tick():
+			if row_ticks.has(id) and game.current_tick() - int(row_ticks[id]) >= 3:
+				tally.off_time += 1
+			continue
+		rows += 1
+		if row_ticks.has(id):
+			tally.on_time += int(game.current_tick() - int(row_ticks[id]) == 3)
+			tally.off_time += int(game.current_tick() - int(row_ticks[id]) != 3)
+		row_ticks[id] = game.current_tick()
+	tally.most = maxi(tally.most, rows)
 
 
 ## A headless authority game on dm_box with no warm-up, named after the pull mode.

@@ -71,7 +71,7 @@ func _map(id: StringName) -> bool:
 	_check(int(d["occluder_triangles"]) > 0, "%s: the pack has a baked occluder mesh" % id, "%d triangles" % d["occluder_triangles"])
 	FcRenderCvars.vis_mode = "both"
 	drawn.visibility = vis
-	FcBspMap._culled(drawn)
+	FcRenderCvars.apply_world(drawn)
 	_check(vis.is_in_group(FcRenderCvars.VIS_GROUP) and vis.mode == GSMapVisibility.Mode.BOTH, "%s: fc_bsp_map's hook puts the culling under r_vis_mode (both)" % id)
 	_check(get_viewport().use_occlusion_culling, "%s: occluders on turn the viewport's occlusion culling on" % id)
 	var to_local := drawn.root.global_transform.affine_inverse()

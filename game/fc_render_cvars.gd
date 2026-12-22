@@ -45,6 +45,18 @@ static func apply() -> void:
 			apply_vis(vis as GSMapVisibility)
 
 
+## Puts a drawn world's culling node (null headless or for a pack without visibility data) under r_vis_mode.
+static func apply_world(world: Object) -> void:
+	if world != null:
+		apply_vis(world.get(&"visibility") as GSMapVisibility)
+
+
+## Sets r_vis_mode from a command-line value; anything that is not one of its modes leaves it as it was.
+static func set_vis_mode(value: Variant) -> void:
+	var text := str(value).strip_edges().to_lower()
+	vis_mode = text if GSMapVisibility.MODE_NAMES.has(text) else vis_mode
+
+
 ## Joins [param vis] (a drawn map's culling node, or null when the map has none) to [constant VIS_GROUP] and sets r_vis_mode on it.
 static func apply_vis(vis: GSMapVisibility) -> void:
 	if vis == null:
