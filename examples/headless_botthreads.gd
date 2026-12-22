@@ -5,6 +5,8 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBotRows := preload("../game/fc_bot_rows.gd")
 const FcBotCoast := preload("../game/fc_bot_coast.gd")
+const FcBotState := preload("../game/fc_bot_state.gd")
+const Tables := preload("botthreads_tables.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
@@ -22,7 +24,7 @@ const SECONDS := 20.0
 const THREADS := [0, 0, 1, 4, 8]
 
 const SECTIONS := 8
-const CHECKS := 55
+const CHECKS := 57
 
 ## `bot_native_refresh`'s parity: seeded matches of this many bots, this long, on these maps, script against gs-sim.
 const REFRESH_BOTS := 31
@@ -163,6 +165,8 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	var tiers := FcBots.tiers
 	var was_above: int = tiers.above
 	tiers.above = 0
+	# The script-held schedule's switches first: with gs-sim's bot table on none of them is asked.
+	FcBotState.resident = false
 	var before := FcBotCoast.batched
 	var gated_before := FcBotCoast.gated
 	var split_before := FcBotCoast.split_gated
@@ -180,7 +184,13 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	FcBotCoast.columns = false
 	var one_by_one := await _play(4)
 	FcBotCoast.columns = true
+	FcBotState.resident = true
+	var ticks_before := FcBotState.native_ticks
+	var resident := await _play(4)
+	var native_ticks := FcBotState.native_ticks - ticks_before
 	tiers.above = was_above
+	_check(native_ticks > 0 or not GSSim.has(&"bot_table"), "with gs-sim's bot_table the bots' beat state lived in it (%d ticks, module %s)" % [native_ticks, GSSim.has(&"bot_table")])
+	_check(resident[0] == tiered[0], "bot_state_native 1 (beat state in gs-sim) plays the tiered match the script state plays (%d kills, %d)" % [resident[1], tiered[1]])
 	_check(not has_coast or gated > 0, "the coasting bots were found from the schedule columns (%d gated ticks)" % gated)
 	_check(not has_coast or not FcBotCoast.split_on() or split_gated > 0, "the split gate handed the coasting and thinking bots (%d ticks)" % split_gated)
 	_check(unsplit[0] == tiered[0], "bot_gate_split 0 (every bot against the coasting answer) plays the match the split gate plays (%d kills, %d)" % [unsplit[1], tiered[1]])
@@ -332,7 +342,7 @@ func _refresh_parity() -> void:
 				break
 		print("%s refresh: first differing tick %d of %d; kills %d / %d; scores %s / %s; digests %s" % [map_id, first, script[4].size(), script[1], native[1], script[5], native[5], script[0] == native[0]])
 		if first >= 0 and first < mini(script[6].size(), native[6].size()):
-			print("  %s" % _table_diff(script[6][first], native[6][first]))
+			print("  %s" % Tables.diff(script[6][first], native[6][first]))
 		_check(script[4] == native[4] and script[4].size() >= int(REFRESH_SECONDS * TICK_RATE) and script[0] == native[0],
 			"%s: the contact table hashes the same on every one of %d ticks, and the match digests the same" % [map_id, script[4].size()])
 		_check(script[1] == native[1] and script[5] == native[5], "%s: the same kills (%d) and every player's score (%s)" % [map_id, native[1], native[5]])
@@ -362,35 +372,9 @@ static func _scores(game: Node, players: Array) -> PackedInt32Array:
 	return scores
 
 
-## The hash of [param world]'s contacts this tick: gs-sim's table when it filled one, else the contact objects packed as one.
-static func _table_hash(world: Object) -> int:
-	return _table_of(world).digest()
-
-
 static func _table_of(world: Object) -> GSBotContactTable:
 	var t: GSBotContactTable = world.call(&"table")
 	return t if t != null else GSBotContactTable.from_contacts(0, world.get(&"_contacts"))
-
-
-const TABLE_COLUMNS: Array[String] = ["ids", "positions", "velocities", "floats", "teams", "flags", "points", "eyes", "alive"]
-
-
-static func _table_copy(t: GSBotContactTable) -> GSBotContactTable:
-	var copy := GSBotContactTable.new()
-	for column in TABLE_COLUMNS:
-		copy.set(column, t.get(column).duplicate())
-	return copy
-
-
-## The columns [method GSBotContactTable.digest] hashes, by name, where [param a] and [param b] first differ.
-static func _table_diff(a: GSBotContactTable, b: GSBotContactTable) -> String:
-	var out := PackedStringArray()
-	for column in TABLE_COLUMNS:
-		var x: Variant = a.get(column)
-		var y: Variant = b.get(column)
-		if x != y:
-			out.append("%s %s / %s" % [column, str(x).left(400), str(y).left(400)])
-	return "; ".join(out)
 
 
 ## [param world]'s contact table at [param tick], refreshed and hashed before any brain writes its own contact object (the
@@ -400,7 +384,7 @@ static func _hash_tick(world: FcBots.World, tick: int, tables: PackedInt64Array,
 	var t := _table_of(world)
 	tables.append(t.digest())
 	if firsts.size() < 60:
-		firsts.append(_table_copy(t))
+		firsts.append(Tables.copy_of(t))
 
 
 ## Every one of [param players]' commands this tick, by player id, each also written onto [param window] with where it stands.

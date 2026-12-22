@@ -5,6 +5,7 @@ extends RefCounted
 
 const FcBots := preload("fc_bots.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
+const FcBotState := preload("fc_bot_state.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 const CHANNEL := "fc.bots"
@@ -43,6 +44,9 @@ static var _native: Object
 ## [method begin_all]'s coasting and firing bot indices and its fault fields, reused call to call (main thread).
 static var _coasting: Array[int] = []
 static var _firing: Array[int] = []
+## The same rows for [method _begin_resident]'s call.
+static var _table_coasting := PackedInt32Array()
+static var _table_firing := PackedInt32Array()
 static var _fault: Dictionary[String, int] = {}
 ## [method begin_all]'s rows for gs-sim, reused call to call (main thread).
 static var _views := PackedFloat32Array()
@@ -95,6 +99,12 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	_recoil.clear()
 	_setting.clear()
 	var batch_setup := FcBotContacts.setup and world._native_contacts.sim() != null
+	if FcBotState.on():
+		_cols_tick = -1
+		_begin_resident(game, world, batch_setup, players, minds, tick, tick_rate, out, pending, t_gate)
+		return
+	if world.bot_state != null:
+		(world.bot_state as FcBotState).let_go()
 	if columns_on():
 		_begin_columns(coast, game, world, batch_setup, players, minds, tick, tick_rate, out, pending)
 		return
@@ -156,6 +166,75 @@ static func begin_all(coast: Object, game: Object, players: Array[FcPlayer], min
 	batched += coasting.size()
 	if t_coast != 0: FcFrameProbe.lap(&"bt_coast", t_coast)
 
+
+
+## [method begin_all] with the bots' beat state in gs-sim ([FcBotState]): the table says who thinks and works the coasting bots'
+## commands; script only sets the thinking bots up, in the row order of the script walk (brain slots are dealt in it).
+static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool, players: Array[FcPlayer], minds: Array[FcBots.Mind],
+		tick: int, tick_rate: float, out: Array[Array], pending: Array[int], t_gate: int) -> void:
+	if world.bot_state == null:
+		world.bot_state = FcBotState.new()
+	var state: FcBotState = world.bot_state
+	var got := state.begin(world, players, minds, tick)
+	var coasts := int(got[0]) if not got.is_empty() else 0
+	var fires := int(got[1]) if not got.is_empty() else 0
+	if got.is_empty():
+		for i in players.size():
+			var made := FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
+			if made.is_empty():
+				pending.append(i)
+			else:
+				out[i] = made
+		return
+	for k in range(2 + coasts + fires, got.size(), 3):
+		var i := int(got[k])
+		var bot: FcPlayer = players[i]
+		var mind: FcBots.Mind = minds[i]
+		var early: Array[Object]
+		if bot == null:
+			early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+		else:
+			mind.recoil_comp = Vector2(got[k + 1], got[k + 2])
+			if batch_setup:
+				early = FcBots.brain_ready(game, bot, mind, tick, tick_rate, world)
+				if early.is_empty():
+					_setting.append(i)
+			else:
+				early = FcBots.think_setup(game, bot, mind, tick, tick_rate, world)
+		if early.is_empty():
+			pending.append(i)
+		else:
+			out[i] = early
+			state.stop(i)
+	_table_coasting.resize(coasts)
+	for k in coasts:
+		_table_coasting[k] = int(got[2 + k])
+	_table_firing.clear()
+	if FcBots.recoil_compensation:
+		for k in fires:
+			var i := int(got[2 + coasts + k])
+			if players[i].arsenal == null:
+				continue
+			var recoil_row := FcBots.recoil_row(players[i], FcBots.recoil_share(minds[i]))
+			if not recoil_row.is_empty():
+				_table_firing.append(i)
+				_recoil.append_array(recoil_row)
+	if t_gate != 0: FcFrameProbe.lap(&"bt_gate", t_gate)
+	if not _setting.is_empty():
+		_setup_all(game, world, players, minds)
+	if coasts == 0:
+		return
+	var t_coast := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	if not state.coast(_table_coasting, _table_firing, _recoil, tick, tick_rate, out):
+		for i in _table_coasting:
+			out[i] = FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
+	if t_coast != 0: FcFrameProbe.lap(&"bt_coast", t_coast)
+
+
+## The [FcBotState] [method begin_all] worked [param tick] through, which finishes it too; null when script did.
+static func state_at(game: Object, tick: int) -> FcBotState:
+	var state: FcBotState = FcBots.world_this_tick(game, tick).bot_state
+	return state if state != null and state.holds(tick) else null
 
 
 ## Whether [method begin_all] gates from the schedule columns: cvar [member columns] and a gs-bot that has them.

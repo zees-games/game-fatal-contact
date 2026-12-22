@@ -66,6 +66,13 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - `bot_near_when_read` (script only): with staggered thinking and no tiers, the near cells are built only on ticks a bot asks for them.
 - `headless_bot_state` needs the same digests every tick with each switch off and on, and equal rows and loadouts by `var_to_bytes`. `tools/bench/bot_state_bench.tscn -- --switch=<bots|contacts|arms>.<var>` times one switch.
 
+## Bots' resident state (`bot_state_native`)
+
+- gs-sim's `GSSimBotTable` (module `bot_table`) owns each threaded bot's beat state by player id: think period, last think tick, the views a coast walks between, the commands it repeats and the recoil its view was turned by. `game/fc_bot_state.gd` is the only caller.
+- Per tick: `begin` names the coasting and thinking bots, `coast` gives the coasting bots' commands, `finish` takes each thinking bot's decision once and gives its view. The schedule columns (`bot_schedule_columns`) are not used while it is on.
+- The matching `Mind` fields are stale while `Mind.held` is set. Call `take_back()` before reading or writing one outside FcBotState; the next tick then hands every bot over again. A tick rate change does this.
+- `bot_state_native 0`, `bot_coast_native 0`, `bot_native_think 0`, fewer bots than `FcBotThreads.MIN_BOTS`, or a gs-sim without the module: script, from where the table left off. `headless_botthreads` plays both and needs the same digests.
+
 ## Activity column (`sv_native_activity`)
 
 - The batched players' loop notes the roster's activity in one `GSSimServerTick.activity_note` call (gs-sim API 7) instead of one `GSMatch.note_activity` per player per tick (`game/fc_activity_lane.gd`).

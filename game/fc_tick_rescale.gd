@@ -1,12 +1,8 @@
-## Moves every tick-counted value of a running game to a new tick rate, in place.
-##
-## The game tick counter never changes, so only what is stored against it does: an absolute stamp
-## keeps its distance from now in seconds, a duration keeps its length in seconds and a per-tick
-## amount keeps its amount per second. Nothing is rebuilt: a rate change never restarts a round.
-##
-## Addon members are reached by name (get/set), private ones included; a name an addon does not
-## have is skipped. Not rescaled: `_died_tick` and the unlag history (they are tick numbers compared
-## with view ticks, and [method FcGame.apply_native_unlag] rebuilds the history).
+## Moves every tick-counted value of a running game to a new tick rate, in place, so a rate change never restarts a round: stamps keep their
+## distance from now in seconds, durations their length and per-tick amounts their amount per second. The game tick counter never changes.
+## Not rescaled: `_died_tick` and the unlag history, which are view tick numbers ([method FcGame.apply_native_unlag] rebuilds the history).
+
+# Addon members are reached by name (get/set), private ones included; a name an addon does not have is skipped.
 
 ## The values that mean "never", which stay as they are.
 const NEVER := -1
@@ -34,6 +30,9 @@ static func apply(game: Object, old: int, rate: int, bot_minds: Object = null) -
 		var minds: Variant = bot_minds.get(&"_bot_minds")
 		if minds is Dictionary:
 			for mind: Object in (minds as Dictionary).values():
+				# A mind gs-sim's bot table holds is rescaled here, then handed over again.
+				if mind.get(&"held") != null:
+					mind.call(&"take_back")
 				for key: StringName in [&"throw_at", &"throw_cook_from", &"door_until", &"last_think_tick"]:
 					_stamp(mind, key, now, r)
 

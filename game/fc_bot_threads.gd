@@ -8,6 +8,7 @@ const FcBots := preload("fc_bots.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
+const FcBotState := preload("fc_bot_state.gd")
 const FcBotThinkMt := preload("fc_bot_think_mt.gd")
 
 ## Fewer bots than this think on the main thread: the hand-off costs more than it saves.
@@ -96,8 +97,10 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	var pending: Array[int] = []
 	var t_part := phase_start()
 	var coast: Object = FcBotCoast.native() if game != null else null
+	var state: FcBotState = null
 	if coast != null:
 		FcBotCoast.begin_all(coast, game, players, minds, tick, tick_rate, out, pending)
+		state = FcBotCoast.state_at(game, tick)
 	else:
 		for i in players.size():
 			var early := FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
@@ -109,9 +112,12 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	if not pending.is_empty():
 		_decide(pending, minds)
 		t_part = phase_start()
-		for i in pending:
-			out[i] = FcBots.think_finish(game, players[i], minds[i], tick, tick_rate)
-			FcBotCoast.thought(i, minds[i], tick)
+		if state != null:
+			state.finish(game, pending, tick, tick_rate, out)
+		else:
+			for i in pending:
+				out[i] = FcBots.think_finish(game, players[i], minds[i], tick, tick_rate)
+				FcBotCoast.thought(i, minds[i], tick)
 		phase(SB_FINISH, t_part)
 	return out
 

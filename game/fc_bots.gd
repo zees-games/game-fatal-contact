@@ -117,6 +117,8 @@ static var _begun_world: WeakRef = null
 static func think_begin(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> Array[Object]:
 	if game == null or bot == null:
 		return [GSFpsCommand.new(), GSWeaponCommand.new()]
+	if mind.held != null:
+		mind.take_back()
 
 	# Per bot per tick: outside a recording the laps are skipped here, not called to return 0 (a static call each).
 	var fine := FcFrameProbe.fine
@@ -290,18 +292,23 @@ static func unstrand(game: Object, bot: FcPlayer, mind: Mind, intent: GSBotInten
 
 ## The part of [method think] after the brain ran, on the main thread: the bot's commands from [member Mind.t_intent].
 static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> Array[Object]:
-	var made := _out_pair(mind)
-	var move: GSFpsCommand = made[0]
-	var fire: GSWeaponCommand = made[1]
+	think_act(_game, bot, mind, tick, tick_rate)
+	return think_tail(bot, mind, tick, tick_rate)
+
+
+## [method think_finish] up to the presses: the intent into [member Mind.out] and the bot's next beat picked. What is left is the
+## beat's own state: [method think_tail] here, or gs-sim's table (FcBotState.finish).
+static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> void:
+	# Kept for the tail, also when every tick makes new commands.
+	mind.out = _out_pair(mind)
+	var move: GSFpsCommand = mind.out[0]
+	var fire: GSWeaponCommand = mind.out[1]
 	_clear(move, fire)
 	var world: World = mind.t_world
 	var me: GSBotContact = mind.t_me
 	var intent: GSBotIntent = mind.t_intent
-	mind.t_me = null
 	if mind.brain != null:
 		FcNativePhases.tally(FcNativePhases.BOTS, mind.brain.aim.is_native())
-	mind.t_world = null
-	mind.t_intent = null
 	var t_after := Time.get_ticks_usec()
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if unstrand(_game, bot, mind, intent) and bot.controller != null:
@@ -325,25 +332,38 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 	fire.sanitise()
 	if t_lap != 0: FcFrameProbe.lap(&"ba_sanitise", t_lap)
 	FcFrameProbe.add(&"bot_after", t_after)
+	var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	_schedule_beat(bot, mind, world, me, intent, move, fire, tick)
+	if t_beat != 0: FcFrameProbe.lap(&"ba_tail", t_beat)
+
+
+## The rest of [method think_finish] in script: this tick's turn, the commands a coast repeats and the recoil correction.
+static func think_tail(bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> Array[Object]:
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_schedule_beat(bot, mind, world, me, intent, move, fire, tick, tick_rate)
+	var made := mind.out
+	var move: GSFpsCommand = made[0]
+	var fire: GSWeaponCommand = made[1]
+	var dead := mind.t_intent.state == &"dead"
+	_turn_beat(mind, mind.t_me, move, fire, tick, tick_rate)
+	mind.t_me = null
+	mind.t_world = null
+	mind.t_intent = null
 	mind.last_think_tick = tick
 	# Copied into the bot's own pair, never handed out (a coast returns copies of it), so no two new commands a think.
 	mind.last_move = _keep_move(mind.last_move, move)
 	mind.last_fire = _keep_fire(mind.last_fire, fire)
 	if mind.coasting and _tier_on:
 		# A tiered coast repeats only held buttons: a jump or a weapon switch is pressed on the think tick, then let go.
-		mind.last_move.buttons &= _COAST_MOVE if intent.state != &"dead" else 0
-		mind.last_fire.buttons &= _COAST_FIRE if intent.state != &"dead" else 0
+		mind.last_move.buttons &= _COAST_MOVE if not dead else 0
+		mind.last_fire.buttons &= _COAST_FIRE if not dead else 0
 	made = _recoil_comp(bot, mind, made, tick, tick_rate)
 	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
 	return made
 
 
-## The bot's next beat (its tier's period, or a coast over the ticks until it) and how far its view turns this tick:
-## a coast spreads the brain's turn over the beat, a think after coasted ticks is held to one tick's turn.
+## The bot's next beat: its tier's period, or a coast over the ticks until it.
 static func _schedule_beat(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent,
-		move: GSFpsCommand, fire: GSWeaponCommand, tick: int, tick_rate: float) -> void:
+		move: GSFpsCommand, fire: GSWeaponCommand, tick: int) -> void:
 	world.woken.erase(bot.player_id)
 	if _tier_on and tiers.is_on():
 		mind.far = false
@@ -359,6 +379,11 @@ static func _schedule_beat(bot: FcPlayer, mind: Mind, world: World, me: GSBotCon
 		mind.every = _every if mind.far else 1
 		# Only a think on the bot's own beat starts a coast, so the coast's steps count from it.
 		mind.coasting = mind.far and (tick + mind.seed) % _every == 0 and _coastable(mind, intent, move, fire)
+
+
+## How far the bot's view turns this tick: a coast spreads the brain's turn over the beat, a think after coasted ticks
+## is held to one tick's turn (GSSimBotTable.finish works the same).
+static func _turn_beat(mind: Mind, me: GSBotContact, move: GSFpsCommand, fire: GSWeaponCommand, tick: int, tick_rate: float) -> void:
 	if mind.coasting:
 		# The brain turned for `every` ticks at once; spread over them, so no tick turns faster than bot_turn_rate.
 		mind.view_to = Vector2(move.yaw, move.pitch)
@@ -375,12 +400,37 @@ static func _schedule_beat(bot: FcPlayer, mind: Mind, world: World, me: GSBotCon
 		var body := Vector2(me.view_yaw, me.view_pitch)
 		move.yaw = body.x + clampf(_turn(body.x, move.yaw), -rate, rate)
 		move.pitch = body.y + clampf(move.pitch - body.y, -rate, rate)
-		if mind.throw_stage in [THROW_DRAW, THROW_COOK, THROW_RELEASE]:
+		if throws(mind):
 			# A throw that starts on this think froze the brain's whole-gap turn as the view it holds
 			# until the grenade leaves; it holds the clamped view instead, so its first tick turns no faster.
 			mind.throw_view = Vector2(move.yaw, move.pitch)
 			fire.yaw = move.yaw
 			fire.pitch = move.pitch
+
+
+## Whether a throw owns the bot's view: from the draw until the grenade leaves.
+static func throws(mind: Mind) -> bool:
+	return mind.throw_stage >= THROW_DRAW and mind.throw_stage <= THROW_RELEASE
+
+
+## The buttons a tiered coast repeats.
+static func held_moves() -> int:
+	return _COAST_MOVE
+
+
+static func held_fires() -> int:
+	return _COAST_FIRE
+
+
+## Whether this tick's bots are on think tiers (see [method _tick_world]).
+static func tiers_on() -> bool:
+	return _tier_on
+
+
+## [param mind]'s own command pair (see [method _out_pair]).
+static func pair_of(mind: Mind) -> Array[Object]:
+	return _out_pair(mind)
+
 
 ## [param from] copied into [param into] (as [method GSFpsCommand.duplicate_command] copies it), or a copy when there is none yet.
 static func _keep_move(into: GSFpsCommand, from: GSFpsCommand) -> GSFpsCommand:

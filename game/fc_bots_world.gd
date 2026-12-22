@@ -4,6 +4,7 @@ const FcContent := preload("fc_content.gd")
 
 
 const FcPlayer := preload("fc_player.gd")
+const FcBotBeat := preload("fc_bot_beat.gd")
 const FcBotBrain := preload("fc_bot_brain.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
@@ -92,7 +93,7 @@ class LoadoutHeld:
 
 ## One bot's memory between ticks. Kept by the caller, one per bot.
 class Mind:
-	extends RefCounted
+	extends FcBotBeat
 	var brain: GSBotBrain = null
 	var seed: int = 0
 	## The throw in hand: 0 none, then [constant THROW_DRAW], [constant THROW_COOK],
@@ -124,23 +125,9 @@ class Mind:
 	var door_until: int = 0
 	## Whether this tick's think saw a teleport: fc_surf.gd's steer takes the ride of the pad it landed on.
 	var teleported: bool = false
-	## The commands of the last tick the brain thought, repeated on the ticks it coasts (see [constant THINK_EVERY]).
-	var last_move: GSFpsCommand = null
-	var last_fire: GSWeaponCommand = null
 	var out: Array[Object] = []  # The [move, fire] pair handed out every tick with FcBots.reuse_commands (bot_native_think).
 	## Whether nobody was within [member think_near] metres at the last think.
 	var far: bool = false
-	## The view the last think moved from and to, which the coast ticks walk along.
-	var view_from: Vector2 = Vector2.ZERO
-	var view_to: Vector2 = Vector2.ZERO
-	## The (yaw, pitch) degrees the last command was turned against recoil by; the brain steers from the view without it.
-	var recoil_comp: Vector2 = Vector2.ZERO
-	## Whether the last think left the bot free to coast.
-	var coasting: bool = false
-	## Ticks from the last think to the next (1 = every tick): `_every` far from enemies, or to its tier's next beat.
-	var every: int = 1
-	## The tick of the last think, so a think that follows a coast knows its brain turned for several ticks at once.
-	var last_think_tick: int = -1
 	## Between [method think_begin] and [method think_finish] (see FcBotThreads): the body's contact, the world and what the brain decided.
 	var t_me: GSBotContact = null
 	var t_world: Object = null
@@ -265,6 +252,8 @@ class World:
 	var _bot_rows := FcBotRows.new()
 	## [method refresh]'s contact build in gs-sim (cvar `bot_native_contacts`); the script loop when it declines.
 	var _native_contacts := FcBotContacts.new()
+	## The bots' beat state in gs-sim (an FcBotState; untyped, that script preloads this one), or null while script has it.
+	var bot_state: RefCounted = null
 	## The contacts by id, kept from tick to tick and rewritten whole by [method refresh] (a brain keeps ids, never a contact).
 	var _by_id: Dictionary[int, GSBotContact] = {}
 	var _players: Dictionary[int, FcPlayer] = {}

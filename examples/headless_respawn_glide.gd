@@ -2,10 +2,9 @@ extends GSGameCheckSuite
 
 const FcPlayer := preload("../game/fc_player.gd")
 
-## A respawn is a teleport: the body, its spawn-protection bubble and its beacon are not drawn on the way from the death spot to the spawn
-## (fc-respawn-teleport-interp-glide-1). Two halves: gs-net's interpolator cuts a jump over [member GSNetConfig.teleport_distance] to one tick,
-## and a remote player the snapshot made alive again draws nothing until its drawn body has reached the spawn.
-## Run: [code]godot --headless --path . res://examples/headless_respawn_glide.tscn[/code]
+## A respawn is a teleport: the body, its bubble and its beacon are not drawn on the way from the death spot (fc-respawn-teleport-interp-glide-1).
+## gs-net's interpolator cuts a jump over [member GSNetConfig.teleport_distance] to one tick, and a remote player the snapshot made alive again
+## draws nothing until its body reaches the spawn. Run: [code]godot --headless --path . res://examples/headless_respawn_glide.tscn[/code]
 
 const SECTIONS := 5
 const CHECKS := 23
