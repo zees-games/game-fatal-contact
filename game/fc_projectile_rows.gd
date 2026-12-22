@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## Rockets and grenades flown in gs-sim ([code]GSSimFlights[/code]): it ages and moves every one whose sweep meets nothing, and
-## names the few [FcProjectiles] must sweep, bounce or set off itself. Behind `sv_native_projectiles`; off, or with an older
+## names the few [FcProjectiles] must sweep or set off itself; grenades bounce and stop on the world there too when the
+## library has [code]set_touch[/code]. Behind `sv_native_projectiles`; off, or with an older
 ## gs-sim, the script loop flies them all.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
@@ -24,6 +25,12 @@ var native: Object = null
 var _next_id := 0
 var _trace: GSTrace = null
 var _blocked_fn: Callable
+var _touches := false
+# What the rows were last told of a bounce.
+var _bounce := -1.0
+var _friction := -1.0
+var _rest_speed := -1.0
+var _max_bounces := -1
 
 
 static func bind_cvars(add_cvar: Callable) -> void:
@@ -51,12 +58,24 @@ static func available() -> bool:
 func _init() -> void:
 	native = ClassDB.instantiate(CLASS)
 	_blocked_fn = _blocked
+	_touches = native.has_method(&"set_touch")
 
 
 ## The id of the next projectile handed over.
 func next_id() -> int:
 	_next_id += 1
 	return _next_id
+
+
+## How a grenade bounces and stops; told on when it changes.
+func set_bounce(bounce: float, friction: float, rest_speed: float, max_bounces: int) -> void:
+	if not _touches or (bounce == _bounce and friction == _friction and rest_speed == _rest_speed and max_bounces == _max_bounces):
+		return
+	_bounce = bounce
+	_friction = friction
+	_rest_speed = rest_speed
+	_max_bounces = max_bounces
+	native.call(&"set_bounce", bounce, friction, rest_speed, max_bounces)
 
 
 ## Flies every row one tick: `[index, what]` pairs, last launched first. [param shots] has the hitbox sets posed for now.

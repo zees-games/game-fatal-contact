@@ -58,11 +58,21 @@ class Flying extends RefCounted:
 	## A fused grenade that goes off on first contact (the incendiary's `explode_on_impact`).
 	var explodes: bool = false
 	## Stopped: on the floor, or stuck. A stopped projectile is not swept.
-	var resting: bool = false
+	var resting: bool = false:
+		get: return resting if not touches else rows.call(&"is_resting", row_id)
+		set(value):
+			resting = value
+			if touches and value: rows.call(&"rest", row_id, null, Vector3.ZERO)
 	## What a sticky stuck to, if it was a body that moves, and where on it.
 	var stuck_to: Node3D = null
 	var stuck_offset: Vector3 = Vector3.ZERO
-	var bounces: int = 0
+	var bounces: int = 0:
+		get: return bounces if not touches else rows.call(&"bounces_of", row_id)
+		set(value):
+			bounces = value
+			if touches: rows.call(&"set_bounces", row_id, value)
+	## The rows bounce it off the world and stop it there, and hold [member resting] and [member bounces].
+	var touches: bool = false
 	## Hitbox sets that held the launch point and that it passes through: team-mates the
 	## thrower was standing inside. See [method FcProjectiles._passes_at_launch].
 	var passes: Array = []
@@ -77,8 +87,16 @@ class Flying extends RefCounted:
 	func enter(to: Object, id: int) -> void:
 		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
 		to.call(&"add", id, position, velocity, times, spawn.gravity_scale, not passes.is_empty())
+		var stopped := resting
+		var hops := bounces
 		rows = to
 		row_id = id
+		touches = to.has_method(&"set_touch")
+		if touches:
+			if spawn.fuse_ticks > 0 and not explodes:
+				to.call(&"set_touch", id, spawn.radius, sticks)
+			bounces = hops
+			resting = stopped
 		push_contact()
 
 	## Takes it back, as far as it has flown.
@@ -89,7 +107,12 @@ class Flying extends RefCounted:
 		var at := position
 		var speed := velocity
 		var age := age_ticks
+		var stopped := resting
+		var hops := bounces
 		rows = null
+		touches = false
+		resting = stopped
+		bounces = hops
 		position = at
 		velocity = speed
 		age_ticks = age
@@ -349,6 +372,10 @@ func _tick_rows(delta: float, shots: Object) -> void:
 	for f in _live:
 		if f.rows == null:
 			f.enter(_rows.native, _rows.next_id())
+	if _bounce_helpers():
+		_rows.set_bounce(grenade_rules.bounce, grenade_rules.friction, grenade_rules.rest_speed, int(grenade_rules.max_bounces))
+	else:
+		_rows.set_bounce(RESTITUTION, SURFACE_KEEP, REST_SPEED, MAX_BOUNCES)
 	var acts := _rows.tick(delta, _gravity, _damp(delta), shots, _combat.trace if _combat != null else null)
 	for k in range(0, acts.size(), 2):
 		var i := acts[k]

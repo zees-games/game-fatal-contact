@@ -59,4 +59,4 @@ func _size(below: float) -> void:
 
 
 static func _append(rows: PackedFloat32Array, box: AABB) -> void:
-	rows.append_array(PackedFloat32Array([box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]))
+	rows.append_array(PackedFloat32Array([box.position.x, box.position.y, box.position.z, box.size.x, box.size.y, box.size.z]))  # perf-lint: allow alloc once a map
