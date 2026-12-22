@@ -315,7 +315,7 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 			continue
 		var samples: Array = net.interpolator.track_samples(other.identity.net_id)
 		var own := _own_pair(samples, render, newest)
-		var drawn: Variant = _drawn_feet.get(other.identity.net_id) if fresh and own.x >= 0 else null
+		var drawn: Variant = _drawn_feet_of(other) if fresh and own.x >= 0 else null
 		var ease := _drawn_ease(drawn, samples, own, render) if drawn is Vector3 else Vector3i.ZERO
 		if own.x >= 0 and (own != room or render >= float(own.y) or ease != Vector3i.ZERO):
 			var entry := [other.identity.net_id, tick - own.x, own.y - own.x]
@@ -323,6 +323,15 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 				entry.append_array([ease.x, ease.y, ease.z])
 			out.append(entry)
 	return out
+
+## Where the frame on screen drew [param other]'s feet: from the interpolator when it keeps its draws, else what [method draw_frame] noted. An entity that frame
+## did not draw stands where its state says.
+func _drawn_feet_of(other: FcPlayerNet) -> Variant:
+	if not _library_feet:
+		return _drawn_feet.get(other.identity.net_id)
+	var drawn: Variant = net.interpolator.call(&"drawn_at", other.identity.net_id, &"net_position")  # perf-lint: allow dynamic_call per target of a shot, by name for an older gs-net
+	return drawn if drawn is Vector3 else other.net_position
+
 
 ## How far, in millimetres, [param drawn] sits off the line through [param pair]'s samples at [param render], the shot's view tick: the resume ease (GSNetInterpolator._ease_resume) the server cannot see.
 ## Measured where the server's [method _target_source] puts the line for that view tick (clamped inside the pair, run on past the newer, held past `max_extrapolation_sec`),
@@ -422,6 +431,9 @@ var _drawn_received := -1
 var _drawn_newest := -1
 ## Where that frame drew each remote player, by net id: a snapshot read since moves `net_position` on, not the body on screen.
 var _drawn_feet: Dictionary = {}
+## Whether the interpolator answers for the frame's feet itself (gs-net API 36 and gs-sim, `cl_interp_lean`): then [member _drawn_feet] stays empty.
+var _library_feet := false
+var _feet_asked: Object = null
 
 
 ## Draws the remote entities for this frame ([method GSNetManager.interpolate_frame]) and keeps
@@ -449,7 +461,10 @@ func draw_frame(alpha: float = -1.0) -> void:
 		# trimmed when it outgrows the players.
 		if _drawn_feet.size() > _behaviours.size():
 			_drawn_feet.clear()
-		if not (FcPlayer.feet_native and _write_feet_native()):
+		if _feet_asked != net.interpolator:
+			_feet_asked = net.interpolator
+			_library_feet = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
+		if not _library_feet and not (FcPlayer.feet_native and _write_feet_native()):
 			for id: int in _behaviours:
 				var other: FcPlayerNet = _behaviours[id]
 				if other.identity != null and not other.identity.predicted:

@@ -394,6 +394,10 @@ func _client_net_config() -> GSNetConfig:
 	# entity); every FC read goes through GSNetInterpolator.track_samples. `cl_interp_script_tracks 1` keeps the GDScript tracks.
 	if &"sim_interp_tracks_only" in config:
 		config.set(&"sim_interp_tracks_only", FcFrameProbe.launch_value("cl_interp_script_tracks") != "1")
+	# And the draw without asking each player's scripts what they interpolate every frame; the lag pass then reads the drawn feet
+	# from the library (FcNetBridge). `cl_interp_lean 0` asks every frame.
+	if &"lean_interp" in config:
+		config.set(&"lean_interp", FcFrameProbe.launch_value("cl_interp_lean") != "0")
 	_PlayerNet.tune_teleport(config)
 	FcNetStateMirror.adopt(config, _PlayerNet.native_snapshot)
 	# And each remote player's per-frame copy onto its node done inside gs-sim's one interpolator call
