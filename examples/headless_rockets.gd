@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 66
+const EXPECTED_CHECKS := 67
 
 var _checks := 0
 var _failed := 0
@@ -415,15 +415,29 @@ func _unscaled_puffs() -> PackedStringArray:
 
 
 ## The lights under [param view] that reach the first-person layer, or "none" with no light to look at.
+## With no view, the lights of every effect scene.
 func _lights_on_hands(view: Node) -> PackedStringArray:
+	var root := view if view != null else _effect_scenes()
 	var out := PackedStringArray()
-	var lights := view.find_children("*", "Light3D", true, false)
+	var lights := root.find_children("*", "Light3D", true, false)
 	for light: Light3D in lights:
 		if light.light_cull_mask & (1 << 19) != 0:
-			out.append(str(light.get_path()))
+			out.append("%s/%s" % [light.get_parent().name, light.name])
 	if lights.is_empty():
 		out.append("none")
+	if view == null:
+		root.free()
 	return out
+
+
+## Every effect scene but the muzzle flash: that one is the player's own shot, and does light the hands that fired it.
+func _effect_scenes() -> Node:
+	var root := Node.new()
+	for dir: String in ["res://scenes/fx", "res://addons/fc_weapons/fx"]:
+		for file: String in ResourceLoader.list_directory(dir):
+			if file.ends_with(".tscn") and file != "muzzle_flash.tscn":
+				root.add_child((load(dir.path_join(file)) as PackedScene).instantiate())
+	return root
 
 
 ## How far from a surface the explosion's smoke starts to thin, in metres; 0 with no fade.
@@ -486,6 +500,8 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check(puff.albedo_texture != null and not puff.albedo_texture is GradientTexture2D and trail_node.angle_max - trail_node.angle_min > 90.0,
 		"the smoke puff is a ragged texture spun to any angle, never a square or a smooth ball")
 	_check(puff.billboard_keep_scale, "a puff keeps its scale, so one not born yet is not a black ball on the rocket")
+	var washed := _lights_on_hands(null)
+	_check(washed.is_empty(), "no blast's or fire's light falls on the first-person hands", ", ".join(washed))
 	var loose := _unscaled_puffs()
 	_check(loose.is_empty(), "every particle card in the effect scenes keeps its scale too", ", ".join(loose))
 	var fade := _smoke_fade()
