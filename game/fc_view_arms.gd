@@ -10,7 +10,8 @@ const NEEDS_LEVEL := 8
 ## Poses held with the firing hand alone.
 const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
 ## The hand pose (GSViewGrip.kind, gs-player-char's GSViewHandPoses) each weapon art pose closes into.
-const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": &"launcher", &"melee": &"knife",
+## A heavy gun's firing hand is the rifle's closed one: the launcher pose's fingers stood open off the grip.
+const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": FOREGRIP_RIFLE, &"melee": &"knife",
 	&"thrown": &"grenade", &"fists": &"fists"}
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": FOREGRIP_RIFLE, &"beamer": FOREGRIP_RIFLE, &"sniper": &"sniper",
@@ -28,7 +29,7 @@ const REVOLVER_SIDEARM := &"revolver_sidearm"
 static var revolver_firing := {&"index": Vector3(60.0, 70.0, 40.0), &"middle": Vector3(86.0, 92.0, 26.0),
 	&"ring": Vector3(80.0, 97.0, 40.0), &"pinky": Vector3(60.0, 67.0, 70.0),
 	&"palm": Vector3(-0.88, 0.0, 0.47), &"centre": Vector3(0.0, 0.078, 0.024)}
-## A long gun held by a pistol grip and a vertical fore grip (the drum shotgun, the beamer): the rifle's closed firing hand and the launcher pose's fore-grip hand.
+## A long gun held by a pistol grip and a vertical fore grip (the heavy guns, the drum shotgun, the beamer): the rifle's closed firing hand and the launcher pose's fore-grip hand.
 const FOREGRIP_RIFLE := &"foregrip_rifle"
 ## The rifle's hands: the rifle pose with the firing hand's last three fingers closed round the pistol grip ([member rifle_firing]). In the shared
 ## rifle pose their last joints stood straight across the grip's face and read as an open hand once the reload's tilt brought it out from under the
