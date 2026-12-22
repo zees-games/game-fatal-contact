@@ -24,6 +24,12 @@ static var resident := true
 ## Whether the library has [code]pull_resident[/code] with this game's rows (checked in [method native]).
 static var _can_reside := false
 static var _reside_warned := false
+## cvar [code]sv_net_pull_rest_native[/code] (default on): gs-sim also writes the kept players' vitals, flags and points
+## and their identities' relevance and aim, where the script's [code]_pull_rest[/code] did.
+static var rest_native := true
+## Whether the library has [code]write_rest[/code] with this game's row (checked in [method native]).
+static var _can_rest := false
+static var _rest_warned := false
 static var _native: Object = null
 static var _native_tried := false
 static var _min_columns := 0
@@ -46,6 +52,8 @@ static var _extras := PackedFloat64Array()
 ## per handle, for [code]pull_resident[/code].
 static var _handles := PackedInt64Array()
 static var _loose := PackedFloat64Array()
+## [code][yaw, pitch][/code] of each tracked net's command, for [code]write_aims[/code].
+static var _angles := PackedFloat64Array()
 static var _no_hold := PackedFloat64Array(FcNetPullNative._NO_HOLD)
 
 
@@ -65,11 +73,22 @@ class Row extends RefCounted:
 	var charge := 0.0
 	var windup := 0.0
 	var weapon := PackedFloat64Array()
+	## What [method sync_rest] last wrote; [member flags] -1 before the first and after the script wrote the fields.
+	var flags := -1
+	var challenge := 0
+	var challenge_value := 0
+	var app_points := 0
+	var health := 0.0
+	var armour := 0.0
+	var identity: GSNetIdentity = null
+	var owner_peer := 0
+	var rest := PackedFloat64Array()
 
 	func _init(on: RefCounted, net: Object) -> void:
 		native = on
 		handle = on.track(net)
 		weapon.resize(12)
+		rest.resize(13)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE and native != null:
@@ -113,6 +132,44 @@ class Row extends RefCounted:
 		var def: GSWeaponDef = held_in.current_def() if held_in != null else null
 		native.write_weapon(handle, weapon, def.id if def != null else &"")
 
+	## Writes the vitals, flags and points of [param net]'s player when one moved, as [code]_pull_rest[/code] writes them
+	## every pull; false for a player with no health, whose script leaves the vitals alone.
+	func sync_rest(net: Object) -> bool:
+		var player: Object = net.player
+		var body: GSHealth = player.health
+		if body == null:
+			return false
+		var on: GSNetIdentity = net.identity
+		var now := int(player.blinded) | int(player.app_points_on) << 1 | int(player.beacon) << 2 \
+				| int(player.flashlight) << 3 | int(player.protected_view) << 4 | int(player.invulnerable_view) << 5 \
+				| int(body.alive) << 6
+		if now == flags and body.health == health and body.armour == armour and player.challenge == challenge \
+				and player.challenge_value == challenge_value and player.app_points == app_points \
+				and on == identity and on.owner_peer_id == owner_peer:
+			return true
+		challenge = player.challenge
+		challenge_value = player.challenge_value
+		app_points = player.app_points
+		health = body.health
+		armour = body.armour
+		identity = on
+		owner_peer = on.owner_peer_id
+		rest[0] = now & 1
+		rest[1] = challenge
+		rest[2] = challenge_value
+		rest[3] = now >> 1 & 1
+		rest[4] = app_points
+		rest[5] = now >> 2 & 1
+		rest[6] = now >> 3 & 1
+		rest[7] = now >> 4 & 1
+		rest[8] = now >> 5 & 1
+		rest[9] = health
+		rest[10] = armour
+		rest[11] = now >> 6 & 1
+		rest[12] = 1.0 if owner_peer == 0 else 0.0
+		flags = now if native.write_rest(handle, rest, on) else -1
+		return flags >= 0
+
 
 ## gs-sim's [code]GSSimFpsNetPullBatch[/code] when the library has it, else null (said once in the log). Made once.
 static func native() -> Object:
@@ -136,6 +193,9 @@ static func native() -> Object:
 			# [method _gather_resident]'s row: 5 values, the crouch read from the state's columns.
 			_can_reside = _native != null and ClassDB.class_has_method(&"GSSimFpsNetPullBatch", &"pull_resident") \
 					and _native.loose_stride() == 5 and _native.resident_columns() <= GSFpsStateColumns.STRIDE
+			# [method Row.sync_rest]'s row: 13 values.
+			_can_rest = _can_reside and ClassDB.class_has_method(&"GSSimFpsNetPullBatch", &"write_rest") \
+					and _native.rest_stride() == 13
 	return _native
 
 
@@ -160,6 +220,16 @@ static func resides() -> bool:
 	return _can_reside
 
 
+## Whether gs-sim writes the rest of a kept player's pull too ([member rest_native], over [method resides]).
+static func rests() -> bool:
+	if not rest_native or not resides():
+		return false
+	if not _can_rest and not _rest_warned:
+		_rest_warned = true
+		GSLog.warn(CHANNEL, "gs-sim's GSSimFpsNetPullBatch has no write_rest for this game: sv_net_pull_rest_native is on but the script writes the vitals and flags")
+	return _can_rest
+
+
 ## Registers the switch on a module ([param add_cvar]: [method GSModule.add_cvar]).
 static func bind_cvars(add_cvar: Callable) -> void:
 	add_cvar.call("sv_net_pull_batch", "1" if enabled else "0",
@@ -171,6 +241,9 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	add_cvar.call("sv_net_pull_resident", "1" if resident else "0",
 		"1: gs-sim keeps each player's weapon row and last written net fields between ticks, so a pull hands over his movement and sets what changed (GSSimFpsNetPullBatch.pull_resident; needs sv_net_pull_apply_native); 0: every row is packed and every field set each pull",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_resident)
+	add_cvar.call("sv_net_pull_rest_native", "1" if rest_native else "0",
+		"1: gs-sim also writes the kept players' vitals, flags and points and their identities' relevance and aim, when one changed (GSSimFpsNetPullBatch.write_rest and write_aims; needs sv_net_pull_resident); 0: the script writes them every pull",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_rest_native)
 
 
 static func _set_enabled(_old: String, new_value: String) -> void:
@@ -185,14 +258,18 @@ static func _set_resident(_old: String, new_value: String) -> void:
 	resident = new_value.to_float() >= 0.5
 
 
+static func _set_rest_native(_old: String, new_value: String) -> void:
+	rest_native = new_value.to_float() >= 0.5
+
+
 ## Whether [method pull_all] runs at all: the cvar, the three per-player native cvars it stands in for, and the library.
 static func active() -> bool:
 	return enabled and FcNetPullNative.enabled and FcNetPullWeapons.weapons_enabled and FcNetPullWeapons.content_enabled \
 			and native() != null
 
 
-## Pulls every net in [param nets] whose [code]batch_wants(tick)[/code] says so, in one gs-sim call, then runs the rest of
-## each one's pull ([code]_pull_rest[/code]) and marks [param tick] pulled. Returns how many it pulled; the rest are left alone.
+## Pulls every net in [param nets] whose [code]batch_wants(tick)[/code] says so, in one gs-sim call, then the rest of
+## each one's pull ([method _pull_rests]) and marks [param tick] pulled. Returns how many it pulled; the rest are left alone.
 static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped_array callers pass plain and typed net lists (parity suite + bridge)
 	if not active():
 		return 0
@@ -204,6 +281,7 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	_extras.clear()
 	_handles.clear()
 	_loose.clear()
+	_angles.clear()
 	_columns = 0
 	var keeps := resides()
 	var natively := applies_natively()
@@ -235,11 +313,30 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 			_apply(_nets[i], out, i * _out_stride, _fitted[i])
 	if lap != 0: FcFrameProbe.lap(&"nb_call", lap)
 	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
+	_pull_rests(tick)
+	return _nets.size()
+
+
+## The pulls past movement and weapon of the players just batched: gs-sim's where [method rests], with the owner's exact
+## copy and carry mask still the script's for a player somebody plays; else each one's [code]_pull_rest[/code].
+static func _pull_rests(tick: int) -> void:
 	var fine := FcFrameProbe.fine
+	var natively := rests()
 	for net: Object in _nets:
 		net._batched_tick = tick
+		var row: Row = net._pull_row
+		if natively and row.sync_rest(net):
+			if row.owner_peer != 0:
+				net._pull_exact(net.player.controller.state)
+				net.net_carry = net._carry.mask(net.player.arsenal)
+			continue
+		if row != null:
+			row.flags = -1
 		net._pull_rest(fine, FcFrameProbe.lap_start() if fine else 0)
-	return _nets.size()
+	if natively:
+		var lap := FcFrameProbe.lap_start() if fine else 0
+		var _set: int = _native.write_aims(_handles, _angles)
+		if fine: FcFrameProbe.lap(&"np_rest", lap)
 
 
 ## Appends [param net]'s movement for his row in gs-sim, tracking him on his first; nothing where [method _gather] would not.
@@ -272,6 +369,9 @@ static func _gather_resident(net: Object) -> void:
 	_loose.append(1.0 if state.stamina_exhausted else 0.0)
 	_loose.append(state.stamina_delay_left)
 	_loose.append(GSFpsNetSync.pack_modifiers(state) if not state.modifiers.is_empty() else 0)
+	var command: GSWeaponCommand = player._command
+	_angles.append(command.yaw)
+	_angles.append(command.pitch)
 	_nets.append(net)
 
 

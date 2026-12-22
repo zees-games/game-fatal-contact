@@ -10,8 +10,8 @@ const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
 const MoveParity := preload("headless_netpull_native_parity.gd")
 const WeaponParity := preload("headless_netpull_weapons_parity.gd")
 
-## The batched pull (FcNetPullBatch, `sv_net_pull_batch`, with and without `sv_net_pull_apply_native` and `sv_net_pull_resident`) writes every replicated net_* field,
-## the identity's relevance and the snapshot state bytes as each player's own FcPlayerNet.pull does, to the bit, over seeded bots and
+## The batched pull (FcNetPullBatch, `sv_net_pull_batch`, with and without `sv_net_pull_apply_native`, `sv_net_pull_resident` and `sv_net_pull_rest_native`) writes every replicated net_* field,
+## the identity's relevance and aim and the snapshot state bytes as each player's own FcPlayerNet.pull does, to the bit, over seeded bots and
 ## people, arsenals, rigs and wind-ups. Without the library the suite says so.
 
 const ROUNDS := 4000
@@ -64,17 +64,18 @@ func _run() -> void:
 	if not native:
 		print("gs-sim has no GSSimFpsNetPullBatch: only the per-player lanes are exercised")
 	var was := [FcPlayerNet.hold_subquantum, FcNetPullBatch.enabled, FcNetPullNative.enabled, FcNetPullWeapons.weapons_enabled,
-			FcNetPullWeapons.content_enabled, FcNetPullBatch.apply_native, FcNetPullBatch.resident]
+			FcNetPullWeapons.content_enabled, FcNetPullBatch.apply_native, FcNetPullBatch.resident, FcNetPullBatch.rest_native]
 	if native:
 		_check(FcNetPullBatch.applies_natively(), "gs-sim writes the batch's fields (GSSimFpsNetPullBatch.pull_apply)")
 		_check(FcNetPullBatch.resides(), "gs-sim keeps the players' rows (GSSimFpsNetPullBatch.pull_resident)")
+		_check(FcNetPullBatch.rests(), "gs-sim writes the vitals, flags and aim (GSSimFpsNetPullBatch.write_rest)")
 	_compare(nets, configs, native, was)
 	for net: FcPlayerNet in nets:
 		net.identity.free()
 		net.free()
 	_move.free()
 	_weapon.free()
-	var expected := 11 if native else 7
+	var expected := 12 if native else 7
 	var ok := _failed == 0 and _checks == expected
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, expected])
 	get_tree().quit(0 if ok else 1)
@@ -120,6 +121,7 @@ func _compare(nets: Array, configs: Array, native: bool, was: Array) -> void:
 	FcNetPullWeapons.content_enabled = was[4]
 	FcNetPullBatch.apply_native = was[5]
 	FcNetPullBatch.resident = was[6]
+	FcNetPullBatch.rest_native = was[7]
 	print("  %d rounds of %d players, %d player pulls through the batch" % [ROUNDS, PLAYERS, batched])
 	_check(differ[0] == 0, "batch net_* equal each player's script pull to the bit", "%d differ; %s" % [differ[0], first])
 	_check(differ[1] == 0, "and each player's native pull", "%d differ; %s" % [differ[1], first])
@@ -205,6 +207,22 @@ func _seed_round(nets: Array, configs: Array, rng: RandomNumberGenerator, at: in
 		net._batched_tick = -1
 		net._pull_row = null
 		net.identity.always_relevant = not poison
+		net.identity.interest_aim = Vector3(7.0, 7.0, 7.0)
+		_vary_rest(net.player, rng)
+
+
+## Moves the player values the rest of the pull reads: the look, the vitals, the flags, the challenge and the points.
+func _vary_rest(player: Object, rng: RandomNumberGenerator) -> void:
+	player._command.yaw = rng.randf_range(-720.0, 720.0)
+	player._command.pitch = rng.randf_range(-89.0, 89.0)
+	player.health.health = rng.randf_range(-5.0, 2500.0)
+	player.health.armour = rng.randf_range(0.0, 120.0)
+	player.health.alive = rng.randi() % 4 != 0
+	player.challenge = rng.randi_range(-3, 140)
+	player.challenge_value = rng.randi_range(-10, 70000)
+	player.app_points = rng.randi_range(-10, 70000)
+	for flag: StringName in [&"blinded", &"app_points_on", &"beacon", &"flashlight", &"protected_view", &"invulnerable_view"]:
+		player.set(flag, rng.randi() % 2 == 0)
 
 
 ## [constant CONTINUED] ticks with nothing poisoned between them, so the kept rows' own last values decide what is written:
@@ -213,26 +231,16 @@ func _seed_round(nets: Array, configs: Array, rng: RandomNumberGenerator, at: in
 func _continue(nets: Array, configs: Array, rng: RandomNumberGenerator) -> Array:
 	var twins: Array = []
 	var twin_configs: Array = []
-	for net: FcPlayerNet in nets:
-		var twin := FcPlayerNet.new()
-		twin.player = net.player
-		twin._bind(GSNetConfig.new())
-		var identity := GSNetIdentity.new()
-		identity.is_authoritative = true
-		identity.owner_peer_id = net.identity.owner_peer_id
-		twin.identity = identity
-		twins.append(twin)
-		twin_configs.append(GSNetConfig.new())
 	_seed_round(nets, configs, rng, 0, false)
-	for k in nets.size():
-		for f in _fields:
-			twins[k].set(f, nets[k].get(f))
+	_make_twins(nets, twins, twin_configs)
 	var differ := 0
 	var held := 0
 	var first := ""
 	FcNetPullBatch.apply_native = true
 	FcNetPullBatch.resident = true
 	for i in CONTINUED:
+		# A spell of the script writing the rest, over rows gs-sim keeps.
+		FcNetPullBatch.rest_native = i % 150 < 130
 		FcPlayerNet.hold_subquantum = (i / 40) % 5 != 0
 		for k in nets.size():
 			var net: FcPlayerNet = nets[k]
@@ -254,20 +262,22 @@ func _continue(nets: Array, configs: Array, rng: RandomNumberGenerator) -> Array
 					var slot := arsenal.current()
 					if slot != null and slot.def.ammo_type != &"":
 						arsenal.ammo().set_count(slot.def.ammo_type, rng.randi_range(0, 3000))
+			match rng.randi() % 12:
+				0:
+					_vary_rest(net.player, rng)
+				1:
+					net.player.beacon = not net.player.beacon
+				2:
+					net.player.health.health -= 0.4
+				3:
+					net.player._command.yaw += 0.01
+				4:
+					net.identity.owner_peer_id = 0 if net.identity.owner_peer_id != 0 else 7 + k
+					twins[k].identity.owner_peer_id = net.identity.owner_peer_id
 			# A tick pulled alone between two batched ones drops the kept row.
 			if (i + k) % 97 == 0:
-				_set_natives(true, false)
-				net.pull()
-				_set_natives(false, false)
-				twins[k].pull()
-		_set_natives(true, true)
-		var _n := FcNetPullBatch.pull_all(nets, ROUNDS + 10 + i)
-		for net: FcPlayerNet in nets:
-			if net._batched_tick != ROUNDS + 10 + i:
-				net.pull()
-		_set_natives(false, false)
-		for net: FcPlayerNet in twins:
-			net.pull()
+				_pull_both([net], [twins[k]], -1)
+		_pull_both(nets, twins, ROUNDS + 10 + i)
 		if nets[0].net_velocity != nets[0].player.controller.state.velocity:
 			held += 1
 		var a := _read(nets)
@@ -282,6 +292,40 @@ func _continue(nets: Array, configs: Array, rng: RandomNumberGenerator) -> Array
 	return [differ, held, first]
 
 
+## A second net per player of [param nets], holding the same values.
+func _make_twins(nets: Array, twins: Array, twin_configs: Array) -> void:
+	for net: FcPlayerNet in nets:
+		var twin := FcPlayerNet.new()
+		twin.player = net.player
+		twin._bind(GSNetConfig.new())
+		var identity := GSNetIdentity.new()
+		identity.is_authoritative = true
+		identity.owner_peer_id = net.identity.owner_peer_id
+		twin.identity = identity
+		for f in _fields:
+			twin.set(f, net.get(f))
+		twins.append(twin)
+		twin_configs.append(GSNetConfig.new())
+
+
+## Pulls [param nets] in the batch at [param tick] (-1: each alone through the natives), then [param twins] through the
+## script from the same state: a pull rounds the state of a player somebody plays.
+func _pull_both(nets: Array, twins: Array, tick: int) -> void:
+	var before: Array[GSFpsState] = []
+	for net: FcPlayerNet in nets:
+		before.append(net.player.controller.state.duplicate_state())
+	_set_natives(true, tick >= 0)
+	if tick >= 0:
+		var _n := FcNetPullBatch.pull_all(nets, tick)
+	for net: FcPlayerNet in nets:
+		if tick < 0 or net._batched_tick != tick:
+			net.pull()
+	_set_natives(false, false)
+	for k in twins.size():
+		twins[k].player.controller.state.copy_from(before[k])
+		twins[k].pull()
+
+
 ## Batch on ([param batch]) needs the per-player natives on ([param natives]); both off is the script.
 func _set_natives(natives: bool, batch: bool) -> void:
 	FcNetPullNative.enabled = natives
@@ -290,23 +334,24 @@ func _set_natives(natives: bool, batch: bool) -> void:
 	FcNetPullBatch.enabled = batch
 
 
-## Every net_* field of every player, then its identity's relevance and its snapshot state bytes (all declarations).
+## Every net_* field of every player, then its identity's relevance and aim and its snapshot state bytes (all declarations).
 func _read(nets: Array) -> Array:
 	var out: Array = []
 	for net: FcPlayerNet in nets:
 		for f in _fields:
 			out.append(net.get(f))
 		out.append(net.identity.always_relevant)
+		out.append(net.identity.interest_aim)
 		out.append(net._encode(net.net_vars)[0])
 	return out
 
 
 func _first_diff(a: Array, b: Array) -> String:
-	var per := _fields.size() + 2
+	var per := _fields.size() + 3
 	for j in a.size():
 		if var_to_bytes(a[j]) != var_to_bytes(b[j]):
 			var f := j % per
-			var what: StringName = _fields[f] if f < _fields.size() else [&"always_relevant", &"snapshot bytes"][f - _fields.size()]
+			var what: StringName = _fields[f] if f < _fields.size() else [&"always_relevant", &"interest_aim", &"snapshot bytes"][f - _fields.size()]
 			return "player %d %s: batch %s, other %s" % [j / per, what, a[j], b[j]]
 	return "sizes %d, %d" % [a.size(), b.size()]
 
