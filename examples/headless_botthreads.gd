@@ -146,7 +146,7 @@ static func _first_entry_diff(a: Array, b: Array) -> String:
 
 
 ## The native switches off play the match they play on: bot_native_think's script contacts, commands and tricks;
-## bot_native_pickup's, bot_native_act's, bot_native_drops's, bot_native_unstick's, bot_native_sense's, bot_native_recall's, bot_native_roam's, bot_native_style's, bot_native_calm's, bot_native_fight's and bot_native_goal's script steps.
+## bot_native_pickup's, bot_native_act's, bot_native_drops's, bot_native_unstick's, bot_native_sense's, bot_native_recall's, bot_native_roam's, bot_native_style's, bot_native_calm's, bot_native_fight's, bot_native_goal's and bot_native_body's script steps.
 func _switches_play_the_same(native: PackedStringArray) -> void:
 	# bot_native_think 0: gs-bot packs the contacts, new commands every tick, tricks in script; the same match to the digest.
 	FcBotRows.set_native_think(false)
@@ -155,7 +155,7 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	_check(fresh[0] == native, "bot_native_think 0 (script contacts, new commands, script tricks) plays the match its reused pair plays (%d kills)" % fresh[1])
 	# bot_native_pickup, _act, _drops, _unstick, _sense and _recall 0 (gs-bot 46/47/49/50/66/67, by name): the pickup choice, the
 	# steer, the drop table, the stuck watch, the senses and the search in script, on workers; the same match to the digest.
-	var switches: Array[Array] = [[GSBotBrain, &"native_pickup"], [GSBotBrain, &"native_act"], [GSBotWorld, &"native_drops"], [GSBotUnstick, &"native_enabled"], [GSBotBrain, &"native_sense"], [GSBotBrain, &"native_recall"], [GSBotBrain, &"native_roam"], [GSBotBrain, &"native_style"], [GSBotBrain, &"native_calm"], [GSBotBrain, &"native_fight"], [GSBotBrain, &"native_goal"]]
+	var switches: Array[Array] = [[GSBotBrain, &"native_pickup"], [GSBotBrain, &"native_act"], [GSBotWorld, &"native_drops"], [GSBotUnstick, &"native_enabled"], [GSBotBrain, &"native_sense"], [GSBotBrain, &"native_recall"], [GSBotBrain, &"native_roam"], [GSBotBrain, &"native_style"], [GSBotBrain, &"native_calm"], [GSBotBrain, &"native_fight"], [GSBotBrain, &"native_goal"], [GSBotBrain, &"native_body"]]
 	for sw: Array in switches: (sw[0] as Script).set(sw[1], false)
 	var scripted := await _play(4)
 	for sw: Array in switches: (sw[0] as Script).set(sw[1], true)

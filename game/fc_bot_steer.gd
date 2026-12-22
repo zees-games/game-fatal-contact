@@ -8,10 +8,10 @@ const FcNativePhases := preload("fc_native_phases.gd")
 
 ## gs-bot 0.1.32: a bot stuck on an island with no way off (a surf map with no ride cache) goes back to a spawn. The brain reports again every bot_stranded_sec if that did not free it. Returns whether it respawned.
 static func unstrand(game: Object, bot: FcPlayer, mind: Mind, intent: GSBotIntent) -> bool:
-	if intent == null or not intent.stranded or game == null or not game.has_method(&"respawn_player"):
+	if intent == null or not intent.stranded or game == null or not game.has_method(&"respawn_player"):  # perf-lint: allow dynamic_call only a stranded bot gets past intent.stranded
 		return false
 	mind.ride = null
-	game.call(&"respawn_player", bot.player_id)
+	game.call(&"respawn_player", bot.player_id)  # perf-lint: allow dynamic_call once per stranded bot
 	if mind.brain != null:
 		mind.brain.ride_ended(true)
 	return true
