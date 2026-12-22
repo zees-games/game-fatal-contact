@@ -285,6 +285,7 @@ func _arm(weapon: String) -> Node:
 	# swaps in a new slot object, so the judge saw the launcher's reserve go 12 -> 24 and its loaded count stay 0 (wplc D6).
 	_outside_skips_the_eye(me)
 	if _carries(me, StringName(weapon)):
+		_restock_thrown(me, StringName(weapon))
 		me.hold(slot)
 		await _seconds(0.5)
 		return me
@@ -326,6 +327,13 @@ func _outside_skips_the_eye(me: Node) -> void:
 			for cam: Camera3D in [behind_camera, opponent_camera]:
 				if cam != null and not (watchers as Array).has(cam):
 					(watchers as Array).append(cam)
+
+
+## Gives a spent throwable again: the game puts it away at 0, so holding it back up filmed a grenade nobody has.
+static func _restock_thrown(me: Node, weapon: StringName) -> void:
+	var def: GSWeaponDef = me.arsenal.catalogue.get_def(weapon)
+	if def != null and int(def.slot) == AwWeaponIds.thrown_slot() and me.arsenal.ammo().count(def.ammo_type) < def.cost_per_use:
+		var _given: GSResult = me.arsenal.give(weapon)
 
 
 ## Whether [param me]'s arsenal already carries [param weapon] (in hand or shelved in its slot).
