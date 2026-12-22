@@ -192,6 +192,9 @@ func push_weapon() -> void:
 ## The weapon's row and the command [param fire] its next tick runs, each written only when it changed. [param cooling]:
 ## whether the host takes the cooling lane at all.
 func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
+	# The first push of a bind: a server rig with no view model draws nothing from a reload's ticks (gs-weapon 84).
+	if _buttons == -2:
+		_arsenal.set(&"clock_waits", weapons.role == AwWeaponRig.Role.SERVER and weapons.view_model() == null)  # perf-lint: allow dynamic_call once per bind; an older gs-weapon has no clock_waits
 	var moved: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
 	var buttons := fire.buttons
 	var previous: GSWeaponCommand = weapons._previous_command

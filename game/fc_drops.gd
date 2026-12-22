@@ -254,7 +254,6 @@ func has_work() -> bool:
 
 
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
-##
 ## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
 ## in reach of a pickup is replaced by such an entry.
 func tick(tick: int, players: Dictionary) -> void:
