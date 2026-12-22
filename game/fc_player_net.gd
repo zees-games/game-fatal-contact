@@ -732,7 +732,8 @@ func _bind_state_mirror() -> void:
 	if not net is Object:
 		return
 	var guards := [[player.health, &"alive", true], [player.hitboxes, &"enabled", true], [self, &"_was_dead", false]]  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
-	_no_state_mirror = not FcNetStateMirror.bind(self, net as Object, player, player.controller.state, guards, GSFpsNetSync.timer_scale)
+	_no_state_mirror = not FcNetStateMirror.bind(self, net as Object, player, player.controller.state, guards, GSFpsNetSync.timer_scale,
+			FcNetStateMirror.copies_of(player, player.health, player.arsenal.current() == null))
 
 
 func describe() -> Dictionary:

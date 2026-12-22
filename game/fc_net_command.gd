@@ -116,6 +116,45 @@ func _write(writer: GSNetWriter) -> void:
 					writer.write_svarint(int(entry[i]))
 
 
+## This command as gs-sim's [code]GSSimInputBatch.push_command[/code] takes it, [method _write] being its layout: tick, delta, move x and y, yaw, pitch, move buttons, slot, fire buttons,
+## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always]. One shared row, read before the next command asks.
+func native_row() -> PackedFloat64Array:
+	_row[0] = tick
+	_row[1] = delta
+	_row[2] = move.move.x
+	_row[3] = move.move.y
+	_row[4] = move.yaw
+	_row[5] = move.pitch
+	_row[6] = move.buttons
+	_row[7] = fire.slot
+	_row[8] = fire.buttons
+	_row[9] = weapon
+	_row[10] = view_lag_q
+	_row[11] = view_back
+	_row[12] = view_span
+	_row[13] = 1.0 if lag_always else 0.0
+	return _row
+
+
+## [member view_targets] for the same call, seven numbers each: id, back, span, whether an ease follows, and the ease. Empty for all but a firing command.
+func native_targets() -> PackedInt64Array:
+	if view_targets.is_empty():
+		return _NO_TARGETS
+	var out := PackedInt64Array()
+	out.resize(view_targets.size() * 7)
+	var at := 0
+	for entry: Array in view_targets:
+		for i in entry.size():
+			out[at + (i if i < 3 else i + 1)] = int(entry[i])
+		out[at + 3] = 1 if entry.size() == 6 else 0
+		at += 7
+	return out
+
+
+static var _row: PackedFloat64Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+const _NO_TARGETS: PackedInt64Array = []
+
+
 func _read(reader: GSNetReader) -> void:
 	move = GSFpsCommand.new()
 	move.read(reader)

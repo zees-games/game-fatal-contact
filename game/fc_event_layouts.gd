@@ -63,6 +63,11 @@ const _WEAPON_DROP_NAMES: PackedStringArray = [
 const _SETTLED: PackedFloat64Array = [_VARINT, 0, 0, 0, _VEC3, 20, -_WORLD, _WORLD, _QUAT, 9, 0, 0]
 const _SETTLED_NAMES: PackedStringArray = ["id", "origin", "turn"]
 
+const _TAKEN: PackedFloat64Array = [_VARINT, 0, 0, 0, _VARINT, 0, 0, 0]
+const _TAKEN_NAMES: PackedStringArray = ["id", "taker"]
+const _BULLET_END: PackedFloat64Array = [_VARINT, 0, 0, 0]
+const _BULLET_END_NAMES: PackedStringArray = ["id"]
+
 ## Whether gs-sim reads: -1 until the first event asks. A test may set it to 0 or 1.
 static var native: int = -1
 
@@ -127,6 +132,14 @@ static func weapon_drop(reader: GSNetReader) -> Dictionary:
 
 static func weapon_settled(reader: GSNetReader) -> Dictionary:
 	return _placed(_read(reader, _SETTLED, _SETTLED_NAMES))
+
+
+static func taken(reader: GSNetReader) -> Dictionary:
+	return _read(reader, _TAKEN, _TAKEN_NAMES)
+
+
+static func bullet_end(reader: GSNetReader) -> Dictionary:
+	return _read(reader, _BULLET_END, _BULLET_END_NAMES)
 
 
 # The origin and the turn of a dropped weapon as the one transform its readers take.

@@ -615,7 +615,9 @@ static func write_taken(id: int, taker: int) -> PackedByteArray:
 
 
 static func read_taken(reader: GSNetReader) -> Dictionary:
-	var out := {"id": reader.read_varint(), "taker": reader.read_varint()}
+	var out := _Layouts.taken(reader)
+	if not out.is_empty(): return out
+	out = {"id": reader.read_varint(), "taker": reader.read_varint()}
 	out["ok"] = reader.ok()
 	return out
 
@@ -697,7 +699,9 @@ static func write_bullet_end(id: int) -> PackedByteArray:
 
 
 static func read_bullet_end(reader: GSNetReader) -> Dictionary:
-	var out := {"id": reader.read_varint()}
+	var out := _Layouts.bullet_end(reader)
+	if not out.is_empty(): return out
+	out = {"id": reader.read_varint()}
 	out["ok"] = reader.ok()
 	return out
 

@@ -111,7 +111,7 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 	FcFrameProbe.add(&"predict", t)
 	# After the predict, which rounds the command as the wire does: the copies sent again are the rounded ones.
 	var batch := _native_batch()
-	if batch != null:
+	if batch != null and not (_batch_rows and batch.call(&"push_command", command.native_row(), command.native_targets())):  # perf-lint: allow dynamic_call one call a tick, an optional library's class
 		var body := GSNetWriter.new(32)
 		command._write(body)
 		batch.call(&"push", tick, command.delta, fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK), body.to_bytes(), body.bit_length())  # perf-lint: allow dynamic_call one call a tick, an optional library's class
@@ -212,6 +212,8 @@ func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> Packe
 ## below: `cl_native_input 0`, or a gs-sim without it.
 var _input_batch: RefCounted = null
 var _input_batch_asked := false
+## Whether the library writes a command's fields too (`push_command`), not only packs written ones.
+var _batch_rows := false
 
 
 func _native_batch() -> RefCounted:
@@ -219,15 +221,21 @@ func _native_batch() -> RefCounted:
 		_input_batch_asked = true
 		if ClassDB.class_exists(&"GSSimInputBatch") and FcFrameProbe.launch_value("cl_native_input") != "0":
 			_input_batch = ClassDB.instantiate(&"GSSimInputBatch") as RefCounted
+			_batch_rows = _input_batch != null and _input_batch.has_method(&"encode_command")
 	return _input_batch
 
 
 ## [method encode_input] in one call: only this command's own fields are written here.
 func _encode_native(batch: RefCounted, command: FcNetCommand) -> PackedByteArray:
-	var body := GSNetWriter.new(32)
-	command._write(body)
 	var oldest := net.local_inputs().oldest()
 	var limits := PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()])
+	if _batch_rows:
+		var packed: PackedByteArray = batch.call(&"encode_command", net.encode_ack(), command.native_row(), command.native_targets(),  # perf-lint: allow dynamic_call one call a tick, an optional library's class
+				oldest.tick if oldest != null else command.tick, limits)
+		if not packed.is_empty():
+			return packed
+	var body := GSNetWriter.new(32)
+	command._write(body)
 	var packed: PackedByteArray = batch.call(&"encode", command.tick, command.delta, command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK),  # perf-lint: allow dynamic_call one call a tick, an optional library's class
 			body.to_bytes(), body.bit_length(), oldest.tick if oldest != null else command.tick, limits)
 	var out := net.encode_ack()

@@ -48,6 +48,9 @@ var snapshots_coalesced: int = 0
 static var coalesce: bool = GSPlatform.is_web()
 
 var _held: Array[PackedByteArray] = []
+## gs-sim's [code]GSSimSnapshotHold[/code], which holds them and picks the newest tick's in place of [member _held] and the loop of [method _flush_held]. Null for the script:
+## an older library, [code]--cl_native_coalesce 0[/code] or [code]?cl_native_coalesce=0[/code] on a page.
+var _hold: RefCounted = null
 
 ## Sends dropped because there was no peer to send them on.
 var dropped: int = 0
@@ -60,6 +63,8 @@ var _link_live: Variant = null
 
 func _init() -> void:
 	channel = CHANNEL
+	if ClassDB.class_exists(&"GSSimSnapshotHold") and FcFrameProbe.launch_value("cl_native_coalesce") != "0":
+		_hold = ClassDB.instantiate(&"GSSimSnapshotHold") as RefCounted
 
 
 static func attached_to(
@@ -188,6 +193,11 @@ func _net_snapshot(payload: PackedByteArray) -> void:
 	if bridge == null:
 		return
 
+	if coalesce and _hold != null:
+		if _hold.call(&"hold", payload):  # perf-lint: allow dynamic_call one call a snapshot, an optional library's class
+			_flush_held.call_deferred()
+		return
+
 	if coalesce:
 		if _held.is_empty():
 			_flush_held.call_deferred()
@@ -208,6 +218,14 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 ## Applies the held snapshots of the newest tick (every part of it, in arrival order) and
 ## drops the rest. Peeking the tick is a 32-bit read; the decode is what is saved.
 func _flush_held() -> void:
+	if _hold != null:
+		var parts: Array[PackedByteArray] = _hold.call(&"take")  # perf-lint: allow dynamic_call once a poll and once an event, an optional library's class
+		if parts.is_empty() or bridge == null:
+			return
+		snapshots_coalesced = _hold.call(&"dropped")  # perf-lint: allow dynamic_call once a poll, an optional library's class
+		for part in parts:
+			_apply_snapshot(part)
+		return
 	if _held.is_empty():
 		return
 	var held := _held

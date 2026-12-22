@@ -28,12 +28,45 @@ static func apply(groups_on: bool) -> void:
 
 
 ## Hands [param sync]'s hook to the batch of [param net]. False when this library or gs-net cannot take it, which does not change while the client runs.
-static func bind(sync: Object, net: Object, body: Node3D, state: Object, guards: Array, timer_scale: float) -> bool:  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
+static func bind(sync: Object, net: Object, body: Node3D, state: Object, guards: Array, timer_scale: float, copies: Array) -> bool:  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
 	var interpolator: Variant = net.get(&"interpolator")  # perf-lint: allow dynamic_call once per remote player, by name for an older gs-net
 	var batch: Variant = (interpolator as Object).get(&"snapshot_batch") if interpolator is Object else null  # perf-lint: allow dynamic_call once per remote player
 	if not batch is Object or not (batch as Object).has_method(&"bind_state_mirror"):
 		return false
-	return bool((batch as Object).call(&"bind_state_mirror", sync, state, body, &"last_state_tick", guards, timer_scale))  # perf-lint: allow dynamic_call once per remote player
+	if not bool((batch as Object).call(&"bind_state_mirror", sync, state, body, &"last_state_tick", guards, timer_scale)):  # perf-lint: allow dynamic_call once per remote player
+		return false
+	# Without it (gs-net before API 40) the mirror does the movement alone, and any other change runs the hook.
+	if copies_on and (batch as Object).has_method(&"bind_state_copies"):  # perf-lint: allow dynamic_call once per remote player
+		(batch as Object).call(&"bind_state_copies", sync, copies)  # perf-lint: allow dynamic_call once per remote player
+	return true
+
+
+## [code]--cl_native_state_copies 0[/code], or [code]?cl_native_state_copies=0[/code] on a page: a change of [method copies_of]'s declarations runs the script hook.
+static var copies_on: bool = preload("fc_frame_probe.gd").launch_value("cl_native_state_copies") != "0"
+
+
+## What [method FcPlayerNet._net_state_applied] only copies onto [param player], as [code]GSNetSnapshotBatch.bind_state_copies[/code] takes it: `[property, object, target, offset, as float]`.
+## [code]net_alive[/code] is not here: a death or a respawn is the hook's. [param unarmed]: the copy holds no weapon, so a shot only moves the mirror fields; else [method FcPlayerNet._push_weapons] may owe its arsenal a push.
+static func copies_of(player: Object, health: Object, unarmed: bool) -> Array:  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
+	var rows: Array = [  # perf-lint: allow all once per remote player, passed to a Rust #[func] VarArray param (typed fails, error 1337)
+		[&"net_health", health, &"health", 0, true],
+		[&"net_armour", health, &"armour", 0, true],
+		[&"net_blind", player, &"blinded", 0, false],
+		[&"net_challenge", player, &"challenge", -1, false],
+		[&"net_challenge_value", player, &"challenge_value", 0, false],
+		[&"net_app_points_on", player, &"app_points_on", 0, false],
+		[&"net_app_points", player, &"app_points", 0, false],
+		[&"net_beacon", player, &"beacon", 0, false],
+		[&"net_flashlight", player, &"flashlight", 0, false],
+		[&"net_protected", player, &"protected_view", 0, false],
+		[&"net_invulnerable", player, &"invulnerable_view", 0, false],
+	]
+	if unarmed:
+		rows.append([&"net_fire_seq", player, &"mirror_fire_seq", 0, false])  # perf-lint: allow alloc once per remote player
+		rows.append([&"net_fire_kind", player, &"mirror_fire_kind", 0, false])  # perf-lint: allow alloc once per remote player
+		rows.append([&"net_switching", player, &"mirror_switching", 0, false])  # perf-lint: allow alloc once per remote player
+		rows.append([&"net_reloading", player, &"mirror_reloading", 0, false])  # perf-lint: allow alloc once per remote player
+	return rows
 
 
 static func bind_cvars(add_cvar: Callable, groups_on: Callable) -> void:
