@@ -139,7 +139,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	var kind := _figure_hold()
 	_figure_hold_rest(kind, drawn)
 	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == HOLD_MELEE:
-		figure.swing()
+		_strike_figure()
 	_figure_fire_seq = seq
 
 	_animate_windup()
@@ -199,8 +199,9 @@ func _figure_hold() -> int:
 		var def := weapon_catalogue().get_def(id) if id != &"" else null
 		var picked := HOLD_NONE
 		if def != null:
-			picked = HOLD_MELEE if def.slot == AwWeaponIds.SLOT_MELEE else (
-				HOLD_NONE if def.slot == AwWeaponIds.thrown_slot() else HOLD_GUN)
+			_figure_throws = def.slot == AwWeaponIds.thrown_slot()
+			# A grenade is held as a blade is: in a closed fist, with the arms tucked at a run.
+			picked = HOLD_MELEE if _figure_throws or def.slot == AwWeaponIds.SLOT_MELEE else HOLD_GUN
 		var was_gun := _figure_hold_kind == HOLD_GUN
 		_figure_hold_id = id
 		_figure_hold_kind = picked
@@ -211,6 +212,14 @@ func _figure_hold() -> int:
 			# Only a gun taken up from empty hands (a spawn): a switch between guns has its own swap to cover the build.
 			_figure_hold_wait = not was_gun and not _figure_gun_drawn()
 	return HOLD_NONE if _figure_hold_wait else _figure_hold_kind
+
+
+## A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
+func _strike_figure() -> void:
+	if _figure_throws:
+		figure.throw_release()
+	else:
+		figure.swing()
 
 
 ## Whether the held gun's model is in the hand (or there is no model node to ask).
@@ -224,6 +233,8 @@ func _figure_gun_drawn() -> bool:
 ## True from a gun hold being chosen until its model is drawn ([method _figure_hold]).
 var _figure_hold_wait := false
 var _figure_hold_waited := 0
+## True while the hand holds something thrown ([method _strike_figure]).
+var _figure_throws := false
 ## A gun with no model to draw is not waited for past this many frames.
 const HOLD_WAIT_FRAMES := 90
 
@@ -409,7 +420,7 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 	_figure_hold_rest(kind, drawn)
 	var swing := out[o + 6] != 0.0
 	if swing:
-		figure.swing()
+		_strike_figure()
 	if render_parity:
 		var v := _stride_v
 		var speed := Vector2(v.x, v.z).length()

@@ -433,7 +433,7 @@ func run_grenades(target: FcPlayer) -> void:
 		var art := AwWeaponArtTable.get_art(id)
 		var _e := held.equip(art)
 		held.visible = true
-		fig.set_hold(FcPlayer.HOLD_NONE)
+		fig.set_hold(FcPlayer.HOLD_MELEE)
 		for i in SETTLE:
 			fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
 			fig.animate(0.0, 1.0 / 60.0)
@@ -446,6 +446,25 @@ func run_grenades(target: FcPlayer) -> void:
 		suite._check(off.dot(out) >= GRENADE_OUT_M.x and off.dot(out) <= GRENADE_OUT_M.y,
 				"%s by others: its middle is %.3f m out of the palm (%.2f to %.3f)" % [id, off.dot(out), GRENADE_OUT_M.x, GRENADE_OUT_M.y], str(need))
 		suite._check(side < MAX_GRENADE_SIDE_M, "%s by others: %.3f m off the palm's middle (under %.2f)" % [id, side, MAX_GRENADE_SIDE_M], str(need))
+	_grenade_thrown(target)
+
+
+## Others see the throw: a grenade's use whips the arm over, and the hand is a fist while it holds one.
+func _grenade_thrown(target: FcPlayer) -> void:
+	var fig: Node3D = target.figure
+	var was: Array = [target.mirrored, target.mirror_weapon, target.mirror_fire_seq]
+	target.mirrored = true
+	target.mirror_weapon = GRENADES[0]
+	target._animate_figure(target.controller.state, 1.0 / 60.0)
+	suite._check(fig.hold == FcPlayer.HOLD_MELEE, "a held grenade closes the hand round it", str(fig.hold))
+	var idle: bool = fig.arms.release_at >= 1.0
+	target.mirror_fire_seq += 1
+	target._animate_figure(target.controller.state, 1.0 / 60.0)
+	suite._check(idle and fig.arms.release_at < 1.0, "a grenade's use throws the arm over", "release at %.2f" % fig.arms.release_at)
+	target.mirrored = was[0]
+	target.mirror_weapon = was[1]
+	target.mirror_fire_seq = was[2]
+	target._animate_figure(target.controller.state, 1.0 / 60.0)
 
 
 ## The way the firing palm faces: square to the wrist-to-knuckle line, on the side the fingers curl to.
