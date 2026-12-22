@@ -135,7 +135,7 @@ func _test_atrium() -> void:
 	# [b]All three moved on 2026-09-22, which is the first time that has happened and does not
 	# weaken the check.[/b] They moved for one cause — every climb on every map was above the jump
 	# apex — but they are still three separate changes to three separate maps.
-	var expected := {&"dm_atrium": "1.7.1", &"dm_pit": "1.5.0", &"dm_box": "1.4.0"}
+	var expected := {&"dm_atrium": "1.8.0", &"dm_pit": "1.5.0", &"dm_box": "1.4.0"}
 	var wrong := PackedStringArray()
 
 	for id: StringName in expected:
@@ -598,6 +598,62 @@ func _test_atrium() -> void:
 		rampart_hidden.is_empty(),
 		"and the perch sees the whole length of it",
 		", ".join(rampart_hidden)
+	)
+
+	# --- The east dock (1.8.0) ----------------------------------------------
+	# The south stair, walked: held north, jump never pressed.
+	walker.controller.teleport(Vector3(21.0, 0.2, 24.0))
+
+	var up_dock := GSFpsCommand.new()
+	up_dock.move = Vector2(0.0, 1.0)
+	var on_dock := false
+
+	for tick in range(tick_rate * 3):
+		walker.controller.apply_command(up_dock)
+		walker.controller.simulate_tick(tick_rate * 52 + tick, delta)
+
+		var at: Vector3 = walker.controller.state.position
+
+		if walker.controller.state.is_grounded() and at.y > 2.47 and at.z < 15.0:
+			on_dock = true
+			break
+
+	_check(
+		on_dock,
+		"a bot walks the south stair onto the east dock",
+		"ended at %s" % str(walker.controller.state.position)
+	)
+
+	# The crates, jumped: from the floor north of the spawn lane onto each top in turn.
+	walker.controller.teleport(Vector3(25.0, 0.1, 10.0))
+
+	var hops: Array[Vector3] = [Vector3(25.0, 0.9, 5.5), Vector3(25.0, 1.8, 2.0), Vector3(21.5, 2.52, 2.0)]
+	var dock_landed := 0
+	var dock_tick := tick_rate * 56
+
+	for goal: Vector3 in hops:
+		for tick in range(tick_rate * 4):
+			var at: Vector3 = walker.controller.state.position
+			var to := Vector2(goal.x - at.x, at.z - goal.z)
+			var grounded := walker.controller.state.is_grounded()
+
+			if grounded and absf(at.y - goal.y) < 0.05 and to.length() < 1.0:
+				dock_landed += 1
+				break
+
+			var hop_up := GSFpsCommand.new()
+			hop_up.move = to.limit_length(1.0) * 0.6
+			hop_up.set_button(GSFpsCommand.BUTTON_JUMP, grounded and at.y < goal.y - 0.05 and to.length() < 3.2)
+			walker.controller.apply_command(hop_up)
+			walker.controller.simulate_tick(dock_tick, delta)
+			dock_tick += 1
+
+		print("  ..    dock hop to %s: at %s" % [str(goal), str(walker.controller.state.position)])
+
+	_check(
+		dock_landed == hops.size(),
+		"and jumps the two crates on its east face onto it",
+		"%d of %d, ended at %s" % [dock_landed, hops.size(), str(walker.controller.state.position)]
 	)
 
 	walker.queue_free()
