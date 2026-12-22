@@ -158,8 +158,9 @@ func _batched_sight_parity(game: FcGame, id: StringName) -> void:
 ## gs-sim's occupancy count against the script's, on a seeded set. Returns how many checks it made.
 func _pick_parity() -> int:
 	if not FcSpawnPick.has_kernel():
-		print("PICK: no GSSimSpawnPick in this gs-sim; occupancy waits for a release")
-		return 0
+		# The game ships gs-sim, and every release the pin allows has the class: the script's answer alone proves nothing.
+		_check(false, "the library has GSSimSpawnPick", "gs-sim is missing or older than its spawn pick")
+		return 1
 	var og := RandomNumberGenerator.new()
 	og.seed = 7
 	var sites := PackedVector3Array()
