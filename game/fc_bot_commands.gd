@@ -135,8 +135,9 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick: int, tick_r
 	_ints[i + 1] = flags
 	_ints[i + 2] = GSBotIntentTable.bits_of(intent)
 	_ints[i + 3] = slot
-	# Only a bot that drew a kit switches; one on the default loadout plays as it always has.
-	_ints[i + 4] = FcBots.gun_wanted(bot, mind, world, me, intent, tick) if not throwing and bot.has_meta(&"bot_loadout") else 0
+	# Only a bot that drew a kit switches; one on the default loadout plays as it always has. Asked during a throw too: gs-sim
+	# drops it unless the throw ends this tick, when script changes guns as well.
+	_ints[i + 4] = FcBots.gun_wanted(bot, mind, world, me, intent, tick) if bot.has_meta(&"bot_loadout") else 0
 	_ints[i + 5] = mind.seed
 	_at[k] = me.position
 	var f := k * FLOATS

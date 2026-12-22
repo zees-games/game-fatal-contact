@@ -198,8 +198,8 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 			# A throw that starts on a held-back turn keeps that view (see FcBots._turn_beat).
 			mind.throw_view = Vector2(got[k * TURNED + 2], got[k * TURNED + 3])
 			var fire: GSWeaponCommand = pair[1]
-			fire.yaw = mind.throw_view.x
-			fire.pitch = mind.throw_view.y
+			fire.yaw = got[k * TURNED + 2]
+			fire.pitch = got[k * TURNED + 3]
 		mind.t_me = null
 		mind.t_world = null
 		mind.t_intent = null

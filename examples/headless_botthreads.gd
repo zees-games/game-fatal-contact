@@ -8,6 +8,7 @@ const FcBotCommands := preload("../game/fc_bot_commands.gd")
 const FcBotCoast := preload("../game/fc_bot_coast.gd")
 const FcBotState := preload("../game/fc_bot_state.gd")
 const Tables := preload("botthreads_tables.gd")
+const Throw := preload("botthreads_throw.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
@@ -25,7 +26,7 @@ const SECONDS := 20.0
 const THREADS := [0, 0, 1, 4, 8]
 
 const SECTIONS := 8
-const CHECKS := 57
+const CHECKS := 60
 
 ## `bot_native_refresh`'s parity: seeded matches of this many bots, this long, on these maps, script against gs-sim.
 const REFRESH_BOTS := 31
@@ -108,8 +109,8 @@ func _run() -> void:
 func _imported_map() -> void:
 	if FcMap.by_id(IMPORTED_MAP) == null:
 		print("skip %s: not linked" % IMPORTED_MAP)
-		_check(true, "(skipped: no imported map linked)")
-		_check(true, "(skipped: no imported map linked)")
+		for i in 3:
+			_check(true, "(skipped: no imported map linked)")
 	else:
 		var off := await _play(0, IMPORTED_MAP)
 		var off_again := await _play(0, IMPORTED_MAP)
@@ -206,6 +207,13 @@ func _switches_play_the_same(native: PackedStringArray) -> void:
 	_check(tiered[0].size() > 10 and coasted[0] == tiered[0] and batched_after == before + batched, "bot_coast_native 0 (script coast, one bot at a time) plays the tiered match the native coast plays (%d kills, %d)" % [coasted[1], tiered[1]])
 	_coast_matches_script()
 	_schedule_gate_matches_script()
+	# The matches above play default loadouts, which never change guns.
+	var players: Array = []
+	var game := await _contacts_game(players)
+	var slots := Throw.slots(game, players[0], float(TICK_RATE))
+	_check(slots.is_empty() or (slots[0] == slots[2] and slots[1] == slots[0]), "a kit bot goes back to its primary on the tick its throw ends, in script and in gs-sim's presses (script, gs-sim, primary: %s)" % [slots])
+	remove_child(game)
+	game.queue_free()
 
 
 ## gs-sim's GSSimBotCoast works the coasting views and recoil previews [method FcBots._coast] and
@@ -569,7 +577,7 @@ func _brain_phases_threaded(match_digests: PackedStringArray) -> void:
 func _contacts_parity(expected: PackedStringArray) -> void:
 	if not GSSim.has(&"contacts"):
 		print("skip: this gs-sim has no contact build")
-		for i in 7:
+		for i in 10:
 			_check(true, "(skipped: no gs-sim contact build)")
 		return
 	var players: Array = []
