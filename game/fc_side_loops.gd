@@ -5,18 +5,27 @@ extends RefCounted
 
 ## The counts of `fc_shot_stats.gd` and the class of a miss; read at a match's start and at a reset.
 static var shot_stats := true
+## Movement scales are written when an effect, a carrier or a player's tunables change, not looked for on every player each tick.
+static var effect_events := true
+## Counts the writes of any player's tunables: `fc_effects.gd` scales everybody again when it moved.
+static var speed_writes := 0
 
 
 static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_shot_stats", shot_stats, "GameSpice Sim counts the shots and classes the misses, from the next match", _set_shot_stats)
+	_bind(add_cvar, "sv_effect_events", effect_events, "effect speeds are written when something changed them", _set_effect_events)
 
 
 static func _bind(add_cvar: Callable, cvar: String, on: bool, what: String, changed: Callable) -> void:
-	add_cvar.call(cvar, "1" if on else "0", "1: %s; 0: the script." % what, GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(changed)
+	add_cvar.call(cvar, "1" if on else "0", "1: %s; 0: the script's loop." % what, GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(changed)
 
 
 static func _set_shot_stats(_old: String, value: String) -> void:
 	shot_stats = value.to_float() >= 0.5
+
+
+static func _set_effect_events(_old: String, value: String) -> void:
+	effect_events = value.to_float() >= 0.5
 
 
 ## A new [param cls] when [param on] and the library has it, else null for the script's path.

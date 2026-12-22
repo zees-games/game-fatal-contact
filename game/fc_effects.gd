@@ -3,6 +3,7 @@ extends Node
 const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Status effects in Fatal Contact, and the one line that makes them count.
 ##
@@ -55,6 +56,13 @@ const BASE_SPEED := &"fc_base_speed"
 var game: Node = null
 
 var manager: GSEffectManager = null
+## Whether the manager says when a scale moved (gs-effects' `scales_changed`); without it every player is looked at each tick.
+var _told := false
+## Who to scale at the next tick, and what the last pass over everybody saw.
+var _scale_due: Dictionary[int, bool] = {}
+var _writes_seen := -1
+var _carriers_seen: Array[int] = []
+var _carry_seen := 1.0
 
 
 func setup() -> GSResult:
@@ -73,6 +81,9 @@ func setup() -> GSResult:
 
 	manager.damaged.connect(_on_damaged)
 	manager.healed.connect(_on_healed)
+	_told = manager.has_signal(&"scales_changed")
+	if _told:
+		var _c := manager.connect(&"scales_changed", _on_scales_changed)
 
 	_bind_combat()
 
@@ -280,7 +291,8 @@ func tick(_delta: float) -> void:
 
 ## Movement effects reach the controller through its tunables.
 ##
-## [b]Re-applied every tick from a base rather than multiplied in place.[/b] Scaling the
+## Only for those something changed for ([member _scale_due]); everybody again when tunables were written or a flag changed hands.
+## [b]Re-applied from a base rather than multiplied in place.[/b] Scaling the
 ## live value each tick compounds — a 0.7 slow becomes 0.49 after two ticks and 0.0000
 ## after fifty — and the player then stops dead with every number about the effect
 ## correct. The base is the map's own tunables and the scale is re-derived from
@@ -292,27 +304,41 @@ func _apply_movement() -> void:
 	if game.objectives != null and game.objectives.ctf != null:
 		carriers = game.objectives.carrier_ids()
 		carry = game.objectives.ctf.rules.carrier_speed
-	for id in game.player_ids():
-		var player: FcPlayer = game.player_for(id)
-		if player == null or player.controller == null:
-			continue
-		var tunables := player.controller.tunables
-		if tunables == null:
-			continue
-		var scale := manager.move_speed_scale(id)
-		if carriers.has(id):
-			scale *= carry
-		# A non-null default: Object.get_meta's default parameter IS null, so passing null is passing nothing, and the
-		# engine then pushes "the object does not have any 'meta' values with the key" once per player per tick.
-		var base := float(tunables.get_meta(BASE_SPEED, -1.0))
-		if base < 0.0:
-			base = tunables.max_speed
-			tunables.set_meta(BASE_SPEED, base)
-		# Written only when it moves: every write bumps the tunables' revision, which drops the motor's cached native
-		# settings (two arrays rebuilt per player per tick when this assigned the same value every tick).
-		var speed := base * scale
-		if tunables.max_speed != speed:
-			tunables.max_speed = speed
+	if _told and FcSideLoops.effect_events and _writes_seen == FcSideLoops.speed_writes \
+			and carry == _carry_seen and carriers == _carriers_seen:
+		for id in _scale_due:
+			_scale_speed(id, carry if carriers.has(id) else 1.0)
+	else:
+		for id in game.player_ids():
+			_scale_speed(id, carry if carriers.has(id) else 1.0)
+		_writes_seen = FcSideLoops.speed_writes
+		_carry_seen = carry
+		_carriers_seen = carriers
+	_scale_due.clear()
+
+
+func _on_scales_changed(entity: int) -> void:
+	_scale_due[entity] = true
+
+
+func _scale_speed(id: int, carry: float) -> void:
+	var player: FcPlayer = game.player_for(id)
+	if player == null or player.controller == null:
+		return
+	var tunables := player.controller.tunables
+	if tunables == null:
+		return
+	# A non-null default: Object.get_meta's default parameter IS null, so passing null is passing nothing, and the
+	# engine then pushes "the object does not have any 'meta' values with the key" once per player per tick.
+	var base := float(tunables.get_meta(BASE_SPEED, -1.0))
+	if base < 0.0:
+		base = tunables.max_speed
+		tunables.set_meta(BASE_SPEED, base)
+	# Written only when it moves: every write bumps the tunables' revision, which drops the motor's cached native
+	# settings (two arrays rebuilt per player per tick when this assigned the same value every tick).
+	var speed := base * (manager.move_speed_scale(id) * carry)
+	if tunables.max_speed != speed:
+		tunables.max_speed = speed
 
 
 func _on_damaged(entity: int, amount: float, type: StringName, source: int) -> void:

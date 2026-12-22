@@ -2,6 +2,7 @@
 extends "fc_player_pose_batch.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 func _solid_hulls() -> Array:
 	return solid_hulls_fn.call(player_id, _hull_tick) if solid_hulls_fn.is_valid() else []
@@ -66,6 +67,7 @@ func _build_controller() -> void:
 	controller.drive = GSFpsController.Drive.EXTERNAL
 	controller.tick_rate = _tick_rate
 	controller.tunables = tunables
+	FcSideLoops.speed_writes += 1
 	controller.register_service = false
 	controller.register_default_actions = false
 	# No run HUD reads the movement stats (jumps, strafe sync) in FC: not folded every tick per player.
@@ -372,6 +374,7 @@ func apply_class_movement(def: GSPlayerClassDef) -> void:
 
 	var _n := GSPlayerClassApply.to_movement(def, controller.tunables, _class_base)
 	FcPlayerTunables.apply_class_attributes(def, controller.tunables)
+	FcSideLoops.speed_writes += 1
 	first_person_look_down_back = look_down_back_of(def)
 
 ## Puts this player's movement on what the map asks for: [param overrides] (keys from [constant
@@ -382,6 +385,7 @@ func apply_map_movement(overrides: Dictionary) -> void:
 		return
 
 	var base := fc_tunables()
+	FcSideLoops.speed_writes += 1
 
 	for key: String in SURF_TUNABLES:
 		var value := float(overrides.get(key, base.get(key)))
@@ -546,6 +550,7 @@ func apply_movement_rules(rules: Dictionary) -> void:
 	if controller == null or controller.tunables == null:
 		return
 
+	FcSideLoops.speed_writes += 1
 	for key in rules:
 		if not MOVEMENT_RULES.has(String(key)):
 			continue
