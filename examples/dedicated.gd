@@ -53,6 +53,7 @@ func _run() -> void:
 
 	if built:
 		_test_module_loaded()
+		_test_profiler_commands()
 		_test_client_spawn()
 		await _test_services()
 		await _check_ban_follows_the_account()
