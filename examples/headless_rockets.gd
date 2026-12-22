@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 58
+const EXPECTED_CHECKS := 60
 
 var _checks := 0
 var _failed := 0
@@ -422,15 +422,21 @@ func _test_view_and_menu(game: FcGame) -> void:
 			"the %s leaves a smoke trail behind it in world space (never a hair-thin dart)" % id, str(trail))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Fuse") != null, "the grenade launcher's round is its own, fused")
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
-	var puff := ((drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).mesh as QuadMesh).material as StandardMaterial3D
-	_check(puff.albedo_texture is GradientTexture2D and (puff.albedo_texture as GradientTexture2D).fill == GradientTexture2D.FILL_RADIAL,
-		"the smoke puff is a soft round texture, never a flat square")
+	var trail_node := drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D
+	var puff := (trail_node.mesh as QuadMesh).material as StandardMaterial3D
+	_check(puff.albedo_texture != null and not puff.albedo_texture is GradientTexture2D and trail_node.angle_max - trail_node.angle_min > 90.0,
+		"the smoke puff is a ragged texture spun to any angle, never a square or a smooth ball")
+	_check(puff.billboard_keep_scale, "a puff keeps its scale, so one not born yet is not a black ball on the rocket")
 	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
 	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
 	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D
-	_check(flame != null and flame.position.z > 0.4 and ((flame.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture != null,
+	_check(flame != null and flame.position.z > 0.2 and flame.position.z < 0.35 and ((flame.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture != null,
 		"a rocket has a soft flame at its tail, so from behind it is not a flat black or orange disc", str(flame))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
+	var shell: Node3D = view.call(&"_make", &"grenade_launcher", false)
+	_check(shell.get_node_or_null(^"Flame") == null and shell.get_node_or_null(^"Trail") == null and shell.get_node_or_null(^"Fuse") != null,
+		"the grenade launcher's own round has no rocket motor, only its fuse light", str(shell.get_children()))
+	shell.free()
 	view.queue_free()
 	_test_muzzle_start(game)
 
