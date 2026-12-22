@@ -110,6 +110,11 @@ func _add_bot_mind_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			(GSBotBrain as Script).set(&"native_walk", new_value.to_float() >= 0.5))
+	add_cvar("bot_native_fetch", "1",
+		"Bots go for weapons on the floor in the native mind. 0: script looks and walks, the same way.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			(GSBotBrain as Script).set(&"native_fetch", new_value.to_float() >= 0.5))
 
 
 ## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.

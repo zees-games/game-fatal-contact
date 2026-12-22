@@ -85,7 +85,7 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - `bot_native_command` (needs the think tiers): each intent becomes a command in the table too (`GSSimBotTable.act`, `game/fc_bot_commands.gd`): buttons, the throw's draw, cook and release, the command's limits, the beat and the turn. The table owns the throw and hands a copy to the `Mind`. Script still respawns a stranded bot, steers a surf ride, and reads the arsenal and its recoil numbers.
 - `bot_state_native 0`, `bot_coast_native 0`, `bot_native_think 0`, fewer bots than `FcBotThreads.MIN_BOTS`, or a gs-sim without the module: script, from where the table left off. `headless_botthreads` plays both and needs the same digests.
 
-## Bots' memory (`bot_native_sense`, `bot_native_recall`, `bot_native_roam`, `bot_native_style`, `bot_native_calm`, `bot_native_fight`, `bot_native_goal`, `bot_native_body`, `bot_native_walk`)
+## Bots' memory (`bot_native_sense`, `bot_native_recall`, `bot_native_roam`, `bot_native_style`, `bot_native_calm`, `bot_native_fight`, `bot_native_goal`, `bot_native_body`, `bot_native_walk`, `bot_native_fetch`)
 
 - gs-sim's `GSSimBotMind` keeps a bot's memory: its target, when and where it was last seen, pain, sounds and the rolls made when it is lost.
 - `bot_native_sense` (gs-bot API 66): noticing pain, seeing and hearing are one `sense` call a think. `bot_native_recall` (gs-bot API 67) needs it on: searching for a lost target, listening and picking the next waypoint are `recall` and `waypoint` calls.
@@ -97,7 +97,8 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - `bot_native_body` (gs-bot API 73) needs all the others above and `bot_native_unstick` on: a whole think's choice, intent, tricks and unstick are one `think_act` call. The mind keeps the rolls, the first shot, the strafe and the hesitation between thinks. Script goes on where it stops: a route, a waypoint, a vantage point, cover or a wall probe.
 - gs-bot's script fields hold the same values (the strafe only while script acts), so either switch can change during a match and script carries on from there.
 - `bot_native_walk` (gs-bot API 74): the mind owns the route. It calls `route_detail` and `ladder` on the world itself, passes the corners and begins a ride, so a think that needs a new route no longer goes back to script.
-- Still in script: policy, walking to pickups (the choice is native, `bot_native_pickup`), and an aim solver's lead.
+- `bot_native_fetch` (gs-bot API 75): the mind keeps the pickup errand and the drops, handed over when they changed, and walks to a weapon and takes it inside the think. Only a choice asks script, for the loadout and the sight.
+- Still in script: policy, and an aim solver's lead.
 - An older gs-bot or gs-sim runs the script steps. gs-bot's `examples/native_parity_mind.gd` compares both to the bit, and `headless_botthreads` compares whole matches.
 
 ## Activity column (`sv_native_activity`)
