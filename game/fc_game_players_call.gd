@@ -277,6 +277,7 @@ func _run_roster_passes(fine: bool) -> void:
 		_lanes_due = false
 		var t_lp := Time.get_ticks_usec() if fine else 0
 		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
+		_spread_pass.begin(_native_tick.state)
 		if fine:
 			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
 
@@ -285,6 +286,13 @@ func _run_roster_passes(fine: bool) -> void:
 ## With [member FcPlayer.post_rows_lean] the row arrays keep their size across ticks (written in place, grown only past
 ## the largest flush), without it they are appended to and cleared each flush.
 func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
+	if row >= 0 and _spread_pass.on and _spread_pass.take(player, _tick):
+		# What [method _post_outcome]'s fast path does for an idle row.
+		if not _protect_anchor.is_empty():
+			_protect_anchor.erase(id)
+		player.protected_view = false
+		post_outcome_fast_count += 1
+		return
 	var k := _post_count
 	_post_count = k + 1
 	if FcPlayer.post_rows_lean:

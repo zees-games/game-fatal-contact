@@ -12,7 +12,7 @@ const MASTER := "sv_native_tick"
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
 		"sv_native_post_head", "sv_native_players_rows", "sv_native_lanes",
-		"sv_native_weapon_lanes"],
+		"sv_native_weapon_lanes", "sv_native_weapon_spread"],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,

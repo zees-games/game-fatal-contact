@@ -44,6 +44,16 @@ var _lane_push := Callable()
 ## The weapon lane [code]FcLanePass[/code] answered for [member lane_tick] (gs-weapon's LANE_*; -1 ask the script).
 var lane: int = -1
 var lane_tick: int = -1
+## Moves when the weapon's row or the command does ([method push_hands]).
+var hands_rev: int = 0
+## [member hands_rev] and the tick of the weapon's last joined or lent idle tick ([method idled]).
+var _idle_rev: int = -1
+var _idle_tick: int = -1
+## [code]GSWeaponArsenal.idle_lend[/code], [code]idle_lent[/code] and [code]idle_recall[/code], bound by name (gs-weapon
+## 82); [code]FcSpreadPass[/code] asks for the level before the first two are called.
+var _lend := Callable()
+var _lent := Callable()
+var _recall := Callable()
 
 
 ## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
@@ -104,8 +114,12 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_c = health.armour_changed.connect(_on_armour)
 	_c = arsenal.connect(&"held_changed", push_weapon)
 	_lane_push = Callable(arsenal, &"lane_push")
+	_lend = Callable(arsenal, &"idle_lend")
+	_lent = Callable(arsenal, &"idle_lent")
+	_recall = Callable(arsenal, &"idle_recall")
 	_buttons = -2
 	lane_tick = -1
+	_idle_rev = -1
 
 
 ## Gives the row back and stops following the player (who may be leaving the tree).
@@ -120,11 +134,16 @@ func release() -> void:
 		_health.armour_changed.disconnect(_on_armour)
 	if is_instance_valid(_arsenal):
 		_arsenal.disconnect(&"held_changed", push_weapon)
+		# Before the row goes: a lent spread state comes back from it.
+		recall_spread()
 	_motor.set(&"batch_key", -1)  # perf-lint: allow dynamic_call once per release; an older gs-player-controller has no batch_key
 	var _r: bool = _table.remove(slot)
 	slot = -1
 	_weapon = -1
 	_lane_push = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_lent = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
+	_recall = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	lane_tick = -1
 	_table = null
 	_health = null
@@ -163,7 +182,7 @@ func push_weapon() -> void:
 ## The weapon's row and the command [param fire] its next tick runs, each written only when it changed. [param cooling]:
 ## whether the host takes the cooling lane at all.
 func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
-	var _p: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
+	var moved: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
 	var buttons := fire.buttons
 	var previous: GSWeaponCommand = weapons._previous_command
 	var prev := previous.buttons if previous != null else -1
@@ -173,15 +192,43 @@ func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> v
 		_wanted = fire.slot
 		_prev = prev
 		_cool = cool
+		moved = true
 		var _w: bool = _table.write_command(slot, buttons, fire.slot, prev, cool)
+	if moved:
+		hands_rev += 1
 
 
 ## The lane gs-sim answered for [param tick] when it was asked about [param command] and the weapon is as it was then,
 ## else -1.
 func lane_for(tick: int, command: GSWeaponCommand) -> int:
 	if lane_tick != tick or command.buttons != _buttons or command.slot != _wanted or _lane_push.call(_table, slot):  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
-		return -1
+		hands_rev += 1
+		lane = -1
 	return lane
+
+
+## The weapon [param weapons] just had an idle tick at [param tick] that left the rig's own bookkeeping settled.
+func idled(tick: int) -> void:
+	_idle_rev = hands_rev
+	_idle_tick = tick
+
+
+## Whether another idle tick at [param tick] would change nothing on [param weapons] but its spread state: gs-sim
+## answered idle, no button is down or was, and the weapon's last tick was such a one with the same row and command.
+func rests(tick: int, weapons: AwWeaponRig) -> bool:
+	return lane == LANE_IDLE and lane_tick == tick and _idle_rev == hands_rev and _buttons == 0 and _prev == 0 \
+			and weapons._last_tick == _idle_tick
+
+
+## Whether the held weapon's spread state is in this row, lent now if it was not.
+func spread_lent() -> bool:
+	return _lent.call() or _lend.call(_table, slot)  # perf-lint: allow dynamic_call one call per resting player; gs-weapon 82 may be absent
+
+
+## Takes a lent spread state back into the script's weapon; nothing when none is out.
+func recall_spread() -> void:
+	if _recall.is_valid():
+		_recall.call()  # perf-lint: allow dynamic_call on release or a declined row; gs-weapon 82 may be absent
 
 
 func _on_damage(_damage: GSDamage) -> void:

@@ -10,6 +10,7 @@ const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
+const FcSpreadPass := preload("fc_spread_pass.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
@@ -146,6 +147,8 @@ var _head_ids: Array[int] = []
 ## tick's commands are known.
 var _lane_pass := FcLanePass.new()
 var _lanes_due := false
+## `sv_native_weapon_spread`: resting weapons' spread states, ticked in gs-sim at each [method _flush_posts].
+var _spread_pass := FcSpreadPass.new()
 ## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its

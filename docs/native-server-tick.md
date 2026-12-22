@@ -2,7 +2,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes`, `sv_native_players_rows`, `sv_native_weapon_lanes` |
+| players | `sv_native_players`, `sv_native_slots`, `sv_native_activity`, `sv_native_player_pass`, `sv_native_post_head`, `sv_native_lanes`, `sv_native_players_rows`, `sv_native_weapon_lanes`, `sv_native_weapon_spread` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
@@ -32,6 +32,7 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - `game/fc_player_row.gd` writes a value when it changes: GSHealth's signals, `GSWeaponArsenal.held_changed` and the team setter. Code that writes the health node's fields directly calls `player.state_row.push_vitals()` after it. GSHealth is still the object the rules act on; the row is what native code reads.
 - `FcNativeTick` binds the rows when the roster is rebuilt (`_roster_gen`) and then begins each tick with `begin_state()`: no row is packed and no player object is read for it.
 - `sv_native_weapon_lanes` (`game/fc_lane_pass.gd`): the arsenal's lane row (`GSWeaponArsenal.lane_push`, gs-weapon 81) and the command are written when they change, and one `run_lanes` call (API 2) answers every player's lane: idle, cooling or the full tick. `tick_post_head` takes the answer while the row and the command are still the ones asked about, else the script's `would_idle` and `would_cool`. The library or addon missing leaves all of it to the script.
+- `sv_native_weapon_spread` (`game/fc_spread_pass.gd`): from a weapon's second idle tick in a row its spread state (bloom, recoil recovery, cone) is lent to the table (`GSWeaponArsenal.idle_lend`, gs-weapon 82) and one `run_spreads` call (API 3) ticks every lent state from the motor's row and the last hurt tick. Any script read or write of the state, a weapon number changing or the row going away takes it back first. Spawn protection, a first-person rig, a map mechanic that moved the player after the motor and cooling ticks keep the idle batch.
 - `GSSimPlayerState.senses()` gives every player in roster order as others see them, for the bots.
 - Without `GSSimPlayerState`, `GSSimServerTick` API 8, gs-player-controller level 69 or gs-weapon level 80, `_begin_script` packs the rows each tick as before; a warning names what is missing once.
 - `headless_motor_batch` compares every resident row with the script's objects after every step.

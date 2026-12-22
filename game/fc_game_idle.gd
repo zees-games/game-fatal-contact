@@ -40,6 +40,8 @@ func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOut
 			outcome = player.tick_idle_row(out.slice(at, at + 10), out[at + 9] != 0.0)
 		elif _idle_entries.size() > size:
 			_idle_owners.append(player)
+			if not player._cool_now:
+				player.state_row.idled(_tick)
 		_idle_outs[k] = outcome
 	if FcPlayer.join_usec > 0:
 		FcFrameProbe.add_spent(&"p_weapons", FcPlayer.join_usec)
@@ -81,6 +83,10 @@ func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWea
 
 ## The waiting idle players' posture rows in one gs-sim call, then each one's weapon tick and outcome in roster order.
 func _flush_posts(shots: Array[GSShot]) -> void:
+	for left in _spread_pass.flush(_tick):
+		# Unprotected and idle, so its outcome is empty and was posted when it was taken.
+		var still := left._idle_row()
+		var _o := left.tick_idle_row(left._posture_row, still)
 	var count := _post_count
 	if count == 0:
 		return

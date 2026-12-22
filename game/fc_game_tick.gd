@@ -359,6 +359,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 func _arm_roster_passes() -> void:
 	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
 	_lanes_due = _native_tick_on and _lane_pass.ready_on(_native_tick, _roster_gen)
+	_spread_pass.on = false
 
 
 ## The batched loop's second pass: each prepared player's motor row finished in roster order, with its edges written to

@@ -1,0 +1,84 @@
+extends RefCounted
+## The spread states of resting weapons in gs-sim (cvar sv_native_weapon_spread, docs/native-server-tick.md). From a player's
+## second idle tick in a row its weapon's spread state is lent to the resident table (gs-weapon's
+## [code]idle_lend[/code]) and one [code]run_spreads[/code] call ticks every lent state from the motor's own row: no posture
+## row, batch entry or outcome is made for it. Any read or write of the state by script takes it back first.
+
+const FcNativePhases := preload("fc_native_phases.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
+const FcPlayerRow := preload("fc_player_row.gd")
+## `GSSimPlayerState`'s level with `lend_spread` and `run_spreads`.
+const STATE_API := 3
+## gs-weapon's level with `GSWeaponArsenal.idle_lend`.
+const GSW_LEVEL := 82
+
+## cvar sv_native_weapon_spread: 1 lends resting weapons' spread states, 0 joins each to the idle batch every tick.
+static var enabled := true
+static var _checked := false
+static var _ok := false
+## Idle ticks run on lent states, and the ones gs-sim declined, for the parity suite.
+static var ticks: int = 0
+static var declines: int = 0
+
+## Whether this tick's resting players may be taken ([method begin]).
+var on := false
+## The table whose posture rules are set.
+var _ruled: Object = null
+var _state: Object = null
+var _slots := PackedInt64Array()
+var _players: Array[FcPlayerBody] = []
+
+
+## Readies the pass for a tick whose lanes [param state] just answered.
+func begin(state: Object) -> void:
+	on = enabled and FcPlayerBody.post_outcome_fast and FcPlayerBody.weapon_idle_batch and not FcPlayerBody.posture_verify \
+			and _available()
+	if on and state != _ruled:
+		_ruled = state
+		state.set_spread_rules(GSFpsState.Mode.GROUND, GSWeaponAccuracyClass.FLINCH_SEC)
+	_state = state
+
+
+static func _available() -> bool:
+	if not _checked:
+		_checked = true
+		var api: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"API")
+		var gsw := GSAddonApi.build_level("gs_weapon")
+		_ok = api >= STATE_API and gsw >= GSW_LEVEL
+		if not _ok:
+			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_weapon_spread needs GSSimPlayerState API %d (have %d) and gs_weapon level %d (have %d); idle weapons stay in the per-tick batch" % [STATE_API, api, GSW_LEVEL, gsw])
+	return _ok
+
+
+## Whether [param player]'s idle weapon tick at [param tick] is gs-sim's (run by [method flush]). False leaves it to the
+## caller: not resting, moved after the motor, seen in first person, under spawn protection, or not lendable.
+func take(player: FcPlayerBody, tick: int) -> bool:
+	var row: FcPlayerRow = player.state_row
+	var weapons := player.weapons
+	if player._post_moved or player._rig_viewed or not row.rests(tick, weapons):
+		return false
+	var health := player.health
+	if health.invulnerable or tick <= health.invulnerable_until_tick or not row.spread_lent():
+		return false
+	var _a := _slots.append(~row.slot if player.controller.state.sprinting else row.slot)
+	_players.append(player)
+	weapons._last_tick = tick
+	row.idled(tick)
+	return true
+
+
+## Runs the taken ticks. Returns the players gs-sim declined, their states back in script and not ticked.
+func flush(tick: int) -> Array[FcPlayerBody]:
+	var left: Array[FcPlayerBody] = []
+	if _slots.is_empty():
+		return left
+	ticks += _slots.size()
+	var declined: PackedInt64Array = _state.run_spreads(_slots, tick)
+	for entry in declined:
+		var player := _players[_slots.find(entry)]
+		player.state_row.recall_spread()
+		left.append(player)
+	declines += left.size()
+	_slots.clear()
+	_players.clear()
+	return left

@@ -12,6 +12,7 @@ const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
+const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
@@ -179,6 +180,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcLanePass.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_weapon_spread", "1" if FcSpreadPass.enabled else "0",
+		"1: a resting weapon's spread state lives in gs-sim and ticks there in one call (same states to the bit); 0: each idle weapon joins the batch every tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSpreadPass.enabled = new_value.to_float() >= 0.5)
 	add_cvar("fc_post_head_script_rows", "1" if FcPlayer.head_script_rows else "0",
 		"1: a post-head row gs-sim did not answer (the body sat the tick out) takes the same fast head from the script's skip test (same states to the bit); 0: the script's whole head",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
