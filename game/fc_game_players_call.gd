@@ -219,10 +219,15 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	var outcome: GSWeaponOutcome = null
 	# The laps here are skipped outside a recording ([param fine] is FcFrameProbe.fine), not called to return 0.
 	var t_h := Time.get_ticks_usec() if fine else 0
-	var head := player.tick_post_head(_tick, delta, fire)
+	var settled := post_lane and row >= 0 and player._settled_tick == _tick and _settled_pass.take(player, _tick, delta, fire, _spread_pass)
+	var head := settled or player.tick_post_head(_tick, delta, fire)
 	if fine:
 		t_h = FcFrameProbe.lap(&"pb_head", t_h)
-	if not head:
+	if settled:
+		_post_unprotected(id, player)
+		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
+	elif not head:
+		_settled_pass.clean = false
 		if FcWeaponCensus.on: FcWeaponCensus.active(player)
 		# A weapon tick that does more than idle can reach other players: the waiting idle ones tick first, in order.
 		_flush_posts(shots)
@@ -233,13 +238,13 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 			FcFrameProbe.lap(&"pb_postin", t_h)
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
 	else:
-		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_idle_alone")
-		var still := player._idle_row()
-		outcome = player.tick_idle_row(player._posture_row, still)
+		outcome = _idle_alone(player)
 	if fine:
 		FcFrameProbe.add(&"pl_sim", t_fine)
 		t_fine = Time.get_ticks_usec()
 		t_post = t_fine
+	if player._post_moved or _surf_after or demo_stats != null:
+		_settled_pass.clean = false
 	if _surf_after:
 		surf_rides.after(id, player, move, _tick)
 	if fine:
@@ -252,11 +257,7 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if fine:
 		t_fine = FcFrameProbe.lap(&"po_hullw", t_fine)
 	if demo_stats != null:
-		# The demo's meddler may hurt or move anyone: the waiting weapon ticks come first, as one by one. FcDemoStats only
-		# reads a human's tick while it records; for anyone else the idle ticks keep waiting and stay one gs-sim call.
-		if not _demo_gated or demo_stats.after_reads(player):
-			_flush_posts(shots)
-		demo_stats.after(id, player, move, fire, _tick)
+		_demo_after(id, player, move, fire, shots)
 	if outcome != null:
 		_post_outcome(id, player, move, outcome, shots)
 	if fine:
@@ -264,8 +265,33 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		FcFrameProbe.add(&"pl_post", t_post)
 
 
+## [param player]'s idle weapon tick outside the post lane.
+func _idle_alone(player: FcPlayer) -> GSWeaponOutcome:
+	if FcWeaponCensus.on: FcFrameProbe.count(&"wc_idle_alone")
+	var still := player._idle_row()
+	return player.tick_idle_row(player._posture_row, still)
+
+
+## The demo's part of [param player]'s tick. Its meddler may hurt or move anyone: the waiting weapon ticks come first, as
+## one by one. FcDemoStats only reads a human's tick while it records; for anyone else the idle ticks stay one gs-sim call.
+func _demo_after(id: int, player: FcPlayer, move: GSFpsCommand, fire: GSWeaponCommand, shots: Array[GSShot]) -> void:
+	if not _demo_gated or demo_stats.after_reads(player):
+		_flush_posts(shots)
+	demo_stats.after(id, player, move, fire, _tick)
+
+
 ## The roster-wide native passes of this tick, once each: the post-head pass and the weapon lanes.
 func _run_roster_passes(fine: bool) -> void:
+	if _lanes_due:
+		var t_lp := Time.get_ticks_usec() if fine else 0
+		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
+		_spread_pass.begin(_native_tick.state)
+		# Before the head pass, which leaves the settled players out.
+		if _head_due and _spread_pass.on:
+			_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
+		_lanes_due = false
+		if fine:
+			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
 	if _head_due:
 		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
 		_head_due = false
@@ -273,13 +299,14 @@ func _run_roster_passes(fine: bool) -> void:
 		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
 		if fine:
 			FcFrameProbe.lap(&"pb_head_pass", t_hp)
-	if _lanes_due:
-		_lanes_due = false
-		var t_lp := Time.get_ticks_usec() if fine else 0
-		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
-		_spread_pass.begin(_native_tick.state)
-		if fine:
-			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
+
+
+## What [method _post_outcome]'s fast path does for an idle row.
+func _post_unprotected(id: int, player: FcPlayer) -> void:
+	if not _protect_anchor.is_empty():
+		_protect_anchor.erase(id)
+	player.protected_view = false
+	post_outcome_fast_count += 1
 
 
 ## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.
@@ -287,11 +314,7 @@ func _run_roster_passes(fine: bool) -> void:
 ## the largest flush), without it they are appended to and cleared each flush.
 func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
 	if row >= 0 and _spread_pass.on and _spread_pass.take(player, _tick):
-		# What [method _post_outcome]'s fast path does for an idle row.
-		if not _protect_anchor.is_empty():
-			_protect_anchor.erase(id)
-		player.protected_view = false
-		post_outcome_fast_count += 1
+		_post_unprotected(id, player)
 		return
 	var k := _post_count
 	_post_count = k + 1

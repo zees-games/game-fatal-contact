@@ -11,6 +11,7 @@ const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
+const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const HULL_NEAR_SQ := 144.0
 
@@ -152,6 +153,8 @@ var _lane_pass := FcLanePass.new()
 var _lanes_due := false
 ## `sv_native_weapon_spread`: resting weapons' spread states, ticked in gs-sim at each [method _flush_posts].
 var _spread_pass := FcSpreadPass.new()
+## `sv_native_settled`: the whole turn of a settled player from one gs-sim answer.
+var _settled_pass := FcSettledPass.new()
 ## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its

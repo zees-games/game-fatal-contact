@@ -77,11 +77,17 @@ func take(player: FcPlayerBody, tick: int) -> bool:
 		cool_ticks += 1
 	elif not row.spread_lent():
 		return false
+	put(player, tick)
+	return true
+
+
+## Queues [param player]'s lent state for [method flush] and books its weapon tick as run.
+func put(player: FcPlayerBody, tick: int) -> void:
+	var row: FcPlayerRow = player.state_row
 	var _a := _slots.append(~row.slot if player.controller.state.sprinting else row.slot)
 	_players.append(player)
-	weapons._last_tick = tick
+	player.weapons._last_tick = tick
 	row.idled(tick)
-	return true
 
 
 ## Runs the taken ticks. Returns the resting players gs-sim declined, their states back in script and not ticked; a

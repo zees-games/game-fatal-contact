@@ -1,0 +1,135 @@
+extends GSGameCheckSuite
+
+const FcBots := preload("../game/fc_bots.gd")
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcSettledPass := preload("../game/fc_settled_pass.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+
+## `sv_native_settled`: turns taken from gs-sim's one answer play the same bot match as the whole script turn, bit for bit
+## every tick (states, hitbox scale, weapon spread, vitals), and so does a match that turns the cvar over midway.
+## Without the library's API 6 only the script lane runs.
+
+const TICK_RATE := 66
+const BOTS := 15
+const SECONDS := 6.0
+## Fast enough that hurt bots regenerate between hits, and no whole number a tick.
+const REGEN := 7.3
+const DELAY_SEC := 0.4
+
+const SECTIONS := 1
+const CHECKS := 6
+
+var _entered := 0
+var _completed := 0
+
+
+func _ready() -> void:
+	GSLog.set_level(GSLog.Level.ERROR)
+	_run.call_deferred()
+
+
+func _run() -> void:
+	print("game-fatal-contact: settled turns from gs-sim's answer play the script's match to the bit")
+	var native := FcSettledPass.available()
+	if not native:
+		print("no GSSimPlayerState API %d: only the script lane is exercised" % FcSettledPass.STATE_API)
+	_entered += 1
+	var was := FcSettledPass.enabled
+	var script := await _play(false, false)
+	var lane := script
+	var turned := script
+	if native:
+		lane = await _play(true, false)
+		turned = await _play(true, true)
+	FcSettledPass.enabled = was
+	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
+	_check(script[1] > 0, "health regenerated in it (%d player ticks)" % script[1])
+	_check(lane[0] == script[0], "every tick's states, spread and vitals are the script's to the bit", "first differing tick %d" % _first_diff(script[0], lane[0]))
+	_check(turned[0] == script[0], "and with the cvar turned over every second", "first differing tick %d" % _first_diff(script[0], turned[0]))
+	_check(script[2] == 0, "with the cvar off no turn was settled (%d)" % script[2])
+	_check(not native or (lane[2] > 0 and turned[2] > 0 and turned[2] < lane[2]),
+		"with it on settled turns were taken (%d, %d turned over)" % [lane[2], turned[2]])
+	_completed += 1
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return i
+	return -1 if a.size() == b.size() else mini(a.size(), b.size())
+
+
+## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken]. [param turn]:
+## the cvar turns over every second.
+func _play(native: bool, turn: bool) -> Array:
+	FcSettledPass.enabled = native
+	var game := FcGame.new()
+	game.name = "Arena_settled_%d%d" % [1 if native else 0, 1 if turn else 0]
+	game.tick_rate = TICK_RATE
+	game.score_limit = 100000
+	game.time_limit_sec = 0.0
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	add_child(game)
+	var _setup := game.setup(FcMap.dm_box())
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	var players: Array = []
+	var minds: Array = []
+	for i in BOTS:
+		var made := game.add_player(100 + i, "Bot%d" % i)
+		if made.ok:
+			players.append(made.value)
+			var mind := FcBots.Mind.new()
+			mind.seed = 100 + i
+			minds.append(mind)
+	for p: FcPlayer in players:
+		p.health.regen_per_second = REGEN
+		p.health.regen_delay_sec = DELAY_SEC
+	game.start(0)
+	game.tick({})
+	await get_tree().process_frame
+	var turns0 := FcSettledPass.turns
+	var digests := PackedStringArray()
+	var rose := 0
+	var held := PackedFloat64Array()
+	held.resize(players.size())
+	for tick_index in int(SECONDS * TICK_RATE):
+		var tick := game.current_tick()
+		var commands := {}
+		for i in players.size():
+			commands[players[i].player_id] = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
+		if turn and tick_index % TICK_RATE == 0:
+			FcSettledPass.enabled = (tick_index / TICK_RATE) % 2 == 0
+		# The rules change mid-match: a ceiling under the maximum for the last third.
+		if tick_index == int(SECONDS * TICK_RATE * 0.66):
+			for p: FcPlayer in players:
+				p.health.regen_ceiling = 80.0
+		game.tick(commands)
+		var row := PackedFloat64Array()
+		for i in players.size():
+			var p: FcPlayer = players[i]
+			if p.health.alive and p.health.health > held[i] and held[i] > 0.0:
+				rose += 1
+			held[i] = p.health.health if p.health.alive else 0.0
+			var s: GSFpsState = p.controller.state if p.controller != null else null
+			if s == null:
+				continue
+			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
+				s.tick, s.mode, p.health.health, p.health.armour, p.health.last_damage_tick, 1.0 if p.health.alive else 0.0,
+				p._fit_k, p._muzzle.x, p._muzzle.y, p._muzzle.z, 1.0 if p.aiming else 0.0, 1.0 if p._idle_now else 0.0, 1.0 if p._cool_now else 0.0])
+			# Now and then: the read takes the lent spread state back.
+			if tick_index % 47 == 46:
+				var _a := row.append(p.weapons.spread_now())
+		digests.append(row.to_byte_array().hex_encode().md5_text())
+		if tick_index % 8 == 0:
+			await get_tree().physics_frame
+	var out := [digests, rose, FcSettledPass.turns - turns0]
+	remove_child(game)
+	game.queue_free()
+	await get_tree().process_frame
+	return out
+

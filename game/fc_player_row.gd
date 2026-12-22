@@ -297,7 +297,7 @@ func cooling_lent() -> bool:
 ## The arsenal's part of a lent cooling tick; false when a reload finishes and the caller runs the whole tick. No call
 ## while gs-sim counts the tick and nothing else is due ([member _cool_until]): a write to the weapon moves [member hands_rev].
 func cooling_tick(tick: int) -> bool:
-	if _cool_rev == hands_rev and tick < _cool_until:
+	if cool_counted(tick):
 		clock_skips += 1
 		return true
 	if _cool_tick.call(tick) == null:  # perf-lint: allow dynamic_call only when a tick is due; gs-weapon 83 may be absent
@@ -306,6 +306,11 @@ func cooling_tick(tick: int) -> bool:
 		_cool_until = _cool_clock.call(tick)  # perf-lint: allow dynamic_call only when a tick is due; gs-weapon 86 may be absent
 		_cool_rev = hands_rev
 	return true
+
+
+## Whether [method cooling_tick] at [param tick] would only count: gs-sim holds the trigger's count and nothing is due.
+func cool_counted(tick: int) -> bool:
+	return _cool_rev == hands_rev and tick < _cool_until
 
 
 ## The spread tick of a cooling weapon gs-sim declined at [param tick], its state back in script.

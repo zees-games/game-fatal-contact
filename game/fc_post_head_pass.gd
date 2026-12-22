@@ -45,6 +45,8 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		if rows[i] < 0:
 			continue
 		var player: FcPlayerBody = players[ids[i]]
+		if player._settled_tick == tick:
+			continue
 		var gate := player.head_gate(tick)
 		if gate < 0.0:
 			continue

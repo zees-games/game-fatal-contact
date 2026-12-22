@@ -14,6 +14,7 @@ const FcPlayerPass := preload("fc_player_pass.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
+const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
@@ -208,6 +209,11 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcSpreadPass.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_settled", "1" if FcSettledPass.enabled else "0",
+		"1: one gs-sim call finds the players whose weapon rests or cools and whose body is near nothing, and their turns make no further asks (same states to the bit); 0: every player's whole turn",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcSettledPass.enabled = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_vitals", "1" if FcNativeVitals.enabled else "0",
 		"1: gs-sim owns each player's health regeneration and steps it on the ticks it is due (same health to the bit); 0: GSHealth.tick every tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
