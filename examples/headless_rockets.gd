@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 61
+const EXPECTED_CHECKS := 62
 
 var _checks := 0
 var _failed := 0
@@ -414,6 +414,15 @@ func _unscaled_puffs() -> PackedStringArray:
 	return out
 
 
+## How far from a surface the explosion's smoke starts to thin, in metres; 0 with no fade.
+func _smoke_fade() -> float:
+	var root := (load("res://scenes/fx/explosion.tscn") as PackedScene).instantiate()
+	var mesh := (root.get_node("Smoke") as CPUParticles3D).mesh
+	var mat := mesh.surface_get_material(0) as BaseMaterial3D
+	root.free()
+	return mat.proximity_fade_distance if mat.proximity_fade_enabled else 0.0
+
+
 func _test_view_and_menu(game: FcGame) -> void:
 	_entered += 1
 	print("view and menu")
@@ -448,6 +457,8 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check(puff.billboard_keep_scale, "a puff keeps its scale, so one not born yet is not a black ball on the rocket")
 	var loose := _unscaled_puffs()
 	_check(loose.is_empty(), "every particle card in the effect scenes keeps its scale too", ", ".join(loose))
+	var fade := _smoke_fade()
+	_check(fade >= 2.0, "an explosion's smoke thins out over %.1f m before a floor or wall, not in a hard line" % fade)
 	var ramp := (drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D).color_ramp
 	_check(ramp.get_color(0).a == 0.0, "a puff is clear at birth, so none sits in the shooter's face at the muzzle")
 	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D

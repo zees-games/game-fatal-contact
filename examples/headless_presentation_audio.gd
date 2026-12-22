@@ -366,7 +366,7 @@ func _check_blast_clouds_fade_near_the_eye() -> void:
 	blast.free()
 	var cards := _blast_cards()
 	_check(bad.is_empty() and cards.is_empty(),
-			"the explosion's fire and smoke fade out near the camera (not: %s), and its sparks and debris are soft glows or lit chunks, never flat cards (not: %s)"
+			"the explosion's fire and smoke fade out near the camera (not: %s), and its sparks are thin streaks and its debris lit chunks, never flat cards or balls (not: %s)"
 			% [", ".join(bad), ", ".join(cards)])
 
 
@@ -384,6 +384,10 @@ func _blast_cards() -> Array[String]:
 			var mat := particles.mesh.surface_get_material(0) as BaseMaterial3D
 			if mat == null:
 				bad.append("%s/%s (no material)" % [name, bit.name])
+			elif _is_streak(mat, particles):
+				continue
+			elif mat.blend_mode == BaseMaterial3D.BLEND_MODE_ADD and bit.name == &"Sparks":
+				bad.append("%s/%s (a round ball, not a streak)" % [name, bit.name])
 			elif mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
 					and (mat.albedo_texture == null or mat.billboard_mode == BaseMaterial3D.BILLBOARD_DISABLED):
 				bad.append("%s/%s" % [name, bit.name])
@@ -391,6 +395,14 @@ func _blast_cards() -> Array[String]:
 				bad.append("%s/%s (smooth disc)" % [name, bit.name])
 		blast.free()
 	return bad
+
+
+## A spark drawn as the thin line a moving ember leaves: additive, turned along its flight, under 2.5 cm wide and at
+## least six times as long, so it is neither a card nor a ball.
+func _is_streak(mat: BaseMaterial3D, particles: CPUParticles3D) -> bool:
+	var line := particles.mesh as BoxMesh
+	return line != null and mat.blend_mode == BaseMaterial3D.BLEND_MODE_ADD and particles.particle_flag_align_y \
+			and maxf(line.size.x, line.size.z) <= 0.025 and line.size.y >= 6.0 * maxf(line.size.x, line.size.z)
 
 
 ## The launcher's judge saw its backblast as flat white round discs: a blended puff drawn with a smooth
