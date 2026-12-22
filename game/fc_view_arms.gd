@@ -147,10 +147,9 @@ static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_mi
 const BODY_SLEEVES_LEVEL := 111
 ## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
 const SLEEVE_TONE_LEAST := 0.27
-## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas
-## (the military's trousers, since its forearms are bare; the SWAT's forearm; quantized, all olive: teal and orange patches drew another uniform than the legs below): the one tan sleeve drew desert camo beside the military's grey-green digital pattern and the
-## SWAT's darker multicam. The atlas's darkest tones are lifted at the same hue to [constant SLEEVE_TONE_LEAST]: as sampled (2b230e, 202624) they drew
-## black holes on a sleeve in shadow. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas and quantized: the
+## military's trousers (its forearms are bare), the SWAT's forearm. All olive: one tan or teal patch reads as another uniform. The darkest are
+## lifted at the same hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
 	&"fc_military": PackedColorArray([Color("5e5d46"), Color("817c62"), Color("4c4b38"), Color("454430")]),
 	&"fc_swat": PackedColorArray([Color("5a513d"), Color("726850"), Color("4e4734"), Color("453d2c")]),

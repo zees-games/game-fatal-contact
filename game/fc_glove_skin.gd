@@ -1,8 +1,7 @@
 extends RefCounted
-## Repairs the first-person glove's skin at the finger roots. The addon's glove ([GSViewHand]) gives each vertex to its nearest finger or to the
-## palm with nothing between, and its ring and pinky are one surface where their tips lean together: a closed grip tore the glove open across
-## the knuckles (edges drawn out 17 times) and strung a web between those two fingers. This cuts the web, eases the roots' weights and rounds the
-## finger's own joints.
+## Repairs the first-person glove's skin at the finger roots. The addon's glove ([GSViewHand]) gives each vertex to one finger or to the palm
+## with nothing between, and its ring and pinky are one surface at the tips, so a closed grip tears the knuckles and strings a web between them.
+## This cuts the web, eases the roots' weights and rounds the finger's own joints.
 
 ## Two fingers may share a triangle below this (the web of the hand, metres from the wrist); above it, it is the remesh's bridge.
 const WEB := 0.107
