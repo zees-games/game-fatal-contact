@@ -72,6 +72,8 @@ var _next_id: int = 1
 
 ## id -> {"pickup": GSPickup, "kind": int, "value": int, "expires": int}. Authority side.
 var _live: Dictionary = {}
+## Each live drop's "expires", pushed on every write ([method resync_expiry]); null runs the script walk.
+var _deadlines: Object = ClassDB.instantiate(&"GSSimDeadlines") if ClassDB.class_exists(&"GSSimDeadlines") else null
 
 ## One per map pack spot: {"pickup": GSPickup, "kind": int, "id": int, "at": Vector3}. Kept for
 ## the life of the layer, unlike a kill's drop: the family's [GSPickup] does the respawn.
@@ -240,6 +242,8 @@ func _spawn(kind: int, value: int, from: Vector3, at: Vector3, tick: int) -> voi
 		"pickup": pickup, "kind": kind, "value": value,
 		"expires": tick + int(life_sec * float(_tick_rate)),
 	}
+	if _deadlines != null:
+		_deadlines.set_due(id, int(_live[id]["expires"]))
 	field.refresh()
 	dropped.emit(id, kind, pickup.global_position, from, value)
 	# An authority that also draws (offline, a listen server) draws its own; a client is
@@ -304,13 +308,25 @@ func tick(tick: int, players: Dictionary) -> void:
 			_forget(drop_id, id)
 
 	# Collected first (_forget erases from _live); no keys() copy on the ticks nothing expires.
-	for drop_id: Variant in _live:
-		if tick >= int(_live[drop_id]["expires"]):
-			_expired.append(int(drop_id))
+	if _deadlines != null:
+		for drop_id: int in _deadlines.due(tick):
+			_expired.append(drop_id)
+	else:
+		for drop_id: Variant in _live:
+			if tick >= int(_live[drop_id]["expires"]):
+				_expired.append(int(drop_id))
 	if not _expired.is_empty():
 		for drop_id: int in _expired:
 			_forget(drop_id, 0)
 		_expired.clear()
+
+
+## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
+func resync_expiry() -> void:
+	if _deadlines == null:
+		return
+	for drop_id: int in _live:
+		_deadlines.set_due(drop_id, int(_live[drop_id]["expires"]))
 
 
 ## Indices into [member _at] of the takers to sweep: the field's native prefilter where it has one, else all.
@@ -352,6 +368,8 @@ func _forget(id: int, taker: int) -> void:
 		return
 
 	_live.erase(id)
+	if _deadlines != null:
+		_deadlines.clear(id)
 	var pickup: GSPickup = entry["pickup"]
 	if is_instance_valid(pickup):
 		# Out of the field NOW, not at the end of the frame: a server runs several ticks

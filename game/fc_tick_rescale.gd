@@ -249,6 +249,8 @@ static func _drops(drops: Object, now: int, r: float, rate: int) -> void:
 	drops.set(&"_tick_rate", rate)
 	for entry: Dictionary in (drops.get(&"_live") as Dictionary).values():
 		entry["expires"] = moved(int(entry["expires"]), now, r)
+	if drops.has_method(&"resync_expiry"):
+		drops.call(&"resync_expiry")
 	var field: Node = drops.get(&"field")
 	if field == null:
 		return
