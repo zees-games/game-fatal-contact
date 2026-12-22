@@ -103,3 +103,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcSpreadPass.due_enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_walk_commands", "1" if FcWalkRows.commands else "0",
+		"1: gs-sim says each tick whose weapon command is not the one its row holds, and only those are written (same states); 0: script compares every player's",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkRows.commands = new_value.to_float() >= 0.5)

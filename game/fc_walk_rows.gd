@@ -20,6 +20,9 @@ const FcWalkSpans := preload("fc_walk_spans.gd")
 const STATE_API := 9
 const TICK_API := 12
 const GSW_LEVEL := 88
+## `GSSimPlayerState`'s level with `moved_commands`, and its buttons for a player not asked about.
+const COMMANDS_API := 12
+const COMMAND_NONE := -9223372036854775807 - 1
 ## `GSSimPlayerState`'s GATE and WALK flags.
 const GATE_OPEN := 1
 const GATE_SHOOTS_SPRINTING := 2
@@ -29,6 +32,9 @@ const WALK_SPREADS := 8
 
 ## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 asks each player in script.
 static var enabled := true
+## cvar sv_native_walk_commands: 1 has gs-sim say whose command moved, 0 compares each player's in script.
+static var commands := true
+static var _commands_ok := false
 static var _checked := false
 static var _ok := false
 ## Ticks answered, for the parity suite.
@@ -47,6 +53,8 @@ var _asked: Array[FcPlayerBody] = []
 var _asked_at := PackedInt32Array()
 ## One byte per [member _asked]: marked clear of the map's volumes this tick with a body inside the prefilter's reaches.
 var _clear := PackedByteArray()
+## Each roster player's buttons and wanted slot, as `moved_commands` takes them.
+var _commands := PackedInt64Array()
 
 
 static func available() -> bool:
@@ -57,6 +65,7 @@ static func available() -> bool:
 		var gsw := GSAddonApi.build_level("gs_weapon")
 		_ok = state >= STATE_API and tick >= TICK_API and gsw >= GSW_LEVEL
 		FcPlayerRow.resident = _ok
+		_commands_ok = _ok and state >= COMMANDS_API
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
 	return _ok
@@ -112,16 +121,25 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 	var turned: bool = map.mechanics != _mechanics
 	_mechanics = map.mechanics
 	var compare := not FcPlayerRow.guard_on_write
+	var ask := commands and _commands_ok
+	if ask and _commands.size() != ids.size() * 2:
+		var _r := _commands.resize(ids.size() * 2)
 	for i in range(ids.size()):
 		var player: FcPlayerBody = players[ids[i]]
 		var row: FcPlayerRow = player.state_row
 		if turned:
 			row.gate_moved()
 		if rows[i] < 0 or not player.weapons.is_ready():
+			if ask:
+				_commands[i * 2] = COMMAND_NONE
 			continue
 		lanes.rule(state, player.arsenal)
 		var fire: GSWeaponCommand = pairs[i][1]
-		row.push_told(player.weapons, fire, cooling)
+		if ask:
+			_commands[i * 2] = fire.buttons
+			_commands[i * 2 + 1] = fire.slot
+		else:
+			row.push_told(player.weapons, fire, cooling)
 		if compare or not row.guard_linked:
 			row.push_guard()
 		var clear := player.head_gate(tick) == 1.0
@@ -130,6 +148,11 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 		_asked.append(player)
 		var _a := _asked_at.append(i)
 		var _c := _clear.append(int(clear))
+	if ask:
+		var moved: PackedInt32Array = state.moved_commands(_commands, cooling)
+		for i in moved:
+			var player: FcPlayerBody = players[ids[i]]
+			player.state_row.push_told(player.weapons, pairs[i][1], cooling)
 
 
 ## [method FcSettledPass._body_may] and [method FcPlayerBody.head_gate] without what the tick decides (the light button, the

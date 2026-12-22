@@ -117,7 +117,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 ## The cvars the matches turn, in [method _restore]'s order.
 func _cvars() -> Array[bool]:
 	return [FcSettledPass.enabled, FcSettledPass.turns_enabled, FcPlayer.walk_lean, FcWalkSpans.enabled, FcWalkSpans.quiet_enabled,
-		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled]
+		FcWalkRows.enabled, FcPlayerRow.guard_on_write, FcPlayer.eyes_on_shot, FcSpreadPass.due_enabled, FcWalkRows.commands]
 
 
 func _restore(was: Array[bool]) -> void:
@@ -130,6 +130,7 @@ func _restore(was: Array[bool]) -> void:
 	FcPlayerRow.guard_on_write = was[6]
 	FcPlayer.eyes_on_shot = was[7]
 	FcSpreadPass.due_enabled = was[8]
+	FcWalkRows.commands = was[9]
 
 
 ## Turns the cvars [method _play] was asked to over, at the start of [param second].
@@ -144,6 +145,7 @@ func _turn_over(second: int, turn: bool, quiet: bool, walk: int, asks: int) -> v
 		FcPlayerRow.guard_on_write = second % 4 < 2
 		FcPlayer.eyes_on_shot = second % 8 < 4
 		FcSpreadPass.due_enabled = second % 8 < 4
+		FcWalkRows.commands = second % 3 != 1
 
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
@@ -151,6 +153,7 @@ func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: in
 	FcPlayerRow.guard_on_write = true
 	FcPlayer.eyes_on_shot = true
 	FcSpreadPass.due_enabled = true
+	FcWalkRows.commands = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
