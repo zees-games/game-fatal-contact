@@ -36,6 +36,8 @@ static var turns: int = 0
 
 ## False once a turn of this tick may have reached other players: the later settled ones are asked again.
 var clean := true
+## Each ask's hull slot ([code]GSSimServerTick.walk_span[/code]'s [code]hulls[/code]).
+var hulls := PackedInt64Array()
 var _rows := PackedFloat64Array()
 var _asked: Array[FcPlayerBody] = []
 var _out := PackedFloat64Array()
@@ -63,6 +65,7 @@ static func available() -> bool:
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object, lending: bool) -> void:
 	clean = true
 	_asked.clear()
+	hulls.clear()
 	_map = null
 	var settles := enabled and lending
 	if not ((settles or turns_enabled) and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
@@ -88,6 +91,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		_rows[b + 1] = player._head_ratio
 		_rows[b + 2] = _bottom - player._fall_out_depth + FLOOR_MARGIN
 		_asked.append(player)
+		var _h := hulls.append(player.hull_slot)
 	if _asked.is_empty():
 		return
 	_out = state.run_turns(_rows, FcVolumePrefilter.SLACK) if turns_on else state.run_settled(_rows, FcVolumePrefilter.SLACK)
@@ -139,10 +143,25 @@ func _body_may(player: FcPlayerBody, fire: GSWeaponCommand) -> bool:
 func take(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, spread: FcSpreadPass) -> bool:
 	player._settled_tick = -1
 	var at := player._settled_at
-	var state := player.controller.state
-	var feet := state.position
-	if Vector3(_out[at + 2], _out[at + 3], _out[at + 4]) != feet or player._volumes_clear_tick != tick \
-			or player._tick_start.distance_squared_to(feet) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
+	if Vector3(_out[at + 2], _out[at + 3], _out[at + 4]) != player.controller.state.position or not _holds(player, tick, fire):
+		return false
+	leave(player, tick, delta, fire, spread)
+	return true
+
+
+## The ask of [param player], when its turn is settled at [param tick] and that still holds but for its motor's answer, which
+## [code]GSSimServerTick.walk_span[/code] compares; else -1. Changes nothing.
+func ask_of(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> int:
+	if player._settled_tick != tick or not player.health.alive or not _holds(player, tick, fire):
+		return -1
+	return player._settled_at / OUT
+
+
+## Whether everything about [param player]'s settled turn still holds on the feet it was answered for.
+func _holds(player: FcPlayerBody, tick: int, fire: GSWeaponCommand) -> bool:
+	var at := player._settled_at
+	if player._volumes_clear_tick != tick or player._tick_start.distance_squared_to(Vector3(_out[at + 2], _out[at + 3], _out[at + 4])) \
+			> FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
 		return false
 	var row := player.state_row
 	if not clean and (row.lane_for(tick, fire) < 0 or not _may(player, tick, fire)):
@@ -150,10 +169,14 @@ func take(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, 
 	var health := player.health
 	if health.invulnerable or tick <= health.invulnerable_until_tick:
 		return false
-	var cool := row.lane == FcPlayerRow.LANE_COOL
-	if cool and state.sprinting and not player.controller.tunables.sprint_can_shoot:
-		return false
-	player.quiet_turn(tick, delta, fire, _out[at + 1])
+	return row.lane != FcPlayerRow.LANE_COOL or not player.controller.state.sprinting or player.controller.tunables.sprint_can_shoot
+
+
+## What the settled turn of [param player] leaves behind, its motor's answer applied. The caller asked [method _holds].
+func leave(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, spread: FcSpreadPass) -> void:
+	player._settled_tick = -1
+	var cool := player.state_row.lane == FcPlayerRow.LANE_COOL
+	player.quiet_turn(tick, delta, fire, _out[player._settled_at + 1])
 	player._idle_now = not cool
 	player._cool_now = cool
 	if cool:
@@ -161,7 +184,6 @@ func take(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand, 
 		FcPlayerRow.clock_skips += 1
 	spread.put(player, tick)
 	turns += 1
-	return true
 
 
 ## Whether [method run] found [param player]'s turn quiet up to its weapon and that still holds: then the writes of

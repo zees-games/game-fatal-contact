@@ -118,6 +118,11 @@ func native_filed() -> bool:
 	return _native != null
 
 
+## Whether the hull world files the cells and this script keeps none of its own (no [member verify] run).
+func files_alone() -> bool:
+	return _native != null and not _scripted
+
+
 func _put(k: int, i: int) -> void:
 	var cell: Variant = _cells.get(k)
 	if cell == null:

@@ -124,6 +124,11 @@ var _ctl_tried := false
 var _pc_pre_fn := Callable()
 var _pc_live_fn := Callable()
 var _pc_post_fn := Callable()
+var _pc_span_fn := Callable()
+var _pc_span_post_fn := Callable()
+var _pc_no_span := Callable()
+## Whether gs-player-controller's batch holds the span hooks this tick (`sv_native_walk`).
+var _pc_spans_set := false
 var _pc_ids: Array[int] = []
 var _pc_shots: Array[GSShot] = []
 var _pc_hull_world: Object = null
@@ -155,6 +160,8 @@ var _lanes_due := false
 var _spread_pass := FcSpreadPass.new()
 ## `sv_native_settled`: the whole turn of a settled player from one gs-sim answer.
 var _settled_pass := FcSettledPass.new()
+## `sv_native_walk`: neighbouring settled players taken in one gs-sim call.
+var _walk_spans := preload("fc_walk_spans.gd").new()
 ## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its

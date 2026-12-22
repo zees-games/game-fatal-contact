@@ -7,6 +7,7 @@ extends "fc_game_input.gd"
 
 ## gs-player-controller's level whose batched call takes rows the game filled ([code]tick_filled[/code]).
 const FILL_LEVEL := 60
+const FcWalkSpans := preload("fc_walk_spans.gd")
 
 
 ## Whether `sv_native_players` has gs-player-controller's batched call (made once; FcNativeTick says loudly when not).
@@ -19,6 +20,8 @@ func _players_call_ready() -> bool:
 			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
 			_pc_post_fn = _pc_post
+			_pc_span_fn = _pc_span
+			_pc_span_post_fn = _pc_span_post
 			_pc_fill_ready = GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL
 			if FcPlayerPass.rows_fill and not _pc_fill_ready:
 				push_error("FcGame: sv_native_players_rows 1 needs gs_player_controller level %d (tick_filled); the per-row pre hook runs instead" % FILL_LEVEL)  # perf-lint: allow string_build once, when the call is first made
@@ -47,6 +50,11 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_pc_post_from = _motor_batch if _pc_post_lane and _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
 	_pc_mark_due = FcPlayer.mechanics_native
+	var spans := _spans_ready()
+	if spans or _pc_spans_set:
+		_pc_spans_set = spans
+		_ctl_batch.span = _pc_span_fn if spans else _pc_no_span
+		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
 	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
@@ -213,11 +221,38 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 	elif FcPlayer.walk_lean and row >= 0 and _pc_post_lane and not _pc_fine and demo_stats == null and not _surf_after and not FcWeaponCensus.on:
 		if _head_due or _lanes_due:
 			_run_roster_passes(false)
+			if _pc_spans_set and _walk_spans.mark(_tick, _pc_ids, _players):
+				_ctl_batch.span_rows = _walk_spans.rows
 		if _walk_settled(i, told):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 			_pc_post_from, true, told)
+
+
+## Whether this tick's settled neighbours are taken together (`sv_native_walk`): the hull world files the cells alone and
+## nothing watches the rows one by one, as [method _pc_post]'s lean branch asks.
+func _spans_ready() -> bool:
+	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane and not _pc_fine \
+			and demo_stats == null and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
+			and _native_tick.native != null and FcWalkSpans.available()
+
+
+## gs-player-controller's span hook: the row the run of settled turns from [param from] on ends before.
+func _pc_span(from: int, limit: int) -> int:
+	return _walk_spans.reach(from, limit, _tick, _pc_ids, _players, _batch_pairs, _settled_pass, _native_tick.native)
+
+
+## What the turns [method _pc_span] took leave behind; gs-sim filed their hulls.
+func _pc_span_post(from: int, to: int) -> void:
+	var spent := 0
+	for i in range(from, to):
+		var id: int = _pc_ids[i]
+		var player: FcPlayer = _players[id]
+		_settled_pass.leave(player, _tick, _pc_delta, _batch_pairs[i][1], _spread_pass)
+		_post_unprotected(id, player)
+		spent += player.ctl_usec
+	FcFrameProbe.add_spent(&"p_controller", spent)
 
 
 ## [method _finish_batched_player] for a settled row outside a fine recording (`fc_walk_lean`): the turn moves and kills nobody,

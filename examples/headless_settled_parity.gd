@@ -5,10 +5,11 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
 ## `sv_native_settled`: turns taken from gs-sim's one answer play the same bot match as the whole script turn, bit for bit
 ## every tick (states, hitbox scale, weapon spread, vitals), and so does a match that turns the cvar over midway.
-## `sv_native_turns` is played the same way, with and without it. Without the library's API 6 only the script lane runs.
+## `sv_native_turns` is played the same way, with and without it, and so is `sv_native_walk` (runs of settled neighbours). Without the library's API 6 only the script lane runs.
 
 const TICK_RATE := 66
 const BOTS := 15
@@ -18,7 +19,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 10
+const CHECKS := 13
 
 var _entered := 0
 var _completed := 0
@@ -38,6 +39,7 @@ func _run() -> void:
 	var was := FcSettledPass.enabled
 	var was_turns := FcSettledPass.turns_enabled
 	var was_lean := FcPlayer.walk_lean
+	var was_spans := FcWalkSpans.enabled
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
 	FcPlayer.walk_lean = true
@@ -56,6 +58,13 @@ func _run() -> void:
 		busy = await _play(true, false, true)
 		busy_turned = await _play(true, true, true)
 		alone = await _play(false, false, true)
+	# Runs of settled neighbours in one call, over everything above.
+	var spans := turns_native and FcWalkSpans.available()
+	if not spans:
+		print("no GSSimServerTick API %d or gs_player_controller level %d: no spans are exercised" % [FcWalkSpans.TICK_API, FcWalkSpans.BATCH_LEVEL])
+	var walked := await _play(true, false, true, 1) if spans else script
+	var walked_turned := await _play(true, false, true, 2) if spans else script
+	FcWalkSpans.enabled = was_spans
 	FcPlayer.walk_lean = was_lean
 	FcSettledPass.enabled = was
 	FcSettledPass.turns_enabled = was_turns
@@ -72,6 +81,10 @@ func _run() -> void:
 	_check(busy_turned[0] == script[0], "and with both cvars turned over every second", "first differing tick %d" % _first_diff(script[0], busy_turned[0]))
 	_check(script[3] == 0 and (not turns_native or (busy[3] > 0 and alone[3] > busy[3])),
 		"quiet turns were taken only with the cvar on (%d, %d alone)" % [busy[3], alone[3]])
+	_check(walked[0] == script[0], "settled turns taken in runs are the script's to the bit", "first differing tick %d" % _first_diff(script[0], walked[0]))
+	_check(walked_turned[0] == script[0], "and with sv_native_walk turned over every second", "first differing tick %d" % _first_diff(script[0], walked_turned[0]))
+	_check(busy[4] == 0 and (not spans or (walked[4] > 0 and walked_turned[4] > 0 and walked_turned[4] < walked[4])),
+		"runs were taken only with the cvar on (%d, %d turned over)" % [walked[4], walked_turned[4]])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -84,12 +97,14 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 
 
 ## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
-## taken]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
-func _play(native: bool, turn: bool, quiet: bool = false) -> Array:
+## taken, players taken in runs]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
+## [param walk]: sv_native_walk off, on, or turned over every second (2).
+func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0) -> Array:
+	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
 	FcSettledPass.turns_enabled = quiet
 	var game := FcGame.new()
-	game.name = "Arena_settled_%d%d" % [int(native) + 2 * int(quiet), int(turn)]
+	game.name = "Arena_settled_%d%d%d" % [int(native) + 2 * int(quiet), int(turn), walk]
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
 	game.time_limit_sec = 0.0
@@ -117,6 +132,7 @@ func _play(native: bool, turn: bool, quiet: bool = false) -> Array:
 	await get_tree().process_frame
 	var turns0 := FcSettledPass.turns
 	var quiets0 := FcSettledPass.quiets
+	var taken0 := FcWalkSpans.taken
 	var digests := PackedStringArray()
 	var rose := 0
 	var held := PackedFloat64Array()
@@ -129,6 +145,8 @@ func _play(native: bool, turn: bool, quiet: bool = false) -> Array:
 		if turn and tick_index % TICK_RATE == 0:
 			FcSettledPass.enabled = (tick_index / TICK_RATE) % 2 == 0
 			FcSettledPass.turns_enabled = quiet and FcSettledPass.enabled
+		if walk == 2 and tick_index % TICK_RATE == 0:
+			FcWalkSpans.enabled = (tick_index / TICK_RATE) % 2 == 0
 		# The rules change mid-match: a ceiling under the maximum for the last third.
 		if tick_index == int(SECONDS * TICK_RATE * 0.66):
 			for p: FcPlayer in players:
@@ -152,7 +170,7 @@ func _play(native: bool, turn: bool, quiet: bool = false) -> Array:
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0]
+	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
