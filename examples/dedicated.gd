@@ -2,7 +2,12 @@ extends "dedicated_module_and_bots.gd"
 
 
 const SECTIONS := 16
-const CHECKS := 198
+const CHECKS := 200
+
+
+class _Account extends RefCounted:
+	var uid := "suite:banned"
+	var is_guest := false
 
 
 func _ready() -> void:
@@ -50,6 +55,7 @@ func _run() -> void:
 		_test_module_loaded()
 		_test_client_spawn()
 		await _test_services()
+		await _check_ban_follows_the_account()
 		await _test_maps_and_vote()
 		_test_map_rotation_file()
 		_test_finish_round_waits_for_a_live_round()
@@ -242,3 +248,18 @@ func _test_freed_game_tick() -> void:
 	module._server_frame(1.0 / 64.0)
 	_check(true, "a tick on a freed game returns without a script error")
 	_end()
+
+
+## A ban is filed under the account and asked for by the account. A seat number is handed out again from 1 at
+## every start, so a stored ban on one would turn away a stranger.
+func _check_ban_follows_the_account() -> void:
+	var services: Object = _server.modules.get_module("arena").get("services")
+	var moderation: GSModerationManager = services.get("moderation")
+	var seat := GSClientSession.new(1, 1)
+	seat.identity = _Account.new()
+	for uid: String in ["1", "suite:banned"]:
+		var ban: GSResult = await moderation.issue(GSPunishment.Kind.BAN, GSPunishmentSubject.for_uid(uid), "testing", "suite", 3600)
+		var admitted: GSResult = services.call("check_admission", seat)
+		_check(ban.ok and admitted.ok == (uid == "1"), "a ban on %s is about that account" % uid)
+		if ban.ok:
+			await moderation.revoke((ban.value as GSPunishment).id, "suite", "over")

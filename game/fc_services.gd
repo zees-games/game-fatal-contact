@@ -314,7 +314,7 @@ func _build_moderation() -> GSResult:
 		if session == null:
 			return ""
 
-		return GSPunishmentSubject.for_uid(str(session.userid))
+		return GSPunishmentSubject.for_uid(session.uid())
 
 	add_child(moderation)
 
@@ -733,7 +733,7 @@ func check_admission(session: GSClientSession) -> GSResult:
 	if moderation == null or session == null:
 		return GSResult.success(null)
 
-	return moderation.check_admission(str(session.userid), session.address)
+	return moderation.check_admission(session.uid(), session.address)
 
 
 func _player_of(peer: int) -> FcPlayer:
