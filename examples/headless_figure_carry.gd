@@ -57,6 +57,8 @@ const MIN_MINIGUN_AHEAD_M := 0.05
 const GRENADES: Array[StringName] = [&"frag", &"sticky", &"flash", &"smoke", &"incendiary"]
 const GRENADE_OUT_M := Vector2(0.02, 0.065)
 const MAX_GRENADE_SIDE_M := 0.03
+## The most a held grenade's length may lean from lying across the palm, its top at the thumb (degrees): along the fingers, a can hung off their tips.
+const MAX_GRENADE_LEAN_DEG := 15.0
 
 var suite: GSGameCheckSuite
 
@@ -446,7 +448,25 @@ func run_grenades(target: FcPlayer) -> void:
 		suite._check(off.dot(out) >= GRENADE_OUT_M.x and off.dot(out) <= GRENADE_OUT_M.y,
 				"%s by others: its middle is %.3f m out of the palm (%.2f to %.3f)" % [id, off.dot(out), GRENADE_OUT_M.x, GRENADE_OUT_M.y], str(need))
 		suite._check(side < MAX_GRENADE_SIDE_M, "%s by others: %.3f m off the palm's middle (under %.2f)" % [id, side, MAX_GRENADE_SIDE_M], str(need))
+		_grenade_across(id, art, model, sk)
 	_grenade_thrown(target)
+
+
+## A held grenade lies across the palm as a handle does; a failure prints the row's `world_rotation` and `world_offset`.
+func _grenade_across(id: StringName, art: AwWeaponVisual, model: Node3D, sk: Skeleton3D) -> void:
+	var out := _palm_out(sk)
+	var wrist := sk.find_bone("Middle1.R")
+	var along := sk.global_basis * (sk.get_bone_global_pose(sk.get_bone_children(wrist)[0]).origin - sk.get_bone_global_pose(wrist).origin)
+	var across := along.cross(out).normalized()  # A right hand's thumb side.
+	var lean := rad_to_deg(model.global_basis.y.angle_to(across))
+	var hand := (model.get_parent().get_parent() as Node3D).global_transform.affine_inverse()
+	var turn := Basis(Quaternion((hand.basis * model.global_basis.y).normalized(), (hand.basis * across).normalized()))
+	var middle := hand.basis * (model.global_transform * AwModelCache.bounds(art.model_path).get_center() - (model.get_parent() as Node3D).global_position)
+	var seat := hand * (_firing_palm(sk) + out * 0.042) - turn * middle
+	var held := (hand.basis * (model.get_parent() as Node3D).global_basis).orthonormalized()
+	var degrees := (Basis.from_euler(art.world_rotation * (PI / 180.0)) * held.inverse() * turn * held).get_euler() * (180.0 / PI)
+	suite._check(lean < MAX_GRENADE_LEAN_DEG, "%s by others: leans %.0f deg from across the palm (under %.0f)" % [id, lean, MAX_GRENADE_LEAN_DEG],
+			"rotation %.1v offset %.3v" % [degrees, seat])
 
 
 ## Others see the throw: a grenade's use whips the arm over, and the hand is a fist while it holds one.
