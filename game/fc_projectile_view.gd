@@ -66,6 +66,8 @@ var _missile_art: Script = null
 var _spares: Dictionary = {}
 ## The motor's flame and smoke-trail meshes, built once and shared by every rocket: one material each, so one pipeline each.
 var _flame_mesh: QuadMesh = null
+## Landed rockets still smoking: the drawn node -> seconds left of its trail.
+var _landed: Dictionary[Node3D, float] = {}
 var _trail_mesh: QuadMesh = null
 var _trail_grow: Curve = null
 var _trail_fade: Gradient = null
@@ -99,13 +101,16 @@ func _process(delta: float) -> void:
 ## Public so a suite can step it with no frame.
 func present(delta: float = 0.0) -> void:
 	var live: Array[FcProjectiles.Flying] = projectiles.flying() if projectiles != null else _none
+	if not _landed.is_empty():
+		_fade_landed(delta)
 	if live.is_empty() and _drawn.is_empty():
 		return
 
 	for f: FcProjectiles.Flying in live:
 		var node: Node3D = _drawn.get(f)
+		var fresh := node == null
 
-		if node == null:
+		if fresh:
 			node = _take(f.spawn.id, f.spawn.fuse_ticks > 0)
 			add_child(node)
 			# A kept rocket's trail still holds the last flight's puffs, in world space: start it clean.
@@ -114,7 +119,10 @@ func present(delta: float = 0.0) -> void:
 			_drawn[f] = node
 			_note_muzzle_start(f)
 
+		var was := node.global_position
 		node.global_position = f.position + _muzzle_offset(f, delta)
+		if node.has_meta(&"trail"):
+			_stretch_trail(node.get_meta(&"trail") as CPUParticles3D, 0.0 if fresh else was.distance_to(node.global_position))
 		node.visible = f.spawn.fuse_ticks > 0 or not _from_muzzle.has(f) or not _at_the_eye(node.global_position)
 
 		# A rocket points where it is going; a grenade tumbles, which is what a thrown
@@ -180,6 +188,7 @@ func drawn_count() -> int:
 func clear() -> void:
 	for f in _drawn.keys():
 		_release(f)
+	_fade_landed(TRAIL_LIFETIME)
 
 
 ## Takes the drawn node of [param f] back for its weapon's next shot.
@@ -187,7 +196,31 @@ func _release(f: Variant) -> void:
 	var node := _drawn[f] as Node3D
 	_drawn.erase(f)
 	_from_muzzle.erase(f)
-	_park(node)
+	if node.has_meta(&"trail"):
+		_leave_trail(node)
+	else:
+		_park(node)
+
+
+## A rocket that hit keeps its smoke for as long as a puff lives and loses the rest: the whole line vanished with the missile.
+func _leave_trail(node: Node3D) -> void:
+	var trail := node.get_meta(&"trail") as CPUParticles3D
+	trail.emitting = false
+	for part: Node in node.get_children():
+		(part as Node3D).visible = part == trail
+	_landed[node] = TRAIL_LIFETIME
+
+
+## Takes back each landed rocket whose smoke is gone after [param delta] more seconds.
+func _fade_landed(delta: float) -> void:
+	for node: Node3D in _landed.keys():
+		_landed[node] -= delta
+		if _landed[node] > 0.0:
+			continue
+		_landed.erase(node)
+		for part: Node in node.get_children():
+			(part as Node3D).visible = true
+		_park(node)
 
 
 ## Takes [param node] off the tree and keeps it for the next round of its weapon and kind.
@@ -359,6 +392,16 @@ func _smoke_trail() -> CPUParticles3D:
 	trail.color_ramp = _trail_fade
 	trail.mesh = _trail_mesh
 	return trail
+
+
+## Puffs are born where the rocket stands this frame: the box covers the [param step] metres it moved since the last one, or a slow
+## frame leaves a clump of smoke and a gap instead of a line.
+func _stretch_trail(trail: CPUParticles3D, step: float) -> void:
+	var half := maxf(TRAIL_SPREAD, step * 0.5)
+	if absf(trail.emission_box_extents.z - half) < 0.02:
+		return
+	trail.emission_box_extents = Vector3(0.02, 0.02, half)
+	trail.position.z = FLAME_BACK + half
 
 
 ## The flame and the trail's puff, curve and fade: built on the first rocket, shared by every one after it (each rocket
