@@ -18,7 +18,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 9
+const CHECKS := 10
 
 var _entered := 0
 var _completed := 0
@@ -37,6 +37,10 @@ func _run() -> void:
 	_entered += 1
 	var was := FcSettledPass.enabled
 	var was_turns := FcSettledPass.turns_enabled
+	var was_lean := FcPlayer.walk_lean
+	FcPlayer.walk_lean = false
+	var long := await _play(native, false, native)
+	FcPlayer.walk_lean = true
 	var script := await _play(false, false)
 	var lane := script
 	var turned := script
@@ -52,10 +56,12 @@ func _run() -> void:
 		busy = await _play(true, false, true)
 		busy_turned = await _play(true, true, true)
 		alone = await _play(false, false, true)
+	FcPlayer.walk_lean = was_lean
 	FcSettledPass.enabled = was
 	FcSettledPass.turns_enabled = was_turns
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
 	_check(script[1] > 0, "health regenerated in it (%d player ticks)" % script[1])
+	_check(long[0] == script[0], "fc_walk_lean 0 plays the same match to the bit", "first differing tick %d" % _first_diff(script[0], long[0]))
 	_check(lane[0] == script[0], "every tick's states, spread and vitals are the script's to the bit", "first differing tick %d" % _first_diff(script[0], lane[0]))
 	_check(turned[0] == script[0], "and with the cvar turned over every second", "first differing tick %d" % _first_diff(script[0], turned[0]))
 	_check(script[2] == 0, "with the cvar off no turn was settled (%d)" % script[2])

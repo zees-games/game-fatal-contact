@@ -632,9 +632,15 @@ func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponC
 	# Pushed in from the simulated state, never read out of a rendered one: an
 	# interpolated position differs between client and server by design, and feeding it
 	# to the spread makes the spread differ too.
-	var ctx := GSWeaponContext.make(
-		player_id, tick, muzzle, _command.aim_direction()
-	)
+	var ctx: GSWeaponContext
+	if walk_lean:
+		ctx = _refilled_context()
+		ctx.entity = player_id
+		ctx.tick = tick
+		ctx.origin = muzzle
+		ctx.direction = _command.aim_direction().normalized()
+	else:
+		ctx = GSWeaponContext.make(player_id, tick, muzzle, _command.aim_direction())
 	ctx.speed = state.horizontal_speed()
 	ctx.airborne = not state.is_grounded()
 	ctx.crouched = state.is_crouched()
@@ -647,6 +653,22 @@ func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponC
 	ctx.authority = arsenal.authority
 	# Sideways speed across the aim, positive right: the client's gun tilts with it, so the wall shot must too.
 	ctx.extra[&"strafe"] = wall_shot_strafe(state)
+	return ctx
+
+
+## [method _weapon_context]'s kept context: nothing holds one past its tick.
+var _full_ctx := GSWeaponContext.new()
+
+
+## [member _full_ctx] with every field [method _weapon_context] does not write back at a new context's value.
+func _refilled_context() -> GSWeaponContext:
+	var ctx := _full_ctx
+	ctx.index = 0
+	ctx.charge = 1.0
+	ctx.held_ticks = 0
+	ctx.aiming = false
+	ctx.replayed = false
+	ctx.sprint_blocks_aim = false
 	return ctx
 
 

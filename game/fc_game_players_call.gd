@@ -210,9 +210,31 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		# The motor batch's finish (the row that ran the native solve, or only took its answer) and the controller's end.
 		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
 		_pc_ret = 0
+	elif FcPlayer.walk_lean and row >= 0 and _pc_post_lane and not _pc_fine and demo_stats == null and not _surf_after and not FcWeaponCensus.on:
+		if _head_due or _lanes_due:
+			_run_roster_passes(false)
+		if _walk_settled(i, told):
+			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 			_pc_post_from, true, told)
+
+
+## [method _finish_batched_player] for a settled row outside a fine recording (`fc_walk_lean`): the turn moves and kills nobody,
+## so its body stays where the motor left it. False changed nothing; the caller walks the whole turn.
+func _walk_settled(i: int, told: bool) -> bool:
+	var id: int = _pc_ids[i]
+	var player: FcPlayer = _players[id]
+	if player._settled_tick != _tick:
+		return false
+	var t_ctl := Time.get_ticks_usec()
+	var fire: GSWeaponCommand = _batch_pairs[i][1]
+	if not _settled_pass.take(player, _tick, _pc_delta, fire, _spread_pass):
+		return false
+	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
+	_post_unprotected(id, player)
+	_hull_grid.turned(_pc_hull_world, id, player, player.controller.state.position, not told, true)
+	return true
 
 
 ## The second half of one player's batched tick: the motor's answer, the rest of the player's tick and what it did.

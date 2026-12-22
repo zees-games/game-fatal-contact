@@ -21,6 +21,11 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.post_rows_lean = new_value.to_float() >= 0.5)
+	m.add_cvar("fc_walk_lean", "1" if FcPlayer.walk_lean else "0",
+		"1: a settled player's turn ends on a short path and a full weapon tick refills one context per player (same states to the bit); 0: the whole finish and a new context",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayer.walk_lean = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_lanes", str(FcPlayer.native_lanes),
 		"1: a server weapon's idle and cooling lanes come from one ask, answered by gs-sim from gs-weapon's packed lane row (the same lanes); 2: also checked against the script each tick; 0: two script asks",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(

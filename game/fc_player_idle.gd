@@ -171,6 +171,11 @@ static var post_outcome_fast := true
 static var post_rows_lean := true
 
 
+## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (FcGame._walk_settled) and refills one context per
+## player for a full weapon tick; 0 walks both the long way. Bit for bit (headless_settled_parity).
+static var walk_lean := true
+
+
 ## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
 ## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
 func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
