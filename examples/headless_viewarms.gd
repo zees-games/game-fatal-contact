@@ -20,7 +20,7 @@ const WEAPONS := 27
 ## Metres a hand may sit from its target: the IK lands exactly when the target is in reach. The sniper's aim holds the grip 0.06 m from the shoulder,
 ## inside the arm's folded minimum (the clamp in the arms node keeps the elbow from collapsing), so it stops 0.030 to 0.034 m short; a hand further
 ## than 4 cm is a real miss. A drawn arm (both bones, shoulder to wrist) never grows past this in any phase.
-const ARM_CHAIN_MAX_M := 1.30
+const ARM_CHAIN_MAX_M := 0.85
 ## The arms figure's world scale (its skeleton's own fit to a registered body's height left out).
 const SKELETON_SCALE_MAX := 1.15
 
@@ -219,7 +219,7 @@ func _weapon(me: Node, id: StringName) -> void:
 			"reload":
 				if not await _reload(me, id, def, worst, first_size):
 					continue
-		print("  wrist %s %s: %s" % [id, phase, ViewarmsWrist.line(worst)])
+		print("  wrist %s %s: %s; longest arms %s" % [id, phase, ViewarmsWrist.line(worst), worst.get("arms_by_phase", {})])
 		var what := "%s %s: hands %.3f m from their grips, %.1f px off the drawn grip, longest arm %.3f m, %d samples" % [id, phase, worst.reach, worst.pixel, worst.armlen, worst.n]
 		var detail := "worst %s (%.2f m from its shoulder, arm %.2f m, shoulder out %.3f, figure scale %.3f, skeleton %.3f), %d hand targets behind the eye, nearest hand %.3f m, arm sets %d, wall %.2f, sprint %.2f; %s" % [worst.hand, worst.need, worst.arm, worst.ext, worst.scale, worst.skel, worst.behind, worst.near, worst.sets, worst.wall, worst.sprint, worst.seen]
 		_check(worst.reach <= REACH_M and worst.pixel <= PIXEL_PX and worst.sets == 1 and worst.near > _near() and worst.armlen <= ARM_CHAIN_MAX_M and worst.scale <= SKELETON_SCALE_MAX, what, detail)
@@ -709,7 +709,7 @@ func _sample(worst: Dictionary, seconds: float) -> void:
 			worst.near = minf(worst.near, -(camera.global_transform.affine_inverse() * hand).z)
 		# Both arms' bone chains (shoulder to elbow to wrist, metres in the world): a stretched arm is a longer chain.
 		for side: String in ["R", "L"]:
-			worst.armlen = maxf(worst.armlen, ViewarmsWrist.arm_length(skeleton, side))
+			worst.armlen = maxf(worst.armlen, ViewarmsWrist.note_arm(worst, skeleton, side, camera, _client.get("player").weapons.view_model()))
 		var sets := _arm_sets(camera)
 		if sets != 1:
 			worst.sets = sets

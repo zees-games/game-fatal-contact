@@ -47,6 +47,22 @@ static func line(worst: Dictionary) -> String:
 	return "R %.0f of best %.0f (%s), L %.0f of best %.0f (%s)" % [worst.get("bend_R", -1.0), worst.get("best_R", -1.0), worst.get("bend_at_R", "-"), worst.get("bend_L", -1.0), worst.get("best_L", -1.0), worst.get("bend_at_L", "-")]
 
 
+## The arm's length this frame, keeping in [param worst] the longest per side and reload phase with where the shoulder and
+## the wrist sat in the eye's frame: an over-stretched arm is then read from the line alone.
+static func note_arm(worst: Dictionary, skeleton: Skeleton3D, side: String, camera: Camera3D, vm: Node) -> float:
+	var long := arm_length(skeleton, side)
+	var seq: Variant = vm.get(&"_seq") if vm != null else null
+	var phase := str((seq as Object).call(&"phase_at", float(vm.get(&"_reload_fraction")))) if seq is Object else "-"
+	var by: Dictionary = worst.get_or_add("arms_by_phase", {})
+	var key := side + " " + phase
+	if long > float((by.get(key, [0.0]) as Array)[0]):
+		var eye := camera.global_transform.affine_inverse() * skeleton.global_transform
+		by[key] = [snappedf(long, 0.001),
+			(eye * skeleton.get_bone_global_pose(skeleton.find_bone("UpperArm." + side)).origin).snapped(Vector3.ONE * 0.01),
+			(eye * skeleton.get_bone_global_pose(skeleton.find_bone("Middle1." + side)).origin).snapped(Vector3.ONE * 0.01)]
+	return long
+
+
 ## The arm on [param side] ("R" or "L") along its bones, shoulder to elbow to wrist, metres in the world; 0 with no such bones.
 static func arm_length(skeleton: Skeleton3D, side: String) -> float:
 	var up := skeleton.find_bone("UpperArm." + side)
