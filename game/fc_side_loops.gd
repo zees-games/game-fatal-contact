@@ -19,6 +19,9 @@ static var roster_takers := true
 ## The players near a hurt volume, a resupply locker or the jail's button come from their native rows (`fc_player_zones.gd`).
 static var player_zones := true
 
+## The nearest goal of each player and their playtime come from a native table (`fc_goal_table.gd`).
+static var progress_goals := true
+
 ## GameSpice Stats' summing class, by path: the pinned addon may be older than it.
 const _STAT_TALLY := "res://addons/gs_stats/runtime/gs_stats_tally.gd"
 
@@ -30,6 +33,7 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_stat_tally", true, "GameSpice Sim sums the stat readings, from the next map", _set_stat_tally)
 	_bind(add_cvar, "sv_native_drop_takers", roster_takers, "GameSpice Sim names the players near a pickup from their own rows", _set_roster_takers)
 	_bind(add_cvar, "sv_native_zones", player_zones, "GameSpice Sim names the players near a hurt volume, a resupply locker or the jail's button", _set_player_zones)
+	_bind(add_cvar, "sv_native_progress", progress_goals, "GameSpice Sim holds each player's goals and playtime", _set_progress_goals)
 
 
 static func _bind(add_cvar: Callable, cvar: String, on: bool, what: String, changed: Callable) -> void:
@@ -54,6 +58,10 @@ static func _set_roster_takers(_old: String, value: String) -> void:
 
 static func _set_player_zones(_old: String, value: String) -> void:
 	player_zones = value.to_float() >= 0.5
+
+
+static func _set_progress_goals(_old: String, value: String) -> void:
+	progress_goals = value.to_float() >= 0.5
 
 
 static func _set_stat_tally(_old: String, value: String) -> void:

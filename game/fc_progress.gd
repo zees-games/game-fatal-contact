@@ -6,6 +6,7 @@ const FcBoards := preload("fc_boards.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcStats := preload("fc_stats.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcGoalTable := preload("fc_goal_table.gd")
 const FcLoadoutIdentity := preload("fc_loadout_identity.gd")
 ## Mirrors FcGame.BOT_SESSION_BASE (fc_game_vars.gd); a preload of the game here would close a
 ## parser cycle that GDScript never frees.
@@ -94,6 +95,8 @@ var _ids: Dictionary = {}
 
 ## player id -> seconds of playtime not yet filed as a whole second.
 var _playtime: Dictionary = {}
+## Holds the seconds above and every player's goals while `sv_native_progress` is on.
+var _goals := FcGoalTable.new()
 
 ## player id -> kills so far this round.
 var _round_kills: Dictionary = {}
@@ -297,6 +300,9 @@ func _build() -> GSResult:
 	if not linked.ok:
 		return linked.wrap("The stats-to-achievements link could not start")
 
+	# After the link, whose own handler has by then written the lifetime value.
+	stats.recorded.connect(_on_stat_recorded)
+
 	return _build_boards()
 
 
@@ -380,6 +386,8 @@ func begin(player_id: int, display_name: String = "") -> void:
 	stats.begin(StringName(key), display_name)
 
 	_playtime[player_id] = 0.0
+	if _goals.on(_playtime):
+		_goals.set_played(player_id, 0.0)
 	set_process(true)
 	_round_kills[player_id] = 0
 
@@ -431,6 +439,7 @@ func leave(player_id: int) -> void:
 	link.forget(key)
 	rank.forget(player_id)
 
+	_goals.leave(player_id)
 	_playtime.erase(player_id)
 	_round_kills.erase(player_id)
 	_keys.erase(player_id)
@@ -502,6 +511,12 @@ func refresh_challenge(player_id: int) -> void:
 	if progress == null:
 		return
 
+	if _goals.on(_playtime):
+		var goal := _goals.nearest(player_id, achievements.catalogue, progress)
+		player.set("challenge", goal.x)
+		player.set("challenge_value", goal.y)
+		return
+
 	var picked := challenge_for(achievements.catalogue, progress)
 	player.set("challenge", int(picked[0]))
 	player.set("challenge_value", int(picked[1]))
@@ -540,6 +555,11 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 
+	if _goals.on(_playtime):
+		for id in _goals.tick(delta):
+			_flush_playtime(id, false)
+		return
+
 	for id in _playtime.keys():
 		_playtime[id] = float(_playtime[id]) + delta
 
@@ -548,7 +568,8 @@ func _process(delta: float) -> void:
 
 
 func _flush_playtime(player_id: int, all_of_it: bool) -> void:
-	var held := float(_playtime.get(player_id, 0.0))
+	var native := _goals.on(_playtime)
+	var held := _goals.played(player_id) if native else float(_playtime.get(player_id, 0.0))
 
 	if held <= 0.0:
 		return
@@ -559,7 +580,10 @@ func _flush_playtime(player_id: int, all_of_it: bool) -> void:
 		return
 
 	record(player_id, FcStats.PLAYTIME_SEC, whole)
-	_playtime[player_id] = held - whole
+	if native:
+		_goals.set_played(player_id, held - whole)
+	else:
+		_playtime[player_id] = held - whole
 
 
 # --- Events ----------------------------------------------------------------
@@ -730,7 +754,14 @@ func _won(player_id: int, winner: int) -> bool:
 	return leader != null and leader.key == str(player_id)
 
 
+func _on_stat_recorded(player: StringName, stat: StringName, _value: float) -> void:
+	var id: int = _ids.get(String(player), 0)
+	if id != 0:
+		_goals.wrote(id, stat)
+
+
 func _on_unlocked(player: String, achievement: GSAchievement) -> void:
+	_goals.earned(_id_from_key(player), achievement.id)
 	award_unlocked.emit(_id_from_key(player), achievement)
 
 	GSLog.info(CHANNEL, "achievement unlocked", {

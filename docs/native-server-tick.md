@@ -16,6 +16,10 @@ resupply locker or the jail's button. The script tests each one named and does w
 press); at 0, or without the class, it walks the players. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same
 way, under `sv_killview_native`.
 
+`sv_native_progress` (`game/fc_goal_table.gd`): `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written
+when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal
+instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
+
 ## Players' pre-motor pass (`sv_native_player_pass`)
 
 The batched loop gathers each ticking player's body gate inputs and ladder move into rows (`FcPlayerBody.pre_row`), and one `GSSimServerTick.pre` call answers them. `FcPlayerBody.pre_apply` writes the answers back. The states match `tick_pre` then `body_delta` to the bit (headless_player_pass_parity). Set it to 0, or run without the library, to use the per-player script.
