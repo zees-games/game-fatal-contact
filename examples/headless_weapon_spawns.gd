@@ -80,6 +80,7 @@ func _check_layer(game: FcGame, at: Vector3) -> void:
 	var stack := game.player_stack
 	var drops := game.weapon_drops
 	var net := GSNetManager.new()
+	net.is_server = true
 	net.config_file = ""
 	var _s := net.setup()
 	add_child(net)
