@@ -60,9 +60,6 @@ static func wall_shot_strafe(state: GSFpsState) -> float:
 	return state.velocity.dot(Basis(Vector3.UP, deg_to_rad(state.yaw)).x)
 
 
-## Set by the objectives each tick while this player carries a flag under the one-handed rule.
-var flag_one_hand := false
-
 ## Whether the rig has simulate_idle (fc-weapons API 24); the live shell pins 21, whose idle tick is simulate_tick with no context.
 static var idle_tick := GSAddonApi.build_level("fc_weapons") >= 24
 
@@ -670,10 +667,5 @@ func _refilled_context() -> GSWeaponContext:
 	ctx.replayed = false
 	ctx.sprint_blocks_aim = false
 	return ctx
-
-
-
-
-
 
 

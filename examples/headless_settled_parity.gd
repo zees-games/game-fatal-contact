@@ -5,6 +5,7 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
 ## `sv_native_settled`: turns taken from gs-sim's one answer play the same bot match as the whole script turn, bit for bit
@@ -20,7 +21,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 16
+const CHECKS := 19
 
 var _entered := 0
 var _completed := 0
@@ -42,6 +43,7 @@ func _run() -> void:
 	var was_lean := FcPlayer.walk_lean
 	var was_spans := FcWalkSpans.enabled
 	var was_quiet_spans := FcWalkSpans.quiet_enabled
+	var was_rows := FcWalkRows.enabled
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
 	FcPlayer.walk_lean = true
@@ -70,6 +72,13 @@ func _run() -> void:
 	var quiet_spans := spans and FcWalkSpans._quiet_ok
 	var through := await _play(true, false, true, 1, true) if quiet_spans else script
 	var through_turned := await _play(true, true, true, 2, true) if quiet_spans else script
+	# And every turn asked from gs-sim's own rows, turned over against the script's passes.
+	var rows := quiet_spans and FcWalkRows.available()
+	if not rows:
+		print("no GSSimPlayerState API %d, GSSimServerTick API %d or gs_weapon level %d: no rows are asked" % [FcWalkRows.STATE_API, FcWalkRows.TICK_API, FcWalkRows.GSW_LEVEL])
+	var asked := await _play(true, false, true, 1, true, 1) if rows else script
+	var asked_turned := await _play(true, false, true, 1, true, 2) if rows else script
+	FcWalkRows.enabled = was_rows
 	FcWalkSpans.enabled = was_spans
 	FcWalkSpans.quiet_enabled = was_quiet_spans
 	FcPlayer.walk_lean = was_lean
@@ -96,6 +105,10 @@ func _run() -> void:
 	_check(through_turned[0] == script[0], "and with every cvar turned over every second", "first differing tick %d" % _first_diff(script[0], through_turned[0]))
 	_check(walked[5] == 0 and (not quiet_spans or (through[5] > 0 and through_turned[5] > 0)),
 		"quiet turns were taken in runs only with the cvar on (%d, %d turned over)" % [through[5], through_turned[5]])
+	_check(asked[0] == script[0], "turns asked from gs-sim's own rows are the script's to the bit", "first differing tick %d" % _first_diff(script[0], asked[0]))
+	_check(asked_turned[0] == script[0], "and with sv_native_walk_rows turned over every second", "first differing tick %d" % _first_diff(script[0], asked_turned[0]))
+	_check(not rows or (through[6] == 0 and asked[6] > 0 and asked_turned[6] > 0 and asked_turned[6] < asked[6] and asked[4] >= through[4]),
+		"the rows answered ticks only with the cvar on, with no fewer turns in runs (%d, %d turned over; %d turns to %d)" % [asked[6], asked_turned[6], asked[4], through[4]])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -107,16 +120,22 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 	return -1 if a.size() == b.size() else mini(a.size(), b.size())
 
 
-## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
-## taken, players taken in runs, the quiet ones among them]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
-## [param walk]: sv_native_walk off, on, or turned over every second (2). [param walk_quiet]: sv_native_walk_quiet.
-func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_quiet: bool = false) -> Array:
+func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
+	FcWalkRows.enabled = asks > 0
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
 	FcSettledPass.turns_enabled = quiet
+
+
+## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
+## taken, players taken in runs, the quiet ones among them, ticks answered from rows]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
+## [param walk]: sv_native_walk off, on, or turned over every second (2). [param walk_quiet]: sv_native_walk_quiet.
+## [param asks]: sv_native_walk_rows, as [param walk].
+func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_quiet: bool = false, asks: int = 0) -> Array:
+	_set_lanes(native, quiet, walk, walk_quiet, asks)
 	var game := FcGame.new()
-	game.name = "Arena_settled_%d%d%d%d" % [int(native) + 2 * int(quiet), int(turn), walk, int(walk_quiet)]
+	game.name = "Arena_settled_%d%d%d%d%d" % [int(native) + 2 * int(quiet), int(turn), walk, int(walk_quiet), asks]
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
 	game.time_limit_sec = 0.0
@@ -146,6 +165,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 	var quiets0 := FcSettledPass.quiets
 	var taken0 := FcWalkSpans.taken
 	var quiet_taken0 := FcWalkSpans.quiet_taken
+	var passes0 := FcWalkRows.passes
 	var digests := PackedStringArray()
 	var rose := 0
 	var held := PackedFloat64Array()
@@ -160,6 +180,8 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 			FcSettledPass.turns_enabled = quiet and FcSettledPass.enabled
 		if walk == 2 and tick_index % TICK_RATE == 0:
 			FcWalkSpans.enabled = (tick_index / TICK_RATE) % 2 == 0
+		if asks == 2 and tick_index % TICK_RATE == 0:
+			FcWalkRows.enabled = (tick_index / TICK_RATE) % 2 == 0
 		# The rules change mid-match: a ceiling under the maximum for the last third.
 		if tick_index == int(SECONDS * TICK_RATE * 0.66):
 			for p: FcPlayer in players:
@@ -183,7 +205,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0, FcWalkSpans.quiet_taken - quiet_taken0]
+	var out := [digests, rose, FcSettledPass.turns - turns0, FcSettledPass.quiets - quiets0, FcWalkSpans.taken - taken0, FcWalkSpans.quiet_taken - quiet_taken0, FcWalkRows.passes - passes0]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

@@ -240,6 +240,8 @@ func _spans_ready() -> bool:
 
 ## gs-player-controller's span hook: the row the run of settled and quiet turns from [param from] on ends before.
 func _pc_span(from: int, limit: int) -> int:
+	if _walk_rows.answered == _tick:
+		return _walk_rows.reach(from, limit, _native_tick.native)
 	return _walk_spans.reach(from, limit, _tick, _pc_ids, _players, _batch_pairs, _settled_pass, _native_tick.native)
 
 
@@ -391,10 +393,13 @@ func _demo_after(id: int, player: FcPlayer, move: GSFpsCommand, fire: GSWeaponCo
 func _run_roster_passes(fine: bool) -> void:
 	if _lanes_due:
 		var t_lp := Time.get_ticks_usec() if fine else 0
-		_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
 		_spread_pass.begin(_native_tick.state)
+		var told := _head_due and _pc_spans_set and _walk_rows.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs,
+				_native_tick.state, _lane_pass, _settled_pass, _volume_pre, _spread_pass.on)
+		if not told:
+			_lane_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state)
 		# Before the head pass, which leaves the settled players out.
-		if _head_due:
+		if _head_due and not told:
 			_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state, _spread_pass.on)
 		_lanes_due = false
 		if fine:

@@ -1,0 +1,161 @@
+extends RefCounted
+## The walk's question about every player at once (cvar sv_native_walk_rows, docs/native-server-tick.md): weapon lane, settled
+## or quiet, and the end feet come from one [code]GSSimPlayerState.run_walk[/code] call over rows written when something
+## changed, and [code]GSSimServerTick.walk_rows[/code] asks them again as it walks, so no script asks a player before his turn
+## is taken. It stands in for [FcLanePass], [FcSettledPass]'s ask and [FcWalkSpans]' reach; what a turn leaves behind stays
+## [method FcSettledPass.leave] and [method FcSettledPass.quiet]. headless_settled_parity holds it to the script.
+
+const FcFlashlight := preload("fc_flashlight.gd")
+const FcLanePass := preload("fc_lane_pass.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
+const FcPlayerRow := preload("fc_player_row.gd")
+const FcSettledPass := preload("fc_settled_pass.gd")
+const FcSpreadPass := preload("fc_spread_pass.gd")
+const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
+const FcWalkSpans := preload("fc_walk_spans.gd")
+## `GSSimPlayerState`'s level with `run_walk`, `GSSimServerTick`'s with `walk_rows` and gs-weapon's whose arsenal tells the table.
+const STATE_API := 9
+const TICK_API := 12
+const GSW_LEVEL := 88
+## `GSSimPlayerState`'s GATE and WALK flags.
+const GATE_OPEN := 1
+const GATE_SHOOTS_SPRINTING := 2
+const GATE_LIGHT_HELD := 4
+const WALK_COOLING := 4
+
+## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 asks each player in script.
+static var enabled := true
+static var _checked := false
+static var _ok := false
+## Ticks answered, for the parity suite.
+static var passes: int = 0
+
+## The tick [method run] last answered.
+var answered: int = -1
+var _ruled: Object = null
+## The mechanics of the map last seen: a new object is every gate's business.
+var _mechanics: FcMapMechanics = null
+var _asked: Array[FcPlayerBody] = []
+var _asked_at := PackedInt32Array()
+## One byte per [member _asked]: marked clear of the map's volumes this tick with a body inside the prefilter's reaches.
+var _clear := PackedByteArray()
+
+
+static func available() -> bool:
+	if not _checked:
+		_checked = true
+		var state: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"API") if ClassDB.class_exists(FcPlayerRow.CLASS) else 0
+		var tick: int = ClassDB.class_get_integer_constant(FcPlayerRow.TICK_CLASS, &"API") if ClassDB.class_exists(FcPlayerRow.TICK_CLASS) else 0
+		var gsw := GSAddonApi.build_level("gs_weapon")
+		_ok = state >= STATE_API and tick >= TICK_API and gsw >= GSW_LEVEL
+		FcPlayerRow.resident = _ok
+		if not _ok:
+			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
+	return _ok
+
+
+## Answers the roster [param ids] at [param tick] ([param rows] and [param pairs] by roster index, as [method FcLanePass.run]
+## takes them) and stamps each player's lane and turn; false when the script's passes must. [param settled] gets the answers,
+## [param lending] as [method FcSettledPass.run] has it.
+func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
+		lanes: FcLanePass, settled: FcSettledPass, prefilter: FcVolumePrefilter, lending: bool) -> bool:
+	if not enabled or ids.is_empty() or not available():
+		return false
+	var how := FcSettledPass.wants(lending)
+	var map: FcMap = (players[ids[0]] as FcPlayerBody)._map
+	if how == 0 or map == null or not prefilter.can_mark(map) or (map.mechanics != null and map.mechanics.acts()):
+		return false
+	if state != _ruled:
+		_ruled = state
+		state.set_walk_rules(FcVolumePrefilter.SLACK, FcSettledPass.FLOOR_MARGIN, FcFlashlight.BUTTON, FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
+	_push(tick, ids, players, rows, pairs, state, lanes, map)
+	if _asked.is_empty():
+		return false
+	if FcSpreadPass._cooling:
+		how |= WALK_COOLING
+	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
+	var out: PackedFloat64Array = state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes())
+	var told: PackedInt32Array = state.walk_lanes()
+	if told.size() != ids.size() or out.size() != ids.size() * FcSettledPass.OUT:
+		return false
+	settled.adopt(out)
+	_stamp(tick, out, told)
+	answered = tick
+	passes += 1
+	FcLanePass.passes += 1
+	return true
+
+
+## Writes what changed since the last tick: weapons that told the table, commands, protection and gates.
+func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
+		lanes: FcLanePass, map: FcMap) -> void:
+	_asked.clear()
+	_asked_at.clear()
+	_clear.clear()
+	var stale: PackedInt32Array = state.stale_lanes()
+	for i in stale:
+		var player: FcPlayerBody = players[ids[i]]
+		if rows[i] >= 0 and player.weapons.is_ready():
+			player.state_row.push_stale()
+	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
+	var turned: bool = map.mechanics != _mechanics
+	_mechanics = map.mechanics
+	for i in range(ids.size()):
+		var player: FcPlayerBody = players[ids[i]]
+		var row: FcPlayerRow = player.state_row
+		if turned:
+			row.gate_moved()
+		if rows[i] < 0 or not player.weapons.is_ready():
+			continue
+		lanes.rule(state, player.arsenal)
+		var fire: GSWeaponCommand = pairs[i][1]
+		row.push_told(player.weapons, fire, cooling)
+		row.push_guard()
+		var clear := player.head_gate(tick) == 1.0
+		if row.gate_stale or player._head_rev != row.gate_rev:
+			_push_gate(player, row)
+		_asked.append(player)
+		var _a := _asked_at.append(i)
+		var _c := _clear.append(int(clear))
+
+
+## [method FcSettledPass._body_may] and [method FcPlayerBody.head_gate] without what the tick decides (the light button, the
+## tick's marks), and nobody watching the rig.
+func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
+	var light := player.flashlight_cfg
+	var map := player._map
+	var shut := not row.owns_regen or player.flag_one_hand or player.fire_weapon != 0 or player.late_fire_behind != 0 \
+			or not is_nan(player.late_fire_aim.x) or (light != null and (not player.flashlight_ready or light.battery)) \
+			or map == null or player._rig_viewed or not player._head_reach \
+			or not (map.mechanics == null or (player.ladder.volumes.is_empty() and player.swim.volumes.is_empty()))
+	var flags := 0 if shut else GATE_OPEN
+	if player.controller.tunables != null and player.controller.tunables.sprint_can_shoot:
+		flags |= GATE_SHOOTS_SPRINTING
+	if player._flashlight_held:
+		flags |= GATE_LIGHT_HELD
+	row.push_gate(flags, player._head_ratio, player._fall_out_depth, player.hull_slot, map.get_instance_id() if map != null else 0, player._head_rev)
+
+
+## Hands each asked player his lane ([param told]) and his turn ([param out]), as [method FcSettledPass.run] leaves them.
+func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array) -> void:
+	for k in range(_asked.size()):
+		var i := _asked_at[k]
+		var player := _asked[k]
+		var row := player.state_row
+		row.lane = told[i]
+		row.lane_tick = tick
+		player._settled_at = i * FcSettledPass.OUT
+		var answer := out[i * FcSettledPass.OUT] if _clear[k] != 0 else 0.0
+		player._settled_tick = tick if answer == 2.0 else -1
+		player._quiet_tick = tick if answer != 0.0 else -1
+
+
+## Where the run of settled and quiet turns from row [param from] on ends, before [param limit], as
+## [method FcWalkSpans.reach]: gs-sim asks each row again as it stands and files the hulls.
+func reach(from: int, limit: int, native: Object) -> int:
+	var end: int = native.walk_rows(from, limit)
+	FcWalkSpans.taken += end - from
+	return end

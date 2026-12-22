@@ -72,6 +72,15 @@ static var clock_skips: int = 0
 var owns_regen := false
 ## The first tick a step is due on as the row stands; asked again after every write to it.
 var regen_at: int = 0
+## Set once by [code]FcWalkRows[/code] when the library and gs-weapon hold what its answers need: the cooling clock is pushed too.
+static var resident := false
+## Whether the walk's gate must be worked out again before gs-sim may answer this player's turn, and the tunables'
+## revision it was worked out for.
+var gate_stale := true
+var gate_rev: int = -1
+var _guard_told := false
+var _guard_on := false
+var _guard_until: int = -1
 
 
 ## Whether gs-sim, gs-player-controller and gs-weapon have what a resident row needs; what is missing is said once.
@@ -149,6 +158,8 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_buttons = -2
 	lane_tick = -1
 	_idle_rev = -1
+	gate_stale = true
+	_guard_told = false
 
 
 ## Gives the row back and stops following the player (who may be leaving the tree).
@@ -242,19 +253,66 @@ func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> v
 	if _buttons == -2:
 		_arsenal.set(&"clock_waits", weapons.role == AwWeaponRig.Role.SERVER and weapons.view_model() == null)  # perf-lint: allow dynamic_call once per bind; an older gs-weapon has no clock_waits
 	var moved: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
+	if push_command(weapons, fire, cooling) or moved:
+		hands_rev += 1
+
+
+## [method push_hands]' other half: writes the command [param fire] when it is not the one written last; true when it did.
+func push_command(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> bool:
 	var buttons := fire.buttons
 	var previous: GSWeaponCommand = weapons._previous_command
 	var prev := previous.buttons if previous != null else -1
 	var cool := cooling and weapons.role == AwWeaponRig.Role.SERVER and (buttons & weapons.ads_button) == 0
-	if buttons != _buttons or fire.slot != _wanted or prev != _prev or cool != _cool:
-		_buttons = buttons
-		_wanted = fire.slot
-		_prev = prev
-		_cool = cool
-		moved = true
-		var _w: bool = _table.write_command(slot, buttons, fire.slot, prev, cool)
-	if moved:
+	if buttons == _buttons and fire.slot == _wanted and prev == _prev and cool == _cool:
+		return false
+	_buttons = buttons
+	_wanted = fire.slot
+	_prev = prev
+	_cool = cool
+	var _w: bool = _table.write_command(slot, buttons, fire.slot, prev, cool)
+	return true
+
+
+## [method push_hands] for a gs-weapon that tells the table of its changes (level 88): the command alone.
+func push_told(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
+	if _buttons == -2:
+		push_hands(weapons, fire, cooling)
+	elif push_command(weapons, fire, cooling):
 		hands_rev += 1
+
+
+## The weapon's row again, after gs-weapon told the table it changed.
+func push_stale() -> void:
+	if _buttons != -2:
+		var _m: bool = _lane_push.call(_table, slot, true)  # perf-lint: allow dynamic_call only after a change; an older gs-weapon tells nothing
+		hands_rev += 1
+
+
+## Something the walk's gate is worked out from changed: gs-sim answers this player's turn no more until it is written again.
+func gate_moved() -> void:
+	if gate_stale or slot < 0:
+		return
+	gate_stale = true
+	var _w: bool = _table.write_gate(slot, 0, 1.0, 0.0, -1, 0)
+
+
+## The gate as [code]FcWalkRows[/code] worked it out, for the tunables' revision [param rev].
+func push_gate(flags: int, ratio: float, depth: float, hull: int, map: int, rev: int) -> void:
+	gate_stale = false
+	gate_rev = rev
+	var _w: bool = _table.write_gate(slot, flags, ratio, depth, hull, map)
+
+
+## The health node's protection, written when it is not what was written last (its fields are plain and set anywhere).
+func push_guard() -> void:
+	var on := _health.invulnerable
+	var until := _health.invulnerable_until_tick
+	if _guard_told and on == _guard_on and until == _guard_until:
+		return
+	_guard_told = true
+	_guard_on = on
+	_guard_until = until
+	var _w: bool = _table.write_guard(slot, on, until)
 
 
 ## The lane gs-sim answered for [param tick] when it was asked about [param command] and the weapon is as it was then,
@@ -291,6 +349,8 @@ func cooling_lent() -> bool:
 	if _cool_lent.call():  # perf-lint: allow dynamic_call one call per cooling player; gs-weapon 83 may be absent
 		return true
 	_cool_rev = -1
+	if resident:
+		_table.write_cool(slot, 0)
 	return _cool_lend.call(_table, slot)  # perf-lint: allow dynamic_call once per cooling spell; gs-weapon 83 may be absent
 
 
@@ -305,6 +365,8 @@ func cooling_tick(tick: int) -> bool:
 	if _cool_clock.is_valid():
 		_cool_until = _cool_clock.call(tick)  # perf-lint: allow dynamic_call only when a tick is due; gs-weapon 86 may be absent
 		_cool_rev = hands_rev
+		if resident:
+			_table.write_cool(slot, _cool_until)
 	return true
 
 

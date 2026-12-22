@@ -2,10 +2,12 @@
 ## Split out of fc_module_cvars.gd for file size.
 
 const FcPlayer := preload("fc_player.gd")
+const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 
 static func add_to(m: GSModule) -> void:
+	_add_native_rows(m)
 	m.add_cvar("fc_weapon_idle_batch", "1" if FcPlayer.weapon_idle_batch else "0",
 		"1: every idle server weapon's native idle step runs in one gs-sim call per tick where its library has GSSimWeaponIdleBatch (bit for bit with one call each); 0: one call each",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
@@ -71,3 +73,16 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			rig_script.set(&"empty_hands", new_value.to_float() >= 0.5))
+
+
+static func _add_native_rows(m: GSModule) -> void:
+	m.add_cvar("sv_native_walk_rows", "1" if FcWalkRows.enabled else "0",
+		"1: gs-sim answers every player's weapon lane and quiet turn from rows written on change, and asks them again as it walks (same states to the bit); 0: each player is asked in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkRows.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_reload", "1" if FcPlayer.native_reload else "0",
+		"1: gs-sim works out what a finished reload puts in the magazine and takes from the reserve (same rounds, same ticks); 0: the weapon does it in script",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			var _took := FcPlayer.set_native_reload(new_value.to_float() >= 0.5))

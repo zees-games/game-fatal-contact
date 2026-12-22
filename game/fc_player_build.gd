@@ -39,6 +39,7 @@ func _use_map_volumes() -> void:
 	var mechanics: FcMapMechanics = _map.mechanics if _map != null else null
 	swim.volumes = mechanics.water if mechanics != null else ([] as Array[AABB])
 	ladder.volumes = mechanics.ladders if mechanics != null else ([] as Array[AABB])
+	state_row.gate_moved()
 
 	if controller == null or controller.state == null or controller.motor == null:
 		return

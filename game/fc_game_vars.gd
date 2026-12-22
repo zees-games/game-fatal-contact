@@ -162,6 +162,8 @@ var _spread_pass := FcSpreadPass.new()
 var _settled_pass := FcSettledPass.new()
 ## `sv_native_walk`: neighbouring settled players taken in one gs-sim call.
 var _walk_spans := preload("fc_walk_spans.gd").new()
+## Every player's lane and turn from gs-sim's own rows (sv_native_walk_rows).
+var _walk_rows := preload("fc_walk_rows.gd").new()
 ## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its

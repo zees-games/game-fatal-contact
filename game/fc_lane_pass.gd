@@ -42,6 +42,14 @@ static func _available() -> bool:
 	return _ok
 
 
+## Sets the lane rules of the table [param state] from [param arsenal], once and again when sv_wide_lanes turns.
+func rule(state: Object, arsenal: GSWeaponArsenal) -> void:
+	if state != _ruled or _ruled_wide != FcPlayerBody.wide_lanes:
+		_ruled = state
+		_ruled_wide = FcPlayerBody.wide_lanes
+		arsenal.call(&"lane_rules", state)  # perf-lint: allow dynamic_call once per table; an older gs-weapon has no lane_rules
+
+
 ## Answers this tick's rows ([param rows] >= 0, by roster index into [param ids], commands in [param pairs]) and hands
 ## each player's row its lane.
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object) -> void:
@@ -55,10 +63,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		var row: FcPlayerRow = player.state_row
 		if not player.weapons.is_ready():
 			continue
-		if state != _ruled or _ruled_wide != FcPlayerBody.wide_lanes:
-			_ruled = state
-			_ruled_wide = FcPlayerBody.wide_lanes
-			player.arsenal.call(&"lane_rules", state)  # perf-lint: allow dynamic_call once per table; an older gs-weapon has no lane_rules
+		rule(state, player.arsenal)
 		var fire: GSWeaponCommand = pairs[i][1]
 		row.push_hands(player.weapons, fire, cooling)
 		_asked.append(row)

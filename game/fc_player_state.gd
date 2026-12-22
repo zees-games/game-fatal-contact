@@ -1,5 +1,5 @@
 @tool
-extends Node3D
+extends "fc_player_walk_gate.gd"
 
 const Roles := preload("fc_weapon_roles.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
@@ -7,13 +7,11 @@ const FcHullGrid := preload("fc_hull_grid.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcAvatars := preload("fc_avatars.gd")
-const FcPlayerRow := preload("fc_player_row.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcContent := preload("fc_content.gd")
 const FcKillPov := preload("fc_kill_pov.gd")
 const FcAttach := preload("fc_attach.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
-const FcMap := preload("../maps/fc_map.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcSolidBody := preload("fc_solid_body.gd")
@@ -74,8 +72,6 @@ var score_key := "0"
 		team = value
 		state_row.push_team(value)
 
-## This player's row in gs-sim's resident state table; unbound (every push a no-op) off the native server tick.
-var state_row := FcPlayerRow.new()
 
 var mode: Mode = Mode.HEADLESS
 
@@ -319,12 +315,7 @@ var beacon_marker: GSFxBeacon = null
 ## Whether this player's flashlight is on. The server decides it ([method switch_flashlight]) and
 ## replicates it ([member FcPlayerNet.net_flashlight]); everyone draws the beam from it.
 var flashlight: bool = false
-## Whether the map's starting state has been applied to [member flashlight] yet.
-var flashlight_ready: bool = false
 var flashlight_charge: float = 1.0
-var _flashlight_held: bool = false
-## The flashlight config the switch obeys; set only where the game decides (offline, the server).
-var flashlight_cfg: GSFlashlightConfig = null
 var flashlight_map: String = ""
 
 ## The movement this player was built with, before any class scaled it. See [method
@@ -347,22 +338,13 @@ var swim := GSFpsSwimMode.new()
 ## that order everywhere: the order is the id.
 var ladder := FcLadderMode.new()
 
-var _map: FcMap = null
 ## The crouch scale the hitboxes were last fitted to (-1: refit); the fit is a pure function of it.
 var _fit_k := -1.0
 var _combat: GSCombatManager = null
 var _hand: Node3D = null
 var _seen_fire_seq: int = 0
 var _command := GSWeaponCommand.new()
-## A late shot's own aim (yaw, pitch), used for one tick in place of the current view; NAN x means none.
-var late_fire_aim := Vector2(NAN, 0.0)
-## How many ticks before this one the late shot's own command was (server side, 0: none). The weapon tick counts the
-## cadence from that tick, as the shooter's client did, or his next tap on time is refused that many ticks early.
-var late_fire_behind: int = 0
 var _late_behind_now: int = 0
-## The weapon a client's firing command says it fired with (FcNetCommand.weapon, [method FcContent.weapon_index]), settled in hand
-## before this tick's weapon tick judges the shot; 0 for none. Set on the authority only, used for one tick.
-var fire_weapon: int = 0
 ## Ticks a server's switch may trail the client's and still be settled for the client's shot (FcPlayerBody._settle_fired_weapon); 0 settles only a switch
 ## run for the whole deploy here. About the input copies' reach under loss.
 var fire_settle_slack_ticks: int = 8
@@ -400,7 +382,6 @@ func game_tick() -> int:
 
 ## gs-sim's hull world ([method FcGame._begin_hull_world]) this player is filed in as [member hull_slot] while the players' loop runs; a death or a spawn is written to it.
 var hull_world: Object = null
-var hull_slot: int = -1
 ## The movement body [member hull_world] was last given to, its slot, and whether the body took it.
 var _hull_body: GSFpsBody = null
 var _hull_body_slot: int = -1
@@ -410,13 +391,10 @@ const MOVEMENT_RULES: PackedStringArray = FcPlayerTunables.MOVEMENT_RULES
 const BODY_RULES := FcPlayerTunables.BODY_RULES
 const SURF_TUNABLES := FcPlayerTunables.SURF_TUNABLES
 
-## How far under an imported map's bounds a player is counted as out of it, metres.
-const FALL_OUT_DEPTH := 10.0
 
 var _max_health := 100.0
 var _max_armour := 100.0
 var _regen := 0.0
-var _fall_out_depth := FALL_OUT_DEPTH
 
 ## One unit of the engine the combat surf maps come from, in metres.
 const GENRE_UNIT := 0.01905

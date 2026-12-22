@@ -213,8 +213,6 @@ func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
 static var weapon_join_lean := true
 ## The time this flush's joins spent ([member weapon_join_lean]); FcGame zeroes it and charges it to p_weapons.
 static var join_usec: int = 0
-## Whether this player's rig was built with a view model (set by [method _build_rig]).
-var _rig_viewed := false
 
 
 ## Cvar [code]fc_weapon_cooling_row[/code]: 1 ticks a server weapon whose trigger is held inside its cadence (nothing
@@ -255,6 +253,21 @@ static func set_wide_lanes(on: bool) -> bool:
 		var arsenal_script: Script = _ARSENAL_SCRIPT
 		wide_lanes = arsenal_script.call(&"set_wide_lanes", on)  # perf-lint: allow dynamic_call gs-weapon below 87 has no set_wide_lanes; cvar change only
 	return wide_lanes
+
+
+## Cvar [code]sv_native_reload[/code]: gs-sim (player state API 10) works out what a finished reload puts in the magazine
+## and takes from the reserve (gs-weapon 89). The same rounds on the same ticks.
+static var native_reload := set_native_reload(true)
+
+
+## Sets [member native_reload] in gs-weapon; whether it took (off with an older addon).
+static func set_native_reload(on: bool) -> bool:
+	native_reload = false
+	if GSAddonApi.build_level("gs_weapon") >= 89:
+		var arsenal_script: Script = _ARSENAL_SCRIPT
+		arsenal_script.set(&"native_reload", on)  # perf-lint: allow dynamic_call gs-weapon below 89 has no native_reload; cvar change only
+		native_reload = on
+	return native_reload
 
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].

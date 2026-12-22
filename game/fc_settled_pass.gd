@@ -60,6 +60,24 @@ static func available() -> bool:
 	return _ok
 
 
+## What this tick asks gs-sim for, [param lending] as [method run] has it: 1 settled turns, 2 quiet ones, 0 neither.
+static func wants(lending: bool) -> int:
+	var settles := enabled and lending
+	if not ((settles or turns_enabled) and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
+			or FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify or FcPlayerBody.lane_verify:
+		return 0
+	return int(settles) + (2 if turns_enabled and _turns_ok else 0)
+
+
+## Takes [param out] ([code]GSSimPlayerState.run_walk[/code], one answer per roster row) in place of [method run]'s answers.
+func adopt(out: PackedFloat64Array) -> void:
+	clean = true
+	_asked.clear()
+	hulls.clear()
+	_map = null
+	_out = out
+
+
 ## Asks gs-sim about this tick's candidates after the lane pass, and marks the settled ones with the tick, and with
 ## sv_native_turns the quiet ones. [param lending]: the spread pass runs this tick, without which no turn is settled.
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object, lending: bool) -> void:
@@ -67,13 +85,11 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	_asked.clear()
 	hulls.clear()
 	_map = null
-	var settles := enabled and lending
-	if not ((settles or turns_enabled) and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
-			or FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify or FcPlayerBody.lane_verify:
+	var how := wants(lending)
+	if how == 0:
 		return
-	var turns_on := turns_enabled and _turns_ok
-	if not (settles or turns_on):
-		return
+	var settles := (how & 1) != 0
+	var turns_on := (how & 2) != 0
 	if _rows.size() != ids.size() * IN:
 		_rows.resize(ids.size() * IN)
 	_rows.fill(-1.0)
