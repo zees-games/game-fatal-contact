@@ -12,6 +12,7 @@ const FRAMES := 12
 const CHAIN_SLACK_M := 0.08
 ## And an elbow this much from where it comes to rest, sway included.
 const ELBOW_SLACK_M := 0.05
+const STILL_FRAMES := 20
 
 var _client: Node = null
 var _dir := ""
@@ -60,22 +61,51 @@ func _respawn(id: StringName) -> void:
 			rows.append(row)
 		if rows.size() >= FRAMES:
 			break
-	await _seconds(1.5)
-	var rest := _look()
+	var rest := await _rest()
+	_check(not rest.is_empty(), "%s: the arms come to rest after the draw" % id)
+	if rest.is_empty():
+		return
 	print("  note  %s at rest %s" % [id, rest])
 	var bare := 0
 	var long := 0.0
 	var off := 0.0
+	var worst := -1
 	for i in rows.size():
 		print("  note  %s frame %d %s" % [id, i, rows[i]])
 		bare += int(not rows[i].hands)
 		if rows[i].hands:
 			long = maxf(long, maxf(absf(rows[i].right - rest.right), absf(rows[i].left - rest.left)))
-			off = maxf(off, maxf(rows[i].elbow_R.distance_to(rest.elbow_R), rows[i].elbow_L.distance_to(rest.elbow_L)))
+			var away := _elbow_gap(rows[i], rest)
+			if away > off:
+				off = away
+				worst = i
 	_check(rows.size() == FRAMES, "%s: the gun comes up after the respawn (%d frames seen)" % [id, rows.size()])
 	_check(bare == 0, "%s: no frame after the respawn shows the weapon without a hand (%d of %d)" % [id, bare, rows.size()])
 	_check(long <= CHAIN_SLACK_M, "%s: no arm is stretched in the first frames (%.3f m off its length at rest, at most %.2f)" % [id, long, CHAIN_SLACK_M])
-	_check(off <= ELBOW_SLACK_M, "%s: the elbows start where they rest, not where the last life left them (%.3f m off, at most %.2f)" % [id, off, ELBOW_SLACK_M])
+	_check(off <= ELBOW_SLACK_M, "%s: the elbows start where they rest, not where the last life left them (%.3f m off in frame %d, at most %.2f)" % [id, off, worst, ELBOW_SLACK_M])
+
+
+## The pose the arms settle in: both elbows held within a centimetre for STILL_FRAMES drawn frames. Empty when they never do.
+func _rest() -> Dictionary:
+	await _seconds(1.5)
+	var deadline := Time.get_ticks_msec() + 15000
+	var from := _look()
+	var still := 0
+	while Time.get_ticks_msec() < deadline:
+		await _drawn()
+		var now := _look()
+		if now.gun and from.gun and _elbow_gap(now, from) <= 0.011:
+			still += 1
+			if still >= STILL_FRAMES:
+				return now
+		else:
+			from = now
+			still = 0
+	return {}
+
+
+func _elbow_gap(a: Dictionary, b: Dictionary) -> float:
+	return maxf((a.elbow_R as Vector3).distance_to(b.elbow_R), (a.elbow_L as Vector3).distance_to(b.elbow_L))
 
 
 ## The last grenade thrown, the weapon before it comes back up by itself: no grenade is drawn that is not there.
