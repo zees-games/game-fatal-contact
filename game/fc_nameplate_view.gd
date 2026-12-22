@@ -75,6 +75,24 @@ static var _tag_epoch: int = 1
 var _tag_quiet: int = -1
 var _tag_quiet_team: int = -1
 
+## `cl_native_r_tag_steady`: a settled tag is sized, faded and placed in gs-sim every frame (`GSSimRemoteRender.step_tags`) and the script leaves it
+## alone until its body's health, side or name changes, or its distance shows or hides it. Off, or with a library that lacks it, each is worked out here.
+static var native_tag_steady: bool = true
+## Whether this frame's render batch leaves steady tags to gs-sim, and whether a body has had one so far.
+static var _batch_steady: bool = false
+static var _steady_seen: bool = false
+## The rules the steady tags were settled by: a change of them starts a new epoch, in which no tag is steady yet. Never below 1.
+static var _steady_epoch: int = 1
+static var _steady_rules: int = 0
+## Whether the library can step the settled tags (`step_tags`), and whether gs-ui can fade a tag alone (`fade`): -1 until probed, once.
+static var _render_has_steady: int = -1
+static var _tag_has_fade: int = -1
+## The epoch this body's tag settled in (0: not settled), and what the body was then.
+var _tag_steady: int = 0
+var _tag_steady_team: int = -1
+var _tag_steady_max: float = 0.0
+var _tag_steady_name: String = ""
+
 ## What [method _tag_shown] decided, written in place of a fresh array per body per frame.
 var _shown_bar: bool = false
 var _shown_named: bool = false
@@ -128,6 +146,85 @@ static func _render_adopt_ready() -> bool:
 	if _render_has_adopt < 0:
 		_render_has_adopt = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"adopt_tag") else 0  # perf-lint: allow dynamic_call probed once a process
 	return _render_has_adopt == 1
+
+## Whether this frame's batch leaves settled tags to gs-sim. A change of any rule a tag is drawn by takes every tag back. Off with
+## [member render_parity], which compares the per-body placement.
+static func _open_steady() -> bool:
+	if not native_tag_steady or not _batch_tag or render_parity:
+		return false
+	if _render_has_steady < 0:
+		_render_has_steady = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags") else 0  # perf-lint: allow dynamic_call probed once a process
+	if _render_has_steady == 0:
+		return false
+	var rules := hash([  # perf-lint: allow alloc once a frame, for every tag
+		TagRules.client_names, TagRules.client_bars, TagRules.server_names, TagRules.server_bars, TagRules.viewer_id, TagRules.viewer_team,
+		TagRules.team_count, TagRules.team_colours, TagRules.bar_colour_mode, TagRules.tag_height, TagRules.enemy_colour, TagRules.enemy_bar_mode,
+		TagRules.enemy_name_mode, TagRules.team_offset_y, TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style,
+		TagRules.show_team_names])
+	if rules != _steady_rules:
+		_steady_rules = rules
+		_steady_epoch += 1
+		_render.drop_tags()
+	return true
+
+## Whether this body's tag is settled and nothing it draws changed since, so this present leaves it to [method _step_steady_tags].
+func _tag_rests() -> bool:
+	if _tag_steady != _steady_epoch or health == null or health.health != _last_health or not health.alive \
+			or health.max_health != _tag_steady_max or team != _tag_steady_team or display_name != _tag_steady_name:
+		return false
+	var camera_now := _camera_now()
+	if camera_now == null:
+		return false
+	_read_view(camera_now)
+	if _view_replay:
+		return false
+	_steady_seen = true
+	return true
+
+## Leaves this body's tag to gs-sim from here on, when no hit or hover is still playing on it. [param wanted]: the rules show it;
+## [param drawn]: its distance does too. A tag the rules hide has nothing to step and is only skipped.
+func _settle_tag(friend: bool, wanted: bool, drawn: bool, opacity: float) -> void:
+	if not _batch_steady or _hurt_age < HEALTH_TAG_SEC or not health.alive or health.max_health <= 0.0 or _view_replay:
+		return
+	if not friend and (TagRules.enemy_bar_mode == 1 or TagRules.enemy_name_mode == 1):
+		return
+	if body_mesh != null and not body_mesh.is_visible_in_tree():
+		return
+	if wanted:
+		var lift := TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0)
+		_render.watch_tag(self, body_mesh, _health_tag, lift, opacity, drawn)
+	_tag_steady = _steady_epoch
+	_tag_steady_team = team
+	_tag_steady_max = health.max_health
+	_tag_steady_name = display_name
+
+## Sizes, fades and places every settled tag in one gs-sim call. The script hears only of the tags whose opacity changed and of those that
+## must appear or disappear, which it works out again (and queues for the placement that follows).
+static func _step_steady_tags() -> void:
+	if not is_instance_valid(_frame_camera):
+		return
+	var look := PackedFloat64Array([TagRules.tag_scale, TagRules.screen_scale_min, TagRules.screen_scale_max, TagRules.fade_start, TagRules.fade_end])  # perf-lint: allow alloc once a frame, for every tag
+	var ids: PackedInt64Array = _render.step_tags(_frame_camera.global_position, _frame_camera.global_basis.orthonormalized(), look)
+	if ids.is_empty():
+		return
+	var faded: PackedFloat64Array = _render.faded_tags()
+	for i in ids.size():
+		var body = instance_from_id(ids[i])  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if body == null:
+			continue
+		if not body.is_inside_tree():
+			body._tag_steady = 0
+		elif is_nan(faded[i]) or not _tag_fades(body._health_tag):
+			body._present_health_tag(0.0)
+		else:
+			body._tag_opacity = faded[i]
+			body._health_tag.fade(faded[i])
+
+## Whether gs-ui's tag has `fade` (after API level 37), probed once a process: without it a fading tag is worked out in script.
+static func _tag_fades(tag: GSHealthTag) -> bool:
+	if _tag_has_fade < 0:
+		_tag_has_fade = 1 if tag.has_method(&"fade") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _tag_has_fade == 1
 
 ## Zeroes the parity counters.
 static func reset_render_parity() -> void:
@@ -195,6 +292,9 @@ func _present_health_tag(delta: float) -> void:
 		_tag_quiet = -1
 		_last_health = now
 		_hurt_age = HEALTH_TAG_SEC
+	if _tag_steady != 0:
+		_tag_steady = 0
+		_render.drop_tag(get_instance_id())
 	if _last_health >= 0.0 and now < _last_health - 0.01:
 		_hurt_age = 0.0
 	_last_health = now
@@ -206,25 +306,14 @@ func _present_health_tag(delta: float) -> void:
 	var bar := _shown_bar
 	var named := _shown_named
 	var opacity := _shown_opacity
+	var wanted := bar or named
 	if (bar or named) and camera_now != null and TagRules.fade_end > 0.0:
 		opacity *= TagRules.distance_opacity(camera_now.global_position.distance_to(global_position))
 	if opacity <= 0.003:
 		bar = false
 		named = false
 	if not (bar or named):
-		if _health_tag != null:
-			_health_tag.visible = false
-		_tag_told = false
-		# The native stage drops a tag it has not placed for a while (gs-sim's TAG_KEEP calls), so a tag hidden that
-		# long came back with no record there and was written where the script's record left it in place: on showing
-		# again it starts from the script's record, as a tag the script placed does.
-		_tag_by_script = true
-		if _tags_watched and not friend and TagRules.enemy_bar_mode < 2 and TagRules.enemy_name_mode < 2 \
-				and TagRules.hover_opacity(_hover_age) <= 0.0:
-			_hover_age = 999.0
-			_tag_quiet = _tag_epoch
-			_tag_quiet_team = team
-			_crowd_lod.watch_tag(get_instance_id())
+		_hide_health_tag(friend, wanted)
 		return
 
 	if _health_tag == null:
@@ -251,6 +340,8 @@ func _present_health_tag(delta: float) -> void:
 		and _health_tag.visible
 	)
 	if settled:
+		if not _tag_by_script:
+			_settle_tag(friend, true, true, opacity)
 		return
 	# Older gs-ui builds (the shell's) have no configure: the classic bar stays.
 	if _health_tag.has_method(&"configure"):
@@ -265,6 +356,28 @@ func _present_health_tag(delta: float) -> void:
 	_tag_scale = tag_scale
 	_tag_opacity = opacity
 	_tag_name = display_name
+	# Its bar at rest too: from here only the camera and the body move it.
+	if not _tag_by_script and _health_tag.shown_fraction == clampf(frac, 0.0, 1.0) and _health_tag.trail_fraction == _health_tag.shown_fraction:
+		_settle_tag(friend, true, true, opacity)
+
+
+## Hides the tag. An enemy's is left to the crowd stage until something it watches changes; the rest may settle.
+func _hide_health_tag(friend: bool, wanted: bool) -> void:
+	if _health_tag != null:
+		_health_tag.visible = false
+	_tag_told = false
+	# The native stage drops a tag it has not placed for a while (gs-sim's TAG_KEEP calls), so a tag hidden that
+	# long came back with no record there and was written where the script's record left it in place: on showing
+	# again it starts from the script's record, as a tag the script placed does.
+	_tag_by_script = true
+	if _tags_watched and not friend and TagRules.enemy_bar_mode < 2 and TagRules.enemy_name_mode < 2 \
+			and TagRules.hover_opacity(_hover_age) <= 0.0:
+		_hover_age = 999.0
+		_tag_quiet = _tag_epoch
+		_tag_quiet_team = team
+		_crowd_lod.watch_tag(get_instance_id())
+	else:
+		_settle_tag(friend, wanted, false, 0.0)
 
 
 ## The tag at [param at], turned to [param camera_now] as [method GSHealthTag.face] turns it, in one transform write: a position

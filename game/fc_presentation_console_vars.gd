@@ -476,6 +476,12 @@ func _add_remote_render_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.native_r_tag = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.native_r_tag else 0)
 	)
+	local.add_var(&"cl_native_r_tag_steady", "1 leaves a settled name tag to gs-sim, which sizes, fades and places it every frame (with cl_native_r_tag and a gs-sim library that has step_tags); 0 works out every tag in script. Same tags either way.",
+		func() -> Variant: return 1 if FcPlayer.native_tag_steady else 0,
+		func(v: Variant) -> Variant:
+			FcPlayer.native_tag_steady = str(v).strip_edges() != "0"
+			return GSResult.success(1 if FcPlayer.native_tag_steady else 0)
+	)
 	local.add_var(&"cl_native_r_anim", "1 computes every remote player's figure motion numbers in one gs-sim call per frame (when the library has remote_render); 0 computes each in script. Same figures either way.",
 		func() -> Variant: return 1 if FcPlayer.native_r_anim else 0,
 		func(v: Variant) -> Variant:

@@ -34,6 +34,8 @@ static func open_render_batch() -> void:
 	_batch_gate = native_r_gate and r != null and _render_gate_ready()
 	_batch_pose = native_r_pose and r != null and _render_pose_ready()
 	_batch_due = native_r_due and r != null and _render_due_ready()
+	_batch_steady = _open_steady()
+	_steady_seen = false
 	_view_read = false
 	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate or _batch_pose
 	if not _render_said:
@@ -60,6 +62,8 @@ static func close_render_batch() -> void:
 	if _batch_held:
 		_apply_queued_held()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
+	if _batch_steady and _steady_seen:
+		_step_steady_tags()
 	if _batch_tag:
 		_place_queued_tags()
 	if lap != 0: FcFrameProbe.lap(&"rb_tags", lap)
@@ -92,6 +96,7 @@ static func close_render_batch() -> void:
 	_batch_gate = false
 	_batch_pose = false
 	_batch_due = false
+	_batch_steady = false
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
@@ -164,7 +169,7 @@ func present(delta: float) -> void:
 		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
 		if t != 0: t = FcFrameProbe.lap(&"r_held", t)
-		if not _tags_watched or _tag_quiet != _tag_epoch or team != _tag_quiet_team:
+		if (not _tags_watched or _tag_quiet != _tag_epoch or team != _tag_quiet_team) and not (_batch_steady and _tag_rests()):
 			_present_health_tag(delta)
 		if t != 0: FcFrameProbe.lap(&"r_tag", t)
 		if _render_open:
