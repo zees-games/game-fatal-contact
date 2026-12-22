@@ -45,7 +45,8 @@ func _present_frame(delta: float) -> void:
 		if platform != null and platform.slide_sounds != null and presentation.steps != null:
 			presentation.steps.surf_rules = platform.slide_sounds.get(&"surf_rules")
 		var t_walk := Time.get_ticks_usec()
-		presentation.keep_walkers(game.players())
+		if presentation.walkers_due(game.get_instance_id(), game.roster_generation()):
+			presentation.keep_walkers(game.players())
 		FcFrameProbe.add(&"c_walkers", t_walk)
 		_present_roof(delta, eye)
 

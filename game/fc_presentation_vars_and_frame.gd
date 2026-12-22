@@ -324,6 +324,28 @@ func keep_walkers(bodies: Array) -> void:
 		steps.keep(bodies)
 
 
+## [code]cl_walkers_on_change 0[/code]: the footsteps compare every body against their list on every frame.
+static var walkers_on_change: bool = FcFrameProbe.launch_value("cl_walkers_on_change") != "0"
+
+## The game, footsteps node and roster generation the last [method keep_walkers] was for.
+var _walkers_game := 0
+var _walkers_steps := 0
+var _walkers_generation := -1
+
+
+## Whether [method keep_walkers] is due: a join or leave ([param generation]), another game or a new footsteps node.
+func walkers_due(game_id: int, generation: int) -> bool:
+	if steps == null:
+		return false
+	var steps_id := steps.get_instance_id()
+	if walkers_on_change and _walkers_generation == generation and _walkers_game == game_id and _walkers_steps == steps_id:
+		return false
+	_walkers_generation = generation
+	_walkers_game = game_id
+	_walkers_steps = steps_id
+	return true
+
+
 ## Which stock shot (gs-audio `GSAudioShotStock`) each weapon plays; a weapon not listed keeps its single `fire_*` sound.
 const SHOT_CLASS := {&"rifle": &"rifle", &"shotgun": &"shotgun", &"rail": &"sniper"}
 
