@@ -2,6 +2,7 @@ extends "fc_client_warm_rest.gd"
 
 const _PlayerNet := preload("fc_player_net.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
+const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 
 ## A drawing client's share of a frame for the server's events; the join backlog spreads over frames.
 const EVENT_BUDGET_USEC := 8000
@@ -394,6 +395,7 @@ func _client_net_config() -> GSNetConfig:
 	if &"sim_interp_tracks_only" in config:
 		config.set(&"sim_interp_tracks_only", FcFrameProbe.launch_value("cl_interp_script_tracks") != "1")
 	_PlayerNet.tune_teleport(config)
+	FcNetStateMirror.adopt(config, _PlayerNet.native_snapshot)
 	# And each remote player's per-frame copy onto its node done inside gs-sim's one interpolator call
 	# (FcPlayerNet.native_present); `cl_present_script 1` keeps the script copy per player.
 	_PlayerNet.native_present = FcFrameProbe.launch_value("cl_present_script") != "1"

@@ -6,6 +6,7 @@ const FcNativePhases := preload("fc_native_phases.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetCommand := preload("fc_net_command.gd")
+const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcPlayer := preload("fc_player.gd")
 
 ## The thirty lines gs-player-controller and gs-combat each say belong in the game.
@@ -473,6 +474,10 @@ func _net_state_applied(tick: int) -> void:
 		groups = int(get(&"_changed_groups")) if &"_changed_groups" in self else -1
 		if groups != -1 and (groups & 7) != 7:
 			group_skips += 1
+		if groups == 1 << GROUP_FPS and FcNetStateMirror.enabled and not (_no_state_mirror or _state_bind_queued or _was_dead) and player.health.alive:
+			# Deferred: the batch that is calling this hook takes the binding once it is done.
+			_state_bind_queued = true
+			_bind_state_mirror.call_deferred()  # perf-lint: allow dynamic_call once per remote player
 
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if groups & (1 << GROUP_FPS):
@@ -708,6 +713,25 @@ func _bind_mirror() -> void:
 		return
 	var pairs := {&"net_position": &"position", &"net_yaw": &"yaw", &"net_pitch": &"pitch", &"net_crouch": &"crouch_fraction"}
 	_no_mirror = not bool((interpolator as Object).call(&"bind_mirror", self, player, PackedStringArray(["controller", "state"]), pairs, &"position"))
+
+
+## Set once the snapshot batch cannot mirror (no library, an older gs-net): the hook stays, unasked.
+var _no_state_mirror := false
+## A [method _bind_state_mirror] is waiting for the end of the frame.
+var _state_bind_queued := false
+
+
+## Hands the movement-only [method _net_state_applied] to the snapshot batch ([FcNetStateMirror]). Bound again whenever the hook runs with
+## only movement changed, which a bound copy does after a guard failed or the entity was dropped from the batch.
+func _bind_state_mirror() -> void:
+	_state_bind_queued = false
+	if player == null or not is_instance_valid(player) or identity == null:
+		return
+	var net: Variant = bridge.get(&"net") if bridge != null else null
+	if not net is Object:
+		return
+	var guards := [[player.health, &"alive", true], [player.hitboxes, &"enabled", true], [self, &"_was_dead", false]]  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
+	_no_state_mirror = not FcNetStateMirror.bind(self, net as Object, player, player.controller.state, guards, GSFpsNetSync.timer_scale)
 
 
 func describe() -> Dictionary:
