@@ -17,6 +17,8 @@ const GSPC_LEVEL := 69
 const GSW_LEVEL := 80
 ## gs-weapon's level with [code]GSWeaponArsenal.cooling_clock[/code].
 const GSW_CLOCK_LEVEL := 86
+## gs-combat's level with [code]GSHealth.protection_changed[/code].
+const GSC_GUARD_LEVEL := 11
 const COL_TEAM := 0
 const COL_EYE_HEIGHT := 6
 const COL_AIM_HEIGHT := 7
@@ -78,6 +80,10 @@ static var resident := false
 ## revision it was worked out for.
 var gate_stale := true
 var gate_rev: int = -1
+## cvar sv_native_guard: 1 leaves the guard to [code]GSHealth.protection_changed[/code], 0 also compares it each tick.
+static var guard_on_write := true
+## Whether the health node tells this row of its protection.
+var guard_linked := false
 var _guard_told := false
 var _guard_on := false
 var _guard_until: int = -1
@@ -160,6 +166,11 @@ func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeapon
 	_idle_rev = -1
 	gate_stale = true
 	_guard_told = false
+	guard_linked = GSAddonApi.build_level("gs_combat") >= GSC_GUARD_LEVEL
+	if guard_linked:
+		# By name: an older gs-combat has no protection_changed. Connected whatever the cvar says, so turning it on misses nothing.
+		_c = health.connect(&"protection_changed", push_guard)
+		push_guard()
 
 
 ## Gives the row back and stops following the player (who may be leaving the tree).
@@ -174,6 +185,8 @@ func release() -> void:
 		_health.armour_changed.disconnect(_on_armour)
 		if owns_regen:
 			_health.disconnect(&"regen_changed", push_regen)
+		if guard_linked:
+			_health.disconnect(&"protection_changed", push_guard)
 	if is_instance_valid(_arsenal):
 		_arsenal.disconnect(&"held_changed", push_weapon)
 		# Before the row goes: a lent spread state comes back from it.
@@ -182,6 +195,7 @@ func release() -> void:
 	var _r: bool = _table.remove(slot)
 	slot = -1
 	owns_regen = false
+	guard_linked = false
 	_weapon = -1
 	_lane_push = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
 	_lend = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
@@ -303,7 +317,8 @@ func push_gate(flags: int, ratio: float, depth: float, hull: int, map: int, rev:
 	var _w: bool = _table.write_gate(slot, flags, ratio, depth, hull, map)
 
 
-## The health node's protection, written when it is not what was written last (its fields are plain and set anywhere).
+## The health node's protection, written when it is not what was written last: on its signal, and
+## each tick for a node that has none (plain fields, set anywhere) or with [member guard_on_write] off.
 func push_guard() -> void:
 	var on := _health.invulnerable
 	var until := _health.invulnerable_until_tick

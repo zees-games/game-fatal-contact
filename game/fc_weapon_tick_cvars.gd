@@ -2,6 +2,7 @@
 ## Split out of fc_module_cvars.gd for file size.
 
 const FcPlayer := preload("fc_player.gd")
+const FcPlayerRow := preload("fc_player_row.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
@@ -81,6 +82,11 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_guard", "1" if FcPlayerRow.guard_on_write else "0",
+		"1: a player's spawn protection reaches gs-sim's row when it changes (gs-combat 11); 0: it is also compared once a player each tick (same states)",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcPlayerRow.guard_on_write = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_reload", "1" if FcPlayer.native_reload else "0",
 		"1: gs-sim works out what a finished reload puts in the magazine and takes from the reserve (same rounds, same ticks); 0: the weapon does it in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

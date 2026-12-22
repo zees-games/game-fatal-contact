@@ -103,6 +103,7 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
 	var turned: bool = map.mechanics != _mechanics
 	_mechanics = map.mechanics
+	var compare := not FcPlayerRow.guard_on_write
 	for i in range(ids.size()):
 		var player: FcPlayerBody = players[ids[i]]
 		var row: FcPlayerRow = player.state_row
@@ -113,7 +114,8 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 		lanes.rule(state, player.arsenal)
 		var fire: GSWeaponCommand = pairs[i][1]
 		row.push_told(player.weapons, fire, cooling)
-		row.push_guard()
+		if compare or not row.guard_linked:
+			row.push_guard()
 		var clear := player.head_gate(tick) == 1.0
 		if row.gate_stale or player._head_rev != row.gate_rev:
 			_push_gate(player, row)

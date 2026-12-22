@@ -5,6 +5,7 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
@@ -44,6 +45,7 @@ func _run() -> void:
 	var was_spans := FcWalkSpans.enabled
 	var was_quiet_spans := FcWalkSpans.quiet_enabled
 	var was_rows := FcWalkRows.enabled
+	var was_guard := FcPlayerRow.guard_on_write
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
 	FcPlayer.walk_lean = true
@@ -79,6 +81,7 @@ func _run() -> void:
 	var asked := await _play(true, false, true, 1, true, 1) if rows else script
 	var asked_turned := await _play(true, false, true, 1, true, 2) if rows else script
 	FcWalkRows.enabled = was_rows
+	FcPlayerRow.guard_on_write = was_guard
 	FcWalkSpans.enabled = was_spans
 	FcWalkSpans.quiet_enabled = was_quiet_spans
 	FcPlayer.walk_lean = was_lean
@@ -122,6 +125,7 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 
 func _set_lanes(native: bool, quiet: bool, walk: int, walk_quiet: bool, asks: int) -> void:
 	FcWalkRows.enabled = asks > 0
+	FcPlayerRow.guard_on_write = true
 	FcWalkSpans.quiet_enabled = walk_quiet
 	FcWalkSpans.enabled = walk > 0
 	FcSettledPass.enabled = native
@@ -182,6 +186,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 			FcWalkSpans.enabled = (tick_index / TICK_RATE) % 2 == 0
 		if asks == 2 and tick_index % TICK_RATE == 0:
 			FcWalkRows.enabled = (tick_index / TICK_RATE) % 2 == 0
+			FcPlayerRow.guard_on_write = (tick_index / TICK_RATE) % 4 < 2
 		# The rules change mid-match: a ceiling under the maximum for the last third.
 		if tick_index == int(SECONDS * TICK_RATE * 0.66):
 			for p: FcPlayer in players:
