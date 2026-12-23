@@ -15,6 +15,7 @@ extends Node3D
 ## game-fatal-contact's docs/modes.md.
 
 const FcContent := preload("fc_content.gd")
+const FcDropModels := preload("fc_drop_models.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
@@ -64,6 +65,12 @@ var is_authority: bool = true
 
 ## Whether this end draws drops. False on a headless server.
 var draws: bool = false
+
+## The world's physics layers a kill's drop falls onto; 0 leaves it at the body's height.
+var floor_mask: int = 0
+## How far above the body the floor is looked for (a point scattered up a stair), and how far under it.
+const FLOOR_ABOVE := 1.0
+const FLOOR_BELOW := 32.0
 
 ## player id -> points collected this match.
 var points: Dictionary = {}
@@ -252,7 +259,7 @@ func _spawn(kind: int, value: int, from: Vector3, at: Vector3, tick: int) -> voi
 	pickup.set_tick_rate(_tick_rate)
 	pickup.set_meta(&"drop_id", id)
 	field.add_child(pickup)
-	pickup.global_position = Vector3(at.x, from.y, at.z)
+	pickup.global_position = _on_floor(Vector3(at.x, from.y, at.z))
 
 	_live[id] = {
 		"pickup": pickup, "kind": kind, "value": value,
@@ -265,6 +272,18 @@ func _spawn(kind: int, value: int, from: Vector3, at: Vector3, tick: int) -> voi
 	# An authority that also draws (offline, a listen server) draws its own; a client is
 	# told by DROP.
 	mirror_drop(id, kind, pickup.global_position, from, value)
+
+
+## [param at] moved down (or up a step) onto the floor under it, so a drop from a body in mid-air or scattered over a
+## stair lies on the ground; unchanged with no [member floor_mask] or nothing under it.
+func _on_floor(at: Vector3) -> Vector3:
+	if floor_mask == 0 or not is_inside_tree():
+		return at
+	var ray := PhysicsRayQueryParameters3D.create(
+		at + Vector3.UP * FLOOR_ABOVE, at + Vector3.DOWN * FLOOR_BELOW, floor_mask
+	)
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	return at if hit.is_empty() else Vector3(at.x, (hit["position"] as Vector3).y, at.z)
 
 
 ## Whether [method tick] has anything to do: with no live drop and no pack it returns before reading its players,
@@ -606,56 +625,11 @@ func _exit_tree() -> void:
 
 ## A point is a gold disc on its edge; a health pack a green cross. Drawn, no art.
 static func _model(kind: int) -> Node3D:
-	var root := Node3D.new()
-	var mesh := MeshInstance3D.new()
-	var material := StandardMaterial3D.new()
-
 	if kind == Kind.AMMO:
-		# A squat orange crate with a lighter band: the rounds. Bigger than a point, so a pack
-		# reads across a room.
-		var crate := BoxMesh.new()
-		crate.size = Vector3(0.5, 0.3, 0.32)
-		mesh.mesh = crate
-		material.albedo_color = Color(0.95, 0.55, 0.1)
-		material.emission_enabled = true
-		material.emission = Color(0.45, 0.2, 0.02)
-		var band := MeshInstance3D.new()
-		var strap := BoxMesh.new()
-		strap.size = Vector3(0.12, 0.34, 0.36)
-		band.mesh = strap
-		var band_material := StandardMaterial3D.new()
-		band_material.albedo_color = Color(0.95, 0.92, 0.8)
-		band.material_override = band_material
-		root.add_child(band)
-	elif kind == Kind.POINT:
-		var disc := CylinderMesh.new()
-		disc.top_radius = 0.18
-		disc.bottom_radius = 0.18
-		disc.height = 0.05
-		mesh.mesh = disc
-		mesh.rotation.x = PI * 0.5
-		material.albedo_color = Color(1.0, 0.8, 0.15)
-		material.metallic = 0.8
-		material.roughness = 0.3
-		material.emission_enabled = true
-		material.emission = Color(0.6, 0.45, 0.05)
-	else:
-		var bar := BoxMesh.new()
-		bar.size = Vector3(0.45, 0.15, 0.15)
-		mesh.mesh = bar
-		var cross := MeshInstance3D.new()
-		var upright := BoxMesh.new()
-		upright.size = Vector3(0.15, 0.45, 0.15)
-		cross.mesh = upright
-		cross.material_override = material
-		root.add_child(cross)
-		material.albedo_color = Color(0.2, 0.9, 0.35)
-		material.emission_enabled = true
-		material.emission = Color(0.05, 0.4, 0.1)
-
-	mesh.material_override = material
-	root.add_child(mesh)
-	return root
+		return FcDropModels.ammo()
+	if kind == Kind.POINT:
+		return FcDropModels.point()
+	return FcDropModels.health()
 
 
 ## How many drops this end has been told about and not told gone, drawn or not.

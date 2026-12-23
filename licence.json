@@ -36,6 +36,15 @@
  },
  {
   "paths": [
+   "assets/pickups"
+  ],
+  "licence": "CC0-1.0",
+  "author": "TMC fc-weapons (own work, modelled in Blender)",
+  "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "title": "Ammo box (the pickup; fc-weapons before 8898eb0a)"
+ },
+ {
+  "paths": [
    "assets/ammo"
   ],
   "licence": "CC0-1.0",

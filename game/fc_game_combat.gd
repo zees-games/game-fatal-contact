@@ -543,7 +543,6 @@ func _build_combat() -> GSResult:
 
 	_build_projectiles()
 
-
 	_build_grenades()
 
 	drops = FcDrops.new()
@@ -552,6 +551,7 @@ func _build_combat() -> GSResult:
 	drops.draws = not headless
 	add_child(drops)
 	drops.setup(tick_rate)
+	drops.floor_mask = ragdoll_rules.collision_mask
 	drops.position_of = func(entity_id: int) -> Variant:
 		var who := player_for(entity_id)
 		return who.global_position if who != null else null

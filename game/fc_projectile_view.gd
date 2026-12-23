@@ -295,12 +295,10 @@ func _make(weapon_id: StringName, fused: bool) -> Node3D:
 	if missile != null:
 		root.add_child(missile)
 		var motor := not fused and _is_rocket(weapon_id)
-		root.add_child(_exhaust_light() if motor else _fuse_light(root))
 		if motor:
-			var trail := _smoke_trail()
-			root.add_child(trail)
-			root.set_meta(&"trail", trail)
-			root.add_child(_exhaust_flame())
+			_add_motor(root, weapon_id)
+		else:
+			root.add_child(_fuse_light(root))
 		return root
 
 	var art: Variant = AwWeaponArtTable.table().get(weapon_id)
@@ -322,6 +320,21 @@ func _make(weapon_id: StringName, fused: bool) -> Node3D:
 	return root
 
 
+## The glow, smoke and flame at a rocket's nozzle. A smaller rocket's nozzle is nearer its middle, so the offsets follow
+## its scale: the quad launcher's flame hung clear of its tail.
+func _add_motor(root: Node3D, weapon_id: StringName) -> void:
+	var light := _exhaust_light()
+	var flame := _exhaust_flame()
+	var scale_of := float(_round_row(weapon_id)[1])
+	light.position *= scale_of
+	flame.position *= scale_of
+	var trail := _smoke_trail()
+	root.add_child(light)
+	root.add_child(trail)
+	root.set_meta(&"trail", trail)
+	root.add_child(flame)
+
+
 ## Whether [param weapon_id] has a missile of its own to draw (fc-weapons level 27).
 func _has_missile(weapon_id: StringName) -> bool:
 	if GSAddonApi.build_level("fc_weapons") < MISSILE_LEVEL:
@@ -331,8 +344,13 @@ func _has_missile(weapon_id: StringName) -> bool:
 
 ## Whether [param weapon_id] fires a rocket, with a motor to burn and smoke; a grenade launcher's round is a thrown shell.
 func _is_rocket(weapon_id: StringName) -> bool:
+	return _round_row(weapon_id)[0] == &"rocket"
+
+
+## [reload part, scale] of [param weapon_id]'s missile in `AwMissileArt.ROUNDS`; no part and 1.0 without a row.
+func _round_row(weapon_id: StringName) -> Array:  # perf-lint: allow untyped_array the pack's row, once a new round
 	var rounds: Dictionary = _missile_art.get_script_constant_map().get(&"ROUNDS", {})  # perf-lint: allow all once a new round, then pooled
-	return rounds.has(weapon_id) and rounds[weapon_id][0] == &"rocket"
+	return rounds.get(weapon_id, [&"", 1.0])  # perf-lint: allow alloc once a new round
 
 
 ## fc-weapons' `AwMissileArt` model for [param weapon_id], or null: below level 27, for a weapon without a
