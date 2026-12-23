@@ -4,6 +4,7 @@
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
+const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcRosterWalk := preload("fc_roster_walk.gd")
 const FcRustTick := preload("fc_rust_tick.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
@@ -96,6 +97,11 @@ static func _add_rosters(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterGuns.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_turn_roster", "1" if FcRosterTurn.enabled else "0",
+		"1: with sv_rust_tick, gs-sim finishes the moving and fighting players after their controllers (same states to the bit); 0: script finishes them",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcRosterTurn.enabled = new_value.to_float() >= 0.5)
 
 
 static func _add_native_rows(m: GSModule) -> void:

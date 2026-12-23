@@ -52,6 +52,8 @@ var _ids := PackedInt64Array()
 var _bound := PackedInt64Array()
 var _ordered: Array[FcPlayerBody] = []
 var _moves: Array[GSFpsCommand] = []
+## The tick's [code]GSSimRosterTurn[/code], which orders turns of its own; null for none.
+var turn_roster: Object = null
 ## Ids whose turn the script takes this tick; ids that swung this tick; the native outcomes and their fired rows.
 var _by_script: Dictionary[int, bool] = {}
 var _bashed: Dictionary[int, bool] = {}
@@ -127,6 +129,7 @@ func arm() -> bool:
 
 ## A player's body and head are done: its weapon turn waits for [method run].
 func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
+	_take_waiting()
 	var cmd := player._command
 	var at := _rows.size()
 	_rows.resize(at + 10)
@@ -148,6 +151,17 @@ func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
 
 ## [method order] for the turns gs-sim ordered itself ([code]GSSimRosterLeave.orders[/code]).
 func take_orders(orders: Array) -> void:
+	_take_waiting()
+	_add_orders(orders)
+
+
+## Turns [member turn_roster] ordered since the last one: every later order comes after them.
+func _take_waiting() -> void:
+	if turn_roster != null:
+		_add_orders(turn_roster.orders())
+
+
+func _add_orders(orders: Array) -> void:
 	if orders.is_empty():
 		return
 	_rows.append_array(orders[0])
@@ -158,6 +172,8 @@ func take_orders(orders: Array) -> void:
 
 ## After every player has moved: all weapon turns in one call. The game then posts [member post_outcomes].
 func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
+	_take_waiting()
+	turn_roster = null
 	shots.forget()
 	post_ids.clear()
 	post_moves.clear()

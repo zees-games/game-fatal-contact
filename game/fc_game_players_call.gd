@@ -67,6 +67,8 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
 		if FcWalkRows.rests_ready():
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
+	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and demo_stats == null and _hull_grid.files_alone() else null
+	_rust_tick.guns.turn_roster = _pc_turns
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
 	if filled:
@@ -88,6 +90,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	FcHullGrid.batch_faults += int(_ctl_batch.faults)
 	_ctl_batch.faults = 0
 	_pc_hull_world = null
+	_pc_turns = null
 	_pc_post_from = null
 	FcNativeTick.player_calls += 1
 
@@ -279,11 +282,34 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 			var bodies: bool = _rust_tick.guns.armed
 			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
 				_ctl_batch.span_rows = _walk_spans.rows
-		if row >= 0 and _walk_settled(i, told):
+		if row >= 0 and (_walk_settled(i, told) or (_pc_turns != null and _turn_taken(i, told))):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 			_pc_post_from, true, told)
+
+
+## Whether gs-sim finished row [param i]'s player ([code]FcRosterTurn[/code]); false left it untouched.
+func _turn_taken(i: int, told: bool) -> bool:
+	var id: int = _pc_ids[i]
+	var player: FcPlayer = _players[id]
+	if not player.rust_turn or player._head_tick != _tick:
+		return false
+	var t_ctl := Time.get_ticks_usec()
+	var said: int = _pc_turns.take(id, player, _batch_pairs[i], told)
+	if said == 0:
+		FcRosterTurn.refused += 1
+		return false
+	FcRosterTurn.taken += 1
+	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
+	FcPlayer.head_fast += 1
+	if map.mechanics != null:
+		FcPlayer.mechanics_skips += 1
+	if said & FcRosterTurn.STIRRED != 0:
+		_settled_pass.clean = false
+	if said & FcRosterTurn.UNPROTECTED != 0:
+		post_outcome_fast_count += 1
+	return true
 
 
 ## Whether this tick's settled neighbours are taken together (`sv_native_walk`): the hull world files the cells alone and
