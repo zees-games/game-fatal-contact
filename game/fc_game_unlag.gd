@@ -3,6 +3,10 @@ extends "fc_game_vars.gd"
 
 const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
+const FcShownRows := preload("fc_shown_rows.gd")
+
+## [method unlag_rows] in gs-sim, made with the first rewound shot.
+var _shown_rows: FcShownRows = null
 
 ## gs-sim's table of the players when its rows are this tick's roster, else null: the script walks the players itself.
 func state_table() -> Object:
@@ -307,6 +311,11 @@ func unlag_rows(shooter: int, view_tick: float, fired_tick: int) -> PackedFloat6
 	var was := _unlag_fired_tick
 	_unlag_shooter = shooter
 	_unlag_shot = true
+	if _shown_rows == null:
+		_shown_rows = FcShownRows.new()  # perf-lint: allow alloc once a game
+	var native: Variant = _shown_rows.rows(self, _unlag_ring(), shooter, view_tick)
+	if native != null:
+		return native
 	_unlag_fired_tick = fired_tick
 	for id in _players:
 		if id == shooter or (not _players[id].health.alive and float(_died_tick.get(id, -1)) < view_tick):
