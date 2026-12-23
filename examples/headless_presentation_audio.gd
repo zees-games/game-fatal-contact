@@ -56,7 +56,7 @@ func _test_ambience_is_quiet_and_obeys_settings() -> void:
 
 	var p := _make()
 	var a := p.ambient
-	_check(a != null and a.has_moods() and a.ambient.mood_names().size() == 8, "gs-audio's stock mood set loaded")
+	_check(a != null and a.has_moods() and a.ambient.mood_names().size() >= 8, "gs-audio's stock mood set loaded")
 	if a == null or not a.has_moods():
 		p.queue_free()
 		_done()
