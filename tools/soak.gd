@@ -8,6 +8,7 @@ const FcStats := preload("../game/fc_stats.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
+const FcPlayer := preload("../game/fc_player.gd")
 
 ## Bot soak on the real Arena: N bots play a free-for-all on one map for M simulated minutes
 ## through gs-bot's GSBotSoak, fed by gs-spawn's GSSpawnWatch and the game's kill stats.
@@ -27,6 +28,9 @@ const FcRustTick := preload("../game/fc_rust_tick.gd")
 ## --rust-tick 0 runs the soak with `sv_rust_tick 0`, the script tick; otherwise it prints a SOAK_RUST_TICK line.
 ##
 ## --lag N makes every bot shoot as a client that draws the others N ticks late, so lag compensation runs (0: none).
+##
+## --ballistics N turns sv_ballistics on with every gun's bullets at N m/s and prints SOAK_BULLETS: bullets, hits and the
+## native flight's calls. --bullet-native 0 flies them all in script.
 ##
 ## Also takes the harness's own flags (--soak-max-stuck-sec and the rest of GSBotSoakConfig).
 ## Writes .godot/test-logs/soak-<map>.json, prints the SOAK line, exits 1 when the run fails.
@@ -51,6 +55,9 @@ var _tick := 0
 var _lag := 0.0
 ## Positions of bots mid-ride: in the air by design, so not off the navigation.
 var _riding := {}
+## `--ballistics`: bullets fired, and bullets that hit a player.
+var _bullets := 0
+var _bullet_hits := 0
 ## Where a lone player would stand: the first spawn, which every bot must be able to reach.
 var _goal := Vector3.ZERO
 
@@ -138,6 +145,7 @@ func _run() -> void:
 			_fail("bot %d: %s" % [i + 1, added.error.message])
 			return
 
+	_arm_ballistics(float(_arg("ballistics", "0")))
 	_game.start(0)
 	var world := FcBots.world_for(_game)
 	var frames := 0
@@ -176,11 +184,46 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if soak.write_report(report, path) != OK:
 		push_error("could not write %s" % path)
+	_print_ticks()
+	get_tree().quit(0 if report["ok"] else 1)
+
+
+## What `--rust-tick` and `--ballistics` ran natively.
+func _print_ticks() -> void:
 	if FcRustTick.enabled:
 		print("SOAK_RUST_TICK flashlight rows stepped=%d weapon turns=%d" % [_game._rust_tick.stepped, _game._rust_tick.guns.turns])
 		print("SOAK_RUST_TICK %s" % _game._rust_tick.guns.shots.summary())
 		print("SOAK_RUST_TICK in script: %s" % str(FcRustTick.blockers(_game.combat)))
-	get_tree().quit(0 if report["ok"] else 1)
+	if float(_arg("ballistics", "0")) > 0.0:
+		var trace_script := _game.combat.trace.get_script() as Script
+		print("SOAK_BULLETS fired=%d hits=%d trace=%s native=%s" % [_bullets, _bullet_hits, trace_script.resource_path.get_file(), _flight_calls()])
+
+
+## Every gun fires simulated bullets at [param speed] m/s (0: off), counted, with gs-sim's call counts on.
+func _arm_ballistics(speed: float) -> void:
+	if speed <= 0.0:
+		return
+	_game.combat_feel.ballistics.set(&"enabled", true)
+	var catalogue := FcPlayer.weapon_catalogue()
+	for id in catalogue.ids():
+		var tuning := catalogue.get_def(id).tuning as GSWeaponBallistics
+		if tuning != null:
+			tuning.muzzle_velocity = speed
+	_game.bullet_bridge.bullets.set(&"native_flight", _arg("bullet-native", "1") == "1")
+	_game.bullet_bridge.bullet_spawned.connect(func(_i: int, _o: int, _w: StringName, _p: Vector3, _v: Vector3) -> void: _bullets += 1)
+	_game.bullet_bridge.bullet_hit.connect(func(_i: int, _d: GSDamage) -> void: _bullet_hits += 1)
+	if ClassDB.class_exists(&"GSSimCalls"):
+		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", true)
+
+
+func _flight_calls() -> Dictionary:
+	var out := {}
+	if ClassDB.class_exists(&"GSSimCalls"):
+		var calls: Dictionary = ClassDB.class_call_static(&"GSSimCalls", &"take")
+		for key: Variant in calls:
+			if str(key).begins_with("GSSimBulletFlight"):
+				out[key] = calls[key]
+	return out
 
 
 ## The soak over the started game: its spawn watch, one mind per bot, and the route checks when the map has navigation.

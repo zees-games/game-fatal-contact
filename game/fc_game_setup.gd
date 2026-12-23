@@ -433,6 +433,16 @@ func _mirror_cast(from: Vector3, to: Vector3, owner_id: int) -> Dictionary:
 	var hit := combat.trace.ray(from, offset / dist, dist, combat.hitbox_sets())
 	return {"position": hit.point} if hit.ok() else {}
 
+## gs-weapon's GSWeaponBulletWorld for the mirrors, null on an older shell. By name: a typed call would not compile there.
+var _mirror_world: RefCounted = null
+
+## Gives the mirrors their cast, and from gs-weapon 95 the world that lets gs-sim fly the ones that meet nothing.
+func _cast_mirrors() -> void:
+	bullet_mirrors.cast_fn = _mirror_cast
+	if GSAddonApi.build_level("gs_weapon") >= 95:
+		_mirror_world = (load("res://addons/gs_weapon/runtime/gs_weapon_bullet_world.gd") as GDScript).new()
+		bullet_mirrors.call(&"use_world", _mirror_world, _mirror_cast)  # perf-lint: allow dynamic_call gs-weapon 95 API, once per match
+
 ## A bullet the server announced (BULLET): flies the same path here for a tracer. False when
 ## ballistics is off here, the weapon is unknown, or the mirror is full. Client side.
 func mirror_bullet(server_id: int, weapon_id: StringName, origin: Vector3, velocity: Vector3, owner_id: int = 0) -> bool:
@@ -447,7 +457,7 @@ func mirror_bullet(server_id: int, weapon_id: StringName, origin: Vector3, veloc
 		bullet_mirrors = GSWeaponBullets.new()
 		bullet_mirrors.name = "BulletMirrors"
 		bullet_mirrors.tick_rate = tick_rate
-		bullet_mirrors.cast_fn = _mirror_cast
+		_cast_mirrors()
 		bullet_mirrors.expired.connect(func(id: int) -> void: _forget_mirror(id))
 		bullet_mirrors.hit.connect(func(id: int, _o: int, _i: Dictionary, _d: float, _m: float, _t: GSWeaponBallistics) -> void:
 			_forget_mirror(id))
@@ -474,6 +484,8 @@ func end_bullet_mirror(server_id: int) -> void:
 ## Advances the mirrored bullets one tick. Client side, from the bridge's client tick.
 func step_bullet_mirrors(now_tick: float) -> void:
 	if bullet_mirrors != null and bullet_mirrors.count() > 0:
+		if _mirror_world != null:
+			_mirror_world.set(&"combat", combat)  # perf-lint: allow dynamic_call one a tick for all bullets; a new map has a new combat
 		bullet_mirrors.step(now_tick)
 
 ## The server's jail state, on a client: the rules in ticks and when the gate was last opened.

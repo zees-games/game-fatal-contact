@@ -18,6 +18,11 @@ func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHit
 	return hit
 
 
+## Every layer [method _world_ray] ever tests: native bullet flight hands a bullet that meets one back to the script ray.
+func batch_mask() -> int:
+	return collision_mask if glass == null else collision_mask | glass.glass_mask
+
+
 func line_of_sight(from: Vector3, to: Vector3) -> bool:
 	_sight_query = true
 	var seen := super(from, to)
