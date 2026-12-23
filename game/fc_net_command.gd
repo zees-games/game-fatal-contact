@@ -155,6 +155,30 @@ static var _row: PackedFloat64Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 const _NO_TARGETS: PackedInt64Array = []
 
 
+## [method _read] past the movement command, as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number: an older gs-net lacks the
+## last two), so gs-sim reads a packet's commands in one call. Change it with [method _write]; headless_net compares the two.
+const _WIRE_ROWS: PackedFloat64Array = [
+	0, 4, 0, 0, 0, GSWeaponCommand.BUTTON_BITS, 0, 0,
+	16, 3, 1, GSWeaponCommand.BUTTON_ATTACK, 9, AIM_BITS, 0, 0, 4, AIM_BITS, -90, 90, 0, FcContent.WEAPON_INDEX_BITS, 0, 0,
+	14, 13, 0, 0, 0, VIEW_LAG_BITS, 0, 0,
+	14, 2, 0, 0, 0, VIEW_BACK_BITS, 0, 0, 0, VIEW_SPAN_BITS, 0, 0,
+	14, 8, 0, 0, 17, 7, 1, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 14, 3, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0,
+]
+const _WIRE_NAMES: PackedStringArray = [
+	"fire:slot", "fire:buttons", "", "move:yaw", "move:pitch", "weapon", "", "view_lag_q", "", "view_back", "view_span",
+	"", "view_targets", "", "", "", "", "", "", "",
+]
+
+
+func _wire_layout() -> PackedFloat64Array:
+	# Empty with an older gs-player-controller: _read reads.
+	return move.call(&"wire_layout", _WIRE_ROWS) if move.has_method(&"wire_layout") else PackedFloat64Array()
+
+
+func _wire_names() -> PackedStringArray:
+	return move.call(&"wire_names", "move", _WIRE_NAMES) if move.has_method(&"wire_names") else PackedStringArray()
+
+
 func _read(reader: GSNetReader) -> void:
 	move = GSFpsCommand.new()
 	move.read(reader)

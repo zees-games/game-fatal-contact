@@ -74,7 +74,68 @@ func _test_command_wire() -> void:
 	greedy.delta = 10.0
 	greedy.sanitise(TICK_RATE)
 	_check(greedy.delta <= 2.0 / float(TICK_RATE), "a ten-second tick is refused")
+	_check_layout(sent, idle, move)
 	_done()
+
+
+## The layout gs-sim reads by against _read, for each branch of _write; gs-net compares them from API 47.
+func _check_layout(sent: FcNetCommand, idle: FcNetCommand, move: GSFpsCommand) -> void:
+	sent.weapon = 9
+	sent.view_back = 6
+	sent.view_span = 4
+	sent.view_targets = [[12, 8, 16], [300, 4, 8, -120, 45, 7]]
+	idle.tick = 4243
+	var walking := FcNetCommand.new()
+	walking.tick = 4245
+	walking.move = move
+	walking.lag_always = true
+	walking.view_lag_q = 80
+	var wrong := PackedStringArray()
+	for command: FcNetCommand in [sent, idle, walking, FcNetCommand.new()]:
+		wrong.append_array(_wire_differences(command))
+	_check(wrong.is_empty(), "the declared layout reads what _read does", str(wrong))
+	_check(_native_batch_agrees([sent, idle, walking]), "and a packet's commands read the same through gs-net")
+
+
+## What gs-net finds [param command]'s layout reads otherwise than its _read. By path: the pinned gs-net may be older.
+func _wire_differences(command: FcNetCommand) -> PackedStringArray:
+	const WIRE := "res://addons/gs_net/prediction/gs_net_input_wire.gd"
+	var wire: GDScript = load(WIRE) if ResourceLoader.exists(WIRE) else null
+	if wire == null or not wire.has_method(&"differences") or not command.move.has_method(&"wire_layout"):
+		print("  note  the linked addons cannot compare a layout (gs-net 47, gs-player-controller 77)")
+		return PackedStringArray()
+	return wire.call(&"differences", command)
+
+
+## Reads [param commands] as the server reads a packet, against each one's _read, and prints how many calls gs-sim answered.
+func _native_batch_agrees(commands: Array) -> bool:
+	var counted := ClassDB.class_exists(&"GSSimCalls")
+	if counted:
+		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", true)
+		ClassDB.class_call_static(&"GSSimCalls", &"take")
+	var batch := GSNetWriter.new()
+	var typed: Array[GSNetInput] = []
+	typed.assign(commands)
+	GSNetInput.write_batch(batch, typed)
+	var read := GSNetInput.read_batch(GSNetReader.new(batch.to_bytes()), func() -> GSNetInput: return FcNetCommand.new())
+	if counted:
+		print("  note  gs-sim calls: %s" % ClassDB.class_call_static(&"GSSimCalls", &"take"))
+		ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", false)
+	if read.size() != commands.size():
+		return false
+	for i in read.size():
+		var one := GSNetWriter.new()
+		(commands[i] as FcNetCommand).write(one)
+		var by_hand := FcNetCommand.new()
+		by_hand.read(GSNetReader.new(one.to_bytes()))
+		by_hand.fire.yaw = 0.0
+		by_hand.fire.pitch = 0.0
+		var got := read[i] as FcNetCommand
+		got.fire.yaw = 0.0
+		got.fire.pitch = 0.0
+		if got.tick != by_hand.tick or not got.equals(by_hand):
+			return false
+	return true
 
 
 func _test_convergence() -> void:
