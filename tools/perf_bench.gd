@@ -510,7 +510,7 @@ func _record_begin() -> void:
 		_census.top = int(args.get("census-top", 12))
 		_census.say = say
 		add_child(_census)
-	_obj_soak = GSProfilerObjectSoak.attach(self, float(args.get("obj-soak", 0)))
+	_obj_soak = preload("perf_bench_profiler_readers.gd").object_soak(self, float(args.get("obj-soak", 0)), say)
 	if float(args.get("soak-every", 0)) > 0.0: add_child(preload("soak_sampler.gd").new().setup(float(args["soak-every"]), int(args.get("soak-nodes", 12)), say, int(args.get("soak-orphans", 0)) != 0, int(args.get("soak-depth", 3)), int(args.get("soak-owners", 0))))
 	GSFpsPhysicsBody.profile = _queries
 	GSFpsPhysicsBody.prof.fill(0)
@@ -543,7 +543,7 @@ func _record_begin() -> void:
 
 
 func _record_end() -> void:
-	if int(args.get("tex-census", 0)) > 0: GSProfilerTextureCensus.report(int(args["tex-census"]), get_tree().root, say)
+	preload("perf_bench_profiler_readers.gd").texture_census(int(args.get("tex-census", 0)), get_tree().root, say)
 	_sched = _sched_report(_sched0, _sched_snapshot())
 	if _obj_soak != null: _obj_soak.finish()
 	if _census != null:

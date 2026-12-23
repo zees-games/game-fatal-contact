@@ -73,6 +73,12 @@ func _find_spot(game) -> Dictionary:
 	return {}
 
 
+## [pose, found]: locked gs-spectate v0.1.14 returns this pair; newer returns the pose and keeps found in _pose_found.
+func _killer_pose(m: GSSpectatorManager, key: String) -> Array:
+	var posed: Variant = m.call(&"_pose_of", key)
+	return posed if posed is Array else [posed, m.get(&"_pose_found")]
+
+
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	var game = null
@@ -135,9 +141,9 @@ func _run() -> void:
 		var seen: GSSpectatorView = game.spectate.manager.view(str(me.player_id)) if watching else null
 		if seen != null:
 			var m: GSSpectatorManager = game.spectate.manager
-			var kp: Transform3D = m._pose_of(seen.killer)
+			var kp := _killer_pose(m, seen.killer)
 			print("t=%.1f spectator mode %d killer \"%s\" (bot %d) delay %d pose %s found %s framing %s" % [at_sec, int(seen.mode), seen.killer, killer_id,
-				m.rules.delay_ticks, str(kp.origin.snapped(Vector3.ONE * 0.01)), str(m._pose_found), str(m._death_framing.get(str(me.player_id), []))])
+				m.rules.delay_ticks, str(kp[0].origin.snapped(Vector3.ONE * 0.01)), str(kp[1]), str(m._death_framing.get(str(me.player_id), []))])
 		print("t=%.1f watching=%s view_model=%s eye=%s body=%s eye-to-body=%.2f m  eye-to-killer=%.2f m  wall between body and eye=%s" % [
 			at_sec, watching, "shown" if view_model != null and view_model.is_visible_in_tree() else "hidden", str(eye.snapped(Vector3.ONE * 0.01)), str(body.snapped(Vector3.ONE * 0.01)), eye.distance_to(body),
 			eye.distance_to(killer.controller.state.position), str(not wall_gap.is_empty())])

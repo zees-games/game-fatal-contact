@@ -604,7 +604,10 @@ func _check_bot_flag() -> void:
 	_check((gone["players"] as Array).size() == records.present_count() and feed._row_cache.size() == records.present_count(), "a player who left loses their row", str(feed._row_cache.size()))
 	# The shared interactive board: right button, profile click on a player but not a bot, row menu.
 	add_child(scores)
-	var probe: Dictionary = await GSMenuScoreboardProbe.run(scores, get_tree())
+	# By path: gs-menu v0.1.43 lacks the probe, and naming its class there breaks the whole script. Without it the check below fails.
+	var probe: Dictionary = {"why": "this gs-menu has no scoreboard probe"}
+	if ResourceLoader.exists("res://addons/gs_menu/ui/gs_menu_scoreboard_probe.gd"):
+		probe = await load("res://addons/gs_menu/ui/gs_menu_scoreboard_probe.gd").call(&"run", scores, get_tree())
 	_check(bool(probe.get("ok", false)), "the board goes interactive, a click opens a player's profile and a right click gives a menu", str(probe))
 	scores.free()
 	records.free()
