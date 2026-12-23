@@ -522,7 +522,7 @@ func draw_frame(alpha: float = -1.0) -> void:
 			_library_feet = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
 			if not net.is_server and game != null:
 				if game.hull_near == null:
-					game.hull_near = FcHullNear.new()
+					game.hull_near = FcHullNear.new(_hull_view)
 				game.hull_near.bind(_feet_asked if _library_feet else null, _behaviours)
 		if not _library_feet and not (FcPlayer.feet_native and _write_feet_native()):
 			for id: int in _behaviours:

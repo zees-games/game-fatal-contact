@@ -41,6 +41,13 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 					FcHullGrid.native_mismatches += 1
 		return out
 	if near and hull_near != null and FcHullNear.enabled:
+		if remote and not FcHullGrid.verify:
+			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
+			if rows is PackedFloat64Array:
+				var read: PackedFloat64Array = rows
+				for o in range(0, read.size(), 5):
+					_add_hull_at(out, int(read[o]), id, me_at, coarse, read[o + 1] > 0.0, Vector3(read[o + 2], read[o + 3], read[o + 4]))
+				return out
 		var named: Variant = hull_near.near(_roster_ids, _roster_gen, me_at, coarse)
 		if named is PackedInt32Array:
 			var few: PackedInt32Array = named
@@ -164,6 +171,28 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 			return
 	var tunables := ctl.tunables
 	out.append(FcSolidBody.hull_at(feet, tunables.stand_height, tunables.radius))
+
+
+## [method _add_hull] for a player gs-net has already read where the mover's view had them ([param at], when [param known]).
+func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, known: bool, at: Vector3) -> void:  # perf-lint: allow untyped_array the hull list the controller takes
+	var other_id := _roster_ids[i]
+	var other := _roster[i]
+	if other_id == id or other == null:
+		return
+	var ctl := other.controller
+	if ctl == null or ctl.state == null:
+		return
+	var now := ctl.state.position
+	if now.distance_squared_to(me_at) > coarse or not other.health.alive:
+		return
+	if not known and now.distance_squared_to(me_at) > HULL_REACH_SQ:
+		return
+	if not body_rules.blocks(id, other_id):
+		return
+	var tunables := ctl.tunables
+	out.append(FcSolidBody.hull_at(at if known else now, tunables.stand_height, tunables.radius))
+
+
 ## Changes the game's tick rate and every player's with it. Assigning [member tick_rate] alone
 ## reaches only players added afterwards: a client learns the server's rate from HELLO after its
 ## players exist, and one left on the old rate predicts every tick a different distance.

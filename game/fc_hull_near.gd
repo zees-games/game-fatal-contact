@@ -13,7 +13,15 @@ const MARGIN := 1.0
 const KEEP_COMPLETE := 256
 const KEEP_PARTIAL := 32
 
+## `(mover_id, tick) -> bool`, the bridge's: writes the view [method between] reads at to [member view_older],
+## [member view_newer] and [member view_tick]. False when the mover's view is not one to read so.
+var view_fn := Callable()
+var view_older := -1
+var view_newer := -1
+var view_tick := 0.0
+
 var _interpolator: Object = null
+var _between := false
 var _behaviours: Dictionary = {}
 var _net_ids := PackedInt64Array()
 var _gen := -1
@@ -21,10 +29,15 @@ var _known := -1
 var _left := 0
 
 
+func _init(view := Callable()) -> void:
+	view_fn = view
+
+
 ## Reads from [param interpolator] from now on (null: every answer is null). [param behaviours] is the bridge's own
 ## session id -> FcPlayerNet dictionary, kept by reference.
 func bind(interpolator: Object, behaviours: Dictionary) -> void:
 	_interpolator = interpolator if interpolator != null and interpolator.has_method(&"near_ids") else null
+	_between = _interpolator != null and _interpolator.has_method(&"near_between")
 	_behaviours = behaviours
 	_gen = -1
 
@@ -39,6 +52,19 @@ func near(ids: PackedInt64Array, gen: int, at: Vector3, reach_sq: float) -> Vari
 		_read_ids(ids, gen)
 	var reach := sqrt(reach_sq) + MARGIN
 	return _interpolator.near_ids(_net_ids, &"net_position", at, reach * reach)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the roster
+
+
+## Rows of 5 (`index, known, x, y, z`, gs-net's `near_between`), in roster order: the players of [param ids] whose feet,
+## where [param mover_id]'s view of [param tick] had them, are within [param reach_sq] of [param at] (known 1), and
+## those with no such reading, for the caller to place where they stand (known 0). Null when it cannot say.
+func between(ids: PackedInt64Array, gen: int, mover_id: int, tick: int, at: Vector3, near_sq: float, reach_sq: float, cut: float) -> Variant:
+	if not _between or not view_fn.is_valid() or not view_fn.call(mover_id, tick):
+		return null
+	_left -= 1
+	if gen != _gen or _behaviours.size() != _known or _left < 0:
+		_read_ids(ids, gen)
+	var near := sqrt(near_sq) + MARGIN
+	return _interpolator.near_between(_net_ids, &"net_position", at, near * near, reach_sq, view_older, view_newer, view_tick, cut)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the players near
 
 
 ## A player with no net id yet is filed as -1, which the interpolator does not know and so always names.

@@ -263,6 +263,35 @@ func remote_lags(mover_id: int) -> bool:
 	return mover != null and game != null and (solid_trace or game.collision_lag(mover.last_view_lag) >= 0.0)
 
 
+## [method remote_feet]'s view of [param tick] for [param mover_id], the same for every other player, written to
+## [member FcGame.hull_near] for its one gs-net read. False (ask per player) with the trace on, or no lag to read at.
+func _hull_view(mover_id: int, tick: int) -> bool:
+	var mover: FcPlayerNet = _behaviours.get(mover_id)
+	if solid_trace or mover == null or game == null or game.hull_near == null or net == null or net.is_server:
+		return false
+	var lag := game.collision_lag(mover.last_view_lag)
+	if lag < 0.0:
+		return false
+	var older := _view_older(mover, tick, lag)
+	game.hull_near.view_older = older
+	game.hull_near.view_newer = older + mover.last_view_span
+	game.hull_near.view_tick = float(tick) - lag
+	return true
+
+
+## The older snapshot tick [param mover]'s view of [param tick] is read from, aged for a repeated command (see
+## [method remote_feet]); -1 when its command named none.
+func _view_older(mover: FcPlayerNet, tick: int, lag: float) -> int:
+	if mover.last_view_back < 0:
+		return -1
+	var aged := maxi(tick - mover.last_view_tick, 0) if mover.last_view_tick >= 0 else 0
+	var older := tick - aged - mover.last_view_back
+	if aged > 0 and mover.last_view_span > 0:
+		while float(tick) - lag > float(older + mover.last_view_span):
+			older += mover.last_view_span
+	return older
+
+
 ## Where [param other_id] stands for [param mover_id]'s movement on [param tick]: where the
 ## mover's client drew them, the command's view lag behind ([method FcGame.collision_lag]),
 ## the same on both ends. Null is now: no lag sent (a bot), compensation off, or past a teleport.
@@ -275,14 +304,7 @@ func remote_feet(other_id: int, mover_id: int, tick: int) -> Variant:
 	var lag := game.collision_lag(mover.last_view_lag)
 	var at: Variant = null
 	if lag >= 0.0:
-		var older := -1
-		if mover.last_view_back >= 0:
-			var aged := maxi(tick - mover.last_view_tick, 0) if mover.last_view_tick >= 0 else 0
-			older = tick - aged - mover.last_view_back
-			if aged > 0 and mover.last_view_span > 0:
-				while float(tick) - lag > float(older + mover.last_view_span):
-					older += mover.last_view_span
-		at = _remote_feet_at(other_id, float(tick) - lag, older, mover.last_view_span)
+		at = _remote_feet_at(other_id, float(tick) - lag, _view_older(mover, tick, lag), mover.last_view_span)
 	if solid_trace:
 		_trace_feet(other_id, mover, tick, lag, at)
 	return at

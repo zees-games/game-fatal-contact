@@ -58,7 +58,7 @@ func _eye_watched_player(replay_over: bool) -> FcPlayer:
 	var key := str(player.player_id)
 	if not game.spectate.is_spectating(key):
 		return null
-	var view := game.spectate.manager.view(key)
+	var view := game.spectate.manager.view(key, false)
 	if (view.mode != GSSpectatorView.Mode.FIRST_PERSON and view.mode != GSSpectatorView.Mode.FREEZE_CAM) or view.target == "":
 		return null
 	var watched := game.player_for(int(view.target))
