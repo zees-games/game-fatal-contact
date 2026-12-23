@@ -7,6 +7,7 @@ extends "fc_client_sound_warm.gd"
 ## most one every [constant LATE_VIEW_GAP] frames: a stage is one 70-400 ms frame, which in play is a hitch.
 const LATE_VIEW_QUICK_MSEC := 25.0
 const LATE_VIEW_GAP := 2
+const AttachWarm := preload("fc_attachment_warm.gd")
 
 ## True: a web client holds the cover only for the models of the weapons somebody in the match carries now (and the default
 ## loadout's), and reads every other weapon's after the cover drops ([method _models_late]). On staging02 the 27 reads held the
@@ -33,6 +34,7 @@ func _warm_previews() -> void:
 func _prewarm_models() -> void:
 	if _model_paths_next >= 0 or gate == null or gate.is_open():
 		return
+	AttachWarm.request()
 	var wanted := _cover_weapon_ids(player if is_instance_valid(player) else null, true)
 	var defer := defer_models_everywhere or (defer_models_on_web and GSPlatform.is_web())
 	var now: Array = []
@@ -113,6 +115,7 @@ func _drain_model_reads() -> void:
 		get_tree().process_frame.disconnect(_prewarm_models_tick)
 	if _model_paths_next < 0:
 		return
+	AttachWarm.drain()
 	for path: Variant in _model_paths:
 		var real := AwModelCache.resolve(str(path))
 		if ResourceLoader.load_threaded_get_status(real) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:

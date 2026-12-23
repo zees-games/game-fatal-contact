@@ -305,12 +305,8 @@ func _prepare_spare() -> void:
 func prepare_killer_arms(killer_id: int) -> void:
 	if not is_inside_tree() or killer_id == 0 or _live(arms) or hands != null or rules == null:
 		return
-	var rig: AwViewModel = null
-	for parked in _rigs:
-		if _live(parked):
-			rig = parked
-			break
-	if rig == null or not _shares_arms(rig):
+	FcKillPovWarm.begin_killer_gun(self, killer_id)
+	if _rigs.is_empty() or not _live(_rigs[0]) or not _shares_arms(_rigs[0]):
 		return
 	var who := look_for(rules, killer_id)
 	_prune_arms()
@@ -318,6 +314,8 @@ func prepare_killer_arms(killer_id: int) -> void:
 		if entry[0] == who[0]:
 			return
 	if _building_arms != null:
+		_next_killer = killer_id
+		set_process(true)
 		return
 	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles).
 	_begin_arms(String(who[0]), who[1])
@@ -326,12 +324,13 @@ func prepare_killer_arms(killer_id: int) -> void:
 
 ## Steps the killer's arm rig the beat after a kill began, a stage a frame, until it is parked.
 func _process(_delta: float) -> void:
+	if _building_arms != null:
+		_step_arms()
 	if _building_arms == null:
+		var next := _next_killer
+		_next_killer = 0
 		set_process(false)
-		return
-	_step_arms()
-	if _building_arms == null:
-		set_process(false)
+		prepare_killer_arms(next)
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view model holding each of [param weapons] (at
@@ -407,6 +406,8 @@ func warm_meshes(ids: Array, from: int, until_msec: int) -> int:
 ## The load parks only the starting and scoped guns (every gun in the table was +247 MB RSS and 1.2 s of load on dm_pit); the rest follow what is
 ## actually carried. Past the cap the oldest parked rig whose gun nobody holds takes it, and when every parked gun is in a hand nothing is built.
 func warm_held() -> bool:
+	if _stage_art != null and hands == null and is_inside_tree():
+		return FcKillPovWarm.gun_step(self)
 	if not FcHitchCvars.killview_cache or not is_inside_tree() or hands != null or rules == null or not rules.has_method(&"players"):
 		return true
 	_held.clear()
@@ -417,7 +418,7 @@ func warm_held() -> bool:
 		var def := p.arsenal.current_def()
 		if def != null and not _held.has(def.id):
 			_held.append(def.id)
-	return park_held(_held)
+	return FcKillPovWarm.begin_held(self)
 
 
 ## [method warm_held]'s step for the guns [param held] in hand: one parked view model built or re-equipped for the first
@@ -431,15 +432,7 @@ func park_held(held: Array[StringName]) -> bool:
 			continue
 		if _holds(id):
 			continue
-		var rig := _held_rig()
-		if rig == null:
-			return true
-		if feel_rules != null:
-			rig.feel_rules = feel_rules
-		if rig.ads_rules != ads_rules:
-			rig.ads_rules = ads_rules
-		var _drawn := rig.equip(table[id] as AwWeaponVisual)
-		return false
+		return not FcKillPovWarm.hold(self, table[id] as AwWeaponVisual)
 	return true
 
 

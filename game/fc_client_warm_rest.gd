@@ -50,6 +50,9 @@ func _warm_killer_arms_tick() -> void:
 	if _killer_arms_wait < KILLER_ARMS_FRAMES and not bool(_killer_arms_pov.call(&"arms_building")):
 		return
 	_killer_arms_wait = 0
+	if _killer_arms_pov.get(&"_stage_art") != null:
+		var _stepped: bool = _killer_arms_pov.call(&"warm_held")
+		return
 	# One build a turn: the killers' arm rigs first, then (cl_killview_cache) a parked view model for a gun in someone's hand.
 	if _killer_arms_pov.call(&"warm_killers"):
 		var _built: bool = _killer_arms_pov.call(&"warm_held")
@@ -71,6 +74,7 @@ func _begin_warm_rest() -> void:
 	for path in AwWeaponArtTable.model_paths():
 		if not first.has(path):
 			_rest_paths.append(path)
+	_rest_paths.append_array(AttachWarm.paths())
 	if not _rest_paths.is_empty() and not get_tree().process_frame.is_connected(_warm_rest_tick):
 		get_tree().process_frame.connect(_warm_rest_tick)
 	if not GSPlatform.is_headless() and is_instance_valid(_killer_arms_pov) and not get_tree().process_frame.is_connected(_warm_killer_arms_tick):

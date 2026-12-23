@@ -196,6 +196,9 @@ func _reveal_winner() -> void:
 func _begin_match_end() -> void:
 	# Killed by the last shot: your own body first, then the killcam or the winner.
 	var left := _death_watch_left()
+	var winner: Variant = _final_killcam_winner() if left > 0.0 else null
+	if winner != null and is_instance_valid(_killer_arms_pov):
+		_killer_arms_pov.call(&"prepare_killer_arms", int(winner))
 	if left > 0.0 and is_inside_tree():
 		await get_tree().create_timer(left).timeout
 		if not _in_match_end():

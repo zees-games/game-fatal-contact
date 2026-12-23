@@ -17,6 +17,12 @@ var _parked_arms: Array = []
 ## A killer's arm rig mid-way through a staged build (GSPlayerViewArms.build_step, gs-player-char 67), and its key.
 var _building_arms: GSPlayerViewArms = null
 var _building_key := ""
+## The killer asked for while another's arm rig was being built; prepared when that one is parked.
+var _next_killer := 0
+## The scratch view model building a gun in stages before a parked one takes it, the gun, and the one asked for meanwhile.
+var _stage_rig: AwViewModel = null
+var _stage_art: AwWeaponVisual = null
+var _next_art: AwWeaponVisual = null
 
 
 static func _live(node: Variant) -> bool:
@@ -44,9 +50,9 @@ func _new_arms(look: GSHumanoidLook, worn := false) -> GSPlayerViewArms:
 	return rig
 
 
-## True while a killer's arm rig is part built; the warm-up then steps it every frame instead of every 24th.
+## True while a killer's arm rig or a gun is part built; the warm-up then steps it every frame instead of every 24th.
 func arms_building() -> bool:
-	return _building_arms != null
+	return _building_arms != null or _stage_art != null
 
 
 ## Starts [param key]'s arm rig as a staged build, one stage a warm turn, so no frame pays the whole 25-33 ms

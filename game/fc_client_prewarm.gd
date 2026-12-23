@@ -457,8 +457,8 @@ func _spare_view(cam: Camera3D) -> AwViewModel:
 
 ## The muzzle pools phase 1 builds, one size and view a frame.
 const MUZZLE_CATEGORIES: Array[String] = ["pistol", "smg", "rifle", "shotgun"]
-## Phase 1's items: the flash scenes, a muzzle pool per category and view, the layered shot, the launcher round, a ragdoll, two effects.
-const PHASE1_STEPS := 2 + 8 + 4
+## Phase 1's items: the flash scenes, a muzzle pool per category and view, the layered shot, the launcher round, a ragdoll, the attachments, two effects.
+const PHASE1_STEPS := 2 + 8 + 5
 ## A single warm-up item over this is stamped on the load timeline, so a slow frame names its cause.
 const STEP_MARK_MSEC := 50
 
@@ -501,6 +501,10 @@ func _prewarm_one_step(body: Variant, step: int) -> bool:
 		what = "ragdoll"
 		if ragdolls != null:
 			ragdolls.prewarm()
+	elif step == 13:
+		what = "attachments"
+		if not AttachWarm.step(_warm, body.camera):
+			return false
 	else:
 		what = "explosion, impact spark, death burst, hurt flash"
 		if presentation != null and presentation.fx != null:
