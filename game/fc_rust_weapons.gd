@@ -11,6 +11,8 @@ const GUNS_LEVEL := 92
 const WORLD_API := 8
 const CHANNEL := &"rust_tick"
 const FIRED := 44
+## Ticks without a usable player state before the reason is logged; a join or leave costs one.
+const WAIT_TICKS := 100
 ## The strike's numbers as GSSimWorld takes them: the arc (AwWeaponBash.ARC_DEGREES, halved there), rays, recoil.
 const BASH_SHAPE: PackedFloat64Array = [22.0, 3.0, 0.8, 0.0]
 
@@ -32,6 +34,7 @@ var _rate := 0
 var _ads: AwAdsRules = null
 var _ads_revision := -1
 var _broken := ""
+var _waited := 0
 var _said: Dictionary[String, bool] = {}
 ## Who is seated, and the arsenal each player was last tried with (seated or refused).
 var _players: Dictionary[int, FcPlayerBody] = {}
@@ -59,8 +62,12 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 	armed = false
 	turns_on = false
 	if not _broken.is_empty() or not holds or state == null:
+		_waited += 1
+		if _waited == WAIT_TICKS and _broken.is_empty():
+			_say_once("weapon turns stay in script while the batched native tick does not run or hold every player (players not solid, FcHullGrid or FcNativeTick off, or an old gs-sim)")
 		stand_down(tick)
 		return
+	_waited = 0
 	if _guns == null and not _open(world):
 		return
 	if state != _state or _stale_rules():
@@ -76,6 +83,11 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 		if p.arsenal != null and _tried.get(id) != p.arsenal:
 			_seat(id, p)
 	turns_on = not _players.is_empty()
+
+
+## False once gs-sim or gs-weapon turned out too old for the weapon turns.
+func can_run() -> bool:
+	return _broken.is_empty()
 
 
 ## The batched loop is about to run: the seated players' turns are left for [method run].

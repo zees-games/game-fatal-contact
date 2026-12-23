@@ -54,6 +54,7 @@ var _goal := Vector3.ZERO
 
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
+	GSLog.set_channel_level(FcRustTick.CHANNEL, GSLog.Level.INFO)
 	_run.call_deferred()
 
 

@@ -1,5 +1,5 @@
 extends RefCounted
-## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, off by default: no match has yet run a weapon turn natively.
+## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, on by default; 0 is the script tick.
 ## So far the flashlights and the weapon turns (fc_rust_weapons.gd); every other part of the tick stays in script, and
 ## a player whose script is not FcPlayer keeps the script for both (logged once).
 
@@ -12,7 +12,7 @@ const FcNativeTick := preload("fc_native_tick.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const CHANNEL := &"rust_tick"
 
-static var enabled := false
+static var enabled := true
 ## The weapon turns' half of the switch.
 var guns := FcRustWeapons.new()
 
@@ -59,6 +59,12 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 		p.rust_lamp = _on and _runs(p)
 	if _on:
 		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
+
+
+## Whether the batched loop must run however few players there are: the weapon turns are taken after it, so below
+## FcHullGrid.min_players (12) no turn would run natively.
+func wants_loop() -> bool:
+	return _on and guns.can_run()
 
 
 ## Why shots and damage stay in script, by part: what is not connected yet, and the GDScript hooks

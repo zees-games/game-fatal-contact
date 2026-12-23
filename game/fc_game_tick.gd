@@ -479,7 +479,7 @@ func tick(commands: Dictionary = {}) -> void:
 	# client alike, the space is the fallback.
 	FcTraceMirror.bind_players(self, _roster)
 	_rust_tick.begin(is_authority, _roster_ids, _roster, self, _native_tick, _roster_gen, _tick)
-	var use_grid := FcHullGrid.enabled and body_rules.solid and _roster.size() >= FcHullGrid.min_players
+	var use_grid := FcHullGrid.enabled and body_rules.solid and _roster.size() >= (1 if _rust_tick.wants_loop() else FcHullGrid.min_players)
 	var hull_world: Object = null
 	if use_grid:
 		hull_world = _begin_hull_world()
