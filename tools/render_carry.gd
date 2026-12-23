@@ -131,11 +131,12 @@ func _run() -> void:
 		for cam in [side, front, quarter]:
 			(cam as Camera3D).environment = env
 	var done := 0
-	for bot in client.get("game").players():
-		if done >= _bots:
-			break
-		if bot == me or bot.held == null or bot.held.equipped() == &"" or bot.get(&"figure") == null:
-			continue
+	var eligible: Array = client.get("game").players().filter(func(p: Object) -> bool:
+		return p != me and p.held != null and p.held.equipped() != &"" and p.get(&"figure") != null)
+	# More weapons asked for than there are bots (`all`): the bots take turns.
+	var shots := _bots if not _weapons.is_empty() else mini(_bots, eligible.size())
+	while done < shots and not eligible.is_empty():
+		var bot: Object = eligible[done % eligible.size()]
 		var want := StringName(_weapons[done]) if done < _weapons.size() else &""
 		done += 1
 		bot.health.invulnerable = true
@@ -162,7 +163,7 @@ func _run() -> void:
 				_stage_lab(bot)
 			if n == _frames / 2 and not _lab:
 				print("CARRY ", bot.name, " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
-			await _shoot(bot, side, front, quarter, n)
+			await _shoot(bot, side, front, quarter, n, want)
 	print("CARRY bots=", done, " person_carry=", (AwWorldModel as Script).get(&"person_carry"))
 	quit()
 
@@ -211,7 +212,7 @@ func _lab_environment() -> Environment:
 
 
 ## One frame of [param bot]: the three cameras follow it, then each view is saved and the carry state printed.
-func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: int) -> void:
+func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: int, want: StringName = &"") -> void:
 	var figure: Node3D = bot.figure
 	if _crouch:
 		bot.controller.state.crouch_fraction = 1.0  # held crouched for the shot (a crest on a crouching head)
@@ -253,7 +254,8 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 	# Placed just before the draw, so a running bot is still in frame.
 	await process_frame
 	await RenderingServer.frame_post_draw
-	var tag := "%s/%s_%%s_%02d.png" % [OUT_DIR, String(bot.name).to_snake_case(), n]
+	var label := String(want) if want != &"" else String(bot.name).to_snake_case()
+	var tag := "%s/%s_%%s_%02d.png" % [OUT_DIR, label, n]
 	side.get_viewport().get_texture().get_image().save_png(tag % "side")
 	front.get_viewport().get_texture().get_image().save_png(tag % "front")
 	quarter.get_viewport().get_texture().get_image().save_png(tag % "quarter")
@@ -272,6 +274,19 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 	if sk != null and sp is Vector3 and (sp as Vector3).is_finite() and sk.find_bone("Middle1.L") >= 0:
 		var at_hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
 		print("SUPPORT %s %02d gap=%.3f m" % [bot.name, n, at_hand.distance_to(sp)])
+	# The gun itself: a shot with the hands posed and no weapon drawn must say why, and one off the hand by how far.
+	var gun: Node3D = bot.held
+	var meshes := gun.find_children("*", "MeshInstance3D", true, false)
+	var drawn := meshes.filter(func(m: Node) -> bool: return (m as MeshInstance3D).is_visible_in_tree())
+	var box := AABB()
+	for m: MeshInstance3D in drawn:
+		var b: AABB = m.global_transform * m.get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	var off := -1.0
+	if sk != null and sk.find_bone("Middle1.R") >= 0 and not drawn.is_empty():
+		var palm := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.R")).origin
+		off = palm.distance_to(palm.clamp(box.position, box.end))
+	print("GUN %s shown=%s meshes=%d drawn=%d size=%s off_hand=%.3f m parent=%s" % [label, gun.is_visible_in_tree(), meshes.size(), drawn.size(), box.size, off, gun.get_parent().get_path()])
 	print("CARRY %s %02d held=%s speed=%.1f crouch=%.2f pitch=%.0f reloading=%s carry=%s" % [bot.name, n, bot.held.equipped(),
 		bot.controller.state.horizontal_speed(), bot.controller.state.crouch_fraction, bot.controller.state.pitch, bot.arsenal.is_reloading(), carry.describe() if carry != null else {}])
 

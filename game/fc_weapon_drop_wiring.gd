@@ -22,6 +22,9 @@ static var input_fast := true
 ## are not edges, so the player tapped again and again.
 static var use_retry_sec := 0.8
 
+## Weapons this layer has had a built look of (see [method look]); emptied by [method build].
+static var _looked: Dictionary = {}
+
 ## Cvar [code]fc_use_tap_full[/code]: 1 lets a tap on the gun already carried take that gun when none of its rounds fit
 ## (gs-weapon's tap there moves rounds only, so it did nothing); 0 leaves it to the hold. See [method is_full_same_gun].
 static var tap_replaces_full := true
@@ -31,6 +34,7 @@ const DROP_SEED := 0x5eed_d7
 
 ## The weapon layer, on both sides: the server simulates it, a client draws what it is told.
 static func build(game) -> void:
+	_looked.clear()
 	var layer := GSWeaponDrops.new()
 	layer.name = "WeaponDrops"
 	layer.rules = game.weapon_drop_rules
@@ -123,7 +127,7 @@ static func warm_looks(ids: Array, from: int, until_msec: int, into: Array) -> i
 		GSRenderWarmup.collect(ball, into)
 		ball.free()
 	while next < ids.size() and Time.get_ticks_msec() < until_msec:
-		var model := look(ids[next])
+		var model := look(ids[next], true)
 		if model != null:
 			# The watcher's reload splits the magazine out of the gun on its first frame; the cut is cached by model.
 			model.on_reloading(true)
@@ -414,16 +418,25 @@ static func class_def_of(game, id: int) -> GSPlayerClassDef:
 	return game.player_stack.classes.def_of(str(id))
 
 
-static func look(weapon_id: StringName) -> Node3D:
+## [param now]: build the model in this call whatever [member AwWorldModel.equip_budget_usec] says. A layer's first
+## look of a weapon always does: the drop box is measured from it once, and a model left for a later frame measured
+## as nothing, so the weapon got the no-model box, drawn at full size and floating off it.
+static func look(weapon_id: StringName, now: bool = false) -> Node3D:
 	var art: Variant = AwWeaponArtTable.table().get(weapon_id)
 	if not (art is AwWeaponVisual):
 		return null
-	var model: Node3D = load(WORLD_MODEL_SCRIPT).new()
+	var script: Script = load(WORLD_MODEL_SCRIPT)
+	var model: Node3D = script.new()
 	# Its wall probe would slide the mesh out of the collision box beside any wall or step.
 	model.wall_response = false
 	# A lying weapon is a few centimetres of metal: its shadow is not worth a draw in every cascade (128 of them lay in the 32-bot bench).
 	model.cast_shadow = false
+	var budget: int = script.get(&"equip_budget_usec")
+	if now or not _looked.has(weapon_id):
+		script.set(&"equip_budget_usec", 0)
+		_looked[weapon_id] = true
 	var _drawn: GSResult = model.equip(art as AwWeaponVisual)
+	script.set(&"equip_budget_usec", budget)
 	return model
 
 

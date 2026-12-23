@@ -16,7 +16,7 @@ const FcRoles := preload("../game/fc_weapon_roles.gd")
 const TICK_RATE := 64
 ## Match state changes after the start; going live mid-suite clears the drops under the checks.
 var _round_changes := 0
-const EXPECTED_CHECKS := 67
+const EXPECTED_CHECKS := 69
 
 const WeaponDropWiring := preload("../game/fc_weapon_drop_wiring.gd")
 
@@ -263,6 +263,7 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 
 	_check_railgun_slot()
 	_check_world_finish()
+	_check_look_over_budget()
 	_check_pickup_panel(game, drops, player, rules, snap)
 
 	await _check_single_tap_under_lag(game, drops, player, snap, other, held_def)
@@ -508,6 +509,27 @@ func _check_railgun_slot() -> void:
 
 ## footage-1217 seg3 #42: dropped rifles lay as flat black shapes. Every weapon's dropped look, as the client draws it: each surface's
 ## drawn material (override, else the mesh's) is not near-black and not mirror metal (no reflection to show in most rooms, so black).
+## A frame that has spent its model budget still hands the drop layer a built model the first time it sees a weapon:
+## the drop box is measured from it, once.
+func _check_look_over_budget() -> void:
+	var script: Script = load(FcWeaponDropWiring.WORLD_MODEL_SCRIPT)
+	var budget: int = script.get(&"equip_budget_usec")
+	script.set(&"equip_budget_usec", 1)
+	FcWeaponDropWiring._looked.clear()
+	var empty: Array = []
+	for id: StringName in AwWeaponArtTable.table().keys():
+		var art: Variant = AwWeaponArtTable.table().get(id)
+		if not (art is AwWeaponVisual) or not (art as AwWeaponVisual).has_model():
+			continue
+		var model := FcWeaponDropWiring.look(id)
+		if model.find_children("*", "MeshInstance3D", true, false).is_empty():
+			empty.append(id)
+		model.free()
+	_check(empty.is_empty(), "every first look at a dropped weapon has its model, over the frame's budget", str(empty))
+	_check(script.get(&"equip_budget_usec") == 1, "and the budget is put back")
+	script.set(&"equip_budget_usec", budget)
+
+
 func _check_world_finish() -> void:
 	var bad: PackedStringArray = []
 	var surfaces := 0
