@@ -561,7 +561,7 @@ func _hear_the_local_player() -> void:
 
 	presentation.on_spawned()
 	_pending_killview = []
-
+	_follow_hits(player)
 	if player.health != null and not player.health.damaged.is_connected(_on_local_damaged):
 		player.health.damaged.connect(_on_local_damaged)
 		player.health.died.connect(_on_local_died)

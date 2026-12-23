@@ -66,3 +66,12 @@ A player who is hurt grunts in the voice of the body they are drawn with, and th
 | `fc_blood_screen_hit` | 0.5 | Spatter from a 50 damage hit |
 | `fc_blood_screen_fade_sec` | 2.5 | Time for a hit's spatter to fade |
 
+A hit also knocks the gun in your hands, away from the shot, and it sways back. Only the view model moves; aim and bullets do not. 0 or -1 in any of the first three switches it off.
+
+| Cvar | Default | What it does |
+|---|---|---|
+| `fc_hurt_sway` | 1.0 | Strength, a multiplier |
+| `fc_hurt_sway_degrees` | 2.5 | Turn from a 40 damage hit |
+| `fc_hurt_sway_sec` | 0.7 | Time to settle |
+| `fc_hurt_sway_aimed` | 0.35 | Share left while aiming (none through a scope) |
+

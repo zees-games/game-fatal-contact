@@ -1,7 +1,8 @@
 @tool
 extends RefCounted
 
-## The server's say over hurt voices and the blood on the screen: the `fc_hurt_voice*` and `fc_blood_screen*` cvars. Bound by
+## The server's say over hurt voices, the blood on the screen and the gun's sway when hit: the `fc_hurt_voice*`,
+## `fc_blood_screen*` and `fc_hurt_sway*` cvars. Bound by
 ## the module (replicated) and followed by a client through its link. Presentation only: nothing here touches the simulation.
 
 ## `name: [property, description, min, max]`; a max below the min is open ended.
@@ -20,6 +21,10 @@ const SPECS := {
 	"fc_blood_screen_health": [&"blood_health", "Health fraction below which blood stays on the screen (0 = only the hit spatter)", 0.0, 1.0],
 	"fc_blood_screen_hit": [&"blood_hit", "Spatter a 50 damage hit adds, 0 to 1 (0 = none)", 0.0, 1.0],
 	"fc_blood_screen_fade_sec": [&"blood_fade_sec", "Seconds a hit's spatter takes to fade (0 = no spatter)", 0.0, -1.0],
+	"fc_hurt_sway": [&"sway", "A hit knocks the gun in your hands, a multiplier (0 or -1 = off)", -1.0, -2.0],
+	"fc_hurt_sway_degrees": [&"sway_degrees", "How far a 40 damage hit turns the gun, degrees (0 or -1 = off)", -1.0, -2.0],
+	"fc_hurt_sway_sec": [&"sway_sec", "Seconds the sway takes to settle (0 or -1 = off)", -1.0, -2.0],
+	"fc_hurt_sway_aimed": [&"sway_aimed", "Share of the sway left while aiming, 0 to 1 (0 or -1 = none while aimed)", -1.0, 1.0],
 }
 
 var voice := true
@@ -37,6 +42,10 @@ var blood_opacity := 0.55
 var blood_health := 0.6
 var blood_hit := 0.5
 var blood_fade_sec := 2.5
+var sway := 1.0
+var sway_degrees := 2.5
+var sway_sec := 0.7
+var sway_aimed := 0.35
 
 
 ## The voice [param body] speaks with.
