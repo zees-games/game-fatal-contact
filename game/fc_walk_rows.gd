@@ -27,12 +27,18 @@ const COMMAND_NONE := -9223372036854775807 - 1
 ## `GSSimPlayerState`'s level with `leave_walk`.
 const LEAVE_API := 14
 const QUIET_LEAVE_API := 15
+## `GSSimPlayerState`'s level with `tell_rests` and WALK_TURNS, and gs-player-controller's whose batch takes standing players in runs.
+const TURNS_API := 20
+const RESTS_LEVEL := 73
+## The controller batch's row of a player without a motor tick.
+const NO_MOTOR := -2
 ## `GSSimPlayerState`'s GATE and WALK flags.
 const GATE_OPEN := 1
 const GATE_SHOOTS_SPRINTING := 2
 const GATE_LIGHT_HELD := 4
 const WALK_COOLING := 4
 const WALK_SPREADS := 8
+const WALK_TURNS := 16
 
 ## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 asks each player in script.
 static var enabled := true
@@ -42,6 +48,8 @@ static var commands := true
 static var leaves := true
 ## cvar sv_native_walk_quiet_leave: 1 has it say the same of the quiet turns, 0 writes the body's half of those whole.
 static var quiet_leaves := true
+## cvar sv_native_walk_turns: 1 walks the bodies in runs while gs-sim takes the weapon turns after the loop, 0 one by one.
+static var turns := true
 ## Settled turns that wrote only that, for the parity suite.
 static var left_lean: int = 0
 ## Quiet turns that did.
@@ -49,6 +57,8 @@ static var quiet_lean: int = 0
 static var _leaves_ok := false
 static var _quiet_leaves_ok := false
 static var _commands_ok := false
+static var _turns_ok := false
+static var _rests_ok := false
 static var _aims_ok := false
 static var _checked := false
 static var _ok := false
@@ -61,6 +71,8 @@ var answered: int = -1
 var queues := false
 ## Whether gs-sim called a turn settled that [method _stamp] did not: its queued spread must be withdrawn.
 var overruled := false
+## Whether that tick's weapon turns come after the walk, so its answers are about the bodies alone.
+var bodies := false
 var _ruled: Object = null
 ## The mechanics of the map last seen: a new object is every gate's business.
 var _mechanics: FcMapMechanics = null
@@ -72,6 +84,8 @@ var _clear := PackedByteArray()
 var _commands := PackedInt64Array()
 ## Each roster player's view pitch, NaN for one not asked about; empty where script keeps the views.
 var _pitches := PackedFloat64Array()
+## Each roster player's yaw where the body rests this tick, NaN for the others.
+var _yaws := PackedFloat64Array()
 
 
 static func available() -> bool:
@@ -86,16 +100,31 @@ static func available() -> bool:
 		_aims_ok = _ok and state >= FcWalkAims.STATE_API
 		_leaves_ok = _ok and state >= LEAVE_API
 		_quiet_leaves_ok = _ok and state >= QUIET_LEAVE_API
+		_rests_ok = GSAddonApi.build_level("gs_player_controller") >= RESTS_LEVEL
+		_turns_ok = _ok and state >= TURNS_API and _rests_ok
+		if _ok and not _turns_ok:
+			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_turns needs %s API %d (have %d) and gs_player_controller level %d; bodies are walked one by one" % [FcPlayerRow.CLASS, TURNS_API, state, RESTS_LEVEL])
 		if not _ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d) and gs_weapon level %d (have %d); each player is asked in script" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw])
 	return _ok
 
 
+## Whether the walk may run while gs-sim takes the weapon turns after it.
+static func turns_ready() -> bool:
+	return enabled and turns and available() and _turns_ok
+
+
+## Whether the motor batch can be run before its first row's finish; asked once a tick.
+static func rests_ready() -> bool:
+	return available() and _rests_ok
+
+
 ## Answers the roster [param ids] at [param tick] ([param rows] and [param pairs] by roster index, as [method FcLanePass.run]
 ## takes them) and stamps each player's lane and turn; false when the script's passes must. [param settled] gets the answers,
-## [param lending] as [method FcSettledPass.run] has it.
+## [param lending] as [method FcSettledPass.run] has it. [param motor_rows]: the controller batch's rows when the weapon turns come after the walk.
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
-		lanes: FcLanePass, settled: FcSettledPass, prefilter: FcVolumePrefilter, lending: bool, motors: GSFpsMotorBatch) -> bool:
+		lanes: FcLanePass, settled: FcSettledPass, prefilter: FcVolumePrefilter, lending: bool, motors: GSFpsMotorBatch,
+		motor_rows := PackedInt32Array()) -> bool:
 	if not enabled or ids.is_empty() or not available():
 		return false
 	var how := FcSettledPass.wants(lending)
@@ -105,7 +134,10 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if state != _ruled:
 		_ruled = state
 		state.set_walk_rules(FcVolumePrefilter.SLACK, FcSettledPass.FLOOR_MARGIN, FcFlashlight.BUTTON, FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
-	var views := FcWalkViews.enabled and FcWalkViews.available()
+	bodies = not motor_rows.is_empty()
+	if bodies and (how & 2) == 0:
+		return false
+	var views := not bodies and FcWalkViews.enabled and FcWalkViews.available()
 	_pitches.clear()
 	if views:
 		var _r := _pitches.resize(ids.size())
@@ -115,9 +147,12 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		return false
 	if FcSpreadPass._cooling:
 		how |= WALK_COOLING
-	queues = FcSpreadPass.due_enabled and FcSpreadPass._due_ok
+	queues = not bodies and FcSpreadPass.due_enabled and FcSpreadPass._due_ok
 	if queues:
 		how |= WALK_SPREADS
+	if bodies:
+		how = 2 | WALK_TURNS
+		_tell_rests(tick, ids.size(), motor_rows, state)
 	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
 	var told_views := views and FcWalkViews.tell(state, tick, _pitches)
 	var out: PackedFloat64Array = state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes())
@@ -125,7 +160,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if told.size() != ids.size() or out.size() != ids.size() * FcSettledPass.OUT:
 		return false
 	settled.adopt(out)
-	var aims := _aims_ok and FcWalkAims.enabled
+	var aims := not bodies and _aims_ok and FcWalkAims.enabled
 	if aims:
 		FcWalkAims.begin(motors)
 	_stamp(tick, out, told, aims)
@@ -146,7 +181,7 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 	var stale: PackedInt32Array = state.stale_lanes()
 	for i in stale:
 		var player: FcPlayerBody = players[ids[i]]
-		if rows[i] >= 0 and player.weapons.is_ready():
+		if rows[i] >= 0 and not player.rust_turn and player.weapons.is_ready():
 			player.state_row.push_stale()
 	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
 	var turned: bool = map.mechanics != _mechanics
@@ -195,6 +230,20 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 			player.state_row.push_told(player.weapons, pairs[i][1], cooling)
 
 
+## Names the players whose body rests, unless a script changed one since gs-sim's row was written.
+func _tell_rests(tick: int, n: int, motor_rows: PackedInt32Array, state: Object) -> void:
+	if _yaws.size() != n:
+		var _r := _yaws.resize(n)
+	_yaws.fill(NAN)
+	for k in range(_asked.size()):
+		var i := _asked_at[k]
+		if motor_rows[i] == NO_MOTOR:
+			var body := _asked[k].controller.state
+			if not body.batch_dirty:
+				_yaws[i] = body.yaw
+	var _t: bool = state.tell_rests(tick, _yaws)
+
+
 ## [method FcSettledPass._body_may] and [method FcPlayerBody.head_gate] without what the tick decides (the light button, the
 ## tick's marks), and nobody watching the rig.
 func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
@@ -220,8 +269,10 @@ func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array, aims: bo
 		var i := _asked_at[k]
 		var player := _asked[k]
 		var row := player.state_row
-		row.lane = told[i]
-		row.lane_tick = tick
+		# The row of a weapon gs-sim ticks is not kept current here: a turn handed back to script asks its lane itself.
+		if not player.rust_turn:
+			row.lane = told[i]
+			row.lane_tick = tick
 		player._settled_at = i * FcSettledPass.OUT
 		var answer := out[i * FcSettledPass.OUT] if _clear[k] != 0 else 0.0
 		if _clear[k] == 0 and out[i * FcSettledPass.OUT] == 2.0:
@@ -245,6 +296,10 @@ func reach(from: int, limit: int, native: Object) -> int:
 ## One word per row of the run [method reach] just took: [FcPlayerBody]'s LEFT flags, or -1 for a quiet turn script writes whole. Empty when
 ## script writes every turn whole.
 func left(from: int, to: int) -> PackedInt32Array:
+	if bodies:
+		if not (leaves and _leaves_ok and quiet_leaves and _quiet_leaves_ok and FcPlayerBody.lean_tick):
+			return PackedInt32Array()
+		return _ruled.leave_turns(from, to)
 	if not (leaves and _leaves_ok and queues) or overruled or not FcPlayerBody.eyes_on_shot or not FcPlayerBody.lean_tick:
 		return PackedInt32Array()
 	if quiet_leaves and _quiet_leaves_ok and not FcPlayerBody.lane_verify:

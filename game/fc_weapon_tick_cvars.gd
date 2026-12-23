@@ -133,6 +133,11 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.quiet_leaves = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_walk_turns", "1" if FcWalkRows.turns else "0",
+		"1: with sv_rust_tick, the bodies of neighbouring players, moving or standing, are walked in one gs-sim call (same states); 0: one by one",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcWalkRows.turns = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_walk_told", "1" if FcWalkTold.enabled else "0",
 		"1: bots and net input tell gs-sim their weapon commands as they are made (same states); 0: script reads each player's command to ask whose moved",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

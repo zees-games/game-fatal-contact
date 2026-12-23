@@ -51,8 +51,8 @@ static func quiet_ready() -> bool:
 
 
 ## Marks the rows of [param ids] settled (or quiet, [method quiet_ready]) at [param tick] beside another such row; false
-## when there is none.
-func mark(tick: int, ids: Array[int], players: Dictionary) -> bool:
+## when there is none. [param bodies]: only those whose weapon turn gs-sim takes after the loop; another's may reach anybody.
+func mark(tick: int, ids: Array[int], players: Dictionary, bodies: bool = false) -> bool:
 	var n := ids.size()
 	if rows.size() != n:
 		var _r := rows.resize(n)
@@ -62,7 +62,7 @@ func mark(tick: int, ids: Array[int], players: Dictionary) -> bool:
 	var before := false
 	for i in range(n):
 		var player: FcPlayerBody = players[ids[i]]
-		var settled := player._settled_tick == tick or (_quiet and player._quiet_tick == tick)
+		var settled := (player._settled_tick == tick or (_quiet and player._quiet_tick == tick)) and (not bodies or player.rust_turn)
 		if settled and before:
 			rows[i - 1] = 1
 			rows[i] = 1

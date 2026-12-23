@@ -541,7 +541,8 @@ func take_view() -> void:
 
 ## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn straight after another: only what [param word]
 ## says changed is written, the rest stands from the tick before. A spawn may have rebuilt the hitboxes, so their scale is compared.
-## A quiet one ([constant LEFT_QUIET]) leaves its muzzle too: its weapon only idles or cools, so nothing is shot from it.
+## A quiet one ([constant LEFT_QUIET]) leaves its muzzle too, as its weapon only idles or cools, unless gs-sim takes the
+## weapon turn ([member rust_turn]): that may shoot, and may have changed the command the tick before.
 func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, word: int) -> void:
 	var state := controller.state
 	var row := state_row
@@ -551,7 +552,7 @@ func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, wor
 		_fit_hitboxes_k(k)
 	if (word & LEFT_MOVED) != 0 and _map.mechanics != null:
 		global_position = state.position
-	if (word & LEFT_COMMAND) != 0:
+	if (word & LEFT_COMMAND) != 0 or rust_turn:
 		_command.slot = fire.slot
 		_command.buttons = fire.buttons
 		aiming = _command.is_pressed(BUTTON_AIM)
@@ -566,7 +567,15 @@ func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, wor
 	_idle_now = not _cool_now
 	if (word & LEFT_QUIET) != 0:
 		_quiet_tick = -1
-		_note_switch(tick)
+		if not rust_turn:
+			_note_switch(tick)
+			return
+		_idle_now = false
+		_cool_now = false
+		_late_behind_now = 0
+		_muzzle = muzzle_position()
+		if _combat != null:
+			_combat.set_authoritative_origin(player_id, _muzzle)
 		return
 	protected_view = false
 	weapons._last_tick = tick

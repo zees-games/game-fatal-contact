@@ -4,6 +4,7 @@ extends "fc_demo_source.gd"
 ##
 ## Off unless `bot_record` is on. A bot is never a subject. An engagement starts when a player first has a living enemy in view and ends at their first hit or when the enemy has been out of view for a moment.
 
+const FcDemoSource := preload("fc_demo_source.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 const CHANNEL := "arena.demo_stats"
@@ -54,6 +55,8 @@ var _roam_cache: Array = [0, PackedVector3Array()]
 var _hooked: bool = false
 var _since_refresh: float = 0.0
 var _refreshing: bool = false
+## A script extending this one may do more in its own [method after]: it is called for everyone.
+var _extended: bool = (get_script() as Script).get_base_script() != FcDemoSource
 
 
 static func place_schema() -> GSBotDemoSchema:
@@ -126,6 +129,17 @@ func process(delta: float) -> void:
 ## It never changes a player, so FcGame's batched loop keeps the other players' idle weapon ticks waiting when false.
 func after_reads(player: Object) -> bool:
 	return is_on() and not player.has_meta(&"bot")
+
+
+func whole_turns() -> int:
+	if _extended:
+		return WHOLE_ALL
+	return WHOLE_READ if is_on() else WHOLE_NONE
+
+
+func begin_tick() -> void:
+	if is_on():
+		_sync_map()
 
 
 ## After [param player] simulated a tick with [param move] and [param fire].

@@ -51,12 +51,16 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		_post_native = FcPlayer.make_native_post()
 	_pc_post_from = _motor_batch if _pc_post_lane and _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
+	if demo_stats != null:
+		demo_stats.begin_tick()
 	_pc_mark_due = FcPlayer.mechanics_native
 	var spans := _spans_ready()
 	if spans or _pc_spans_set:
 		_pc_spans_set = spans
 		_ctl_batch.span = _pc_span_fn if spans else _pc_no_span
 		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
+		if FcWalkRows.rests_ready():
+			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
 	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
@@ -220,12 +224,13 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		# The motor batch's finish (the row that ran the native solve, or only took its answer) and the controller's end.
 		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
 		_pc_ret = 0
-	elif FcPlayer.walk_lean and row >= 0 and _pc_post_lane and not _pc_fine and demo_stats == null and not _surf_after and not FcWeaponCensus.on:
+	elif FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and _pc_post_lane and not _pc_fine and not _surf_after and not FcWeaponCensus.on:
 		if _head_due or _lanes_due:
 			_run_roster_passes(false)
-			if _pc_spans_set and _walk_spans.mark(_tick, _pc_ids, _players):
+			var bodies: bool = _rust_tick.guns.armed
+			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
 				_ctl_batch.span_rows = _walk_spans.rows
-		if _walk_settled(i, told):
+		if row >= 0 and _walk_settled(i, told):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
@@ -236,8 +241,9 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 ## nothing watches the rows one by one, as [method _pc_post]'s lean branch asks.
 func _spans_ready() -> bool:
 	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane and not _pc_fine \
-			and demo_stats == null and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
-			and _native_tick.native != null and FcWalkSpans.available() and not _rust_tick.guns.turns_on
+			and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
+			and _native_tick.native != null and FcWalkSpans.available() \
+			and (not _rust_tick.guns.turns_on or FcWalkRows.turns_ready())
 
 
 ## gs-player-controller's span hook: the row the run of settled and quiet turns from [param from] on ends before.
@@ -258,7 +264,7 @@ func _pc_span_post(from: int, to: int) -> void:
 			var walked: FcPlayer = _players[_pc_ids[i]]
 			if walked._settled_tick != _tick:
 				_spread_pass.withdraw(walked)
-	elif queued:
+	elif queued or (_walk_rows.answered == _tick and _walk_rows.bodies):
 		var words := _walk_rows.left(from, to)
 		if words.size() == to - from:
 			FcFrameProbe.add_spent(&"p_controller", _span_left(from, words))
@@ -297,7 +303,10 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 		spent += player.ctl_usec
 		if (word & FcPlayer.LEFT_QUIET) != 0:
 			player.settled_again(_tick, _pc_delta, fire, out[player._settled_at + 1], word)
-			_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, motor_rows[i])
+			if player.rust_turn:
+				_order_turn(id, player, _batch_pairs[i][0])
+			else:
+				_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, motor_rows[i])
 			quiet += 1
 			continue
 		if (word & FcPlayer.LEFT_FRESH) != 0:
@@ -330,14 +339,17 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 ## A quiet turn of a run: its body's writes, then its weapon tick waits in the post lane as [method _finish_batched_player]
 ## leaves it. Returns the microseconds its controller took.
 func _span_quiet(i: int, row: int, id: int, player: FcPlayer) -> int:
-	if not _settled_pass.quiet(player, _tick, _pc_delta, _batch_pairs[i][1]) or not (player._idle_now or player._cool_now):
+	if not _settled_pass.quiet(player, _tick, _pc_delta, _batch_pairs[i][1]) or not (player.rust_turn or player._idle_now or player._cool_now):
 		# Not reached while the run's asks hold: the ordinary turn, whose head asks everything again.
 		_walk_rows.unleft(player)
 		_finish_batched_player(i, row, id, player, _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
-				_pc_post_from, true, true)
+				_pc_post_from, true, row >= 0)
 		return 0
 	FcWalkSpans.quiet_taken += 1
-	_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, row)
+	if player.rust_turn:
+		_order_turn(id, player, _batch_pairs[i][0])
+	else:
+		_queue_post(id, player, _batch_pairs[i][0], _pc_post_from, row)
 	return player.ctl_usec
 
 
@@ -458,6 +470,9 @@ func _demo_after(id: int, player: FcPlayer, move: GSFpsCommand, fire: GSWeaponCo
 
 ## The roster-wide native passes of this tick, once each: the post-head pass and the weapon lanes.
 func _run_roster_passes(fine: bool) -> void:
+	if FcWalkRows.rests_ready():
+		# The first player may rest: the passes read what the motor answered for the others.
+		_motor_batch.run_ahead()
 	if _lanes_due:
 		var t_lp := Time.get_ticks_usec() if fine else 0
 		_spread_pass.begin(_native_tick.state)
@@ -472,14 +487,29 @@ func _run_roster_passes(fine: bool) -> void:
 		if fine:
 			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
 	if _head_due and _rust_tick.guns.armed:
-		_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state, false)
+		if not (_pc_spans_set and _walk_rows.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state,
+				_lane_pass, _settled_pass, _volume_pre, false, _motor_batch, _ctl_batch.rows)):
+			_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state, false)
 	if _head_due:
+		if demo_stats != null:
+			var whole := demo_stats.whole_turns() if _demo_gated else FcDemoSource.WHOLE_ALL
+			if whole != FcDemoSource.WHOLE_NONE:
+				_keep_whole(whole == FcDemoSource.WHOLE_ALL)
 		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
 		_head_due = false
 		var t_hp := Time.get_ticks_usec() if fine else 0
 		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
 		if fine:
 			FcFrameProbe.lap(&"pb_head_pass", t_hp)
+
+
+## The players the play statistics read this tick, or [param all], walk their whole turn, which ends in [method _demo_after].
+func _keep_whole(all: bool) -> void:
+	for id in _head_ids:
+		var player: FcPlayer = _players[id]
+		if all or demo_stats.after_reads(player):
+			player._settled_tick = -1
+			player._quiet_tick = -1
 
 
 ## GSSimWorld takes this player's weapon turn after the loop; [method _finish_rust_tick] posts what came of it.
