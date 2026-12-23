@@ -102,14 +102,11 @@ const HAND_AXES_LEVEL := 84
 const BOLT_HAND_LEVEL := 62
 ## gs-player-char level that draws a registered body's own first-person arms whole ([method arms_of]).
 const OWN_ARMS_LEVEL := 61
-## A glove colour set by hand for a body (body id -> colour), over [method glove_for]'s. Empty: every body's glove is its sleeve's
-## hue lightened. Edit or add ids.
+## A glove colour set by hand for a body (body id -> colour), over [constant GLOVE_COYOTE]. Edit or add ids.
 static var team_gloves: Dictionary[StringName, Color] = {}
-## The glove's brightness (HSV value) and its share of the sleeve's saturation ([method glove_for]). 4a4232 and 7a6449 drew the hands as dark brown
-## blobs against a black rifle and wood (FC judge, rifle/LMG/SMG "glove too dark"); b09c78 (value 0.69, saturation 0.32 from the tan sleeve's 0.40)
-## read as a glove with its knuckles in the real-match light, but its pads and seams washed out to a flat pale grey under the sun (FC judge.
-const GLOVE_VALUE := 0.6
-const GLOVE_SATURATION := 0.8
+## The third-person bodies' glove (fc-player-classes' "glove" tile, 0.34 0.29 0.215, no team dye), its value lifted to 0.55 because
+## the first-person glove shader darkens the creases and edges. Never derived from the sleeve: an olive sleeve made a green glove.
+const GLOVE_COYOTE := Color(0.55, 0.469, 0.348)
 ## Team bodies whose own model shows bare forearms (fc_military's rolled-up shirt): their first-person arms keep the shirt's short sleeve and the
 ## wearer's skin to the glove, as the third-person body shows, instead of a long sleeve. Edit or add ids. Empty: fc_military's bare forearms filled
 ## the view as flat orange tubes in every FC judge pass , so in first person it wears the sleeve too.
@@ -547,10 +544,7 @@ func _dress(worn_body: StringName) -> void:
 ## The live view gave a team body's gloves only on a team and the kill view by body, so an FFA hand changed from olive to brown between them (FC
 ## shotgun judge, glove flicker).
 static func glove_for(body_id: StringName) -> Color:
-	if team_gloves.has(body_id):
-		return team_gloves[body_id]
-	var sleeve := sleeve_for(body_id)
-	return Color.from_hsv(sleeve.h, sleeve.s * GLOVE_SATURATION, maxf(sleeve.v, GLOVE_VALUE))
+	return team_gloves.get(body_id, GLOVE_COYOTE)
 
 
 ## The first-person sleeve colour of [param body_id]: its [member body_sleeves] one, below [constant BODY_SLEEVES_LEVEL]

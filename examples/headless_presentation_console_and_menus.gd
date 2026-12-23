@@ -785,10 +785,10 @@ func _test_remote_beams_follow_the_light() -> void:
 	_done()
 
 
-## The glove stands off a dark gun: its sleeve's hue lightened (value 0.6 or more), never the 4a4232/7a6449 brown (0.29-0.48).
+## Both teams' first-person gloves are the third-person coyote tan (hue of 0.34 0.29 0.215), never a sleeve's olive or green.
 func _check_glove_hue() -> void:
-	var tan_glove := FcViewArms.glove_for(&"fc_swat")
-	var ffa_glove := FcViewArms.glove_for(&"no_such_body")
-	_check(tan_glove.v >= 0.58 and ffa_glove.v >= 0.58 and absf(tan_glove.h - FcViewArms.sleeve_for(&"fc_swat").h) < 0.01
-		and absf(ffa_glove.h - FcViewArms.SLEEVE_DRAB.h) < 0.01 and tan_glove.to_html(false) != ffa_glove.to_html(false),
-		"the first-person glove is its sleeve's hue, light enough to read on a dark gun (team %s, other %s)" % [tan_glove.to_html(false), ffa_glove.to_html(false)])
+	var worn := Color(0.34, 0.29, 0.215)
+	for body: StringName in [&"fc_swat", &"fc_military", &"no_such_body"]:
+		var glove := FcViewArms.glove_for(body)
+		_check(absf(glove.h - worn.h) < 0.01 and absf(glove.s - worn.s) < 0.02 and glove.v >= 0.5 and glove.v <= 0.6,
+			"the first-person glove of %s is the third-person coyote tan (%s)" % [body, glove.to_html(false)])
