@@ -253,6 +253,9 @@ func _follow_onto_imported(
 		"%.2f m apart (client %s, server %s)" % [gap, on_client.controller.state.position, at])
 
 	_wait_until_live()
+	# The drop onto the surf lasts seconds, not a number of ticks: a jump pressed in the air
+	# expires from the jump buffer, and a held button is not pressed again on landing.
+	_wait_until_grounded(peer, on_server, on_client)
 	var start_y := on_server.controller.state.position.y
 	var peak := [start_y]
 	var watch := func(_t: int, state: GSFpsState) -> void: peak[0] = maxf(peak[0], state.position.y)
@@ -296,3 +299,12 @@ func _follow_onto_imported(
 	_check(back.ok and client_game.map.id == back_to and client_game.map.collision_root == null,
 		"and back to %s, with the imported solid gone from the client too" % back_to,
 		str(back.error) if not back.ok else "")
+
+
+## Runs idle windows until both ends have [param on_server]'s player standing, for at most ten seconds of ticks.
+func _wait_until_grounded(peer: int, on_server: FcPlayer, on_client: FcPlayer) -> void:
+	var left := int(_server_game.tick_rate) * 10
+	while left > 0 and not (on_server.controller.state.mode == GSFpsState.Mode.GROUND
+			and on_client.controller.state.mode == GSFpsState.Mode.GROUND):
+		var _idle := _flight_window(peer, 4, 0)
+		left -= 4
