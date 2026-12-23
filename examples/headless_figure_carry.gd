@@ -278,6 +278,54 @@ func run_rifle_up(target: FcPlayer) -> void:
 		await suite.get_tree().process_frame
 
 
+## The hip-carried guns of others, level and looking up: a muzzle that follows the look uncapped swings about the shoulder to
+## stand over the head.
+func run_heavy_up(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	for id: StringName in [&"minigun", &"beamer"]:
+		var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
+		if not suite._check(art != null and FcPlayer._carry_class(id) == &"heavy", "%s is drawn in the heavy carry by others" % id):
+			continue
+		var _e := held.equip(art)
+		held.visible = true
+		target._follow_fore_end(false)
+		fig.carry.set_class(&"heavy")
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		await _release_aim(target, id)
+		# speed, pitch (degrees, up positive), firing
+		for case: Array in [[0.0, 0.0, false], [0.0, 45.0, false], [0.0, 80.0, true], [5.0, 45.0, false], [5.0, 80.0, true]]:
+			var worst_up := -INF
+			var worst_top := -INF
+			var worst_grip := -INF
+			for i in SETTLE * 2:
+				fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[0])), "alive": true, "aim": deg_to_rad(float(case[1])),
+						"crouched": false, "crouch": 0.0})
+				if case[2] and i % 6 == 0:
+					held.on_fired(Vector2(0.9, 0.2), AwWeaponNet.KIND_SHOT, false)
+				target._follow_fore_end(false)
+				fig.animate(float(case[0]), 1.0 / 60.0)
+				await suite.get_tree().process_frame
+				if i < SETTLE:
+					continue
+				var inv: Transform3D = fig.global_transform.affine_inverse()
+				var m: Transform3D = inv * held.muzzle_transform()
+				var head: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
+				var hand: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.R"))).origin
+				worst_up = maxf(worst_up, rad_to_deg(asin(clampf((-m.basis.z).normalized().y, -1.0, 1.0))))
+				worst_top = maxf(worst_top, m.origin.y - head.y)
+				worst_grip = maxf(worst_grip, hand.y - head.y)
+			var what := "%s fired by others at %.0f m/s looking %.0f up: muzzle %.0f deg up (under %.0f), %.2f m over the head bone (under %.2f), firing hand %.2f m over it" % [
+					id, case[0], case[1], worst_up, MAX_RIFLE_UP_DEG, worst_top, MAX_RIFLE_OVER_HEAD_M, worst_grip]
+			print("  " + what)
+			suite._check(worst_up < MAX_RIFLE_UP_DEG and worst_top < MAX_RIFLE_OVER_HEAD_M, what)
+	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+	for i in 30:
+		fig.animate(0.0, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+
+
 ## The rocket launchers carried by others, shouldered, clear of the spine: held at the hip, the quad's tubes ran through the body (FC judge, real_match launcher: D1 one-handed at the right
 ## thigh with the bell to the floor, D2 held across the waist pointing sideways, D3 the tube turning about 90 degrees between frames).
 func run_launcher(target: FcPlayer) -> void:

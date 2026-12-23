@@ -86,6 +86,13 @@ func _run() -> void:
 		_report()
 		get_tree().quit(0 if _failed == 0 else 1)
 		return
+	# `-- --heavy-up` runs only the hip-carried guns looking up (headless_figure_carry.gd run_heavy_up).
+	if OS.get_cmdline_user_args().has("--heavy-up"):
+		_wear(target, AVATARS[0])
+		await FigureCarry.new(self).run_heavy_up(target)
+		_report()
+		get_tree().quit(0 if _failed == 0 else 1)
+		return
 	for key in AVATARS.slice(-1) if launcher_only else AVATARS:
 		_wear(target, key)
 		if not _check(target.figure != null, "%s has a figure" % key) or launcher_only:
@@ -104,6 +111,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rifle_up(target)
 		await FigureCarry.new(self).run_launcher(target)
 		await FigureCarry.new(self).run_heavy_grips(target)
+		await FigureCarry.new(self).run_heavy_up(target)
 		await FigureCarry.new(self).run_grenades(target)
 	elif target.figure != null and target.held != null:
 		await FigureCarry.new(self).run(target)
@@ -115,6 +123,7 @@ func _run() -> void:
 		await FigureCarry.new(self).run_rifle_wide(target)
 		await FigureCarry.new(self).run_launcher(target)
 		await FigureCarry.new(self).run_heavy_grips(target)
+		await FigureCarry.new(self).run_heavy_up(target)
 		await FigureCarry.new(self).run_grenades(target)
 		await FigureShot.new(self).run(target)
 		await FigureMotion.new(self, _game).run(target)

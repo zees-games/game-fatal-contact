@@ -416,6 +416,8 @@ static func _heavy_style() -> Resource:
 	c.aim_turn = Vector3(0.0, 12.0, 0.0)
 	c.sprint_grip = Vector3(0.17, 1.02, -0.15)
 	c.sprint_turn = Vector3(-10.0, 24.0, 0.0)
+	# Capped: uncapped the gun swung up with the look, over the head on a short body.
+	c.set(&"pitch_up", 5.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
 	return c
 
 
