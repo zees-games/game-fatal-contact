@@ -713,7 +713,7 @@ func _tick_killview() -> void:
 	var tick := game.current_tick()
 	var now := game.sim_sec()
 	var t_kv := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	killview.record_tick(tick, game.tick_rate)
+	killview.record_tick(tick, game.tick_rate, now)
 	if t_kv != 0: t_kv = FcFrameProbe.lap(&"kv_record", t_kv)
 	for ready: Dictionary in killview.collect(now, tick):
 		var peer := peer_for_session(int(ready["victim"]))

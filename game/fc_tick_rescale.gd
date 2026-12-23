@@ -10,13 +10,17 @@ const LONG_AGO := -1000000
 
 
 ## Call after [method FcGame.set_tick_rate]. [param bot_minds] is whoever holds the bots' minds (may be null).
-static func apply(game: Object, old: int, rate: int, bot_minds: Object = null) -> void:
+## [param player_tick] is the tick the players are simulated at where that is not the game's own: a networked client never runs
+## FcGame.tick, so its game's tick stays near 0 while its weapons are stamped with the predicted tick. Moved about the game's tick, those
+## stamps landed minutes ahead, and the client drew no shot (no flash, no kick) while the server fired every one.
+static func apply(game: Object, old: int, rate: int, bot_minds: Object = null, player_tick: int = -1) -> void:
 	if game == null or old <= 0 or rate <= 0 or old == rate:
 		return
 	var now := int(game.call(&"current_tick"))
 	var r := float(rate) / float(old)
 	# Clocks kept in seconds (blinds, smoke, killview) read on: see FcGame.sim_sec.
 	game.set(&"clock_shift", float(game.get(&"clock_shift")) + float(now) / float(old) - float(now) / float(rate))
+	_arms(game, player_tick if player_tick >= 0 else now, r)
 	_players(game, now, r, rate)
 	_match(game.get(&"match_node"), now, r, rate)
 	_combat(game, now, r, rate)
@@ -35,6 +39,10 @@ static func apply(game: Object, old: int, rate: int, bot_minds: Object = null) -
 					mind.call(&"take_back")
 				for key: StringName in [&"throw_at", &"throw_cook_from", &"door_until", &"last_think_tick"]:
 					_stamp(mind, key, now, r)
+		var killview: Variant = bot_minds.get(&"killview")
+		if killview is Object:
+			(killview as Object).set(&"tick_rate", rate)
+			_stamps((killview as Object).get(&"_held"), now, r)
 
 
 static func moved(stamp: int, now: int, r: float) -> int:
@@ -73,17 +81,6 @@ static func _players(game: Object, now: int, r: float, rate: int) -> void:
 		var row: Object = p.get(&"state_row")
 		if row != null:
 			row.call(&"push_vitals")
-		var arsenal: Object = p.get(&"arsenal")
-		if arsenal != null:
-			for key: StringName in [&"_buffer_until", &"_next_use_tick", &"_switch_done_tick", &"_reload_done_tick", &"_charge_started"]:
-				_stamp(arsenal, key, now, r)
-			_span(arsenal, &"_held_ticks", r)
-		var rig: Object = p.get(&"weapons")
-		if rig != null:
-			for key: StringName in [&"_bash_ready_tick", &"_last_tick", &"_reload_started", &"_switch_started", &"_charge_started"]:
-				_stamp(rig, key, now, r)
-			for key: StringName in [&"_aim_ticks", &"_reload_ticks", &"_switch_ticks"]:
-				_span(rig, key, r)
 	for key: StringName in [&"_spawned_tick", &"_fired_tick", &"_hurt_due", &"_regen_due"]:
 		_stamps(game.get(key), now, r)
 	var stomp: Object = game.get(&"stomp")
@@ -97,6 +94,22 @@ static func _players(game: Object, now: int, r: float, rate: int) -> void:
 			if health != null:
 				health.call(&"set_tick_rate", rate)
 				_health(health, now, r)
+
+
+## Every player's weapon clocks, on the tick the players are simulated at.
+static func _arms(game: Object, now: int, r: float) -> void:
+	for p: Object in (game.get(&"_players") as Dictionary).values():
+		var arsenal: Object = p.get(&"arsenal")
+		if arsenal != null:
+			for key: StringName in [&"_buffer_until", &"_next_use_tick", &"_switch_done_tick", &"_reload_done_tick", &"_charge_started"]:
+				_stamp(arsenal, key, now, r)
+			_span(arsenal, &"_held_ticks", r)
+		var rig: Object = p.get(&"weapons")
+		if rig != null:
+			for key: StringName in [&"_bash_ready_tick", &"_last_tick", &"_reload_started", &"_switch_started", &"_charge_started"]:
+				_stamp(rig, key, now, r)
+			for key: StringName in [&"_aim_ticks", &"_reload_ticks", &"_switch_ticks"]:
+				_span(rig, key, r)
 
 
 static func _health(health: Object, now: int, r: float) -> void:

@@ -291,6 +291,11 @@ var _weapon_rollback: Array = _empty_rollback()  # perf-lint: allow all client w
 var _was_replaying := false
 var _last_predicted := -1
 
+## Drops the kept weapon clocks: the tick rate changed, and they are stamped at the old one.
+func forget_rollbacks() -> void:
+	_weapon_rollback = _empty_rollback()
+
+
 static func _empty_rollback() -> Array:  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 	var out: Array = []  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
 	out.resize(WEAPON_ROLLBACK_TICKS)

@@ -3,13 +3,16 @@ extends GSGameCheckSuite
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcTickRetier := preload("../game/fc_tick_retier.gd")
+const FcTickRescale := preload("../game/fc_tick_rescale.gd")
+const FcNetBridge := preload("../game/fc_net_bridge.gd")
+const FcKillViewServer := preload("../game/fc_killview_server.gd")
 
 ## A solo server picks its tick rate by player count, and keeps picking it: 3 bots then 64 bots mid-session moves 66 Hz to 33 Hz,
 ## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring, and a live match carries on through it: no rebuild, no restart.
 
 const SPEC := "players<=32:66,<=64:33,else:22"
-const SECTIONS := 5
-const CHECKS := 80
+const SECTIONS := 7
+const CHECKS := 92
 
 var _entered := 0
 var _completed := 0
@@ -27,6 +30,8 @@ func _run() -> void:
 	_decide()
 	await _apply_mid_session()
 	await _live_match_survives()
+	await _client_shots_survive()
+	await _kill_views_survive()
 	_knobs()
 	_ladder()
 	FcTickRetier.enabled = saved[0]
@@ -163,6 +168,94 @@ func _live_match_survives() -> void:
 	game.queue_free()
 	await get_tree().process_frame
 	_completed += 1
+
+
+func _small_game(named: String) -> FcGame:
+	var game := FcGame.new()
+	game.name = named
+	game.tick_rate = 66
+	Engine.physics_ticks_per_second = 66
+	game.headless = true
+	game.is_authority = true
+	game.register_service = false
+	game.time_limit_sec = 0.0
+	add_child(game)
+	var _setup := game.setup(FcMap.dm_box())
+	game.start(0)
+	for i in 2:
+		var _made := game.add_player(100 + i, "Bot%d" % i)
+	return game
+
+
+## A networked client's game never ticks, and its weapons are stamped with the predicted tick. The HELLO of a re-tier went 66 -> 44 -> 66
+## and left the next shot minutes ahead: no flash and no kick, while the server fired every shot (owner's match, 2026-12-22).
+func _client_shots_survive() -> void:
+	_entered += 1
+	var game := _small_game("Arena_retier_client")
+	var net := GSNetManager.new()
+	add_child(net)
+	net.config = GSNetConfig.new()
+	net.clock = GSNetClock.new()
+	var bridge := FcNetBridge.new()
+	add_child(bridge)
+	bridge.game = game
+	bridge.net = net
+	var predicted := 260000
+	bridge._tick = predicted
+	var arsenal: Object = game.player_for(100).arsenal
+	_check(game.current_tick() < 100, "a client's game does not tick")
+	for rate: int in [44, 66, 33]:
+		var old := game.tick_rate
+		arsenal.set(&"_next_use_tick", predicted + old)
+		bridge._adopt_tick_rate(rate)
+		_check(game.tick_rate == rate, "the client adopts %d Hz" % rate)
+		var wait := int(arsenal.get(&"_next_use_tick")) - predicted
+		_check(absi(wait - rate) <= 1, "%d Hz: a shot 1 s away is still 1 s away" % rate, "%d ticks" % wait)
+	bridge.game = null
+	bridge.net = null
+	bridge.queue_free()
+	net.queue_free()
+	game.queue_free()
+	await get_tree().process_frame
+	_completed += 1
+
+
+## The ring's samples and the kills are on one clock, so a clip still covers a kill after a re-tier, down and back up.
+func _kill_views_survive() -> void:
+	_entered += 1
+	var game := _small_game("Arena_retier_killview")
+	var server := game.make_killview_server() as FcKillViewServer
+	var holder := KillViewHolder.new()
+	holder.killview = server
+	for rate: int in [66, 44, 66]:
+		var old := game.tick_rate
+		if rate != old:
+			server._held[7] = game.current_tick() + old
+			game.set_tick_rate(rate)
+			FcTickRescale.apply(game, old, rate, holder)
+			_check(server.tick_rate == rate and int(server._held[7]) == game.current_tick() + rate, "%d Hz: a held respawn keeps its second" % rate)
+			server._held.clear()
+		var clips := 0
+		var noted := false
+		for i in rate * 8:
+			game.tick({})
+			server.record_tick(game.current_tick(), game.tick_rate, game.sim_sec())
+			if i == rate * 4:
+				noted = server.note_kill(100, 101, game.sim_sec()).ok
+			for ready: Dictionary in server.collect(game.sim_sec(), game.current_tick()):
+				var flat: PackedFloat32Array = ready["clip"]["f"]
+				if flat[0] < 0.0 and flat[flat.size() - GSKillViewRing.STRIDE] >= 0.0:
+					clips += 1
+		_check(noted and clips == 1, "%d Hz: a kill is sent with the killer's view around it" % rate, str(clips))
+	game.queue_free()
+	await get_tree().process_frame
+	_completed += 1
+
+
+## Stands in for the bridge, which holds the kill view's server.
+class KillViewHolder:
+	extends RefCounted
+	var killview: Object = null
 
 
 func _knobs() -> void:
