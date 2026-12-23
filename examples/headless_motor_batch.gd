@@ -14,6 +14,7 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcDemoSource := preload("../game/fc_demo_source.gd")
 const FcNativePhases := preload("../game/fc_native_phases.gd")
 const FcActivityLane := preload("../game/fc_activity_lane.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
 
 ## `fc_motor_batch`: the players' motors ticked in runs of one gs-sim call play exactly the
 ## match the loop one player after another plays. A recorded bot match is replayed through both
@@ -213,6 +214,9 @@ func _check_native_grid(on: Array, streams: Array) -> void:
 ## fc_demo_flush_gate off and on; ends the section.
 func _check_demo_gate(on: Array, streams: Array) -> void:
 	await _check_native_grid(on, streams)
+	# GSSimWorld's weapon turns (sv_rust_tick) leave no idle posture row waiting, so the gate is played without them.
+	var rust := FcRustTick.enabled
+	FcRustTick.enabled = false
 	FcHullGrid.demo_flush_gate = false
 	FcHullGrid.post_flushes = 0
 	var each := await _play(true, &"", BOTS, SECONDS, streams, false, {passive = true})
@@ -221,6 +225,7 @@ func _check_demo_gate(on: Array, streams: Array) -> void:
 	FcHullGrid.post_flushes = 0
 	var gated := await _play(true, &"", BOTS, SECONDS, streams, false, {passive = true})
 	var gated_flushes := FcHullGrid.post_flushes
+	FcRustTick.enabled = rust
 	print("demo stats in place: %d idle flushes flushing every turn, %d gated (%d turns)" % [each_flushes, gated_flushes, gated[5]])
 	_check(each[0] == on[0] and gated[0] == on[0], "with demo statistics in place both ways play the recording to the bit (%s; %s)" % [_first_diff(on[0], each[0]), _first_diff(on[0], gated[0])])
 	_check(gated[5] > BOTS and gated[5] == each[5], "their after ran each turn (%d, flushing every turn %d)" % [gated[5], each[5]])
@@ -312,6 +317,9 @@ func _run_part2(was, off, on, rows, kept: StringName, kept_streams: Array) -> vo
 func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	# The lean loop (FcPlayer.lean_tick) only skips calls that change nothing: the long way must play the same match.
 	FcPlayer.lean_tick = false
+	# With GSSimWorld's weapon turns (sv_rust_tick) no player asks for a lane; the lane pass serves the tick without them.
+	var rust := FcRustTick.enabled
+	FcRustTick.enabled = false
 	var stepped := FcNativeTick.steps
 	FcNativeTick.check_weapons = true
 	FcNativeTick.weapon_rows = PackedInt64Array([0, 0, 0])
@@ -328,6 +336,7 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	stepped = FcNativeTick.steps - stepped
 	begun = FcNativeTick.state_steps - begun
 	FcPlayerBody.lane_verify = false
+	FcRustTick.enabled = rust
 	lane_passes = FcLanePass.passes - lane_passes
 	FcPlayer.lean_tick = true
 	# sv_native_motor_state 1 steps gs-sim's server tick once a tick when the library has it (FcNativeTick says loudly what is missing).

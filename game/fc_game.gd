@@ -204,6 +204,10 @@ func set_tick_rate(rate: int) -> void:
 		player.use_tick_rate(tick_rate)
 
 
+## The script a new player is made from: a game or a harness that overrides player hooks puts its subclass here.
+var player_script: GDScript = FcPlayer
+
+
 ## Adds a player, builds their body, and puts them in the match.
 func add_player(
 	id: int, display_name: String, wanted_team: int = 0
@@ -211,7 +215,7 @@ func add_player(
 	if _players.has(id):
 		return GSResult.fail(GSError.CODE_STATE, "Player %d is already here." % id)
 
-	var player := FcPlayer.new()
+	var player: FcPlayer = player_script.new()
 	player.use_tick_rate(tick_rate)
 	player.before_death = FcWeaponDropWiring.drop_for_death.bind(self, player)
 	# The aim-in's spread and recoil scale come from these rules: the rig builds in setup() and reads them

@@ -9,6 +9,8 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const Hooked := preload("soak_hooked_player.gd")
+const SoakShots := preload("soak_shots.gd")
 
 ## Bot soak on the real Arena: N bots play a free-for-all on one map for M simulated minutes
 ## through gs-bot's GSBotSoak, fed by gs-spawn's GSSpawnWatch and the game's kill stats.
@@ -31,6 +33,9 @@ const FcPlayer := preload("../game/fc_player.gd")
 ##
 ## --ballistics N turns sv_ballistics on with every gun's bullets at N m/s and prints SOAK_BULLETS: bullets, hits and the
 ## native flight's calls. --bullet-native 0 flies them all in script.
+##
+## --hooked N makes the first N bots a player script that overrides per-tick hooks, and prints SOAK_SHOTS: that the
+## override ran and that shots, spent rounds and hits registered for hooked and stock bots alike; the run fails otherwise.
 ##
 ## Also takes the harness's own flags (--soak-max-stuck-sec and the rest of GSBotSoakConfig).
 ## Writes .godot/test-logs/soak-<map>.json, prints the SOAK line, exits 1 when the run fails.
@@ -58,6 +63,8 @@ var _riding := {}
 ## `--ballistics`: bullets fired, and bullets that hit a player.
 var _bullets := 0
 var _bullet_hits := 0
+## `--hooked`: the shot ledger, null without it.
+var _shots: SoakShots = null
 ## Where a lone player would stand: the first spawn, which every bot must be able to reach.
 var _goal := Vector3.ZERO
 
@@ -109,6 +116,20 @@ func _add_game() -> void:
 	add_child(_game)
 
 
+## Adds [param count] bots, the first [param hooked] of them with the hook-overriding script and a shot ledger over all.
+func _add_bots(count: int, hooked: int) -> bool:
+	for i in range(count):
+		_game.player_script = Hooked if i < hooked else FcPlayer
+		var added := _game.add_player(i + 1, "bot%d" % (i + 1))
+		if not added.ok:
+			_fail("bot %d: %s" % [i + 1, added.error.message])
+			return false
+	if hooked > 0:
+		_shots = SoakShots.new()
+		_shots.watch(_game)
+	return true
+
+
 func _run() -> void:
 	var map_id := StringName(_arg("map", String(DEFAULT_MAP)))
 	var map: FcMap = FcMap.by_id(map_id)
@@ -139,12 +160,8 @@ func _run() -> void:
 		_game.weapon_drops.seed_rng(cfg.seed_value)
 	_game.match_node.rules.warmup_sec = 0.0
 	_game.match_node.rules.countdown_sec = 0.0
-	for i in range(cfg.bots):
-		var added := _game.add_player(i + 1, "bot%d" % (i + 1))
-		if not added.ok:
-			_fail("bot %d: %s" % [i + 1, added.error.message])
-			return
-
+	if not _add_bots(cfg.bots, int(_arg("hooked", "0"))):
+		return
 	_arm_ballistics(float(_arg("ballistics", "0")))
 	_game.start(0)
 	var world := FcBots.world_for(_game)
@@ -185,7 +202,8 @@ func _run() -> void:
 	if soak.write_report(report, path) != OK:
 		push_error("could not write %s" % path)
 	_print_ticks()
-	get_tree().quit(0 if report["ok"] else 1)
+	var shots_ok := _shots == null or _shots.report(_game)
+	get_tree().quit(0 if report["ok"] and shots_ok else 1)
 
 
 ## What `--rust-tick` and `--ballistics` ran natively.
@@ -268,7 +286,11 @@ func _step(_delta: float) -> void:
 				_commands[player.player_id] = late
 	FcFrameProbe.add(&"soak_think", t_think)
 	var t_tick := Time.get_ticks_usec()
+	if _shots != null:
+		_shots.before(_game)
 	_game.tick(_commands)
+	if _shots != null:
+		_shots.after(_game)
 	FcFrameProbe.add(&"soak_tick", t_tick)
 	_tick += 1
 
