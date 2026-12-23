@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The weapon lab: one fixed neutral environment, first-person camera, model-viewer camera and lighting, so only the weapon and its animation change. See tools/weapon_lab_README.md.
+## The weapon lab: one fixed neutral environment, first-person camera, model-viewer camera, lit by the loaded map as a match is, so only the weapon and its animation change. See tools/weapon_lab_README.md.
 ## `xvfb-run -a godot --path . --resolution 960x540 --fixed-fps 30 --script tools/weapon_lab.gd -- --out <dir> [--only a,b] [--anims idle,draw,fire,ads,reload_empty,reload_tactical,melee,holster,sprint] [--no-turntable] [--no-anims]`
 ## Per weapon, under <out>/<id>/: fp_<anim>.mp4 + strips, tp_turntable.mp4, tp_orbit_strip.png, closeups and manifest.json (JPEG frames in _frames/ for weapon_lab.sh).
 
@@ -96,23 +96,16 @@ func _run() -> void:
 
 # the lab
 
-## Hides Fatal Contact and builds the one neutral room: flat grey floor and backdrop, one fixed sun with a rim light, low ambient. The player stands
-## where it spawned; the stage for the model viewer is the same room built again far away.
+## Hides Fatal Contact and builds the one neutral room: flat grey floor and backdrop. The light is the loaded map's own `Lighting` node, so a gun
+## is lit here as in a match; the room adds none (a DirectionalLight3D is global: two rooms with a sun and rim each doubled both, and the rim,
+## nearly behind the opponent camera, drew dark guns silver). The player stands where it spawned; the model viewer's stage is the room again far away.
 func _build_lab() -> void:
-	for n in ["Level", "Lighting", "Hud", "Flashlights"]:
+	for n in ["Level", "Hud", "Flashlights"]:
 		var node := client.get_node_or_null(n)
 		if node != null:
 			node.set("visible", false)
 	var me = client.get("player")
 	me.health.invulnerable = true
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.12, 0.13, 0.15)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.58, 0.65)
-	env.ambient_light_energy = 0.4
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	(me.camera as Camera3D).environment = env
 	var fp_origin: Vector3 = (me.global_position as Vector3)
 	_make_room(fp_origin - Vector3(0, FP_FLOOR_DROP, 0))
 	_make_room(STAGE)
@@ -126,7 +119,6 @@ func _build_lab() -> void:
 	root.add_child(_sv)
 	_lab_cam = Camera3D.new()
 	_lab_cam.fov = 30.0
-	_lab_cam.environment = env
 	_lab_cam.far = 60.0
 	_sv.add_child(_lab_cam)
 	_hide_ui()
@@ -160,23 +152,12 @@ func _make_room(at: Vector3) -> void:
 	box.size = Vector3(60, 20, 0.5)
 	wall.mesh = box
 	wall.material_override = mat
+	wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # it must not shade the subject
 	wall.position = Vector3(0, 10, -14)
 	holder.add_child(wall)
 	var back := wall.duplicate() as MeshInstance3D
 	back.position = Vector3(0, 10, 14)
 	holder.add_child(back)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, 35, 0)
-	sun.light_energy = 1.0
-	sun.shadow_enabled = false
-	holder.add_child(sun)
-	# A cool rim from behind and a weak fill from the other side, so the silhouette separates from the dark backdrop.
-	var rim := DirectionalLight3D.new()
-	rim.rotation_degrees = Vector3(-25, 200, 0)
-	rim.light_color = Color(0.7, 0.8, 1.0)
-	rim.light_energy = 0.6
-	rim.shadow_enabled = false
-	holder.add_child(rim)
 
 
 # first person

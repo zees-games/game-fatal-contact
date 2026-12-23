@@ -108,7 +108,7 @@ func _build_lab() -> void:
 	super._build_lab()
 	_views = GSGameVisualQaViews.new()
 	_views.cull_mask = 0xFFFFF & ~VIEW_LAYER & ~ARMS_LAYER
-	_views.setup(root, root.world_3d, (client.get("player").camera as Camera3D).environment)
+	_views.setup(root, root.world_3d)
 	# Every drawn frame, not only the saved ones: the body's hold and the held gun then run from the lab's start, as an
 	# opponent's client steps them, so a clip does not open on the figure still blending in from no hold.
 	RenderingServer.frame_pre_draw.connect(_stage_between)

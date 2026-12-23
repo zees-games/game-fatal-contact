@@ -1,7 +1,7 @@
 # Weapon lab
 
 One fixed room, one fixed first-person camera (the player's own, standing at spawn, no look input), one fixed model-viewer
-camera (30 degree fov, orbit about the model's bounds centre) and one fixed sun/ambient, so only the weapon and its animation
+camera (30 degree fov, orbit about the model's bounds centre) and the map's own lighting (as in a match), so only the weapon and its animation
 change between clips and runs. Built by `tools/weapon_lab.gd` (a SceneTree script driving the offline Fatal Contact client with the
 Fatal Contact hidden); nothing in the game is touched.
 
