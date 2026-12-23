@@ -17,7 +17,7 @@ const FcScopeBody := preload("../game/fc_scope_body.gd")
 
 const TICK_RATE := 64
 const DISTANCES := [20.0, 40.0, 80.0]
-const EXPECTED_CHECKS := 52
+const EXPECTED_CHECKS := 50
 
 var _checks := 0
 var _failed := 0
@@ -131,10 +131,7 @@ func _trial(dist: float, crouch: bool, follow_up: bool) -> Dictionary:
 
 
 func _run() -> void:
-	# The lens is too small to aim through (and flat grey in the browser), so every build starts in the full-screen scope.
-	_check(FcScopePrefs.default_mode(true) == 2, "web: cl_scope_mode defaults to the full-screen scope (2)")
-	_check(FcScopePrefs.default_mode(false) == 1, "native: cl_scope_mode defaults to the lens view (1)")
-	_check(FcScopePrefs.mode == FcScopePrefs.default_mode(OS.has_feature("web")), "cl_scope_mode starts at this platform's default")
+	_check(FcScopePrefs.mode == 1, "cl_scope_mode starts in the lens view (1) on every build, web included")
 	_check(FcScopeBody.default_body(true) and FcScopeBody.default_body(false), "cl_scope_body defaults on, web and native: the gun stays drawn under a scope")
 	_scope_bodies()
 	await _boot()
@@ -313,7 +310,7 @@ func _probe_client() -> void:
 ## One pass of [method _probe_client]: [param me] fires at the still [param bot], hip or scoped, and the hit, marker and sound are checked.
 func _shoot_bot(client: Node, g: FcGame, me: FcPlayer, bot: FcPlayer, audio: GSAudioManager, sounds: Array, asked: Array, scoped: bool) -> void:
 	if scoped:
-		FcScopePrefs.mode = 2  # the full-screen scope is the one that zooms the main camera; the native default is the lens view
+		FcScopePrefs.mode = 2  # the full-screen scope is the one that zooms the main camera; the default is the lens view
 	# The hip shot uses a rifle: the sniper's 8 degree hip cone (a missed shot at 6 m, now that the body is
 	# the 72 unit one and a third smaller in area) tests the weapon's inaccuracy, not that the shot registers.
 	var _fill := me.arsenal.give(AwWeaponIds.SNIPER if scoped else AwWeaponIds.RIFLE)
