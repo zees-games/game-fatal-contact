@@ -44,6 +44,19 @@ func _wall(feet: Vector3, skip: Array) -> Dictionary:
 	return best
 
 
+## A 4 m square of world at [param at], its front face just behind the surface whose normal is [param n].
+func _slab(at: Vector3, n: Vector3) -> StaticBody3D:
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 0.05)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	var slab := StaticBody3D.new()
+	slab.add_child(shape)
+	add_child(slab)
+	slab.global_transform = Transform3D(Basis.looking_at(n), at - n * 0.06)
+	return slab
+
+
 func _parts(body: GSPlayerRagdoll) -> Array:
 	var out: Array = []
 	for n in body.part_nodes():
@@ -174,8 +187,16 @@ func _run() -> void:
 	_check(not yard.shoot(hit_point, -n, 4.0, 0.6), "shoot does nothing with sv_ragdoll_shootable off")
 	yard.rules.shootable = true
 	var far: Vector3 = (last_wall.position as Vector3) - n * 1.0
+	# The map's wall need not hide the whole body: the wall found depends on the spawn, and a part past its edge or
+	# under it is in the open from `far`, so that shot is rightly taken. A slab of our own, just inside the wall,
+	# makes "behind the wall" true for every part the shot can reach.
+	var slab := _slab(last_wall.position, n)
+	slab.collision_layer = yard.rules.collision_mask
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	var from_behind := yard.shoot(last_wall.position, n, 4.0, 1.0, far)
 	_check(not from_behind, "shoot from behind the wall does not move the body")
+	slab.free()
 	_check(yard.shoot(hit_point, -n, 4.0, 0.6, torso + n * 0.5), "shoot from the open side works with it on")
 	_report(EXPECTED_CHECKS)
 
