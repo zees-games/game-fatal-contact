@@ -14,6 +14,8 @@ const CROUCHED := 50
 var _server_ticks: Dictionary[int, int] = {}
 var _drawn: Dictionary[int, Dictionary] = {}
 var _no_wall_side := 0
+## Player to the move poses its figure was handed (dash, launch, wall jump).
+var _posed: Dictionary[int, Dictionary] = {}
 var _stale := 0
 ## Set by the probe: returns [server players, client players, the client's own player].
 var players := Callable()
@@ -36,6 +38,8 @@ func note(server_players: Array, client_players: Array, own: Node) -> void:
 			var on_server := kind_of(p)
 			_server_ticks[on_server] = _server_ticks.get(on_server, 0) + 1
 	for p: FcPlayer in client_players:
+		if p != own:
+			_posed[p.get_instance_id()] = p.move_poses_drawn
 		if p == own or not p.is_alive() or p.figure == null or p.body_mesh == null or not p.body_mesh.visible:
 			continue
 		# A far or unseen body is posed every few frames only, and a near one's figure may wait for its clip's rate, its own
@@ -79,5 +83,10 @@ func report() -> void:
 	for kind: int in _drawn:
 		if not _server_ticks.has(kind):
 			print("MOVES %-18s server      0 | drawn on others %s" % [_label(kind), str(_drawn[kind])])
+	var poses: Dictionary[StringName, int] = {}
+	for counts: Dictionary in _posed.values():
+		for named: StringName in counts:
+			poses[named] = poses.get(named, 0) + int(counts[named])
+	print("MOVES poses started on others: %s" % str(poses))
 	print("MOVES wall run frames with no wall side: %d" % _no_wall_side)
 	print("MOVES posed on an earlier frame, not counted: %d" % _stale)

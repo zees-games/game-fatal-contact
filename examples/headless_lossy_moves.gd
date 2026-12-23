@@ -51,6 +51,16 @@ func _command_a(tick: int) -> GSFpsCommand:
 		"crouch jump":
 			move.buttons = (GSFpsCommand.BUTTON_JUMP if k % _t66(80) == 10 else 0) \
 				| (GSFpsCommand.BUTTON_CROUCH if k % _t66(80) in range(14, 50) else 0)
+		"dash":
+			move.buttons = GSFpsCommand.BUTTON_SPRINT if k == _t66(20) else 0
+		"launch":
+			move.buttons = GSFpsCommand.BUTTON_USER_0 if k == _t66(20) else 0
+		"wall jump":
+			# Onto the wall, then jump off it.
+			if k == _t66(12) or k == _t66(45):
+				move.buttons = GSFpsCommand.BUTTON_JUMP
+			elif k == _t66(15):
+				move.buttons = GSFpsCommand.BUTTON_SPRINT
 		"wall left", "wall right":
 			if k > _t66(75):
 				move.move = Vector2.ZERO
@@ -96,6 +106,9 @@ func _process(delta: float) -> void:
 	if _game.player_for(int(_clients["A"]["session"])).controller.state.is_sliding():
 		row["server_slides"] = int(row.get("server_slides", 0)) + 1
 	_count(row["states"], seen.figure.state)
+	var moving: Object = seen.figure.get("move_pose")
+	if moving != null and float(moving.get("weight")) > 0.5:
+		_count(row["poses"], moving.get("kind"))
 	_count(row["clips"], seen.figure.clip)
 	_count(row["modes"], state.mode)
 	if state.is_wall_running():
@@ -129,6 +142,8 @@ func _test_moves_reach_b() -> void:
 	(_clients["B"]["game"] as FcGame).add_child((_clients["B"]["game"] as FcGame).map.to_scene())
 	_server.console.set_cvar("fc_dash", "1")
 	_server.console.set_cvar("fc_wall_run_auto", "0")
+	_server.console.set_cvar("fc_launch", "1")
+	_server.console.set_cvar("fc_wall_jump", "1")
 	await _moves_told((a["game"] as FcGame).player_for(session))
 	await _drive_phase("slide", Vector3(-15.0, 0.1, -18.0), -90.0, 2.5)
 	await _drive_phase("crouch", Vector3(0.0, 0.1, -18.0), -90.0, 1.0)
@@ -137,6 +152,9 @@ func _test_moves_reach_b() -> void:
 	await _drive_phase("crouch jump", Vector3(-15.0, 0.1, -18.0), -90.0, 2.5)
 	await _drive_phase("wall left", Vector3(-7.0, 0.1, -23.6), -90.0, 1.6)
 	await _drive_phase("wall right", Vector3(7.0, 0.1, -23.6), 90.0, 1.6)
+	await _drive_phase("dash", Vector3(-7.0, 0.1, -18.0), -90.0, 1.0)
+	await _drive_phase("launch", Vector3(-15.0, 0.1, -18.0), -90.0, 2.0)
+	await _drive_phase("wall jump", Vector3(-7.0, 0.1, -23.6), -90.0, 1.6)
 	var mech := FcMapMechanics.new()
 	mech.ladders.append(AABB(Vector3(-1.0, 0.0, -18.5), Vector3(0.3, 5.0, 1.0)))
 	await _with_volumes(mech, "ladder", Vector3(-2.0, 0.1, -18.0), -90.0, 1.8)
@@ -146,8 +164,8 @@ func _test_moves_reach_b() -> void:
 	for phase: String in _shown:
 		var row: Dictionary = _shown[phase]
 		var leans: Array = row["leans"]
-		print("  %-12s %3d frames, top %.1f m/s | mode %s | state %s | clip %s%s" % [phase, row["frames"], row["speed"], row["modes"],
-			row["states"], row["clips"], "" if leans.is_empty() else " | lean %.1f..%.1f wall %s" % [leans.min(), leans.max(), row["walls"][-1]]])
+		print("  %-12s %3d frames, top %.1f m/s | mode %s | state %s | clip %s | pose %s%s" % [phase, row["frames"], row["speed"], row["modes"],
+			row["states"], row["clips"], row["poses"], "" if leans.is_empty() else " | lean %.1f..%.1f wall %s" % [leans.min(), leans.max(), row["walls"][-1]]])
 	_hold_yaw = INF
 	_judge()
 	_done()
@@ -161,6 +179,9 @@ func _judge() -> void:
 		_check(int(clips.get(want[1], 0)) >= 5, "%s draws the %s clip on the other player's screen" % want, str(clips))
 	_check(int(_shown["crouch jump"].get("upright", 0)) <= 2, "a player crouched in the air is not drawn standing", "%d frames" % int(_shown["crouch jump"].get("upright", 0)))
 	_check(int(_shown["slide"].get("server_slides", 0)) >= 5, "A slid on the server, or the slide row above says nothing")
+	for want: Array in [["dash", &"dash"], ["launch", &"launch"], ["wall jump", &"wall_jump"]]:
+		var poses: Dictionary = _shown[want[0]]["poses"]
+		_check(int(poses.get(want[1], 0)) >= 3, "%s: the other player's figure takes the %s pose" % want, str(poses))
 	for phase: String in ["wall left", "wall right"]:
 		var row: Dictionary = _shown[phase]
 		var walls: Array = row["walls"]

@@ -125,12 +125,40 @@ func _step_figure(speed: float, delta: float) -> void:
 
 ## True while the figure was skipped for a hidden body; the next frame shown resumes it fresh.
 var _figure_frozen := false
+## The addon level whose figure draws dash, launch and wall jump poses ([code]play_move[/code]).
+const MOVE_POSE_LEVEL := 133
+## The dash and launch cooldowns and wall jumps in air last drawn; a rise in one is that move. -1 until seen.
+var _move_dash := -1.0
+var _move_launch := -1.0
+var _move_walls := 0
+## Moves handed to the figure since it was built, for the real-server suite.
+var move_poses_drawn: Dictionary[StringName, int] = {}
+
+
+## A move shows in the replicated timers: its cooldown (or the wall jump count) goes up on the tick it happens.
+func _figure_moves(drawn: GSFpsState) -> void:
+	if _move_dash >= 0.0:
+		if drawn.dash_cooldown_left > _move_dash + 0.2:
+			_figure_move(&"dash")
+		elif drawn.launch_cooldown_left > _move_launch + 0.2:
+			_figure_move(&"launch")
+		elif drawn.wall_jumps_in_air > _move_walls:
+			_figure_move(&"wall_jump")
+	_move_dash = drawn.dash_cooldown_left
+	_move_launch = drawn.launch_cooldown_left
+	_move_walls = drawn.wall_jumps_in_air
+
+
+func _figure_move(named: StringName) -> void:
+	if GSAddonApi.build_level("gs_player_char") >= MOVE_POSE_LEVEL and figure.call(&"play_move", named):
+		move_poses_drawn[named] = move_poses_drawn.get(named, 0) + 1
 
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.
 ## The weapon kind picks the arms: a gun, a melee weapon (a swing plays the slash over the legs), or empty hands.
 func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	if figure == null or body_mesh == null or not body_mesh.visible:
 		_figure_frozen = figure != null
+		_move_dash = -1.0
 		return
 	if _figure_frozen:
 		# Hidden (your own body in first person) it was not animated: seed it like a first frame, or the first third-person frame
@@ -155,6 +183,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["wall_running"] = drawn.is_wall_running()
 	if not queued_stride:
 		motion["velocity"] = v
+	_figure_moves(drawn)
 	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
 	if _anim_queueing:
 		_queue_anim(drawn, delta, seq)

@@ -186,6 +186,9 @@ func _tune_server() -> void:
 		quota.quota_cvar.force_set(str(_bots))
 		quota.empty_cvar.force_set("1")
 	_net = _module.net
+	if _moves != null:
+		for cvar in ["fc_dash", "fc_launch", "fc_wall_jump"]:
+			_server.console.set_cvar(cvar, "1")
 	if _game.match_node.state == GSMatch.State.IDLE:
 		_game.start(0)
 	GSNetBehaviour.native_encode_shortcuts = not _noshort
