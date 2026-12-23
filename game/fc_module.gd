@@ -6,6 +6,7 @@ const _Content := preload("fc_content.gd")
 const FcRenamedNames := preload("fc_renamed_names.gd")
 const FcProfilerContext := preload("fc_profiler_context.gd")
 const _Profiler := preload("res://addons/gs_game/runtime/gs_game_profiler.gd")
+const FcRespawnCvars := preload("fc_respawn_cvars.gd")
 ## fc-weapons' `AwWeaponGroups` (API 14), loaded by path: a build on an older fc-weapons has no such class, and naming it would not parse.
 const WEAPON_GROUPS_SCRIPT := "res://addons/fc_weapons/aw_weapon_groups.gd"
 
@@ -213,7 +214,7 @@ func _bind_commands_and_cvars() -> void:
 	_add_jail_cvars()
 	_add_spawn_cvars()
 	_add_team_spawn_split_cvar()
-	_add_respawn_delay_cvars()
+	FcRespawnCvars.register(self)
 	_add_loadout_roll_text_cvar()
 	_add_unlag_cvar()
 	_add_shot_rewind_cvars()

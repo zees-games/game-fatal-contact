@@ -29,6 +29,10 @@ var floors: Dictionary = {}
 ## Client: id -> the Time.get_ticks_msec() it is due at.
 var waits: Dictionary = {}
 var _reported: Dictionary = {}
+## Client: the countdown text last built, with the tenth and the death text it was built for.
+var _text := ""
+var _text_tenths := -1
+var _text_over := ""
 
 
 ## Anything set at all? False means the mode's own delay stands.
@@ -91,3 +95,15 @@ func remaining(id: int) -> float:
 		waits.erase(id)
 		return 0.0
 	return left
+
+
+## Client: the death text [param over] with the countdown under it. The HUD asks every frame; the text is
+## built only when the shown tenth or [param over] changes.
+func countdown_text(left: float, over: String) -> String:
+	var tenths := ceili(left * 10.0)
+	if tenths != _text_tenths or over != _text_over:
+		_text_tenths = tenths
+		_text_over = over
+		var line := "Respawn in %.1f" % (tenths * 0.1)  # perf-lint: allow string_build ten times a second at most, only while dead
+		_text = line if over == "" else over + "\n" + line  # perf-lint: allow string_build same: only when the shown text changes
+	return _text

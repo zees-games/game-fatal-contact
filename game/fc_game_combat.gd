@@ -345,7 +345,7 @@ func _apply_respawn_delay(victim_id: int) -> void:
 	var sec := respawn_delay.pick(team_of(victim_id), victim_id, _tick)
 	if sec < 0.0 or match_node.respawns == null:
 		return
-	match_node.respawns.enqueue_at(str(victim_id), respawn_delay.hold(victim_id, _tick, sec, tick_rate))
+	match_node.respawns.enqueue_at(str(victim_id), respawn_delay.hold(victim_id, _tick, sec, tick_rate))  # perf-lint: allow string_build once per death
 	respawn_delay.note(victim_id, sec)
 	respawn_wait_started.emit(victim_id, sec)
 

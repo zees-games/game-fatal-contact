@@ -311,8 +311,8 @@ func make_killview_server() -> GSKillViewServer:
 func _release_held_respawn(id: int) -> GSResult:
 	var floor_tick := int(respawn_delay.floors.get(id, 0))
 	if _tick < floor_tick:
-		match_node.respawns.enqueue_at(str(id), floor_tick)
-		return GSResult.fail(GSError.CODE_INVALID, "Player %d is still in the respawn delay." % id)
+		match_node.respawns.enqueue_at(str(id), floor_tick)  # perf-lint: allow string_build once per early-release request of a dead player
+		return GSResult.fail(GSError.CODE_INVALID, "Player %d is still in the respawn delay." % id)  # perf-lint: allow string_build same request, refused
 	return respawn_player(id)
 
 ## Builds [member noblock] over gs-team's rules (its cfg layers; strict fails the boot) for a server or a solo game.

@@ -14,10 +14,17 @@ const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
 const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
+const FcRespawnDelay := preload("fc_respawn_delay.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
 const HULL_REACH_SQ := 16.0
+
+## The server gave a dead player an optional respawn delay ([FcRespawnDelay]); the bridge tells that client.
+signal respawn_wait_started(victim: int, sec: float)
+
+## The optional respawn delay over the mode's own (`fc_respawn_min` and friends); all 0 leaves the mode's delay alone.
+var respawn_delay := FcRespawnDelay.new()
 
 ## The kill view (gs-replay's `mp_killview*`): on in this game. Bound by the module (REPLICATED), followed by the client.
 var killview_rules: GSKillViewRules = _make_killview_rules()
