@@ -71,7 +71,7 @@ var _spares: Dictionary = {}
 ## The motor's flame and smoke-trail meshes, built once and shared by every rocket: one material each, so one pipeline each.
 var _flame_mesh: QuadMesh = null
 ## Landed rockets still smoking: the drawn node -> seconds left of its trail.
-var _landed: Dictionary[Node3D, float] = {}
+var _landed: Dictionary[Node3D, float] = {}  # freed-key: allow this view's own nodes, parked and never freed
 var _trail_mesh: QuadMesh = null
 var _trail_grow: Curve = null
 var _trail_fade: Gradient = null

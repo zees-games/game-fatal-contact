@@ -258,7 +258,7 @@ class World:
 	var _by_id: Dictionary[int, GSBotContact] = {}
 	var _players: Dictionary[int, FcPlayer] = {}
 	## Weapon ratings (def -> [method GSBotArms.rate]) of this tick: every loadout and drop list rates the same few definitions.
-	var _rated: Dictionary[Object, float] = {}
+	var _rated: Dictionary[Object, float] = {}  # freed-key: allow weapon definitions are Resources, held by the key
 	## The tick [method player_count] counted on, and its count.
 	var _count_tick: int = -1
 	var _count: int = 0

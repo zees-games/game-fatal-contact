@@ -12,7 +12,7 @@ static var read: int = 0
 
 ## [code]{slot: {value, ammo}}[/code] of what [param arsenal] carries. [param rated] keeps each definition's
 ## [method GSBotArms.rate], the store the caller's rater reads and writes.
-static func loadout_of(arsenal: GSWeaponArsenal, rated: Dictionary[Object, float]) -> Dictionary:  # perf-lint: allow untyped_array the shape gs-bot reads; a typed dictionary is not equal to its reader to the bit
+static func loadout_of(arsenal: GSWeaponArsenal, rated: Dictionary[Object, float]) -> Dictionary:  # perf-lint: allow untyped_array the shape gs-bot reads; a typed dictionary is not equal to its reader to the bit; freed-key: allow weapon definitions are Resources
 	var out := {}
 	read += 1
 	var ammo := arsenal.ammo()
