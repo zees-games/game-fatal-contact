@@ -87,34 +87,67 @@ static func _joined(a: int, b: int, c: int) -> bool:
 	return (a >= 0 and b >= 0 and a != b) or (b >= 0 and c >= 0 and b != c) or (a >= 0 and c >= 0 and a != c)
 
 
-## Moves the [param eased] vertices' shares toward their neighbours' mean, [constant PASSES] times.
+## Moves the [param eased] vertices' shares toward their neighbours' mean, [constant PASSES] times. The neighbours lie in one flat list
+## ([code]first[/code] marks where each eased vertex's run starts): this runs as the arms are first drawn, and a lookup per vertex a pass was most of it.
 static func _ease(indices: PackedInt32Array, eased: PackedInt32Array, thumb: PackedFloat32Array, four: PackedVector4Array) -> void:
-	var near: Dictionary[int, PackedInt32Array] = {}
-	for v in eased:
-		near[v] = PackedInt32Array()
+	var count := eased.size()
+	var place := PackedInt32Array()
+	place.resize(thumb.size())
+	place.fill(-1)
+	for i in count:
+		place[eased[i]] = i
+	var first := PackedInt32Array()
+	first.resize(count + 1)
+	for a in indices:
+		if place[a] >= 0:
+			first[place[a] + 1] += 1
+	for i in count:
+		first[i + 1] += first[i]
+	var filled := first.duplicate()
+	var near := PackedInt32Array()
+	near.resize(first[count])
 	for k in range(0, indices.size(), 3):
-		for side in 3:
-			var a := indices[k + side]
-			# The mesh is closed, so each edge is met once from either end: one direction lists every neighbour once.
-			if near.has(a):
-				near[a].append(indices[k + (side + 1) % 3])
-	var next_thumb := thumb.duplicate()
-	var next_four := four.duplicate()
+		var a := indices[k]
+		var b := indices[k + 1]
+		var c := indices[k + 2]
+		# The mesh is closed, so each edge is met once from either end: one direction lists every neighbour once.
+		var i := place[a]
+		if i >= 0:
+			near[filled[i]] = b
+			filled[i] += 1
+		i = place[b]
+		if i >= 0:
+			near[filled[i]] = c
+			filled[i] += 1
+		i = place[c]
+		if i >= 0:
+			near[filled[i]] = a
+			filled[i] += 1
+	var next_thumb := PackedFloat32Array()
+	var next_four := PackedVector4Array()
+	next_thumb.resize(count)
+	next_four.resize(count)
 	for _pass in PASSES:
-		for v in eased:
-			var around := near[v]
-			if around.is_empty():
+		for i in count:
+			var v := eased[i]
+			var from := first[i]
+			var to := first[i + 1]
+			if from == to:
+				next_thumb[i] = thumb[v]
+				next_four[i] = four[v]
 				continue
 			var t := 0.0
 			var s := Vector4.ZERO
-			for n in around:
+			for k in range(from, to):
+				var n := near[k]
 				t += thumb[n]
 				s += four[n]
-			next_thumb[v] = lerpf(thumb[v], t / around.size(), 0.5)
-			next_four[v] = four[v].lerp(s / around.size(), 0.5)
-		for v in eased:
-			thumb[v] = next_thumb[v]
-			four[v] = next_four[v]
+			var share := 0.5 / (to - from)
+			next_thumb[i] = thumb[v] * 0.5 + t * share
+			next_four[i] = four[v] * 0.5 + s * share
+		for i in count:
+			thumb[eased[i]] = next_thumb[i]
+			four[eased[i]] = next_four[i]
 
 
 ## Writes a vertex's four bone slots: the palm and its three largest finger roots.
