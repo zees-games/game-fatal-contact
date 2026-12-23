@@ -18,6 +18,7 @@ const FigureForeEnd := preload("headless_figure_fore_end.gd")
 const FigureStride := preload("headless_figure_stride.gd")
 const FigureFingers := preload("headless_figure_fingers.gd")
 const FigureSupportSeat := preload("headless_figure_support_seat.gd")
+const FigureHolds := preload("headless_figure_holds.gd")
 
 const RANGE_M := 65.0
 const WARMUP_TICKS := 40
@@ -86,6 +87,13 @@ func _run() -> void:
 		_report()
 		get_tree().quit(0 if _failed == 0 else 1)
 		return
+	# `-- --holds` runs only every gun's held pose (headless_figure_holds.gd).
+	if OS.get_cmdline_user_args().has("--holds"):
+		_wear(target, AVATARS[0])
+		await FigureHolds.new(self).run(target)
+		_report()
+		get_tree().quit(0 if _failed == 0 else 1)
+		return
 	# `-- --heavy-up` runs only the hip-carried guns looking up (headless_figure_carry.gd run_heavy_up).
 	if OS.get_cmdline_user_args().has("--heavy-up"):
 		_wear(target, AVATARS[0])
@@ -135,6 +143,7 @@ func _run() -> void:
 		await FigureForeEnd.new(self).run(target)
 		await FigureStride.new(self).run(target)
 		await FigureSupportSeat.new(self).run(target)
+		await FigureHolds.new(self).run(target)
 	FigureFingers.new(self).run()
 	# A stocked grenade launcher is shouldered like a shotgun (AwCarryClass: held as a tube it floated by the head in one hand).
 	_check(FcPlayer._carry_class(&"grenade_launcher") == &"shotgun", "grenade_launcher is shouldered in the shotgun carry by others (got %s)" % FcPlayer._carry_class(&"grenade_launcher"))

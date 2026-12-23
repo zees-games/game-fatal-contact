@@ -1,0 +1,96 @@
+extends RefCounted
+
+## Every gun in the catalogue as others see it held, settled and standing: the firing hand up (a heavy's too, though it is carried
+## at the hip), the gun clear of the head, and a two-handed gun's fore-end under the support hand. A blade or a grenade is
+## held up in front of the body with the free hand near it, not at the sides. Run alone with
+## `headless_figure_fit.tscn -- --holds`.
+
+const FcPlayer := preload("../game/fc_player.gd")
+const FigureCarry := preload("headless_figure_carry.gd")
+const FigureForeEnd := preload("headless_figure_fore_end.gd")
+
+const SETTLE := 60
+## The least height of the firing palm, as a share of the way from the Hips bone to the gun arm's (which sit close together on these rigs,
+## so a chest-high hand reads over 1). The marksman and sniper carried at the waist read 0.49, every other gun 1.2 or more.
+const MIN_HAND_SHARE := 1.0
+## The nearest any of the gun may come to the middle of the head (metres).
+const MIN_HEAD_CLEAR_M := 0.12
+## The head's middle over its bone (metres).
+const HEAD_UP_M := 0.08
+## A blade's or grenade's hand: the least it stands ahead of the hips, and the free hand likewise (metres).
+const MIN_READY_AHEAD_M := 0.2
+const MIN_FREE_AHEAD_M := 0.1
+## The most the two hands may stand apart, side to side (metres).
+const MAX_READY_SPREAD_M := 0.5
+
+var suite: GSGameCheckSuite
+
+
+func _init(p_suite: GSGameCheckSuite) -> void:
+	suite = p_suite
+
+
+func run(target: FcPlayer) -> void:
+	print("arena: every weapon held by others, up and clear of the head")
+	var catalogue := target.weapon_catalogue()
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	for id: StringName in catalogue.ids():
+		var slot := catalogue.get_def(id).slot
+		var art := AwWeaponArtTable.get_art(id)
+		if art == null:
+			continue
+		var fisted := slot == AwWeaponIds.SLOT_MELEE or slot == AwWeaponIds.thrown_slot()
+		var _e := held.equip(art)
+		held.visible = true
+		var kind := FcPlayer._carry_class(id)
+		fig.carry.set_class(kind)
+		fig.set_hold(FcPlayer.HOLD_MELEE if fisted else FcPlayer.HOLD_GUN)
+		for i in SETTLE:
+			fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+			target._follow_fore_end(false)
+			fig.animate(0.0, 1.0 / 60.0)
+			await suite.get_tree().process_frame
+		if fisted:
+			_check_fisted(id, fig, sk)
+			continue
+		var inv: Transform3D = fig.global_transform.affine_inverse()
+		var hips: float = (inv * _bone(sk, "Hips")).y
+		var shoulder: float = (inv * _bone(sk, "UpperArm.R")).y
+		var share := ((inv * FigureCarry._firing_palm(sk)).y - hips) / (shoulder - hips)
+		suite._check(share >= MIN_HAND_SHARE, "%s held by others: the firing hand is up (%.2f of hips to shoulder, at least %.2f)" % [id, share, MIN_HAND_SHARE])
+		var head := _bone(sk, "Head") + fig.global_basis.y.normalized() * HEAD_UP_M
+		var near := _nearest(held, head)
+		suite._check(near >= MIN_HEAD_CLEAR_M, "%s held by others: the gun is clear of the head (%.3f m, at least %.2f)" % [id, near, MIN_HEAD_CLEAR_M])
+		if fig.carry.style != null and fig.carry.style.two_handed:
+			var gap := FigureCarry._support_gap(fig, held)
+			suite._check(gap < FigureCarry.MAX_SUPPORT_GAP_M, "%s held by others: the support hand is on the fore-end (%.3f m off, under %.2f)" % [id, gap, FigureCarry.MAX_SUPPORT_GAP_M])
+
+
+func _check_fisted(id: StringName, fig: Node3D, sk: Skeleton3D) -> void:
+	var inv: Transform3D = fig.global_transform.affine_inverse()
+	var hips := inv * _bone(sk, "Hips")
+	var hand := inv * FigureCarry._firing_palm(sk)
+	var free := inv * FigureForeEnd.support_palm(sk)
+	var ahead := hips.z - hand.z
+	var free_ahead := hips.z - free.z
+	suite._check(ahead >= MIN_READY_AHEAD_M and free_ahead >= MIN_FREE_AHEAD_M, "%s held by others: both hands are up in front (%.2f and %.2f m ahead of the hips)" % [id, ahead, free_ahead])
+	var spread := absf(hand.x - free.x)
+	suite._check(spread <= MAX_READY_SPREAD_M, "%s held by others: the arms are not spread (hands %.2f m apart, at most %.2f)" % [id, spread, MAX_READY_SPREAD_M])
+
+
+static func _bone(sk: Skeleton3D, bone: String) -> Vector3:
+	return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
+
+
+## Metres from [param point] to the nearest vertex of the gun as drawn.
+static func _nearest(held: AwWorldModel, point: Vector3) -> float:
+	var best := INF
+	for mi: MeshInstance3D in held.find_children("*", "MeshInstance3D", true, false):
+		if not mi.is_visible_in_tree() or mi.top_level or mi.mesh == null:
+			continue
+		var xf := mi.global_transform
+		for v: Vector3 in mi.mesh.get_faces():
+			best = minf(best, (xf * v).distance_to(point))
+	return best

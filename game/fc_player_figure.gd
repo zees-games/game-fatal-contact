@@ -362,22 +362,20 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		c.sprint_grip = Vector3(0.06, 1.16, -0.22)
 		c.sprint_turn = Vector3(-12.0, 52.0, 0.0)
 		if c.id == &"sniper":
-			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the butt rides up toward
-			# the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m reach (FC carry judge D2, D3).
-			c.ready_grip = Vector3(0.06, 0.73, -0.22)
-			c.ready_turn = Vector3(-1.0, 20.0, 0.0)
-			# The sprint stays the shared marksman one the Rail Rifle judge passed.
-			c.sprint_grip = Vector3(0.13, 0.77, -0.28)
-			c.sprint_turn = Vector3(0.0, 14.0, -4.0)
-			# A shot holds the aim stance for a while: the long guns' shouldered 1.30 was the height that put the stock 0.56 m
-			# over the shoulder again (the dark block, walking after a shot), so this aim stays at the ready's height, out.
-			c.aim_grip = Vector3(0.08, 0.76, -0.30)
-			c.aim_turn = Vector3(0.0, 8.0, 0.0)
-			# The stock swap stance (0.58 m, turned 65 degrees down) read at spawn as the gun hung at the hip pointing at the
-			# floor (Rail Rifle judge D3): a deploy now drops the gun only a little from the ready, near level.
-			c.swap_grip = Vector3(0.08, 0.68, -0.18)
-			c.swap_turn = Vector3(-4.0, 16.0, 0.0)
-		c.support = Vector3(0.0, 0.02 if c.id == &"sniper" else -0.02, -0.40 if c.id == &"sniper" else -0.42)
+			# The marksman and the sniper: a long stock runs back past the chest, so the gun is held a little lower than the rifles,
+			# turned less, and the support hand takes it nearer in (its reach is about 0.4 m). Held at 0.73 m it read as carried at
+			# the waist, through the hip (FC third-person audit, headless_figure_holds).
+			c.ready_grip = Vector3(0.07, 1.17, -0.24)
+			c.ready_turn = Vector3(-3.0, 36.0, 0.0)
+			c.sprint_grip = Vector3(0.08, 1.12, -0.25)
+			c.sprint_turn = Vector3(-6.0, 36.0, 0.0)
+			c.aim_grip = Vector3(0.08, 1.14, -0.24)
+			c.aim_turn = Vector3(0.0, 16.0, 0.0)
+			c.reload_grip = Vector3(0.10, 1.18, -0.26)
+			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
+			c.swap_grip = Vector3(0.10, 1.08, -0.23)
+			c.swap_turn = Vector3(-14.0, 26.0, 0.0)
+		c.support = Vector3(0.0, 0.0 if c.id == &"sniper" else -0.02, -0.34 if c.id == &"sniper" else -0.42)
 		if c.id != &"sniper":
 			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head bone aimed level;
 			# fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support arm dragged across the face
