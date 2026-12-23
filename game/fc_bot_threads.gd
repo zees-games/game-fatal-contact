@@ -9,6 +9,7 @@ const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
 const FcBotState := preload("fc_bot_state.gd")
+const FcBotThinkAll := preload("fc_bot_think_all.gd")
 const FcBotThinkMt := preload("fc_bot_think_mt.gd")
 
 ## Fewer bots than this think on the main thread: the hand-off costs more than it saves.
@@ -128,10 +129,17 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 		jobs.append(minds[i])
 	var world: FcBots.World = jobs[0].t_world
 	var started := Time.get_ticks_usec()
+	var all := jobs
+	jobs = FcBotThinkAll.run(jobs, threads)
+	if jobs.is_empty():
+		FcFrameProbe.add(&"bot_brain", started)
+		_merge(all)
+		return
 	if jobs.size() < MIN_BOTS:
 		for mind: FcBots.Mind in jobs:
 			mind.t_intent = mind.brain.think(mind.t_me, mind.t_world, mind.t_world.now())
 		FcFrameProbe.add(&"bot_brain", started)
+		_merge(all)
 		return
 	# Before par_begin (the world hands out no native scan once it is on): a native brain takes a
 	# handle on this tick's packed scan and stays native on its worker (gs-bot API 34 with a
@@ -168,14 +176,18 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 		world.par_end()
 		t_part = phase(SB_PAR_END, t_part)
 	FcFrameProbe.add(&"bot_brain", started)
-	# The --brain-us profile: threaded brains timed into their own clocks; the main thread adds them up here, after
-	# the join and outside bot_brain (gs-bot 40). Off: one static read a tick.
+	_merge(all)
+	phase(SB_MERGE, t_part)
+
+
+## The --brain-us profile: threaded brains timed into their own clocks; the main thread adds them up here, after the
+## join and outside bot_brain (gs-bot 40). Off: one static read a tick.
+static func _merge(jobs: Array[FcBots.Mind]) -> void:
 	if FcBots.brain_merge and (GSBotBrain as GDScript).get(&"phase_timers"):
 		var brains: Array = []
 		for mind: FcBots.Mind in jobs:
 			brains.append(mind.brain)
 		(GSBotBrain as GDScript).call(&"merge_phases", brains)
-	phase(SB_MERGE, t_part)
 
 
 ## Takes brains off the shared queue until it is empty.

@@ -22,7 +22,7 @@ const PHASES: Array[Dictionary] = [
 		"fc_posture_native", "fc_mechanics_native", "fc_tick_events"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
 	{"id": "bots", "cvars": ["bot_native", "bot_native_brain", "bot_native_sense", "bot_native_recall", "bot_native_roam", "bot_native_style", "bot_native_calm", "bot_native_fight", "bot_native_goal", "bot_native_body", "bot_native_walk", "bot_native_fetch", "bot_native_solver", "bot_native_mlp", "bot_native_pickup", "bot_native_drops",
-		"bot_native_unstick", "bot_native_act", "bot_native_think", "fc_bot_pvs_native", "bot_native_think_mt",
+		"bot_native_unstick", "bot_native_act", "bot_native_think", "fc_bot_pvs_native", "bot_native_think_mt", "bot_native_think_all",
 		"bot_native_refresh", "bot_native_contacts", "fc_hull_grid_native", "bot_native_resident",
 		"bot_native_setup", "bot_native_gather", "bot_native_proj", "bot_native_tier_rows"],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
