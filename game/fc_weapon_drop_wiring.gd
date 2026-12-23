@@ -54,6 +54,18 @@ static func build(game) -> void:
 	# way every run, as every other roll on the server is (fc-headless-1: off vs off-again differed at the first drop).
 	layer.seed_rng(DROP_SEED)
 	game.weapon_drops = layer
+	# What is picked up off the floor goes straight into the hand, whichever slot was out. Connected to the layer so
+	# every way of taking (tap, hold, swap, ammo, auto pickup) does it. The ids are kept here: `removed` names only the drop.
+	var lying: Dictionary[int, StringName] = {}
+	layer.dropped.connect(func(drop_id: int, state: Dictionary, _at: Transform3D, _velocity: Vector3, _owner: int) -> void:
+		lying[drop_id] = StringName(state["id"]))
+	layer.removed.connect(func(drop_id: int, taker_id: int) -> void:
+		if taker_id != 0 and game.is_authority:
+			_to_hand(game, taker_id, lying.get(drop_id, &""))
+		var _gone := lying.erase(drop_id))
+	# Ammo taken off a drop that stays, or a hold trading it for the same gun carried: [method input] names the taker.
+	layer.ammo_changed.connect(func(_drop_id: int, state: Dictionary) -> void:
+		_to_hand(game, int(layer.get_meta(USER, 0)), StringName(state["id"])))
 	# A taker is somebody; 0 is expiry and the cap. Gun game reads it to refuse a level for a picked-up weapon.
 	layer.removed.connect(func(_drop_id: int, taker_id: int) -> void:
 		if taker_id != 0 and game.is_authority:
@@ -72,6 +84,20 @@ static func build(game) -> void:
 	# The server parks them here, before its first tick.
 	if not layer.draws and layer.is_authority:
 		warm_server(layer)
+
+
+## Layer meta: the player whose use key is acting on it, 0 outside [method input].
+const USER := &"fc_drop_user"
+
+
+## Puts [param weapon_id], just picked up by player [param id], in their hand at once.
+static func _to_hand(game, id: int, weapon_id: StringName) -> void:
+	var player = game.player_for(id) if id != 0 else null
+	if player == null or player.arsenal == null or not player.arsenal.carries(weapon_id):
+		return
+	var def: GSWeaponDef = player.arsenal.catalogue.get_def(weapon_id)
+	if def != null:
+		player.arsenal.bring_to_hand(def.slot)
 
 
 ## Bodies parked for each weapon a player starts with: a death drops one, and a round's deaths come close together, so one spare left the next drop building a model inside the tick (40 to 70 ms in the bench).
@@ -244,6 +270,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 		return
 	var aim: Vector3 = (pair[1] as GSWeaponCommand).aim_direction()
 	var takes_before: int = game.weapon_takes.get(id, 0)
+	game.weapon_drops.set_meta(USER, id)
 	var edge: bool = use_now and not used
 	if edge and use_retry_sec > 0.0:
 		game.use_retry[id] = use_retry_sec
@@ -259,6 +286,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 		_retry_press(game, id, player, def, aim, takes_before, edge)
 	if not busy and auto_pickup and game.weapon_drops.count() > 0:
 		var _taken: int = game.weapon_drops.take_for(player.arsenal, player.controller.state.position + Vector3.UP * 0.5, id, def)
+	game.weapon_drops.set_meta(USER, 0)
 
 
 ## A use press stays pending for [member use_retry_sec]: from the tick after the press, while nothing was taken, the same

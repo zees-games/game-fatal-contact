@@ -10,7 +10,7 @@ const FcMode := preload("../game/fc_mode.gd")
 ## bot count crosses a tier calls change_map(game.map); the owner could pick nothing up until a real map change).
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 7
+const EXPECTED_CHECKS := 10
 
 var _checks := 0
 var _failed := 0
@@ -41,12 +41,14 @@ func _step(game: FcGame, down: bool, ticks: int) -> void:
 		await get_tree().physics_frame
 
 
-## Lays a weapon other than the one in hand in front of player 21 and taps E on it; whether it was taken.
+## Lays a weapon other than the one in hand in front of player 21 and taps E on it; whether it was taken and is in hand, the secondary having been out.
 func _tap_takes(game: FcGame, player: FcPlayer, state: Dictionary, other: StringName, hold_sec: float) -> bool:
 	var drops: GSWeaponDrops = game.weapon_drops
 	drops.clear()
 	drops.rules.pickup_delay = 0.0
 	player.give_default_loadout()
+	var _out := player.arsenal.equip(AwWeaponIds.SLOT_SECONDARY)
+	_check(player.arsenal.current_slot() == AwWeaponIds.SLOT_SECONDARY, "the secondary is out before the press")
 	var st := state.duplicate()
 	st["id"] = other
 	var lying := drops.spawn(st, player.muzzle_position() + player.aim_direction() * 1.0, Vector3.ZERO, 22)
@@ -54,7 +56,7 @@ func _tap_takes(game: FcGame, player: FcPlayer, state: Dictionary, other: String
 	await _step(game, false, 3)
 	await _step(game, true, int(hold_sec * TICK_RATE) + 8)
 	await _step(game, false, 3)
-	return not drops.has_drop(lying)
+	return not drops.has_drop(lying) and player.arsenal.current().id() == other
 
 
 func _run() -> void:
@@ -93,7 +95,7 @@ func _run() -> void:
 	print("dropped=", snaps.size())
 	var state: Dictionary = (snaps[0] as Dictionary)["state"] if not snaps.is_empty() else {"id": other}
 	var hold_sec: float = game.weapon_drop_rules.hold_time
-	_check(await _tap_takes(game, player, state, other, hold_sec), "before any rebuild a press takes the weapon")
+	_check(await _tap_takes(game, player, state, other, hold_sec), "before any rebuild a press takes the weapon into the hand")
 	# A hold half done when the world is rebuilt.
 	# A client mirrors the server's layer through the bridge's events (dropped -> WEAPON_DROP, removed -> WEAPON_GONE).
 	# A drop lying when the world is rebuilt must be told gone, or the client keeps a prompt for a weapon the server no longer has.
@@ -113,12 +115,12 @@ func _run() -> void:
 	game.tick({})
 	_check(game.weapon_drops != null, "the rebuilt game has a drop layer")
 	_check(mirrored == 1 and mirror.count() == 0, "a client's mirror of a drop lying at the rebuild is told it is gone", "%d -> %d" % [mirrored, mirror.count()])
-	_check(await _tap_takes(game, player, state, other, hold_sec), "after the rebuild a press takes the weapon")
+	_check(await _tap_takes(game, player, state, other, hold_sec), "after the rebuild a press takes the weapon into the hand")
 	var res2 := game.change_map(game.map)
 	game.tick({})
 	player = game.player_for(21)
 	player.give_default_loadout()
-	_check(res2.ok and await _tap_takes(game, player, state, other, hold_sec), "and after a second rebuild")
+	_check(res2.ok and await _tap_takes(game, player, state, other, hold_sec), "and after a second rebuild, into the hand")
 	print("%d checks, %d failed" % [_checks, _failed])
 	game.queue_free()
 	get_tree().quit(1 if _failed > 0 or _checks != EXPECTED_CHECKS else 0)
