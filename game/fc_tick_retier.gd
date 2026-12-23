@@ -190,7 +190,8 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 	Engine.physics_ticks_per_second = rate
 	if hz > 0.0:
 		FcBots.think_every = FcBots.every_for_hz(hz, rate)
-	game.apply_native_unlag()
+	# The rewind history stays: it is kept by tick number, which a re-tier does not change. Emptied here, every shot aimed at a tick
+	# before the change was traced against targets where they stand now.
 	if game.bullet_mirrors != null:
 		game.bullet_mirrors.tick_rate = rate
 	var net: GSNetManager = module.net if module != null else null

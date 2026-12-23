@@ -11,8 +11,8 @@ const FcKillViewServer := preload("../game/fc_killview_server.gd")
 ## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring, and a live match carries on through it: no rebuild, no restart.
 
 const SPEC := "players<=32:66,<=64:33,else:22"
-const SECTIONS := 7
-const CHECKS := 92
+const SECTIONS := 8
+const CHECKS := 104
 
 var _entered := 0
 var _completed := 0
@@ -30,6 +30,7 @@ func _run() -> void:
 	_decide()
 	await _apply_mid_session()
 	await _live_match_survives()
+	await _rewind_history_survives()
 	await _client_shots_survive()
 	await _kill_views_survive()
 	_knobs()
@@ -185,6 +186,39 @@ func _small_game(named: String) -> FcGame:
 	for i in 2:
 		var _made := game.add_player(100 + i, "Bot%d" % i)
 	return game
+
+
+## A shot fired just after a re-tier names a view tick from before it. The history was emptied at every re-tier, so its targets were
+## traced where they stood now (250 target rewinds at one 44 -> 33 Hz change, owner's match, 2026-12-22). Script rings, then GameSpice Sim's.
+func _rewind_history_survives() -> void:
+	_entered += 1
+	for native: int in [0, 1]:
+		var game := _small_game("Arena_retier_rewind%d" % native)
+		game.native_unlag = native
+		game.apply_native_unlag()
+		var target: Node3D = game.player_for(101)
+		for i in 40:
+			target.global_position += Vector3(0.1, 0.0, 0.0)
+			game.tick({})
+		var r := FcTickRetier.new()
+		for rate: int in [44, 33, 66]:
+			var old := game.tick_rate
+			var view := float(game.current_tick()) - 5.5
+			var was: Variant = game.unlag_position_at(101, view)
+			var applied := r.apply(game, null, rate)
+			var kept: Variant = game.unlag_position_at(101, view)
+			var label := "%s rings, %d -> %d Hz" % ["native" if native == 1 else "script", old, rate]
+			_check(applied and was != null and kept != null and (kept as Vector3).is_equal_approx(was), "%s: a view tick from before the change still finds the target" % label, "%s -> %s" % [was, kept])
+			for i in 3:
+				game.tick({})
+			var later: Variant = game.unlag_position_at(101, view)
+			var fresh: Variant = game.unlag_position_at(101, float(game.current_tick()) - 1.0)
+			_check(later != null and (later as Vector3).is_equal_approx(was) and fresh != null, "%s: and after 3 more ticks, with the new ticks recorded too" % label, "%s, %s" % [later, fresh])
+			for i in 10:
+				game.tick({})
+		game.queue_free()
+		await get_tree().process_frame
+	_completed += 1
 
 
 ## A networked client's game never ticks, and its weapons are stamped with the predicted tick. The HELLO of a re-tier went 66 -> 44 -> 66

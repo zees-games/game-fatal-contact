@@ -1,6 +1,6 @@
 ## Moves every tick-counted value of a running game to a new tick rate, in place, so a rate change never restarts a round: stamps keep their
 ## distance from now in seconds, durations their length and per-tick amounts their amount per second. The game tick counter never changes.
-## Not rescaled: `_died_tick` and the unlag history, which are view tick numbers ([method FcGame.apply_native_unlag] rebuilds the history).
+## Not rescaled: `_died_tick` and the unlag history, which are view tick numbers: the history is kept, so a shot in flight still finds its targets.
 
 # Addon members are reached by name (get/set), private ones included; a name an addon does not have is skipped.
 
