@@ -79,8 +79,8 @@ static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedString
 		for hook: StringName in [&"pass_through_fn", &"limb_target_fn"]:
 			if (combat.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
 				shots.append("%s is set" % hook)
-		if not combat.trace is GSTracePhysics:
-			shots.append("this map's trace is not a physics one")
+		if not combat.trace is GSTracePhysics and not (combat.trace is GSTraceFlat and ClassDB.class_has_method(&"GSSimWorld", &"set_flat_walls")):
+			shots.append("this map's trace is neither a physics one nor one this gs-sim has flat walls for")
 	var out: Dictionary[String, PackedStringArray] = {}
 	if not shots.is_empty():
 		out["shots and damage"] = shots
