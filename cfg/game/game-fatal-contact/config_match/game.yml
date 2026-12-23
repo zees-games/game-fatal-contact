@@ -17,7 +17,7 @@
 
 # --- Bots
 # Players a server fills to with bots when nothing else sets bot_quota. [0..]
-# bot_quota: 4
+# bot_quota: 6
 
 # --- Simulation
 # Ticks a second for solo and a listen host (project.godot's physics rate is the same default); a dedicated s... [20..128]

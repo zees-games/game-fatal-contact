@@ -482,7 +482,7 @@ func map_menu_rows() -> Array:
 		GSMapSuggested.shown(presentation.settings if presentation != null else null))
 
 
-## The map an offline client starts on: `-- --map <id>`, else `dm_box`.
+## The map an offline client starts on: `-- --map <id>`, else [constant FcModes.DEFAULT_MAP_ID].
 ##
 ## An unknown id is said out loud and the default played, because a person who typed a
 ## map name and got a different room has nothing else to tell the two apart by.
@@ -493,16 +493,16 @@ static func _startup_map() -> FcMap:
 	if index < 0 or index + 1 >= args.size():
 		var solo := _solo_start_map()
 		var start: FcMap = FcMap.by_id(StringName(solo)) if solo != "" else null
-		return start if start != null else FcMap.dm_box()
+		return start if start != null else FcMap.by_id(FcModes.DEFAULT_MAP_ID)
 
 	var map: FcMap = FcMap.by_id(StringName(args[index + 1]))
 
 	if map == null:
-		GSLog.warn(CHANNEL, "no such map, playing dm_box", {
+		GSLog.warn(CHANNEL, "no such map, playing the default", {
 			"asked": args[index + 1],
 			"known": FcMap.ids() + FcMap.imported_ids(),
 		})
-		return FcMap.dm_box()
+		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
 
 	return map
 

@@ -15,6 +15,10 @@ const FcMode := preload("fc_mode.gd")
 
 const CHANNEL := "arena.modes"
 
+## What a solo game and a server play when nothing names a mode, and on which built-in map.
+const DEFAULT_ID := &"tdm"
+const DEFAULT_MAP_ID := &"dm_atrium"
+
 ## Mode ids that were removed, and the mode a saved config, vote or cvar naming one gets.
 ## "snipers" (Only Snipers) is now the loadout rule `mp_loadout_allow "primary=tag:scoped"`.
 const LEGACY_IDS := {&"snipers": &"ffa"}

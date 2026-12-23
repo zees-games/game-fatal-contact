@@ -111,7 +111,7 @@ func _run() -> void:
 
 ## The site's "Play map" (`?map=`): the shell names a start map on `gs_solo`; a built-in one is
 ## the first map, a delivered pack is fetched before the first map is read (`_fetch_solo_start_map`), and
-## until it is mounted the first map is dm_box.
+## until it is mounted the first map is dm_atrium.
 func _test_solo_start_map() -> void:
 	_section("a solo session's start map is the first map")
 	var solo := StandInSolo.new()
@@ -122,8 +122,8 @@ func _test_solo_start_map() -> void:
 	_check(FcSimHost.asked_map_id() == "dm_pit", "a sim host starts its server child on the start map",
 		FcSimHost.asked_map_id())
 	solo.start_map = &"surf_not_built_in"
-	_check(FcClientView._solo_start_map() == "surf_not_built_in" and FcClientView._startup_map().id == &"dm_box",
-		"a delivered one not yet mounted starts on dm_box")
+	_check(FcClientView._solo_start_map() == "surf_not_built_in" and FcClientView._startup_map().id == &"dm_atrium",
+		"a delivered one not yet mounted starts on dm_atrium")
 	solo.start_map = &"../dm_pit"
 	_check(FcClientView._solo_start_map() == "", "a start map that is not a map id is ignored")
 	GSRegistry.unregister(&"gs_solo")
@@ -382,13 +382,13 @@ func _test_fetch_and_build(keys: Dictionary) -> FcGame:
 		"with its brushes in the tree (%d)" % (solid.get_child_count() if solid != null else -1))
 	_check(map != null and map.movement_profile == &"surf" and map.spawns.size() > 0, "on the surf profile, with spawns")
 	# What `_fetch_solo_start_map` relies on: once the pack is mounted, the solo start map is the first map,
-	# so a `?map=` game is built on it once rather than on dm_box first.
+	# so a `?map=` game is built on it once rather than on dm_atrium first.
 	var solo := StandInSolo.new()
 	add_child(solo)
 	GSRegistry.register(&"gs_solo", solo)
 	solo.start_map = MAP
 	var first := FcClientView._startup_map()
-	_check(first != null and first.id == MAP, "a mounted solo start map is the first map, with no dm_box before it",
+	_check(first != null and first.id == MAP, "a mounted solo start map is the first map, with no default map before it",
 		str(first.id) if first != null else "none")
 	GSRegistry.unregister(&"gs_solo")
 	solo.queue_free()

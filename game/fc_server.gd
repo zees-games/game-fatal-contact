@@ -5,6 +5,7 @@ const FcGame := preload("fc_game.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcModes := preload("fc_modes.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 
 ## What a [GSServer] loads as its game scene. Never a client.
@@ -58,6 +59,7 @@ func _ready() -> void:
 	# is what makes reconciliation converge at all.
 	game.headless = true
 	game.tick_rate = host_tick_rate()
+	game.mode_id = FcModes.DEFAULT_ID
 
 	# Strict on a dedicated server: a typo in a config file or an unknown --map stops the boot.
 	var binder := FcConfig.make_binder(game.config, "user://cfg/arena.json")
@@ -75,7 +77,7 @@ func _ready() -> void:
 	add_child(game)
 	_start_workbench(binder)
 
-	var built := game.setup(FcMap.dm_box() if deferred_map != &"" else startup_map())
+	var built := game.setup(FcMap.by_id(FcModes.DEFAULT_MAP_ID) if deferred_map != &"" else startup_map())
 
 	GSLog.result(CHANNEL, "Fatal Contact was built", built)
 
@@ -93,7 +95,7 @@ func _ready() -> void:
 ## honest interface is the one that is read before anything is built.
 ##
 ## An unknown id is refused rather than silently falling back: an operator who typed
-## `dm_atruim` and got `dm_box` has no way to tell that from a map that failed to build.
+## `dm_atruim` and got the default map has no way to tell that from a map that failed to build.
 ## The rate a server game declares: the host's (sv_tickrate), never the export. The module
 ## runs one tick per physics frame, so a declared 64 on a 60 Hz host put every client's
 ## clock 4 ticks a second ahead of the snapshots.
@@ -118,7 +120,7 @@ static func startup_map() -> FcMap:
 	var asked := asked_map()
 
 	if asked == "":
-		return FcMap.dm_box()
+		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
 
 	var id := StringName(asked)
 	var map: FcMap = FcMap.by_id(id)
@@ -128,7 +130,7 @@ static func startup_map() -> FcMap:
 			"asked": String(id),
 			"known": FcMap.ids() + FcMap.imported_ids(),
 		})
-		return FcMap.dm_box()
+		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
 
 	return map
 

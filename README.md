@@ -156,7 +156,7 @@ Settings are cvars. Set them in the server config, on the command line, or live 
 
 | Cvar | Default | What it does |
 | --- | --- | --- |
-| `fc_mode` | `free_for_all` | `free_for_all`, `team_deathmatch`, `siege`, `king_of_the_hill`, `capture_the_flag`, `gun_game` (the old `snipers` id now means `free_for_all`; snipers only is `mp_loadout_allow "primary=tag:scoped"`) |
+| `fc_mode` | `tdm` | `free_for_all`, `team_deathmatch`, `siege`, `king_of_the_hill`, `capture_the_flag`, `gun_game` (the old `snipers` id now means `free_for_all`; snipers only is `mp_loadout_allow "primary=tag:scoped"`) |
 | `fc_scorelimit` | mode's own | Kills to win (a side's, in team modes); 0 is the mode's own; gun game ends at its last gun |
 | `fc_timelimit` | mode's own | Seconds a match lasts; 0 is the mode's own |
 | `fc_warmup` | mode's own (0) | Seconds of free-play warmup before the first round; 0 is none, -1 is the mode's own. The frozen warmup every round gets is `mp_freezetime` |
@@ -201,7 +201,7 @@ Bots come from [gs-bot](https://github.com/gamespice-platform/bot) and play the 
 
 | Cvar | Default | What it does |
 | --- | --- | --- |
-| `bot_quota` | 4 | Players to fill the server to; people take a bot's place |
+| `bot_quota` | 6 | Players to fill the server to; people take a bot's place |
 | `bot_quota_mode` | `fill` | `fill`, `fixed`, `per_player` or `off` |
 | `bot_difficulty` | `medium` | `easy`, `medium`, `hard` or `nightmare` |
 | `bot_reaction` | 0.3 | Any single preset value, e.g. seconds before a bot fires on somebody new |

@@ -190,7 +190,7 @@ func validate() -> GSResult:
 
 @export_group("Bots")
 ## Players a server fills to with bots when nothing else sets bot_quota.
-@export_range(0, 1, 1, "or_greater") var bot_quota: int = 4
+@export_range(0, 1, 1, "or_greater") var bot_quota: int = 6
 
 @export_group("Surf")
 ## Whether surfing plays a quiet glide.
