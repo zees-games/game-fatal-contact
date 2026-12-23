@@ -8,6 +8,7 @@ const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcBotState := preload("fc_bot_state.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcRosterSetup := preload("fc_roster_setup.gd")
 const CHANNEL := "fc.bots"
 
 ## Whether the coasting bots go through gs-sim in one call a tick (cvar [code]bot_coast_native[/code]).
@@ -70,6 +71,7 @@ static var _cols_tick := -1
 ## The coasting bots' views from the gate, two per bot of [member _coasting]; no views for a recoil-only step.
 static var _gated_views := PackedFloat64Array()
 static var _no_views := PackedFloat32Array()
+static var _no_rows := PackedInt32Array()
 static var _no_steps := PackedInt64Array()
 static var _no_views_answer := PackedFloat64Array()
 
@@ -178,7 +180,6 @@ static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool
 	var state: FcBotState = world.bot_state
 	var got := state.begin(world, players, minds, tick)
 	var coasts := int(got[0]) if not got.is_empty() else 0
-	var fires := int(got[1]) if not got.is_empty() else 0
 	if got.is_empty():
 		for i in players.size():
 			var made := FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
@@ -187,6 +188,36 @@ static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool
 			else:
 				out[i] = made
 		return
+	var native: Object = FcRosterSetup.begin(got, world, players, minds, tick, tick_rate) if batch_setup else null
+	if native != null:
+		var thinking: Array[int] = native.thinking()
+		_setting.append_array(thinking)
+		pending.append_array(thinking)
+		_table_coasting = native.coasting()
+		_table_firing = native.firing() if FcBots.recoil_compensation else _no_rows
+		if not _table_firing.is_empty():
+			_recoil = FcRosterSetup.recoil(native, players, minds, _table_firing)
+			_table_firing = native.firing()
+	else:
+		_begin_rows(game, world, batch_setup, players, minds, tick, tick_rate, out, pending, got)
+	if t_gate != 0: FcFrameProbe.lap(&"bt_gate", t_gate)
+	if not _setting.is_empty():
+		_setup_all(game, world, players, minds)
+	if coasts == 0:
+		return
+	var t_coast := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	if not state.coast(_table_coasting, _table_firing, _recoil, tick, tick_rate, out):
+		for i in _table_coasting:
+			out[i] = FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
+	if t_coast != 0: FcFrameProbe.lap(&"bt_coast", t_coast)
+
+
+## [method _begin_resident]'s walk over [param got], the bot table's answer, in script.
+static func _begin_rows(game: Object, world: FcBots.World, batch_setup: bool, players: Array[FcPlayer], minds: Array[FcBots.Mind],
+		tick: int, tick_rate: float, out: Array[Array], pending: Array[int], got: PackedFloat64Array) -> void:
+	var state: FcBotState = world.bot_state
+	var coasts := int(got[0])
+	var fires := int(got[1])
 	for k in range(2 + coasts + fires, got.size(), 3):
 		var i := int(got[k])
 		var bot: FcPlayer = players[i]
@@ -220,16 +251,6 @@ static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool
 			if not recoil_row.is_empty():
 				_table_firing.append(i)
 				_recoil.append_array(recoil_row)
-	if t_gate != 0: FcFrameProbe.lap(&"bt_gate", t_gate)
-	if not _setting.is_empty():
-		_setup_all(game, world, players, minds)
-	if coasts == 0:
-		return
-	var t_coast := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if not state.coast(_table_coasting, _table_firing, _recoil, tick, tick_rate, out):
-		for i in _table_coasting:
-			out[i] = FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
-	if t_coast != 0: FcFrameProbe.lap(&"bt_coast", t_coast)
 
 
 ## The [FcBotState] [method begin_all] worked [param tick] through, which finishes it too; null when script did.
@@ -448,6 +469,10 @@ static func _setup_all(game: Object, world: FcBots.World, players: Array[FcPlaye
 	var contacts: FcBotContacts = world._native_contacts
 	var t: GSBotContactTable = world.table() if contacts.setup_ready(world) else null
 	var n := _setting.size()
+	var native: Object = FcRosterSetup.ready() if t != null else null
+	if native != null and _setup_native(native, game, world, contacts, t, players, minds):
+		if t_setup != 0: FcFrameProbe.lap(&"bt_setup", t_setup)
+		return
 	_setup_rows.resize(n)
 	for k in n:
 		_setup_rows[k] = t.row_of((players[_setting[k]] as FcPlayer).player_id) if t != null else -1
@@ -502,9 +527,37 @@ static func _setup_brains(game: Object, world: FcBots.World, contacts: FcBotCont
 			mind.plan_gen = gen
 			mind.plan_sync = 2 if mind.settings != null and mind.settings_gen != gen else 0
 		_setup_flags[k] = fresh | mind.plan_sync
+	_run_plan(world, contacts, t, base.revision, players, minds)
+
+
+## [method _setup_all] with the loops over the bots in gs-sim; false, with nothing done, when a bot has no contact row.
+static func _setup_native(native: Object, game: Object, world: FcBots.World, contacts: FcBotContacts, t: GSBotContactTable,
+		players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> bool:
+	var base := FcBots.settings_base(world, game)
+	if not native.gather(minds, players, _setting, t._index, world.plan_gen):
+		return false
+	_setup_ids = native.ids()
+	_setup_rows = native.rows()
+	_setup_flags = native.flags()
+	_run_plan(world, contacts, t, base.revision, players, minds)
+	var hops := contacts.setup_views(_setup_rows, native.turns(), native.last(), FcBots.TELEPORT_JUMP)
+	if hops.size() == _setting.size():
+		native.done(minds, _setting, hops, t.views, world)
+		return true
+	GSLog.error(CHANNEL, "FcBotCoast: GSSimBotContacts.setup_views declined these bots; they are set up in script")
+	for i in _setting:
+		FcBots.setup_view(world, players[i], minds[i])
+	return true
+
+
+## Runs the brain steps gs-sim's plan names for the setting bots, from their [member _setup_ids], [member _setup_rows] and
+## [member _setup_flags].
+static func _run_plan(world: FcBots.World, contacts: FcBotContacts, t: GSBotContactTable, revision: int,
+		players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
+	var n := _setting.size()
 	var objective := world.objective
 	var roles := objective != null and objective.active
-	var acts := contacts.setup_plan(_setup_ids, _setup_rows, _setup_flags, world.plan_epoch, base.revision, roles)
+	var acts := contacts.setup_plan(_setup_ids, _setup_rows, _setup_flags, world.plan_epoch, revision, roles)
 	if acts.size() != n:
 		for k in n:
 			var bot: FcPlayer = players[_setting[k]]
@@ -513,6 +566,8 @@ static func _setup_brains(game: Object, world: FcBots.World, contacts: FcBotCont
 		world.plan_epoch += 1
 		return
 	planned += n
+	if acts.count(0) == n:
+		return
 	for k in n:
 		var a := acts[k]
 		if a == 0:

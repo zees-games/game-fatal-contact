@@ -7,6 +7,7 @@ const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRosterBots := preload("fc_roster_bots.gd")
+const FcRosterSetup := preload("fc_roster_setup.gd")
 
 ## Whether gs-sim presses the bots' buttons; the same commands either way.
 static var enabled := true
@@ -35,6 +36,9 @@ const THROW := 7
 var synced := false
 ## The loops over the bots in gs-sim (cvar bot_native_roster).
 var roster := FcRosterBots.new()
+## Command rows, and their bots', whose recoil numbers [method _push_left] still has to read.
+var _kicked := PackedInt32Array()
+var _kicked_rows := PackedInt32Array()
 var _ints := PackedInt64Array()
 var _floats := PackedFloat64Array()
 var _at := PackedVector3Array()
@@ -105,15 +109,37 @@ func _push_left(left: PackedInt32Array, game: Object, players: Array[FcPlayer], 
 	_ints = native.ints()
 	_floats = native.floats()
 	_at = native.ats()
+	var setup := FcRosterSetup.ready()
 	for at in range(0, left.size(), 2):
 		var k := left[at]
 		var bot: FcPlayer = players[pending[k]]
 		var mind: FcBots.Mind = minds[pending[k]]
 		if left[at + 1] == FcRosterBots.RECOIL:
-			_ints[k * INTS + 1] |= _add_recoil(bot, mind)
+			if setup == null:
+				_ints[k * INTS + 1] |= _add_recoil(bot, mind)
+			else:
+				_kicked.append(k)
+				_kicked_rows.append(pending[k])
 			continue
+		if not _kicked.is_empty():
+			_add_recoils(setup, players, minds)
 		FcBots.steer_intent(game, bot, mind, tick, tick_rate)
 		_push(k, pending[k], bot, mind, tick, tick_rate)
+	if not _kicked.is_empty():
+		_add_recoils(setup, players, minds)
+
+
+## [method _add_recoil] for the rows in [member _kicked], in one gs-sim call ([param setup]).
+func _add_recoils(setup: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
+	_recoil.append_array(FcRosterSetup.recoil(setup, players, minds, _kicked_rows))
+	var had: PackedInt32Array = setup.firing()
+	var next := 0
+	for at in _kicked.size():
+		if next < had.size() and had[next] == _kicked_rows[at]:
+			_ints[_kicked[at] * INTS + 1] |= RECOILS
+			next += 1
+	_kicked.clear()
+	_kicked_rows.clear()
 
 
 ## [param bot]'s recoil numbers for this call, if its gun has any: the flag that says so, else 0.
