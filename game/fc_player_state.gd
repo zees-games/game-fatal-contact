@@ -509,9 +509,10 @@ const LOD_FARTHEST := 90.0
 ## LOD_FAR tiers) every [constant ANIM_GATE_FAR_DT]; a thinned one waits its minimum time. Only the skeleton's clip is stepped less often: the body is still moved and turned every frame, and hitboxes follow the stance, not the bones.
 static var anim_gate_enabled: bool = true
 const ANIM_GATE_NEAR := 8.0
-const ANIM_GATE_DT := 1.0 / 30.0
+## A little under one frame of a 60 Hz screen (and [constant ANIM_GATE_FAR_DT] under two): at exactly 1/60 a frame that came a hair early was skipped, and the walk beat.
+const ANIM_GATE_DT := 1.0 / 66.0
 const ANIM_GATE_FAR := 20.0
-const ANIM_GATE_FAR_DT := 1.0 / 20.0
+const ANIM_GATE_FAR_DT := 1.0 / 33.0
 ## A body nobody can see (out of the frustum past LOD_NEAR) steps its clip at most 10 times a second: only its
 ## shadow could show the pose, and it is presented in full the frame it comes into view.
 const ANIM_GATE_OFF_DT := 1.0 / 10.0
@@ -543,7 +544,7 @@ const POSE_SETTLED_DEG := 1e-3
 ## nearer bodies. Must be above 0.
 static var lod_scale: float = 1.0
 ## `cl_remote_lod_crowd`: above this many players the distances are also times [member lod_crowd_scale] (0: never). At 64 a
-## frame presents a few dozen bodies in view, and a body 30 m off is a few dozen pixels whose clip at 20 Hz nobody tells apart.
+## frame presents a few dozen bodies in view, and a body 30 m off is a few dozen pixels whose clip at 30 Hz nobody tells apart.
 ## 24 puts a 16v16 (32 players, the 400 fps target) in the crowd; 32 was a strict "above", so it never was.
 static var lod_crowd_players: int = 24
 ## `cl_remote_lod_crowd_scale`: the distance factor above [member lod_crowd_players] players (1: as few). Must be above 0.
@@ -714,6 +715,8 @@ var _anim_phase: float = -1.0
 ## Presents since the clip last stepped under the gate (-1: not gated yet; the first count is per body, see [member _anim_phase]).
 var _anim_frames: int = -1
 var _held_thin: bool = false
+## The held gun's model is still to be built, so it ticks even on a thinned body (see [code]_tick_held[/code]).
+var _held_waits: bool = false
 ## What the still test compared last present (yaw, pitch, crouch, mode as x/y/z/w), the shot count, and how long it has held.
 var _still_key: Vector4 = Vector4(NAN, NAN, NAN, NAN)
 var _still_seq: int = -1

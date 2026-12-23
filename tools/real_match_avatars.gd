@@ -17,6 +17,7 @@ const AV_GAP := 0.0
 const CAM_EASE := 0.35
 const PlayerTunables := preload("../game/fc_player_tunables.gd")
 const FcPlayerState := preload("../game/fc_player_state.gd")
+const PlayerBody := preload("../game/fc_player_body.gd")
 const HEIGHT_RANGE := Vector2(0.9, 1.3)
 const ORBIT_RADIUS := 2.4
 ## Vertical field of view of the two outside cameras: at 2.4 m the default 75 degrees leaves a 1.4 m body a third of the frame; this fills about 60%.
@@ -130,11 +131,25 @@ func _prepare_capture() -> void:
 	FcPlayerState.present_lod_enabled = false
 
 
+## The outside cameras leave out the local player's first-person hands and gun, and its own-shadow copy, as tools/real_match.gd's do: drawn
+## there, a rifle and two cut-off arms hung in the air beside the filmed bot.
+func _outside_skips_own_hands(me: Node) -> void:
+	if me == null:
+		return
+	var layer: int = me.weapons.view_model().view_layer
+	var hidden := 1 << (PlayerBody.OWN_SHADOW_LAYER - 1)
+	if layer > 0:
+		hidden |= 1 << (layer - 1)
+	for cam: Camera3D in [behind_camera, overview_camera]:
+		cam.cull_mask = 0xFFFFF & ~hidden
+
+
 ## One body: the player put in it (a team switch in a team mode, the deal's order in a free-for-all), then FRAMES frames of the three views.
 func _avatar_clip(item: String, body: String, mode: String) -> void:
 	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
 	_prepare_capture()
 	var me: Node = await _arm("rifle")
+	_outside_skips_own_hands(me)
 	if me == null:
 		errors += 1
 		printerr("real_match_avatars: %s %s: arsenal refused the rifle" % [item, body])
@@ -550,7 +565,9 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 	# Only a gun in hand owes a two-hand hold: a bot holding a frag or a knife (thrown or melee slot) carries none by design.
 	var held_def: Variant = bot.arsenal.current_def() if bot.get(&"arsenal") != null else null
 	var gun_in_hand: bool = held_def != null and held_def.slot != AwWeaponIds.SLOT_MELEE and held_def.slot != AwWeaponIds.thrown_slot()
-	if gun_in_hand and (int(bot.get(&"_figure_hold_kind")) != 1 or bool(bot.get(&"_figure_hold_wait"))):
+	# The hold alone is not a gun: a body whose model was never built carried its arms round nothing and passed.
+	var drawn: bool = bot.get(&"held") != null and bool(bot.held.describe()["has_model"])
+	if gun_in_hand and (not drawn or int(bot.get(&"_figure_hold_kind")) != 1 or bool(bot.get(&"_figure_hold_wait"))):
 		_bad_hold.append(i)
 	elif carry.style != null and carry.style.two_handed and grip.is_finite() and hand.is_finite() and hand.distance_to(grip) > SUPPORT_OFF_M:
 		_bad_reach.append(i)
@@ -765,7 +782,7 @@ func _wm_probe(bot: Node, fig: Variant) -> Dictionary:
 			var gunhand: Vector3 = (n.get(&"_holder") as Node3D).global_position
 			return {"fore_to_sp": snappedf(w.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 				"fore_to_hand": snappedf(w.distance_to(hand), 0.001), "holder_to_hand": snappedf(gunhand.distance_to(hand), 0.001),
-				"lsp": str(lsp), "two": n.get(&"_two_art"), "has": n.get(&"_weapon") != null, "vis": (n.get(&"_weapon") as Node3D).is_visible_in_tree() if n.get(&"_weapon") != null else false, "dfr": n.get(&"_deferred"), "mesh": _mesh_probe(n.get(&"_weapon")), "path": str(n.get_path()).right(60)}
+				"lsp": str(lsp), "two": n.get(&"_two_art"), "has": n.get(&"_weapon") != null, "vis": (n.get(&"_weapon") as Node3D).is_visible_in_tree() if n.get(&"_weapon") != null else false, "dfr": n.get(&"_deferred"), "ticks": n.call(&"is_ticking"), "parked": n.get(&"_parked"), "thin": bot.get(&"_held_thin"), "mesh": _mesh_probe(n.get(&"_weapon")), "path": str(n.get_path()).right(60)}
 		for c in n.get_children():
 			stack.append(c)
 	return {}

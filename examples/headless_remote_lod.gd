@@ -7,8 +7,8 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 ## A bare FcPlayer has no controller, so `present` returns at once and the counters in `present_lod` are the whole
 ## story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
 
-const SECTIONS := 11
-const CHECKS := 48
+const SECTIONS := 12
+const CHECKS := 52
 
 var _entered := 0
 var _completed := 0
@@ -150,6 +150,8 @@ func _run() -> void:
 
 	_test_dead_joiner()
 
+	await _test_thinned_switch()
+
 	_section("the kill-cam recording cap")
 	_check(FcKillcamBodies.record_hz == 30.0, "default 30 recordings a second")
 	_check(FcKillcamBodies.record_hz > 0.0 and 1.0e6 / FcKillcamBodies.record_hz < 40000.0, "a gap under 40 ms: the replay interpolates between rows")
@@ -170,6 +172,31 @@ func _run() -> void:
 
 
 ## A body built while its player is dead draws no gun until it is alive and out of the death pose.
+## A thinned body's gun is stopped, and only its own frame builds a model put off by the frame's build budget.
+func _test_thinned_switch() -> void:
+	_section("a thinned body that changes weapon still gets its gun")
+	var budget := AwWorldModel.equip_budget_usec
+	AwWorldModel.equip_budget_usec = 1
+	var body := _armed_body(Vector3(0, 0, -30))
+	var other := _armed_body(Vector3(2, 0, -30))
+	body.mirrored = true
+	await get_tree().process_frame
+	body.call(&"_set_held_lod", true)
+	_check(not body.held.is_ticking(), "thinned with nothing to build: the gun is stopped")
+	# Another body's gun spends this frame's budget first.
+	var _first: GSResult = other.held.equip(AwWeaponArtTable.table().get(&"smg") as AwWeaponVisual)
+	body.mirror_weapon = &"rifle"
+	body.call(&"_present_held", false)
+	_check(body.held.equipped() == &"rifle" and not body.held.describe()["has_model"], "over the budget: the build is put off")
+	for _i in 10:
+		await get_tree().process_frame
+	_check(body.held.describe()["has_model"], "built within ten frames, still thinned")
+	body.call(&"_present_held", false)
+	_check(not body.held.is_ticking(), "built: the gun is stopped again")
+	AwWorldModel.equip_budget_usec = budget
+	_done()
+
+
 func _test_dead_joiner() -> void:
 	_section("a body built while its player is dead draws no gun (floatgun-ak-1)")
 	# A joiner builds every body at once; one whose player was dead hung its gun at the hand's rest until a present reached it.
@@ -224,10 +251,10 @@ func _test_lod_crowd() -> void:
 	FcPlayer.set_lod_crowd(64)
 	var mid := _body(Vector3(0, 0, -16))
 	var _m := _passes(mid, 1)
-	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_FAR_DT), "64 players, 16 m in view: 20 Hz (past 20 x 0.67 m)")
+	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_FAR_DT), "64 players, 16 m in view: 30 Hz (past 20 x 0.67 m)")
 	FcPlayer.set_lod_crowd(8)
 	var _n := _passes(mid, 1)
-	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_DT), "8 players, the same body: 30 Hz")
+	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_DT), "8 players, the same body: 60 Hz")
 	_done()
 
 
@@ -255,10 +282,10 @@ func _test_anim_gate() -> void:
 	FcPlayer.anim_gate_enabled = true
 	var mid := _body(Vector3(0, 0, -12))
 	var _m := _passes(mid, 1)
-	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_DT), "in view past 8 m: the clip is stepped at 30 Hz at most")
+	_check(is_equal_approx(mid.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_DT), "in view past 8 m: the clip is stepped at 60 Hz at most")
 	var far := _body(Vector3(0, 0, -30))
 	var _f := _passes(far, 1)
-	_check(is_equal_approx(far.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_FAR_DT), "in view past 20 m: the clip is stepped at 20 Hz at most")
+	_check(is_equal_approx(far.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_FAR_DT), "in view past 20 m: the clip is stepped at 30 Hz at most")
 	var behind := _body(Vector3(0, 0, 20))
 	var _b := _passes(behind, 8)
 	_check(is_equal_approx(behind.get("_anim_min_dt") as float, FcPlayer.ANIM_GATE_OFF_DT), "out of sight: the clip is stepped at 10 Hz at most")
@@ -305,18 +332,18 @@ func _test_still_gate() -> void:
 		return n
 	var _settle: int = steps.call(idle, 50, drawn)  # past STILL_AFTER_SEC
 	var idle_n: int = steps.call(idle, 100, drawn)  # one second at 100 fps
-	_check(idle_n >= 9 and idle_n <= 11, "still for a second at 100 fps: about 10 steps, not 25", "%d" % idle_n)
+	_check(idle_n >= 9 and idle_n <= 11, "still for a second at 100 fps: about 10 steps, not 50", "%d" % idle_n)
 	var moving := GSFpsState.new()
 	moving.velocity = Vector3(3.0, 0.0, 0.0)
 	var woke: int = steps.call(idle, 4, moving)
-	_check(woke >= 1, "a move steps the clip within one 30 Hz period (the owed time carried)", "%d" % woke)
+	_check(woke >= 1, "a move steps the clip within one 60 Hz period (the owed time carried)", "%d" % woke)
 	var moving_n: int = steps.call(idle, 100, moving)
-	_check(moving_n >= 24 and moving_n <= 34, "moving: back to the 30 Hz gate (every 4th frame at 100 fps)", "%d" % moving_n)
+	_check(moving_n >= 48 and moving_n <= 62, "moving: back to the 60 Hz gate (every 2nd frame at 100 fps)", "%d" % moving_n)
 	FcPlayer.still_anim_hz = 0.0
 	var off := _armed_body(Vector3(0, 0, -12))
 	off.set("_anim_min_dt", FcPlayer.ANIM_GATE_DT)
 	var _s: int = steps.call(off, 50, drawn)
 	var off_n: int = steps.call(off, 100, drawn)
-	_check(off_n >= 24 and off_n <= 34, "cl_remote_still_anim_hz 0: a still body keeps the 30 Hz gate", "%d" % off_n)
+	_check(off_n >= 48 and off_n <= 62, "cl_remote_still_anim_hz 0: a still body keeps the 60 Hz gate", "%d" % off_n)
 	FcPlayer.still_anim_hz = still_hz
 	_done()

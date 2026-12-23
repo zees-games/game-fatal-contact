@@ -393,7 +393,7 @@ func _add_remote_pose_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.lod_frustum = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.lod_frustum else 0)
 	)
-	local.add_var(&"cl_remote_anim_gate", "1 also thins remote bodies by game time (clip at most 30 Hz past 8 m, 20 Hz past 20 m, off-sight at most 10 Hz); matters above ~100 fps.",
+	local.add_var(&"cl_remote_anim_gate", "1 also thins remote bodies by game time (clip at most 60 Hz past 8 m, 30 Hz past 20 m, off-sight at most 10 Hz); matters above ~100 fps.",
 		func() -> Variant: return 1 if FcPlayer.anim_gate_enabled else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.anim_gate_enabled = str(v).strip_edges() != "0"

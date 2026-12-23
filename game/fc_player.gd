@@ -236,7 +236,7 @@ func _anim_gate_step(delta: float, drawn: GSFpsState) -> float:
 		gate = maxf(gate, 1.0 / still_anim_hz)
 	if camera == null and anim_gate_enabled and gate > 0.0:
 		# A remote body in plain view past ANIM_GATE_NEAR: the clip advances at most every _anim_min_dt of game time,
-		# the skipped time carried. Nobody sees a 30 Hz walk cycle at 8 m or a 20 Hz one at 20 m.
+		# the skipped time carried. 60 Hz past 8 m, 30 Hz past 20 m: 30 and 20 read as a stiff walk on a fast screen.
 		if _anim_phase < 0.0:
 			_anim_phase = fmod(float(get_instance_id() % 1000) * 0.618034, 1.0) * gate
 		if _anim_frames < 0:
@@ -459,7 +459,7 @@ func _set_beyond_figure(far: bool) -> void:
 func _set_held_lod(thin: bool) -> void:
 	if held != null and thin != _held_thin:
 		_held_thin = thin
-		held.set_ticking(not thin)
+		_tick_held()
 
 ## The wall-run lean as drawn this frame, in degrees (positive leans left). For a check
 ## and for the frame-sequence render.
