@@ -610,11 +610,9 @@ static func dm_atrium() -> RefCounted:
 
 ## The east dock: a deck, its south stair, and its two crates.
 static func _add_east_dock(map: RefCounted) -> void:
-	# [b]Added in 1.8.0: the strip between the east stair and the perimeter held
-	# nothing[/b], 14 m of floor with two spawns on it and no height. A solid deck at
-	# the roof of the north gallery's high ledge (2.52), below the ring, so the ring
-	# watches it. Two ways up: a walked stair from the south, and two crates on its
-	# east face, jumped, coming from the north.
+	# [b]Added in 1.8.0: the strip between the east stair and the perimeter held nothing[/b], 14 m of floor with two spawns and no height.
+	# A solid deck at the roof of the north gallery's high ledge (2.52), below the ring, so the ring watches it.
+	# Two ways up: a walked stair from the south, and two crates on its east face, jumped, coming from the north.
 	var dock := AABB(Vector3(19.0, 0.0, -1.0), Vector3(4.0, 2.52, 16.0))
 	map.add_box(dock)
 

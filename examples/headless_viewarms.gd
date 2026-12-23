@@ -222,8 +222,7 @@ func _weapon(me: Node, id: StringName) -> void:
 
 ## Holds the sights up on [param id] and checks the gun is centred. The gun is idle first (a reload lowers the aim by design,
 ## AwViewModel._advance_aim), then the aim is awaited until fully up (bounded) instead of sampled for a fixed time: the
-## fraction ramps over frames, so a loaded machine's slow frames left the shotgun at 0.01 to 0.46 when a fixed 0.8 s ended.
-## A miss names what held the aim down (a reload, a draw, another weapon in the hands, the key not taken).
+## fraction ramps over frames, so a loaded machine's slow frames left the shotgun at 0.01 to 0.46 when a fixed 0.8 s ended. A miss names what held the aim down (a reload, a draw, another weapon in the hands, the key not taken).
 func _aim(me: Node, id: StringName, worst: Dictionary, hip_x: float) -> void:
 	var vm: AwViewModel = _client.get("view_model")
 	var busy: bool = me.arsenal.is_reloading() or me.arsenal.is_switching()

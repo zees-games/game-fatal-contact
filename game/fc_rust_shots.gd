@@ -1,8 +1,7 @@
 extends RefCounted
-## The roster's hitscan shots, strikes and their damage in gs-sim's GSSimWorld (`sv_rust_tick`), through gs-combat's
-## gs_combat_native_world.gd: traced, rewound and resolved in one call, then applied to the script's own GSHealth so
-## every signal, score and HUD hangs where it always did. A tick it cannot run whole keeps the script's shots; each
-## reason is logged once and counted in [member kept]. Projectiles are launched and flown by script.
+## The roster's hitscan shots, strikes and damage in gs-sim's GSSimWorld (`sv_rust_tick`, gs_combat_native_world.gd), applied to the
+## script's own GSHealth so every signal, score and HUD hangs where it did. A tick it cannot run whole keeps the script's shots
+## (each reason logged once, counted in [member kept]). Projectiles are launched and flown by script.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
 const FcTunables := preload("fc_player_tunables.gd")

@@ -16,7 +16,7 @@ const TAGS := {
 }
 
 ## The Rail Rifle (model `energy_rifle`, a dark scoped long rifle) draws the stock `energy_rifle` sprite: gs-ui's own `charge_rifle`
-## is an olive-and-gold bullpup, nothing like the gun in the hands (judge round 3, 2026-12-14).
+## is an olive-and-gold bullpup, nothing like the gun in the hands (judge round 3).
 const RAIL_TAG := &"energy_rifle"
 
 ## The one instance the client, HUD and tests share.

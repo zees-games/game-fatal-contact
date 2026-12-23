@@ -694,8 +694,7 @@ const AIRBORNE_BACK := 0.7
 
 ## The view pitch (degrees down) your own body starts trailing back at, the one it is fully back by, the curve between and
 ## the share of the cvar's distance used: at the narrow view (vertical fov, field of view setting 100) and at the wide one
-## (setting 120), blended between. The disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen from about
-## 45 down (a large brown dome, footage 5azh 12:08); a wider view sees it sooner, and at 60 down the feet must stay in view.
+## (setting 120), blended between. The disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen from about 45 down (a large brown dome, footage 5azh 12:08); a wider view sees it sooner, and at 60 down the feet must stay in view.
 const LOOK_DOWN_VIEW := Vector2(84.0, 104.0)
 const LOOK_DOWN_FROM := Vector2(50.0, 38.0)
 const LOOK_DOWN_FULL := 88.0

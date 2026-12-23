@@ -1,18 +1,7 @@
 extends RefCounted
-## The optional respawn delay after a death (`fc_respawn_min`, `fc_respawn_max`, and per team
-## `fc_respawn_min_team<N>`, `fc_respawn_max_team<N>`; docs/modes.md). Seconds, 0 = unset.
-##
-## It is an override on top of the mode's own delay (FcMode `respawn_delay_sec`, `mp_respawn_delay_sec`):
-## with every value 0 the mode's delay is untouched, so a game that sets nothing plays as before.
-##
-## Per field, a team's value above 0 beats the global one; 0 falls through to the global value.
-## The delay is then:
-##   max unset (0) or equal to min  -> fixed at min
-##   min unset, max set              -> picked between 0 and max
-##   both set, max above min         -> picked between min and max
-##   max set below min               -> a mistake: fixed at min, reported once per setting
-## The pick is seeded from the victim and the tick, so a replayed match draws the same delays.
-## The server picks it and tells the dead player's client ([FcRespawnWire]); the client only shows it.
+## The optional respawn delay after a death (`fc_respawn_min`/`max`, per team `fc_respawn_min_team<N>`/`max`; seconds, 0 = unset).
+## It overrides the mode's own delay only when set; a team's value above 0 beats the global one. Rules: docs/modes.md.
+## The server picks it, seeded from the victim and the tick, and tells the dead player's client ([FcRespawnWire]).
 
 const FcRespawnWire := preload("fc_respawn_wire.gd")
 

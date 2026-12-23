@@ -33,8 +33,7 @@ const MAP_VERSION := "1.0.0"
 const MAP_VERSIONS := {
 	# 1.1.0: the south arcade, the stair onto its roof, and the doorway cut in the bunker's east wall. 1.2.0: the south-east crates rebuilt from three steps of 1.5 m to five of 0.9 (a jump peaks at 1.25).
 	# 1.3.0: the north-west stair moved 0.75 m east and the arcade's last piers 0.5 m east, closing slots narrower than a player. 1.4.0: the north-west keep, a roofed room in red's half, reached by a 2 m jump off the ring's north arm.
-	# 1.5.0: the east stair. 1.6.0: the rampart, a walkway from the keep's roof to the perch's north face. 1.7.0: the north gallery, two ledges with a 12 m gap only a wall run crosses. 1.7.1: the gap is 9 m (the low ledge starts at x -9).
-	# 1.8.0: the east dock, a 2.52 m deck with a south stair and two crates on its east face.
+	# 1.5.0: the east stair. 1.6.0: the rampart, a walkway from the keep's roof to the perch's north face. 1.7.0: the north gallery, two ledges with a 12 m gap only a wall run crosses. 1.7.1: the gap is 9 m (the low ledge starts at x -9). 1.8.0: the east dock, a 2.52 m deck with a south stair and two crates on its east face.
 	&"dm_atrium": "1.8.0",
 	# 1.1.0: the east-west bridge, the south-west shelf and the perch. [b]Backdated[/b]: that change moved the geometry and not the version, so records set on the one-bridge dm_pit are recorded against the two-bridge one;
 	# this entry makes the runs from here separable from both. 1.2.0: the north-east crates rebuilt from two steps of 1.4 and 1.2 to three of 0.9. 1.3.0: the three pillars moved from ±6 to ±5.75, closing two 0.75 m pinches against the stairs.
