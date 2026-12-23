@@ -44,10 +44,9 @@ static var skip_idle_pull := true
 ## history records the node, not these properties. Position is never held: the server reads it back.
 static var hold_subquantum := true
 
-## Whether a remote player's [method _net_state_applied] skips the pushes whose state groups ([member GSNetBehaviour.state_groups])
-## the snapshot left unchanged (`cl_native_snapshot`, default on): gs-sim's snapshot batch, or gs-net's script read, marks the groups
-## that moved in `_changed_groups`, and a remote copy that pushed the same values last time already holds what a push would write.
-## Off: every hook pushes everything, as before. The predicted local player always does everything (it rewinds from it).
+## Whether a remote player's [method _net_state_applied] skips pushes for state groups ([member GSNetBehaviour.state_groups]) the
+## snapshot left unchanged (`cl_native_snapshot`, default on; gs-sim or gs-net marks `_changed_groups`). Off: every hook pushes
+## everything. The predicted local player always does (it rewinds from it).
 static var native_snapshot := true
 
 ## Hooks that skipped at least one push group since start (headless_snapshot_groups_parity reads it).

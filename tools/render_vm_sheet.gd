@@ -1,8 +1,7 @@
 extends SceneTree
 
-## The offline client's view model of every catalogue weapon with each attachment it takes: a hip, an ADS and a mid-reload frame
-## per variant (bare, one per attachment, one with every mount filled), as <out>/<id>__<variant>__{hip,ads,reload}.png for
-## tools/render_vm_sheet.sh. Prints the hands' distance from their grips per frame and any fitting the view did not draw.
+## Hip, ADS and mid-reload frames of every catalogue weapon's view model per attachment variant, as
+## <out>/<id>__<variant>__{hip,ads,reload}.png for tools/render_vm_sheet.sh; prints hand-to-grip distances and undrawn fittings.
 ##   xvfb-run -a godot --path . --resolution 1920x1080 --script tools/render_vm_sheet.gd [-- --only a,b --part 0/2 --bare]
 
 const FcPresentation := preload("../game/fc_presentation.gd")

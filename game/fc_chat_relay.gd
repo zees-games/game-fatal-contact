@@ -1,7 +1,6 @@
 extends GSChatRelay
-## Sends the sender's account id as the line's `gameId`, so the site can apply its chat
-## restrictions to the right member. The router's key is a session number, and stays one
-## everywhere else: it is sent to the other clients, which must not learn account ids.
+## Sends the sender's account id as the line's `gameId`, so the site can apply its chat restrictions to the right member.
+## The router's key is a session number and stays one elsewhere: other clients must not learn account ids.
 ## A guest, or a server with no account for them, keeps the router's key.
 
 var server: GSServer = null

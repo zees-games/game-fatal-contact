@@ -11,10 +11,9 @@ const SET_BACK_GAP := 5e-4
 const TOP_OVERLAP := 0.05
 
 
-## [method hull_at] for a lag-compensated mover standing at [param me], its face set back to the mover's where the two overlap by up to a radius.
-## The mover sees others at wire positions (steps of about 8 mm) and in the past, so a player it already touches can step into it. A sweep that starts inside a box is a miss
-## ([method GSFpsFlatBody._slab_sweep]), and the mover then walked straight through. Set back, the hull stops it going deeper and leaves it free to move off or along.
-## A deeper overlap is left alone: players spawned in one place still walk apart.
+## [method hull_at] for a lag-compensated mover at [param me]: a face it overlaps by up to a radius is set back to the mover's,
+## since a sweep starting inside a box misses ([method GSFpsFlatBody._slab_sweep]) and it walked through. Wire positions and lag let
+## a touching player step in. Deeper overlaps are left alone: players spawned in one place still walk apart.
 static func hull_against(feet: Vector3, height: float, radius: float, me: Vector3) -> AABB:
 	var box := hull_at(feet, height, radius)
 	var up := me.y - feet.y

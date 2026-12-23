@@ -1,8 +1,7 @@
 extends Node
 
-## Who grunts when hurt, and in what voice. The voice follows the body a player is drawn with ([FcHurtRules.voice_of], the
-## server's `fc_hurt_voice*` cvars), and is heard when their health falls, as the snapshots report it, so nothing new crosses the
-## wire. Your own is flat, the others' are positional. Lethal damage is left to the death cry.
+## Who grunts when hurt, in the voice of the body drawn ([FcHurtRules.voice_of], `fc_hurt_voice*`), when health falls in the
+## snapshots, so nothing new crosses the wire. Your own is flat, others' positional; lethal damage is left to the death cry.
 ## The recordings are CC0 (licence.json, tools/make_hurt_voices.py).
 
 const FcAvatars := preload("fc_avatars.gd")

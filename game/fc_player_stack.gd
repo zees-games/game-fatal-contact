@@ -140,7 +140,7 @@ static func gs_sim_status() -> String:
 		parts.append("%s=%s" % [module, ("on" if used else "off") if loaded else "missing"])
 	if not any:
 		return "gs-sim: native library not loaded, the GDScript twins run (bootstrap fetches it; web never has it)"
-	return "gs-sim: native version=%s %s" % [FcNativesStamp.tag(), " ".join(parts)]
+	return "gs-sim: native version=%s api=%d %s" % [FcNativesStamp.tag(), GSAddonApi.build_level("gs_sim"), " ".join(parts)]  # the floor lets an older gs-sim host this
 
 
 func _exit_tree() -> void:
