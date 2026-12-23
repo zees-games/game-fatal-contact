@@ -50,6 +50,9 @@ func _present_eye_view_body(replay_over := false) -> void:
 	if watched != null and watched.body_mesh != null:
 		watched.body_mesh.visible = false
 
+## gs-spectate from API 5 can read a view without waking its sweep; an older one takes the key alone, so the call is by name.
+var _view_reads_only := GSAddonApi.build_level("gs_spectate") >= 5
+
 func _eye_watched_player(replay_over: bool) -> FcPlayer:
 	if game == null or game.spectate == null or game.spectate.manager == null or player == null or player.is_alive():
 		return null
@@ -58,7 +61,8 @@ func _eye_watched_player(replay_over: bool) -> FcPlayer:
 	var key := str(player.player_id)
 	if not game.spectate.is_spectating(key):
 		return null
-	var view := game.spectate.manager.view(key, false)
+	var manager := game.spectate.manager
+	var view: GSSpectatorView = manager.call(&"view", key, false) if _view_reads_only else manager.view(key)
 	if (view.mode != GSSpectatorView.Mode.FIRST_PERSON and view.mode != GSSpectatorView.Mode.FREEZE_CAM) or view.target == "":
 		return null
 	var watched := game.player_for(int(view.target))
