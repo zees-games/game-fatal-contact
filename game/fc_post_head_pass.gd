@@ -34,8 +34,13 @@ func ready_on(native: Object) -> bool:
 
 
 ## Answers this tick's motor rows ([param rows] >= 0, by roster index into [param ids]) after the motor batch ran,
-## and tells each player its row.
-func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, native: Object) -> void:
+## and tells each player its row. [param reads] ([FcRosterReads], null: script) walks the players in gs-sim.
+func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, native: Object, reads: Object) -> void:
+	if reads != null:
+		var asked: PackedFloat64Array = reads.heads(tick, ids, players, rows)
+		if not asked.is_empty():
+			reads.give(native.post_head(asked, asked.size() / IN, FcVolumePrefilter.SLACK))
+		return
 	var n := ids.size()
 	if _rows.size() < n * IN:
 		_rows.resize(n * IN)

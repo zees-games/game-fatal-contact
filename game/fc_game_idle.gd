@@ -128,6 +128,13 @@ func _flush_idle_batch(out: PackedFloat64Array, count: int, shots: Array[GSShot]
 ## idle row (its rig's shared empty outcome) of an unprotected player only clears its protection record, with no call;
 ## any other row takes [method _post_outcome]. Bit for bit with the per-row post (headless_post_outcome_parity).
 func _scatter_idle(outs: Array[GSWeaponOutcome], count: int, shots: Array[GSShot]) -> void:
+	var reads := _reads.ready()
+	if reads != null:
+		var rest: PackedInt32Array = reads.settle(outs, _post_players, _post_ids, count, _tick, _protect_anchor)
+		post_outcome_fast_count += count - rest.size()
+		for k in rest:
+			_post_outcome(_post_ids[k], _post_players[k], _post_moves[k], outs[k], shots)
+		return
 	var anchors := not _protect_anchor.is_empty()
 	var tick := _tick
 	var settled := 0

@@ -607,7 +607,7 @@ func _run_roster_passes(fine: bool) -> void:
 		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
 		_head_due = false
 		var t_hp := Time.get_ticks_usec() if fine else 0
-		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
+		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native, _reads.ready())
 		if fine:
 			FcFrameProbe.lap(&"pb_head_pass", t_hp)
 

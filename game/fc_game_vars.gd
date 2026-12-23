@@ -14,6 +14,7 @@ const FcRosterFill := preload("fc_roster_fill.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
+const FcRosterReads := preload("fc_roster_reads.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
 const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
@@ -176,6 +177,8 @@ var _pc_deltas := PackedFloat64Array()
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
+## `sv_native_roster_reads`: the short loops over the players around the tick's other passes, in gs-sim.
+var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
 ## `sv_native_weapon_lanes`: every player's weapon lane in one gs-sim call, run by the first row to finish, when the

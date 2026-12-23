@@ -17,6 +17,7 @@ extends Node3D
 const FcContent := preload("fc_content.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcRosterReads := preload("fc_roster_reads.gd")
 
 enum Kind { POINT, HEALTH, AMMO }
 
@@ -92,6 +93,8 @@ var _drawn: Dictionary = {}
 var _rows: Object = ClassDB.instantiate(&"GSSimDropRows") if ClassDB.class_exists(&"GSSimDropRows") else null
 ## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
 var _tick_players := {}
+## `sv_native_roster_reads`: where the takers stand, read in gs-sim.
+var _reads := FcRosterReads.new()
 ## This tick's takers and where they are, side by side (reused).
 var _ids: PackedInt32Array = PackedInt32Array()
 var _at: PackedVector3Array = PackedVector3Array()
@@ -301,12 +304,17 @@ func tick(tick: int, players: Dictionary) -> void:
 	if not field.wants_fn.is_valid():
 		field.wants_fn = _wants
 
-	_ids.clear()
-	_at.clear()
-	for id: int in players:
-		var who: Variant = players[id]
-		_ids.append(id)
-		_at.append((who as Dictionary)["position"] if who is Dictionary else (who as FcPlayer).controller.state.position)
+	var reads := _reads.ready()
+	if reads != null:
+		_ids = reads.standing(players)
+		_at = reads.standing_at()
+	else:
+		_ids.clear()
+		_at.clear()
+		for id: int in players:
+			var who: Variant = players[id]
+			_ids.append(id)
+			_at.append((who as Dictionary)["position"] if who is Dictionary else (who as FcPlayer).controller.state.position)
 
 	for i in _near(tick):
 		var id := _ids[i]

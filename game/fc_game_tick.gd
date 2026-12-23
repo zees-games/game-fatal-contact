@@ -129,33 +129,9 @@ func _begin_hull_world() -> Object:
 		return null
 	if _hull_world == null:
 		_hull_world = ClassDB.instantiate(&"GSSimHullWorld")
-	var n := _roster.size()
-	_hull_world_data.resize(n * 6)
 	var lagged := remote_feet_fn.is_valid()
-	var lags_known := FcHullGrid.enabled and remote_lags_fn.is_valid()
-	var bind := not FcHullGrid.verify
-	for i in range(n):
-		var p := _roster[i]
-		var o := i * 6
-		var flags := 0
-		# The controller and its state read once each (named gets on another object), not per field.
-		var ctl: GSFpsController = p.controller if p != null else null
-		var st: GSFpsState = ctl.state if ctl != null else null
-		if st != null:
-			var feet := st.position
-			var tunables := ctl.tunables
-			_hull_world_data[o] = feet.x
-			_hull_world_data[o + 1] = feet.y
-			_hull_world_data[o + 2] = feet.z
-			_hull_world_data[o + 3] = tunables.radius
-			_hull_world_data[o + 4] = tunables.stand_height
-			flags = 1 | (2 if p.health.alive else 0)
-			var native := bind and (not lagged or (lags_known and not bool(remote_lags_fn.call(_roster_ids[i]))))
-			if p.use_hull_world(_hull_world, i, native) and native:
-				flags |= 4
-		elif p != null:
-			var _off := p.use_hull_world(null, -1, false)
-		_hull_world_data[o + 5] = flags
+	var lags := remote_lags_fn if FcHullGrid.enabled else Callable()
+	_hull_world_data = _reads.hulls(_roster, _roster_ids, _hull_world, not FcHullGrid.verify, lagged, lags)
 	_hull_world.begin(_roster_ids, _hull_world_data, body_rules.pair_fn, HULL_REACH_SQ)
 	return _hull_world
 

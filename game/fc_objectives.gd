@@ -625,7 +625,14 @@ func tick(delta: float) -> void:
 func _touch_flags() -> void:
 	if manager.objectives == null:
 		return
+	var reads: Object = game._reads.ready()
 	for flag in manager.objectives.flags():
+		if reads != null:
+			var near: PackedInt32Array = reads.living_near(game.player_ids(), game._players, flag.at, flag.def.flag_touch_radius)
+			for id in near:
+				if flag.touch(str(id), manager.presence).ok:
+					break
+			continue
 		for id in game.player_ids():
 			var player: FcPlayer = game.player_for(id)
 			if player == null or not player.is_alive():
