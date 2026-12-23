@@ -771,7 +771,8 @@ func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lin
 	_resolving_shot = shot
 	_unlag_fired_tick = mini(base, _tick)
 	var view := float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0
-	_resolve_shot(shot, view)
+	if not _rust_tick.guns.shots.take(shot):
+		_resolve_shot(shot, view)
 	# Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
 	if not _unlag_traded.is_empty():
 		_confirm_traded_hits(shot)

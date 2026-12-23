@@ -5,6 +5,7 @@ extends RefCounted
 
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcContent := preload("fc_content.gd")
+const FcRustShots := preload("fc_rust_shots.gd")
 ## By path: a gs-weapon below [constant GUNS_LEVEL] has no such script, and this file must still parse.
 const GUNS_SCRIPT := "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd"
 const GUNS_LEVEL := 92
@@ -22,6 +23,8 @@ var turns_on := false
 var armed := false
 ## Native turns taken since the start, for a harness.
 var turns := 0
+## The shots these turns fire, and their damage.
+var shots := FcRustShots.new()
 ## What [method run] leaves to be posted by the game, in turn order.
 var post_ids := PackedInt64Array()
 var post_moves: Array[GSFpsCommand] = []
@@ -42,6 +45,8 @@ var _tried: Dictionary[int, GSWeaponArsenal] = {}
 ## This tick's orders, in the order the loop reached the players.
 var _rows := PackedFloat64Array()
 var _ids := PackedInt64Array()
+## The whole roster as the world is bound to it.
+var _bound := PackedInt64Array()
 var _ordered: Array[FcPlayerBody] = []
 var _moves: Array[GSFpsCommand] = []
 ## Ids whose turn the script takes this tick; ids that swung this tick; the native outcomes and their fired rows.
@@ -82,6 +87,7 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 		var id := ids[i]
 		if p.arsenal != null and _tried.get(id) != p.arsenal:
 			_seat(id, p)
+	_bound = ids
 	turns_on = not _players.is_empty()
 
 
@@ -121,7 +127,8 @@ func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
 
 
 ## After every player has moved: all weapon turns in one call. The game then posts [member post_outcomes].
-func run(tick: int, delta: float) -> void:
+func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
+	shots.forget()
 	post_ids.clear()
 	post_moves.clear()
 	post_outcomes.clear()
@@ -139,7 +146,7 @@ func run(tick: int, delta: float) -> void:
 	_outcomes.clear()
 	_at.clear()
 	if _send():
-		_take_turns(tick, delta)
+		_take_turns(tick, delta, commands)
 	else:
 		for id in _ids:
 			_by_script[id] = true
@@ -186,6 +193,8 @@ func _open(world: Object) -> bool:
 	if _broken.is_empty():
 		_world.call(&"set_wall_barrel", _wall)  # perf-lint: allow dynamic_call once a match; gs-sim is reached by name
 		GSLog.info(CHANNEL, "sv_rust_tick: weapon turns run in GSSimWorld")
+		shots.open(_world)
+		shots.bind(_guns)
 		return true
 	GSLog.info(CHANNEL, "sv_rust_tick: weapon turns stay in script: %s" % _broken)
 	return false
@@ -221,6 +230,7 @@ func _bind(state: Object) -> bool:
 		return false
 	_state = state
 	_ads = null
+	shots.bind(_guns)
 	return true
 
 
@@ -262,7 +272,9 @@ func _send() -> bool:
 	var strike := -1
 	if not _ordered.is_empty():
 		strike = defs.call(&"type_of", _ordered[0].weapons._bash._strike_type())  # perf-lint: allow dynamic_call as above
+	shots.prepare()
 	_guns.call(&"refresh")  # perf-lint: allow dynamic_call as above
+	shots.seat(_bound, _ordered[0].controller.tunables if not _ordered.is_empty() else null)
 	if _ads != null:
 		_ads_revision = _ads.revision
 	for i in range(_ids.size()):
@@ -295,7 +307,8 @@ func _turn_rules(strike: int) -> Dictionary:
 	return out
 
 
-func _take_turns(tick: int, delta: float) -> void:
+func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
+	shots.claims(_rows, 10, commands, tick)
 	_world.call(&"set_orders", _rows)  # perf-lint: allow dynamic_call once a tick for the roster; gs-sim is reached by name
 	var out := PackedInt64Array()
 	for id: int in _players:
@@ -315,6 +328,7 @@ func _take_turns(tick: int, delta: float) -> void:
 	var left: PackedInt64Array = _world.call(&"scripted")  # perf-lint: allow dynamic_call as above
 	for i in range(0, left.size(), 2):
 		_by_script[left[i]] = true
+	shots.fired(_outcomes, _at, _by_script)
 	var sights: PackedFloat64Array = _world.call(&"sights")  # perf-lint: allow dynamic_call as above
 	for i in range(0, sights.size(), 4):
 		var p: FcPlayerBody = _players.get(int(sights[i]))

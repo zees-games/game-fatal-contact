@@ -508,7 +508,7 @@ func tick(commands: Dictionary = {}) -> void:
 	_hull_grid.live = false
 	if hull_world != null:
 		hull_world.end()
-	_finish_rust_tick(delta, shots)
+	_finish_rust_tick(delta, shots, commands)
 	if t_tp != 0: FcFrameProbe.lap(&"tp_end", t_tp)
 	FcFrameProbe.add(&"tick_players", t_sim)
 

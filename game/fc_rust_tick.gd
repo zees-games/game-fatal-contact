@@ -1,7 +1,7 @@
 extends RefCounted
 ## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, on by default; 0 is the script tick.
-## So far the flashlights and the weapon turns (fc_rust_weapons.gd); every other part of the tick stays in script, and
-## a player whose script is not FcPlayer keeps the script for both (logged once).
+## So far the flashlights, the weapon turns (fc_rust_weapons.gd) and hitscan shots with their damage (fc_rust_shots.gd);
+## every other part of the tick stays in script, and a player whose script is not FcPlayer keeps the script for all (logged once).
 
 const FcPlayerGate := preload("fc_player_walk_gate.gd")
 const PLAYER_SCRIPT := "res://game/fc_player.gd"
@@ -32,7 +32,7 @@ var _told := false
 
 static func add_cvar(m: GSModule) -> void:
 	m.add_cvar("sv_rust_tick", "1" if enabled else "0",
-		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights and weapon turns); the rest, and any overridden part, stays in script; 0: the script tick",
+		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights, weapon turns, hitscan shots and their damage); the rest, and any overridden part, stays in script; 0: the script tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			enabled = new_value.to_float() >= 0.5)
@@ -58,6 +58,7 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 			continue
 		p.rust_lamp = _on and _runs(p)
 	if _on:
+		guns.shots.begin(game, tick)
 		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
 
 
@@ -67,22 +68,20 @@ func wants_loop() -> bool:
 	return _on and guns.can_run()
 
 
-## Why shots and damage stay in script, by part: what is not connected yet, and the GDScript hooks
-## installed on [param combat] that it would skip. Team, shot feet and shot crouch hooks are left out: it takes them as data.
+## The GDScript hooks installed on [param combat] that keep every shot in script, by part; anything else that keeps a
+## tick's shots there is counted in fc_rust_shots.gd. Team, shot feet and shot crouch hooks go over as data.
 static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedStringArray]:
-	var shots := PackedStringArray(["hit boxes, walls and lag compensation are not handed to GSSimWorld yet"])
-	var damage := PackedStringArray(["damage follows the script's shots"])
+	var shots := PackedStringArray()
 	if combat != null:
-		for hook: StringName in [&"rewind_fn", &"restore_fn", &"pass_through_fn", &"limb_target_fn"]:
+		for hook: StringName in [&"pass_through_fn", &"limb_target_fn"]:
 			if (combat.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
 				shots.append("%s is set" % hook)
-		if combat.trace != null:
-			for hook: StringName in [&"ray_observer", &"sphere_observer"]:
-				if (combat.trace.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
-					shots.append("trace.%s is set" % hook)
-		if combat.resolver != null and combat.resolver.adjust.is_valid():
-			damage.append("resolver.adjust is set")
-	return {"shots": shots, "damage": damage}
+		if not combat.trace is GSTracePhysics:
+			shots.append("this map's trace is not a physics one")
+	var out: Dictionary[String, PackedStringArray] = {}
+	if not shots.is_empty():
+		out["shots and damage"] = shots
+	return out
 
 
 ## Makes the world once. False (logged once) without a gs-sim library that has it.
@@ -99,7 +98,7 @@ func _open() -> bool:
 		GSLog.info(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
-	GSLog.info(CHANNEL, "sv_rust_tick: flashlights run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
+	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
 	return true
 
 
@@ -116,10 +115,10 @@ func _runs(p: FcPlayerGate) -> bool:
 
 
 ## After the players' turns: one world step for every flashlight due, written back to the players.
-func flush(ids: PackedInt64Array, roster: Array, delta: float, tick: int) -> void:  # perf-lint: allow untyped_array as in begin
+func flush(ids: PackedInt64Array, roster: Array, delta: float, tick: int, commands: Dictionary) -> void:  # perf-lint: allow untyped_array as in begin
 	if not _on:
 		return
-	guns.run(tick, delta)
+	guns.run(tick, delta, commands)
 	var rows := PackedInt64Array()
 	var due: Array[FcPlayerGate] = []
 	var cfg: GSFlashlightConfig = null

@@ -170,10 +170,11 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 
 
 ## After the players' turns: what GSSimWorld takes for the whole roster (sv_rust_tick), and what came of the weapon turns.
-func _finish_rust_tick(delta: float, shots: Array[GSShot]) -> void:
-	_rust_tick.flush(_roster_ids, _roster, delta, _tick)
+func _finish_rust_tick(delta: float, shots: Array[GSShot], commands: Dictionary) -> void:  # perf-lint: allow untyped_array the tick's own command table
+	_rust_tick.flush(_roster_ids, _roster, delta, _tick, commands)
 	var guns := _rust_tick.guns
 	for i in range(guns.post_ids.size()):
 		var id := guns.post_ids[i]
 		_post_outcome(id, _players[id], guns.post_moves[i], guns.post_outcomes[i], shots)
 	guns.post_ids.clear()
+	guns.shots.offer(shots)

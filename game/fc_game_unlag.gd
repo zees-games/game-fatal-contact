@@ -300,6 +300,33 @@ func _unlag_rewind(view_tick: float) -> void:
 			_unlag_nearest["zones"] = player.hitboxes.enabled
 
 
+## [method _unlag_rewind] as rows `[id, feet xyz, crouch or -1]` for GSSimWorld, which moves its own zones: the same
+## targets, feet and stance, and no player is touched. [param fired_tick] is the tick the shooter's command was measured from.
+func unlag_rows(shooter: int, view_tick: float, fired_tick: int) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var was := _unlag_fired_tick
+	_unlag_shooter = shooter
+	_unlag_shot = true
+	_unlag_fired_tick = fired_tick
+	for id in _players:
+		if id == shooter or (not _players[id].health.alive and float(_died_tick.get(id, -1)) < view_tick):
+			continue
+		var then: Variant = shot_feet_fn.call(id, shooter, view_tick) if shot_feet_fn.is_valid() else null  # perf-lint: allow dynamic_call a hook Callable held once, not a lookup by name
+		var crouch := -1.0
+		if then != null and shot_crouch_fn.is_valid():
+			crouch = shot_crouch_fn.call(id, shooter, view_tick)  # perf-lint: allow dynamic_call as above
+		if then == null:
+			then = ring_feet(id, view_tick)
+		if then == null:
+			continue
+		var feet: Vector3 = then
+		if crouch < 0.0:
+			crouch = unlag_crouch_at(id, view_tick)
+		out.append_array(PackedFloat64Array([id, feet.x, feet.y, feet.z, crouch]))  # perf-lint: allow alloc once per target of a rewound shot
+	_unlag_fired_tick = was
+	return out
+
+
 ## [member shot_debug]: keeps the rewound target whose torso (feet + 0.98 m) the traced ray passes nearest.
 func _note_nearest(id: int, feet: Vector3, now: Vector3, why: String = "") -> void:
 	var torso := feet + Vector3(0.0, 0.98 * preload("fc_player_tunables.gd").body_scale(), 0.0)

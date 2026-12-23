@@ -26,6 +26,8 @@ const FcRustTick := preload("../game/fc_rust_tick.gd")
 ##
 ## --rust-tick 0 runs the soak with `sv_rust_tick 0`, the script tick; otherwise it prints a SOAK_RUST_TICK line.
 ##
+## --lag N makes every bot shoot as a client that draws the others N ticks late, so lag compensation runs (0: none).
+##
 ## Also takes the harness's own flags (--soak-max-stuck-sec and the rest of GSBotSoakConfig).
 ## Writes .godot/test-logs/soak-<map>.json, prints the SOAK line, exits 1 when the run fails.
 
@@ -46,6 +48,7 @@ var _damage := 0.0
 var _commands: Dictionary = {}
 var _minds: Dictionary = {}
 var _tick := 0
+var _lag := 0.0
 ## Positions of bots mid-ride: in the air by design, so not off the navigation.
 var _riding := {}
 ## Where a lone player would stand: the first spawn, which every bot must be able to reach.
@@ -113,6 +116,7 @@ func _run() -> void:
 		FcFrameProbe.set_interval(1.0e9)
 		FcFrameProbe.fine = sections == "2"
 
+	_lag = float(_arg("lag", "0"))
 	FcRustTick.enabled = _arg("rust-tick", "1") == "1"
 	_add_game()
 	if not difficulty.is_empty():
@@ -174,6 +178,7 @@ func _run() -> void:
 		push_error("could not write %s" % path)
 	if FcRustTick.enabled:
 		print("SOAK_RUST_TICK flashlight rows stepped=%d weapon turns=%d" % [_game._rust_tick.stepped, _game._rust_tick.guns.turns])
+		print("SOAK_RUST_TICK %s" % _game._rust_tick.guns.shots.summary())
 		print("SOAK_RUST_TICK in script: %s" % str(FcRustTick.blockers(_game.combat)))
 	get_tree().quit(0 if report["ok"] else 1)
 
@@ -213,6 +218,11 @@ func _step(_delta: float) -> void:
 	for player in _game.players():
 		if player.is_alive():
 			_commands[player.player_id] = FcBots.think(_game, player, _minds[player.player_id], _tick, float(TICK_RATE))
+			if _lag > 0.0:
+				var late: Array = []
+				late.assign(_commands[player.player_id])
+				late.append_array([_lag, _tick])
+				_commands[player.player_id] = late
 	FcFrameProbe.add(&"soak_think", t_think)
 	var t_tick := Time.get_ticks_usec()
 	_game.tick(_commands)
