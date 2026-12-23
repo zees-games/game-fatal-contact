@@ -150,7 +150,7 @@ func _figure_moves(drawn: GSFpsState) -> void:
 
 
 func _figure_move(named: StringName) -> void:
-	if GSAddonApi.build_level("gs_player_char") >= MOVE_POSE_LEVEL and figure.call(&"play_move", named):
+	if GSAddonApi.build_level("gs_player_char") >= MOVE_POSE_LEVEL and figure.call(&"play_move", named):  # perf-lint: allow dynamic_call older addon releases lack play_move; runs once per move
 		move_poses_drawn[named] = move_poses_drawn.get(named, 0) + 1
 
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.

@@ -3,6 +3,8 @@ extends "real_match_legacy.gd"
 ## The real-match avatar capture (docs/real-match-review.md "Avatars"): the shipped client playing a real map with bots, one clip per team body
 ## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture.
 
+## Foot heights per frame (AVATARPOP lines).
+const HeightLog := preload("res://tools/real_match_avatars_height.gd")
 const DEFAULT_BODIES := "fc_swat,fc_military"
 ## A standing operator, as a share of the game's own player height (FcPlayerTunables.stand_height_m(): 72 map units at 0.01905 m is
 ## 1.37 m, not the 1.8 m of classes.json, which is the body's nominal height before the game fits it to its world); drawn mesh bounds.
@@ -207,7 +209,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
-		_log_height(item, body, i, bot)
+		HeightLog.line(client, root.world_3d, item, body, i, bot)
 		_log_flashes(item, body, i, bot)
 		if i % 12 == 0:
 			_log_meshes(item, body, i, bot)
@@ -702,34 +704,6 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 	print("AVATARLEG " + JSON.stringify({"splay": snappedf(knee_w / hip_w, 0.01), "toes": toes, "item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
 		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
 		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
-
-
-## One AVATARPOP line a frame: the bot's node and figure height against the floor under them and the lower boot, so a vertical pop or floating boots is a
-## number, and a jump or a stair is told apart from a drawing fault. Metres.
-func _log_height(item: String, body: String, i: int, bot: Node) -> void:
-	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
-	if fig == null:
-		return
-	var at: Vector3 = (bot as Node3D).global_position
-	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 4.0, client._level_mask())
-	var hit: Dictionary = root.world_3d.direct_space_state.intersect_ray(ray)
-	var sk: Skeleton3D = fig.skeleton()
-	var boot := INF
-	var shoe := INF
-	for side in ["L", "R"]:
-		var lower := sk.find_bone("LowerLeg." + side)
-		var foot := sk.find_bone("Foot." + side)
-		if lower < 0 or foot < 0:
-			return
-		var ankle: Vector3 = sk.global_transform * sk.get_bone_global_pose(lower) * (sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(foot).origin)
-		boot = minf(boot, ankle.y)
-		# The shoe is skinned to the Foot bone, an IK control off the root: it can sit apart from the shin's end.
-		shoe = minf(shoe, (sk.global_transform * sk.get_bone_global_pose(foot).origin).y)
-	var state: Variant = bot.controller.state
-	print("AVATARPOP " + JSON.stringify({"item": item, "body": body, "i": i, "bot": str(bot.name), "t": Time.get_ticks_msec(),
-		"x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.001), "z": snappedf(at.z, 0.01), "fig_y": snappedf((fig as Node3D).global_position.y - at.y, 0.001),
-		"floor": snappedf(at.y - (hit["position"] as Vector3).y, 0.001) if not hit.is_empty() else -99.0, "boot": snappedf(boot - at.y, 0.001), "shoe": snappedf(shoe - at.y, 0.001),
-		"grounded": state.is_grounded(), "vy": snappedf(state.velocity.y, 0.01), "clip": str(fig.get(&"clip"))}))
 
 
 ## One AVATARMESH line now and then: every drawn mesh under the filmed bot but its skinned body, with its box and its distance to each hand,
