@@ -31,6 +31,7 @@ func _solid_walk_checks(c: Dictionary) -> void:
 		float(solid["worst_aligned"]) < 0.03,
 		"and the walker's client predicted the stop (worst %.3f m from the server)" % float(solid["worst_aligned"])
 	)
+	_solid_inching_check(c)
 	# A blocker that strafes across the lane and jumps, changing direction on odd ticks, between
 	# the client's snapshots: both ends must meet it at the same place.
 	server_a.controller.teleport(Vector3(lane_x, 0.1, 19.0), 0.0)
@@ -308,3 +309,28 @@ func _wait_until_grounded(peer: int, on_server: FcPlayer, on_client: FcPlayer) -
 			and on_client.controller.state.mode == GSFpsState.Mode.GROUND):
 		var _idle := _flight_window(peer, 4, 0)
 		left -= 4
+
+
+## A blocker that inches toward the walker steps over the wire's 8 mm position grid into them: the overlap must not let the walker through.
+func _solid_inching_check(c: Dictionary) -> void:
+	var server_a: FcPlayer = c.server_a
+	var server_b: FcPlayer = c.server_b
+	var walk: GSFpsCommand = c.walk
+	var idle: GSFpsCommand = c.idle
+	var lane_x: float = c.lane_x
+	var two_radii: float = c.two_radii
+	server_a.controller.teleport(Vector3(lane_x, 0.1, 19.0), 0.0)
+	server_b.controller.teleport(Vector3(lane_x, 0.1, 17.5), 0.0)
+	var _settle_inching := _flight_window(0, 24, 0, {2: idle, 3: idle})
+	var inch := GSFpsCommand.new()
+	inch.move = Vector2(0.0, -0.05)
+	inch.yaw = 0.0
+	var inching := _flight_window(2, 198, 0, {2: walk, 3: inch})
+	var past := server_b.controller.state.position.z - server_a.controller.state.position.z
+	print("  measured: a blocker inching toward the walker, closest %.4f m, walker %.3f m short of them, worst prediction gap %.3f m" % [
+		float(inching["closest"]), -past, float(inching["worst_aligned"])])
+	_check(
+		past < 0.0 and float(inching["closest"]) >= two_radii - 0.05 and float(inching["worst_aligned"]) < 0.03,
+		"a walker held against a player inching toward them does not walk through",
+		"closest %.4f m, two radii %.2f, %.3f m past" % [float(inching["closest"]), two_radii, past]
+	)

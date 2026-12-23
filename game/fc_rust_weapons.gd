@@ -59,8 +59,6 @@ var _bash_row := PackedFloat64Array()
 ## settle slack, blocks fire, follows the barrel: one set for the roster, the first ordered player's.
 var _rules := Vector3(-1.0, 0.0, 0.0)
 var _rules_owed := true
-## States [method _send] pushed to their motor row and left marked ([method _mark_pushed]).
-var _pushed: Array[GSFpsState] = []
 
 
 ## Before the players' turns. [param holds]: [param state] has the roster's rows in this order. Players whose
@@ -162,7 +160,6 @@ func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: a
 	else:
 		for id in _ids:
 			_by_script[id] = true
-	_mark_pushed()
 	for i in range(_ids.size()):
 		_finish(_ids[i], _ordered[i], _moves[i], tick)
 	_forget_orders()
@@ -281,7 +278,11 @@ func _send() -> bool:
 		var motor := p.controller.motor
 		if state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:
 			motor.batch_slot_owner.slot_push(motor.batch_slot, state._f)
-			_pushed.append(state)
+			# The row is the state now, so the mark goes: a state left marked never told gs-sim of a later write, and after a map
+			# change (a new motor, the row kept) the snapshots and the rewind held the old place for good.
+			state.batch_dirty = false
+			motor.batch_slot_position = state.position
+			motor.batch_slot_velocity = state.velocity
 	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call twice a tick, not per player; loaded by path
 	var strike := -1
 	if not _ordered.is_empty():
@@ -310,14 +311,6 @@ func _send() -> bool:
 			GSLog.warn(CHANNEL, "sv_rust_tick: weapon turns go back to script: %s" % _broken)
 			return false
 	return true
-
-
-## A push tells gs-sim the row is up to date, and a state that is still marked never says otherwise: every later write went
-## unseen, and after a map change (a new motor, the row kept) the snapshots and the rewind held the old place for good.
-func _mark_pushed() -> void:
-	for state in _pushed:
-		state.mark_dirty()
-	_pushed.clear()
 
 
 func _turn_rules(strike: int) -> Dictionary:

@@ -163,13 +163,15 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 		return
 	if not body_rules.blocks(id, other_id) or not other.health.alive:
 		return
+	var tunables := ctl.tunables
 	if remote:
 		var at: Variant = remote_feet_fn.call(other_id, id, tick)
 		if at is Vector3:
 			feet = at
 		if near and feet.distance_squared_to(me_at) > HULL_REACH_SQ:
 			return
-	var tunables := ctl.tunables
+		out.append(FcSolidBody.hull_against(feet, tunables.stand_height, tunables.radius, me_at))
+		return
 	out.append(FcSolidBody.hull_at(feet, tunables.stand_height, tunables.radius))
 
 
@@ -190,7 +192,7 @@ func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, kn
 	if not body_rules.blocks(id, other_id):
 		return
 	var tunables := ctl.tunables
-	out.append(FcSolidBody.hull_at(at if known else now, tunables.stand_height, tunables.radius))
+	out.append(FcSolidBody.hull_against(at if known else now, tunables.stand_height, tunables.radius, me_at))
 
 
 ## Changes the game's tick rate and every player's with it. Assigning [member tick_rate] alone
