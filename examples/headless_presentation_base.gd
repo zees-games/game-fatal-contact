@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 535
+const CHECKS := 536
 
 var _entered := 0
 var _completed := 0
@@ -590,6 +590,10 @@ func _check_bot_flag() -> void:
 	var gone := {}
 	feed._rows_from_match(gone)
 	_check((gone["players"] as Array).size() == records.present_count() and feed._row_cache.size() == records.present_count(), "a player who left loses their row", str(feed._row_cache.size()))
+	# The shared interactive board: right button, profile click on a player but not a bot, row menu.
+	add_child(scores)
+	var probe: Dictionary = await GSMenuScoreboardProbe.run(scores, get_tree())
+	_check(bool(probe.get("ok", false)), "the board goes interactive, a click opens a player's profile and a right click gives a menu", str(probe))
 	scores.free()
 	records.free()
 

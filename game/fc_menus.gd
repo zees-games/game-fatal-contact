@@ -441,6 +441,9 @@ class Board extends RefCounted:
 		_put(row, &"seconds", _seconds_on_board(record.key, int(known.get("seconds", -1))))
 		_put(row, &"ping", int(known.get("ping", -1)))
 		_put(row, &"you", record.key == _me or (you != "" and record.key == you))
+		# The shared board's click and right-click actions read these (the server's roster carries them).
+		_put(row, &"user_id", str(known.get("user_id", "")))
+		_put(row, &"peer", int(known.get("peer", 0)))
 		_put(row, &"bot", bool(known.get("bot", false)) or (record.key.is_valid_int() and int(record.key) >= BOT_SESSION_BASE))
 
 	func _rows_from_match(snap: Dictionary) -> void:
