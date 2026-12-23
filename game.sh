@@ -65,7 +65,7 @@ SUITE_SHARDS="headless_bots=easy,medium,hard,nightmare headless_imported=rest,ma
 # A suite whose frames are stepped at a fixed rate instead of on the wall clock, as
 # name=frames-per-second (the engine's --fixed-fps): what it measures between a frame and
 # a tick is then the same on an idle box and a starved one.
-FIXED_FPS="headless_aimlocal=132 headless_knife_swing=60"
+FIXED_FPS="headless_aimlocal=132 headless_knife_swing=60 headless_figure_fit=60"
 RED=$'\033[31m'; GRN=$'\033[32m'; YLW=$'\033[33m'; OFF=$'\033[0m'
 CR=$'\r\033[K'
 [ -t 1 ] || { RED=""; GRN=""; YLW=""; OFF=""; CR=""; }

@@ -121,6 +121,8 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 		FcPlayer.open_figure_batch()
 		target._step_figure(float(case[1]), 1.0 / 60.0)
 		FcPlayer.close_figure_batch()
+		var palm := FigureForeEnd.support_palm(sk)
+		var gap := _gap_at_step(fig, held, sk, palm)
 		await suite.get_tree().process_frame
 		if i < SETTLE:
 			continue
@@ -131,14 +133,6 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 				_m_cup_worst = maxf(_m_cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * fig._support_target()))
 			continue
 		_m_two += 1
-		var palm := FigureForeEnd.support_palm(sk)
-		# The point as the figure was handed it this step (fc-weapons' reachable fore-end or reload path), not one
-		# sampled again after: a reload moves it 5 cm a frame.
-		var want: Vector3 = fig.support_point if fig.support_point.is_finite() else held._reachable(held._support_world(), fig)
-		var gap := palm.distance_to(want)
-		# Holding the gun's own drawn fore-end is on the gun too, as the reload eases out on fc-weapons' side.
-		if fig._support_on_node().is_finite():
-			gap = minf(gap, palm.distance_to(sk.global_transform * fig._support_on_node()))
 		if gap > _m_worst:
 			_m_worst_at = "frame %d, on node %s, reload %.2f, swap %.2f, own target %.3f, regrip %.2f, handed %s, wrap %.2f, eased %s, clip %s" % [i, fig._support_on_node().is_finite(), float(fig.carry.reload), float(fig.carry.swap), palm.distance_to(sk.global_transform * fig._support_target()), float(fig._regrip_blend), fig._handed(), float(fig._wrap_w), fig.carry.eased, fig.clip]
 		_m_worst = maxf(_m_worst, gap)
@@ -165,6 +159,20 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 				var fwd := (to_fig.basis * -gun_now.global_transform.basis.z).normalized()
 				_m_drop_worst = maxf(_m_drop_worst, rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0))))
 				_m_grip_low = minf(_m_grip_low, (to_fig * held._holder.global_position).y)
+
+
+## How far [param palm] is from what the figure was just stepped to hold. Read before the gun's own frame hands over the next
+## point: a reload moves that one 5 cm a frame at 60 frames a second and 10 cm on a slow box.
+func _gap_at_step(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, palm: Vector3) -> float:
+	if not held._two_art:
+		return 0.0
+	# fc-weapons' reachable fore-end or reload path, as it was handed over.
+	var want: Vector3 = fig.support_point if fig.support_point.is_finite() else held._reachable(held._support_world(), fig)
+	var gap := palm.distance_to(want)
+	# Holding the gun's own drawn fore-end is on the gun too, as the reload eases out on fc-weapons' side.
+	if fig._support_on_node().is_finite():
+		gap = minf(gap, palm.distance_to(sk.global_transform * fig._support_on_node()))
+	return gap
 
 
 ## Judges what [method _measure] gathered for [param id] doing [param case].
