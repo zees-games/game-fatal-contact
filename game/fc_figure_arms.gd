@@ -1,4 +1,4 @@
-extends "../addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd"
+extends "res://addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd"
 ## A body's arms with nothing in the left hand: its fingers hang half curled, as a hand at rest does. The shared pose closes both hands by one
 ## share, so the hand beside a held grenade was as open as the grenade is wide, and flat with the fingers spread on a body holding nothing.
 

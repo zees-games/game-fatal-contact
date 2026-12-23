@@ -68,5 +68,13 @@ while IFS=: read -r f n line; do
     printf '%s:%s: a shipped scene/resource loads an imported texture by absolute res:// path (use a path relative to the scene):%s\n' "$f" "$n" "$line"
     bad=1
 done < <(git grep -nP 'ext_resource[^\]]*type="Texture2D"[^\]]*path="res://(?!gs_cloud/|\.godot/)' -- '*.tscn' '*.tres')
+# Addons are the host's, at res://addons; a pack's own directory has none. A "../addons/" path resolves to
+# res://gs_cloud/<id>/<version>/addons/ in a delivered pack, so the script fails to parse there (fc_figure_arms
+# "Could not resolve super class path": players got no arms). A dev checkout has both, so no suite sees it.
+while IFS=: read -r f n line; do
+    [[ "$f" =~ $SHIPPED ]] && continue
+    printf '%s:%s: a shipped file reaches addons/ by a relative path (use res://addons/):%s\n' "$f" "$n" "$line"
+    bad=1
+done < <(git grep -nE '"(\.\./)+addons/' -- '*.gd' '*.tscn' '*.tres')
 [ "$bad" = 0 ] && echo "check_pack_paths: every shipped res:// path is rebased, no shipped script declares a class_name and no shipped scene loads an excluded file"
 exit "$bad"
