@@ -2,6 +2,7 @@
 extends "fc_player_held_gate.gd"
 
 const OwnWaist := preload("fc_own_waist.gd")
+const FcPaths := preload("fc_paths.gd")
 const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
@@ -530,7 +531,7 @@ func rebuild_body() -> void:
 func _wear(avatar: GSAvatar) -> bool:
 	figure = load(FIGURE_SCRIPT).new()
 	figure.name = "Person"
-	figure.arms = load(FIGURE_ARMS_SCRIPT).new()
+	figure.arms = load(FcPaths.rebase(FIGURE_ARMS_SCRIPT)).new()
 	# A new figure has no carry class yet: forget the one the old figure was given.
 	_figure_hold_kind = -1
 	body_mesh.add_child(figure)
@@ -540,7 +541,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	if GSAddonApi.build_level("gs_player_char") >= GIRTH_LEVEL:
 		figure.set(&"girth", FcPlayerTunables.avatar_girth)  # perf-lint: allow dynamic_call once per body built
 	var look := FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id)
-	load(BODY_FINGERS_SCRIPT).mend(look.body)
+	load(FcPaths.rebase(BODY_FINGERS_SCRIPT)).mend(look.body)
 	figure.build(look, height)
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:

@@ -5,6 +5,9 @@ extends RefCounted
 
 const FcPlayerGate := preload("fc_player_walk_gate.gd")
 const PLAYER_SCRIPT := "res://game/fc_player.gd"
+const FcPaths := preload("fc_paths.gd")
+## [constant PLAYER_SCRIPT] where this copy of the game is mounted.
+static var _player_path := FcPaths.rebase(PLAYER_SCRIPT)
 ## The GSSimWorld API this is written against.
 const API := 3
 const FcRustWeapons := preload("fc_rust_weapons.gd")
@@ -105,7 +108,7 @@ func _open() -> bool:
 ## A player subclass may override the flashlight or the weapon turn, so it keeps the script ones.
 func _runs(p: FcPlayerGate) -> bool:
 	var script: Script = p.get_script()
-	if script.resource_path == PLAYER_SCRIPT:
+	if script.resource_path == _player_path:
 		return true
 	var id: int = p.get(&"player_id")  # perf-lint: allow dynamic_call read by name to avoid a preload cycle; only for an overriding subclass
 	if not _overridden.has(id):
