@@ -47,8 +47,8 @@ func _tap_takes(game: FcGame, player: FcPlayer, state: Dictionary, other: String
 	drops.clear()
 	drops.rules.pickup_delay = 0.0
 	player.give_default_loadout()
-	var _out := player.arsenal.equip(AwWeaponIds.SLOT_SECONDARY)
-	_check(player.arsenal.current_slot() == AwWeaponIds.SLOT_SECONDARY, "the secondary is out before the press")
+	var _out := player.arsenal.equip(AwWeaponIds.SLOT_SIDEARM)
+	_check(player.arsenal.current_slot() == AwWeaponIds.SLOT_SIDEARM, "the secondary is out before the press")
 	var st := state.duplicate()
 	st["id"] = other
 	var lying := drops.spawn(st, player.muzzle_position() + player.aim_direction() * 1.0, Vector3.ZERO, 22)
