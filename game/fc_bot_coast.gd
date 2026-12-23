@@ -261,6 +261,12 @@ static func thought(i: int, mind: FcBots.Mind, tick: int) -> void:
 		pack_row(i, mind)
 
 
+## Lets go of the minds the columns are packed for. A static that keeps them keeps their world alive at exit; the next pass repacks.
+static func release() -> void:
+	_cols_minds.clear()
+	_cols_tick = -1
+
+
 ## [method begin_all] with the coasting bots found in one [method GSBotScheduleColumns.gate] call. The columns carry each
 ## bot's schedule from its last think ([method thought]); a woken bot, a bot with no body and every bot that does not coast
 ## go [method begin_all]'s script way, and a bot that ends there without a think has its row packed from its mind again.

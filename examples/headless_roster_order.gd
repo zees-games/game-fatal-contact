@@ -86,6 +86,7 @@ func _run() -> void:
 	_check(pressed > SLACK and spent >= pressed - SLACK, "every press spends a round on the server (%d of %d)" % [spent, pressed])
 	_check(FcPlayerBody.lane_told > 0, "precondition: lanes were compared (%d)" % FcPlayerBody.lane_told)
 	_check(FcPlayerBody.lane_misses == 0, "every lane told is the script's (%d differ)" % FcPlayerBody.lane_misses)
+	_report(15)
 
 
 func _commands_for(_peer_id: int, tick: int) -> Array:

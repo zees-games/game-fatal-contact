@@ -39,6 +39,9 @@ extends "fc_bot_steer.gd"
 ## gs-player-controller 3).
 
 
+const FcBotCoast := preload("fc_bot_coast.gd")
+
+
 ## The world on [param game], made the first time a bot asks.
 static func world_for(game: Object) -> World:
 	if game.has_meta(WORLD_META):
@@ -47,6 +50,9 @@ static func world_for(game: Object) -> World:
 			return held
 	var made := World.new(game)
 	game.set_meta(WORLD_META, made)
+	var node := game as Node
+	if node != null and not node.tree_exiting.is_connected(FcBotCoast.release):
+		node.tree_exiting.connect(FcBotCoast.release)
 	return made
 
 

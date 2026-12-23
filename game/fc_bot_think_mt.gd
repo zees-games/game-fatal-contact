@@ -48,4 +48,7 @@ static func run(jobs: Array[FcBots.Mind], threads: int) -> void:
 	if t_mt != 0: t_mt = FcFrameProbe.lap(&"tm_perceive", t_mt)
 	for k in brains.size():
 		brains[k].think_mt_put(r.slice(2 * k, 2 * k + 2))
+	# Held past the pass, a static keeps every brain and its world alive at exit.
+	brains.clear()
+	minds.clear()
 	if t_mt != 0: FcFrameProbe.lap(&"tm_put", t_mt)
