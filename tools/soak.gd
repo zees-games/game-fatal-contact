@@ -173,6 +173,7 @@ func _run() -> void:
 		push_error("could not write %s" % path)
 	if FcRustTick.enabled:
 		print("SOAK_RUST_TICK flashlight rows stepped=%d" % _game._rust_tick.stepped)
+		print("SOAK_RUST_TICK in script: %s" % str(FcRustTick.blockers(_game.combat)))
 	get_tree().quit(0 if report["ok"] else 1)
 
 

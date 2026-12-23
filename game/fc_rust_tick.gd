@@ -21,6 +21,8 @@ var _refused := ""
 var _lamps: Dictionary[int, Array] = {}
 ## Players already logged as kept in script.
 var _overridden: Dictionary[int, bool] = {}
+## Whether this match's blockers ([method blockers]) have been logged.
+var _told := false
 
 
 static func add_cvar(m: GSModule) -> void:
@@ -32,17 +34,41 @@ static func add_cvar(m: GSModule) -> void:
 
 
 ## Before the players' turns: marks whose flashlight press is left for [method flush].
-func begin(authority: bool, roster: Array) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
+func begin(authority: bool, roster: Array, game: Node) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
 	var want := enabled and authority
 	if not want and not _on:
 		return
 	_on = want and _open()
 	if not _on:
 		_lamps.clear()
+	if _on and not _told:
+		_told = true
+		var why := blockers(game.get(&"combat"))  # perf-lint: allow dynamic_call once a match; FcGame cannot be named without a preload cycle
+		for part: String in why:
+			GSLog.info(CHANNEL, "sv_rust_tick: %s stay in script: %s" % [part, "; ".join(why[part])])
 	for p: FcPlayerGate in roster:
 		if p == null:
 			continue
 		p.rust_lamp = _on and _runs(p)
+
+
+## Why weapons, shots and damage stay in script, by part: what GSSimWorld cannot do yet, and the GDScript hooks
+## installed on [param combat] that it would skip. Team, shot feet and shot crouch hooks are left out: it takes them as data.
+static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedStringArray]:
+	var turns := PackedStringArray(["GSSimWorld cannot be given or asked a slot's ammo, reload or switch clocks, so they cannot be kept in step with script"])
+	var shots := PackedStringArray(["a shot is only resolved natively for a native turn"])
+	var damage := PackedStringArray(["GSSimWorld cannot be given or asked health and armour outside a hit"])
+	if combat != null:
+		for hook: StringName in [&"rewind_fn", &"restore_fn", &"pass_through_fn", &"limb_target_fn"]:
+			if (combat.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
+				shots.append("%s is set" % hook)
+		if combat.trace != null:
+			for hook: StringName in [&"ray_observer", &"sphere_observer"]:
+				if (combat.trace.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
+					shots.append("trace.%s is set" % hook)
+		if combat.resolver != null and combat.resolver.adjust.is_valid():
+			damage.append("resolver.adjust is set")
+	return {"weapons": turns, "shots": shots, "damage": damage}
 
 
 ## Makes the world once. False (logged once) without a gs-sim library that has it.
@@ -59,7 +85,7 @@ func _open() -> bool:
 		GSLog.warn(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
-	GSLog.info(CHANNEL, "sv_rust_tick: flashlights run in GSSimWorld; movement uses its own native switches; weapons, shots, damage, projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
+	GSLog.info(CHANNEL, "sv_rust_tick: flashlights run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
 	return true
 
 
