@@ -1,8 +1,8 @@
 {
-    "id": "game-fatal-contact",
-    "name": "Fatal Contact",
-    "settings": "game_fatal_contact",
-    "bots": 3,
+	"id": "fatal-contact",
+	"name": "Fatal Contact",
+	"settings": "game_fatal_contact",
+	"bots": 3,
 	"server_scene": "res://scenes/fc_server.tscn",
 	"module": "res://game/fc_module.gd",
 	"max_players": 16
