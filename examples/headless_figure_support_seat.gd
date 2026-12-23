@@ -8,6 +8,8 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
 const WEAPONS: Array[StringName] = [&"shotgun", &"launcher", &"revolver", &"lmg", &"smg", &"rifle", &"machine_pistol"]
+## The guns whose reload carries a drawn round to the gun by hand.
+const ROUND_WEAPONS: Array[StringName] = [&"launcher", &"quad_launcher", &"grenade_launcher"]
 ## The farthest the drawn support palm may be from the point fc-weapons sends (metres). The reload's path counts too: a
 ## hand that stays on the fore-end through a reload is as wrong as one hanging at the hip.
 const MAX_GAP_M := 0.05
@@ -84,6 +86,53 @@ func run(target: FcPlayer) -> void:
 				["crouch walk", 1.6, false, true, false], ["reload", 0.0, false, false, true]]:
 			await _measure(target, fig, held, case)
 			_judge(fig, held, sk, id, case)
+	await _round_in_hand(target, fig, held, sk)
+
+
+## A launcher's reload seen from outside: the round drawn on its way to the gun is in the support palm on every frame, stood,
+## run and with the figure stepped every third frame as a far bot's is (FC judge: "rocket floats with no hand on it").
+func _round_in_hand(target: FcPlayer, fig: Node3D, held: AwWorldModel, sk: Skeleton3D) -> void:
+	for id in ROUND_WEAPONS:
+		var art := AwWeaponArtTable.get_art(id)
+		if not suite._check(art != null and held.equip(art).ok, "%s equips" % id):
+			continue
+		held.visible = true
+		fig.carry.set_class(AwWorldModel.carry_class(art))
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		# name, speed, frames a figure step
+		for case: Array in [["stand", 0.0, 1], ["run", 5.74, 1], ["thinned run", 5.74, 3]]:
+			var every := int(case[2])
+			var worst := 0.0
+			var worst_at := ""
+			var sum := 0.0
+			var drawn := 0
+			var curl_least := 180.0
+			for i in SETTLE + ceili(float(held._cycle_seconds()) * 60.0) + 10:
+				held.on_reloading(i >= SETTLE / 2)
+				if i % every == 0:
+					fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -float(case[1])), "alive": true, "aim": 0.0,
+							"crouched": false, "crouch": 0.0, "on_floor": true, "vertical": 0.0})
+					target._follow_fore_end(true)
+					FcPlayer.open_figure_batch()
+					target._step_figure(float(case[1]), float(every) / 60.0)
+					FcPlayer.close_figure_batch()
+				await suite.get_tree().process_frame
+				var shell := held.get(&"_round") as Node3D
+				if i < SETTLE or shell == null or not shell.is_visible_in_tree():
+					continue
+				var mid := AwWorldModel.ROUND_HELD_ROCKET if held.get(&"_round_part") == &"rocket" else AwWorldModel.ROUND_HELD_GRENADE
+				var gap := FigureForeEnd.support_palm(sk).distance_to(shell.global_transform * Vector3(0.0, mid, 0.0))
+				drawn += 1
+				sum += gap
+				curl_least = minf(curl_least, _bend(sk, "Middle2.L"))
+				if gap > worst:
+					worst = gap
+					worst_at = "share %.2f, carry reload %.2f, handed %s, weight %.2f, sent point %.3f m off the round" % [held._reload_at(),
+						float(fig.carry.reload), fig._handed(), float(fig._support_weight), fig.support_point.distance_to(shell.global_transform * Vector3(0.0, mid, 0.0))]
+			held.on_reloading(false)
+			print("  round in hand %s %s: worst %.3f m, mean %.3f, %d frames, fingers bent %.0f degrees least; %s" % [id, case[0], worst, sum / maxi(drawn, 1), drawn, curl_least, worst_at])
+			suite._check(drawn > 20 and worst < MAX_GAP_M, "%s %s reload: the round is in the support hand" % [id, case[0]],
+				"worst %.3f m (limit %.3f) over %d frames at %s" % [worst, MAX_GAP_M, drawn, worst_at])
 
 
 ## Steps [param fig] through [param case] (name, speed, firing, crouched, reloading) and gathers the support hand's numbers.
