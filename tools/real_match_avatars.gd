@@ -1,4 +1,4 @@
-extends "real_match_legacy.gd"
+extends "real_match_avatars_arms.gd"
 
 ## The real-match avatar capture (docs/real-match-review.md "Avatars"): the shipped client playing a real map with bots, one clip per team body
 ## (fc-player-classes `fc_swat`, `fc_military`), item = <map>_<mode>_<tier> like the weapon capture.
@@ -221,6 +221,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 	if not held_ok:
 		errors += 1
 	print("AVATARHOLD " + JSON.stringify({"item": item, "body": body, "ok": held_ok, "empty_hands_frames": _bad_hold, "support_off_frames": _bad_reach}))
+	await _measure_arms(item, body, AV_FRAMES)
 	for f: Array in _pending_full:
 		_save_full("%s/%s/%s_full" % [out_dir, item, body], int(f[0]), {"fp": f[1], "tp": f[2], "op": f[3]})
 	_pending_full.clear()

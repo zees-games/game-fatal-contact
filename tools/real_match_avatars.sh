@@ -5,6 +5,8 @@
 # ingests into the asset score. Also reached as `tools/real_match.sh --avatars ...`. Run as gamedev from the checkout or a ~/wt worktree.
 #   tools/real_match_avatars.sh [--maps a,b] [--map-count 2] [--modes ffa,tdm] [--tiers default,low] [--bodies fc_swat,fc_military]
 #        [--no-capture] [--no-judge] [--review KEY]
+# Nothing is judged unless the capture finished, every clip holds its rifle (AVATARHOLD), wears its body (AVATARMATCH) and passes the arms gate
+# with at least one measured frame: a half-imported checkout draws no weapons, and judging that blames the body (dm_box, 2026-12-23).
 # Exit: 0 every capture clean and every verdict production ready, 1 otherwise.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -30,7 +32,15 @@ total=$(grep -c '^AVATARMATCH ' "$log" 2> /dev/null || true)
 echo "real_match_avatars.sh: drawn body against HUD side: ${total:-0} clips checked, ${bad:-0} mismatched"
 grep '^AVATARMATCH .*"ok":false' "$log" 2> /dev/null | cut -c1-400
 ((${bad:-0} == 0 && ${total:-0} > 0)) || rc=1
-((judge)) || exit "$rc"
+grep '^VISUALQA_SETUP_FAILED' "$log" 2> /dev/null
+grep -q '^VISUALQA_DONE' "$log" 2> /dev/null || { echo "real_match_avatars.sh: the capture never finished ($log)"; rc=1; }
+held=$(grep -c '^AVATARHOLD ' "$log" 2> /dev/null || true)
+empty=$(grep -c '^AVATARHOLD .*"ok":false' "$log" 2> /dev/null || true)
+echo "real_match_avatars.sh: rifle held in both hands: ${held:-0} clips checked, ${empty:-0} failed"
+((${empty:-0} == 0 && ${held:-0} > 0)) || rc=1
+python3 addons/gs_game/tools/gs_game_arms_gate.py --anims ",$bodies," "$log" || rc=1
+((rc == 0)) || { echo "real_match_avatars.sh: not judged, the capture failed the checks above"; exit 1; }
+((judge)) || exit 0
 side_note() {
   if [[ $1 == *_ffa_* ]]; then
     echo "that, in this free-for-all, there are no sides so the body keeps its own colours with no team tint (the player is told apart by the name tag)"

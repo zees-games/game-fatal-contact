@@ -15,7 +15,7 @@ for n in 1 2 3; do
   src=tests/fixtures/owner_bootstrap/$n.png
   mkdir -p "$out/owner_$n"
   ffmpeg -loglevel error -y -loop 1 -framerate 5 -t 2.4 -i "$src" -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p" "$out/owner_$n/shot.mp4" || { echo "ffmpeg failed on $src"; exit 2; }
-  bash addons/gs_game/tools/gs_game_visual_judge.sh --clips "$out" --only "owner_$n" --anims shot --out "$out/owner_$n/judge" \
+  bash addons/gs_game/tools/gs_game_visual_judge.sh --clips "$out" --only "owner_$n" --anims shot --no-arms --out "$out/owner_$n/judge" \
     --subject "a screenshot of the shipped FC client sent by the owner" --repos game-fatal-contact,fc-weapons > "$out/owner_$n/judge.out" 2>&1
   j=$?
   if ((j == 1)); then echo "owner fixture $n: judge says wrong (not production ready): ok"
