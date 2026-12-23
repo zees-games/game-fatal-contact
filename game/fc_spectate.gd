@@ -148,16 +148,22 @@ func _pose_of(key: String) -> Transform3D:
 
 
 func tick(_delta: float) -> void:
+	_follow_recheck()
+	advance_live()
+
+
+## `sv_spectate_events`, on a server and on a client alike.
+func _follow_recheck() -> void:
 	if _recheck != FcSideLoops.spectate_recheck and manager != null:
 		_recheck = FcSideLoops.spectate_recheck
 		# By name: a pinned gs-spectate without the property looks every tick.
 		manager.set(&"recheck_ticks", _recheck)
-	advance_live()
 
 
 ## A networked client's tick, from [code]FcNetBridge.client_tick[/code]: a networked
 ## client never calls `game.tick`, see [method GSSpectatorHost.advance_client].
 func client_tick(tick: int) -> void:
+	_follow_recheck()
 	advance_client(tick)
 
 
