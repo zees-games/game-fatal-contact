@@ -3,6 +3,8 @@
 
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
+const FcRosterGuns := preload("fc_roster_guns.gd")
+const FcRosterWalk := preload("fc_roster_walk.gd")
 const FcRustTick := preload("fc_rust_tick.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
@@ -14,6 +16,7 @@ const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 static func add_to(m: GSModule) -> void:
 	_add_native_rows(m)
+	_add_rosters(m)
 	FcRustTick.add_cvar(m)
 	m.add_cvar("fc_weapon_idle_batch", "1" if FcPlayer.weapon_idle_batch else "0",
 		"1: every idle server weapon's native idle step runs in one gs-sim call per tick where its library has GSSimWeaponIdleBatch (bit for bit with one call each); 0: one call each",
@@ -80,6 +83,19 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			rig_script.set(&"empty_hands", new_value.to_float() >= 0.5))
+
+
+static func _add_rosters(m: GSModule) -> void:
+	m.add_cvar("sv_native_walk_roster", "1" if FcRosterWalk.enabled else "0",
+		"1: with sv_native_walk_told, gs-sim reads the roster for the native walk and stamps the players it answered (same states to the bit); 0: script walks them",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcRosterWalk.enabled = new_value.to_float() >= 0.5)
+	m.add_cvar("sv_native_gun_roster", "1" if FcRosterGuns.enabled else "0",
+		"1: with sv_rust_tick, gs-sim reads and ends the roster's weapon turns (same turns to the bit); 0: script walks them",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcRosterGuns.enabled = new_value.to_float() >= 0.5)
 
 
 static func _add_native_rows(m: GSModule) -> void:

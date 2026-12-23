@@ -37,6 +37,12 @@ static func ask(row: int, pitch: float) -> int:
 	return at
 
 
+## Asks for all of [param rows] at once, looking up [param pitches] degrees ([code]GSSimRosterWalk.stamp[/code] marked them).
+static func ask_all(rows: PackedInt32Array, pitches: PackedFloat64Array) -> void:
+	_rows = rows
+	_pitches = pitches
+
+
 ## Answers what was asked, for eyes [param eye] metres over the feet, along the pitches told for [param told_tick]
 ## ([code]FcWalkViews.tell[/code]) or, on -1, the ones asked with.
 static func run(state: Object, eye: float, told_tick: int = -1) -> void:

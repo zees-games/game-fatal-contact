@@ -10,6 +10,7 @@ const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
+const FcRosterWalk := preload("fc_roster_walk.gd")
 const FcSettledPass := preload("fc_settled_pass.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
@@ -86,6 +87,9 @@ var _commands := PackedInt64Array()
 var _pitches := PackedFloat64Array()
 ## Each roster player's yaw where the body rests this tick, NaN for the others.
 var _yaws := PackedFloat64Array()
+var _roster := FcRosterWalk.new()
+## The native reads of this tick ([code]GSSimRosterWalk[/code]), null while script walks the players.
+var _loops: Object = null
 
 
 static func available() -> bool:
@@ -142,8 +146,13 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if views:
 		var _r := _pitches.resize(ids.size())
 		_pitches.fill(NAN)
-	_push(tick, ids, players, rows, pairs, state, lanes, map)
-	if _asked.is_empty():
+	_asked.clear()
+	_asked_at.clear()
+	_clear.clear()
+	_push_stale(ids, players, rows, state)
+	if not _push_native(tick, ids, players, rows, pairs, state, lanes, map):
+		_push(tick, ids, players, rows, pairs, state, lanes, map)
+	if _asked_at.is_empty():
 		return false
 	if FcSpreadPass._cooling:
 		how |= WALK_COOLING
@@ -163,7 +172,12 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	var aims := not bodies and _aims_ok and FcWalkAims.enabled
 	if aims:
 		FcWalkAims.begin(motors)
-	_stamp(tick, out, told, aims)
+	if _loops != null:
+		overruled = _loops.stamp(tick, out, FcSettledPass.OUT, told, aims, FcWalkAims.WIDTH)
+		if aims:
+			FcWalkAims.ask_all(_loops.aim_rows(), _loops.aim_pitches())
+	else:
+		_stamp(tick, out, told, aims)
 	if aims:
 		FcWalkAims.run(state, FcPlayerBody.eye_height(), tick if told_views else -1)
 	answered = tick
@@ -172,17 +186,67 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	return true
 
 
-## Writes what changed since the last tick: weapons that told the table, commands, protection and gates.
-func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
-		lanes: FcLanePass, map: FcMap) -> void:
-	_asked.clear()
-	_asked_at.clear()
-	_clear.clear()
+## Weapons that told the table since the last tick.
+func _push_stale(ids: Array[int], players: Dictionary, rows: PackedInt32Array, state: Object) -> void:
 	var stale: PackedInt32Array = state.stale_lanes()
 	for i in stale:
 		var player: FcPlayerBody = players[ids[i]]
 		if rows[i] >= 0 and not player.rust_turn and player.weapons.is_ready():
 			player.state_row.push_stale()
+
+
+## [method _push] with the players read by gs-sim: script writes only the guards and gates that changed. False, with nothing
+## a second walk minds, when it must read them all: commands not told in one call, guards compared, a player of its own kind.
+func _push_native(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
+		lanes: FcLanePass, map: FcMap) -> bool:
+	_loops = null
+	if not commands or not _commands_ok or FcWalkTold.live == null or FcWalkTold.live != state or not FcPlayerRow.guard_on_write:
+		return false
+	var native := _roster.ready()
+	if native == null:
+		return false
+	if map.mechanics != _mechanics:
+		_mechanics = map.mechanics
+		for id in ids:
+			(players[id] as FcPlayerBody).state_row.gate_moved()
+	var stale: PackedInt32Array = native.gather(players, ids, rows, tick)
+	if stale.size() == 1 and stale[0] < 0:
+		FcRosterWalk.refused += 1
+		return false
+	for i in stale:
+		var player: FcPlayerBody = players[ids[i]]
+		var row: FcPlayerRow = player.state_row
+		if not row.guard_linked:
+			row.push_guard()
+		var _c := player.head_gate(tick)
+		if row.gate_stale or player._head_rev != row.gate_rev:
+			_push_gate(player, row)
+	if not stale.is_empty():
+		native.again(stale, tick)
+	_loops = native
+	FcRosterWalk.passes += 1
+	_asked_at = native.asked()
+	if _asked_at.is_empty():
+		return true
+	if not _pitches.is_empty():
+		_pitches = native.pitches()
+	lanes.rule(state, (players[ids[_asked_at[0]]] as FcPlayerBody).arsenal)
+	_push_moved(state.moved_told(_asked_at, GSWeaponCommand.BUTTON_AIM, FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane), ids, players, pairs)
+	FcWalkTold.passes += 1
+	return true
+
+
+## Tells the table the commands that moved, of the roster rows [param moved].
+func _push_moved(moved: PackedInt32Array, ids: Array[int], players: Dictionary, pairs: Array) -> void:
+	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
+	for i in moved:
+		var player: FcPlayerBody = players[ids[i]]
+		player.state_row.push_told(player.weapons, pairs[i][1], cooling)
+
+
+## Writes what changed since the last tick: commands, protection and gates.
+func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
+		lanes: FcLanePass, map: FcMap) -> void:
 	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
 	var turned: bool = map.mechanics != _mechanics
 	_mechanics = map.mechanics
@@ -225,13 +289,14 @@ func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Arr
 				else state.moved_commands(_commands, cooling)
 		if told:
 			FcWalkTold.passes += 1
-		for i in moved:
-			var player: FcPlayerBody = players[ids[i]]
-			player.state_row.push_told(player.weapons, pairs[i][1], cooling)
+		_push_moved(moved, ids, players, pairs)
 
 
 ## Names the players whose body rests, unless a script changed one since gs-sim's row was written.
 func _tell_rests(tick: int, n: int, motor_rows: PackedInt32Array, state: Object) -> void:
+	if _loops != null:
+		var _n: bool = state.tell_rests(tick, _loops.rests(motor_rows, NO_MOTOR))
+		return
 	if _yaws.size() != n:
 		var _r := _yaws.resize(n)
 	_yaws.fill(NAN)

@@ -1,0 +1,41 @@
+extends RefCounted
+## The roster loops around `GSSimWorld.turns` in gs-sim (cvar sv_native_gun_roster, docs/native-server-tick.md):
+## [code]GSSimRosterGuns[/code] reads and ends the players' weapon turns, where [code]fc_rust_weapons.gd[/code] walks them in script.
+
+## Flags of [code]look[/code]: a state a script wrote, other sprint rules than the first player's, a weapon its client fired.
+const DIRTY := 1
+const OTHER_RULES := 2
+const FIRED := 4
+
+## cvar sv_native_gun_roster: 1 walks the roster's weapon turns in gs-sim, 0 with the script loops (the fallback).
+static var enabled := true
+## Turns ended here since start.
+static var ended: int = 0
+
+const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
+
+var _native: Object = null
+var _missing := false
+
+
+## The native loops, or null when they are off or gs-sim lacks them.
+func ready() -> Object:
+	if not enabled or _missing:
+		return null
+	if _native == null:
+		if not GSSim.has(&"roster_guns"):
+			_missing = true
+			return null
+		_native = ClassDB.instantiate(&"GSSimRosterGuns")
+		_native.setup(is_plain)
+	return _native
+
+
+func clear() -> void:
+	if _native != null:
+		_native.clear()
+
+
+## Whether [param player] is protected as the stock health has it.
+static func is_plain(player: Object) -> bool:
+	return not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster guns")
