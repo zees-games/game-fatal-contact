@@ -478,6 +478,7 @@ func tick(commands: Dictionary = {}) -> void:
 	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
 	# client alike, the space is the fallback.
 	FcTraceMirror.bind_players(self, _roster)
+	_rust_tick.begin(is_authority, _roster)
 	var use_grid := FcHullGrid.enabled and body_rules.solid and _roster.size() >= FcHullGrid.min_players
 	var hull_world: Object = null
 	if use_grid:
@@ -507,6 +508,7 @@ func tick(commands: Dictionary = {}) -> void:
 	_hull_grid.live = false
 	if hull_world != null:
 		hull_world.end()
+	_rust_tick.flush(_roster_ids, _roster, delta)
 	if t_tp != 0: FcFrameProbe.lap(&"tp_end", t_tp)
 	FcFrameProbe.add(&"tick_players", t_sim)
 

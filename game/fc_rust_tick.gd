@@ -1,0 +1,112 @@
+extends RefCounted
+## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs. Off (the default), nothing here is used.
+## With it on, only the flashlights run natively so far; every other part of the tick stays in script, and a player
+## whose script is not FcPlayer keeps the script flashlight (logged once).
+
+const FcPlayerGate := preload("fc_player_walk_gate.gd")
+const PLAYER_SCRIPT := "res://game/fc_player.gd"
+## The GSSimWorld API this is written against.
+const API := 3
+const CHANNEL := &"rust_tick"
+
+static var enabled := false
+
+var _world: RefCounted = null
+var _on := false
+## Flashlight rows the world has stepped, for a harness to report that it ran.
+var stepped := 0
+## Why the whole tick stays in script; empty while the world runs.
+var _refused := ""
+## Player id to `[on, charge, held]` as the world holds it, to seed it again after a script wrote one of them.
+var _lamps: Dictionary[int, Array] = {}
+## Players already logged as kept in script.
+var _overridden: Dictionary[int, bool] = {}
+
+
+static func add_cvar(m: GSModule) -> void:
+	m.add_cvar("sv_rust_tick", "1" if enabled else "0",
+		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights); the rest, and any overridden part, stays in script; 0: the script tick",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			enabled = new_value.to_float() >= 0.5)
+
+
+## Before the players' turns: marks whose flashlight press is left for [method flush].
+func begin(authority: bool, roster: Array) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
+	var want := enabled and authority
+	if not want and not _on:
+		return
+	_on = want and _open()
+	if not _on:
+		_lamps.clear()
+	for p: FcPlayerGate in roster:
+		if p == null:
+			continue
+		p.rust_lamp = _on and _runs(p)
+
+
+## Makes the world once. False (logged once) without a gs-sim library that has it.
+func _open() -> bool:
+	if _world != null:
+		return true
+	if not _refused.is_empty():
+		return false
+	if not ClassDB.class_exists(&"GSSimWorld"):
+		_refused = "this gs-sim library has no GSSimWorld"
+	elif ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") != API:
+		_refused = "GSSimWorld's API is not %d" % API
+	if not _refused.is_empty():
+		GSLog.warn(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
+		return false
+	_world = ClassDB.instantiate(&"GSSimWorld")
+	GSLog.info(CHANNEL, "sv_rust_tick: flashlights run in GSSimWorld; movement uses its own native switches; weapons, shots, damage, projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
+	return true
+
+
+## A player subclass may override the flashlight, so it keeps the script one.
+func _runs(p: FcPlayerGate) -> bool:
+	var script: Script = p.get_script()
+	if script.resource_path == PLAYER_SCRIPT:
+		return true
+	var id: int = p.get(&"player_id")  # perf-lint: allow dynamic_call read by name to avoid a preload cycle; only for an overriding subclass
+	if not _overridden.has(id):
+		_overridden[id] = true
+		GSLog.info(CHANNEL, "sv_rust_tick: player %d's flashlight stays in script: %s overrides FcPlayer" % [id, script.resource_path])
+	return false
+
+
+## After the players' turns: one world step for every flashlight due, written back to the players.
+func flush(ids: PackedInt64Array, roster: Array, delta: float) -> void:  # perf-lint: allow untyped_array as in begin
+	if not _on:
+		return
+	var rows := PackedInt64Array()
+	var due: Array[FcPlayerGate] = []
+	var cfg: GSFlashlightConfig = null
+	for i in range(mini(ids.size(), roster.size())):
+		var p: FcPlayerGate = roster[i]
+		if p == null or not p.rust_lamp_due:
+			continue
+		p.rust_lamp_due = false
+		var id := ids[i]
+		if cfg == null:
+			cfg = p.flashlight_cfg
+			_world.call(&"set_flashlight_rules", GSFlashlightRules.allowed_on(cfg, p.get(&"flashlight_map")), cfg.battery, cfg.battery_seconds, cfg.recharge_seconds, cfg.restart_charge)  # perf-lint: allow dynamic_call GSSimWorld cannot be named: a shell without it must still parse
+		var on: bool = p.get(&"flashlight")  # perf-lint: allow dynamic_call declared on FcPlayer's state script, above the gate
+		var charge: float = p.get(&"flashlight_charge")  # perf-lint: allow dynamic_call as above
+		var held: Array = _lamps.get(id, [])
+		if held.is_empty() or held[0] != on or held[1] != charge or held[2] != p.rust_lamp_was:
+			_world.call(&"set_flashlight", id, on, charge, p.rust_lamp_was)  # perf-lint: allow dynamic_call as above
+		rows.append_array([id, int(p.rust_lamp_press), int(p.rust_lamp_alive)])
+		due.append(p)
+	if due.is_empty():
+		return
+	var out: PackedFloat64Array = _world.call(&"step_flashlights", rows, delta)  # perf-lint: allow dynamic_call as above
+	stepped += due.size()
+	for i in range(due.size()):
+		var p := due[i]
+		var on := out[i * 3 + 1] != 0.0
+		var charge := out[i * 3 + 2]
+		p.set(&"flashlight", on)  # perf-lint: allow dynamic_call as above
+		if p.flashlight_cfg.battery:
+			p.set(&"flashlight_charge", charge)  # perf-lint: allow dynamic_call as above
+		_lamps[rows[i * 3]] = [on, charge, p.rust_lamp_press]

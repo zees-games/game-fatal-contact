@@ -1,6 +1,7 @@
 @tool
 extends "fc_game_state.gd"
 
+const FcRustTick := preload("fc_rust_tick.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
@@ -105,6 +106,8 @@ var _pair_memo_fn: Callable = Callable()
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
 var _hull_grid := FcHullGrid.new()
 ## gs-sim's `GSSimHullWorld` for the players' loop ([method _begin_hull_world]), and its per-slot data.
+## gs-sim's part of the tick under `sv_rust_tick`.
+var _rust_tick := FcRustTick.new()
 var _hull_world: Object = null
 var _hull_world_data := PackedFloat64Array()
 ## The players' motors ticked in runs of one native call ([method _tick_players_batched]), and each roster slot's row and commands.

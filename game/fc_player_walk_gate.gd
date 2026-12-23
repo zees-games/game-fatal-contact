@@ -33,6 +33,13 @@ var flashlight_cfg: GSFlashlightConfig = null:
 		if value != flashlight_cfg:
 			flashlight_cfg = value
 			state_row.gate_moved()
+## With `sv_rust_tick` on, [code]FcRustTick[/code] steps this player's flashlight after the players' turns: whether it does,
+## whether this tick left a step for it, and that step's button (now and the tick before) and life.
+var rust_lamp := false
+var rust_lamp_due := false
+var rust_lamp_press := false
+var rust_lamp_was := false
+var rust_lamp_alive := false
 var _map: FcMap = null:
 	set(value):
 		if value != _map:

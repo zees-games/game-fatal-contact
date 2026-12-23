@@ -707,13 +707,20 @@ func move_flags() -> int:
 
 ## The light follows the rising edge of the switch bit, on the machine that decides (offline or the server).
 func _flashlight_hands(pressed: bool, delta: float) -> void:
-	var edge := pressed and not _flashlight_held
+	var was := _flashlight_held
+	var edge := pressed and not was
 	_flashlight_held = pressed
 	if flashlight_cfg == null:
 		return
 	if not flashlight_ready:
 		flashlight_ready = true
 		flashlight = FcFlashlight.starts_on(flashlight_cfg, flashlight_map)
+	if rust_lamp:
+		rust_lamp_due = true
+		rust_lamp_press = pressed
+		rust_lamp_was = was
+		rust_lamp_alive = is_alive()
+		return
 	if edge and is_alive() and flashlight_cfg.enabled and GSFlashlightRules.allowed_on(flashlight_cfg, flashlight_map):
 		flashlight = not flashlight and GSFlashlightRules.can_light(flashlight_cfg, flashlight_charge)
 	if flashlight_cfg.battery:

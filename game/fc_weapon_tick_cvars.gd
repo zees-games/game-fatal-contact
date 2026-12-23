@@ -3,6 +3,7 @@
 
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
+const FcRustTick := preload("fc_rust_tick.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
@@ -13,6 +14,7 @@ const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 static func add_to(m: GSModule) -> void:
 	_add_native_rows(m)
+	FcRustTick.add_cvar(m)
 	m.add_cvar("fc_weapon_idle_batch", "1" if FcPlayer.weapon_idle_batch else "0",
 		"1: every idle server weapon's native idle step runs in one gs-sim call per tick where its library has GSSimWeaponIdleBatch (bit for bit with one call each); 0: one call each",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

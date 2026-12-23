@@ -7,6 +7,7 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcStats := preload("../game/fc_stats.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
 
 ## Bot soak on the real Arena: N bots play a free-for-all on one map for M simulated minutes
 ## through gs-bot's GSBotSoak, fed by gs-spawn's GSSpawnWatch and the game's kill stats.
@@ -22,6 +23,8 @@ const FcSimServer := preload("../game/fc_sim_server.gd")
 ##
 ## --sections 1 prints where the ticks went (the sim host's SIM_HOST_SECTIONS line, plus soak_think for the brains
 ## and soak_tick for the game, and on a surf map the rides' SOAK_SURF counts), `2` adds the fine sub-spans. Off by default: each section costs two clock reads.
+##
+## --rust-tick 1 runs the soak with `sv_rust_tick 1` and prints a SOAK_RUST_TICK line.
 ##
 ## Also takes the harness's own flags (--soak-max-stuck-sec and the rest of GSBotSoakConfig).
 ## Writes .godot/test-logs/soak-<map>.json, prints the SOAK line, exits 1 when the run fails.
@@ -109,6 +112,7 @@ func _run() -> void:
 		FcFrameProbe.set_interval(1.0e9)
 		FcFrameProbe.fine = sections == "2"
 
+	FcRustTick.enabled = _arg("rust-tick", "0") == "1"
 	_add_game()
 	if not difficulty.is_empty():
 		GSBotSettings.of(_game).set_difficulty(difficulty)
@@ -167,6 +171,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
 	if soak.write_report(report, path) != OK:
 		push_error("could not write %s" % path)
+	if FcRustTick.enabled:
+		print("SOAK_RUST_TICK flashlight rows stepped=%d" % _game._rust_tick.stepped)
 	get_tree().quit(0 if report["ok"] else 1)
 
 
