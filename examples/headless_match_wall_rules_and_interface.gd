@@ -677,6 +677,11 @@ func _test_interface() -> void:
 		if not FcWeaponIcons.shared.icon_set().has_icon(weapon):
 			no_sprite.append(String(weapon))
 	_check(no_sprite.is_empty() and FcWeaponIcons.shared.texture(&"pistol") is AtlasTexture, "every mapped weapon draws a Jestan sprite by default", ", ".join(no_sprite))
+	var unmapped := PackedStringArray()
+	for id: StringName in FcPlayer.weapon_catalogue().ids():
+		if id != &"fists" and FcWeaponIcons.shared.texture(id) == null:
+			unmapped.append(String(id))
+	_check(unmapped.is_empty() or GSAddonApi.build_level("gs_ui") < FcWeaponIcons.NEW_TAGS_LEVEL, "every weapon in the catalogue draws a sprite", ", ".join(unmapped))
 	_check(FcWeaponIcons.shared.set_style(&"silhouette") and FcWeaponIcons.shared.texture(&"pistol") == null and FcHudGlance.Ink.weapon_icon(&"pistol") != null,
 		"the silhouette style turns the sprites off and the old outline answers")
 	var _style_back := FcWeaponIcons.shared.set_style(&"pixel")

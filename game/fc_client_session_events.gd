@@ -434,7 +434,8 @@ func _build_killcam() -> void:
 		var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(StringName(id)) if id != "" else null
 		return def.display_name if def != null and def.display_name != "" else id.capitalize()
 	killcam.weapon_icon_fn = func(id: String) -> Texture2D:
-		return FcWeaponIcons.shared.menu_texture(StringName(id))
+		var sprite: Texture2D = FcWeaponIcons.shared.menu_texture(StringName(id))
+		return sprite if sprite != null else FcHudGlance.Ink.weapon_icon(StringName(id))
 	_pov_spares.append(KillPovView.mount(self, game, killcam, "KillcamScreen", not _builds_in_frames()))
 	killcam.over.connect(func(_skipped: bool) -> void: _reveal_winner())
 	add_child(killcam)

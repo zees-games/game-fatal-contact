@@ -28,8 +28,15 @@ static var shared: GSWeaponIconStyle = _make()
 const BOLT_TAGS := {&"sniper": &"scoped_bolt", &"marksman": &"scoped_bolt_steel"}
 const BOLT_TAGS_LEVEL := 31
 
+## Sprites gs-ui 40 added; below it the two launchers fall to their silhouettes and smoke keeps the frag sprite.
+const NEW_TAGS := {&"grenade_launcher": &"grenade_launcher", &"quad_launcher": &"quad_launcher", &"smoke": &"smoke_grenade"}
+const NEW_TAGS_LEVEL := 40
+
 
 static func _make() -> GSWeaponIconStyle:
 	var s := GSWeaponIconStyle.new()
-	s.tags = TAGS.merged(BOLT_TAGS, true) if GSAddonApi.build_level("gs_ui") >= BOLT_TAGS_LEVEL else TAGS
+	var level: int = GSAddonApi.build_level("gs_ui")
+	s.tags = TAGS.merged(BOLT_TAGS, true) if level >= BOLT_TAGS_LEVEL else TAGS
+	if level >= NEW_TAGS_LEVEL:
+		s.tags = s.tags.merged(NEW_TAGS, true)
 	return s
