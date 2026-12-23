@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/headless_net_pull_states_parity.gd" id="1_ps"]
+
+[node name="HeadlessNetPullStatesParity" type="Node"]
+script = ExtResource("1_ps")

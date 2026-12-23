@@ -12,6 +12,11 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
 const FcBotsWorld := preload("../game/fc_bots_world.gd")
 const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
+const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
+const FcPlayerBody := preload("../game/fc_player_sim.gd")
+const FcSettledPass := preload("../game/fc_settled_pass.gd")
+const FcWalkRows := preload("../game/fc_walk_rows.gd")
+const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
 ## The 128-player scale harness (nightly arena-128-scale-1). Measures; asserts nothing; prints one `SCALE128 {json}` line. Driven by tools/scale128.sh, which runs it through `heavy`.
 ## `godot --headless --path . res://tools/scale128.tscn -- --role server --bots 64 --tick 33 --seconds 30` (or `--role offline --bots 32 --tick 66 --seconds 20`). [b]server[/b]: GSServer + FcModule with N bots, no client, one physics tick timed three ways (script half between sentinels, TIME_PHYSICS_PROCESS, wall-clock ticks/s).
@@ -366,6 +371,10 @@ func _report(extra: Dictionary) -> void:
 		"mode": ("native" if FcBotPvs.native and GSSim.has(&"pvs") else "script") if FcBotPvs.enabled else "off",
 		"on_net": _pvs_net, "on_game": _pvs_game, "asks": pv[0], "ruled_out": pv[1], "ruled_out_clear": pv[2], "native_mismatch": pv[3],
 	}
+	# Which of the per-player native paths a match took, and how often.
+	out["player_paths"] = {"net_state_pulls": FcNetPullBatch.state_pulls, "walk_passes": FcWalkRows.passes,
+		"spans": FcWalkSpans.taken, "spans_quiet": FcWalkSpans.quiet_taken, "settled": FcSettledPass.turns,
+		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script}
 	print("SCALE128 ", JSON.stringify(out))
 	# One greppable line per run (tools/engaged_bench.sh reads it).
 	print("SERVER_TICK bots=%d p50=%.2f p95=%.2f p99=%.2f mean=%.2f tps=%.1f over=%d shots/min=%.0f kills/min=%.0f respawns/min=%.0f" % [

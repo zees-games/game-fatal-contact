@@ -118,7 +118,7 @@ var _newest_simulated: int = -1
 var _native_pull := FcNetPullNative.new()
 ## The tick FcNetPullBatch last pulled this player for: its own pull skips that tick.
 var _batched_tick := -1
-## His row in gs-sim (FcNetPullBatch.Row), dropped by any other pull: those write fields the row thinks it wrote last.
+## His row in gs-sim (fc_net_pull_row.gd), dropped by any other pull: those write fields the row thinks it wrote last.
 var _pull_row: RefCounted = null
 ## A person's carry mask, kept until his arsenal changes (fc_net_carry.gd).
 var _carry := FcNetCarry.new()
@@ -222,9 +222,11 @@ func _pulls_now() -> bool:
 	return not (skip_idle_pull and bridge != null and _server_owned() and not bridge.snapshot_due())
 
 
-## Whether [code]FcNetPullBatch.pull_all[/code] should pull this player for [param tick]: the server's copy, not yet pulled, read by somebody.
-func batch_wants(tick: int) -> bool:
-	return player != null and _batched_tick != tick and identity != null and identity.is_authoritative and _pulls_now()
+## Whether [code]FcNetPullBatch.pull_all[/code] should pull this player for [param tick]: the server's copy, not yet pulled, read
+## by somebody ([param due]: the bridge's [code]snapshot_due[/code], asked once for all).
+func batch_wants(tick: int, due: bool) -> bool:
+	return player != null and _batched_tick != tick and identity != null and identity.is_authoritative \
+			and (due or not (skip_idle_pull and _server_owned()))
 
 
 ## One predicted tick, which may be a replay.
