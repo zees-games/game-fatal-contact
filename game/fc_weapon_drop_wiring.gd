@@ -10,6 +10,7 @@ const KillPovRules := preload("fc_kill_pov.gd")
 ## The [E] panel over a dropped weapon: the addon draws 1.6 (three lines of text as tall as the rifle); this is the size of the HUD's own prompt.
 const PANEL_TEXT_SCALE := 1.0
 const FitCache := preload("fc_drop_fit_cache.gd")
+const FcGlassTrace := preload("fc_glass_trace.gd")
 
 ## Cvar [code]fc_drop_idle_skip[/code]: 1 lets a player with no drop or use key down this tick or last go straight to
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
@@ -341,6 +342,9 @@ static func hook_shots(game) -> void:
 		var found := drops.raycast(from, from + dir * dist)
 		if not found.is_empty():
 			var _pushed := drops.hit(int(found["id"]), found["point"], dir, 3.0)
+	if trace is FcGlassTrace:
+		(trace as FcGlassTrace).drops = drops
+		(trace as FcGlassTrace).drops_observer = trace.ray_observer
 	trace.sphere_observer = func(centre: Vector3, radius: float) -> void:
 		if drops.count() > 0:
 			var _n := drops.blast(centre, radius, 8.0)
