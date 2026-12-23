@@ -2,7 +2,7 @@ extends RefCounted
 
 ## A remote body strides by the ground it covers, not by the velocity it replicates. The FC judge (fc-avatar-footage-parts-1) saw a bot pushing into
 ## the stair block on dm_atrium run on the spot (moonwalk) and lean its head and gun into the wall: the mover kept a run velocity while the drawn body
-## stood still. Checked on [method FcPlayer._stride_velocity], the one value the script path, the native rows and the parity check all read.
+## stood still. Checked on [method FcPlayer._stride_velocity], the rule `GSSimRemoteRender.stride_anim` repeats and the parity check compares it with.
 
 const FcPlayer := preload("../game/fc_player.gd")
 

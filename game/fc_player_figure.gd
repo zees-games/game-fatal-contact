@@ -98,6 +98,11 @@ static func _drop_freed_figures() -> void:
 ## Values per body of the native motion rows ([method _queue_anim]) and of their answers.
 const ANIM_IN := 14
 const ANIM_OUT := 7
+## Values more in each with `GSSimRemoteRender.stride_anim`, which steps the stride ([method _stride_velocity]) as well.
+const STRIDE_IN := 5
+const STRIDE_OUT := 4
+## Whether the library has it: 1 yes, 0 no, -1 not asked yet.
+static var _stride_there := -1
 ## True only while [method close_render_batch] runs the deferred anim pass: [method _animate_figure] then queues the body.
 static var _anim_queueing := false
 static var _q_anim: Array[Node3D] = []
@@ -134,7 +139,8 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
 			figure.resume()
 
-	var v := _stride_velocity(drawn, delta)
+	var queued_stride := _anim_queueing and _stride_native()
+	var v := drawn.velocity if queued_stride else _stride_velocity(drawn, delta)
 	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
 	var motion := _figure_motion
 	motion["on_floor"] = drawn.mode == GSFpsState.Mode.GROUND
@@ -147,7 +153,8 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["climbing"] = drawn.mode == ladder.mode_id
 	motion["alive"] = is_alive()
 	motion["wall_running"] = drawn.is_wall_running()
-	motion["velocity"] = v
+	if not queued_stride:
+		motion["velocity"] = v
 	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
 	if _anim_queueing:
 		_queue_anim(drawn, delta, seq)
@@ -188,6 +195,27 @@ func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
 	var cut := _stride_scale if speed * _stride_scale >= STRIDE_MIN_SPEED or speed <= STRIDE_MIN_SPEED else 0.0
 	_stride_v = Vector3(v.x * cut, v.y, v.z * cut)
 	return _stride_v
+
+
+## Whether the native anim call steps the stride too. An older library does not: the script steps it before queueing.
+static func _stride_native() -> bool:
+	if _stride_there < 0:
+		_stride_there = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"stride_anim") else 0
+	return _stride_there == 1
+
+
+## Takes the stride the native anim call stepped, from entry [param o] of [param out]. Returns whether it is the script's.
+func _take_stride(out: PackedFloat64Array, o: int, drawn: GSFpsState, delta: float) -> bool:
+	var v := Vector3(out[o], out[o + 1], out[o + 2])
+	var scale_now := out[o + 3]
+	var same := not render_parity or (_stride_velocity(drawn, delta) == v and _stride_scale == scale_now)
+	_stride_v = v
+	_stride_scale = scale_now
+	_stride_from = drawn.position
+	_stride_seeded = true
+	_stride_frame = Engine.get_process_frames()
+	_figure_motion["velocity"] = v
+	return same
 
 
 ## The ground speed below which the stride is not cut (a standing body's drift is the clip's own).
@@ -417,15 +445,18 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 		_q_anim.resize(_q_anim_n)
 		_q_anim_drawn.resize(_q_anim_n)
 		_q_anim_delta.resize(_q_anim_n)
-	if _q_anim_rows.size() < _q_anim_n * ANIM_IN:
-		_q_anim_rows.resize(_q_anim_n * ANIM_IN)
+	var strides := _stride_native()
+	var width := ANIM_IN + STRIDE_IN if strides else ANIM_IN
+	if _q_anim_rows.size() < _q_anim_n * width:
+		_q_anim_rows.resize(_q_anim_n * width)
 	_q_anim[i] = self
 	_q_anim_drawn[i] = drawn
 	_q_anim_delta[i] = delta
-	var v := _stride_v
+	var stepped := _stride_frame == Engine.get_process_frames()
+	var v := drawn.velocity if strides and not stepped else _stride_v
 	var p := drawn.position
 	var n := drawn.wall_normal
-	var r := i * ANIM_IN
+	var r := i * width
 	var rows := _q_anim_rows
 	rows[r] = v.x
 	rows[r + 1] = v.y
@@ -442,11 +473,18 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 12] = seq
 	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE else 0.0
 	_figure_fire_seq = seq
+	if strides:
+		rows[r + 14] = _stride_from.x
+		rows[r + 15] = _stride_from.z
+		rows[r + 16] = -1.0 if stepped else (1.0 if _stride_seeded else 0.0)
+		rows[r + 17] = _stride_scale
+		rows[r + 18] = delta
 
 
 ## Hands the figure what the native anim call answered: [param out] from [param o], seven values (speed, aim, wall plane
 ## normal and d, swing). [param row] is this body's input row, for the parity check.
 func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row: int, drawn: GSFpsState, delta: float) -> void:
+	var stride_same := _take_stride(out, o + ANIM_OUT, drawn, delta) if _stride_native() else true
 	var wall := Plane(Vector3(out[o + 2], out[o + 3], out[o + 4]), out[o + 5])
 	var motion := _figure_motion
 	motion["wall"] = wall
@@ -463,8 +501,8 @@ func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row:
 		var plane := Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 		var aim := deg_to_rad(drawn.pitch)
 		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == HOLD_MELEE
-		if not _parity_count(&"r_anim", speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
-			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_anim", {"body": str(name), "speed": [out[o], speed], "aim": [out[o + 1], aim], "wall": [wall, plane], "swing": [swing, swung]})  # perf-lint: allow all a render parity mismatch only
+		if not _parity_count(&"r_anim", stride_same and speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
+			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_anim", {"body": str(name), "speed": [out[o], speed], "aim": [out[o + 1], aim], "wall": [wall, plane], "swing": [swing, swung], "stride": stride_same})  # perf-lint: allow all a render parity mismatch only
 	_animate_windup()
 	_step_figure(out[o], delta)
 
@@ -476,10 +514,13 @@ static func _apply_queued_anim() -> void:
 	if n == 0:
 		return
 	_q_anim_n = 0
-	if _q_anim_rows.size() != n * ANIM_IN:
-		_q_anim_rows.resize(n * ANIM_IN)
-	var out: PackedFloat64Array = _render.anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := out.size() == n * ANIM_OUT
+	var strides := _stride_native()
+	var width := ANIM_IN + STRIDE_IN if strides else ANIM_IN
+	var answer := ANIM_OUT + STRIDE_OUT if strides else ANIM_OUT
+	if _q_anim_rows.size() != n * width:
+		_q_anim_rows.resize(n * width)
+	var out: PackedFloat64Array = _render.stride_anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP) if strides else _render.anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
+	var native := out.size() == n * answer
 	for i in n:
 		var body = _q_anim[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		_q_anim[i] = null
@@ -488,9 +529,9 @@ static func _apply_queued_anim() -> void:
 		if not is_instance_valid(body) or body.figure == null:
 			continue
 		if native:
-			body._apply_anim(out, i * ANIM_OUT, _q_anim_rows, i * ANIM_IN, drawn, _q_anim_delta[i])
+			body._apply_anim(out, i * answer, _q_anim_rows, i * width, drawn, _q_anim_delta[i])
 		else:
-			body._figure_fire_seq = int(_q_anim_rows[i * ANIM_IN + 11])
+			body._figure_fire_seq = int(_q_anim_rows[i * width + 11])
 			body._animate_figure(drawn, _q_anim_delta[i])
 
 
