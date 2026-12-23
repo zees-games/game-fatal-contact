@@ -261,9 +261,7 @@ func _run_second(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 
 	await _check_pickup_while_looking_down(game, drops, player, snap, other)
 
-	_check_railgun_slot()
-	_check_world_finish()
-	_check_look_over_budget()
+	_check_drop_looks()
 	_check_pickup_panel(game, drops, player, rules, snap)
 
 	await _check_single_tap_under_lag(game, drops, player, snap, other, held_def)
@@ -509,6 +507,12 @@ func _check_railgun_slot() -> void:
 
 ## footage-1217 seg3 #42: dropped rifles lay as flat black shapes. Every weapon's dropped look, as the client draws it: each surface's
 ## drawn material (override, else the mesh's) is not near-black and not mirror metal (no reflection to show in most rooms, so black).
+func _check_drop_looks() -> void:
+	_check_railgun_slot()
+	_check_world_finish()
+	_check_look_over_budget()
+
+
 ## A frame that has spent its model budget still hands the drop layer a built model the first time it sees a weapon:
 ## the drop box is measured from it, once.
 func _check_look_over_budget() -> void:
