@@ -43,6 +43,11 @@ static func net(id: int, fire: GSWeaponCommand) -> void:
 		_net.append_array(PackedInt64Array([id, fire.buttons, fire.slot]))
 
 
+## The same for many: `player id, buttons, wanted slot` of each.
+static func net_all(told: PackedInt64Array) -> void:
+	_net.append_array(told)
+
+
 ## Every command is made: the game may tick on them.
 static func seal() -> void:
 	if to != null and (_net.is_empty() or to.tell_commands(_net)):

@@ -6,6 +6,7 @@ extends RefCounted
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcRosterBots := preload("fc_roster_bots.gd")
 
 ## Whether gs-sim presses the bots' buttons; the same commands either way.
 static var enabled := true
@@ -32,6 +33,8 @@ const THROW := 7
 
 ## Whether the table's throws are the minds'; false hands them over before the next call.
 var synced := false
+## The loops over the bots in gs-sim (cvar bot_native_roster).
+var roster := FcRosterBots.new()
 var _ints := PackedInt64Array()
 var _floats := PackedFloat64Array()
 var _at := PackedVector3Array()
@@ -63,19 +66,22 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 	_shared[0] = FcBots.think_floor
 	_shared[1] = FcBots.think_floor_engaged
 	_shared[2] = AwWeaponIds.thrown_slot()
-	for k in n:
-		var bot: FcPlayer = players[pending[k]]
-		var mind: FcBots.Mind = minds[pending[k]]
-		var t_after := Time.get_ticks_usec()
-		FcBots.steer_intent(game, bot, mind, tick, tick_rate)
-		_push(k, pending[k], bot, mind, tick, tick_rate)
-		FcFrameProbe.add(&"bot_after", t_after)
+	var t_after := Time.get_ticks_usec()
+	var left: Variant = roster.push(players, minds, pending, tick, tick_rate)
+	if left != null:
+		_push_left(left, game, players, minds, pending, tick, tick_rate)
+	else:
+		for k in n:
+			var i := pending[k]
+			FcBots.steer_intent(game, players[i], minds[i], tick, tick_rate)
+			_push(k, i, players[i], minds[i], tick, tick_rate)
+	FcFrameProbe.add(&"bot_after", t_after)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, _ints, _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
 	if got.size() < n * MADE or (got.size() - n * MADE) % THROW != 0:
 		return false
 	native_thinks += n
-	for k in n:
+	for k in (0 if left != null and roster.ready().take(got, minds, players, pending, out) else n):
 		var mind: FcBots.Mind = minds[pending[k]]
 		mind.out = FcBots.pair_of(mind)
 		_take(got, k * MADE, players[pending[k]], mind)
@@ -89,6 +95,32 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 		mind.throw_cook_from = int(got[at + 6])
 	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
 	return true
+
+
+## The rows [code]GSSimRosterBots.push[/code] read, and script's part of the ones in [param left], in row order: gs-sim takes the
+## recoil numbers in turn.
+func _push_left(left: PackedInt32Array, game: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int],
+		tick: int, tick_rate: float) -> void:
+	var native := roster.ready()
+	_ints = native.ints()
+	_floats = native.floats()
+	_at = native.ats()
+	for at in range(0, left.size(), 2):
+		var k := left[at]
+		var bot: FcPlayer = players[pending[k]]
+		var mind: FcBots.Mind = minds[pending[k]]
+		if left[at + 1] == FcRosterBots.RECOIL:
+			_ints[k * INTS + 1] |= _add_recoil(bot, mind)
+			continue
+		FcBots.steer_intent(game, bot, mind, tick, tick_rate)
+		_push(k, pending[k], bot, mind, tick, tick_rate)
+
+
+## [param bot]'s recoil numbers for this call, if its gun has any: the flag that says so, else 0.
+func _add_recoil(bot: FcPlayer, mind: FcBots.Mind) -> int:
+	var recoil := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
+	_recoil.append_array(recoil)
+	return 0 if recoil.is_empty() else RECOILS
 
 
 ## One bot's intent as row [param k], with what the arsenal says when a throw or a gun change could need it.
@@ -125,10 +157,7 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick: int, tick_r
 		elif FcBots._has_throwable(arsenal):
 			flags |= ARMED
 	if FcBots.recoil_compensation and arsenal != null and (intent.fire or throwing or intent.throw):
-		var recoil := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
-		if not recoil.is_empty():
-			flags |= RECOILS
-			_recoil.append_array(recoil)
+		flags |= _add_recoil(bot, mind)
 	var i := k * INTS
 	_ints[i] = row
 	_ints[i + 1] = flags

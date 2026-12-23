@@ -111,6 +111,9 @@ func coast(coasting: PackedInt32Array, firing: PackedInt32Array, recoil: PackedF
 		FcWalkTold.to = null
 		let_go()
 		return false
+	var native := _commands.roster.ready()
+	if native != null and native.coast(got, coasting, _minds, out):
+		return true
 	for k in n:
 		var pair := FcBots.pair_of(_minds[coasting[k]])
 		var move: GSFpsCommand = pair[0]

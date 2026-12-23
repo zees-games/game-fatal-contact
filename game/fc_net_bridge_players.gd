@@ -11,6 +11,7 @@ const FcBots := preload("fc_bots.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewServer := preload("fc_killview_server.gd")
+const FcRosterBots := preload("fc_roster_bots.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 const FcScoreWire := preload("fc_score_wire.gd")
 
@@ -37,6 +38,7 @@ var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
 var _command_table: Dictionary = {}
 var _driven: Array[FcPlayerNet] = []
+var _roster_bots := FcRosterBots.new()
 var _driven_players: Array[FcPlayer] = []
 var _driven_minds: Array[FcBots.Mind] = []
 
@@ -330,7 +332,7 @@ func _commands() -> Dictionary:
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []
 	t_part = FcBotThreads.phase_start()
-	for i in _driven.size():
+	for i in (0 if _roster_bots.drive(_driven, made_all) else _driven.size()):
 		var behaviour := _driven[i]
 		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, _driven_players[i], _driven_minds[i], _tick, float(game.tick_rate))
 		behaviour.last_move = made[0]
@@ -343,19 +345,7 @@ func _commands() -> Dictionary:
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
 
-	var tell := FcWalkTold.to != null
-	for session_id in _behaviours:
-		var behaviour: FcPlayerNet = _behaviours[session_id]
-		if tell and not _bot_minds.has(session_id):
-			FcWalkTold.net(int(session_id), behaviour.last_fire)
-		# The lag as it was sent, on a repeated command too (the lost command carried the same; headless_net measures it). The fourth is the tick it
-		# was measured from (the command's own, -1 for a bot): the shot rewinds from it, not from the tick the server applied the command on.
-		var row := behaviour.command_row
-		row[0] = behaviour.last_move
-		row[1] = behaviour.last_fire
-		row[2] = behaviour.last_view_lag
-		row[3] = behaviour.last_view_base
-		out[int(session_id)] = row
+	_roster_bots.table(_behaviours, _bot_minds, out)
 	if t_lap != 0: FcFrameProbe.lap(&"bc_table", t_lap)
 
 	return out

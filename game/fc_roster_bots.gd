@@ -1,0 +1,84 @@
+extends RefCounted
+## The loops over the bots' own objects around gs-sim's bot table, and the tick's command table (cvar bot_native_roster,
+## docs/native-server-tick.md): [code]GSSimRosterBots[/code] reads the intents and leaves the commands, where
+## [FcBotCommands], [FcBotState] and the net bridge walk the bots in script. What it does not know it hands back untouched.
+
+const FcBots := preload("fc_bots.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
+const FcPlayer := preload("fc_player.gd")
+const FcPlayerNet := preload("fc_player_net.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
+
+## What [code]push[/code] left to script for a row: its recoil numbers, else all of it.
+const RECOIL := 1
+
+## cvar bot_native_roster: 1 works the bots' objects in gs-sim, 0 with the script loops (the fallback).
+static var enabled := true
+## Bots pressed here since start, and those handed back to script.
+static var taken: int = 0
+static var refused: int = 0
+static var _missing := false
+
+var _native: Object = null
+
+
+## The native loops, or null when they are off or gs-sim lacks them.
+func ready() -> Object:
+	if not enabled or _missing:
+		return null
+	if _native == null:
+		if not GSSim.has(&"roster_bots"):
+			_missing = true
+			FcNativePhases.warn_lacks("bot_native_roster", "GSSimRosterBots")
+			return null
+		_native = ClassDB.instantiate(&"GSSimRosterBots")
+	return _native
+
+
+## The [param pending] bots' rows of `GSSimBotTable.act`, as `[row, what is left]` pairs for script; null when script reads
+## every bot: no library, bots of two worlds, or a surf map, whose pilot steers each.
+func push(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int], tick: int, tick_rate: float) -> Variant:
+	var native := ready()
+	var world: FcBots.World = minds[pending[0]].t_world if native != null and not pending.is_empty() else null
+	if world == null or world.surf_at(tick) != null:
+		return null
+	var left: PackedInt32Array = native.push(minds, players, pending, world, world.woken, world.brains, Vector2i(tick, FcBots.GUN_CHECK_EVERY),
+			tick_rate, FcBots.coasting_on(), FcBots.recoil_compensation)
+	var aims: Vector2i = native.tallies()
+	FcNativePhases.native_calls[FcNativePhases.BOTS] += aims.x
+	FcNativePhases.script_calls[FcNativePhases.BOTS] += aims.y
+	taken += aims.x + aims.y
+	refused += pending.size() - aims.x - aims.y
+	return left
+
+
+## Each bot's command pair of [param made] in its net; false for the script loop.
+func drive(driven: Array[FcPlayerNet], made: Array) -> bool:
+	var native := ready()
+	if native == null or made.size() != driven.size():
+		return false
+	native.drive(driven, made)
+	return true
+
+
+## Every net's command row into [param out] by player id, and what [FcWalkTold] is told of those that are no bots.
+func table(nets: Dictionary, bots: Dictionary, out: Dictionary) -> void:
+	var tell := FcWalkTold.to != null
+	var native := ready()
+	if native != null:
+		var told: PackedInt64Array = native.table(nets, out, bots, tell)
+		if not told.is_empty():
+			FcWalkTold.net_all(told)
+		return
+	for session_id: int in nets:
+		var behaviour: FcPlayerNet = nets[session_id]
+		if tell and not bots.has(session_id):
+			FcWalkTold.net(session_id, behaviour.last_fire)
+		# The lag as it was sent, on a repeated command too (the lost command carried the same; headless_net measures it). The fourth is the tick it
+		# was measured from (the command's own, -1 for a bot): the shot rewinds from it, not from the tick the server applied the command on.
+		var row := behaviour.command_row
+		row[0] = behaviour.last_move
+		row[1] = behaviour.last_fire
+		row[2] = behaviour.last_view_lag
+		row[3] = behaviour.last_view_base
+		out[session_id] = row
