@@ -3,6 +3,7 @@ extends Node
 const FcGame := preload("fc_game.gd")
 const FcNetLink := preload("fc_net_link.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcChatRelay := preload("fc_chat_relay.gd")
 const FcModTools := preload("fc_mod_tools.gd")
 
 ## Chat, voice and moderation on a dedicated Fatal Contact server.
@@ -227,7 +228,8 @@ func _build_relay() -> GSResult:
 		)
 		return GSResult.success(null)
 
-	relay = GSChatRelay.new()
+	relay = FcChatRelay.new()
+	(relay as FcChatRelay).server = server
 	relay.name = "ChatRelay"
 	relay.router = chat
 	relay.config = relay_config
