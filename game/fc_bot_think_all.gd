@@ -22,14 +22,14 @@ static func run(jobs: Array[FcBots.Mind], threads: int) -> Array[FcBots.Mind]:
 		if _all == null:
 			_has = false
 			return jobs
-	var brains: Array[GSBotBrain] = []
-	var mes: Array[GSBotContact] = []
+	var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc once a tick, not per bot
+	var mes: Array[GSBotContact] = []  # perf-lint: allow alloc once a tick, not per bot
 	for mind: FcBots.Mind in jobs:
 		brains.append(mind.brain)
 		mes.append(mind.t_me)
 	var world: FcBots.World = jobs[0].t_world
 	var intents: Array[GSBotIntent] = _all.call(&"run", brains, mes, world, world.now(), maxi(threads, 1))  # perf-lint: allow dynamic_call once a tick; gs-bot 78 is above the floor
-	var rest: Array[FcBots.Mind] = []
+	var rest: Array[FcBots.Mind] = []  # perf-lint: allow alloc once a tick, not per bot
 	for i in jobs.size():
 		if intents[i] == null:
 			rest.append(jobs[i])

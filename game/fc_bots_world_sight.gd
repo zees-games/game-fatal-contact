@@ -30,6 +30,8 @@ class SightWorld:
 		return _ray_par(from, from + (to - from) / distance * distance, (base & ~glass.glass_mask) if glass != null else base).is_empty()
 
 	func line_of_sight(from: Vector3, to: Vector3) -> bool:
+		if not sight_blockers.is_empty() and _in_smoke(from, to):
+			return false
 		if par:
 			if pvs.active != null and not pvs.open(from, to):
 				return _pvs_ruled_out(from, to)
@@ -38,6 +40,31 @@ class SightWorld:
 		var seen := _pvs_ruled_out(from, to) if pvs.active != null and not pvs.open(from, to) else _line_of_sight(from, to)
 		FcFrameProbe.add(&"bot_los", t_los)
 		return seen
+
+	## The sight blockers (smoke clouds) as x, y, z, radius rows, packed again only when one starts or ends; par_begin's
+	## bind packs them before a worker reads them.
+	var _smoke := PackedFloat64Array()
+	var _smoke_stamp: int = 0
+
+	func _smoke_rows() -> PackedFloat64Array:
+		var stamp := sight_stamp()
+		if stamp != _smoke_stamp:
+			_smoke_stamp = stamp
+			_smoke = PackedFloat64Array()
+			for id: int in sight_blockers:
+				var b: Dictionary = sight_blockers[id]  # perf-lint: allow untyped_array gs-bot's own store, read when a smoke starts or ends
+				var c: Vector3 = b["center"]
+				for v: float in [c.x, c.y, c.z, float(b["radius"])]:  # perf-lint: allow alloc once per smoke
+					var _full := _smoke.append(v)
+		return _smoke
+
+	## Whether a sight blocker lies on the line, as [method GSBotWorld.line_of_sight] asks it.
+	func _in_smoke(from: Vector3, to: Vector3) -> bool:
+		var rows := _smoke_rows()
+		for i in range(0, rows.size(), 4):
+			if segment_hits_sphere(from, to, Vector3(rows[i], rows[i + 1], rows[i + 2]), rows[i + 3]):
+				return true
+		return false
 
 	## A sight the map's PVS ruled out: blocked; with `fc_bot_pvs_verify`, the ray's own answer, a clear one counted.
 	func _pvs_ruled_out(from: Vector3, to: Vector3) -> bool:
@@ -176,6 +203,10 @@ class SightWorld:
 	## [method sight_callable]'s answer on the main thread, bound once per tick ([member _sight_at]).
 	var _sight_main: Callable = Callable()
 	var _sight_at: int = -1
+	## [method sight_stamp] at the last bind: a smoke set off later in the tick binds again.
+	var _sight_stamp: int = 0
+	## Whether the native ray was last handed a sight blocker.
+	var _sight_smoke: bool = false
 
 	## gs-bot's hook: the native ray's [code]clear[/code] when this world's sight is the one plain engine ray
 	## [method _sight_ray] / [method _los_par] ask (a plain physics or glass trace; the jail glass rule goes with it),
@@ -183,20 +214,23 @@ class SightWorld:
 	func sight_callable() -> Callable:
 		if par:
 			return _sight_par
-		if _sight_at != _tick or not _sight_main.is_valid():
+		var stamp := sight_stamp()
+		if _sight_at != _tick or _sight_stamp != stamp or not _sight_main.is_valid():
 			_sight_at = _tick
+			_sight_stamp = stamp
 			_sight_main = _sight_bind()
 		return _sight_main
 
 	## The native ray bound to this moment's trace, or [method line_of_sight] when the ray does not answer the same.
 	func _sight_bind(for_par: bool = false) -> Callable:
 		var script_sight := line_of_sight
+		var _packed := _smoke_rows()
 		if not native_sight:
 			return script_sight
 		if not _sight_tried:
 			_sight_tried = true
 			_create_sight_native()
-		if _sight_native == null:
+		if _sight_native == null or not _bind_spheres():
 			return script_sight
 		# The jail glass rule, as _line_of_sight (main thread: the collision root's space) and _los_par
 		# (par_begin's space) ask it: the native ray asks it too, for rays from inside the cell.
@@ -222,3 +256,15 @@ class SightWorld:
 		if ClassDB.class_exists(&"GSSimSightRay"):
 			_sight_native = ClassDB.instantiate(&"GSSimSightRay")
 			_sight_clear = Callable(_sight_native, &"clear")
+
+	## Hands the native ray this world's sight blockers; false when there are some and this gs-sim's ray cannot take
+	## them, so script asks them.
+	func _bind_spheres() -> bool:
+		var rows := _smoke_rows()
+		if rows.is_empty() and not _sight_smoke:
+			return true
+		if not _sight_native.has_method(&"set_spheres"):
+			return false
+		_sight_native.call(&"set_spheres", rows)  # perf-lint: allow dynamic_call at most once a tick, while a smoke is up; only newer gs-sims have it
+		_sight_smoke = not rows.is_empty()
+		return true

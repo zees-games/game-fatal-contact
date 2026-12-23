@@ -183,11 +183,11 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 ## The --brain-us profile: threaded brains timed into their own clocks; the main thread adds them up here, after the
 ## join and outside bot_brain (gs-bot 40). Off: one static read a tick.
 static func _merge(jobs: Array[FcBots.Mind]) -> void:
-	if FcBots.brain_merge and (GSBotBrain as GDScript).get(&"phase_timers"):
-		var brains: Array = []
+	if FcBots.brain_merge and (GSBotBrain as GDScript).get(&"phase_timers"):  # perf-lint: allow dynamic_call once a tick; newer gs-bots only
+		var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc only while the phase timers are on
 		for mind: FcBots.Mind in jobs:
 			brains.append(mind.brain)
-		(GSBotBrain as GDScript).call(&"merge_phases", brains)
+		(GSBotBrain as GDScript).call(&"merge_phases", brains)  # perf-lint: allow dynamic_call only while the phase timers are on
 
 
 ## Takes brains off the shared queue until it is empty.
