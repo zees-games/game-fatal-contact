@@ -1,6 +1,7 @@
 extends RefCounted
 ## headless_viewarms' firing-hand wrap measure, split out for the file size gate.
 
+const Cuff := preload("viewarms_cuff.gd")
 const FcViewArms := preload("../game/fc_view_arms.gd")
 const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
@@ -110,6 +111,7 @@ static func measure(suite: Node) -> Dictionary:
 ## The hip phase's checks of one gun.
 static func hip_checks(suite: Node, me: Node, id: StringName) -> void:
 	suite._check_arms_layer(me, id)
+	Cuff.check(suite, id)
 	grip_follows_pose(suite, id)
 	var hip_seen := ViewarmsScreen.hands(suite._client)
 	print("  note  %s hip: hands on the 16:9 frame%s" % [id, hip_seen.line])
