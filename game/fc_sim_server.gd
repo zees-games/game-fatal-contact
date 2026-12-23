@@ -135,8 +135,8 @@ func _ready() -> void:
 	if not built.ok:
 		_die("Fatal Contact could not be built: %s" % built.error.message)
 		return
-	# As FcServer does: without it the boot map's match stays IDLE (nobody spawns, no
-	# rounds) until the first host_change restarts it.
+	var _logged := game.match_state_changed.connect(_print_match_state)
+	# As FcServer does: without it the boot map's match stays IDLE (nobody spawns, no rounds) until the first host_change restarts it.
 	game.start(0)
 	_add_workbench(binder, proof)
 	var config := _server_config(port, game.tick_rate, data)
@@ -770,6 +770,11 @@ static func phases_line(ticks: int) -> String:
 		calls.fill(0)
 		brain.set(&"phase_calls", calls)
 	return "SIM_HOST_PHASES ms/tick | " + ", ".join(parts)
+
+
+## One line per match state change (round ends, new rounds, warmup), kept in a player's log too: the server logs at `warn`, which hides gs-match's own.
+func _print_match_state(from: GSMatch.State, to: GSMatch.State) -> void:
+	print("SIM_HOST_MATCH %s %s -> %s round=%d %s" % [Time.get_datetime_string_from_system(), GSMatch.State.keys()[from], GSMatch.State.keys()[to], _game.match_node.round_number if _game.match_node != null else 0, preload("fc_profiler_context.gd").game_context(_game)])  # check-logging: allow print (the SIM_HOST lines are what a player's server log is read by)  # perf-lint: allow string_build (once per match state change, not per tick)
 
 
 func _die(why: String) -> void:
