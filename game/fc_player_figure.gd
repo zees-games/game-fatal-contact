@@ -464,7 +464,14 @@ static func _sidearm_style() -> Resource:
 ## gun at port arms and the body in the sprint's deep lean (SWAT judge, fc-swat-gait-arms-1).
 func _figure_hold_rest(kind: int, drawn: GSFpsState) -> void:
 	figure.set_hold(kind)
-	_figure_motion["sprinting"] = drawn.sprinting
+	_figure_motion["sprinting"] = _sprinting_from_wire(drawn) if mirrored else drawn.sprinting
+
+
+## [code]sprinting[/code] is not on the wire: another player's sprint is read from the buttons that are.
+func _sprinting_from_wire(drawn: GSFpsState) -> bool:
+	var held := drawn.previous_buttons
+	return (held & GSFpsCommand.BUTTON_SPRINT) != 0 and (held & (GSFpsCommand.BUTTON_CROUCH | GSFpsCommand.BUTTON_WALK)) == 0 \
+		and drawn.horizontal_speed() > 1.0
 
 
 ## Queues this body's motion numbers for the one native anim call of [method close_render_batch]. The queues keep
