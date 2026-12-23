@@ -207,6 +207,7 @@ func _avatar_clip(item: String, body: String, mode: String) -> void:
 			_check_avatar(item, body, mode, me, bot, TeamBodies)
 		_log_support(item, body, i, bot)
 		_log_legs(item, body, i, bot)
+		_log_height(item, body, i, bot)
 		_log_flashes(item, body, i, bot)
 		if i % 12 == 0:
 			_log_meshes(item, body, i, bot)
@@ -557,8 +558,13 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 	if fig == null:
 		return
 	var sk: Skeleton3D = fig.skeleton()
+	# Middle1's joint is the wrist: the hand is judged from the palm, the point the figure seats on the grip (GSHumanoidFigure.PALM_SEAT).
 	var hb := sk.find_bone("Middle1.L")
-	var hand: Vector3 = sk.get_bone_global_pose(hb).origin if hb >= 0 else Vector3.INF
+	var wrist: Vector3 = sk.get_bone_global_pose(hb).origin if hb >= 0 else Vector3.INF
+	var knuckles := sk.get_bone_children(hb) if hb >= 0 else PackedInt32Array()
+	var hand := wrist
+	if not knuckles.is_empty():
+		hand = sk.get_bone_global_pose(hb) * (sk.get_bone_pose_position(knuckles[0]) * GSHumanoidFigure.PALM_SEAT)
 	var carry: Variant = fig.carry
 	var grip: Vector3 = carry.support_grip
 	var target: Variant = fig.call(&"_support_target") if grip.is_finite() or fig.support_point.is_finite() else null
@@ -580,7 +586,7 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 		"hand_to_grip": snappedf(hand.distance_to(grip), 0.001) if grip.is_finite() and hand.is_finite() else -1.0,
 		"sp_shoulder": snappedf(sk.global_transform.origin.distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 		"sp_vs_grip_world": snappedf((sk.global_transform * grip).distance_to(fig.support_point), 0.001) if grip.is_finite() and fig.support_point.is_finite() else -1.0,
-		"arm_len": snappedf(sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin.distance_to(hand) * sk.global_transform.basis.get_scale().x, 0.001) if hb >= 0 else -1.0,
+		"arm_len": snappedf(sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin.distance_to(wrist) * sk.global_transform.basis.get_scale().x, 0.001) if hb >= 0 else -1.0,
 		"sp_to_shoulder": snappedf((sk.global_transform * sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin).distance_to(fig.support_point), 0.001) if fig.support_point.is_finite() else -1.0,
 		"scale": str(sk.global_transform.basis.get_scale()), "wm": _wm_probe(bot, fig),
 		"fig_yaw": snappedf(rad_to_deg((fig as Node3D).global_rotation.y), 0.1), "gun_yaw": _gun_yaw(bot), "gun_pitch": _gun_pitch(bot)}))
@@ -696,6 +702,34 @@ func _log_legs(item: String, body: String, i: int, bot: Node) -> void:
 	print("AVATARLEG " + JSON.stringify({"splay": snappedf(knee_w / hip_w, 0.01), "toes": toes, "item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "crouch": snappedf(float(fig.get(&"crouch_amount")), 0.01), "speed": snappedf(float(fig.get(&"_st_speed")), 0.1), "hip": snappedf(hip, 0.001), "knees": knees,
 		"spread": snappedf((bones["Foot.L"] as Vector3).distance_to(bones["Foot.R"]) / tall, 0.001), "tall_m": snappedf(tall, 0.01),
 		"hold": int(bot.get(&"_figure_hold_kind")), "wait": bool(bot.get(&"_figure_hold_wait")), "slot": int(bot.arsenal.current_slot()) if bot.get(&"arsenal") != null else -1}))
+
+
+## One AVATARPOP line a frame: the bot's node and figure height against the floor under them and the lower boot, so a vertical pop or floating boots is a
+## number, and a jump or a stair is told apart from a drawing fault. Metres.
+func _log_height(item: String, body: String, i: int, bot: Node) -> void:
+	var fig: Variant = bot.get(&"figure") if bot != null and is_instance_valid(bot) else null
+	if fig == null:
+		return
+	var at: Vector3 = (bot as Node3D).global_position
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.6, at + Vector3.DOWN * 4.0, client._level_mask())
+	var hit: Dictionary = root.world_3d.direct_space_state.intersect_ray(ray)
+	var sk: Skeleton3D = fig.skeleton()
+	var boot := INF
+	var shoe := INF
+	for side in ["L", "R"]:
+		var lower := sk.find_bone("LowerLeg." + side)
+		var foot := sk.find_bone("Foot." + side)
+		if lower < 0 or foot < 0:
+			return
+		var ankle: Vector3 = sk.global_transform * sk.get_bone_global_pose(lower) * (sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(foot).origin)
+		boot = minf(boot, ankle.y)
+		# The shoe is skinned to the Foot bone, an IK control off the root: it can sit apart from the shin's end.
+		shoe = minf(shoe, (sk.global_transform * sk.get_bone_global_pose(foot).origin).y)
+	var state: Variant = bot.controller.state
+	print("AVATARPOP " + JSON.stringify({"item": item, "body": body, "i": i, "bot": str(bot.name), "t": Time.get_ticks_msec(),
+		"x": snappedf(at.x, 0.01), "y": snappedf(at.y, 0.001), "z": snappedf(at.z, 0.01), "fig_y": snappedf((fig as Node3D).global_position.y - at.y, 0.001),
+		"floor": snappedf(at.y - (hit["position"] as Vector3).y, 0.001) if not hit.is_empty() else -99.0, "boot": snappedf(boot - at.y, 0.001), "shoe": snappedf(shoe - at.y, 0.001),
+		"grounded": state.is_grounded(), "vy": snappedf(state.velocity.y, 0.01), "clip": str(fig.get(&"clip"))}))
 
 
 ## One AVATARMESH line now and then: every drawn mesh under the filmed bot but its skinned body, with its box and its distance to each hand,

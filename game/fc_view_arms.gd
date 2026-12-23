@@ -152,10 +152,11 @@ const BODY_SLEEVES_LEVEL := 111
 ## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
 const SLEEVE_TONE_LEAST := 0.27
 ## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas and quantized: the
-## military's trousers (its forearms are bare), the SWAT's forearm. All olive: one tan or teal patch reads as another uniform. The darkest are
+## military's woodland jacket (the print fc-player-classes paints on it: tools/parts_tiles.py camo_print), the SWAT's forearm. No tan or teal
+## patch: it reads as another uniform. The darkest are
 ## lifted at the same hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
-	&"fc_military": PackedColorArray([Color("5e5d46"), Color("817c62"), Color("4c4b38"), Color("454430")]),
+	&"fc_military": PackedColorArray([Color("39461f"), Color("575433"), Color("4f3d21"), Color("374522")]),
 	&"fc_swat": PackedColorArray([Color("5a513d"), Color("726850"), Color("4e4734"), Color("453d2c")]),
 }
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the

@@ -154,6 +154,8 @@ func present(delta: float) -> void:
 		# the body is drawn between ticks here (see `interpolate_body`). The node stays
 		# where the tick put it: the hitboxes hang off it and are the simulation's.
 		var yaw := drawn.yaw
+		if _near_hide_due:
+			_apply_near_hide()
 		if interpolate_body:
 			if body_mesh.global_position != drawn.position:
 				body_mesh.global_position = drawn.position

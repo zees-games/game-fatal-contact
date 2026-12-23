@@ -141,6 +141,12 @@ var _fell: bool = false:
 		_fell = v
 		_tail_changed()
 
+## A remote body is not drawn with the camera nearer than this to its middle (m; [member GeometryInstance3D.visibility_range_begin]): a standing eye is
+## about 0.5 m above the middle, so 0.6 is the camera within about 0.3 m of the body's axis. 0 turns it off.
+static var near_hide_m := 0.6
+## A new figure still waits for [method _apply_near_hide].
+var _near_hide_due := false
+
 ## True when the crest stays level whatever the head does ([constant FcAvatars.LEVEL_CRESTS]).
 var _crest_level := false:
 	set(v):
@@ -535,6 +541,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	# A new figure has no carry class yet: forget the one the old figure was given.
 	_figure_hold_kind = -1
 	body_mesh.add_child(figure)
+	_near_hide_due = true
 	var height := controller.tunables.stand_height if controller != null and controller.tunables != null else FcPlayerTunables.stand_height_m()
 	# In a team mode the side's own body (in a free-for-all one dealt by id), when it has one (fc_team_bodies.gd); else the player's look.
 	_team_worn = FcTeamBodies.wear_key(team, player_id, avatar)
@@ -580,6 +587,17 @@ func _wear(avatar: GSAvatar) -> bool:
 		crest.free()
 
 	return true
+
+## Stops drawing a remote body the camera is inside (a teammate walking through the eye showed its insides). Called
+## from the remote half of [method FcPlayer.present] only, so the local player's own body is never touched.
+func _apply_near_hide() -> void:
+	_near_hide_due = false
+	if body_mesh == null:
+		return
+	for part: Node in body_mesh.find_children("*", "GeometryInstance3D", true, false):  # perf-lint: allow node_lookup once per body built
+		var drawn := part as GeometryInstance3D
+		if drawn.visibility_range_begin <= 0.0:
+			drawn.visibility_range_begin = near_hide_m
 
 ## Something to see a remote player as.
 ##
