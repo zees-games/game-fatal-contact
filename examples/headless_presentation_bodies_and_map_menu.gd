@@ -117,23 +117,33 @@ func _test_bodies_fall() -> void:
 	_test_bodies_fall_critical(g, floor_body, yard, player, client, entry, eleven)
 
 
-## Your own body is drawn as legs only (torso and head shrunk, the cut waist capped) while you live; that
-## view is never what falls.
+## While you live your own figure is drawn cut (legs: no torso or head, a disc on the waist; body: no neck,
+## head or shoulders); neither view is ever what falls. Returns the legs view's corpse.
 func _fall_own_corpse(player: FcPlayer, yard: GSPlayerRagdolls, fall: GSPlayerDeath) -> GSPlayerRagdoll:
-	player.figure.first_person = FcPlayer.OWN_VIEW_LEGS
-	var body: GSPlayerRagdoll = player.fall_body(yard, fall, false)
-	var shrunk := PackedStringArray()
-	var caps := 0
-	if body != null:
-		for skel: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
-			for bone_name: String in ["Abdomen", "Head"]:
-				var bone := skel.find_bone(bone_name)
-				if bone >= 0 and skel.get_bone_pose_scale(bone).x < 0.99:
-					shrunk.append(bone_name)
-		for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-			caps += 1 if m.mesh is CylinderMesh else 0
-	_check(body != null and shrunk.is_empty() and caps == 0,
-		"your own corpse is whole, not the first-person legs (shrunk %s, %d hip caps)" % [str(shrunk), caps])
+	var body: GSPlayerRagdoll = null
+	for view: int in [FcPlayer.OWN_VIEW_BODY, FcPlayer.OWN_VIEW_LEGS]:
+		if body != null:
+			# Seen dead first, or the figure stays down for the next view.
+			player.make_dead()
+			player.present(0.016)
+			player.health.alive = true
+			player.present(0.016)
+		player.figure.first_person = view
+		var cut := _shrunk_bones(player)
+		body = player.fall_body(yard, fall, false)
+		var bones := 0
+		var gone := PackedStringArray()
+		var caps := 0
+		if body != null:
+			for skel: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+				for i in skel.get_bone_count():
+					bones += 1
+					if skel.get_bone_pose_scale(i).x < 0.99:
+						gone.append(skel.get_bone_name(i))
+			for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+				caps += 1 if m.mesh is CylinderMesh else 0
+		_check(cut > 0 and bones > 0 and gone.is_empty() and caps == 0,
+			"your own corpse is whole, not the first-person %s view (%d cut before, %d bones, shrunk %s, %d hip caps)" % ["legs" if view == FcPlayer.OWN_VIEW_LEGS else "body", cut, bones, str(gone), caps])
 	return body
 
 
