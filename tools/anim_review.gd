@@ -30,7 +30,8 @@ const PER_COUNT: PackedStringArray = ["wrong_hand_frames", "hidden_frames"]
 ## without it the clip named a walk showed a run, and the judge read the gait as a sprint on a walk (SWAT judge).
 const AVATAR_ANIMS := {"avatar_walk": [&"gs_fps_forward", &"gs_fps_walk"], "avatar_strafe": [&"gs_fps_left"],
 	"avatar_run": [&"gs_fps_forward", &"gs_fps_sprint"], "avatar_crouch": [&"gs_fps_crouch"],
-	"avatar_crouch_walk": [&"gs_fps_forward", &"gs_fps_crouch"], "avatar_jump": [&"gs_fps_jump"]}
+	"avatar_crouch_walk": [&"gs_fps_forward", &"gs_fps_crouch"], "avatar_jump": [&"gs_fps_jump"],
+	"avatar_back": [&"gs_fps_back"], "avatar_death": []}
 ## Hand pose kinds with no barrel: a knife, fists or a grenade has no muzzle to judge in its fire clip.
 const NO_MUZZLE: Array[StringName] = [&"knife", &"fists", &"grenade"]
 
@@ -44,6 +45,7 @@ var _clip_key := ""
 var _fits := ""
 ## ModelChecks.model_facts per built weapon (instance id): they do not change over a clip.
 var _model_facts := {}
+var _downed := false
 
 
 ## --list prints the scene matrix plan (gs-game docs/visual-qa.md, Scene matrix) and quits without loading the game: one
@@ -184,7 +186,7 @@ func _stage_views() -> void:
 	if arms_node != null:
 		var _arms := GSGameVisualQaViews.tag_layers(arms_node, ARMS_LAYER)
 	var body: Node3D = me.body_mesh
-	if body != null:
+	if body != null and not _downed:
 		body.visible = true
 		body.global_position = me.controller.state.position
 		body.global_rotation = Vector3(0.0, deg_to_rad(float(me.controller.state.yaw)), 0.0)
@@ -428,7 +430,9 @@ func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String
 	if _fits != "":
 		await _ensure_in_hand(me, id, def)
 		await _wear_fits(me, id)
-	if AVATAR_ANIMS.has(a):
+	if a == "avatar_death":
+		res = await _death_clip(me, id, def, wdir)
+	elif AVATAR_ANIMS.has(a):
 		res = await _avatar_clip(a, me, id, def, wdir)
 	elif Moves.handles(a):
 		res = await Moves.clip(self, a, me, id, def, wdir)
@@ -487,6 +491,31 @@ func _avatar_clip(a: String, me, id: StringName, def: GSWeaponDef, wdir: String)
 	me.controller.state.position = start
 	if sampler != null:
 		sampler.call(&"look_at_angles", yaw_was, pitch_was)
+	await _wait(0.6)
+	return res
+
+
+## A death shot from the front: the body as everyone else sees it falls into the client's ragdoll yard, then is mended.
+func _death_clip(me, id: StringName, def: GSWeaponDef, wdir: String) -> Dictionary:
+	var res := {"status": "ok"}
+	await _ensure_in_hand(me, id, def)
+	var yard := client.get(&"ragdolls") as Node3D
+	var made: Array[Node3D] = []
+	await _clip(wdir, "fp_avatar_death", _f(48), func(i: int) -> void:
+		if i != _f(6):
+			return
+		var death := GSPlayerDeath.new()
+		death.direction = Basis(Vector3.UP, deg_to_rad(float(me.controller.state.yaw))).z
+		_downed = true
+		var fell: Node3D = me.fall_body(yard, death)
+		if fell != null:
+			made.append(fell)
+			var _tagged := GSGameVisualQaViews.tag_layers(fell, BODY_LAYER), res)
+	_downed = false
+	for node in made:
+		if is_instance_valid(node):
+			node.queue_free()
+	me.call(&"_mend_body")
 	await _wait(0.6)
 	return res
 

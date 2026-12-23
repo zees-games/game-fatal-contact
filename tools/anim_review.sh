@@ -4,7 +4,7 @@
 # (<weapon>/<clip>.mp4 at --fps, default 60) and a PASS/FAIL report from the glitch metrics.
 #   tools/anim_review.sh <game-dir> <weapon[,weapon]|all> [--anim reload_empty[,draw]] [--avatar] [--unarmed] [--wallrun] [--fps 60] [--frames] [--soft] [--team red|blue] [--fit optic=holo,muzzle=suppressor]
 # --team plays team deathmatch on that side, so the views show its team body (docs/client.md, Avatars).
-# --avatar adds the locomotion clips (avatar_walk, _strafe, _run, _crouch, _crouch_walk, _jump) with the weapon held.
+# --avatar adds the locomotion clips (avatar_walk, _strafe, _run, _crouch, _crouch_walk, _jump, _back, _death) with the weapon held.
 # --wallrun adds avatar_wallrun_left and _right: a sprint and jump along a lab wall into FC's auto wall run.
 # --unarmed adds unarmed_stand, unarmed_walk and unarmed_run: the weapon put down, the bare fists and the unarmed run.
 # Every clip's per-frame numbers go to <weapon>/<clip>_frames.tsv; a FAIL clip's (every clip's with --frames) are printed too.
@@ -39,7 +39,7 @@ while (($#)); do
   esac
 done
 # --avatar adds to whatever --anim names, in either order, and a clip named twice runs once.
-((avatar == 0)) || anims="$anims,avatar_walk,avatar_strafe,avatar_run,avatar_crouch,avatar_crouch_walk,avatar_jump"
+((avatar == 0)) || anims="$anims,avatar_walk,avatar_strafe,avatar_run,avatar_crouch,avatar_crouch_walk,avatar_jump,avatar_back,avatar_death"
 ((wallrun == 0)) || anims="$anims,avatar_wallrun_left,avatar_wallrun_right"
 ((unarmed == 0)) || anims="$anims,unarmed_stand,unarmed_walk,unarmed_run"
 anims=$(tr , '\n' <<< "$anims" | awk 'NF && !seen[$0]++' | paste -sd,)
