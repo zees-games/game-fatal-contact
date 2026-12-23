@@ -62,9 +62,11 @@ func _test_ambience_is_quiet_and_obeys_settings() -> void:
 		_done()
 		return
 	a.ambient.set_process(false)
-	_check(a.mood_for_map()["mood"] == &"industrial", "the built-in halls get the machinery mood")
+	_check(a.mood_for_map()["mood"] == &"open_air", "a map with nothing to go on gets the daytime breeze")
+	p.on_map_changed(&"dm_atrium")
+	_check(a.ambient.effective_mood() == &"industrial", "the built-in halls get the machinery mood")
 	p.on_map_changed(&"surf_ski_2")
-	_check(a.ambient.effective_mood() == &"snow_wind" and a.mood_for_map()["why"] == "name prefix", "a surf map is wind")
+	_check(a.ambient.effective_mood() == &"open_air" and a.mood_for_map()["why"] == "name prefix", "a surf map is wind")
 	p.on_map_changed(&"kz_cave")
 	_check(a.ambient.effective_mood() == &"cave_tunnel", "a climb map is a cave")
 	a.map_lookup = func(id: StringName) -> Variant: return {"meta": {"ambient": {"level": 1.6, "lively": true}}} if id == &"zz_doc" else null

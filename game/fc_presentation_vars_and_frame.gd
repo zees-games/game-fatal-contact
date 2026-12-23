@@ -296,10 +296,11 @@ func on_map_changed(map_id: StringName = &"") -> void:
 		ambience.set_map_bed(bed_for(map_id))
 
 
-## Moods by map name prefix (see [method bed_for]); anything else is a hall of machinery.
+## Moods by map name prefix (see [method bed_for]); the built-in `dm_` halls hum with machinery, and
+## anything else is a daytime breeze unless its sounds vote otherwise.
 const AMBIENT_PREFIXES := {
-	"surf_": &"snow_wind", "kz_": &"cave_tunnel", "climb_": &"cave_tunnel", "xc_": &"cave_tunnel",
-	"bhop_": &"outdoor_night", "bunnyhop": &"outdoor_night",
+	"surf_": &"open_air", "kz_": &"cave_tunnel", "climb_": &"cave_tunnel", "xc_": &"cave_tunnel",
+	"bhop_": &"open_air", "bunnyhop": &"open_air", "dm_": &"industrial",
 }
 
 

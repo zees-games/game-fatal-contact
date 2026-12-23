@@ -438,7 +438,7 @@ func _build_audio() -> GSResult:
 	ambient = GSAmbienceDirector.new()
 	ambient.name = "Ambient"
 	ambient.manager = audio
-	ambient.default_mood = &"industrial"
+	ambient.default_mood = &"open_air"
 	ambient.prefix_moods = AMBIENT_PREFIXES
 	ambient.rules = FcAmbience.make_rules()
 	ambient.beds = ambience
