@@ -30,7 +30,7 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
 	{"id": "snapshots", "cvars": ["net_pack_native", "sv_net_pull_native", "sv_net_pull_weapons_native",
 		"sv_net_pull_content_native", "sv_native_snapshots", "sv_net_pull_apply_native", "sv_net_pull_batch",
-			"sv_net_pull_resident", "sv_net_pull_rest_native", "sv_net_pull_states_native", "sv_net_submit_batch", "sv_killview_native"],
+			"sv_net_pull_resident", "sv_net_pull_rest_native", "sv_net_pull_states_native", "sv_net_pull_roster", "sv_net_submit_batch", "sv_killview_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 
@@ -59,6 +59,11 @@ static func tally(phase: int, native: bool) -> void:
 		native_calls[phase] += 1
 	else:
 		script_calls[phase] += 1
+
+
+## Says that [param cvar] is on but gs-sim has no [param class_id], so its script runs. Each caller asks for its class once.
+static func warn_lacks(cvar: String, class_id: String) -> void:
+	GSLog.warn(CHANNEL, "%s is on but gs-sim has no %s (library missing or older): the script runs" % [cvar, class_id])
 
 
 static func reset_calls() -> void:

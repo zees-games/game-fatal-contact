@@ -2,6 +2,8 @@ extends RefCounted
 ## The roster loops around `GSSimWorld.turns` in gs-sim (cvar sv_native_gun_roster, docs/native-server-tick.md):
 ## [code]GSSimRosterGuns[/code] reads and ends the players' weapon turns, where [code]fc_rust_weapons.gd[/code] walks them in script.
 
+const FcNativePhases := preload("fc_native_phases.gd")
+
 ## Flags of [code]look[/code]: a state a script wrote, other sprint rules than the first player's, a weapon its client fired.
 const DIRTY := 1
 const OTHER_RULES := 2
@@ -25,6 +27,7 @@ func ready() -> Object:
 	if _native == null:
 		if not GSSim.has(&"roster_guns"):
 			_missing = true
+			FcNativePhases.warn_lacks("sv_native_gun_roster", "GSSimRosterGuns")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterGuns")
 		_native.setup(is_plain)

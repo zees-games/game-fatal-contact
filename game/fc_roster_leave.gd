@@ -3,6 +3,7 @@ extends RefCounted
 ## [code]GSSimRosterLeave[/code] writes the players' own objects, where FcGame's [code]_span_left[/code] walks them in script.
 ## It stops at every row it does not know (a settled run's first turn, a player with hooks of its own).
 
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const HULLS := 1
@@ -31,6 +32,7 @@ func ready(delta: float) -> Object:
 	if _native == null:
 		if not GSSim.has(&"roster_leave"):
 			_missing = true
+			FcNativePhases.warn_lacks("sv_native_leave", "GSSimRosterLeave")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterLeave")
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM)

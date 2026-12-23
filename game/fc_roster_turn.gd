@@ -3,6 +3,7 @@ extends RefCounted
 ## docs/native-server-tick.md): [code]GSSimRosterTurn[/code] does FcGame's [code]_finish_batched_player[/code] for a player whose
 ## weapon turn gs-sim takes. A turn it does not know it leaves untouched, and the script finishes that player.
 
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
@@ -38,6 +39,7 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 	if _native == null:
 		if not GSSim.has(&"roster_turn"):
 			_missing = true
+			FcNativePhases.warn_lacks("sv_native_turn_roster", "GSSimRosterTurn")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterTurn")
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)

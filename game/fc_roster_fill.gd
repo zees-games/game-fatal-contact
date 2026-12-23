@@ -3,6 +3,7 @@ extends RefCounted
 ## [code]GSSimRosterFill[/code] reads each player's objects itself, where FcGame's [code]_pc_fill[/code] walks them in script.
 ## A row whose keys are not idle still runs its input in script, and a player or controller with hooks of its own runs those.
 
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## cvar sv_native_fill: 1 fills the players call's rows in gs-sim, 0 with the script loop (the fallback).
@@ -27,6 +28,7 @@ func ready(keys: int) -> Object:
 	if _native == null:
 		if not GSSim.has(&"roster_fill"):
 			_missing = true
+			FcNativePhases.warn_lacks("sv_native_fill", "GSSimRosterFill")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterFill")
 		_native.setup(is_plain, COMMAND, GSFpsState.Mode.GROUND, keys)

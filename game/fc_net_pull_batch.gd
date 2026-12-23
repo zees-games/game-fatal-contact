@@ -7,6 +7,7 @@ const CHANNEL := "fc.net_pull"
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
+const FcNetPullRoster := preload("fc_net_pull_roster.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcWalkViews := preload("fc_walk_views.gd")
 const Row := preload("fc_net_pull_row.gd")
@@ -39,6 +40,8 @@ static var _can_state := false
 static var _state_warned := false
 ## Movement pulls gs-sim read for itself, for the parity suite and a match's report.
 static var state_pulls: int = 0
+## The gather of the players with nothing new but their movement (cvar sv_net_pull_roster).
+static var _roster := FcNetPullRoster.new()
 static var _native: Object = null
 static var _native_tried := false
 static var _min_columns := 0
@@ -164,6 +167,9 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	add_cvar.call("sv_net_pull_states_native", "1" if states_native else "0",
 		"1: gs-sim reads the kept players' movement from the motor rows it already holds (GSSimFpsNetPullBatch.pull_states; needs sv_net_pull_resident and sv_native_tick), but for a player the script moved since; 0: the script hands over every player's columns",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_states_native)
+	add_cvar.call("sv_net_pull_roster", "1" if FcNetPullRoster.enabled else "0",
+		"1: gs-sim gathers the pulls of the players whose weapon and vitals are as last written itself (GSSimNetPullRoster; needs sv_net_pull_states_native and sv_net_pull_rest_native); 0: the script gathers every player's",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_roster)
 
 
 static func _set_enabled(_old: String, new_value: String) -> void:
@@ -184,6 +190,10 @@ static func _set_rest_native(_old: String, new_value: String) -> void:
 
 static func _set_states_native(_old: String, new_value: String) -> void:
 	states_native = new_value.to_float() >= 0.5
+
+
+static func _set_roster(_old: String, new_value: String) -> void:
+	FcNetPullRoster.enabled = new_value.to_float() >= 0.5
 
 
 ## Whether [method pull_all] runs at all: the cvar, the three per-player native cvars it stands in for, and the library.
@@ -224,7 +234,13 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	var due := true
 	# Fine laps (a recording): the script's gather (nb_gather), gs-sim's call and its writes (nb_call); np_* are the rest.
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	for net: Object in nets:
+	var mine := nets
+	_roster.taken = 0
+	if by_state and rests():
+		_sync_wire()
+		mine = _roster.pull(nets, tick, _native, GSFpsNetSync.timer_scale)
+		state_pulls += _roster.taken
+	for net: Object in mine:
 		if net.bridge != bridge:
 			bridge = net.bridge
 			due = bridge == null or bridge.snapshot_due()
@@ -234,7 +250,9 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 			else:
 				_gather(net, natively)
 	if _nets.is_empty():
-		return 0
+		if _roster.taken > 0:
+			FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
+		return _roster.taken
 	if lap != 0: lap = FcFrameProbe.lap(&"nb_gather", lap)
 	_sync_wire()
 	if keeps:
@@ -256,7 +274,7 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	if lap != 0: FcFrameProbe.lap(&"nb_call", lap)
 	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 	_pull_rests(tick)
-	return _nets.size()
+	return _nets.size() + _roster.taken
 
 
 ## Has gs-sim pull the players whose motor rows it holds, and appends the movement of those it left (moved by the script
