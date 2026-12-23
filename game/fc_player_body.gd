@@ -698,7 +698,7 @@ const AIRBORNE_BACK := 0.7
 const LOOK_DOWN_VIEW := Vector2(84.0, 104.0)
 const LOOK_DOWN_FROM := Vector2(50.0, 38.0)
 const LOOK_DOWN_FULL := 88.0
-const LOOK_DOWN_CURVE := Vector2(1.26, 1.2)
+const LOOK_DOWN_CURVE := Vector2(1.36, 1.2)
 const LOOK_DOWN_SHARE := Vector2(1.0, 1.55)
 
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
