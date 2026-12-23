@@ -621,6 +621,8 @@ class FcQueryProvider extends GSQueryProvider:
 
 
 func _register_game() -> void:
+	# A headless server restarts itself for a new version of a delivered pack; GSGameModule's games get this from their base.
+	var _updater := GSGameModule.start_auto_update(server)
 	if server.games == null or server.games.find_game("arena") != null:
 		return
 

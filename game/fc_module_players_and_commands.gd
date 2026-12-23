@@ -385,6 +385,7 @@ func _add(session: GSClientSession) -> void:
 	# Through the bridge, which adds them to the game AND registers them as a replicated entity owned by their peer. `game.add_player` alone gives the server a player nothing is sent about:
 	# the manager only builds snapshots and input buffers for peers it knows, so the server would simulate them perfectly and alone.
 	game.loadout_identity.bind(session)
+	_bind_store(session)
 	var added := bridge.add_player(
 		session.peer_id, session.userid, session.display_name
 	)
@@ -419,6 +420,24 @@ func _add(session: GSClientSession) -> void:
 	log_info("player joined the match", {
 		"userid": session.userid, "name": session.display_name
 	})
+
+
+## Names [param session] to the site store by the key the backbone issued, so what they bought unlocks here. Saved loadouts keep their own keys.
+## Called by name: GameSpice Game takes the resolver from API 98, and an older one goes on as before.
+func _bind_store(session: GSClientSession) -> void:
+	var manager: GSLoadoutManager = game.loadouts
+	if manager == null or GSAddonApi.build_level("gs_game") < 98:
+		return
+	var store: Script = GSGameStoreEntitlements
+	store.call("attach", manager, _site_key_of)
+	store.call("read_ahead", manager, store.call("issued_key", session))
+
+
+## The site's key for the seated player behind a loadout key; "" for a guest, a bot and nobody.
+func _site_key_of(storage_key: String) -> String:
+	var session := server.session_by_userid(game.loadout_identity.id_of(storage_key)) if server != null else null
+	var store: Script = GSGameStoreEntitlements
+	return str(store.call("issued_key", session)) if session != null else ""  # perf-lint: allow all once a loadout read (a join, a spawn, the menu), never per tick
 
 
 func _on_client_disconnected(session: GSClientSession, _reason: String) -> void:
