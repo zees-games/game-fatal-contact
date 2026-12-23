@@ -1,9 +1,7 @@
 extends RefCounted
-## Runs of settled players in the batched walk (cvar sv_native_walk, docs/native-server-tick.md): gs-player-controller's batch
-## offers neighbouring rows together and one [code]GSSimServerTick.walk_span[/code] call decides how many of them are taken and
-## files their hulls, so no hook runs per row. What a settled turn leaves on the player's own objects stays script
-## ([method FcSettledPass.leave]). With sv_native_walk_quiet a run also goes through players whose body is quiet and whose
-## weapon only idles or cools ([method FcSettledPass.quiet_ask_of]): [code]walk_turns[/code]. [code]headless_settled_parity[/code] holds it to the row by row walk.
+## Runs of settled players in the batched walk (cvar sv_native_walk, docs/native-server-tick.md): one
+## [code]GSSimServerTick.walk_span[/code] call takes neighbouring rows, no hook per row; writes stay [method FcSettledPass.leave].
+## sv_native_walk_quiet adds quiet players ([code]walk_turns[/code]). Checked by [code]headless_settled_parity[/code].
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")

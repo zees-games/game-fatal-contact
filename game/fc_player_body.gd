@@ -83,10 +83,8 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 		held.visible = gun_shown
 	return made
 
-## What [method _present_tail] has work for. Each tells the native frame rest ([method _tail_changed]) when it is written.
-## An administrator's `beacon`: a pulsing ring and a column over this player that every client
-## draws, and a ping every client hears, until it is turned off. Set on the server and replicated to
-## everybody (`FcPlayerNet.net_beacon`), who each draw it in [method present].
+## An administrator's `beacon`: a ring, column and ping every client gets until turned off. Set on the server,
+## replicated as `FcPlayerNet.net_beacon`, drawn in [method present].
 var beacon: bool = false:
 	set(v):
 		beacon = v

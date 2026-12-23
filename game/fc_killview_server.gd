@@ -35,10 +35,9 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	eyes_fn = _eyes
 
 
-## One server tick's [method record]: each player keeps a row every 1/record_hz as before, but on its own tick of the ones in
-## between, so 64 eyes are never all built on one tick (nor always on a snapshot's). Call it every tick.
-## [param time] is that tick in seconds on the clock the kills are noted on (FcGame.sim_sec): tick / rate jumps at a rate change, and a
-## clip cut around a kill then found no sample.
+## One tick's [method record]; call every tick. Each player keeps a row every 1/record_hz on its own tick, so 64 eyes
+## are never built at once. [param time] is in seconds on the kills' clock (FcGame.sim_sec): tick / rate jumps at a
+## rate change, and a clip cut then found no sample.
 func record_tick(tick: int, rate: int, time: float) -> void:
 	# The same rounding as GSKillViewRing.is_due, so a player's turn is never refused as too soon.
 	var turns := maxi(ceili(float(rate) * (1.0 / rules.record_hz - 0.0001)), 1)

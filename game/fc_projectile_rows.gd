@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Rockets and grenades flown in gs-sim ([code]GSSimFlights[/code]): it ages and moves every one whose sweep meets nothing, and
-## names the few [FcProjectiles] must sweep or set off itself; grenades bounce and stop on the world there too when the
-## library has [code]set_touch[/code]. Behind `sv_native_projectiles`; off, or with an older
-## gs-sim, the script loop flies them all.
+## Rockets and grenades flown in gs-sim ([code]GSSimFlights[/code]); it names the few [FcProjectiles] must sweep or set off.
+## Grenades bounce on the world there too with [code]set_touch[/code]. Behind `sv_native_projectiles`; off, or with an
+## older gs-sim, the script loop flies them all.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
 

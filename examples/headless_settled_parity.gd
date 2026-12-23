@@ -12,10 +12,9 @@ const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcWalkTold := preload("../game/fc_walk_told.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
-## `sv_native_settled`: turns taken from gs-sim's one answer play the same bot match as the whole script turn, bit for bit
-## every tick (states, hitbox scale, weapon spread, vitals), and so does a match that turns the cvar over midway.
-## `sv_native_turns` is played the same way, with and without it, and so are `sv_native_walk` (runs of settled neighbours) and
-## `sv_native_walk_quiet` (quiet ones in the same runs). Without the library's API 6 only the script lane runs.
+## `sv_native_settled` turns from gs-sim's one answer match the script turn bit for bit every tick (also turned over
+## midway), as do `sv_native_turns`, `sv_native_walk` (runs of settled neighbours) and `sv_native_walk_quiet`.
+## Without the library's API 6 only the script lane runs.
 
 const TICK_RATE := 66
 const BOTS := 15
@@ -223,10 +222,9 @@ func _watch(_game: FcGame, _players: Array, _tick_index: int, _row: PackedFloat6
 	pass
 
 
-## One match: [per-tick digests, player ticks whose health rose on a living player, settled turns taken, quiet turns
-## taken, players taken in runs, the quiet ones among them, ticks answered from rows, spread ticks gs-sim queued]. [param turn]: the cvars turn over every second. [param quiet]: sv_native_turns.
-## [param walk]: sv_native_walk off, on, or turned over every second (2). [param walk_quiet]: sv_native_walk_quiet.
-## [param asks]: sv_native_walk_rows, as [param walk].
+## One match: [per-tick digests, living players healed, settled turns, quiet turns, players in runs, quiet in runs,
+## ticks from rows, spread ticks queued]. [param turn]: cvars turn over every second. [param quiet]: sv_native_turns.
+## [param walk], [param walk_quiet], [param asks] (sv_native_walk, _quiet, _rows): off, on, or turned over (2).
 func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_quiet: bool = false, asks: int = 0) -> Array:
 	_set_lanes(native, quiet, walk, walk_quiet, asks)
 	var game := FcGame.new()

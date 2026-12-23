@@ -1,8 +1,7 @@
 extends RefCounted
-## The bots' intents pressed into commands by gs-sim ([code]GSSimBotTable.act[/code], cvar [code]bot_native_command[/code]): buttons, a
-## grenade's draw, cook and release, the limits of a command, the next beat and this tick's turn are one call for every bot that
-## thought. The table keeps each throw; [FcBots.Mind] holds a copy, so script can carry on at any tick. What asks the engine or
-## the game stays here: a respawn, a surf ride, the arsenal and the recoil numbers.
+## The bots' intents pressed into commands by one gs-sim call ([code]GSSimBotTable.act[/code], cvar [code]bot_native_command[/code]).
+## The table keeps each grenade throw and [FcBots.Mind] holds a copy, so script can carry on at any tick.
+## What asks the engine or the game stays here: respawn, surf ride, arsenal, recoil.
 
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")

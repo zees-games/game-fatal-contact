@@ -1,8 +1,7 @@
 extends RefCounted
-## The turns of settled players (cvar sv_native_settled, docs/native-server-tick.md): weapon at rest or cooling with its spread
-## state lent, no map volume or fall-out near. One [code]GSSimPlayerState.run_settled[/code] call answers head and lane for the
-## roster, and [method take] writes what such a turn leaves behind (bit for bit: headless_settled_parity). With sv_native_turns
-## the same call also answers the players quiet in all but the weapon, whose turn up to its weapon is [method quiet].
+## Settled players' turns (cvar sv_native_settled, docs/native-server-tick.md): one [code]GSSimPlayerState.run_settled[/code]
+## call answers the roster and [method take] writes what a turn leaves (headless_settled_parity).
+## With sv_native_turns it also answers players quiet in all but the weapon ([method quiet]).
 
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")

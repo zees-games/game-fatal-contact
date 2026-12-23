@@ -2,7 +2,7 @@ extends "dedicated_module_and_bots.gd"
 
 
 const SECTIONS := 16
-const CHECKS := 200
+const CHECKS := 203
 
 
 class _Account extends RefCounted:

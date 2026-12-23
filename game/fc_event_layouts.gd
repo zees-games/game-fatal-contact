@@ -1,8 +1,7 @@
 extends RefCounted
 
-## The layouts of the event bodies gs-sim reads in one call ([code]GSNetReader.read_fields[/code]) in place of one script
-## call per field. Every function gives {} when the script must read: the switch is off, gs-net or the library is older, or
-## the body was bad (the reader is spent then, so the script's reads give the empty values and ok = false).
+## Event body layouts gs-sim reads in one call ([code]GSNetReader.read_fields[/code]). Every function gives {} when script
+## must read: switch off, older gs-net or library, or a bad body (reader spent, so script reads empty values and ok = false).
 ## [code]--cl_native_events 0[/code], or [code]?cl_native_events=0[/code] on a page, keeps the script.
 
 const _Probe := preload("fc_frame_probe.gd")

@@ -8,10 +8,9 @@ const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerPass := preload("../game/fc_player_pass.gd")
 
-## `sv_native_players_rows`: the players call (`sv_native_players`) with its rows filled up front (every row's input, the roster's body gates and
-## ladder wishes in one gs-sim call, then gs-player-controller's `tick_filled`) plays the same 31-bot match as the per-row pre hook, bit for bit every
-## tick, with bots on near and far body rates, and so does `sv_native_pre_states` (the rows read from the state columns, volume marks in the same
-## answer). Without the library or gs-player-controller level 60 only the hook lane runs.
+## `sv_native_players_rows` (players call with rows filled up front, then `tick_filled`) and `sv_native_pre_states`
+## (rows from the state columns) play the same 31-bot match as the per-row pre hook, bit for bit every tick, near and
+## far body rates. Without the library or gs-player-controller level 60 only the hook lane runs.
 
 const TICK_RATE := 66
 const BOTS := 31

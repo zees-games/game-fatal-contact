@@ -510,7 +510,8 @@ func _test_leaving() -> void:
 
 	# The window expiring.
 	var window := roster.config.reconnect_window_ticks()
-	for i in range(4):
+	# The stack walks held seats once a second, so tick past the window for a whole one.
+	for i in range(_game.tick_rate):
 		_stack().tick(_game.current_tick() + window + i)
 
 	_check(

@@ -189,7 +189,7 @@ func _small_game(named: String) -> FcGame:
 
 
 ## A shot fired just after a re-tier names a view tick from before it. The history was emptied at every re-tier, so its targets were
-## traced where they stood now (250 target rewinds at one 44 -> 33 Hz change, owner's match, 2026-12-22). Script rings, then GameSpice Sim's.
+## traced where they stood now (250 target rewinds at one 44 -> 33 Hz change in a real match). Script rings, then GameSpice Sim's.
 func _rewind_history_survives() -> void:
 	_entered += 1
 	for native: int in [0, 1]:
@@ -222,7 +222,7 @@ func _rewind_history_survives() -> void:
 
 
 ## A networked client's game never ticks, and its weapons are stamped with the predicted tick. The HELLO of a re-tier went 66 -> 44 -> 66
-## and left the next shot minutes ahead: no flash and no kick, while the server fired every shot (owner's match, 2026-12-22).
+## and left the next shot minutes ahead: no flash and no kick, while the server fired every shot (seen in a real match).
 func _client_shots_survive() -> void:
 	_entered += 1
 	var game := _small_game("Arena_retier_client")

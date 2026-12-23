@@ -472,6 +472,9 @@ func _test_reporting() -> void:
 	var target_session: GSClientSession = _server.session_by_userid(73)
 	var subject := _module.services.moderation.subject_for_peer(target_session.peer_id) \
 		if target_session != null else "73"
+	# An adopted session has no identity, and the tools then file under the userid.
+	if subject == "":
+		subject = "73"
 	var history: Array[GSPunishment] = _module.services.moderation.history_for(subject)
 	var slapped := false
 	for record in history:

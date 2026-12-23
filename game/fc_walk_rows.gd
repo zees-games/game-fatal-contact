@@ -1,9 +1,7 @@
 extends RefCounted
-## The walk's question about every player at once (cvar sv_native_walk_rows, docs/native-server-tick.md): weapon lane, settled
-## or quiet, and the end feet come from one [code]GSSimPlayerState.run_walk[/code] call over rows written when something
-## changed, and [code]GSSimServerTick.walk_rows[/code] asks them again as it walks, so no script asks a player before his turn
-## is taken. It stands in for [FcLanePass], [FcSettledPass]'s ask and [FcWalkSpans]' reach; what a turn leaves behind stays
-## [method FcSettledPass.leave] and [method FcSettledPass.quiet]. headless_settled_parity holds it to the script.
+## The walk's question about all players in one [code]GSSimPlayerState.run_walk[/code] call over rows written on change (cvar
+## sv_native_walk_rows, docs/native-server-tick.md). Stands in for [FcLanePass], [FcSettledPass]'s ask and [FcWalkSpans]'
+## reach; turns still leave through [method FcSettledPass.leave] and [method FcSettledPass.quiet].
 
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcLanePass := preload("fc_lane_pass.gd")

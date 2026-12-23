@@ -11,19 +11,11 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 `sv_native_scores` (`game/fc_score_wire.gd`) is outside the master switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
 
-`sv_native_zones` (`game/fc_player_zones.gd`): `GSSimPlayerZones` names the living players whose hull is near a hurt volume, a
-resupply locker or the jail's button. The script tests each one named and does what follows (damage, healing, ammunition, the
-press); at 0, or without the class, it walks the players. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same
-way, under `sv_killview_native`.
+`sv_native_zones` (`game/fc_player_zones.gd`): `GSSimPlayerZones` names the living players whose hull is near a hurt volume, a resupply locker or the jail's button. The script tests each one named and does what follows (damage, healing, ammunition, the press); at 0, or without the class, it walks the players. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
 
-`sv_native_progress` (`game/fc_goal_table.gd`): `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written
-when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal
-instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
+`sv_native_progress` (`game/fc_goal_table.gd`): `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
 
-`sv_native_horde` (`game/fc_horde_rows.gd`): `GSSimLivingPlayers` reads the living players off their native rows for the horde:
-whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave
-director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. With an older addon, a stale row or 0, the
-script walks the players. Still script: the heat map's samples, the monsters' brains and the waves (headless_horde_parity).
+`sv_native_horde` (`game/fc_horde_rows.gd`): `GSSimLivingPlayers` reads the living players off their native rows for the horde: whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. With an older addon, a stale row or 0, the script walks the players. Still script: the heat map's samples, the monsters' brains and the waves (headless_horde_parity).
 
 ## Players' pre-motor pass (`sv_native_player_pass`)
 

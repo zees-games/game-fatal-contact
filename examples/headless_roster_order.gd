@@ -19,17 +19,10 @@ var _pressing := false
 var _presses: int = 0
 ## The last tick a press was counted on: _pump asks twice a tick, for the server and for the client.
 var _press_tick: int = -1
-var _failed: int = 0
 
 
 func _ready() -> void:
 	call_deferred("_run")
-
-
-func _expect(ok: bool, what: String) -> void:
-	print("  %s  %s" % ["ok  " if ok else "FAIL", what])
-	if not ok:
-		_failed += 1
 
 
 func _run() -> void:
@@ -39,7 +32,7 @@ func _run() -> void:
 	_pump(8)
 	_build_client(PEER, SESSION)
 	var added := _server_bridge.add_player(PEER, SESSION, "Player %d" % PEER)
-	_expect(added.ok, "the human joins after the bots")
+	_check(added.ok, "the human joins after the bots")
 	var bridge: FcNetBridge = _clients[PEER]["bridge"]
 	for payload: PackedByteArray in _joins:
 		var _joined: Variant = bridge.apply_join(payload)
@@ -54,8 +47,8 @@ func _run() -> void:
 	var same := ids.size() == _server_game._roster_ids.size() and ids.size() == _server_game._roster.size()
 	for i in range(ids.size() if same else 0):
 		same = same and ids[i] == _server_game._roster_ids[i] and _server_game._roster[i] == _server_game._players[ids[i]]
-	_expect(same, "the native roster is in player_ids order")
-	_expect(int(_server_game._players.keys()[0]) != ids[0], "precondition: the human joined after bots whose ids sort after his")
+	_check(same, "the native roster is in player_ids order")
+	_check(int(_server_game._players.keys()[0]) != ids[0], "precondition: the human joined after bots whose ids sort after his")
 
 	var passes := FcLanePass.passes
 	_presses = 0
@@ -89,12 +82,10 @@ func _run() -> void:
 	FcPlayerBody.lane_verify = false
 	_pressing = false
 
-	_expect(answered > 0, "precondition: gs-sim answered the weapon lanes (%d passes)" % answered)
-	_expect(pressed > SLACK and spent >= pressed - SLACK, "every press spends a round on the server (%d of %d)" % [spent, pressed])
-	_expect(FcPlayerBody.lane_told > 0, "precondition: lanes were compared (%d)" % FcPlayerBody.lane_told)
-	_expect(FcPlayerBody.lane_misses == 0, "every lane told is the script's (%d differ)" % FcPlayerBody.lane_misses)
-	print("%s (%d failed)" % ["PASS" if _failed == 0 else "FAIL", _failed])
-	get_tree().quit(1 if _failed > 0 else 0)
+	_check(answered > 0, "precondition: gs-sim answered the weapon lanes (%d passes)" % answered)
+	_check(pressed > SLACK and spent >= pressed - SLACK, "every press spends a round on the server (%d of %d)" % [spent, pressed])
+	_check(FcPlayerBody.lane_told > 0, "precondition: lanes were compared (%d)" % FcPlayerBody.lane_told)
+	_check(FcPlayerBody.lane_misses == 0, "every lane told is the script's (%d differ)" % FcPlayerBody.lane_misses)
 
 
 func _commands_for(_peer_id: int, tick: int) -> Array:

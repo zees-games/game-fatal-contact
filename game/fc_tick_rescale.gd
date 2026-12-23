@@ -9,10 +9,9 @@ const NEVER := -1
 const LONG_AGO := -1000000
 
 
-## Call after [method FcGame.set_tick_rate]. [param bot_minds] is whoever holds the bots' minds (may be null).
-## [param player_tick] is the tick the players are simulated at where that is not the game's own: a networked client never runs
-## FcGame.tick, so its game's tick stays near 0 while its weapons are stamped with the predicted tick. Moved about the game's tick, those
-## stamps landed minutes ahead, and the client drew no shot (no flash, no kick) while the server fired every one.
+## Call after [method FcGame.set_tick_rate]. [param bot_minds] holds the bots' minds (may be null).
+## [param player_tick] is the players' tick where not the game's: a networked client's game tick stays near 0 while weapons
+## are stamped with the predicted tick, and rescaling about it left the client drawing no shot.
 static func apply(game: Object, old: int, rate: int, bot_minds: Object = null, player_tick: int = -1) -> void:
 	if game == null or old <= 0 or rate <= 0 or old == rate:
 		return
