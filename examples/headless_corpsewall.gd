@@ -44,6 +44,19 @@ func _wall(feet: Vector3, skip: Array) -> Dictionary:
 	return best
 
 
+## Up to five different walls around [param feet], nearest first.
+func _walls(feet: Vector3) -> Array:
+	var walls: Array = []
+	var seen: Array = []
+	for i in 5:
+		var w := _wall(feet, seen)
+		if w.is_empty():
+			break
+		seen.append(w.position)
+		walls.append(w)
+	return walls
+
+
 ## A 4 m square of world at [param at], its front face just behind the surface whose normal is [param n].
 func _slab(at: Vector3, n: Vector3) -> StaticBody3D:
 	var box := BoxShape3D.new()
@@ -140,14 +153,7 @@ func _run() -> void:
 	var yard: GSPlayerRagdolls = _client.get("ragdolls")
 	_check(yard != null and yard.rules != null, "the client has a body yard")
 	var home: Vector3 = me.controller.state.position
-	var walls: Array = []
-	var seen: Array = []
-	for i in 5:
-		var w := _wall(home, seen)
-		if w.is_empty():
-			break
-		seen.append(w.position)
-		walls.append(w)
+	var walls := _walls(home)
 	_check(walls.size() >= 2, "walls found near the spawn", "%d" % walls.size())
 
 	yard.rules.hold_walls = false
