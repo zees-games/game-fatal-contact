@@ -41,6 +41,10 @@ static func measure(suite: Node, vm: AwViewModel, art: AwWeaponVisual) -> Dictio
 	var rest_line := _line(camera, vm)
 	var shot := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
 	shot.used = true
+	# As the rig does before each shot: else the interval of the gun fired before this one squeezes the stroke.
+	var arsenal: GSWeaponArsenal = suite._client.get("player").arsenal
+	var def := arsenal.current_def()
+	vm.fire_interval = float(arsenal.ticks_for(def, def.use_interval_ticks)) / float(arsenal.tick_rate)
 	vm.on_used(shot)
 	var best := {"part": 0.0, "hand": 0.0, "held": 0.0, "turn": 0.0, "grip": 0.0}
 	var tree: SceneTree = suite.get_tree()
