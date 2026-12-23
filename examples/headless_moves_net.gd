@@ -131,7 +131,12 @@ func _test_moves_seen() -> void:
 		_check(_seen.has("wall"), "B saw A run the wall at z %.0f" % z, str(_seen.keys()))
 		_check(_seen.has("wall side"), "with the wall on the side it is on (z %.0f)" % z, str(_seen.keys()))
 
-	# Ladder and water: dm_box has neither, so the volume is put round A on both ends that simulate it.
+	await _watch_ladder_and_water(server_a, own)
+	_done()
+
+
+## dm_box has neither a ladder nor water, so the volume is put round A on both ends that simulate it.
+func _watch_ladder_and_water(server_a: FcPlayer, own: FcPlayer) -> void:
 	for kind: String in ["ladder", "swim"]:
 		for _i in range(2):
 			server_a.controller.teleport(START, -90.0, 0.0)
@@ -153,4 +158,3 @@ func _test_moves_seen() -> void:
 		for player: FcPlayer in [server_a, own]:
 			player._use_map_volumes()
 		await _watch(0.5, server_a)
-	_done()
