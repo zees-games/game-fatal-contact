@@ -150,12 +150,16 @@ func _replay_both(ctl: GSFpsController, replay_tick: int, delta: float) -> void:
 	var start := ctl.state.duplicate_state()
 	# A knock taken this tick is consumed by the first run: both runs start with it.
 	var knock: Vector3 = ctl._external_velocity
+	# So is the motor's stamp of the floor it last rested on: left by the game's tick, only the first run could reuse
+	# it (one tick of ground on a player's head who has since moved), and two runs of the same loop differed.
+	ctl.motor._rest_valid = false
 	FcHullGrid.scan_inline = false
 	ctl.apply_command(command.duplicate_command())
 	ctl.simulate_tick(replay_tick, delta)
 	var slow_f := ctl.state.columns().duplicate()
 	ctl.state.copy_from(start)
 	ctl._external_velocity = knock
+	ctl.motor._rest_valid = false
 	FcHullGrid.scan_inline = true
 	ctl.apply_command(command.duplicate_command())
 	ctl.simulate_tick(replay_tick, delta)
