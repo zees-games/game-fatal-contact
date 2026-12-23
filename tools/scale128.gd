@@ -15,7 +15,6 @@ const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
 const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
-const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 
 ## The 128-player scale harness (nightly arena-128-scale-1). Measures; asserts nothing; prints one `SCALE128 {json}` line. Driven by tools/scale128.sh, which runs it through `heavy`.
@@ -185,6 +184,9 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--gateab":
 				_cellab = int(args[i + 1])
 				_ab_gate = _cellab > 0
+			"--walkab":
+				_cellab = int(args[i + 1])
+				_ab_walk = _cellab > 0
 			"--idlegate": GSWeaponBehaviour.idle_gate = int(args[i + 1])
 			# --engaged 1: the firefight preset (dm_box, everyone spawned and respawned), so the bots meet within seconds.
 			"--engaged":
