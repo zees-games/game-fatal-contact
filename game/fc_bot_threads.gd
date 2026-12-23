@@ -85,7 +85,13 @@ var _next := 0
 var _lock := Mutex.new()
 
 
-## Whether [param bot_count] bots go through [method think_all] this tick.
+## Whether [param bot_count] bots go through [method think_all] this tick: gs-sim thinks for all of them in one call at
+## any count and with no brain threads, or the brains go to worker threads.
+static func takes(bot_count: int) -> bool:
+	return bot_count > 0 and (FcBotThinkAll.ready() or active(bot_count))
+
+
+## Whether [param bot_count] brains are worth worker threads.
 static func active(bot_count: int) -> bool:
 	return threads > 0 and bot_count >= MIN_BOTS and GSPlatform.has_threads()
 
@@ -135,7 +141,7 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 		FcFrameProbe.add(&"bot_brain", started)
 		_merge(all)
 		return
-	if jobs.size() < MIN_BOTS:
+	if not active(jobs.size()):
 		for mind: FcBots.Mind in jobs:
 			mind.t_intent = mind.brain.think(mind.t_me, mind.t_world, mind.t_world.now())
 		FcFrameProbe.add(&"bot_brain", started)

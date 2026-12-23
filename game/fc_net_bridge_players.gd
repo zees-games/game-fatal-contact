@@ -328,7 +328,7 @@ func _commands() -> Dictionary:
 		_driven_minds.append(_bot_minds[session_id])
 	# bot_threads: every brain decides at once on worker threads; 0 thinks one bot after another.
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
-	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.active(_driven.size()) else []
+	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []
 	t_part = FcBotThreads.phase_start()
 	for i in _driven.size():
 		var behaviour := _driven[i]

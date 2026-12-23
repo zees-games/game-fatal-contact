@@ -195,7 +195,7 @@ func _add_bot_contact_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcBotContacts.setup = new_value.to_float() >= 0.5)
 	add_cvar("bot_native_think_all", "1",
-		"1: every bot senses and decides in one gs-sim call a tick (GSBotThinkAll, gs-bot 78; the same intents), those that need script first excepted; 0, or an older gs-bot or gs-sim: each brain thinks for itself",
+		"1: every bot senses and decides in one gs-sim call a tick (GSBotThinkAll, gs-bot 78; the same intents) at any bot count or bot_threads, dead ones excepted; 0, or an older gs-bot or gs-sim: each brain thinks for itself",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotThinkAll.on = new_value.to_float() >= 0.5)

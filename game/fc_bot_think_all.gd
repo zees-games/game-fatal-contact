@@ -13,15 +13,22 @@ static var _has: bool = GSAddonApi.build_level("gs_bot") >= 78
 static var _all: GDScript = null
 
 
-## Thinks for every one of [param jobs] the call can (their t_intent is set) and returns the rest.
-static func run(jobs: Array[FcBots.Mind], threads: int) -> Array[FcBots.Mind]:
-	if not on or not _has or jobs.is_empty():
-		return jobs
+## Whether [method run] has the native call: then a match batches at any bot count, with or without brain threads.
+static func ready() -> bool:
+	if not on or not _has:
+		return false
 	if _all == null:
 		_all = load((GSBotBrain as GDScript).resource_path.get_base_dir().path_join("gs_bot_think_all.gd")) as GDScript
 		if _all == null:
 			_has = false
-			return jobs
+			return false
+	return _all.call(&"available")  # perf-lint: allow dynamic_call once a tick; gs-bot 78 is above the floor
+
+
+## Thinks for every one of [param jobs] the call can (their t_intent is set) and returns the rest.
+static func run(jobs: Array[FcBots.Mind], threads: int) -> Array[FcBots.Mind]:
+	if jobs.is_empty() or not ready():
+		return jobs
 	var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc once a tick, not per bot
 	var mes: Array[GSBotContact] = []  # perf-lint: allow alloc once a tick, not per bot
 	for mind: FcBots.Mind in jobs:
