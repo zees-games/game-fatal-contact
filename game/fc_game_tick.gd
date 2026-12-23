@@ -196,7 +196,7 @@ func _tick_players(commands: Dictionary, delta: float, use_grid: bool, hull_worl
 			t_fine = Time.get_ticks_usec()
 		var pair: Array = commands.get(id, [])
 		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
-		player.input_idle = false
+		player.input_idle = false; player.input_held = 0
 		FcWeaponDropWiring.input(self, id, player, pair)
 		var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()
 		var fire: GSWeaponCommand = pair[1] if pair.size() > 1 else GSWeaponCommand.new()

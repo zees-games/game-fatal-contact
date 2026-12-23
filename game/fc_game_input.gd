@@ -62,11 +62,14 @@ var _input_knives: GSWeaponKnives = null
 var _input_knives_plain := true
 
 
-## Whether neither the drop wiring nor the knives have anything to do for [param player]: its last full run left every key
-## up with nothing pending ([member FcPlayer.input_idle]), no key is down now, and no floor weapon waits to be picked up.
+## Whether neither the drop wiring nor the knives have anything to do for [param player]: its last full run left nothing
+## pending with every key up ([member FcPlayer.input_idle]) or only aim down ([member FcPlayer.input_held]), the keys are the same now, and no floor weapon waits.
 ## A knife layer with its own script is always asked; `fc_drop_input_fast` 0 always runs both.
 func _keys_idle(player: FcPlayer, fire: GSWeaponCommand) -> bool:
-	return player.input_idle and fire != null and (fire.buttons & INPUT_KEYS) == 0 and _keys_rest()
+	if fire == null:
+		return false
+	var held: int = fire.buttons & INPUT_KEYS
+	return _keys_rest() and (player.input_idle if held == 0 else player.input_held == held)
 
 
 ## [method _keys_idle]'s part that is the same for every player: the stock knives, and no floor weapon to pick up.
@@ -96,7 +99,7 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	else:
 		keys_ran += 1
 		# Read before the knives, which clear the aim key they take.
-		var keys_up := fire != null and (fire.buttons & INPUT_KEYS) == 0
+		var held: int = fire.buttons & INPUT_KEYS if fire != null else -1
 		if not _drop_input_idle(id, pair):
 			FcWeaponDropWiring.input(self, id, player, pair)
 		if fine:
@@ -106,7 +109,9 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 			player.windup = knives.call(&"charge_of", id) if knife_charge else -1.0
 		if fine:
 			t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
-		player.input_idle = keys_up and player.windup < 0.0 and not use_retry.has(id)
+		var rests: bool = player.windup < 0.0 and not use_retry.has(id)
+		player.input_idle = rests and held == 0
+		player.input_held = held if rests and held == GSWeaponCommand.BUTTON_AIM else 0
 	if move == null or fire == null:
 		return []
 	# With the column on (sv_native_activity), the whole roster is noted in one call after the loop's first pass;

@@ -26,7 +26,7 @@ static var taken: int = 0
 ## The quiet ones among [member taken].
 static var quiet_taken: int = 0
 
-## One byte per roster row: 1 where a player whose turn may be taken in a run has such a neighbour.
+## One byte per roster row: 1 where a player's turn may be taken in a run (without gs-sim's weapon turns, only beside another such row).
 var rows := PackedByteArray()
 var _quiet := false
 
@@ -51,7 +51,7 @@ static func quiet_ready() -> bool:
 
 
 ## Marks the rows of [param ids] settled (or quiet, [method quiet_ready]) at [param tick] beside another such row; false
-## when there is none. [param bodies]: only those whose weapon turn gs-sim takes after the loop; another's may reach anybody.
+## when there is none. [param bodies]: only those whose weapon turn gs-sim takes after the loop (another's may reach anybody), a lone one too.
 func mark(tick: int, ids: Array[int], players: Dictionary, bodies: bool = false) -> bool:
 	var n := ids.size()
 	if rows.size() != n:
@@ -63,8 +63,9 @@ func mark(tick: int, ids: Array[int], players: Dictionary, bodies: bool = false)
 	for i in range(n):
 		var player: FcPlayerBody = players[ids[i]]
 		var settled := (player._settled_tick == tick or (_quiet and player._quiet_tick == tick)) and (not bodies or player.rust_turn)
-		if settled and before:
-			rows[i - 1] = 1
+		if settled and (before or bodies):
+			if before:
+				rows[i - 1] = 1
 			rows[i] = 1
 			any = true
 		before = settled

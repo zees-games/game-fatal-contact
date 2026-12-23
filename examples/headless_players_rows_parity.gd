@@ -117,6 +117,7 @@ func _leaves(walk: Array, native: bool) -> void:
 	var left := walk
 	var gone := -FcRosterLeave.taken
 	var kept := -FcRosterLeave.refused
+	var keys := [-FcGame.keys_idle, -FcGame.keys_ran]
 	if native:
 		left = await _play()
 	gone += FcRosterLeave.taken
@@ -125,6 +126,7 @@ func _leaves(walk: Array, native: bool) -> void:
 		"the turns left in gs-sim play the same match (%d/%d ran, %d/%d sat out)" % [left[1], walk[1], left[2], walk[2]])
 	# A gs-sim whose walk rows are off hands the pass no span at all.
 	_check(gone >= 0 and (native or gone == 0), "%d turns left in gs-sim, %d handed back to script" % [gone, kept])
+	print("  weapon keys at rest for %d turns, run for %d" % [keys[0] + FcGame.keys_idle, keys[1] + FcGame.keys_ran])
 
 
 ## Whether [param pass_]'s last gathered rows answer the same through pre_states and, widened, through pre.

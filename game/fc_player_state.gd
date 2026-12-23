@@ -115,6 +115,8 @@ var mirror_charge: float = 0.0
 var windup: float = -1.0
 ## Whether the last run of the drop wiring and the knives left every key of theirs up and nothing pending (`_keys_idle` in `fc_game_input.gd`).
 var input_idle := false
+## The aim key's bit after such a run with only it down and nothing pending, else 0: held on, it asks nothing either.
+var input_held := 0
 var _windup_was: float = -1.0
 var mirror_reloading: bool = false
 ## The held gun's fitting as `net_fitted` carries it (`GSWeaponAttachments.encode`), 0 for none.

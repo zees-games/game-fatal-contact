@@ -18,6 +18,7 @@ const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
+const FcRosterLeave := preload("../game/fc_roster_leave.gd")
 
 ## The 128-player scale harness (nightly arena-128-scale-1). Measures; asserts nothing; prints one `SCALE128 {json}` line. Driven by tools/scale128.sh, which runs it through `heavy`.
 ## `godot --headless --path . res://tools/scale128.tscn -- --role server --bots 64 --tick 33 --seconds 30` (or `--role offline --bots 32 --tick 66 --seconds 20`). [b]server[/b]: GSServer + FcModule with N bots, no client, one physics tick timed three ways (script half between sentinels, TIME_PHYSICS_PROCESS, wall-clock ticks/s).
@@ -379,7 +380,8 @@ func _report(extra: Dictionary) -> void:
 	out["player_paths"] = {"net_state_pulls": FcNetPullBatch.state_pulls, "walk_passes": FcWalkRows.passes,
 		"spans": FcWalkSpans.taken, "spans_quiet": FcWalkSpans.quiet_taken, "settled": FcSettledPass.turns,
 		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script,
-		"keys_idle": GAME_INPUT.keys_idle, "keys_ran": GAME_INPUT.keys_ran}
+		"keys_idle": GAME_INPUT.keys_idle, "keys_ran": GAME_INPUT.keys_ran,
+		"leave_taken": FcRosterLeave.taken, "leave_refused": FcRosterLeave.refused}
 	out["roster"] = _roster_counts()
 	print("SCALE128 ", JSON.stringify(out))
 	# One greppable line per run (tools/engaged_bench.sh reads it).

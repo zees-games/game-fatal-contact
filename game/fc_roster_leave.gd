@@ -1,9 +1,10 @@
 extends RefCounted
 ## What a span of settled and quiet turns leaves on its players, in gs-sim (cvar sv_native_leave, docs/native-server-tick.md):
 ## [code]GSSimRosterLeave[/code] writes the players' own objects, where FcGame's [code]_span_left[/code] walks them in script.
-## It stops at every row it does not know (a first turn, a sprint, a due regeneration, a refit, a player with hooks of its own).
+## It stops at every row it does not know (a settled run's first turn, a player with hooks of its own).
 
 const FcPlayerBody := preload("fc_player_sim.gd")
+const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const HULLS := 1
 const MECHANICS := 2
 
@@ -13,15 +14,18 @@ static var enabled := true
 static var taken := 0
 static var refused := 0
 
-const PLAYER_HOOKS: PackedStringArray = ["settled_again"]
+const PLAYER_HOOKS: PackedStringArray = ["settled_again", "quiet_turn"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 var _native: Object = null
 var _missing := false
+## Whether this gs-sim also takes first quiet turns, sprints, refits and due regeneration.
+var follows := false
+var _delta := -1.0
 
 
-## The native pass, or null when it is off or gs-sim lacks it.
-func ready() -> Object:
+## The native pass for ticks of [param delta], or null when it is off or gs-sim lacks it.
+func ready(delta: float) -> Object:
 	if not enabled or _missing:
 		return null
 	if _native == null:
@@ -30,6 +34,10 @@ func ready() -> Object:
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterLeave")
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM)
+		follows = _native.has_method(&"follow")
+	if follows and delta != _delta:
+		_delta = delta
+		_native.follow(delta, FcVolumePrefilter.SLACK)
 	return _native
 
 

@@ -316,7 +316,7 @@ func _pc_span_post(from: int, to: int) -> void:
 	elif queued or (_walk_rows.answered == _tick and _walk_rows.bodies):
 		var words := _walk_rows.left(from, to)
 		if words.size() == to - from:
-			var leave := _roster_leave.ready()
+			var leave := _roster_leave.ready(_pc_delta)
 			FcFrameProbe.add_spent(&"p_controller", _span_left(from, words) if leave == null else _span_left_native(leave, from, words))
 			return
 	for i in range(from, to):
@@ -340,6 +340,9 @@ func _span_left_native(leave: Object, from: int, words: PackedInt32Array) -> int
 		at = leave.take(_players, _pc_ids, _batch_pairs, words, from, at, _tick, _settled_pass._out, gates, _protect_anchor)
 		# Ahead of the script's row, whose own turn is ordered after these.
 		_rust_tick.guns.take_orders(leave.orders())
+		if _roster_leave.follows:
+			for player: FcPlayer in leave.sprinters():
+				_spread_pass.put(player, _tick)
 		if at < 0:
 			break
 		spent += _span_left(from + at, words.slice(at, at + 1))
@@ -348,6 +351,9 @@ func _span_left_native(leave: Object, from: int, words: PackedInt32Array) -> int
 	var told: PackedInt64Array = leave.tallies()
 	_count_left(told[0], told[1], told[2])
 	_spread_pass._due += told[0]
+	if told.size() > 6:
+		FcWalkRows.quiet_lean -= told[5]
+		_spread_pass._due -= told[6]
 	post_outcome_fast_count += told[3]
 	FcRosterLeave.taken += told[0] + told[2]
 	return spent + told[4]
