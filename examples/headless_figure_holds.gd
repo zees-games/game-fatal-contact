@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Every gun in the catalogue as others see it held, settled and standing: the firing hand up (a heavy's too, though it is carried
-## at the hip), the gun clear of the head, and a two-handed gun's fore-end under the support hand. A blade or a grenade is
-## held up in front of the body with the free hand near it, not at the sides. Run alone with
-## `headless_figure_fit.tscn -- --holds`.
+## Every gun as others see it held still: the firing hand up (a heavy's too), the gun clear of the head, a two-handed gun's fore-end
+## under the support hand. A blade or a grenade is held up in front with both hands, not at the sides of a spread idle.
+## Run alone with `headless_figure_fit.tscn -- --holds`.
 
 const FcPlayer := preload("../game/fc_player.gd")
 const FigureCarry := preload("headless_figure_carry.gd")
