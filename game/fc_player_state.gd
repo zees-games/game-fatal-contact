@@ -113,6 +113,8 @@ var mirror_charge: float = 0.0
 ## by whoever knows it: the server's game for a player it simulates (gs-weapon's `charge_of`), the snapshot for a
 ## mirror (`net_charge`), the HUD's meter for the followed player on a client.
 var windup: float = -1.0
+## Whether the last run of the drop wiring and the knives left every key of theirs up and nothing pending (`_keys_idle` in `fc_game_input.gd`).
+var input_idle := false
 var _windup_was: float = -1.0
 var mirror_reloading: bool = false
 ## The held gun's fitting as `net_fitted` carries it (`GSWeaponAttachments.encode`), 0 for none.

@@ -1,5 +1,7 @@
 extends "scale128_ab.gd"
 
+const GAME_INPUT := preload("res://game/fc_game_input.gd")
+const FcNativeTick := preload("res://game/fc_native_tick.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcModule := preload("../game/fc_module.gd")
@@ -376,12 +378,25 @@ func _report(extra: Dictionary) -> void:
 	# Which of the per-player native paths a match took, and how often.
 	out["player_paths"] = {"net_state_pulls": FcNetPullBatch.state_pulls, "walk_passes": FcWalkRows.passes,
 		"spans": FcWalkSpans.taken, "spans_quiet": FcWalkSpans.quiet_taken, "settled": FcSettledPass.turns,
-		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script}
+		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script,
+		"keys_idle": GAME_INPUT.keys_idle, "keys_ran": GAME_INPUT.keys_ran}
+	out["roster"] = _roster_counts()
 	print("SCALE128 ", JSON.stringify(out))
 	# One greppable line per run (tools/engaged_bench.sh reads it).
 	print("SERVER_TICK bots=%d p50=%.2f p95=%.2f p99=%.2f mean=%.2f tps=%.1f over=%d shots/min=%.0f kills/min=%.0f respawns/min=%.0f" % [
 		_bots, script.get("p50", 0.0), script.get("p95", 0.0), script.get("p99", 0.0), script.get("mean", 0.0),
 		_count / wall, out["over_budget_ticks"], _shots / minutes, _kills / minutes, _respawns / minutes])
+
+
+## gs-player-controller's roster calls (its batch at level 74 on); empty with an older addon.
+func _roster_counts() -> Dictionary:
+	var batch: GDScript = load(FcNativeTick.PLAYERS_SCRIPT) if ResourceLoader.exists(FcNativeTick.PLAYERS_SCRIPT) else null
+	var counts := {}
+	for key: StringName in [&"roster", &"native_place", &"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
+		var value: Variant = batch.get(key) if batch != null else null
+		if value != null:
+			counts[key] = value
+	return counts
 
 
 ## [method _report]'s weapon and brain sub-phase clocks (ms per tick), when they ran.

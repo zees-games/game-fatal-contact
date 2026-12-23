@@ -51,6 +51,33 @@ func _drop_input_idle(id: int, pair: Array) -> bool:  # perf-lint: allow untyped
 	return true
 
 
+## The weapon keys the wiring and the knives act on.
+const INPUT_KEYS := GSWeaponCommand.BUTTON_DROP | GSWeaponCommand.BUTTON_USE | GSWeaponCommand.BUTTON_AIM
+
+## Rows whose drop wiring and knife input were both left out as [method _keys_idle] says, and rows that ran them.
+static var keys_idle := 0
+static var keys_ran := 0
+
+var _input_knives: GSWeaponKnives = null
+var _input_knives_plain := true
+
+
+## Whether neither the drop wiring nor the knives have anything to do for [param player]: its last full run left every key
+## up with nothing pending ([member FcPlayer.input_idle]), no key is down now, and no floor weapon waits to be picked up.
+## A knife layer with its own script is always asked; `fc_drop_input_fast` 0 always runs both.
+func _keys_idle(player: FcPlayer, fire: GSWeaponCommand) -> bool:
+	if not player.input_idle or fire == null or (fire.buttons & INPUT_KEYS) != 0 \
+			or not FcWeaponDropWiring.input_fast or not is_authority:
+		return false
+	if knives != _input_knives:
+		_input_knives = knives
+		_input_knives_plain = knives == null or knives.get_script() == GSWeaponKnives
+	if not _input_knives_plain:
+		return false
+	var drops := weapon_drops
+	return drops == null or drops.count() == 0 or not drops.rules.auto_pickup or not weapon_drops_allowed()
+
+
 ## A player's command input before its controller ticks (weapon drop, knife, activity note, surf ride), with
 ## [code]pp_*[/code] laps from [param t_fine]: the command pair as it came (no new two-item array per player per tick),
 ## or empty when the move or fire command is null.
@@ -58,17 +85,24 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	var t_lap := t_fine
 	# The pp_* laps are skipped outside a recording (FcFrameProbe.lap answers 0 there and does nothing): four static calls less per player per tick.
 	var fine := FcFrameProbe.fine
-	if not _drop_input_idle(id, pair):
-		FcWeaponDropWiring.input(self, id, player, pair)
-	if fine:
-		t_lap = FcFrameProbe.lap(&"pp_drop", t_lap)
 	var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()
 	var fire: GSWeaponCommand = pair[1] if pair.size() > 1 else GSWeaponCommand.new()
-	if knives != null:
-		knives.input(id, player, fire)
-		player.windup = knives.call(&"charge_of", id) if knife_charge else -1.0
-	if fine:
-		t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
+	if pair.size() > 1 and _keys_idle(player, fire):
+		keys_idle += 1
+	else:
+		keys_ran += 1
+		# Read before the knives, which clear the aim key they take.
+		var keys_up := fire != null and (fire.buttons & INPUT_KEYS) == 0
+		if not _drop_input_idle(id, pair):
+			FcWeaponDropWiring.input(self, id, player, pair)
+		if fine:
+			t_lap = FcFrameProbe.lap(&"pp_drop", t_lap)
+		if knives != null:
+			knives.input(id, player, fire)
+			player.windup = knives.call(&"charge_of", id) if knife_charge else -1.0
+		if fine:
+			t_lap = FcFrameProbe.lap(&"pp_knife", t_lap)
+		player.input_idle = keys_up and player.windup < 0.0 and not use_retry.has(id)
 	if move == null or fire == null:
 		return []
 	# With the column on (sv_native_activity), the whole roster is noted in one call after the loop's first pass;
