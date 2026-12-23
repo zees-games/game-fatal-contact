@@ -15,7 +15,7 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 
 const TICK_RATE := 64
 const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 67
+const EXPECTED_CHECKS := 68
 
 var _checks := 0
 var _failed := 0
@@ -511,6 +511,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 	var flame := drawn[&"launcher"].get_node_or_null(^"Flame") as MeshInstance3D
 	_check(flame != null and flame.position.z > 0.2 and flame.position.z < 0.35 and ((flame.mesh as QuadMesh).material as StandardMaterial3D).albedo_texture != null,
 		"a rocket has a soft flame at its tail, so from behind it is not a flat black or orange disc", str(flame))
+	_check(flame != null and (flame.mesh as QuadMesh).size.x <= 0.12, "the flame is about the rocket's own width, so its shape shows from behind", str(flame))
 	_check((drawn[&"grenade_launcher"] as Node).get_node_or_null(^"Trail") == null, "a fused round leaves no rocket smoke")
 	var shell: Node3D = view.call(&"_make", &"grenade_launcher", false)
 	_check(shell.get_node_or_null(^"Flame") == null and shell.get_node_or_null(^"Trail") == null and shell.get_node_or_null(^"Fuse") != null,

@@ -66,6 +66,8 @@ func _run() -> void:
 		return
 	print("lane from %s along %s, %.1f m clear" % [lane["feet"], lane["dir"], lane["run"]])
 
+	await _closeup(game, me, lane)
+
 	for outside in [false, true]:
 		# Outside is the game's own third-person camera: the only view that draws the shooter's body and gun.
 		client.call(&"_set_third_person", outside)
@@ -112,6 +114,27 @@ func _sequence(name: String, count: int) -> void:
 	for i in count:
 		await _shot("%s_%02d" % [name, i])
 		await _wait(EVERY)
+
+
+## Each launcher's flying round held still 1.2 m ahead, side on and from behind and above: whether it reads as the rocket.
+func _closeup(_game, me, lane: Dictionary) -> void:
+	client.call(&"_set_third_person", false)
+	var _def := _hold(me, &"launcher", false)
+	_place(me, lane, 0.0)
+	await _wait(1.2)
+	var view = client.get("projectile_view")
+	var camera := root.get_camera_3d()
+	for id: StringName in [&"launcher", &"quad_launcher"]:
+		var node: Node3D = view._take(id, false)
+		view.add_child(node)
+		var cam := camera.global_transform
+		var at := cam.origin - cam.basis.z * 1.2 + cam.basis.y * 0.05
+		for shot: Array in [["side", cam.basis.x], ["rear", (-cam.basis.z - cam.basis.y * 0.35 + cam.basis.x * 0.35).normalized()]]:
+			node.global_position = at
+			node.look_at(at + (shot[1] as Vector3), Vector3.UP)
+			await _wait(0.3)
+			await _shot("closeup_%s_%s" % [id, shot[0]])
+		view._park(node)
 
 
 ## Item 2 and 3: one missile, the launcher's own model with its exhaust, and the 5.5 m blast at the end of the lane.

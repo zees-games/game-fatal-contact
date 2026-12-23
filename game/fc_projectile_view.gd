@@ -56,8 +56,9 @@ var _drawn: Dictionary = {}
 ## What [method present] reads with no [member projectiles]: every drawn round is released (never added to).
 var _none: Array[FcProjectiles.Flying] = []
 
-## Radius, in metres, of the motor's flame at its clear rim (the hot core is about half of it).
-const FLAME_RADIUS := 0.12
+## Radius, in metres, of the motor's flame at its clear rim (the hot core is about half of it). Small, so the 9 cm round's
+## own shape shows from behind: at 0.12 the glow covered its tail and fins.
+const FLAME_RADIUS := 0.055
 ## How far behind the round's middle the flame sits: at the rocket's nozzle (it is 0.44 m long).
 const FLAME_BACK := 0.25
 var _round_mesh: SphereMesh = null
