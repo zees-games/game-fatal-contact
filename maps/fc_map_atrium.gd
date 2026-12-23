@@ -546,34 +546,7 @@ static func dm_atrium() -> RefCounted:
 		"colour": FcMapPaint.AQUA,
 	})
 
-	# --- The east dock ------------------------------------------------------
-	#
-	# [b]Added in 1.8.0: the strip between the east stair and the perimeter held
-	# nothing[/b], 14 m of floor with two spawns on it and no height. A solid deck at
-	# the roof of the north gallery's high ledge (2.52), below the ring, so the ring
-	# watches it. Two ways up: a walked stair from the south, and two crates on its
-	# east face, jumped, coming from the north.
-	var dock := AABB(Vector3(19.0, 0.0, -1.0), Vector3(4.0, 2.52, 16.0))
-	map.add_box(dock)
-
-	# Seven treads, 0.36 each, the top one the deck itself.
-	for index in range(6):
-		map.add_box(AABB(
-			Vector3(19.0, 0.0, 15.0 + float(index) * 0.75),
-			Vector3(4.0, 2.52 - 0.36 * float(index + 1), 0.75)
-		))
-
-	var dock_crate_low := AABB(Vector3(23.0, 0.0, 4.0), Vector3(3.0, 0.9, 3.0))
-	var dock_crate_high := AABB(Vector3(23.0, 0.0, 0.5), Vector3(3.0, 1.8, 3.0))
-	map.add_box(dock_crate_low)
-	map.add_box(dock_crate_high)
-	map.add_climb("dm_atrium: the floor onto the low dock crate", _floor_at(0.0), dock_crate_low)
-	map.add_climb("dm_atrium: the low dock crate onto the high one", dock_crate_low, dock_crate_high)
-	map.add_climb("dm_atrium: the high dock crate onto the dock", dock_crate_high, dock)
-
-	# A parapet on the ring side: cover for whoever holds the deck.
-	map.add_box(AABB(Vector3(19.0, 2.52, 4.0), Vector3(0.6, 1.0, 5.0)))
-
+	_add_east_dock(map)
 	map.add_perimeter()
 
 	# --- Spawns ------------------------------------------------------------
@@ -630,11 +603,44 @@ static func dm_atrium() -> RefCounted:
 	})
 
 	# No toys: a deathmatch map keeps its floor clear (FcTestToys gives the tests theirs).
+	_add_packs(map)
+
+	return map
+
+
+## The east dock: a deck, its south stair, and its two crates.
+static func _add_east_dock(map: RefCounted) -> void:
+	# [b]Added in 1.8.0: the strip between the east stair and the perimeter held
+	# nothing[/b], 14 m of floor with two spawns on it and no height. A solid deck at
+	# the roof of the north gallery's high ledge (2.52), below the ring, so the ring
+	# watches it. Two ways up: a walked stair from the south, and two crates on its
+	# east face, jumped, coming from the north.
+	var dock := AABB(Vector3(19.0, 0.0, -1.0), Vector3(4.0, 2.52, 16.0))
+	map.add_box(dock)
+
+	# Seven treads, 0.36 each, the top one the deck itself.
+	for index in range(6):
+		map.add_box(AABB(
+			Vector3(19.0, 0.0, 15.0 + float(index) * 0.75),
+			Vector3(4.0, 2.52 - 0.36 * float(index + 1), 0.75)
+		))
+
+	var dock_crate_low := AABB(Vector3(23.0, 0.0, 4.0), Vector3(3.0, 0.9, 3.0))
+	var dock_crate_high := AABB(Vector3(23.0, 0.0, 0.5), Vector3(3.0, 1.8, 3.0))
+	map.add_box(dock_crate_low)
+	map.add_box(dock_crate_high)
+	map.add_climb("dm_atrium: the floor onto the low dock crate", _floor_at(0.0), dock_crate_low)
+	map.add_climb("dm_atrium: the low dock crate onto the high one", dock_crate_low, dock_crate_high)
+	map.add_climb("dm_atrium: the high dock crate onto the dock", dock_crate_high, dock)
+
+	# A parapet on the ring side: cover for whoever holds the deck.
+	map.add_box(AABB(Vector3(19.0, 2.52, 4.0), Vector3(0.6, 1.0, 5.0)))
+
+
+static func _add_packs(map: RefCounted) -> void:
 	# Packs (two health, two ammo off the building, one health on the east dock): clear of every box, off the spawns.
 	map.add_pack(PACK_HEALTH, Vector3(-8.0, 0.0, 0.0))
 	map.add_pack(PACK_HEALTH, Vector3(12.0, 0.0, -12.0))
 	map.add_pack(PACK_AMMO, Vector3(12.0, 0.0, 0.0))
 	map.add_pack(PACK_AMMO, Vector3(-4.0, 0.0, -12.0))
 	map.add_pack(PACK_HEALTH, Vector3(21.5, 2.52, 2.0))
-
-	return map

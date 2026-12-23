@@ -132,32 +132,7 @@ func _test_atrium() -> void:
 	# cooldown are both about a map AT a version.
 	var versions := FcMaps.catalogue()
 
-	# [b]All three moved on 2026-09-22, which is the first time that has happened and does not
-	# weaken the check.[/b] They moved for one cause — every climb on every map was above the jump
-	# apex — but they are still three separate changes to three separate maps.
-	var expected := {&"dm_atrium": "1.8.0", &"dm_pit": "1.5.0", &"dm_box": "1.4.0"}
-	var wrong := PackedStringArray()
-
-	for id: StringName in expected:
-		var def := versions.get_map(id)
-
-		if def == null or def.version != expected[id]:
-			wrong.append("%s at %s, wanted %s" % [
-				id, "absent" if def == null else def.version, expected[id]
-			])
-
-	_check(
-		wrong.is_empty(),
-		"the catalogue carries every map at the version its geometry is at",
-		"; ".join(wrong)
-	)
-	# [b]Was "two maps that moved by different amounts do not share a version", which is not a rule
-	# versions keep.[/b] Two minor bumps on two maps land on the same string whenever they happen to
-	# — dm_box went 1.1.0 -> 1.2.0 on 2026-09-24, where dm_atrium had been two days.
-	_check(
-		versions.get_map(&"dm_box").version != FcMaps.MAP_VERSION,
-		"and a map that moved is not at the catalogue-wide default"
-	)
+	_check_map_versions(versions)
 
 	# [b]The stair onto the arcade roof, walked.[/b] Same shape as the north-west stair above and
 	# for the same reason: ten treads of 0.36 is a number that only means anything once something
@@ -600,7 +575,47 @@ func _test_atrium() -> void:
 		", ".join(rampart_hidden)
 	)
 
-	# --- The east dock (1.8.0) ----------------------------------------------
+	_test_atrium_dock(walker, tick_rate, delta)
+
+	walker.queue_free()
+	remove_child(walker)
+
+	await get_tree().process_frame
+	_done()
+
+
+## Each catalogue map at the version its geometry is at.
+func _check_map_versions(versions: GSMapCatalogue) -> void:
+	# [b]All three moved on 2026-09-22, which is the first time that has happened and does not
+	# weaken the check.[/b] They moved for one cause — every climb on every map was above the jump
+	# apex — but they are still three separate changes to three separate maps.
+	var expected := {&"dm_atrium": "1.8.0", &"dm_pit": "1.5.0", &"dm_box": "1.4.0"}
+	var wrong := PackedStringArray()
+
+	for id: StringName in expected:
+		var def := versions.get_map(id)
+
+		if def == null or def.version != expected[id]:
+			wrong.append("%s at %s, wanted %s" % [
+				id, "absent" if def == null else def.version, expected[id]
+			])
+
+	_check(
+		wrong.is_empty(),
+		"the catalogue carries every map at the version its geometry is at",
+		"; ".join(wrong)
+	)
+	# [b]Was "two maps that moved by different amounts do not share a version", which is not a rule
+	# versions keep.[/b] Two minor bumps on two maps land on the same string whenever they happen to
+	# — dm_box went 1.1.0 -> 1.2.0 on 2026-09-24, where dm_atrium had been two days.
+	_check(
+		versions.get_map(&"dm_box").version != FcMaps.MAP_VERSION,
+		"and a map that moved is not at the catalogue-wide default"
+	)
+
+
+## The dm_atrium east dock (1.8.0), walked from the south and hopped from the north.
+func _test_atrium_dock(walker: FcPlayer, tick_rate: int, delta: float) -> void:
 	# The south stair, walked: held north, jump never pressed.
 	walker.controller.teleport(Vector3(21.0, 0.2, 24.0))
 
@@ -655,12 +670,6 @@ func _test_atrium() -> void:
 		"and jumps the two crates on its east face onto it",
 		"%d of %d, ended at %s" % [dock_landed, hops.size(), str(walker.controller.state.position)]
 	)
-
-	walker.queue_free()
-	remove_child(walker)
-
-	await get_tree().process_frame
-	_done()
 
 ## The instant weapon change after a spawn (gs-loadout's GSLoadoutInstantSwap): at once when
 ## nobody is near and nobody fired, and the reasons it is refused.
