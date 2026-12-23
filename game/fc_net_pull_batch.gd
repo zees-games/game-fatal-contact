@@ -41,7 +41,7 @@ static var _state_warned := false
 ## Movement pulls gs-sim read for itself, for the parity suite and a match's report.
 static var state_pulls: int = 0
 ## The gather of the players with nothing new but their movement (cvar sv_net_pull_roster).
-static var _roster := FcNetPullRoster.new()
+static var _roster: FcNetPullRoster = null
 static var _native: Object = null
 static var _native_tried := false
 static var _min_columns := 0
@@ -235,6 +235,8 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	# Fine laps (a recording): the script's gather (nb_gather), gs-sim's call and its writes (nb_call); np_* are the rest.
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var mine := nets
+	if _roster == null:
+		_roster = FcNetPullRoster.new()  # perf-lint: allow alloc once per run, on the first pull
 	_roster.taken = 0
 	if by_state and rests():
 		_sync_wire()
