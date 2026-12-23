@@ -41,6 +41,10 @@ static func build(game) -> void:
 	layer.keep_slots = [AwWeaponIds.SLOT_MELEE]
 	layer.team_of = func(pid: int) -> int: return game.team_of(pid) if not game.teams().is_empty() else 0
 	layer.look_of = look
+	# What a weapon swapped out by the use key carries on with (gs-weapon API 94; `set` so an older addon ignores it).
+	layer.set(&"velocity_of", func(pid: int) -> Vector3:
+		var taker = game.player_for(pid)
+		return taker.controller.state.velocity if taker != null and taker.controller != null else Vector3.ZERO)
 	# gs-weapon randomizes the layer's generator (a drop's spin, the eviction pick); seeded, the same match drops the same
 	# way every run, as every other roll on the server is (fc-headless-1: off vs off-again differed at the first drop).
 	layer.seed_rng(DROP_SEED)
