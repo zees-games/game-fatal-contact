@@ -430,10 +430,10 @@ static func _launcher_style() -> Resource:
 	c.aim_turn = Vector3(0.0, 2.0, 0.0)
 	c.sprint_grip = Vector3(0.11, 1.39, -0.17)
 	c.sprint_turn = Vector3(6.0, 6.0, 0.0)
-	# Reloading keeps it on the shoulder, a little lower and tipped in, so the support hand reaches the muzzle: coming off the
-	# shoulder 13 cm and turning 16 degrees across read from in front as the tube snapping vertical between frames, its end
-	# through the thigh (FC judge, launcher D3, D4, lane B3).
-	c.reload_grip = Vector3(0.11, 1.34, -0.21)
+	# Reloading brings it down to the chest, still along the look: on the shoulder the firing hand sat 15 cm under the head bone and the
+	# tube across the face. Barely turned: 16 degrees across with a drop read from in front as the tube snapping vertical (FC judge,
+	# launcher D3, D4, lane B3).
+	c.reload_grip = Vector3(0.12, 1.24, -0.23)
 	c.reload_turn = Vector3(-4.0, 6.0, 2.0)
 	c.swap_grip = Vector3(0.11, 1.30, -0.19)
 	c.swap_turn = Vector3(0.0, 6.0, 0.0)

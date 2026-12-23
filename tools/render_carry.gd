@@ -13,6 +13,9 @@ const EVERY := 0.15
 ## The lab spreads its frames over about one breath (GSHumanoidSecondary, 3.8 s): at 0.15 s six frames showed under a
 ## quarter of it and the idle carry read as frozen, two frames alike (FC carry judge).
 const LAB_EVERY := 0.65
+## Seconds between frames of a lab reload, so six cover a 2 s one.
+const RELOAD_EVERY := 0.3
+const MOVE_SPAN := 2.0
 const SIZE := Vector2i(480, 480)
 ## The follow cameras' distance from the bot, the share of the way they move toward their place each frame, how far in
 ## front of a wall they stop, and the nearest they come.
@@ -24,6 +27,8 @@ const CAM_MIN := 0.8
 const LAB_DIST := 3.0
 ## `--hand 1`: the lab's cameras look at the firing hand through this field of view (degrees), its fingers a few hundred pixels.
 const HAND_FOV := 8.0
+
+const FcTeamBodies := preload("../game/fc_team_bodies.gd")
 
 var client: Node = null
 var _bots := 3
@@ -37,6 +42,12 @@ var _lab := false
 var _hand_close := false
 var _dist_set := false
 var _lab_at: Variant = null
+## `--reload 1` (with `--lab 1`): every bot reloads while the frames are taken; `--move 1`: it walks forward, put back every
+## [constant MOVE_SPAN] metres with its speed kept.
+var _reload := false
+var _move := false
+## `--stock 1`: no team body is worn, so every bot is drawn as its stock library avatar.
+var _stock := false
 
 
 func _initialize() -> void:
@@ -55,6 +66,12 @@ func _initialize() -> void:
 			"--dist":
 				_dist = float(args[i + 1])
 				_dist_set = true
+			"--reload":
+				_reload = int(args[i + 1]) != 0
+			"--stock":
+				_stock = int(args[i + 1]) != 0
+			"--move":
+				_move = int(args[i + 1]) != 0
 			"--lab":
 				_lab = int(args[i + 1]) != 0
 			"--hand":
@@ -130,6 +147,9 @@ func _run() -> void:
 		var env := _lab_environment()
 		for cam in [side, front, quarter]:
 			(cam as Camera3D).environment = env
+	if _stock:
+		((FcTeamBodies as Script).get(&"_bodies") as Array).fill(&"")
+		await _wait(2.5)
 	var done := 0
 	var eligible: Array = client.get("game").players().filter(func(p: Object) -> bool:
 		return p != me and p.held != null and p.held.equipped() != &"" and p.get(&"figure") != null)
@@ -148,11 +168,13 @@ func _run() -> void:
 			await _wait(2.5)  # the pose settles on the standing carry before the first frame
 		if _crest != &"":
 			_wear_crest(bot)
+		if _reload:
+			_force_reload(bot)
 		for n in _frames:
 			if not is_instance_valid(bot) or not bot.is_alive() or bot.figure == null:
 				print("CARRY ", bot.name, " frame ", n, " gone")
 				break
-			await _wait(LAB_EVERY if _lab else EVERY)
+			await _wait((RELOAD_EVERY if _reload else LAB_EVERY) if _lab else EVERY)
 			_protect()
 			if not is_instance_valid(bot) or bot.figure == null:
 				break
@@ -274,6 +296,8 @@ func _shoot(bot: Object, side: Camera3D, front: Camera3D, quarter: Camera3D, n: 
 	if sk != null and sp is Vector3 and (sp as Vector3).is_finite() and sk.find_bone("Middle1.L") >= 0:
 		var at_hand := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
 		print("SUPPORT %s %02d gap=%.3f m" % [bot.name, n, at_hand.distance_to(sp)])
+	if sk != null and sk.find_bone("Head") >= 0:
+		_print_heights(bot, figure, sk, n)
 	# The gun itself: a shot with the hands posed and no weapon drawn must say why, and one off the hand by how far.
 	var gun: Node3D = bot.held
 	var meshes := gun.find_children("*", "MeshInstance3D", true, false)
@@ -304,7 +328,15 @@ func _stage_lab(bot: Object) -> void:
 			(p as Node3D).visible = p == bot
 	if _lab_at == null:
 		_lab_at = bot.global_position + Vector3.UP * 0.02
-	bot.controller.teleport(_lab_at, 0.0, 0.0)
+		bot.controller.teleport(_lab_at, 0.0, 0.0)
+	if _move:
+		(bot.get_meta(&"bot_move") as GSFpsCommand).move = Vector2(0.0, -1.0)
+		if bot.global_position.distance_to(_lab_at) > MOVE_SPAN:
+			var velocity: Vector3 = bot.controller.state.velocity
+			bot.controller.teleport(_lab_at, 0.0, 0.0)
+			bot.controller.state.velocity = velocity
+	else:
+		bot.controller.teleport(_lab_at, 0.0, 0.0)
 	_clear_lab_debris(bot)
 
 
@@ -365,6 +397,26 @@ func _follow(cam: Camera3D, at: Vector3, want: Vector3, snap: bool) -> void:
 			to = at + off / dist * maxf(at.distance_to(hit.point) - CAM_CLEAR, CAM_MIN)
 	cam.global_position = to
 	cam.look_at(at, Vector3.UP)
+
+
+## Starts a reload on an emptied magazine. A weapon with no magazine says so and is shot as it is.
+func _force_reload(bot: Object) -> void:
+	var slot: GSWeaponSlot = bot.arsenal.current()
+	if slot != null:
+		slot.magazine = 0
+	print("CARRY ", bot.name, " ", slot.def.id if slot != null else &"none", " reload forced: ", bot.arsenal.begin_reload(Engine.get_physics_frames()))
+
+
+## The firing palm and the support palm over the feet, and the head bone's height, so a gun at the face reads as a number.
+func _print_heights(bot: Object, figure: Node3D, sk: Skeleton3D, n: int) -> void:
+	var at := func(bone: String) -> Vector3:
+		return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bone)).origin
+	var feet := figure.global_position.y
+	var right: Vector3 = at.call("Middle1.R")
+	var left: Vector3 = at.call("Middle1.L")
+	var head: Vector3 = at.call("Head")
+	print("HEIGHT %s %02d reloading=%s gun=%.2f support=%.2f head=%.2f hands_apart=%.2f" % [bot.held.equipped(), n, bot.arsenal.is_reloading(),
+		right.y - feet, left.y - feet, head.y - feet, right.distance_to(left)])
 
 
 ## Every player invulnerable, so the bots do not shoot the followed one out of the shot (a marksman dropped at frame 0 before this). Asked again each frame: a bot that joins or respawns has no flag.

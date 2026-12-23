@@ -41,6 +41,17 @@ const MIN_LAUNCHER_FROM_SPINE_M := 0.12
 const LAUNCHER_REAR_M := 0.8
 ## The longest the aim held up after a shot may take to be let go (frames).
 const RELEASE_FRAMES := 300
+## A reload seen by others: how far under the gun shoulder the firing hand may sit (metres; over it, the gun is across the
+## face of a big-headed avatar), and how far from it the support hand may be while it is at the magazine or feed (an smg
+## magazine well and a shotgun port sit 0.27 m ahead of the grip).
+const RELOAD_UNDER_SHOULDER_M := Vector2(0.0, 0.3)
+const MAX_RELOAD_HANDS_M := 0.29
+## The share of GSHumanoidCarryPose.RELOAD_PATH over which the support hand rests at the magazine well, seating it.
+const RELOAD_SEATING := Vector2(0.72, 0.84)
+## One gun of each carry class, and the frames a reload is watched for (the support hand's whole trip to the belt and back).
+const RELOAD_GUNS: Array[StringName] = [&"pistol", &"revolver", &"smg", &"rifle", &"shotgun", &"sniper", &"minigun", &"launcher",
+		&"quad_launcher"]
+const RELOAD_FRAMES := 90
 ## tools/real_match.sh (gs-game's real match capture) films first person, then turns the view behind for 0.2 s and saves it.
 const HIDDEN_FRAMES := 6
 const SEEN_FRAMES := 12
@@ -345,6 +356,72 @@ func run_launcher(target: FcPlayer) -> void:
 	for i in 30:
 		fig.animate(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
+
+
+## Every carry class reloading, standing, crouched and walking: the firing hand stays at the chest, under the face.
+func run_reload_height(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	for id: StringName in RELOAD_GUNS:
+		var _e := held.equip(AwWeaponArtTable.get_art(id))
+		held.visible = true
+		target._follow_fore_end(false)
+		fig.carry.set_class(FcPlayer._carry_class(id))
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		await _release_aim(target, id)
+		# name, speed, crouch
+		for case: Array in [["standing", 0.0, 0.0], ["crouched", 0.0, 1.0], ["walking", 2.5, 0.0]]:
+			var seen := await _reload_under_shoulder(target, float(case[1]), float(case[2]))
+			var how := "%s reloading %s by others" % [id, case[0]]
+			print("  %s: the firing hand %.2f to %.2f m under the shoulder, the hands %.2f m apart at the magazine" % [how, seen.x, seen.y, seen.z])
+			suite._check(seen.x >= RELOAD_UNDER_SHOULDER_M.x and seen.y <= RELOAD_UNDER_SHOULDER_M.y,
+				"%s: the gun is at the chest, the firing hand %.2f to %.2f m under the shoulder (%.2f to %.2f)" % [
+				how, seen.x, seen.y, RELOAD_UNDER_SHOULDER_M.x, RELOAD_UNDER_SHOULDER_M.y] + _bone_heights(fig))
+			suite._check(seen.z < MAX_RELOAD_HANDS_M, "%s: the support hand comes to the magazine, %.2f m from the firing hand (under %.2f)" % [
+				how, seen.z, MAX_RELOAD_HANDS_M])
+	fig.carry.reloading = false
+	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+
+
+## Over a reload: the least (x) and most (y) the firing hand sits under its shoulder once the stance is reached, and the
+## farthest the support hand is from it while seating the magazine (z, INF if never seen there).
+func _reload_under_shoulder(target: FcPlayer, speed: float, crouch: float) -> Vector3:
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	var hand := sk.find_bone("Middle1.R")
+	var other := sk.find_bone("Middle1.L")
+	var shoulder := sk.find_bone("UpperArm.R")
+	var seen := Vector3(INF, -INF, -INF)
+	fig.carry.reloading = false
+	fig.animate(speed, 1.0 / 60.0)
+	fig.carry.reloading = true
+	for i in SETTLE + RELOAD_FRAMES:
+		fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -speed), "alive": true, "aim": 0.0,
+				"crouched": crouch > 0.5, "crouch": crouch})
+		target._follow_fore_end(true)
+		fig.animate(speed, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+		var to_fig: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
+		var at: Vector3 = to_fig * sk.get_bone_global_pose(hand).origin
+		var t := float(fig.carry.get(&"_reload_time")) / GSHumanoidCarryPose.RELOAD_PATH
+		if t >= RELOAD_SEATING.x and t <= RELOAD_SEATING.y:
+			seen.z = maxf(seen.z, at.distance_to(to_fig * sk.get_bone_global_pose(other).origin))
+		if i < SETTLE:
+			continue
+		var d: float = (to_fig * sk.get_bone_global_pose(shoulder).origin).y - at.y
+		seen = Vector3(minf(seen.x, d), maxf(seen.y, d), seen.z)
+	fig.carry.reloading = false
+	return Vector3(seen.x, seen.y, seen.z if seen.z >= 0.0 else INF)
+
+
+## Head, firing hand, chest and hips over the figure's feet (metres), for a failed reload height's message.
+func _bone_heights(fig: Node3D) -> String:
+	var sk: Skeleton3D = fig.skeleton()
+	var to_fig: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
+	var at := PackedStringArray()
+	for bone: String in ["Head", "Middle1.R", "UpperArm.R", "Torso", "Hips"]:
+		at.append("%s %.2f" % [bone, (to_fig * sk.get_bone_global_pose(sk.find_bone(bone)).origin).y])
+	return " [%s]" % ", ".join(at)
 
 
 ## A rifle carried running, seen by whoever it runs at: the gun elbow outside the shoulder and the arms moving with the stride.
