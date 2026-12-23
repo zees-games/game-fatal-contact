@@ -415,9 +415,9 @@ const FIRST_PERSON_BACK := 0.18
 ## The same with only the legs drawn: nothing above the belly reaches the near plane, and further back the feet leave the view.
 const FIRST_PERSON_BACK_LEGS := 0.0
 
-## Extra metres the body trails behind as the view tips past 55 degrees down, full at 86 (FcPlayer.LOOK_DOWN_FROM):
-## straight down, the open hips and the disc closing them would fill the screen.
-const LOOK_DOWN_BACK := 0.65
+## Extra metres the body trails behind as the view tips down (FcPlayer.LOOK_DOWN_FROM to LOOK_DOWN_FULL): without it
+## the open hips and the disc closing them come into view and fill the screen.
+const LOOK_DOWN_BACK := 1.0
 @export var first_person_look_down_back: float = LOOK_DOWN_BACK
 ## cl_fp_look_down_back: a value of 0 or more replaces the export for every player on this client.
 static var look_down_back_override: float = -1.0

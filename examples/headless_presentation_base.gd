@@ -500,8 +500,9 @@ func _test_own_body() -> void:
 ## [b]Looking down never puts the cut waist in the middle of the screen.[/b] In LEGS mode gs-player-char closes
 ## the cut belly with a flat disc on the hips (`OwnHipCap`); seen from above it reads as a head (owner's match
 ##: "looking down shows own body: brown disk head and camo legs"). Swept over the pitch and the
-## field-of-view setting's top half (100, the default, and 120, its top; horizontal at 4:3 as the setting is): from 50
-## degrees down the disc's centre is off screen or at its rim.
+## field-of-view setting's top half (100, the default, and 120, its top; horizontal at 4:3 as the setting is): no
+## point of the disc's rim is on screen at any pitch. Its centre alone passed while the near half filled the bottom of
+## the screen as a brown dome from 30 to 55 degrees down (footage 5azh 12:08).
 func _check_own_hip_cap(me: FcPlayer) -> void:
 	var cap: Node3D = me.figure.find_child("OwnHipCap", true, false) if me.figure != null else null
 	if not _check(cap != null and me.figure.first_person == GSHumanoidOwnView.LEGS, "legs mode closes the waist with gs-player-char's hip cap"):
@@ -510,23 +511,33 @@ func _check_own_hip_cap(me: FcPlayer) -> void:
 	var swept := 0
 	for fov: float in [100.0, 120.0]:
 		me.set_field_of_view(fov)
-		for pitch: float in [-50.0, -60.0, -70.0, -80.0, -89.0]:
+		for pitch: float in [-20.0, -30.0, -40.0, -50.0, -60.0, -70.0, -80.0, -89.0]:
 			me.view_now = Vector2(me.controller.state.yaw, pitch)
 			for _i in 4:
 				me.present_own_body(GSPlayerViewRules.BODY_LEGS)
 				me.present(1.0 / 60.0)
-			var at := (cap.get_child(0) as Node3D).global_position if cap.get_child_count() > 0 else cap.global_position
 			swept += 1
-			if me.camera.is_position_behind(at):
-				continue
-			# Godot's fov is vertical here; the rim is the outer fifth of the half-height.
-			var local := me.camera.global_transform.affine_inverse() * at
-			var half := tan(deg_to_rad(me.camera.fov * 0.5))
-			var y := absf(local.y / -local.z) / half
-			var x := absf(local.x / -local.z) / half
-			if y < 0.8 and x < 1.6:
-				seen.append("%d deg at fov %d: %.2f,%.2f" % [int(pitch), int(fov), x, y])
-	_check(swept == 10 and seen.is_empty(), "looking 50 to 89 degrees down, the hip cap is never inside the screen (fields of view 100 and 120)", ", ".join(seen))
+			var deepest := _rim_on_screen(me.camera, cap.get_child(0) as MeshInstance3D)
+			if deepest < 1.0:
+				seen.append("%d deg at fov %d: %.2f" % [int(pitch), int(fov), deepest])
+	_check(swept == 16 and seen.is_empty(), "looking 20 to 89 degrees down, the hip cap is never inside the screen (fields of view 100 and 120)", ", ".join(seen))
+
+
+## The highest the hip cap's rim reaches on screen, in half-screen heights below the centre (1 = the bottom edge, INF =
+## all of it behind the camera or to the side).
+func _rim_on_screen(camera: Camera3D, cap: MeshInstance3D) -> float:
+	var out := INF
+	if cap == null:
+		return out
+	# Godot's fov is vertical here.
+	var half := tan(deg_to_rad(camera.fov * 0.5))
+	var radius := (cap.mesh as CylinderMesh).top_radius
+	var into := camera.global_transform.affine_inverse() * cap.global_transform
+	for i in 16:
+		var local := into * (Vector3(radius, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 16.0))
+		if local.z < 0.0 and absf(local.x / local.z) / half < 1.78:
+			out = minf(out, absf(local.y / local.z) / half)
+	return out
 
 
 ## A converted world's small props stop casting the sun shadow once gs-game has
