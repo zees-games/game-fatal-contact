@@ -687,6 +687,8 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 
 ## Puts the players read before the teardown back on the new map: body, combat, match seat, team.
 func _rejoin_roster(roster: Array[Dictionary]) -> void:
+	# Re-bodying makes a new motor, and the native rows of a roster are bound to the motors it had.
+	_roster_dirty = true
 	for row in roster:
 		var id := int(row["id"])
 		var player := player_for(id)
