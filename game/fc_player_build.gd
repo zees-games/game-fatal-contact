@@ -580,8 +580,11 @@ func _pose_body(drawn: GSFpsState, yaw: float, delta: float, batched: bool = fal
 		body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
 		body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
 		_apply_body_rules()
-	# The wall is not replicated: a body drawn from the wire finds it with two rays.
-	if drawn.is_wall_running() and drawn.wall_normal == Vector3.ZERO and body_mesh.is_inside_tree():
+	# The wall is not replicated: a body drawn from the wire finds it with two rays, once a run. Kept past the
+	# run, the next one along a wall on the other side would lean into the air.
+	if not drawn.is_wall_running():
+		drawn.wall_normal = Vector3.ZERO
+	elif drawn.wall_normal == Vector3.ZERO and body_mesh.is_inside_tree():
 		drawn.wall_normal = GSFpsWallProbe.find(
 			body_mesh.get_world_3d().direct_space_state, drawn.position, drawn.velocity,
 			controller.tunables.collision_mask if controller != null else 1)

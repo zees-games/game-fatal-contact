@@ -28,6 +28,8 @@ var _bots := 8
 ## --sections: the server's FcFrameProbe sections per tick (fine level) and SERVER_TICK p50/p95 (sim + send, ms per tick),
 ## and the client's STAGES line (predict and each remote-draw stage, ms per client frame; FcFrameProbe.stages_line).
 var _sections := false
+## --moves: every movement state seen on other players and the pose drawn for it (net_probe_moves.gd).
+var _moves: Node = null
 var _seconds := 20.0
 var _budget := -1
 var _pps := -1
@@ -93,6 +95,7 @@ func _ready() -> void:
 		GSNetSnapshotBatch.enabled = false
 	_fields = args.has("--fields")
 	_sections = args.has("--sections")
+	_moves = load("res://tools/net_probe_moves.gd").new() if args.has("--moves") else null
 	_no_skip_hooks = args.has("--no-skip-hooks")
 	if _port != PORT:
 		_data = "%s_%d" % [DATA, _port]
@@ -107,7 +110,13 @@ func _run() -> void:
 	await _connect_client()
 	await _wait_alive()
 	await _install_fakes()
+	if _moves != null:
+		_moves.set("players", func() -> Array: return [_game.players(), _client.get("game").players(), _client.get("player")])
+		add_child(_moves)
 	await _measure_and_report()
+	if _moves != null:
+		_moves.set_process(false)
+		_moves.report()
 	_link.disconnect_from_server("done")
 	await get_tree().create_timer(0.3).timeout
 	GSPaths.remove_tree(_data)

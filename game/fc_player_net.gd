@@ -450,6 +450,11 @@ func _pull_exact(state: GSFpsState) -> void:
 func _push_fps(state: GSFpsState) -> void:
 	# Position, velocity, yaw, flags and timers2 in one call (native with GSFpsNetSync.native_pack).
 	# The owner's exact copy ([member net_exact]) goes over the quantised one in the same call.
+	# The fine slide and wall-run timers go to the owner alone. Anybody else holds a 0, which reads "not sliding, not on
+	# a wall" and would undo net_flags, so no other player was ever drawn sliding or wall running. Negative is "not sent",
+	# here and in gs-sim's state mirror, which reads this same property.
+	if identity != null and not identity.predicted and not identity.is_authoritative:
+		net_timers2 = -1
 	GSFpsNetSync.push_core(state, net_position, net_velocity, net_yaw, net_flags, net_timers2, net_exact)
 	state.pitch = net_pitch
 	if net_exact.size() != EXACT_FLOATS:

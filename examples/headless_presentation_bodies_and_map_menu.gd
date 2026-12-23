@@ -77,8 +77,8 @@ func _test_bodies_fall() -> void:
 	player.body_mesh.remove_child(player.held)
 	player.held.free()
 	player.held = null
-	_check(body != null and body.style == GSPlayerRagdollRules.Style.RAGDOLL and body.part_count() == 6,
-		"the stock avatar falls as a six-part ragdoll (%s)" % (str(body.describe()) if body != null else "none"))
+	_check(body != null and body.style == GSPlayerRagdollRules.Style.RAGDOLL and body.part_count() == 10,
+		"the stock avatar falls as a ten-part ragdoll (%s)" % (str(body.describe()) if body != null else "none"))
 	_check(not player.body_mesh.visible, "and the standing figure is hidden")
 	var waited := 0.0
 	while waited < 8.0 and not body.settled:
