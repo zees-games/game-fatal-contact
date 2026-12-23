@@ -6,6 +6,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcAwards := preload("fc_awards.gd")
 const FcStats := preload("fc_stats.gd")
+const FcHudBlood := preload("fc_hud_blood.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcAvatars := preload("fc_avatars.gd")
 const FcHudGlance := preload("fc_hud_glance.gd")
@@ -107,6 +108,10 @@ var scope: AwScopeOverlay = null
 ## Red at the screen's edge when the followed player is badly hurt, and a short pulse of it on every hit. Drawn by a shader per pixel ([constant HURT_SHADER]), so no art and no resolution of its own;
 ## strongest at no health, gone above [constant HURT_FROM]. A shader, not a gradient texture: a 64 by 64 one stretched over 1080p showed visible steps.
 var hurt_overlay: ColorRect = null
+## Blood at the edge of the view (fc_hud_blood.gd), the server's rules for it and the player's settings (gore).
+var blood_overlay: FcHudBlood = null
+var blood_rules: Object = null
+var blood_settings: GSSettingsManager = null
 const HURT_FROM := 0.35
 
 
@@ -566,3 +571,6 @@ func _build_overlays() -> void:
 	hurt_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hurt_overlay.modulate.a = 0.0
 	add_child(hurt_overlay)
+
+	blood_overlay = FcHudBlood.new()
+	add_child(blood_overlay)

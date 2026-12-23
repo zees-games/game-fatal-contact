@@ -170,5 +170,38 @@
   "author": "Fatal Contact contributors",
   "url": "https://github.com/zees-games/game-fatal-contact/blob/main/tools/make_ui_audio.py",
   "title": "Generated UI, hit and announcer audio (synthesised by tools/make_ui_audio.py; announcer voice is the flite rms text-to-speech voice, BSD-style licence, https://github.com/festvox/flite; no third-party recordings)"
+ },
+ {
+  "paths": [
+   "assets/audio/hurt/man_0.ogg",
+   "assets/audio/hurt/man_1.ogg",
+   "assets/audio/hurt/man_2.ogg"
+  ],
+  "licence": "CC0-1.0",
+  "author": "Aharabada",
+  "url": "https://opengameart.org/content/man-hurt-sounds",
+  "title": "Man hurt sounds"
+ },
+ {
+  "paths": [
+   "assets/audio/hurt/gruff_0.ogg",
+   "assets/audio/hurt/gruff_1.ogg",
+   "assets/audio/hurt/gruff_2.ogg"
+  ],
+  "licence": "CC0-1.0",
+  "author": "HaelDB",
+  "url": "https://opengameart.org/content/male-gruntyelling-sounds",
+  "title": "Male Grunt/Yelling sounds"
+ },
+ {
+  "paths": [
+   "assets/audio/hurt/light_0.ogg",
+   "assets/audio/hurt/light_1.ogg",
+   "assets/audio/hurt/light_2.ogg"
+  ],
+  "licence": "CC0-1.0",
+  "author": "EZduzziteh",
+  "url": "https://opengameart.org/content/hurt-sound-effects",
+  "title": "Hurt Sound Effects"
  }
 ]

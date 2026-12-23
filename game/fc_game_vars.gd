@@ -19,6 +19,9 @@ const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
 const HULL_NEAR_SQ := 144.0
 
+## Hurt grunts and screen blood: the server's `fc_hurt_voice*` and `fc_blood_screen*` cvars, followed by clients.
+var hurt_rules := preload("fc_hurt_rules.gd").new()
+
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
 const HULL_REACH_SQ := 16.0
 

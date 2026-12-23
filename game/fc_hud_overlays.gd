@@ -43,11 +43,41 @@ func _low_health_ease(low: bool) -> float:
 	return lerpf(1.0, HURT_LOW_SETTLED, clampf(age / HURT_LOW_EASE_SEC, 0.0, 1.0))
 
 
+## Blood for the followed player's wounds; none while dead, with gore off or before the server's rules are known.
+var _blood_player: Object = null
+var _blood_msec := 0
+
+
+func _present_blood(live: bool, warming: bool) -> void:
+	if blood_overlay == null:
+		return
+	var now := Time.get_ticks_msec()
+	var delta := clampf(float(now - _blood_msec) / 1000.0, 0.0, 0.25)
+	_blood_msec = now
+	var fraction := -1.0
+	var gore := blood_settings == null or blood_settings.get_bool(&"gore", true)
+	if live and gore and player.health != null and player.health.max_health > 0.0:
+		if player != _blood_player:
+			var _cleared := blood_overlay.follow(-1.0, 0.0, null)
+			_blood_player = player
+		fraction = player.health.health / player.health.max_health
+	var strength := blood_overlay.follow(fraction, delta, blood_rules)
+	var opacity: float = blood_rules.blood_opacity if blood_rules != null else 0.0
+	if warming:
+		# Its shader compiles under the loading cover too.
+		strength = maxf(strength, 0.5)
+		opacity = 0.01
+	if strength > 0.0:
+		_fill_viewport(blood_overlay)
+	blood_overlay.draw_strength(strength, opacity)
+
+
 ## The red edge from low health and from a flash. Clear while dead: a corpse's zero health would hold it at full strength through the next round.
 func _present_hurt(live: bool) -> void:
 	if hurt_overlay == null:
 		return
 	live = live and player.is_alive()
+	_present_blood(live, _hurt_warm_frames > 0)
 	var hurt := 0.0
 	if not live:
 		_low_since_msec = -1

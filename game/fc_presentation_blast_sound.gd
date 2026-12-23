@@ -2,6 +2,7 @@ extends "fc_presentation_vars_and_frame.gd"
 
 # The cue ids only (FcVote.CUE_* are these): `fc_vote.gd` is server-side, and preloading it
 # here compiled the vote and gs-vote into every client.
+const FcHurtVoices := preload("fc_hurt_voices.gd")
 const FcVote := preload("fc_vote_cues.gd")
 const FcNewerApi := preload("fc_newer_api.gd")
 ## Ids that play recorded files from the addons: id -> [folder, file stem, how many, gain dB, pitch
@@ -153,6 +154,8 @@ static func grenade_blast(grenade: StringName) -> GSAudioDef:
 static func sound_catalogue() -> GSAudioCatalogue:
 	var c := GSAudioCatalogue.new()
 	GSAudioStock.add_to(c)
+	# The recorded grunts by voice ([FcHurtVoices]); &"hurt" stays the blow under them.
+	FcHurtVoices.add_to(c)
 
 	for id in [&"rifle", &"shotgun", &"rail"]:
 		var fire := GSAudioDef.new()
@@ -420,6 +423,9 @@ static func sound_recipes() -> Dictionary:
 	for line: StringName in FcAnnouncer.LINES:
 		out[FcAnnouncer.sound_id(line)] = GSAudioSynth.Voice.IMPACT
 	out[STOMP_SOUND] = GSAudioSynth.Voice.IMPACT
+	for voice in FcHurtVoices.VOICES:
+		for flat in [false, true]:
+			out[FcHurtVoices.sound_id(voice, flat)] = GSAudioSynth.Voice.HURT
 	for id in MEDAL_VOICES:
 		out[id] = MEDAL_VOICES[id]
 	for id in FLAG_VOICES:

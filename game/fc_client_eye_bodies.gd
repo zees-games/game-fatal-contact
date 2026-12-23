@@ -1,5 +1,7 @@
 extends "fc_client_level.gd"
 
+const FcHurtVoices := preload("fc_hurt_voices.gd")
+
 ## Which live bodies the kill view and the death view keep hidden around the eye.
 
 ## The killer whose live body an eye-view kill view keeps hidden; null when none is.
@@ -68,3 +70,18 @@ func _eye_watched_player(replay_over: bool) -> FcPlayer:
 	var watched := game.player_for(int(view.target))
 	return null if watched == player else watched
 
+## The hurt grunts and the blood at the view's edge, both set by the server's `fc_hurt_voice*` and `fc_blood_screen*` cvars.
+func _build_hurt_feedback() -> void:
+	if game == null or hud == null or presentation == null:
+		return
+	hud.blood_rules = game.hurt_rules
+	hud.blood_settings = presentation.settings
+	var voices := FcHurtVoices.new()
+	voices.name = "HurtVoices"
+	voices.game = game
+	voices.presentation = presentation
+	voices.local_fn = func() -> Node: return player
+	voices.ear_fn = func() -> Vector3:
+		var camera := get_viewport().get_camera_3d()
+		return camera.global_position if camera != null else Vector3.ZERO
+	add_child(voices)

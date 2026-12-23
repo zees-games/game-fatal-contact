@@ -619,6 +619,7 @@ func _build_interface() -> void:
 	# player's "no flashes" and the flash rate limit like every other flash.
 	if presentation != null:
 		hud.flash_source = presentation.fx
+	_build_hurt_feedback()
 
 	# The server browser: the one page that is about something other than this game.
 	browser = FcBrowser.new()
