@@ -18,8 +18,9 @@ var _roster: Object = ClassDB.instantiate(ROSTER_CLASS) if ClassDB.class_exists(
 var _registry: Object = null
 var _stale := true
 var _known := -1
-## Health node -> what its `alive_changed` was connected to.
-var _heard: Dictionary[GSHealth, Callable] = {}
+## Health node -> what its `alive_changed` was connected to. Untyped on purpose: someone who left is a freed key, and
+## looping a typed dictionary past one corrupts memory in a release build.
+var _heard: Dictionary = {}
 
 
 ## The entries for [param behaviours]' living remote players in their order, or null where the script must do it: switched off, or an
