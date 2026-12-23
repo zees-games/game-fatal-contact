@@ -7,10 +7,12 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerPass := preload("../game/fc_player_pass.gd")
+const FcRosterFill := preload("../game/fc_roster_fill.gd")
+const FcRosterLeave := preload("../game/fc_roster_leave.gd")
 
 ## `sv_native_players_rows` (players call with rows filled up front, then `tick_filled`) and `sv_native_pre_states`
 ## (rows from the state columns) play the same 31-bot match as the per-row pre hook, bit for bit every tick, near and
-## far body rates. Without the library or gs-player-controller level 60 only the hook lane runs.
+## far body rates; `sv_native_fill` and `sv_native_leave` (the roster walked in gs-sim) play the state columns' match. Without the library or gs-player-controller level 60 only the hook lane runs.
 
 const TICK_RATE := 66
 const BOTS := 31
@@ -18,10 +20,12 @@ const SECONDS := 6.0
 const FILL_LEVEL := 60
 
 const SECTIONS := 1
-const CHECKS := 9
+const CHECKS := 13
 
 var _entered := 0
 var _completed := 0
+## Native roster fill calls in the last [method _play]'s played ticks.
+var _walk_calls := 0
 
 
 func _ready() -> void:
@@ -44,6 +48,10 @@ func _run() -> void:
 	var pass_was := FcPlayerPass.enabled
 	var players_was := FcNativeTick.players
 	var events_was := FcHullGrid.events
+	var walk_was := FcRosterFill.enabled
+	var leave_was := FcRosterLeave.enabled
+	FcRosterLeave.enabled = false
+	FcRosterFill.enabled = false
 	FcNativeTick.players = true
 	FcHullGrid.events = true
 	FcPlayerPass.enabled = true
@@ -58,6 +66,15 @@ func _run() -> void:
 	var states := lane
 	if by_state:
 		states = await _play()
+	FcRosterFill.enabled = true
+	var walk := states
+	var walks := by_state and GSSim.has(&"roster_fill")
+	if walks:
+		walk = await _play()
+	var walked := _walk_calls
+	await _leaves(walk, walks and GSSim.has(&"roster_leave"))
+	FcRosterLeave.enabled = leave_was
+	FcRosterFill.enabled = walk_was
 	FcPlayerPass.states_fill = states_was
 	FcPlayerPass.rows_fill = fill_was
 	FcPlayerPass.enabled = pass_was
@@ -87,8 +104,27 @@ func _run() -> void:
 	else:
 		_check(true, "no pre_states: its calls are not counted")
 		_check(true, "no pre_states: nothing to widen")
+	_check(walk[0] == states[0] and walk[1] == states[1] and walk[2] == states[2],
+		"the roster walked in gs-sim plays the same match (%d/%d ran, %d/%d sat out)" % [walk[1], states[1], walk[2], states[2]])
+	_check(not walks or (walked == walk[3].x and walked > 0), "it filled every call (%d of %d)" % [walked, walk[3].x])
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+
+
+## The match of [param walk] again with its settled and quiet turns left in gs-sim, when [param native] has the pass.
+func _leaves(walk: Array, native: bool) -> void:
+	FcRosterLeave.enabled = true
+	var left := walk
+	var gone := -FcRosterLeave.taken
+	var kept := -FcRosterLeave.refused
+	if native:
+		left = await _play()
+	gone += FcRosterLeave.taken
+	kept += FcRosterLeave.refused
+	_check(left[0] == walk[0] and left[1] == walk[1] and left[2] == walk[2],
+		"the turns left in gs-sim play the same match (%d/%d ran, %d/%d sat out)" % [left[1], walk[1], left[2], walk[2]])
+	# A gs-sim whose walk rows are off hands the pass no span at all.
+	_check(gone >= 0 and (native or gone == 0), "%d turns left in gs-sim, %d handed back to script" % [gone, kept])
 
 
 ## Whether [param pass_]'s last gathered rows answer the same through pre_states and, widened, through pre.
@@ -132,6 +168,7 @@ func _play() -> Array:
 	var filled0 := FcPlayerPass.fill_calls
 	var hooked0 := FcPlayerPass.hook_calls
 	var states0 := FcPlayerPass.states_calls
+	var walks0 := FcRosterFill.calls
 	var digests := PackedStringArray()
 	var ran := 0
 	var sat := 0
@@ -151,7 +188,9 @@ func _play() -> Array:
 				continue
 			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
 				s.tick, s.mode, p.body_last_tick, p.body_d, p.ladder.wish.x, p.ladder.wish.z, p.ladder.now,
-				1.0 if p.health.alive else 0.0, p.health.health, p._volumes_clear_tick, p._volumes_asked_tick])
+				1.0 if p.health.alive else 0.0, p.health.health, p._volumes_clear_tick, p._volumes_asked_tick,
+				p._command.yaw, p._command.pitch, p._command.buttons, p._command.slot, float(p.aiming), float(p._view_owed), p._posture_tick,
+				float(p.protected_view), p._muzzle.x, p._muzzle.y, p._muzzle.z, p.state_row._idle_tick, p.weapons._last_tick])
 			if p.health.alive:
 				if p.body_last_tick == tick:
 					ran += 1
@@ -162,6 +201,7 @@ func _play() -> Array:
 			await get_tree().physics_frame
 	var calls := Vector2i(FcPlayerPass.fill_calls - filled0, FcPlayerPass.hook_calls - hooked0)
 	var by_state := FcPlayerPass.states_calls - states0
+	_walk_calls = FcRosterFill.calls - walks0
 	var same := by_state > 0 and _widened_same(game._player_pass, BOTS, game.current_tick())
 	remove_child(game)
 	game.queue_free()

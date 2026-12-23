@@ -29,6 +29,8 @@ const STATES_OUT := 5
 
 var _native: Object = null
 var _missing := false
+## Rows the roster fill answered (sv_native_fill), and those that sat the tick out.
+var _filled := Vector2i.ZERO
 var _states_known := false
 var _states_there := false
 ## This tick's rows and the answer.
@@ -114,12 +116,18 @@ func run(count: int) -> void:
 	out = _native.pre(rows, count, FcPlayerBody.BODY_MAX_GAP)
 
 
+## Counts one call whose [param count] rows gs-sim filled and answered itself, [param sat] of them sitting the tick out.
+func tally_native(count: int, sat: int) -> void:
+	states_calls += int(count > 0)
+	_filled += Vector2i(count, sat)
+
+
 ## Rows answered by gs-sim since the library was loaded, and of those the rows that sat the tick out.
 func counters() -> Vector2i:
 	if _native == null:
-		return Vector2i.ZERO
+		return _filled
 	var c: PackedInt64Array = _native.counters()
-	return Vector2i(c[9], c[10]) if c.size() > 10 else Vector2i.ZERO
+	return _filled + (Vector2i(c[9], c[10]) if c.size() > 10 else Vector2i.ZERO)
 
 
 func _lane_ready() -> bool:

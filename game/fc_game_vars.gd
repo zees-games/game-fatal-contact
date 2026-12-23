@@ -10,6 +10,8 @@ const FcNativeTick := preload("fc_native_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
+const FcRosterFill := preload("fc_roster_fill.gd")
+const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
 const FcSettledPass := preload("fc_settled_pass.gd")
@@ -97,6 +99,11 @@ var _roster_ids := PackedInt64Array()
 var _activity := FcActivityLane.new()
 ## The players' pre-motor pass (cvar sv_native_player_pass): body gate and ladder wish for the roster in one gs-sim call.
 var _player_pass := FcPlayerPass.new()
+## That call's rows filled from the players' own objects (cvar sv_native_fill), and its input hook.
+var _roster_fill := FcRosterFill.new()
+var _pc_input_fn := Callable()
+## What that call's settled spans leave on their players (cvar sv_native_leave).
+var _roster_leave := FcRosterLeave.new()
 ## Row k of the pass to its index in the batched loop.
 var _pass_index := PackedInt32Array()
 var _roster_dirty := true

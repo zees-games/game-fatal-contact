@@ -66,8 +66,12 @@ var _input_knives_plain := true
 ## up with nothing pending ([member FcPlayer.input_idle]), no key is down now, and no floor weapon waits to be picked up.
 ## A knife layer with its own script is always asked; `fc_drop_input_fast` 0 always runs both.
 func _keys_idle(player: FcPlayer, fire: GSWeaponCommand) -> bool:
-	if not player.input_idle or fire == null or (fire.buttons & INPUT_KEYS) != 0 \
-			or not FcWeaponDropWiring.input_fast or not is_authority:
+	return player.input_idle and fire != null and (fire.buttons & INPUT_KEYS) == 0 and _keys_rest()
+
+
+## [method _keys_idle]'s part that is the same for every player: the stock knives, and no floor weapon to pick up.
+func _keys_rest() -> bool:
+	if not FcWeaponDropWiring.input_fast or not is_authority:
 		return false
 	if knives != _input_knives:
 		_input_knives = knives

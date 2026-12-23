@@ -21,6 +21,7 @@ func _players_call_ready() -> bool:
 			_ctl_controllers = _ctl_batch.controllers
 			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
+			_pc_input_fn = _pc_input
 			_pc_post_fn = _pc_post
 			_pc_span_fn = _pc_span
 			_pc_span_post_fn = _pc_span_post
@@ -37,8 +38,13 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		knife_charge: bool, surfing: bool, rows: GSFpsTickEvents, fine: bool) -> void:
 	var n := ids.size()
 	var _r: Variant = _ctl_batch.resize(n)
-	for i in range(n):
-		_ctl_controllers[i] = (_players[ids[i]] as FcPlayer).controller
+	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
+	var fill := _roster_fill_ready(surfing, fine) if filled else null
+	if fill != null:
+		fill.roster(_players, ids, _ctl_controllers)
+	else:
+		for i in range(n):
+			_ctl_controllers[i] = (_players[ids[i]] as FcPlayer).controller
 	_pc_ids = ids
 	_pc_shots = shots
 	_pc_hull_world = hull_world
@@ -61,13 +67,15 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
 		if FcWalkRows.rests_ready():
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
-	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
 	if filled:
 		# sv_native_players_rows: every row's input, then the roster's body gates and ladder wishes in one gs-sim call,
 		# then the controller batch without a script hook before its rows.
-		_pc_fill(n)
+		if fill != null:
+			_pc_fill_native(fill)
+		else:
+			_pc_fill(n)
 		_motored = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
 	else:
 		_motored = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
@@ -163,6 +171,47 @@ func _pc_fill(n: int) -> void:
 	if k > 0:
 		_pc_fill_run(k, by_state)
 	_ctl_batch.deltas = _pc_deltas
+
+
+## gs-sim's roster fill when this tick may use it: no per-player laps, surf rides or activity notes to run between rows.
+func _roster_fill_ready(surfing: bool, fine: bool) -> Object:
+	if fine or FcFrameProbe.fine or surfing or not FcPlayerPass.states_fill or not _activity.active \
+			or (not FcPlayer.lean_tick and surf_rides != null):
+		return null
+	return _roster_fill.ready(INPUT_KEYS)
+
+
+## [method _pc_fill] by gs-sim over the players' own objects ([param fill]): script runs only for the inputs that need it.
+func _pc_fill_native(fill: Object) -> void:
+	FcRosterFill.calls += 1
+	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null if _falls_on else _pre_vy, _pc_input_fn, _keys_rest(), _tick)
+	_batch_rows = fill.rows()
+	var usable := false
+	var volumes: Object = null
+	var marks := _pc_mark_due and gathered > 0
+	if marks:
+		var first: FcPlayer = _players[_pc_ids[fill.first()]]
+		usable = _volume_pre.can_mark(first._map)
+		volumes = _volume_pre.volumes() if usable else null
+		_pc_mark_due = false
+	_pc_deltas = fill.apply(_tick, _pc_delta, FcPlayer.BODY_MAX_GAP, volumes, _volume_pre.BELOW, _volume_pre.ABOVE,
+			marks, usable and volumes == null)
+	_ctl_batch.deltas = _pc_deltas
+	var tallies: PackedInt64Array = fill.tallies()
+	keys_idle += tallies[0]
+	FcPlayer.body_skipped += tallies[1]
+	_player_pass.tally_native(tallies[3], tallies[2])
+
+
+## Row [param i]'s input for the roster fill: 1 when the row ticks, plus 2 while the rows after it may count as idle.
+func _pc_input(i: int) -> int:
+	var id: int = _pc_ids[i]
+	var pair := _batched_input(id, _players[id], _batch_pairs[i], _pc_knife, _pc_surfing, 0)
+	var told := 2 if _keys_rest() else 0
+	if pair.is_empty():
+		return told
+	_batch_pairs[i] = pair
+	return told | 1
 
 
 ## [method _pc_fill]'s gs-sim call over its [param k] gathered rows, and the answers written back. [param by_state]: the
@@ -267,7 +316,8 @@ func _pc_span_post(from: int, to: int) -> void:
 	elif queued or (_walk_rows.answered == _tick and _walk_rows.bodies):
 		var words := _walk_rows.left(from, to)
 		if words.size() == to - from:
-			FcFrameProbe.add_spent(&"p_controller", _span_left(from, words))
+			var leave := _roster_leave.ready()
+			FcFrameProbe.add_spent(&"p_controller", _span_left(from, words) if leave == null else _span_left_native(leave, from, words))
 			return
 	for i in range(from, to):
 		var id: int = _pc_ids[i]
@@ -279,6 +329,28 @@ func _pc_span_post(from: int, to: int) -> void:
 		else:
 			spent += _span_quiet(i, motor_rows[i], id, player)
 	FcFrameProbe.add_spent(&"p_controller", spent)
+
+
+## [method _span_left] by gs-sim ([param leave]), one row at a time in script where it stops.
+func _span_left_native(leave: Object, from: int, words: PackedInt32Array) -> int:
+	var spent := 0
+	var gates := int(FcHullGrid.enabled) * FcRosterLeave.HULLS + int(map.mechanics != null) * FcRosterLeave.MECHANICS
+	var at := 0
+	while true:
+		at = leave.take(_players, _pc_ids, _batch_pairs, words, from, at, _tick, _settled_pass._out, gates, _protect_anchor)
+		# Ahead of the script's row, whose own turn is ordered after these.
+		_rust_tick.guns.take_orders(leave.orders())
+		if at < 0:
+			break
+		spent += _span_left(from + at, words.slice(at, at + 1))
+		FcRosterLeave.refused += 1
+		at += 1
+	var told: PackedInt64Array = leave.tallies()
+	_count_left(told[0], told[1], told[2])
+	_spread_pass._due += told[0]
+	post_outcome_fast_count += told[3]
+	FcRosterLeave.taken += told[0] + told[2]
+	return spent + told[4]
 
 
 ## [method _pc_span_post] with [param words] from [method FcWalkRows.left]. Returns the microseconds the controllers took.
@@ -322,6 +394,12 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 			_spread_pass._due += 1
 		lean += 1
 		cooled += int((word & FcPlayer.LEFT_COOL) != 0)
+	_count_left(lean, cooled, quiet)
+	return spent
+
+
+## Counts [param lean] settled turns, of them [param cooled] with a cooling weapon, and [param quiet] quiet ones.
+func _count_left(lean: int, cooled: int, quiet: int) -> void:
 	FcWalkRows.left_lean += lean
 	FcWalkRows.quiet_lean += quiet
 	FcWalkSpans.quiet_taken += quiet
@@ -333,7 +411,6 @@ func _span_left(from: int, words: PackedInt32Array) -> int:
 	FcSpreadPass.cool_ticks += cooled
 	FcPlayerRow.clock_skips += cooled
 	post_outcome_fast_count += lean
-	return spent
 
 
 ## A quiet turn of a run: its body's writes, then its weapon tick waits in the post lane as [method _finish_batched_player]

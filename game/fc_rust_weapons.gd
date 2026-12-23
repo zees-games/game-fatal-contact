@@ -128,6 +128,16 @@ func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
 	_moves.append(move)
 
 
+## [method order] for the turns gs-sim ordered itself ([code]GSSimRosterLeave.orders[/code]).
+func take_orders(orders: Array) -> void:
+	if orders.is_empty():
+		return
+	_rows.append_array(orders[0])
+	_ids.append_array(orders[1])
+	_ordered.append_array(orders[2])
+	_moves.append_array(orders[3])
+
+
 ## After every player has moved: all weapon turns in one call. The game then posts [member post_outcomes].
 func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
 	shots.forget()

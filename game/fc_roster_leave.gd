@@ -1,0 +1,39 @@
+extends RefCounted
+## What a span of settled and quiet turns leaves on its players, in gs-sim (cvar sv_native_leave, docs/native-server-tick.md):
+## [code]GSSimRosterLeave[/code] writes the players' own objects, where FcGame's [code]_span_left[/code] walks them in script.
+## It stops at every row it does not know (a first turn, a sprint, a due regeneration, a refit, a player with hooks of its own).
+
+const FcPlayerBody := preload("fc_player_sim.gd")
+const HULLS := 1
+const MECHANICS := 2
+
+## cvar sv_native_leave: 1 leaves the span's turns in gs-sim, 0 with the script loop (the fallback).
+static var enabled := true
+## Rows since start left here, and rows it handed back to script.
+static var taken := 0
+static var refused := 0
+
+const PLAYER_HOOKS: PackedStringArray = ["settled_again"]
+const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
+
+var _native: Object = null
+var _missing := false
+
+
+## The native pass, or null when it is off or gs-sim lacks it.
+func ready() -> Object:
+	if not enabled or _missing:
+		return null
+	if _native == null:
+		if not GSSim.has(&"roster_leave"):
+			_missing = true
+			return null
+		_native = ClassDB.instantiate(&"GSSimRosterLeave")
+		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM)
+	return _native
+
+
+## Whether [param player] leaves its settled turns as the stock scripts do. The muzzle is always asked of its script.
+static func is_plain(player: Object) -> bool:
+	return not GSNativeHooks.overridden(player, FcPlayerBody, PLAYER_HOOKS, "roster leave") \
+			and not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster leave")

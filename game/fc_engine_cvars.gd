@@ -12,6 +12,8 @@ const FcHullNear := preload("fc_hull_near.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
+const FcRosterFill := preload("fc_roster_fill.gd")
+const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcLanePass := preload("fc_lane_pass.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
@@ -326,6 +328,20 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.head_script_rows = new_value.to_float() >= 0.5)
+
+
+## The players call's loops over the roster that gs-sim walks itself.
+func _add_roster_cvars() -> void:
+	add_cvar("sv_native_fill", "1" if FcRosterFill.enabled else "0",
+		"1: with sv_native_pre_states, gs-sim walks the roster at the start of the players call and script runs only for inputs with a key down or something pending (same states to the bit); 0: script walks it",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcRosterFill.enabled = new_value.to_float() >= 0.5)
+	add_cvar("sv_native_leave", "1" if FcRosterLeave.enabled else "0",
+		"1: with sv_native_walk_leave, gs-sim writes what a span of settled and quiet turns leaves on its players (same states to the bit); 0: script writes it",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcRosterLeave.enabled = new_value.to_float() >= 0.5)
 
 
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
