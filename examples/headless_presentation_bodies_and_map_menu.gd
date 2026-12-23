@@ -67,7 +67,7 @@ func _test_bodies_fall() -> void:
 	player.held = AwWorldModel.new()
 	player.held.add_child(gun_node)
 	player.body_mesh.add_child(player.held)
-	var body: GSPlayerRagdoll = player.fall_body(yard, fall, false)
+	var body := _fall_own_corpse(player, yard, fall)
 	var gun_in_ragdoll := false
 	if body != null:
 		for m in body.find_children("*", "MeshInstance3D", true, false):
@@ -115,6 +115,26 @@ func _test_bodies_fall() -> void:
 	entry.victim_key = "11"
 	entry.set_meta(&"death", fall)
 	_test_bodies_fall_critical(g, floor_body, yard, player, client, entry, eleven)
+
+
+## Your own body is drawn as legs only (torso and head shrunk, the cut waist capped) while you live; that
+## view is never what falls.
+func _fall_own_corpse(player: FcPlayer, yard: GSPlayerRagdolls, fall: GSPlayerDeath) -> GSPlayerRagdoll:
+	player.figure.first_person = FcPlayer.OWN_VIEW_LEGS
+	var body: GSPlayerRagdoll = player.fall_body(yard, fall, false)
+	var shrunk := PackedStringArray()
+	var caps := 0
+	if body != null:
+		for skel: Skeleton3D in body.find_children("*", "Skeleton3D", true, false):
+			for bone_name: String in ["Abdomen", "Head"]:
+				var bone := skel.find_bone(bone_name)
+				if bone >= 0 and skel.get_bone_pose_scale(bone).x < 0.99:
+					shrunk.append(bone_name)
+		for m: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+			caps += 1 if m.mesh is CylinderMesh else 0
+	_check(body != null and shrunk.is_empty() and caps == 0,
+		"your own corpse is whole, not the first-person legs (shrunk %s, %d hip caps)" % [str(shrunk), caps])
+	return body
 
 
 ## A lethal critical, solo: the body comes apart before it falls, as a KILL message's does.

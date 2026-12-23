@@ -250,15 +250,14 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	var out := _styles
 	for kind in LONG_GUNS:
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
-		# Grip high and in, the stock up in the shoulder pocket, the fore-end within the support arm's reach, the muzzle turned across so an opponent
-		# in front sees the barrel and not a stick pointing at the camera (FC judge, carry lab).
-		c.ready_grip = Vector3(0.09, 1.27, -0.21)
-		c.ready_turn = Vector3(-14.0, 37.0, 0.0)
+		# Grip high and in, the stock in the shoulder pocket, the muzzle well across the chest so the gun elbow stands out past the
+		# shoulder: held straighter and clamped under, a runner coming at you read thin (headless_figure_fit).
+		c.ready_grip = Vector3(0.06, 1.27, -0.21)
+		c.ready_turn = Vector3(-14.0, 50.0, 0.0)
 		# The shared sprint grip (0.88 m) under the sprint's lean drew the gun at the hip, muzzle down across it, and the
-		# support hand 0.12-0.18 m off the fore-end: from behind and in front a rifle run one-handed, the other arm swinging
-		# (fc_swat judge D1). Sprinting, the ready's high port a little lower and turned a little less.
-		c.sprint_grip = Vector3(0.09, 1.16, -0.22)
-		c.sprint_turn = Vector3(-12.0, 32.0, 0.0)
+		# support hand 0.12-0.18 m off the fore-end. Sprinting, the ready's high port a little lower.
+		c.sprint_grip = Vector3(0.06, 1.16, -0.22)
+		c.sprint_turn = Vector3(-12.0, 52.0, 0.0)
 		if c.id == &"sniper":
 			# A long stock (the marksman and the sniper) runs back past the chest: the grip higher and the muzzle lower, so the butt rides up toward
 			# the shoulder instead of into the vest, and the fore-end stays within the support arm's ~0.4 m reach (FC carry judge D2, D3).
@@ -282,6 +281,10 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 			# (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
 			c.aim_grip = Vector3(0.07, 1.12, -0.17)
 			c.aim_turn = Vector3(0.0, 22.0, 0.0)
+			# The gun and arms ride the chest's twist and the step's bob, or the upper body looks frozen over running legs.
+			# Not the long stock: riding more, it stood over the shoulder.
+			c.follow = 0.85
+			c.run_sway = Vector3(0.045, 0.035, 9.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
 		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build

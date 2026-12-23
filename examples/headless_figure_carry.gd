@@ -25,6 +25,10 @@ const MAX_RAIL_DOWN_DEG := 10.0
 ## (metres). Before the FC long-gun pitch_up cap and lower aim grip: 28 and 26 degrees, 0.60 m (fc_military judge D3).
 const MAX_RIFLE_UP_DEG := 22.0
 const MAX_RIFLE_OVER_HEAD_M := 0.40
+## A rifle runner seen head on ([method run_rifle_wide]): the least the gun elbow may stand out past its shoulder, and the
+## least it may travel fore and aft over a stride (metres); under either the runner reads thin and frozen from the waist up.
+const MIN_GUN_ELBOW_OUT_M := 0.02
+const MIN_ELBOW_SWING_M := 0.16
 ## A shouldered launcher ([method run_launcher]): the most its muzzle may point down and up (degrees), the most it may turn off
 ## the look (degrees), how far under the gun shoulder the muzzle may sit (metres) and the most it may turn between two frames.
 const MAX_LAUNCHER_DOWN_DEG := 15.0
@@ -308,3 +312,36 @@ func run_launcher(target: FcPlayer) -> void:
 		fig.animate(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
 
+
+## A rifle carried running, seen by whoever it runs at: the gun elbow outside the shoulder and the arms moving with the stride.
+func run_rifle_wide(target: FcPlayer) -> void:
+	var held := target.held as AwWorldModel
+	var _e := held.equip(AwWeaponArtTable.get_art(&"rifle"))
+	held.visible = true
+	target._follow_fore_end(false)
+	var fig: Node3D = target.figure
+	fig.carry.set_class(&"rifle")
+	fig.set_hold(FcPlayer.HOLD_GUN)
+	var sk: Skeleton3D = fig.skeleton()
+	var out := 0.0
+	var seen := 0
+	var near := INF
+	var far := -INF
+	for i in SETTLE * 2:
+		fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -4.5), "alive": true, "aim": 0.0})
+		target._follow_fore_end(false)
+		fig.animate(4.5, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+		if i < SETTLE:
+			continue
+		var inv: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
+		var elbow: Vector3 = inv * sk.get_bone_global_pose(sk.find_bone("LowerArm.L")).origin
+		var shoulder: Vector3 = inv * sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin
+		out += absf(elbow.x) - absf(shoulder.x)
+		seen += 1
+		near = minf(near, elbow.z)
+		far = maxf(far, elbow.z)
+	out /= maxf(seen, 1)
+	suite._check(out > MIN_GUN_ELBOW_OUT_M and far - near > MIN_ELBOW_SWING_M,
+		"a rifle runner by others: the gun elbow %.3f m outside the shoulder (over %.2f), swinging %.3f m (over %.2f)" % [
+		out, MIN_GUN_ELBOW_OUT_M, far - near, MIN_ELBOW_SWING_M])

@@ -65,9 +65,10 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
 	if _fell and not body_mesh.visible:
 		return null
-	# Your own body in first person has no head; the one that falls has.
+	# The ragdoll copies the bones as drawn, and your own are drawn headless (with legs on, torsoless): made whole first.
 	if figure != null:
 		figure.hide_head = false
+		figure.first_person = OWN_VIEW_THIRD
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
 	var gun_shown := held != null and held.visible
 	if gun_shown and gun_prop:
