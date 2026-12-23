@@ -1,0 +1,450 @@
+extends RefCounted
+## The roster's weapon turns in gs-sim's GSSimWorld (`sv_rust_tick`): who is seated, one order row per player and tick,
+## one native call for every turn, then the outcomes for the game to post. A player it cannot seat, a weapon with its
+## own script and a tick the roster changed on keep the script turn, each reason logged once.
+
+const FcPlayerBody := preload("fc_player_sim.gd")
+const FcContent := preload("fc_content.gd")
+## By path: a gs-weapon below [constant GUNS_LEVEL] has no such script, and this file must still parse.
+const GUNS_SCRIPT := "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd"
+const GUNS_LEVEL := 92
+const WORLD_API := 8
+const CHANNEL := &"rust_tick"
+const FIRED := 44
+## The strike's numbers as GSSimWorld takes them: the arc (AwWeaponBash.ARC_DEGREES, halved there), rays, recoil.
+const BASH_SHAPE: PackedFloat64Array = [22.0, 3.0, 0.8, 0.0]
+
+## This tick's weapon turns may be left for [method run]; set by [method begin].
+var turns_on := false
+## The batched loop runs this tick, so they are ([method arm]).
+var armed := false
+## Native turns taken since the start, for a harness.
+var turns := 0
+## What [method run] leaves to be posted by the game, in turn order.
+var post_ids := PackedInt64Array()
+var post_moves: Array[GSFpsCommand] = []
+var post_outcomes: Array[GSWeaponOutcome] = []
+
+var _world: Object = null
+var _guns: RefCounted = null
+var _state: Object = null
+var _rate := 0
+var _ads: AwAdsRules = null
+var _ads_revision := -1
+var _broken := ""
+var _said: Dictionary[String, bool] = {}
+## Who is seated, and the arsenal each player was last tried with (seated or refused).
+var _players: Dictionary[int, FcPlayerBody] = {}
+var _tried: Dictionary[int, GSWeaponArsenal] = {}
+## This tick's orders, in the order the loop reached the players.
+var _rows := PackedFloat64Array()
+var _ids := PackedInt64Array()
+var _ordered: Array[FcPlayerBody] = []
+var _moves: Array[GSFpsCommand] = []
+## Ids whose turn the script takes this tick; ids that swung this tick; the native outcomes and their fired rows.
+var _by_script: Dictionary[int, bool] = {}
+var _bashed: Dictionary[int, bool] = {}
+var _outcomes: Dictionary[int, GSWeaponOutcome] = {}
+var _at: Dictionary[int, int] = {}
+var _numbers: Dictionary[StringName, int] = {}
+var _bash_row := PackedFloat64Array()
+## settle slack, blocks fire, follows the barrel: one set for the roster, the first ordered player's.
+var _rules := Vector3(-1.0, 0.0, 0.0)
+var _rules_owed := true
+
+
+## Before the players' turns. [param holds]: [param state] has the roster's rows in this order. Players whose
+## [code]rust_lamp[/code] is off (an overriding script) are left alone.
+func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, roster: Array, tick: int) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
+	armed = false
+	turns_on = false
+	if not _broken.is_empty() or not holds or state == null:
+		stand_down(tick)
+		return
+	if _guns == null and not _open(world):
+		return
+	if state != _state or _stale_rules():
+		stand_down(tick)
+	if _state == null and not _bind(state):
+		return
+	for i in range(mini(ids.size(), roster.size())):
+		var p: FcPlayerBody = roster[i]
+		if p == null:
+			continue
+		p.rust_turn = false
+		var id := ids[i]
+		if p.arsenal != null and _tried.get(id) != p.arsenal:
+			_seat(id, p)
+	turns_on = not _players.is_empty()
+
+
+## The batched loop is about to run: the seated players' turns are left for [method run].
+func arm() -> bool:
+	armed = turns_on
+	if armed:
+		for id: int in _players:
+			_players[id].rust_turn = true
+	return armed
+
+
+## A player's body and head are done: its weapon turn waits for [method run].
+func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
+	var cmd := player._command
+	var at := _rows.size()
+	_rows.resize(at + 10)
+	_rows[at] = id
+	_rows[at + 1] = cmd.buttons
+	_rows[at + 2] = cmd.slot
+	_rows[at + 3] = float(player.controller.state.sprinting)
+	# Always given: the state's own pitch column is not written by the native tick.
+	_rows[at + 4] = 1.0
+	_rows[at + 5] = cmd.yaw
+	_rows[at + 6] = cmd.pitch
+	_rows[at + 7] = player._late_behind_now
+	_rows[at + 8] = -1.0
+	_rows[at + 9] = -1.0
+	_ids.append(id)
+	_ordered.append(player)
+	_moves.append(move)
+
+
+## After every player has moved: all weapon turns in one call. The game then posts [member post_outcomes].
+func run(tick: int, delta: float) -> void:
+	post_ids.clear()
+	post_moves.clear()
+	post_outcomes.clear()
+	if not armed:
+		# The loop ran unbatched, so the script took every turn.
+		if turns_on:
+			for id: int in _players:
+				_guns.call(&"lane_stale", id)  # perf-lint: allow dynamic_call the exporter is loaded by path; only on an unbatched tick
+		return
+	armed = false
+	if _ids.is_empty() and _players.is_empty():
+		return
+	_by_script.clear()
+	_bashed.clear()
+	_outcomes.clear()
+	_at.clear()
+	if _send():
+		_take_turns(tick, delta)
+	else:
+		for id in _ids:
+			_by_script[id] = true
+	for i in range(_ids.size()):
+		_finish(_ids[i], _ordered[i], _moves[i], tick)
+	_forget_orders()
+
+
+## Hands every seated player back to the script, with the rig state its next script turn starts from.
+func stand_down(_tick: int) -> void:
+	_forget_orders()
+	_state = null
+	_tried.clear()
+	if _players.is_empty():
+		return
+	for id: int in _players:
+		var p := _players[id]
+		if not is_instance_valid(p):
+			continue
+		p.rust_turn = false
+		if p.weapons != null and p.arsenal != null:
+			p.weapons._keep_previous(p._command)
+			p.weapons._charge_started = p.arsenal._charge_started
+			p.weapons._trigger_down = p._command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
+	_players.clear()
+	_guns.call(&"clear")  # perf-lint: allow dynamic_call the exporter is loaded by path; only when the roster changed
+
+
+func _forget_orders() -> void:
+	_rows.clear()
+	_ids.clear()
+	_ordered.clear()
+	_moves.clear()
+
+
+func _open(world: Object) -> bool:
+	if ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") < WORLD_API:
+		_broken = "GSSimWorld's API is below %d" % WORLD_API
+	elif GSAddonApi.build_level("gs_weapon") < GUNS_LEVEL or not ResourceLoader.exists(GUNS_SCRIPT):
+		_broken = "gs-weapon's API is below %d" % GUNS_LEVEL
+	else:
+		_world = world
+		_new_guns()
+	if _broken.is_empty():
+		_world.call(&"set_wall_barrel", _wall)  # perf-lint: allow dynamic_call once a match; gs-sim is reached by name
+		GSLog.info(CHANNEL, "sv_rust_tick: weapon turns run in GSSimWorld")
+		return true
+	GSLog.info(CHANNEL, "sv_rust_tick: weapon turns stay in script: %s" % _broken)
+	return false
+
+
+## A fresh exporter: definitions go over again.
+func _new_guns() -> void:
+	_guns = (load(GUNS_SCRIPT) as GDScript).new()
+	if not _guns.call(&"open", _world):  # perf-lint: allow dynamic_call the exporter is loaded by path; once a match
+		_broken = "the gs-weapon exporter refused this gs-sim"
+	_guns.set(&"rig_out", _rig_out)
+	_guns.set(&"rig_in", _rig_in)
+	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call as above
+	defs.set(&"extend", _extend)
+	_bash_row.clear()
+	_rules_owed = true
+
+
+## The numbers every seated player shares have changed (a tuning console, a new tick rate): all go over again.
+func _stale_rules() -> bool:
+	for id: int in _players:
+		var p := _players[id]
+		return is_instance_valid(p) and (p._tick_rate != _rate or p.ads_rules != _ads or (_ads != null and _ads.revision != _ads_revision))
+	return false
+
+
+func _bind(state: Object) -> bool:
+	_new_guns()
+	if not _broken.is_empty():
+		return false
+	if not _world.call(&"bind_players", state):  # perf-lint: allow dynamic_call when the roster changed; gs-sim is reached by name
+		_say_once("GSSimWorld refused the player state: weapon turns stay in script")
+		return false
+	_state = state
+	_ads = null
+	return true
+
+
+func _seat(id: int, p: FcPlayerBody) -> void:
+	var rig := p.weapons
+	if rig == null or not p.arsenal._ready_for_use:
+		return
+	_tried[id] = p.arsenal
+	if _players.has(id):
+		_players.erase(id)
+		_guns.call(&"unseat", id)  # perf-lint: allow dynamic_call when a player got another arsenal
+	if not p.rust_lamp:
+		return
+	if rig.role != AwWeaponRig.Role.SERVER:
+		_say_once("a player with a view (a listen host) keeps the script weapon turn")
+		return
+	if rig._bash == null or not rig.allow_bash:
+		_say_once("a rig without a bash keeps the script weapon turn")
+		return
+	if _players.is_empty():
+		_ads = p.ads_rules
+		_rate = p._tick_rate
+	elif p.ads_rules != _ads or p._tick_rate != _rate:
+		_say_once("a player with its own sights rules keeps the script weapon turn")
+		return
+	_players[id] = p
+	if not _guns.call(&"seat", id, p.arsenal):  # perf-lint: allow dynamic_call when a player got another arsenal
+		_players.erase(id)
+
+
+## Everything the turns read that changed since the last tick. False: GSSimWorld refused the rules.
+func _send() -> bool:
+	for p in _ordered:
+		var state := p.controller.state
+		var motor := p.controller.motor
+		if state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:
+			motor.batch_slot_owner.slot_push(motor.batch_slot, state._f)
+	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call twice a tick, not per player; loaded by path
+	var strike := -1
+	if not _ordered.is_empty():
+		strike = defs.call(&"type_of", _ordered[0].weapons._bash._strike_type())  # perf-lint: allow dynamic_call as above
+	_guns.call(&"refresh")  # perf-lint: allow dynamic_call as above
+	if _ads != null:
+		_ads_revision = _ads.revision
+	for i in range(_ids.size()):
+		var p := _ordered[i]
+		var tune := p.controller.tunables
+		var rules := Vector3(p.fire_settle_slack_ticks, float(not tune.sprint_can_shoot), float(tune.sprint_shot_follows_barrel))
+		if i == 0 and rules != _rules:
+			_rules = rules
+			_rules_owed = true
+		if rules != _rules:
+			_say_once("players with other sprint rules than the first keep the script weapon turn")
+			_by_script[_ids[i]] = true
+		elif not _guns.call(&"has", _ids[i]):  # perf-lint: allow dynamic_call loaded by path; a dictionary lookup
+			_by_script[_ids[i]] = true
+	if _rules_owed and not _ordered.is_empty():
+		_rules_owed = false
+		if not _world.call(&"set_turn_rules", _turn_rules(strike)):  # perf-lint: allow dynamic_call when a rule changed
+			_broken = "GSSimWorld refused the turn rules"
+			GSLog.warn(CHANNEL, "sv_rust_tick: weapon turns go back to script: %s" % _broken)
+			return false
+	return true
+
+
+func _turn_rules(strike: int) -> Dictionary:
+	var out := {"settle_slack": int(_rules.x), "sprint_blocks_aim": false, "sprint_blocks_fire": _rules.y != 0.0,  # perf-lint: allow alloc when a rule changed
+		"sprint_shot_follows_barrel": _rules.z != 0.0}
+	if not _bash_row.is_empty():
+		out["bash"] = PackedFloat64Array([_bash_row[0], _bash_row[1], _bash_row[2], strike,  # perf-lint: allow alloc when a rule changed
+			BASH_SHAPE[0], BASH_SHAPE[1], BASH_SHAPE[2], BASH_SHAPE[3]])
+	return out
+
+
+func _take_turns(tick: int, delta: float) -> void:
+	_world.call(&"set_orders", _rows)  # perf-lint: allow dynamic_call once a tick for the roster; gs-sim is reached by name
+	var out := PackedInt64Array()
+	for id: int in _players:
+		if _by_script.has(id) or not _ids.has(id):
+			out.append(id)
+	if not out.is_empty():
+		_world.call(&"sit_out", out)  # perf-lint: allow dynamic_call as above
+	for i in range(_ids.size()):
+		if _ordered[i].fire_weapon > 0:
+			_settle(_ids[i], _ordered[i])
+	var owed: PackedInt64Array = _world.call(&"turns", tick, delta)  # perf-lint: allow dynamic_call as above
+	_guns.call(&"read_back")  # perf-lint: allow dynamic_call as above
+	_guns.call(&"raise_events")  # perf-lint: allow dynamic_call as above
+	_guns.call(&"outcomes", _world.call(&"fired"), _outcomes, _at)  # perf-lint: allow dynamic_call as above
+	for id in owed:
+		_by_script[id] = true
+	var left: PackedInt64Array = _world.call(&"scripted")  # perf-lint: allow dynamic_call as above
+	for i in range(0, left.size(), 2):
+		_by_script[left[i]] = true
+	var sights: PackedFloat64Array = _world.call(&"sights")  # perf-lint: allow dynamic_call as above
+	for i in range(0, sights.size(), 4):
+		var p: FcPlayerBody = _players.get(int(sights[i]))
+		if p == null or _by_script.has(int(sights[i])):
+			continue
+		p.weapons._aim_ticks = int(sights[i + 1])
+		p.weapons._ads_progress = sights[i + 2]
+		p.weapons._ads_move = sights[i + 3]
+
+
+## The weapon the shooter's client fired: natively as in the script, only where the arsenal can settle one in hand.
+func _settle(id: int, p: FcPlayerBody) -> void:
+	if not p._command.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or not p.arsenal.has_method(&"settle_in_hand"):  # perf-lint: allow dynamic_call once per fired shot; the pinned gs-weapon may not have it
+		return
+	var number: int = _numbers.get(FcContent.weapon_at(p.fire_weapon), -1)
+	if number >= 0:
+		_world.call(&"set_fired_with", id, number)  # perf-lint: allow dynamic_call once per fired shot
+
+
+func _finish(id: int, p: FcPlayerBody, move: GSFpsCommand, tick: int) -> void:
+	var outcome: GSWeaponOutcome = null
+	if _by_script.has(id):
+		outcome = p.owed_turn(tick)
+		_guns.call(&"lane_stale", id)  # perf-lint: allow dynamic_call only for a turn the script took
+	else:
+		turns += 1
+		p.fire_weapon = 0
+		p._late_behind_now = 0
+		var rig := p.weapons
+		rig._last_tick = tick
+		if rig._previous_command == null:
+			rig._keep_previous(p._command)
+		else:
+			rig._previous_command.buttons = p._command.buttons
+			rig._previous_command.slot = p._command.slot
+		outcome = _outcomes.get(id)
+		if outcome != null and outcome.used:
+			_use(id, p, outcome)
+	if outcome == null:
+		if not p.health.is_protected(tick):
+			return
+		outcome = GSWeaponOutcome.new()
+	post_ids.append(id)
+	post_moves.append(move)
+	post_outcomes.append(outcome)
+
+
+## What the arsenal and the rig say when a weapon is used. The rig counts the use, and gs-sim already has.
+func _use(id: int, p: FcPlayerBody, outcome: GSWeaponOutcome) -> void:
+	var rig := p.weapons
+	var seq := rig.fire_seq
+	var kind := rig.fire_kind
+	var bash := _bashed.has(id)
+	if bash:
+		var def := p.arsenal.current_def()
+		outcome.add_event({"event": "bash", "weapon": String(def.id) if def != null else ""})  # perf-lint: allow all once per strike
+	else:
+		if outcome.kind == GSWeaponOutcome.KIND_SHOT and _at.has(id):
+			var row: PackedFloat64Array = _world.call(&"fired")  # perf-lint: allow dynamic_call once per shot; gs-sim is reached by name
+			var at := _at[id]
+			for shot in outcome.shots:
+				shot.set_meta(&"ads_progress", row[at + 27])
+				shot.set_meta(&"quickscope", row[at + 28] != 0.0)
+		p.arsenal.used.emit(outcome)
+	rig._record_use(outcome)
+	rig.fire_seq = seq
+	rig.fire_kind = kind
+	if bash:
+		rig.bashed.emit(outcome)
+
+
+## The rig's own clocks, columns 14 to 22 of a GSSimWorld clock row, before the arsenal goes over.
+func _rig_out(id: int, clocks: PackedFloat64Array) -> PackedFloat64Array:
+	var p := _players[id]
+	var rig := p.weapons
+	clocks[14] = rig._previous_command.buttons if rig._previous_command != null else 0
+	clocks[15] = rig._aim_ticks
+	clocks[16] = rig._bash_ready_tick
+	clocks[17] = rig.fire_seq
+	clocks[18] = rig.fire_kind
+	clocks[19] = rig._ads_progress
+	clocks[20] = rig._ads_move
+	clocks[21] = p._switch_seen_tick
+	clocks[22] = p._switch_seen_from
+	return clocks
+
+
+func _rig_in(id: int, clocks: PackedFloat64Array) -> void:
+	var p := _players[id]
+	var rig := p.weapons
+	if int(clocks[16]) != rig._bash_ready_tick:
+		_bashed[id] = true
+		rig._bash_ready_tick = int(clocks[16])
+	rig.fire_seq = int(clocks[17])
+	rig.fire_kind = int(clocks[18])
+	p._switch_seen_tick = int(clocks[21])
+	p._switch_seen_from = int(clocks[22])
+
+
+## fc-weapons' part of a definition row: the sights, the barrel in a sprint and at a wall, the strike.
+func _extend(def: GSWeaponDef, row: Dictionary) -> void:
+	if not _numbers.has(def.id):
+		_numbers[def.id] = _numbers.size() + 1
+	row["id"] = _numbers[def.id]
+	var art: AwWeaponVisual = AwWeaponArtTable.table().get(def.id, null)
+	if _ads != null and def.tuning is GSWeaponBallistics:
+		_ads.set_def_row(def.id, def.params.get("ads"))
+		if _ads.enabled_for(def.id) and (art == null or art.aim_enabled):
+			row["ads"] = PackedFloat64Array([_ads.aim_time_for(def.id, art.aim_time if art != null else 0.16),
+				_ads.move_speed_for(def.id), _ads.spread_for(def.id), _ads.recoil_for(def.id),
+				_ads.quickscope_fire_min_for(def.id), float(art != null and art.aim_scoped)])
+	if art != null:
+		var rot: Vector3 = art.sprint_rotation if art.sprint_rotation.is_finite() else AwWeaponArtTable.sprint_view(art.pose)[1]
+		row["sprint_barrel"] = Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))) * Vector3.FORWARD
+		row["wall_barrel"] = _ads != null and _ads.wall_shot_for(def.id)
+	if not AwWeaponBash.can_bash(def):
+		return
+	var bash := PackedFloat64Array([def.param_float(&"bash_damage", 40.0), def.param_float(&"bash_reach", 1.9),
+		maxi(1, def.param_int(&"bash_cooldown_ticks", 51))])
+	if _bash_row.is_empty():
+		_bash_row = bash
+		_rules_owed = true
+	row["can_bash"] = bash == _bash_row
+	if bash != _bash_row:
+		_say_once("%s cannot bash natively: GSSimWorld takes one strike for every weapon" % def.id)
+
+
+## Where the hands turn a barrel at a wall, in the view's space; zero for no wall in front. Asked inside the turns.
+func _wall(id: int, weapon: int, origin: Vector3, direction: Vector3, speed: float, sights: float, strafe: float) -> Vector3:
+	var p: FcPlayerBody = _players.get(id)
+	if p == null:
+		return Vector3.ZERO
+	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call loaded by path; only for a weapon that follows a wall
+	var def: GSWeaponDef = (defs.get(&"defs") as Array)[weapon]  # perf-lint: allow dynamic_call as above
+	var art: AwWeaponVisual = AwWeaponArtTable.table().get(def.id, null)
+	if art == null:
+		return Vector3.ZERO
+	var turn := p.weapons.wall_barrel(origin, direction, art, speed, sights, strafe)
+	return Vector3.ZERO if turn == Basis.IDENTITY else turn * Vector3.FORWARD
+
+
+func _say_once(what: String) -> void:
+	if not _said.has(what):
+		_said[what] = true
+		GSLog.info(CHANNEL, "sv_rust_tick: %s" % what)

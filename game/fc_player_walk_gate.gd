@@ -82,3 +82,5 @@ var _rig_viewed := false:
 		if value != _rig_viewed:
 			_rig_viewed = value
 			state_row.gate_moved()
+## This tick's weapon turn is taken by GSSimWorld after everyone has moved (fc_rust_weapons.gd).
+var rust_turn := false

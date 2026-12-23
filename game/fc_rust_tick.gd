@@ -1,15 +1,20 @@
 extends RefCounted
-## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs. Off (the default), nothing here is used.
-## With it on, only the flashlights run natively so far; every other part of the tick stays in script, and a player
-## whose script is not FcPlayer keeps the script flashlight (logged once).
+## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, on by default where the library has it.
+## So far the flashlights and the weapon turns (fc_rust_weapons.gd); every other part of the tick stays in script, and
+## a player whose script is not FcPlayer keeps the script for both (logged once).
 
 const FcPlayerGate := preload("fc_player_walk_gate.gd")
 const PLAYER_SCRIPT := "res://game/fc_player.gd"
 ## The GSSimWorld API this is written against.
 const API := 3
+const FcRustWeapons := preload("fc_rust_weapons.gd")
+const FcNativeTick := preload("fc_native_tick.gd")
+const FcHullGrid := preload("fc_hull_grid.gd")
 const CHANNEL := &"rust_tick"
 
-static var enabled := false
+static var enabled := true
+## The weapon turns' half of the switch.
+var guns := FcRustWeapons.new()
 
 var _world: RefCounted = null
 var _on := false
@@ -27,20 +32,22 @@ var _told := false
 
 static func add_cvar(m: GSModule) -> void:
 	m.add_cvar("sv_rust_tick", "1" if enabled else "0",
-		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights); the rest, and any overridden part, stays in script; 0: the script tick",
+		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights and weapon turns); the rest, and any overridden part, stays in script; 0: the script tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			enabled = new_value.to_float() >= 0.5)
 
 
 ## Before the players' turns: marks whose flashlight press is left for [method flush].
-func begin(authority: bool, roster: Array, game: Node) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
+func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, native_tick: FcNativeTick, gen: int, tick: int) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
 	var want := enabled and authority
 	if not want and not _on:
 		return
 	_on = want and _open()
 	if not _on:
 		_lamps.clear()
+		guns.stand_down(tick)
+		guns.turns_on = false
 	if _on and not _told:
 		_told = true
 		var why := blockers(game.get(&"combat"))  # perf-lint: allow dynamic_call once a match; FcGame cannot be named without a preload cycle
@@ -50,14 +57,15 @@ func begin(authority: bool, roster: Array, game: Node) -> void:  # perf-lint: al
 		if p == null:
 			continue
 		p.rust_lamp = _on and _runs(p)
+	if _on:
+		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
 
 
-## Why weapons, shots and damage stay in script, by part: what GSSimWorld cannot do yet, and the GDScript hooks
+## Why shots and damage stay in script, by part: what is not connected yet, and the GDScript hooks
 ## installed on [param combat] that it would skip. Team, shot feet and shot crouch hooks are left out: it takes them as data.
 static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedStringArray]:
-	var turns := PackedStringArray(["GSSimWorld cannot be given or asked a slot's ammo, reload or switch clocks, so they cannot be kept in step with script"])
-	var shots := PackedStringArray(["a shot is only resolved natively for a native turn"])
-	var damage := PackedStringArray(["GSSimWorld cannot be given or asked health and armour outside a hit"])
+	var shots := PackedStringArray(["hit boxes, walls and lag compensation are not handed to GSSimWorld yet"])
+	var damage := PackedStringArray(["damage follows the script's shots"])
 	if combat != null:
 		for hook: StringName in [&"rewind_fn", &"restore_fn", &"pass_through_fn", &"limb_target_fn"]:
 			if (combat.get(hook) as Callable).is_valid():  # perf-lint: allow dynamic_call once a match
@@ -68,7 +76,7 @@ static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedString
 					shots.append("trace.%s is set" % hook)
 		if combat.resolver != null and combat.resolver.adjust.is_valid():
 			damage.append("resolver.adjust is set")
-	return {"weapons": turns, "shots": shots, "damage": damage}
+	return {"shots": shots, "damage": damage}
 
 
 ## Makes the world once. False (logged once) without a gs-sim library that has it.
@@ -79,17 +87,17 @@ func _open() -> bool:
 		return false
 	if not ClassDB.class_exists(&"GSSimWorld"):
 		_refused = "this gs-sim library has no GSSimWorld"
-	elif ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") != API:
-		_refused = "GSSimWorld's API is not %d" % API
+	elif ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") < API:
+		_refused = "GSSimWorld's API is below %d" % API
 	if not _refused.is_empty():
-		GSLog.warn(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
+		GSLog.info(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
 	GSLog.info(CHANNEL, "sv_rust_tick: flashlights run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
 	return true
 
 
-## A player subclass may override the flashlight, so it keeps the script one.
+## A player subclass may override the flashlight or the weapon turn, so it keeps the script ones.
 func _runs(p: FcPlayerGate) -> bool:
 	var script: Script = p.get_script()
 	if script.resource_path == PLAYER_SCRIPT:
@@ -97,14 +105,15 @@ func _runs(p: FcPlayerGate) -> bool:
 	var id: int = p.get(&"player_id")  # perf-lint: allow dynamic_call read by name to avoid a preload cycle; only for an overriding subclass
 	if not _overridden.has(id):
 		_overridden[id] = true
-		GSLog.info(CHANNEL, "sv_rust_tick: player %d's flashlight stays in script: %s overrides FcPlayer" % [id, script.resource_path])
+		GSLog.info(CHANNEL, "sv_rust_tick: player %d's flashlight and weapon turns stay in script: %s overrides FcPlayer" % [id, script.resource_path])
 	return false
 
 
 ## After the players' turns: one world step for every flashlight due, written back to the players.
-func flush(ids: PackedInt64Array, roster: Array, delta: float) -> void:  # perf-lint: allow untyped_array as in begin
+func flush(ids: PackedInt64Array, roster: Array, delta: float, tick: int) -> void:  # perf-lint: allow untyped_array as in begin
 	if not _on:
 		return
+	guns.run(tick, delta)
 	var rows := PackedInt64Array()
 	var due: Array[FcPlayerGate] = []
 	var cfg: GSFlashlightConfig = null

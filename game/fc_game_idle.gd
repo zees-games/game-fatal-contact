@@ -168,3 +168,12 @@ func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 		"uses": arsenal._use_index if arsenal != null else -1, "had": before.get(&"buttons") if before != null else -1,
 		"lane": Array(arsenal.lane_row) if arsenal != null else [], "lag": float(pair[2])})
 
+
+## After the players' turns: what GSSimWorld takes for the whole roster (sv_rust_tick), and what came of the weapon turns.
+func _finish_rust_tick(delta: float, shots: Array[GSShot]) -> void:
+	_rust_tick.flush(_roster_ids, _roster, delta, _tick)
+	var guns := _rust_tick.guns
+	for i in range(guns.post_ids.size()):
+		var id := guns.post_ids[i]
+		_post_outcome(id, _players[id], guns.post_moves[i], guns.post_outcomes[i], shots)
+	guns.post_ids.clear()

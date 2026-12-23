@@ -237,7 +237,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 func _spans_ready() -> bool:
 	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane and not _pc_fine \
 			and demo_stats == null and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
-			and _native_tick.native != null and FcWalkSpans.available()
+			and _native_tick.native != null and FcWalkSpans.available() and not _rust_tick.guns.turns_on
 
 
 ## gs-player-controller's span hook: the row the run of settled and quiet turns from [param from] on ends before.
@@ -365,10 +365,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	var controller := player.controller
 	# The state object is the controller's for life: read once here, not at each position read below.
 	var state := controller.state
-	var t_fine := 0
+	var t_fine := Time.get_ticks_usec() if fine else 0
 	var t_post := 0
-	if fine:
-		t_fine = Time.get_ticks_usec()
 	var move: GSFpsCommand = _batch_pairs[pair_index][0]
 	var fire: GSWeaponCommand = _batch_pairs[pair_index][1]
 	var told := told_in
@@ -402,6 +400,8 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if settled:
 		_post_unprotected(id, player)
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
+	elif player.rust_turn:
+		_order_turn(id, player, move)
 	elif not head:
 		_settled_pass.clean = false
 		if FcWeaponCensus.on: FcWeaponCensus.active(player)
@@ -471,6 +471,8 @@ func _run_roster_passes(fine: bool) -> void:
 		_lanes_due = false
 		if fine:
 			FcFrameProbe.lap(&"pb_lane_pass", t_lp)
+	if _head_due and _rust_tick.guns.armed:
+		_settled_pass.run(_tick, _head_ids, _players, _batch_rows, _batch_pairs, _native_tick.state, false)
 	if _head_due:
 		# After the first finish the motor batch's native run has answered every row: the post-head pass for all.
 		_head_due = false
@@ -478,6 +480,13 @@ func _run_roster_passes(fine: bool) -> void:
 		_head_pass.run(_tick, _head_ids, _players, _batch_rows, _native_tick.native)
 		if fine:
 			FcFrameProbe.lap(&"pb_head_pass", t_hp)
+
+
+## GSSimWorld takes this player's weapon turn after the loop; [method _finish_rust_tick] posts what came of it.
+func _order_turn(id: int, player: FcPlayer, move: GSFpsCommand) -> void:
+	_rust_tick.guns.order(id, player, move)
+	if not player.health.is_protected(_tick):
+		_post_unprotected(id, player)
 
 
 ## What [method _post_outcome]'s fast path does for an idle row.

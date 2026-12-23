@@ -294,10 +294,8 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		late_fire_aim = Vector2(NAN, 0.0)
 	_late_behind_now = late_fire_behind
 	late_fire_behind = 0
-	_note_switch(tick)
-	if fire_weapon > 0:
-		_settle_fired_weapon(fire_weapon, tick)
-		fire_weapon = 0
+	if not rust_turn:
+		_settle_turn(tick)
 	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
 		FcFlagCarry.filter_command(self, _command)
 	aiming = _command.is_pressed(BUTTON_AIM)
@@ -326,7 +324,8 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 	# The posture feeds the spread (running, air, slide and crouch change the cone): the arsenal asks
 	# [method _idle_posture] for the same fields the context below gets, so a moving player takes this path too.
 	_posture_tick = tick
-	_take_lane(tick)
+	if not rust_turn:
+		_take_lane(tick)
 	if fine_tail:
 		FcFrameProbe.add(&"pt_lanes", t_part)
 		FcFrameProbe.lap(&"ph_tail", t_tail)
@@ -634,6 +633,23 @@ func tick_idle_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 	if FcFrameProbe.fine:
 		FcFrameProbe.charge_weapon_phases()
 	return out
+
+
+## What a weapon turn starts with: the switch it may have seen, and the weapon the client fired.
+func _settle_turn(tick: int) -> void:
+	_note_switch(tick)
+	if fire_weapon > 0:
+		_settle_fired_weapon(fire_weapon, tick)
+		fire_weapon = 0
+
+
+## The whole script turn for a player whose turn was left to GSSimWorld ([member rust_turn]), which handed it back.
+func owed_turn(tick: int) -> GSWeaponOutcome:
+	_idle_now = false
+	_cool_now = false
+	empty_lane = false
+	_settle_turn(tick)
+	return tick_weapons(tick)
 
 
 ## The weapon tick of a [method tick_post_head] that answered false.

@@ -97,7 +97,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 			continue
 		var player: FcPlayerBody = players[ids[i]]
 		var fire: GSWeaponCommand = pairs[i][1]
-		var rested := settles and _weapon_may(player, tick)
+		var rested := settles and not player.rust_turn and _weapon_may(player, tick)
 		if not (rested or turns_on) or not _body_may(player, fire) or player.head_gate(tick) != 1.0:
 			continue
 		player._settled_tick = tick if rested else -1
@@ -233,7 +233,8 @@ func quiet(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand)
 			or player._tick_start.distance_squared_to(feet) > FcVolumePrefilter.SLACK * FcVolumePrefilter.SLACK:
 		return false
 	player.quiet_turn(tick, delta, fire, _out[at + 1])
-	player._note_switch(tick)
-	player._take_lane(tick)
+	if not player.rust_turn:
+		player._note_switch(tick)
+		player._take_lane(tick)
 	quiets += 1
 	return true

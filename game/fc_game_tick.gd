@@ -372,7 +372,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 ## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
 func _arm_roster_passes() -> void:
 	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
-	_lanes_due = _native_tick_on and _lane_pass.ready_on(_native_tick, _roster_gen)
+	_lanes_due = _native_tick_on and not _rust_tick.guns.arm() and _lane_pass.ready_on(_native_tick, _roster_gen)
 	_spread_pass.on = false
 
 
@@ -478,7 +478,7 @@ func tick(commands: Dictionary = {}) -> void:
 	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
 	# client alike, the space is the fallback.
 	FcTraceMirror.bind_players(self, _roster)
-	_rust_tick.begin(is_authority, _roster, self)
+	_rust_tick.begin(is_authority, _roster_ids, _roster, self, _native_tick, _roster_gen, _tick)
 	var use_grid := FcHullGrid.enabled and body_rules.solid and _roster.size() >= FcHullGrid.min_players
 	var hull_world: Object = null
 	if use_grid:
@@ -508,7 +508,7 @@ func tick(commands: Dictionary = {}) -> void:
 	_hull_grid.live = false
 	if hull_world != null:
 		hull_world.end()
-	_rust_tick.flush(_roster_ids, _roster, delta)
+	_finish_rust_tick(delta, shots)
 	if t_tp != 0: FcFrameProbe.lap(&"tp_end", t_tp)
 	FcFrameProbe.add(&"tick_players", t_sim)
 
