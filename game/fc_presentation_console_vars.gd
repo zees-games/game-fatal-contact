@@ -1,6 +1,7 @@
 extends "fc_presentation_fields.gd"
 
 const FcScopePrefs := preload("fc_scope_prefs.gd")
+const FcSpectate := preload("fc_spectate.gd")
 const FcScopeBody := preload("fc_scope_body.gd")
 const FcNetLink := preload("fc_net_link.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
@@ -141,13 +142,13 @@ func _skeleton_script() -> Script:
 ## Kill-cam recording rate and pose LOD.
 func _add_killcam_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"cl_killview_delay", "Seconds you watch your own body fall after dying before the kill view / final killcam starts (1 is the default; 0 starts at once).",
-		func() -> Variant: return FcKillcamBodies.killview_delay,
+		func() -> Variant: return FcSpectate.killview_delay,
 		func(v: Variant) -> Variant:
 			var text := str(v).strip_edges()
 			if not text.is_valid_float() or text.to_float() < 0.0:
 				return GSResult.fail(GSError.CODE_INVALID, "cl_killview_delay takes seconds, 0 or more")
-			FcKillcamBodies.killview_delay = text.to_float()
-			return GSResult.success(FcKillcamBodies.killview_delay)
+			FcSpectate.killview_delay = text.to_float()
+			return GSResult.success(FcSpectate.killview_delay)
 	)
 	local.add_var(&"cl_killcam_crowd", "Above this many players the kill-cam records at cl_killcam_crowd_hz instead of cl_killcam_hz (0: never; 24 is the default).",
 		func() -> Variant: return FcKillcamBodies.crowd_players,

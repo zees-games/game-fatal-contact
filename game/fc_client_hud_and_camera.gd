@@ -254,7 +254,8 @@ func _on_award(info: Dictionary) -> void:
 ## A kill view that arrived while this client still showed its player alive: the kill event leaves the server with the
 ## shot, the health that says dead comes a snapshot later. Played from [method _on_local_died]; dropped on respawn.
 var _pending_killview: Array = []
-var _killview_delayed := false
+## The newest kill view waiting out the death watch; an older wait gives way to it.
+var _killview_turn := 0
 
 ## The server sent the replay of the view that killed this player. Not over the final killcam.
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
@@ -267,13 +268,13 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 		return
 	_pending_killview = []
 	# Watch the body fall first (cl_killview_delay), then the replay; a respawn in between drops it.
-	var delay := FcKillcamBodies.killview_delay
-	if delay > 0.0 and not _killview_delayed and is_inside_tree():
-		_killview_delayed = true
+	_killview_turn += 1
+	var left := _death_watch_left()
+	if left > 0.0 and is_inside_tree():
+		var turn := _killview_turn
 		var id := player.player_id if player != null else 0
-		await get_tree().create_timer(delay).timeout
-		_killview_delayed = false
-		if killview == null or player == null or player.player_id != id or player.is_alive():
+		await get_tree().create_timer(left).timeout
+		if turn != _killview_turn or killview == null or player == null or player.player_id != id or player.is_alive():
 			return
 		if killcam != null and killcam.is_playing():
 			return
@@ -536,6 +537,7 @@ func _note_hit_direction(damage: GSDamage) -> void:
 func _on_local_died(_damage: GSDamage) -> void:
 	# A flinch still running at death would carry its roll into the next life.
 	_aim_break.clear()
+	_died_at_ms = Time.get_ticks_msec()
 	if presentation == null or player == null:
 		return
 	FcLoadTimeline.first_use("death")

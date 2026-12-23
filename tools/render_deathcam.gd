@@ -2,7 +2,7 @@ extends SceneTree
 
 ## The solo client's death camera for a death against a wall, killer on the open side, with the
 ## body on the floor: FcClient driving gs-spectate's stand-back death camera (6087cbf), not a
-## standalone GSSpectatorManager. Frames at 0.05, 0.3, 1.2 and 3 s after the kill, the eye's
+## standalone GSSpectatorManager. Frames at 0.05, 0.3, 0.7, 0.95 (the body down, before the kill view) and 3 s after the kill, the eye's
 ## distance from the body, the manager's framing (stand-back or over the body), and whether the
 ## camera is inside the level, printed and saved to screenshots/deathcam/. The look no assertion
 ## gives: is the camera held against the wall, is the body in frame, and (--gap 0.8, the footage's
@@ -124,7 +124,7 @@ func _run() -> void:
 	print("killer %.2f m from the body at the kill" % Vector2(fell.x - killer.controller.state.position.x, fell.z - killer.controller.state.position.z).length())
 	var failures := 0
 	var last := 0.0
-	for at_sec in [0.05, 0.3, 1.2, 3.0]:
+	for at_sec in [0.05, 0.3, 0.7, 0.95, 3.0]:
 		await _wait(at_sec - last)
 		last = at_sec
 		var watching: bool = game.spectate != null and game.spectate.is_spectating(str(me.player_id))

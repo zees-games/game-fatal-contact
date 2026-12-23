@@ -28,6 +28,16 @@ const FcSideLoops := preload("fc_side_loops.gd")
 
 const CHANNEL := "arena.spectate"
 
+## The death camera outlasts [member killview_delay] by this, so the freeze camera on the killer never
+## shows for the frame before the kill view takes over. Never shorter than [constant DEATH_CAM_LEAST]: the clip itself
+## arrives half a second after the death.
+const DEATH_CAM_SLACK := 0.25
+const DEATH_CAM_LEAST := 1.0
+
+## Seconds your own falling body is watched after you die, before the kill view and the final killcam
+## (cl_killview_delay). 0 starts them at once.
+static var killview_delay := 1.0
+
 ## Typed as its native base on purpose: a typed reference back to fc_game.gd closes a
 ## preload cycle, and GDScript never frees the parser trees of scripts in a cycle (CI perf-smoke mem_mb).
 var game: Node = null
@@ -84,7 +94,7 @@ func setup() -> GSResult:
 ## with nobody having said so.
 func _adopt_tuning() -> void:
 	tick_rate = game.tick_rate
-	death_cam_seconds = 1.0
+	death_cam_seconds = _death_cam_length()
 	freeze_cam_seconds = 1.5
 	chase_distance = 3.5
 	chase_height = 0.9
@@ -99,6 +109,29 @@ func retime() -> void:
 	if manager != null:
 		_adopt_tuning()
 		manager.rules = tune_rules(game.spectate_rules)
+
+
+## Your own body stays in frame while the camera is on it. Through `set`: a gs-spectate below level 5 has no rule.
+func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
+	r.set(&"death_cam_on_body", true)
+	return r
+
+
+## gs-spectate's level 5 hook: where your ragdoll is now.
+func _body_of(key: String) -> Vector3:
+	var player: FcPlayer = game.player_for(int(key))
+	return player.body_spot() if player != null else Vector3.INF
+
+
+static func _death_cam_length() -> float:
+	return maxf(killview_delay + DEATH_CAM_SLACK, DEATH_CAM_LEAST)
+
+
+## [method GSSpectatorHost.death] with the cvar as it is now; your own id as the killer is no killer (no freeze camera
+## inside your own head).
+func _die(key: String, at: Vector3, by: String) -> void:
+	manager.rules.death_cam_ticks = int(_death_cam_length() * float(tick_rate))
+	death(key, at, by if by != key else "")
 
 
 func _channel() -> String:
@@ -178,7 +211,7 @@ func on_kill_event(info: Dictionary) -> void:
 	if player == null or player.controller == null:
 		# A kill for somebody this client does not hold: nobody here to draw a camera for.
 		return
-	death(str(victim), player.controller.state.position, str(killer) if killer != 0 else "")
+	_die(str(victim), player.controller.state.position, str(killer) if killer != 0 else "")
 
 
 ## Cycle first person, chase, roaming — whatever the server's policy allows.
@@ -207,7 +240,7 @@ func _on_killed(entry: GSKillFeed.Entry) -> void:
 		GSLog.warn(CHANNEL, "a death for a player the game does not hold; the death cam starts at the origin", {
 			"victim": entry.victim_key,
 		})
-	death(entry.victim_key, at, entry.killer_key)
+	_die(entry.victim_key, at, entry.killer_key)
 
 
 func _on_spawned(player: FcPlayer) -> void:

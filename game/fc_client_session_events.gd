@@ -194,6 +194,12 @@ func _reveal_winner() -> void:
 
 ## The match ended: the final killcam if there is a kill to show, then the summary.
 func _begin_match_end() -> void:
+	# Killed by the last shot: your own body first, then the killcam or the winner.
+	var left := _death_watch_left()
+	if left > 0.0 and is_inside_tree():
+		await get_tree().create_timer(left).timeout
+		if not _in_match_end():
+			return
 	if killcam == null:
 		_reveal_winner()
 		return

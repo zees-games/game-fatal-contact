@@ -1,0 +1,56 @@
+extends RefCounted
+## headless_killcam's checks that your own body is what you watch for cl_killview_delay, split out for the size gate.
+
+const FcContent := preload("../game/fc_content.gd")
+const KillViewServer := preload("../game/fc_killview_server.gd")
+const Spectate := preload("../game/fc_spectate.gd")
+
+
+## Half a second after a death the live camera has your own ragdoll in frame, drawn and with nothing in between.
+static func check_in_view(suite: Node, me: Object, how: String) -> void:
+	await suite._wait(0.5)
+	var cam := suite.get_viewport().get_camera_3d()
+	var spot: Vector3 = me.body_spot() if me.has_method(&"body_spot") else me.controller.state.position + Vector3.UP * 0.3
+	var seen := cam != null and spot != Vector3.INF and cam.is_position_in_frustum(spot) and cam.global_position.distance_to(spot) < 6.0
+	suite._check(seen, "%s: the camera has your own body in frame" % how,
+		"camera %s looking %s, body %s" % [cam.global_position, -cam.global_basis.z, spot] if cam != null else "no camera")
+	var ragdoll: Node = me.get(&"_ragdoll") as Node
+	var drawn := 0
+	if is_instance_valid(ragdoll):
+		for m: MeshInstance3D in ragdoll.find_children("*", "MeshInstance3D", true, false):
+			if m.is_visible_in_tree() and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				drawn += 1
+	suite._check(drawn > 0, "%s: and the body is drawn for its owner, not left shadow only" % how, str(drawn))
+
+
+## A fall has no killer and no kill view: the camera stays on the body for cl_killview_delay.
+static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
+	for i in 30:
+		var fall := GSDamage.make(0, me.player_id, 1000.0, gm.combat.damage_type(FcContent.DAMAGE_FALL))
+		fall.tick = gm.current_tick()
+		gm.combat.apply_damage(fall)
+		if not me.is_alive():
+			break
+		await suite._wait(0.5)
+	suite._check(not me.is_alive(), "a fall kills the local player")
+	var left: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else 0.0
+	suite._check(left > 0.5, "the death watch runs after a fall", str(left))
+	Spectate.killview_delay = 0.0
+	var none: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else -1.0
+	Spectate.killview_delay = 1.0
+	suite._check(none == 0.0, "cl_killview_delay 0 waits for nothing", str(none))
+	await check_in_view(suite, me, "a fall")
+	suite._check(await suite._until(func() -> bool: return me.is_alive(), 15.0), "and the player respawns from the fall")
+
+
+## The replay starts cl_killview_delay after the death, so the server holds the respawn that much past its clip.
+static func test_respawn_hold(suite: Node) -> void:
+	var server := KillViewServer.new(GSKillViewRules.new())
+	var held := [0]
+	server.hold_fn = func(_victim: Variant, until: int) -> int:
+		held[0] = until
+		return until
+	server.tick_rate = 60
+	server._hold(1, 1000)
+	var want := 1000 + ceili((Spectate.killview_delay - server.rules.post_seconds) * 60.0)
+	suite._check(held[0] == want and held[0] > 1000, "the respawn waits for the delayed replay", "%d, want %d" % [held[0], want])

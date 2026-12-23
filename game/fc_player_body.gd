@@ -72,6 +72,9 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	if figure != null:
 		figure.hide_head = false
 		figure.first_person = OWN_VIEW_THIRD
+	# And may still be legs only or shadow only, which the copy would take over: the health that says dead comes later.
+	if _first_person != null:
+		_first_person.restore()
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
 	var gun_shown := held != null and held.visible
 	if gun_shown and gun_prop:
@@ -79,12 +82,22 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	if gun_shown:
 		held.visible = false
 	var made: Node3D = yard.spawn(body_mesh, death, controller.state.velocity)
+	_ragdoll = made as GSPlayerRagdoll
 	_fell = made != null or not body_mesh.visible
 	if _fell:
 		_went_down()
 	if held != null and not _fell:
 		held.visible = gun_shown
 	return made
+
+## The ragdoll the last [method fall_body] built.
+var _ragdoll: GSPlayerRagdoll = null
+
+## Where this player's fallen body is now; Vector3.INF when there is none.
+func body_spot() -> Vector3:
+	if not is_instance_valid(_ragdoll) or not _ragdoll.is_inside_tree():
+		return Vector3.INF
+	return _ragdoll.centre()
 
 ## An administrator's `beacon`: a ring, column and ping every client gets until turned off. Set on the server,
 ## replicated as `FcPlayerNet.net_beacon`, drawn in [method present].

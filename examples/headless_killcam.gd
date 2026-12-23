@@ -5,14 +5,14 @@ const KillPov := preload("../game/fc_kill_pov.gd")
 const Bodies := preload("../game/fc_killcam_bodies.gd")
 const KillcamShots := preload("../game/fc_killcam_shots.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
-const Prewarm := preload("../game/fc_client_prewarm.gd")
 const Passes := preload("headless_killcam_passes.gd")
 const ReplayHands := preload("killcam_replay_hands.gd")
 const Churn := preload("killcam_churn.gd")
-const HitchCvars := preload("../game/fc_hitch_cvars.gd")
-const ViewCvars := preload("../game/fc_view_cvars.gd")
+const OwnBody := preload("killcam_own_body.gd")
 
-const EXPECTED_CHECKS := 102
+const EXPECTED_CHECKS := 116
+## The default cl_killview_delay, less a little for the polls that time it.
+const DELAY_AT_LEAST_MS := 900.0
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
 const LIFTED_LEG_BONES := ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R", "Foot.L", "Foot.R"]
 const LIFTED_LEG_MAX_RAD := 0.1
@@ -65,7 +65,7 @@ func _run() -> void:
 	while gm == null or gm.match_node == null:
 		await _wait(0.1)
 		gm = _client.get("game")
-	_test_kill_mesh_ids()
+	ReplayHands.check_kill_mesh_ids(self)
 	gm.match_node.rules.warmup_sec = 0.0
 	gm.match_node.rules.countdown_sec = 0.0
 	gm.match_node.rules.min_players = 1
@@ -104,8 +104,13 @@ func _run() -> void:
 			break
 		await _wait(1.0)
 	_check(not me.is_alive(), "a bot kills the local player")
-	await _test_kill_view(me, killer, bots)
+	var died := Time.get_ticks_msec()
+	await OwnBody.check_in_view(self, me, "shot from range")
+	await _test_kill_view(me, killer, bots, died)
 	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
+
+	await OwnBody.test_fall_death(self, gm, me)
+	OwnBody.test_respawn_hold(self)
 
 	await _test_final_killcam(gm, me, killer, bots)
 	await get_tree().process_frame
@@ -116,7 +121,7 @@ func _run() -> void:
 
 ## The killer's view after the local player's death: it draws at once, hides health bars and a shell ballot,
 ## runs its time, then hands the camera and the ballot back.
-func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
+func _test_kill_view(me: Object, killer: Object, bots: Dictionary, died: int) -> void:
 	# A stand-in for the client shell's map ballot (gs-ui GSBallotPanel joins gs_hud_cover): drawn over the game, not built by it.
 	var ballot := Control.new()
 	ballot.add_to_group(&"gs_hud_cover")
@@ -125,6 +130,7 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 	_check(kv != null and await _until(func() -> bool: return kv.is_active(), 3.0),
 		"the killer's view plays after the death, offline")
 	var t0 := Time.get_ticks_msec()
+	_check(float(t0 - died) >= DELAY_AT_LEAST_MS, "and only after cl_killview_delay with your own body in view", "%d ms after the death" % (t0 - died))
 	# The clip is complete when it arrives: the first replay frame is drawn at once, never after a wait
 	# that leaves the live death scene under the banner.
 	await _wait(0.15)
@@ -159,25 +165,6 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary) -> void:
 
 
 ## The match-ending kill starts a final killcam that shows the real last kill.
-## killview_equip (261 ms in the owner's match): with deferred views the cover held only the carried and default guns
-## on the kill view, so a killer's other gun was equipped cold on the kill screen. Under the cover it now holds all.
-func _test_kill_mesh_ids() -> void:
-	var table: Array = AwWeaponArtTable.table().keys()
-	var cover: Array = []
-	for id: Variant in table.slice(0, 2):
-		cover.append(AwWeaponArtTable.table()[id])
-	_check(HitchCvars.VARS.has(&"cl_killview_warm_all") and HitchCvars.killview_warm_all, "cl_killview_warm_all is a hitch cvar, on by default")
-	_check(is_equal_approx(AwViewOverlay.release_idle_sec, ViewCvars.DEFAULT_IDLE_SEC) and ViewCvars.DEFAULT_IDLE_SEC < 4.0, "cl_view_overlay_idle_sec holds idle overlay ports shorter than the addon's 4 s", str(AwViewOverlay.release_idle_sec))
-	var all: Array = Prewarm.kill_mesh_ids(cover, false, true)
-	_check(table.size() > 2 and all.size() == table.size(), "with late views the cover holds every weapon on the kill view", "%d of %d" % [all.size(), table.size()])
-	_check(Prewarm.kill_mesh_ids(cover, false, false) == table.slice(0, 2), "cl_killview_warm_all 0 holds only the cover's guns")
-	var late: Array = []
-	for id: Variant in table:
-		late.append(AwWeaponArtTable.table()[id])
-	_check(Prewarm.late_kill_ids(late, all).is_empty() and Prewarm.late_kill_ids(late, table.slice(0, 2)).size() == table.size() - 2,
-		"the late views hold on the kill view only what the cover did not")
-
-
 func _test_final_killcam(gm: Object, me: Object, killer: Object, bots: Dictionary) -> void:
 	var host: Node = _client.get("killcam")
 	_check(host != null, "the client has a final killcam")
@@ -187,7 +174,12 @@ func _test_final_killcam(gm: Object, me: Object, killer: Object, bots: Dictionar
 		if not me.is_alive():
 			break
 		await _wait(0.5)
+	var died := Time.get_ticks_msec()
+	await OwnBody.check_in_view(self, me, "killed by the last shot of the match")
+	var early: Node = _client.get("winner_reveal")
+	_check(not host.is_playing() and (early == null or not early.is_active()), "the final killcam and the podium wait while you watch your body")
 	_check(await _until(func() -> bool: return host.is_playing(), 8.0), "the match-ending kill starts the final killcam")
+	_check(float(Time.get_ticks_msec() - died) >= DELAY_AT_LEAST_MS, "after cl_killview_delay", "%d ms after the death" % (Time.get_ticks_msec() - died))
 	var data: Dictionary = host.killcam.kill().get("data", {})
 	_check(int(data.get("killer", 0)) == killer.player_id and int(data.get("victim", 0)) == me.player_id,
 		"it shows the real last kill", str(data))

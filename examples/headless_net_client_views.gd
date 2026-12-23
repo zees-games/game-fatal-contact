@@ -73,9 +73,11 @@ func _test_client_death_camera() -> void:
 		"a dead player's own client is watching something rather than lying on the floor"
 	)
 	var eye := client_game.spectate.camera_for(str(victim)) if client_game.spectate != null else Transform3D.IDENTITY
+	var off := Vector2(eye.origin.x - fell.x, eye.origin.z - fell.z).length()
+	var facing := (-eye.basis.z).dot(eye.origin.direction_to(fell + Vector3.UP * 0.5))
 	_check(
-		eye != Transform3D.IDENTITY and Vector2(eye.origin.x - fell.x, eye.origin.z - fell.z).length() < 0.5,
-		"from where they fell on that client", "%s against %s" % [eye.origin, fell]
+		eye != Transform3D.IDENTITY and (off < 0.5 or (off < 4.0 and facing > 0.9)),
+		"from where they fell on that client", "%s against %s, facing %.2f" % [eye.origin, fell, facing]
 	)
 
 	_pump(TICK_RATE * 3)

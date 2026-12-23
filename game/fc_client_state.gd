@@ -20,6 +20,7 @@ const FcGame := preload("fc_game.gd")
 const FcHud := preload("fc_hud.gd")
 const FcHudGlance := preload("fc_hud_glance.gd")
 const FcKillcamBodies := preload("fc_killcam_bodies.gd")
+const FcSpectate := preload("fc_spectate.gd")
 const FcKillcamShots := preload("fc_killcam_shots.gd")
 const FcConfig := preload("fc_config.gd")
 const FcContent := preload("fc_content.gd")
@@ -317,3 +318,20 @@ var _heard_projectiles: RefCounted = null
 var _held_slot: int = 0
 var _last_slot: int = 0
 var _spent_throw := preload("fc_spent_throw.gd").new()
+
+
+## When this player last died (ticks, msec); 0 before the first death.
+var _died_at_ms := 0
+
+
+## The KILL says so before the health does, and the match can end between the two.
+func _note_own_death(victim: FcPlayer) -> void:
+	if victim == player:
+		_died_at_ms = Time.get_ticks_msec()
+
+
+## Seconds of cl_killview_delay still to run since this player died: your own body is what you watch until then.
+func _death_watch_left() -> float:
+	if _died_at_ms == 0:
+		return 0.0
+	return maxf(FcSpectate.killview_delay - float(Time.get_ticks_msec() - _died_at_ms) / 1000.0, 0.0)

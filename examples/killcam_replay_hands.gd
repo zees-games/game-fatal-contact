@@ -1,6 +1,9 @@
 extends RefCounted
-## headless_killcam's footage-1217 checks (the dead player's gun stays off, the replay's hands), split out for the size gate.
+## headless_killcam's footage-1217 checks (the dead player's gun stays off, the replay's hands) and its kill mesh ids, split out for the size gate.
 
+const Prewarm := preload("../game/fc_client_prewarm.gd")
+const HitchCvars := preload("../game/fc_hitch_cvars.gd")
+const ViewCvars := preload("../game/fc_view_cvars.gd")
 const KillPov := preload("../game/fc_kill_pov.gd")
 const KillPovView := preload("../game/fc_kill_pov_view.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
@@ -64,3 +67,22 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 	suite._check(tried >= 4 and bad.is_empty(), "a replayed kill draws the killer's arms holding the gun, both hands inside the frame", "%d tried %s" % [tried, bad])
 	# The judge's battle_rifle clip: with the killer at a wall the replay's gun was drawn over it by the wall-free pass and the hands were not, for 20 frames.
 	suite._check(tried >= 4 and off_layer.is_empty(), "the killer's arms are on the gun's view layer, so a near wall never hides the hands alone", str(off_layer))
+
+
+## killview_equip (261 ms in the owner's match): with deferred views the cover held only the carried and default guns
+## on the kill view, so a killer's other gun was equipped cold on the kill screen. Under the cover it now holds all.
+static func check_kill_mesh_ids(suite: Node) -> void:
+	var table: Array = AwWeaponArtTable.table().keys()
+	var cover: Array = []
+	for id: Variant in table.slice(0, 2):
+		cover.append(AwWeaponArtTable.table()[id])
+	suite._check(HitchCvars.VARS.has(&"cl_killview_warm_all") and HitchCvars.killview_warm_all, "cl_killview_warm_all is a hitch cvar, on by default")
+	suite._check(is_equal_approx(AwViewOverlay.release_idle_sec, ViewCvars.DEFAULT_IDLE_SEC) and ViewCvars.DEFAULT_IDLE_SEC < 4.0, "cl_view_overlay_idle_sec holds idle overlay ports shorter than the addon's 4 s", str(AwViewOverlay.release_idle_sec))
+	var all: Array = Prewarm.kill_mesh_ids(cover, false, true)
+	suite._check(table.size() > 2 and all.size() == table.size(), "with late views the cover holds every weapon on the kill view", "%d of %d" % [all.size(), table.size()])
+	suite._check(Prewarm.kill_mesh_ids(cover, false, false) == table.slice(0, 2), "cl_killview_warm_all 0 holds only the cover's guns")
+	var late: Array = []
+	for id: Variant in table:
+		late.append(AwWeaponArtTable.table()[id])
+	suite._check(Prewarm.late_kill_ids(late, all).is_empty() and Prewarm.late_kill_ids(late, table.slice(0, 2)).size() == table.size() - 2,
+		"the late views hold on the kill view only what the cover did not")

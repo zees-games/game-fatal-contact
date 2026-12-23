@@ -15,8 +15,6 @@ static var record_hz: float = 30.0
 static var crowd_players: int = 24
 ## `cl_killcam_crowd_hz`: recordings a second above [member crowd_players] (0: every frame). 15 still puts a row under
 ## every 67 ms, and the replay interpolates between rows.
-## Seconds your own falling body is watched after you die, before the kill view (cl_killview_delay).
-static var killview_delay := 1.0
 static var crowd_hz: float = 15.0
 
 

@@ -8,6 +8,7 @@ const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewNative := preload("fc_killview_native.gd")
+const FcSpectate := preload("fc_spectate.gd")
 
 ## Off builds every living eye and lets the ring refuse the ones it does not keep, as before:
 ## headless_bot_pull holds the two to the same samples.
@@ -33,6 +34,12 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	game = p_game
 	# A bound method holds no strong reference to this server: no cycle.
 	eyes_fn = _eyes
+
+
+## A client starts the replay cl_killview_delay after the death, not when the clip arrives (post_seconds after it), so
+## the respawn is held that much longer. The server cannot read a client's cvar: this is the default's worth.
+func _hold(victim: Variant, until: int) -> void:
+	super(victim, until + ceili(maxf(FcSpectate.killview_delay - rules.post_seconds, 0.0) * float(tick_rate)))
 
 
 ## One tick's [method record]; call every tick. Each player keeps a row every 1/record_hz on its own tick, so 64 eyes

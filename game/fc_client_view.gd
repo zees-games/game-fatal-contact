@@ -761,6 +761,7 @@ func _draw_body_fall(
 		# An older server sent no direction: away from the killer is the honest guess.
 		death.direction = away.normalized()
 	var _fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
+	_note_own_death(victim)
 
 
 ## A kill in a solo game: the same fall a connected client draws from the KILL message, from
