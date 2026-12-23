@@ -539,10 +539,9 @@ func take_view() -> void:
 	_command.pitch = held[1] if kept else controller.state.pitch
 
 
-## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn straight after another: only what [param word]
-## says changed is written, the rest stands from the tick before. A spawn may have rebuilt the hitboxes, so their scale is compared.
-## A quiet one ([constant LEFT_QUIET]) leaves its muzzle too, as its weapon only idles or cools, unless gs-sim takes the
-## weapon turn ([member rust_turn]): that may shoot, and may have changed the command the tick before.
+## [method quiet_turn] and [code]FcSettledPass.leave[/code] for a settled turn after another: only what [param word] says changed
+## is written. Hitbox scale is compared, as a spawn may have rebuilt them. A quiet one ([constant LEFT_QUIET]) leaves its muzzle
+## too, as its weapon only idles or cools, unless gs-sim takes the weapon turn ([member rust_turn]): that may shoot.
 func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, word: int) -> void:
 	var state := controller.state
 	var row := state_row
