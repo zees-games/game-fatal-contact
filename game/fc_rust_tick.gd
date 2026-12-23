@@ -1,5 +1,5 @@
 extends RefCounted
-## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, on by default where the library has it.
+## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, off by default: no match has yet run a weapon turn natively.
 ## So far the flashlights and the weapon turns (fc_rust_weapons.gd); every other part of the tick stays in script, and
 ## a player whose script is not FcPlayer keeps the script for both (logged once).
 
@@ -12,7 +12,7 @@ const FcNativeTick := preload("fc_native_tick.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const CHANNEL := &"rust_tick"
 
-static var enabled := true
+static var enabled := false
 ## The weapon turns' half of the switch.
 var guns := FcRustWeapons.new()
 
