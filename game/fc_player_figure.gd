@@ -38,8 +38,11 @@ static func open_figure_batch() -> void:
 static var figure_budget_usec := 1000
 ## `cl_figure_max_wait`: consecutive frames a carry may last before the whole queue is stepped anyway; 0 = no limit.
 static var figure_max_wait := 4
-## Figures stepped per native call while a budget is set (the budget is checked between calls).
+## The fewest figures stepped per native call while a budget is set (the budget is checked between calls).
 const FIGURE_CHUNK := 8
+## Microseconds one figure's step has cost lately, and how much of that each call's own measure replaces.
+static var _figure_usec := 60.0
+const FIGURE_COST_EASE := 0.25
 static var _carry_frames := 0
 
 
@@ -49,31 +52,47 @@ static func close_figure_batch() -> void:
 	if not _batch_open:
 		return
 	_batch_open = false
-	# A body rebuilt or freed after its present queued the figure it had then.
+	_drop_freed_figures()
+	var count := _batch_figures.size()
+	if count == 0:
+		_carry_frames = 0
+		return
+	# One animate_all over everything: no budget, or a carry that has already lasted figure_max_wait frames.
+	var unlimited := figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait)
+	# The first call takes as many as the last frames' cost per figure says the budget holds: each call restores, poses
+	# and closes its own native batch, so one call for a crowd is cheaper than one per FIGURE_CHUNK.
+	var step := count if unlimited else maxi(FIGURE_CHUNK, int(float(figure_budget_usec) / maxf(_figure_usec, 1.0)))
+	var started := Time.get_ticks_usec()
+	var done := 0
+	while done < count:
+		var stop := mini(done + step, count)
+		var before := Time.get_ticks_usec()
+		_batch_script.call(&"animate_all", _batch_figures.slice(done, stop), _batch_speeds.slice(done, stop), _batch_deltas.slice(done, stop))
+		var now := Time.get_ticks_usec()
+		_figure_usec = lerpf(_figure_usec, float(now - before) / float(stop - done), FIGURE_COST_EASE)
+		done = stop
+		step = count if unlimited else FIGURE_CHUNK
+		if not unlimited and now - started >= figure_budget_usec:
+			break
+	if done == count:
+		_batch_figures.clear()
+		_batch_speeds.resize(0)
+		_batch_deltas.resize(0)
+		_carry_frames = 0
+		return
+	_batch_figures = _batch_figures.slice(done)
+	_batch_speeds = _batch_speeds.slice(done)
+	_batch_deltas = _batch_deltas.slice(done)
+	_carry_frames += 1
+
+
+## Takes out the figures freed since they were queued: a body rebuilt after its present queued the figure it had then.
+static func _drop_freed_figures() -> void:
 	for i in range(_batch_figures.size() - 1, -1, -1):
 		if not is_instance_valid(_batch_figures[i]):
 			_batch_figures.remove_at(i)
 			_batch_speeds.remove_at(i)
 			_batch_deltas.remove_at(i)
-	if _batch_figures.is_empty():
-		_carry_frames = 0
-		return
-	var count := _batch_figures.size()
-	# One animate_all over everything: no budget, or a carry that has already lasted figure_max_wait frames.
-	var unlimited := figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait)
-	var step := count if unlimited else FIGURE_CHUNK
-	var started := Time.get_ticks_usec()
-	var done := 0
-	while done < count:
-		var stop := mini(done + step, count)
-		_batch_script.call(&"animate_all", _batch_figures.slice(done, stop), _batch_speeds.slice(done, stop), _batch_deltas.slice(done, stop))
-		done = stop
-		if not unlimited and Time.get_ticks_usec() - started >= figure_budget_usec:
-			break
-	_batch_figures = _batch_figures.slice(done)
-	_batch_speeds = _batch_speeds.slice(done)
-	_batch_deltas = _batch_deltas.slice(done)
-	_carry_frames = _carry_frames + 1 if done < count else 0
 
 
 ## Values per body of the native motion rows ([method _queue_anim]) and of their answers.
@@ -478,7 +497,9 @@ static func _apply_queued_anim() -> void:
 ## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away
 ## from the hand (a throw), not on a cancel (a death or a switch leaves it in hand or the figure's own reset).
 func _animate_windup() -> void:
-	figure.set_throw_charge(windup)
+	# A figure rests at no wind-up; the hands are told each time, as a gun put away mid-throw keeps its last one.
+	if windup >= 0.0 or _windup_was >= 0.0:
+		figure.set_throw_charge(windup)
 	var hands := weapons.view_model() if weapons != null else null
 	if hands != null:
 		hands.on_windup(windup)

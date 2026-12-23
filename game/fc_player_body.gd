@@ -312,7 +312,8 @@ func _present_held(remote: bool = false) -> void:
 	held.visible = shown
 	# Sub-spans only in a recording (FcFrameProbe.fine): this runs per drawn body per frame.
 	var t_sprite := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_present_held_sprite(id)
+	if _held_sprite != null or FcWeaponIcons.shared.sprites:
+		_present_held_sprite(id)
 	if t_sprite != 0: FcFrameProbe.lap(&"r_held_sprite", t_sprite)
 
 	# A remote body over this frame's budget keeps its old gun and tries again next frame.
