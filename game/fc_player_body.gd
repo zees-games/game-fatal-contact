@@ -692,18 +692,26 @@ func _reload_hides_body() -> bool:
 ## Extra metres your own body trails behind the eye while you are in the air: the jump clip tucks the knee and shoe up and forward to eye height, and they showed as a navy slab in front of the camera at the top of every jump (nightly anim-review-knife-1, real capture frames 9, 18, 27).
 const AIRBORNE_BACK := 0.7
 
-## The view pitch (degrees down) your own body starts trailing back at, the one it is fully back by, and the curve between.
-## The disc closing the cut waist (gs-player-char's `OwnHipCap`) has its near rim on the bottom of the screen from about 45
-## down (a large brown dome, footage 5azh 12:08), well before its centre; at 60 down the feet must still be in view.
-const LOOK_DOWN_FROM := 40.0
+## The view pitch (degrees down) your own body starts trailing back at, the one it is fully back by, the curve between and
+## the share of the cvar's distance used: at the narrow view (vertical fov, field of view setting 100) and at the wide one
+## (setting 120), blended between. The disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen from about
+## 45 down (a large brown dome, footage 5azh 12:08); a wider view sees it sooner, and at 60 down the feet must stay in view.
+const LOOK_DOWN_VIEW := Vector2(84.0, 104.0)
+const LOOK_DOWN_FROM := Vector2(50.0, 38.0)
 const LOOK_DOWN_FULL := 88.0
-const LOOK_DOWN_CURVE := 1.32
+const LOOK_DOWN_CURVE := Vector2(1.26, 1.2)
+const LOOK_DOWN_SHARE := Vector2(1.0, 1.55)
+
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
 func own_body_back(pitch: float) -> float:
 	var base := FIRST_PERSON_BACK if own_body_mode >= 2 else FIRST_PERSON_BACK_LEGS
 	var down := clampf(-pitch, 0.0, 90.0)
 	var extra := first_person_look_down_back if look_down_back_override < 0.0 else look_down_back_override
-	return base + extra * pow(clampf((down - LOOK_DOWN_FROM) / (LOOK_DOWN_FULL - LOOK_DOWN_FROM), 0.0, 1.0), LOOK_DOWN_CURVE)
+	var fov := camera.fov if camera != null else LOOK_DOWN_VIEW.x
+	var wide := clampf(inverse_lerp(LOOK_DOWN_VIEW.x, LOOK_DOWN_VIEW.y, fov), 0.0, 1.0)
+	var from := lerpf(LOOK_DOWN_FROM.x, LOOK_DOWN_FROM.y, wide)
+	var along := clampf((down - from) / (LOOK_DOWN_FULL - from), 0.0, 1.0)
+	return base + extra * lerpf(LOOK_DOWN_SHARE.x, LOOK_DOWN_SHARE.y, wide) * pow(along, lerpf(LOOK_DOWN_CURVE.x, LOOK_DOWN_CURVE.y, wide))
 
 ## In first person: places your own body, when one is drawn, at the drawn feet behind the eye, with the wall-run roll.
 func _place_own_body(drawn: GSFpsState, delta: float) -> void:
