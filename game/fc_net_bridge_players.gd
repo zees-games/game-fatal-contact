@@ -14,14 +14,14 @@ const FcKillViewServer := preload("fc_killview_server.gd")
 const FcRosterBots := preload("fc_roster_bots.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 const FcScoreWire := preload("fc_score_wire.gd")
+const FcBotSpacing := preload("fc_bot_spacing.gd")
 
 
 ## Announced a player. Server side: these bytes go to every client.
 signal player_announced(payload: PackedByteArray)
 
 
-## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two
-## hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
+## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
 const AVATAR_BYTES := 1024
 
 
@@ -328,10 +328,7 @@ func _commands() -> Dictionary:
 		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, _driven_players[i], _driven_minds[i], _tick, float(game.tick_rate))
 		behaviour.last_move = made[0]
 		behaviour.last_fire = made[1]
-		behaviour.last_view_lag = -1.0
-		behaviour.last_view_back = -1
-		behaviour.last_view_tick = -1
-		behaviour.last_view_base = -1
+	FcBotSpacing.driven(game, _driven_players, _driven)
 	# The serial path's thinks are in this loop too: sb_apply is the apply alone only under bot_threads.
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)

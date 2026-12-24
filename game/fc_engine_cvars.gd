@@ -5,6 +5,7 @@ extends "fc_nameplate_cvars.gd"
 const FcPlayer := preload("fc_player.gd")
 const FcBotBrain := preload("fc_bot_brain.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
+const FcBotSpacing := preload("fc_bot_spacing.gd")
 const FcSimPool := preload("fc_sim_pool.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
@@ -51,6 +52,11 @@ func _add_bot_engine_cvars() -> void:
 	# On by default (FcPlayerStack._static_init): with a gs-sim whose mind is worker_safe, native brains
 	# stay native on bot_threads workers (gs-bot API 34 par_ready), and a 64-player sim host on staging02 spends
 	# ~0.25 ms/tick less on bot_brain (nightly simhost-bot-native-glue-1). An older library thinks in script there.
+	add_cvar("bot_spacing", str(FcBotSpacing.radius),
+		"Metres: a bot with a team mate closer than this steers away from it (team mates pass through each other, mp_teamblock 0). 0: off.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcBotSpacing.radius = new_value.to_float())
 	add_cvar("bot_native_brain", "1",
 		"1: the bots' aim, fight step and perception run in gs-sim when its library has the bot mind (the same decisions to the bit, cheaper; on bot_threads workers too with a worker-safe library); 0: in script. Takes effect for bots added after the change",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

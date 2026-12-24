@@ -5,6 +5,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcEffects := preload("../game/fc_effects.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcBotSpacing := preload("../game/fc_bot_spacing.gd")
 
 ## Team deathmatch must spawn each side at its own spots; a free-for-all stays random.
 ## Every built-in dm_ map and every imported map that is linked: per team, many respawns, each landing on a
@@ -38,7 +39,8 @@ func _run() -> void:
 	_split_is_documented()
 	_protection()
 	_jump_gate()
-	_report_sections(ids.size() + 4, ids.size() + 4, ids.size() + 4, ids.size() * 2 + 29)
+	_bot_spacing()
+	_report_sections(ids.size() + 5, ids.size() + 5, ids.size() + 5, ids.size() * 2 + 33)
 
 
 func _game(map: FcMap, mode: FcMode, split := true) -> FcGame:
@@ -293,3 +295,28 @@ func _jump_gate() -> void:
 	off.filter(c, true, false)
 	off.filter(c, false, false)
 	_check(c.is_pressed(GSFpsCommand.BUTTON_JUMP), "with cl_respawn_jump_gate 0 nothing is swallowed")
+
+
+## Team mates walking inside one another are steered apart; the brain's own command is left as it was.
+func _bot_spacing() -> void:
+	var game := _game(FcMap.by_id(&"dm_box"), FcMode.team_deathmatch())
+	for b in 3:
+		var _a := game.add_player(b + 1, "P%d" % b, 1 + (b % 2))
+	game.start(0)
+	for _i in game.tick_rate:
+		game.tick({})
+	var bots: Array = [game.player_for(1), game.player_for(3)]
+	var here: Vector3 = game.player_for(1).controller.state.position
+	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
+	game.player_for(2).controller.state.position = here + Vector3(20.0, 0.0, 0.0)
+	var made := GSFpsCommand.new()
+	var moves: Array = [made, made]
+	FcBotSpacing.turn(game, bots, moves)
+	var apart: float = (moves[1] as GSFpsCommand).move.x - (moves[0] as GSFpsCommand).move.x
+	_check(game.player_for(1).controller.state.is_grounded(), "the bots stand on the ground")
+	_check(apart > 0.1, "two team mates on one spot strafe apart", "%s %s" % [moves[0], moves[1]])
+	_check(made.move == Vector2.ZERO, "the brain's own command is not written")
+	var far: Array = [made]
+	FcBotSpacing.turn(game, [game.player_for(2)], far)
+	_check(far[0] == made, "a bot with nobody near keeps its command")
+	game.queue_free()

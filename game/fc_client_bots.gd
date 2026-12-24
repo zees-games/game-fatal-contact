@@ -3,6 +3,7 @@ extends "fc_client_view.gd"
 
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcLaunchCommands := preload("fc_launch_commands.gd")
+const FcBotSpacing := preload("fc_bot_spacing.gd")
 
 
 ## The offline bots: the brain a server's bots run (FcBots, gs-bot), with the same
@@ -37,6 +38,12 @@ func _drive_bots() -> void:
 		var made: Array = threaded[i] if not threaded.is_empty() else FcBots.think(game, driven[i], minds[i], tick, float(game.tick_rate))
 		driven[i].set_meta("bot_move", made[0])
 		driven[i].set_meta("bot_fire", made[1])
+	var moves: Array = []
+	for body: FcPlayer in driven:
+		moves.append(body.get_meta("bot_move"))
+	FcBotSpacing.turn(game, driven, moves)
+	for i in driven.size():
+		driven[i].set_meta("bot_move", moves[i])
 
 
 ## Adds or removes offline bots until there are [param count], named from gs-bot's pool.
