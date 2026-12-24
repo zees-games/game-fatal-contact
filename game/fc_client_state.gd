@@ -319,7 +319,6 @@ var _held_slot: int = 0
 var _last_slot: int = 0
 var _spent_throw := preload("fc_spent_throw.gd").new()
 var _quick_nade := preload("fc_quick_nade.gd").new()
-const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 
 ## When this player last died (ticks, msec); 0 before the first death.

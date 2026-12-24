@@ -51,6 +51,29 @@ func press(arsenal: GSWeaponArsenal, last: int) -> void:
 	state = SELECT
 
 
+## Over the tick's command, after the player's own keys: writes the fire button and the slot while a throw is running.
+func drive(fire: GSWeaponCommand, player, editing: bool, held: bool) -> void:
+	if not active() or player == null:
+		return
+	# A slot the player asks for themselves ends the quick throw, unless the pin is already out.
+	if editing or (fire.slot > 0 and Cook.pin_tick(player) < 0):
+		cancel()
+		return
+	step(player, held)
+	fire.set_button(GSWeaponCommand.BUTTON_ATTACK, attack)
+	fire.slot = slot
+
+
+## The "last weapon" once [param now] is in hand: a quick throw is not a switch of the player's, so it stays the one from
+## before it.
+func last_after(now: int, last: int) -> int:
+	if keep_last <= 0 or now != back or last != AwWeaponIds.thrown_slot():
+		return last
+	var kept := keep_last
+	keep_last = 0
+	return kept
+
+
 ## One tick: [param held] is the key still down.
 func step(player, held: bool) -> void:
 	slot = 0
