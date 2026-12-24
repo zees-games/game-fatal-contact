@@ -296,6 +296,12 @@ func on_map_changed(map_id: StringName = &"") -> void:
 		ambience.set_map_bed(bed_for(map_id))
 
 
+## The new map's water boxes, for the footsteps to wade and splash in. Guarded: an older gs-audio has no `water`.
+func on_map_water(volumes: Array[AABB]) -> void:
+	if steps != null and &"water" in steps:
+		steps.set(&"water", volumes.duplicate())
+
+
 ## Moods by map name prefix (see [method bed_for]); the built-in `dm_` halls hum with machinery, and
 ## anything else is a daytime breeze unless its sounds vote otherwise.
 const AMBIENT_PREFIXES := {

@@ -213,6 +213,9 @@ func _on_map_changed(map: GSMapDef) -> void:
 		# wall that no longer exists, and a decal ring that survives a map change is one
 		# that survives the map it was about.
 		presentation.on_map_changed(game.map.id if game.map != null else &"")
+		presentation.on_map_water(
+			game.map.mechanics.water if game.map != null and game.map.mechanics != null else ([] as Array[AABB])
+		)
 
 	if hud != null:
 		# An imported map is somebody else's work, and its author is named where it starts.
