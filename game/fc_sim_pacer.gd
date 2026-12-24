@@ -121,12 +121,14 @@ static func next_deadline(deadline: int, now: int, period: int, catching_up: boo
 	return now + period if now > deadline + period else deadline + period
 
 
-## Call once per frame, last thing in `_process`: waits until the next tick is due.
+## Call once per frame, last thing in `_process`: waits until the next tick is due. The span names the wait in a profile, so it does not read as
+## frame time nobody owns.
 func pace(rate: int) -> void:
 	if not enabled or rate <= 0:
 		return
 	var period := 1000000 / rate
 	var now := Time.get_ticks_usec()
+	var from := now
 	if _exit_usec > 0:
 		frames += 1
 		if now - _exit_usec > period:
@@ -163,6 +165,7 @@ func pace(rate: int) -> void:
 		prev = now
 	spin_usec += now - spin_from
 	_exit_usec = now
+	GSFrameCost.span(&"sim.pace_wait", from, now - from)
 
 
 ## `SIM_HOST_PACE`: the spread of the gaps between ticks in the window against the period, the worst sleep overshoot

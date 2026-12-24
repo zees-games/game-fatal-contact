@@ -50,6 +50,10 @@ const PUFF_TEXTURE := preload("../scenes/fx/smoke_puff.png")
 signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 ## Entry -> its launch offset (muzzle minus true origin) and the seconds it has been drawn.
 var _from_muzzle: Dictionary = {}
+## Entry -> its GSSimRoundView (gs-sim), which places the drawn node each frame and eases it off the muzzle; empty without the
+## class, and the script below does the same.
+var _views: Dictionary[FcProjectiles.Flying, Object] = {}
+var _native: bool = ClassDB.class_exists(&"GSSimRoundView")
 
 ## One drawn node per flying entry, keyed by the entry.
 var _drawn: Dictionary = {}
@@ -103,6 +107,7 @@ func _process(delta: float) -> void:
 
 ## Moves every drawn node to where its entry is, adding and freeing as they come and go.
 ## Public so a suite can step it with no frame.
+# native-twin: GSSimRoundView.step
 func present(delta: float = 0.0) -> void:
 	var live: Array[FcProjectiles.Flying] = projectiles.flying() if projectiles != null else _none
 	if not _landed.is_empty():
@@ -121,7 +126,15 @@ func present(delta: float = 0.0) -> void:
 			if node.has_meta(&"trail"):
 				(node.get_meta(&"trail") as CPUParticles3D).restart()
 			_drawn[f] = node
+			if _native:
+				var made: Object = ClassDB.instantiate(&"GSSimRoundView")
+				made.call(&"bind", node, node.get_meta(&"trail") if node.has_meta(&"trail") else null, TRAIL_SPREAD, FLAME_BACK)  # perf-lint: allow dynamic_call once a new round
+				_views[f] = made
 			_note_muzzle_start(f)
+
+		if _native:
+			_views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
+			continue
 
 		var was := node.global_position
 		node.global_position = f.position + _muzzle_offset(f, delta)
@@ -147,6 +160,7 @@ func present(delta: float = 0.0) -> void:
 
 ## A round launched this frame starts at the shooter's muzzle (a thrown grenade, at the hand), not the eye the shot is simulated from.
 ## A fuse's light stays dark until the grenade has left the hand: lit at the eye it floods the whole view red.
+# hot-script: runs once a new round, not a frame
 func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
 	if not muzzle_of.is_valid():
 		return
@@ -158,7 +172,10 @@ func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
 			var light: Light3D = node.get_meta(&"fuse") if node.has_meta(&"fuse") else null
 			if light != null:
 				light.visible = false
-			_from_muzzle[f] = [offset, 0.0, light]
+			if _native:
+				_views[f].call(&"ease", offset, MUZZLE_EASE, light)  # perf-lint: allow dynamic_call once a new round
+			else:
+				_from_muzzle[f] = [offset, 0.0, light]
 			if (_drawn[f] as Node).has_meta(&"trail") and f.velocity.length_squared() > 0.01:
 				launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
 
@@ -196,10 +213,12 @@ func clear() -> void:
 
 
 ## Takes the drawn node of [param f] back for its weapon's next shot.
+# hot-script: runs once a landed round, not a frame
 func _release(f: Variant) -> void:
 	var node := _drawn[f] as Node3D
 	_drawn.erase(f)
 	_from_muzzle.erase(f)
+	_views.erase(f)
 	if node.has_meta(&"trail"):
 		_leave_trail(node)
 	else:
