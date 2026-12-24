@@ -86,6 +86,7 @@ func _resolve_stomps() -> void:
 
 ## The hulls [GSStomp] may find under feet at [param at]: those in reach of them, else everybody's, which [param gathered] says are already there.
 ## Returns whether everybody's are gathered now.
+# native-twin: GSSimFalls.under
 func _near_stomp_hulls(at: Vector3, gathered: bool) -> bool:
 	var near: Variant = _stomp_zone.near_box(AABB(at - _STOMP_REACH, _STOMP_REACH * 2.0), state_table(), FcSideLoops.stomps)
 	if near == null:
@@ -103,6 +104,7 @@ func _near_stomp_hulls(at: Vector3, gathered: bool) -> bool:
 
 ## Notes in Rust how fast each living player falls as the tick begins, off their own rows; false leaves
 ## [member _pre_vy] to the walk. A speed is the tick's first one, where the walk reads each at that player's turn.
+# native-twin: GSSimFalls.note
 func _note_falls() -> bool:
 	if not FcSideLoops.stomps or not config.stomp_enabled or not FcSideLoops.rows_marked():
 		return false
@@ -112,7 +114,7 @@ func _note_falls() -> bool:
 	if not _falls_asked:
 		_falls_asked = true
 		_falls = FcSideLoops.create(true, &"GSSimFalls")
-		_falls_under = _falls != null and _falls.has_method(&"under")
+		_falls_under = _falls != null and _falls.has_method(&"under")  # perf-lint: allow dynamic_call once, as the library is found
 	if _falls == null:
 		return false
 	var owed: PackedInt64Array = _falls.note(table)
@@ -189,7 +191,7 @@ const _STOMP_REACH := Vector3(8.0, 8.0, 8.0)
 ## gs-sim's [code]GSSimFalls[/code], or null; asked for once.
 var _falls: Object = null
 var _falls_asked := false
-## Whether the library names the heads under a faller's feet (gs-sim 66).
+## Whether the library names the heads under a faller's feet (gs-sim 67).
 var _falls_under := false
 var _stomp_zone := FcPlayerZones.new()
 
