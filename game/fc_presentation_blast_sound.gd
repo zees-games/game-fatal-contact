@@ -432,6 +432,8 @@ static func sound_recipes() -> Dictionary:
 		out[id] = MEDAL_VOICES[id]
 	for id in FLAG_VOICES:
 		out[id] = FLAG_VOICES[id]
+	for id in preload("fc_sway.gd").SOUNDS:
+		out[id] = GSAudioSynth.Voice.HURT
 	return out
 
 
