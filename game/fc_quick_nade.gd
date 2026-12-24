@@ -31,6 +31,7 @@ func cancel() -> void:
 	state = IDLE
 	slot = 0
 	attack = false
+	keep_last = 0
 
 
 ## The key went down. Nothing without a throwable to throw, or while one is already on its way. [param last] is the slot
@@ -111,7 +112,9 @@ func step(player, held: bool) -> void:
 			slot = back
 		cancel_after_asking()
 	elif _ticks > PATIENCE_TICKS and not _pinned:
-		cancel()
+		# Never came up, or never pulled (a sprint that blocks fire): put the weapon from before back.
+		slot = back if back > 0 and arsenal.slot_at(back) != null else 0
+		cancel_after_asking()
 
 
 ## Ends the run and leaves [member slot] to be read.

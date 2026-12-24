@@ -100,8 +100,8 @@ func _test_every_key_is_an_action() -> void:
 		&"arena_fire": "Mouse 1", &"arena_aim": "Mouse 2", &"arena_bash": "X", &"arena_flashlight": "F",
 		&"arena_reload": "R", &"arena_inspect": "L", &"arena_slot_1": "1", &"arena_slot_2": "2", &"arena_slot_3": "3",
 		&"arena_slot_4": "4", &"arena_slot_5": "5", &"arena_weapon_previous": "Wheel up",
-		&"arena_weapon_next": "Wheel down", &"arena_weapon_last": "Z", &"arena_launch": "E",
-		&"arena_launch_props": "P", &"arena_punt": "G", &"gs_voice_talk": "V",
+		&"arena_weapon_next": "Wheel down", &"arena_weapon_last": "Q", &"arena_launch": "E",
+		&"arena_launch_props": "P", &"arena_punt": "Z", &"arena_weapon_drop": "G", &"arena_quick_grenade": "Mouse 3", &"gs_voice_talk": "V",
 		&"gs_fps_walk": "Alt", &"arena_fire_mode": "N",
 	}
 	var wrong: Array[String] = []
@@ -159,12 +159,12 @@ func _test_every_key_is_an_action() -> void:
 		"K %s, Mouse 1 %s" % [k_fires, mouse_fires])
 
 	# Reload, through the same polling path.
-	res = p.bindings.rebind(p.bindings.row_for_action(&"arena_reload"), "Z", p.settings)
-	_press(GSInputBinding.from_text("Z"), true)
+	res = p.bindings.rebind(p.bindings.row_for_action(&"arena_reload"), "H", p.settings)
+	_press(GSInputBinding.from_text("H"), true)
 	client._read_fire(GSFpsCommand.new())
-	var z_reloads := client._fire.is_pressed(GSWeaponCommand.BUTTON_RELOAD)
-	_press(GSInputBinding.from_text("Z"), false)
-	_check(res.ok and z_reloads, "Reload rebound to Z reloads on Z")
+	var h_reloads := client._fire.is_pressed(GSWeaponCommand.BUTTON_RELOAD)
+	_press(GSInputBinding.from_text("H"), false)
+	_check(res.ok and h_reloads, "Reload rebound to H reloads on H")
 
 	# F is the flashlight and X the melee, through the same polling path.
 	client._unhandled_input(_key_event("F", true))
@@ -204,11 +204,11 @@ func _test_every_key_is_an_action() -> void:
 	var e_grabs := client.last_prop_asked == FcEvents.PropAct.GRAB
 	client._unhandled_input(_key_event("X", true))
 	var f_freezes := client.last_prop_asked == FcEvents.PropAct.FREEZE
-	client._unhandled_input(_key_event("G", true))
-	var g_punts := client.last_prop_asked == FcEvents.PropAct.PUNT
-	_check(e_grabs and f_freezes and g_punts and client.launch_action() == &"arena_launch_props",
-		"in Siege E grabs, X freezes, G punts and the launch is P's",
-		"grab %s freeze %s punt %s launch %s" % [e_grabs, f_freezes, g_punts, client.launch_action()])
+	client._unhandled_input(_key_event("Z", true))
+	var z_punts := client.last_prop_asked == FcEvents.PropAct.PUNT
+	_check(e_grabs and f_freezes and z_punts and client.launch_action() == &"arena_launch_props",
+		"in Siege E grabs, X freezes, Z punts and the launch is P's",
+		"grab %s freeze %s punt %s launch %s" % [e_grabs, f_freezes, z_punts, client.launch_action()])
 	res = p.bindings.rebind(p.bindings.row_for_action(&"arena_launch"), "T", p.settings)
 	client._holding = false
 	client.last_prop_asked = -1
@@ -275,8 +275,8 @@ func _test_every_key_rest(p: FcPresentation, client: FcClient, stand_in: FcPlaye
 	GSInputBinding.apply(&"arena_reload", "R")
 	var p2 := _make(false)
 	_check(
-		flushed.ok and p2.settings.get_string(&"bind_reload") == "Z"
-			and GSInputBinding.describe_action(&"arena_reload") == "Z",
+		flushed.ok and p2.settings.get_string(&"bind_reload") == "H"
+			and GSInputBinding.describe_action(&"arena_reload") == "H",
 		"a saved binding is read back and applied by the next start",
 		"stored %s, bound %s" % [p2.settings.get_string(&"bind_reload"), GSInputBinding.describe_action(&"arena_reload")]
 	)

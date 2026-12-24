@@ -35,6 +35,14 @@ static func filter_command(player, cmd: GSWeaponCommand, tick: int) -> void:
 		return
 	var since := pin_tick(player)
 	if since < 0:
+		# The throw before is still cooling: the arsenal would pull this pin and then refuse the release, which puts it back.
+		if cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK) and player.arsenal != null and is_pinned(player.arsenal.current_def()) \
+				and tick < int(player.arsenal.get(&"_next_use_tick")):
+			cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
+		return
+	# A frozen arsenal reads nothing, so the release would be lost and the grenade stuck live: the freeze makes it safe.
+	if player.arsenal.disabled:
+		player.arsenal.set(&"_charge_started", -1)
 		return
 	cmd.slot = 0
 	cmd.set_button(GSWeaponCommand.BUTTON_NEXT, false)
@@ -47,17 +55,18 @@ static func filter_command(player, cmd: GSWeaponCommand, tick: int) -> void:
 		cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
 
 
-## The holder died with the pin out: what is left of the fuse runs on the ground. Server only.
-static func drop_live(game, player) -> void:
+## The holder died with the pin out: what is left of the fuse runs on the ground. Server only. True when that was the
+## last one, so there is no weapon left to drop.
+static func drop_live(game, player) -> bool:
 	player.nade_latch = false
 	var since := pin_tick(player)
 	if since < 0 or not game.is_authority or game.projectiles == null:
-		return
+		return false
 	var arsenal: GSWeaponArsenal = player.arsenal
 	var def: GSWeaponDef = arsenal.current_def()
 	var b := def.tuning as GSWeaponBallistics
 	if b == null or (def.uses_ammo() and arsenal.ammo().take(def.ammo_type, def.cost_per_use) <= 0):
-		return
+		return false
 	var fuse := arsenal.ticks_for(def, int(def.params[&"fuse_ticks"]))
 	var left := maxi(1, fuse - (game._tick - since))
 	var spawn := GSWeaponSpawn.make(StringName(def.params.get(&"projectile_id", def.id)), player.muzzle_position(),
@@ -72,6 +81,7 @@ static func drop_live(game, player) -> void:
 	spawn.splash_radius = b.splash_radius
 	spawn.splash_damage = b.splash_damage
 	game.projectiles.launch(spawn)
+	return def.uses_ammo() and arsenal.ammo().count(def.ammo_type) < def.cost_per_use
 
 
 ## Whether [param spawn] is a grenade whose fuse ran out before it was thrown.

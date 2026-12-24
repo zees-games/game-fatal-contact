@@ -249,6 +249,13 @@ static func input(game, id: int, player, pair: Array) -> void:
 		return
 	if game.weapon_drops == null or not game.weapon_drops_allowed():
 		return
+	# Cooking: no pickup (it would swap the live grenade for a harmless one), and a drop key pressed now is spent, so
+	# holding it through the throw drops nothing after.
+	if (held or use_now or used) and FcGrenadeCook.pin_tick(player) >= 0:
+		if held:
+			_swallowed(game)[id] = true
+		use_now = false
+		used = false
 	# `auto_pickup` is a server rule, not a class one (not in GSWeaponDropRules.CLASS_KEYS), so it is read off the rules as they are: `resolve(def)` builds a fresh rules object per call, and this ran for every idle player every tick while any drop lay on the floor.
 	var auto_pickup: bool = game.weapon_drops.rules.auto_pickup
 	# Nobody touched a key this tick or last, and nothing here acts without one (the auto pickup needs a drop and its rule on): the use key's hold has nothing to cancel and the prompt query is skipped. This was ~60 us per player per tick at 64 players.
@@ -265,7 +272,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 	var def := class_def_of(game, id)
 	var velocity: Vector3 = player.controller.state.velocity
 	var _thrown: int = _drop_key(game, id).step(game.weapon_drops, player.arsenal, player.muzzle_position(),
-		player.aim_direction(), id, held and FcGrenadeCook.pin_tick(player) < 0 and not (game.has_meta(SWALLOWED) and (game.get_meta(SWALLOWED) as Dictionary).has(id)),
+		player.aim_direction(), id, held and not (game.has_meta(SWALLOWED) and (game.get_meta(SWALLOWED) as Dictionary).has(id)),
 		game.get_physics_process_delta_time(), def, velocity)
 	if held and not was:
 		return
@@ -476,7 +483,8 @@ static func look(weapon_id: StringName, now: bool = false) -> Node3D:
 ## Called by the player as it dies, before its arsenal is disabled (a dead arsenal gives up nothing).
 static func drop_for_death(game, player) -> void:
 	reset_drop_key(game, player.player_id)
-	FcGrenadeCook.drop_live(game, player)
+	if FcGrenadeCook.drop_live(game, player):
+		return
 	if game.weapon_drops == null or not game.is_authority or not game.weapon_drops_allowed():
 		return
 	var state: Variant = player.controller.state
