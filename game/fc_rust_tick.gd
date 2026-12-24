@@ -21,6 +21,9 @@ var guns := FcRustWeapons.new()
 
 var _world: RefCounted = null
 var _on := false
+## Whether the world steps the flashlights from the players themselves (`step_roster_lamps`, gs-sim API 22).
+var _lamps_whole := false
+var _ask_rules := _lamp_rules
 ## Flashlight rows the world has stepped, for a harness to report that it ran.
 var stepped := 0
 ## Why the whole tick stays in script; empty while the world runs.
@@ -59,7 +62,10 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 	for p: FcPlayerGate in roster:
 		if p == null:
 			continue
-		p.rust_lamp = _on and _runs(p)
+		if not _on:
+			p.rust_lamp = false
+		elif not p.rust_lamp:
+			p.rust_lamp = _runs(p)
 	if _on:
 		guns.shots.begin(game, tick)
 		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
@@ -101,6 +107,7 @@ func _open() -> bool:
 		GSLog.info(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
+	_lamps_whole = ClassDB.class_has_method(&"GSSimWorld", &"step_roster_lamps")
 	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
 	return true
 
@@ -117,11 +124,23 @@ func _runs(p: FcPlayerGate) -> bool:
 	return false
 
 
+## [param p]'s flashlight rules as `step_roster_lamps` asks for them, once a tick.
+func _lamp_rules(p: FcPlayerGate) -> PackedFloat64Array:
+	var cfg := p.flashlight_cfg
+	var allowed := GSFlashlightRules.allowed_on(cfg, p.get(&"flashlight_map"))  # perf-lint: allow dynamic_call declared on FcPlayer's state script, above the gate
+	return PackedFloat64Array([float(allowed), float(cfg.battery), cfg.battery_seconds, cfg.recharge_seconds, cfg.restart_charge])
+
+
 ## After the players' turns: one world step for every flashlight due, written back to the players.
 func flush(ids: PackedInt64Array, roster: Array, delta: float, tick: int, commands: Dictionary) -> void:  # perf-lint: allow untyped_array as in begin
 	if not _on:
 		return
 	guns.run(tick, delta, commands)
+	if _lamps_whole:
+		var done: int = _world.call(&"step_roster_lamps", ids, roster, delta, _ask_rules)  # perf-lint: allow dynamic_call GSSimWorld cannot be named: a shell without it must still parse
+		if done >= 0:
+			stepped += done
+			return
 	var rows := PackedInt64Array()
 	var due: Array[FcPlayerGate] = []
 	var cfg: GSFlashlightConfig = null
