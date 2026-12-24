@@ -116,10 +116,9 @@ func _stored_config() -> FcConfig:
 ## launch picks the preset before the first bot thinks.
 func _bind_bot_console() -> void:
 	var settings := GSBotSettings.of(game)
-	var args := OS.get_cmdline_user_args()
-	var index := args.find("--bot_difficulty")
-	if index >= 0 and index + 1 < args.size():
-		GSLog.result(CHANNEL, "bot difficulty from the command line", settings.set_difficulty(args[index + 1]))
+	var asked := _asked_difficulty()
+	if asked != "":
+		GSLog.result(CHANNEL, "bot difficulty for this match", settings.set_difficulty(asked))
 	elif presentation != null and presentation.settings != null:
 		# The menu's saved pick (General, Solo bots), and again whenever it is changed there.
 		GSLog.result(CHANNEL, "bot difficulty from the settings", settings.set_difficulty(presentation.settings.get_string(&"solo_bot_difficulty", "medium")))
@@ -140,6 +139,16 @@ func _bind_bot_console() -> void:
 			_keep_offline_bots(GSBotRoster.solo_wanted(maxi(0, text.to_int())))
 			return GSResult.success(_bots.size() + 1)
 	)
+
+
+## The difficulty this one match was started with: `--bot_difficulty`, else the start menu's. Empty for the saved one.
+static func _asked_difficulty() -> String:
+	var args := OS.get_cmdline_user_args()
+	var index := args.find("--bot_difficulty")
+	if index >= 0 and index + 1 < args.size():
+		return args[index + 1]
+	var path := FcSimHost.START_OPTIONS
+	return str(load(path).value("bot_difficulty", "")) if ResourceLoader.exists(path) else ""
 
 
 ## Runs the `+name value` console lines of a solo launch (`-- +bot_quota 8 +profiler_overlay 1`),
@@ -185,10 +194,10 @@ func _bind_host_console() -> void:
 	if companion != null:
 		companion.call(&"attach", host_console, host_console.ask)
 	var args := OS.get_cmdline_user_args()
-	var index := args.find("--bot_difficulty")
 	var settings: Object = presentation.settings if presentation != null else null
-	var difficulty := args[index + 1] if index >= 0 and index + 1 < args.size() else (
-		str(settings.call(&"get_string", &"solo_bot_difficulty", "medium")) if settings != null else "")
+	var difficulty := _asked_difficulty()
+	if difficulty == "" and settings != null:
+		difficulty = str(settings.call(&"get_string", &"solo_bot_difficulty", "medium"))
 	if difficulty != "":
 		GSLog.result(CHANNEL, "bot difficulty to the solo server", await host_console.ask("bot_difficulty %s" % difficulty))
 	if settings != null and not settings.changed.is_connected(_on_host_bot_setting):
