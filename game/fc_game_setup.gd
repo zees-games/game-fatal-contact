@@ -740,14 +740,17 @@ func build_map_io_async(slice: GSFrameSlice) -> void:
 	elif built != null:
 		built.free()
 
-func remove_player(id: int) -> void:
-	FcWeaponDropWiring.reset_drop_key(self, id)
+func _forget_history(id: int) -> void:
 	_unlag.erase(id)
 	if _unlag_native != null:
 		_unlag_native.forget(id)
 	if block_rules != null:
 		block_rules.forget(id)
 	medals.forget(id)
+
+func remove_player(id: int) -> void:
+	FcWeaponDropWiring.reset_drop_key(self, id)
+	_forget_history(id)
 	var player := player_for(id)
 
 	if player == null:
