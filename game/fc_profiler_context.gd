@@ -13,6 +13,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNetContext := preload("fc_net_context.gd")
 const FcNativesStamp := preload("fc_natives_stamp.gd")
 const FcNativeLanes := preload("fc_native_lanes.gd")
+const FcRenderCvars := preload("fc_render_cvars.gd")
 
 const SLOTS := ["cast", "rest", "overlap", "ray", "tick"]
 ## What a player may cost a tick, in microseconds: the report's suspects are rated against it.
@@ -33,6 +34,7 @@ static func install(profiler: Object, game: Object, bridge: Object = null, prese
 	var sound_ref: WeakRef = weakref(presentation) if presentation != null else null
 	profiler.call(&"add_context", "audio", func() -> Dictionary: return audio_context(sound_ref.get_ref() if sound_ref != null else null))
 	profiler.call(&"add_context", "natives", natives)
+	profiler.call(&"add_context", "culling", culling_context)
 	# Whether the sim ran in its own process and what it cost there, and this client's lead and replays.
 	profiler.call(&"add_context", "net", func() -> Dictionary: return FcNetContext.describe(bridge_ref.get_ref() if bridge_ref != null else null))
 	profiler.call(&"add_recording_hook", "native",
@@ -47,6 +49,12 @@ static func install(profiler: Object, game: Object, bridge: Object = null, prese
 	if config is Object and (config as Object).get(&"per_unit") is String and String((config as Object).get(&"per_unit")) == "":
 		(config as Object).set(&"per_unit", "players")
 		(config as Object).set(&"unit_target_us", PLAYER_TARGET_US)
+
+
+## r_vis_mode, the window's occlusion culling and the drawn map's occluder and PVS sizes.
+static func culling_context() -> Dictionary:
+	var tree := Engine.get_main_loop() as SceneTree
+	return FcRenderCvars.culling_state(tree.root if tree != null else null)
 
 
 static func player_count(game: Object) -> int:

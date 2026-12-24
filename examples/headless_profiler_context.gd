@@ -13,7 +13,7 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcNativesStamp := preload("../game/fc_natives_stamp.gd")
 
 const SECTIONS := 5
-const CHECKS := 49
+const CHECKS := 50
 
 var _entered := 0
 var _completed := 0
@@ -79,6 +79,7 @@ func _test_report() -> void:
 		await get_tree().process_frame
 	var report := prof.build_report()
 	_check(report.get("context", {}).has("game") and report.context.game.get("game") == "arena", "context.game names the game", str(report.get("context", {}).keys()))
+	_check(report.context.has("culling") and report.context.culling.has_all(["r_vis_mode", "occlusion_culling", "occluder_triangles", "pvs_clusters"]), "context.culling says what culls the map", str(report.context.get("culling", {})))
 	_check(report.context.has("natives") and report.context.natives.has("status"), "context.natives has the status")
 	_check(report.context.has("audio") and report.context.audio.has("driver") and report.context.audio.has("latency_ms"), "context.audio has the driver and its latency")
 	_check(report.context.get("build", {}).has("commit") and report.context.build.get("source") in ["git", "stamp", "unknown"], "context.build has the commit and where it came from", str(report.context.get("build", {})))

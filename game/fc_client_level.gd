@@ -3,6 +3,7 @@ extends "fc_client_prewarm.gd"
 const FcContentGroups := preload("fc_content_groups.gd")
 ## Small props' sun shadows trimmed, then folded, once the level is in the tree.
 const _PropShadows := preload("../maps/fc_prop_shadows.gd")
+const _RenderCvars := preload("fc_render_cvars.gd")
 ## Frames a menu map change traces (FcLoadTimeline.trace_frames): its ticks, steps and draws, to the level's first frames.
 const CHANGE_TRACE_FRAMES := 40
 ## Milliseconds of level building between frames while the map loads ([method _enter_level]).
@@ -83,6 +84,8 @@ func _enter_level(release: bool) -> void:
 	_level_map = drawn
 	_classify_level()
 	add_child(_level)
+	# Once per map load, after the level is in the tree: the owner's logs show whether occlusion culling is on.
+	GSLog.info(CHANNEL, "map culling", _RenderCvars.culling_state(get_viewport()).merged({"map": String(drawn.id)}))
 	var _cut := _PropShadows.after_attach(_level)
 	if not lit:
 		_light()

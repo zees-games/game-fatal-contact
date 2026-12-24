@@ -68,6 +68,18 @@ static func apply_vis(vis: GSMapVisibility) -> void:
 		vis.set_mode(want)
 
 
+## What culls the map in play, for the profiler's context and the map load's log line; 0 triangles and clusters without a culling node.
+static func culling_state(viewport: Viewport) -> Dictionary:
+	var out := {"r_vis_mode": vis_mode, "occlusion_culling": viewport != null and viewport.use_occlusion_culling, "occluder_triangles": 0, "pvs_clusters": 0}
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		for node: Node in tree.get_nodes_in_group(VIS_GROUP):
+			var seen: Dictionary = (node as GSMapVisibility).describe()
+			out["occluder_triangles"] = seen["occluder_triangles"]
+			out["pvs_clusters"] = seen["clusters"]
+	return out
+
+
 static func add_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"r_world_shadow", "1 casts the map's world shadows from one mesh per cell of chunks (fewer shadow draws); 0 one per chunk. Takes effect on the next map.",
 		func() -> Variant: return 1 if world_shadow else 0,
