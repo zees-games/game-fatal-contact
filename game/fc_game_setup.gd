@@ -740,6 +740,7 @@ func build_map_io_async(slice: GSFrameSlice) -> void:
 	elif built != null:
 		built.free()
 
+# hot-script: runs once when a player leaves, never on a tick
 func _forget_history(id: int) -> void:
 	_unlag.erase(id)
 	if _unlag_native != null:
