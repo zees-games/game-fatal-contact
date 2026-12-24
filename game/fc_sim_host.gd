@@ -382,6 +382,7 @@ static func solo_start_map() -> String:
 
 
 ## The mode the start menu chose, when this game has it; else [param fallback].
+# hot-script: read when a match opens, never per tick
 static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 	var mode: StringName = load(START_OPTIONS).start_mode() if ResourceLoader.exists(START_OPTIONS) else &""
 	return mode if mode != &"" and FcModes.by_id(mode) != null else fallback
@@ -389,6 +390,7 @@ static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 
 ## Puts the mode (else [param mode]) and the match limits the start menu chose on [param game], before it is set up. A server has the same three as console
 ## variables; solo has no console, so both take them here.
+# hot-script: runs once, when a match opens
 static func apply_start(game: Object, mode: StringName) -> void:
 	game.set(&"mode_id", start_mode(mode))  # perf-lint: allow dynamic_call once per match
 	if not ResourceLoader.exists(START_OPTIONS):
