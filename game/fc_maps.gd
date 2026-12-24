@@ -155,12 +155,7 @@ static func delivered_def(key: String) -> GSMapDef:
 	if def == null or def.content_version == "":
 		return null
 
-	if String(def.id).begins_with(PACK_PREFIX):
-		def.id = StringName(String(def.id).trim_prefix(PACK_PREFIX))
-
-	# The pack id could not spell the map id (surf_ny__resist is published as ...-surf-ny-resist), and the files in the
-	# pack are named by the map's: without this the mount has no `<pack id>.json` ("The delivered map has no manifest").
-	def.id = StringName(_pack_aliases().get(String(def.id), String(def.id)))
+	def.id = StringName(_map_id_of(String(def.id)))
 
 	def.scene_path = manifest_in_mount(def)
 	def.version = def.content_version
@@ -450,9 +445,16 @@ static func manifest_in_mount(def: GSMapDef) -> String:
 static func is_delivered(def: GSMapDef) -> bool:
 	return (
 		def != null and not def.is_local()
-		and String(def.content_id).get_file().trim_prefix(PACK_PREFIX) == String(def.id)
+		and _map_id_of(def.content_id) == String(def.id)
 		and def.scene_path == manifest_in_mount(def)
 	)
+
+
+## The map a pack's id names. The pack id could not spell every map id (surf_ny__resist is published as ...-surf-ny-resist),
+## and the files in the pack are named by the map's: without this the mount has no `<pack id>.json`.
+static func _map_id_of(pack_id: String) -> String:
+	var id := pack_id.get_file().trim_prefix(PACK_PREFIX)
+	return str(_pack_aliases().get(id, id))
 
 
 ## Makes [param catalogue]'s delivered maps the ones [param keys] names: adds each one not
