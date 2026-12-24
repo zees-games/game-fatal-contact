@@ -26,6 +26,7 @@ static var _missing := false
 var _native: Object = null
 var _gathers := false
 var _surfs := false
+var _presses := false
 ## The last surf pilot asked about, and whether its steer is fc_surf.gd's own.
 var _surf: FcSurfPilot = null
 var _stock_surf := false
@@ -43,8 +44,14 @@ func ready() -> Object:
 		_native = ClassDB.instantiate(&"GSSimRosterBots")
 		_gathers = _native.has_method(&"gather")  # perf-lint: allow dynamic_call once, when the loops are made
 		_surfs = _native.has_method(&"set_surf")  # perf-lint: allow dynamic_call once, when the loops are made
+		_presses = _native.has_method(&"press")  # perf-lint: allow dynamic_call once, when the loops are made
 		_knows_guns()
 	return _native
+
+
+## Whether the native loops let go of semi-automatic triggers; an older gs-sim leaves that to [FcBotCommands].
+func presses() -> bool:
+	return ready() != null and _presses
 
 
 ## Tells gs-sim which slots hold guns, so that it answers for throws and gun changes too. An arsenal, slot, ammo store or

@@ -218,7 +218,9 @@ func _run_middle(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, rules: GS
 	var awake_before: int = drops.active_count()
 	var _miss := tr.ray(rest_at + Vector3(3.0, 1.0, 0.0), Vector3.DOWN, 5.0)
 	_check(drops.active_count() == awake_before, "a trace that misses wakes nothing", str(drops.active_count()))
-	var _hit := tr.ray(rest_at + Vector3(0.0, 1.0, 0.0), Vector3.DOWN, 5.0)
+	# At the middle of its box: the body's origin is the grip, which may lie outside it.
+	var middle: Vector3 = drops.bounds()[0][0]
+	var _hit := tr.ray(middle + Vector3(0.0, 1.0, 0.0), Vector3.DOWN, 5.0)
 	_check(drops.active_count() > 0, "a traced shot (bullets, projectiles, melee) wakes a dropped weapon")
 	_check(lie_body.linear_velocity.length() > 0.0 or lie_body.global_position != rest_at, "and moves it", str(lie_body.linear_velocity))
 	for _k in TICK_RATE * 4:

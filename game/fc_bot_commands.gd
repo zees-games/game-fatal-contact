@@ -3,6 +3,7 @@ extends RefCounted
 ## The table keeps each grenade throw and [FcBots.Mind] holds a copy, so script can carry on at any tick.
 ## What asks the engine or the game stays here: respawn, surf ride, an arsenal gs-sim does not know, recoil.
 
+const FcBotTrigger := preload("fc_bot_trigger.gd")
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -85,7 +86,7 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_act := Time.get_ticks_usec() if FcNativePhases.timing else 0
-	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, _ints, _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
+	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, _pressed(players, minds, pending), _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
 	if got.size() < n * MADE or (got.size() - n * MADE) % THROW != 0:
 		script_thinks += n
 		return false
@@ -147,6 +148,20 @@ func _add_recoils(setup: Object, players: Array[FcPlayer], minds: Array[FcBots.M
 			next += 1
 	_kicked.clear()
 	_kicked_rows.clear()
+
+
+## The rows of [method act] with each trigger as script's [code]FcBots._write[/code] holds it: a semi-automatic or burst gun lets
+## go between shots, else the bot fires once and never again. The table takes a row's recoil numbers whether it fires or not.
+# native-twin: GSSimRosterBots.press
+func _pressed(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int]) -> PackedInt64Array:
+	if roster.presses():
+		return roster.ready().press(_ints, minds, players, pending)
+	for k in pending.size():
+		var at := k * INTS + 2
+		var bits := _ints[at]
+		if not FcBotTrigger.press(minds[pending[k]], players[pending[k]], bits & GSBotIntentTable.FIRE != 0):
+			_ints[at] = bits & ~GSBotIntentTable.FIRE
+	return _ints
 
 
 ## [param bot]'s recoil numbers for this call, if its gun has any: the flag that says so, else 0.

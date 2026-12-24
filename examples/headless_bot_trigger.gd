@@ -1,8 +1,11 @@
 extends GSGameCheckSuite
 
 const FcBots := preload("../game/fc_bots.gd")
+const FcBotCommands := preload("../game/fc_bot_commands.gd")
 const FcBotLoadouts := preload("../game/fc_bot_loadouts.gd")
 const FcGame := preload("../game/fc_game.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+const FcRosterBots := preload("../game/fc_roster_bots.gd")
 const FcMap := preload("../maps/fc_map.gd")
 
 ## A bot holds ATTACK for as long as it wants to shoot. A semi-automatic gun fires on a fresh press only, so the
@@ -14,7 +17,7 @@ const HUMAN := 7
 const DRAW_TICKS := 128
 const HELD_TICKS := 256
 const SECTIONS := 1
-const CHECKS := 4
+const CHECKS := 6
 
 var _entered := 0
 var _completed := 0
@@ -79,10 +82,29 @@ func _held_trigger() -> void:
 	intent.fire = false
 	FcBots._write(intent, bot_move, bot_fire, mind, bot)
 	_check(not bot_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK), "a bot that does not want to shoot holds nothing")
+	_check(_pulls(bot, true) * 2 == HELD_TICKS, "gs-sim's bot table gets a trigger let go between shots", "%d pulls" % _pulls(bot, true))
+	_check(_pulls(bot, false) * 2 == HELD_TICKS, "and from the script loops too", "%d pulls" % _pulls(bot, false))
 	FcBotLoadouts.mode = FcBotLoadouts.ALL
 	remove_child(game)
 	game.queue_free()
 	_done()
+
+
+## How many of HELD_TICKS thinks that all want to shoot reach the bot table with the trigger down.
+func _pulls(bot: FcPlayer, native: bool) -> int:
+	var was := FcRosterBots.enabled
+	FcRosterBots.enabled = native
+	var commands := FcBotCommands.new()
+	var minds: Array[FcBots.Mind] = [FcBots.Mind.new()]
+	var players: Array[FcPlayer] = [bot]
+	var pending: Array[int] = [0]
+	var down := 0
+	for i in HELD_TICKS:
+		commands._ints.resize(FcBotCommands.INTS)
+		commands._ints[2] = GSBotIntentTable.FIRE
+		down += commands._pressed(players, minds, pending)[2] & GSBotIntentTable.FIRE
+	FcRosterBots.enabled = was
+	return down
 
 
 func _section(title: String) -> void:

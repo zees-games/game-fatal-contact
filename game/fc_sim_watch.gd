@@ -163,4 +163,13 @@ static func _echo(bytes: PackedByteArray, is_error: bool) -> PackedByteArray:
 static func quit_server(tree: SceneTree, why: String) -> void:
 	print("SIM_HOST_STOPPED ", why)  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
 	FcNativePhases.print_calls_once()
+	var _bound := tree.root.tree_exited.connect(_end_process)
 	tree.quit(0)
+
+
+# hot-script: runs once, at server exit
+## Every node has left the tree and closed its files, so the process ends here: the engine would spend another 1.4 s freeing
+## each script one by one, longer than the host waits. The error line is what makes the engine flush its log file first.
+static func _end_process() -> void:
+	printerr("SIM_HOST_ENDED")
+	var _ended := OS.kill(OS.get_process_id())
