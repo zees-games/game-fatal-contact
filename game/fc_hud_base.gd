@@ -12,6 +12,7 @@ const FcAvatars := preload("fc_avatars.gd")
 const FcHudGlance := preload("fc_hud_glance.gd")
 const Look := preload("fc_hud_look.gd")
 const MedalRow := preload("fc_hud_medal_row.gd")
+const ScopeRoom := preload("fc_hud_scope_room.gd")
 const FcEvents := preload("fc_events.gd")
 
 ## The in-game display, laid out for a glance (see [FcHudGlance]): scores, clock and portraits at the top centre, the kill feed top right, health bottom left, magazine and reserve bottom right with the carried weapons up the right edge, abilities bottom centre, key hints on the left; kill feedback over the middle.
@@ -329,8 +330,8 @@ func popup(
 	# Level with the crosshair and right of it, clear of the hit marker: the damage number
 	# of the shot that killed rises from about where the crosshair is, so a line above it
 	# was drawn over that number in the first render.
-	row.offset_left = 64.0
-	row.offset_right = 528.0
+	row.offset_left = ScopeRoom.popup_left(size, _scoped)
+	row.offset_right = row.offset_left + 464.0
 	row.offset_top = -16.0 - 30.0 * float(_popups.size())
 	row.offset_bottom = row.offset_top + 32.0
 	for part in [[text, colour], [tail, tail_colour]]:
@@ -349,6 +350,39 @@ func popup(
 	_popups.append([row, 0.0, life])
 
 
+## Whether the kill feedback and the prompt are laid out round a scope, and the frame they were laid out for.
+var _scoped := false
+var _scoped_size := Vector2.ZERO
+
+
+## How much of the HUD shows over the full-screen scope: 1 clear of it, falling to 0 as the scope's surround comes in (it fades with it rather than snapping off).
+var _scope_hud := 1.0
+
+
+## Moves the medals, the "+points" lines and the prompt off the lens while [param scoped], and back after. Does nothing on a frame
+## where neither the scope nor the frame's size changed.
+func make_scope_room(scoped: bool) -> void:
+	if scoped == _scoped and (not scoped or size == _scoped_size):
+		return
+	_scoped = scoped
+	_scoped_size = size
+	if medal_row != null:
+		medal_row.centre_y = ScopeRoom.medal_y(size, true) if scoped else -1.0
+		medal_row.queue_redraw()
+	if slide_label != null:
+		var box := ScopeRoom.prompt_box(size, scoped)
+		slide_label.offset_left = box.position.x
+		slide_label.offset_top = box.position.y
+		slide_label.offset_right = box.end.x
+		slide_label.offset_bottom = box.end.y
+	var left := ScopeRoom.popup_left(size, scoped)
+	for entry: Array in _popups:
+		var row: Control = entry[0]
+		if is_instance_valid(row):
+			row.offset_left = left
+			row.offset_right = left + 464.0
+
+
 func _advance_popups(delta: float) -> void:
 	for i in range(_popups.size() - 1, -1, -1):
 		var entry: Array = _popups[i]
@@ -365,7 +399,7 @@ func _advance_popups(delta: float) -> void:
 		# A slow drift: a kill's line is read, not glanced at, and the first renders at
 		# 40 px a second had it halfway to the medals before it could be.
 		label.position.y -= delta * 14.0
-		label.modulate.a = clampf((1.0 - t) / 0.35, 0.0, 1.0)
+		label.modulate.a = clampf((1.0 - t) / 0.35, 0.0, 1.0) * _scope_hud
 
 
 ## A kill's cause as a player reads it: a weapon's display name ("Machine Pistol", not

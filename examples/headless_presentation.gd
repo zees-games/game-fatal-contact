@@ -57,6 +57,9 @@ func _run() -> void:
 	_test_team_bodies_from_pack()
 	_test_ffa_bodies()
 	await _test_hud_fits_the_frame()
+	_test_the_map_notices()
+	_test_the_map_pictures()
+	_test_the_flashlight_has_no_edge()
 	_test_hud_makes_room_for_a_ballot()
 	await _test_the_map_menu()
 	await _test_the_loadout_menu()
@@ -593,4 +596,17 @@ func _test_texture_quality_reaches_the_map_art() -> void:
 	else:
 		_skipped += 1
 	p.queue_free()
+	_done()
+
+
+## A disc that stops at a line was the flashlight on every near wall (footage 20:27, 21:12).
+func _test_the_flashlight_has_no_edge() -> void:
+	_section("The flashlight's beam fades out inside its cone")
+	var cfg := FcFlashlight.make_config()
+	# Godot's spot: 1 - rim ^ attenuation, the rim running 0 to 1 in the cosine across the cone.
+	var light := func(share: float) -> float:
+		var rim := (1.0 - cos(deg_to_rad(cfg.angle * share))) / (1.0 - cos(deg_to_rad(cfg.angle)))
+		return 1.0 - pow(rim, cfg.angle_attenuation)
+	_check(light.call(0.8) < 0.15, "under 15%% of its light is left at four fifths of the cone (%.2f)" % light.call(0.8))
+	_check(light.call(0.33) > 0.4, "and the middle third is still lit (%.2f)" % light.call(0.33))
 	_done()

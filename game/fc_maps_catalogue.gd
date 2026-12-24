@@ -334,12 +334,18 @@ static func menu_rows(
 	return out
 
 
+## The built-in maps' pictures, `<id>.webp`, 384x192: cut from `RESOLUTION=1536x768 tools/screenshot.sh <id>`.
+const BANNER_DIR := "res://assets/map_banners"
+
 ## A map's wide picture for the map menu: the manifest's `meta.banner` (a res://, user:// or pack path) when it
-## names one that loads, else a generated gradient keyed by the id so each map still has its own colour.
+## names one that loads, else the game's own of that map, else a gradient keyed by the id so each still has its colour.
 static func banner_for(def: GSMapDef) -> Variant:
 	var named := str(def.meta.get("banner", ""))
 	if named != "" and ResourceLoader.exists(named):
 		return named
+	var own := "%s/%s.webp" % [BANNER_DIR, def.id]
+	if ResourceLoader.exists(own):
+		return own
 	var hue := float(hash(String(def.id)) % 360) / 360.0
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color.from_hsv(hue, 0.55, 0.42))

@@ -1,5 +1,7 @@
 extends RefCounted
-## Wording for the end-of-match reveal and summary.
+## Wording for the end-of-match reveal and summary, and the notices naming a map.
+
+const FcMapsCatalogue := preload("fc_maps_catalogue.gd")
 
 
 ## Reveal rows for the top three of a ranked scoreboard. The podium's top three. [param figure_of] (GSPlayerScore -> Node3D or null) stands each
@@ -64,3 +66,18 @@ static func follow_scores(reveal: GSWinnerReveal, board: GSScoreboard) -> void:
 static func mvp_notice(best: GSPlayerScore) -> String:
 	return "MVP: %s  -  %d kills, %d deaths, %d assists" % [best.display_name, best.kills, best.deaths, best.assists]
 
+
+## The notice on joining a server: the map's name, never the id it travels under ("Connected to adanti", footage 21:33).
+static func connected_notice(map_name: String) -> String:
+	return "Connected to %s" % FcMapsCatalogue.pretty_name(map_name)
+
+
+## The notice at the start of a map, crediting [param author] (empty: nobody). A manifest's author can go on about
+## which variant of which map this is in brackets; that part is for its page, not for two lines of the screen.
+static func now_playing_notice(map_name: String, author := "") -> String:
+	var who := author.get_slice(" (", 0).strip_edges()
+	return "Now playing %s%s." % [map_name, ", by %s" % who if who != "" else ""]
+
+
+static func map_unavailable_notice(id: String, reason: String) -> String:
+	return "Could not load map %s: %s" % [FcMapsCatalogue.pretty_name(id), reason]

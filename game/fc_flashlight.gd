@@ -13,10 +13,17 @@ static func hold_ticks(tick_rate: int) -> int:
 	return maxi(1, ceili(HOLD_SEC * float(tick_rate) - 0.001))
 
 
-## A config with this game's defaults: F switches it, and it starts off on the lit maps.
+## The cone and its fade. gs-flashlight's 36 degrees at 0.55 ended in a ring on a near wall (footage 20:27, 21:12);
+## a wider cone that has given up most of its light well inside its rim has no edge to see.
+const BEAM_ANGLE := 48.0
+const BEAM_FADE := 0.3
+
+## A config with this game's defaults: F switches it, a beam without an edge, and it starts off on the lit maps.
 static func make_config() -> GSFlashlightConfig:
 	var cfg := GSFlashlightConfig.new()
 	cfg.key = "F"
+	cfg.angle = BEAM_ANGLE
+	cfg.angle_attenuation = BEAM_FADE
 	return cfg
 
 

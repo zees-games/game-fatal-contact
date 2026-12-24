@@ -471,8 +471,6 @@ func present_throw_meter(delta: float, live: bool) -> float:
 
 ## Whether the full-screen scope has taken the screen this frame (the pieces below have faded out), so the score strip, the portraits, the slot list and the kill feed give way to it.
 var _scope_full := false
-## How much of the HUD shows over the full-screen scope: 1 clear of it, falling to 0 as the scope's surround comes in (it fades with it rather than snapping off).
-var _scope_hud := 1.0
 
 
 ## Shows or hides what the full-screen scope covers: the score strip and portraits (only with a match), and the kill feed.
@@ -484,6 +482,8 @@ func _show_over_scope(shown: bool) -> void:
 	_fade(feed)
 	_fade(slots)
 	_fade(abilities)
+	_fade(medal_row)
+	_fade(slide_label)
 	if strip != null:
 		strip.visible = shown and game != null
 	if portraits != null:
@@ -513,6 +513,7 @@ func present_body() -> void:
 	_scope_hud = 1.0 - hands.scope_fraction() if over else 1.0
 	_scope_full = over and _scope_hud <= 0.01
 	_show_over_scope(not _scope_full)
+	make_scope_room(scope_up)
 
 	if scope != null:
 		if hands != null:

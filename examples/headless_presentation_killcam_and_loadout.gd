@@ -1,5 +1,7 @@
 extends "headless_presentation_console_and_menus.gd"
 
+const FcMatchText := preload("../game/fc_match_text.gd")
+const FcMapsCatalogue := preload("../game/fc_maps_catalogue.gd")
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
 const FcContent := preload("../game/fc_content.gd")
 
@@ -362,9 +364,90 @@ func _test_hud_fits_the_frame() -> void:
 		"below it, it is scaled by the short side's share of 1280x720, never under half")
 
 	await _check_crowded_frames(hud)
+	await _check_scoped_frames(hud, frames)
 
 	hud.queue_free()
 	_done()
+
+
+## Up a scope nothing of the kill feedback or the prompt lies on the glass (footage 2327: medals, "+175" and
+## "Reload" over the reticle), nothing is pushed onto another piece, and all of it goes back.
+func _check_scoped_frames(hud: FcHud, frames: Array) -> void:
+	hud.strip.show_scores(4, 4, "YOU", "2ND  GAMEMANN", Color.BLUE, Color.RED)
+	hud.notice_label.text = ""
+	var on_glass := PackedStringArray()
+	var met := PackedStringArray()
+	var stayed := PackedStringArray()
+	for frame: Vector2 in frames:
+		hud.fit_to_frame(frame)
+		hud.popup("+175", FcHud.GOLD, "Bot 3")
+		await get_tree().process_frame
+		var hip := hud.footprints()
+		hud.make_scope_room(true)
+		hud.popup("+100", FcHud.GOLD, "Bot 4")
+		await get_tree().process_frame
+		var rects := hud.footprints()
+		var feedback := {"medals": rects["medals"], "prompt": rects["prompt"]}
+		for entry: Array in hud._popups:
+			var popup_key := "popup %d" % rects.size()
+			rects[popup_key] = (entry[0] as Control).get_global_rect()
+			feedback[popup_key] = rects[popup_key]
+		# gs-ui's lens is 0.26 of the short side and its housing 0.31.
+		var lens := minf(frame.x, frame.y) * 0.31
+		for key: String in feedback:
+			var box: Rect2 = feedback[key]
+			if (frame * 0.5).distance_to((frame * 0.5).clamp(box.position, box.end)) < lens:
+				on_glass.append("%s %s at %s" % [key, box, frame])
+		for key: String in rects:
+			var box: Rect2 = rects[key]
+			for other: String in ["medals", "prompt"]:
+				if key != other and not key.begins_with("popup") and box.intersects(rects[other]):
+					met.append("%s/%s at %s" % [key, other, frame])
+		for key: String in ["medals", "prompt"]:
+			if not Rect2(Vector2.ZERO, frame).encloses(rects[key]):
+				met.append("%s outside at %s" % [key, frame])
+		hud.make_scope_room(false)
+		await get_tree().process_frame
+		var after := hud.footprints()
+		if after["medals"] != hip["medals"] or after["prompt"] != hip["prompt"]:
+			stayed.append(str(frame))
+		hud._advance_popups(60.0)
+	_check(on_glass.is_empty(), "up a scope, no medal, score line or prompt lies on the lens or its housing", ", ".join(on_glass))
+	_check(met.is_empty(), "and the medals and the prompt stay in the frame, clear of every other piece", ", ".join(met))
+	_check(stayed.is_empty(), "and both go back when the scope comes down", ", ".join(stayed))
+
+
+func _test_the_map_notices() -> void:
+	_section("The notices name a map as a person would, and an author without the footnote")
+	_check(FcMatchText.connected_notice("adanti") == "Connected to Adanti"
+			and FcMatchText.connected_notice("gamemann/cp-orange-x3@1.0.7") == "Connected to Cp Orange X3",
+		"joining prints the map's name, not its id", FcMatchText.connected_notice("gamemann/cp-orange-x3@1.0.7"))
+	var long := FcMatchText.now_playing_notice("Cp Orange X3",
+		"White wolf, GGODD2, renguard, mwhahaha (community cp_orange_x3 variant of Orange X)")
+	_check(long == "Now playing Cp Orange X3, by White wolf, GGODD2, renguard, mwhahaha.",
+		"the credit keeps the names and drops the brackets", long)
+	_check(FcMatchText.now_playing_notice("Pit") == "Now playing Pit.", "and no author is no credit")
+	_done()
+
+
+## A picture each, drawn in the game: a flat gradient was every row of the picker (footage 21:36).
+func _test_the_map_pictures() -> void:
+	_section("Every built-in map has its own picture in the map picker")
+	var seen := {}
+	var flat := PackedStringArray()
+	for id: StringName in FcMapsCatalogue.MAP_VERSIONS:
+		var def := GSMapDef.new()
+		def.id = id
+		var banner: Variant = FcMapsCatalogue.banner_for(def)
+		var picture := load(banner) as Texture2D if banner is String else null
+		if picture == null or picture.get_width() < 256 or picture.get_width() != picture.get_height() * 2:
+			flat.append(String(id))
+		seen[banner] = true
+	_check(flat.is_empty() and seen.size() == FcMapsCatalogue.MAP_VERSIONS.size(),
+		"twice as wide as high, as the picker draws them", ", ".join(flat))
+	_done()
+
+
 
 func _check_crowded_frames(hud: FcHud) -> void:
 	# Four sides' plates and a capture-ranked row with two stats a card still fit, the row

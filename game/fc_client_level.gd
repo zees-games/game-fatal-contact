@@ -219,11 +219,8 @@ func _on_map_changed(map: GSMapDef) -> void:
 
 	if hud != null:
 		# An imported map is somebody else's work, and its author is named where it starts.
-		var by := (
-			", by %s" % game.map.author
-			if game.map != null and game.map.is_imported() and game.map.author != "" else ""
-		)
-		hud.notice("Now playing %s%s." % [map.name_or_id(), by])
+		var credited := game.map != null and game.map.is_imported()
+		hud.notice(FcMatchText.now_playing_notice(map.name_or_id(), game.map.author if credited else ""))
 
 
 ## A map this client cannot have. [b]Never a sky:[/b] the cover is not lifted onto a world with no level for a player the server
@@ -234,7 +231,7 @@ func _on_map_unavailable(id: StringName, reason: String) -> void:
 		back = _level_map.id
 	GSLog.error(CHANNEL, "the map cannot be loaded here", {"map": String(id), "reason": reason, "back_to": String(back)})
 	if hud != null:
-		hud.notice("Could not load map %s: %s" % [id, reason])
+		hud.notice(FcMatchText.map_unavailable_notice(String(id), reason))
 	if _sim_host != null and host_console != null and back != &"" and back != id:
 		GSLog.result(CHANNEL, "back to the previous map", await host_console.ask("host_change %s -" % back))
 	gate.release(&"map")

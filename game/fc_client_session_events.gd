@@ -124,7 +124,7 @@ func _on_hello(info: Dictionary) -> void:
 	_watch(int(info["session_id"]))
 
 	if hud != null:
-		hud.notice("Connected to %s" % String(info["map_name"]))
+		hud.notice(FcMatchText.connected_notice(String(info["map_name"])))
 
 func _in_match_end() -> bool:
 	return game != null and game.match_node != null and game.match_node.state == GSMatch.State.MATCH_END

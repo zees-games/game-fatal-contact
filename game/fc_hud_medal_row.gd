@@ -31,6 +31,12 @@ func labels() -> PackedStringArray:
 		out.append(String(m["label"]))
 	return out
 
+## The row's centre height; negative is the usual 27 % of the frame. The HUD lowers it under a scope's lens.
+var centre_y := -1.0
+
+func _centre() -> Vector2:
+	return Vector2(size.x * 0.5, centre_y if centre_y >= 0.0 else size.y * 0.27)
+
 func advance(delta: float) -> void:
 	if shown.is_empty():
 		return
@@ -52,7 +58,7 @@ func advance(delta: float) -> void:
 
 ## Every medal on screen at full size, its badge and its name under it.
 func footprint() -> Rect2:
-	var centre := Vector2(size.x * 0.5, size.y * 0.27)
+	var centre := _centre()
 	var out := Rect2()
 	for m in shown:
 		if float(m["age"]) < 0.0 or is_nan(float(m["x"])):
@@ -64,7 +70,7 @@ func footprint() -> Rect2:
 	return out
 
 func _draw() -> void:
-	var centre := Vector2(size.x * 0.5, size.y * 0.27)
+	var centre := _centre()
 	var font := Look.feedback_font(true)
 	for m in shown:
 		var age := float(m["age"])

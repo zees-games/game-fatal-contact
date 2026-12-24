@@ -101,7 +101,7 @@ func _build_widgets() -> void:
 
 	slide_label = GSKeyPrompt.new()
 	slide_label.name = "Prompt"
-	_place(slide_label, Control.PRESET_CENTER, Rect2(-330.0, 120.0, 300.0, 36.0))
+	_place(slide_label, Control.PRESET_CENTER, ScopeRoom.PROMPT)
 	slide_label.visible = false
 
 	throw_bar = GSStatBar.new()
