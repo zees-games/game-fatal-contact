@@ -107,7 +107,43 @@ func _run() -> void:
 		Input.parse_input_event(motion))
 	_check(not bool(_client.call("mouse_drives_view")), "unfocused: the mouse does not drive the view")
 	_check_weapon()
+	_check_death_camera_reach()
 	_end()
+
+
+## A death camera has no body behind it, so a figure standing about a metre from it must be faded out, and the living player's own reach comes back with the
+## respawn. Synchronous: no server state can land between the pretended death and its undoing.
+func _check_death_camera_reach() -> void:
+	var p: Object = _client.get("player")
+	var spectate: Object = _client.get("game").get("spectate")
+	var key := str(p.get("player_id"))
+	var cam: Camera3D = p.get("camera")
+	var fade: Node = cam.get_node_or_null(^"Fade")
+	_check(fade != null, "death camera: the camera carries a fade")
+	if fade == null:
+		return
+	var figure := MeshInstance3D.new()
+	figure.mesh = BoxMesh.new()
+	add_child(figure)
+	var real: Callable = fade.get("bodies_fn")
+	fade.set("bodies_fn", func() -> Array: return [figure])
+	var health: Object = p.get("health")
+	health.set("alive", false)
+	spectate.call("on_kill_event", {"victim_id": int(p.get("player_id")), "killer_id": 0})
+	_client.call("_drive_spectator_camera")
+	# Eye height over the figure's feet, 1.1 m out: the footage's soldier beside the lens.
+	var eye := figure.global_position + Vector3(1.1, 1.6, 0.0)
+	fade.call("update", eye, eye, 1.0)
+	var dead_hidden := bool(fade.call("is_faded", figure))
+	health.set("alive", true)
+	spectate.call("spawned", key)
+	_client.call("_drive_spectator_camera")
+	fade.call("update", eye, eye, 1.0)
+	var alive_hidden := bool(fade.call("is_faded", figure))
+	fade.set("bodies_fn", real)
+	figure.queue_free()
+	_check(dead_hidden, "death camera: a figure 1.1 m from the lens is faded out")
+	_check(not alive_hidden, "death camera: the living eye keeps a figure 1.1 m away drawn")
 
 
 ## From the moment the local player is alive for three seconds: the eye is never drawn at the map origin while the

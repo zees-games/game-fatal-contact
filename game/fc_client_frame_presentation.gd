@@ -203,6 +203,7 @@ func _drive_spectator_camera() -> void:
 	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
 	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).
 	if not game.spectate.is_spectating(key) or player.is_alive():
+		_set_fade_near(GSSpectatorView.Mode.FIRST_PERSON, false)
 		if hud != null:
 			hud.roam_hint = ""
 		FcWeaponDropWiring.update_panel(self, _held(FcBindings.USE), get_process_delta_time())
@@ -222,13 +223,15 @@ func _drive_spectator_camera() -> void:
 		if hud != null:
 			hud.use_hint = ""
 
+	var manager := game.spectate.manager
+	_set_fade_near(manager.view(key, false).mode, _in_replay_view())
+
 	var roaming := game.spectate.is_roaming(key)
 	if hud != null:
 		# A replay (the kill view) is the killer's screen: the dead player's spectate key does nothing there.
 		hud.roam_hint = "" if _in_replay_view() else roam_hint_for(roaming, game.spectate.can_roam(key))
 
 	# The chase and death cameras are pulled out of the level by gs-spectate, given it.
-	var manager := game.spectate.manager
 	if manager != null and manager.camera_world == null:
 		_bind_spectator_world(manager)
 
