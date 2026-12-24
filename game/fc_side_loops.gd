@@ -31,9 +31,10 @@ static var stomps := true
 ## Only the players near a capture area or a flag are shown to gs-objective (`fc_presence_near.gd`).
 static var presence := true
 
-## GameSpice Sim runs gs-objective's tick, with the living read off GSSimWorld's rows (`fc_objective_feed.gd`): 0 never, 1 where
-## people are counted in an area, 2 the flags too. Measured on dm_box at 32 players, native against script: 155 us against
-## 244 with everyone on the hill, 39 against 29 with nobody there, 45 against 21 for the flags; so 1.
+## GameSpice Sim runs the objectives' tick, with the living read off GSSimWorld's rows (`fc_objective_feed.gd`): 0 never; 1
+## gs-objective's native tick where people are counted in an area, and for the flags one call for a tick in which none changes
+## hands; 2 gs-objective's native tick for the flags too, slower than the script. The flags on dm_box at 32 players (staging,
+## headless), p50 at 0 / 1 / 2: 31 / 10 / 50 us all home, 48 / 14 / 74 one carried, 30 / 14 / 50 one lying; so 1.
 static var objectives := 1
 
 ## Only the players near a thrown knife lying still are asked to take it (`fc_knife_near.gd`).
@@ -79,7 +80,7 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_stomps", stomps, "GameSpice Sim names who fell fast enough to stomp and who is under them", _set_stomps)
 	_bind(add_cvar, "sv_native_presence", presence, "GameSpice Sim names the players near a capture area or a flag", _set_presence)
 	add_cvar.call("sv_native_objectives", str(objectives),
-		"1: GameSpice Sim runs the hill's and the control points' tick, with the living read off GSSimWorld's rows; 2: the flags' too (slower than the script's); 0: the script's loops.",
+		"1: GameSpice Sim runs the hill's, the control points' and the flags' tick, with the living read off GSSimWorld's rows; 2: the flags' through gs-objective's native tick (slower than the script's); 0: the script's loops.",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(_set_objectives)
 	_bind(add_cvar, "sv_native_knives", knives, "GameSpice Sim names the players near a thrown knife lying still", _set_knives)
 	_bind(add_cvar, "sv_native_toys", toys, "GameSpice Sim names the players near a loose toy", _set_toys)

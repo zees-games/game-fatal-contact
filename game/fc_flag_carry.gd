@@ -2,6 +2,9 @@ extends RefCounted
 ## Carrying a flag: the drop key, a thrown flag's flight, the one-handed rule, and where the flag is held.
 ## The server runs the rules; a client learns them from the ctf wire ("fc") and only draws.
 
+const FcGlassTrace := preload("fc_glass_trace.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
+
 ## A carrier holds only one-handed items: the melee weapon, the sidearm and the thrown slot (fc_ctf_one_hand).
 static var one_hand := true
 ## The drop key drops a carried flag ahead of the aim (fc_ctf_drop_key).
@@ -139,10 +142,13 @@ static func try_drop(game, id: int, player) -> bool:
 
 ## Server, each tick after the flags advance: a dropped flag in flight falls, slides to a stop and bounces off walls.
 ## Only its foot moves, so it stays upright. A death drop starts with half the carrier's speed.
+# native-twin: GSSimFlagFlight.fly
 static func step(objectives, delta: float) -> void:
 	var motion: Dictionary = objectives.flag_motion
 	var game = objectives.game
 	var trace = _trace(game)
+	var flight: Object = null
+	var asked := false
 	for flag: GSObjectiveFlag in objectives.ctf.flags():
 		var team: int = flag.home_team()
 		if flag.state != GSObjectiveFlag.State.DROPPED:
@@ -157,12 +163,37 @@ static func step(objectives, delta: float) -> void:
 		var vel: Vector3 = motion[team]
 		if vel == Vector3.INF or trace == null:
 			continue
-		var out := fly(trace, flag.at, vel, delta)
-		flag.at = out[0]
-		motion[team] = Vector3.INF if out[2] else out[1]
-		if (out[1] as Vector3).y < -LOST_SPEED:
+		if not asked:
+			asked = true
+			flight = _native_flight(trace)
+		var rest := false
+		if flight != null:
+			var got: PackedVector3Array = flight.fly(flag.at, vel, delta)
+			flag.at = got[0]
+			vel = got[1]
+			rest = got[2].x != 0.0
+			flown += 1
+		else:
+			var out := fly(trace, flag.at, vel, delta)
+			flag.at = out[0]
+			vel = out[1]
+			rest = out[2]
+		motion[team] = Vector3.INF if rest else vel
+		if vel.y < -LOST_SPEED:
 			var _home: GSResult = flag.send_home("")
 			motion.erase(team)
+
+
+## GameSpice Sim's [method fly] for this tick, or null for the script's: a trace with a script of its own keeps its own rays.
+# hot-script: binds the native flight, once a tick with a flag in the air
+static func _native_flight(trace) -> Object:
+	if FcSideLoops.objectives == 0 or trace.get_script() != FcGlassTrace:
+		return null
+	return trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
+
+
+## Flights [method step] had from GameSpice Sim, for a suite to check that it ran.
+static var flown := 0
 
 
 ## One step of a flag's foot at [param at] with [param vel]: [new at, new velocity, at rest].

@@ -9,6 +9,8 @@ const FcAwards := preload("../game/fc_awards.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcObjectiveFeed := preload("../game/fc_objective_feed.gd")
+const FcFlagCarry := preload("../game/fc_flag_carry.gd")
+const FcGlassTrace := preload("../game/fc_glass_trace.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerZones := preload("../game/fc_player_zones.gd")
 const FcPresenceNear := preload("../game/fc_presence_near.gd")
@@ -17,7 +19,7 @@ const FcToyNear := preload("../game/fc_toy_near.gd")
 const FcWeaponSpawns := preload("../game/fc_weapon_spawns.gd")
 
 ## `sv_native_unlag_rows`, `sv_native_stomps`, `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
-## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze`, `sv_native_spawn_waits` (each at 0 against 1) and `sv_native_objectives` (0 against 2): a bot match with forced stomps plays
+## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze`, `sv_native_spawn_waits` (each at 0 against 1) and `sv_native_objectives` (0 against 1 and 2): a bot match with forced stomps plays
 ## the same both ways, and every "who is near" answer keeps whoever the script's test would accept. A missing native class fails.
 
 const TICK_RATE := 66
@@ -27,8 +29,8 @@ const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"
 ## Where the placed players stand; the last is far from everything.
 const SPOTS: Array[Vector3] = [Vector3(0, 0.1, 0), Vector3(8, 0.1, 0), Vector3(-8, 0.1, 0), Vector3(0, 0.1, 8), Vector3(70, 0.1, 70)]
 
-const SECTIONS := 7
-const CHECKS := 46
+const SECTIONS := 8
+const CHECKS := 50
 
 var _entered := 0
 var _completed := 0
@@ -50,6 +52,7 @@ func _run() -> void:
 	await _test_freeze()
 	_test_spawn_waits()
 	await _test_objectives()
+	await _test_flag_flight()
 	_restore(was)
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -405,10 +408,10 @@ func _test_spawn_waits() -> void:
 	_completed += 1
 
 
-## Capture the flag, walked from a seed, with `sv_native_objectives` at 2 or 0: [flags and scores of every tick, ticks fed from the world, captures, takes].
-func _flags_run(on: bool) -> Array:
+## Capture the flag, walked from a seed, with `sv_native_objectives` at [param mode]: [flags and scores of every tick, ticks fed from the world, captures, takes, quiet ticks stepped].
+func _flags_run(mode: int) -> Array:
 	_set_all(true)
-	FcSideLoops.objectives = 2 if on else 0
+	FcSideLoops.objectives = mode
 	_games += 1
 	var game := FcGame.new()
 	game.name = "Flags_side_%d" % _games
@@ -433,6 +436,7 @@ func _flags_run(on: bool) -> Array:
 			break
 		game.tick({})
 	FcObjectiveFeed.fed = 0
+	FcObjectiveFeed.stepped = 0
 	var ctf: GSObjectiveCtf = game.objectives.ctf
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 24
@@ -464,7 +468,7 @@ func _flags_run(on: bool) -> Array:
 	var captures := 0
 	for team: Variant in ctf.scores:
 		captures += int(ctf.scores[team])
-	var out := [seen, FcObjectiveFeed.fed, captures, takes]
+	var out := [seen, FcObjectiveFeed.fed, captures, takes, FcObjectiveFeed.stepped]
 	await _drop(game)
 	return out
 
@@ -472,12 +476,77 @@ func _flags_run(on: bool) -> Array:
 func _test_objectives() -> void:
 	_entered += 1
 	var was := FcSideLoops.objectives
-	var script := await _flags_run(false)
-	var native := await _flags_run(true)
+	var script := await _flags_run(0)
+	var native := await _flags_run(2)
+	var quiet := await _flags_run(1)
 	FcSideLoops.objectives = was
 	FcSideLoops.apply_objectives(false)
 	_check(int(script[2]) > 0 and int(script[3]) > 0, "flags were taken and brought home (%d captures)" % script[2])
 	_check(native[0] == script[0], "flags, carriers and scores are the script's on every tick", "first differing tick %d" % _first_diff(script[0], native[0]))
 	_check(int(native[1]) > 500, "sv_native_objectives 2: GSSimWorld fed the ticks (%d)" % native[1])
-	_check(int(script[1]) == 0, "sv_native_objectives 0: it fed none", str(script[1]))
+	_check(quiet[0] == script[0], "and with 1, the quiet ticks stepped", "first differing tick %d" % _first_diff(script[0], quiet[0]))
+	_check(int(quiet[4]) > 200 and int(quiet[1]) == 0, "sv_native_objectives 1: GSSimWorld stepped the quiet ticks (%d)" % quiet[4])
+	_check(int(script[1]) == 0 and int(script[4]) == 0, "sv_native_objectives 0: neither", "%s %s" % [script[1], script[4]])
+	_completed += 1
+
+
+func _solid(parent: Node3D, size: Vector3, at: Vector3, layer: int) -> void:
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = size
+	var body := StaticBody3D.new()
+	body.collision_layer = layer
+	body.position = at
+	body.add_child(shape)
+	parent.add_child(body)
+
+
+## Flags thrown about a physics room with a glass cell in its middle, each step flown both ways: the box map above has no physics trace.
+func _test_flag_flight() -> void:
+	_entered += 1
+	var room := Node3D.new()
+	add_child(room)
+	_solid(room, Vector3(20, 1, 20), Vector3(0, -0.5, 0), 1)
+	_solid(room, Vector3(20, 1, 20), Vector3(0, 5.5, 0), 1)
+	for side: float in [-1.0, 1.0]:
+		_solid(room, Vector3(1, 6, 20), Vector3(10.0 * side, 2.5, 0), 1)
+		_solid(room, Vector3(20, 6, 1), Vector3(0, 2.5, 10.0 * side), 1)
+		_solid(room, Vector3(0.2, 6, 4), Vector3(2.0 * side, 2.5, 0), 2)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var trace := FcGlassTrace.new()
+	trace.bind(room.get_world_3d())
+	trace.collision_mask = 1
+	var cell := GSMapGlassSight.new()
+	cell.glass_mask = 2
+	cell.world_mask = 1
+	cell.centre = Vector3(0, 1, 0)
+	cell.radius = 3.0
+	cell.block_shots = true
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var flown := 0
+	var rests := 0
+	var wrong := ""
+	for throw in 200:
+		trace.glass = cell if throw % 2 == 1 else null
+		var at := Vector3(rng.randf_range(-1.5, 1.5), rng.randf_range(0.0, 3.0), rng.randf_range(-1.5, 1.5))
+		var vel := Vector3(rng.randf_range(-12, 12), rng.randf_range(-3, 8), rng.randf_range(-12, 12))
+		for step in 300:
+			var flight: Object = trace.flag_flight(PackedFloat64Array([FcFlagCarry.GRAVITY, FcFlagCarry.FRICTION, FcFlagCarry.BOUNCE, FcFlagCarry.RADIUS, FcFlagCarry.BODY_UP]))
+			if flight == null:
+				break
+			var script := FcFlagCarry.fly(trace, at, vel, 1.0 / TICK_RATE)
+			var native: PackedVector3Array = flight.fly(at, vel, 1.0 / TICK_RATE)
+			flown += 1
+			if wrong == "" and (native[0] != script[0] or native[1] != script[1] or (native[2].x != 0.0) != script[2]):
+				wrong = "throw %d step %d: %s against %s" % [throw, step, native, script]
+			at = script[0]
+			vel = script[1]
+			if script[2]:
+				rests += 1
+				break
+	room.queue_free()
+	_check(flown > 2000 and rests > 100, "GameSpice Sim flew dropped flags (%d steps, %d came to rest)" % [flown, rests])
+	_check(flown > 0 and wrong == "", "each step where the script's fly puts it", wrong)
 	_completed += 1

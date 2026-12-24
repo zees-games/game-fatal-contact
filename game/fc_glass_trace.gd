@@ -10,6 +10,8 @@ var _sight_query := false
 var _base_mask := 1
 var _sight: Object = null
 var _sight_missing := false
+var _flight: Object = null
+var _flight_missing := false
 
 
 func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHitbox.Hit:
@@ -45,6 +47,26 @@ func spawn_sight(tick: int, eye: float) -> Object:
 	if glass != null:
 		_sight.cell(glass.glass_mask, glass.world_mask, glass.centre, glass.radius, glass.block_shots)
 	return _sight
+
+
+## gs-sim's flight of a dropped flag bound to this trace for one tick, with [param rules] (gravity, friction, bounce, radius,
+## probe height) told once. Its rays are [method _world_ray]'s, which no observer hears. Null as for [method spawn_sight].
+func flag_flight(rules: PackedFloat64Array) -> Object:
+	if _flight_missing or _world == null or (glass != null and glass.get_script() != GSMapGlassSight):
+		return null
+	if _flight == null:
+		if not GSSim.has(&"flag_flight"):
+			_flight_missing = true
+			return null
+		_flight = ClassDB.instantiate(&"GSSimFlagFlight")
+		_flight.set_rules(rules[0], rules[1], rules[2], rules[3], rules[4])
+	var space := _world.direct_space_state  # perf-lint: allow node_lookup the space changes with the map, asked once a tick with a flag in the air
+	if space == null:
+		return null
+	_flight.begin(space, collision_mask, exclude_rids)
+	if glass != null:
+		_flight.cell(glass.glass_mask, glass.world_mask, glass.centre, glass.radius, glass.block_shots)
+	return _flight
 
 
 ## Whether the observer has anything to do: ours only with a weapon lying about.

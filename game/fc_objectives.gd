@@ -9,6 +9,7 @@ const FcControlPoints := preload("fc_control_points.gd")
 const FcPresenceNear := preload("fc_presence_near.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 const FcObjectiveFeed := preload("fc_objective_feed.gd")
+const FcCarrierSpeed := preload("fc_carrier_speed.gd")
 
 ## What the round is about, when the mode says it is about something.
 ##
@@ -410,27 +411,13 @@ func _apply_cp_text(text: String) -> void:
 	_cp_owners = _cp_owners_now()
 
 
-## A client has no effects layer, so the slowdown it predicts with is applied here, from the same base the effects layer uses.
-func _apply_carrier_speed() -> void:
-	for id in game.player_ids():
-		var player: FcPlayer = game.player_for(id)
-		if player == null or player.controller == null or player.controller.tunables == null:
-			continue
-		var tunables = player.controller.tunables
-		if not tunables.has_meta("fc_base_speed"):
-			tunables.set_meta("fc_base_speed", tunables.max_speed)
-		# Only on a change: a write bumps the tunables' revision and drops the motor's cached native settings.
-		var speed := float(tunables.get_meta("fc_base_speed")) * speed_scale(id)
-		if tunables.max_speed != speed:
-			tunables.max_speed = speed
-
-
 ## Movement multiplier for a player: the carrier slowdown, else 1.
 func speed_scale(id: int) -> float:
 	return ctf.speed_scale(str(id)) if ctf != null else 1.0
 
 
 ## The ids carrying a flag: the flags walked once, for a per-tick pass that asked [method speed_scale] per player.
+# hot-script: one compare for each flag, two in a match
 func carrier_ids() -> Array[int]:
 	var out: Array[int] = []
 	if ctf == null:
@@ -478,18 +465,27 @@ func _presence() -> GSObjectivePresence:
 	if feeds:
 		_feed.game = game
 		presence.set(&"feed_fn", _feed_living)
+	if layout == CTF and GSAddonApi.build_level("gs_objective") >= FcObjectiveFeed.LEVEL:
+		presence.set(&"flag_step_fn", _step_flags)
 	FcSideLoops.apply_objectives(feeds and layout != CTF)
 	return presence
 
 
 var _near := FcPresenceNear.new()
 var _feed := FcObjectiveFeed.new()
+var _carrier_speed := FcCarrierSpeed.new()
 
 
 ## gs-objective's `feed_fn`: the living from GSSimWorld's rows, or null for [method _living].
 func _feed_living(sim: Object, objectives: Array) -> Variant:  # perf-lint: allow untyped_array gs-objective hands its typed array over as it is
 	var keys := _player_keys()
 	return _feed.feed(sim, objectives, _keys_for, keys)
+
+
+# native-twin: GSSimWorld.step_flags for gs-objective's `flag_step_fn`: a tick no flag changes hands in, or -1
+func _step_flags(flags: Array, from: int, tick: int) -> int:  # perf-lint: allow untyped_array gs-objective hands its typed array over as it is
+	var keys := _player_keys()
+	return _feed.step(flags, from, tick, _keys_for, keys)
 
 
 ## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a
@@ -519,6 +515,7 @@ func _living() -> Array:
 
 ## `str(id)` for every id of `player_ids()`, in its order. Made again only when the roster changes (a change
 ## replaces that array), where the presence asked for one string per player per tick.
+# hot-script: the strings are made only when the roster changes
 func _player_keys() -> PackedStringArray:
 	var ids: Array[int] = game.player_ids()
 	if is_same(ids, _keys_for) and _keys.size() == ids.size():
@@ -605,6 +602,7 @@ static func build(
 
 # The tick.
 
+# hot-script: chooses the mode's tick, whose loops are gs-sim's
 func tick(delta: float) -> void:
 	if manager == null:
 		return
@@ -612,14 +610,17 @@ func tick(delta: float) -> void:
 	if ctf != null:
 		# Sub-spans of the sim host's w_objectives (`--sim_sections 2`): 0 and one test each outside a recording.
 		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+		_feed.bits = -1
 		ctf.advance(game.current_tick(), game.match_node != null and game.match_node.is_live())
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_advance", t_lap)
 		if game.is_authority:
-			FcFlagCarry.step(self, delta)
+			if _feed.may_have(FcObjectiveFeed.DROPPED) or not flag_motion.is_empty():
+				FcFlagCarry.step(self, delta)
 		else:
-			_apply_carrier_speed()
+			_carrier_speed.apply(self)
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_step", t_lap)
-		FcFlagCarry.mark_carriers(self)
+		if _feed.may_have(FcObjectiveFeed.CARRIED) or not one_hand_ids.is_empty():
+			FcFlagCarry.mark_carriers(self)
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_carriers", t_lap)
 		return
 
