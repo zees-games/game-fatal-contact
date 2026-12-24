@@ -347,11 +347,14 @@ func _unlag_rings() -> void:
 			near.global_position = near_was + Vector3.LEFT * 0.3 * back
 			near.controller.state.crouch_fraction = clampf(fmod(0.13 * float(k), 1.4), 0.0, 1.0)
 			far.global_position = far_now + Vector3.RIGHT * 0.2 * back + (Vector3.LEFT * 15.0 if k < 20 else Vector3.ZERO)
+			# As the game moves a player: the native ring reads the state's own row, and only a write to the state says it is out of date.
+			far.controller.state.position = far.global_position
 			_game._unlag_record()
 		_game._tick = now
 		near.global_position = near_was
 		near.controller.state.crouch_fraction = crouch_was
 		far.global_position = far_now
+		far.controller.state.position = far_now
 		if mode == 1:
 			native_used = _game._unlag_native != null and _game._unlag.is_empty()
 		var rows: Array = []
@@ -381,6 +384,7 @@ func _unlag_rings() -> void:
 	_game.apply_native_unlag()
 	_game._tick = tick_was
 	far.global_position = far_was
+	far.controller.state.position = far_was
 	var ring_diff := ""
 	var unrecorded := 0
 	for i in views.size():

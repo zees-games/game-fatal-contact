@@ -373,7 +373,8 @@ static func _compare_steady_tags(redone: PackedInt64Array) -> void:
 		if (eye - at).is_zero_approx():
 			want.origin = at
 			body._tag_placed = false
-		else:
+		elif not (body._tag_placed and eye == body._tag_eye and at == body._tag_xf.origin and got == body._tag_xf):
+			# (A tag still where it was left stays there while the camera only turns, in script too: its shader faces the screen.)
 			# Written and read back, so both answers went through the tag's parent the same way; the script's record of the tag follows it.
 			tag.global_transform = Transform3D(screen.scaled_local(Vector3.ONE * TagRules.distance_scale(TagRules.tag_scale, eye.distance_to(at))), at)
 			want = tag.global_transform

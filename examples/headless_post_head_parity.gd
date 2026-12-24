@@ -8,6 +8,12 @@ const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcPostHeadPass := preload("../game/fc_post_head_pass.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
+const FcRosterTurn := preload("../game/fc_roster_turn.gd")
+const FcRosterLeave := preload("../game/fc_roster_leave.gd")
+const FcSettledPass := preload("../game/fc_settled_pass.gd")
+const FcSpreadPass := preload("../game/fc_spread_pass.gd")
+const FcWalkRows := preload("../game/fc_walk_rows.gd")
 
 ## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same match as
 ## `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts rows whose skip or scale disagree,
@@ -62,10 +68,17 @@ func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
 	FcPostHeadPass.enabled = false
 	var script := await _play(def)
 	FcPostHeadPass.enabled = true
+	# These passes take most turns whole, post head included, before this one is asked: the two matches that count its rows go without them.
+	var passes: Array[GDScript] = [FcRustTick, FcRosterTurn, FcRosterLeave, FcSettledPass, FcSpreadPass, FcWalkRows]
+	var passes_was := passes.map(func(s: GDScript) -> bool: return s.get(&"enabled"))
+	for s in passes:
+		s.set(&"enabled", false)
 	FcPlayerBody.head_verify = true
 	var verify := await _play(def)
 	FcPlayerBody.head_verify = false
 	var fast := await _play(def)
+	for i in passes.size():
+		passes[i].set(&"enabled", passes_was[i])
 	FcPostHeadPass.enabled = was
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "%s: the match was played (%d ticks)" % [lane, script[0].size()])
 	var first := -1
