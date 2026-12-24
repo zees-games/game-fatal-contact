@@ -25,6 +25,12 @@ static func check_in_view(suite: Node, me: Object, how: String) -> void:
 
 ## A fall has no killer and no kill view: the camera stays on the body for cl_killview_delay.
 static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
+	# Read at the death itself: the watch runs on the wall clock, and a slow death or a late check outlasts it.
+	var watch := [0.0]
+	var read := func(_d: GSDamage) -> void:
+		if suite._client.has_method(&"_death_watch_left"):
+			watch[0] = suite._client.call(&"_death_watch_left")
+	me.health.died.connect(read)
 	for i in 30:
 		var fall := GSDamage.make(0, me.player_id, 1000.0, gm.combat.damage_type(FcContent.DAMAGE_FALL))
 		fall.tick = gm.current_tick()
@@ -33,8 +39,8 @@ static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
 			break
 		await suite._wait(0.5)
 	suite._check(not me.is_alive(), "a fall kills the local player")
-	var left: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else 0.0
-	suite._check(left > 0.5, "the death watch runs after a fall", str(left))
+	me.health.died.disconnect(read)
+	suite._check(watch[0] > 0.5, "the death watch runs after a fall", str(watch[0]))
 	Spectate.killview_delay = 0.0
 	var none: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else -1.0
 	Spectate.killview_delay = 1.0
