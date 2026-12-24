@@ -90,6 +90,7 @@ func _live_game() -> FcGame:
 	_check(ready.ok, "a team game sets up", str(ready.error))
 	game.start(0)
 	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0  # the countdown holds everybody still and unhurtable
 	return game
 
 

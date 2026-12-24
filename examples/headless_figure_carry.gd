@@ -451,6 +451,7 @@ func _reload_under_shoulder(target: FcPlayer, speed: float, crouch: float) -> Ve
 		await suite.get_tree().process_frame
 		var to_fig: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
 		var at: Vector3 = to_fig * sk.get_bone_global_pose(hand).origin
+		fig.carry._read_clocks()  # gs-sim owns the carry's clocks; the script's copies are only read back for the script's pose
 		var t := float(fig.carry.get(&"_reload_time")) / GSHumanoidCarryPose.RELOAD_PATH
 		if t >= RELOAD_SEATING.x and t <= RELOAD_SEATING.y:
 			seen.z = maxf(seen.z, at.distance_to(to_fig * sk.get_bone_global_pose(other).origin))

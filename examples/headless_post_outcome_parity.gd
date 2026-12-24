@@ -6,6 +6,12 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
+const FcRosterTurn := preload("../game/fc_roster_turn.gd")
+const FcRosterLeave := preload("../game/fc_roster_leave.gd")
+const FcSettledPass := preload("../game/fc_settled_pass.gd")
+const FcSpreadPass := preload("../game/fc_spread_pass.gd")
+const FcWalkRows := preload("../game/fc_walk_rows.gd")
 
 ## `fc_post_outcome_fast`: the tick flush's fast post of an empty weapon outcome (no shots, no spawns, player unprotected)
 ## plays the same match as the full post, bit for bit every tick, in both batched lanes: states, health, spawn protection
@@ -49,7 +55,14 @@ func _lane(def: Variant, lane: String) -> void:
 	var lean_was := FcPlayer.post_rows_lean
 	FcPlayer.post_rows_lean = true
 	FcPlayer.post_outcome_fast = false
+	# These passes finish an idle player's turn with the fast post built in, whatever the cvar says: the reference match goes without them.
+	var passes: Array[GDScript] = [FcRustTick, FcRosterTurn, FcRosterLeave, FcSettledPass, FcSpreadPass, FcWalkRows]
+	var passes_was := passes.map(func(s: GDScript) -> bool: return s.get(&"enabled"))
+	for s in passes:
+		s.set(&"enabled", false)
 	var full := await _play(def)
+	for i in passes.size():
+		passes[i].set(&"enabled", passes_was[i])
 	FcPlayer.post_outcome_fast = true
 	var fast := await _play(def)
 	FcPlayer.post_rows_lean = false
