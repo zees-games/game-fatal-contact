@@ -89,8 +89,7 @@ func _ready() -> void:
 	_wallrun = "--wallrun" in args
 	_json = "--json" in args
 	GSLog.set_level(GSLog.Level.ERROR)
-	# `--clock-log`: the client clock's catch-ups and snaps, each with the numbers it acted on.
-	if "--clock-log" in args and _role != "server":
+	if "--clock-log" in args and _role != "server":  # the client clock's catch-ups and snaps, with their numbers
 		GSLog.set_channel_level("net.clock", GSLog.Level.DEBUG)
 	var _scratch := FcPresentation.use_scratch_settings("client_bench_" + _role)
 	if _role == "server":
@@ -564,20 +563,14 @@ func _measure() -> void:
 	FcFrameProbe.fine = fine_was
 
 
-## `--ao N`: the graphics setting `ambient_occlusion` (0 off, 1 the map's own, 2 always) for an A/B
-## of what screen-space AO costs; anisotropy is `--render-anisotropy N` (gs-fx's layered config).
+## `--ao N`: the graphics setting `ambient_occlusion` (0 off, 1 the map's own, 2 always), to measure what it costs.
 func _apply_ao_override() -> void:
 	var args := OS.get_cmdline_user_args()
-	var at := args.find("--ao")
-	if at < 0 or at + 1 >= args.size():
-		return
-	var stack: Array[Node] = [get_tree().root]
-	while not stack.is_empty():
-		var nd: Node = stack.pop_back()
-		stack.append_array(nd.get_children())
-		if nd is GSFxGraphics:
-			(nd as GSFxGraphics).set_value(&"ambient_occlusion", int(args[at + 1]))
-			print("  ao override -> %s" % args[at + 1])
+	var at := args.find("--ao") + 1
+	if at > 0 and at < args.size():
+		for nd in get_tree().root.find_children("*", "GSFxGraphics", true, false):
+			(nd as GSFxGraphics).set_value(&"ambient_occlusion", int(args[at]))
+			print("  ao override -> %s" % args[at])
 
 
 func _measure_frames() -> void:

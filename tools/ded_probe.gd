@@ -15,6 +15,7 @@ var _start_at := -1.0
 var _last_net: Dictionary = {}
 var _last_sec: Dictionary = {}
 var _samples: Dictionary = {}
+var _sec_samples: Dictionary = {}
 var _cpu0 := -1
 var _cpu_t0 := 0
 var _ticks0 := 0
@@ -91,10 +92,17 @@ static func _status_kb(key: String) -> int:
 	return -1
 
 
-func _add(key: String, v: float) -> void:
-	var a: PackedFloat32Array = _samples.get(key, PackedFloat32Array())
+func _add(into: Dictionary, key: StringName, v: float) -> void:
+	var a: PackedFloat32Array = into.get(key, PackedFloat32Array())
 	a.append(v)
-	_samples[key] = a
+	into[key] = a
+
+
+## Reads the CPU clock at the window's start. Deferred: it runs `cat`, which must not count into a tick's sample.
+func _open_window() -> void:
+	_cpu0 = _cpu_ticks()
+	_cpu_t0 = Time.get_ticks_usec()
+	print("DEDPROBE window start after %.1f s warm-up" % _warm)
 
 
 func _physics_process(_delta: float) -> void:
@@ -114,27 +122,24 @@ func _physics_process(_delta: float) -> void:
 	var ticks := int(d[&"server_ticks"]) - int(_last_net.get(&"server_ticks", d[&"server_ticks"]))
 	if not warming and _start_at < 0.0:
 		_start_at = now
-		_cpu0 = _cpu_ticks()
-		_cpu_t0 = Time.get_ticks_usec()
 		_ticks0 = int(d[&"server_ticks"])
-		print("DEDPROBE window start after %.1f s warm-up" % _warm)
+		_open_window.call_deferred()
 	if not warming and ticks > 0:
 		for key: String in ["server_sim_usec", "server_send_usec", "server_input_usec", "server_check_usec", "server_history_usec"]:
-			_add(key.trim_suffix("_usec"), (int(d.get(StringName(key), 0)) - int(_last_net.get(StringName(key), 0))) / 1000.0 / ticks)
+			_add(_samples, key.trim_suffix("_usec"), (int(d.get(StringName(key), 0)) - int(_last_net.get(StringName(key), 0))) / 1000.0 / ticks)
 		var secs: Dictionary = FcFrameProbe._sections
 		for key: StringName in secs:
 			var row: PackedInt64Array = secs[key]
 			var prev: int = _last_sec.get(key, 0)
 			var spent := row[0] - prev if row[0] >= prev else row[0]
-			_add("sec:" + String(key), spent / 1000.0 / ticks)
+			_add(_sec_samples, key, spent / 1000.0 / ticks)
 		_ticks_last = int(d[&"server_ticks"])
-	var snap := {}
 	for key: StringName in FcFrameProbe._sections:
-		snap[key] = (FcFrameProbe._sections[key] as PackedInt64Array)[0]
-	_last_sec = snap
+		_last_sec[key] = (FcFrameProbe._sections[key] as PackedInt64Array)[0]
 	_last_net = d
 	if _start_at > 0.0 and now - _start_at >= _window:
-		_finish()
+		_done = true
+		_finish.call_deferred()
 
 
 func _pct(a: PackedFloat32Array, q: float) -> float:
@@ -144,16 +149,19 @@ func _pct(a: PackedFloat32Array, q: float) -> float:
 
 
 func _finish() -> void:
-	_done = true
 	var wall := (Time.get_ticks_usec() - _cpu_t0) / 1.0e6
 	var cpu_s := (_cpu_ticks() - _cpu0) / 100.0
 	var ticks := _ticks_last - _ticks0
 	print("DEDPROBE cpu_s=%.2f wall_s=%.2f cpu_pct=%.1f ticks=%d held_hz=%.2f rate=%d rss_kb=%d hwm_kb=%d" % [
 		cpu_s, wall, cpu_s / wall * 100.0, ticks, ticks / wall, Engine.physics_ticks_per_second, _status_kb("VmRSS"), _status_kb("VmHWM")])
-	var keys := _samples.keys()
+	for key: StringName in _sec_samples:
+		_samples[StringName("sec:" + String(key))] = _sec_samples[key]
+	var keys: Array[String] = []
+	for key: StringName in _samples:
+		keys.append(String(key))
 	keys.sort()
 	for key: String in keys:
-		var a: PackedFloat32Array = _samples[key]
+		var a: PackedFloat32Array = _samples[StringName(key)]
 		var sum := 0.0
 		for v in a:
 			sum += v
