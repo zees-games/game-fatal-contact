@@ -4,6 +4,7 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcContent := preload("../game/fc_content.gd")
 const FcGame := preload("../game/fc_game.gd")
+const FcShotStats := preload("../game/fc_shot_stats.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
@@ -349,7 +350,7 @@ func _miss_classes() -> void:
 				_game.combat.health_of(dead).alive = false
 			var shot := GSShot.make(&"class_probe", ids[n], _game.current_tick(), 0)
 			shot.origin = _game.player_for(ids[n]).muzzle_position()
-			var at: Vector3 = _game.player_for(ids[rng.randi() % ids.size()]).global_position + Vector3.UP
+			var at: Vector3 = _game.player_for(ids[rng.randi() % ids.size()]).global_position + FcShotStats.chest()
 			var wide := 0.2 if n % 2 == 0 else 2.0
 			at += Vector3(rng.randf_range(-wide, wide), rng.randf_range(-wide, wide), rng.randf_range(-wide, wide))
 			shot.direction = (at - shot.origin).normalized()
@@ -381,11 +382,11 @@ func _miss_class(shot: GSShot) -> String:
 		var p: FcPlayer = _game.player_for(id)
 		if id == shot.attacker or not p.is_alive():
 			continue
-		var v := p.global_position + Vector3.UP - shot.origin
+		var v := p.global_position + FcShotStats.chest() - shot.origin
 		var t := v.dot(shot.direction)
 		if t > 0.0 and (v - shot.direction * t).length() < best:
 			best = (v - shot.direction * t).length()
 			along = t
-	if best > 0.3:
+	if best > FcShotStats.on_line_radius():
 		return "miss_aim"
 	return "miss_blocked" if impact < along - 0.3 else "miss_on_line"

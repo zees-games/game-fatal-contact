@@ -2,21 +2,27 @@ extends RefCounted
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativeShots := preload("fc_native_shots.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Shots fired against damage applied, per shooter: the debug counter behind "the bots shoot at me and I take nothing". Every shot the combat resolves (or refuses) is filed under its attacker. Read with [method report]; one signal call per shot.
 ## fired shots handed to the combat; damaged took health or armour; refused turned away before tracing (rate limit, shooter dead); prevented struck a body whose damage was refused (spawn protection, friendly fire)
-## miss_aim hit nothing, more than BODY_RADIUS from every other player; miss_blocked stopped on the level short of a player in line; miss_on_line hit nothing yet were on line with a player and nothing between: the bug class
+## miss_aim: no pellet's own line went through another player's torso; miss_blocked: one did, but the level stopped it short of them; miss_on_line: one did with nothing between, and still hit nothing: the bug class
+## The lines are the pellets', spread included, never the aim before it: a bullet scattered off a body is an aim miss.
 
-## Metres from a player's body axis that still counts as "on line" for the miss classes (the hull is about 0.4).
+## Radius of the ball inside the torso that counts as "on line", metres on the 1.8 m body the zones are drawn for (times the body scale). The torso capsule's own radius, so a line through it must hit.
 const BODY_RADIUS := 0.3
 
-## Chest height above the feet used for the on-line test, metres.
-const BODY_HEIGHT := 1.0
+## Its height above the feet, metres on that same body: within the full width of the torso standing and crouched.
+const BODY_HEIGHT := 0.85
+
+## How far short of the body the level must stop a pellet for the miss to be "blocked", metres. GSSimShotTally's own.
+const BLOCK_SLACK := 0.3
+
+## How far off a pellet's line an impact may lie and still be that pellet's, metres.
+const IMPACT_SLACK := 0.02
 
 const KEEP := 32
-
-const CHEST := Vector3.UP * BODY_HEIGHT
 
 ## What GSSimShotTally.count files a shot as.
 const DAMAGED := 0
@@ -147,55 +153,92 @@ func _file(shot: GSShot) -> void:
 
 
 func _file_miss(shot: GSShot) -> void:
-	var tracer := _tracer()
-	if tracer != null and tracer.measures(shot):
-		_tally.call(&"missed", shot.attacker, shot.tick, shot.origin, shot.direction, CHEST, _impact_of(shot), tracer.library())
+	var judged := _judge(shot)
+	if judged.is_empty():
+		# Nobody near is what the library files as an aim miss.
+		_tally.call(&"missed_near", shot.attacker, shot.tick, INF, judged)
 	else:
-		_tally.call(&"missed_near", shot.attacker, shot.tick, _impact_of(shot), _nearest(shot))
+		_tally.call(&"missed_near", shot.attacker, shot.tick, judged[3], judged.slice(0, 3))
 
 
 func _tracer() -> FcNativeShots:
 	return _game._native_tracer if _game != null and is_instance_valid(_game) else null
 
 
-## How far the shot flew before the level stopped it; INF when nothing did.
-static func _impact_of(shot: GSShot) -> float:
-	return INF if shot.impacts.is_empty() else shot.origin.distance_to(shot.impacts[0])
+## Middle of the torso above the feet, at the size the hit zones are built.
+static func chest() -> Vector3:
+	return Vector3.UP * (BODY_HEIGHT * FcPlayerTunables.body_scale())
+
+
+## The largest distance from [method chest] that is on line. Never over BODY_RADIUS, the most the library accepts.
+static func on_line_radius() -> float:
+	return BODY_RADIUS * minf(FcPlayerTunables.body_scale(), 1.0)
+
+
+## How far the pellet along [param dir] flew before the level stopped it; INF when nothing did.
+static func _impact_along(shot: GSShot, dir: Vector3) -> float:
+	var best := INF
+	for at: Vector3 in shot.impacts:
+		var v := at - shot.origin
+		var t := v.dot(dir)
+		if t >= 0.0 and t < best and (v - dir * t).length() <= IMPACT_SLACK:
+			best = t
+	return best
+
+
+## `[id, lateral, along, impact]` of the pellet that most needs explaining: through a torso and unstopped, else through
+## a torso and stopped short; empty when no pellet's line meets one.
+func _judge(shot: GSShot) -> PackedFloat64Array:
+	if shot.pellets.is_empty():
+		return _judge_line(shot, shot.direction)
+	var out := PackedFloat64Array()
+	for dir: Vector3 in shot.pellets:
+		var judged := _judge_line(shot, dir)
+		if judged.is_empty():
+			continue
+		if not _stopped_short(judged):
+			return judged
+		if out.is_empty():
+			out = judged
+	return out
+
+
+func _judge_line(shot: GSShot, dir: Vector3) -> PackedFloat64Array:
+	var near := _nearest(shot, dir)
+	if near.is_empty() or near[1] > on_line_radius():
+		return PackedFloat64Array()
+	near.append(_impact_along(shot, dir))
+	return near
+
+
+static func _stopped_short(judged: PackedFloat64Array) -> bool:
+	return judged[3] < judged[2] - BLOCK_SLACK
 
 
 ## Why a shot that touched nobody touched nobody: aimed off, stopped by the level, or (the bug class) on line.
 func _classify_miss(shot: GSShot, r: Dictionary) -> void:
-	var impact_t := _impact_of(shot)
-	var best_lateral := INF
-	var best_t := 0.0
-	var best_id := 0
-	var near := _nearest(shot)
-	if not near.is_empty():
-		best_id = int(near[0])
-		best_lateral = near[1]
-		best_t = near[2]
-	if best_lateral > BODY_RADIUS:
+	var judged := _judge(shot)
+	if judged.is_empty():
 		r["miss_aim"] += 1
-	elif impact_t < best_t - BODY_RADIUS:
+	elif _stopped_short(judged):
 		r["miss_blocked"] += 1
 	else:
 		r["miss_on_line"] += 1
-		on_line_log.append({"attacker": shot.attacker, "tick": shot.tick, "victim": best_id,
-			"lateral": best_lateral, "distance": best_t, "impact": impact_t})
+		on_line_log.append({"attacker": shot.attacker, "tick": shot.tick, "victim": int(judged[0]),
+			"lateral": judged[1], "distance": judged[2], "impact": judged[3]})
 		if on_line_log.size() > KEEP:
 			on_line_log.pop_front()
 
 
-## `[id, lateral, along]` of the living player nearest the line of [param shot]; empty for nobody.
-func _nearest(shot: GSShot) -> PackedFloat64Array:
+## `[id, lateral, along]` of the living player nearest the line of [param shot] along [param dir]; empty for nobody.
+func _nearest(shot: GSShot, dir: Vector3) -> PackedFloat64Array:
 	var tracer := _tracer()
 	if tracer != null and tracer.measures(shot):
-		return tracer.nearest_to_line(shot.origin, shot.direction, CHEST, shot.attacker)
+		return tracer.nearest_to_line(shot.origin, dir, chest(), shot.attacker)
 	if _game == null or not is_instance_valid(_game):
 		return PackedFloat64Array()
 	_gather_chests()
 	var origin: Vector3 = shot.origin
-	var dir: Vector3 = shot.direction
 	var attacker: int = shot.attacker
 	var best_lateral := INF
 	var best_t := 0.0
@@ -229,11 +272,12 @@ func _gather_chests() -> void:
 	_chests_tick = -1 if rewound else tick
 	_chest_ids.clear()
 	_chests.clear()
+	var up := chest()
 	for id: int in _game.player_ids():
 		var p: Node3D = _game.player_for(id)
 		if p != null:
 			_chest_ids.append(id)
-			_chests.append(p.global_position + CHEST)
+			_chests.append(p.global_position + up)
 
 
 ## Totals over every shooter (or only [param ids] when given).

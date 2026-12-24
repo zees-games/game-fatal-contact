@@ -15,7 +15,7 @@ const ROUNDS := 20
 const SHOTS := 40
 
 const SECTIONS := 1
-const CHECKS := 8
+const CHECKS := 12
 
 var _entered := 0
 var _completed := 0
@@ -77,10 +77,47 @@ func _tally_section() -> void:
 	_check(diverged < 0, "rows, reasons and the log are the script's after every round", "first differing round %d" % diverged)
 	_check(t == native.total(), "the totals are the script's", "%s and %s" % [t, native.total()])
 	_check(script.total([players[0].player_id]) == native.total([players[0].player_id]), "one shooter's totals are the script's")
+	_pellet_lines(game, players, script, native)
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
 	_completed += 1
+
+
+## A miss is judged by where its pellets went, on the body the hit zones are built for.
+func _pellet_lines(game: FcGame, players: Array[FcPlayer], script: FcShotStats, native: FcShotStats) -> void:
+	for i in players.size():
+		players[i].global_position = Vector3(0.0, 0.0, 40.0 + 4.0 * i)
+	players[0].global_position = Vector3.ZERO
+	players[1].global_position = Vector3(0.0, 0.0, -10.0)
+	var origin := FcShotStats.chest()
+	var through := Vector3(0.0, 0.0, -10.0)
+	var wide := Vector3(0.45, 0.0, -10.0)
+	var graze := Vector3(FcShotStats.on_line_radius() + 0.03, 0.0, -10.0)
+	var cases: Array[Array] = [
+		["aimed at a body, the pellet scattered wide of it: aim", through, [wide], [], "miss_aim"],
+		["a pellet just outside the torso: aim", graze, [graze], [], "miss_aim"],
+		["aimed wide, one pellet through the torso and nothing hit: on line", wide, [wide, through], [wide * 0.3], "miss_on_line"],
+		["the pellet through the torso stopped by the level: blocked", wide, [wide, through], [through * 0.3], "miss_blocked"],
+	]
+	for case: Array in cases:
+		var shot := GSShot.make(&"rifle", players[0].player_id, game.current_tick(), 0)
+		shot.origin = origin
+		shot.direction = (case[1] as Vector3).normalized()
+		for to: Vector3 in case[2]:
+			shot.pellets.append(to.normalized())
+		for at: Vector3 in case[3]:
+			shot.impacts.append(origin + at)
+		var filed: Array[String] = []
+		for stats: FcShotStats in [script, native]:
+			var before := stats.row(shot.attacker).duplicate()
+			stats._on_resolved(shot)
+			var after := stats.row(shot.attacker)
+			for kind: String in ["miss_aim", "miss_blocked", "miss_on_line"]:
+				if after[kind] == before[kind] + 1:
+					filed.append(kind)
+		var expected: Array[String] = [case[4], case[4]]
+		_check(filed == expected, case[0], "script and native filed %s" % str(filed))
 
 
 ## The same shots into both counters; returns the first round after which they differ, or -1.
@@ -95,8 +132,8 @@ func _fire_rounds(game: FcGame, players: Array[FcPlayer], script: FcShotStats, n
 			var from := rng.randi_range(0, players.size() - 1)
 			var to := (from + rng.randi_range(1, players.size() - 1)) % players.size()
 			var shot := GSShot.make(&"rifle", players[from].player_id, game.current_tick(), s)
-			shot.origin = players[from].global_position + FcShotStats.CHEST
-			var aim := players[to].global_position + FcShotStats.CHEST - shot.origin
+			shot.origin = players[from].global_position + FcShotStats.chest()
+			var aim := players[to].global_position + FcShotStats.chest() - shot.origin
 			# Dead on, a hair off, or well wide.
 			var off: float = [0.0, 0.15, 2.5][rng.randi_range(0, 2)]
 			shot.direction = (aim + aim.cross(Vector3.UP).normalized() * off).normalized()

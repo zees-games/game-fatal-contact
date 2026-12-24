@@ -576,7 +576,8 @@ func _misses() -> void:
 		if n % 4 == 0:
 			# Stopped short, as by a wall: the class a clear lane never gives.
 			shot.impacts.clear()
-			shot.impacts.append(origin + shot.direction)
+			for pellet: Vector3 in shot.pellets:
+				shot.impacts.append(origin + pellet)
 		measured += 1 if _native.measures(shot) else 0
 		var native := _miss_of(stats, shot)
 		_native.enabled = false
@@ -589,7 +590,7 @@ func _misses() -> void:
 	combat._tracer = tracer_was
 	stats.reset()
 	_check(diff == "", "misses: native and script file every shot the same", diff)
-	_check(measured == 400 and classes.size() == 3 and stats._tally != null, "misses: every class was seen, measured natively and filed by the library tally (missed)",
+	_check(measured == 400 and classes.size() == 3 and stats._tally != null, "misses: every class was seen, measured natively and filed by the library tally",
 		"%d measured, classes %s, tally %s" % [measured, str(classes.keys()), stats._tally != null])
 	_completed += 1
 
