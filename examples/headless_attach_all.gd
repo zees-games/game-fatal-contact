@@ -60,6 +60,11 @@ func _run() -> void:
 		_report_sections(0, 0, 1)
 		return
 	var me = _client.get("player")
+	# The round's opening freeze puts back the flag it found when it lets go, so god set under it is lost and a bot kills the player mid-menu.
+	var game: Node = _client.get("game")
+	if not _check(await _until(func() -> bool: return me.is_alive() and not bool(game.call(&"round_frozen")) and not (game.get("_round_frozen_ids") as Dictionary).has(me.player_id), 60.0), "precondition: the round is live and lets the player go"):
+		_report_sections(0, 0, 1)
+		return
 	me.health.invulnerable = true
 	var cat := FcAttach.catalogue()
 	var ids: Array = []
@@ -96,7 +101,7 @@ func _gun(me: Node, id: StringName) -> void:
 		_finished += 1
 		return
 	await _seconds(0.3)
-	if not _check(bool(_client.call(&"open_attachments")), "%s: the attachments menu opens" % id):
+	if not _check(bool(_client.call(&"open_attachments")), "%s: the attachments menu opens" % id, "alive %s, god %s, in hand %s" % [me.is_alive(), me.health.invulnerable, me.arsenal.current().def.id if me.arsenal.current() != null else &"nothing"]):
 		_finished += 1
 		return
 	var panel: Node = _client.get("attach_panel")
