@@ -3,7 +3,6 @@ extends "fc_map_atrium.gd"
 const FcMapControlPoints := preload("fc_map_control_points.gd")
 
 ## An imported map by id, built from its manifest, or null.
-##
 ## [b]A fresh object every call, like the built-ins.[/b] What it holds per instance —
 ## [member collision_root] above all — belongs to the one game that loaded it, and a
 ## shared instance would hand a second game in the same process (a suite runs several)
@@ -60,14 +59,11 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 	map.mechanics.read_world(FcBspMap.world_prefix(String(map_id), map.manifest_path.get_base_dir()), String(map_id))
 	return map
 
-## A map copied in by hand ([code]FcLocalMaps[/code]), or null when there is none by that id or it does not load.
-## It has no pits, jail, mechanics or listed modes: a raw convert carries none of the legacy manifest's extras.
-## [param light] reads its manifest only ([code]FcLocalMaps.listing[/code]); [param at] is its entry when the caller has it.
+## A hand-copied map ([code]FcLocalMaps[/code]), or null if unknown or unloadable. No pits, jail, mechanics or listed modes.
+## [param light] reads its manifest only; [param at] is its entry when the caller has it.
 static func local(map_id: StringName, light: bool = false, at: Dictionary = {}) -> RefCounted:
 	var found := at if not at.is_empty() else FcLocalMaps.entry(map_id)
-	var row := {}
-	if not found.is_empty():
-		row = FcLocalMaps.listing(found) if light else FcLocalMaps.row(found, true)
+	var row := {} if found.is_empty() else FcLocalMaps.listing(found) if light else FcLocalMaps.row(found, true)
 	if row.is_empty():
 		return null
 
