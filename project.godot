@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Fatal Contact"
+config/project_settings_override="user://window.cfg"
 run/main_scene="res://game/fc.tscn"
 run/main_scene.template="res://addons/gs_menu/launch/gs_native_start.tscn"
 config/features=PackedStringArray("4.7")
@@ -48,6 +49,7 @@ common/physics_ticks_per_second=66
 
 [rendering]
 
+environment/defaults/default_clear_color=Color(0.051, 0.0588, 0.0784, 1)
 textures/canvas_textures/default_texture_filter=0
 textures/default_filters/anisotropic_filtering_level=4
 
