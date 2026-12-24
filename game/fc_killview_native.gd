@@ -2,6 +2,7 @@ extends RefCounted
 
 ## The kill view's rows of every due player in one gs-sim call ([code]GSSimKillViewBatch[/code]): position, stance, speed and a
 ## lent weapon's cone come from the state gs-sim already holds, the rest is written on change ([class Row]).
+## [method take] records every player whose row still holds from his own objects; the rest pass [method add] one by one.
 ## [method add] declines a player the script must build; [method flush] stores the others' samples in the ring's own tracks.
 
 const KillPov := preload("fc_kill_pov.gd")
@@ -28,6 +29,8 @@ static var _loans := false
 
 var _batch: Object = null
 var _table: Object = null
+## Whether the library has [method take]'s calls (gs-sim level 29).
+var _takes := false
 var _rows: Dictionary[int, Row] = {}
 ## This record's players and [code][handle, yaw, pitch, spread][/code] each.
 var _players: Array[FcPlayer] = []
@@ -40,6 +43,7 @@ var _told_rows := PackedFloat64Array()
 ## One player's row in gs-sim and what it was last written from; dropping it untracks.
 class Row extends RefCounted:
 	var batch: Object
+	var takes := false
 	var track: Object
 	var slot := -1
 	var handle := -1
@@ -62,8 +66,9 @@ class Row extends RefCounted:
 	var radius := 0.0
 	var values := PackedFloat64Array()
 
-	func _init(on: Object, p_track: Object, p: FcPlayer) -> void:
+	func _init(on: Object, p_track: Object, p: FcPlayer, p_takes: bool) -> void:
 		batch = on
+		takes = p_takes
 		track = p_track
 		slot = p.state_row.slot
 		weapons = p.weapons
@@ -76,6 +81,8 @@ class Row extends RefCounted:
 		lent_cooling = Callable(arsenal, &"cooling_lent")
 		values.resize(KillPov.SIZE + 4)
 		handle = on.track(p_track, slot)
+		if takes:
+			on.watch(handle, p, weapons, arsenal, tunables, player_marks, rig_marks)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_PREDELETE and batch != null and handle >= 0:
@@ -106,6 +113,8 @@ class Row extends RefCounted:
 		radius = tunables.radius
 		_fill()
 		batch.write(handle, values)
+		if takes:
+			batch.settle(handle, arsenal.current() != null)
 
 	func _fill() -> void:
 		values.fill(0.0)
@@ -171,6 +180,35 @@ func due(game: Node, turns: int, turn: int) -> Variant:
 	return out
 
 
+## Records the players whose turn it is ([method due]) and whose newest sample is old enough, all in one call, and returns the
+## ones left for [method add] or the script; null when the library or the game cannot, and the script asks [method due].
+func take(game: Node, turns: int, turn: int, time: float, ring: GSKillViewRing, cursor: Vector2) -> Variant:
+	if not GSKillViewRing.cache_newest or not game.has_method(&"state_table"):
+		return null
+	var table: Object = game.state_table()  # perf-lint: allow dynamic_call one call a tick; a test's game has no table
+	if table == null:
+		return null
+	if table != _table:
+		_bind(table)
+	if not _takes:
+		return null
+	var told := FcWalkViews.tick if FcWalkViews.held_by(_batch, &"record_told", _table) else -1
+	var at := cursor if ring.rules.include_cursor else Vector2.ZERO
+	# The gap is GSKillViewRing.is_due's.
+	var ids: PackedInt64Array = _batch.take(turns, turn, time, 1.0 / ring.rules.record_hz - 0.0001, at, told, _loans, ring._tracks, ring._newest)
+	var stored: Vector2i = _batch.took()
+	if stored.x > 0:
+		taken += stored.x
+		FcWalkViews.used += stored.y
+		FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
+	var out: Array[FcPlayer] = []
+	for id in ids:
+		var p: FcPlayer = game.player_for(id)  # perf-lint: allow dynamic_call one call per player left
+		if p != null:
+			out.append(p)
+	return out
+
+
 ## Whether gs-sim records [param p] into [param track] at the next [method flush]. False leaves him to the script: no
 ## track or resident row yet, a state a script wrote since the last tick, a camera whose lens is drawn here, or a mirror.
 func add(p: FcPlayer, track: Object) -> bool:
@@ -187,7 +225,7 @@ func add(p: FcPlayer, track: Object) -> bool:
 	if row == null or not row.is_for(track, p):
 		if not track.is_class(GSKillViewRing.NATIVE_TRACK_CLASS):
 			return false
-		row = Row.new(_batch, track, p)
+		row = Row.new(_batch, track, p, _takes)
 		_rows[id] = row
 	row.sync(p)
 	# Only a turn of the tick last told: an older view's pitch may have moved since.
@@ -258,6 +296,7 @@ func _bind(table: Object) -> void:
 	_table = table
 	_batch = ClassDB.instantiate(CLASS)
 	_batch.setup(table, GSFpsState.Mode.GROUND)
+	_takes = _batch.has_method(&"take")
 
 
 ## The aux's spread for [param p]: [constant LENT] where the weapon's state is in gs-sim, so asking does not take it back.
