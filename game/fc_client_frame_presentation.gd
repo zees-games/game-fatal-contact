@@ -189,6 +189,18 @@ func _present_view_owner() -> void:
 	if hud != null and mouse_drives_view():
 		hud.drop_click_notice()
 
+## How near a figure may come to the lens before the camera fade hides it: the player's own eye, then the death and chase cameras, where one a metre off filled a third of the frame.
+const FADE_NEAR := 0.25
+const SPECTATOR_FADE_NEAR := 1.0
+
+## Set by what the camera on screen is. A replay draws through its own lens, which keeps [constant FADE_NEAR]: the player it kills stands close to it.
+func _set_fade_near(mode: int, replay: bool) -> void:
+	var fade := player.camera.get_node_or_null(^"Fade") as GSCameraFade if player != null and player.camera != null else null
+	if fade == null:
+		return
+	var behind := mode == GSSpectatorView.Mode.DEATH_CAM or mode == GSSpectatorView.Mode.CHASE
+	fade.near = SPECTATOR_FADE_NEAR if behind and not replay else FADE_NEAR
+
 ## Death and chase cameras fade near bodies out from further away than a living eye does.
 # hot-script: one mode read and one fade distance a frame.
 func _present_fade_near() -> void:
