@@ -359,10 +359,12 @@ func _view_model(w: Dictionary) -> Dictionary:
 		var b: Variant = frames[i]["vm"]
 		if a == null or b == null or c == null:
 			continue
-		var dt: float = frames[i]["dt"]
-		# Scaled to 144 Hz, so windows at other rates read on one scale.
-		var k := pow((1.0 / 144.0) / maxf(dt, 1e-4), 2.0)
-		jerks.append((((b as Vector3) - (a as Vector3)) - ((a as Vector3) - (c as Vector3))).length() * k)
+		# Each step over its own frame's time: on uneven frames a plain difference counts the bob's speed as a jump
+		# (2.1 mm p99 for a motion of 0.5 mm). Scaled to 144 Hz, so windows at other rates read on one scale.
+		var dt_a := maxf(frames[i - 1]["dt"], 1e-4)
+		var dt_b := maxf(frames[i]["dt"], 1e-4)
+		var turn := ((b as Vector3) - (a as Vector3)) / dt_b - ((a as Vector3) - (c as Vector3)) / dt_a
+		jerks.append(turn.length() * 2.0 / (dt_a + dt_b) / (144.0 * 144.0))
 	return {"jerks": jerks}
 
 
