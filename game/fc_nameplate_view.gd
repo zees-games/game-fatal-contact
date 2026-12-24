@@ -163,7 +163,7 @@ static func _open_steady() -> bool:
 		return false
 	var rules := hash([  # perf-lint: allow alloc once a frame, for every tag
 		TagRules.client_names, TagRules.client_bars, TagRules.server_names, TagRules.server_bars, TagRules.viewer_id, TagRules.viewer_team,
-		TagRules.team_count, TagRules.team_colours, TagRules.bar_colour_mode, TagRules.tag_height, TagRules.enemy_colour, TagRules.enemy_bar_mode,
+		TagRules.bar_colour_mode, TagRules.tag_height, TagRules.enemy_colour, TagRules.enemy_bar_mode,
 		TagRules.enemy_name_mode, TagRules.team_offset_y, TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style,
 		TagRules.show_team_names])
 	if rules != _steady_rules:
@@ -375,7 +375,7 @@ func _present_health_tag(delta: float) -> void:
 		_queue_health_tag(tag_at, camera_now)
 	else:
 		_place_health_tag(tag_at, camera_now)
-	var tone := TagRules.bar_tone(friend, team) if TagRules.bar_colour_mode == &"team" else Color(0, 0, 0, 0)
+	var tone := TagRules.bar_tone(friend) if TagRules.bar_colour_mode == &"team" else Color(0, 0, 0, 0)
 	var frac := now / health.max_health
 	# Told again only when something it draws changed or its bar is still easing: the update writes four shader
 	# parameters and the label every call, which is the same picture frame after frame for a settled tag.
@@ -383,6 +383,7 @@ func _present_health_tag(delta: float) -> void:
 	var settled := (
 		_tag_told and frac == _tag_frac and bar == _tag_bar and named == _tag_named and friend == _tag_friend
 		and tag_scale == _tag_scale and opacity == _tag_opacity and tone == _tag_tone and display_name == _tag_name
+		and TagRules.enemy_colour == _tag_enemy
 		and _health_tag.shown_fraction == clampf(frac, 0.0, 1.0) and _health_tag.trail_fraction == _health_tag.shown_fraction
 		and _health_tag.visible
 	)
@@ -393,6 +394,8 @@ func _present_health_tag(delta: float) -> void:
 	# Older gs-ui builds (the shell's) have no configure: the classic bar stays.
 	if _health_tag.has_method(&"configure"):
 		_health_tag.configure(TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style == 1)
+	_tag_enemy = TagRules.enemy_colour
+	_health_tag.set(&"enemy_plate", _tag_enemy)  # perf-lint: allow dynamic_call only when something on the tag changed
 	_health_tag.update(frac, bar, named, display_name, friend, delta, tone, _tag_draw_scale, opacity)
 	_tag_told = true
 	_tag_frac = frac

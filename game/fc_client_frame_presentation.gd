@@ -367,14 +367,6 @@ func _sync_tag_settings() -> void:
 	TagRules.server_names = int(game.rule("nametags"))
 	TagRules.server_bars = int(game.rule("hpbars"))
 	_sync_tag_look()
-	var shown := game.displayed_mode()
-	var sided := shown != null and shown.is_team_mode() and not game.teams().is_empty()
-	TagRules.team_colours.clear()
-	TagRules.team_count = 0
-	for t in game.teams():
-		if sided and not t.is_spectator:
-			TagRules.team_count += 1
-			TagRules.team_colours[t.id] = t.colour
 
 
 ## How much of their own body the local player sees in first person (GSPlayerViewRules.BODY_*):

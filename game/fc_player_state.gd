@@ -202,6 +202,7 @@ var _tag_named: bool = false
 var _tag_name: String = ""
 var _tag_friend: bool = false
 var _tag_tone: Color = Color(0, 0, 0, 0)
+var _tag_enemy: Color = Color(0, 0, 0, 0)
 var _tag_scale: float = 1.0
 ## Seconds since the cursor was last on this body (999 = never), for an enemy's hover tag to linger and fade; and the opacity the tag was told.
 var _hover_age: float = 999.0

@@ -489,16 +489,10 @@ static func _lum(c: Color) -> float:
 	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
 
 
-## Bar colour: enemies red, team-mates blue, a side's own colour only with more than two sides; smaller and lower.
+## Bar colour: enemies red and team-mates blue with any number of sides; smaller and lower.
 func _check_tag_colours(Rules) -> void:
-	var saved_count: int = Rules.team_count
-	var saved_cols: Dictionary = Rules.team_colours
-	Rules.team_colours = {1: Color.BLUE, 2: Color.YELLOW, 3: Color.PURPLE}
-	Rules.team_count = 2
-	_check(Rules.bar_tone(false, 2) == Rules.ENEMY_COLOUR and Rules.bar_tone(true, 1) == Rules.FRIEND_COLOUR,
-		"two sides: enemies red, team-mates blue")
-	Rules.team_count = 0
-	_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOUR, "free-for-all or 1v1: enemies red")
+	_check(Rules.bar_tone(false) == Rules.ENEMY_COLOUR and Rules.bar_tone(true) == Rules.FRIEND_COLOUR,
+		"enemies red, team-mates blue")
 	_check(Rules.ENEMY_COLOUR.r > 0.85 and Rules.ENEMY_COLOUR.g < 0.1 and Rules.ENEMY_COLOUR.b < 0.1, "the default enemy colour is a full red")
 	var l_enemy := _lum(Rules.ENEMY_COLOUR)
 	_check((l_enemy + 0.05) / 0.05 >= 3.0 and 1.05 / (l_enemy + 0.05) >= 3.0,
@@ -507,13 +501,15 @@ func _check_tag_colours(Rules) -> void:
 		"the team-mate blue is far from the enemy red in hue and in brightness")
 	for key in Rules.ENEMY_COLOURS:
 		Rules.enemy_colour = Rules.ENEMY_COLOURS[key]
-		_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOURS[key], "enemy_tag_colour %s is used for enemies" % key)
+		_check(Rules.bar_tone(false) == Rules.ENEMY_COLOURS[key], "enemy_tag_colour %s is used for enemies" % key)
+		var tag := GSHealthTag.new()
+		add_child(tag)
+		tag.update(1.0, false, true, "Ann", false, 0.016, Rules.bar_tone(false))
+		var l := _lum(Rules.ENEMY_COLOURS[key])
+		var l_ink := _lum(tag._label.modulate)
+		_check((maxf(l, l_ink) + 0.05) / (minf(l, l_ink) + 0.05) >= 3.0, "the name reads on the %s plate" % key)
+		tag.queue_free()
 	Rules.enemy_colour = Rules.ENEMY_COLOUR
-	Rules.team_count = 3
-	_check(Rules.bar_tone(false, 3) == Color.PURPLE and Rules.bar_tone(true, 1) == Color.BLUE,
-		"more than two sides: the side's own colour")
-	Rules.team_count = saved_count
-	Rules.team_colours = saved_cols
 	_check(Rules.tag_scale < 1.0 and Rules.tag_height < 2.25, "the tag is smaller and lower than before")
 
 

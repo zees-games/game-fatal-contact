@@ -23,7 +23,7 @@ const TAG_LOOK_CVARS := {
 	"mp_team_bar_offset_y": ["team_bar_offset_y", "Metres a team-mate's bar and name hang from the head anchor: negative is lower (-0.1 is the default), positive higher", -10.0, 10.0],
 	"mp_team_bar_width": ["team_bar_width", "Width of a team-mate's health bar, metres (0.9 is the default)", 0.01, NAN],
 	"mp_team_bar_height": ["team_bar_height", "Height of a team-mate's health bar, metres (0.11 is the default)", 0.005, NAN],
-	"mp_team_bar_style": ["team_bar_style", "A team-mate's bar: 0 the classic glass pill, 1 modern (slim, soft backing, flat fill; the default)", 0.0, 1.0],
+	"mp_team_bar_style": ["team_bar_style", "A team-mate's bar: 0 classic (a gloss and an accent rim), 1 modern (flat fill; the default)", 0.0, 1.0],
 	"mp_show_team_names": ["show_team_names", "Team-mates' names float over their bars (1, the default) or only the bar shows (0). The server's mp_nametags and the player's name_tags still apply", 0.0, 1.0],
 	"mp_tag_fade_start": ["tag_fade_start", "Metres from the eye where tags start to fade out (25 is the default)", 0.0, NAN],
 	"mp_tag_fade_end": ["tag_fade_end", "Metres where tags are gone (0 = no distance fade; 60 is the default)", 0.0, NAN],

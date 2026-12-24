@@ -31,10 +31,7 @@ static var server_names: int = ALL
 static var server_bars: int = ALL
 static var viewer_id: int = -1
 static var viewer_team: int = -1  # -1: a free-for-all, nobody is a team-mate
-## Sides in play (spectators not counted) and each side's colour, so a bar can wear a side's colour when there are more than two.
-static var team_count: int = 0
-static var team_colours: Dictionary = {}
-## Bar colour: &"team" (red enemies, blue mates, a side's own colour with 3+ sides) or &"health" (the old green-to-red by health).
+## Bar colour: &"team" (red enemies, blue mates, however many sides) or &"health" (the old green-to-red by health).
 static var bar_colour_mode: StringName = &"team"
 ## Size of the bar and name against the original, and the metres above the feet the tag floats at.
 static var tag_scale: float = 0.55
@@ -67,7 +64,7 @@ static var hover_range: float = MAX_RANGE  # metres; 0 = unlimited
 static var hover_hold: float = 0.35
 static var hover_fade: float = 0.25
 ## A team-mate's tag hangs [member team_offset_y] metres from the head anchor ([member tag_height]; negative = lower), its bar is
-## [member team_bar_width] by [member team_bar_height] metres, styled 0 classic glass or 1 modern slim, and wears the name when [member show_team_names].
+## [member team_bar_width] by [member team_bar_height] metres, styled 0 classic gloss or 1 modern flat, and wears the name when [member show_team_names].
 static var team_offset_y: float = -0.1
 static var team_bar_width: float = 0.9
 static var team_bar_height: float = 0.11
@@ -161,11 +158,8 @@ static func shows(client: int, server: int, is_team: bool, hovered: bool, hurt: 
 	return admits(client, is_team, hovered, hurt) and admits(server, is_team, hovered, hurt)
 
 
-## The colour of the tag over somebody on [param other_team]: red for an enemy, blue for a team-mate, and
-## their own side's colour when more than two sides play.
-static func bar_tone(friend: bool, other_team: int) -> Color:
-	if team_count > 2 and team_colours.has(other_team):
-		return team_colours[other_team]
+## The colour of a tag: red for an enemy (of any side, so it never reads as a friend), blue for a team-mate.
+static func bar_tone(friend: bool) -> Color:
 	return FRIEND_COLOUR if friend else enemy_colour
 
 
