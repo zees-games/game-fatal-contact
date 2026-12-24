@@ -5,6 +5,7 @@ const FcPlayer := preload("fc_player.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
 const FcNetPullBatch := preload("fc_net_pull_batch.gd")
 const FcNpcNet := preload("fc_npc_net.gd")
+const FcNetUnsent := preload("fc_net_unsent.gd")
 
 
 const FcBots := preload("fc_bots.gd")
@@ -33,6 +34,8 @@ var avatar_fn: Callable = Callable()
 
 ## player id -> FcPlayerNet, for the ones this process knows about.
 var _behaviours: Dictionary = {}
+## Hides the players the server has stopped sending. Client side.
+var unsent := FcNetUnsent.new()
 ## [member _behaviours]' nets for the batched pull, refilled each tick.
 var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.

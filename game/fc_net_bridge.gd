@@ -47,14 +47,14 @@ func bot_ids() -> Array[int]:
 ## before predicting, because reconciliation replays that history — an input the
 ## buffer never saw is a tick the replay cannot reproduce, and the correction is then
 ## measured against a state the server never computed.
+# hot-script: the tick's orchestration; the added call reads the hidden copies, and everyone every 16th tick.
 func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 	_tick = tick
 
 	if net == null or net.is_server:
 		return
 
-	# A networked client never calls `game.tick`, so the spectate layer is advanced here
-	# or not at all. See `FcSpectate.client_tick`.
+	# A networked client never calls `game.tick`: spectating is advanced here or not at all (`FcSpectate.client_tick`).
 	if game != null and game.spectate != null:
 		game.spectate.client_tick(tick)
 
@@ -64,6 +64,7 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 		game.projectiles.tick(net.clock.tick_duration())
 	if game != null:
 		game.step_bullet_mirrors(float(tick))
+	unsent.step(net, _behaviours, net.clock.tick_rate)
 
 	var command := _command_for(tick, move, fire)
 	net.local_inputs().push(command)

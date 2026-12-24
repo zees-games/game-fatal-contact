@@ -275,6 +275,9 @@ var app_points: int = 0
 ## no flesh impact on an invulnerable body (`FcClient.shot_body_trace`), the hit the server will refuse.
 var invulnerable_view: bool = false
 
+## Client side: the server has stopped sending this player, so this copy is only where they last were (fc_net_unsent.gd).
+var unsent: bool = false
+
 ## Whether this player's flashlight is on. The server decides it ([method switch_flashlight]) and
 ## replicates it ([member FcPlayerNet.net_flashlight]); everyone draws the beam from it.
 var flashlight: bool = false:

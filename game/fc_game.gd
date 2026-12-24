@@ -65,7 +65,7 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 		var roster := _roster
 		for i in range(roster.size()):
 			var other := roster[i]
-			if other == null:
+			if other == null or other.unsent:
 				continue
 			var ctl := other.controller
 			if ctl == null:
@@ -153,7 +153,7 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 	if other_id == id:
 		return
 	var other := _roster[i]
-	if other == null:
+	if other == null or other.unsent:
 		return
 	var ctl := other.controller
 	if ctl == null or ctl.state == null:
@@ -179,7 +179,7 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, known: bool, at: Vector3) -> void:  # perf-lint: allow untyped_array the hull list the controller takes
 	var other_id := _roster_ids[i]
 	var other := _roster[i]
-	if other_id == id or other == null:
+	if other_id == id or other == null or other.unsent:
 		return
 	var ctl := other.controller
 	if ctl == null or ctl.state == null:

@@ -2,6 +2,7 @@ extends "fc_client_frame_presentation.gd"
 
 const FcHeldRelease := preload("fc_held_release.gd")
 
+# hot-script: the frame's orchestration; the added call hands over one flag and returns unless a replay starts or ends.
 func _present_frame(delta: float) -> void:
 	if net != null and not _offline:
 		# Every frame: remote players otherwise step at the snapshot rate.
@@ -56,6 +57,8 @@ func _present_frame(delta: float) -> void:
 	if game == null:
 		return
 
+	if bridge != null:
+		bridge.unsent.replay((killview != null and killview.is_active()) or (killcam != null and killcam.is_playing()))
 	_present_bodies(delta)
 
 	var t_flash := Time.get_ticks_usec()
@@ -159,7 +162,7 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:  #
 	best_d = _shot_world_reach(eye, dir, reach)
 	for p: FcPlayer in game.players():
 		# A spawn-protected body takes no hit (the server answers "invulnerable"): no flesh is drawn on it.
-		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view:
+		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view or p.unsent:
 			continue
 		var at: Dictionary = p.shot_fx_trace(eye, dir, best_d)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 		if not at.has("position"):

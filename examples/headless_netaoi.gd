@@ -4,6 +4,15 @@ extends GSGameCheckSuite
 ## hysteresis, read their cvars live, and describe the same rings gs-net applies.
 
 const FcNetAoi := preload("../game/fc_net_aoi.gd")
+const FcContent := preload("../game/fc_content.gd")
+const FcGame := preload("../game/fc_game.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcNetBridge := preload("../game/fc_net_bridge.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+
+const TICK_RATE := FcContent.TICK_RATE
+const ME := 101
+const OTHER := 102
 
 
 func _ready() -> void:
@@ -71,4 +80,111 @@ func _run() -> void:
 	a.far_every = 1
 	_check(a.ring_of(119.0) == 0 and a.ring_of(120.1) == -1 and a.every_for(a.ring_of(119.0)) == 1, "far_every 1: every snapshot to 120 m, nothing past")
 	console.free()
+	_unsent()
 	_report()
+
+
+## A player past the radius leaves the client's screen and its hulls, a stalled link hides nobody, and one sent again is back.
+func _unsent() -> void:
+	print("arena: players the server stopped sending")
+	var server := _game(true)
+	var server_net := _manager(true, 1)
+	var server_bridge := _bridge(server, server_net)
+	var client := _game(false)
+	var client_net := _manager(false, 2)
+	var client_bridge := _bridge(client, client_net)
+	var link := {"up": true}
+	var joins: Array[PackedByteArray] = []
+	server_bridge.player_announced.connect(func(payload: PackedByteArray) -> void: joins.append(payload))
+	server_net.send_fn = func(peer_id: int, payload: PackedByteArray, _d: int) -> void:
+		if link["up"] and (peer_id == 0 or peer_id == 2):
+			var _res := client_bridge.receive_snapshot(payload)
+	_check(server_bridge.add_player(2, ME, "Me").ok and server_bridge.add_player(3, OTHER, "Other").ok, "two players join")
+	for payload in joins:
+		var _joined := client_bridge.apply_join(payload)
+	var there := server.player_for(OTHER)
+	var copy := client.player_for(OTHER)
+	var tick := [0]
+	var run := func(seconds: float) -> void:
+		for i in int(seconds * TICK_RATE):
+			tick[0] += 1
+			server_bridge.server_tick(tick[0])
+			client_net.clock.tick = tick[0] + 2
+			client_bridge.client_tick(tick[0] + 2, GSFpsCommand.new(), GSWeaponCommand.new())
+	client.body_rules.solid = true
+	# The local player set beside the copy for the one ask, then put back.
+	var hulls := func() -> int:
+		var mine := client.player_for(ME).controller.state
+		var was := mine.position
+		mine.position = copy.controller.state.position + Vector3(1.0, 0.0, 0.0)
+		var count := client.solid_hulls_for(ME).size()
+		mine.position = was
+		return count
+
+	server.player_for(ME).spawn(Transform3D(Basis(), Vector3(0.0, 0.05, 0.0)), 0)
+	there.spawn(Transform3D(Basis(), Vector3(0.0, 0.05, -20.0)), 0)
+	run.call(4.0)
+	_check(copy.visible and not copy.unsent and hulls.call() == 1, "a player standing still in range stays, and is solid", "%s %s %d" % [copy.visible, copy.unsent, hulls.call()])
+	there.spawn(Transform3D(Basis(), Vector3(0.0, 0.05, -300.0)), tick[0])
+	# The linger, the gap, and the interest's own cache.
+	run.call(5.0)
+	_check(not copy.visible and copy.unsent and hulls.call() == 0, "one past the radius is neither drawn nor solid", "%s %s %d" % [copy.visible, copy.unsent, hulls.call()])
+	client_bridge.unsent.replay(true)
+	_check(copy.visible, "a replay may pose them")
+	client_bridge.unsent.replay(false)
+	_check(not copy.visible, "and they are hidden again after it")
+	there.spawn(Transform3D(Basis(), Vector3(0.0, 0.05, -30.0)), tick[0])
+	run.call(1.0)
+	var off := copy.controller.state.position.distance_to(there.controller.state.position)
+	_check(copy.visible and not copy.unsent and hulls.call() == 1 and off < 0.5, "back in range they are drawn where the server has them", "%.2f m off" % off)
+	link["up"] = false
+	run.call(5.0)
+	_check(copy.visible and not copy.unsent, "a stalled link hides nobody")
+
+
+func _game(authority: bool) -> FcGame:
+	var map := FcMap.new()
+	map.id = &"unsent_lane"
+	map.display_name = "unsent_lane"
+	map.extent = 450.0
+	map.wall_height = 8.0
+	var _p: RefCounted = map.add_perimeter()
+	var _s: RefCounted = map.add_spawn(Transform3D(Basis(), Vector3(0.0, 0.05, 0.0)))
+	var game := FcGame.new()
+	game.tick_rate = TICK_RATE
+	game.score_limit = 0
+	game.time_limit_sec = 7200.0
+	game.headless = true
+	game.is_authority = authority
+	game.register_service = false
+	add_child(game)
+	_check(game.setup(map).ok, "a game sets up")
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	game.start(0)
+	return game
+
+
+func _manager(is_server: bool, peer_id: int) -> GSNetManager:
+	var net := GSNetManager.new()
+	net.is_server = is_server
+	net.service_scope = &"server" if is_server else &"client"
+	net.local_peer_id = peer_id
+	net.auto_tick = false
+	net.config_file = ""
+	net.config = GSNetConfig.new()
+	net.config.tick_rate = TICK_RATE
+	net.config.snapshot_rate = FcGame.snapshot_rate_for(TICK_RATE)
+	net.config.world_extent = FcGame.NET_WORLD_EXTENT
+	add_child(net)
+	_check(net.setup().ok, "a manager sets up")
+	return net
+
+
+func _bridge(game: FcGame, net: GSNetManager) -> FcNetBridge:
+	var bridge := FcNetBridge.new()
+	add_child(bridge)
+	_check(bridge.attach(game, net).ok, "a bridge attaches")
+	net.messages.seal()
+	net.start()
+	return bridge
