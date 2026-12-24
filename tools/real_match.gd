@@ -168,6 +168,20 @@ func _release_inputs() -> void:
 	Route.look(&"gs_fps_look_down", 0.0)
 
 
+## The spectator stills' subjects (menu background): FC's players are plain Node3Ds, which the harness's physics-body search misses.
+## The local player is left out: its body is drawn for its own eye only.
+func _background_actors() -> Array:
+	var out: Array = []
+	var game: Object = client.get("game") if is_instance_valid(client) else null
+	if game == null:
+		return out
+	var me: Object = client.get("player")
+	for p: Node3D in game.players():
+		if p != me and p.is_visible_in_tree() and _alive(p):
+			out.append(p)
+	return out
+
+
 func _scene() -> String:
 	return "res://game/fc.tscn"
 
