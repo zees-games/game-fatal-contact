@@ -34,6 +34,9 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 
+## Phase cvars whose gs-sim path is not 1, by what it is: `fc_tick_events` 1 is the script's own table.
+const NATIVE_LEVELS: Dictionary[String, int] = {"fc_tick_events": 2}
+
 ## The class every gs-sim build registers; without it the library is not loaded at all.
 const LIBRARY_PROBE := "GSSimFpsBody"
 
@@ -136,10 +139,9 @@ static func install(module: GSModule) -> GSConVar:
 	return master
 
 
-## Writes every registered phase cvar to 1 (on) or 0 (off); the native paths still check their
-## library at the call site, so 1 without it is the fallback, never an error.
+## Writes every registered phase cvar to its native level (1, or [constant NATIVE_LEVELS]) or 0 (off); the native paths
+## still check their library at the call site, so on without it is the fallback, never an error.
 static func apply(console: GSConsole, on: bool) -> void:
-	var value := "1" if on else "0"
 	for phase: Dictionary in PHASES:
 		if on and phase.get("opt_in", false):
 			continue
@@ -148,7 +150,7 @@ static func apply(console: GSConsole, on: bool) -> void:
 				continue
 			var cvar: GSConVar = console.find_cvar(name)
 			if cvar != null:
-				cvar.force_set(value)
+				cvar.force_set(str(NATIVE_LEVELS.get(name, 1)) if on else "0")
 
 
 ## One row per phase: {id, status: "native" | "fallback" | "absent", reason}.
@@ -171,8 +173,9 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 		if cvar == null:
 			continue
 		present.append(cvar)
-		if off.is_empty() and not cvar.get_bool():
-			off = name
+		var level: int = NATIVE_LEVELS.get(name, 1)
+		if off.is_empty() and (not cvar.get_bool() or level > 1 and cvar.get_float() < level):
+			off = "%s %s" % [name, cvar.get_string() if level > 1 else "0"]
 	var cvars: Array = phase["cvars"]
 	if present.is_empty():
 		return {"id": id, "status": "absent", "reason": "not in this build (no %s)" % cvars[0]}
@@ -187,7 +190,7 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 	if not master_on and not off.is_empty():
 		return {"id": id, "status": "fallback", "reason": "%s 0" % MASTER}
 	if not off.is_empty():
-		return {"id": id, "status": "fallback", "reason": ("opt-in, %s 0" if phase.get("opt_in", false) else "%s 0") % off}
+		return {"id": id, "status": "fallback", "reason": ("opt-in, " if phase.get("opt_in", false) else "") + off}
 	var runtime := _runtime_off(id)
 	if not runtime.is_empty():
 		return {"id": id, "status": "fallback", "reason": "runtime off: %s" % runtime}

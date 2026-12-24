@@ -158,6 +158,9 @@ var _pc_post_fn := Callable()
 var _pc_span_fn := Callable()
 var _pc_span_post_fn := Callable()
 var _pc_no_span := Callable()
+var _pc_active_fn := Callable()
+## Rows of the players whose whole turn the play statistics read this tick.
+var _pc_readers := PackedInt32Array()
 ## Whether gs-player-controller's batch holds the span hooks this tick (`sv_native_walk`).
 var _pc_spans_set := false
 var _pc_ids: Array[int] = []

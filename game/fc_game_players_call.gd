@@ -68,8 +68,8 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
 		if FcWalkRows.rests_ready():
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
-	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and demo_stats == null and _hull_grid.files_alone() else null
-	_rust_tick.guns.turn_roster = _pc_turns
+	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and _demo_leaves() and _hull_grid.files_alone() else null
+	_offer_turns(fine)
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
 	if filled:
@@ -298,10 +298,11 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 
 
 ## Whether gs-sim finished row [param i]'s player ([code]FcRosterTurn[/code]); false left it untouched.
+# native-twin: GSSimRosterTurn.take
 func _turn_taken(i: int, told: bool) -> bool:
 	var id: int = _pc_ids[i]
 	var player: FcPlayer = _players[id]
-	if not player.rust_turn or player._head_tick != _tick:
+	if not player.rust_turn or player._head_tick != _tick or (not _pc_readers.is_empty() and _pc_readers.has(i)):
 		return false
 	var t_ctl := Time.get_ticks_usec()
 	var said: int = _pc_turns.take(id, player, _batch_pairs[i], told)
@@ -318,6 +319,55 @@ func _turn_taken(i: int, told: bool) -> bool:
 	if said & FcRosterTurn.UNPROTECTED != 0:
 		post_outcome_fast_count += 1
 	return true
+
+
+## Whether the play statistics leave this tick's turns to gs-sim: they are off, or read only the players of
+## [member _pc_readers], whose turns stay whole. Every match has them, recording or not.
+# hot-script: one look a tick at a script object; the walk over the players only runs while a server records
+func _demo_leaves() -> bool:
+	_pc_readers.clear()
+	if demo_stats == null:
+		return true
+	var whole := demo_stats.whole_turns() if _demo_gated else FcDemoSource.WHOLE_ALL
+	if whole == FcDemoSource.WHOLE_READ:
+		for i in range(_pc_ids.size()):
+			if demo_stats.after_reads(_players[_pc_ids[i]]):
+				_pc_readers.append(i)
+	return whole != FcDemoSource.WHOLE_ALL
+
+
+## Gives this tick's turn roster to the guns, and to gs-player-controller's batch when a run of turns can end whole in gs-sim.
+# native-twin: GSSimRosterTurn.run
+func _offer_turns(fine: bool) -> void:
+	_rust_tick.guns.turn_roster = _pc_turns
+	if not FcRosterTurn.runs_ready():
+		return
+	if not _pc_active_fn.is_valid():
+		_pc_active_fn = _pc_active
+	var lean := _pc_turns != null and not fine and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on
+	_ctl_batch.active = _pc_active_fn if lean else _pc_no_span
+
+
+## gs-player-controller's active hook: gs-sim ends the controllers and takes the turns of the moving and fighting players
+## from row [param from] on, player by player, until a row is the script's. Empty took none.
+# native-twin: GSSimRosterTurn.run
+func _pc_active(ticks: Object, events: GSFpsTickEvents, from: int) -> PackedInt64Array:
+	if _pc_mark_due or _head_due or _lanes_due:
+		# The first row to finish runs the roster's passes, which the turns read.
+		return PackedInt64Array()
+	var t_run := Time.get_ticks_usec()
+	var said := _roster_turn.run(ticks, _ctl_batch, _motor_batch, events, from, _pc_spans_set, _pc_readers, _players, _pc_ids, _batch_pairs)
+	if said.is_empty():
+		return said
+	var turns := said[FcRosterTurn.TURNS]
+	FcFrameProbe.add_spent(&"p_controller", Time.get_ticks_usec() - t_run + said[FcRosterTurn.SPENT])
+	FcPlayer.head_fast += turns
+	if map.mechanics != null:
+		FcPlayer.mechanics_skips += turns
+	if said[FcRosterTurn.STIRS] > 0:
+		_settled_pass.clean = false
+	post_outcome_fast_count += said[FcRosterTurn.LET_GO]
+	return said
 
 
 ## Whether this tick's settled neighbours are taken together (`sv_native_walk`): the hull world files the cells alone and

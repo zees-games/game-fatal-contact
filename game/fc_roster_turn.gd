@@ -18,6 +18,12 @@ const LEAN := 16
 ## Bits of an answer: the turn is taken, someone may have moved, the protection was let go.
 const STIRRED := 2
 const UNPROTECTED := 4
+## gs-player-controller's level whose batch offers its rows to a run ([code]active[/code]), and the run's words after the batch's own.
+const RUN_LEVEL := 81
+const TURNS := 5
+const STIRS := 6
+const LET_GO := 7
+const SPENT := 8
 
 const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
@@ -27,6 +33,9 @@ static var enabled := true
 ## Turns since start finished here, and those handed back to script.
 static var taken := 0
 static var refused := 0
+## Those of [member taken] that ran together with their controllers' ends ([method run]).
+static var ran := 0
+static var _runs := -1
 
 var _native: Object = null
 var _missing := false
@@ -51,6 +60,32 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 		bottom = map.bounds.position.y
 	_native.begin(tick, delta, gates, bottom, hulls, anchors)
 	return _native
+
+
+## Whether gs-player-controller's batch and gs-sim both have the run of turns ([method run]); without it every turn is a call.
+static func runs_ready() -> bool:
+	if _runs < 0:
+		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL and GSSim.has(&"roster_turn")
+				and ClassDB.class_has_method(&"GSSimRosterTurn", &"run"))
+	return _runs == 1
+
+
+## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.
+## It stops at a settled run's row ([param spans]: the batch marks them) and at the script's [param readers].
+# native-twin: GSSimRosterTurn.run
+func run(ticks: Object, roster: Object, batch: GSFpsMotorBatch, events: GSFpsTickEvents, from: int, spans: bool,
+		readers: PackedInt32Array, players: Dictionary, ids: Array[int], pairs: Array) -> PackedInt64Array:
+	var marks: PackedByteArray = roster.span_rows if spans else PackedByteArray()
+	if not readers.is_empty():
+		marks.resize(maxi(marks.size(), ids.size()))
+		for i in readers:
+			marks[i] = 1
+	var said: PackedInt64Array = _native.run(ticks, roster, batch, events, from, marks, players, ids, pairs)
+	if said.size() <= SPENT or said[2] == 0:
+		return PackedInt64Array()
+	taken += said[TURNS]
+	ran += said[TURNS]
+	return said
 
 
 ## Whether [param player] finishes its tick as the stock scripts do. Its muzzle, hitboxes and flashlight are always asked of
