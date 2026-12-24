@@ -12,6 +12,7 @@ func weapon_draws_shots() -> bool:
 	return player.weapons.call(&"shot_fx") != null
 
 const FcNewerApi := preload("fc_newer_api.gd")
+const FcBodyGlow := preload("fc_body_glow.gd")
 ## How many throwaway people the warm-up builds, so their art and materials are loaded before the first bot.
 const PREWARM_FIGURES := 4
 const DEATH_BURST_SCENE := "res://scenes/fx/death_burst.tscn"
@@ -145,8 +146,7 @@ func _report_warm() -> void:
 
 ## Phase 3: the figures, the health bar and the hit sounds.
 func _prewarm_phase3(tick_start: int) -> void:
-	# What the first bot, the first hit and the first kill would otherwise load mid-match:
-	# a few people's figures (rig, art, materials), the health bar's mesh and the hit sounds.
+	# What the first bot, hit and kill would otherwise load mid-match: figures, the health bar's mesh, the hit sounds.
 	FcPlayer.warm_health_tag()
 	var slice_end := Time.get_ticks_msec() + _warm_slice_msec()
 	while int(_warm.get("figures", 0)) < PREWARM_FIGURES and Time.get_ticks_msec() < slice_end:
@@ -159,8 +159,8 @@ func _prewarm_phase3(tick_start: int) -> void:
 		person.build(FcAvatars.look_of(FcAvatars.stock_avatar(key), key), 1.8)
 		# The skin arrays a death reads, read now so the first death per model is not the one that pays (8.1 to 2.6 ms).
 		GSSkinSurfaces.warm(person)
-		# Drawn, not only built: the first bot's and the first killer's skins compiled on first sight.
-		gate.warm_up(GSRenderWarmup.collect(person))
+		# Drawn, not only built: skins and the team-mate glow (a depth rule a figure) compiled on first sight.
+		gate.warm_up(FcBodyGlow.warm(person, int(_warm.get("figures", 0)) % 2 == 0))
 		host.queue_free()
 		_step_mark("figure %d" % int(_warm.get("figures", 0)), figure_began)
 		_warm.figures = int(_warm.get("figures", 0)) + 1

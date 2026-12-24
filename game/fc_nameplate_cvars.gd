@@ -26,7 +26,7 @@ const TAG_LOOK_CVARS := {
 	"mp_team_bar_style": ["team_bar_style", "A team-mate's bar: 0 classic (a gloss and an accent rim), 1 modern (flat fill; the default)", 0.0, 1.0],
 	"mp_show_team_names": ["show_team_names", "Team-mates' names float over their bars (1, the default) or only the bar shows (0). The server's mp_nametags and the player's name_tags still apply", 0.0, 1.0],
 	"mp_teammate_highlight": ["teammate_highlight", "Team-mates wear a glow highlight (1, the default) or not (0). A player's teammate_highlight setting can only narrow it", 0.0, 1.0],
-	"mp_teammate_through_walls": ["teammate_walls", "Team-mates' highlight, name and bar show through walls (1, the default) or are hidden by them (0). A player's teammate_through_walls setting can only narrow it", 0.0, 1.0],
+	"mp_teammate_through_walls": ["teammate_walls", "Team-mates' highlight and name show through walls (1, the default) or are hidden by them (0). A player's teammate_through_walls setting can only narrow it", 0.0, 1.0],
 	"mp_tag_fade_start": ["tag_fade_start", "Metres from the eye where tags start to fade out (25 is the default)", 0.0, NAN],
 	"mp_tag_fade_end": ["tag_fade_end", "Metres where tags are gone (0 = no distance fade; 60 is the default)", 0.0, NAN],
 }

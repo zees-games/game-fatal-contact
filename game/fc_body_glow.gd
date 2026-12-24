@@ -19,7 +19,7 @@ static func sync(body: Object) -> void:
 	body.see_through = mate and TagRules.through_walls_on()
 	if body.body_mesh == null or GSAddonApi.build_level("gs_ui") < GLOW_LEVEL:
 		return
-	if mate and TagRules.highlight_on() and body.wears_whole_body():
+	if mate and TagRules.highlight_on() and not body._fell and body._broken.is_empty() and not body._severed:
 		var skip: Array[Node] = []  # perf-lint: allow alloc only on a change
 		if body.held != null:
 			skip.append(body.held)
@@ -36,6 +36,14 @@ static func strip(body: Object) -> void:
 	body.glow_on = false
 	if body.body_mesh != null:
 		FcNewerApi.call_static(&"GSTeamGlow", &"clear", [body.body_mesh])  # perf-lint: allow alloc only on a change
+
+
+## Dresses a warm-up figure in the glow, and returns what to warm, so the shaders
+## compile behind the loading cover and not on the first team-mate.
+static func warm(person: Node, through_walls: bool) -> Array:
+	if GSAddonApi.build_level("gs_ui") >= GLOW_LEVEL:
+		FcNewerApi.call_static(&"GSTeamGlow", &"apply", [person, TagRules.FRIEND_COLOUR, through_walls])
+	return GSRenderWarmup.collect(person)
 
 
 ## Sweeps [param bodies] when who is looking, a switch, or a body changed, and tells [param lod] (gs-sim) which bodies

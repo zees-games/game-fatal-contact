@@ -1,6 +1,7 @@
 extends "fc_client_frame_presentation.gd"
 
 const FcHeldRelease := preload("fc_held_release.gd")
+const FcBodyGlow := preload("fc_body_glow.gd")
 
 func _present_frame(delta: float) -> void:
 	if net != null and not _offline:
@@ -87,7 +88,7 @@ func _present_bodies(delta: float) -> void:
 	lap = FcFrameProbe.lap(&"b_setup", lap)
 	var codes := FcPlayer.classify_crowd(bodies, view_eye, view_forward, frustum) if view_cam != null else PackedInt32Array()
 	lap = FcFrameProbe.lap(&"b_classify", lap)
-	FcPlayer.sync_team_glow(bodies)
+	FcBodyGlow.sync_team(bodies, FcPlayer._crowd_lod)
 	var coded := codes.size() == bodies.size()
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()

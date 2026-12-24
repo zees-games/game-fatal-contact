@@ -178,7 +178,7 @@ static func needs_hover(a: int, b: int) -> bool:
 
 ## Whether somebody with [param other_id] on [param other_team] is a team-mate of the viewer.
 static func is_teammate(other_id: int, other_team: int) -> bool:
-	return viewer_team >= 0 and other_id != viewer_id and other_team == viewer_team
+	return viewer_team > 0 and other_id != viewer_id and other_team == viewer_team
 
 
 static func highlight_on() -> bool:
@@ -207,7 +207,7 @@ static func ray_hits_body(from: Vector3, dir: Vector3, feet: Vector3, height: fl
 ## The tags' and the team highlight's player settings, declared into the presentation schema.
 static func declare_settings(s: GSSettingsSchema) -> void:
 	s.add(GSSettingsDef.boolean(&"teammate_highlight", true, &"video").with_description("A soft glow round your team-mates. A server may turn it off (mp_teammate_highlight)."))
-	s.add(GSSettingsDef.boolean(&"teammate_through_walls", true, &"video").with_description("See your team-mates' highlight, name and health bar through walls. A server may turn it off (mp_teammate_through_walls)."))
+	s.add(GSSettingsDef.boolean(&"teammate_through_walls", true, &"video").with_description("See your team-mates' highlight and name through walls. A server may turn it off (mp_teammate_through_walls)."))
 	s.add(GSSettingsDef.number(&"nametag_min_scale", screen_scale_min, 0.0, 10.0, &"video").with_description("Smallest a name tag may look on screen, against its size 10 m away. Far tags stop shrinking here. 0 is no limit."))
 	s.add(GSSettingsDef.number(&"nametag_max_scale", screen_scale_max, 0.0, 10.0, &"video").with_description("Largest a name tag may look on screen, against its size 10 m away. Close tags stop growing here. 0 is no limit."))
 	s.add(GSSettingsDef.choice(&"name_tags", &"team_hover", [&"always", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Names over other players' heads: everybody, team-mates, team-mates and whoever your cursor is on, only the cursor, or none. A server may allow fewer (mp_nametags)."))
