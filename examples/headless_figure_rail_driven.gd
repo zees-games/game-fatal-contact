@@ -21,6 +21,11 @@ const MIN_SPRINT_HIPS := 0.85
 ## the thigh, reaches below it (sprint judge D3, D4; crouch judge D2). Measured from the drawn hips, not the floor: a slide or a deep crouch lowers
 ## the whole body, and the gun with it.
 const MAX_GUN_BELOW_HIPS := 0.10
+## The view switch drive: ticks your own body is drawn in first person, ticks then seen from behind (past the carry's
+## 0.15 s ease), and how many times.
+const OWN_TICKS := 14
+const SEEN_TICKS := 12
+const SWITCHES := 2
 ## Frames after spawning before the carry is judged (the deploy).
 const SETTLE_TICKS := 48
 
@@ -44,6 +49,51 @@ func run(target: FcPlayer) -> void:
 	for place: Array in [["open", Vector3(-100.0, 0.05, 100.0)], ["by a wall", Vector3(-149.0, 0.05, 100.0)]]:
 		for action: String in ["crouch", "sprint"]:
 			await _drive(target, id, action, place[0], place[1])
+	await _view_switch(target, id)
+
+
+## Your own view switched from first person (your own body drawn under the eye, its arms hidden) to third person, as
+## real_match's aim drive and the view key do: the gun is carried at once. Arms solved collapsed there eased
+## into third person as a gun swung from over the head to the knees, the support hand off it (nightly 25196).
+func _view_switch(target: FcPlayer, id: StringName) -> void:
+	target.controller.teleport(Vector3(-100.0, 0.05, 100.0), 0.0, 0.0)
+	var worst := {"top": -INF, "down": -INF, "up": -INF, "gap": 0.0}
+	var judged := 0
+	# Your own body is only drawn under a current camera: without it both views fall to the hidden-body path.
+	var was := suite.get_viewport().get_camera_3d()
+	var had := target.camera != null
+	if not had:
+		target.attach_camera()
+	target.camera.make_current()
+	for t in SETTLE_TICKS + SWITCHES * (OWN_TICKS + SEEN_TICKS):
+		var k := (t - SETTLE_TICKS) % (OWN_TICKS + SEEN_TICKS)
+		var seen := t < SETTLE_TICKS or k >= OWN_TICKS
+		target.third_person = seen
+		var cmd := GSFpsCommand.new()
+		cmd.yaw = target.controller.state.yaw
+		game.tick({1: [GSFpsCommand.new(), GSWeaponCommand.new()], 2: [cmd, GSWeaponCommand.new()]})
+		target.present(STEP)
+		target.present_own_body(2)
+		await suite.get_tree().process_frame
+		# The switch frame itself is not judged: it was posed before the view changed.
+		if t < SETTLE_TICKS or not seen or k == OWN_TICKS or target.held.equipped() != id:
+			continue
+		var m := _measure(target)
+		judged += 1
+		worst.top = maxf(worst.top, m.top)
+		worst.down = maxf(worst.down, m.down)
+		worst.up = maxf(worst.up, -m.down)
+		worst.gap = maxf(worst.gap, m.gap)
+	target.third_person = true
+	if not had:
+		target.camera.free()
+		target.camera = null
+	if was != null:
+		was.make_current()
+	suite._check(judged == SWITCHES * (SEEN_TICKS - 1) and worst.top > -INF and worst.top < FigureCarry.MAX_TOP_OVER_SHOULDER_M and worst.down < FigureCarry.MAX_RAIL_DOWN_DEG \
+		and worst.up < MAX_RAIL_UP_DEG and worst.gap < FigureCarry.MAX_SUPPORT_GAP_M,
+		"first person to third: the gun carried in both hands after the switch frame (%d frames; top %.3f m over the shoulder, muzzle %.0f down / %.0f up, support %.3f m off)" % [
+			judged, worst.top, worst.down, worst.up, worst.gap])
 
 
 func _drive(target: FcPlayer, id: StringName, action: String, place: String, at: Vector3) -> void:
