@@ -73,6 +73,7 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 		mode.set(&"world_doc_fn", func() -> String: return world_doc(game))
 		mode.set(&"world_mode_tags", world_mode_tags())
 	host.add_child(mode)
+	_add_vehicle_pads(mode, game)
 	mode.edited.connect(func(_point: String) -> void:
 		if mode.editor != null and game.map != null:
 			apply_live(game, str(mode.editor.get("profile_kind")), String(game.map.id)))
@@ -80,6 +81,25 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 	if rt != null:
 		rt.profile_changed.connect(func(kind: String, id: String, _rev: int) -> void: apply_live(game, kind, id))
 	return mode
+
+
+## By path: an older shell's gs-game or gs-vehicle has neither.
+const VEHICLE_PADS := "res://addons/gs_game/runtime/gs_game_map_edit_vehicle_pads.gd"
+const VEHICLE_PROVIDERS := "res://addons/gs_vehicle/core/gs_vehicle_providers.gd"
+
+
+## The editor's vehicle pads, offering every provider addon's vehicles; without one a pad is refused and says why.
+static func _add_vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
+	if not mode.has_method(&"register_provider") or not ResourceLoader.exists(VEHICLE_PADS) or not ResourceLoader.exists(VEHICLE_PROVIDERS):
+		return
+	var providers: GDScript = load(VEHICLE_PROVIDERS)
+	var vehicles := func() -> Array:
+		var out: Array = []
+		for def: Variant in providers.call(&"catalogue").get("vehicles"):
+			out.append({"id": String(def.id), "label": str(def.display_name)})
+		return out
+	var pads: RefCounted = (load(VEHICLE_PADS) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
+	mode.call(&"register_provider", pads)
 
 
 ## The converted world json of the loaded map (a delivered pack's own `worlds/` first, then the linked roots), or "" for a built-in map or one without a world.
