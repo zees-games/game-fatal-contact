@@ -2,7 +2,6 @@ extends "headless_settled_parity.gd"
 ## Where the players look, kept by gs-sim (cvar sv_native_walk_views): the settled suite's match with the net pull's aims, the
 ## kill view's samples and every player's aim read each tick, off, on and turned over every second, to the bit.
 
-const FcRustTick := preload("../game/fc_rust_tick.gd")
 const FcKillViewServer := preload("../game/fc_killview_server.gd")
 const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
 const FcPlayerNet := preload("../game/fc_player_net.gd")

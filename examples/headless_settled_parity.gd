@@ -6,6 +6,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
 const FcSpreadPass := preload("../game/fc_spread_pass.gd")
 const FcWalkAims := preload("../game/fc_walk_aims.gd")
 const FcWalkRows := preload("../game/fc_walk_rows.gd")
@@ -24,7 +25,7 @@ const REGEN := 7.3
 const DELAY_SEC := 0.4
 
 const SECTIONS := 1
-const CHECKS := 25
+const CHECKS := 26
 
 var _entered := 0
 var _completed := 0
@@ -42,6 +43,10 @@ func _run() -> void:
 		print("no GSSimPlayerState API %d: only the script lane is exercised" % FcSettledPass.STATE_API)
 	_entered += 1
 	var was := _cvars()
+	# These lanes run only where the Rust tick does not take the weapon turns first: with it on every match here, the
+	# script's too, is the Rust tick's (headless_rust_tick_parity compares that one).
+	var was_rust := FcRustTick.enabled
+	FcRustTick.enabled = false
 	FcSpreadPass.enabled = true
 	FcPlayer.walk_lean = false
 	var long := await _play(native, false, native)
@@ -82,6 +87,7 @@ func _run() -> void:
 	var asked := await _play(true, false, true, 1, true, 1) if rows else script
 	var asked_turned := await _play(true, false, true, 1, true, 2) if rows else script
 	_restore(was)
+	FcRustTick.enabled = was_rust
 	_check(script[0].size() == int(SECONDS * TICK_RATE), "the match was played (%d ticks)" % script[0].size())
 	_check(script[1] > 0, "health regenerated in it (%d player ticks)" % script[1])
 	_check(long[0] == script[0], "fc_walk_lean 0 plays the same match to the bit", "first differing tick %d" % _first_diff(script[0], long[0]))
