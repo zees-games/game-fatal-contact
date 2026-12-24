@@ -8,7 +8,7 @@ const SETTLE_FRAMES := 8
 
 ## Material knobs: raw, metal, rough, spec, detail, detail_n, normal, ngreen (1: green inverted), lift, source (1 painted, 2 BC7, 3 BC1).
 ## Light knobs: key, fill, lightlayers (the view lights' own layer mask). Picture knobs: ambient, exposure, contrast, saturation, reflect,
-## msaa, taa, fxaa, scale, bias, overlay (1: the wall-free pass draws the gun, as when it touches a wall).
+## msaa, taa, fxaa, scale, bias, overlay (1: the wall-free pass draws the gun, as when it touches a wall), first ([method _first_live]).
 var variants: PackedStringArray = ["shipped", "raw=raw:1", "nodetail=detail:0", "nolights=key:0+fill:0"]
 
 
@@ -43,6 +43,8 @@ func _probe(map_id: String, weapon: String, _body: String) -> void:
 		for pair in (parts[1].split("+", false) if parts.size() > 1 else PackedStringArray()):
 			knobs[pair.get_slice(":", 0)] = pair.get_slice(":", 1).to_float()
 		var undo := _turn(knobs, surfaces, environment, lights)
+		if knobs.has("first") and model._overlay != null:
+			await _first_live(model, camera, int(knobs["first"]), "%s_%s_%s" % [map_id, weapon, parts[0]])
 		if model._overlay != null:
 			model._overlay.update(knobs.get("overlay", 0.0) > 0.0, camera)
 		(await _settled()).save_png("%s/%s_%s_%s.png" % [out_dir, map_id, weapon, parts[0]])
@@ -59,6 +61,52 @@ func _probe(map_id: String, weapon: String, _body: String) -> void:
 	for s: Array in surfaces:
 		(s[0] as MeshInstance3D).set_surface_override_material(s[1], s[2])
 	paused = false
+
+
+## The wall-free port's own picture on its first live frame against its settled one, for a port no canvas ever used (_unused.png, a parked
+## kill-view spare) and for one that was live before (_again.png). [param how] 1: as shipped, a wrong frame is an error. 2: the port only
+## waits for its texture to be used, the fault itself.
+func _first_live(model: AwViewModel, camera: Camera3D, how: int, file: String) -> void:
+	var overlay := AwViewOverlay.new()
+	model.add_child(overlay)
+	overlay.setup(model, int(round(log(float(model._overlay._layer_mask)) / log(2.0))) + 1)
+	await _settled()
+	var firsts := {}
+	for kind: String in ["unused", "again"]:
+		overlay.update(true, camera)
+		if how == 2:
+			overlay._viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		await RenderingServer.frame_post_draw
+		firsts[kind] = overlay._viewport.get_texture().get_image()
+		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out_dir, file, kind])
+		await _settled()
+		firsts["settled"] = overlay._viewport.get_texture().get_image()
+		overlay.update(false, null)
+		await _settled()
+	overlay._canvas.queue_free()
+	overlay.queue_free()
+	for kind: String in ["unused", "again"]:
+		(firsts[kind] as Image).save_png("%s/%s_%s_port.png" % [out_dir, file, kind])
+		var wrong := _share_apart(firsts[kind], firsts["settled"])
+		print("FIRSTLIVE %s %s %.4f" % [file, kind, wrong])
+		if how == 1 and wrong > 0.002:
+			printerr("gun_look_probe: %s: the first live frame (%s) is not the gun's" % [file, kind])
+			errors += 1
+
+
+func _share_apart(a: Image, b: Image) -> float:
+	var small := Vector2i(480, 270)
+	var one := a.duplicate() as Image
+	var two := b.duplicate() as Image
+	one.resize(small.x, small.y, Image.INTERPOLATE_BILINEAR)
+	two.resize(small.x, small.y, Image.INTERPOLATE_BILINEAR)
+	var apart := 0
+	for y in small.y:
+		for x in small.x:
+			var p := one.get_pixel(x, y)
+			var q := two.get_pixel(x, y)
+			apart += int(absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b) + absf(p.a - q.a) > 0.15)
+	return float(apart) / float(small.x * small.y)
 
 
 func _settled() -> Image:
