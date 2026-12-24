@@ -13,7 +13,7 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcNativesStamp := preload("../game/fc_natives_stamp.gd")
 
 const SECTIONS := 5
-const CHECKS := 46
+const CHECKS := 49
 
 var _entered := 0
 var _completed := 0
@@ -73,7 +73,7 @@ func _test_report() -> void:
 	FcProfilerContext.install(prof, null, null)
 	_check(FcFrameProbe.lap(&"x", FcFrameProbe.lap_start()) == 0, "outside a recording a sub-span reads no clock")
 	_check(prof.start_recording(0.2).ok, "a recording starts")
-	_check(FcFrameProbe.fine and FcFrameProbe.lap(&"x", FcFrameProbe.lap_start()) > 0, "a recording turns the sub-spans on")
+	_check(not FcFrameProbe.fine, "a recording leaves the sub-spans off unless asked")
 	_check(prof.config.per_unit == "players" and is_equal_approx(prof.config.unit_target_us, FcProfilerContext.PLAYER_TARGET_US), "the report rates cost per player against the target")
 	for i in 6:
 		await get_tree().process_frame
@@ -96,6 +96,12 @@ func _test_report() -> void:
 	_check(FileAccess.file_exists(String(res.value).get_basename() + ".txt"), "a text report is beside the JSON")
 	var text := FileAccess.get_file_as_string(String(res.value).get_basename() + ".txt")
 	_check(text.contains("gs-sim:"), "the text report shows the natives line")
+	FcFrameProbe.fine_on_record = true
+	_check(prof.start_recording(0.2).ok, "a recording that asks for the sub-spans starts")
+	_check(FcFrameProbe.fine and FcFrameProbe.lap(&"x", FcFrameProbe.lap_start()) > 0, "asked for, a recording turns the sub-spans on")
+	prof.stop_recording()
+	FcFrameProbe.fine_on_record = false
+	_check(not FcFrameProbe.fine, "and off again when it stops")
 	prof.queue_free()
 	_done()
 
