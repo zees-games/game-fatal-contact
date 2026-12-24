@@ -16,6 +16,13 @@ var flag_one_hand := false:
 		if value != flag_one_hand:
 			flag_one_hand = value
 			state_row.gate_moved()
+## Set when a grenade left the hand with the trigger held ([code]FcGrenadeCook[/code]); shuts the quiet turns, which
+## copy the command unfiltered.
+var nade_latch := false:
+	set(value):
+		if value != nade_latch:
+			nade_latch = value
+			state_row.gate_moved()
 ## Whether the map's starting state has been applied to [code]flashlight[/code] yet.
 var flashlight_ready: bool = false:
 	set(value):

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcRocketJump := preload("fc_rocket_jump.gd")
 const FcProjectileRows := preload("fc_projectile_rows.gd")
 
@@ -614,6 +615,12 @@ func _detonate(f: Flying, at: Vector3) -> void:
 
 		if eye is Vector3:
 			_combat.set_authoritative_origin(f.spawn.owner_entity, eye)
+
+		# Cooked too long: the holder gets all of it, whatever the falloff and armour would leave of the splash.
+		if f.spawn.splash_damage > 0.0 and FcGrenadeCook.went_off_in_hand(f.spawn):
+			var own := GSDamage.make(f.spawn.owner_entity, f.spawn.owner_entity, FcGrenadeCook.IN_HAND_DAMAGE, f.spawn.damage_type)
+			own.tick = f.spawn.tick
+			var _taken: GSDamage = _combat.apply_damage(own)
 
 		# A launcher's missile throws its own shooter: the Rocketjump always, a plain one by
 		# `sv_rocket_plain_jump_scale` (0 = never, which `AwRocketJump` answers by leaving them be).

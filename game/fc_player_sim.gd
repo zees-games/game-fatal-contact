@@ -5,6 +5,7 @@ extends "fc_player_body.gd"
 
 const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
@@ -298,6 +299,7 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		_settle_turn(tick)
 	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
 		FcFlagCarry.filter_command(self, _command)
+	FcGrenadeCook.filter_command(self, _command, tick)
 	aiming = _command.is_pressed(BUTTON_AIM)
 	_flashlight_hands(_command.is_pressed(FcFlashlight.BUTTON), delta)
 	if fine_tail:

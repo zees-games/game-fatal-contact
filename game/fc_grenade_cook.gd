@@ -1,0 +1,79 @@
+extends RefCounted
+## A grenade with its pin out. The fuse runs from the press: it cannot be put away or dropped, at the end of the fuse it
+## leaves no choice and goes off in the hand, and a holder who dies with it lets a live one fall.
+##
+## The arsenal is read through [code]_charge_started[/code], which every gs-weapon this game pins has; its accessor is newer.
+## Untyped players: the player scripts preload this.
+
+## What the holder takes from an explosive that went off in their hand: past any health and armour, still through the
+## damage rules, so a server with self damage off keeps them alive.
+const IN_HAND_DAMAGE := 100000.0
+
+
+static func is_pinned(def: GSWeaponDef) -> bool:
+	return def != null and def.slot == AwWeaponIds.thrown_slot() and def.fire_mode == GSWeaponDef.Fire.CHARGE \
+		and def.params.has(&"fuse_ticks")
+
+
+## The tick the pin came out on, or -1 with no pin out.
+static func pin_tick(player) -> int:
+	var arsenal: GSWeaponArsenal = player.arsenal
+	if arsenal == null:
+		return -1
+	var since := int(arsenal.get(&"_charge_started"))
+	return since if since >= 0 and is_pinned(arsenal.current_def()) else -1
+
+
+## Over the tick's command, before the arsenal reads it: on the server and in the client's prediction alike.
+static func filter_command(player, cmd: GSWeaponCommand, tick: int) -> void:
+	if player.nade_latch:
+		# It left the hand with the trigger still down: that press must not pull the next pin.
+		if cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
+			cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
+		else:
+			player.nade_latch = false
+		return
+	var since := pin_tick(player)
+	if since < 0:
+		return
+	cmd.slot = 0
+	cmd.set_button(GSWeaponCommand.BUTTON_NEXT, false)
+	cmd.set_button(GSWeaponCommand.BUTTON_PREVIOUS, false)
+	cmd.set_button(GSWeaponCommand.BUTTON_LAST, false)
+	cmd.set_button(GSWeaponCommand.BUTTON_DROP, false)
+	var def: GSWeaponDef = player.arsenal.current_def()
+	if tick - since >= player.arsenal.ticks_for(def, def.charge_ticks):
+		player.nade_latch = cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
+		cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
+
+
+## The holder died with the pin out: what is left of the fuse runs on the ground. Server only.
+static func drop_live(game, player) -> void:
+	player.nade_latch = false
+	var since := pin_tick(player)
+	if since < 0 or not game.is_authority or game.projectiles == null:
+		return
+	var arsenal: GSWeaponArsenal = player.arsenal
+	var def: GSWeaponDef = arsenal.current_def()
+	var b := def.tuning as GSWeaponBallistics
+	if b == null or (def.uses_ammo() and arsenal.ammo().take(def.ammo_type, def.cost_per_use) <= 0):
+		return
+	var fuse := arsenal.ticks_for(def, int(def.params[&"fuse_ticks"]))
+	var left := maxi(1, fuse - (game._tick - since))
+	var spawn := GSWeaponSpawn.make(StringName(def.params.get(&"projectile_id", def.id)), player.muzzle_position(),
+		player.controller.state.velocity * 0.5, player.player_id)
+	spawn.tick = game._tick
+	spawn.fuse_ticks = left
+	spawn.damage = b.damage
+	spawn.damage_type = b.damage_type
+	spawn.gravity_scale = maxf(b.gravity_scale, 1.0)
+	spawn.radius = b.radius
+	spawn.life_ticks = maxi(arsenal.ticks_for(def, b.life_ticks), left + 1)
+	spawn.splash_radius = b.splash_radius
+	spawn.splash_damage = b.splash_damage
+	game.projectiles.launch(spawn)
+
+
+## Whether [param spawn] is a grenade whose fuse ran out before it was thrown.
+static func went_off_in_hand(spawn: GSWeaponSpawn) -> bool:
+	return spawn.fuse_ticks <= 0 and spawn.meta.has("cooked_ticks")

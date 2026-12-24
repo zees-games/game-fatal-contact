@@ -7,6 +7,7 @@ const FcPlayer := preload("fc_player.gd")
 const FcBots := preload("fc_bots.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 const CHANNEL := "arena.grenades"
 
@@ -82,8 +83,21 @@ func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	_reach_at = at
 	_reach = float(def.params.get(&"effect_radius", 0.0))
 	# Blast damage stays off: the incendiary's splash was resolved by the projectile layer already.
-	_tell_bots(zones.detonate(g, def), at)
+	var events := zones.detonate(g, def)
+	if g.kind == GSGrenade.FLASH and FcGrenadeCook.went_off_in_hand(spawn):
+		_blind_holder(events, at, spawn.owner_entity)
+	_tell_bots(events, at)
 	GSLog.debug(CHANNEL, "utility grenade went off", {"kind": String(g.kind), "at": at})
+
+
+## A flash in the hand blinds its holder for the whole duration, whichever way they look.
+func _blind_holder(events: Array, at: Vector3, id: int) -> void:
+	var holder: FcPlayer = game.player_for(id)
+	if holder == null or not holder.is_alive():
+		return
+	var left := zones.ledger.blind(id, rules.flash_seconds, 1.0)
+	effect.emit({"fx": Fx.BLIND, "position": at, "radius": 0.0, "seconds": left, "victim": id, "strength": 1.0})
+	events.append({"event": "blind", "victim": id})
 
 
 ## A flashed bot goes blind for the ledger's seconds; a smoke cloud blocks every bot's line of sight.

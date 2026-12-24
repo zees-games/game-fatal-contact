@@ -1,5 +1,6 @@
 extends RefCounted
 
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcContent := preload("fc_content.gd")
 ## How Fatal Contact feeds the shared dropped-weapon layer: building it, the drop key, and the drop on death.
 
@@ -264,7 +265,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 	var def := class_def_of(game, id)
 	var velocity: Vector3 = player.controller.state.velocity
 	var _thrown: int = _drop_key(game, id).step(game.weapon_drops, player.arsenal, player.muzzle_position(),
-		player.aim_direction(), id, held and not (game.has_meta(SWALLOWED) and (game.get_meta(SWALLOWED) as Dictionary).has(id)),
+		player.aim_direction(), id, held and FcGrenadeCook.pin_tick(player) < 0 and not (game.has_meta(SWALLOWED) and (game.get_meta(SWALLOWED) as Dictionary).has(id)),
 		game.get_physics_process_delta_time(), def, velocity)
 	if held and not was:
 		return
@@ -475,6 +476,7 @@ static func look(weapon_id: StringName, now: bool = false) -> Node3D:
 ## Called by the player as it dies, before its arsenal is disabled (a dead arsenal gives up nothing).
 static func drop_for_death(game, player) -> void:
 	reset_drop_key(game, player.player_id)
+	FcGrenadeCook.drop_live(game, player)
 	if game.weapon_drops == null or not game.is_authority or not game.weapon_drops_allowed():
 		return
 	var state: Variant = player.controller.state

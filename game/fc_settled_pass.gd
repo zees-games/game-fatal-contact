@@ -135,7 +135,7 @@ func _weapon_may(player: FcPlayerBody, tick: int) -> bool:
 
 ## [method _may]'s other half, which only this player's own command and turn change within a tick.
 func _body_may(player: FcPlayerBody, fire: GSWeaponCommand) -> bool:
-	if not player.state_row.owns_regen or player.flag_one_hand or player.fire_weapon != 0 or player.late_fire_behind != 0 \
+	if not player.state_row.owns_regen or player.flag_one_hand or player.nade_latch or player.fire_weapon != 0 or player.late_fire_behind != 0 \
 			or not is_nan(player.late_fire_aim.x):
 		return false
 	# The light switch is as it was, and there is no battery to run down.
