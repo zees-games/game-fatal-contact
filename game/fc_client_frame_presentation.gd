@@ -318,6 +318,7 @@ func _fold_alpha() -> void:
 	player.drawn_alpha = net.clock.render_alpha()
 
 ## The server's tag look (RULES) into [FcNameTagRules]'s statics; a handful of dictionary reads, every few frames.
+# hot-script: a rules copy, every TAG_SYNC_FRAMES.
 func _sync_tag_look() -> void:
 	TagRules.enemy_bar_mode = int(game.rule("enemy_bar_mode"))
 	TagRules.enemy_name_mode = int(game.rule("enemy_name_mode"))
@@ -331,6 +332,8 @@ func _sync_tag_look() -> void:
 	TagRules.show_team_names = game.rule("show_team_names") != 0.0
 	TagRules.fade_start = game.rule("tag_fade_start")
 	TagRules.fade_end = game.rule("tag_fade_end")
+	TagRules.server_highlight = game.rule("teammate_highlight") != 0.0
+	TagRules.server_through_walls = game.rule("teammate_walls") != 0.0
 
 
 ## Tells the name tags and health bars what this player picked, what the server allows and who is looking.
@@ -352,11 +355,14 @@ func sync_name_tags(world_mask: int) -> void:
 	TagRules.occluder_mask = world_mask
 
 
+# hot-script: a settings copy, every TAG_SYNC_FRAMES.
 func _sync_tag_settings() -> void:
 	var settings: Object = presentation.settings if presentation != null else null
 	if settings != null:
 		TagRules.client_names = maxi(TagRules.parse(settings.get_string(&"name_tags", "team_hover")), 0)
 		TagRules.client_bars = maxi(TagRules.parse(settings.get_string(&"health_bars", "smart")), 0)
+		TagRules.client_highlight = settings.get_bool(&"teammate_highlight", true)
+		TagRules.client_through_walls = settings.get_bool(&"teammate_through_walls", true)
 		TagRules.screen_scale_min = maxf(float(settings.get_float(&"nametag_min_scale", TagRules.screen_scale_min)), 0.0)
 		TagRules.screen_scale_max = maxf(float(settings.get_float(&"nametag_max_scale", TagRules.screen_scale_max)), 0.0)
 		if hud != null:

@@ -97,6 +97,8 @@ static func _add_video_audio_controls(menu: GSMenu) -> void:
 			.add(GSMenuRow.toggle(GSOwnBodySetting.KEY, "Show legs", "Show your own legs and body when you look down. Off hides them whatever the server or the choice above says."))
 		video.section("Players").add(GSMenuRow.select(&"name_tags", "Name tags", "Whose name floats over their head. The server may allow fewer.",
 				[[&"always", "Everybody"], [&"team", "Team-mates"], [&"team_hover", "Team-mates and under cursor"], [&"hover", "Under cursor"], [&"off", "Off"]])) \
+			.add(GSMenuRow.toggle(&"teammate_highlight", "Team-mate highlight", "A soft glow round your team-mates. The server may turn it off.")) \
+			.add(GSMenuRow.toggle(&"teammate_through_walls", "Team-mates through walls", "See team-mates' highlight, name and health bar through walls. The server may turn it off.")) \
 			.add(GSMenuRow.slider(&"nametag_min_scale", "Name tag, smallest", "Smallest a name tag looks, however far. 0 is no limit.")
 				.formatted(func(v: float) -> String: return "off" if v <= 0.0 else "x%.1f" % v)) \
 			.add(GSMenuRow.slider(&"nametag_max_scale", "Name tag, largest", "Largest a name tag looks, however close. 0 is no limit.")

@@ -69,11 +69,18 @@ var score_key := "0"
 
 ## Some body's side changed or a body was built since [method follow_team_bodies] last settled every body.
 static var follow_dirty: bool = true
+## Set when a body is built or changes side, so the next glow sweep ([code]fc_body_glow.gd[/code]) runs.
+static var glow_dirty: bool = true
+## A team-mate the viewer sees through walls: the occluder test never drops this body.
+var see_through: bool = false
+## Whether the body mesh wears the team-mate glow now.
+var glow_on: bool = false
 
 @export var team: int = 0:
 	set(value):
 		if team != value:
 			follow_dirty = true
+			glow_dirty = true
 			if _row_armed:
 				_row_drop()
 		team = value
@@ -620,7 +627,7 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 	else:
 		_crowd_hidden.clear()
 		for i: int in _crowd_lod.occlusion_candidates():
-			if _crowd_ids[i] != 0 and bodies[i]._behind_world(eye):
+			if _crowd_ids[i] != 0 and not bodies[i].see_through and bodies[i]._behind_world(eye):
 				_crowd_hidden.append(i)
 	var rows: PackedFloat64Array = _crowd_lod.schedule(_crowd_ids, _crowd_hidden, delta, PackedFloat64Array([
 		lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,

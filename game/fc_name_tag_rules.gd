@@ -53,6 +53,14 @@ static func enemy_colour_named(choice: String) -> Color:
 
 
 const FRIEND_COLOUR := Color(0.20, 0.66, 1.0)
+## The team-mate highlight (a glow round the body) and whether it, the team-mate's name and bar show through walls: the player's
+## settings `teammate_highlight` / `teammate_through_walls`, and the server's ceilings (`mp_teammate_highlight`, `mp_teammate_through_walls`).
+static var client_highlight: bool = true
+static var client_through_walls: bool = true
+static var server_highlight: bool = true
+static var server_through_walls: bool = true
+## The faintest the distance fade takes a team-mate's tag that shows through walls: they can be found anywhere on the map.
+const WALLS_OPACITY_FLOOR := 0.65
 static var occluder_mask: int = 0  # physics layers that hide a body from the cursor; 0 skips the test
 
 ## The server's look of the tags (cvars `mp_enemy_*`, `mp_hover_*`, `mp_team_*`, `mp_show_team_names`, `mp_tag_fade_*`; RULES): synced each frame
@@ -173,6 +181,14 @@ static func is_teammate(other_id: int, other_team: int) -> bool:
 	return viewer_team >= 0 and other_id != viewer_id and other_team == viewer_team
 
 
+static func highlight_on() -> bool:
+	return client_highlight and server_highlight
+
+
+static func through_walls_on() -> bool:
+	return client_through_walls and server_through_walls
+
+
 ## Whether the ray [param from] along [param dir] (unit) passes within [constant BODY_RADIUS] of the upright
 ## body standing at [param feet] and [param height] tall, in front of the eye and within [param max_range] (0 = unlimited).
 static func ray_hits_body(from: Vector3, dir: Vector3, feet: Vector3, height: float, max_range: float = MAX_RANGE) -> bool:
@@ -188,8 +204,10 @@ static func ray_hits_body(from: Vector3, dir: Vector3, feet: Vector3, height: fl
 	return (from + dir * t).distance_to(on_segment) <= BODY_RADIUS
 
 
-## The two player settings, declared into the presentation schema.
+## The tags' and the team highlight's player settings, declared into the presentation schema.
 static func declare_settings(s: GSSettingsSchema) -> void:
+	s.add(GSSettingsDef.boolean(&"teammate_highlight", true, &"video").with_description("A soft glow round your team-mates. A server may turn it off (mp_teammate_highlight)."))
+	s.add(GSSettingsDef.boolean(&"teammate_through_walls", true, &"video").with_description("See your team-mates' highlight, name and health bar through walls. A server may turn it off (mp_teammate_through_walls)."))
 	s.add(GSSettingsDef.number(&"nametag_min_scale", screen_scale_min, 0.0, 10.0, &"video").with_description("Smallest a name tag may look on screen, against its size 10 m away. Far tags stop shrinking here. 0 is no limit."))
 	s.add(GSSettingsDef.number(&"nametag_max_scale", screen_scale_max, 0.0, 10.0, &"video").with_description("Largest a name tag may look on screen, against its size 10 m away. Close tags stop growing here. 0 is no limit."))
 	s.add(GSSettingsDef.choice(&"name_tags", &"team_hover", [&"always", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Names over other players' heads: everybody, team-mates, team-mates and whoever your cursor is on, only the cursor, or none. A server may allow fewer (mp_nametags)."))

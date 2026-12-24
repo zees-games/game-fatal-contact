@@ -67,6 +67,7 @@ func _present_frame(delta: float) -> void:
 
 
 ## Presents every body: the remote ones judged from the viewer's camera in one native pass (or per body in script).
+# hot-script: the frame's orchestration; the added call returns early until something changes.
 func _present_bodies(delta: float) -> void:
 	var t := Time.get_ticks_usec()
 	# The camera the viewer sees through (a spectator's or the death view's too), so that no
@@ -86,6 +87,7 @@ func _present_bodies(delta: float) -> void:
 	lap = FcFrameProbe.lap(&"b_setup", lap)
 	var codes := FcPlayer.classify_crowd(bodies, view_eye, view_forward, frustum) if view_cam != null else PackedInt32Array()
 	lap = FcFrameProbe.lap(&"b_classify", lap)
+	FcPlayer.sync_team_glow(bodies)
 	var coded := codes.size() == bodies.size()
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()

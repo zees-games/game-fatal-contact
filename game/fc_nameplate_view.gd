@@ -102,6 +102,8 @@ static var _steady_epoch: int = 1
 static var _steady_rules: int = 0
 ## Whether the library can step the settled tags (`step_tags`), and whether gs-ui can fade a tag alone (`fade`): -1 until probed, once.
 static var _render_has_steady: int = -1
+## Whether gs-sim has `GSSimRemoteRender.keep_tag`, probed once a process.
+static var _tag_has_floor: int = -1
 static var _tag_has_fade: int = -1
 ## The epoch this body's tag settled in (0: not settled), and what the body was then.
 var _tag_steady: int = 0
@@ -182,7 +184,7 @@ static func _open_steady() -> bool:
 		TagRules.client_names, TagRules.client_bars, TagRules.server_names, TagRules.server_bars, TagRules.viewer_id, TagRules.viewer_team,
 		TagRules.bar_colour_mode, TagRules.tag_height, TagRules.enemy_colour, TagRules.enemy_bar_mode,
 		TagRules.enemy_name_mode, TagRules.team_offset_y, TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style,
-		TagRules.show_team_names])
+		TagRules.show_team_names, TagRules.through_walls_on()])
 	if rules != _steady_rules:
 		_steady_rules = rules
 		_steady_epoch += 1
@@ -205,6 +207,7 @@ func _tag_rests() -> bool:
 
 ## Leaves this body's tag to gs-sim from here on, when no hit or hover is still playing on it. [param wanted]: the rules show it;
 ## [param drawn]: its distance does too. A tag the rules hide has nothing to step and is only skipped.
+# hot-script: runs only when a tag settles after a change.
 func _settle_tag(friend: bool, wanted: bool, drawn: bool, opacity: float) -> void:
 	if not _batch_steady or _hurt_age < HEALTH_TAG_SEC or not health.alive or health.max_health <= 0.0 or _view_replay:
 		return
@@ -214,7 +217,15 @@ func _settle_tag(friend: bool, wanted: bool, drawn: bool, opacity: float) -> voi
 		return
 	if wanted:
 		var lift := TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0)
+		var floored := friend and TagRules.through_walls_on()
+		# A gs-sim without keep_tag would fade the tag out past the floor: the script keeps placing it then.
+		if floored and _tag_has_floor < 0:
+			_tag_has_floor = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"keep_tag") else 0
+		if floored and _tag_has_floor == 0:
+			return
 		_render.watch_tag(self, body_mesh, _health_tag, lift, opacity, drawn)
+		if floored:
+			_render.keep_tag(get_instance_id(), TagRules.WALLS_OPACITY_FLOOR)
 		if render_parity:
 			_steady_watched[get_instance_id()] = lift
 	_tag_steady = _steady_epoch
@@ -251,6 +262,7 @@ static func _step_steady_tags() -> void:
 
 ## Render parity's r_tag_steady: every tag gs-sim just stepped against the script's own size, fade and transform for it. [param redone] are the
 ## bodies the script worked out again this frame, whose tags the per-body placement compares.
+# hot-script: the debug comparison of the native pass, not the game's path.
 static func _compare_steady_tags(redone: PackedInt64Array) -> void:
 	var eye := _frame_camera.global_position
 	var screen := _frame_camera.global_basis.orthonormalized()
@@ -263,6 +275,8 @@ static func _compare_steady_tags(redone: PackedInt64Array) -> void:
 			continue
 		var tag: Node3D = body._health_tag
 		var opacity := TagRules.distance_opacity(eye.distance_to(body.global_position))
+		if body.see_through:
+			opacity = maxf(opacity, TagRules.WALLS_OPACITY_FLOOR)
 		if tag == null or not tag.visible:
 			if not _parity_count(&"r_tag_steady", opacity <= 0.003):
 				GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_tag_steady", {"body": str(body.get_path()), "hidden": true, "script_opacity": opacity})  # perf-lint: allow all a render parity mismatch only
@@ -371,8 +385,7 @@ func _present_health_tag(delta: float) -> void:
 	var named := _shown_named
 	var opacity := _shown_opacity
 	var wanted := bar or named
-	if (bar or named) and camera_now != null and TagRules.fade_end > 0.0:
-		opacity *= TagRules.distance_opacity(camera_now.global_position.distance_to(global_position))
+	opacity *= _tag_distance_fade(camera_now, friend) if (bar or named) and camera_now != null and TagRules.fade_end > 0.0 else 1.0
 	if opacity <= 0.003:
 		bar = false
 		named = false
@@ -383,7 +396,7 @@ func _present_health_tag(delta: float) -> void:
 	if _health_tag == null:
 		_health_tag = GSHealthTag.new()
 		add_child(_health_tag)
-
+	_tell_through_walls()
 	# Over the body as drawn, which an offline bot's is between ticks (`interpolate_body`).
 	var over := body_mesh.global_position if body_mesh != null else global_position
 	var tag_at := over + Vector3(0.0, TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0), 0.0)
@@ -426,6 +439,22 @@ func _present_health_tag(delta: float) -> void:
 	# Its bar at rest too: from here only the camera and the body move it.
 	if not _tag_by_script and _health_tag.shown_fraction == clampf(frac, 0.0, 1.0) and _health_tag.trail_fraction == _health_tag.shown_fraction:
 		_settle_tag(friend, true, true, opacity)
+
+
+## The distance fade; a team-mate seen through walls never fades below the floor.
+# hot-script: arithmetic for the tags told by script; gs-sim fades a settled one.
+func _tag_distance_fade(camera: Camera3D, friend: bool) -> float:
+	var faded := TagRules.distance_opacity(camera.global_position.distance_to(global_position))
+	return maxf(faded, TagRules.WALLS_OPACITY_FLOOR) if friend and TagRules.through_walls_on() else faded
+
+
+## Tells the tag the through-walls switch. An older gs-ui has no such member and draws every plate through walls.
+# hot-script: one compare for a tag told by script; written only when the switch changed.
+func _tell_through_walls() -> void:
+	var want := TagRules.through_walls_on()
+	if &"friend_through_walls" in _health_tag and _health_tag.get(&"friend_through_walls") != want:  # perf-lint: allow dynamic_call the shell's gs-ui may lack the member
+		_health_tag.set(&"friend_through_walls", want)  # perf-lint: allow dynamic_call only when the switch changed
+		_tag_told = false
 
 
 ## Hides the tag. An enemy's is left to the crowd stage until something it watches changes; the rest may settle.

@@ -367,7 +367,7 @@ func present_lod_coded(delta: float, code: int, eye: Vector3) -> void:
 	if camera == null and present_lod_enabled:
 		var tier := code & 7
 		# The one part that is not arithmetic: a body in the frustum and past LOD_NEAR is off if the world hides it.
-		if (code & CODE_OCCLUSION) != 0 and _behind_world(eye):
+		if (code & CODE_OCCLUSION) != 0 and not see_through and _behind_world(eye):
 			tier = 5
 		var every := 1
 		var min_dt := 0.0

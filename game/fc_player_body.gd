@@ -7,6 +7,7 @@ const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
 const FcScopeBody := preload("fc_scope_body.gd")
+const FcBodyGlow := preload("fc_body_glow.gd")
 ## How far above its origin a drawn body looks for the floor to stand on, metres ([member GSHumanoidFigure.floor_reach]).
 const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it stands under is in reach
 ## The fastest this game's figures play the run clip (m/s on a 1.8 m body, see [member GSHumanoidFigure.run_clip_max_speed]).
@@ -32,9 +33,8 @@ const OWN_SHADOW_LAYER := 19
 ## The figure [constant OWN_SHADOW_LAYER] was last given to (a new figure gets it once).
 var _own_shadow_figure: Object = null
 
-## Breaks this player's body apart on a death: [param rules] decides how much. Client
-## side, drawing only. [param direction] is the way the killing hit travelled; the seed
-## is the victim and the tick, so every client breaks the same body the same way.
+## Breaks this player's body apart on a death, [param rules] deciding how much. Client side, drawing only. [param direction]
+## is the killing hit's travel; the seed is the victim and the tick, so every client breaks the same body the same way.
 func break_body(
 	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool
 ) -> Node3D:
@@ -42,6 +42,8 @@ func break_body(
 		return null
 
 	var broke: GDScript = load(BODY_BREAK_SCRIPT)
+	# Stripped first: the pieces are copies of the drawn meshes and must not glow.
+	FcBodyGlow.strip(self)
 	var before: Array = broke.visible_meshes(body_mesh)  # perf-lint: allow untyped_array the element type lives in a script loaded by path
 	var made: Node3D = broke.break_apart(
 		body_mesh, get_parent(), rules, global_position, direction, p_seed, true, critical
@@ -58,11 +60,12 @@ func break_body(
 		if held != null and not body_mesh.visible:
 			held.visible = false
 
+	FcBodyGlow.sync(self)
 	return made
 
-## This player's body falls: a ragdoll copied from what is drawn, built in [param yard] as [param death] says.
-## Client side, drawing only; the figure stays hidden until [method _mend_body] draws it on respawn. Null when the
-## style hides bodies or there is no body to copy. [param gun_prop] false leaves the gun to a real dropped weapon.
+## This player's body falls: a ragdoll of what is drawn, built in [param yard] as [param death] says, hidden until [method _mend_body].
+## Client side; null when the style hides bodies. [param gun_prop] false leaves the gun to a real dropped weapon.
+# hot-script: once a death.
 func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Node3D:
 	if yard == null or body_mesh == null or not body_mesh.is_inside_tree():
 		return null
@@ -82,6 +85,7 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 		var _dropped: Variant = yard.drop_prop(held, controller.state.velocity)
 	if gun_shown:
 		held.visible = false
+	FcBodyGlow.strip(self)
 	var made: Node3D = yard.spawn(body_mesh, death, controller.state.velocity)
 	_ragdoll = made as GSPlayerRagdoll
 	_fell = made != null or not body_mesh.visible
@@ -89,6 +93,7 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 		_went_down()
 	if held != null and not _fell:
 		held.visible = gun_shown
+	FcBodyGlow.sync(self)
 	return made
 
 ## The ragdoll the last [method fall_body] built.
@@ -221,6 +226,7 @@ func _went_down() -> void:
 
 ## Puts a broken or fallen body back together once the player is alive again: after this client saw
 ## them dead, or after a grace in case that snapshot never came (a respawn inside one snapshot gap).
+# hot-script: the glow lines run only on a respawn.
 func _mend_body() -> void:
 	if not is_alive():
 		_down_seen_dead = true
@@ -231,12 +237,14 @@ func _mend_body() -> void:
 	if _severed and is_alive() and figure != null:
 		_severed = false
 		figure.mend()
+		FcBodyGlow.sync(self)
 
 	if _fell and is_alive() and body_mesh != null:
 		_fell = false
 		body_mesh.visible = true
 		if held != null:
 			held.visible = held_may_show()
+		FcBodyGlow.sync(self)
 
 	if _broken.is_empty() or not is_alive() or body_mesh == null:
 		return
@@ -248,6 +256,7 @@ func _mend_body() -> void:
 	_broken.clear()
 	_tail_changed()
 	body_mesh.visible = true
+	FcBodyGlow.sync(self)
 
 	if held != null:
 		held.visible = held_may_show()
@@ -265,12 +274,8 @@ func held_may_show() -> bool:
 	var skin: MeshInstance3D = figure.mesh() if figure != null else null
 	return skin == null or skin.visible
 
-## The node a held weapon hangs from, by the name [AwWorldModel] asks for.
-##
-## [b]Duck-typed, which is the whole contract.[/b] `AwWorldModel.attach_to` takes any
-## object answering `attachment(point)`, and Fatal Contact's avatar rig has a body, a head and
-## a crest and no hand — so the player answers for it, with a hand placed where a figure
-## this size holds a gun: chest high, right of centre, in front.
+## The node a held weapon hangs from, by the name [AwWorldModel] asks for: it takes any object answering
+## `attachment(point)`. FC's avatar rig has no hand, so the player answers with one at chest height, right of centre.
 func attachment(point: StringName) -> Node3D:
 	if figure != null:
 		# The person's own hand, which moves with its clips.
@@ -503,9 +508,8 @@ var _team_worn := ""
 var _team_judged := Vector2i(-1, -1)
 
 
-## Rebuilds the body when its side's body changed: a team switch, the server's `team_avatars` or `team_tint`,
-## a team mode starting or ending. Client side, once a frame; a dead player keeps the body it fell as
-## (the ragdoll and the gib are made of it) and changes on the next life.
+## Rebuilds the body on a team switch, a `team_avatars` / `team_tint` change or a team mode starting or ending.
+## Client side, once a frame; a dead player keeps the body it fell as (ragdoll and gibs are made of it).
 func follow_team_body() -> void:
 	var judged := Vector2i(team, FcTeamBodies.version)
 	if judged == _team_judged or body_mesh == null or not is_alive():
@@ -624,6 +628,8 @@ func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
 	body_mesh.name = "Body"
 	add_child(body_mesh)
 	follow_dirty = true
+	glow_dirty = true
+	glow_on = false
 	_refresh_crowd_bits()
 
 	if _wear(avatar):
