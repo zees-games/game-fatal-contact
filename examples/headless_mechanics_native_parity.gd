@@ -141,6 +141,7 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 	FcPlayer.mechanics_checked = 0
 	var rows_before := FcHullGrid.batch_rows
 	FcPlayer.mechanics_misses = 0
+	FcPlayer.kinds_checked = 0
 	var bounds := AABB()
 	for b in boxes:
 		bounds = b.abs() if bounds.size == Vector3.ZERO else bounds.merge(b.abs())
@@ -172,7 +173,11 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 	_check(checked > ROUNDS, "%s (%s): players were marked clear" % [id, lane], "%d" % checked)
 	_check(FcPlayer.mechanics_misses == 0, "%s (%s): no clear tick's full mechanics changed the player" % [id, lane],
 			"%d of %d" % [FcPlayer.mechanics_misses, checked])
+	var told := 0 if not ClassDB.class_has_method(&"GSSimVolumes", &"near_bits") else FcPlayer.kinds_checked
+	print("  %s, %d players: %d ticks near a volume had a kind's left-out scripts verified" % [id, count, told])
+	_check(told > 0 or not ClassDB.class_has_method(&"GSSimVolumes", &"near_bits"),
+			"%s (%s): players near a volume were told which kinds are in reach" % [id, lane], "%d" % told)
 	_game.queue_free()
 	_game = null
 	await get_tree().physics_frame
-	return 4
+	return 5

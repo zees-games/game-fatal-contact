@@ -419,6 +419,7 @@ func _forget_drawn() -> void:
 ## Sends this player through a teleport volume of an imported map, or back to a spawn when they have
 ## fallen out of the bottom of it.
 ## [param clear]: FcVolumePrefilter found the player clear of every pit this tick ([method _volumes_skip]).
+# hot-script: one pit lookup, asked only when GSSimVolumes.near_bits finds a pit in reach; the teleport and spawn are script
 func _follow_map_volumes(clear := false) -> void:
 	if _map == null or not _map.is_imported():
 		return
@@ -426,9 +427,12 @@ func _follow_map_volumes(clear := false) -> void:
 	var feet := controller.state.position
 
 	# On the game tick, never controller.state.tick: the jail's gate opened on it (jail-sim-tick-1).
-	if not clear:
+	var in_reach := _volume_kinds & FcVolumePrefilter.PIT != 0
+	_volume_kinds = FcVolumePrefilter.ALL
+	if not clear and (in_reach or mechanics_verify):
 		var pit := _map.pit_at(feet, _hull_tick)
 		if not pit.is_empty():
+			mechanics_misses += 0 if in_reach else 1
 			controller.teleport(pit["to"], float(pit["yaw"]), 0.0)
 			_post_moved = true
 			_forget_drawn()
@@ -480,16 +484,24 @@ func _run_map_mechanics(start: Vector3, delta: float, clear := false) -> void:
 	global_position = state.position
 	if t_lap != 0: FcFrameProbe.lap(&"pm_pos", t_lap)
 
-## The map's pushes, gravity and conveyors on the state, then the ladder and the water.
+## The map's pushes, gravity and conveyors on the state, then the ladder and the water. A kind of volume that
+## [method FcVolumePrefilter.kinds_near] finds out of reach is not run; once one moved the player, the rest all are.
+# hot-script: only for a player near a volume, and only the steps gs-sim names; ladder and swim are scripts a mod may replace
 func _map_volumes_act(start: Vector3, delta: float) -> void:
 	var state := controller.state
-	_map.mechanics.simulate(controller.motor, state, start, delta)
-	if not ladder.volumes.is_empty():
+	var feet := state.position
+	var kinds: int = FcVolumePrefilter.ALL if volume_pre == null or not mechanics_native else volume_pre.kinds_near(self, start)
+	if kinds & FcVolumePrefilter.BRUSH != 0:
+		_map.mechanics.simulate(controller.motor, state, start, delta)
+		if state.position != feet:
+			kinds = FcVolumePrefilter.ALL
+	if kinds & FcVolumePrefilter.LADDER != 0 and not ladder.volumes.is_empty():
 		ladder.update(controller.motor, state)
 	# The swim mode puts a player in only when the waist is in the water: ask the map's grid first.
-	if not swim.volumes.is_empty() and state.mode != ladder.mode_id \
+	if kinds & FcVolumePrefilter.WATER != 0 and not swim.volumes.is_empty() and state.mode != ladder.mode_id \
 			and _map.mechanics.water_holds(state.position + Vector3.UP * swim.waist):
 		swim.update(controller.motor, state)
+	_volume_kinds = kinds if state.position == feet else FcVolumePrefilter.ALL
 
 
 ## Cvar [code]fc_mechanics_native[/code]: 1 lets FcGame's batched loop mark the players gs-sim finds clear of every
@@ -502,9 +514,13 @@ static var mechanics_verify := false
 static var mechanics_skips: int = 0
 static var mechanics_checked: int = 0
 static var mechanics_misses: int = 0
+## Ticks near a volume whose left-out kinds [method FcVolumePrefilter._verify_kinds] ran.
+static var kinds_checked: int = 0
 
 ## The game tick FcVolumePrefilter last found this player's tick start clear of every map volume on.
 var _volumes_clear_tick := -1
+## The kinds of volume [method _map_volumes_act] found in reach this tick, for the pit lookup after it; all until it ran.
+var _volume_kinds := FcVolumePrefilter.ALL
 ## The game tick this player was last asked about (marked clear or not): the one-by-one loop asks only the rest.
 var _volumes_asked_tick := -1
 ## The game's FcVolumePrefilter, for the one-by-one loop ([method FcVolumePrefilter.mark_one]); null asks nothing.

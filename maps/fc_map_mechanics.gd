@@ -347,9 +347,8 @@ func water_holds(point: Vector3) -> bool:
 	if _grid_water == null or _grid_water.size() != water.size():
 		_grid_water = FcBoxGrid.new()
 		_grid_water.build(water)
-	var near := PackedInt32Array()
-	_grid_water.query(AABB(point, Vector3.ZERO), near)
-	for i in near:
+	_grid_water.query(AABB(point, Vector3.ZERO), _near)
+	for i in _near:
 		if water[i].has_point(point):
 			return true
 	return false
