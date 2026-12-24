@@ -289,7 +289,7 @@ func _play(native: bool, turn: bool, quiet: bool = false, walk: int = 0, walk_qu
 				row.append_array([p.global_position.x, p.global_position.y, p.global_position.z, p._command.slot, p._command.buttons, p._command.yaw, p._command.pitch])
 			# Now and then: the read takes the lent spread state back.
 			if tick_index % 47 == 46:
-				var _a := row.append(p.weapons.spread_now())
+				var _a := row.append(p.arsenal.spread_now())
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame

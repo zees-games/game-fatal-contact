@@ -43,6 +43,12 @@ func ready(delta: float) -> Object:
 	return _native
 
 
+## Lets go of the players the pass holds.
+func clear() -> void:
+	if _native != null:
+		_native.clear()
+
+
 ## Whether [param player] leaves its settled turns as the stock scripts do. The muzzle is always asked of its script.
 static func is_plain(player: Object) -> bool:
 	return not GSNativeHooks.overridden(player, FcPlayerBody, PLAYER_HOOKS, "roster leave") \

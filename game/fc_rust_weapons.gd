@@ -119,9 +119,10 @@ func can_run() -> bool:
 	return _broken.is_empty()
 
 
-## The batched loop is about to run: the seated players' turns are left for [method run].
+## The batched loop is about to run: the seated players' turns are left for [method run]. Not under
+## [member FcPlayerBody.lane_verify]: a turn taken there asks no lane, so there would be none to compare.
 func arm() -> bool:
-	armed = turns_on
+	armed = turns_on and not FcPlayerBody.lane_verify
 	if armed and _loops != null:
 		_loops.arm(_players)
 	elif armed:

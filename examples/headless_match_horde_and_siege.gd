@@ -646,6 +646,7 @@ const SPACE_QUERY_FILES := {
 	"game/fc_bots_world_sight.gd": "tick",
 	"game/fc_drops.gd": "tick",
 	"game/fc_glass_trace.gd": "tick",
+	"game/fc_killcam_bodies.gd": "client",
 	"game/fc_map_io.gd": "tick",
 	"game/fc_projectile_rows.gd": "tick",
 	"game/fc_props.gd": "tick",

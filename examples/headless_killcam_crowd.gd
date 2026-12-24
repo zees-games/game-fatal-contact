@@ -196,7 +196,8 @@ func _nearest_bot(bots: Dictionary, me: Object) -> Object:
 	var best_d := INF
 	for id in bots:
 		var b: Object = bots[id]
-		if not b.is_alive():
+		# A teammate's shot does no damage (Solo plays team deathmatch), so he is no killer.
+		if not b.is_alive() or (me.team != 0 and b.team == me.team):
 			continue
 		var d: float = (b as Node3D).global_position.distance_to((me as Node3D).global_position)
 		if d < best_d:
