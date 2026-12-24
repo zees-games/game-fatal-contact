@@ -307,7 +307,39 @@ func _test_weapons_over_the_wire() -> void:
 
 	_test_replays_are_silent(own)
 	_test_launch_flies_on_client(own)
+	_test_switch_keeps_counts(own)
 	_done()
+
+
+## A snapshot from before the owner's predicted switch still counts the gun they put away: it must not be
+## written onto the one now in hand (the HUD read the Derringer with the launcher's 4 | 8).
+func _test_switch_keeps_counts(own: FcPlayerNet) -> void:
+	var arsenal := own.player.arsenal
+	var held := arsenal.current()
+	var other := 0
+	for slot: int in arsenal.slots():
+		if slot != arsenal.current_slot():
+			other = slot
+			break
+	_check(held != null and other != 0, "the owner carries a second weapon to switch from", str(arsenal.slots()))
+	if held == null or other == 0:
+		return
+	var was := [own.net_slot, own.net_magazine, own.net_reserve]
+	var pool := arsenal.ammo().count(held.def.ammo_type)
+	var rounds := held.magazine
+	own.net_slot = other
+	own.net_magazine = rounds + 3
+	own.net_reserve = pool + 5
+	own._push_weapons()
+	_check(
+		held.magazine == rounds and arsenal.ammo().count(held.def.ammo_type) == pool,
+		"the last weapon's counts stay off the one in hand",
+		"%d | %d against %d | %d" % [held.magazine, arsenal.ammo().count(held.def.ammo_type), rounds, pool]
+	)
+	own.net_slot = was[0]
+	own.net_magazine = was[1]
+	own.net_reserve = was[2]
+	_pump(TICK_RATE)
 
 
 ## A replayed tick draws nothing; a fresh tick below the newest one simulated (the clock snapped back) is

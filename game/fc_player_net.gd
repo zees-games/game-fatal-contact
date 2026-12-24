@@ -585,7 +585,8 @@ func _push_weapons() -> void:
 			_remote_push_note()
 
 	if owned:
-		GSWeaponNetSync.correct_ammo(self, player.arsenal)
+		# The counts are the slot the server held; over a predicted switch that is the other gun, so null (no write).
+		GSWeaponNetSync.correct_ammo(self, player.arsenal if net_slot == player.arsenal.current_slot() else null)
 		GSWeaponNetSync.correct_fire_mode(self, player.arsenal)
 		player.mirrored = false
 		return
