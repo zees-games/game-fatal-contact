@@ -104,20 +104,18 @@ func _ragdoll() -> void:
 	add_child(yard)
 	var spawned := [0]
 	var _c := yard.spawned.connect(func(_r: GSPlayerRagdoll) -> void: spawned[0] += 1)
+	# Counted as they enter: prewarm draws its figure for a frame, builds the body after it and frees it 2 physics frames later, so a look
+	# at the yard between frames can miss it. Awaited whole, so the check below reads the yard after the prewarm, however slow the box.
+	var built := [0]
+	var _e := yard.child_entered_tree.connect(func(child: Node) -> void: built[0] += int(child is GSPlayerRagdoll))
 	var t0 := Time.get_ticks_usec()
-	yard.prewarm()
+	await yard.prewarm()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
-	# Checked before any frame: prewarm builds the body synchronously and frees it after 2 physics frames, and one
-	# process frame on a loaded box can run 2 physics steps (catch-up), so a check after a frame saw an empty yard.
-	var built := 0
-	for child in yard.get_children():
-		if child is GSPlayerRagdoll:
-			built += 1
-	_check(built > 0, "the prewarm built a body in the yard", str(built))
+	_check(built[0] > 0, "the prewarm built a body in the yard", str(built[0]))
 	for i in 6:
 		await get_tree().physics_frame
 	await _frames(2)
 	_check(yard.get_child_count() == 0, "and dropped it: nothing is left in the yard", str(yard.get_child_count()))
 	_check(spawned[0] == 0, "and announced nothing", str(spawned[0]))
-	print("  ragdoll prewarm call %.2f ms" % ms)
+	print("  ragdoll prewarm %.2f ms, frames included" % ms)
 	yard.queue_free()
