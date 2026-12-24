@@ -435,7 +435,10 @@ func _late_views_end() -> void:
 		(_late_views.spare as Node).queue_free()
 	_late_views = {}
 
-## A hidden view model like the player's, under [param cam], to build weapon views on.
+const SPARE_FINISH: Array[StringName] = [
+	&"finish_materials", &"finish_metal", &"finish_metal_roughness", &"finish_polymer_roughness", &"finish_wood_roughness", &"finish_lift"
+]
+## A hidden view model like the player's, under [param cam], to build weapon views on. Built by calls and never drawn, so its own frame is off.
 func _spare_view(cam: Camera3D) -> AwViewModel:
 	var spare := AwViewModel.new()
 	spare.name = "WeaponPrewarm"
@@ -444,13 +447,10 @@ func _spare_view(cam: Camera3D) -> AwViewModel:
 	spare.feel = view_model.feel
 	spare.view_layer = view_model.view_layer
 	spare.hands_depth_comp = view_model.hands_depth_comp
-	spare.finish_materials = view_model.finish_materials
-	spare.finish_metal = view_model.finish_metal
-	spare.finish_metal_roughness = view_model.finish_metal_roughness
-	spare.finish_polymer_roughness = view_model.finish_polymer_roughness
-	spare.finish_wood_roughness = view_model.finish_wood_roughness
-	spare.finish_lift = view_model.finish_lift
+	for finish: StringName in SPARE_FINISH:
+		spare.set(finish, view_model.get(finish))
 	spare.visible = false
+	spare.process_mode = Node.PROCESS_MODE_DISABLED
 	cam.add_child(spare)
 	return spare
 

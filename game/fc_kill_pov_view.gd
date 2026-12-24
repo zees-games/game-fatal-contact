@@ -144,6 +144,7 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 		hands.get_parent().remove_child(hands)
 	lap = FcFrameProbe.lap(&"kv_rig", lap)
 	cam.add_child(hands)
+	hands.set_process(false)  # _move_hands steps it, once a frame
 	lap = FcFrameProbe.lap(&"kv_attach", lap)
 	_mount_arms(cam)
 	lap = FcFrameProbe.lap(&"kv_arms", lap)
@@ -499,6 +500,7 @@ func _swap_rig(id: StringName) -> bool:
 	if hands.get_parent() != null:
 		hands.get_parent().remove_child(hands)
 	cam.add_child(hands)
+	hands.set_process(false)
 	_grip = null
 	_depth = 1.0
 	_pose = &""
@@ -651,7 +653,8 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 	hands.drive(Vector2(rad_to_deg(look.y), rad_to_deg(look.x)), aux[11], flags & KillPov.GROUNDED != 0 or aux[11] == 0.0, flags & KillPov.CROUCHED != 0)
 	for outcome in recoil.shots(aux, get_process_delta_time()):
 		_fired(id, outcome, cam)
-	hands.advance(get_process_delta_time())
+	# Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice a frame.
+	hands._process(get_process_delta_time())
 	if arms != null:
 		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
