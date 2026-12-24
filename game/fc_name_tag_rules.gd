@@ -41,6 +41,11 @@ static var tag_scale: float = 0.9
 static var screen_scale_min: float = 0.6
 static var screen_scale_max: float = 1.0
 const REFERENCE_DISTANCE := 10.0
+## The tallest a name plate may stand on screen, as a part of the screen's height, at a [member screen_scale_max] of 1. The scale above
+## holds a tag by its distance alone; this holds the picture, so an aimed scope and a face at arm's length do not blow it up either.
+const SCREEN_MAX := 0.035
+## Of the tags that overlap on screen only the first is drawn (`cl_nametag_declutter`).
+static var declutter: bool = true
 static var tag_height: float = 1.62  # the avatar stands 1.37 m (72 units): the tag floats about 0.25 m over the head
 ## The default enemy tag colour: a full, saturated red; gs-ui fills the enemy's name plate with it under white text.
 const ENEMY_COLOUR := Color(0.92, 0.02, 0.02)
@@ -96,6 +101,11 @@ static func distance_scale(base: float, distance: float) -> float:
 	if screen_scale_min > 0.0:
 		held = maxf(held, screen_scale_min)
 	return base * held / multiple
+
+
+## The cap gs-ui's [code]GSHealthTag.screen_max[/code] gets: it grows with a largest size the player set above 1, and 0 (no limit) lifts it.
+static func screen_max() -> float:
+	return SCREEN_MAX * maxf(screen_scale_max, 1.0) if screen_scale_max > 0.0 else 0.0
 
 
 ## Whether an enemy's tag part set to [param mode] (0 never, 1 on hover, 2 always) draws when the cursor is [param hovered].

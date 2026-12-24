@@ -383,8 +383,43 @@ func sync_name_tags(world_mask: int) -> void:
 	TagRules.occluder_mask = world_mask
 
 
+## Seconds between two sweeps that keep a crowd's tags off each other (gs-ui's [code]GSTagDeclutter[/code]); the tags ease between them.
+## On a [Timer], so a frame without a sweep runs no script for it.
+const TAG_SWEEP_SEC := 0.1
+## The gs-ui API level with the sweep and the size cap; an older one draws its tags as before.
+const TAG_DECLUTTER_LEVEL := 44
+var _tag_declutter: RefCounted = null
+
+
+# hot-script: once a client, from the settings copy.
+func _start_tag_sweep() -> void:
+	if GSAddonApi.build_level("gs_ui") < TAG_DECLUTTER_LEVEL:
+		return
+	_tag_declutter = (load("res://addons/gs_ui/hud/gs_tag_declutter.gd") as GDScript).new()  # perf-lint: allow all once a client; by path, an older gs-ui has no such class
+	var timer := Timer.new()  # perf-lint: allow all once a client
+	timer.name = "TagSweep"
+	timer.wait_time = TAG_SWEEP_SEC
+	timer.autostart = true
+	timer.timeout.connect(func() -> void: _sweep_tags(get_viewport().get_camera_3d()))  # perf-lint: allow all once a client
+	add_child(timer)
+
+
+## Of the tags that overlap on [param camera]'s screen only the first stays: an enemy's before a team-mate's, then the nearest.
+# hot-script: every TAG_SWEEP_SEC.
+func _sweep_tags(camera: Camera3D) -> void:
+	if _tag_declutter == null or game == null:
+		return
+	_tag_declutter.set(&"enabled", TagRules.declutter)  # perf-lint: allow dynamic_call every TAG_SWEEP_SEC; an older gs-ui has no such class
+	for p: FcPlayer in game.players():
+		if p != player:
+			_tag_declutter.call(&"add", p._health_tag)  # perf-lint: allow dynamic_call every TAG_SWEEP_SEC; an older gs-ui has no such class
+	_tag_declutter.call(&"sweep", camera)  # perf-lint: allow dynamic_call every TAG_SWEEP_SEC; an older gs-ui has no such class
+
+
 # hot-script: a settings copy, every TAG_SYNC_FRAMES.
 func _sync_tag_settings() -> void:
+	if _tag_declutter == null:
+		_start_tag_sweep()
 	var settings: Object = presentation.settings if presentation != null else null
 	if settings != null:
 		TagRules.client_names = maxi(TagRules.parse(settings.get_string(&"name_tags", "team_hover")), 0)
@@ -393,6 +428,7 @@ func _sync_tag_settings() -> void:
 		TagRules.client_through_walls = settings.get_bool(&"teammate_through_walls", true)
 		TagRules.screen_scale_min = maxf(float(settings.get_float(&"nametag_min_scale", TagRules.screen_scale_min)), 0.0)
 		TagRules.screen_scale_max = maxf(float(settings.get_float(&"nametag_max_scale", TagRules.screen_scale_max)), 0.0)
+		(GSHealthTag as Script).set(&"screen_max", TagRules.screen_max())  # perf-lint: allow dynamic_call every TAG_SYNC_FRAMES; an older gs-ui has no such static
 		if hud != null:
 			hud.hint_mode = StringName(str(settings.get_string(&"hud_key_hints", "first")))
 			hud.hint_seconds = float(settings.get_float(&"hud_key_hints_sec", 30.0))

@@ -506,10 +506,18 @@ func _check_tag_colours(Rules) -> void:
 		add_child(tag)
 		tag.update(1.0, false, true, "Ann", false, 0.016, Rules.bar_tone(false))
 		var l := _lum(Rules.ENEMY_COLOURS[key])
-		var l_ink := _lum(tag._label.modulate)
+		var l_ink := _lum(tag._label.get(&"modulate") if &"modulate" in tag._label else tag._label.get(&"_ink"))
 		_check((maxf(l, l_ink) + 0.05) / (minf(l, l_ink) + 0.05) >= 3.0, "the name reads on the %s plate" % key)
 		tag.queue_free()
 	Rules.enemy_colour = Rules.ENEMY_COLOUR
+	var largest: float = Rules.screen_scale_max
+	var caps: Array[float] = []
+	for scale: float in [0.0, 0.5, 1.0, 2.0]:
+		Rules.screen_scale_max = scale
+		caps.append(Rules.screen_max())
+	Rules.screen_scale_max = largest
+	_check(caps == [0.0, Rules.SCREEN_MAX, Rules.SCREEN_MAX, Rules.SCREEN_MAX * 2.0],
+		"the plate's cap on screen follows the player's largest size, and 0 lifts it", str(caps))
 	_check(Rules.tag_scale >= 0.85 and Rules.tag_scale < 1.0 and Rules.tag_height < 2.25, "the tag is big enough to read, no bigger than the original, and lower")
 
 

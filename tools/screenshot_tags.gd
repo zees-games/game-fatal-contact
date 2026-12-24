@@ -9,6 +9,7 @@ const OUT_DIR := "res://screenshots"
 const DISTANCE := 5.0
 const SPREAD := 1.7
 const CHEST := 1.1
+const LOAD_CAP_SEC := 400.0
 
 var client: Node = null
 var _bots: Array = []
@@ -42,6 +43,23 @@ func _clear(from: Vector3, dir: Vector3, limit: float) -> float:
 func _floor_under(at: Vector3, floor_y: float) -> bool:
 	var hit = client.get("game").combat.trace.ray(at + Vector3.UP, Vector3.DOWN, 2.0)
 	return hit.ok() and absf(hit.point.y - floor_y) < 0.4
+
+
+## Waits until the loading cover has been gone for two seconds; false when it never leaves.
+func _loaded() -> bool:
+	var clear_since := -1
+	var until := Time.get_ticks_msec() + int(LOAD_CAP_SEC * 1000.0)
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		var gate = client.get("gate")
+		var up: bool = gate == null or not gate.is_open() or gate.is_cover_showing() or client.get("_bots").size() < 3
+		if up:
+			clear_since = -1
+		elif clear_since < 0:
+			clear_since = Time.get_ticks_msec()
+		elif Time.get_ticks_msec() - clear_since > 2000:
+			return true
+	return false
 
 
 ## Stands three bots in a row across the view, facing the player; returns the yaw the player must face.
@@ -90,7 +108,10 @@ func _shot(name: String) -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
-	await _wait(32.0)
+	if not await _loaded():
+		push_error("screenshot_tags: the loading cover never left")
+		quit(1)
+		return
 	var yaw := _stage()
 	client.get("_sampler").look_at_angles(yaw, 0.0)
 	var settings = client.get("presentation").settings
@@ -104,4 +125,59 @@ func _run() -> void:
 		# Each bot's tag eases to its health: wait it out, and keep the bots in place.
 		await _wait(2.5)
 		await _shot(mode)
+	await _crowd(yaw)
 	quit()
+
+
+## Stands the bots [param ahead] metres in front along [param yaw], [param apart] metres from each other sideways and [param deep] in depth.
+func _place(yaw: float, ahead: float, apart: float, deep: float) -> void:
+	var feet: Vector3 = client.get("player").controller.state.position
+	for i in _bots.size():
+		var spot := feet + _dir_of(yaw) * (ahead + deep * i) + _dir_of(yaw + 90.0) * (float(i - 1) * apart)
+		_bots[i].controller.teleport(spot + Vector3.UP * 0.05, yaw + 180.0, 0.0)
+
+
+## The tags against each other, at arm's length, down the sights and behind the hands (fc-footage-1217-hud): each with the sweep's
+## switch and the plate's cap at their defaults, the bunch once more without the sweep.
+func _crowd(yaw: float) -> void:
+	var settings = client.get("presentation").settings
+	var _a = settings.set_value(&"name_tags", "always")
+	var _b = settings.set_value(&"health_bars", "always")
+	var rules: GDScript = load("res://game/fc_name_tag_rules.gd")
+	var game = client.get("game")
+	for rule: String in ["enemy_bar_mode", "enemy_name_mode"]:
+		game.movement_rules[rule] = 2.0
+	var look = client.get("_sampler")
+	_place(yaw, 4.0, 0.35, 0.8)
+	await _wait(1.5)
+	await _shot("bunched")
+	rules.set(&"declutter", false)
+	await _wait(0.6)
+	await _shot("bunched_all")
+	rules.set(&"declutter", true)
+	_place(yaw, 1.3, 1.2, 0.0)
+	await _wait(1.0)
+	await _shot("close")
+	# Looking up brings the tag down onto the gun and the hands.
+	for pitch: float in [15.0, 30.0]:
+		look.look_at_angles(yaw, pitch)
+		await _wait(0.6)
+		await _shot("hands_%d" % int(pitch))
+	var arsenal = client.get("player").arsenal
+	for slot: int in arsenal._slots.keys():
+		var _e = arsenal.equip(slot)
+		await _wait(1.2)
+		await _shot("slot_%d" % slot)
+	# The last slot is the grenade: higher still, so the plate lands behind it.
+	for pitch: float in [36.0, 40.0]:
+		look.look_at_angles(yaw, pitch)
+		await _wait(0.6)
+		await _shot("grenade_%d" % int(pitch))
+	look.look_at_angles(yaw, 0.0)
+	_place(yaw, 5.0, 1.7, 0.0)
+	var _r = arsenal.equip(3)
+	await _wait(1.5)
+	Input.action_press(preload("../game/fc_bindings.gd").AIM)
+	await _wait(0.8)
+	await _shot("ads")
+	Input.action_release(preload("../game/fc_bindings.gd").AIM)

@@ -143,9 +143,6 @@ func _ready() -> void:
 		# By name: a no-op against an fc-weapons older than the switch.
 		(AwWorldModel as Script).set(&"person_carry", false)
 	_sim_lane_flags()
-	if args.has("tag-fade"):
-		# By name: a gs-ui older than the switch has no label_fade_transparency (always the text-colour fade).
-		(GSHealthTag as Script).set(&"label_fade_transparency", int(args["tag-fade"]) != 0)
 	if args.has("ragdoll-native"):
 		# By name: the bench also runs against a gs-player-char older than the switch.
 		(GSPlayerRagdoll as Script).set(&"native_pose", int(args["ragdoll-native"]) != 0)

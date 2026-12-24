@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 42
-const CHECKS := 556
+const CHECKS := 559
 
 var _entered := 0
 var _completed := 0
@@ -690,7 +690,38 @@ func _check_eye_spectate_hides_watched(g: FcGame, me: FcPlayer, client: FcClient
 		"watching through somebody's eye hides their live body, and it is back once you respawn (back %s)" % watched.body_mesh.visible,
 		", ".join(seen))
 	_check_click_notice_retired(client)
+	_check_tags_apart(g, client)
 	g.remove_player(13)
+
+
+## Two players behind one another do not stack their name tags: the nearer one's stays, `cl_nametag_declutter 0` draws both. A gs-ui
+## without the sweep (before API 44) draws both as before.
+func _check_tags_apart(g: FcGame, client: FcClient) -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.global_position = Vector3(0.0, 50.0, 0.0)
+	var tags: Array[GSHealthTag] = []
+	for i in 2:
+		var added: GSResult = g.add_player(14 + i, "Tag %d" % i)
+		var body: FcPlayer = added.value
+		var tag := GSHealthTag.new()
+		body.add_child(tag)
+		body._health_tag = tag
+		tag.global_position = Vector3(0.1 * i, 50.0, -6.0 - 2.0 * i)
+		tag.update(1.0, false, true, body.display_name, false, 0.016)
+		tag.visible = true
+		tags.append(tag)
+	var swept := GSAddonApi.build_level("gs_ui") >= client.TAG_DECLUTTER_LEVEL
+	client._sync_tag_settings()
+	client._sweep_tags(camera)
+	_check(not swept or (not tags[0].cluttered and tags[1].cluttered), "of two tags in one place the nearer is drawn and the other makes way")
+	client.TagRules.declutter = false
+	client._sweep_tags(camera)
+	client.TagRules.declutter = true
+	_check(not swept or not tags[1].cluttered, "and cl_nametag_declutter 0 draws them both")
+	for i in 2:
+		g.remove_player(14 + i)
+	camera.queue_free()
 
 
 ## "Click to play" comes down once the mouse drives the view, however it got captured, and stays while it is free.
