@@ -151,11 +151,11 @@ The aim drifts on its own, a little for ordinary guns, more for heavy ones (the 
 | Cvar | Default | What |
 |---|---|---|
 | `fc_sway` | 1 | Multiplier over every amount below (0 = off) |
-| `fc_sway_degrees` | 0.08 | Ordinary gun at the hip |
+| `fc_sway_degrees` | 0.13 | Ordinary gun at the hip |
 | `fc_sway_aimed` | 0.7 | Share left while aiming an unscoped gun |
-| `fc_sway_heavy_degrees` | 0.3 | Heavy weapon at the hip |
+| `fc_sway_heavy_degrees` | 0.38 | Heavy weapon at the hip |
 | `fc_sway_sniper_degrees` | 0.35 | Scoped rifle, aimed |
-| `fc_sway_sniper_hip_degrees` | 0.2 | Scoped rifle at the hip |
+| `fc_sway_sniper_hip_degrees` | 0.25 | Scoped rifle at the hip |
 | `fc_breath_hold_sec` | 4 | Seconds of held breath (0 = no limit) |
 | `fc_breath_recover_sec` | 5 | Seconds to get a whole breath back |
 | `fc_breath_sway` | 0.08 | Share of the sway left while holding |
