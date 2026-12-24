@@ -49,6 +49,7 @@ func _run() -> void:
 	# harness fires every eighth tick. Before the disconnect, which takes the killer away.
 	_test_hits_and_medals_reach_clients()
 	_test_solid_players_predicted()
+	_test_side_change_is_sent_at_once()
 	_test_disconnect()
 	_test_monsters_reach_a_client()
 	await _test_toys_reach_a_client()
@@ -66,6 +67,55 @@ func _run() -> void:
 		"%d: %s" % [seen.size(), ", ".join(seen.slice(0, 3))])
 
 	_report_sections(_entered, _completed, SECTIONS, CHECKS - _skipped_checks)
+
+
+## A side change is on the wire the tick it happens, not on the next fifteenth: every marker reads the side.
+func _test_side_change_is_sent_at_once() -> void:
+	print("")
+	_section("[a side change is sent at once]")
+
+	var game := _make_game(true, FcMode.team_deathmatch())
+	var net := _make_manager(true, &"sides", 1)
+	var bridge := FcNetBridge.new()
+	bridge.name = "SidesBridge"
+	add_child(bridge)
+	_check(bridge.attach(game, net).ok, "the bridge attaches")
+	_start(net)
+	var sent: Array[PackedByteArray] = []
+	var link := FcNetLink.new()
+	link.bridge = bridge
+	link.is_server = true
+	link.loopback = func(method: StringName, _peer: int, payload: PackedByteArray) -> void:
+		if method == &"event":
+			sent.append(payload)
+	bridge.link = link
+	_check(bridge.add_player(2, 31, "Ann").ok, "a player joins the team game")
+	bridge.mark_ready(2)
+	for tick in range(1, 17):
+		bridge.server_tick(tick)
+
+	# Ticks 17 and 18: neither is one the fifteenth-tick look falls on.
+	sent.clear()
+	var side := 2 if game.team_of(31) == 1 else 1
+	_check(game.match_node.switch_team("31", side, 17).ok, "the player changes side")
+	bridge.server_tick(17)
+	_check(("31:%d" % side) in bridge._teams_wire.split(";")
+		and sent.has(bridge.encode_event(FcEvents.Kind.TEAM, bridge._teams_wire.to_utf8_buffer())),
+		"the new side is sent on the same tick", bridge._teams_wire)
+
+	sent.clear()
+	_check(bridge.add_player(3, 32, "Bo").ok, "a teammate joins")
+	bridge.server_tick(18)
+	_check(("32:%d" % game.team_of(32)) in bridge._teams_wire.split(";")
+		and sent.has(bridge.encode_event(FcEvents.Kind.TEAM, bridge._teams_wire.to_utf8_buffer())),
+		"and their side is sent on the next tick", bridge._teams_wire)
+
+	bridge.link = null
+	link.free()
+	bridge.free()
+	net.free()
+	game.free()
+	_done()
 
 
 ## FcClient's platform layer and HUD as `_build_platform` wires them: a refused workbench or map-editor key reaches

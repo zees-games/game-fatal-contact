@@ -1,5 +1,6 @@
 extends GSGameCheckSuite
 
+const FcMode := preload("../game/fc_mode.gd")
 const FcTestToys := preload("fc_test_toys.gd")
 const HeadlessNetSteps := preload("headless_net_steps.gd")
 
@@ -52,7 +53,7 @@ var SNAPSHOT_RATE: int:
 const RUN_TICKS := 96
 const LOSS_EVERY := 5
 
-const CHECKS := 316
+const CHECKS := 324
 
 ## The imported combat surf map the map-sync section also follows a client onto, and how
 ## many checks that adds. Without fc-surf-dm-maps linked they are skipped and said so, and
@@ -65,7 +66,7 @@ var _skipped_checks := 0
 ## runtime error inside a section aborts that function and nothing says so; a section that
 ## bailed out early after a failed guard is counted as not finished on purpose. The CHECKS
 ## total is the other half — see docs/testing.md.
-const SECTIONS := 27
+const SECTIONS := 28
 
 var _entered := 0
 var _completed := 0
@@ -143,8 +144,10 @@ func _workbench_revocations(c: Dictionary) -> void:
 	_check(not remote.permit_actor("remote:boss", "cvar"), "and revokes the server-made actors")
 
 
-func _make_game(authority: bool) -> FcGame:
+func _make_game(authority: bool, mode: FcMode = null) -> FcGame:
 	var game := FcGame.new()
+	if mode != null:
+		game.mode = mode
 	game.name = "Arena%s" % ("Server" if authority else str(_clients.size()))
 	game.tick_rate = TICK_RATE
 	game.score_limit = 50

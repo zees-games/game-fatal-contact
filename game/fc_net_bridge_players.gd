@@ -612,14 +612,14 @@ func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
 var _teams_wire := ""
 ## The two messages below out of the scoreboard's native table.
 var _score_wire := FcScoreWire.new()
+var _sides_sig := 0  ## Without the native table: roster and sides last broadcast, as one number.
 
 
-## Sends who is on which side to [param peer_id] (0 for everyone) when it changed, checked a few times a second.
+## Sends who is on which side to [param peer_id] (0 for everyone) on the tick it changed.
 func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
 	if game == null:
 		return
-	if peer_id == 0 and not force and tick % 15 != 0:
-		return
+	var due := peer_id != 0 or force or tick % 15 == 0
 	var text := ""
 	if not game.teams().is_empty():
 		var ids: Array[int] = game.player_ids()
@@ -628,10 +628,19 @@ func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
 				return
 			text = _score_wire.sides_text()
 		else:
+			var sig := ids.size()
+			for id: int in ids:
+				sig = (sig * 31 + id) * 31 + game.team_of(id)
+			if not due and sig == _sides_sig:
+				return
+			if peer_id == 0:
+				_sides_sig = sig
 			var parts := PackedStringArray()
 			for id in ids:
 				parts.append("%d:%d" % [id, game.team_of(id)])
 			text = ";".join(parts)
+	elif not due:
+		return
 	if peer_id == 0:
 		if text == _teams_wire:
 			return
@@ -650,7 +659,7 @@ var _scores_wire := PackedByteArray()
 func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 	if game == null or game.match_node == null or game.match_node.scoreboard == null:
 		return
-	# Not on the tick _send_teams looks: each walks every player.
+	# Not on the tick the script's _send_teams looks: each walks every player.
 	if peer_id == 0 and not force and tick % 15 != 8:
 		return
 	var board: GSScoreboard = game.match_node.scoreboard
