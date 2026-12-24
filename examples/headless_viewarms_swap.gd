@@ -177,7 +177,9 @@ func _cycle(me: Node, loadout: Array) -> void:
 	await _seconds(0.5)
 	_section("reload walking into a wall" + tag)
 	var home: Transform3D = me.global_transform
+	var facing := _facing_a_wall(home)
 	for slot in [slots[1], slots[2]]:
+		me.spawn(facing, 0)
 		await _reload_at_wall(me, loadout, slot)
 		me.spawn(home, 0)  # off the wall: its pull would rescale every later draw
 	_section("respawn" + tag)
@@ -218,6 +220,25 @@ func _section(what: String) -> void:
 	_sections += 1
 	print("")
 	print(what)
+
+
+## [param at], turned square to the nearest wall around it: which way a spawn faces, and what stands there, is the default map's.
+func _facing_a_wall(at: Transform3D) -> Transform3D:
+	var from := at.origin + Vector3.UP * 0.9
+	var space := get_viewport().world_3d.direct_space_state
+	var nearest := 60.0
+	var into := Vector3.ZERO
+	for i in 48:
+		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 48.0) * 60.0)
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or not hit.collider is StaticBody3D or absf(hit.normal.y) > 0.3:
+			continue
+		if from.distance_to(hit.position) < nearest:
+			nearest = from.distance_to(hit.position)
+			into = -Vector3(hit.normal.x, 0.0, hit.normal.z).normalized()
+	_check(into != Vector3.ZERO, "a wall stands near the spawn")
+	print("  the wall is %.1f m off" % nearest)
+	return Transform3D(Basis.looking_at(into) if into != Vector3.ZERO else at.basis, at.origin)
 
 
 ## Walks into a wall firing [param slot] dry and reloading, as real_match's driver does: the wall's push tipped a
