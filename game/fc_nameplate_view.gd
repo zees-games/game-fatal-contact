@@ -15,6 +15,9 @@ static var native_r_gate: bool = true
 ## `cl_native_r_due`: the held-gun and anim gates answer only the bodies with something to do (`held_due`, `rest`), so the script no longer visits
 ## every body to apply them. Off, or with a library that lacks them, every queued body is visited.
 static var native_r_due: bool = true
+## `cl_native_r_rows`: a remote body with nothing changed since its last frame stays armed in gs-sim (`crowd_step`), which presents it
+## whole and names only the ones with a clip step, a tail or a tag to look at. Any change hands the body back to [method present].
+static var native_r_rows: bool = true
 ## `cl_native_r_pose`: every remote body mesh's turn (`_pose_body`'s basis and its skip test) in one gs-sim call.
 ## On by default: at 127 bots it saved 0.05 ms of math (the basis writes cost the same either way). 0 turns each body in script.
 static var native_r_pose: bool = true
@@ -43,6 +46,8 @@ static var _render_has_gate: int = -1
 static var _render_has_pose: int = -1
 ## Whether the library's render stages answer only the bodies with work (`held_due`, `rest`): -1 until probed, once.
 static var _render_has_due: int = -1
+## Whether the library keeps settled bodies as rows (`crowd_step`): -1 until probed, once.
+static var _render_has_rows: int = -1
 ## Whether the library can take a tag over from the script's placement (`adopt_tag`): -1 until probed, once.
 static var _render_has_adopt: int = -1
 ## This process frame's camera, read once for every body rather than per tag.
@@ -77,7 +82,13 @@ static var native_tag_quiet: bool = true
 ## The rules the quiet tags were judged by: a change of them starts a new epoch, in which no tag is quiet yet. Never below 1.
 static var _tag_epoch: int = 1
 ## The epoch this body's tag went quiet in: 0 woken, -1 not quiet. And the side the body had then.
-var _tag_quiet: int = -1
+var _tag_quiet: int = -1:
+	set(value):
+		if value == _tag_quiet:
+			return
+		_tag_quiet = value
+		if _row_armed and _render != null:
+			_render.crowd_tag(get_instance_id(), value)
 var _tag_quiet_team: int = -1
 
 ## `cl_native_r_tag_steady`: a settled tag is sized, faded and placed in gs-sim every frame (`GSSimRemoteRender.step_tags`) and the script leaves it
@@ -145,6 +156,12 @@ static func _render_due_ready() -> bool:
 	if _render_has_due < 0:
 		_render_has_due = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"rest") else 0  # perf-lint: allow dynamic_call probed once a process
 	return _render_has_due == 1
+
+## Whether the gs-sim render stages keep settled bodies as rows, probed once a process (an older library lacks `crowd_step`).
+static func _render_rows_ready() -> bool:
+	if _render_has_rows < 0:
+		_render_has_rows = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"crowd_step") else 0  # perf-lint: allow dynamic_call probed once a process
+	return _render_has_rows == 1
 
 ## Whether the gs-sim tag stage can take a tag over from the script (`adopt_tag`), probed once a process.
 static func _render_adopt_ready() -> bool:

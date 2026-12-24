@@ -61,6 +61,8 @@ static func close_render_batch() -> void:
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
 	if _batch_held:
 		_apply_queued_held()
+	if _rows_on:
+		_rows_tell()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
 	if _batch_steady and _steady_seen:
 		_step_steady_tags()
@@ -75,6 +77,8 @@ static func close_render_batch() -> void:
 			var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 			if is_instance_valid(body):
 				body._present_anim_gate(_q_rest_delta[i], _q_rest_drawn[i])
+	if _rows_on:
+		_rows_animate()
 	_anim_queueing = false
 	if _batch_anim:
 		_apply_queued_anim()
@@ -87,6 +91,9 @@ static func close_render_batch() -> void:
 		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body):
 			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
+	if _rows_on:
+		_rows_tail()
+		_rows_done(n)
 	_q_rest.fill(null)
 	_q_rest_drawn.fill(null)
 	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
@@ -121,6 +128,8 @@ static func close_render_batch() -> void:
 func present(delta: float) -> void:
 	if controller == null:
 		return
+	if _row_armed:
+		_row_drop()
 
 	var drawn := (
 		_render_state(drawn_alpha) if camera != null or interpolate_body

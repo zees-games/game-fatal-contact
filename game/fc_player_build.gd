@@ -538,6 +538,8 @@ func _verify_clear(start: Vector3, delta: float) -> void:
 func _apply_body_rules() -> void:
 	if body_motion == null:
 		return
+	if _row_armed:
+		_row_drop()
 	for key in _body_rules:
 		body_motion.set(key, _body_rules[key])
 

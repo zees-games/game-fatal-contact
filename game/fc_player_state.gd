@@ -1,5 +1,5 @@
 @tool
-extends "fc_player_walk_gate.gd"
+extends "fc_player_row_vars.gd"
 
 const Roles := preload("fc_weapon_roles.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
@@ -74,20 +74,17 @@ static var follow_dirty: bool = true
 	set(value):
 		if team != value:
 			follow_dirty = true
+			if _row_armed:
+				_row_drop()
 		team = value
 		state_row.push_team(value)
 
 
 var mode: Mode = Mode.HEADLESS
 
-var controller: GSFpsController = null
 var arsenal: GSWeaponArsenal = null
 ## Run as the player dies, while the arsenal still gives up its weapon; the game sets it.
 var before_death: Callable = Callable()
-
-## fc-weapons' rig over [member arsenal]: the bash, the view model, the shot effects
-## and the replication counter. See [method _build_rig].
-var weapons: AwWeaponRig = null
 
 ## The game's aim and hip-size numbers, handed to every rig built here; null keeps the addon's own.
 var ads_rules: AwAdsRules = null:
@@ -96,33 +93,14 @@ var ads_rules: AwAdsRules = null:
 		if weapons != null:
 			weapons.ads_rules = value  # a rig built earlier keeps its own copy
 
-## Somebody else's gun, in their hand. Client side, on every player but the local one.
-var held: Node3D = null  # an AwWorldModel, loaded when the body is built (a server never builds one)
 var _held_sprite: FcSpriteWeapon = null
 
-## What a MIRROR knows of this player's weapon: written from the snapshot by
-## `FcPlayerNet`, read by [method _present_held]. A simulated player — the authority's,
-## an offline bot — is read off its own rig instead, and leaves these alone.
-var mirrored: bool = false
-var mirror_weapon: StringName = &""
-var mirror_fire_seq: int = 0
 var mirror_fire_kind: int = 0
-var mirror_switching: bool = false
-var mirror_charge: float = 0.0
-## The knife throw's wind-up as the figure and the view model show it: 0 to 1 while winding, below 0 when not. Written
-## by whoever knows it: the server's game for a player it simulates (gs-weapon's `charge_of`), the snapshot for a
-## mirror (`net_charge`), the HUD's meter for the followed player on a client.
-var windup: float = -1.0
 ## Whether the last run of the drop wiring and the knives left every key of theirs up and nothing pending (`_keys_idle` in `fc_game_input.gd`).
 var input_idle := false
 ## The aim key's bit after such a run with only it down and nothing pending, else 0: held on, it asks nothing either.
 var input_held := 0
 var _windup_was: float = -1.0
-var mirror_reloading: bool = false
-## The held gun's fitting as `net_fitted` carries it (`GSWeaponAttachments.encode`), 0 for none.
-var mirror_fitted: int = 0
-## The fitting code [member held] last drew, and whether it had a suppressor on (-1: not drawn yet).
-var _held_fitted: int = -1
 var _held_suppressed: bool = false
 ## [method _held_code_cached]'s last answer and the held slot, definition and attachments catalogue it was for.
 var _held_code: int = 0
@@ -130,7 +108,6 @@ var _held_code_slot: GSWeaponSlot = null
 var _held_code_def: GSWeaponDef = null
 var _held_code_cat: GSWeaponAttachments = null
 var _mode_click_audio: AudioStreamPlayer3D = null
-var health: GSHealth = null
 var hitboxes: GSHitboxSet = null
 
 ## Where the eyes are, and where shots start.
@@ -156,11 +133,6 @@ var drawn_offset: Vector3 = Vector3.ZERO
 ## or NAN for the engine's physics fraction. Set every frame by a connected client from gs-net's
 ## `GSNetClock.render_alpha`.
 var drawn_alpha: float = NAN
-
-## Whether [method present] draws this body between its ticks: a player this machine simulates and
-## somebody else watches -- an offline bot. Set by the client. An offline bot was drawn where its
-## last tick left it and stood still on most frames at 144 Hz (`headless_feel`).
-var interpolate_body: bool = false
 
 ## The yaw this player started its last tick with, for [member interpolate_body]: the
 ## controller's render state blends the position and leaves the angles at the tick's.
@@ -266,14 +238,6 @@ var _view_fov_scale: float = 1.0
 var _scope_breath := Vector2.ZERO
 ## The aim itself sways ([FcSway]), so the drawn scope breathing stays off.
 var sway_moves_aim := false
-
-## What a remote player is drawn as. Null on the local player, who sees their own eyes.
-var body_mesh: Node3D = null
-
-## The person drawn in [member body_mesh]: gs-player-char's people, the family's one style for
-## players, bots and NPCs, coloured from [member avatar] by `FcAvatars.look_of`. Null on a
-## server, and for the capsule a build without the people's art falls back to.
-var figure: Node3D = null  # a GSHumanoidFigure, loaded when the body is built (a server never builds one)
 
 ## What this player looks like, as a gs-user-avatar document; null is the stock figure. Set on a
 ## server from the identity layer and carried to every client in JOIN, so a member who dressed on
@@ -669,6 +633,8 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		bodies[bit >> 1]._set_held_lod((bit & 1) != 0)
 	if lap != 0: FcFrameProbe.lap(&"b_changes", lap)
 	_tags_watched = not bodies.is_empty() and bodies[0]._wake_tags(bodies)
+	if not bodies.is_empty():
+		rows = bodies[0]._step_rows(bodies, rows)
 	var r := 0
 	while r < rows.size():
 		var b = bodies[int(rows[r])]
@@ -679,8 +645,18 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		if _tags_watched and _crowd_ids[int(rows[r])] == 0:
 			b._wake_tags(bodies)  # the viewer's own body just moved the camera
 		r += 3
+	if not bodies.is_empty():
+		bodies[0]._rows_tags()
 	_tags_watched = false
 	return true
+
+## Presents the armed bodies of [param rows] in one call and returns the rows left for the script.
+func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	return rows
+
+## Looks at the health tags of the armed bodies that need it, once every camera has moved.
+func _rows_tags() -> void:
+	pass
 
 ## Marks the native thinning stale: the next [method present_crowd] starts every body afresh.
 static func forget_crowd() -> void:
@@ -722,15 +698,10 @@ var _anim_phase: float = -1.0
 ## Presents since the clip last stepped under the gate (-1: not gated yet; the first count is per body, see [member _anim_phase]).
 var _anim_frames: int = -1
 var _held_thin: bool = false
-## The held gun's model is still to be built, so it ticks even on a thinned body (see [code]_tick_held[/code]).
-var _held_waits: bool = false
 ## What the still test compared last present (yaw, pitch, crouch, mode as x/y/z/w), the shot count, and how long it has held.
 var _still_key: Vector4 = Vector4(NAN, NAN, NAN, NAN)
 var _still_seq: int = -1
 var _still_for: float = 0.0
-## A remote body past [constant GSHumanoidFigure.DRAW_RANGE] from the eye: its figure is culled there, so
-## what hangs off it (gun, held sprite, crest, spawn bubble) is hidden too rather than floating alone.
-var beyond_figure: bool = false
 var _crest: Node3D = null
 var _lod_frames: int = 0
 var _lod_delta: float = 0.0

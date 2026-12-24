@@ -80,6 +80,11 @@ static func _size_gate(n: int) -> void:
 	if _q_gate_ids.size() != n:
 		_q_gate_ids.resize(n)
 		_q_gate_rows.resize(n * GATE_IN)
+	_write_gate_rules()
+
+
+## The anim gate's rules as they are now, for `gate`, `rest` and `crowd_step`.
+static func _write_gate_rules() -> void:
 	_q_gate_rules[0] = 1.0 if anim_gate_enabled else 0.0
 	_q_gate_rules[1] = float(anim_gate_every)
 	_q_gate_rules[2] = still_anim_hz
@@ -184,3 +189,158 @@ func _notification(what: int) -> void:
 ## The shot count [method _still] compares: the mirrored one, else the gun's.
 func _still_seq_now() -> int:
 	return mirror_fire_seq if mirrored else (weapons.fire_seq if weapons != null else 0)
+
+
+## Whether [method _step_rows] ran in the batch open now, for which crowd, and what its armed bodies have left for the
+## script: quads of the body's index in the crowd, the ROW_* bits, the clip step and the delta it was presented with.
+static var _rows_on := false
+static var _row_bodies: Array = []  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+static var _row_nobody: Array = []  # perf-lint: allow untyped_array the same shape, always empty
+static var _row_work := PackedFloat64Array()
+const ROW_CLIP := 1
+const ROW_TAIL := 2
+const ROW_TOLD := 4
+const ROW_TAG := 8
+static var _row_settings := PackedFloat64Array([1.0, 0.0, 0.0])
+static var _row_refs := PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
+static var _row_nums := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+## The player script itself, once seen: a script extending it may override any part of a present, so it never arms.
+static var _row_script: Script = null
+
+
+func _step_rows(bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	if not (native_r_rows and _render != null and _render_open and _batch_held and _batch_gate and _batch_pose and _batch_due
+			and _batch_anim and _batch_tag and present_ablate == 0 and not render_parity and _render_rows_ready()) or FcWeaponIcons.shared.sprites:
+		return rows
+	_rows_on = true
+	_row_bodies = bodies
+	_write_gate_rules()
+	_row_settings[0] = 1.0 if pose_skip_enabled else 0.0
+	_row_settings[1] = float(HELD_RETELL)
+	_row_settings[2] = float(AwWeaponNet.FIRE_SEQ_WRAP)
+	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	var left: PackedFloat64Array = _render.crowd_step(_crowd_ids, rows, _q_gate_rules, _row_settings)
+	if lap != 0: FcFrameProbe.lap(&"b_rows", lap)
+	return left
+
+
+func _rows_tags() -> void:
+	if not _rows_on:
+		return
+	_row_work = _render.crowd_work(_tag_epoch if _tags_watched else -1)
+	for k: int in range(0, _row_work.size(), 4):
+		if (int(_row_work[k + 1]) & ROW_TAG) == 0:
+			continue
+		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if not is_instance_valid(b):
+			continue
+		if _tags_watched and b._tag_quiet == _tag_epoch and b.team == b._tag_quiet_team:
+			continue
+		if not (_batch_steady and b._tag_rests()):
+			b._present_health_tag(_row_work[k + 3])
+
+
+func _row_drop() -> void:
+	_row_armed = false
+	if _render == null:
+		return
+	var min_dt: float = _render.crowd_drop(get_instance_id())
+	if not is_nan(min_dt):
+		_anim_min_dt = min_dt
+
+
+## Tells the held guns their numbers again, where the native gate asked for it.
+static func _rows_tell() -> void:
+	for k: int in range(0, _row_work.size(), 4):
+		if (int(_row_work[k + 1]) & ROW_TOLD) == 0:
+			continue
+		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(b) and b.held != null:
+			b._tell_held(b._held_told_id, b._row_held_state(), b.mirror_charge)
+
+
+## Steps the clips due this frame, into the queue [method _apply_queued_anim] writes in one call.
+static func _rows_animate() -> void:
+	for k: int in range(0, _row_work.size(), 4):
+		if (int(_row_work[k + 1]) & ROW_CLIP) == 0:
+			continue
+		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if not is_instance_valid(b) or b.controller == null or b.figure == null:
+			continue
+		var drawn: GSFpsState = b.controller.state
+		if drawn.wall_normal != Vector3.ZERO:
+			drawn.wall_normal = Vector3.ZERO  # an armed body is on no wall
+		b._animate_figure(drawn, _row_work[k + 2])
+		if b._row_armed and b.figure.state == GSPlayerAnimState.DEAD:
+			b._row_drop()
+
+
+## Runs the tails due this frame (spawn bubble, crest, fall).
+static func _rows_tail() -> void:
+	for k: int in range(0, _row_work.size(), 4):
+		if (int(_row_work[k + 1]) & ROW_TAIL) == 0:
+			continue
+		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(b) and b.controller != null:
+			b._present_tail(_row_work[k + 3], b.controller.state)
+
+
+## Arms every body the script presented this frame that has settled, and ends the crowd's turn.
+static func _rows_done(n: int) -> void:
+	for i in n:
+		var b = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(b) and not b._row_armed:
+			b._row_arm()
+	_rows_on = false
+	_row_bodies = _row_nobody
+	_row_work.clear()
+
+
+## The bits [method _tell_held] takes for a remote body with its gun in hand.
+func _row_held_state() -> int:
+	return (int(mirror_reloading) << 1) | 8
+
+
+## Arms this body's row when nothing about it needs the script: a settled remote body, alive, holding the gun it was last told of.
+func _row_arm() -> void:
+	if not mirrored or camera != null or interpolate_body or beyond_figure or mirror_switching or _held_waits or _near_hide_due:
+		return
+	if controller == null or health == null or body_mesh == null or held == null or figure == null or body_motion == null:
+		return
+	if not _held_native or not _gate_native or not held.visible or _held_sprite != null or mirror_fitted != _held_fitted:
+		return
+	if mirror_weapon != _held_told_id or held.equipped() != mirror_weapon or not is_alive():
+		return
+	if figure.state == GSPlayerAnimState.DEAD or controller.state.is_wall_running():
+		return
+	if _fore_figure != figure or (_fore_node != null and not is_instance_valid(_fore_node)):
+		return
+	var yaw := body_motion.body_yaw()
+	var roll := body_motion.body_roll()
+	if absf(yaw) > POSE_SETTLED_DEG or absf(roll) > POSE_SETTLED_DEG or not _row_plain():
+		return
+	var skin: Object = figure.mesh()
+	_row_refs[0] = get_instance_id()
+	_row_refs[1] = controller.get_instance_id()
+	_row_refs[2] = health.get_instance_id()
+	_row_refs[3] = body_mesh.get_instance_id()
+	_row_refs[4] = skin.get_instance_id() if skin != null else 0
+	_row_refs[5] = held.get_instance_id()
+	_row_refs[6] = _fore_node.get_instance_id() if _fore_node != null else 0
+	_row_nums[0] = yaw
+	_row_nums[1] = roll
+	_row_nums[2] = float(_row_held_state())
+	_row_nums[3] = float(mirror_fire_seq)
+	_row_nums[4] = mirror_charge
+	_row_nums[5] = windup
+	_row_nums[6] = _anim_min_dt
+	_row_nums[7] = float(_tag_quiet) if _tag_quiet_team == team else -1.0
+	_row_armed = _render.crowd_arm(_row_refs, _row_nums)
+
+
+## Whether this body runs the player script itself, not one extending it.
+func _row_plain() -> bool:
+	var own: Script = get_script()
+	if _row_script == null and own.resource_path.ends_with("/fc_player.gd"):
+		_row_script = own
+	return own == _row_script
