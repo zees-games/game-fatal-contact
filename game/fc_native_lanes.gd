@@ -111,10 +111,22 @@ static func _controller(lane: String, native: String, all: String, usec: String)
 	var ran := int(Batch.get(native))
 	var script := maxi(int(Batch.get(all)) - ran, 0)
 	var out := {"lane": lane, "native": ran, "script": script,
-		"why": ["rows with a hook, an effect, an outside velocity or a change to report"] if script > 0 else []}
+		"why": _left_why() if script > 0 else []}
 	if not Batch.get(&"native_roster"):
 		out["why"] = ["GSFpsControllerBatch.native_roster is off"]
 	var spent: Variant = Batch.get(usec)
 	if spent != null:
 		out["usec"] = int(spent)
 	return out
+
+
+## What gs-sim left tick starts to the script for, counted since the batches were made (a row left at its start ends in script too).
+static func _left_why() -> Array[String]:
+	# By name: an older gs-player-controller or gs-sim does not count them.
+	var counted: Dictionary = Batch.call(&"refusals") if Batch.has_method(&"refusals") else {}
+	if counted.is_empty():
+		return ["rows with a hook, an effect, an outside velocity or a change to report"]
+	var parts: Array[String] = []
+	for why: String in counted:
+		parts.append("%s %d" % [why, counted[why]])
+	return ["left by gs-sim since the start: " + ", ".join(parts)]
