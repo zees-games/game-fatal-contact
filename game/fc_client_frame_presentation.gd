@@ -190,6 +190,7 @@ func _present_view_owner() -> void:
 		hud.drop_click_notice()
 
 ## Death and chase cameras fade near bodies out from further away than a living eye does.
+# hot-script: one mode read and one fade distance a frame.
 func _present_fade_near() -> void:
 	var dead := game.spectate.is_spectating(_spectate_key) and not player.is_alive()
 	var mode: int = game.spectate.manager.view(_spectate_key, false).mode if dead else GSSpectatorView.Mode.FIRST_PERSON
