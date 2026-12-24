@@ -286,14 +286,6 @@ class World:
 	var brains_made: int = 0
 	var _persona_rng := RandomNumberGenerator.new()
 
-	## A brain's pickup errand keeps this world, which keeps the brain: unhooked as the game leaves, or neither is ever freed.
-	# hot-script: teardown only, once as the game leaves the tree.
-	func release() -> void:
-		for brain: GSBotBrain in brains.values():
-			var errand := brain.get(&"pickup") as RefCounted  # perf-lint: allow dynamic_call an older gs-bot has no pickup; at teardown only
-			if errand != null:
-				errand.set(&"_world", null)  # perf-lint: allow dynamic_call the addon's private back reference, at teardown only
-
 	## Which job (brain) the calling thread works on, for the log of its wall rays.
 	func par_job(job: int) -> void:
 		if _par_observe:
@@ -326,8 +318,6 @@ class World:
 
 	func _init(p_game: Object) -> void:
 		game = p_game
-		if game is Node:
-			(game as Node).tree_exiting.connect(release)
 		if game.has_signal(&"hit_confirmed"):
 			game.connect(&"hit_confirmed", _on_hit)
 		if game.has_signal(&"player_added"):
