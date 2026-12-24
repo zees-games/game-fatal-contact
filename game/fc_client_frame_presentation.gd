@@ -196,11 +196,10 @@ const SPECTATOR_FADE_NEAR := 1.0
 ## Set by what the camera on screen is. A replay draws through its own lens, which keeps [constant FADE_NEAR]: the player it kills stands close to it.
 # hot-script: one node lookup and one float a frame.
 func _set_fade_near(mode: int, replay: bool) -> void:
-	var fade := player.camera.get_node_or_null(^"Fade") as GSCameraFade if player != null and player.camera != null else null
-	if fade == null:
+	if not is_instance_valid(_eye_fade):
 		return
 	var behind := mode == GSSpectatorView.Mode.DEATH_CAM or mode == GSSpectatorView.Mode.CHASE
-	fade.near = SPECTATOR_FADE_NEAR if behind and not replay else FADE_NEAR
+	_eye_fade.near = SPECTATOR_FADE_NEAR if behind and not replay else FADE_NEAR
 
 ## Death and chase cameras fade near bodies out from further away than a living eye does.
 # hot-script: one mode read and one fade distance a frame.
@@ -216,7 +215,7 @@ func _drive_spectator_camera() -> void:
 		return
 
 	var id := player.player_id
-	if id != _spectate_id:
+	if id != _spectate_id or not is_instance_valid(_eye_fade):
 		_bind_spectate_key(id)
 	var key := _spectate_key
 	_present_view_owner()
@@ -268,10 +267,12 @@ func _drive_spectator_camera() -> void:
 ## The local player's id as gs-spectate's key, made when the id changes rather than five times a frame.
 var _spectate_id: int = -1
 var _spectate_key: String = ""
+var _eye_fade: GSCameraFade
 
 func _bind_spectate_key(id: int) -> void:
 	_spectate_id = id
 	_spectate_key = str(id)
+	_eye_fade = player.camera.get_node_or_null(^"Fade") as GSCameraFade
 
 ## Points gs-spectate's chase and death cameras at the level's world, once.
 func _bind_spectator_world(manager: GSSpectatorManager) -> void:
