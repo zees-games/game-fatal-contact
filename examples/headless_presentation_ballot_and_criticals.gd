@@ -510,7 +510,7 @@ func _check_tag_colours(Rules) -> void:
 		_check((maxf(l, l_ink) + 0.05) / (minf(l, l_ink) + 0.05) >= 3.0, "the name reads on the %s plate" % key)
 		tag.queue_free()
 	Rules.enemy_colour = Rules.ENEMY_COLOUR
-	_check(Rules.tag_scale < 1.0 and Rules.tag_height < 2.25, "the tag is smaller and lower than before")
+	_check(Rules.tag_scale >= 0.85 and Rules.tag_scale < 1.0 and Rules.tag_height < 2.25, "the tag is big enough to read, no bigger than the original, and lower")
 
 
 ## A stand-in for gs-fx's flash: the hud only reads [member flash_colour].
