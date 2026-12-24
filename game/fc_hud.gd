@@ -88,14 +88,6 @@ func show_kill(entry: GSKillFeed.Entry) -> void:
 	_on_kill(entry)
 
 
-## A kill's cause as a player reads it: a weapon's display name ("Machine Pistol", not
-## `machine_pistol`), and anything that is not a weapon — a monster, `slay`, the world —
-## as it came.
-static func cause_label(cause: Variant) -> String:
-	var def := FcPlayer.weapon_catalogue().get_def(StringName(str(cause)))
-	return def.display_name if def != null else str(cause)
-
-
 func _on_kill(entry: GSKillFeed.Entry) -> void:
 	if feed == null:
 		return

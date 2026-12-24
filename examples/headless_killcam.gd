@@ -749,19 +749,27 @@ func _check_unknown_weapon(view: KillPovView, cam: Camera3D, aux: PackedFloat32A
 	view.present({})
 	_check(first != &"" and shown == &"", "a kill view whose recorded weapon is unknown draws no stale gun from the last kill", "first=%s unknown=%s" % [first, shown])
 	# Owner footage: an Assault Rifle kill drawn in bare hands (or, shipped, the last kill's shotgun). The
-	# kill event's weapon is drawn while the recording's reads unknown; a recorded one still wins.
+	# kill event's weapon is drawn, whatever the recording holds (footage-2327: 4 of 7 kill views held another gun than the label named).
 	view.kill_weapon = &"rifle"
 	view.present({"camera": cam, "aux": blank, "fov": 75.0, "behind": false})
 	var fallback: StringName = view.hands.equipped() if view.hands != null else &"none"
 	view.present({})
-	view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
-	var recorded: StringName = view.hands.equipped() if view.hands != null else &"none"
+	var other := held.duplicate()
+	other[4] = 24.0
+	other[5] = 120.0
+	view.present({"camera": cam, "aux": other, "fov": 75.0, "behind": false})
+	var named: StringName = view.hands.equipped() if view.hands != null else &"none"
+	var borrowed: String = view.label.text
 	view.present({})
 	view.kill_weapon = &"no_such_gun"
 	var dropped := view.kill_weapon
 	view.kill_weapon = &""
-	_check(fallback == &"rifle" and recorded == &"machine_pistol" and dropped == &"", "an unknown recorded weapon draws the kill's weapon; a recorded one wins; an id without art is ignored",
-		"fallback=%s recorded=%s dropped=%s" % [fallback, recorded, dropped])
+	view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+	var recorded: StringName = view.hands.equipped() if view.hands != null else &"none"
+	view.present({})
+	_check(fallback == &"rifle" and named == &"rifle" and borrowed == "" and recorded == &"machine_pistol" and dropped == &"",
+		"the kill view holds the weapon that killed, without another gun's ammunition; with no art for it, the recorded one",
+		"fallback=%s named=%s ammo=%s recorded=%s dropped=%s" % [fallback, named, borrowed, recorded, dropped])
 
 
 ## Owner video: small dark copies of the player's gun floated in the map, switching and reloading with it, up to one per kill-view rig. A rig parked hidden at a wall kept its wall pass (a CanvasLayer, which no hidden or stopped

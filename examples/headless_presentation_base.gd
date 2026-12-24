@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 39
-const CHECKS := 541
+const CHECKS := 545
 
 var _entered := 0
 var _completed := 0
@@ -689,7 +689,28 @@ func _check_eye_spectate_hides_watched(g: FcGame, me: FcPlayer, client: FcClient
 	_check(seen.is_empty() and watched.body_mesh.visible,
 		"watching through somebody's eye hides their live body, and it is back once you respawn (back %s)" % watched.body_mesh.visible,
 		", ".join(seen))
+	_check_click_notice_retired(client)
 	g.remove_player(13)
+
+
+## "Click to play" comes down once the mouse drives the view, however it got captured, and stays while it is free.
+func _check_click_notice_retired(client: FcClient) -> void:
+	var kept_hud := client.hud
+	var kept_override: Variant = client.mouse_capture_override
+	var hud := FcHud.new()
+	add_child(hud)
+	client.hud = hud
+	hud.notice("Click to play. Escape again for the menu.")
+	client.mouse_capture_override = false
+	client._drive_spectator_camera()
+	var free := hud.notice_label.text
+	client.mouse_capture_override = true
+	client._drive_spectator_camera()
+	_check(free.begins_with("Click to play") and hud.notice_label.text == "",
+		"'Click to play' stays while the mouse is free and goes once it drives the view (free '%s', captured '%s')" % [free, hud.notice_label.text])
+	client.hud = kept_hud
+	client.mouse_capture_override = kept_override
+	hud.queue_free()
 
 
 ## Your own body rebuilt after the frame's own-body pass (a team mode starting at a map vote: `follow_team_body`)

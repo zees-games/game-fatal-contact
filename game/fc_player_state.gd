@@ -217,6 +217,9 @@ var own_body_mode: int = 0
 ## server's `mp_forceview`; presentation only, the simulation does not know.
 var third_person: bool = false
 
+## A screen over the match (the winner's podium) holds your own gun and hands off, whatever the per-frame view says.
+var hands_covered: bool = false
+
 ## Layers the third-person camera stops against (the level and props). Set by the client.
 var third_person_mask: int = 1
 

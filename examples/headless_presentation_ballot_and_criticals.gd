@@ -229,6 +229,9 @@ func _test_criticals_and_the_body() -> void:
 	hud.present_body()
 	_check(hud.death_label.visible and hud.death_label.text.contains("Killed by Sniper"),
 		"dead, it says who did it and with what")
+	hud.note_kill({"killer_id": 7, "victim_id": 6, "weapon": "machine_pistol"}, 6, "Ember")
+	_check(hud._death_text.begins_with("Killed by Ember  (Machine Pistol)"),
+		"and names the weapon as a player reads it, not by its id ('%s')" % hud._death_text)
 	hud.crosshair.call(&"_process", 0.016)
 	_check(hud.crosshair != null and not hud.crosshair.is_shown(), "and the crosshair is gone: nothing in hand to aim")
 	_test_dead_body_hud(player, hud)

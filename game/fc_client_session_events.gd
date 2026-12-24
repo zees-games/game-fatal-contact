@@ -141,6 +141,8 @@ func _show_match_summary() -> void:
 
 func _on_reveal_finished(_skipped: bool) -> void:
 	_podium_ids.clear()
+	if player != null:
+		player.hands_covered = false
 	for n: Variant in _reveal_hid:
 		if is_instance_valid(n):
 			(n as Object).set(&"visible", _reveal_hid[n])
@@ -185,6 +187,12 @@ func _reveal_winner() -> void:
 		_show_match_summary()
 		return
 	FcMatchText.follow_scores(winner_reveal, game.match_node.scoreboard)
+	if player != null:
+		player.hands_covered = true
+	# A board left up (a Tab whose release the death swallowed) would sit over the podium.
+	if game_menu != null and game_menu.scoreboard != null and game_menu.scoreboard.visible and not Input.is_action_pressed(FcBindings.SCOREBOARD):
+		game_menu.scoreboard.close()
+		_summary_board_open = false
 	if people:
 		_podium_ids = FcMatchText.stand_podium(winner_reveal, ranked)
 	for n: Variant in [hud, view_model]:

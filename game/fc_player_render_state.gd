@@ -101,7 +101,7 @@ func _present_view_model(drawn: GSFpsState) -> void:
 
 	var view_model := weapons.view_model()
 	# Nothing in the hands of somebody who is dead, watching someone else, or seen from behind.
-	view_model.visible = is_alive() and camera.current and not third_person
+	view_model.visible = is_alive() and camera.current and not third_person and not hands_covered
 
 	weapons.drive_view(
 		Vector2(drawn.yaw, drawn.pitch),

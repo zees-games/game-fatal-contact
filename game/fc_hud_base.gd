@@ -228,6 +228,12 @@ func notice(text: String) -> void:
 	_notice_age = 0.0
 
 
+## Takes "Click to play" down once the mouse drives the view: a capture by any path but a click (a menu closing, a respawn) left it over live play.
+func drop_click_notice() -> void:
+	if notice_label != null and notice_label.text.begins_with("Click to play"):
+		notice_label.text = ""
+
+
 var notice_label: Label = null
 var _notice_age: float = 0.0
 
@@ -362,6 +368,14 @@ func _advance_popups(delta: float) -> void:
 		label.modulate.a = clampf((1.0 - t) / 0.35, 0.0, 1.0)
 
 
+## A kill's cause as a player reads it: a weapon's display name ("Machine Pistol", not
+## `machine_pistol`), and anything that is not a weapon — a monster, `slay`, the world —
+## as it came.
+static func cause_label(cause: Variant) -> String:
+	var def := FcPlayer.weapon_catalogue().get_def(StringName(str(cause)))  # perf-lint: allow all once a death or kill line, not per tick
+	return def.display_name if def != null else str(cause)  # perf-lint: allow all once a death or kill line
+
+
 ## A kill, as every client hears it: the streaks and the death panel. The points, the
 ## medals and the nemesis are [method note_award]'s, from the server's AWARD.
 func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
@@ -372,7 +386,7 @@ func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
 		streaks[killer] = int(streaks.get(killer, 0)) + 1
 
 	if victim == own_id and killer != 0 and killer != victim:
-		_death_text = "Killed by %s  (%s)" % [killer_name, String(info.get("weapon", ""))]
+		_death_text = "Killed by %s  (%s)" % [killer_name, cause_label(info.get("weapon", ""))]
 		if nemeses.has(killer):
 			_death_text += "\n%s is your NEMESIS" % killer_name
 

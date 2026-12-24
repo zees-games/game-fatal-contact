@@ -29,7 +29,10 @@ static func stand_podium(reveal: Node, ranked: Array) -> Array[int]:
 	for row: GSPlayerScore in ranked.slice(0, 3):
 		ids.append(int(row.key) if row.key.is_valid_int() else 0)
 	for i in ids.size():
-		var _played: Variant = reveal.call(&"emote", i, &"cheer" if i == 0 else &"clap")  # perf-lint: allow dynamic_call once per podium, gs-ui 32 checked by the caller
+		# Looped: the podium fades in about two seconds late, after a one-shot cheer or clap has ended and left an A-pose.
+		var figure: Object = reveal.call(&"figure_of", i)  # perf-lint: allow dynamic_call once per podium, gs-ui 32 checked by the caller
+		if figure != null and figure.has_method(&"play_action"):  # perf-lint: allow dynamic_call once per podium
+			var _played: Variant = figure.call(&"play_action", &"cheer" if i == 0 else &"clap", true)  # perf-lint: allow dynamic_call once per podium
 	return ids
 
 

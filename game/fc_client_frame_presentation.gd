@@ -193,6 +193,8 @@ func _drive_spectator_camera() -> void:
 		_bind_spectate_key(id)
 	var key := _spectate_key
 	_present_eye_view_body()
+	if hud != null and mouse_drives_view():
+		hud.drop_click_notice()
 
 	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
 	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).

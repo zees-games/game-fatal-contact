@@ -56,9 +56,8 @@ var _push := Vector3.ZERO
 var _hits := -1.0
 ## The killer's recoil, shot by shot, on the replay camera.
 var recoil := FcKillPovRecoil.new()
-## The weapon the kill event names, drawn while the recording's own weapon is unknown (a remote killer whose mirrored
-## weapon had not arrived, a hash the art table lacks). Set by the client before each kill view; empty when it has no
-## art row, so the fallback never picks a gun it cannot equip.
+## The weapon the kill event names, drawn for the whole kill view: the label names it, and the recording holds whatever the killer switched
+## to around the kill. Set by the client before each kill view; empty when it has no art row (the recorded weapon then shows).
 var kill_weapon: StringName = &"":
 	set(value):
 		kill_weapon = value if value != &"" and AwWeaponArtTable.table().get(value) is AwWeaponVisual else &""
@@ -629,11 +628,17 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 	FcViewArms.fit_fingers(arms, _grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
 
 
-## The weapon a recorded aux hash names, else [member kill_weapon]: an unknown recorded weapon must not
-## show a kill view in bare hands or the last kill's parked weapon.
+## [member kill_weapon], else the weapon the recorded aux hash names.
 func _weapon_in(hash_value: float) -> StringName:
+	return kill_weapon if kill_weapon != &"" else KillPov.weapon_of(hash_value)
+
+
+## True while the recording holds another weapon than the one drawn: its shots and ammunition are not this gun's.
+func _other_recorded(hash_value: float) -> bool:
+	if kill_weapon == &"":
+		return false
 	var id := KillPov.weapon_of(hash_value)
-	return id if id != &"" else kill_weapon
+	return id != &"" and id != kill_weapon
 
 
 func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
@@ -651,8 +656,10 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 	var flags := int(aux[10])
 	var look := cam.global_basis.get_euler()
 	hands.drive(Vector2(rad_to_deg(look.y), rad_to_deg(look.x)), aux[11], flags & KillPov.GROUNDED != 0 or aux[11] == 0.0, flags & KillPov.CROUCHED != 0)
+	var other := _other_recorded(aux[0])
 	for outcome in recoil.shots(aux, get_process_delta_time()):
-		_fired(id, outcome, cam)
+		if not other:
+			_fired(id, outcome, cam)
 	# Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice a frame.
 	hands._process(get_process_delta_time())
 	if arms != null:
@@ -697,7 +704,7 @@ func _hud(aux: PackedFloat32Array, fov: float) -> void:
 	# The ammunition text is built only when a count changes, not a string a frame.
 	var mag := int(aux[4])
 	var reserve := int(aux[5])
-	var any := aux[4] > 0.0 or aux[5] > 0.0
+	var any := (aux[4] > 0.0 or aux[5] > 0.0) and not _other_recorded(aux[0])
 	if label != _label_for or mag != _label_mag or reserve != _label_reserve or any != _label_any:
 		_label_for = label
 		_label_mag = mag

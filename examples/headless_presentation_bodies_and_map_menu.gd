@@ -195,6 +195,9 @@ func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerR
 
 ## A kill that lands after the podium is up (24 on the banner, 25 on the board) is on the podium too.
 func _check_late_kill_on_podium(client: FcClient) -> void:
+	# Held first: the people check plays a wave on the winner, which replaces the looped cheer.
+	if client.winner_reveal != null and client.winner_reveal.is_active():
+		_check_podium_held(client)
 	_check_podium_people(client)
 	if client.winner_reveal == null or not client.winner_reveal.is_active():
 		return
@@ -204,6 +207,22 @@ func _check_late_kill_on_podium(client: FcClient) -> void:
 	board.score_changed.emit(late)
 	_check(client.winner_reveal.subtitle_label.text.begins_with("%d " % late.kills),
 		"a kill replicated after the podium is up updates the banner", client.winner_reveal.subtitle_label.text)
+
+
+## Footage 25:17: the podium people stood in an A-pose (the one-shot cheer ended before they faded in) and your gun stayed on screen.
+func _check_podium_held(client: FcClient) -> void:
+	var standing := client.winner_reveal.figure_of(0) as GSHumanoidFigure
+	if standing != null:
+		for _i in 8:
+			standing.animate(0.0, 0.5)
+	_check(standing != null and standing.action == &"cheer", "the winner is still cheering once the podium has faded in",
+		str(standing.action) if standing != null else "no figure")
+	var mine := client.player
+	var hands: Node3D = mine.weapons.view_model() if mine != null and mine.weapons != null else null
+	if hands != null:
+		mine._present_view_model(mine.controller.state)
+	_check(hands != null and not hands.visible, "your own gun stays off the podium after the per-frame view runs",
+		"alive %s" % (mine.is_alive() if mine != null else false))
 
 
 ## The video review: the podium showed cartoon heads. Each place now stands the player's person as the
