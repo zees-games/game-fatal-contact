@@ -1,8 +1,9 @@
 extends RefCounted
 ## The players' net pulls gathered in gs-sim (cvar sv_net_pull_roster, docs/native-server-tick.md): [code]GSSimNetPullRoster[/code]
-## reads each net [code]fc_net_pull_batch.gd[/code] walks in script, pulls the ones whose weapon and vitals stand as last written,
-## and leaves it the rest.
+## reads each net [code]fc_net_pull_batch.gd[/code] walks in script, writes its weapon and vitals where they moved, and leaves it
+## those on their first pull or with a new owner, arsenal or wire width.
 
+const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcWalkViews := preload("fc_walk_views.gd")
 
@@ -40,6 +41,9 @@ func ready() -> Object:
 			return null
 		_native = ClassDB.instantiate(&"GSSimNetPullRoster")
 		_native.setup(_is_plain)
+		# An older library leaves every changed weapon and vital to the script.
+		if ClassDB.class_has_method(&"GSSimNetPullRoster", &"code_fittings"):
+			_native.code_fittings(FcNetPullWeapons.fitted_code)
 	return _native
 
 
