@@ -9,7 +9,7 @@ var _fallout_only := ""
 ## Pockets the walk honestly finds sealed: the way out is a map teleport or button the converter lists as
 ## switched off (game-airdrift bsp_mechanics `switched_off`), so the fix is the importer plus a pack republish
 ## (other repos; Nightly fc-main-red-suites-2). A pit leaves this list when it gets out, and is stale then.
-const KNOWN_SEALED: Array[String] = ["steamlab-fix pit 0", "surf_29_12_06 pit 11", "surf_buck_ed_up pit 0", "surf_flowing pit 5", "surf_flowing pit 8", "surf_greatriver pit 7", "surf_japan_ptad pit 7", "surf_poolday pit 8", "surf_prisoner_v2 pit 7", "surf_xiv_v3b pit 537"]
+const KNOWN_SEALED: Array[String] = ["steamlab-fix pit 0", "surf_29_12_06 pit 11", "surf_buck_ed_up pit 0", "surf_flowing pit 5", "surf_flowing pit 8", "surf_greatriver pit 7", "surf_japan_ptad pit 7", "surf_poolday pit 8", "surf_xiv_v3b pit 537"]
 
 
 func _walk_all_pit_exits(sealed: Array[String], report: Array[String], player: FcPlayer) -> void:
@@ -20,6 +20,7 @@ func _walk_all_pit_exits(sealed: Array[String], report: Array[String], player: F
 		if not changed.ok:
 			sealed.append("%s (does not load)" % id)
 			continue
+		_start_round()
 		var tried: Array[Vector3] = []
 		for index in _pits_largest_first():
 			if tried.size() >= FALLOUT_PER_MAP:

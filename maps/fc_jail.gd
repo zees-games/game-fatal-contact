@@ -31,8 +31,8 @@ extends RefCounted
 ## What a pit is to the jail.
 enum Role { NONE, FALL, BUTTON, EXIT }
 
-## Whether the jail is a jail. Off (the default), the jail's volumes send nobody and a fall is a
-## plain respawn; a server turns it on with `fc_jail 1`.
+## Whether the gate and the button are run (`fc_jail 1`). Off (the default), every volume is the
+## teleport the map shipped: a fall still lands in the jail, and the way out is always open.
 var enabled: bool = false
 
 ## How long a press holds the gate open, in ticks, and how long it then stays shut.
@@ -162,13 +162,10 @@ func press(tick: int) -> bool:
 ## `{box, to, yaw}`, a replacement, or an empty dictionary for none. The one rule of the jail.
 func resolve(index: int, tick: int) -> Dictionary:
 	var pit: Dictionary = _pits[index]
-	if not roles.has(index):
+	# Never nothing for a fall: these volumes are the map's only floor under its ramps, and a player
+	# they let through lands on the bottom of the skybox, above the fall-out floor, for good.
+	if not enabled or not roles.has(index):
 		return pit
-	if not enabled:
-		# Off, the jail is not a jail: a fall is a fall (the map's catch-all and the fall-out floor
-		# respawn the player) and its button and exits send nobody. Passing the volumes through as
-		# shipped would still chain a fall into the cell, since the map's own pits aim at the button.
-		return {}
 
 	match int(roles[index]):
 		Role.FALL:

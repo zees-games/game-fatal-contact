@@ -76,10 +76,7 @@ func _test_ramp() -> void:
 		return
 
 	var normal: Vector3 = face["normal"]
-	var player := _game.player_for(3)
-
-	if not player.is_alive():
-		_game.respawn_player(3)
+	var player := _fresh(3)
 
 	# Half a metre off the face, along its normal, and dropped: the hull lands ON the ramp.
 	var start: Vector3 = face["centre"] + normal * 0.5
@@ -172,10 +169,7 @@ func _test_pits() -> void:
 	var pits := _game.map.pits
 	_check(not pits.is_empty(), "the map has teleport volumes (%d)" % pits.size())
 
-	var player := _game.player_for(2)
-
-	if not player.is_alive():
-		_game.respawn_player(2)
+	var player := _fresh(2)
 
 	var pit: Dictionary = pits[0]
 	var box: AABB = pit["box"]
@@ -249,7 +243,17 @@ func _test_fallout() -> void:
 
 ## A player alive and out of their spawn protection, standing still.
 func _fresh(id: int) -> FcPlayer:
+	_start_round()
 	var player := _game.player_for(id)
 	if not player.is_alive():
 		_game.respawn_player(id)
 	return player
+
+
+## The first tick after a map load starts the round, and that puts everyone on a spawn: a player
+## teleported on it is measured at a spawn, not where the check put them (2026-12-24).
+func _start_round() -> void:
+	for _tick in range(TICK_RATE):
+		if _game.match_node.state == GSMatch.State.LIVE:
+			return
+		_game.tick({})

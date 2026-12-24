@@ -608,8 +608,8 @@ func _test_jail() -> void:
 		"found by its shape: %d pits fall into it, %d ways out" % [falls.size(), jail.exit_indices.size()])
 
 	# One second open, two shut: short enough to run out in a suite, whole ticks all the same.
-	# By default a surf fall is a plain respawn: the cell is only for a server that asks for the jail.
-	_check(not jail.enabled and jail.resolve(falls[0], 0).is_empty(), "by default a fall is not sent to the cell")
+	_check(not jail.enabled, "the gate is off by default")
+	_check_jail_off(jail, falls)
 	_game.jail_rules["enabled"] = true
 	_game.jail_rules["open"] = 1.0
 	_game.jail_rules["cooldown"] = 2.0
@@ -668,13 +668,34 @@ func _test_jail() -> void:
 	_check(jail.opened_at > first_opened, "and works again once it has (%d ticks later)" % waited)
 
 	jail.enabled = false
-	var fall_pit: Dictionary = _game.map.pit_at(fall_box.get_center(), _game.current_tick())
-	_check(fall_pit.is_empty() and _game.map.pit_at(button.get_center(), 0).is_empty(),
-		"with fc_jail off the fall, the button and the exits send nobody (a fall is a plain respawn)")
+	_check_jail_off(jail, falls)
 	jail.enabled = true
 
 	_jail_wire_and_reset(jail, counter)
 	_done()
+
+
+## With `fc_jail` off every jail volume is the teleport the map shipped, so no fall reaches the
+## bottom of the skybox (surf_10x_reloaded_fixed, 2026-12-24).
+func _check_jail_off(jail: RefCounted, falls: Array[int]) -> void:
+	var lost: Array[int] = []
+	for index: int in jail.roles:
+		if jail.resolve(index, 0) != _game.map.pits[index]:
+			lost.append(index)
+	_check(lost.is_empty(), "with fc_jail off all %d jail volumes still teleport as shipped (not: %s)" % [jail.roles.size(), lost])
+
+	var player := _fresh(2)
+	var missed: Array[int] = []
+	for index in falls:
+		var box: AABB = _game.map.pits[index]["box"]
+		player.controller.teleport(box.get_center(), 0.0, 0.0)
+		for _step in 3:
+			_game.tick({})
+		# Not by height: the jail lies lower than the top of some of the volumes that lead to it.
+		var at: Vector3 = player.controller.state.position
+		if minf(at.distance_to(jail.cell()), at.distance_to(_game.map.pits[index]["to"])) > 3.0:
+			missed.append(index)
+	_check(missed.is_empty(), "and a player falling into any of the %d fall volumes lands in the jail (not: %s)" % [falls.size(), missed])
 
 
 func _jail_wire_and_reset(jail: RefCounted, counter: Callable) -> void:
