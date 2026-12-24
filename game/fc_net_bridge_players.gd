@@ -331,6 +331,7 @@ func _commands() -> Dictionary:
 	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
 	# bot_threads: every brain decides at once on worker threads; 0 thinks one bot after another.
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
+	FcBots.rest_held(_driven_players, _driven_minds, _tick, game.tick_rate)
 	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []
 	t_part = FcBotThreads.phase_start()
 	var written := FcBotSpacing.made(game, _driven_players, _driven, made_all)

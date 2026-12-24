@@ -18,6 +18,18 @@ static func unstrand(bot: FcPlayer, mind: Mind, intent: GSBotIntent) -> bool:
 	return true
 
 
+## A bot held still (a countdown, the match end, an admin's freeze) pushes and does not move: twice a second its brain
+## forgets that, or every held bot reported itself stranded and was respawned under the match-end scoreboard.
+# hot-script: one modulo a tick; twice a second it only asks each held bot's brain to reset, which gs-bot does in gs-sim.
+static func rest_held(players: Array[FcPlayer], minds: Array[Mind], tick: int, tick_rate: int) -> void:
+	if tick % maxi(1, tick_rate >> 1) != 0:
+		return
+	for i in players.size():
+		var controller := players[i].controller
+		if minds[i].brain != null and controller != null and GSFpsAdminModifiers.is_frozen(controller):
+			minds[i].brain.ride_ended(true)
+
+
 ## Fetches [member Mind.t_intent] from gs-sim when the bot's think left it there (gs-bot 81, [FcBotThinkAll]).
 static func tell_intent(mind: Mind) -> void:
 	if mind.t_intent == null and mind.brain != null:

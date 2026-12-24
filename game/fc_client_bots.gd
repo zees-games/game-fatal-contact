@@ -33,6 +33,7 @@ func _drive_bots() -> void:
 		driven.append(bot)
 		minds.append(mind)
 	# bot_threads (the server's cvar, or FcBotThreads.threads set by a tool): brains decide on worker threads.
+	FcBots.rest_held(driven, minds, tick, game.tick_rate)
 	var threaded: Array = FcBotThreads.think_all(game, driven, minds, tick, float(game.tick_rate)) if FcBotThreads.takes(driven.size()) else []
 	for i in driven.size():
 		var made: Array = threaded[i] if not threaded.is_empty() else FcBots.think(game, driven[i], minds[i], tick, float(game.tick_rate))

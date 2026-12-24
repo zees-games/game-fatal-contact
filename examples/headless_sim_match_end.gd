@@ -98,6 +98,8 @@ func _play_through(host: FcSimHost) -> void:
 	# A debug build outlives a null answer from a panicked native call with a script error; a release build dies of it.
 	var text := FileAccess.get_file_as_string(FcSimHost.server_log)
 	_check(text.contains("LIVE -> MATCH_END"), "the server's log has the match end")
+	var held := text.get_slice("LIVE -> MATCH_END", 1).get_slice("COUNTDOWN -> LIVE", 0)
+	_check(not held.contains("bot stranded"), "no bot held still at the match end reports itself stranded", "%d reports" % held.count("bot stranded"))
 	_check(not text.contains("SCRIPT ERROR"), "no script error in the server on the way", text.substr(maxi(text.find("SCRIPT ERROR"), 0), 400))
 
 
