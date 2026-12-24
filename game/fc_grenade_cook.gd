@@ -13,6 +13,12 @@ static func is_pinned(def: GSWeaponDef) -> bool:
 		and def.params.has(&"fuse_ticks")
 
 
+## Whether the throwable is up. Such a player takes the whole script turn, so that [method filter_command] is over every
+## tick of a cook: the settled and quiet lanes and gs-sim's weapon turns all go past it.
+static func in_hand(player) -> bool:
+	return player.arsenal != null and player.arsenal.current_slot() == AwWeaponIds.thrown_slot()
+
+
 ## The tick the pin came out on, or -1 with no pin out.
 static func pin_tick(player) -> int:
 	var arsenal: GSWeaponArsenal = player.arsenal

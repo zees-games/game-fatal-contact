@@ -253,11 +253,12 @@ func step_regen(tick: int, delta: float) -> void:
 func push_weapon() -> void:
 	if slot < 0:
 		return
-	var def := _arsenal.current_def()
-	var weapon := FcContent.weapon_index(def.id) if def != null else 0
+	var weapon := FcContent.weapon_index(_arsenal.current_def().id) if _arsenal.current_def() != null else 0
 	if weapon != _weapon:
 		_weapon = weapon
 		var _w: bool = _table.write(slot, COL_WEAPON, float(weapon))
+		# The walk's gate reads the weapon up: a grenade shuts it (FcGrenadeCook.in_hand).
+		gate_moved()
 
 
 ## The weapon's row and the command [param fire] its next tick runs, each written only when it changed. [param cooling]:

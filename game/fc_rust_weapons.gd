@@ -7,6 +7,7 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 const FcContent := preload("fc_content.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
 const FcRustShots := preload("fc_rust_shots.gd")
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 ## By path: a gs-weapon below [constant GUNS_LEVEL] has no such script, and this file must still parse.
 const GUNS_SCRIPT := "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd"
 const GUNS_LEVEL := 92
@@ -338,6 +339,7 @@ func _send() -> bool:
 		_ads_revision = _ads.revision
 	if not _screen_native():
 		_screen_all()
+	_screen_grenades()
 	if _rules_owed and not _ordered.is_empty():
 		_rules_owed = false
 		if not _world.call(&"set_turn_rules", _turn_rules(strike)):  # perf-lint: allow dynamic_call when a rule changed
@@ -373,6 +375,13 @@ func _screen_all() -> void:
 			_say_once("players with other sprint rules than the first keep the script weapon turn")
 			_by_script[_ids[i]] = true
 		elif not _guns.call(&"has", _ids[i]):  # perf-lint: allow dynamic_call loaded by path; a dictionary lookup
+			_by_script[_ids[i]] = true
+
+
+## A grenade in hand is cooked by script ([code]FcGrenadeCook[/code]), its freeze included, so script keeps the arsenal.
+func _screen_grenades() -> void:
+	for i in range(_ids.size()):
+		if FcGrenadeCook.in_hand(_ordered[i]):
 			_by_script[_ids[i]] = true
 
 

@@ -18,6 +18,7 @@ const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 const FcWalkViews := preload("fc_walk_views.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
+const FcGrenadeCook := preload("fc_grenade_cook.gd")
 ## `GSSimPlayerState`'s level with `run_walk`, `GSSimServerTick`'s with `walk_rows` and gs-weapon's whose arsenal tells the table.
 const STATE_API := 9
 const TICK_API := 12
@@ -314,7 +315,7 @@ func _tell_rests(tick: int, n: int, motor_rows: PackedInt32Array, state: Object)
 func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
 	var light := player.flashlight_cfg
 	var map := player._map
-	var shut := not row.owns_regen or player.flag_one_hand or player.nade_latch or player.fire_weapon != 0 or player.late_fire_behind != 0 \
+	var shut := not row.owns_regen or player.flag_one_hand or player.nade_latch or FcGrenadeCook.in_hand(player) or player.fire_weapon != 0 or player.late_fire_behind != 0 \
 			or not is_nan(player.late_fire_aim.x) or (light != null and (not player.flashlight_ready or light.battery)) \
 			or map == null or player._rig_viewed or not player._head_reach \
 			or not (map.mechanics == null or (player.ladder.volumes.is_empty() and player.swim.volumes.is_empty()))
