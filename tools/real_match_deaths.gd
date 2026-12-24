@@ -28,7 +28,6 @@ var _seen: Dictionary = {}
 # Where the filmed bot dies: another bot's body falling meanwhile is not the clip's.
 var _dies_at := Vector3.INF
 var _step_joints: Dictionary = {}
-var _joint_ends: Dictionary = {}
 
 
 func _initialize() -> void:
@@ -204,7 +203,6 @@ func _death_clip(item: String, case: String, take: int, tries: int = 3) -> void:
 	_ragdoll = null
 	_seen = {"first": "", "first_s": 0.0, "first_up": 1.0, "lift": above, "open": 0.0, "bend": 0.0, "spin": 0.0, "snap": 0.0, "steps": 0}
 	_step_joints.clear()
-	_joint_ends.clear()
 	_dies_at = state.position
 	_shoot(client.player, bot)
 	for i in 40:
@@ -277,9 +275,8 @@ func _measure(body: GSPlayerRagdoll) -> void:
 		_step_joints[id] = turn
 		var joint := part.joint as Joint3D
 		if joint != null and is_instance_valid(joint):
-			var ends := _ends_of(joint)
-			var a := ends[0] as Node3D
-			var b := ends[1] as Node3D
+			var a := _body_named(parts, joint.node_a)
+			var b := _body_named(parts, joint.node_b)
 			if a != null and b != null:
 				var here: Vector3 = b.global_transform * (part.joint_local as Transform3D).origin
 				if not _step_joints.has(joint):
@@ -293,11 +290,16 @@ func _measure(body: GSPlayerRagdoll) -> void:
 				_seen.first_up = (parts[0].body as Node3D).global_basis.y.y
 
 
-## The two bodies a joint holds, looked up once per joint.
-func _ends_of(joint: Joint3D) -> Array:
-	if not _joint_ends.has(joint):
-		_joint_ends[joint] = [joint.get_node_or_null(joint.node_a), joint.get_node_or_null(joint.node_b)]
-	return _joint_ends[joint]
+## The part body a joint's path names: its bodies are all ragdoll parts.
+func _body_named(parts: Array, path: NodePath) -> Node3D:
+	if path.is_empty():
+		return null
+	var wanted := path.get_name(path.get_name_count() - 1)
+	for part: Object in parts:
+		var node := part.body as Node3D
+		if node != null and node.name == wanted:
+			return node
+	return null
 
 
 func _report(item: String, clip: String, body: GSPlayerRagdoll, before: Vector3) -> void:
