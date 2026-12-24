@@ -2,6 +2,7 @@
 extends "fc_game_combat.gd"
 
 const FcLoadoutGuard := preload("fc_loadout_guard.gd")
+const AwAttachmentDress := preload("res://addons/fc_weapons/view/aw_attachment_dress.gd")
 
 func _loadout_key(id: int) -> String:
 	return loadout_identity.key_of(id)
@@ -244,7 +245,8 @@ func _build_loadouts(with_command := true) -> GSResult:
 
 ## Measures, once per process, the models of every weapon whose row gives no muzzle distance (the knife, the
 ## derringer, the grenades). The wall-barrel aim reads that distance inside the simulated tick, and the first read
-## loaded the .glb there: a hitch and the model's import warnings on a server's tick. Returns how many were loaded.
+## loaded the .glb there: a hitch and the model's import warnings on a server's tick. Every gun's muzzle attachments are
+## measured with them, for the same reason. Returns how many models and pairs were measured.
 static func warm_muzzle_bounds() -> int:
 	var loaded := 0
 	for art: AwWeaponVisual in AwWeaponArtTable.table().values():
@@ -252,7 +254,12 @@ static func warm_muzzle_bounds() -> int:
 			continue
 		if AwModelCache.bounds(art.model_path).size.length_squared() > 0.0:
 			loaded += 1
-	return loaded
+	AwAttachmentPack.register_art()
+	var muzzles: Array[StringName] = []
+	for id: StringName in AwAttachmentPack.ROWS:
+		if AwAttachmentPack.ROWS[id]["mount"] == GSWeaponAttachment.MOUNT_MUZZLE:
+			muzzles.append(id)
+	return loaded + AwAttachmentDress.warm_muzzle_reach(muzzles)
 
 ## Statistics, achievements and boards, if this instance keeps any.
 func _build_player_stack() -> GSResult:
