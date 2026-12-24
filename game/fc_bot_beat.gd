@@ -5,6 +5,8 @@ extends RefCounted
 ## The commands of the last tick the brain thought, repeated on the ticks it coasts (see [constant THINK_EVERY]).
 var last_move: GSFpsCommand = null
 var last_fire: GSWeaponCommand = null
+## Whether the last think pulled the trigger (fc_bot_trigger.gd lets it go on the next).
+var trigger_down: bool = false
 ## The view the last think moved from and to, which the coast ticks walk along.
 var view_from: Vector2 = Vector2.ZERO
 var view_to: Vector2 = Vector2.ZERO

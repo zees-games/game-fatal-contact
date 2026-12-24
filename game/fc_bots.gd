@@ -40,6 +40,7 @@ extends "fc_bot_steer.gd"
 
 
 const FcBotCoast := preload("fc_bot_coast.gd")
+const FcBotTrigger := preload("fc_bot_trigger.gd")
 
 
 ## The world on [param game], made the first time a bot asks.
@@ -304,7 +305,7 @@ static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	steer_intent(_game, bot, mind, tick, tick_rate)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_surf", t_lap)
-	_write(intent, move, fire)
+	_write(intent, move, fire, mind, bot)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_write", t_lap)
 	_throw(bot, mind, intent, move, fire, tick, tick_rate)
 	# Only a bot that drew a kit switches; one on the default loadout plays as it always has.
@@ -451,7 +452,7 @@ static func _keep_fire(into: GSWeaponCommand, from: GSWeaponCommand) -> GSWeapon
 ## [method GSBotIntent.write_move] (air jump on BUTTON_USER_0) and [method GSBotIntent.write_fire] for this game's
 ## own command classes, typed: the generic writers find each button's constant by name on the command's script, six
 ## dynamic lookups and calls per bot per tick (ba_write, half of bot_after). headless_bots checks both write the same.
-static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
+static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponCommand, mind: Mind = null, bot: FcPlayer = null) -> void:
 	move.yaw = intent.yaw
 	move.pitch = intent.pitch
 	move.move = intent.move.limit_length(1.0)
@@ -462,7 +463,7 @@ static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponComman
 	fire.yaw = intent.yaw
 	fire.pitch = intent.pitch
 	fire.set_button(GSWeaponCommand.BUTTON_USE, intent.use)
-	fire.set_button(GSWeaponCommand.BUTTON_ATTACK, intent.fire)
+	fire.set_button(GSWeaponCommand.BUTTON_ATTACK, FcBotTrigger.press(mind, bot, intent.fire))
 
 
 ## Off only for tests that measure the bots without the correction (headless_bot_hitreg).
