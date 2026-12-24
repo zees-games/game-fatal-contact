@@ -392,14 +392,14 @@ static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 static func apply_start_limits(game: Object) -> void:
 	if not ResourceLoader.exists(START_OPTIONS):
 		return
-	var chosen: Dictionary = load(START_OPTIONS).values()
+	var chosen: Dictionary = load(START_OPTIONS).values()  # perf-lint: allow all read once, before the match is set up
 	if chosen.has("fc_scorelimit"):
-		game.set(&"score_limit", maxi(int(chosen["fc_scorelimit"]), 0))
+		game.set(&"score_limit", maxi(int(chosen["fc_scorelimit"]), 0))  # perf-lint: allow dynamic_call once per match
 	if chosen.has("fc_timelimit"):
-		game.set(&"time_limit_sec", maxf(float(chosen["fc_timelimit"]), 0.0))
-	var ctf: Object = game.get(&"ctf_rules")
+		game.set(&"time_limit_sec", maxf(float(chosen["fc_timelimit"]), 0.0))  # perf-lint: allow dynamic_call once per match
+	var ctf: Object = game.get(&"ctf_rules")  # perf-lint: allow dynamic_call once per match
 	if ctf != null and chosen.has("fc_ctf_capturelimit"):
-		ctf.set(&"capture_limit", maxi(int(chosen["fc_ctf_capturelimit"]), 0))
+		ctf.set(&"capture_limit", maxi(int(chosen["fc_ctf_capturelimit"]), 0))  # perf-lint: allow dynamic_call once per match
 
 
 static func _arg(flag: String) -> String:
