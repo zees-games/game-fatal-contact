@@ -72,6 +72,10 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 		if GSAddonApi.build_level("gs_replay") >= 10:
 			host.set(&"pose_fn", read_pose)
 			host.set(&"pose_unchanged_fn", pose_unchanged)
+			if GSAddonApi.build_level("gs_replay") >= 16 and FcKillcamNative.poses_available():
+				host.set(&"poses_for", host.get(&"pose_fn"))
+				host.set(&"unchanged_for", host.get(&"pose_unchanged_fn"))
+				host.set(&"poses_fn", read_poses)
 	if GSAddonApi.build_level("gs_replay") >= 8:
 		host.set(&"event_fn", func(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool) -> void:
 			var again: Array = host.get(&"_again")
@@ -167,13 +171,25 @@ static func _forget(p: Node) -> void:
 static func read_pose(p: Node) -> PackedFloat32Array:
 	var now := Engine.get_process_frames()
 	_pose_read_at[p.get_instance_id()] = now
+	_prune_reads(now)
+	return pose_of(p)
+
+
+## [method pose_unchanged] and [method read_pose] of every body in one gs-sim call, for [code]GSKillcamHost.poses_fn[/code]:
+## how many poses it kept, then the places left for those two.
+static func read_poses(players: Array, ids: Array, last: Dictionary, held: Dictionary) -> PackedInt32Array:
+	var left := FcKillcamNative.record_poses(players, ids, last, held, _pose_read_at, pose_lod)
+	_prune_reads(Engine.get_process_frames())
+	return left
+
+
+static func _prune_reads(now: int) -> void:
 	# Players who left are dropped once the table has doubled since the last sweep.
 	if _pose_read_at.size() > _pose_read_pruned * 2:
 		for id: int in _pose_read_at.keys():
 			if now - int(_pose_read_at[id]) > 600:
 				_pose_read_at.erase(id)
 		_pose_read_pruned = maxi(16, _pose_read_at.size())
-	return pose_of(p)
 
 
 ## Whether the pose [method read_pose] last took is kept again ([member pose_lod]): the body is still shown and its
