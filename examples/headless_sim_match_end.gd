@@ -97,10 +97,13 @@ func _kill_checks(host: FcSimHost) -> void:
 	var pid: int = host.get("_pid")
 	var watch: Object = host.get("_watch")
 	_check(FileAccess.file_exists(str(watch.get("err_path"))), "the server's stderr has a file", str(watch.get("err_path")))
-	var _killed := OS.kill(pid)
+	# From outside, as a crash comes: OS.kill reaps the child itself, and the exit code then reads 0.
+	var _sent := OS.execute("kill", ["-SEGV", str(pid)])
 	var _told := await _until(func() -> bool: return str(watch.get("lost")) != "", 10.0)
 	var why := str(watch.get("lost"))
 	_check(why.begins_with("exit ") and why.contains("sim_server_match_end.log"), "a server that dies is logged with its exit code", why)
+	_check(not why.begins_with("exit 0 "), "the exit code is the crash's own", why)
+	_check(FileAccess.get_file_as_string(str(watch.get("err_path"))).contains("signal 11"), "the crash report is in the server's stderr file", why)
 
 
 func _log_end() -> String:
