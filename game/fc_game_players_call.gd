@@ -9,6 +9,7 @@ extends "fc_game_input.gd"
 const FILL_LEVEL := 60
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 
 
@@ -39,7 +40,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	var n := ids.size()
 	var _r: Variant = _ctl_batch.resize(n)
 	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
-	var fill := _roster_fill_ready(surfing, fine) if filled else null
+	var fill := _roster_fill_ready(surfing) if filled else null
 	if fill != null:
 		fill.roster(_players, ids, _ctl_controllers)
 	else:
@@ -176,9 +177,10 @@ func _pc_fill(n: int) -> void:
 	_ctl_batch.deltas = _pc_deltas
 
 
-## gs-sim's roster fill when this tick may use it: no per-player laps, surf rides or activity notes to run between rows.
-func _roster_fill_ready(surfing: bool, fine: bool) -> Object:
-	if fine or FcFrameProbe.fine or surfing or not FcPlayerPass.states_fill or not _activity.active \
+## gs-sim's roster fill when this tick may use it: no surf rides or activity notes to run between rows. A recording never
+## turns it off: [method _pc_fill_native] is timed whole (`pl_rows`).
+func _roster_fill_ready(surfing: bool) -> Object:
+	if surfing or not FcPlayerPass.states_fill or not _activity.active \
 			or (not FcPlayer.lean_tick and surf_rides != null):
 		return null
 	return _roster_fill.ready(INPUT_KEYS)
@@ -187,6 +189,7 @@ func _roster_fill_ready(surfing: bool, fine: bool) -> Object:
 ## [method _pc_fill] by gs-sim over the players' own objects ([param fill]): script runs only for the inputs that need it.
 func _pc_fill_native(fill: Object) -> void:
 	FcRosterFill.calls += 1
+	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
 	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null if _falls_on else _pre_vy, _pc_input_fn, _keys_rest(), _tick)
 	_batch_rows = fill.rows()
 	var usable := false
@@ -200,16 +203,21 @@ func _pc_fill_native(fill: Object) -> void:
 	_pc_deltas = fill.apply(_tick, _pc_delta, FcPlayer.BODY_MAX_GAP, volumes, _volume_pre.BELOW, _volume_pre.ABOVE,
 			marks, usable and volumes == null)
 	_ctl_batch.deltas = _pc_deltas
+	if FcNativePhases.timing:
+		FcNativePhases.native_us[FcNativePhases.US_FILL] += Time.get_ticks_usec() - t_fill
 	var tallies: PackedInt64Array = fill.tallies()
 	keys_idle += tallies[0]
 	FcPlayer.body_skipped += tallies[1]
 	_player_pass.tally_native(tallies[3], tallies[2])
+	if _pc_fine:
+		FcFrameProbe.lap(&"pl_rows", t_fill)
 
 
 ## Row [param i]'s input for the roster fill: 1 when the row ticks, plus 2 while the rows after it may count as idle.
 func _pc_input(i: int) -> int:
 	var id: int = _pc_ids[i]
-	var pair := _batched_input(id, _players[id], _batch_pairs[i], _pc_knife, _pc_surfing, 0)
+	var pair := _batched_input(id, _players[id], _batch_pairs[i], _pc_knife, _pc_surfing,
+			Time.get_ticks_usec() if _pc_fine else 0)
 	var told := 2 if _keys_rest() else 0
 	if pair.is_empty():
 		return told
@@ -276,9 +284,9 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		# The motor batch's finish (the row that ran the native solve, or only took its answer) and the controller's end.
 		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
 		_pc_ret = 0
-	elif FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and _pc_post_lane and not _pc_fine and not _surf_after and not FcWeaponCensus.on:
+	if FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and _pc_post_lane and not _surf_after and not FcWeaponCensus.on:
 		if _head_due or _lanes_due:
-			_run_roster_passes(false)
+			_run_roster_passes(_pc_fine)
 			var bodies: bool = _rust_tick.guns.armed
 			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
 				_ctl_batch.span_rows = _walk_spans.rows
@@ -315,7 +323,7 @@ func _turn_taken(i: int, told: bool) -> bool:
 ## Whether this tick's settled neighbours are taken together (`sv_native_walk`): the hull world files the cells alone and
 ## nothing watches the rows one by one, as [method _pc_post]'s lean branch asks.
 func _spans_ready() -> bool:
-	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane and not _pc_fine \
+	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane \
 			and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
 			and _native_tick.native != null and FcWalkSpans.available() \
 			and (not _rust_tick.guns.turns_on or FcWalkRows.turns_ready())
@@ -462,7 +470,7 @@ func _span_quiet(i: int, row: int, id: int, player: FcPlayer) -> int:
 	return player.ctl_usec
 
 
-## [method _finish_batched_player] for a settled row outside a fine recording (`fc_walk_lean`): the turn moves and kills nobody,
+## [method _finish_batched_player] for a settled row (`fc_walk_lean`): the turn moves and kills nobody,
 ## so its body stays where the motor left it. False changed nothing; the caller walks the whole turn.
 func _walk_settled(i: int, told: bool) -> bool:
 	var id: int = _pc_ids[i]

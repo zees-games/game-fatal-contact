@@ -257,6 +257,7 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 		return _roster.taken
 	if lap != 0: lap = FcFrameProbe.lap(&"nb_gather", lap)
 	_sync_wire()
+	var t_pull := Time.get_ticks_usec() if FcNativePhases.timing else 0
 	if keeps:
 		if not _state_handles.is_empty():
 			_pull_states()
@@ -273,6 +274,8 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 			return 0
 		for i in _nets.size():
 			_apply(_nets[i], out, i * _out_stride, _fitted[i])
+	if t_pull != 0:
+		FcNativePhases.native_us[FcNativePhases.US_PULL] += Time.get_ticks_usec() - t_pull
 	if lap != 0: FcFrameProbe.lap(&"nb_call", lap)
 	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 	_pull_rests(tick)

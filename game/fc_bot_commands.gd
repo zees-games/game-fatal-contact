@@ -5,6 +5,7 @@ extends RefCounted
 
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRosterBots := preload("fc_roster_bots.gd")
 const FcRosterSetup := preload("fc_roster_setup.gd")
@@ -13,6 +14,8 @@ const FcRosterSetup := preload("fc_roster_setup.gd")
 static var enabled := true
 ## Bot thinks closed here since start (the suites read it to know the native path ran).
 static var native_thinks := 0
+## Thinks the table declined, which the script closed.
+static var script_thinks := 0
 
 ## GSSimBotTable's flags (gs-sim's gs-sim-bots/src/table.rs and decide.rs) and row sizes.
 const LIMITS := 2
@@ -81,10 +84,14 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 			_push(k, i, players[i], minds[i], tick, tick_rate)
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	var t_act := Time.get_ticks_usec() if FcNativePhases.timing else 0
 	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, _ints, _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
 	if got.size() < n * MADE or (got.size() - n * MADE) % THROW != 0:
+		script_thinks += n
 		return false
 	native_thinks += n
+	if t_act != 0:
+		FcNativePhases.native_us[FcNativePhases.US_THINK] += Time.get_ticks_usec() - t_act
 	for k in (0 if left != null and roster.ready().take(got, minds, players, pending, out) else n):
 		var mind: FcBots.Mind = minds[pending[k]]
 		mind.out = FcBots.pair_of(mind)

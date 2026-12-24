@@ -12,6 +12,7 @@ const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNetContext := preload("fc_net_context.gd")
 const FcNativesStamp := preload("fc_natives_stamp.gd")
+const FcNativeLanes := preload("fc_native_lanes.gd")
 
 const SLOTS := ["cast", "rest", "overlap", "ray", "tick"]
 ## What a player may cost a tick, in microseconds: the report's suspects are rated against it.
@@ -36,6 +37,8 @@ static func install(profiler: Object, game: Object, bridge: Object = null, prese
 	profiler.call(&"add_context", "net", func() -> Dictionary: return FcNetContext.describe(bridge_ref.get_ref() if bridge_ref != null else null))
 	profiler.call(&"add_recording_hook", "native",
 		begin_native, func() -> Dictionary: return end_native(profiler))
+	FcNativeLanes.install()
+	profiler.call(&"add_recording_hook", "lanes", FcNativeLanes.clocks.bind(true), func() -> Dictionary: return end_lanes(profiler))
 	profiler.call(&"add_recording_hook", "fine", begin_fine, func() -> Dictionary: return end_fine(profiler))
 	if game_ref != null and profiler.has_method(&"add_counter"):
 		profiler.call(&"add_counter", "players", func() -> int: return player_count(game_ref.get_ref()), "arena.p_")
@@ -54,9 +57,17 @@ static func player_count(game: Object) -> int:
 static func begin_fine() -> void:
 	if FcFrameProbe.fine_on_record:
 		FcFrameProbe.fine = true
-		# Armed, the weapon clocks turn the idle batch off ([member FcFrameProbe.weapon_phases]).
+		# Clocks only: the idle batch and every native path run as without them ([member FcFrameProbe.weapon_phases]).
 		AwWeaponRig.phase_timers = FcFrameProbe.weapon_phases
 		GSWeaponArsenal.phase_timers = FcFrameProbe.weapon_phases
+
+
+## Stops the native calls' clocks once the recording ended (a look while it runs leaves them on). The numbers are the
+## report's `native_split`.
+static func end_lanes(profiler: Object) -> Dictionary:
+	if not profiler.has_method(&"is_recording") or not bool(profiler.call(&"is_recording")):
+		FcNativeLanes.clocks(false)
+	return {}
 
 
 ## Off again once the recording ended (a read while it runs, for the overlay, leaves them on).

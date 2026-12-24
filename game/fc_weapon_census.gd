@@ -72,10 +72,10 @@ static func _nojoin_reason(player: Object) -> StringName:
 	var rig: Object = player.get(&"weapons")
 	if not rig.has_method(&"idle_batch"):
 		return &"wc_n_old_pack"
-	if int(rig.get(&"role")) != 2 or rig.get(&"phase_timers"):
+	if int(rig.get(&"role")) != 2:
 		return &"wc_n_role_timers"
 	var ars: GSWeaponArsenal = rig.get(&"arsenal")
-	if ars.phase_timers or not ars.idle_posture.is_valid():
+	if not ars.idle_posture.is_valid():
 		return &"wc_n_arsenal"
 	var slot := ars.current()
 	if slot == null:

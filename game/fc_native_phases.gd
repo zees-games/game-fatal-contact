@@ -51,6 +51,14 @@ static var _warned := false
 static var native_calls := PackedInt64Array([0, 0, 0, 0, 0, 0])
 static var script_calls := PackedInt64Array([0, 0, 0, 0, 0, 0])
 static var _calls_printed := false
+## Microseconds inside three native calls (US_*), kept while [member timing] is on (a profiler recording).
+static var timing := false
+static var native_us := PackedInt64Array([0, 0, 0])
+const US_FILL := 0
+const US_THINK := 1
+const US_PULL := 2
+## The server's console once the switches are registered, for whoever says why a phase runs in script.
+static var console_ref: WeakRef = null
 
 
 ## Counts one dispatch of [param phase] (PLAYERS .. SNAPSHOTS). Hot path: no allocation.
@@ -105,6 +113,7 @@ static func print_bench_end(console: GSConsole) -> void:
 ## module load, after every phase cvar exists.
 static func install(module: GSModule) -> GSConVar:
 	var console: GSConsole = module.console
+	console_ref = weakref(console)
 	var master: GSConVar = console.find_cvar(MASTER)
 	var adopted := master != null
 	if master == null:

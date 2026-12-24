@@ -1,0 +1,120 @@
+extends RefCounted
+## What the players call, the motor, the bots and the snapshots ran in gs-sim and in script, for the profiler's
+## "Native vs script" section (gs-profiler, core/gs_profiler_lanes.gd). It reads counters the lanes keep anyway, at a recording's
+## start and end; the clocks around the native calls run only between them ([method clocks]) and turn no native path off.
+
+const FcNativePhases := preload("fc_native_phases.gd")
+const FcNativeTick := preload("fc_native_tick.gd")
+const FcPlayerPass := preload("fc_player_pass.gd")
+const FcRosterFill := preload("fc_roster_fill.gd")
+const FcRosterTurn := preload("fc_roster_turn.gd")
+const FcBotCommands := preload("fc_bot_commands.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
+const Batch: Script = preload("res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd")
+
+## By path: a gs-profiler older than its lanes simply has no such section.
+const LANES := "res://addons/gs_profiler/core/gs_profiler_lanes.gd"
+
+
+## Hands the lanes to the profiler, once per process however often it is called.
+static func install() -> void:
+	if ResourceLoader.exists(LANES):
+		(load(LANES) as Script).call(&"add_source", "fc", rows)
+
+
+## The clocks around the native calls, on for a recording's length.
+static func clocks(on: bool) -> void:
+	FcNativePhases.timing = on
+	# By name: an older gs-player-controller has no such clock.
+	if Batch.get(&"native_timers") != null:
+		Batch.set(&"native_timers", on)
+
+
+## One row per lane, running totals ([code]{lane, native, script, usec, why}[/code]).
+static func rows() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var why := _reasons()
+	for i: int in FcNativePhases.PHASES.size():
+		var id: String = FcNativePhases.PHASES[i]["id"]
+		out.append({"lane": "phase " + id, "native": FcNativePhases.native_calls[i], "script": FcNativePhases.script_calls[i],
+			"why": why.get(id, [])})
+	var us := FcNativePhases.native_us
+	out.append({"lane": "roster fill", "native": FcRosterFill.calls, "script": maxi(FcNativeTick.player_calls - FcRosterFill.calls, 0),
+		"usec": us[FcNativePhases.US_FILL], "why": _fill_why()})
+	out.append({"lane": "player start rows", "native": FcPlayerPass.fill_calls, "script": FcPlayerPass.hook_calls,
+		"why": ["a player overrides pre_head or pre_apply, or sv_native_players_rows is 0"] if FcPlayerPass.hook_calls > 0 else []})
+	out.append({"lane": "roster turn", "native": FcRosterTurn.taken, "script": FcRosterTurn.refused, "why": _turn_why()})
+	out.append(_controller("controller begin", "native_begins", "roster_begins", "native_begin_us"))
+	out.append(_controller("controller end", "native_ends", "roster_ends", "native_end_us"))
+	out.append({"lane": "bot thinks", "native": FcBotCommands.native_thinks, "script": FcBotCommands.script_thinks,
+		"usec": us[FcNativePhases.US_THINK], "why": ["the think table declined the tick"] if FcBotCommands.script_thinks > 0 else []})
+	out.append({"lane": "snapshot pull", "native": FcNativePhases.native_calls[FcNativePhases.SNAPSHOTS],
+		"script": FcNativePhases.script_calls[FcNativePhases.SNAPSHOTS], "usec": us[FcNativePhases.US_PULL], "why": why.get("snapshots", [])})
+	return out
+
+
+## Phase id -> why it may run in script: the phase report's own reason, then every switch of the phase that is off.
+static func _reasons() -> Dictionary[String, Array]:
+	var out: Dictionary[String, Array] = {}
+	var held: Variant = FcNativePhases.console_ref.get_ref() if FcNativePhases.console_ref != null else null
+	if held == null:
+		var why: Array[String] = ["this process runs no server: its switches are not registered"]
+		if not ClassDB.class_exists(FcNativePhases.LIBRARY_PROBE):
+			why = ["gs-sim library not loaded"]
+		for phase: Dictionary in FcNativePhases.PHASES:
+			out[phase["id"]] = why
+		return out
+	var console: GSConsole = held
+	for row: Dictionary in FcNativePhases.report(console):
+		out[row["id"]] = [row["reason"]] if row["reason"] != "" else []
+	for phase: Dictionary in FcNativePhases.PHASES:
+		for name: String in phase["cvars"]:
+			var cvar: GSConVar = console.find_cvar(name)
+			var line := name + " 0"
+			if cvar != null and not cvar.get_bool() and not _said(out[phase["id"]], line):
+				out[phase["id"]].append(line)
+	return out
+
+
+static func _said(why: Array, line: String) -> bool:
+	return why.any(func(said: String) -> bool: return said.ends_with(line))
+
+
+static func _fill_why() -> Array[String]:
+	var why: Array[String] = []
+	if not FcRosterFill.enabled:
+		why.append("sv_native_fill 0")
+	if not GSSim.has(&"roster_fill"):
+		why.append("gs-sim has no GSSimRosterFill")
+	if not FcPlayerPass.states_fill:
+		why.append("sv_native_pre_states 0")
+	if FcNativeTick.player_calls > FcRosterFill.calls and why.is_empty():
+		why.append("a surf map's rides or the activity lane being off, at those ticks")
+	return why
+
+
+static func _turn_why() -> Array[String]:
+	var why: Array[String] = []
+	if not FcRosterTurn.enabled:
+		why.append("sv_native_turn_roster 0")
+	if not GSSim.has(&"roster_turn"):
+		why.append("gs-sim has no GSSimRosterTurn")
+	if FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify:
+		why.append("a verify switch runs both paths")
+	if FcRosterTurn.refused > 0:
+		why.append("turns gs-sim handed back (a hook of the player's own, or an event only script handles)")
+	return why
+
+
+## One of the controller batch's halves: [param native] of the [param all] rows ran in gs-sim.
+static func _controller(lane: String, native: String, all: String, usec: String) -> Dictionary:
+	var ran := int(Batch.get(native))
+	var script := maxi(int(Batch.get(all)) - ran, 0)
+	var out := {"lane": lane, "native": ran, "script": script,
+		"why": ["rows with a hook, an effect, an outside velocity or a change to report"] if script > 0 else []}
+	if not Batch.get(&"native_roster"):
+		out["why"] = ["GSFpsControllerBatch.native_roster is off"]
+	var spent: Variant = Batch.get(usec)
+	if spent != null:
+		out["usec"] = int(spent)
+	return out
