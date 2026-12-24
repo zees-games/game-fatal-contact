@@ -43,10 +43,11 @@ static var _last_usec: int = 0
 static var _profiled_names: Dictionary = {}
 
 ## The sub-spans inside a section (`p_pre`, `p_hitbox`, `p_wctx`, `w_props`, `s_resolve`, `br_contacts`, ...): off
-## outside a recording, since each costs a clock read; a profiler recording turns them on ([member fine_on_record]).
+## unless [member fine_on_record] asks a recording for them: each costs a clock read, and they turn native roster spans off.
 static var fine: bool = false
-## Whether a profiler recording turns [member fine] on for its length (`profiler_fine 0` or the bench's `--fine 0` say no).
-static var fine_on_record: bool = true
+## Whether a profiler recording turns [member fine] on for its length (the bench sets it, `--fine`). Off, so a
+## recording from a played or exported game measures the native paths production runs.
+static var fine_on_record: bool = false
 ## Whether [member fine] also turns the rig's and the arsenal's phase clocks on (pw_*, pa_*; `--sim_weapon_phases 1`).
 ## Off by default: an armed clock makes AwWeaponRig.idle_batch and GSWeaponArsenal.idle_batch_add decline, so a
 ## fine profile with them on times the per-weapon fallback, not the batched idle path production runs.
