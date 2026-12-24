@@ -62,8 +62,8 @@ func record(time: float) -> void:
 	if not rules.enabled or game == null or not is_instance_valid(game) or GSKillViewRing.AUX != KillPov.SIZE:
 		super.record(time)
 		return
-	# The killcam bodies' copy of the aux (KillPov.keep_tick_aux) is the script's: gs-sim keeps only the ring's.
-	var native := not KillPov._tick_read and FcKillViewNative.available()
+	# gs-sim keeps only the ring's aux: the killcam bodies read theirs when they ask (KillPov.aux_of_tick).
+	var native := FcKillViewNative.available()
 	var cursor := Vector2(0.5, 0.5)
 	var named: Variant = null
 	if native:
