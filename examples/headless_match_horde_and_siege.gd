@@ -652,7 +652,7 @@ const SPACE_QUERY_FILES := {
 	"game/fc_trace_mirror.gd": "tick",
 	"game/fc_client.gd": "client",
 	"game/fc_client_frame_presentation.gd": "client",
-	"game/fc_kill_pov_view.gd": "client",
+	"game/fc_kill_pov_lens.gd": "client",
 	"game/fc_nameplate_view.gd": "client",
 	"game/fc_player.gd": "client",
 	"game/fc_player_build.gd": "client",

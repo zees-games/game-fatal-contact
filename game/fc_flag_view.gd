@@ -40,10 +40,24 @@ var _format_distance: Callable = distance_text
 ## not every frame (a resting flag's floor does not change).
 var _ground := {}
 const NODE_NAMES := {1: &"Flag1", 2: &"Flag2", 3: &"Flag3", 4: &"Flag4"}
+## Whether gs-sim's `GSSimFlagView` may place the markers; off, the script does.
+static var native: bool = true
+## The gs-sim markers (null: the script places them), and the teams whose nodes they hold.
+var _markers: RefCounted = null
+var _tracked := {}
 ## Who held each flag last frame: {team: player}, to let go of their arm.
 var _holders := {}
 ## How fast a flag in flight is eased toward the position the server last sent.
 const FLIGHT_EASE := 18.0
+
+
+## Takes gs-sim's markers when the library has them and no subclass replaces [method _mark].
+func _init() -> void:
+	if not GSSim.has(&"flag_view"):
+		return
+	var stock := load(FcPaths.rebase(_SELF_PATH)) as Script
+	if not GSNativeHooks.overridden(self, stock, PackedStringArray(["_mark"]), "flag markers"):
+		_markers = ClassDB.instantiate(&"GSSimFlagView")
 
 
 ## A flag view built once per process, hidden, so its materials, icon and label are compiled and held before a
@@ -106,6 +120,84 @@ func view_position(team: int) -> Vector3:
 func refresh() -> void:
 	if ctf == null or not is_instance_valid(ctf) or ctf.manager == null:
 		return
+	if _markers_ready():
+		_refresh_native()
+	else:
+		_refresh_script()
+
+
+## Whether gs-sim's markers place this view's flags (see [method _init]) and are switched on.
+# hot-script: one compare a frame.
+func _markers_ready() -> bool:
+	return _markers != null and native
+
+
+## One frame of every flag's marker through gs-sim: the script says what each flag does and writes a changed distance.
+# hot-script: gathers the state of at most four flags for one gs-sim call each.
+func _refresh_native() -> void:
+	_seen.clear()
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var delta := get_process_delta_time()
+	var marked := (4 if indicator_on() else 0) | (8 if see_through() else 0)
+	for flag in ctf.flags():
+		var team := flag.home_team()
+		_seen[team] = true
+		if not _tracked.has(team):
+			_track(team)
+		var carried := flag.state == GSObjectiveFlag.State.CARRIED
+		var c := _carrier_of(flag) if carried else null
+		var bits := marked | (1 if FcFlagCarry.flying(game, team) else 0) | (2 if carried else 0)
+		if c != null:
+			bits |= (16 if FcFlagCarry.crouched(c) else 0) | (32 if FcFlagCarry.left_handed else 0)
+		var tenth: int = _markers.step(team, _place(flag), bits, CARRIED_SCALE if carried else 1.0, delta, cam, c)
+		if tenth != -2:
+			_dist_tenth[team] = tenth
+			(_parts[team][2] as Label3D).text = _format_distance.call(tenth * 0.1) if tenth >= 0 else ""  # perf-lint: allow dynamic_call only when the shown tenth changed
+		_see(flag)
+		if c != null:
+			FcFlagCarry.hold_pose(_views[team], c, _markers.grip(team), _markers.first(team))
+		_hold(team, c)
+	_drop_unseen()
+
+
+## Hands [param team]'s marker nodes, built if they are not yet, to gs-sim.
+# hot-script: once a flag.
+func _track(team: int) -> void:
+	if not _views.has(team):
+		_views[team] = _build(team)
+	var parts: Array = _parts[team]  # perf-lint: allow untyped_array nodes of three kinds
+	_markers.track(team, _views[team], parts[0], parts[1], parts[2])
+	_dist_tenth.erase(team)
+	_tracked[team] = true
+
+
+## Remembers who holds [param team]'s flag; whoever held it before lets go.
+# hot-script: one compare a flag.
+func _hold(team: int, c: Node3D) -> void:
+	var was: Variant = _holders.get(team)
+	if was != null and was != c and is_instance_valid(was):
+		FcFlagCarry.release_arm(was)
+	_holders[team] = c
+
+
+## Frees the markers of flags the mode no longer has.
+# hot-script: compares two counts; the loop runs when a flag left.
+func _drop_unseen() -> void:
+	if _views.size() == _seen.size():
+		return
+	for team: int in _views.keys():
+		if not _seen.has(team):
+			(_views[team] as Node3D).queue_free()
+			_views.erase(team)
+			_parts.erase(team)
+			_dist_tenth.erase(team)
+			if _tracked.erase(team):
+				_markers.forget(team)
+
+
+## [method refresh] without gs-sim.
+# hot-script: the fallback of the native markers.
+func _refresh_script() -> void:
 	var seen := _seen
 	seen.clear()
 	for flag in ctf.flags():
@@ -123,23 +215,15 @@ func refresh() -> void:
 		_see(flag)
 		var carried := flag.state == GSObjectiveFlag.State.CARRIED
 		view.basis = Basis.from_scale(Vector3.ONE * (CARRIED_SCALE if carried else 1.0))
-		var parts: Array = _parts[team]
+		var parts: Array = _parts[team]  # perf-lint: allow untyped_array nodes of three kinds
 		(parts[0] as Node3D).visible = not carried
 		view.visible = true
 		_mark(team, parts[1], parts[2])
 		var c := _carrier_of(flag) if carried else null
 		if c != null:
 			FcFlagCarry.pose_view(view, c, get_viewport().get_camera_3d() if is_inside_tree() else null, CARRIED_SCALE)
-		var was: Variant = _holders.get(team)
-		if was != null and was != c and is_instance_valid(was):
-			FcFlagCarry.release_arm(was)
-		_holders[team] = c
-	for team: int in _views.keys():
-		if not seen.has(team):
-			(_views[team] as Node3D).queue_free()
-			_views.erase(team)
-			_parts.erase(team)
-			_dist_tenth.erase(team)
+		_hold(team, c)
+	_drop_unseen()
 
 
 ## The indicator settings the server sent (`FcGameState.ctf_view`); both on without a game.

@@ -254,10 +254,7 @@ static func pose_view(view: Node3D, carrier: Node3D, cam: Camera3D, scale: float
 		grip = cam.global_position + side * EYE_GRIP.x + Vector3.UP * EYE_GRIP.y + fwd * EYE_GRIP.z
 		up = (Vector3.UP + side * 0.18 - fwd * 0.12).normalized()
 	else:
-		var crouch := 0.0
-		var controller = carrier.get(&"controller")
-		if controller != null and controller.state != null and controller.state.is_crouched():
-			crouch = 0.35
+		var crouch := 0.35 if crouched(carrier) else 0.0
 		grip = carrier.global_position + side * BODY_GRIP.x + Vector3.UP * (BODY_GRIP.y - crouch) + fwd * BODY_GRIP.z
 		up = (Vector3.UP - fwd * 0.22 + side * 0.08).normalized()
 	# The banner trails behind the pole.
@@ -265,6 +262,20 @@ static func pose_view(view: Node3D, carrier: Node3D, cam: Camera3D, scale: float
 	var x := (back - up * back.dot(up)).normalized()
 	var z := x.cross(up).normalized()
 	view.global_transform = Transform3D(Basis(x, up, z).scaled_local(Vector3.ONE * scale), grip - up * GRIP_ALONG)
+	hold_pose(view, carrier, grip, first)
+
+
+## Whether [param carrier] is crouched, which lowers the flag in its hand.
+# hot-script: one question for each flag being carried.
+static func crouched(carrier: Node3D) -> bool:
+	var controller = carrier.get(&"controller")  # perf-lint: allow all once per carried flag
+	return controller != null and controller.state != null and controller.state.is_crouched()
+
+
+## The rest of the carried pose once [param view] is placed: the arm on the pole at [param grip], and the beam and tag
+## hidden from the carrier's own eyes ([param first]).
+# hot-script: once per carried flag; the arm is the figure's own script.
+static func hold_pose(view: Node3D, carrier: Node3D, grip: Vector3, first: bool) -> void:
 	_hold_with_arm(carrier, grip, not first)
 	for part: StringName in [&"Beam", &"Tag"]:
 		var node := view.get_node_or_null(NodePath(part)) as Node3D

@@ -115,6 +115,19 @@ var _tag_steady_name: String = ""
 var _shown_bar: bool = false
 var _shown_named: bool = false
 var _shown_opacity: float = 1.0
+## What the tag that draws this frame draws with: whether it is near enough, its faded opacity and where it hangs.
+var _shown_drawn: bool = false
+var _drawn_opacity: float = 0.0
+var _drawn_at: Vector3 = Vector3.ZERO
+
+## Whether gs-sim's `GSSimTagJudge` may decide the tags of a batch; off, the script does.
+static var native_tag_judge: bool = true
+static var _judge: RefCounted = null
+## Whether a game script replaces a rule of this body's tag, which keeps it on the script path: -1 until asked, once a body.
+var _tag_own_rules: int = -1
+## Not `FcPaths`: fc_player_body.gd, further down this chain, already declares that name.
+const _TagPaths := preload("fc_paths.gd")
+const _SELF_PATH := "res://game/fc_nameplate_view.gd"
 
 ## The camera of this process frame's viewport, read once a frame for every body.
 func _camera_now() -> Camera3D:
@@ -128,11 +141,17 @@ func _camera_now() -> Camera3D:
 func _read_view(camera_now: Camera3D) -> void:
 	if _render_open and _view_read:
 		return
+	_look_through(camera_now)
+
+# hot-script: once a render batch.
+func _look_through(camera_now: Camera3D) -> void:
 	_view_read = true
 	_view_replay = FcKillPov.is_replay_camera(camera_now)
 	if camera_now != null:
 		_view_eye = camera_now.global_position
 		_view_forward = -camera_now.global_basis.z
+	if _judge != null:
+		_judge.look_from(camera_now != null, _view_eye, _view_forward)
 
 ## The gs-sim render stages, made on first use; null with a library that lacks them.
 static func _render_native() -> RefCounted:
@@ -176,20 +195,86 @@ static func _render_adopt_ready() -> bool:
 static func _open_steady() -> bool:
 	if not native_tag_steady or not _batch_tag or (render_parity and not render_parity_steady):
 		return false
-	if _render_has_steady < 0:
-		_render_has_steady = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags") else 0  # perf-lint: allow dynamic_call probed once a process
-	if _render_has_steady == 0:
+	if not _render_steady_ready():
 		return false
 	var rules := hash([  # perf-lint: allow alloc once a frame, for every tag
 		TagRules.client_names, TagRules.client_bars, TagRules.server_names, TagRules.server_bars, TagRules.viewer_id, TagRules.viewer_team,
 		TagRules.bar_colour_mode, TagRules.tag_height, TagRules.enemy_colour, TagRules.enemy_bar_mode,
 		TagRules.enemy_name_mode, TagRules.team_offset_y, TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style,
-		TagRules.show_team_names, TagRules.through_walls_on()])
+		TagRules.show_team_names, TagRules.through_walls_on(), TagRules.hover_hold, TagRules.hover_fade, TagRules.hover_range, TagRules.occluder_mask,
+		TagRules.tag_scale, TagRules.screen_scale_min, TagRules.screen_scale_max, TagRules.fade_start, TagRules.fade_end])
 	if rules != _steady_rules:
 		_steady_rules = rules
 		_steady_epoch += 1
 		_render.drop_tags()
+		_tell_judge()
 	return true
+
+## Whether the library can step the settled tags, probed once a process (an older one lacks `step_tags`).
+# hot-script: probed once a process, then one compare a frame.
+static func _render_steady_ready() -> bool:
+	if _render_has_steady < 0:
+		_render_has_steady = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"step_tags") else 0
+	return _render_has_steady == 1
+
+## Hands the tag rules to gs-sim's judge, made here on first use.
+# hot-script: runs only when a tag rule changed.
+static func _tell_judge() -> void:
+	if _judge == null and GSSim.has(&"tag_judge"):
+		_judge = ClassDB.instantiate(&"GSSimTagJudge")
+	if _judge == null:
+		return
+	var modes := PackedInt64Array([TagRules.client_bars, TagRules.server_bars, TagRules.client_names, TagRules.server_names,  # perf-lint: allow alloc only when a rule changed
+		TagRules.enemy_bar_mode, TagRules.enemy_name_mode, int(TagRules.show_team_names), TagRules.occluder_mask])
+	var numbers := PackedFloat64Array([TagRules.hover_hold, TagRules.hover_fade, TagRules.hover_range, TagRules.tag_height, TagRules.team_offset_y,  # perf-lint: allow alloc only when a rule changed
+		TagRules.WALLS_OPACITY_FLOOR if TagRules.through_walls_on() else 0.0,
+		TagRules.tag_scale, TagRules.screen_scale_min, TagRules.screen_scale_max, TagRules.fade_start, TagRules.fade_end])
+	if not _judge.set_rules(modes, numbers):
+		_judge = null
+
+## Whether gs-sim judges this body's tag this frame: inside a batch that settled the rules, with none of them replaced by a game script.
+# hot-script: asks for overrides once a body, then compares.
+func _judged_native() -> bool:
+	if not _batch_steady or _judge == null or not native_tag_judge:
+		return false
+	if _tag_own_rules < 0:
+		_tag_own_rules = int(GSNativeHooks.overridden(self, load(_TagPaths.rebase(_SELF_PATH)) as Script,
+			PackedStringArray(["_tag_shown", "_under_cursor", "_tag_distance_fade"]), "name tag rules"))  # perf-lint: allow alloc once a body
+	return _tag_own_rules == 0
+
+## What the rules show of this body's tag, how faded, how large and where, into the `_shown_*` and `_drawn_*` members.
+# hot-script: one gs-sim call a tag that is neither settled nor quiet.
+func _judge_tag(camera_now: Camera3D, friend: bool, delta: float) -> void:
+	_read_view(camera_now)
+	var bits: int = 0
+	_shown_opacity = 1.0
+	if health.alive and health.max_health > 0.0 and not _view_replay:
+		bits = _judge.judge(self, body_mesh, friend, _hurt_age < HEALTH_TAG_SEC, _hover_age, delta, FcPlayerTunables.stand_height_m())
+		if not friend:
+			_hover_age = _judge.hover_age()
+			_shown_opacity = _judge.shown_opacity()
+	_shown_bar = bits & 1 != 0
+	_shown_named = bits & 2 != 0
+	_shown_drawn = bits & 4 != 0
+	if _shown_drawn:
+		_drawn_opacity = _judge.opacity()
+		_tag_draw_scale = _judge.scale()
+		_drawn_at = _judge.at()
+
+## [method _judge_tag] without gs-sim.
+# hot-script: the fallback of the native judge.
+func _judge_tag_script(camera_now: Camera3D, friend: bool, delta: float) -> void:
+	_tag_shown(camera_now, friend, delta)
+	_drawn_opacity = _shown_opacity
+	if (_shown_bar or _shown_named) and camera_now != null and TagRules.fade_end > 0.0:
+		_drawn_opacity *= _tag_distance_fade(camera_now, friend)
+	_shown_drawn = (_shown_bar or _shown_named) and _drawn_opacity > 0.003
+	if not _shown_drawn:
+		return
+	# Over the body as drawn, which an offline bot's is between ticks (`interpolate_body`).
+	var over := body_mesh.global_position if body_mesh != null else global_position
+	_drawn_at = over + Vector3(0.0, TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0), 0.0)
+	_tag_draw_scale = TagRules.distance_scale(TagRules.tag_scale, camera_now.global_position.distance_to(_drawn_at) if camera_now != null else 0.0)
 
 ## Whether this body's tag is settled and nothing it draws changed since, so this present leaves it to [method _step_steady_tags].
 func _tag_rests() -> bool:
@@ -380,31 +465,25 @@ func _present_health_tag(delta: float) -> void:
 
 	var camera_now := _camera_now()
 	var friend := TagRules.is_teammate(player_id, team)
-	_tag_shown(camera_now, friend, delta)
+	if _judged_native():
+		_judge_tag(camera_now, friend, delta)
+	else:
+		_judge_tag_script(camera_now, friend, delta)
 	var bar := _shown_bar
 	var named := _shown_named
-	var opacity := _shown_opacity
-	var wanted := bar or named
-	opacity *= _tag_distance_fade(camera_now, friend) if (bar or named) and camera_now != null and TagRules.fade_end > 0.0 else 1.0
-	if opacity <= 0.003:
-		bar = false
-		named = false
-	if not (bar or named):
-		_hide_health_tag(friend, wanted)
+	var opacity := _drawn_opacity
+	if not _shown_drawn:
+		_hide_health_tag(friend, bar or named)
 		return
 
 	if _health_tag == null:
 		_health_tag = GSHealthTag.new()
 		add_child(_health_tag)
 	_tell_through_walls()
-	# Over the body as drawn, which an offline bot's is between ticks (`interpolate_body`).
-	var over := body_mesh.global_position if body_mesh != null else global_position
-	var tag_at := over + Vector3(0.0, TagRules.tag_height + (TagRules.team_offset_y if friend else 0.0), 0.0)
-	_tag_draw_scale = TagRules.distance_scale(TagRules.tag_scale, camera_now.global_position.distance_to(tag_at) if camera_now != null else 0.0)
 	if _batch_tag and camera_now != null and _health_tag.is_inside_tree():
-		_queue_health_tag(tag_at, camera_now)
+		_queue_health_tag(_drawn_at, camera_now)
 	else:
-		_place_health_tag(tag_at, camera_now)
+		_place_health_tag(_drawn_at, camera_now)
 	var tone := TagRules.bar_tone(friend) if TagRules.bar_colour_mode == &"team" else Color(0, 0, 0, 0)
 	var frac := now / health.max_health
 	# Told again only when something it draws changed or its bar is still easing: the update writes four shader

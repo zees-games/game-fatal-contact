@@ -153,6 +153,7 @@ func _run() -> void:
 	_follow_parity()
 	await _occlusion_parity()
 	_quiet_tag_parity()
+	_judged_tag_parity()
 	FcPlayer.release_crowd()
 	_report()
 
@@ -353,6 +354,93 @@ func _quiet_tag_parity() -> void:
 	Rules.enemy_name_mode = was[3]
 	FcPlayer.forget_crowd()
 	root.free()
+
+
+## A game script's own rule: the cursor is always on this body.
+class AlwaysHovered:
+	extends FcPlayer
+
+	func _under_cursor(_camera_now: Camera3D) -> bool:
+		return true
+
+
+## Tags judged by gs-sim's GSSimTagJudge show, fade and hang as the script's own do, and a body whose script replaces a rule keeps that rule.
+func _judged_tag_parity() -> void:
+	var Rules := FcPlayer.TagRules
+	var was := [Rules.viewer_id, Rules.viewer_team, Rules.enemy_bar_mode, Rules.enemy_name_mode]
+	var was_native := FcPlayer.native_tag_judge
+	var root := Node3D.new()
+	add_child(root)
+	var cam := Camera3D.new()
+	root.add_child(cam)
+	cam.global_position = Vector3(0.0, 1.7, 0.0)
+	cam.make_current()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 46
+	var spots: Array = []
+	for i in 40:
+		var a := rng.randf() * TAU
+		spots.append(Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(3.0, 70.0))
+	var crowds := [_crowd(root, spots), _crowd(root, spots)]
+	var own := AlwaysHovered.new()
+	root.add_child(own)
+	own.global_position = Vector3(0.0, 0.0, 8.0)
+	for bodies: Array in crowds + [[own]]:
+		for i in bodies.size():
+			var p: FcPlayer = bodies[i]
+			p.player_id = 300 + i
+			p.team = 2 - i % 2
+			p.health = GSHealth.new()
+			p.add_child(p.health)
+			p.health.max_health = 100.0
+			p.health.health = 100.0
+			p.health.alive = true
+	Rules.viewer_id = 1
+	Rules.viewer_team = 1
+	Rules.enemy_bar_mode = 1
+	Rules.enemy_name_mode = 1
+	var diff := ""
+	var shown := 0
+	var judged := 0
+	for f in 300:
+		cam.rotation.y = f * 0.05
+		if f == 200:
+			Rules.enemy_bar_mode = 2
+		for bodies: Array in crowds:
+			for i in bodies.size():
+				bodies[i].global_position.x += 0.05 if i % 3 == 0 else 0.0
+				bodies[i].health.alive = i != 7 or f < 100
+		FcPlayer.open_render_batch()
+		for side in 2:
+			FcPlayer.native_tag_judge = side == 1
+			for p: FcPlayer in crowds[side]:
+				judged += int(p._judged_native())
+				p._present_health_tag(0.016)
+		own._present_health_tag(0.016)
+		for i in spots.size():
+			var a := _judged_look(crowds[0][i])
+			shown += int(a[0])
+			if diff.is_empty() and a != _judged_look(crowds[1][i]):
+				diff = "frame %d body %d: script %s, gs-sim %s" % [f, i, a, _judged_look(crowds[1][i])]
+		FcPlayer.close_render_batch()
+	var has := GSSim.has(&"tag_judge")
+	_check(not has or judged == 300 * spots.size(), "gs-sim judged every tag of its crowd (tag_judge in the library: %s)" % has, str(judged))
+	_check(diff.is_empty() and shown > 0, "gs-sim's tags show, fade and hang as the script's (%d shown)" % shown, diff)
+	_check((not has or own._tag_own_rules == 1) and own._shown_drawn and own._shown_named, "a body whose script replaces _under_cursor keeps its rule with native on",
+		"own rules %d, drawn %s" % [own._tag_own_rules, own._shown_drawn])
+	FcPlayer.native_tag_judge = was_native
+	Rules.viewer_id = was[0]
+	Rules.viewer_team = was[1]
+	Rules.enemy_bar_mode = was[2]
+	Rules.enemy_name_mode = was[3]
+	root.free()
+
+
+## What the tag of [param p] was judged to show, and how faded, how large and where when it draws.
+func _judged_look(p: FcPlayer) -> Array:
+	if not p._shown_drawn:
+		return [false]
+	return [true, p._shown_bar, p._shown_named, snappedf(p._drawn_opacity, 0.0001), snappedf(p._tag_draw_scale, 0.0001), p._drawn_at.snappedf(0.001)]
 
 
 ## Whether a body's tag is drawn, its opacity and whether its bar is.

@@ -13,7 +13,7 @@ const Bubble := preload("killcam_bubble.gd")
 const HeldWeapon := preload("killcam_held_weapon.gd")
 const Poses := preload("killcam_poses.gd")
 
-const EXPECTED_CHECKS := 120
+const EXPECTED_CHECKS := 122
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 
@@ -412,6 +412,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 			peak = maxf(peak, view.hands.wall_amount())
 	_check(view.hands != null and KillPov.is_replay_camera(cam), "the stand-in replay shows the killer's gun and is flagged")
 	_check(peak > 0.0, "the replayed gun pulls back from a wall just ahead of the replayed eye", str(peak))
+	_check_native_lens(cam, wall_eye, wall_dir, mask)
 	var free := cam.global_position - wall_dir * 2.0
 	var after := 0.0
 	for i in 60:
@@ -434,6 +435,34 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	await Churn.check(self, view, cam, aux)
 	cam.queue_free()
 	view.queue_free()
+
+
+## gs-sim's lens (GSSimKillLens) clears walls and kicks as the script's does, for eyes before, in and away from a wall.
+func _check_native_lens(cam: Camera3D, wall_eye: Vector3, wall_dir: Vector3, mask: int) -> void:
+	var was := KillPovView.native
+	var views: Array[KillPovView] = [KillPovView.new(), KillPovView.new()]
+	for view in views:
+		view.world_mask = mask
+		add_child(view)
+	var diff := ""
+	var moved := 0
+	for i in 60:
+		var eye := wall_eye + wall_dir * (sin(i * 0.2) * 0.5)
+		var at: Array[Vector3] = []
+		for side in 2:
+			KillPovView.native = side == 1
+			cam.look_at_from_position(eye, eye + wall_dir)
+			views[side]._clear_lens(cam)
+			at.append(cam.global_position)
+		moved += int(at[0].distance_to(eye) > 0.01)
+		if diff.is_empty() and at[0].distance_to(at[1]) > 0.001:
+			diff = "eye %d: script %s, gs-sim %s" % [i, at[0], at[1]]
+	KillPovView.native = was
+	var has := GSSim.has(&"kill_lens")
+	_check((views[1]._lens != null) == has, "gs-sim holds the replay lens (kill_lens in the library: %s)" % has)
+	_check(diff.is_empty() and moved > 0, "and puts it where the script does (%d of 60 moved)" % moved, diff)
+	for view in views:
+		view.free()
 
 
 func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:

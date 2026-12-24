@@ -1,25 +1,18 @@
-extends "fc_kill_pov_arms.gd"
+extends "fc_kill_pov_lens.gd"
 
 ## The killer's own screen over a replay camera: their viewmodel, crosshair and ammo, from the recorded aux.
 
-const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcKillPovRecoil := preload("fc_kill_pov_recoil.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcKillPovWarm := preload("fc_kill_pov_warm.gd")
 const FcKillPovPortRelease := preload("fc_kill_pov_port_release.gd")
 const AMMO_FONT := 22
-## Metres per second the lens may slide out of a wall.
-const EASE_SPEED := 6.0
 
-## Layers the replay lens must stay out of (world and props); 0 skips the clearance.
-var world_mask := 0
 var feel_rules: AwViewFeel = null
 var ads_rules: AwAdsRules = null
 
-var hands: AwViewModel = null
 var flashes: AwShotFx = null
 ## The killer's arms on gs-player-char's rig, as the live view draws them; null below its API 8.
 var arms: GSPlayerViewArms = null
@@ -52,10 +45,7 @@ var _spare_label: Label = null
 var _warm_rig: AwViewModel = null
 ## The guns in the players' hands, gathered by [method warm_held] (reused).
 var _held: Array[StringName] = []
-var _push := Vector3.ZERO
 var _hits := -1.0
-## The killer's recoil, shot by shot, on the replay camera.
-var recoil := FcKillPovRecoil.new()
 ## The weapon the kill event names, drawn for the whole kill view: the label names it, and the recording holds whatever the killer switched
 ## to around the kill. Set by the client before each kill view; empty when it has no art row (the recorded weapon then shows).
 var kill_weapon: StringName = &"":
@@ -93,31 +83,6 @@ func present(view: Dictionary) -> void:
 	if not behind:
 		_kick(cam)
 	_hud(aux, cam.fov)
-
-
-## Pulls the lens out of any solid the recorded eye stood in or against; the move eases so a cut never snaps.
-func _clear_lens(cam: Camera3D) -> void:
-	if world_mask == 0 or not cam.is_inside_tree():
-		return
-	# The space is looked up once per replay camera, not a frame.
-	if cam != _space_cam or _space == null:
-		_space_cam = cam
-		_space = cam.get_world_3d().direct_space_state  # perf-lint: allow singleton_lookup once per replay camera
-	var want := KillPov.clear_eye(_space, cam.global_position, -cam.global_basis.z, world_mask)
-	var step := want - cam.global_position
-	# Out of a solid at once, back toward the recorded eye gradually.
-	_push = step if step.length() >= _push.length() else _push.move_toward(step, EASE_SPEED * get_process_delta_time())
-	cam.global_position += _push
-
-
-## The killer's recoil and aim on the replay camera, as [code]FcPlayer.present[/code] puts them on a live one;
-## the host or client places the camera afresh each frame, so nothing accumulates.
-func _kick(cam: Camera3D) -> void:
-	var punch := recoil.step(get_process_delta_time())
-	if punch.is_finite():
-		cam.rotate_object_local(Vector3.RIGHT, deg_to_rad(punch.x))
-		cam.global_rotate(Vector3.UP, deg_to_rad(punch.y))
-	cam.fov *= hands.aim_fov_scale()
 
 
 func _start(cam: Camera3D, weapon: StringName = &"") -> void:
@@ -724,9 +689,6 @@ var _label_for: Label = null
 var _label_mag := 0
 var _label_reserve := 0
 var _label_any := false
-## The replay camera's physics space ([method _clear_lens]).
-var _space_cam: Camera3D = null
-var _space: PhysicsDirectSpaceState3D = null
 
 
 ## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.
@@ -747,7 +709,7 @@ func _end() -> void:
 	arms = null
 	_arms_key = ""
 	_grip = null
-	_push = Vector3.ZERO
+	_rest_lens()
 	if _live(flashes):
 		flashes.stop_flashes()
 		if flashes.get_parent() != null:
