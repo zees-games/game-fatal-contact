@@ -288,6 +288,7 @@ func _arm(weapon: String) -> Node:
 	_outside_skips_the_eye(me)
 	if _carries(me, StringName(weapon)):
 		_restock_thrown(me, StringName(weapon))
+		_fit(me, StringName(weapon))  # a spawn-kit weapon is never given, so --fit was skipped without a word
 		me.hold(slot)
 		await _seconds(0.5)
 		return me
