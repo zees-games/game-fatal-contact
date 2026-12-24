@@ -31,6 +31,11 @@ static var stomps := true
 ## Only the players near a capture area or a flag are shown to gs-objective (`fc_presence_near.gd`).
 static var presence := true
 
+## GameSpice Sim runs gs-objective's tick, with the living read off GSSimWorld's rows (`fc_objective_feed.gd`): 0 never, 1 where
+## people are counted in an area, 2 the flags too. Measured on dm_box at 32 players, native against script: 155 us against
+## 244 with everyone on the hill, 39 against 29 with nobody there, 45 against 21 for the flags; so 1.
+static var objectives := 1
+
 ## Only the players near a thrown knife lying still are asked to take it (`fc_knife_near.gd`).
 static var knives := true
 
@@ -53,10 +58,12 @@ static var spawn_waits := true
 const _MARKS_LEVEL := 72
 ## 1 when it does, 0 when it is older, -1 before the first ask.
 static var _marks := -1
+static var _areas := false
 
 ## GameSpice Stats' summing class, by path: the pinned addon may be older than it.
 const _STAT_TALLY := "res://addons/gs_stats/runtime/gs_stats_tally.gd"
-## GS-map's volume step, by path for the same reason.
+## GS-objective's native tick and GS-map's volume step, by path for the same reason.
+const _OBJECTIVE_NATIVE := "res://addons/gs_objective/runtime/gs_objective_native.gd"
 const _MAP_VOLUMES := "res://addons/gs_map/io/gs_map_volumes.gd"
 
 
@@ -71,6 +78,9 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_unlag_rows", unlag_rows, "GameSpice Sim records the rewind history off the players' own rows", _set_unlag_rows)
 	_bind(add_cvar, "sv_native_stomps", stomps, "GameSpice Sim names who fell fast enough to stomp and who is under them", _set_stomps)
 	_bind(add_cvar, "sv_native_presence", presence, "GameSpice Sim names the players near a capture area or a flag", _set_presence)
+	add_cvar.call("sv_native_objectives", str(objectives),
+		"1: GameSpice Sim runs the hill's and the control points' tick, with the living read off GSSimWorld's rows; 2: the flags' too (slower than the script's); 0: the script's loops.",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(_set_objectives)
 	_bind(add_cvar, "sv_native_knives", knives, "GameSpice Sim names the players near a thrown knife lying still", _set_knives)
 	_bind(add_cvar, "sv_native_toys", toys, "GameSpice Sim names the players near a loose toy", _set_toys)
 	_bind(add_cvar, "sv_native_grenades", grenades, "GameSpice Sim names the players near a fire or a utility grenade", _set_grenades)
@@ -118,6 +128,19 @@ static func _set_stomps(_old: String, value: String) -> void:
 
 static func _set_presence(_old: String, value: String) -> void:
 	presence = value.to_float() >= 0.5
+
+
+static func _set_objectives(_old: String, value: String) -> void:
+	objectives = value.to_int()
+	apply_objectives(_areas)
+
+
+## Tells gs-objective which tick to run; it keeps the script's for a kind, set or rule with a script of its own.
+## [param areas]: the mode counts people in areas, and this gs-objective can be fed.
+static func apply_objectives(areas: bool) -> void:
+	_areas = areas
+	if ResourceLoader.exists(_OBJECTIVE_NATIVE):
+		load(_OBJECTIVE_NATIVE).set(&"native_enabled", objectives >= 2 or (objectives == 1 and areas))
 
 
 static func _set_knives(_old: String, value: String) -> void:

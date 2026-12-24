@@ -7,6 +7,8 @@ const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 const FcPresenceNear := preload("fc_presence_near.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
+const FcObjectiveFeed := preload("fc_objective_feed.gd")
 
 ## What the round is about, when the mode says it is about something.
 ##
@@ -43,6 +45,8 @@ const RED := 1
 const BLUE := 2
 ## The gs-objective level that has `GSObjectivePresence.living_fn`.
 const LIVING_LEVEL := 2
+## The one that has `feed_fn`.
+const FEED_LEVEL := 4
 
 ## Typed as its native base on purpose: a typed reference back to fc_game.gd closes a
 ## preload cycle, and GDScript never frees the parser trees of scripts in a cycle (CI perf-smoke mem_mb).
@@ -470,10 +474,22 @@ func _presence() -> GSObjectivePresence:
 	# counts_in) instead of three callables per player; same answer as the above.
 	if GSAddonApi.build_level("gs_objective") >= LIVING_LEVEL:
 		presence.set(&"living_fn", _living)
+	var feeds := GSAddonApi.build_level("gs_objective") >= FEED_LEVEL
+	if feeds:
+		_feed.game = game
+		presence.set(&"feed_fn", _feed_living)
+	FcSideLoops.apply_objectives(feeds and layout != CTF)
 	return presence
 
 
 var _near := FcPresenceNear.new()
+var _feed := FcObjectiveFeed.new()
+
+
+## gs-objective's `feed_fn`: the living from GSSimWorld's rows, or null for [method _living].
+func _feed_living(sim: Object, objectives: Array) -> Variant:  # perf-lint: allow untyped_array gs-objective hands its typed array over as it is
+	var keys := _player_keys()
+	return _feed.feed(sim, objectives, _keys_for, keys)
 
 
 ## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a

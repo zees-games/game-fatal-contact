@@ -1,7 +1,8 @@
 extends RefCounted
 ## `sv_rust_tick`: the parts of the server tick that gs-sim's GSSimWorld runs, on by default; 0 is the script tick.
-## So far the flashlights, the weapon turns (fc_rust_weapons.gd) and hitscan shots with their damage (fc_rust_shots.gd);
-## every other part of the tick stays in script, and a player whose script is not FcPlayer keeps the script for all (logged once).
+## The flashlights, the weapon turns (fc_rust_weapons.gd) and hitscan shots with their damage (fc_rust_shots.gd) run in it, and
+## it hands the objectives their players (fc_objective_feed.gd); other native parts have switches of their own.
+## A player whose script is not FcPlayer keeps the script for all (logged once).
 
 const FcPlayerGate := preload("fc_player_walk_gate.gd")
 const PLAYER_SCRIPT := "res://game/fc_player.gd"
@@ -38,10 +39,15 @@ var _told := false
 
 static func add_cvar(m: GSModule) -> void:
 	m.add_cvar("sv_rust_tick", "1" if enabled else "0",
-		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights, weapon turns, hitscan shots and their damage); the rest, and any overridden part, stays in script; 0: the script tick",
+		"1: gs-sim's GSSimWorld runs the parts of the server tick it can (now: flashlights, weapon turns, hitscan shots and their damage); any overridden part stays in script, and movement, projectiles and objectives have their own sv_native_* switches; 0: the script tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			enabled = new_value.to_float() >= 0.5)
+
+
+## The world while it runs the tick's parts, else null; its rows are this tick's from [method begin] on.
+func world() -> RefCounted:
+	return _world if _on else null
 
 
 ## Before the players' turns: marks whose flashlight press is left for [method flush].
@@ -108,7 +114,7 @@ func _open() -> bool:
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
 	_lamps_whole = ClassDB.class_has_method(&"GSSimWorld", &"step_roster_lamps")
-	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement uses its own native switches; projectiles, objectives, match and the other systems run in script (not fed to the world yet)")
+	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement, projectiles and objectives use their own native switches (sv_native_*); the match and the game's rules run in script")
 	return true
 
 

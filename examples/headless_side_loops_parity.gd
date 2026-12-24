@@ -7,6 +7,8 @@ const FcGrenades := preload("../game/fc_grenades.gd")
 const FcKnifeNear := preload("../game/fc_knife_near.gd")
 const FcAwards := preload("../game/fc_awards.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcMode := preload("../game/fc_mode.gd")
+const FcObjectiveFeed := preload("../game/fc_objective_feed.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerZones := preload("../game/fc_player_zones.gd")
 const FcPresenceNear := preload("../game/fc_presence_near.gd")
@@ -15,7 +17,7 @@ const FcToyNear := preload("../game/fc_toy_near.gd")
 const FcWeaponSpawns := preload("../game/fc_weapon_spawns.gd")
 
 ## `sv_native_unlag_rows`, `sv_native_stomps`, `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
-## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze` and `sv_native_spawn_waits`, each at 0 against 1: a bot match with forced stomps plays
+## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze`, `sv_native_spawn_waits` (each at 0 against 1) and `sv_native_objectives` (0 against 2): a bot match with forced stomps plays
 ## the same both ways, and every "who is near" answer keeps whoever the script's test would accept. A missing native class fails.
 
 const TICK_RATE := 66
@@ -25,8 +27,8 @@ const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"
 ## Where the placed players stand; the last is far from everything.
 const SPOTS: Array[Vector3] = [Vector3(0, 0.1, 0), Vector3(8, 0.1, 0), Vector3(-8, 0.1, 0), Vector3(0, 0.1, 8), Vector3(70, 0.1, 70)]
 
-const SECTIONS := 6
-const CHECKS := 42
+const SECTIONS := 7
+const CHECKS := 46
 
 var _entered := 0
 var _completed := 0
@@ -47,6 +49,7 @@ func _run() -> void:
 	_test_progress()
 	await _test_freeze()
 	_test_spawn_waits()
+	await _test_objectives()
 	_restore(was)
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
@@ -399,4 +402,82 @@ func _test_spawn_waits() -> void:
 	_check(not script[1], "sv_native_spawn_waits 0: the script walks them")
 	_check(script[0][0] == "p0,p1,p2" and script[0][15] == "p0,p2" and script[0][29] == "", "the waits end in turn", str(script[0]))
 	_check(native[0] == script[0], "each point refills on the script's step", "script %s native %s" % [script[0], native[0]])
+	_completed += 1
+
+
+## Capture the flag, walked from a seed, with `sv_native_objectives` at 2 or 0: [flags and scores of every tick, ticks fed from the world, captures, takes].
+func _flags_run(on: bool) -> Array:
+	_set_all(true)
+	FcSideLoops.objectives = 2 if on else 0
+	_games += 1
+	var game := FcGame.new()
+	game.name = "Flags_side_%d" % _games
+	game.tick_rate = TICK_RATE
+	game.headless = true
+	game.register_service = false
+	game.mode = FcMode.capture_the_flag(100)
+	add_child(game)
+	var _setup := game.setup(FcMap.dm_box())
+	game.match_node.rules.warmup_sec = 0.0
+	game.match_node.rules.countdown_sec = 0.0
+	game.match_node.rules.min_players = 1
+	game.freeze_sec = 0.0
+	game.start(0)
+	var players: Array[FcPlayer] = []
+	for i in BOTS:
+		var made := game.add_player(100 + i, "P%d" % i)
+		if made.ok:
+			players.append(made.value)
+	for i in TICK_RATE * 5:
+		if game.match_node.is_live():
+			break
+		game.tick({})
+	FcObjectiveFeed.fed = 0
+	var ctf: GSObjectiveCtf = game.objectives.ctf
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 24
+	var spots := PackedVector3Array()
+	var _s := spots.resize(players.size())
+	var seen := PackedStringArray()
+	var takes := 0
+	var kind := GSDamageType.new()
+	kind.id = &"bullet"
+	for step in 600:
+		for i in players.size():
+			# A new place now and then: a stand, or the middle.
+			if step % 20 == 0:
+				var flag: GSObjectiveFlag = ctf.flags()[rng.randi_range(0, ctf.flags().size() - 1)]
+				spots[i] = flag.def.area.centre + Vector3(rng.randf_range(-3.0, 3.0), 0.0, rng.randf_range(-3.0, 3.0)) if rng.randf() < 0.8 else Vector3(i, 0.1, 0.0)
+			if players[i].health.alive:
+				players[i].controller.state.position = spots[i]
+				players[i].controller.state.velocity = Vector3.ZERO
+		if step % 90 == 89:
+			var hit := players[step / 90 % players.size()].health
+			hit.invulnerable_until_tick = -1
+			var _hurt := hit.apply(GSDamage.make(players[0].player_id, players[step / 90 % players.size()].player_id, 1000.0, kind))
+		game.tick({})
+		var row := PackedStringArray()
+		for flag: GSObjectiveFlag in ctf.flags():
+			takes += int(flag.carrier != "")
+			var _r := row.append("%d %s %s" % [int(flag.state), flag.carrier, flag.position().snappedf(0.001)])
+		var _t := seen.append("%s %s" % [" ".join(row), ctf.scores])
+	var captures := 0
+	for team: Variant in ctf.scores:
+		captures += int(ctf.scores[team])
+	var out := [seen, FcObjectiveFeed.fed, captures, takes]
+	await _drop(game)
+	return out
+
+
+func _test_objectives() -> void:
+	_entered += 1
+	var was := FcSideLoops.objectives
+	var script := await _flags_run(false)
+	var native := await _flags_run(true)
+	FcSideLoops.objectives = was
+	FcSideLoops.apply_objectives(false)
+	_check(int(script[2]) > 0 and int(script[3]) > 0, "flags were taken and brought home (%d captures)" % script[2])
+	_check(native[0] == script[0], "flags, carriers and scores are the script's on every tick", "first differing tick %d" % _first_diff(script[0], native[0]))
+	_check(int(native[1]) > 500, "sv_native_objectives 2: GSSimWorld fed the ticks (%d)" % native[1])
+	_check(int(script[1]) == 0, "sv_native_objectives 0: it fed none", str(script[1]))
 	_completed += 1
