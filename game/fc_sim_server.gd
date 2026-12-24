@@ -16,6 +16,7 @@ const FcSimHost := preload("fc_sim_host.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSimPacer := preload("fc_sim_pacer.gd")
+const FcSimWatch := preload("fc_sim_watch.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcSimBootDiag := preload("fc_sim_boot_diag.gd")
 
@@ -351,9 +352,7 @@ func _process(delta: float) -> void:
 		_since_stop_poll = 0.0
 		if FileAccess.file_exists(_stop_path):
 			_stop_path = ""
-			print("SIM_HOST_STOPPED asked by its host; quitting so the log is closed")  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
-			FcNativePhases.print_calls_once()
-			get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
+			FcSimWatch.quit_server(get_tree(), "asked by its host; quitting so the log is closed")  # perf-lint: allow singleton_lookup once, at server exit
 			return
 	if _slow_fps > 0:
 		# After gs-server, which sets the cap at every tick rate change: one tick a frame, so the lost time is never caught up.
@@ -373,9 +372,7 @@ func _process(delta: float) -> void:
 	_since_check = 0.0
 	_joined = _joined or _alone_sec == 0.0
 	if _bench_usec <= 0 and _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):  # a bench ends on its own clock, never on being alone
-		print("SIM_HOST_STOPPED alone; its host is gone")  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
-		FcNativePhases.print_calls_once()
-		get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
+		FcSimWatch.quit_server(get_tree(), "alone; its host is gone")  # perf-lint: allow singleton_lookup once, at server exit
 
 
 ## Once a second: the player count and the measured tick cost go to [FcTickRetier], which says when the rate should change (`sv_retier*`).

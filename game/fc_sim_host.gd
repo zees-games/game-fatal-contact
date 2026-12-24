@@ -299,11 +299,7 @@ func stop() -> void:
 	if _anchor != null and is_instance_valid(_anchor):
 		_anchor.queue_free()
 	_anchor = null
-	if _pid > 0:
-		_stop_child(_pid, stop_path(_ready_path))
-		_pid = -1
-	if _watch != null and is_instance_valid(_watch):
-		_watch.finish()
+	_end_child()
 	if _ready_path != "" and FileAccess.file_exists(_ready_path):
 		var _gone := DirAccess.remove_absolute(_ready_path)
 
@@ -334,6 +330,15 @@ static func _stop_child(pid: int, ask_path: String) -> void:
 		var _killed := OS.kill(pid)
 	if asked and FileAccess.file_exists(ask_path):
 		var _gone := DirAccess.remove_absolute(ask_path)
+
+
+# hot-script: ends the server process once, from stop(), never per frame
+func _end_child() -> void:
+	if _pid > 0:
+		_stop_child(_pid, stop_path(_ready_path))
+		_pid = -1
+	if _watch != null and is_instance_valid(_watch):
+		_watch.finish()
 
 
 ## A port free for both of the server's sockets (TCP and UDP): asked of the OS, then released for the child.

@@ -1,5 +1,7 @@
 extends Node
 
+const FcNativePhases := preload("fc_native_phases.gd")
+
 ## Starts the sim host's server process and keeps an eye on it ([code]fc_sim_host.gd[/code]): what it writes to stderr goes to a file beside its log,
 ## and a server that dies, or stays silent after the link was lost, is named in this process's log with its exit code. See docs/sim-thread.md.
 
@@ -138,3 +140,11 @@ static func _echo(bytes: PackedByteArray, is_error: bool) -> PackedByteArray:
 	else:
 		print(text)  # check-logging: allow print (the server's own lines, outside an export only)
 	return bytes.slice(end + 1)
+
+
+# hot-script: runs once, at server exit
+## The server's last lines, then the quit: the line its suite looks for, and the native call counts.
+static func quit_server(tree: SceneTree, why: String) -> void:
+	print("SIM_HOST_STOPPED ", why)  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
+	FcNativePhases.print_calls_once()
+	tree.quit(0)
