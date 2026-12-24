@@ -29,6 +29,7 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 	var bad: Array[String] = []
 	var tried := 0
 	var off_layer: Array[String] = []
+	var bare: Array[String] = []
 	for id: StringName in [&"minigun", &"bullpup", &"pistol", &"machine_pistol", &"battle_rifle", &"marksman"]:
 		if not AwWeaponArtTable.table().has(String(id)):
 			continue
@@ -39,6 +40,9 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 			cam.fov = 75.0
 			cam.look_at_from_position(eye, eye + dir)
 			view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+			# footage-1224 12:36: the kill's first frames drew the gun and gloves with no sleeves (the arms still fitting).
+			if i == 0 and view.arms != null and view.hands.visible and view.arms.arms() != null and not view.arms.arms().is_visible_in_tree():
+				bare.append(String(id))
 			await suite.get_tree().physics_frame
 		if view.hands == null or view.hands.equipped() != id:
 			bad.append("%s: not held (%s)" % [id, view.hands.equipped() if view.hands != null else &"-"])
@@ -64,6 +68,7 @@ static func check(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloa
 			if not shown or not framed:
 				bad.append("%s: shown %s wall %.2f speed %.1f%s" % [id, shown, view.hands.wall_amount(), held[KillPov.SPEED], seen.line])
 		view.present({})
+	suite._check(tried >= 4 and bare.is_empty(), "the kill view's first frame draws the arms with the gun", str(bare))
 	suite._check(tried >= 4 and bad.is_empty(), "a replayed kill draws the killer's arms holding the gun, both hands inside the frame", "%d tried %s" % [tried, bad])
 	# The judge's battle_rifle clip: with the killer at a wall the replay's gun was drawn over it by the wall-free pass and the hands were not, for 20 frames.
 	suite._check(tried >= 4 and off_layer.is_empty(), "the killer's arms are on the gun's view layer, so a near wall never hides the hands alone", str(off_layer))

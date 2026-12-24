@@ -13,7 +13,7 @@ const Bubble := preload("killcam_bubble.gd")
 const HeldWeapon := preload("killcam_held_weapon.gd")
 const Poses := preload("killcam_poses.gd")
 
-const EXPECTED_CHECKS := 122
+const EXPECTED_CHECKS := 123
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 

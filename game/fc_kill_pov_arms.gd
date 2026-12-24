@@ -9,6 +9,8 @@ const FcTeamBodies := preload("fc_team_bodies.gd")
 const RIGS := 4
 ## Longest a kill waits for its killer's part-built rig before another is dressed instead.
 const FINISH_WAIT_MS := 200
+## Most ticks [method _fit_now] spends on one rig (GSPlayerViewArms shows one past its FIT_TICKS).
+const FIT_TICKS_MOST := 8
 ## The game whose `fp_arms` rule may put one arm set on everybody (see FcViewArms.arm_set_look).
 var rules: Object = null
 var _arm_set: Array = []
@@ -178,6 +180,18 @@ func parked_arms() -> Array:
 static func _hide_until_fitted(rig: GSPlayerViewArms) -> void:
 	if &"hide_until_fitted" in rig:
 		rig.set(&"hide_until_fitted", true)
+
+
+## [method _hide_until_fitted] holds the sleeves back a few ticks from a new grip while the gun and gloves draw at once
+## (footage-1224 12:36), so a kill view pays those ticks in the frame the grip arrives.
+static func _fit_now(rig: GSPlayerViewArms, speed: float, delta: float) -> void:
+	var drawn := rig.arms()
+	if drawn == null or not rig.shown:
+		return
+	for _i in FIT_TICKS_MOST:
+		if drawn.visible:
+			return
+		rig.tick(speed, delta)
 
 
 ## The kill's killer, read from the kill view (its describe) or the final killcam (its last kill); 0 when neither says.

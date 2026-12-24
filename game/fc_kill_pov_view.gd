@@ -629,6 +629,7 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
 		arms.tick(aux[11], get_process_delta_time())
+		_fit_now(arms, aux[11], get_process_delta_time())
 		_arms_layer.follow(arms, hands)
 		FcViewArms.GloveCuff.follow(arms)
 
