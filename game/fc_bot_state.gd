@@ -140,6 +140,12 @@ func _tell() -> void:
 		_table.tell_to(_told_to)
 
 
+## Whether [method finish] has gs-sim write the commands.
+func commands_ready() -> bool:
+	_tier = native_tiers() if _table.has_method(&"finish_tiered") else null  # perf-lint: allow dynamic_call once a tick
+	return _commands.ready(_table, _tier)
+
+
 ## [method FcBots.think_finish] of the [param pending] bots: script turns each intent into presses and picks the next beat, then
 ## the table keeps every decision and turns the views in one call.
 func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
@@ -149,10 +155,9 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 	_ints.resize(n * INTS)
 	_floats.resize(n * FLOATS)
 	_recoil.clear()
-	# An older gs-sim has the table without finish_tiered: its beats come from script.
-	_tier = native_tiers() if _table.has_method(&"finish_tiered") else null  # perf-lint: allow dynamic_call once a tick
 	_tell()
-	if _commands.ready(_table, _tier):
+	# An older gs-sim has the table without finish_tiered: its beats come from script.
+	if commands_ready():
 		if not _commands.act(_table, _tier, game, players, minds, pending, tick, tick_rate, out):
 			_stand(pending, out)
 		return

@@ -117,7 +117,7 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 				out[i] = early
 	t_part = phase(SB_BEGIN, t_part)
 	if not pending.is_empty():
-		_decide(pending, minds)
+		_decide(pending, minds, state != null and state.commands_ready())
 		t_part = phase_start()
 		if state != null:
 			state.finish(game, pending, tick, tick_rate, out)
@@ -129,14 +129,15 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	return out
 
 
-static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
+## [param resident]: gs-sim writes the commands, so an intent may stay there (see [method FcBotThinkAll.run]).
+static func _decide(pending: Array[int], minds: Array[FcBots.Mind], resident: bool) -> void:
 	var jobs: Array[FcBots.Mind] = []
 	for i in pending:
 		jobs.append(minds[i])
 	var world: FcBots.World = jobs[0].t_world
 	var started := Time.get_ticks_usec()
 	var all := jobs
-	jobs = FcBotThinkAll.run(jobs, threads)
+	jobs = FcBotThinkAll.run(jobs, threads, resident)
 	if jobs.is_empty():
 		FcFrameProbe.add(&"bot_brain", started)
 		_merge(all)

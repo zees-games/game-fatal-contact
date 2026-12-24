@@ -18,8 +18,15 @@ static func unstrand(bot: FcPlayer, mind: Mind, intent: GSBotIntent) -> bool:
 	return true
 
 
+## Fetches [member Mind.t_intent] from gs-sim when the bot's think left it there (gs-bot 81, [FcBotThinkAll]).
+static func tell_intent(mind: Mind) -> void:
+	if mind.t_intent == null and mind.brain != null:
+		mind.t_intent = mind.brain.call(&"row_intent")  # perf-lint: allow dynamic_call above the gs-bot floor; only a bot script commands
+
+
 ## [member Mind.t_intent] as the bot's command follows it at [param tick].
 static func steer_intent(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> void:
+	tell_intent(mind)
 	var intent: GSBotIntent = mind.t_intent
 	if mind.brain != null:
 		FcNativePhases.tally(FcNativePhases.BOTS, mind.brain.aim.is_native())
