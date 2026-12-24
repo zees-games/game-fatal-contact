@@ -96,9 +96,8 @@ static func _list_local(out: GSMapCatalogue) -> void:
 		var _added := add_local(out, StringName(str(entry["id"])), entry)
 
 
-## Puts local map [param id] in [param out] (solo only: [member list_local] off adds nothing), replacing an older row of the
-## same id, so a map dropped onto the window or re-converted while the game runs can be picked without rebuilding the
-## catalogue. False when there is no such local map, its manifest does not read, or the add is refused.
+## Puts local map [param id] in [param out] (solo only), replacing an older row, so a map added while the game runs can be picked.
+## False when there is no such map, its manifest does not read, or the add is refused.
 ## [param entry] is its [code]FcLocalMaps[/code] entry when the caller has it (a whole listing scans the folders once).
 static func add_local(out: GSMapCatalogue, id: StringName, entry: Dictionary = {}) -> bool:
 	if not list_local or out == null or not FcMap.FcLocalMaps.is_local(id):

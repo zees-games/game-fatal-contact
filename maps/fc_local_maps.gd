@@ -95,10 +95,9 @@ static func row(found: Dictionary, keep: bool = false) -> Dictionary:
 	return _rows[prefix]
 
 
-## What a listing reads of [param found], `{version, bounds, spawns, doc}`, from its manifest alone, or empty when that is
-## no mesh manifest this build reads or its .bin is gone. [code]bounds[/code] is the box round the spawns. A manifest that
-## names no spawns falls back to [method row], whose start is generated from the hulls.
-## Opening the mesh of each (hash, gunzip, every hull) held a solo server's boot past its limit on a machine with 152 of them.
+## A listing's `{version, bounds, spawns, doc}` for [param found], from its manifest alone ([code]bounds[/code] boxes the spawns);
+## empty for an unreadable manifest or a missing .bin; no spawns falls back to [method row]. Opening every mesh here
+## held a solo server's boot past its limit with 152 maps.
 static func listing(found: Dictionary) -> Dictionary:
 	var prefix := str(found.get("prefix", ""))
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))

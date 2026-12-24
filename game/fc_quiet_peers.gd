@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Holds snapshots back from a peer nothing has been heard from. A client in a long frame reads nothing, so 66 snapshots a second fill its receive
-## buffer and the kernel then drops match events and acknowledgements too. Counts datagrams, not time: a full server's snapshot is two of them.
-## Past the free ones each costs an eighth of the silence. It never stops: a client sends no commands until snapshots have started its clock.
-## Events wait too, in order, until the peer is heard: every bot's shot is one, and ENet sends each again and again until it is acknowledged.
+## Holds snapshots from a peer not heard from: a client in a long frame reads nothing, and the kernel then drops events and acks.
+## Counts datagrams, not time: past the free ones each costs an eighth of the silence, and it never stops (commands need snapshots).
+## Events wait too, in order: ENet resends every unacknowledged one.
 
 ## A client answers every tick, so this many without an answer (0.2 s of a full server, 0.4 s of a small one) is a client that is not running.
 const FREE_DATAGRAMS := 24

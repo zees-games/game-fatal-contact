@@ -31,10 +31,9 @@ static var stomps := true
 ## Only the players near a capture area or a flag are shown to gs-objective (`fc_presence_near.gd`).
 static var presence := true
 
-## GameSpice Sim runs the objectives' tick, with the living read off GSSimWorld's rows (`fc_objective_feed.gd`): 0 never; 1
-## gs-objective's native tick where people are counted in an area, and for the flags one call for a tick in which none changes
-## hands; 2 gs-objective's native tick for the flags too, slower than the script. The flags on dm_box at 32 players (staging,
-## headless), p50 at 0 / 1 / 2: 31 / 10 / 50 us all home, 48 / 14 / 74 one carried, 30 / 14 / 50 one lying; so 1.
+## Objectives tick in GameSpice Sim (`fc_objective_feed.gd`): 0 never; 1 native area counts and one call for a quiet flag tick;
+## 2 the native flag tick too, slower than the script. dm_box flags, 32 players (staging, headless), p50 us at 0 / 1 / 2:
+## 31 / 10 / 50 all home, 48 / 14 / 74 one carried, 30 / 14 / 50 one lying; so 1.
 static var objectives := 1
 
 ## Only the players near a thrown knife lying still are asked to take it (`fc_knife_near.gd`).

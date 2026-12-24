@@ -1,9 +1,8 @@
 extends RefCounted
 
-## Who stands where, for gs-objective's native tick (`sv_native_objectives`): GSSimWorld reads the living off the player table
-## and the motor rows it already holds ([code]begin_objectives[/code]), so no key and no position is passed over. Teams and the
-## capture rule are still asked of the script, for the people in an area or followed. Null has gs-objective ask `living_fn`.
-## [method step] is the flags' (`sv_native_objectives 1`): one call runs a tick in which no flag changes hands.
+## Who stands where, for gs-objective's native tick (`sv_native_objectives`): GSSimWorld reads the living off its own rows
+## ([code]begin_objectives[/code]); teams and the capture rule are still asked of the script. Null has gs-objective ask
+## `living_fn`. [method step] is the flags' (`sv_native_objectives 1`): one call runs a tick in which no flag changes hands.
 
 const FcPaths := preload("fc_paths.gd")
 const FcPlayer := preload("fc_player.gd")
