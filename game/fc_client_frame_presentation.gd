@@ -194,6 +194,7 @@ const FADE_NEAR := 0.25
 const SPECTATOR_FADE_NEAR := 1.0
 
 ## Set by what the camera on screen is. A replay draws through its own lens, which keeps [constant FADE_NEAR]: the player it kills stands close to it.
+# hot-script: one node lookup and one float a frame.
 func _set_fade_near(mode: int, replay: bool) -> void:
 	var fade := player.camera.get_node_or_null(^"Fade") as GSCameraFade if player != null and player.camera != null else null
 	if fade == null:
