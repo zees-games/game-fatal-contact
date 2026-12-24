@@ -2,13 +2,16 @@ extends "fp_light_probe.gd"
 
 ## One cause at a time of a flat or soft first-person gun: a paused real-match frame, drawn once per variant. Run by gpu.sh shot.
 ##   --variants "shipped;raw=raw:1;key2=key:2+fill:0.5"   name=knob:value+knob:value; tools/gun_look_measure.py measures the frames.
+## Prints one `GUNCOST {json}` per variant: median GPU and CPU ms of the main view, and the video memory in use.
 ## Saves <map>_<weapon>_<variant>.png and <map>_<weapon>__mask.png (the gun's own pixels are magenta).
 
 const SETTLE_FRAMES := 8
+const COST_FRAMES := 90
 
 ## Material knobs: raw, metal, rough, spec, detail, detail_n, normal, ngreen (1: green inverted), lift, source (1 painted, 2 BC7, 3 BC1).
 ## Light knobs: key, fill, lightlayers (the view lights' own layer mask). Picture knobs: ambient, exposure, contrast, saturation, reflect,
-## msaa, taa, fxaa, scale, bias, overlay (1: the wall-free pass draws the gun, as when it touches a wall), first ([method _first_live]).
+## msaa, taa, fxaa, scale, bias, preset (0 low to 3 ultra, through the settings menu's own Quality row), blur (GSFxGraphics.texture_blur;
+## 3 is the blur low and medium had before gs-fx level 22), overlay (1: the wall-free pass draws the gun, as when it touches a wall), first ([method _first_live]).
 var variants: PackedStringArray = ["shipped", "raw=raw:1", "nodetail=detail:0", "nolights=key:0+fill:0"]
 
 
@@ -42,16 +45,35 @@ func _probe(map_id: String, weapon: String, _body: String) -> void:
 		var knobs := {}
 		for pair in (parts[1].split("+", false) if parts.size() > 1 else PackedStringArray()):
 			knobs[pair.get_slice(":", 0)] = pair.get_slice(":", 1).to_float()
+		var settings: Object = client.presentation.settings
+		var own_preset: StringName = settings.get_string(GSMenuGraphicsPresets.KEY)
+		var own_blur := GSFxGraphics.texture_blur
+		if knobs.has("preset"):
+			var res: GSResult = settings.set_value(GSMenuGraphicsPresets.KEY, GSMenuGraphicsPresets.NAMES[int(knobs["preset"])])
+			if not res.ok:
+				printerr("gun_look_probe: preset %s: %s" % [knobs["preset"], res])
+				errors += 1
+		if knobs.has("blur"):
+			GSFxGraphics.texture_blur = knobs["blur"]
+			for graphics: GSFxGraphics in root.find_children("*", "GSFxGraphics", true, false):
+				graphics.apply_mip_bias(root)
 		var undo := _turn(knobs, surfaces, environment, lights)
 		if knobs.has("first") and model._overlay != null:
 			await _first_live(model, camera, int(knobs["first"]), "%s_%s_%s" % [map_id, weapon, parts[0]])
 		if model._overlay != null:
 			model._overlay.update(knobs.get("overlay", 0.0) > 0.0, camera)
 		(await _settled()).save_png("%s/%s_%s_%s.png" % [out_dir, map_id, weapon, parts[0]])
+		print("GUNCOST " + JSON.stringify(await _cost(map_id, weapon, parts[0])))
 		if model._overlay != null:
 			model._overlay.update(false, null)
 		for step: Array in undo:
 			(step[0] as Object).set(step[1], step[2])
+		if knobs.has("blur"):
+			GSFxGraphics.texture_blur = own_blur
+			for graphics: GSFxGraphics in root.find_children("*", "GSFxGraphics", true, false):
+				graphics.apply_mip_bias(root)
+		if knobs.has("preset"):
+			var _back: GSResult = settings.set_value(GSMenuGraphicsPresets.KEY, own_preset)
 	var flat := StandardMaterial3D.new()
 	flat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	flat.albedo_color = Color(1, 0, 1)
@@ -61,6 +83,27 @@ func _probe(map_id: String, weapon: String, _body: String) -> void:
 	for s: Array in surfaces:
 		(s[0] as MeshInstance3D).set_surface_override_material(s[1], s[2])
 	paused = false
+
+
+## The main view's median cost over [constant COST_FRAMES] frames with the picture held still, and the render state it had.
+func _cost(map_id: String, weapon: String, variant: String) -> Dictionary:
+	var view := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(view, true)
+	var gpu: Array[float] = []
+	var cpu: Array[float] = []
+	for i in COST_FRAMES + 10:
+		await RenderingServer.frame_post_draw
+		if i >= 10:
+			gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(view))
+			cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(view))
+	RenderingServer.viewport_set_measure_render_time(view, false)
+	gpu.sort()
+	cpu.sort()
+	var mb := 1.0 / 1048576.0
+	return {"map": map_id, "weapon": weapon, "variant": variant, "gpu_ms": snappedf(gpu[COST_FRAMES / 2], 0.001), "cpu_ms": snappedf(cpu[COST_FRAMES / 2], 0.001),
+		"vram_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) * mb, 0.1),
+		"texture_mb": snappedf(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) * mb, 0.1),
+		"bias": root.texture_mipmap_bias, "aniso": root.anisotropic_filtering_level, "scale": root.scaling_3d_scale}
 
 
 ## The wall-free port's own picture on its first live frame against its settled one, for a port no canvas ever used (_unused.png, a parked

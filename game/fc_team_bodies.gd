@@ -113,7 +113,7 @@ static func _fetch_pack() -> void:
 
 ## The gs-player-char level whose registered bodies take an atlas mip bias (`GSHumanoidAssets.set_atlas_mip_bias`).
 const ATLAS_BIAS_LEVEL := 110
-## GameSpice FX's per-quality viewport mip bias (`GSFxGraphics.TEXTURE_BIAS`), used when the class is missing.
+## The per-quality viewport mip bias of a GameSpice FX older than `GSFxGraphics.texture_bias()` (API 22).
 const TEXTURE_BIAS_FALLBACK := [1.5, 0.75, 0.0, -0.25]
 
 
@@ -123,11 +123,14 @@ const TEXTURE_BIAS_FALLBACK := [1.5, 0.75, 0.0, -0.25]
 static func atlas_counter_bias(texture_quality: int, user_bias: float, biased: bool) -> float:
 	if not biased:
 		return 0.0
-	var table: Array = TEXTURE_BIAS_FALLBACK
-	var fx := FcNewerApi.script_of(&"GSFxGraphics")
-	if fx != null and fx.get_script_constant_map().has("TEXTURE_BIAS"):
-		table = fx.get_script_constant_map()["TEXTURE_BIAS"]
-	return -maxf(user_bias + float(table[clampi(texture_quality, 0, table.size() - 1)]), 0.0)
+	return -maxf(user_bias + quality_bias(texture_quality), 0.0)
+
+
+## The viewport mip bias GameSpice FX adds for [param texture_quality] (0..3), its operator's `texture_blur` included.
+static func quality_bias(texture_quality: int) -> float:
+	if GSAddonApi.build_level("gs_fx") >= 22:
+		return float(FcNewerApi.call_static(&"GSFxGraphics", &"texture_bias", [texture_quality]))
+	return TEXTURE_BIAS_FALLBACK[clampi(texture_quality, 0, TEXTURE_BIAS_FALLBACK.size() - 1)]
 
 
 ## Pushes [method atlas_counter_bias] for [param settings]' `texture_quality` and `mip_bias` to gs-player-char (from
