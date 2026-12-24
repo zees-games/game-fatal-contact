@@ -36,11 +36,16 @@ static func apply_document(map: RefCounted, path: String) -> void:
 		return
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if doc is Dictionary:
-		doc = FcMapLayer.patched(doc, str(map.get("id")))
-		map.control_points = control_points_of(doc)
-		map.flag_homes = FcBspMap.flag_homes_of(doc)
-		map.modes = PackedStringArray(doc.get("modes", []))
-		map.unplayable_modes = FcMapModeAudit.unplayable(doc)
+		apply_doc(map, doc)
+
+
+## [method apply_document] with the document already read.
+static func apply_doc(map: RefCounted, read: Dictionary) -> void:
+	var doc := FcMapLayer.patched(read, str(map.get("id")))
+	map.control_points = control_points_of(doc)
+	map.flag_homes = FcBspMap.flag_homes_of(doc)
+	map.modes = PackedStringArray(doc.get("modes", []))
+	map.unplayable_modes = FcMapModeAudit.unplayable(doc)
 
 
 ## The manifest's `control_points` (docs/control-points.md), sorted by `order`: each

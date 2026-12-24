@@ -75,7 +75,11 @@ static func catalogue_async(slice: GSFrameSlice, content: GSContentIndex = null)
 		if slice.due():
 			await slice.pause()
 		_list(out, id)
-	_list_local(out)
+	if list_local:
+		for entry in FcMap.FcLocalMaps.entries():
+			if slice.due():
+				await slice.pause()
+			var _added := add_local(out, StringName(str(entry["id"])), entry)
 	_follow_content(out, content)
 	return out
 
@@ -88,21 +92,28 @@ static var list_local := false
 static func _list_local(out: GSMapCatalogue) -> void:
 	if not list_local:
 		return
-	for id in FcMap.FcLocalMaps.ids():
-		var _added := add_local(out, id)
+	for entry in FcMap.FcLocalMaps.entries():
+		var _added := add_local(out, StringName(str(entry["id"])), entry)
 
 
 ## Puts local map [param id] in [param out] (solo only: [member list_local] off adds nothing), replacing an older row of the
 ## same id, so a map dropped onto the window or re-converted while the game runs can be picked without rebuilding the
-## catalogue. False when there is no such local map, it does not load, or the add is refused.
-static func add_local(out: GSMapCatalogue, id: StringName) -> bool:
+## catalogue. False when there is no such local map, its manifest does not read, or the add is refused.
+## [param entry] is its [code]FcLocalMaps[/code] entry when the caller has it (a whole listing scans the folders once).
+static func add_local(out: GSMapCatalogue, id: StringName, entry: Dictionary = {}) -> bool:
 	if not list_local or out == null or not FcMap.FcLocalMaps.is_local(id):
 		return false
-	var map: FcMap = FcMap.local(id, true)
+	var found := entry if not entry.is_empty() else FcMap.FcLocalMaps.entry(id)
+	if found.is_empty():
+		return false
+	# One map asked for by name (a drop, a change to it) has its mesh opened too, so a damaged copy is refused here.
+	if entry.is_empty() and FcMap.FcLocalMaps.row(found).is_empty():
+		return false
+	var map: FcMap = FcMap.local(id, true, found)
 	if map == null:
 		return false
 	var def := _imported_def_for(id, map)
-	def.version = GSMapLocalMaps.version_of(FcMap.FcLocalMaps.entry(id))
+	def.version = GSMapLocalMaps.version_of(found)
 	# Enabled: the solo menu lists available maps only, and nothing but this machine ever sees the row.
 	def.enabled = true
 	def.author = "local"

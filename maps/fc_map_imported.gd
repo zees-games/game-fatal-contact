@@ -62,9 +62,12 @@ static func imported(map_id: StringName, light: bool = false) -> RefCounted:
 
 ## A map copied in by hand ([code]FcLocalMaps[/code]), or null when there is none by that id or it does not load.
 ## It has no pits, jail, mechanics or listed modes: a raw convert carries none of the legacy manifest's extras.
-static func local(map_id: StringName, light: bool = false) -> RefCounted:
-	var found := FcLocalMaps.entry(map_id)
-	var row := FcLocalMaps.row(found, not light) if not found.is_empty() else {}
+## [param light] reads its manifest only ([code]FcLocalMaps.listing[/code]); [param at] is its entry when the caller has it.
+static func local(map_id: StringName, light: bool = false, at: Dictionary = {}) -> RefCounted:
+	var found := at if not at.is_empty() else FcLocalMaps.entry(map_id)
+	var row := {}
+	if not found.is_empty():
+		row = FcLocalMaps.listing(found) if light else FcLocalMaps.row(found, true)
 	if row.is_empty():
 		return null
 
@@ -86,10 +89,12 @@ static func local(map_id: StringName, light: bool = false) -> RefCounted:
 	for spot: Dictionary in row["spawns"]:
 		var _m: RefCounted = map.add_spawn(spot["at"], StringName(str(spot["tag"])))
 
-	FcMapControlPoints.apply_document(map, map.manifest_path)
+	if light:
+		FcMapControlPoints.apply_doc(map, row["doc"])
+		return map
 
-	if not light:
-		map.mechanics = FcMapMechanics.new()
+	FcMapControlPoints.apply_document(map, map.manifest_path)
+	map.mechanics = FcMapMechanics.new()
 	return map
 
 ## Every map this game ships, by id.

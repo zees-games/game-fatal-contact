@@ -66,6 +66,9 @@ func _run() -> void:
 	_clean()
 	_test_listed_modes()
 	sections += 1
+	_clean()
+	_test_listing_opens_no_mesh()
+	sections += 1
 	# Drops, zips and `_orig` need gs-map API 24; an older host plays copied folders only (FcLocalMaps.can_drop).
 	if FcLocalMaps.can_drop():
 		_clean()
@@ -82,7 +85,7 @@ func _run() -> void:
 		sections += 1
 	else:
 		print("-- drops and _orig skipped: gs-map API %d < %d" % [GSAddonApi.build_level("gs_map"), FcLocalMaps.DROP_LEVEL])
-	var planned := 9 if FcLocalMaps.can_drop() else 5
+	var planned := 10 if FcLocalMaps.can_drop() else 6
 	if not _source.is_empty():
 		var name := GSMapLocalMaps.prefix_in(_source).get_file()
 		if not _check(not name.is_empty(), "the source holds a converted map", _source):
@@ -217,6 +220,42 @@ func _test_listed_modes() -> void:
 		return
 	_check(map.modes.has("control_point"), "it lists the modes its document names", str(map.modes))
 	_check(map.control_points.size() == 1, "it has its control point", str(map.control_points.size()))
+
+
+## A solo server lists every local map while it boots, so a map that names its spawns is listed from its manifest: opening
+## 152 meshes there ran past the client's boot limit. Asking for one map by name still opens it.
+func _test_listing_opens_no_mesh() -> void:
+	print("-- a listing reads the manifest, not the mesh")
+	FcMaps.list_local = true
+	_copy_tree(FIXTURE_DIR, USER_FOLDER, ["fixture.json", "fixture.bin"])
+	var path := USER_FOLDER.path_join("fixture.json")
+	var doc: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	doc["spawns"] = [{"at": [1, 2, 3], "yaw": 90, "team": "red"}, {"at": [-5, 2, 40], "yaw": 0, "team": "any"}]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc))
+	f.close()
+	FcLocalMaps._rows.clear()
+	var cat := FcMaps.catalogue()
+	var def := cat.get_map(&"fixture_local")
+	if not _check(def != null, "the catalogue lists it"):
+		return
+	_check(int(def.meta["spawns"]) == 2, "with the spawns its manifest names", str(def.meta["spawns"]))
+	_check(not FcLocalMaps._rows.has(USER_FOLDER.path_join("fixture")), "and its mesh was not opened", str(FcLocalMaps._rows.keys()))
+	var listed: FcMap = FcMap.local(&"fixture_local", true)
+	var played: FcMap = FcMap.local(&"fixture_local")
+	_check(listed != null and played != null and listed.spawns == played.spawns, "the played map has the same spawns")
+	_check(played != null and played.bounds.size.x > 0.0 and FcLocalMaps._rows.has(USER_FOLDER.path_join("fixture")), "and its bounds from the mesh")
+
+	var bin := FileAccess.open(USER_FOLDER.path_join("fixture.bin"), FileAccess.WRITE)
+	bin.store_string("damaged")
+	bin.close()
+	doc["name"] = "damaged"
+	f = FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(doc))
+	f.close()
+	GSLog.set_level(GSLog.Level.OFF)  # the refusal is logged
+	_check(not FcMaps.add_local(cat, &"fixture_local"), "a damaged map asked for by name is refused")
+	GSLog.set_level(GSLog.Level.ERROR)
 
 
 func _test_drops() -> void:

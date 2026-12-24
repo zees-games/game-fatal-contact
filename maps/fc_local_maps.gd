@@ -20,12 +20,9 @@ static func is_local(id: StringName) -> bool:
 	return String(id).ends_with(GSMapLocalMaps.ID_SUFFIX)
 
 
-## Every local map found now, sorted by id.
-static func ids() -> Array[StringName]:
-	var out: Array[StringName] = []
-	for entry: Dictionary in GSMapLocalMaps.scan():
-		out.append(StringName(str(entry["id"])))
-	return out
+## Every local map's entry found now, sorted by id: one scan of the folders, where [method entry] scans them all per map.
+static func entries() -> Array[Dictionary]:
+	return GSMapLocalMaps.scan()
 
 
 ## Whether local map [param id] is an internal original pack (`<map>_orig_local`), drawn with the map's own textures.
@@ -96,6 +93,40 @@ static func row(found: Dictionary, keep: bool = false) -> Dictionary:
 		got = opened.value
 	_rows[prefix] = {"version": version, "bounds": bounds_of(got), "spawns": spawns_of(got)}
 	return _rows[prefix]
+
+
+## What a listing reads of [param found], `{version, bounds, spawns, doc}`, from its manifest alone, or empty when that is
+## no mesh manifest this build reads or its .bin is gone. [code]bounds[/code] is the box round the spawns. A manifest that
+## names no spawns falls back to [method row], whose start is generated from the hulls.
+## Opening the mesh of each (hash, gunzip, every hull) held a solo server's boot past its limit on a machine with 152 of them.
+static func listing(found: Dictionary) -> Dictionary:
+	var prefix := str(found.get("prefix", ""))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))
+	if not parsed is Dictionary:
+		GSLog.warn(CHANNEL, "a local map's manifest does not parse", {"prefix": prefix})
+		return {}
+	var doc: Dictionary = parsed
+	var format := str(doc.get("format", ""))
+	if (format != GSMapBspMesh.FORMAT and format != GSMapBspMesh.LEGACY_FORMAT) or int(doc.get("version", 0)) > GSMapBspMesh.VERSION:
+		GSLog.warn(CHANNEL, "a local map's manifest is not one this build reads", {"prefix": prefix, "format": format})
+		return {}
+	if not FileAccess.file_exists(prefix + ".bin"):
+		return {}
+	# A mesh with only its manifest: `spawns` reads nothing else of one unless it has to generate a start.
+	var spots: Array = doc.get("spawns", [])
+	if not spots.any(func(s: Variant) -> bool: return s is Dictionary and (s as Dictionary).get("at") is Array and ((s as Dictionary)["at"] as Array).size() >= 3):
+		var full := row(found).duplicate()
+		if not full.is_empty():
+			full["doc"] = doc
+		return full
+	var bare := GSMapBspMesh.new()
+	bare.manifest = doc
+	bare.source_path = prefix
+	var starts := spawns_of(bare)
+	var box := AABB((starts[0]["at"] as Transform3D).origin, Vector3.ZERO)
+	for spot in starts:
+		box = box.expand((spot["at"] as Transform3D).origin)
+	return {"version": GSMapLocalMaps.version_of(found), "bounds": box, "spawns": starts, "doc": doc}
 
 
 ## The space the world's solid hulls fill, in metres.
