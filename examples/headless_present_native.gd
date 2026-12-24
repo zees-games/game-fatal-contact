@@ -249,7 +249,12 @@ func _occlusion_parity() -> void:
 	var was_mask: int = FcPlayer.TagRules.occluder_mask
 	FcPlayer.TagRules.occluder_mask = MASK
 	var eye := Vector3(0.0, 1.7, 0.0)
-	FcPlayer.classify_crowd(bodies, eye, Vector3.FORWARD, [])
+	# Only a body inside a real frustum is marked for the occluder ray (the cone test casts none, in script or native).
+	var camera := Camera3D.new()
+	camera.fov = 100.0
+	root.add_child(camera)
+	camera.global_position = eye
+	FcPlayer.classify_crowd(bodies, eye, Vector3.FORWARD, camera.get_frustum())
 	var have: bool = FcPlayer._crowd_occludes
 	_check(have, "the loaded gs-sim library has GSSimPresentLod.hidden_behind")
 	if have:
