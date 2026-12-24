@@ -30,7 +30,10 @@ func _ready() -> void:
 	_render_defaults()
 
 	if FcSimHost.wanted(get_tree().current_scene == self):
+		# The native start menu's cover stays up while the server boots.
+		get_tree().call_group(&"gs_launch_cover", &"hold")
 		await _start_sim_host()
+		get_tree().call_group(&"gs_launch_cover", &"release")
 
 	# Closed before anything else is built, so no frame shows a half-made world.
 	_build_platform()
