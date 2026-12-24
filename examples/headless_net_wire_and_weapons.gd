@@ -144,8 +144,10 @@ func _test_convergence() -> void:
 
 	# The clients fired every eighth tick through encode_input, so the server rewound for
 	# their shots: a real client measures how far behind it draws everybody and says so.
-	var rewinds := int(_server_game.combat.describe().get("rewinds", 0))
-	_check(rewinds > 0, "the server rewound for the clients' shots (%d)" % rewinds)
+	# Shots the script resolves are counted by gs-combat, those GSSimWorld ran by fc_rust_shots.gd.
+	var scripted := int(_server_game.combat.describe().get("rewinds", 0))
+	var native: int = _server_game._rust_tick.guns.shots.rewound
+	_check(scripted + native > 0, "the server rewound for the clients' shots (%d in script, %d in gs-sim)" % [scripted, native])
 
 	for peer_id in _clients:
 		var entry: Dictionary = _clients[peer_id]

@@ -433,7 +433,8 @@ func _note_protected_action(id: int, player: FcPlayer, move: GSFpsCommand, fired
 			_protect_anchor[id] = here
 		elif (_protect_anchor[id] as Vector3).distance_to(here) > config.spawn_protection_move_feet * FEET_TO_METRES:
 			end_spawn_protection(id)
-	player.protected_view = config.spawn_protection_bubble and player.health.is_protected(_tick)
+	# The spawn window only: `invulnerable` (the match-end hold, god mode) is no spawn, and drew a bubble round everybody mid-map.
+	player.protected_view = config.spawn_protection_bubble and _tick <= player.health.invulnerable_until_tick
 	player.invulnerable_view = player.health.is_protected(_tick)
 
 ## Ends spawn protection for [param id] now: the health window, the `PROTECTED` effect and gs-spawn's ledger.

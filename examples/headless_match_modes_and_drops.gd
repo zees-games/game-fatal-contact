@@ -23,7 +23,9 @@ func _done() -> void:
 func _check_end_states_frozen(game: FcGame, a: FcPlayer, cmds: Dictionary) -> void:
 	for end_state in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END]:
 		game.match_node.state = end_state
+		a.health.invulnerable_until_tick = -1
 		game.tick(cmds)
+		_check(a.invulnerable_view and not a.protected_view, "held unhurtable in state %d, but with no spawn bubble" % end_state)
 		_check(game.round_frozen() and a.health.invulnerable and a.arsenal.disabled
 			and GSFpsAdminModifiers.is_frozen(a.controller),
 			"nobody fights or moves in state %d (vote/intermission)" % end_state)
