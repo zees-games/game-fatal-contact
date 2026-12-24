@@ -10,6 +10,8 @@ const ROW_WEAPON := 5
 const ROW_SPEED := 16
 ## Metres a second from which a body counts as running.
 const RUN_SPEED := 2.0
+## The ways the player tries to run, in turn.
+const WAYS: Array[StringName] = [&"gs_fps_forward", &"gs_fps_right", &"gs_fps_back", &"gs_fps_left"]
 ## Metres over the head bone (the base of the skull) a muzzle or both hands may reach: past this the gun points at the sky.
 const OVER_HEAD := 0.35
 ## Metres between the hands past which a long gun is not held in both.
@@ -123,7 +125,9 @@ func _note(who: String, p: Node, want: StringName, speed: float, pitch: float) -
 	else:
 		n["other_gun"] += int(held.call(&"equipped") != want)
 		if want != &"":
-			var up: float = (held.call(&"muzzle_transform") as Transform3D).origin.y - feet - head
+			var muzzle: Transform3D = held.call(&"muzzle_transform")
+			var up: float = muzzle.origin.y - feet - head
+			_what["barrel"] = rad_to_deg(asin(clampf(-muzzle.basis.orthonormalized().z.y, -1.0, 1.0)))
 			_what["muzzle"] = up + head
 			n["gun_up"] += int(up > OVER_HEAD)
 			n["muzzle_max"] = maxf(n["muzzle_max"], up)
@@ -135,7 +139,7 @@ func _note(who: String, p: Node, want: StringName, speed: float, pitch: float) -
 	_what["apart"] = wide
 	n["apart"] += int(wide)
 	if _what.get("muzzle", 0.0) - head > OVER_HEAD:
-		_tally([who, "gun up", _what["clip"], _what["overlay"], _what["state"]])
+		_tally([who, "gun up", _what["clip"], _what["state"], snappedi(int(_what["aim"]), 15), snappedi(int(_what["barrel"]), 15)])
 	# How far the face looks over where the body aims: the head bone's turn from rest, on the figure's forward.
 	var bone := sk.find_bone("Head")
 	var turn := sk.get_bone_global_pose(bone).basis.orthonormalized() * sk.get_bone_global_rest(bone).basis.orthonormalized().inverse()
@@ -196,13 +200,16 @@ func _kill(k: int) -> void:
 	# A bot may get the player first, and that kill view is half over by the time it is watched: run again until ours is the kill.
 	for go in 8:
 		await _until(func() -> bool: return _me.is_alive() and not view.is_active(), 30.0)
-		Input.action_press(&"gs_fps_forward")
-		if k == 1:
-			Input.action_press(&"gs_fps_right")
+		# The next way each time, so a wall in front does not leave the player standing.
+		for a in WAYS:
+			Input.action_release(a)
+		Input.action_press(WAYS[(k + go) % WAYS.size()])
+		# Too much health for the bots to get the player before the run is on record.
+		_me.get(&"health").health = 100000.0
 		await _wait(3.0)
-		await _until(func() -> bool: return not _me.is_alive() or Vector3(_me.get(&"controller").state.velocity).length() > RUN_SPEED, 10.0)
-		if _me.is_alive():
+		if _me.is_alive() and Vector3(_me.get(&"controller").state.velocity).length() > RUN_SPEED:
 			break
+	_me.get(&"health").health = minf(_me.get(&"health").health, _me.get(&"health").max_health)
 	var bots: Dictionary = _client.get("_bots")
 	var killer: Object = bots.values()[k]
 	for i in 60:
@@ -216,8 +223,8 @@ func _kill(k: int) -> void:
 		damage.tick = _game.current_tick()
 		_game.combat.apply_damage(damage)
 		await _wait(0.2)
-	Input.action_release(&"gs_fps_forward")
-	Input.action_release(&"gs_fps_right")
+	for a in WAYS:
+		Input.action_release(a)
 	var kv: Node = _client.get("killview")
 	if not _check(await _until(func() -> bool: return kv.is_active(), 20.0), "kill %d: the kill view plays" % k):
 		return
