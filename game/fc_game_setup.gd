@@ -753,10 +753,8 @@ func remove_player(id: int) -> void:
 	if player == null:
 		return
 
-	# Freed below: gs-sim 0.2.55 panics asking a freed player it still holds for its id (the tick is cut short).
-	_roster_fill.clear()
+	_roster_fill.clear()  # Freed below: gs-sim 0.2.55 panics asking a freed player it holds for its id.
 	_roster_leave.clear()
-
 	if props != null:
 		# Before anything else: it drops whatever they were carrying, and a physics
 		# gun still holding a crate for a player who no longer exists holds it for
