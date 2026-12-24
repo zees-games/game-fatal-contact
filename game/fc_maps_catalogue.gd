@@ -82,6 +82,7 @@ static func start_menu_maps() -> Array[Dictionary]:
 		var row := _start_row(def.id, modes)
 		row["delivery"] = "game"
 		row["pack"] = key.get_slice("@", 0)
+		row["version"] = def.content_version
 		rows.append(row)
 	return rows
 
