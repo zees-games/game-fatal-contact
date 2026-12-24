@@ -173,6 +173,15 @@ func _add_killcam_vars(local: GSConsoleLocal) -> void:
 			FcKillcamBodies.record_hz = maxf(text.to_float(), 0.0)
 			return GSResult.success(FcKillcamBodies.record_hz)
 	)
+	local.add_var(&"cl_killcam_native", "1 records every body for the kill-cam in one gs-sim call; 0 reads them in script (1 is the default).",
+		func() -> Variant: return 1 if FcKillcamBodies.FcKillcamNative.enabled else 0,
+		func(v: Variant) -> Variant:
+			var text := str(v).strip_edges()
+			if text != "0" and text != "1":
+				return GSResult.fail(GSError.CODE_INVALID, "cl_killcam_native takes 0 or 1")
+			FcKillcamBodies.FcKillcamNative.enabled = text == "1"
+			return GSResult.success(1 if FcKillcamBodies.FcKillcamNative.enabled else 0)
+	)
 	local.add_var(&"cl_killcam_pose_lod", "1 keeps a far or unseen body's last kill-cam pose while its animation LOD has not moved it, instead of reading every bone again; 0 reads every body each pose (1 is the default).",
 		func() -> Variant: return 1 if FcKillcamBodies.pose_lod else 0,
 		func(v: Variant) -> Variant:

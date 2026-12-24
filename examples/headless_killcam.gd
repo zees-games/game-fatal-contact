@@ -12,8 +12,9 @@ const OwnBody := preload("killcam_own_body.gd")
 const Bubble := preload("killcam_bubble.gd")
 const HeldWeapon := preload("killcam_held_weapon.gd")
 const Poses := preload("killcam_poses.gd")
+const NativeRows := preload("killcam_native_rows.gd")
 
-const EXPECTED_CHECKS := 123
+const EXPECTED_CHECKS := 126
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 
@@ -99,6 +100,7 @@ func _run() -> void:
 	await _wait(0.4)
 	_check(_tags_visible(bots, me) > 0, "control: a hurt bot's health bar shows on the live camera")
 	await _check_lens(gm, me, killer)
+	NativeRows.check(self, gm.players())
 	_shielded = bots.values()[1]
 	_check(await Bubble.dress(_shielded, gm.current_tick(), get_tree()), "control: a protected body wears its bubble on the live camera")
 	for i in 60:

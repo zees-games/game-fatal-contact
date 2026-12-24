@@ -5,6 +5,7 @@ extends RefCounted
 const KillPov := preload("fc_kill_pov.gd")
 const KillcamShots := preload("fc_killcam_shots.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcKillcamNative := preload("fc_killcam_native.gd")
 ## `cl_killcam_hz`: most recordings of every body's state a second while no replay plays (0: one every frame). The replay
 ## interpolates between rows, so 30 a second (the kill view's pose rate) draws the same replay as 240; the recording was 0.03 ms a body a frame, 0.94 ms
 ## a frame at 32 bodies when taken every frame.
@@ -58,6 +59,9 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 	host.skip_actions = SKIP_ACTIONS
 	host.skip_hint = "Jump or Fire to skip"
 	host.state_fn = state_of
+	if GSAddonApi.build_level("gs_replay") >= 15 and FcKillcamNative.available():
+		host.set(&"rows_for", host.state_fn)
+		host.set(&"rows_fn", FcKillcamNative.record)
 	if shots != null:
 		shots.state_fn = state_of
 	host.place_body_fn = place_body
