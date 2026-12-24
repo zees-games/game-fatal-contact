@@ -1,0 +1,97 @@
+extends RefCounted
+## The quick-grenade key: the throwable comes out, is thrown, and the weapon from before comes back. Held, it cooks.
+##
+## Client only: it asks for slots and presses fire in the command, as a player would, so the server needs nothing new.
+
+const Cook := preload("fc_grenade_cook.gd")
+
+enum { IDLE, SELECT, THROW, BACK }
+
+## Ticks to wait for the throwable to come up, or for the pin to come out, before giving up (about 2 s at 64 Hz).
+const PATIENCE_TICKS := 128
+
+var state := IDLE
+## The slot to ask for this tick (0 for none) and whether fire is down, after [method step].
+var slot := 0
+var attack := false
+
+## The slot the throw returns to, and the "last weapon" from before it, so the last-weapon key is not left on the grenade.
+var back := 0
+var keep_last := 0
+
+var _ticks := 0
+var _pinned := false
+
+
+func active() -> bool:
+	return state != IDLE
+
+
+func cancel() -> void:
+	state = IDLE
+	slot = 0
+	attack = false
+
+
+## The key went down. Nothing without a throwable to throw, or while one is already on its way. [param last] is the slot
+## held before, for a press with the grenade already in hand.
+func press(arsenal: GSWeaponArsenal, last: int) -> void:
+	if state != IDLE or arsenal == null:
+		return
+	var thrown := AwWeaponIds.thrown_slot()
+	var carried := arsenal.slot_at(thrown)
+	if carried == null or carried.def == null or (carried.def.uses_ammo() and not carried.def.infinite_reserve \
+			and arsenal.ammo().count(carried.def.ammo_type) < carried.def.cost_per_use):
+		return
+	var held := arsenal.current_slot()
+	back = last if held == thrown else held
+	keep_last = 0 if held == thrown else last
+	_ticks = 0
+	_pinned = false
+	state = SELECT
+
+
+## One tick: [param held] is the key still down.
+func step(player, held: bool) -> void:
+	slot = 0
+	attack = false
+	var arsenal: GSWeaponArsenal = player.arsenal
+	if state == IDLE:
+		return
+	if arsenal == null or not player.is_alive():
+		cancel()
+		return
+	var thrown := AwWeaponIds.thrown_slot()
+	_ticks += 1
+	if state == SELECT:
+		if arsenal.current_slot() == thrown and not arsenal.is_switching():
+			state = THROW
+			_ticks = 0
+		else:
+			slot = thrown
+	if state == THROW:
+		var out := Cook.pin_tick(player) >= 0
+		if out:
+			_pinned = true
+			attack = held
+		elif _pinned:
+			state = BACK
+			_ticks = 0
+		else:
+			# The charge starts on a press, so a press that came too soon is let go and made again.
+			attack = _ticks % 2 == 1
+	if state == BACK:
+		var def := arsenal.current_def()
+		if def != null and _ticks < maxi(1, arsenal.ticks_for(def, def.use_interval_ticks) >> 1):
+			return
+		if back > 0 and arsenal.slot_at(back) != null:
+			slot = back
+		cancel_after_asking()
+	elif _ticks > PATIENCE_TICKS and not _pinned:
+		cancel()
+
+
+## Ends the run and leaves [member slot] to be read.
+func cancel_after_asking() -> void:
+	state = IDLE
+	attack = false

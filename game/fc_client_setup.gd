@@ -609,6 +609,10 @@ func _note_held_slot() -> void:
 		if _held_slot > 0:
 			_last_slot = _held_slot
 		_held_slot = now
+		# A quick throw is not a switch of the player's: the last weapon stays the one from before it.
+		if _quick_nade.keep_last > 0 and now == _quick_nade.back and _last_slot == AwWeaponIds.thrown_slot():
+			_last_slot = _quick_nade.keep_last
+			_quick_nade.keep_last = 0
 	if _wanted_slot == 0 and player.is_alive():
 		_wanted_slot = _spent_throw.wanted(player.arsenal, _last_slot)
 
@@ -662,6 +666,14 @@ func _read_fire(move: GSFpsCommand) -> void:
 	# is a REQUEST that is cleared once made rather than a mirror of the current slot.
 	_fire.slot = 0 if editing else _wanted_slot
 	_wanted_slot = 0
+	# A slot the player asks for themselves ends the quick throw, unless the pin is already out.
+	if _quick_nade.active() and player != null:
+		if editing or (_fire.slot > 0 and FcGrenadeCook.pin_tick(player) < 0):
+			_quick_nade.cancel()
+		else:
+			_quick_nade.step(player, mouse_drives_view() and _held(FcBindings.QUICK_NADE))
+			_fire.set_button(GSWeaponCommand.BUTTON_ATTACK, _quick_nade.attack)
+			_fire.slot = _quick_nade.slot
 
 const FcJumpGate := preload("fc_jump_gate.gd")
 const TagRules := preload("fc_name_tag_rules.gd")

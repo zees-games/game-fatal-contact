@@ -17,7 +17,7 @@ extends RefCounted
 ##
 ## [b]The props-mode keys are the launch's and the bash's.[/b] In a mode where players use
 ## props (`FcClient.props_on_e`) the Launch key grabs and drops a prop, the Bash key
-## freezes it, and the launch moves to its own row ([constant LAUNCH_PROPS], Z). Not two
+## freezes it, and the launch moves to its own row ([constant LAUNCH_PROPS], P). Not two
 ## more rows on E and X: two rows on one default are a conflict the table's swap cannot
 ## finish (binding a third action to E would move only one of them off it).
 ##
@@ -58,6 +58,8 @@ const WEAPON_LAST := &"arena_weapon_last"
 ## Steps a scope to its next zoom level (fc-weapons AwViewModel.cycle_zoom, API 37). The wheel does the same while scoped.
 const SCOPE_ZOOM := &"arena_scope_zoom"
 const PUNT := &"arena_punt"
+## Takes out the grenade, throws it and puts the weapon from before back (fc_quick_nade.gd).
+const QUICK_NADE := &"arena_quick_grenade"
 const FIRE_MODE := &"arena_fire_mode"
 ## The attachments menu on the gun in hand (gs-weapon's action, so its menu closes on the same key).
 const ATTACH := GSWeaponAttachMenu.ACTION
@@ -97,18 +99,19 @@ static func make() -> GSMenuBindings:
 			"Slot %d: %s" % [i + 1, SLOT_NAMES[i]], str(i + 1), "Weapons")
 	keys.add(WEAPON_PREVIOUS, &"bind_weapon_previous", "Previous weapon", "Wheel up", "Weapons")
 	keys.add(WEAPON_NEXT, &"bind_weapon_next", "Next weapon", "Wheel down", "Weapons")
-	keys.add(WEAPON_LAST, &"bind_weapon_last", "Last weapon", "Z", "Weapons")
-	keys.add(SCOPE_ZOOM, &"bind_scope_zoom", "Scope zoom level (the wheel does it too while scoped)", "Mouse 3", "Weapons")
-	keys.add(WEAPON_DROP, &"bind_weapon_drop", "Drop the weapon in hand (picks up the one at your feet)", "Q", "Weapons")
+	keys.add(WEAPON_LAST, &"bind_weapon_last", "Last weapon", "Q", "Weapons")
+	keys.add(SCOPE_ZOOM, &"bind_scope_zoom", "Scope zoom level (the wheel does it too while scoped)", "O", "Weapons")
+	keys.add(QUICK_NADE, &"bind_quick_grenade", "Throw a grenade (hold to cook it)", "Mouse 3", "Weapons")
+	keys.add(WEAPON_DROP, &"bind_weapon_drop", "Drop the weapon in hand (picks up the one at your feet)", "G", "Weapons")
 	keys.add(USE, &"bind_use", "Pick up the dropped weapon you are looking at", "E", "Weapons")
-	keys.add(PUNT, &"bind_punt", "Punt a prop", "G", "Weapons")
+	keys.add(PUNT, &"bind_punt", "Punt a prop", "Z", "Weapons")
 	keys.add(FIRE_MODE, &"bind_fire_mode", "Cycle fire mode (semi / burst / auto)", "N", "Weapons")
 	keys.add(ATTACH, &"bind_attach", "Attachments on the weapon in hand", "I", "Weapons")
 
 	keys.add(CHAT, &"chat_open_key", "Chat", "Y", "Chat", GSSettingsDef.Scope.ACCOUNT)
 	keys.add(CHAT_TEAM, &"chat_team_key", "Team chat", "U", "Chat", GSSettingsDef.Scope.ACCOUNT)
 	keys.add(VOICE, &"bind_voice", "Push to talk", "V", "Chat")
-	# Look at a player and press (gs-game's GSGameClient): G is the punt and H is help here.
+	# Look at a player and press (gs-game's GSGameClient): G is the drop and H is help here.
 	keys.add(VOICE_GAG, &"bind_voice_gag", "Look at a player: stop (or resume) hearing them", "J", "Chat")
 	keys.add(VOICE_MUTE, &"bind_voice_mute", "Look at a player: mute (or unmute) their voice and chat", "K", "Chat")
 	keys.add(SCOREBOARD, &"bind_scoreboard", "Scoreboard (hold)", "Tab", "Interface")
@@ -127,5 +130,6 @@ static func make() -> GSMenuBindings:
 	if GSAddonApi.build_level("gs_menu") >= 17 and keys.has_method(&"add_teams"):
 		var _t: Variant = keys.call(&"add_teams", "Interface")
 	GSGameMapEditMode.add_binding(keys)
-	var _r := keys.renamed(&"bind_bash", ["F"]).renamed(&"bind_launch_props", ["X", "N"]).renamed(&"bind_fire_mode", ["L"])
+	var _r := keys.renamed(&"bind_bash", ["F"]).renamed(&"bind_launch_props", ["X", "N"]).renamed(&"bind_fire_mode", ["L"]) \
+		.renamed(&"bind_weapon_last", ["Z"]).renamed(&"bind_weapon_drop", ["Q"]).renamed(&"bind_punt", ["G"]).renamed(&"bind_scope_zoom", ["Mouse 3"])
 	return keys

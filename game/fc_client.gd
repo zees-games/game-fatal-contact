@@ -490,6 +490,10 @@ func _press_action(event: InputEvent) -> void:
 		if _is(event, FcBindings.SLOTS[i]):
 			_wanted_slot = i + 1
 			return
+	if _is(event, FcBindings.QUICK_NADE) and event.is_pressed():
+		if player != null and player.is_alive():
+			_quick_nade.press(player.arsenal, _last_slot)
+		return
 	# The zoom key, and the wheel while scoped (a client-side view change, like inspect): the next zoom level.
 	if _is(event, FcBindings.SCOPE_ZOOM) and event.is_pressed():
 		var _l := cycle_scope_zoom()

@@ -142,13 +142,16 @@ Every key except Esc can be rebound under Menu, Controls. Changes apply at once 
 | **N** | Fire mode: semi, burst, auto (on guns that have more than one) |
 | **1**-**5** / wheel | Weapon slot: melee, sidearm, primary, heavy, grenade |
 | **Q** | Last weapon |
+| **G** | Drop the weapon in hand |
+| **Mouse 3** | Throw a grenade (hold to cook it) |
+| **O** | Scope zoom level (the wheel does it too) |
 | **V** | Push to talk |
 | **Y** / **U** | Chat / team chat |
 | **Tab** (hold) | Scoreboard |
 | **H** | Help: modes and your key bindings |
 | **Esc** | Menu and release the mouse; Leave is at the bottom |
 
-In Siege, **E** picks up and drops a prop, **X** freezes it, **G** punts it, and launch moves to **P**.
+In Siege, **E** picks up and drops a prop, **X** freezes it, **Z** punts it, and launch moves to **P**.
 
 ## Running a server
 
