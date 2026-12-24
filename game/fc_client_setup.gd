@@ -514,6 +514,7 @@ func _killcam_frame() -> void:
 			var _posed: Dictionary = killcam.pose(again[0], again[1], again[2])
 		if lap != 0: lap = FcFrameProbe.lap(&"k_repose", lap)
 	_fade_for_replay(get_process_delta_time())
+	FcPlayer.set_replay_on_screen(_replay_lens() != null, bodies)
 	FcFrameProbe.add(&"c_killcam", t_cam)
 	_restore_hud_if_orphaned()
 	var now := int(game.match_node.state) if game.match_node != null else -1

@@ -126,11 +126,23 @@ func _present_view_model(drawn: GSFpsState) -> void:
 
 ## The process frame the last [GSSpawnBubble3D] was made on: [method _present_bubble] makes one a frame.
 static var _bubble_made_frame := -1
+## A replay camera (kill view, final killcam) is on screen. It poses bodies where they were; a bubble follows the live
+## body, so none is drawn: they stood empty across the replay. See [method set_replay_on_screen].
+static var replay_on_screen := false
+
+## Told each frame by the client. Bubbles already up are hidden here, as a thinned body may not be presented.
+static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint: allow untyped_array FcPlayer, which a base cannot name
+	if on and not replay_on_screen:
+		for body: Node3D in bodies:
+			var bubble := body.get(&"protection_bubble") as GSSpawnBubble3D  # perf-lint: allow dynamic_call once a replay
+			if bubble != null:
+				bubble.sync(false)
+	replay_on_screen = on
 
 ## Draws [member protected_view] as a bubble round the body. Not on your own camera (inside it you would
 ## see nothing but its inner edge), and only while alive.
 func _present_bubble(at: Vector3) -> void:
-	var want := protected_view and is_alive() and not _respawn_hidden and not (camera != null and camera.current) and not beyond_figure
+	var want := protected_view and not replay_on_screen and is_alive() and not _respawn_hidden and not (camera != null and camera.current) and not beyond_figure
 	if not want:
 		if protection_bubble != null:
 			protection_bubble.sync(false)

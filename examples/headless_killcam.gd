@@ -9,8 +9,9 @@ const Passes := preload("headless_killcam_passes.gd")
 const ReplayHands := preload("killcam_replay_hands.gd")
 const Churn := preload("killcam_churn.gd")
 const OwnBody := preload("killcam_own_body.gd")
+const Bubble := preload("killcam_bubble.gd")
 
-const EXPECTED_CHECKS := 116
+const EXPECTED_CHECKS := 120
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 ## Bones gs-player-char's floor lift writes after a replayed blend, and how far it may turn them off it.
@@ -21,6 +22,7 @@ const LIFTED_LEG_MAX_RAD := 0.1
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
 ## pressed at once is ignored, and the podium waits for it).
 var _client: Node = null
+var _shielded: Object
 
 
 func _ready() -> void:
@@ -98,6 +100,8 @@ func _run() -> void:
 	await _wait(0.4)
 	_check(_tags_visible(bots, me) > 0, "control: a hurt bot's health bar shows on the live camera")
 	await _check_lens(gm, me, killer)
+	_shielded = bots.values()[1]
+	_check(await Bubble.dress(_shielded, gm.current_tick(), get_tree()), "control: a protected body wears its bubble on the live camera")
 	for i in 60:
 		gm.combat.apply_damage(_lethal(gm, killer, me))
 		if not me.is_alive():
@@ -149,6 +153,7 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary, died: int) ->
 	await get_tree().process_frame
 	_check(ballot.modulate.a == 0.0 and ballot.visible, "and stays hidden when the vote updates and shows itself again, without taking its visibility", str(ballot.modulate.a))
 	await _check_killer_screen(kv, killer)
+	_check(not Bubble.shows(_shielded) and not Bubble.presented(_shielded), "no spawn bubble is drawn over the kill view")
 	_check(kv.is_active(), "and is still playing a second on")
 	await _until(func() -> bool: return not kv.is_active(), 10.0)
 	_check(float(Time.get_ticks_msec() - t0) > 1500.0, "it ran its time, not skipped at once")
@@ -161,6 +166,7 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary, died: int) ->
 	await get_tree().process_frame
 	_check(ballot.modulate.a == 1.0 and ballot.visible, "the ballot is drawn again once the replay ends", str(ballot.modulate.a))
 	ballot.queue_free()
+	_check(Bubble.presented(_shielded), "the bubble is back once the replay is over")
 	await _check_recoil(screen, killer)
 
 
@@ -188,6 +194,7 @@ func _test_final_killcam(gm: Object, me: Object, killer: Object, bots: Dictionar
 	var shown := Time.get_ticks_msec()
 	await _wait(1.5)
 	_check(_tags_visible(bots, me) == 0, "no health bar shows over anybody during the final killcam")
+	_check(not Bubble.presented(_shielded), "no spawn bubble is drawn over the final killcam")
 	var read: int = host.get(&"poses_read")
 	var kept: int = host.get(&"poses_kept")
 	_check((host.get(&"pose_unchanged_fn") as Callable).is_valid() and read > 0,
