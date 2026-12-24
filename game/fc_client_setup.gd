@@ -366,10 +366,7 @@ func _mark_platform_piece(piece: StringName) -> void:
 ## whose level is not drawn (the announcement draws the real one).
 func _first_map() -> FcMap:
 	if _offline:
-		# The game is not built yet, so the start map is read from a config of its own.
-		var config := FcConfig.new()
-		FcConfig.make_binder(config, "user://cfg/arena.json").load_layers()
-		return _startup_map(config.start_map())
+		return _startup_map(_stored_config().start_map())
 	var asked := FcSimHost.asked_map_id() if _sim_host != null else ""
 	var map: FcMap = FcMap.by_id(StringName(asked)) if asked != "" else null
 	return map if map != null else FcMap.dm_box()

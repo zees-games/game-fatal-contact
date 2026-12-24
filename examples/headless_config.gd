@@ -17,7 +17,7 @@ const ROOT_ARG := "--cfgroot="
 var ROOT := _root()
 const GAME := "game-fatal-contact"
 const SECTIONS := 5
-const CHECKS := 43
+const CHECKS := 44
 
 var _entered := 0
 var _finished := 0
@@ -257,6 +257,10 @@ func _workbench(binder: GSGameConfigBinder, game: Node) -> void:
 	console.free()
 	_check(int(ProjectSettings.get_setting("physics/common/physics_ticks_per_second")) == FcGame.DEFAULT_TICK_RATE, "project.godot's physics rate is FcGame.DEFAULT_TICK_RATE")
 	_check(game.config.tick_rate == FcGame.DEFAULT_TICK_RATE and FcGame.snapshot_rate_for(FcGame.DEFAULT_TICK_RATE) == 33, "the config default is the one rate and its snapshot rate is whole ticks")
+	# The sim host is started with this count before the client has a game: an error here is a solo match with no bots.
+	var client: Node = (load("res://game/fc_client.gd") as GDScript).new()
+	_check(client.get("game") == null and client.call("_launch_bots") == client.call("_stored_config").solo_bots, "a client with no game yet launches the configured solo bots")
+	client.free()
 	_end()
 
 

@@ -91,7 +91,16 @@ func _launch_bots() -> int:
 	var index := args.find("--bots")
 	if index >= 0 and index + 1 < args.size() and args[index + 1].is_valid_int():
 		return maxi(0, args[index + 1].to_int())
-	return offline_bots if offline_bots >= 0 else game.config.solo_bots
+	return offline_bots if offline_bots >= 0 else _stored_config().solo_bots
+
+
+## The game's config, or before the game is built (the sim host's launch, the first map) one read from its layers.
+func _stored_config() -> FcConfig:
+	if game != null:
+		return game.config
+	var config := FcConfig.new()
+	FcConfig.make_binder(config, "user://cfg/arena.json").load_layers()
+	return config
 
 
 ## `bot_difficulty` and every `bot_*` setting at the solo console, the names a server has;
