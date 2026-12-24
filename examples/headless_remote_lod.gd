@@ -7,8 +7,8 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 ## A bare FcPlayer has no controller, so `present` returns at once and the counters in `present_lod` are the whole
 ## story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
 
-const SECTIONS := 12
-const CHECKS := 52
+const SECTIONS := 13
+const CHECKS := 61
 
 var _entered := 0
 var _completed := 0
@@ -151,6 +151,7 @@ func _run() -> void:
 	_test_dead_joiner()
 
 	await _test_thinned_switch()
+	await _test_thinned_launchers()
 
 	_section("the kill-cam recording cap")
 	_check(FcKillcamBodies.record_hz == 30.0, "default 30 recordings a second")
@@ -195,6 +196,44 @@ func _test_thinned_switch() -> void:
 	_check(not body.held.is_ticking(), "built: the gun is stopped again")
 	AwWorldModel.equip_budget_usec = budget
 	_done()
+
+
+## A thinned gun runs no frames, but a launcher's reload is one a watcher sees from afar: the gun dips, the round is in the hand.
+func _test_thinned_launchers() -> void:
+	_section("a thinned body's launcher reload still plays, then its gun stops again")
+	for id: StringName in [&"launcher", &"grenade_launcher", &"quad_launcher"]:
+		var body := _armed_body(Vector3(0, 0, -36))
+		body.mirrored = true
+		body.mirror_weapon = id
+		body.set(&"_held_hooks", FcPlayer.HELD_RELOADING)  # _hold_weapon's, which a bare body never ran
+		body.call(&"_present_held", false)
+		await _until(func() -> bool: return body.held.describe()["has_model"], 2.0)
+		body.call(&"_set_held_lod", true)
+		_check(not body.held.is_ticking(), "%s, thinned with nothing to do: the gun is stopped" % id)
+		body.mirror_reloading = true
+		body.call(&"_present_held", false)
+		var round_shown := func() -> bool:
+			return body.held.get(&"_reload_blend") as float >= 1.0 and _shown(body.held.get(&"_round"))
+		_check(await _until(round_shown, 4.0), "%s: the gun dips and its round is shown" % id,
+			"reload blend %.2f" % (body.held.get(&"_reload_blend") as float))
+		body.mirror_reloading = false
+		body.call(&"_present_held", false)
+		var stopped := func() -> bool:
+			return not body.held.is_ticking() and body.held.get(&"_reload_blend") as float <= 0.0 and not _shown(body.held.get(&"_round"))
+		_check(await _until(stopped, 2.0), "%s: back at the carry, the gun is stopped again" % id,
+			"reload blend %.2f, ticking %s" % [body.held.get(&"_reload_blend") as float, body.held.is_ticking()])
+		body.queue_free()
+	_done()
+
+
+## Waits for [param met] for at most [param seconds]; whether it came.
+func _until(met: Callable, seconds: float) -> bool:
+	var ends := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not (met.call() as bool):
+		if Time.get_ticks_msec() > ends:
+			return false
+		await get_tree().process_frame
+	return true
 
 
 func _test_dead_joiner() -> void:

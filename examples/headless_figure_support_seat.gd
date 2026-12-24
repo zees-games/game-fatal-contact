@@ -121,7 +121,7 @@ func _round_in_hand(target: FcPlayer, fig: Node3D, held: AwWorldModel, sk: Skele
 				if i < SETTLE or shell == null or not shell.is_visible_in_tree():
 					continue
 				var mid := AwWorldModel.ROUND_HELD_ROCKET if held.get(&"_round_part") == &"rocket" else AwWorldModel.ROUND_HELD_GRENADE
-				var gap := FigureForeEnd.support_palm(sk).distance_to(shell.global_transform * Vector3(0.0, mid, 0.0))
+				var gap := _off_round(held, shell, mid, FigureForeEnd.support_palm(sk))
 				drawn += 1
 				sum += gap
 				curl_least = minf(curl_least, _bend(sk, "Middle2.L"))
@@ -133,6 +133,16 @@ func _round_in_hand(target: FcPlayer, fig: Node3D, held: AwWorldModel, sk: Skele
 			print("  round in hand %s %s: worst %.3f m, mean %.3f, %d frames, fingers bent %.0f degrees least; %s" % [id, case[0], worst, sum / maxi(drawn, 1), drawn, curl_least, worst_at])
 			suite._check(drawn > 20 and worst < MAX_GAP_M, "%s %s reload: the round is in the support hand" % [id, case[0]],
 				"worst %.3f m (limit %.3f) over %d frames at %s" % [worst, MAX_GAP_M, drawn, worst_at])
+
+
+## How far [param palm] is from where a hand holds the round: its middle, [param mid] up the part. A round pushed into a tube
+## is let through the hand to its tail, or the hand would follow it in, so there anywhere from the tail to the middle holds it.
+func _off_round(held: AwWorldModel, shell: Node3D, mid: float, palm: Vector3) -> float:
+	var middle := shell.global_transform * Vector3(0.0, mid, 0.0)
+	var share: Vector2 = held.call(&"_round_share", held._reload_at())
+	if held.get(&"_round_style") == &"rocket_muzzle" or share.y <= AwWorldModel.ROUND_LINED:
+		return palm.distance_to(middle)
+	return palm.distance_to(Geometry3D.get_closest_point_to_segment(palm, shell.global_position, middle))
 
 
 ## Steps [param fig] through [param case] (name, speed, firing, crouched, reloading) and gathers the support hand's numbers.
