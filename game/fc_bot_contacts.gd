@@ -659,7 +659,18 @@ func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedV
 	var hops: PackedByteArray = _sim.call(&"setup_views", _table, _table.views, rows, turn, last, jump)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
 	if hops.size() == rows.size():
 		setup_bots += rows.size()
+		for k in rows.size():
+			if turn[k * 3] != 0.0:
+				turn_row(_table, rows[k], turn[k * 3 + 1], turn[k * 3 + 2])
 	return hops
+
+
+## Writes a bot's turned view into its row of [param t] too: a kept think row (GSBotThinkAll.run_rows) reads the columns, not the
+## contact, and would steer from the body's view with the recoil correction still in it.
+# hot-script: two writes per bot with a recoil correction; goes when gs-sim setup_views writes them (fc-bot-turned-row-native-1)
+static func turn_row(t: GSBotContactTable, row: int, yaw: float, pitch: float) -> void:
+	t.floats[row * GSBotContactTable.FLOATS + 2] = yaw
+	t.floats[row * GSBotContactTable.FLOATS + 3] = pitch
 
 
 ## gs-sim's brain setup plan for the bots [param ids] at table [param rows] (see [method FcBots.setup_kept] and

@@ -184,6 +184,10 @@ static func setup_view(world: World, bot: FcPlayer, mind: Mind) -> void:
 	if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
 		me.view_yaw = bot.controller.state.yaw + mind.recoil_comp.x
 		me.view_pitch = bot.controller.state.pitch + mind.recoil_comp.y
+		var t := world.table()
+		var row := t.row_of(bot.player_id) if t != null else -1
+		if row >= 0:
+			FcBotContacts.turn_row(t, row, me.view_yaw, me.view_pitch)
 	# A teleport carries the bot further in a tick than anything walks or flies, and its route was
 	# laid from where it stood: walked on, the old corners lead it off the pad it landed on. The
 	# brain is told as it is when a ride ends, and plans from here (a ride the pilot has is not cut).
