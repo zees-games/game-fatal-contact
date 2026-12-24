@@ -235,6 +235,8 @@ func _test_listing_opens_no_mesh() -> void:
 	f.store_string(JSON.stringify(doc))
 	f.close()
 	FcLocalMaps._rows.clear()
+	# gs-map knows a changed file by its time in whole seconds, and an earlier section opened this one just now.
+	GSMapBspMesh.clear_cache()
 	var cat := FcMaps.catalogue()
 	var def := cat.get_map(&"fixture_local")
 	if not _check(def != null, "the catalogue lists it"):
