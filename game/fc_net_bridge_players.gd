@@ -318,16 +318,7 @@ func _commands() -> Dictionary:
 	# A bot's commands are made here, in the slot a client's input lands in: ticked as a person is. It sees the present, so no view lag.
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
-	_driven.clear()
-	_driven_players.clear()
-	_driven_minds.clear()
-	for session_id in _bot_minds:
-		var behaviour: FcPlayerNet = _behaviours.get(session_id)
-		if behaviour == null or behaviour.player == null:
-			continue
-		_driven.append(behaviour)
-		_driven_players.append(behaviour.player)
-		_driven_minds.append(_bot_minds[session_id])
+	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
 	# bot_threads: every brain decides at once on worker threads; 0 thinks one bot after another.
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []

@@ -11,6 +11,8 @@ const FcWalkTold := preload("fc_walk_told.gd")
 
 ## What [code]push[/code] left to script for a row: its recoil numbers, else all of it.
 const RECOIL := 1
+## Slots gs-sim is told the kind of; a bot holding a weapon in a later one stays with script.
+const GUN_SLOTS := 16
 
 ## cvar bot_native_roster: 1 works the bots' objects in gs-sim, 0 with the script loops (the fallback).
 static var enabled := true
@@ -20,6 +22,7 @@ static var refused: int = 0
 static var _missing := false
 
 var _native: Object = null
+var _gathers := false
 
 
 ## The native loops, or null when they are off or gs-sim lacks them.
@@ -32,7 +35,39 @@ func ready() -> Object:
 			FcNativePhases.warn_lacks("bot_native_roster", "GSSimRosterBots")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterBots")
+		_gathers = _native.has_method(&"gather")  # perf-lint: allow dynamic_call once, when the loops are made
+		_knows_guns()
 	return _native
+
+
+## Tells gs-sim which slots hold guns, so that it answers for throws and gun changes too. An arsenal, slot, ammo store or
+## weapon of a script of its own stays with [FcBotCommands]. An older gs-sim leaves every throw and gun change there.
+func _knows_guns() -> void:
+	if not _native.has_method(&"guns"):  # perf-lint: allow dynamic_call once, when the loops are made
+		return
+	var kinds := PackedInt32Array()
+	for slot in GUN_SLOTS:
+		kinds.append(FcBots._gun_kind(slot))
+	_native.guns([GSWeaponArsenal, GSWeaponSlot, GSWeaponAmmo, GSWeaponDef], kinds, AwWeaponIds.thrown_slot(), FcBots.GUN_CLOSE,
+			AwWeaponIds.TAG_SCOPED)
+
+
+## The bots of [param minds] whose net in [param nets] has a player: the net, the player and the mind of each, in order.
+func gather(minds: Dictionary, nets: Dictionary, driven: Array[FcPlayerNet], players: Array[FcPlayer], out: Array[FcBots.Mind]) -> void:
+	driven.clear()
+	players.clear()
+	out.clear()
+	var native := ready()
+	if native != null and _gathers:
+		native.gather(minds, nets, driven, players, out)
+		return
+	for session_id: int in minds:
+		var behaviour: FcPlayerNet = nets.get(session_id)
+		if behaviour == null or behaviour.player == null:
+			continue
+		driven.append(behaviour)
+		players.append(behaviour.player)
+		out.append(minds[session_id])
 
 
 ## The [param pending] bots' rows of `GSSimBotTable.act`, as `[row, what is left]` pairs for script; null when script reads

@@ -29,6 +29,7 @@ const FcPaths := preload("fc_paths.gd")
 const FcBotsWorld := preload("fc_bots_world.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRideSource := preload("fc_ride_source.gd")
+const FcSurfAhead := preload("fc_surf_ahead.gd")
 const FcMap := preload("../maps/fc_map.gd")
 
 ## Where a map's rides are kept.
@@ -474,6 +475,9 @@ func _sim_for(edge: Edge, controller: GSFpsController) -> GSFpsSimulator:
 		sim.mechanics = func(state: GSFpsState, motor: GSFpsMotor, delta: float, start: Vector3) -> int:
 			mechanics.simulate(motor, state, start, delta)
 			return GSFpsSimulator.EVENT_NONE
+	var course := edge.course
+	if course.get_script() == EdgeCourse:
+		FcSurfAhead.tell(sim, mechanics, course.nav, course.landing_islands, course.pit_boxes, course.floor_y, LANDED_FALL)
 	edge.sim = sim
 	return sim
 
