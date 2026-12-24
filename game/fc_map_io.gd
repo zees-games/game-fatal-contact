@@ -7,6 +7,7 @@ const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcContent := preload("fc_content.gd")
+const FcPlayer := preload("fc_player.gd")
 
 ## The host's clock source and the client's mirror of it.
 var world: GSMapWorld = null
@@ -101,27 +102,43 @@ func bodies() -> Array:
 	_source_teams.clear()
 	if game == null:
 		return _living
+	var living: Variant = game._reads.bodies(game.player_ids(), game._players, _body_of)
+	if living != null:
+		for id: int in living as PackedInt32Array:
+			if not _body_of.has(id):
+				_measure(id, game.player_for(id))
+			_take_side(id)
+		return _living
 	for id: int in game.player_ids():
 		var p = game.player_for(id)
 		if p == null or not p.is_alive() or p.controller == null:
 			continue
-		if not _body_of.has(id):
-			_body_of[id] = {"id": id, "body": id}
-		var body: Dictionary = _body_of[id]
-		var tunables: GSFpsTunables = p.controller.tunables
-		body["position"] = p.controller.state.position
-		body["height"] = tunables.stand_height
-		body["radius"] = tunables.radius
-		var team: int = game.team_of(id)
-		if not _source_teams.has(team):
-			_source_teams[team] = source_team_of(team)
-		var source_team := _source_teams[team]
-		if source_team != 0:
-			body["team"] = source_team
-		else:
-			body.erase("team")
-		_living.append(body)
+		_measure(id, p)
+		_take_side(id)
 	return _living
+
+
+func _measure(id: int, p: FcPlayer) -> void:
+	if not _body_of.has(id):
+		_body_of[id] = {"id": id, "body": id}
+	var body: Dictionary = _body_of[id]
+	var tunables: GSFpsTunables = p.controller.tunables
+	body["position"] = p.controller.state.position
+	body["height"] = tunables.stand_height
+	body["radius"] = tunables.radius
+
+
+func _take_side(id: int) -> void:
+	var body: Dictionary = _body_of[id]
+	var team: int = game.team_of(id)
+	if not _source_teams.has(team):
+		_source_teams[team] = source_team_of(team)
+	var source_team := _source_teams[team]
+	if source_team != 0:
+		body["team"] = source_team
+	else:
+		body.erase("team")
+	_living.append(body)
 
 
 ## The team number the map's filters speak (Source's 2 red, 3 blue) for one of this game's sides, by the spawn tag that

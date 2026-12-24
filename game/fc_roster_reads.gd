@@ -16,6 +16,8 @@ const HULL := 6
 
 var _native: Object = null
 var _missing := false
+var _has_living := -1
+var _has_bodies := -1
 
 
 ## The native reads, or null when they are off or gs-sim lacks them.
@@ -36,6 +38,39 @@ func ready() -> Object:
 ## Whether [param player] keeps the methods gs-sim answers for; any other has its own called.
 static func is_plain(player: Object) -> bool:
 	return not GSNativeHooks.overridden(player, FcPlayer, PLAYER_HOOKS, "roster reads")
+
+
+## Where the living players of [param players] stand, in its order, but for [param skip]; with [param teams], only those whose side
+## is [param team] ([param mates]) or is not.
+func places(players: Dictionary, skip: int, teams: GSTeamRoster, team: StringName, mates: bool) -> Array[Vector3]:
+	var out: Array[Vector3] = []  # perf-lint: allow alloc gs-spawn keeps the list in the spawn's context, so it is a fresh one a spawn
+	var native := ready()
+	if native != null and _has_living < 0:
+		_has_living = 1 if ClassDB.class_has_method(&"GSSimRosterReads", &"living") else 0
+	if native != null and _has_living == 1:
+		var ids: PackedInt32Array = native.living(players, skip)
+		var at: PackedVector3Array = native.standing_at()
+		for i in ids.size():
+			if teams == null or (teams.team_of(str(ids[i])) == team) == mates:  # perf-lint: allow string_build gs-team's key, a player once a spawn
+				out.append(at[i])
+		return out
+	for player: FcPlayer in players.values():
+		if player == null or not player.is_alive() or player.controller == null or player.player_id == skip:
+			continue
+		if teams == null or (teams.team_of(str(player.player_id)) == team) == mates:  # perf-lint: allow string_build as above
+			out.append(player.controller.state.position)
+	return out
+
+
+## Tells each living player's Dictionary in [param into] (by id) where its body is and its size, and returns the living in [param ids]'
+## order, those without a Dictionary too; null when gs-sim cannot.
+func bodies(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictionary]) -> Variant:
+	var native := ready()
+	if native == null:
+		return null
+	if _has_bodies < 0:
+		_has_bodies = 1 if ClassDB.class_has_method(&"GSSimRosterReads", &"bodies") else 0
+	return native.bodies(ids, players, into) if _has_bodies == 1 else null
 
 
 ## Files [param roster] in [param world] by roster index and returns the slots `GSSimHullWorld.begin` takes: where each player

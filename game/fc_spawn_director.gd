@@ -5,6 +5,21 @@ extends GSSpawnDirector
 
 ## `(at: Vector3, enemies: Array) -> bool`: whether any enemy sees a site, all of them asked at once (and remembered).
 var seen_any_fn: Callable
+## The `can_see_fn` [member seen_any_fn] answers for. A replaced `can_see_fn` is asked enemy by enemy.
+var paired_fn: Callable
+
+
+func _init(seen_any: Callable = Callable(), paired: Callable = Callable()) -> void:
+	seen_any_fn = seen_any
+	paired_fn = paired
+
+
+## gs-spawn asks `site_seen` once a site where it knows the key.
+func _context(request: GSSpawnRequest) -> Dictionary:
+	var context := super(request)
+	if seen_any_fn.is_valid() and paired_fn.is_valid() and can_see_fn == paired_fn:
+		context["site_seen"] = seen_any_fn
+	return context
 
 
 func _pick_by_strategy(pool: Array[GSSpawnSite], context: Dictionary, rng: RandomNumberGenerator) -> GSSpawnSite:

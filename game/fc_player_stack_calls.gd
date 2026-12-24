@@ -8,6 +8,8 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcSpawnDirector := preload("fc_spawn_director.gd")
 const FcSpawnPick := preload("fc_spawn_pick.gd")
+const FcGlassTrace := preload("fc_glass_trace.gd")
+const FcRosterReads := preload("fc_roster_reads.gd")
 
 ## The player-facing addons, stood up once and bound to the game. Seven addons that each know
 ## nothing about Fatal Contact, met here: session roster, sides, classes, spawns and physics settings.
@@ -25,6 +27,9 @@ var spawns: GSSpawnDirector = null
 ## [method _can_see_site]'s answers this tick, keyed by [code][from, to][/code], and the tick.
 var _seen := {}
 var _seen_tick := -1
+## Whether no script replaces [constant SIGHT_HOOKS]: 1 or 0, -1 not asked yet.
+var _sight_stock := -1
+const SIGHT_HOOKS: PackedStringArray = ["_traced_sight", "_can_see_site"]
 
 
 ## The gs-team side for one of gs-match's team ids. [b]An id, not an index[/b]: gs-match's `standard_pair()` is Red `1` and Blue `2`, a spectator team `31`; treating `team_of()`'s answer as a position would put team 1 on gs-team's first side by luck and a spectator nowhere.
@@ -85,40 +90,18 @@ func _pose_of_key(key: String) -> Transform3D:
 ## Everybody alive who is an enemy of the spawning player: in a free-for-all everybody but them, in a team mode the other sides.
 ## The spawning player is never their own enemy: one respawned while alive (a map change, an admin) stood on the site being scored and scored it as the most dangerous place on the map.
 func _enemy_positions(team: StringName, key: String = "") -> Array[Vector3]:
-	var out: Array[Vector3] = []  # perf-lint: allow alloc gs-spawn keeps the list in the spawn's context, so it is a fresh one a spawn
 	# The MODE says whether there are sides, not gs-match's team manager: that exists in a free-for-all too, and the roster keeps whatever side a team mode left everybody on,
 	# which told a free-for-all respawner its old team-mates were friends.
 	var sided: bool = game.mode != null and game.mode.is_team_mode() and team != &""
-
-	var skip := _id_of_key(key)
-
-	for player in game.players():
-		if not player.is_alive() or player.controller == null or player.player_id == skip:
-			continue
-
-		if sided and teams != null and teams.team_of(str(player.player_id)) == team:
-			continue
-
-		out.append(player.controller.state.position)
-
-	return out
+	return game._reads.places(game._players, _id_of_key(key), teams if sided else null, team, false)
 
 
 ## The spawning player's side, alive, in a team mode; nobody in a free-for-all.
 func _friend_positions(team: StringName, key: String = "") -> Array[Vector3]:
-	var out: Array[Vector3] = []  # perf-lint: allow alloc as _enemy_positions: the spawn's context keeps it
-
 	if game.mode == null or not game.mode.is_team_mode() or team == &"" or teams == null:
-		return out
-
-	var skip := _id_of_key(key)
-
-	for player in game.players():
-		if player.is_alive() and player.controller != null and player.player_id != skip \
-				and teams.team_of(str(player.player_id)) == team:
-			out.append(player.controller.state.position)
-
-	return out
+		var nobody: Array[Vector3] = []  # perf-lint: allow alloc the spawn's context keeps it
+		return nobody
+	return game._reads.places(game._players, _id_of_key(key), teams, team, true)
 
 
 ## The player id a spawn key names, so a loop compares ints rather than building every player's key; -1 (nobody) for a key no
@@ -135,6 +118,13 @@ static func _id_of_key(key: String) -> int:
 ## Answers are kept for the tick: a round start respawns everybody at once and the map and players do not move inside a tick.
 func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	var tick: int = game.current_tick() if game != null else -1
+	var native := _native_sight(tick)
+	if native != null:
+		var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+		var clear: bool = native.sees(from, to)
+		(game.combat.trace as FcGlassTrace).tell_sight_rays()
+		if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
+		return clear
 	if tick != _seen_tick or tick < 0:
 		_seen_tick = tick
 		_seen.clear()
@@ -149,11 +139,36 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	return sees
 
 
+## gs-sim's spawn sight over an imported map's shot trace (cvar sv_native_roster_reads); null keeps the script's: another
+## trace, or a script that replaces one of [constant SIGHT_HOOKS].
+func _native_sight(tick: int) -> Object:
+	if not FcRosterReads.enabled or game == null or game.combat == null:
+		return null
+	var trace: GSTrace = game.combat.trace
+	if trace == null or trace.get_script() != FcGlassTrace:
+		return null
+	if _sight_stock < 0:
+		var root: Script = get_script()
+		while root.get_base_script() != null:
+			root = root.get_base_script()
+		_sight_stock = 0 if GSNativeHooks.overridden(self, root, SIGHT_HOOKS, "spawn sight") else 1
+	if _sight_stock == 0:
+		return null
+	return (trace as FcGlassTrace).spawn_sight(tick, FcPlayer.eye_height())
+
+
 ## Whether any of [param enemies] can see a site at [param at]: [method _can_see_site]'s answer for each, the same
 ## memo, but on a flat trace every pair not yet known this tick asked in one native call (`world_rays_raw`). Any other
 ## trace (an imported map's brushes) asks pair by pair and stops at the first enemy that sees: tracing them all cost 4x.
 func _site_seen_by_any(at: Vector3, enemies: Array) -> bool:
 	if not (game != null and game.combat != null and game.combat.trace is GSTraceFlat):
+		var native := _native_sight(game.current_tick() if game != null else -1)
+		if native != null:
+			var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+			var met: bool = native.seen_by_any(at, enemies)
+			(game.combat.trace as FcGlassTrace).tell_sight_rays()
+			if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
+			return met
 		for e: Variant in enemies:
 			if _can_see_site(e as Vector3, at):
 				return true

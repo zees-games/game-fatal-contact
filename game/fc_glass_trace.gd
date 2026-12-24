@@ -8,6 +8,8 @@ var drops: GSWeaponDrops = null
 var drops_observer: Callable = Callable()
 var _sight_query := false
 var _base_mask := 1
+var _sight: Object = null
+var _sight_missing := false
 
 
 func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHitbox.Hit:
@@ -24,6 +26,41 @@ func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHit
 ## Every layer [method _world_ray] ever tests: native bullet flight hands a bullet that meets one back to the script ray.
 func batch_mask() -> int:
 	return collision_mask if glass == null else collision_mask | glass.glass_mask
+
+
+## gs-sim's spawn sight bound to this trace for [param tick], eyes [param eye] up: the answers [method ray] gives, a pair asked
+## once a tick. Null without the library, outside a physics step, or for a glass rule of another script.
+func spawn_sight(tick: int, eye: float) -> Object:
+	if _sight_missing or _world == null or (glass != null and glass.get_script() != GSMapGlassSight):
+		return null
+	if _sight == null:
+		if not GSSim.has(&"spawn_sight"):
+			_sight_missing = true
+			return null
+		_sight = ClassDB.instantiate(&"GSSimSpawnSight")
+	var space := _world.direct_space_state  # perf-lint: allow node_lookup the space changes with the map, asked once a question
+	if space == null:
+		return null
+	_sight.begin(tick, space, collision_mask, exclude_rids, eye, _pushes())
+	if glass != null:
+		_sight.cell(glass.glass_mask, glass.world_mask, glass.centre, glass.radius, glass.block_shots)
+	return _sight
+
+
+## Whether the observer has anything to do: ours only with a weapon lying about.
+func _pushes() -> bool:
+	if ray_observer.is_valid() and ray_observer == drops_observer:
+		return is_instance_valid(drops) and drops.count() > 0
+	return ray_observer.is_valid()
+
+
+## Tells the observer the rays [method spawn_sight] asked, as [method ray] would have.
+func tell_sight_rays() -> void:
+	if not _pushes():
+		return
+	var rays: PackedVector3Array = _sight.take_rays()
+	for i in range(0, rays.size(), 3):
+		ray_observer.call(rays[i], rays[i + 1], rays[i + 2].x)
 
 
 ## What the observer acts on, for native bullet flight (gs-weapon 96, the only caller). Empty for an observer not ours: then
