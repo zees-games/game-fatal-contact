@@ -339,6 +339,8 @@ func _present_held(remote: bool = false) -> void:
 	# A remote body over this frame's budget keeps its old gun and tries again next frame.
 	if id != held.equipped() and (not remote or id == &"" or held_equip_allowed()):
 		var t_equip := Time.get_ticks_usec()
+		# Somebody else's reload is heard from their gun (fc-weapons API 90); the player's own view model voices theirs.
+		held.set(&"reload_heard", remote)  # perf-lint: allow dynamic_call absent before fc-weapons API 90; once per equip
 		var art: Variant = AwWeaponArtTable.table().get(id)
 		_held_fitted = -1
 		if art is AwWeaponVisual:
