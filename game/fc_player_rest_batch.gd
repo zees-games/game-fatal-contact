@@ -341,7 +341,7 @@ func _row_held_state() -> int:
 
 ## Arms this body's row when nothing about it needs the script: a settled remote body, alive, holding the gun it was last told of.
 func _row_arm() -> void:
-	if not mirrored or camera != null or interpolate_body or beyond_figure or mirror_switching or _held_waits or _near_hide_due:
+	if not mirrored or camera != null or interpolate_body or beyond_figure or mirror_switching or _near_hide_due:
 		return
 	if controller == null or health == null or body_mesh == null or held == null or figure == null or body_motion == null:
 		return

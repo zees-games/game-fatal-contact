@@ -354,8 +354,6 @@ func _present_held(remote: bool = false) -> void:
 			held.clear()
 		_tick_held()
 		FcFrameProbe.add(&"r_held_equip", t_equip)
-	elif _held_waits:
-		_tick_held()
 
 	_present_fitting(id)
 	_follow_fore_end(reloading)
@@ -426,11 +424,10 @@ func _follow_fore_end(reloading: bool) -> void:
 			figure.call(&"set_support_node", node)  # perf-lint: allow dynamic_call once per figure and gun
 
 
-## Runs or stops the held gun's own frame. A gun whose model was put off by the frame's build budget is only built by that
-## frame, so a thinned body's gun runs until it is built: stopped sooner, the body carried nothing until it was near again.
+## Runs or stops the held gun's own frame. A stopped gun still builds a model put off by the frame's build budget or
+## still on its way with a late addon group (fc-weapons API 92).
 func _tick_held() -> void:
-	_held_waits = held.equipped() != &"" and not (held.describe()["has_model"] as bool)
-	held.set_ticking(_held_waits or not _held_thin)
+	held.set_ticking(not _held_thin)
 
 
 ## Draws the held gun's attachments, and marks the hand (and the local rig) suppressed for FcAttach.wrap_report.

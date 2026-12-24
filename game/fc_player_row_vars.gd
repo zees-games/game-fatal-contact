@@ -134,15 +134,6 @@ var figure: Node3D = null:  # a GSHumanoidFigure, loaded when the body is built 
 		if _row_armed:
 			_row_drop()
 
-## The held gun's model is still to be built, so it ticks even on a thinned body (see [code]_tick_held[/code]).
-var _held_waits: bool = false:
-	set(value):
-		if value == _held_waits:
-			return
-		_held_waits = value
-		if _row_armed:
-			_row_drop()
-
 ## A remote body past [constant GSHumanoidFigure.DRAW_RANGE] from the eye: its figure is culled there, so
 ## what hangs off it (gun, held sprite, crest, spawn bubble) is hidden too rather than floating alone.
 var beyond_figure: bool = false:

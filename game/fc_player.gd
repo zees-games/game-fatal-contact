@@ -493,8 +493,6 @@ func replay_gun(id: StringName) -> void:
 		else:
 			held.clear()
 		_tick_held()
-	elif _held_waits:
-		_tick_held()
 	var def := arsenal.current_def() if arsenal != null and not mirrored else null
 	if id == (mirror_weapon if mirrored else (def.id if def != null else &"")):
 		_present_fitting(id)
