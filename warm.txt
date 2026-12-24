@@ -1083,6 +1083,7 @@ game/fc_net_bridge_players.gd
 game/fc_net_bridge_world.gd
 game/fc_net_command.gd
 game/fc_net_context.gd
+game/fc_net_horde.gd
 game/fc_net_host.gd
 game/fc_net_knives.gd
 game/fc_net_link.gd
