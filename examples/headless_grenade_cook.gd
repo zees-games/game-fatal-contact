@@ -50,6 +50,10 @@ func _ready_hands() -> FcPlayer:
 	var slot := player.arsenal.catalogue.get_def(&"frag").slot
 	player.hold(slot)
 	await _step([], TICK_RATE * 2)
+	# Exactly one in hand: what is left over from the check before is taken away.
+	var def := player.arsenal.current_def()
+	if def != null and def.uses_ammo() and player.arsenal.ammo().count(def.ammo_type) > def.cost_per_use:
+		var _spare := player.arsenal.ammo().take(def.ammo_type, player.arsenal.ammo().count(def.ammo_type) - def.cost_per_use)
 	return player
 
 
@@ -65,6 +69,8 @@ func _run() -> void:
 	_game.start(0)
 	_game.match_node.rules.warmup_sec = 0.0
 	var _a := _game.add_player(ME, "A")
+	# Play has to be live, warmup refuses all damage: that wants somebody on the other side.
+	var _b := _game.add_player(ME + 1, "B")
 	_game.tick({})
 	var attack := [GSWeaponCommand.BUTTON_ATTACK]
 	var thrown: Array[int] = []
