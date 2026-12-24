@@ -1,9 +1,8 @@
 extends RefCounted
 
 ## `bot_native_think_all`: gs-bot's GSBotThinkAll (gs-bot 78) decides for every bot of the tick in one gs-sim call, on the
-## main thread with the scans on [member FcBotThreads.threads] Rust threads. A bot it leaves out (just respawned, a goal
-## to plan, a brain with a think of its own) thinks as before. The same intents; off, or without either addon, every bot does.
-## With gs-bot 81 a think script has no part in leaves its intent in gs-sim, where the bot's command row reads it.
+## main thread, the scans on [member FcBotThreads.threads] Rust threads; a bot it leaves out thinks as before, to the
+## same intents. With gs-bot 81 a think script has no part in leaves its intent in gs-sim for the bot's command row.
 
 const FcBots := preload("fc_bots.gd")
 

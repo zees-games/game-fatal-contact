@@ -18,6 +18,8 @@
 # --- Bots
 # Players a server fills to with bots when nothing else sets bot_quota. [0..]
 # bot_quota: 6
+# Bot path searches a tick has room for: over it a bot walks on as it was and asks again next think. 0 is no ... [0..]
+# bot_path_searches: 16
 
 # --- Simulation
 # Ticks a second for solo and a listen host (project.godot's physics rate is the same default); a dedicated s... [20..128]

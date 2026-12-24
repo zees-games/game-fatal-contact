@@ -82,6 +82,10 @@ class NavWorld:
 	var _ladder_join: GSBotLinks = null
 	## The nav's gs-bot has GSBotNav.release(true)/settled() (no API level of its own), asked once per nav by [method _setup_nav_release].
 	var _nav_releases := false
+	## Whether a route may be put off: gs-bot 82 counts the searches, and a gs-sim mind older than GSSimNavRoute would
+	## take the put-off answer for no way at all.
+	static var _budgets: bool = GSAddonApi.build_level("gs_bot") >= 82 \
+			and (ClassDB.class_exists(&"GSSimNavRoute") or not ClassDB.class_exists(&"GSSimBotMind"))
 	## Parallel think (cvar `bot_threads`, FcBotThreads): while true, brains on worker threads ask this world, whose
 	## sight and wall rays then use queries of their own on [member _par_space] and whose other answers take [member _par_lock].
 	var par: bool = false
@@ -258,12 +262,25 @@ class NavWorld:
 		if _ladders != null and _nav != null and _nav.is_ready():
 			if not _nav.joined(from, to):
 				return {"points": PackedVector3Array(), "rides": PackedInt32Array()}
+			if _search_waits():
+				return {"points": PackedVector3Array(), "rides": PackedInt32Array(), "later": true}  # perf-lint: allow alloc the caller owns the answer, as below
 			return _nav.route(from, to)
 		var points := route(from, to)
 		var rides := PackedInt32Array()
 		rides.resize(points.size())
 		rides.fill(-1)
 		return {"points": points, "rides": rides}
+
+	## Whether the tick's path searches (FcConfig.bot_path_searches) are spent, so this bot asks again next think. Never on
+	## worker threads: which bot waits would hang on their order, and the match with it.
+	func _search_waits() -> bool:
+		if par or not _budgets:
+			return false
+		var config := game.get(&"config") as GSConfig  # perf-lint: allow dynamic_call as below
+		if config == null:
+			return false
+		_nav.set(&"searches_per_tick", config.get(&"bot_path_searches"))  # perf-lint: allow dynamic_call as below
+		return _nav.call(&"route_waits")  # perf-lint: allow dynamic_call a few asks a tick; gs-bot 82 is above the floor
 
 	## [method surf_for_map] as it was at the first ask of [param tick]: the map and nav checks once a tick, not per bot.
 	func surf_at(tick: int) -> FcSurfPilot:

@@ -192,6 +192,9 @@ func validate() -> GSResult:
 ## Players a server fills to with bots when nothing else sets bot_quota.
 @export_range(0, 1, 1, "or_greater") var bot_quota: int = 6
 
+## Bot path searches a tick has room for: over it a bot walks on as it was and asks again next think. 0 is no limit.
+@export_range(0, 1, 1, "or_greater") var bot_path_searches: int = 16
+
 @export_group("Surf")
 ## Whether surfing plays a quiet glide.
 @export var surf_sounds: bool = true
