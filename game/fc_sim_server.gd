@@ -376,6 +376,7 @@ func _process(delta: float) -> void:
 
 
 ## Once a second: the player count and the measured tick cost go to [FcTickRetier], which says when the rate should change (`sv_retier*`).
+# hot-script: once a second, not per tick: it only picks the rate
 func _retier_tick(frame_sec: float) -> void:
 	_retier_acc += frame_sec
 	if _retier_acc < 1.0 or _module == null or _game == null:
@@ -384,6 +385,7 @@ func _retier_tick(frame_sec: float) -> void:
 	_retier_acc = 0.0
 	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
 	var over := _budget.cost_sec() > period
+	_retier.note_map(_game.map.get_instance_id() if _game.map != null else 0)
 	var rate := _retier.step(_game.config.solo_tick_tiers, _game.player_ids().size() + (1 if _remote_players() == 0 else 0), _game.tick_rate, _game.config.tick_rate, over, dt, _retier.cost_sec(_game.tick_rate))
 	if rate > 0:
 		var _applied := _retier.apply(_game, _module, rate)

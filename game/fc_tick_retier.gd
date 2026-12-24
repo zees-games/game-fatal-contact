@@ -39,6 +39,9 @@ var _ceiling_age := 0.0
 var _players := -1
 ## Step downs for load since the player count last changed.
 var _downs := 0
+## The map last judged ([method note_map]), and whether its first step up is still to come.
+var _map_id := 0
+var _fresh_map := false
 var rate_now := 0
 var _ring := PackedInt32Array()
 var _ring_at := 0
@@ -109,7 +112,26 @@ static func fits(cost: float, rate: int) -> bool:
 	return cost <= headroom / float(maxi(rate, 1))
 
 
+## Forgets what the last map cost when [param map_id] (the map's instance id) is a new one. A map too heavy for 66 Hz held every
+## later map at 22 Hz: only a changed player count lifted the hold. The first step up on a new map waits [member over_sec], not [member up_sec].
+func note_map(map_id: int) -> void:
+	if map_id == _map_id:
+		return
+	_fresh_map = _map_id != 0
+	_map_id = map_id
+	if not _fresh_map:
+		return
+	_since = 1.0e9
+	_over_for = 0.0
+	_up_for = 0.0
+	_ceiling = 0
+	_downs = 0
+	_ring_n = 0
+	_ring_at = 0
+
+
 ## One step of the driver: [param players] now, whether ticks [param over_budget] their length for [param dt] seconds. Returns the rate to move to, or 0 to stay.
+# hot-script: once a second, not per tick: it only picks the rate
 func step(spec: String, players: int, current: int, default_rate: int, over_budget: bool, dt: float, cost: float = -1.0) -> int:
 	_since += dt
 	_ceiling_age += dt
@@ -142,6 +164,7 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 				if fits(cost, r):
 					break
 		if target > 0:
+			_fresh_map = false
 			_ceiling = target
 			_ceiling_age = 0.0
 			_downs += 1
@@ -156,8 +179,9 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 			break
 	if best > 0 and up_sec > 0.0 and not over_budget:
 		_up_for += dt
-		if _up_for >= up_sec:
+		if _up_for >= (minf(up_sec, over_sec) if _fresh_map and over_sec > 0.0 else up_sec):
 			_up_for = 0.0
+			_fresh_map = false
 			return best
 	else:
 		_up_for = 0.0

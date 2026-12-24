@@ -12,7 +12,7 @@ const FcKillViewServer := preload("../game/fc_killview_server.gd")
 
 const SPEC := "players<=32:66,<=64:33,else:22"
 const SECTIONS := 8
-const CHECKS := 104
+const CHECKS := 109
 
 var _entered := 0
 var _completed := 0
@@ -389,6 +389,7 @@ func _ladder() -> void:
 		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
 	_check(got == 66, "and after the hold the step up is taken", str(got))
 	_backoff(h)
+	_new_map()
 	FcTickRetier.up_sec = 0.0
 	var z := FcTickRetier.new()
 	got = 0
@@ -399,6 +400,28 @@ func _ladder() -> void:
 	FcTickRetier.ladder = ""
 	_check(FcTickRetier.new().rungs("").is_empty(), "an empty ladder is the table-only behaviour")
 	_completed += 1
+
+## A map that stepped the rate down does not hold the next one there (surf_japan_ptad left surf_legends at 22 Hz).
+func _new_map() -> void:
+	var r := FcTickRetier.new()
+	r.note_map(1)
+	var got := 0
+	for i in 12:
+		got = maxi(got, r.step(SPEC, 32, 66, 66, false, 1.0, 0.040))
+	_check(got == 22 and r._ceiling == 22, "a heavy map steps down to 22 Hz and holds it", str(got))
+	_feed(r, 300, 40000)
+	r._since = 0.0  # what apply() leaves
+	r.note_map(1)
+	_check(r._ceiling == 22 and r.cost_sec(22) > 0.0, "the same map keeps the hold")
+	r.note_map(2)
+	_check(r._ceiling == 0 and r._downs == 0 and r.cost_sec(22) < 0.0, "a new map forgets the hold and the old map's costs")
+	got = 0
+	for i in 9:
+		got = maxi(got, r.step(SPEC, 32, 22, 66, false, 1.0, 0.006))
+	_check(got == 0, "one that fits is still watched for 10 s", str(got))
+	got = r.step(SPEC, 32, 22, 66, false, 2.0, 0.006)
+	_check(got == 66, "then goes straight back to 66 Hz with the player count unchanged", str(got))
+
 
 ## A steady count cannot flap: each further step down doubles the hold, a changed count starts over.
 func _backoff(h: FcTickRetier) -> void:
