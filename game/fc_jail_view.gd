@@ -23,6 +23,9 @@ var _slabs: Array[MeshInstance3D] = []
 var _slab_materials: Array[StandardMaterial3D] = []
 var _disc: MeshInstance3D = null
 var _disc_material: StandardMaterial3D = null
+## The colours last written: a material write goes to the renderer even when nothing changed. Build paints these.
+var _slab_drawn := SHUT
+var _disc_drawn := READY
 
 
 func build(p_jail: RefCounted, p_tick_fn: Callable) -> void:
@@ -76,8 +79,12 @@ func _process(_delta: float) -> void:
 		color = OPEN
 		color.a = 0.06 + 0.12 * float(jail.open_left(tick))
 
-	for material in _slab_materials:
-		material.albedo_color = color
+	if color != _slab_drawn:
+		_slab_drawn = color
+		for material in _slab_materials:
+			material.albedo_color = color
 
-	_disc_material.albedo_color = OPEN.lerp(Color(0.2, 0.9, 0.35, 0.7), 1.0) if open \
-		else (READY if jail.can_press(tick) else COOLING)
+	var disc := Color(0.2, 0.9, 0.35, 0.7) if open else (READY if jail.can_press(tick) else COOLING)
+	if disc != _disc_drawn:
+		_disc_drawn = disc
+		_disc_material.albedo_color = disc
