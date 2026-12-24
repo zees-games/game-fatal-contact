@@ -7,6 +7,7 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 const FcContent := preload("fc_content.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
 const FcRustShots := preload("fc_rust_shots.gd")
+const FcRustWalls := preload("fc_rust_walls.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
 ## By path: a gs-weapon below [constant GUNS_LEVEL] has no such script, and this file must still parse.
 const GUNS_SCRIPT := "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd"
@@ -66,6 +67,7 @@ var _bash_row := PackedFloat64Array()
 var _rules := Vector3(-1.0, 0.0, 0.0)
 var _rules_owed := true
 var _roster := FcRosterGuns.new()
+var _walls := FcRustWalls.new()
 ## The native loops of this tick ([code]GSSimRosterGuns[/code]), null while script walks the players.
 var _loops: Object = null
 ## What [code]look[/code] said of [member _ordered]: pairs of index and flags.
@@ -246,6 +248,7 @@ func _open(world: Object) -> bool:
 		_world = world
 		_new_guns()
 	if _broken.is_empty():
+		_walls.open(_world)
 		_world.call(&"set_wall_barrel", _wall)  # perf-lint: allow dynamic_call once a match; gs-sim is reached by name
 		GSLog.info(CHANNEL, "sv_rust_tick: weapon turns run in GSSimWorld")
 		shots.open(_world)
@@ -332,6 +335,7 @@ func _send() -> bool:
 	var strike := -1
 	if not _ordered.is_empty():
 		strike = defs.call(&"type_of", _ordered[0].weapons._bash._strike_type())  # perf-lint: allow dynamic_call as above
+		_walls.prepare(_ordered[0])
 	shots.prepare()
 	_guns.call(&"refresh")  # perf-lint: allow dynamic_call as above
 	shots.seat(_bound, _ordered[0].controller.tunables if not _ordered.is_empty() else null)
@@ -531,6 +535,8 @@ func _rig_out(id: int, clocks: PackedFloat64Array) -> PackedFloat64Array:
 	clocks[20] = rig._ads_move
 	clocks[21] = p._switch_seen_tick
 	clocks[22] = p._switch_seen_from
+	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call loaded by path; only when a script wrote to an arsenal
+	_walls.send(id, rig, p.arsenal, defs.get(&"index_by_def"))  # perf-lint: allow dynamic_call as above
 	return clocks
 
 
@@ -562,6 +568,9 @@ func _extend(def: GSWeaponDef, row: Dictionary) -> void:
 		var rot: Vector3 = art.sprint_rotation if art.sprint_rotation.is_finite() else AwWeaponArtTable.sprint_view(art.pose)[1]
 		row["sprint_barrel"] = Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z))) * Vector3.FORWARD
 		row["wall_barrel"] = _ads != null and _ads.wall_shot_for(def.id)
+		var wall := _walls.row(_ads, def.id) if row["wall_barrel"] else PackedFloat64Array()
+		if not wall.is_empty():
+			row["wall_row"] = wall
 	if not AwWeaponBash.can_bash(def):
 		return
 	var bash := PackedFloat64Array([def.param_float(&"bash_damage", 40.0), def.param_float(&"bash_reach", 1.9),

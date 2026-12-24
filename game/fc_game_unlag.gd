@@ -189,7 +189,7 @@ const _STOMP_REACH := Vector3(8.0, 8.0, 8.0)
 ## gs-sim's [code]GSSimFalls[/code], or null; asked for once.
 var _falls: Object = null
 var _falls_asked := false
-## Whether the library names the heads under a faller's feet (gs-sim 65).
+## Whether the library names the heads under a faller's feet (gs-sim 66).
 var _falls_under := false
 var _stomp_zone := FcPlayerZones.new()
 
