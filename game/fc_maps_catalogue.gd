@@ -62,6 +62,11 @@ static func catalogue(content: GSContentIndex = null) -> GSMapCatalogue:
 	return out
 
 
+## The native start menu's map picker (`maps_script` in `start.json`): what this build carries.
+static func start_menu_maps() -> Array:
+	return FcMap.ids() + FcMap.imported_ids()
+
+
 ## [method catalogue] a few maps a frame: reading 100-odd manifests at once was a 156 ms frame on staging02.
 static func catalogue_async(slice: GSFrameSlice, content: GSContentIndex = null) -> GSMapCatalogue:
 	var out := GSMapCatalogue.new()

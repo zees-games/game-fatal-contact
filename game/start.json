@@ -5,5 +5,6 @@
 	"bots": 3,
 	"server_scene": "res://scenes/fc_server.tscn",
 	"module": "res://game/fc_module.gd",
-	"max_players": 16
+	"max_players": 16,
+	"maps_script": "res://game/fc_maps_catalogue.gd"
 }
