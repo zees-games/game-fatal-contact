@@ -39,7 +39,8 @@ func _watch(game: FcGame, players: Array, tick_index: int, row: PackedFloat64Arr
 	super(game, players, tick_index, row)
 	if _fields.is_empty():
 		for p in _nets[0].get_property_list():
-			if (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) and String(p.name).begins_with("net_"):
+			# net_vars lists the net's own GSNetVar objects: their bytes are instance ids, new in every match.
+			if (p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE) and String(p.name).begins_with("net_") and p.name != "net_vars":
 				_fields.append(StringName(p.name))
 	for net: FcPlayerNet in _nets:
 		for field in _fields:
