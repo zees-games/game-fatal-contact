@@ -474,6 +474,7 @@ func _set_held_lod(thin: bool) -> void:
 
 ## Draws the held gun as a kill view's row says ([param id]: the weapon carried then) on this body, whatever the live player
 ## does now: dead, fallen, holding something else. Called every replayed frame; [method replay_gun_over] ends it.
+# hot-script: runs only on a kill view's replayed frames, never in the tick or live play; it drives held-weapon nodes.
 func replay_gun(id: StringName) -> void:
 	if held == null:
 		return
@@ -502,6 +503,7 @@ func replay_gun(id: StringName) -> void:
 
 
 ## Hands the gun back to the live state after a kill view, told afresh and with no shot of the replay's time drawn late.
+# hot-script: runs once a body when a kill view ends, never per tick or live frame.
 func replay_gun_over() -> void:
 	if not replaying_gun:
 		return

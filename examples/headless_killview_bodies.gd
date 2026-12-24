@@ -19,7 +19,7 @@ const APART := 0.55
 ## Degrees the face may look over the aim before it is tallied.
 const GAZE_OVER := 20.0
 ## The gs_player_char level that solves the hold of a body recorded off camera.
-const HOLD_LEVEL := 143
+const HOLD_LEVEL := 160
 ## The counters a kind of body starts with.
 const NONE_SEEN := {"frames": 0, "ran": 0, "no_gun": 0, "other_gun": 0, "gun_up": 0, "hands_up": 0, "apart": 0, "muzzle_max": -9.0, "hands_max": -9.0}
 
