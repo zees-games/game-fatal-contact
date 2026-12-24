@@ -13,6 +13,9 @@ const SKIP_IDLE := 2
 const HOLD := 4
 const VIEWS := 8
 
+## Values in the player net's exact copy ([code]fc_player_net_vars.gd[/code] takes the same constant).
+const EXACT_FLOATS := GSFpsNetSync.EXACT_FLOATS
+
 const NET_HOOKS: PackedStringArray = ["batch_wants", "_pull_rest", "_pull_exact", "_server_owned"]
 
 ## cvar sv_net_pull_roster: 1 gathers the players' net pulls in gs-sim, 0 with the script loop (the fallback).
@@ -32,18 +35,19 @@ var _stock: Script = null
 
 ## The native loop, or null when it is off or gs-sim lacks it.
 func ready() -> Object:
-	if not enabled or _missing:
+	if _native != null or not enabled or _missing:
+		return _native if enabled else null
+	_missing = not GSSim.has(&"net_pull_roster")
+	if _missing:
+		FcNativePhases.warn_lacks("sv_net_pull_roster", "GSSimNetPullRoster")
 		return null
-	if _native == null:
-		if not GSSim.has(&"net_pull_roster"):
-			_missing = true
-			FcNativePhases.warn_lacks("sv_net_pull_roster", "GSSimNetPullRoster")
-			return null
-		_native = ClassDB.instantiate(&"GSSimNetPullRoster")
-		_native.setup(_is_plain)
-		# An older library leaves every changed weapon and vital to the script.
-		if ClassDB.class_has_method(&"GSSimNetPullRoster", &"code_fittings"):
-			_native.code_fittings(FcNetPullWeapons.fitted_code)
+	_native = ClassDB.instantiate(&"GSSimNetPullRoster")
+	_native.setup(_is_plain)
+	# An older library leaves every changed weapon and vital to the script.
+	if ClassDB.class_has_method(&"GSSimNetPullRoster", &"code_fittings"):
+		_native.code_fittings(FcNetPullWeapons.fitted_code)
+	# An older library names every owned net in owners(), and pull copies those in script.
+	var _copies: bool = ClassDB.class_has_method(&"GSSimNetPullRoster", &"own_copies") and _native.own_copies(EXACT_FLOATS)
 	return _native
 
 

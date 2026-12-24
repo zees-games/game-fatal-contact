@@ -16,14 +16,13 @@ func state_table() -> Object:
 ## After everybody moved: a player who came down onto another's head kills them, and bounces.
 ## Server-authoritative; a client's prediction of the bounce is corrected by the next snapshot.
 func _resolve_stomps() -> void:
-	_sync_stomp_config()
-	if not stomp.rules.enabled or combat == null:
+	if not config.stomp_enabled or combat == null:
 		return
 	# The hulls are gathered only once someone falls fast enough to stomp: GSStomp.find
 	# returns 0 below min_speed without reading them, and most ticks nobody does.
 	# The fall speeds are read first, in the order the walk noted them (the roster's), so no player is fetched for the rest.
 	var gathered := false
-	var least: float = stomp.rules.min_speed
+	var least: float = config.stomp_min_speed
 	var ids := PackedInt64Array()
 	var falls := PackedFloat64Array()
 	if _falls_on:
@@ -37,6 +36,8 @@ func _resolve_stomps() -> void:
 			if down >= least:
 				ids.append(id)
 				falls.append(down)
+	# The rules are read from here on only, so the cfg is copied for a tick with a faller.
+	_sync_stomp_config()
 	for k in ids.size():
 		var id := ids[k]
 		var fall := falls[k]
