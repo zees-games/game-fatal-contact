@@ -127,9 +127,8 @@ func _ready() -> void:
 	GSLog.result(CHANNEL, "config", binder.load_layers())
 	game.config_binder = binder
 	game.tick_rate = solo_tick_rate(game.config.solo_tick_tiers, bots + 1, game.config.tick_rate)
-	var mode := _arg("--mode", "")
 	FcSimHost.apply_start(game, StringName(game.config.default_mode))
-	game.mode_id = StringName(mode) if mode != "" else game.mode_id
+	game.mode_id = StringName(_arg("--mode", String(game.mode_id)))
 	add_child(game)
 	_game = game
 	var map: FcMap = FcMap.by_id(StringName(_arg("--map", "")))
