@@ -84,7 +84,7 @@ static func make() -> GSMenuBindings:
 	# is on its default and no other row has C ([method FcClient._add_slide_key]).
 	keys.add_movement("Movement", "Ctrl", "Duck / slide")
 	keys.add(WALK, &"bind_walk", "Walk", "Alt", "Movement")
-	keys.add(DASH, &"bind_dash", "Dash", "Shift", "Movement")
+	keys.add(DASH, &"bind_dash", "Dash / hold breath", "Shift", "Movement")
 	keys.add(LAUNCH, &"bind_launch", "Launch (grab a prop in a props mode)", "E", "Movement")
 	keys.add(LAUNCH_PROPS, &"bind_launch_props", "Launch, in a props mode", "P", "Movement")
 

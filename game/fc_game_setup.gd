@@ -383,6 +383,8 @@ func follow_server_cvars(source: Object) -> bool:
 		apply_rocket_rules()
 	var _ambient := ambient_rules.follow_cvars(source)
 	var _hurt := hurt_rules.follow_cvars(source)
+	if sway_rules != null:
+		var _sway: bool = sway_rules.call(&"follow_cvars", source)
 	var _spectate := spectate_rules.follow_cvars(source)
 	var _knives := FcKnifeFollow.follow(knife_rules, source)
 	var _solid := body_rules.follow_cvars(source)

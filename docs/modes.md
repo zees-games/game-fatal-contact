@@ -143,3 +143,19 @@ When a player dies, their screen plays the last seconds of the killer's view (gs
 - Space (the skip action) sends `Ask.RESPAWN`; the server respawns a held victim at once (`FcGame.respawn_player`) and ignores it otherwise.
 - The killer's field of view: a client sends its `field_of_view` setting (`Ask.FOV`, at READY and on change); the server records it as the clip's lens (`KillPov.fov_of`), 83.6 for bots and for a client that never said. The aim zoom is applied by the replay. Solo play runs the same kill view in-process (`solo_killview`).
 - Look at it: `tools/screenshot.sh dm_atrium --glance --killcam` renders a frame during a synthetic replay. `headless_net` (section `killview_reaches_the_victim`) and `headless_presentation` cover the rest.
+
+## Aim sway and held breath
+
+The aim drifts on its own, a little for ordinary guns, more for heavy ones (the `heavy` tag or weight 6 and up), and most behind a sniper's scope. It moves the view itself, so the shot follows the sights and the mouse can steady against it. Vertical and angled grips, the laser and the compensator steady a gun; an extended magazine does the opposite. Behind a scope the dash key (Shift) holds your breath, with a sound, until you let go or the breath runs out, and does not dash until you let go. It runs on each client (fc_weapons `AwAimSway`, level 86); a server sets it with these replicated cvars.
+
+| Cvar | Default | What |
+|---|---|---|
+| `fc_sway` | 1 | Multiplier over every amount below (0 = off) |
+| `fc_sway_degrees` | 0.08 | Ordinary gun at the hip |
+| `fc_sway_aimed` | 0.7 | Share left while aiming an unscoped gun |
+| `fc_sway_heavy_degrees` | 0.3 | Heavy weapon at the hip |
+| `fc_sway_sniper_degrees` | 0.35 | Scoped rifle, aimed |
+| `fc_sway_sniper_hip_degrees` | 0.2 | Scoped rifle at the hip |
+| `fc_breath_hold_sec` | 4 | Seconds of held breath (0 = no limit) |
+| `fc_breath_recover_sec` | 5 | Seconds to get a whole breath back |
+| `fc_breath_sway` | 0.08 | Share of the sway left while holding |

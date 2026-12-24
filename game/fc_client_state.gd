@@ -163,6 +163,8 @@ var _sampler: GSFpsSampler = null
 ## Refuses the sights for a moment after the local player is hit (sv_unscope_hit).
 var _aim_break := GSFpsAimBreak.new()
 var _hit_wobble_applied := Vector2.ZERO
+## Aim sway and the held breath ([FcSway]).
+var _sway := preload("fc_sway.gd").new()
 ## Degrees of a wall-run attach turn not yet applied to the view.
 var _view_turn_left := 0.0
 const VIEW_TURN_HALF_LIFE := 0.0315

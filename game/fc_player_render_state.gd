@@ -121,7 +121,7 @@ func _present_view_model(drawn: GSFpsState) -> void:
 		FcScopeBody.apply(hands)
 		_aim_fov_scale = hands.aim_fov_scale()
 		_view_fov_scale = hands.view_fov_scale()
-		_scope_breath = hands.scope_breath_angles()
+		_scope_breath = Vector2.ZERO if sway_moves_aim else hands.scope_breath_angles()
 
 
 ## The process frame the last [GSSpawnBubble3D] was made on: [method _present_bubble] makes one a frame.

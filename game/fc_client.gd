@@ -41,6 +41,7 @@ func _present_frame(delta: float) -> void:
 		var t_pres := Time.get_ticks_usec()
 		presentation.present(delta, eye, forward)
 		_apply_shake()
+		_apply_aim_sway(delta)
 		FcFrameProbe.add(&"c_presentation", t_pres)
 		if platform != null and platform.slide_sounds != null and presentation.steps != null:
 			presentation.steps.surf_rules = platform.slide_sounds.get(&"surf_rules")

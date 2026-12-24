@@ -536,6 +536,13 @@ func _apply_hit_wobble(now: float) -> void:
 	if step != Vector2.ZERO:
 		_sampler.look_at_angles(_sampler.yaw + step.x, _sampler.pitch + step.y)
 
+## Sways the aim; dead, roaming, in a menu or watching a replay it does not.
+func _apply_aim_sway(delta: float) -> void:
+	var active := player != null and player.is_alive() and (mouse_drives_view() or _touch_on()) and not is_roaming() \
+		and not (killcam != null and killcam.is_playing()) and not (killview != null and killview.is_active())
+	_sway.frame(delta, game, player, _sampler, presentation.audio if presentation != null else null,
+		active and _held(FcBindings.DASH), active)
+
 ## Adds the frame's camera shake. gs-fx computes it; this is the only thing that applies it.
 ## Same rule as gs-spectate's camera: one implementation then serves the play rig, a
 ## spectator's and a headless suite, with no second code path to keep in step.

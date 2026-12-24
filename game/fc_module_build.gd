@@ -80,6 +80,8 @@ func _bind_rule_cvars() -> void:
 	# snd_shot_*: gs-audio's GSShotRules (layered shots, room tails).
 	var _shot_cvars := game.shot_rules.bind_cvars(add_cvar, replicated)
 	var _hurt_cvars := game.hurt_rules.bind_cvars(add_cvar, replicated)
+	if game.sway_rules != null:
+		var _sway_cvars: Array = game.sway_rules.call(&"bind_cvars", add_cvar, replicated)
 
 	# fc_ambient*: gs-audio's GSAmbienceRules; the directory cvar stays local.
 	var _ambient_cvars := game.ambient_rules.bind_cvars(add_cvar, replicated, GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY)

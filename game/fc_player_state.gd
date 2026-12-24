@@ -263,6 +263,8 @@ var _aim_fov_scale: float = 1.0
 var _view_fov_scale: float = 1.0
 ## The scoped breath's turn of the view in degrees (x yaw, y pitch), presentation only; the aim the server reads never has it.
 var _scope_breath := Vector2.ZERO
+## The aim itself sways ([FcSway]), so the drawn scope breathing stays off.
+var sway_moves_aim := false
 
 ## What a remote player is drawn as. Null on the local player, who sees their own eyes.
 var body_mesh: Node3D = null

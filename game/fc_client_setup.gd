@@ -695,6 +695,7 @@ func _physics_step(delta: float) -> void:
 		# The roaming spectator flies a camera and does not walk the dead player about.
 		move.move = Vector2.ZERO
 		move.buttons = 0
+	_sway.take_dash(move, player, mouse_drives_view() and _held(FcBindings.DASH))
 	_read_fire(move)
 
 	if _offline:

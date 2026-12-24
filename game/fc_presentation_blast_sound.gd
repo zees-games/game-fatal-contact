@@ -198,6 +198,8 @@ static func sound_catalogue() -> GSAudioCatalogue:
 	c.add(recorded(impact))
 
 	_add_interface_sounds(c)
+	for breath in preload("fc_sway.gd").sound_defs():
+		c.add(breath)
 
 	# The wall moves: files and pitch in RECORDED; a cooldown each so a run is a step, not a buzz.
 	for wall in [[WALL_RUN_SOUND, 120], [WALL_JUMP_SOUND, 90]]:

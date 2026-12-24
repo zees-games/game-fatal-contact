@@ -24,6 +24,9 @@ const HULL_NEAR_SQ := 144.0
 ## Hurt grunts and screen blood: the server's `fc_hurt_voice*` and `fc_blood_screen*` cvars, followed by clients.
 var hurt_rules := preload("fc_hurt_rules.gd").new()
 
+## Aim sway and held breath: the server's `fc_sway*` and `fc_breath*` cvars ([FcSway]); null on older fc_weapons.
+var sway_rules: RefCounted = preload("fc_sway.gd").make_rules()
+
 ## Beyond this a hull cannot touch one tick's sweep (top speed times a tick, plus both radii, with room to spare).
 const HULL_REACH_SQ := 16.0
 
