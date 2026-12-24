@@ -313,7 +313,7 @@ func prepare_killer_arms(killer_id: int) -> void:
 	for entry: Array in _parked_arms:
 		if entry[0] == who[0]:
 			return
-	if _building_arms != null:
+	if _building_arms != null and (_building_key == who[0] or not _set_arms_aside()):
 		_next_killer = killer_id
 		set_process(true)
 		return
@@ -545,12 +545,7 @@ func _mount_arms(cam: Camera3D) -> void:
 		return
 	var who := _killer_look()
 	var key := String(who[0])
-	# The staged build of this killer is still going: finish its remaining stages here (a few ms) rather than build a second rig.
-	if _building_arms != null and _building_key == key:
-		var guard := 0
-		while _building_arms != null and guard < 64:
-			_step_arms()
-			guard += 1
+	_finish_arms(key)
 	var pick := _arms_pick(key)
 	if pick >= 0:
 		arms = _parked_arms[pick][1]
@@ -589,7 +584,7 @@ func _mount_arms(cam: Camera3D) -> void:
 
 ## Builds, off any kill, the arm rig of one player whose look no parked rig has, so the kill by them moves nodes and
 ## builds nothing (a web frame paid 146-149 ms for it, the first death by each bot, in the owner's profile). One rig
-## a call; true when every player's look is parked, the pool is full, or a kill is showing.
+## a call; true when every look is parked, or the pool is full and every body built once, or a kill is showing.
 func warm_killers() -> bool:
 	if not is_inside_tree() or _live(arms) or rules == null or not rules.has_method(&"players"):
 		return true
@@ -598,8 +593,7 @@ func warm_killers() -> bool:
 	if _rigs.is_empty() or not _live(_rigs[0]) or not _shares_arms(_rigs[0]):
 		return false
 	_prune_arms()
-	if _parked_arms.size() >= RIGS:
-		return true
+	var full := _parked_arms.size() >= RIGS
 	var parked_keys: Dictionary[String, bool] = {}
 	for entry: Array in _parked_arms:  # perf-lint: allow untyped_array a parked [key, rig] pair
 		parked_keys[entry[0]] = true
@@ -609,7 +603,8 @@ func warm_killers() -> bool:
 			continue
 		var who: Array = look_for(rules, id)  # perf-lint: allow untyped_array look_for's [key, look] pair
 		var key: String = who[0]
-		if parked_keys.has(key):
+		# The pool full, one rig of each body not built yet still goes in: any later rig of that body is then cheap.
+		if parked_keys.has(key) or (full and _built_bodies.has((who[1] as GSHumanoidLook).body)):
 			continue
 		_begin_arms(key, who[1])
 		return false

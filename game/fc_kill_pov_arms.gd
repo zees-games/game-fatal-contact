@@ -7,6 +7,8 @@ const FcViewArms := preload("fc_view_arms.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 ## Most view models kept parked between kills (each holds one weapon, built).
 const RIGS := 4
+## Longest a kill waits for its killer's part-built rig before another is dressed instead.
+const FINISH_WAIT_MS := 200
 ## The game whose `fp_arms` rule may put one arm set on everybody (see FcViewArms.arm_set_look).
 var rules: Object = null
 var _arm_set: Array = []
@@ -19,6 +21,10 @@ var _building_arms: GSPlayerViewArms = null
 var _building_key := ""
 ## The killer asked for while another's arm rig was being built; prepared when that one is parked.
 var _next_killer := 0
+## The half-built rig a killer's own set aside, as [key, rig]; it goes on once theirs is parked.
+var _aside_arms: Array = []
+## The bodies whose arms were built once, so their stripped mesh is cached and any later rig of theirs is cheap.
+var _built_bodies: Dictionary[StringName, bool] = {}
 ## The scratch view model building a gun in stages before a parked one takes it, the gun, and the one asked for meanwhile.
 var _stage_rig: AwViewModel = null
 var _stage_art: AwWeaponVisual = null
@@ -72,6 +78,37 @@ func _begin_arms(key: String, look: GSHumanoidLook) -> void:
 	rig.call(&"build_begin", look, 1.8)
 	_building_arms = rig
 	_building_key = key
+	_built_bodies[look.body] = true
+
+
+## Puts the part-built rig aside for a killer's own, which the kill view needs first; false when one is aside already.
+func _set_arms_aside() -> bool:
+	if not _aside_arms.is_empty():
+		return false
+	_aside_arms = [_building_key, _building_arms]
+	_building_arms = null
+	return true
+
+
+## Takes up the rig set aside, if any.
+func _resume_arms() -> void:
+	if _aside_arms.is_empty():
+		return
+	_building_key = _aside_arms[0]
+	_building_arms = _aside_arms[1] if _live(_aside_arms[1]) else null
+	_aside_arms = []
+
+
+## Finishes [param key]'s staged build in this frame, when it is the one going: its last stages, waiting out clips still on
+## the worker for at most [constant FINISH_WAIT_MS], rather than building a second rig whole.
+func _finish_arms(key: String) -> void:
+	if not _aside_arms.is_empty() and _aside_arms[0] == key:
+		var other := [_building_key, _building_arms]
+		_resume_arms()
+		_aside_arms = other if _live(other[1]) else []
+	var until := Time.get_ticks_msec() + FINISH_WAIT_MS
+	while _building_arms != null and _building_key == key and Time.get_ticks_msec() < until:
+		_step_arms()
 
 
 ## One stage of the part-built rig; parked when done. False, so the warm-up keeps going.
@@ -79,12 +116,14 @@ func _step_arms() -> bool:
 	var rig := _building_arms
 	if not _live(rig):
 		_building_arms = null
+		_resume_arms()
 		return false
 	if not bool(rig.call(&"build_step")):
 		return false
 	_building_arms = null
 	remove_child(rig)
 	_park_arms(_building_key, rig)
+	_resume_arms()
 	return false
 
 
