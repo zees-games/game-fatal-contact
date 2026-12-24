@@ -196,13 +196,17 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 ## whole of what a client is entitled to compute. Its shots are discarded: the server
 ## resolves hits, and a client that resolved its own would be a client that decides
 ## whether it hit.
+# hot-script: chooses who ticks and who pulls, a few tests
 func _net_simulate(tick: int, delta: float) -> void:
 	if player == null:
 		return
 
 	if identity != null and identity.is_authoritative:
 		if bridge != null:
-			bridge.ensure_game_ticked(tick)
+			if bridge.settled_tick != tick:
+				bridge.ensure_game_ticked(tick)
+			if bridge.settled_tick == tick:
+				return
 	else:
 		_predict(tick, delta)
 

@@ -77,6 +77,8 @@ static var _states: Array[GSFpsState] = []
 static var _owed_handles := PackedInt64Array()
 static var _owed_slots := PackedInt32Array()
 static var _owed: Array[Object] = []
+## Whether the last [method pull_all] left nobody to pull alone, so no net of its bridge has a pull to ask about that tick.
+static var settled := false
 static var _no_hold := PackedFloat64Array(FcNetPullNative._NO_HOLD)
 
 
@@ -202,11 +204,8 @@ static func active() -> bool:
 			and native() != null
 
 
-## Pulls every net in [param nets] whose [code]batch_wants(tick)[/code] says so, in one gs-sim call, then the rest of
-## each one's pull ([method _pull_rests]) and marks [param tick] pulled. Returns how many it pulled; the rest are left alone.
-static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped_array callers pass plain and typed net lists (parity suite + bridge)
-	if not active():
-		return 0
+## Empties the last tick's gathered rows.
+static func _clear_rows() -> void:
 	_moves.clear()
 	_weapons.clear()
 	_ids.clear()
@@ -226,6 +225,16 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	_states.clear()
 	_state_table = null
 	_columns = 0
+
+
+## Pulls every net in [param nets] whose [code]batch_wants(tick)[/code] says so, in one gs-sim call, then the rest of
+## each one's pull ([method _pull_rests]) and marks [param tick] pulled. Returns how many it pulled; the rest are left alone.
+# native-twin: GSSimFpsNetPullBatch.pull_resident
+static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped_array callers pass plain and typed net lists (parity suite + bridge)
+	settled = false
+	if not active():
+		return 0
+	_clear_rows()
 	var keeps := resides()
 	var natively := applies_natively()
 	var by_state := keeps and reads_states()
@@ -242,16 +251,19 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 		_sync_wire()
 		mine = _roster.pull(nets, tick, _native, GSFpsNetSync.timer_scale)
 		state_pulls += _roster.taken
+	var wanted := 0
 	for net: Object in mine:
 		if net.bridge != bridge:
 			bridge = net.bridge
 			due = bridge == null or bridge.snapshot_due()
 		if net.batch_wants(tick, due):
+			wanted += 1
 			if keeps:
 				_gather_resident(net, by_state)
 			else:
 				_gather(net, natively)
 	if _nets.is_empty():
+		settled = wanted == 0
 		if _roster.taken > 0:
 			FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 		return _roster.taken
@@ -279,6 +291,7 @@ static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped
 	if lap != 0: FcFrameProbe.lap(&"nb_call", lap)
 	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, true)
 	_pull_rests(tick)
+	settled = wanted == _nets.size()
 	return _nets.size() + _roster.taken
 
 

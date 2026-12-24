@@ -51,6 +51,8 @@ var _players_by_peer: Dictionary = {}
 
 
 var _game_ticked_for: int = -1
+## The tick every player's pull was answered for at once (FcNetPullBatch.settled): each net's own turn then has nothing left.
+var settled_tick: int = -1
 var _tick: int = 0
 
 
@@ -247,9 +249,11 @@ var _watched_spawner: GSNpcSpawner = null
 var _monster_world: Node3D = null
 
 
+# hot-script: the order of one tick's calls, no loop
 func server_tick(tick: int) -> void:
 	_tick = tick
 	_game_ticked_for = -1
+	settled_tick = -1
 	var t_pre := Time.get_ticks_usec()
 	# What a console line, a chat command or an admin heard since the last tick (a restart, a mode
 	# change, a respawn, a map change's swap), then the clients' queued asks (gs_tick_gate.gd).
@@ -281,6 +285,7 @@ func server_tick(tick: int) -> void:
 
 
 ## Runs the whole game for a tick, at most once. Called from every replicated player's [code]_net_simulate[/code]; the first one through does the work.
+# hot-script: the order of one tick's calls and their spans; the work under each is gs-sim's
 func ensure_game_ticked(tick: int) -> void:
 	if _game_ticked_for == tick or game == null or host_paused:
 		return
@@ -311,6 +316,8 @@ func ensure_game_ticked(tick: int) -> void:
 	_pull_nets.assign(_behaviours.values())
 	if FcNetPullBatch.pull_all(_pull_nets, tick) > 0:
 		FcFrameProbe.add(&"srv_netpull", t_batch)
+	if FcNetPullBatch.settled:
+		settled_tick = tick
 
 
 ## The command table [method FcGame.tick] takes, built from what each peer sent.
@@ -326,12 +333,14 @@ func _commands() -> Dictionary:
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []
 	t_part = FcBotThreads.phase_start()
-	for i in (0 if _roster_bots.drive(_driven, made_all) else _driven.size()):
+	var written := FcBotSpacing.made(game, _driven_players, _driven, made_all)
+	for i in (0 if written or _roster_bots.drive(_driven, made_all) else _driven.size()):
 		var behaviour := _driven[i]
 		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, _driven_players[i], _driven_minds[i], _tick, float(game.tick_rate))
 		behaviour.last_move = made[0]
 		behaviour.last_fire = made[1]
-	FcBotSpacing.driven(game, _driven_players, _driven)
+	if not written:
+		FcBotSpacing.driven(game, _driven_players, _driven)
 	# The serial path's thinks are in this loop too: sb_apply is the apply alone only under bot_threads.
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)

@@ -22,6 +22,8 @@ static var _stock: GDScript = null
 static var _looked := false
 static var _native: Object = null
 static var _missing := false
+## Whether this gs-sim writes the made pairs too (GSSimBotSpacing.drive_made).
+static var _makes := false
 ## Each bot's nudged command, its own: the brain keeps the one it made and may repeat it, so it is never written.
 static var _turned: Dictionary[int, GSFpsCommand] = {}
 ## The script passes' working rows: the commands being turned, and each living player's row by id.
@@ -48,7 +50,23 @@ static func _ready_native() -> Object:
 			FcNativePhases.warn_lacks("bot_native_roster", "GSSimBotSpacing")
 			return null
 		_native = ClassDB.instantiate(&"GSSimBotSpacing")
+		_makes = _native.has_method(&"drive_made")  # perf-lint: allow dynamic_call once, when gs-sim's class is made
 	return _native
+
+
+## Writes what the thinks made ([param made_all]: a [code][move, fire][/code] per bot) to [param nets], turned as [method driven]
+## turns them, in one gs-sim call. False with nothing written: no pairs, or a gs-sim without it; the caller then does both steps.
+# native-twin: GSSimBotSpacing.drive_made
+static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], made_all: Array) -> bool:  # perf-lint: allow untyped_array the thinks' own [move, fire] pairs
+	if made_all.is_empty():
+		return false
+	var native := _ready_native()
+	if native == null or not _makes:
+		return false
+	if native.drive_made(game, game.players(), bots, nets, made_all, _turned, radius, spacing.weight) < 0:
+		return false
+	native_passes += 1
+	return true
 
 
 ## [method turn] over the server's driven bots: [param nets] hold each one's last_move, in [param bots]' order.
