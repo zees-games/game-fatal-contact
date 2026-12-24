@@ -12,7 +12,7 @@ const SERVER_DIR := "user://fc_specflow"
 const TICK_RATE := 64
 
 const SECTIONS := 3
-const CHECKS := 24
+const CHECKS := 23
 
 
 
@@ -149,8 +149,9 @@ func _test_bot_fill() -> void:
 		seen[p.player_id] = true
 	_check(not dup and _game.players().size() == 2 + before.size(), "no duplicate entity in the game", "%d players" % _game.players().size())
 	_check(_humans_playing() == 2, "both people are playing again")
-	for id in before:
-		_check(_row(id) != null and not _row(id).spectating, "bot %d is on the board and playing" % id)
+	# One check over all of them: how many there are is the config's bot_quota.
+	var out_of_play := Array(before).filter(func(id: int) -> bool: return _row(id) == null or _row(id).spectating)
+	_check(not before.is_empty() and out_of_play.is_empty(), "every bot is on the board and playing", "%d bots, not playing: %s" % [before.size(), out_of_play])
 	_done()
 
 
