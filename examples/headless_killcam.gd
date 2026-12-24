@@ -46,7 +46,7 @@ func _until(cond: Callable, limit: float) -> bool:
 
 func _lethal(game: Object, killer: Object, me: Object) -> GSDamage:
 	var damage := GSDamage.make(killer.player_id, me.player_id, 1000.0, game.combat.damage_type(FcContent.DAMAGE_BULLET))
-	damage.weapon_id = &"smg"
+	damage.weapon_id = killer.arsenal.current().def.id if killer.arsenal.current() != null else &"smg"
 	damage.tick = game.current_tick()
 	return damage
 
@@ -234,6 +234,8 @@ func _check_recoil(screen: Node, killer: Object) -> void:
 	_check(KillPov.aux_of(killer, 8).size() == 8 and KillPov.aux_of(null, 20).size() == 20, "a ring of another size gets that many slots, never an out-of-range write")
 	var floor_json: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://requires.floor.json"))
 	_check(int(floor_json["addons"]["gs_replay"]) >= 9, "the pack requires the gs-replay that records twelve aux floats and the event hook")
+	# The last kill's weapon would silence a recording made with another one.
+	screen.set(&"kill_weapon", &"")
 	aux[KillPov.KICK_PITCH] = 2.0
 	aux[KillPov.FLAGS] = KillPov.GROUNDED
 	var climb := 0.0
