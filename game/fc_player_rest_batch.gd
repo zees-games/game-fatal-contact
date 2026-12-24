@@ -1,5 +1,5 @@
 @tool
-extends "fc_player_render_state.gd"
+extends "fc_player_clip_rows.gd"
 
 ## The rest of every remote body's present, queued for one gs-sim call a frame (fc_player.gd opens and closes the batch).
 
@@ -224,9 +224,12 @@ func _step_rows(bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array: 
 	return left
 
 
+# native-twin: GSSimRemoteRender.crowd_work
 func _rows_tags() -> void:
 	if not _rows_on:
 		return
+	if _clips_native():
+		_row_clips = _render.crowd_clips(AwWeaponNet.FIRE_SEQ_WRAP)
 	_row_work = _render.crowd_work(_tag_epoch if _tags_watched else -1)
 	for k: int in range(0, _row_work.size(), 4):
 		if (int(_row_work[k + 1]) & ROW_TAG) == 0:
@@ -240,10 +243,13 @@ func _rows_tags() -> void:
 			b._present_health_tag(_row_work[k + 3])
 
 
+# native-twin: GSSimRemoteRender.crowd_drop
 func _row_drop() -> void:
 	_row_armed = false
 	if _render == null:
 		return
+	if _clip_armed:
+		_clip_take_back()
 	var min_dt: float = _render.crowd_drop(get_instance_id())
 	if not is_nan(min_dt):
 		_anim_min_dt = min_dt
@@ -260,7 +266,22 @@ static func _rows_tell() -> void:
 
 
 ## Steps the clips due this frame, into the queue [method _apply_queued_anim] writes in one call.
+# hot-script: visits only the clips gs-sim says step, to call the figure nodes themselves
 static func _rows_animate() -> void:
+	for k: int in range(0, _row_clips.size(), CLIP_WIDTH):
+		var b = _row_bodies[int(_row_clips[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if not is_instance_valid(b) or b.controller == null or b.figure == null:
+			continue
+		var drawn: GSFpsState = b.controller.state
+		if drawn.wall_normal != Vector3.ZERO:
+			drawn.wall_normal = Vector3.ZERO  # an armed body is on no wall
+		if not b.body_mesh.visible:
+			b._row_drop()
+			b._animate_figure(drawn, _row_clips[k + 2])  # hidden: the script freezes it
+			continue
+		b._clip_step(_row_clips[k + 1], _row_clips[k + 2], int(_row_clips[k + 3]), _row_clips[k + 4])
+		if b.figure.state == GSPlayerAnimState.DEAD:
+			b._row_drop()
 	for k: int in range(0, _row_work.size(), 4):
 		if (int(_row_work[k + 1]) & ROW_CLIP) == 0:
 			continue
@@ -286,14 +307,31 @@ static func _rows_tail() -> void:
 
 
 ## Arms every body the script presented this frame that has settled, and ends the crowd's turn.
+# hot-script: visits only the bodies the script presented this frame, to hand them to gs-sim
 static func _rows_done(n: int) -> void:
 	for i in n:
 		var b = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(b) and not b._row_armed:
 			b._row_arm()
+			if b._row_armed:
+				b._clip_arm()
+	if _clips_native():
+		_rows_clip_arm()
 	_rows_on = false
 	_row_bodies = _row_nobody
 	_row_work.clear()
+	_row_clips.clear()
+
+
+## Offers the clip rows of the armed bodies the script still stepped this frame (a gun not in the hand yet, a charge).
+# hot-script: visits only the bodies gs-sim handed back this frame
+static func _rows_clip_arm() -> void:
+	for k: int in range(0, _row_work.size(), 4):
+		if (int(_row_work[k + 1]) & ROW_CLIP) == 0:
+			continue
+		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+		if is_instance_valid(b) and b._row_armed:
+			b._clip_arm()
 
 
 ## The bits [method _tell_held] takes for a remote body with its gun in hand.
