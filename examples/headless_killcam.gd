@@ -255,6 +255,13 @@ func _check_recoil(screen: Node, killer: Object) -> void:
 	cam.queue_free()
 
 
+## Whether bone [param i] is in an arm. A row gs-player-char 143 marked (count negative) has its arms solved onto the gun, not drawn as recorded.
+func _in_arm(sk: Skeleton3D, i: int) -> bool:
+	while i >= 0 and not sk.get_bone_name(i).begins_with("Shoulder") and not sk.get_bone_name(i).begins_with("UpperArm"):
+		i = sk.get_bone_parent(i)
+	return i >= 0
+
+
 ## Every other body in the final killcam wears the pose it was drawn in at the replayed moment, not its rest pose.
 func _check_poses(host: Node, killer: Object, me: Object) -> void:
 	# The bones are read inside the replay's frame_drawn, right after the host posed them: what that frame draws. Read at
@@ -290,6 +297,7 @@ func _check_poses(host: Node, killer: Object, me: Object) -> void:
 		var a: PackedFloat32Array = drawn["a"][id]
 		var b: PackedFloat32Array = drawn["b"][id]
 		var sk: Skeleton3D = p.figure.skeleton()
+		var unheld := a[0] < 0.0 or b[0] < 0.0
 		for i in sk.get_bone_count():
 			var k := 13 + i * 4
 			var want := Quaternion(a[k], a[k + 1], a[k + 2], a[k + 3]).normalized().slerp(Quaternion(b[k], b[k + 1], b[k + 2], b[k + 3]).normalized(), drawn["alpha"])
@@ -298,7 +306,7 @@ func _check_poses(host: Node, killer: Object, me: Object) -> void:
 			# only, aa9b263): the leg bones are drawn off the blend on purpose (fc_swat 0.027 rad), bounded, not compared exact.
 			if LIFTED_LEG_BONES.has(sk.get_bone_name(i)):
 				worst_leg = maxf(worst_leg, off)
-			else:
+			elif not (unheld and _in_arm(sk, i)):
 				worst = maxf(worst, off)
 		var rest := 0.0
 		for i in sk.get_bone_count():

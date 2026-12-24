@@ -472,6 +472,47 @@ func _set_held_lod(thin: bool) -> void:
 		_held_thin = thin
 		_tick_held()
 
+## Draws the held gun as a kill view's row says ([param id]: the weapon carried then) on this body, whatever the live player
+## does now: dead, fallen, holding something else. Called every replayed frame; [method replay_gun_over] ends it.
+func replay_gun(id: StringName) -> void:
+	if held == null:
+		return
+	var other: bool = id != held.equipped()
+	if not replaying_gun:
+		if _held_native:
+			_held_take_back()
+		replaying_gun = true
+		_tell_held(id, 8, 0.0)
+	# The local player's own gun is never hung while he looks through his eyes, so his is built here at once.
+	if other and (camera != null or id == &"" or held_equip_allowed()):
+		_held_fitted = -1
+		var art := AwWeaponArtTable.table().get(id) as AwWeaponVisual
+		if art != null:
+			var _drawn: GSResult = held.equip(art)
+		else:
+			held.clear()
+		_tick_held()
+	elif _held_waits:
+		_tick_held()
+	var def := arsenal.current_def() if arsenal != null and not mirrored else null
+	if id == (mirror_weapon if mirrored else (def.id if def != null else &"")):
+		_present_fitting(id)
+	_follow_fore_end(false)
+	held.visible = not FcWeaponIcons.shared.sprites
+
+
+## Hands the gun back to the live state after a kill view, told afresh and with no shot of the replay's time drawn late.
+func replay_gun_over() -> void:
+	if not replaying_gun:
+		return
+	replaying_gun = false
+	if held == null:
+		return
+	_held_told_id = &""
+	_seen_fire_seq = mirror_fire_seq if mirrored or weapons == null else weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP
+	held.visible = health != null and held_may_show()
+
+
 ## The wall-run lean as drawn this frame, in degrees (positive leans left). For a check
 ## and for the frame-sequence render.
 func wall_roll() -> float:

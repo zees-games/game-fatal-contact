@@ -148,6 +148,8 @@ static var _q_held_rows := PackedInt64Array()
 static var _q_held_n := 0
 ## Whether the native gate holds this body's gun state (the script members are stale until [method _held_take_back]).
 var _held_native := false
+## The kill view draws this gun ([method FcPlayer.replay_gun]): the live state leaves it alone.
+var replaying_gun := false
 ## This frame's queued gun, applied by [method _apply_held].
 var _hq_id: StringName = &""
 var _hq_state := 0

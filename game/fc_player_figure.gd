@@ -310,6 +310,9 @@ func _strike_figure() -> void:
 
 ## Whether the held gun's model is in the hand (or there is no model node to ask).
 func _figure_gun_drawn() -> bool:
+	# Your own body carries no gun model while you look through its eyes: waited for, its arms hung empty (and a kill view replayed them so).
+	if figure.first_person != GSHumanoidOwnView.THIRD:
+		return true
 	var model := held as AwWorldModel
 	if model == null or not is_instance_valid(model):
 		return true

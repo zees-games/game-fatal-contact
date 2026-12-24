@@ -43,6 +43,7 @@ const ALIVE_META := &"killcam_seen_alive"
 const FALL_META := &"killcam_ragdoll"
 const HIDDEN_META := &"killcam_hidden_ragdolls"
 ## Aux columns in a state row (5 + aux index).
+const ROW_WEAPON := 5
 const ROW_FIRE_SEQ := 7
 const ROW_FIRE_KIND := 8
 
@@ -74,6 +75,8 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 ## the frame the victim's row turns dead.
 static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool, yard: Variant, shots: KillcamShots = null, at: float = -1.0) -> void:
 	var row := rb if alpha >= 0.5 else ra
+	if row.size() > ROW_WEAPON and p is FcPlayer:
+		_replay_gun(p as FcPlayer, row)
 	if row.size() > ROW_FIRE_KIND:
 		var seq := int(row[ROW_FIRE_SEQ])
 		var seen: int = p.get_meta(SEQ_META, -1)
@@ -107,6 +110,18 @@ static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim
 				_fall(p, body, ra, rb, alpha, yard as GSPlayerRagdolls)
 
 
+## The gun a replayed body carries: the recorded one while the row has it alive. The live player may be dead, down or
+## holding something else by now, which hid the gun or drew the wrong one.
+static func _replay_gun(p: FcPlayer, row: Array) -> void:
+	if p.body_mesh != null and p.body_mesh.visible and bool(row[3]):
+		# A row that names no gun this client knows leaves the one in the hands, whose class the replayed shots are drawn with.
+		var id := KillPov.weapon_of(float(row[ROW_WEAPON]))
+		if id != &"":
+			p.replay_gun(id)
+	elif p.replaying_gun and p.held != null:
+		p.held.visible = false
+
+
 static func _fall(p: Node, body: Node3D, ra: Array, rb: Array, alpha: float, yard: GSPlayerRagdolls) -> void:
 	var hidden: Array = []
 	for old: GSPlayerRagdoll in yard.live():
@@ -127,6 +142,8 @@ static func _fall(p: Node, body: Node3D, ra: Array, rb: Array, alpha: float, yar
 ## Puts back what [method replay_events] changed on [param p]: the ragdoll it made, the ones it hid, its counters.
 static func _forget(p: Node) -> void:
 	_placed.erase(p.get_instance_id())
+	if p is FcPlayer:
+		(p as FcPlayer).replay_gun_over()
 	var made: Variant = p.get_meta(FALL_META) if p.has_meta(FALL_META) else null
 	if is_instance_valid(made) and made is Node:
 		(made as Node).queue_free()

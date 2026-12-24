@@ -316,7 +316,7 @@ func _present_held_sprite(id: StringName) -> void:
 
 ## [param remote]: a body this client only draws, whose gun build may wait for [method held_equip_allowed].
 func _present_held(remote: bool = false) -> void:
-	if held == null:
+	if held == null or replaying_gun:
 		return
 
 	var id := mirror_weapon
