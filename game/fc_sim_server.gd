@@ -128,7 +128,8 @@ func _ready() -> void:
 	game.config_binder = binder
 	game.tick_rate = solo_tick_rate(game.config.solo_tick_tiers, bots + 1, game.config.tick_rate)
 	var mode := _arg("--mode", "")
-	game.mode_id = StringName(mode) if mode != "" else StringName(game.config.default_mode)
+	game.mode_id = StringName(mode) if mode != "" else FcSimHost.start_mode(StringName(game.config.default_mode))
+	FcSimHost.apply_start_limits(game)
 	add_child(game)
 	_game = game
 	var map: FcMap = FcMap.by_id(StringName(_arg("--map", "")))

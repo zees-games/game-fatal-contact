@@ -62,9 +62,43 @@ static func catalogue(content: GSContentIndex = null) -> GSMapCatalogue:
 	return out
 
 
-## The native start menu's map picker (`maps_script` in `start.json`): what this build carries.
-static func start_menu_maps() -> Array:
-	return FcMap.ids() + FcMap.imported_ids()
+## The native start menu's map picker (`maps_script` in `start.json`): the built-in maps, the imported ones on this
+## machine, and every published pack, which the match downloads when it starts there. `modes` is absent where all are hosted.
+static func start_menu_maps() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	for id in FcMap.ids():
+		rows.append({"id": String(id), "name": pretty_name(StringName(String(id).trim_prefix("dm_"))), "group": "Built in"})
+	var modes := _published_modes()
+	var seen := {}
+	for id in FcMap.imported_ids():
+		seen[id] = true
+		rows.append(_start_row(id, modes))
+	# By path: the facade that lists the packs extends this script.
+	var facade := load(FcPaths.rebase("res://game/fc_maps.gd")) as GDScript
+	for key: String in facade.get(&"STANDALONE_KEYS"):
+		var def: GSMapDef = facade.call(&"delivered_def", key)
+		if def == null or seen.has(def.id):
+			continue
+		var row := _start_row(def.id, modes)
+		row["delivery"] = "game"
+		row["pack"] = key.get_slice("@", 0)
+		rows.append(row)
+	return rows
+
+
+static func _start_row(id: StringName, modes: Dictionary) -> Dictionary:
+	var row := {"id": String(id), "name": pretty_name(id), "group": imported_label(id).trim_suffix(" map")}
+	if modes.has(String(id)):
+		row["modes"] = Array(str(modes[String(id)]).split(",", false))
+	return row
+
+
+## map id -> the modes it hosts, comma separated, as `tools/sync_published_packs.py` read them from the maps repositories.
+static func _published_modes() -> Dictionary:
+	var file := FcPaths.rebase("res://game/fc_published_packs.json")
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
+	var modes: Variant = (parsed as Dictionary).get("modes") if parsed is Dictionary else null
+	return modes if modes is Dictionary else {}
 
 
 ## [method catalogue] a few maps a frame: reading 100-odd manifests at once was a 156 ms frame on staging02.

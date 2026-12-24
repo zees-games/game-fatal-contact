@@ -6,5 +6,22 @@
 	"server_scene": "res://scenes/fc_server.tscn",
 	"module": "res://game/fc_module.gd",
 	"max_players": 16,
-	"maps_script": "res://game/fc_maps_catalogue.gd"
+	"maps_script": "res://game/fc_maps_catalogue.gd",
+	"modes": [
+		{"id": "tdm", "name": "Team Deathmatch", "detail": "Red against Blue."},
+		{"id": "ffa", "name": "Free-For-All", "detail": "Everybody for themselves."},
+		{"id": "siege", "name": "Siege", "detail": "Everybody for themselves, with monsters in the middle and cover you can move."},
+		{"id": "koth", "name": "King of the Hill", "detail": "One point in the middle. Hold it for ninety seconds."},
+		{"id": "ctf", "name": "Capture the Flag", "detail": "Take theirs to yours."},
+		{"id": "gungame", "name": "Gun Game", "detail": "A new gun with every kill. First through the list wins."},
+		{"id": "cp", "name": "Control Point", "detail": "Take the points in order. Hold them all to win."}
+	],
+	"options": [
+		{"key": "bot_difficulty", "label": "Bot difficulty", "type": "choice", "default": "medium", "choices": [{"value": "easy", "label": "Easy"}, {"value": "medium", "label": "Medium"}, {"value": "hard", "label": "Hard"}, {"value": "nightmare", "label": "Nightmare"}]},
+		{"key": "fc_scorelimit", "label": "Score limit", "type": "int", "default": 0, "min": 0, "max": 200, "step": 1, "modes": ["tdm", "ffa", "siege"], "description": "0 for the mode's own."},
+		{"key": "fc_ctf_capturelimit", "label": "Captures to win", "type": "int", "default": 3, "min": 0, "max": 100, "step": 1, "modes": ["ctf"], "description": "0 for no limit."},
+		{"key": "fc_timelimit", "label": "Time limit (seconds)", "type": "int", "default": 600, "min": 0, "max": 3600, "step": 30, "modes": ["tdm", "ffa", "siege", "koth", "gungame", "cp"], "description": "0 for the mode's own."},
+		{"key": "fc_friendly_fire", "label": "Friendly fire", "type": "choice", "default": "-1", "choices": [{"value": "-1", "label": "The mode's own"}, {"value": "0", "label": "Off"}, {"value": "1", "label": "On"}]},
+		{"key": "fc_player_health", "label": "Player health", "type": "int", "default": 100, "min": 1, "max": 1000, "step": 1}
+	]
 }

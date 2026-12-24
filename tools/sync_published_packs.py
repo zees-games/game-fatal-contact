@@ -11,11 +11,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(HERE)
 OUT = os.path.join(GAME, "game", "fc_published_packs.json")
 REPOS = ["fc-dm-maps", "fc-surf-dm-maps"]
+LEGACY_MODES = ["snipers"]  # FcModes.LEGACY_IDS: played as another mode now
 
 
 def build(root):
     packs = []
     aliases = {}
+    modes = {}
     for repo in REPOS:
         path = os.path.join(root, repo, "content.lock.json")
         if not os.path.exists(path):
@@ -29,10 +31,16 @@ def build(root):
             into = os.path.basename(p["into"])
             if tail != into:
                 aliases[tail] = into
+            # The game modes the start menu offers the map for, before its pack is here to ask.
+            zones = os.path.join(root, repo, "zones", into + ".json")
+            if os.path.exists(zones):
+                named = [m for m in json.load(open(zones)).get("modes", []) if m not in LEGACY_MODES]
+                if named:
+                    modes[into] = ",".join(named)
     old = {}
     if os.path.exists(OUT):
         old = json.load(open(OUT))
-    return {"schema": 1, "from": REPOS, "exclude": old.get("exclude", []), "aliases": aliases, "packs": packs}
+    return {"schema": 1, "from": REPOS, "exclude": old.get("exclude", []), "aliases": aliases, "modes": modes, "packs": packs}
 
 
 def main():

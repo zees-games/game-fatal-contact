@@ -261,7 +261,7 @@ func apply_rotation() -> void:
 
 ## The server's map keys, or the published defaults when there is no server (solo, offline).
 func _named_keys(catalogue: GSMapCatalogue) -> PackedStringArray:
-	if server == null:
+	if server == null or FcMaps.self_hosted():
 		return FcMaps.standalone_keys(catalogue)
 
 	return FcMaps.server_map_keys(server)

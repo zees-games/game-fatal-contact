@@ -5,6 +5,7 @@ const FcGame := preload("fc_game.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcSimHost := preload("fc_sim_host.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 
 ## What a [GSServer] loads as its game scene. Never a client.
@@ -72,7 +73,8 @@ func _ready() -> void:
 		GSGameConfigBinder.fail_boot(get_tree(), loaded)
 		return
 	game.config_binder = binder
-	game.mode_id = StringName(game.config.default_mode)
+	game.mode_id = FcSimHost.start_mode(StringName(game.config.default_mode))
+	FcSimHost.apply_start_limits(game)
 	add_child(game)
 	_start_workbench(binder)
 
@@ -144,9 +146,10 @@ func _start_workbench(binder: GSGameConfigBinder) -> void:
 func delivered_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	var manager := get_parent()
-	if manager == null or not manager.has_method(&"current_maps"):
-		return out
-	for key: Variant in manager.call(&"current_maps"):
+	var keys: Array = Array(FcMaps.STANDALONE_KEYS) if FcMaps.self_hosted() else []
+	if manager != null and manager.has_method(&"current_maps"):
+		keys = manager.call(&"current_maps")
+	for key: Variant in keys:
 		var def := FcMaps.delivered_def(str(key))
 		if def != null and not out.has(def.id):
 			out.append(def.id)

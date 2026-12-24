@@ -113,7 +113,8 @@ func _make_game() -> void:
 	game.register_service = _offline
 	if _offline:
 		_load_solo_config()
-		game.mode_id = StringName(game.config.default_mode)
+		game.mode_id = FcSimHost.start_mode(StringName(game.config.default_mode))
+		FcSimHost.apply_start_limits(game)
 	add_child(game)
 
 	_connect_game_signals()

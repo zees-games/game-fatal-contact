@@ -1,5 +1,6 @@
 extends Node
 
+const FcModes := preload("fc_modes.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSimWatch := preload("fc_sim_watch.gd")
 
@@ -21,6 +22,8 @@ const ANCHOR := "ArenaSimServer"
 const HOST_PROOF := "res://addons/gs_game/net/gs_game_host_proof.gd"
 ## The shell's solo session, duck-typed: one with `sim_child_args()` can start this game again in a second process.
 const SOLO_SERVICE := &"gs_solo"
+## GameSpice Game's start menu choice, by path: a build with an older gs-game has none.
+const START_OPTIONS := "res://addons/gs_game/runtime/gs_game_start_options.gd"
 const BOOT_LIMIT_SEC := 60.0
 const JOIN_LIMIT_SEC := 30.0
 ## How often the boot and the join are looked at: a coarser step is the average of half of it added to the load, twice.
@@ -372,10 +375,31 @@ static func asked_map_id() -> String:
 ## one, without one or when it is not a map id.
 static func solo_start_map() -> String:
 	var solo: Object = GSRegistry.get_service(SOLO_SERVICE)
-	if solo == null or not (&"start_map" in solo):
-		return ""
-	var id := str(solo.get(&"start_map"))
+	var id := str(solo.get(&"start_map")) if solo != null and &"start_map" in solo else ""
+	if id == "" and ResourceLoader.exists(START_OPTIONS):
+		id = str(load(START_OPTIONS).start_map())
 	return id if RegEx.create_from_string("^[a-z0-9][a-z0-9_-]{0,63}$").search(id) != null else ""
+
+
+## The mode the start menu chose, when this game has it; else [param fallback].
+static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
+	var mode: StringName = load(START_OPTIONS).start_mode() if ResourceLoader.exists(START_OPTIONS) else &""
+	return mode if mode != &"" and FcModes.by_id(mode) != null else fallback
+
+
+## Puts the match limits the start menu chose on [param game], before it is set up. A server has the same three as console
+## variables; solo has no console, so both take them here.
+static func apply_start_limits(game: Object) -> void:
+	if not ResourceLoader.exists(START_OPTIONS):
+		return
+	var chosen: Dictionary = load(START_OPTIONS).values()
+	if chosen.has("fc_scorelimit"):
+		game.set(&"score_limit", maxi(int(chosen["fc_scorelimit"]), 0))
+	if chosen.has("fc_timelimit"):
+		game.set(&"time_limit_sec", maxf(float(chosen["fc_timelimit"]), 0.0))
+	var ctf: Object = game.get(&"ctf_rules")
+	if ctf != null and chosen.has("fc_ctf_capturelimit"):
+		ctf.set(&"capture_limit", maxi(int(chosen["fc_ctf_capturelimit"]), 0))
 
 
 static func _arg(flag: String) -> String:

@@ -18,6 +18,12 @@ const LEGACY_MOUNT_ROOT := "res://dot_cloud/"  # pack-paths: host (a delivered m
 static var _dead_keys: Dictionary = {}
 
 
+## True in the server a player's own start menu runs (GameSpice Menu's native Self-Host): no server tool names its packs,
+## so it offers and fetches the published ones, as a solo game does.
+static func self_hosted() -> bool:
+	return OS.get_cmdline_user_args().has("--gs_host")
+
+
 ## The pack keys (`<owner>/<map id>@<version>`) the server names for the running game:
 ## [code]server.games.current_maps()[/code], which gs-server-deploy's `cfg/content.yml`
 ## fills. Duck-typed, so a gs-server that predates the field — or a stand-in in a suite —
@@ -201,7 +207,7 @@ static func mount_delivered(
 
 	var fetched: GSResult = GSResult.failure(GSError.from_http(404))
 
-	if allow_latest:
+	if allow_latest or self_hosted():
 		# Solo: the pin is only a fallback. A pack republished at a newer version (the lock moves, the pin does not)
 		# is fetched at its latest.json; the pin is used when latest is unknown or the same.
 		fetched = await _fetch_latest(map, loader)
