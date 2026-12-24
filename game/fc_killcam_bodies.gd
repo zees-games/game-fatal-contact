@@ -32,6 +32,10 @@ static var pose_lod: bool = true
 static var _pose_read_at: Dictionary = {}
 ## Where each body was last put, [feet, yaw], so an unchanged frame writes nothing.
 static var _placed: Dictionary = {}
+## Metres under a replayed body's feet that still count as standing: a stair step down is not a fall.
+const GROUND_REACH := 0.35
+static var _ground_query: PhysicsRayQueryParameters3D = null
+static var _ground_own: Array[RID] = [RID()]
 ## Marks a body built hidden ahead of the replay (see [method prewarm_body]).
 const PREWARM_META := &"killcam_body_prewarmed"
 static var _pose_read_pruned: int = 16
@@ -282,6 +286,25 @@ static func _stance_of(p: Node) -> Vector2:
 	return Vector2(controller.state.crouch_fraction, 1.0 if controller.state.is_sliding() else 0.0)
 
 
+## Whether [param p]'s body put at [param feet] has ground under it. The replay hands over no air state, and a jump
+## replayed as standing ran or crouched on nothing.
+static func over_ground(p: Node, feet: Vector3) -> bool:
+	var controller: GSFpsController = p.get(&"controller")
+	var body := p as Node3D
+	if controller == null or controller.tunables == null or body == null or not body.is_inside_tree():
+		return true
+	if _ground_query == null:
+		_ground_query = PhysicsRayQueryParameters3D.new()
+	_ground_query.from = feet + Vector3.UP * 0.4
+	_ground_query.to = feet + Vector3.DOWN * GROUND_REACH
+	_ground_query.collision_mask = controller.tunables.collision_mask
+	# Dead or not, the player's own collider stands where it lives, not where the replay draws it.
+	var own := p as CollisionObject3D
+	_ground_own[0] = own.get_rid() if own != null else RID()
+	_ground_query.exclude = _ground_own
+	return not body.get_world_3d().direct_space_state.intersect_ray(_ground_query).is_empty()
+
+
 ## Builds a first-person player's own body now, hidden, so the replay's first frame does not (it is the one node-building cost of the kill view's switch).
 static func prewarm_body(p: Node) -> void:
 	if p.get(&"body_mesh") != null:
@@ -329,6 +352,6 @@ static func place_body(p: Node, feet: Vector3, yaw: float, shown: bool, pitch: f
 	# time, since a clip switched with none left to blend in draws the rest pose.
 	if not bool(touched[p][1]):
 		var stance := _stance_of(p)
-		figure.call(&"set_motion", {"on_floor": true, "alive": true, "aim": deg_to_rad(pitch),
+		figure.call(&"set_motion", {"on_floor": over_ground(p, feet), "alive": true, "aim": deg_to_rad(pitch),
 			"crouched": stance.x > 0.5, "crouch": stance.x, "sliding": stance.y > 0.5})
 		figure.call(&"animate", speed, figure.call(&"frame_delta"))

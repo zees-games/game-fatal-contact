@@ -3,7 +3,7 @@ extends GSGameCheckSuite
 const FcContent := preload("../game/fc_content.gd")
 const KillcamBodies := preload("../game/fc_killcam_bodies.gd")
 
-const EXPECTED_CHECKS := 9
+const EXPECTED_CHECKS := 11
 
 ## The standalone game with its bots: every living bot's body draws (visible meshes with a person's
 ## height), at spawn, after a kill and respawn, and after a killcam that began while the bot was
@@ -53,6 +53,8 @@ func _run() -> void:
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	_client.set("force_offline", true)
 	_client.set("mouse_capture_override", true)
+	# The roster this suite counts, whatever a solo game starts with.
+	_client.set("offline_bots", 3)
 	add_child(_client)
 	var gm: Object = null
 	while gm == null or gm.match_node == null:
@@ -75,12 +77,17 @@ func _run() -> void:
 	await _wait(2.0)
 	_check(bots.size() == 3, "three bots are in the match", str(bots.size()))
 	var all_draw := true
+	var seen: Array[String] = []
 	for id in bots:
 		all_draw = all_draw and _draws(bots[id])
-	_check(all_draw, "every bot's body draws at spawn")
+		seen.append("%d alive %s draws %s" % [id, bots[id].is_alive(), drawn(bots[id])])
+	_check(all_draw, "every bot's body draws at spawn", "; ".join(seen))
 
 	# A killcam that starts while a bot is down saves the body hidden, and puts that back at its end.
 	var touched := {}
+	# In a team mode one bot plays on the player's side, and has to go down with the others.
+	gm.combat.rules.friendly_fire = true
+	gm.combat.resolver.rules.friendly_fire = true
 	for id in bots:
 		var hit := GSDamage.make(_client.get("player").player_id, id, 1000.0, gm.combat.damage_type(FcContent.DAMAGE_BULLET))
 		hit.weapon_id = &"smg"
@@ -93,6 +100,7 @@ func _run() -> void:
 	_check(down, "the bots are down")
 	for id in bots:
 		KillcamBodies.place_body(bots[id], bots[id].global_position, 0.0, true, 0.0, 0.0, touched)
+	_check_replay_ground(bots, touched)
 	var back := false
 	for i in 200:
 		await _wait(0.1)
@@ -113,3 +121,17 @@ func _run() -> void:
 	for id in bots:
 		_check(_draws(bots[id]), "bot %d still draws once the killcam has restored it" % id)
 	_report(EXPECTED_CHECKS)
+
+
+func _check_replay_ground(bots: Dictionary, touched: Dictionary) -> void:
+	# The replay draws a hidden body where it was: standing with ground under it, in the air without.
+	var standing := true
+	var airborne := true
+	for id in bots:
+		var figure: Node = bots[id].get("figure")
+		standing = standing and bool(figure.get("_motion")["on_floor"])
+		KillcamBodies.place_body(bots[id], bots[id].global_position + Vector3.UP * 1.2, 0.0, true, 0.0, 5.0, touched)
+		airborne = airborne and not bool(figure.get("_motion")["on_floor"])
+		KillcamBodies.place_body(bots[id], bots[id].global_position, 0.0, true, 0.0, 0.0, touched)
+	_check(standing, "a killcam body on the ground stands")
+	_check(airborne, "a killcam body off the ground is drawn in the air, not running")
