@@ -569,7 +569,7 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
 
 	net.receive_ack_payload(peer_id, payload.slice(0, ACK_BYTES))
 	inputs_from[peer_id] = int(inputs_from.get(peer_id, 0)) + 1
-	quiet_peers.heard(peer_id, Time.get_ticks_usec())
+	_heard(peer_id)
 
 	var batch := GSNetInput.read_batch(GSNetReader.new(payload.slice(ACK_BYTES)),
 		func() -> GSNetInput: return FcNetCommand.new())
@@ -699,6 +699,7 @@ func receive_request(peer_id: int, payload: PackedByteArray) -> GSResult:
 	if net == null:
 		return GSResult.fail(GSError.CODE_STATE, "No manager.")
 
+	_heard(peer_id)
 	return net.receive(payload, peer_id)
 
 
