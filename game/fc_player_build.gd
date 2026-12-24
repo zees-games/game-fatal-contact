@@ -313,10 +313,9 @@ func _build_hitboxes() -> void:
 	hitboxes.refresh()
 	_fit_k = -1.0
 
-## The game's tick rate: the controller, health and weapons are built on it, and a bot's simulator
-## steps at it, so a rate other than the default must reach them. Given before [method setup], and
-## again whenever the game's rate changes ([method FcGame.set_tick_rate]: a client learns the
-## server's from HELLO after its players exist), when it reaches the parts already built.
+## The game's tick rate: the controller, health, weapons and a bot's simulator are built on it.
+## Given before [method setup], and again when it changes ([method FcGame.set_tick_rate]): a client
+## learns the server's rate from HELLO after its players exist, so it must reach the parts built.
 func use_tick_rate(rate: int) -> void:
 	_tick_rate = maxi(rate, 1)
 	if controller != null:
@@ -416,9 +415,8 @@ func _forget_drawn() -> void:
 	if body_motion != null:
 		body_motion.snap()
 
-## Sends this player through a teleport volume of an imported map, or back to a spawn when they have
-## fallen out of the bottom of it.
-## [param clear]: FcVolumePrefilter found the player clear of every pit this tick ([method _volumes_skip]).
+## Sends this player through an imported map's teleport volume, or back to a spawn after a fall.
+## [param clear]: FcVolumePrefilter found no pit in reach this tick ([method _volumes_skip]).
 # hot-script: one pit lookup, asked only when GSSimVolumes.near_bits finds a pit in reach; the teleport and spawn are script
 func _follow_map_volumes(clear := false) -> void:
 	if _map == null or not _map.is_imported():

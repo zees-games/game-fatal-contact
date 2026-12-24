@@ -159,9 +159,8 @@ func mark_one(tick: int, player: Object) -> void:
 	player._volumes_clear_tick = tick
 
 
-## The kinds of volume [param player] can touch this tick, when [method mark] left it near one: its hull at [param start]
-## (where the tick began) and where it stands now. A kind whose bit is 0 would change nothing, and the script still tests
-## each box of the others. [constant ALL] where the library cannot tell, and for a ladder or swim mode with a mod's own script.
+## Kinds of volume [param player] can touch this tick, when [method mark] left it near one: its hull
+## from [param start] to now. A bit of 0 changes nothing; [constant ALL] where the library cannot tell.
 # native-twin: GSSimVolumes.near_bits
 func kinds_near(player: Object, start: Vector3) -> int:
 	if not _ready_for(player._map) or (_boxes > 0 and not _kinds):
@@ -220,9 +219,8 @@ func _ready_for(map: Object) -> bool:
 	return _usable
 
 
-## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used here.
-## A built-in map counts too: it has no mechanics and its pits are never followed, so its players are all clear and
-## take [method FcPlayerBuild._post_head_fast] (the slow head there only fitted the hitboxes; any pits are boxes, which only narrows the skip).
+## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used.
+## Built-in maps count too: no pits, so their players are all clear and take [method FcPlayerBuild._post_head_fast].
 # hot-script: once per map, or when a map's volume list changes size
 func _build(map: Object) -> bool:
 	var mech: Object = map.mechanics
