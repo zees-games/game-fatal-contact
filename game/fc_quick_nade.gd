@@ -28,10 +28,9 @@ func active() -> bool:
 
 
 func cancel() -> void:
-	state = IDLE
 	slot = 0
-	attack = false
 	keep_last = 0
+	cancel_after_asking()
 
 
 ## The key went down. Nothing without a throwable to throw, or while one is already on its way. [param last] is the slot
@@ -94,8 +93,7 @@ func step(player, held: bool) -> void:
 		else:
 			slot = thrown
 	if state == THROW:
-		var out := Cook.pin_tick(player) >= 0
-		if out:
+		if Cook.pin_tick(player) >= 0:
 			_pinned = true
 			attack = held
 		elif _pinned:
