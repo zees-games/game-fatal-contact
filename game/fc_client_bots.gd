@@ -85,13 +85,13 @@ func _bot_host() -> Object:
 	return bridge if bridge != null else self
 
 
-## How many bots a solo launch starts with: `-- --bots N`, else [member offline_bots].
+## How many bots a solo launch starts with: `-- --bots N`, else [member offline_bots], else (-1) [member FcConfig.solo_bots].
 func _launch_bots() -> int:
 	var args := OS.get_cmdline_user_args()
 	var index := args.find("--bots")
 	if index >= 0 and index + 1 < args.size() and args[index + 1].is_valid_int():
 		return maxi(0, args[index + 1].to_int())
-	return offline_bots
+	return offline_bots if offline_bots >= 0 else game.config.solo_bots
 
 
 ## `bot_difficulty` and every `bot_*` setting at the solo console, the names a server has;

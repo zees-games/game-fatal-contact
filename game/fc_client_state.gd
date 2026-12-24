@@ -138,7 +138,7 @@ var extras: Node = null
 
 ## How many bots to add when playing offline. Zero is an empty arena. `bot_quota` at the
 ## console changes it while playing (people + bots, as on a server); `-- --bots N` at launch.
-@export_range(0, 1, 1, "or_greater") var offline_bots: int = 5
+@export_range(-1, 1, 1, "or_greater") var offline_bots: int = -1
 
 var _offline := true
 ## Null leaves the engine cap where a tool set it (tools/timescale_probe.gd --legacy).

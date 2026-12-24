@@ -5,7 +5,6 @@ const FcGame := preload("fc_game.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcModes := preload("fc_modes.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 
 ## What a [GSServer] loads as its game scene. Never a client.
@@ -59,7 +58,6 @@ func _ready() -> void:
 	# is what makes reconciliation converge at all.
 	game.headless = true
 	game.tick_rate = host_tick_rate()
-	game.mode_id = FcModes.DEFAULT_ID
 
 	# Strict on a dedicated server: a typo in a config file or an unknown --map stops the boot.
 	var binder := FcConfig.make_binder(game.config, "user://cfg/arena.json")
@@ -74,10 +72,11 @@ func _ready() -> void:
 		GSGameConfigBinder.fail_boot(get_tree(), loaded)
 		return
 	game.config_binder = binder
+	game.mode_id = StringName(game.config.default_mode)
 	add_child(game)
 	_start_workbench(binder)
 
-	var built := game.setup(FcMap.by_id(FcModes.DEFAULT_MAP_ID) if deferred_map != &"" else startup_map())
+	var built := game.setup(game.config.start_map() if deferred_map != &"" else startup_map(game.config.start_map()))
 
 	GSLog.result(CHANNEL, "Fatal Contact was built", built)
 
@@ -116,11 +115,11 @@ static func asked_map() -> String:
 	return args[index + 1] if index >= 0 and index + 1 < args.size() else ""
 
 
-static func startup_map() -> FcMap:
+static func startup_map(fallback: FcMap) -> FcMap:
 	var asked := asked_map()
 
 	if asked == "":
-		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
+		return fallback
 
 	var id := StringName(asked)
 	var map: FcMap = FcMap.by_id(id)
@@ -130,7 +129,7 @@ static func startup_map() -> FcMap:
 			"asked": String(id),
 			"known": FcMap.ids() + FcMap.imported_ids(),
 		})
-		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
+		return fallback
 
 	return map
 

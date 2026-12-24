@@ -204,6 +204,9 @@ Bots come from [gs-bot](https://github.com/gamespice-platform/bot) and play the 
 
 | Cvar | Default | What it does |
 | --- | --- | --- |
+| `fc_default_mode` | `tdm` | The mode a solo game and a server start in |
+| `fc_default_map` | `dm_atrium` | The built-in map they start on |
+| `fc_solo_bots` | 5 | Bots a solo game starts with |
 | `bot_quota` | 6 | Players to fill the server to; people take a bot's place |
 | `bot_quota_mode` | `fill` | `fill`, `fixed`, `per_player` or `off` |
 | `bot_difficulty` | `medium` | `easy`, `medium`, `hard` or `nightmare` |

@@ -14,12 +14,18 @@
 # spawn_protection_bubble: true
 # Friendly fire: -1 keeps each mode's own, 0 off, 1 on. [-1..1]
 # friendly_fire: -1
+# The mode a solo game and a server play when nothing names one (`--mode`, `fc_mode`).
+# default_mode: "tdm"
+# The built-in map a solo game and a server start on when nothing names one (`--map`, the site's "Play map").
+# default_map: "dm_atrium"
 
 # --- Bots
 # Players a server fills to with bots when nothing else sets bot_quota. [0..]
 # bot_quota: 6
 # Bot path searches a tick has room for: over it a bot walks on as it was and asks again next think. 0 is no ... [0..]
 # bot_path_searches: 16
+# Bots a solo game starts with when `--bots` gives none. 0 is an empty arena. [0..]
+# solo_bots: 5
 
 # --- Simulation
 # Ticks a second for solo and a listen host (project.godot's physics rate is the same default); a dedicated s... [20..128]

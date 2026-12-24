@@ -482,18 +482,20 @@ func map_menu_rows() -> Array:
 		GSMapSuggested.shown(presentation.settings if presentation != null else null))
 
 
-## The map an offline client starts on: `-- --map <id>`, else [constant FcModes.DEFAULT_MAP_ID].
+## The map an offline client starts on: `-- --map <id>`, else [param fallback] ([member FcConfig.default_map]).
 ##
 ## An unknown id is said out loud and the default played, because a person who typed a
 ## map name and got a different room has nothing else to tell the two apart by.
-static func _startup_map() -> FcMap:
+static func _startup_map(fallback: FcMap = null) -> FcMap:
+	if fallback == null:
+		fallback = FcMap.by_id(FcModes.DEFAULT_MAP_ID)
 	var args := OS.get_cmdline_user_args()
 	var index := args.find("--map")
 
 	if index < 0 or index + 1 >= args.size():
 		var solo := _solo_start_map()
 		var start: FcMap = FcMap.by_id(StringName(solo)) if solo != "" else null
-		return start if start != null else FcMap.by_id(FcModes.DEFAULT_MAP_ID)
+		return start if start != null else fallback
 
 	var map: FcMap = FcMap.by_id(StringName(args[index + 1]))
 
@@ -502,7 +504,7 @@ static func _startup_map() -> FcMap:
 			"asked": args[index + 1],
 			"known": FcMap.ids() + FcMap.imported_ids(),
 		})
-		return FcMap.by_id(FcModes.DEFAULT_MAP_ID)
+		return fallback
 
 	return map
 

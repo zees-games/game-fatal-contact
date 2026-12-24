@@ -5,6 +5,8 @@ extends GSConfig
 
 ## `@export_group` -> the cfg file it lives in: `cfg/game/game-fatal-contact/config_<file>/game.yml`.
 const FcContent := preload("fc_content.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcModes := preload("fc_modes.gd")
 const CFG_FILES := {
 	"Horde": "horde", "Players": "players", "Kill rewards": "players", "Stomp": "players", "Match": "match", "Bots": "match", "Awards": "awards", "Surf": "surf", "Simulation": "match",
 }
@@ -53,6 +55,10 @@ func cli_prefix() -> String:
 
 
 func validate() -> GSResult:
+	if FcModes.by_id(StringName(default_mode)) == null:
+		return GSResult.fail(GSError.CODE_INVALID, "default_mode: no mode '%s'" % default_mode)
+	if FcMap.by_id(StringName(default_map)) == null:
+		return GSResult.fail(GSError.CODE_INVALID, "default_map: no built-in map '%s'" % default_map)
 	if horde_spawn_max_distance <= horde_spawn_min_distance:
 		return GSResult.fail(GSError.CODE_INVALID, "horde_spawn_max_distance must exceed horde_spawn_min_distance")
 	if max_health_cap > 0.0 and max_health_cap < player_health:
@@ -169,6 +175,12 @@ func validate() -> GSResult:
 ## Friendly fire: -1 keeps each mode's own, 0 off, 1 on.
 @export_range(-1, 1, 1) var friendly_fire: int = -1
 
+## The mode a solo game and a server play when nothing names one (`--mode`, `fc_mode`).
+@export var default_mode: String = "tdm"
+
+## The built-in map a solo game and a server start on when nothing names one (`--map`, the site's "Play map").
+@export var default_map: String = "dm_atrium"
+
 @export_group("Awards")
 ## Points a kill is worth before its medals.
 @export_range(0, 1000, 1) var award_kill_points: int = 100
@@ -194,6 +206,9 @@ func validate() -> GSResult:
 
 ## Bot path searches a tick has room for: over it a bot walks on as it was and asks again next think. 0 is no limit.
 @export_range(0, 1, 1, "or_greater") var bot_path_searches: int = 16
+
+## Bots a solo game starts with when `--bots` gives none. 0 is an empty arena.
+@export_range(0, 1, 1, "or_greater") var solo_bots: int = 5
 
 @export_group("Surf")
 ## Whether surfing plays a quiet glide.
@@ -230,6 +245,12 @@ func validate() -> GSResult:
 
 ## Opens the in-game "server behind" line; the client keeps lines that begin with it in the chat box and off the centre notice.
 const BEHIND_PREFIX := "The server cannot keep up"
+
+## [member default_map], or the stock one when it names no built-in map (a lenient solo load keeps a typo).
+func start_map() -> FcMap:
+	var map: FcMap = FcMap.by_id(StringName(default_map))
+	return map if map != null else FcMap.by_id(FcModes.DEFAULT_MAP_ID)
+
 
 ## The surf fields as [method GSAudioSurfRules.apply_values] takes them.
 func surf_values() -> Dictionary:

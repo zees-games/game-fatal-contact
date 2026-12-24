@@ -3,7 +3,6 @@ extends Node
 const FcConfig := preload("fc_config.gd")
 const FcGame := preload("fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcModes := preload("fc_modes.gd")
 const FcModule := preload("fc_module.gd")
 const FcSimOwner := preload("fc_sim_owner.gd")
 const FcBots := preload("fc_bots.gd")
@@ -127,11 +126,11 @@ func _ready() -> void:
 	game.config_binder = binder
 	game.tick_rate = solo_tick_rate(game.config.solo_tick_tiers, bots + 1, game.config.tick_rate)
 	var mode := _arg("--mode", "")
-	game.mode_id = StringName(mode) if mode != "" else FcModes.DEFAULT_ID
+	game.mode_id = StringName(mode) if mode != "" else StringName(game.config.default_mode)
 	add_child(game)
 	_game = game
 	var map: FcMap = FcMap.by_id(StringName(_arg("--map", "")))
-	var built := game.setup(map if map != null else FcMap.by_id(FcModes.DEFAULT_MAP_ID))
+	var built := game.setup(map if map != null else game.config.start_map())
 	if not built.ok:
 		_die("Fatal Contact could not be built: %s" % built.error.message)
 		return

@@ -101,8 +101,6 @@ func _make_game() -> void:
 	game = FcGame.new()
 	game.name = "Game"
 	game.is_authority = _offline
-	if _offline:
-		game.mode_id = FcModes.DEFAULT_ID
 	game.stats_file = "user://arena_stats.json"
 
 	# HEADLESS collision on a client with a screen: a predicting client must use the
@@ -112,6 +110,7 @@ func _make_game() -> void:
 	game.register_service = _offline
 	if _offline:
 		_load_solo_config()
+		game.mode_id = StringName(game.config.default_mode)
 	add_child(game)
 
 	_connect_game_signals()
@@ -364,7 +363,10 @@ func _mark_platform_piece(piece: StringName) -> void:
 ## whose level is not drawn (the announcement draws the real one).
 func _first_map() -> FcMap:
 	if _offline:
-		return _startup_map()
+		# The game is not built yet, so the start map is read from a config of its own.
+		var config := FcConfig.new()
+		FcConfig.make_binder(config, "user://cfg/arena.json").load_layers()
+		return _startup_map(config.start_map())
 	var asked := FcSimHost.asked_map_id() if _sim_host != null else ""
 	var map: FcMap = FcMap.by_id(StringName(asked)) if asked != "" else null
 	return map if map != null else FcMap.dm_box()
