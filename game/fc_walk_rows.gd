@@ -165,9 +165,11 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		_tell_rests(tick, ids.size(), motor_rows, state)
 	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
 	var told_views := views and FcWalkViews.tell(state, tick, _pitches)
-	var out: PackedFloat64Array = state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes())
+	var out := FcSettledPass.rows_of(state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes()))
+	if out.size() != ids.size() * FcSettledPass.OUT:
+		return false
 	var told: PackedInt32Array = state.walk_lanes()
-	if told.size() != ids.size() or out.size() != ids.size() * FcSettledPass.OUT:
+	if told.size() != ids.size():
 		return false
 	settled.adopt(out)
 	var aims := not bodies and _aims_ok and FcWalkAims.enabled

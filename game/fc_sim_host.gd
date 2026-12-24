@@ -1,6 +1,7 @@
 extends Node
 
 const FcPaths := preload("fc_paths.gd")
+const FcSimWatch := preload("fc_sim_watch.gd")
 
 ## Solo play with the simulation off the render thread (on for the launched game; `-- --sim_host 0` turns it off): starts the solo game as a loopback server process ([code]fc_sim_server.gd[/code]) and joins it,
 ## so this process only predicts its own player, interpolates the rest from snapshots and draws. See docs/sim-thread.md. A failure at any step leaves [member up] false and the client plays the stock in-process solo game.
@@ -55,6 +56,7 @@ var proof := ""
 var _pid := -1
 var _anchor: Node = null
 var _ready_path := ""
+var _watch: FcSimWatch = null
 
 
 ## Whether this process is the server a hosted game started ([constant SERVER_FLAG]).
@@ -115,14 +117,21 @@ static func server_scene() -> String:
 
 ## Starts the server with a secret only it and this process know, so the player who started it may edit its workbench and
 ## maps ([code]GSGameHostProof[/code], gs-game 84). By path: an older shell starts the server without one, and solo plays as before.
-func _start_process(path: String, args: PackedStringArray) -> void:
+func _start_process(path: String, args: PackedStringArray, log_path: String) -> void:
 	proof = ""
+	_watch = FcSimWatch.new()
+	_watch.name = "Watch"
+	add_child(_watch)
 	if not ResourceLoader.exists(HOST_PROOF):
-		_pid = OS.create_process(path, args)
+		_pid = _watch.launch(path, args, log_path)
 		return
-	var made: Dictionary[String, Variant] = (load(HOST_PROOF) as GDScript).call(&"start_process", path, args)
-	_pid = int(made["pid"])
-	proof = str(made["proof"])
+	# The addon's own start_process makes a process without pipes, so its secret is handed over here.
+	var names := (load(HOST_PROOF) as GDScript).get_script_constant_map()
+	var secret := Crypto.new().generate_random_bytes(int(names["BYTES"])).hex_encode()
+	OS.set_environment(str(names["ENV"]), secret)
+	_pid = _watch.launch(path, args, log_path)
+	OS.unset_environment(str(names["ENV"]))
+	proof = secret if _pid > 0 else ""
 
 
 func start(bots: int) -> GSResult:
@@ -148,7 +157,7 @@ func start(bots: int) -> GSResult:
 	if quiet != "":
 		args.append_array(["--sim_quiet", quiet])
 	args.append_array(shell_child_args())
-	_start_process(OS.get_executable_path(), args)
+	_start_process(OS.get_executable_path(), args, log_path)
 	if _pid <= 0:
 		return GSResult.fail(GSError.CODE_INVALID, "the server process did not start")
 	raise_priority(_pid)
@@ -156,7 +165,8 @@ func start(bots: int) -> GSResult:
 	var t := 0.0
 	while not FileAccess.file_exists(_ready_path) and t < BOOT_LIMIT_SEC:
 		if not OS.is_process_running(_pid):
-			var why := _exit_reason(log_path)
+			_watch.finish()
+			var why := _watch.exit_reason()
 			_pid = -1
 			return GSResult.fail(GSError.CODE_INVALID, "the server process exited while booting (%s)" % why)
 		await get_tree().create_timer(POLL_SEC).timeout
@@ -188,6 +198,7 @@ func start(bots: int) -> GSResult:
 		await get_tree().create_timer(hold_joined_sec).timeout
 	up = true
 	live = self
+	_watch.watch(link)
 	return GSResult.success({"port": port, "pid": _pid, "boot_sec": t})
 
 
@@ -291,6 +302,8 @@ func stop() -> void:
 	if _pid > 0:
 		_stop_child(_pid, stop_path(_ready_path))
 		_pid = -1
+	if _watch != null and is_instance_valid(_watch):
+		_watch.finish()
 	if _ready_path != "" and FileAccess.file_exists(_ready_path):
 		var _gone := DirAccess.remove_absolute(_ready_path)
 
@@ -321,25 +334,6 @@ static func _stop_child(pid: int, ask_path: String) -> void:
 		var _killed := OS.kill(pid)
 	if asked and FileAccess.file_exists(ask_path):
 		var _gone := DirAccess.remove_absolute(ask_path)
-
-
-## Why the child ended: its exit code and the last error lines of its log.
-func _exit_reason(log_path: String) -> String:
-	var parts := PackedStringArray(["exit %d" % OS.get_process_exit_code(_pid)])
-	var text := FileAccess.get_file_as_string(log_path)
-	if text == "":
-		parts.append("no log at %s" % log_path)
-		return "; ".join(parts)
-	var errors := PackedStringArray()
-	for line in text.split("\n", false):
-		if line.begins_with("ERROR") or line.begins_with("SCRIPT ERROR") or line.contains("Parse Error"):
-			errors.append(line.strip_edges())
-	if errors.is_empty():
-		var lines := text.strip_edges().split("\n", false)
-		errors = lines.slice(maxi(lines.size() - 3, 0))
-	parts.append_array(errors.slice(maxi(errors.size() - 3, 0)))
-	parts.append("log %s" % log_path)
-	return "; ".join(parts)
 
 
 ## A port free for both of the server's sockets (TCP and UDP): asked of the OS, then released for the child.

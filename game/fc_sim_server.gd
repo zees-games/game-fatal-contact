@@ -373,6 +373,7 @@ func _process(delta: float) -> void:
 	_since_check = 0.0
 	_joined = _joined or _alone_sec == 0.0
 	if _bench_usec <= 0 and _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):  # a bench ends on its own clock, never on being alone
+		print("SIM_HOST_STOPPED alone; its host is gone")  # check-logging: allow print (once, at exit) # perf-lint: allow string_build once, at exit
 		FcNativePhases.print_calls_once()
 		get_tree().quit(0)  # perf-lint: allow singleton_lookup once, at server exit
 

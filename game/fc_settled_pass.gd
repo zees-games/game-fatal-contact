@@ -110,7 +110,13 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		var _h := hulls.append(player.hull_slot)
 	if _asked.is_empty():
 		return
-	_out = state.run_turns(_rows, FcVolumePrefilter.SLACK) if turns_on else state.run_settled(_rows, FcVolumePrefilter.SLACK)
+	_out = rows_of(state.run_turns(_rows, FcVolumePrefilter.SLACK) if turns_on else state.run_settled(_rows, FcVolumePrefilter.SLACK))
+	if _out.size() < _asked.size() * OUT:
+		for player: FcPlayerBody in _asked:
+			player._settled_tick = -1
+		_asked.clear()
+		hulls.clear()
+		return
 	var settled := 2.0 if turns_on else 1.0
 	for k in range(_asked.size()):
 		var player := _asked[k]
@@ -120,6 +126,12 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 			player._settled_tick = -1
 		if turns_on and answer != 0.0:
 			player._quiet_tick = tick
+
+
+## The rows gs-sim answered, or none when [param answer] is no array. A panic in the native call is caught and answers null: a debug build
+## reports it and leaves the function, but a release build reads a null through a typed local and the process dies without a word.
+static func rows_of(answer: Variant) -> PackedFloat64Array:
+	return answer if answer is PackedFloat64Array else PackedFloat64Array()
 
 
 ## Whether nothing on [param player]'s side needs the whole turn at [param tick] with the command [param fire].
