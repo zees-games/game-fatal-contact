@@ -184,6 +184,13 @@ func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
 ## Where a dead player looks. [b]Until this existed the camera stayed where the body fell.[/b] That
 ## is the one thing a first-person game must not do: the corpse is on the floor, so the view is on
 ## the floor, and the seconds before a respawn are spent looking at a wall from ankle height.
+# hot-script: a visibility swap and one HUD flag a frame.
+func _present_view_owner() -> void:
+	_present_eye_view_body()
+	if hud != null and mouse_drives_view():
+		hud.drop_click_notice()
+
+
 func _drive_spectator_camera() -> void:
 	if game.spectate == null or player == null or player.camera == null:
 		return
@@ -192,9 +199,7 @@ func _drive_spectator_camera() -> void:
 	if id != _spectate_id:
 		_bind_spectate_key(id)
 	var key := _spectate_key
-	_present_eye_view_body()
-	if hud != null and mouse_drives_view():
-		hud.drop_click_notice()
+	_present_view_owner()
 
 	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
 	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).

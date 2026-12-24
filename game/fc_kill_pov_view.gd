@@ -634,6 +634,7 @@ func _weapon_in(hash_value: float) -> StringName:
 
 
 ## True while the recording holds another weapon than the one drawn: its shots and ammunition are not this gun's.
+# hot-script: one hash lookup on the kill view's frames only.
 func _other_recorded(hash_value: float) -> bool:
 	if kill_weapon == &"":
 		return false
@@ -656,10 +657,7 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 	var flags := int(aux[10])
 	var look := cam.global_basis.get_euler()
 	hands.drive(Vector2(rad_to_deg(look.y), rad_to_deg(look.x)), aux[11], flags & KillPov.GROUNDED != 0 or aux[11] == 0.0, flags & KillPov.CROUCHED != 0)
-	var other := _other_recorded(aux[0])
-	for outcome in recoil.shots(aux, get_process_delta_time()):
-		if not other:
-			_fired(id, outcome, cam)
+	_replay_shots(aux, id, cam)
 	# Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice a frame.
 	hands._process(get_process_delta_time())
 	if arms != null:
@@ -668,6 +666,14 @@ func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
 		arms.tick(aux[11], get_process_delta_time())
 		_arms_layer.follow(arms, hands)
 		FcViewArms.GloveCuff.follow(arms)
+
+
+# hot-script: a few outcomes a frame at most, into the GDScript view model.
+func _replay_shots(aux: PackedFloat32Array, id: StringName, cam: Camera3D) -> void:
+	var other := _other_recorded(aux[0])
+	for outcome in recoil.shots(aux, get_process_delta_time()):
+		if not other:
+			_fired(id, outcome, cam)
 
 
 ## A round in the replay: its kick through the view model's spring and the camera's share, and the muzzle flash.
