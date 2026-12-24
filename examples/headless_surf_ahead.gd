@@ -71,7 +71,7 @@ func _run() -> void:
 	_check(_vetoes > 0, "and some were vetoed (%d ticks tried)" % _vetoes)
 	print("  cost  rides with the look-ahead in script %.1f ms, native %.1f ms" % [_usec[0] / 1000.0, _usec[1] / 1000.0])
 	_done()
-	_finish()
+	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
 ## Rides [param edge] from [param offset] beside its lip twice, in script and native: [ran natively, the same].
