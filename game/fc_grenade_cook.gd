@@ -1,9 +1,7 @@
 extends RefCounted
-## A grenade with its pin out. The fuse runs from the press: it cannot be put away or dropped, at the end of the fuse it
-## leaves no choice and goes off in the hand, and a holder who dies with it lets a live one fall.
-##
-## The arsenal is read through [code]_charge_started[/code], which every gs-weapon this game pins has; its accessor is newer.
-## Untyped players: the player scripts preload this.
+## A grenade with its pin out. The fuse runs from the press: it cannot be put away or dropped, it goes off in the hand
+## when the fuse ends, and a holder who dies with it lets a live one fall. Players are untyped (their scripts preload this);
+## the arsenal is read through [code]_charge_started[/code], which every pinned gs-weapon has (its accessor is newer).
 
 ## What the holder takes from an explosive that went off in their hand: past any health and armour, still through the
 ## damage rules, so a server with self damage off keeps them alive.

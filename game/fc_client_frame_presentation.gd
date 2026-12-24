@@ -181,9 +181,7 @@ func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
 	var _kept := game.spectate.manager.move_free(str(id), pose.origin, pose.basis)
 	return pose
 
-## Where a dead player looks. [b]Until this existed the camera stayed where the body fell.[/b] That
-## is the one thing a first-person game must not do: the corpse is on the floor, so the view is on
-## the floor, and the seconds before a respawn are spent looking at a wall from ankle height.
+## The eye-view body, and no click notice while the mouse drives the view.
 # hot-script: a visibility swap and one HUD flag a frame.
 func _present_view_owner() -> void:
 	_present_eye_view_body()
@@ -191,6 +189,7 @@ func _present_view_owner() -> void:
 		hud.drop_click_notice()
 
 
+## The camera of a player with no living body: a dead view left where the body fell would look at a wall from the floor.
 func _drive_spectator_camera() -> void:
 	if game.spectate == null or player == null or player.camera == null:
 		return

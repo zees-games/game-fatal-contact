@@ -1,9 +1,8 @@
 extends "real_match_avatars.gd"
 
-## Luminance of the first-person gun and arms in a real match, against the same pixels lit as the world lights other
-## players (view lights off, the map's suns back on the view layer). The tree is paused, so every variant is the same frame.
-## Run by tools/fp_light_probe_shot.sh; prints one `FPPROBE {json}` line per map, body, weapon and variant, saves each frame.
-## Run `world` against `shipped`: they should be close on a sunlit map.
+## Luminance of the first-person gun and arms in a real match: `world` (view lights off, map suns on the view layer) against
+## `shipped`, on the same paused frame; they should be close on a sunlit map. tools/fp_light_probe_shot.sh runs it and it
+## prints one `FPPROBE {json}` line per map, body, weapon and variant, saving each frame.
 
 const FcViewArms := preload("../game/fc_view_arms.gd")
 

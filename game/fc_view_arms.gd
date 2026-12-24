@@ -148,10 +148,9 @@ static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_mi
 const BODY_SLEEVES_LEVEL := 111
 ## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
 const SLEEVE_TONE_LEAST := 0.27
-## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, dark), its own atlas cloth at 0.81 of the sampled sRGB value: the
-## addon draws a sleeve tone 1.8 times brighter in linear light ([code]GSViewArmsTeamMaterial.SLEEVE_VALUE[/code]), so the sampled colours themselves
-## drew a pale khaki arm with cream blotches over a dark woodland body. Muted to the olive and tan range (one teal or orange patch reads as another
-## uniform) and lifted at the same hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+## Each team body's first-person sleeve tones (sleeve, light, brown, dark): its atlas cloth at 0.81 of sampled sRGB, as the addon draws a sleeve 1.8x brighter in linear light
+## ([code]GSViewArmsTeamMaterial.SLEEVE_VALUE[/code]; raw samples drew pale khaki with cream blotches), muted to olive and tan (teal or orange reads as another uniform), lifted at the same
+## hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
 	&"fc_military": PackedColorArray([Color("444529"), Color("525233"), Color("46402b"), Color("40452c")]),
 	&"fc_swat": PackedColorArray([Color("494739"), Color("585039"), Color("4a4433"), Color("45453a")]),

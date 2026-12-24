@@ -5,9 +5,8 @@ const FcNativeShots := preload("fc_native_shots.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 
-## Shots fired against damage applied, per shooter: the debug counter behind "the bots shoot at me and I take nothing". Every shot the combat resolves (or refuses) is filed under its attacker. Read with [method report]; one signal call per shot.
-## fired shots handed to the combat; damaged took health or armour; refused turned away before tracing (rate limit, shooter dead); prevented struck a body whose damage was refused (spawn protection, friendly fire)
-## miss_aim: no pellet's own line went through another player's torso; miss_blocked: one did, but the level stopped it short of them; miss_on_line: one did with nothing between, and still hit nothing: the bug class
+## Shots against damage per shooter (read with [method report]): fired; damaged (took health or armour); refused (never traced: rate limit, dead shooter); prevented (spawn protection, friendly fire).
+## miss_aim: no pellet's own line went through another player's torso; miss_blocked: one did, but the level stopped it short; miss_on_line: one did with nothing between and still hit nothing (the bug class).
 ## The lines are the pellets', spread included, never the aim before it: a bullet scattered off a body is an aim miss.
 
 ## Radius of the ball inside the torso that counts as "on line", metres on the 1.8 m body the zones are drawn for (times the body scale). The torso capsule's own radius, so a line through it must hit.

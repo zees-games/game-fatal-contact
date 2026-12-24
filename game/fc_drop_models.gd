@@ -1,10 +1,8 @@
 extends RefCounted
 
-## What a pickup on the floor looks like: a points coin, a medical case and an ammo box.
-##
-## The coin and the case are built here (our own geometry); the box is `assets/pickups/ammo_box.glb`, the pack's earlier
-## ammo box. Each is centred on its origin, and no taller than [constant HALF_HEIGHT] below it: a map's pack is drawn at
-## 2.2x and bobs 0.45 m over the floor, so anything taller sinks into it.
+## Floor pickups: a points coin and a medical case built here, and the pack's earlier ammo box (`ammo_box.glb`).
+## Each is centred on its origin; the box and case reach at most [constant HALF_HEIGHT] below it, since a map's
+## pack is drawn at 2.2x and bobs 0.45 m over the floor, so anything taller sinks into it.
 
 const AMMO_SCENE := preload("../assets/pickups/ammo_box.glb")
 ## The most an ammo box or a case may reach under its origin, and the box's width.

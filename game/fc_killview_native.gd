@@ -1,9 +1,8 @@
 extends RefCounted
 
-## The kill view's rows of every due player in one gs-sim call ([code]GSSimKillViewBatch[/code]): position, stance, speed and a
-## lent weapon's cone come from the state gs-sim already holds, the rest is written on change ([class Row]).
-## [method take] records every player whose row still holds from his own objects; the rest pass [method add] one by one.
-## [method add] declines a player the script must build; [method flush] stores the others' samples in the ring's own tracks.
+## The kill view's rows of every due player in one gs-sim call ([code]GSSimKillViewBatch[/code]): gs-sim's own position,
+## stance, speed and lent cone, the rest written on change ([class Row]). [method take] records the rows still current,
+## [method add] takes the rest one by one (declining a player the script must build), [method flush] stores their samples.
 
 const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
