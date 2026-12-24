@@ -55,8 +55,9 @@ func send(id: int, rig: AwWeaponRig, arsenal: GSWeaponArsenal, index_by_def: Dic
 	if _world == null:
 		return
 	var muzzles := PackedFloat64Array()
+	# FC's player is a plain Node3D, so there is often no body to pass through: the rig's own look excludes none then either.
 	var body := rig._player as CollisionObject3D
-	if body != null and rig._fx == null and not _hooks.overridden(rig, _rig_base, HOOKS, "gun barrel at a wall"):  # perf-lint: allow dynamic_call only when a script wrote to an arsenal
+	if rig._player is Node3D and rig._fx == null and not _hooks.overridden(rig, _rig_base, HOOKS, "gun barrel at a wall"):  # perf-lint: allow dynamic_call only when a script wrote to an arsenal
 		var arts := AwWeaponArtTable.table()
 		for number: int in arsenal._slots:
 			var slot: GSWeaponSlot = arsenal._slots[number]
