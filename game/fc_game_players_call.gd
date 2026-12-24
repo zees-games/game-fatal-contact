@@ -291,7 +291,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 			var bodies: bool = _rust_tick.guns.armed
 			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
 				_ctl_batch.span_rows = _walk_spans.rows
-		if row >= 0 and (_walk_settled(i, told) or (_pc_turns != null and _turn_taken(i, told))):
+		if row >= 0 and (_walk_settled(i, told) or (_pc_turns != null and _turn_taken(i, row, told))):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
@@ -299,27 +299,59 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 
 
 ## Whether gs-sim finished row [param i]'s player ([code]FcRosterTurn[/code]); false left it untouched.
-# native-twin: GSSimRosterTurn.take
-func _turn_taken(i: int, told: bool) -> bool:
+# native-twin: GSSimRosterTurn.take_headed
+func _turn_taken(i: int, row: int, told: bool) -> bool:
 	var id: int = _pc_ids[i]
 	var player: FcPlayer = _players[id]
 	if not player.rust_turn or player._head_tick != _tick or (not _pc_readers.is_empty() and _pc_readers.has(i)):
 		return false
 	var t_ctl := Time.get_ticks_usec()
-	var said: int = _pc_turns.take(id, player, _batch_pairs[i], told)
-	if said == 0:
+	var said := 0
+	if FcRosterTurn.heads_ready():
+		said = _pc_turns.take_headed(id, player, _batch_pairs[i], told)
+	else:
+		said = _pc_turns.take(id, player, _batch_pairs[i], told)
+	var headed := said & FcRosterTurn.HEADED != 0
+	if headed:
+		FcRosterTurn.headed += 1
+	if said & FcRosterTurn.TAKEN == 0:
 		FcRosterTurn.refused += 1
-		return false
+		if headed:
+			_finish_headed(i, row, id, player, told, said & FcRosterTurn.CARRIED != 0)
+		return headed
 	FcRosterTurn.taken += 1
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
-	FcPlayer.head_fast += 1
-	if map.mechanics != null:
-		FcPlayer.mechanics_skips += 1
+	if headed:
+		if said & FcRosterTurn.CARRIED != 0:
+			_motor_batch.moved_after(row)
+	else:
+		FcPlayer.head_fast += 1
+		if map.mechanics != null:
+			FcPlayer.mechanics_skips += 1
 	if said & FcRosterTurn.STIRRED != 0:
 		_settled_pass.clean = false
 	if said & FcRosterTurn.UNPROTECTED != 0:
 		post_outcome_fast_count += 1
 	return true
+
+
+## [method _finish_batched_player] from the head on, for a player whose head [code]take_headed[/code] ran and then handed back (the map
+## killed it, or it holds a flag now). [param carried]: the head moved it.
+# native-twin: GSSimRosterTurn.take_headed
+func _finish_headed(i: int, row: int, id: int, player: FcPlayer, told: bool, carried: bool) -> void:
+	var move: GSFpsCommand = _batch_pairs[i][0]
+	var fire: GSWeaponCommand = _batch_pairs[i][1]
+	player._post_tail(_tick, _pc_delta, fire)
+	if player.rust_turn:
+		_order_turn(id, player, move)
+	if player._post_moved or demo_stats != null:
+		_settled_pass.clean = false
+	var alive := player.health.alive
+	_hull_grid.turned(_pc_hull_world, id, player, player.controller.state.position, not told or carried, alive)
+	if carried or not alive:
+		_motor_batch.moved_after(row)
+	if demo_stats != null:
+		_demo_after(id, player, move, fire, _pc_shots)
 
 
 ## Whether the play statistics leave this tick's turns to gs-sim: they are off, or read only the players of

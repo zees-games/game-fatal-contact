@@ -18,6 +18,10 @@ const LEAN := 16
 ## Bits of an answer: the turn is taken, someone may have moved, the protection was let go.
 const STIRRED := 2
 const UNPROTECTED := 4
+## Bits of [code]take_headed[/code]'s answer: the player's own [code]_post_head[/code] ran, and it moved the player.
+const TAKEN := 1
+const HEADED := 8
+const CARRIED := 16
 ## gs-player-controller's level whose batch offers its rows to a run ([code]active[/code]), and the run's words after the batch's own.
 const RUN_LEVEL := 81
 const TURNS := 5
@@ -25,7 +29,7 @@ const STIRS := 6
 const LET_GO := 7
 const SPENT := 8
 
-const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast"]
+const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 ## cvar sv_native_turn_roster: 1 finishes those players in gs-sim, 0 with the script (the fallback).
@@ -35,7 +39,12 @@ static var taken := 0
 static var refused := 0
 ## Those of [member taken] that ran together with their controllers' ends ([method run]).
 static var ran := 0
+## Those that ran the player's own head first (near a map volume), taken or handed back.
+static var headed := 0
 static var _runs := -1
+static var _heads := -1
+## The newest pass, for [method refusals].
+static var _newest: WeakRef = null
 
 var _native: Object = null
 var _missing := false
@@ -51,6 +60,7 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 			FcNativePhases.warn_lacks("sv_native_turn_roster", "GSSimRosterTurn")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterTurn")
+		_newest = weakref(_native)
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
 	var gates := int(FcHullGrid.enabled) * HULLS + int(FcNativeVitals.enabled) * VITALS + int(FcPlayerBody.lean_tick) * LEAN
 	if map.mechanics != null:
@@ -62,12 +72,42 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 	return _native
 
 
+## Why the newest pass left turns to the script, "volumes_clear 120" each, most first: refused ones, then ("run: ...") the rows
+## a run stopped at. For summaries, never a tick; empty with a gs-sim that does not count them.
+static func refusals() -> PackedStringArray:
+	var out := PackedStringArray()
+	var pass_now: Object = _newest.get_ref() if _newest != null else null
+	if pass_now == null or not pass_now.has_method(&"refusals"):
+		return out
+	var said: Array = pass_now.call(&"refusals")
+	for half in said.size():
+		var counts: Dictionary = said[half]
+		var names: Array = counts.keys()
+		names.sort_custom(func(a: String, b: String) -> bool: return int(counts[a]) > int(counts[b]))
+		for why: String in names:
+			out.append("%s%s %d" % ["run: " if half == 1 else "", why, int(counts[why])])
+	return out
+
+
+## The bench's end-of-run line: turns finished in gs-sim and by the script, with the script's reasons.
+static func print_bench_end() -> void:
+	print("FC_ROSTER_TURN native=%d script=%d headed=%d why=[%s]" % [taken, refused, headed, ", ".join(refusals())])  # check-logging: allow print (bench end line)
+
+
 ## Whether gs-player-controller's batch and gs-sim both have the run of turns ([method run]); without it every turn is a call.
 static func runs_ready() -> bool:
 	if _runs < 0:
 		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL and GSSim.has(&"roster_turn")
 				and ClassDB.class_has_method(&"GSSimRosterTurn", &"run"))
 	return _runs == 1
+
+
+## Whether gs-sim can take a turn after the player's own head ([code]take_headed[/code]); without it a player near a volume is
+## the script's.
+static func heads_ready() -> bool:
+	if _heads < 0:
+		_heads = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"take_headed"))
+	return _heads == 1
 
 
 ## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.

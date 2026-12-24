@@ -103,6 +103,7 @@ static func _turn_why() -> Array[String]:
 		why.append("a verify switch runs both paths")
 	if FcRosterTurn.refused > 0:
 		why.append("turns gs-sim handed back (a hook of the player's own, or an event only script handles)")
+		why.append_array(FcRosterTurn.refusals())
 	return why
 
 

@@ -253,6 +253,12 @@ func tick_post(tick: int, delta: float, combat_command: GSWeaponCommand) -> GSWe
 ## [method tick_post] up to its weapons. True when they tick idle through the row lane: the caller then hands
 ## [method tick_idle_row] the posture row (FcGame's batched loop fills every such player's in one gs-sim call).
 func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
+	_post_head(tick, delta)
+	return _post_tail(tick, delta, combat_command)
+
+
+# hot-script: the hitboxes and the map's volumes (script hooks; may move, hurt or kill). GSSimRosterTurn.take_headed calls it by name.
+func _post_head(tick: int, delta: float) -> void:
 	if not _post_head_fast(tick):
 		var fine := FcFrameProbe.fine
 		var t_fine := Time.get_ticks_usec() if fine else 0
@@ -274,6 +280,10 @@ func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) ->
 		if fine:
 			FcFrameProbe.lap(&"pm_follow", t_follow)
 		FcFrameProbe.add(&"p_mechanics", t_mech)
+
+
+# native-twin: GSSimRosterTurn.take_headed (the command, health, muzzle and weapon lanes, from where the volumes left it)
+func _post_tail(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
 	# Fine clocks (perf_bench --weapon-us) split ph_tail into its command copy, health, muzzle and weapon-lane asks.
 	# Read once: outside a recording the laps below are skipped here, not called to return 0 (a static call each).
 	var fine_tail := FcFrameProbe.fine
