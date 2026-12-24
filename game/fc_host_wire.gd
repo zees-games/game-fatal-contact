@@ -4,6 +4,10 @@ extends RefCounted
 
 const FcKnifeEvents := preload("fc_knife_events.gd")
 const TEXT_BYTES := 256
+## A reply fills most of one datagram: the console's names in short lines were 300 packets at once to a client still in its join's long frame,
+## three times what its socket holds.
+const REPLY_BYTES := 2000
+const REPLY_CHARS := REPLY_BYTES / 2
 const SEQ_BITS := 8
 
 
@@ -27,13 +31,13 @@ static func write_reply(seq: int, done: bool, ok: bool, text: String) -> PackedB
 	w.write_uint(seq, SEQ_BITS)
 	w.write_bool(done)
 	w.write_bool(ok)
-	w.write_string(text.left(TEXT_BYTES / 2), TEXT_BYTES)
+	w.write_string(text.left(REPLY_CHARS), REPLY_BYTES)
 	return w.to_bytes()
 
 
 ## Read after the sub-kind.
 static func read_reply(reader: GSNetReader) -> Dictionary:
 	var out := {"seq": reader.read_uint(SEQ_BITS), "done": reader.read_bool(), "good": reader.read_bool(),
-		"text": reader.read_string(TEXT_BYTES)}
+		"text": reader.read_string(REPLY_BYTES)}
 	out["ok"] = reader.ok()
 	return out

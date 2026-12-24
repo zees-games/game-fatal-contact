@@ -20,6 +20,8 @@ var lost := ""
 var _pid := -1
 var _log_path := ""
 var _link_lost_msec := -1
+var _link_lost_why := ""
+var _wanted := true
 var _reader: Thread = null
 var _ending := false
 var _looks: Timer = null
@@ -61,8 +63,19 @@ func finish() -> void:
 	_reader = null
 
 
-func _on_link_lost(_reason: String) -> void:
+## The host is about to stop the server itself: a link that closes now is not a loss.
+func stand_down() -> void:
+	_wanted = false
+	if _looks != null:
+		_looks.stop()
+
+
+func _on_link_lost(reason: String) -> void:
+	if not _wanted:
+		return
 	_link_lost_msec = Time.get_ticks_msec()
+	_link_lost_why = reason
+	GSLog.error(CHANNEL, "the link to the server was lost", {"pid": _pid, "why": reason})
 
 
 func _look() -> void:
@@ -71,9 +84,12 @@ func _look() -> void:
 		lost = exit_reason()
 		GSLog.error(CHANNEL, "the server process ended by itself", {"pid": _pid, "why": lost})
 	elif _link_lost_msec >= 0 and Time.get_ticks_msec() - _link_lost_msec > int(HUNG_SEC * 1000.0):
-		_link_lost_msec = -1
-		GSLog.error(CHANNEL, "the server process stopped answering and is ended", {"pid": _pid})
+		# Whether the server hangs or runs on without this client cannot be told from here: its own log says which.
+		# OS.kill reaps the process, so there is no exit code to read and nothing more to look at.
 		var _killed := OS.kill(_pid)
+		finish()
+		lost = "the link was lost (%s) and the server was still running %d s later; log %s" % [_link_lost_why, int(HUNG_SEC), _log_path]
+		GSLog.error(CHANNEL, "the server process outlived its link and is ended", {"pid": _pid, "why": lost})
 
 
 ## Why the server ended: its exit code, the last error lines of its log and the end of its stderr.

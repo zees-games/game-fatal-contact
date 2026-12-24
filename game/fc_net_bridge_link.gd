@@ -200,6 +200,8 @@ func _send(peer_id: int, payload: PackedByteArray, delivery: int) -> void:
 		if not _ready_peers.has(peer_id):
 			unready_held += 1
 			return
+		if delivery == GSNetMessage.Delivery.UNRELIABLE and not quiet_peers.lets(peer_id, net.clock.tick, Time.get_ticks_usec(), payload.size()):
+			return
 
 	if delivery == GSNetMessage.Delivery.UNRELIABLE:
 		link.send_snapshot(peer_id, payload)

@@ -290,6 +290,8 @@ func stop() -> void:
 	up = false
 	if live == self:
 		live = null
+	if _watch != null and is_instance_valid(_watch):
+		_watch.stand_down()
 	if link != null and is_instance_valid(link):
 		# On quit this runs from _exit_tree after the link has left the tree, where its `multiplayer` is null and
 		# disconnect_from_server raised a script error; the server process is killed below either way.

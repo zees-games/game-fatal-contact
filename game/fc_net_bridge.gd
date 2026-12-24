@@ -569,12 +569,10 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
 
 	net.receive_ack_payload(peer_id, payload.slice(0, ACK_BYTES))
 	inputs_from[peer_id] = int(inputs_from.get(peer_id, 0)) + 1
+	quiet_peers.heard(peer_id, Time.get_ticks_usec())
 
-	var batch := GSNetInput.read_batch(
-		GSNetReader.new(payload.slice(ACK_BYTES)),
-		func() -> GSNetInput: return FcNetCommand.new()
-	)
-
+	var batch := GSNetInput.read_batch(GSNetReader.new(payload.slice(ACK_BYTES)),
+		func() -> GSNetInput: return FcNetCommand.new())
 	if batch.is_empty():
 		return GSResult.fail(GSError.CODE_PARSE, "Input packet carries no command.")
 

@@ -2,8 +2,11 @@ extends "fc_net_knives.gd"
 
 const FcEvent := preload("fc_event.gd")
 const FcNetLink := preload("fc_net_link.gd")
+const FcQuietPeers := preload("fc_quiet_peers.gd")
 ## Peers that have said they can receive. Server side.
 var _ready_peers: Dictionary = {}
+## Who gets fewer snapshots because nothing is heard from them. Server side.
+var quiet_peers := FcQuietPeers.new()
 var _watched_projectiles: RefCounted = null
 ## The RPC surface, on both ends. Created by [method attach].
 var link: FcNetLink = null

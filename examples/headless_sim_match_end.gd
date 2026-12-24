@@ -1,6 +1,7 @@
 extends Node
 
 const FcPresentation := preload("../game/fc_presentation.gd")
+const FcQuietPeers := preload("../game/fc_quiet_peers.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
 
@@ -11,6 +12,11 @@ const FcSimHost := preload("../game/fc_sim_host.gd")
 const TIME_LIMIT_SEC := 20
 ## The end screen (15 s), the final killcam (8 s) and the next warmup, with room for a slow box.
 const NEXT_ROUND_SEC := 90.0
+## A client in a long frame reads nothing. At 66 snapshots a second its socket's buffer (about 112 packets) is full in under two seconds.
+const FREEZE_MSEC := 5000
+const RECEIVE_BUFFER_PACKETS := 112
+## How long the kernel may take to write a crashed server's core.
+const CORE_SEC := 120.0
 
 var _checks := 0
 var _failed := 0
@@ -50,6 +56,7 @@ func _run() -> void:
 	print("game-fatal-contact: a hosted match ends and the next round starts")
 	_check(FcSettledPass.rows_of(null).is_empty(), "a native pass that answered null counts as no rows")
 	_check(FcSettledPass.rows_of(PackedFloat64Array([1.0])).size() == 1, "a native pass's rows are kept")
+	_quiet_checks()
 	var bots := _arg("--bots", "7").to_int()
 	FcSimHost.server_log = "user://logs/sim_server_match_end.log"
 	FcSimHost.forced = 1
@@ -81,6 +88,8 @@ func _play_through(host: FcSimHost) -> void:
 	var state_is := func(wanted: int) -> bool: return int(match_node.get("state")) == wanted
 	var live := await _until(state_is.bind(GSMatch.State.LIVE), 60.0)
 	_check(live, "the first round is played", _log_end())
+	if live and OS.has_feature("linux"):
+		await _freeze_check(host)
 	var ended := await _until(state_is.bind(GSMatch.State.MATCH_END), TIME_LIMIT_SEC + 60.0)
 	_check(ended, "the match ends at its time limit", _log_end())
 	var again := await _until(state_is.bind(GSMatch.State.LIVE), NEXT_ROUND_SEC)
@@ -92,6 +101,53 @@ func _play_through(host: FcSimHost) -> void:
 	_check(not text.contains("SCRIPT ERROR"), "no script error in the server on the way", text.substr(maxi(text.find("SCRIPT ERROR"), 0), 400))
 
 
+## What the server sends a client it hears nothing from, on a clock of its own: 66 ticks a second, two packets a tick.
+func _quiet_checks() -> void:
+	var quiet := FcQuietPeers.new()
+	_check(quiet.lets(7, 1, 90_000_000, 985), "a peer never heard of is not held")
+	quiet.heard(7, 0)
+	var sent := 0
+	var split := 0
+	for tick in range(1, 30 * 66 + 1):
+		var now := tick * 1_000_000 / 66
+		var first := quiet.lets(7, tick, now, 985)
+		var second := quiet.lets(7, tick, now + 50, 985)
+		sent += int(first) + int(second)
+		split += int(first != second)
+	_check(split == 0, "the parts of one snapshot go out together or not at all", str(split))
+	_check(sent > 40 and sent < RECEIVE_BUFFER_PACKETS * 3 / 4, "30 s of silence do not fill a client's receive buffer", "%d datagrams" % sent)
+	quiet.heard(7, 30_100_000)
+	var full := true
+	for tick in 12:
+		full = full and quiet.lets(7, 3000 + tick, 30_100_000 + tick * 15_000, 985)
+	_check(full, "the first packet heard brings the full rate back")
+	quiet.forget(7)
+	_check(quiet.lets(7, 9000, 90_000_000, 985), "a peer that left is forgotten")
+
+
+## A frozen client's socket loses nothing: a lost match event is sent again only after seconds, and the match stands still on the client until then.
+func _freeze_check(host: FcSimHost) -> void:
+	var enet: Object = host.link.multiplayer.multiplayer_peer.get("inner")
+	var port := (enet as ENetMultiplayerPeer).host.get_local_port() if enet is ENetMultiplayerPeer else 0
+	_check(port > 0, "the client is on UDP")
+	var before := _socket_drops(port)
+	_check(before == 0, "the join loses no packet", "dropped %d" % before)
+	OS.delay_msec(FREEZE_MSEC)
+	var after := _socket_drops(port)
+	_check(before >= 0 and after == before, "a client frozen for %d s loses no packet" % (FREEZE_MSEC / 1000), "dropped %d -> %d" % [before, after])
+
+
+## The packets the kernel has dropped at this process's UDP socket on [param port]; -1 when there is no such socket.
+func _socket_drops(port: int) -> int:
+	var out := []
+	var _code := OS.execute("cat", ["/proc/net/udp", "/proc/net/udp6"], out)
+	for line in str(out[0]).split("\n"):
+		var fields := line.split(" ", false)
+		if fields.size() >= 13 and fields[0] != "sl" and fields[1].get_slice(":", 1).hex_to_int() == port:
+			return fields[12].to_int()
+	return -1
+
+
 ## A server that ends by itself leaves its exit code and its stderr with the client. Kills only the server this suite started.
 func _kill_checks(host: FcSimHost) -> void:
 	var pid: int = host.get("_pid")
@@ -99,6 +155,9 @@ func _kill_checks(host: FcSimHost) -> void:
 	_check(FileAccess.file_exists(str(watch.get("err_path"))), "the server's stderr has a file", str(watch.get("err_path")))
 	# From outside, as a crash comes: OS.kill reaps the child itself, and the exit code then reads 0.
 	var _sent := OS.execute("kill", ["-SEGV", str(pid)])
+	# A crashed process still runs while the kernel writes its core, which takes longer than any fixed wait on some boxes.
+	var gone := await _until(func() -> bool: return not OS.is_process_running(pid), CORE_SEC)
+	_check(gone, "the crashed server has ended")
 	var _told := await _until(func() -> bool: return str(watch.get("lost")) != "", 10.0)
 	var why := str(watch.get("lost"))
 	_check(why.begins_with("exit ") and why.contains("sim_server_match_end.log"), "a server that dies is logged with its exit code", why)

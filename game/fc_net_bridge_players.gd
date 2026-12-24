@@ -119,7 +119,6 @@ func add_player(peer_id: int, session_id: int, display_name: String) -> GSResult
 	if _ready_unseated.has(peer_id):
 		_ready_unseated.erase(peer_id)
 		mark_ready(peer_id)
-
 	return GSResult.success(identity)
 
 
@@ -197,6 +196,7 @@ func remove_peer(peer_id: int) -> void:
 	_players_by_peer.erase(peer_id)
 	_behaviours.erase(session_id)
 	_ready_peers.erase(peer_id)
+	quiet_peers.forget(peer_id)
 	if game != null and game.map_io != null:
 		game.map_io.remove_peer(peer_id)
 	if killview != null:
@@ -775,6 +775,7 @@ func holds_unready() -> bool:
 	return link != null and not link.loopback.is_valid()
 
 
+# hot-script: runs once per client, when it has built its scene
 ## A peer has built its scene and may be sent things.
 func mark_ready(peer_id: int) -> void:
 	if net == null or not net.is_server or _ready_peers.has(peer_id):
@@ -785,8 +786,8 @@ func mark_ready(peer_id: int) -> void:
 		_ready_unseated[peer_id] = true
 		GSLog.debug(CHANNEL, "a READY before the seat, kept", {"peer": peer_id})
 		return
-
 	_ready_peers[peer_id] = true
+	quiet_peers.heard(peer_id, Time.get_ticks_usec())
 	# The schema gs-net sent on add_peer was held back while the peer built its scene ([method _send]).
 	if holds_unready():
 		var _announced := net.announce_schema(peer_id)

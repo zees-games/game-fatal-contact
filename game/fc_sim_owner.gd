@@ -5,6 +5,7 @@ extends Node
 const FcModule := preload("fc_module.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcHostStages := preload("fc_host_stages.gd")
+const FcHostWire := preload("fc_host_wire.gd")
 const CHANNEL := "arena.sim_owner"
 const KEEP_ALIVE_SEC := 5.0
 
@@ -124,11 +125,11 @@ func list_local(map_id: String) -> GSResult:
 	return GSResult.success(listed.get_map(StringName(map_id)).name_or_id())
 
 
-## Every command and cvar name, a line of them at a time: what the owner's Tab and launch lines know.
+## Every command and cvar name, a full reply of them at a time: what the owner's Tab and launch lines know.
 func _send_names(peer_id: int, seq: int) -> void:
 	var line := ""
 	for known: String in server.console.command_names() + server.console.cvar_names():
-		if line.length() + known.length() > 100:
+		if line.length() + known.length() >= FcHostWire.REPLY_CHARS:
 			module.bridge.send_host_reply(peer_id, seq, false, true, line)
 			line = ""
 		line += known + " "
