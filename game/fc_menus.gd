@@ -101,7 +101,7 @@ static func _add_video_audio_controls(menu: GSMenu) -> void:
 				.formatted(func(v: float) -> String: return "off" if v <= 0.0 else "x%.1f" % v)) \
 			.add(GSMenuRow.slider(&"nametag_max_scale", "Name tag, largest", "Largest a name tag looks, however close. 0 is no limit.")
 				.formatted(func(v: float) -> String: return "off" if v <= 0.0 else "x%.1f" % v)) \
-			.add(GSMenuRow.select(&"health_bar_colour", "Health bar colour", "Team: enemies red, team-mates light green, each side its own colour with more than two sides. Health: green to red by health left.",
+			.add(GSMenuRow.select(&"health_bar_colour", "Health bar colour", "Team: enemies red, team-mates blue, each side its own colour with more than two sides. Health: green to red by health left.",
 				[[&"team", "Team"], [&"health", "Health"]])) \
 			.add(GSMenuRow.select(&"enemy_tag_colour", "Enemy tag colour", "Colour of an enemy's name tag and bar in team colouring. Dark red is the default; orange is easier with red-green colour blindness.",
 				[[&"dark_red", "Dark red"], [&"red", "Bright red"], [&"orange", "Orange"]])) \

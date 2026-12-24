@@ -489,20 +489,22 @@ static func _lum(c: Color) -> float:
 	return 0.2126 * f.call(c.r) + 0.7152 * f.call(c.g) + 0.0722 * f.call(c.b)
 
 
-## Bar colour: enemies red, team-mates light green, a side's own colour only with more than two sides; smaller and lower.
+## Bar colour: enemies red, team-mates blue, a side's own colour only with more than two sides; smaller and lower.
 func _check_tag_colours(Rules) -> void:
 	var saved_count: int = Rules.team_count
 	var saved_cols: Dictionary = Rules.team_colours
 	Rules.team_colours = {1: Color.BLUE, 2: Color.YELLOW, 3: Color.PURPLE}
 	Rules.team_count = 2
 	_check(Rules.bar_tone(false, 2) == Rules.ENEMY_COLOUR and Rules.bar_tone(true, 1) == Rules.FRIEND_COLOUR,
-		"two sides: enemies red, team-mates light green")
+		"two sides: enemies red, team-mates blue")
 	Rules.team_count = 0
 	_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOUR, "free-for-all or 1v1: enemies red")
-	_check(Rules.ENEMY_COLOUR.r < 0.9 and Rules.ENEMY_COLOUR.r > Rules.ENEMY_COLOUR.g * 4.0, "the default enemy colour is a darker red than the old (1, 0.25, 0.22)")
+	_check(Rules.ENEMY_COLOUR.r > 0.85 and Rules.ENEMY_COLOUR.g < 0.1 and Rules.ENEMY_COLOUR.b < 0.1, "the default enemy colour is a full red")
 	var l_enemy := _lum(Rules.ENEMY_COLOUR)
-	_check((l_enemy + 0.05) / 0.05 >= 3.0 and (_lum(Rules.FRIEND_COLOUR) + 0.05) / (l_enemy + 0.05) >= 3.0,
-		"dark-red enemy colour keeps contrast >= 3:1 against black and against the team-mate green")
+	_check((l_enemy + 0.05) / 0.05 >= 3.0 and 1.05 / (l_enemy + 0.05) >= 3.0,
+		"the enemy red keeps contrast >= 3:1 against black and under the white name")
+	_check(Rules.FRIEND_COLOUR.b > Rules.FRIEND_COLOUR.r * 3.0 and _lum(Rules.FRIEND_COLOUR) > l_enemy * 1.5,
+		"the team-mate blue is far from the enemy red in hue and in brightness")
 	for key in Rules.ENEMY_COLOURS:
 		Rules.enemy_colour = Rules.ENEMY_COLOURS[key]
 		_check(Rules.bar_tone(false, 0) == Rules.ENEMY_COLOURS[key], "enemy_tag_colour %s is used for enemies" % key)

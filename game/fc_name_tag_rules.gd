@@ -34,7 +34,7 @@ static var viewer_team: int = -1  # -1: a free-for-all, nobody is a team-mate
 ## Sides in play (spectators not counted) and each side's colour, so a bar can wear a side's colour when there are more than two.
 static var team_count: int = 0
 static var team_colours: Dictionary = {}
-## Bar colour: &"team" (red enemies, light green mates, a side's own colour with 3+ sides) or &"health" (the old green-to-red by health).
+## Bar colour: &"team" (red enemies, blue mates, a side's own colour with 3+ sides) or &"health" (the old green-to-red by health).
 static var bar_colour_mode: StringName = &"team"
 ## Size of the bar and name against the original, and the metres above the feet the tag floats at.
 static var tag_scale: float = 0.55
@@ -45,16 +45,17 @@ static var screen_scale_min: float = 0.4
 static var screen_scale_max: float = 1.0
 const REFERENCE_DISTANCE := 10.0
 static var tag_height: float = 1.62  # the avatar stands 1.37 m (72 units): the tag floats about 0.25 m over the head
-## The default enemy tag colour: a dark red (about 3.5:1 against black, 4.8:1 under the team-mate green), kept off pure red so it reads on bright maps.
-const ENEMY_COLOUR := Color(0.78, 0.10, 0.10)
-## The player's choices for [member enemy_colour] (setting `enemy_tag_colour`): the old bright red and an orange for red-green colour blindness.
-const ENEMY_COLOURS := {&"dark_red": ENEMY_COLOUR, &"red": Color(1.0, 0.25, 0.22), &"orange": Color(1.0, 0.55, 0.1)}
+## The default enemy tag colour: a full, saturated red; gs-ui fills the enemy's name plate with it under white text.
+const ENEMY_COLOUR := Color(0.92, 0.02, 0.02)
+## The player's choices for [member enemy_colour] (setting `enemy_tag_colour`; `dark_red` keeps its id so saved settings carry over,
+## and is the full red now): a lighter red and an orange for red-green colour blindness.
+const ENEMY_COLOURS := {&"dark_red": ENEMY_COLOUR, &"red": Color(1.0, 0.22, 0.18), &"orange": Color(1.0, 0.55, 0.1)}
 static var enemy_colour: Color = ENEMY_COLOUR
 static func enemy_colour_named(choice: String) -> Color:
 	return ENEMY_COLOURS.get(StringName(choice), ENEMY_COLOUR)
 
 
-const FRIEND_COLOUR := Color(0.55, 1.0, 0.55)
+const FRIEND_COLOUR := Color(0.20, 0.66, 1.0)
 static var occluder_mask: int = 0  # physics layers that hide a body from the cursor; 0 skips the test
 
 ## The server's look of the tags (cvars `mp_enemy_*`, `mp_hover_*`, `mp_team_*`, `mp_show_team_names`, `mp_tag_fade_*`; RULES): synced each frame
@@ -68,8 +69,8 @@ static var hover_fade: float = 0.25
 ## A team-mate's tag hangs [member team_offset_y] metres from the head anchor ([member tag_height]; negative = lower), its bar is
 ## [member team_bar_width] by [member team_bar_height] metres, styled 0 classic glass or 1 modern slim, and wears the name when [member show_team_names].
 static var team_offset_y: float = -0.1
-static var team_bar_width: float = 0.8
-static var team_bar_height: float = 0.065
+static var team_bar_width: float = 0.9
+static var team_bar_height: float = 0.11
 static var team_bar_style: int = 1
 static var show_team_names: bool = true
 ## Tags fade out between these distances (metres) from the eye; [member fade_end] 0 turns the fade off.
@@ -160,7 +161,7 @@ static func shows(client: int, server: int, is_team: bool, hovered: bool, hurt: 
 	return admits(client, is_team, hovered, hurt) and admits(server, is_team, hovered, hurt)
 
 
-## The colour of the bar over somebody on [param other_team]: red for an enemy, light green for a team-mate, and
+## The colour of the tag over somebody on [param other_team]: red for an enemy, blue for a team-mate, and
 ## their own side's colour when more than two sides play.
 static func bar_tone(friend: bool, other_team: int) -> Color:
 	if team_count > 2 and team_colours.has(other_team):
@@ -198,6 +199,6 @@ static func declare_settings(s: GSSettingsSchema) -> void:
 	s.add(GSSettingsDef.number(&"nametag_min_scale", screen_scale_min, 0.0, 10.0, &"video").with_description("Smallest a name tag may look on screen, against its size 10 m away. Far tags stop shrinking here. 0 is no limit."))
 	s.add(GSSettingsDef.number(&"nametag_max_scale", screen_scale_max, 0.0, 10.0, &"video").with_description("Largest a name tag may look on screen, against its size 10 m away. Close tags stop growing here. 0 is no limit."))
 	s.add(GSSettingsDef.choice(&"name_tags", &"team_hover", [&"always", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Names over other players' heads: everybody, team-mates, team-mates and whoever your cursor is on, only the cursor, or none. A server may allow fewer (mp_nametags)."))
-	s.add(GSSettingsDef.choice(&"health_bar_colour", &"team", [&"team", &"health"], &"video").with_description("Health bar colour: team colours (enemies red, team-mates light green, a side's own colour with more than two sides) or by how much health is left."))
-	s.add(GSSettingsDef.choice(&"enemy_tag_colour", &"dark_red", [&"dark_red", &"red", &"orange"], &"video").with_description("Colour of an enemy's name tag and health bar: dark red (the default), the old bright red, or orange (easier with red-green colour blindness)."))
+	s.add(GSSettingsDef.choice(&"health_bar_colour", &"team", [&"team", &"health"], &"video").with_description("Health bar colour: team colours (enemies red, team-mates blue, a side's own colour with more than two sides) or by how much health is left."))
+	s.add(GSSettingsDef.choice(&"enemy_tag_colour", &"dark_red", [&"dark_red", &"red", &"orange"], &"video").with_description("Colour of an enemy's name tag and health bar: full red (the default), a lighter red, or orange (easier with red-green colour blindness)."))
 	s.add(GSSettingsDef.choice(&"health_bars", &"smart", [&"always", &"smart", &"team", &"team_hover", &"hover", &"off"], &"video").with_description("Health bars over other players: smart is team-mates, whoever your cursor is on and anybody just hurt. A server may allow fewer (mp_hpbars)."))
