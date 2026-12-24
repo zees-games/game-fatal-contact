@@ -5,6 +5,8 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcEffects := preload("../game/fc_effects.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcPlayerNet := preload("../game/fc_player_net.gd")
+const FcRosterBots := preload("../game/fc_roster_bots.gd")
 const FcBotSpacing := preload("../game/fc_bot_spacing.gd")
 
 ## Team deathmatch must spawn each side at its own spots; a free-for-all stays random.
@@ -40,7 +42,7 @@ func _run() -> void:
 	_protection()
 	_jump_gate()
 	_bot_spacing()
-	_report_sections(ids.size() + 5, ids.size() + 5, ids.size() + 5, ids.size() * 2 + 33)
+	_report_sections(ids.size() + 5, ids.size() + 5, ids.size() + 5, ids.size() * 2 + 36)
 
 
 func _game(map: FcMap, mode: FcMode, split := true) -> FcGame:
@@ -305,18 +307,85 @@ func _bot_spacing() -> void:
 	game.start(0)
 	for _i in game.tick_rate:
 		game.tick({})
-	var bots: Array = [game.player_for(1), game.player_for(3)]
+	var bots: Array[FcPlayer] = [game.player_for(1), game.player_for(3)]
 	var here: Vector3 = game.player_for(1).controller.state.position
 	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
 	game.player_for(2).controller.state.position = here + Vector3(20.0, 0.0, 0.0)
 	var made := GSFpsCommand.new()
-	var moves: Array = [made, made]
+	var moves: Array[GSFpsCommand] = [made, made]
 	FcBotSpacing.turn(game, bots, moves)
 	var apart: float = (moves[1] as GSFpsCommand).move.x - (moves[0] as GSFpsCommand).move.x
 	_check(game.player_for(1).controller.state.is_grounded(), "the bots stand on the ground")
 	_check(apart > 0.1, "two team mates on one spot strafe apart", "%s %s" % [moves[0], moves[1]])
 	_check(made.move == Vector2.ZERO, "the brain's own command is not written")
-	var far: Array = [made]
-	FcBotSpacing.turn(game, [game.player_for(2)], far)
+	var far: Array[GSFpsCommand] = [made]
+	var alone: Array[FcPlayer] = [game.player_for(2)]
+	FcBotSpacing.turn(game, alone, far)
 	_check(far[0] == made, "a bot with nobody near keeps its command")
+	_bot_spacing_paths(game, bots)
 	game.queue_free()
+
+
+## gs-sim's pass and the script's give the same commands, and a mod's own spacing is asked with native on.
+func _bot_spacing_paths(game: FcGame, bots: Array[FcPlayer]) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var differ := 0
+	var turned := 0
+	var here: Vector3 = game.player_for(1).controller.state.position
+	var before: int = FcBotSpacing.native_passes
+	for _round in 100:
+		game.player_for(3).controller.state.position = here + Vector3(rng.randf_range(-1.0, 1.0), 0.0, rng.randf_range(-1.0, 1.0))
+		var moves: Array[GSFpsCommand] = []
+		for _bot in bots:
+			var move := GSFpsCommand.new()
+			move.move = Vector2(rng.randf_range(-0.7, 0.7), rng.randf_range(-0.7, 0.7))
+			move.yaw = rng.randf_range(-180.0, 180.0)
+			move.buttons = rng.randi_range(0, 7)
+			moves.append(move)
+		var native := _spaced(game, bots, moves, true)
+		var script := _spaced(game, bots, moves, false)
+		differ += int(native != script)
+		turned += int(native[0] != _told(moves[0]))
+	var passes: int = FcBotSpacing.native_passes - before
+	_check(differ == 0 and turned > 20, "native and script turn bots the same", "%d differ, %d turned" % [differ, turned])
+	_check(passes == (200 if GSSim.has(&"bot_spacing") else 0), "gs-sim works every pass it has the class for", str(passes))
+	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
+	var stock: RefCounted = FcBotSpacing.spacing
+	var own := GDScript.new()
+	own.source_code = "extends \"%s\"\nfunc nudge(_m: Vector2, _y: float, _p: Vector3) -> Vector2:\n\treturn Vector2(0.25, 0.5)\n" % FcBotSpacing.PATH
+	var _e := own.reload()
+	FcBotSpacing.spacing = own.new()
+	var asked: Array[GSFpsCommand] = [GSFpsCommand.new(), GSFpsCommand.new()]
+	FcBotSpacing.turn(game, bots, asked)
+	FcBotSpacing.spacing = stock
+	_check((asked[0] as GSFpsCommand).move == Vector2(0.25, 0.5), "a mod's own nudge is used with native on", str(asked[0]))
+
+
+## What [method FcBotSpacing.turn] and then [method FcBotSpacing.driven] make of [param moves], as text.
+func _spaced(game: FcGame, bots: Array[FcPlayer], moves: Array[GSFpsCommand], native: bool) -> PackedStringArray:
+	var was: bool = FcRosterBots.enabled
+	FcRosterBots.enabled = native
+	var out := PackedStringArray()
+	var plain: Array[GSFpsCommand] = moves.duplicate()
+	FcBotSpacing.turn(game, bots, plain)
+	var nets: Array[FcPlayerNet] = []
+	for i in bots.size():
+		var net := FcPlayerNet.new()
+		net.last_move = moves[i]
+		net.last_view_lag = 3.0
+		net.last_view_back = 3
+		net.last_view_tick = 3
+		net.last_view_base = 3
+		nets.append(net)
+	FcBotSpacing.driven(game, bots, nets)
+	for command: GSFpsCommand in plain:
+		out.append(_told(command))
+	for net in nets:
+		out.append("%s %s %s %s %s" % [_told(net.last_move), net.last_view_lag, net.last_view_back, net.last_view_tick, net.last_view_base])
+	FcRosterBots.enabled = was
+	return out
+
+
+func _told(command: GSFpsCommand) -> String:
+	return var_to_str([command.move, command.yaw, command.pitch, command.buttons])

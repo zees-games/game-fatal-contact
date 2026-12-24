@@ -38,7 +38,7 @@ func _drive_bots() -> void:
 		var made: Array = threaded[i] if not threaded.is_empty() else FcBots.think(game, driven[i], minds[i], tick, float(game.tick_rate))
 		driven[i].set_meta("bot_move", made[0])
 		driven[i].set_meta("bot_fire", made[1])
-	var moves: Array = []
+	var moves: Array[GSFpsCommand] = []
 	for body: FcPlayer in driven:
 		moves.append(body.get_meta("bot_move"))
 	FcBotSpacing.turn(game, driven, moves)

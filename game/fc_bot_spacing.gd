@@ -1,66 +1,107 @@
 extends RefCounted
 
-## Team mates pass through each other (mp_teamblock 0), and bots on one route walked inside one another: heads in
-## the camera. Once the thinks are made, a bot on the ground with a team mate closer than [member radius] is turned
-## away from it, by gs-bot's GSBotSpacing (gs-sim's crowd grid, or its script). A gs-bot without it changes nothing.
+## Team mates pass through each other (mp_teamblock 0), so bots on one route walked inside one another. Once the thinks
+## are made, a grounded bot with a team mate closer than [member radius] is turned away: in gs-sim (GSSimBotSpacing), else
+## by the script here around gs-bot's GSBotSpacing, which also runs for a subclass of that with hooks of its own.
 
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcPlayerNet := preload("fc_player_net.gd")
+const FcRosterBots := preload("fc_roster_bots.gd")
 const PATH := "res://addons/gs_bot/runtime/gs_bot_spacing.gd"
+## GSBotSpacing's methods the native pass answers itself.
+const HOOKS: PackedStringArray = ["pushes", "nudge", "_tie", "_script_push"]
 
 ## The cvar `bot_spacing`: metres centre to centre, 0 = off.
 static var radius := 0.9
-static var _spacing: RefCounted = null
+## The spacing in use: gs-bot's own on first need, or the one a mod put here.
+static var spacing: RefCounted = null
+## Passes worked in gs-sim since start.
+static var native_passes: int = 0
+static var _stock: GDScript = null
 static var _looked := false
+static var _native: Object = null
+static var _missing := false
 ## Each bot's nudged command, its own: the brain keeps the one it made and may repeat it, so it is never written.
-static var _turned: Dictionary = {}
+static var _turned: Dictionary[int, GSFpsCommand] = {}
+## The script passes' working rows: the commands being turned, and each living player's row by id.
+static var _moves: Array[GSFpsCommand] = []
+static var _row_of: Dictionary[int, int] = {}
 
 
-## [method turn] over the server's driven bots: [param behaviours] hold each one's last_move, in [param bots]' order.
-## A bot's command is decided on the server's present, so its view lag and bracket are cleared here too.
-static func driven(game: Object, bots: Array, behaviours: Array) -> void:
-	var moves: Array = []
-	for behaviour: Object in behaviours:
-		moves.append(behaviour.get(&"last_move"))
-		behaviour.set(&"last_view_lag", -1.0)
-		behaviour.set(&"last_view_back", -1)
-		behaviour.set(&"last_view_tick", -1)
-		behaviour.set(&"last_view_base", -1)
-	turn(game, bots, moves)
-	for i in behaviours.size():
-		behaviours[i].set(&"last_move", moves[i])
-
-
-## [param moves] (one per bot of [param bots]) with the crowded ones replaced by a turned copy.
-static func turn(game: Object, bots: Array, moves: Array) -> void:
-	if radius <= 0.0 or bots.is_empty():
-		return
+## GSSimBotSpacing, or null for the script: switched off, not in this gs-sim, or a spacing with hooks of its own.
+# hot-script: a few flag tests a tick that choose native or script, no loop
+static func _ready_native() -> Object:
 	if not _looked:
 		_looked = true
 		if ResourceLoader.exists(PATH):
-			_spacing = (load(PATH) as GDScript).new()
-	if _spacing == null:
+			_stock = load(PATH)
+			if spacing == null:
+				spacing = _stock.new()
+	if not FcRosterBots.enabled or _missing or spacing == null or not spacing.native:
+		return null
+	if GSNativeHooks.overridden(spacing, _stock, HOOKS, "bot_spacing"):
+		return null
+	if _native == null:
+		if not GSSim.has(&"bot_spacing"):
+			_missing = true
+			FcNativePhases.warn_lacks("bot_native_roster", "GSSimBotSpacing")
+			return null
+		_native = ClassDB.instantiate(&"GSSimBotSpacing")
+	return _native
+
+
+## [method turn] over the server's driven bots: [param nets] hold each one's last_move, in [param bots]' order.
+## A bot's command is decided on the server's present, so its view lag and bracket are cleared here too.
+# native-twin: GSSimBotSpacing.drive
+static func driven(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet]) -> void:
+	var native := _ready_native()
+	if native != null and native.drive(game, game.players(), bots, nets, _turned, radius, spacing.weight) >= 0:
+		native_passes += 1
+		return
+	_moves.clear()
+	for net in nets:
+		_moves.append(net.last_move)
+		net.last_view_lag = -1.0
+		net.last_view_back = -1
+		net.last_view_tick = -1
+		net.last_view_base = -1
+	turn(game, bots, _moves)
+	for i in nets.size():
+		nets[i].last_move = _moves[i]
+
+
+## [param moves] (one per bot of [param bots]) with the crowded ones replaced by a turned copy.
+# native-twin: GSSimBotSpacing.turn
+static func turn(game: Object, bots: Array[FcPlayer], moves: Array[GSFpsCommand]) -> void:
+	if radius <= 0.0 or bots.is_empty():
+		return
+	var native := _ready_native()
+	if native != null and native.turn(game, game.players(), bots, moves, _turned, radius, spacing.weight) >= 0:
+		native_passes += 1
+		return
+	if spacing == null:
 		return
 	var ids := PackedInt64Array()
 	var at := PackedVector3Array()
 	var groups := PackedInt32Array()
-	var row_of: Dictionary = {}
+	_row_of.clear()
 	for player: FcPlayer in game.players():
 		if player.controller == null or player.controller.state == null or not player.health.alive:
 			continue
 		var team: int = game.team_of(player.player_id)
-		row_of[player] = ids.size()
+		_row_of[player.player_id] = ids.size()
 		ids.append(player.player_id)
 		at.append(player.controller.state.position)
 		groups.append(team if team > 0 else -1)
-	_spacing.set(&"radius", radius)
-	var pushes: PackedVector3Array = _spacing.call(&"pushes", ids, at, groups)
+	spacing.radius = radius
+	var pushes: PackedVector3Array = spacing.pushes(ids, at, groups)
 	for i in bots.size():
-		var bot: FcPlayer = bots[i]
-		var row: int = row_of.get(bot, -1)
-		var move: GSFpsCommand = moves[i]
+		var bot := bots[i]
+		var row: int = _row_of.get(bot.player_id, -1)
+		var move := moves[i]
 		if row < 0 or move == null or pushes[row] == Vector3.ZERO or not bot.controller.state.is_grounded():
 			continue
-		var to: Vector2 = _spacing.call(&"nudge", move.move, move.yaw, pushes[row])
 		var mine: GSFpsCommand = _turned.get(bot.player_id)
 		if mine == null:
 			mine = move.duplicate_command()
@@ -68,5 +109,5 @@ static func turn(game: Object, bots: Array, moves: Array) -> void:
 		mine.yaw = move.yaw
 		mine.pitch = move.pitch
 		mine.buttons = move.buttons
-		mine.move = to
+		mine.move = spacing.nudge(move.move, move.yaw, pushes[row])
 		moves[i] = mine
