@@ -730,6 +730,7 @@ func _check_click_notice_retired(client: FcClient) -> void:
 	var kept_override: Variant = client.mouse_capture_override
 	var hud := FcHud.new()
 	add_child(hud)
+	hud.build(null)  # in the tree it processes, and an unbuilt HUD has no widgets to draw
 	client.hud = hud
 	hud.notice("Click to play. Escape again for the menu.")
 	client.mouse_capture_override = false

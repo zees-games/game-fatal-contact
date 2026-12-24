@@ -364,6 +364,10 @@ func _test_classes_and_spawns() -> void:
 func _test_classes_rest(classes: GSPlayerClassManager, spawns: GSSpawnDirector, stack: FcPlayerStack) -> void:
 	for cond in stack.spawns.conditions:
 		cond.enabled = false
+	# Scatter never draws a site a team-mate stands on: clear the points, so the spread measured is the draw's own.
+	for p in _game.players():
+		if p.player_id != 1:
+			p.controller.state.position = Vector3(10000.0, 0.0, 10000.0)
 	var counts := {}
 	for i in 150:
 		# The draw is seeded by the tick, so a live game varies it and a test must too.
