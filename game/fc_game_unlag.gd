@@ -2,6 +2,7 @@
 extends "fc_game_vars.gd"
 
 const FcSideLoops := preload("fc_side_loops.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
 const FcShownRows := preload("fc_shown_rows.gd")
 
@@ -38,6 +39,7 @@ func _resolve_stomps() -> void:
 				falls.append(down)
 	# The rules are read from here on only, so the cfg is copied for a tick with a faller.
 	_sync_stomp_config()
+	var body := Vector3(FcPlayerTunables.radius_m(), FcPlayerTunables.stand_height_m(), stomp.rules.head_tolerance)
 	for k in ids.size():
 		var id := ids[k]
 		var fall := falls[k]
@@ -45,18 +47,17 @@ func _resolve_stomps() -> void:
 		if player == null or not player.health.alive:
 			continue
 		var state: GSFpsState = player.controller.state
-		var near: Variant = _stomp_zone.near_box(AABB(state.position - _STOMP_REACH, _STOMP_REACH * 2.0), state_table(), FcSideLoops.stomps)
-		if near != null:
-			# In player_ids' order, which breaks a tie between two heads.
-			var close: PackedInt64Array = near
-			close.sort()
+		if _falls_on and _falls_under:
+			# Heads that may be under these feet, off the resident rows: the script builds no hull for the rest.
+			var beneath: PackedInt64Array = _falls.under(state_table(), id, state.position, body)
+			if beneath.is_empty():
+				continue
 			_clear_stomp_hulls()
-			for other: int in close:
+			for other: int in beneath:
 				_add_stomp_hull(other)
 			gathered = false
-		elif not gathered:
-			_gather_stomp_hulls()
-			gathered = true
+		else:
+			gathered = _near_stomp_hulls(state.position, gathered)
 		var radius: float = player.controller.tunables.radius
 		# Only the hulls under these feet: GSStomp.find refuses the rest on these same two tests, so its answer is unchanged.
 		var hulls := _stomp_hulls_under(id, state.position, radius)
@@ -83,6 +84,23 @@ func _resolve_stomps() -> void:
 			progress.record(id, FcStats.STOMPS)
 
 
+## The hulls [GSStomp] may find under feet at [param at]: those in reach of them, else everybody's, which [param gathered] says are already there.
+## Returns whether everybody's are gathered now.
+func _near_stomp_hulls(at: Vector3, gathered: bool) -> bool:
+	var near: Variant = _stomp_zone.near_box(AABB(at - _STOMP_REACH, _STOMP_REACH * 2.0), state_table(), FcSideLoops.stomps)
+	if near == null:
+		if not gathered:
+			_gather_stomp_hulls()
+		return true
+	# In player_ids' order, which breaks a tie between two heads.
+	var close: PackedInt64Array = near
+	close.sort()
+	_clear_stomp_hulls()
+	for other: int in close:
+		_add_stomp_hull(other)
+	return false
+
+
 ## Notes in Rust how fast each living player falls as the tick begins, off their own rows; false leaves
 ## [member _pre_vy] to the walk. A speed is the tick's first one, where the walk reads each at that player's turn.
 func _note_falls() -> bool:
@@ -94,6 +112,7 @@ func _note_falls() -> bool:
 	if not _falls_asked:
 		_falls_asked = true
 		_falls = FcSideLoops.create(true, &"GSSimFalls")
+		_falls_under = _falls != null and _falls.has_method(&"under")
 	if _falls == null:
 		return false
 	var owed: PackedInt64Array = _falls.note(table)
@@ -170,6 +189,8 @@ const _STOMP_REACH := Vector3(8.0, 8.0, 8.0)
 ## gs-sim's [code]GSSimFalls[/code], or null; asked for once.
 var _falls: Object = null
 var _falls_asked := false
+## Whether the library names the heads under a faller's feet (gs-sim 65).
+var _falls_under := false
 var _stomp_zone := FcPlayerZones.new()
 
 
