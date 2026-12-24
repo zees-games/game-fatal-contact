@@ -3,6 +3,7 @@ extends RefCounted
 ## `fc_breath*` cvars. It turns the local player's view, so the shot goes where the swaying sights point. A build
 ## whose fc_weapons is older than [constant LEVEL] has no sway and every call here does nothing.
 
+const FcNewerApi := preload("fc_newer_api.gd")
 const LEVEL := 86
 ## [AwAimSway]'s sounds, by the id it names them with: the files are fc_weapons' `assets/sounds/breath/`.
 const SOUNDS: Array[StringName] = [&"breath_in", &"breath_out", &"breath_gasp"]
@@ -21,6 +22,12 @@ static func make_rules() -> RefCounted:
 		return null
 	var script := FcNewerApi.script_of(&"AwSwayRules")
 	return script.new() as RefCounted if script != null else null
+
+
+## Keeps [param rules] on the server's values as [param source] reports them; nothing without rules.
+static func follow(rules: RefCounted, source: Object) -> void:
+	if rules != null:
+		rules.call(&"follow_cvars", source)
 
 
 ## The sway sounds' defs, none in a build without them.
@@ -57,10 +64,10 @@ func frame(delta: float, game: Object, player: Object, sampler: GSFpsSampler, au
 		return
 	# The sway replaces the scoped camera's drawn breathing, which moved the picture and not the shot.
 	player.set(&"sway_moves_aim", float(state.get(&"rules").get(&"scale")) > 0.0)
-	var arsenal: GSArsenal = player.get(&"arsenal")
+	var arsenal: GSWeaponArsenal = player.get(&"arsenal")
 	var def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
-	var fitting: Object = arsenal.fitting_at(arsenal.current_slot()) if def != null else null
-	var ids: Array = fitting.call(&"ids") if fitting != null else []
+	var fitting: GSWeaponFitting = arsenal.fitting_ref(arsenal.current_slot()) if def != null else null
+	var ids: Array = fitting.ids() if fitting != null else []
 	var moved: Vector2 = state.call(&"step", delta, def, ids, bool(player.get(&"aim_held")), key_held, active and def != null)
 	if moved != Vector2.ZERO and sampler != null:
 		# look_at_angles drops the mouse motion not yet applied, so apply it first.
@@ -71,10 +78,20 @@ func frame(delta: float, game: Object, player: Object, sampler: GSFpsSampler, au
 			var _v := audio.play(id)
 
 
-## Takes the dash off [param move] while its key holds the breath behind a scope.
-func take_dash(move: GSFpsCommand, player: Object, key_held: bool) -> void:
-	if _aim == null or player == null:
+## Takes the sprint key's bit off [param move] while it holds the breath behind a scope, so it does not dash, and
+## undoes the press for a sprint toggle. Call after the aim is read for this tick. [param drives] false (typing, a
+## menu) means no key is held. With dash on, the key stays taken after unscoping until it comes up.
+func take_dash(move: GSFpsCommand, player: Object, sampler: GSFpsSampler, key_held: bool, drives: bool) -> void:
+	var controller := player.get(&"controller") as GSFpsController if player != null else null
+	if _aim == null or controller == null:
 		return
-	var arsenal: GSArsenal = player.get(&"arsenal")
-	if arsenal != null and bool(_aim.call(&"takes_key", arsenal.current_def(), bool(player.get(&"aim_held")), key_held)):
-		move.set_button(GSFpsCommand.BUTTON_SPRINT, false)
+	var tunables: GSFpsTunables = controller.tunables
+	# A tap shorter than a tick is only in the sampled command; a sprint toggle's bit is not the key.
+	var held := drives and (key_held or (not tunables.sprint_toggle and move.is_pressed(GSFpsCommand.BUTTON_SPRINT)))
+	var arsenal: GSWeaponArsenal = player.get(&"arsenal")
+	var def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
+	if not bool(_aim.call(&"takes_key", def, bool(player.get(&"aim_held")), held, tunables.dash_enabled)): # perf-lint: allow dynamic_call
+		return
+	move.set_button(GSFpsCommand.BUTTON_SPRINT, false)
+	if tunables.sprint_toggle and sampler != null:
+		sampler.set(&"_sprint_on", false) # perf-lint: allow dynamic_call
