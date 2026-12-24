@@ -243,10 +243,9 @@ func _build_loadouts(with_command := true) -> GSResult:
 		var _warmed := warm_muzzle_bounds()
 	return GSResult.success(null)
 
-## Measures, once per process, the models of every weapon whose row gives no muzzle distance (the knife, the
-## derringer, the grenades). The wall-barrel aim reads that distance inside the simulated tick, and the first read
-## loaded the .glb there: a hitch and the model's import warnings on a server's tick. Every gun's muzzle attachments are
-## measured with them, for the same reason. Returns how many models and pairs were measured.
+## Once per process, measures the models of weapons whose row gives no muzzle distance, and every gun's attachments:
+## the wall-barrel aim reads them in the simulated tick, where a first .glb load hitched a server.
+## Returns how many models and pairs were measured.
 static func warm_muzzle_bounds() -> int:
 	var loaded := 0
 	for art: AwWeaponVisual in AwWeaponArtTable.table().values():

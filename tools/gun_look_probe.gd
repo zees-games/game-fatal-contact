@@ -1,17 +1,15 @@
 extends "fp_light_probe.gd"
 
 ## One cause at a time of a flat or soft first-person gun: a paused real-match frame, drawn once per variant. Run by gpu.sh shot.
-##   --variants "shipped;raw=raw:1;key2=key:2+fill:0.5"   name=knob:value+knob:value; tools/gun_look_measure.py measures the frames.
-## Prints one `GUNCOST {json}` per variant: median GPU and CPU ms of the main view, and the video memory in use.
-## Saves <map>_<weapon>_<variant>.png and <map>_<weapon>__mask.png (the gun's own pixels are magenta).
+##   --variants "shipped;raw=raw:1;key2=key:2+fill:0.5"   name=knob:value+knob:value; tools/gun_look_measure.py measures.
+## Prints `GUNCOST {json}` per variant (GPU/CPU ms, video memory); saves <map>_<weapon>_<variant>.png and __mask.png (gun in magenta).
 
 const SETTLE_FRAMES := 8
 const COST_FRAMES := 90
 
-## Material knobs: raw, metal, rough, spec, detail, detail_n, normal, ngreen (1: green inverted), lift, source (1 painted, 2 BC7, 3 BC1).
-## Light knobs: key, fill, lightlayers (the view lights' own layer mask). Picture knobs: ambient, exposure, contrast, saturation, reflect,
-## msaa, taa, fxaa, scale, bias, preset (0 low to 3 ultra, through the settings menu's own Quality row), blur (GSFxGraphics.texture_blur;
-## 3 is the blur low and medium had before gs-fx level 22), overlay (1: the wall-free pass draws the gun, as when it touches a wall), first ([method _first_live]).
+## Materials: raw, metal, rough, spec, detail, detail_n, normal, ngreen (1: green inverted), lift, source (1 painted, 2 BC7, 3 BC1).
+## Light and picture: key, fill, lightlayers, ambient, exposure, contrast, saturation, reflect, msaa, taa, fxaa, scale, bias, preset
+## (Quality row, 0-3), blur (GSFxGraphics.texture_blur), overlay (1: the wall-free pass draws the gun), first ([method _first_live]).
 var variants: PackedStringArray = ["shipped", "raw=raw:1", "nodetail=detail:0", "nolights=key:0+fill:0"]
 
 
