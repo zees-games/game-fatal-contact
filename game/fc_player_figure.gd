@@ -362,19 +362,17 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		c.sprint_grip = Vector3(0.06, 1.16, -0.22)
 		c.sprint_turn = Vector3(-12.0, 52.0, 0.0)
 		if c.id == &"sniper":
-			# The marksman and the sniper: a long stock runs back past the chest, so the gun is held a little lower than the rifles,
-			# turned less, and the support hand takes it nearer in (its reach is about 0.4 m). Held at 0.73 m it read as carried at
-			# the waist, through the hip (FC third-person audit, headless_figure_holds).
-			c.ready_grip = Vector3(0.07, 1.17, -0.24)
-			c.ready_turn = Vector3(-3.0, 36.0, 0.0)
-			c.sprint_grip = Vector3(0.08, 1.12, -0.25)
-			c.sprint_turn = Vector3(-6.0, 36.0, 0.0)
-			c.aim_grip = Vector3(0.08, 1.14, -0.24)
-			c.aim_turn = Vector3(0.0, 16.0, 0.0)
-			c.reload_grip = Vector3(0.10, 1.18, -0.26)
+			# The marksman and the sniper are held chest high, not at the hip (headless_figure_holds), and canted flat: the Rail Rifle's
+			# top stands 0.19 m over the palm, so upright at that height it blocks the view over the shoulder (headless_figure_carry).
+			# The aim pose stays the addon's: a shot blends to it, and higher than stock it lifts the gun over the shoulder.
+			c.ready_grip = Vector3(0.11, 0.955, -0.24)
+			c.ready_turn = Vector3(-2.0, 30.0, 75.0)
+			c.sprint_grip = Vector3(0.12, 0.915, -0.25)
+			c.sprint_turn = Vector3(-2.0, 30.0, 75.0)
+			c.reload_grip = Vector3(0.10, 0.975, -0.26)
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
-			c.swap_grip = Vector3(0.10, 1.08, -0.23)
-			c.swap_turn = Vector3(-14.0, 26.0, 0.0)
+			c.swap_grip = Vector3(0.13, 0.895, -0.22)
+			c.swap_turn = Vector3(-5.0, 24.0, 75.0)
 		c.support = Vector3(0.0, 0.0 if c.id == &"sniper" else -0.02, -0.34 if c.id == &"sniper" else -0.42)
 		if c.id != &"sniper":
 			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head bone aimed level;
