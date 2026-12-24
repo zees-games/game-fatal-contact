@@ -178,7 +178,7 @@
   "licence": "MIT",
   "author": "Fatal Contact contributors",
   "url": "https://github.com/zees-games/game-fatal-contact/blob/main/tools/make_ui_audio.py",
-  "title": "Generated UI, hit and announcer audio (synthesised by tools/make_ui_audio.py; announcer voice is the flite rms text-to-speech voice, BSD-style licence, https://github.com/festvox/flite; no third-party recordings)"
+  "title": "Generated hit sounds (tools/make_ui_audio.py) and announcer, medal and objective lines (tools/make_announcer.py; voice is Kokoro-82M am_michael, Apache 2.0 weights, https://huggingface.co/hexgrad/Kokoro-82M; no third-party recordings)"
  },
  {
   "paths": [

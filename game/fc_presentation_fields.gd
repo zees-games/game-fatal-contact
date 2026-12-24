@@ -48,10 +48,6 @@ const WALL_RUN_SOUND := &"wall_run"
 const WALL_JUMP_SOUND := &"wall_jump"
 
 
-## Seconds between one kill's medal sounds; the HUD's `MedalRow.STAGGER_SEC`.
-const MEDAL_STAGGER_SEC := 0.14
-
-
 ## How far an explosion shakes the camera, and how hard at its centre.
 const EXPLOSION_SHAKE_RANGE := 18.0
 const EXPLOSION_SHAKE := 0.6

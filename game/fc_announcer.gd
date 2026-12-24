@@ -1,7 +1,7 @@
 extends RefCounted
 ## The arena announcer: which spoken line a kill, streak, round or match end earns, and when it may play. Pure logic with an
 ## injected clock; the presentation plays what [method next_line] returns. Each line has a threshold (0 = off); one line at a
-## time with a gap after it, and a line older than [member stale_sec] is dropped. Recordings: tools/make_ui_audio.py.
+## time with a gap after it, and a line older than [member stale_sec] is dropped. Recordings: tools/make_announcer.py.
 
 ## Line id -> [default threshold, priority (higher wins a tie)].
 ## Thresholds: kills inside the multi-kill window for the multi lines, the unbroken streak for the
@@ -24,11 +24,17 @@ const LINES := {
 	&"prepare_to_fight": [1, 65],
 	&"last_man_standing": [1, 105],
 }
+## Spoken medals with no line of their own -> priority. They queue here so one voice never talks
+## over itself; their sound id is the medal's.
+const CUES := {
+	&"medal_revenge": 45, &"medal_shutdown": 44, &"medal_nemesis": 43,
+	&"medal_no_scope": 42, &"medal_long_shot": 41, &"medal_point_blank": 40,
+}
 const MULTI_LINES: Array[StringName] = [&"double_kill", &"multi_kill", &"mega_kill", &"ultra_kill", &"monster_kill"]
 const STREAK_LINES: Array[StringName] = [&"killing_spree", &"rampage", &"dominating", &"unstoppable", &"godlike"]
 const SOUND_PREFIX := "announce_"
-## What a spoken line takes to say, seconds; the recordings are all under this.
-const LINE_SEC := 1.1
+## What a spoken line takes to say, seconds; only a reverb tail runs past it.
+const LINE_SEC := 1.6
 
 ## Seconds of silence after a line; 0 = lines may follow at once (they still never overlap).
 var gap_sec := 0.35
@@ -48,7 +54,7 @@ var _deaths := 0
 
 
 static func sound_id(line: StringName) -> StringName:
-	return StringName(SOUND_PREFIX + String(line))
+	return line if CUES.has(line) else StringName(SOUND_PREFIX + String(line))
 
 
 func threshold(line: StringName) -> int:
@@ -119,6 +125,17 @@ func request(line: StringName, now: float) -> void:
 	if not LINES.has(line) or threshold(line) <= 0:
 		return
 	_queue.append([line, int((LINES[line] as Array)[1]), now])
+
+
+## A spoken medal, said in turn; anything that is not in [constant CUES] is ignored.
+func request_cue(id: StringName, now: float) -> void:
+	if CUES.has(id):
+		_queue.append([id, int(CUES[id]), now])
+
+
+## A flag or point call is being said now: queued lines wait it out.
+func hold(now: float) -> void:
+	_busy_until = maxf(_busy_until, now + LINE_SEC + gap_sec)
 
 
 ## The line to play now, or &"" when none is waiting or one is still being said. Highest priority

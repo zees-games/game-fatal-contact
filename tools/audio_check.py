@@ -29,7 +29,9 @@ CATS = {
     "ambience": (-42, -26, 2400, 0.50, 99),
 }
 ANNOUNCER = ("first_blood double_kill multi_kill mega_kill ultra_kill monster_kill killing_spree rampage dominating "
-             "unstoppable godlike headshot humiliation flawless_victory prepare_to_fight last_man_standing").split()
+             "unstoppable godlike headshot humiliation flawless_victory prepare_to_fight last_man_standing "
+             "medal_triple_kill medal_revenge medal_shutdown medal_point_blank medal_no_scope medal_long_shot medal_nemesis "
+             "flag_taken_by_me flag_taken flag_lost flag_dropped_by_me flag_captured point_captured point_lost").split()
 
 
 def category(p):

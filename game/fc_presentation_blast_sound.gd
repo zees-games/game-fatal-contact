@@ -48,25 +48,27 @@ const RECORDED := {
 	&"announce_flawless_victory": [&"fc", "flawless_victory", 1, 0.0, 1.0, 1.0],
 	&"announce_prepare_to_fight": [&"fc", "prepare_to_fight", 1, 0.0, 1.0, 1.0],
 	&"announce_last_man_standing": [&"fc", "last_man_standing", 1, 0.0, 1.0, 1.0],
-	&"medal_first_blood": [&"stock", "announcer/target_eliminated", 1, 0.0, 1.0, 1.0],
-	&"medal_headshot": [&"stock", "announcer/perfect", 1, 0.0, 1.0, 1.0],
-	&"medal_double_kill": [&"stock", "announcer/combo", 1, 0.0, 1.0, 1.0],
-	&"medal_triple_kill": [&"stock", "announcer/multikill", 1, 0.0, 1.0, 1.0],
-	&"medal_multi_kill": [&"stock", "announcer/godlike", 1, 0.0, 1.0, 1.0],
-	&"medal_revenge": [&"stock", "announcer/eliminated", 1, 0.0, 1.0, 1.0],
-	&"medal_shutdown": [&"stock", "announcer/combo_breaker", 1, 0.0, 1.0, 1.0],
-	&"medal_point_blank": [&"stock", "announcer/target_destroyed", 1, 0.0, 1.0, 1.0],
-	&"medal_no_scope": [&"stock", "announcer/fantastic", 1, 0.0, 1.0, 1.0],
-	&"medal_long_shot": [&"stock", "announcer/sniper", 1, 0.0, 1.0, 1.0],
-	&"medal_nemesis": [&"stock", "announcer/untouchable", 1, 0.0, 1.0, 1.0],
+	&"medal_first_blood": [&"fc", "first_blood", 1, 0.0, 1.0, 1.0],
+	&"medal_headshot": [&"fc", "headshot", 1, 0.0, 1.0, 1.0],
+	&"medal_double_kill": [&"fc", "double_kill", 1, 0.0, 1.0, 1.0],
+	&"medal_triple_kill": [&"fc", "medal_triple_kill", 1, 0.0, 1.0, 1.0],
+	&"medal_multi_kill": [&"fc", "multi_kill", 1, 0.0, 1.0, 1.0],
+	&"medal_revenge": [&"fc", "medal_revenge", 1, 0.0, 1.0, 1.0],
+	&"medal_shutdown": [&"fc", "medal_shutdown", 1, 0.0, 1.0, 1.0],
+	&"medal_point_blank": [&"fc", "medal_point_blank", 1, 0.0, 1.0, 1.0],
+	&"medal_no_scope": [&"fc", "medal_no_scope", 1, 0.0, 1.0, 1.0],
+	&"medal_long_shot": [&"fc", "medal_long_shot", 1, 0.0, 1.0, 1.0],
+	&"medal_nemesis": [&"fc", "medal_nemesis", 1, 0.0, 1.0, 1.0],
 	# Spoken where a flag changed hands for a team, a plain cue for a drop or a return.
-	&"flag_taken_by_me": [&"stock", "announcer/lets_go", 1, 0.0, 1.0, 1.0],
-	&"flag_taken": [&"stock", "announcer/go_go_go", 1, 0.0, 1.0, 1.0],
-	&"flag_lost": [&"stock", "announcer/enemy_captured", 1, 0.0, 1.0, 1.0],
-	&"flag_lost_back": [&"stock", "announcer/target_lost", 1, 0.0, 1.0, 1.0],
+	&"flag_taken_by_me": [&"fc", "flag_taken_by_me", 1, 0.0, 1.0, 1.0],
+	&"flag_taken": [&"fc", "flag_taken", 1, 0.0, 1.0, 1.0],
+	&"flag_lost": [&"fc", "flag_lost", 1, 0.0, 1.0, 1.0],
+	&"flag_lost_back": [&"fc", "flag_dropped_by_me", 1, 0.0, 1.0, 1.0],
 	&"flag_dropped": [&"stock", "interface/drop", 1, 0.0, 1.0, 1.0],
 	&"flag_returned": [&"stock", "interface/confirm_bright", 1, 0.0, 1.0, 1.0],
-	&"flag_captured": [&"stock", "announcer/point_captured", 1, 0.0, 1.0, 1.0],
+	&"flag_captured": [&"fc", "flag_captured", 1, 0.0, 1.0, 1.0],
+	&"point_captured": [&"fc", "point_captured", 1, 0.0, 1.0, 1.0],
+	&"point_lost": [&"fc", "point_lost", 1, 0.0, 1.0, 1.0],
 	&"vote_start": [&"stock", "interface/question", 1, 0.0, 1.0, 1.0],
 	&"vote_end": [&"stock", "interface/confirm_long", 1, 0.0, 1.0, 1.0],
 	&"vote_warning": [&"stock", "interface/bong", 1, 0.0, 1.0, 1.0],
@@ -79,7 +81,7 @@ const RECORDED := {
 
 
 const STOMP_SOUND := &"stomp"
-## Fatal Contact's own generated feedback and announcer audio (tools/make_ui_audio.py).
+## Fatal Contact's own generated hit sounds (tools/make_ui_audio.py) and spoken lines (tools/make_announcer.py).
 const FC_AUDIO_DIR := "res://assets/audio"
 
 
@@ -93,6 +95,8 @@ const FLAG_VOICES := {
 	&"flag_dropped": GSAudioSynth.Voice.BLIP,
 	&"flag_returned": GSAudioSynth.Voice.PICKUP,
 	&"flag_captured": GSAudioSynth.Voice.SPAWN,
+	&"point_captured": GSAudioSynth.Voice.SPAWN,
+	&"point_lost": GSAudioSynth.Voice.DENY,
 }
 
 const MEDAL_VOICES := {

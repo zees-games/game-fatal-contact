@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Generate Fatal Contact's own feedback and announcer audio into assets/audio/ (original, no samples).
+"""Generate Fatal Contact's own hit sounds into assets/audio/ (original, no samples).
 
-    FLITE=/path/to/flite python3 -I tools/make_ui_audio.py [--slice hit|announcer|all]
+    python3 -I tools/make_ui_audio.py
 
-Everything is synthesised: hit sounds from the shared dot-audio foley primitives (noise bursts and
-low thuds); announcer lines from the flite `rms` text-to-speech voice (BSD-style licence) pitched
-down, band-limited, saturated and layered over a synthesised low sub hit. Nothing is taken from any
-recorded game. Needs numpy, scipy, ffmpeg; foley.py comes from dot-audio (FOLEY_DIR or ~/godot).
+Synthesised from the shared dot-audio foley primitives (noise bursts and low thuds). Spoken lines are
+tools/make_announcer.py. Needs numpy, scipy, ffmpeg; foley.py comes from FOLEY_DIR or ~/godot.
 """
-import argparse, os, subprocess, sys, tempfile, zlib
+import os, sys
 from pathlib import Path
 import numpy as np
 
@@ -18,16 +16,6 @@ import foley as F  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "assets/audio"
 RATE = F.RATE
-
-LINES = {  # file stem -> spoken text
-    "first_blood": "first blood", "double_kill": "double kill", "multi_kill": "multi kill",
-    "mega_kill": "mega kill", "ultra_kill": "ultra kill", "monster_kill": "monster kill",
-    "killing_spree": "killing spree", "rampage": "rampage", "dominating": "dominating",
-    "unstoppable": "unstoppable", "godlike": "god like", "headshot": "head shot",
-    "humiliation": "humiliation", "flawless_victory": "flawless victory",
-    "prepare_to_fight": "prepare to fight", "last_man_standing": "last man standing",
-}
-
 
 def hits():
     rng = np.random.default_rng(7)
@@ -48,41 +36,10 @@ def hits():
     return {k: F.finish(F.lowpass(v, 5200), -3.0, 12.0) for k, v in out.items()}
 
 
-def speak(text):
-    flite = os.environ.get("FLITE", "flite")
-    with tempfile.TemporaryDirectory() as d:
-        w = Path(d) / "s.wav"
-        subprocess.run([flite, "-voice", "rms", "-t", text, "-o", str(w)], check=True, capture_output=True)
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(w), "-af",
-                              "asetrate=%d,aresample=%d,highpass=f=90,lowpass=f=4800" % (int(RATE * 0.84), RATE),
-                              "-f", "f32le", "-ac", "1", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def announcer(stem, text):
-    v = speak(text)
-    v = v / max(np.max(np.abs(v)), 1e-9)
-    v = np.tanh(2.2 * v) / np.tanh(2.2)                       # arena-PA saturation
-    v = v + 0.35 * np.concatenate([np.zeros(int(0.045 * RATE)), v[:-int(0.045 * RATE)]]) * 0.6   # short slap
-    v = F.lowpass(v, 4200)
-    n = len(v) + int(0.25 * RATE)
-    rng = np.random.default_rng(zlib.crc32(stem.encode()))
-    sub = F.thud(rng, 85, 42, 0.45, 0.12, 1.0, 0.1)
-    x = F.mix([(0, sub, -6), (0.03, v / np.max(np.abs(v)), 0)], n / RATE)
-    return F.finish(x, -3.0, 40.0)
-
-
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--slice", default="all")
-    a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    if a.slice in ("hit", "all"):
-        for k, x in hits().items():
-            F.to_ogg(x, OUT / (k + ".ogg"), 4)
-    if a.slice in ("announcer", "all"):
-        for k, t in LINES.items():
-            F.to_ogg(announcer(k, t), OUT / (k + ".ogg"), 4)
+    for k, x in hits().items():
+        F.to_ogg(x, OUT / (k + ".ogg"), 4)
 
 
 if __name__ == "__main__":

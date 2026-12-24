@@ -169,21 +169,12 @@ func on_body_hit(victim: int, point: Vector3, eye: Vector3) -> void:
 	var _splat := blood.on_body_hit(victim, point, eye)
 
 
-## A kill's medals, each its own sound, staggered as the HUD staggers their popups.
+## A kill's medals: the announcer says them in turn (the HUD staggers their popups).
 func on_medals(medals: Array) -> void:
-	if audio == null:
-		return
-	for i in range(medals.size()):
+	for medal in medals:
 		# The announcer's lines (first blood, headshot, the multi kills) replace these medals' own cues.
-		if ANNOUNCED_MEDALS.has(int(medals[i])):
-			continue
-		var id := FcAwards.medal_sound(int(medals[i]))
-		if i == 0 or not is_inside_tree():
-			var _v := audio.play(id)
-		else:
-			get_tree().create_timer(MEDAL_STAGGER_SEC * float(i)).timeout.connect(
-				func() -> void: if audio != null: audio.play(id)
-			)
+		if not ANNOUNCED_MEDALS.has(int(medal)):
+			announcer.request_cue(FcAwards.medal_sound(int(medal)), Time.get_ticks_msec() * 0.001)
 
 
 ## A head stomp at [param at]: the configured sound and effect, heard and seen by everybody.
@@ -215,14 +206,21 @@ func on_flag_event(what: StringName, flag_team: int, by_me: bool, my_team: int) 
 		&"captured":
 			id = &"flag_captured"
 	if id != &"":
-		var _v := audio.play(id)
+		_say_objective(id)
 
 
 ## A control point changed hands (what: captured or swept), [param ours] when this player's side took it.
 func on_point_event(what: StringName, ours: bool) -> void:
 	if audio == null or (what != &"captured" and what != &"swept"):
 		return
-	var _v := audio.play(&"flag_captured" if ours else &"flag_lost")
+	_say_objective(&"point_captured" if ours else &"point_lost")
+
+
+## Plays a flag or point call at once; the spoken ones keep the announcer quiet meanwhile.
+func _say_objective(id: StringName) -> void:
+	var _v := audio.play(id)
+	if id != &"flag_dropped" and id != &"flag_returned":
+		announcer.hold(Time.get_ticks_msec() * 0.001)
 
 
 ## The grunt scales with the damage (a graze is quieter and higher than a heavy hit) and is left to
