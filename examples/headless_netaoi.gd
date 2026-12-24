@@ -89,6 +89,8 @@ func _unsent() -> void:
 	print("arena: players the server stopped sending")
 	var server := _game(true)
 	var server_net := _manager(true, 1)
+	# The ticks below run faster than real time, and the interest linger is two seconds of the snapshot clock.
+	server_net.config.snapshot_clock_from_tick = true
 	var server_bridge := _bridge(server, server_net)
 	var client := _game(false)
 	var client_net := _manager(false, 2)
