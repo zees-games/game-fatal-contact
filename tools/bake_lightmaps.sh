@@ -42,6 +42,9 @@ if [[ -z "${BAKE_LOCAL:-}" && -x ../gpu.sh ]]; then
     ../gpu.sh exec timeout "${GPU_TIMEOUT:-1800}" xvfb-run -a -s "-screen 0 1280x720x24" \
         gpu/bin/godot --path "gpu/godot/$project" --rendering-driver vulkan --gpu-index "${GPU_INDEX:-0}" \
         "${bake[@]}" > "$log" 2>&1 || true
+    # The shade's floor (maps/fc_light_floor.gd), on the fresh bake before it comes back.
+    ../gpu.sh exec timeout 600 gpu/bin/godot --headless --path "gpu/godot/$project" \
+        res://tools/lightmap_floor.tscn >> "$log" 2>&1 || true
     ../gpu.sh pull "$project" lightmaps
 else
     GODOT="${GODOT:-godot}"
@@ -51,9 +54,12 @@ else
     ls lightbake_work/*.tscn >/dev/null 2>&1 || { echo "no bake scenes were written" >&2; exit 1; }
     xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver vulkan "${bake[@]}" \
         > "$log" 2>&1 || true
+    "$GODOT" --headless --path . res://tools/lightmap_floor.tscn >> "$log" 2>&1 || true
 fi
 
 grep -E '^GS_BAKE' "$log" || true
 grep -q '^GS_BAKE end' "$log" || { echo "the bake did not finish; see $log" >&2; exit 1; }
 ! grep -q '^GS_BAKE fail' "$log" || exit 1
+grep -q '^LIGHTMAP_FLOOR ok' "$log" && ! grep -q '^LIGHTMAP_FLOOR fail' "$log" \
+    || { echo "the light floor was not applied; see $log" >&2; exit 1; }
 ls -l lightmaps/
