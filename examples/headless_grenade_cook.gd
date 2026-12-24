@@ -2,9 +2,13 @@ extends Node
 ## A grenade with its pin out, through [method FcGame.tick]: cooked in the hand, dropped live, frozen, the drop key held,
 ## and a pin pulled inside the cooldown.
 
-const FcGrenadeCook := preload("res://game/fc_grenade_cook.gd")
+const FcGrenadeCook := preload("../game/fc_grenade_cook.gd")
 
-const Wiring := preload("res://game/fc_weapon_drop_wiring.gd")
+const FcGame := preload("../game/fc_game.gd")
+const FcPlayer := preload("../game/fc_player.gd")
+const FcMap := preload("../maps/fc_map.gd")
+const FcMode := preload("../game/fc_mode.gd")
+const Wiring := preload("../game/fc_weapon_drop_wiring.gd")
 const TICK_RATE := 64
 const ME := 41
 const EXPECTED_CHECKS := 12
