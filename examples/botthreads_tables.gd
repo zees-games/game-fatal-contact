@@ -20,3 +20,22 @@ static func diff(a: GSBotContactTable, b: GSBotContactTable) -> String:
 		if x != y:
 			out.append("%s %s / %s" % [column, str(x).left(400), str(y).left(400)])
 	return "; ".join(out)
+
+
+## The first window where digests [param a] and [param b] differ, or -1.
+static func first_window(a: PackedStringArray, b: PackedStringArray) -> int:
+	for i in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return i
+	return -1
+
+
+## Where two runs' raw windows first differ: window, entry and both entries (a bot's command, then its position).
+static func first_entry_diff(a: Array, b: Array) -> String:
+	for w in mini(a.size(), b.size()):
+		var x: PackedStringArray = a[w]
+		var y: PackedStringArray = b[w]
+		for e in mini(x.size(), y.size()):
+			if x[e] != y[e]:
+				return "window %d entry %d: %s / %s" % [w, e, x[e], y[e]]
+	return "none"

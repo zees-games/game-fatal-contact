@@ -88,6 +88,7 @@ var _stood: Variant = null
 ## The view tick of that rewind, and whether it blended the shooter's bracket (FcNetBridge.shot_feet).
 var _stood_view := -1.0
 var _stood_blended := false
+var _watched_native := 0
 ## Ticks between taps this round: the gun's refire, at least [constant TAP_TICKS].
 var _tap_ticks := TAP_TICKS
 ## A round as it is played rather than with the gun's noise zeroed: the tuning kept, the aim button held all round (scoped), the range [member _range] when above 0, the target walking at
@@ -403,10 +404,31 @@ static func angles_to(from: Vector3, to: Vector3) -> Vector2:
 
 ## One server tick of the link; returns the command tick fired on, or -1.
 ## [param side] is where on the drawn torso the shot goes: -1 its left edge, 0 its middle, 1 its right edge.
+## A shot gs-sim traces never calls `rewind_fn`: it is handed who was shown where, so that is read here too.
+func _watch_native_rewind() -> void:
+	var native: RefCounted = _server_game._rust_tick.guns.shots.native
+	if native == null or native.get_instance_id() == _watched_native:
+		return
+	_watched_native = native.get_instance_id()
+	var shown: Callable = native.shown
+	native.shown = func(shooter: int, view_tick: float) -> PackedFloat64Array:
+		var rows: PackedFloat64Array = shown.call(shooter, view_tick)
+		if shooter == SHOOTER:
+			for i in range(0, rows.size(), 5):
+				if int(rows[i]) == _target:
+					_stood = Vector3(rows[i + 1], rows[i + 2], rows[i + 3])
+					_stood_view = view_tick
+					_stood_blended = not _server_bridge._shot_source(_target, SHOOTER, view_tick, false).is_empty()
+		return rows
+	# The world holds the old Callable until the map is sent again.
+	native.set("_space_key", [] as Array[int])
+
+
 func _step_once(slot: int, firing: bool, index: int, side: int) -> int:
 	_step += 1
 	var k := _step
 	var fired := -1
+	_watch_native_rewind()
 
 	_deliver_down(k)
 

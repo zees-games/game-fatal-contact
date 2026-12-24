@@ -14,6 +14,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcSimServer := preload("../game/fc_sim_server.gd")
 const FcBotContacts := preload("../game/fc_bot_contacts.gd")
 const FcBotThinkMt := preload("../game/fc_bot_think_mt.gd")
+const FcBotThinkAll := preload("../game/fc_bot_think_all.gd")
 const FcBotsWorldNav := preload("../game/fc_bots_world_nav.gd")
 
 ## `bot_threads`: 24 bots on dm_box play a deathmatch at threads 0, 0 again, 1, 4 and 8 with
@@ -58,6 +59,8 @@ func _run() -> void:
 	var digests: Array[PackedStringArray] = []
 	var kills: Array[int] = []
 	var parallel: Array[int] = []
+	# gs-sim's think-all leaves no brain for the workers: the threaded path is played with it off, the switches with it on.
+	FcBotThinkAll.on = false
 	for count: int in THREADS:
 		var played := await _play(count)
 		digests.append(played[0])
@@ -69,20 +72,24 @@ func _run() -> void:
 		_check(digests[i] == digests[0], "bot_threads %d plays the match thread 0 plays (%d kills)" % [THREADS[i], kills[i]])
 	_check(parallel[2] > 100 and parallel[3] > 100 and parallel[4] > 100, "the brains really ran through the parallel path (%d, %d, %d ticks)" % [parallel[2], parallel[3], parallel[4]])
 	_check(parallel[0] == 0, "and bot_threads 0 never did")
+	FcBotThinkAll.on = true
 	await _switches_play_the_same(digests[0])
 	_done()
 
 	_section("bot_native_contacts: gs-sim builds the script's contacts")
 	await _contacts_parity(digests[0])
 	_done()
+	FcBotThinkAll.on = false
 	_section("bot_native_think_mt: the threaded native perceive plays the script's match")
 	await _think_mt_plays_the_same(digests[0])
 	_done()
 
+	FcBotThinkAll.on = true
 	_section("bot_native_refresh: gs-sim's refresh (contacts, hearing) plays the script's 31-bot matches")
 	await _refresh_parity()
 	_done()
 
+	FcBotThinkAll.on = false
 	_section("the brain profile (--brain-us) times brains on bot threads")
 	await _brain_phases_threaded(digests[0])
 	_done()
@@ -99,6 +106,7 @@ func _run() -> void:
 	_check(not FcBotThreads.active(64), "bot_threads 0 is off at any count")
 	_done()
 
+	FcBotThinkAll.on = true
 	_section("the live shell's gs-bot 26 path plays the same match")
 	await _older_api()
 	_done()
@@ -116,34 +124,15 @@ func _imported_map() -> void:
 		var off_again := await _play(0, IMPORTED_MAP)
 		var on := await _play(4, IMPORTED_MAP)
 		var one := await _play(1, IMPORTED_MAP)
-		var first_diff := _first_window(off[0], on[0])
-		var first_off_diff := _first_window(off[0], off_again[0])
-		print("imported: first differing window: off vs off-again %d, off vs on %d, off vs threads 1 %d (of %d)" % [first_off_diff, first_diff, _first_window(off[0], one[0]), off[0].size()])
+		var first_diff := Tables.first_window(off[0], on[0])
+		var first_off_diff := Tables.first_window(off[0], off_again[0])
+		print("imported: first differing window: off vs off-again %d, off vs on %d, off vs threads 1 %d (of %d)" % [first_off_diff, first_diff, Tables.first_window(off[0], one[0]), off[0].size()])
 		if first_off_diff >= 0 or first_diff >= 0:
-			print("imported: off vs off-again %s" % _first_entry_diff(off[7], off_again[7]))
-			print("imported: off vs on %s" % _first_entry_diff(off[7], on[7]))
+			print("imported: off vs off-again %s" % Tables.first_entry_diff(off[7], off_again[7]))
+			print("imported: off vs on %s" % Tables.first_entry_diff(off[7], on[7]))
 		_check(off[0] == off_again[0], "two runs on one thread are identical on %s too" % IMPORTED_MAP)
 		_check(off[0] == on[0] and off[0].size() > 5, "bot_threads 4 plays the %s match thread 0 plays (%d, %d kills)" % [IMPORTED_MAP, off[1], on[1]])
 		_check(on[2] > 50 and off[2] == 0, "through the parallel path (%d ticks)" % on[2])
-
-
-## The first window where digests [param a] and [param b] differ, or -1.
-static func _first_window(a: PackedStringArray, b: PackedStringArray) -> int:
-	for i in mini(a.size(), b.size()):
-		if a[i] != b[i]:
-			return i
-	return -1
-
-
-## Where two runs' raw windows first differ: window, entry and both entries (a bot's command, then its position).
-static func _first_entry_diff(a: Array, b: Array) -> String:
-	for w in mini(a.size(), b.size()):
-		var x: PackedStringArray = a[w]
-		var y: PackedStringArray = b[w]
-		for e in mini(x.size(), y.size()):
-			if x[e] != y[e]:
-				return "window %d entry %d: %s / %s" % [w, e, x[e], y[e]]
-	return "none"
 
 
 ## The native switches off play the match they play on: bot_native_think's script contacts, commands and tricks;
