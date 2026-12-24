@@ -24,7 +24,8 @@ func _run() -> void:
 		"%d and %d" % [copies["mirrored"], mirror["mirrored"]])
 	var lane: PackedStringArray = script["trace"]
 	_check(lane.size() == COPY_TICKS and lane[0] != lane[COPY_TICKS - 1], "the remote state changed over the run")
-	_check(script["arrived"], "armour and app points reached the clients")
+	_check(script["armour"], "a remote player's armour reached the clients")
+	_check(script["points"], "a client's own app points, sent to their owner alone, reached it")
 	_check(_first_diff(lane, mirror["trace"]) < 0, "the mirror's state is the script's every tick",
 		"first differing tick %d" % _first_diff(lane, mirror["trace"]))
 	_check(_first_diff(lane, copies["trace"]) < 0, "the copied state is the script's every tick",
@@ -53,7 +54,8 @@ func _lane_run(mirror: bool, copies: bool) -> Dictionary:
 	FcNetStateMirror.copies_on = copies
 	_build()
 	var trace := PackedStringArray()
-	var arrived := false
+	var armour := false
+	var points := false
 	for t in COPY_TICKS:
 		if t % 9 == 4:
 			for id: int in [SHOOTER, TARGET]:
@@ -78,7 +80,11 @@ func _lane_run(mirror: bool, copies: bool) -> Dictionary:
 			var state: Object = p.controller.state
 			row += var_to_str([p.health.health, p.health.armour, p.blinded, p.challenge, p.challenge_value, p.app_points_on,
 				p.app_points, p.beacon, p.flashlight, p.protected_view, p.invulnerable_view, state.position, state.yaw, state.velocity])
-			arrived = arrived or (p.health.armour > 0.0 and p.app_points > 0)
+			armour = armour or p.health.armour > 0.0
+			var own := (_clients[peer_id]["game"] as FcGame).player_for(SHOOTER if peer_id == SHOOTER_PEER else TARGET)
+			# Not its challenge: the server game rewrites it on its own timer, so two script runs differ too.
+			row += var_to_str([own.blinded, own.app_points_on, own.app_points])
+			points = points or own.app_points > 0
 		trace.append(row)
 	var mirrored := 0
 	for peer_id: int in _clients:
@@ -89,7 +95,7 @@ func _lane_run(mirror: bool, copies: bool) -> Dictionary:
 		else:
 			_check(false, "client %d has a snapshot batch that can mirror and copy" % peer_id)
 	await _teardown()
-	return {"trace": trace, "mirrored": mirrored, "arrived": arrived}
+	return {"trace": trace, "mirrored": mirrored, "armour": armour, "points": points}
 
 
 func _teardown() -> void:
