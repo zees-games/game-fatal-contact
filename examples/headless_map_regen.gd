@@ -45,4 +45,11 @@ func _run() -> void:
 	in_open.y = open_box.position.y
 	_check(mech.regen_at(in_open, tun, 0.0, 1) and mech.regen_at(in_open, tun, 0.0, 2), "an open locker serves both sides")
 	DirAccess.remove_absolute(path + ".json")
-	_report(8)
+	var wet := FcMapMechanics.new()
+	var sheet := {"min": [0, 0, 0], "max": [6692, 2300, 4400]}
+	var rows: Array[Dictionary] = []
+	for from: String in ["func_breakable", "func_button", "func_illusionary", "func_water_analog", "world"]:
+		rows.append(sheet.merged({"from": from}))
+	wet.read({"mechanics": {"water": rows}})
+	_check(wet.water.size() == 3, "a solid brush in water paint (surf_legends' ramps) is not swum in; the other water stays", str(wet.water.size()))
+	_report(9)

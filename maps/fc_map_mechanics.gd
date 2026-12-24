@@ -61,6 +61,10 @@ const TOUCH_BELOW := 2.0 * FcBspMap.METRES_PER_UNIT
 ## The interval a hurt volume deals its damage at, seconds: the engine's own half second.
 const HURT_INTERVAL := 0.5
 
+## Solid brush classes an older converter wrote as water because of their paint. surf_legends' first ramps are a
+## `func_breakable` in a water material: their 127 x 83 x 44 m bounding box had a surfer swimming through the air.
+const SOLID_PAINTED: Array[String] = ["func_breakable", "func_button", "func_rot_button", "func_door", "func_door_rotating", "func_rotating"]
+
 ## Seconds between a locker's resupplies of one player.
 const REGEN_INTERVAL := 1.0
 
@@ -91,7 +95,9 @@ func read(manifest: Dictionary) -> void:
 	var block: Dictionary = manifest.get("mechanics", {})
 
 	for v: Variant in block.get("water", []):
-		water.append(_box(v))
+		var d: Dictionary = v
+		if not SOLID_PAINTED.has(str(d.get("from", ""))):
+			water.append(_box(d))
 	for v: Variant in block.get("ladders", []):
 		ladders.append(_box(v))
 	for v: Variant in block.get("push", []):
