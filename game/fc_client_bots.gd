@@ -179,6 +179,9 @@ func _on_solo_bot_setting(key: StringName, value: Variant, _why: StringName) -> 
 ## Solo on the server process (FcSimHost): what [method _bind_bot_console] and the launch lines
 ## do in this process is asked of that one. The saved difficulty goes once the server answers.
 func _bind_host_console() -> void:
+	var late := _late_start_map()
+	if late != &"":
+		gate.hold(&"start_map", "Loading the map")
 	# An ask before the server knows this player is from nobody: wait for the join.
 	while player == null and is_inside_tree():
 		await get_tree().process_frame
@@ -202,7 +205,37 @@ func _bind_host_console() -> void:
 		GSLog.result(CHANNEL, "bot difficulty to the solo server", await host_console.ask("bot_difficulty %s" % difficulty))
 	if settings != null and not settings.changed.is_connected(_on_host_bot_setting):
 		settings.changed.connect(_on_host_bot_setting)
+	if late != &"":
+		await _start_on_hosted_map(late)
 	host_console.run_launch_commands(args)
+
+
+## The map a solo game was asked to start on when it is a pack nobody has mounted, else "": the server process boots
+## its default map then, and [method _start_on_hosted_map] changes to this one.
+func _late_start_map() -> StringName:
+	var start := StringName(FcSimHost.asked_map_id())
+	if start == &"" or FcMap.by_id(start) != null:
+		return &""
+	if _catalogue().get_map(start) == null:
+		GSLog.warn(CHANNEL, "the solo start map is not a map this game lists", {"map": start})
+		return &""
+	return start
+
+
+## Fetches [param start] with its progress on the cover and changes the server process to it, as a pick in M does, with
+## the chosen mode: the default map may not host it.
+func _start_on_hosted_map(start: StringName) -> void:
+	# The client turns its own processing on once it is set up; a change before that would meet half of it.
+	while is_inside_tree() and not is_processing():
+		await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var mode := FcSimHost.start_mode(StringName(FcSimHost._arg("--mode")))
+	var changed: GSResult = await _change_on_host("map:%s" % start, "mode:%s" % mode if mode != &"" else "")
+	gate.release(&"start_map")
+	GSLog.result(CHANNEL, "solo start map %s" % start, changed)
+	if not changed.ok and hud != null:
+		hud.notice(changed.error.message)
 
 
 func _on_host_bot_setting(key: StringName, value: Variant, _why: StringName) -> void:
