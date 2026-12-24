@@ -5,7 +5,9 @@ extends RefCounted
 
 const FcBots := preload("fc_bots.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcPaths := preload("fc_paths.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcSurfPilot := preload("fc_surf_pilot.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 
@@ -23,6 +25,10 @@ static var _missing := false
 
 var _native: Object = null
 var _gathers := false
+var _surfs := false
+## The last surf pilot asked about, and whether its steer is fc_surf.gd's own.
+var _surf: FcSurfPilot = null
+var _stock_surf := false
 
 
 ## The native loops, or null when they are off or gs-sim lacks them.
@@ -36,6 +42,7 @@ func ready() -> Object:
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterBots")
 		_gathers = _native.has_method(&"gather")  # perf-lint: allow dynamic_call once, when the loops are made
+		_surfs = _native.has_method(&"set_surf")  # perf-lint: allow dynamic_call once, when the loops are made
 		_knows_guns()
 	return _native
 
@@ -71,11 +78,11 @@ func gather(minds: Dictionary, nets: Dictionary, driven: Array[FcPlayerNet], pla
 
 
 ## The [param pending] bots' rows of `GSSimBotTable.act`, as `[row, what is left]` pairs for script; null when script reads
-## every bot: no library, bots of two worlds, or a surf map, whose pilot steers each.
+## every bot: no library, bots of two worlds, or a surf map whose pilot gs-sim cannot be told of ([method _tells_surf]).
 func push(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int], tick: int, tick_rate: float) -> Variant:
 	var native := ready()
 	var world: FcBots.World = minds[pending[0]].t_world if native != null and not pending.is_empty() else null
-	if world == null or world.surf_at(tick) != null:
+	if world == null or not _tells_surf(world.surf_at(tick)):
 		return null
 	var left: PackedInt32Array = native.push(minds, players, pending, world, world.woken, world.brains, Vector2i(tick, FcBots.GUN_CHECK_EVERY),
 			tick_rate, FcBots.coasting_on(), FcBots.recoil_compensation)
@@ -85,6 +92,24 @@ func push(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[in
 	taken += aims.x + aims.y
 	refused += pending.size() - aims.x - aims.y
 	return left
+
+
+## Tells gs-sim of the map's surf pilot [param surf] (null: no surf map), which steers the bots that ride, start a ride or
+## walk into a teleport's door: those are left to script, the others are not. False with a pilot whose steer is not
+## fc_surf.gd's own, or a gs-sim before API 70: then script steers every bot.
+func _tells_surf(surf: FcSurfPilot) -> bool:
+	if not _surfs:
+		return surf == null
+	if surf == null:
+		_native.set_surf(false, false)
+		return true
+	if surf != _surf:
+		_surf = surf
+		_stock_surf = surf.get_script() == load(FcPaths.rebase("res://game/fc_surf.gd"))  # perf-lint: allow load once per map; needs gs-bot 4, so not preloaded
+	if not _stock_surf:
+		return false
+	_native.set_surf(true, not surf.teleports.is_empty())
+	return true
 
 
 ## Each bot's command pair of [param made] in its net; false for the script loop.

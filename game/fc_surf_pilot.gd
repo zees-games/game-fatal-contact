@@ -4,6 +4,10 @@ extends RefCounted
 ## name without preloading the surf, which needs gs-bot 4 and is only loaded once the shell has it.
 
 
+## Teleport link id -> [from, to]: the doors a bot can walk into.
+var teleports: Dictionary[int, Array] = {}
+
+
 ## Steers [param _bot] (an FcPlayer) along its ride for this tick; [param _mind] is its FcBotsWorld.Mind.
 func steer(_bot: Object, _mind: RefCounted, _intent: GSBotIntent, _tick: int, _tick_rate: float) -> void:
 	pass

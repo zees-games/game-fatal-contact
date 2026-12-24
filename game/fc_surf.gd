@@ -106,8 +106,6 @@ var rides: FcRideSource = null
 ## The empty pick when the map has no recorded rides, shared rather than built each takeoff.
 const _NO_RECORDING: Dictionary = {}
 
-## Teleport link id -> [from, to].
-var teleports: Dictionary = {}
 ## Teleport id -> the linked edge that starts on its landing pad, built with the teleports' links.
 var _pads: Dictionary[int, int] = {}
 
@@ -454,9 +452,9 @@ func steer(p_bot: Object, p_mind: RefCounted, intent: GSBotIntent, tick: int, ti
 		mind.brain.ride_ended(status == GSBotSurfRide.LANDED)
 
 
-## The simulator a ride's veto runs on: the riding player's own motor over the map's brushes
-## (never its solid-players wrapper: the others' hulls would stand still in a forecast), the
-## map's pushes as its mechanics, the edge's course as its oracle.
+## The simulator a ride's veto runs on: the rider's own motor over the map's brushes (not its solid-players wrapper,
+## whose hulls would stand still in a forecast), the map's pushes its mechanics, the edge's course its oracle.
+# hot-script: a cached simulator handed back; the rest runs once per ride edge
 func _sim_for(edge: Edge, controller: GSFpsController) -> GSFpsSimulator:
 	# Rebuilt when the rider steps at another rate than the one it was built for: a forecast
 	# stepped at a stale rate vetoes rides that would land and passes ones that fall.
