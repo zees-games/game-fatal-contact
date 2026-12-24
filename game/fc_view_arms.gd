@@ -148,12 +148,13 @@ static var tan_bodies: Dictionary[StringName, bool] = {&"fc_swat": true, &"fc_mi
 const BODY_SLEEVES_LEVEL := 111
 ## The least brightness (HSV value) of any sleeve tone: under it a patch in shadow drew black beside the lit glove.
 const SLEEVE_TONE_LEAST := 0.27
-## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, near black), sampled from its own atlas and quantized: the
-## military's trousers (its forearms are bare), the SWAT's forearm. All olive: one tan or teal patch reads as another uniform. The darkest are
-## lifted at the same hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
+## Each team body's first-person sleeve and camouflage tones (sleeve, light, brown, dark), its own atlas cloth at 0.81 of the sampled sRGB value: the
+## addon draws a sleeve tone 1.8 times brighter in linear light ([code]GSViewArmsTeamMaterial.SLEEVE_VALUE[/code]), so the sampled colours themselves
+## drew a pale khaki arm with cream blotches over a dark woodland body. Muted to the olive and tan range (one teal or orange patch reads as another
+## uniform) and lifted at the same hue to [constant SLEEVE_TONE_LEAST]. Edit or add ids; a body not here wears [constant SLEEVE_DRAB].
 static var body_sleeves: Dictionary[StringName, PackedColorArray] = {
-	&"fc_military": PackedColorArray([Color("5e5d46"), Color("817c62"), Color("4c4b38"), Color("454430")]),
-	&"fc_swat": PackedColorArray([Color("5a513d"), Color("726850"), Color("4e4734"), Color("453d2c")]),
+	&"fc_military": PackedColorArray([Color("444529"), Color("525233"), Color("46402b"), Color("40452c")]),
+	&"fc_swat": PackedColorArray([Color("494739"), Color("585039"), Color("4a4433"), Color("45453a")]),
 }
 ## The support elbow's direction (the arms' frame, left arm): down under the fore-end, a little out and back. Mirroring the
 ## firing elbow put it out to the left, and a two-hand gun's support forearm and sleeve crossed the view to its handguard.
