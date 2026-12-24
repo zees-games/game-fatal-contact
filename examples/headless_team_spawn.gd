@@ -352,10 +352,7 @@ func _bot_spacing_paths(game: FcGame, bots: Array[FcPlayer]) -> void:
 	_check(passes == (200 if GSSim.has(&"bot_spacing") else 0), "gs-sim works every pass it has the class for", str(passes))
 	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
 	var stock: RefCounted = FcBotSpacing.spacing
-	var own := GDScript.new()
-	own.source_code = "extends \"%s\"\nfunc nudge(_m: Vector2, _y: float, _p: Vector3) -> Vector2:\n\treturn Vector2(0.25, 0.5)\n" % FcBotSpacing.PATH
-	var _e := own.reload()
-	FcBotSpacing.spacing = own.new()
+	FcBotSpacing.spacing = (load("res://examples/bot_spacing_own.gd") as GDScript).new()
 	var asked: Array[GSFpsCommand] = [GSFpsCommand.new(), GSFpsCommand.new()]
 	FcBotSpacing.turn(game, bots, asked)
 	FcBotSpacing.spacing = stock
@@ -383,6 +380,7 @@ func _spaced(game: FcGame, bots: Array[FcPlayer], moves: Array[GSFpsCommand], na
 		out.append(_told(command))
 	for net in nets:
 		out.append("%s %s %s %s %s" % [_told(net.last_move), net.last_view_lag, net.last_view_back, net.last_view_tick, net.last_view_base])
+		net.free()
 	FcRosterBots.enabled = was
 	return out
 
