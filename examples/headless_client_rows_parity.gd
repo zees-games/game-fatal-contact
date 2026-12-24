@@ -13,7 +13,7 @@ const FLIGHT_FRAMES := 40
 const FRAMES := 90
 
 const SECTIONS := 2
-const CHECKS := 7
+const CHECKS := 8
 
 var _entered := 0
 var _completed := 0
@@ -62,6 +62,7 @@ func _test_scores() -> void:
 	_check(open and wire.score_body() == _script_body(board, ids) and wire.sides_text() == _script_sides(board, ids), "and both still are after a kill, a death and a side change")
 	FcScoreWire.enabled = false
 	_check(not wire.open(board, ids), "sv_native_scores 0 leaves the messages to the script")
+	board.free()
 	_completed += 1
 
 

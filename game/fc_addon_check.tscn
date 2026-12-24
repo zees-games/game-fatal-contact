@@ -5,6 +5,10 @@ script/source = "extends Node
 ## Autoload shim for res://game/fc_addon_check.gd. It makes an instance of the check only when
 ## addons are missing: the parse pass reloads every .gd file, and a script with a live
 ## instance (an autoload) cannot be reloaded, so the check itself is never an autoload.
+## It also keeps every loaded script alive for a headless run's exit (see cached_scripts there). The list
+## must sit here: this is the first script made, so the engine clears it last.
+
+static var _held: Array[Resource] = []
 
 
 func _ready() -> void:
@@ -13,6 +17,14 @@ func _ready() -> void:
 	var check: GDScript = load(\"res://game/fc_addon_check.gd\") as GDScript
 	if check != null and not check.missing_addons().is_empty():
 		add_child(check.new())
+
+
+func _exit_tree() -> void:
+	if not OS.has_feature(\"editor\") or DisplayServer.get_name() != \"headless\":
+		return
+	var check: GDScript = load(\"res://game/fc_addon_check.gd\") as GDScript
+	if check != null:
+		_held = check.cached_scripts()
 "
 
 [node name="FcAddonCheck" type="Node"]

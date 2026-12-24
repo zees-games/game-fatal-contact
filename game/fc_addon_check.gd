@@ -35,6 +35,21 @@ func _ready() -> void:
 	_show(text)
 
 
+## Every script file loaded so far. Godot 4.7 clears scripts one by one at exit, newest first, and stops early when
+## clearing one frees the next (its last holder was the first one's preload): the statics and preload cycles of all
+## older scripts then count as leaks, or not, by load order alone. Holding the scripts lets that walk finish; a leaked
+## node or object is still reported. Godot 4.8 holds them itself.
+static func cached_scripts(dir := "res://") -> Array[Resource]:
+	var found: Array[Resource] = []
+	for file: String in DirAccess.get_files_at(dir):
+		if file.ends_with(".gd") and ResourceLoader.has_cached(dir + file):
+			found.append(ResourceLoader.get_cached_ref(dir + file))
+	for sub: String in DirAccess.get_directories_at(dir):
+		if not sub.begins_with("."):
+			found.append_array(cached_scripts(dir + sub + "/"))
+	return found
+
+
 ## Every addon .gitignore declares that is not in addons/: the rule game.sh's check_addons uses,
 ## so a line right after "# bootstrap-optional" is skipped.
 static func missing_addons() -> PackedStringArray:
