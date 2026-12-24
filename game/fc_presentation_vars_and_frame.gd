@@ -216,6 +216,7 @@ func on_point_event(what: StringName, ours: bool) -> void:
 	_say_objective(&"point_captured" if ours else &"point_lost")
 
 
+# hot-script: event handler, runs only when a flag or control point changes hands
 ## Plays a flag or point call at once; the spoken ones keep the announcer quiet meanwhile.
 func _say_objective(id: StringName) -> void:
 	var _v := audio.play(id)
