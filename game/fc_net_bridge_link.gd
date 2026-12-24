@@ -746,6 +746,8 @@ func _on_request(message: GSNetMessage) -> void:
 			_on_prop_act(peer_id, FcEvents.read_prop_act(request.reader()))
 		FcEvents.Ask.HOST:
 			_on_host_ask(peer_id, request.reader())
+		FcEvents.Ask.VEHICLE:
+			_on_vehicle_ask(game.player_for(session_for_peer(peer_id)) if game != null else null, request.reader())
 		FcEvents.Ask.ATTACH:
 			var fitter: Object = game.player_for(session_for_peer(peer_id)) if game != null else null
 			if fitter != null and fitter.get(&"arsenal") != null:

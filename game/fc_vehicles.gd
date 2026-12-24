@@ -1,0 +1,427 @@
+extends Node
+## Vehicles in Fatal Contact (`fc_vehicles 1`): the game side of gs-vehicle. It exists only while the
+## cvar is on; with it off `FcGame.vehicles` is null, nothing below is loaded and a tick costs one null
+## check. Server authoritative: on the server (or an offline match) it spawns from the map's pads,
+## turns seated players' commands into vehicle commands, fires the mounts and applies damage. On a
+## client the same node is a mirror that [code]fc_net_vehicles.gd[/code] fills.
+##
+## gs_vehicle and fc_vehicles are linked addons, so their scripts are loaded at run time and held
+## untyped: the game parses and runs without them.
+
+const Input_ := preload("fc_vehicle_input.gd")
+const FcContent := preload("fc_content.gd")
+
+const ROOT := "res://addons/gs_vehicle/"
+## Metres from a vehicle within which `use` boards it.
+const ENTER_RANGE := 4.0
+## A bot walking to a vehicle gives up after this many ticks.
+const WALK_TICKS := 600
+## Speed a small-arms round does to a vehicle, as a share of its damage, unless the def says.
+const BULLET_SCALE := 0.5
+const TANK_BULLET_SCALE := 0.1
+
+## The FcGame, untyped so this file does not preload the game that preloads it.
+var game = null
+var spawner: Node = null
+var pads: Node = null
+var crew: RefCounted = null
+var catalogue: Object = null
+## Instance id -> gs_vehicle_mounts, when the addon has mounts.
+var mounts: Dictionary = {}
+## Player id -> {vehicle: instance id, yaw, pitch} for everybody this node holds in a seat.
+var seated: Dictionary = {}
+## A client's copies of the server's vehicles, instance id -> instance.
+var mirrors: Dictionary = {}
+## [player id, action] presses waiting for the tick: 0 is `use`, 1 the next seat.
+var asks: Array = []
+var _walking: Dictionary = {}
+var _board_turn := 0
+## Instance id -> [attacker, weapon id] of the last damage, for the kill feed.
+var _last_hit: Dictionary = {}
+
+
+static func addon_present() -> bool:
+	return ResourceLoader.exists(ROOT + "runtime/gs_vehicle_spawner.gd")
+
+
+## Registers the three cvars and keeps the game's node in step with `fc_vehicles`.
+static func add_cvars(module: Object) -> void:
+	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
+	var g = module.game
+	module.add_cvar("fc_vehicles", "1" if g.vehicles_on else "0", "Vehicles on the maps that have vehicle pads", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			g.vehicles_on = new_value.to_int() != 0
+			g.sync_vehicles())
+	module.add_cvar("fc_bot_vehicle_drive", "1" if g.bot_vehicle_drive else "0", "Bots may drive vehicles", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void: g.bot_vehicle_drive = new_value.to_int() != 0)
+	module.add_cvar("fc_bot_vehicle_ride", "1" if g.bot_vehicle_ride else "0",
+		"Bots board players' and each other's vehicles and man the guns", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void: g.bot_vehicle_ride = new_value.to_int() != 0)
+
+
+func _ready() -> void:
+	game.toys_clearing.connect(clear)
+	game.toys_built.connect(build)
+	if game.map != null:
+		build()
+
+
+func shutdown() -> void:
+	clear()
+	if game.toys_clearing.is_connected(clear):
+		game.toys_clearing.disconnect(clear)
+		game.toys_built.disconnect(build)
+
+
+func clear() -> void:
+	for id: int in seated.keys():
+		_unseat(id)
+	seated.clear()
+	for id: int in mounts.keys():
+		if not mirrors.has(id):
+			mounts.erase(id)
+	asks.clear()
+	_walking.clear()
+	_last_hit.clear()
+	if game.projectiles != null and game.projectiles.detonated.is_connected(_on_detonated):
+		game.projectiles.detonated.disconnect(_on_detonated)
+	for node: Node in [pads, spawner]:
+		if node != null and is_instance_valid(node):
+			remove_child(node)
+			node.queue_free()
+	pads = null
+	spawner = null
+
+
+## The catalogue, the spawner and the map's pads. A mirror needs only the catalogue.
+func build() -> void:
+	clear()
+	if game.map == null or not addon_present():
+		return
+	var providers := ROOT + "core/gs_vehicle_providers.gd"
+	if not ResourceLoader.exists(providers):
+		GSLog.warn("vehicle", "gs_vehicle has no providers script; no vehicles", {})
+		return
+	catalogue = load(providers).catalogue()
+	if not game.is_authority:
+		return
+	spawner = load(ROOT + "runtime/gs_vehicle_spawner.gd").new()
+	spawner.name = "Spawner"
+	spawner.catalogue = catalogue
+	spawner.authoritative = true
+	spawner.world_budget = 0
+	spawner.per_player_budget = 0
+	spawner.spawn_interval = 0.0
+	add_child(spawner)
+	spawner.ride.carry_rider_nodes = false
+	spawner.spawned.connect(_on_spawned)
+	spawner.destroyed.connect(_on_destroyed)
+	spawner.removed.connect(_on_removed)
+	crew = _make_crew()
+	_add_pads()
+	if game.projectiles != null:
+		game.projectiles.detonated.connect(_on_detonated)
+
+
+func _add_pads() -> void:
+	var path := ROOT + "runtime/gs_vehicle_pads.gd"
+	if not ResourceLoader.exists(path):
+		GSLog.warn("vehicle", "gs_vehicle has no pads script; no vehicles spawn", {})
+		return
+	var script: GDScript = load(path)
+	pads = script.new()
+	pads.name = "Pads"
+	pads.spawner = spawner
+	pads.team_of = func(rider: StringName) -> String:
+		var team: int = game.team_of(String(rider).to_int())
+		return str(team) if team > 0 else ""
+	add_child(pads)
+	var world := str(load("res://game/fc_map_edit.gd").world_doc(game))
+	pads.apply(script.read_world(world) if not world.is_empty() else [])
+	pads.set_enabled(true)
+
+
+func _make_crew() -> RefCounted:
+	var path := ROOT + "crew/gs_vehicle_crew.gd"
+	if not ResourceLoader.exists(path):
+		return null
+	var made: RefCounted = load(path).new()
+	made.is_person = func(rider: StringName) -> bool: return String(rider).to_int() < game.BOT_SESSION_BASE
+	made.target = _enemy_of
+	made.goal = func(bot: Variant) -> Variant: return _enemy_of(bot, _player_of(bot).position if _player_of(bot) != null else Vector3.ZERO)
+	made.flies = func(vehicle: Object) -> bool: return Input_.flies(vehicle)
+	return made
+
+
+func _player_of(bot: Variant) -> Variant:
+	return game.player_for(String(bot).to_int() if bot is StringName or bot is String else int(bot))
+
+
+## The nearest living enemy's chest, or null.
+func _enemy_of(bot: Variant, from: Vector3) -> Variant:
+	var me = _player_of(bot)
+	if me == null:
+		return null
+	var team: int = game.team_of(me.player_id)
+	var best: Variant = null
+	var best_d := INF
+	for other in game.players():
+		if other == me or not other.is_alive() or (team > 0 and game.team_of(other.player_id) == team):
+			continue
+		var d := from.distance_squared_to(other.position)
+		if d < best_d:
+			best_d = d
+			best = other.position + Vector3.UP
+	return best
+
+
+func all_vehicles() -> Array:
+	return spawner.all_vehicles() if spawner != null else mirrors.values()
+
+
+func _on_spawned(vehicle: Object) -> void:
+	var path := ROOT + "runtime/gs_vehicle_mounts.gd"
+	if not ResourceLoader.exists(path):
+		return
+	var made: RefCounted = load(path).new()
+	made.setup(vehicle)
+	mounts[vehicle.instance_id] = made
+
+
+func _on_removed(vehicle: Object, _reason: StringName) -> void:
+	mounts.erase(vehicle.instance_id)
+	_last_hit.erase(vehicle.instance_id)
+
+
+## A wreck takes its crew with it.
+func _on_destroyed(vehicle: Object, by: StringName) -> void:
+	var hit: Array = _last_hit.get(vehicle.instance_id, [String(by).to_int(), vehicle.def.id])
+	for id: int in seated.keys():
+		if seated[id].vehicle != vehicle.instance_id:
+			continue
+		_unseat(id)
+		var player = game.player_for(id)
+		if player == null or not player.is_alive():
+			continue
+		var damage := GSDamage.make(int(hit[0]), id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
+		damage.weapon_id = hit[1]
+		damage.tick = game.current_tick()
+		game.combat.apply_damage(damage)
+
+
+func vehicle_of_player(id: int) -> Object:
+	var held: Dictionary = seated.get(id, {})
+	return find(held.vehicle) if not held.is_empty() else null
+
+
+func find(instance: int) -> Object:
+	return spawner.get_vehicle(instance) if spawner != null else mirrors.get(instance)
+
+
+static func closed_of(def: Object) -> bool:
+	return bool(def.meta.get("enclosed", def.id == &"tank" or def.id == &"jet"))
+
+
+## A key press, from this machine or a client's: it waits for the tick.
+func ask(player_id: int, action: int) -> void:
+	if asks.size() < 64:
+		asks.append([player_id, action])
+
+
+func _answer_asks() -> void:
+	for one: Array in asks:
+		var player = game.player_for(one[0])
+		if player == null or not player.is_alive():
+			continue
+		if one[1] == 0:
+			toggle(player)
+		else:
+			next_seat(player)
+	asks.clear()
+
+
+## The `use` key: out of the seat, or into the nearest vehicle in reach.
+func toggle(player: Object) -> void:
+	if spawner == null or not player.is_alive():
+		return
+	var id: int = player.player_id
+	var vehicle = vehicle_of_player(id)
+	if vehicle != null:
+		if spawner.ride.exit(vehicle, StringName(str(id))).ok:
+			var at: Vector3 = vehicle.position()
+			_unseat(id, at + vehicle.node.global_basis.x * 3.0 + Vector3.UP)
+		return
+	var near: Object = null
+	var best := ENTER_RANGE * ENTER_RANGE
+	for other in all_vehicles():
+		var d: float = player.position.distance_squared_to(other.position())
+		if other.is_alive() and d < best and not other.is_full():
+			best = d
+			near = other
+	if near != null:
+		board(player, near, &"")
+
+
+## The next free seat of the vehicle the player is in.
+func next_seat(player: Object) -> void:
+	var vehicle = vehicle_of_player(player.player_id)
+	if vehicle == null:
+		return
+	var rider := StringName(str(player.player_id))
+	var seats: Array = vehicle.def.seats
+	var at := 0
+	for i in seats.size():
+		if seats[i].id == vehicle.seat_of(rider):
+			at = i
+	for step in range(1, seats.size()):
+		var seat_id: StringName = seats[(at + step) % seats.size()].id
+		if vehicle.is_seat_taken(seat_id):
+			continue
+		spawner.ride.exit(vehicle, rider, true)
+		_unseat(player.player_id)
+		board(player, vehicle, seat_id)
+		return
+
+
+func board(player: Object, vehicle: Object, seat_id: StringName) -> bool:
+	var id: int = player.player_id
+	var rider := StringName(str(id))
+	if pads != null and not str(pads.refusal(rider, vehicle)).is_empty():
+		return false
+	if not spawner.ride.enter(vehicle, rider, null, seat_id).ok:
+		return false
+	var taken: StringName = vehicle.seat_of(rider)
+	var closed := closed_of(vehicle.def)
+	seated[id] = {"vehicle": vehicle.instance_id, "seat": taken, "yaw": 0.0, "pitch": 0.0, "closed": closed}
+	for body in player.find_children("*", "CollisionObject3D", true, false):
+		vehicle.node.add_collision_exception_with(body)
+	if closed:
+		player.health.invulnerable = true
+	player.arsenal.disabled = true
+	return true
+
+
+## Gives the player their body back, at [param at] when the vehicle put them out.
+func _unseat(id: int, at: Variant = null) -> void:
+	var held: Dictionary = seated.get(id, {})
+	if held.is_empty():
+		return
+	seated.erase(id)
+	var player = game.player_for(id)
+	if player == null:
+		return
+	if held.closed:
+		player.health.invulnerable = false
+	player.arsenal.disabled = false
+	var vehicle = spawner.get_vehicle(held.vehicle) if spawner != null else null
+	if vehicle != null and vehicle.node != null:
+		for body in player.find_children("*", "CollisionObject3D", true, false):
+			vehicle.node.remove_collision_exception_with(body)
+	if at is Vector3:
+		player.controller.teleport(at, player.controller.state.yaw, 0.0)
+		player.position = at
+
+
+## Before the players move: riders' commands become vehicle commands and are replaced by still ones,
+## and bots that are boarding or riding are steered by the crew.
+func before_players(commands: Dictionary) -> void:
+	if spawner == null or not game.is_authority:
+		return
+	_answer_asks()
+	for id: int in seated.keys():
+		var player = game.player_for(id)
+		var vehicle = vehicle_of_player(id)
+		if player == null or not player.is_alive() or vehicle == null or vehicle.seat_of(StringName(str(id))) == &"":
+			if vehicle != null:
+				spawner.ride.exit(vehicle, StringName(str(id)), true)
+			_unseat(id)
+			continue
+		if id >= game.BOT_SESSION_BASE:
+			Input_.crew(self, commands, id, vehicle)
+		else:
+			Input_.ride(self, commands, id, vehicle)
+	_walk_bots(commands)
+
+
+## One bot a tick decides whether to board; those on the way have their walk overwritten.
+func _walk_bots(commands: Dictionary) -> void:
+	if crew == null or not (game.bot_vehicle_ride or game.bot_vehicle_drive) or all_vehicles().is_empty():
+		return
+	var ids: Array = game.player_ids()
+	if ids.is_empty():
+		return
+	_board_turn = (_board_turn + 1) % ids.size()
+	var turn: int = ids[_board_turn]
+	if turn >= game.BOT_SESSION_BASE and not seated.has(turn) and not _walking.has(turn):
+		var bot = game.player_for(turn)
+		if bot != null and bot.is_alive():
+			var team := str(game.team_of(turn)) if game.team_of(turn) > 0 else ""
+			var found: Dictionary = crew.board(bot.position, team, all_vehicles(), game.bot_vehicle_drive, game.bot_vehicle_ride)
+			if not found.is_empty():
+				_walking[turn] = [found.vehicle.instance_id, found.seat, WALK_TICKS]
+	for id: int in _walking.keys():
+		var walk: Array = _walking[id]
+		var player = game.player_for(id)
+		var vehicle = spawner.get_vehicle(walk[0])
+		walk[2] -= 1
+		if player == null or not player.is_alive() or vehicle == null or walk[2] <= 0 or vehicle.is_seat_taken(walk[1]):
+			_walking.erase(id)
+		elif player.position.distance_to(vehicle.position()) <= ENTER_RANGE:
+			_walking.erase(id)
+			board(player, vehicle, walk[1])
+		else:
+			Input_.walk(commands, id, player.position, vehicle.position())
+
+
+## After the players moved: seats carry their riders, mounts turn, the guns' rounds that met a
+## vehicle hurt it, and the vehicles take their tick.
+func after_players(delta: float, shots: Array) -> void:
+	if spawner == null or not game.is_authority:
+		return
+	for id: int in seated:
+		var player = game.player_for(id)
+		var vehicle = vehicle_of_player(id)
+		if player == null or vehicle == null or vehicle.node == null:
+			continue
+		var at: Vector3 = Input_.seat_position(vehicle, seated[id].seat)
+		player.controller.state.position = at
+		player.controller.state.velocity = Vector3.ZERO
+		player.position = at
+	for held: RefCounted in mounts.values():
+		held.step(delta)
+	for shot in shots:
+		_shoot_vehicles(shot)
+	spawner.tick(delta)
+
+
+func _shoot_vehicles(shot: GSShot) -> void:
+	var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
+	for direction: Vector3 in (shot.pellets if not shot.pellets.is_empty() else [shot.direction]):
+		var query := PhysicsRayQueryParameters3D.create(shot.origin, shot.origin + direction * shot.max_range)
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			continue
+		var vehicle = spawner.vehicle_for_node(hit.collider)
+		if vehicle == null or seated.get(shot.attacker, {}).get("vehicle", 0) == vehicle.instance_id:
+			continue
+		var scale := float(vehicle.def.meta.get("bullet_scale", TANK_BULLET_SCALE if vehicle.def.id == &"tank" else BULLET_SCALE))
+		hurt(vehicle, shot.damage * scale, shot.attacker, shot.weapon_id)
+
+
+func hurt(vehicle: Object, amount: float, attacker: int, weapon: StringName) -> void:
+	_last_hit[vehicle.instance_id] = [attacker, weapon]
+	spawner.damage(vehicle.instance_id, amount, StringName(str(attacker)))
+
+
+## A blast near a vehicle hurts it, falling off to nothing at the splash radius.
+func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
+	if spawner == null or spawn == null or spawn.splash_radius <= 0.0:
+		return
+	for vehicle in all_vehicles():
+		var reach: float = spawn.splash_radius + 1.5
+		var d: float = at.distance_to(vehicle.position())
+		if d < reach:
+			hurt(vehicle, maxf(spawn.splash_damage, spawn.damage) * (1.0 - d / reach), spawn.owner_entity, spawn.id)

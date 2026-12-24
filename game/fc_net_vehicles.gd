@@ -1,0 +1,189 @@
+extends RefCounted
+## The bridge's vehicle half: on the server one [code]fc_vehicle_net.gd[/code] entity per pad and the
+## VEHICLES event naming them; on a client the mirrors they pose. Made only once `fc_vehicles` has
+## been on, so a game without vehicles carries none of it.
+
+const Behaviour := preload("fc_vehicle_net.gd")
+const FcKnifeEvents := preload("fc_knife_events.gd")
+const FcEvents := preload("fc_events.gd")
+
+const ROOT := "res://addons/gs_vehicle/"
+
+## The FcNetBridge, untyped so this file does not preload the scripts that preload it.
+var bridge = null
+var _holder: Node3D = null
+var _entities: Array = []
+var _key: Array = [false, 0, &""]
+var _body := PackedByteArray()
+
+
+## Server, every tick: new entities when the vehicles, their pads or the map changed.
+func watch() -> void:
+	var game = bridge.game
+	var on: bool = game.vehicles_on and game.vehicles != null and game.vehicles.pads != null
+	var map_id: StringName = game.map.id if game.map != null else &""
+	var key := [on, game.vehicles.pads.get_instance_id() if on else 0, map_id]
+	if key == _key:
+		return
+	_key = key
+	release()
+	var listed: Array = []
+	if on:
+		for pad: Dictionary in game.vehicles.pads.pads():
+			var def: Object = game.vehicles.catalogue.get_vehicle(StringName(str(pad.get("vehicle", ""))))
+			if def == null:
+				continue
+			var made := _entity(def, null, 0)
+			if made != null:
+				made.pads = game.vehicles.pads
+				made.pad_id = str(pad.get("id", ""))
+				made.owner_node = game.vehicles
+				listed.append([made.identity.net_id, def.id])
+	var w := GSNetWriter.new()
+	w.write_varint(FcKnifeEvents.More.VEHICLES)
+	w.write_string(String(map_id))
+	w.write_varint(listed.size())
+	for row: Array in listed:
+		w.write_varint(row[0])
+		w.write_string(String(row[1]))
+	_body = w.to_bytes()
+	bridge._send_event(0, FcEvents.Kind.MORE, _body)
+
+
+func signon(peer_id: int) -> void:
+	if not _body.is_empty():
+		bridge._send_event(peer_id, FcEvents.Kind.MORE, _body)
+
+
+## Client, on VEHICLES: a mirror for every id at once, since gs-net stops reading a snapshot at the
+## first entity it does not know.
+func apply(reader: GSNetReader) -> void:
+	var game = bridge.game
+	var _map_id := reader.read_string()
+	var count := reader.read_varint()
+	if not reader.ok():
+		return
+	release()
+	if (count > 0) != game.vehicles_on:
+		game.vehicles_on = count > 0
+		game.sync_vehicles()
+	if count == 0:
+		return
+	if game.vehicles == null or not ResourceLoader.exists(ROOT + "core/gs_vehicle_providers.gd"):
+		GSLog.error("vehicle", "the server has vehicles and this build cannot show them", {"count": count})
+		return
+	if game.vehicles.catalogue == null:
+		game.vehicles.catalogue = load(ROOT + "core/gs_vehicle_providers.gd").catalogue()
+	for i in count:
+		var net_id := reader.read_varint()
+		var def_id := StringName(reader.read_string())
+		var def: Object = game.vehicles.catalogue.get_vehicle(def_id)
+		if def == null:
+			GSLog.error("vehicle", "the server has a vehicle this build does not", {"id": def_id})
+			continue
+		var _made := _entity(def, _mirror_node(def), net_id)
+
+
+func _mirror_node(def: Object) -> Node3D:
+	var node: Node3D = null
+	if ResourceLoader.exists(def.scene_path):
+		node = load(def.scene_path).instantiate()
+	if node == null:
+		node = Node3D.new()
+	if node is RigidBody3D:
+		node.freeze = true
+	node.visible = false
+	return node
+
+
+## A behaviour and identity registered under [param net_id] (0 allocates: the server). The
+## behaviour goes in before the identity, which collects behaviours in its `_ready`.
+func _entity(def: Object, node: Node3D, net_id: int) -> Behaviour:
+	var net = bridge.net
+	if _holder == null:
+		_holder = Node3D.new()
+		_holder.name = "VehicleNet"
+		bridge.add_child(_holder)
+	var at := Node3D.new()
+	at.name = "Vehicle%d" % _entities.size()
+	_holder.add_child(at)
+	var instance: RefCounted = load(ROOT + "core/gs_vehicle_instance.gd").new()
+	instance.def = def
+	instance.node = node
+	instance.health = def.max_health
+	if node != null:
+		at.add_child(node)
+		instance.instance_id = node.get_instance_id()
+	var behaviour := Behaviour.new()
+	behaviour.name = "Net"
+	behaviour.vehicle = instance
+	if ResourceLoader.exists(ROOT + "runtime/gs_vehicle_mounts.gd"):
+		behaviour.mounts = load(ROOT + "runtime/gs_vehicle_mounts.gd").new()
+		behaviour.mounts.setup(instance)
+	if node != null:
+		behaviour.drawn = _draw
+	at.add_child(behaviour)
+	var identity := GSNetIdentity.new()
+	identity.name = "Identity"
+	identity.owner_peer_id = 0
+	identity.authority = GSNetIdentity.Authority.SERVER
+	at.add_child(identity)
+	var registered = net.registry.register(identity, net_id, net.clock.tick, net.config)
+	if not registered.ok:
+		GSLog.warn("vehicle", "could not replicate a vehicle", {"error": str(registered.error)})
+		_holder.remove_child(at)
+		at.queue_free()
+		return null
+	_entities.append(behaviour)
+	if node != null:
+		bridge.game.vehicles.mirrors[instance.instance_id] = instance
+		if behaviour.mounts != null:
+			bridge.game.vehicles.mounts[instance.instance_id] = behaviour.mounts
+	return behaviour
+
+
+## Client: the mirror posed from what arrived, and the seats filled from the riders.
+func _draw(from: Behaviour) -> void:
+	var values: Dictionary = from.values
+	var vehicle: RefCounted = from.vehicle
+	var vehicles = bridge.game.vehicles
+	if vehicles == null or vehicle.node == null:
+		return
+	var present: bool = values.get(&"net_present", false)
+	vehicle.node.visible = present
+	vehicle.alive = present
+	for id: int in vehicles.seated.keys():
+		if vehicles.seated[id].vehicle == vehicle.instance_id:
+			vehicles.seated.erase(id)
+	vehicle.occupants.clear()
+	if not present:
+		return
+	load(ROOT + "net/gs_vehicle_net_sync.gd").apply(vehicle.node, from)
+	vehicle.health = float(values[&"net_health"]) / 100.0 * vehicle.def.max_health
+	vehicle.meta["speed"] = float(values[&"net_speed"]) / 3.6
+	if from.mounts != null:
+		from.mounts.apply(from)
+	var seats: Array = vehicle.def.seats
+	for i in seats.size():
+		var rider: int = values.get(StringName("net_rider_%d" % i), 0)
+		if rider == 0:
+			continue
+		vehicle.occupants[seats[i].id] = StringName(str(rider))
+		vehicles.seated[rider] = {"vehicle": vehicle.instance_id, "seat": seats[i].id, "yaw": 0.0, "pitch": 0.0,
+			"closed": vehicles.closed_of(vehicle.def)}
+
+
+## Every entity out of the registry and the tree at once: a map change or the cvar going off.
+func release() -> void:
+	var vehicles = bridge.game.vehicles
+	for behaviour: Behaviour in _entities:
+		if behaviour.identity != null and bridge.net.registry.has(behaviour.identity.net_id):
+			bridge.net.registry.unregister(behaviour.identity.net_id)
+		if vehicles != null and vehicles.mirrors.erase(behaviour.vehicle.instance_id):
+			vehicles.mounts.erase(behaviour.vehicle.instance_id)
+			vehicles.seated.clear()
+	_entities.clear()
+	if _holder != null and is_instance_valid(_holder):
+		bridge.remove_child(_holder)
+		_holder.queue_free()
+	_holder = null

@@ -151,7 +151,7 @@ enum Ask {
 	HOST,
 	## Put an attachment on my gun, or take one off (`FcAttach.write_request`: slot, mount, id). The server fits its own
 	## arsenal only when the attachments catalogue allows it; everybody sees the result as `net_fitted`.
-	ATTACH,
+	ATTACH, VEHICLE,
 }
 
 ## What a [constant Ask.PROP_TOOL] asks for.

@@ -68,6 +68,39 @@ var defer_map_io := false
 ## Server bot session ids start here; stats and progress never count them.
 const BOT_SESSION_BASE := 900_000_000
 
+# --- Vehicles ----------------------------------------------------------------
+
+const FcVehicles := preload("fc_vehicles.gd")
+
+## The vehicles node came or went, on either end; a client's view follows it.
+signal vehicles_changed()
+
+## `fc_vehicles`, `fc_bot_vehicle_drive`, `fc_bot_vehicle_ride`.
+var vehicles_on := false
+var bot_vehicle_drive := true
+var bot_vehicle_ride := true
+## Null while vehicles are off: the only thing a tick looks at.
+var vehicles: FcVehicles = null
+
+
+## Makes or frees [member vehicles] to match [member vehicles_on].
+# hot-script: runs on a cvar change or a RULES message, never per tick
+func sync_vehicles() -> void:
+	var wanted := vehicles_on and FcVehicles.addon_present()
+	if wanted == (vehicles != null):
+		return
+	if wanted:
+		vehicles = FcVehicles.new()
+		vehicles.name = "Vehicles"
+		vehicles.game = self
+		add_child(vehicles)
+	else:
+		vehicles.shutdown()
+		remove_child(vehicles)
+		vehicles.queue_free()
+		vehicles = null
+	vehicles_changed.emit()
+
 ## Rules about what a death and a body look like, carried in the same set as the
 ## movement ones (RULES) because a client draws them and the server owner sets them:
 ## `break_mode` 0 none / 1 limbs / 2 explode, `break_limbs`, `break_criticals_only`, and

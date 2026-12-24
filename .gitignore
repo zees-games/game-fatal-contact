@@ -141,3 +141,8 @@ textures/orig/
 /shots_boot/
 /addons/gs_sql
 /addons/godot-sqlite
+# Vehicles (fc_vehicles cvar, default 0; the game runs without both).
+# bootstrap-optional
+/addons/gs_vehicle
+# bootstrap-optional
+/addons/fc_vehicles

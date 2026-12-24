@@ -104,6 +104,15 @@ func _advance_toys(delta: float) -> void:
 		var _pushed := toys.push_from(state.position, state.velocity, radius, height)
 	toys.advance(delta)
 
+# hot-script: hands the tick to the toys and the vehicles node, no arithmetic of its own
+func _after_moves(delta: float, shots: Array[GSShot]) -> void:
+	if is_authority:
+		_advance_toys(delta)
+		_shoot_toys(shots)
+	if vehicles != null:
+		vehicles.after_players(delta, shots)
+
+
 ## Every shot this tick against the toys: the first toy along each pellet, nearer than any wall, is pushed by gs-props' `shot`. The
 ## shot goes on as if the toy were not there, so a ball is never cover. Authority only.
 func _shoot_toys(shots: Array[GSShot]) -> void:
@@ -447,6 +456,8 @@ func tick(commands: Dictionary = {}) -> void:
 	var delta := 1.0 / float(tick_rate)
 
 	_pre_vy.clear()
+	if vehicles != null:
+		vehicles.before_players(commands)
 	var t_sim := Time.get_ticks_usec()
 	var t_tp := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_ensure_roster()
@@ -490,9 +501,7 @@ func tick(commands: Dictionary = {}) -> void:
 
 	# The toys after everybody moved: a walk into a ball sends it on. Then every shot that
 	# passes one pushes it, before the combat resolves the shot, which a toy never stops.
-	if is_authority:
-		_advance_toys(delta)
-		_shoot_toys(shots)
+	_after_moves(delta, shots)
 
 	var t_shots := Time.get_ticks_usec()
 	var t_lap := FcFrameProbe.lap_start()

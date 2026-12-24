@@ -3,6 +3,10 @@ extends "fc_net_host.gd"
 
 const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcRespawnWire := preload("fc_respawn_wire.gd")
+const FcNetVehicles := preload("fc_net_vehicles.gd")
+
+## Made the first time `fc_vehicles` is on.
+var _vehicle_net: FcNetVehicles = null
 
 ## The knives layer this bridge last connected to.
 var _watched_knives: Node = null
@@ -14,6 +18,8 @@ var _watching_respawn_waits := false
 func _watch_knives() -> void:
 	if net == null or not net.is_server or game == null:
 		return
+	if game.vehicles_on or _vehicle_net != null:
+		_vehicles().watch()
 	var layer: Node = game.knives
 	if layer == _watched_knives:
 		return
@@ -28,11 +34,26 @@ func _watch_knives() -> void:
 
 ## Tells a joiner of every knife flying, lying or stuck now.
 func _send_knives_signon(peer_id: int) -> void:
+	if _vehicle_net != null:
+		_vehicle_net.signon(peer_id)
 	if game == null or game.knives == null:
 		return
 	for k in game.knives.entries():
 		var motion: Vector3 = k.velocity if k.phase == 0 else k.facing
 		_send_event(peer_id, FcEvents.Kind.MORE, _knife_body(k.id, k.owner, k.phase, k.victim, k.at, motion))
+
+
+func _vehicles() -> FcNetVehicles:
+	if _vehicle_net == null:
+		_vehicle_net = FcNetVehicles.new()
+		_vehicle_net.bridge = self
+	return _vehicle_net
+
+
+## A client's `use` or seat-change press.
+func _on_vehicle_ask(player: Object, reader: GSNetReader) -> void:
+	if player != null and game.vehicles != null:
+		game.vehicles.ask(player.player_id, reader.read_uint(8))
 
 
 ## One knife event with the boomerang curve (glide and turn) the layer holds for it.
@@ -60,6 +81,9 @@ func _apply_more_event(reader: GSNetReader) -> void:
 					)
 				else:
 					game.knives.mirror(int(k["id"]), int(k["owner"]), int(k["phase"]), int(k["victim"]), k["at"], k["motion"])
+		FcKnifeEvents.More.VEHICLES:
+			if net != null and not net.is_server and game != null:
+				_vehicles().apply(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.RESPAWN_WAIT:

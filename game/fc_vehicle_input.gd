@@ -1,0 +1,177 @@
+extends RefCounted
+## A seated player's FPS and weapon commands turned into a vehicle command and mount fire, the crew
+## bots' equivalent, and the walk to a vehicle. Server side; [code]fc_vehicles.gd[/code] calls it.
+
+const COMMAND := "res://addons/gs_vehicle/core/gs_vehicle_command.gd"
+const FcContent := preload("fc_content.gd")
+## Stick per degree of mouse travel in a jet, and the travel above which it is a recentre, not a move.
+const JET_GAIN := 0.25
+const JET_JUMP_DEG := 30.0
+
+
+static func flies(vehicle: Object) -> bool:
+	return vehicle.def.id == &"jet" or String(vehicle.def.category) == "air"
+
+
+static func seat_position(vehicle: Object, seat_id: StringName) -> Vector3:
+	var seat = vehicle.def.get_seat(seat_id)
+	if seat == null:
+		return vehicle.node.global_position
+	var from: Node3D = vehicle.node
+	if not str(seat.attach_path).is_empty():
+		var found: Node = vehicle.node.get_node_or_null(seat.attach_path)
+		if found is Node3D:
+			from = found
+	return from.global_transform * seat.seat_offset
+
+
+## A world look (yaw, pitch in radians) as the hull sees it: yaw positive left, pitch positive up.
+static func hull_aim(vehicle: Object, yaw: float, pitch: float) -> Vector2:
+	var world := Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3.FORWARD
+	var local: Vector3 = vehicle.node.global_basis.orthonormalized().inverse() * world
+	return Vector2(atan2(-local.x, -local.z), asin(clampf(local.y, -1.0, 1.0)))
+
+
+static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) -> void:
+	var pair: Array = commands.get(id, [])
+	if pair.size() < 2:
+		# A dropped packet: the vehicle and the gun keep what they were last told.
+		return
+	var move: GSFpsCommand = pair[0]
+	var fire: GSWeaponCommand = pair[1]
+	var held: Dictionary = owner.seated[id]
+	var seat = vehicle.def.get_seat(held.seat)
+	var aim := hull_aim(vehicle, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
+	if seat != null and seat.drives:
+		var command: Object = load(COMMAND).new()
+		command.throttle = clampf(move.move.y, -1.0, 1.0)
+		command.steer = clampf(move.move.x, -1.0, 1.0)
+		command.handbrake = move.is_pressed(GSFpsCommand.BUTTON_JUMP)
+		command.brake = 1.0 if command.handbrake else 0.0
+		command.set(&"stunt", move.is_pressed(GSFpsCommand.BUTTON_CROUCH))
+		command.set(&"boost", move.is_pressed(GSFpsCommand.BUTTON_SPRINT))
+		command.aim_yaw = aim.x
+		command.aim_pitch = aim.y
+		if flies(vehicle):
+			_jet(command, held, move)
+		owner.spawner.set_command(vehicle.instance_id, StringName(str(id)), command)
+	var trigger := [fire.buttons & GSWeaponCommand.BUTTON_ATTACK != 0, fire.buttons & GSWeaponCommand.BUTTON_ALT != 0]
+	fire_seat(owner, vehicle, held.seat, id, aim, trigger)
+	_still(commands, id, move)
+
+
+## Battlefield 3 jet keys: W/S throttle, A/D rudder, the mouse rolls and pitches.
+static func _jet(command: Object, held: Dictionary, move: GSFpsCommand) -> void:
+	var yawed := wrapf(move.yaw - float(held.yaw), -180.0, 180.0)
+	var pitched: float = move.pitch - float(held.pitch)
+	held.yaw = move.yaw
+	held.pitch = move.pitch
+	if absf(yawed) > JET_JUMP_DEG or absf(pitched) > JET_JUMP_DEG:
+		yawed = 0.0
+		pitched = 0.0
+	command.set(&"yaw", command.steer)
+	command.steer = 0.0
+	command.set(&"roll", clampf(-yawed * JET_GAIN, -1.0, 1.0))
+	command.set(&"pitch", clampf(pitched * JET_GAIN, -1.0, 1.0))
+
+
+## The seat's guns: the trigger fires its first mount, the alternate its second.
+static func fire_seat(owner: Object, vehicle: Object, seat_id: StringName, id: int, aim: Vector2, trigger: Array) -> void:
+	var held: Object = owner.mounts.get(vehicle.instance_id)
+	if held == null:
+		return
+	held.set_aim(seat_id, aim.x, aim.y)
+	var nth := 0
+	for mount: Dictionary in vehicle.def.meta.get("mounts", []):
+		if StringName(str(mount.get("seat", ""))) != seat_id:
+			continue
+		if nth < trigger.size() and trigger[nth]:
+			var round_: Dictionary = held.try_fire(StringName(str(mount.get("id", ""))))
+			if not round_.is_empty():
+				_launch(owner, vehicle, id, round_)
+		nth += 1
+
+
+## A machine-gun round is a hitscan shot; a shell or a missile is a projectile that explodes.
+static func _launch(owner: Object, vehicle: Object, id: int, round_: Dictionary) -> void:
+	var game = owner.game
+	var tick: int = game.current_tick()
+	var origin: Vector3 = round_.origin
+	var direction: Vector3 = round_.direction
+	if str(round_.kind) == "mg":
+		var shot := GSShot.make(vehicle.def.id, id, tick, 0)
+		shot.origin = origin
+		shot.direction = direction
+		shot.pellets = [direction]
+		shot.damage = float(round_.damage)
+		shot.damage_type = game.combat.damage_type(FcContent.DAMAGE_BULLET)
+		shot.max_range = 500.0
+		game.combat.set_authoritative_origin(id, origin)
+		game.combat.resolve_shot(shot)
+		owner._shoot_vehicles(shot)
+		return
+	if game.projectiles == null:
+		return
+	var spawn := GSWeaponSpawn.new()
+	spawn.id = vehicle.def.id
+	spawn.origin = origin
+	spawn.velocity = direction * maxf(float(round_.speed_mps), 30.0)
+	spawn.radius = 0.15
+	spawn.life_ticks = int(game.tick_rate) * 8
+	spawn.damage = float(round_.damage)
+	spawn.damage_type = game.combat.damage_type(FcContent.DAMAGE_BLAST)
+	spawn.splash_radius = float(round_.splash_m)
+	spawn.splash_damage = float(round_.damage)
+	spawn.owner_entity = id
+	spawn.tick = tick
+	game.projectiles.launch(spawn)
+	# The weapon catalogue has no def for a vehicle's shell, which is where projectiles read this.
+	game.projectiles.flying().back().explodes = true
+
+
+static func crew(owner: Object, commands: Dictionary, id: int, vehicle: Object) -> void:
+	var pair: Array = commands.get(id, [])
+	var held: Dictionary = owner.seated[id]
+	var move := GSFpsCommand.new()
+	if pair.size() > 0:
+		move = pair[0]
+	if owner.crew == null:
+		_still(commands, id, move)
+		return
+	var rider := StringName(str(id))
+	var made: Dictionary = owner.crew.think(rider, vehicle, held.seat, 1.0 / float(owner.game.tick_rate))
+	if made.get("leave", false):
+		owner.toggle(owner.game.player_for(id))
+		return
+	if made.get("command") != null and owner.game.bot_vehicle_drive:
+		owner.spawner.set_command(vehicle.instance_id, rider, made.command)
+	var look: Variant = made.get("aim")
+	if look is Vector2:
+		var aim := hull_aim(vehicle, look.x, look.y)
+		fire_seat(owner, vehicle, held.seat, id, aim, [made.get("fire", false), false])
+	_still(commands, id, move)
+
+
+## The rider's own body does nothing: no walking, no jumping, no shooting its hand weapon.
+static func _still(commands: Dictionary, id: int, move: GSFpsCommand) -> void:
+	var quiet := move.duplicate_command()
+	quiet.move = Vector2.ZERO
+	quiet.buttons = 0
+	var fire := GSWeaponCommand.new()
+	var pair: Array = commands.get(id, [])
+	if pair.size() > 1:
+		fire.slot = pair[1].slot
+		fire.yaw = pair[1].yaw
+		fire.pitch = pair[1].pitch
+	commands[id] = [quiet, fire]
+
+
+static func walk(commands: Dictionary, id: int, from: Vector3, to: Vector3) -> void:
+	var pair: Array = commands.get(id, [])
+	if pair.size() < 2:
+		return
+	var move: GSFpsCommand = pair[0].duplicate_command()
+	move.yaw = rad_to_deg(atan2(from.x - to.x, from.z - to.z))
+	move.pitch = 0.0
+	move.move = Vector2(0.0, 1.0)
+	commands[id] = [move, pair[1]]

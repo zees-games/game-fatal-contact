@@ -375,6 +375,7 @@ func _first_map() -> FcMap:
 func _connect_game_signals() -> void:
 	# Connected here, before anything can create a player, rather than inside `_watch`.
 	game.player_added.connect(_on_player_added)
+	FcVehicleClient.follow(self)
 	# The flag's sounds: from what the flag view draws, so a dedicated server's client hears them too.
 	game.ctf_seen.connect(func(what: StringName, team: int, by: int) -> void:
 		if presentation != null:
@@ -728,7 +729,7 @@ func _physics_step(delta: float) -> void:
 			continue
 
 		var tick := net.clock.input_tick() - (ticks - 1 - i)
-		bridge.client_tick(tick, move, _fire)
+		FcVehicleClient.client_tick(self, tick, move)
 
 		bridge.send_input(tick, move, _fire)
 
