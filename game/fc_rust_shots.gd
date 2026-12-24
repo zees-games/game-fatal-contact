@@ -18,6 +18,9 @@ const COMMAND_BASE := 3
 const _NONE: Array = []
 ## The end of a span that runs to the last shot.
 const LAST := 1 << 40
+## Numbers in one standing row, and how many rows are kept before all are worked out again (monsters come and go).
+const STANDING := 4
+const STANDINGS_KEPT := 512
 
 enum Tick { WAITING, NATIVE, SCRIPT }
 
@@ -48,6 +51,13 @@ var _owed := false
 var _ran := false
 ## This tick's shooter to the tick its command was measured from.
 var _bases: Dictionary[int, int] = {}
+## Entity to its standing as last worked out, erased by the signals of what it is made of. Never written in place: gs-combat
+## holds the same array, and empties it when the world made the target anew.
+var _stands: Dictionary[int, PackedFloat64Array] = {}
+var _keeps_stands := false
+var _effects_heard: Object = null
+var _guard_heard: Object = null
+var _rate_seen := 0
 
 
 func open(world: Object) -> void:
@@ -92,6 +102,7 @@ func prepare() -> void:
 	native.bind(_game.combat)
 	native.adjust_known = _game.effects.adjust_damage if _game.effects != null else Callable()
 	native.prepare()
+	_hear_standings()
 
 
 ## After it, before the orders: every player's hit boxes and target.
@@ -261,9 +272,59 @@ func _guard() -> GSSpawnProtection:
 	return spawns.protection if spawns != null else null
 
 
-## FcEffects.adjust_damage as numbers: dealt and taken scales, untouchable, and the tick spawn protection ends.
+## Follows the effects and the spawn guard this game has now. Rows are kept only for the stock classes, which say when one moved.
+func _hear_standings() -> void:
+	var effects: GSEffectManager = _game.effects.manager if _game.effects != null else null
+	var guard := _guard()
+	var rate: int = _game.tick_rate
+	if effects == _effects_heard and guard == _guard_heard and rate == _rate_seen:
+		return
+	_stands.clear()
+	_rate_seen = rate
+	if effects != _effects_heard:
+		if is_instance_valid(_effects_heard) and _effects_heard.is_connected(&"scales_changed", _on_scales_changed):
+			_effects_heard.disconnect(&"scales_changed", _on_scales_changed)
+		_effects_heard = effects
+		if effects != null and effects.has_signal(&"scales_changed"):  # perf-lint: allow dynamic_call only when the game's effects were made anew
+			var _c := effects.connect(&"scales_changed", _on_scales_changed)
+	if guard != _guard_heard:
+		if is_instance_valid(_guard_heard) and _guard_heard.is_connected(&"granted", _on_guard_granted):
+			_guard_heard.disconnect(&"granted", _on_guard_granted)
+		_guard_heard = guard
+		if guard != null:
+			var _c := guard.granted.connect(_on_guard_granted)
+	_keeps_stands = (effects == null or (effects.get_script() == GSEffectManager and effects.has_signal(&"scales_changed"))) \
+			and (guard == null or guard.get_script() == GSSpawnProtection)
+
+
+func _on_scales_changed(entity: int) -> void:
+	var _had := _stands.erase(entity)
+
+
+func _on_guard_granted(key: String, _until_tick: int) -> void:
+	var _had := _stands.erase(key.to_int())
+
+
+## What gs-combat asks of every target on a tick with a shot. A row stands until something it is made of moves; one still under
+## spawn protection, or loading, is worked out each time (protection can be dropped without a word).
 func _standing(id: int) -> PackedFloat64Array:
-	var out := PackedFloat64Array([1.0, 1.0, float(not _game.can_be_harmed(id)), 0.0])  # perf-lint: allow alloc only on a tick with a shot
+	var harmable: bool = _game.can_be_harmed(id)
+	if not harmable or not _keeps_stands:
+		return _stand(id, harmable)
+	if _stands.has(id):
+		var kept_row := _stands[id]
+		if kept_row.size() == STANDING and kept_row[3] <= _tick:
+			return kept_row
+	elif _stands.size() >= STANDINGS_KEPT:
+		_stands.clear()
+	var row := _stand(id, harmable)
+	_stands[id] = row
+	return row
+
+
+## FcEffects.adjust_damage as numbers: dealt and taken scales, untouchable, and the tick spawn protection ends.
+func _stand(id: int, harmable: bool) -> PackedFloat64Array:
+	var out := PackedFloat64Array([1.0, 1.0, float(not harmable), 0.0])  # perf-lint: allow alloc only for a target whose standing moved
 	var effects: GSEffectManager = _game.effects.manager if _game.effects != null else null
 	if effects != null:
 		out[0] = effects.damage_dealt_scale(id)
@@ -271,7 +332,7 @@ func _standing(id: int) -> PackedFloat64Array:
 		if effects.is_invulnerable(id):
 			out[2] = 1.0
 	var guard := _guard()
-	var left := guard.remaining(str(id), _tick) if guard != null else 0  # perf-lint: allow string_build the ledger is keyed by text; only on a tick with a shot
+	var left := guard.remaining(str(id), _tick) if guard != null else 0  # perf-lint: allow string_build the ledger is keyed by text; only for a target whose standing moved
 	if left > 0:
 		out[3] = _tick + left
 	return out
