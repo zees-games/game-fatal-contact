@@ -35,10 +35,9 @@ func _ready() -> void:
 	_show(text)
 
 
-## Every script file loaded so far. Godot 4.7 clears scripts one by one at exit, newest first, and stops early when
-## clearing one frees the next (its last holder was the first one's preload): the statics and preload cycles of all
-## older scripts then count as leaks, or not, by load order alone. Holding the scripts lets that walk finish; a leaked
-## node or object is still reported. Godot 4.8 holds them itself.
+## Every script loaded so far, held so the exit walk finishes: Godot 4.7 clears scripts newest first and stops when one frees
+## the next (a preload was its last holder), so leaks of older scripts' statics depend on load order. Leaked nodes and
+## objects are still reported. Godot 4.8 holds them itself.
 static func cached_scripts(dir := "res://") -> Array[Resource]:
 	var found: Array[Resource] = []
 	for file: String in DirAccess.get_files_at(dir):

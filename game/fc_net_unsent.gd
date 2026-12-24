@@ -1,9 +1,7 @@
 extends RefCounted
 
-## The players the server has stopped sending this client: farther than the interest radius, or behind the map's PVS.
-## Nothing says so on the wire, and the copy held its last pose: a player that stood still, never fired and took no hit,
-## while the real one was elsewhere (owner, 2026-12-24, surf_gforce). Such a copy is not drawn and stops no one until
-## the server sends it again. Pinned by headless_netaoi.
+## Players the server stopped sending this client (past the interest radius, or behind the map's PVS). The wire says nothing,
+## and the copy would hold its last pose, so it is not drawn and stops no one until sent again. Pinned by headless_netaoi.
 
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
