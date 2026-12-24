@@ -387,9 +387,10 @@ static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 	return mode if mode != &"" and FcModes.by_id(mode) != null else fallback
 
 
-## Puts the match limits the start menu chose on [param game], before it is set up. A server has the same three as console
+## Puts the mode (else [param mode]) and the match limits the start menu chose on [param game], before it is set up. A server has the same three as console
 ## variables; solo has no console, so both take them here.
-static func apply_start_limits(game: Object) -> void:
+static func apply_start(game: Object, mode: StringName) -> void:
+	game.set(&"mode_id", start_mode(mode))  # perf-lint: allow dynamic_call once per match
 	if not ResourceLoader.exists(START_OPTIONS):
 		return
 	var chosen: Dictionary = load(START_OPTIONS).values()  # perf-lint: allow all read once, before the match is set up

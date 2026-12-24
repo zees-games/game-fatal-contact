@@ -73,8 +73,7 @@ func _ready() -> void:
 		GSGameConfigBinder.fail_boot(get_tree(), loaded)
 		return
 	game.config_binder = binder
-	game.mode_id = FcSimHost.start_mode(StringName(game.config.default_mode))
-	FcSimHost.apply_start_limits(game)
+	FcSimHost.apply_start(game, StringName(game.config.default_mode))
 	add_child(game)
 	_start_workbench(binder)
 
