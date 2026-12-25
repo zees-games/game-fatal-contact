@@ -3,6 +3,7 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcMode := preload("../game/fc_mode.gd")
 
 ## What the bot-on-an-imported-map suites share: the map loop, a game with bots (and optionally
 ## one human) on a map, the baked route mesh waited for, and the bots' think-and-tick step.
@@ -48,7 +49,7 @@ func _run() -> void:
 
 ## A game on map [param id] with [param bots] bots (ids from 1) and, when [param human] is
 ## above 0, a human of that id. Null after a failed check when the map would not set up.
-func _boot_map(id: StringName, bots: int, human := 0) -> FcGame:
+func _boot_map(id: StringName, bots: int, human := 0, mode: FcMode = null) -> FcGame:
 	var game := FcGame.new()
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
@@ -56,6 +57,8 @@ func _boot_map(id: StringName, bots: int, human := 0) -> FcGame:
 	game.headless = true
 	game.is_authority = true
 	game.register_service = false
+	if mode != null:
+		game.mode = mode
 	add_child(game)
 	var map: FcMap = FcMap.by_id(id)
 	if not game.setup(map).ok:
