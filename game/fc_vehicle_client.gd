@@ -5,10 +5,12 @@ extends Node
 
 const FcBindings := preload("fc_bindings.gd")
 const FcEvents := preload("fc_events.gd")
+const FcPlayer := preload("fc_player.gd")
 const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
 const NODE := "VehicleView"
+const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 var client = null
 var _camera: RefCounted = null
@@ -134,7 +136,7 @@ func _process(delta: float) -> void:
 		_held = Readout.seat_state(client.game, vehicle, held.seat)
 	var yaw := deg_to_rad(sampler.yaw) if sampler != null else 0.0
 	var pitch := deg_to_rad(sampler.pitch) if sampler != null else 0.0
-	_camera.zoomed = client._fire.buttons & GSWeaponCommand.BUTTON_ALT != 0 and _held.gun_count < 2
+	_camera.zoomed = client._fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0 and _held.gun_count < 2
 	var view: Dictionary = _camera.view(vehicle.def, vehicle.node, held.seat, yaw, pitch, delta, Input_.flies(vehicle))
 	camera.global_transform = view.transform
 	camera.fov = view.fov
@@ -191,6 +193,7 @@ func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3
 ## Engine sound, gun reports and the texture tier, one record per vehicle in the world.
 # hot-script: engine audio calls, client only, nothing to compute
 func _dress(vehicles: Object, delta: float) -> void:
+	watch(vehicles)
 	var frame := Engine.get_process_frames()
 	var count := 0
 	for vehicle: Object in vehicles.all_vehicles():
@@ -201,6 +204,12 @@ func _dress(vehicles: Object, delta: float) -> void:
 			record = Readout.adopt(client, vehicle, _audio_script, _textures)
 			_known[vehicle.instance_id] = record
 		record.seen = frame
+		# A mirror's wreck is only ever "no longer there": the authority says it by signal.
+		if vehicle.alive:
+			record.at = vehicle.node.global_position
+		elif vehicles.spawner == null and record.get("alive", false):
+			_boom(record.at)
+		record.alive = vehicle.alive
 		count += 1
 		record.audio.update(_speed(vehicle), 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
 		var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
@@ -217,6 +226,22 @@ func _dress(vehicles: Object, delta: float) -> void:
 	for id: int in _known.keys():
 		if _known[id].seen != frame:
 			_known.erase(id)
+
+
+## A destroyed vehicle goes up where it stood; the spawner frees its node at once.
+func watch(vehicles: Object) -> void:
+	if vehicles.spawner != null and not vehicles.spawner.destroyed.is_connected(_on_destroyed):
+		vehicles.spawner.destroyed.connect(_on_destroyed)
+
+
+func _on_destroyed(vehicle: Object, _by: StringName) -> void:
+	if vehicle.node != null:
+		_boom(vehicle.node.global_position)
+
+
+func _boom(at: Vector3) -> void:
+	if ResourceLoader.exists(EXPLOSION):
+		load(EXPLOSION).spawn(self, at, 1.5)
 
 
 ## A rider inside a closed hull is not drawn.

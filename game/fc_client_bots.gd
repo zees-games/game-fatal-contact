@@ -63,6 +63,7 @@ func _add_offline_bot(bot_name: String) -> int:
 	if not bot.ok:
 		return 0
 	var body := bot.value as FcPlayer
+	body.set_meta(&"offline_bot", true)
 	# A stock avatar, deterministic in the id, so an offline bot looks the same every launch
 	# and different from the bot beside it.
 	body.attach_body_mesh(

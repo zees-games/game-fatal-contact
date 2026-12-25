@@ -151,7 +151,7 @@ func _make_crew() -> RefCounted:
 	if not ResourceLoader.exists(path):
 		return null
 	var made: RefCounted = load(path).new()
-	made.is_person = func(rider: StringName) -> bool: return String(rider).to_int() < game.BOT_SESSION_BASE
+	made.is_person = func(rider: StringName) -> bool: return not is_bot(String(rider).to_int())
 	made.target = _enemy_of
 	made.goal = func(bot: Variant) -> Variant: return _enemy_of(bot, _player_of(bot).position if _player_of(bot) != null else Vector3.ZERO)
 	made.flies = func(vehicle: Object) -> bool: return Input_.flies(vehicle)
@@ -185,12 +185,27 @@ func all_vehicles() -> Array:
 
 
 func _on_spawned(vehicle: Object) -> void:
+	# A boat floats and drives only where the game says there is water: the map's own volumes.
+	if vehicle.chassis != null and &"water_height" in vehicle.chassis:
+		vehicle.chassis.water_height = water_surface
 	var path := ROOT + "runtime/gs_vehicle_mounts.gd"
 	if not ResourceLoader.exists(path):
 		return
 	var made: RefCounted = load(path).new()
 	made.setup(vehicle)
 	mounts[vehicle.instance_id] = made
+
+
+## The map's water surface over (x, z), or NAN where the map has none.
+func water_surface(x: float, z: float) -> float:
+	var best := NAN
+	if game.map == null or game.map.mechanics == null:
+		return best
+	for box: AABB in game.map.mechanics.water:
+		if x >= box.position.x and x <= box.end.x and z >= box.position.z and z <= box.end.z \
+				and not box.end.y <= best:
+			best = box.end.y
+	return best
 
 
 func _on_removed(vehicle: Object, _reason: StringName) -> void:
@@ -341,11 +356,20 @@ func before_players(commands: Dictionary) -> void:
 				spawner.ride.exit(vehicle, StringName(str(id)), true)
 			_unseat(id)
 			continue
-		if id >= game.BOT_SESSION_BASE:
+		if is_bot(id):
 			Input_.crew(self, commands, id, vehicle)
 		else:
 			Input_.ride(self, commands, id, vehicle)
 	_walk_bots(commands)
+
+
+## A server's bots have session ids from BOT_SESSION_BASE; a solo client's offline bots have
+## small ones and are told apart by the meta the client gives them.
+func is_bot(id: int) -> bool:
+	if id >= game.BOT_SESSION_BASE:
+		return true
+	var player = game.player_for(id)
+	return player != null and (player.has_meta(&"bot") or player.has_meta(&"offline_bot"))
 
 
 ## One bot a tick decides whether to board; those on the way have their walk overwritten.
@@ -357,7 +381,7 @@ func _walk_bots(commands: Dictionary) -> void:
 		return
 	_board_turn = (_board_turn + 1) % ids.size()
 	var turn: int = ids[_board_turn]
-	if turn >= game.BOT_SESSION_BASE and not seated.has(turn) and not _walking.has(turn):
+	if is_bot(turn) and not seated.has(turn) and not _walking.has(turn):
 		var bot = game.player_for(turn)
 		if bot != null and bot.is_alive():
 			var team := str(game.team_of(turn)) if game.team_of(turn) > 0 else ""

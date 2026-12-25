@@ -4,6 +4,7 @@ extends RefCounted
 
 const COMMAND := "res://addons/gs_vehicle/core/gs_vehicle_command.gd"
 const FcContent := preload("fc_content.gd")
+const FcPlayer := preload("fc_player.gd")
 ## Stick per degree of mouse travel in a jet, and the travel above which it is a recentre, not a move.
 const JET_GAIN := 0.25
 const JET_JUMP_DEG := 30.0
@@ -55,7 +56,8 @@ static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 		if flies(vehicle):
 			_jet(command, held, move)
 		owner.spawner.set_command(vehicle.instance_id, StringName(str(id)), command)
-	var trigger := [fire.buttons & GSWeaponCommand.BUTTON_ATTACK != 0, fire.buttons & GSWeaponCommand.BUTTON_ALT != 0]
+	# The right mouse button is the player's aim (BUTTON_AIM), a bash is BUTTON_ALT: in a seat both are the alternate.
+	var trigger := [fire.buttons & GSWeaponCommand.BUTTON_ATTACK != 0, fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0]
 	fire_seat(owner, vehicle, held.seat, id, aim, trigger)
 	_still(commands, id, move)
 
@@ -85,7 +87,8 @@ static func fire_seat(owner: Object, vehicle: Object, seat_id: StringName, id: i
 	for mount: Dictionary in vehicle.def.meta.get("mounts", []):
 		if StringName(str(mount.get("seat", ""))) != seat_id:
 			continue
-		if nth < trigger.size() and trigger[nth]:
+		# The alternate fires every mount after the first: the jet has two missile racks.
+		if trigger[mini(nth, trigger.size() - 1)]:
 			var round_: Dictionary = held.try_fire(StringName(str(mount.get("id", ""))))
 			if not round_.is_empty():
 				_launch(owner, vehicle, id, round_)
