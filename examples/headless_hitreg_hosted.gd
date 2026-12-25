@@ -9,7 +9,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ## walking, a spark on its body and no hit marker. This plays that game as the owner did: the local player scopes in on the body its own screen draws,
 ## holds the crosshair on the middle of the torso, and taps.
 
-## 31 bots and the player are 32 players, the top of the hosted room's 66-tick tier (`solo_tick_tiers`); one more drops it to 33.
+## 31 bots and the player are 32 players, inside the hosted room's 66-tick tier (`solo_tick_tiers`, up to 33).
 const BOTS := 31
 ## The drawn body a predicted impact counts on: within this of the feet across, and from the feet to this above them.
 const BODY_RADIUS_M := 0.5

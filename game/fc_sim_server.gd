@@ -9,6 +9,7 @@ const FcBots := preload("fc_bots.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 const FcTickRetier := preload("fc_tick_retier.gd")
+const FcMenuChoice := preload("fc_menu_choice.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcMaps := preload("fc_maps.gd")
 const FcMapEdit := preload("fc_map_edit.gd")
@@ -40,11 +41,9 @@ var _since_check := 0.0
 var _stop_path := ""
 var _since_stop_poll := 0.0
 const STOP_POLL_SEC := 0.1
-## `--sim_load_us N`, a bench knob: N microseconds of busy wait on every physics tick, to stand in for a
-## slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
+## `--sim_load_us N`, a bench knob: N microseconds of busy wait on every physics tick, to stand in for a slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
 var _load_us := 0
-## `--sim_slow_fps N`, a bench knob: N frames a second with one tick a frame, a server that keeps N of its tick rate's
-## ticks each second. 0, the default, leaves the pacing alone.
+## `--sim_slow_fps N`, a bench knob: N frames a second with one tick a frame, a server that keeps N of its tick rate's ticks each second. 0, the default, leaves the pacing alone.
 var _slow_fps := 0
 var _game: FcGame = null
 var _module: FcModule = null
@@ -126,7 +125,7 @@ func _ready() -> void:
 	var binder := FcConfig.make_binder(game.config, "user://cfg/arena.json")
 	GSLog.result(CHANNEL, "config", binder.load_layers())
 	game.config_binder = binder
-	game.tick_rate = solo_tick_rate(game.config.solo_tick_tiers, bots + 1, game.config.tick_rate)
+	game.tick_rate = FcMenuChoice.tick_rate(_retier, solo_tick_rate(game.config.solo_tick_tiers, bots + 1, game.config.tick_rate))
 	FcSimHost.apply_start(game, StringName(game.config.default_mode))
 	game.mode_id = StringName(_arg("--mode", String(game.mode_id)))
 	add_child(game)
@@ -163,6 +162,7 @@ func _ready() -> void:
 	_grant_owner(proof)
 	_watch_slow_ticks(module)
 	FcTickRetier.fix_bot_quota(module, bots)
+	FcMenuChoice.apply(server, game.config)
 	if not _apply_cvars(server):
 		return
 	for i in bots:

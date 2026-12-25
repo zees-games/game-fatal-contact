@@ -31,6 +31,9 @@ static var up_sec := 30.0
 ## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again; the wait doubles with each further step down at the same player count, so a steady server settles. 0 = never held.
 static var retry_sec := 120.0
 
+## The rate chosen on the start menu; re-tiering steps down from it and back, never above. 0 = no limit.
+var cap := 0
+
 var _since := 1.0e9
 var _over_for := 0.0
 var _up_for := 0.0
@@ -174,7 +177,7 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 		_ceiling = 0
 	var best := 0
 	for r in rungs_now:
-		if r > current and fits(cost, r) and (_ceiling == 0 or retry_sec <= 0.0 or r <= _ceiling):
+		if r > current and (cap <= 0 or r <= cap) and fits(cost, r) and (_ceiling == 0 or retry_sec <= 0.0 or r <= _ceiling):
 			best = r
 			break
 	if best > 0 and up_sec > 0.0 and not over_budget:
@@ -198,6 +201,8 @@ func _step_tiers(spec: String, players: int, current: int, default_rate: int) ->
 		_over_for = 0.0
 	if _ceiling > 0:
 		want = mini(want, _ceiling)
+	if cap > 0:
+		want = mini(want, cap)
 	if want == current or want < FcGame.MIN_TICK_RATE:
 		return 0
 	return want

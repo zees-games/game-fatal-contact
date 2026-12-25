@@ -6,13 +6,14 @@ const FcTickRetier := preload("../game/fc_tick_retier.gd")
 const FcTickRescale := preload("../game/fc_tick_rescale.gd")
 const FcNetBridge := preload("../game/fc_net_bridge.gd")
 const FcKillViewServer := preload("../game/fc_killview_server.gd")
+const FcMenuChoice := preload("../game/fc_menu_choice.gd")
 
 ## A solo server picks its tick rate by player count, and keeps picking it: 3 bots then 64 bots mid-session moves 66 Hz to 33 Hz,
 ## ticks that outrun their length step one tier down, and the knobs (0 = off) hold it still. The rate reaches the engine, every player, the lag-comp ring, and a live match carries on through it: no rebuild, no restart.
 
 const SPEC := "players<=32:66,<=64:33,else:22"
 const SECTIONS := 8
-const CHECKS := 109
+const CHECKS := 113
 
 var _entered := 0
 var _completed := 0
@@ -68,6 +69,12 @@ func _decide() -> void:
 	_check(got == 33, "ticks over their length for 10 s step 66 Hz down to 33 Hz", str(got))
 	_check(o.step(SPEC, 20, 33, 66, false, 1.0) == 0, "the stepped-down rate is not undone while the count is the same")
 	_check(o.step(SPEC, 3, 33, 66, false, 1.0) == 66, "a changed count lifts the ceiling")
+	var held := FcTickRetier.new()
+	held.cap = 33
+	_check(held.step(SPEC, 3, 33, 66, false, 1.0) == 0, "a rate chosen on the start menu is not climbed past")
+	_check(held.step(SPEC, 65, 33, 66, false, 1.0) == 22, "a chosen rate still steps down for more players")
+	_check(FcMenuChoice.rate_from({"sv_tickrate": "44"}) == 44 and FcMenuChoice.rate_from({}) == 0, "the start menu's tick rate is read, and none leaves the tiers")
+	_check(FcMenuChoice.rate_from({"sv_tickrate": "5000"}) == 0, "a rate the game cannot run is refused")
 	_completed += 1
 
 
