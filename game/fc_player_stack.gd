@@ -38,6 +38,9 @@ signal physics_applied(profile: GSPhysicsProfile)
 
 
 var classes: GSPlayerClassManager = null
+## The class everybody has while no mode swaps the catalogue. It carries [member FcConfig.player_regen] ([FcGame] writes it
+## as a player joins): a class's 0 would turn the server's regeneration off at every spawn.
+var only_class: GSPlayerClassDef = null
 var spectate: GSTeamSpectate = null
 
 var _registered: bool = false
@@ -284,6 +287,7 @@ func _build_classes() -> void:
 	# `FcPlayer.give_default_loadout`, and the class's own field reached nothing.
 	var only := classes.catalogue.classes[0]
 	only.loadout_id = LOADOUT_STANDARD
+	only_class = only
 	var _rebuilt := classes.catalogue.build()
 
 	classes.rules = GSPlayerClassRules.instant()
@@ -682,9 +686,7 @@ func choose_spawn(id: int) -> GSResult:
 ## inspector looking deliberate. `GSPlayerClassApply` reads the untouched base and writes
 ## the product, which makes a respawn idempotent.
 ##
-## Fatal Contact ships one class, so today this changes nothing visible — which is exactly when a
-## mechanism is worth wiring, because a mode that swaps the catalogue is then a catalogue
-## swap rather than a catalogue swap plus finding out why nothing happened.
+## Fatal Contact ships one class, [member only_class]. A mode that swaps the catalogue keeps its own classes' numbers.
 func apply_class_numbers(player: FcPlayer) -> void:
 	if player == null or classes == null:
 		return

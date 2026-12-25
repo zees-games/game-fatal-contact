@@ -3,6 +3,7 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotCoast := preload("../game/fc_bot_coast.gd")
 const FcBotContacts := preload("../game/fc_bot_contacts.gd")
+const FcBotThinkAll := preload("../game/fc_bot_think_all.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -19,7 +20,7 @@ const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
 const SECTIONS := 3
-const CHECKS := 17
+const CHECKS := 18
 
 var _entered := 0
 var _completed := 0
@@ -136,12 +137,17 @@ func _gather_section(def: Variant, setup_native: bool, ticks: int) -> void:
 	FcBotContacts.resident = true
 	FcBotContacts.setup = true
 	FcBotContacts.gather = false
+	# bot_native_think_all decides for every bot before anybody asks for a shot speed: the plays that count those go without it.
+	var all_was := FcBotThinkAll.on
+	FcBotThinkAll.on = false
 	var looped := await _play(def)
 	FcBotContacts.gather = true
 	FcBotContacts.verify = true
 	var gathered_verify := await _play(def)
 	FcBotContacts.verify = false
 	var gathered := await _play(def)
+	FcBotThinkAll.on = all_was
+	var shipped := await _play(def)
 	_batched = false
 	FcBotContacts.gather = gather_was
 	FcBotContacts.setup = setup_was
@@ -165,6 +171,9 @@ func _gather_section(def: Variant, setup_native: bool, ticks: int) -> void:
 	else:
 		_check(true, "no library: the native gather is not checked")
 		_check(looped[12] == 0 and gathered[12] == 0, "no library: no shot speeds came from moved rows (%d, %d)" % [looped[12], gathered[12]])
+	# With every bot decided there nobody is left to ask for a shot speed; a bot the call left out would, and count.
+	_check(shipped[0] == looped[0] and (not gather_native or not FcBotThinkAll.ready() or (shipped[11] > 0 and shipped[12] == 0)),
+		"as shipped (bot_native_think_all) every tick is the same and no bot was left to the script's think (%d ticks of rows, %d asked)" % [shipped[11], shipped[12]])
 	_completed += 1
 
 

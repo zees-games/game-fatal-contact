@@ -5,17 +5,20 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
+const FcRosterGuns := preload("../game/fc_roster_guns.gd")
+const NativeLaneSwitch := preload("native_lane_switch.gd")
 
 ## `sv_native_weapon_clock`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
 ## every tick (body, magazine, reserve, timers) and in the held count at the end, and so does a match that turns the cvar
-## over every second. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
+## over every second. The passes that end a gun's whole turn before the count is asked are off for these, and one more match
+## with them on (the default) must be the same and end its guns in gs-sim. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
 
 const TABLE_API := 5
 const TICK_RATE := 66
 const BOTS := 15
 const SECONDS := 6.0
 const SECTIONS := 1
-const CHECKS := 6
+const CHECKS := 7
 
 var _entered := 0
 var _completed := 0
@@ -34,13 +37,19 @@ func _run() -> void:
 		print("no GSSimPlayerState API %d or gs_weapon below level %d: only the script lane is exercised" % [TABLE_API, FcPlayerRow.GSW_CLOCK_LEVEL])
 	_entered += 1
 	var was := GSWeaponArsenal.clock_loans
+	var passes := NativeLaneSwitch.new()
+	passes.off()
 	var script := await _play(false, false)
 	var lane := script
 	var turned := script
 	if native:
 		lane = await _play(true, false)
 		turned = await _play(true, true)
+	passes.restore()
 	GSWeaponArsenal.clock_loans = was
+	var ended0 := FcRosterGuns.ended
+	var shipped := await _play(was, false)
+	var ended := FcRosterGuns.ended - ended0
 	_check(script[0].size() == int(SECONDS * TICK_RATE) + 1, "the match was played (%d digests)" % script[0].size())
 	_check(script[1] > 0, "shots were fired in it (%d rounds)" % script[1])
 	_check(lane[0] == script[0], "every tick's states and weapons are the script's to the bit", "first differing tick %d" % _first_diff(script[0], lane[0]))
@@ -48,6 +57,8 @@ func _run() -> void:
 	_check(script[2] == 0, "with the cvar off no cooling tick skipped the arsenal (%d)" % script[2])
 	_check(not native or (lane[2] > 0 and turned[2] > 0 and turned[2] < lane[2]),
 		"with it on cooling ticks skipped it (%d, %d turned over)" % [lane[2], turned[2]])
+	_check(shipped[0] == script[0] and (not native or ended > 0), "as shipped, with every pass on, it is the same match and gs-sim ended the guns (%d)" % ended,
+		"first differing tick %d" % _first_diff(script[0], shipped[0]))
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 

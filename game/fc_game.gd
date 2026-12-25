@@ -241,6 +241,7 @@ func add_player(
 	# who walks through crates.
 	if player_stack != null:
 		player.use_collision_mask(player_stack.player_collision_mask())
+		player_stack.only_class.regen_per_second = config.player_regen
 
 	if is_authority:
 		player.flashlight_cfg = flashlight_conf()

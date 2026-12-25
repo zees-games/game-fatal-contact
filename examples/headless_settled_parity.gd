@@ -209,6 +209,9 @@ func _counts() -> Array[int]:
 
 ## The bots of [param game], a mind each into [param minds].
 func _join(game: FcGame, minds: Array) -> Array:
+	# The server's own setting and the class's delay: every spawn writes the class's numbers over what a suite puts on a player.
+	game.config.player_regen = REGEN
+	game.player_stack.classes.catalogue.classes[0].regen_delay_sec = DELAY_SEC
 	var players: Array = []
 	for i in BOTS:
 		var made := game.add_player(100 + i, "Bot%d" % i)
@@ -217,9 +220,6 @@ func _join(game: FcGame, minds: Array) -> Array:
 			var mind := FcBots.Mind.new()
 			mind.seed = 100 + i
 			minds.append(mind)
-	for p: FcPlayer in players:
-		p.health.regen_per_second = REGEN
-		p.health.regen_delay_sec = DELAY_SEC
 	return players
 
 

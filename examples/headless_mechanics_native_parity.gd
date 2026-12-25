@@ -6,6 +6,7 @@ extends "imported_base.gd"
 
 const FcMode := preload("../game/fc_mode.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcRustTick := preload("../game/fc_rust_tick.gd")
 const FcHullGrid := preload("../game/fc_hull_grid.gd")
 const FcBoxGrid := preload("../maps/fc_box_grid.gd")
 const FcVolumePrefilter := preload("../game/fc_volume_prefilter.gd")
@@ -15,7 +16,7 @@ const SEED := 4243
 const MAPS: Array[StringName] = [&"crackhouse", &"cp-orange-x3"]
 ## At least FcHullGrid.MIN_PLAYERS (the batched loop marks them all in one call) ...
 const PLAYERS := 14
-## ... and below it (the one-by-one loop asks per player, tick start and end).
+## ... and below it: batched too when gs-sim runs the player loop (the default), else one by one, tick start and end.
 const FEW_PLAYERS := 6
 const ROUNDS := 120
 const TICKS_PER_ROUND := 6
@@ -66,6 +67,10 @@ func _run() -> void:
 		for id in MAPS:
 			if FcImportedMaps.has(id):
 				checks += await _verify_map(id, rng, PLAYERS)
+				var loop_was := FcRustTick.enabled
+				FcRustTick.enabled = false
+				checks += await _verify_map(id, rng, FEW_PLAYERS)
+				FcRustTick.enabled = loop_was
 				checks += await _verify_map(id, rng, FEW_PLAYERS)
 			else:
 				print("absent here: %s" % id)
@@ -163,10 +168,11 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 	FcPlayer.mechanics_verify = false
 	var checked := FcPlayer.mechanics_checked
 	var rows := FcHullGrid.batch_rows - rows_before
-	var lane := "batched" if count >= FcHullGrid.MIN_PLAYERS else "one by one"
+	var batched := count >= FcHullGrid.MIN_PLAYERS or FcRustTick.enabled
+	var lane := "batched" if batched else "one by one"
 	print("  %s, %d players: %d boxes, %d batched rows, %d clear player ticks verified, %d changed" % [id, count, boxes.size(),
 			rows, checked, FcPlayer.mechanics_misses])
-	if count >= FcHullGrid.MIN_PLAYERS:
+	if batched:
 		_check(rows > 0, "%s: the batched tick ran (it marks the clear players)" % id, "%d rows" % rows)
 	else:
 		_check(rows == 0, "%s, %d players: the one-by-one tick ran" % [id, count], "%d rows" % rows)

@@ -79,6 +79,9 @@ func _play(native: bool, turn: bool) -> Array:
 	game.match_node.rules.countdown_sec = 0.0
 	var players: Array = []
 	var minds: Array = []
+	# The server's own setting and the class's delay: every spawn writes the class's numbers over what a suite puts on a player.
+	game.config.player_regen = REGEN
+	game.player_stack.classes.catalogue.classes[0].regen_delay_sec = DELAY_SEC
 	for i in BOTS:
 		var made := game.add_player(100 + i, "Bot%d" % i)
 		if made.ok:
@@ -86,9 +89,6 @@ func _play(native: bool, turn: bool) -> Array:
 			var mind := FcBots.Mind.new()
 			mind.seed = 100 + i
 			minds.append(mind)
-	for p: FcPlayer in players:
-		p.health.regen_per_second = REGEN
-		p.health.regen_delay_sec = DELAY_SEC
 	game.start(0)
 	game.tick({})
 	await get_tree().process_frame

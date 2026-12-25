@@ -18,7 +18,7 @@ const FcPaths := preload("fc_paths.gd")
 const FcSimPacer := preload("fc_sim_pacer.gd")
 const FcSimWatch := preload("fc_sim_watch.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
-const FcRosterTurn := preload("fc_roster_turn.gd")
+const FcNativeLanes := preload("fc_native_lanes.gd")
 const FcSimBootDiag := preload("fc_sim_boot_diag.gd")
 
 ## The authoritative game of a solo session in its own process (`--sim_host 1`, [FcSimHost]): a loopback dedicated server the solo client spawns and joins, so the 66 Hz simulation never runs on the render thread. The same [FcModule] a public server runs.
@@ -367,7 +367,7 @@ func _process(delta: float) -> void:
 		return
 	if _bench_usec > 0 and now_usec - _bench_from_usec >= _bench_usec:
 		FcNativePhases.print_bench_end(_module.console)
-		FcRosterTurn.print_bench_end()
+		FcNativeLanes.print_bench_end(_game._native_tick.native)
 		get_tree().quit(0)
 		return
 	_alone_sec = 0.0 if _remote_players() > 0 else _alone_sec + _since_check
