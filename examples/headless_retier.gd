@@ -13,7 +13,7 @@ const FcMenuChoice := preload("../game/fc_menu_choice.gd")
 
 const SPEC := "players<=32:66,<=64:33,else:22"
 const SECTIONS := 8
-const CHECKS := 113
+const CHECKS := 117
 
 var _entered := 0
 var _completed := 0
@@ -386,7 +386,7 @@ func _ladder() -> void:
 	# A step down holds the ceiling for retry_sec.
 	var h := FcTickRetier.new()
 	for i in 12:
-		got = h.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
+		got = h.step(SPEC, 64, 66, 66, false, 1.0, 0.0183)
 	_check(h._ceiling == 33, "a step down for load sets the ceiling")
 	got = 0
 	for i in 60:
@@ -397,6 +397,7 @@ func _ladder() -> void:
 	_check(got == 66, "and after the hold the step up is taken", str(got))
 	_backoff(h)
 	_new_map()
+	_relief()
 	FcTickRetier.up_sec = 0.0
 	var z := FcTickRetier.new()
 	got = 0
@@ -430,10 +431,36 @@ func _new_map() -> void:
 	_check(got == 66, "then goes straight back to 66 Hz with the player count unchanged", str(got))
 
 
+## A spike's hold ends when the cost falls well under what forced it, and a much smaller count forgets the big one's ticks.
+func _relief() -> void:
+	var r := FcTickRetier.new()
+	for i in 12:
+		var _down := r.step(SPEC, 32, 66, 66, false, 1.0, 0.030)
+	var got := 0
+	for i in 40:
+		got = maxi(got, r.step(SPEC, 32, 22, 66, false, 1.0, 0.015))
+	_check(got == 44, "half the cost that forced a step down lifts its hold before the retry time", str(got))
+	for i in 12:
+		var _down := r.step(SPEC, 32, 44, 66, false, 1.0, 0.030)
+	got = 0
+	for i in 40:
+		got = maxi(got, r.step(SPEC, 32, 22, 66, false, 1.0, 0.015))
+	_check(got == 0, "only once per player count: a load that comes and goes waits out the hold", str(got))
+	var c := FcTickRetier.new()
+	var _first := c.step(SPEC, 64, 22, 66, false, 1.0, 0.040)
+	_feed(c, 300, 40000)
+	var _fewer := c.step(SPEC, 32, 22, 66, false, 1.0, 0.040)
+	_check(c.cost_sec(22) < 0.0, "64 bots down to 32 forgets the 64-bot ticks")
+	got = 0
+	for i in 11:
+		got = maxi(got, c.step(SPEC, 32, 22, 66, false, 1.0, 0.006))
+	_check(got == 66, "and climbs after the short wait", str(got))
+
+
 ## A steady count cannot flap: each further step down doubles the hold, a changed count starts over.
 func _backoff(h: FcTickRetier) -> void:
 	for i in 12:
-		var _down := h.step(SPEC, 64, 66, 66, false, 1.0, 0.021)
+		var _down := h.step(SPEC, 64, 66, 66, false, 1.0, 0.0183)
 	var got := 0
 	for i in 200:
 		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))

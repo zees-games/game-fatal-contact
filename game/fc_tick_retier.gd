@@ -30,6 +30,11 @@ static var quantile := 0.5
 static var up_sec := 30.0
 ## Cvar `sv_retier_retry_sec`: seconds after a step down for load before a higher rung is tried again; the wait doubles with each further step down at the same player count, so a steady server settles. 0 = never held.
 static var retry_sec := 120.0
+## A tick cost at or under this share of the one that forced a step down lifts its hold early, once per player count: the load that caused it is gone.
+const RELIEF := 0.65
+## A player count this share (and at least this many) away from the one the ring was filled at makes its ticks stale.
+const STALE_SHARE := 0.25
+const STALE_PLAYERS := 4
 
 ## The rate chosen on the start menu; re-tiering steps down from it and back, never above. 0 = no limit.
 var cap := 0
@@ -40,6 +45,11 @@ var _up_for := 0.0
 var _ceiling := 0
 var _ceiling_age := 0.0
 var _players := -1
+## The player count the ring's ticks were measured at.
+var _ring_players := -1
+## What a tick cost when the hold was set, and whether an early lift was already used at this player count.
+var _down_cost := 0.0
+var _eased := false
 ## Step downs for load since the player count last changed.
 var _downs := 0
 ## The map last judged ([method note_map]), and whether its first step up is still to come.
@@ -129,6 +139,7 @@ func note_map(map_id: int) -> void:
 	_up_for = 0.0
 	_ceiling = 0
 	_downs = 0
+	_eased = false
 	_ring_n = 0
 	_ring_at = 0
 
@@ -142,8 +153,18 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 		_players = players
 		_ceiling = 0
 		_downs = 0
+		_eased = false
 		_over_for = 0.0
 		_up_for = 0.0
+		# 64 bots down to 32 kept judging the 64-bot ticks for up to 46 s at 22 Hz: forget them, and climb on the short wait.
+		if _ring_players < 0:
+			_ring_players = players
+		elif absi(players - _ring_players) >= maxi(STALE_PLAYERS, int(float(_ring_players) * STALE_SHARE)):
+			_fresh_map = _fresh_map or players < _ring_players
+			_ring_players = players
+			_ring_n = 0
+			_ring_at = 0
+			cost = -1.0
 	var rungs_now := rungs(ladder)
 	if not rungs_now.is_empty() and cost >= 0.0:
 		over_budget = not fits(cost, current)
@@ -170,10 +191,14 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 			_fresh_map = false
 			_ceiling = target
 			_ceiling_age = 0.0
+			_down_cost = cost
 			_downs += 1
 			return target
 		return 0
 	if _ceiling > 0 and retry_sec > 0.0 and _ceiling_age >= retry_sec * pow(2.0, maxi(_downs - 1, 0)):
+		_ceiling = 0
+	if _ceiling > 0 and not _eased and cost <= _down_cost * RELIEF:
+		_eased = true
 		_ceiling = 0
 	var best := 0
 	for r in rungs_now:
