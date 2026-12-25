@@ -24,6 +24,8 @@ var require_hold: bool = true
 var deploy_speed: float = 6.0
 ## Nothing may be closer than this under the feet to open it, metres.
 var deploy_height: float = 3.5
+## The weapon slot put away on opening, taken out again after the glide; 0 for none.
+var held_before: int = 0
 
 
 func _name() -> StringName:
@@ -39,7 +41,10 @@ func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void
 	if mode_id < 0 or state.mode != GSFpsState.Mode.AIR or state.velocity.y > -deploy_speed \
 			or not command.is_pressed(GSFpsCommand.BUTTON_JUMP):
 		return
-	if motor.probe(state, state.position, Vector3.DOWN * deploy_height).hit:
+	# Room to take the whole fall off, or it stays shut: a late opening must not cheat the fall damage.
+	var v := state.velocity.y
+	var room := (v * v - descent_speed * descent_speed) / (2.0 * maxf(brake, 0.001)) + 0.5
+	if motor.probe(state, state.position, Vector3.DOWN * maxf(deploy_height, room)).hit:
 		return
 	motor.set_mode(state, mode_id)
 
@@ -50,31 +55,55 @@ func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void
 static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, delta: float) -> float:
 	for id: int in wearers:
 		var wearer: Object = wearers[id]
-		var command: GSFpsCommand = commands[id][0] if commands.has(id) else null
+		var pair: Array = commands.get(id, [])
+		var command: GSFpsCommand = pair[0] if not pair.is_empty() else null
 		if wearer.health.alive and command != null:
 			wearer.chute.update(wearer.controller.motor, wearer.controller.state, command)
 	return delta
 
 
-## Takes back an open canopy's weapon turn once gs-sim armed them: its hands are the script's to keep to the sidearm.
-## Hands [param armed] back.
+## Takes back a wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still to be taken
+## back out: their hands are the script's. Hands [param armed] back.
 # hot-script: only the wearers of a parachute, a dictionary empty unless somebody took one
-static func keep_hands(wearers: Dictionary[int, Object], armed: bool) -> bool:
+static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Object) -> bool:
 	for id: int in wearers:
 		var wearer: Object = wearers[id]
-		if wearer.controller.state.mode == wearer.chute.mode_id:
+		if wearer.controller.state.mode == wearer.chute.mode_id or wearer.chute.held_before != 0:
 			wearer.rust_turn = false
+			guns.script_turn(id)
 	return armed
 
 
-## The hands under the canopy: the sidearm, or the knife for a player who carries none.
+## A wearer's hands, each tick: under the canopy the sidearm, or the knife for a player who carries none, and nothing
+## fires until one of them is out. After it, back to the weapon held before.
+# hot-script: only for the wearer of a parachute
 static func filter_command(player, cmd: GSWeaponCommand) -> void:
 	var arsenal: GSWeaponArsenal = player.arsenal
+	var chute: Object = player.chute
 	if arsenal == null:
 		return
+	var allowed := 0
+	if arsenal.has_slot(AwWeaponIds.SLOT_SIDEARM):
+		allowed = AwWeaponIds.SLOT_SIDEARM
+	elif arsenal.has_slot(AwWeaponIds.SLOT_MELEE):
+		allowed = AwWeaponIds.SLOT_MELEE
+	var current := arsenal.current_slot()
+	if player.controller.state.mode != chute.mode_id:
+		if chute.held_before != 0:
+			if current == allowed and cmd.slot == 0 and arsenal.has_slot(chute.held_before):
+				cmd.slot = chute.held_before
+			chute.held_before = 0
+		return
+	if chute.held_before == 0 and current != allowed:
+		chute.held_before = current
 	var owned: Array[int] = []
-	owned.append(AwWeaponIds.SLOT_SIDEARM if arsenal.has_slot(AwWeaponIds.SLOT_SIDEARM) else AwWeaponIds.SLOT_MELEE)
+	if allowed != 0:
+		owned.append(allowed)
 	FcFlagCarry.restrict(arsenal, cmd, owned)
+	if allowed == 0 or current != allowed:
+		cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
+		cmd.set_button(GSWeaponCommand.BUTTON_ALT, false)
+		cmd.set_button(GSWeaponCommand.BUTTON_AIM, false)
 
 
 # native-twin: GSSimFpsBody.motor_tick

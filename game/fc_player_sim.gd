@@ -310,7 +310,7 @@ func _post_tail(tick: int, delta: float, combat_command: GSWeaponCommand) -> boo
 		_settle_turn(tick)
 	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
 		FcFlagCarry.filter_command(self, _command)
-	if chute_worn and state.mode == chute.mode_id:
+	if chute_worn:
 		FcParachuteMode.filter_command(self, _command)
 	FcGrenadeCook.filter_command(self, _command, tick)
 	aiming = _command.is_pressed(BUTTON_AIM)

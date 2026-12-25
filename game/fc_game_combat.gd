@@ -247,7 +247,7 @@ func arm_for_mode(player: FcPlayer) -> void:
 		else:
 			give.append_array(pool)
 
-	player.arsenal.clear()
+	player._empty_hands()
 	gungame_picked.erase(player.player_id)
 	var hand := 0
 	for id in give:

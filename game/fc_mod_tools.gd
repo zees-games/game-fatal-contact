@@ -128,7 +128,7 @@ static func _item_handlers(game: FcGame) -> Dictionary:
 			var player := _player(game, id)
 			if player == null:
 				return _absent(id)
-			player.arsenal.clear()
+			player._empty_hands()
 			return GSResult.success(null),
 
 		GSModTools.ACTION_RENAME: func(id: StringName, args: Dictionary) -> GSResult:

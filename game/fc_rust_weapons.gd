@@ -131,6 +131,13 @@ func arm() -> bool:
 	return armed
 
 
+## The script takes this seated player's turn: the lane's copy of its rig is out of date.
+# hot-script: only for the wearer of a parachute
+func script_turn(id: int) -> void:
+	if _players.has(id):
+		_guns.call(&"lane_stale", id)  # perf-lint: allow dynamic_call the exporter is loaded by path; only for a parachute
+
+
 ## A player's body and head are done: its weapon turn waits for [method run].
 func order(id: int, player: FcPlayerBody, move: GSFpsCommand) -> void:
 	_take_waiting()

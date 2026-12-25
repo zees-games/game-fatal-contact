@@ -625,11 +625,11 @@ func arm_first_person(view_model: Node3D, authority: bool) -> void:
 
 
 
-## The weapons and the worn gear a new loadout replaces.
-# hot-script: once per loadout handed out, never per tick
+# hot-script: the weapons and gear a new loadout replaces, once per loadout, never per tick
 func _empty_hands() -> void:
 	arsenal.clear()
 	chute_worn = false
+	chute.held_before = 0
 
 
 ## An equipment item with no weapon behind it.
@@ -645,7 +645,7 @@ func _wear_gear(id: StringName) -> void:
 static func weapon_catalogue() -> GSWeaponCatalogue:
 	return _catalogue()
 
-## The map this player's collision was built against, which [method rebind_map] replaces.
+## The map this player's collision was built against ([method rebind_map] replaces it).
 func map_in_hand() -> FcMap:
 	return _map
 
@@ -762,7 +762,7 @@ func give_loadout(entries: Array[Dictionary]) -> void:
 
 ## The default loadout, for a player who has not chosen one.
 func give_default_loadout() -> void:
-	arsenal.clear()
+	_empty_hands()
 
 	for id in FcContent.default_loadout():
 		var _given := arsenal.give(id)

@@ -7,6 +7,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcParachuteCanopy := preload("fc_parachute_canopy.gd")
 
 const SCAN_SECONDS := 0.1
+## Ground this close under a wearer who let go counts as landed, metres: above a hop.
+const LANDED_REACH := 2.0
 const OPEN_SECONDS := 0.55
 const SETTLE_SECONDS := 1.1
 ## How long a landed canopy lies before the wind takes it.
@@ -16,7 +18,7 @@ const AWAY_SECONDS := 2.8
 ## The presentation, whose `client` is asked for `game` and `player` (it is given after this is built).
 var presentation: Node = null
 
-## Wearer instance id -> [wearer, canopy, carrier].
+## Wearer instance id -> [wearer, canopy, carrier, opening tween].
 var _open: Dictionary[int, Array] = {}
 ## The local player's own canopy follows the drawn eye rather than the tick's body.
 var _own: Node3D = null
@@ -32,6 +34,8 @@ func _ready() -> void:
 	timer.autostart = true
 	timer.timeout.connect(_scan)
 	add_child(timer)
+	# Builds the shared mesh and shader now, not on the first opening.
+	FcParachuteCanopy.new().free()
 
 
 ## Takes every canopy down at once: a new round or another map.
@@ -50,8 +54,10 @@ func clear() -> void:
 
 # hot-script: places one node on the drawn eye, engine properties only
 func _process(_delta: float) -> void:
-	if _own == null or not is_instance_valid(_own_player) or _own_player.view == null:
+	if _own == null or not is_instance_valid(_own_player):
 		set_process(false)
+		return
+	if _own_player.view == null:
 		return
 	var yaw := _own_player.controller.state.yaw
 	if _own_player.view_now != null:
@@ -78,9 +84,15 @@ func _scan() -> void:
 	for key: int in _open.keys():
 		var entry: Array[Object] = _open[key]
 		var wearer: Variant = entry[0]
-		if not is_instance_valid(wearer) or not _under_canopy(wearer):
+		if not is_instance_valid(wearer) or wearer.unsent:
+			_open.erase(key)
+			_drop(entry)
+		elif not _under_canopy(wearer):
 			_open.erase(key)
 			_release(entry)
+		elif entry[1] != _own and not is_instance_valid(entry[2]):
+			# A rebuilt body took the carrier with it.
+			entry[2] = _carry(wearer, entry[1])
 
 
 # hot-script: builds scene nodes and a tween, once per canopy opened
@@ -94,17 +106,35 @@ func _deploy(p: FcPlayer, own: bool) -> void:
 		set_process(true)
 		_process(0.0)
 	else:
-		var body: Node3D = p.body_mesh if p.body_mesh != null else p
-		carrier = RemoteTransform3D.new()
-		carrier.update_scale = false
-		body.add_child(carrier)
-		carrier.remote_path = carrier.get_path_to(canopy)
+		carrier = _carry(p, canopy)
 	canopy.set_amount(&"inflate", 0.0)
 	var tween := canopy.create_tween()
 	tween.tween_method(func(v: float) -> void: canopy.set_amount(&"inflate", v), 0.0, 1.0, OPEN_SECONDS) \
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var entry: Array[Object] = [p, canopy, carrier]  # perf-lint: allow alloc once per canopy opened
+	var entry: Array[Object] = [p, canopy, carrier, tween]  # perf-lint: allow alloc once per canopy opened
 	_open[p.get_instance_id()] = entry
+
+
+# hot-script: builds one engine node
+func _carry(p: FcPlayer, canopy: Node3D) -> RemoteTransform3D:
+	var body: Node3D = p.body_mesh if p.body_mesh != null else p
+	var carrier := RemoteTransform3D.new()
+	carrier.update_scale = false
+	body.add_child(carrier)
+	carrier.remote_path = carrier.get_path_to(canopy)
+	return carrier
+
+
+## Takes a canopy away unseen: its wearer left, or is no longer sent to this client.
+# hot-script: frees scene nodes, once per canopy
+func _drop(entry: Array[Object]) -> void:
+	if is_instance_valid(entry[2]):
+		(entry[2] as Node).queue_free()
+	if entry[1] == _own:
+		_own = null
+		set_process(false)
+	if is_instance_valid(entry[1]):
+		(entry[1] as Node).queue_free()
 
 
 ## Cuts a canopy loose: landed, it falls into a heap behind the wearer and lies there before drifting off; let go in
@@ -119,19 +149,37 @@ func _release(entry: Array[Object]) -> void:
 		set_process(false)
 	if not is_instance_valid(canopy):
 		return
+	var opening := entry[3] as Tween
+	if opening != null:
+		opening.kill()
 	var wearer: Variant = entry[0]
-	var landed := is_instance_valid(wearer) and (wearer as FcPlayer).controller.state.is_grounded()
+	var ground := _ground_under(wearer) if is_instance_valid(wearer) else NAN
+	var landed := not is_nan(ground)
 	if landed:
-		canopy.global_position.y = (wearer as FcPlayer).controller.state.position.y
+		canopy.global_position.y = ground
+	var inflate: Variant = (canopy.material_override as ShaderMaterial).get_shader_parameter(&"inflate")
+	var from := 1.0 if inflate == null else float(inflate)
 
 	var settle := canopy.create_tween()
 	if landed:
+		settle.tween_method(func(v: float) -> void: canopy.set_amount(&"inflate", v), from, 1.0, 0.2)
 		settle.tween_method(func(v: float) -> void: canopy.set_amount(&"slump", v), 0.0, 1.0, SETTLE_SECONDS) \
 				.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 		settle.tween_interval(REST_SECONDS)
 	else:
-		settle.tween_method(func(v: float) -> void: canopy.set_amount(&"inflate", v), 1.0, 0.25, 0.4)
+		settle.tween_method(func(v: float) -> void: canopy.set_amount(&"inflate", v), from, minf(from, 0.25), 0.4)
 	settle.tween_callback(func() -> void: _float_away(canopy))
+
+
+## The height a wearer let go of the canopy to stand on, or NAN in the air. Looks a little way down: the wearer may
+## have hopped again before this scan saw the landing.
+# hot-script: one probe, once per canopy let go
+static func _ground_under(wearer: FcPlayer) -> float:
+	var state := wearer.controller.state
+	if state.is_grounded():
+		return state.position.y
+	var hit := wearer.controller.motor.probe(state, state.position, Vector3.DOWN * LANDED_REACH)
+	return state.position.y - LANDED_REACH * hit.fraction if hit.hit else NAN
 
 
 # hot-script: tweens a scene node, once per canopy let go
