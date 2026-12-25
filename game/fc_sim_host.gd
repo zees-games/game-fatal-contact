@@ -388,7 +388,7 @@ static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 	return mode if mode != &"" and FcModes.by_id(mode) != null else fallback
 
 
-## Puts the mode (else [param mode]) and the match limits the start menu chose on [param game], before it is set up. A server has the same three as console
+## Puts the mode (else [param mode]), the match limits and "Allow vehicles" the start menu chose on [param game], before it is set up. A server has them as console
 ## variables; solo has no console, so both take them here.
 # hot-script: runs once, when a match opens
 static func apply_start(game: Object, mode: StringName) -> void:
@@ -400,6 +400,9 @@ static func apply_start(game: Object, mode: StringName) -> void:
 		game.set(&"score_limit", maxi(int(chosen["fc_scorelimit"]), 0))  # perf-lint: allow dynamic_call once per match
 	if chosen.has("fc_timelimit"):
 		game.set(&"time_limit_sec", maxf(float(chosen["fc_timelimit"]), 0.0))  # perf-lint: allow dynamic_call once per match
+	if chosen.has("fc_vehicles"):
+		game.set(&"vehicles_on", chosen["fc_vehicles"] in [true, 1.0, "1"])  # perf-lint: allow dynamic_call once per match
+		game.call(&"sync_vehicles")  # perf-lint: allow dynamic_call once per match
 	var ctf: Object = game.get(&"ctf_rules")  # perf-lint: allow dynamic_call once per match
 	if ctf != null and chosen.has("fc_ctf_capturelimit"):
 		ctf.set(&"capture_limit", maxi(int(chosen["fc_ctf_capturelimit"]), 0))  # perf-lint: allow dynamic_call once per match
