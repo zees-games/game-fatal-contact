@@ -7,6 +7,7 @@ const FcAttach := preload("fc_attach.gd")
 const FcAttachPanel := preload("fc_attach_panel.gd")
 const FcSourceInstall := preload("fc_source_install.gd")
 const FcMapPredownload := preload("fc_map_predownload.gd")
+const FcMenuChoice := preload("fc_menu_choice.gd")
 const FcMatchText := preload("fc_match_text.gd")
 const FcDropPaths := preload("fc_drop_paths.gd")
 
@@ -516,8 +517,9 @@ func _load_solo_config() -> void:
 	_solo_binder = FcConfig.make_binder(game.config, "user://cfg/arena.json")
 	GSLog.result(CHANNEL, "solo config", _solo_binder.load_layers())
 	game.config_binder = _solo_binder
-	# The engine steps once per tick in solo, so it takes the same rate the game declares.
-	game.tick_rate = game.config.tick_rate
+	# The engine steps once per tick in solo: the start menu's rate, else the one the game declares.
+	var asked := FcMenuChoice.rate_from(FcMenuChoice.chosen())
+	game.tick_rate = asked if asked > 0 else game.config.tick_rate
 	Engine.physics_ticks_per_second = game.tick_rate
 	GSLog.result(CHANNEL, "solo noblock", game.make_noblock())
 
