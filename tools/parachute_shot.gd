@@ -74,9 +74,9 @@ func _initialize() -> void:
 		[1.4, "back", Vector3(0.0, HEIGHT + 3.0, 8.0), mid],
 		[1.5, "above", Vector3(3.0, HEIGHT + 9.0, 5.0), mid],
 		[1.6, "close", Vector3(1.6, HEIGHT + 1.8, -2.4), Vector3(0.0, HEIGHT + 1.4, 0.0)],
-		[1.7, "own_ahead", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 1.6, -10.0)],
-		[1.8, "own_up", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 6.0, -1.5)],
-		[1.9, "own_down", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT - 3.0, -2.0)],
+		[1.7, "own_ahead", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 1.6, -10.0), true],
+		[1.8, "own_up", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 6.0, -1.5), true],
+		[1.9, "own_down", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT - 3.0, -2.0), true],
 		[2.8, "landing", Vector3(6.0, 3.0, -5.0), Vector3(0.0, 1.0, 0.0)],
 		[3.8, "heap", Vector3(5.0, 3.0, -4.0), Vector3(0.0, 0.5, 1.0)],
 		[5.6, "lifting", Vector3(9.0, 4.0, -8.0), Vector3(0.0, 3.0, 0.0)],
@@ -102,7 +102,7 @@ func _process(delta: float) -> bool:
 	if _cases.is_empty():
 		return true
 	var next: Array = _cases[0]
-	var own := String(next[1]).begins_with("own_")
+	var own: bool = next[4] if next.size() > 4 else false
 	if _player.body_mesh != null:
 		_player.body_mesh.visible = not own
 	var at: Vector3 = next[2]
@@ -111,12 +111,16 @@ func _process(delta: float) -> bool:
 	if _clock < float(next[0]):
 		return false
 	_cases.pop_front()
+	_shoot(next)
+	return false
+
+
+func _shoot(next: Array) -> void:
 	# A frame without a canopy shows nothing worth judging.
 	if _view.get_child_count() < 2 and float(next[0]) < 4.0:
 		push_error("no canopy at " + String(next[1]))
 		quit(1)
-		return false
+		return
 	var file := "%02d_%s.png" % [13 - _cases.size(), next[1]]
 	root.get_texture().get_image().save_png(OUT_DIR.path_join(file))
 	print("wrote ", file)
-	return false
