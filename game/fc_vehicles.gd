@@ -42,6 +42,8 @@ var people: RefCounted = null
 var _put_out: Variant = null
 ## Instance id -> [attacker, weapon id] of the last damage, for the kill feed.
 var _last_hit: Dictionary = {}
+## The level's static bodies, on a server whose built-in map is otherwise only boxes in a list.
+var _ground: Node3D = null
 
 
 static func addon_present() -> bool:
@@ -92,12 +94,13 @@ func clear() -> void:
 	_last_hit.clear()
 	if game.projectiles != null and game.projectiles.detonated.is_connected(_on_detonated):
 		game.projectiles.detonated.disconnect(_on_detonated)
-	for node: Node in [pads, spawner]:
+	for node: Node in [pads, spawner, _ground]:
 		if node != null and is_instance_valid(node):
 			remove_child(node)
 			node.queue_free()
 	pads = null
 	spawner = null
+	_ground = null
 
 
 ## The catalogue, the spawner and the map's pads. A mirror needs only the catalogue.
@@ -112,6 +115,7 @@ func build() -> void:
 	catalogue = load(providers).catalogue()
 	if not game.is_authority:
 		return
+	_add_ground()
 	spawner = load(ROOT + "runtime/gs_vehicle_spawner.gd").new()
 	spawner.name = "Spawner"
 	spawner.catalogue = catalogue
@@ -130,6 +134,21 @@ func build() -> void:
 	_add_pads()
 	if game.projectiles != null:
 		game.projectiles.detonated.connect(_on_detonated)
+
+
+## Something for the wheels to stand on. A machine that draws the level has its bodies, an imported
+## map's solid is the game's, and prop modes add their own; a second set would double every contact.
+func _add_ground() -> void:
+	if not game.headless or game.map.is_imported():
+		return
+	for props: Node in get_tree().get_nodes_in_group(&"arena_props"):
+		if game.is_ancestor_of(props):
+			return
+	_ground = game.map.to_collision()
+	_ground.name = "Ground"
+	add_child(_ground)
+	if game.player_stack != null:
+		game.player_stack.classify_tree(_ground, &"world")
 
 
 func _add_pads() -> void:
@@ -260,6 +279,10 @@ func ask(player_id: int, action: int) -> void:
 
 
 func _answer_asks() -> void:
+	# A held player neither gets in nor out: the hold and a closed seat both keep `invulnerable`.
+	if game.round_frozen():
+		asks.clear()
+		return
 	for one: Array in asks:
 		var player = game.player_for(one[0])
 		if player == null or not player.is_alive():
@@ -352,9 +375,13 @@ func _unseat(id: int, at: Variant = null) -> void:
 	var player = game.player_for(id)
 	if player == null:
 		return
-	if held.closed:
-		player.health.invulnerable = held.invulnerable
-	player.arsenal.disabled = false
+	# Put out during the round's hold (a wreck, a map change): the hold gives the player back, not this.
+	if game._round_frozen_ids.has(id):
+		game._round_frozen_ids[id] = held.invulnerable
+	else:
+		if held.closed:
+			player.health.invulnerable = held.invulnerable
+		player.arsenal.disabled = false
 	var vehicle = spawner.get_vehicle(held.vehicle) if spawner != null else null
 	if vehicle != null and vehicle.node != null:
 		for body in player.find_children("*", "CollisionObject3D", true, false):

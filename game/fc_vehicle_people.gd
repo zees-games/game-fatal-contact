@@ -77,7 +77,7 @@ func _drive_route(from: Vector3, to: Vector3) -> Variant:
 # hot-script: only bots on their way to a vehicle, and one that may choose one.
 func walk_bots(commands: Dictionary) -> void:
 	var game = owner.game
-	if owner.crew == null or not (game.bot_vehicle_ride or game.bot_vehicle_drive):
+	if owner.crew == null or not (game.bot_vehicle_ride or game.bot_vehicle_drive) or game.round_frozen():
 		return
 	var vehicles: Array = owner.all_vehicles()
 	var ids: Array = game.player_ids()
