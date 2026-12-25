@@ -8,6 +8,7 @@ extends "vehicle_play.gd"
 
 const HEARD_DB := -45.0
 const VIEW_NODE := "VehicleView"
+const BESIDE := Vector3(8.0, 3.0, 6.0)
 
 ## "tank/cannon" -> loudest peak on its probe bus, in dB.
 var _peaks: Dictionary = {}
@@ -16,10 +17,15 @@ var _counts: Dictionary = {}
 var _direct: Dictionary = {}
 var _cab: Dictionary = {}
 var _tapping := true
+## The listening camera stays beside this while a sound is played by hand: a jet may still be rolling.
+var _follow: Node3D = null
 
 
 func _process(delta: float) -> bool:
 	var stop := false
+	if is_instance_valid(_follow):
+		_cam.global_position = _follow.global_position + BESIDE
+		_cam.look_at(_follow.global_position, Vector3.UP)
 	if client == null or not _tapping:
 		return stop
 	var view: Node = client.get_node_or_null(VIEW_NODE)
@@ -197,14 +203,15 @@ func _uncalled() -> void:
 			var name := "%s/%s" % [id, key]
 			if key == "explosion" or _peaks.get(name, -200.0) > HEARD_DB:
 				continue
-			_cam.global_position = v.position() + Vector3(8.0, 3.0, 6.0)
-			_cam.look_at(v.position(), Vector3.UP)
+			_follow = record.audio
+			_cam.global_position = _follow.global_position + BESIDE
 			_hold = true
 			_cam.current = true
 			await _wait(0.2)
 			record.audio.play(key)
 			await _wait(1.5)
 			_hold = false
+			_follow = null
 			_direct[name] = true
 	me.camera.current = true
 
