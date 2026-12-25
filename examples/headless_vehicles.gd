@@ -4,6 +4,7 @@ extends GSGameCheckSuite
 ## rack had no trigger), and a destroyed one is seen to explode.
 ## Run: [code]godot --headless --path . res://examples/headless_vehicles.tscn[/code]
 
+const FcVehicleInput := preload("res://game/fc_vehicle_input.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
@@ -321,20 +322,32 @@ func _tank_drive(game: FcGame, veh: Node, tank: Object) -> void:
 			"%.0f deg in 2 s from %.1f to %.1f m/s" % [absf(rad_to_deg(turned)), rolling, tank.speed()])
 
 
-## Down again from where the climb left it: idle, hold a sink rate with small mouse moves, brake once on the ground.
+## Down again from where the climb left it: hold a sink rate by asking for a stick position, brake once on the ground.
+## The game turns mouse travel into the stick (with a hold), so the travel is worked back from the stick wanted.
 func _land(game: FcGame, jet: Object, move: GSFpsCommand, ground_y: float) -> void:
 	var worst := 0.0
 	var touched := -1.0
-	for i in TICK_RATE * 60:
+	var stick := 0.0
+	var trim := 0.0
+	for i in TICK_RATE * 100:
 		var height: float = jet.position().y - ground_y
-		var sink: float = jet.node.body().linear_velocity.y
+		var sink: float = jet.node.linear_velocity.y
 		var nose := rad_to_deg(asin(clampf(-jet.node.global_basis.z.y, -1.0, 1.0)))
 		if touched < 0.0 and height < 0.5:
 			touched = jet.speed()
 		if touched < 0.0:
 			var wanted := -4.0 if height > 8.0 else -1.5
-			var target := clampf((wanted - sink) * 1.5 + 3.0, -10.0, 12.0)
-			move.pitch = clampf(move.pitch + clampf((target - nose) * 0.03, -0.15, 0.15), -60.0, 60.0)
+			trim = clampf(trim + (wanted - sink) * 0.004, -8.0, 8.0)
+			var target := clampf((wanted - sink) * 0.8 + trim, -8.0, 10.0)
+			var rate := rad_to_deg(jet.node.angular_velocity.dot(jet.node.global_basis.x))
+			var asked := clampf((target - nose) * 0.06 - rate * 0.02, -1.0, 1.0)
+			var travel := (asked - stick * FcVehicleInput.JET_STICK_HOLD) / FcVehicleInput.JET_GAIN
+			stick = asked
+			# A jump this big is thrown away by the game: re-centres the look without touching the stick.
+			if absf(move.pitch + travel) > 60.0:
+				move.pitch = 0.0
+			else:
+				move.pitch += travel
 			move.move = Vector2(0.0, -1.0 if jet.speed() > 62.0 else (1.0 if jet.speed() < 55.0 else 0.0))
 			worst = minf(worst, sink)
 		else:
@@ -372,7 +385,9 @@ func _wheelie(game: FcGame, veh: Node) -> void:
 		await get_tree().physics_frame
 	_check(highest > 8.0 and highest < 55.0 and bike.node.global_basis.y.y > 0.9, "the motorcycle wheelies and comes down",
 		"peak %.0f deg, up.y after %.2f" % [highest, bike.node.global_basis.y.y])
-	var body: RigidBody3D = bike.node.body()
+	var body: RigidBody3D = bike.node
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
 	body.freeze = true
 	bike.node.global_basis = Basis(Vector3.RIGHT, deg_to_rad(68.0))
 	bike.node.global_position += Vector3.UP * 0.6

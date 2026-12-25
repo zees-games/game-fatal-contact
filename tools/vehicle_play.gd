@@ -213,7 +213,7 @@ func _fly(v: Object) -> void:
 		if top > 60.0:
 			break
 	_check(lifted >= 0.0 and top > 30.0, "jet took off after %.0f m and climbed %.0f m" % [lifted, top])
-	if v.node != null and v.is_alive():
+	if await _cruise(v, start):
 		var heading: float = v.node.global_basis.get_euler().y
 		var bank := 0.0
 		for i in hz * 2:
@@ -225,6 +225,28 @@ func _fly(v: Object) -> void:
 			absf(rad_to_deg(angle_difference(heading, v.node.global_basis.get_euler().y)))])
 		await _outside("jet_in_flight", v.position(), 14.0, 3.0)
 	Input.action_release(&"gs_fps_forward")
+
+
+## Level off after the climb and stay up: a jet that dies here has not flown, and the line says where.
+func _cruise(v: Object, start: Vector3) -> bool:
+	var sampler = client.get("_sampler")
+	var hz := Engine.physics_ticks_per_second
+	var last := start
+	var speed := 0.0
+	for i in hz * 10:
+		await physics_frame
+		if v.node == null or not v.is_alive():
+			break
+		last = v.position()
+		speed = v.speed()
+		var nose := rad_to_deg(asin(clampf(-v.node.global_basis.z.y, -1.0, 1.0)))
+		sampler.look_at_angles(sampler.yaw, sampler.pitch + clampf((4.0 - nose) * 0.02, -0.2, 0.2))
+		if i % hz == 0:
+			print("jet cruise %d speed %.1f height %.1f nose %.1f at %s" % [i / hz, speed, last.y - start.y, nose, last])
+	var alive: bool = v.node != null and v.is_alive()
+	_check(alive and last.y - start.y > 15.0, "jet stays up for 10 s (%s at %s, %.0f m/s, %.0f m above the runway)" % [
+		"flying" if alive else "destroyed", last, speed, last.y - start.y])
+	return alive
 
 
 ## Deep water with the most room: {at, yaw, run}, the yaw down the longest clear stretch, or null.
