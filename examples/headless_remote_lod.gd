@@ -7,8 +7,8 @@ const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 ## A bare FcPlayer has no controller, so `present` returns at once and the counters in `present_lod` are the whole
 ## story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
 
-const SECTIONS := 13
-const CHECKS := 61
+const SECTIONS := 14
+const CHECKS := 71
 
 var _entered := 0
 var _completed := 0
@@ -152,6 +152,7 @@ func _run() -> void:
 
 	await _test_thinned_switch()
 	await _test_thinned_launchers()
+	await _test_thinned_magazines()
 
 	_section("the kill-cam recording cap")
 	_check(FcKillcamBodies.record_hz == 30.0, "default 30 recordings a second")
@@ -227,6 +228,40 @@ func _test_thinned_launchers() -> void:
 
 
 ## Waits for [param met] for at most [param seconds]; whether it came.
+## A magazine gun stopped with its reload under way froze with the magazine out in mid-air: told while thinned, or thinned mid-reload.
+func _test_thinned_magazines() -> void:
+	_section("a thinned body's magazine reload finishes, its magazine seated")
+	for id: StringName in [&"rifle", &"smg"]:
+		var body := _armed_body(Vector3(0, 0, -36))
+		body.mirrored = true
+		body.mirror_weapon = id
+		body.set(&"_held_hooks", FcPlayer.HELD_RELOADING)  # _hold_weapon's, which a bare body never ran
+		body.call(&"_present_held", false)
+		await _until(func() -> bool: return body.held.describe()["has_model"], 2.0)
+		body.call(&"_set_held_lod", true)
+		_check(not body.held.is_ticking(), "%s, thinned with nothing to do: the gun is stopped" % id)
+		var dipped := func() -> bool: return body.held.get(&"_reload_blend") as float >= 1.0 and body.held.get(&"_mag") != null
+		var seated := func() -> bool:
+			return not body.held.is_ticking() and body.held.get(&"_reload_blend") as float <= 0.0 and body.held.get(&"_mag") == null
+		var state := func() -> String:
+			return "reload blend %.2f, magazine out %s, ticking %s" % [
+				body.held.get(&"_reload_blend") as float, body.held.get(&"_mag") != null, body.held.is_ticking()]
+		for mid_reload: bool in [false, true]:
+			var how := "thinned mid-reload" if mid_reload else "told to reload while thinned"
+			body.call(&"_set_held_lod", not mid_reload)
+			body.mirror_reloading = true
+			body.call(&"_present_held", false)
+			if mid_reload:
+				await _until(func() -> bool: return body.held.get(&"_mag") != null, 4.0)
+				body.call(&"_set_held_lod", true)
+			_check(await _until(dipped, 4.0), "%s, %s: the gun dips and its magazine leaves" % [id, how], state.call())
+			body.mirror_reloading = false
+			body.call(&"_present_held", false)
+			_check(await _until(seated, 3.0), "%s, %s: the magazine is seated and the gun stopped again" % [id, how], state.call())
+		body.queue_free()
+	_done()
+
+
 func _until(met: Callable, seconds: float) -> bool:
 	var ends := Time.get_ticks_msec() + int(seconds * 1000.0)
 	while not (met.call() as bool):
