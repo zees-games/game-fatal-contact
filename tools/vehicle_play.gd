@@ -131,8 +131,8 @@ func _open_spots() -> Array:
 		for ox in range(-24, 25, 12):
 			for oz in range(-24, 25, 12):
 				var p: Variant = _ground(spawn.origin.x + ox, spawn.origin.z + oz, spawn.origin.y + 3.0)
-				# Under the map there is level ground too: keep to the spawn's own floor.
-				if p == null or absf(p.y - spawn.origin.y) > 3.0 or not is_nan(veh.water_surface(p.x, p.z)):
+				# Under the map there is level ground too: keep to ground with open sky.
+				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _ray(p + Vector3.UP, p + Vector3.UP * 30.0).is_empty():
 					continue
 				var room := 99.0
 				var best := 0.0
