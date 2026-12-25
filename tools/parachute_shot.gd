@@ -68,19 +68,19 @@ func _initialize() -> void:
 	var mid := Vector3(0.0, HEIGHT + 2.5, 0.0)
 	# [seconds, name, camera position, looked at]
 	_cases = [
-		[0.25, "opening", Vector3(6.0, HEIGHT + 2.0, -6.0), mid],
-		[1.2, "front", Vector3(0.0, HEIGHT + 2.0, -8.0), mid],
-		[1.3, "side", Vector3(8.0, HEIGHT + 2.0, 0.0), mid],
-		[1.4, "back", Vector3(0.0, HEIGHT + 3.0, 8.0), mid],
-		[1.5, "above", Vector3(3.0, HEIGHT + 9.0, 5.0), mid],
-		[1.6, "close", Vector3(1.6, HEIGHT + 1.8, -2.4), Vector3(0.0, HEIGHT + 1.4, 0.0)],
-		[1.7, "own_ahead", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 1.6, -10.0), true],
-		[1.8, "own_up", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 6.0, -1.5), true],
-		[1.9, "own_down", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT - 3.0, -2.0), true],
-		[2.8, "landing", Vector3(6.0, 3.0, -5.0), Vector3(0.0, 1.0, 0.0)],
-		[3.8, "heap", Vector3(5.0, 3.0, -4.0), Vector3(0.0, 0.5, 1.0)],
-		[5.6, "lifting", Vector3(9.0, 4.0, -8.0), Vector3(0.0, 3.0, 0.0)],
-		[7.0, "drifting", Vector3(11.0, 5.0, -10.0), Vector3(0.0, 4.0, 0.0)],
+		[0.25, "01_opening.png", Vector3(6.0, HEIGHT + 2.0, -6.0), mid],
+		[1.2, "02_front.png", Vector3(0.0, HEIGHT + 2.0, -8.0), mid],
+		[1.3, "03_side.png", Vector3(8.0, HEIGHT + 2.0, 0.0), mid],
+		[1.4, "04_back.png", Vector3(0.0, HEIGHT + 3.0, 8.0), mid],
+		[1.5, "05_above.png", Vector3(3.0, HEIGHT + 9.0, 5.0), mid],
+		[1.6, "06_close.png", Vector3(1.6, HEIGHT + 1.8, -2.4), Vector3(0.0, HEIGHT + 1.4, 0.0)],
+		[1.7, "07_own_ahead.png", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 1.6, -10.0), true],
+		[1.8, "08_own_up.png", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT + 6.0, -1.5), true],
+		[1.9, "09_own_down.png", Vector3(0.0, HEIGHT + 1.6, 0.0), Vector3(0.0, HEIGHT - 3.0, -2.0), true],
+		[2.8, "10_landing.png", Vector3(6.0, 3.0, -5.0), Vector3(0.0, 1.0, 0.0)],
+		[3.8, "11_heap.png", Vector3(5.0, 3.0, -4.0), Vector3(0.0, 0.5, 1.0)],
+		[5.6, "12_lifting.png", Vector3(9.0, 4.0, -8.0), Vector3(0.0, 3.0, 0.0)],
+		[7.0, "13_drifting.png", Vector3(11.0, 5.0, -10.0), Vector3(0.0, 4.0, 0.0)],
 	]
 
 
@@ -118,9 +118,8 @@ func _process(delta: float) -> bool:
 func _shoot(next: Array) -> void:
 	# A frame without a canopy shows nothing worth judging.
 	if _view.get_child_count() < 2 and float(next[0]) < 4.0:
-		push_error("no canopy at " + String(next[1]))
+		push_error("no canopy for ", next[1])
 		quit(1)
 		return
-	var file := "%02d_%s.png" % [13 - _cases.size(), next[1]]
-	root.get_texture().get_image().save_png(OUT_DIR.path_join(file))
-	print("wrote ", file)
+	root.get_texture().get_image().save_png(OUT_DIR.path_join(next[1]))
+	print("wrote ", next[1])
