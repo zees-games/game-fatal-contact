@@ -69,6 +69,8 @@ func _ready() -> void:
 	_camera.obstruction = _blocked
 	_textures = load(DIR + "gs_vehicle_textures.gd")
 	_audio_script = load(DIR + "gs_vehicle_audio.gd")
+	if ResourceLoader.exists(EXPLOSION):
+		_explosion = load(EXPLOSION)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_hud = load(DIR + "gs_vehicle_hud.gd").new()
@@ -242,8 +244,8 @@ func _on_destroyed(vehicle: Object, _by: StringName) -> void:
 
 # hot-script: runs once per destroyed vehicle, client effect only
 func _boom(at: Vector3) -> void:
-	if ResourceLoader.exists(EXPLOSION):
-		load(EXPLOSION).spawn(self, at, 1.5)
+	if _explosion != null:
+		_explosion.spawn(self, at, 1.5)
 
 
 ## A rider inside a closed hull is not drawn.
