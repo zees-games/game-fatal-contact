@@ -523,7 +523,8 @@ func _tier_shots(only: String) -> void:
 			continue
 		for tier: String in textures.TIERS:
 			textures.apply(v.node, v.def, tier)
-			await _portrait("tier_%s_%s" % [v.def.id, tier], v.node, 0.75)
+			# The jet rests under the lip of the ground, which hides it from ahead.
+			await _portrait("tier_%s_%s" % [v.def.id, tier], v.node, 3.9 if v.def.id == &"jet" else 0.75)
 		await _portrait("rear_%s" % v.def.id, v.node, 3.9)
 		textures.apply(v.node, v.def, textures.for_setting(settings.get_value(&"texture_quality")))
 	var first: Object = _vehicle("tank" if only == "" else only)
