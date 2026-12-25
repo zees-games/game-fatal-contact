@@ -47,28 +47,6 @@ var _last_hit: Dictionary = {}
 var _ground: Node3D = null
 
 
-static func addon_present() -> bool:
-	return ResourceLoader.exists(ROOT + "runtime/gs_vehicle_spawner.gd")
-
-
-## Registers the three cvars and keeps the game's node in step with `fc_vehicles`.
-static func add_cvars(module: Object) -> void:
-	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
-	var g = module.game
-	module.add_cvar("fc_vehicles", "1" if g.vehicles_on else "0", "Vehicles on the maps that have vehicle pads", flags) \
-		.with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			g.vehicles_on = new_value.to_int() != 0
-			g.sync_vehicles())
-	module.add_cvar("fc_bot_vehicle_drive", "1" if g.bot_vehicle_drive else "0", "Bots may drive vehicles", flags) \
-		.with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void: g.bot_vehicle_drive = new_value.to_int() != 0)
-	module.add_cvar("fc_bot_vehicle_ride", "1" if g.bot_vehicle_ride else "0",
-		"Bots board players' and each other's vehicles and man the guns", flags) \
-		.with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void: g.bot_vehicle_ride = new_value.to_int() != 0)
-
-
 func _ready() -> void:
 	game.toys_clearing.connect(clear)
 	game.toys_built.connect(build)
@@ -107,7 +85,7 @@ func clear() -> void:
 ## The catalogue, the spawner and the map's pads. A mirror needs only the catalogue.
 func build() -> void:
 	clear()
-	if game.map == null or not addon_present():
+	if game.map == null or not ResourceLoader.exists(ROOT + "runtime/gs_vehicle_spawner.gd"):
 		return
 	var providers := ROOT + "core/gs_vehicle_providers.gd"
 	if not ResourceLoader.exists(providers):

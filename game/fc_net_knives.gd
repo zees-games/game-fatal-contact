@@ -3,10 +3,11 @@ extends "fc_net_host.gd"
 
 const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcRespawnWire := preload("fc_respawn_wire.gd")
-const FcNetVehicles := preload("fc_net_vehicles.gd")
+const FcPaths := preload("fc_paths.gd")
+const NET_VEHICLES := "res://game/fc_net_vehicles.gd"
 
 ## Made the first time `fc_vehicles` is on.
-var _vehicle_net: FcNetVehicles = null
+var _vehicle_net: RefCounted = null
 
 ## The knives layer this bridge last connected to.
 var _watched_knives: Node = null
@@ -43,9 +44,9 @@ func _send_knives_signon(peer_id: int) -> void:
 		_send_event(peer_id, FcEvents.Kind.MORE, _knife_body(k.id, k.owner, k.phase, k.victim, k.at, motion))
 
 
-func _vehicles() -> FcNetVehicles:
+func _vehicles() -> RefCounted:
 	if _vehicle_net == null:
-		_vehicle_net = FcNetVehicles.new()
+		_vehicle_net = (load(FcPaths.rebase(NET_VEHICLES)) as GDScript).new()
 		_vehicle_net.bridge = self
 	return _vehicle_net
 

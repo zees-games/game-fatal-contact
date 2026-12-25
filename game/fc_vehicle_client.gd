@@ -1,7 +1,7 @@
 extends Node
 ## The drawn half of the vehicles: the seat keys, the vehicle camera (the one writer of the camera
 ## besides [code]FcPlayer.present[/code], after it), HUD, engine sound and texture tier.
-## Made only while [code]game.vehicles[/code] exists.
+## Made only while [code]game.vehicles[/code] exists, by [code]fc_vehicle_follow.gd[/code].
 
 const FcBindings := preload("fc_bindings.gd")
 const FcEvents := preload("fc_events.gd")
@@ -9,7 +9,6 @@ const FcPlayer := preload("fc_player.gd")
 const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
-const NODE := "VehicleView"
 const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 var client = null
@@ -27,41 +26,6 @@ var _held_mark := 0
 var _bodies: Dictionary = {}
 var _inside := 0
 var _fov := 0.0
-
-
-static func follow(to: Node) -> void:
-	var sync := func() -> void:
-		var had: Node = to.get_node_or_null(NODE)
-		var wanted: bool = to.game.vehicles != null and ResourceLoader.exists(DIR + "gs_vehicle_camera.gd")
-		if wanted and had == null:
-			var made: Node = to.FcVehicleClient.new()
-			made.name = NODE
-			made.client = to
-			to.add_child(made)
-		elif not wanted and had != null:
-			had.leave()
-			to.remove_child(had)
-			had.queue_free()
-	to.game.vehicles_changed.connect(sync)
-	sync.call()
-
-
-## The client's own prediction of one tick: somebody in a seat predicts standing still, the
-## server is still sent what was really pressed.
-# hot-script: two neutral commands or a pass-through, nothing to compute
-static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
-	var vehicles = of.game.vehicles
-	if vehicles == null or of.player == null or not vehicles.seated.has(of.player.player_id):
-		of.bridge.client_tick(tick, move, of._fire)
-		return
-	var quiet := move.duplicate_command()
-	quiet.move = Vector2.ZERO
-	quiet.buttons = 0
-	var fire := GSWeaponCommand.new()
-	fire.slot = of._fire.slot
-	fire.yaw = of._fire.yaw
-	fire.pitch = of._fire.pitch
-	of.bridge.client_tick(tick, quiet, fire)
 
 
 func _ready() -> void:

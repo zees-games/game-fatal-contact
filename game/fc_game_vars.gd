@@ -70,7 +70,8 @@ const BOT_SESSION_BASE := 900_000_000
 
 # --- Vehicles ----------------------------------------------------------------
 
-const FcVehicles := preload("fc_vehicles.gd")
+## Loaded the first time `fc_vehicles` is on, never before: off, no vehicle script is parsed.
+const VEHICLES_SCRIPT := "res://game/fc_vehicles.gd"
 
 ## The vehicles node came or went, on either end; a client's view follows it.
 signal vehicles_changed()
@@ -80,17 +81,35 @@ var vehicles_on := false
 var bot_vehicle_drive := true
 var bot_vehicle_ride := true
 ## Null while vehicles are off: the only thing a tick looks at.
-var vehicles: FcVehicles = null
+var vehicles: Node = null
+
+
+## Registers the three cvars and keeps the game's node in step with `fc_vehicles`.
+# hot-script: cvar registration, once when the module registers, never per tick
+func add_vehicle_cvars(module: Object) -> void:
+	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
+	module.add_cvar("fc_vehicles", "1" if vehicles_on else "0", "Vehicles on the maps that have vehicle pads", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			vehicles_on = new_value.to_int() != 0
+			sync_vehicles())
+	module.add_cvar("fc_bot_vehicle_drive", "1" if bot_vehicle_drive else "0", "Bots may drive vehicles", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void: bot_vehicle_drive = new_value.to_int() != 0)
+	module.add_cvar("fc_bot_vehicle_ride", "1" if bot_vehicle_ride else "0",
+		"Bots board players' and each other's vehicles and man the guns", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void: bot_vehicle_ride = new_value.to_int() != 0)
 
 
 ## Makes or frees [member vehicles] to match [member vehicles_on].
 # hot-script: runs on a cvar change or a RULES message, never per tick
 func sync_vehicles() -> void:
-	var wanted := vehicles_on and FcVehicles.addon_present()
+	var wanted := vehicles_on and ResourceLoader.exists("res://addons/gs_vehicle/runtime/gs_vehicle_spawner.gd")
 	if wanted == (vehicles != null):
 		return
 	if wanted:
-		vehicles = FcVehicles.new()
+		vehicles = (load(FcPaths.rebase(VEHICLES_SCRIPT)) as GDScript).new()
 		vehicles.name = "Vehicles"
 		vehicles.game = self
 		add_child(vehicles)

@@ -32,6 +32,11 @@ func _run() -> void:
 	add_child(game)
 	_check(game.setup(FcMap.dm_box()).ok, "sets up")
 	_check(game.vehicles == null, "fc_vehicles 0 makes no vehicle node")
+	var parsed := PackedStringArray()
+	for script: String in ["vehicles", "vehicle_client", "vehicle_input", "vehicle_people", "vehicle_readout", "vehicle_net", "net_vehicles"]:
+		if ResourceLoader.has_cached("res://game/fc_%s.gd" % script):
+			parsed.append(script)
+	_check(parsed.is_empty(), "and loads no vehicle script", ", ".join(parsed))
 	game.vehicles_on = true
 	game.bot_vehicle_drive = true
 	game.bot_vehicle_ride = true

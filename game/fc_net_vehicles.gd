@@ -13,7 +13,12 @@ const ROOT := "res://addons/gs_vehicle/"
 var bridge = null
 var _holder: Node3D = null
 var _entities: Array = []
-var _key: Array = [false, 0, &""]
+## What the entities were last made for.
+var _on := false
+var _pads_id := 0
+var _map_id: StringName = &""
+var _revision: Variant = -1
+var _sync: GDScript = null
 var _body := PackedByteArray()
 
 
@@ -23,10 +28,14 @@ func watch() -> void:
 	var on: bool = game.vehicles_on and game.vehicles != null and game.vehicles.pads != null
 	var map_id: StringName = game.map.id if game.map != null else &""
 	# `revision` moves when the running match's pads are edited (gs-vehicle 12; null before).
-	var key := [on, game.vehicles.pads.get_instance_id() if on else 0, map_id, game.vehicles.pads.get(&"revision") if on else null]
-	if key == _key:
+	var pads_id: int = game.vehicles.pads.get_instance_id() if on else 0
+	var revision: Variant = game.vehicles.pads.get(&"revision") if on else null
+	if on == _on and pads_id == _pads_id and map_id == _map_id and revision == _revision:
 		return
-	_key = key
+	_on = on
+	_pads_id = pads_id
+	_map_id = map_id
+	_revision = revision
 	release()
 	var listed: Array = []
 	if on:
@@ -153,20 +162,40 @@ func _draw(from: Behaviour) -> void:
 	var present: bool = values.get(&"net_present", false)
 	vehicle.node.visible = present
 	vehicle.alive = present
-	for id: int in vehicles.seated.keys():
-		if vehicles.seated[id].vehicle == vehicle.instance_id:
-			vehicles.seated.erase(id)
-	vehicle.occupants.clear()
+	_seat(from, vehicles, present)
 	if not present:
 		return
-	load(ROOT + "net/gs_vehicle_net_sync.gd").apply(vehicle.node, from)
+	if _sync == null:
+		_sync = load(ROOT + "net/gs_vehicle_net_sync.gd")
+	_sync.apply(vehicle.node, from)
 	vehicle.health = float(values[&"net_health"]) / 100.0 * vehicle.def.max_health
 	vehicle.meta["speed"] = float(values[&"net_speed"]) / 3.6
 	if from.mounts != null:
 		from.mounts.apply(from)
+
+
+## The seats refilled only when a rider changed, or somebody else's draw took one of them.
+func _seat(from: Behaviour, vehicles: Node, present: bool) -> void:
+	var vehicle: RefCounted = from.vehicle
 	var seats: Array = vehicle.def.seats
-	for i in seats.size():
-		var rider: int = values.get(StringName("net_rider_%d" % i), 0)
+	var stale := false
+	for i in from.riders.size():
+		var rider: int = from.values.get(from.riders[i], 0) if present else 0
+		if rider != from.seen[i]:
+			stale = true
+		elif rider != 0:
+			var held: Variant = vehicles.seated.get(rider)
+			if held == null or held.vehicle != vehicle.instance_id or held.seat != seats[i].id:
+				stale = true
+	if not stale:
+		return
+	for id: int in vehicles.seated.keys():
+		if vehicles.seated[id].vehicle == vehicle.instance_id:
+			vehicles.seated.erase(id)
+	vehicle.occupants.clear()
+	for i in from.riders.size():
+		var rider: int = from.values.get(from.riders[i], 0) if present else 0
+		from.seen[i] = rider
 		if rider == 0:
 			continue
 		vehicle.occupants[seats[i].id] = StringName(str(rider))

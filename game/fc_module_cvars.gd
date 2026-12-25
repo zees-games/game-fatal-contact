@@ -328,7 +328,7 @@ func _add_bot_think_cvars() -> void:
 	_add_roster_cvars()
 	_add_hull_near_cvar()
 	_add_tick_budget_cvars()
-	game.FcVehicles.add_cvars(self)
+	game.add_vehicle_cvars(self)
 
 
 ## The think-rate tiers (bot_tier_*), their floors, the bots' recoil pull and the coasting pass.

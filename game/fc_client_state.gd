@@ -90,7 +90,7 @@ var gate: GSLoadGate
 ## Field of view, horizontal at 4:3. Fatal Contact shooter's number, not Godot's.
 const FIELD_OF_VIEW := 100.0
 
-const FcVehicleClient := preload("fc_vehicle_client.gd")
+const FcVehicleFollow := preload("fc_vehicle_follow.gd")
 
 var game: FcGame = null
 var player: FcPlayer = null

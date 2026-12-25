@@ -9,6 +9,8 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcVehicleClient := preload("../game/fc_vehicle_client.gd")
+const FcVehicleNet := preload("../game/fc_vehicle_net.gd")
+const FcNetVehicles := preload("../game/fc_net_vehicles.gd")
 
 const TICK_RATE := 64
 
@@ -75,6 +77,7 @@ func _run() -> void:
 					game.tick({1: [GSFpsCommand.new(), fire]})
 				after = [guns.ammo(&"missile_left"), guns.ammo(&"missile_right")]
 				_check(after[0] < before[0] or after[1] < before[1], "the right mouse button fires the missiles", "%s -> %s" % [before, after])
+				_test_wire(game, veh, jet)
 				var view: Node = FcVehicleClient.new()
 				view.client = {"game": game}
 				add_child(view)
@@ -168,6 +171,38 @@ func _hold_beside(game: FcGame, veh: Node, bot: FcPlayer, vehicle: Object) -> vo
 		bot.controller.teleport(vehicle.position() + Vector3(3.0, 0.0, 0.0), 0.0, 0.0)
 		bot.position = bot.controller.state.position
 		game.tick({})
+
+
+## One vehicle through its net entity: the position as one grid value under the sync specs' three
+## names, and the seats a client fills from the riders.
+func _test_wire(game: FcGame, veh: Node, jet: Object) -> void:
+	var wire: GSNetBehaviour = FcVehicleNet.new()
+	wire.vehicle = jet
+	wire.pads = veh.pads
+	wire.pad_id = "jet"
+	wire.owner_node = veh
+	wire._register_net_vars()
+	wire.pull()
+	var at: Vector3 = jet.node.global_position
+	_check(wire.values[&"net_position"] == at and wire.get(&"net_y") == at.y and not wire.values.has(&"net_x"), "the position is one value on the wire")
+	var half: RefCounted = FcNetVehicles.new()
+	half.bridge = {"game": game}
+	var held: Dictionary = veh.seated[1]
+	veh.seated.erase(1)
+	half._draw(wire)
+	_check(veh.seated.has(1) and veh.seated[1].seat == &"pilot", "a client seats the rider")
+	var first: Dictionary = veh.seated[1]
+	half._draw(wire)
+	_check(is_same(veh.seated[1], first), "an unchanged rider is not seated again")
+	veh.seated.erase(1)
+	half._draw(wire)
+	_check(veh.seated.has(1), "a seat somebody else emptied is filled again")
+	wire.values[wire.riders[0]] = 0
+	half._draw(wire)
+	_check(not veh.seated.has(1) and jet.occupants.is_empty(), "a rider who got out is unseated")
+	veh.seated[1] = held
+	jet.occupants[&"pilot"] = &"1"
+	wire.free()
 
 
 ## A solo client's bots have small ids, not the server's; they board all the same.
