@@ -21,16 +21,21 @@ var _tapping := true
 var _follow: Node3D = null
 
 
-func _process(delta: float) -> bool:
-	var stop := false
+func _initialize() -> void:
+	process_frame.connect(_probe_frame)
+	super._initialize()
+
+
+## Once a frame, off the tree's signal: a measuring tool's probes, not game code.
+func _probe_frame() -> void:
 	if is_instance_valid(_follow):
 		_cam.global_position = _follow.global_position + BESIDE
 		_cam.look_at(_follow.global_position, Vector3.UP)
 	if client == null or not _tapping:
-		return stop
+		return
 	var view: Node = client.get_node_or_null(VIEW_NODE)
 	if view == null:
-		return stop
+		return
 	var known: Dictionary = view.get("_known")
 	for record: Dictionary in known.values():
 		if not is_instance_valid(record.audio):
@@ -59,7 +64,6 @@ func _process(delta: float) -> bool:
 		if bus.begins_with("P:"):
 			var name := bus.substr(2)
 			_peaks[name] = maxf(_peaks.get(name, -200.0), _peak(i))
-	return stop
 
 
 ## The pack's sound keys: `meta.audio` also holds numbers, such as `top_speed_mps`.

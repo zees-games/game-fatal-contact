@@ -180,7 +180,7 @@ func _dress(vehicles: Object, delta: float) -> void:
 	watch(vehicles)
 	var frame := Engine.get_process_frames()
 	var count := 0
-	var mine: int = _seat().get("vehicle", 0)
+	var mine := _seat()
 	for vehicle: Object in vehicles.all_vehicles():
 		if vehicle.node == null:
 			continue
@@ -196,7 +196,7 @@ func _dress(vehicles: Object, delta: float) -> void:
 			_boom(record.at, record.boom)
 		record.alive = vehicle.alive
 		count += 1
-		_sound(vehicles, vehicle, record, vehicle.instance_id == mine, frame, delta)
+		_sound(vehicles, vehicle, record, mine, frame, delta)
 	if _known.size() == count:
 		return
 	for id: int in _known.keys():
@@ -206,10 +206,10 @@ func _dress(vehicles: Object, delta: float) -> void:
 
 ## What one vehicle is doing, told to its audio node.
 # hot-script: engine audio calls, client only, nothing to compute
-func _sound(vehicles: Object, vehicle: Object, record: Dictionary, mine: bool, frame: int, delta: float) -> void:
+func _sound(vehicles: Object, vehicle: Object, record: Dictionary, my_seat: Dictionary, frame: int, delta: float) -> void:
 	var audio: Node3D = record.audio
-	var driving: bool = mine and client.player != null \
-			and vehicle.seat_of(StringName(str(client.player.player_id))) == record.driver_seat
+	var mine: bool = my_seat.get("vehicle", 0) == vehicle.instance_id
+	var driving: bool = mine and my_seat.get("seat", &"") == record.driver_seat
 	audio.update(_speed(vehicle), Follow.pedal if driving else 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
 	# Doors and per-gun recoil: an older GameSpice Vehicle has neither these nor the calls below.
 	if audio.has_method(&"crew"):
