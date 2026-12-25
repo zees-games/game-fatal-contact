@@ -51,6 +51,8 @@ static func _ready_native() -> Object:
 			return null
 		_native = ClassDB.instantiate(&"GSSimBotSpacing")
 		_makes = _native.has_method(&"drive_made")  # perf-lint: allow dynamic_call once, when gs-sim's class is made
+		if _native.has_method(&"stock_state"):  # perf-lint: allow dynamic_call once, as above
+			_native.call(&"stock_state", GSFpsState)  # perf-lint: allow dynamic_call once, as above
 	return _native
 
 

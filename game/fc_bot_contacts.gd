@@ -186,6 +186,8 @@ func _create_sim() -> void:
 	_has_turns = _sim.has_method(&"turns_rows")
 	_has_plan = _sim.has_method(&"setup_plan")
 	_has_gather = _sim.has_method(&"gather")
+	if _sim.has_method(&"gather_stock"):
+		_sim.call(&"gather_stock", FcPlayer, GSFpsState, GSWeaponArsenal)
 	_has_world_rows = _sim.has_method(&"world_rows")
 	_head.resize(HEAD)
 	_bare.resize(int(_sim.stride()) - HEAD)
