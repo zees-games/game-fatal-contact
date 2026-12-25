@@ -652,6 +652,7 @@ const SPACE_QUERY_FILES := {
 	"game/fc_props.gd": "tick",
 	"game/fc_surf.gd": "tick",
 	"game/fc_trace_mirror.gd": "tick",
+	"game/fc_vehicles.gd": "tick",
 	"game/fc_client.gd": "client",
 	"game/fc_client_frame_presentation.gd": "client",
 	"game/fc_kill_pov_lens.gd": "client",
@@ -662,6 +663,7 @@ const SPACE_QUERY_FILES := {
 	"game/fc_player_sim.gd": "client",
 	"game/fc_presentation_vars_and_frame.gd": "client",
 	"game/fc_touch.gd": "client",
+	"game/fc_vehicle_client.gd": "client",
 	"maps/fc_bsp_map.gd": "client",
 }
 const SPACE_QUERY_CALLS := ["direct_space_state", "intersect_ray", "intersect_shape", "intersect_point", "cast_motion", "collide_shape", "get_rest_info", "body_test_motion"]
