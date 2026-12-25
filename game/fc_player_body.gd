@@ -556,7 +556,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	figure.arms.set(&"ready_pose", true)  # perf-lint: allow dynamic_call once per body built; a blade or grenade is held up in front
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:
-		figure.carry.set(&"class_styles", _carry_styles())  # perf-lint: allow dynamic_call once per body built
+		figure.carry.set(&"class_styles", _carry_styles_high() if _head_high(figure, height) else _carry_styles())  # perf-lint: allow dynamic_call once per body built
 	# own_body_back already trails the body as the view tips down; the figure own trail would double it.
 	figure.own_look_down_back = 0.0
 	# A drawn origin can sit about 0.5 m under the tread it stands on (a slow browser frame between two

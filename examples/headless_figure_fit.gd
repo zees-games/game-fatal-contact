@@ -13,6 +13,7 @@ const FigureShot := preload("headless_figure_shot.gd")
 const FigureMotion := preload("headless_figure_motion.gd")
 const FigureRailDriven := preload("headless_figure_rail_driven.gd")
 const FigurePalm := preload("headless_figure_palm.gd")
+const FcTeamBodies := preload("../game/fc_team_bodies.gd")
 const FigureBreakTint := preload("headless_figure_break_tint.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 const FigureStride := preload("headless_figure_stride.gd")
@@ -94,12 +95,12 @@ func _run() -> void:
 		_report()
 		get_tree().quit(0 if _failed == 0 else 1)
 		return
-	# `-- --heavy-up` runs only the hip-carried guns looking up (headless_figure_carry.gd run_heavy_up).
+	if OS.get_cmdline_user_args().has("--aim-raise"):
+		await _only(_aim_raise.bind(target))
+		return
 	if OS.get_cmdline_user_args().has("--heavy-up"):
 		_wear(target, AVATARS[0])
-		await FigureCarry.new(self).run_heavy_up(target)
-		_report()
-		get_tree().quit(0 if _failed == 0 else 1)
+		await _only(FigureCarry.new(self).run_heavy_up.bind(target))
 		return
 	for key in AVATARS.slice(-1) if launcher_only else AVATARS:
 		_wear(target, key)
@@ -139,6 +140,7 @@ func _run() -> void:
 		await FigureShot.new(self).run_aim(target)
 		FigureShot.new(self).run_switch(target)
 		await FigurePalm.new(self).run(target)
+		await _aim_raise(target)
 		await FigureBreakTint.new(self).run(target)
 		await FigureForeEnd.new(self).run(target)
 		await FigureStride.new(self).run(target)
@@ -153,6 +155,33 @@ func _run() -> void:
 	_check(FcPlayer._carry_class(&"rifle") == &"rifle" and FcPlayer._carry_class(&"no_such_gun") == &"rifle", "a rifle and an unknown gun are drawn as a rifle")
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
+
+
+## Runs one part and quits: `-- --aim-raise` (guns aimed, seen by others) or `-- --heavy-up` (hip-carried, looking up).
+func _only(part: Callable) -> void:
+	await part.call()
+	_report()
+	get_tree().quit(0 if _failed == 0 else 1)
+
+
+## [method FigureCarry.run_aim_raise] on a stock person, then on each fetched match body, whose head bone is higher.
+func _aim_raise(target: FcPlayer) -> void:
+	_wear(target, AVATARS[1])
+	await FigureCarry.new(self).run_aim_raise(target, AVATARS[1], false)
+	if not FileAccess.file_exists(FigurePalm.DIR + "/fc_swat.glb"):
+		print("  SKIP aim raise on the match bodies: %s is not fetched here" % FigurePalm.DIR)
+		return
+	var ffa := FcTeamBodies._ffa
+	var palm := FigurePalm.new(self)
+	for body in FigurePalm.BODIES:
+		var _got := FcTeamBodies.register(body, FigurePalm.DIR)
+		FcTeamBodies._ffa = true
+		palm._rewear(target)
+		await FigureCarry.new(self).run_aim_raise(target, body, true)
+		await FigureCarry.new(self).run_rifle_up(target)
+	var _reset := FcTeamBodies.register("", "")
+	FcTeamBodies._ffa = ffa
+	palm._rewear(target)
 
 
 func _build() -> void:

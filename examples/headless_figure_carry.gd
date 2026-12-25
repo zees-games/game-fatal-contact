@@ -21,6 +21,9 @@ const MAX_SUPPORT_GAP_M := 0.08
 const MAX_TOP_OVER_SHOULDER_M := 0.15
 ## The most the Rail Rifle's muzzle may point down at the ready (degrees): the judge saw it aimed at the floor while running.
 const MAX_RAIL_DOWN_DEG := 10.0
+## Aimed, the firing hand is at most this far under the head bone, metres, and the muzzle this far off the look, degrees.
+const AIM_HAND_UNDER_M := 0.12
+const MAX_AIM_OFF_DEG := 25.0
 ## A rifle fired by others looking up: the most its muzzle may point up (degrees) and the most it may stand over the head bone
 ## (metres). Before the FC long-gun pitch_up cap and lower aim grip: 28 and 26 degrees, 0.60 m (fc_military judge D3).
 const MAX_RIFLE_UP_DEG := 22.0
@@ -276,6 +279,43 @@ func run_rifle_up(target: FcPlayer) -> void:
 	for i in 30:
 		fig.animate(0.0, 1.0 / 60.0)
 		await suite.get_tree().process_frame
+
+
+## A gun aimed down its sights comes up to the eye: against the head bone the firing hand is no lower than [constant AIM_HAND_UNDER_M], higher
+## than at the ready on a match body, the muzzle along the look and the other hand on the fore-end.
+func run_aim_raise(target: FcPlayer, key: String, match_body: bool) -> void:
+	var held := target.held as AwWorldModel
+	var fig: Node3D = target.figure
+	for id: StringName in [&"smg", &"shotgun", &"beamer"] if match_body else [&"smg", &"shotgun"]:
+		if not suite._check(held.equip(AwWeaponArtTable.get_art(id)).ok, "%s holds the %s" % [key, id]):
+			continue
+		held.visible = true
+		fig.carry.set_class(FcPlayer._carry_class(id))
+		fig.set_hold(FcPlayer.HOLD_GUN)
+		var ready := await _aim_at(target, held, false)
+		var aimed := await _aim_at(target, held, true)
+		var off := absf(rad_to_deg(atan2(aimed.dir.x, -aimed.dir.z)))
+		suite._check(aimed.hand >= -AIM_HAND_UNDER_M and (not match_body or aimed.hand > ready.hand + 0.1),
+				"%s aims the %s at the eye: hand %.2f m from the head bone (over %.2f), %.2f at the ready" % [key, id, aimed.hand, -AIM_HAND_UNDER_M, ready.hand])
+		suite._check(off < MAX_AIM_OFF_DEG and absf(aimed.dir.y) < sin(deg_to_rad(MAX_AIM_OFF_DEG)) and aimed.gap < MAX_SUPPORT_GAP_M,
+				"%s aims the %s along the look: %.0f deg aside (under %.0f), %.2f up, support hand %.3f m off" % [key, id, off, MAX_AIM_OFF_DEG, aimed.dir.y, aimed.gap])
+
+
+## `{hand, dir, gap}` of [param target] settled at the ready or aimed: the firing hand over the head bone, the muzzle's direction, the support gap.
+func _aim_at(target: FcPlayer, held: AwWorldModel, aiming: bool) -> Dictionary:
+	var fig: Node3D = target.figure
+	held.on_aiming(aiming)
+	for i in 40:
+		fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
+		target._follow_fore_end(false)
+		fig.animate(0.0, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+	held.on_aiming(false)
+	var sk: Skeleton3D = fig.skeleton()
+	var inv: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
+	var muzzle: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
+	return {"hand": (inv * sk.get_bone_global_pose(sk.find_bone("Middle1.R"))).origin.y - (inv * sk.get_bone_global_pose(sk.find_bone("Head"))).origin.y,
+		"dir": -muzzle.basis.z.normalized(), "gap": _support_gap(fig, held)}
 
 
 ## The hip-carried guns of others, level and looking up: a muzzle that follows the look uncapped swings about the shoulder to

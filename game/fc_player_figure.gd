@@ -341,6 +341,46 @@ static func _carry_class(id: StringName) -> StringName:
 
 ## Built once and shared by every figure (the styles are read, never written, by the carry).
 static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
+## [member _styles] for a body with its head bone high ([method _head_high]): the same stances, the aims brought up to its eye.
+static var _styles_high: Dictionary = {}  # perf-lint: allow untyped_array its element type is a script that is loaded by path
+
+## A body whose head bone rests over this, metres on a 1.8 m figure, is drawn in [member _styles_high]. The stock people's rests at about
+## 1.0 m under a big head, the match bodies' (fc_swat, fc_military) at about 1.5 m.
+const HEAD_HIGH_M := 1.25
+
+
+## Whether [param fig]'s head bone rests over [constant HEAD_HIGH_M]. Once per body built.
+# hot-script: once per body built.
+static func _head_high(fig: Node3D, height: float) -> bool:
+	var sk: Skeleton3D = fig.call(&"skeleton")  # perf-lint: allow dynamic_call once per body built
+	var head := sk.find_bone("Head") if sk != null else -1
+	if head < 0:
+		return false
+	var at := sk.get_bone_global_rest(head).origin
+	var up: Node = sk
+	while up != fig and up is Node3D:
+		at = (up as Node3D).transform * at
+		up = up.get_parent()
+	return at.y > HEAD_HIGH_M * height / 1.8
+
+
+## [method _carry_styles] for a body with its head bone high. The shared aims are heights for the stock people: on a match body they lowered the
+## gun from the ready to the chest, 0.33 m under the head bone, when it aimed.
+# hot-script: built once, on first use.
+static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	if not _styles_high.is_empty():
+		return _styles_high
+	var out := _carry_styles().duplicate()  # perf-lint: allow alloc built once, on first use
+	for kind: StringName in out:
+		var c: Resource = out[kind]
+		if kind == &"heavy" or (kind in LONG_GUNS and c.id != &"sniper"):
+			c = c.duplicate()  # perf-lint: allow alloc built once, on first use
+			# The sights just under the eye, the gun along the look; the fore-end stays within the support hand's reach.
+			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.50, -0.20)
+			c.aim_turn = Vector3(0.0, 8.0, 0.0)
+			out[kind] = c
+	_styles_high = out
+	return _styles_high
 
 
 ## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
@@ -378,7 +418,7 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 		if c.id != &"sniper":
 			# At 1.30 m and 0.36 out the fore-end stood 0.11 m past the support hand's reach and the muzzle 0.3 m over the head bone aimed level;
 			# fired 25 degrees up it stood 0.6 m over it, a stick through the helmet from behind and the support arm dragged across the face
-			# (fc_military judge D3; headless_figure_fit's rifle checks). Lower and in, at the cheek.
+			# (headless_figure_fit's rifle checks). Lower and in, at a stock person's cheek (match bodies: _carry_styles_high).
 			c.aim_grip = Vector3(0.07, 1.12, -0.17)
 			c.aim_turn = Vector3(0.0, 22.0, 0.0)
 			# The gun and arms ride the chest's twist and the step's bob, or the upper body looks frozen over running legs.
