@@ -7,6 +7,8 @@ const NET_META := &"gs_map_layers"
 const DIR := "user://map_layers"
 const CHANNEL := &"fc.map_layer"
 const WATCH_META := &"fc_watch"
+## The entity that carries a map's edited vehicle pads: the editor writes pads to a file on its own machine, the layer is what reaches a server.
+const PADS_ID := "fc_vehicle_pads"
 
 
 ## The layers script, or null on a shell older than the layer.
@@ -46,6 +48,24 @@ static func table(map_id: String, kind: String) -> Dictionary:
 	var s := script()
 	var layers: Object = s.call(&"current", map_id) if s != null else null
 	return layers.get(&"layer").call(&"table", kind) if layers != null else {}
+
+
+## The vehicle pads [param map_id]'s open layer holds (an Array), or null when it holds none.
+static func pads(map_id: String) -> Variant:
+	var item: Variant = table(map_id, "entities").get(PADS_ID)
+	return (item as Dictionary).get("pads") if item is Dictionary else null
+
+
+## Puts [param list] in [param map_id]'s open layer, which tells the server and every client. Nothing without one.
+static func keep_pads(map_id: String, list: Array) -> void:
+	var s := script()
+	var layers: Object = s.call(&"current", map_id) if s != null else null
+	if layers == null:
+		return
+	var doc: Object = layers.get(&"layer")
+	var res: GSResult = doc.call(&"change", "entities", PADS_ID, {"pads": list}) if doc.call(&"has_item", "entities", PADS_ID) else doc.call(&"add", "entities", {"classname": PADS_ID, "pads": list}, PADS_ID)
+	if not res.ok:
+		GSLog.warn(CHANNEL, "vehicle pads not kept in the map layer", {"map": map_id, "why": res.error.message})
 
 
 ## [param world] (a converted map's manifest or world doc) with [param map_id]'s world edits over it: a copy when there are any, since manifests are cached.
@@ -92,16 +112,21 @@ class Watch extends RefCounted:
 	var layers: Node = null
 	var _had := {"spawns": false, "weapons": false}
 	var _due := {}
+	var _had_pads := false
 
-	func on_changed(kind: String, _id: String, _item: Dictionary) -> void:
+	func on_changed(kind: String, id: String, _item: Dictionary) -> void:
 		if _had.has(kind):
 			_later(kind)
+		elif id == PADS_ID:
+			_later("pads")
 
 	func on_replaced() -> void:
 		var doc: Object = layers.get(&"layer")
 		for kind: String in _had:
 			if _had[kind] or not (doc.call(&"table", kind) as Dictionary).is_empty():
 				_later(kind)
+		if _had_pads or (doc.call(&"table", "entities") as Dictionary).has(PADS_ID):
+			_later("pads")
 
 	func _later(kind: String) -> void:
 		if _due.is_empty():
@@ -115,6 +140,12 @@ class Watch extends RefCounted:
 			return
 		var doc: Object = layers.get(&"layer")
 		for kind: String in due:
+			if kind == "pads":
+				_had_pads = (doc.call(&"table", "entities") as Dictionary).has(PADS_ID)
+				var vehicles: Object = game.get(&"vehicles")
+				if vehicles != null:
+					vehicles.call(&"read_pads")
+				continue
 			_had[kind] = not (doc.call(&"table", kind) as Dictionary).is_empty()
 			var target: Object = game.get(&"player_stack" if kind == "spawns" else &"weapon_spawns")
 			if target != null:

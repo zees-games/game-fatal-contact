@@ -9,6 +9,7 @@ const FcContent := preload("fc_content.gd")
 const FcModes := preload("fc_modes.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
+const FcPaths := preload("fc_paths.gd")
 
 
 ## A server's workbench over [param binder]'s config: no panel (the `;` panel and F9 map editor live on clients).
@@ -98,9 +99,11 @@ static func _add_vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
 		for def: Variant in providers.call(&"catalogue").get("vehicles"):
 			out.append({"id": String(def.id), "label": str(def.display_name)})
 		return out
-	var pads: RefCounted = (load(VEHICLE_PADS) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
+	var pads: RefCounted = (load(FcPaths.rebase("res://game/fc_vehicle_pads_edit.gd")) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
 	pads.set(&"teams_fn", func() -> Array: return vehicle_teams(game))
+	pads.set(&"map_id_fn", mode.map_id_fn)
 	pads.connect(&"applied", func(list: Array) -> void:
+		FcMapLayer.keep_pads(String(mode.map_id_fn.call()), list)
 		if game.vehicles != null and game.vehicles.pads != null:
 			game.vehicles.pads.call(&"apply", list))
 	mode.call(&"register_provider", pads)

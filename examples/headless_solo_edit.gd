@@ -8,11 +8,15 @@ const FcMapEdit := preload("../game/fc_map_edit.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcTestPorts := preload("test_ports.gd")
+const FcMapLayer := preload("../game/fc_map_layer.gd")
 
 const SECTIONS := 4
 const CHECKS := 29
+## More with gs-vehicle and fc-vehicles linked: a pad placed in the editor reaches the servers.
+const PAD_CHECKS := 4
 const MAP := "dm_pit"
 const ROOT := "user://fc_solo_edit_test"
+const LAYER := "user://map_layers/" + MAP + ".json"
 const SAVED := "user://cfg/server/game/arena/%s/" + MAP + "." + GSProfileSet.EXTENSION
 
 var _client: Node = null
@@ -20,6 +24,7 @@ var _client: Node = null
 var _kept := {}
 var _placed := ""
 var _zip := ""
+var _pads_on := false
 
 
 func _ready() -> void:
@@ -41,13 +46,17 @@ func _run() -> void:
 	FcSimHost.ask_map = MAP
 	FcSimHost.server_log = "user://logs/sim_server_solo_edit.log"
 	await _solo_places_a_point()
+	FcSimHost.ask_cvars = PackedStringArray(["fc_vehicles=1"])
 	await _solo_restarted()
+	FcSimHost.ask_cvars = PackedStringArray()
 	await _other_peer()
 	await _dedicated_import()
 	_drop_saved()
+	if FileAccess.file_exists(LAYER):
+		var _gone := DirAccess.remove_absolute(LAYER)
 	_restore_saved()
 	_wipe(ROOT)
-	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+	_report_sections(_entered, _completed, SECTIONS, CHECKS + (PAD_CHECKS if _pads_on else 0))
 
 
 ## A solo client over its own server process. Null (checked) when it did not build.
@@ -142,12 +151,26 @@ func _solo_places_a_point() -> void:
 	_placed = str(mode.editor.call("click", cam.global_position, Vector3.DOWN))
 	_check(_placed != "", "a click places a spawn")
 	_check(game.player_stack.spawns.sites().size() == before + 1, "the running match has it at once")
+	_place_pad(mode, cam.global_position)
 	var _closed := mode.toggle()
 	var in_child := await _saved_in_child(remote)
 	_check(_placed != "" and in_child.contains(_placed), "the server process has it too", in_child.left(200))
 	_check(FileAccess.get_file_as_string(SAVED % GSSpawnOverrides.KIND).contains(_placed), "and it is saved")
+	if _pads_on:
+		_check(await _until(func() -> bool: return FileAccess.get_file_as_string(LAYER).contains(FcMapLayer.PADS_ID), 15.0), "the server process saved the pad in its map layer")
 	await _stop_solo(_client)
 	_done()
+
+
+## A vehicle pad through the editor's Vehicles tab, where the addons for it are linked.
+func _place_pad(mode: GSGameMapEditMode, from: Vector3) -> void:
+	var pads := mode.find_provider("vehicle_pads")
+	_pads_on = pads != null and str(pads.call("refuse_reason")).is_empty()
+	if not _pads_on:
+		print("  vehicle pads: no vehicle addons here, not checked")
+		return
+	var at := from + Vector3(0.0, -3.0, 0.0)
+	_check(str(pads.call("create", "tank", at, Vector3.FORWARD)) != "", "the Vehicles tab places a pad")
 
 
 func _solo_restarted() -> void:
@@ -160,6 +183,9 @@ func _solo_restarted() -> void:
 	_check(_has_site(_client.get("game") as FcGame, _placed), "the match still has the point")
 	var in_child := await _saved_in_child(remote)
 	_check(_placed != "" and in_child.contains(_placed), "the new server process read it from its files", in_child.left(200))
+	if _pads_on:
+		var game := _client.get("game") as FcGame
+		_check(await _until(func() -> bool: return game.vehicles != null and not (game.vehicles.get("mirrors") as Dictionary).is_empty(), 20.0), "the new server process spawns a vehicle on the editor's pad")
 	var out: Variant = (_client.get("_workbench") as GSGameWorkbench).console_command(PackedStringArray(["export"]))
 	if out is PackedStringArray:
 		for line: String in out:
@@ -207,6 +233,10 @@ func _dedicated_import() -> void:
 	_check(str(_game.workbench.remote_server.owner_proof) == "", "it accepts no host proof")
 	(_game.workbench.api.get("runtime") as GSProfileRuntime).save_root = ROOT
 	_check(not _has_site(_game, _placed), "it does not have the point yet")
+	if _pads_on:
+		_game.vehicles_on = true
+		_game.sync_vehicles()
+		_check(await _until(func() -> bool: return _game.vehicles != null and _game.vehicles.get("spawner") != null and not (_game.vehicles.call("all_vehicles") as Array).is_empty(), 20.0), "a dedicated server with that layer file spawns it too")
 	_cmd("workbench import " + _zip)
 	await get_tree().process_frame
 	_check(_placed != "" and _has_site(_game, _placed), "`workbench import` puts it in the running match")
@@ -222,6 +252,9 @@ func _keep_saved() -> void:
 		if FileAccess.file_exists(path):
 			_kept[path] = FileAccess.get_file_as_bytes(path)
 	_drop_saved()
+	if FileAccess.file_exists(LAYER):
+		_kept[LAYER] = FileAccess.get_file_as_bytes(LAYER)
+		var _gone := DirAccess.remove_absolute(LAYER)
 
 
 func _drop_saved() -> void:

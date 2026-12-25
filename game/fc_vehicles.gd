@@ -11,6 +11,7 @@ extends Node
 const Input_ := preload("fc_vehicle_input.gd")
 const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
 const People := preload("fc_vehicle_people.gd")
 
 const ROOT := "res://addons/gs_vehicle/"
@@ -166,9 +167,20 @@ func _add_pads() -> void:
 	# A free-for-all has no sides: a map's team pads are anyone's there.
 	pads.set(&"teams_on", func() -> bool: return not game.teams().is_empty())
 	add_child(pads)
-	var world := str(load(FcPaths.rebase("res://game/fc_map_edit.gd")).world_doc(game))
-	pads.apply(script.read_world(world) if not world.is_empty() else [])
+	read_pads()
 	pads.set_enabled(true)
+
+
+## Puts the map's pads in force: the edited ones its layer holds, else the ones saved with its world.
+func read_pads() -> void:
+	if pads == null:
+		return
+	var edited: Variant = FcMapLayer.pads(String(game.map.id)) if game.map != null else null
+	if edited is Array:
+		pads.apply(edited)
+		return
+	var world := str(load(FcPaths.rebase("res://game/fc_map_edit.gd")).world_doc(game))
+	pads.apply(pads.get_script().read_world(world) if not world.is_empty() else [])
 
 
 func _make_crew() -> RefCounted:
