@@ -257,6 +257,7 @@ func add_player(
 	var _s := player.stranded.connect(respawn_player)
 	player.chute_wearers = chute_wearers
 	_players[id] = player
+	_players_stale = true
 	_roster_dirty = true
 	_ids_cache = []
 

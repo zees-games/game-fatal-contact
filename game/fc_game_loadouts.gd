@@ -103,11 +103,13 @@ func loadout_closed_reason() -> String:
 		return "%s hands out the weapons. Your loadout is kept for the next mode." % mode.display_name
 	return ""
 
+# hot-script: one engine copy a call; the list is made again only when somebody joins or leaves
 func players() -> Array[FcPlayer]:
-	# One engine copy: asked for several times a frame, and a script loop here ran once per player each time.
-	var out: Array[FcPlayer] = []
-	out.assign(_players.values())
-	return out
+	# Asked for several times a frame: the typed list is made when somebody joins or leaves, and each caller gets a copy.
+	if _players_stale or _players_typed.size() != _players.size():
+		_players_stale = false
+		_players_typed.assign(_players.values())
+	return _players_typed.duplicate()
 
 ## The facts GSLoadoutInstantSwap judges for a loadout key: seconds since spawn and last shot
 ## (-1: none) and metres to the nearest living enemy (-1: none).

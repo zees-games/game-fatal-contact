@@ -38,6 +38,8 @@ func _warm_rest_tick() -> void:
 
 ## Frames between two arm-rig builds, and between looks at who joined since: one build is 25-33 ms native, 145 on the web.
 const KILLER_ARMS_FRAMES := 24
+## Players whose look is judged a turn once nothing is being built.
+const KILLER_LOOKS := 8
 
 
 ## Builds the arm rigs for the players who may kill the local one, and then view models for the guns they hold, one every
@@ -54,7 +56,7 @@ func _warm_killer_arms_tick() -> void:
 		var _stepped: bool = _killer_arms_pov.call(&"warm_held")
 		return
 	# One build a turn: the killers' arm rigs first, then (cl_killview_cache) a parked view model for a gun in someone's hand.
-	if _killer_arms_pov.call(&"warm_killers"):
+	if _killer_arms_pov.call(&"warm_killers", KILLER_LOOKS):
 		var _built: bool = _killer_arms_pov.call(&"warm_held")
 
 

@@ -45,6 +45,8 @@ var _spare_label: Label = null
 var _warm_rig: AwViewModel = null
 ## The guns in the players' hands, gathered by [method warm_held] (reused).
 var _held: Array[StringName] = []
+## Where [method warm_killers] goes on when it judges a few players a call.
+var _warm_from := 0
 var _hits := -1.0
 ## The weapon the kill event names, drawn for the whole kill view: the label names it, and the recording holds whatever the killer switched
 ## to around the kill. Set by the client before each kill view; empty when it has no art row (the recorded weapon then shows).
@@ -551,7 +553,9 @@ func _mount_arms(cam: Camera3D) -> void:
 ## Builds, off any kill, the arm rig of one player whose look no parked rig has, so the kill by them moves nodes and
 ## builds nothing (a web frame paid 146-149 ms for it, the first death by each bot, in the owner's profile). One rig
 ## a call; true when every look is parked, or the pool is full and every body built once, or a kill is showing.
-func warm_killers() -> bool:
+## [param most] over 0 judges that many players a call, the next ones on the next call (a look costs about 25 us, 2 ms for a
+## full server in one frame); true then speaks for those players only.
+func warm_killers(most := 0) -> bool:
 	if not is_inside_tree() or _live(arms) or rules == null or not rules.has_method(&"players"):
 		return true
 	if _building_arms != null:
@@ -563,7 +567,14 @@ func warm_killers() -> bool:
 	var parked_keys: Dictionary[String, bool] = {}
 	for entry: Array in _parked_arms:  # perf-lint: allow untyped_array a parked [key, rig] pair
 		parked_keys[entry[0]] = true
-	for person: Variant in rules.call(&"players"):
+	var people: Array = rules.call(&"players")  # perf-lint: allow untyped_array the rules' own list, read once a call
+	var count := people.size()
+	var turns := count if most <= 0 else mini(most, count)
+	var first := 0 if most <= 0 else _warm_from
+	for turn in turns:
+		var at := (first + turn) % count
+		_warm_from = at
+		var person: Variant = people[at]
 		var id := int((person as Object).get(&"player_id")) if person is Object else 0
 		if id == 0:
 			continue
@@ -574,6 +585,7 @@ func warm_killers() -> bool:
 			continue
 		_begin_arms(key, who[1])
 		return false
+	_warm_from += 1
 	return true
 
 

@@ -171,6 +171,9 @@ var _pc_turns: Object = null
 ## Row k of the pass to its index in the batched loop.
 var _pass_index := PackedInt32Array()
 var _roster_dirty := true
+## [method players]' list, made again when somebody joined or left since ([member _players_stale]).
+var _players_typed: Array[FcPlayer] = []
+var _players_stale := true
 ## Moves on every rebuild of [member _roster]: the native tick re-reads who plays only then.
 var _roster_gen := 0
 ## Set by a client's bridge: names the players a gather outside the loop needs to test. Null: every one.

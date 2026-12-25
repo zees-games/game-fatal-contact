@@ -16,7 +16,7 @@ const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 132
+const EXPECTED_CHECKS := 133
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 
@@ -697,6 +697,13 @@ func _check_killer_arms_warm(view: KillPovView) -> void:
 	_check(keys.has(KillPovView.look_for(game, 31)[0]) and keys.has(KillPovView.look_for(game, 32)[0]), "warming builds an arm rig for each player's look", str(keys))
 	var before := keys.duplicate()
 	_check(view.warm_killers() and view.parked_arms() == before, "and builds nothing once every look is parked", str(view.parked_arms()))
+	view._exit_tree()
+	var idle := 0
+	for turn in 60:
+		idle = idle + 1 if view.warm_killers(1) else 0
+	keys = view.parked_arms()
+	_check(idle >= 2 and keys.size() == before.size() and before.all(func(key: Variant) -> bool: return keys.has(key)),
+		"one player judged a call still builds every look", "%d idle, %s" % [idle, keys])
 	view.rules = was_rules
 
 
