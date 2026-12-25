@@ -92,6 +92,8 @@ func _setup_section(def: Variant, native: bool, ticks: int) -> bool:
 	var plan_native := setup_native and ClassDB.class_has_method(&"GSSimBotContacts", &"setup_plan")
 	if not setup_native:
 		print("gs-sim has no GSSimBotContacts.setup_views: only the script setup is exercised")
+	else:
+		print("turned rows written by ", "gs-sim" if ClassDB.class_has_method(&"GSSimBotContacts", &"turns_rows") else "script")
 	_batched = true
 	FcBotContacts.resident = true
 	FcBotContacts.setup = false

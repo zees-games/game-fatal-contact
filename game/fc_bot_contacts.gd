@@ -89,6 +89,8 @@ var _has_arms: bool = false
 var _has_resident: bool = false
 ## Whether gs-sim has setup_views.
 var _has_setup: bool = false
+## Whether that setup_views writes a turned view into the table's row too.
+var _has_turns: bool = false
 var _has_plan: bool = false
 var _has_gather: bool = false
 ## Whether gs-sim has world_rows.
@@ -181,6 +183,7 @@ func _create_sim() -> void:
 	_has_resident = _sim.has_method(&"fill_resident")
 	_has_parts = _sim.has_method(&"fill_resident_parts")
 	_has_setup = _sim.has_method(&"setup_views")
+	_has_turns = _sim.has_method(&"turns_rows")
 	_has_plan = _sim.has_method(&"setup_plan")
 	_has_gather = _sim.has_method(&"gather")
 	_has_world_rows = _sim.has_method(&"world_rows")
@@ -659,6 +662,8 @@ func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedV
 	var hops: PackedByteArray = _sim.call(&"setup_views", _table, _table.views, rows, turn, last, jump)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
 	if hops.size() == rows.size():
 		setup_bots += rows.size()
+		if _has_turns:
+			return hops
 		for k in rows.size():
 			if turn[k * 3] != 0.0:
 				turn_row(_table, rows[k], turn[k * 3 + 1], turn[k * 3 + 2])
@@ -667,7 +672,7 @@ func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedV
 
 ## Writes a bot's turned view into its row of [param t] too: a kept think row (GSBotThinkAll.run_rows) reads the columns, not the
 ## contact, and would steer from the body's view with the recoil correction still in it.
-# hot-script: two writes per bot with a recoil correction; goes when gs-sim setup_views writes them (fc-bot-turned-row-native-1)
+# hot-script: the fallback of gs-sim's setup_views, for a library without turns_rows and for FcBots.setup_view
 static func turn_row(t: GSBotContactTable, row: int, yaw: float, pitch: float) -> void:
 	t.floats[row * GSBotContactTable.FLOATS + 2] = yaw
 	t.floats[row * GSBotContactTable.FLOATS + 3] = pitch
