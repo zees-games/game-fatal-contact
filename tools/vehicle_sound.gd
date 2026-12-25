@@ -27,9 +27,9 @@ func _process(delta: float) -> bool:
 		return stop
 	var known: Dictionary = view.get("_known")
 	for record: Dictionary in known.values():
-		var audio: Node3D = record.audio
-		if not is_instance_valid(audio):
+		if not is_instance_valid(record.audio):
 			continue
+		var audio: Node3D = record.audio
 		var id := String(audio.get_parent().get_meta(&"sound_id", &""))
 		if id.is_empty():
 			id = _id_of(audio.get_parent())
@@ -54,6 +54,12 @@ func _process(delta: float) -> bool:
 			var name := bus.substr(2)
 			_peaks[name] = maxf(_peaks.get(name, -200.0), _peak(i))
 	return stop
+
+
+## The pack's sound keys: `meta.audio` also holds numbers, such as `top_speed_mps`.
+func _sounds_of(v: Object) -> Array:
+	var audio: Dictionary = v.def.meta.get("audio", {})
+	return audio.keys().filter(func(key: String) -> bool: return audio[key] is String)
 
 
 func _id_of(node: Node) -> String:
@@ -187,7 +193,7 @@ func _uncalled() -> void:
 		if v == null:
 			continue
 		var record: Dictionary = view.get("_known")[v.instance_id]
-		for key: String in v.def.meta.get("audio", {}):
+		for key: String in _sounds_of(v):
 			var name := "%s/%s" % [id, key]
 			if key == "explosion" or _peaks.get(name, -200.0) > HEARD_DB:
 				continue
@@ -211,7 +217,7 @@ func _report() -> void:
 		if seen.has(id):
 			continue
 		seen[id] = true
-		for key: String in v.def.meta.get("audio", {}):
+		for key: String in _sounds_of(v):
 			var name := ("any/" + str(v.def.meta.audio[key]).get_file().get_basename()) if key == "explosion" else "%s/%s" % [id, key]
 			var peak: float = _peaks.get(name, -200.0)
 			var how := "direct" if _direct.has(name) else "match"
