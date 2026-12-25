@@ -17,6 +17,7 @@ var _camera: RefCounted = null
 var _hud: Control = null
 var _textures: GDScript = null
 var _audio_script: GDScript = null
+var _explosion: GDScript = null
 ## instance id -> {audio, ammo, guns, seen}
 var _known: Dictionary = {}
 ## The HUD's dictionary for the seat held, and what it was made for.
