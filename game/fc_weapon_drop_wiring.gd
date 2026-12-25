@@ -184,6 +184,9 @@ static func warm_server(layer: GSWeaponDrops) -> void:
 			if got.size() == 2 and not (got[0] == GSWeaponDrops.DEFAULT_SIZE and got[1] == Vector3.ZERO):
 				FitCache.keep(id, sig, got)
 	FitCache.save()
+	if measured > 0:
+		# Only the boxes were wanted. A boot that remembers them loads no model, so a first boot keeps none either.
+		AwModelCache.clear()
 	layer.set_meta(SERVER_WARM, true)
 	GSLog.info("fc.drops", "server drop warm", {"weapons": prewarm_ids().size(), "measured": measured, "msec": Time.get_ticks_msec() - started})
 

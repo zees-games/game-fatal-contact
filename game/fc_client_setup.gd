@@ -170,18 +170,12 @@ func _setup_pieces(timeline: FcLoadTimeline) -> void:
 
 ## The pool other players' shot effects share their quads and flash lights from, in the tree before any of them fires.
 ## Headless never runs the weapon warm-up that made it, so each bot's effects built 24 quads and a light (perf smoke).
+## Headless starts from the same small pool a drawn client does and grows by the burst; it is not built ahead per bot.
 func _share_fx_pools() -> void:
 	if fx_pool != null:
 		return
 	fx_pool = AwFxPool.new()
 	fx_pool.name = "FxPool"
-	if GSPlatform.is_headless():
-		# Nothing is drawn, but the flashes still take lights up to the cap and quads by the burst: both are prewarmed to what
-		# the bots use (the old per-shooter 24 quads each) and the quads are never trimmed below it, or bots firing later
-		# (a loadout reopen, headless_loadout_open) grow the tree. Past it, spares go past cl_fx_pool_idle.
-		fx_pool.shared_lights = GSFxLightBudget.config.effective_max_lights()
-		fx_pool.shared_meshes = maxi(fx_pool.shared_meshes, fx_pool.shared_meshes * _launch_bots())
-		fx_pool.shared_idle = 0 if FcPresentation.fx_pool_idle < 0 else maxi(FcPresentation.fx_pool_idle, fx_pool.shared_meshes)
 	add_child(fx_pool)
 
 ## Part of [method _ready].

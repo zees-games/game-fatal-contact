@@ -175,8 +175,9 @@ func _phase_reopens() -> void:
 ## A node under a player's body in the game world: not something the menu put there.
 func _is_world_body(node: Node) -> bool:
 	# LoadTimeline: the first shot any body fires starts its trace nodes (FcLoadTimeline.first_use), tooling, not the menu.
+	# FxPool: the bots' shots borrow their quads and lights from it and it grows by the burst, as _body_nodes leaves out too.
 	var path := str(node.get_path())
-	return path.contains("/Game/Player") or path.contains("/LoadTimeline/")
+	return path.contains("/Game/Player") or path.contains("/LoadTimeline/") or path.contains("/FxPool/")
 
 
 ## Nodes under the players' bodies in the game world, which grow on their own as a held gun is used, the load timeline's, and the

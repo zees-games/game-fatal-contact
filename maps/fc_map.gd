@@ -103,7 +103,7 @@ func _level_box(painter: FcMapPaint.Painter, index: int, bake_floor: float) -> S
 		bake_floor
 	)
 
-## [method to_scene] built in slices behind a loading cover. A headless process keeps the one-shot build.
+## [method to_scene] built in slices behind a loading cover. A headless process, which draws nothing, gets the solid alone.
 func to_scene_async(slice: GSFrameSlice) -> Node3D:
 	if is_imported():
 		if use_worlds or local_prefix != "":
@@ -114,7 +114,7 @@ func to_scene_async(slice: GSFrameSlice) -> Node3D:
 			bare.free()
 		return to_scene()
 	if GSPlatform.is_headless():
-		return to_scene()
+		return _solid_level()
 
 	# The photographs and the bake read on loader threads first: read in-frame, they were
 	# most of a 420 ms startup frame on the bench. Held here so the Painter's load() hits the cache.
@@ -144,6 +144,36 @@ func to_scene_async(slice: GSFrameSlice) -> Node3D:
 	FcLoadTimeline.mark("level: bake attached")
 	held.clear()
 	return root
+
+## The level a headless client stands in: the solid of [method to_scene], every box a shape of one body, with no mesh,
+## contact shade or bake. Drawn, dm_atrium was 350 nodes in a process that draws none of them.
+func _solid_level() -> Node3D:
+	var root := Node3D.new()
+	root.name = "Level"
+	var solid := StaticBody3D.new()
+	solid.name = "Solid"
+	root.add_child(solid)
+	solid.add_child(_solid_shape(
+		AABB(
+			Vector3(-extent - 2.0, floor_y - 1.0, -extent - 2.0),
+			Vector3(extent * 2.0 + 4.0, 1.0, extent * 2.0 + 4.0)
+		),
+		"Floor"
+	))
+	for index in range(boxes.size()):
+		solid.add_child(_solid_shape(boxes[index], "Box%02d" % index))
+	return root
+
+
+static func _solid_shape(box: AABB, node_name: String) -> CollisionShape3D:
+	var shape := CollisionShape3D.new()
+	shape.name = node_name
+	shape.position = box.position + box.size * 0.5
+	var box_shape := BoxShape3D.new()
+	box_shape.size = box.size
+	shape.shape = box_shape
+	return shape
+
 
 ## The surface photographs and the bake [method to_scene_async] draws this map with; none for an imported map or a
 ## headless process, which never read them.

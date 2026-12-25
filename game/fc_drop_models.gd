@@ -4,7 +4,10 @@ extends RefCounted
 ## Each is centred on its origin; the box and case reach at most [constant HALF_HEIGHT] below it, since a map's
 ## pack is drawn at 2.2x and bobs 0.45 m over the floor, so anything taller sinks into it.
 
-const AMMO_SCENE := preload("../assets/pickups/ammo_box.glb")
+const FcPaths := preload("fc_paths.gd")
+
+## Read when the first box is built (a drawing client does that under the load cover), not with the script: 3 MB with its textures.
+const AMMO_SCENE := "res://assets/pickups/ammo_box.glb"
 ## The most an ammo box or a case may reach under its origin, and the box's width.
 const HALF_HEIGHT := 0.13
 const AMMO_WIDTH := 0.46
@@ -13,7 +16,7 @@ const COIN_RADIUS := 0.18
 
 static func ammo() -> Node3D:
 	var root := Node3D.new()
-	var model := AMMO_SCENE.instantiate() as Node3D
+	var model := (load(FcPaths.rebase(AMMO_SCENE)) as PackedScene).instantiate() as Node3D
 	var box := bounds(model)
 	var fit := minf(HALF_HEIGHT * 2.0 / box.size.y, AMMO_WIDTH / maxf(box.size.x, box.size.z))
 	model.scale = Vector3.ONE * fit

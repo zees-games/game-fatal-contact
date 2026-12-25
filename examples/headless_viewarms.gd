@@ -12,6 +12,7 @@ const ViewarmsWrap := preload("viewarms_wrap.gd")
 const ViewarmsWrist := preload("viewarms_wrist.gd")
 const Footage := preload("viewarms_footage.gd")
 const ViewarmsScreen := preload("viewarms_screen.gd")
+const ModelWarm := preload("../game/fc_client_model_warm.gd")
 
 const SHARDS := 4
 ## How long the sights get to come fully up (the fastest aim time is 0.16 s; a loaded box takes several frames more).
@@ -91,6 +92,8 @@ func _ready() -> void:
 	# One settings directory per process: user:// is shared by every run on this machine, and a second run wiping or
 	# rewriting a shared directory re-binds the keys mid-run (a held reload key then drops).
 	_scratch_dir = FcPresentation.use_scratch_settings("headless_viewarms")
+	# A headless client warms only the carried models; this suite checks the whole prewarm (_check_models_warmed).
+	ModelWarm.all_models_headless = true
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	_client.set("force_offline", true)
 	_client.set("mouse_capture_override", true)

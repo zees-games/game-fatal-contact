@@ -15,6 +15,9 @@ const AttachWarm := preload("fc_attachment_warm.gd")
 static var defer_models_on_web := true
 ## True: every client defers them and reads them inline, as the web does (perf_bench `--lazy-models 1`, to price the first equips after the cover).
 static var defer_models_everywhere := false
+## True: a headless client reads every weapon model as well. False: only those [method _cover_weapon_ids] names; nobody watches a headless client, so
+## a late first equip is no hitch, and the whole set held its meshes for no frame. headless_viewarms sets it, to check the prewarm.
+static var all_models_headless := false
 var _previews_wait := false
 ## Whether the loadout pictures wait for the threaded model reads under the cover: a picture's plain load of a file still in a read
 ## waits for it, one 0.3-1.25 s frame on staging (dm_box). `cl_previews_after_reads 0` (launch argument) starts them with the views.
@@ -29,14 +32,15 @@ func _warm_previews() -> void:
 	weapon_previews().warmed.connect(func() -> void: FcLoadTimeline.mark("prewarm: %d weapon pictures, own work %d ms" % [weapon_previews().cached_count(), int(weapon_previews().warm_msec())]), CONNECT_ONE_SHOT)
 	weapon_previews().warm()
 
-## Reads weapon model files once, a few ms a frame under the loading cover (also headless: it is only file reads), so the first equip of each - a bot picking one up, a pickup, a drop - does not pay 90-110 ms for the load in the middle of a fight.
+## Reads weapon model files once, a few ms a frame under the loading cover (headless: only the models somebody carries, see [member all_models_headless]), so the first equip of each - a bot picking one up, a pickup, a drop - does not pay 90-110 ms for the load in the middle of a fight.
 ## Those [method _cover_weapon_ids] names come first and hold the gate; where models are deferred the rest are read after it opens, see [method _models_late].
 func _prewarm_models() -> void:
 	if _model_paths_next >= 0 or gate == null or gate.is_open():
 		return
 	AttachWarm.request()
 	var wanted := _cover_weapon_ids(player if is_instance_valid(player) else null, true)
-	var defer := defer_models_everywhere or (defer_models_on_web and GSPlatform.is_web())
+	var headless_few := GSPlatform.is_headless() and not all_models_headless
+	var defer := headless_few or defer_models_everywhere or (defer_models_on_web and GSPlatform.is_web())
 	var now: Array = []
 	var late: Array = []
 	for art: Variant in AwWeaponArtTable.table().values():
@@ -44,7 +48,7 @@ func _prewarm_models() -> void:
 			var path := (art as AwWeaponVisual).model_path
 			if not defer or wanted.has((art as AwWeaponVisual).id):
 				now.append(path)
-			else:
+			elif not headless_few:
 				late.append(path)
 	_model_paths = now + late
 	_model_paths_cover = now.size()
