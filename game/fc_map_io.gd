@@ -178,9 +178,12 @@ func _ready() -> void:
 	set_physics_process(not is_authority)
 
 
+# hot-script: one call into the map IO clock, which only works when an output is due
 func _physics_process(_delta: float) -> void:
 	if not is_authority and world != null:
+		var since := GSFrameCost.now()
 		world.io.advance(1)
+		GSFrameCost.add(&"arena.map_io", since)
 
 
 func add_peer(peer: int) -> void:

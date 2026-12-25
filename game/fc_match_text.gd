@@ -53,8 +53,10 @@ static func follow_scores(reveal: GSWinnerReveal, board: GSScoreboard) -> void:
 		return
 	reveal.set_meta(&"followed_board", board)
 	board.score_changed.connect(func(_record: Object) -> void:
+		if not is_instance_valid(reveal) or not reveal.is_active():  # before the ranking, which is every player's
+			return
 		var entries := reveal_entries(board.ranked())
-		if not is_instance_valid(reveal) or not reveal.is_active() or entries.is_empty():
+		if entries.is_empty():
 			return
 		reveal.name_label.text = String(entries[0]["name"])
 		reveal.subtitle_label.text = String(entries[0]["score"])

@@ -3,11 +3,17 @@ extends RefCounted
 ## The shots a killcam replays: where each body's gun stood and pointed the frame its fire count moved,
 ## kept for the recording window only and capped, so a kill's data is a few kilobytes at most.
 
+const FcKillcamNative := preload("fc_killcam_native.gd")
+
 ## Most shots kept at once (about 72 bytes each, so well under 10 KB), oldest dropped first.
 const MAX_SHOTS := 96
 ## How far from a replayed row's time a recorded shot may sit and still be that row's shot, in seconds.
 const MATCH_WINDOW := 0.3
 const SEQ_RANGE := 4096
+
+## The fire counts' scan in gs-sim; [method _fired_script] is its specification and does it without the library.
+const FIRES_CLASS := &"GSSimKillcamFires"
+const FIRES_API := 1
 
 ## Where the replay's flash, tracer and spark are drawn from; the client sets it.
 var parent: Node = null
@@ -20,14 +26,43 @@ var fx: AwShotFx = null
 var state_fn: Callable = Callable()
 
 var _seen: Dictionary = {}
+var _fires: Object = null
+var _fires_checked := false
 var _serial: int = 0
 var _played: Dictionary = {}
 var _last_t: float = -INF
 
 
-## Notes a shot for every body whose fire count moved since the last call. Cheap while nobody fires: two reads a body.
+## Notes a shot for every body whose fire count moved since the last call. Cheap while nobody fires: one native call.
 func record(now: float, players: Array) -> void:
-	for p: Variant in players:
+	for at in _fired(players):
+		var p: Node = players[at]
+		_note(now, int(p.get(&"player_id")), p)
+	while shots.size() > MAX_SHOTS or (not shots.is_empty() and now - float(shots[0]["t"]) > keep_seconds):
+		shots.pop_front()
+
+
+## The places in [param players] whose fire count moved. Only one of the two scans holds counts, so switching
+## [member FcKillcamNative.enabled] starts the other afresh instead of from old ones.
+func _fired(players: Array) -> PackedInt32Array:
+	if not _fires_checked:
+		_fires_checked = true
+		if ClassDB.class_exists(FIRES_CLASS) and ClassDB.class_get_integer_constant(FIRES_CLASS, &"API") == FIRES_API:
+			_fires = ClassDB.instantiate(FIRES_CLASS)
+	if _fires != null and FcKillcamNative.enabled:
+		if not _seen.is_empty():
+			_seen.clear()
+		return _fires.call(&"fired", players)
+	if _fires != null:
+		_fires.call(&"clear")
+	return _fired_script(players)
+
+
+# native-twin: GSSimKillcamFires.fired
+func _fired_script(players: Array) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for at in players.size():
+		var p: Variant = players[at]
 		if not (p is Node) or not is_instance_valid(p):
 			continue
 		var seq := _fire_count(p)
@@ -36,9 +71,8 @@ func record(now: float, players: Array) -> void:
 		_seen[id] = seq
 		var fresh := posmod(seq - before, SEQ_RANGE)
 		if fresh > 0 and fresh < SEQ_RANGE / 2:
-			_note(now, id, p)
-	while shots.size() > MAX_SHOTS or (not shots.is_empty() and now - float(shots[0]["t"]) > keep_seconds):
-		shots.pop_front()
+			out.append(at)
+	return out
 
 
 func _fire_count(p: Node) -> int:
@@ -122,5 +156,7 @@ func warm() -> Array:
 func clear() -> void:
 	shots.clear()
 	_seen.clear()
+	if _fires != null:
+		_fires.call(&"clear")
 	_played.clear()
 	_last_t = -INF

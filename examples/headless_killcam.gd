@@ -12,10 +12,11 @@ const OwnBody := preload("killcam_own_body.gd")
 const Bubble := preload("killcam_bubble.gd")
 const HeldWeapon := preload("killcam_held_weapon.gd")
 const Poses := preload("killcam_poses.gd")
+const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 130
+const EXPECTED_CHECKS := 132
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 900.0
 
@@ -310,6 +311,30 @@ func _check_events(killer: Object, me: Object) -> void:
 	_check(not bot.has_meta(Bodies.FALL_META), "and the restore takes it away")
 
 
+## The scan in gs-sim and the script one note the same shots, the wrap included, and changing over notes none.
+func _check_fire_scans(bot: Object) -> void:
+	var kept: bool = KillcamNative.enabled
+	var told: Array[Array] = []
+	for native: bool in [true, false]:
+		KillcamNative.enabled = native
+		var scan := KillcamShots.new()
+		var counts: Array[int] = []
+		for seq: int in [4094, 4094, 4095, 1, 1, 0, 2]:
+			bot.mirror_fire_seq = seq
+			counts.append(scan._fired([null, bot]).size())
+		told.append(counts)
+	_check(told[0] == told[1] and told[0].has(1), "the native fire scan and the script one agree", str(told))
+	var swapped := KillcamShots.new()
+	var noted := 0
+	for native: bool in [true, false, true]:
+		KillcamNative.enabled = native
+		bot.mirror_fire_seq = int(bot.mirror_fire_seq) + 1
+		noted += swapped._fired([bot]).size()
+	# Without the class there is one scan, so nothing changes over and both moves are shots.
+	_check(noted == (0 if swapped._fires != null else 2), "and changing over starts the counts afresh, so it notes no shot", str(noted))
+	KillcamNative.enabled = kept
+
+
 ## A shot is recorded when a body's fire count moves, kept within a cap, and the replay draws that recorded shot
 ## (flash and tracer) once, from where the gun stood.
 func _check_shots(bot: Object, row: Callable, yard: GSPlayerRagdolls) -> void:
@@ -338,6 +363,7 @@ func _check_shots(bot: Object, row: Callable, yard: GSPlayerRagdolls) -> void:
 		bot.mirror_fire_seq = 100 + i
 		shots.record(11.0 + i * 0.001, [bot])
 	_check(shots.shots.size() <= KillcamShots.MAX_SHOTS, "recorded shots are capped", str(shots.shots.size()))
+	_check_fire_scans(bot)
 	bot.body_mesh.visible = shown
 	bot.mirrored = was[0]
 	bot.mirror_fire_seq = was[1]

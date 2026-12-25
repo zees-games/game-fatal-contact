@@ -52,9 +52,12 @@ func _on_world_event(event: FcEvent, reader: GSNetReader) -> void:
 			if game != null:
 				game.apply_teams_text(event.body.get_string_from_utf8())
 		FcEvents.Kind.SCORE:
+			var lap := FcFrameProbe.lap_start()
 			var told_scores := FcEvents.read_scores(reader)
+			if lap != 0: lap = FcFrameProbe.lap(&"e_scores_read", lap)
 			if bool(told_scores["ok"]) and game != null:
 				_apply_scores(told_scores)
+				if lap != 0: lap = FcFrameProbe.lap(&"e_scores_apply", lap)
 		FcEvents.Kind.JAIL:
 			var told_jail := FcEvents.read_jail(reader)
 			if bool(told_jail["ok"]) and game != null:
@@ -68,21 +71,36 @@ func _on_world_event(event: FcEvent, reader: GSNetReader) -> void:
 
 
 ## The server's counters over this client's scoreboard, whose records JOIN made with names and nothing else.
-## Whole values, not deltas, so a missed event or a round reset is mended by the next one.
+## Whole values, not deltas, so a missed event or a round reset is mended by the next one. Only a counter that moved is
+## written, and the board says so once a message: a signal per row ranked every player again for every player.
+# hot-script: once a SCORE message (every 15 ticks), over records the scoreboard owns
 func _apply_scores(told: Dictionary) -> void:
 	if game.is_authority or game.match_node == null or game.match_node.scoreboard == null:
 		return
 	var board: GSScoreboard = game.match_node.scoreboard
+	var last: GSPlayerScore = null
 	for row: Dictionary in told["rows"]:
 		var record := board.find(str(int(row["session_id"])))
 		if record == null:
 			continue
-		record.kills = int(row["kills"])
-		record.deaths = int(row["deaths"])
-		record.assists = int(row["assists"])
-		record.score = int(row["score"])
-		record.extra = {&"objectives": int(row["objectives"])} if int(row["objectives"]) > 0 else {}
-		board.score_changed.emit(record)
+		last = record
+		var kills := int(row["kills"])
+		var deaths := int(row["deaths"])
+		var assists := int(row["assists"])
+		var score := int(row["score"])
+		var objectives := int(row["objectives"])
+		if record.kills != kills:
+			record.kills = kills
+		if record.deaths != deaths:
+			record.deaths = deaths
+		if record.assists != assists:
+			record.assists = assists
+		if record.score != score:
+			record.score = score
+		if record.objectives() != objectives:
+			record.extra = {&"objectives": objectives} if objectives > 0 else {}
+	if last != null:
+		board.score_changed.emit(last)
 	var teams: Dictionary = told["teams"]
 	for team: int in teams:
 		board.add_team_score(team, int(teams[team]) - board.team_score(team))
