@@ -77,6 +77,12 @@ static func filter_command(player, cmd: GSWeaponCommand) -> void:
 	for s in allowed_slots():
 		if arsenal.has_slot(s):
 			owned.append(s)
+	restrict(arsenal, cmd, owned)
+
+
+## Keeps [param cmd] to the carried slots [param owned]: a key for another is dropped, the wheel goes round these, and a
+## hand holding none of them takes the first. Also the parachute's rule ([code]FcParachuteMode[/code]).
+static func restrict(arsenal: GSWeaponArsenal, cmd: GSWeaponCommand, owned: Array[int]) -> void:
 	if cmd.slot > 0 and not owned.has(cmd.slot):
 		cmd.slot = 0
 	var cur := arsenal.current_slot()

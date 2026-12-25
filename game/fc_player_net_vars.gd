@@ -70,6 +70,8 @@ var net_challenge_value: int = 0
 ## never has a balance of its own to predict, so the HUD shows only what the server read.
 var net_app_points_on: bool = false
 var net_app_points: int = 0
+## [code]FcPlayer.chute_worn[/code]. Owner only.
+var net_chute: bool = false
 
 ## `FcPlayer.beacon`. Everybody's.
 var net_beacon: bool = false
@@ -117,6 +119,7 @@ func _register_net_vars() -> void:
 	# Appended last, so every var above keeps its place. VARINT: a balance has no ceiling here.
 	replicate(&"net_app_points_on", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	replicate(&"net_app_points", GSNetVar.Type.VARINT).to_owner_only().server_driven()
+	replicate(&"net_chute", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	_assign_state_groups()
 
 

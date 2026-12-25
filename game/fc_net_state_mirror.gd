@@ -56,6 +56,7 @@ static func copies_of(player: Object, health: Object, unarmed: bool) -> Array:  
 		[&"net_challenge_value", player, &"challenge_value", 0, false],
 		[&"net_app_points_on", player, &"app_points_on", 0, false],
 		[&"net_app_points", player, &"app_points", 0, false],
+		[&"net_chute", player, &"chute_worn", 0, false],
 		[&"net_beacon", player, &"beacon", 0, false],
 		[&"net_flashlight", player, &"flashlight", 0, false],
 		[&"net_protected", player, &"protected_view", 0, false],

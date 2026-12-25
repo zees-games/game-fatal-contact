@@ -387,8 +387,7 @@ func _pull_rest(fine: bool, lap: int) -> void:
 	net_blind = player.blinded
 	net_challenge = clampi(player.challenge + 1, 0, 127)
 	net_challenge_value = clampi(player.challenge_value, 0, 65535)
-	net_app_points_on = player.app_points_on
-	net_app_points = player.app_points
+	_pull_owner_extras()
 	net_beacon = player.beacon
 	net_flashlight = player.flashlight
 	net_protected = player.protected_view
@@ -466,6 +465,21 @@ func _push_fps(state: GSFpsState) -> void:
 		GSFpsNetSync.unpack_modifiers(state, net_modifiers)
 
 
+## The app's points and the worn parachute, both the owner's alone.
+# hot-script: three property copies, the snapshot's own script path
+func _pull_owner_extras() -> void:
+	net_app_points_on = player.app_points_on
+	net_app_points = player.app_points
+	net_chute = player.chute_worn
+
+
+# hot-script: three property copies, only when the misc group changed
+func _push_owner_extras() -> void:
+	player.app_points_on = net_app_points_on
+	player.app_points = net_app_points
+	player.chute_worn = net_chute
+
+
 ## Copies received state back into the simulation. Receiving side.
 ##
 ## Runs for a remote player, where it is the only thing that moves them, and for the
@@ -511,8 +525,7 @@ func _net_state_applied(tick: int) -> void:
 		player.blinded = net_blind
 		player.challenge = net_challenge - 1
 		player.challenge_value = net_challenge_value
-		player.app_points_on = net_app_points_on
-		player.app_points = net_app_points
+		_push_owner_extras()
 		player.beacon = net_beacon
 		player.flashlight = net_flashlight
 		player.protected_view = net_protected

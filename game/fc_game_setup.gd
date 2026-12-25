@@ -781,6 +781,7 @@ func remove_player(id: int) -> void:
 	match_node.remove_player(str(id))
 
 	_players.erase(id)
+	chute_wearers.erase(id)
 	_roster_dirty = true
 	_ids_cache = []
 	remove_child(player)

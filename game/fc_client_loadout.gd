@@ -135,6 +135,10 @@ func decorate_loadout_choice(_slot_id: String, choice: Dictionary) -> Dictionary
 		out["kind"] = "Gear"
 		out["stats"] = [{"label": "Armour", "value": 1.0, "text": "100"}]
 		return out
+	if id == &"parachute":
+		out["detail"] = "Hold jump in a long fall to open it. Steer while you hang, and shoot your sidearm."
+		out["kind"] = "Gear"
+		return out
 	if _weapon_table.is_empty():
 		_weapon_table = FcContent.weapon_table()
 	if _weapon_table.has(id):

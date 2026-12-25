@@ -289,6 +289,8 @@ func on_wall_jumped() -> int:
 func on_map_changed(map_id: StringName = &"") -> void:
 	fx.clear()
 	blood.clear()
+	if parachutes != null:
+		parachutes.clear()
 	if ambient != null and ambient.has_moods():
 		ambient.on_map(map_id)
 	elif ambience != null:

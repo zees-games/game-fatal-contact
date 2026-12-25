@@ -3,6 +3,7 @@ extends "fc_game_players_call.gd"
 
 const FcTraceMirror := preload("fc_trace_mirror.gd")
 const FcToyNear := preload("fc_toy_near.gd")
+const FcParachuteMode := preload("fc_parachute_mode.gd")
 
 ## Who is near the map's hurt volumes and its lockers ([method FcPlayerZones.near]).
 var _hurt_zones := FcPlayerZones.new()
@@ -357,7 +358,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 ## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
 func _arm_roster_passes() -> void:
 	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
-	_lanes_due = _native_tick_on and not _rust_tick.guns.arm() and _lane_pass.ready_on(_native_tick, _roster_gen)
+	_lanes_due = _native_tick_on and not FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm()) and _lane_pass.ready_on(_native_tick, _roster_gen)
 	_spread_pass.on = false
 
 
@@ -481,7 +482,7 @@ func tick(commands: Dictionary = {}) -> void:
 		FcWeaponDropWiring.hook_shots(self)
 	if hull_world != null and FcHullGrid.batch and not GSFpsMotor.profile and _start_motor_batch(delta):
 		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
-		_tick_players_batched(commands, delta, hull_world, shots)
+		_tick_players_batched(commands, FcParachuteMode.open_all(chute_wearers, commands, delta), hull_world, shots)
 		if _native_tick_on:
 			_native_tick.step(_roster, _roster_ids, hull_world, delta, _roster_gen)
 		FcNativePhases.tally(FcNativePhases.MOTOR, true)

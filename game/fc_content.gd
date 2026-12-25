@@ -430,6 +430,12 @@ static func catalogue() -> GSItemCatalogue:
 	armour.cost = 0
 	items.append(armour)
 
+	var parachute := GSItem.make(&"parachute", GSItem.KIND_EQUIPMENT, true)
+	parachute.display_name = "Parachute"
+	parachute.slots = [&"gear"]
+	parachute.cost = 0
+	items.append(parachute)
+
 	_item_catalogue = GSItemCatalogue.of(items)
 	_item_catalogue_generation = Roles.generation
 	return _item_catalogue

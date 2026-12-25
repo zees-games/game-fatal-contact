@@ -46,8 +46,7 @@ const SERVICE := &"arena_game"
 ## and a client decoding against 256 do not produce a rounding error — they produce a
 ## DIFFERENT POSITION, for every entity, on every snapshot. The symptom is a client
 ## that connects, adopts its player alive with full health, and then finds itself
-## somewhere the world is not: sky in every direction, a HUD reading zero, and not one
-## error anywhere.
+## somewhere the world is not: sky in every direction, a HUD reading zero, and not one error anywhere.
 ##
 ## That is what happened here the first time the two were written separately, in two
 ## files, a hundred lines apart. This constant exists so there is nothing to keep in
@@ -467,6 +466,7 @@ var player_stack: FcPlayerStack = null
 
 ## player id -> [FcPlayer].
 var _players: Dictionary[int, FcPlayer] = {}
+var chute_wearers: Dictionary[int, Object] = {}
 var _round_frozen_ids: Dictionary[int, bool] = {}
 ## What the last whole `_sync_round_freeze` held everybody to: a respawn under the same answer syncs only its own player.
 var _round_frozen_want := false

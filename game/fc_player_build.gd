@@ -91,7 +91,7 @@ func _build_controller() -> void:
 	swim.exit_reach = 24.0 * GENRE_UNIT
 	# A narrower body reaches less far to a ladder fixed on a wall: keep the grab distance the 0.4064 m hull had.
 	ladder.reach = 0.05 + maxf(0.0, 0.4064 - tunables.radius)
-	controller.extra_modes = [swim, ladder]
+	controller.extra_modes = [swim, ladder, chute]
 	_use_map_volumes()
 	add_child(controller)
 
@@ -240,8 +240,7 @@ func _build_arsenal() -> void:
 	arsenal = GSWeaponArsenal.new()
 	arsenal.name = "Arsenal"
 	arsenal.tick_rate = _tick_rate
-	# One per pack slot: melee, sidearm, primary, heavy, thrown. `FcNetCommand`
-	# bounds a slot request to the same number.
+	# One per pack slot: melee, sidearm, primary, heavy, thrown. `FcNetCommand` bounds a slot request to the same number.
 	arsenal.max_slots = MAX_SLOTS
 	# Every player shares one catalogue: definitions are read-only and a per-player
 	# copy would be twenty-seven resources per player for nothing. Behaviour instances
@@ -626,6 +625,22 @@ func arm_first_person(view_model: Node3D, authority: bool) -> void:
 
 
 
+## The weapons and the worn gear a new loadout replaces.
+# hot-script: once per loadout handed out, never per tick
+func _empty_hands() -> void:
+	arsenal.clear()
+	chute_worn = false
+
+
+## An equipment item with no weapon behind it.
+# hot-script: once per loadout handed out, never per tick
+func _wear_gear(id: StringName) -> void:
+	if id == &"armour":
+		health.add_armour(100.0)
+	elif id == &"parachute":
+		chute_worn = true
+
+
 ## The shared weapon table, for anything else in the game that reads a definition.
 static func weapon_catalogue() -> GSWeaponCatalogue:
 	return _catalogue()
@@ -700,7 +715,7 @@ func hold(slot: int) -> void:
 func give_loadout(entries: Array[Dictionary]) -> void:
 	# sg_* laps (--sim_sections 2) split sl_give: clear, the item gives, the melee fallback, the hold.
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	arsenal.clear()
+	_empty_hands()
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_clear", t_lap)
 
 	var catalogue := arsenal.catalogue
@@ -711,8 +726,7 @@ func give_loadout(entries: Array[Dictionary]) -> void:
 
 		if not catalogue.has(item.id):
 			# An equipment item with no weapon behind it. Armour goes through here.
-			if item.id == &"armour":
-				health.add_armour(100.0)
+			_wear_gear(item.id)
 			continue
 
 		var res := arsenal.give(item.id)

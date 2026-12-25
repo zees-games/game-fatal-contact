@@ -559,6 +559,11 @@ func _build_fx() -> GSResult:
 	add_child(blood)
 	blood.follow(settings)
 
+	parachutes = FcParachuteView.new()
+	parachutes.name = "Parachutes"
+	parachutes.presentation = self
+	add_child(parachutes)
+
 	break_fx = GSFxBreak.new()
 	add_child(break_fx)
 	break_fx.add_to_group(&"fc_break_fx")

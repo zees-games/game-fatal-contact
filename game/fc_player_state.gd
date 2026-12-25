@@ -11,6 +11,7 @@ const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcContent := preload("fc_content.gd")
 const FcKillPov := preload("fc_kill_pov.gd")
 const FcAttach := preload("fc_attach.gd")
+const FcParachuteMode := preload("fc_parachute_mode.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
@@ -311,6 +312,21 @@ var swim := GSFpsSwimMode.new()
 ## Climbing, on an imported map's ladders. Registered beside [member swim], after it, in
 ## that order everywhere: the order is the id.
 var ladder := FcLadderMode.new()
+
+## Gliding under a canopy, for a wearer of the parachute. Registered after [member ladder].
+var chute := FcParachuteMode.new()
+
+## Whether the loadout gave a parachute. The server's, told to its owner alone (their client predicts the opening).
+var chute_worn := false:
+	set(value):
+		chute_worn = value
+		if value:
+			chute_wearers[player_id] = self
+		elif chute_wearers.get(player_id) == self:
+			chute_wearers.erase(player_id)
+
+## The game's wearers by player id (its own dictionary, set as the player is added), so its tick asks only these.
+var chute_wearers: Dictionary[int, Object] = {}
 
 ## The crouch scale the hitboxes were last fitted to (-1: refit); the fit is a pure function of it.
 var _fit_k := -1.0

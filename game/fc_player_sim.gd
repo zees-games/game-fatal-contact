@@ -80,6 +80,7 @@ func simulate_tick(
 ) -> GSWeaponOutcome:
 	if not health.alive:
 		return GSWeaponOutcome.nothing("Dead.")
+	if chute_worn: chute.update(controller.motor, controller.state, movement_command)
 	tick_pre(tick, movement_command)
 	var t_ctl := Time.get_ticks_usec()
 	var d := body_delta(tick, delta, movement_command)
@@ -309,6 +310,8 @@ func _post_tail(tick: int, delta: float, combat_command: GSWeaponCommand) -> boo
 		_settle_turn(tick)
 	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
 		FcFlagCarry.filter_command(self, _command)
+	if chute_worn and state.mode == chute.mode_id:
+		FcParachuteMode.filter_command(self, _command)
 	FcGrenadeCook.filter_command(self, _command, tick)
 	aiming = _command.is_pressed(BUTTON_AIM)
 	_flashlight_hands(_command.is_pressed(FcFlashlight.BUTTON), delta)
@@ -409,8 +412,7 @@ static var head_fast: int = 0
 static var head_checked: int = 0
 static var head_misses: int = 0
 ## Cvar fc_post_head_script_rows: 1 lets a row gs-sim did not answer (its motor slot did not run: the body sat the tick
-## out) take the same fast head from the script's own skip test and scale; 0 sends it down the script's whole head.
-## [member head_script]: player ticks that did.
+## out) take the same fast head from the script's own skip test and scale; 0 sends it down the script's whole head. [member head_script]: player ticks that did.
 static var head_script_rows := true
 static var head_script: int = 0
 ## Floats per answered row (gs_sim_players::post_head OUT).
@@ -735,8 +737,7 @@ func _aim_holds(tick: int, state: GSFpsState) -> bool:
 ## The weapon context of a tick that does more than idle.
 func _weapon_context(tick: int, muzzle: Vector3, state: GSFpsState) -> GSWeaponContext:
 	# Pushed in from the simulated state, never read out of a rendered one: an
-	# interpolated position differs between client and server by design, and feeding it
-	# to the spread makes the spread differ too.
+	# interpolated position differs between client and server by design, and feeding it to the spread makes the spread differ too.
 	if _view_owed:
 		take_view()
 	var ctx: GSWeaponContext

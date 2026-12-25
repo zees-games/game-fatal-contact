@@ -1,5 +1,6 @@
 extends Node
 
+const FcParachuteView := preload("fc_parachute_view.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcKillPovRecoil := preload("fc_kill_pov_recoil.gd")
@@ -94,6 +95,10 @@ var chat_window: GSChatWindow = null
 
 ## The client, for the commands that ask it questions.
 var client: Node = null
+
+
+## Every parachute on show (fc_parachute_view.gd).
+var parachutes: FcParachuteView = null
 
 
 var _chat_layer: CanvasLayer = null
@@ -306,6 +311,8 @@ func on_match_phase(live: bool, match_end: bool) -> void:
 			fx.clear()
 		if blood != null:
 			blood.clear()
+		if parachutes != null:
+			parachutes.clear()
 	_phase_live = live
 
 
