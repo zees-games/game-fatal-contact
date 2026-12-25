@@ -11,6 +11,10 @@ const LOOK_SEC := 1.0
 const HUNG_SEC := 10.0
 ## How long the reader sleeps when both pipes are empty. Windows gives a pipe 4096 bytes, and a full one stops the server where it prints.
 const IDLE_MSEC := 10
+## The nap while the child is still talking, and how long after its last bytes it counts as talking: a Windows pipe holds
+## 4 KB and a script-timing table (-d) is megabytes, so at [constant IDLE_MSEC] the server stands still until it times out.
+const BUSY_MSEC := 1
+const BUSY_HOLD_MSEC := 250
 
 ## What the server wrote to stderr this run.
 var err_path := ""
@@ -124,6 +128,7 @@ func _read(out_pipe: FileAccess, err_pipe: FileAccess, path: String) -> void:
 	var echo := not OS.has_feature("template")
 	var out_rest := PackedByteArray()
 	var err_rest := PackedByteArray()
+	var busy_until := 0
 	while true:
 		var last := _ending
 		var said := _take(err_pipe)
@@ -137,7 +142,9 @@ func _read(out_pipe: FileAccess, err_pipe: FileAccess, path: String) -> void:
 		if said.is_empty() and told.is_empty():
 			if last:
 				return
-			OS.delay_msec(IDLE_MSEC)
+			OS.delay_msec(BUSY_MSEC if Time.get_ticks_msec() < busy_until else IDLE_MSEC)
+		else:
+			busy_until = Time.get_ticks_msec() + BUSY_HOLD_MSEC
 
 
 static func _take(pipe: FileAccess) -> PackedByteArray:
