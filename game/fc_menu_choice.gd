@@ -8,12 +8,14 @@ const CHANNEL := "arena.sim_server"
 const APPLIER := "res://addons/gs_menu/launch/gs_native_choice.gd"
 
 
+# hot-script: read once when the match starts, never per tick
 static func chosen() -> Dictionary:
 	if not ResourceLoader.exists(FcSimHost.START_OPTIONS):
 		return {}
 	return load(FcSimHost.START_OPTIONS).values()
 
 
+# hot-script: checks the menu's value once when the match starts, never per tick
 ## The menu's `sv_tickrate`, or 0 when it chose none or one the game cannot run.
 static func rate_from(values: Dictionary) -> int:
 	var rate := int(str(values.get("sv_tickrate", "0")).to_float())
@@ -26,6 +28,7 @@ static func rate_from(values: Dictionary) -> int:
 	return rate
 
 
+# hot-script: called once when the match starts, never per tick
 ## A rate chosen on the menu wins over the tiers, and re-tiering never climbs past it.
 static func tick_rate(retier: Object, tiered: int) -> int:
 	var rate := rate_from(chosen())

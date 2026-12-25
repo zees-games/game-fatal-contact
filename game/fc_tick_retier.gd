@@ -191,6 +191,7 @@ func step(spec: String, players: int, current: int, default_rate: int, over_budg
 	return 0
 
 
+# hot-script: a rate decision on the re-tier path over the console's tier table, not sim work
 ## The table-only step (`sv_retier_ladder` empty): the rate the table names for the players, one tier down while ticks stay over their length.
 func _step_tiers(spec: String, players: int, current: int, default_rate: int) -> int:
 	var want := tier_rate(spec, players, default_rate)
