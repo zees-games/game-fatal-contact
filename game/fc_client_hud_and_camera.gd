@@ -631,7 +631,7 @@ func _build_interface() -> void:
 
 	# [b]gs-menu's menu, and the client still owns the pointer.[/b] The menu is told not to manage
 	# it: pointer lock needs a click in a browser, which only this client knows about.
-	game_menu = FcMenus.build(self, presentation, browser if listed.ok else null)
+	game_menu = FcMenus.build(self, presentation, browser if listed.ok else null, _sim_host != null)
 	# The help card lists the server's commands only when it knows it is on a server; _offline is set before this runs.
 	FcMenus.set_help_online(game_menu.help, not _offline)
 	# The HUD in the menu's theme and at the player's HUD size, switched live (gs-menu 7). By

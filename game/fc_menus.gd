@@ -6,6 +6,7 @@ const FcEvents := preload("fc_events.gd")
 const FcModes := preload("fc_modes.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
+const FcSimHost := preload("fc_sim_host.gd")
 
 ## Bot session ids start here (same as FcGame.BOT_SESSION_BASE); the header counts them apart from people.
 const BOT_SESSION_BASE := 900_000_000
@@ -27,8 +28,9 @@ const BOT_SESSION_BASE := 900_000_000
 ##   credited in the README and licence.json.
 ##
 ## **Leave** is gs-menu's stock one ([member GSMenu.leave_on_its_own]): off the server when
-## connected, which hands the player back to whatever loaded the client, and a quit when solo
-## on a desktop. Until 2026-10-11 Leave only emitted `FcClient.leave_requested`, which
+## connected, which hands the player back to whatever loaded the client; solo on a desktop it
+## goes back to the start menu that started it, or quits without one. A desktop solo game runs
+## its server in a child and joins it over loopback, which is not a server to leave. Until 2026-10-11 Leave only emitted `FcClient.leave_requested`, which
 ## nothing listened to, so the button did nothing; the signal is still emitted for an
 ## embedder. **H opens help** ([method _fill_help]: the goal and every mode), and the HUD's
 ## own key hints list it, so gs-menu's corner plate is off here.
@@ -40,8 +42,9 @@ const LEAVE := &"leave"
 
 
 ## Builds the menu under [param host], with its pages, and the console as one of its
-## overlays. [param browser] null leaves the Servers page out of the sidebar.
-static func build(host: Node, presentation: Node, browser: FcBrowser = null) -> GSMenu:
+## overlays. [param browser] null leaves the Servers page out of the sidebar. [param own_sim]
+## is a solo game whose server is the client's own [FcSimHost].
+static func build(host: Node, presentation: Node, browser: FcBrowser = null, own_sim: bool = false) -> GSMenu:
 	var settings: GSSettingsManager = presentation.settings if presentation != null else null
 
 	var menu := GSMenu.new()
@@ -69,6 +72,10 @@ static func build(host: Node, presentation: Node, browser: FcBrowser = null) -> 
 	menu.manage_pointer = false
 	menu.scoreboard_action = FcBindings.SCOREBOARD
 	menu.leave_on_its_own = true
+	# Our own sim's loopback link registers as `gs_client_link`: left in place, Leave said "Leave
+	# server" and only disconnected, on a dead game. A shell's sim is the shell's to leave.
+	if own_sim and FcSimHost.shell_child_args().is_empty():
+		menu.leave_service = &""
 	# The HUD's key hints have H (`FcHud`), so gs-menu's corner plate would say it twice.
 	config.help_hint = &"off"
 	# The chat box or the console has the keyboard: Tab is a letter then, not the board.
