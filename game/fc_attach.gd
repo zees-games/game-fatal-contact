@@ -5,6 +5,7 @@ extends RefCounted
 
 const FcContent := preload("fc_content.gd")
 const FcThrowMeter := preload("fc_throw_meter.gd")
+const Roles := preload("fc_weapon_roles.gd")
 
 const SLOT_BITS := 5
 const NAME_BYTES := 32
@@ -19,12 +20,18 @@ const BOOMERANG := &"boomerang"
 const BOOMERANG_PARAM := "boomerang"
 
 static var _catalogue: GSWeaponAttachments = null
+## [member Roles.generation] the catalogue was built for: another pack set brings other attachments.
+static var _built_for := -1
 
 
-## The pack's attachments, built once: `attachment_defs()` makes a new catalogue on every call.
+## Every pack's attachments, built once per pack set: `attachment_defs()` makes a new catalogue on every call.
 static func catalogue() -> GSWeaponAttachments:
-	if _catalogue == null:
+	Roles.ensure()
+	if _catalogue == null or _built_for != Roles.generation:
+		_built_for = Roles.generation
 		_catalogue = AwSpawnProvider.attachment_defs()
+		for extra in Roles.extra_attachments():
+			var _joined := _catalogue.add(extra)
 		# The shell's older gs-weapon has no Boomerang throw: offering it there would fit an attachment that does nothing.
 		if _catalogue.get_attachment(BOOMERANG) == null and GSAddonApi.build_level("gs_weapon") >= FcThrowMeter.CHARGE_LEVEL:
 			var _added := _catalogue.add(boomerang())

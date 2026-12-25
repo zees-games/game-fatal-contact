@@ -113,7 +113,7 @@ func _register_net_vars() -> void:
 	replicate(&"net_invulnerable", GSNetVar.Type.BOOL)
 
 	replicate(&"net_weapon", GSNetVar.Type.UINT).bits(FcContent.WEAPON_INDEX_BITS)
-	replicate(&"net_carry", GSNetVar.Type.UINT).bits(FcContent.carry_bits()).to_owner_only()
+	replicate(&"net_carry", GSNetVar.Type.UINT).bits(FcContent.CARRY_WIRE_BITS).to_owner_only()
 	# Appended last, so every var above keeps its place. VARINT: a balance has no ceiling here.
 	replicate(&"net_app_points_on", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	replicate(&"net_app_points", GSNetVar.Type.VARINT).to_owner_only().server_driven()

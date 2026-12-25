@@ -220,9 +220,14 @@ static func weapon_at(index: int) -> StringName:
 	return ids[index - 1] if index >= 1 and index <= ids.size() else &""
 
 
-## Bits the carried set takes: one per weapon in the pack.
+## Bits the carried set takes in a snapshot, whatever packs this machine has: a client without an optional weapon pack
+## must read the same layout as the server that has it. The most a positive int holds.
+const CARRY_WIRE_BITS := 63
+
+
+## Bits of the carried set this machine can name: one per weapon in its packs.
 static func carry_bits() -> int:
-	return mini(Roles.wire_ids().size(), 62)
+	return mini(Roles.wire_ids().size(), CARRY_WIRE_BITS)
 
 
 ## Every bit [method carry_mask] can set.
@@ -319,7 +324,7 @@ static func apply_carry(arsenal: GSWeaponArsenal, mask: int) -> int:
 	var ids := Roles.wire_ids()
 	var changed := 0
 
-	for i in range(mini(ids.size(), 62)):
+	for i in range(carry_bits()):
 		var def := arsenal.catalogue.get_def(ids[i]) if arsenal.catalogue != null else null
 		if def == null:
 			continue
@@ -329,7 +334,7 @@ static func apply_carry(arsenal: GSWeaponArsenal, mask: int) -> int:
 			var _taken := arsenal.take(def.slot)
 			changed += 1
 
-	for i in range(mini(ids.size(), 62)):
+	for i in range(carry_bits()):
 		if (mask & (1 << i)) != 0 and not arsenal.carries(ids[i]):
 			if arsenal.give(ids[i]).ok:
 				changed += 1

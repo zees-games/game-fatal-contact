@@ -54,7 +54,7 @@ const RETIRED := {
 const DEFAULTS := {
 	"weapons": {
 		# Pack folders under res://addons whose weapons join the own pack's ([] = none); a missing one is skipped.
-		"packs": ["fc_weapons"],
+		"packs": ["fc_weapons", "fc_weapons_ww2"],
 		# The pack that owns the plain ids (`rifle`, not `aw_rifle`): the game's own set, registered first.
 		"own": "fc_weapons",
 		# Weapon ids kept out of the catalogue.
@@ -73,6 +73,8 @@ static var pack_ids: Array[StringName] = []
 ## The pack registered under plain ids in the last [method scan], or "" when it is missing.
 static var own_pack: String = ""
 static var _own_script: GDScript = null
+## The providers of the packs that joined after the own pack, in the order of [member packs].
+static var _extra_scripts: Array[GDScript] = []
 static var _classed: Array[StringName] = []
 static var _by_role: Dictionary = {}
 static var _sources: Array[StringName] = []
@@ -150,6 +152,8 @@ static func scan(from: String = "") -> void:
 		AwPackSource.register(source, script, Callable(AwPackScan, &"defs_of").bind(script))
 		_sources.append(source)
 		packs.append(dir)
+		if dir != own_pack:
+			_extra_scripts.append(script)
 		_class_sounds(script, kept)
 		GSLog.info(CHANNEL, "weapon pack registered", {"pack": dir, "weapons": kept.size()})
 
@@ -180,6 +184,7 @@ static func clear() -> void:
 		AwWeaponSound.set_class(id, &"")
 
 	_classed.clear()
+	_extra_scripts.clear()
 
 	for source in _sources:
 		AwPackSource.unregister(source)
@@ -247,6 +252,20 @@ static func alias(id: StringName) -> StringName:
 		return StringName(s.trim_prefix(AW_PREFIX))
 
 	return RETIRED.get(id, id) if own_pack != "" else id
+
+
+## The attachments the packs after the own one bring (a provider's `attachment_defs()`), each fitting only the guns it names.
+static func extra_attachments() -> Array[GSWeaponAttachment]:
+	ensure()
+	var out: Array[GSWeaponAttachment] = []
+	for script in _extra_scripts:
+		if script.has_method(&"attachment_defs"):
+			var defs: Variant = script.call(&"attachment_defs")
+			if defs is Array:
+				for def: Variant in defs:
+					if def is GSWeaponAttachment:
+						out.append(def)
+	return out
 
 
 static func describe_lines() -> PackedStringArray:

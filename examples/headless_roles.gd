@@ -1,5 +1,6 @@
 extends Node
 
+const FcAttach := preload("../game/fc_attach.gd")
 const Roles := preload("../game/fc_weapon_roles.gd")
 const FcContent := preload("../game/fc_content.gd")
 const FcPlayer := preload("../game/fc_player.gd")
@@ -36,7 +37,7 @@ func _ready() -> void:
 	_check_carry_mask()
 	_check_carry_parity()
 
-	for dir in ["zz_modern_weapons", "fc_weapons"]:
+	for dir in ["zz_modern_weapons", "fc_weapons_ww2", "fc_weapons"]:
 		if not ResourceLoader.exists("res://addons/%s/spawn_provider.gd" % dir):
 			print("  skip  %s is not linked" % dir)
 			continue
@@ -58,6 +59,7 @@ func _ready() -> void:
 		_check(FcPlayer.weapon_catalogue().ids() == FcContent.weapon_catalogue().ids(), "the shared rig catalogue follows the scan of %s" % dir)
 		_check(FcContent.loadout_schema().default_loadout().item_in(&"primary") == Roles.resolve(&"primary"), "the default loadout names the role's weapon")
 		_check_groups(dir != "fc_weapons")
+		_check_attachments(dir)
 
 		Roles.force_packs = ["not_installed"]
 		Roles.scan()
@@ -67,6 +69,22 @@ func _ready() -> void:
 	Roles.clear()
 	print("RESULT: ", "PASS" if _failed == 0 and _checks >= 5 else "FAIL", " ", _checks, " checks, ", _failed, " failed")
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## A pack's own attachments join the one catalogue, each on a gun of its pack, and a gun's fitting still fits the wire.
+func _check_attachments(dir: String) -> void:
+	var brought := Roles.extra_attachments()
+	var catalogue := FcAttach.catalogue()
+	var weapons := FcPlayer.weapon_catalogue()
+	var wrong := PackedStringArray()
+	for att in brought:
+		if catalogue.get_attachment(att.id) == null:
+			wrong.append("%s is not in the catalogue" % att.id)
+		for gun in att.fits_weapons:
+			var base := weapons.get_def(gun)
+			if base != null and catalogue.code_bits(base) > GSWeaponNetSync.FITTED_BITS:
+				wrong.append("%s takes more than the wire's bits" % gun)
+	_check(wrong.is_empty(), "%s brings %d attachments: %s" % [dir, brought.size(), ", ".join(wrong)])
 
 
 ## `FcContent.carry_mask` (one pass over the carried weapons) against the one `carries` per wire id it replaced, empty, held

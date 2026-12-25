@@ -5,9 +5,10 @@ extends GSGameCheckSuite
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcAttach := preload("../game/fc_attach.gd")
+const Roles := preload("../game/fc_weapon_roles.gd")
 
 const SHARDS := 2
-## Guns with at least one attachment choice (the merge has no client to count them from): a new one says so here.
+## The own pack's guns with at least one attachment choice (the merge has no client to count them from): a new one says so here. An optional pack's come from its own rows ([method _guns]).
 const GUNS := 20
 
 var _client: Node = null
@@ -42,12 +43,21 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## [constant GUNS] plus every gun an optional pack's attachments name.
+static func _guns() -> int:
+	var extra := {}
+	for def in Roles.extra_attachments():
+		for id in def.fits_weapons:
+			extra[id] = true
+	return GUNS + extra.size()
+
+
 func _merge() -> void:
 	var logs := GSGameShardArgs.merge_logs()
 	var missing := GSGameShardArgs.missing(logs)
 	_check(logs.size() == SHARDS and missing.is_empty(), "every shard's log is there (%d logs)" % logs.size(), "missing %s" % [missing])
 	var entered := GSGameShardArgs.sections_entered(logs)
-	_check(entered == GUNS, "the shards entered one section per gun with attachments (%d of %d)" % [entered, GUNS])
+	_check(entered == _guns(), "the shards entered one section per gun with attachments (%d of %d)" % [entered, _guns()])
 	_report_sections(1, 1, 1)
 
 
@@ -75,7 +85,7 @@ func _run() -> void:
 	ids.sort()
 	print("guns with attachments: %d %s" % [ids.size(), ids])
 	if GSGameShardArgs.shard() == "" and _only.is_empty():
-		_check(ids.size() == GUNS, "%d guns take attachments (GUNS says %d)" % [ids.size(), GUNS])
+		_check(ids.size() == _guns(), "%d guns take attachments (GUNS and the optional packs say %d)" % [ids.size(), _guns()])
 	var play: Array = []
 	for i in ids.size():
 		if not _only.is_empty() and not _only.has(String(ids[i])):
