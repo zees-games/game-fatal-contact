@@ -100,6 +100,9 @@ static func _add_vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
 		return out
 	var pads: RefCounted = (load(VEHICLE_PADS) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
 	pads.set(&"teams_fn", func() -> Array: return vehicle_teams(game))
+	pads.connect(&"applied", func(list: Array) -> void:
+		if game.vehicles != null and game.vehicles.pads != null:
+			game.vehicles.pads.call(&"apply", list))
 	mode.call(&"register_provider", pads)
 
 

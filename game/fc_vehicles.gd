@@ -138,6 +138,8 @@ func _add_pads() -> void:
 	pads.team_of = func(rider: StringName) -> String:
 		var team: int = game.team_of(String(rider).to_int())
 		return str(team) if team > 0 else ""
+	# A free-for-all has no sides: a map's team pads are anyone's there.
+	pads.set(&"teams_on", func() -> bool: return not game.teams().is_empty())
 	add_child(pads)
 	var world := str(load("res://game/fc_map_edit.gd").world_doc(game))
 	pads.apply(script.read_world(world) if not world.is_empty() else [])
