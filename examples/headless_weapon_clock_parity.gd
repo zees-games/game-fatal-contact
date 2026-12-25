@@ -12,7 +12,9 @@ const NativeLaneSwitch := preload("native_lane_switch.gd")
 ## `sv_native_weapon_clock`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
 ## every tick (body, magazine, reserve, timers) and in the held count at the end, and so does a match that turns the cvar
 ## over every second. The passes that end a gun's whole turn before the count is asked are off for these, and one more match
-## with them on (the default) must be the same and end its guns in gs-sim. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
+## with them on (the default) must be the script's too and end its guns in gs-sim. The clock's matches leave the bots' recoil
+## compensation off: [method FcBots.recoil_row] reads the state of a firing bot's weapon each tick, and a read takes the loan
+## back, so no count would last. The default match keeps it on, against a script match that has it on too. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
 
 const TABLE_API := 5
 ## The held count in a row of `GSSimWorld.clocks`.
@@ -43,12 +45,16 @@ func _run() -> void:
 	var passes := NativeLaneSwitch.new()
 	# The spread pass runs the lane itself ([method FcPlayerRow.cooling_tick]).
 	passes.off([FcSpreadPass])
+	var compensated := FcBots.recoil_compensation
+	var aimed := await _play(false, false)
+	FcBots.recoil_compensation = false
 	var script := await _play(false, false)
 	var lane := script
 	var turned := script
 	if native:
 		lane = await _play(true, false)
 		turned = await _play(true, true)
+	FcBots.recoil_compensation = compensated
 	passes.restore()
 	GSWeaponArsenal.clock_loans = was
 	var ended0 := FcRosterGuns.ended
@@ -61,8 +67,8 @@ func _run() -> void:
 	_check(script[2] == 0, "with the cvar off no cooling tick skipped the arsenal (%d)" % script[2])
 	_check(not native or (lane[2] > 0 and turned[2] > 0 and turned[2] < lane[2]),
 		"with it on cooling ticks skipped it (%d, %d turned over)" % [lane[2], turned[2]])
-	_check(shipped[0] == script[0] and (not native or ended > 0), "as shipped, with every pass on, it is the same match and gs-sim ended the guns (%d)" % ended,
-		"first differing tick %d" % _first_diff(script[0], shipped[0]))
+	_check(shipped[0] == aimed[0] and (not native or ended > 0), "as shipped, with every pass on, it is the script's match and gs-sim ended the guns (%d)" % ended,
+		"first differing tick %d" % _first_diff(aimed[0], shipped[0]))
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
