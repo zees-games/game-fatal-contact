@@ -59,7 +59,8 @@ static func prune_generated(spawns: GSSpawnDirector, game: Node) -> bool:
 	if trace == null:
 		return false
 
-	var made: Array[GSSpawnSite] = spawns.sites()
+	# A copy: sites() is the director's own list, and removing from it while walking it skips the site after each one removed.
+	var made: Array[GSSpawnSite] = spawns.sites().duplicate()
 
 	for site in made:
 		if site.source == &"generated" and FcSpawnGenerate.embedded(trace, site.position):
