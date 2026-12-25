@@ -221,12 +221,17 @@ func _dress(vehicles: Object, delta: float) -> void:
 		record.alive = vehicle.alive
 		count += 1
 		record.audio.update(_speed(vehicle), 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
+		# Doors and per-gun recoil: an older GameSpice Vehicle has neither.
+		if record.audio.has_method(&"crew"):
+			record.audio.crew(vehicle.occupants)
 		var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
 		if mounts == null:
 			continue
 		var rounds := 0
 		for gun: StringName in record.guns:
 			rounds += maxi(mounts.ammo(gun), 0)
+			if record.audio.has_method(&"ammo"):
+				record.audio.ammo(gun, mounts.ammo(gun))
 		if rounds < record.ammo:
 			record.audio.play("fire")
 		record.ammo = rounds
