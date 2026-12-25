@@ -146,3 +146,7 @@ textures/orig/
 /addons/gs_vehicle
 # bootstrap-optional
 /addons/fc_vehicles
+
+# Optional WW2 weapons, not installed by default: ./bootstrap.sh fc fc-weapons-ww2
+# bootstrap-optin: fc_weapons_ww2
+addons/fc_weapons_ww2
