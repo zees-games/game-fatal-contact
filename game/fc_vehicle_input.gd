@@ -142,11 +142,22 @@ static func crew(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 		_still(commands, id, move)
 		return
 	var rider := StringName(str(id))
+	var drives: bool = vehicle.def.get_seat(held.seat).drives
+	if not (owner.game.bot_vehicle_drive if drives else owner.game.bot_vehicle_ride):
+		# The cvar went off with the bot aboard: it gets out. A vehicle too fast or too high to leave
+		# is braked meanwhile, or the last command would hold its throttle down.
+		owner.toggle(owner.game.player_for(id))
+		if drives and owner.seated.has(id):
+			var stop: Object = load(COMMAND).new()
+			stop.brake = 1.0
+			owner.spawner.set_command(vehicle.instance_id, rider, stop)
+		_still(commands, id, move)
+		return
 	var made: Dictionary = owner.crew.think(rider, vehicle, held.seat, 1.0 / float(owner.game.tick_rate))
 	if made.get("leave", false):
 		owner.toggle(owner.game.player_for(id))
 		return
-	if made.get("command") != null and owner.game.bot_vehicle_drive:
+	if made.get("command") != null:
 		owner.spawner.set_command(vehicle.instance_id, rider, made.command)
 	var look: Variant = made.get("aim")
 	if look is Vector2:

@@ -484,7 +484,8 @@ func _is_friendly(vehicle: Object, attacker: int) -> bool:
 	return false
 
 
-## A blast near a vehicle hurts it, falling off to nothing at the splash radius.
+## A blast near a vehicle hurts it, falling off to nothing at the splash radius. A wall in between stops
+## it, as it stops the splash on a player.
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if spawner == null or spawn == null or spawn.splash_radius <= 0.0:
 		return
@@ -492,5 +493,29 @@ func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 		var hull: bool = vehicle.has_method(&"distance_to")
 		var reach: float = spawn.splash_radius if hull else spawn.splash_radius + 1.5
 		var d := hull_distance(vehicle, at)
-		if d < reach:
+		if d < reach and _blast_reaches(at, vehicle):
 			hurt(vehicle, maxf(spawn.splash_damage, spawn.damage) * (1.0 - d / reach), spawn.owner_entity, spawn.id)
+
+
+## Whether a blast at [param at] can see the near side or the middle of [param vehicle], by the match's
+## own trace. Vehicles' bodies do not hide each other (or themselves) from it, as players do not.
+func _blast_reaches(at: Vector3, vehicle: Object) -> bool:
+	if game.combat == null or game.combat.trace == null:
+		return true
+	var trace: GSTrace = game.combat.trace
+	var kept := trace.exclude_rids
+	var bodies: Array[RID] = kept.duplicate()
+	for other: Object in all_vehicles():
+		if other.body() != null:
+			bodies.append(other.body().get_rid())
+	trace.exclude_rids = bodies
+	var centre: Vector3 = vehicle.position()
+	var near := centre
+	if vehicle.has_method(&"hull_centre"):
+		centre = vehicle.hull_centre()
+		var box: AABB = vehicle.hull()
+		var frame: Transform3D = vehicle.node.global_transform
+		near = frame * (frame.affine_inverse() * at).clamp(box.position, box.end)
+	var reached := trace.line_of_sight(at, near) or trace.line_of_sight(at, centre)
+	trace.exclude_rids = kept
+	return reached
