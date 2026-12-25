@@ -368,7 +368,7 @@ func _check_blast_clouds_fade_near_the_eye() -> void:
 	blast.free()
 	var cards := _blast_cards()
 	_check(bad.is_empty() and cards.is_empty(),
-			"the explosion's fire and smoke fade out near the camera (not: %s), and its sparks are thin streaks and its debris lit chunks, never flat cards or balls (not: %s)"
+			"the explosion's fire and smoke fade out near the camera (not: %s), and every bit fades too, its sparks thin streaks and its debris lit chunks, never flat cards or balls (not: %s)"
 			% [", ".join(bad), ", ".join(cards)])
 
 
@@ -386,6 +386,8 @@ func _blast_cards() -> Array[String]:
 			var mat := particles.mesh.surface_get_material(0) as BaseMaterial3D
 			if mat == null:
 				bad.append("%s/%s (no material)" % [name, bit.name])
+			elif mat.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_DISABLED or mat.distance_fade_max_distance < 1.5:
+				bad.append("%s/%s (drawn solid against the eye: no distance fade)" % [name, bit.name])
 			elif _is_streak(mat, particles):
 				continue
 			elif mat.blend_mode == BaseMaterial3D.BLEND_MODE_ADD and bit.name == &"Sparks":
