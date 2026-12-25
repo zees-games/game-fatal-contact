@@ -200,7 +200,7 @@ func _fly(v: Object) -> void:
 			break
 		var at: Vector3 = v.position()
 		var up := rad_to_deg(asin(clampf(-v.node.global_basis.z.y, -1.0, 1.0)))
-		if v.speed() > 52.0 and up < 12.0:
+		if v.speed() > 38.0 and up < 12.0:
 			sampler.look_at_angles(sampler.yaw, sampler.pitch + 0.2)
 		top = maxf(top, at.y - start.y)
 		if lifted < 0.0 and at.y - start.y > 4.0:
