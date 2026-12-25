@@ -5,6 +5,7 @@ extends RefCounted
 ## Every method answers false when it cannot, and `fc_horde.gd` then walks the players.
 
 const FcSideLoops := preload("fc_side_loops.gd")
+const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## A chest's height over the feet, and how a player is heard: silent below the first m/s, else from the second to the third
 ## metres as the speed goes to the fourth, times the last when ducking. `FcHorde._rebuild_candidates` has the same numbers.
@@ -17,6 +18,8 @@ const DUCKED := 0.4
 
 ## Ticks that took their players from the rows, for the parity suite.
 var used := 0
+## The game whose players the rows are of: a row a script wrote after the motor batch (a respawn) is pushed from its state.
+var game: Object = null
 var _living: Object = null
 var _asked := false
 
@@ -30,7 +33,24 @@ func note(table: Object) -> bool:
 		_living = FcSideLoops.create(true, &"GSSimLivingPlayers")
 		if _living != null:
 			_living.configure(RAISE, STILL, QUIET, LOUD, FULL, DUCKED)
-	return _living != null and _living.note(table)
+	return _living != null and (_living.note(table) or (_push_stale() and _living.note(table)))
+
+
+## Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
+func _push_stale() -> bool:
+	if game == null:
+		return false
+	var pushed := false
+	for p: FcPlayerBody in game.call(&"players"):  # perf-lint: allow dynamic_call only on a tick the rows were refused
+		var state := p.controller.state
+		var motor := p.controller.motor
+		if p.is_alive() and state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:
+			motor.batch_slot_owner.slot_push(motor.batch_slot, state._f)
+			state.batch_dirty = false
+			motor.batch_slot_position = state.position
+			motor.batch_slot_velocity = state.velocity
+			pushed = true
+	return pushed
 
 
 ## Hands the players of the last [method note] to [param spawner] as what its monsters may perceive.
