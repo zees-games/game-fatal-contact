@@ -22,7 +22,7 @@ const LINE := Color(0.16, 0.16, 0.18)
 
 const SHADER := """
 shader_type spatial;
-render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, shadows_disabled, diffuse_burley, specular_schlick_ggx;
 
 uniform float inflate = 1.0;
 uniform float slump = 0.0;
@@ -54,11 +54,11 @@ void fragment() {
 	// Ripstop weave, then light coming through the cloth from the sky.
 	vec2 weave = abs(fract(UV * vec2(48.0, 32.0)) - 0.5);
 	float thread = smoothstep(0.42, 0.5, max(weave.x, weave.y)) * COLOR.a;
-	ALBEDO = COLOR.rgb * (1.0 - 0.12 * thread);
+	// The colours are authored in sRGB.
+	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * (1.0 - 0.12 * thread);
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.35;
 	EMISSION = ALBEDO * 0.07 * COLOR.a;
-	NORMAL = FRONT_FACING ? NORMAL : -NORMAL;
 }
 """
 
