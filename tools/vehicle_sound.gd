@@ -19,7 +19,7 @@ var _tapping := true
 
 
 func _process(delta: float) -> bool:
-	var stop := super._process(delta)
+	var stop := false
 	if client == null or not _tapping:
 		return stop
 	var view: Node = client.get_node_or_null(VIEW_NODE)
