@@ -22,7 +22,8 @@ func watch() -> void:
 	var game = bridge.game
 	var on: bool = game.vehicles_on and game.vehicles != null and game.vehicles.pads != null
 	var map_id: StringName = game.map.id if game.map != null else &""
-	var key := [on, game.vehicles.pads.get_instance_id() if on else 0, map_id]
+	# `revision` moves when the running match's pads are edited (gs-vehicle 12; null before).
+	var key := [on, game.vehicles.pads.get_instance_id() if on else 0, map_id, game.vehicles.pads.get(&"revision") if on else null]
 	if key == _key:
 		return
 	_key = key
