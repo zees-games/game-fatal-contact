@@ -35,7 +35,9 @@ var _looks: Timer = null
 func launch(path: String, args: PackedStringArray, log_path: String) -> int:
 	_log_path = log_path
 	err_path = log_path.get_basename() + ".stderr.log"
-	var made := OS.execute_with_pipe(path, args, false)
+	# A -d child prints the whole script-timing table (tens of thousands of lines) when a recording stops, and stands still
+	# until all of it is out. Through a pipe that left the server frozen past the recording, so a -d child gets no pipe.
+	var made := {} if args.has("-d") else OS.execute_with_pipe(path, args, false)
 	if made.is_empty():
 		err_path = ""
 		_pid = OS.create_process(path, args)
