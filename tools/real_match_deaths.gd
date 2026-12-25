@@ -5,6 +5,7 @@ extends "real_match_avatars.gd"
 ## The killview and killcam clips film the player's own body in a replay of its death in the air (f = the screen).
 
 const FcContent := preload("../game/fc_content.gd")
+const Meter := preload("ragdoll_motion_meter.gd")
 const CASES := "stand,run,jump,drop,stairs,killview,killcam"
 const CL_FRAMES := 60
 const DROP_METRES := 0.6
@@ -28,6 +29,8 @@ var _seen: Dictionary = {}
 # Where the filmed bot dies: another bot's body falling meanwhile is not the clip's.
 var _dies_at := Vector3.INF
 var _step_joints: Dictionary = {}
+var _meter: Meter = null
+var _rows := false
 
 
 func _initialize() -> void:
@@ -37,6 +40,7 @@ func _initialize() -> void:
 			cases = args[i + 1].split(",", false)
 		elif args[i] == "--takes":
 			takes = maxi(int(args[i + 1]), 1)
+	_rows = args.has("--rows")
 	super._initialize()
 
 
@@ -67,11 +71,16 @@ func _run() -> void:
 func _on_body(made: GSPlayerRagdoll) -> void:
 	if _ragdoll == null and _dies_at != Vector3.INF and made.centre().distance_to(_dies_at) < 3.0:
 		_ragdoll = made
+		if _meter == null:
+			_meter = Meter.new()
+			root.add_child(_meter)
+		_meter.watch(made)
 
 
 func _physics_process(_delta: float) -> bool:
 	if _ragdoll != null and is_instance_valid(_ragdoll):
 		_measure(_ragdoll)
+		_meter.before_step()
 	return false
 
 
@@ -318,8 +327,10 @@ func _report(item: String, clip: String, body: GSPlayerRagdoll, before: Vector3)
 	for key: String in _seen:
 		if _seen[key] is float:
 			_seen[key] = snappedf(_seen[key], 0.001)
+	if _rows:
+		print("DEATHMATCH ROWS " + JSON.stringify([item, clip, _meter.rows]))
 	print("DEATHMATCH " + JSON.stringify({"item": item, "clip": clip, "speed": snappedf(Vector2(before.x, before.z).length(), 0.1),
-		"rise": snappedf(before.y, 0.1), "seen": _seen, "end": {"above_m": snappedf(highest, 0.01), "under_m": snappedf(under, 0.01),
+		"rise": snappedf(before.y, 0.1), "seen": _seen, "motion": _meter.summary(), "end": {"above_m": snappedf(highest, 0.01), "under_m": snappedf(under, 0.01),
 		"trunk_up": snappedf(trunk_up, 0.01), "state": body.describe()}}))
 
 
