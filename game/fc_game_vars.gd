@@ -330,9 +330,9 @@ static func make_fall_rules() -> GSFallDamageRules:
 	var rules := GSFallDamageRules.new()
 	rules.enabled = true
 	# Wall-runs and ramps make drops routine here: a higher threshold, a cap, and no lethal speed.
-	rules.threshold = 16.0
-	rules.scale = 3.0
-	rules.max_damage = 50.0
+	rules.threshold = 14.0
+	rules.scale = 3.5
+	rules.max_damage = 60.0
 	return rules
 
 static func _make_killview_rules() -> GSKillViewRules:
