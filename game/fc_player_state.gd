@@ -703,6 +703,8 @@ const CODE_BEYOND_FIGURE := 8
 const CODE_OCCLUSION := 16
 
 var _figure_motion: Dictionary = {}
+## The seated pose in a vehicle: &"drive", &"sit", &"stand", or empty on foot (see set_riding).
+var _riding: StringName = &""
 var _anim_min_dt: float = 0.0
 var _anim_owed: float = 0.0
 ## Per-body head start (game seconds) on the first gated step, so that bodies gated on the same frame

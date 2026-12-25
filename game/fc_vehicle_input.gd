@@ -7,6 +7,9 @@ const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
 ## Stick per degree of mouse travel in a jet, and the travel above which it is a recentre, not a move.
 const JET_GAIN := 0.25
+## What is left of the virtual stick a tick later: a mouse only reports movement, so a pull has to be remembered or
+## the elevator is centred again the tick after the hand stops, and the jet never rotates off the runway.
+const JET_STICK_HOLD := 0.97
 const JET_JUMP_DEG := 30.0
 
 
@@ -73,8 +76,12 @@ static func _jet(command: Object, held: Dictionary, move: GSFpsCommand) -> void:
 		pitched = 0.0
 	command.set(&"yaw", command.steer)
 	command.steer = 0.0
-	command.set(&"roll", clampf(-yawed * JET_GAIN, -1.0, 1.0))
-	command.set(&"pitch", clampf(pitched * JET_GAIN, -1.0, 1.0))
+	var roll := clampf(float(held.get("roll", 0.0)) * JET_STICK_HOLD - yawed * JET_GAIN, -1.0, 1.0)
+	var pitch := clampf(float(held.get("stick", 0.0)) * JET_STICK_HOLD + pitched * JET_GAIN, -1.0, 1.0)
+	held["roll"] = roll
+	held["stick"] = pitch
+	command.set(&"roll", roll)
+	command.set(&"pitch", pitch)
 
 
 ## The seat's guns: the trigger fires its first mount, the alternate its second.

@@ -153,6 +153,19 @@ func _figure_move(named: StringName) -> void:
 	if GSAddonApi.build_level("gs_player_char") >= MOVE_POSE_LEVEL and figure.call(&"play_move", named):  # perf-lint: allow dynamic_call older addon releases lack play_move; runs once per move
 		move_poses_drawn[named] = move_poses_drawn.get(named, 0) + 1
 
+## A vehicle seat's pose, or empty on foot. Written to the figure as well as the motion dictionary: the batched animation reads the figure's own flags.
+# hot-script: one comparison a frame, writes animation flags only when the seat pose changes
+func set_riding(pose: StringName) -> void:
+	if pose == _riding:
+		return
+	_riding = pose
+	_figure_motion["seated"] = pose == &"sit"
+	_figure_motion["driving"] = pose == &"drive"
+	if figure != null:
+		figure.seated = pose == &"sit"
+		figure.driving = pose == &"drive"
+
+
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.
 ## The weapon kind picks the arms: a gun, a melee weapon (a swing plays the slash over the legs), or empty hands.
 func _animate_figure(drawn: GSFpsState, delta: float) -> void:

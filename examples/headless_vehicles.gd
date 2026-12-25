@@ -86,6 +86,8 @@ func _run() -> void:
 			_blast_and_walls(game, veh)
 			_bot_boards(game, veh)
 			_live_toggles(game, veh)
+			# The toggle frees and rebuilds the system, so the handling runs take the new one.
+			await _handling(game, game.vehicles)
 	game.queue_free()
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -186,3 +188,159 @@ func _bot_boards(game: FcGame, veh: Node) -> void:
 		bot.position = bot.controller.state.position
 		game.tick({})
 	_check(veh.vehicle_of_player(101) == humvee, "an offline bot beside a vehicle gets in")
+
+
+## On open flat ground, through a player's own commands: the jet takes off with one pull of the mouse that then
+## stops, and the tank turns where it stands.
+func _handling(game: FcGame, veh: Node) -> void:
+	Engine.physics_ticks_per_second = TICK_RATE
+	var ground := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(400.0, 2.0, 6000.0)
+	shape.shape = box
+	ground.add_child(shape)
+	add_child(ground)
+	ground.position = Vector3(3000.0, -1.0, 0.0)
+	veh.pads.apply([
+		{"id": "runway", "vehicle": "jet", "pos": [2950.0, 2.0, 2800.0]},
+		{"id": "pivot", "vehicle": "tank", "pos": [3100.0, 2.0, 1100.0]},
+		{"id": "wheelie", "vehicle": "motorcycle", "pos": [3150.0, 2.0, 1100.0]},
+	])
+	veh.pads.step(1.0)
+	for i in TICK_RATE * 2:
+		game.tick({})
+		await get_tree().physics_frame
+	var jet: Object = null
+	var tank: Object = null
+	for v: Object in veh.all_vehicles():
+		if v.def.id == &"jet" and v.node.global_position.x > 2000.0:
+			jet = v
+		elif v.def.id == &"tank":
+			tank = v
+	if not _check(jet != null and tank != null, "the runway jet and the tank spawn"):
+		return
+
+	await _flight(game, veh, jet)
+	await _tank_drive(game, veh, tank)
+	await _wheelie(game, veh)
+
+
+func _flight(game: FcGame, veh: Node, jet: Object) -> void:
+	var _p := game.add_player(2, "Ace")
+	if _check(veh.board(game.player_for(2), jet, &"pilot"), "a second pilot boards"):
+		var move := GSFpsCommand.new()
+		move.move = Vector2(0.0, 1.0)
+		var start: Vector3 = jet.position()
+		var run := -1.0
+		var lift_speed := 0.0
+		var top: float = start.y
+		for i in TICK_RATE * 30:
+			# Pull up once rolling fast: 8 degrees of mouse over half a second, over and over only while level.
+			if jet.speed() > 55.0 and jet.node.global_basis.z.y > -0.17:
+				move.pitch = minf(move.pitch + 0.25, 40.0)
+			game.tick({2: [move, GSWeaponCommand.new()]})
+			await get_tree().physics_frame
+			top = maxf(top, jet.position().y)
+			if run < 0.0 and jet.position().y > start.y + 5.0:
+				run = start.distance_to(jet.position())
+				lift_speed = jet.speed()
+			if top > start.y + 40.0:
+				break
+		_check(run > 0.0 and run < 600.0 and top > start.y + 40.0, "the jet takes off and climbs",
+			"airborne after %.0f m at %.0f m/s, rose %.0f m, speed %.0f, up.y %.2f" % [run, lift_speed, top - start.y, jet.speed(), jet.node.global_basis.y.y])
+		await _land(game, jet, move, start.y)
+
+
+func _tank_drive(game: FcGame, veh: Node, tank: Object) -> void:
+	var _d := game.add_player(3, "Driver")
+	if _check(veh.board(game.player_for(3), tank, &"driver"), "a driver boards the tank"):
+		var move := GSFpsCommand.new()
+		move.move = Vector2(1.0, 0.0)
+		var turned := 0.0
+		var last: float = tank.node.global_basis.get_euler().y
+		for i in TICK_RATE * 4:
+			game.tick({3: [move, GSWeaponCommand.new()]})
+			await get_tree().physics_frame
+			var now: float = tank.node.global_basis.get_euler().y
+			if i >= TICK_RATE * 2:
+				turned += angle_difference(last, now)
+			last = now
+		var rate := absf(rad_to_deg(turned)) / 2.0
+		_check(rate > 25.0 and rate < 60.0, "the tank pivots where it stands", "%.1f deg/s" % rate)
+		move.move = Vector2(0.0, 1.0)
+		for i in TICK_RATE * 5:
+			game.tick({3: [move, GSWeaponCommand.new()]})
+			await get_tree().physics_frame
+		move.move = Vector2(1.0, 1.0).normalized()
+		var rolling: float = tank.speed()
+		turned = 0.0
+		last = tank.node.global_basis.get_euler().y
+		for i in TICK_RATE * 2:
+			game.tick({3: [move, GSWeaponCommand.new()]})
+			await get_tree().physics_frame
+			var now: float = tank.node.global_basis.get_euler().y
+			turned += angle_difference(last, now)
+			last = now
+		_check(rolling > 8.0 and absf(rad_to_deg(turned)) > 30.0, "the tank turns while driving",
+			"%.0f deg in 2 s from %.1f to %.1f m/s" % [absf(rad_to_deg(turned)), rolling, tank.speed()])
+
+
+## Down again from where the climb left it: idle, hold a sink rate with small mouse moves, brake once on the ground.
+func _land(game: FcGame, jet: Object, move: GSFpsCommand, ground_y: float) -> void:
+	var worst := 0.0
+	var touched := -1.0
+	for i in TICK_RATE * 60:
+		var height: float = jet.position().y - ground_y
+		var sink: float = jet.node.body().linear_velocity.y
+		var nose := rad_to_deg(asin(clampf(-jet.node.global_basis.z.y, -1.0, 1.0)))
+		if touched < 0.0 and height < 0.5:
+			touched = jet.speed()
+		if touched < 0.0:
+			var wanted := -4.0 if height > 8.0 else -1.5
+			var target := clampf((wanted - sink) * 1.5 + 3.0, -10.0, 12.0)
+			move.pitch = clampf(move.pitch + clampf((target - nose) * 0.03, -0.15, 0.15), -60.0, 60.0)
+			move.move = Vector2(0.0, -1.0 if jet.speed() > 62.0 else (1.0 if jet.speed() < 55.0 else 0.0))
+			worst = minf(worst, sink)
+		else:
+			move.move = Vector2(0.0, -1.0)
+		game.tick({2: [move, GSWeaponCommand.new()]})
+		await get_tree().physics_frame
+		if touched >= 0.0 and jet.speed() < 10.0:
+			break
+	var alive: bool = jet.node != null and jet.is_alive()
+	_check(alive and touched > 0.0 and jet.speed() < 10.0 and jet.node.global_basis.y.y > 0.9, "the jet lands and rolls to a stop",
+		"touched down at %.0f m/s, worst sink %.1f m/s, now %.0f m/s, height %.1f, up.y %.2f" % [touched, worst, jet.speed(), jet.position().y - ground_y, jet.node.global_basis.y.y])
+
+
+## A wheelie stays a wheelie, and a rider can get off a machine that is standing on its tail.
+func _wheelie(game: FcGame, veh: Node) -> void:
+	var bike: Object = null
+	for v: Object in veh.all_vehicles():
+		if v.def.id == &"motorcycle" and v.node.global_position.x > 2000.0:
+			bike = v
+	var _r := game.add_player(4, "Rider")
+	if not _check(bike != null and veh.board(game.player_for(4), bike, &"rider"), "a rider boards the motorcycle"):
+		return
+	var move := GSFpsCommand.new()
+	move.move = Vector2(0.0, 1.0)
+	move.buttons |= GSFpsCommand.BUTTON_CROUCH
+	var highest := 0.0
+	for i in TICK_RATE * 4:
+		game.tick({4: [move, GSWeaponCommand.new()]})
+		await get_tree().physics_frame
+		highest = maxf(highest, rad_to_deg(asin(clampf(-bike.node.global_basis.z.y, -1.0, 1.0))))
+	move.buttons = 0
+	move.move = Vector2.ZERO
+	for i in TICK_RATE * 4:
+		game.tick({4: [move, GSWeaponCommand.new()]})
+		await get_tree().physics_frame
+	_check(highest > 8.0 and highest < 55.0 and bike.node.global_basis.y.y > 0.9, "the motorcycle wheelies and comes down",
+		"peak %.0f deg, up.y after %.2f" % [highest, bike.node.global_basis.y.y])
+	var body: RigidBody3D = bike.node.body()
+	body.freeze = true
+	bike.node.global_basis = Basis(Vector3.RIGHT, deg_to_rad(68.0))
+	bike.node.global_position += Vector3.UP * 0.6
+	await get_tree().physics_frame
+	var out: GSResult = veh.spawner.ride.exit(bike, &"4")
+	_check(out.ok, "a rider gets off a motorcycle standing on its tail", str(out.error))

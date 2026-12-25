@@ -125,7 +125,7 @@ func _run_of(at: Vector3, dir: Vector3, most: float) -> float:
 
 
 ## Level open spots near the map's spawns, the longest run first: {at, yaw, run, room}.
-func _open_spots() -> Array:
+func _open_spots(strip: Dictionary) -> Array:
 	var seen: Array = []
 	for spawn: Transform3D in game.map.spawns:
 		for ox in range(-24, 25, 12):
@@ -144,7 +144,8 @@ func _open_spots() -> Array:
 					if run > best:
 						best = run
 						yaw = rad_to_deg(a)
-				if room >= 4.0:
+				# Nothing may be parked on the runway, or the jet's takeoff run ends in it.
+				if room >= 4.0 and _off_strip(p, strip):
 					seen.append({"at": p, "yaw": yaw, "run": best, "room": room})
 	seen.sort_custom(func(a, b) -> bool: return a.run + a.room * 4.0 > b.run + b.room * 4.0)
 	var out: Array = []
@@ -156,19 +157,115 @@ func _open_spots() -> Array:
 	return out
 
 
-## Deep water in the largest volumes, or null.
+func _off_strip(p: Vector3, strip: Dictionary) -> bool:
+	if strip.is_empty():
+		return true
+	var a := deg_to_rad(float(strip.yaw))
+	var from: Vector3 = strip.at
+	var to := from + Vector3(-sin(a), 0.0, -cos(a)) * float(strip.run)
+	return Geometry3D.get_closest_point_to_segment(p, from, to).distance_to(p) > 14.0
+
+
+## The longest straight strip among those spots' surroundings: a jet needs a few hundred metres, not a parking bay.
+func _runway() -> Dictionary:
+	var best := {}
+	for spawn: Transform3D in game.map.spawns:
+		for ox in range(-48, 49, 24):
+			for oz in range(-48, 49, 24):
+				var p: Variant = _ground(spawn.origin.x + ox, spawn.origin.z + oz, spawn.origin.y + 3.0)
+				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _ray(p + Vector3.UP, p + Vector3.UP * 30.0).is_empty():
+					continue
+				for n in 16:
+					var a := n * TAU / 16.0
+					var run := _run_of(p, Vector3(-sin(a), 0.0, -cos(a)), 500.0)
+					if run > float(best.get("run", 0.0)):
+						best = {"at": p, "yaw": rad_to_deg(a), "run": run}
+	return best
+
+
+## Throttle open, pull once it is fast enough, climb, then roll: what a pilot does with W and the mouse.
+func _fly(v: Object) -> void:
+	var sampler = client.get("_sampler")
+	var start: Vector3 = v.position()
+	var hz := Engine.physics_ticks_per_second
+	var lifted := -1.0
+	var top := 0.0
+	Input.action_press(&"gs_fps_forward")
+	for i in hz * 30:
+		await physics_frame
+		if v.node == null or not v.is_alive():
+			break
+		var at: Vector3 = v.position()
+		var up := rad_to_deg(asin(clampf(-v.node.global_basis.z.y, -1.0, 1.0)))
+		if v.speed() > 52.0 and up < 12.0:
+			sampler.look_at_angles(sampler.yaw, sampler.pitch + 0.2)
+		top = maxf(top, at.y - start.y)
+		if lifted < 0.0 and at.y - start.y > 4.0:
+			lifted = Vector2(at.x - start.x, at.z - start.z).length()
+		if i % hz == 0:
+			print("jet t %d speed %.1f height %.1f nose %.1f up.y %.2f run %.0f" % [i / hz, v.speed(), at.y - start.y, up,
+				v.node.global_basis.y.y, Vector2(at.x - start.x, at.z - start.z).length()])
+			if i / hz in [3, 7, 11]:
+				await _grab("jet_takeoff_%d" % (i / hz))
+		if top > 60.0:
+			break
+	_check(lifted >= 0.0 and top > 30.0, "jet took off after %.0f m and climbed %.0f m" % [lifted, top])
+	if v.node != null and v.is_alive():
+		var heading: float = v.node.global_basis.get_euler().y
+		var bank := 0.0
+		for i in hz * 2:
+			await physics_frame
+			sampler.look_at_angles(sampler.yaw - 0.15, sampler.pitch)
+			bank = maxf(bank, rad_to_deg(acos(clampf(v.node.global_basis.y.y, -1.0, 1.0))))
+		await _grab("jet_bank")
+		_check(bank > 25.0, "jet rolled to %.0f degrees, heading moved %.0f" % [bank,
+			absf(rad_to_deg(angle_difference(heading, v.node.global_basis.get_euler().y)))])
+		await _outside("jet_in_flight", v.position(), 14.0, 3.0)
+	Input.action_release(&"gs_fps_forward")
+
+
+## Deep water with the most room: {at, yaw, run}, the yaw down the longest clear stretch, or null.
 func _boat_spot() -> Variant:
 	var boxes: Array = game.map.mechanics.water.duplicate() if game.map.mechanics != null else []
-	boxes.sort_custom(func(a: AABB, b: AABB) -> bool: return a.size.x * a.size.z > b.size.x * b.size.z)
+	var best := {}
+	var score := 0.0
 	for box: AABB in boxes:
 		for fx: float in [0.5, 0.3, 0.7, 0.15, 0.85]:
 			for fz: float in [0.5, 0.3, 0.7, 0.15, 0.85]:
 				var x := box.position.x + box.size.x * fx
 				var z := box.position.z + box.size.z * fz
 				var top: float = box.end.y
-				if _ray(Vector3(x, top + 5.0, z), Vector3(x, top - 1.0, z)).is_empty():
-					return Vector3(x, top + 0.6, z)
-	return null
+				var at := Vector3(x, top + 0.6, z)
+				if not _ray(Vector3(x, top + 5.0, z), Vector3(x, top - 1.0, z)).is_empty():
+					continue
+				var room := 40.0
+				var run := 0.0
+				var yaw := 0.0
+				for n in 16:
+					var a := n * TAU / 16.0
+					var clear := _water_run(at, Vector3(-sin(a), 0.0, -cos(a)))
+					room = minf(room, clear)
+					if clear > run:
+						run = clear
+						yaw = rad_to_deg(a)
+				# Open water: room for a boat to turn, or its turn is measured against a bank.
+				if room * 3.0 + run > score:
+					score = room * 3.0 + run
+					best = {"at": at, "yaw": yaw, "run": run, "room": room}
+	return best if not best.is_empty() else null
+
+
+## Metres of water from `at` along `dir` with nothing to hit, above the surface or under the keel.
+func _water_run(at: Vector3, dir: Vector3) -> float:
+	var d := 0.0
+	while d < 150.0:
+		var next := at + dir * (d + 3.0)
+		if is_nan(veh.water_surface(next.x, next.z)):
+			break
+		if not _ray(at + dir * d, next).is_empty() or not _ray(at + dir * d + Vector3.DOWN, next + Vector3.DOWN).is_empty():
+			break
+		d += 3.0
+	return d
 
 
 func _place(at: Vector3, yaw: float) -> void:
@@ -225,13 +322,18 @@ func _seat_of(v: Object) -> String:
 
 func _drive(id: String, v: Object) -> void:
 	var start: Vector3 = v.position()
+	if id == "gunboat":
+		# First, from the pad in open water, before the straight run can carry it to a bank.
+		await _press([&"gs_fps_forward"], 2.0)
+		var heading: float = v.node.global_basis.get_euler().y
+		await _press([&"gs_fps_forward", &"gs_fps_right"], 3.0)
+		_check(absf(rad_to_deg(angle_difference(heading, v.node.global_basis.get_euler().y))) > 20.0, "gunboat on open water turned %.0f degrees in 3 s at %.1f m/s, afloat on %s" % [
+			absf(rad_to_deg(angle_difference(heading, v.node.global_basis.get_euler().y))), v.speed(), not is_nan(veh.water_surface(v.position().x, v.position().z))])
+		start = v.position()
 	Input.action_press(&"gs_fps_forward")
-	var sampler = client.get("_sampler")
 	var high: float = start.y
 	for i in 24:
 		await _wait(0.25)
-		if id == "jet" and i >= 10:
-			sampler.look_at_angles(sampler.yaw, minf(sampler.pitch + 1.5, 25.0))
 		high = maxf(high, v.position().y)
 		if i == 8 or i == 20:
 			await _grab("%s_drive_%d" % [id, i])
@@ -239,7 +341,7 @@ func _drive(id: String, v: Object) -> void:
 	var moved: float = start.distance_to(v.position())
 	_check(moved > 5.0, "%s drove %.1f m in 6 s, speed %.1f, rose %.1f m, up.y %.2f" % [id, moved, v.speed(), high - start.y, v.node.global_basis.y.y])
 	await _outside("%s_after_drive" % id, v.position())
-	if id != "jet":
+	if id != "gunboat":
 		var yaw_was: float = v.node.global_basis.get_euler().y
 		var speed_was: float = v.speed()
 		await _press([&"gs_fps_forward", &"gs_fps_right"], 2.0)
@@ -292,7 +394,9 @@ func _one(id: String) -> void:
 	var total: int = v.def.seats.size()
 	var held: Array = [_seat_of(v)]
 	await _shoot(id, v, _seat_of(v))
-	await _drive(id, v)
+	# The jet flies last, on its own, so the seats and the exit are tried on the ground.
+	if id != "jet":
+		await _drive(id, v)
 	for i in total - 1:
 		await _event(FcBindings.VEHICLE_SEAT)
 		await _wait(0.5)
@@ -306,14 +410,16 @@ func _one(id: String) -> void:
 	for s in held:
 		distinct[s] = true
 	_check(distinct.size() == total, "%s seats switched through: %s of %d" % [id, held, total])
-	if id == "jet":
-		print("jet altitude at exit %.1f" % v.position().y)
 	# A seat cannot be left above the hull's max_exit_speed (4 m/s): give it time to roll out.
 	for i in 60:
 		if v.speed() <= v.def.tuning().max_exit_speed:
 			break
 		await _wait(0.25)
-	print("%s speed at exit %.1f m/s" % [id, v.speed()])
+	var seat_now: GSVehicleSeat = v.def.get_seat(StringName(_seat_of(v)))
+	var may: GSResult = veh.spawner.ride.may_exit(v, v.def.tuning())
+	var room: GSResult = veh.spawner.ride.find_exit_position(v, seat_now)
+	print("%s speed at exit %.1f m/s, at %s up.y %.2f seat %s may %s room %s" % [id, v.speed(), v.position(), v.node.global_basis.y.y,
+		_seat_of(v), "ok" if may.ok else may.error.message, "ok" if room.ok else room.error.message])
 	await _event(FcBindings.VEHICLE)
 	await _wait(1.0)
 	_check(veh.vehicle_of_player(me.player_id) == null and me.is_alive(),
@@ -333,6 +439,10 @@ func _one(id: String) -> void:
 	_check(again != null, "%s respawned" % id)
 	if again != null:
 		await _outside("%s_respawned" % id, again.position())
+	if id == "jet" and again != null:
+		var back: Object = await _board(id)
+		if back != null:
+			await _fly(back)
 
 
 func _bots_phase() -> void:
@@ -409,20 +519,24 @@ func _run() -> void:
 	_cam.fov = 60.0
 	root.add_child(_cam)
 
-	var spots := _open_spots()
+	var strip := _runway()
+	var spots := _open_spots(strip)
 	var water: Variant = _boat_spot()
 	_check(spots.size() == 4, "open spots: %s" % [spots])
 	_check(water != null, "deep water at %s of %d volumes" % [water, game.map.mechanics.water.size()])
+	_check(float(strip.get("run", 0.0)) >= 150.0, "a runway: %s" % strip)
 	var pads: Array = []
+	if not strip.is_empty():
+		pads.append({"id": "p_jet", "vehicle": "jet", "pos": [strip.at.x, strip.at.y + 1.2, strip.at.z], "yaw": strip.yaw, "respawn_sec": 4.0, "abandon_sec": 600.0})
 	var k := 0
-	for id: String in ["jet", "tank", "humvee", "motorcycle"]:
+	for id: String in ["tank", "humvee", "motorcycle"]:
 		if k >= spots.size():
 			break
 		var s: Dictionary = spots[k]
 		pads.append({"id": "p_" + id, "vehicle": id, "pos": [s.at.x, s.at.y + 1.2, s.at.z], "yaw": s.yaw, "respawn_sec": 4.0, "abandon_sec": 600.0})
 		k += 1
 	if water != null:
-		pads.append({"id": "p_gunboat", "vehicle": "gunboat", "pos": [water.x, water.y, water.z], "yaw": 0.0, "respawn_sec": 4.0, "abandon_sec": 600.0})
+		pads.append({"id": "p_gunboat", "vehicle": "gunboat", "pos": [water.at.x, water.at.y, water.at.z], "yaw": water.yaw, "respawn_sec": 4.0, "abandon_sec": 600.0})
 	veh.pads.apply(pads)
 	await _wait(5.0)
 	for v: Object in veh.all_vehicles():
