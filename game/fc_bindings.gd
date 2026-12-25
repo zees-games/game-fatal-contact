@@ -67,6 +67,7 @@ const WEAPON_DROP := &"arena_weapon_drop"
 const USE := &"arena_use"
 const VEHICLE := &"fc_vehicle_use"
 const VEHICLE_SEAT := &"fc_vehicle_seat"
+const VEHICLE_HORN := &"fc_vehicle_horn"
 ## First or third person, where the server allows it (`mp_forceview`).
 const VIEW := &"arena_view"
 ## The spectator's free camera, on and off (`mp_freeroam`). Its flying keys are the movement keys.
@@ -124,6 +125,7 @@ static func make() -> GSMenuBindings:
 	keys.add(USE, &"bind_use", "Pick up the dropped weapon you are looking at", "E", "Weapons")
 	keys.add(VEHICLE, &"bind_fc_vehicle", "Get in or out of a vehicle", "E", "Vehicles")
 	keys.add(VEHICLE_SEAT, &"bind_fc_vehicle_seat", "Next seat in a vehicle", "C", "Vehicles")
+	keys.add(VEHICLE_HORN, &"bind_fc_vehicle_horn", "Vehicle horn (driver)", "CapsLock", "Vehicles")
 	keys.add(PUNT, &"bind_punt", "Punt a prop", "Z", "Weapons")
 	keys.add(FIRE_MODE, &"bind_fire_mode", "Cycle fire mode (semi / burst / auto)", "N", "Weapons")
 	keys.add(ATTACH, &"bind_attach", "Attachments on the weapon in hand", "I", "Weapons")

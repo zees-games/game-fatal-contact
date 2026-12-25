@@ -60,6 +60,7 @@ func _register_net_vars() -> void:
 		riders.append(StringName("net_rider_%d" % i))
 		_declare({"property": riders[i], "type": "UINT", "bits": 32, "interpolated": false})
 	seen.resize(riders.size())
+	_declare({"property": &"net_horn", "type": "UINT", "bits": 8, "interpolated": false})
 
 
 func _declare(spec: Dictionary) -> void:
@@ -95,6 +96,7 @@ func pull() -> void:
 	var seats: Array = live.def.seats
 	for i in seats.size():
 		values[riders[i]] = String(live.occupants.get(seats[i].id, &"0")).to_int()
+	values[&"net_horn"] = live.meta.get("horn", 0)
 
 
 func _net_simulate(_tick: int, _delta: float) -> void:

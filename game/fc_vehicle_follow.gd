@@ -8,6 +8,9 @@ const CLIENT := "res://game/fc_vehicle_client.gd"
 const CAMERA := "res://addons/gs_vehicle/client/gs_vehicle_camera.gd"
 const NODE := "VehicleView"
 
+## The throttle really held this tick, for the engine sound: the prediction stands still.
+static var pedal := 0.0
+
 
 static func follow(to: Node) -> void:
 	var sync := func() -> void:
@@ -34,6 +37,7 @@ static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
 	if vehicles == null or of.player == null or not vehicles.seated.has(of.player.player_id):
 		of.bridge.client_tick(tick, move, of._fire)
 		return
+	pedal = absf(move.move.y)
 	var quiet := move.duplicate_command()
 	quiet.move = Vector2.ZERO
 	quiet.buttons = 0

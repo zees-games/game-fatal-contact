@@ -6,7 +6,7 @@ extends RefCounted
 const Input_ := preload("fc_vehicle_input.gd")
 
 
-## Engine sound and texture tier for a vehicle first seen: {audio, ammo, guns}.
+## Sound and texture tier for a vehicle first seen: {audio, guns, driver_seat, boom, horn}.
 static func adopt(client: Object, vehicle: Object, audio_script: GDScript, textures: GDScript) -> Dictionary:
 	var audio: Node3D = audio_script.new()
 	vehicle.node.add_child(audio)
@@ -16,7 +16,13 @@ static func adopt(client: Object, vehicle: Object, audio_script: GDScript, textu
 	var guns: Array[StringName] = []
 	for mount: Dictionary in vehicle.def.meta.get("mounts", []):
 		guns.append(StringName(str(mount.get("id", ""))))
-	return {"audio": audio, "ammo": 0, "guns": guns}
+	var driver_seat: StringName = &""
+	for seat in vehicle.def.seats:
+		if seat.drives:
+			driver_seat = seat.id
+			break
+	return {"audio": audio, "guns": guns, "driver_seat": driver_seat, "boom": audio.stream_of("explosion") if audio.has_method(&"stream_of") else null,
+			"horn": vehicle.meta.get("horn", 0)}
 
 
 ## The HUD state of one seat, without what moves. [code]gun[/code] is the seat's first mount, empty

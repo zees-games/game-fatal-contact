@@ -170,6 +170,7 @@ func _draw(from: Behaviour) -> void:
 	_sync.apply(vehicle.node, from)
 	vehicle.health = float(values[&"net_health"]) / 100.0 * vehicle.def.max_health
 	vehicle.meta["speed"] = float(values[&"net_speed"]) / 3.6
+	vehicle.meta["horn"] = values.get(&"net_horn", 0)
 	if from.mounts != null:
 		from.mounts.apply(from)
 

@@ -9,15 +9,23 @@ const FcPlayer := preload("fc_player.gd")
 const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
+const Follow := preload("fc_vehicle_follow.gd")
 const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
+## Frames between two looks at what a vehicle is standing on (~5 Hz at 60).
+const GROUND_EVERY := 12
+const SOFT: Array[StringName] = [&"dirt", &"grass", &"sand", &"gravel", &"mud", &"snow"]
+
+
 var client = null
+var _ray := PhysicsRayQueryParameters3D.new()
+var _surfaces: GDScript = null
 var _camera: RefCounted = null
 var _hud: Control = null
 var _textures: GDScript = null
 var _audio_script: GDScript = null
 var _explosion: GDScript = null
-## instance id -> {audio, ammo, guns, seen}
+## instance id -> {audio, guns, boom, horn, seen, at, alive}
 var _known: Dictionary = {}
 ## The HUD's dictionary for the seat held, and what it was made for.
 var _held: Dictionary = {}
@@ -34,6 +42,7 @@ func _ready() -> void:
 	_camera.obstruction = _blocked
 	_textures = load(DIR + "gs_vehicle_textures.gd")
 	_audio_script = load(DIR + "gs_vehicle_audio.gd")
+	_surfaces = load("res://addons/gs_audio/runtime/gs_audio_footsteps.gd")
 	if ResourceLoader.exists(EXPLOSION):
 		_explosion = load(EXPLOSION)
 	var layer := CanvasLayer.new()
@@ -65,6 +74,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_ask(0)
 	elif client._is(event, FcBindings.VEHICLE_SEAT) and not _seat().is_empty():
 		_ask(1)
+	elif client._is(event, FcBindings.VEHICLE_HORN) and not _seat().is_empty():
+		_ask(2)
 	elif client._is(event, FcBindings.VIEW) and not _seat().is_empty():
 		_camera.toggle()
 		get_viewport().set_input_as_handled()
@@ -163,12 +174,13 @@ func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3
 		_held.gun_mark = camera.unproject_position(far)
 
 
-## Engine sound, gun reports and the texture tier, one record per vehicle in the world.
+## Every vehicle's sound and texture tier, one record per vehicle in the world.
 # hot-script: engine audio calls, client only, nothing to compute
 func _dress(vehicles: Object, delta: float) -> void:
 	watch(vehicles)
 	var frame := Engine.get_process_frames()
 	var count := 0
+	var mine: int = _seat().get("vehicle", 0)
 	for vehicle: Object in vehicles.all_vehicles():
 		if vehicle.node == null:
 			continue
@@ -181,29 +193,61 @@ func _dress(vehicles: Object, delta: float) -> void:
 		if vehicle.alive:
 			record.at = vehicle.node.global_position
 		elif vehicles.spawner == null and record.get("alive", false):
-			_boom(record.at)
+			_boom(record.at, record.boom)
 		record.alive = vehicle.alive
 		count += 1
-		record.audio.update(_speed(vehicle), 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
-		# Doors and per-gun recoil: an older GameSpice Vehicle has neither.
-		if record.audio.has_method(&"crew"):
-			record.audio.crew(vehicle.occupants)
-		var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
-		if mounts == null:
-			continue
-		var rounds := 0
-		for gun: StringName in record.guns:
-			rounds += maxi(mounts.ammo(gun), 0)
-			if record.audio.has_method(&"ammo"):
-				record.audio.ammo(gun, mounts.ammo(gun))
-		if rounds < record.ammo:
-			record.audio.play("fire")
-		record.ammo = rounds
+		_sound(vehicles, vehicle, record, vehicle.instance_id == mine, frame, delta)
 	if _known.size() == count:
 		return
 	for id: int in _known.keys():
 		if _known[id].seen != frame:
 			_known.erase(id)
+
+
+## What one vehicle is doing, told to its audio node.
+# hot-script: engine audio calls, client only, nothing to compute
+func _sound(vehicles: Object, vehicle: Object, record: Dictionary, mine: bool, frame: int, delta: float) -> void:
+	var audio: Node3D = record.audio
+	var driving: bool = mine and client.player != null \
+			and vehicle.seat_of(StringName(str(client.player.player_id))) == record.driver_seat
+	audio.update(_speed(vehicle), Follow.pedal if driving else 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
+	# Doors and per-gun recoil: an older GameSpice Vehicle has neither these nor the calls below.
+	if audio.has_method(&"crew"):
+		audio.crew(vehicle.occupants)
+	if not audio.has_method(&"observe_ammo"):
+		return
+	audio.set_occupants(vehicle.occupants.size())
+	audio.set_health(vehicle.health)
+	audio.set_interior(mine and _camera.mode != _camera.THIRD and vehicles.closed_of(vehicle.def))
+	if (frame + vehicle.instance_id) % GROUND_EVERY == 0:
+		audio.set_ground(_ground(vehicles, vehicle.node))
+	var horn: int = vehicle.meta.get("horn", 0)
+	if horn != record.horn:
+		record.horn = horn
+		audio.play("horn")
+	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
+	if mounts == null:
+		return
+	for gun: StringName in record.guns:
+		audio.observe_ammo(gun, mounts.ammo(gun))
+
+
+## Water, a road, soft ground, or nothing: what the tyres, tracks and hull are heard on.
+# hot-script: one ray a vehicle a few times a second, client only
+func _ground(vehicles: Object, node: Node3D) -> StringName:
+	var at := node.global_position
+	var water: float = vehicles.water_surface(at.x, at.z)
+	if not is_nan(water) and at.y < water + 1.5:
+		return &"water"
+	_ray.from = at + Vector3.UP
+	_ray.to = at + Vector3.DOWN * 2.5
+	if node is CollisionObject3D:
+		_ray.exclude = [node.get_rid()]
+	var hit := node.get_world_3d().direct_space_state.intersect_ray(_ray)
+	if hit.is_empty():
+		return &""
+	var surface: StringName = _surfaces.surface_of_collider(hit.collider, hit.shape)
+	return &"dirt" if surface in SOFT else &"road"
 
 
 ## A destroyed vehicle goes up where it stood; the spawner frees its node at once.
@@ -215,13 +259,16 @@ func watch(vehicles: Object) -> void:
 
 func _on_destroyed(vehicle: Object, _by: StringName) -> void:
 	if vehicle.node != null:
-		_boom(vehicle.node.global_position)
+		_boom(vehicle.node.global_position, _known.get(vehicle.instance_id, {}).get("boom"))
 
 
 # hot-script: runs once per destroyed vehicle, client effect only
-func _boom(at: Vector3) -> void:
+func _boom(at: Vector3, sound: AudioStream) -> void:
 	if _explosion != null:
-		_explosion.spawn(self, at, 1.5)
+		if sound == null:
+			_explosion.spawn(self, at, 1.5)
+		else:
+			_explosion.spawn(self, at, 1.5, sound)
 
 
 ## A rider inside a closed hull is not drawn.

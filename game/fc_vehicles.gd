@@ -279,6 +279,8 @@ func _answer_asks() -> void:
 			continue
 		if one[1] == 0:
 			toggle(player)
+		elif one[1] == 2:
+			honk(player)
 		else:
 			next_seat(player)
 	asks.clear()
@@ -313,6 +315,17 @@ func in_reach(player: Object, vehicle: Object) -> bool:
 
 static func hull_distance(vehicle: Object, at: Vector3) -> float:
 	return vehicle.distance_to(at) if vehicle.has_method(&"distance_to") else at.distance_to(vehicle.position())
+
+
+## The driver's horn: a count the clients hear go up.
+func honk(player: Object) -> void:
+	var vehicle = vehicle_of_player(player.player_id)
+	if vehicle == null:
+		return
+	var seat_id: StringName = vehicle.seat_of(StringName(str(player.player_id)))
+	for seat in vehicle.def.seats:
+		if seat.id == seat_id and seat.drives:
+			vehicle.meta["horn"] = (int(vehicle.meta.get("horn", 0)) + 1) & 255
 
 
 ## The next free seat of the vehicle the player is in.
