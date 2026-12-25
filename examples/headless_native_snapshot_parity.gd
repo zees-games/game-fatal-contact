@@ -9,7 +9,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 
 ## gs-sim's snapshot core (GSSimNetCore, `sv_native_snapshots`) against gs-net's GDScript snapshots: two lockstep servers with the same
 ## seeded bots, every payload each fake client is sent compared byte for byte (6 and 31 players, a map change, joins and leaves, late
-## acks, distance interest). Without gs-sim the suite says so.
+## acks, distance interest, and once with walls as an imported map's PVS has them). Without gs-sim the suite says so.
 
 const TICKS := 480
 const FAKES_MAX := 12
@@ -40,10 +40,12 @@ func _run() -> void:
 		_check(true, "the GDScript path stands alone")
 		_finish(1)
 		return
-	for players: int in [6, 31]:
-		_round(players)
+	var _few := _round(6)
+	var open := _round(31)
+	var walled := _round(31, true)
+	_check(walled < open, "the walls hide something", "%d bytes against %d" % [walled, open])
 	FcNetNativeCore.enabled = was
-	_finish(14)
+	_finish(22)
 
 
 func _finish(expected: int) -> void:
@@ -52,9 +54,11 @@ func _finish(expected: int) -> void:
 	get_tree().quit(0 if ok else 1)
 
 
-## One seeded round of [param players] bots on two lockstep servers, native and GDScript.
-func _round(players: int) -> void:
-	var lanes := [_lane(true, players), _lane(false, players)]
+## One seeded round of [param players] bots on two lockstep servers, native and GDScript; [param walls] adds [method _rooms]. The native server's bytes.
+func _round(players: int, walls := false) -> int:
+	var lanes := [_lane(true, players, walls), _lane(false, players, walls)]
+	if walls:
+		print("  with walls:")
 	_check(lanes[0].native_on and not lanes[1].native_on, "%d players: one server native (gs-sim), one GDScript" % players,
 		"%s / %s" % [lanes[0].net._native_note, lanes[1].net._native_note])
 	var compared := 0
@@ -105,10 +109,11 @@ func _round(players: int) -> void:
 	_check(lanes[0].net._core_reads_positions(core) == able, "%d players: a core that can read positions does (this one: %s)" % [players, able])
 	for lane: Dictionary in lanes:
 		(lane.root as Node).queue_free()
+	return bytes
 
 
 ## A server: game, gs-net manager (gs-sim's core or GDScript), FC's bridge, [param players] bots and fake clients riding on them.
-func _lane(native: bool, players: int) -> Dictionary:
+func _lane(native: bool, players: int, walls: bool) -> Dictionary:
 	var root := Node3D.new()
 	root.name = "Lane%s%d" % ["Native" if native else "Script", players]
 	add_child(root)
@@ -150,6 +155,9 @@ func _lane(native: bool, players: int) -> Dictionary:
 	var interest := GSNetInterestDistance.new()
 	interest.radius = 18.0
 	interest.radius_by_tag["probe_eye"] = 0.0
+	if walls:
+		interest.visibility = _rooms()
+		interest.visibility_audible_radius = 2.0
 	net.interest = interest
 
 	var bridge := FcNetBridge.new()
@@ -172,6 +180,16 @@ func _lane(native: bool, players: int) -> Dictionary:
 	for i in mini(players, FAKES_MAX):
 		_add_fake(lane, PEER_BASE + i)
 	return lane
+
+
+## Twelve by twelve rooms of 6 m round the origin, each seeing the next in x and in z: walls no map drew, the same in both lanes.
+func _rooms() -> GSNetVisibility:
+	var cells := PackedInt32Array()
+	var sees := []
+	for i in 144:
+		cells.append(i)
+		sees.append([mini(i + 1, 143), mini(i + 12, 143)])
+	return GSNetVisibility.from_cells(Vector3(-36.0, -1.0, -36.0), 6.0, Vector3i(12, 1, 12), cells, sees)
 
 
 ## A fake client: a peer whose eye (an identity it owns, sent to nobody) rides on one bot.
