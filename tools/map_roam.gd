@@ -55,7 +55,34 @@ func _built(map: FcMap, body: Node3D, holder: Node3D) -> Dictionary:
 	var spawns: Array[Vector3] = []
 	for t in map.spawns:
 		spawns.append((t as Transform3D).origin)
-	return {"scene": scene, "body": body, "spawns": spawns, "nav_source": map.nav_source()}
+	# Shut doors stay in the camera's way; the nav is baked without them, as the game bakes it.
+	var doors := _release_movers(map)
+	var nav := map.nav_source()
+	for cs in doors:
+		cs.disabled = false
+	return {"scene": scene, "body": body, "spawns": spawns, "nav_source": nav, "teleports": map.pits,
+		"ladders": map.mechanics.ladders if map.mechanics != null else []}
+
+
+## Turns off the baked hulls of [param map]'s movers the way game/fc_map_io.gd does, and returns them: with its doors shut
+## for good cp-warpath2 was judged on 374 samples of floor, 2437 with them open.
+func _release_movers(map: FcMap) -> Array[CollisionShape3D]:
+	var off: Array[CollisionShape3D] = []
+	var prefix := Bsp.world_prefix(String(map.id), map.manifest_path.get_base_dir())
+	var got: GSResult = GSMapBspMesh.load_prefix(prefix) if not prefix.is_empty() else null
+	if got == null or not got.ok or (got.value.manifest.get("movers", []) as Array).is_empty():
+		return off
+	var made := GSMapWorld.build(got.value, {}, {"movers_only": true, "environment": false, "props": false, "sounds": false,
+		"draw": false, "authoritative": true, "map_id": String(map.id)})
+	if not made.ok:
+		printerr("map_roam: %s: movers would not build, their doors stay shut in the nav: %s" % [map.id, made.error.message])
+		return off
+	var on := map.collision_root.find_children("*", "CollisionShape3D", true, false).filter(func(c: CollisionShape3D) -> bool: return not c.disabled)
+	var released := Bsp.release_mover_hulls(map.collision_root, made.value)
+	off.assign(on.filter(func(c: CollisionShape3D) -> bool: return c.disabled))
+	print("ROAM %s: %d mover hulls open for the nav" % [map.id, released])
+	(made.value as Node).free()
+	return off
 
 
 ## FcMap.dev_texture's generated grid (128 px, a 32 px line) rather than a texture a mounted pack's file was read into: both have no resource path.
