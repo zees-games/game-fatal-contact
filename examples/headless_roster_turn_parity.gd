@@ -17,7 +17,7 @@ const SECONDS := 5.0
 const MAPS: Array[StringName] = [&"surf_japan_ptad", &"cp-orange-x3"]
 
 const SECTIONS := 2
-const CHECKS_PER_MAP := 4
+const CHECKS_PER_MAP := 5
 const CHECKS := SECTIONS * CHECKS_PER_MAP
 
 var _entered := 0
@@ -58,13 +58,16 @@ func _map(map: StringName) -> void:
 	_check(script[0].size() == int(SECONDS * TICK_RATE) and script[1] == 0, "%s: the script played the match alone (%d ticks, %d turns in gs-sim)" % [map, script[0].size(), script[1]])
 	_check(first == -1 and native[0].size() == script[0].size(), "%s: every tick's players are the script's" % map, "first differing tick %d" % first)
 	var asked: bool = map == &"surf_japan_ptad" or native[2] > 0
-	_check(native[1] > 0 or not asked, "%s: gs-sim finished turns (%d, the script %d; why: %s)" % [map, native[1], native[2], ", ".join(FcRosterTurn.refusals())])
+	_check(native[1] > 0 or not asked, "%s: gs-sim finished turns (%d, the script %d; why: %s)" % [map, native[1], native[2], native[4]])
 	var near: bool = FcRosterTurn.heads_ready() and map == &"surf_japan_ptad"
 	var few: bool = native[3] * 4 < native[1] if FcRosterTurn.places_ready() else native[3] > 0
 	_check(few or not near, "%s: gs-sim moved the players near a volume, or an older one had them run their own head first (%d)" % [map, native[3]])
+	# Half the match's rows rest: without API 93 they would all be the script's.
+	var rests: bool = FcRosterTurn.rests_ready() and map == &"surf_japan_ptad"
+	_check(native[1] > native[2] or not rests, "%s: gs-sim finished most turns with bodies sitting ticks out (%d, the script %d)" % [map, native[1], native[2]])
 
 
-## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own].
+## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own, why].
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_turn_%d" % int(FcRosterTurn.enabled)
@@ -99,6 +102,7 @@ func _play(def: Variant) -> Array:
 		var commands := {}
 		for i in players.size():
 			commands[players[i].player_id] = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
+			players[i].body_every = 1 + (i % 4)
 		game.tick(commands)
 		var row := PackedFloat64Array()
 		for p in players:
@@ -111,7 +115,7 @@ func _play(def: Variant) -> Array:
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, FcRosterTurn.taken - taken0, FcRosterTurn.refused - refused0, FcRosterTurn.headed - headed0]
+	var out := [digests, FcRosterTurn.taken - taken0, FcRosterTurn.refused - refused0, FcRosterTurn.headed - headed0, ", ".join(FcRosterTurn.refusals())]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

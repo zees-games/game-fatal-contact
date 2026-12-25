@@ -10,6 +10,7 @@ const FcHullGrid := preload("fc_hull_grid.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const HULLS := 1
 const MECHANICS := 2
@@ -31,7 +32,7 @@ const LET_GO := 7
 const SPENT := 8
 
 const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail", "_post_head", "_run_map_mechanics",
-	"_map_volumes_act", "_follow_map_volumes", "_volumes_skip"]
+	"_map_volumes_act", "_follow_map_volumes", "_volumes_skip", "fit_hitboxes_to_stance", "fit_hitboxes_to_crouch"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 ## cvar sv_native_turn_roster: 1 finishes those players in gs-sim, 0 with the script (the fallback).
@@ -41,11 +42,14 @@ static var taken := 0
 static var refused := 0
 ## Those of [member taken] that ran together with their controllers' ends ([method run]).
 static var ran := 0
+## Those whose body sat the tick out.
+static var rested := 0
 ## Those that ran the player's own head first (near a map volume), taken or handed back.
 static var headed := 0
 static var _runs := -1
 static var _heads := -1
 static var _places := -1
+static var _rests := -1
 ## The newest pass, for [method refusals].
 static var _newest: WeakRef = null
 
@@ -72,6 +76,9 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 	if map.is_imported() and not map.spawns.is_empty():
 		bottom = map.bounds.position.y
 	_native.begin(tick, delta, gates, bottom, hulls, anchors)
+	if rests_ready():
+		_native.rests(maxf(FcPlayerTunables.avatar_crouch_zone_lift_units, 0.0) * FcPlayerTunables.avatar_unit_metres,
+				FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
 	return _native
 
 
@@ -100,7 +107,7 @@ static func refusals() -> PackedStringArray:
 		var names: Array = counts.keys()
 		names.sort_custom(func(a: String, b: String) -> bool: return int(counts[a]) > int(counts[b]))
 		for why: String in names:
-			out.append("%s%s %d" % ["run: " if half == 1 else "", why, int(counts[why])])
+			out.append("%s%s %d" % [["", "run: ", "head: "][mini(half, 2)], why, int(counts[why])])
 	return out
 
 
@@ -130,6 +137,13 @@ static func places_ready() -> bool:
 	if _places < 0:
 		_places = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"places"))
 	return _places == 1
+
+
+## Whether gs-sim can take the turn of a player whose body sits the tick out (API 93); without it those are the script's.
+static func rests_ready() -> bool:
+	if _rests < 0:
+		_rests = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"take_rest"))
+	return _rests == 1
 
 
 ## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.

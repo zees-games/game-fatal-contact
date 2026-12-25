@@ -291,7 +291,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 			var bodies: bool = _rust_tick.guns.armed
 			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
 				_ctl_batch.span_rows = _walk_spans.rows
-		if row >= 0 and (_walk_settled(i, told) or (_pc_turns != null and _turn_taken(i, row, told))):
+		if (row >= 0 and _walk_settled(i, told)) or (_pc_turns != null and _turn_taken(i, row, told)):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
@@ -299,15 +299,20 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 
 
 ## Whether gs-sim finished row [param i]'s player ([code]FcRosterTurn[/code]); false left it untouched.
-# native-twin: GSSimRosterTurn.take_headed
+# native-twin: GSSimRosterTurn.take_rest
 func _turn_taken(i: int, row: int, told: bool) -> bool:
 	var id: int = _pc_ids[i]
 	var player: FcPlayer = _players[id]
-	if not player.rust_turn or player._head_tick != _tick or (not _pc_readers.is_empty() and _pc_readers.has(i)):
+	if player._quiet_tick == _tick:
+		return false  # The settled pass has answered it.
+	var rests := row < 0
+	if (rests and not FcRosterTurn.rests_ready()) or not player.rust_turn or (not rests and player._head_tick != _tick) or (not _pc_readers.is_empty() and _pc_readers.has(i)):
 		return false
 	var t_ctl := Time.get_ticks_usec()
 	var said := 0
-	if FcRosterTurn.heads_ready():
+	if rests:
+		said = _pc_turns.take_rest(id, player, _batch_pairs[i])
+	elif FcRosterTurn.heads_ready():
 		said = _pc_turns.take_headed(id, player, _batch_pairs[i], told)
 	else:
 		said = _pc_turns.take(id, player, _batch_pairs[i], told)
@@ -320,11 +325,11 @@ func _turn_taken(i: int, row: int, told: bool) -> bool:
 			_finish_headed(i, row, id, player, told, said & FcRosterTurn.CARRIED != 0)
 		return headed
 	FcRosterTurn.taken += 1
+	FcRosterTurn.rested += int(rests)
 	FcFrameProbe.add(&"p_controller", t_ctl - player.ctl_usec)
-	if headed:
-		if said & FcRosterTurn.CARRIED != 0:
-			_motor_batch.moved_after(row)
-	else:
+	if said & FcRosterTurn.CARRIED != 0 and not rests:
+		_motor_batch.moved_after(row)
+	if not headed:
 		FcPlayer.head_fast += 1
 		if map.mechanics != null:
 			FcPlayer.mechanics_skips += 1
@@ -348,7 +353,7 @@ func _finish_headed(i: int, row: int, id: int, player: FcPlayer, told: bool, car
 		_settled_pass.clean = false
 	var alive := player.health.alive
 	_hull_grid.turned(_pc_hull_world, id, player, player.controller.state.position, not told or carried, alive)
-	if carried or not alive:
+	if row >= 0 and (carried or not alive):
 		_motor_batch.moved_after(row)
 	if demo_stats != null:
 		_demo_after(id, player, move, fire, _pc_shots)
