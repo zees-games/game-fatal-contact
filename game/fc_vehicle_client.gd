@@ -229,6 +229,7 @@ func _dress(vehicles: Object, delta: float) -> void:
 
 
 ## A destroyed vehicle goes up where it stood; the spawner frees its node at once.
+# hot-script: client only, one is_connected test a frame to follow a rebuilt spawner
 func watch(vehicles: Object) -> void:
 	if vehicles.spawner != null and not vehicles.spawner.destroyed.is_connected(_on_destroyed):
 		vehicles.spawner.destroyed.connect(_on_destroyed)
@@ -239,6 +240,7 @@ func _on_destroyed(vehicle: Object, _by: StringName) -> void:
 		_boom(vehicle.node.global_position)
 
 
+# hot-script: runs once per destroyed vehicle, client effect only
 func _boom(at: Vector3) -> void:
 	if ResourceLoader.exists(EXPLOSION):
 		load(EXPLOSION).spawn(self, at, 1.5)
