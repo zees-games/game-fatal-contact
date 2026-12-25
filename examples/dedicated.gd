@@ -2,7 +2,7 @@ extends "dedicated_module_and_bots.gd"
 
 
 const SECTIONS := 16
-const CHECKS := 203
+const CHECKS := 206
 
 
 class _Account extends RefCounted:
@@ -53,6 +53,7 @@ func _run() -> void:
 
 	if built:
 		_test_module_loaded()
+		await _test_live_tickrate()
 		_test_profiler_commands()
 		_test_client_spawn()
 		await _test_services()

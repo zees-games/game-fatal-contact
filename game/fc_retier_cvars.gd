@@ -5,6 +5,29 @@ extends RefCounted
 const FcTickRetier := preload("fc_tick_retier.gd")
 
 
+## `sv_tickrate` set on the running server takes effect at once, not at gs-server's "next map change" (FC never reaches that one):
+## the server applies it and [method FcTickRetier.apply] moves the game, the netcode and every client, the round carrying on.
+static func bind_tickrate(module, tickrate: GSConVar) -> void:
+	var _err := tickrate.changed.connect(_on_tickrate.bind(module), CONNECT_DEFERRED)
+
+
+## Deferred, so gs-server's own handler has queued the value first. [param module] is untyped: the cvar outlives an unloaded module.
+static func _on_tickrate(_old: String, value: String, module) -> void:
+	if not is_instance_valid(module) or module.server == null or module.game == null or value.to_int() == module.game.tick_rate:
+		return
+	var server: GSServer = module.server
+	var _pended: bool = server.apply_pending_tickrate()
+	if not FcTickRetier.new().apply(module.game, module, server.tickrate()):
+		return
+	if server.state == GSServer.State.HIBERNATING:
+		Engine.physics_ticks_per_second = maxi(1, server.config.hibernate_tickrate)
+	# A rate set by hand stays: the solo server's auto re-tier would move it again.
+	var retier: GSConVar = module.console.find_cvar("sv_retier")
+	if retier != null and FcTickRetier.enabled:
+		var _off := retier.set_value("0")
+		module.log_info("sv_tickrate set by hand: sv_retier is now 0 (1 lets the rate follow load again)", {"rate": server.tickrate()})
+
+
 ## Registers them on [param module] (an [FcModule], which owns add_cvar).
 static func register(module) -> void:
 	module.add_cvar("sv_retier", "1" if FcTickRetier.enabled else "0",

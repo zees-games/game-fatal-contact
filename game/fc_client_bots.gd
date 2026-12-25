@@ -4,6 +4,7 @@ extends "fc_client_view.gd"
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcLaunchCommands := preload("fc_launch_commands.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
+const FcTickRetier := preload("fc_tick_retier.gd")
 
 
 ## The offline bots: the brain a server's bots run (FcBots, gs-bot), with the same
@@ -139,6 +140,16 @@ func _bind_bot_console() -> void:
 				return GSResult.fail(GSError.CODE_INVALID, "bot_quota takes a number")
 			_keep_offline_bots(GSBotRoster.solo_wanted(maxi(0, text.to_int())))
 			return GSResult.success(_bots.size() + 1)
+	)
+	local.add_var(&"sv_tickrate", "Ticks a second for this solo match (%d to %d); applies at once." % [FcGame.MIN_TICK_RATE, FcGame.MAX_TICK_RATE],
+		func() -> Variant: return game.tick_rate,
+		func(v: Variant) -> Variant:
+			var text := str(v).strip_edges()
+			var rate := text.to_int()
+			if not text.is_valid_int() or rate < FcGame.MIN_TICK_RATE or rate > FcGame.MAX_TICK_RATE:
+				return GSResult.fail(GSError.CODE_INVALID, "sv_tickrate takes a number from %d to %d" % [FcGame.MIN_TICK_RATE, FcGame.MAX_TICK_RATE])
+			var _moved := FcTickRetier.new().apply(game, null, rate)
+			return GSResult.success(game.tick_rate)
 	)
 
 

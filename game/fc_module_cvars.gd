@@ -527,6 +527,7 @@ func _add_tick_rate_cvars() -> void:
 	var tickrate := console.find_cvar("sv_tickrate")
 	if tickrate != null:
 		var _ranged := tickrate.with_range(float(FcGame.MIN_TICK_RATE), float(FcGame.MAX_TICK_RATE))  # structural: the rates the sim and netcode are tuned and tested for; refused outside, never clamped
+		FcRetierCvars.bind_tickrate(self, tickrate)
 	add_cvar("bot_think_hz", "0",
 		"Bot brain runs this many times a second whatever the tick rate (a far bot's cadence for bot_think_every); 0 uses bot_think_every ticks",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(

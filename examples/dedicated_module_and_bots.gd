@@ -115,6 +115,21 @@ func _test_profiler_commands() -> void:
 		_check(_server.console.find_command(name) != null, "%s is on the server's console" % name)
 
 
+## `sv_tickrate` on a running server applies at once: the game, the engine and the cvar, with no map change.
+func _test_live_tickrate() -> void:
+	var was := _game.tick_rate
+	var set_100 := _server.console.set_cvar("sv_tickrate", "100")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(set_100.ok and _game.tick_rate == 100 and Engine.physics_ticks_per_second == 100, "sv_tickrate 100 applies while running", "%d / %d" % [_game.tick_rate, Engine.physics_ticks_per_second])
+	_check(_server.config.tickrate == 100 and _server.pending_tickrate() < 0, "and nothing is left waiting for a map change")
+	_check(not _server.console.set_cvar("sv_tickrate", "200").ok, "a rate outside 20-128 is refused")
+	var _back := _server.console.set_cvar("sv_tickrate", str(was))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var _retier := _server.console.set_cvar("sv_retier", "1")
+
+
 func _test_module_loaded() -> void:
 	_begin()
 	print("")

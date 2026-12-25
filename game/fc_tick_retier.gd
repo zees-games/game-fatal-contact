@@ -229,6 +229,12 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 	if module != null and module.bridge != null and net != null:
 		for peer in net.peers():
 			module.bridge.send_hello(peer)
+	# `sv_tickrate` reads the rate the server runs, so typing the old number after a re-tier is a change.
+	if module != null and module.server != null:
+		module.server.config.tickrate = rate
+		var cvar: GSConVar = module.console.find_cvar("sv_tickrate")
+		if cvar != null:
+			cvar.force_set(str(rate))
 	rate_now = rate
 	_since = 0.0
 	_over_for = 0.0
