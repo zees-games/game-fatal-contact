@@ -158,7 +158,23 @@ func _held_roles_release() -> void:
 	_check(not two.is_pressed(GSFpsCommand.BUTTON_SPRINT), "a latched press reaches one command only", "%d then %d" % [one.buttons, two.buttons])
 
 
+## C and Ctrl both duck and slide. A row that only acts in a vehicle seat does not take C away; any other row given C does.
+func _duck_keys() -> void:
+	var keys := FcBindings.make()
+	_check(FcBindings.slide_takes_c(keys, null), "C slides on the default keys")
+	for row in keys.rows:
+		keys.apply_row(row, str(row["default"]))
+	var ctrl := InputEventKey.new()
+	ctrl.physical_keycode = KEY_CTRL
+	ctrl.ctrl_pressed = true
+	ctrl.pressed = true
+	_check(InputMap.event_is_action(ctrl, FcBindings.DUCK), "Ctrl ducks on the default keys")
+	keys.row_for_action(FcBindings.WEAPON_LAST)["default"] = "C"
+	_check(not FcBindings.slide_takes_c(keys, null), "another row on C takes it from Duck")
+
+
 func _run() -> void:
+	_duck_keys()
 	_shift_sprints()
 	_release_stops_sprint()
 	_held_roles_release()

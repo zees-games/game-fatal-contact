@@ -78,6 +78,22 @@ const VOICE_GAG := &"voice_gag"
 const VOICE_MUTE := &"voice_mute"
 
 
+## Whether C is Duck's second key: Duck on its default and no other row on C. The vehicle seat row does not count:
+## it acts only in a seat, and counting it took slide and crouch off C for everyone.
+static func slide_takes_c(table: GSMenuBindings, settings: GSSettingsManager) -> bool:
+	var duck := table.row_for_action(DUCK)
+	if duck.is_empty() or table.stored(duck, settings) != str(duck["default"]):
+		return false
+	var c := GSInputBinding.from_text("C")
+	for row in table.rows:
+		if row["action"] == DUCK or row["action"] == VEHICLE_SEAT:
+			continue
+		var other := GSInputBinding.from_text(table.stored(row, settings))
+		if other != null and GSMenuBindings.same_input(c, other):
+			return false
+	return true
+
+
 ## The key table. The wheel rows are written by name ("Wheel up" / "Wheel down"): a pack
 ## asks for gs-ui 4 (requires.floor.json), and gs-ui names the wheel from level 2.
 static func make() -> GSMenuBindings:

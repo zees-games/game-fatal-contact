@@ -61,15 +61,11 @@ static func make_sampler() -> GSFpsSampler:
 	return sampler
 
 
-## Whether C is Duck's second key now: Duck on its default and C on no other row.
+## Whether C is Duck's second key now ([method FcBindings.slide_takes_c]).
 func _slide_on_c() -> bool:
 	if presentation == null or presentation.settings == null or presentation.bindings == null:
 		return true
-	var table: GSMenuBindings = presentation.bindings
-	var duck := table.row_for_action(FcBindings.DUCK)
-	if duck.is_empty() or table.stored(duck, presentation.settings) != str(duck["default"]):
-		return false
-	return table.row_using("C", &"bind_duck", presentation.settings).is_empty()
+	return FcBindings.slide_takes_c(presentation.bindings, presentation.settings)
 
 
 ## A fresh map by id: the game's own, else a subscribed pack's from the catalogue the menu
