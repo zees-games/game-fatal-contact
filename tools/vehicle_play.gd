@@ -193,12 +193,15 @@ func _fly(v: Object) -> void:
 	var hz := Engine.physics_ticks_per_second
 	var lifted := -1.0
 	var top := 0.0
+	var seen := [start, Vector3.ZERO]
 	Input.action_press(&"gs_fps_forward")
 	for i in hz * 30:
 		await physics_frame
 		if v.node == null or not v.is_alive():
+			_died(seen)
 			break
 		var at: Vector3 = v.position()
+		seen = [at, v.node.linear_velocity]
 		var up := rad_to_deg(asin(clampf(-v.node.global_basis.z.y, -1.0, 1.0)))
 		if v.speed() > 38.0 and up < 12.0:
 			sampler.look_at_angles(sampler.yaw, sampler.pitch + 0.2)
@@ -225,6 +228,16 @@ func _fly(v: Object) -> void:
 			absf(rad_to_deg(angle_difference(heading, v.node.global_basis.get_euler().y)))])
 		await _outside("jet_in_flight", v.position(), 14.0, 3.0)
 	Input.action_release(&"gs_fps_forward")
+
+
+## Where a lost jet was, how fast, and what stands in its way there.
+func _died(seen: Array) -> void:
+	var at: Vector3 = seen[0]
+	var velocity: Vector3 = seen[1]
+	var ray := PhysicsRayQueryParameters3D.create(at, at + velocity.normalized() * 30.0)
+	var hit: Dictionary = root.world_3d.direct_space_state.intersect_ray(ray)
+	print("jet lost at %s velocity %s, ahead %s %s" % [at, velocity, hit.get("position", "nothing"),
+		(hit.collider as Node).get_path() if hit.has("collider") else ""])
 
 
 ## Level off after the climb and stay up: a jet that dies here has not flown, and the line says where.
