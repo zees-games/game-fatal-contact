@@ -99,7 +99,18 @@ static func _add_vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
 			out.append({"id": String(def.id), "label": str(def.display_name)})
 		return out
 	var pads: RefCounted = (load(VEHICLE_PADS) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
+	pads.set(&"teams_fn", func() -> Array: return vehicle_teams(game))
 	mode.call(&"register_provider", pads)
+
+
+## The sides a vehicle pad can be kept for, `{id, label}`: the running mode's own, or none in a free-for-all.
+static func vehicle_teams(game: FcGame) -> Array:
+	var out: Array = []
+	if game == null:
+		return out
+	for side: GSTeam in game.teams():
+		out.append({"id": str(side.id), "label": side.display_name if not side.display_name.is_empty() else "Team %d" % side.id})
+	return out
 
 
 ## The converted world json of the loaded map (a delivered pack's own `worlds/` first, then the linked roots), or "" for a built-in map or one without a world.
