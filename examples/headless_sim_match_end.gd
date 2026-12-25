@@ -17,6 +17,8 @@ const FREEZE_MSEC := 5000
 const RECEIVE_BUFFER_PACKETS := 112
 ## How long the kernel may take to write a crashed server's core.
 const CORE_SEC := 120.0
+## The first line of the engine's crash report.
+const CRASH_LINE := "handle_crash:"
 
 var _checks := 0
 var _failed := 0
@@ -78,6 +80,7 @@ func _run() -> void:
 		return
 	await _play_through(host)
 	await _kill_checks(host)
+	_log_checks()
 	_end()
 
 
@@ -95,8 +98,13 @@ func _play_through(host: FcSimHost) -> void:
 	var again := await _until(state_is.bind(GSMatch.State.LIVE), NEXT_ROUND_SEC)
 	_check(again, "the next round starts after the match end", _log_end())
 	_check(OS.is_process_running(pid), "the server lived through the match end", _log_end())
+
+
+## What the server wrote over the match. Read once it has ended: the engine keeps up to 4096 bytes of a running process's log
+## to itself until an error line, and the crash report is one.
+func _log_checks() -> void:
 	# A debug build outlives a null answer from a panicked native call with a script error; a release build dies of it.
-	var text := FileAccess.get_file_as_string(FcSimHost.server_log)
+	var text := FileAccess.get_file_as_string(FcSimHost.server_log).get_slice(CRASH_LINE, 0)
 	_check(text.contains("LIVE -> MATCH_END"), "the server's log has the match end")
 	var held := text.get_slice("LIVE -> MATCH_END", 1).get_slice("COUNTDOWN -> LIVE", 0)
 	_check(not held.contains("bot stranded"), "no bot held still at the match end reports itself stranded", "%d reports" % held.count("bot stranded"))
@@ -183,13 +191,37 @@ func _socket_drops(port: int) -> int:
 	return -1
 
 
+## Crashes the server from outside, as a crash comes: OS.kill reaps the child itself, and the exit code then reads 0.
+## Only while its main thread is stopped in the engine's own code: a signal that lands inside libc's malloc leaves the engine's
+## crash handler waiting in realloc for a lock its own thread holds, with no report and no end.
+func _crash(pid: int) -> void:
+	var maps: Array = []
+	var _found := OS.execute("grep", ["r-xp.* %s$" % OS.get_executable_path(), "/proc/%d/maps" % pid], maps)
+	var code := str(maps[0]).get_slice(" ", 0).split("-")
+	for tries in 500:
+		var at: Array = []
+		var _read := OS.execute("sh", ["-c", "kill -STOP %d; cat /proc/%d/syscall" % [pid, pid]], at)
+		# "-1 <stack pointer> <program counter>" when stopped outside a system call.
+		var words := str(at[0]).strip_edges().split(" ")
+		var pc := words[2].hex_to_int() if words.size() == 3 else 0
+		var safe := code.size() == 2 and pc >= code[0].hex_to_int() and pc < code[1].hex_to_int()
+		var _sent := OS.execute("sh", ["-c", ("kill -SEGV %d; " % pid if safe else "") + "kill -CONT %d" % pid])
+		if safe:
+			print("  crashed in the engine's own code, try %d" % (tries + 1))
+			return
+	print("  never caught in the engine's own code: crashed at a random point")
+	var _killed := OS.execute("kill", ["-SEGV", str(pid)])
+
+
 ## A server that ends by itself leaves its exit code and its stderr with the client. Kills only the server this suite started.
 func _kill_checks(host: FcSimHost) -> void:
 	var pid: int = host.get("_pid")
 	var watch: Object = host.get("_watch")
 	_check(FileAccess.file_exists(str(watch.get("err_path"))), "the server's stderr has a file", str(watch.get("err_path")))
-	# From outside, as a crash comes: OS.kill reaps the child itself, and the exit code then reads 0.
-	var _sent := OS.execute("kill", ["-SEGV", str(pid)])
+	var said := FileAccess.get_file_as_string(str(watch.get("err_path")))
+	_check(OS.is_process_running(pid) and not said.contains(CRASH_LINE), "the server has not crashed by itself", said.substr(maxi(said.find(CRASH_LINE), 0), 400))
+	print("  the suite now crashes the server itself: the signal 11 report below is expected")
+	_crash(pid)
 	# A crashed process still runs while the kernel writes its core, which takes longer than any fixed wait on some boxes.
 	var gone := await _until(func() -> bool: return not OS.is_process_running(pid), CORE_SEC)
 	_check(gone, "the crashed server has ended")
