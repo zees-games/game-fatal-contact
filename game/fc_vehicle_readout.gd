@@ -11,10 +11,8 @@ static func adopt(client: Object, vehicle: Object, audio_script: GDScript, textu
 	var audio: Node3D = audio_script.new()
 	vehicle.node.add_child(audio)
 	audio.setup(vehicle.def)
-	var quality := "high"
-	if client.presentation != null and client.presentation.settings != null:
-		quality = client.presentation.settings.get_string(&"texture_quality", quality)
-	textures.apply(vehicle.node, vehicle.def, quality)
+	var settings: Object = client.presentation.settings if client.presentation != null else null
+	textures.follow(vehicle.node, vehicle.def, settings)
 	var guns: Array[StringName] = []
 	for mount: Dictionary in vehicle.def.meta.get("mounts", []):
 		guns.append(StringName(str(mount.get("id", ""))))
@@ -30,7 +28,7 @@ static func seat_state(game: Object, vehicle: Object, seat_id: StringName) -> Di
 		var who = game.player_for(rider.to_int()) if not rider.is_empty() else null
 		var shown := str(who.display_name) if who != null and &"display_name" in who else rider
 		seats.append({"name": String(seat.id).capitalize(), "rider": shown, "mine": seat.id == seat_id})
-	var state := {"name": String(vehicle.def.id).capitalize(), "seats": seats, "flies": Input_.flies(vehicle),
+	var state := {"name": vehicle.def.name_or_id(), "seats": seats, "flies": Input_.flies(vehicle),
 			"gun": &"", "gun_count": 0}
 	for mount: Dictionary in vehicle.def.meta.get("mounts", []):
 		if StringName(str(mount.get("seat", ""))) != seat_id:

@@ -488,6 +488,63 @@ func _bots_phase() -> void:
 	print("bot-crewed ammo %s" % fired)
 
 
+## Every parked vehicle close up at all five tiers, then the setting itself: its steps must
+## change what a vehicle already on the map wears.
+func _tier_shots(only: String) -> void:
+	var textures: GDScript = load("res://addons/gs_vehicle/client/gs_vehicle_textures.gd")
+	var settings: Object = client.presentation.settings
+	for v: Object in veh.all_vehicles():
+		if only != "" and String(v.def.id) != only:
+			continue
+		for tier: String in textures.TIERS:
+			textures.apply(v.node, v.def, tier)
+			await _portrait("tier_%s_%s" % [v.def.id, tier], v.node, 0.75)
+		await _portrait("rear_%s" % v.def.id, v.node, 3.9)
+		textures.apply(v.node, v.def, textures.for_setting(settings.get_value(&"texture_quality")))
+	var first: Object = _vehicle("tank" if only == "" else only)
+	if first == null:
+		return
+	for step: int in [0, 3, 1, 2]:
+		settings.set_value(&"texture_quality", step)
+		await _wait(0.3)
+		var want: String = textures.for_setting(step)
+		var worn := _worn_tiers(first.node)
+		_check(worn == [want], "texture_quality %d: %s wears %s, wanted %s" % [step, first.def.id, worn, want])
+
+
+## The tier folders [param root]'s albedo textures come from.
+func _worn_tiers(root_node: Node) -> Array:
+	var found := {}
+	for mesh: MeshInstance3D in root_node.find_children("*", "MeshInstance3D", true, false):
+		for surface in (mesh.mesh.get_surface_count() if mesh.mesh != null else 0):
+			var material := mesh.get_active_material(surface) as BaseMaterial3D
+			if material != null and material.albedo_texture != null and material.albedo_texture.resource_path.contains("/textures/"):
+				found[material.albedo_texture.resource_path.get_base_dir().get_file()] = true
+	return found.keys()
+
+
+## A frame that fills the screen with [param node], [param turn] radians round from its nose.
+func _portrait(name: String, node: Node3D, turn: float) -> void:
+	var box := AABB()
+	var first := true
+	for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if not mesh.is_visible_in_tree():
+			continue
+		var part: AABB = mesh.global_transform * mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	var at := box.get_center()
+	var back := maxf(box.size.x, box.size.z) * 0.95
+	var forward := -node.global_basis.z
+	var yaw := atan2(forward.x, forward.z) + turn
+	_cam.global_position = at + Vector3(sin(yaw) * back, back * 0.35, cos(yaw) * back)
+	_cam.look_at(at, Vector3.UP)
+	_hold = true
+	await _wait(0.4)
+	await _grab(name)
+	_hold = false
+
+
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	game = client.get("game")
@@ -543,23 +600,17 @@ func _run() -> void:
 		print("rest %s at %s up.y %.2f speed %.1f" % [v.def.id, v.position(), v.node.global_basis.y.y, v.speed()])
 		await _outside("%s_parked" % v.def.id, v.position(), 7.0, 3.0)
 	var only := OS.get_cmdline_user_args().find("--only")
+	await _tier_shots("" if only < 0 else OS.get_cmdline_user_args()[only + 1])
+	if OS.get_cmdline_user_args().has("--textures"):
+		print("vehicle_play: %d FAIL" % _fails)
+		quit(1 if _fails > 0 else 0)
+		return
 	for id: String in IDS:
 		if only >= 0 and OS.get_cmdline_user_args()[only + 1] != id:
 			continue
 		await _one(id)
 		if veh.vehicle_of_player(me.player_id) != null:
 			veh.toggle(me)
-
-	# The texture tiers: the same tank at the lowest and the highest setting.
-	for tier: String in ["low", "ultra"]:
-		client.presentation.settings.set_value(&"texture_quality", tier)
-		game.vehicles.pads.set_enabled(false)
-		await _wait(0.5)
-		game.vehicles.pads.set_enabled(true)
-		await _wait(3.0)
-		var tank := _vehicle("tank")
-		if tank != null:
-			await _outside("quality_%s" % tier, tank.position(), 5.0, 2.0)
 
 	if only < 0:
 		await _bots_phase()
