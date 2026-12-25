@@ -4,6 +4,8 @@ A fast first-person shooter for [Godot 4](https://godotengine.org/), built on th
 
 ![Preview](https://github.com/zees-games/game-fatal-contact/blob/main/images/preview.gif?raw=true)
 
+**[Watch the full gameplay video on YouTube](https://www.youtube.com/watch?v=amsrxspuzhE)**, showing the game as of December 25, 2026.
+
 *Play on the test server [here](https://moddingcommunity.com/arena/s/arena01/play).*
 
 The project and its assets are open source under the MIT license. Only the back-end web infrastructure is not; if you use your own authentication back end instead of GameSpice, you build that part yourself.
@@ -14,12 +16,12 @@ Fatal Contact is one of Zee's Games, a collection of open source multiplayer gam
 
 | | | |
 |---|---|---|
-| ![Server browser](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/server_browser.jpg) | ![Loadout menu with point costs](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/loadout_menu.jpg) | ![Gunsmith: attachments on the marksman rifle](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/attachments_menu.jpg) |
-| Server browser | Loadout menu with point costs | Gunsmith: attachments on the marksman rifle |
-| ![Marksman rifle from the hip](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/hip_view.jpg) | ![Aiming down the marksman rifle scope](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/ads_scope.jpg) | ![Team deathmatch firefight: headshot, killfeed, killstreak](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/firefight.jpg) |
-| Marksman rifle from the hip | Aiming down the marksman rifle scope | Team deathmatch firefight: headshot, killfeed, killstreak |
-| ![Map overview of dm_pit](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_overview.jpg) | ![In-game map and mode picker](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_picker.jpg) | ![HUD: health, ammo, weapon slots](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/hud.jpg) |
-| Map overview of dm_pit | In-game map and mode picker | HUD: health, ammo, weapon slots |
+| ![Start menu](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/start_menu.jpg) | ![Play Solo: map picker and match options](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/play_solo.jpg) | ![Server browser](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/server_browser.jpg) |
+| Start menu | Play Solo: map picker and match options | Server browser |
+| ![Loadout menu with point costs](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/loadout_menu.jpg) | ![Gunsmith: attachments on the marksman rifle](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/attachments_menu.jpg) | ![Marksman rifle from the hip](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/hip_view.jpg) |
+| Loadout menu with point costs | Gunsmith: attachments on the marksman rifle | Marksman rifle from the hip |
+| ![Aiming down the marksman rifle scope](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/ads_scope.jpg) | ![Team deathmatch firefight: headshot, killfeed, killstreak](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/firefight.jpg) | ![Map overview of dm_pit](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/screenshots/map_overview.jpg) |
+| Aiming down the marksman rifle scope | Team deathmatch firefight: headshot, killfeed, killstreak | Map overview of dm_pit |
 
 ## Download / Getting started
 
