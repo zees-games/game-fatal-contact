@@ -60,7 +60,7 @@ func _built(map: FcMap, body: Node3D, holder: Node3D) -> Dictionary:
 	var nav := map.nav_source()
 	for cs in doors:
 		cs.disabled = false
-	return {"scene": scene, "body": body, "spawns": spawns, "nav_source": nav, "teleports": map.pits,
+	return {"scene": scene, "body": body, "spawns": spawns, "nav_source": nav, "doors": doors, "teleports": map.pits,
 		"ladders": map.mechanics.ladders if map.mechanics != null else []}
 
 
@@ -77,6 +77,11 @@ func _release_movers(map: FcMap) -> Array[CollisionShape3D]:
 	if not made.ok:
 		printerr("map_roam: %s: movers would not build, their doors stay shut in the nav: %s" % [map.id, made.error.message])
 		return off
+	# A train, a lift or a balloon basket is floor where it starts: teleports land in it. Only what opens is let go.
+	var rides: Array = (got.value.manifest.movers as Array).filter(func(m: Dictionary) -> bool: return m.get("kind", "") == "path").map(func(m: Dictionary) -> int: return int(m.model))
+	for node in made.value.visual.get_children():
+		if int(node.get_meta(&"model", -1)) in rides:
+			node.free()
 	var on := map.collision_root.find_children("*", "CollisionShape3D", true, false).filter(func(c: CollisionShape3D) -> bool: return not c.disabled)
 	var released := Bsp.release_mover_hulls(map.collision_root, made.value)
 	off.assign(on.filter(func(c: CollisionShape3D) -> bool: return c.disabled))
