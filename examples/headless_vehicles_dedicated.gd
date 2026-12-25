@@ -2,7 +2,7 @@ extends "headless_hitreg_dedicated.gd"
 
 ## A dedicated server process with `fc_vehicles 1` and a real client over the socket: the client gets into a tank, drives,
 ## fires from both seats, gets out, gets back in, dies in the seat, respawns and takes the tank again. Every check reads
-## what the server replicated to the client. The map is a local copy of omaha-v2 with one spawn, with one tank pad that
+## what the server replicated to the client. The map is a scaled-up local copy of the local-map fixture with one spawn, with one tank pad that
 ## the map editor's own provider placed, saved and read back.
 
 const FcEvents := preload("../game/fc_events.gd")
@@ -10,12 +10,16 @@ const FcMaps := preload("../game/fc_maps.gd")
 
 const FIXTURE := "user://maps/fcvehded"
 const FIXTURE_ID := "fcvehded_local"
-const SOURCE := "res://worlds_dm/omaha-v2/omaha-v2"
+const SOURCE := "res://examples/local_maps/fixture"
 const PADS_PROVIDER := "res://addons/gs_game/runtime/gs_game_map_edit_vehicle_pads.gd"
+## How much the fixture's 9.75 m room is scaled up.
+const SCALE := 20.0
 ## Metres from the spawn to the pad: clear of the tank's hull, inside its boarding reach.
 const PAD_OFF := 3.8
 ## Seconds the emptied tank stands away from its pad before the server puts it back.
 const ABANDON_SEC := 8.0
+## Seconds after the join by which the warm-up and countdown are over.
+const ROUND_START_SEC := 15.0
 
 
 func _suite() -> String:
@@ -23,7 +27,9 @@ func _suite() -> String:
 
 
 func _server_cvars() -> PackedStringArray:
-	return PackedStringArray(["fc_vehicles=1", "bot_vehicle_drive=0", "bot_vehicle_ride=0"])
+	return PackedStringArray(["fc_vehicles=1", "fc_bot_vehicle_drive=0", "fc_bot_vehicle_ride=0",
+			# A lone client is otherwise held in warm-up, where the dead are not respawned.
+			"fc_minplayers=1", "fc_warmup=3"])
 
 
 func _run() -> void:
@@ -39,17 +45,32 @@ func _run() -> void:
 	await _end()
 
 
-## The local map both processes load, and its pad through the editor provider.
+## The local map both processes load, and its pad through the editor provider. The map is the committed local-map fixture
+## with its collision scaled up to a floor a tank can drive on: converted worlds are not on every test box.
 func _fixture() -> bool:
 	DirAccess.make_dir_recursive_absolute(FIXTURE)
 	var doc: Variant = JSON.parse_string(FileAccess.get_file_as_string(SOURCE + ".json"))
-	_check(doc is Dictionary and FileAccess.file_exists(SOURCE + ".bin"), "the omaha-v2 world is here to copy")
-	if not doc is Dictionary:
+	var stored := FileAccess.get_file_as_bytes(SOURCE + ".bin")
+	_check(doc is Dictionary and not stored.is_empty(), "the local-map fixture is here to copy")
+	if not doc is Dictionary or stored.is_empty():
 		return false
-	var spawn: Dictionary = doc["spawns"][0]
+	var data := stored.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	for hull: Dictionary in doc["hulls"]:
+		for i in int(hull["point_count"]) * 3:
+			_scale_float(data, int(hull["point_offset"]) + i * 4)
+		for i in int(hull["plane_count"]):
+			_scale_float(data, int(hull["plane_offset"]) + i * 16 + 12)
+	var packed := data.compress(FileAccess.COMPRESSION_GZIP)
+	var bin := FileAccess.open(FIXTURE + "/fcvehded.bin", FileAccess.WRITE)
+	bin.store_buffer(packed)
+	bin.close()
+	var hasher := HashingContext.new()
+	hasher.start(HashingContext.HASH_SHA256)
+	hasher.update(packed)
+	doc["bin"].merge({"file": "fcvehded.bin", "bytes": data.size(), "stored_bytes": packed.size(),
+			"sha256": hasher.finish().hex_encode()}, true)
+	var spawn := {"at": [40.0, 6.3, -40.0], "yaw": 0.0, "team": "any"}
 	doc["spawns"] = [spawn]
-	doc["bin"]["file"] = "fcvehded.bin"
-	DirAccess.copy_absolute(SOURCE + ".bin", FIXTURE + "/fcvehded.bin")
 	var path := FIXTURE + "/fcvehded.json"
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(JSON.stringify(doc))
@@ -79,6 +100,10 @@ func _fixture() -> bool:
 	return error == ""
 
 
+static func _scale_float(data: PackedByteArray, offset: int) -> void:
+	data.encode_float(offset, data.decode_float(offset) * SCALE)
+
+
 func _play() -> void:
 	if not await _start_client():
 		return
@@ -94,6 +119,8 @@ func _play() -> void:
 	if not parked:
 		return
 
+	# The round that starts after the warm-up places everybody again; wait it out before boarding.
+	await get_tree().create_timer(ROUND_START_SEC).timeout
 	_check(await _enter(), "enter: the server seats the client")
 	if not _seated():
 		return
@@ -104,13 +131,19 @@ func _play() -> void:
 	_check(await _until(func() -> bool: return _seated() and _seat_id() != seat, 15.0), "change seat: to the gunner")
 	await _shoot("the gunner's gun")
 
+	# Getting out is refused above the exit speed, and the tank coasts after a drive.
+	await _settle()
 	_ask(0)
 	var out := await _until(func() -> bool: return not _seated() and _tank() != null and _tank().occupants.is_empty(), 15.0)
 	var me: FcPlayer = _client.get("player")
 	_check(out and me.is_alive() and me.global_position.distance_to(_tank().position()) < 8.0, "exit: alive on foot beside the tank",
-			"%.1f m" % me.global_position.distance_to(_tank().position()))
+			"out=%s alive=%s %.1f m seated=%s occupants=%s" % [out, me.is_alive(), me.global_position.distance_to(_tank().position()),
+			_seated(), _tank().occupants])
 	_check(await _enter(), "enter again")
 
+	# Driven away from its pad, at (43.8, -40); only the pad brings it back there.
+	var pad := Vector2(40.0 + PAD_OFF, -40.0)
+	var left_at: Vector3 = _tank().position()
 	_client.get("link").send_chat("!kill", false)
 	_check(await _until(func() -> bool: return not (_client.get("player") as FcPlayer).is_alive(), 20.0), "die in the seat")
 	_check(await _until(func() -> bool: return not _seated() and _tank() != null and _tank().occupants.is_empty(), 15.0),
@@ -120,11 +153,19 @@ func _play() -> void:
 	# The tank is away from its pad and empty, so the pad takes it back after abandon_sec and puts one out again.
 	var back := await _until(func() -> bool:
 		var v: Object = _tank()
-		return v != null and v.node != null and _client.get("game").vehicles.in_reach(_client.get("player"), v), ABANDON_SEC + 40.0)
-	_check(back, "the pad puts the tank back after the settings' abandon time")
+		return v != null and v.node != null and Vector2(v.position().x, v.position().z).distance_to(pad) < 1.5 \
+				and _client.get("game").vehicles.in_reach(_client.get("player"), v), ABANDON_SEC + 40.0)
+	var away := Vector2(left_at.x, left_at.z).distance_to(pad)
+	_check(away > 5.0 and back, "the pad puts the tank back after the settings' abandon time",
+			"left %.1f m from the pad, now %s" % [away, "none" if _tank() == null else str(_tank().position())])
 	_check(back and await _enter(), "enter after respawn")
 
 	var log_text := FileAccess.get_file_as_string(FcSimHost.server_log)
+	for line: String in log_text.split("\n"):
+		for word: String in ["kill", "spawn", "match", "vehicle"]:
+			if line.containsn(word):
+				print("SERVER ", line.left(260))
+				break
 	_check(log_text != "" and not log_text.contains("SCRIPT ERROR") and not log_text.contains("Parse Error"), "the server log has no script errors")
 
 
@@ -170,6 +211,15 @@ func _ask(action: int) -> void:
 func _enter() -> bool:
 	_ask(0)
 	return await _until(func() -> bool: return _seated(), 15.0)
+
+
+## Waits until the tank stops moving, at most 30 s.
+func _settle() -> void:
+	for i in 60:
+		var was: Vector3 = _tank().position()
+		await get_tree().create_timer(0.5).timeout
+		if _tank().position().distance_to(was) < 0.2:
+			return
 
 
 func _drive() -> void:
