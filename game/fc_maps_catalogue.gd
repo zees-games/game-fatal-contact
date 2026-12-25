@@ -87,6 +87,36 @@ static func start_menu_maps() -> Array[Dictionary]:
 	return rows
 
 
+## Self-Host's download of a published pack before its server starts (GameSpice Menu calls it): the server is
+## another process that reads the same content cache. Returns why it failed, or "".
+static func fetch_start_map(id: String, host: Node, progress: Callable) -> String:
+	var facade := load(FcPaths.rebase("res://game/fc_maps.gd")) as GDScript
+	var def: GSMapDef = null
+	for key: String in facade.get(&"STANDALONE_KEYS"):
+		var each: GSMapDef = facade.call(&"delivered_def", key)
+		if each != null and String(each.id) == id:
+			def = each
+	if def == null:
+		return ""
+	var made: Node = null
+	if GSRegistry.get_service(GSMapLoader.CLOUD_SERVICE) == null:
+		made = GSGameStandaloneContent.install(host)
+	var cloud: Object = GSRegistry.get_service(GSMapLoader.CLOUD_SERVICE)
+	var said := func(p: Dictionary) -> void:
+		var fraction := float(p.get("fraction", 0.0))
+		progress.call(fraction, "Downloading %s  %d%%" % [def.label(), int(fraction * 100.0)])
+	if cloud != null:
+		cloud.connect(&"progress_changed", said)
+	# This menu outlives many attempts: a pack that failed once is asked for again.
+	(facade.get(&"_dead_keys") as Dictionary).clear()
+	var got: GSResult = await facade.call(&"mount_delivered", def, GSMapLoader.new(), null, true)
+	if cloud != null:
+		cloud.disconnect(&"progress_changed", said)
+	if made != null:
+		made.queue_free()
+	return "" if got.ok else got.error.message
+
+
 static func _start_row(id: StringName, modes: Dictionary) -> Dictionary:
 	var row := {"id": String(id), "name": pretty_name(id), "group": imported_label(id).trim_suffix(" map")}
 	if modes.has(String(id)):
