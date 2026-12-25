@@ -265,3 +265,18 @@ func _check_ban_follows_the_account() -> void:
 		_check(ban.ok and admitted.ok == (uid == "1"), "a ban on %s is about that account" % uid)
 		if ban.ok:
 			await moderation.revoke((ban.value as GSPunishment).id, "suite", "over")
+
+
+## `sv_tickrate` on a running server applies at once: the game, the engine and the cvar, with no map change.
+func _test_live_tickrate() -> void:
+	var was := _game.tick_rate
+	var set_100 := _server.console.set_cvar("sv_tickrate", "100")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(set_100.ok and _game.tick_rate == 100 and Engine.physics_ticks_per_second == 100, "sv_tickrate 100 applies while running", "%d / %d" % [_game.tick_rate, Engine.physics_ticks_per_second])
+	_check(_server.config.tickrate == 100 and _server.pending_tickrate() < 0, "and nothing is left waiting for a map change")
+	_check(not _server.console.set_cvar("sv_tickrate", "200").ok, "a rate outside 20-128 is refused")
+	var _back := _server.console.set_cvar("sv_tickrate", str(was))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var _retier := _server.console.set_cvar("sv_retier", "1")
