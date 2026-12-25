@@ -2,7 +2,7 @@ extends SceneTree
 
 ## A real match with vehicles: pads for all five kinds on a map with open ground and water, then each is boarded,
 ## driven or flown, its guns fired from every seat, left, destroyed and respawned, and last the bots get them.
-## `gs-bootstrap/tools/gpu.sh shot . xvfb-run -a godot --path . --resolution 1280x720 --script tools/vehicle_play.gd -- --map omaha-v2 [--only tank]` writes screenshots/vehicle_play/. Every step prints a `PLAY ok|FAIL` line;
+## `gs-bootstrap/tools/gpu.sh shot . xvfb-run -a godot --path . --resolution 1280x720 --script tools/vehicle_play.gd -- --map omaha-v2 [--only tank]` writes screenshots/vehicle_play/. `--textures` stops after the per-tier and rear frames. Every step prints a `PLAY ok|FAIL` line;
 ## exit 1 on any FAIL.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
@@ -31,13 +31,15 @@ func _initialize() -> void:
 	client.set("mouse_capture_override", true)
 	client.set("offline_bots", 3)
 	root.add_child(client)
+	RenderingServer.frame_pre_draw.connect(_claim_camera)
 	_run.call_deferred()
 
 
-func _process(_delta: float) -> bool:
+## Claimed just before the draw: the player re-claims the viewport in its own frame, which
+## runs after a SceneTree's `_process`, so claiming there films the player's view.
+func _claim_camera() -> void:
 	if _hold and _cam != null and not _cam.current:
 		_cam.current = true
-	return false
 
 
 func _check(ok: bool, what: String) -> bool:
@@ -54,6 +56,7 @@ func _wait(sec: float) -> void:
 func _grab(name: String) -> void:
 	await process_frame
 	await process_frame
+	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("%s/%s.png" % [OUT_DIR, name]))
 	print("wrote %s/%s.png" % [OUT_DIR, name])
 
