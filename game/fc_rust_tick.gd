@@ -21,6 +21,9 @@ var guns := FcRustWeapons.new()
 
 var _world: RefCounted = null
 var _on := false
+## The roster generation and the switch [method _mark_lamps] last ran for.
+var _lamp_gen := -1
+var _lamp_on := false
 ## Whether the world steps the flashlights from the players themselves (`step_roster_lamps`, gs-sim API 22).
 var _lamps_whole := false
 var _ask_rules := _lamp_rules
@@ -64,6 +67,17 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 		var why := blockers(game.get(&"combat"))  # perf-lint: allow dynamic_call once a match; FcGame cannot be named without a preload cycle
 		for part: String in why:
 			GSLog.info(CHANNEL, "sv_rust_tick: %s stay in script: %s" % [part, "; ".join(why[part])])
+	if gen != _lamp_gen or _on != _lamp_on:
+		_lamp_gen = gen
+		_lamp_on = _on
+		_mark_lamps(roster)
+	if _on:
+		guns.shots.begin(game, tick)
+		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
+
+
+## Who has the flashlight stepped here: only a change of the roster or of this tick's lane changes it.
+func _mark_lamps(roster: Array) -> void:  # perf-lint: allow untyped_array as in begin
 	for p: FcPlayerGate in roster:
 		if p == null:
 			continue
@@ -71,9 +85,6 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 			p.rust_lamp = false
 		elif not p.rust_lamp:
 			p.rust_lamp = _runs(p)
-	if _on:
-		guns.shots.begin(game, tick)
-		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
 
 
 ## Whether the batched loop must run however few players there are: the weapon turns are taken after it, so below

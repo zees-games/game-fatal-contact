@@ -146,6 +146,11 @@ func volumes() -> Object:
 	return _native if _boxes > 0 else null
 
 
+## Counts up whenever the volumes of [method volumes] are read again: what was told of them is stale.
+func builds() -> int:
+	return _builds
+
+
 ## Whether [param batch] runs the pushes, gravity volumes and conveyors of the map [method can_mark] was last asked about,
 ## for players of [param gravity]. Told once a map, batch and gravity; false without a volume or in an older gs-sim.
 # native-twin: GSSimMotorBatch.set_places

@@ -12,6 +12,12 @@ const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
+const FcSurfAhead := preload("fc_surf_ahead.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
+## Places in the rules of [code]GSSimRosterTurn.modes[/code]: the fall speed a ladder is grabbed at, and the ticks after a jump
+## off one during which it is not.
+const GRAB_SPEED := 5
+const GRAB_GRACE := 6
 const HULLS := 1
 const MECHANICS := 2
 const ACTS := 4
@@ -50,11 +56,15 @@ static var _runs := -1
 static var _heads := -1
 static var _places := -1
 static var _rests := -1
+static var _modes := -1
 ## The newest pass, for [method refusals].
 static var _newest: WeakRef = null
 
 var _native: Object = null
 var _missing := false
+## The volumes [method _tell_modes] last told of: the prefilter's build and the players' gravity.
+var _modes_build := -1
+var _modes_gravity := NAN
 
 
 ## The native pass for tick [param tick] of [param map], or null when it is off, gs-sim lacks it or the script has to look on.
@@ -83,15 +93,43 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 
 
 ## Lets a run also take the players near a volume of [param map], moved by its pushes, gravity and conveyors ([param pre],
-## [param batch]; [param gravity] is the players'). A map, player or mode with a script of its own keeps the script.
+## [param batch]), and with a gs-sim of API 105 its ladders and water. [param any]: one of the players, who all have its gravity
+## and modes. A map, player or mode with a script of its own keeps the script.
 # native-twin: GSSimRosterTurn.places
-func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, gravity: float) -> void:
+func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, any: FcPlayerBody) -> void:
 	if not places_ready():
 		return
 	var volumes: Object = null
+	var gravity: float = any.controller.motor.tunables.gravity
 	if FcPlayerBody.mechanics_native and pre.can_mark(map) and pre.on_batch(batch, map, gravity):
 		volumes = pre.volumes()
+		if modes_ready() and (pre.builds() != _modes_build or gravity != _modes_gravity):
+			_modes_build = pre.builds()
+			_modes_gravity = gravity
+			_tell_modes(map, any, gravity)
 	_native.places(volumes, FcLadderMode, GSFpsSwimMode, FcMap.PIT_BODY, FcVolumePrefilter.SLOP, FcVolumePrefilter.TOP)
+
+
+## Tells gs-sim's run of [param map]'s ladders and water, as the modes of [param any] have them; a ladder or swim mode with a
+## script of its own takes them back, and those players stay the script's.
+# hot-script: once a map, never in a tick
+# native-twin: GSSimRosterTurn.modes
+func _tell_modes(map: FcMap, any: FcPlayerBody, gravity: float) -> void:
+	var climb := PackedFloat64Array()
+	var swim := PackedFloat64Array()
+	var state := any.controller.state
+	var t := any.controller.motor.tunables
+	var ladder := any.ladder
+	if any.swim.get_script() == GSFpsSwimMode and ladder.get_script() == FcLadderMode \
+			and any.swim._native_tail(state, null, any.controller.motor, swim, 0) \
+			and not GSFpsLadderMode.write_native_tail(climb, 0, ladder.mode_id, ladder.climb_speed, ladder.jump_off_speed,
+				ladder.reach, 1.0, true, t.radius, t.height_at(state.crouch_fraction), state.pitch, ladder.volumes):
+		climb.clear()
+	var rows := FcSurfAhead.places(map.mechanics, gravity)
+	var rules := rows[0]
+	rules[GRAB_SPEED] = 10.0 * FcBspMap.METRES_PER_UNIT
+	rules[GRAB_GRACE] = FcLadderMode.JUMP_OFF_GRACE_TICKS
+	_native.modes(rules, rows[1], rows[2], rows[3], climb, swim)
 
 
 ## Why the newest pass left turns to the script, "volumes_clear 120" each, most first: refused ones, then ("run: ...") the rows
@@ -137,6 +175,13 @@ static func places_ready() -> bool:
 	if _places < 0:
 		_places = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"places"))
 	return _places == 1
+
+
+## Whether gs-sim's run can take a player on a ladder or in water (API 105); without it those are the script's.
+static func modes_ready() -> bool:
+	if _modes < 0:
+		_modes = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"modes"))
+	return _modes == 1
 
 
 ## Whether gs-sim can take the turn of a player whose body sits the tick out (API 93); without it those are the script's.

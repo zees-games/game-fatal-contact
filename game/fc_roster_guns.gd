@@ -15,6 +15,10 @@ static var enabled := true
 static var ended: int = 0
 
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
+const ARSENAL_HOOKS: PackedStringArray = ["current_slot"]
+## Flags of [code]throwers[/code]: the throwable is up, its last throw's trigger is still down.
+const IN_HAND := 1
+const LATCHED := 2
 
 var _native: Object = null
 var _missing := false
@@ -34,6 +38,12 @@ func ready() -> Object:
 	return _native
 
 
+## [method ready] when this gs-sim also finds the players holding a throwable, else null.
+func finds_throwers() -> Object:
+	var native := ready()
+	return native if native != null and native.has_method(&"throwers_of") else null
+
+
 func clear() -> void:
 	if _native != null:
 		_native.clear()
@@ -42,3 +52,8 @@ func clear() -> void:
 ## Whether [param player] is protected as the stock health has it.
 static func is_plain(player: Object) -> bool:
 	return not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster guns")
+
+
+## Whether [param arsenal] names its slot as the stock one does.
+static func is_stock_arsenal(arsenal: Object) -> bool:
+	return not GSNativeHooks.overridden(arsenal, GSWeaponArsenal, ARSENAL_HOOKS, "roster guns")

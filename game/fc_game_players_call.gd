@@ -11,7 +11,6 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
-const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcWalkHeld := preload("fc_walk_held.gd")
 
 
@@ -425,7 +424,7 @@ func _offer_turns(fine: bool) -> void:
 	if not FcRosterTurn.runs_ready():
 		return
 	if _pc_turns != null and not _pc_ids.is_empty():
-		_roster_turn.reach(map, _volume_pre, _motor_batch, (_players[_pc_ids[0]] as FcPlayer).controller.motor.tunables.gravity)
+		_roster_turn.reach(map, _volume_pre, _motor_batch, _players[_pc_ids[0]])
 	if not _pc_active_fn.is_valid():
 		_pc_active_fn = _pc_active
 	var lean := _pc_turns != null and not fine and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on
@@ -433,11 +432,11 @@ func _offer_turns(fine: bool) -> void:
 
 
 ## A grenade in hand is filtered by script every tick ([code]FcGrenadeCook[/code]): its holder joins [member _pc_readers].
-# hot-script: a slot compare per player; a throw cooked in gs-sim's turn would never be forced out of the hand
+## A throw cooked in gs-sim's turn would never be forced out of the hand.
+# native-twin: GSSimRosterGuns.throwers_of
 func _leave_grenades() -> void:
-	for i in range(_pc_ids.size()):
-		var player: FcPlayer = _players[_pc_ids[i]]
-		if (player.nade_latch or FcGrenadeCook.in_hand(player)) and not _pc_readers.has(i):
+	for i in _rust_tick.guns.throwers(_pc_ids, _players):
+		if not _pc_readers.has(i):
 			_pc_readers.append(i)
 
 

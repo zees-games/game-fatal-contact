@@ -103,6 +103,23 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 	turns_on = not _players.is_empty()
 
 
+## The indices into [param ids] of the players who hold a throwable or whose throw is still latched.
+# native-twin: GSSimRosterGuns.throwers_of
+func throwers(ids: Array[int], players: Dictionary) -> PackedInt32Array:  # perf-lint: allow untyped_array the game's players are FcPlayer, which this cannot name without a preload cycle
+	var out := PackedInt32Array()
+	var native := _roster.finds_throwers()
+	if native != null:
+		var rows: PackedInt32Array = native.throwers_of(ids, players, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
+		for at in range(0, rows.size(), 2):
+			out.append(rows[at])
+		return out
+	for i in range(ids.size()):
+		var player: FcPlayerBody = players[ids[i]]
+		if player.nade_latch or FcGrenadeCook.in_hand(player):
+			out.append(i)
+	return out
+
+
 func _begin_all(ids: PackedInt64Array, roster: Array) -> void:  # perf-lint: allow untyped_array as begin's
 	for i in range(mini(ids.size(), roster.size())):
 		var p: FcPlayerBody = roster[i]
@@ -391,7 +408,14 @@ func _screen_all() -> void:
 
 
 ## A grenade in hand is cooked by script ([code]FcGrenadeCook[/code]), its freeze included, so script keeps the arsenal.
+# native-twin: GSSimRosterGuns.throwers
 func _screen_grenades() -> void:
+	if _loops != null and _roster.finds_throwers() != null:
+		var rows: PackedInt32Array = _loops.throwers(_ordered, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
+		for at in range(0, rows.size(), 2):
+			if (rows[at + 1] & FcRosterGuns.IN_HAND) != 0:
+				_by_script[_ids[rows[at]]] = true
+		return
 	for i in range(_ids.size()):
 		if FcGrenadeCook.in_hand(_ordered[i]):
 			_by_script[_ids[i]] = true

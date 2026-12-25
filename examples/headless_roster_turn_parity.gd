@@ -18,14 +18,18 @@ const TICK_RATE := 66
 const BOTS := 14
 const SECONDS := 5.0
 const MAPS: Array[StringName] = [&"surf_japan_ptad", &"cp-orange-x3"]
+## Maps with ladders and water the players are put on every [constant DROP_TICKS] ticks (`modes`, API 105).
+const WET_MAPS: Array[StringName] = [&"crackhouse", &"surf_japan_ptad"]
+const DROP_TICKS := 45
 
 ## The players whose motors run in script in each held match: the first, two later ones, the first two and the last.
 const HELD: Array[PackedInt32Array] = [[0], [2, 5], [0, 1, 13]]
 
 const CHECKS_PER_MAP := 5
 const CHECKS_HELD := 2 * 3
-const SECTIONS := 4
-const CHECKS := 2 * (CHECKS_PER_MAP + CHECKS_HELD)
+const CHECKS_WET := 3
+const SECTIONS := 4 + 2
+const CHECKS := 2 * (CHECKS_PER_MAP + CHECKS_HELD + CHECKS_WET)
 
 var _entered := 0
 var _completed := 0
@@ -56,6 +60,14 @@ func _run() -> void:
 			for _i in CHECKS_HELD:
 				_check(true, "%s: absent here, or gs-sim lacks GSSimRosterTurn: not played held" % map)
 		_completed += 1
+	for map in WET_MAPS:
+		_entered += 1
+		if FcImportedMaps.has(map) and FcRosterTurn.modes_ready():
+			await _wet(map)
+		else:
+			for _i in CHECKS_WET:
+				_check(true, "%s: absent here, or gs-sim lacks GSSimRosterTurn.modes: not climbed" % map)
+		_completed += 1
 	FcRosterTurn.enabled = was
 	FcWalkHeld.enabled = held_was
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
@@ -84,6 +96,23 @@ func _map(map: StringName) -> void:
 	_check(native[1] > native[2] or not rests, "%s: gs-sim finished most turns with bodies sitting ticks out (%d, the script %d)" % [map, native[1], native[2]])
 
 
+func _wet(map: StringName) -> void:
+	var def: Variant = FcMap.by_id(map)
+	FcRosterTurn.enabled = false
+	var script := await _play(def, [], true)
+	FcRosterTurn.enabled = true
+	var native := await _play(def, [], true)
+	var first := -1
+	for i in mini(script[0].size(), native[0].size()):
+		if script[0][i] != native[0][i]:
+			first = i
+			break
+	_check(first == -1 and native[0].size() == script[0].size(), "%s climbed and swum: every tick's players are the script's" % map, "first differing tick %d" % first)
+	_check(script[6] > 0, "%s: players climbed or swam (%d player ticks)" % [map, script[6]])
+	_check(not native[4].contains("ladder") and not native[4].contains("water") and native[1] > 0,
+			"%s: gs-sim left no turn to the script for a ladder or water (%d taken, the script %d; why: %s)" % [map, native[1], native[2], native[4]])
+
+
 func _held(map: StringName) -> void:
 	var def: Variant = FcMap.by_id(map)
 	var least := FcWalkHeld.least
@@ -106,7 +135,8 @@ func _held(map: StringName) -> void:
 
 ## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own, why, turns taken one at a time].
 ## [param held]: the players who are clients with a view lag, whose motors the batch leaves to script.
-func _play(def: Variant, held: PackedInt32Array = []) -> Array:
+## [param drops]: the players are put on the map's ladders and in its water in turn; the seventh answer is their ticks there.
+func _play(def: Variant, held: PackedInt32Array = [], drops: bool = false) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_turn_%d" % int(FcRosterTurn.enabled)
 	game.tick_rate = TICK_RATE
@@ -140,7 +170,17 @@ func _play(def: Variant, held: PackedInt32Array = []) -> Array:
 	var headed0 := FcRosterTurn.headed
 	var ran0 := FcRosterTurn.ran
 	var digests := PackedStringArray()
+	var boxes: Array[AABB] = []
+	if drops:
+		boxes.append_array(game.map.mechanics.ladders)
+		boxes.append_array(game.map.mechanics.water)
+	var off_foot := 0
 	for tick_index in int(SECONDS * TICK_RATE):
+		if not boxes.is_empty() and tick_index % DROP_TICKS == 0:
+			for i in players.size():
+				var at: AABB = boxes[(i + tick_index / DROP_TICKS * players.size()) % boxes.size()]
+				players[i].controller.state.position = at.get_center() - Vector3.UP * minf(at.size.y * 0.25, 0.5)
+				players[i].controller.state.velocity = Vector3.DOWN
 		var tick := game.current_tick()
 		var commands := {}
 		for i in players.size():
@@ -152,6 +192,7 @@ func _play(def: Variant, held: PackedInt32Array = []) -> Array:
 			var s: GSFpsState = p.controller.state if p.controller != null else null
 			if s == null:
 				continue
+			off_foot += int(s.mode == p.ladder.mode_id or s.mode == p.swim.mode_id)
 			row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch,
 				s.tick, s.mode, s.crouch_fraction, p._fit_k, float(p._post_moved), float(p.health.alive), p.health.health,
 				p._muzzle.x, p._muzzle.y, p._muzzle.z, p._command.slot, p._command.buttons, p._command.yaw, p._command.pitch, float(p.aiming)])
@@ -159,7 +200,7 @@ func _play(def: Variant, held: PackedInt32Array = []) -> Array:
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
 	var out := [digests, FcRosterTurn.taken - taken0, FcRosterTurn.refused - refused0, FcRosterTurn.headed - headed0, ", ".join(FcRosterTurn.refusals()),
-		FcRosterTurn.taken - taken0 - (FcRosterTurn.ran - ran0)]
+		FcRosterTurn.taken - taken0 - (FcRosterTurn.ran - ran0), off_foot]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
