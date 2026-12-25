@@ -5,8 +5,30 @@ extends "res://addons/gs_player_char/nodes/gs_humanoid_arm_pose.gd"
 ## How far the empty left hand closes, of a whole fist.
 const FREE_HAND := 0.6
 var free_hand := FREE_HAND
+## The body these arms are on. While it plays a strike overlay the raised arms give way, or the pose drawn over the clip pins the hand
+## and a blade is swung by 0.11 m.
+var body: GSHumanoidFigure = null
+## How far the raised arms have given way, 0 to 1.
+var strike := 0.0
+const STRIKE_IN_SECONDS := 0.08
+const STRIKE_OUT_SECONDS := 0.2
 var _free := PackedInt32Array()
 var _free_of := 0
+
+
+func step(delta: float, running: bool, speed: float, stride: float) -> void:
+	super(delta, running, speed, stride)
+	if body == null or not is_finite(delta) or delta <= 0.0:
+		return
+	var striking := body.overlay in GSHumanoidFigure.STRIKE_CLIPS
+	strike = move_toward(strike, 1.0 if striking else 0.0, delta / (STRIKE_IN_SECONDS if striking else STRIKE_OUT_SECONDS))
+
+
+func apply(skeleton: Skeleton3D, model: Node, animation: Animation, to_figure: Transform3D) -> void:
+	var raised := ready
+	ready = raised * (1.0 - strike)
+	super(skeleton, model, animation, to_figure)
+	ready = raised
 
 
 func close_hands(skeleton: Skeleton3D, model: Node, anim: AnimationPlayer) -> void:

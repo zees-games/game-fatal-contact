@@ -18,6 +18,8 @@ const HELD_FRAMES := 120
 const MAX_RAISED_FRAMES := 40
 ## How far the grip may sit from its rest and still be at rest: the idle sway moves it about 0.01 of the screen.
 const REST_GRIP := 0.03
+## Within this of its rest the swing is over. The idle sway alone moves the grip about 0.01, so 0.01 counted a knife already home as frozen.
+const HOME_GRIP := 0.015
 ## The most the forearm may be nearer the eye than the wrist (FC knife judge: the raised sleeve read 2-3 times the glove's wrist).
 const MAX_FLARE := 1.6
 ## The least the knife hand must travel (metres, in the figure's frame) through one slash seen from outside.
@@ -122,7 +124,7 @@ func _swing(how: String, held: bool) -> void:
 	var still := 0
 	var longest := 0
 	for i in range(snap_at + 1, angs.size()):
-		if absf(angs[i] - rest[0]) < 4.0 and grips[i].distance_to(rest[1]) < 0.01:
+		if absf(angs[i] - rest[0]) < 4.0 and grips[i].distance_to(rest[1]) < HOME_GRIP:
 			break  # home
 		still = still + 1 if absf(angs[i] - angs[i - 1]) < 2.0 and grips[i].distance_to(grips[i - 1]) < 0.006 else 0
 		longest = maxi(longest, still)
@@ -146,7 +148,7 @@ func _third_person() -> void:
 	await _frames(30)
 	for pace in ["standing", "running"]:
 		if pace == "running":
-			Input.action_press(&"move_forward")
+			Input.action_press(&"gs_fps_forward")
 			await _frames(45)
 		var slashed := false
 		var open_deg := 0.0
@@ -170,7 +172,7 @@ func _third_person() -> void:
 		_check(slashed, "third person %s: one press plays the slash on the figure" % pace)
 		_check(open_deg <= MAX_FINGER_OPEN_DEG, "third person %s: both hands stay closed round the grip through the slash, no splayed fingers (worst %.1f deg off it, limit %.0f)" % [pace, open_deg, MAX_FINGER_OPEN_DEG])
 		_check(travel >= MIN_HAND_TRAVEL, "third person %s: the knife hand travels at least %.2f m in the slash (%.2f)" % [pace, MIN_HAND_TRAVEL, travel])
-	Input.action_release(&"move_forward")
+	Input.action_release(&"gs_fps_forward")
 
 
 ## FC knife judge round 5: the C/Space tiles and the prompt were drawn over the raised blade. While a swing plays neither is shown.
