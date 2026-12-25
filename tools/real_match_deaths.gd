@@ -328,7 +328,7 @@ func _report(item: String, clip: String, body: GSPlayerRagdoll, before: Vector3)
 		if _seen[key] is float:
 			_seen[key] = snappedf(_seen[key], 0.001)
 	if _rows:
-		print("DEATHMATCH ROWS " + JSON.stringify([item, clip, _meter.rows]))
+		print("DEATHMATCH ROWS " + JSON.stringify([item, clip, _meter.rows()]))
 	print("DEATHMATCH " + JSON.stringify({"item": item, "clip": clip, "speed": snappedf(Vector2(before.x, before.z).length(), 0.1),
 		"rise": snappedf(before.y, 0.1), "seen": _seen, "motion": _meter.summary(), "end": {"above_m": snappedf(highest, 0.01), "under_m": snappedf(under, 0.01),
 		"trunk_up": snappedf(trunk_up, 0.01), "state": body.describe()}}))

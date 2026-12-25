@@ -5,9 +5,11 @@ extends Node
 
 ## Turning acceleration above which one step reads as a jerk, rad/s of change in one physics step.
 const KICK := 6.0
+## Numbers recorded for one joint in one tick.
+const PART := 7
 
 var body: GSPlayerRagdoll = null
-var rows: Array = []
+var _flat: PackedFloat64Array = []  # per tick: age, landed, joints, then [constant PART] numbers a joint
 var _pairs: Array = []
 var _was: PackedVector3Array = []
 var _now: PackedVector3Array = []
@@ -22,7 +24,7 @@ func _init() -> void:
 
 func watch(made: GSPlayerRagdoll) -> void:
 	body = made
-	rows.clear()
+	_flat.clear()
 	_pairs = []  # the last body's, freed by now
 	_now.clear()
 	_was.clear()
@@ -43,14 +45,36 @@ func _physics_process(_delta: float) -> void:
 	if body == null or not is_instance_valid(body) or body.settled or _now.size() != _pairs.size() or _pairs.is_empty():
 		return
 	var after := _turns()
-	var row: Array = []
+	_flat.append(body.age)
+	_flat.append(1.0 if body.landed else 0.0)
+	_flat.append(float(_pairs.size()))
 	for i in _pairs.size():
-		var engine := (_now[i] - _was[i]).length() if _was.size() == _now.size() else 0.0
-		row.append([int(_pairs[i][2]), snappedf(after[i].length(), 0.01), snappedf(engine, 0.01), snappedf((after[i] - _now[i]).length(), 0.01),
-			snappedf((after[i] - _was[i]).length() if _was.size() == after.size() else 0.0, 0.01),
-			snappedf(_seen[i].length(), 0.01) if _seen.size() == after.size() else 0.0, snappedf(_swerve[i], 0.01)])
-	rows.append([snappedf(body.age, 0.001), 1 if body.landed else 0, row])
+		_flat.append(float(_pairs[i][2]))
+		_flat.append(after[i].length())
+		_flat.append((_now[i] - _was[i]).length() if _was.size() == _now.size() else 0.0)
+		_flat.append((after[i] - _now[i]).length())
+		_flat.append((after[i] - _was[i]).length() if _was.size() == after.size() else 0.0)
+		_flat.append(_seen[i].length() if _seen.size() == after.size() else 0.0)
+		_flat.append(_swerve[i])
 	_was = after
+
+
+## One row a recorded tick: [age, landed, [[bone, turn, engine, own, kick, seen, swerve] a joint]].
+func rows() -> Array:
+	var out: Array = []
+	var at := 0
+	while at < _flat.size():
+		var parts: Array = []
+		var joints := int(_flat[at + 2])
+		for i in joints:
+			var from := at + 3 + i * PART
+			var part: Array = [int(_flat[from])]
+			for k in range(1, PART):
+				part.append(snappedf(_flat[from + k], 0.01))
+			parts.append(part)
+		out.append([snappedf(_flat[at], 0.001), int(_flat[at + 1]), parts])
+		at += 3 + joints * PART
+	return out
 
 
 ## Peaks and totals of the watched fall: "kick" the largest change of a joint's turn in one step (rad/s), "kicks" how many
@@ -60,7 +84,7 @@ func summary() -> Dictionary:
 	var total := 0.0
 	var seen := 0.0
 	var count := 0
-	for row: Array in rows.slice(2):  # the first two have no step before them to compare with
+	for row: Array in rows().slice(2):  # the first two have no step before them to compare with
 		for part: Array in row[2]:
 			out.engine = maxf(out.engine, part[2])
 			out.own = maxf(out.own, part[3])
