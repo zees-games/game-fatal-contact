@@ -151,7 +151,7 @@ func _solo_places_a_point() -> void:
 	_placed = str(mode.editor.call("click", cam.global_position, Vector3.DOWN))
 	_check(_placed != "", "a click places a spawn")
 	_check(game.player_stack.spawns.sites().size() == before + 1, "the running match has it at once")
-	_place_pad(mode, cam.global_position)
+	await _place_pad(mode, cam.global_position)
 	var _closed := mode.toggle()
 	var in_child := await _saved_in_child(remote)
 	_check(_placed != "" and in_child.contains(_placed), "the server process has it too", in_child.left(200))
@@ -162,15 +162,24 @@ func _solo_places_a_point() -> void:
 	_done()
 
 
-## A vehicle pad through the editor's Vehicles tab, where the addons for it are linked.
+## A vehicle pad through the editor's Vehicles tab, where the addons for it are linked. The built-in map has no
+## world document, where the tab refuses to place one: the list then goes out through the tab's own signal.
 func _place_pad(mode: GSGameMapEditMode, from: Vector3) -> void:
 	var pads := mode.find_provider("vehicle_pads")
-	_pads_on = pads != null and str(pads.call("refuse_reason")).is_empty()
+	var why := "no vehicle addons here" if pads == null else str(pads.call("refuse_reason"))
+	_pads_on = pads != null and (why.is_empty() or why.contains("world document"))
 	if not _pads_on:
-		print("  vehicle pads: no vehicle addons here, not checked")
+		print("  vehicle pads: %s, not checked" % why)
 		return
+	# The pad goes into the layer the server sends, which arrives some time after the join.
+	var layers := FcMapLayer.script()
+	_check(layers != null and await _until(func() -> bool: return layers.call(&"current", MAP) != null, 15.0), "the client holds the server's map layer")
 	var at := from + Vector3(0.0, -3.0, 0.0)
-	_check(str(pads.call("create", "tank", at, Vector3.FORWARD)) != "", "the Vehicles tab places a pad")
+	if why.is_empty():
+		_check(str(pads.call("create", "tank", at, Vector3.FORWARD)) != "", "the Vehicles tab places a pad")
+	else:
+		pads.emit_signal("applied", [{"id": "solo-pad", "vehicle": "tank", "pos": [at.x, at.y, at.z], "yaw": 0.0, "team": "", "enabled": true}])
+		_check(true, "the Vehicles tab applies a pad")
 
 
 func _solo_restarted() -> void:

@@ -59,8 +59,11 @@ static func pads(map_id: String) -> Variant:
 ## Puts [param list] in [param map_id]'s open layer, which tells the server and every client. Nothing without one.
 static func keep_pads(map_id: String, list: Array) -> void:
 	var s := script()
-	var layers: Object = s.call(&"current", map_id) if s != null else null
+	if s == null:
+		return
+	var layers: Object = s.call(&"current", map_id)
 	if layers == null:
+		GSLog.warn(CHANNEL, "vehicle pads not kept in the map layer", {"map": map_id, "why": "no map layer yet"})
 		return
 	var doc: Object = layers.get(&"layer")
 	var res: GSResult = doc.call(&"change", "entities", PADS_ID, {"pads": list}) if doc.call(&"has_item", "entities", PADS_ID) else doc.call(&"add", "entities", {"classname": PADS_ID, "pads": list}, PADS_ID)
