@@ -440,6 +440,7 @@ func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf
 			if _ordered[i].fire_weapon > 0:
 				_settle(_ids[i], _ordered[i])
 	var owed: PackedInt64Array = _world.call(&"turns", tick, delta)  # perf-lint: allow dynamic_call as above
+	_undo_regen(_world.call(&"healed"))  # perf-lint: allow dynamic_call as above
 	_guns.call(&"read_back")  # perf-lint: allow dynamic_call as above
 	_guns.call(&"raise_events")  # perf-lint: allow dynamic_call as above
 	_guns.call(&"outcomes", _world.call(&"fired"), _outcomes, _at)  # perf-lint: allow dynamic_call as above
@@ -460,6 +461,15 @@ func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf
 		p.weapons._aim_ticks = int(sights[i + 1])
 		p.weapons._ads_progress = sights[i + 2]
 		p.weapons._ads_move = sights[i + 3]
+
+
+## The world's turn regenerates the bound row too, after the player's own turn did ([method FcPlayerRow.step_regen]): the row goes
+## back to the health node's value before a shot reads it, or everyone would heal twice a tick. [param healed]: id and health.
+func _undo_regen(healed: PackedFloat64Array) -> void:
+	for i in range(0, healed.size(), 2):
+		var p: FcPlayerBody = _players.get(int(healed[i]))
+		if p != null and p.state_row != null:
+			p.state_row.push_vitals()
 
 
 ## The weapon the shooter's client fired: natively as in the script, only where the arsenal can settle one in hand.

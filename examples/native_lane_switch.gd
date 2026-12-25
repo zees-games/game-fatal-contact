@@ -16,13 +16,14 @@ const SWITCHES: Array[Array] = [[FcRustTick, &"enabled"], [FcRosterTurn, &"enabl
 var _was: Array[bool] = []
 
 
-## Every pass off, until [method restore].
-func off() -> void:
+## Every pass off, until [method restore]. [param keep]: the ones left as they are, for a suite whose lane runs inside one.
+func off(keep: Array[GDScript] = []) -> void:
 	assert(_was.is_empty(), "off() twice would forget what the switches were")
 	for entry in SWITCHES:
 		var script: GDScript = entry[0]
 		_was.append(bool(script.get(entry[1])))
-		script.set(entry[1], false)
+		if script not in keep:
+			script.set(entry[1], false)
 
 
 func restore() -> void:

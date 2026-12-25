@@ -6,6 +6,7 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcRosterGuns := preload("../game/fc_roster_guns.gd")
+const FcSpreadPass := preload("../game/fc_spread_pass.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
 ## `sv_native_weapon_clock`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
@@ -14,6 +15,8 @@ const NativeLaneSwitch := preload("native_lane_switch.gd")
 ## with them on (the default) must be the same and end its guns in gs-sim. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
 
 const TABLE_API := 5
+## The held count in a row of `GSSimWorld.clocks`.
+const WORLD_HELD := 12
 const TICK_RATE := 66
 const BOTS := 15
 const SECONDS := 6.0
@@ -38,7 +41,8 @@ func _run() -> void:
 	_entered += 1
 	var was := GSWeaponArsenal.clock_loans
 	var passes := NativeLaneSwitch.new()
-	passes.off()
+	# The spread pass runs the lane itself ([method FcPlayerRow.cooling_tick]).
+	passes.off([FcSpreadPass])
 	var script := await _play(false, false)
 	var lane := script
 	var turned := script
@@ -68,6 +72,15 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
 		if a[i] != b[i]:
 			return i
 	return -1 if a.size() == b.size() else mini(a.size(), b.size())
+
+
+## The held count where it is kept: gs-sim's world holds it for a gun whose turns it takes and by design does not list a
+## change of it for the script (`GSSimWorld.changed`), so the arsenal's own copy is an old one there.
+func _held_ticks(game: FcGame, player: FcPlayer) -> int:
+	if player.rust_turn:
+		var clocks: PackedFloat64Array = game._rust_tick._world.call(&"clocks", player.player_id)
+		return int(clocks[WORLD_HELD])
+	return player.arsenal._held_ticks
 
 
 ## One match: [per-tick digests and one of the held counts, rounds that left a magazine, cooling ticks with no arsenal call]. [param turn]:
@@ -131,7 +144,7 @@ func _play(native: bool, turn: bool) -> Array:
 	# Only now: reading a held count takes its loan back.
 	var counts := PackedInt64Array()
 	for p: FcPlayer in players:
-		var _c := counts.append(p.arsenal._held_ticks)
+		var _c := counts.append(_held_ticks(game, p))
 	digests.append(str(counts))
 	var out := [digests, fired, FcPlayerRow.clock_skips - skips0]
 	remove_child(game)
