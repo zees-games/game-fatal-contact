@@ -109,8 +109,15 @@ func _wet(map: StringName) -> void:
 			break
 	_check(first == -1 and native[0].size() == script[0].size(), "%s climbed and swum: every tick's players are the script's" % map, "first differing tick %d" % first)
 	_check(script[6] > 0, "%s: players climbed or swam (%d player ticks)" % [map, script[6]])
-	_check(not native[4].contains("ladder") and not native[4].contains("water") and native[1] > 0,
-			"%s: gs-sim left no turn to the script for a ladder or water (%d taken, the script %d; why: %s)" % [map, native[1], native[2], native[4]])
+	# A player's own script runs his volumes only when the motor's row is not his: the tick he was put there, and his first one off a ladder or
+	# out of water, whose row still has that mode's tunables.
+	var wet := 0
+	for why: String in native[4].split(", ", false):
+		if why.contains("ladder") or why.contains("water"):
+			wet += int(why.get_slice(" ", why.get_slice_count(" ") - 1))
+	var most := 2 * BOTS * ceili(SECONDS * TICK_RATE / DROP_TICKS)
+	_check(native[1] > 0 and native[2] == 0 and wet <= most, "%s: gs-sim took every turn at a ladder or water (%d taken, the script %d), the volumes of %d by script (most %d; why: %s)" % [
+			map, native[1], native[2], wet, most, native[4]])
 
 
 func _held(map: StringName) -> void:
