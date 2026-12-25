@@ -23,11 +23,12 @@ static func tell(sim: GSFpsSimulator, mechanics: FcMapMechanics, nav: GSBotNav, 
 	var ends := PackedFloat64Array([floor_y, land_fall, LANDING_REACH, GSBotNavGeometry.ISLAND_CELL])  # perf-lint: allow alloc once per simulator
 	var course: Array[PackedFloat64Array] = [ends, boxes, _triangles(nav, islands)]  # perf-lint: allow alloc once per simulator
 	# By name: an older addon has no such method.
-	return bool(sim.call(&"set_ahead", _places(mechanics, sim.motor.tunables), course))  # perf-lint: allow dynamic_call once per simulator
+	return bool(sim.call(&"set_ahead", places(mechanics, sim.motor.tunables.gravity), course))  # perf-lint: allow dynamic_call once per simulator
 
 
-# hot-script: runs once per ride's simulator, never in a tick
-static func _places(mechanics: FcMapMechanics, tunables: GSFpsTunables) -> Array[PackedFloat64Array]:
+## The rules, pushes, gravity volumes and conveyors of [param mechanics] as gs-sim's `set_ahead` and `set_places` take them.
+# hot-script: runs once per ride's simulator or per map, never in a tick
+static func places(mechanics: FcMapMechanics, gravity: float) -> Array[PackedFloat64Array]:
 	var pushes := PackedFloat64Array()
 	var gravities := PackedFloat64Array()
 	var conveyors := PackedFloat64Array()
@@ -43,7 +44,7 @@ static func _places(mechanics: FcMapMechanics, tunables: GSFpsTunables) -> Array
 			_box(conveyors, c["box"])
 			_vector(conveyors, c["push"])
 	var rules: PackedFloat64Array = [FcMapMechanics.TOUCH_BELOW, FcMapMechanics.STAND_TOLERANCE,  # perf-lint: allow alloc once per simulator
-		tunables.gravity, 0.0, -INF, 0.0, 0.0]
+		gravity, 0.0, -INF, 0.0, 0.0]
 	return [rules, pushes, gravities, conveyors]  # perf-lint: allow alloc once per simulator
 
 

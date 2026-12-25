@@ -8,7 +8,7 @@ const FcRosterTurn := preload("../game/fc_roster_turn.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## `sv_native_turn_roster`: gs-sim's `GSSimRosterTurn` finishes the same match as FcGame's `_finish_batched_player`, bit for bit every
-## tick, on a map whose volumes move, hurt and carry players (their heads run in script: `take_headed`) and on one with few, where the
+## tick, on a map whose volumes move, hurt and carry players (`places`; an older gs-sim runs their heads in script: `take_headed`) and on one with few, where the
 ## whole-tick span may finish every turn before this lane is asked (0 and 0 in the printout: only the digests say anything there).
 
 const TICK_RATE := 66
@@ -59,8 +59,9 @@ func _map(map: StringName) -> void:
 	_check(first == -1 and native[0].size() == script[0].size(), "%s: every tick's players are the script's" % map, "first differing tick %d" % first)
 	var asked: bool = map == &"surf_japan_ptad" or native[2] > 0
 	_check(native[1] > 0 or not asked, "%s: gs-sim finished turns (%d, the script %d; why: %s)" % [map, native[1], native[2], ", ".join(FcRosterTurn.refusals())])
-	var heads: bool = FcRosterTurn.heads_ready() and map == &"surf_japan_ptad"
-	_check(native[3] > 0 or not heads, "%s: players near a volume ran their own head first (%d)" % [map, native[3]])
+	var near: bool = FcRosterTurn.heads_ready() and map == &"surf_japan_ptad"
+	var few: bool = native[3] * 4 < native[1] if FcRosterTurn.places_ready() else native[3] > 0
+	_check(few or not near, "%s: gs-sim moved the players near a volume, or an older one had them run their own head first (%d)" % [map, native[3]])
 
 
 ## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own].

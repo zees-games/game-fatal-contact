@@ -377,6 +377,8 @@ func _offer_turns(fine: bool) -> void:
 		_leave_grenades()
 	if not FcRosterTurn.runs_ready():
 		return
+	if _pc_turns != null and not _pc_ids.is_empty():
+		_roster_turn.reach(map, _volume_pre, _motor_batch, (_players[_pc_ids[0]] as FcPlayer).controller.motor.tunables.gravity)
 	if not _pc_active_fn.is_valid():
 		_pc_active_fn = _pc_active
 	var lean := _pc_turns != null and not fine and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on

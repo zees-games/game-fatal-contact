@@ -4,10 +4,11 @@ const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
+const FcSurfAhead := preload("fc_surf_ahead.gd")
 
 ## Which players are clear of every map volume this tick (cvar [code]fc_mechanics_native[/code]), asked of gs-sim's [code]GSSimVolumes[/code] once per batched loop or per player ([method mark_one]).
 ## A player marked clear skips the pushes, gravity, conveyors, ladders, water and pits in [method FcPlayerBuild.tick_post_head]; the reaches are generous ([constant SLACK]) and
-## [method FcPlayerBuild._volumes_fit] refuses a body that outgrows them. Bit for bit with [method clear_of_script]: [code]headless_mechanics_native_parity[/code].
+## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Bit for bit with [method clear_of_script]: [code]headless_mechanics_native_parity[/code].
 
 ## The furthest a player may have moved from where the tick started and still take the skip, in metres.
 const SLACK := 1.0
@@ -47,6 +48,12 @@ var _ladders := -1
 var _kinds := false
 var _usable := false
 var _boxes := 0
+## Counts the builds of the set, and what [method on_batch] last told: the build, the batch by instance id, the gravity, the answer.
+var _builds := 0
+var _told_build := -1
+var _told_batch := 0
+var _told_gravity := 0.0
+var _told := false
 var _pair := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
 var _marked: Array = []
 var _points := PackedVector3Array()
@@ -137,6 +144,24 @@ func can_mark(map: Object) -> bool:
 ## The volume set of the map [method can_mark] was last asked about; null when it has none, so every player is clear.
 func volumes() -> Object:
 	return _native if _boxes > 0 else null
+
+
+## Whether [param batch] runs the pushes, gravity volumes and conveyors of the map [method can_mark] was last asked about,
+## for players of [param gravity]. Told once a map, batch and gravity; false without a volume or in an older gs-sim.
+# native-twin: GSSimMotorBatch.set_places
+func on_batch(batch: GSFpsMotorBatch, map: FcMap, gravity: float) -> bool:
+	var native: Object = batch.native()
+	if native == null or map.mechanics == null or _boxes == 0 or not _kinds:
+		return false
+	var id := native.get_instance_id()
+	if id != _told_batch or _builds != _told_build or gravity != _told_gravity:
+		_told_batch = id
+		_told_build = _builds
+		_told_gravity = gravity
+		var none := PackedFloat64Array()
+		var rows := FcSurfAhead.places(map.mechanics, gravity)
+		_told = native.set_places(rows[0], rows[1], rows[2], rows[3], none, none, none)
+	return _told
 
 
 ## The one-by-one loop's question, after [param player]'s motor ran: clear when both its tick start and where
@@ -236,6 +261,7 @@ func _build(map: Object) -> bool:
 		_ladders = mech.ladders.size()
 	var boxes := boxes_of(map)
 	_boxes = boxes.size()
+	_builds += 1
 	# A map's own mechanics script may act away from any box: nobody is marked, so it runs for everyone.
 	if GSNativeHooks.overridden(map, FcMap, MAP_HOOKS, "map_pits") \
 			or (mech != null and GSNativeHooks.overridden(mech, FcMapMechanics, HOOKS, "map_mechanics")):

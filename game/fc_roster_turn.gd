@@ -10,6 +10,7 @@ const FcHullGrid := preload("fc_hull_grid.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const HULLS := 1
 const MECHANICS := 2
 const ACTS := 4
@@ -29,7 +30,8 @@ const STIRS := 6
 const LET_GO := 7
 const SPENT := 8
 
-const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail"]
+const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail", "_post_head", "_run_map_mechanics",
+	"_map_volumes_act", "_follow_map_volumes", "_volumes_skip"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 ## cvar sv_native_turn_roster: 1 finishes those players in gs-sim, 0 with the script (the fallback).
@@ -43,6 +45,7 @@ static var ran := 0
 static var headed := 0
 static var _runs := -1
 static var _heads := -1
+static var _places := -1
 ## The newest pass, for [method refusals].
 static var _newest: WeakRef = null
 
@@ -70,6 +73,18 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 		bottom = map.bounds.position.y
 	_native.begin(tick, delta, gates, bottom, hulls, anchors)
 	return _native
+
+
+## Lets a run also take the players near a volume of [param map], moved by its pushes, gravity and conveyors ([param pre],
+## [param batch]; [param gravity] is the players'). A map, player or mode with a script of its own keeps the script.
+# native-twin: GSSimRosterTurn.places
+func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, gravity: float) -> void:
+	if not places_ready():
+		return
+	var volumes: Object = null
+	if FcPlayerBody.mechanics_native and pre.can_mark(map) and pre.on_batch(batch, map, gravity):
+		volumes = pre.volumes()
+	_native.places(volumes, FcLadderMode, GSFpsSwimMode, FcMap.PIT_BODY, FcVolumePrefilter.SLOP, FcVolumePrefilter.TOP)
 
 
 ## Why the newest pass left turns to the script, "volumes_clear 120" each, most first: refused ones, then ("run: ...") the rows
@@ -108,6 +123,13 @@ static func heads_ready() -> bool:
 	if _heads < 0:
 		_heads = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"take_headed"))
 	return _heads == 1
+
+
+## Whether gs-sim's run can take a player near a map volume (API 86); without it each is a call to its own head.
+static func places_ready() -> bool:
+	if _places < 0:
+		_places = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"places"))
+	return _places == 1
 
 
 ## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.
