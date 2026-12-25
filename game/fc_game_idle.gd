@@ -185,3 +185,46 @@ func _finish_rust_tick(delta: float, shots: Array[GSShot], commands: Dictionary)
 		_post_outcome(id, _players[id], guns.post_moves[i], guns.post_outcomes[i], shots)
 	guns.post_ids.clear()
 	guns.shots.offer(shots)
+
+
+## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.
+## With [member FcPlayer.post_rows_lean] the row arrays keep their size across ticks (written in place, grown only past
+## the largest flush), without it they are appended to and cleared each flush.
+# hot-script: writes one player's row for the post lane's single gs-sim call
+func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
+	if row >= 0 and _spread_pass.on and _spread_pass.take(player, _tick):
+		_post_unprotected(id, player)
+		return
+	var k := _post_count
+	_post_count = k + 1
+	if FcPlayer.post_rows_lean:
+		if _post_players.size() <= k:
+			_post_players.resize(k + 1)
+			_post_ids.resize(k + 1)
+			_post_moves.resize(k + 1)
+			_post_in.resize((k + 1) * 10)
+		player.post_input(_post_in, k * 10, post_from, row)
+		_post_players[k] = player
+		_post_ids[k] = id
+		_post_moves[k] = move
+		return
+	if _post_players.size() != k:
+		# Left at their largest size by the lean lane (cvar changed between flushes).
+		_post_players.resize(k)
+		_post_ids.resize(k)
+		_post_moves.resize(k)
+	if _post_in.size() < (k + 1) * 10:
+		_post_in.resize((k + 1) * 10)
+	player.post_input(_post_in, k * 10, post_from, row)
+	_post_players.append(player)
+	_post_ids.append(id)
+	_post_moves.append(move)
+
+
+## What [method _post_outcome]'s fast path does for an idle row.
+# hot-script: three script fields of a player who just lost spawn protection's view, no arithmetic
+func _post_unprotected(id: int, player: FcPlayer) -> void:
+	if not _protect_anchor.is_empty():
+		_protect_anchor.erase(id)
+	player.protected_view = false
+	post_outcome_fast_count += 1

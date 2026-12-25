@@ -5,20 +5,27 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcRosterTurn := preload("../game/fc_roster_turn.gd")
+const FcWalkHeld := preload("../game/fc_walk_held.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## `sv_native_turn_roster`: gs-sim's `GSSimRosterTurn` finishes the same match as FcGame's `_finish_batched_player`, bit for bit every
 ## tick, on a map whose volumes move, hurt and carry players (`places`; an older gs-sim runs their heads in script: `take_headed`) and on one with few, where the
 ## whole-tick span may finish every turn before this lane is asked (0 and 0 in the printout: only the digests say anything there).
+## Then the same with players whose motors the batch leaves to script (`HELD`), as a client's: they hold the batch up, and
+## `sv_native_walk_held` asks the passes for the players behind them once their turns are over.
 
 const TICK_RATE := 66
 const BOTS := 14
 const SECONDS := 5.0
 const MAPS: Array[StringName] = [&"surf_japan_ptad", &"cp-orange-x3"]
 
-const SECTIONS := 2
+## The players whose motors run in script in each held match: the first, two later ones, the first two and the last.
+const HELD: Array[PackedInt32Array] = [[0], [2, 5], [0, 1, 13]]
+
 const CHECKS_PER_MAP := 5
-const CHECKS := SECTIONS * CHECKS_PER_MAP
+const CHECKS_HELD := 2 * 3
+const SECTIONS := 4
+const CHECKS := 2 * (CHECKS_PER_MAP + CHECKS_HELD)
 
 var _entered := 0
 var _completed := 0
@@ -32,6 +39,8 @@ func _ready() -> void:
 func _run() -> void:
 	print("game-fatal-contact: turns finished in gs-sim play the script's match to the bit")
 	var was := FcRosterTurn.enabled
+	var held_was := FcWalkHeld.enabled
+	FcWalkHeld.enabled = true
 	for map in MAPS:
 		_entered += 1
 		if FcImportedMaps.has(map) and GSSim.has(&"roster_turn"):
@@ -40,7 +49,15 @@ func _run() -> void:
 			for _i in CHECKS_PER_MAP:
 				_check(true, "%s: absent here, or gs-sim lacks GSSimRosterTurn: not played" % map)
 		_completed += 1
+		_entered += 1
+		if FcImportedMaps.has(map) and GSSim.has(&"roster_turn") and FcWalkHeld.ready():
+			await _held(map)
+		else:
+			for _i in CHECKS_HELD:
+				_check(true, "%s: absent here, or gs-sim lacks GSSimRosterTurn: not played held" % map)
+		_completed += 1
 	FcRosterTurn.enabled = was
+	FcWalkHeld.enabled = held_was
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -67,8 +84,29 @@ func _map(map: StringName) -> void:
 	_check(native[1] > native[2] or not rests, "%s: gs-sim finished most turns with bodies sitting ticks out (%d, the script %d)" % [map, native[1], native[2]])
 
 
-## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own, why].
-func _play(def: Variant) -> Array:
+func _held(map: StringName) -> void:
+	var def: Variant = FcMap.by_id(map)
+	var least := FcWalkHeld.least
+	# A roster this small would ask once a tick only.
+	FcWalkHeld.least = 1
+	for held in HELD:
+		FcRosterTurn.enabled = false
+		FcWalkHeld.enabled = false
+		var script := await _play(def, held)
+		FcRosterTurn.enabled = true
+		FcWalkHeld.enabled = true
+		var asks := FcWalkHeld.asks
+		var native := await _play(def, held)
+		asks = FcWalkHeld.asks - asks
+		print("  %s held %s: passes asked again %d times, %d turns in gs-sim, the script %d, one at a time %d" % [map, held, asks, native[1], native[2], native[5]])
+		_check(script[0] == native[0], "%s held %s: every tick's players are the script's" % [map, held])
+		_check(asks > 0, "%s held %s: the passes were asked after a held turn (%d times)" % [map, held, asks])
+	FcWalkHeld.least = least
+
+
+## One match: [per-tick digests, turns finished in gs-sim, turns handed back, turns whose head was the player's own, why, turns taken one at a time].
+## [param held]: the players who are clients with a view lag, whose motors the batch leaves to script.
+func _play(def: Variant, held: PackedInt32Array = []) -> Array:
 	var game := FcGame.new()
 	game.name = "Arena_turn_%d" % int(FcRosterTurn.enabled)
 	game.tick_rate = TICK_RATE
@@ -90,12 +128,17 @@ func _play(def: Variant) -> Array:
 			var mind := FcBots.Mind.new()
 			mind.seed = 100 + i
 			minds.append(mind)
+	if not held.is_empty():
+		# As FcNetBridge does for a client with a view lag: his hulls are asked of the game, so the batch leaves his motor to script.
+		game.remote_lags_fn = func(mover_id: int) -> bool: return held.has(mover_id - 100)
+		game.remote_feet_fn = func(_other_id: int, _mover_id: int, _tick: int) -> Variant: return null
 	game.start(0)
 	game.tick({})
 	await get_tree().process_frame
 	var taken0 := FcRosterTurn.taken
 	var refused0 := FcRosterTurn.refused
 	var headed0 := FcRosterTurn.headed
+	var ran0 := FcRosterTurn.ran
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -115,7 +158,8 @@ func _play(def: Variant) -> Array:
 		digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, FcRosterTurn.taken - taken0, FcRosterTurn.refused - refused0, FcRosterTurn.headed - headed0, ", ".join(FcRosterTurn.refusals())]
+	var out := [digests, FcRosterTurn.taken - taken0, FcRosterTurn.refused - refused0, FcRosterTurn.headed - headed0, ", ".join(FcRosterTurn.refusals()),
+		FcRosterTurn.taken - taken0 - (FcRosterTurn.ran - ran0)]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

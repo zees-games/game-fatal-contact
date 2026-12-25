@@ -12,6 +12,7 @@ const FcWalkRows := preload("fc_walk_rows.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcWalkSpans := preload("fc_walk_spans.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
+const FcWalkHeld := preload("fc_walk_held.gd")
 
 
 ## Whether `sv_native_players` has gs-player-controller's batched call (made once; FcNativeTick says loudly when not).
@@ -286,16 +287,57 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
 		_pc_ret = 0
 	if FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and _pc_post_lane and not _surf_after and not FcWeaponCensus.on:
+		if row >= 0 and not told and FcWalkHeld.ready() and _pc_spans_set and _rust_tick.guns.armed:
+			_pc_post_held(i, row)
+			return
 		if _head_due or _lanes_due:
-			_run_roster_passes(_pc_fine)
-			var bodies: bool = _rust_tick.guns.armed
-			if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
-				_ctl_batch.span_rows = _walk_spans.rows
+			_run_roster_spans()
 		if (row >= 0 and _walk_settled(i, told)) or (_pc_turns != null and _turn_taken(i, row, told)):
 			return
 	var id: int = _pc_ids[i]
 	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
 			_pc_post_from, true, told)
+
+
+## [method _pc_post] of a player whose motor ran in script: when the players after him wait for theirs, the roster's passes come
+## after his turn, for the rest of the roster.
+# hot-script: once per player whose motor is script; it only decides when to ask the native passes
+func _pc_post_held(i: int, row: int) -> void:
+	var motor_rows: PackedInt32Array = _ctl_batch.rows
+	var due := _head_due
+	var waits := FcWalkHeld.waits(i, motor_rows, _motor_batch)
+	if due and not waits:
+		_run_roster_spans()
+		due = false
+	# His own turn asks for itself while the passes wait.
+	_head_due = false
+	if due or not (_walk_settled(i, false) or (_pc_turns != null and _turn_taken(i, row, false))):
+		var id: int = _pc_ids[i]
+		_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
+				_pc_post_from, true, false)
+	if not due and (motor_rows.size() - i <= FcWalkHeld.least or not FcWalkHeld.waits(i, motor_rows, _motor_batch)):
+		return
+	_walk_held.over(i + 1, _tick)
+	# Still due when the next player's motor is script's too.
+	_head_due = due
+	var next := FcWalkHeld.next_row(i, motor_rows)
+	if next < 0 or not _motor_batch.answered(next):
+		return
+	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
+	if _head_due:
+		FcWalkHeld.asks += 1
+		_run_roster_spans()
+
+
+## The roster's passes for the players whose turns are to come, and the runs their turns may be taken in, by the answers.
+# hot-script: calls the native passes in order, once or twice a tick
+func _run_roster_spans() -> void:
+	_batch_rows = _walk_held.hide(_batch_rows, _tick)
+	_run_roster_passes(_pc_fine)
+	_batch_rows = _walk_held.show(_batch_rows)
+	var bodies: bool = _rust_tick.guns.armed
+	if _pc_spans_set and (not bodies or _walk_rows.answered == _tick) and _walk_spans.mark(_tick, _pc_ids, _players, bodies):
+		_ctl_batch.span_rows = _walk_spans.rows
 
 
 ## Whether gs-sim finished row [param i]'s player ([code]FcRosterTurn[/code]); false left it untouched.
@@ -735,45 +777,3 @@ func _order_turn(id: int, player: FcPlayer, move: GSFpsCommand) -> void:
 	_rust_tick.guns.order(id, player, move)
 	if not player.health.is_protected(_tick):
 		_post_unprotected(id, player)
-
-
-## What [method _post_outcome]'s fast path does for an idle row.
-func _post_unprotected(id: int, player: FcPlayer) -> void:
-	if not _protect_anchor.is_empty():
-		_protect_anchor.erase(id)
-	player.protected_view = false
-	post_outcome_fast_count += 1
-
-
-## [param player]'s idle weapon tick queued for the post lane's one gs-sim call: its inputs at the next ten slots of the lane's row.
-## With [member FcPlayer.post_rows_lean] the row arrays keep their size across ticks (written in place, grown only past
-## the largest flush), without it they are appended to and cleared each flush.
-func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
-	if row >= 0 and _spread_pass.on and _spread_pass.take(player, _tick):
-		_post_unprotected(id, player)
-		return
-	var k := _post_count
-	_post_count = k + 1
-	if FcPlayer.post_rows_lean:
-		if _post_players.size() <= k:
-			_post_players.resize(k + 1)
-			_post_ids.resize(k + 1)
-			_post_moves.resize(k + 1)
-			_post_in.resize((k + 1) * 10)
-		player.post_input(_post_in, k * 10, post_from, row)
-		_post_players[k] = player
-		_post_ids[k] = id
-		_post_moves[k] = move
-		return
-	if _post_players.size() != k:
-		# Left at their largest size by the lean lane (cvar changed between flushes).
-		_post_players.resize(k)
-		_post_ids.resize(k)
-		_post_moves.resize(k)
-	if _post_in.size() < (k + 1) * 10:
-		_post_in.resize((k + 1) * 10)
-	player.post_input(_post_in, k * 10, post_from, row)
-	_post_players.append(player)
-	_post_ids.append(id)
-	_post_moves.append(move)
-
