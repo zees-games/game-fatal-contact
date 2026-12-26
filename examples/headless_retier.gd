@@ -265,6 +265,8 @@ func _client_shots_survive() -> void:
 func _kill_views_survive() -> void:
 	_entered += 1
 	var game := _small_game("Arena_retier_killview")
+	# A victim already respawned is sent no clip, and instant respawn is the default.
+	game.config.respawn_delay_sec = -1.0
 	var server := game.make_killview_server() as FcKillViewServer
 	var holder := KillViewHolder.new()
 	holder.killview = server
