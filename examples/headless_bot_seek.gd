@@ -21,6 +21,9 @@ func _one(id: StringName) -> void:
 	var game := await _boot_map(id, BOTS, PLAYER)
 	if game == null:
 		return
+	# Respawn at once is the default (8517bcdb): a human shot from range would be somewhere else before anyone got there.
+	game.config.respawn_delay_sec = -1.0
+	game.match_node.rules.respawn_delay_sec = game.mode.rules.respawn_delay_sec
 	var world := _world
 	var minds := _make_minds(BOTS)
 	var tick := 1000
