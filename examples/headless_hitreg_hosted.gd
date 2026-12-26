@@ -521,6 +521,9 @@ func _pick(g: Object, me: FcPlayer) -> FcPlayer:
 		# `invulnerable_view`, not the bubble's `protected_view`: the bubble is only drawn while it is wanted.
 		if p == me or not p.is_alive() or p.protected_view or p.invulnerable_view:
 			continue
+		# A team-mate's tap is resolved and refused ("friendly fire is off"): no HIT comes back, and it counted as lost.
+		if me.team != 0 and p.team == me.team:
+			continue
 		var d := eye.distance_to(torso(p))
 		if d < NEAR_M or d > FAR_M or not _clear(combat, sets, eye, p):
 			continue
