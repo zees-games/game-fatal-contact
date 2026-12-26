@@ -94,7 +94,7 @@ func _bind_rule_cvars() -> void:
 	# mp_solidplayers: players and bots stop at each other (1) or pass through (0) (FcGame.solid_hulls_for).
 	var _solid_cvars := game.body_rules.bind_cvars(add_cvar, replicated)
 
-	# mp_teamblock, mp_enemyblock, !block / !noblock: gs-game's module builds GSGameNoblock after this load.
+	# mp_teamblock, mp_enemyblock, !block / !noblock, mp_playercollision: FcCollisionMode.serve, after this.
 
 	# mp_vm_sway* and friends: fc-weapons' view model feel, drawn on each client.
 	var _feel_cvars := game.feel_rules.bind_cvars(add_cvar, replicated)

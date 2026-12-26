@@ -73,16 +73,6 @@ func _module_author() -> String:
 var _collision: FcCollisionMode = null
 
 
-## gs-game's block rules, then `mp_playercollision` over them.
-func _build_noblock() -> GSResult:
-	var built := super()
-	if built.ok and noblock != null:
-		_collision = FcCollisionMode.new()
-		if not _collision.bind(add_cvar, console, noblock.rules):
-			return GSResult.fail(GSError.CODE_STATE, "cvar %s was not added" % FcCollisionMode.CVAR)
-	return built
-
-
 func _build_optional() -> void:
 	# Everything below this line is optional in the sense that the game runs without it. None of it
 	# is optional in the sense that matters: a server with no chat, no rotation and no vote is a
@@ -307,6 +297,9 @@ func _bind_npc_and_rule_cvars() -> void:
 		game.map_changed.connect(_reapply_combat_cvars.unbind(1))
 
 	_bind_rule_cvars()
+	var blocked := FcCollisionMode.serve(game, add_cvar, console, self)
+	GSLog.result(CHANNEL, "noblock", blocked)
+	_collision = blocked.value as FcCollisionMode
 
 	# The team menu (period): mp_teamswitch_*, mp_team_names, mp_team_colours, mp_team_max and the `teams` command.
 	team_menu = FcTeamMenu.new()

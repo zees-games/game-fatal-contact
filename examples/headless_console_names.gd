@@ -12,7 +12,7 @@ const SERVER_DIR := "user://fc_console_names"
 const TICK_RATE := 64
 
 const SECTIONS := 5
-const CHECKS := 22
+const CHECKS := 23
 
 
 func _ready() -> void:
@@ -47,6 +47,9 @@ func _test_new_names() -> void:
 	_check(console.find_command("fc_maps") != null, "`fc_maps` (the listing that credits authors) is a known command")
 	_check(console.find_cvar("fc_scorelimit") != null and console.find_cvar("fc_timelimit") != null,
 		"fc_scorelimit and fc_timelimit are cvars")
+	var collision := console.find_cvar("mp_playercollision")
+	_check(collision != null and collision.get_string() == "enemy" and console.find_cvar("mp_teamblock") != null,
+		"a dedicated server has the block rules: team mates pass, enemies stop")
 	_done()
 
 

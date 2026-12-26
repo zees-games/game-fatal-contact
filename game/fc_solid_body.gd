@@ -14,7 +14,7 @@ static func height_of(ctl) -> float:
 
 ## Whether one of [param hulls] rests over a mover at [param feet], [param height] tall, inside the room it needs to grow
 ## to [param stand].
-static func rests_on(hulls: Array, feet: Vector3, height: float, stand: float, radius: float) -> bool:  # perf-lint: allow untyped_array the hull list the controller takes
+static func covered(hulls: Array, feet: Vector3, height: float, stand: float, radius: float) -> bool:  # perf-lint: allow untyped_array the hull list the controller takes
 	var room := AABB(feet + Vector3(-radius, height - TOP_OVERLAP, -radius), Vector3(radius * 2.0, stand - height + TOP_OVERLAP, radius * 2.0))
 	for box: AABB in hulls:
 		if box.position.y >= room.position.y and room.intersects(box):
@@ -34,20 +34,10 @@ static func apply_movement(ctl, command: GSFpsCommand, hulls_fn: Callable, id: i
 	if command.is_pressed(GSFpsCommand.BUTTON_CROUCH):
 		return
 	var hulls: Array = hulls_fn.call(id, tick)  # perf-lint: allow all the injected hull source, crouched players only
-	if rests_on(hulls, s.position, height_of(ctl), ctl.tunables.stand_height, ctl.tunables.radius):
+	if covered(hulls, s.position, height_of(ctl), ctl.tunables.stand_height, ctl.tunables.radius):
 		var held := command.duplicate_command()
 		held.set_button(GSFpsCommand.BUTTON_CROUCH, true)
 		ctl.current_command = held
-
-
-## Whether one of [param hulls] rests over a mover at [param feet], [param height] tall, inside the room it needs to grow
-## to [param stand].
-static func rests_on(hulls: Array, feet: Vector3, height: float, stand: float, radius: float) -> bool:  # perf-lint: allow untyped_array the hull list the controller takes
-	var room := AABB(feet + Vector3(-radius, height - TOP_OVERLAP, -radius), Vector3(radius * 2.0, stand - height + TOP_OVERLAP, radius * 2.0))
-	for box: AABB in hulls:
-		if box.position.y >= room.position.y and room.intersects(box):
-			return true
-	return false
 
 
 ## Half extents of the native head query. A head is anywhere from crouch to standing height, so it asks about the middle

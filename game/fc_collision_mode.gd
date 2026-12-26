@@ -35,6 +35,25 @@ static func set_on(rules: Object, mode: String) -> bool:
 	return true
 
 
+## Server: [param game]'s block rules (the same a client builds), their cvars and chat commands on [param host], and this
+## cvar over them; the value is the new instance. Without them a server stops everybody while a client predicts walking
+## through a team mate.
+static func serve(game: Object, add_cvar: Callable, console: Object, host: Object) -> GSResult:
+	if game.get(&"noblock") == null:
+		var made: GSResult = game.call(&"make_noblock")
+		if not made.ok:
+			return made
+	var blocking: GSGameNoblock = game.get(&"noblock")
+	var bound := blocking.bind(add_cvar, host)
+	if not bound.ok:
+		return bound.wrap("noblock")
+	game.set(&"noblock_bound", true)
+	var mode := new()
+	if not mode.bind(add_cvar, console, blocking.rules):
+		return GSResult.fail(GSError.CODE_STATE, "cvar %s was not added" % CVAR)
+	return GSResult.success(mode)
+
+
 ## Server: adds the cvar over [param rules], already bound to their own cvars on [param console].
 ## Its default is what the config files made of them.
 func bind(add_cvar: Callable, console: Object, rules: Object) -> bool:

@@ -350,5 +350,5 @@ func _check_collision_modes(games: Array[FcGame]) -> void:
 	var _back := FcCollisionMode.set_on(rules, "enemy")
 
 	var above: Array = [AABB(Vector3(-0.4, 1.2, -0.4), Vector3(0.8, 1.8, 0.8))]
-	_check(FcSolidBody.rests_on(above, Vector3.ZERO, 1.2, 1.8, 0.4), "a player resting on a crouched one holds it down")
-	_check(not FcSolidBody.rests_on(above, Vector3(2.0, 0.0, 0.0), 1.2, 1.8, 0.4), "a player off to the side does not")
+	_check(FcSolidBody.covered(above, Vector3.ZERO, 1.2, 1.8, 0.4), "a player resting on a crouched one holds it down")
+	_check(not FcSolidBody.covered(above, Vector3(2.0, 0.0, 0.0), 1.2, 1.8, 0.4), "a player off to the side does not")
