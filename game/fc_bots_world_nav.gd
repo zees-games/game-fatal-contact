@@ -13,6 +13,8 @@ const NAV_CELL_BY_MAP := {&"cp-orange-x3": 0.125}
 const NAV_RADIUS_BY_MAP := {&"cp-orange-x3": 0.3}
 ## [code]fc_surf.gd[/code]'s CACHE: that script loads by path only (gs-bot 4), so it is not preloaded here.
 const SURF_CACHE := "res://maps/surf/%s.surf.json"
+## Damage a second from which a map's hurt volume is ground no bot routes over: a full-health body lasts two seconds.
+const HURT_AVOID := 50.0
 ## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
 const JOINED_LADDERS := "ladders"
 const LADDER_BOX := "box"
@@ -523,7 +525,7 @@ class NavWorld:
 			_nav.clear()
 		_free_nav_source(_nav_source)
 		_nav = GSBotNav.new()
-		_setup_nav_release(_nav)
+		_setup_nav_release(_nav, map)
 		_nav_map = map
 		_surf = null
 		_surf_looked = false
@@ -548,8 +550,21 @@ class NavWorld:
 		return _nav
 
 	## Asks [param nav] once whether its gs-bot has the background release, so the link stages call no has_method.
-	func _setup_nav_release(nav: GSBotNav) -> void:
+	func _setup_nav_release(nav: GSBotNav, map: FcMap) -> void:
 		_nav_releases = nav.has_method(&"settled")
+		_setup_nav_hurts(nav, map)
+
+	## Cuts the hurt volumes of [param map] out of the coming bake (cp-train's ground between its trains). A map with a ride
+	## cache is left whole: the cache is tied to the exact mesh it was made on.
+	func _setup_nav_hurts(nav: GSBotNav, map: FcMap) -> void:
+		var io: Variant = game.get(&"map_io")
+		if GSAddonApi.build_level("gs_bot") < 93 or _has_ride_cache(map) or not is_instance_valid(io) or io.get(&"world") == null:
+			return
+		GSBotLinks.read(io.get(&"world"), {"lethal": HURT_AVOID}).carve(nav)
+
+	# hot-script: one file probe per map bake, never per tick
+	func _has_ride_cache(map: FcMap) -> bool:
+		return FileAccess.file_exists(FcPaths.rebase(SURF_CACHE) % String(map.id))
 
 	## The bake's voxel size for [param map]: its [constant NAV_CELL_BY_MAP] entry, else [constant NAV_CELL_DEFAULT].
 	func _nav_cell(map: FcMap) -> float:
@@ -563,7 +578,7 @@ class NavWorld:
 	## ride cache: its edges were planned on the one-grid bake's polygons ([code]fc_surf.gd[/code] skips a cache whose
 	## bake id differs), so it stays [constant GSBotNavTiles.ONE_GRID] (surf geometry is sparse in spans).
 	func _nav_tile(map: FcMap) -> float:
-		return GSBotNavTiles.ONE_GRID if FileAccess.file_exists(FcPaths.rebase(SURF_CACHE) % String(map.id)) else 0.0
+		return GSBotNavTiles.ONE_GRID if _has_ride_cache(map) else 0.0
 
 	## The bake's [code]done[/code]: its parse is over, so the source it read can go.
 	func _on_nav_baked(_result: GSResult, source: Variant) -> void:
