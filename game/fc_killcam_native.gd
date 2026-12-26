@@ -43,6 +43,17 @@ static func record(players: Array, ids: Array, shot: Dictionary) -> PackedInt32A
 	return PackedInt32Array(range(players.size()))
 
 
+## Whether this install's library says why it left a player (gs-sim level 113).
+static func tells_refusals() -> bool:
+	return available() and _rows.has_method(&"refusals")
+
+
+## Players [method record] left for the script since the start, by reason: a count that keeps growing is a body the
+## script records every time.
+static func refusals() -> Dictionary:
+	return _rows.call(&"refusals") if tells_refusals() else {}
+
+
 ## Whether this install's library records skeleton poses.
 static func poses_available() -> bool:
 	if not _poses_checked:

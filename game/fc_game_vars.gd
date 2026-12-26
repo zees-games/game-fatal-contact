@@ -5,6 +5,7 @@ const FcRustTick := preload("fc_rust_tick.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
+const FcHullSides := preload("fc_hull_sides.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
@@ -191,6 +192,7 @@ var _hull_grid := FcHullGrid.new()
 var _rust_tick := FcRustTick.new()
 var _hull_world: Object = null
 var _hull_world_data := PackedFloat64Array()
+var _hull_sides := FcHullSides.new()
 ## The players' motors ticked in runs of one native call ([method _tick_players_batched]), and each roster slot's row and commands.
 var _motor_batch: GSFpsMotorBatch = null
 ## Whether the motor batch's gs-player-controller has post_row, noted when it is made.

@@ -15,7 +15,7 @@ const REPLAY_TICKS := 4
 const CORRECT_EVERY := 25
 
 const SECTIONS := 1
-const CHECKS := 5
+const CHECKS := 7
 
 var _entered := 0
 var _completed := 0
@@ -65,6 +65,7 @@ func _run() -> void:
 				_replay_both(mover.controller, tick + r, delta)
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
+	_sides_both(game)
 	FcHullGrid.scan_inline = scan_was
 	FcHullGrid.enabled = grid_was
 	remove_child(game)
@@ -170,3 +171,48 @@ func _replay_both(ctl: GSFpsController, replay_tick: int, delta: float) -> void:
 			_replay_diffs += 1
 			break
 
+
+## gs-sim's hull world judging pairs by the sides the game files, against asking gs-team's `blocks` for each pair: the same
+## boxes for every player with either relation solid, and no pair asked. A held request goes back to asking.
+func _sides_both(game: FcGame) -> void:
+	var made := game.make_noblock(false)
+	game.remote_feet_fn = Callable()
+	game._ensure_roster()
+	var rules := game.block_rules as GSTeamBlockRules
+	var world: Object = game._begin_hull_world() if made.ok and rules != null else null
+	if world == null or not world.has_method(&"sides"):
+		_check(true, "this gs-sim has no hull world that takes sides: every pair is asked")
+		_check(true, "(nothing to compare)")
+		return
+	rules.side_fn = func(id: Variant) -> Variant: return ["", "1", "2"][int(id) % 3]
+	var asked: Object = ClassDB.instantiate(&"GSSimHullWorld")
+	var differed := 0
+	var met := 0
+	var calls := 0
+	for solid: Vector2i in [Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 0)]:
+		rules.config.team_block = solid.x == 1
+		rules.config.enemy_block = solid.y == 1
+		world = game._begin_hull_world()
+		world.reset_counters()
+		asked.begin(game._roster_ids, game._hull_world_data, game.body_rules.pair_fn, FcGame.HULL_REACH_SQ)
+		for i in game._roster_ids.size():
+			var at: Vector3 = game._roster[i].controller.state.position
+			var told: Array = world.gather(i, at.x, at.y, at.z)
+			met += told.size()
+			if told != asked.gather(i, at.x, at.y, at.z):
+				differed += 1
+		calls += world.counters()[1]
+	_check(met > 0 and differed == 0 and calls == 0, "pairs judged by side meet the hulls gs-team's rules do, with no pair asked",
+		"%d hulls, %d gathers differed, %d pairs asked" % [met, differed, calls])
+	rules.config.enemy_block = true
+	rules.config.command_mode = 2
+	var _held := rules.request(100, [GSTeamBlockRules.Relation.ENEMY], 0, true)
+	world = game._begin_hull_world()
+	world.reset_counters()
+	for i in game._roster_ids.size():
+		var at: Vector3 = game._roster[i].controller.state.position
+		var _boxes: Array = world.gather(i, at.x, at.y, at.z)
+	_check(not rules._overrides.is_empty() and world.counters()[1] > 0, "with a request held the rules are asked again",
+		"%d pairs asked" % world.counters()[1])
+	world.end()
+	asked.end()

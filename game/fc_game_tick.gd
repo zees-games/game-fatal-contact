@@ -142,7 +142,7 @@ func _begin_hull_world() -> Object:
 	var lags := remote_lags_fn if FcHullGrid.enabled else Callable()
 	_hull_world_data = _reads.hulls(_roster, _roster_ids, _hull_world, not FcHullGrid.verify, lagged, lags)
 	_hull_world.begin(_roster_ids, _hull_world_data, body_rules.pair_fn, HULL_REACH_SQ)
-	return _hull_world
+	return _hull_sides.file(_hull_world, _roster_ids, block_rules as GSTeamBlockRules, body_rules.pair_fn)
 
 
 ## Makes the motor batch once and notes whether its gs-player-controller has post_row.

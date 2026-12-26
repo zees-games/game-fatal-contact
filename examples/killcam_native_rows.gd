@@ -7,7 +7,7 @@ const Bodies := preload("../game/fc_killcam_bodies.gd")
 const Native := preload("../game/fc_killcam_native.gd")
 const KillPov := preload("../game/fc_kill_pov.gd")
 
-const CHECKS := 3
+const CHECKS := 4
 const ALPHAS: Array[float] = [0.0, 0.37, 1.0, 1.6, 2.5, -0.4, -1.5, NAN]
 
 
@@ -20,9 +20,10 @@ static func check(suite: GSGameCheckSuite, players: Array) -> void:
 		var _made := Bodies.state_of(p as Node)  # the script makes the marks on its first ask
 	var wrong: Array[String] = []
 	var taken := _compare(players, wrong, "as drawn")
-	suite._check(taken > 0 and wrong.is_empty(), "the killcam's native rows are the script's", "%d of %d taken, %s" % [taken, players.size(), wrong])
+	suite._check(taken > 0 and wrong.is_empty(), "the killcam's native rows are the script's", "%d of %d taken, %s, left for %s" % [taken, players.size(), wrong, Native.refusals()])
 	wrong.clear()
 	taken = 0
+	var clocked := 0  # bodies drawn by their controller's clock that the kernel took
 	for p: Object in players:
 		var was: Array = [p.drawn_alpha, p.interpolate_body, p.aim_held, p.mirrored, p._position_two_back, p.controller.state.crouch_fraction, p.controller.state.velocity]
 		p.interpolate_body = true
@@ -32,7 +33,9 @@ static func check(suite: GSGameCheckSuite, players: Array) -> void:
 			p.aim_held = not p.aim_held
 			p._position_two_back = p.global_position + Vector3(0.7, 0.1, -0.3)
 			p.controller.state.crouch_fraction = 0.61 if p.aim_held else 0.0
-			taken += _compare([p], wrong, "alpha %s" % alpha)
+			var took := _compare([p], wrong, "alpha %s" % alpha)
+			taken += took
+			clocked += took if is_nan(alpha) else 0
 		p.mirrored = not p.mirrored
 		taken += _compare([p], wrong, "mirrored the other way")
 		p.drawn_alpha = was[0]
@@ -43,6 +46,7 @@ static func check(suite: GSGameCheckSuite, players: Array) -> void:
 		p.controller.state.crouch_fraction = was[5]
 		p.controller.state.velocity = was[6]
 	suite._check(taken > 0 and wrong.is_empty(), "and drawn ahead, behind, crouched, aiming or mirrored", "%d taken, %s" % [taken, wrong.slice(0, 4)])
+	suite._check(clocked == players.size() or not Native.tells_refusals(), "a body drawn by its controller's clock is not left for the script", "%d of %d taken, left for %s" % [clocked, players.size(), Native.refusals()])
 	Native.enabled = false
 	var left := Native.record(players, _places(players), {})
 	Native.enabled = true
