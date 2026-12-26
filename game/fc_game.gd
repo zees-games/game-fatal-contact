@@ -15,6 +15,7 @@ func solid_hulls_for(id: int, tick: int = -1) -> Array:
 	return got
 
 
+# native-twin: GSSimHullRows.against
 func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 	var out: Array = []
 	if not body_rules.solid:
@@ -45,6 +46,10 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
 			if rows is PackedFloat64Array:
 				var read: PackedFloat64Array = rows
+				if hull_rows == null:
+					hull_rows = FcHullRows.new(self)
+				if hull_rows.ready(body_rules):
+					return hull_rows.against(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn)
 				for o in range(0, read.size(), 5):
 					_add_hull_at(out, int(read[o]), id, me_at, coarse, read[o + 1] > 0.0, Vector3(read[o + 2], read[o + 3], read[o + 4]))
 				return out

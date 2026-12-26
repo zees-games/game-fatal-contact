@@ -7,6 +7,7 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcHullSides := preload("fc_hull_sides.gd")
 const FcHullNear := preload("fc_hull_near.gd")
+const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
@@ -188,6 +189,8 @@ var _players_stale := true
 var _roster_gen := 0
 ## Set by a client's bridge: names the players a gather outside the loop needs to test. Null: every one.
 var hull_near: FcHullNear = null
+## Turns what [member hull_near] names into hulls; made at the first gather.
+var hull_rows: FcHullRows = null
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
 ## [method _add_hulls_local]'s pair answers this tick, row-major by roster index: 0 unasked, 1 blocks, 2 passes.

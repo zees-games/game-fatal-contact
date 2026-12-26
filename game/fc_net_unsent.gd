@@ -13,23 +13,35 @@ const EVERY := 16
 
 ## Off keeps every copy where it was last seen, as before.
 static var enabled := true
+## Cvar `cl_net_unsent_native`: false walks the players in script.
+static var native := true
+
+const HOOKS: PackedStringArray = ["newest_tick"]
 
 var _hidden: Array[FcPlayerNet] = []
 var _replay := false
 var _until_look := 0
+var _native: Object = null
+var _native_for: GSNetInterpolator = null
 
 
 ## One client tick over [param nets] (player id to FcPlayerNet). Ages are server tick against server tick, both from
 ## snapshots that arrived, so a stalled connection ages nobody.
-# hot-script: returns at once on 15 of 16 ticks unless someone is hidden; then a few reads per player and node visibility, which a native call would only add to.
+# hot-script: returns at once on 15 of 16 ticks unless someone is hidden; then GSSimNetUnsent.step, and this loop without it.
 func step(net: GSNetManager, nets: Dictionary, tick_rate: float) -> void:
+	_until_look -= 1
+	if _hidden.is_empty() and _until_look > 0:
+		return
+	if _answers(net.interpolator):
+		var look := _until_look <= 0
+		if look:
+			_until_look = EVERY
+		_native.step(nets, _hidden, net.interpolator, int(GAP_SEC * tick_rate), enabled, look, _replay)
+		return
 	for i in range(_hidden.size() - 1, -1, -1):
 		var was := _hidden[i]
 		if not is_instance_valid(was) or not is_instance_valid(was.player):
 			_hidden.remove_at(i)
-	_until_look -= 1
-	if _hidden.is_empty() and _until_look > 0:
-		return
 	var now := _own_tick(nets) if enabled else -1
 	var oldest := now - int(GAP_SEC * tick_rate)
 	for i in range(_hidden.size() - 1, -1, -1):
@@ -52,6 +64,17 @@ func step(net: GSNetManager, nets: Dictionary, tick_rate: float) -> void:
 			_hidden.append(other)
 			other.player.unsent = true
 			other.player.visible = _replay
+
+
+## Whether gs-sim takes the whole step: asked once per interpolator, and not of one with its own newest_tick.
+# hot-script: a cached answer, asked again only when the interpolator is another one.
+func _answers(interpolator: GSNetInterpolator) -> bool:
+	if interpolator != _native_for:
+		_native_for = interpolator
+		_native = null
+		if GSSim.has(&"net_unsent") and not GSNativeHooks.overridden(interpolator, GSNetInterpolator, HOOKS, "unsent players"):
+			_native = ClassDB.instantiate(&"GSSimNetUnsent")
+	return native and _native != null
 
 
 ## A replay poses the live bodies itself, so while one plays ([param on]) none is hidden.

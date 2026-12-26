@@ -3,6 +3,8 @@ extends GSSpectatorHost
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
+const FcRosterReads := preload("fc_roster_reads.gd")
+const FcSpectate := preload("fc_spectate.gd")
 
 ## Where a dead player looks.
 ##
@@ -27,6 +29,7 @@ const FcSideLoops := preload("fc_side_loops.gd")
 ## [/codeblock]
 
 const CHANNEL := "arena.spectate"
+const ALIVE_HOOKS: PackedStringArray = ["_is_alive"]
 
 ## The death camera outlasts [member killview_delay] by this, so the freeze camera on the killer never
 ## shows for the frame before the kill view takes over. Never shorter than [constant DEATH_CAM_LEAST]: the clip itself
@@ -70,6 +73,12 @@ func setup() -> GSResult:
 	var res := super.setup()
 	if not res.ok:
 		return res.wrap("arena spectate")
+
+	# By name: a gs-spectate from before its native walks has no such member.
+	var walks: Variant = manager.get(&"native")
+	if walks != null:
+		walks.players_fn = _plain_players
+		walks.plain_fn = FcRosterReads.is_plain
 
 	# Once per game, and INFO because it is the policy an admin is asked about: "why
 	# can I only watch my own team" has its answer in this line.
@@ -167,6 +176,11 @@ func _team_of(key: String) -> int:
 func _is_alive(key: String) -> bool:
 	var player: FcPlayer = game.player_for(int(key))
 	return player != null and player.is_alive()
+
+
+## The players for gs-sim to read `health.alive` from, or null when a subclass answers for them.
+func _plain_players() -> Variant:
+	return null if GSNativeHooks.overridden(self, FcSpectate, ALIVE_HOOKS, "spectate walks") else game._players
 
 
 func _current_tick() -> int:

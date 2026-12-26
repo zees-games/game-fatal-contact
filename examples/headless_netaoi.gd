@@ -4,6 +4,7 @@ extends GSGameCheckSuite
 ## hysteresis, read their cvars live, and describe the same rings gs-net applies.
 
 const FcNetAoi := preload("../game/fc_net_aoi.gd")
+const FcNetUnsent := preload("../game/fc_net_unsent.gd")
 const FcContent := preload("../game/fc_content.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -80,7 +81,10 @@ func _run() -> void:
 	a.far_every = 1
 	_check(a.ring_of(119.0) == 0 and a.ring_of(120.1) == -1 and a.every_for(a.ring_of(119.0)) == 1, "far_every 1: every snapshot to 120 m, nothing past")
 	console.free()
-	_unsent()
+	for native: bool in [true, false]:
+		FcNetUnsent.native = native
+		_unsent()
+	FcNetUnsent.native = true
 	_report()
 
 

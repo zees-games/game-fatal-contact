@@ -10,6 +10,8 @@ const FcSimPool := preload("fc_sim_pool.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcHullNear := preload("fc_hull_near.gd")
+const FcHullRows := preload("fc_hull_rows.gd")
+const FcNetUnsent := preload("fc_net_unsent.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
@@ -538,3 +540,13 @@ func _add_hull_near_cvar() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcHullNear.enabled = new_value.to_float() >= 0.5)
+	add_cvar("cl_hull_rows", "1" if FcHullRows.enabled else "0",
+		"1: gs-sim makes the hulls of the players cl_hull_near names in one call; 0, or an older library: each in script (same hulls)",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcHullRows.enabled = new_value.to_float() >= 0.5)
+	add_cvar("cl_net_unsent_native", "1" if FcNetUnsent.native else "0",
+		"1: gs-sim finds the players the server stopped sending in one call; 0, or an older library: a loop in script (same players)",
+		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void:
+			FcNetUnsent.native = new_value.to_float() >= 0.5)

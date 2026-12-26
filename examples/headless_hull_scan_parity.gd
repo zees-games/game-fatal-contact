@@ -3,6 +3,8 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcHullGrid := preload("../game/fc_hull_grid.gd")
+const FcHullNear := preload("../game/fc_hull_near.gd")
+const FcHullRows := preload("../game/fc_hull_rows.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 
@@ -15,7 +17,7 @@ const REPLAY_TICKS := 4
 const CORRECT_EVERY := 25
 
 const SECTIONS := 1
-const CHECKS := 7
+const CHECKS := 8
 
 var _entered := 0
 var _completed := 0
@@ -66,6 +68,7 @@ func _run() -> void:
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
 	_sides_both(game)
+	_rows_both(game)
 	FcHullGrid.scan_inline = scan_was
 	FcHullGrid.enabled = grid_was
 	remove_child(game)
@@ -216,3 +219,55 @@ func _sides_both(game: FcGame) -> void:
 		"%d pairs asked" % world.counters()[1])
 	world.end()
 	asked.end()
+
+
+## Names seeded rows: players in order, some skipped, some with no reading, the rest a seeded step off where they are.
+class SeededNear extends FcHullNear:
+	var rows := PackedFloat64Array()
+
+	func between(_ids: PackedInt64Array, _gen_now: int, _mover: int, _tick: int, _at: Vector3, _near: float, _reach: float, _cut: float) -> Variant:
+		return rows
+
+
+## gs-sim's one call over the rows gs-net names (`cl_hull_rows`) against `_add_hull_at` for each: the same boxes in the
+## same order, with solid pairs judged by the rules' Callable and without one.
+func _rows_both(game: FcGame) -> void:
+	var stub := SeededNear.new()
+	game.hull_near = stub
+	game.remote_feet_fn = func(_o: int, _m: int, _t: int) -> Variant: return null
+	game.remote_lags_fn = func(_m: int) -> bool: return true
+	var near_was := FcHullNear.enabled
+	var rows_was := FcHullRows.enabled
+	FcHullNear.enabled = true
+	var pair_was: Callable = game.body_rules.pair_fn
+	var met := 0
+	var differed := 0
+	for round_index in 40:
+		game.body_rules.pair_fn = pair_was if round_index % 2 == 0 else func(a: int, b: int) -> bool: return (a + b) % 3 != 0
+		for p: FcPlayer in _players:
+			var at: Vector3 = p.controller.state.position
+			stub.rows = _seeded_rows(at)
+			FcHullRows.enabled = false
+			var slow: Array = game._solid_hulls_for(p.player_id, 5)
+			FcHullRows.enabled = true
+			var fast: Array = game._solid_hulls_for(p.player_id, 5)
+			met += slow.size()
+			if slow != fast:
+				differed += 1
+	game.body_rules.pair_fn = pair_was
+	FcHullNear.enabled = near_was
+	FcHullRows.enabled = rows_was
+	game.hull_near = null
+	_check(met > 0 and differed == 0, "the named players' hulls from one gs-sim call are the script loop's to the bit",
+		"%d hulls, %d gathers differed, native %s" % [met, differed, GSSim.has(&"hull_rows")])
+
+
+func _seeded_rows(at: Vector3) -> PackedFloat64Array:
+	var rows := PackedFloat64Array()
+	for i in _players.size():
+		if _rng.randi_range(0, 3) == 0:
+			continue
+		var known := _rng.randi_range(0, 4) != 0
+		rows.append_array(PackedFloat64Array([i, 1.0 if known else 0.0, at.x + _rng.randf_range(-3.0, 3.0),
+			at.y + _rng.randf_range(-2.0, 2.0), at.z + _rng.randf_range(-3.0, 3.0)]))
+	return rows

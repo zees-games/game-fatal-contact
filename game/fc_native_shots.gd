@@ -6,6 +6,7 @@ extends GSPelletTracer
 const FcPlayer := preload("fc_player.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcShotProof := preload("fc_shot_proof.gd")
 
 const CHANNEL := "fc.native_shots"
 const CLASS := &"GSSimShots"
@@ -14,6 +15,7 @@ const CLASS := &"GSSimShots"
 var enabled := true
 
 var _native: Object = null
+var _proof: FcShotProof = null
 var _stride := 20
 var _missing_logged := false
 ## Pellets walked natively (not sent to the script): what a parity check reads to know the native path ran.
@@ -85,6 +87,7 @@ func _init(manager: GSCombatManager) -> void:
 	_stride = int(ClassDB.class_get_integer_constant(CLASS, &"STRIDE"))
 	_native.call(&"set_world", _world_fn)
 	_has_live = _native.has_method(&"pose_live")
+	_proof = FcShotProof.new(manager)
 
 
 ## Whether pellets are walked natively when [member enabled]: the library is loaded and has the class.
@@ -302,7 +305,11 @@ static func _put_basis(out: PackedFloat64Array, at: int, t: Transform3D) -> void
 
 
 ## Whether the cache still names these sets, their boxes and their entities.
+## native-twin: GSSimShotProof.current
 func _cache_current(sets: Array[GSHitboxSet]) -> bool:
+	var said := _proof.current(sets, _sets, _box_base, _entities, _owner_ids) if _proof != null else FcShotProof.ASK
+	if said != FcShotProof.ASK:
+		return said == FcShotProof.CURRENT
 	if sets.size() != _sets.size():
 		return false
 	for i in sets.size():
