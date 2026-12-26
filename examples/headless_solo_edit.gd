@@ -13,7 +13,7 @@ const FcMapLayer := preload("../game/fc_map_layer.gd")
 const SECTIONS := 4
 const CHECKS := 29
 ## More with gs-vehicle and fc-vehicles linked: a pad placed in the editor reaches the servers.
-const PAD_CHECKS := 4
+const PAD_CHECKS := 5
 const MAP := "dm_pit"
 const ROOT := "user://fc_solo_edit_test"
 const LAYER := "user://map_layers/" + MAP + ".json"
