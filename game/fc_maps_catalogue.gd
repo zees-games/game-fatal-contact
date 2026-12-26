@@ -409,29 +409,21 @@ static func menu_rows(
 	return out
 
 
-## The built-in maps' pictures, `<id>.webp`, 384x192: cut from `RESOLUTION=1536x768 tools/screenshot.sh <id>`.
-const BANNER_DIR := "res://assets/map_banners"
+## The game's map pictures, the same files the start menu draws.
+const PREVIEW_DIR := "res://game/map_previews"
 
-## A map's wide picture for the map menu: the manifest's `meta.banner` (a res://, user:// or pack path) when it
-## names one that loads, else the game's own of that map, else a gradient keyed by the id so each still has its colour.
+## A map's picture for the map menu: the manifest's `meta.banner` (a res://, user:// or pack path) when it names one
+## that loads, else the game's preview of that map, else null and the menu makes its own (it can also download a
+## pack map's).
 static func banner_for(def: GSMapDef) -> Variant:
 	var named := str(def.meta.get("banner", ""))
 	if named != "" and ResourceLoader.exists(named):
 		return named
-	var own := "%s/%s.webp" % [BANNER_DIR, def.id]
-	if ResourceLoader.exists(own):
-		return own
-	var hue := float(hash(String(def.id)) % 360) / 360.0
-	var gradient := Gradient.new()
-	gradient.set_color(0, Color.from_hsv(hue, 0.55, 0.42))
-	gradient.set_color(1, Color.from_hsv(fmod(hue + 0.08, 1.0), 0.6, 0.18))
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = Vector2(0.0, 0.0)
-	texture.fill_to = Vector2(1.0, 1.0)
-	texture.width = 256
-	texture.height = 64
-	return texture
+	for type in ["webp", "jpg", "png"]:
+		var own := "%s/%s.%s" % [PREVIEW_DIR, def.id, type]
+		if ResourceLoader.exists(own):
+			return own
+	return null
 
 
 ## What an imported map is, by id: the surf maps are `surf_*`, gun game `gg-*`, control point `cp-*`/`cp_*`,

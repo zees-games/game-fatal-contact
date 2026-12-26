@@ -440,11 +440,11 @@ func _test_the_map_pictures() -> void:
 		def.id = id
 		var banner: Variant = FcMapsCatalogue.banner_for(def)
 		var picture := load(banner) as Texture2D if banner is String else null
-		if picture == null or picture.get_width() < 256 or picture.get_width() != picture.get_height() * 2:
+		if picture == null or picture.get_width() < 256:
 			flat.append(String(id))
 		seen[banner] = true
 	_check(flat.is_empty() and seen.size() == FcMapsCatalogue.MAP_VERSIONS.size(),
-		"twice as wide as high, as the picker draws them", ", ".join(flat))
+		"each its own, wide enough for the picker", ", ".join(flat))
 	_done()
 
 
