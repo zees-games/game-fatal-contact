@@ -16,6 +16,10 @@ const SHOOTER := 13
 const WALKER := 2
 const BOT := FcGame.BOT_SESSION_BASE + 1
 const FcContent := preload("../game/fc_content.gd")
+const FcAvatars := preload("../game/fc_avatars.gd")
+const FcTeamBodies := preload("../game/fc_team_bodies.gd")
+const MAN := 14
+const BODY_DIR := "res://assets/team_bodies"
 
 var game: FcGame = null
 var veh: Node = null
@@ -54,6 +58,7 @@ func _run() -> void:
 		await _test_run_over_and_seats()
 		await _test_natives()
 		await _test_bot_walk()
+		await _test_gunners()
 		await _test_helicopter()
 	game.queue_free()
 	_report()
@@ -483,6 +488,116 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	car.node.global_transform = at
 	car.health = health
 	sent.free()
+
+
+## Everybody on a mounted gun has both hands on its grips wherever it points, by gs-sim and by the script, and
+## stands or sits where a body fits; a rider without one holds nothing.
+func _test_gunners() -> void:
+	game.add_player(MAN, "Man")
+	await _ticks(2)
+	var man := game.player_for(MAN)
+	var view: Node = load("res://game/fc_vehicle_client.gd").new()
+	view.client = {"game": game}
+	add_child(view)
+	view.set_process(false)
+	var ffa := FcTeamBodies._ffa
+	# The soldiers players wear, when the pack is fetched here, and the short-armed stand-in they fall back to.
+	for body: String in ["fc_swat", "fc_military", ""]:
+		if body != "" and not FileAccess.file_exists(BODY_DIR + "/" + body + ".glb"):
+			print("  SKIP %s on the guns: not fetched here" % body)
+			continue
+		var _registered := FcTeamBodies.register(body, BODY_DIR)
+		FcTeamBodies._ffa = body != ""
+		if man.body_mesh != null:
+			man.remove_child(man.body_mesh)
+			man.body_mesh.free()
+			man.body_mesh = null
+			man.figure = null
+		# The stock look of this player's own key: any other counts as their choice, and no soldier is dealt over it.
+		man.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(FcTeamBodies.look_key(MAN) if body != "" else &"nine"))
+		var who := body if body != "" else "stand-in"
+		_check(man._team_worn == (body + "|ffa" if body != "" else ""), "%s: is what the gunner wears" % who, man._team_worn)
+		for id: String in ["humvee", "tank", "gunboat", "heli"]:
+			veh.pads.apply([{"id": "gun", "vehicle": id, "pos": [0.0, 1.6, 0.0]}])
+			await _ticks(TICK_RATE)
+			var vehicle: Object = null
+			for made: Object in veh.all_vehicles():
+				if made.is_alive() and made.def.id == StringName(id):
+					vehicle = made
+			if not _check(vehicle != null and veh.board(man, vehicle, &"gunner"), "%s: a gunner boards" % id):
+				continue
+			_gunner_hands(view, man, vehicle, "%s %s" % [who, id])
+			if id == "humvee":
+				veh.ask(MAN, 0)
+				await _ticks(2)
+				_check(veh.board(man, vehicle, &"front_passenger"), "humvee: a passenger boards")
+				man.present(1.0 / 60.0)
+				view._pose_rider(MAN, man, vehicle, &"front_passenger")
+				man.present(1.0 / 60.0)
+				_check(not man.held_may_show() and man.figure.hold == 0 and not view._hands.has(MAN), "humvee: a passenger holds no gun", "hold %s" % man.figure.hold)
+			veh.ask(MAN, 0)
+			await _ticks(2)
+	var _reset := FcTeamBodies.register("", "")
+	FcTeamBodies._ffa = ffa
+	view.free()
+	game.remove_player(MAN)
+
+
+func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void:
+	var row: Dictionary = {}
+	for mount: Dictionary in vehicle.def.meta.mounts:
+		if mount.seat == "gunner":
+			row = mount
+	var yaw: Node3D = vehicle.node.get_node(NodePath(str(row.yaw_path)))
+	var pitch: Node3D = vehicle.node.get_node(NodePath(str(row.pitch_path)))
+	var sk: Skeleton3D = man.figure.skeleton()
+	var centre := deg_to_rad(float(row.get("yaw_center_deg", 0.0)))
+	var worst := [0.0, 0.0]
+	var short := -1.0
+	var shortest := ""
+	var facing := 0.0
+	var solved := 0
+	# To the mount's own limits; a full ring is the same all round.
+	var side_on := minf(float(row.yaw_limit_deg), 90.0)
+	for turn: float in [0.0, side_on, -side_on]:
+		for tip: float in [0.0, float(row.pitch_max_deg), float(row.pitch_min_deg)]:
+			yaw.rotation.y = centre + deg_to_rad(turn)
+			pitch.rotation.x = deg_to_rad(tip)
+			for script: int in 2:
+				for i in 20:
+					man.present(1.0 / 60.0)
+					view._pose_rider(MAN, man, vehicle, &"gunner")
+					if script == 1 and view._hands.has(MAN) and view._hands[MAN].native != null:
+						view._hands[MAN].native = null
+				var hands: Object = view._hands.get(MAN)
+				if hands == null or hands.skeleton == null:
+					continue
+				solved += 1
+				for side in 2:
+					var bone := sk.find_bone("Middle1.R" if side == 0 else "Middle1.L")
+					var at: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bone).origin
+					# An arm too short for the gun points at the grip, straight out.
+					var bones: PackedInt32Array = hands._arms.slice(side * 3, side * 3 + 3)
+					var from: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[0]).origin
+					var elbow: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[1]).origin
+					var arm := from.distance_to(elbow) + elbow.distance_to(at)
+					var needed := from.distance_to(hands.grip_at(side))
+					if needed - arm > short:
+						short = needed - arm
+						var into: Transform3D = vehicle.node.global_transform.affine_inverse()
+						shortest = "yaw %d pitch %d side %d, shoulder %s, grip %s" % [turn, tip, side, into * from, into * hands.grip_at(side)]
+					worst[script] = maxf(worst[script], at.distance_to(hands.grip_at(side)) - maxf(needed - arm, 0.0))
+				view._hands.erase(MAN)
+			if row.yaw_path == str(vehicle.def.get_seat(&"gunner").attach_path):
+				var ahead: Vector3 = yaw.global_basis.z.normalized()
+				facing = maxf(facing, rad_to_deg(ahead.angle_to(man.body_mesh.global_basis.z.normalized())))
+	_check(solved == 18, "%s: the gunner's arms are solved" % id, "%d of 18" % solved)
+	_check(worst[0] < 0.03 and worst[1] < 0.03, "%s: both hands stay on the grips" % id, "worst %.3f m, by script %.3f m" % worst)
+	_check(short < 0.0 or id.begins_with("stand-in"), "%s: the grips are within the arms' reach" % id, "%.3f m short at %s" % [short, shortest])
+	_check(facing < 2.0, "%s: a standing gunner turns with the gun" % id, "%.1f degrees off" % facing)
+	_check(not man.held_may_show() and man.figure.hold == 0, "%s: with no gun of their own" % id, "hold %s" % man.figure.hold)
+	yaw.rotation.y = centre
+	pitch.rotation.x = 0.0
 
 
 ## The helicopter's open cabin: the crew of a flying one is shot through the doors over a physics trace (the one an

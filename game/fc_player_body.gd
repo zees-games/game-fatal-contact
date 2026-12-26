@@ -268,8 +268,8 @@ func _mend_body() -> void:
 ## Whether the held gun may be drawn: a live, standing body drawn near enough, whose own skin is drawn. A gun
 ## shown while the figure's skin was hidden (a camera fade or a break hides the skin, not the body) hung in the air.
 func held_may_show() -> bool:
-	# Both hands are on the controls.
-	if _riding == &"drive" or not is_alive() or _fell or beyond_figure or FcWeaponIcons.shared.sprites:
+	# A rider's hands are on the controls, on the mounted gun or in the lap; their own gun cannot fire.
+	if _riding != &"" or not is_alive() or _fell or beyond_figure or FcWeaponIcons.shared.sprites:
 		return false
 	if body_mesh != null and not body_mesh.visible:
 		return false

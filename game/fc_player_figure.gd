@@ -209,7 +209,8 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	# reads where this player is aiming.
 	motion["aim"] = deg_to_rad(drawn.pitch)
 	figure.set_motion(motion)
-	var kind := _figure_hold()
+	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
+	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
 	_figure_hold_rest(kind, drawn)
 	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == HOLD_MELEE:
 		_strike_figure()

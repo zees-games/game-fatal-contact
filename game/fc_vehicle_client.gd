@@ -10,6 +10,7 @@ const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
 const Follow := preload("fc_vehicle_follow.gd")
+const Hands := preload("fc_vehicle_hands.gd")
 const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 ## Frames between two looks at what a vehicle is standing on (~5 Hz at 60).
@@ -38,6 +39,8 @@ var _rounds := 0
 var _kicks := false
 ## player ids whose body this node hid or showed.
 var _bodies: Dictionary = {}
+## Player id -> [Hands], for the gunners of mounted guns that are drawn.
+var _hands: Dictionary = {}
 var _inside := 0
 var _fov := 0.0
 
@@ -331,11 +334,12 @@ func _show_bodies(vehicles: Object) -> void:
 		player.body_mesh.visible = shown
 		_bodies[id] = true
 		if shown:
-			_pose_rider(player, vehicle, held.seat)
+			_pose_rider(id, player, vehicle, held.seat)
 	for id: int in _bodies.keys():
 		if vehicles.seated.has(id):
 			continue
 		_bodies.erase(id)
+		_hands.erase(id)
 		var player = client.game.player_for(id)
 		if player != null and player.body_mesh != null:
 			player.set_riding(&"")
@@ -345,7 +349,7 @@ func _show_bodies(vehicles: Object) -> void:
 
 ## Puts a seen rider on the seat in its pose. Runs after the player has drawn itself (process priority), so this placement is the one on screen.
 # hot-script: transform writes on seated bodies, client only
-func _pose_rider(player: Object, vehicle: Object, seat_id: StringName) -> void:
+func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) -> void:
 	var seat: Object = vehicle.def.get_seat(seat_id)
 	if seat == null or vehicle.node == null:
 		return
@@ -356,9 +360,23 @@ func _pose_rider(player: Object, vehicle: Object, seat_id: StringName) -> void:
 	if pose != &"stand" and player.figure != null:
 		drop = player.figure.seat_height()
 	var facing := float(seat.meta.get("facing_deg", 0.0))
+	var gun: Hands = null
+	if seat.may_fire and not seat.drives and player.figure != null:
+		gun = _hands.get(id)
+		if gun == null or not gun.fits(player.figure, vehicle, seat_id):
+			gun = Hands.new(player.figure, vehicle, seat)
+			_hands[id] = gun
+		# A stander's seat hangs from the gun ring: the body turns round with it.
+		if pose == &"stand" and gun.ring != null:
+			facing += rad_to_deg((vehicle.node.global_basis.orthonormalized().inverse() * gun.ring.global_basis.orthonormalized()).get_euler().y)
+		elif pose != &"stand" and gun.swivel != null:
+			# A sitter swivels on the stool.
+			facing += rad_to_deg(gun.swivel.rotation.y - gun.centre)
 	if frame != null:
 		frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
-		return
-	var hull: Basis = vehicle.node.global_basis.orthonormalized()
-	player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(facing))
-	player.body_mesh.global_position = Input_.seat_position(vehicle, seat_id) - hull.y * drop
+	else:
+		var hull: Basis = vehicle.node.global_basis.orthonormalized()
+		player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(facing))
+		player.body_mesh.global_position = Input_.seat_position(vehicle, seat_id) - hull.y * drop
+	if gun != null:
+		gun.hold()
