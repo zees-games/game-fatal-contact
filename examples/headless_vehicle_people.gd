@@ -357,6 +357,9 @@ func _test_helicopter() -> void:
 	var flying: float = pilot.health.health
 	_shoot(pilot.position + frame.y * 0.7, -frame.x, 12.0)
 	_check(pilot.health.health < flying, "and one through the cockpit side hits the pilot", "%s -> %s" % [flying, pilot.health.health])
+	# Instant respawn is the default: a wait, so that the death can still be seen two ticks later.
+	var wait: float = game.match_node.rules.respawn_delay_sec
+	game.match_node.rules.respawn_delay_sec = 5.0
 	for i in 20:
 		if not gunner.is_alive():
 			break
@@ -365,6 +368,7 @@ func _test_helicopter() -> void:
 	await _ticks(2, [PILOT])
 	_check(not gunner.is_alive() and veh.vehicle_of_player(GUNNER) == null and not heli.occupants.has(&"gunner"),
 		"a dead gunner leaves the seat", "alive %s, seats %s" % [gunner.is_alive(), heli.occupants])
+	game.match_node.rules.respawn_delay_sec = wait
 	var next := game.player_for(SHOOTER)
 	_put(SHOOTER, heli.position() - heli.node.global_basis.x * 2.5)
 	_check(veh.board(next, heli, &"gunner"), "and another takes it")
