@@ -36,9 +36,21 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	eyes_fn = _eyes
 
 
+## Drops the clip of a victim already back on a chosen respawn time: the client would hold it and play it on the next death.
+func collect(time: float, tick: int) -> Array[Dictionary]:
+	var out := super(time, tick)
+	if out.is_empty() or game == null:
+		return out
+	return out.filter(func(c: Dictionary) -> bool:  # perf-lint: allow all only on a tick a clip is ready
+		var p: FcPlayer = game.call(&"player_for", int(c["victim"]))  # perf-lint: allow dynamic_call once per clip
+		return p == null or not _alive(p) or not game.call(&"respawn_time_set", int(c["victim"])))  # perf-lint: allow dynamic_call once per clip
+
+
 ## A client starts the replay cl_killview_delay after the death, not when the clip arrives (post_seconds after it), so
 ## the respawn is held that much longer. The server cannot read a client's cvar: this is the default's worth.
 func _hold(victim: Variant, until: int) -> void:
+	if game != null and game.call(&"respawn_time_set", int(victim)):  # perf-lint: allow dynamic_call once per clip
+		return
 	super(victim, until + ceili(maxf(FcSpectate.killview_delay - rules.post_seconds, 0.0) * float(tick_rate)))
 
 

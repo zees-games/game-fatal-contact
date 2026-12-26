@@ -235,6 +235,7 @@ func _bind_commands_and_cvars() -> void:
 	if game.config_binder != null:
 		game.config_binder.bind_cvars(add_cvar, GSConVar.FLAG_ARCHIVE, console.has_name)
 		game.config_binder.bind_commands(add_command)
+		game.config_binder.field_changed.connect(_on_config_field)
 	var _fl := game.flashlight_conf()
 	if game.flashlight_binder != null:
 		var _fl_cvars := game.flashlight_binder.bind_cvars(add_cvar, GSConVar.FLAG_ARCHIVE, console.has_name)
@@ -357,3 +358,10 @@ func _place_profiler() -> void:
 	var profiler := _Profiler.add(self)
 	_Profiler.install_server(profiler)
 	FcProfilerContext.install(profiler, game, bridge)
+
+## `fc_respawn_delay_sec` changed on a running match: the rules take it from the next death.
+func _on_config_field(key: String, _value: Variant, _source: String) -> void:
+	if key != "respawn_delay_sec" or game.match_node == null or game.match_node.rules == null or game.mode == null:
+		return
+	var sec: float = game.config.respawn_delay_sec
+	game.match_node.rules.respawn_delay_sec = sec if sec >= 0.0 else game.mode.rules.respawn_delay_sec

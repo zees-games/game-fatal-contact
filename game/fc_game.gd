@@ -352,6 +352,15 @@ func _release_held_respawn(id: int) -> GSResult:
 		return GSResult.fail(GSError.CODE_INVALID, "Player %d is still in the respawn delay." % id)  # perf-lint: allow string_build same request, refused
 	return respawn_player(id)
 
+## Whether an operator chose how long [param id] waits to respawn: then that is the wait, and the kill view
+## does not stretch it (an instant respawn drops the clip). With `fc_respawn_delay_sec` -1 it holds as before.
+# hot-script: once per kill view clip
+func respawn_time_set(id: int) -> bool:
+	if config != null and config.respawn_delay_sec >= 0.0:
+		return true
+	var r := respawn_delay.range_for(team_of(id))
+	return r.x > 0.0 or r.y > 0.0
+
 ## Builds [member noblock] over gs-team's rules (its cfg layers; strict fails the boot) for a server or a solo game.
 func make_noblock(strict := GSGameConfigBinder.default_strict()) -> GSResult:
 	var made := GSGameNoblock.create("game-fatal-contact", Callable(self, "block_side"), PackedStringArray(), strict)

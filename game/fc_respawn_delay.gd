@@ -1,6 +1,6 @@
 extends RefCounted
 ## The optional respawn delay after a death (`fc_respawn_min`/`max`, per team `fc_respawn_min_team<N>`/`max`; seconds, 0 = unset).
-## It overrides the mode's own delay only when set; a team's value above 0 beats the global one. Rules: docs/modes.md.
+## It overrides `fc_respawn_delay_sec` (0, at once, by default) only when set; a team's value above 0 beats the global one. Rules: docs/modes.md.
 ## The server picks it, seeded from the victim and the tick, and tells the dead player's client ([FcRespawnWire]).
 
 const FcRespawnWire := preload("fc_respawn_wire.gd")

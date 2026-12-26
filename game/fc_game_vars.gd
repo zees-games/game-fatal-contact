@@ -34,7 +34,7 @@ const HULL_REACH_SQ := 16.0
 ## The server gave a dead player an optional respawn delay ([FcRespawnDelay]); the bridge tells that client.
 signal respawn_wait_started(victim: int, sec: float)
 
-## The optional respawn delay over the mode's own (`fc_respawn_min` and friends); all 0 leaves the mode's delay alone.
+## The respawn delay by team, over `fc_respawn_delay_sec` (`fc_respawn_min` and friends); all 0 leaves that one alone.
 var respawn_delay := FcRespawnDelay.new()
 
 ## The kill view (gs-replay's `mp_killview*`): on in this game. Bound by the module (REPLICATED), followed by the client.

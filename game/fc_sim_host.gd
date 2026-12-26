@@ -403,6 +403,12 @@ static func apply_start(game: Object, mode: StringName) -> void:
 	if chosen.has("fc_vehicles"):
 		game.set(&"vehicles_on", chosen["fc_vehicles"] in [true, 1.0, "1"])  # perf-lint: allow dynamic_call once per match
 		game.call(&"sync_vehicles")  # perf-lint: allow dynamic_call once per match
+	# Module cvars, not config fields: the module takes its cvars' defaults from these (fc_respawn_cvars.gd).
+	var delay: Object = game.get(&"respawn_delay")  # perf-lint: allow dynamic_call once per match
+	for team in range(1, 9):
+		var key := "fc_respawn_min_team%d" % team  # perf-lint: allow string_build once per match
+		if delay != null and chosen.has(key):
+			(delay.get(&"team_min") as Dictionary)[team] = maxf(float(chosen[key]), 0.0)  # perf-lint: allow all once per match
 	var ctf: Object = game.get(&"ctf_rules")  # perf-lint: allow dynamic_call once per match
 	if ctf != null and chosen.has("fc_ctf_capturelimit"):
 		ctf.set(&"capture_limit", maxi(int(chosen["fc_ctf_capturelimit"]), 0))  # perf-lint: allow dynamic_call once per match

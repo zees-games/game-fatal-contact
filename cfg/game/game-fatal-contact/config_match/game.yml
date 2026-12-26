@@ -2,8 +2,8 @@
 # an operator overrides in cfg/server/game/game-fatal-contact/config_match/game.yml. Layers: defaults < this < env < argv.
 
 # --- Match
-# Seconds before a dead player respawns; -1 keeps each mode's own. [-1.0..60.0]
-# respawn_delay_sec: -1.0
+# Seconds before a dead player respawns: 0 is at once, -1 keeps each mode's own. [-1.0..60.0]
+# respawn_delay_sec: 0.0
 # Seconds of protection after a spawn (0.5 works); -1 keeps each mode's own. Default 3. [-1.0..60.0]
 # spawn_protection_sec: 3.0
 # What ends spawn protection early: 0 nothing (it runs its seconds out), 1 the first shot (default: a player ... [0..3]
