@@ -12,7 +12,7 @@ const FcMode := preload("../game/fc_mode.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 13
+const EXPECTED_CHECKS := 14
 const MAP := &"surf_forbidden_ways_2nd"
 
 var _checks := 0
@@ -130,6 +130,7 @@ func _run() -> void:
 	_check(not mio.press_for(_AimAway.new(stand + Vector3(0.0, 1.6, 0.0)), 21), "and the key is not spent on nothing, so a dropped weapon can take it")
 
 	_test_bodies_and_plain(mio, world, player, game)
+	_test_end_setup(mio, world)
 
 	var ok := _failed == 0 and _checks == EXPECTED_CHECKS
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, EXPECTED_CHECKS])
@@ -158,6 +159,15 @@ func _test_bodies_and_plain(mio: Object, world: GSMapWorld, player: Object, game
 	add_child(plain)
 	var _s := plain.setup(FcMap.dm_atrium())
 	_check(plain.map_io == null, "a map with no movers builds no mover world and costs nothing")
+
+
+## A round timer's setup gates open as the world is built (the arena has no setup phase of its own).
+func _test_end_setup(mio: Object, world: GSMapWorld) -> void:
+	var probe := world.io.spawn_record({"classname": "math_counter", "targetname": "setup_probe", "pairs": [], "outputs": []}) as GSMapCounter
+	var _t := world.io.spawn_record({"classname": "team_round_timer", "pairs": [], "outputs": [
+		{"output": "OnSetupFinished", "target": "setup_probe", "input": "Add", "param": "1", "delay": 0.0, "times": -1}]})
+	mio.end_setup()
+	_check(probe.value == 1.0, "a round timer's setup-finished outputs are fired, so setup gates open", str(probe.value))
 
 
 ## Stands in for a player who looks along +Y.

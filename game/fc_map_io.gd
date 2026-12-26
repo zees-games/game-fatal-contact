@@ -82,11 +82,21 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	node.transport.flush_on(node.world.io)
 	use_rules.attach(node.world)
 	node.use = use_rules
+	if game.is_authority:
+		node.end_setup()
 	var root: Variant = game.map.collision_root
 	if root is Node and is_instance_valid(root):
 		var _released := FcBspMap.release_mover_hulls(root, node.world)
 	GSLog.debug(CHANNEL, "movers built", {"map": String(game.map.id), "authority": game.is_authority})
 	return node
+
+
+## A TF map holds its spawns shut (gate doors, a toggled clip over the exit) until its round timer's setup ends.
+## The arena has no setup phase and no such timer, so the timer's outputs are fired once, as the world is built.
+func end_setup() -> void:
+	for e: GSMapEntity in world.io.entities:
+		if e.classname == "team_round_timer":
+			var _fired: GSResult = world.io.raise(e.index, "OnSetupFinished")
 
 
 ## The host runs the logic one tick with the living players as the bodies movers carry, push and crush.
