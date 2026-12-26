@@ -81,6 +81,9 @@ func _build() -> bool:
 	# the next round. headless_match.gd does the same in the same order.
 	_game.match_node.rules.warmup_sec = 0.0
 	_game.match_node.rules.countdown_sec = 0.0
+	# These checks watch the dead: instant respawn, the default, would have them back the same tick.
+	_game.config.respawn_delay_sec = -1.0
+	_game.match_node.rules.respawn_delay_sec = _game.mode.rules.respawn_delay_sec
 
 	for i in range(BOTS):
 		var added := _game.add_player(i + 1, "bot%d" % (i + 1))

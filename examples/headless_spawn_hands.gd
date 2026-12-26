@@ -48,10 +48,14 @@ func _respawn(id: StringName) -> void:
 	await _seconds(1.5)
 	var faced: float = _client._sampler.yaw
 	me.health.invulnerable = false
+	# Instant respawn is the default: a wait, so the holder stays dead until respawned below.
+	var wait: float = game.match_node.rules.respawn_delay_sec
+	game.match_node.rules.respawn_delay_sec = 5.0
 	var _dead: GSResult = FcModTools.slay(game, StringName(str(me.player_id)))
 	_check(not me.is_alive(), "%s: the holder is dead" % id)
 	await _seconds(0.6)
 	var _back: GSResult = game.respawn_player(int(me.player_id))
+	game.match_node.rules.respawn_delay_sec = wait
 	me = _client.get("player")
 	# Faced away from where the last life looked: whatever the arms keep from it in world axes shows.
 	_client._sampler.look_at_angles(faced + 180.0, 0.0)

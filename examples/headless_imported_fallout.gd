@@ -107,7 +107,11 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 	var reach := 0.0
 	var lowest := start.y
 	var spawned := int(_game._spawned_tick.get(player.player_id, -1))
-	var died := false
+	# The signal, not is_alive() after the tick: with no respawn delay (the default since 8517bcdb) a faller killed by the
+	# map is back inside the same tick, and read as a respawn with no death it ended the walk at reach 0.
+	var deaths := [0]
+	var on_death := func(_damage: GSDamage) -> void: deaths[0] += 1
+	player.health.died.connect(on_death)
 	var in_water := false  # a custom mode (swim, ladder): a body there is not walking, its reach is not counted
 	for tick in range(int(TICK_RATE * FALLOUT_WALK)):
 		var move := GSFpsCommand.new()
@@ -118,10 +122,9 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		var here := player.controller.state.position
 		# A respawn is not a way out. The faller is a bot, and gs-bot sends one that stands still a few seconds with no way off back to a spawn
 		# (FcBots.unstrand): surf_flowing's noob room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
-		died = died or not player.is_alive()
 		var spawn_now := int(_game._spawned_tick.get(player.player_id, -1))
 		if spawn_now != spawned:
-			if not died and not in_water:
+			if deaths[0] == 0 and not in_water:
 				break
 			spawned = spawn_now
 		in_water = player.controller.state.mode >= GSFpsState.FIRST_CUSTOM_MODE
@@ -136,5 +139,6 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		lowest = minf(lowest, here.y)
 		if reach >= FALLOUT_OUT_AT:
 			break
+	player.health.died.disconnect(on_death)
 	return [reach, lowest]
 
