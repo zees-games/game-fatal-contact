@@ -2,11 +2,12 @@ extends SceneTree
 
 ## A real match with vehicles: pads for all six kinds on a map with open ground and water, then each is boarded,
 ## driven or flown, its guns fired from every seat, left, destroyed and respawned, and last the bots get them.
-## `gs-bootstrap/tools/gpu.sh shot . xvfb-run -a godot --path . --resolution 1280x720 --script tools/vehicle_play.gd -- --map omaha-v2 [--only tank]` writes screenshots/vehicle_play/. `--textures` stops after the per-tier and rear frames. Every step prints a `PLAY ok|FAIL` line;
+## `gs-bootstrap/tools/gpu.sh shot . xvfb-run -a godot --path . --audio-driver Dummy --resolution 1280x720 --script tools/vehicle_play.gd -- --map omaha-v2 [--only tank]` writes screenshots/vehicle_play/. `--textures` stops after the per-tier and rear frames. Every step prints a `PLAY ok|FAIL` line;
 ## exit 1 on any FAIL.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcBindings := preload("../game/fc_bindings.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const OUT_DIR := "res://screenshots/vehicle_play"
 const IDS := ["tank", "humvee", "jet", "gunboat", "motorcycle", "heli"]
 
@@ -107,11 +108,17 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
 
 
+## Level ground that is drawn: the floor of a map's sky box is solid too, and lies unseen under the terrain.
 func _ground(x: float, z: float, from_y: float) -> Variant:
 	var hit := _ray(Vector3(x, from_y, z), Vector3(x, from_y - 80.0, z))
-	if hit.is_empty() or hit.normal.y < 0.93:
+	if hit.is_empty() or hit.normal.y < 0.93 or FcBspMap.on_sky(root.world_3d.direct_space_state, hit.position, Vector3.DOWN):
 		return null
 	return hit.position
+
+
+## Nothing overhead for 30 m, looked at from both ends: terrain is one-sided, and from under it a ray up meets nothing.
+func _open_above(p: Vector3) -> bool:
+	return _ray(p + Vector3.UP, p + Vector3.UP * 30.0).is_empty() and _ray(p + Vector3.UP * 30.0, p + Vector3.UP).is_empty()
 
 
 ## Metres of clear, level ground from `at` along `dir`.
@@ -136,8 +143,7 @@ func _open_spots(strip: Dictionary) -> Array:
 		for ox in range(-24, 25, 12):
 			for oz in range(-24, 25, 12):
 				var p: Variant = _ground(spawn.origin.x + ox, spawn.origin.z + oz, spawn.origin.y + 3.0)
-				# Under the map there is level ground too: keep to ground with open sky.
-				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _ray(p + Vector3.UP, p + Vector3.UP * 30.0).is_empty():
+				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _open_above(p):
 					continue
 				var room := 99.0
 				var best := 0.0
@@ -178,7 +184,7 @@ func _runway() -> Dictionary:
 		for ox in range(-48, 49, 24):
 			for oz in range(-48, 49, 24):
 				var p: Variant = _ground(spawn.origin.x + ox, spawn.origin.z + oz, spawn.origin.y + 3.0)
-				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _ray(p + Vector3.UP, p + Vector3.UP * 30.0).is_empty():
+				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _open_above(p):
 					continue
 				for n in 16:
 					var a := n * TAU / 16.0
@@ -199,9 +205,19 @@ func _fly_heli(v: Object) -> void:
 	if bot != null:
 		veh.board(bot, v, &"gunner")
 	var start: Vector3 = v.position()
-	await _press([&"gs_fps_forward"], 4.0)
+	# By the simulation's clock: the rotor spools for over 3 s, and a slow frame drops the ticks it owes.
+	var hz := Engine.physics_ticks_per_second
+	Input.action_press(&"gs_fps_forward")
+	for i in hz * 15:
+		await physics_frame
+		if v.node == null or not v.is_alive() or v.position().y > start.y + 8.0:
+			break
+		if i % hz == 0:
+			print("heli t %d rotor %.2f height %.2f sink %.2f at %s" % [i / hz, v.chassis.rotor(), v.position().y - start.y, v.node.linear_velocity.y, v.position()])
+	Input.action_release(&"gs_fps_forward")
 	await _wait(2.0)
-	_check(v.position().y > start.y + 5.0, "heli lifted %.1f m, up.y %.2f" % [v.position().y - start.y, v.node.global_basis.y.y])
+	if not _check(v.node != null and v.is_alive() and v.position().y > start.y + 5.0, "heli lifted %.1f m, rotor %.2f" % [v.position().y - start.y, v.chassis.rotor()]):
+		return
 	await _grab("heli_hover_third")
 	# Level with the cabin and off each side, so the open door and whoever sits in it show.
 	for side: float in [-1.0, 1.0]:
@@ -214,12 +230,25 @@ func _fly_heli(v: Object) -> void:
 		_hold = false
 		if me.camera != null:
 			me.camera.current = true
+	# S held all the way down onto the map's own ground: upright, still, near the height it left and not hurt by it.
+	var whole: float = v.health
 	var high: float = v.position().y
+	var fastest := 0.0
 	Input.action_press(&"gs_fps_back")
-	await _wait(4.0)
+	for i in hz * 25:
+		await physics_frame
+		if v.node == null or not v.is_alive():
+			break
+		fastest = minf(fastest, v.node.linear_velocity.y)
+		if v.position().y < start.y + 1.0 and v.node.linear_velocity.length() < 0.2:
+			break
 	Input.action_release(&"gs_fps_back")
-	await _wait(3.0)
-	_check(v.position().y < high, "heli sank on S: %.1f m to %.1f m, up.y %.2f" % [high - start.y, v.position().y - start.y, v.node.global_basis.y.y])
+	await _wait(1.0)
+	var alive: bool = v.node != null and v.is_alive()
+	_check(alive and absf(v.position().y - start.y) < 1.5 and v.node.global_basis.y.y > 0.95 and v.node.linear_velocity.length() < 0.3 and v.health >= whole,
+		"heli landed on the map: %s" % ("from %.1f m to %.1f m off its pad's height, up.y %.2f, %.2f m/s, fastest sink %.1f, health %.0f of %.0f" % [
+			high - start.y, v.position().y - start.y, v.node.global_basis.y.y, v.node.linear_velocity.length(), fastest, v.health, whole] if alive else "destroyed"))
+	await _grab("heli_landed")
 	if bot != null and veh.vehicle_of_player(mate) == v:
 		veh.spawner.ride.exit(v, StringName(str(mate)))
 
@@ -652,13 +681,16 @@ func _run() -> void:
 		game = client.get("game")
 		if game != null and game.map != null and client.get("player") != null:
 			break
+	print("vehicle_play: booted at %d ms, player %s" % [Time.get_ticks_msec(), client.get("player") != null])
 	var _changed = game.change_map(load("res://maps/fc_map.gd").by_id(StringName(_map)))
 	await _wait(3.0)
+	print("vehicle_play: map changed at %d ms" % Time.get_ticks_msec())
 	var gate: Object = client.get("gate")
 	for i in 240:
 		if gate == null or gate.call(&"is_open"):
 			break
 		await _wait(0.25)
+	print("vehicle_play: gate open at %d ms" % Time.get_ticks_msec())
 	game.vehicles_on = true
 	game.sync_vehicles()
 	await _wait(1.0)
@@ -675,12 +707,16 @@ func _run() -> void:
 	_cam.fov = 60.0
 	root.add_child(_cam)
 
-	var strip := _runway()
+	var only := OS.get_cmdline_user_args().find("--only")
+	var flies_jet := only < 0 or OS.get_cmdline_user_args()[only + 1] == "jet"
+	var strip := _runway() if flies_jet else {}
 	var spots := _open_spots(strip)
 	var water: Variant = _boat_spot()
 	_check(spots.size() == 4, "open spots: %s" % [spots])
 	_check(water != null, "deep water at %s of %d volumes" % [water, game.map.mechanics.water.size()])
-	_check(float(strip.get("run", 0.0)) >= 150.0, "a runway: %s" % strip)
+	if flies_jet:
+		_check(float(strip.get("run", 0.0)) >= 150.0, "a runway: %s" % strip)
+	print("vehicle_play: spots found at %d ms" % Time.get_ticks_msec())
 	var pads: Array = []
 	if not strip.is_empty():
 		pads.append({"id": "p_jet", "vehicle": "jet", "pos": [strip.at.x, strip.at.y + 1.2, strip.at.z], "yaw": strip.yaw, "respawn_sec": 4.0, "abandon_sec": 600.0})
@@ -699,7 +735,6 @@ func _run() -> void:
 	for v: Object in veh.all_vehicles():
 		print("rest %s at %s up.y %.2f speed %.1f" % [v.def.id, v.position(), v.node.global_basis.y.y, v.speed()])
 		await _outside("%s_parked" % v.def.id, v.position(), 7.0, 3.0)
-	var only := OS.get_cmdline_user_args().find("--only")
 	await _tier_shots("" if only < 0 else OS.get_cmdline_user_args()[only + 1])
 	if OS.get_cmdline_user_args().has("--textures"):
 		print("vehicle_play: %d FAIL" % _fails)
