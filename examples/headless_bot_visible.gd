@@ -61,6 +61,9 @@ func _run() -> void:
 		await _wait(0.1)
 		gm = _client.get("game")
 	gm.match_node.rules.min_players = 1
+	# The bots have to stay down to be looked at: instant respawn, the default, stands them up at once.
+	gm.config.respawn_delay_sec = -1.0
+	gm.match_node.rules.respawn_delay_sec = gm.mode.rules.respawn_delay_sec
 	var live := false
 	for i in 1200:
 		await _wait(0.1)
