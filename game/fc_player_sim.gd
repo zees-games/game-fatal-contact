@@ -163,7 +163,7 @@ func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 	var intent: Vector3 = view.right * movement_command.move.x + view.forward * movement_command.move.y
 	ladder.wish = Vector3(intent.x, 0.0, intent.z).normalized()
 	_hull_tick = tick
-	controller.apply_command(movement_command)
+	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
 	if fine:
 		FcFrameProbe.add(&"p_pre", t_fine)
 
@@ -184,7 +184,7 @@ func pre_row(tick: int, delta: float, movement_command: GSFpsCommand, row: Packe
 	row[at + 11] = movement_command.move.x
 	row[at + 12] = movement_command.move.y
 	_hull_tick = tick
-	controller.apply_command(movement_command)
+	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
 	if fine:
 		FcFrameProbe.add(&"p_pre", t_fine)
 	var f: PackedFloat64Array = s._f  # gs-player-controller 36 columns; the floor (39) has them
@@ -214,7 +214,7 @@ func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array
 	row[at + 4] = movement_command.move.x
 	row[at + 5] = movement_command.move.y
 	_hull_tick = tick
-	controller.apply_command(movement_command)
+	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
 	row[at] = body_last_tick
 	row[at + 1] = body_every
 	row[at + 2] = controller.current_command.buttons
