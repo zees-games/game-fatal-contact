@@ -10,6 +10,8 @@ const SOUNDS: Array[StringName] = [&"breath_in", &"breath_out", &"breath_gasp"]
 const SOUND_DIR := "res://addons/fc_weapons/assets/sounds/breath"
 
 var _aim: RefCounted = null
+## Whether the last [method take_dash] took the key; the state then still has to hear that it came up.
+var _took := false
 
 
 static func available() -> bool:
@@ -82,6 +84,9 @@ func frame(delta: float, game: Object, player: Object, sampler: GSFpsSampler, au
 ## undoes the press for a sprint toggle. Call after the aim is read for this tick. [param drives] false (typing, a
 ## menu) means no key is held. With dash on, the key stays taken after unscoping until it comes up.
 func take_dash(move: GSFpsCommand, player: Object, sampler: GSFpsSampler, key_held: bool, drives: bool) -> void:
+	# No key and none taken: the answer is no and the state has nothing to forget. That is nearly every tick.
+	if not _took and not (drives and (key_held or move.is_pressed(GSFpsCommand.BUTTON_SPRINT))):
+		return
 	var controller := player.get(&"controller") as GSFpsController if player != null else null
 	if _aim == null or controller == null:
 		return
@@ -90,7 +95,8 @@ func take_dash(move: GSFpsCommand, player: Object, sampler: GSFpsSampler, key_he
 	var held := drives and (key_held or (not tunables.sprint_toggle and move.is_pressed(GSFpsCommand.BUTTON_SPRINT)))
 	var arsenal: GSWeaponArsenal = player.get(&"arsenal")
 	var def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
-	if not bool(_aim.call(&"takes_key", def, bool(player.get(&"aim_held")), held, tunables.dash_enabled)): # perf-lint: allow dynamic_call
+	_took = bool(_aim.call(&"takes_key", def, bool(player.get(&"aim_held")), held, tunables.dash_enabled)) # perf-lint: allow dynamic_call
+	if not _took:
 		return
 	move.set_button(GSFpsCommand.BUTTON_SPRINT, false)
 	if tunables.sprint_toggle and sampler != null:
