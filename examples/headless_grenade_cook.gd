@@ -68,6 +68,9 @@ func _run() -> void:
 	_check(_game.setup(FcMap.dm_atrium()).ok, "a game sets up")
 	_game.start(0)
 	_game.match_node.rules.warmup_sec = 0.0
+	# Respawn at once is the default, and the holder's death is what is read.
+	_game.config.respawn_delay_sec = -1.0
+	_game.match_node.rules.respawn_delay_sec = _game.mode.rules.respawn_delay_sec
 	var _a := _game.add_player(ME, "A")
 	# Play has to be live, warmup refuses all damage: that wants somebody on the other side.
 	var _b := _game.add_player(ME + 1, "B")
