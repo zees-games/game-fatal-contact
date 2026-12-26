@@ -1,15 +1,19 @@
 extends Node
-## Records every bone of an FC avatar on every 60 fps frame through scripted moves, driven the way fc_player_figure.gd drives a watched body.
-## Prints the recording as gzip + base64 lines ("MREC ..."); tools/motion_report.py reads the log.
-## Run: hv <worktree> scene res://tools/motion_record.tscn
+## The lab half of the motion course: one avatar (or two) on no map, no server, driven the way fc_player_figure.gd
+## drives a watched body, recorded by recorder.gd. Prints the recording as gzip + base64 lines ("MREC ..."), since the
+## run may be on another box; report.py and compare.py read the log.
+## Run: hv <worktree> scene res://tools/motion_course/lab.tscn > lab.log
+##      python3 -I tools/motion_course/report.py lab.log --save screenshots/motion_course/<run>
 
+## Bump on any change to what a scenario does. Written as a negative course_version, so a lab run never compares with a course run.
+const VERSION := 1
 const DT := 1.0 / 60.0
 
 var _t: Object
 var _figure_script: GDScript
 var _team_bodies: GDScript
 var _fingers: GDScript
-var _out := {}
+var _recorder: RefCounted = (load("res://tools/motion_course/recorder.gd") as GDScript).new()
 
 
 func _ready() -> void:
@@ -23,7 +27,7 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	await _run_all()
-	var bytes := JSON.stringify(_out).to_utf8_buffer()
+	var bytes: PackedByteArray = JSON.stringify(_recorder.call(&"data", -VERSION)).to_utf8_buffer()
 	var packed := Marshalls.raw_to_base64(bytes.compress(FileAccess.COMPRESSION_GZIP))
 	for i in range(0, packed.length(), 4000):
 		print("MREC " + packed.substr(i, 4000))
@@ -124,46 +128,49 @@ func _step(s: Dictionary, c: Dictionary) -> void:
 	figure.call(&"animate", Vector2(v.x, v.z).length(), DT)
 
 
-func _sample(s: Dictionary, sk: Skeleton3D, frames: Array, t: float) -> void:
-	sk.force_update_all_bone_transforms()
-	var q := PackedFloat64Array()
-	var p := PackedFloat64Array()
-	for b in sk.get_bone_count():
-		var r := sk.get_bone_pose_rotation(b)
-		var at := sk.global_transform * sk.get_bone_global_pose(b)
-		var gq := at.basis.get_rotation_quaternion()
-		q.append_array([r.x, r.y, r.z, r.w, gq.x, gq.y, gq.z, gq.w])
-		p.append_array([at.origin.x, at.origin.y, at.origin.z])
-	frames.append({"t": t, "root": [s.pos.x, s.pos.y, s.pos.z, s.yaw], "speed": Vector2(s.vel.x, s.vel.z).length(), "air": s.air, "q": q, "p": p})
+## Marks on the recording each control that has just been pressed, and the movement being let go.
+func _mark(now: Dictionary, last: Dictionary) -> void:
+	for key: String in ["move", "jump", "crouch", "aim", "fire", "reload", "flinch"]:
+		var held: bool = _held(now, key)
+		if held and not _held(last, key):
+			_recorder.call(&"event", "hit" if key == "flinch" else key)
+		elif key == "move" and not held and _held(last, key):
+			_recorder.call(&"event", "release")
+
+
+func _held(c: Dictionary, key: String) -> bool:
+	match key:
+		"move":
+			return c.get("move", Vector2.ZERO) != Vector2.ZERO
+		"aim":
+			return absf(c.get("aim", 0.0)) > 0.001
+	return c.get(key, false)
 
 
 ## [param script] returns the controls at a time in seconds. One second of standing is run first and not kept.
 func _scenario(name: String, seconds: float, script: Callable, ids: Array = [1]) -> void:
 	var bodies: Array = []
-	var rows: Array = []
-	for i in ids.size():
+	var last: Array = []
+	for i: int in ids.size():
 		bodies.append(_state(ids[i], Vector3(i * 2.0, 0.0, 0.0)))
-		rows.append([])
-	for i in 60:
+		last.append({})
+	for i: int in 60:
 		for s: Dictionary in bodies:
 			_step(s, {})
 		await get_tree().process_frame
-	for i in int(seconds / DT):
-		var t := i * DT
-		for n in bodies.size():
+	for i: int in int(seconds / DT):
+		var t: float = i * DT
+		for n: int in bodies.size():
 			var s: Dictionary = bodies[n]
-			_step(s, script.call(t))
-			var sk: Skeleton3D = s.figure.call(&"skeleton")
-			_sample(s, sk, rows[n], t)
+			var controls: Dictionary = script.call(t)
+			_step(s, controls)
+			var figure: Node3D = s.figure
+			_recorder.call(&"begin", name if n == 0 else "%s@%d" % [name, n + 1], figure.call(&"skeleton"))
+			_mark(controls, last[n])
+			last[n] = controls
+			_recorder.call(&"sample", t, figure.transform, Vector2(s.vel.x, s.vel.z).length(), s.air)
 		await get_tree().process_frame
-	var sk0: Skeleton3D = bodies[0].figure.call(&"skeleton")
-	var bones: Array = []
-	var parents: Array = []
-	for b in sk0.get_bone_count():
-		bones.append(sk0.get_bone_name(b))
-		parents.append(sk0.get_bone_parent(b))
-	_out[name] = {"bones": bones, "parents": parents, "from_art": bodies[0].figure.get(&"from_art"), "bodies": rows}
-	print("recorded ", name, " bones=", bones.size())
+	print("recorded ", name)
 	for s: Dictionary in bodies:
 		s.figure.queue_free()
 
