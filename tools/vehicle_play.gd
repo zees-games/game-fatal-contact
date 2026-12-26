@@ -54,6 +54,8 @@ func _wait(sec: float) -> void:
 
 
 func _grab(name: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await process_frame
 	await process_frame
 	await RenderingServer.frame_post_draw
@@ -212,8 +214,12 @@ func _fly_heli(v: Object) -> void:
 		_hold = false
 		if me.camera != null:
 			me.camera.current = true
-	await _press([&"gs_fps_back"], 4.0)
+	var high: float = v.position().y
+	Input.action_press(&"gs_fps_back")
+	await _wait(4.0)
+	Input.action_release(&"gs_fps_back")
 	await _wait(3.0)
+	_check(v.position().y < high, "heli sank on S: %.1f m to %.1f m, up.y %.2f" % [high - start.y, v.position().y - start.y, v.node.global_basis.y.y])
 	if bot != null and veh.vehicle_of_player(mate) == v:
 		veh.spawner.ride.exit(v, StringName(str(mate)))
 
@@ -465,10 +471,8 @@ func _one(id: String) -> void:
 	var total: int = v.def.seats.size()
 	var held: Array = [_seat_of(v)]
 	await _shoot(id, v, _seat_of(v))
-	# The jet flies last, on its own, so the seats and the exit are tried on the ground.
-	if id == "heli":
-		await _fly_heli(v)
-	elif id != "jet":
+	# The helicopter and the jet fly last, so the seats and the exit are tried on the ground.
+	if id != "heli" and id != "jet":
 		await _drive(id, v)
 	for i in total - 1:
 		await _event(FcBindings.VEHICLE_SEAT)
@@ -517,6 +521,10 @@ func _one(id: String) -> void:
 		var back: Object = await _board(id)
 		if back != null:
 			await _fly(back)
+	if id == "heli" and again != null:
+		var crewed: Object = await _board(id)
+		if crewed != null:
+			await _fly_heli(crewed)
 
 
 func _bots_phase() -> void:
@@ -677,7 +685,8 @@ func _run() -> void:
 	if not strip.is_empty():
 		pads.append({"id": "p_jet", "vehicle": "jet", "pos": [strip.at.x, strip.at.y + 1.2, strip.at.z], "yaw": strip.yaw, "respawn_sec": 4.0, "abandon_sec": 600.0})
 	var k := 0
-	for id: String in ["tank", "humvee", "motorcycle"]:
+	# The helicopter first: its rotor needs the roomiest spot.
+	for id: String in ["heli", "tank", "humvee", "motorcycle"]:
 		if k >= spots.size():
 			break
 		var s: Dictionary = spots[k]
