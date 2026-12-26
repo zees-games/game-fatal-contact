@@ -52,10 +52,6 @@ var local_console: GSConsoleLocal = null
 var _look: GSFpsTunables = null
 
 
-## The player whose camera the motion settings move. See [method bind_camera_motion].
-var _camera_player: Node = null
-
-
 ## The HUD's crosshair, and the arm length it was built with. See [method bind_crosshair].
 var _crosshair: GSCrosshair = null
 var _crosshair_length: float = 0.0
@@ -343,6 +339,7 @@ func _apply_look() -> void:
 ## setting nobody applies is a slider that moves nothing.
 func bind_camera_motion(player: Node) -> void:
 	_camera_player = player
+	_hear_local_gear()
 	_apply_camera_motion()
 
 
@@ -418,6 +415,8 @@ func _build_audio() -> GSResult:
 	# The loudest stock step carries 32 m, and no rule here reads a step: a body past
 	# earshot costs no ground ray per tick (32 players made 31 of them).
 	steps.hear_distance = 36.0
+	# A body not followed yet is heard in light kit ([method _follow_gear] names the rest).
+	steps.default_gear = &"light"
 	add_child(steps)
 	ambience = GSAudioAmbience.new()
 	ambience.name = "Ambience"

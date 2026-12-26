@@ -169,6 +169,51 @@ func _test_audio_is_a_firefight() -> void:
 	_audio_firefight_rest()
 
 
+func _test_gear_follows_the_weapon() -> void:
+	_section("A walking body is heard carrying what it holds")
+	var g := FcGame.new()
+	g.is_authority = true
+	g.headless = true
+	g.register_service = false
+	add_child(g)
+	g.setup(FcMap.dm_box())
+	var me: FcPlayer = g.add_player(6, "x").value
+	var p := _make()
+	p.bind_camera_motion(me)
+	p.keep_walkers([me])
+	p.keep_walkers([me])
+	_check(p.steps.local_body == me, "the adopted player's gear is the local one")
+	var classes := {AwWeaponIds.SLOT_MELEE: &"melee", AwWeaponIds.SLOT_SIDEARM: &"pistol", AwWeaponIds.SLOT_PRIMARY: &"rifle"}
+	var seen := 0
+	for slot: int in classes:
+		for id: Variant in me.arsenal.catalogue.ids():
+			var def := me.arsenal.catalogue.get_def(id)
+			if def.slot != slot:
+				continue
+			var _g := me.arsenal.give(id)
+			var _s := me.arsenal.equip(slot)
+			var heard: StringName = p.steps._gear.get(me, &"")
+			_check(me.arsenal.current_def() == def and heard == classes[slot],
+				"holding %s is heard as %s (%s)" % [id, classes[slot], heard])
+			seen += 1
+			break
+	_check(seen == classes.size(), "a weapon of every class was tried (%d)" % seen)
+	me.mirrored = true
+	me.mirror_weapon = &""
+	_check(p.gear_of(me) == &"light", "empty hands and no kit are light")
+	me.health.armour = 50.0
+	me.health.armour_changed.emit(50.0)
+	_check(p.steps._gear.get(me) == &"tactical", "armour is heard where the weapon does not say")
+	for id: Variant in me.arsenal.catalogue.ids():
+		if me.arsenal.catalogue.get_def(id).slot == AwWeaponIds.SLOT_SIDEARM:
+			me.mirror_weapon = id
+			break
+	_check(p.steps._gear.get(me) == &"pistol", "a mirrored player is heard as the snapshot's weapon")
+	p.queue_free()
+	g.queue_free()
+	_done()
+
+
 func _check_recipes_cover_ids(cat: GSAudioCatalogue, recipes: Dictionary) -> void:
 	var uncovered: Array[String] = []
 	for id in cat.ids():

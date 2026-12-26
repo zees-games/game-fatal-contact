@@ -37,6 +37,7 @@ var mirrored: bool = false:
 		mirrored = value
 		if _row_armed:
 			_row_drop()
+signal mirror_weapon_changed
 var mirror_weapon: StringName = &"":
 	set(value):
 		if value == mirror_weapon:
@@ -44,6 +45,7 @@ var mirror_weapon: StringName = &"":
 		mirror_weapon = value
 		if _row_armed:
 			_row_drop()
+		mirror_weapon_changed.emit()
 var mirror_fire_seq: int = 0:
 	set(value):
 		if value == mirror_fire_seq:

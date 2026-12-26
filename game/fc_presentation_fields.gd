@@ -71,9 +71,12 @@ var audio: GSAudioManager = null
 var announcer := FcAnnouncer.new()
 
 
-## Everybody's footsteps by surface and a bed per map: gs-audio's stock (Kenney's footsteps
+## Everybody's footsteps by surface, their gear, and a bed per map: gs-audio's stock (recorded footsteps
 ## and generated beds, CC0; the addon's stock/CREDITS.md).
 var steps: GSAudioFootsteps = null
+## The player whose camera the motion settings move and whose gear is the local one. See [code]bind_camera_motion[/code].
+var _camera_player: Node = null
+const FcStepGear := preload("fc_step_gear.gd")
 var ambience: GSAudioAmbience = null
 
 

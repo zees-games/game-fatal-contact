@@ -327,9 +327,53 @@ static func bed_for(map_id: StringName) -> StringName:
 
 ## Everybody on the map steps, once a frame: players and bots, each grounded by a ray (a
 ## mirrored player's controller is never ticked here, so its own answer is stale).
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
 func keep_walkers(bodies: Array) -> void:
+	if steps == null:
+		return
+	steps.keep(bodies)
+	_hear_local_gear()
+	for body: Variant in bodies:
+		if body is FcPlayer:
+			_follow_gear(body as FcPlayer)
+
+
+## The gear class [param player] is heard carrying; a game with its own kit overrides this.
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
+func gear_of(player: FcPlayer) -> StringName:
+	return FcStepGear.of_player(player)
+
+
+## Keeps [param player]'s gear class right from their own change signals, connected once, and sets it now.
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
+func _follow_gear(player: FcPlayer) -> void:
+	if not player.mirror_weapon_changed.is_connected(_wear):
+		var _c := player.mirror_weapon_changed.connect(_wear.bind(player))  # perf-lint: allow dynamic_call bound once per player when first followed
+	# By name: an older gs-weapon has no held_changed.
+	var arsenal := player.arsenal
+	if arsenal != null and arsenal.has_signal(&"held_changed") and not arsenal.is_connected(&"held_changed", _wear): # perf-lint: allow dynamic_call once per player, and an older gs-weapon has no such signal
+		var _c := arsenal.connect(&"held_changed", _wear.bind(player)) # perf-lint: allow dynamic_call once per player, and an older gs-weapon has no such signal
+	if player.health != null and not player.health.armour_changed.is_connected(_wear_armour):
+		var _c := player.health.armour_changed.connect(_wear_armour.bind(player))  # perf-lint: allow dynamic_call bound once per player when first followed
+	_wear(player)
+
+
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
+func _wear(player: FcPlayer) -> void:
+	if steps != null and is_instance_valid(player):
+		steps.set_gear(player, gear_of(player))
+
+
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
+func _wear_armour(_armour: float, player: FcPlayer) -> void:
+	_wear(player)
+
+
+## The player at this screen is heard by their own gear ids, at any distance.
+# hot-script: runs on a join, a leave or a change of weapon or armour, never per frame
+func _hear_local_gear() -> void:
 	if steps != null:
-		steps.keep(bodies)
+		steps.local_body = _camera_player as Node3D if is_instance_valid(_camera_player) else null
 
 
 ## [code]cl_walkers_on_change 0[/code]: the footsteps compare every body against their list on every frame.

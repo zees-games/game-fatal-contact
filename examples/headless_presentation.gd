@@ -25,6 +25,7 @@ func _run() -> void:
 	_test_schema()
 	_test_the_weapon_art_is_vendored()
 	_test_audio_is_a_firefight()
+	_test_gear_follows_the_weapon()
 	_test_ambience_is_quiet_and_obeys_settings()
 	_test_effects_and_the_player_who_asked_for_none()
 	await _test_a_shot_is_drawn()
