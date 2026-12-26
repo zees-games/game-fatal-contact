@@ -48,6 +48,12 @@ var _last_hit: Dictionary = {}
 var _ground: Node3D = null
 ## Lets jets out of an imported map's sky box.
 var _air: Node = null
+## gs-sim's twins of _shoot_vehicles' casts and _enemy_of's scan; null where the library has none.
+var _shots: Object = null
+var _crowd: Object = null
+var _natives_probed := false
+## How far past its box a hull can still be struck (a turned barrel).
+const HULL_MARGIN := 3.0
 
 
 func _ready() -> void:
@@ -186,6 +192,10 @@ func _enemy_of(bot: Variant, from: Vector3) -> Variant:
 	var me = _player_of(bot)
 	if me == null:
 		return null
+	_probe_natives()
+	if _crowd != null:
+		var found: Variant = _crowd.nearest_enemy(game.players(), me, from, game.team_of)
+		return null if found == null else found.position + Vector3.UP
 	var team: int = game.team_of(me.player_id)
 	var best: Variant = null
 	var best_d := INF
@@ -456,8 +466,11 @@ func after_players(delta: float, shots: Array) -> void:
 		player.position = at
 	for held: RefCounted in mounts.values():
 		held.step(delta)
-	for shot in shots:
-		_shoot_vehicles(shot)
+	if not shots.is_empty() and not all_vehicles().is_empty():
+		_probe_natives()
+		_load_hulls()
+		for shot in shots:
+			_shoot_vehicles(shot, false)
 	people.run_over(delta)
 	if _air != null and game.current_tick() % 16 == 0:
 		_lose_the_strays()
@@ -480,18 +493,58 @@ func _lose_the_strays() -> void:
 			game.combat.apply_damage(damage)
 
 
-func _shoot_vehicles(shot: GSShot) -> void:
+func _probe_natives() -> void:
+	if not _natives_probed:
+		_natives_probed = true
+		Input_.probe_rider()
+		_shots = Input_.native(&"GSSimVehicleShots")
+		_crowd = Input_.native(&"GSSimVehicleCrowd")
+
+
+## Where every hull is and how far it reaches, for the casts: a pellet near none of them is not cast.
+func _load_hulls() -> void:
+	if _shots == null:
+		return
+	var at := PackedVector3Array()
+	var reach := PackedFloat64Array()
+	for vehicle in all_vehicles():
+		if vehicle.node == null:
+			continue
+		var box: AABB = vehicle.hull()
+		at.append(vehicle.node.global_position)
+		reach.append(box.get_center().length() + box.size.length() * 0.5 + HULL_MARGIN)
+	_shots.hulls(at, reach)
+
+
+## [param fresh] reads the hulls again: the tick's own shots share one reading.
+func _shoot_vehicles(shot: GSShot, fresh := true) -> void:
 	var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
+	_probe_natives()
+	if _shots != null:
+		if fresh:
+			_load_hulls()
+		var directions: Array = shot.pellets if not shot.pellets.is_empty() else [shot.direction]
+		var from := 0
+		while true:
+			var found: Array = _shots.next(space, shot.origin, directions, shot.max_range, from)
+			if found.is_empty():
+				return
+			_struck(shot, found[1])
+			from = int(found[0]) + 1
 	for direction: Vector3 in (shot.pellets if not shot.pellets.is_empty() else [shot.direction]):
 		var query := PhysicsRayQueryParameters3D.create(shot.origin, shot.origin + direction * shot.max_range)
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			continue
-		var vehicle = spawner.vehicle_for_node(hit.collider)
-		if vehicle == null or seated.get(shot.attacker, {}).get("vehicle", 0) == vehicle.instance_id:
-			continue
-		var scale := float(vehicle.def.meta.get("bullet_scale", TANK_BULLET_SCALE if vehicle.def.id == &"tank" else BULLET_SCALE))
-		hurt(vehicle, shot.damage * scale, shot.attacker, shot.weapon_id)
+		_struck(shot, hit.collider)
+
+
+func _struck(shot: GSShot, collider: Object) -> void:
+	var vehicle = spawner.vehicle_for_node(collider)
+	if vehicle == null or seated.get(shot.attacker, {}).get("vehicle", 0) == vehicle.instance_id:
+		return
+	var scale := float(vehicle.def.meta.get("bullet_scale", TANK_BULLET_SCALE if vehicle.def.id == &"tank" else BULLET_SCALE))
+	hurt(vehicle, shot.damage * scale, shot.attacker, shot.weapon_id)
 
 
 func hurt(vehicle: Object, amount: float, attacker: int, weapon: StringName) -> void:

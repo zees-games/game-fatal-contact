@@ -24,6 +24,8 @@ var seen := PackedInt64Array()
 ## `net_rider_<seat>`, made once.
 var riders: Array[StringName] = []
 var _sync: GDScript = null
+## gs-sim's twin of the pull below; null where the library has none.
+var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
 
 
 func _get(property: StringName) -> Variant:
@@ -89,10 +91,13 @@ func pull() -> void:
 	values[&"net_present"] = present
 	if not present:
 		return
-	_sync.pull(live, self)
 	var held: RefCounted = owner_node.mounts.get(live.instance_id)
 	if held != null:
 		held.pull(self)
+	if _wire != null:
+		_wire.pull(live, values, riders)
+		return
+	_sync.pull(live, self)
 	var seats: Array = live.def.seats
 	for i in seats.size():
 		values[riders[i]] = String(live.occupants.get(seats[i].id, &"0")).to_int()

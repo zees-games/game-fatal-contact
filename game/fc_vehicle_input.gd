@@ -36,6 +36,21 @@ static func hull_aim(vehicle: Object, yaw: float, pitch: float) -> Vector2:
 	return Vector2(atan2(-local.x, -local.z), asin(clampf(local.y, -1.0, 1.0)))
 
 
+## The gs-sim class of this name, or null where the library has none: the script beside each call is the fallback.
+static func native(name: StringName) -> Object:
+	return ClassDB.instantiate(name) if ClassDB.class_exists(name) else null
+
+
+static var rider: Object = null
+static var _rider_probed := false
+
+
+static func probe_rider() -> void:
+	if not _rider_probed:
+		_rider_probed = true
+		rider = native(&"GSSimVehicleRider")
+
+
 static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) -> void:
 	var pair: Array = commands.get(id, [])
 	if pair.size() < 2:
@@ -45,24 +60,50 @@ static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 	var fire: GSWeaponCommand = pair[1]
 	var held: Dictionary = owner.seated[id]
 	var seat = vehicle.def.get_seat(held.seat)
-	var aim := hull_aim(vehicle, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
+	probe_rider()
+	var aim := Vector2.ZERO
 	if seat != null and seat.drives:
-		var command: Object = load(COMMAND).new()
-		command.throttle = clampf(move.move.y, -1.0, 1.0)
-		command.steer = clampf(move.move.x, -1.0, 1.0)
-		command.handbrake = move.is_pressed(GSFpsCommand.BUTTON_JUMP)
-		command.brake = 1.0 if command.handbrake else 0.0
-		command.set(&"stunt", move.is_pressed(GSFpsCommand.BUTTON_CROUCH))
-		command.set(&"boost", move.is_pressed(GSFpsCommand.BUTTON_SPRINT))
-		command.aim_yaw = aim.x
-		command.aim_pitch = aim.y
-		if flies(vehicle):
-			_jet(command, held, move)
+		# One command a vehicle, every field rewritten each tick: the spawner holds it between ticks.
+		var command: Object = vehicle.meta.get("ride_command")
+		if command == null:
+			command = load(COMMAND).new()
+			vehicle.meta["ride_command"] = command
+		if rider != null:
+			var keys := (int(move.is_pressed(GSFpsCommand.BUTTON_JUMP)) | int(move.is_pressed(GSFpsCommand.BUTTON_CROUCH)) << 1
+				| int(move.is_pressed(GSFpsCommand.BUTTON_SPRINT)) << 2)
+			aim = rider.drive(command, vehicle.node.global_basis, move.yaw, move.pitch, move.move, keys)
+			if flies(vehicle):
+				rider.jet(command, held, move.yaw, move.pitch, JET_GAIN, JET_STICK_HOLD, JET_JUMP_DEG)
+		else:
+			aim = hull_aim(vehicle, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
+			_drive(command, held, vehicle, move, aim)
 		owner.spawner.set_command(vehicle.instance_id, StringName(str(id)), command)
+	elif rider != null:
+		aim = rider.hull_aim(vehicle.node.global_basis, move.yaw, move.pitch)
+	else:
+		aim = hull_aim(vehicle, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
 	# The right mouse button is the player's aim (BUTTON_AIM), a bash is BUTTON_ALT: in a seat both are the alternate.
 	var trigger := [fire.buttons & GSWeaponCommand.BUTTON_ATTACK != 0, fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0]
 	fire_seat(owner, vehicle, held.seat, id, aim, trigger)
 	_still(commands, id, move)
+
+
+## The script twin of GSSimVehicleRider.drive and jet.
+static func _drive(command: Object, held: Dictionary, vehicle: Object, move: GSFpsCommand, aim: Vector2) -> void:
+	command.throttle = clampf(move.move.y, -1.0, 1.0)
+	command.steer = clampf(move.move.x, -1.0, 1.0)
+	command.handbrake = move.is_pressed(GSFpsCommand.BUTTON_JUMP)
+	command.brake = 1.0 if command.handbrake else 0.0
+	command.set(&"stunt", move.is_pressed(GSFpsCommand.BUTTON_CROUCH))
+	command.set(&"boost", move.is_pressed(GSFpsCommand.BUTTON_SPRINT))
+	command.exit_requested = false
+	command.aim_yaw = aim.x
+	command.aim_pitch = aim.y
+	command.set(&"yaw", 0.0)
+	command.set(&"roll", 0.0)
+	command.set(&"pitch", 0.0)
+	if flies(vehicle):
+		_jet(command, held, move)
 
 
 ## Battlefield 3 jet keys: W/S throttle, A/D rudder, the mouse rolls and pitches.

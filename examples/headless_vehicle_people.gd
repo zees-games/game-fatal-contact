@@ -48,6 +48,7 @@ func _run() -> void:
 		game.add_player(WALKER, "Walker")
 		await _ticks(2)
 		await _test_run_over_and_seats()
+		await _test_natives()
 		await _test_bot_walk()
 	game.queue_free()
 	_report()
@@ -167,3 +168,139 @@ func _test_bot_walk() -> void:
 		took += 1
 	_check(veh.vehicle_of_player(BOT) == car, "the bot walks there and gets in",
 		"%d ticks, from %s to %s, at %s, the car at %s" % [took, from, to, game.player_for(BOT).position, car.position()])
+
+
+## The gs-sim twins of the vehicle paths are what runs, and answer as the scripts do. A library older than level 112
+## has none: the scripts run then, and there is nothing to compare.
+func _test_natives() -> void:
+	var api: Script = load("res://addons/gs_sim/gs_sim_api.gd") if ResourceLoader.exists("res://addons/gs_sim/gs_sim_api.gd") else null
+	if not ClassDB.class_exists(&"GSSimVehicleCraft") or api == null or int(api.get_script_constant_map().LEVEL) < 112:
+		print("  skip native vehicle paths: gs-sim older than level 112")
+		return
+	var car: Object = await _humvee(game.map.spawns[0].origin)
+	if not _check(car != null, "a humvee for the native checks"):
+		return
+	veh._probe_natives()
+	# Loaded here and not preloaded: fc_vehicles 0 loads no vehicle script.
+	var ride: GDScript = load("res://game/fc_vehicle_input.gd")
+	var wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
+	var missing := [ride.rider, veh._shots, veh._crowd, veh.people._crowd, wire].map(func(one: Variant) -> bool: return one == null)
+	if not _check(not missing.has(true), "the vehicle paths run native by default", "rider shots crowd feet wire missing: %s" % [missing]):
+		return
+	_parity_drive(ride, car)
+	_parity_crowd(car)
+	_parity_shots(car)
+	_parity_wire(car, wire)
+
+
+func _parity_drive(ride: GDScript, car: Object) -> void:
+	var move := GSFpsCommand.new()
+	move.yaw = 213.0
+	move.pitch = -8.0
+	move.move = Vector2(0.4, 1.5)
+	move.buttons = GSFpsCommand.BUTTON_JUMP | GSFpsCommand.BUTTON_SPRINT
+	var native: Object = load(ride.COMMAND).new()
+	var script: Object = load(ride.COMMAND).new()
+	var aim: Vector2 = ride.hull_aim(car, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
+	var got: Vector2 = ride.rider.drive(native, car.node.global_basis, move.yaw, move.pitch, move.move, 1 | 4)
+	ride._drive(script, {}, car, move, aim)
+	_check(got.is_equal_approx(aim), "hull aim matches", "%s %s" % [got, aim])
+	var held := {"yaw": 190.0, "pitch": 2.0, "roll": 0.3, "stick": -0.2}
+	var twin := held.duplicate()
+	ride.rider.jet(native, held, move.yaw, move.pitch, ride.JET_GAIN, ride.JET_STICK_HOLD, ride.JET_JUMP_DEG)
+	ride._jet(script, twin, move)
+	var differ := PackedStringArray()
+	for field: StringName in [&"throttle", &"steer", &"handbrake", &"brake", &"stunt", &"boost", &"aim_yaw", &"aim_pitch",
+			&"yaw", &"roll", &"pitch"]:
+		var a: Variant = native.get(field)
+		var b: Variant = script.get(field)
+		if a != null and b != null and not is_equal_approx(float(a), float(b)):
+			differ.append("%s %s %s" % [field, a, b])
+	_check(differ.is_empty(), "drive and jet keys match", ", ".join(differ))
+	for key: String in held:
+		_check(is_equal_approx(held[key], twin[key]), "jet stick %s matches" % key)
+
+
+func _parity_crowd(car: Object) -> void:
+	_put(DRIVER, car.position() + car.node.global_basis.x * 10.0)
+	_put(WALKER, car.position() + car.node.global_basis.x * 20.0)
+	var pair: Array = veh.people._crowd.on_foot(game.players(), veh.seated)
+	var ids := PackedInt64Array()
+	var feet := PackedVector3Array()
+	for player: Variant in game.players():
+		if player.is_alive() and not veh.seated.has(player.player_id):
+			ids.append(player.player_id)
+			feet.append(player.position)
+	_check(pair[0] == ids and pair[1] == feet and not ids.is_empty(), "who is on foot matches", "%s %s" % [pair[0], ids])
+	var native: Variant = veh._enemy_of(DRIVER, car.position())
+	var kept: Object = veh._crowd
+	veh._crowd = null
+	var script: Variant = veh._enemy_of(DRIVER, car.position())
+	veh._crowd = kept
+	_check(native == script, "the nearest enemy matches", "%s %s" % [native, script])
+
+
+func _parity_shots(car: Object) -> void:
+	var middle: Vector3 = car.node.global_transform * car.hull().get_center()
+	var shot := GSShot.new()
+	# Nobody seated and no side, from straight above and under the roof: nothing spares the car or blocks it.
+	shot.attacker = 999999
+	shot.origin = middle + Vector3.UP * 2.3
+	shot.direction = (middle - shot.origin).normalized()
+	shot.pellets = [shot.direction, Vector3.RIGHT, shot.direction]
+	shot.max_range = 100.0
+	shot.damage = 5.0
+	var health: float = car.health
+	veh._shoot_vehicles(shot)
+	var native: float = health - car.health
+	car.health = health
+	var kept: Object = veh._shots
+	veh._shots = null
+	veh._shoot_vehicles(shot)
+	veh._shots = kept
+	var script: float = health - car.health
+	car.health = health
+	_check(native > 0.0 and is_equal_approx(native, script), "shots on a hull do the same damage", "%s %s" % [native, script])
+
+
+func _parity_wire(car: Object, wire: Object) -> void:
+	var sent: GSNetBehaviour = load("res://game/fc_vehicle_net.gd").new()
+	sent.vehicle = car
+	sent.owner_node = veh
+	sent.pads = veh.pads
+	sent.pad_id = "one"
+	sent._register_net_vars()
+	var native: Dictionary = sent.values.duplicate()
+	car.body().linear_velocity = -car.node.global_basis.z * 12.0
+	car.meta["horn"] = 3
+	wire.pull(car, native, sent.riders)
+	sent._wire = null
+	sent.pull()
+	var differ := PackedStringArray()
+	for key: StringName in [&"net_position", &"net_orientation", &"net_speed", &"net_steering", &"net_health",
+			&"net_occupancy", &"net_horn"] + sent.riders:
+		var a: Variant = native.get(key)
+		var b: Variant = sent.values.get(key)
+		# The two quaternions are the same maths in two builds: equal to a float's last bit, not identical.
+		if not (a.is_equal_approx(b) if a is Quaternion else a == b):
+			differ.append("%s %s %s" % [key, a, b])
+	_check(differ.is_empty(), "what goes on the wire matches", ", ".join(differ))
+	car.body().linear_velocity = Vector3.ZERO
+	var at: Transform3D = car.node.global_transform
+	var health: float = car.health
+	sent.values[&"net_present"] = true
+	sent.values[&"net_position"] = at.origin + Vector3(1.0, 2.0, 3.0)
+	sent.values[&"net_orientation"] = Quaternion(Vector3.UP, 0.7)
+	sent.values[&"net_health"] = 40
+	sent.values[&"net_speed"] = 72
+	_check(wire.draw(car, sent.values), "the native draw shows it")
+	var drawn := [car.node.global_transform, car.health, car.meta["speed"], car.meta["horn"], car.alive, car.node.visible]
+	car.node.global_transform = at
+	car.health = health
+	load("res://addons/gs_vehicle/net/gs_vehicle_net_sync.gd").apply(car.node, sent)
+	_check(drawn[0].is_equal_approx(car.node.global_transform), "drawn where the script draws it")
+	_check(is_equal_approx(drawn[1], 0.4 * car.def.max_health) and is_equal_approx(drawn[2], 20.0) and drawn[3] == 3
+		and drawn[4] and drawn[5], "with health, speed and horn", str(drawn.slice(1)))
+	car.node.global_transform = at
+	car.health = health
+	sent.free()

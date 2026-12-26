@@ -19,6 +19,8 @@ var _pads_id := 0
 var _map_id: StringName = &""
 var _revision: Variant = -1
 var _sync: GDScript = null
+## gs-sim's twin of _draw and _seat's check; null where the library has none.
+var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
 var _body := PackedByteArray()
 
 
@@ -159,6 +161,11 @@ func _draw(from: Behaviour) -> void:
 	var vehicles = bridge.game.vehicles
 	if vehicles == null or vehicle.node == null:
 		return
+	if _wire != null:
+		_seat(from, vehicles, _wire.draw(vehicle, values))
+		if vehicle.alive and from.mounts != null:
+			from.mounts.apply(from)
+		return
 	var present: bool = values.get(&"net_present", false)
 	vehicle.node.visible = present
 	vehicle.alive = present
@@ -175,20 +182,29 @@ func _draw(from: Behaviour) -> void:
 		from.mounts.apply(from)
 
 
+## The script twin of GSSimVehicleWire.stale.
+func _stale(from: Behaviour, vehicles: Node, present: bool) -> bool:
+	var vehicle: RefCounted = from.vehicle
+	var seats: Array = vehicle.def.seats
+	for i in from.riders.size():
+		var rider: int = from.values.get(from.riders[i], 0) if present else 0
+		if rider != from.seen[i]:
+			return true
+		if rider != 0:
+			var held: Variant = vehicles.seated.get(rider)
+			if held == null or held.vehicle != vehicle.instance_id or held.seat != seats[i].id:
+				return true
+	return false
+
+
 ## The seats refilled only when a rider changed, or somebody else's draw took one of them.
 func _seat(from: Behaviour, vehicles: Node, present: bool) -> void:
 	var vehicle: RefCounted = from.vehicle
 	var seats: Array = vehicle.def.seats
-	var stale := false
-	for i in from.riders.size():
-		var rider: int = from.values.get(from.riders[i], 0) if present else 0
-		if rider != from.seen[i]:
-			stale = true
-		elif rider != 0:
-			var held: Variant = vehicles.seated.get(rider)
-			if held == null or held.vehicle != vehicle.instance_id or held.seat != seats[i].id:
-				stale = true
-	if not stale:
+	if _wire != null:
+		if not _wire.stale(vehicle.instance_id, seats, from.riders, from.seen, from.values, vehicles.seated, present):
+			return
+	elif not _stale(from, vehicles, present):
 		return
 	for id: int in vehicles.seated.keys():
 		if vehicles.seated[id].vehicle == vehicle.instance_id:

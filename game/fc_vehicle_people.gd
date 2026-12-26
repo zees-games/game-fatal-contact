@@ -28,6 +28,9 @@ var _turn := 0
 var _no_way := false
 var _ids := PackedInt64Array()
 var _feet := PackedVector3Array()
+## gs-sim's twin of the gather in run_over; null where the library has none.
+var _crowd: Object = null
+var _crowd_probed := false
 
 
 func _init(vehicles: Node) -> void:
@@ -150,12 +153,20 @@ func run_over(delta: float) -> void:
 	if fast.is_empty():
 		return
 	var game = owner.game
-	_ids.clear()
-	_feet.clear()
-	for player in game.players():
-		if player.is_alive() and not owner.seated.has(player.player_id):
-			_ids.append(player.player_id)
-			_feet.append(player.position)
+	if not _crowd_probed:
+		_crowd_probed = true
+		_crowd = Input_.native(&"GSSimVehicleCrowd")
+	if _crowd != null:
+		var pair: Array = _crowd.on_foot(game.players(), owner.seated)
+		_ids = pair[0]
+		_feet = pair[1]
+	else:
+		_ids.clear()
+		_feet.clear()
+		for player in game.players():
+			if player.is_alive() and not owner.seated.has(player.player_id):
+				_ids.append(player.player_id)
+				_feet.append(player.position)
 	for i in int(_run_over.step(fast, _ids, _feet, delta)):
 		var vehicle = owner.find(_run_over.hit_vehicles[i])
 		var damage := GSDamage.make(String(vehicle.driver()).to_int(), _run_over.hit_ids[i], _run_over.hit_damage[i],
