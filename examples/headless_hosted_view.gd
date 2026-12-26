@@ -21,6 +21,8 @@ const QUIET_SEC := 6.0
 var _checks := 0
 var _failed := 0
 var _client: Node = null
+## Set by the server's kill event for the local player. With an instant respawn (the default) no frame need ever see them dead.
+var _was_killed := false
 
 
 func _ready() -> void:
@@ -67,6 +69,10 @@ func _run() -> void:
 		return p != null and bool(p.call("is_alive")), 40.0)
 	_check(alive, "the local player is alive")
 	await _settle_and_check_origin()
+	(_client.get("bridge") as Object).connect(&"kill_received", func(kill: Dictionary) -> void:
+		var p: Object = _client.get("player")
+		if p != null and int(kill.get("victim_id", 0)) == int(p.get("player_id")):
+			_was_killed = true)
 	_check_one_local_player()
 	_check_weapon()
 	await _check_kill_before_snapshot()
@@ -260,7 +266,8 @@ func _watch(phase: String, drive: Callable) -> void:
 		var dt := (Time.get_ticks_msec() - prev_ms) / 1000.0
 		prev_ms = Time.get_ticks_msec()
 		var p: Object = _client.get("player")
-		if p == null or not bool(p.call("is_alive")):
+		if _was_killed or p == null or not bool(p.call("is_alive")):
+			_was_killed = false
 			last_bad = t
 			have = false
 			continue
