@@ -159,10 +159,12 @@ func set_riding(pose: StringName) -> void:
 	if pose == _riding:
 		return
 	_riding = pose
-	_figure_motion["seated"] = pose == &"sit"
+	# A driver is seated too: the figure draws the wheel pose only for a seated, driving body.
+	var seated := pose == &"sit" or pose == &"drive"
+	_figure_motion["seated"] = seated
 	_figure_motion["driving"] = pose == &"drive"
 	if figure != null:
-		figure.seated = pose == &"sit"
+		figure.seated = seated
 		figure.driving = pose == &"drive"
 
 
@@ -180,25 +182,26 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
 			figure.resume()
 
-	var queued_stride := _anim_queueing and _stride_native()
-	var v := drawn.velocity if queued_stride else _stride_velocity(drawn, delta)
+	var queued_stride := _anim_queueing and _riding == &"" and _stride_native()
+	var v := drawn.velocity if queued_stride else _stride_velocity(drawn, delta) * float(_riding == &"")
 	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
 	var motion := _figure_motion
-	motion["on_floor"] = drawn.mode == GSFpsState.Mode.GROUND
+	motion["on_floor"] = drawn.mode == GSFpsState.Mode.GROUND or _riding != &""
 	motion["vertical"] = v.y
-	motion["crouched"] = drawn.crouch_fraction > 0.5
+	motion["crouched"] = drawn.crouch_fraction > 0.5 and _riding == &""
 	# The figure lerps its own crouch amount toward this (render side only), so a remote's crouch and slide ease in and out.
-	motion["crouch"] = drawn.crouch_fraction
-	motion["sliding"] = _drawn_sliding(drawn)
-	motion["swimming"] = drawn.mode == swim.mode_id
-	motion["climbing"] = drawn.mode == ladder.mode_id
+	motion["crouch"] = drawn.crouch_fraction * float(_riding == &"")
+	motion["sliding"] = _riding == &"" and _drawn_sliding(drawn)
+	motion["swimming"] = drawn.mode == swim.mode_id and _riding == &""
+	motion["climbing"] = drawn.mode == ladder.mode_id and _riding == &""
 	motion["alive"] = is_alive()
-	motion["wall_running"] = drawn.is_wall_running()
+	motion["wall_running"] = drawn.is_wall_running() and _riding == &""
 	if not queued_stride:
 		motion["velocity"] = v
 	_figure_moves(drawn)
 	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
-	if _anim_queueing:
+	# A rider is animated here: the batch steps its stride from the drawn velocity, which a seat does not have.
+	if _anim_queueing and _riding == &"":
 		_queue_anim(drawn, delta, seq)
 		return
 	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()

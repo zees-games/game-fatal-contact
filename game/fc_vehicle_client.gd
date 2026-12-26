@@ -14,6 +14,9 @@ const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 ## Frames between two looks at what a vehicle is standing on (~5 Hz at 60).
 const GROUND_EVERY := 12
+## Radians the view jumps as the seat's gun fires (GSVehicleCamera.kick).
+const CANNON_KICK := 0.035
+const GUN_KICK := 0.008
 const SOFT: Array[StringName] = [&"dirt", &"grass", &"sand", &"gravel", &"mud", &"snow"]
 
 
@@ -30,6 +33,9 @@ var _known: Dictionary = {}
 ## The HUD's dictionary for the seat held, and what it was made for.
 var _held: Dictionary = {}
 var _held_mark := 0
+## The rounds the seat's gun had last frame, and whether this GameSpice Vehicle can jolt the view (2).
+var _rounds := 0
+var _kicks := false
 ## player ids whose body this node hid or showed.
 var _bodies: Dictionary = {}
 var _inside := 0
@@ -40,6 +46,7 @@ func _ready() -> void:
 	process_priority = 100
 	_camera = load(DIR + "gs_vehicle_camera.gd").new()
 	_camera.obstruction = _blocked
+	_kicks = _camera.has_method(&"kick")
 	_textures = load(DIR + "gs_vehicle_textures.gd")
 	_audio_script = load(DIR + "gs_vehicle_audio.gd")
 	_surfaces = load("res://addons/gs_audio/runtime/gs_audio_footsteps.gd")
@@ -115,6 +122,7 @@ func _process(delta: float) -> void:
 	if _held.is_empty() or mark != _held_mark:
 		_held_mark = mark
 		_held = Readout.seat_state(client.game, vehicle, held.seat)
+		_rounds = 0
 	# A pilot's look is a stick, not a heading: put it back before it reaches the sampler's pitch clamp, past which a
 	# pull reports no movement. The jump is over JET_JUMP_DEG, so the authority does not read it as a push.
 	var sat: Object = vehicle.def.get_seat(held.seat)
@@ -178,7 +186,11 @@ func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3
 	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
 	if _held.gun == &"" or mounts == null:
 		return
-	_held.ammo = mounts.ammo(_held.gun)
+	var rounds: int = mounts.ammo(_held.gun)
+	if _kicks and rounds < _rounds:
+		_camera.kick(CANNON_KICK if _held.gun == &"cannon" else GUN_KICK)
+	_rounds = rounds
+	_held.ammo = rounds
 	_held.reload = 1.0 if mounts.is_reloading(_held.gun) else 0.0
 	_held.turret_yaw = turn.y + mounts.aim(_held.gun).x
 	var muzzle: Transform3D = mounts.muzzle_transform(_held.gun)

@@ -456,6 +456,7 @@ func _one(id: String) -> void:
 		return
 	await _wait(1.0)
 	await _grab("%s_third" % id)
+	await _side("%s_side" % id, v)
 	await _event(FcBindings.VIEW)
 	await _wait(0.6)
 	await _grab("%s_first" % id)
@@ -477,6 +478,7 @@ func _one(id: String) -> void:
 		var seat := _seat_of(v)
 		held.append(seat)
 		await _grab("%s_seat_%s" % [id, seat])
+		await _side("%s_seat_%s_side" % [id, seat], v)
 		await _shoot(id, v, seat)
 	var distinct := {}
 	for s in held:
@@ -558,6 +560,22 @@ func _bots_phase() -> void:
 	_check(most > 0, "bots boarded: %d of %d at once" % [most, bots.size()])
 	_check(moved > 5.0, "a bot drove %.1f m" % moved)
 	print("bot-crewed ammo %s" % fired)
+
+
+## The vehicle from both flanks in its own frame: where each body sits against the seat.
+func _side(name: String, v: Object) -> void:
+	var hull: Basis = v.node.global_basis.orthonormalized()
+	var at: Vector3 = v.position() + hull.y * 0.4
+	var back := 3.2 if v.def.id == &"motorcycle" else 8.0
+	_hold = true
+	_cam.current = true
+	for side: int in [1, -1]:
+		_cam.global_position = at + hull.x * (back * side) + Vector3.UP * 0.5
+		_cam.look_at(at, Vector3.UP)
+		await _grab("%s%s" % [name, "" if side > 0 else "_l"])
+	_hold = false
+	if me.camera != null:
+		me.camera.current = true
 
 
 ## Every parked vehicle close up at all five tiers, then the setting itself: its steps must
