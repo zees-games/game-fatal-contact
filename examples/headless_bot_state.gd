@@ -17,6 +17,7 @@ const BOTS := 20
 const PERSON := 7
 const SECONDS := 5.0
 const MAP := &"cp-orange-x3"
+const WARM_FRAMES := 3000
 
 const SECTIONS := 2
 const CHECKS := 8
@@ -52,6 +53,8 @@ func _run() -> void:
 	_completed += 1
 	_entered += 1
 	FcBotArms.enabled = true
+	_dbg_first = _dbg_rows.duplicate()
+	_dbg_rows.clear()
 	_same(script, await _play(def, false), "bot_typed_loadout")
 	_check(FcBotArms.read > arms_before, "and its loadouts were read typed (%d)" % (FcBotArms.read - arms_before))
 	_set_all(true)
@@ -79,7 +82,32 @@ func _same(script: PackedStringArray, run: PackedStringArray, what: String) -> v
 		if script[i] != run[i]:
 			first = i
 			break
+	if first >= 0:
+		_dbg_diff(what, first)
+	_dbg_rows.clear()
 	_check(first == -1 and run.size() == script.size(), "%s: every tick's commands and states are the script's" % what, "first differing tick %d" % first)
+
+
+var _dbg_rows: Array = []
+var _dbg_first: Array = []
+
+
+func _dbg_diff(what: String, at: int) -> void:
+	var a: Array = _dbg_first[at]
+	var b: Array = _dbg_rows[at]
+	for i in (a[0] as PackedFloat64Array).size():
+		if a[0][i] != b[0][i]:
+			print("    DBGN ", what, " row col ", i, " player ", i / 10, " field ", i % 10, " script ", a[0][i], " run ", b[0][i])
+			break
+	for i in (a[1] as PackedStringArray).size():
+		if a[1][i] != b[1][i]:
+			var x: String = a[1][i]
+			var y: String = b[1][i]
+			var k := 0
+			while k < mini(x.length(), y.length()) and x[k] == y[k]:
+				k += 1
+			print("    DBGN ", what, " cmd player ", i, " script ...", x.substr(maxi(0, k - 120), 260).replace("\n", " "), " || run ...", y.substr(maxi(0, k - 120), 260).replace("\n", " "))
+			break
 
 
 ## One match's per-tick digests; with [param compare], each tick's loadouts and tier rows are read both ways after the think.
@@ -108,6 +136,14 @@ func _play(def: Variant, compare: bool) -> PackedStringArray:
 	game.start(0)
 	game.tick({})
 	await get_tree().process_frame
+	# The imported map's mesh bakes and joins in wall-clock slices: a match started before it is done has bots with no
+	# route for however long this box took, and is not the next match's to compare with.
+	var frames := 0
+	while not FcBots.world_for(game).warm() and frames < WARM_FRAMES:
+		frames += 1
+		await get_tree().physics_frame
+	if frames == WARM_FRAMES:
+		push_error("the bots' routes never got ready")
 	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
@@ -131,6 +167,7 @@ func _play(def: Variant, compare: bool) -> PackedStringArray:
 				row.append_array([s.position.x, s.position.y, s.position.z, s.velocity.x, s.velocity.y, s.velocity.z, s.yaw, s.pitch])
 			var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
 			row.append_array([1.0 if p.is_alive() else 0.0, slot.magazine if slot != null else -1.0])
+		_dbg_rows.append([row, said.duplicate()])
 		digests.append((row.to_byte_array().hex_encode() + "|".join(said)).md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
