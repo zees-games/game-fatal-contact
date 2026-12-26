@@ -7,6 +7,7 @@ const FcFxCatalogue := preload("fc_fx_catalogue.gd")
 const FcNameTagRules := preload("fc_name_tag_rules.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcRadarRules := preload("fc_radar_rules.gd")
+const FcFittings := preload("fc_fittings.gd")
 
 
 const SCHEMA_VERSION := 1
@@ -259,6 +260,10 @@ static func _add_chat_and_comfort(s: GSSettingsSchema) -> void:
 	# too, and General > Local maps has a field.
 	s.add(GSSettingsDef.text(&"source_game_path", "", &"gameplay")
 		.with_description("Your own Source game (TF2) install folder, for the stock textures of a dropped _orig map. Empty: look in Steam's usual folders."))
+	# The attachments picked on each weapon (FcFittings), saved with the account like the loadout.
+	var fittings := GSSettingsDef.text(FcFittings.SETTING, "", &"gameplay").with_scope(GSSettingsDef.Scope.ACCOUNT)
+	fittings.max_length = FcFittings.MAX_TEXT
+	s.add(fittings)
 
 
 ## The camera motion settings, in [method FcPlayer.set_camera_motion_scales]' order, with

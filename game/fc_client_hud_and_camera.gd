@@ -757,6 +757,7 @@ func open_attachments() -> bool:
 		attach_panel.send_fn = func(body: PackedByteArray) -> void:
 			if bridge != null and not _offline:
 				bridge.send_request(FcEvents.Ask.ATTACH, body)
+		attach_panel.save_fn = _save_fitting
 		add_child(attach_panel)
 		attach_panel.open_changed.connect(func(open: bool) -> void:
 			if platform != null and open:

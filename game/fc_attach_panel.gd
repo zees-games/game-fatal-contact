@@ -11,6 +11,8 @@ signal open_changed(open: bool)
 var arsenal_fn: Callable = Callable()
 ## Sends a request body to the server; left empty offline, where the pick is served at once.
 var send_fn: Callable = Callable()
+## Saves a pick before it is made; `func(arsenal: GSWeaponArsenal, slot: int, mount: StringName, id: StringName) -> void`.
+var save_fn: Callable = Callable()
 
 var menu: FcAttachStudio = null
 var _slot := -1
@@ -73,6 +75,8 @@ func _process(_delta: float) -> void:
 
 func _on_requested(mount: StringName, id: StringName) -> void:
 	var body := FcAttach.write_request(_slot, mount, id)
+	if save_fn.is_valid() and _arsenal() != null:
+		save_fn.call(_arsenal(), _slot, mount, id)
 	if send_fn.is_valid():
 		send_fn.call(body)
 		return

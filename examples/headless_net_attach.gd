@@ -1,8 +1,9 @@
 extends "lossy_base.gd"
 
 const FcAttach := preload("res://game/fc_attach.gd")
+const FcFittings := preload("res://game/fc_fittings.gd")
 const FcPlayerNet := preload("res://game/fc_player_net.gd")
-const EXPECTED_CHECKS := 15
+const EXPECTED_CHECKS := 23
 
 ## An attachment a client asks for over a real ENet link (Ask.ATTACH) is fitted by the server alone, and reaches the
 ## client as `net_fitted`: a real `GSServer` running `FcModule` and a real client in one process (as headless_lossy).
@@ -31,7 +32,7 @@ func _run() -> void:
 		ok = await _body(a)
 	await _teardown()
 	GSPaths.remove_tree(DATA)
-	_report_sections(_entered, _completed, 3, EXPECTED_CHECKS)
+	_report_sections(_entered, _completed, 4, EXPECTED_CHECKS)
 
 
 func _teardown() -> void:
@@ -106,5 +107,37 @@ func _body(a: Dictionary) -> bool:
 	_check(not FcAttach.serve(served.arsenal, GSNetReader.new(FcAttach.write_request(def.slot, &"", &"suppressor"))).ok, "and one naming no mount")
 	var cleared := await _until(func() -> bool: return own.net_fitted == 0, RELIABLE_SECONDS)
 	_check(cleared and not FcAttach.suppressed(def.id, own.net_fitted), "the client sees the bare gun again", str(own.net_fitted))
+	_done()
+
+	_section("saved attachments stay on the gun")
+	var saved := {}
+	var picked := FcFittings.pick(saved, served.arsenal, def.slot, &"muzzle", &"suppressor")
+	var text := FcFittings.format(saved)
+	_check(picked and text == "%s:muzzle=suppressor" % def.id, "a pick is saved under its weapon", text)
+	_check(FcFittings.format(FcFittings.parse(text)) == text, "and reads back as it was written")
+	bridge.send_request(FcEvents.Ask.FITTINGS, FcFittings.write_request(text))
+	var worn := await _until(func() -> bool: return served.arsenal.fitting_at(def.slot).attachment_on(&"muzzle") == &"suppressor", RELIABLE_SECONDS)
+	_check(worn, "the set sent at a join is put on the gun already held", served.arsenal.fitting_at(def.slot).key())
+
+	served.arsenal.clear()
+	var again := served.arsenal.give(def.id).ok
+	_check(again and served.arsenal.fitting_at(def.slot).attachment_on(&"muzzle") == &"suppressor", "and on the same gun given again", served.arsenal.fitting_at(def.slot).key())
+
+	served.hold(def.slot)
+	var _held := await _until(func() -> bool: return served.arsenal.current_def() != null and served.arsenal.current_def().id == def.id, RELIABLE_SECONDS)
+	bridge.send_request(FcEvents.Ask.ATTACH, FcAttach.write_request(def.slot, &"muzzle", &""))
+	var off := await _until(func() -> bool: return served.arsenal.fitting_at(def.slot).is_empty(), RELIABLE_SECONDS)
+	_check(off, "a part taken off comes off", served.arsenal.fitting_at(def.slot).key())
+	served.arsenal.clear()
+	again = served.arsenal.give(def.id).ok
+	_check(again and served.arsenal.fitting_at(def.slot).is_empty(), "and stays off the next one given", served.arsenal.fitting_at(def.slot).key())
+	bridge.send_request(FcEvents.Ask.ATTACH, FcAttach.write_request(def.slot, &"muzzle", &"suppressor"))
+	var on := await _until(func() -> bool: return served.arsenal.fitting_at(def.slot).attachment_on(&"muzzle") == &"suppressor", RELIABLE_SECONDS)
+	served.arsenal.clear()
+	again = served.arsenal.give(def.id).ok
+	_check(on and again and served.arsenal.fitting_at(def.slot).attachment_on(&"muzzle") == &"suppressor", "a part fitted in play is on the next one too", served.arsenal.fitting_at(def.slot).key())
+
+	FcFittings.adopt(served.arsenal, FcFittings.parse("%s:muzzle=no_such_part" % def.id))
+	_check(served.arsenal.fitting_at(def.slot).is_empty(), "a saved part the catalogue no longer has is left off", served.arsenal.fitting_at(def.slot).key())
 	_done()
 	return true

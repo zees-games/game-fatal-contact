@@ -4,6 +4,7 @@ extends RefCounted
 ## The fitting reaches every machine as `net_fitted`; nothing here touches hit registration.
 
 const FcContent := preload("fc_content.gd")
+const FcFittings := preload("fc_fittings.gd")
 const FcThrowMeter := preload("fc_throw_meter.gd")
 const Roles := preload("fc_weapon_roles.gd")
 
@@ -59,6 +60,17 @@ static func write_request(slot: int, mount: StringName, id: StringName) -> Packe
 	return w.to_bytes()
 
 
+## A player's Ask.ATTACH, or their Ask.FITTINGS when [param whole_set]; nothing without an arsenal.
+static func serve_wearer(wearer: Object, reader: GSNetReader, whole_set: bool) -> void:
+	var arsenal := wearer.get(&"arsenal") as GSWeaponArsenal if wearer != null else null
+	if arsenal == null:
+		return
+	if whole_set:
+		FcFittings.serve(arsenal, reader)
+	else:
+		var _fitted := serve(arsenal, reader)
+
+
 ## Reads a request and fits [param arsenal] if the catalogue allows it. Server only: the result is what the
 ## server decided, and the client sees it through the next snapshot's `net_fitted`.
 static func serve(arsenal: GSWeaponArsenal, reader: GSNetReader) -> GSResult:
@@ -68,7 +80,15 @@ static func serve(arsenal: GSWeaponArsenal, reader: GSNetReader) -> GSResult:
 	var parsed := GSWeaponAttachRequest.from_wire(wire)
 	if not parsed.ok:
 		return parsed
-	return (parsed.value as GSWeaponAttachRequest).apply(arsenal)
+	var request := parsed.value as GSWeaponAttachRequest
+	if arsenal == null:
+		return request.apply(arsenal)
+	arsenal.set_meta(FcFittings.HOLD_META, true)
+	var result := request.apply(arsenal)
+	arsenal.remove_meta(FcFittings.HOLD_META)
+	if result.ok:
+		FcFittings.remember(arsenal, request.slot)
+	return result
 
 
 ## The replicated code of [param arsenal]'s held gun, 0 for none.

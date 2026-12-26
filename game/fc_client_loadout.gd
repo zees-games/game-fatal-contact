@@ -1,4 +1,5 @@
 extends "fc_client_state.gd"
+const FcFittings := preload("fc_fittings.gd")
 
 ## gs-auth's client, as the shell that signed the player in registers it. Absent solo
 ## without a shell, or from a shell that predates it: then every loadout is "local".
@@ -152,7 +153,41 @@ func decorate_loadout_choice(_slot_id: String, choice: Dictionary) -> Dictionary
 
 ## Sends the choice this player saved last time (gs-menu remembers it on this device), once
 ## per join: solo into the game's own manager, connected to the server.
+## The saved attachments, weapon id -> GSWeaponFitting.
+func _saved_fittings() -> Dictionary:
+	if presentation == null or presentation.settings == null:
+		return {}
+	return FcFittings.parse(presentation.settings.get_string(FcFittings.SETTING))
+
+
+## A pick on the attachments screen: saved, so the gun wears it again next life and next match.
+func _save_fitting(arsenal: GSWeaponArsenal, slot: int, mount: StringName, id: StringName) -> void:
+	if presentation == null or presentation.settings == null:
+		return
+	var saved := _saved_fittings()
+	if not FcFittings.pick(saved, arsenal, slot, mount, id):
+		return
+	var _set := presentation.settings.set_value(FcFittings.SETTING, FcFittings.format(saved))
+	var _flushed := presentation.settings.flush()
+	# Offline there is no server to remember it: the arsenal here does.
+	if _offline:
+		FcFittings.adopt(arsenal, saved)
+
+
+## Puts the saved attachments on this player's guns: here offline, else by asking the server.
+func _wear_fittings() -> void:
+	var saved := _saved_fittings()
+	if player == null or player.arsenal == null:
+		return
+	if _offline:
+		FcFittings.adopt(player.arsenal, saved)
+	elif bridge != null:
+		# Sent even when empty, so the server has somewhere to keep the picks that follow.
+		bridge.send_request(FcEvents.Ask.FITTINGS, FcFittings.write_request(FcFittings.format(saved)))
+
+
 func _restore_loadout() -> void:
+	_wear_fittings()
 	if loadout_menu == null or _loadout_restored:
 		return
 	_loadout_restored = true

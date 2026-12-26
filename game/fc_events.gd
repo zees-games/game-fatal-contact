@@ -152,6 +152,9 @@ enum Ask {
 	## Put an attachment on my gun, or take one off (`FcAttach.write_request`: slot, mount, id). The server fits its own
 	## arsenal only when the attachments catalogue allows it; everybody sees the result as `net_fitted`.
 	ATTACH, VEHICLE,
+	## The attachments this player has saved, sent when they join (`FcFittings.write_request`). The server puts them
+	## on their guns and keeps them there.
+	FITTINGS,
 }
 
 ## What a [constant Ask.PROP_TOOL] asks for.
