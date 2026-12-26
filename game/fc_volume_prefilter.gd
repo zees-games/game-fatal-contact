@@ -46,6 +46,8 @@ var _water := -1
 var _ladders := -1
 ## Whether the library tells the kinds apart (gs-sim API 77).
 var _kinds := false
+## Whether the library marks the players itself, the whole loop in one call.
+var _marks := false
 var _usable := false
 var _boxes := 0
 ## Counts the builds of the set, and what [method on_batch] last told: the build, the batch by instance id, the gravity, the answer.
@@ -114,6 +116,20 @@ static func clear_of_script(boxes: Array[AABB], points: PackedVector3Array, belo
 ## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
 ## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
 func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
+	var first := 0
+	while first < rows.size() and rows[first] == -1:
+		first += 1
+	if first >= ids.size() or first >= rows.size():
+		return
+	var ready := _ready_for(players[ids[first]]._map)
+	if _marks:
+		_native.mark(tick, ids, players, rows, ready, BELOW, ABOVE)
+		return
+	_mark_script(tick, ids, players, rows, ready)
+
+
+# native-twin: GSSimVolumes.mark
+func _mark_script(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array, ready: bool) -> void:
 	_marked.clear()
 	_points.clear()
 	for i in range(ids.size()):
@@ -123,7 +139,7 @@ func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) 
 		player._volumes_asked_tick = tick
 		_marked.append(player)
 		_points.append(player._tick_start)
-	if _marked.is_empty() or not _ready_for(_marked[0]._map):
+	if not ready:
 		return
 	if _boxes == 0:
 		for player: Object in _marked:
@@ -171,9 +187,13 @@ func on_batch(batch: GSFpsMotorBatch, map: FcMap, gravity: float) -> bool:
 
 ## The one-by-one loop's question, after [param player]'s motor ran: clear when both its tick start and where
 ## the motor left it are clear (its [code]_volumes_clear_tick[/code] becomes [param tick]).
+# native-twin: GSSimVolumes.mark_one
 func mark_one(tick: int, player: Object) -> void:
 	player._volumes_asked_tick = tick
 	if not _ready_for(player._map):
+		return
+	if _marks:
+		_native.mark_one(tick, player, BELOW, ABOVE)
 		return
 	if _boxes > 0:
 		if _kinds:
@@ -274,11 +294,12 @@ func _build(map: Object) -> bool:
 		return false
 	# No volumes: nothing to ask, so no library needed. Otherwise without gs-sim's volumes module nobody is marked.
 	_usable = _boxes == 0 or GSSim.has(&"volumes")
-	if _boxes > 0 and _usable:
+	if _usable and GSSim.has(&"volumes"):
 		if _native == null:
 			_native = ClassDB.instantiate(&"GSSimVolumes")
 			_kinds = _native.has_method(&"near_bits")
-			if not _kinds:
+			_marks = _native.has_method(&"mark")
+			if not _kinds and _boxes > 0:
 				FcNativePhases.warn_lacks("fc_mechanics_native", "GSSimVolumes.near_bits")
 		_native.clear()
 		if _kinds:

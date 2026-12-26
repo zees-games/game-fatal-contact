@@ -64,6 +64,10 @@ func _run() -> void:
 		_check(vol.count() == 0 and vol.clear_of(points.slice(0, 8), Vector3.ZERO, Vector3.ZERO).count(1) == 8,
 				"a cleared set finds everything clear")
 		checks += 2
+		if vol.has_method(&"mark"):
+			vol.add_boxes(boxes)
+			_check_mark(vol, points, want)
+			checks += 1
 		for id in MAPS:
 			if FcImportedMaps.has(id):
 				checks += await _verify_map(id, rng, PLAYERS)
@@ -75,6 +79,33 @@ func _run() -> void:
 			else:
 				print("absent here: %s" % id)
 	_report(checks)
+
+
+## What [method FcVolumePrefilter.mark] reads and writes on a player.
+class Marked:
+	var _tick_start := Vector3.ZERO
+	var _volumes_asked_tick := -1
+	var _volumes_clear_tick := -1
+
+
+## `mark` over a crowd: a player with a row is asked, and marked where the script says its tick start is clear.
+func _check_mark(vol: Object, points: PackedVector3Array, want: PackedByteArray) -> void:
+	var players: Dictionary[int, Marked] = {}
+	var ids := PackedInt32Array()
+	var rows := PackedInt32Array()
+	for i in 2000:
+		var player := Marked.new()
+		player._tick_start = points[i]
+		players[1000 - i] = player
+		ids.append(1000 - i)
+		rows.append(-1 if i % 7 == 0 else i)
+	vol.mark(5, ids, players, rows, true, FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
+	var diff := 0
+	for i in 2000:
+		var asked := 5 if i % 7 != 0 else -1
+		var clear := 5 if i % 7 != 0 and want[i] == 1 else -1
+		diff += int(players[ids[i]]._volumes_asked_tick != asked or players[ids[i]]._volumes_clear_tick != clear)
+	_check(diff == 0, "a native mark asks and marks the players the script would", "%d differ" % diff)
 
 
 ## A point near a box (on a grown face, one step either side of it, inside), far from all, or not finite.

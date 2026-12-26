@@ -628,18 +628,19 @@ const USE_LATCH_TICKS := 8
 ## The fire command, from the keyboard and the mouse. [b]`GSWeaponCommand` is a button BITMASK, not
 ## a set of booleans.[/b] `set_button` is the accessor; assigning `.attack` creates nothing and
 ## errors at runtime with "Invalid assignment of property or key 'attack'".
-func _read_fire(move: GSFpsCommand) -> void:
+## [param driven] is [method mouse_drives_view], read once for the whole step.
+func _read_fire(move: GSFpsCommand, driven := mouse_drives_view()) -> void:
 	var editing := _map_edit != null and _map_edit.is_active()
-	var firing := not editing and mouse_drives_view() and ((_held(FcBindings.FIRE) and not _touch_on()) or _touch_held(&"fire"))
+	var firing := not editing and driven and ((_held(FcBindings.FIRE) and not _touch_on()) or _touch_held(&"fire"))
 
 	_fire.set_button(GSWeaponCommand.BUTTON_ATTACK, firing)
 	# The Aim key (right mouse) aims down the sights, by default; the Bash key (X) is the pack's
 	# alt-fire ("quick melee"). A player who would rather bash with the Aim key turns the
 	# `right_mouse_aims` setting off.
-	var right := mouse_drives_view() and _held(FcBindings.AIM) \
+	var right := driven and _held(FcBindings.AIM) \
 		and not _aim_break.blocked(Time.get_ticks_msec() * 0.001)
 	var aims := right_mouse_aims() and not props_on_e()
-	var bash := (right and not aims) or (not props_on_e() and mouse_drives_view() and _held(FcBindings.BASH))
+	var bash := (right and not aims) or (not props_on_e() and driven and _held(FcBindings.BASH))
 	_fire.set_button(GSWeaponCommand.BUTTON_ALT, bash)
 	_fire.set_button(FcFlashlight.BUTTON, _flash_ticks > 0)
 	_flash_ticks = maxi(_flash_ticks - 1, 0)
@@ -651,10 +652,10 @@ func _read_fire(move: GSFpsCommand) -> void:
 	_fire.set_button(FcPlayer.BUTTON_AIM, right and aims)
 	# And on the move command, where the motor slows an aimed player (sv_ads_speed_mult) the same in prediction and on the server.
 	move.set_button(FcPlayer.MOVE_BUTTON_AIM, right and aims and not is_roaming())
-	_fire.set_button(GSWeaponCommand.BUTTON_RELOAD, mouse_drives_view() and (_held(FcBindings.RELOAD) or _touch_held(&"reload")))
-	_fire.set_button(GSWeaponCommand.BUTTON_FIRE_MODE, mouse_drives_view() and _held(FcBindings.FIRE_MODE))
-	_fire.set_button(GSWeaponCommand.BUTTON_DROP, mouse_drives_view() and _held(FcBindings.WEAPON_DROP))
-	_fire.set_button(GSWeaponCommand.BUTTON_USE, mouse_drives_view() and (_held(FcBindings.USE) or _use_ticks > 0))
+	_fire.set_button(GSWeaponCommand.BUTTON_RELOAD, driven and (_held(FcBindings.RELOAD) or _touch_held(&"reload")))
+	_fire.set_button(GSWeaponCommand.BUTTON_FIRE_MODE, driven and _held(FcBindings.FIRE_MODE))
+	_fire.set_button(GSWeaponCommand.BUTTON_DROP, driven and _held(FcBindings.WEAPON_DROP))
+	_fire.set_button(GSWeaponCommand.BUTTON_USE, driven and (_held(FcBindings.USE) or _use_ticks > 0))
 	_use_ticks = maxi(_use_ticks - 1, 0)
 	_note_held_slot()
 	_fire.yaw = move.yaw
@@ -664,7 +665,7 @@ func _read_fire(move: GSFpsCommand) -> void:
 	# is a REQUEST that is cleared once made rather than a mirror of the current slot.
 	_fire.slot = 0 if editing else _wanted_slot
 	_wanted_slot = 0
-	_quick_nade.drive(_fire, player, editing, mouse_drives_view() and _held(FcBindings.QUICK_NADE))
+	_quick_nade.drive(_fire, player, editing, driven and _held(FcBindings.QUICK_NADE))
 
 const FcJumpGate := preload("fc_jump_gate.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
@@ -684,13 +685,13 @@ func _gate_jump_after_death(move: GSFpsCommand) -> void:
 func _physics_step(delta: float) -> void:
 	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
 	_gate_jump_after_death(move)
-	_name_launch_key()
+	var launch := _name_launch_key()
 
 	# The launch: the movement command's first user bit, which the motor reads when the
 	# server's rules have the launch on. Same guard as the trigger, so typing in the chat
 	# box does not throw anybody into the air.
 	move.set_button(
-		GSFpsCommand.BUTTON_USER_0, mouse_drives_view() and _held(launch_action())
+		GSFpsCommand.BUTTON_USER_0, mouse_drives_view() and _held(launch)
 	)
 	if is_roaming():
 		# The roaming spectator flies a camera and does not walk the dead player about.

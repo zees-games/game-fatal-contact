@@ -26,16 +26,17 @@ var _launch_key_wait := 0
 var _launch_key_action := &""
 
 
-func _name_launch_key() -> void:
+func _name_launch_key() -> StringName:
 	var action := launch_action()
 	_launch_key_wait -= 1
 	if _launch_key_wait > 0 and action == _launch_key_action:
-		return
+		return action
 	if hud == null or presentation == null or presentation.bindings == null:
-		return
+		return action
 	_launch_key_wait = LAUNCH_KEY_TICKS
 	_launch_key_action = action
 	hud.launch_key_text = presentation.bindings.key_for(action)
+	return action
 
 
 ## The keys the HUD's buttons, hints and prompts name, from the key table as the player
