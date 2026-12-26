@@ -14,6 +14,7 @@ const FcVehicleNet := preload("../game/fc_vehicle_net.gd")
 const FcNetVehicles := preload("../game/fc_net_vehicles.gd")
 
 const TICK_RATE := 64
+const AirSpace := preload("../game/fc_air_space.gd")
 
 
 func _ready() -> void:
@@ -242,6 +243,7 @@ func _handling(game: FcGame, veh: Node) -> void:
 		{"id": "runway", "vehicle": "jet", "pos": [2950.0, 2.0, 2800.0]},
 		{"id": "pivot", "vehicle": "tank", "pos": [3100.0, 2.0, 1100.0]},
 		{"id": "wheelie", "vehicle": "motorcycle", "pos": [3150.0, 2.0, 1100.0]},
+		{"id": "dash", "vehicle": "humvee", "pos": [2900.0, 2.0, 1100.0]},
 	])
 	veh.pads.step(1.0)
 	for i in TICK_RATE * 2:
@@ -260,6 +262,8 @@ func _handling(game: FcGame, veh: Node) -> void:
 	await _flight(game, veh, jet)
 	await _tank_drive(game, veh, tank)
 	await _wheelie(game, veh)
+	await _humvee_dash(game, veh)
+	await _sky_box()
 
 
 func _flight(game: FcGame, veh: Node, jet: Object) -> void:
@@ -361,7 +365,65 @@ func _land(game: FcGame, jet: Object, move: GSFpsCommand, ground_y: float) -> vo
 		"touched down at %.0f m/s, worst sink %.1f m/s, now %.0f m/s, height %.1f, up.y %.2f" % [touched, worst, jet.speed(), jet.position().y - ground_y, jet.node.global_basis.y.y])
 
 
+## The humvee gets going: from rest to 15 m/s inside 4 s.
+func _humvee_dash(game: FcGame, veh: Node) -> void:
+	var humvee: Object = null
+	for v: Object in veh.all_vehicles():
+		if v.def.id == &"humvee" and v.node.global_position.x > 2000.0:
+			humvee = v
+	var _d := game.add_player(5, "Dash")
+	if not _check(humvee != null and veh.board(game.player_for(5), humvee, &"driver"), "a driver boards the humvee"):
+		return
+	var move := GSFpsCommand.new()
+	move.move = Vector2(0.0, 1.0)
+	var took := -1.0
+	for i in TICK_RATE * 8:
+		game.tick({5: [move, GSWeaponCommand.new()]})
+		await get_tree().physics_frame
+		if humvee.speed() >= 15.0:
+			took = float(i + 1) / TICK_RATE
+			break
+	_check(took > 0.0 and took < 4.0, "the humvee pulls away", "0 to 15 m/s in %.1f s, at %.1f m/s" % [took, humvee.speed()])
+
+
 ## A wheelie stays a wheelie, and a rider can get off a machine that is standing on its tail.
+## A Source map's sky box: an aircraft flies through its walls and still stands on its floor.
+func _sky_box() -> void:
+	var world := StaticBody3D.new()
+	for hull: AABB in [AABB(Vector3(8000, -1, -20), Vector3(40, 1, 40)), AABB(Vector3(8020, 0, -20), Vector3(1, 40, 40))]:
+		var points := PackedVector3Array()
+		for n in 8:
+			points.append(hull.get_endpoint(n))
+		var convex := ConvexPolygonShape3D.new()
+		convex.points = points
+		var shape := CollisionShape3D.new()
+		shape.shape = convex
+		shape.set_meta(&"hull_kind", "sky")
+		world.add_child(shape)
+	add_child(world)
+	var bodies: Array[RigidBody3D] = []
+	for z: float in [-5.0, 5.0]:
+		var body := RigidBody3D.new()
+		var shape := CollisionShape3D.new()
+		shape.shape = BoxShape3D.new()
+		body.add_child(shape)
+		body.position = Vector3(8010, 3, z)
+		body.linear_velocity = Vector3(20, 0, 0)
+		add_child(body)
+		bodies.append(body)
+	var air := AirSpace.new()
+	add_child(air)
+	var opened: bool = air.open(world, bodies[0])
+	for i in TICK_RATE:
+		await get_tree().physics_frame
+	_check(opened and bodies[0].position.x > 8022.0 and bodies[1].position.x < 8020.0,
+		"an aircraft passes the sky box wall that stops anything else", "%s, %s" % [bodies[0].position, bodies[1].position])
+	_check(bodies[0].position.y > 0.0 and not air.lost(bodies[0].position) and air.lost(Vector3(8020, -40, 0)),
+		"the sky box floor still holds it, and only under the map or far out is it lost", "%s" % bodies[0].position)
+	for node: Node in [air, world, bodies[0], bodies[1]]:
+		node.queue_free()
+
+
 func _wheelie(game: FcGame, veh: Node) -> void:
 	var bike: Object = null
 	for v: Object in veh.all_vehicles():

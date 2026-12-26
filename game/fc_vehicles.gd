@@ -13,6 +13,7 @@ const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
 const People := preload("fc_vehicle_people.gd")
+const AirSpace := preload("fc_air_space.gd")
 
 const ROOT := "res://addons/gs_vehicle/"
 ## Metres from a vehicle's hull within which `use` boards it, and from its centre with a gs-vehicle
@@ -45,6 +46,8 @@ var _put_out: Variant = null
 var _last_hit: Dictionary = {}
 ## The level's static bodies, on a server whose built-in map is otherwise only boxes in a list.
 var _ground: Node3D = null
+## Lets jets out of an imported map's sky box.
+var _air: Node = null
 
 
 func _ready() -> void:
@@ -73,13 +76,14 @@ func clear() -> void:
 	_last_hit.clear()
 	if game.projectiles != null and game.projectiles.detonated.is_connected(_on_detonated):
 		game.projectiles.detonated.disconnect(_on_detonated)
-	for node: Node in [pads, spawner, _ground]:
+	for node: Node in [pads, spawner, _ground, _air]:
 		if node != null and is_instance_valid(node):
 			remove_child(node)
 			node.queue_free()
 	pads = null
 	spawner = null
 	_ground = null
+	_air = null
 
 
 ## The catalogue, the spawner and the map's pads. A mirror needs only the catalogue.
@@ -203,6 +207,12 @@ func _on_spawned(vehicle: Object) -> void:
 	# A boat floats and drives only where the game says there is water: the map's own volumes.
 	if vehicle.chassis != null and &"water_height" in vehicle.chassis:
 		vehicle.chassis.water_height = water_surface
+	if _flies(vehicle) and game.map != null:
+		if _air == null:
+			_air = AirSpace.new()
+			_air.name = "AirSpace"
+			add_child(_air)
+		_air.open(game.map.collision_root, vehicle.body())
 	var path := ROOT + "runtime/gs_vehicle_mounts.gd"
 	if not ResourceLoader.exists(path):
 		return
@@ -449,7 +459,25 @@ func after_players(delta: float, shots: Array) -> void:
 	for shot in shots:
 		_shoot_vehicles(shot)
 	people.run_over(delta)
+	if _air != null and game.current_tick() % 16 == 0:
+		_lose_the_strays()
 	spawner.tick(delta)
+
+
+func _flies(vehicle: Object) -> bool:
+	return vehicle.chassis != null and vehicle.chassis.get_script().resource_path.ends_with("gs_vehicle_jet.gd")
+
+
+## Past the sky box there is no ground: a jet that leaves the combat area is wrecked, and so is a player falling under the map.
+func _lose_the_strays() -> void:
+	for vehicle: Object in spawner.all_vehicles():
+		if _flies(vehicle) and _air.lost(vehicle.position()):
+			spawner.damage(vehicle.instance_id, 100000.0, &"0")
+	for player in game.players():
+		if player.is_alive() and not seated.has(player.player_id) and _air.lost(player.position):
+			var damage := GSDamage.make(0, player.player_id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
+			damage.tick = game.current_tick()
+			game.combat.apply_damage(damage)
 
 
 func _shoot_vehicles(shot: GSShot) -> void:
