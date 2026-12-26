@@ -61,6 +61,9 @@ func _arena() -> FcGame:
 	var _setup := game.setup(FcMap.dm_box())
 	game.match_node.rules.warmup_sec = 0.0
 	game.match_node.rules.countdown_sec = 0.0
+	# Some ticks must have somebody dead: respawn at once is the default (8517bcdb).
+	game.config.respawn_delay_sec = -1.0
+	game.match_node.rules.respawn_delay_sec = game.mode.rules.respawn_delay_sec
 	game.start(0)
 	game.tick({})
 	return game
