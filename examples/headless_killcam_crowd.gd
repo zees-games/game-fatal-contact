@@ -123,6 +123,9 @@ func _run() -> void:
 	_game.match_node.rules.min_players = 1
 	_game.match_node.rules.score_limit = 100000
 	_game.match_node.rules.time_limit_sec = 0.0
+	# These checks watch a death: instant respawn, the default, would cut every one short.
+	_game.config.respawn_delay_sec = -1.0
+	_game.match_node.rules.respawn_delay_sec = _game.mode.rules.respawn_delay_sec
 	var live := await _until(func() -> bool:
 		var me: Object = _client.get("player")
 		return me != null and me.is_alive() and _game.match_node.state == GSMatch.State.LIVE, 120.0)
