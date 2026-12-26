@@ -154,9 +154,31 @@ func _add_pads() -> void:
 		return str(team) if team > 0 else ""
 	# A free-for-all has no sides: a map's team pads are anyone's there.
 	pads.set(&"teams_on", func() -> bool: return not game.teams().is_empty())
+	# For a pad's player range, and for what a random pad may put on water.
+	pads.set(&"players_fn", player_count)
+	pads.set(&"water_fn", _on_water)
 	add_child(pads)
 	read_pads()
 	pads.set_enabled(true)
+
+
+## The players a vehicle pad's range is about.
+# hot-script: asked by a pad with a player range, twice a second, never per tick
+func player_count() -> int:
+	if game.vehicle_count_bots:
+		return game.players().size()
+	var people_in := 0
+	for player in game.players():
+		if not is_bot(player.player_id):
+			people_in += 1
+	return people_in
+
+
+## A pad under or just above the map's water is a water pad.
+# hot-script: when a random pad is put in force, never per tick
+func _on_water(pos: Vector3) -> bool:
+	var surface := water_surface(pos.x, pos.z)
+	return not is_nan(surface) and pos.y <= surface + 1.5
 
 
 ## Puts the map's pads in force: the edited ones its layer holds, else the ones saved with its world.

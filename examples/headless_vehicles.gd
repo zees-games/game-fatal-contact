@@ -7,6 +7,7 @@ extends GSGameCheckSuite
 const FcVehicleInput := preload("res://game/fc_vehicle_input.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcSimHost := preload("../game/fc_sim_host.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcVehicleClient := preload("../game/fc_vehicle_client.gd")
@@ -93,6 +94,7 @@ func _run() -> void:
 			_live_toggles(game, veh)
 			# The toggle frees and rebuilds the system, so the handling runs take the new one.
 			await _handling(game, game.vehicles)
+			await _start_menu_toggle(game)
 	game.queue_free()
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -163,6 +165,69 @@ func _live_toggles(game: FcGame, veh: Node) -> void:
 	_check(game.vehicles != null and game.vehicles.spawner != null, "fc_vehicles 1 builds them again")
 	for i in 8:
 		game.tick({})
+	_scaled_pads(game, game.vehicles)
+
+
+## Random pads with a player range: what each spot gets, and whether bots count.
+func _scaled_pads(game: FcGame, veh: Node) -> void:
+	var everyone := game.players().size()
+	var rows := func(tag: String) -> Array:
+		return [{"id": "%s_land" % tag, "vehicle": "random", "pos": [-450.0, 50.0, 0.0], "min_players": everyone},
+			{"id": "%s_water" % tag, "vehicle": "random", "pos": [450.0, 0.5, 450.0], "min_players": everyone}]
+	veh.pads.apply(rows.call("bots"))
+	veh.pads.step(1.0)
+	game.tick({})
+	var got: Array = veh.all_vehicles().map(func(v: Object) -> String: return String(v.def.id))
+	_check(got.size() == 2 and got.has("gunboat") and got.any(func(id: String) -> bool: return id in ["tank", "humvee", "motorcycle"]),
+		"random pads fill with bots counted: a boat on the water, a land vehicle off it", str(got))
+	game.vehicle_count_bots = false
+	_check(veh.player_count() < everyone, "bots can be left out of the count")
+	veh.pads.apply(rows.call("people"))
+	veh.pads.step(1.0)
+	game.tick({})
+	_check(veh.all_vehicles().is_empty(), "too few people: nothing spawns", str(veh.all_vehicles().size()))
+	game.vehicle_count_bots = true
+
+
+## The start menu's "Allow vehicles": off by default, on the play page, saved for the next launch, and what turns a match's vehicles on.
+func _start_menu_toggle(game: FcGame) -> void:
+	var context: Dictionary = load("res://addons/gs_menu/launch/gs_native_start.gd").context_from(JSON.parse_string(FileAccess.get_file_as_string("res://game/start.json")))
+	# A game id of its own, so the check does not touch what the player saved.
+	context["game_id"] = "fc-check-vehicles"
+	context["api_base"] = "http://127.0.0.1:9"
+	var memory: GDScript = load("res://addons/gs_menu/start/gs_start_memory.gd")
+	memory.call(&"store", "fc-check-vehicles", memory.get(&"OPTIONS"), {})
+	var first := await _play_page(context)
+	var toggle := (first.play.get(&"_options") as Dictionary).get("fc_vehicles") as Button
+	if not _check(toggle != null and not toggle.button_pressed and toggle.is_visible_in_tree(), "Allow vehicles is a button on the play page, off by default"):
+		first.menu.queue_free()
+		return
+	toggle.button_pressed = true
+	first.menu.queue_free()
+	var second := await _play_page(context)
+	_check(((second.play.get(&"_options") as Dictionary)["fc_vehicles"] as Button).button_pressed, "turned on, it is still on in the next launch's menu")
+	var choice: GDScript = load("res://addons/gs_menu/launch/gs_native_choice.gd")
+	choice.call(&"publish", choice.call(&"of", second.play.call(&"options")))
+	game.vehicles_on = false
+	game.sync_vehicles()
+	FcSimHost.apply_start(game, &"tdm")
+	_check(game.vehicles_on and game.vehicles != null, "and the match it starts has vehicles")
+	choice.call(&"clear")
+	second.menu.queue_free()
+	memory.call(&"store", "fc-check-vehicles", memory.get(&"OPTIONS"), {})
+
+
+func _play_page(context: Dictionary) -> Dictionary:
+	var menu: Control = load("res://addons/gs_menu/start/gs_start_menu.gd").new()
+	menu.size = Vector2(1152, 648)
+	add_child(menu)
+	menu.call(&"setup", context)
+	await get_tree().process_frame
+	menu.call(&"open_page", "play", {"mode": "solo"})
+	var play: Control = menu.call(&"_view", "play")
+	for i in 30:
+		await get_tree().process_frame
+	return {"menu": menu, "play": play}
 
 
 ## Long enough for a bot to be chosen (a bot that gave up rests) while it is kept in reach.

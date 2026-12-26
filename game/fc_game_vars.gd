@@ -77,15 +77,17 @@ const VEHICLES_SCRIPT := "res://game/fc_vehicles.gd"
 ## The vehicles node came or went, on either end; a client's view follows it.
 signal vehicles_changed()
 
-## `fc_vehicles`, `fc_bot_vehicle_drive`, `fc_bot_vehicle_ride`.
+## `fc_vehicles`, `fc_bot_vehicle_drive`, `fc_bot_vehicle_ride`, `fc_vehicle_count_bots`.
 var vehicles_on := false
 var bot_vehicle_drive := true
 var bot_vehicle_ride := true
+## Whether bots count toward a vehicle pad's min_players and max_players.
+var vehicle_count_bots := true
 ## Null while vehicles are off: the only thing a tick looks at.
 var vehicles: Node = null
 
 
-## Registers the three cvars and keeps the game's node in step with `fc_vehicles`.
+## Registers the vehicle cvars and keeps the game's node in step with `fc_vehicles`.
 # hot-script: cvar registration, once when the module registers, never per tick
 func add_vehicle_cvars(module: Object) -> void:
 	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
@@ -101,6 +103,10 @@ func add_vehicle_cvars(module: Object) -> void:
 		"Bots board players' and each other's vehicles and man the guns", flags) \
 		.with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void: bot_vehicle_ride = new_value.to_int() != 0)
+	module.add_cvar("fc_vehicle_count_bots", "1" if vehicle_count_bots else "0",
+		"Bots count toward a vehicle spawn's player range", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, new_value: String) -> void: vehicle_count_bots = new_value.to_int() != 0)
 
 
 ## Makes or frees [member vehicles] to match [member vehicles_on].
