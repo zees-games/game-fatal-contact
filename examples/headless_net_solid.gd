@@ -1,5 +1,7 @@
 extends "headless_net_base.gd"
 
+const FcCollisionMode := preload("res://game/fc_collision_mode.gd")
+
 
 ## Walking into another player: the server stops the walker, the client predicted it, and a strafing blocker too.
 func _solid_walk_checks(c: Dictionary) -> void:
@@ -188,6 +190,8 @@ func _solid_team_checks(c: Dictionary) -> void:
 		and float(foes["worst_aligned"]) < 0.03, "enemies still stop, predicted",
 		"A z %.2f, B z %.2f" % [server_a.controller.state.position.z, server_b.controller.state.position.z])
 
+	_check_collision_modes(games)
+
 	sides[ids[1]] = "1"
 	for g in games:
 		g.block_rules.config.team_block = true
@@ -334,3 +338,14 @@ func _solid_inching_check(c: Dictionary) -> void:
 		"a walker held against a player inching toward them does not walk through",
 		"closest %.4f m, two radii %.2f, %.3f m past" % [float(inching["closest"]), two_radii, past]
 	)
+
+
+## Each `mp_playercollision` value sets the pair of block rules that reads back as it.
+func _check_collision_modes(games: Array[FcGame]) -> void:
+	var rules: Object = games[0].block_rules
+	_check(FcCollisionMode.mode_of(rules) == "enemy", "player collision is enemies only by default")
+	for mode: String in FcCollisionMode.MODES:
+		_check(FcCollisionMode.set_on(rules, mode) and FcCollisionMode.mode_of(rules) == mode,
+			"mp_playercollision %s reads back from the block rules" % mode)
+	var _back := FcCollisionMode.set_on(rules, "enemy")
+

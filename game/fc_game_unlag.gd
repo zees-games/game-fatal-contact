@@ -39,7 +39,7 @@ func _resolve_stomps() -> void:
 				falls.append(down)
 	# The rules are read from here on only, so the cfg is copied for a tick with a faller.
 	_sync_stomp_config()
-	var body := Vector3(FcPlayerTunables.radius_m(), FcPlayerTunables.stand_height_m(), stomp.rules.head_tolerance)
+	var body := FcSolidBody.head_query(stomp.rules.head_tolerance)
 	for k in ids.size():
 		var id := ids[k]
 		var fall := falls[k]
@@ -146,7 +146,7 @@ func _add_stomp_hull(id: int) -> void:
 	_st_ids.append(id)
 	_st_feet.append(other.controller.state.position)
 	_st_team.append(team_of(id) if not teams().is_empty() else -1)
-	_st_height.append(other.controller.tunables.stand_height)
+	_st_height.append(FcSolidBody.height_of(other.controller))
 	_st_radius.append(other.controller.tunables.radius)
 
 

@@ -24,6 +24,7 @@ const HOST_PROOF := "res://addons/gs_game/net/gs_game_host_proof.gd"
 const SOLO_SERVICE := &"gs_solo"
 ## GameSpice Game's start menu choice, by path: a build with an older gs-game has none.
 const START_OPTIONS := "res://addons/gs_game/runtime/gs_game_start_options.gd"
+const FcCollisionMode := preload("fc_collision_mode.gd")
 const BOOT_LIMIT_SEC := 60.0
 const JOIN_LIMIT_SEC := 30.0
 ## How often the boot and the join are looked at: a coarser step is the average of half of it added to the load, twice.
@@ -403,6 +404,10 @@ static func apply_start(game: Object, mode: StringName) -> void:
 	if chosen.has("fc_vehicles"):
 		game.set(&"vehicles_on", chosen["fc_vehicles"] in [true, 1.0, "1"])  # perf-lint: allow dynamic_call once per match
 		game.call(&"sync_vehicles")  # perf-lint: allow dynamic_call once per match
+	# A server gets this one as its console variable; only an in-process solo game has its rules already.
+	var blocking: Object = game.get(&"noblock")  # perf-lint: allow dynamic_call once per match
+	if blocking != null and chosen.has("mp_playercollision"):
+		FcCollisionMode.set_on(blocking.get(&"rules"), str(chosen["mp_playercollision"]))  # perf-lint: allow all once per match
 	# Module cvars, not config fields: the module takes its cvars' defaults from these (fc_respawn_cvars.gd).
 	var delay: Object = game.get(&"respawn_delay")  # perf-lint: allow dynamic_call once per match
 	for team in range(1, 9):

@@ -7,6 +7,7 @@ const FcRenamedNames := preload("fc_renamed_names.gd")
 const FcProfilerContext := preload("fc_profiler_context.gd")
 const _Profiler := preload("res://addons/gs_game/runtime/gs_game_profiler.gd")
 const FcRespawnCvars := preload("fc_respawn_cvars.gd")
+const FcCollisionMode := preload("fc_collision_mode.gd")
 ## fc-weapons' `AwWeaponGroups` (API 14), loaded by path: a build on an older fc-weapons has no such class, and naming it would not parse.
 const WEAPON_GROUPS_SCRIPT := "res://addons/fc_weapons/aw_weapon_groups.gd"
 
@@ -66,6 +67,20 @@ func _module_description() -> String:
 
 func _module_author() -> String:
 	return "dot"
+
+
+## Kept so its cvar stays connected.
+var _collision: FcCollisionMode = null
+
+
+## gs-game's block rules, then `mp_playercollision` over them.
+func _build_noblock() -> GSResult:
+	var built := super()
+	if built.ok and noblock != null:
+		_collision = FcCollisionMode.new()
+		if not _collision.bind(add_cvar, console, noblock.rules):
+			return GSResult.fail(GSError.CODE_STATE, "cvar %s was not added" % FcCollisionMode.CVAR)
+	return built
 
 
 func _build_optional() -> void:

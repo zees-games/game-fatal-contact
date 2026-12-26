@@ -322,6 +322,11 @@ func _bot_spacing() -> void:
 	var alone: Array[FcPlayer] = [game.player_for(2)]
 	FcBotSpacing.turn(game, alone, far)
 	_check(far[0] == made, "a bot with nobody near keeps its command")
+	# Player 3, a team mate still on top of player 1, is a human here: not one of the driven.
+	var driven: Array[FcPlayer] = [game.player_for(1)]
+	var kept: Array[GSFpsCommand] = [made]
+	FcBotSpacing.turn(game, driven, kept)
+	_check(kept[0] == made, "a bot is not steered away from a human team mate inside it")
 	_bot_spacing_paths(game, bots)
 	game.queue_free()
 

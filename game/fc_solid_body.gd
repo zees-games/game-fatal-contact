@@ -1,8 +1,22 @@
 extends GSFpsHullBody
 
+const FcPlayerTunables := preload("fc_player_tunables.gd")
+
 
 static func hull_at(feet: Vector3, height: float, radius: float) -> AABB:
 	return AABB(feet - Vector3(radius, 0.0, radius), Vector3(radius * 2.0, height, radius * 2.0))
+
+
+## Hull height of [param ctl]'s avatar: standing, crouched or between.
+static func height_of(ctl) -> float:
+	return lerpf(ctl.tunables.stand_height, ctl.tunables.crouch_height, ctl.state.crouch_fraction)
+
+
+## Half extents of the native head query. A head is anywhere from crouch to standing height, so it asks about the middle
+## and adds half the difference to [param tolerance].
+static func head_query(tolerance: float) -> Vector3:
+	var half := (FcPlayerTunables.stand_height_m() - FcPlayerTunables.crouch_height_m()) * 0.5
+	return Vector3(FcPlayerTunables.radius_m(), FcPlayerTunables.stand_height_m() - half, tolerance + half)
 
 
 ## Gap left between a mover and a hull set back by [method hull_against]: under the motor's skin, far over float rounding at a map's edge.

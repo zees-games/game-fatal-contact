@@ -130,7 +130,7 @@ func _add_hulls_local(out: Array, cand: Array, id: int, me_at: Vector3, coarse: 
 				continue
 		var tunables := ctl.tunables
 		var radius: float = tunables.radius
-		out.append(AABB(feet - Vector3(radius, 0.0, radius), Vector3(radius * 2.0, tunables.stand_height, radius * 2.0)))
+		out.append(AABB(feet - Vector3(radius, 0.0, radius), Vector3(radius * 2.0, FcSolidBody.height_of(ctl), radius * 2.0)))
 
 
 ## [param id]'s roster index, its row in [member _pair_memo], or -1 when it is not on the roster.
@@ -170,9 +170,9 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 			feet = at
 		if near and feet.distance_squared_to(me_at) > HULL_REACH_SQ:
 			return
-		out.append(FcSolidBody.hull_against(feet, tunables.stand_height, tunables.radius, me_at))
+		out.append(FcSolidBody.hull_against(feet, FcSolidBody.height_of(ctl), tunables.radius, me_at))
 		return
-	out.append(FcSolidBody.hull_at(feet, tunables.stand_height, tunables.radius))
+	out.append(FcSolidBody.hull_at(feet, FcSolidBody.height_of(ctl), tunables.radius))
 
 
 ## [method _add_hull] for a player gs-net has already read where the mover's view had them ([param at], when [param known]).
@@ -192,7 +192,7 @@ func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, kn
 	if not body_rules.blocks(id, other_id):
 		return
 	var tunables := ctl.tunables
-	out.append(FcSolidBody.hull_against(at if known else now, tunables.stand_height, tunables.radius, me_at))
+	out.append(FcSolidBody.hull_against(at if known else now, FcSolidBody.height_of(ctl), tunables.radius, me_at))
 
 
 ## Changes the game's tick rate and every player's with it. Assigning [member tick_rate] alone

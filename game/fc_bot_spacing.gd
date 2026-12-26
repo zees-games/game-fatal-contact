@@ -1,8 +1,9 @@
 extends RefCounted
 
 ## Team mates pass through each other (mp_teamblock 0), so bots on one route walked inside one another. Once the thinks
-## are made, a grounded bot with a team mate closer than [member radius] is turned away: in gs-sim (GSSimBotSpacing), else
+## are made, a grounded bot with a team mate bot closer than [member radius] is turned away: in gs-sim (GSSimBotSpacing), else
 ## by the script here around gs-bot's GSBotSpacing, which also runs for a subclass of that with hooks of its own.
+## Only the driven bots are read: a bot is never steered away from a human, which read as being pushed off them.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayer := preload("fc_player.gd")
@@ -65,7 +66,7 @@ static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], 
 	var native := _ready_native()
 	if native == null or not _makes:
 		return false
-	if native.drive_made(game, game.players(), bots, nets, made_all, _turned, radius, spacing.weight) < 0:
+	if native.drive_made(game, bots, bots, nets, made_all, _turned, radius, spacing.weight) < 0:
 		return false
 	native_passes += 1
 	return true
@@ -76,7 +77,7 @@ static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], 
 # native-twin: GSSimBotSpacing.drive
 static func driven(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet]) -> void:
 	var native := _ready_native()
-	if native != null and native.drive(game, game.players(), bots, nets, _turned, radius, spacing.weight) >= 0:
+	if native != null and native.drive(game, bots, bots, nets, _turned, radius, spacing.weight) >= 0:
 		native_passes += 1
 		return
 	_moves.clear()
@@ -97,7 +98,7 @@ static func turn(game: Object, bots: Array[FcPlayer], moves: Array[GSFpsCommand]
 	if radius <= 0.0 or bots.is_empty():
 		return
 	var native := _ready_native()
-	if native != null and native.turn(game, game.players(), bots, moves, _turned, radius, spacing.weight) >= 0:
+	if native != null and native.turn(game, bots, bots, moves, _turned, radius, spacing.weight) >= 0:
 		native_passes += 1
 		return
 	if spacing == null:
@@ -106,7 +107,7 @@ static func turn(game: Object, bots: Array[FcPlayer], moves: Array[GSFpsCommand]
 	var at := PackedVector3Array()
 	var groups := PackedInt32Array()
 	_row_of.clear()
-	for player: FcPlayer in game.players():
+	for player: FcPlayer in bots:
 		if player.controller == null or player.controller.state == null or not player.health.alive:
 			continue
 		var team: int = game.team_of(player.player_id)

@@ -4,6 +4,7 @@ extends RefCounted
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcSolidBody := preload("fc_solid_body.gd")
 
 ## cvar sv_native_roster_reads: 1 reads the players in gs-sim, 0 with the script loops (the fallback).
 static var enabled := true
@@ -79,7 +80,7 @@ func bodies(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictiona
 func hulls(roster: Array[FcPlayer], ids: PackedInt64Array, world: Object, bind: bool, lagged: bool, lags: Callable) -> PackedFloat64Array:
 	var native := ready()
 	if native != null:
-		return native.hulls(roster, ids, world, bind, lagged, lags)
+		return _crouched(native.hulls(roster, ids, world, bind, lagged, lags), roster)
 	var data := PackedFloat64Array()
 	data.resize(roster.size() * HULL)
 	var lags_known := lags.is_valid()
@@ -105,4 +106,18 @@ func hulls(roster: Array[FcPlayer], ids: PackedInt64Array, world: Object, bind: 
 		elif p != null:
 			var _off := p.use_hull_world(null, -1, false)
 		data[o + 5] = flags
+	return _crouched(data, roster)
+
+
+## A crouched player's hull is as tall as they are crouched. Done here over both readers, so a gs-sim that files
+## standing heights and the script agree.
+# hot-script: a property read a player, a write for the crouched ones only
+func _crouched(data: PackedFloat64Array, roster: Array[FcPlayer]) -> PackedFloat64Array:
+	for i in range(roster.size()):
+		if data[i * HULL + 5] == 0.0:
+			continue
+		var ctl := roster[i].controller
+		var crouch := ctl.state.crouch_fraction
+		if crouch > 0.0:
+			data[i * HULL + 4] = FcSolidBody.height_of(ctl)
 	return data
