@@ -47,10 +47,11 @@ var _last := Transform3D.IDENTITY
 var _step := 0
 var _camera: Camera3D = null
 var _hider: HideHead = null
-var _hidden: Array[MeshInstance3D] = []
+## Meshes kept off your screen: each to its `[visible, cast_shadow]` from before.
+var _hidden: Dictionary = {}
 var _near_was := 0.0
 var _head := Vector3.INF
-var _crest: Node3D = null
+var _crest: Array[Mesh] = []
 var _space: PhysicsDirectSpaceState3D = null
 var _query: PhysicsRayQueryParameters3D = null
 var _native: Object = null
@@ -73,16 +74,20 @@ static func head_at(body: Node3D) -> Vector3:
 	return part.global_position if part != null else Vector3.INF
 
 
-## Before [param victim]'s body breaks or falls: reads where its head is, and keeps its crest (a mesh of its own, which
-## the falling copy would wear in front of the eye) off that copy until [method start].
+## Before [param victim]'s body breaks or falls: reads where its head is, and which meshes are its crest (a mesh of its
+## own, which the falling copy wears in front of the eye until [method start] hides it there).
 # hot-script: once a death.
 func ready_body(victim: Node) -> void:
 	# Its own view shrinks bones out of sight: read the head from the whole body.
 	victim.call(&"_show_whole_body")  # perf-lint: allow dynamic_call once a death
 	var crest: Variant = victim.get(&"_crest")  # perf-lint: allow dynamic_call once a death
-	if is_instance_valid(crest) and (crest as Node3D).visible:
-		_crest = crest
-		_crest.visible = false
+	_crest.clear()
+	if is_instance_valid(crest):
+		var found := (crest as Node).find_children("*", "MeshInstance3D", true, false)
+		found.append(crest)
+		for node in found:
+			if node is MeshInstance3D:
+				_crest.append((node as MeshInstance3D).mesh)
 	_head = head_at(victim.get(&"body_mesh"))  # perf-lint: allow dynamic_call once a death
 
 
@@ -90,8 +95,6 @@ func ready_body(victim: Node) -> void:
 ## came off, else the head of [param ragdoll]. False when neither is there (bodies hidden) and the view stays as it was.
 # hot-script: once a death.
 func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was_headshot: bool) -> bool:
-	if is_instance_valid(_crest):
-		_crest.visible = true
 	var head := _head
 	if camera == null or head == Vector3.INF or not camera.is_inside_tree():
 		return false
@@ -128,6 +131,9 @@ func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was
 		ragdoll.process_priority = -1
 	else:
 		return false
+	for body: Node3D in [broke, ragdoll]:
+		if body != null and not _crest.is_empty():
+			_hide_meshes(body, _crest)
 	_offset = anchor_at.affine_inverse() * eye
 	_before = anchor_at
 	_last = anchor_at
@@ -201,9 +207,11 @@ func stop() -> void:
 		skeleton.set_bone_pose_scale(_hider.bone, skeleton.get_bone_pose_scale(_hider.bone))
 		_hider.queue_free()
 	_hider = null
-	for mesh in _hidden:
-		if is_instance_valid(mesh):
-			mesh.visible = true
+	for key: Variant in _hidden:
+		if is_instance_valid(key):
+			var mesh := key as MeshInstance3D
+			mesh.visible = _hidden[key][0]
+			mesh.cast_shadow = _hidden[key][1]
 	_hidden.clear()
 
 
@@ -219,13 +227,18 @@ func _hide_bone(skeleton: Skeleton3D) -> void:
 			return
 
 
+## Takes the meshes under [param head] (only those drawing one of [param which], when given) off the screen; their shadow stays.
 # hot-script: once a death, a head of its own has a mesh or two.
-func _hide_meshes(head: Node) -> void:
+func _hide_meshes(head: Node, which: Array[Mesh] = []) -> void:
 	for node in head.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		if mesh.visible:
+		if _hidden.has(mesh) or not mesh.visible or (not which.is_empty() and not which.has(mesh.mesh)):
+			continue
+		_hidden[mesh] = [mesh.visible, mesh.cast_shadow]
+		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			mesh.visible = false
-			_hidden.append(mesh)
+		else:
+			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 static func _head_piece(broke: Node3D, head: Vector3) -> Node3D:

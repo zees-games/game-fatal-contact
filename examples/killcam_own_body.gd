@@ -39,7 +39,7 @@ static func check_in_view(suite: Node, me: Object, how: String) -> void:
 ## The head you look out of is not drawn: its bone is gone from the skin (and only there), or the severed head's meshes are.
 static func _check_head_hidden(suite: Node, anchor: Node3D, bone: int, how: String) -> void:
 	if bone < 0:
-		var shown := anchor.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return (m as MeshInstance3D).visible)
+		var shown := anchor.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return (m as MeshInstance3D).visible and (m as MeshInstance3D).cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 		suite._check(shown.is_empty(), "%s: your severed head is not drawn around the eye" % how, str(shown))
 		return
 	var skeleton := anchor as Skeleton3D
