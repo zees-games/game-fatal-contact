@@ -67,6 +67,7 @@ func _run() -> void:
 	_test_click_keeps_modal_pointer()
 	await _test_the_hud_follows_the_theme()
 	_test_texture_quality_reaches_the_map_art()
+	_test_web_texture_default()
 
 	print("")
 	_check(
@@ -598,6 +599,43 @@ func _test_texture_quality_reaches_the_map_art() -> void:
 		_skipped += 1
 	p.queue_free()
 	_done()
+
+
+func _test_web_texture_default() -> void:
+	_section("A new web player starts on Medium textures and a saved choice stays")
+	var web := FcPresentation.schema(true)
+	var follows: bool = &"follow_default" in web.find(&"texture_quality")
+	_check(int(web.find(&"texture_quality").default_value) == (1 if follows else 2), "the web default is Medium")
+	_check(int(FcPresentation.schema(false).find(&"texture_quality").default_value) == 2, "the native default stays High")
+	var store := GSSettingsStoreMemory.new()
+	var fresh := _web_settings(web, store)
+	_check(fresh.get_int(&"texture_quality") == (1 if follows else 2), "a fresh web profile is on it", str(fresh.get_int(&"texture_quality")))
+	fresh.queue_free()
+	store.save_document(&"web_textures", &"p", {"texture_quality": 2, "defaults": {"texture_quality": 2}})
+	var saved := _web_settings(FcPresentation.schema(true), store)
+	_check(saved.get_int(&"texture_quality") == 2, "a saved High is not moved to Medium", str(saved.get_int(&"texture_quality")))
+	saved.queue_free()
+	var quality := GSFxRenderQuality.new()
+	add_child(quality)
+	FcPresentation.keep_textures_sharp(quality, null)
+	var sharp := not &"texture_blur" in GSFxRenderConfig.new() or (FcTeamBodies.quality_bias(0) == 0.0 and FcTeamBodies.quality_bias(1) == 0.0)
+	_check(sharp, "Low and Medium add no mip bias over their texture tier")
+	quality.apply_config(GSFxRenderConfig.new())
+	quality.queue_free()
+	_done()
+
+
+func _web_settings(schema: GSSettingsSchema, store: GSSettingsStore) -> GSSettingsManager:
+	var m := GSSettingsManager.new()
+	m.schema = schema
+	m.local_store = store
+	m.app_namespace = &"web_textures"
+	m.profile = &"p"
+	m.persist = false
+	m.register_as_service = false
+	add_child(m)
+	var _read := m.setup()
+	return m
 
 
 ## A disc that stops at a line was the flashlight on every near wall (footage 20:27, 21:12).

@@ -408,6 +408,7 @@ func _follow_render_quality() -> void:
 	if quality == null or presentation == null or not quality.has_method(&"follow"):
 		return
 	quality.call(&"follow", presentation.settings)
+	FcPresentation.keep_textures_sharp(quality, presentation.settings)
 	quality.call(&"load_layers")
 	if _early_settings != null:
 		_early_settings.free()
@@ -444,6 +445,8 @@ func _apply_render_quality_early() -> void:
 	# The quality piece would find this node and set the platform's reference to null.
 	if platform.render_quality != null:
 		platform.use_render_quality = false
+		FcPresentation.keep_textures_sharp(platform.render_quality, _early_settings)
+		platform.render_quality.call(&"load_layers")
 
 
 func toggle_view() -> void:

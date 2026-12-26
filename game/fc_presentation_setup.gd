@@ -89,7 +89,7 @@ func apply_all() -> void:
 		_on_setting_changed(key, settings.get_value(key), &"applied")
 
 
-static func schema() -> GSSettingsSchema:
+static func schema(web: bool = OS.has_feature("web")) -> GSSettingsSchema:
 	var s := GSSettingsSchema.new()
 	s.version = SCHEMA_VERSION
 
@@ -157,7 +157,32 @@ static func schema() -> GSSettingsSchema:
 	# gs-menu's stock video and interface settings: the window, V-Sync, the frame cap, render
 	# scale, the theme, the frame-rate counter and net_stat. Keys already declared above keep this
 	# game's default (a field of view of 100, horizontal at 4:3).
-	return GSMenuStock.declare(s, [GSMenuStock.GROUP_VIDEO, GSMenuStock.GROUP_INTERFACE] as Array[StringName])
+	var out := GSMenuStock.declare(s, [GSMenuStock.GROUP_VIDEO, GSMenuStock.GROUP_INTERFACE] as Array[StringName])
+	if web:
+		_default_web_textures(out)
+	return out
+
+
+## A new web player starts on Medium textures, so High is not downloaded unasked. Only where gs-settings can keep a saved
+## choice (`follow_default`, level 4); an older one would move a saved High down with the default.
+static func _default_web_textures(s: GSSettingsSchema) -> void:
+	var def := s.find(&"texture_quality")
+	if def != null and &"follow_default" in def:
+		def.default_value = 1
+		def.set(&"follow_default", false)
+
+
+## No viewport mip bias for Low and Medium: the texture tier already sets the size, and the bias blurs the held gun on top.
+## `--render-texture-blur` still wins, read by [code]load_layers[/code] after this.
+static func keep_textures_sharp(quality: Node, store: Object) -> void:
+	if quality == null or not quality.has_method(&"apply_config"):
+		return
+	var cfg: Object = (load("res://addons/gs_fx/core/gs_fx_render_config.gd") as GDScript).new()
+	if not &"texture_blur" in cfg:
+		return
+	cfg.set(&"texture_blur", 0.0)
+	quality.call(&"apply_config", cfg)
+	quality.call(&"apply_settings", store)
 
 
 ## Chat, accessibility, camera motion, HUD inset and the solo bots, split from [method schema] for length.
