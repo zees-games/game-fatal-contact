@@ -123,3 +123,25 @@ func land(h: Object) -> void:
 		"jet landed on the map: touched down at %.0f m, stopped at %.0f of %.0f m, up.y %.2f, %.1f m/s, sink %.1f, health %.0f of %.0f" % [
 		down_at, stopped, float(way.run), v.node.global_basis.y.y, v.node.linear_velocity.length(), sink, v.health, whole])
 	await h._outside("jet_landed", v.position(), 16.0, 4.0)
+
+
+## The strip the jet flies from: --jet-pad <id> takes the map's own pad, else the best a search finds.
+func choose_strip(h: Object) -> Dictionary:
+	var at := OS.get_cmdline_user_args().find("--jet-pad")
+	return h._runway() if at < 0 else _pad_strip(h, str(OS.get_cmdline_user_args()[at + 1]))
+
+
+## The strip a jet parked on the map's own pad `id` has in front of it.
+func _pad_strip(h: Object, id: String) -> Dictionary:
+	var world := str(load("res://game/fc_map_edit.gd").pads_doc(h.game))
+	for pad: Dictionary in h.veh.pads.get_script().read_world(world):
+		if str(pad.get("id", "")) != id:
+			continue
+		var p: Array = pad.pos
+		var from := Vector3(float(p[0]), float(p[1]), float(p[2]))
+		var yaw := float(pad.get("yaw", 0.0))
+		var a := deg_to_rad(yaw)
+		var run: float = h._run_of(from, Vector3(-sin(a), 0.0, -cos(a)), 500.0)
+		print("jet pad %s at %s yaw %.0f: %.0f m of clear ground ahead" % [id, from, yaw, run])
+		return {"at": from, "yaw": yaw, "run": run}
+	return {}

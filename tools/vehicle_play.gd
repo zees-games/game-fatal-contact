@@ -218,22 +218,6 @@ func _runway() -> Dictionary:
 	return best
 
 
-## The strip a jet parked on the map's own pad `id` has in front of it.
-func _pad_strip(id: String) -> Dictionary:
-	var world := str(load("res://game/fc_map_edit.gd").pads_doc(game))
-	for pad: Dictionary in veh.pads.get_script().read_world(world):
-		if str(pad.get("id", "")) != id:
-			continue
-		var p: Array = pad.pos
-		var at := Vector3(float(p[0]), float(p[1]), float(p[2]))
-		var yaw := float(pad.get("yaw", 0.0))
-		var a := deg_to_rad(yaw)
-		var run := _run_of(at, Vector3(-sin(a), 0.0, -cos(a)), 500.0)
-		print("jet pad %s at %s yaw %.0f: %.0f m of clear ground ahead" % [id, at, yaw, run])
-		return {"at": at, "yaw": yaw, "run": run}
-	return {}
-
-
 ## Lifts off with a bot at the door gun, is looked at from outside, and settles back.
 func _fly_heli(v: Object) -> void:
 	var mate := 0
@@ -755,10 +739,7 @@ func _run() -> void:
 
 	var only := OS.get_cmdline_user_args().find("--only")
 	var flies_jet := only < 0 or OS.get_cmdline_user_args()[only + 1] == "jet"
-	# --jet-pad <id> flies from the map's own jet pad instead of the best strip a search finds.
-	var pad_at := OS.get_cmdline_user_args().find("--jet-pad")
-	var pad_id := "" if pad_at < 0 else str(OS.get_cmdline_user_args()[pad_at + 1])
-	var strip := {} if not flies_jet else (_runway() if pad_id.is_empty() else _pad_strip(pad_id))
+	var strip := {} if not flies_jet else _jet.choose_strip(self)
 	_jet.strip = strip
 	var spots := _open_spots(strip)
 	var water: Variant = _boat_spot()
