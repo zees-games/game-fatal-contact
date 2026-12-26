@@ -53,6 +53,7 @@ var _built_map: Object = null
 var _built_root: Object = null
 ## The script build's solids still to add, as point lists, and the pieces added.
 var _todo: Array[PackedVector3Array] = []
+var _next := 0
 var _pieces: Array[Array] = []
 
 
@@ -81,6 +82,7 @@ func sync(map: Object) -> bool:
 	_fill.mesh = null
 	_lines.mesh = null
 	_todo.clear()
+	_next = 0
 	_pieces.clear()
 	if map != null:
 		_build(map, root as Node)
@@ -137,9 +139,13 @@ func _walk(node: Node) -> void:
 
 func _step() -> void:
 	var until := Time.get_ticks_usec() + SLICE_USEC
-	while not _todo.is_empty() and Time.get_ticks_usec() < until:
-		_add(_todo.pop_back())
-	if _todo.is_empty():
+	# In order: it breaks height ties, as the native build does.
+	while _next < _todo.size() and Time.get_ticks_usec() < until:
+		_add(_todo[_next])
+		_next += 1
+	if _next >= _todo.size():
+		_todo.clear()
+		_next = 0
 		_mesh()
 
 

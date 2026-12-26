@@ -18,6 +18,8 @@ const CORNER := 14
 const COVERED := 0.25
 ## The camera's height over the feet, for a viewer with no live body.
 const EYE_HEIGHT := 1.6
+## Seconds between reads of the players. Between them the dots only turn with the view.
+const DOTS_PERIOD := 1.0 / 65.0
 
 const DOT_SHADER := """
 shader_type canvas_item;
@@ -85,6 +87,9 @@ var _north := Node2D.new()
 var _silent := PackedStringArray()
 var _view := PackedFloat64Array()
 var _covered := false
+var _dots_due := 0.0
+## What is up in the dots' buffer.
+var _dots_up := 0.0
 
 
 func _init() -> void:
@@ -151,6 +156,7 @@ func present(game: Object, player: FcPlayer) -> void:
 		return
 	if _map.sync(game.map):
 		dots.clear()
+		_dots_due = 0.0
 	var forward := -camera.global_transform.basis.z
 	var facing := atan2(-forward.x, -forward.z)
 	var up := facing if rotate_map else 0.0
@@ -175,10 +181,23 @@ func present(game: Object, player: FcPlayer) -> void:
 	var inset := half - Vector2(MARGIN, MARGIN)
 	_north.position = half + Rules.clamp_to_edge(north * (half.x + half.y), half, circle, MARGIN) if inset.x > 0.0 else half
 
+	var now := Time.get_ticks_usec() / 1000000.0
+	if now < _dots_due:
+		_dots.rotation = up - _dots_up
+		return
+	_dots_due = now + DOTS_PERIOD
+	_dots_up = up
+	_dots.rotation = 0.0
+	_read_dots(game, player, eye, up, ppm, now)
+
+
+## One read of the players into the dots' buffer.
+func _read_dots(game: Object, player: FcPlayer, eye: Vector3, up: float, ppm: float, now: float) -> void:
+	var half := size * 0.5
 	var mode: Object = game.displayed_mode()
 	var enemy := TagRules.enemy_colour.lightened(0.25)
 	var mate := TagRules.FRIEND_COLOUR
-	_view[Dots.View.NOW] = Time.get_ticks_msec() / 1000.0
+	_view[Dots.View.NOW] = now
 	_view[Dots.View.EYE_X] = eye.x
 	_view[Dots.View.EYE_Y] = eye.y
 	_view[Dots.View.EYE_Z] = eye.z
@@ -186,7 +205,7 @@ func present(game: Object, player: FcPlayer) -> void:
 	_view[Dots.View.PPM] = ppm
 	_view[Dots.View.HALF_W] = half.x
 	_view[Dots.View.HALF_H] = half.y
-	_view[Dots.View.CIRCLE] = float(circle)
+	_view[Dots.View.CIRCLE] = float(shape == &"circle")
 	_view[Dots.View.VIEWER_ID] = player.player_id
 	_view[Dots.View.VIEWER_TEAM] = player.team
 	_view[Dots.View.SIDED] = float(mode != null and mode.is_team_mode())
@@ -204,6 +223,7 @@ func present(game: Object, player: FcPlayer) -> void:
 	_view[Dots.View.ENEMY_R] = enemy.r
 	_view[Dots.View.ENEMY_G] = enemy.g
 	_view[Dots.View.ENEMY_B] = enemy.b
+	_view[Dots.View.FIRE_WRAP] = AwWeaponNet.FIRE_SEQ_WRAP
 	if _silent.is_empty():
 		_silent = _silent_weapons()
 	var buffer := dots.frame(game.players(), _view, _silent)
@@ -219,6 +239,7 @@ func present(game: Object, player: FcPlayer) -> void:
 ## Lays the parts out for a new size, shape or theme.
 func restyle() -> void:
 	var half := size * 0.5
+	_dots_due = 0.0
 	_rings.size = size
 	_dots.position = half
 	_arrow.position = half

@@ -12,11 +12,10 @@ const FLOATS := 16
 const STEP := 32
 const PING := 0.5
 const STALE := 0.5
-const WRAP := 4096
 ## The fields of the view [method frame] takes, in order.
 enum View { NOW, EYE_X, EYE_Y, EYE_Z, YAW, PPM, HALF_W, HALF_H, CIRCLE, VIEWER_ID, VIEWER_TEAM, SIDED,
 	TEAM_ON, ENEMY_ON, ALWAYS, SHOT_TIME, SHOT_FADE, FLOOR_BAND, FLOOR_ALPHA, MARGIN,
-	TEAM_R, TEAM_G, TEAM_B, ENEMY_R, ENEMY_G, ENEMY_B, COUNT }
+	TEAM_R, TEAM_G, TEAM_B, ENEMY_R, ENEMY_G, ENEMY_B, FIRE_WRAP, COUNT }
 
 ## Off, the script builds the buffer even with the library.
 static var native_enabled := true
@@ -64,6 +63,8 @@ func _frame_script(players: Array[FcPlayer], view: PackedFloat64Array, silent: P
 	_last = now
 	count = 0
 	var viewer := int(view[View.VIEWER_ID])
+	# The fire count is only a few bits on the wire: any step is a shot, a wrap included.
+	var wrap := maxi(int(view[View.FIRE_WRAP]), 1)
 	for p in players:
 		var state: GSFpsState = p.controller.state if p.controller != null else null
 		if state == null:
@@ -74,15 +75,15 @@ func _frame_script(players: Array[FcPlayer], view: PackedFloat64Array, silent: P
 			fire_count = p.mirror_fire_seq
 		elif p.weapons != null:
 			fire_count = p.weapons.fire_seq
-		fire_count %= WRAP
-		var fresh := posmod(fire_count - int(_seen.get(id, fire_count)), WRAP)
+		fire_count %= wrap
+		var fresh := posmod(fire_count - int(_seen.get(id, fire_count)), wrap)
 		_seen[id] = fire_count
 		if p.health == null or not p.health.alive:
 			_marked.erase(id)
 			continue
 		var at := state.position
 		var yaw := state.yaw
-		if fresh > 0 and fresh < WRAP / 2 and _loud(p, silent):
+		if fresh > 0 and _loud(p, silent):
 			_marked[id] = now
 			_marks[id] = Vector4(at.x, at.y, at.z, yaw)
 		if id != viewer:

@@ -11,6 +11,9 @@ const GAP := 10.0
 ## Room the corner pieces take under a bottom radar: the health bars, and the weapon slots and ammunition counter.
 const VITALS_HEIGHT := 112.0
 const WEAPONS_WIDTH := 180.0
+## Kept clear of the middle: the ability bar stands this far above it, and the control points this far either side.
+const MIDDLE_UP := 45.0
+const MIDDLE_SIDE := 200.0
 
 
 static func declare_settings(s: GSSettingsSchema) -> void:
@@ -36,6 +39,22 @@ static func declare_settings(s: GSSettingsSchema) -> void:
 
 static func size_of(shape: StringName, height: float) -> Vector2:
 	return Vector2(roundf(height * RECT_ASPECT) if shape == &"rectangle" else height, height)
+
+
+## [param size] no larger than a corner of [param frame] has room for, its shape kept.
+static func fitted(size: Vector2, frame: Vector2) -> Vector2:
+	var k := minf(1.0, minf((frame.x * 0.5 - MIDDLE_SIDE - GAP) / size.x, (frame.y * 0.5 - MIDDLE_UP - GAP) / size.y))
+	return (size * k).round()
+
+
+## [param offset] held so a radar of [param size] stays inside [param frame].
+static func held(corner: StringName, size: Vector2, offset: Vector2, frame: Vector2) -> Vector2:
+	var room := frame - size
+	if corner == &"bottom_right":
+		room.x -= WEAPONS_WIDTH
+	elif corner == &"bottom_left":
+		room.y -= VITALS_HEIGHT + GAP
+	return offset.clamp(Vector2.ZERO, room.max(Vector2.ZERO))
 
 
 ## The radar's offsets from [param corner]'s anchors, as [code]FcHudBuild._place[/code] takes them.
