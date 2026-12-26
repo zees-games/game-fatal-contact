@@ -13,6 +13,13 @@ static var pedal := 0.0
 ## The same with its sign: a helicopter pilot's collective.
 static var collective := 0.0
 
+const RING := 256
+
+static var _ring: Array = []
+static var _at := 0
+static var _native: Object = null
+static var _probed := false
+
 
 static func follow(to: Node) -> void:
 	var sync := func() -> void:
@@ -41,11 +48,34 @@ static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
 		return
 	pedal = absf(move.move.y)
 	collective = clampf(move.move.y, -1.0, 1.0)
-	var quiet := move.duplicate_command()
-	quiet.move = Vector2.ZERO
-	quiet.buttons = 0
-	var fire := GSWeaponCommand.new()
-	fire.slot = of._fire.slot
-	fire.yaw = of._fire.yaw
-	fire.pitch = of._fire.pitch
+	# The bridge keeps both commands in the input history it replays, so they come from a ring longer than that
+	# history: by the time one is rewritten its tick has been dropped.
+	var net: Object = of.bridge.net
+	var size: int = RING if net == null else maxi(RING, net.config.input_history_ticks * 2)
+	while _ring.size() < size:
+		_ring.append([GSFpsCommand.new(), GSWeaponCommand.new()])
+	_at = (_at + 1) % size
+	var quiet: GSFpsCommand = _ring[_at][0]
+	var fire: GSWeaponCommand = _ring[_at][1]
+	_quiet_into(move, quiet, of._fire, fire)
 	of.bridge.client_tick(tick, quiet, fire)
+
+
+## Its own probe: with `fc_vehicles 0` this is the only vehicle script loaded, and it must stay so.
+# native-twin: GSSimVehicleRider.still
+static func _quiet_into(move: GSFpsCommand, quiet: GSFpsCommand, held_fire: GSWeaponCommand, fire: GSWeaponCommand) -> void:
+	if not _probed:
+		_probed = true
+		var made: Object = ClassDB.instantiate(&"GSSimVehicleRider") if ClassDB.class_exists(&"GSSimVehicleRider") else null
+		_native = made if made != null and made.has_method(&"still") else null
+	if _native != null:
+		_native.still(move, quiet, held_fire, fire)
+		return
+	quiet.move = Vector2.ZERO
+	quiet.yaw = move.yaw
+	quiet.pitch = move.pitch
+	quiet.buttons = 0
+	fire.buttons = 0
+	fire.slot = held_fire.slot
+	fire.yaw = held_fire.yaw
+	fire.pitch = held_fire.pitch

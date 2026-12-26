@@ -26,6 +26,9 @@ static func seat_position(vehicle: Object, seat_id: StringName) -> Vector3:
 	var seat = vehicle.def.get_seat(seat_id)
 	if seat == null:
 		return vehicle.node.global_position
+	probe_rider()
+	if rider_frame != null:
+		return rider_frame.seat_position(vehicle.node, seat.attach_path, seat.seat_offset)
 	var from: Node3D = vehicle.node
 	if not str(seat.attach_path).is_empty():
 		var found: Node = vehicle.node.get_node_or_null(seat.attach_path)
@@ -47,6 +50,8 @@ static func native(name: StringName) -> Object:
 
 
 static var rider: Object = null
+## The rider when its library has the level 116 calls (still, seat_position, seated, hud, hud_gun), else null.
+static var rider_frame: Object = null
 static var _rider_probed := false
 
 
@@ -54,6 +59,7 @@ static func probe_rider() -> void:
 	if not _rider_probed:
 		_rider_probed = true
 		rider = native(&"GSSimVehicleRider")
+		rider_frame = rider if rider != null and rider.has_method(&"still") else null
 
 
 static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) -> void:
@@ -90,7 +96,7 @@ static func ride(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 	# The right mouse button is the player's aim (BUTTON_AIM), a bash is BUTTON_ALT: in a seat both are the alternate.
 	var trigger := [fire.buttons & GSWeaponCommand.BUTTON_ATTACK != 0, fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0]
 	fire_seat(owner, vehicle, held.seat, id, aim, trigger)
-	_still(commands, id, move)
+	_still(commands, id, move, held)
 
 
 ## The script twin of GSSimVehicleRider.drive and jet.
@@ -188,11 +194,9 @@ static func _launch(owner: Object, vehicle: Object, id: int, round_: Dictionary)
 static func crew(owner: Object, commands: Dictionary, id: int, vehicle: Object) -> void:
 	var pair: Array = commands.get(id, [])
 	var held: Dictionary = owner.seated[id]
-	var move := GSFpsCommand.new()
-	if pair.size() > 0:
-		move = pair[0]
+	var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()
 	if owner.crew == null:
-		_still(commands, id, move)
+		_still(commands, id, move, held)
 		return
 	var rider := StringName(str(id))
 	var drives: bool = vehicle.def.get_seat(held.seat).drives
@@ -204,7 +208,7 @@ static func crew(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 			var stop: Object = load(COMMAND).new()
 			stop.brake = 1.0
 			owner.spawner.set_command(vehicle.instance_id, rider, stop)
-		_still(commands, id, move)
+		_still(commands, id, move, held)
 		return
 	var made: Dictionary = owner.crew.think(rider, vehicle, held.seat, 1.0 / float(owner.game.tick_rate))
 	if made.get("leave", false):
@@ -216,21 +220,38 @@ static func crew(owner: Object, commands: Dictionary, id: int, vehicle: Object) 
 	if look is Vector2:
 		var aim := hull_aim(vehicle, look.x, look.y)
 		fire_seat(owner, vehicle, held.seat, id, aim, [made.get("fire", false), false])
-	_still(commands, id, move)
+	_still(commands, id, move, held)
 
 
-## The rider's own body does nothing: no walking, no jumping, no shooting its hand weapon.
-static func _still(commands: Dictionary, id: int, move: GSFpsCommand) -> void:
-	var quiet := move.duplicate_command()
-	quiet.move = Vector2.ZERO
-	quiet.buttons = 0
-	var fire := GSWeaponCommand.new()
+## The rider's own body does nothing: no walking, no jumping, no shooting its hand weapon. The command pair is
+## [param held]'s own, two taken in turn (the last tick's stays whole for one tick) and rewritten every tick.
+# native-twin: GSSimVehicleRider.still
+static func _still(commands: Dictionary, id: int, move: GSFpsCommand, held: Dictionary) -> void:
+	var pairs: Array = held.get("quiet", [])
+	if pairs.is_empty():
+		pairs = [[GSFpsCommand.new(), GSWeaponCommand.new()], [GSFpsCommand.new(), GSWeaponCommand.new()]]
+		held["quiet"] = pairs
+	var turn: int = 1 - int(held.get("turn", 0))
+	held["turn"] = turn
+	var out: Array = pairs[turn]
 	var pair: Array = commands.get(id, [])
-	if pair.size() > 1:
-		fire.slot = pair[1].slot
-		fire.yaw = pair[1].yaw
-		fire.pitch = pair[1].pitch
-	commands[id] = [quiet, fire]
+	quiet_into(move, out[0], pair[1] if pair.size() > 1 else null, out[1])
+	commands[id] = out
+
+
+static func quiet_into(move: GSFpsCommand, quiet: GSFpsCommand, held_fire: GSWeaponCommand, fire: GSWeaponCommand) -> void:
+	probe_rider()
+	if rider_frame != null:
+		rider_frame.still(move, quiet, held_fire, fire)
+		return
+	quiet.move = Vector2.ZERO
+	quiet.yaw = move.yaw
+	quiet.pitch = move.pitch
+	quiet.buttons = 0
+	fire.buttons = 0
+	fire.slot = held_fire.slot if held_fire != null else 0
+	fire.yaw = held_fire.yaw if held_fire != null else 0.0
+	fire.pitch = held_fire.pitch if held_fire != null else 0.0
 
 
 static func walk(commands: Dictionary, id: int, from: Vector3, to: Vector3) -> void:

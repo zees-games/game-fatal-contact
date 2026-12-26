@@ -171,8 +171,14 @@ static func _speed(vehicle: Object) -> float:
 
 
 ## The numbers that move, into the HUD's dictionary.
+# native-twin: GSSimVehicleRider.hud
 # hot-script: copies a few values into the HUD dictionary, HUD stays script
 func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3D) -> void:
+	Input_.probe_rider()
+	var frame: Object = Input_.rider_frame
+	if frame != null:
+		_update_native(frame, vehicles, vehicle, view_yaw, camera)
+		return
 	var turn: Vector3 = vehicle.node.global_basis.get_euler()
 	_held.health = vehicle.health / maxf(vehicle.def.max_health, 1.0)
 	_held.hull_yaw = turn.y
@@ -197,6 +203,18 @@ func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3
 	var far := muzzle.origin - muzzle.basis.z * 200.0
 	if not camera.is_position_behind(far):
 		_held.gun_mark = camera.unproject_position(far)
+
+
+# hot-script: hands the numbers to the native, HUD stays script
+func _update_native(frame: Object, vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3D) -> void:
+	frame.hud(_held, vehicle.node, vehicle.health, vehicle.def.max_health, view_yaw, _speed(vehicle))
+	var gun: StringName = _held.gun
+	if gun == &"":
+		return
+	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
+	if mounts == null:
+		return
+	frame.hud_gun(_held, camera, mounts.muzzle_transform(gun), mounts.aim(gun).x, mounts.ammo(gun), mounts.is_reloading(gun))
 
 
 ## Every vehicle's sound and texture tier, one record per vehicle in the world.
@@ -333,10 +351,14 @@ func _pose_rider(player: Object, vehicle: Object, seat_id: StringName) -> void:
 		return
 	var pose: StringName = Input_.seat_pose(seat)
 	player.set_riding(pose)
-	var hull: Basis = vehicle.node.global_basis.orthonormalized()
-	# A sitting figure's origin goes under the seat by its hip height; a standing gunner's marker is where the feet go.
+	var frame: Object = Input_.rider_frame
 	var drop := 0.0
 	if pose != &"stand" and player.figure != null:
 		drop = player.figure.seat_height()
-	player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(float(seat.meta.get("facing_deg", 0.0))))
+	var facing := float(seat.meta.get("facing_deg", 0.0))
+	if frame != null:
+		frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
+		return
+	var hull: Basis = vehicle.node.global_basis.orthonormalized()
+	player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(facing))
 	player.body_mesh.global_position = Input_.seat_position(vehicle, seat_id) - hull.y * drop

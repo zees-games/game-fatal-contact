@@ -196,6 +196,180 @@ func _test_natives() -> void:
 	_parity_crowd(car)
 	_parity_shots(car)
 	_parity_wire(car, wire)
+	if int(api.get_script_constant_map().LEVEL) < 116:
+		print("  skip native ride, mount, sound and camera paths: gs-sim older than level 116")
+		return
+	ride.probe_rider()
+	if not _check(ride.rider_frame != null, "the rider frame calls run native by default"):
+		return
+	_parity_still(ride)
+	_parity_seat(ride, car)
+	_parity_mounts(car)
+	_parity_eye(car)
+	await _parity_sound(car)
+
+
+func _parity_still(ride: GDScript) -> void:
+	var move := GSFpsCommand.new()
+	move.yaw = 71.0
+	move.pitch = 3.0
+	move.move = Vector2.ONE
+	move.buttons = 7
+	var held := GSWeaponCommand.new()
+	held.slot = 2
+	held.yaw = 12.0
+	held.pitch = 4.0
+	held.buttons = 3
+	var follow: GDScript = load("res://game/fc_vehicle_follow.gd")
+	var rider: Object = ride.rider_frame
+	var made: Array = []
+	for how: Callable in [ride.quiet_into, follow._quiet_into]:
+		for native: bool in [true, false]:
+			ride.rider_frame = rider if native else null
+			follow._probed = not native
+			follow._native = null
+			var quiet := GSFpsCommand.new()
+			var fire := GSWeaponCommand.new()
+			fire.buttons = 1
+			how.call(move, quiet, held, fire)
+			made.append([quiet.move, quiet.yaw, quiet.pitch, quiet.buttons, fire.slot, fire.yaw, fire.pitch, fire.buttons])
+	ride.rider_frame = rider
+	follow._probed = false
+	_check(made.count(made[0]) == 4 and made[0][1] == 71.0 and made[0][4] == 2, "the still command matches", str(made))
+
+
+func _parity_seat(ride: GDScript, car: Object) -> void:
+	var rider: Object = ride.rider_frame
+	var seat: Object = car.def.seats[0]
+	var native: Vector3 = ride.seat_position(car, seat.id)
+	var a := Node3D.new()
+	var b := Node3D.new()
+	add_child(a)
+	add_child(b)
+	rider.seated(a, car.node, seat.attach_path, seat.seat_offset, 0.4, 90.0)
+	ride.rider_frame = null
+	var script: Vector3 = ride.seat_position(car, seat.id)
+	ride.rider_frame = rider
+	var hull: Basis = car.node.global_basis.orthonormalized()
+	b.global_basis = hull * Basis(Vector3.UP, deg_to_rad(90.0))
+	b.global_position = script - hull.y * 0.4
+	_check(native.is_equal_approx(script), "the seat is in the same place", "%s %s" % [native, script])
+	_check(a.global_transform.is_equal_approx(b.global_transform), "a rider is put on it the same way")
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.global_position = car.node.global_position + Vector3(0.0, 2.0, 8.0)
+	var muzzle: Transform3D = car.node.global_transform
+	muzzle.origin = car.node.global_position + Vector3.UP
+	var far := muzzle.origin - muzzle.basis.z * 200.0
+	var shown := {"gun_mark": Vector2.ZERO}
+	var turn: Vector3 = car.node.global_basis.get_euler()
+	rider.hud(shown, car.node, car.health, car.def.max_health, 0.5, 9.0)
+	_check(not shown.has("gun_mark") and is_equal_approx(shown.health, car.health / car.def.max_health)
+		and is_equal_approx(shown.hull_yaw, turn.y) and is_equal_approx(shown.pitch, turn.x) and is_equal_approx(shown.roll, turn.z)
+		and is_equal_approx(shown.view_yaw, 0.5) and is_equal_approx(shown.speed, 9.0)
+		and is_equal_approx(shown.altitude, car.node.global_position.y), "the HUD numbers match", str(shown))
+	rider.hud_gun(shown, camera, muzzle, 0.25, 17, true)
+	var marked: bool = shown.has("gun_mark")
+	_check(shown.ammo == 17 and shown.reload == 1.0 and is_equal_approx(shown.turret_yaw, turn.y + 0.25)
+		and marked == not camera.is_position_behind(far)
+		and (not marked or shown.gun_mark.is_equal_approx(camera.unproject_position(far))), "and the gun's", str(shown))
+	camera.free()
+	a.free()
+	b.free()
+
+
+func _parity_mounts(car: Object) -> void:
+	var script: GDScript = load("res://addons/gs_vehicle/runtime/gs_vehicle_mounts.gd")
+	var held: RefCounted = veh.mounts.get(car.instance_id)
+	if not _check(held != null and script._wire_native() != null, "mount rows go native by default"):
+		return
+	var sent: GSNetBehaviour = load("res://game/fc_vehicle_net.gd").new()
+	sent.vehicle = car
+	sent.mounts = held
+	sent._register_net_vars()
+	var rows: PackedFloat64Array = held._rows.duplicate()
+	var rounds: PackedInt32Array = held._ammo.duplicate()
+	held._rows[0] = -1.3
+	held._rows[1] = 0.21
+	var pulled: Array = []
+	var applied: Array = []
+	for native: bool in [true, false]:
+		script.native_step = native
+		held.pull(sent)
+		pulled.append(sent.values.duplicate())
+	for spec: Dictionary in held.specs():
+		sent.values[spec.property] = 1234
+	for native: bool in [true, false]:
+		script.native_step = native
+		held._rows = rows.duplicate()
+		held._ammo = rounds.duplicate()
+		held.apply(sent)
+		applied.append([held._rows.duplicate(), held._ammo.duplicate()])
+	script.native_step = true
+	held._rows = rows
+	held._ammo = rounds
+	_check(pulled[0] == pulled[1] and not held.specs().is_empty(), "mounts go on the wire the same", str(pulled))
+	_check(applied[0] == applied[1] and applied[0][1][0] == 1233, "and come off it the same", str(applied))
+	sent.free()
+
+
+func _parity_eye(car: Object) -> void:
+	var script: GDScript = load("res://addons/gs_vehicle/client/gs_vehicle_camera.gd")
+	var differ := PackedStringArray()
+	var native_used := true
+	for flies: bool in [false, true]:
+		var fast: RefCounted = script.new()
+		var slow: RefCounted = script.new()
+		for first: bool in [false, true]:
+			fast.mode = script.FIRST if first else script.THIRD
+			slow.mode = fast.mode
+			for yaw: float in [0.4, 2.9]:
+				script.native_eye = true
+				var a: Transform3D = fast.view(car.def, car.node, car.def.seats[0].id, yaw, -0.3, 0.05, flies).transform
+				native_used = native_used and fast._eye != null
+				script.native_eye = false
+				var b: Transform3D = slow.view(car.def, car.node, car.def.seats[0].id, yaw, -0.3, 0.05, flies).transform
+				if not a.is_equal_approx(b):
+					differ.append("flies %s first %s: %s %s" % [flies, first, a, b])
+	script.native_eye = true
+	_check(native_used and differ.is_empty(), "the camera runs native and lands where the script's does", ", ".join(differ))
+
+
+func _parity_sound(car: Object) -> void:
+	var script: GDScript = load("res://addons/gs_vehicle/client/gs_vehicle_audio.gd")
+	# The humvee has no rotor: lend it one so the helicopter's loop is compared as well.
+	var sounds: Dictionary = car.def.meta["audio"]
+	sounds["rotor"] = sounds["engine_idle"]
+	var both: Array = []
+	for native: bool in [true, false]:
+		script.native_mix = native
+		var audio: Node3D = script.new()
+		add_child(audio)
+		audio.global_position = car.node.global_position
+		audio.setup(car.def)
+		audio.set_ground(&"road")
+		both.append(audio)
+	script.native_mix = true
+	sounds.erase("rotor")
+	_check(both[0]._loops[7] != null, "the lent rotor loads")
+	_check(both[0]._mix != null and both[1]._mix == null, "vehicle sound mixes native by default")
+	var differ := PackedStringArray()
+	for step: Array in [[0.0, 0.0, false], [0.0, 1.0, true], [6.0, 1.0, true], [18.0, 1.0, true], [30.0, 0.2, true], [4.0, 0.0, false]]:
+		for i in 8:
+			for audio: Node3D in both:
+				audio.update(step[0], step[1], step[2], 0.1)
+			for loop in both[0]._loops.size():
+				var a: AudioStreamPlayer3D = both[0]._loops[loop]
+				var b: AudioStreamPlayer3D = both[1]._loops[loop]
+				if a == null:
+					continue
+				if a.playing != b.playing or (a.playing and not (is_equal_approx(a.volume_db, b.volume_db) and is_equal_approx(a.pitch_scale, b.pitch_scale))):
+					differ.append("%s loop %d: %s %.3f %.3f, %s %.3f %.3f" % [step, loop, a.playing, a.volume_db, a.pitch_scale, b.playing, b.volume_db, b.pitch_scale])
+	_check(differ.is_empty() and both[0].played == both[1].played and not both[0].played.is_empty(),
+		"and plays what the script plays", "%s %s %s" % [both[0].played, both[1].played, differ.slice(0, 4)])
+	for audio: Node3D in both:
+		audio.free()
+	await _ticks(1)
 
 
 func _parity_drive(ride: GDScript, car: Object) -> void:
