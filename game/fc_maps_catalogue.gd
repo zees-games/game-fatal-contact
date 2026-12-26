@@ -419,6 +419,9 @@ static func banner_for(def: GSMapDef) -> Variant:
 	var named := str(def.meta.get("banner", ""))
 	if named != "" and ResourceLoader.exists(named):
 		return named
+	# A shell with an older GameSpice Menu loads the path as a resource, which fails for a "keep" file.
+	if not ResourceLoader.exists("res://addons/gs_menu/runtime/gs_menu_map_info.gd"):
+		return null
 	for type in ["webp", "jpg", "png"]:
 		var own := "%s/%s.%s" % [PREVIEW_DIR, def.id, type]
 		if ResourceLoader.exists(own):
