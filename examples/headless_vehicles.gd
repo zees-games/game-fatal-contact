@@ -16,6 +16,7 @@ const FcNetVehicles := preload("../game/fc_net_vehicles.gd")
 
 const TICK_RATE := 64
 const AirSpace := preload("../game/fc_air_space.gd")
+const PlacePads := preload("../tools/place_pads.gd")
 
 
 func _ready() -> void:
@@ -548,7 +549,7 @@ func _paced_pads() -> void:
 	for i in 34:
 		made.append({"id": "p-%d" % i, "vehicle": "v%d" % (i >> 1), "team": "1" if i % 2 == 0 else "2",
 			"min_players": 0 if i < 4 else 12})
-	load(FcPaths.rebase("res://tools/place_pads.gd"))._pace(made)
+	PlacePads._pace(made)
 	var open_at := func(players: int) -> int:
 		return made.filter(func(pad: Dictionary) -> bool: return pad["min_players"] <= players).size()
 	var paired := true
