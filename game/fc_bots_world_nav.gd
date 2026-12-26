@@ -318,6 +318,18 @@ class NavWorld:
 		FcFrameProbe.add(&"bot_surf_load", t_surf)
 		return _surf
 
+	## The edge search for [param nav], once per map. It looks through the bodies of the map's shut doors and hatches (gs-bot 92):
+	## the bake already leaves them out ([method FcBspMap.release_mover_hulls]), but the live body still stops a ray, so a spawn
+	## left by a hatch had no link.
+	func _make_edges(nav: GSBotNav) -> GSBotLinks:
+		var shut: Array[RID] = []
+		var io: Variant = game.get(&"map_io")
+		if is_instance_valid(io) and io.get(&"world") != null:
+			for body: CollisionObject3D in GSBotLinks.read(io.get(&"world")).swing_bodies():
+				shut.append(body.get_rid())
+		nav.set(&"see_through", shut)
+		return GSBotLinks.new()
+
 	## True once the edge search is done; until then one slice per frame, on the main thread (its rays are physics queries).
 	## The nav is held unready meanwhile, so bots walk as before the bake landed and route once every edge is in.
 	func _join_sliced(nav: GSBotNav) -> bool:
@@ -326,7 +338,7 @@ class NavWorld:
 			return true
 		if not _joining:
 			_joining = true
-			_edges = GSBotLinks.new()
+			_edges = _make_edges(nav)
 		if par or _join_frame == Engine.get_process_frames():
 			return false
 		_join_frame = Engine.get_process_frames()
