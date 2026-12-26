@@ -16,7 +16,7 @@ const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 139
+const EXPECTED_CHECKS := 142
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 1900.0
 ## The same for cl_finalkill_delay.
@@ -75,7 +75,7 @@ func _run() -> void:
 	gm.match_node.rules.warmup_sec = 0.0
 	gm.match_node.rules.countdown_sec = 0.0
 	gm.match_node.rules.min_players = 1
-	gm.match_node.rules.score_limit = 3
+	gm.match_node.rules.score_limit = 4
 	# These checks watch a death: instant respawn, the default, would cut every one short.
 	gm.config.respawn_delay_sec = -1.0
 	gm.match_node.rules.respawn_delay_sec = gm.mode.rules.respawn_delay_sec
@@ -122,6 +122,7 @@ func _run() -> void:
 	await _test_kill_view(me, killer, bots, died)
 	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
 	await OwnBody.test_space_respawns(self, gm, me, killer)
+	await OwnBody.test_default_respawn(self, gm, me, killer)
 
 	await OwnBody.test_fall_death(self, gm, me)
 	OwnBody.test_respawn_hold(self)

@@ -340,6 +340,7 @@ func make_killview_server() -> GSKillViewServer:
 	var server := FcKillViewServer.new(killview_rules, self)
 	server.tick_rate = tick_rate
 	KillPov.watch_hits(self)
+	var _err := death_queued.connect(server.watch_body)
 	server.use_respawn_queue(func() -> Variant: return match_node.respawns if match_node != null else null,
 		func(id: Variant) -> GSResult: return _release_held_respawn(int(id)))
 	return server
@@ -353,10 +354,10 @@ func _release_held_respawn(id: int) -> GSResult:
 	return respawn_player(id)
 
 ## Whether an operator chose how long [param id] waits to respawn: then that is the wait, and the kill view
-## does not stretch it (an instant respawn drops the clip). With `fc_respawn_delay_sec` -1 it holds as before.
+## does not stretch it. 0 (at once, the default) and -1 (the mode's own) are not chosen: the death view holds those.
 # hot-script: once per kill view clip
 func respawn_time_set(id: int) -> bool:
-	if config != null and config.respawn_delay_sec >= 0.0:
+	if config != null and config.respawn_delay_sec > 0.0:
 		return true
 	var r := respawn_delay.range_for(team_of(id))
 	return r.x > 0.0 or r.y > 0.0
@@ -534,3 +535,4 @@ func _apply_respawn_delay(victim_id: int) -> void:
 	if match_node.state == GSMatch.State.WARMUP and GSMatchOverrides.respawn_off(match_node.config, match_node.rules):
 		match_node.respawns.enqueue(str(victim_id), _tick, match_node.rules.respawn_delay_sec)  # perf-lint: allow string_build once per death
 	super(victim_id)
+	death_queued.emit(victim_id)

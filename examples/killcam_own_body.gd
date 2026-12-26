@@ -89,6 +89,30 @@ static func test_space_respawns(suite: Node, gm: Object, me: Object, killer: Obj
 	suite._check(not suite._client.get(&"killview").is_active(), "and no kill view starts after it")
 
 
+## On the default respawn time (0, at once) you are still held for your body and the kill view, which starts
+## cl_killview_delay after the death, not before and not never.
+static func test_default_respawn(suite: Node, gm: Object, me: Object, killer: Object) -> void:
+	var was: Array[float] = [gm.config.respawn_delay_sec, gm.match_node.rules.respawn_delay_sec]
+	gm.config.respawn_delay_sec = 0.0
+	gm.match_node.rules.respawn_delay_sec = 0.0
+	await suite._wait(3.5)
+	for i in 60:
+		gm.combat.apply_damage(suite._lethal(gm, killer, me))
+		if not me.is_alive():
+			break
+		await suite._wait(1.0)
+	var died := Time.get_ticks_msec()
+	await suite._wait(1.0)
+	suite._check(not me.is_alive(), "instant respawn, the default, still leaves you watching your body")
+	var kv: Node = suite._client.get(&"killview")
+	var played: bool = await suite._until(func() -> bool: return kv.is_active(), 4.0)
+	var took := Time.get_ticks_msec() - died
+	suite._check(played and took >= 1900, "and its kill view starts 2 s after the death", "%d ms after the death" % took)
+	suite._check(await suite._until(func() -> bool: return me.is_alive(), 15.0), "and you respawn after it")
+	gm.config.respawn_delay_sec = was[0]
+	gm.match_node.rules.respawn_delay_sec = was[1]
+
+
 ## The replay starts cl_killview_delay after the death, so the server holds the respawn that much past its clip.
 static func test_respawn_hold(suite: Node) -> void:
 	var server := KillViewServer.new(GSKillViewRules.new())

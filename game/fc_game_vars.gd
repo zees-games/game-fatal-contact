@@ -34,6 +34,9 @@ const HULL_REACH_SQ := 16.0
 ## The server gave a dead player an optional respawn delay ([FcRespawnDelay]); the bridge tells that client.
 signal respawn_wait_started(victim: int, sec: float)
 
+## A death is in the respawn queue: the kill view holds a person there while they watch their body.
+signal death_queued(victim: int)
+
 ## The respawn delay by team, over `fc_respawn_delay_sec` (`fc_respawn_min` and friends); all 0 leaves that one alone.
 var respawn_delay := FcRespawnDelay.new()
 
