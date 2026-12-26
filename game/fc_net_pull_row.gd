@@ -88,9 +88,8 @@ func sync_rest(net: Object) -> bool:
 	if body == null:
 		return false
 	var on: GSNetIdentity = net.identity
-	var now := int(player.blinded) | int(player.app_points_on) << 1 | int(player.beacon) << 2 \
-			| int(player.flashlight) << 3 | int(player.protected_view) << 4 | int(player.invulnerable_view) << 5 \
-			| int(body.alive) << 6
+	var now := int(player.blinded) | int(player.app_points_on) << 1 | int(player.beacon) << 2 | int(player.flashlight) << 3 \
+			| int(player.protected_view) << 4 | int(player.invulnerable_view) << 5 | int(body.alive) << 6 | int(player.chute_worn) << 7
 	if now == flags and body.health == health and body.armour == armour and player.challenge == challenge \
 			and player.challenge_value == challenge_value and player.app_points == app_points \
 			and on == identity and on.owner_peer_id == owner_peer:
@@ -115,5 +114,7 @@ func sync_rest(net: Object) -> bool:
 	rest[10] = armour
 	rest[11] = now >> 6 & 1
 	rest[12] = 1.0 if owner_peer == 0 else 0.0
+	# Not one of gs-sim's rest columns: without this a kept player's parachute never reaches its owner.
+	net.net_chute = player.chute_worn
 	flags = now if native.write_rest(handle, rest, on) else -1
 	return flags >= 0
