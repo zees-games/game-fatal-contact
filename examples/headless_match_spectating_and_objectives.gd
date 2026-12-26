@@ -638,3 +638,24 @@ func _test_free_roam() -> void:
 	for t in range(4):
 		game.tick({})
 	await _test_free_roam_rest(game, victim, rules)
+
+## A player who dies while the match still waits for players comes back, with respawns on or off.
+func _test_warmup_respawn() -> void:
+	_section("a death in warm-up")
+	for disabled in [-1, 1]:
+		var game := _weapon_mode_game(FcMode.free_for_all(25), [970])
+		game.match_node.config.respawn_disabled = disabled
+		game.match_node.rules.min_players = 2
+		game.start(game.current_tick())
+		for _k in range(TICK_RATE):
+			game.tick({})
+		var player := game.player_for(970)
+		_check(game.match_node.state == GSMatch.State.WARMUP and player.is_alive(), "a lone player waits in warm-up", str(game.match_node.state))
+		_kill_through_combat(game, 970, 970)
+		_check(not player.is_alive(), "and can die there")
+		for _k in range(TICK_RATE * 8):
+			game.tick({})
+		_check(player.is_alive(), "and respawns, respawn_disabled %d" % disabled)
+		game.queue_free()
+		remove_child(game)
+	_done()

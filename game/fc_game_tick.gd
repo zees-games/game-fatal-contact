@@ -105,11 +105,12 @@ func _advance_toys(delta: float) -> void:
 		var _pushed := toys.push_from(state.position, state.velocity, radius, height)
 	toys.advance(delta)
 
-# hot-script: hands the tick to the toys and the vehicles node, no arithmetic of its own
+# hot-script: hands the tick to the toys, the vehicles node and the warm-up queue, no arithmetic of its own
 func _after_moves(delta: float, shots: Array[GSShot]) -> void:
 	if is_authority:
 		_advance_toys(delta)
 		_shoot_toys(shots)
+		_respawn_in_warmup()
 	if vehicles != null:
 		vehicles.after_players(delta, shots)
 
@@ -625,6 +626,17 @@ func _apply_loadout_deferred(id: int) -> void:
 			player.give_default_loadout()
 
 	apply_loadout(id, true)
+
+## gs-match drains its respawn queue only in a countdown or a live round, so a player who died while the match was still
+## waiting for players stayed dead for good.
+# hot-script: idle outside warm-up, and in warm-up only hands a due respawn to the usual spawn path
+func _respawn_in_warmup() -> void:
+	if match_node.state != GSMatch.State.WARMUP or match_node.respawns.waiting_count() == 0:
+		return
+	for key in match_node.respawns.take_ready(_tick):
+		var record := match_node.scoreboard.find(key)
+		if record != null and record.present and not record.spectating:
+			_on_respawn_due(key, match_node.choose_spawn(key, _tick), _tick)
 
 func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	var id := int(key)
