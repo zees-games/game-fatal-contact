@@ -7,8 +7,9 @@ const FcFlagCarry := preload("fc_flag_carry.gd")
 ## keys, until the jump is let go or the feet are down.
 ##
 ## Deterministic (state and command only), so a predicting client agrees with the server. Landing out of it emits no
-## [code]landed[/code] (that is only from the air mode), so a canopy landing does no fall damage. The flight tick also
-## runs in GameSpice Sim ([method _native_tail]); this script is its specification and fallback.
+## [code]landed[/code] (that is only from the air mode), so a canopy landing does no fall damage. The flight, the
+## opening, the hands and the client's canopies also run in GameSpice Sim ([method _native_tail], [method native]); the
+## scripts are their specification and fallback.
 
 ## Sink rate under the canopy, m/s.
 var descent_speed: float = 3.6
@@ -26,6 +27,32 @@ var deploy_speed: float = 6.0
 var deploy_height: float = 3.5
 ## The weapon slot put away on opening, taken out again after the glide; 0 for none.
 var held_before: int = 0
+## The hand rule as GameSpice Sim reads it (sidearm, melee, fire buttons, next, previous, last); empty for a subclass,
+## which keeps its own script.
+var native_rule: PackedInt64Array = _stock_rule()
+
+static var _native: Object = null
+static var _native_asked: bool = false
+
+
+## GameSpice Sim's [code]GSSimParachute[/code], or null on a library without it.
+# hot-script: a cached lookup of the native object
+static func native() -> Object:
+	if not _native_asked:
+		_native_asked = true
+		if GSSim.has(&"parachute"):
+			_native = ClassDB.instantiate(&"GSSimParachute")
+	return _native
+
+
+func _stock_rule() -> PackedInt64Array:
+	if (get_script() as Script).get_base_script() != GSFpsMoveMode:
+		return PackedInt64Array()
+	return PackedInt64Array([
+		AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE,
+		GSWeaponCommand.BUTTON_ATTACK | GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_AIM,
+		GSWeaponCommand.BUTTON_NEXT, GSWeaponCommand.BUTTON_PREVIOUS, GSWeaponCommand.BUTTON_LAST,
+	])
 
 
 func _name() -> StringName:
@@ -37,7 +64,12 @@ func _uses_crouch() -> bool:
 
 
 ## Once a tick, before the move, for a wearer: opens the canopy.
+# native-twin: GSSimParachute.open
 func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void:
+	var lib := native()
+	if lib != null and not native_rule.is_empty():
+		lib.call(&"open", motor, state, command, self) # perf-lint: allow dynamic_call an optional native class
+		return
 	if mode_id < 0 or state.mode != GSFpsState.Mode.AIR or state.velocity.y > -deploy_speed \
 			or not command.is_pressed(GSFpsCommand.BUTTON_JUMP):
 		return
@@ -51,9 +83,16 @@ func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void
 
 ## Opens the wearers' canopies before any lane of the batched loop reads the tick ([code]simulate_tick[/code] does this
 ## itself, and the lanes, some wholly in gs-sim, do not call it). Hands [param delta] back.
-# hot-script: only the wearers of a parachute, a dictionary empty unless somebody took one
+# native-twin: GSSimParachute.open_all
 static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, delta: float) -> float:
-	for id: int in wearers:
+	if wearers.is_empty():
+		return delta
+	var lib := native()
+	# The library answers the wearers whose chute is a subclass: only those are walked here.
+	var left: Variant = wearers
+	if lib != null:
+		left = lib.call(&"open_all", wearers, commands) # perf-lint: allow dynamic_call an optional native class
+	for id: int in left:
 		var wearer: Object = wearers[id]
 		var pair: Array = commands.get(id, [])
 		var command: GSFpsCommand = pair[0] if not pair.is_empty() else null
@@ -63,10 +102,17 @@ static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, del
 
 
 ## Takes back a wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still to be taken
-## back out: their hands are the script's. Hands [param armed] back.
-# hot-script: only the wearers of a parachute, a dictionary empty unless somebody took one
+## back out, where the hand rule is the script's: GameSpice Sim's turns apply the stock one themselves. Hands
+## [param armed] back.
+# native-twin: GSSimParachute.scripted
 static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Object) -> bool:
-	for id: int in wearers:
+	if wearers.is_empty():
+		return armed
+	var lib := native()
+	var left: Variant = wearers
+	if lib != null:
+		left = lib.call(&"scripted", wearers) # perf-lint: allow dynamic_call an optional native class
+	for id: int in left:
 		var wearer: Object = wearers[id]
 		if wearer.controller.state.mode == wearer.chute.mode_id or wearer.chute.held_before != 0:
 			wearer.rust_turn = false
@@ -76,10 +122,14 @@ static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Obje
 
 ## A wearer's hands, each tick: under the canopy the sidearm, or the knife for a player who carries none, and nothing
 ## fires until one of them is out. After it, back to the weapon held before.
-# hot-script: only for the wearer of a parachute
+# native-twin: GSSimParachute.hands
 static func filter_command(player, cmd: GSWeaponCommand) -> void:
 	var arsenal: GSWeaponArsenal = player.arsenal
 	var chute: Object = player.chute
+	var lib := native()
+	if lib != null and not chute.native_rule.is_empty():
+		lib.call(&"hands", player, cmd) # perf-lint: allow dynamic_call an optional native class
+		return
 	if arsenal == null:
 		return
 	var allowed := 0

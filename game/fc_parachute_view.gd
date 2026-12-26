@@ -4,6 +4,7 @@ extends Node3D
 ## on the wearer's body) and everything it does is a tween, so there is no per-player script work in the frame.
 
 const FcPlayer := preload("fc_player.gd")
+const FcParachuteMode := preload("fc_parachute_mode.gd")
 const FcParachuteCanopy := preload("fc_parachute_canopy.gd")
 
 const SCAN_SECONDS := 0.1
@@ -52,10 +53,14 @@ func clear() -> void:
 	set_process(false)
 
 
-# hot-script: places one node on the drawn eye, engine properties only
+# native-twin: GSSimParachute.place
 func _process(_delta: float) -> void:
 	if _own == null or not is_instance_valid(_own_player):
 		set_process(false)
+		return
+	var lib := FcParachuteMode.native()
+	if lib != null:
+		lib.call(&"place", _own_player, _own, _own_player.eye_height()) # perf-lint: allow dynamic_call an optional native class
 		return
 	if _own_player.view == null:
 		return
@@ -71,13 +76,17 @@ static func _under_canopy(p: FcPlayer) -> bool:
 	return p.controller != null and p.controller.state.mode == p.chute.mode_id and p.is_alive() and not p.unsent
 
 
-# hot-script: client only, ten times a second, finds who to put a scene node on
+# native-twin: GSSimParachute.scan
 func _scan() -> void:
 	var client: Variant = presentation.client if presentation != null else null
 	var game: Variant = client.game if client != null else null
 	if game == null:
 		return
 	var local: Variant = client.player
+	var lib := FcParachuteMode.native()
+	if lib != null:
+		_apply(lib.call(&"scan", game.players(), _open, _own), local) # perf-lint: allow dynamic_call an optional native class
+		return
 	for p: FcPlayer in game.players():
 		if _under_canopy(p) and not _open.has(p.get_instance_id()):
 			_deploy(p, p == local)
@@ -93,6 +102,24 @@ func _scan() -> void:
 		elif entry[1] != _own and not is_instance_valid(entry[2]):
 			# A rebuilt body took the carrier with it.
 			entry[2] = _carry(wearer, entry[1])
+
+
+## What [code]GSSimParachute.scan[/code] found: players to open a canopy over, then keys to drop, release and carry.
+# hot-script: walks only what changed, ten times a second
+func _apply(found: Array, local: Variant) -> void:  # perf-lint: allow untyped_array the scan's mixed answer
+	for p: FcPlayer in found[0]:
+		_deploy(p, p == local)
+	for key: int in found[1]:
+		var gone: Array[Object] = _open[key]
+		_open.erase(key)
+		_drop(gone)
+	for key: int in found[2]:
+		var loose: Array[Object] = _open[key]
+		_open.erase(key)
+		_release(loose)
+	for key: int in found[3]:
+		var entry: Array[Object] = _open[key]
+		entry[2] = _carry(entry[0] as FcPlayer, entry[1] as Node3D)
 
 
 # hot-script: builds scene nodes and a tween, once per canopy opened
