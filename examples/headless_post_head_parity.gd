@@ -61,11 +61,12 @@ func _run() -> void:
 func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
 	var was := FcPostHeadPass.enabled
 	FcPostHeadPass.enabled = false
-	var script := await _play(def)
-	FcPostHeadPass.enabled = true
-	# These passes take most turns whole, post head included, before this one is asked: the two matches that count its rows go without them.
+	# These passes take most turns whole, post head included, before this one is asked (and count them as fast ticks with its
+	# cvar off too): all three matches go without them.
 	var passes := NativeLaneSwitch.new()
 	passes.off()
+	var script := await _play(def)
+	FcPostHeadPass.enabled = true
 	FcPlayerBody.head_verify = true
 	var verify := await _play(def)
 	FcPlayerBody.head_verify = false
