@@ -116,14 +116,11 @@ var beacon: bool = false:
 		beacon = v
 		_tail_changed()
 
-## Whether to draw the spawn-protection bubble round this player. The server decides it (protected and
-## `spawn_protection_bubble`) and replicates it (`FcPlayerNet.net_protected`).
+## Whether to draw this player's spawn-protection bubble; the server decides it (`FcPlayerNet.net_protected`).
 var protected_view: bool = false:
 	set(v):
 		protected_view = v
-		# Hidden here, not only in [method _present_bubble]: a thinned body may not be presented for a while.
-		if not v and protection_bubble != null:
-			protection_bubble.sync(false)
+		if not v and protection_bubble != null: protection_bubble.sync(false)  # A thinned body may not be presented.
 		_tail_changed()
 
 ## The bubble node while one is drawn. See [method _present_bubble].
@@ -230,8 +227,6 @@ func _hold_for_respawn() -> void:
 func _went_down() -> void:
 	_down_at_ms = Time.get_ticks_msec()
 	_down_seen_dead = not is_alive()
-	if protection_bubble != null:
-		protection_bubble.sync(false)
 
 ## Puts a broken or fallen body back together once the player is alive again: after this client saw
 ## them dead, or after a grace in case that snapshot never came (a respawn inside one snapshot gap).
