@@ -196,9 +196,7 @@ func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3
 	if _held.gun == &"" or mounts == null:
 		return
 	var rounds: int = mounts.ammo(_held.gun)
-	if _kicks and rounds < _rounds:
-		_camera.kick(CANNON_KICK if _held.gun == &"cannon" else GUN_KICK)
-	_rounds = rounds
+	_jolt(rounds)
 	_held.ammo = rounds
 	_held.reload = 1.0 if mounts.is_reloading(_held.gun) else 0.0
 	_held.turret_yaw = turn.y + mounts.aim(_held.gun).x
@@ -217,7 +215,17 @@ func _update_native(frame: Object, vehicles: Object, vehicle: Object, view_yaw: 
 	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
 	if mounts == null:
 		return
-	frame.hud_gun(_held, camera, mounts.muzzle_transform(gun), mounts.aim(gun).x, mounts.ammo(gun), mounts.is_reloading(gun))
+	var rounds: int = mounts.ammo(gun)
+	_jolt(rounds)
+	frame.hud_gun(_held, camera, mounts.muzzle_transform(gun), mounts.aim(gun).x, rounds, mounts.is_reloading(gun))
+
+
+## The view jumps when the seat's gun has fewer rounds than last frame.
+# hot-script: one comparison a frame, a call only on a shot
+func _jolt(rounds: int) -> void:
+	if _kicks and rounds < _rounds:
+		_camera.kick(CANNON_KICK if _held.gun == &"cannon" else GUN_KICK)
+	_rounds = rounds
 
 
 ## Every vehicle's sound and texture tier, one record per vehicle in the world.
