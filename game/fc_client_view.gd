@@ -765,6 +765,10 @@ func _draw_body_fall(
 	if eyes:
 		# Its own view shrinks bones out of sight: read the head from the whole body.
 		victim._show_whole_body()
+	# The crest is a mesh of its own, which the falling body would copy and wear in front of the eye: left off this one.
+	var crest: Node3D = victim._crest if eyes and is_instance_valid(victim._crest) and victim._crest.visible else null
+	if crest != null:
+		crest.visible = false
 	var head := FcDeathEyes.head_at(victim.body_mesh) if eyes else Vector3.INF
 	var broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical, death.parts)
 	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
@@ -772,6 +776,8 @@ func _draw_body_fall(
 		death.direction = away.normalized()
 	var fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
 	_note_own_death(victim)
+	if crest != null:
+		crest.visible = true
 	if eyes:
 		var look := FcDeathEyes.new()
 		if look.start(player.camera, head, broke, fell, FcSpectate._death_cam_length(), death.headshot):

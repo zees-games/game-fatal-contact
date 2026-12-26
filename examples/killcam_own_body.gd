@@ -21,6 +21,7 @@ static func check_in_view(suite: Node, me: Object, how: String) -> void:
 				else anchor.global_position
 		suite._check(cam != null and cam.global_position.distance_to(head) < 0.4, "%s: the view is from your own dead head" % how,
 			"camera %s, head %s" % [cam.global_position if cam != null else Vector3.INF, head])
+		await _check_head_hidden(suite, anchor, eyes.get(&"_bone"), how)
 	else:
 		var spot: Vector3 = me.body_spot() if me.has_method(&"body_spot") else me.controller.state.position + Vector3.UP * 0.3
 		var seen := cam != null and spot != Vector3.INF and cam.is_position_in_frustum(spot) and cam.global_position.distance_to(spot) < 6.0
@@ -33,6 +34,26 @@ static func check_in_view(suite: Node, me: Object, how: String) -> void:
 			if m.is_visible_in_tree() and m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
 				drawn += 1
 	suite._check(drawn > 0, "%s: and the body is drawn for its owner, not left shadow only" % how, str(drawn))
+
+
+## The head you look out of is not drawn: its bone is gone from the skin (and only there), or the severed head's meshes are.
+static func _check_head_hidden(suite: Node, anchor: Node3D, bone: int, how: String) -> void:
+	if bone < 0:
+		var shown := anchor.find_children("*", "MeshInstance3D", true, false).filter(func(m: Node) -> bool: return (m as MeshInstance3D).visible)
+		suite._check(shown.is_empty(), "%s: your severed head is not drawn around the eye" % how, str(shown))
+		return
+	var skeleton := anchor as Skeleton3D
+	var hider := skeleton.get_node_or_null(^"HideHead") as SkeletonModifier3D
+	suite._check(hider != null, "%s: your own head is taken off the skin" % how)
+	if hider == null:
+		return
+	var drawn := [Vector3.ONE]
+	var read := func() -> void: drawn[0] = skeleton.get_bone_pose_scale(hider.get(&"bone"))
+	hider.modification_processed.connect(read, CONNECT_ONE_SHOT)
+	await suite._wait(0.2)
+	suite._check(drawn[0].length() < 0.01, "%s: it is drawn at no size" % how, str(drawn[0]))
+	var kept := skeleton.get_bone_global_pose(bone).basis.get_scale()
+	suite._check(kept.x > 0.5, "%s: and the eye still reads the head at full size" % how, str(kept))
 
 
 ## A fall has no killer and no kill view: the camera stays on the body for cl_killview_delay.

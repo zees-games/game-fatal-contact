@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## The view from your own dead body's eyes: the camera rides the ragdoll's head, or the head alone once it is off, with the
-## angle it had on the head when you died. `fc_death_eyes` turns it off; it lasts as long as the death cam, so
+## angle it had on the head when you died. That head is not drawn while you look out of it; the rest of your body is. `fc_death_eyes` turns it off; it lasts as long as the death cam, so
 ## `cl_killview_delay` sets when the kill view takes over. Made once a death; [method pose] runs once a frame.
 
 ## How short of a wall or floor the eye stops, metres.
@@ -19,6 +19,19 @@ const HEAD_PIECE_WITHIN := 0.22
 ## The health that says dead can be this far behind the kill: after it, a living player is a new life.
 const SNAPSHOT_GRACE_MS := 600
 const NATIVE_CLASS := &"GSSimDeathEyes"
+## The bones gone from the skin while you look, first one found: with the neck go the head and all that is skinned to it.
+const HIDDEN_BONES: Array[String] = ["Neck", "Head"]
+
+
+## Shrinks [member bone] for the skin alone: the skeleton puts a modifier's poses back once it has drawn, so the ragdoll
+## and the eye riding the head read the head at full size.
+class HideHead extends SkeletonModifier3D:
+	var bone := -1
+
+	# hot-script: one bone write a frame on your own body, for the death cam's length.
+	func _process_modification_with_delta(_delta: float) -> void:
+		get_skeleton().set_bone_pose_scale(bone, Vector3.ONE * 0.001)
+
 
 ## False keeps the script (the baseline a suite compares with).
 static var native := true
@@ -33,6 +46,8 @@ var _before := Transform3D.IDENTITY
 var _last := Transform3D.IDENTITY
 var _step := 0
 var _camera: Camera3D = null
+var _hider: HideHead = null
+var _hidden: Array[MeshInstance3D] = []
 var _near_was := 0.0
 var _space: PhysicsDirectSpaceState3D = null
 var _query: PhysicsRayQueryParameters3D = null
@@ -73,6 +88,7 @@ func start(camera: Camera3D, head: Vector3, broke: Node3D, ragdoll: Node3D, seco
 		_anchor = piece
 		_bone = -1
 		anchor_at = piece.global_transform
+		_hide_meshes(piece)
 		eye.origin = anchor_at.origin + Vector3.UP * PIECE_UP + ahead * PIECE_OUT
 	elif ragdoll != null:
 		var skeleton: Skeleton3D = ragdoll.call(&"skeleton_copy")  # perf-lint: allow dynamic_call once a death
@@ -81,6 +97,7 @@ func start(camera: Camera3D, head: Vector3, broke: Node3D, ragdoll: Node3D, seco
 			_anchor = skeleton
 			_bone = bone
 			anchor_at = skeleton.global_transform * skeleton.get_bone_global_pose(bone)
+			_hide_bone(skeleton)
 		else:
 			var part := ragdoll.get_node_or_null(^"Head") as Node3D
 			if part == null:
@@ -88,6 +105,7 @@ func start(camera: Camera3D, head: Vector3, broke: Node3D, ragdoll: Node3D, seco
 			_anchor = part
 			_bone = -1
 			anchor_at = part.global_transform
+			_hide_meshes(part)
 		# Its bones are drawn between physics steps in its own _process: before the client reads them.
 		ragdoll.process_priority = -1
 	else:
@@ -153,11 +171,43 @@ func pose(mask: int) -> Transform3D:
 	return out
 
 
-## Gives the lens back.
+## Gives the lens back, and the body its head.
 func stop() -> void:
 	if is_instance_valid(_camera):
 		_camera.near = _near_was
 	_anchor = null
+	if is_instance_valid(_hider):
+		var skeleton := _hider.get_parent() as Skeleton3D
+		skeleton.remove_child(_hider)
+		# A body at rest writes no pose: without one the skin stays as it was last drawn.
+		skeleton.set_bone_pose_scale(_hider.bone, skeleton.get_bone_pose_scale(_hider.bone))
+		_hider.queue_free()
+	_hider = null
+	for mesh in _hidden:
+		if is_instance_valid(mesh):
+			mesh.visible = true
+	_hidden.clear()
+
+
+# hot-script: once a death.
+func _hide_bone(skeleton: Skeleton3D) -> void:
+	for bone_name in HIDDEN_BONES:
+		var bone := skeleton.find_bone(bone_name)
+		if bone >= 0:
+			_hider = HideHead.new()
+			_hider.name = "HideHead"
+			_hider.bone = bone
+			skeleton.add_child(_hider)
+			return
+
+
+# hot-script: once a death, a head of its own has a mesh or two.
+func _hide_meshes(head: Node) -> void:
+	for node in head.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh.visible:
+			mesh.visible = false
+			_hidden.append(mesh)
 
 
 static func _head_piece(broke: Node3D, head: Vector3) -> Node3D:
