@@ -118,8 +118,9 @@ func _module_load() -> GSResult:
 
 	_bind_commands_and_cvars()
 
-	_bind_npc_and_rule_cvars()
-
+	var ruled := _bind_npc_and_rule_cvars()
+	if not ruled.ok:
+		return ruled
 	# A real server keeps what its monsters learn of each map across restarts. Here and
 	# not in FcGame, because every suite builds an FcGame and only a server loads this.
 	game.persist_npc_heat = true
@@ -152,7 +153,6 @@ func _module_load() -> GSResult:
 	_build_loading()
 
 	var netted := _build_netcode()
-
 	if not netted.ok:
 		return netted.wrap("Fatal Contact netcode could not start")
 
@@ -278,7 +278,7 @@ func _bind_streak_and_loadout_signals() -> void:
 
 
 ## The npc, combat and team-menu cvars.
-func _bind_npc_and_rule_cvars() -> void:
+func _bind_npc_and_rule_cvars() -> GSResult:
 	# npc_skill, npc_reaction_scale, npc_reaction_min. Registered whether or not this mode has
 	# monsters, so a config that sets them does not fail on a deathmatch map and then not apply when
 	# the rotation reaches a horde one.
@@ -297,8 +297,10 @@ func _bind_npc_and_rule_cvars() -> void:
 		game.map_changed.connect(_reapply_combat_cvars.unbind(1))
 
 	_bind_rule_cvars()
+	# Refuses the boot: without the rules a server blocks team mates its clients predict passing.
 	var blocked := FcCollisionMode.serve(game, add_cvar, console, self)
-	GSLog.result(CHANNEL, "noblock", blocked)
+	if not blocked.ok:
+		return blocked.wrap("Fatal Contact block rules")
 	_collision = blocked.value as FcCollisionMode
 
 	# The team menu (period): mp_teamswitch_*, mp_team_names, mp_team_colours, mp_team_max and the `teams` command.
@@ -306,6 +308,7 @@ func _bind_npc_and_rule_cvars() -> void:
 	team_menu.bind(game, add_cvar, self)
 
 	_start_workbench()
+	return GSResult.success(null)
 
 
 ## The minimum-players and mode cvars and their commands.
