@@ -415,27 +415,20 @@ func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i, render: float) 
 ## The [member FcNetCommand.weapon] of a firing command at [param tick]: the predicted player's weapon in hand, 0 while a switch is pending (bar a deploy ending at [param tick]; the server's own switch decides then) or with none.
 ## Read before this tick predicts, like the rest of the command: the weapon the prediction fires with unless the command's own slot starts a switch, which holds it.
 func _local_weapon(tick: int) -> int:
-	for id: int in _behaviours:
-		var mine: FcPlayerNet = _behaviours[id]
-		if mine.identity != null and mine.identity.predicted and mine.player != null:
-			var arsenal: GSWeaponArsenal = mine.player.arsenal
-			if arsenal == null:
-				return 0
-			# A deploy ending on this very tick finishes before the weapon tick fires: that shot is the new weapon's, not "mid-switch".
-			if arsenal.is_switching() and not (arsenal.has_method(&"in_hand_by") and arsenal.call(&"in_hand_by", tick)):
-				return 0
-			var def := arsenal.current_def()
-			return FcContent.weapon_index(def.id) if def != null else 0
-	return 0
+	var mine := _own_net()
+	var arsenal: GSWeaponArsenal = mine.player.arsenal if mine != null else null
+	# A deploy ending on this very tick finishes before the weapon tick fires: that shot is the new weapon's, not "mid-switch".
+	if arsenal == null or (arsenal.is_switching() and not (arsenal.has_method(&"in_hand_by") and arsenal.call(&"in_hand_by", tick))):
+		return 0
+	var def := arsenal.current_def()
+	return FcContent.weapon_index(def.id) if def != null else 0
 
 
 ## Where this client's own player's eye is, or [constant Vector3.INF] for none.
 func _local_eye() -> Vector3:
-	for id: int in _behaviours:
-		var mine: FcPlayerNet = _behaviours[id]
-		if mine.identity != null and mine.identity.predicted and mine.player != null:
-			return mine.player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0)
-	return Vector3.INF
+	var mine := _own_net()
+	return mine.player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0) if mine != null else Vector3.INF
+
 
 ## The two samples of [param samples] (`{tick, ...}`, oldest first) the interpolator draws between at [param render] (GSNetInterpolator.sample), counting none past tick [param newest]:
 ## the newest two when it is past the newest, (-1, -1) when it holds one.
