@@ -655,6 +655,7 @@ const SPACE_QUERY_FILES := {
 	"game/fc_vehicles.gd": "tick",
 	"game/fc_client.gd": "client",
 	"game/fc_client_frame_presentation.gd": "client",
+	"game/fc_death_eyes.gd": "client",
 	"game/fc_kill_pov_lens.gd": "client",
 	"game/fc_nameplate_view.gd": "client",
 	"game/fc_player.gd": "client",

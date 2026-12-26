@@ -552,6 +552,27 @@ func _test_pack_weapons() -> void:
 	# Cooked past its fuse: in the hand, at once, and it hurts.
 	_check(p.is_alive(), "the thrower survived their own sticky at range")
 	gone.clear()
+	_cook_a_grenade(game, p, gone)
+
+	# The counter on a weapon with no magazine reads its pool, not zero.
+	if not p.is_alive():
+		var _again := game.respawn_player(900)
+	p.arsenal.give(AwWeaponIds.BEAMER)
+	_switch_to(game, 900, AwWeaponIds.SLOT_PRIMARY)
+	var cells := p.arsenal.ammo().count(AwWeaponIds.AMMO_CELL)
+	_check(
+		FcHud.rounds_in_hand(p) == cells and cells > 0,
+		"the HUD counts a beamer's cells, where a magazine count read 0",
+		"%d against %d" % [FcHud.rounds_in_hand(p), cells]
+	)
+	await _test_pack_weapons_rest(game, p)
+
+## Holds the trigger past the frag's fuse; [param gone] collects the blasts.
+func _cook_a_grenade(game: FcGame, p: FcPlayer, gone: Array) -> void:
+	# The default respawn is at once: the thrower would be back at another spawn, at full health and empty-handed,
+	# before the blast is judged. Hold the body where it died.
+	var respawn_was: float = game.match_node.rules.respawn_delay_sec
+	game.match_node.rules.respawn_delay_sec = 120.0
 	p.arsenal.give(AwWeaponIds.FRAG)
 	p.arsenal.add_ammo(AwWeaponIds.AMMO_GRENADE, 4)
 	p.health.invulnerable = false
@@ -572,25 +593,16 @@ func _test_pack_weapons() -> void:
 		)
 		_check(
 			(gone[0][0] as Vector3).distance_to(p.muzzle_position()) < 1.0,
-			"in the hand"
+			"in the hand",
+			"blast %s, muzzle %s" % [gone[0][0], p.muzzle_position()]
 		)
 	_check(
 		p.health.health + p.health.armour < before or not p.is_alive(),
-		"and the thrower pays for it"
+		"and the thrower pays for it",
+		"%.1f before, %.1f after, alive %s" % [before, p.health.health + p.health.armour, p.is_alive()]
 	)
+	game.match_node.rules.respawn_delay_sec = respawn_was
 
-	# The counter on a weapon with no magazine reads its pool, not zero.
-	if not p.is_alive():
-		var _again := game.respawn_player(900)
-	p.arsenal.give(AwWeaponIds.BEAMER)
-	_switch_to(game, 900, AwWeaponIds.SLOT_PRIMARY)
-	var cells := p.arsenal.ammo().count(AwWeaponIds.AMMO_CELL)
-	_check(
-		FcHud.rounds_in_hand(p) == cells and cells > 0,
-		"the HUD counts a beamer's cells, where a magazine count read 0",
-		"%d against %d" % [FcHud.rounds_in_hand(p), cells]
-	)
-	await _test_pack_weapons_rest(game, p)
 
 ## Put a player somewhere, without simulating a walk there.
 func _stand(game: FcGame, id: int, at: Vector3) -> void:
