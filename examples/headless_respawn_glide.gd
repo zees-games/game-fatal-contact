@@ -7,7 +7,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ## draws nothing until its body reaches the spawn. Run: [code]godot --headless --path . res://examples/headless_respawn_glide.tscn[/code]
 
 const SECTIONS := 5
-const CHECKS := 23
+const CHECKS := 25
 
 var _entered := 0
 var _completed := 0
@@ -111,6 +111,11 @@ func _test_hold() -> void:
 	_check(p.respawn_at.x == INF, "drawn at the spawn: the wait is over")
 	_check(p.body_mesh.visible == true, "the body is mended and drawn there")
 	_check(p.protection_bubble != null and p.protection_bubble.visible, "with its spawn bubble")
+	var off := p.protection_bubble.global_position - p.global_position
+	p.global_position += Vector3(5.0, 0.0, 0.0)
+	_check((p.protection_bubble.global_position - p.global_position).is_equal_approx(off), "the bubble follows a body that is not presented")
+	p.protected_view = false
+	_check(not p.protection_bubble.visible, "and goes when protection ends, presented or not")
 	_done()
 
 	_section("a wait that never ends does not hide a body for good")

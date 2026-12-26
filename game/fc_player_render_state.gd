@@ -155,7 +155,6 @@ func _present_bubble(at: Vector3) -> void:
 		_bubble_made_frame = Engine.get_process_frames()
 		protection_bubble = GSSpawnBubble3D.new()
 		protection_bubble.name = "SpawnBubble"
-		protection_bubble.top_level = true
 		add_child(protection_bubble)
 	protection_bubble.global_position = at
 	protection_bubble.sync(true)

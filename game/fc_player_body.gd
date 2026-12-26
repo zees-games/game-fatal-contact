@@ -121,6 +121,9 @@ var beacon: bool = false:
 var protected_view: bool = false:
 	set(v):
 		protected_view = v
+		# Hidden here, not only in [method _present_bubble]: a thinned body may not be presented for a while.
+		if not v and protection_bubble != null:
+			protection_bubble.sync(false)
 		_tail_changed()
 
 ## The bubble node while one is drawn. See [method _present_bubble].
@@ -227,6 +230,8 @@ func _hold_for_respawn() -> void:
 func _went_down() -> void:
 	_down_at_ms = Time.get_ticks_msec()
 	_down_seen_dead = not is_alive()
+	if protection_bubble != null:
+		protection_bubble.sync(false)
 
 ## Puts a broken or fallen body back together once the player is alive again: after this client saw
 ## them dead, or after a grace in case that snapshot never came (a respawn inside one snapshot gap).
