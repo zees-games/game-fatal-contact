@@ -11,6 +11,7 @@ const SHOTS_SCRIPT := "res://addons/gs_combat/resolve/gs_combat_native_world.gd"
 const FC_SHOTS_SCRIPT := "res://game/fc_native_combat.gd"
 const LEVEL := 12
 const WORLD_API := 9
+const FcPlayerBody := preload("fc_player_sim.gd")
 const CHANNEL := &"rust_tick"
 const FIRED := 44
 const COMMAND_LAG := 2
@@ -51,6 +52,8 @@ var _owed := false
 var _ran := false
 ## This tick's shooter to the tick its command was measured from.
 var _bases: Dictionary[int, int] = {}
+## The earliest tick a rewound shot of this tick looks back to (INF: none rewound).
+var _oldest_view := INF
 ## Entity to its standing as last worked out, erased by the signals of what it is made of. Never written in place: gs-combat
 ## holds the same array, and empties it when the world made the target anew.
 var _stands: Dictionary[int, PackedFloat64Array] = {}
@@ -90,6 +93,10 @@ func bind(guns: RefCounted) -> void:
 	guns.set(&"seated", native.owe)
 
 
+## `FcRustWeapons._push_state`, the one writer of a script's state into its motor row.
+var _push_row: Callable
+
+
 func begin(game: Node, tick: int) -> void:
 	_game = game
 	_tick = tick
@@ -117,6 +124,7 @@ func seat(ids: PackedInt64Array, tune: GSFpsTunables) -> void:
 ## Each order's claim: the tick its client measured from, and how far behind it drew the others.
 func claims(rows: PackedFloat64Array, stride: int, commands: Dictionary, tick: int) -> void:  # perf-lint: allow untyped_array the game's own command table
 	_bases.clear()
+	_oldest_view = INF
 	if native == null:
 		return
 	if _ran:
@@ -134,6 +142,7 @@ func claims(rows: PackedFloat64Array, stride: int, commands: Dictionary, tick: i
 		rows[at + 8] = base
 		rows[at + 9] = float(pair[COMMAND_LAG])
 		_bases[id] = base
+		_oldest_view = minf(_oldest_view, base - float(pair[COMMAND_LAG]))
 
 
 ## The turns are taken: [param outcomes] and the row of `fired` each came from ([param at]).
@@ -208,6 +217,10 @@ func _decide() -> void:
 		why = "an aircraft is outside the sky box"
 	elif _by_row.is_empty():
 		why = "every shot came from a script turn"
+	elif not _rows_current():
+		why = "a player's motor ran in script: the world has no row to see them by"
+	elif _may_trade():
+		why = "a rewound shot may trade with a player already dead"
 	else:
 		native.calm = _game.match_node != null and _game.match_node.state == GSMatch.State.WARMUP
 		var guard := _guard()
@@ -254,10 +267,40 @@ func _plan() -> String:
 
 ## Runs [param from] up to [param end], past rows that are no hitscan shot (a launched projectile).
 func _run(from: int, end: int) -> void:
+	# A span before this one may have written states.
+	_rows_current()
 	_stop = native.run_span(from, end)
 	while _stop >= 0 and not _by_row.has(_stop):
 		_stop = native.run_span(_stop + 1, end)
 	_until = end if _stop < 0 else _stop
+
+
+## The world traces players by their motor rows and does not see one whose row is behind its state: writes the rows a script
+## changed. False: a living player has no row to write (a lag-compensated mover, run by the script motor).
+func _rows_current() -> bool:
+	var all := true
+	for id: int in _game.player_ids():
+		var p: FcPlayerBody = _game._players[id]
+		if not p.health.alive:
+			continue
+		var motor := p.controller.motor
+		if motor.batch_slot < 0 or motor.batch_slot_state != p.controller.state:
+			all = false
+		elif p.controller.state.batch_dirty:
+			_push_row.call(p)  # perf-lint: allow dynamic_call only a player a script wrote, on a tick with a shot
+	return all
+
+
+## A shot that saw a player before they died still meets them (a trade). The world knows only its own kills, and a dead
+## player's row is not kept up.
+func _may_trade() -> bool:
+	if _oldest_view == INF:
+		return false
+	for id: int in _game.player_ids():
+		var p: FcPlayerBody = _game._players[id]
+		if not p.health.alive and float(_game._died_tick.get(id, -1)) >= _oldest_view:
+			return true
+	return false
 
 
 func _keep(why: String) -> void:

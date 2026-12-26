@@ -74,6 +74,10 @@ var _loops: Object = null
 var _flags := PackedInt32Array()
 
 
+func _init() -> void:
+	shots._push_row = _push_state
+
+
 ## Before the players' turns. [param holds]: [param state] has the roster's rows in this order. Players whose
 ## [code]rust_lamp[/code] is off (an overriding script) are left alone.
 func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, roster: Array, tick: int) -> void:  # perf-lint: allow untyped_array the game's roster is Array[FcPlayer], which this cannot name without a preload cycle
