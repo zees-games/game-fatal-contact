@@ -10,6 +10,7 @@ const FcBindings := preload("../game/fc_bindings.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const OUT_DIR := "res://screenshots/vehicle_play"
 const IDS := ["tank", "humvee", "jet", "gunboat", "motorcycle", "heli"]
+const Jet := preload("vehicle_play_jet.gd")
 
 var client: Node = null
 var game = null
@@ -19,6 +20,7 @@ var _map := "omaha-v2"
 var _cam: Camera3D = null
 var _hold := false
 var _fails := 0
+var _jet := Jet.new()
 
 
 func _initialize() -> void:
@@ -177,20 +179,29 @@ func _off_strip(p: Vector3, strip: Dictionary) -> bool:
 	return Geometry3D.get_closest_point_to_segment(p, from, to).distance_to(p) > 14.0
 
 
-## The longest straight strip among those spots' surroundings: a jet needs a few hundred metres, not a parking bay.
+## The longest straight strip with a clear way in, anywhere the spawns span and 150 m past it: a jet needs a few hundred
+## metres, not a parking bay, and a large map's flat ground is rarely where people appear.
 func _runway() -> Dictionary:
-	var best := {}
+	var span := AABB(game.map.spawns[0].origin, Vector3.ZERO)
 	for spawn: Transform3D in game.map.spawns:
-		for ox in range(-48, 49, 24):
-			for oz in range(-48, 49, 24):
-				var p: Variant = _ground(spawn.origin.x + ox, spawn.origin.z + oz, spawn.origin.y + 3.0)
-				if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _open_above(p):
-					continue
-				for n in 16:
-					var a := n * TAU / 16.0
-					var run := _run_of(p, Vector3(-sin(a), 0.0, -cos(a)), 500.0)
-					if run > float(best.get("run", 0.0)):
-						best = {"at": p, "yaw": rad_to_deg(a), "run": run}
+		span = span.expand(spawn.origin)
+	span = span.grow(150.0)
+	var best := {}
+	var x := span.position.x
+	while x <= span.end.x:
+		var z := span.position.z
+		while z <= span.end.z:
+			var p: Variant = _ground(x, z, span.end.y - 110.0)
+			z += 24.0
+			if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _open_above(p):
+				continue
+			for n in 16:
+				var a := n * TAU / 16.0
+				var dir := Vector3(-sin(a), 0.0, -cos(a))
+				var run := _run_of(p, dir, 500.0)
+				if run > float(best.get("run", 0.0)) and (_jet.clear_in(self, p, dir) or _jet.clear_in(self, p + dir * run, -dir)):
+					best = {"at": p, "yaw": rad_to_deg(a), "run": run}
+		x += 24.0
 	return best
 
 
@@ -550,6 +561,7 @@ func _one(id: String) -> void:
 		var back: Object = await _board(id)
 		if back != null:
 			await _fly(back)
+		await _jet.land(self)
 	if id == "heli" and again != null:
 		var crewed: Object = await _board(id)
 		if crewed != null:
@@ -710,6 +722,7 @@ func _run() -> void:
 	var only := OS.get_cmdline_user_args().find("--only")
 	var flies_jet := only < 0 or OS.get_cmdline_user_args()[only + 1] == "jet"
 	var strip := _runway() if flies_jet else {}
+	_jet.strip = strip
 	var spots := _open_spots(strip)
 	var water: Variant = _boat_spot()
 	_check(spots.size() == 4, "open spots: %s" % [spots])

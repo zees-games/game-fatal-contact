@@ -68,6 +68,21 @@ func shots_pass(trace: GSTrace, on: bool) -> void:
 	trace.exclude_rids = without
 
 
+## The same for a client's drawn shots (fc-weapons' shot effects: tracers, sparks, marks): they keep what they leave
+## out already (their carrier's body), and leave the sky walled world out while [param on].
+func draws_pass(shot_fx: Object, on: bool) -> void:
+	if _copy == null or shot_fx == null or not (&"exclude" in shot_fx):
+		return
+	var without: Array[RID] = shot_fx.get(&"exclude")
+	var world := _world.get_rid()
+	if on:
+		if not without.has(world):
+			without.append(world)
+		shot_fx.set(&"collision_mask", int(shot_fx.get(&"collision_mask")) | LAYER)
+	elif without.has(world):
+		without.erase(world)
+
+
 ## The world body an open sky ray leaves out, so it meets the copy.
 func world_rid() -> RID:
 	return _world.get_rid() if _copy != null else RID()

@@ -223,11 +223,9 @@ func _judge_shot_bodies() -> void:
 	if shot_rig == null or not is_instance_valid(shot_rig) or not shot_rig.has_method(&"shot_fx"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 		return
 	var shot_fx: Object = shot_rig.call(&"shot_fx")  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	if shot_fx == null:
-		return
 	if not _shot_body_trace.is_valid():
 		_shot_body_trace = shot_body_trace
-	if not &"body_trace" in shot_fx:
+	if shot_fx == null or not &"body_trace" in shot_fx:
 		return
 	shot_fx.set(&"body_trace", _shot_body_trace)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
 	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
@@ -235,6 +233,31 @@ func _judge_shot_bodies() -> void:
 	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted).
 	if _roof_mask != 0:
 		shot_fx.set(&"collision_mask", _roof_mask)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
+	_draw_past_the_sky(shot_fx)
+
+
+var _sky_drawn := false
+var _sky_wait := 0
+
+## Tracers and sparks pass the sky walls while an aircraft is out of the box: the player's own every call, the other
+## bodies' when that changes and now and then after (a body armed since).
+# hot-script: sets two properties on fc-weapons effect nodes, at most once a fired shot
+func _draw_past_the_sky(own: Object) -> void:
+	var vehicles: Node = game.vehicles if game != null else null
+	if vehicles == null:
+		return
+	vehicles.draws_pass(own)  # perf-lint: allow all one array lookup while an aircraft map is up; draws_pass returns at once elsewhere
+	_sky_wait -= 1
+	var open: bool = vehicles.sky_open
+	if open == _sky_drawn and (not open or _sky_wait > 0):
+		return
+	_sky_drawn = open
+	_sky_wait = 30
+	for other: FcPlayer in game.players():
+		if other == player or not is_instance_valid(other):
+			continue
+		# A remote gun's effects are its world model's, a node of its own under the body.
+		vehicles.draws_pass(other.find_child("ShotFx", true, false))  # perf-lint: allow all at most twice a second, and only while the sky is open
 
 
 func _process(delta: float) -> void:

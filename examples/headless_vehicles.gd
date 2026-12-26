@@ -200,6 +200,7 @@ func _scaled_pads(game: FcGame, veh: Node) -> void:
 	_check(got.size() == 2 and got.has("gunboat") and got.any(func(id: String) -> bool: return id in ["tank", "humvee", "motorcycle"]),
 		"random pads fill with bots counted: a boat on the water, a land vehicle off it", str(got))
 	_wreck_or_taken_back(game, veh)
+	_unknown_definition(veh)
 	game.vehicle_count_bots = false
 	_check(veh.player_count() < everyone, "bots can be left out of the count")
 	veh.pads.apply(rows.call("people"))
@@ -240,6 +241,37 @@ func _wreck_or_taken_back(game: FcGame, veh: Node) -> void:
 		mirror.node.free()
 		wire.free()
 	_check(told == [true, false], "a client is told a wreck from one taken back", str(told))
+
+
+## A client without a definition reads that vehicle with a stand-in, so the stand-in's wire layout is
+## the real one's for every definition: same properties, types and widths, in the same order.
+func _unknown_definition(veh: Node) -> void:
+	var differ: Array = []
+	var seen := 0
+	for def: Object in veh.catalogue.vehicles:
+		var id: StringName = def.id
+		var real := _layout(def)
+		var mounted: int = (def.meta.get("mounts", []) as Array).size()
+		if real != _layout(FcNetVehicles.stand_in(id, def.seats.size(), mounted)):
+			differ.append(id)
+		seen += 1
+	_check(seen > 1 and differ.is_empty(), "a vehicle a client does not know is read with the server's layout",
+			"%d definitions, differ %s" % [seen, differ])
+
+
+func _layout(def: Object) -> Array:
+	var instance: RefCounted = load("res://addons/gs_vehicle/core/gs_vehicle_instance.gd").new()
+	instance.def = def
+	var wire: GSNetBehaviour = FcVehicleNet.new()
+	wire.vehicle = instance
+	wire.mounts = load("res://addons/gs_vehicle/runtime/gs_vehicle_mounts.gd").new()
+	wire.mounts.setup(instance)
+	wire._register_net_vars()
+	var out: Array = []
+	for one: GSNetVar in wire.net_vars:
+		out.append([one.property, one.type, one.bit_width, one.interpolate])
+	wire.free()
+	return out
 
 
 ## The start menu's "Allow vehicles": off by default, on the play page, saved for the next launch, and what turns a match's vehicles on.

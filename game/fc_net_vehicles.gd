@@ -50,7 +50,8 @@ func watch() -> void:
 				made.pads = game.vehicles.pads
 				made.pad_id = str(pad.get("id", ""))
 				made.owner_node = game.vehicles
-				listed.append([made.identity.net_id, def.id])
+				listed.append([made.identity.net_id, def.id, def.seats.size(),
+					made.mounts.ids().size() if made.mounts != null else 0])
 	var w := GSNetWriter.new()
 	w.write_varint(FcKnifeEvents.More.VEHICLES)
 	w.write_string(String(map_id))
@@ -58,6 +59,11 @@ func watch() -> void:
 	for row: Array in listed:
 		w.write_varint(row[0])
 		w.write_string(String(row[1]))
+	# After the rows, so a build that predates it stops before them: each row's wire layout, which
+	# is all a client without the definition needs to step over that vehicle.
+	for row: Array in listed:
+		w.write_varint(row[2])
+		w.write_varint(row[3])
 	_body = w.to_bytes()
 	bridge._send_event(0, FcEvents.Kind.MORE, _body)
 
@@ -96,14 +102,37 @@ func apply(reader: GSNetReader) -> void:
 		return
 	if game.vehicles.catalogue == null:
 		game.vehicles.catalogue = load(ROOT + "core/gs_vehicle_providers.gd").catalogue()
+	var rows: Array = []
 	for i in count:
-		var net_id := reader.read_varint()
-		var def_id := StringName(reader.read_string())
-		var def: Object = game.vehicles.catalogue.get_vehicle(def_id)
-		if def == null:
-			GSLog.error("vehicle", "the server has a vehicle this build does not", {"id": def_id})
+		rows.append([reader.read_varint(), StringName(reader.read_string())])
+	for row: Array in rows:
+		row.append(reader.read_varint())
+		row.append(reader.read_varint())
+	var sized := reader.ok()
+	for row: Array in rows:
+		var def: Object = game.vehicles.catalogue.get_vehicle(row[1])
+		if def != null:
+			var _made := _entity(def, _mirror_node(def), row[0])
 			continue
-		var _made := _entity(def, _mirror_node(def), net_id)
+		GSLog.error("vehicle", "the server has a vehicle this build does not", {"id": row[1]})
+		if sized:
+			var _held := _entity(stand_in(row[1], row[2], row[3]), null, row[0])
+
+
+## A definition with nothing but the wire layout of the server's: an entity that is read and never
+## drawn, because gs-net stops reading a snapshot at an id it has nothing registered for.
+static func stand_in(id: StringName, seats: int, mounts: int) -> Object:
+	var def: Object = load(ROOT + "core/gs_vehicle_def.gd").new()
+	def.id = id
+	for i in seats:
+		var seat: Object = load(ROOT + "core/gs_vehicle_seat.gd").new()
+		seat.id = StringName("seat%d" % i)
+		def.seats.append(seat)
+	var listed: Array = []
+	for i in mounts:
+		listed.append({"id": "mount%d" % i})
+	def.meta = {"mounts": listed}
+	return def
 
 
 func _mirror_node(def: Object) -> Node3D:

@@ -48,6 +48,7 @@ var _last_hit: Dictionary = {}
 var _ground: Node3D = null
 ## Lets aircraft out of an imported map's sky box.
 var _air: Node = null
+var _down := PhysicsRayQueryParameters3D.new()
 ## gs-sim's twins of _shoot_vehicles' casts and _enemy_of's scan; null where the library has none.
 var _shots: Object = null
 var _crowd: Object = null
@@ -545,6 +546,34 @@ func _open_shots(open: bool) -> void:
 	sky_open = open
 	if _air != null and game.combat != null:
 		_air.shots_pass(game.combat.trace, open)
+
+
+## Metres of air under [param vehicle]'s hull: to the ground or a roof, never the sky box. The world height where
+## there is nothing below.
+# hot-script: one ray a frame for the one vehicle the local player flies
+func height_above(vehicle: Object) -> float:
+	var at: Vector3 = vehicle.node.global_position
+	var without: Array[RID] = [vehicle.body().get_rid()]
+	_down.from = at
+	_down.to = at + Vector3.DOWN * 4000.0
+	_down.collision_mask = 1
+	if _air != null and _air.world_rid().is_valid():
+		# Over the box, the world's ceiling is under the craft: its copy without the sky is not.
+		without.append(_air.world_rid())
+		_down.collision_mask = 1 | AirSpace.LAYER
+	_down.exclude = without
+	var space: PhysicsDirectSpaceState3D = vehicle.node.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(_down)
+	if hit.is_empty():
+		return at.y
+	var hull: AABB = vehicle.hull()
+	return maxf(at.y - float(hit.position.y) + hull.position.y, 0.0)
+
+
+## [param shot_fx]'s drawn shots pass the sky walls while shots do.
+func draws_pass(shot_fx: Object) -> void:
+	if _air != null:
+		_air.draws_pass(shot_fx, sky_open)
 
 
 ## Whether [param vehicle] is flying far enough out to be told to turn back. A client learns the box here.

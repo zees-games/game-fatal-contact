@@ -42,6 +42,7 @@ var _bodies: Dictionary = {}
 ## Player id -> [Hands], for the gunners of mounted guns that are drawn.
 var _hands: Dictionary = {}
 var _inside := 0
+var _lever := 0.0
 var _fov := 0.0
 
 
@@ -116,6 +117,7 @@ func _process(delta: float) -> void:
 	if _inside != vehicle.instance_id:
 		leave()
 		_inside = vehicle.instance_id
+		_lever = 0.0
 		_fov = camera.fov
 		if sampler != null:
 			var taken: Object = vehicle.def.get_seat(held.seat)
@@ -148,9 +150,12 @@ func _process(delta: float) -> void:
 		_held.warning = "LEAVING THE COMBAT AREA - TURN BACK"
 	else:
 		_held.erase("warning")
-	if flying and vehicle.def.id == &"heli":
-		_held.heading = fposmod(-rad_to_deg(vehicle.node.global_basis.get_euler().y), 360.0)
-		_held.collective = Follow.collective
+	if _held.flies:
+		_held.altitude = vehicles.height_above(vehicle)
+	if flying:
+		_held.collective = _throttle(vehicle, delta)
+		if vehicle.def.id == &"heli":
+			_held.heading = fposmod(-rad_to_deg(vehicle.node.global_basis.get_euler().y), 360.0)
 	_hud.show_state(_held)
 
 
@@ -166,6 +171,20 @@ func leave() -> void:
 		client.player.camera.fov = _fov
 	if client.view_model != null:
 		client.view_model.visible = true
+
+
+## The pilot's throttle box, 0..1. A helicopter's collective: half holds the height. A jet's lever stays where it is
+## put; a mirror does not fly its own, so it is worked out from what was held, at the chassis's own rate.
+# hot-script: a few floats for the one local pilot
+func _throttle(vehicle: Object, delta: float) -> float:
+	if vehicle.def.id == &"heli":
+		return (Follow.collective + 1.0) * 0.5
+	var chassis: Object = vehicle.chassis
+	if client._offline and chassis != null and chassis.has_method(&"lever"):
+		return chassis.lever()
+	var rate: Variant = chassis.get(&"lever_rate") if chassis != null else null
+	_lever = clampf(_lever + Follow.collective * (float(rate) if rate != null else 0.6) * delta, 0.0, 1.0)
+	return _lever
 
 
 # hot-script: one getter, client only
