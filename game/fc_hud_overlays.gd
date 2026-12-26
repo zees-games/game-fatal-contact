@@ -64,7 +64,7 @@ func _present_blood(live: bool, warming: bool) -> void:
 		fraction = player.health.health / player.health.max_health
 	var strength := blood_overlay.follow(fraction, delta, blood_rules)
 	var opacity: float = blood_rules.blood_opacity if blood_rules != null else 0.0
-	var dead := blood_dead > 0.0 and gore and blood_rules != null and blood_rules.blood
+	var dead: bool = blood_dead > 0.0 and gore and blood_rules != null and blood_rules.blood
 	if dead:
 		strength = blood_dead
 		opacity = minf(1.0, opacity * 1.4)
