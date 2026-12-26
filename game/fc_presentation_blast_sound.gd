@@ -29,6 +29,8 @@ const RECORDED := {
 	# The tick is pitched down to about 0.8 (the recording sounded high and thin to the owner).
 	&"hit_marker": [&"fc", "hit_body", 3, 0.0, 0.94, 1.06],
 	&"hit_head": [&"fc", "hit_head", 1, 0.0, 0.97, 1.03],
+	# What the player shot in the head hears: the round on their own helmet.
+	&"helmet_headshot": [&"fc", "helmet_death", 1, 0.0, 0.98, 1.02],
 	&"hit_armor": [&"fc", "hit_armor", 1, 0.0, 0.95, 1.05],
 	&"kill_confirmed": [&"fc", "hit_kill", 1, 0.0, 0.97, 1.03],
 	# The medals are spoken: a word says which medal, where a pitched sweep only said "good".
@@ -291,8 +293,8 @@ static func _add_hit_sounds(c: GSAudioCatalogue) -> void:
 	hit.priority = 95
 	c.add(recorded(hit))
 
-	# Headshot and armour hits: the same flat marker with its own low sound.
-	for id in [&"hit_head", &"hit_armor"]:
+	# Headshot and armour hits, and your own death by headshot: the same flat marker with its own sound.
+	for id in [&"hit_head", &"hit_armor", &"helmet_headshot"]:
 		var variant := GSAudioDef.new()
 		variant.id = id
 		variant.bus = &"UI"
@@ -426,6 +428,7 @@ static func sound_recipes() -> Dictionary:
 	out[KILL_CONFIRMED] = GSAudioSynth.Voice.IMPACT
 	out[&"hit_head"] = GSAudioSynth.Voice.IMPACT
 	out[&"hit_armor"] = GSAudioSynth.Voice.IMPACT
+	out[&"helmet_headshot"] = GSAudioSynth.Voice.IMPACT
 	for line: StringName in FcAnnouncer.LINES:
 		out[FcAnnouncer.sound_id(line)] = GSAudioSynth.Voice.IMPACT
 	out[STOMP_SOUND] = GSAudioSynth.Voice.IMPACT

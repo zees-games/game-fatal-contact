@@ -6,14 +6,26 @@ const KillViewServer := preload("../game/fc_killview_server.gd")
 const Spectate := preload("../game/fc_spectate.gd")
 
 
-## Half a second after a death the live camera has your own ragdoll in frame, drawn and with nothing in between.
+## Half a second after a death the camera is in your own dead head (fc_death_eyes), else has your ragdoll in frame; drawn
+## either way.
 static func check_in_view(suite: Node, me: Object, how: String) -> void:
 	await suite._wait(0.5)
 	var cam := suite.get_viewport().get_camera_3d()
-	var spot: Vector3 = me.body_spot() if me.has_method(&"body_spot") else me.controller.state.position + Vector3.UP * 0.3
-	var seen := cam != null and spot != Vector3.INF and cam.is_position_in_frustum(spot) and cam.global_position.distance_to(spot) < 6.0
-	suite._check(seen, "%s: the camera has your own body in frame" % how,
-		"camera %s looking %s, body %s" % [cam.global_position, -cam.global_basis.z, spot] if cam != null else "no camera")
+	var eyes: Object = suite._client.get(&"_death_eyes")
+	if eyes != null:
+		var anchor := eyes.get(&"_anchor") as Node3D
+		var head := Vector3.INF
+		if is_instance_valid(anchor):
+			var bone: int = eyes.get(&"_bone")
+			head = (anchor.global_transform * (anchor as Skeleton3D).get_bone_global_pose(bone)).origin if bone >= 0 \
+				else anchor.global_position
+		suite._check(cam != null and cam.global_position.distance_to(head) < 0.4, "%s: the view is from your own dead head" % how,
+			"camera %s, head %s" % [cam.global_position if cam != null else Vector3.INF, head])
+	else:
+		var spot: Vector3 = me.body_spot() if me.has_method(&"body_spot") else me.controller.state.position + Vector3.UP * 0.3
+		var seen := cam != null and spot != Vector3.INF and cam.is_position_in_frustum(spot) and cam.global_position.distance_to(spot) < 6.0
+		suite._check(seen, "%s: the camera has your own body in frame" % how,
+			"camera %s looking %s, body %s" % [cam.global_position, -cam.global_basis.z, spot] if cam != null else "no camera")
 	var ragdoll: Node = me.get(&"_ragdoll") as Node
 	var drawn := 0
 	if is_instance_valid(ragdoll):
@@ -47,6 +59,8 @@ static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
 	suite._check(none == 0.0, "cl_killview_delay 0 waits for nothing", str(none))
 	await check_in_view(suite, me, "a fall")
 	suite._check(await suite._until(func() -> bool: return me.is_alive(), 15.0), "and the player respawns from the fall")
+	await suite._wait(0.1)
+	suite._check(suite._client.get(&"_death_eyes") == null, "and the dead head's view ends with the respawn")
 
 
 ## The replay starts cl_killview_delay after the death, so the server holds the respawn that much past its clip.

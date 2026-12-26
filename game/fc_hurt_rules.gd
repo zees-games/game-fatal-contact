@@ -16,6 +16,7 @@ const SPECS := {
 	"fc_hurt_voice_range": [&"hear_range", "Metres another player's grunt carries (0 = no limit of its own)", 0.0, -1.0],
 	"fc_hurt_voice_default": [&"default_voice", "Voice of an avatar with none of its own: man, gruff or light", 0.0, -1.0],
 	"fc_hurt_voice_map": [&"voice_map", "Avatar body to voice, body=voice,... (others use fc_hurt_voice_default; \"none\" silences one)", 0.0, -1.0],
+	"fc_death_eyes": [&"death_eyes", "1: when you die you keep looking through your body's eyes until the death cam ends", 0.0, 1.0],
 	"fc_blood_screen": [&"blood", "1: blood spatters the edge of your view when hurt (a player's gore setting still hides it)", 0.0, 1.0],
 	"fc_blood_screen_opacity": [&"blood_opacity", "Strongest the screen blood gets, 0 to 1", 0.0, 1.0],
 	"fc_blood_screen_health": [&"blood_health", "Health fraction below which blood stays on the screen (0 = only the hit spatter)", 0.0, 1.0],
@@ -37,6 +38,7 @@ var hear_range := 28.0
 var default_voice := "man"
 var voice_map := "fc_body_trooper=gruff,fc_body_scout=light,fc_body_kenney_b=light,fc_body_kenney_d=gruff," \
 	+ "fc_body_kenney_f=light,fc_body_kenney_h=gruff,fc_body_kenney_k=light,fc_body_kenney_m=gruff"
+var death_eyes := true
 var blood := true
 var blood_opacity := 0.55
 var blood_health := 0.6

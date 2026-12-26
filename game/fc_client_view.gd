@@ -756,12 +756,26 @@ func _draw_body_fall(
 		away.y = 0.0
 	# Not the tick: each client receives this at its own tick, and a seed that differs per client breaks a
 	# different arm on every screen.
-	var _broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical)
+	var own := victim == player
+	if own:
+		_stop_death_eyes()
+		if death.headshot and presentation != null and presentation.audio != null:
+			var _rang := presentation.audio.play(&"helmet_headshot")
+	var eyes: bool = own and game.hurt_rules != null and game.hurt_rules.death_eyes and player.camera != null
+	if eyes:
+		# Its own view shrinks bones out of sight: read the head from the whole body.
+		victim._show_whole_body()
+	var head := FcDeathEyes.head_at(victim.body_mesh) if eyes else Vector3.INF
+	var broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical)
 	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
 		# An older server sent no direction: away from the killer is the honest guess.
 		death.direction = away.normalized()
-	var _fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
+	var fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
 	_note_own_death(victim)
+	if eyes:
+		var look := FcDeathEyes.new()
+		if look.start(player.camera, head, broke, fell, FcSpectate._death_cam_length(), death.headshot):
+			_death_eyes = look
 
 
 ## A kill in a solo game: the same fall a connected client draws from the KILL message, from

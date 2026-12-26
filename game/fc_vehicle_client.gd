@@ -97,7 +97,8 @@ func _process(delta: float) -> void:
 	_show_bodies(vehicles)
 	var held := _seat()
 	var vehicle: Object = vehicles.find(held.vehicle) if not held.is_empty() else null
-	if vehicle == null or vehicle.node == null or client.player.camera == null:
+	# The dead look out of their own eyes, seat or no seat.
+	if vehicle == null or vehicle.node == null or client.player.camera == null or client._death_eyes != null:
 		leave()
 		return
 	var camera: Camera3D = client.player.camera

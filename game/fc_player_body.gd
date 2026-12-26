@@ -42,6 +42,7 @@ func break_body(
 		return null
 
 	var broke: GDScript = load(BODY_BREAK_SCRIPT)
+	_show_whole_body()
 	# Stripped first: the pieces are copies of the drawn meshes and must not glow.
 	FcBodyGlow.strip(self)
 	var before: Array = broke.visible_meshes(body_mesh)  # perf-lint: allow untyped_array the element type lives in a script loaded by path
@@ -72,13 +73,7 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
 	if _fell and not body_mesh.visible:
 		return null
-	# The ragdoll copies the bones as drawn, and your own are drawn headless (with legs on, torsoless): made whole first.
-	if figure != null:
-		figure.hide_head = false
-		figure.first_person = OWN_VIEW_THIRD
-	# And may still be legs only or shadow only, which the copy would take over: the health that says dead comes later.
-	if _first_person != null:
-		_first_person.restore()
+	_show_whole_body()
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
 	var gun_shown := held != null and held.visible
 	if gun_shown and gun_prop:
@@ -98,6 +93,15 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 
 ## The ragdoll the last [method fall_body] built.
 var _ragdoll: GSPlayerRagdoll = null
+
+## Ragdoll and break pieces copy the bones as drawn; your own are headless, legs only or shadow only until made whole.
+# hot-script: once a death.
+func _show_whole_body() -> void:
+	if figure != null:
+		figure.hide_head = false
+		figure.first_person = OWN_VIEW_THIRD
+	if _first_person != null:
+		_first_person.restore()
 
 ## Where this player's fallen body is now; Vector3.INF when there is none.
 func body_spot() -> Vector3:
@@ -679,7 +683,7 @@ func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 		return
 
 	# Wall running poses the legs against the wall: the thigh and shoe fill the view over the gun. No body then.
-	if mode <= 0 or not is_alive() or camera == null or not camera.current or (controller != null and controller.state != null and controller.state.is_wall_running()) or _reload_hides_body():
+	if mode <= 0 or _fell or not is_alive() or camera == null or not camera.current or (controller != null and controller.state != null and controller.state.is_wall_running()) or _reload_hides_body():
 		if _first_person != null:
 			_first_person.restore()
 		if figure != null:

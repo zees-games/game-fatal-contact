@@ -8,6 +8,8 @@ shader_type canvas_item;
 uniform float amount = 0.0;
 uniform float aspect = 1.777;
 uniform float seed = 0.0;
+// How far out from the middle the first drop shows.
+uniform float inner = 0.72;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453); }
 float noise(vec2 p) {
@@ -20,7 +22,7 @@ float noise(vec2 p) {
 void fragment() {
 	vec2 p = (UV - vec2(0.5)) * 2.0;
 	// Nothing over the middle of the view: only past this does any drop show.
-	float edge = smoothstep(0.72, 1.3, length(p));
+	float edge = smoothstep(inner, 1.3, length(p));
 	vec2 q = vec2(UV.x * aspect, UV.y);
 	vec2 warp = vec2(noise(q * 23.0), noise(q * 23.0 + 7.3)) * 0.035;
 	float blots = noise((q + warp) * 9.0) * 0.7 + noise((q + warp) * 21.0) * 0.3;
@@ -71,6 +73,14 @@ func follow(fraction: float, delta: float, rules: Object) -> float:
 	if rules.blood_health > 0.0:
 		held = clampf((rules.blood_health - fraction) / rules.blood_health, 0.0, 1.0) * 0.7
 	return minf(1.0, maxf(held, _spatter))
+
+
+## A death's spatter lands somewhere new and reaches further into the view than a wound's.
+func death_look(dead: bool) -> void:
+	var made := material as ShaderMaterial
+	made.set_shader_parameter(&"inner", 0.35 if dead else 0.72)
+	if dead:
+		made.set_shader_parameter(&"seed", randf() * 100.0)
 
 
 func draw_strength(strength: float, opacity: float) -> void:

@@ -204,14 +204,17 @@ func _set_fade_near(mode: int, replay: bool) -> void:
 ## Death and chase cameras fade near bodies out from further away than a living eye does.
 # hot-script: one mode read and one fade distance a frame.
 func _present_fade_near() -> void:
-	var dead := game.spectate.is_spectating(_spectate_key) and not player.is_alive()
+	# From a dead body's eyes the lens is where the player's was: only a figure right at it is hidden.
+	var dead := _death_eyes == null and game.spectate.is_spectating(_spectate_key) and not player.is_alive()
 	var mode: int = game.spectate.manager.view(_spectate_key, false).mode if dead else GSSpectatorView.Mode.FIRST_PERSON
 	_set_fade_near(mode, dead and _in_replay_view())
 
 
 ## The camera of a player with no living body: a dead view left where the body fell would look at a wall from the floor.
+# hot-script: client glue, spectate, camera and HUD calls, nothing to compute.
 func _drive_spectator_camera() -> void:
 	if game.spectate == null or player == null or player.camera == null:
+		_stop_death_eyes()
 		return
 
 	var id := player.player_id
@@ -219,6 +222,9 @@ func _drive_spectator_camera() -> void:
 		_bind_spectate_key(id)
 	var key := _spectate_key
 	_present_view_owner()
+
+	if _death_eyes != null and _drive_death_eyes():
+		return
 
 	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
 	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).
@@ -263,6 +269,24 @@ func _drive_spectator_camera() -> void:
 		return
 
 	player.camera.global_transform = where
+
+## The camera on your own dead body's eyes, ahead of the living view: the kill lands before the health that says dead.
+## False hands the camera back (over, respawned, or the kill view has it).
+# hot-script: client glue, engine camera and node calls; the eye itself is GSSimDeathEyes.
+func _drive_death_eyes() -> bool:
+	if _in_replay_view() or not _death_eyes.running(player.is_alive()):
+		_stop_death_eyes()
+		return false
+	player.camera.global_transform = _death_eyes.pose(_level_mask())
+	if not player.camera.current:
+		player.camera.current = true
+	if player.weapons != null and player.weapons.view_model() != null:
+		player.weapons.view_model().visible = false
+	if hud != null:
+		hud.roam_hint = ""
+		hud.use_hint = ""
+		hud.blood_dead = 1.0 if _death_eyes.headshot else 0.8
+	return true
 
 ## The local player's id as gs-spectate's key, made when the id changes rather than five times a frame.
 var _spectate_id: int = -1

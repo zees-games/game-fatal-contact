@@ -329,9 +329,29 @@ var _quick_nade := preload("fc_quick_nade.gd").new()
 var _died_at_ms := 0
 
 
+const FcDeathEyes := preload("fc_death_eyes.gd")
+
+## The look from your own dead body, or null.
+var _death_eyes: FcDeathEyes = null
+
+
+func _stop_death_eyes() -> void:
+	if _death_eyes != null:
+		_death_eyes.stop()
+		_death_eyes = null
+		if hud != null:
+			hud.blood_dead = 0.0
+
+
 ## The KILL says so before the health does, and the match can end between the two.
 func _note_own_death(victim: FcPlayer) -> void:
 	if victim == player:
+		_died_at_ms = Time.get_ticks_msec()
+
+
+## The KILL may have started the clock already: the death cam and the eyes count from it, not from the health.
+func _start_death_clock() -> void:
+	if _died_at_ms == 0 or Time.get_ticks_msec() - _died_at_ms > 2000:
 		_died_at_ms = Time.get_ticks_msec()
 
 

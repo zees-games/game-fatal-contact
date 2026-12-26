@@ -43,9 +43,10 @@ func _low_health_ease(low: bool) -> float:
 	return lerpf(1.0, HURT_LOW_SETTLED, clampf(age / HURT_LOW_EASE_SEC, 0.0, 1.0))
 
 
-## Blood for the followed player's wounds; none while dead, with gore off or before the server's rules are known.
+## Blood for the followed player's wounds, and over your own dead eyes; none otherwise while dead, with gore off or before the server's rules are known.
 var _blood_player: Object = null
 var _blood_msec := 0
+var _blood_was_dead := false
 
 
 func _present_blood(live: bool, warming: bool) -> void:
@@ -63,6 +64,13 @@ func _present_blood(live: bool, warming: bool) -> void:
 		fraction = player.health.health / player.health.max_health
 	var strength := blood_overlay.follow(fraction, delta, blood_rules)
 	var opacity: float = blood_rules.blood_opacity if blood_rules != null else 0.0
+	var dead := blood_dead > 0.0 and gore and blood_rules != null and blood_rules.blood
+	if dead:
+		strength = blood_dead
+		opacity = minf(1.0, opacity * 1.4)
+	if dead != _blood_was_dead:
+		_blood_was_dead = dead
+		blood_overlay.death_look(dead)
 	if warming:
 		# Its shader compiles under the loading cover too.
 		strength = maxf(strength, 0.5)

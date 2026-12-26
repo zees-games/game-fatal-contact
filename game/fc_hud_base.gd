@@ -113,6 +113,8 @@ var hurt_overlay: ColorRect = null
 var blood_overlay: FcHudBlood = null
 var blood_rules: Object = null
 var blood_settings: GSSettingsManager = null
+## Blood across the view while you look through your dead body's eyes (0: not dead-eyed), set by the client.
+var blood_dead := 0.0
 const HURT_FROM := 0.35
 
 
