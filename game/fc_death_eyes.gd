@@ -49,6 +49,8 @@ var _camera: Camera3D = null
 var _hider: HideHead = null
 var _hidden: Array[MeshInstance3D] = []
 var _near_was := 0.0
+var _head := Vector3.INF
+var _crest: Node3D = null
 var _space: PhysicsDirectSpaceState3D = null
 var _query: PhysicsRayQueryParameters3D = null
 var _native: Object = null
@@ -71,10 +73,26 @@ static func head_at(body: Node3D) -> Vector3:
 	return part.global_position if part != null else Vector3.INF
 
 
+## Before [param victim]'s body breaks or falls: reads where its head is, and keeps its crest (a mesh of its own, which
+## the falling copy would wear in front of the eye) off that copy until [method start].
+# hot-script: once a death.
+func ready_body(victim: Node) -> void:
+	# Its own view shrinks bones out of sight: read the head from the whole body.
+	victim.call(&"_show_whole_body")  # perf-lint: allow dynamic_call once a death
+	var crest: Variant = victim.get(&"_crest")  # perf-lint: allow dynamic_call once a death
+	if is_instance_valid(crest) and (crest as Node3D).visible:
+		_crest = crest
+		_crest.visible = false
+	_head = head_at(victim.get(&"body_mesh"))  # perf-lint: allow dynamic_call once a death
+
+
 ## Starts looking through [param camera] from what is left of its player: the head piece of [param broke] if the head
 ## came off, else the head of [param ragdoll]. False when neither is there (bodies hidden) and the view stays as it was.
 # hot-script: once a death.
-func start(camera: Camera3D, head: Vector3, broke: Node3D, ragdoll: Node3D, seconds: float, was_headshot: bool) -> bool:
+func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was_headshot: bool) -> bool:
+	if is_instance_valid(_crest):
+		_crest.visible = true
+	var head := _head
 	if camera == null or head == Vector3.INF or not camera.is_inside_tree():
 		return false
 	var view := camera.global_transform.basis.orthonormalized()
