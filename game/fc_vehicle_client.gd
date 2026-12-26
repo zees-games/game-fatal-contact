@@ -360,20 +360,26 @@ func _show_bodies(vehicles: Object) -> void:
 		var shown: bool = not vehicles.closed_of(vehicle.def)
 		if player == client.player:
 			shown = shown and _camera.mode == _camera.THIRD
-		player.body_mesh.visible = shown
+		# A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
 		_bodies[id] = true
+		if not player.is_alive():
+			continue
+		player.body_mesh.visible = shown
 		if shown:
 			_pose_rider(id, player, vehicle, held.seat)
 	for id: int in _bodies.keys():
 		if vehicles.seated.has(id):
 			continue
-		_bodies.erase(id)
-		_hands.erase(id)
 		var player = client.game.player_for(id)
 		if player != null and player.body_mesh != null:
 			player.set_riding(&"")
 			player.body_mesh.position = Vector3.ZERO
+			# Held until the respawn: with no ragdoll, nothing else would show a body hidden in a closed hull.
+			if not player.is_alive():
+				continue
 			player.body_mesh.visible = player != client.player or player.third_person
+		_bodies.erase(id)
+		_hands.erase(id)
 
 
 ## Puts a seen rider on the seat in its pose. Runs after the player has drawn itself (process priority), so this placement is the one on screen.

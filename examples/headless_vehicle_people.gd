@@ -674,6 +674,14 @@ func _test_helicopter() -> void:
 	var flying: float = pilot.health.health
 	_shoot(pilot.position + frame.y * 0.7, -frame.x, 12.0)
 	_check(pilot.health.health < flying, "and one through the cockpit side hits the pilot", "%s -> %s" % [flying, pilot.health.health])
+	var view: Node = load("res://game/fc_vehicle_client.gd").new()
+	view.client = {"game": game, "player": null}
+	add_child(view)
+	view.set_process(false)
+	if gunner.body_mesh == null:
+		gunner.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"nine"))
+	view._show_bodies(veh)
+	_check(gunner.body_mesh.visible, "the door gunner is drawn in his seat")
 	# Instant respawn is the default: a wait, so that the death can still be seen two ticks later.
 	var wait: float = game.match_node.rules.respawn_delay_sec
 	game.match_node.rules.respawn_delay_sec = 5.0
@@ -686,6 +694,17 @@ func _test_helicopter() -> void:
 	_check(not gunner.is_alive() and veh.vehicle_of_player(GUNNER) == null and not heli.occupants.has(&"gunner"),
 		"a dead gunner leaves the seat", "alive %s, seats %s" % [gunner.is_alive(), heli.occupants])
 	game.match_node.rules.respawn_delay_sec = wait
+	# What the death does to the body (the ragdoll takes its place) happens before the seat is let go of.
+	gunner.body_mesh.visible = false
+	view._show_bodies(veh)
+	_check(not gunner.body_mesh.visible, "no corpse is left sitting in the door")
+	for i in TICK_RATE * 8:
+		if gunner.is_alive():
+			break
+		await _ticks(1, [PILOT])
+	view._show_bodies(veh)
+	_check(gunner.is_alive() and gunner.body_mesh.visible, "and he is drawn again once he respawns")
+	view.free()
 	var next := game.player_for(SHOOTER)
 	_put(SHOOTER, heli.position() - heli.node.global_basis.x * 2.5)
 	_check(veh.board(next, heli, &"gunner"), "and another takes it")

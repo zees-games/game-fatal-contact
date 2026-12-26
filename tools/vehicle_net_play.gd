@@ -191,6 +191,8 @@ func _run() -> void:
 		var p = game.player_for(id)
 		if p != null:
 			print("  client: %s alive %s at %s visible %s" % [p.display_name, p.is_alive(), p.global_position, p.is_visible_in_tree()])
+	print("  gunner body visible %s fell %s ragdolls %d" % [gunner.body_mesh.visible, gunner.get("_fell"), _client.get("ragdolls").get_child_count()])
+	_check(not gunner.body_mesh.visible, "the dead gunner leaves no body mesh in the seat, only the ragdoll")
 	await _shot("later")
 	_finish(link)
 
