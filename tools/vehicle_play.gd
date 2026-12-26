@@ -110,12 +110,19 @@ func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	return root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
 
 
-## Level ground that is drawn: the floor of a map's sky box is solid too, and lies unseen under the terrain.
+## Level ground that is drawn: the floor of a map's sky box is solid too, and lies unseen under the terrain. A ray
+## started above the box goes through its lid.
 func _ground(x: float, z: float, from_y: float) -> Variant:
-	var hit := _ray(Vector3(x, from_y, z), Vector3(x, from_y - 80.0, z))
-	if hit.is_empty() or hit.normal.y < 0.93 or FcBspMap.on_sky(root.world_3d.direct_space_state, hit.position, Vector3.DOWN):
-		return null
-	return hit.position
+	var top := from_y
+	for lid in 4:
+		var hit := _ray(Vector3(x, top, z), Vector3(x, from_y - 80.0, z))
+		if hit.is_empty():
+			return null
+		if FcBspMap.on_sky(root.world_3d.direct_space_state, hit.position, Vector3.DOWN):
+			top = hit.position.y - 0.5
+			continue
+		return hit.position if hit.normal.y >= 0.93 else null
+	return null
 
 
 ## Nothing overhead for 30 m, looked at from both ends: terrain is one-sided, and from under it a ray up meets nothing.
@@ -187,6 +194,8 @@ func _runway() -> Dictionary:
 		span = span.expand(spawn.origin)
 	span = span.grow(150.0)
 	var best := {}
+	var level := 0
+	var longest := 0.0
 	var x := span.position.x
 	while x <= span.end.x:
 		var z := span.position.z
@@ -195,13 +204,16 @@ func _runway() -> Dictionary:
 			z += 24.0
 			if p == null or not is_nan(veh.water_surface(p.x, p.z)) or not _open_above(p):
 				continue
+			level += 1
 			for n in 16:
 				var a := n * TAU / 16.0
 				var dir := Vector3(-sin(a), 0.0, -cos(a))
 				var run := _run_of(p, dir, 500.0)
+				longest = maxf(longest, run)
 				if run > float(best.get("run", 0.0)) and (_jet.clear_in(self, p, dir) or _jet.clear_in(self, p + dir * run, -dir)):
 					best = {"at": p, "yaw": rad_to_deg(a), "run": run}
 		x += 24.0
+	print("runway search: %d level points in %s, longest strip %.0f m" % [level, span, longest])
 	return best
 
 

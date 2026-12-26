@@ -1,6 +1,7 @@
 extends RefCounted
 ## The jet's half of tools/vehicle_play.gd: the clear way in to a strip, and the landing. `h` is that harness.
 
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 ## The approach: its slope (radians), its speed and how far out it starts.
 const GLIDE := 0.105
 const APPROACH_MPS := 45.0
@@ -13,7 +14,17 @@ var strip := {}
 ## Whether the glide path to a strip that starts at `at` and runs along `dir` meets nothing.
 func clear_in(h: Object, at: Vector3, dir: Vector3) -> bool:
 	var touch := at + dir * 8.0
-	return h._ray(touch - dir * APPROACH_M + Vector3.UP * (APPROACH_M * tan(GLIDE) + 1.5), touch + Vector3.UP * 1.5).is_empty()
+	return _blocked(h, touch, dir) == null
+
+
+## What stands in the glide path into `touch`, looked at from the ground out, or null. Aircraft pass the sky walls.
+func _blocked(h: Object, touch: Vector3, dir: Vector3) -> Variant:
+	var low := touch + Vector3.UP * 1.5
+	var from := touch - dir * APPROACH_M + Vector3.UP * (APPROACH_M * tan(GLIDE) + 1.5)
+	var hit: Dictionary = h._ray(low, from)
+	if hit.is_empty() or FcBspMap.on_sky(h.root.world_3d.direct_space_state, hit.position, from - low):
+		return null
+	return hit.position
 
 
 ## The runway's end with a clear way in: {touch, yaw, run}, the touchdown point just past the threshold.
@@ -24,10 +35,9 @@ func _approach(h: Object) -> Dictionary:
 	var out := {}
 	for end: Array in [[strip.at, dir, a], [strip.at + dir * run, -dir, a + PI]]:
 		var touch: Vector3 = end[0] + end[1] * 8.0
-		var from: Vector3 = touch - end[1] * APPROACH_M + Vector3.UP * (APPROACH_M * tan(GLIDE) + 1.5)
-		var hit: Dictionary = h._ray(from, touch + Vector3.UP * 1.5)
-		print("jet approach heading %.0f: %s" % [rad_to_deg(end[2]), "clear" if hit.is_empty() else "blocked at %s" % hit.position])
-		if out.is_empty() and hit.is_empty():
+		var hit: Variant = _blocked(h, touch, end[1])
+		print("jet approach heading %.0f: %s" % [rad_to_deg(end[2]), "clear" if hit == null else "blocked at %s" % hit])
+		if out.is_empty() and hit == null:
 			out = {"touch": touch, "dir": end[1], "yaw": end[2], "run": run - 8.0}
 	return out
 
