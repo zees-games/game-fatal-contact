@@ -20,6 +20,12 @@ const FcBotSpacing := preload("fc_bot_spacing.gd")
 ## Announced a player. Server side: these bytes go to every client.
 signal player_announced(payload: PackedByteArray)
 
+## Raised in place of the bots' thinking on every tick [member bots_scripted] is on: write each bot's last_move and last_fire now.
+signal bots_due(tick: int)
+
+## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
+var bots_scripted := false
+
 
 ## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
 const AVATAR_BYTES := 1024
@@ -313,6 +319,11 @@ func _commands() -> Dictionary:
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
 	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
+	if bots_scripted:
+		_driven.clear()
+		_driven_players.clear()
+		_driven_minds.clear()
+		bots_due.emit(_tick)
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	FcBots.rest_held(_driven_players, _driven_minds, _tick, game.tick_rate)
 	if not _driven.is_empty():
