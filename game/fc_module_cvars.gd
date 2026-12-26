@@ -81,7 +81,7 @@ const _OTHER_MOVEMENT_CVARS := {
 	"fc_wall_run_min_height": ["wall_run_min_height", "Height a wall face must have around the contact for a run to start, m (0 for any face)"],
 	"fc_wall_run_min_length": ["wall_run_min_length", "Length a wall must continue ahead for a run to start, m (0 for any face)"],
 	"fc_wall_angle": ["wall_max_angle_from_vertical", "Steepest lean from vertical a wall may have and still be run on, degrees"],
-	"fc_break": ["break_mode", "On a death the body: 0 stays whole, 1 loses limbs, 2 explodes"],
+	"fc_break": ["break_mode", "Dismemberment and gibs on a death: 0 off (the body stays whole), 1 limbs come off, 2 it explodes. Ragdolls are sv_ragdoll"],
 	"fc_break_limbs": ["break_limbs", "How many limbs come off when fc_break is 1"],
 	"fc_break_criticals": ["break_criticals_only", "Only a critical (a headshot) breaks a body (1), or any kill (0)"],
 	"fc_fp_body": ["fp_body", "Players see their own body when they look down (1)"],

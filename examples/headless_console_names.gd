@@ -11,8 +11,8 @@ var PORT := FcTestPorts.free_port()
 const SERVER_DIR := "user://fc_console_names"
 const TICK_RATE := 64
 
-const SECTIONS := 4
-const CHECKS := 18
+const SECTIONS := 5
+const CHECKS := 22
 
 
 func _ready() -> void:
@@ -29,6 +29,7 @@ func _run() -> void:
 		_test_no_old_names_listed()
 		_test_old_names_forward()
 		_test_sim_pool_cvars()
+		_test_dismemberment_switch()
 
 	_teardown()
 	GSPaths.remove_tree(SERVER_DIR)
@@ -110,4 +111,22 @@ func _test_sim_pool_cvars() -> void:
 	threads.force_set("0")
 	spin.force_set("0")
 	_check(FcSimPool.threads == 0 and FcSimPool.spin_usec == 0, "0 puts both back to auto")
+	_done()
+
+
+func _test_dismemberment_switch() -> void:
+	_section("dismemberment: on by default, the start menu's toggle turns it off and leaves ragdolls on")
+	var option := {}
+	for spec: Dictionary in JSON.parse_string(FileAccess.get_file_as_string("res://game/start.json"))["options"]:
+		if spec["key"] == "fc_break":
+			option = spec
+	_check(str(option.get("type")) == "bool" and option.get("default") == true, "the start menu offers it, on by default", str(option))
+	_check(_game.break_rules().mode == GSPlayerBreakRules.Mode.LIMBS, "a server breaks bodies by default")
+	# What the menu does with an unticked box.
+	var menu: GDScript = load("res://addons/gs_menu/launch/gs_native_choice.gd")
+	menu.apply(_server.console, {"fc_break": false})
+	var rules := _game.break_rules()
+	_check(rules.mode == GSPlayerBreakRules.Mode.NONE and not rules.breaks(true, true), "off: not even a headshot takes a part")
+	_check(_game.ragdoll_rules.enabled, "and ragdolls stay on")
+	menu.apply(_server.console, {"fc_break": true})
 	_done()
