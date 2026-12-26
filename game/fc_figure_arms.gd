@@ -16,6 +16,12 @@ var _free := PackedInt32Array()
 var _free_of := 0
 
 
+## Holds a blade or grenade up in front of [param figure], until it plays a strike.
+func hold_up(figure: GSHumanoidFigure) -> void:
+	set(&"ready_pose", true)  # older gs_player_char releases have no such property
+	body = figure
+
+
 func step(delta: float, running: bool, speed: float, stride: float) -> void:
 	super(delta, running, speed, stride)
 	if body == null or not is_finite(delta) or delta <= 0.0:

@@ -176,6 +176,7 @@ func setup() -> GSResult:
 			GSError.CODE_STATE, "The horde needs a game that has been set up."
 		)
 
+	_rows.game = game
 	_world = Node3D.new()
 	_world.name = "Monsters"
 	add_child(_world)
@@ -341,7 +342,6 @@ func tick(delta: float) -> void:
 	if spawner == null or game == null:
 		return
 
-	_rows.game = game
 	var by_rows := _rows.note(game.state_table()) and _rows.perceive(spawner)
 	if not by_rows:
 		_rebuild_candidates()
