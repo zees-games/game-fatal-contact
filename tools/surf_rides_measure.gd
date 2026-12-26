@@ -65,13 +65,8 @@ func measure(data: Dictionary, runs: int, live: int) -> void:
 			await _ride_live(i, row, course, live)
 
 
-## Rides edge [param index] [param count] times in the game: Fatal Contact's own tick, its teleports,
-## its pushes, with the view held on the map's middle while the legs surf. Times the steering
-## (lookup, forecast and veto) and the bot's whole command.
-func _ride_live(index: int, row: Dictionary, course: GSBotSurfCourse, count: int) -> void:
-	var surf := FcSurf.new()
-	surf.map = game.map
-	surf.nav = nav
+## The one edge a live ride is steered along.
+func _live_edge(row: Dictionary, course: GSBotSurfCourse) -> FcSurf.Edge:
 	var edge := FcSurf.Edge.new()
 	edge.id = 0
 	edge.from = course.start
@@ -80,7 +75,17 @@ func _ride_live(index: int, row: Dictionary, course: GSBotSurfCourse, count: int
 	edge.cache = GSBotSurfPilot.new()
 	edge.cache.load_stage(row, FcSurf.UNITS)
 	edge.linked = true
-	surf.edges.append(edge)
+	return edge
+
+
+## Rides edge [param index] [param count] times in the game: Fatal Contact's own tick, its teleports,
+## its pushes, with the view held on the map's middle while the legs surf. Times the steering
+## (lookup, forecast and veto) and the bot's whole command.
+func _ride_live(index: int, row: Dictionary, course: GSBotSurfCourse, count: int) -> void:
+	var surf := FcSurf.new()
+	surf.map = game.map
+	surf.nav = nav
+	surf.edges.append(_live_edge(row, course))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9000 + index
 	var aim_at := game.map.bounds.get_center()
@@ -95,7 +100,7 @@ func _ride_live(index: int, row: Dictionary, course: GSBotSurfCourse, count: int
 		while w.is_route_pending():
 			await get_tree().process_frame
 		surf_world = w.surf_for_map()
-	var mind := RideMind.new()
+	var mind := FcBots.Mind.new()
 	var last_ride: Array = [null]
 	var tick := 0
 	for r in range(count):
@@ -169,13 +174,7 @@ func _ride_live(index: int, row: Dictionary, course: GSBotSurfCourse, count: int
 		index, landed, count, 100.0 * landed / maxf(1.0, count), _spread(times), float(d["steer_us_per_tick"]),
 		float(d["steer_us_per_tick"]) * TICK_RATE / 10000.0, TICK_RATE,
 		"" if failures.is_empty() else "; missed: " + ", ".join(failures)])
-
-
-## What [method FcSurf.steer] keeps on a bot.
-class RideMind:
-	extends RefCounted
-	var ride: Variant = null
-	var brain: GSBotBrain = null
+	print("[surf] edge %d pilots: %s" % [index, d["pilot"]])
 
 
 ## A simulator of the bot's own movement over the map's brushes, [param oracle] its course.

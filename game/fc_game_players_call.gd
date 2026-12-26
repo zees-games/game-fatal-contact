@@ -70,7 +70,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		if FcWalkRows.rests_ready():
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
 	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and _demo_leaves() and _hull_grid.files_alone() else null
-	_offer_turns(fine)
+	_offer_turns()
 	FcPlayerPass.tally_fill(filled)
 	var _motored: Variant
 	if filled:
@@ -417,7 +417,7 @@ func _demo_leaves() -> bool:
 
 ## Gives this tick's turn roster to the guns, and to gs-player-controller's batch when a run of turns can end whole in gs-sim.
 # native-twin: GSSimRosterTurn.run
-func _offer_turns(fine: bool) -> void:
+func _offer_turns() -> void:
 	_rust_tick.guns.turn_roster = _pc_turns
 	if _pc_turns != null:
 		_leave_grenades()
@@ -427,7 +427,7 @@ func _offer_turns(fine: bool) -> void:
 		_roster_turn.reach(map, _volume_pre, _motor_batch, _players[_pc_ids[0]])
 	if not _pc_active_fn.is_valid():
 		_pc_active_fn = _pc_active
-	var lean := _pc_turns != null and not fine and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on
+	var lean := _pc_turns != null and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on
 	_ctl_batch.active = _pc_active_fn if lean else _pc_no_span
 
 
@@ -453,6 +453,10 @@ func _pc_active(ticks: Object, events: GSFpsTickEvents, from: int) -> PackedInt6
 		return said
 	var turns := said[FcRosterTurn.TURNS]
 	FcFrameProbe.add_spent(&"p_controller", Time.get_ticks_usec() - t_run + said[FcRosterTurn.SPENT])
+	if _pc_fine:
+		# The run covers what the rows' own laps would: the motor's finish, the controller's end and the turn.
+		_pc_ret = 0
+		FcFrameProbe.lap(&"c_run", t_run)
 	FcPlayer.head_fast += turns
 	if map.mechanics != null:
 		FcPlayer.mechanics_skips += turns
