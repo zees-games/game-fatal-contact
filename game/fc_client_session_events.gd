@@ -122,6 +122,13 @@ func _watch(session_id: int) -> void:
 	_adopt(game.player_for(session_id))
 
 func _on_hello(info: Dictionary) -> void:
+	# A re-tier sends the HELLO again for the new tick rate (the bridge adopts it). That is not
+	# a join: no second notice, and a spectator keeps who they are watching.
+	var join := "%d %s" % [int(info["session_id"]), String(info["map_name"])]
+	if join == _joined and player != null:
+		return
+	_joined = join
+
 	_watch(int(info["session_id"]))
 
 	if hud != null:

@@ -217,6 +217,9 @@ var _awaiting_click := false
 ## Airdrift shipped exactly that and a person had to report it.
 var _watch_id: int = -1
 
+## The session and map of the last HELLO, to tell a repeat from a join.
+var _joined: String = ""
+
 ## The spectator's free camera while roaming, and the mouse motion not yet turned into a look.
 var _free_cam: GSSpectatorFreeCam = null
 var _roam_look: Vector2 = Vector2.ZERO
