@@ -22,6 +22,7 @@ func hold_up(figure: GSHumanoidFigure) -> void:
 	body = figure
 
 
+# hot-script: per frame, but an override of gs_player_char's GDScript arm pose and one move_toward; a native call costs more
 func step(delta: float, running: bool, speed: float, stride: float) -> void:
 	super(delta, running, speed, stride)
 	if body == null or not is_finite(delta) or delta <= 0.0:
