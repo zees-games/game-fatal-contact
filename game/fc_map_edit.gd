@@ -99,7 +99,7 @@ static func _add_vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
 		for def: Variant in providers.call(&"catalogue").get("vehicles"):
 			out.append({"id": String(def.id), "label": str(def.display_name)})
 		return out
-	var pads: RefCounted = (load(FcPaths.rebase("res://game/fc_vehicle_pads_edit.gd")) as GDScript).new(func() -> String: return world_doc(game), vehicles, mode.may_edit)
+	var pads: RefCounted = (load(FcPaths.rebase("res://game/fc_vehicle_pads_edit.gd")) as GDScript).new(func() -> String: return pads_doc(game), vehicles, mode.may_edit)
 	pads.set(&"teams_fn", func() -> Array: return vehicle_teams(game))
 	pads.set(&"map_id_fn", mode.map_id_fn)
 	pads.connect(&"applied", func(list: Array) -> void:
@@ -126,6 +126,14 @@ static func world_doc(game: FcGame) -> String:
 	var manifest := str(game.map.manifest_path)
 	var prefix := FcBspMap.world_prefix(String(game.map.id), manifest.get_base_dir() if not manifest.is_empty() else "")
 	return prefix + ".json" if not prefix.is_empty() else ""
+
+
+## The document the running map's vehicle pads are saved beside: the world json, else (a built-in map) one in the user folder, which need not exist.
+static func pads_doc(game: FcGame) -> String:
+	var world := world_doc(game)
+	if not world.is_empty() or game == null or game.map == null:
+		return world
+	return "user://world_edits/%s/%s.json" % [game.map.id, game.map.id]
 
 
 ## The tags the world editor's 1..9 keys toggle on a spawn: every mode this game plays, by id.

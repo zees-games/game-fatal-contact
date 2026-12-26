@@ -189,7 +189,7 @@ func read_pads() -> void:
 	if edited is Array:
 		pads.apply(edited)
 		return
-	var world := str(load(FcPaths.rebase("res://game/fc_map_edit.gd")).world_doc(game))
+	var world := str(load(FcPaths.rebase("res://game/fc_map_edit.gd")).pads_doc(game))
 	pads.apply(pads.get_script().read_world(world) if not world.is_empty() else [])
 
 

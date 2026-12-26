@@ -6,7 +6,7 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMapEdit := preload("../game/fc_map_edit.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
-const CHECKS := 11
+const CHECKS := 15
 const ROOT := "user://fc_map_world_edit_test"
 
 
@@ -52,6 +52,7 @@ func _run() -> void:
 	game.add_child(cam)
 	var mode := FcMapEdit.attach(self, wb, game, func() -> Camera3D: return cam)
 	_check(mode != null and mode.world_doc_fn.is_valid() and mode.world_mode_tags == tags, "the mode attaches with the world hooks")
+	_vehicle_pads(mode, game)
 	var refused := mode.toggle_world()
 	_check(not refused.ok and not mode.is_world_active(), "Shift+F9 on a map without a world changes nothing", str(refused.error))
 	_check(not FcMapEdit.bind_console(mode, null), "no console, no world_edit command")
@@ -81,3 +82,27 @@ func _fixture() -> String:
 	f.close()
 	return path
 
+
+## A built-in map has no world json: its Vehicles tab is there all the same, and a saved pad is what a match reads.
+func _vehicle_pads(mode: GSGameMapEditMode, game: FcGame) -> void:
+	var pads: RefCounted = mode.find_provider("vehicle_pads")
+	if pads == null:
+		print("gs-vehicle is not linked: vehicle pads skipped")
+		return
+	_check(str(pads.call(&"refuse_reason")) == "", "a built-in map has the Vehicles tab", str(pads.call(&"refuse_reason")))
+	var doc := FcMapEdit.pads_doc(game)
+	var file := doc.get_basename() + ".pads.json"
+	var kept := FileAccess.get_file_as_string(file) if FileAccess.file_exists(file) else ""
+	DirAccess.remove_absolute(file)
+	pads.call(&"attach", {})
+	var made := str(pads.call(&"create", "random", Vector3(1.0, 0.0, 2.0), Vector3.FORWARD))
+	_check(made != "" and str(pads.call(&"save")) == "", "a pad is placed and saved", file)
+	var script: GDScript = load("res://addons/gs_vehicle/runtime/gs_vehicle_pads.gd")
+	_check((script.call(&"read_world", doc) as Array).size() == 1, "the match reads it back")
+	pads.call(&"remove", made)
+	pads.call(&"save")
+	_check((script.call(&"read_world", doc) as Array).is_empty(), "and its removal stays")
+	pads.call(&"detach")
+	DirAccess.remove_absolute(file)
+	if kept != "":
+		FileAccess.open(file, FileAccess.WRITE).store_string(kept)
