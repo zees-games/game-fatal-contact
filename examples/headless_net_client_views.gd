@@ -39,8 +39,7 @@ func _test_client_death_camera() -> void:
 	var victim := 11
 	var killer := 12
 
-	# The map change before this restarted the match: its warmup is seconds, so at a low tick rate it ends (and
-	# respawns everybody) in the middle of the chain. Let the round go live first, at every rate.
+	# The map change restarted the match: its warmup would end (and respawn all) mid-chain at a low tick rate, so go live.
 	var waited_live := 0
 	while not _server_game.match_node.is_live() and waited_live < 4000:
 		_pump(10)
@@ -291,8 +290,8 @@ func _test_killview_reaches_the_victim() -> void:
 		"every tick records the bot's eye", str(_server_bridge.killview.ring.sample_count(bot) if _server_bridge.killview != null else -1))
 
 	_check_killer_fov(target, victim, bot)
-
 	var usual_delay := _server_game.match_node.rules.respawn_delay_sec
+	_server_game.config.respawn_delay_sec = -1.0  # the clip holds a respawn only on the mode's own time
 	_server_game.match_node.rules.respawn_delay_sec = 2.0
 	_server_game.combat.health_of(victim).invulnerable_until_tick = -1
 	var kill := GSDamage.make(bot, victim, 5000.0, _server_game.combat.damage_type(&""))
@@ -331,6 +330,7 @@ func _test_killview_reaches_the_victim() -> void:
 	_check(not respawns.is_waiting(str(victim)), "and a second request does nothing")
 
 	_server_game.match_node.rules.respawn_delay_sec = usual_delay
+	_server_game.config.respawn_delay_sec = 0.0
 	_server_bridge.remove_bot(bot)
 	_check(_server_bridge.killview.ring.sample_count(bot) == 0, "a bot that leaves is forgotten")
 	_server_bridge.link = previous
