@@ -131,9 +131,23 @@ static func world_doc(game: FcGame) -> String:
 ## The document the running map's vehicle pads are saved beside: the world json, else (a built-in map) one in the user folder, which need not exist.
 static func pads_doc(game: FcGame) -> String:
 	var world := world_doc(game)
-	if not world.is_empty() or game == null or game.map == null:
+	if not world.is_empty():
+		return pads_home(world, String(game.map.id), [FcPaths.rebase(FcBspMap.WORLD_ROOT), FcPaths.rebase(FcBspMap.WORLD_ROOT_DM)])
+	if game == null or game.map == null:
 		return world
 	return "user://world_edits/%s/%s.json" % [game.map.id, game.map.id]
+
+
+## [param world] (the world json the map loads) unless it has no pads file beside it and one of [param roots] holds
+## `<id>/<id>.pads.json`: a map that carries its own world (`maps/<id>/worlds`) keeps its default pads in the map repo's root.
+static func pads_home(world: String, id: String, roots: Array) -> String:
+	if FileAccess.file_exists(world.get_basename() + ".pads.json"):
+		return world
+	for root: String in roots:
+		var kept := root.path_join(id).path_join(id)
+		if FileAccess.file_exists(kept + ".pads.json"):
+			return kept + ".json"
+	return world
 
 
 ## The tags the world editor's 1..9 keys toggle on a spawn: every mode this game plays, by id.

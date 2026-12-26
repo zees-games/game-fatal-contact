@@ -13,6 +13,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcVehicleClient := preload("../game/fc_vehicle_client.gd")
 const FcVehicleNet := preload("../game/fc_vehicle_net.gd")
 const FcNetVehicles := preload("../game/fc_net_vehicles.gd")
+const FcMapEdit := preload("../game/fc_map_edit.gd")
 
 const TICK_RATE := 64
 const AirSpace := preload("../game/fc_air_space.gd")
@@ -26,6 +27,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	print("game-fatal-contact: vehicles in a game")
+	_pads_home()
 	var game := FcGame.new()
 	game.tick_rate = TICK_RATE
 	game.headless = true
@@ -623,3 +625,18 @@ func _wheelie(game: FcGame, veh: Node) -> void:
 	await get_tree().physics_frame
 	var out: GSResult = veh.spawner.ride.exit(bike, &"4")
 	_check(out.ok, "a rider gets off a motorcycle standing on its tail", str(out.error))
+
+
+## A map that carries its own world keeps the map repo's default pads.
+func _pads_home() -> void:
+	var at := "user://pads_home"
+	for folder in ["own/m", "repo/m"]:
+		DirAccess.make_dir_recursive_absolute(at.path_join(folder))
+	var own := at.path_join("own/m/m.json")
+	var kept := at.path_join("repo/m/m.json")
+	DirAccess.remove_absolute(own.get_basename() + ".pads.json")
+	FileAccess.open(kept.get_basename() + ".pads.json", FileAccess.WRITE).store_string("{}")
+	var roots := [at.path_join("repo")]
+	_check(FcMapEdit.pads_home(own, "m", roots) == kept, "a map's own world without pads takes the map repo's")
+	FileAccess.open(own.get_basename() + ".pads.json", FileAccess.WRITE).store_string("{}")
+	_check(FcMapEdit.pads_home(own, "m", roots) == own, "and keeps its own pads when it has them")

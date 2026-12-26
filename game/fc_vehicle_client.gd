@@ -57,6 +57,8 @@ func _ready() -> void:
 	if ResourceLoader.exists(EXPLOSION):
 		_explosion = load(EXPLOSION)
 	var layer := CanvasLayer.new()
+	# Under the game's HUD, above the world: the tank sight's black surround must not cover health and ammo.
+	layer.layer = -1
 	add_child(layer)
 	_hud = load(DIR + "gs_vehicle_hud.gd").new()
 	layer.add_child(_hud)
