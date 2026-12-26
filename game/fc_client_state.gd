@@ -369,7 +369,7 @@ func _ask_respawn() -> void:
 
 ## A fresh press while you watch your own body asks to respawn at once; the first quarter second is a jump you were already making.
 func _skip_death_watch(event: InputEvent) -> bool:
-	if player == null or player.is_alive() or game == null or not event.is_action_pressed(StringName(game.killview_rules.skip_action)):
+	if player == null or player.health == null or player.is_alive() or game == null or not event.is_action_pressed(StringName(game.killview_rules.skip_action)):
 		return false
 	if _death_watch_left() <= 0.0 or Time.get_ticks_msec() - _died_at_ms < 250:
 		return false
