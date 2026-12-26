@@ -74,6 +74,9 @@ func _run() -> void:
 	gm.match_node.rules.countdown_sec = 0.0
 	gm.match_node.rules.min_players = 1
 	gm.match_node.rules.score_limit = 3
+	# These checks watch a death: instant respawn, the default, would cut every one short.
+	gm.config.respawn_delay_sec = -1.0
+	gm.match_node.rules.respawn_delay_sec = gm.mode.rules.respawn_delay_sec
 	var me: Object = null
 	var live := false
 	for i in 1200:
