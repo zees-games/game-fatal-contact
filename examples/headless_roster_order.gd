@@ -50,6 +50,8 @@ func _run() -> void:
 	_check(same, "the native roster is in player_ids order")
 	_check(int(_server_game._players.keys()[0]) != ids[0], "precondition: the human joined after bots whose ids sort after his")
 
+	# Unhurtable, not topped up: a headshot kills from full inside one tick, and a dead shooter reads as the fault.
+	player.health.invulnerable = true
 	var passes := FcLanePass.passes
 	_presses = 0
 	_pressing = true
@@ -58,8 +60,6 @@ func _run() -> void:
 	var last: int = 0
 	for t in range(TICKS):
 		_pump(1)
-		# Kept alive: a dead player fires nothing, which would read as the fault.
-		player.health.health = 100.0
 		var held := player.arsenal.current()
 		if held == null:
 			continue
@@ -78,15 +78,15 @@ func _run() -> void:
 	FcPlayerBody.lane_verify = true
 	for t in range(VERIFY_TICKS):
 		_pump(1)
-		player.health.health = 100.0
 	FcPlayerBody.lane_verify = false
 	_pressing = false
 
+	_check(player.health.alive, "precondition: the shooter lived through both passes")
 	_check(answered > 0, "precondition: gs-sim answered the weapon lanes (%d passes)" % answered)
 	_check(pressed > SLACK and spent >= pressed - SLACK, "every press spends a round on the server (%d of %d)" % [spent, pressed])
 	_check(FcPlayerBody.lane_told > 0, "precondition: lanes were compared (%d)" % FcPlayerBody.lane_told)
 	_check(FcPlayerBody.lane_misses == 0, "every lane told is the script's (%d differ)" % FcPlayerBody.lane_misses)
-	_report(15)
+	_report(16)
 
 
 func _commands_for(_peer_id: int, tick: int) -> Array:
