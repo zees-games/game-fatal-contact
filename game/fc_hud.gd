@@ -31,7 +31,7 @@ func footprints() -> Dictionary:
 		"scores": strip, "portraits": portraits, "feed": feed, "vitals": vitals,
 		"ammo": ammo, "slots": slots, "abilities": abilities, "hints": hints,
 		"prompt": slide_label, "medals": medal_row,
-		"control_points": control_points,
+		"control_points": control_points, "radar": radar,
 	}
 	for key: String in pieces:
 		var piece: Control = pieces[key]
@@ -153,6 +153,10 @@ func _present(delta: float) -> void:
 		feed.advance(delta)
 	Spans.mq_here(&"arena.mq.hud.gear")
 	present_gear()
+	if radar != null:
+		radar.present(game, player if _live() else null)
+		if radar.visible != _around_radar:
+			arrange_around_radar()
 	Spans.mq_here(&"arena.mq.hud.make_room")
 	make_room()
 	Spans.mq_here(&"arena.mq.hud.end")
@@ -597,6 +601,7 @@ func _present_points(live: bool) -> void:
 		points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		points_label.offset_left = 8.0
 		points_label.add_theme_color_override(&"font_color", Color(1.0, 0.82, 0.25))
+		_place_points()
 	var count := 0
 	if live and game != null and game.drops != null:
 		count = int(game.drops.points.get(player.player_id, 0))
@@ -612,6 +617,7 @@ func _present_points(live: bool) -> void:
 		app_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		app_points_label.offset_left = 8.0
 		app_points_label.add_theme_color_override(&"font_color", FcHudAppPoints.INK)
+		_place_points()
 	var holder: Object = null
 	if live:
 		holder = player
@@ -620,6 +626,15 @@ func _present_points(live: bool) -> void:
 	if _points_seen >= 0 and count > _points_seen:
 		popup("".join(["+", points_text(count - _points_seen)]), Color(1.0, 0.82, 0.25))
 	_points_seen = count
+
+
+func _place_points() -> void:
+	if points_label != null:
+		points_label.offset_left = 8.0 + _points_shift.x
+		points_label.offset_top = 8.0 + _points_shift.y
+	if app_points_label != null:
+		app_points_label.offset_left = 8.0 + _points_shift.x
+		app_points_label.offset_top = FcHudAppPoints.OFFSET.y + _points_shift.y
 
 
 ## The count [method _present_points] last wrote into its label.

@@ -6,6 +6,7 @@ const FcBindings := preload("fc_bindings.gd")
 const FcFxCatalogue := preload("fc_fx_catalogue.gd")
 const FcNameTagRules := preload("fc_name_tag_rules.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
+const FcRadarRules := preload("fc_radar_rules.gd")
 
 
 const SCHEMA_VERSION := 1
@@ -210,6 +211,8 @@ static func _add_chat_and_comfort(s: GSSettingsSchema) -> void:
 	# phone's notch. DEVICE: it is about this screen. Applied live by `FcClient`.
 	s.add(GSSettingsDef.integer(&"hud_safe_area", 16, 0, 120, &"hud")
 		.with_description("Pixels between the HUD and the edge of the screen."))
+
+	FcRadarRules.declare_settings(s)
 
 	# The key list at the left: shown for the first seconds after the first spawn, always, or never.
 	s.add(GSSettingsDef.choice(&"hud_key_hints", &"first", [&"first", &"always", &"off"], &"hud")

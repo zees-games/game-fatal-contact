@@ -264,6 +264,7 @@ func make_room() -> void:
 			if cover.position.x < local.end.x and cover.end.x > local.position.x and cover.position.y < local.end.y:
 				bottom = cover.end.y - local.position.y
 		slots.set_cover_bottom(bottom)
+	_dim_radar(cover)
 	if cover.has_area() and notice_label != null and notice_label.text != "" and is_ballot_line(notice_label.text):
 		notice_label.text = ""
 const NOTICE_SEC := 4.0
@@ -530,6 +531,11 @@ const SLOW_PERIOD := 0.1
 
 ## The slow parts; `FcHud` fills it in.
 func _present_slow() -> void:
+	pass
+
+
+## The radar fades under a ballot; `FcHudBuild` has it.
+func _dim_radar(_cover: Rect2) -> void:
 	pass
 
 

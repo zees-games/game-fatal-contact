@@ -366,6 +366,8 @@ class KillFeed extends Control:
 	var max_lines: int = 5
 	var lifetime_sec: float = 6.0
 	var entries: Array[Dictionary] = []
+	## Rows at the box's left edge: the radar has the top right.
+	var align_left := false
 
 	func add_kill(
 		killer: String, killer_colour: Color, weapon_id: StringName, weapon_text: String,
@@ -424,7 +426,7 @@ class KillFeed extends Control:
 		var y := 0.0
 		for e in entries:
 			var w := _inner(e) + PAD * 2.0
-			var row := Rect2(size.x - w, y, w, ROW_H)
+			var row := Rect2(0.0 if align_left else size.x - w, y, w, ROW_H)
 			out = row if not out.has_area() else out.merge(row)
 			y += ROW_H + ROW_GAP
 		return out
@@ -453,7 +455,7 @@ class KillFeed extends Control:
 		var head := Ink.texture("res://assets/medals/target.png") if bool(e["headshot"]) else null
 		var pad := PAD
 		var inner := _inner(e)
-		var rect := Rect2(size.x - inner - pad * 2.0, y, inner + pad * 2.0, ROW_H)
+		var rect := Rect2(0.0 if align_left else size.x - inner - pad * 2.0, y, inner + pad * 2.0, ROW_H)
 		var involved := bool(e["involved"])
 		Ink.plate(self, rect, Color(Ink.c(self, &"plate"), Ink.c(self, &"plate").a * fade), 6,
 			Color(Ink.c(self, &"highlight"), 0.95 * fade) if involved else Color(Ink.c(self, &"plate_edge"), Ink.c(self, &"plate_edge").a * fade), 2 if involved else 1)

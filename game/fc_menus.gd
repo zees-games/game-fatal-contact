@@ -157,6 +157,23 @@ static func add_pages(menu: GSMenu, browser: FcBrowser = null) -> void:
 			[[&"first", "First seconds"], [&"always", "Always"], [&"off", "Off"]])) \
 		.add(GSMenuRow.slider(&"hud_safe_area", "Edge margin", "Room between the HUD and the edge of the screen, for a television or a notch.")
 			.formatted(func(v: float) -> String: return "%d px" % roundi(v)))
+	interface.section("Radar") \
+		.add(GSMenuRow.toggle(&"radar", "Radar", "A server can turn it off for everyone.")) \
+		.add(GSMenuRow.select(&"radar_shape", "Shape", "",
+			[[&"circle", "Circle"], [&"square", "Square"], [&"rectangle", "Rectangle"]])) \
+		.add(GSMenuRow.select(&"radar_position", "Position", "The corner it sits in. The offsets below move it from there.",
+			[[&"top_right", "Top right"], [&"top_left", "Top left"], [&"bottom_right", "Bottom right"], [&"bottom_left", "Bottom left"]])) \
+		.add(GSMenuRow.slider(&"radar_offset_x", "Move sideways", "In from the side of the screen.")
+			.formatted(func(v: float) -> String: return "%d px" % roundi(v))) \
+		.add(GSMenuRow.slider(&"radar_offset_y", "Move up or down", "In from the top or bottom of the screen.")
+			.formatted(func(v: float) -> String: return "%d px" % roundi(v))) \
+		.add(GSMenuRow.slider(&"radar_size", "Size", "")
+			.formatted(func(v: float) -> String: return "%d px" % roundi(v))) \
+		.add(GSMenuRow.slider(&"radar_zoom", "Zoom", "Magnifies the radar.")
+			.formatted(func(v: float) -> String: return "%.1fx" % v)) \
+		.add(GSMenuRow.slider(&"radar_opacity", "Opacity", "")
+			.formatted(func(v: float) -> String: return "%d%%" % roundi(v * 100.0))) \
+		.add(GSMenuRow.toggle(&"radar_rotate", "Turn with you", "Off keeps north up and turns your arrow."))
 	menu.add_page(interface, &"video")
 
 	# Camera motion, beside Comfort on General: the dip, the roll, the wall lean and the widening,

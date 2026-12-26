@@ -7,6 +7,8 @@ extends "fc_hud_overlays.gd"
 const FcThrowMeter := preload("fc_throw_meter.gd")
 const FcHudDamageDirs := preload("fc_hud_damage_dirs.gd")
 const FcHudControlPoints := preload("fc_hud_control_points.gd")
+const FcHudRadar := preload("fc_hud_radar.gd")
+const RadarRules := preload("fc_radar_rules.gd")
 
 ## The knife throw's power bar under the crosshair: shown only while the aim key winds a throw up.
 var throw_bar: GSStatBar = null
@@ -16,6 +18,11 @@ var _throw_fill: float = 0.0
 var control_points: FcHudControlPoints = null
 ## Chevrons toward whoever hurt you.
 var damage_dirs: FcHudDamageDirs = null
+var radar: FcHudRadar = null
+## Whether the pieces stand where a drawn radar puts them.
+var _around_radar := false
+## How far right and down the radar pushes the points labels.
+var _points_shift := Vector2.ZERO
 
 
 func _build_top() -> void:
@@ -49,6 +56,49 @@ func _build_top() -> void:
 	control_points.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(control_points, Control.PRESET_CENTER_TOP, Rect2(-200.0, 154.0, 400.0, 44.0))
 	control_points.visible = false
+
+	radar = FcHudRadar.new()
+	_place(radar, Control.PRESET_TOP_RIGHT, Rect2())
+	arrange_around_radar()
+
+
+## The player's `radar*` settings, pushed by the client.
+func set_radar_settings(settings: Object) -> void:
+	if radar != null and radar.configure(settings):
+		arrange_around_radar()
+
+
+## Puts the radar in its corner and moves what stood there: the kill feed goes top left under a top right radar, and
+## the points and the key list step aside for a top left one.
+func arrange_around_radar() -> void:
+	if radar == null:
+		return
+	_around_radar = radar.visible
+	var wide := RadarRules.size_of(radar.shape, radar.height)
+	_anchor(radar, RadarRules.preset_of(radar.corner), RadarRules.placement(radar.corner, wide, radar.offset))
+	radar.restyle()
+	var feed_left := radar.visible and radar.corner == &"top_right"
+	feed.align_left = feed_left
+	if feed_left:
+		_anchor(feed, Control.PRESET_TOP_LEFT, Rect2(0.0, 0.0, 460.0, 170.0))
+	else:
+		_anchor(feed, Control.PRESET_TOP_RIGHT, Rect2(-470.0, 0.0, 460.0, 170.0))
+	feed.queue_redraw()
+	var beside := radar.offset.x + wide.x + RadarRules.GAP if radar.visible and radar.corner == &"top_left" else 0.0
+	var below := feed.max_lines * (FcHudGlance.KillFeed.ROW_H + FcHudGlance.KillFeed.ROW_GAP) if feed_left else 0.0
+	_points_shift = Vector2(beside, below)
+	_anchor(hints, Control.PRESET_CENTER_LEFT, Rect2(maxf(62.0, beside), -170.0, 200.0, 196.0))
+	_place_points()
+
+
+func _dim_radar(cover: Rect2) -> void:
+	if radar != null:
+		radar.dim_under(cover)
+
+
+## The points labels, where the radar leaves them; `FcHud` makes them on first use.
+func _place_points() -> void:
+	pass
 
 
 ## Every widget, placed: the overlays, the crosshair and scope, the bottom corners, and the top row.
@@ -142,12 +192,16 @@ func _build_crosshair() -> void:
 ## Adds [param piece] with [param preset]'s anchors and [param rect] as its offsets from
 ## them. Every piece ignores the mouse: a HUD that takes a click eats the shot.
 func _place(piece: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
+	_anchor(piece, preset, rect)
+	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Icons drawn smaller than their files: without mipmaps a silhouette's thin parts break up.
+	piece.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(piece)
+
+
+func _anchor(piece: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
 	piece.set_anchors_preset(preset)
 	piece.offset_left = rect.position.x
 	piece.offset_top = rect.position.y
 	piece.offset_right = rect.end.x
 	piece.offset_bottom = rect.end.y
-	piece.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Icons drawn smaller than their files: without mipmaps a silhouette's thin parts break up.
-	piece.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(piece)

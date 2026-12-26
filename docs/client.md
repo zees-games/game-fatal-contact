@@ -137,6 +137,24 @@ The death camera is driven once a frame, not once a tick ([modes](modes.md#spect
 - **Below 1280x720 the whole HUD is scaled, never laid out again** (gs-ui's `GSHud.fit_design`, set to `FcHud.DESIGN_FRAME` in `_init`: `fit_scale` is the short side's share of 1280x720, 1 from there up, never under `fit_min`, a half; `fit_to_frame` places it and the viewport's `size_changed` refits it). Fatal Contact found this and gs-ui took it over (API 4). Standalone at 854x480 the challenge ran over the scores, the ability bar and "Cancel slide" over the health and the medals over the portraits; at 960x720 the scores reached the kill feed. The client shell draws on a 1280x720 canvas stretched to its window, so a game in the shell never sees a smaller frame: scaling is the same answer for the game on its own, and 1280x720 and up are drawn exactly as before. Re-laying pieces out per size, or dropping some below a width, was the alternative; one scale keeps every piece and every distance between them, the shell-column clearance included (it is in the HUD's own units). Each piece says where it draws (`footprint()`, collected by `FcHud.footprints()` in frame pixels), and `headless_presentation` puts every piece up at once on five frames from 720x1280 to 1600x900 and fails if any two meet; a new piece needs a `footprint()` or it is not checked.
 - Also drawn: the kill feedback (below), "HEADSHOT!" over the victim, the death panel (with the server's nemesis), points, and the tag over another player's head ([below](#name-tags-and-health-bars)).
 
+### Radar
+
+`fc_hud_radar.gd`, top right by default. The player sets it under Options > Video > Radar (`radar`, `radar_shape` circle or square, `radar_position`, `radar_offset_x/y`, `radar_size`, `radar_zoom`, `radar_opacity`, `radar_rotate`). It is the one piece that reaches into the shell's column: a ballot over it dims it. While it is drawn top right the kill feed moves to the top left, and the points labels and key hints step round it.
+
+Teammates are always shown; an enemy shows where they stood when they last fired a gun, then fades (blades and grenades give nobody away). A dot on another floor is a fainter chevron pointing up or down. The buildings are every solid's footprint seen from above (`fc_hud_radar_map.gd`).
+
+| Cvar | Default | What |
+| --- | --- | --- |
+| `mp_radar` | 1 | the radar at all |
+| `mp_radar_team`, `mp_radar_enemy` | 1 | teammate and enemy dots |
+| `mp_radar_always` | 0 | every enemy at all times |
+| `mp_radar_shot_time`, `mp_radar_shot_fade` | 2.5, 0.75 | seconds a shot's dot stays, and fades |
+| `mp_radar_range` | 30 | metres to the edge; 0 is the whole map |
+| `mp_radar_floor_height`, `mp_radar_floor_alpha` | 2.5, 0.35 | when a dot is on another floor, and how solid |
+| `mp_radar_buildings` | 1 | the map under the dots |
+
+These are HUD rules that travel in RULES, not anti-cheat: a client is still sent every position. Monsters are not shown. The per-player and per-solid loops are gs-sim's `GSSimRadar`; the two scripts are the fallback and specification.
+
 ## Kill feedback
 
 What makes a kill feel like one, laid out the way the genre's best-liked shooters do it: a hit marker, damage numbers, medals, a killstreak row (in `GSVitals`, over the health bar) and "+points  Victim". All of it is `FcHud` (gs-ui's `GSHitMarker` and `GSDamageNumbers`, which advance themselves; Fatal Contact's `MedalRow`, `popup`), drawn with no art except the medal icons, which are Kenney's CC0 icons in `assets/medals/` loaded through `FcPaths.rebase` (a missing icon draws the badge without it).

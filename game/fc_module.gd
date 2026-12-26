@@ -208,6 +208,7 @@ func _bind_commands_and_cvars() -> void:
 
 	_add_movement_cvars()
 	_add_tag_cvars()
+	_add_radar_cvars()
 	_add_drop_cvars()
 	_add_gungame_drop_cvars()
 	_add_knife_cvars()

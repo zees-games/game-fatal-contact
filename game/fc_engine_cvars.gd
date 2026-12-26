@@ -1,6 +1,6 @@
 ## The engine switches among the server cvars: the bots' and motors' native and threaded paths, the hull grid
 ## and the bots' PVS pre-cull. Base of fc_module_cvars.gd, split out for the size gate.
-extends "fc_nameplate_cvars.gd"
+extends "fc_radar_cvars.gd"
 
 const FcPlayer := preload("fc_player.gd")
 const FcBotBrain := preload("fc_bot_brain.gd")
