@@ -34,8 +34,9 @@ const AIMED_M := 0.12
 const STEADY_DEG := 0.05
 ## Game time the local player waits at one spot with no clear bot in the band before it asks the server for `!kill` and a
 ## new spawn: it never walks, and a spawn with no long line held a hosted_gd run there for 14034 of 15920 ticks (14 taps
-## of 48, PH).
-const STUCK_SEC := 12.0
+## of 48, PH). At 12 s a run still spent 13932 of 15840 ticks with no clear bot (12 spawns, 17 taps): a respawn costs about
+## 1 s, so ask after 4 and see more spawns inside the same run cap.
+const STUCK_SEC := 4.0
 ## Game time with no late input report before a tap, and the most the input clock may be off its steered lead (ticks): a
 ## command that reaches the server after its tick is discarded, and the tap the client drew vanishes (a server running at
 ## 2-3 ticks of wall time per tick, or a clock still finding its lead right after the join, lost 6-17 of 48 taps).
@@ -569,9 +570,11 @@ static func _is_my_shot_line(line: String) -> bool:
 
 
 ## The server tick a "shot debug" line was logged on, -1 without one.
+## Cut at the next space: `to_int` skips the letters, so "3244 view=3215.25" read as 32443215 once `view` followed
+## `tick`, and every open tap counted as unseen.
 static func _line_tick(line: String) -> int:
 	var at := line.find(" tick=")
-	return line.substr(at + 6).to_int() if at >= 0 else -1
+	return line.substr(at + 6).get_slice(" ", 0).to_int() if at >= 0 else -1
 
 
 ## The server's own lines about the local player's shots within [param span] ticks of [param tick], for a tap it has no record of.
@@ -580,8 +583,8 @@ func _server_shots_near(text: String, tick: int, span: int) -> PackedStringArray
 	for line in text.split("\n"):
 		if not (_is_my_shot_line(line) or line.contains("shot debug fire refused by=1 ") or line.contains("input overflow")):
 			continue
-		var at := line.find("tick=")
-		if at >= 0 and absi(line.substr(at + 5).to_int() - tick) <= span:
+		var at := _line_tick(line)
+		if at >= 0 and absi(at - tick) <= span:
 			out.append(line.substr(0, 160))
 	return out
 
