@@ -9,6 +9,8 @@ const FcMode := preload("../game/fc_mode.gd")
 ## one human) on a map, the baked route mesh waited for, and the bots' think-and-tick step.
 ## A suite supplies [method _title], [method _default_maps] and [method _one].
 const TICK_RATE := 64
+## How long [method _boot_map] gives a map's nav to bake and join, ms.
+const NAV_WAIT_MS := 240000
 
 var _world: FcBots.World = null
 
@@ -75,13 +77,24 @@ func _boot_map(id: StringName, bots: int, human := 0, mode: FcMode = null) -> Fc
 	await get_tree().process_frame
 	_world = FcBots.world_for(game)
 	var _first := _world.route(Vector3.ZERO, Vector3.ONE)
-	var frames := 0
-	while _world.is_route_pending() and frames < 2400:
-		await get_tree().process_frame
-		frames += 1
+	if not await _nav_settled():
+		_check(false, "%s joins its nav in %d ms" % [id, NAV_WAIT_MS])
+		await _release(game)
+		return null
 	# As FcNetBridge.add_bot does when a bot joins: the persona profiles load before the first bot tick, not in it.
 	var _pool := _world.personas_for(FcBots.personas_mode)
 	return game
+
+
+## Waits until the bots' nav is baked and joined; false past [constant NAV_WAIT_MS]. By the clock, not by frames: on a
+## loaded box one stuttgart join took 9099 empty frames, and a match begun before it ends has no routes at all.
+func _nav_settled() -> bool:
+	var deadline := Time.get_ticks_msec() + NAV_WAIT_MS
+	while _world.is_route_pending():
+		if Time.get_ticks_msec() > deadline:
+			return false
+		await get_tree().process_frame
+	return true
 
 
 func _make_minds(bots: int) -> Dictionary:

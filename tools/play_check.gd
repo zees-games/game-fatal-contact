@@ -3,6 +3,8 @@ extends "../examples/bot_map_base.gd"
 ## Bot playability of converted maps: a short 4 v 4 per map, one `PLAY <id> ...` line each and a `PLAYSUM`; exit 1 on any failure.
 ## Args after `--`: map ids, `--shard=i/n` over every imported map, `--seconds=45`.
 
+const FcMapIo := preload("../game/fc_map_io.gd")
+
 const BOTS := 8
 ## A living bot that neither fought nor left this radius for a whole window counts as stuck.
 const STUCK_TICKS := 8 * TICK_RATE
@@ -61,6 +63,11 @@ func _one_map(id: StringName) -> bool:
 		print("PLAY %s FAIL setup" % id)
 		return false
 	var map: FcMap = probe
+	# With no mover world every door is a wall, so routes and meetings would be measured on another map.
+	if game.map_io == null and FcMapIo.half_world(map) != "":
+		print("PLAY %s FAIL noworld (%s.bin is missing)" % [id, FcMapIo.half_world(map)])
+		await _release(game)
+		return false
 	var surf := map.movement_profile == &"surf"
 	_reset()
 	for b in BOTS:

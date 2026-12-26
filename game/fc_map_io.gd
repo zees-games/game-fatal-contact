@@ -40,15 +40,32 @@ static func build_async(game, use_rules: GSMapUse, slice: GSFrameSlice):
 	return _finish(plan, game, use_rules, made)
 
 
+## The linked world of [param map] that has movers in its `.json` but no `.bin` beside it (git ignores the bins, so a
+## copy of tracked files alone lacks them), or "" when none does.
+static func half_world(map: FcMap) -> String:
+	for root: String in [FcBspMap.WORLD_ROOT, FcBspMap.WORLD_ROOT_DM]:
+		var prefix := FcPaths.rebase(root).path_join(String(map.id)).path_join(String(map.id))
+		if FileAccess.file_exists(prefix + ".bin") or not FileAccess.file_exists(prefix + ".json"):
+			continue
+		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))
+		if manifest is Dictionary and not ((manifest as Dictionary).get("movers", []) as Array).is_empty():
+			return prefix
+	return ""
+
+
 static func _plan(game) -> Dictionary:
 	var map = game.map
 	if map == null or not map.is_imported() or not (FcMap.use_worlds or map.local_prefix != ""):
 		return {}
 	var prefix := FcBspMap.world_prefix(String(map.id), map.manifest_path.get_base_dir())
 	if prefix.is_empty():
+		var half := half_world(map)
+		if not half.is_empty():
+			GSLog.warn(CHANNEL, "a map's world has no .bin here; its doors stay solid walls", {"map": String(map.id), "world": half})
 		return {}
 	var got: GSResult = GSMapBspMesh.load_prefix(prefix)
 	if not got.ok:
+		GSLog.warn(CHANNEL, "a map's world would not read; its doors stay solid walls", {"map": String(map.id), "why": got.error.message})
 		return {}
 	var mesh: GSMapBspMesh = got.value
 	if (mesh.manifest.get("movers", []) as Array).is_empty():
