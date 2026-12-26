@@ -191,10 +191,6 @@ func _clear_toys() -> void:
 		_toy_level.queue_free()
 	_toy_level = null
 
-func _on_detonated_near_toys(at: Vector3, spawn: GSWeaponSpawn) -> void:
-	if toys != null and is_authority and spawn != null:
-		var _thrown := toys.blast(at, maxf(spawn.splash_radius, 2.0), TOY_BLAST_SPEED)
-
 ## The map's toys from [member FcMap.toys], on both ends, in the order the map lists them:
 ## that order is how a client pairs each with the server's entity. A headless authority gets
 ## a collision copy of a built-in level for them to land on; an imported map's solid is in the
@@ -226,6 +222,8 @@ func _build_toys() -> void:
 		toys.solid_mask = layout.collision_mask(&"prop")
 		toys.footprint_layer = layout.layer_mask(&"footprint")
 		toys.aim_mask = layout.mask_of([&"world", &"toy"] as Array[StringName])
+	# By name: gs-props before 17 has no such member, and its blasts go through walls.
+	toys.set(&"blast_sight", _blast_sees)
 	add_child(toys)
 	var built := toys.build(map.toys)
 	if not built.ok:

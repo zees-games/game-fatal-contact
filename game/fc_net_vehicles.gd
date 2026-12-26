@@ -41,7 +41,7 @@ func watch() -> void:
 	release()
 	var listed: Array = []
 	if on:
-		for pad: Dictionary in game.vehicles.pads.pads():
+		for pad: Dictionary in mirrored(game.vehicles.pads):
 			var def: Object = game.vehicles.catalogue.get_vehicle(StringName(str(pad.get("vehicle", ""))))
 			if def == null:
 				continue
@@ -60,6 +60,16 @@ func watch() -> void:
 		w.write_string(String(row[1]))
 	_body = w.to_bytes()
 	bridge._send_event(0, FcEvents.Kind.MORE, _body)
+
+
+## The rows that get an entity: the pads, and the vehicles somebody was in when their pad was
+## edited, which are on no pad and still driven (gs-vehicle 18; none before).
+# hot-script: runs when the pads change, never per tick
+static func mirrored(pads: Node) -> Array:
+	var rows: Array = pads.pads()
+	if pads.has_method(&"strays"):
+		rows.append_array(pads.strays())
+	return rows
 
 
 func signon(peer_id: int) -> void:
@@ -161,6 +171,8 @@ func _draw(from: Behaviour) -> void:
 	var vehicles = bridge.game.vehicles
 	if vehicles == null or vehicle.node == null:
 		return
+	if vehicle.alive and not values.get(&"net_present", false):
+		vehicle.meta["wrecked"] = int(values.get(&"net_health", 0)) == 0
 	if _wire != null:
 		_seat(from, vehicles, _wire.draw(vehicle, values))
 		if vehicle.alive and from.mounts != null:

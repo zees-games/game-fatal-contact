@@ -324,6 +324,14 @@ var _ids_cache: Array[int] = []
 ## A toy's blast at its centre, m/s to a toy of up to 3 kg (gs-props' `blast`).
 const TOY_BLAST_SPEED := 12.0
 
+func _on_detonated_near_toys(at: Vector3, spawn: GSWeaponSpawn) -> void:
+	if toys != null and is_authority and spawn != null:
+		var _thrown := toys.blast(at, maxf(spawn.splash_radius, 2.0), TOY_BLAST_SPEED)
+
+# hot-script: one trace for each toy in reach of an explosion
+func _blast_sees(from: Vector3, to: Vector3) -> bool:
+	return combat == null or combat.trace == null or combat.trace.line_of_sight(from, to)
+
 ## The sprint rules start from this game's own tunables, so loading them (for `sv_sprint_shoot` and `sv_sprint_barrel`) leaves the speeds as they were.
 static func _make_combat_feel() -> GSGameCombatFeel:
 	var feel := GSGameCombatFeel.new(true, true)

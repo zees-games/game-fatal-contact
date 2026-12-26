@@ -20,6 +20,7 @@ const SIZE := {
 const MIN_AREA := 1400.0
 const MID_AREA := 2800.0
 const BIG_AREA := 8000.0
+const FREE_PADS := 4
 ## [vehicle, min_players, tier: 1 small, 2 mid, 3 big, 4 huge]. A row is one pad a side.
 const TEAM_PLAN := [
 	["motorcycle", 0, 1], ["motorcycle", 10, 1],
@@ -211,6 +212,7 @@ func _place(manifest: Dictionary, world_json: String) -> Dictionary:
 			_add(pads, _find(want[0], _spread(from), centre), want, "")
 	if pads.is_empty():
 		info["reason"] = "no spot passed the probe (%d m2 of open-air ground)" % int(area)
+	_pace(pads)
 	info["pads"] = pads
 	info["teams"] = sides.size()
 	return info
@@ -308,6 +310,27 @@ func _add(pads: Array, found: Dictionary, want: Array, team: String) -> void:
 	pads.append({"id": "%s-%d" % [want[0], n], "vehicle": want[0],
 		"pos": [snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)], "yaw": found["yaw"], "team": team,
 		"respawn_sec": 30, "abandon_sec": 60, "enabled": true, "min_players": want[1], "max_players": 0, "category": ""})
+
+
+## Raises min_players so that n players open about FREE_PADS + n / 2 pads: a big map fills up with its server and not
+## at 16 players. Pads open from the start stay so, and a red and blue pair opens together.
+static func _pace(pads: Array) -> void:
+	var units: Array = []
+	var i := 0
+	while i < pads.size():
+		var unit: Array = [pads[i]]
+		if i + 1 < pads.size() and pads[i]["team"] == "1" and pads[i + 1]["team"] == "2" \
+				and pads[i]["vehicle"] == pads[i + 1]["vehicle"]:
+			unit.append(pads[i + 1])
+		units.append([int(pads[i]["min_players"]), i, unit])
+		i += unit.size()
+	units.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	var open := 0
+	for row: Array in units:
+		open += (row[2] as Array).size()
+		if row[0] > 0:
+			for pad: Dictionary in row[2]:
+				pad["min_players"] = maxi(row[0], 2 * (open - FREE_PADS))
 
 
 func _sorted(scored: Array) -> Array[Vector3]:

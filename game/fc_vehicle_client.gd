@@ -232,10 +232,10 @@ func _dress(vehicles: Object, delta: float) -> void:
 			record = Readout.adopt(client, vehicle, _audio_script, _textures)
 			_known[vehicle.instance_id] = record
 		record.seen = frame
-		# A mirror's wreck is only ever "no longer there": the authority says it by signal.
+		# A mirror has no `destroyed` signal: the wire says whether it was wrecked or taken back by its pad.
 		if vehicle.alive:
 			record.at = vehicle.node.global_position
-		elif vehicles.spawner == null and record.get("alive", false):
+		elif vehicles.spawner == null and record.get("alive", false) and vehicle.meta.get("wrecked", true):
 			_boom(record.at, record.boom)
 		record.alive = vehicle.alive
 		count += 1

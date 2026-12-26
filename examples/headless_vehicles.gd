@@ -155,6 +155,7 @@ func _live_toggles(game: FcGame, veh: Node) -> void:
 	for i in 8:
 		game.tick({})
 	_check(veh.vehicle_of_player(101) == null and veh.vehicle_of_player(1) == humvee, "ride off: the bot gets out, the person stays")
+	_edited_while_driven(veh, humvee)
 	game.vehicles_on = false
 	game.sync_vehicles()
 	_check(game.vehicles == null and player.arsenal.disabled == false, "fc_vehicles 0 frees them and hands the person back")
@@ -166,6 +167,23 @@ func _live_toggles(game: FcGame, veh: Node) -> void:
 	for i in 8:
 		game.tick({})
 	_scaled_pads(game, game.vehicles)
+
+
+## A map editor takes away the pad of a vehicle somebody drives: clients keep seeing it.
+func _edited_while_driven(veh: Node, humvee: Object) -> void:
+	veh.pads.apply([])
+	var rows: Array = FcNetVehicles.mirrored(veh.pads)
+	if not _check(rows.size() == 1 and str(rows[0]["vehicle"]) == "humvee", "a driven vehicle whose pad is deleted is still sent", str(rows)):
+		return
+	var wire: GSNetBehaviour = FcVehicleNet.new()
+	wire.vehicle = humvee
+	wire.pads = veh.pads
+	wire.pad_id = str(rows[0]["id"])
+	wire.owner_node = veh
+	wire._register_net_vars()
+	wire.pull()
+	_check(wire.values[&"net_present"] and wire.values[&"net_position"] == humvee.node.global_position, "and its entity finds it")
+	wire.free()
 
 
 ## Random pads with a player range: what each spot gets, and whether bots count.
@@ -180,6 +198,7 @@ func _scaled_pads(game: FcGame, veh: Node) -> void:
 	var got: Array = veh.all_vehicles().map(func(v: Object) -> String: return String(v.def.id))
 	_check(got.size() == 2 and got.has("gunboat") and got.any(func(id: String) -> bool: return id in ["tank", "humvee", "motorcycle"]),
 		"random pads fill with bots counted: a boat on the water, a land vehicle off it", str(got))
+	_wreck_or_taken_back(game, veh)
 	game.vehicle_count_bots = false
 	_check(veh.player_count() < everyone, "bots can be left out of the count")
 	veh.pads.apply(rows.call("people"))
@@ -187,6 +206,39 @@ func _scaled_pads(game: FcGame, veh: Node) -> void:
 	game.tick({})
 	_check(veh.all_vehicles().is_empty(), "too few people: nothing spawns", str(veh.all_vehicles().size()))
 	game.vehicle_count_bots = true
+
+
+## A remote client blows up a wreck, never a vehicle its pad took back.
+func _wreck_or_taken_back(game: FcGame, veh: Node) -> void:
+	var half: RefCounted = FcNetVehicles.new()
+	half.bridge = {"game": game}
+	var told: Array[bool] = []
+	for pad: Dictionary in FcNetVehicles.mirrored(veh.pads):
+		var live: Object = veh.pads.vehicle_of(str(pad["id"]))
+		var mirror: RefCounted = live.get_script().new()
+		mirror.def = live.def
+		mirror.node = Node3D.new()
+		add_child(mirror.node)
+		var wire: GSNetBehaviour = FcVehicleNet.new()
+		wire.vehicle = mirror
+		wire.pads = veh.pads
+		wire.pad_id = str(pad["id"])
+		wire.owner_node = veh
+		wire._register_net_vars()
+		wire.pull()
+		half._draw(wire)
+		_check(mirror.alive and not mirror.meta.has("wrecked"), "the mirror is there")
+		if told.is_empty():
+			veh.spawner.destroy(live.instance_id)
+		else:
+			veh.spawner.remove(live.instance_id)
+		wire.pull()
+		half._draw(wire)
+		_check(not mirror.alive, "and gone with its vehicle")
+		told.append(bool(mirror.meta.get("wrecked", true)))
+		mirror.node.free()
+		wire.free()
+	_check(told == [true, false], "a client is told a wreck from one taken back", str(told))
 
 
 ## The start menu's "Allow vehicles": off by default, on the play page, saved for the next launch, and what turns a match's vehicles on.
@@ -329,6 +381,7 @@ func _handling(game: FcGame, veh: Node) -> void:
 	await _wheelie(game, veh)
 	await _humvee_dash(game, veh)
 	await _sky_box()
+	_paced_pads()
 
 
 func _flight(game: FcGame, veh: Node, jet: Object) -> void:
@@ -487,6 +540,22 @@ func _sky_box() -> void:
 		"the sky box floor still holds it, and only under the map or far out is it lost", "%s" % bodies[0].position)
 	for node: Node in [air, world, bodies[0], bodies[1]]:
 		node.queue_free()
+
+
+## A large map's pads open with its server: two sides' pairs together, and never the lot at 16 players.
+func _paced_pads() -> void:
+	var made: Array = []
+	for i in 34:
+		made.append({"id": "p-%d" % i, "vehicle": "v%d" % (i >> 1), "team": "1" if i % 2 == 0 else "2",
+			"min_players": 0 if i < 4 else 12})
+	load(FcPaths.rebase("res://tools/place_pads.gd"))._pace(made)
+	var open_at := func(players: int) -> int:
+		return made.filter(func(pad: Dictionary) -> bool: return pad["min_players"] <= players).size()
+	var paired := true
+	for i in range(0, 34, 2):
+		paired = paired and made[i]["min_players"] == made[i + 1]["min_players"]
+	_check(open_at.call(1) == 4 and open_at.call(16) == 12 and open_at.call(32) == 20 and open_at.call(60) == 34 and paired,
+		"a big map's pads open a pair at a time as players join", "%s" % [made.map(func(pad: Dictionary) -> int: return pad["min_players"])])
 
 
 func _wheelie(game: FcGame, veh: Node) -> void:

@@ -23,6 +23,8 @@ var values: Dictionary = {}
 var seen := PackedInt64Array()
 ## `net_rider_<seat>`, made once.
 var riders: Array[StringName] = []
+## Server: the vehicle last sent.
+var _last: Object = null
 var _sync: GDScript = null
 ## gs-sim's twin of the pull below; null where the library has none.
 var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
@@ -90,7 +92,12 @@ func pull() -> void:
 	var present: bool = live != null and live.is_alive() and live.node.is_inside_tree()
 	values[&"net_present"] = present
 	if not present:
+		# Only a wreck says 0: clients blow that one up, not one its pad took back.
+		if _last != null and _last.health <= 0.0:
+			values[&"net_health"] = 0
+		_last = null
 		return
+	_last = live
 	var held: RefCounted = owner_node.mounts.get(live.instance_id)
 	if held != null:
 		held.pull(self)

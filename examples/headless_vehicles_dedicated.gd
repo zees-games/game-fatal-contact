@@ -29,7 +29,9 @@ func _suite() -> String:
 func _server_cvars() -> PackedStringArray:
 	return PackedStringArray(["fc_vehicles=1", "fc_bot_vehicle_drive=0", "fc_bot_vehicle_ride=0",
 			# A lone client is otherwise held in warm-up, where the dead are not respawned.
-			"fc_minplayers=1", "fc_warmup=3"])
+			"fc_minplayers=1", "fc_warmup=3",
+			# Respawning is at once by default, and then no snapshot ever shows the client dead.
+			"fc_respawn_delay_sec=3"])
 
 
 func _run() -> void:
