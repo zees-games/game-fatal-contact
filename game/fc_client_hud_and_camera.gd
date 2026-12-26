@@ -1,5 +1,6 @@
 extends "fc_client_eye_bodies.gd"
 
+const CrowdLook := preload("fc_crowd_look.gd")
 const FcProfilerContext := preload("fc_profiler_context.gd")
 const FcObjectives := preload("fc_objectives.gd")
 const FcFlagView := preload("fc_flag_view.gd")
@@ -313,17 +314,12 @@ func _level_mask() -> int:
 		return stack.physics.layout.mask_of([&"world", &"prop"])
 	return 1
 
+var _crowd_look: RefCounted = CrowdLook.make()
+
 ## Everybody else's drawn figure, for the camera fade.
 func _other_figures() -> Array:
-	var out: Array = []
-	if game == null:
-		return out
 	# During a replay our own body is posed like everybody else's, and can stand at its lens.
-	var replaying := _replay_lens() != null
-	for other: FcPlayer in game.players():
-		if other != null and (other != player or replaying) and other.body_mesh != null:
-			out.append(other.body_mesh)
-	return out
+	return [] if game == null else CrowdLook.figures(_crowd_look, game.players(), null if _replay_lens() != null else player)
 
 ## The camera a kill view or final killcam is drawing through, or null when neither plays.
 func _replay_lens() -> Camera3D:

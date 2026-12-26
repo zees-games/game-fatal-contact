@@ -4,6 +4,7 @@ const FcEvents := preload("../game/fc_events.gd")
 const FcHitchCvars := preload("../game/fc_hitch_cvars.gd")
 const FcKnifeTrail := preload("../game/fc_knife_trail.gd")
 const FcScoreWire := preload("../game/fc_score_wire.gd")
+const FcHurtVoices := preload("../game/fc_hurt_voices.gd")
 
 ## `sv_native_scores` and `cl_native_trails` (the thrown knife's streak), each at 0 against 1: the SCORE and TEAM messages are the
 ## same bytes, and two knives flown along one path show the same model, glint and ribbon. A missing native class fails.
@@ -12,8 +13,8 @@ const DT := 1.0 / 60.0
 const FLIGHT_FRAMES := 40
 const FRAMES := 90
 
-const SECTIONS := 2
-const CHECKS := 8
+const SECTIONS := 3
+const CHECKS := 11
 
 var _entered := 0
 var _completed := 0
@@ -30,6 +31,7 @@ func _run() -> void:
 	var was_trails := FcHitchCvars.native_trails
 	_test_scores()
 	await _test_knife_trail()
+	_test_hurt_looks()
 	FcScoreWire.enabled = was_scores
 	FcHitchCvars.native_trails = was_trails
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
@@ -140,3 +142,68 @@ func _same(a: Array, b: Array) -> bool:
 	return a[0] == b[0] and a[2] == b[2] and absf(float(a[3]) - float(b[3])) < 0.01 \
 		and box_a.position.distance_to(box_b.position) < 0.02 and box_a.size.distance_to(box_b.size) < 0.02 \
 		and scale_a.distance_to(scale_b) < 0.01
+
+
+class _Hurt:
+	extends RefCounted
+	var health := 100.0
+
+
+class _HurtBody:
+	extends Node3D
+	var player_id := 0
+	var health := _Hurt.new()
+	var avatar: GSAvatar = null
+	func is_alive() -> bool:
+		return health.health > 0.0
+
+
+class _HurtGame:
+	extends RefCounted
+	var hurt_rules: Object = null
+	var people: Array[_HurtBody] = []
+	func players() -> Array[_HurtBody]:
+		return people
+
+
+class _HurtEar:
+	extends FcHurtVoices
+	var heard: Array[String] = []
+	func _grunt(player: Object, amount: float, lethal: bool, own: bool) -> void:
+		heard.append("%d %s %s %s" % [player.get(&"player_id"), amount, lethal, own])
+
+
+## Who is heard hurt (a GSSimCrowdLook, API 109): the script's looks against gs-sim's over the same falls in health. An older
+## library leaves both to the script.
+func _test_hurt_looks() -> void:
+	_entered += 1
+	var game := _HurtGame.new()
+	game.hurt_rules = preload("../game/fc_hurt_rules.gd").new()
+	for i in 12:
+		var body := _HurtBody.new()
+		body.player_id = 10 + i
+		game.people.append(body)
+	var ears: Array[_HurtEar] = [_HurtEar.new(), _HurtEar.new()]
+	ears[0]._native = null
+	for ear in ears:
+		ear.game = game
+		ear.local_fn = func() -> Object: return game.people[2]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for turn in 200:
+		game.hurt_rules.set(&"voice", turn % 50 != 49)
+		game.hurt_rules.set(&"others", turn % 40 < 30)
+		for body in game.people:
+			if rng.randf() < 0.3:
+				body.health.health = maxf(rng.randf_range(-20.0, 100.0), 0.0)
+		for ear in ears:
+			ear.look()
+	print("  hurt looks: ", "gs-sim" if ears[1]._native != null else "script on both sides (no GSSimCrowdLook)")
+	_check(ears[0].heard.size() > 50, "falls in health are heard", str(ears[0].heard.size()))
+	_check(ears[0].heard == ears[1].heard, "and gs-sim's looks hear the same ones")
+	_check(ears[0].heard.any(func(line: String) -> bool: return line.ends_with("true")), "your own among them")
+	for ear in ears:
+		ear.free()
+	for body in game.people:
+		body.free()
+	_completed += 1
