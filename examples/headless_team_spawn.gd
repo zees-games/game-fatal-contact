@@ -42,7 +42,7 @@ func _run() -> void:
 	_protection()
 	_jump_gate()
 	_bot_spacing()
-	_report_sections(ids.size() + 5, ids.size() + 5, ids.size() + 5, ids.size() * 2 + 36)
+	_report_sections(ids.size() + 5, ids.size() + 5, ids.size() + 5, ids.size() * 2 + 37)
 
 
 func _game(map: FcMap, mode: FcMode, split := true) -> FcGame:
