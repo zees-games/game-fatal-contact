@@ -170,12 +170,12 @@ func _test_bot_walk() -> void:
 		"%d ticks, from %s to %s, at %s, the car at %s" % [took, from, to, game.player_for(BOT).position, car.position()])
 
 
-## The gs-sim twins of the vehicle paths are what runs, and answer as the scripts do. A library older than level 112
+## The gs-sim twins of the vehicle paths are what runs, and answer as the scripts do. A library older than level 114
 ## has none: the scripts run then, and there is nothing to compare.
 func _test_natives() -> void:
 	var api: Script = load("res://addons/gs_sim/gs_sim_api.gd") if ResourceLoader.exists("res://addons/gs_sim/gs_sim_api.gd") else null
-	if not ClassDB.class_exists(&"GSSimVehicleCraft") or api == null or int(api.get_script_constant_map().LEVEL) < 112:
-		print("  skip native vehicle paths: gs-sim older than level 112")
+	if not ClassDB.class_exists(&"GSSimVehicleCraft") or api == null or int(api.get_script_constant_map().LEVEL) < 114:
+		print("  skip native vehicle paths: gs-sim older than level 114")
 		return
 	var car: Object = await _humvee(game.map.spawns[0].origin)
 	if not _check(car != null, "a humvee for the native checks"):
