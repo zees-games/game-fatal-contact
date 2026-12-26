@@ -17,6 +17,11 @@ static func flies(vehicle: Object) -> bool:
 	return vehicle.def.id == &"jet" or String(vehicle.def.category) == "air"
 
 
+## The rider's pose in [param seat] (a gs-vehicle seat def).
+static func seat_pose(seat: Object) -> StringName:
+	return seat.meta.get("pose", &"drive" if seat.drives else (&"stand" if seat.may_fire else &"sit"))
+
+
 static func seat_position(vehicle: Object, seat_id: StringName) -> Vector3:
 	var seat = vehicle.def.get_seat(seat_id)
 	if seat == null:

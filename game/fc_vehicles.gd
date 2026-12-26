@@ -46,7 +46,7 @@ var _put_out: Variant = null
 var _last_hit: Dictionary = {}
 ## The level's static bodies, on a server whose built-in map is otherwise only boxes in a list.
 var _ground: Node3D = null
-## Lets jets out of an imported map's sky box.
+## Lets aircraft out of an imported map's sky box.
 var _air: Node = null
 ## gs-sim's twins of _shoot_vehicles' casts and _enemy_of's scan; null where the library has none.
 var _shots: Object = null
@@ -54,6 +54,8 @@ var _crowd: Object = null
 var _natives_probed := false
 ## How far past its box a hull can still be struck (a turned barrel).
 const HULL_MARGIN := 3.0
+## Whether an aircraft is out of the sky box now, so shots pass its walls.
+var sky_open := false
 
 
 func _ready() -> void:
@@ -82,6 +84,7 @@ func clear() -> void:
 	_last_hit.clear()
 	if game.projectiles != null and game.projectiles.detonated.is_connected(_on_detonated):
 		game.projectiles.detonated.disconnect(_on_detonated)
+	_open_shots(false)
 	for node: Node in [pads, spawner, _ground, _air]:
 		if node != null and is_instance_valid(node):
 			remove_child(node)
@@ -240,11 +243,7 @@ func _on_spawned(vehicle: Object) -> void:
 	if vehicle.chassis != null and &"water_height" in vehicle.chassis:
 		vehicle.chassis.water_height = water_surface
 	if _flies(vehicle) and game.map != null:
-		if _air == null:
-			_air = AirSpace.new()
-			_air.name = "AirSpace"
-			add_child(_air)
-		_air.open(game.map.collision_root, vehicle.body())
+		_air_space().open(game.map.collision_root, vehicle.body())
 	var path := ROOT + "runtime/gs_vehicle_mounts.gd"
 	if not ResourceLoader.exists(path):
 		return
@@ -483,9 +482,19 @@ func after_players(delta: float, shots: Array) -> void:
 		if player == null or vehicle == null or vehicle.node == null:
 			continue
 		var at: Vector3 = Input_.seat_position(vehicle, seated[id].seat)
+		# The hit zones are fitted from the feet: a sitter in an open seat has them under it, folded as a crouch,
+		# so a shot at the drawn body lands.
+		var seat = vehicle.def.get_seat(seated[id].seat)
+		var sits: bool = seat != null and Input_.seat_pose(seat) != &"stand" and not closed_of(vehicle.def)
+		if sits:
+			var drop: float = player.figure.seat_height() if player.figure != null else 0.45
+			at -= vehicle.node.global_basis.orthonormalized().y * drop
 		player.controller.state.position = at
 		player.controller.state.velocity = Vector3.ZERO
 		player.position = at
+		if sits:
+			player.controller.state.crouch_fraction = 1.0
+			player.fit_hitboxes_to_stance()
 	for held: RefCounted in mounts.values():
 		held.step(delta)
 	if not shots.is_empty() and not all_vehicles().is_empty():
@@ -494,13 +503,55 @@ func after_players(delta: float, shots: Array) -> void:
 		for shot in shots:
 			_shoot_vehicles(shot, false)
 	people.run_over(delta)
-	if _air != null and game.current_tick() % 16 == 0:
-		_lose_the_strays()
+	if _air != null and game.current_tick() % 4 == 0:
+		watch_sky()
+		if game.current_tick() % 16 == 0:
+			_lose_the_strays()
 	spawner.tick(delta)
 
 
 func _flies(vehicle: Object) -> bool:
-	return vehicle.chassis != null and vehicle.chassis.get_script().resource_path.ends_with("gs_vehicle_jet.gd")
+	# The def, not the chassis: a client's mirror has none.
+	var script := String(vehicle.def.chassis_script_path)
+	return script.ends_with("gs_vehicle_jet.gd") or script.ends_with("gs_vehicle_heli.gd")
+
+
+func _air_space() -> Node:
+	if _air == null:
+		_air = AirSpace.new()
+		_air.name = "AirSpace"
+		add_child(_air)
+	return _air
+
+
+## Sky walls stay solid to shots and ground rays until an aircraft is out of the box; server and mirror alike.
+func watch_sky() -> void:
+	if _air == null:
+		return
+	var open := false
+	for vehicle: Object in all_vehicles():
+		if not _flies(vehicle) or vehicle.node == null:
+			continue
+		var out: bool = _air.outside(vehicle.position())
+		open = open or out
+		# Over the ceiling the ground rays must not stand the craft on it.
+		if vehicle.chassis != null and &"ground_mask" in vehicle.chassis:
+			vehicle.chassis.ground_mask = AirSpace.LAYER if out else 1
+	if open != sky_open:
+		_open_shots(open)
+
+
+func _open_shots(open: bool) -> void:
+	sky_open = open
+	if _air != null and game.combat != null:
+		_air.shots_pass(game.combat.trace, open)
+
+
+## Whether [param vehicle] is flying far enough out to be told to turn back. A client learns the box here.
+func leaving(vehicle: Object) -> bool:
+	if game.map == null or vehicle.node == null or not _flies(vehicle) or not _air_space().prepare(game.map.collision_root):
+		return false
+	return _air.warns(vehicle.node.global_position)
 
 
 ## Past the sky box there is no ground: a jet that leaves the combat area is wrecked, and so is a player falling under the map.
@@ -542,7 +593,10 @@ func _load_hulls() -> void:
 func _shoot_vehicles(shot: GSShot, fresh := true) -> void:
 	var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
 	_probe_natives()
-	if _shots != null:
+	# A library without through() cannot leave the sky walls out: the script casts then.
+	if _shots != null and (not sky_open or _shots.has_method(&"through")):
+		if _shots.has_method(&"through"):
+			_shots.through(_air.world_rid() if sky_open else RID())
 		if fresh:
 			_load_hulls()
 		var directions: Array = shot.pellets if not shot.pellets.is_empty() else [shot.direction]
@@ -555,6 +609,8 @@ func _shoot_vehicles(shot: GSShot, fresh := true) -> void:
 			from = int(found[0]) + 1
 	for direction: Vector3 in (shot.pellets if not shot.pellets.is_empty() else [shot.direction]):
 		var query := PhysicsRayQueryParameters3D.create(shot.origin, shot.origin + direction * shot.max_range)
+		if sky_open:
+			query.exclude = [_air.world_rid()]
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			continue

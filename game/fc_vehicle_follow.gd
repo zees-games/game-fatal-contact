@@ -10,6 +10,8 @@ const NODE := "VehicleView"
 
 ## The throttle really held this tick, for the engine sound: the prediction stands still.
 static var pedal := 0.0
+## The same with its sign: a helicopter pilot's collective.
+static var collective := 0.0
 
 
 static func follow(to: Node) -> void:
@@ -38,6 +40,7 @@ static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
 		of.bridge.client_tick(tick, move, of._fire)
 		return
 	pedal = absf(move.move.y)
+	collective = clampf(move.move.y, -1.0, 1.0)
 	var quiet := move.duplicate_command()
 	quiet.move = Vector2.ZERO
 	quiet.buttons = 0

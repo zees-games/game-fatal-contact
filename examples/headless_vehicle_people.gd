@@ -10,8 +10,12 @@ const FcBots := preload("../game/fc_bots.gd")
 
 const TICK_RATE := 64
 const DRIVER := 1
+const PILOT := 11
+const GUNNER := 12
+const SHOOTER := 13
 const WALKER := 2
 const BOT := FcGame.BOT_SESSION_BASE + 1
+const FcContent := preload("../game/fc_content.gd")
 
 var game: FcGame = null
 var veh: Node = null
@@ -50,6 +54,7 @@ func _run() -> void:
 		await _test_run_over_and_seats()
 		await _test_natives()
 		await _test_bot_walk()
+		await _test_helicopter()
 	game.queue_free()
 	_report()
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -304,3 +309,76 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	car.node.global_transform = at
 	car.health = health
 	sent.free()
+
+
+## The helicopter's open cabin: the crew of a flying one is shot through the doors over a physics trace (the one an
+## imported map uses), the belly stops a shot from below, and a dead rider leaves a free seat.
+func _test_helicopter() -> void:
+	# On the raised middle: the box map ends at 24 m and a pad beyond it has no floor.
+	var at := Vector3(0.0, 1.6, 0.0)
+	veh.pads.apply([{"id": "heli", "vehicle": "heli", "pos": [at.x, at.y, at.z]}])
+	await _ticks(TICK_RATE)
+	var heli: Object = null
+	for vehicle: Object in veh.all_vehicles():
+		if vehicle.is_alive() and vehicle.def.id == &"heli":
+			heli = vehicle
+	if not _check(heli != null, "a helicopter spawns"):
+		return
+	for id: int in [PILOT, GUNNER, SHOOTER]:
+		game.add_player(id, "Crew%d" % id)
+	await _ticks(2)
+	var pilot := game.player_for(PILOT)
+	var gunner := game.player_for(GUNNER)
+	_put(SHOOTER, heli.position() + Vector3(0.0, 0.0, 40.0))
+	for id: int in [PILOT, GUNNER]:
+		game.end_spawn_protection(id)
+	_check(veh.board(pilot, heli, &"pilot") and veh.board(gunner, heli, &"gunner"), "a pilot and a door gunner board")
+	var started: float = heli.position().y
+	var up := GSFpsCommand.new()
+	up.move = Vector2(0.0, 1.0)
+	for i in TICK_RATE * 5:
+		await get_tree().physics_frame
+		game.tick({PILOT: [up, GSWeaponCommand.new()]})
+	_check(heli.position().y > started + 4.0, "the pilot takes off", "%.1f m" % (heli.position().y - started))
+	await _ticks(TICK_RATE * 3, [PILOT, GUNNER])
+	var trace := GSTracePhysics.new()
+	trace.bind(heli.node.get_world_3d())
+	var kept: GSTrace = game.combat.trace
+	game.combat.trace = trace
+	var frame: Basis = heli.node.global_basis.orthonormalized()
+	var whole: float = gunner.health.health
+	var hull: float = heli.health
+	_shoot(gunner.position + frame.y * 0.7, -frame.y, 8.0)
+	_check(gunner.health.health == whole and heli.health < hull, "the belly stops a shot from below, and the craft takes it",
+		"gunner %s, hull %s -> %s" % [gunner.health.health, hull, heli.health])
+	await _ticks(1, [PILOT, GUNNER])
+	_shoot(gunner.position + frame.y * 0.7, -frame.x, 12.0)
+	_check(gunner.health.health < whole, "a shot through the door hits the gunner", "%s -> %s" % [whole, gunner.health.health])
+	var flying: float = pilot.health.health
+	_shoot(pilot.position + frame.y * 0.7, -frame.x, 12.0)
+	_check(pilot.health.health < flying, "and one through the cockpit side hits the pilot", "%s -> %s" % [flying, pilot.health.health])
+	for i in 20:
+		if not gunner.is_alive():
+			break
+		await _ticks(1, [PILOT, GUNNER])
+		_shoot(gunner.position + frame.y * 0.7, -frame.x, 12.0)
+	await _ticks(2, [PILOT])
+	_check(not gunner.is_alive() and veh.vehicle_of_player(GUNNER) == null and not heli.occupants.has(&"gunner"),
+		"a dead gunner leaves the seat", "alive %s, seats %s" % [gunner.is_alive(), heli.occupants])
+	var next := game.player_for(SHOOTER)
+	_put(SHOOTER, heli.position() - heli.node.global_basis.x * 2.5)
+	_check(veh.board(next, heli, &"gunner"), "and another takes it")
+	game.combat.trace = kept
+
+
+func _shoot(target: Vector3, from_side: Vector3, distance: float) -> void:
+	var shot := GSShot.make(&"test", SHOOTER, game.current_tick(), 0)
+	shot.origin = target + from_side * distance
+	shot.direction = -from_side
+	shot.pellets = [shot.direction]
+	shot.damage = 20.0
+	shot.damage_type = game.combat.damage_type(FcContent.DAMAGE_BULLET)
+	shot.max_range = 100.0
+	game.combat.set_authoritative_origin(SHOOTER, shot.origin)
+	game.combat.resolve_shot(shot)
+	veh._shoot_vehicles(shot)

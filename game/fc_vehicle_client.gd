@@ -108,26 +108,38 @@ func _process(delta: float) -> void:
 		_inside = vehicle.instance_id
 		_fov = camera.fov
 		if sampler != null:
-			sampler.look_at_angles(rad_to_deg(vehicle.node.global_basis.get_euler().y), 0.0)
+			var taken: Object = vehicle.def.get_seat(held.seat)
+			var faces := float(taken.meta.get("facing_deg", 0.0)) if taken != null else 0.0
+			sampler.look_at_angles(rad_to_deg(vehicle.node.global_basis.get_euler().y) + faces, 0.0)
 	var mark: int = hash(held.seat) ^ vehicle.occupants.hash() ^ vehicle.instance_id
 	if _held.is_empty() or mark != _held_mark:
 		_held_mark = mark
 		_held = Readout.seat_state(client.game, vehicle, held.seat)
 	# A pilot's look is a stick, not a heading: put it back before it reaches the sampler's pitch clamp, past which a
 	# pull reports no movement. The jump is over JET_JUMP_DEG, so the authority does not read it as a push.
-	if sampler != null and Input_.flies(vehicle) and absf(sampler.pitch) > 60.0:
+	var sat: Object = vehicle.def.get_seat(held.seat)
+	# Only the pilot's look is a stick: a gunner in the same craft looks about.
+	var flying: bool = Input_.flies(vehicle) and sat != null and sat.drives
+	if sampler != null and flying and absf(sampler.pitch) > 60.0:
 		sampler.look_at_angles(sampler.yaw, 0.0)
 	var yaw := deg_to_rad(sampler.yaw) if sampler != null else 0.0
 	var pitch := deg_to_rad(sampler.pitch) if sampler != null else 0.0
 	_camera.zoomed = client._fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0 and _held.gun_count < 2
-	var view: Dictionary = _camera.view(vehicle.def, vehicle.node, held.seat, yaw, pitch, delta, Input_.flies(vehicle))
+	var view: Dictionary = _camera.view(vehicle.def, vehicle.node, held.seat, yaw, pitch, delta, flying)
 	camera.global_transform = view.transform
 	camera.fov = view.fov
-	var sat: Object = vehicle.def.get_seat(held.seat)
 	_held.optic = view.mode == _camera.FIRST and sat != null and bool(sat.meta.get("optic", false))
 	if client.view_model != null:
 		client.view_model.visible = false
 	_update(vehicles, vehicle, yaw, camera)
+	vehicles.watch_sky()
+	if vehicles.leaving(vehicle):
+		_held.warning = "LEAVING THE COMBAT AREA - TURN BACK"
+	else:
+		_held.erase("warning")
+	if flying and vehicle.def.id == &"heli":
+		_held.heading = fposmod(-rad_to_deg(vehicle.node.global_basis.get_euler().y), 360.0)
+		_held.collective = Follow.collective
 	_hud.show_state(_held)
 
 
@@ -307,12 +319,12 @@ func _pose_rider(player: Object, vehicle: Object, seat_id: StringName) -> void:
 	var seat: Object = vehicle.def.get_seat(seat_id)
 	if seat == null or vehicle.node == null:
 		return
-	var pose: StringName = seat.meta.get("pose", &"drive" if seat.drives else (&"stand" if seat.may_fire else &"sit"))
+	var pose: StringName = Input_.seat_pose(seat)
 	player.set_riding(pose)
 	var hull: Basis = vehicle.node.global_basis.orthonormalized()
 	# A sitting figure's origin goes under the seat by its hip height; a standing gunner's marker is where the feet go.
 	var drop := 0.0
 	if pose != &"stand" and player.figure != null:
 		drop = player.figure.seat_height()
-	player.body_mesh.global_basis = hull
+	player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(float(seat.meta.get("facing_deg", 0.0))))
 	player.body_mesh.global_position = Input_.seat_position(vehicle, seat_id) - hull.y * drop

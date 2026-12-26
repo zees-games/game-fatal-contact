@@ -1,6 +1,6 @@
 extends SceneTree
 
-## A real match with vehicles: pads for all five kinds on a map with open ground and water, then each is boarded,
+## A real match with vehicles: pads for all six kinds on a map with open ground and water, then each is boarded,
 ## driven or flown, its guns fired from every seat, left, destroyed and respawned, and last the bots get them.
 ## `gs-bootstrap/tools/gpu.sh shot . xvfb-run -a godot --path . --resolution 1280x720 --script tools/vehicle_play.gd -- --map omaha-v2 [--only tank]` writes screenshots/vehicle_play/. `--textures` stops after the per-tier and rear frames. Every step prints a `PLAY ok|FAIL` line;
 ## exit 1 on any FAIL.
@@ -8,7 +8,7 @@ extends SceneTree
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcBindings := preload("../game/fc_bindings.gd")
 const OUT_DIR := "res://screenshots/vehicle_play"
-const IDS := ["tank", "humvee", "jet", "gunboat", "motorcycle"]
+const IDS := ["tank", "humvee", "jet", "gunboat", "motorcycle", "heli"]
 
 var client: Node = null
 var game = null
@@ -184,6 +184,38 @@ func _runway() -> Dictionary:
 					if run > float(best.get("run", 0.0)):
 						best = {"at": p, "yaw": rad_to_deg(a), "run": run}
 	return best
+
+
+## Lifts off with a bot at the door gun, is looked at from outside, and settles back.
+func _fly_heli(v: Object) -> void:
+	var mate := 0
+	for pid in game.player_ids():
+		if pid != me.player_id:
+			mate = pid
+			break
+	var bot = game.player_for(mate)
+	if bot != null:
+		veh.board(bot, v, &"gunner")
+	var start: Vector3 = v.position()
+	await _press([&"gs_fps_forward"], 4.0)
+	await _wait(2.0)
+	_check(v.position().y > start.y + 5.0, "heli lifted %.1f m, up.y %.2f" % [v.position().y - start.y, v.node.global_basis.y.y])
+	await _grab("heli_hover_third")
+	# Level with the cabin and off each side, so the open door and whoever sits in it show.
+	for side: float in [-1.0, 1.0]:
+		var basis: Basis = v.node.global_basis.orthonormalized()
+		_cam.global_position = v.position() + basis.x * side * 7.0 + Vector3.UP * 1.5
+		_cam.look_at(v.position() + Vector3.UP, Vector3.UP)
+		_hold = true
+		_cam.current = true
+		await _grab("heli_door_%s" % ("left" if side < 0.0 else "right"))
+		_hold = false
+		if me.camera != null:
+			me.camera.current = true
+	await _press([&"gs_fps_back"], 4.0)
+	await _wait(3.0)
+	if bot != null and veh.vehicle_of_player(mate) == v:
+		veh.spawner.ride.exit(v, StringName(str(mate)))
 
 
 ## Throttle open, pull once it is fast enough, climb, then roll: what a pilot does with W and the mouse.
@@ -433,7 +465,9 @@ func _one(id: String) -> void:
 	var held: Array = [_seat_of(v)]
 	await _shoot(id, v, _seat_of(v))
 	# The jet flies last, on its own, so the seats and the exit are tried on the ground.
-	if id != "jet":
+	if id == "heli":
+		await _fly_heli(v)
+	elif id != "jet":
 		await _drive(id, v)
 	for i in total - 1:
 		await _event(FcBindings.VEHICLE_SEAT)

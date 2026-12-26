@@ -204,6 +204,8 @@ func _decide() -> void:
 	var why := ""
 	if _game.shot_debug:
 		why = "sv_shot_debug is on"
+	elif _game.vehicles != null and _game.vehicles.sky_open:
+		why = "an aircraft is outside the sky box"
 	elif _by_row.is_empty():
 		why = "every shot came from a script turn"
 	else:
