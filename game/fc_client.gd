@@ -241,7 +241,7 @@ var _sky_wait := 0
 
 ## Tracers and sparks pass the sky walls while an aircraft is out of the box: the player's own every call, the other
 ## bodies' when that changes and now and then after (a body armed since).
-# hot-script: sets two properties on fc-weapons effect nodes, at most once a fired shot
+# hot-script: client frame, not tick: engine property writes on the local gun's effect node with nothing to compute (no aircraft map: one null check); the other bodies at most twice a second
 func _draw_past_the_sky(own: Object) -> void:
 	var vehicles: Node = game.vehicles if game != null else null
 	if vehicles == null:
