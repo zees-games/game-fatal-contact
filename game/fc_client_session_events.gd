@@ -420,11 +420,7 @@ func _build_killview() -> void:
 	killview.over.connect(func(_skipped: bool) -> void: _show_killview_killer())
 	_killer_arms_pov = KillPovView.mount(self, game, killview, "KillViewScreen", not _builds_in_frames())
 	_pov_spares.append(_killer_arms_pov)
-	killview.respawn_requested.connect(func() -> void:
-		if bridge != null:
-			bridge.send_request(FcEvents.Ask.RESPAWN)
-		elif solo_killview != null:
-			var _skipped := solo_killview.skip())
+	killview.respawn_requested.connect(_ask_respawn)
 	if _offline and game.killview_rules.enabled:
 		solo_killview = GSKillViewSolo.new(game.make_killview_server())
 		solo_killview.local_id_fn = func() -> Variant: return player.player_id if player != null else null

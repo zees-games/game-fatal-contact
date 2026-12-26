@@ -355,6 +355,29 @@ func _start_death_clock() -> void:
 		_died_at_ms = Time.get_ticks_msec()
 
 
+## The death whose respawn you asked for while watching your body (its _died_at_ms).
+var _respawn_asked_ms := -1
+
+
+## Puts you back in the match, where the server lets you skip the kill view.
+func _ask_respawn() -> void:
+	if bridge != null:
+		bridge.send_request(FcEvents.Ask.RESPAWN)
+	elif solo_killview != null:
+		var _skipped := solo_killview.skip()
+
+
+## A fresh press while you watch your own body asks to respawn at once; the first quarter second is a jump you were already making.
+func _skip_death_watch(event: InputEvent) -> bool:
+	if player == null or player.is_alive() or game == null or not event.is_action_pressed(StringName(game.killview_rules.skip_action)):
+		return false
+	if _death_watch_left() <= 0.0 or Time.get_ticks_msec() - _died_at_ms < 250:
+		return false
+	_respawn_asked_ms = _died_at_ms
+	_ask_respawn()
+	return true
+
+
 ## Seconds of cl_killview_delay still to run since this player died: your own body is what you watch until then.
 func _death_watch_left() -> float:
 	if _died_at_ms == 0:

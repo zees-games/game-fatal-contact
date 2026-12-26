@@ -137,7 +137,7 @@ func _skeleton_script() -> Script:
 
 ## Kill-cam recording rate and pose LOD.
 func _add_killcam_vars(local: GSConsoleLocal) -> void:
-	local.add_var(&"cl_killview_delay", "Seconds you watch your own body fall after dying before the kill view / final killcam starts (1 is the default; 0 starts at once).",
+	local.add_var(&"cl_killview_delay", "Seconds you watch your own body fall after dying before the kill view / final killcam starts (2 is the default; 0 starts at once; Space respawns meanwhile where the kill view may be skipped).",
 		func() -> Variant: return FcSpectate.killview_delay,
 		func(v: Variant) -> Variant:
 			var text := str(v).strip_edges()

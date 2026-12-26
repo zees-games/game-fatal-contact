@@ -270,6 +270,9 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 	_pending_killview = []
 	# Watch the body fall first (cl_killview_delay), then the replay; a respawn in between drops it.
 	_killview_turn += 1
+	# A press before the clip was ready found no respawn held yet: ask again now that one is.
+	if _respawn_asked_ms == _died_at_ms:
+		_ask_respawn()
 	var left := _death_watch_left()
 	if left > 0.0 and is_inside_tree():
 		var turn := _killview_turn

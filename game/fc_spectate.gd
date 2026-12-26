@@ -36,7 +36,7 @@ const DEATH_CAM_LEAST := 1.0
 
 ## Seconds your own falling body is watched after you die, before the kill view and the final killcam
 ## (cl_killview_delay). 0 starts them at once.
-static var killview_delay := 1.0
+static var killview_delay := 2.0
 
 ## Typed as its native base on purpose: a typed reference back to fc_game.gd closes a
 ## preload cycle, and GDScript never frees the parser trees of scripts in a cycle (CI perf-smoke mem_mb).

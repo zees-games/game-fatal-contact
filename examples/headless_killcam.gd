@@ -16,9 +16,9 @@ const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 135
+const EXPECTED_CHECKS := 138
 ## The default cl_killview_delay, less a little for the polls that time it.
-const DELAY_AT_LEAST_MS := 900.0
+const DELAY_AT_LEAST_MS := 1900.0
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -73,7 +73,7 @@ func _run() -> void:
 	gm.match_node.rules.warmup_sec = 0.0
 	gm.match_node.rules.countdown_sec = 0.0
 	gm.match_node.rules.min_players = 1
-	gm.match_node.rules.score_limit = 2
+	gm.match_node.rules.score_limit = 3
 	var me: Object = null
 	var live := false
 	for i in 1200:
@@ -116,6 +116,7 @@ func _run() -> void:
 	await OwnBody.check_in_view(self, me, "shot from range")
 	await _test_kill_view(me, killer, bots, died)
 	_check(await _until(func() -> bool: return me.is_alive(), 15.0), "then the player respawns")
+	await OwnBody.test_space_respawns(self, gm, me, killer)
 
 	await OwnBody.test_fall_death(self, gm, me)
 	OwnBody.test_respawn_hold(self)
@@ -135,7 +136,7 @@ func _test_kill_view(me: Object, killer: Object, bots: Dictionary, died: int) ->
 	ballot.add_to_group(&"gs_hud_cover")
 	get_tree().root.add_child(ballot)
 	var kv: Node = _client.get("killview")
-	_check(kv != null and await _until(func() -> bool: return kv.is_active(), 3.0),
+	_check(kv != null and await _until(func() -> bool: return kv.is_active(), 4.0),
 		"the killer's view plays after the death, offline")
 	var t0 := Time.get_ticks_msec()
 	_check(float(t0 - died) >= DELAY_AT_LEAST_MS, "and only after cl_killview_delay with your own body in view", "%d ms after the death" % (t0 - died))

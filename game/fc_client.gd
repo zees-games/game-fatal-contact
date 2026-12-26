@@ -400,7 +400,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			game_menu.open()
 		return
 
-	if player == null:
+	if player == null or _skip_death_watch(event):
 		return
 
 	# gs-mobile's overlay forwards every touch to the sampler itself; with the overlay off, a touch moves nothing.

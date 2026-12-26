@@ -55,12 +55,34 @@ static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
 	suite._check(watch[0] > 0.5, "the death watch runs after a fall", str(watch[0]))
 	Spectate.killview_delay = 0.0
 	var none: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else -1.0
-	Spectate.killview_delay = 1.0
+	Spectate.killview_delay = 2.0
 	suite._check(none == 0.0, "cl_killview_delay 0 waits for nothing", str(none))
 	await check_in_view(suite, me, "a fall")
 	suite._check(await suite._until(func() -> bool: return me.is_alive(), 15.0), "and the player respawns from the fall")
 	await suite._wait(0.1)
 	suite._check(suite._client.get(&"_death_eyes") == null, "and the dead head's view ends with the respawn")
+
+
+## Space while watching your body respawns at once, before the kill view's clip is even in, and no replay follows.
+static func test_space_respawns(suite: Node, gm: Object, me: Object, killer: Object) -> void:
+	for i in 60:
+		gm.combat.apply_damage(suite._lethal(gm, killer, me))
+		if not me.is_alive():
+			break
+		await suite._wait(1.0)
+	suite._check(not me.is_alive(), "a bot kills the local player again")
+	var died := Time.get_ticks_msec()
+	await suite._wait(0.3)
+	for down: bool in [true, false]:
+		var press := InputEventAction.new()
+		press.action = &"ui_accept"
+		press.pressed = down
+		Input.parse_input_event(press)
+	var back: bool = await suite._until(func() -> bool: return me.is_alive(), 15.0)
+	var took := Time.get_ticks_msec() - died
+	suite._check(back and took < 1500, "Space during the death view respawns at once", "%d ms after the death" % took)
+	await suite._wait(2.0)
+	suite._check(not suite._client.get(&"killview").is_active(), "and no kill view starts after it")
 
 
 ## The replay starts cl_killview_delay after the death, so the server holds the respawn that much past its clip.
