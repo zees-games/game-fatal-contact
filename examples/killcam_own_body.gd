@@ -57,6 +57,10 @@ static func test_fall_death(suite: Node, gm: Object, me: Object) -> void:
 	var none: float = suite._client.call(&"_death_watch_left") if suite._client.has_method(&"_death_watch_left") else -1.0
 	Spectate.killview_delay = 2.0
 	suite._check(none == 0.0, "cl_killview_delay 0 waits for nothing", str(none))
+	# Somebody else's death starts the final killcam's wait too: the last kill is rarely your own.
+	suite._client.call(&"_note_own_death", null)
+	var last: float = suite._client.call(&"_final_kill_left")
+	suite._check(last > Spectate.finalkill_delay - 0.5, "the final killcam waits after anybody's death", str(last))
 	await check_in_view(suite, me, "a fall")
 	suite._check(await suite._until(func() -> bool: return me.is_alive(), 15.0), "and the player respawns from the fall")
 	await suite._wait(0.1)

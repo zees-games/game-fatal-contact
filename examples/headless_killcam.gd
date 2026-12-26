@@ -16,9 +16,11 @@ const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 138
+const EXPECTED_CHECKS := 139
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 1900.0
+## The same for cl_finalkill_delay.
+const FINAL_AT_LEAST_MS := 3900.0
 
 ## The standalone game, as a player lives it: a bot kills the local player (the kill view of the
 ## killer plays), then a bot's kill ends the match (the final killcam plays its time, a skip key
@@ -193,7 +195,7 @@ func _test_final_killcam(gm: Object, me: Object, killer: Object, bots: Dictionar
 	var early: Node = _client.get("winner_reveal")
 	_check(not host.is_playing() and (early == null or not early.is_active()), "the final killcam and the podium wait while you watch your body")
 	_check(await _until(func() -> bool: return host.is_playing(), 8.0), "the match-ending kill starts the final killcam")
-	_check(float(Time.get_ticks_msec() - died) >= DELAY_AT_LEAST_MS, "after cl_killview_delay", "%d ms after the death" % (Time.get_ticks_msec() - died))
+	_check(float(Time.get_ticks_msec() - died) >= FINAL_AT_LEAST_MS, "after cl_finalkill_delay", "%d ms after the death" % (Time.get_ticks_msec() - died))
 	var data: Dictionary = host.killcam.kill().get("data", {})
 	_check(int(data.get("killer", 0)) == killer.player_id and int(data.get("victim", 0)) == me.player_id,
 		"it shows the real last kill", str(data))

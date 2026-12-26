@@ -38,6 +38,9 @@ const DEATH_CAM_LEAST := 1.0
 ## (cl_killview_delay). 0 starts them at once.
 static var killview_delay := 2.0
 
+## Seconds between a match's last kill and the final killcam, whoever died (cl_finalkill_delay). 0 starts it at once.
+static var finalkill_delay := 4.0
+
 ## Typed as its native base on purpose: a typed reference back to fc_game.gd closes a
 ## preload cycle, and GDScript never frees the parser trees of scripts in a cycle (CI perf-smoke mem_mb).
 var game: Node = null
@@ -121,6 +124,11 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 func _body_of(key: String) -> Vector3:
 	var player: FcPlayer = game.player_for(int(key))
 	return player.body_spot() if player != null else Vector3.INF
+
+
+## What the final killcam adds to the match's end, [param killcam] seconds long: the wait for it and the replay.
+static func end_extra(killcam: float) -> float:
+	return killcam + finalkill_delay if killcam > 0.0 else 0.0
 
 
 static func _death_cam_length() -> float:

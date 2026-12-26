@@ -605,7 +605,7 @@ func rule(key: String) -> float:
 
 func _override_rules(rules: GSMatchRules) -> void:
 	# The final killcam plays inside the match's end, so the end is that much longer.
-	rules.match_end_sec = mode.rules.match_end_sec + rule("killcam")
+	rules.match_end_sec = mode.rules.match_end_sec + FcSpectate.end_extra(rule("killcam"))
 
 	# Gun game's limit is the length of its list (a kill is a level); control point's is its
 	# sweeps, one per round, so a frag-sized limit would never end it ([FcMode]).

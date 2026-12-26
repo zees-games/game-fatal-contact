@@ -203,8 +203,8 @@ func _reveal_winner() -> void:
 
 ## The match ended: the final killcam if there is a kill to show, then the summary.
 func _begin_match_end() -> void:
-	# Killed by the last shot: your own body first, then the killcam or the winner.
-	var left := _death_watch_left()
+	# A beat on the last kill, whoever died (and your own body first if it was you), then the killcam or the winner.
+	var left := maxf(_death_watch_left(), _final_kill_left())
 	var winner: Variant = _final_killcam_winner() if left > 0.0 else null
 	if winner != null and is_instance_valid(_killer_arms_pov):
 		_killer_arms_pov.call(&"prepare_killer_arms", int(winner))

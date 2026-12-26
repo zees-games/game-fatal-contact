@@ -146,6 +146,15 @@ func _add_killcam_vars(local: GSConsoleLocal) -> void:
 			FcSpectate.killview_delay = text.to_float()
 			return GSResult.success(FcSpectate.killview_delay)
 	)
+	local.add_var(&"cl_finalkill_delay", "Seconds between a match's last kill and the final killcam (4 is the default; 0 starts at once).",
+		func() -> Variant: return FcSpectate.finalkill_delay,
+		func(v: Variant) -> Variant:
+			var text := str(v).strip_edges()
+			if not text.is_valid_float() or text.to_float() < 0.0:
+				return GSResult.fail(GSError.CODE_INVALID, "cl_finalkill_delay takes seconds, 0 or more")
+			FcSpectate.finalkill_delay = text.to_float()
+			return GSResult.success(FcSpectate.finalkill_delay)
+	)
 	local.add_var(&"cl_killcam_crowd", "Above this many players the kill-cam records at cl_killcam_crowd_hz instead of cl_killcam_hz (0: never; 24 is the default).",
 		func() -> Variant: return FcKillcamBodies.crowd_players,
 		func(v: Variant) -> Variant:

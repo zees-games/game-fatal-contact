@@ -343,8 +343,29 @@ func _stop_death_eyes() -> void:
 			hud.blood_dead = 0.0
 
 
+## When the newest kill of anybody was seen.
+var _last_kill_ms := 0
+
+
+## Seconds of cl_finalkill_delay still to run since the last kill.
+func _final_kill_left() -> float:
+	if _last_kill_ms == 0:
+		return 0.0
+	return maxf(FcSpectate.finalkill_delay - float(Time.get_ticks_msec() - _last_kill_ms) / 1000.0, 0.0)
+
+
+## The match is over and the final killcam is on its way: no kill view starts in front of it.
+func _final_killcam_due() -> bool:
+	return killcam != null and game != null and game.match_node != null and game.match_node.state == GSMatch.State.MATCH_END \
+		and game.rule("killcam") > 0.0
+
+
 ## The KILL says so before the health does, and the match can end between the two.
 func _note_own_death(victim: FcPlayer) -> void:
+	_last_kill_ms = Time.get_ticks_msec()
+	# The recording still has to hold the 3.5 s before the kill when the final killcam starts.
+	if killcam != null:
+		killcam.buffer.window_seconds = maxf(8.0, FcSpectate.finalkill_delay + 5.0)
 	if victim == player:
 		_died_at_ms = Time.get_ticks_msec()
 

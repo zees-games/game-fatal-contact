@@ -260,7 +260,7 @@ var _killview_turn := 0
 
 ## The server sent the replay of the view that killed this player. Not over the final killcam.
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
-	if killview == null or (killcam != null and killcam.is_playing()):
+	if killview == null or _final_killcam_due() or (killcam != null and killcam.is_playing()):
 		return
 	# A living body owns the camera: playing now would throw the view to the killer's eye
 	# for the snapshot interval before death is known here.
@@ -280,7 +280,7 @@ func _on_killview(clip: Dictionary, info: Dictionary) -> void:
 		await get_tree().create_timer(left).timeout
 		if turn != _killview_turn or killview == null or player == null or player.player_id != id or player.is_alive():
 			return
-		if killcam != null and killcam.is_playing():
+		if _final_killcam_due() or (killcam != null and killcam.is_playing()):
 			return
 	var shown := info.merged({})
 	shown["killer"] = String(info.get("killer", ""))

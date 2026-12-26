@@ -225,8 +225,8 @@ func _test_the_final_killcam() -> void:
 	var _set := g.setup(FcMap.dm_box())
 	var killer: FcPlayer = g.add_player(41, "Killer").value
 	var victim: FcPlayer = g.add_player(42, "Victim").value
-	_check(is_equal_approx(g.match_node.rules.match_end_sec, g.mode.rules.match_end_sec + 7.0),
-		"the end of the match waits the killcam's 7 s on top of the mode's")
+	_check(is_equal_approx(g.match_node.rules.match_end_sec, g.mode.rules.match_end_sec + 11.0),
+		"the end of the match waits 4 s after the last kill and the killcam's 7 s on top of the mode's")
 	var clock := [0.0]
 	var kc := _killcam_host(g, [killer, victim], clock)
 	kc.camera_mode_fn = func() -> int: return GSKillViewRules.Camera.BEHIND
