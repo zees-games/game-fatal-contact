@@ -57,6 +57,11 @@ func _run() -> void:
 		var _c: int = client.ragdolls.spawned.connect(_on_body)
 		var item := "%s_%s" % [map_id, modes[0]]
 		for case in cases:
+			if case == "eyes":
+				for take in takes:
+					await _eyes_clip(item, take)
+					clips_made += 1
+				continue
 			if case == "killview" or case == "killcam":
 				await _replay_clip(item, case)
 				clips_made += 1
@@ -241,6 +246,65 @@ func _death_clip(item: String, case: String, take: int, tries: int = 3) -> void:
 	if is_instance_valid(body):
 		_report(item, clip, body, before)
 	_ragdoll = null
+
+
+## The screen of the player's own death seen from its own head (fc_death_eyes), killed on its feet by an enemy a few
+## metres ahead with two team-mates standing by (run in a team mode); odd takes are headshots, for the head that comes off.
+func _eyes_clip(item: String, take: int) -> void:
+	if not await _live(LIVE_WAIT):
+		errors += 1
+		return
+	var me: Node = client.player
+	var mates: Array[Node] = []
+	var enemy: Node = null
+	for other: Node in client.game.players():
+		if other == me or not other.is_alive():
+			continue
+		if other.team == me.team and mates.size() < 2:
+			mates.append(other)
+		elif other.team != me.team and enemy == null:
+			enemy = other
+	if enemy == null or mates.is_empty():
+		errors += 1
+		printerr("real_match_deaths: eyes_%d: needs a team mode with a living enemy and team-mate (%d mates)" % [take, mates.size()])
+		return
+	var spot: Node = await _roomy_live_bot()
+	if spot == null:
+		errors += 1
+		return
+	var at: Vector3 = (spot as Node3D).global_position
+	var way := -(spot as Node3D).global_basis.z * Vector3(1, 0, 1)
+	way = way.normalized()
+	var side := way.cross(Vector3.UP)
+	var places: Array = [[enemy, at + way * 5.0, -way], [mates[0], at + way * 2.5 + side * 1.2, -way]]
+	if mates.size() > 1:
+		places.append([mates[1], at + way * 3.0 - side * 1.4, -way])
+	me.health.invulnerable = true
+	var hold := func() -> void:
+		for place: Array in places:
+			if place[0].is_alive():
+				place[0].health.invulnerable = true
+				place[0].controller.teleport(place[1], _yaw_along(place[2]), 0.0)
+	for i in 40:
+		hold.call()
+		if i < 20:
+			me.controller.teleport(at + Vector3.UP * 0.1, _yaw_along(way), -0.1)
+		await physics_frame
+	me.health.invulnerable = false
+	var damage := GSDamage.make(enemy.player_id, me.player_id, 1000.0, client.game.combat.damage_type(FcContent.DAMAGE_BULLET))
+	damage.weapon_id = &"smg"
+	damage.tick = client.game.current_tick()
+	if take % 2 == 1:
+		damage.hit_group = GSHitGroup.HEAD
+	var dir := "%s/%s/_frames/eyes_%d" % [out_dir, item, take]
+	DirAccess.make_dir_recursive_absolute(dir)
+	client.game.combat.apply_damage(damage)
+	for i in CL_FRAMES:
+		hold.call()
+		await RenderingServer.frame_post_draw
+		_save(dir, "f", i, root)
+	print("DEATHMATCH " + JSON.stringify({"item": item, "clip": "eyes_%d" % take, "eyes": client.get(&"_death_eyes") != null}))
+	await _seconds(6.0)
 
 
 func _aim_body(body: GSPlayerRagdoll, heading: float) -> void:
