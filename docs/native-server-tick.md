@@ -6,7 +6,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_posture_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
-| shots | `sv_native_shots`, `sv_native_projectiles` |
+| shots | `sv_native_shots` |
 | snapshots | `net_pack_native`, `sv_net_pull_*native` (`sv_net_pull_states_native`: gs-sim reads each player's movement from the motor row it holds, `GSSimFpsNetPullBatch.pull_states`; a player the script moved since is handed over), `sv_net_pull_roster` (gs-sim also gathers them, `GSSimNetPullRoster`: from gs-sim API 25 a weapon, vitals or flags that changed are written there too, a fitting's wire number asked of `fc_net_pull_weapons.gd`; a first pull, a new owner, arsenal or wire width, and every change with an older library go through the script's gather once; a person's exact copy and carry mask stay script), `sv_native_snapshots`, `sv_net_pull_batch`, `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 | pool | `sv_native_pool_threads` (0 = one worker per core, 1 = caller only, no cap), `sv_native_pool_spin_usec` (0 = park at once); bound to gs-sim `GSSimPool.set_max_threads` / `set_spin_usec`, a no-op on a gs-sim older than v0.2.52 |
 

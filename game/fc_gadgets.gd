@@ -6,7 +6,6 @@ extends RefCounted
 
 const FcEvents := preload("fc_events.gd")
 const FcKnifeEvents := preload("fc_knife_events.gd")
-const FcProjectileRows := preload("fc_projectile_rows.gd")
 
 const MINE := &"claymore"
 ## The round that leaves a flare.
@@ -34,17 +33,16 @@ signal said(body: PackedByteArray)
 
 var game: Node = null
 
-## gs-sim's rows, null with a library that has none.
+## gs-sim's rows, the ones [FcProjectiles] flies everything in.
 var _native: Object = null
 
 
 func attach(p_game: Node, projectiles: RefCounted) -> void:
 	game = p_game
-	if not FcProjectileRows.available():
-		return
-	var rows := FcProjectileRows.new()
-	projectiles.set(&"_rows", rows)
-	_native = rows.native
+	_native = projectiles.get(&"_rows").native
+	# An analytic map's script world holds no vehicles: the flights ask physics for them (gs-sim API 198).
+	if _native.has_method(&"set_bodies"):
+		_native.call(&"set_bodies", game)
 	_native.call(&"mine_kind", MINE, ARM_SECONDS, COS_HALF, RANGE, LIFT)
 	for kind: StringName in SEEKERS:
 		var flight: Array = SEEKERS[kind]

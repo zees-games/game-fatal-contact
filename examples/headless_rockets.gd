@@ -14,12 +14,13 @@ const FcClientFrame := preload("../game/fc_client_frame_presentation.gd")
 ## [codeblock] godot --headless --path . res://examples/headless_rockets.tscn [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_SECTIONS := 6
-const EXPECTED_CHECKS := 68
+const EXPECTED_SECTIONS := 7
+const EXPECTED_CHECKS := 69
 
 var _checks := 0
 var _failed := 0
 var _entered := 0
+var _skipped := 0
 var _finished := 0
 
 
@@ -63,10 +64,11 @@ func _run() -> void:
 	await _test_no_self_burst(game, 10)
 	await _test_launcher_reload(game, 11)
 	_test_view_and_menu(game)
+	await _test_hull(game)
 
 	print("")
 	print("%d sections entered, %d finished" % [_entered, _finished])
-	var ok := _failed == 0 and _entered == EXPECTED_SECTIONS and _finished == EXPECTED_SECTIONS and _checks == EXPECTED_CHECKS
+	var ok := _failed == 0 and _entered == EXPECTED_SECTIONS and _finished == EXPECTED_SECTIONS and _checks + _skipped == EXPECTED_CHECKS
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, EXPECTED_CHECKS])
 	get_tree().quit(0 if ok else 1)
 
@@ -282,6 +284,48 @@ func _test_no_self_burst(game: FcGame, shooter: int) -> void:
 	_check(game.projectiles.live_count() == 1, "a missile still inside its shooter after the first tick is not detonated on them", str(game.projectiles.live_count()))
 	_check(is_equal_approx(game.combat.health_of(shooter).health, hp), "and the shooter is unhurt", "%s -> %s" % [hp, game.combat.health_of(shooter).health])
 	game.projectiles.clear()
+	_finished += 1
+
+
+## A vehicle's hull stops a missile on a map whose world is analytic boxes and holds no vehicles.
+func _test_hull(game: FcGame) -> void:
+	_entered += 1
+	print("hull")
+	if not ClassDB.class_has_method(&"GSSimFlights", &"set_bodies"):
+		print("  skipped: the pinned gs-sim is older than API 198")
+		_skipped += 1
+		_finished += 1
+		return
+	game.projectiles.clear()
+	var hull := RigidBody3D.new()
+	hull.freeze = true
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(4.0, 4.0, 4.0)
+	shape.shape = box
+	hull.add_child(shape)
+	add_child(hull)
+	hull.global_position = Vector3(0.0, 40.0, -20.0)
+	for _k in 2:
+		await get_tree().physics_frame
+	var booms: Array[Vector3] = []
+	var on_boom := func(at: Vector3, _spawn: GSWeaponSpawn) -> void: booms.append(at)
+	var _c: int = game.projectiles.detonated.connect(on_boom)
+	var spawn := GSWeaponSpawn.new()
+	spawn.id = &"launcher"
+	spawn.origin = Vector3(0.0, 40.0, 0.0)
+	spawn.velocity = Vector3(0.0, 0.0, -60.0)
+	spawn.radius = 0.1
+	spawn.life_ticks = TICK_RATE * 2
+	spawn.damage_type = game.combat.damage_type(&"blast")
+	spawn.tick = game.current_tick()
+	game.projectiles.launch(spawn)
+	for _k in TICK_RATE:
+		game.tick({})
+		await get_tree().physics_frame
+	game.projectiles.detonated.disconnect(on_boom)
+	_check(booms.size() == 1 and absf(booms[0].z + 18.0) < 0.5, "a missile goes off on the hull, not past it", str(booms))
+	hull.queue_free()
 	_finished += 1
 
 

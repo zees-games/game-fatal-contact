@@ -2,6 +2,7 @@ extends RefCounted
 
 const Roles := preload("fc_weapon_roles.gd")
 const Grenades := preload("fc_grenades.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 
 ## The game tier of the profile set: cfg/game/<this>/weapon/<id>.yml.
 const GAME_ID := "game-fatal-contact"
@@ -238,16 +239,29 @@ static func carry_full(word: int = 0) -> int:
 	return (1 << carry_bits(word)) - 1
 
 
-## Whether [method apply_carry] checks in one pass that nothing needs giving or taking before the full
-## pass, and [method apply_carry_memo] skips an unchanged arsenal (the [code]net_carry_fast[/code] cvar; off
+## Whether [method apply_carry_memo] skips an unchanged arsenal (the [code]net_carry_fast[/code] cvar; off
 ## is the reference). Either way the arsenal ends up the same.
 static var carry_fast := true
 
+## Whether gs-sim has GSSimCarryWords: -1 until first asked.
+static var _carry_state := -1
+
+
+## Whether the carried set can be read and applied at all; without gs-sim's GSSimCarryWords both words stay 0.
+# hot-script: hook looks for the class once a run, then reads the answer
+static func carry_native() -> bool:
+	if _carry_state < 0:
+		_carry_state = 1 if ClassDB.class_exists(&"GSSimCarryWords") else 0
+		if _carry_state == 0:
+			FcNativePhases.warn_off("the carried set on the wire", "GSSimCarryWords")
+	return _carry_state == 1
+
 
 ## Whether [param arsenal] is ready and carries exactly [param mask].
+# native-twin: GSSimCarryWords.holds
 static func carries_exactly(arsenal: GSWeaponArsenal, mask: int, mask_hi: int = 0) -> bool:
-	return arsenal != null and arsenal.is_ready() and carry_mask(arsenal) == mask & carry_full() \
-		and carry_mask(arsenal, 1) == mask_hi & carry_full(1)
+	return arsenal != null and arsenal.is_ready() and carry_native() \
+		and ClassDB.class_call_static(&"GSSimCarryWords", &"holds", arsenal, Roles.wire_ids(), mask, mask_hi)
 
 
 ## [method apply_carry] for a caller that applies a mask every frame (a client's own player): [param memo],
@@ -269,25 +283,13 @@ static func apply_carry_memo(arsenal: GSWeaponArsenal, mask: int, memo: Array, m
 	return changed
 
 
-## Everything [param arsenal] carries of carry word [param word], one bit per weapon.
+## Everything [param arsenal] carries of carry word [param word] (0 or 1), one bit per weapon, stowed ones too.
+# native-twin: GSSimCarryWords.words
 static func carry_mask(arsenal: GSWeaponArsenal, word: int = 0) -> int:
-	if arsenal == null:
+	if arsenal == null or not carry_native():
 		return 0
-
-	# One pass over what is carried, not one `carries` per pack weapon (a dictionary copy and shelf scan
-	# per ~30 ids: 123 us of a 201 us pull on PH, every client frame and every server tick per person).
-	# `weapons_in` is the arsenal's carried set (the one `carried_weight` sums); a bit set twice is set once.
-	var mask := 0
-	var bits := carry_bits(word)
-	var first := word * CARRY_WIRE_BITS
-
-	for s: int in arsenal.slots():
-		for w: GSWeaponSlot in arsenal.weapons_in(s):
-			var i := Roles.wire_index(w.id()) - first
-			if i >= 0 and i < bits:
-				mask |= 1 << i
-
-	return mask
+	var words: PackedInt64Array = ClassDB.class_call_static(&"GSSimCarryWords", &"words", arsenal, Roles.wire_ids())
+	return words[word]
 
 
 ## [method carry_mask] the slow way, one `carries` per wire id: what a suite holds the fast one to.
@@ -316,38 +318,13 @@ static func carry_mask_by_id(arsenal: GSWeaponArsenal, word: int = 0) -> int:
 ## [b]Full magazines on a give[/b]: the ammunition is corrected from the snapshot right
 ## after, and a weapon given empty would read as a reload the player did not ask for.
 ##
-## [b]One pass first[/b] ([member carry_fast]): an arsenal that already carries [param mask] (the case on
-## all but a handful of frames) gives and takes nothing in the full pass either, so [method carry_mask]'s
-## one pass over the carried weapons answers instead of two catalogue scans of every wire id (141 us a
-## call on PH). headless_roles holds the two ways together over random sequences.
+## GameSpice Sim does the takes and gives in one call; an arsenal that already carries [param mask] (the case on
+## all but a handful of frames) has nothing taken or given.
+# native-twin: GSSimCarryWords.apply
 static func apply_carry(arsenal: GSWeaponArsenal, mask: int, mask_hi: int = 0) -> int:
-	if arsenal == null or not arsenal.is_ready():
+	if arsenal == null or not arsenal.is_ready() or not carry_native():
 		return 0
-	if carry_fast and carries_exactly(arsenal, mask, mask_hi):
-		return 0
-
-	var ids := Roles.wire_ids()
-	var changed := 0
-
-	var count := mini(ids.size(), 2 * CARRY_WIRE_BITS)
-	for i in range(count):
-		var def := arsenal.catalogue.get_def(ids[i]) if arsenal.catalogue != null else null
-		if def == null:
-			continue
-
-		var held := arsenal.slot_at(def.slot)
-		var word := mask if i < CARRY_WIRE_BITS else mask_hi
-		if (word & (1 << (i % CARRY_WIRE_BITS))) == 0 and held != null and held.id() == ids[i]:
-			var _taken := arsenal.take(def.slot)
-			changed += 1
-
-	for i in range(count):
-		var word := mask if i < CARRY_WIRE_BITS else mask_hi
-		if (word & (1 << (i % CARRY_WIRE_BITS))) != 0 and not arsenal.carries(ids[i]):
-			if arsenal.give(ids[i]).ok:
-				changed += 1
-
-	return changed
+	return ClassDB.class_call_static(&"GSSimCarryWords", &"apply", arsenal, Roles.wire_ids(), mask, mask_hi)
 
 
 # --- Loadout ---------------------------------------------------------------

@@ -74,9 +74,9 @@ static func _launch(vehicle: Object, id: int, round_: Dictionary, owner: Object)
 	spawn.splash_damage = float(round_.damage)
 	spawn.owner_entity = id
 	spawn.tick = tick
-	game.projectiles.launch(spawn)
 	# The weapon catalogue has no def for a vehicle's shell, which is where projectiles read this.
-	game.projectiles.flying().back().explodes = true
+	spawn.meta[&"explodes"] = true
+	game.projectiles.launch(spawn)
 
 
 ## The crew's mind for a riding bot. Adds its row for GSSimVehicleMatch.crew to [param rows]: `[id, seat, vehicle,
