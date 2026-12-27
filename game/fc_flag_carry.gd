@@ -68,18 +68,6 @@ static func allowed_slots() -> Array[int]:
 	return [AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE, AwWeaponIds.thrown_slot()]
 
 
-## Both ends, before the arsenal runs: a carrier's slot keys only reach one-handed items, and a two-handed one in hand is put away.
-static func filter_command(player, cmd: GSWeaponCommand) -> void:
-	if not player.flag_one_hand or player.arsenal == null:
-		return
-	var arsenal: GSWeaponArsenal = player.arsenal
-	var owned: Array[int] = []
-	for s in allowed_slots():
-		if arsenal.has_slot(s):
-			owned.append(s)
-	restrict(arsenal, cmd, owned)
-
-
 ## Keeps [param cmd] to the carried slots [param owned]: a key for another is dropped, the wheel goes round these, and a
 ## hand holding none of them takes the first.
 static func restrict(arsenal: GSWeaponArsenal, cmd: GSWeaponCommand, owned: Array[int]) -> void:

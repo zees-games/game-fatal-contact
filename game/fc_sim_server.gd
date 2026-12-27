@@ -499,8 +499,7 @@ func _report(net: GSNetManager) -> void:
 				over += 1
 		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
 			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
-		var paced := _pacer.window(rate)
-		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), paced[FcSimPacer.FRAMES_OVER], paced[FcSimPacer.FRAMES], paced[FcSimPacer.STALL_MAX], paced[FcSimPacer.OVER_MAX], period, _frame_gap_max_usec, tick_max, _step_cap) if _pacer.enabled else "", frames)
+		var behind := behind_line(held, rate, sim_ms, _pacer.window_cause(over, costs.size(), rate, _frame_gap_max_usec, tick_max, _step_cap), frames)
 		_frames = 0
 		_capped_frames = 0
 		_step_cap = Engine.max_physics_steps_per_frame

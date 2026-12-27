@@ -869,14 +869,12 @@ game/fc_player_idle.gd::set_native_shots::hot_gdscript	2
 game/fc_player_idle.gd::set_wide_lanes::hot_gdscript	5
 game/fc_player_idle.gd::tick_idle_batch::hot_gdscript	24
 game/fc_player_net.gd::_angle_code::hot_gdscript	2
-game/fc_player_net.gd::_empty_rollback::hot_gdscript	4
 game/fc_player_net.gd::_follow_empty_hand::hot_gdscript	7
 game/fc_player_net.gd::_hold_subquantum::hot_gdscript	6
 game/fc_player_net.gd::_net_apply_input::hot_gdscript	35
 game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
 game/fc_player_net.gd::_net_state_applied::hot_gdscript	48
-game/fc_player_net.gd::_predict::hot_gdscript	24
 game/fc_player_net.gd::_pull_exact::hot_gdscript	23
 game/fc_player_net.gd::_pull_rest::hot_gdscript	20
 game/fc_player_net.gd::_pulls_now::hot_gdscript	1
@@ -950,15 +948,12 @@ game/fc_player_sim.gd::_aim_holds::hot_gdscript	2
 game/fc_player_sim.gd::_ask_lanes::hot_gdscript	9
 game/fc_player_sim.gd::_fit_hitboxes_k::hot_gdscript	12
 game/fc_player_sim.gd::_idle_hands::hot_gdscript	3
-game/fc_player_sim.gd::_note_switch::hot_gdscript	6
 game/fc_player_sim.gd::_post_head_fast::hot_gdscript	51
 game/fc_player_sim.gd::_refilled_context::hot_gdscript	8
 game/fc_player_sim.gd::_settle_fired_weapon::hot_gdscript	19
-game/fc_player_sim.gd::_settle_turn::hot_gdscript	4
 game/fc_player_sim.gd::_switch_owed::hot_gdscript	6
 game/fc_player_sim.gd::_take_lane::hot_gdscript	14
 game/fc_player_sim.gd::_weapon_context::hot_gdscript	27
-game/fc_player_sim.gd::body_delta::hot_gdscript	26
 game/fc_player_sim.gd::fit_hitboxes_to_crouch::hot_gdscript	6
 game/fc_player_sim.gd::fit_hitboxes_to_stance::hot_gdscript	2
 game/fc_player_sim.gd::head_gate::hot_gdscript	20
@@ -972,7 +967,6 @@ game/fc_player_sim.gd::take_view::hot_gdscript	8
 game/fc_player_sim.gd::tick_idle_row::hot_gdscript	10
 game/fc_player_sim.gd::tick_post::hot_gdscript	4
 game/fc_player_sim.gd::tick_post_head::hot_gdscript	2
-game/fc_player_sim.gd::tick_pre::hot_gdscript	14
 game/fc_player_sim.gd::tick_weapons::hot_gdscript	36
 game/fc_player_sim.gd::wall_shot_strafe::hot_gdscript	3
 game/fc_player_stack.gd::_adopt_match_sides::hot_gdscript	10
@@ -1128,7 +1122,6 @@ game/fc_sim_host.gd::wanted::hot_gdscript	1
 game/fc_sim_host.gd::wanted_for::hot_gdscript	10
 game/fc_sim_owner.gd::_process::hot_gdscript	7
 game/fc_sim_owner.gd::owner_peer::hot_gdscript	4
-game/fc_sim_pacer.gd::note_tick::hot_gdscript	4
 game/fc_sim_server.gd::_adapt_to_load::hot_gdscript	17
 game/fc_sim_server.gd::_arg::hot_gdscript	3
 game/fc_sim_server.gd::_per_tick::hot_gdscript	1

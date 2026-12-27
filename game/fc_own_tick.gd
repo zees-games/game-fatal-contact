@@ -1,0 +1,26 @@
+extends RefCounted
+## One player's own tick, new and replayed, in one gs-sim call ([code]GSSimOwnTick[/code], gs-sim API 202): the weapon
+## clocks a replay starts from, the view, the body tier, the movement command, the controller and all up to the weapon in
+## hand. gs-sim calls the map's volumes, the hands, the muzzle and the rig by name. This only makes it.
+
+const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcNativeVitals := preload("fc_native_vitals.gd")
+
+## A player whose script overrides one of these ticks through its own functions, so the override runs.
+const HOOKS: PackedStringArray = ["simulate_tick", "tick_pre", "body_delta", "tick_post", "tick_post_head", "_post_tail"]
+
+## gs-sim's [code]GSSimOwnTick[/code]. The game needs it: there is no script tick behind it.
+static var native: Object = setup()
+
+
+static func setup() -> Object:
+	if not (ClassDB.class_exists(&"GSSimOwnTick") and ClassDB.class_has_method(&"GSSimOwnTick", &"predict")):
+		push_error("gs-sim lacks GSSimOwnTick (API 202): no player can tick")
+		return null
+	var out: Object = ClassDB.instantiate(&"GSSimOwnTick")
+	var here := (FcFrameProbe as Script).resource_path.get_base_dir()
+	# Loaded when first asked, not preloaded: the player's script reaches this one.
+	out.setup(func(player: Object) -> bool: return not GSNativeHooks.overridden(player, load(here.path_join("fc_player_sim.gd")), HOOKS, "own tick"),
+		func() -> GSWeaponOutcome: return GSWeaponOutcome.nothing("Dead."),
+		FcFrameProbe, FcNativeVitals, AwWeaponIds, Vector2i(AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE))
+	return out

@@ -115,6 +115,14 @@ func reset_window() -> void:
 		_native.call(&"reset_window")
 
 
+## [method cause] of this window, or nothing without the pacer.
+func window_cause(over: int, n: int, rate: int, gap_max: int, tick_max: int, step_cap: int) -> String:
+	if not enabled:
+		return ""
+	var w := window(rate)
+	return cause(over, n, w[FRAMES_OVER], w[FRAMES], w[STALL_MAX], w[OVER_MAX], 1000000 / maxi(rate, 1), gap_max, tick_max, step_cap)
+
+
 ## The likely cause of a window that fell behind: a tick dearer than its budget, a descheduled thread (CPU contention), overshooting sleeps (a coarse
 ## timer), or none seen. [param over] of [param n] ticks, or [param frames_over] of [param frames] frames, cost more than the budget; the times are
 ## usec against [param period].

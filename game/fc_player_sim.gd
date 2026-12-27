@@ -3,9 +3,8 @@
 ## the body's presentation ([code]fc_player_body.gd[/code]).
 extends "fc_player_body.gd"
 
-const FcNativeVitals := preload("fc_native_vitals.gd")
+const FcOwnTick := preload("fc_own_tick.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
-const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
@@ -72,22 +71,9 @@ static var idle_row_lane := GSAddonApi.build_level("fc_weapons") >= 33
 
 ## Advances the player one tick. [b]The order is not arbitrary.[/b] Movement runs first so the shot leaves from where the
 ## player ends the tick: half a tick of movement at Fatal Contact speeds is fifteen centimetres, which at range is a miss.
-func simulate_tick(
-	tick: int,
-	delta: float,
-	movement_command: GSFpsCommand,
-	combat_command: GSWeaponCommand
-) -> GSWeaponOutcome:
-	if not health.alive:
-		return GSWeaponOutcome.nothing("Dead.")
-	if chute_worn: chute.update(controller.motor, controller.state, movement_command)
-	tick_pre(tick, movement_command)
-	var t_ctl := Time.get_ticks_usec()
-	var d := body_delta(tick, delta, movement_command)
-	if d > 0.0:
-		controller.simulate_tick(tick, d)
-	FcFrameProbe.add(&"p_controller", t_ctl)
-	return tick_post(tick, delta, combat_command)
+# native-twin: GSSimOwnTick.simulate
+func simulate_tick(tick: int, delta: float, movement_command: GSFpsCommand, combat_command: GSWeaponCommand) -> GSWeaponOutcome:
+	return FcOwnTick.native.simulate(self, tick, delta, movement_command, combat_command)
 
 
 ## Body tiers (gs-bot 23, on above bot_tier_body_above players): ticks between this bot's motor ticks, written by [code]FcBots[/code]
@@ -110,34 +96,9 @@ var body_d := 0.0
 ## The motor's delta this tick: [param delta] at full rate; 0.0 when the body sits out under [member body_every] (view and tick
 ## count still advance); else the ticks since its last motor tick times [param delta]. Any edge ticks at once: a button change,
 ## a waiting push, or anything but walking on the ground (air, slide, wall run, ladder, swim).
+# native-twin: GSSimOwnTick.body
 func body_delta(tick: int, delta: float, command: GSFpsCommand) -> float:
-	var gap := tick - body_last_tick
-	if body_last_tick < 0 or gap <= 0 or gap > BODY_MAX_GAP:
-		body_last_tick = tick
-		body_d = delta
-		return delta
-	var s := controller.state
-	if body_cols:
-		# The state's columns ([code]GSFpsStateColumns[/code], gs-player-controller 36), fetched by name so older builds parse.
-		var f: PackedFloat64Array = s.get(&"_f")
-		if gap >= body_every or command.buttons != int(f[13]) or controller.has_external_velocity() \
-				or int(f[9]) != GSFpsState.Mode.GROUND or f[17] >= 0.0 or f[22] >= 0.0:
-			body_last_tick = tick
-			body_d = delta * float(gap)
-			return body_d
-		f[12] = command.yaw
-	elif gap >= body_every or command.buttons != s.previous_buttons or controller.has_external_velocity() \
-			or not s.is_grounded() or s.is_sliding() or s.is_wall_running():
-		body_last_tick = tick
-		body_d = delta * float(gap)
-		return body_d
-	else:
-		s.yaw = command.yaw
-	s.pitch = command.pitch
-	s.tick += 1
-	body_skipped += 1
-	body_d = 0.0
-	return 0.0
+	return FcOwnTick.native.body(self, tick, delta, command)
 
 
 ## What this tick's controller cost before the motor (the batched loop's).
@@ -145,26 +106,9 @@ var ctl_usec := 0
 
 
 ## [method simulate_tick] up to the controller's tick; the game's batched loop runs the controller's two halves itself.
+# native-twin: GSSimOwnTick.pre
 func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
-	var fine := FcFrameProbe.fine
-	var t_fine := Time.get_ticks_usec() if fine else 0
-	# Where the tick starts, for the pushes: "was this player in a booster last tick" is
-	# asked of this position rather than remembered. See `fc_map_mechanics.gd`.
-	# The state read once (a named get on the controller) for the start, the yaw and the view below.
-	var s := controller.state
-	_tick_start = s.position
-	_yaw_before_tick = s.yaw
-	# The previous state's position before this tick replaces it: two ticks back after it.
-	# previous_position() (gs-player-controller 25) is render_state(0.0).position without duplicating the state, once per player per tick.
-	_position_two_back = controller.previous_position()
-	ladder.now = tick
-	var view := GSFpsMotor._view_basis(s.yaw, 0.0)
-	var intent: Vector3 = view.right * movement_command.move.x + view.forward * movement_command.move.y
-	ladder.wish = Vector3(intent.x, 0.0, intent.z).normalized()
-	_hull_tick = tick
-	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
-	if fine:
-		FcFrameProbe.add(&"p_pre", t_fine)
+	FcOwnTick.native.pre(self, tick, movement_command)
 
 
 ## [method tick_pre]'s saves for the batched loop's native pass (FcPlayerPass.run_states), which reads the state's columns itself:
@@ -182,7 +126,7 @@ func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array
 	row[at + 4] = movement_command.move.x
 	row[at + 5] = movement_command.move.y
 	_hull_tick = tick
-	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
+	FcOwnTick.native.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
 	row[at] = body_last_tick
 	row[at + 1] = body_every
 	row[at + 2] = controller.current_command.buttons
@@ -240,68 +184,10 @@ func _post_head(tick: int, delta: float) -> void:
 		FcFrameProbe.add(&"p_mechanics", t_mech)
 
 
-# native-twin: GSSimRosterTurn.take_headed (the command, health, muzzle and weapon lanes, from where the volumes left it)
+## The command, health, muzzle and weapon lane from where the volumes left the player; true for the idle row's lane.
+# native-twin: GSSimOwnTick.tail
 func _post_tail(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
-	# Fine clocks (perf_bench --weapon-us) split ph_tail into its command copy, health, muzzle and weapon-lane asks.
-	# Read once: outside a recording the laps below are skipped here, not called to return 0 (a static call each).
-	var fine_tail := FcFrameProbe.fine
-	var t_tail := Time.get_ticks_usec() if fine_tail else 0
-	var t_part := Time.get_ticks_usec() if fine_tail else 0
-
-	var state := controller.state
-
-	# The aim comes from the movement command, not from a second sample (a shot would leave at another angle than the
-	# view's). Copied into this player's own command, which nothing keeps past the tick: no new object per player a tick.
-	_command.slot = combat_command.slot
-	_command.buttons = combat_command.buttons
-	_command.yaw = state.yaw
-	_command.pitch = state.pitch
-	_view_owed = false
-	if not is_nan(late_fire_aim.x):
-		_command.yaw = late_fire_aim.x
-		_command.pitch = late_fire_aim.y
-		late_fire_aim = Vector2(NAN, 0.0)
-	_late_behind_now = late_fire_behind
-	late_fire_behind = 0
-	if not rust_turn:
-		_settle_turn(tick)
-	if flag_one_hand:  # the untyped static call's own first test, here typed: 31 calls a tick for a flag one carries
-		FcFlagCarry.filter_command(self, _command)
-	if chute_worn:
-		FcParachuteMode.filter_command(self, _command)
-	FcGrenadeCook.filter_command(self, _command, tick)
-	aiming = _command.is_pressed(BUTTON_AIM)
-	_flashlight_hands(_command.is_pressed(FcFlashlight.BUTTON), delta)
-	if fine_tail:
-		FcFrameProbe.add(&"pt_command", t_part)
-		t_part = Time.get_ticks_usec()
-
-	if FcNativeVitals.enabled and state_row.owns_regen:
-		if tick >= state_row.regen_at:
-			state_row.step_regen(tick, delta)
-	else:
-		health.tick(tick, delta)
-	if fine_tail:
-		FcFrameProbe.add(&"pt_health", t_part)
-		t_part = Time.get_ticks_usec()
-
-	# Read once: it walks the view's global transform, and the combat origin and the weapon context want the same point.
-	_muzzle = muzzle_position()
-	if _combat != null:
-		_combat.set_authoritative_origin(player_id, _muzzle)
-	if fine_tail:
-		FcFrameProbe.add(&"pt_muzzle", t_part)
-		t_part = Time.get_ticks_usec()
-
-	# The posture feeds the spread (running, air, slide and crouch change the cone): the arsenal asks
-	# [method _idle_posture] for the same fields the context below gets, so a moving player takes this path too.
-	_posture_tick = tick
-	if not rust_turn:
-		_take_lane(tick)
-	if fine_tail:
-		FcFrameProbe.add(&"pt_lanes", t_part)
-		FcFrameProbe.lap(&"ph_tail", t_tail)
-	return (_idle_now or _cool_now) and idle_row_lane and controller != null
+	return FcOwnTick.native.tail(self, tick, delta, combat_command)
 
 
 ## Which weapon lane this tick takes, into [member _idle_now] and [member _cool_now]: one ask of the rig's
@@ -590,13 +476,9 @@ func _switch_owed(slot: int, def: GSWeaponDef) -> int:
 
 
 ## Notes the tick this server's switch was first seen under way, and the slot then in hand, for [method _settle_fired_weapon].
+# native-twin: GSSimOwnTick.note_switch
 func _note_switch(tick: int) -> void:
-	if arsenal == null or not arsenal.is_switching():
-		_switch_seen_tick = -1
-		_switch_seen_from = -1
-	elif _switch_seen_tick < 0:
-		_switch_seen_tick = tick
-		_switch_seen_from = arsenal.current_slot()
+	FcOwnTick.native.note_switch(self, tick)
 
 
 ## The idle (or cooling, [method _would_cool]) weapon tick of a [method tick_post_head] that answered true: [param row]
@@ -615,11 +497,9 @@ func tick_idle_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 
 
 ## What a weapon turn starts with: the switch it may have seen, and the weapon the client fired.
+# native-twin: GSSimOwnTick.settle
 func _settle_turn(tick: int) -> void:
-	_note_switch(tick)
-	if fire_weapon > 0:
-		_settle_fired_weapon(fire_weapon, tick)
-		fire_weapon = 0
+	FcOwnTick.native.settle(self, tick)
 
 
 ## The whole script turn for a player whose turn was left to GSSimWorld ([member rust_turn]), which handed it back.

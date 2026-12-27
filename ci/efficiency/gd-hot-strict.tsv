@@ -456,7 +456,6 @@ game/fc_player_rest_batch.gd::_rows_animate::unported_gdscript	26
 game/fc_player_rest_batch.gd::_rows_clip_arm::unported_gdscript	6
 game/fc_player_rest_batch.gd::_rows_done::unported_gdscript	11
 game/fc_player_sim.gd::_post_head::unported_gdscript	10
-game/fc_player_sim.gd::_post_tail::unported_gdscript	48
 game/fc_presentation_blast_sound.gd::recorded::unported_gdscript	13
 game/fc_presentation_blast_sound.gd::recorded_directory::unported_gdscript	8
 game/fc_presentation_setup.gd::follow_roof::unported_gdscript	7
@@ -537,16 +536,10 @@ game/fc_sim_host.gd::_end_child::unported_gdscript	5
 game/fc_sim_host.gd::apply_start::unported_gdscript	22
 game/fc_sim_host.gd::start_mode::unported_gdscript	2
 game/fc_sim_owner.gd::list_local::unported_gdscript	6
-game/fc_sim_pacer.gd::_wait_path::unported_gdscript	5
-game/fc_sim_pacer.gd::next_deadline::unported_gdscript	5
-game/fc_sim_pacer.gd::pace::unported_gdscript	41
-game/fc_sim_pacer.gd::path::unported_gdscript	1
 game/fc_sim_server.gd::_retier_tick::unported_gdscript	11
 game/fc_sim_watch.gd::_end_process::unported_gdscript	2
 game/fc_sim_watch.gd::_last::unported_gdscript	1
 game/fc_sim_watch.gd::quit_server::unported_gdscript	4
-game/fc_solid_body.gd::apply_movement::unported_gdscript	11
-game/fc_solid_body.gd::covered::unported_gdscript	5
 game/fc_solid_body.gd::height_of::unported_gdscript	1
 game/fc_solid_body.gd::hull_against::unported_gdscript	24
 game/fc_solid_body.gd::hull_at::unported_gdscript	1
