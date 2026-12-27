@@ -2,7 +2,6 @@ extends Node
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcQuietPeers := preload("../game/fc_quiet_peers.gd")
-const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
 
 ## A hosted solo match plays to its end and into the next round, and a server that dies afterwards is named in the log.
@@ -56,8 +55,6 @@ func _arg(flag: String, fallback: String) -> String:
 
 func _run() -> void:
 	print("game-fatal-contact: a hosted match ends and the next round starts")
-	_check(FcSettledPass.rows_of(null).is_empty(), "a native pass that answered null counts as no rows")
-	_check(FcSettledPass.rows_of(PackedFloat64Array([1.0])).size() == 1, "a native pass's rows are kept")
 	_quiet_checks()
 	var bots := _arg("--bots", "7").to_int()
 	FcSimHost.server_log = "user://logs/sim_server_match_end.log"

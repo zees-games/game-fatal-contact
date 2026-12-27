@@ -3,7 +3,6 @@ extends RefCounted
 ## [code]GSSimServerTick.post_head[/code] answers volume skip, hitbox height scale and end feet for every row; a skip row whose
 ## state still stands on those feet takes [code]FcPlayerBody._post_head_fast[/code] (bit for bit: headless_post_head_parity).
 
-const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 
@@ -17,20 +16,6 @@ const OUT := 6
 
 var _rows := PackedFloat64Array()
 var _answered: Array[FcPlayerBody] = []
-var _missing := false
-
-
-## Whether [param native] (the native tick's [code]GSSimServerTick[/code], which owns the motor slots) can answer.
-func ready_on(native: Object) -> bool:
-	if not enabled or native == null:
-		return false
-	if _missing:
-		return false
-	if not native.has_method(&"post_head"):
-		_missing = true
-		GSLog.warn(FcNativePhases.CHANNEL, "sv_native_post_head: gs-sim lacks GSSimServerTick.post_head; the post-head stays in script")
-		return false
-	return true
 
 
 ## Answers this tick's motor rows ([param rows] >= 0, by roster index into [param ids]) after the motor batch ran,
@@ -50,7 +35,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		if rows[i] < 0:
 			continue
 		var player: FcPlayerBody = players[ids[i]]
-		if player._settled_tick == tick or player._quiet_tick == tick:
+		if player._quiet_tick == tick:
 			continue
 		var gate := player.head_gate(tick)
 		if gate < 0.0:

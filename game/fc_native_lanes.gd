@@ -14,14 +14,10 @@ const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
-const FcPlayerRow := preload("fc_player_row.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
-const FcSettledPass := preload("fc_settled_pass.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
-const FcWalkSpans := preload("fc_walk_spans.gd")
 const Batch: Script = preload("res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd")
 
 ## By path: a gs-profiler older than its lanes simply has no such section.
@@ -77,12 +73,9 @@ static func print_bench_end(tick: Object) -> void:
 	var head := FcPostHeadPass.counters(tick)
 	print("FC_NATIVE_TURNS " + " ".join([  # check-logging: allow print (bench end line)
 		"heads=%d/%d" % [head.x, FcPlayerBody.head_script], "head_misses=%d" % head.y, "head_fast=%d" % FcPlayerBody.head_fast,
-		"guns=%d" % FcRosterGuns.ended, "clock_skips=%d" % FcPlayerRow.clock_skips,
+		"guns=%d" % FcRosterGuns.ended,
 		"vitals=%d" % FcNativeVitals.steps, "leave=%d/%d" % [FcRosterLeave.taken, FcRosterLeave.refused],
-		"settled=%d" % FcSettledPass.turns, "quiet=%d" % FcSettledPass.quiets,
-		"spans=%d" % FcWalkSpans.taken, "spans_quiet=%d" % FcWalkSpans.quiet_taken,
-		"lean=%d" % FcWalkRows.left_lean, "lean_quiet=%d" % FcWalkRows.quiet_lean, "walk_ticks=%d" % FcWalkRows.passes,
-		"spread=%d/%d" % [FcSpreadPass.ticks + FcSpreadPass.due_ticks, FcSpreadPass.declines],
+		"spans=%d" % FcWalkRows.taken, "lean_quiet=%d" % FcWalkRows.quiet_lean, "walk_ticks=%d" % FcWalkRows.passes,
 		"hull_rows=%d" % FcHullGrid.batch_rows, "hull_faults=%d" % FcHullGrid.batch_faults,
 		"proj_ticks=%d" % FcBotContacts.proj_ticks]))
 

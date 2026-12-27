@@ -8,6 +8,7 @@ const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetCommand := preload("fc_net_command.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
+const FcOwnTick := preload("fc_own_tick.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcWeaponRoles := preload("fc_weapon_roles.gd")
 
@@ -256,57 +257,19 @@ func batch_wants(tick: int, due: bool) -> bool:
 ## the weapon's signals held the whole while: a knife stayed in
 ## the hand after its throw, under a HUD already reading PISTOL, until the next left click.
 ## A gs-net without the flag still gets the old reading.
+# native-twin: GSSimOwnTick.predict
 func _predict(tick: int, delta: float) -> void:
-	var replaying := is_replay(tick)
-	var controller := player.controller
-
-	# The weapon's clocks (cadence, use count, the in-hand bloom) as they were before each tick, put back at a replay's
-	# first tick as the movement is (gs-weapon 62): replayed from the newest state, each replay shed the bloom of ticks
-	# already shed and refused uses the first pass made, and the cone a shot was drawn in drifted from the server's.
-	var arsenal := player.arsenal
-	if arsenal != null and arsenal.has_method(&"rollback_state"):  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-		var slot := tick % WEAPON_ROLLBACK_TICKS
-		if replaying and (not _was_replaying or tick != _last_predicted + 1):
-			var saved: Array = _weapon_rollback[slot]  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-			if not saved.is_empty() and int(saved[0]) == tick:
-				arsenal.call(&"restore_rollback", saved[1])  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-		_weapon_rollback[slot] = [tick, arsenal.call(&"rollback_state")]  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-	_was_replaying = replaying
-	_last_predicted = tick
-
-	if replaying:
-		if player.weapons != null:
-			player.weapons.begin_replay()
-		if controller != null:
-			controller.begin_replay()
-
-	var _outcome := player.simulate_tick(tick, delta, last_move, last_fire)
-
-	if replaying:
-		if player.weapons != null:
-			player.weapons.end_replay()
-		if controller != null:
-			controller.end_replay()
-
-	_newest_simulated = maxi(_newest_simulated, tick)
+	FcOwnTick.native.predict(self, tick, delta)
 
 
-## Ticks of weapon clocks [method _predict] keeps for a replay to start from: two seconds at 64 Hz, past any lead.
-const WEAPON_ROLLBACK_TICKS := 128
-var _weapon_rollback: Array = _empty_rollback()  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-var _was_replaying := false
-var _last_predicted := -1
+## gs-sim's weapon clocks before each predicted tick ([code]GSSimWeaponRollback[/code], made at the first): a replay's
+## first tick puts them back, as the movement is, so it neither sheds a bloom twice nor refuses a use the first pass made.
+var _weapon_rollback: RefCounted = null
+
 
 ## Drops the kept weapon clocks: the tick rate changed, and they are stamped at the old one.
 func forget_rollbacks() -> void:
-	_weapon_rollback = _empty_rollback()
-
-
-static func _empty_rollback() -> Array:  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-	var out: Array = []  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-	out.resize(WEAPON_ROLLBACK_TICKS)
-	out.fill([])  # perf-lint: allow all client weapon-rollback snapshot, one small array per predicted tick; fc-weapons arsenal is an untyped addon object
-	return out
+	_weapon_rollback = null
 
 
 ## Whether a replay would simulate anything: not while dead, when `simulate_tick` returns

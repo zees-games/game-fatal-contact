@@ -4,14 +4,12 @@ extends RefCounted
 ## script holds.
 
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
-const FcWalkViews := preload("fc_walk_views.gd")
 const Roles := preload("fc_weapon_roles.gd")
 
 ## The bits of [code]pull[/code]'s gates.
 const DUE := 1
 const SKIP_IDLE := 2
 const HOLD := 4
-const VIEWS := 8
 
 const NET_HOOKS: PackedStringArray = ["batch_wants", "_pull_rest", "_pull_exact", "_server_owned"]
 
@@ -63,8 +61,6 @@ func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  
 	var bridge: Object = first.bridge
 	var gates := int(hold) * HOLD + int(first.skip_idle_pull) * SKIP_IDLE
 	gates += DUE * int(bridge == null or bridge.snapshot_due())
-	if FcWalkViews.table == table:
-		gates += VIEWS
 	native.carry_table(Roles.wire_ids())
 	var left: PackedInt32Array = native.pull(nets, tick, bridge, batch, table, gates, timer_scale)
 	_left.clear()
@@ -72,7 +68,6 @@ func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  
 		_left.append(nets[i])
 	taken = native.pulled()
 	pulls += taken
-	FcWalkViews.used += native.views()
 	return _left
 
 

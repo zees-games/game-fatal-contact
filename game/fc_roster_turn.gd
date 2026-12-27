@@ -23,7 +23,6 @@ const ACTS := 4
 const VITALS := 8
 const LEAN := 16
 ## Bits of an answer: the turn is taken, someone may have moved, the protection was let go.
-const STIRRED := 2
 const UNPROTECTED := 4
 ## Bits of [code]take_headed[/code]'s answer: the player's own [code]_post_head[/code] ran, and it moved the player.
 const TAKEN := 1
@@ -32,7 +31,6 @@ const CARRIED := 16
 ## gs-player-controller's level whose batch offers its rows to a run ([code]active[/code]), and the run's words after the batch's own.
 const RUN_LEVEL := 81
 const TURNS := 5
-const STIRS := 6
 const LET_GO := 7
 const SPENT := 8
 

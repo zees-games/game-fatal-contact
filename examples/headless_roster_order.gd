@@ -3,7 +3,7 @@ extends "headless_net_base.gd"
 ## differ. gs-sim answers weapon lanes and turns by roster index, and a player handed another's answer has his trigger
 ## taken for a held one and never fires. Every press must fire, and every lane told must be the script's.
 
-const FcLanePass := preload("../game/fc_lane_pass.gd")
+const FcWalkRows := preload("../game/fc_walk_rows.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 
 const BOTS := 12
@@ -52,7 +52,7 @@ func _run() -> void:
 
 	# Unhurtable, not topped up: a headshot kills from full inside one tick, and a dead shooter reads as the fault.
 	player.health.invulnerable = true
-	var passes := FcLanePass.passes
+	var passes := FcWalkRows.passes
 	_presses = 0
 	_pressing = true
 	var spent: int = 0
@@ -71,7 +71,7 @@ func _run() -> void:
 			held.magazine = 12
 			last = 12
 	var pressed := _presses
-	var answered := FcLanePass.passes - passes
+	var answered := FcWalkRows.passes - passes
 	# Apart from the shots: under lane_verify the script's own answer is played, which would hide a wrong lane.
 	FcPlayerBody.lane_misses = 0
 	FcPlayerBody.lane_told = 0
@@ -82,7 +82,7 @@ func _run() -> void:
 	_pressing = false
 
 	_check(player.health.alive, "precondition: the shooter lived through both passes")
-	_check(answered > 0, "precondition: gs-sim answered the weapon lanes (%d passes)" % answered)
+	_check(answered > 0, "precondition: gs-sim answered the walk (%d passes)" % answered)
 	_check(pressed > SLACK and spent >= pressed - SLACK, "every press spends a round on the server (%d of %d)" % [spent, pressed])
 	_check(FcPlayerBody.lane_told > 0, "precondition: lanes were compared (%d)" % FcPlayerBody.lane_told)
 	_check(FcPlayerBody.lane_misses == 0, "every lane told is the script's (%d differ)" % FcPlayerBody.lane_misses)

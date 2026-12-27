@@ -17,9 +17,6 @@ const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
-const FcLanePass := preload("fc_lane_pass.gd")
-const FcSettledPass := preload("fc_settled_pass.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
 const HULL_NEAR_SQ := 144.0
 
@@ -209,7 +206,7 @@ var _player_pass := FcPlayerPass.new()
 ## That call's rows filled from the players' own objects (cvar sv_native_fill), and its input hook.
 var _roster_fill := FcRosterFill.new()
 var _pc_input_fn := Callable()
-## What that call's settled spans leave on their players (cvar sv_native_leave).
+## What that call's settled spans leave on their players.
 var _roster_leave := FcRosterLeave.new()
 ## What finishes the moving and fighting players of that call (cvar sv_native_turn_roster), and its pass for this tick.
 var _roster_turn := FcRosterTurn.new()
@@ -287,16 +284,6 @@ var _head_pass := FcPostHeadPass.new()
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
-## `sv_native_weapon_lanes`: every player's weapon lane in one gs-sim call, run by the first row to finish, when the
-## tick's commands are known.
-var _lane_pass := FcLanePass.new()
-var _lanes_due := false
-## `sv_native_weapon_spread`: resting weapons' spread states, ticked in gs-sim at each [method _flush_posts].
-var _spread_pass := FcSpreadPass.new()
-## `sv_native_settled`: the whole turn of a settled player from one gs-sim answer.
-var _settled_pass := FcSettledPass.new()
-## `sv_native_walk`: neighbouring settled players taken in one gs-sim call.
-var _walk_spans := preload("fc_walk_spans.gd").new()
 ## Every player's lane and turn from gs-sim's own rows (sv_native_walk_rows).
 var _walk_rows := preload("fc_walk_rows.gd").new()
 ## The passes asked again after a player whose motor ran in script (sv_native_walk_held).

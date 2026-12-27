@@ -21,14 +21,14 @@ func follow(arms: GSPlayerViewArms, model: AwViewModel) -> void:
 	_look = arms.look
 	_layer = model.view_layer
 	_built = built
-	put(arms, _layer)
+	put_meshes(arms, _layer)
 
 
 ## Puts every mesh under [param node] on render [param layer] alone (0 leaves them as they are).
-static func put(node: Node, layer: int) -> void:
+static func put_meshes(node: Node, layer: int) -> void:
 	if node == null or layer <= 0:
 		return
 	if node is VisualInstance3D:
 		(node as VisualInstance3D).layers = 1 << (layer - 1)
 	for child: Node in node.get_children():
-		put(child, layer)
+		put_meshes(child, layer)

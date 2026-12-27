@@ -12,8 +12,8 @@ const MASTER := "sv_native_tick"
 const PHASES: Array[Dictionary] = [
 	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity",
 		"sv_native_post_head", "sv_native_lanes", "sv_wide_lanes",
-		"sv_native_weapon_lanes", "sv_native_weapon_spread", "sv_native_fire", "sv_native_vitals",
-		"sv_native_weapon_clock", "sv_native_settled", "sv_native_turns", "sv_native_walk", "sv_native_walk_quiet", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_spread", "sv_native_walk_commands", "sv_native_walk_context", "sv_native_walk_leave", "sv_native_walk_quiet_leave", "sv_native_walk_turns", "sv_native_walk_told", "sv_native_walk_views", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_fill", "sv_native_leave", "sv_native_walk_roster", "sv_native_turn_roster"],
+		"sv_native_fire", "sv_native_vitals",
+		"sv_native_weapon_clock", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_told", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_fill", "sv_native_turn_roster"],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre_states"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,

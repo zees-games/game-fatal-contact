@@ -184,6 +184,8 @@ var _gravity: float = 20.0
 ## Seconds a tick lasts, as the last [method tick] was given it.
 var _tick_seconds: float = 1.0 / 66.0
 var _rows := FcProjectileRows.new()
+## gs-sim's rows of every projectile (GSSimFlights), for the client's view and the gadgets.
+var flights: Object = _rows.native
 
 ## `func() -> Object`: gs-sim's shot walker with every hitbox set posed for now, or null when it cannot hold them
 ## (FcNativeShots.posed). Without it every step is swept here, against the sets as they stand.
@@ -261,7 +263,7 @@ func launch(spawn: GSWeaponSpawn) -> void:
 	f.pass_all = _passes_every_team_mate()
 	if def_of.is_valid() and _combat != null and _combat.is_authority:
 		f.def = def_of.call(spawn)
-	f.enter(_rows.native, _rows.next_id())
+	f.enter(flights, _rows.next_id())
 	_live.append(f)
 	launched.emit(spawn)
 

@@ -312,7 +312,6 @@ game/fc_player_body.gd::_range_held::node_lookup	1
 game/fc_player_body.gd::_wear::alloc	2
 game/fc_player_body.gd::_wear::string_build	1
 game/fc_player_body.gd::present_own_body::alloc	1
-game/fc_player_build.gd::_pose_body::singleton_lookup	1
 game/fc_player_build.gd::_solid_hulls::dynamic_call	1
 game/fc_player_build.gd::_solid_hulls::untyped_array	1
 game/fc_player_build.gd::_use_map_volumes::alloc	2
@@ -322,17 +321,12 @@ game/fc_player_build.gd::give_loadout::alloc	1
 game/fc_player_build.gd::look_down_back_of::dynamic_call	1
 game/fc_player_build.gd::warm_catalogue_step::untyped_array	1
 game/fc_player_figure.gd::<members>::untyped_array	1
-game/fc_player_figure.gd::_animate_windup::dynamic_call	2
-game/fc_player_figure.gd::_place_third_person::singleton_lookup	1
-game/fc_player_figure.gd::close_figure_batch::dynamic_call	1
 game/fc_player_idle.gd::tick_idle_batch::untyped_array	1
 game/fc_player_net.gd::<members>::untyped_array	2
 game/fc_player_net.gd::_follow_empty_hand::dynamic_call	2
 game/fc_player_net.gd::_net_apply_input::untyped_array	1
 game/fc_player_net.gd::_net_interpolated::dynamic_call	1
 game/fc_player_net.gd::describe::untyped_array	1
-game/fc_player_render_state.gd::_render_position::dynamic_call	1
-game/fc_player_sim.gd::body_delta::dynamic_call	1
 game/fc_player_sim.gd::tick_idle_row::dynamic_call	1
 game/fc_player_stack.gd::_adopt_match_sides::string_build	1
 game/fc_player_stack.gd::_generate_sites::alloc	1
@@ -353,9 +347,6 @@ game/fc_player_stack_calls.gd::_traced_sights::untyped_array	1
 game/fc_player_state.gd::<members>::untyped_array	2
 game/fc_player_state.gd::classify_crowd::alloc	1
 game/fc_player_state.gd::classify_crowd::untyped_array	1
-game/fc_player_state.gd::present_crowd::alloc	1
-game/fc_player_state.gd::present_crowd::untyped_array	1
-game/fc_player_state.gd::present_crowd::untyped_var	2
 game/fc_player_state.gd::release_crowd::alloc	1
 game/fc_player_tunables.gd::apply_class_attributes::dynamic_call	1
 game/fc_presentation_vars_and_frame.gd::_space::singleton_lookup	1
@@ -364,9 +355,8 @@ game/fc_presentation_vars_and_frame.gd::on_grenade_fx::untyped_array	1
 game/fc_presentation_vars_and_frame.gd::on_medals::untyped_array	1
 game/fc_presentation_vars_and_frame.gd::without_sky::alloc	1
 game/fc_presentation_vars_and_frame.gd::without_sky::untyped_array	1
-game/fc_projectile_view.gd::<members>::untyped_array	3
+game/fc_projectile_view.gd::<members>::untyped_array	2
 game/fc_projectile_view.gd::_missile::dynamic_call	1
-game/fc_projectile_view.gd::_note_muzzle_start::dynamic_call	1
 game/fc_projectile_view.gd::warm::alloc	1
 game/fc_projectile_view.gd::warm::untyped_array	1
 game/fc_sim_server.gd::_per_tick::untyped_array	1
