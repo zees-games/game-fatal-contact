@@ -27,6 +27,11 @@ CATS = {
     "ui": (-34, -18, 2800, 0.35, 0.8),
     "pickup": (-32, -16, 2800, 0.35, 0.8),
     "ambience": (-42, -26, 2400, 0.50, 99),
+    # Grenade handling (tools/make_grenade_sounds.py): struck steel and timber ring, so they are tonal on purpose; a
+    # steel body scraping and the spoon are bright; the ear ring is one high tone; the fire is a loop.
+    "nade": (-30, -14, 5200, 0.99, 0.8),
+    "ear": (-24, -12, 7000, 0.95, 3.5),
+    "fire": (-34, -20, 3600, 0.50, 99),
 }
 ANNOUNCER = ("first_blood double_kill multi_kill mega_kill ultra_kill monster_kill killing_spree rampage dominating "
              "unstoppable godlike headshot humiliation flawless_victory prepare_to_fight last_man_standing round_over "
@@ -40,7 +45,7 @@ def category(p):
     if s in ANNOUNCER: return "announcer"
     for pre, c in (("step", "move"), ("jump", "move"), ("land", "move"), ("slide", "move"), ("wall", "move"), ("dash", "move"),
                    ("pain", "move"), ("death", "move"), ("impact", "impact"), ("ricochet", "impact"), ("explo", "impact"),
-                   ("pickup", "pickup"), ("amb", "ambience")):
+                   ("pickup", "pickup"), ("amb", "ambience"), ("nade", "nade"), ("ear", "ear"), ("fire", "fire")):
         if s.startswith(pre): return c
     return "ui"
 

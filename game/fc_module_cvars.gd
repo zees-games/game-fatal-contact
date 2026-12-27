@@ -416,13 +416,13 @@ func _add_grenade_cvars() -> void:
 	var replicated := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED
 	var _made := game.grenades_rules.bind_cvars(add_cvar, replicated)
 	_add_rocket_cvars(replicated)
+	preload("fc_projectiles.gd").add_throw_cvars(add_cvar)
 	add_cvar("sv_grenade_utility", "1" if game.utility_grenades else "0",
 		"1 lets players pick flash, smoke and incendiary grenades in the loadout menu",
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			game.utility_grenades = new_value.to_float() != 0.0
 			log_info("utility grenades changed", {"on": game.utility_grenades}))
-
 
 ## `sv_rocket_*` (fc-weapons' `AwRocketRules`, level 27): the single-missile launcher's tube and blast and the
 ## Rocketjump warhead. Replicated, so a client's launcher and warhead carry the same numbers; every change is put

@@ -4,6 +4,7 @@ extends Node
 ## cvars ([FcHurtRules]). Only the view model turns, so aim and bullets are untouched. Runs only while the gun is moving.
 
 const FcPlayer := preload("fc_player.gd")
+const FcConcussion := preload("fc_concussion.gd")
 
 ## Damage that knocks the gun at full strength.
 const FULL_DAMAGE := 40.0
@@ -20,9 +21,22 @@ var model_fn: Callable = Callable()
 
 ## Degrees of pitch (x, muzzle up), yaw (y, muzzle left) and roll (z), and their rates.
 var angle := Vector3.ZERO
+## A close grenade's stun, which also swims the gun.
+var stun := FcConcussion.new()
 var rate := Vector3.ZERO
 
 var _side := 1.0
+
+
+## A grenade went off at [param at]: the stun's strength for the local player, 0 to 1.
+func concuss(at: Vector3) -> float:
+	var body: FcPlayer = local_fn.call() if local_fn.is_valid() else null
+	if body == null or body.camera == null or not body.is_alive():
+		return 0.0
+	var strength: float = stun.blast(at, body.camera.global_position, body.camera.get_world_3d(), rules)
+	if strength > 0.0:
+		set_process(true)
+	return strength
 
 
 ## Listens to [param body]'s hits; harmless to call again.
@@ -79,17 +93,20 @@ func _on_damaged(damage: GSDamage) -> void:
 	push(damage.amount, _side)
 
 
+# hot-script: one rotation write a frame on the held gun; the stun math is GSSimConcussion's
 func _process(delta: float) -> void:
 	var body: FcPlayer = local_fn.call() if local_fn.is_valid() else null
 	var moving := body != null and body.is_alive() and step(delta)
+	if body == null or not body.is_alive():
+		stun.clear()
 	if not moving:
 		angle = Vector3.ZERO
 		rate = Vector3.ZERO
-		set_process(false)
+		set_process(stun.level > 0.0)
 	var model: AwViewModel = model_fn.call() if model_fn.is_valid() else null
 	if model == null:
 		return
 	# Aimed, only a share of it is left, and none through a scope.
 	var share := 0.0 if model.is_scoped() else lerpf(1.0, clampf(rules.sway_aimed, 0.0, 1.0), model.aim_fraction())
-	var turn := angle * share
+	var turn := angle * share + stun.gun
 	model.rotation = Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))

@@ -1,6 +1,7 @@
 extends "fc_client_setup.gd"
 
 const FcFreeCamClip := preload("fc_free_cam_clip.gd")
+const FcProjectiles := preload("fc_projectiles.gd")
 
 ## What the renderer drew last frame, and the lights that cast shadows: the web's budget is draw calls.
 func _render_cost() -> Dictionary:
@@ -73,6 +74,25 @@ func _on_launched(at: Vector3, direction: Vector3, _weapon_id: StringName) -> vo
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if presentation != null:
 		presentation.on_explosion(at, camera_position(), spawn.id)
+		if _hurt_sway != null and _hurt_sway.stun.BLASTS.has(spawn.id):
+			presentation.on_concussed(_hurt_sway.concuss(at))
+
+## A thrown grenade's spoon leaves as it does.
+func _on_thrown(spawn: GSWeaponSpawn) -> void:
+	if presentation != null and spawn.fuse_ticks > 0 and FcProjectiles.THROWN.has(spawn.id):
+		presentation.on_grenade_thrown(spawn.origin)
+
+## A flying grenade struck something ([param heard] above 0, its speed into it) or is rolling (below 0): heard on what
+## it is against.
+# hot-script: a knock or a few rolls a second a grenade, client sound only
+func _on_knocked(at: Vector3, heard: float, away: Vector3) -> void:
+	if presentation == null or player == null or player.camera == null:
+		return
+	var toward := -away if heard > 0.0 else Vector3.DOWN
+	var ray := PhysicsRayQueryParameters3D.create(at - toward * 0.15, at + toward * 0.6)
+	var hit := player.camera.get_world_3d().direct_space_state.intersect_ray(ray)
+	var surface: StringName = &"" if hit.is_empty() else GSAudioFootsteps.surface_of_collider(hit.collider, hit.shape)
+	presentation.on_grenade_knock(at, surface, heard)
 
 ## Where [param id]'s gun muzzle is: the first-person rig's for you in first person (the gun you see), the held gun's for
 ## everyone else and for you in third person ([method muzzle_from_rig]).
@@ -92,9 +112,9 @@ func _muzzle_of_entity(id: int) -> Variant:
 static func muzzle_from_rig(mine: bool, third_person: bool) -> bool:
 	return mine and not third_person
 
-## Points the drawing and the explosions at whichever projectile layer the game has now. Every frame
-## and cheap, because a map change builds a new layer on the authority and a layer connected once at
-## boot would go deaf after the first `changelevel`.
+## Points the drawing and the explosions at whichever projectile layer the game has now. Every frame and cheap: a map
+## change builds a new layer on the authority, and one connected once at boot would go deaf after it.
+# hot-script: signal wiring only, no per-projectile work
 func _watch_projectiles() -> void:
 	var layer: RefCounted = game.projectiles if game != null else null
 
@@ -104,6 +124,8 @@ func _watch_projectiles() -> void:
 			projectile_view.muzzle_of = _muzzle_of_entity
 		if not projectile_view.launched.is_connected(_on_launched):
 			projectile_view.launched.connect(_on_launched)
+		if not projectile_view.knocked.is_connected(_on_knocked):
+			projectile_view.knocked.connect(_on_knocked)
 
 	if layer == _heard_projectiles:
 		return
@@ -112,6 +134,8 @@ func _watch_projectiles() -> void:
 
 	if layer != null and not layer.detonated.is_connected(_on_detonated):
 		layer.detonated.connect(_on_detonated)
+	if layer != null and not layer.launched.is_connected(_on_thrown):
+		layer.launched.connect(_on_thrown)
 
 ## The spectator's key hint: how to leave free flight, or how to start it when this spectator may.
 static func roam_hint_for(roaming: bool, can_roam: bool) -> String:
@@ -624,11 +648,22 @@ func _apply_hit_wobble(now: float) -> void:
 		_sampler.look_at_angles(_sampler.yaw + step.x, _sampler.pitch + step.y)
 
 ## Sways the aim; dead, roaming, in a menu or watching a replay it does not.
+# hot-script: wiring only; the sway and stun math are gs-sim's
 func _apply_aim_sway(delta: float) -> void:
 	var active := player != null and player.is_alive() and (mouse_drives_view() or _touch_on()) and not is_roaming() \
 		and not (killcam != null and killcam.is_playing()) and not (killview != null and killview.is_active())
 	_sway.frame(delta, game, player, _sampler, presentation.audio if presentation != null else null,
 		active and _held(FcBindings.DASH), active)
+	_apply_stun(delta, active)
+
+## A close grenade's swim of the aim ([FcHurtSway.stun]).
+# hot-script: one native call a frame (GSSimConcussion.step does the swim)
+func _apply_stun(delta: float, active: bool) -> void:
+	if _hurt_sway == null or _sampler == null:
+		return
+	var turn: Vector2 = _hurt_sway.stun.step(delta)
+	if active and turn != Vector2.ZERO:
+		_sampler.look_at_angles(_sampler.yaw + turn.x, _sampler.pitch + turn.y)
 
 ## Adds the frame's camera shake. gs-fx computes it; this is the only thing that applies it.
 ## Same rule as gs-spectate's camera: one implementation then serves the play rig, a

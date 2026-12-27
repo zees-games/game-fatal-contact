@@ -135,6 +135,34 @@ class Flying extends RefCounted:
 ## Low into it, because a grenade that comes back off a wall at the speed it went in reads
 ## as rubber; higher along it, so it still rolls into a room rather than dropping dead at
 ## the door it was thrown through.
+## The hand grenades [method _lob] gives an arm's arc.
+const THROWN: Array[StringName] = [&"frag", &"flash", &"smoke", &"incendiary", &"sticky"]
+## Degrees of upward lift on a level or upward throw, and the gravity on a grenade in flight as a share of the game's
+## (`fc_grenade_loft`, `fc_grenade_gravity`). The gravity is a value the launch event carries exactly.
+static var throw_loft := 9.0
+static var throw_gravity := 0.549
+
+## `fc_grenade_loft` and `fc_grenade_gravity` over [member throw_loft] and [member throw_gravity].
+static func add_throw_cvars(add_cvar: Callable) -> void:
+	var loft: GSConVar = add_cvar.call("fc_grenade_loft", str(throw_loft), "Degrees of upward lift a thrown grenade leaves with",
+		GSConVar.FLAG_ARCHIVE)
+	loft.with_range(0.0, 45.0).changed.connect(
+		func(_old: String, new_value: String) -> void: throw_loft = new_value.to_float())
+	var gravity: GSConVar = add_cvar.call("fc_grenade_gravity", str(throw_gravity), "Gravity on a thrown grenade, as a share of the game's",
+		GSConVar.FLAG_ARCHIVE)
+	gravity.with_range(0.1, 2.0).changed.connect(
+		func(_old: String, new_value: String) -> void: throw_gravity = new_value.to_float())
+
+## FC's `GSGrenadeRules` defaults: its own stop rules (`sv_grenade_rest_speed`, `sv_grenade_max_bounces`, set by name
+## since both fields are level 27), and a steel body on the ground, which knocks a few times, then slides and rolls on.
+# hot-script: rules built at setup, never per tick
+static func grenade_rules() -> GSGrenadeRules:
+	var rules := GSGrenadeRules.new()
+	rules.set(&"rest_speed", REST_SPEED)
+	rules.set(&"max_bounces", float(MAX_BOUNCES))
+	rules.bounce = 0.4
+	rules.friction = 0.78
+	return rules
 const RESTITUTION := 0.35
 const SURFACE_KEEP := 0.7
 
@@ -209,7 +237,27 @@ func accept(outcome: GSWeaponOutcome) -> void:
 		launch(spawn)
 
 
+## A hand grenade leaves with an arm's lift and falls slower than a jumping player, so it can be thrown high without
+## being fired like a shot. Only the authority does it; the spawn it sends carries the result.
+func _lob(spawn: GSWeaponSpawn) -> void:
+	if spawn.fuse_ticks <= 0 or not THROWN.has(spawn.id):
+		return
+	spawn.gravity_scale = throw_gravity
+	var speed := spawn.velocity.length()
+	if speed < 0.1:
+		return
+	var flat := Vector2(spawn.velocity.x, spawn.velocity.z)
+	var pitch := atan2(spawn.velocity.y, flat.length())
+	# Looking down, at your feet or round a corner, nothing is lifted.
+	var lift := deg_to_rad(throw_loft) * clampf(1.0 + pitch / deg_to_rad(30.0), 0.0, 1.0)
+	var up := minf(pitch + lift, deg_to_rad(88.0))
+	var along := flat.normalized() * cos(up)
+	spawn.velocity = Vector3(along.x, sin(up), along.y) * speed
+
+
 func launch(spawn: GSWeaponSpawn) -> void:
+	if _combat != null and _combat.is_authority:
+		_lob(spawn)
 	var f := Flying.new()
 	f.spawn = spawn
 	f.position = spawn.origin

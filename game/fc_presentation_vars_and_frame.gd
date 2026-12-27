@@ -1,6 +1,7 @@
 extends "fc_presentation_console_vars.gd"
 
 const FcLoadTimeline := preload("fc_load_timeline.gd")
+const FcGrenadeSounds := preload("fc_grenade_sounds.gd")
 
 ## Once a frame, with where the camera is and which way it is looking.
 func present(delta: float, eye: Vector3, forward: Vector3) -> void:
@@ -131,6 +132,23 @@ func on_explosion(at: Vector3, eye: Vector3, weapon_id: StringName = &"") -> voi
 	var near := 1.0 - clampf(eye.distance_to(at) / EXPLOSION_SHAKE_RANGE, 0.0, 1.0)
 	if near > 0.0:
 		fx.shake.add(EXPLOSION_SHAKE * near * near)
+
+
+## The blast concussed you ([param strength] 0 to 1): your ears ring.
+func on_concussed(strength: float) -> void:
+	if strength > 0.15:
+		audio.play(FcGrenadeSounds.RING, strength)
+
+
+func on_grenade_thrown(at: Vector3) -> void:
+	audio.play_at(FcGrenadeSounds.PIN, at)
+
+
+## A grenade knocked into [param surface] at [param heard] m/s, or (below 0) rolls over it at that speed.
+func on_grenade_knock(at: Vector3, surface: StringName, heard: float) -> void:
+	var rolling := heard < 0.0
+	var loud := clampf(absf(heard) / (6.0 if rolling else 8.0), 0.12, 0.7 if rolling else 1.0)
+	audio.play_at(FcGrenadeSounds.id_of(surface, rolling), at, loud)
 
 
 ## A launcher fired at [param muzzle] (its -Z is the way the round flies): the blast out of the back of the tube.

@@ -48,6 +48,9 @@ const TRAIL_SPREAD := 0.4
 const PUFF_TEXTURE := preload("../scenes/fx/smoke_puff.png")
 ## A round left the muzzle at [param at], flying along [param direction] (a rocket; the client draws the backblast from it).
 signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
+## A fused round struck something or is rolling (gs-sim's reading of its flight): [param heard] is the speed into it,
+## or below 0 the speed it rolls at; [param away] points off the surface.
+signal knocked(at: Vector3, heard: float, away: Vector3)
 ## Entry -> its launch offset (muzzle minus true origin) and the seconds it has been drawn.
 var _from_muzzle: Dictionary = {}
 ## Entry -> its GSSimRoundView (gs-sim), which places the drawn node each frame and eases it off the muzzle; empty without the
@@ -133,7 +136,9 @@ func present(delta: float = 0.0) -> void:
 			_note_muzzle_start(f)
 
 		if _native:
-			_views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
+			var heard: Variant = _views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
+			if heard is float and heard != 0.0:
+				knocked.emit(f.position, heard, _views[f].call(&"impact_normal"))  # perf-lint: allow all only on a knock or a few rolls a second a grenade
 			continue
 
 		var was := node.global_position

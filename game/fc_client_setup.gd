@@ -647,7 +647,7 @@ func _read_fire(move: GSFpsCommand, driven := mouse_drives_view()) -> void:
 	if player != null:
 		player.aim_held = right and aims
 	if _sampler != null:
-		_sampler.look_scale = player.aim_zoom() if player != null else 1.0
+		_sampler.look_scale = (player.aim_zoom() if player != null else 1.0) * (_hurt_sway.stun.look if _hurt_sway != null else 1.0)
 	# On the wire as well, for the server's No Scope medal; nothing simulated reads it.
 	_fire.set_button(FcPlayer.BUTTON_AIM, right and aims)
 	# And on the move command, where the motor slows an aimed player (sv_ads_speed_mult) the same in prediction and on the server.

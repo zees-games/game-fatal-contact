@@ -2,7 +2,7 @@ Audio in Fatal Contact: what plays, where it comes from, and the automatic gates
 
 ## Rules
 
-Every sound in `assets/audio`, except the hurt voices below, is generated: hit sounds by `tools/make_ui_audio.py` (synthesis), spoken lines by `tools/make_announcer.py` (Kokoro-82M `am_michael`, Apache 2.0 weights; see `licence.json`). Nothing is copied or derived from the unlicensed Quake sound packs. Any other sound added later must be generated or verified CC0, with provenance in `licence.json`.
+Every sound in `assets/audio`, except the hurt voices below, is generated: hit sounds by `tools/make_ui_audio.py` (synthesis), spoken lines by `tools/make_announcer.py` (Kokoro-82M `am_michael`, Apache 2.0 weights; see `licence.json`), grenade knocks, rolling, spoon, ear ring and fire by `tools/make_grenade_sounds.py` (synthesis). Nothing is copied or derived from the unlicensed Quake sound packs. Any other sound added later must be generated or verified CC0, with provenance in `licence.json`.
 
 ## Gates (`tools/audio_check.py`)
 

@@ -254,7 +254,7 @@ signal grenade_effect(info: Dictionary)
 var grenades: FcGrenades = null
 ## `sv_grenade_*`, kept across maps so a cvar bound once survives a rebuild. Also how the projectile layer bounces
 ## a fused grenade (fc-weapons level 27), on the server and on a client flying its copy.
-var grenades_rules := _fc_grenade_rules()
+var grenades_rules := FcProjectiles.grenade_rules()
 ## `sv_rocket_*` (fc-weapons' `AwRocketRules`, level 27; null below): the single-missile launcher's tube and blast
 ## and the Rocketjump warhead. Kept across maps, like the grenade rules.
 var rocket_rules: RefCounted = FcRocketJump.make_rules()
@@ -778,15 +778,6 @@ static func parse_streak_rewards(text: String) -> Dictionary[int, String]:
 		if bits.size() == 2 and bits[0].is_valid_int() and int(bits[0]) > 0:
 			out[int(bits[0])] = bits[1].strip_edges()
 	return out
-
-
-## `GSGrenadeRules` with FC's own stop rules as the defaults of `sv_grenade_rest_speed` (1.2 m/s) and
-## `sv_grenade_max_bounces` (12): what `FcProjectiles` always did. Set by name, since both fields are level 27.
-static func _fc_grenade_rules() -> GSGrenadeRules:
-	var rules := GSGrenadeRules.new()
-	rules.set(&"rest_speed", FcProjectiles.REST_SPEED)
-	rules.set(&"max_bounces", float(FcProjectiles.MAX_BOUNCES))
-	return rules
 
 
 ## Re-applies `sv_rocket_*` to the shared weapon and attachment catalogues: on bind and on every change.

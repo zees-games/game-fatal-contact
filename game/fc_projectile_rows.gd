@@ -10,6 +10,9 @@ const CHANNEL := "fc.projectiles"
 const CLASS := &"GSSimFlights"
 ## The class's level this file is written for.
 const API := 1
+## Metres a second into the floor below which a grenade rolls, and the speed it keeps each contact.
+const ROLL_IMPACT := 2.5
+const ROLL_KEEP := 0.93
 
 ## What [method tick] says of a projectile (the class's constants).
 const DUE := 1
@@ -58,6 +61,9 @@ func _init() -> void:
 	native = ClassDB.instantiate(CLASS)
 	_blocked_fn = _blocked
 	_touches = native.has_method(&"set_touch")
+	# A grenade too slow to hop off the floor rolls along it (gs-sim 155).
+	if native.has_method(&"set_roll"):
+		native.call(&"set_roll", ROLL_IMPACT, ROLL_KEEP)
 
 
 ## The id of the next projectile handed over.
