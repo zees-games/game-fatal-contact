@@ -404,7 +404,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 	for kind: StringName in _styles:
 		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
 		if kind == &"heavy":
-			_build_grips(c, Vector3(0.20, 0.62, -0.18), Vector3(0.19, 0.72, -0.18), Vector3(0.20, 0.60, -0.18))
+			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
+			_build_grips(c, Vector3(0.20, 0.68, -0.18), Vector3(0.19, 0.80, -0.18), Vector3(0.20, 0.66, -0.18))
 		elif kind == &"launcher":
 			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
 			_build_grips(c, Vector3(0.29, 0.82, -0.20), Vector3(0.31, 0.88, -0.20), Vector3(0.29, 0.82, -0.20))
@@ -416,7 +417,7 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.swap_grip = Vector3(0.14, 0.66, -0.22)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
-			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.81, -0.19), Vector3(0.13, 0.63, -0.23))
+			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
 			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
 			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
 			if c.id == &"sniper":
@@ -445,7 +446,7 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
-const STOCK_CROUCH_LIFT_DEG := 6.0
+const STOCK_CROUCH_LIFT_DEG := 9.0
 
 
 static func _build_grips(c: Resource, ready: Vector3, aim: Vector3, sprint: Vector3) -> void:
