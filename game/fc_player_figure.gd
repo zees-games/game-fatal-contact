@@ -11,6 +11,7 @@ const HOLD_NONE := 0
 const HOLD_GUN := 1
 const HOLD_MELEE := 2
 const CARRY_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_carry.gd"
+const HoldTuning := preload("fc_hold_tuning.gd")
 ## The carry classes [method _carry_styles] raises to a high ready.
 const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper"]
 
@@ -384,7 +385,7 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
-	_styles_high = out
+	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
 	return _styles_high
 
 
@@ -445,7 +446,7 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	out[&"pistol"] = _sidearm_style()
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
-	return out
+	return HoldTuning.build_tuned_styles(out, "")
 
 
 ## The minigun at the hip, in front of the body. The shared carry held the grip level with the spine, so the firing forearm
