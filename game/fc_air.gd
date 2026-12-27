@@ -9,6 +9,7 @@ extends Node
 ## Disasters are `fc_disasters.gd`, made the first time they are on or a server announces one.
 
 const FcPaths := preload("fc_paths.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const DISASTERS_SCRIPT := "res://game/fc_disasters.gd"
 const DISASTERS_ADDON := "res://addons/natural_disasters/runtime/gs_disaster_manager.gd"
 
@@ -58,6 +59,8 @@ var wind: Vector3:
 var disasters: Node = null
 
 var _rate := 0.0
+## Map id to its climate: a world document is megabytes, so it is read once.
+var _climates := {}
 ## The arguments of the last roll, for the wire: seed, kind, intensity, wind speed, direction and gust.
 var _told: Array = [0, &"off", 0.0, 0.0, -1.0, -1.0]
 
@@ -83,7 +86,7 @@ func begin(owner: Node) -> void:
 func bind_cvars(module: Object) -> void:
 	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY
 	module.add_cvar("sv_weather", String(weather),
-		"Weather of each round: off, random, clear, rain, storm, snow, blizzard or fog", flags).changed.connect(
+		"Weather of each round: off, random, map (what suits the map), clear, rain, storm, snow, blizzard or fog", flags).changed.connect(
 		func(_old: String, text: String) -> void:
 			weather = StringName(text.strip_edges().to_lower())
 			reroll())
@@ -151,8 +154,27 @@ func _roll(next_seed: int) -> void:
 	var speed := wind_speed
 	if speed < 0.0 and not wind_random:
 		speed = 0.0
-	var rolled := &"off" if weather == &"off" else GSWeatherRandom.resolve(next_seed, weather)
+	var rolled := &"off"
+	if weather == GSWeatherRandom.MAP:
+		rolled = GSWeatherRandom.resolve(next_seed, weather, climate())
+	elif weather != &"off":
+		rolled = GSWeatherRandom.resolve(next_seed, weather)
 	_take(next_seed, rolled, intensity, speed, wind_dir, wind_gust, 0.0)
+
+
+## The climate of the map being played, from its manifest and drawn world ([GSWeatherClimate]); temperate without a map.
+func climate() -> StringName:
+	if game == null or game.map == null:
+		return GSWeatherClimate.TEMPERATE
+	var id := String(game.map.id)
+	if not _climates.has(id):
+		var path := String(game.map.manifest_path)
+		var manifest := FcBspMap.read_manifest(path) if FileAccess.file_exists(path) else {}
+		var world_path := FcBspMap.world_prefix(id, path.get_base_dir()) + ".json"
+		var world := FcBspMap.read_manifest(world_path) if FileAccess.file_exists(world_path) else {}
+		_climates[id] = GSWeatherClimate.detect(manifest, id, world)
+		GSLog.info(&"fc.air", "%s is %s: sv_weather map rolls its weather" % [id, _climates[id]])
+	return _climates[id]
 
 
 ## Everything after the roll, the same on both ends. [param since] is how long ago the roll was, in seconds.

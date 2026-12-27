@@ -10,7 +10,7 @@ const FcTestPorts := preload("test_ports.gd")
 
 const SERVER_DIR := "user://fc_air_defaults"
 const SECTIONS := 5
-const CHECKS := 29
+const CHECKS := 31
 
 
 func _ready() -> void:
@@ -119,6 +119,14 @@ func _test_weather() -> void:
 	_cmd("sv_wind_speed 12")
 	_cmd("sv_wind_gust 0")
 	_check(absf(air.wind.length() - 12.0) < 0.5, "sv_wind_speed 12 blows at 12 m/s (%.1f)" % air.wind.length())
+	_cmd("sv_weather map")
+	air.new_round()
+	_check(GSWeatherRandom.KINDS.has(air.kind) and GSWeatherClimate.CLIMATES.has(air.climate()),
+		"sv_weather map rolls a kind for the map's climate (%s, %s)" % [air.climate(), air.kind])
+	air._climates[String(_game.map.id)] = GSWeatherClimate.INDOOR
+	air.new_round()
+	_check(air.kind == &"clear", "an indoor map is always clear")
+	air._climates.clear()
 	_cmd("sv_weather off")
 	_check(air.kind == &"off" and air.snow_depth() == 0.0, "sv_weather off clears the sky")
 	_done()
