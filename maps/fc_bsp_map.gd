@@ -50,7 +50,7 @@ const _RenderCvars := preload("../game/fc_render_cvars.gd")
 ## The map's own mechanics (pushes, water, ladders, conveyors, gravity, hurt) are not left
 ## out, but they are not built here either: [code]fc_map_mechanics.gd[/code] reads the
 ## manifest's `mechanics` block and the player runs it inside the simulated tick
-## ([code]FcPlayer._run_map_mechanics[/code]). Sinking blocks are the one part not ported;
+## ([code]FcPlayer._visit_map_volumes[/code]). Sinking blocks are the one part not ported;
 ## see the game's docs/imported-maps.md.
 
 ## Metres per genre unit: 0.75 inch, the scale these maps were built at. Not the 1-inch

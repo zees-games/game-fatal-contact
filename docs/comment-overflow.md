@@ -338,10 +338,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - Seconds a use press that found nothing to take is tried again every ti...: The press now stays pending; the delay is 0.7 s by default, so this covers it with a margin for the link's round trip.
 
-## `maps/fc_box_grid.gd`
-
-- A uniform grid over the XZ plane that answers "which boxes could touch...: The grid hands back a short candidate list, and the caller runs its own exact test on those, so the answer is the one the linear loop gave. Indexes come back ascending and unique, the order the list holds them in, so a caller that takes the first match, or sums in order, sees what the linear loop saw. Stateless per query (no stamp array), so a threaded tick may share one grid.
-
 ## `maps/fc_map_control_points.gd`
 
 - Maps whose capture-the-flag flags stand on a control point other than...: so its flags stand on the second points, 55-65 m from the spawns, and 25v25 bots take them from the first minute. Remove the entry when the map's `flag_spawns` say this.

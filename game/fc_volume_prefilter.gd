@@ -3,12 +3,13 @@ extends RefCounted
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
-const FcNativePhases := preload("fc_native_phases.gd")
+const FcMapVisit := preload("../maps/fc_map_visit.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 
-## Which players are clear of every map volume this tick (cvar [code]fc_mechanics_native[/code]), asked of gs-sim's [code]GSSimVolumes[/code] once per batched loop or per player ([method mark_one]).
-## A player marked clear skips the pushes, gravity, conveyors, ladders, water and pits in [method FcPlayerBuild.tick_post_head]; the reaches are generous ([constant SLACK]) and
-## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Bit for bit with [method clear_of_script]: [code]headless_mechanics_native_parity[/code].
+## What a map's volumes mean for the players this tick (cvar [code]fc_mechanics_native[/code]): gs-sim's [code]GSSimVolumes[/code] marks the
+## batched players clear of every one ([method mark]), and [method visit] runs them on a player the server's native turn left over, or
+## the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
+## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Held by [code]headless_mechanics_native_parity[/code].
 
 ## The furthest a player may have moved from where the tick started and still take the skip, in metres.
 const SLACK := 1.0
@@ -17,19 +18,17 @@ const BELOW := Vector3(3.0, 3.0, 3.0)
 ## How far above a box's faces a tick start still counts as near it (the hull's height and the swimmer's waist).
 const ABOVE := Vector3(3.0, 5.0, 3.0)
 
-## The kinds of volume [method kinds_near] tells apart, a bit each. BRUSH is a push, gravity or a conveyor.
+## The kinds of volume gs-sim's turn tells apart, a bit each. BRUSH is a push, gravity or a conveyor.
 const BRUSH := 1
 const LADDER := 2
 const WATER := 4
 const PIT := 8
-## Every kind: the script asks them all.
-const ALL := -1
-## What [method kinds_near] adds to a body's exact reach, in metres: far above a float32's error on any map.
+## What gs-sim's turn adds to a body's exact reach, in metres: far above a float32's error on any map.
 const SLOP := 0.05
 ## How far over a box's top the feet still touch it.
 const TOP := maxf(FcMapMechanics.TOUCH_BELOW, FcMapMechanics.STAND_TOLERANCE) + SLOP
 ## The FcMapMechanics methods the skip answers for: a map whose script has its own runs them for every player.
-const HOOKS: PackedStringArray = ["simulate", "acts", "water_holds", "hull_at", "_pushes", "_displace", "_standing_on"]
+const HOOKS: PackedStringArray = ["simulate", "acts", "hull_at"]
 
 ## The FcMap methods it answers for, the same way.
 const MAP_HOOKS: PackedStringArray = ["pit_at"]
@@ -44,10 +43,9 @@ var _gravity := -1
 var _conveyors := -1
 var _water := -1
 var _ladders := -1
-## Whether the library tells the kinds apart (gs-sim API 77).
-var _kinds := false
-## Whether the library marks the players itself, the whole loop in one call.
-var _marks := false
+## The map's own script answers for its mechanics, or for its pits ([constant HOOKS], [constant MAP_HOOKS]).
+var _own_mech := false
+var _own_pits := false
 var _usable := false
 var _boxes := 0
 ## Counts the builds of the set, and what [method on_batch] last told: the build, the batch by instance id, the gravity, the answer.
@@ -56,9 +54,11 @@ var _told_build := -1
 var _told_batch := 0
 var _told_gravity := 0.0
 var _told := false
-var _pair := PackedVector3Array([Vector3.ZERO, Vector3.ZERO])
-var _marked: Array = []
-var _points := PackedVector3Array()
+## [method visit]'s gs-sim call, and what its rows were told from: the build, gravity, ladder reach, waist, and stock modes or not.
+var _visit := FcMapVisit.new()
+var _visit_build := -1
+var _visit_rules := Vector3.ZERO
+var _visit_stock := false
 
 
 ## Every box a map's mechanics or pits can act through.
@@ -92,27 +92,6 @@ static func bits_of(map: Object) -> PackedInt64Array:
 	return out
 
 
-## The script's answer, for the parity suite: 1 where [param point] is clear of every box grown by
-## [param below] under its low corner and [param above] over its high one (a face counts as near), else 0.
-## A point that is not finite is never clear. Boxes of negative size are read as their [method AABB.abs].
-static func clear_of_script(boxes: Array[AABB], points: PackedVector3Array, below: Vector3, above: Vector3) -> PackedByteArray:
-	var out := PackedByteArray()
-	out.resize(points.size())
-	for i in range(points.size()):
-		var p := points[i]
-		var clear := p.is_finite()
-		if clear:
-			for raw in boxes:
-				var b := raw.abs()
-				var lo := b.position - below
-				var hi := b.end + above
-				if p.x >= lo.x and p.x <= hi.x and p.y >= lo.y and p.y <= hi.y and p.z >= lo.z and p.z <= hi.z:
-					clear = false
-					break
-		out[i] = 1 if clear else 0
-	return out
-
-
 ## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
 ## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
 func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
@@ -122,33 +101,8 @@ func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) 
 	if first >= ids.size() or first >= rows.size():
 		return
 	var ready := _ready_for(players[ids[first]]._map)
-	if _marks:
+	if _native != null:
 		_native.mark(tick, ids, players, rows, ready, BELOW, ABOVE)
-		return
-	_mark_script(tick, ids, players, rows, ready)
-
-
-# native-twin: GSSimVolumes.mark
-func _mark_script(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array, ready: bool) -> void:
-	_marked.clear()
-	_points.clear()
-	for i in range(ids.size()):
-		if rows[i] == -1:
-			continue
-		var player: Object = players[ids[i]]
-		player._volumes_asked_tick = tick
-		_marked.append(player)
-		_points.append(player._tick_start)
-	if not ready:
-		return
-	if _boxes == 0:
-		for player: Object in _marked:
-			player._volumes_clear_tick = tick
-		return
-	var clear: PackedByteArray = _native.clear_of(_points, BELOW, ABOVE)
-	for k in range(_marked.size()):
-		if clear[k] == 1:
-			_marked[k]._volumes_clear_tick = tick
 
 
 ## [method mark] for a call that tests the points itself (FcPlayerPass.run_states): whether players on [param map] can be
@@ -172,7 +126,7 @@ func builds() -> int:
 # native-twin: GSSimMotorBatch.set_places
 func on_batch(batch: GSFpsMotorBatch, map: FcMap, gravity: float) -> bool:
 	var native: Object = batch.native()
-	if native == null or map.mechanics == null or _boxes == 0 or not _kinds:
+	if native == null or map.mechanics == null or _boxes == 0:
 		return false
 	var id := native.get_instance_id()
 	if id != _told_batch or _builds != _told_build or gravity != _told_gravity:
@@ -185,73 +139,65 @@ func on_batch(batch: GSFpsMotorBatch, map: FcMap, gravity: float) -> bool:
 	return _told
 
 
-## The one-by-one loop's question, after [param player]'s motor ran: clear when both its tick start and where
-## the motor left it are clear (its [code]_volumes_clear_tick[/code] becomes [param tick]).
-# native-twin: GSSimVolumes.mark_one
-func mark_one(tick: int, player: Object) -> void:
-	player._volumes_asked_tick = tick
-	if not _ready_for(player._map):
-		return
-	if _marks:
-		_native.mark_one(tick, player, BELOW, ABOVE)
-		return
-	if _boxes > 0:
-		if _kinds:
-			if _native.near_bits(player._tick_start, BELOW, ABOVE) != 0 \
-					or _native.near_bits(player.controller.state.position, BELOW, ABOVE) != 0:
-				return
-		else:
-			_pair[0] = player._tick_start
-			_pair[1] = player.controller.state.position
-			var clear: PackedByteArray = _native.clear_of(_pair, BELOW, ABOVE)
-			if clear[0] == 0 or clear[1] == 0:
-				return
-	player._volumes_clear_tick = tick
-
-
-## Kinds of volume [param player] can touch this tick, when [method mark] left it near one: its hull
-## from [param start] to now. A bit of 0 changes nothing; [constant ALL] where the library cannot tell.
-# native-twin: GSSimVolumes.near_bits
-func kinds_near(player: Object, start: Vector3) -> int:
-	if not _ready_for(player._map) or (_boxes > 0 and not _kinds):
-		return ALL
-	var ladder: GSFpsMoveMode = player.ladder
-	var swim: GSFpsSwimMode = player.swim
-	if ladder.get_script() != FcLadderMode or swim.get_script() != GSFpsSwimMode:
-		return ALL
-	var bits := 0
-	if _boxes > 0:
-		var t: GSFpsTunables = player.controller.motor.tunables
-		var feet: Vector3 = player.controller.state.position
-		var side := t.radius + maxf(player.ladder.reach, 0.0) + SLOP
-		var up := maxf(maxf(t.stand_height, t.crouch_height), maxf(swim.waist, FcMap.PIT_BODY)) + SLOP
-		var below := Vector3(side, up, side)
-		var above := Vector3(side, TOP, side)
-		bits = _native.near_bits(feet, below, above)
-		if start != feet:
-			bits |= _native.near_bits(start, below, above)
-	if player.mechanics_verify:
-		_verify_kinds(player, bits, start)
-	return bits
-
-
-## For the parity suite: each kind [param kinds] leaves out, run on the state anyway, must change nothing. The player looks up its own pit.
-# hot-script: runs only under the parity suite's mechanics_verify
-func _verify_kinds(player: Object, kinds: int, start: Vector3) -> void:
+## Runs the map's volumes on [param player], whose motor just moved it from [param start]: [method FcMapVisit.visit]'s answer.
+## A map's or mod's own mechanics, ladder or swim script runs itself, around the rest.
+# native-twin: GSSimMapPlaces.visit
+func visit(player: Object, start: Vector3, delta: float) -> PackedFloat64Array:
+	var map: FcMap = player._map
+	_ready_for(map)
+	if _boxes == 0 and not _own_mech:
+		return FcMapVisit.no_answer
 	var motor: GSFpsMotor = player.controller.motor
 	var state: GSFpsState = player.controller.state
-	var position := state.position
-	var velocity := state.velocity
-	var mode := state.mode
-	player.kinds_checked += 1
-	if kinds & BRUSH == 0:
-		player._map.mechanics.simulate(motor, state, start, 1.0 / 64.0)
-	if kinds & LADDER == 0 and not player.ladder.volumes.is_empty():
-		player.ladder.update(motor, state)
-	if kinds & WATER == 0 and not player.swim.volumes.is_empty():
-		player.swim.update(motor, state)
-	if state.position != position or state.velocity != velocity or state.mode != mode:
-		player.mechanics_misses += 1
+	var ladder: FcLadderMode = player.ladder
+	var swim: GSFpsSwimMode = player.swim
+	var stock: bool = ladder.get_script() == FcLadderMode and swim.get_script() == GSFpsSwimMode
+	var rules := Vector3(motor.tunables.gravity, ladder.reach, swim.waist)
+	if _visit_build != _builds or _visit_rules != rules or _visit_stock != stock:
+		_visit_build = _builds
+		_visit_rules = rules
+		_visit_stock = stock
+		_tell_visit(map, motor, state, ladder, swim)
+	if _own_mech:
+		map.mechanics.simulate(motor, state, start, delta)
+	var out := _visit.visit(motor, state, start, ladder.wish, ladder.now - ladder._jumped_off_tick, delta)
+	if not stock:
+		if not ladder.volumes.is_empty():
+			ladder.update(motor, state)
+		if not swim.volumes.is_empty() and state.mode != ladder.mode_id:
+			swim.update(motor, state)
+	return out
+
+
+## Sends [method visit]'s rows: the map's own, and the ladder and water as a player's stock modes describe them.
+# hot-script: rules once a map or change of a rule, never in a tick
+func _tell_visit(map: FcMap, motor: GSFpsMotor, state: GSFpsState, ladder: FcLadderMode, swim: GSFpsSwimMode) -> void:
+	var rows := FcSurfAhead.places(null if _own_mech else map.mechanics, motor.tunables.gravity)
+	var climb := PackedFloat64Array()
+	var water := PackedFloat64Array()
+	if _visit_stock:
+		ladder._native_tail(state, null, motor, climb, 0)
+		swim._native_tail(state, null, motor, water, 0)
+	rows[0][3] = FcMap.PIT_BODY
+	rows[0][5] = FcLadderMode.GRAB_SPEED
+	rows[0][6] = FcLadderMode.JUMP_OFF_GRACE_TICKS
+	var pits := PackedFloat64Array()
+	for pit: Dictionary in map.pits:
+		var b: AABB = pit["box"]
+		pits.append_array([b.position.x, b.position.y, b.position.z, b.size.x, b.size.y, b.size.z])
+	_visit.set_rows(rows, pits, climb, water)
+
+
+## Sends [param player] where the pit [method visit] found leads, as [method FcMap.pit_at] answers; a jail's by its state at
+## [param tick]. False when the map's own answer is no pit.
+# hot-script: rules only on the tick a pit was found, or for a map script's own pit_at
+func send(player: Object, out: PackedFloat64Array, map: FcMap, feet: Vector3, tick: int) -> bool:
+	var i := -1 if _own_pits else int(out[FcMapVisit.PIT])
+	var pit: Dictionary = map.pit_at(feet, tick) if _own_pits else (map.pits[i] if map.jail == null else map.jail.resolve(i, tick))
+	if pit.is_empty():
+		return false
+	player._volumes_send(pit["to"], float(pit["yaw"]))
+	return true
 
 
 ## Whether the volume set is the one of [param map] and what it holds now. Asked per player per tick: compares, allocates nothing.
@@ -288,24 +234,18 @@ func _build(map: Object) -> bool:
 	_boxes = boxes.size()
 	_builds += 1
 	# A map's own mechanics script may act away from any box: nobody is marked, so it runs for everyone.
-	if GSNativeHooks.overridden(map, FcMap, MAP_HOOKS, "map_pits") \
-			or (mech != null and GSNativeHooks.overridden(mech, FcMapMechanics, HOOKS, "map_mechanics")):
+	_own_pits = GSNativeHooks.overridden(map, FcMap, MAP_HOOKS, "map_pits")
+	_own_mech = mech != null and GSNativeHooks.overridden(mech, FcMapMechanics, HOOKS, "map_mechanics")
+	if _own_pits or _own_mech:
 		_usable = false
 		return false
 	# No volumes: nothing to ask, so no library needed. Otherwise without gs-sim's volumes module nobody is marked.
 	_usable = _boxes == 0 or GSSim.has(&"volumes")
-	if _usable and GSSim.has(&"volumes"):
+	if GSSim.has(&"volumes"):
 		if _native == null:
 			_native = ClassDB.instantiate(&"GSSimVolumes")
-			_kinds = _native.has_method(&"near_bits")
-			_marks = _native.has_method(&"mark")
-			if not _kinds and _boxes > 0:
-				FcNativePhases.warn_lacks("fc_mechanics_native", "GSSimVolumes.near_bits")
 		_native.clear()
-		if _kinds:
-			var bits := bits_of(map)
-			for i in range(_boxes):
-				_native.add_masked(boxes[i], bits[i])
-		else:
-			_native.add_boxes(boxes)
+		var bits := bits_of(map)
+		for i in range(_boxes):
+			_native.add_masked(boxes[i], bits[i])
 	return _usable

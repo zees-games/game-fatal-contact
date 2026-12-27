@@ -46,7 +46,7 @@ Free-for-all maps carry baked `ffa_spawns` (gs-map-convert `tools/bake_ffa_spawn
 
 ## Pits are teleports, and the floor under the map catches
 
-`FcPlayer._follow_map_volumes` runs inside the simulated tick, on the server and in the owning client's prediction alike, so neither end has to tell the other: feet entering a RESPAWN zone are put at its destination facing its yaw, and a player 10 m under the map's bounds is put back at a spawn.
+`FcPlayer._visit_map_volumes` runs inside the simulated tick, on the server and in the owning client's prediction alike, so neither end has to tell the other: feet entering a RESPAWN zone are put at its destination facing its yaw, and a player 10 m under the map's bounds is put back at a spawn.
 
 ## The jail
 
@@ -129,7 +129,7 @@ The use key is one key for two things: `FcWeaponDropWiring.input` asks `map_io.p
 
 Pushes and boosters, water, ladders, conveyors, gravity and hurt volumes from each manifest's `mechanics` block run here. `FcMap.imported` reads it into `FcMap.mechanics`, null on a built-in map, and that null is how every caller knows there is nothing to run.
 
-- **Inside the simulated tick, on both ends.** `FcPlayer.simulate_tick` runs `_run_map_mechanics` after the controller's move and before `_follow_map_volumes`: pushes, then gravity or a conveyor, then the ladder, then water (a ladder wins over water), then the pits. The node is moved after a push so the muzzle and hitboxes follow.
+- **Inside the simulated tick, on both ends.** `FcPlayer.simulate_tick` runs `_visit_map_volumes` after the controller's move, one `GSSimMapPlaces.visit` call (gs-sim API 176; without it the volumes are off and a warning says so): pushes, then gravity or a conveyor, then the ladder, then water (a ladder wins over water), then the pits. The node is moved after a push so the muzzle and hitboxes follow.
 - **The swim and ladder modes are registered on every player on every map** (`controller.extra_modes = [swim, ladder]`, in that order), because a mode's id travels in the state's flags and a client that registered them only on a map with water would misread a swimmer's mode. With no volumes neither is entered and a built-in map moves exactly as before.
 - **Pushes are stateless.** Airdrift keys a push history by `GSFpsState.tick`, which a rewind does not restore. Here "was this player in it last tick" is asked of the hull where the tick started, and a push that displaces a player out of its box hands its velocity over on that same tick, or a floor booster's own displacement carries the player off its end before it throws. (Whether Airdrift's history mispredicts a booster on a connected client is unchecked.)
 - **The ladder's jump-off grace counts the game's tick** (`FcLadderMode.now`, written by the player), for the same reason.

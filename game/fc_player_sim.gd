@@ -140,8 +140,7 @@ func body_delta(tick: int, delta: float, command: GSFpsCommand) -> float:
 	return 0.0
 
 
-## Where this tick started ([method tick_pre]) and what its controller cost before the motor (the batched loop's).
-var _tick_start := Vector3.ZERO
+## What this tick's controller cost before the motor (the batched loop's).
 var ctl_usec := 0
 
 
@@ -268,18 +267,7 @@ func _post_head(tick: int, delta: float) -> void:
 		if fine:
 			FcFrameProbe.add(&"p_hitbox", t_fine)
 		var t_mech := Time.get_ticks_usec()
-		if _volumes_asked_tick != tick and mechanics_native and volume_pre != null:
-			# Its own lap inside p_mechanics (never in p_hitbox), so a recording names the per-player volume ask.
-			var t_mark := Time.get_ticks_usec() if fine else 0
-			volume_pre.mark_one(tick, self)
-			if fine:
-				FcFrameProbe.lap(&"pm_mark", t_mark)
-		var clear := _volumes_skip(tick, _tick_start)
-		_run_map_mechanics(_tick_start, delta, clear)
-		var t_follow := Time.get_ticks_usec() if fine else 0
-		_follow_map_volumes(clear)
-		if fine:
-			FcFrameProbe.lap(&"pm_follow", t_follow)
+		_visit_map_volumes(tick, delta)
 		FcFrameProbe.add(&"p_mechanics", t_mech)
 
 
@@ -474,7 +462,7 @@ func _post_head_fast(tick: int) -> bool:
 		head_script += 1
 	else:
 		return false
-	if head_verify or mechanics_verify:
+	if head_verify:
 		var t := controller.tunables
 		head_checked += 1
 		if skip != _volumes_skip(tick, _tick_start) \

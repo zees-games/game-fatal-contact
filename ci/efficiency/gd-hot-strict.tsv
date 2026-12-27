@@ -509,8 +509,6 @@ game/fc_player_body.gd::_mend_body::unported_gdscript	27
 game/fc_player_body.gd::_show_whole_body::unported_gdscript	5
 game/fc_player_body.gd::fall_body::unported_gdscript	20
 game/fc_player_build.gd::_empty_hands::unported_gdscript	3
-game/fc_player_build.gd::_follow_map_volumes::unported_gdscript	18
-game/fc_player_build.gd::_map_volumes_act::unported_gdscript	13
 game/fc_player_build.gd::_wear_gear::unported_gdscript	4
 game/fc_player_clip_rows.gd::_clip_arm::unported_gdscript	27
 game/fc_player_clip_rows.gd::_clip_figure_plain::unported_gdscript	5
@@ -527,7 +525,7 @@ game/fc_player_rest_batch.gd::_rows_animate::unported_gdscript	26
 game/fc_player_rest_batch.gd::_rows_clip_arm::unported_gdscript	6
 game/fc_player_rest_batch.gd::_rows_done::unported_gdscript	12
 game/fc_player_rest_batch.gd::_rows_tags::unported_gdscript	15
-game/fc_player_sim.gd::_post_head::unported_gdscript	20
+game/fc_player_sim.gd::_post_head::unported_gdscript	10
 game/fc_player_sim.gd::_post_tail::unported_gdscript	48
 game/fc_presentation_blast_sound.gd::recorded::unported_gdscript	13
 game/fc_presentation_blast_sound.gd::recorded_directory::unported_gdscript	8
@@ -561,7 +559,6 @@ game/fc_quiet_peers.gd::heard::unported_gdscript	10
 game/fc_quiet_peers.gd::keeps::unported_gdscript	5
 game/fc_radar_rules.gd::fitted::unported_gdscript	2
 game/fc_radar_rules.gd::held::unported_gdscript	6
-game/fc_radar_rules.gd::inside::unported_gdscript	3
 game/fc_respawn_delay.gd::range_for::unported_gdscript	3
 game/fc_respawn_wire.gd::write_wait::unported_gdscript	5
 game/fc_rocket_jump.gd::apply_rules::unported_gdscript	10
@@ -762,7 +759,6 @@ game/fc_vehicles.gd::vehicle_of_player::unported_gdscript	2
 game/fc_vehicles.gd::watch_sky::unported_gdscript	12
 game/fc_vehicles.gd::water_surface::unported_gdscript	8
 game/fc_volume_prefilter.gd::_ready_for::unported_gdscript	11
-game/fc_volume_prefilter.gd::_verify_kinds::unported_gdscript	14
 game/fc_volume_prefilter.gd::bits_of::unported_gdscript	12
 game/fc_volume_prefilter.gd::can_mark::unported_gdscript	1
 game/fc_volume_prefilter.gd::volumes::unported_gdscript	1
@@ -821,10 +817,6 @@ game/fc_weapon_set.gd::_effective::unported_gdscript	17
 game/fc_weapon_set.gd::choice::unported_gdscript	7
 game/fc_weapon_set.gd::pick::unported_gdscript	3
 game/fc_weapon_skins.gd::_packs::unported_gdscript	13
-maps/fc_box_grid.gd::_cell::unported_gdscript	1
-maps/fc_box_grid.gd::_key::unported_gdscript	1
-maps/fc_box_grid.gd::query::unported_gdscript	21
-maps/fc_box_grid.gd::size::unported_gdscript	1
 maps/fc_bsp_map.gd::ffa_spawns_of::unported_gdscript	6
 maps/fc_bsp_map.gd::flag_homes_of::unported_gdscript	5
 maps/fc_bsp_map.gd::pits_of::unported_gdscript	13
@@ -880,7 +872,6 @@ maps/fc_map_lighting.gd::bounce::unported_gdscript	9
 maps/fc_map_mechanics.gd::acts::unported_gdscript	1
 maps/fc_map_mechanics.gd::is_empty::unported_gdscript	2
 maps/fc_map_mechanics.gd::read_world::unported_gdscript	13
-maps/fc_map_mechanics.gd::water_holds::unported_gdscript	10
 maps/fc_map_mode_audit.gd::_blocked::unported_gdscript	8
 maps/fc_map_mode_audit.gd::_in_any::unported_gdscript	4
 maps/fc_map_mode_audit.gd::_vec::unported_gdscript	2
@@ -903,7 +894,6 @@ maps/fc_map_routes_and_dm_box.gd::add_climb::unported_gdscript	2
 maps/fc_map_routes_and_dm_box.gd::add_out_of_reach::unported_gdscript	2
 maps/fc_map_routes_and_dm_box.gd::dm_box::unported_gdscript	121
 maps/fc_map_routes_and_dm_box.gd::is_imported::unported_gdscript	1
-maps/fc_map_routes_and_dm_box.gd::pit_at::unported_gdscript	8
 maps/fc_map_state.gd::_blank_map::unported_gdscript	1
 maps/fc_map_survey.gd::_is_climb::unported_gdscript	7
 maps/fc_map_survey.gd::_surface_under::unported_gdscript	9

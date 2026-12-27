@@ -774,9 +774,9 @@ func _input(event: InputEvent) -> void:
 		_set_row(posmod(_row - 1, _options().size()))
 	elif event.is_action_pressed(&"ui_down", true):
 		_set_row(posmod(_row + 1, _options().size()))
-	elif event.is_action_pressed(&"ui_left", true) or _key(event, KEY_Q) or _button(event, JOY_BUTTON_LEFT_SHOULDER):
+	elif event.is_action_pressed(&"ui_left", true) or _is_key(event, KEY_Q) or _button(event, JOY_BUTTON_LEFT_SHOULDER):
 		_pick_slot(_slot - 1, false)
-	elif event.is_action_pressed(&"ui_right", true) or _key(event, KEY_E) or _button(event, JOY_BUTTON_RIGHT_SHOULDER):
+	elif event.is_action_pressed(&"ui_right", true) or _is_key(event, KEY_E) or _button(event, JOY_BUTTON_RIGHT_SHOULDER):
 		_pick_slot(_slot + 1, false)
 	elif event.is_action_pressed(&"ui_accept"):
 		_equip()
@@ -792,7 +792,7 @@ func _is_nav(event: InputEvent) -> bool:
 	return event.is_action(&"ui_up") or event.is_action(&"ui_down")
 
 
-static func _key(event: InputEvent, code: Key) -> bool:
+static func _is_key(event: InputEvent, code: Key) -> bool:
 	return event is InputEventKey and (event as InputEventKey).physical_keycode == code
 
 

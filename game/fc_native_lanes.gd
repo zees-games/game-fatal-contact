@@ -131,7 +131,7 @@ static func _turn_why() -> Array[String]:
 		why.append("sv_native_turn_roster 0")
 	if not GSSim.has(&"roster_turn"):
 		why.append("gs-sim has no GSSimRosterTurn")
-	if FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify:
+	if FcPlayerBody.head_verify:
 		why.append("a verify switch runs both paths")
 	if FcRosterTurn.refused > 0:
 		why.append("turns gs-sim handed back (a hook of the player's own, or an event only script handles)")

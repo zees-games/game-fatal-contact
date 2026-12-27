@@ -64,7 +64,7 @@ static func available() -> bool:
 static func wants(lending: bool) -> int:
 	var settles := enabled and lending
 	if not ((settles or turns_enabled) and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and available()) \
-			or FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify or FcPlayerBody.lane_verify:
+			or FcPlayerBody.head_verify or FcPlayerBody.lane_verify:
 		return 0
 	return int(settles) + (2 if turns_enabled and _turns_ok else 0)
 

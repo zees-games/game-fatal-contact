@@ -1,8 +1,9 @@
 extends RefCounted
 
 const FcBspMap := preload("fc_bsp_map.gd")
-const FcBoxGrid := preload("fc_box_grid.gd")
+const FcMapVisit := preload("fc_map_visit.gd")
 const FcMapLayer := preload("../game/fc_map_layer.gd")
+const FcSurfAhead := preload("../game/fc_surf_ahead.gd")
 
 ## What an imported combat surf map's brush entities DO to a player: its pushes, gravity
 ## volumes, conveyors, water, ladders and hurt volumes.
@@ -76,13 +77,9 @@ var hurt: Array[Dictionary] = []        # {box: AABB, damage: float per second, 
 var conveyors: Array[Dictionary] = []   # {box: AABB, push: Vector3 m/s}
 var regen: Array[Dictionary] = []       # {box: AABB, team: int}: resupply lockers, team 0 = either side
 
-## Broadphase grids over the lists above, built on first use and again when a list changes size
-## (a test or [method drop_hurts_holding] edits them). One player tests only the few boxes near it.
-var _grid_push: FcBoxGrid = null
-var _grid_gravity: FcBoxGrid = null
-var _grid_conveyor: FcBoxGrid = null
-var _grid_water: FcBoxGrid = null
-var _near := PackedInt32Array()
+## [method simulate]'s own gs-sim call and what its rows were built from (the list sizes and the gravity).
+var _visit: FcMapVisit = null
+var _told := PackedFloat64Array()
 
 ## Sinking blocks the manifest lists, which this does not run. See the class note.
 var blocks_skipped: int = 0
@@ -164,39 +161,26 @@ static func hull_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: flo
 	return AABB(feet - Vector3(r, TOUCH_BELOW, r), Vector3(r * 2.0, height + TOUCH_BELOW, r * 2.0))
 
 
-## One tick of the pushes, gravity and conveyors on [param state], after the motor has
-## moved it. [param start] is where the player stood when the tick began.
+## One tick of the pushes, gravity and conveyors on [param state], after the motor has moved it. [param start] is where the
+## player stood when the tick began. For a caller that runs these three alone; a player runs all of its map's volumes in one
+## visit (`fc_volume_prefilter.gd`), and a map script that overrides this runs there first.
+# native-twin: GSSimMapPlaces.visit
 func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float) -> void:
 	if motor == null or state.mode == GSFpsState.Mode.NOCLIP:
 		return
+	var g := motor.tunables.gravity
+	if _visit == null or _told[0] != pushes.size() or _told[1] != gravity.size() or _told[2] != conveyors.size() or _told[3] != g:
+		_tell_rows(g)
+	_visit.visit(motor, state, start, Vector3.ZERO, 0, delta)
 
-	var tunables := motor.tunables
-	var hull := hull_at(state.position, tunables, state.crouch_fraction)
 
-	_pushes(motor, state, hull, hull_at(start, tunables, state.crouch_fraction), delta)
-
-	if not state.is_grounded():
-		if gravity.is_empty():
-			return
-		_grid_gravity = _fresh(_grid_gravity, gravity)
-		_grid_gravity.query(hull, _near)
-		for i in _near:
-			var g: Dictionary = gravity[i]
-			if (g["box"] as AABB).intersects(hull):
-				state.velocity.y += (1.0 - float(g["scale"])) * tunables.gravity * delta
-				break
-	else:
-		if conveyors.is_empty():
-			return
-		_grid_conveyor = _fresh(_grid_conveyor, conveyors)
-		var reach := tunables.radius
-		var feet := state.position
-		_grid_conveyor.query(AABB(feet - Vector3(reach, 0.0, reach), Vector3(reach * 2.0, 0.0, reach * 2.0)), _near)
-		for i in _near:
-			var c: Dictionary = conveyors[i]
-			if _standing_on(c["box"], state.position, tunables.radius):
-				_displace(motor, state, c["push"], delta)
-				break
+## Sends [member _visit] these lists.
+# hot-script: rules only when a list or the gravity changed, never per tick
+func _tell_rows(g: float) -> void:
+	_visit = FcMapVisit.new()
+	_told = [pushes.size(), gravity.size(), conveyors.size(), g]
+	var none := PackedFloat64Array()
+	_visit.set_rows(FcSurfAhead.places(self, g), none, none, none)
 
 
 ## Removes every untagged damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room fields
@@ -217,106 +201,6 @@ func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 	var gone := hurt.size() - kept.size()
 	hurt = kept
 	return gone
-
-
-func _pushes(motor: GSFpsMotor, state: GSFpsState, hull: AABB, before: AABB, delta: float) -> void:
-	if pushes.is_empty():
-		return
-
-	var base := Vector3.ZERO
-	var was := Vector3.ZERO
-
-	_grid_push = _fresh(_grid_push, pushes)
-	_grid_push.query(hull.merge(before), _near)
-	for pi in _near:
-		var p: Dictionary = pushes[pi]
-		var box: AABB = p["box"]
-		var push: Vector3 = p["push"]
-		var inside := box.intersects(hull)
-		var was_inside := box.intersects(before)
-
-		if p["once"]:
-			# Added on entering, once: in it now and not where the tick began.
-			if inside and not was_inside:
-				state.velocity += push
-				if push.y > 0.0 and state.is_grounded():
-					motor.set_mode(state, GSFpsState.Mode.AIR)
-			continue
-
-		if inside:
-			base += push
-		if was_inside:
-			was += push
-
-	if base != Vector3.ZERO:
-		if base.y > 0.0 and state.is_grounded():
-			motor.set_mode(state, GSFpsState.Mode.AIR)
-		_displace(motor, state, base, delta)
-
-		# Carried out of it by its own push: the base velocity is the player's from here,
-		# on this tick, because the next one starts outside and would never know. This is
-		# how nearly every booster is left — a floor sheet pushes you off its own end.
-		var after := hull_at(state.position, motor.tunables, state.crouch_fraction)
-		var still := false
-		_grid_push.query(after, _near)
-		for pi in _near:
-			var p: Dictionary = pushes[pi]
-			if not p["once"] and (p["box"] as AABB).intersects(after):
-				still = true
-				break
-		if not still:
-			state.velocity += base
-	elif was != Vector3.ZERO:
-		# Out of it this tick: the base velocity becomes the player's own, which is what
-		# makes a booster a booster rather than a moving walkway.
-		state.velocity += was
-
-
-## Moves [param state] by [param velocity] for one tick through the motor's own sweep,
-## leaving the player's own velocity as it was: a base velocity is not the player's.
-static func _displace(motor: GSFpsMotor, state: GSFpsState, velocity: Vector3, delta: float) -> void:
-	var own := state.velocity
-	state.velocity = velocity
-	motor.move_and_slide(state, delta)
-	state.velocity = own
-
-
-static func _standing_on(box: AABB, feet: Vector3, reach: float) -> bool:
-	if absf(feet.y - box.end.y) > STAND_TOLERANCE:
-		return false
-	return feet.x > box.position.x - reach and feet.x < box.end.x + reach \
-		and feet.z > box.position.z - reach and feet.z < box.end.z + reach
-
-
-static func _boxes_of(rows: Array[Dictionary]) -> Array[AABB]:
-	var out: Array[AABB] = []
-	for r: Dictionary in rows:
-		out.append(r["box"])
-	return out
-
-
-## The grid of [param rows] in [param grid], rebuilt when it is missing or the list changed size.
-static func _fresh(grid: FcBoxGrid, rows: Array[Dictionary]) -> FcBoxGrid:
-	if grid != null and grid.size() == rows.size():
-		return grid
-	var g := FcBoxGrid.new()
-	g.build(_boxes_of(rows))
-	return g
-
-
-## Whether any water box holds [param point] (a waist). [GSFpsSwimMode.update] does nothing for a
-## player the water does not hold, so a caller may skip it for those.
-func water_holds(point: Vector3) -> bool:
-	if water.is_empty():
-		return false
-	if _grid_water == null or _grid_water.size() != water.size():
-		_grid_water = FcBoxGrid.new()
-		_grid_water.build(water)
-	_grid_water.query(AABB(point, Vector3.ZERO), _near)
-	for i in _near:
-		if water[i].has_point(point):
-			return true
-	return false
 
 
 ## A manifest box in metres. `abs()` for [method FcBspMap.bounds_of]'s reason: the

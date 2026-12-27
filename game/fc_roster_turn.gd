@@ -13,7 +13,6 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
-const FcBspMap := preload("../maps/fc_bsp_map.gd")
 ## Places in the rules of [code]GSSimRosterTurn.modes[/code]: the fall speed a ladder is grabbed at, and the ticks after a jump
 ## off one during which it is not.
 const GRAB_SPEED := 5
@@ -37,8 +36,8 @@ const STIRS := 6
 const LET_GO := 7
 const SPENT := 8
 
-const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail", "_post_head", "_run_map_mechanics",
-	"_map_volumes_act", "_follow_map_volumes", "_volumes_skip", "fit_hitboxes_to_stance", "fit_hitboxes_to_crouch"]
+const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail", "_post_head", "_visit_map_volumes",
+	"_volumes_send", "_volumes_skip", "fit_hitboxes_to_stance", "fit_hitboxes_to_crouch"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 ## cvar sv_native_turn_roster: 1 finishes those players in gs-sim, 0 with the script (the fallback).
@@ -69,7 +68,7 @@ var _modes_gravity := NAN
 
 ## The native pass for tick [param tick] of [param map], or null when it is off, gs-sim lacks it or the script has to look on.
 func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictionary) -> Object:
-	if not enabled or _missing or hulls == null or FcPlayerBody.head_verify or FcPlayerBody.mechanics_verify:
+	if not enabled or _missing or hulls == null or FcPlayerBody.head_verify:
 		return null
 	if _native == null:
 		if not GSSim.has(&"roster_turn"):
@@ -127,7 +126,7 @@ func _tell_modes(map: FcMap, any: FcPlayerBody, gravity: float) -> void:
 		climb.clear()
 	var rows := FcSurfAhead.places(map.mechanics, gravity)
 	var rules := rows[0]
-	rules[GRAB_SPEED] = 10.0 * FcBspMap.METRES_PER_UNIT
+	rules[GRAB_SPEED] = FcLadderMode.GRAB_SPEED
 	rules[GRAB_GRACE] = FcLadderMode.JUMP_OFF_GRACE_TICKS
 	_native.modes(rules, rows[1], rows[2], rows[3], climb, swim)
 

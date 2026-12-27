@@ -885,11 +885,9 @@ game/fc_player_build.gd::_catalogue::hot_gdscript	6
 game/fc_player_build.gd::_forget_drawn::hot_gdscript	11
 game/fc_player_build.gd::_movement_body::hot_gdscript	1
 game/fc_player_build.gd::_pose_body::hot_gdscript	24
-game/fc_player_build.gd::_run_map_mechanics::hot_gdscript	18
 game/fc_player_build.gd::_set_rule::hot_gdscript	6
 game/fc_player_build.gd::_solid_hulls::hot_gdscript	1
 game/fc_player_build.gd::_use_map_volumes::hot_gdscript	10
-game/fc_player_build.gd::_verify_clear::hot_gdscript	6
 game/fc_player_build.gd::_volumes_skip::hot_gdscript	9
 game/fc_player_build.gd::apply_class_movement::hot_gdscript	10
 game/fc_player_build.gd::apply_map_movement::hot_gdscript	9
@@ -1383,13 +1381,3 @@ game/fc_weapon_drop_wiring.gd::prewarm_step::hot_gdscript	7
 game/fc_weapon_spawns.gd::_copy_rules::hot_gdscript	5
 game/fc_weapon_spawns.gd::_fill::hot_gdscript	17
 game/fc_weapon_spawns.gd::_physics_process::hot_gdscript	2
-maps/fc_ladder_mode.gd::_away::hot_gdscript	7
-maps/fc_ladder_mode.gd::_simulate::hot_gdscript	30
-maps/fc_ladder_mode.gd::touching::hot_gdscript	6
-maps/fc_map_mechanics.gd::_boxes_of::hot_gdscript	4
-maps/fc_map_mechanics.gd::_displace::hot_gdscript	4
-maps/fc_map_mechanics.gd::_fresh::hot_gdscript	5
-maps/fc_map_mechanics.gd::_pushes::hot_gdscript	38
-maps/fc_map_mechanics.gd::_standing_on::hot_gdscript	4
-maps/fc_map_mechanics.gd::hull_at::hot_gdscript	3
-maps/fc_map_mechanics.gd::simulate::hot_gdscript	27
