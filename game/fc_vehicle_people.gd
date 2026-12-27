@@ -156,17 +156,11 @@ func run_over(delta: float) -> void:
 	if not _crowd_probed:
 		_crowd_probed = true
 		_crowd = Input_.native(&"GSSimVehicleCrowd")
-	if _crowd != null:
-		var pair: Array = _crowd.on_foot(game.players(), owner.seated)
-		_ids = pair[0]
-		_feet = pair[1]
-	else:
-		_ids.clear()
-		_feet.clear()
-		for player in game.players():
-			if player.is_alive() and not owner.seated.has(player.player_id):
-				_ids.append(player.player_id)
-				_feet.append(player.position)
+	if _crowd == null:
+		return
+	var pair: Array = _crowd.on_foot(game.players(), owner.seated)
+	_ids = pair[0]
+	_feet = pair[1]
 	for i in int(_run_over.step(fast, _ids, _feet, delta)):
 		var vehicle = owner.find(_run_over.hit_vehicles[i])
 		var damage := GSDamage.make(String(vehicle.driver()).to_int(), _run_over.hit_ids[i], _run_over.hit_damage[i],

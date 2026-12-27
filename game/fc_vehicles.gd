@@ -14,6 +14,8 @@ const FcPaths := preload("fc_paths.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
 const People := preload("fc_vehicle_people.gd")
 const AirSpace := preload("fc_air_space.gd")
+const FcPlayer := preload("fc_player.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 
 const ROOT := "res://addons/gs_vehicle/"
 ## Metres from a vehicle's hull within which `use` boards it, and from its centre with a gs-vehicle
@@ -49,17 +51,21 @@ var _ground: Node3D = null
 ## Lets aircraft out of an imported map's sky box.
 var _air: Node = null
 var _down := PhysicsRayQueryParameters3D.new()
-## gs-sim's twins of _shoot_vehicles' casts and _enemy_of's scan; null where the library has none.
-var _shots: Object = null
+## gs-sim's passes over every rider, hull and shot, and its scan for a bot's nearest enemy. Without them
+## vehicles stand still (FcNativePhases.warn_off).
+var _rides: Object = null
 var _crowd: Object = null
 var _natives_probed := false
-## How far past its box a hull can still be struck (a turned barrel).
-const HULL_MARGIN := 3.0
+## A jet's virtual stick: what a degree of mouse travel adds, what is left of it a tick later (a mouse only reports
+## movement, so a pull has to be remembered or the jet never rotates off the runway), and the travel in degrees
+## above which it is a recentre, not a move.
+const JET_STICK: Array[float] = [0.25, 0.97, 30.0]
 ## Whether an aircraft is out of the sky box now, so shots pass its walls.
 var sky_open := false
 
 
 func _ready() -> void:
+	_probe_natives()
 	game.toys_clearing.connect(clear)
 	game.toys_built.connect(build)
 	if game.map != null:
@@ -214,25 +220,13 @@ func _player_of(bot: Variant) -> Variant:
 
 
 ## The nearest living enemy's chest, or null.
+# native-twin: GSSimVehicleCrowd.nearest_enemy
 func _enemy_of(bot: Variant, from: Vector3) -> Variant:
 	var me = _player_of(bot)
-	if me == null:
+	if me == null or _crowd == null:
 		return null
-	_probe_natives()
-	if _crowd != null:
-		var found: Variant = _crowd.nearest_enemy(game.players(), me, from, game.team_of)
-		return null if found == null else found.position + Vector3.UP
-	var team: int = game.team_of(me.player_id)
-	var best: Variant = null
-	var best_d := INF
-	for other in game.players():
-		if other == me or not other.is_alive() or (team > 0 and game.team_of(other.player_id) == team):
-			continue
-		var d := from.distance_squared_to(other.position)
-		if d < best_d:
-			best_d = d
-			best = other.position + Vector3.UP
-	return best
+	var found: Variant = _crowd.nearest_enemy(game.players(), me, from, game.team_of)
+	return null if found == null else found.position + Vector3.UP
 
 
 func all_vehicles() -> Array:
@@ -254,15 +248,11 @@ func _on_spawned(vehicle: Object) -> void:
 
 
 ## The map's water surface over (x, z), or NAN where the map has none.
+# native-twin: GSSimVehicleMatch.water_surface
 func water_surface(x: float, z: float) -> float:
-	var best := NAN
-	if game.map == null or game.map.mechanics == null:
-		return best
-	for box: AABB in game.map.mechanics.water:
-		if x >= box.position.x and x <= box.end.x and z >= box.position.z and z <= box.end.z \
-				and not box.end.y <= best:
-			best = box.end.y
-	return best
+	if _rides == null or game.map == null or game.map.mechanics == null:
+		return NAN
+	return _rides.water_surface(game.map.mechanics.water, x, z)
 
 
 func _on_removed(vehicle: Object, _reason: StringName) -> void:
@@ -444,25 +434,28 @@ static func _place(player: Object, at: Vector3) -> void:
 
 ## Before the players move: riders' commands become vehicle commands and are replaced by still ones,
 ## and bots that are boarding or riding are steered by the crew.
+# hot-script: runs once per tick, and loops only over riders who are gone, riding bots' minds and rounds fired
 func before_players(commands: Dictionary) -> void:
-	if spawner == null or not game.is_authority:
+	if spawner == null or not game.is_authority or _rides == null:
 		return
 	_answer_asks()
-	for id: int in seated.keys():
-		var player = game.player_for(id)
-		var vehicle = vehicle_of_player(id)
-		if player == null or not player.is_alive() or vehicle == null or vehicle.seat_of(StringName(str(id))) == &"":
-			if vehicle != null:
-				spawner.ride.exit(vehicle, StringName(str(id)), true)
-			_unseat(id)
-			continue
-		if is_bot(id):
-			Input_.crew(self, commands, id, vehicle)
-		else:
-			Input_.ride(self, commands, id, vehicle)
+	# perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	var out: Array = _rides.ride(spawner, seated, commands, mounts, game.players(), all_vehicles(),
+			game.BOT_SESSION_BASE, Input_._launch.bind(self))
+	for id: int in out[0]:
+		var left = vehicle_of_player(id)
+		if left != null:
+			spawner.ride.exit(left, StringName(str(id)), true)
+		_unseat(id)
+	var rows: Array[Array] = []
+	for id: int in out[1]:
+		Input_.crew(self, id, rows)
+	_rides.crew(rows, commands, mounts, Input_._launch.bind(self))
 	people.walk_bots(commands)
 
 
+## Launches the [id, vehicle, round] rows the seats' guns fired.
+# hot-script: runs once per round fired, not per rider
 ## A server's bots have session ids from BOT_SESSION_BASE; a solo client's offline bots have
 ## small ones and are told apart by the meta the client gives them.
 func is_bot(id: int) -> bool:
@@ -474,35 +467,15 @@ func is_bot(id: int) -> bool:
 
 ## After the players moved: seats carry their riders, mounts turn, the guns' rounds that met a
 ## vehicle hurt it, and the vehicles take their tick.
+# hot-script: runs once per tick, and loops only over mounts that turn themselves (gs-vehicle)
 func after_players(delta: float, shots: Array) -> void:
-	if spawner == null or not game.is_authority:
+	if spawner == null or not game.is_authority or _rides == null:
 		return
-	for id: int in seated:
-		var player = game.player_for(id)
-		var vehicle = vehicle_of_player(id)
-		if player == null or vehicle == null or vehicle.node == null:
-			continue
-		var at: Vector3 = Input_.seat_position(vehicle, seated[id].seat)
-		# The hit zones are fitted from the feet: a sitter in an open seat has them under it, folded as a crouch,
-		# so a shot at the drawn body lands.
-		var seat = vehicle.def.get_seat(seated[id].seat)
-		var sits: bool = seat != null and Input_.seat_pose(seat) != &"stand" and not closed_of(vehicle.def)
-		if sits:
-			var drop: float = player.figure.seat_height() if player.figure != null else 0.45
-			at -= vehicle.node.global_basis.orthonormalized().y * drop
-		player.controller.state.position = at
-		player.controller.state.velocity = Vector3.ZERO
-		player.position = at
-		if sits:
-			player.controller.state.crouch_fraction = 1.0
-			player.fit_hitboxes_to_stance()
+	_rides.seat(seated, game.players(), all_vehicles())
 	for held: RefCounted in mounts.values():
 		held.step(delta)
-	if not shots.is_empty() and not all_vehicles().is_empty():
-		_probe_natives()
-		_load_hulls()
-		for shot in shots:
-			_shoot_vehicles(shot, false)
+	if not shots.is_empty():
+		_shoot_vehicles(shots)
 	people.run_over(delta)
 	if _air != null and game.current_tick() % 4 == 0:
 		watch_sky()
@@ -527,17 +500,9 @@ func _air_space() -> Node:
 
 ## Sky walls stay solid to shots and ground rays until an aircraft is out of the box; server and mirror alike.
 func watch_sky() -> void:
-	if _air == null:
+	if _air == null or _rides == null:
 		return
-	var open := false
-	for vehicle: Object in all_vehicles():
-		if not _flies(vehicle) or vehicle.node == null:
-			continue
-		var out: bool = _air.outside(vehicle.position())
-		open = open or out
-		# Over the ceiling the ground rays must not stand the craft on it.
-		if vehicle.chassis != null and &"ground_mask" in vehicle.chassis:
-			vehicle.chassis.ground_mask = AirSpace.LAYER if out else 1
+	var open: bool = _air.watch(_rides, all_vehicles())
 	if open != sky_open:
 		_open_shots(open)
 
@@ -584,66 +549,41 @@ func leaving(vehicle: Object) -> bool:
 
 
 ## Past the sky box there is no ground: a jet that leaves the combat area is wrecked, and so is a player falling under the map.
+# hot-script: runs once per 16 ticks over an open sky, and loops only over who left the combat area
 func _lose_the_strays() -> void:
-	for vehicle: Object in spawner.all_vehicles():
-		if _flies(vehicle) and _air.lost(vehicle.position()):
-			spawner.damage(vehicle.instance_id, 100000.0, &"0")
-	for player in game.players():
-		if player.is_alive() and not seated.has(player.player_id) and _air.lost(player.position):
-			var damage := GSDamage.make(0, player.player_id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
-			damage.tick = game.current_tick()
-			game.combat.apply_damage(damage)
+	var lost: Array = _rides.strays(all_vehicles(), game.players(), seated, _air.area)
+	for instance: int in lost[0]:
+		spawner.damage(instance, 100000.0, &"0")
+	for id: int in lost[1]:
+		var damage := GSDamage.make(0, id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
+		damage.tick = game.current_tick()
+		game.combat.apply_damage(damage)
 
 
 func _probe_natives() -> void:
-	if not _natives_probed:
-		_natives_probed = true
-		Input_.probe_rider()
-		_shots = Input_.native(&"GSSimVehicleShots")
-		_crowd = Input_.native(&"GSSimVehicleCrowd")
-
-
-## Where every hull is and how far it reaches, for the casts: a pellet near none of them is not cast.
-func _load_hulls() -> void:
-	if _shots == null:
+	if _natives_probed:
 		return
-	var at := PackedVector3Array()
-	var reach := PackedFloat64Array()
-	for vehicle in all_vehicles():
-		if vehicle.node == null:
-			continue
-		var box: AABB = vehicle.hull()
-		at.append(vehicle.node.global_position)
-		reach.append(box.get_center().length() + box.size.length() * 0.5 + HULL_MARGIN)
-	_shots.hulls(at, reach)
+	_natives_probed = true
+	Input_.probe_rider()
+	_crowd = Input_.native(&"GSSimVehicleCrowd")
+	_rides = Input_.native(&"GSSimVehicleMatch")
+	if _rides == null:
+		FcNativePhases.warn_off("vehicles", "GSSimVehicleMatch")
+		return
+	# In order: jump, crouch, sprint, attack, alternate. The right mouse button is the player's aim (BUTTON_AIM), a
+	# bash is BUTTON_ALT: in a seat both are the alternate.
+	var keys := PackedInt64Array([GSFpsCommand.BUTTON_JUMP, GSFpsCommand.BUTTON_CROUCH, GSFpsCommand.BUTTON_SPRINT,
+			GSWeaponCommand.BUTTON_ATTACK, GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM])
+	_rides.setup([load(Input_.COMMAND), GSFpsCommand, GSWeaponCommand], keys, PackedFloat64Array(JET_STICK))
 
 
-## [param fresh] reads the hulls again: the tick's own shots share one reading.
-func _shoot_vehicles(shot: GSShot, fresh := true) -> void:
-	var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
-	_probe_natives()
-	# A library without through() cannot leave the sky walls out: the script casts then.
-	if _shots != null and (not sky_open or _shots.has_method(&"through")):
-		if _shots.has_method(&"through"):
-			_shots.through(_air.world_rid() if sky_open else RID())
-		if fresh:
-			_load_hulls()
-		var directions: Array = shot.pellets if not shot.pellets.is_empty() else [shot.direction]
-		var from := 0
-		while true:
-			var found: Array = _shots.next(space, shot.origin, directions, shot.max_range, from)
-			if found.is_empty():
-				return
-			_struck(shot, found[1])
-			from = int(found[0]) + 1
-	for direction: Vector3 in (shot.pellets if not shot.pellets.is_empty() else [shot.direction]):
-		var query := PhysicsRayQueryParameters3D.create(shot.origin, shot.origin + direction * shot.max_range)
-		if sky_open:
-			query.exclude = [_air.world_rid()]
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			continue
-		_struck(shot, hit.collider)
+## One round's pellets against every hull: a seat's own gun, fired between the ticks' passes.
+## Casts every pellet of [param shots] at the hulls and hurts what each met.
+# hot-script: runs once per tick with shots, and loops only over the hits
+func _shoot_vehicles(shots: Array) -> void:
+	if _rides != null:
+		var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
+		_rides.shoot(space, shots, all_vehicles(), _air.world_rid() if sky_open else RID(), _struck)
 
 
 func _struck(shot: GSShot, collider: Object) -> void:

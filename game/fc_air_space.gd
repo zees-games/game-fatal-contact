@@ -41,10 +41,10 @@ func prepare(world: Node) -> bool:
 	return _copy != null
 
 
-## Whether [param at] is out of the sky box, or about to be.
-func outside(at: Vector3) -> bool:
-	return _copy != null and (at.y > _sky.end.y - EDGE or at.x < _sky.position.x + EDGE or at.x > _sky.end.x - EDGE
-			or at.z < _sky.position.z + EDGE or at.z > _sky.end.z - EDGE)
+## Whether one of [param vehicles] is out of the sky box, or about to be: over the ceiling its ground rays meet the
+## copy, so they do not stand it on the box. [param sim] is a GSSimVehicleMatch.
+func watch(sim: Object, vehicles: Array) -> bool:
+	return _copy != null and sim.watch_sky(vehicles, _sky, EDGE, LAYER)
 
 
 ## Whether an aircraft at [param at] should be told it is leaving the combat area.
@@ -100,6 +100,7 @@ func _build(world: CollisionObject3D) -> void:
 		remove_child(_copy)
 		_copy.queue_free()
 		_copy = null
+		area = AABB()
 	var shapes: Array[CollisionShape3D] = []
 	var sky: Array[CollisionShape3D] = []
 	var bounds := AABB()

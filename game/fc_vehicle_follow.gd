@@ -70,12 +70,3 @@ static func _quiet_into(move: GSFpsCommand, quiet: GSFpsCommand, held_fire: GSWe
 		_native = made if made != null and made.has_method(&"still") else null
 	if _native != null:
 		_native.still(move, quiet, held_fire, fire)
-		return
-	quiet.move = Vector2.ZERO
-	quiet.yaw = move.yaw
-	quiet.pitch = move.pitch
-	quiet.buttons = 0
-	fire.buttons = 0
-	fire.slot = held_fire.slot
-	fire.yaw = held_fire.yaw
-	fire.pitch = held_fire.pitch

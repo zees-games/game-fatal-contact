@@ -78,6 +78,7 @@ static func warn_lacks(cvar: String, class_id: String) -> void:
 
 
 ## Says that [param what] stays off: its code is only in gs-sim's [param class_id]. Each caller asks for its class once.
+# hot-script: hook logs once for a class gs-sim lacks, never in a tick
 static func warn_off(what: String, class_id: String) -> void:
 	GSLog.warn(CHANNEL, "%s: off, gs-sim has no %s (library missing or older)" % [what, class_id])
 

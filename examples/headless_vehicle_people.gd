@@ -180,12 +180,11 @@ func _test_bot_walk() -> void:
 		"%d ticks, from %s to %s, at %s, the car at %s" % [took, from, to, game.player_for(BOT).position, car.position()])
 
 
-## The gs-sim twins of the vehicle paths are what runs, and answer as the scripts do. A library older than level 114
-## has none: the scripts run then, and there is nothing to compare.
+## The vehicle paths are gs-sim's, and answer what the scripts they replaced did.
 func _test_natives() -> void:
 	var api: Script = load("res://addons/gs_sim/gs_sim_api.gd") if ResourceLoader.exists("res://addons/gs_sim/gs_sim_api.gd") else null
-	if not ClassDB.class_exists(&"GSSimVehicleCraft") or api == null or int(api.get_script_constant_map().LEVEL) < 114:
-		print("  skip native vehicle paths: gs-sim older than level 114")
+	if not ClassDB.class_exists(&"GSSimVehicleCraft") or api == null or not ClassDB.class_exists(&"GSSimVehicleMatch"):
+		_check(false, "gs-sim has the vehicle match", "needs level 179")
 		return
 	var car: Object = await _humvee(game.map.spawns[0].origin)
 	if not _check(car != null, "a humvee for the native checks"):
@@ -194,27 +193,23 @@ func _test_natives() -> void:
 	# Loaded here and not preloaded: fc_vehicles 0 loads no vehicle script.
 	var ride: GDScript = load("res://game/fc_vehicle_input.gd")
 	var wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
-	var missing := [ride.rider, veh._shots, veh._crowd, veh.people._crowd, wire].map(func(one: Variant) -> bool: return one == null)
-	if not _check(not missing.has(true), "the vehicle paths run native by default", "rider shots crowd feet wire missing: %s" % [missing]):
+	var missing := [ride.rider, veh._rides, veh._crowd, veh.people._crowd, wire].map(func(one: Variant) -> bool: return one == null)
+	if not _check(not missing.has(true), "the vehicle paths run native by default", "rider match crowd feet wire missing: %s" % [missing]):
 		return
-	_parity_drive(ride, car)
+	_parity_drive(car)
 	_parity_crowd(car)
 	_parity_shots(car)
 	_parity_wire(car, wire)
-	if int(api.get_script_constant_map().LEVEL) < 116:
-		print("  skip native ride, mount, sound and camera paths: gs-sim older than level 116")
-		return
-	ride.probe_rider()
 	if not _check(ride.rider_frame != null, "the rider frame calls run native by default"):
 		return
-	_parity_still(ride)
+	_parity_still()
 	_parity_seat(ride, car)
 	_parity_mounts(car)
 	_parity_eye(car)
 	await _parity_sound(car)
 
 
-func _parity_still(ride: GDScript) -> void:
+func _parity_still() -> void:
 	var move := GSFpsCommand.new()
 	move.yaw = 71.0
 	move.pitch = 3.0
@@ -225,22 +220,12 @@ func _parity_still(ride: GDScript) -> void:
 	held.yaw = 12.0
 	held.pitch = 4.0
 	held.buttons = 3
-	var follow: GDScript = load("res://game/fc_vehicle_follow.gd")
-	var rider: Object = ride.rider_frame
-	var made: Array = []
-	for how: Callable in [ride.quiet_into, follow._quiet_into]:
-		for native: bool in [true, false]:
-			ride.rider_frame = rider if native else null
-			follow._probed = not native
-			follow._native = null
-			var quiet := GSFpsCommand.new()
-			var fire := GSWeaponCommand.new()
-			fire.buttons = 1
-			how.call(move, quiet, held, fire)
-			made.append([quiet.move, quiet.yaw, quiet.pitch, quiet.buttons, fire.slot, fire.yaw, fire.pitch, fire.buttons])
-	ride.rider_frame = rider
-	follow._probed = false
-	_check(made.count(made[0]) == 4 and made[0][1] == 71.0 and made[0][4] == 2, "the still command matches", str(made))
+	var quiet := GSFpsCommand.new()
+	var fire := GSWeaponCommand.new()
+	fire.buttons = 1
+	load("res://game/fc_vehicle_follow.gd")._quiet_into(move, quiet, held, fire)
+	var made: Array = [quiet.move, quiet.yaw, quiet.pitch, quiet.buttons, fire.slot, fire.yaw, fire.pitch, fire.buttons]
+	_check(made == [Vector2.ZERO, 71.0, 3.0, 0, 2, 12.0, 4.0, 0], "the still command keeps only the look", str(made))
 
 
 func _parity_seat(ride: GDScript, car: Object) -> void:
@@ -252,9 +237,8 @@ func _parity_seat(ride: GDScript, car: Object) -> void:
 	add_child(a)
 	add_child(b)
 	rider.seated(a, car.node, seat.attach_path, seat.seat_offset, 0.4, 90.0)
-	ride.rider_frame = null
-	var script: Vector3 = ride.seat_position(car, seat.id)
-	ride.rider_frame = rider
+	var on: Node3D = car.node.get_node_or_null(seat.attach_path) if not str(seat.attach_path).is_empty() else null
+	var script: Vector3 = (on if on != null else car.node).global_transform * seat.seat_offset
 	var hull: Basis = car.node.global_basis.orthonormalized()
 	b.global_basis = hull * Basis(Vector3.UP, deg_to_rad(90.0))
 	b.global_position = script - hull.y * 0.4
@@ -377,32 +361,37 @@ func _parity_sound(car: Object) -> void:
 	await _ticks(1)
 
 
-func _parity_drive(ride: GDScript, car: Object) -> void:
+## A whole rider's tick: the command the hull gets, the stick of a jet, and the still command left for the body.
+func _parity_drive(car: Object) -> void:
 	var move := GSFpsCommand.new()
 	move.yaw = 213.0
 	move.pitch = -8.0
 	move.move = Vector2(0.4, 1.5)
 	move.buttons = GSFpsCommand.BUTTON_JUMP | GSFpsCommand.BUTTON_SPRINT
-	var native: Object = load(ride.COMMAND).new()
-	var script: Object = load(ride.COMMAND).new()
-	var aim: Vector2 = ride.hull_aim(car, deg_to_rad(move.yaw), deg_to_rad(move.pitch))
-	var got: Vector2 = ride.rider.drive(native, car.node.global_basis, move.yaw, move.pitch, move.move, 1 | 4)
-	ride._drive(script, {}, car, move, aim)
-	_check(got.is_equal_approx(aim), "hull aim matches", "%s %s" % [got, aim])
-	var held := {"yaw": 190.0, "pitch": 2.0, "roll": 0.3, "stick": -0.2}
-	var twin := held.duplicate()
-	ride.rider.jet(native, held, move.yaw, move.pitch, ride.JET_GAIN, ride.JET_STICK_HOLD, ride.JET_JUMP_DEG)
-	ride._jet(script, twin, move)
-	var differ := PackedStringArray()
-	for field: StringName in [&"throttle", &"steer", &"handbrake", &"brake", &"stunt", &"boost", &"aim_yaw", &"aim_pitch",
-			&"yaw", &"roll", &"pitch"]:
-		var a: Variant = native.get(field)
-		var b: Variant = script.get(field)
-		if a != null and b != null and not is_equal_approx(float(a), float(b)):
-			differ.append("%s %s %s" % [field, a, b])
-	_check(differ.is_empty(), "drive and jet keys match", ", ".join(differ))
-	for key: String in held:
-		_check(is_equal_approx(held[key], twin[key]), "jet stick %s matches" % key)
+	_put(DRIVER, car.position() + car.node.global_basis.x * 3.0)
+	if not _check(veh.board(game.player_for(DRIVER), car, car.def.seats[0].id), "the driver gets in for the drive check"):
+		return
+	var category: StringName = car.def.category
+	for air: bool in [false, true]:
+		car.def.category = &"air" if air else category
+		veh.seated[DRIVER].merge({"yaw": 190.0, "pitch": 2.0, "roll": 0.3, "stick": -0.2}, true)
+		var commands := {DRIVER: [move, GSWeaponCommand.new()]}
+		var fired: Array[bool] = []
+		var out: Array = veh._rides.ride(veh.spawner, veh.seated, commands, veh.mounts, game.players(), veh.all_vehicles(),
+				game.BOT_SESSION_BASE, func(_vehicle: Object, _id: int, _round: Dictionary) -> void: fired.append(true))
+		_check(out[0].is_empty() and out[1].is_empty() and fired.is_empty(), "a riding human is neither gone, a bot nor firing", str(out))
+		var still: GSFpsCommand = commands[DRIVER][0]
+		_check(still.move == Vector2.ZERO and still.buttons == 0, "the body under the rider is still")
+		var told: Object = car.command
+		_check(is_equal_approx(told.throttle, 1.0) and told.handbrake and told.boost, "the keys reach the hull",
+				"%s %s %s" % [told.throttle, told.handbrake, told.boost])
+	car.def.category = category
+	var held: Dictionary = veh.seated[DRIVER]
+	# 23 degrees right and 10 down at a quarter a degree pin both axes, whatever was left of them.
+	_check(is_equal_approx(held.roll, -1.0) and is_equal_approx(held.stick, -1.0), "the jet stick remembers the pull", str(held))
+	_check(is_equal_approx(held.yaw, 213.0) and is_equal_approx(held.pitch, -8.0), "and where the look was", str(held))
+	veh.spawner.ride.exit(car, StringName(str(DRIVER)), true)
+	veh._unseat(DRIVER)
 
 
 func _parity_crowd(car: Object) -> void:
@@ -417,11 +406,13 @@ func _parity_crowd(car: Object) -> void:
 			feet.append(player.position)
 	_check(pair[0] == ids and pair[1] == feet and not ids.is_empty(), "who is on foot matches", "%s %s" % [pair[0], ids])
 	var native: Variant = veh._enemy_of(DRIVER, car.position())
-	var kept: Object = veh._crowd
-	veh._crowd = null
-	var script: Variant = veh._enemy_of(DRIVER, car.position())
-	veh._crowd = kept
-	_check(native == script, "the nearest enemy matches", "%s %s" % [native, script])
+	var best: Variant = null
+	for player: Variant in game.players():
+		if player.player_id == DRIVER or not player.is_alive() or (game.team_of(DRIVER) > 0 and game.team_of(player.player_id) == game.team_of(DRIVER)):
+			continue
+		if best == null or car.position().distance_squared_to(player.position) < car.position().distance_squared_to(best):
+			best = player.position
+	_check(native == (null if best == null else best + Vector3.UP), "the nearest enemy matches", "%s %s" % [native, best])
 
 
 func _parity_shots(car: Object) -> void:
@@ -435,16 +426,11 @@ func _parity_shots(car: Object) -> void:
 	shot.max_range = 100.0
 	shot.damage = 5.0
 	var health: float = car.health
-	veh._shoot_vehicles(shot)
+	veh._shoot_vehicles([shot])
 	var native: float = health - car.health
 	car.health = health
-	var kept: Object = veh._shots
-	veh._shots = null
-	veh._shoot_vehicles(shot)
-	veh._shots = kept
-	var script: float = health - car.health
-	car.health = health
-	_check(native > 0.0 and is_equal_approx(native, script), "shots on a hull do the same damage", "%s %s" % [native, script])
+	var scale := float(car.def.meta.get("bullet_scale", veh.BULLET_SCALE))
+	_check(is_equal_approx(native, 2.0 * shot.damage * scale), "two of three pellets hurt the hull", "%s, scale %s" % [native, scale])
 
 
 func _parity_wire(car: Object, wire: Object) -> void:
@@ -721,4 +707,4 @@ func _shoot(target: Vector3, from_side: Vector3, distance: float) -> void:
 	shot.max_range = 100.0
 	game.combat.set_authoritative_origin(SHOOTER, shot.origin)
 	game.combat.resolve_shot(shot)
-	veh._shoot_vehicles(shot)
+	veh._shoot_vehicles([shot])
