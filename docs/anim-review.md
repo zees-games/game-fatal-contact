@@ -64,13 +64,13 @@ gs-game's `gs_game_anim_smoothness.gd` judges a clip's bone rotations frame by f
 
 One command, run from the checkout or a worktree:
 
-    tools/hold_lab.sh
+    bash tools/hold_lab.sh
 
 It opens a window on a real match map (its lighting) with real avatar bodies, and drives the figure and view model through the match's own code: pick a weapon id, an avatar, a clip (idle, walk, run, crouch, aim, fire, reload, draw, throw) and a field, move x/y/z, then Save. Save rewrites `game/fc_hold_tuning_data.gd`, which the match reads at start: carry-class style fields (`STYLES`, third person, `high:<class>` for the match bodies) or one weapon's art fields (`ART`: view and world offsets, support grips).
 
 Contact sheets of every weapon on several differently proportioned avatars, rendered on a GPU box:
 
-    tools/hold_lab.sh --sheets [--only <id,id>] [--avatars swat,military,trooper,scout,kenney_a] [--clips idle,aim] [--views front,side,fp,behind]
+    bash tools/hold_lab.sh --sheets [--only <id,id>] [--avatars swat,military,trooper,scout,kenney_a] [--clips idle,aim] [--views front,side,fp,behind]
 
 Sheets land in `screenshots/hold_lab/sheets/`, one row per weapon and one column per avatar. Fix a class or a proportion first; nudge one gun only when the class is right.
 
