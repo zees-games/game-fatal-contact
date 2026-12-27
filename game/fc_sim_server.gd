@@ -165,8 +165,8 @@ func _ready() -> void:
 	FcMenuChoice.apply(server, game.config)
 	if not _apply_cvars(server):
 		return
-	for bot_name in GSBotNames.batch(bots):
-		var _id: int = module.bridge.add_bot(bot_name)
+	for i in bots:
+		var _id: int = module.bridge.add_bot(GSBotNames.pick(game.players().map(func(p) -> String: return p.display_name), i))
 	var owner_node := FcSimOwner.new()
 	owner_node.name = "Owner"
 	add_child(owner_node)
