@@ -19,9 +19,7 @@ game/fc_bot_rows.gd::<members>::untyped_array	1
 game/fc_bot_rows.gd::begin::alloc	1
 game/fc_bot_rows.gd::hand::dynamic_call	1
 game/fc_bot_rows.gd::set_native_think::dynamic_call	2
-game/fc_bot_threads.gd::_decide::alloc	2
-game/fc_bot_threads.gd::_decide::dynamic_call	2
-game/fc_bot_threads.gd::_decide::untyped_array	1
+game/fc_bot_threads.gd::_decide::alloc	1
 game/fc_bot_threads.gd::think_all::alloc	2
 game/fc_bots.gd::<members>::untyped_array	1
 game/fc_bots.gd::_out_pair::alloc	2
@@ -30,7 +28,6 @@ game/fc_bots.gd::_throw::dynamic_call	2
 game/fc_bots.gd::forget::alloc	1
 game/fc_bots.gd::forget::string_build	1
 game/fc_bots.gd::think_begin::alloc	1
-game/fc_bots.gd::unstrand::dynamic_call	2
 game/fc_bots_world.gd::_any_arsenal::dynamic_call	1
 game/fc_bots_world.gd::_class_of::alloc	1
 game/fc_bots_world.gd::_hill_of::dynamic_call	1
@@ -86,8 +83,6 @@ game/fc_client.gd::describe::untyped_array	1
 game/fc_client.gd::toggle_roam::string_build	2
 game/fc_client_frame_presentation.gd::_fly_free_camera::string_build	1
 game/fc_client_frame_presentation.gd::_muzzle_of_entity::dynamic_call	3
-game/fc_client_frame_presentation.gd::_pickup_hint::untyped_array	1
-game/fc_client_frame_presentation.gd::_present_flashlights::alloc	2
 game/fc_client_frame_presentation.gd::_probe_extra::alloc	1
 game/fc_client_frame_presentation.gd::_probe_extra::dynamic_call	2
 game/fc_client_frame_presentation.gd::_probe_extra::untyped_array	1
@@ -114,7 +109,6 @@ game/fc_client_view.gd::_pointer_modal_up::node_lookup	1
 game/fc_client_view.gd::_prepare_killer_arms::dynamic_call	2
 game/fc_client_view.gd::_prepare_killer_arms::node_lookup	1
 game/fc_client_view.gd::_prepare_killer_arms::singleton_lookup	1
-game/fc_client_view.gd::_slide_on_c::string_build	1
 game/fc_client_view.gd::_startup_map::alloc	3
 game/fc_client_view.gd::_take_cmdline_drops::alloc	2
 game/fc_client_view.gd::_take_cmdline_drops::dynamic_call	3
@@ -162,7 +156,6 @@ game/fc_flag_view.gd::_place::untyped_array	1
 game/fc_flag_view.gd::distance_text::string_build	1
 game/fc_flag_view.gd::indicator_on::dynamic_call	1
 game/fc_flag_view.gd::name_of::string_build	1
-game/fc_flag_view.gd::refresh::untyped_array	1
 game/fc_flag_view.gd::see_through::dynamic_call	1
 game/fc_flag_view.gd::warm::dynamic_call	1
 game/fc_flag_view.gd::warm::string_build	1
@@ -170,17 +163,15 @@ game/fc_game.gd::_add_hull::dynamic_call	1
 game/fc_game.gd::_add_hull::untyped_array	1
 game/fc_game.gd::_add_hulls_local::dynamic_call	1
 game/fc_game.gd::_add_hulls_local::untyped_array	1
-game/fc_game.gd::_solid_hulls_for::alloc	2
+game/fc_game.gd::_solid_hulls_for::alloc	1
 game/fc_game.gd::_solid_hulls_for::dynamic_call	1
-game/fc_game.gd::_solid_hulls_for::string_build	1
-game/fc_game.gd::_solid_hulls_for::untyped_array	4
+game/fc_game.gd::_solid_hulls_for::untyped_array	3
 game/fc_game.gd::can_be_harmed::dynamic_call	1
 game/fc_game.gd::describe::untyped_array	1
 game/fc_game.gd::respawn_player::string_build	2
 game/fc_game.gd::solid_hulls_for::untyped_array	1
 game/fc_game.gd::unlag_position_between::dynamic_call	2
 game/fc_game_combat.gd::_demote_for_melee::string_build	1
-game/fc_game_combat.gd::_drop_sweepers::alloc	1
 game/fc_game_combat.gd::_drop_sweepers::untyped_array	1
 game/fc_game_combat.gd::_follow_cvar_source::dynamic_call	2
 game/fc_game_combat.gd::_tick_rest::dynamic_call	1
@@ -250,8 +241,6 @@ game/fc_hud.gd::_present_hints::dynamic_call	1
 game/fc_hud.gd::_present_points::alloc	1
 game/fc_hud.gd::_present_slots::alloc	1
 game/fc_hud.gd::carrying_flag_text::string_build	2
-game/fc_hud.gd::cause_label::alloc	1
-game/fc_hud.gd::cause_label::string_build	2
 game/fc_hud.gd::footprints::alloc	2
 game/fc_hud.gd::footprints::dynamic_call	1
 game/fc_hud.gd::footprints::untyped_array	1
@@ -260,7 +249,7 @@ game/fc_hud.gd::present_portraits::alloc	4
 game/fc_hud.gd::present_portraits::string_build	1
 game/fc_hud.gd::present_portraits::untyped_array	1
 game/fc_hud.gd::present_scores::alloc	3
-game/fc_hud.gd::present_scores::string_build	3
+game/fc_hud.gd::present_scores::string_build	2
 game/fc_hud_app_points.gd::present::dynamic_call	2
 game/fc_hud_app_points.gd::text_of::string_build	1
 game/fc_hud_base.gd::<members>::untyped_array	4
@@ -303,10 +292,8 @@ game/fc_hud_labels.gd::_side_tag::string_build	2
 game/fc_hud_look.gd::<members>::untyped_array	2
 game/fc_hud_look.gd::medal_icon::string_build	1
 game/fc_hud_look.gd::medal_look::untyped_array	1
-game/fc_hud_medal_row.gd::_draw::string_build	1
 game/fc_hud_medal_row.gd::add::alloc	1
 game/fc_hud_medal_row.gd::advance::alloc	1
-game/fc_hud_medal_row.gd::footprint::string_build	1
 game/fc_hud_overlays.gd::_present_hurt::dynamic_call	1
 game/fc_hud_portrait_cache.gd::<members>::untyped_array	1
 game/fc_hud_portrait_cache.gd::_render::alloc	1
@@ -324,11 +311,6 @@ game/fc_kill_pov_view.gd::_killer_look::untyped_array	1
 game/fc_kill_pov_view.gd::_mount_arms::dynamic_call	1
 game/fc_kill_pov_view.gd::_prepare_spare::alloc	1
 game/fc_kill_pov_view.gd::_start::singleton_lookup	1
-game/fc_kill_pov_view.gd::killer_of::dynamic_call	6
-game/fc_kill_pov_view.gd::look_for::alloc	2
-game/fc_kill_pov_view.gd::look_for::dynamic_call	3
-game/fc_kill_pov_view.gd::look_for::string_build	2
-game/fc_kill_pov_view.gd::look_for::untyped_array	1
 game/fc_kill_pov_view.gd::mount::alloc	1
 game/fc_kill_pov_view.gd::mount::dynamic_call	8
 game/fc_kill_pov_view.gd::parked::alloc	1
@@ -386,8 +368,6 @@ game/fc_player_stack.gd::give_class_loadout::string_build	2
 game/fc_player_stack.gd::loadout_weapons::untyped_array	1
 game/fc_player_stack.gd::set_brain_native::dynamic_call	2
 game/fc_player_stack_calls.gd::_can_see_site::alloc	1
-game/fc_player_stack_calls.gd::_enemy_positions::string_build	1
-game/fc_player_stack_calls.gd::_friend_positions::string_build	1
 game/fc_player_stack_calls.gd::_push_spawn_occupancy::alloc	2
 game/fc_player_stack_calls.gd::_push_spawn_occupancy::string_build	1
 game/fc_player_stack_calls.gd::_site_seen_by_any::alloc	2
@@ -424,7 +404,7 @@ game/fc_sim_server.gd::_weapon_phase_clocks::untyped_array	1
 game/fc_sim_server.gd::net_split_line::untyped_array	1
 game/fc_sim_server.gd::phases_line::untyped_array	2
 game/fc_sim_server.gd::sections_line::untyped_array	2
-game/fc_surf.gd::<members>::untyped_array	2
+game/fc_surf.gd::<members>::untyped_array	1
 game/fc_surf.gd::_link_teleports::alloc	1
 game/fc_surf.gd::_vector::untyped_array	1
 game/fc_surf.gd::attach::untyped_array	1
