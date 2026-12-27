@@ -247,8 +247,10 @@ static func follow(told: PackedStringArray, sum: int) -> String:
 	# The server's set, never this player's item settings: modern stays on unless its RULES say otherwise.
 	var modern: bool = WeaponSet.from_server.get("modern", true)
 	WeaponSet.from_server = {"modern": modern, "ww2": told.has(WeaponSet.WW2_DIR)}
-	if told != packs or applied.get("modern") != modern:
-		_told = told.duplicate()
+	var same: bool = told == packs and applied.get("modern") == modern
+	# Kept when the lists already agree too: a pack subscribed to while connected must not join this machine's list.
+	_told = told.duplicate()
+	if not same:
 		scan()
 	var missing := PackedStringArray()
 	for pack: String in told:
@@ -268,8 +270,10 @@ static func follow_set(told: Dictionary) -> void:
 		scan()
 
 
-## Back to this machine's own choice of packs, for the next session.
+## Back to this machine's own choice of packs, for the next session. Nothing while this process serves.
 static func unfollow() -> void:
+	if not WeaponSet.served.is_empty():
+		return
 	if _told.is_empty() and WeaponSet.from_server.is_empty():
 		return
 	_told = PackedStringArray()
@@ -277,16 +281,19 @@ static func unfollow() -> void:
 	_scanned = false
 
 
-## A server's boot: its own settings decide the set, and it keeps it until [method stop_serving].
+## A server's boot: its own settings decide the set, and it keeps it until [method stop_serving]. The pack list is held
+## too: clients are told it once, at sign-on, so a pack mounted later must not renumber the weapons under them.
 static func serve() -> void:
 	WeaponSet.served = {}
 	unfollow()
 	scan()
 	WeaponSet.served = applied.duplicate()
+	_told = packs.duplicate()
 
 
 static func stop_serving() -> void:
 	WeaponSet.served = {}
+	unfollow()
 
 
 ## Gives each of a pack's guns the sound class it names (a provider's `sound_classes()`), so its lmg is not the rifle.

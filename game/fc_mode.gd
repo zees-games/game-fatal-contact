@@ -201,8 +201,11 @@ func pool_ids(catalogue: GSWeaponCatalogue) -> Array[StringName]:
 			for id in catalogue.ids_with_tag(StringName(entry.substr(4))):
 				if not out.has(id):
 					out.append(id)
-		elif catalogue.has(StringName(entry)) and not out.has(StringName(entry)):
-			out.append(StringName(entry))
+			continue
+		# A named gun the weapon set took out of play is its stand-in, as in the gun game list.
+		var now := FcContent.Roles.stand_in(StringName(entry))
+		if catalogue.has(now) and not out.has(now):
+			out.append(now)
 	return out
 
 

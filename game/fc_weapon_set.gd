@@ -59,19 +59,30 @@ static func from_rules(told: Dictionary) -> Dictionary:
 	return {"modern": float(told.get(RULE_MODERN, 1.0)) > 0.5, "ww2": float(told[RULE_WW2]) > 0.5}
 
 
-## `{enabled, values}` for one item. Both scripts are loaded by path: an older gs-core or no gs-cloud must still run.
+## `{enabled, values}` for one item, asked only where this machine's own choice counts (solo and offline), so an item kept
+## to some servers is off here. The operator's word stands over that. Both scripts are loaded by path: an older gs-core or no gs-cloud must still run.
 static func _effective(content_id: String, fields: Array[Dictionary], default_enabled: bool) -> Dictionary:
 	if GSAddonApi.build_level("gs_core") < STORE_LEVEL or not ResourceLoader.exists(STORE_SCRIPT):
 		return {"enabled": default_enabled, "values": {}}
+
+	var store: GDScript = load(STORE_SCRIPT)
+	var stored: Dictionary = store.call("entry", GAME, content_id)
+	# Older gs-core has no per-server choice.
+	var here: bool = not store.has_method(&"on_for_server") or bool(store.call("on_for_server", stored.get("servers"), ""))
 
 	if ResourceLoader.exists(CLOUD_SCRIPT):
 		var cloud: GDScript = load(CLOUD_SCRIPT)
 
 		if cloud != null:
-			return cloud.call("effective", GAME, content_id, fields, default_enabled)
+			var got: Dictionary = cloud.call("effective", GAME, content_id, fields, default_enabled)
+			var locked: Dictionary = got.get("locked", {})
+			if not here and not bool(locked.get("enabled", false)):
+				got["enabled"] = false
+			return got
 
-	var store: GDScript = load(STORE_SCRIPT)
-	var stored: Dictionary = store.call("entry", GAME, content_id)
+	if not here:
+		return {"enabled": false, "values": stored.get("values", {})}
+
 	var enabled: Variant = stored.get("enabled")
 
 	return {"enabled": enabled if enabled is bool else default_enabled, "values": stored.get("values", {})}

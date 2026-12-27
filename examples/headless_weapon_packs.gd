@@ -3,6 +3,7 @@ extends GSGameCheckSuite
 const Roles := preload("../game/fc_weapon_roles.gd")
 const Packs := preload("../game/fc_weapon_packs.gd")
 const FcContent := preload("../game/fc_content.gd")
+const FcMode := preload("../game/fc_mode.gd")
 const FcKnifeEvents := preload("../game/fc_knife_events.gd")
 
 ## An extra weapon pack is opt-in: a linked folder alone adds nothing, a subscribed pack joins from its own prefix, and a
@@ -12,7 +13,7 @@ const FcKnifeEvents := preload("../game/fc_knife_events.gd")
 ## ./game.sh --no-parse test headless_weapon_packs
 ## [/codeblock]
 
-const SECTIONS := 5
+const SECTIONS := 8
 const DIR := "user://weapon_pack_fixture/"
 const FOLDER := "fixture_guns"
 const GUN := &"fixture_gun"
@@ -43,6 +44,9 @@ func _run() -> void:
 	_test_follow()
 	_test_wire()
 	_test_ww2()
+	_test_held_while_connected()
+	_test_limited_to_servers()
+	_test_pool_stand_in()
 	Packs.index = null
 	Roles.force_packs = []
 	Roles.unfollow()
@@ -179,4 +183,75 @@ func _test_ww2() -> void:
 	_check(str(sounds.call(&"dir_of", &"ww2_mp40")) == home + "/assets/sounds/ww2_mp40/", "and the sounds")
 	var parts := load(home + "/ww2_attachments.gd") as GDScript
 	_check(str(parts.call(&"model_path", &"ww2_m84_scope")).begins_with(home), "and the attachments")
+	_completed += 1
+
+
+## A pack that mounts while a server runs or a client is on one changes neither list: the numbers were agreed at sign-on.
+func _test_held_while_connected() -> void:
+	_entered += 1
+	var own := PackedStringArray(["fc_weapons"])
+	var index := _fresh()
+	Roles.ensure()
+	var own_sum := Packs.sum(Roles.wire_ids())
+	_check(Roles.follow(own, own_sum) == "", "client and server agree from the start")
+	_mount(index, "fixture/guns", DIR)
+	Roles.ensure()
+	_check(Roles.packs == own and Packs.sum(Roles.wire_ids()) == own_sum, "a pack subscribed to while connected waits", str(Roles.packs))
+	Roles.unfollow()
+	Roles.ensure()
+	_check(Roles.packs.has(FOLDER), "and joins after leaving", str(Roles.packs))
+	index = _fresh()
+	Roles.serve()
+	_mount(index, "fixture/guns", DIR)
+	Roles.ensure()
+	_check(Roles.packs == own and Packs.sum(Roles.wire_ids()) == own_sum, "a running server keeps its list", str(Roles.packs))
+	Roles.unfollow()
+	Roles.ensure()
+	_check(Roles.packs == own, "also when a client in its process starts a session", str(Roles.packs))
+	Roles.stop_serving()
+	Roles.ensure()
+	_check(Roles.packs.has(FOLDER), "and lets go when it stops", str(Roles.packs))
+	_completed += 1
+
+
+## "Only these servers" is off in solo, whatever the switch says. The store has one fixed path, so the
+## machine's own file is moved aside and put back.
+func _test_limited_to_servers() -> void:
+	_entered += 1
+	const Set := Roles.WeaponSet
+	var store: GDScript = load(Set.STORE_SCRIPT) if ResourceLoader.exists(Set.STORE_SCRIPT) else null
+	if store == null or not store.has_method(&"on_for_server"):
+		print("  skip  this gs-core has no per-server choice")
+		_completed += 1
+		return
+	var _index := _fresh()
+	var file: String = store.get_script_constant_map()["PATH"]
+	var had := FileAccess.file_exists(file)
+	var aside := file + ".suite_aside"
+	if had:
+		DirAccess.rename_absolute(file, aside)
+	var only := {"mode": "only", "list": [{"key": "fixture:1", "name": "Fixture", "from_server": false}]}
+	store.call("apply_account", Set.GAME, Set.WW2_ITEM, {}, true, 1, file, null)
+	_check(Set.choice(false, true) == {"modern": true, "ww2": true}, "on everywhere is on in solo")
+	store.call("apply_account", Set.GAME, Set.WW2_ITEM, {}, true, 2, file, only)
+	_check(Set.choice(false, true) == {"modern": true, "ww2": false}, "kept to one server it is off in solo")
+	store.call("apply_account", Set.GAME, Set.WW2_ITEM, {}, true, 3, file, null)
+	store.call("apply_account", Set.GAME, Set.MODERN_ITEM, {}, true, 1, file, only)
+	_check(Set.choice(false, true) == {"modern": false, "ww2": true}, "and so is modern")
+	DirAccess.remove_absolute(file)
+	if had:
+		DirAccess.rename_absolute(aside, file)
+	_completed += 1
+
+
+## A mode that names a gun the set took out of play hands out its stand-in, not an empty hand.
+func _test_pool_stand_in() -> void:
+	_entered += 1
+	var _index := _fresh()
+	Roles.ensure()
+	var mode: Resource = FcMode.free_for_all()
+	mode.weapon_pool = PackedStringArray(["rifle", "pistol"])
+	Roles.hidden[&"rifle"] = &"smg"
+	_check(mode.pool_ids(FcContent.weapon_catalogue()) == ([&"smg", &"pistol"] as Array[StringName]), "the pool takes the stand-in", str(mode.pool_ids(FcContent.weapon_catalogue())))
+	Roles.clear()
 	_completed += 1
