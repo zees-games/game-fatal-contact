@@ -772,7 +772,7 @@ func open_attachments() -> bool:
 
 ## Wraps [param fx]'s report so a gun with a suppressor on plays the suppressed set (`FcAttach.wrap_report`).
 func _wrap_suppressed(fx: AwShotFx) -> void:
-	FcAttach.wrap_report(fx, func(at: Vector3) -> bool: return FcAttach.play_suppressed(presentation, at))
+	FcAttach.wrap_report(fx, func(id: StringName, at: Vector3) -> bool: return FcAttach.play_suppressed(presentation, at, id))
 
 
 ## Offline, before the first map is read: a solo start map that is a delivered pack not yet mounted is fetched and mounted under the boot cover, with its progress, so [method _startup_map] finds it and the game is built on

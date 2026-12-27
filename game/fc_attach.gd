@@ -113,7 +113,7 @@ static func suppressed(id: StringName, code: int) -> bool:
 
 
 ## Wraps [param fx]'s report: while its holder carries [constant SUPPRESSED_META], the shot plays through
-## [param shots] (`func(at: Vector3) -> bool`); otherwise the report it had. Read at each shot, so a pooled
+## [param shots] (`func(id: StringName, at: Vector3) -> bool`); otherwise the report it had. Read at each shot, so a pooled
 ## effect that moves to another holder follows that holder. Wrapping an effect already wrapped does nothing.
 static func wrap_report(fx: Node3D, shots: Callable) -> void:
 	if fx == null or fx.shot_sound == fx.get_meta(&"fc_attach_wrap", Callable()):
@@ -122,17 +122,25 @@ static func wrap_report(fx: Node3D, shots: Callable) -> void:
 	var wrap := func(id: StringName, kind: StringName, at: Vector3, indoors: bool) -> bool:
 		var holder := fx.get_parent()
 		if holder != null and bool(holder.get_meta(SUPPRESSED_META, false)) and shots.is_valid():
-			return bool(shots.call(at))
+			return bool(shots.call(id, at))
 		return base.is_valid() and bool(base.call(id, kind, at, indoors))
 	fx.set_meta(&"fc_attach_wrap", wrap)
 	fx.shot_sound = wrap
 
 
-## A suppressed report at [param at] through [param presentation]'s layered shot player; false when it has none
+## [param id]'s suppressed report at [param at] (its own where fc-weapons ships one, else the light set) through
+## [param presentation]'s layered shot player; false when it has none
 ## (layered shots off), and the effect then plays its own report.
-static func play_suppressed(presentation: Object, at: Vector3) -> bool:
+static func play_suppressed(presentation: Object, at: Vector3, id: StringName = &"") -> bool:
 	var shots: GSShotPlayer = presentation.get(&"shots") if is_instance_valid(presentation) else null
 	if shots == null:
 		return false
-	var res := shots.fire(GSAudioShotStock.id_of(AwShotLayers.shot_class(AwWeaponSound.SUPPRESSED)), at, true)
+	var shot_id := GSAudioShotStock.id_of(AwShotLayers.shot_class(AwWeaponSound.SUPPRESSED))
+	var layers: Object = AwShotLayers
+	if GSAddonApi.build_level("fc_weapons") >= 108 and layers.call(&"has_suppressed_sound", id):
+		if presentation.has_method(&"register_late"):
+			presentation.call(&"register_late", id)
+		if shots.has_shot(AwShotLayers.gun_shot_id(id)):
+			shot_id = AwShotLayers.gun_shot_id(id)
+	var res := shots.fire(shot_id, at, true)
 	return res.ok and int(res.value_or(0)) > 0
