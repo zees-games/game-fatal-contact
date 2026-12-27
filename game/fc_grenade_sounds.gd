@@ -23,6 +23,18 @@ static func id_of(surface: StringName, rolling: bool) -> StringName:
 	return StringName("nade_%s_%s" % ["roll" if rolling else "bounce", family])
 
 
+## The incendiary's fire is heard while it burns (AwGrenadeFx). A cloud that came over the wire names no weapon, and
+## only a fire asks, so the loop is registered under no name as well.
+# hot-script: registration at load
+static func register_fire() -> void:
+	var loop: AudioStreamOggVorbis = load(String(FcPaths.rebase(DIR)).path_join("fire_loop.ogg")) as AudioStreamOggVorbis
+	if loop == null:
+		return
+	loop.loop = true
+	for id: StringName in [&"incendiary", &""]:
+		AwGrenadeSound.set_fire_loop(id, loop)
+
+
 static func sound_defs() -> Array[GSAudioDef]:
 	var out: Array[GSAudioDef] = []
 	for family: String in ["concrete", "metal", "wood", "dirt", "snow"]:

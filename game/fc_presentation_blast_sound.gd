@@ -205,6 +205,7 @@ static func sound_catalogue() -> GSAudioCatalogue:
 	c.add(recorded(impact))
 
 	_add_interface_sounds(c)
+	preload("fc_grenade_sounds.gd").register_fire()
 	for nade in preload("fc_grenade_sounds.gd").sound_defs():
 		c.add(nade)
 	for breath in preload("fc_sway.gd").sound_defs():
