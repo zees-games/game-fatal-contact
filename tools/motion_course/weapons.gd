@@ -10,7 +10,7 @@ extends RefCounted
 const ClipRules := preload("../fc_clip_rules.gd")
 const Judge := preload("../anim_review_judge.gd")
 
-const VERSION := 2
+const VERSION := 3
 const TICK_RATE := 60
 const ACTIONS: Array[String] = ["draw", "idle", "aim", "fire", "reload_tactical", "reload_empty", "switch", "melee"]
 ## fc_clip_rules.skip_reason's name for an action, where it differs.
@@ -22,6 +22,8 @@ const LEAD := 30
 const TAIL := 60
 ## A button tap.
 const TAP := 4
+## Filmed last: what they leave in the air (a flash, fire, smoke) would fog the next weapon's clips.
+const LINGERING: Array[String] = ["flash", "incendiary", "smoke"]
 
 static var _segments: Array[Dictionary] = []
 static var _starts := PackedInt64Array()
@@ -99,7 +101,12 @@ static func _build() -> void:
 			only = arg.trim_prefix("--weapons=").split(",", false)
 	var table := AwWeaponCatalogue.table()
 	var start := 0
-	for id: String in ClipRules.weapon_ids():
+	var ids := ClipRules.weapon_ids()
+	for id: String in LINGERING:
+		if ids.has(id):
+			ids.erase(id)
+			ids.append(id)
+	for id: String in ids:
 		if not only.is_empty() and not only.has(id):
 			continue
 		var def: GSWeaponDef = table[StringName(id)]

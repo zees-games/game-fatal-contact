@@ -22,6 +22,7 @@ const LoopbackServer := preload("../loopback_server.gd")
 const Relay := preload("res://addons/gs_net/testing/gs_net_udp_relay.gd")
 const Course := preload("course.gd")
 const Recorder := preload("recorder.gd")
+const Shot := preload("shot.gd")
 
 const BOT_NAME := "Motion %d"
 const LOOKER := "Looker"
@@ -168,6 +169,7 @@ func _serve() -> void:
 	quota.empty_cvar.force_set("1")
 	var g: FcGame = module.game
 	g.start(0)
+	_endless(g)
 	for i in int(_o.bots):
 		var id: int = module.bridge.add_bot(BOT_NAME % (i + 1))
 		if id == 0:
@@ -217,8 +219,21 @@ func _serve() -> void:
 			_time(timing, g, {"looker": looker, "bot": module.bridge.bot_ids()[0]}, tick)
 		await get_tree().physics_frame
 	if _weapons:
-		_note("timing.json", _summarise(timing))
+		_note_timing(timing)
 	get_tree().quit(0)
+
+
+## The export's 0 means "the mode's number", so the live match keeps the mode's clock: it ran out part way through a long
+## course, and the intermission froze the bots (weapons clips filmed with the wrong gun) and then respawned them.
+func _endless(game: FcGame) -> void:
+	game.match_node.rules.time_limit_sec = 0.0
+	game.match_node.rules.score_limit = 0
+
+
+func _note_timing(timing: Dictionary) -> void:
+	var summary := _summarise(timing)
+	Shot.warn_held(summary)
+	_note("timing.json", summary)
 
 
 ## Full ammo for the segment's weapon (and the partner a draw or switch starts from) as each segment starts.
@@ -466,7 +481,7 @@ func _make_cameras() -> void:
 	var size := _size()
 	var main: Viewport = _screen if _screen != null else get_viewport()
 	var me: Node = _client.get("player")
-	var mask := 0xFFFFF & ~(1 << (PlayerBody.OWN_SHADOW_LAYER - 1))
+	var mask := 0xFFFFF & ~(1 << (PlayerBody.OWN_SHADOW_LAYER - 1)) & ~(1 << (Shot.LOOKER_LAYER - 1))
 	var model: Object = me.weapons.view_model() if me.get(&"weapons") != null else null
 	var layer: int = int(model.get(&"view_layer")) if model != null and model.get(&"view_layer") != null else 20
 	if layer > 0:
@@ -612,20 +627,10 @@ func _on_pre_draw() -> void:
 	var bot := _bot(0)
 	if segment.is_empty() or bot == null or bot.figure == null:
 		return
+	Shot.hide_looker(_client)
 	var spot: Dictionary = Course.SPOTS[segment.spot]
-	var ahead := Vector3.FORWARD.rotated(Vector3.UP, float(spot.yaw))
-	var right := ahead.cross(Vector3.UP)
-	var feet: Vector3 = bot.figure.global_position
-	var chest := feet + Vector3.UP * 1.0
-	# The side camera stands on the side away from the other bots (they are spaced along the spot's "step").
-	var away := -signf((spot.step as Vector3).dot(right))
-	var places := {
-		"front": feet + ahead * 3.4 + Vector3.UP * 1.3,
-		"side": feet + right * (away if away != 0.0 else -1.0) * 3.6 + Vector3.UP * 1.1,
-		"follow": feet - ahead * 3.0 + right * 0.6 + Vector3.UP * 1.9,
-	}
-	for view: String in _cameras:
-		(_cameras[view] as Camera3D).look_at_from_position(places[view], chest)
+	var into := _course_tick(true) - float(segment.start)
+	Shot.place(_client, _cameras, bot.figure.global_position, spot, str(segment.name), into)
 
 
 func _on_post_draw() -> void:

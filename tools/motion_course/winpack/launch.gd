@@ -3,12 +3,14 @@ extends SceneTree
 ## Runs the motion course with Godot as the only program, for a sandbox with no shell (a Windows Nightly station).
 ## In a folder holding project.godot (launcher.project), this file and app.bin (build.sh):
 ##   godot --headless --path . --script res://launch.gd -- [--deadline s] [live.gd arguments]
+## With --gallery [--clips a,b] it runs gallery.tscn (every animation on one posed figure) as one minimized client.
 ## Unpacks app.bin, starts the dedicated server and the minimized client, waits, kills what is left and writes out.zip
 ## (frames, concat lists, json, logs). encode.sh makes the clips from it. Exit 0 only when both ended cleanly.
 
 const APP := "a"
 const OUT := "out"
 const LIVE := "res://tools/motion_course/live.tscn"
+const GALLERY := "res://tools/motion_course/gallery.tscn"
 ## Seconds the other process gets to end by itself once one of the two has ended.
 const GRACE := 30.0
 const TAIL_LINES := 40
@@ -25,11 +27,16 @@ func _main() -> int:
 	var deadline := 1500.0
 	var forward: PackedStringArray = []
 	var args := OS.get_cmdline_user_args()
+	var gallery := false
 	var i := 0
 	while i < args.size():
 		if args[i] == "--deadline" and i + 1 < args.size():
 			deadline = float(args[i + 1])
 			i += 2
+			continue
+		if args[i] == "--gallery":
+			gallery = true
+			i += 1
 			continue
 		forward.append(args[i])
 		i += 1
@@ -46,6 +53,8 @@ func _main() -> int:
 	for variable: String in ["APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME"]:
 		OS.set_environment(variable, user)
 	OS.set_environment("MOTION_COMMIT", FileAccess.get_file_as_string(app.path_join("commit.txt")).strip_edges())
+	if gallery:
+		return _gallery(app, out, forward, deadline)
 	var server := _start(app, out, "server", ["--headless"], forward)
 	if server < 0:
 		return 1
@@ -65,6 +74,22 @@ func _main() -> int:
 	var frames := _zip(out, _root.path_join("out.zip"))
 	print("launch: out.zip holds %d frames" % frames)
 	return 0 if codes.server == 0 and codes.client == 0 and frames > 0 else 1
+
+
+func _gallery(app: String, out: String, forward: PackedStringArray, deadline: float) -> int:
+	var log_file := out.path_join("gallery.log")
+	var pid := OS.create_process(OS.get_executable_path(), PackedStringArray(["--audio-driver", "Dummy",
+		"--resolution", "640x360", "--path", app, "--log-file", log_file, GALLERY, "--", "--out", out,
+		"--offscreen", "1"]) + forward)
+	if pid < 0:
+		printerr("launch: could not start the gallery")
+		return 1
+	var codes := _wait({"gallery": pid}, deadline)
+	var lines := FileAccess.get_file_as_string(log_file).split("\n", false)
+	print("\n".join(lines.slice(maxi(lines.size() - TAIL_LINES * 3, 0))))
+	var frames := _zip(out, _root.path_join("out.zip"))
+	print("launch: exit %s, out.zip holds %d frames" % [str(codes), frames])
+	return 0 if codes.gallery == 0 and frames > 0 else 1
 
 
 func _start(app: String, out: String, role: String, engine: PackedStringArray, forward: PackedStringArray) -> int:
