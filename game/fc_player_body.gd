@@ -174,7 +174,7 @@ func _tail_wanted() -> bool:
 
 ## Tells the native frame rest (`GSSimRemoteRender.rest`) that this body's tail has work, or no longer has.
 func _tail_changed() -> void:
-	if not _gate_native or _render == null or not _render_due_ready():
+	if not _gate_native or _render == null:
 		return
 	var want := _tail_wanted()
 	if want != _tail_told:
@@ -368,7 +368,7 @@ func _present_held(remote: bool = false) -> void:
 	var alive := is_alive()
 	var state := (int(switching) | (int(reloading and alive) << 1) | (int(aim_held and not mirrored and alive) << 2)
 		| (int(shown) << 3))
-	if remote and _batch_held:
+	if remote and _render_open:
 		_queue_held(id, state, seq, kind, charge, alive)
 		return
 	if _held_native:

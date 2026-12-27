@@ -97,7 +97,7 @@ func _present_bodies(delta: float) -> void:
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()
 	FcPlayer.open_fire_batch()
-	# Every remote body's gun and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step; the name tags
+	# Every remote body's gun and figure numbers go to gs-sim at the close, before the figures step; the name tags
 	# follow in one call of their own.
 	FcPlayer.open_render_batch()
 	if coded:

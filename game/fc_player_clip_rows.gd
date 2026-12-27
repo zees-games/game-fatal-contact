@@ -22,21 +22,11 @@ var _clip_armed := false
 ## The figure [member _clip_plain] was asked of (its id), so the answer is worked out once per figure.
 var _clip_figure := 0
 var _clip_plain := false
-## Whether the loaded gs-sim keeps clip rows: -1 until asked.
-static var _clips_there := -1
-
-
-# hot-script: one cached flag
-static func _clips_native() -> bool:
-	if _clips_there < 0:
-		_clips_there = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"crowd_clip_arm") else 0
-	return _clips_there == 1
-
 
 ## Hands this row-armed body's clip state to gs-sim, when its next steps need nothing of the script but the figure's own.
 # hot-script: only for a presented body gs-sim does not hold yet; hands its state over once
 func _clip_arm() -> void:
-	if _clip_armed or not _clips_native() or figure == null or not body_mesh.visible or _figure_frozen:
+	if _clip_armed or figure == null or not body_mesh.visible or _figure_frozen:
 		return
 	if _figure_hold_wait or _figure_hold_kind < 0 or _figure_hold_id != mirror_weapon or _figure_throws:
 		return

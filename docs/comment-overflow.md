@@ -231,10 +231,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - cl_killview_cache: parks a view model holding one gun some player has...: One build a call; true when nothing was built.
 
-## `game/fc_nameplate_view.gd`
-
-- `cl_native_r_held`, `cl_native_r_anim`, `cl_native_...: `cl_remote_pipeline_native`: the master switch over the stages below. 0 runs every stage in script whatever the per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
-
 ## `game/fc_native_shots.gd`
 
 - True proves the cache (a box prune and an owner lookup per set) before...: Sets are added and removed only by (un)registering, which the per-shot identity check sees; a set's boxes and owner are fixed while it is registered, so the frame's proof holds for its other shots.

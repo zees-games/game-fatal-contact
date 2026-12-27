@@ -180,8 +180,6 @@ var _hq_state := 0
 var _hq_kind := 0
 var _hq_alive := false
 var _hq_charge := 0.0
-## The script gate's answer, kept only with [member render_parity].
-var _hq_expect := 0
 
 
 func _notification(what: int) -> void:
@@ -197,17 +195,6 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 		_render.held_seed(get_instance_id(), _held_told, _held_told_state, _held_told_charge, _seen_fire_seq)
 		_held_native = true
 	var same: bool = id == _held_told_id and held.equipped() == id
-	if render_parity:
-		# The script's gate on the script's members, which then follow the native one.
-		_held_told += 1
-		var tell: bool = not (_held_told < HELD_RETELL and state == _held_told_state and charge == _held_told_charge and same)
-		if tell:
-			_held_told = 0
-			_held_told_state = state
-			_held_told_charge = charge
-		var fired := AwWeaponNet.uses_between(_seen_fire_seq, seq)
-		_seen_fire_seq = seq
-		_hq_expect = (fired << 1) | int(tell)
 	_hq_id = id
 	_hq_state = state
 	_hq_kind = kind
@@ -232,8 +219,6 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 
 ## What the native gate answered for this body's gun ([param code]: shots fired << 1 | told again).
 func _apply_held(code: int) -> void:
-	if render_parity and not _parity_count(&"r_held", code == _hq_expect):
-		GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(name), "native": code, "script": _hq_expect})  # perf-lint: allow all a render parity mismatch only
 	if (code & 1) != 0:
 		_tell_held(_hq_id, _hq_state, _hq_charge)
 	else:
@@ -255,8 +240,7 @@ func _held_take_back() -> void:
 		_seen_fire_seq = int(slot[3])
 
 
-## Runs every queued gun through the native gate in one call and applies each answer. A wrong-sized answer (an error the
-## extension already printed) tells every gun again and counts no shot.
+## Runs every queued gun through the native gate in one call and applies its answers: two per gun with work, its index and code.
 static func _apply_queued_held() -> void:
 	var n := _q_held_n
 	if n == 0:
@@ -266,43 +250,12 @@ static func _apply_queued_held() -> void:
 		_q_held_ids.resize(n)
 		_q_held_charges.resize(n)
 		_q_held_rows.resize(n * 3)
-	if _batch_due:
-		_apply_due_held(n)
-		return
-	var codes: PackedInt64Array = _render.held(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := codes.size() == n
-	for i in n:
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		_q_held[i] = null
-		if is_instance_valid(body) and body.held != null:
-			body._apply_held(codes[i] if native else 1)
-
-
-## [method _apply_queued_held] with a library that lists only the guns with work: two per gun, its index and its code.
-static func _apply_due_held(n: int) -> void:
 	var due: PackedInt64Array = _render.held_due(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := due.size() % 2 == 0
-	var listed := due.size() >> 1 if native else n
-	var next := 0
-	for k in listed:
-		var i := due[k * 2] if native else k
-		if render_parity:
-			_count_unlisted_held(next, i)
-			next = i + 1
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+	for k in range(0, due.size(), 2):
+		var body = _q_held[due[k]]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body) and body.held != null:
-			body._apply_held(due[k * 2 + 1] if native else 1)
-	if render_parity:
-		_count_unlisted_held(next, n)
+			body._apply_held(due[k + 1])
 	_q_held.fill(null)
-
-
-## Render parity for the guns [param from] up to [param to] the native gate left out: the script had nothing to do either.
-static func _count_unlisted_held(from: int, to: int) -> void:
-	for i in range(from, to):
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body) and body.held != null and not _parity_count(&"r_held", body._hq_expect == 0):
-			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(body.name), "native": "left out", "script": body._hq_expect})  # perf-lint: allow all a render parity mismatch only
 
 
 ## Turns the held gun through the first-person inspect playing on this client's hands (fc-weapons API 42), so the

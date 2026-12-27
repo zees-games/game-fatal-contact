@@ -59,7 +59,7 @@ func _local_commands() -> GSConsoleLocal:
 	)
 	_add_remote_vars(local)
 	_add_remote_pose_vars(local)
-	_add_remote_render_vars(local)
+	_add_name_tag_vars(local)
 	_add_slow_frame_vars(local)
 	_add_killcam_vars(local)
 	local.add_var(&"cl_pose_debug", "1 draws the held weapon's grip sockets, the hand targets and the arm bones over the view.",
@@ -465,61 +465,13 @@ func _add_remote_pose_vars(local: GSConsoleLocal) -> void:
 	)
 
 
-## The native remote render stages (gs-sim remote_render) and their parity check.
-func _add_remote_render_vars(local: GSConsoleLocal) -> void:
-	local.add_var(&"cl_remote_pipeline_native", "1 (default) lets each native remote render stage (cl_native_r_held/tag/anim/gate/pose) run in gs-sim as its own cvar says; 0 runs every one in script. Same bodies, guns and tags either way.",
-		func() -> Variant: return 1 if FcPlayer.remote_pipeline_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.remote_pipeline_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.remote_pipeline_native else 0)
-	)
-	local.add_var(&"cl_native_r_held", "1 runs every remote player's held-gun retell gate and shot count in one gs-sim call per frame (when the library has remote_render); 0 runs each in script. Same guns either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_held else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_held = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_held else 0)
-	)
-	local.add_var(&"cl_native_r_anim", "1 computes every remote player's figure motion numbers in one gs-sim call per frame (when the library has remote_render); 0 computes each in script. Same figures either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_anim else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_anim = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_anim else 0)
-	)
-	local.add_var(&"cl_native_r_gate", "1 runs every remote player's anim gate (whose clip steps this frame, and the still test) in one gs-sim call per frame (when the library has remote_render); 0 runs each in script. Same steps either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_gate else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_gate = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_gate else 0)
-	)
-	local.add_var(&"cl_native_r_due", "1 lets the held-gun and anim gates answer only the remote players with something to do this frame (when the library has remote_render rest); 0 visits every presented player. Same frames either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_due else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_due = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_due else 0)
-	)
-	local.add_var(&"cl_native_r_rows", "1 (default) presents a remote player with nothing changed since the last frame wholly in gs-sim (when the library has remote_render crowd_step); 0 presents each in script. Same frames either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_rows else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_rows = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_rows else 0)
-	)
-	local.add_var(&"cl_native_r_pose", "1 (default) turns every remote player's body (its yaw and wall-run roll, skipping one already turned) in one gs-sim call per frame (when the library has remote_render pose); 0 turns each in script. Same turns either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_pose else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_pose = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_pose else 0)
-	)
+## How the name tags over other players are drawn.
+func _add_name_tag_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"cl_nametag_declutter", "1 (default) draws only the first of the name tags that overlap on screen: an enemy's before a team-mate's, then the nearest. 0 draws them all. Needs a gs-ui with the sweep (API 44).",
 		func() -> Variant: return 1 if TagRules.declutter else 0,
 		func(v: Variant) -> Variant:
 			TagRules.declutter = str(v).strip_edges() != "0"
 			return GSResult.success(1 if TagRules.declutter else 0)
-	)
-	local.add_var(&"cl_native_r_parity", "1 also works out the script's answer for each native render stage (cl_native_r_held/tag/anim/gate/pose) and counts mismatches; test only, costs both paths.",
-		func() -> Variant: return 1 if FcPlayer.render_parity else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.render_parity = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.render_parity else 0)
 	)
 
 

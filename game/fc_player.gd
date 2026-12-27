@@ -23,26 +23,14 @@ static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
 	return deg_to_rad(clampf(pitch_deg + effects_deg, -PITCH_TOTAL_LIMIT_DEG, PITCH_TOTAL_LIMIT_DEG))
 
 
-## Opens this frame's native render stages (cl_native_r_held, cl_native_r_anim, cl_native_r_gate,
-## cl_native_r_pose): each remote body's present queues its turn, gun and the rest of its present for [method close_render_batch].
-## Without the gs-sim module every stage stays in script.
+## Opens this frame's native render stages: each remote body's present queues its turn, gun and the rest of its present
+## for [method close_render_batch]. Without the gs-sim module each body presents itself.
 static func open_render_batch() -> void:
-	var r := _render_native() if remote_pipeline_native and (native_r_held or native_r_anim or native_r_gate or native_r_pose) else null
-	_batch_held = native_r_held and r != null
-	_batch_anim = native_r_anim and r != null
-	_batch_gate = native_r_gate and r != null and _render_gate_ready()
-	_batch_pose = native_r_pose and r != null and _render_pose_ready()
-	_batch_due = native_r_due and r != null and _render_due_ready()
-	_render_open = _batch_held or _batch_anim or _batch_gate or _batch_pose
-	if not _render_said:
-		_render_said = true
-		print("fc present: native render stages %s (held=%s anim=%s gate=%s pose=%s due=%s)" % ["on" if _render_open else "off, script only", # perf-lint: allow string_build printed once per process check-logging: allow print
-			_batch_held, _batch_anim, _batch_gate, _batch_pose, _batch_due])
+	_render_open = _render_native() != null
 
 
-## Runs the stages queued since [method open_render_batch]: every gun in one gate call,
-## then every anim gate (in one call, or each body's in script) and the figure numbers of the clips that step (in one
-## call), then the rest of each body's present, in the order presented.
+## Runs the stages queued since [method open_render_batch]: every turn, every gun, every anim gate and the figure numbers of
+## the clips that step, one call each, then the tail of each body that has one, in the order presented.
 static func close_render_batch() -> void:
 	if not _render_open:
 		return
@@ -52,33 +40,23 @@ static func close_render_batch() -> void:
 	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
-	if _batch_pose:
-		_apply_queued_poses()
+	_apply_queued_poses()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
-	if _batch_held:
-		_apply_queued_held()
+	_apply_queued_held()
 	if _rows_on:
 		_rows_tell()
 	if lap != 0: FcFrameProbe.lap(&"rb_held", lap)
-	_anim_queueing = _batch_anim
-	var due := _rest_queued(n) if _batch_gate and _batch_due else _no_rest
-	var listed := due.size() % 3 == 0
-	if not listed and not (_batch_gate and _gate_queued(n)):
-		for i in n:
-			var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-			if is_instance_valid(body):
-				body._present_anim_gate(_q_rest_delta[i], _q_rest_drawn[i])
+	_anim_queueing = true
+	var due := _rest_queued(n)
 	if _rows_on:
 		_rows_animate()
 	_anim_queueing = false
-	if _batch_anim:
-		_apply_queued_anim()
+	_apply_queued_anim()
 	lap = Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	@warning_ignore("integer_division")
-	for k in (due.size() / 3 if listed else n):
-		if listed and (int(due[k * 3 + 1]) & 2) == 0:
+	for k in range(0, due.size(), 3):
+		if (int(due[k + 1]) & 2) == 0:
 			continue
-		var i := int(due[k * 3]) if listed else k
+		var i := int(due[k])
 		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body):
 			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
@@ -88,11 +66,6 @@ static func close_render_batch() -> void:
 	_q_rest.fill(null)
 	_q_rest_drawn.fill(null)
 	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
-	_batch_held = false
-	_batch_anim = false
-	_batch_gate = false
-	_batch_pose = false
-	_batch_due = false
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
