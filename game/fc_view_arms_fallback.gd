@@ -16,7 +16,7 @@ const COPY := 3
 
 var state := 0
 ## Watches whether the arms draw, and holds the plain copies ([method plain_materials]) at the frame's depth.
-var _guard: Object = make_guard()
+var _arms_guard: Object = make_guard()
 static var _asker: Object = null
 ## Called with the rig and the stock look before the stock rebuild, to tune and dress it as the first build was
 ## ([code]fc_view_arms.gd[/code] sets it). Rebuilt bare, a respawn whose arms were slow to draw kept the stock kit's short
@@ -48,14 +48,14 @@ static func make_guard() -> Object:
 ## Called every frame by the arms. True while the arms are theirs to draw.
 # native-twin: GSSimViewArmsGuard.guard
 func tick(arms: GSPlayerViewArms, model: AwViewModel, camera: Camera3D, depth: float) -> bool:
-	if state == VIEW_MODEL or _guard == null:
+	if state == VIEW_MODEL or _arms_guard == null:
 		return state != VIEW_MODEL
 	var eye := camera.global_position if camera != null else Vector3.ZERO
-	match int(_guard.guard(arms, figure(arms), AFTER_FRAMES, needs_plain_material(), depth, eye)):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	match int(_arms_guard.guard(arms, figure(arms), AFTER_FRAMES, needs_plain_material(), depth, eye)):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		REBUILD:
 			_step(arms, model)
 		COPY:
-			_guard.set_plain(plain_materials(arms), depth, eye)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+			_arms_guard.set_plain(plain_materials(arms), depth, eye)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 	return state != VIEW_MODEL
 
 
@@ -67,7 +67,7 @@ func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
 		if prepare.is_valid():
 			prepare.call(arms, stock)  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
 		arms.build(stock, 1.8)
-		_guard.reset()  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
+		_arms_guard.reset()  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
 		return
 	state = VIEW_MODEL
 	GSLog.warn(&"fc.view_arms", "stock arms undrawable too; the view model draws its own hands")
