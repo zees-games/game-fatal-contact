@@ -91,34 +91,20 @@ func present(delta: float) -> void:
 	if _row_armed:
 		_row_drop()
 
-	var drawn := (
-		_render_state(drawn_alpha) if camera != null or interpolate_body
-		else controller.state
-	)
-
 	if camera != null:
-		# This frame's view and what is left of the last corrections, from the client. A
-		# copy rather than the state: render_state duplicates, and the state is the tick's.
-		if view_now != null or drawn_offset != Vector3.ZERO:
-			drawn = drawn.duplicate_state() if drawn == controller.state else drawn
-			drawn.position += drawn_offset
-			if view_now != null:
-				drawn.yaw = (view_now as Vector2).x
-				drawn.pitch = (view_now as Vector2).y
-		# Written globally, not by moving this node: it is the controller's body, and
-		# reconciliation would read the move back as what the client is showing.
-		if view != null:
-			view.global_position = (
-				controller.motor.eye_position(drawn)
-				if controller.motor != null
-				else drawn.position + Vector3(0.0, eye_height(), 0.0)
-			) - Vector3(0.0, _absorb_step(drawn_alpha, delta), 0.0)
-
-		_present_view_model(drawn)
-		_aim_camera(drawn, delta)
+		# This frame's view and what is left of the last corrections laid over the drawn state, the stair step held back and [member view] put
+		# there: one call. The view is written globally, not by moving this node: it is the controller's body, and reconciliation would read the
+		# move back as what the client is showing.
+		var seen: GSFpsState = _eye.frame(self, delta)
+		_present_view_model(seen)
+		_aim_camera(seen, delta)
 		if _tag_watched:
 			clear_name_tag()
-	elif body_mesh != null:
+		_present_rest(delta, seen)
+		return
+
+	var drawn := controller.render_state() if interpolate_body else controller.state
+	if body_mesh != null:
 		# A remote player. Its node is moved by `_net_interpolated`, so all that is
 		# left is to face it the way its yaw says -- unless this machine ticks it, when
 		# the body is drawn between ticks here (see `interpolate_body`). The node stays
@@ -158,7 +144,6 @@ func _aim_camera(drawn: GSFpsState, delta: float) -> void:
 	var lean := 0.0
 	var widen := 0.0
 	if camera_motion != null:
-		_kick_landing(drawn)
 		camera_motion.advance(drawn, delta)
 		dip = camera_motion.eye_drop()
 		nod = camera_motion.pitch()
@@ -335,7 +320,7 @@ func set_camera_motion_scales(landing: float, strafe: float, wall: float, widen:
 	# wall_run_eye_shift_m is per player (main): it replaces the picks' shift after the shared scaling.
 	camera_motion.wall_run_eye_shift = wall_run_eye_shift_m * clampf(wall, 0.0, 1.0)
 
-## Holds a landing until the drawn eye reaches the floor ([method _kick_landing]).
+## Holds a landing until the drawn eye reaches the floor (GSSimLocalEye).
 ##
 ## [b]The signal comes a tick early for the eye.[/b] It is emitted by the tick that lands, and
 ## the frames after it still draw between the tick before (in the air) and that one; kicked
@@ -345,8 +330,7 @@ func set_camera_motion_scales(landing: float, strafe: float, wall: float, widen:
 func _on_landed(impact: float) -> void:
 	if camera_motion == null:
 		return
-	_landing_impact = maxf(_landing_impact, impact)
-	_landing_tick = controller.state.tick
+	_eye.land(impact, controller.state.tick)
 
 ## The field-of-view fraction the sights give now (1 unaimed); the mouse look scales by it.
 func aim_zoom() -> float:

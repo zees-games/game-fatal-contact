@@ -404,11 +404,7 @@ func apply_map_movement(overrides: Dictionary) -> void:
 func _forget_drawn() -> void:
 	_yaw_before_tick = controller.state.yaw
 	_position_two_back = Vector3(NAN, NAN, NAN)
-	_step_offset = 0.0
-	_step_rise = 0.0
-	_step_drawn = 0.0
-	_step_tick = controller.state.tick
-	_landing_impact = 0.0
+	_eye.forget(controller.state.tick)
 	if camera_motion != null:
 		camera_motion.snap()
 	if body_motion != null:
