@@ -51,7 +51,8 @@ def load_run(path):
     if note:
         run["notes"].append(note)
     # "<name>@2" is another bot's numbers, not a clip of its own.
-    run["segments"] = [name for name in motion.get("clips", {}) if "@" not in name]
+    # A weapon run names a clip "rifle/idle"; its video is rifle-idle_first.mp4.
+    run["segments"] = [name.replace("/", "-") for name in motion.get("clips", {}) if "@" not in name]
     for file in sorted(os.listdir(path)):
         stem, ext = os.path.splitext(file)
         if ext == ".mp4" and "_" in stem:
@@ -131,12 +132,13 @@ def render(segment, view, runs, output):
     return lengths
 
 
-def verdicts(script, runs):
+def verdicts(script, runs, force=False):
     """({segment: [(number, before, after, verdict)]}, what to say when there are none)."""
     if not os.path.isfile(script):
         return {}, "No verdicts: %s is not there." % script
     try:
-        done = subprocess.run([sys.executable, "-I", os.path.abspath(script), runs[0]["path"], runs[1]["path"], "--all"],
+        done = subprocess.run([sys.executable, "-I", os.path.abspath(script), runs[0]["path"], runs[1]["path"], "--all"]
+                              + (["--force"] if force else []),
                               capture_output=True, text=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return {}, "No verdicts: compare.py ran past %d s." % TIMEOUT
@@ -144,7 +146,7 @@ def verdicts(script, runs):
     for line in done.stdout.splitlines():
         match = ROW.match(line.strip())
         if match:
-            rows.setdefault(match[1], []).append(match.groups()[1:])
+            rows.setdefault(match[1].replace("/", "-"), []).append(match.groups()[1:])
     if done.returncode == 0 and rows:
         return rows, ""
     said = (done.stderr.strip() or done.stdout.strip()).splitlines()
@@ -221,6 +223,7 @@ def main():
     args.add_argument("after")
     args.add_argument("--out", help="default: <before>_vs_<after> beside the after run")
     args.add_argument("--compare", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "compare.py"))
+    args.add_argument("--force", action="store_true", help="numbers from runs compare.py refuses (software, slow)")
     args.add_argument("--jobs", type=int, default=2, help="ffmpeg runs at once")
     opts = args.parse_args()
     for path in (opts.before, opts.after):
@@ -255,7 +258,7 @@ def main():
                 result["why"] = "failed: " + (said[-1] if said else type(error).__name__)
                 failed += 1
 
-    numbers, note = verdicts(opts.compare, runs)
+    numbers, note = verdicts(opts.compare, runs, opts.force)
     with open(os.path.join(out, "index.html"), "w") as handle:
         handle.write(page(runs, results, numbers, note))
     for (segment, view), result in results.items():

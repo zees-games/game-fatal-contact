@@ -63,5 +63,7 @@ if [ -n "$weapons" ] && [ -f "$out/weapons.json" ]; then
 	python3 -I tools/motion_course/weapon_report.py "$out/weapons.json" >"$out/weapons.txt" || echo "motion_course: weapon_report fails (see $out/weapons.txt)"
 fi
 grep -hE "^motion_course|SCRIPT ERROR|Parse Error" "$out"/server.log "$out"/client.log | head -20
+# The achieved frame rate, and whether compare.py will take this run (it refuses software and slow ones).
+[ -f "$out/meta.json" ] && echo "motion_course: $(python3 -I tools/motion_course/compare.py --check "$out")"
 echo "motion_course: $out ($(ls "$out"/*.mp4 2>/dev/null | wc -l) clips, exit $status)"
 exit "$status"

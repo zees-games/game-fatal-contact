@@ -3,9 +3,9 @@
 # the GPU gate, the three fresh passes and the audit are gs-game's gs_game_visual_judge.sh. Run it as gamedev (the judge
 # refuses a transcript owned by the pack's author):
 #   tools/motion_course/judge.sh screenshots/motion_course/<run> [--segments a,b] [--log CAPTURE.log] [judge args...]
-# In: <run>/meta.json and <run>/<segment>_<view>.mp4 (views first, side, front, follow; live.sh).
-# Each segment becomes <run>/judge_clips/<segment>/course.mp4 (the four views side by side, first person leftmost) with
-# a filmstrip sheet of the side and front views. Out: <run>/judge/<segment>/verdict.json.
+# In: <run>/meta.json and <run>/<segment>_<view>.mp4 (the views meta.json names; live.sh).
+# Each segment becomes <run>/judge_clips/<segment>/course.mp4 (the views side by side, first person leftmost) with
+# a filmstrip sheet of the side and front views (of the first person on a weapons run). Out: <run>/judge/<segment>/verdict.json.
 # The GPU proof is the run's client.log (Godot's "Using Device" line) or --log (gpu.sh's "takes this frame" output).
 # Other arguments go to the judge (--no-judge builds the packs only, --model, --give-up ...).
 # Judge spend: one judge for a segment that fails, three for one that passes. --segments limits it.
@@ -39,14 +39,24 @@ game=$(basename "$(git -C "$root" remote get-url origin 2> /dev/null)" .git)
 
 # The judge's rubric covers pops, floating, clipping and floaty timing; this names the motion rules of the course. It goes
 # in as --subject, the judge's only per-run text. No double quotes: the judge's prompt quotes the subject.
-rules='a character motion course filmed in a live match. The clip is four views of the same moment side by side, left to right: first person, side, front, follow camera (this overrides the camera names and count in pack.txt). The *_burst*_sheet.png files are filmstrips of the side and front views, every 3rd frame at 60 fps from the middle of the segment (not a weapon press). Report as a defect, naming view and time: robotic or rigid movement (stiff torso, arms or head; no weight shift, anticipation or follow-through; linear starts and stops); skating or sliding feet (a planted foot moving over the ground, step rate not matching travel speed, legs still while the body moves); pops, snaps, flips or jitter of a limb, weapon, body or facing between frames; floating or sinking (feet above or in the floor); both feet off the floor outside a jump or fall. Segment'
 
 clips=$run/judge_clips
 rm -rf "$clips"; mkdir -p "$clips" || die 2 "cannot write $clips"
 # Only real capture logs: the judge reads the GPU line from them.
 for f in "$run"/client.log "$run"/capture*.log "${logs[@]}"; do [[ -f $f ]] && cp "$f" "$clips/"; done
 
-views=(first side front follow)
+# The course films four views, a weapons run only the first person: the run's meta.json names them.
+named=$(python3 -I -c 'import json,sys; print(" ".join(json.load(open(sys.argv[1])).get("views") or []))' "$run/meta.json")
+views=()
+for v in first side front follow; do [[ " $named " == *" $v "* ]] && views+=("$v"); done
+((${#views[@]})) || die 4 "$run/meta.json names no views"
+shown='four views of the same moment side by side, left to right: first person, side, front, follow camera'
+strips='the side and front views'
+((${#views[@]} > 1)) || { shown='the first person view alone'; strips='that view'; }
+rules="a character motion course filmed in a live match. The clip is $shown (this overrides the camera names and count in pack.txt). The *_burst*_sheet.png files are filmstrips of $strips, every 3rd frame at 60 fps from the middle of the segment (not a weapon press). Report as a defect, naming view and time: robotic or rigid movement (stiff torso, arms or head; no weight shift, anticipation or follow-through; linear starts and stops); skating or sliding feet (a planted foot moving over the ground, step rate not matching travel speed, legs still while the body moves); pops, snaps, flips or jitter of a limb, weapon, body or facing between frames; floating or sinking (feet above or in the floor); both feet off the floor outside a jump or fall. Segment"
+sheets=()
+for v in side front; do [[ " ${views[*]} " == *" $v "* ]] && sheets+=("$v"); done
+((${#sheets[@]})) || sheets=("${views[0]}")
 font=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
 shopt -s nullglob
 declare -A found=()
@@ -64,14 +74,20 @@ combine() {
   local s=$1 dir=$clips/$1 in=() graph= v h n i=0 first
   mkdir -p "$dir"
   for v in "${views[@]}"; do [[ -f $run/${s}_$v.mp4 ]] || { echo "motion_course/judge.sh: $s has no $v view" >&2; return 1; }; done
-  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$run/${s}_first.mp4") || return 1
+  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$run/${s}_${views[0]}.mp4") || return 1
   for v in "${views[@]}"; do
     in+=(-i "$run/${s}_$v.mp4"); graph+="[$i:v]scale=-2:$h,setsar=1[v$i];"; i=$((i + 1))
   done
-  ffmpeg -nostdin -v error -y "${in[@]}" -filter_complex "${graph}[v0][v1][v2][v3]hstack=inputs=4:shortest=1" \
+  if ((i > 1)); then
+    for ((n = 0; n < i; n++)); do graph+="[v$n]"; done
+    graph+="hstack=inputs=$i:shortest=1"
+  else
+    graph="[0:v]scale=-2:$h,setsar=1"
+  fi
+  ffmpeg -nostdin -v error -y "${in[@]}" -filter_complex "$graph" \
     -r 60 -c:v libx264 -crf 14 -pix_fmt yuv420p "$dir/course.mp4" || return 1
   # Filmstrips: 24 cells, every 3rd frame (1.2 s), centred, labelled with the ms from the segment's start.
-  for v in side front; do
+  for v in "${sheets[@]}"; do
     n=$(ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of csv=p=0 "$run/${s}_$v.mp4") || return 1
     first=$((n > 72 ? (n - 72) / 2 : 0))
     ffmpeg -nostdin -v error -y -i "$run/${s}_$v.mp4" -vf "scale=320:-2,drawtext=fontfile=$font:text='$v %{eif\\:n*1000/60\\:d} ms':x=4:y=4:fontsize=14:fontcolor=white:box=1:boxcolor=black,select=gte(n\\,$first)*not(mod(n-$first\\,3)),tile=6x4" \
@@ -86,7 +102,7 @@ for s in "${names[@]}"; do
   [[ -z $segments || $segments == *",$s,"* ]] || continue
   if combine "$s"; then
     # --lab: judge these clips, never re-capture with real_match.sh. --only keeps it to this segment.
-    bash "$judge" --lab --clips "$clips" --only "$s" --out "$run/judge/$s" --cameras 4 --subject "$rules" \
+    bash "$judge" --lab --clips "$clips" --only "$s" --out "$run/judge/$s" --cameras "${#views[@]}" --subject "$rules" \
       ${game:+--repos "$game"} "${extra[@]}"
     rc=$?
   else rc=4; fi

@@ -25,7 +25,7 @@ const _MOVE_BUTTONS: Dictionary = {
 	"jump": GSFpsCommand.BUTTON_JUMP, "crouch": GSFpsCommand.BUTTON_CROUCH,
 	"sprint": GSFpsCommand.BUTTON_SPRINT, "walk": GSFpsCommand.BUTTON_WALK,
 }
-## FC has no quick-melee button: "melee" is the held weapon's alternate attack, so a course names the knife in "weapon" for it.
+## "melee" is the quick melee (the pack's bash, on BUTTON_ALT). A weapon without one (the knife) ignores it: its attack is "fire".
 const _FIRE_BUTTONS: Dictionary = {
 	"fire": GSWeaponCommand.BUTTON_ATTACK, "reload": GSWeaponCommand.BUTTON_RELOAD,
 	"aim": GSWeaponCommand.BUTTON_USER_0, "melee": GSWeaponCommand.BUTTON_ALT,

@@ -1,6 +1,7 @@
 extends RefCounted
 ## The motion course's weapons script, in course.gd's shape (VERSION, segments(), length(), command()): every catalogue
 ## weapon draws, idles, aims, fires, reloads (tactical and empty), switches away and back, and melees, standing still.
+## "melee" is the quick melee (the bash key), so only weapons that have one get it; the knife's attack is its "fire".
 ## Segments are named "<weapon>/<action>" and also carry "weapon", "action" and "refill": the driver gives that weapon
 ## full ammo at a segment's first tick, and draws it (a real switch, not an instant equip) when command() names it.
 ## "-- --weapons=rifle,knife" plans only those; a segment's content does not depend on which others are planned.
@@ -9,7 +10,7 @@ extends RefCounted
 const ClipRules := preload("../fc_clip_rules.gd")
 const Judge := preload("../anim_review_judge.gd")
 
-const VERSION := 1
+const VERSION := 2
 const TICK_RATE := 60
 const ACTIONS: Array[String] = ["draw", "idle", "aim", "fire", "reload_tactical", "reload_empty", "switch", "melee"]
 ## fc_clip_rules.skip_reason's name for an action, where it differs.
@@ -40,6 +41,13 @@ static func length() -> int:
 		return 0
 	var last: Dictionary = _segments[-1]
 	return int(last["start"]) + int(last["ticks"])
+
+
+## Why [param action] is not filmed for this weapon, or "". The bash key does nothing on a weapon without a bash.
+static func skip_reason(action: String, id: StringName, def: GSWeaponDef) -> String:
+	if action == "melee" and not AwWeaponBash.can_bash(def):
+		return "no quick melee"
+	return ClipRules.skip_reason(str(RULE_NAMES.get(action, action)), id, def)
 
 
 static func command(_bot: int, tick: int) -> Dictionary:
@@ -99,7 +107,7 @@ static func _build() -> void:
 		if def.slot == (table[partner] as GSWeaponDef).slot:
 			partner = &"pistol"
 		for action: String in ACTIONS:
-			if ClipRules.skip_reason(str(RULE_NAMES.get(action, action)), StringName(id), def) != "":
+			if skip_reason(action, StringName(id), def) != "":
 				continue
 			var holds: Array = []
 			var hands: Array = [[0, StringName(id)]]

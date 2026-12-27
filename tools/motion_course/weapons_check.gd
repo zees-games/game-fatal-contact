@@ -45,7 +45,7 @@ func _check_plan(weapons: GDScript) -> void:
 	for id: String in ids:
 		for action: String in weapons.ACTIONS:
 			var key := "%s/%s" % [id, action]
-			var reason: String = rules.skip_reason(str(weapons.RULE_NAMES.get(action, action)), StringName(id), table[StringName(id)])
+			var reason: String = weapons.skip_reason(action, StringName(id), table[StringName(id)])
 			if reason != "":
 				skipped[reason] = int(skipped.get(reason, 0)) + 1
 				_ok(not by_name.has(key), "%s is planned but skipped: %s" % [key, reason])
@@ -54,6 +54,7 @@ func _check_plan(weapons: GDScript) -> void:
 			_ok(by_name.has(key), "%s is not planned" % key)
 			if by_name.has(key):
 				_check_commands(weapons, by_name[key], table[StringName(id)])
+	_ok(not by_name.has("knife/melee") and by_name.has("pistol/melee"), "only a weapon with a bash melees")
 	_ok(expected == segments.size(), "%d segments planned, %d expected" % [segments.size(), expected])
 	_ok(weapons.command(0, weapons.length())["weapon"] == &"", "a command past the end holds a weapon")
 	print("weapons_check: course v%d, %d weapons, %d segments, %.1f min, skipped %s" % [
