@@ -367,10 +367,13 @@ func inspect_weapon() -> bool:
 
 ## Steps the scope in hand to its next zoom level (the Scope zoom key, or the wheel while scoped); the level, or -1 off a scope.
 ## Only the local view model changes: nothing goes to the server.
+# hot-script: runs on a key press
 func cycle_scope_zoom() -> int:
 	if _watching_other() or player == null or not player.is_alive() or view_model == null or not view_model.has_method(&"cycle_zoom"):
 		return -1
-	return view_model.cycle_zoom() if _scoped() else -1
+	# A canted sight or a flip-down magnifier steps without a scope up (fc_weapons API 105).
+	var sights := view_model.has_method(&"can_cycle_sight") and view_model.can_cycle_sight()  # perf-lint: allow dynamic_call an older fc_weapons has no canted sight
+	return view_model.cycle_zoom() if _scoped() or sights else -1
 
 func _scoped() -> bool:
 	return view_model != null and view_model.has_method(&"is_scoped") and view_model.is_scoped()
