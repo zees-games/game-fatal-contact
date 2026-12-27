@@ -2,6 +2,7 @@ extends Resource
 
 const FcGunGameRules := preload("fc_gun_game_rules.gd")
 const FcContent := preload("fc_content.gd")
+const FcModern := preload("fc_modern.gd")
 
 ## The factories below return Resource and build with a bare new() on purpose: naming this script
 ## inside itself is a self-preload, and GDScript never frees the parser tree of a script in a
@@ -148,7 +149,7 @@ static func gun_game_mode(teams: bool = true) -> Resource:
 	var mode := free_for_all(0)
 	mode.id = &"gungame"
 	mode.display_name = "Gun Game"
-	mode.gun_game = PackedStringArray(FcContent.Roles.ladder(GUN_GAME_LINEUP))
+	mode.gun_game = PackedStringArray(FcContent.Roles.ladder(gun_game_lineup()))
 	mode.rules = FcGunGameRules.from_rules(mode.rules)
 	mode.rules.score_limit = mode.gun_game.size()
 	mode.rules.display_name = "Gun Game"
@@ -157,11 +158,10 @@ static func gun_game_mode(teams: bool = true) -> Resource:
 	return mode
 
 
-## The default gun game list: every lethal core weapon fc-weapons ships (the modern roster stays off: each shares a
-## laddered gun's model, so it would be the same level twice), heaviest first, ending on the knife. `flash` and
-## `smoke` are left out on purpose ([constant GUN_GAME_LEFT_OUT]): they do no damage, so their level could only be
-## passed with the knife. `headless_match` checks the list against the catalogue, so a new weapon fails it until it
-## is placed here.
+## The default gun game list's core guns, heaviest first, ending on the knife; [method gun_game_lineup] puts each modern
+## gun straight after the core gun of its class. `flash` and `smoke` are left out on purpose
+## ([constant GUN_GAME_LEFT_OUT]): they do no damage, so their level could only be passed with the knife.
+## `headless_match` checks the list against the catalogue, so a new weapon fails it until it is placed.
 const GUN_GAME_LINEUP: Array[String] = [
 	"minigun", "beamer", "lmg", "quad_launcher", "launcher", "grenade_launcher",
 	"rifle", "bullpup", "battle_rifle", "burst_rifle", "smg", "carbine",
@@ -169,6 +169,22 @@ const GUN_GAME_LINEUP: Array[String] = [
 	"machine_pistol", "revolver", "pistol", "derringer",
 	"incendiary", "sticky", "frag", "knife",
 ]
+
+## [constant GUN_GAME_LINEUP] with the pack's modern roster in it, one level per gun.
+# hot-script: menu the ladder of the mode list, built when the modes are listed
+static func gun_game_lineup() -> Array[String]:
+	var table := FcContent.weapon_table()
+	var modern := FcModern.ids()
+	var out: Array[String] = []
+
+	for id in GUN_GAME_LINEUP:
+		out.append(id)
+		for gun in modern:
+			if String(FcModern.stand(gun)) == id and table.has(gun):
+				out.append(String(gun))
+
+	return out
+
 
 ## Catalogue weapons the default gun game list leaves out, and why.
 const GUN_GAME_LEFT_OUT := {"flash": "does no damage", "smoke": "does no damage"}

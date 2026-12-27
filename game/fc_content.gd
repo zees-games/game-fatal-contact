@@ -370,12 +370,14 @@ static func loadout_slot_for(slot: int) -> StringName:
 		return &"thrown"
 	return &"primary"
 
-## The one item a player has to have unlocked. Everything else is free.
+## The items a player has to have unlocked: the launchers. Everything else is free.
 ##
 ## Kept rather than made free with the rest, because it is the only thing exercising
 ## gs-loadout's entitlement path in this game, and a path nothing exercises is one
 ## nobody knows still works. The game's entitlement source grants it to everybody.
 const PAID_WEAPON := AwWeaponIds.LAUNCHER
+## [constant PAID_WEAPON] and the modern roster's launchers, paid the same way (an older pack has none of those).
+const PAID_WEAPONS: Array[StringName] = [PAID_WEAPON, &"carl_gustaf", &"javelin", &"stinger", &"mgl_m32"]
 
 
 ## The order a loadout is put in a player's hands: melee, the primary (or heavy), the sidearm,
@@ -419,10 +421,10 @@ static func catalogue() -> GSItemCatalogue:
 	var items: Array[GSItem] = []
 	var all_weapons := weapons()
 
-	# Utility grenades are entitled by `sv_grenade_utility`, like the launcher is by the game's source.
+	# Utility grenades are entitled by `sv_grenade_utility`, like the launchers are by the game's source.
 	var utility := utility_ids()
 	for weapon in all_weapons:
-		var item := GSItem.make(weapon.id, GSItem.KIND_WEAPON, weapon.id != PAID_WEAPON and not utility.has(weapon.id))
+		var item := GSItem.make(weapon.id, GSItem.KIND_WEAPON, not PAID_WEAPONS.has(weapon.id) and not utility.has(weapon.id))
 		item.display_name = weapon.display_name
 		# One loadout slot per weapon, from the pack's arsenal slot. A knife in the
 		# primary slot would be a player who spawns with nothing to shoot.

@@ -227,11 +227,12 @@ func _build_loadouts(with_command := true) -> GSResult:
 	loadouts.config = config
 	loadouts.store = FcLoadoutIdentity.make_store()
 
-	# Everything in this game is free except the launcher, and there is no entitlement
+	# Everything in this game is free except the launchers, and there is no entitlement
 	# service to ask. A game with unlocks binds a real source here; leaving it unset means
 	# only `free` items, which is gs-loadout's loud default.
 	loadouts.entitlement_source = func(_key: String) -> GSLoadoutEntitlements:
-		var owned: Array = [FcContent.PAID_WEAPON]
+		var owned: Array = []
+		owned.append_array(FcContent.PAID_WEAPONS)
 		if utility_grenades:
 			owned.append_array(FcContent.utility_ids())
 		return GSLoadoutEntitlements.of(owned)

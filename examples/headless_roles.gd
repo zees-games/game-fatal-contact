@@ -103,7 +103,7 @@ func _check_weapon_set() -> void:
 		_check(Roles.packs.has("fc_weapons_ww2") == bool(told["ww2"]), "WW2 is registered exactly when on: %s" % str(told))
 		_check(table.has(Roles.resolve(&"primary")) and table.has(Roles.resolve(&"melee")), "the roles resolve to catalogue weapons: %s" % str(told))
 
-		for id in Roles.ladder(FcModes.GUN_GAME_LINEUP):
+		for id in Roles.ladder(FcModes.gun_game_lineup()):
 			_check(table.has(id), "gun game's %s is in the catalogue: %s" % [id, str(told)])
 
 	Set.from_server = {}

@@ -1,6 +1,5 @@
 extends "headless_match_progression.gd"
 
-const FcModern := preload("../game/fc_modern.gd")
 
 # --- Changing the map ------------------------------------------------------
 
@@ -431,7 +430,7 @@ func _test_gungame_teams() -> void:
 	var catalogue: GSWeaponCatalogue = FcPlayer.weapon_catalogue()
 	var missing: Array[String] = []
 	for wid: StringName in catalogue.ids():
-		if not gun.gun_game.has(String(wid)) and not FcMode.GUN_GAME_LEFT_OUT.has(String(wid)) and not FcModern.has(wid):
+		if not gun.gun_game.has(String(wid)) and not FcMode.GUN_GAME_LEFT_OUT.has(String(wid)):
 			missing.append(String(wid))
 	var unknown: Array[String] = []
 	for id in gun.gun_game:
