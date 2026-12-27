@@ -4,8 +4,7 @@
 # behind-right | opponent clips (into --clip-dir) and drops the frames. Normally started by tools/anim_review.sh.
 # `--holdlab` first runs the hold lab's sheets instead (tools/hold_lab.sh --sheets).
 #   tools/anim_review_shot.sh [--only rifle,pistol] [--anims reload_empty,draw] [--out DIR] [--fps 60] [--clip-dir DIR]
-if [[ ${1:-} == --holdlab ]]; then
-  shift
+if [[ " $* " == *" --holdlab "* ]]; then
   # The shared tool appends --out and friends; the capture script reads them after `--`.
   exec bash "$(dirname "$0")/../addons/gs_game/tools/gs_game_visual_qa_shot.sh" --script tools/hold_lab.gd \
     --out screenshots/hold_lab --keep '^HOLDLAB|SCRIPT ERROR|ERROR: ' -- "$@"
