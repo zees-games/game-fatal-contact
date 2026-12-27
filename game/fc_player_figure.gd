@@ -414,7 +414,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		elif kind == &"pistol":
 			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
 			c.reload_grip = Vector3(0.08, 0.74, -0.28)
-			c.swap_grip = Vector3(0.14, 0.66, -0.22)
+			c.swap_grip = Vector3(0.14, 0.48, -0.20)
+			c.swap_turn = Vector3(-55.0, 0.0, 0.0)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
 			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
@@ -433,7 +434,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			c.reload_grip = Vector3(0.11, 0.74, -0.25)
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
-			c.swap_grip = Vector3(0.13, 0.66, -0.22)
+			c.swap_grip = Vector3(0.15, 0.46, -0.18)
+			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
 			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
