@@ -744,8 +744,7 @@ func _on_profiler_registered(svc_name: StringName, inst: Object) -> void:
 	FcProfilerContext.install(inst, game, _bot_host(), presentation)
 
 
-## Opens the attachments menu on the local player's gun in hand (the Attachments key); false when it has
-## nothing to fit. A pick is a request to the server, which alone fits (`FcAttach.serve`).
+## Opens the attachments menu on the gun in hand (Attachments key); false when nothing fits. Only the server fits.
 func open_attachments() -> bool:
 	if player == null or not player.is_alive() or player.arsenal == null:
 		return false
