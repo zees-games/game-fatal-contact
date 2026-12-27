@@ -105,7 +105,7 @@ func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) 
 		_native.mark(tick, ids, players, rows, ready, BELOW, ABOVE)
 
 
-## [method mark] for a call that tests the points itself (FcPlayerPass.run_states): whether players on [param map] can be
+## [method mark] for a call that tests the points itself (gs-sim's roster fill): whether players on [param map] can be
 ## marked at all; [method volumes] is then what to test against.
 func can_mark(map: Object) -> bool:
 	return _ready_for(map)

@@ -222,49 +222,6 @@ func _tick_players(commands: Dictionary, delta: float, use_grid: bool, hull_worl
 ## then again in order each motor tick (a run of them is one native call, each seeing the earlier ones moved) and the rest
 ## of that player's tick. A player whose tick ends elsewhere than its motor left it (a pit, a death) has the later rows
 ## run again, so the states are the one-by-one loop's as long as no turn changes another player ([member FcHullGrid.batch_faults]).
-## The batched loop's first pass with the players' pre-motor pass in one gs-sim call (FcPlayerPass): every ticking
-## player's row gathered, the gate and ladder wish answered for the roster, then each controller begun.
-func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, knife_charge: bool, surfing: bool, fine: bool) -> void:  # perf-lint: allow untyped_array the roster and its command pairs arrive untyped from the net layer, as in _tick_players_batched
-	var n := ids.size()
-	_player_pass.begin(n)
-	if _pass_index.size() < n:
-		_pass_index.resize(n)
-	var k := 0
-	var t_fine := 0
-	for i in range(n):
-		var id: int = ids[i]
-		var player: FcPlayer = _players[id]
-		_batch_rows[i] = -1
-		if not player.health.alive:
-			continue
-		if fine:
-			t_fine = Time.get_ticks_usec()
-		var pair := _batched_input(id, player, commands.get(id, _NO_PAIR), knife_charge, surfing, t_fine)
-		if pair.is_empty():
-			continue
-		_batch_pairs[i] = pair
-		if fine:
-			FcFrameProbe.add(&"pl_pre", t_fine)
-		_player_pass.states[k] = player.controller.state._f
-		player.pre_head(_tick, pair[0], _player_pass.rows, k * FcPlayerPass.HEAD)
-		_pass_index[k] = i
-		k += 1
-	if k == 0:
-		return
-	_player_pass.run_states(k, _tick, delta, null, Vector3.ZERO, Vector3.ZERO)
-	for j in range(k):
-		var i: int = _pass_index[j]
-		var player: FcPlayer = _players[ids[i]]
-		var controller := player.controller
-		var t_ctl := Time.get_ticks_usec()
-		var d := player.pre_apply(_tick, _player_pass.out, j * FcPlayerPass.STATES_OUT)
-		if fine:
-			_batch_rows[i] = _fine_add(player, controller, d, t_ctl)
-		else:
-			_batch_rows[i] = _motor_batch.add(controller.motor, controller.state, controller.current_command, d) if d > 0.0 and controller.begin_tick(_tick, d) else -2
-		player.ctl_usec = Time.get_ticks_usec() - t_ctl
-
-
 func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Object, shots: Array[GSShot]) -> void:
 	if shot_debug:
 		_debug_commands = commands
@@ -285,32 +242,16 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	_activity.begin(match_node)
 	_arm_roster_passes()
 	_head_ids = ids
-	var rows: GSFpsTickEvents = _tick_events if FcHullGrid.events else null
-	if rows != null and FcNativeTick.players and _players_call_ready():
-		t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
-		for i in range(n):
-			_batch_pairs[i] = commands.get(ids[i], _NO_PAIR)
-		_tick_players_call(delta, hull_world, shots, ids, knife_charge, surfing, rows, fine)
-		t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
-		_flush_posts(shots)
-		t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
-		_dispatch_tick_events(rows, ids, t_tb)
-		_close_batch_counts(fine)
+	if not _players_call_ready():
 		return
 	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
-	_tick_players_pass1_native(ids, commands, delta, knife_charge, surfing, fine)
-	t_tb = FcFrameProbe.lap(&"tb_pass1", t_tb)
-	# Every row that is not -1 went through the activity note (dead, or a null command, is -1).
-	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
-	t_tb = FcFrameProbe.lap(&"tb_note", t_tb)
-	if FcPlayer.mechanics_native:
-		_volume_pre.mark(_tick, ids, _players, _batch_rows)
-	t_tb = FcFrameProbe.lap(&"tb_mark", t_tb)
-	_batched_pass2(ids, n, rows, delta, hull_world, shots, fine)
-	t_tb = FcFrameProbe.lap(&"tb_pass2", t_tb)
+	for i in range(n):
+		_batch_pairs[i] = commands.get(ids[i], _NO_PAIR)
+	_tick_players_call(delta, hull_world, shots, ids, knife_charge, surfing, _tick_events, fine)
+	t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
 	_flush_posts(shots)
 	t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
-	_dispatch_tick_events(rows, ids, t_tb)
+	_dispatch_tick_events(_tick_events, ids, t_tb)
 	_close_batch_counts(fine)
 
 
@@ -321,56 +262,15 @@ func _arm_roster_passes() -> void:
 		var _held := FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm(), _rust_tick.guns)
 
 
-## The batched loop's second pass: each prepared player's motor row finished in roster order, with its edges written to
-## [param rows] (null: the controller emits them itself).
-func _batched_pass2(ids: Array[int], n: int, rows: GSFpsTickEvents, delta: float, hull_world: Object, shots: Array[GSShot], fine: bool) -> void:
-	# The idle players' posture rows in one gs-sim call (flushed before anything that could see their weapon ticks):
-	# the controller state is read in GDScript once per player instead of per field.
-	if _post_native == null:
-		_post_native = FcPlayer.make_native_post()
-	var post_from: GSFpsMotorBatch = _motor_batch if _motor_post_row else null
-	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
-	for i in range(n):
-		var row := _batch_rows[i]
-		if row == -1:
-			continue
-		var id: int = ids[i]
-		var player: FcPlayer = _players[id]
-		if not player.health.alive:
-			# Killed by an earlier player's turn after its own tick was prepared.
-			FcHullGrid.batch_faults += 1
-			if row >= 0:
-				_motor_batch.skip(row)
-			continue
-		var controller := player.controller
-		controller.event_rows = rows
-		controller.event_entity = i
-		_finish_batched_player(i, row, id, player, delta, hull_world, shots, fine, post_from)
-		controller.event_rows = null
-
-
-## The batched loop's motor edges: every row derived in one call (gs-sim's `GSSimTickEvents`, or the script), then each row's
+## The batched loop's motor edges: every row derived in one call (gs-sim's `GSSimTickEvents`), then each row's
 ## events and the signals its end_tick held (surface, modifiers, simulated; gs-player-controller 54, `fc_tick_rows.gd`)
 ## dispatched to its controller in roster order.
-## [param ids] is the loop's roster; a row's entity is its index. Null [param events] (`fc_tick_events 0`): the controllers
-## emitted their own edges.
+## [param ids] is the loop's roster; a row's entity is its index.
 func _dispatch_tick_events(events: GSFpsTickEvents, ids: Array[int], t_tb: int) -> void:
-	if events == null or events.row_count == 0:
+	if events.row_count == 0:
 		return
-	var count := events.derive()
-	var by_row := FcNativeTick.rows_dispatch()
-	if by_row != null:
-		var _done: Variant = by_row.dispatch(events, ids, _players)
-	else:
-		# Below level 54 the controllers emitted their own surface, modifier and simulated signals: only the events.
-		var ints := events.ints
-		var cursor := 0
-		while cursor < count:
-			var player: FcPlayer = _players.get(ids[ints[cursor * GSFpsTickEvents.INTS]])
-			if player == null:
-				cursor += 1
-				continue
-			cursor = player.controller.dispatch_events(events, cursor)
+	var _count := events.derive()
+	var _done: Variant = FcNativeTick.rows_dispatch().dispatch(events, ids, _players)
 	events.clear()
 	FcFrameProbe.lap(&"tb_events", t_tb)
 
@@ -388,20 +288,6 @@ func _close_batch_counts(fine: bool) -> void:
 	FcHullGrid.batch_rows += _motor_batch.rows
 	_motor_batch.stale = 0
 	_motor_batch.rows = 0
-
-
-## The first half of the controller's batched tick with [code]c_*[/code] laps (fine probe only): body gap, begin, motor row.
-func _fine_add(player: FcPlayer, controller: GSFpsController, d: float, t_ctl: int) -> int:
-	var t := FcFrameProbe.lap(&"c_delta", t_ctl)
-	if d <= 0.0:
-		return -2
-	if not controller.begin_tick(_tick, d):
-		FcFrameProbe.lap(&"c_begin", t)
-		return -2
-	t = FcFrameProbe.lap(&"c_begin", t)
-	var row := _motor_batch.add(controller.motor, controller.state, controller.current_command, d)
-	FcFrameProbe.lap(&"c_add", t)
-	return row
 
 
 ## Advances the whole game one tick. The order is the point: players simulate and produce shots; the shots are resolved against the world as it is after everyone has moved;

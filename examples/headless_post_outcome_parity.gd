@@ -4,7 +4,6 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
-const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
 const FcRosterTurn := preload("../game/fc_roster_turn.gd")
@@ -19,8 +18,8 @@ const BOTS := 14
 const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
-const SECTIONS := 2
-const CHECKS := 14
+const SECTIONS := 1
+const CHECKS := 7
 
 var _entered := 0
 var _completed := 0
@@ -37,13 +36,9 @@ func _run() -> void:
 	if def == null:
 		print("absent here: %s; the built-in box map plays instead" % MAP)
 		def = FcMap.dm_box()
-	var players_was := FcNativeTick.players
-	for lane_players in [true, false]:
-		_entered += 1
-		FcNativeTick.players = lane_players
-		await _lane(def, "call lane" if lane_players else "pass lane")
-		_completed += 1
-	FcNativeTick.players = players_was
+	_entered += 1
+	await _lane(def, "call lane")
+	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 

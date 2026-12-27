@@ -10,16 +10,16 @@ const MASTER := "sv_native_tick"
 ## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
-	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity",
+	{"id": "players", "cvars": ["sv_native_slots", "sv_native_activity",
 		"sv_native_post_head", "sv_native_lanes", "sv_wide_lanes",
 		"sv_native_fire", "sv_native_vitals",
-		"sv_native_weapon_clock", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_told", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_fill", "sv_native_turn_roster"],
-		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre_states"],
+		"sv_native_weapon_clock", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_told", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_turn_roster"],
+		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
 	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
-		"fc_mechanics_native", "fc_tick_events"],
+		"fc_mechanics_native"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
 	{"id": "bots", "cvars": ["fc_bot_pvs_native", "fc_hull_grid_native"],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
@@ -28,9 +28,6 @@ const PHASES: Array[Dictionary] = [
 	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
-
-## Phase cvars whose gs-sim path is not 1, by what it is: `fc_tick_events` 1 is the script's own table.
-const NATIVE_LEVELS: Dictionary[String, int] = {"fc_tick_events": 2}
 
 ## The class every gs-sim build registers; without it the library is not loaded at all.
 const LIBRARY_PROBE := "GSSimFpsBody"
@@ -140,7 +137,7 @@ static func install(module: GSModule) -> GSConVar:
 	return master
 
 
-## Writes every registered phase cvar to its native level (1, or [constant NATIVE_LEVELS]) or 0 (off); the native paths
+## Writes every registered phase cvar to its native level (1) or 0 (off); the native paths
 ## still check their library at the call site, so on without it is the fallback, never an error.
 static func apply(console: GSConsole, on: bool) -> void:
 	for phase: Dictionary in PHASES:
@@ -151,7 +148,7 @@ static func apply(console: GSConsole, on: bool) -> void:
 				continue
 			var cvar: GSConVar = console.find_cvar(name)
 			if cvar != null:
-				cvar.force_set(str(NATIVE_LEVELS.get(name, 1)) if on else "0")
+				cvar.force_set("1" if on else "0")
 
 
 ## One row per phase: {id, status: "native" | "fallback" | "absent", reason}.
@@ -174,9 +171,8 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 		if cvar == null:
 			continue
 		present.append(cvar)
-		var level: int = NATIVE_LEVELS.get(name, 1)
-		if off.is_empty() and (not cvar.get_bool() or level > 1 and cvar.get_float() < level):
-			off = "%s %s" % [name, cvar.get_string() if level > 1 else "0"]
+		if off.is_empty() and not cvar.get_bool():
+			off = "%s 0" % name
 	var cvars: Array = phase["cvars"]
 	if present.is_empty():
 		return {"id": id, "status": "absent", "reason": "not in this build (no %s)" % cvars[0]}

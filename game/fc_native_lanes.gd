@@ -109,12 +109,8 @@ static func _said(why: Array, line: String) -> bool:
 
 static func _fill_why() -> Array[String]:
 	var why: Array[String] = []
-	if not FcRosterFill.enabled:
-		why.append("sv_native_fill 0")
 	if not GSSim.has(&"roster_fill"):
 		why.append("gs-sim has no GSSimRosterFill")
-	if FcNativeTick.player_calls > FcRosterFill.calls and why.is_empty():
-		why.append("a surf map's rides or the activity lane being off, at those ticks")
 	return why
 
 

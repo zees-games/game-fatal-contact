@@ -6,7 +6,6 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcPostHeadPass := preload("../game/fc_post_head_pass.gd")
-const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
@@ -20,7 +19,7 @@ const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
 ## Two maps (the converted one, then dm_box) in two lanes each.
-const SECTIONS := 4
+const SECTIONS := 2
 const CHECKS_PER_LANE := 7
 const CHECKS := SECTIONS * CHECKS_PER_LANE
 
@@ -42,19 +41,15 @@ func _run() -> void:
 	var imported: Variant = FcMap.by_id(MAP) if FcImportedMaps.has(MAP) else null
 	if imported == null:
 		print("absent here: %s; only the built-in box map is played" % MAP)
-	var players_was := FcNativeTick.players
 	for entry: Array in [[imported, String(MAP)], [FcMap.dm_box(), "dm_box"]]:
-		for lane_players in [true, false]:
-			_entered += 1
-			FcNativeTick.players = lane_players
-			var lane := "%s %s" % [entry[1], "call lane" if lane_players else "pass lane"]
-			if entry[0] == null:
-				for _i in CHECKS_PER_LANE:
-					_check(true, "%s: no converted map: not played" % lane)
-			else:
-				await _lane(entry[0], native, lane, entry[1] != "dm_box")
-			_completed += 1
-	FcNativeTick.players = players_was
+		_entered += 1
+		var lane: String = entry[1]
+		if entry[0] == null:
+			for _i in CHECKS_PER_LANE:
+				_check(true, "%s: no converted map: not played" % lane)
+		else:
+			await _lane(entry[0], native, lane, lane != "dm_box")
+		_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -86,8 +81,7 @@ func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
 		_check(verify[2] > 0 and verify[3] == 0, "%s: verified rows agree with the script (%d checked, %d differ)" % [lane, verify[2], verify[3]])
 		_check(fast[1] > 0, "%s: players took the gs-sim path (%d player ticks)" % [lane, fast[1]])
 		_check(fast[4].x > 0, "%s: gs-sim answered rows (%d, %d slot misses)" % [lane, fast[4].x, fast[4].y])
-		# The call lane (sv_native_players, the default) leaves a sat-out body's row unrun; the pass lane need not.
-		_check(fast[5] > 0 or not imported or not lane.ends_with("call lane"), "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
+		_check(fast[5] > 0 or not imported, "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
 	else:
 		_check(true, "%s: no library: the verify play is not checked" % lane)
 		_check(true, "%s: no library: the fast path is not checked" % lane)

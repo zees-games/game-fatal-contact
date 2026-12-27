@@ -110,7 +110,7 @@ func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 	FcOwnTick.native.pre(self, tick, movement_command)
 
 
-## [method tick_pre]'s saves for the batched loop's native pass (FcPlayerPass.run_states), which reads the state's columns itself:
+## [method tick_pre]'s saves for a hooked player's row in gs-sim's roster fill, which reads the state's columns itself:
 ## [param row] at [param at] gets the 6 floats they do not hold. The ladder wish and the gate's answer come back through
 ## [method pre_apply].
 func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:

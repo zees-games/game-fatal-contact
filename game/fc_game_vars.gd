@@ -203,16 +203,15 @@ var _roster_ids := PackedInt64Array()
 var _activity := FcActivityLane.new()
 ## The players' pre-motor pass: body gate and ladder wish for the roster in one gs-sim call.
 var _player_pass := FcPlayerPass.new()
-## That call's rows filled from the players' own objects (cvar sv_native_fill), and its input hook.
+## That call's rows filled from the players' own objects , its input hook, and whether an idle row skips it.
 var _roster_fill := FcRosterFill.new()
 var _pc_input_fn := Callable()
+var _pc_rest := false
 ## What that call's settled spans leave on their players.
 var _roster_leave := FcRosterLeave.new()
 ## What finishes the moving and fighting players of that call (cvar sv_native_turn_roster), and its pass for this tick.
 var _roster_turn := FcRosterTurn.new()
 var _pc_turns: Object = null
-## Row k of the pass to its index in the batched loop.
-var _pass_index := PackedInt32Array()
 var _roster_dirty := true
 ## [method players]' list, made again when somebody joined or left since ([member _players_stale]).
 var _players_typed: Array[FcPlayer] = []
@@ -248,11 +247,9 @@ var _batch_pairs: Array[Array] = []
 ## gs-sim's server tick (`sv_native_motor_state`): holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
 var _native_tick := FcNativeTick.new()
 var _native_tick_on := false
-## `sv_native_players`: gs-player-controller's batched call over every player's controller (null until first used, or
-## without it), its controllers column, its three hooks (made once) and the tick's loop state they read.
+## gs-player-controller's batched call over every player's controller (null until first used), its controllers column, its three hooks (made once) and the tick's loop state they read.
 var _ctl_batch: Object = null
 var _ctl_controllers: Array[GSFpsController] = []
-var _ctl_tried := false
 var _pc_live_fn := Callable()
 var _pc_post_fn := Callable()
 var _pc_span_fn := Callable()
@@ -288,7 +285,7 @@ var _head_ids: Array[int] = []
 var _walk_rows := preload("fc_walk_rows.gd").new()
 ## The passes asked again after a player whose motor ran in script (sv_native_walk_held).
 var _walk_held := preload("fc_walk_held.gd").new()
-## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
+## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its
 ## `GSSimPlayerPost`, the input rows (10 floats each) and each one's player, id and move command.

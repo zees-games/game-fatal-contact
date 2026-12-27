@@ -32,7 +32,7 @@ const MEDDLES: Array[StringName] = [&"slay", &"slap", &"push"]
 const PUSH := Vector3(3.0, 6.0, -2.0)
 
 const SECTIONS := 7
-const CHECKS := 49
+const CHECKS := 47
 ## The idle check's threshold in the activity column's section: short enough that a dead player goes idle.
 const IDLE_SECONDS := 0.5
 
@@ -362,25 +362,16 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	GSFpsMotorBatch.native_state = true
 	_check(off_steps == 0, "sv_native_motor_state 0 never steps the native server tick (%d steps)" % off_steps)
 	_check(copied[0] == resident, "sv_native_motor_state 0 (columns sent each tick) plays it to the bit as the resident state (%s)" % _first_diff(resident, copied[0]))
-	# sv_native_players 1 (the recording above): the batched loop's two passes are one gs-player-controller call; 0 plays
-	# them by hand, and must be the same match to the bit.
-	var has_call := FcHullGrid.events and GSAddonApi.build_level("gs_player_controller") >= FcNativeTick.PLAYERS_LEVEL
 	var calls := FcNativeTick.player_calls
-	print("  players' controllers in one call (gs-player-controller %d): %s, %d calls so far" % [FcNativeTick.PLAYERS_LEVEL, has_call, calls])
-	_check(calls > 0 if has_call else calls == 0, "sv_native_players 1 runs the batched loop as one call when gs-player-controller has it (%d calls)" % calls)
-	FcNativeTick.players = false
-	var by_hand: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
-	var hand_calls := FcNativeTick.player_calls - calls
-	FcNativeTick.players = true
-	_check(hand_calls == 0, "sv_native_players 0 never makes the call (%d calls)" % hand_calls)
-	_check(by_hand[0] == resident, "sv_native_players 0 (the loop's two passes) plays it to the bit as the one call (%s)" % _first_diff(resident, by_hand[0]))
+	print("  players' controllers in one call: %d calls so far" % calls)
+	_check(calls > 0, "the batched loop is one gs-player-controller call (%d calls)" % calls)
 	# The fine probe (FcFrameProbe.fine) takes the same one call, its laps from the hooks: the same match to the bit.
 	var fine_from := FcNativeTick.player_calls
 	FcFrameProbe.fine = true
 	var probed: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
 	FcFrameProbe.fine = false
 	var fine_calls := FcNativeTick.player_calls - fine_from
-	_check(fine_calls > 0 if has_call else fine_calls == 0, "with the fine probe on, sv_native_players 1 still runs the batched loop as one call (%d calls)" % fine_calls)
+	_check(fine_calls > 0, "with the fine probe on, the match still runs the batched loop as one call (%d calls)" % fine_calls)
 	_check(probed[0] == resident, "the fine probe's one call plays it to the bit as without the probe (%s)" % _first_diff(resident, probed[0]))
 
 

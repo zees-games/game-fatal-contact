@@ -131,15 +131,6 @@ func _add_players_pass_cvars() -> void:
 			FcPlayer.head_script_rows = new_value.to_float() >= 0.5)
 
 
-## The players call's loops over the roster that gs-sim walks itself.
-func _add_roster_cvars() -> void:
-	add_cvar("sv_native_fill", "1" if FcRosterFill.enabled else "0",
-		"1: gs-sim walks the roster at the start of the players call and script runs only for inputs with a key down or something pending (same states to the bit); 0: script walks it",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcRosterFill.enabled = new_value.to_float() >= 0.5)
-
-
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
 func _add_hull_and_pvs_cvars() -> void:
 	_add_players_pass_cvars()
@@ -239,24 +230,12 @@ func _add_motor_tick_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcHullGrid.batch = new_value.to_float() >= 0.5)
-	add_cvar("fc_tick_events", "0" if not FcHullGrid.events else ("2" if GSFpsTickEvents.native_enabled else "1"),
-		"2: with fc_motor_batch, the players' motor edges are one table gs-sim derives after the loop; 1: the same table derived by script; 0: each player's edges inside its own tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			var level := new_value.to_float()
-			FcHullGrid.events = level >= 0.5
-			GSFpsTickEvents.native_enabled = level >= 1.5)
 	add_cvar("sv_native_motor_state", "1" if GSFpsMotorBatch.native_state else "0",
 		"1: with fc_motor_batch, each player's motor state stays in gs-sim across ticks, only script writes are sent, and gs-sim's server tick steps the player table once a tick (same states); 0: the script loop alone, every column sent each tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			GSFpsMotorBatch.native_state = new_value.to_float() >= 0.5
 			FcNativeTick.enabled = GSFpsMotorBatch.native_state)
-	add_cvar("sv_native_players", "1" if FcNativeTick.players else "0",
-		"1: with fc_motor_batch and fc_tick_events, every player's controller tick is one gs-player-controller call (same states and edges); 0: the players' loop's own two passes",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcNativeTick.players = new_value.to_float() >= 0.5)
 
 
 ## The hitscan rewind's knobs: `sv_shot_bracket_max_span`, `sv_shot_ease_max` and `sv_shot_rewind_log_sec` (server), `cl_shot_view_cone_deg` (client); see [member FcGame.shot_bracket_max_span].
