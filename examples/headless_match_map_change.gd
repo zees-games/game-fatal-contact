@@ -1,5 +1,7 @@
 extends "headless_match_progression.gd"
 
+const FcModern := preload("../game/fc_modern.gd")
+
 # --- Changing the map ------------------------------------------------------
 
 ## gs-map, over the game that is already running, with players in it. The deployment shape that did not exist: gs-map's own
@@ -429,7 +431,7 @@ func _test_gungame_teams() -> void:
 	var catalogue: GSWeaponCatalogue = FcPlayer.weapon_catalogue()
 	var missing: Array[String] = []
 	for wid: StringName in catalogue.ids():
-		if not gun.gun_game.has(String(wid)) and not FcMode.GUN_GAME_LEFT_OUT.has(String(wid)):
+		if not gun.gun_game.has(String(wid)) and not FcMode.GUN_GAME_LEFT_OUT.has(String(wid)) and not FcModern.has(wid):
 			missing.append(String(wid))
 	var unknown: Array[String] = []
 	for id in gun.gun_game:

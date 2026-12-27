@@ -26,6 +26,7 @@ const HILL := &"hill"
 
 ## A bot looks at which gun to hold one tick in this many (see `FcBots._choose_gun`).
 const GUN_CHECK_EVERY := 8
+const FcModern := preload("fc_modern.gd")
 ## The play style class (gs-bot's [GSBotStyle] table) of each FC weapon id; a pack's other weapons go by their tags
 ## in [method World._class_of]. Kept to gs-bot's class names, so the shipped table and `bot_style_weights` apply.
 const STYLE_CLASS := {
@@ -557,7 +558,7 @@ class World:
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
 	static func _class_of(def: GSWeaponDef) -> StringName:
 		var id := String(def.id)
-		var known: Variant = STYLE_CLASS.get(StringName(id.trim_prefix("aw_")))
+		var known: Variant = STYLE_CLASS.get(FcModern.stand(StringName(id.trim_prefix("aw_"))))
 		if known != null:
 			return known
 		if def.tags.has(&"melee"):

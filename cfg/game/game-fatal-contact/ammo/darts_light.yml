@@ -8,5 +8,5 @@ body_cost: 0.15
 body_zones: "head:1.5,chest:1,legs:0.6,arms:0.6"
 min_damage: 0.2
 max_passes: 4
-guns: "pistol,derringer,machine_pistol,smg,revolver"
+guns: "pistol,derringer,machine_pistol,smg,revolver,mp5a5,vector45,p90,mp7a2,vityaz,apc9k,mpx,m17,glock18c,five_seven,mk23,desert_eagle,rhino60"
 default: false

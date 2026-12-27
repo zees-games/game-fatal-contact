@@ -1,0 +1,8 @@
+# A modern-roster kit; dropped where the weapon pack lacks its guns.
+name: Carbine (modern)
+weight: 1.0
+primary: m4a1
+secondary: m17
+melee: knife
+thrown: frag
+tags: [mid]

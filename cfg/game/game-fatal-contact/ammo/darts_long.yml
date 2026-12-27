@@ -8,7 +8,7 @@ body_cost: 0.2
 body_zones: "head:1.5,chest:1,legs:0.6,arms:0.6"
 min_damage: 0.2
 max_passes: 4
-guns: "marksman,sniper"
+guns: "marksman,sniper,axmc,mrad,m107a1,dvl10,m2010,g28,sr25,vss"
 default: false
 ricochet_materials: "metal,steel,concrete"
 ricochet_angle: 12

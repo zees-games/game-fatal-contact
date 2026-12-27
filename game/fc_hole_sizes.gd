@@ -17,8 +17,11 @@ const SIZE := {
 }
 
 
+const FcModern := preload("fc_modern.gd")
+
+
 static func size_of(weapon_id: StringName) -> float:
-	return float(SIZE.get(weapon_id, DEFAULT))
+	return float(SIZE.get(weapon_id if SIZE.has(weapon_id) else FcModern.stand(weapon_id), DEFAULT))
 
 
 ## Resizes [param hole] (the bullet_hole scene, a Node3D holding a Decal) for [param weapon_id].

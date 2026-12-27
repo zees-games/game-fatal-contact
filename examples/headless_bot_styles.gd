@@ -5,6 +5,7 @@ const FcBotLoadouts := preload("../game/fc_bot_loadouts.gd")
 const FcBotsWorld := preload("../game/fc_bots_world.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
+const FcModern := preload("../game/fc_modern.gd")
 
 ## Bot play styles by weapon: the gun in a bot's hand sets its style class (gs-bot's table), so
 ## snipers take cover and peek. Run: [code]./game.sh test headless_bot_styles[/code].
@@ -43,7 +44,7 @@ func _classes() -> void:
 	var unmapped: Array[String] = []
 	var unknown: Array[String] = []
 	for id: StringName in AwWeaponPack.IDS:
-		var klass: Variant = FcBotsWorld.STYLE_CLASS.get(id)
+		var klass: Variant = FcBotsWorld.STYLE_CLASS.get(FcModern.stand(id))
 		if klass == null:
 			unmapped.append(String(id))
 		elif not GSBotStyle.DEFAULTS.has(String(klass)):

@@ -109,6 +109,12 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		var att: Variant = v.get("attachments", {})
 		if att is Dictionary:
 			kit.attachments = (att as Dictionary).duplicate(true)
+		# A kit for a gun this weapon pack does not have yet is left out, not dealt half empty.
+		var lacking := [&"primary", &"secondary"].filter(func(slot: StringName) -> bool:
+			return kit.items.has(slot) and not FcPlayer.weapon_catalogue().has(kit.items[slot]))
+		if not lacking.is_empty():
+			GSLog.info(CHANNEL, "a bot loadout names a weapon this pack lacks", {"id": id})
+			continue
 		kit.difficulty = _words(v.get("difficulty", []))
 		kit.tags = _words(v.get("tags", []))
 		kits.append(kit)

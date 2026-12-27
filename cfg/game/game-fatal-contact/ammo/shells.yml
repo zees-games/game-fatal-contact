@@ -8,5 +8,5 @@ body_cost: 0.3
 body_zones: "head:1.5,chest:1,legs:0.6,arms:0.6"
 min_damage: 0.2
 max_passes: 4
-guns: "drum_shotgun,shotgun"
+guns: "drum_shotgun,shotgun,m1014,m590a1,saiga12k,ksg,m26_mass"
 default: false

@@ -1,0 +1,8 @@
+# A modern-roster kit; dropped where the weapon pack lacks its guns.
+name: PDW
+weight: 0.6
+primary: p90
+secondary: five_seven
+melee: knife
+thrown: frag
+tags: [close]

@@ -157,7 +157,8 @@ static func gun_game_mode(teams: bool = true) -> Resource:
 	return mode
 
 
-## The default gun game list: every lethal weapon fc-weapons ships, heaviest first, ending on the knife. `flash` and
+## The default gun game list: every lethal core weapon fc-weapons ships (the modern roster stays off: each shares a
+## laddered gun's model, so it would be the same level twice), heaviest first, ending on the knife. `flash` and
 ## `smoke` are left out on purpose ([constant GUN_GAME_LEFT_OUT]): they do no damage, so their level could only be
 ## passed with the knife. `headless_match` checks the list against the catalogue, so a new weapon fails it until it
 ## is placed here.

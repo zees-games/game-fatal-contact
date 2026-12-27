@@ -1,0 +1,8 @@
+# A modern-roster kit; dropped where the weapon pack lacks its guns.
+name: SAW gunner
+weight: 0.4
+primary: m249
+secondary: m17
+melee: knife
+thrown: frag
+tags: [mid, long]

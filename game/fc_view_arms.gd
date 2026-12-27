@@ -13,6 +13,7 @@ const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
 ## A heavy gun's firing hand is the rifle's closed one: the launcher pose's fingers stood open off the grip.
 const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": FOREGRIP_RIFLE, &"melee": &"knife",
 	&"thrown": &"grenade", &"fists": &"fists"}
+const FcModern := preload("fc_modern.gd")
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
 static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": FOREGRIP_RIFLE, &"beamer": FOREGRIP_RIFLE, &"sniper": &"sniper",
 	&"marksman": RIFLE_GRIP, &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
@@ -449,8 +450,11 @@ static func fit_fingers(rig: GSPlayerViewArms, grip: GSViewGrip, pose: StringNam
 
 ## The hand pose [param art] is held in: its id's in [member hand_kinds], else its art pose's ([constant POSE_KINDS]),
 ## else a rifle's.
+# hot-script: read when the held weapon changes and the grip is set up, not per frame
 static func hand_kind(pose: StringName, art: Resource) -> StringName:
 	var id: StringName = art.get(&"id") if art != null else &""
+	if not hand_kinds.has(id):
+		id = FcModern.stand(id)
 	if hand_kinds.has(id):
 		return hand_kinds[id]
 	return POSE_KINDS.get(pose, &"rifle")

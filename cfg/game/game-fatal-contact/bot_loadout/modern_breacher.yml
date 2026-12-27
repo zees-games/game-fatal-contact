@@ -1,0 +1,8 @@
+# A modern-roster kit; dropped where the weapon pack lacks its guns.
+name: Breacher
+weight: 0.5
+primary: m1014
+secondary: glock18c
+melee: knife
+thrown: frag
+tags: [close]

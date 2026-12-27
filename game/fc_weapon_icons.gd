@@ -19,6 +19,8 @@ const TAGS := {
 ## is an olive-and-gold bullpup, nothing like the gun in the hands (judge round 3).
 const RAIL_TAG := &"energy_rifle"
 
+const FcModern := preload("fc_modern.gd")
+
 ## The one instance the client, HUD and tests share.
 static var shared: GSWeaponIconStyle = _make()
 
@@ -39,4 +41,9 @@ static func _make() -> GSWeaponIconStyle:
 	s.tags = TAGS.merged(BOLT_TAGS, true) if level >= BOLT_TAGS_LEVEL else TAGS
 	if level >= NEW_TAGS_LEVEL:
 		s.tags = s.tags.merged(NEW_TAGS, true)
+	else:
+		s.tags = s.tags.duplicate()
+	for id: StringName in FcModern.ids():
+		if s.tags.has(FcModern.stand(id)):
+			s.tags[id] = s.tags[FcModern.stand(id)]
 	return s

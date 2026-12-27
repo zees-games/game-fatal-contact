@@ -8,7 +8,7 @@ body_cost: 0.2
 body_zones: "head:1.5,chest:1,legs:0.6,arms:0.6"
 min_damage: 0.2
 max_passes: 4
-guns: "burst_rifle,carbine,battle_rifle,rifle,lmg,bullpup"
+guns: "burst_rifle,carbine,battle_rifle,rifle,lmg,bullpup,m4a1,ak12,hk416a5,m7,aug_a3,famas_g2,mcx_rattler,bren2,rfb,m27,scar_h,mk14_ebr,m249,m250,pkp,negev_ng7"
 default: true
 ricochet_materials: "metal,steel,concrete"
 ricochet_angle: 12
