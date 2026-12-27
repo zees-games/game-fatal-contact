@@ -630,36 +630,7 @@ func tick(delta: float) -> void:
 	if game.match_node != null:
 		manager.set_live(game.match_node.is_live())
 
-	manager.advance(game.current_tick())
-	_touch_flags()
-
-
-## A player standing on a flag takes it, or sends it home.
-##
-## Polled rather than driven by a trigger, because this game has no triggers: every
-## other test in it is analytic geometry against `FcMap`, for the reason the map is
-## constants in the first place — a dedicated server has never drawn the level.
-func _touch_flags() -> void:
-	if manager.objectives == null:
-		return
-	var reads: Object = game._reads.ready()
-	for flag in manager.objectives.flags():
-		if reads != null:
-			var near: PackedInt32Array = reads.living_near(game.player_ids(), game._players, flag.at, flag.def.flag_touch_radius)
-			for id in near:
-				if flag.touch(str(id), manager.presence).ok:
-					break
-			continue
-		for id in game.player_ids():
-			var player: FcPlayer = game.player_for(id)
-			if player == null or not player.is_alive():
-				continue
-			var at := player.controller.state.position
-			if at.distance_to(flag.at) > flag.def.flag_touch_radius:
-				continue
-			var res := flag.touch(str(id), manager.presence)
-			if res.ok:
-				break
+	manager.advance(game.current_tick())  # no flags here: only capture the flag has them, and it returned above
 
 
 # Events.

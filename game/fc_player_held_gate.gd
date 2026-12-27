@@ -26,7 +26,7 @@ func _tell_held(id: StringName, state: int, charge: float) -> void:
 	# The hooks newer fc-weapons levels have, looked up once per gun in _hold_weapon.
 	if (_held_hooks & HELD_RELOADING) != 0:
 		held.call(&"on_reloading", (state & 2) != 0)  # perf-lint: allow dynamic_call a newer fc-weapons hook
-	# Aiming is not replicated: only a body this client drives shoulders its gun for it (a shot does for all).
+	# A body this client drives aims from its own input, anyone else from net_aiming.
 	if (_held_hooks & HELD_AIMING) != 0:
 		held.call(&"on_aiming", (state & 4) != 0)  # perf-lint: allow dynamic_call a newer fc-weapons hook
 	if (_held_hooks & HELD_CHARGE) != 0:
@@ -43,25 +43,6 @@ func _held_fired(fired: int, kind: int) -> void:
 	_q_fired_frames.append(_flush_frames)
 	if not _fire_later:
 		flush_fired()
-
-
-# One shot from script: with no gs-sim class only, else [method flush_fired] draws it.
-func _held_fired_now(kind: int, fired: int) -> void:
-	# The gun hangs under the figure's hand bone attachment, which follows the skeleton only at the next skeleton update:
-	# brought to this frame's pose first, so the flash and tracer start at the muzzle drawn this frame.
-	var mount := held.get_parent()
-	var bone := mount.get_parent() as BoneAttachment3D if mount != null else null
-	if bone != null:
-		bone.on_skeleton_update()
-	var recoil: Vector2 = WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1))
-	# The shot's line from the shooter's eye and view angles: a gun carried low (an SMG at the thigh) points at the
-	# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
-	if (_held_hooks & HELD_SHOT_AIM) != 0:
-		# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
-		var aim := shot_turned(shot_aim(), fired)
-		held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
-	else:
-		held.on_fired(recoil, kind)
 
 
 ## [param aim] turned by this body's recoil burst in script: gs-sim asks for it when a script overrides a recoil hook.
@@ -127,18 +108,10 @@ static func flush_fired() -> void:
 	if not _fired_asked:
 		load_fired_queue()
 	var started := Time.get_ticks_usec()
-	var done := 0
+	# Without gs-sim's class (a plain web page carries no library) the shots are dropped undrawn.
+	var done := _q_fired.size()
 	if _fired_queue != null:
 		done = _fired_queue.flush(_q_fired, _q_fired_kinds, _q_fired_counts, _q_fired_frames, _flush_frames, fire_budget_usec, fire_max_wait)
-	# Without gs-sim's class (a plain web page carries no library).
-	while _fired_queue == null and done < _q_fired.size():
-		if fire_budget_usec > 0 and done > 0 and Time.get_ticks_usec() - started >= fire_budget_usec \
-				and (fire_max_wait <= 0 or _flush_frames - _q_fired_frames[done] < fire_max_wait):
-			break
-		var body = _q_fired[done]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body) and body.held != null and body.is_alive():
-			body._held_fired_now(int(_q_fired_kinds[done]), int(_q_fired_counts[done]))
-		done += 1
 	_q_fired = _q_fired.slice(done)
 	_q_fired_kinds = _q_fired_kinds.slice(done)
 	_q_fired_counts = _q_fired_counts.slice(done)
@@ -146,7 +119,7 @@ static func flush_fired() -> void:
 	FcFrameProbe.add(&"r_held_fired", started)
 
 
-## The unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):
+## For tools and tests: the unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):
 ## a remote body's command is not sent, its state's angles are.
 func shot_aim() -> Vector3:
 	if controller == null:
@@ -180,8 +153,6 @@ var _hq_state := 0
 var _hq_kind := 0
 var _hq_alive := false
 var _hq_charge := 0.0
-## The script gate's answer, kept only with [member render_parity].
-var _hq_expect := 0
 
 
 func _notification(what: int) -> void:
@@ -197,17 +168,6 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 		_render.held_seed(get_instance_id(), _held_told, _held_told_state, _held_told_charge, _seen_fire_seq)
 		_held_native = true
 	var same: bool = id == _held_told_id and held.equipped() == id
-	if render_parity:
-		# The script's gate on the script's members, which then follow the native one.
-		_held_told += 1
-		var tell: bool = not (_held_told < HELD_RETELL and state == _held_told_state and charge == _held_told_charge and same)
-		if tell:
-			_held_told = 0
-			_held_told_state = state
-			_held_told_charge = charge
-		var fired := AwWeaponNet.uses_between(_seen_fire_seq, seq)
-		_seen_fire_seq = seq
-		_hq_expect = (fired << 1) | int(tell)
 	_hq_id = id
 	_hq_state = state
 	_hq_kind = kind
@@ -232,8 +192,6 @@ func _queue_held(id: StringName, state: int, seq: int, kind: int, charge: float,
 
 ## What the native gate answered for this body's gun ([param code]: shots fired << 1 | told again).
 func _apply_held(code: int) -> void:
-	if render_parity and not _parity_count(&"r_held", code == _hq_expect):
-		GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(name), "native": code, "script": _hq_expect})  # perf-lint: allow all a render parity mismatch only
 	if (code & 1) != 0:
 		_tell_held(_hq_id, _hq_state, _hq_charge)
 	else:
@@ -255,8 +213,7 @@ func _held_take_back() -> void:
 		_seen_fire_seq = int(slot[3])
 
 
-## Runs every queued gun through the native gate in one call and applies each answer. A wrong-sized answer (an error the
-## extension already printed) tells every gun again and counts no shot.
+## Runs every queued gun through the native gate in one call and applies its answers: two per gun with work, its index and code.
 static func _apply_queued_held() -> void:
 	var n := _q_held_n
 	if n == 0:
@@ -266,47 +223,16 @@ static func _apply_queued_held() -> void:
 		_q_held_ids.resize(n)
 		_q_held_charges.resize(n)
 		_q_held_rows.resize(n * 3)
-	if _batch_due:
-		_apply_due_held(n)
-		return
-	var codes: PackedInt64Array = _render.held(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := codes.size() == n
-	for i in n:
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		_q_held[i] = null
-		if is_instance_valid(body) and body.held != null:
-			body._apply_held(codes[i] if native else 1)
-
-
-## [method _apply_queued_held] with a library that lists only the guns with work: two per gun, its index and its code.
-static func _apply_due_held(n: int) -> void:
 	var due: PackedInt64Array = _render.held_due(_q_held_ids, _q_held_rows, _q_held_charges, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := due.size() % 2 == 0
-	var listed := due.size() >> 1 if native else n
-	var next := 0
-	for k in listed:
-		var i := due[k * 2] if native else k
-		if render_parity:
-			_count_unlisted_held(next, i)
-			next = i + 1
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
+	for k in range(0, due.size(), 2):
+		var body = _q_held[due[k]]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
 		if is_instance_valid(body) and body.held != null:
-			body._apply_held(due[k * 2 + 1] if native else 1)
-	if render_parity:
-		_count_unlisted_held(next, n)
+			body._apply_held(due[k + 1])
 	_q_held.fill(null)
 
 
-## Render parity for the guns [param from] up to [param to] the native gate left out: the script had nothing to do either.
-static func _count_unlisted_held(from: int, to: int) -> void:
-	for i in range(from, to):
-		var body = _q_held[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body) and body.held != null and not _parity_count(&"r_held", body._hq_expect == 0):
-			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_held", {"body": str(body.name), "native": "left out", "script": body._hq_expect})  # perf-lint: allow all a render parity mismatch only
-
-
 ## Turns the held gun through the first-person inspect playing on this client's hands (fc-weapons API 42), so the
-## third-person view and the lab's outside cameras see the gun looked over. Not replicated, like aiming: only a
+## third-person view and the lab's outside cameras see the gun looked over. Not replicated: only a
 ## body this client drives has a view model to read, and a fraction not told again lets the held gun go.
 func _present_inspect(alive: bool) -> void:
 	if mirrored or weapons == null or not alive:

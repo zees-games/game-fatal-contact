@@ -126,6 +126,7 @@ func _apply_launch_art() -> void:
 	AwModelCache.set_asset_root(FcPaths.root())
 	# Before anything reads the art table: the first read caches it.
 	FcWeaponSkins.apply()
+	preload("fc_hold_tuning.gd").install()
 	FcFrameProbe.from_launch()
 	# A map change respawns everybody in one tick, and every third-person gun was built
 	# in that one frame (~66 ms of the 117 ms worst frame with 15 bots). Past ~4 ms a

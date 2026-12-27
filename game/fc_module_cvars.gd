@@ -2,9 +2,6 @@ extends "fc_engine_cvars.gd"
 
 const FcNetAoi := preload("fc_net_aoi.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
-const FcNetPullNative := preload("fc_net_pull_native.gd")
-const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
-const FcNetPullBatch := preload("fc_net_pull_batch.gd")
 const FcKillViewNative := preload("fc_killview_native.gd")
 const FcDrops := preload("fc_drops.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
@@ -741,13 +738,6 @@ func _add_aoi_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcPlayerNet.hold_subquantum = new_value.to_float() != 0.0
 			log_info("sub-quantum hold changed", {"on": FcPlayerNet.hold_subquantum}))
-	add_cvar("sv_net_pull_native", "1" if FcNetPullNative.enabled else "0",
-		"1: a player's movement pull and sub-quantum hold run in one gs-sim call where its library has GSSimFpsNetPack.pull (bit for bit with the script); 0: the script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcNetPullNative.enabled = new_value.to_float() >= 0.5)
-	FcNetPullWeapons.bind_cvars(add_cvar)
-	FcNetPullBatch.bind_cvars(add_cvar)
 	FcKillViewNative.bind_cvars(add_cvar)
 	FcDrops.bind_cvars(add_cvar)
 	FcSideLoops.bind_cvars(add_cvar)

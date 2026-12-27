@@ -55,53 +55,20 @@ func clear() -> void:
 
 # native-twin: GSSimParachute.place
 func _process(_delta: float) -> void:
-	if _own == null or not is_instance_valid(_own_player):
+	var lib := FcParachuteMode.native()
+	if lib == null or _own == null or not is_instance_valid(_own_player):
 		set_process(false)
 		return
-	var lib := FcParachuteMode.native()
-	if lib != null:
-		lib.call(&"place", _own_player, _own, _own_player.eye_height()) # perf-lint: allow dynamic_call an optional native class
-		return
-	if _own_player.view == null:
-		return
-	var yaw := _own_player.controller.state.yaw
-	if _own_player.view_now != null:
-		yaw = (_own_player.view_now as Vector2).x
-	_own.global_position = _own_player.view.global_position - Vector3(0.0, _own_player.eye_height(), 0.0)
-	_own.rotation.y = deg_to_rad(yaw)
-
-
-# hot-script: client drawing, four property reads
-static func _under_canopy(p: FcPlayer) -> bool:
-	return p.controller != null and p.controller.state.mode == p.chute.mode_id and p.is_alive() and not p.unsent
+	lib.call(&"place", _own_player, _own, _own_player.eye_height()) # perf-lint: allow dynamic_call an optional native class
 
 
 # native-twin: GSSimParachute.scan
 func _scan() -> void:
 	var client: Variant = presentation.client if presentation != null else null
 	var game: Variant = client.game if client != null else null
-	if game == null:
-		return
-	var local: Variant = client.player
 	var lib := FcParachuteMode.native()
-	if lib != null:
-		_apply(lib.call(&"scan", game.players(), _open, _own), local) # perf-lint: allow dynamic_call an optional native class
-		return
-	for p: FcPlayer in game.players():
-		if _under_canopy(p) and not _open.has(p.get_instance_id()):
-			_deploy(p, p == local)
-	for key: int in _open.keys():
-		var entry: Array[Object] = _open[key]
-		var wearer: Variant = entry[0]
-		if not is_instance_valid(wearer) or wearer.unsent:
-			_open.erase(key)
-			_drop(entry)
-		elif not _under_canopy(wearer):
-			_open.erase(key)
-			_release(entry)
-		elif entry[1] != _own and not is_instance_valid(entry[2]):
-			# A rebuilt body took the carrier with it.
-			entry[2] = _carry(wearer, entry[1])
+	if game != null and lib != null:
+		_apply(lib.call(&"scan", game.players(), _open, _own), client.player) # perf-lint: allow dynamic_call an optional native class
 
 
 ## What [code]GSSimParachute.scan[/code] found: players to open a canopy over, then keys to drop, release and carry.

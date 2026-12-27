@@ -41,28 +41,18 @@ func _idle_still() -> bool:
 
 
 ## [method _idle_posture] as the packed row of [method AwWeaponRig.simulate_idle_row] ([code][speed, airborne, crouched, aiming, sliding, sprinting, wall_running, tick, hurt_tick][/code], aiming never set there), written into [member _posture_row], with [method _idle_still]'s answer returned: one read of the controller state for both.
-## Needs a controller (the caller checks). gs-sim's [code]GSSimPlayerPost[/code] answers it where the library has it (bit for bit: [code]headless_posture_native_parity[/code]);
-## [method _idle_row_script] is the fallback (web without the library, [member posture_native] off).
+## Needs a controller (the caller checks). gs-sim's [code]GSSimPlayerPost[/code] answers it.
 func _idle_row() -> bool:
-	if posture_native and _post_native():
-		var state := controller.state
-		_posture_row = _native_post.idle_row(state.velocity, state.mode, state.crouch_fraction, state.slide_time,
-				state.wall_run_time, state.sprinting, _posture_tick,
-				health.last_damage_tick if health != null else -1, arsenal.tick_rate if arsenal != null else 0)
-		return _posture_row[9] != 0.0
-	return _idle_row_script()
-
-
-## Whether [member _native_post] is there, made on first use (the library has [code]GSSimPlayerPost[/code]).
-func _post_native() -> bool:
 	if _native_post == null:
-		if not GSSim.has(&"players"):
-			return false
 		_native_post = make_native_post()
-	return true
+	var state := controller.state
+	_posture_row = _native_post.idle_row(state.velocity, state.mode, state.crouch_fraction, state.slide_time,
+			state.wall_run_time, state.sprinting, _posture_tick,
+			health.last_damage_tick if health != null else -1, arsenal.tick_rate if arsenal != null else 0)
+	return _posture_row[9] != 0.0
 
 
-## A configured gs-sim [code]GSSimPlayerPost[/code] (the library must have it: [code]GSSim.has(&"players")[/code]),
+## A configured gs-sim [code]GSSimPlayerPost[/code],
 ## for one player's [method _idle_row] or for FcGame's batched loop, which fills every idle player's row in one call.
 static func make_native_post() -> Object:
 	var post: Object = ClassDB.instantiate(&"GSSimPlayerPost")
@@ -71,7 +61,7 @@ static func make_native_post() -> Object:
 
 
 ## The input row of [code]GSSimPlayerPost.run_rows[/code] for this player, 10 floats at [param at] in [param into], after [method tick_post_head] answered true. [param batch] (a [GSFpsMotorBatch] with [code]post_row[/code], API 34, or null) and [param row] are the batched loop's motor row:
-## its first 7 columns come from the batch's answer ([method GSFpsMotorBatch.post_row]) unless something after the motor moved the state ([member _post_moved]); else from the state. With [member posture_verify] the row is checked here.
+## its first 7 columns come from the batch's answer ([method GSFpsMotorBatch.post_row]) unless something after the motor moved the state ([member _post_moved]); else from the state.
 func post_input(into: PackedFloat64Array, at: int, batch: GSFpsMotorBatch, row: int) -> void:
 	var state := controller.state
 	if row < 0 or _post_moved or batch == null:
@@ -88,69 +78,11 @@ func post_input(into: PackedFloat64Array, at: int, batch: GSFpsMotorBatch, row: 
 	into[at + 7] = _posture_tick
 	into[at + 8] = health.last_damage_tick if health != null else -1
 	into[at + 9] = arsenal.tick_rate if arsenal != null else 0
-	if posture_verify:
-		_verify_input(into, at)
-
-
-# The script's row from the state now against the native answer to [param into]'s row: the batched loop's
-# input is the state's to the bit, or the deferred weapon tick would see another posture.
-func _verify_input(into: PackedFloat64Array, at: int) -> void:
-	posture_batched_rows += 1
-	var still := _idle_row_script()
-	var native: PackedFloat64Array = _verify_post().run_rows(into.slice(at, at + 10))
-	for k in range(9):
-		if native[k] != _posture_row[k]:
-			posture_misses += 1
-			return
-	if (native[9] != 0.0) != still:
-		posture_misses += 1
-
-
-static func _verify_post() -> Object:
-	if _verify_native == null:
-		_verify_native = make_native_post()
-	return _verify_native
-
-
-## [method _idle_row] in script: the reference the native answer is held to, and the fallback.
-func _idle_row_script() -> bool:
-	if _posture_row.size() != 9:
-		_posture_row = PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	var row := _posture_row
-	var state := controller.state
-	var speed := state.horizontal_speed()
-	var grounded := state.is_grounded()
-	var crouched := state.is_crouched()
-	var sliding := state.is_sliding()
-	var sprinting := state.sprinting
-	var wall := state.is_wall_running()
-	var last: int = health.last_damage_tick if health != null else -1
-	var hurt := last if last >= 0 else -1
-	row[0] = speed
-	row[1] = 0.0 if grounded else 1.0
-	row[2] = 1.0 if crouched else 0.0
-	row[3] = 0.0
-	row[4] = 1.0 if sliding else 0.0
-	row[5] = 1.0 if sprinting else 0.0
-	row[6] = 1.0 if wall else 0.0
-	row[7] = _posture_tick
-	row[8] = hurt
-	if speed != 0.0 or not grounded or crouched or sliding or sprinting or wall:
-		return false
-	if hurt < 0 or _posture_tick < hurt:
-		return true
-	var rate := maxi(arsenal.tick_rate, 64) if arsenal != null else 64
-	return _posture_tick - hurt > ceili(GSWeaponAccuracyClass.FLINCH_SEC * float(rate))
 
 
 ## [method _idle_posture]'s context, refilled each idle tick: a new one per idle player per tick cost
 ## an allocation of 21 fields and a dictionary. A behaviour's tick only reads it.
 var _posture_ctx := GSWeaponContext.new()
-
-
-## Cvar [code]fc_posture_native[/code]: 1 runs [method _idle_row] in gs-sim where its library has
-## [code]GSSimPlayerPost[/code] (bit for bit with the script); 0 runs the script (the reference and the A/B arm).
-static var posture_native := true
 
 
 ## Cvar [code]fc_weapon_idle_batch[/code]: 1 joins every idle server weapon's native idle call into one gs-sim call per
@@ -296,14 +228,6 @@ var _cool_now := false
 func _would_cool(tick: int) -> bool:
 	return weapon_cooling_row and cooling_lane and controller != null and weapons.would_cool(_command, tick,
 		controller.state.sprinting, not controller.tunables.sprint_can_shoot)
-
-
-## Checks every row FcGame's batched loop hands gs-sim against the script ([method post_input]), counting
-## [member posture_batched_rows] and [member posture_misses]. For the parity suites; off in play.
-static var posture_verify := false
-static var posture_batched_rows: int = 0
-static var posture_misses: int = 0
-static var _verify_native: Object = null
 
 
 ## Set by [method tick_post_head] when the map's mechanics, a ladder, water or a teleport may have moved the state

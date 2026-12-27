@@ -8,7 +8,7 @@ static var follow_events: bool = true
 ## The body count and [member FcTeamBodies.version] the last settled pass saw.
 static var _follow_seen := Vector2i(-1, -1)
 
-## `cl_remote_follow_native`: a pass that does run is judged by gs-sim (`GSSimPresentLod.follow_changes`, with [member present_native]).
+## `cl_remote_follow_native`: a pass that does run is judged by gs-sim (`GSSimPresentLod.follow_changes`).
 ## Off by default: on 32 bodies (release build) the script loop costs 2 us and this 6 us, two script members read back per body.
 static var follow_native: bool = false
 
@@ -19,7 +19,7 @@ static func follow_team_bodies(bodies: Array) -> void:  # perf-lint: allow untyp
 	var seen := Vector2i(bodies.size(), FcTeamBodies.version)
 	if follow_events and not follow_dirty and seen == _follow_seen:
 		return
-	if follow_native and _crowd_lod != null and _crowd_lod.has_method(&"follow_changes"):  # perf-lint: allow dynamic_call only on a frame something changed
+	if follow_native and _crowd_lod != null:
 		for i: int in _crowd_lod.follow_changes(bodies, FcTeamBodies.version):
 			bodies[i].follow_team_body()
 	else:

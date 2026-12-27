@@ -161,8 +161,7 @@ var _crest_level := false:
 		_crest_level = v
 		_tail_changed()
 
-## Whether the native anim gate holds this body's gate counters (the script's `_anim_*` and `_still_*` go stale until
-## [method FcPlayer._gate_take_back]); seeded from them when it takes the body over.
+## Whether `GSSimRemoteRender` keeps an anim gate for this body (told on the first present it is batched).
 var _gate_native := false
 ## The last [method _tail_wanted] told to the native frame rest.
 var _tail_told := false
@@ -174,7 +173,7 @@ func _tail_wanted() -> bool:
 
 ## Tells the native frame rest (`GSSimRemoteRender.rest`) that this body's tail has work, or no longer has.
 func _tail_changed() -> void:
-	if not _gate_native or _render == null or not _render_due_ready():
+	if not _gate_native or _render == null:
 		return
 	var want := _tail_wanted()
 	if want != _tail_told:
@@ -366,9 +365,9 @@ func _present_held(remote: bool = false) -> void:
 	# (and whose model is the same) is not told again except every HELD_RETELL frames (a person's carry can appear late).
 	var charge := mirror_charge if mirrored else 0.0
 	var alive := is_alive()
-	var state := (int(switching) | (int(reloading and alive) << 1) | (int(aim_held and not mirrored and alive) << 2)
+	var state := (int(switching) | (int(reloading and alive) << 1) | (int((mirror_aiming if mirrored else aim_held) and alive) << 2)
 		| (int(shown) << 3))
-	if remote and _batch_held:
+	if remote and _render_open:
 		_queue_held(id, state, seq, kind, charge, alive)
 		return
 	if _held_native:

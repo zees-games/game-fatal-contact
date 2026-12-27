@@ -376,7 +376,7 @@ const STAGES: Array[StringName] = [&"predict", &"net_snapshot", &"interpolate", 
 
 
 ## One `STAGES` line: each of [constant STAGES] in ms per client frame over [param frames] frames, then whether the
-## remote copy ran natively (`present=mirror`, FcPlayerNet.native_present) and the copies the mirror has done since the
+## remote copy ran natively (`present=mirror`) and the copies the mirror has done since the
 ## interpolator started.
 static func stages_line(frames: int, interpolator: Object) -> String:
 	var n := float(maxi(1, frames))
@@ -388,4 +388,4 @@ static func stages_line(frames: int, interpolator: Object) -> String:
 	var mirrored := 0
 	if native != null and native.has_method(&"mirrored_count"):
 		mirrored = int(native.call(&"mirrored_count"))
-	return out + " present=%s mirrored=%d" % ["mirror" if mirrored > 0 else "script", mirrored]
+	return out + " present=%s mirrored=%d" % ["mirror" if mirrored > 0 else "unbound", mirrored]

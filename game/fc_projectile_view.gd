@@ -323,7 +323,7 @@ func _has_missile(weapon_id: StringName) -> bool:
 
 ## Whether [param weapon_id] fires a rocket, with a motor to burn and smoke; a grenade launcher's round is a thrown shell.
 func _is_rocket(weapon_id: StringName) -> bool:
-	return _round_row(weapon_id)[0] == &"rocket"
+	return _round_row(weapon_id)[0] == &"rocket" or String(_round_row(weapon_id)[0]).begins_with("res://")
 
 
 ## [reload part, scale] of [param weapon_id]'s missile in `AwMissileArt.ROUNDS`; no part and 1.0 without a row.

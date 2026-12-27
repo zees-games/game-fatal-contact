@@ -1,10 +1,12 @@
 extends "fc_net_toys.gd"
 ## Glass panes of a converted map: the server decides when one breaks and tells every client, which only follows.
 
-## Panes only change with a map, so a tick costs O(1) reads: the group's size and the dirty flag a
-## map change sets. The pane scan itself runs only when either moved.
+## Panes only change with a map, so a tick costs O(1) reads: the group's size and the count a
+## map change raises. The pane scan itself runs only when either moved.
 var _panes_seen := -1
-var _panes_dirty := true
+## Raised by every map change, handled up to [member _panes_done]; [method _follow_layers] watches it.
+var _panes_epoch := 1
+var _panes_done := 0
 var _panes_game_hooked: Object = null
 
 
@@ -15,17 +17,17 @@ func _watch_panes() -> void:
 	if _panes_game_hooked != game:
 		_panes_game_hooked = game
 		if game.has_signal(&"map_changed"):
-			game.connect(&"map_changed", func(_m: Variant) -> void: _panes_dirty = true)
+			game.connect(&"map_changed", func(_m: Variant) -> void: _panes_epoch += 1)
 	var tree := get_tree()
 	var props := tree.get_first_node_in_group(&"arena_props")
 	if props != null and not props.has_meta(&"fc_watched"):
 		props.set_meta(&"fc_watched", true)
 		props.connect(&"prop_broke", _on_prop_broke)
 	var count := tree.get_node_count_in_group(&"gs_map_glass")
-	if count == _panes_seen and not _panes_dirty:
+	if count == _panes_seen and _panes_done == _panes_epoch:
 		return
 	_panes_seen = count
-	_panes_dirty = false
+	_panes_done = _panes_epoch
 	for pane: Node in tree.get_nodes_in_group(&"gs_map_glass"):
 		if pane.has_meta(&"fc_watched"):
 			continue

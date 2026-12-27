@@ -2,47 +2,12 @@
 ## The tag over a remote player's head: when it shows, where it hangs and what it is told.
 extends "fc_player_ammo.gd"
 
-## The log channel a render parity mismatch is reported on (the parity suites count mismatches themselves).
-const RENDER_PARITY_CHANNEL := "fc.render_parity"
-## `cl_native_r_held`, `cl_native_r_anim`, `cl_native_r_gate`: a frame's remote held-gun gates, figure motion
-## and anim gates in one gs-sim `GSSimRemoteRender` call per stage (between [method open_render_batch] and [method close_render_batch]). Same answers;
-## off, or without the class, each body draws them itself.
-static var remote_pipeline_native: bool = true
-static var native_r_held: bool = true
-static var native_r_anim: bool = true
-static var native_r_gate: bool = true
-## `cl_native_r_due`: the held-gun and anim gates answer only the bodies with something to do (`held_due`, `rest`), so the script no longer visits
-## every body to apply them. Off, or with a library that lacks them, every queued body is visited.
-static var native_r_due: bool = true
-## `cl_native_r_rows`: a remote body with nothing changed since its last frame stays armed in gs-sim (`crowd_step`), which presents it
-## whole and names only the ones with a clip step or a tail. Any change hands the body back to [method present].
-static var native_r_rows: bool = true
-## `cl_native_r_pose`: every remote body mesh's turn (`_pose_body`'s basis and its skip test) in one gs-sim call.
-## On by default: at 127 bots it saved 0.05 ms of math (the basis writes cost the same either way). 0 turns each body in script.
-static var native_r_pose: bool = true
-## `cl_native_r_parity`: with a native stage on, also work out the script's answer for every batched body and compare
-## ([member render_parity_compared], [member render_parity_mismatches], by stage). For the parity suite; costs both paths.
-static var render_parity: bool = false
-static var render_parity_compared := {&"r_held": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
-static var render_parity_mismatches := {&"r_held": 0, &"r_anim": 0, &"r_gate": 0, &"r_pose": 0, &"r_rest": 0}
+## gs-sim's `GSSimRemoteRender`: a frame's remote bodies (their turns, held guns, anim gates and figure motion) in one call per stage,
+## between [method open_render_batch] and [method close_render_batch]. It visits only the bodies with something to do; one with nothing
+## changed since its last frame stays armed there (`crowd_step`) until a change hands it back to [method present].
 static var _render: RefCounted = null
-## Whether a render batch is open this frame, and which stages it batches (resolved once at the open).
+## Whether a render batch is open this frame.
 static var _render_open: bool = false
-static var _batch_held: bool = false
-static var _batch_anim: bool = false
-static var _batch_gate: bool = false
-static var _batch_pose: bool = false
-static var _batch_due: bool = false
-## Whether the library's render stages have the anim gate (`gate`, gs-sim after v0.2.44): -1 until probed, once.
-static var _render_has_gate: int = -1
-## Whether the library's render stages have the body turn (`pose`, gs-sim after 897aecd): -1 until probed, once.
-static var _render_has_pose: int = -1
-## Whether the library's render stages answer only the bodies with work (`held_due`, `rest`): -1 until probed, once.
-static var _render_has_due: int = -1
-## Whether the library keeps settled bodies as rows (`crowd_step`): -1 until probed, once.
-static var _render_has_rows: int = -1
-## Whether the first render batch of this process has logged which native stages run.
-static var _render_said: bool = false
 
 ## Not `FcPaths`: fc_player_body.gd, further down this chain, already declares that name.
 const _TagPaths := preload("fc_paths.gd")
@@ -54,44 +19,6 @@ static func _render_native() -> RefCounted:
 	if _render == null and GSSim.has(&"remote_render"):
 		_render = ClassDB.instantiate(&"GSSimRemoteRender")
 	return _render
-
-## Whether the gs-sim render stages can run the anim gate, probed once a process: an older library has the stages
-## without it, and the script gates every body.
-static func _render_gate_ready() -> bool:
-	if _render_has_gate < 0:
-		_render_has_gate = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"gate") else 0  # perf-lint: allow dynamic_call probed once a process
-	return _render_has_gate == 1
-
-## Whether the gs-sim render stages can turn the body meshes, probed once a process (an older library lacks `pose`).
-static func _render_pose_ready() -> bool:
-	if _render_has_pose < 0:
-		_render_has_pose = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"pose") else 0  # perf-lint: allow dynamic_call probed once a process
-	return _render_has_pose == 1
-
-## Whether the gs-sim render stages can answer only the bodies with work, probed once a process (an older library lacks `rest`).
-static func _render_due_ready() -> bool:
-	if _render_has_due < 0:
-		_render_has_due = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"rest") else 0  # perf-lint: allow dynamic_call probed once a process
-	return _render_has_due == 1
-
-## Whether the gs-sim render stages keep settled bodies as rows, probed once a process (an older library lacks `crowd_step`).
-static func _render_rows_ready() -> bool:
-	if _render_has_rows < 0:
-		_render_has_rows = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"crowd_step") else 0  # perf-lint: allow dynamic_call probed once a process
-	return _render_has_rows == 1
-
-## Zeroes the parity counters.
-static func reset_render_parity() -> void:
-	for k: StringName in render_parity_compared:
-		render_parity_compared[k] = 0
-		render_parity_mismatches[k] = 0
-
-## Counts one render parity comparison of [param stage]; false on a mismatch, which the caller then describes.
-static func _parity_count(stage: StringName, same: bool) -> bool:
-	render_parity_compared[stage] += 1
-	if not same:
-		render_parity_mismatches[stage] += 1
-	return same
 
 ## Builds a tag and frees it, so the loading screen's warm-up compiles the bar's shader before the first hit.
 static func warm_health_tag() -> void:

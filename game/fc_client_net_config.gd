@@ -42,7 +42,4 @@ static func make(tick_rate: int) -> GSNetConfig:
 		config.set(&"native_predict", FcFrameProbe.launch_value("cl_native_predict") != "0")
 	FcPlayerNet.tune_teleport(config)
 	FcNetStateMirror.adopt(config, FcPlayerNet.native_snapshot)
-	# And each remote player's per-frame copy onto its node done inside gs-sim's one interpolator call
-	# (FcPlayerNet.native_present); `cl_present_script 1` keeps the script copy per player.
-	FcPlayerNet.native_present = FcFrameProbe.launch_value("cl_present_script") != "1"
 	return config

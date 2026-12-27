@@ -11,10 +11,8 @@ const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
-const FcNetUnsent := preload("fc_net_unsent.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
-const FcPlayerPass := preload("fc_player_pass.gd")
 const FcRosterFill := preload("fc_roster_fill.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
@@ -284,21 +282,6 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcActivityLane.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_player_pass", "1" if FcPlayerPass.enabled else "0",
-		"1: the batched players' loop answers every body gate and ladder wish in one gs-sim call (same states to the bit); 0: per player in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayerPass.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_players_rows", "1" if FcPlayerPass.rows_fill else "0",
-		"1: the players call (sv_native_players) fills every row's body gate and ladder wish in one gs-sim call before the controller batch, with no script hook per row (same states to the bit); 0: the per-row pre hook",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayerPass.rows_fill = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_pre_states", "1" if FcPlayerPass.states_fill else "0",
-		"1: the filled players call (sv_native_players_rows) hands gs-sim each player's own state columns and takes the map volume marks from the same answer (same states to the bit); 0: script writes every row and asks the marks apart",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayerPass.states_fill = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_post_head", "1" if FcPostHeadPass.enabled else "0",
 		"1: the batched players' loop answers every motor row's volume skip and hitbox scale in one gs-sim call (same states to the bit); 0: per player in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
@@ -352,7 +335,7 @@ func _add_players_pass_cvars() -> void:
 ## The players call's loops over the roster that gs-sim walks itself.
 func _add_roster_cvars() -> void:
 	add_cvar("sv_native_fill", "1" if FcRosterFill.enabled else "0",
-		"1: with sv_native_pre_states, gs-sim walks the roster at the start of the players call and script runs only for inputs with a key down or something pending (same states to the bit); 0: script walks it",
+		"1: gs-sim walks the roster at the start of the players call and script runs only for inputs with a key down or something pending (same states to the bit); 0: script walks it",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterFill.enabled = new_value.to_float() >= 0.5)
@@ -412,11 +395,6 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcSpawnPick.set_native(new_value.to_float() >= 0.5))
-	add_cvar("fc_posture_native", "1" if FcPlayer.posture_native else "0",
-		"1: an idle weapon tick's posture row and flinch check run in gs-sim where its library has GSSimPlayerPost (bit for bit with the script); 0: the script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayer.posture_native = new_value.to_float() >= 0.5)
 	FcWeaponTickCvars.add_to(self)
 	add_cvar("fc_mechanics_native", "1" if FcPlayer.mechanics_native else "0",
 		"1: the batched tick asks gs-sim (GSSimVolumes, one call) which players are clear of every map volume and skips their pushes, ladders, water and pits; 0: gs-sim runs them for every player (the same states)",
@@ -538,8 +516,3 @@ func _add_hull_near_cvar() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcHullRows.enabled = new_value.to_float() >= 0.5)
-	add_cvar("cl_net_unsent_native", "1" if FcNetUnsent.native else "0",
-		"1: gs-sim finds the players the server stopped sending in one call; 0, or an older library: a loop in script (same players)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcNetUnsent.native = new_value.to_float() >= 0.5)

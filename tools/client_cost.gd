@@ -7,12 +7,12 @@ const ClientBench := preload("client_bench.gd")
 const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 
 ## What the CLIENT costs per remote player in one offline process: the frame, engine process time, each client section in ms per frame and per remote player, and a node census.
-## `godot --headless --path . res://tools/client_cost.tscn -- --bots 16 --seconds 15 [--map dm_atrium] [--variants default,full]`; variants `before`, `default`, `nogate` (default without the game-time animation gate), `off8`, `full`, `no_anim`/`no_held`/`no_held_proc`/`no_rest`/`bare` (`full` less that part, `FcPlayer.present_ablate`), `still` (remotes not presented).
+## `godot --headless --path . res://tools/client_cost.tscn -- --bots 16 --seconds 15 [--map dm_atrium] [--variants default,full]`; variants `before`, `default`, `nogate` (default without the game-time animation gate), `off8`, `full`, `still` (remotes not presented).
 ## Headless draws nothing: this is script and scene-tree cost; render cost needs a windowed GPU profile.
 
 var _bots := 16
 var _seconds := 15.0
-var _variants: PackedStringArray = ["before", "default", "full", "bare"]
+var _variants: PackedStringArray = ["before", "default", "full", "still"]
 var _client: Node = null
 var _rounds := 3
 var _map := ""
@@ -83,8 +83,6 @@ func _apply(variant: String) -> void:
 	FcPlayer.anim_gate_enabled = variant not in ["nogate", "before"]
 	FcPlayer.present_lod_enabled = variant in ["default", "before", "off8", "nogate"]
 	FcPlayer.present_remote_paused = variant == "still"
-	# "full" with one part of the remote presentation left out: the cost of that part alone.
-	FcPlayer.present_ablate = {"no_anim": 1, "no_held": 2, "no_held_proc": 6, "no_rest": 8, "bare": 15}.get(variant, 0)
 	if variant in ["default", "before", "off8", "full", "nogate"]:
 		for p: FcPlayer in _client.game.players():
 			if p.held != null:
@@ -124,7 +122,7 @@ static func _median(values: PackedFloat64Array) -> float:
 
 func _report(acc: Dictionary, remotes: int) -> void:
 	var r := maxf(float(remotes), 1.0)
-	var bare: float = _median(acc["bare"].proc) if acc.has("bare") else NAN
+	var still: float = _median(acc["still"].proc) if acc.has("still") else NAN
 	for v: String in _variants:
 		var a: Dictionary = acc[v]
 		var n: int = a.n
@@ -134,8 +132,8 @@ func _report(acc: Dictionary, remotes: int) -> void:
 		mean /= maxi(n, 1)
 		var med := _median(a.proc)
 		var extra := ""
-		if not is_nan(bare):
-			extra = " | over bare %.2f ms = %.3f ms per remote" % [med - bare, (med - bare) / r]
+		if not is_nan(still):
+			extra = " | over still %.2f ms = %.3f ms per remote" % [med - still, (med - still) / r]
 		print("  [%s] fps %.1f (frame mean %.2f p50 %.2f) | engine process median %.2f ms/frame%s" % [v, 1000.0 / mean, mean, _median(a.frame), med, extra])
 		var keys: Array = a.sections.keys()
 		keys.sort()

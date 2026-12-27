@@ -10,16 +10,16 @@ const MASTER := "sv_native_tick"
 ## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
-	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity", "sv_native_player_pass",
-		"sv_native_post_head", "sv_native_players_rows", "sv_native_lanes", "sv_wide_lanes",
+	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity",
+		"sv_native_post_head", "sv_native_lanes", "sv_wide_lanes",
 		"sv_native_weapon_lanes", "sv_native_weapon_spread", "sv_native_fire", "sv_native_vitals",
-		"sv_native_weapon_clock", "sv_native_settled", "sv_native_turns", "sv_native_walk", "sv_native_walk_quiet", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_spread", "sv_native_walk_commands", "sv_native_walk_context", "sv_native_walk_leave", "sv_native_walk_quiet_leave", "sv_native_walk_turns", "sv_native_walk_told", "sv_native_walk_views", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_pre_states", "sv_native_fill", "sv_native_leave", "sv_native_walk_roster", "sv_native_turn_roster"],
-		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre"],
+		"sv_native_weapon_clock", "sv_native_settled", "sv_native_turns", "sv_native_walk", "sv_native_walk_quiet", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_spread", "sv_native_walk_commands", "sv_native_walk_context", "sv_native_walk_leave", "sv_native_walk_quiet_leave", "sv_native_walk_turns", "sv_native_walk_told", "sv_native_walk_views", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_fill", "sv_native_leave", "sv_native_walk_roster", "sv_native_turn_roster"],
+		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre_states"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
 	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
-		"fc_posture_native", "fc_mechanics_native", "fc_tick_events"],
+		"fc_mechanics_native", "fc_tick_events"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
 	{"id": "bots", "cvars": ["bot_native", "bot_native_brain", "bot_native_sense", "bot_native_recall", "bot_native_roam", "bot_native_style", "bot_native_calm", "bot_native_fight", "bot_native_goal", "bot_native_body", "bot_native_walk", "bot_native_fetch", "bot_native_solver", "bot_native_mlp", "bot_native_pickup", "bot_native_drops",
 		"bot_native_unstick", "bot_native_act", "bot_native_think", "fc_bot_pvs_native", "bot_native_think_mt", "bot_native_think_all",
@@ -28,9 +28,7 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
 	{"id": "shots", "cvars": ["sv_native_shots"],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native", "sv_net_pull_native", "sv_net_pull_weapons_native",
-		"sv_net_pull_content_native", "sv_native_snapshots", "sv_net_pull_apply_native", "sv_net_pull_batch",
-			"sv_net_pull_resident", "sv_net_pull_rest_native", "sv_net_pull_states_native", "sv_net_pull_roster", "sv_net_submit_batch", "sv_killview_native"],
+	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 

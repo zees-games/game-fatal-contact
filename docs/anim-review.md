@@ -60,6 +60,20 @@ gs-game's `gs_game_anim_smoothness.gd` judges a clip's bone rotations frame by f
 
     bash addons/gs_game/tools/gs_game_scene_matrix.sh --preset tools/scene_matrix_smoothness.preset.json -- --out .godot/scene_matrix/smoothness.json
 
+## Hold lab: tuning how weapons are held
+
+One command, run from the checkout or a worktree:
+
+    bash tools/hold_lab.sh
+
+It opens a window on a real match map (its lighting) with real avatar bodies, and drives the figure and view model through the match's own code: pick a weapon id, an avatar, a clip (idle, walk, run, crouch, aim, fire, reload, draw, throw) and a field, move x/y/z, then Save. Save rewrites `game/fc_hold_tuning_data.gd`, which the match reads at start: carry-class style fields (`STYLES`, third person, `high:<class>` for the match bodies) or one weapon's art fields (`ART`: view and world offsets, support grips).
+
+Contact sheets of every weapon on several differently proportioned avatars, rendered on a GPU box:
+
+    bash tools/hold_lab.sh --sheets [--only <id,id>] [--avatars swat,military,trooper,scout,kenney_a] [--clips idle,aim] [--views front,side,fp,behind]
+
+Sheets land in `screenshots/hold_lab/sheets/`, one row per weapon and one column per avatar. Fix a class or a proportion first; nudge one gun only when the class is right.
+
 ## The metrics
 
 Every frame is sampled just before it is drawn. Each clip's verdict, with every frame's numbers, is in `<weapon>/fp_<clip>_metrics.json` when the capture ran locally; the GPU route brings back only the sheets and the log, so every clip also prints an `ANIMFRAMES` line with the per-frame numbers. `anim_review.sh` turns those into `<weapon>/<clip>_frames.tsv` and prints the table for every failing clip (every clip with `--frames`): switch (`sw`), reload (`rl`) and deploy state, the weapon's swap id, and each frame's step from the previous one for the weapon, both hands and both forearms, plus hand error, intersection, near-plane and cut. A pop reported "at #n" is the step from frame n-1 to frame n.

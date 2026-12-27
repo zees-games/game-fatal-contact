@@ -45,7 +45,7 @@ var _due: int = 0
 
 ## Readies the pass for a tick whose lanes [param state] just answered.
 func begin(state: Object) -> void:
-	on = enabled and FcPlayerBody.post_outcome_fast and FcPlayerBody.weapon_idle_batch and not FcPlayerBody.posture_verify \
+	on = enabled and FcPlayerBody.post_outcome_fast and FcPlayerBody.weapon_idle_batch \
 			and _available()
 	if on and state != _ruled:
 		_ruled = state

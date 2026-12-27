@@ -20,9 +20,21 @@ const FcBotSpacing := preload("fc_bot_spacing.gd")
 ## Announced a player. Server side: these bytes go to every client.
 signal player_announced(payload: PackedByteArray)
 
+## Raised in place of the bots' thinking on every tick [member bots_scripted] is on: write each bot's last_move and last_fire now.
+signal bots_due(tick: int)
+
+## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
+var bots_scripted := false
+
 
 ## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
 const AVATAR_BYTES := 1024
+## What [method _follow_layers] looks at, each owner before what it owns.
+const FOLLOWED: PackedStringArray = [
+	"net", "net.is_server", "game", "game.horde", "game.horde.spawner", "game.projectiles", "game.drops",
+	"game.weapon_drops", "game.knives", "game.vehicles_on", "game.vehicles", "game.vehicles.pads",
+	"game.vehicles.pads.revision", "game.map", "game.map.id", "game.map_io", "game.bullet_bridge", "_panes_epoch",
+]
 
 
 ## `func(session_id: int) -> GSAvatar`: what a player looks like, asked as they are
@@ -37,6 +49,8 @@ var _behaviours: Dictionary = {}
 var _own_id := -1
 ## Hides the players the server has stopped sending. Client side.
 var unsent := FcNetUnsent.new()
+## Tells when the game's layers are others, null without gs-sim's class.
+var _layer_watch := _make_layer_watch()
 ## [member _behaviours]' nets for the batched pull, refilled each tick.
 var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
@@ -52,7 +66,7 @@ var _players_by_peer: Dictionary = {}
 
 
 var _game_ticked_for: int = -1
-## The tick every player's pull was answered for at once (FcNetPullBatch.settled): each net's own turn then has nothing left.
+## The tick every player was pulled for at once (FcNetPullBatch.pull_all): each net's own turn then has nothing left.
 var settled_tick: int = -1
 var _tick: int = 0
 
@@ -244,14 +258,7 @@ func server_tick(tick: int) -> void:
 	if game != null:
 		game.tick_gate.open()
 	_answer_tick_asks()
-	_watch_horde()
-	_watch_projectiles()
-	_watch_drops()
-	_watch_weapon_drops()
-	_watch_knives()
-	_watch_panes()
-	_watch_map_io()
-	_watch_bullets()
+	_follow_layers()
 	_send_ctf(0, tick)
 	_send_teams(0, tick)
 	_send_scores(0, tick)
@@ -295,13 +302,22 @@ func ensure_game_ticked(tick: int) -> void:
 		behaviour.pull()
 	FcFrameProbe.add(&"srv_pulls", t_pull)
 
-	# Every player's movement and weapon fields in one gs-sim call (cvar sv_net_pull_batch); each pulled here skips its own.
+	# Every player's pull, in one gs-sim call.
 	var t_batch := Time.get_ticks_usec()
 	_pull_nets.assign(_behaviours.values())
 	if FcNetPullBatch.pull_all(_pull_nets, tick) > 0:
 		FcFrameProbe.add(&"srv_netpull", t_batch)
-	if FcNetPullBatch.settled:
-		settled_tick = tick
+	settled_tick = tick
+
+
+# hot-script: hook tools' scripted bots take the place of thinking; the gathering itself is gs-sim's
+func _gather_bots() -> void:
+	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
+	if bots_scripted:
+		_driven.clear()
+		_driven_players.clear()
+		_driven_minds.clear()
+		bots_due.emit(_tick)
 
 
 ## The command table [method FcGame.tick] takes, built from what each peer sent.
@@ -312,7 +328,7 @@ func _commands() -> Dictionary:
 	# A bot's commands are made here, in the slot a client's input lands in: ticked as a person is. It sees the present, so no view lag.
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
-	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
+	_gather_bots()
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	FcBots.rest_held(_driven_players, _driven_minds, _tick, game.tick_rate)
 	if not _driven.is_empty():
@@ -492,6 +508,34 @@ func _watch_bullets() -> void:
 		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
 	bridge.bullets.expired.connect(func(id: int) -> void:
 		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
+
+
+## Server, every tick: whether the game has other layers than at the last look, asked in one gs-sim call. A library without
+## the class gives no answer, so every tick counts as a change; each handler returns at once when its layer is the same.
+# native-twin: GSSimLayerWatch.changed
+func _follow_layers() -> void:
+	if _layer_watch == null or _layer_watch.changed(self):
+		on_layers_changed()
+
+
+static func _make_layer_watch() -> Object:
+	if not GSSim.has(&"layer_watch"):
+		return null
+	var watch: Object = ClassDB.instantiate(&"GSSimLayerWatch")
+	var known: bool = watch.watch(FOLLOWED, PackedStringArray(["gs_map_glass"]), PackedStringArray(["arena_props"]))
+	return watch if known else null
+
+
+## Follows the layers the game has now: a map, a mode or the first tick made or dropped one.
+func on_layers_changed() -> void:
+	_watch_horde()
+	_watch_projectiles()
+	_watch_drops()
+	_watch_weapon_drops()
+	_watch_knives()
+	_watch_panes()
+	_watch_map_io()
+	_watch_bullets()
 
 
 ## Sends the flag state to [param peer_id] (0 for everyone) when it changed, or at once when [param force].

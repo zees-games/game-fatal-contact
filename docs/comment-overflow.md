@@ -99,7 +99,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `examples/headless_native_tick_coverage.gd`
 
-- Native server tick coverage (docs/native-server-tick.md): a dedicated...: The players phase counts each players call too: a call that ran the per-row pre hook instead of its rows pass (`sv_native_players_rows`, gs-player-controller below level 60) is a script call and fails the native run.
 
 ## `examples/headless_nav_big_map.gd`
 
@@ -215,7 +214,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `game/fc_game_players_call.gd`
 
-- The players call's rows pass (`sv_native_players_rows`): [method _pc_p...: Every row's input comes before the first controller starts, the order FcPlayerPass's own lane already plays (headless_player_pass_parity); headless_players_rows_parity holds it to the hook.
 
 ## `game/fc_game_unlag.gd`
 
@@ -232,10 +230,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 ## `game/fc_kill_pov_view.gd`
 
 - cl_killview_cache: parks a view model holding one gun some player has...: One build a call; true when nothing was built.
-
-## `game/fc_nameplate_view.gd`
-
-- `cl_native_r_held`, `cl_native_r_anim`, `cl_native_...: `cl_remote_pipeline_native`: the master switch over the stages below. 0 runs every stage in script whatever the per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
 
 ## `game/fc_native_shots.gd`
 

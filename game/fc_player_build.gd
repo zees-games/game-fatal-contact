@@ -537,7 +537,7 @@ func apply_movement_rules(rules: Dictionary) -> void:
 
 ## Poses [member body_mesh] from [param drawn]: its yaw, then the wall-run roll and turn.
 ## A body not on a wall has exactly the yaw it had, so this is every body's placement. [param batched] (a remote
-## body's present inside an open render batch with cl_native_r_pose) queues the turn for [method _apply_queued_poses].
+## body's present inside an open render batch) queues the turn for [method _apply_queued_poses].
 func _pose_body(drawn: GSFpsState, yaw: float, delta: float, batched: bool = false) -> void:
 	if body_mesh == null:
 		return
@@ -559,7 +559,7 @@ func _pose_body(drawn: GSFpsState, yaw: float, delta: float, batched: bool = fal
 		body_motion.advance(drawn, delta)
 	var turn := yaw + body_motion.body_yaw()
 	var roll := body_motion.body_roll()
-	if batched and _batch_pose:
+	if batched and _render_open:
 		_queue_pose(turn, roll)
 		return
 	var posed := Basis(Vector3.UP, deg_to_rad(turn)) * Basis(Vector3.BACK, deg_to_rad(roll))

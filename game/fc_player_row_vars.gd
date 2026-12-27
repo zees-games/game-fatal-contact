@@ -85,6 +85,13 @@ var mirror_reloading: bool = false:
 		mirror_reloading = value
 		if _row_armed:
 			_row_drop()
+var mirror_aiming: bool = false:
+	set(value):
+		if value == mirror_aiming:
+			return
+		mirror_aiming = value
+		if _row_armed:
+			_row_drop()
 
 ## The held gun's fitting as `net_fitted` carries it (`GSWeaponAttachments.encode`), 0 for none.
 var mirror_fitted: int = 0:

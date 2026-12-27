@@ -11,6 +11,7 @@ const HOLD_NONE := 0
 const HOLD_GUN := 1
 const HOLD_MELEE := 2
 const CARRY_SCRIPT := "res://addons/gs_player_char/nodes/gs_humanoid_carry.gd"
+const HoldTuning := preload("fc_hold_tuning.gd")
 ## The carry classes [method _carry_styles] raises to a high ready.
 const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper"]
 
@@ -101,8 +102,6 @@ const ANIM_OUT := 7
 ## Values more in each with `GSSimRemoteRender.stride_anim`, which steps the stride ([method _stride_velocity]) as well.
 const STRIDE_IN := 5
 const STRIDE_OUT := 4
-## Whether the library has it: 1 yes, 0 no, -1 not asked yet.
-static var _stride_there := -1
 ## True only while [method close_render_batch] runs the deferred anim pass: [method _animate_figure] then queues the body.
 static var _anim_queueing := false
 static var _q_anim: Array[Node3D] = []
@@ -182,7 +181,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
 			figure.resume()
 
-	var queued_stride := _anim_queueing and _riding == &"" and _stride_native()
+	var queued_stride := _anim_queueing and _riding == &""
 	var v := drawn.velocity if queued_stride else _stride_velocity(drawn, delta) * float(_riding == &"")
 	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
 	var motion := _figure_motion
@@ -243,25 +242,15 @@ func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
 	return _stride_v
 
 
-## Whether the native anim call steps the stride too. An older library does not: the script steps it before queueing.
-static func _stride_native() -> bool:
-	if _stride_there < 0:
-		_stride_there = 1 if ClassDB.class_has_method(&"GSSimRemoteRender", &"stride_anim") else 0
-	return _stride_there == 1
-
-
-## Takes the stride the native anim call stepped, from entry [param o] of [param out]. Returns whether it is the script's.
-func _take_stride(out: PackedFloat64Array, o: int, drawn: GSFpsState, delta: float) -> bool:
+## Takes the stride the native anim call stepped, from entry [param o] of [param out].
+func _take_stride(out: PackedFloat64Array, o: int, drawn: GSFpsState) -> void:
 	var v := Vector3(out[o], out[o + 1], out[o + 2])
-	var scale_now := out[o + 3]
-	var same := not render_parity or (_stride_velocity(drawn, delta) == v and _stride_scale == scale_now)
 	_stride_v = v
-	_stride_scale = scale_now
+	_stride_scale = out[o + 3]
 	_stride_from = drawn.position
 	_stride_seeded = true
 	_stride_frame = Engine.get_process_frames()
 	_figure_motion["velocity"] = v
-	return same
 
 
 ## The ground speed below which the stride is not cut (a standing body's drift is the clip's own).
@@ -358,7 +347,9 @@ static func _carry_class(id: StringName) -> StringName:
 
 ## Built once and shared by every figure (the styles are read, never written, by the carry).
 static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
-## [member _styles] for a body with its head bone high ([method _head_high]): the same stances, the aims brought up to its eye.
+## [member _styles_tall]: the match bodies' stances, and what [member _styles] is brought down from.
+static var _styles_tall: Dictionary = {}  # perf-lint: allow untyped_array its element type is a script that is loaded by path
+## [member _styles_tall] for a body with its head bone high ([method _head_high]): the same stances, the aims brought up to its eye.
 static var _styles_high: Dictionary = {}  # perf-lint: allow untyped_array its element type is a script that is loaded by path
 
 ## A body whose head bone rests over this, metres on a 1.8 m figure, is drawn in [member _styles_high]. The stock people's rests at about
@@ -387,7 +378,7 @@ static func _head_high(fig: Node3D, height: float) -> bool:
 static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	if not _styles_high.is_empty():
 		return _styles_high
-	var out := _carry_styles().duplicate()  # perf-lint: allow alloc built once, on first use
+	var out := _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
 		if kind == &"heavy" or (kind in LONG_GUNS and c.id != &"sniper"):
@@ -396,19 +387,83 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
-	_styles_high = out
+	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
 	return _styles_high
 
 
-## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
+## The stock people's stances: [method _build_carry_styles_tall] brought down to their shoulders. All heights are on a 1.8 m figure: the stock body
+## is a big head on a short trunk, its shoulder at 0.83 m, its chin near 0.96 m and its eye near 1.30 m (a match body's are far higher), so the
+## tall heights, and anything over about 0.9 m, held every gun across its face. Ready under the shoulder, muzzle down and across; aim with the
+## grip at the shoulder, the sights under the chin.
+static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	return _styles if not _styles.is_empty() else _build_carry_styles()
+
+
+static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	_styles = _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
+	for kind: StringName in _styles:
+		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
+		if kind == &"heavy":
+			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
+			_build_grips(c, Vector3(0.20, 0.68, -0.18), Vector3(0.19, 0.80, -0.18), Vector3(0.20, 0.66, -0.18))
+		elif kind == &"launcher":
+			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
+			_build_grips(c, Vector3(0.29, 0.82, -0.20), Vector3(0.31, 0.88, -0.20), Vector3(0.29, 0.82, -0.20))
+			c.reload_grip = Vector3(0.18, 0.70, -0.25)
+			c.swap_grip = Vector3(0.22, 0.72, -0.21)
+		elif kind == &"pistol":
+			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
+			c.reload_grip = Vector3(0.08, 0.74, -0.28)
+			c.swap_grip = Vector3(0.14, 0.66, -0.22)
+		else:
+			# A low ready, the stock under the armpit, the muzzle down and across.
+			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
+			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
+			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
+			if c.id == &"sniper":
+				c.ready_grip = Vector3(0.12, 0.80, -0.23)
+				c.sprint_grip = Vector3(0.12, 0.78, -0.23)
+			else:
+				c.ready_turn = Vector3(-24.0, 46.0, 18.0)
+				c.sprint_turn = Vector3(-28.0, 40.0, 26.0)
+				# Held low, the gun arm needs the whole of the chest's twist and a longer stride sway to stay out past the shoulder
+				# and swinging for whoever it runs at (headless_figure_carry run_rifle_wide).
+				c.follow = 1.0
+				c.run_sway = Vector3(0.045, 0.035, 14.0)
+			c.aim_turn = Vector3(0.0, 8.0, 0.0)
+			c.reload_grip = Vector3(0.11, 0.74, -0.25)
+			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
+			c.swap_grip = Vector3(0.13, 0.66, -0.22)
+		if kind != &"heavy" and kind != &"launcher":
+			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
+			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
+			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
+		_styles[kind] = c
+	return _styles
+
+
+## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
+const STOCK_PITCH_UP_DEG := 6.0
+## The most a stock person's muzzle is lifted at a full crouch, degrees.
+const STOCK_CROUCH_LIFT_DEG := 9.0
+
+
+static func _build_grips(c: Resource, ready: Vector3, aim: Vector3, sprint: Vector3) -> void:
+	c.ready_grip = ready
+	c.aim_grip = aim
+	c.sprint_grip = sprint
+
+
+## FC's match-body stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
 ## the grip at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging muzzle-up at
 ## the hip, and its aim (0.86 m) fired from the hip.
-static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
-	if not _styles.is_empty():
-		return _styles
+static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	if not _styles_tall.is_empty():
+		return _styles_tall
 	# class_styles is a Dictionary[StringName, GSHumanoidCarry]: an untyped one is refused by set(), so type it by the loaded script.
-	_styles = Dictionary({}, TYPE_STRING_NAME, &"", null, TYPE_OBJECT, &"Resource", load(CARRY_SCRIPT))  # perf-lint: allow alloc built once, on first use
-	var out := _styles
+	_styles_tall = Dictionary({}, TYPE_STRING_NAME, &"", null, TYPE_OBJECT, &"Resource", load(CARRY_SCRIPT))  # perf-lint: allow alloc built once, on first use
+	var out := _styles_tall
 	for kind in LONG_GUNS:
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
 		# Grip high and in, the stock in the shoulder pocket, the muzzle well across the chest so the gun elbow stands out past the
@@ -457,7 +512,7 @@ static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the
 	out[&"pistol"] = _sidearm_style()
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
-	return out
+	return HoldTuning.build_tuned_styles(out, "")
 
 
 ## The minigun at the hip, in front of the body. The shared carry held the grip level with the spine, so the firing forearm
@@ -537,15 +592,14 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 		_q_anim.resize(_q_anim_n)
 		_q_anim_drawn.resize(_q_anim_n)
 		_q_anim_delta.resize(_q_anim_n)
-	var strides := _stride_native()
-	var width := ANIM_IN + STRIDE_IN if strides else ANIM_IN
+	const width := ANIM_IN + STRIDE_IN
 	if _q_anim_rows.size() < _q_anim_n * width:
 		_q_anim_rows.resize(_q_anim_n * width)
 	_q_anim[i] = self
 	_q_anim_drawn[i] = drawn
 	_q_anim_delta[i] = delta
 	var stepped := _stride_frame == Engine.get_process_frames()
-	var v := drawn.velocity if strides and not stepped else _stride_v
+	var v := drawn.velocity if not stepped else _stride_v
 	var p := drawn.position
 	var n := drawn.wall_normal
 	var r := i * width
@@ -565,66 +619,42 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 12] = seq
 	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE else 0.0
 	_figure_fire_seq = seq
-	if strides:
-		rows[r + 14] = _stride_from.x
-		rows[r + 15] = _stride_from.z
-		rows[r + 16] = -1.0 if stepped else (1.0 if _stride_seeded else 0.0)
-		rows[r + 17] = _stride_scale
-		rows[r + 18] = delta
+	rows[r + 14] = _stride_from.x
+	rows[r + 15] = _stride_from.z
+	rows[r + 16] = -1.0 if stepped else (1.0 if _stride_seeded else 0.0)
+	rows[r + 17] = _stride_scale
+	rows[r + 18] = delta
 
 
 ## Hands the figure what the native anim call answered: [param out] from [param o], seven values (speed, aim, wall plane
-## normal and d, swing). [param row] is this body's input row, for the parity check.
-func _apply_anim(out: PackedFloat64Array, o: int, rows: PackedFloat64Array, row: int, drawn: GSFpsState, delta: float) -> void:
-	var stride_same := _take_stride(out, o + ANIM_OUT, drawn, delta) if _stride_native() else true
-	var wall := Plane(Vector3(out[o + 2], out[o + 3], out[o + 4]), out[o + 5])
-	var motion := _figure_motion
-	motion["wall"] = wall
-	motion["aim"] = out[o + 1]
-	figure.set_motion(motion)
+## normal and d, swing).
+func _apply_anim(out: PackedFloat64Array, o: int, drawn: GSFpsState, delta: float) -> void:
+	_take_stride(out, o + ANIM_OUT, drawn)
+	_figure_motion["wall"] = Plane(Vector3(out[o + 2], out[o + 3], out[o + 4]), out[o + 5])
+	_figure_motion["aim"] = out[o + 1]
+	figure.set_motion(_figure_motion)
 	var kind := HOLD_NONE if _figure_hold_wait else _figure_hold_kind
 	_figure_hold_rest(kind, drawn)
-	var swing := out[o + 6] != 0.0
-	if swing:
+	if out[o + 6] != 0.0:
 		_strike_figure()
-	if render_parity:
-		var v := _stride_v
-		var speed := Vector2(v.x, v.z).length()
-		var plane := Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
-		var aim := deg_to_rad(drawn.pitch)
-		var swung := AwWeaponNet.uses_between(int(rows[row + 11]), int(rows[row + 12])) > 0 and kind == HOLD_MELEE
-		if not _parity_count(&"r_anim", stride_same and speed == out[o] and aim == out[o + 1] and plane == wall and swung == swing):
-			GSLog.warn(RENDER_PARITY_CHANNEL, "render parity r_anim", {"body": str(name), "speed": [out[o], speed], "aim": [out[o + 1], aim], "wall": [wall, plane], "swing": [swing, swung], "stride": stride_same})  # perf-lint: allow all a render parity mismatch only
 	_animate_windup()
 	_step_figure(out[o], delta)
 
 
-## Runs every queued anim row through gs-sim in one call and hands each figure its numbers. A wrong-sized answer
-## (an error the extension already printed) falls back to the script path for the frame.
+## Runs every queued anim row through gs-sim in one call and hands each figure its numbers.
 static func _apply_queued_anim() -> void:
 	var n := _q_anim_n
 	if n == 0:
 		return
 	_q_anim_n = 0
-	var strides := _stride_native()
-	var width := ANIM_IN + STRIDE_IN if strides else ANIM_IN
-	var answer := ANIM_OUT + STRIDE_OUT if strides else ANIM_OUT
-	if _q_anim_rows.size() != n * width:
-		_q_anim_rows.resize(n * width)
-	var out: PackedFloat64Array = _render.stride_anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP) if strides else _render.anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
-	var native := out.size() == n * answer
+	_q_anim_rows.resize(n * (ANIM_IN + STRIDE_IN))
+	var out: PackedFloat64Array = _render.stride_anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
 	for i in n:
 		var body = _q_anim[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		_q_anim[i] = null
-		var drawn: GSFpsState = _q_anim_drawn[i]
-		_q_anim_drawn[i] = null
-		if not is_instance_valid(body) or body.figure == null:
-			continue
-		if native:
-			body._apply_anim(out, i * answer, _q_anim_rows, i * width, drawn, _q_anim_delta[i])
-		else:
-			body._figure_fire_seq = int(_q_anim_rows[i * width + 11])
-			body._animate_figure(drawn, _q_anim_delta[i])
+		if is_instance_valid(body) and body.figure != null:
+			body._apply_anim(out, i * (ANIM_OUT + STRIDE_OUT), _q_anim_drawn[i], _q_anim_delta[i])
+	_q_anim.fill(null)
+	_q_anim_drawn.fill(null)
 
 
 ## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away

@@ -19,29 +19,27 @@ func _players_call_ready() -> bool:
 	if not _ctl_tried:
 		_ctl_tried = true
 		_ctl_batch = FcNativeTick.make_players()
+		if _ctl_batch != null and GSAddonApi.build_level("gs_player_controller") < FILL_LEVEL:
+			push_error("FcGame: sv_native_players needs gs_player_controller level %d (tick_filled); the batched loop runs without it" % FILL_LEVEL)  # perf-lint: allow string_build once, when the call is first made
+			_ctl_batch = null
 		if _ctl_batch != null:
 			_ctl_controllers = _ctl_batch.controllers
-			_pc_pre_fn = _pc_pre
 			_pc_live_fn = _pc_live
 			_pc_input_fn = _pc_input
 			_pc_post_fn = _pc_post
 			_pc_span_fn = _pc_span
 			_pc_span_post_fn = _pc_span_post
-			_pc_fill_ready = GSAddonApi.build_level("gs_player_controller") >= FILL_LEVEL
-			if FcPlayerPass.rows_fill and not _pc_fill_ready:
-				push_error("FcGame: sv_native_players_rows 1 needs gs_player_controller level %d (tick_filled); the per-row pre hook runs instead" % FILL_LEVEL)  # perf-lint: allow string_build once, when the call is first made
 	return _ctl_batch != null
 
 
-## The batched loop's two passes as one gs-player-controller call (`sv_native_players`) in the same order: [method _pc_pre] before the
+## The batched loop's two passes as one gs-player-controller call (`sv_native_players`) in the same order: the rows filled before the
 ## controller, [method _pc_live] before a row finishes, [method _pc_post] after it. [param fine]: the fine probe's per-player laps
 ## (`pl_*`, `pp_*`, `po_*`); the controller's own laps are inside the call, under `p_controller`.
 func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], ids: Array[int],
 		knife_charge: bool, surfing: bool, rows: GSFpsTickEvents, fine: bool) -> void:
 	var n := ids.size()
 	var _r: Variant = _ctl_batch.resize(n)
-	var filled := FcPlayerPass.rows_fill and _pc_fill_ready and _player_pass.fill_ready()
-	var fill := _roster_fill_ready(surfing) if filled else null
+	var fill := _roster_fill_ready(surfing)
 	if fill != null:
 		fill.roster(_players, ids, _ctl_controllers)
 	else:
@@ -54,10 +52,9 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_pc_knife = knife_charge
 	_pc_surfing = surfing
 	_pc_fine = fine
-	_pc_post_lane = FcPlayer.posture_native and GSSim.has(&"players")
-	if _pc_post_lane and _post_native == null:
+	if _post_native == null:
 		_post_native = FcPlayer.make_native_post()
-	_pc_post_from = _motor_batch if _pc_post_lane and _motor_post_row else null
+	_pc_post_from = _motor_batch if _motor_post_row else null
 	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
 	if demo_stats != null:
 		demo_stats.begin_tick()
@@ -71,19 +68,14 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
 	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and _demo_leaves() and _hull_grid.files_alone() else null
 	_offer_turns()
-	FcPlayerPass.tally_fill(filled)
-	var _motored: Variant
-	if filled:
-		# sv_native_players_rows: every row's input, then the roster's body gates and ladder wishes in one gs-sim call,
-		# then the controller batch without a script hook before its rows.
-		if fill != null:
-			_pc_fill_native(fill)
-		else:
-			_pc_fill(n)
-		_motored = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
+	FcPlayerPass.fill_calls += 1
+	# Every row's input, then the roster's body gates and ladder wishes in one gs-sim call, then the controller batch.
+	if fill != null:
+		_pc_fill_native(fill)
 	else:
-		_motored = _ctl_batch.tick(_motor_batch, _tick, rows, _pc_pre_fn, _pc_live_fn, _pc_post_fn)
-	# The roster's activity in one call (sv_native_activity): _pc_pre marked every row that reached the note with 0.
+		_pc_fill(n)
+	var _motored: Variant = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
+	# The roster's activity in one call (sv_native_activity): the fill marked every row that reached the note with 0.
 	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
 	if _pc_mark_due:
 		# No row reached its finish: the marks still run, as between the two passes.
@@ -97,49 +89,14 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	FcNativeTick.player_calls += 1
 
 
-## Pass one's part of row [param i]: the input and the tick start, then the body's delta (-1 leaves the row out).
-func _pc_pre(i: int) -> float:
-	if _pc_fine and _pc_ret != 0:
-		# The controller's start and the motor batch's add for the row before (fine only).
-		FcFrameProbe.add(&"c_begin_add", _pc_ret)
-		_pc_ret = 0
-	var id: int = _pc_ids[i]
-	var player: FcPlayer = _players[id]
-	_batch_rows[i] = -1
-	if not player.health.alive:
-		return -1.0
-	var t_fine := Time.get_ticks_usec() if _pc_fine else 0
-	var controller := player.controller
-	var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
-	if pair.is_empty():
-		return -1.0
-	# Past _batched_input's activity note (only the row's -1 / not -1 is read, by the activity lane).
-	_batch_rows[i] = 0
-	_batch_pairs[i] = pair
-	if _pc_fine:
-		FcFrameProbe.add(&"pl_pre", t_fine)
-		t_fine = Time.get_ticks_usec()
-	player.tick_pre(_tick, pair[0])
-	var t_ctl := Time.get_ticks_usec()
-	# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
-	var d := player.body_delta(_tick, _pc_delta, controller.current_command)
-	player.ctl_usec = Time.get_ticks_usec() - t_ctl
-	if _pc_fine:
-		FcFrameProbe.lap(&"c_delta", t_ctl)
-		FcFrameProbe.add(&"pl_sim", t_fine)
-		_pc_ret = Time.get_ticks_usec()
-	return maxf(d, 0.0)
-
-
-## The players call's rows pass (`sv_native_players_rows`): [method _pc_pre] for all [param n] rows as two plain loops around one gs-sim call
-## ([code]GSSimServerTick.pre[/code] through FcPlayerPass), writing the controller batch's [code]deltas[/code] (-1 leaves a row out).
+## The players call's rows where script must run between them: every row's input in one plain loop, then one gs-sim call
+## ([code]GSSimServerTick.pre_states[/code] through FcPlayerPass) for the controller batch's [code]deltas[/code] (-1 leaves a row out).
 func _pc_fill(n: int) -> void:
 	# The game's own column, handed to the batch once at the end (_ctl_batch is untyped: gs-player-controller may be absent).
 	var deltas := _pc_deltas
 	if deltas.size() != n:
 		var _d := deltas.resize(n)
 	_player_pass.begin(n)
-	var by_state := _player_pass.states_ready(n)
 	var states := _player_pass.states
 	var rows_in := _player_pass.rows
 	if _pass_index.size() < n:
@@ -163,23 +120,20 @@ func _pc_fill(n: int) -> void:
 		_batch_pairs[i] = pair
 		if _pc_fine:
 			FcFrameProbe.add(&"pl_pre", t_fine)
-		if by_state:
-			states[k] = player.controller.state._f
-			player.pre_head(_tick, pair[0], rows_in, k * FcPlayerPass.HEAD)
-		else:
-			player.pre_row(_tick, _pc_delta, pair[0], rows_in, k * FcPlayerPass.IN)
+		states[k] = player.controller.state._f
+		player.pre_head(_tick, pair[0], rows_in, k * FcPlayerPass.HEAD)
 		_pass_index[k] = i
 		k += 1
 	_pc_deltas = deltas
 	if k > 0:
-		_pc_fill_run(k, by_state)
+		_pc_fill_run(k)
 	_ctl_batch.deltas = _pc_deltas
 
 
 ## gs-sim's roster fill when this tick may use it: no surf rides or activity notes to run between rows. A recording never
 ## turns it off: [method _pc_fill_native] is timed whole (`pl_rows`).
 func _roster_fill_ready(surfing: bool) -> Object:
-	if surfing or not FcPlayerPass.states_fill or not _activity.active \
+	if surfing or not _activity.active \
 			or (not FcPlayer.lean_tick and surf_rides != null):
 		return null
 	return _roster_fill.ready(INPUT_KEYS)
@@ -224,26 +178,17 @@ func _pc_input(i: int) -> int:
 	return told | 1
 
 
-## [method _pc_fill]'s gs-sim call over its [param k] gathered rows, and the answers written back. [param by_state]: the
-## rows are state columns (`sv_native_pre_states`), whose answer also holds the volume marks [method _pc_live] would ask.
-func _pc_fill_run(k: int, by_state: bool) -> void:
+## [method _pc_fill]'s gs-sim call over its [param k] gathered rows, and the answers written back; the answer also holds the
+## volume marks [method _pc_live] would ask.
+func _pc_fill_run(k: int) -> void:
 	var t_run := Time.get_ticks_usec() if _pc_fine else 0
-	var stride := FcPlayerPass.OUT
-	var marks := false
-	var all_clear := false
-	if not by_state:
-		_player_pass.run(k)
-	else:
-		var first: FcPlayer = _players[_pc_ids[_pass_index[0]]]
-		var usable := _pc_mark_due and _volume_pre.can_mark(first._map)
-		var volumes: Object = _volume_pre.volumes() if usable else null
-		if _player_pass.run_states(k, _tick, _pc_delta, volumes, _volume_pre.BELOW, _volume_pre.ABOVE):
-			stride = FcPlayerPass.STATES_OUT
-			marks = _pc_mark_due
-			all_clear = usable and volumes == null
-			_pc_mark_due = false
-		else:
-			_player_pass.run_widened(k, _tick, _pc_delta)
+	var first: FcPlayer = _players[_pc_ids[_pass_index[0]]]
+	var marks := _pc_mark_due
+	var usable := marks and _volume_pre.can_mark(first._map)
+	var volumes: Object = _volume_pre.volumes() if usable else null
+	var all_clear := usable and volumes == null
+	_player_pass.run_states(k, _tick, _pc_delta, volumes, _volume_pre.BELOW, _volume_pre.ABOVE)
+	_pc_mark_due = false
 	if _pc_fine:
 		FcFrameProbe.lap(&"pl_rows", t_run)
 	var out := _player_pass.out
@@ -253,11 +198,11 @@ func _pc_fill_run(k: int, by_state: bool) -> void:
 		var player: FcPlayer = _players[_pc_ids[i]]
 		var t_ctl := Time.get_ticks_usec()
 		# Below zero: the controller does not tick (not started, or a far bot's body sitting this tick out); the rest still runs.
-		deltas[i] = maxf(player.pre_apply(_tick, out, j * stride), 0.0)
+		deltas[i] = maxf(player.pre_apply(_tick, out, j * FcPlayerPass.STATES_OUT), 0.0)
 		player.ctl_usec = Time.get_ticks_usec() - t_ctl
 		if marks:
 			player._volumes_asked_tick = _tick
-			if all_clear or out[j * stride + 4] == 1.0:
+			if all_clear or out[j * FcPlayerPass.STATES_OUT + 4] == 1.0:
 				player._volumes_clear_tick = _tick
 	_pc_deltas = deltas
 
@@ -283,7 +228,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		# The motor batch's finish (the row that ran the native solve, or only took its answer) and the controller's end.
 		FcFrameProbe.add(&"c_fin_end_run" if _motor_batch.runs != _pc_runs else &"c_fin_end_apply", _pc_ret)
 		_pc_ret = 0
-	if FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and _pc_post_lane and not _surf_after and not FcWeaponCensus.on:
+	if FcPlayer.walk_lean and (row >= 0 or (_pc_spans_set and _rust_tick.guns.armed)) and not _surf_after and not FcWeaponCensus.on:
 		if row >= 0 and not told and FcWalkHeld.ready() and _pc_spans_set and _rust_tick.guns.armed:
 			_pc_post_held(i, row)
 			return
@@ -292,7 +237,7 @@ func _pc_post(i: int, row: int, told: bool) -> void:
 		if (row >= 0 and _walk_settled(i, told)) or (_pc_turns != null and _turn_taken(i, row, told)):
 			return
 	var id: int = _pc_ids[i]
-	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
+	_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine,
 			_pc_post_from, true, told)
 
 
@@ -310,7 +255,7 @@ func _pc_post_held(i: int, row: int) -> void:
 	_head_due = false
 	if due or not (_walk_settled(i, false) or (_pc_turns != null and _turn_taken(i, row, false))):
 		var id: int = _pc_ids[i]
-		_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
+		_finish_batched_player(i, row, id, _players[id], _pc_delta, _pc_hull_world, _pc_shots, _pc_fine,
 				_pc_post_from, true, false)
 	if not due and (motor_rows.size() - i <= FcWalkHeld.least or not FcWalkHeld.waits(i, motor_rows, _motor_batch)):
 		return
@@ -423,7 +368,7 @@ func _offer_turns() -> void:
 		_roster_turn.reach(map, _volume_pre, _motor_batch, _players[_pc_ids[0]])
 	if not _pc_active_fn.is_valid():
 		_pc_active_fn = _pc_active
-	var lean := _pc_turns != null and FcPlayer.walk_lean and _pc_post_lane and not _surf_after and not FcWeaponCensus.on
+	var lean := _pc_turns != null and FcPlayer.walk_lean and not _surf_after and not FcWeaponCensus.on
 	_ctl_batch.active = _pc_active_fn if lean else _pc_no_span
 
 
@@ -465,7 +410,7 @@ func _pc_active(ticks: Object, events: GSFpsTickEvents, from: int) -> PackedInt6
 ## Whether this tick's settled neighbours are taken together (`sv_native_walk`): the hull world files the cells alone and
 ## nothing watches the rows one by one, as [method _pc_post]'s lean branch asks.
 func _spans_ready() -> bool:
-	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean and _pc_post_lane \
+	return FcWalkSpans.enabled and FcSettledPass.enabled and FcPlayer.walk_lean \
 			and not _surf_after and not FcWeaponCensus.on and _hull_grid.files_alone() \
 			and _native_tick.native != null and FcWalkSpans.available() \
 			and (not _rust_tick.guns.turns_on or FcWalkRows.turns_ready())
@@ -601,7 +546,7 @@ func _span_quiet(i: int, row: int, id: int, player: FcPlayer) -> int:
 	if not _settled_pass.quiet(player, _tick, _pc_delta, _batch_pairs[i][1]) or not (player.rust_turn or player._idle_now or player._cool_now):
 		# Not reached while the run's asks hold: the ordinary turn, whose head asks everything again.
 		_walk_rows.unleft(player)
-		_finish_batched_player(i, row, id, player, _pc_delta, _pc_hull_world, _pc_shots, _pc_fine, _pc_post_lane,
+		_finish_batched_player(i, row, id, player, _pc_delta, _pc_hull_world, _pc_shots, _pc_fine,
 				_pc_post_from, true, row >= 0)
 		return 0
 	FcWalkSpans.quiet_taken += 1
@@ -632,7 +577,7 @@ func _walk_settled(i: int, told: bool) -> bool:
 ## The second half of one player's batched tick: the motor's answer, the rest of the player's tick and what it did.
 ## [param pair_index]: the row's commands in _batch_pairs. [param ended]: the controller's half already ran (`sv_native_players`), [param told_in] the motor batch's answer.
 func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer, delta: float, hull_world: Object, shots: Array[GSShot],
-		fine: bool, post_lane: bool, post_from: GSFpsMotorBatch, ended: bool = false, told_in: bool = false) -> void:
+		fine: bool, post_from: GSFpsMotorBatch, ended: bool = false, told_in: bool = false) -> void:
 	var controller := player.controller
 	# The state object is the controller's for life: read once here, not at each position read below.
 	var state := controller.state
@@ -661,7 +606,7 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	var outcome: GSWeaponOutcome = null
 	# The laps here are skipped outside a recording ([param fine] is FcFrameProbe.fine), not called to return 0.
 	var t_h := Time.get_ticks_usec() if fine else 0
-	var settled := post_lane and row >= 0 and player._settled_tick == _tick and _settled_pass.take(player, _tick, delta, fire, _spread_pass)
+	var settled := row >= 0 and player._settled_tick == _tick and _settled_pass.take(player, _tick, delta, fire, _spread_pass)
 	var head := settled
 	if not settled:
 		var quiet := player._quiet_tick == _tick and _settled_pass.quiet(player, _tick, delta, fire)
@@ -679,13 +624,11 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 		# A weapon tick that does more than idle can reach other players: the waiting idle ones tick first, in order.
 		_flush_posts(shots)
 		outcome = player.tick_weapons(_tick)
-	elif post_lane:
+	else:
 		_queue_post(id, player, move, post_from, row)
 		if fine:
 			FcFrameProbe.lap(&"pb_postin", t_h)
 		if FcWeaponCensus.on: FcFrameProbe.count(&"wc_posted")
-	else:
-		outcome = _idle_alone(player)
 	if fine:
 		FcFrameProbe.add(&"pl_sim", t_fine)
 		t_fine = Time.get_ticks_usec()
@@ -710,13 +653,6 @@ func _finish_batched_player(pair_index: int, row: int, id: int, player: FcPlayer
 	if fine:
 		FcFrameProbe.lap(&"po_out", t_fine)
 		FcFrameProbe.add(&"pl_post", t_post)
-
-
-## [param player]'s idle weapon tick outside the post lane.
-func _idle_alone(player: FcPlayer) -> GSWeaponOutcome:
-	if FcWeaponCensus.on: FcFrameProbe.count(&"wc_idle_alone")
-	var still := player._idle_row()
-	return player.tick_idle_row(player._posture_row, still)
 
 
 ## The demo's part of [param player]'s tick. Its meddler may hurt or move anyone: the waiting weapon ticks come first, as

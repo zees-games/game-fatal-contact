@@ -71,7 +71,7 @@ func _present_frame(delta: float) -> void:
 	FcFrameProbe.add(&"c_rest", t_rest)
 
 
-## Presents every body: the remote ones judged from the viewer's camera in one native pass (or per body in script).
+## Presents every body: the remote ones judged from the viewer's camera in one native pass.
 # hot-script: the frame's orchestration; the added call returns early until something changes.
 func _present_bodies(delta: float) -> void:
 	var t := Time.get_ticks_usec()
@@ -93,42 +93,27 @@ func _present_bodies(delta: float) -> void:
 	var codes := FcPlayer.classify_crowd(bodies, view_eye, view_forward, frustum) if view_cam != null else PackedInt32Array()
 	lap = FcFrameProbe.lap(&"b_classify", lap)
 	FcBodyGlow.sync_team(bodies, FcPlayer._crowd_lod)
-	var coded := codes.size() == bodies.size()
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()
 	FcPlayer.open_fire_batch()
-	# Every remote body's gun and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step; the name tags
+	# Every remote body's gun and figure numbers go to gs-sim at the close, before the figures step; the name tags
 	# follow in one call of their own.
 	FcPlayer.open_render_batch()
-	if coded:
-		FcPlayer.follow_team_bodies(bodies)
-		lap = FcFrameProbe.lap(&"b_team", lap)
-		if FcPlayer.present_crowd(bodies, delta, view_eye):
-			lap = FcFrameProbe.lap_start()
-			FcPlayer.close_render_batch()
-			FcPlayer.step_name_tags(view_cam, delta)
-			var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-			FcPlayer.close_figure_batch()
-			FcPlayer.flush_fired()
-			if fig != 0: FcFrameProbe.lap(&"b_animate", fig)
-			FcFrameProbe.lap(&"b_figures", lap)
-			FcFrameProbe.add(&"bodies", t)
-			return
-	else:
-		FcPlayer.forget_crowd()
-	for at in bodies.size():
-		var body := bodies[at]
-		if not coded: body.follow_team_body()
-		if coded:
-			body.present_lod_coded(delta, codes[at], view_eye)
-		elif view_cam != null:
-			body.present_lod(delta, view_eye, view_forward, frustum)
-		else:
-			body.present(delta)
+	FcPlayer.follow_team_bodies(bodies)
+	lap = FcFrameProbe.lap(&"b_team", lap)
+	# No camera, no gs-sim or paused by a probe: every body in full, a paused remote one not at all.
+	if codes.size() != bodies.size() or not FcPlayer.present_crowd(bodies, delta, view_eye):
+		for body in bodies:
+			if body.camera != null or not FcPlayer.present_remote_paused:
+				body.present(delta)
+	lap = FcFrameProbe.lap_start()
 	FcPlayer.close_render_batch()
 	FcPlayer.step_name_tags(view_cam, delta)
+	var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	FcPlayer.close_figure_batch()
 	FcPlayer.flush_fired()
+	if fig != 0: FcFrameProbe.lap(&"b_animate", fig)
+	FcFrameProbe.lap(&"b_figures", lap)
 	FcFrameProbe.add(&"bodies", t)
 
 

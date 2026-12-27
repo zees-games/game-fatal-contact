@@ -1,7 +1,7 @@
 extends RefCounted
 ## A person's [member FcPlayerNet.net_carry]: [method FcContent.carry_mask] once per change of the arsenal's [code]revision()[/code]
 ## (gs-weapon API 51), the arsenal or the wire table, not once a tick; an arsenal without [code]revision()[/code] is walked every time.
-## Bit for bit with the walk ([code]headless_netpull_weapons_parity[/code]).
+## Bit for bit with the walk ([code]headless_net_carry[/code]).
 
 const FcContent := preload("fc_content.gd")
 const Roles := preload("fc_weapon_roles.gd")
