@@ -145,7 +145,10 @@ func _solid_lag_height_check(c: Dictionary) -> void:
 	mover.set(&"last_view_span", 0)
 	_server_game._ensure_roster()
 	if ClassDB.class_has_method(&"GSSimHullRows", &"lagged"):
+		# The native path is the players' loop's: file the grid as the loop does.
+		_server_game._hull_grid.begin(_server_game._roster, _server_game._roster_ids)
 		var got: Array = _server_game.solid_hulls_for(server_a.player_id, _server_game.current_tick())
+		_server_game._hull_grid.live = false
 		var tall := (got[0] as AABB).size.y if got.size() == 1 else -1.0
 		_check(
 			absf(tall - crouched) < 0.01 and FcSolidBody.height_of(server_b.controller) > crouched + 0.05,
