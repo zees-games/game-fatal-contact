@@ -24,6 +24,18 @@ uniform float light_boost : hint_range(0.0, 4.0) = 1.35;
 uniform float alpha_down : hint_range(0.0, 1.0) = 0.55;
 uniform float alpha_grazing : hint_range(0.0, 1.0) = 0.85;
 
+// The weather, time of day and level brightness over the baked light (GSSimSkyLight); the defaults change nothing.
+uniform float gs_sky_flat = 0.0;
+uniform vec3 gs_sky_mul = vec3(1.0);
+uniform float gs_sky_lamps = 0.0;
+
+// Flattens the baked sun shadows toward one shade, then tints and dims; a lamp's texels stay lit.
+vec3 gs_sky_light(vec3 light, vec3 baked) {
+	float y = max(dot(light, vec3(0.299, 0.587, 0.114)), 0.001);
+	float lamp = gs_sky_lamps * smoothstep(0.85, 0.98, dot(baked, vec3(0.299, 0.587, 0.114)));
+	return light * ((y + (0.8 - y) * gs_sky_flat) / y) * mix(gs_sky_mul, vec3(1.0), lamp);
+}
+
 void fragment() {
 	vec3 world = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	// Two slow crossing swells and a finer chop, in world metres so a pool's ripples are
@@ -33,7 +45,7 @@ void fragment() {
 	float chop = sin((world.x + world.z) * 3.1 + TIME * 2.3) * sin((world.x - world.z) * 2.7 - TIME * 1.9);
 	float ripple = 1.0 + 0.10 * swell + 0.05 * chop;
 	vec3 lm = texture(lightmap_tex, UV2).rgb;
-	ALBEDO = tint.rgb * ripple * (lm * light_boost + ambient);
+	ALBEDO = tint.rgb * ripple * gs_sky_light(lm * light_boost + ambient, lm);
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	ALPHA = mix(alpha_grazing, alpha_down, facing);
 }
