@@ -49,6 +49,9 @@ static func apply() -> void:
 static func apply_world(world: Object) -> void:
 	if world != null:
 		apply_vis(world.get(&"visibility") as GSMapVisibility)
+		var root: Variant = world.get(&"root")
+		if is_instance_valid(root):
+			(root as Node).set_meta(&"drawn_world", world)  # fc_level_props.gd draws its props again after an edit
 
 
 ## Sets r_vis_mode from a command-line value; anything that is not one of its modes leaves it as it was.

@@ -1,15 +1,21 @@
 extends "lossy_base.gd"
 
-const EXPECTED_CHECKS := 28
+const EXPECTED_CHECKS := 46
+const EXPECTED_SECTIONS := 9
 const MAP := &"dm-morpheus"
 const SHOOTER := 9101
 const VICTIM := 9102
+const FcPropHulls := preload("../maps/fc_prop_hulls.gd")
+const PropPhys := preload("res://addons/gs_game/core/gs_game_map_phys.gd")
 
 ## A converted map's crates and barrels over a real server and real ENet clients: both ends build the same shapes, no hull
 ## stays where a prop stood, a shot barrel goes off through the game's own explosion with the shooter's credit, sets off its
-## neighbours, a joiner sees them gone and a new round brings them back. Without the map linked it says so and passes.
+## neighbours, a joiner sees them gone and a new round brings them back. The map editor's changes reach both ends whichever
+## builds first, and the weather and a tornado move them. Without the map linked it says so and passes.
 
 var _booms: Array[Array] = []
+## Checks left out because an optional addon is not in this build.
+var _skipped := 0
 
 
 func _ready() -> void:
@@ -27,6 +33,7 @@ func _run() -> void:
 		get_tree().quit(0)
 		return
 	GSPaths.remove_tree(DATA)
+	_map_layers = true
 	Engine.physics_ticks_per_second = TICK_RATE
 	if await _boot():
 		var a := await _join("A")
@@ -34,12 +41,15 @@ func _run() -> void:
 			await _body(a)
 	await _teardown()
 	GSPaths.remove_tree(DATA)
-	_report_sections(_entered, _completed, 6, EXPECTED_CHECKS)
+	_report_sections(_entered, _completed, EXPECTED_SECTIONS, EXPECTED_CHECKS - _skipped)
 
 
 func _join(label: String) -> Dictionary:
 	var made := await _connect_client(label, _server.config.effective_enet_port())
 	_clients[label] = made
+	if made.get("game") != null:
+		var game: FcGame = made["game"]
+		var _c := game.map_props_built.connect(_lift.bind(game))
 	return made
 
 
@@ -60,17 +70,27 @@ func _teardown() -> void:
 	await get_tree().process_frame
 
 
-## One process stands in for several machines: a client's copies stand in the server's World3D, so they are taken off every layer.
+## One process stands in for several machines: a client's map and props stand in the server's World3D and tree, so they are
+## taken off every layer, and out of the reach of the server's disasters.
+func _lift(game: FcGame) -> void:
+	game.map.collision_root.collision_layer = 0
+	if game.map_props == null:
+		return
+	for body: RigidBody3D in game.map_props.field.bodies():
+		body.collision_layer = 0
+		body.collision_mask = 0
+		body.set_meta(&"disaster_immune", true)
+
+
 func _follow(record: Dictionary) -> GSPropPhysField:
 	var game: FcGame = record["game"]
 	var _moved := game.change_map(FcMap.by_id(MAP))
-	if game.map_props == null:
-		return null
-	var field: GSPropPhysField = game.map_props.field
-	for body in field.bodies():
-		body.collision_layer = 0
-		body.collision_mask = 0
-	return field
+	_lift(game)
+	return _field_of(game)
+
+
+static func _field_of(game: FcGame) -> GSPropPhysField:
+	return game.map_props.field if game.map_props != null else null
 
 
 static func _shapes(body: Node) -> Array:
@@ -195,12 +215,156 @@ func _afterwards(field: GSPropPhysField, copy: GSPropPhysField) -> void:
 		_check(late != null and _gone(late) == _gone(field), "and finds the same barrels gone", str(_gone(field)))
 	_done()
 
-	_section("a new round, and another map")
+	_section("a new round")
 	_game.map_props.reset()
 	_check(_gone(field).is_empty(), "every prop is back on the server")
 	_check(await _until(func() -> bool: return _gone(copy).is_empty(), RELIABLE_SECONDS), "and on the client", str(_gone(copy)))
+	_done()
+
+	await _edited(_clients["A"])
+	await _blown(_clients["A"])
+
+	_section("another map")
 	_check(_game.change_map(FcMap.dm_box()).ok and _game.map_props == null, "a map without props has none")
 	await _wait_game(0.5)
+	_done()
+
+
+# --- The map editor ---
+
+
+static func _edit(index: int, model: String, at: Array, phys: Variant, row := {}) -> Dictionary:
+	return {"op": "set", "kind": "map_props", "id": PropPhys.item_id(index),
+		"item": {"model": model, "at": at, "index": index, "phys": phys, "row": row}}
+
+
+## Whether both ends have the same props now, shape for shape, and nothing broken on either.
+func _alike(client: FcGame) -> bool:
+	var here := _field_of(_game)
+	var there := _field_of(client)
+	if here == null or there == null or here.bodies().size() != there.bodies().size():
+		return false
+	for i in here.bodies().size():
+		if _shapes(here.bodies()[i]) != _shapes(there.bodies()[i]):
+			return false
+	return _gone(here) == _gone(there)
+
+
+## Whether the client's copy of prop [param id] goes where the server's is pushed: only when it took the state of this build.
+func _follows(client: FcGame, id: int) -> bool:
+	var body: RigidBody3D = _field_of(_game).bodies()[id]
+	var was := body.global_position
+	body.apply_central_impulse(Vector3.UP * body.mass * 4.0)
+	await _wait_game(0.3)
+	var there: Node3D = _field_of(client).bodies()[id]
+	await _until(func() -> bool: return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1, 8.0)
+	print("    prop %d went %.2f m, the copy is %.3f m off" % [id, body.global_position.distance_to(was), there.global_position.distance_to(body.global_position)])
+	return there.global_position.distance_to(body.global_position) < 0.1 and there.global_position.distance_to(was) > 0.005
+
+
+func _edited(a: Dictionary) -> void:
+	_section("the map editor changes them")
+	var client: FcGame = a["game"]
+	var layers := GSGameMapLayers.of(_module().net)
+	var copy := GSGameMapLayers.of(a["net"])
+	if not _check(layers != null and layers.layer.map_id == String(MAP) and copy != null, "the server has the map's layer open"):
+		return
+	layers.save_delay = -1.0
+	var solid: Node3D = _game.map.collision_root
+	var base: Array = solid.get_meta(FcPropHulls.BASE)
+	var count := base.size()
+	var before := JSON.stringify(base)
+	_check(await _until(func() -> bool: return copy.layer.map_id == String(MAP), RELIABLE_SECONDS), "and the client is sent it")
+
+	var barrel: Dictionary = base[1]
+	var hull: CollisionShape3D = (solid.get_meta(FcPropHulls.SHAPES) as Array)[int(barrel["drop"][0])]
+	var still := _edit(int(barrel["prop"]), barrel["model"], barrel["at"], false)
+	_check(hull.disabled and layers.layer.apply_ops([still]).ok, "a barrel is made static")
+	_check(await _until(func() -> bool: return _field_of(client).bodies().size() == count - 1 and _alike(client), RELIABLE_SECONDS),
+		"both ends have one fewer", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+	_check(not hull.disabled, "and its hull is solid again")
+	_check(await _follows(client, 0), "the client follows the server's new build")
+
+	# The client's machine builds first: its layer has the edits before the server's own.
+	var found := _loose_hull(solid)
+	var box: Array = found["box"]
+	var loose := _edit(9000, "models/test/loose.mdl", [box[0], box[1], box[2]], PropPhys.edited(null, "phys_on", true),
+		{"yaw": 0.0, "box": {"centre": [box[0], box[1], box[2]], "size": [box[3], box[4], box[5]], "yaw": 0.0}})
+	_check(copy.layer.apply_ops([loose]).ok, "a static prop is made loose, on the client's end first")
+	await _wait_game(0.5)
+	_check(_field_of(client).bodies().size() == count and _field_of(_game).bodies().size() == count - 1, "which builds it alone")
+	_check(layers.layer.apply_ops([loose]).ok and await _until(func() -> bool: return _alike(client), RELIABLE_SECONDS),
+		"the server builds the same", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+	_check((found["shape"] as CollisionShape3D).disabled, "its hull is no longer the map's")
+	_check(await _follows(client, 0), "and the client follows that build too")
+
+	await _placed(client, layers, solid, count)
+
+	_check(layers.layer.apply_ops([{"op": "unset", "kind": "map_props", "id": still["id"]},
+		{"op": "unset", "kind": "map_props", "id": loose["id"]}]).ok, "the edits are taken back")
+	_check(await _until(func() -> bool: return _field_of(client).bodies().size() == count and _alike(client), RELIABLE_SECONDS) \
+		and hull.disabled and not (found["shape"] as CollisionShape3D).disabled, "and the map has its own props again")
+	_check(JSON.stringify(base) == before, "the map's document was never written to")
+	_done()
+
+
+## A prop somebody puts on the map, with physics: a body on both ends that the layer's drawn prop follows.
+func _placed(client: FcGame, layers: GSGameMapLayers, solid: Node3D, count: int) -> void:
+	var at: Vector3 = _field_of(_game).bodies()[0].global_position + Vector3.UP * 1.5
+	var id := str(layers.layer.add_prop("crate", at).value)
+	var item: Dictionary = layers.layer.table("props")[id].duplicate(true)
+	item["phys"] = PropPhys.edited(null, "phys_on", true)
+	var set_it := layers.layer.apply_ops([{"op": "set", "kind": "props", "id": id, "item": item}])
+	_check(set_it.ok and await _until(func() -> bool: return _field_of(client).bodies().size() == count + 1 and _alike(client), RELIABLE_SECONDS),
+		"a placed crate is one more on both ends", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+	var rows := FcPropHulls.rows_on(solid)
+	_check(str((rows[-1] as Dictionary).get("layer")) == id, "in a row the level does not draw")
+	var _gone_now := layers.layer.apply_ops([{"op": "unset", "kind": "props", "id": id}])
+
+
+## A hull of the map about a crate's size that no prop has: {shape, box}.
+static func _loose_hull(solid: Node3D) -> Dictionary:
+	var boxes: Array = FcPropHulls._solid_boxes(solid)
+	var shapes: Array = solid.get_meta(FcPropHulls.SHAPES)
+	for i in boxes.size():
+		var box: Array = boxes[i]
+		if box.size() == 7 and not (shapes[i] as CollisionShape3D).disabled and minf(minf(box[3], box[4]), box[5]) > 0.4 \
+				and maxf(maxf(box[3], box[4]), box[5]) < 1.5:
+			return {"shape": shapes[i], "box": box}
+	return {}
+
+
+# --- The weather ---
+
+
+func _blown(a: Dictionary) -> void:
+	_section("the wind and a disaster")
+	var air: Node = _game.air
+	if air == null or not air.need_disasters():
+		print("SKIP: this build has no gs_weather or no natural_disasters")
+		_skipped = 3
+		_done()
+		return
+	var field := _field_of(_game)
+	air.wind_speed = 20.0
+	air.reroll()
+	await _wait_game(0.5)
+	_check(field.wind.length() > 1.0 and field.wind.distance_to(air.wind) < 3.0, "the match's wind is the props'", str(field.wind))
+	air.wind_speed = 0.0
+	air.reroll()
+	var body: RigidBody3D = field.bodies()[0]
+	var was := body.global_position
+	var begun: GSResult = air.disasters.manager.start(&"tornado", {"origin": was, "radius": 25.0, "intensity": 2.0, "duration": 8.0})
+	var top := [0.0]
+	var _saw := await _until(func() -> bool:
+		top[0] = maxf(top[0], body.global_position.distance_to(was))
+		return top[0] > 1.0, 9.0)
+	_check(begun.ok and top[0] > 1.0, "a tornado throws a prop", "%.2f m" % top[0])
+	air.disasters.manager.stop()
+	var there: Node3D = _field_of(a["game"]).bodies()[0]
+	await _until(func() -> bool: return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1, 12.0)
+	_check(there.global_position.distance_to(body.global_position) < 0.1, "and the client sees it where it lands",
+		"%.3f m apart" % there.global_position.distance_to(body.global_position))
 	_done()
 
 

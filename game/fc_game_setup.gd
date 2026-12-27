@@ -733,8 +733,7 @@ func _rejoin_roster(roster: Array[Dictionary]) -> void:
 
 ## Builds the movers [member defer_map_io] left out, a slice at a time. Call it after setup or change_map.
 func build_map_io_async(slice: GSFrameSlice) -> void:
-	if map != null and map_props == null:
-		await _build_map_props_async(slice)
+	await _build_map_props_async(slice)
 	if map_io != null or map == null:
 		return
 	var built = await FcMapIo.build_async(self, map_use, slice)

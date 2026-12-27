@@ -153,4 +153,6 @@ A converted map's `phys_props` (crates, carts, barrels) are gs-props' `GSPropPhy
 - The bodies are on the `prop` layer. `FcGlassTrace.bind_from_node` adds that layer on a map that has them, or shots, grenades and sight pass through.
 - Every prop is back when a round goes live.
 - The explosion of a chain is nobody's once the player who began it is dead: gs-combat takes no shot from the dead.
+- **The map editor changes the rows.** `FcPropHulls.merge_rows` puts gs-game's `GSGameMapLayers.phys_rows` over the document's own, each end for itself (the server from its layer or file, a client from the layer it is sent); the document is never written to. On `map_phys_changed` (group `gs_map_phys`) `FcGame` merges again, switches the hulls and builds the field anew; the server then sends the whole state at a newer epoch, and a client that builds later puts on what it was told last. A row made static is drawn by the level again (`FcLevelProps`); a row with a `layer` key is a placed prop, which the layer draws and `carry_phys` moves.
+- The match's wind is the field's (`FcMapProps.tick`), and the server's disasters push the bodies through their `disaster_bodies` group. A client's never do.
 - Check: `headless_map_props` (needs `dm-morpheus` converted with `phys_props`).

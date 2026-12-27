@@ -93,6 +93,9 @@ var vehicles: Node = null
 # --- Map props ---------------------------------------------------------------
 
 const FcMapProps := preload("fc_map_props.gd")
+const FcPropHulls := preload("../maps/fc_prop_hulls.gd")
+const FcLevelProps := preload("fc_level_props.gd")
+const FcTraceMirror := preload("fc_trace_mirror.gd")
 
 ## The map's physics props were built, on either end.
 signal map_props_built()
@@ -101,22 +104,85 @@ signal map_props_built()
 var map_props: Node = null
 
 
+## The solid the props were last built on: the editor's edits of another one are not for this map.
+var _props_solid := 0
+## A sliced build is under way, and whether the map editor changed the props meanwhile.
+var _props_building := false
+var _props_edited := false
+
+
 ## Builds them on the map's solid, once per map.
 func _build_map_props() -> void:
 	if map_props == null:
+		_follow_prop_edits()
 		map_props = FcMapProps.build(self)
-		if map_props != null:
-			map_props_built.emit()
+		_map_props_ready()
 
 
 ## [method _build_map_props] behind the loading cover.
 func _build_map_props_async(slice: GSFrameSlice) -> void:
+	if map == null or map_props != null:
+		return
+	_follow_prop_edits()
+	var solid := _props_solid
+	_props_building = true
 	var made: Node = await FcMapProps.build_async(self, slice)
-	if made != null and map_props == null:
-		map_props = made
-		map_props_built.emit()
-	elif made != null:
+	if solid != _props_solid:  # another map's build took over
+		if made != null:
+			made.free()
+		return
+	_props_building = false
+	if made != null and map_props != null:
 		made.free()
+	elif made != null:
+		map_props = made
+		_map_props_ready()
+	if _props_edited:
+		map_phys_changed(String(map.id), is_authority)
+
+
+func _follow_prop_edits() -> void:
+	add_to_group(&"gs_map_phys")
+	_props_solid = map.collision_root.get_instance_id() if map != null and is_instance_valid(map.collision_root) else 0
+	_props_building = false
+	_props_edited = false
+
+
+func _map_props_ready() -> void:
+	if map_props == null:
+		return
+	# The trace was bound to the solid before the editor's props were on it.
+	if combat != null and combat.trace is GSTracePhysics:
+		combat.trace.collision_mask |= GSPhysicsLayout.shooter_3d().layer_mask(&"prop")
+	map_props_built.emit()
+
+
+# hot-script: hook once an editor change
+## gs-game's map layer (group `gs_map_phys`): the physics props of [param map_id] were edited, on the server's side
+## ([param authority]) or a client's. Built again from the rows as they are now; the server then sends the whole state anew.
+func map_phys_changed(map_id: String, authority: bool) -> void:
+	if map == null or String(map.id) != map_id or authority != is_authority:
+		return
+	var solid: Variant = map.collision_root
+	if not is_instance_valid(solid) or not (solid as Node).is_inside_tree() or (solid as Node).get_instance_id() != _props_solid:
+		return
+	if _props_building:
+		_props_edited = true
+		return
+	_props_edited = false
+	if not FcPropHulls.merge_rows(solid, map_id, authority):
+		if map_props != null:
+			map_props.carry_placed()
+		return
+	map_props = FcMapProps.drop(map_props)
+	FcTraceMirror.reset()
+	map_props = FcMapProps.build(self)
+	if map_props != null:
+		_map_props_ready()
+	else:
+		map_props_built.emit()
+	if map.drawn_level != null:
+		FcLevelProps.sync(map.drawn_level.get_ref(), solid)
 
 
 # hot-script: hook into the native step, a map without props costs one null check

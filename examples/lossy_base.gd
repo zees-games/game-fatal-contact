@@ -4,6 +4,7 @@ const FcEvents := preload("../game/fc_events.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcModTools := preload("../game/fc_mod_tools.gd")
 const FcContent := preload("../game/fc_content.gd")
+const FcMapLayer := preload("../game/fc_map_layer.gd")
 const FcModule := preload("../game/fc_module.gd")
 const FcNetBridge := preload("../game/fc_net_bridge.gd")
 const FcPlayer := preload("../game/fc_player.gd")
@@ -101,6 +102,8 @@ var _relay = null
 
 ## name -> client record, see [method _connect_client].
 var _clients: Dictionary = {}
+## Whether each client has the map editor's layers, as FcClient gives it. A suite that edits the map says so.
+var _map_layers := false
 
 ## Whether the per-frame drivers run.
 var _driving := false
@@ -326,6 +329,8 @@ func _client_netcode(record: Dictionary, side: Node, link: GSClientLink, label: 
 	side.add_child(bridge)
 	bridge.attach(game, net)
 	bridge.open_link(link)
+	if _map_layers:
+		FcMapLayer.attach(game, net)
 	net.messages.seal()
 	# What `FcClient` feeds it. `--ping-rtt` puts back the heartbeat alone, which is the
 	# control for the clock checks: the first eight seconds of a connection are late then.

@@ -6,6 +6,7 @@ extends RefCounted
 const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcEvent := preload("fc_event.gd")
 const FcEvents := preload("fc_events.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
 const CHANNEL := "arena.map_props"
 
 enum Op { NEWS, STATE }
@@ -45,9 +46,12 @@ func _on_built() -> void:
 		_catch_up()
 		return
 	var props: Node = _props_now()
-	_field = props.field
-	_field.send = _send
 	_epoch = (_epoch + 1) % 256
+	_field = props.field if props != null else null
+	if _field == null:  # the map editor made the last of them static
+		_state(0)
+		return
+	_field.send = _send
 	props.after_step = _stepped
 	var _on: int = props.was_reset.connect(_state.bind(0))
 	_state(0)
@@ -77,7 +81,7 @@ func _refresh() -> void:
 func _state(peer: int) -> void:
 	if peer == 0:
 		_news = 0
-	_tell(peer, Op.STATE, _field.snapshot())
+	_tell(peer, Op.STATE, _field.snapshot() if _field != null else PackedByteArray())
 
 
 func _tell(peer: int, op: int, bytes: PackedByteArray) -> void:
@@ -135,7 +139,12 @@ func apply(reader: GSNetReader) -> void:
 
 func _give_state(bytes: PackedByteArray) -> void:
 	_field.reset()
-	if not _field.receive(bytes):
+	if _field.receive(bytes) or bytes.is_empty():
+		return
+	# While somebody edits the map the two ends build at their own time: the state that fits is on its way.
+	if FcMapLayer.has_phys(_told_map, false):
+		GSLog.debug(CHANNEL, "the server's physics props are of another edit of this map", {"map": _told_map, "bytes": bytes.size()})
+	else:
 		GSLog.warn(CHANNEL, "the server's physics props do not fit this map", {"map": _told_map, "bytes": bytes.size()})
 
 

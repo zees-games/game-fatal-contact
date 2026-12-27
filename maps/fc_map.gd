@@ -339,7 +339,8 @@ func describe() -> Dictionary:
 
 
 ## The physics props of the map's document, for the drawing to leave out: they are drawn on their bodies. A local original
-## has its own solid, which no prop's hull is taken from.
+## has its own solid, which no prop's hull is taken from. An edit finds the level again by [member drawn_level].
 func _mark_props(drawn: Node3D) -> void:
 	if local_prefix == "":
-		drawn.set_meta(&"phys_props", FcPropHulls.rows(FcImportedMaps.manifest(id)))
+		drawn.set_meta(&"phys_props", FcPropHulls.rows_on(collision_root, FcPropHulls.rows(FcImportedMaps.manifest(id))))
+		drawn_level = weakref(drawn)

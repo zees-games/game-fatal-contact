@@ -38,3 +38,5 @@ cold+: \w+_line|behind_notice
 # Once per load cover, per drop pool event, per new glint look or per player setup, never per frame: the load-cover
 # warmers, drop pool takes and returns, the knife trail's shared mesh and material makers, and the snapshot state-group assignment.
 cold+: warm_\w+|spare_count|_glint_mesh|_streak_material|texture|_take_model|_pooled_model|_give_back|_assign_state_groups
+# Once per map load or map editor change, never per tick: the physics props' rows and hulls, and the layer they are edited in.
+cold+: map_phys_changed|_follow_prop_edits|_map_props_ready|merge_rows|rows_on|_switch_hulls|_solid_boxes|_hull_bounds|_layers_node|has_phys|phys_rows|carry_phys|carry_placed

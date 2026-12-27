@@ -1,7 +1,6 @@
 @tool
 extends "fc_game_players_call.gd"
 
-const FcTraceMirror := preload("fc_trace_mirror.gd")
 const FcToyNear := preload("fc_toy_near.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
 

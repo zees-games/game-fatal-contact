@@ -206,6 +206,8 @@ var mechanics: FcMapMechanics = null
 ## the physics backends bind to it, which is why it has to be in the tree before any
 ## player is built or re-bodied on this map.
 var collision_root: Node3D = null
+## The level last drawn from this map, if this process draws: a map-editor change to its physics props redraws them there.
+var drawn_level: WeakRef = null
 
 ## An imported map's solid built ahead, a slice a frame, behind a client's change cover ([method to_collision_async]).
 ## The next [method to_collision] hands it over (the same body the one-shot build makes) and clears it.

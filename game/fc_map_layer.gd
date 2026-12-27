@@ -4,6 +4,8 @@ extends RefCounted
 
 const SCRIPT := "res://addons/gs_game/runtime/gs_game_map_layers.gd"
 const NET_META := &"gs_map_layers"
+## The same word, as the group its layers nodes are in.
+const LAYERS_GROUP := &"gs_map_layers"
 const DIR := "user://map_layers"
 const CHANNEL := &"fc.map_layer"
 const WATCH_META := &"fc_watch"
@@ -82,6 +84,38 @@ static func patched(world: Dictionary, map_id: String) -> Dictionary:
 		GSLog.warn(CHANNEL, "map layer world edits not applied", {"map": map_id, "why": res.error.message})
 		return world
 	return copy if int((res.value as Dictionary).get("applied", 0)) > 0 else world
+
+
+## The layers node of [param map_id] on the server's side ([param authority]) or a client's; null without one.
+static func _layers_node(map_id: String, authority: bool) -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	if script() == null or tree == null:
+		return null
+	for layers: Node in tree.get_nodes_in_group(LAYERS_GROUP):
+		if bool(layers.call(&"is_authority")) == authority and str(layers.get(&"layer").get(&"map_id")) == map_id:
+			return layers
+	return null
+
+
+## Whether the map editor may have changed [param map_id]'s physics props on this end: its layer is open here, or the server has its file.
+static func has_phys(map_id: String, authority: bool) -> bool:
+	if _layers_node(map_id, authority) != null:
+		return true
+	var s := script()
+	return s != null and authority and FileAccess.file_exists(str(s.call(&"file_in", DIR, map_id)))
+
+
+## [param base] (a map document's `phys_props`) with the editor's changes; [param solids] are the map's hulls as boxes.
+static func phys_rows(base: Array, map_id: String, solids: Array, authority: bool) -> Array:
+	return script().call(&"phys_rows", base, map_id, solids, authority)
+
+
+## Hands the layer's own placed props the bodies [param field] made of them, once per field. False while the layer is not here yet.
+static func carry_phys(field: Node, rows: Array, map_id: String, authority: bool) -> bool:
+	if _layers_node(map_id, authority) == null:
+		return false
+	script().call(&"carry_phys", field, rows, map_id, authority)
+	return true
 
 
 ## Puts the layer's player spawns over [param sites].

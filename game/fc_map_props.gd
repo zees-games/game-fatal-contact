@@ -13,6 +13,8 @@ const FcPaths := preload("fc_paths.gd")
 const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
+const FcMapLayer := preload("fc_map_layer.gd")
+const PropRows := preload("res://addons/gs_props/runtime/gs_prop_phys_rows.gd")
 
 ## A person in the way of a prop, in metres.
 const RADIUS := 0.35
@@ -33,6 +35,7 @@ var _players := []
 var _radii := PackedFloat64Array()
 var _heights := PackedFloat64Array([HEIGHT])
 var _projectiles: Object = null
+var _carried := false
 
 
 ## The props of [param p_game]'s current map, in the tree and built, or null when it has none.
@@ -89,7 +92,10 @@ static func drop(made: Node) -> Node:
 
 static func _make(p_game: Node):
 	var map: Variant = p_game.map
-	if map == null or map.collision_root == null or not (map.collision_root as Node).has_meta(FcPropHulls.ROWS):
+	if map == null or map.collision_root == null:
+		return null
+	var _edited := FcPropHulls.merge_rows(map.collision_root, String(map.id), p_game.is_authority)
+	if not (map.collision_root as Node).has_meta(FcPropHulls.ROWS):
 		return null
 	var made = load(FcPaths.rebase("res://game/fc_map_props.gd")).new()
 	made.name = "MapProps"
@@ -127,11 +133,17 @@ func _add(rows: Array, drawn: Array, mesh: GSMapBspMesh, i: int) -> void:
 	var hulls: Array = (game.map.collision_root.get_meta(FcPropHulls.HULLS) as Array)[i]
 	var stand_in := {"hulls": hulls} if not hulls.is_empty() else {"boxes": [_box(row, mesh)]}
 	if i < drawn.size():
-		stand_in["node"] = (drawn[i] as Dictionary).get("node")
+		var node: Variant = (drawn[i] as Dictionary).get("node")
+		if not row.has("layer"):
+			stand_in["node"] = node
+		elif node is Node:
+			(node as Node).free()  # the editor's layer draws what it placed, on this body ([method carry_placed])
 	var _id := field.add_prop(row, stand_in)
 
 
 static func _box(row: Dictionary, mesh: GSMapBspMesh) -> Dictionary:
+	if row.get("size") is Array:  # the editor's rows say their box
+		return {"size": _v3(row["size"]), "transform": Transform3D(PropRows.basis_of(row), _v3(row.get("middle", row["at"])))}
 	var props: Array = mesh.manifest.get("props", []) if mesh != null else []
 	var index := int(row.get("prop", -1))
 	var record: Dictionary = props[index] if index >= 0 and index < props.size() else {}
@@ -151,12 +163,13 @@ static func _v3(from: Array) -> Vector3:
 func _finish(rows: Array, drawn: Array) -> void:
 	var unseen := 0
 	for i in rows.size():
-		if field.draw and (i >= drawn.size() or field.body_of(i).find_children("*", "VisualInstance3D", true, false).is_empty()):
+		if field.draw and not (rows[i] as Dictionary).has("layer") and (i >= drawn.size() or field.body_of(i).find_children("*", "VisualInstance3D", true, false).is_empty()):
 			unseen += 1
 	if unseen > 0:
 		GSLog.warn(CHANNEL, "physics props nobody can see: their models are not here", {"map": String(game.map.id), "props": unseen})
 	if field.authoritative:
 		var _on: int = game.match_state_changed.connect(_on_match_state)
+	carry_placed()
 	FcTraceMirror.hold(game.map.collision_root, field)
 	if field.authoritative and GSSim.has(&"contacts"):
 		_gather = ClassDB.instantiate(&"GSSimBotContacts")
@@ -167,6 +180,12 @@ func _finish(rows: Array, drawn: Array) -> void:
 		var _joins: int = game.player_added.connect(_on_people_changed.unbind(1))
 		_on_people_changed()
 	GSLog.info(CHANNEL, "physics props", {"map": String(game.map.id), "props": rows.size(), "authority": field.authoritative})
+
+
+## The props somebody placed in the map editor are drawn by its layer: it is given their bodies to follow, once, when it is here.
+func carry_placed() -> void:
+	if not _carried:
+		_carried = FcMapLayer.carry_phys(field, FcPropHulls.rows_on(game.map.collision_root), String(game.map.id), field.authoritative)
 
 
 # native-twin: GSSimBotContacts.gather
