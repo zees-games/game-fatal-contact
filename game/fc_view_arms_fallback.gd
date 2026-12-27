@@ -10,11 +10,14 @@ static var force_plain_material := false
 const AFTER_FRAMES := 20
 const STOCK := 1
 const VIEW_MODEL := 2
+## GSSimViewArmsGuard.guard's answers that ask for work here: the next step of the fallback, the plain copies.
+const REBUILD := 2
+const COPY := 3
 
 var state := 0
-var _frames := 0
-var _key := ""
-var _plain: Array[ShaderMaterial] = []
+## Watches whether the arms draw, and holds the plain copies ([method plain_materials]) at the frame's depth.
+var _guard: Object = make_guard()
+static var _asker: Object = null
 ## Called with the rig and the stock look before the stock rebuild, to tune and dress it as the first build was
 ## ([code]fc_view_arms.gd[/code] sets it). Rebuilt bare, a respawn whose arms were slow to draw kept the stock kit's short
 ## sleeves, pink skin to the elbow, for the rest of the match (FC footage: "bare pink sleeveless hands on respawn").
@@ -31,35 +34,29 @@ static func figure(arms: Node) -> GSHumanoidFigure:
 
 
 ## Whether [param fig] has something to draw: a skinned body with a mesh, not the capsule a missing body falls back to.
+# native-twin: GSSimViewArmsGuard.drawable
 static func drawable(fig: GSHumanoidFigure) -> bool:
-	if fig == null or not fig.from_art or fig.skeleton() == null:
-		return false
-	var mesh := fig.mesh()
-	return mesh != null and mesh.mesh != null and mesh.mesh.get_surface_count() > 0
+	if _asker == null:
+		_asker = make_guard()
+	return _asker != null and _asker.drawable(fig)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+
+
+static func make_guard() -> Object:
+	return ClassDB.instantiate(&"GSSimViewArmsGuard") if ClassDB.class_exists(&"GSSimViewArmsGuard") else null
 
 
 ## Called every frame by the arms. True while the arms are theirs to draw.
+# native-twin: GSSimViewArmsGuard.guard
 func tick(arms: GSPlayerViewArms, model: AwViewModel, camera: Camera3D, depth: float) -> bool:
-	if state == VIEW_MODEL:
-		return false
-	var fig := figure(arms)
-	if not drawable(fig):
-		_frames += 1
-		if _frames >= AFTER_FRAMES:
-			_frames = 0
-			_step(arms, model)
+	if state == VIEW_MODEL or _guard == null:
 		return state != VIEW_MODEL
-	_frames = 0
-	if needs_plain_material():
-		var key := "%d/%d" % [fig.mesh().get_instance_id(), arms.get_child_count()]
-		if key != _key:
-			_key = key
-			_plain = plain_materials(arms)
-		var eye := camera.global_position if camera != null else Vector3.ZERO
-		for mat in _plain:
-			mat.set_shader_parameter(&"draw_depth", depth)
-			mat.set_shader_parameter(&"draw_eye", eye)
-	return true
+	var eye := camera.global_position if camera != null else Vector3.ZERO
+	match int(_guard.guard(arms, figure(arms), AFTER_FRAMES, needs_plain_material(), depth, eye)):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		REBUILD:
+			_step(arms, model)
+		COPY:
+			_guard.set_plain(plain_materials(arms), depth, eye)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	return state != VIEW_MODEL
 
 
 func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
@@ -70,7 +67,7 @@ func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
 		if prepare.is_valid():
 			prepare.call(arms, stock)  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
 		arms.build(stock, 1.8)
-		_key = ""
+		_guard.reset()  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
 		return
 	state = VIEW_MODEL
 	GSLog.warn(&"fc.view_arms", "stock arms undrawable too; the view model draws its own hands")

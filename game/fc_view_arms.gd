@@ -57,13 +57,6 @@ static var tube_support_roll := 92.0
 ## missing kind holds it palm up under the fore-end). One rule for every long gun: palm up under the handguard, the glove sat below the receiver at
 ## the gun's drawn depth and only the sleeve showed (FC judge rm14: lmg D2, smg D1, rifle D3, "no support hand on the gun").
 static var support_rolls := {&"rifle": 40.0, RIFLE_GRIP: 40.0}
-## Nearest a held grip comes to the eye (metres), so a pistol's hand does not fill the view: the sidearm's art holds it about
-## 0.26 m out, where life-size hands covered a fifth of the screen and hid the pistol (real_match). A long gun's
-## grip (about 0.57 m) is beyond it, so only a sidearm's hands are set back.
-const HANDS_MIN_DISTANCE := 0.36
-## The same down the sights: an aimed gun's grip comes to the eye on purpose, and held at the hip's distance an aimed
-## sniper's frame was enlarged until its forend sat 1.57 m from the shoulder, past the arm (headless_viewarms); at 0.2, 1.34 m; at 0.1, 1.20 m (the arm is 1.09). Only the wrist setback is kept.
-const AIMED_HANDS_MIN_DISTANCE := 0.0
 ## A sidearm's aimed minimum: at 0 a derringer's grip came 0.07 m from the eye down the sights and its glove filled the
 ## screen (owner's real-match frame). A pistol's two hands meet at the grip, so no forend outreaches the arm.
 static var aimed_sidearm_min_distance := 0.28
@@ -90,9 +83,9 @@ static var aimed_hand_min_depth := 0.1
 static var sidearm_support := {&"fingers": Vector3(0.45, 0.1, 0.9), &"palm": Vector3(0.9, 0.1, -0.45),
 	&"centre": Vector3(0.0, 0.06, 0.036), &"index": Vector3(48.0, 74.0, 44.0), &"middle": Vector3(54.0, 80.0, 46.0),
 	&"ring": Vector3(58.0, 84.0, 50.0), &"pinky": Vector3(56.0, 78.0, 52.0), &"spread": 5.0}
-## GSPlayerViewArms' own hand size, for a weapon whose profile does not say.
-const DEFAULT_HAND_SCALE := 0.45
 const FcTeamBodies := preload("fc_team_bodies.gd")
+const FcPaths := preload("fc_paths.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 const Fallback := preload("fc_view_arms_fallback.gd")
 ## gs-player-char level with long sleeves, glove_colour and the shared arms-only filter (GSPlayerViewArms.not_arm).
 const SLEEVES_LEVEL := 55
@@ -171,6 +164,9 @@ static var arm_girth := 0.74
 ## since fc_glove_cuff.gd makes it, that much taper only made the forearm a stick.
 static var forearm_taper := 0.88
 
+static var _follower: Object = null
+static var _follower_asked := false
+
 var arms: GSPlayerViewArms = null
 var body: Node3D = null
 var _grip: GSViewGrip = null
@@ -186,13 +182,18 @@ var _depth := 1.0
 ## The held art's pose, from the last [signal AwViewModel.hands_reached].
 var _pose: StringName = &""
 var _look_override := false
-## The empty hide filter and grip, held so a frame builds neither.
+## The empty hide filter.
 var _no_hide_fn := Callable()
 ## gs-player-char's arms-only filter (GSPlayerViewArms.not_arm, level 55), or the empty one below it.
 var _arms_only_fn := Callable()
 var _sleeves := false
-var _kick_model := 0
-var _kick := false
+## The hand pose the held art closes into ([method hand_kind]), and the art it was worked out for.
+var _kind: StringName = &""
+var _kind_art: Resource = null
+## The look the arms wear, as the native frame's number for it: 0 before the first.
+var _worn := 0
+## The native half ([method bind_native]); arms are only mounted when there is one.
+var _follow: Object = _follower if bind_native() else null
 ## Which of the newer GSPlayerViewArms knobs (and the body's knife windup) this build has, asked once at mount rather than
 ## by name every frame.
 var _has_min_depth := false
@@ -203,15 +204,29 @@ var _has_bolt_grip := false
 var _body_windup := false
 ## Whether the firing hand turns with a turn-bolt's handle as it works it ([constant HAND_AXES_LEVEL], [constant BOLT_HAND_LEVEL]).
 var _bolt_axes := false
-const _NO_GRIP: Dictionary = {}
 ## Keeps the arms on the gun's view layer ([ArmsLayer]).
 var arms_layer := ArmsLayer.new()
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
 
 
+## Whether these arms can be drawn: gs-player-char's API, and GameSpice Sim, which moves them. Without either the view model draws its own hands.
 static func available() -> bool:
-	return GSAddonApi.build_level("gs_player_char") >= NEEDS_LEVEL
+	return GSAddonApi.build_level("gs_player_char") >= NEEDS_LEVEL and bind_native()
+
+
+## Makes the native half (GameSpice Sim's GSSimViewFollow), which reads the tuning above by name; false without the library.
+# hot-script: hook runs once a session, when the first arms are made
+static func bind_native() -> bool:
+	if _follower_asked:
+		return _follower != null
+	_follower_asked = true
+	if not ClassDB.class_exists(&"GSSimViewFollow"):
+		FcNativePhases.warn_off("your own arms on the weapon", "GSSimViewFollow")
+		return false
+	_follower = ClassDB.instantiate(&"GSSimViewFollow")
+	_follower.setup(load(FcPaths.rebase("res://game/fc_view_arms.gd")), GripCurl, FcTeamBodies)  # perf-lint: allow dynamic_call once a session
+	return true
 
 
 ## Puts a view model's hands on [param body]'s camera: AwViewModel's own when there is no API, else these arms under [param parent].
@@ -251,74 +266,18 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	return mounted
 
 
+# native-twin: GSSimViewFollow.hands
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
 	var one := pose in ONE_HAND
-	_pose = pose
-	_depth = drawn_depth(anchor)
 	if _grip == null or _grip.anchor != anchor or _grip.is_two_hand() == one:
 		_grip = GSViewGrip.one_hand(anchor, grip) if one else GSViewGrip.two_hand(anchor, grip, fore)
 		arms.set_held(_grip)
-	_grip.grip = grip
-	if not one:
-		_grip.support = fore
-	var model: AwViewModel = body.weapons.view_model() if body != null and body.weapons != null else null
-	# A knife's handle is inside the fist and against the wrist, so keeping the arm out of its box swung the elbow
-	# out flat beside the eye (anim_review's T-pose); a blade held in one hand has no forend to clear.
-	_grip.bounds = AABB() if pose == &"melee" else weapon_bounds(model, _boxes)
-	fit_fingers(arms, _grip, pose, model, body.weapons.current_art() if body != null and body.weapons != null else null)
-	if not one:
-		_grip.support_kind = GSViewHandPoses.MAGAZINE if _holds_magazine(model) else &""
-	if _bolt_axes and not one:
-		_roll_tube_hand(anchor)
-	if _bolt_axes:
-		_turn_bolt_hand(model, anchor)
-		_close_bolt_hands(model)
-
-
-## Whether the reload has a magazine in the support hand now (fc-weapons' [method AwViewModelHands.support_holds_magazine]), so the
-## glove closes on it instead of keeping the fore-end's fingers (FC judge B9: the smg and rifle reload hand floated closed on air).
-func _holds_magazine(model: AwViewModel) -> bool:
-	return model != null and model.has_method(&"support_holds_magazine") and bool(model.call(&"support_holds_magazine"))  # perf-lint: allow dynamic_call fc-weapons API, one call a frame
-
-
-## The launcher's support hand rolled [member tube_support_roll] degrees round the tube onto the flank that faces the eye, palm in toward the tube's
-## middle: palm up under the wide tube it showed only its edge under the tube and read as no hand at all, both gloves stacked at the pistol grip (FC
-## judge, launcher D1, lane B3). The other long guns turn by [member support_rolls]; a kind without a roll keeps the gun's up.
-func _roll_tube_hand(anchor: Node3D) -> void:
-	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
-	var roll: float = tube_support_roll if GripCurl.bare(_grip.kind) == LAUNCHER_TUBE else float(support_rolls.get(GripCurl.bare(_grip.kind), 0.0))
-	if _grip.support_kind != &"" or roll == 0.0:
-		held.support_up = Vector3.INF
-		return
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var eye := anchor.global_transform.affine_inverse() * camera.global_position if camera != null else Vector3.ZERO
-	# The palm faces away from the eye's side: the hand sits on the flank toward the eye, its palm turned to the tube (a turn
-	# round the forward, -Z, by a positive angle tips the up toward +X).
-	var away := 1.0 if eye.x < _grip.support.x else -1.0
-	held.support_up = _grip.up.normalized().rotated(_grip.forward.normalized(), deg_to_rad(roll) * away)
-
-
-## The hands' closing on a turn-bolt's knob (fc-weapons' bolt_grip_amount), set with each frame's hands: the
-## model's own arms are hidden and never reach these fields.
-func _close_bolt_hands(model: AwViewModel) -> void:
-	if model == null or not _has_bolt_grip or not model.has_method(&"bolt_grip_amount"):  # perf-lint: allow dynamic_call fc-weapons 63 API, cheap guard
-		return
-	arms.set(&"bolt_grip", model.bolt_grip_amount())  # perf-lint: allow dynamic_call checked once at mount, fc-weapons 63
-	arms.set(&"cycle_grip", model.cycle_grip_amount())  # perf-lint: allow dynamic_call same gate
-
-
-## The firing hand turned with a turn-bolt's handle while it works it, back to the gun's own axes on the grip: before it,
-## the fist kept the grip's angle on the knob, the knuckles through the scope's rear bell (fc-bolt-fp-arms-1).
-func _turn_bolt_hand(model: AwViewModel, anchor: Node3D) -> void:
-	var held: Variant = _grip  # untyped: the per-hand axes are gs-player-char 84, checked once at mount
-	var forward := model.bolt_hand_forward() if model != null else Vector3.INF
-	if not forward.is_finite():
-		held.grip_forward = Vector3.INF
-		held.grip_up = Vector3.INF
-		return
-	var to_anchor := anchor.global_transform.basis.orthonormalized().inverse()
-	held.grip_forward = (to_anchor * forward).normalized()
-	held.grip_up = (to_anchor * model.bolt_hand_up()).normalized()
+	var art: Resource = body.weapons.current_art() if body != null and body.weapons != null else null
+	if pose != _pose or art != _kind_art or _kind == &"":
+		_pose = pose
+		_kind_art = art
+		_kind = hand_kind(pose, art)
+	_follow.hands(self, anchor, grip, fore, pose, _kind)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## Dresses [param rig] for the worn [param look] before it is built: a team body's long sleeves and gloves
@@ -417,35 +376,18 @@ static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips about the eye to where arms of
 ## that size reach them (same place on screen); told the size before the shrink, it set the grips for arms 1.6 times longer.
+# native-twin: GSSimViewFollow.size
 static func size_model(rig: GSPlayerViewArms, model: AwViewModel, aim: float = 0.0, pose: StringName = &"") -> void:
-	if model == null or not &"hands_scale" in model:
-		return
-	model.hands_scale = rig.held_scale
-	var aimed := aimed_sidearm_min_distance if pose == &"pistol" else AIMED_HANDS_MIN_DISTANCE
-	var nearest := lerpf(HANDS_MIN_DISTANCE, aimed, clampf(aim, 0.0, 1.0))
-	model.hands_min_distance = (nearest + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
-	# fc-weapons 64: the frame also keeps the hands as deep as the arms keep the wrists, so the arms never slide a hip grip's hand off it (the
-	# revolver's low-right grip met the 0.42 m distance only 0.252 m deep, judge round 11 D1).
-	if &"hands_min_depth" in model:
-		var floor_depth := lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0))
-		model.hands_min_depth = (floor_depth + (real_hand_setback if rig.real_hands else 0.0)) / hands_gun_ratio
+	if _follower != null:
+		_follower.size(rig, model, aim, pose)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## Real fingers (gs-player-char 27): which grip [param grip] closes into, held in [param pose] on [param art], and the
 ## gun's axes it closes round, from [param model]'s art grip.
+# native-twin: GSSimViewFollow.fingers
 static func fit_fingers(rig: GSPlayerViewArms, grip: GSViewGrip, pose: StringName, model: AwViewModel, art: Resource) -> void:
-	if not "kind" in grip:
-		return
-	var kind := hand_kind(pose, art)
-	var held: Dictionary = model.art_hand_grip() if model != null else _NO_GRIP  # perf-lint: allow untyped_array fc-weapons returns an untyped Dictionary, once per weapon
-	var to_anchor := grip.anchor.global_transform.basis.orthonormalized().inverse()
-	var f: Vector3 = (to_anchor * (held.get("forward", Vector3.ZERO) as Vector3)).normalized()
-	var u: Vector3 = (to_anchor * (held.get("up", Vector3.ZERO) as Vector3)).normalized()
-	# A grenade's art forward is its own up (the fuse): no gun axis to close round, so the view's own.
-	var axes := f.is_normalized() and u.is_normalized() and absf(f.dot(u)) < 0.9
-	grip.forward = f if axes else Vector3.FORWARD
-	grip.up = u if axes else Vector3.UP
-	grip.kind = GripCurl.fit(rig, kind, float(held.get("radius", 0.0)) * grip.anchor.global_basis.y.length())
+	if _follower != null:
+		_follower.fingers(rig, grip, hand_kind(pose, art), model)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The hand pose [param art] is held in: its id's in [member hand_kinds], else its art pose's ([constant POSE_KINDS]),
@@ -463,39 +405,17 @@ static func hand_kind(pose: StringName, art: Resource) -> StringName:
 ## How many times further off than [param anchor] the weapon is drawn: the hands frame is the drawn gun (its sibling "Animated") shrunk about the eye to life size so life-size arms reach it, which put
 ## the arms at a third of the gun's depth, in front of all of it: no finger wrapped behind a grip and the support palm and sleeve drew over the gun. [member GSPlayerViewArms.draw_depth] draws the
 ## arms' depth that much further (same pixels). 1 for any other anchor.
+# native-twin: GSSimViewFollow.depth
 static func drawn_depth(anchor: Node3D) -> float:
-	if anchor == null or anchor.name != &"HandsFrame" or not anchor.is_inside_tree():
-		return 1.0
-	var animated := anchor.get_parent().get_node_or_null(^"Animated") as Node3D
-	if animated == null:
-		return 1.0
-	var s := animated.global_basis.y.length() / maxf(anchor.global_basis.y.length(), 0.000001)
-	return s if is_finite(s) and s >= 1.0 else 1.0
+	return _follower.depth(anchor) if _follower != null else 1.0  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The drawn weapon's box in the frame [signal AwViewModel.hands_reached] gives its points in, which the arms keep
 ## their elbows out of. That frame is often a bare marker (HandsFrame) with no mesh for gs-player-char to measure,
 ## but its points are the animated node's, so the weapon is measured there. [param boxes] keeps each weapon's own box.
+# native-twin: GSSimViewFollow.bounds
 static func weapon_bounds(model: AwViewModel, boxes: Dictionary) -> AABB:
-	var weapon: Node3D = model.weapon_node() if model != null else null
-	if weapon == null or not weapon.is_inside_tree():
-		return AABB()
-	var animated: Node3D = weapon
-	while animated.get_parent() != model and animated.get_parent() is Node3D:
-		animated = animated.get_parent() as Node3D
-	if animated.get_parent() != model:
-		return AABB()
-	var key := weapon.get_instance_id()
-	if not boxes.has(key):
-		if boxes.size() > 32:
-			boxes.clear()
-		# An art with its own clearance box (an L-shaped single mesh whose bounds take in the air behind the grip) names it.
-		var art_box: AABB = model.art_clear_box()
-		boxes[key] = art_box if art_box.has_volume() else GSViewGrip.one_hand(weapon, Vector3.ZERO).bounds_local()
-	var box: AABB = boxes[key]
-	if not box.has_volume():
-		return AABB()
-	return (animated.global_transform.affine_inverse() * weapon.global_transform) * box
+	return _follower.bounds(model, boxes) if _follower != null else AABB()  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 ## The look the server's `fp_arms` rule draws on every player's arms (a stock set, seeded by its value); null for
@@ -588,93 +508,48 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
-## (a downed crawl), by yaw only. Hidden with the view model or a scope.
+## (a downed crawl), by yaw only. Hidden with the view model or a scope. All of it is the native frame's, which answers the
+## ground speed: NAN with no camera to follow, below 0 while dead.
+# native-twin: GSSimViewFollow.frame
 func _process(delta: float) -> void:
-	var camera: Camera3D = body.camera if body != null else null
-	if camera == null or arms == null:
+	var speed: float = _follow.frame(self)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	if is_nan(speed):
 		return
 	var model: AwViewModel = body.weapons.view_model() if body.weapons != null else null
-	# Built fresh every frame: setting only position and rotation keeps last frame's scale, and the kick (a
-	# conjugate through the scaled weapon anchor) carries a little, so the arms grew to giant gloves over a match.
-	var pitch := camera.global_rotation.x if holding() else 0.0
-	var place := Transform3D(Basis.from_euler(Vector3(pitch, camera.global_rotation.y, 0.0)), camera.global_position)
-	# The shoulders ride the recoil with the gun (fc-weapons API 50): held still while the hands kicked, the forearm swung into the gun on every shot.
-	if model != null and holding() and _kicks_hands(model):
-		var kick: Transform3D = model.call(&"hands_kick")  # perf-lint: allow dynamic_call fc-weapons 50 API, has_method cached per view model
-		place = kick * place
-		place.basis = place.basis.orthonormalized()
-	# The arms keep their lean in world axes from frame to frame: turned with the view, or a turn or a respawn leaves the elbows
-	# leaning where the last view faced.
-	arms._leaned = place.basis * global_transform.basis.inverse() * arms._leaned
-	global_transform = place
-	follow_model(arms, model, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
 	arms_layer.follow(arms, model)
-	visible = model != null and model.visible and not model.arms_hidden_by_scope() and body.is_alive()
-	if _look_override:
-		var over := arm_set_look(rules, _arm_set)
-		var team := team_look(body, _team_set) if over == null else null
-		# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
-		# Set before the override, which rebuilds the mesh with it.
-		arms.hide_vertex_fn = _arms_only_fn if team != null else _no_hide_fn
-		# Dressed by the body drawn: a team body's id, else the override's or the player's own (an FFA look's gloves too).
-		var drawn: GSHumanoidLook = over if over != null else arms.own_look
-		_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
-		arms.set_look_override(over if over != null else team)
-	if _has_debug_pose and arms.debug_pose != debug_pose:
-		arms.debug_pose = debug_pose
-	var v: Vector3 = body.controller.state.velocity
-	# The knife's and empty hands' sprint stride: the view model works out how much shows and where in it.
-	if model != null:
-		arms.run = model.run_amount()
-		arms.run_phase = model.run_phase()
-	# The knife throw's wind-back turns the knife fist into the throw's pinch.
-	if _has_throw_grip:
-		var windup: float = body.windup if _body_windup else -1.0
-		arms.throw_grip = clampf(windup, 0.0, 1.0) if windup >= 0.0 else 0.0
-	if not fallback.tick(arms, model, camera, _depth if draw_at_gun_depth and holding() else 1.0):
+	if not fallback.tick(arms, model, body.camera, _depth if draw_at_gun_depth and holding() else 1.0):
 		set_process(false)
 		return
 	# Not while dead: a tick counts as a drawn frame, so the next life's first grip would be eased in from the dead hand's pose.
-	if not body.is_alive():
+	if speed < 0.0:
 		return
-	arms.tick(Vector2(v.x, v.z).length(), delta)
+	arms.tick(speed, delta)
 	GloveCuff.follow(arms)
+
+
+## The native frame calls this when the arms' look may have changed ([member _worn]): the cvar's look, else the team body's,
+## else the player's own.
+# hot-script: hook the native frame calls it on a change of look only
+func _wear_look() -> void:
+	var over := arm_set_look(rules, _arm_set)
+	var team := team_look(body, _team_set) if over == null else null
+	# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
+	# Set before the override, which rebuilds the mesh with it.
+	arms.hide_vertex_fn = _arms_only_fn if team != null else _no_hide_fn
+	# Dressed by the body drawn: a team body's id, else the override's or the player's own (an FFA look's gloves too).
+	var drawn: GSHumanoidLook = over if over != null else arms.own_look
+	_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
+	arms.set_look_override(over if over != null else team)
 
 
 ## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the hands frame's size and aim, the
 ## arms' drawn depth at the gun's ([param depth], [method drawn_depth]), the art's hand and forearm sizes and lean ([param own_lean] when the art has
 ## none).
+# native-twin: GSSimViewFollow.fit
 static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float, pose: StringName, own_lean: float,
 		has_min_depth: bool, has_draw_depth: bool) -> void:
-	if model != null:
-		model.hands_depth_comp = hold_depth_comp
-		var aim := model.aim_fraction()
-		size_model(rig, model, aim, pose)
-		if has_min_depth:
-			rig.hand_min_depth = lerpf(hand_min_depth, aimed_hand_min_depth, clampf(aim, 0.0, 1.0))
-	if has_draw_depth:
-		rig.draw_depth = depth if draw_at_gun_depth else 1.0
-	if model == null:
-		return
-	# fc-weapons 40 (requires.floor.json has 43) has all three art_* reads.
-	var own := model.art_hand_scale()
-	var art: AwWeaponVisual = model._art
-	var by_id := float(hand_scale_by_id.get(art.id, 1.0)) if art != null else 1.0
-	rig.hand_scale = (own if own > 0.0 else DEFAULT_HAND_SCALE) * by_id * hand_scale_mult * hands_gun_ratio / hand_gun_ratio
-	var fore := model.art_forearm_scale()
-	rig.forearm_scale = (fore if fore > 0.0 else 1.0) * forearm_scale_mult
-	model.scope_arms_hide_override = scope_arms_hide_override
-	var lean := model.art_max_lean()
-	rig.max_lean = max_lean_override if max_lean_override >= 0.0 else (lean if lean >= 0.0 else own_lean)
-
-
-## Whether [param model] has hands_kick (fc-weapons API 50; the floor is lower), asked once per view model.
-func _kicks_hands(model: AwViewModel) -> bool:
-	var id := model.get_instance_id()
-	if id != _kick_model:
-		_kick_model = id
-		_kick = model.has_method(&"hands_kick")  # perf-lint: allow dynamic_call once per view model
-	return _kick
+	if bind_native():
+		_follower.fit(rig, model, depth, pose, own_lean, has_min_depth, has_draw_depth)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 func holding() -> bool:
