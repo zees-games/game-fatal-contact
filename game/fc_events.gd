@@ -118,12 +118,6 @@ enum Kind {
 	## The last kind KIND_BITS has room for: a varint sub-kind, then its body (FcKnifeEvents.More).
 	## Thrown knives are the first; later events go here as sub-kinds, after TEAM for the reason VOTE gives.
 	MORE,
-	## A guided missile's mark: its owner and the vehicle (fc_gadgets.gd). Before that shot's LAUNCH.
-	HOMING,
-	## A tripped claymore: its owner and where it lay.
-	MINE_BLOWN,
-	## An illumination round burst: owner (unused, 0) and where it landed.
-	FLARE,
 }
 
 enum Ask {

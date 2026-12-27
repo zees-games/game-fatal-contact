@@ -87,7 +87,8 @@ func _on_knife_changed(id: int, owner: int, phase: int, victim: int, at: Vector3
 
 ## Client side: one MORE event; a sub-kind this build does not know is skipped.
 func _apply_more_event(reader: GSNetReader) -> void:
-	match FcKnifeEvents.read_more(reader):
+	var more := FcKnifeEvents.read_more(reader)
+	match more:
 		FcKnifeEvents.More.KNIFE:
 			var k := FcKnifeEvents.read_knife(reader)
 			if bool(k["ok"]) and game != null and game.knives != null:
@@ -107,6 +108,9 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.DISASTER:
 			if net != null and not net.is_server and game != null:
 				air_net().apply_disaster(reader)
+		FcKnifeEvents.More.HOMING, FcKnifeEvents.More.MINE_BLOWN, FcKnifeEvents.More.FLARE:
+			if game != null and game.projectiles != null:
+				game.projectiles.gadgets.receive(more, reader, game.projectiles)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.WEAPON_PACKS:
