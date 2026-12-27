@@ -173,6 +173,12 @@ func _test_ww2() -> void:
 	Roles.ensure()
 	_check(Roles.packs == PackedStringArray(["fc_weapons", WW2]), "it registers from its prefix", str(Roles.packs))
 	_check(Roles.wire_ids().size() <= Roles.MAX_WIRE_IDS, "every weapon has a number: %d" % Roles.wire_ids().size())
+	_check(Roles.MAX_WIRE_IDS == 2 * FcContent.CARRY_WIRE_BITS, "the limit is the two carry words")
+	var unnumbered := PackedStringArray()
+	for def in AwWeaponCatalogue.weapons(AwWeaponDamage.table()):
+		if Roles.wire_index(def.id) < 0:
+			unnumbered.append(String(def.id))
+	_check(unnumbered.is_empty(), "no weapon is left out for want of a number", ", ".join(unnumbered))
 	var home := WW2_PREFIX + "addons/" + WW2
 	var provider := load(home + "/spawn_provider.gd") as GDScript
 	var rows: Dictionary = provider.call(&"art_rows")

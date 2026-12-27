@@ -17,8 +17,9 @@ const CHANNEL := "arena.roles"
 const ADDON := "game_fatal_contact_weapons"
 const PROVIDER := "spawn_provider.gd"
 const SOURCE_PREFIX := "arenapack:"
-## The most weapons that have a number: 6 bits, 0 for none (`FcContent.WEAPON_INDEX_BITS`), and one bit each in the carried set.
-const MAX_WIRE_IDS := 63
+## The most weapons that have a number: one bit each in the two carry words (`FcContent.CARRY_WIRE_BITS`); the
+## weapon index itself has room for more (`FcContent.WEAPON_INDEX_BITS`).
+const MAX_WIRE_IDS := 126
 const OFF_ARG := "--arena-no-weapon-packs"
 
 ## Role -> the arsenal slot it fills (the pack's own `slot` decides, not its tags, which no two packs agree on).
