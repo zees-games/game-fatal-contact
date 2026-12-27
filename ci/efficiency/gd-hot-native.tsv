@@ -706,12 +706,10 @@ game/fc_player.gd::wall_roll::hot_gdscript	1
 game/fc_player_ammo.gd::needs_ammo::hot_gdscript	8
 game/fc_player_ammo.gd::refill_ammo::hot_gdscript	6
 game/fc_player_body.gd::_apply_near_hide::hot_gdscript	7
-game/fc_player_body.gd::_flashlight_hands::hot_gdscript	20
 game/fc_player_body.gd::_hold_for_respawn::hot_gdscript	7
 game/fc_player_body.gd::_hold_weapon::hot_gdscript	18
 game/fc_player_body.gd::_present_held_sprite::hot_gdscript	13
 game/fc_player_body.gd::_range_held::hot_gdscript	4
-game/fc_player_body.gd::_reload_hides_body::hot_gdscript	4
 game/fc_player_body.gd::_tail_changed::hot_gdscript	6
 game/fc_player_body.gd::_tail_wanted::hot_gdscript	2
 game/fc_player_body.gd::_tick_held::hot_gdscript	1
@@ -721,7 +719,6 @@ game/fc_player_body.gd::body_spot::hot_gdscript	3
 game/fc_player_body.gd::follow_team_body::hot_gdscript	6
 game/fc_player_body.gd::move_flags::hot_gdscript	1
 game/fc_player_body.gd::note_respawn::hot_gdscript	2
-game/fc_player_body.gd::present_own_body::hot_gdscript	41
 game/fc_player_body.gd::rebuild_body::hot_gdscript	12
 game/fc_player_build.gd::_apply_body_rules::hot_gdscript	6
 game/fc_player_build.gd::_better_hand::hot_gdscript	5
