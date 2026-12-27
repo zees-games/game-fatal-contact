@@ -40,8 +40,8 @@ func _reconcile_world_layers() -> void:
 		props = null
 
 func _free_map_io() -> void:
+	map_props = FcMapProps.drop(map_props)
 	if map_io != null and is_instance_valid(map_io):
-		remove_child(map_io)
 		map_io.free()
 	map_io = null
 	map_use.attach(null)
@@ -82,6 +82,7 @@ func _build_world_collision() -> void:
 	if unhurt > 0:
 		GSLog.info(CHANNEL, "hurt volumes holding a spawn dropped", {"map": String(map.id), "dropped": unhurt})
 	if not defer_map_io:
+		_build_map_props()
 		map_io = FcMapIo.build(self, map_use)
 		if map_io != null:
 			add_child(map_io)
@@ -729,6 +730,8 @@ func _rejoin_roster(roster: Array[Dictionary]) -> void:
 
 ## Builds the movers [member defer_map_io] left out, a slice at a time. Call it after setup or change_map.
 func build_map_io_async(slice: GSFrameSlice) -> void:
+	if map != null and map_props == null:
+		await _build_map_props_async(slice)
 	if map_io != null or map == null:
 		return
 	var built = await FcMapIo.build_async(self, map_use, slice)

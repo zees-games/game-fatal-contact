@@ -14,6 +14,13 @@ var _flight: Object = null
 var _flight_missing := false
 
 
+## A map's physics props are on their own layer: a shot, a grenade and a sight line on such a map stop at them too.
+func bind_from_node(node: Node3D) -> void:
+	super(node)
+	if node.has_meta(&"phys_rows"):
+		collision_mask |= GSPhysicsLayout.shooter_3d().layer_mask(&"prop")
+
+
 func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHitbox.Hit:
 	if glass == null or glass.glass_mask == 0:
 		return super(from, direction, max_distance)

@@ -130,6 +130,18 @@ func send_voice(peer_id: int, payload: PackedByteArray) -> void:
 
 
 
+# hot-script: hook of the transport, one packet to one peer
+## The physics props that moved, server to one client. A lost one is made good by the next.
+func send_props(peer_id: int, payload: PackedByteArray) -> void:
+	if peer_id <= 0 or not _live():
+		return
+	_cost(&"props", 1, payload)
+	if loopback.is_valid():
+		loopback.call(&"props", peer_id, payload)  # perf-lint: allow dynamic_call a test's loopback is a Callable
+	else:
+		_net_props.rpc_id(peer_id, payload)
+
+
 ## One captured voice frame, client to server.
 func send_voice_frame(payload: PackedByteArray) -> void:
 	if not _live():
@@ -275,6 +287,13 @@ func _net_voice(payload: PackedByteArray) -> void:
 		bridge.receive_voice(payload)
 
 
+@rpc("authority", "unreliable", "call_remote", CHANNEL_STATE)
+func _net_props(payload: PackedByteArray) -> void:
+	_cost(&"props", 0, payload)
+	if bridge != null:
+		bridge.receive_props(payload)
+
+
 ## A client's captured audio. The speaker is stamped by the server from the transport's
 ## sender, never read out of the payload — a client that could name its own speaker id
 ## could put words in anybody's mouth, and the only symptom is exactly that.
@@ -328,6 +347,8 @@ func deliver(method: StringName, from_peer_id: int, payload: PackedByteArray) ->
 				voice_received += 1
 				_cost(&"voice", 0, payload)
 				bridge.receive_voice(payload)
+		&"props":
+			_net_props(payload)
 		&"voice_frame":
 			if bridge != null:
 				voice_received += 1

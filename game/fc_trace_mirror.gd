@@ -22,17 +22,45 @@ static func of(root: Variant, baked: String = "") -> Object:
 	var id := (root as Node3D).get_instance_id()
 	if _mirror == null or _root_id != id:
 		_mirror = ClassDB.instantiate(&"GSSimTraceMirror")
-		var bytes := FileAccess.get_file_as_bytes(baked) if baked != "" and FileAccess.file_exists(baked) \
+		var bytes := FileAccess.get_file_as_bytes(baked) if baked != "" and not root.has_meta(&"phys_rows") and FileAccess.file_exists(baked) \
 				else PackedByteArray()
 		if bytes.is_empty() or not bool(_mirror.call(&"load_baked", root, bytes)):
 			_mirror.call(&"load_scene", root)
 		_root_id = id
 		_synced_frame = Engine.get_physics_frames()
+		_adopt(root)
 		_movers = int((_mirror.call(&"stats") as Dictionary).get("movers", 0))
 	elif _movers > 0 and _synced_frame != Engine.get_physics_frames():
 		_synced_frame = Engine.get_physics_frames()
 		_mirror.call(&"sync_dynamic")
 	return _mirror
+
+
+## The map's physics props ([param field], a GSPropPhysField) are movers of the mirror of the map's solid [param root], now and when
+## it is built again. The baked mirror is not read for such a map: it still has the hulls the props replaced.
+static func hold(root: Node3D, field: Node3D) -> void:
+	root.set_meta(PROPS, field)
+	if _mirror != null and _root_id == root.get_instance_id():
+		_adopt(root)
+		_movers = int((_mirror.call(&"stats") as Dictionary).get("movers", 0))
+
+
+static func _adopt(root: Node3D) -> void:
+	_props_held = false
+	var held: Variant = root.get_meta(PROPS) if root.has_meta(PROPS) else null
+	if not is_instance_valid(held) or not _mirror.has_method(&"add_mover"):
+		return
+	held.mirror = _mirror
+	for body: Node3D in held.bodies():
+		if body != null:
+			_mirror.call(&"add_mover", body)
+	_props_held = true
+
+
+## Where the map's solid keeps its field of physics props.
+const PROPS := &"phys_field"
+## Whether the mirror has the map's physics props.
+static var _props_held := false
 
 
 ## The mirror of [param game]'s map ([code]map.collision_root[/code]), or null as [method of].
@@ -140,6 +168,8 @@ static func clear_near(world: GSFpsPhysicsBody, feet: Vector3, height: float, tr
 		return false
 	for hit: Dictionary in hits:
 		var c: Object = hit.get("collider")
+		if _props_held and c is RigidBody3D and c.has_meta(&"phys_prop"):
+			continue
 		if not c is StaticBody3D or c is AnimatableBody3D or (c as Node).is_in_group(&"trace_dynamic") \
 				or not root.is_ancestor_of(c as Node) or world.exclude.has(hit.get("rid", RID())):
 			return false

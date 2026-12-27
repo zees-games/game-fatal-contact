@@ -3,6 +3,7 @@ extends "fc_bsp_map_materials.gd"
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
 const FcLocalMaps := preload("fc_local_maps.gd")
 const _PropShadows := preload("fc_prop_shadows.gd")
+const _PropHulls := preload("fc_prop_hulls.gd")
 const _RenderCvars := preload("../game/fc_render_cvars.gd")
 
 ## A map imported from a compiled `.bsp` by game-airdrift's importer, built here from the
@@ -139,7 +140,7 @@ static func _draw_plan(drawn: Node3D, id: String, got: GSResult) -> Dictionary:
 		child.free()
 	var surfaces := FcPaths.rebase("res://assets/surfaces")
 	var options := {
-		"props": true,
+		"props": true, "phys_props": drawn.get_meta(&"phys_props", []),
 		# Folded after FC trims the small ones (fc_prop_shadows.gd), or the fold keeps their shadows.
 		"prop_shadow": _PropShadows.fold_in_world(),
 		"mark": func(label: String) -> void: FcLoadTimeline.mark(label),
@@ -633,7 +634,7 @@ static func build_collision(manifest: Dictionary, dir: String) -> StaticBody3D:
 		return body
 
 	var _end := _add_hulls(body, blob, int(info.get("hull_offset", 0)), int(info.get("hull_count", 0)))
-	_finish_collision(body, blob, info, id, dir)
+	_finish_collision(_PropHulls.take(body, manifest), blob, info, id, dir)
 	return body
 
 
@@ -665,7 +666,7 @@ static func build_collision_async(manifest: Dictionary, dir: String, slice: GSFr
 			await slice.pause()
 
 	await slice.pause()
-	_finish_collision(body, blob, info, id, dir)
+	_finish_collision(_PropHulls.take(body, manifest), blob, info, id, dir)
 	return body
 
 
@@ -706,7 +707,6 @@ static func _finish_collision(body: StaticBody3D, blob: PackedByteArray, info: D
 	_mark_sky(body, id, dir, info)
 	_swap_glass(body, id, dir)
 	_split_fences(body, id, dir)
-
 	_add_terrain(body, blob, info)
 
 

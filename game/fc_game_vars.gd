@@ -90,6 +90,40 @@ var vehicle_count_bots := true
 ## Null while vehicles are off: the only thing a tick looks at.
 var vehicles: Node = null
 
+# --- Map props ---------------------------------------------------------------
+
+const FcMapProps := preload("fc_map_props.gd")
+
+## The map's physics props were built, on either end.
+signal map_props_built()
+
+## The converted map's crates and barrels; null when it has none.
+var map_props: Node = null
+
+
+## Builds them on the map's solid, once per map.
+func _build_map_props() -> void:
+	if map_props == null:
+		map_props = FcMapProps.build(self)
+		if map_props != null:
+			map_props_built.emit()
+
+
+## [method _build_map_props] behind the loading cover.
+func _build_map_props_async(slice: GSFrameSlice) -> void:
+	var made: Node = await FcMapProps.build_async(self, slice)
+	if made != null and map_props == null:
+		map_props = made
+		map_props_built.emit()
+	elif made != null:
+		made.free()
+
+
+# hot-script: hook into the native step, a map without props costs one null check
+func _tick_map_props(delta: float) -> void:
+	if map_props != null:
+		map_props.tick(delta)
+
 
 ## Registers the vehicle cvars and keeps the game's node in step with `fc_vehicles`.
 # hot-script: cvar registration, once when the module registers, never per tick

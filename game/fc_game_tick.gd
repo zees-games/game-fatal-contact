@@ -517,6 +517,7 @@ func tick(commands: Dictionary = {}) -> void:
 func _tick_world_systems(shots: Array[GSShot], delta: float, t_lap: int) -> void:
 	var t_world := Time.get_ticks_usec()
 	t_lap = FcFrameProbe.lap_start()
+	_tick_map_props(delta)
 	if map_io != null:
 		map_io.tick()
 		t_lap = FcFrameProbe.lap(&"w_map_io", t_lap)
@@ -525,9 +526,7 @@ func _tick_world_systems(shots: Array[GSShot], delta: float, t_lap: int) -> void
 	if is_authority:
 		_resolve_stomps()
 		t_lap = FcFrameProbe.lap(&"w_stomps", t_lap)
-
-	# somebody is a death the win check below has to count this tick.
-	if is_authority:
+		# somebody is a death the win check below has to count this tick.
 		_hurt_from_map()
 		_regen_from_map()
 		t_lap = FcFrameProbe.lap(&"w_hurt", t_lap)

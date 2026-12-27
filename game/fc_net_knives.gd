@@ -5,6 +5,7 @@ const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcRespawnWire := preload("fc_respawn_wire.gd")
 const FcWeaponPacks := preload("fc_weapon_packs.gd")
 const FcPaths := preload("fc_paths.gd")
+const FcNetProps := preload("fc_net_props.gd")
 const NET_VEHICLES := "res://game/fc_net_vehicles.gd"
 
 ## Client side: the server runs weapons this machine does not have; [param why] is for the player.
@@ -12,6 +13,8 @@ signal weapons_refused(why: String)
 
 ## Made the first time `fc_vehicles` is on.
 var _vehicle_net: RefCounted = null
+## The map's physics props on the wire.
+var _props_net := FcNetProps.new(self)
 
 ## The knives layer this bridge last connected to.
 var _watched_knives: Node = null
@@ -89,6 +92,9 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.VEHICLES:
 			if net != null and not net.is_server and game != null:
 				_vehicles().apply(reader)
+		FcKnifeEvents.More.MAP_PROPS:
+			if net != null and not net.is_server and game != null:
+				_props_net.apply(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.WEAPON_PACKS:
@@ -98,6 +104,12 @@ func _apply_more_event(reader: GSNetReader) -> void:
 			var wait := FcRespawnWire.read_wait(reader)
 			if bool(wait["ok"]) and game != null:
 				game.respawn_delay.note(int(wait["victim"]), float(wait["sec"]))
+
+
+## Client side: the physics props that moved.
+func receive_props(payload: PackedByteArray) -> void:
+	if net != null and not net.is_server and game != null:
+		_props_net.moved(payload)
 
 
 ## Client side: this machine's weapon list made the server's, or [signal weapons_refused] when it cannot be.

@@ -413,9 +413,7 @@ func send_signon(peer_id: int) -> void:
 	# about players who joined AFTER it would see an empty Fatal Contact on a busy server, and
 	# nothing would ever correct it.
 	for existing in _behaviours.keys():
-		send_event(
-			peer_id, FcEvents.Kind.JOIN, join_payload(int(existing))
-		)
+		send_event(peer_id, FcEvents.Kind.JOIN, join_payload(int(existing)))
 
 	_send_match_state(peer_id)
 	_send_ctf(peer_id, _tick, true)
@@ -436,6 +434,7 @@ func send_signon(peer_id: int) -> void:
 	_send_panes_signon(peer_id)
 	if game != null and game.map_io != null:
 		game.map_io.add_peer(peer_id)
+	_props_net.add_peer(peer_id)
 
 	# The jail's gate, when the map has one: a joiner mid-open would otherwise predict it shut.
 	if game != null and game.map != null and game.map.jail != null:

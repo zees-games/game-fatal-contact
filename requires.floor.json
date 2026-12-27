@@ -10,15 +10,15 @@
     "gs_audio": 34,
     "gs_loadout": 2,
     "gs_objective": 2,
-    "gs_map": 53,
+    "gs_map": 58,
     "gs_menu": 32,
     "gs_net": 34,
     "gs_player_char": 174,
     "gs_player_controller": 63,
-    "gs_props": 6,
+    "gs_props": 18,
     "gs_replay": 13,
     "gs_server": 18,
-    "gs_sim": 2,
+    "gs_sim": 165,
     "gs_ui": 35
   }
 }

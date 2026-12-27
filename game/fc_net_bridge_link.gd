@@ -146,8 +146,7 @@ func attach(p_game: FcGame, p_net: GSNetManager) -> GSResult:
 	if net.is_server:
 		game.shot_feet_fn = shot_feet
 		game.shot_crouch_fn = shot_crouch
-	# Server toys leave the registry before their nodes go; a client's mirrors stay registered.
-	if net.is_server:
+		# Server toys leave the registry before their nodes go; a client's mirrors stay registered.
 		game.toys_clearing.connect(_release_toys)
 		game.toys_built.connect(_register_toys)
 		if game.toys != null:
@@ -155,6 +154,7 @@ func attach(p_game: FcGame, p_net: GSNetManager) -> GSResult:
 	else:
 		game.toys_clearing.connect(_unpair_toys)
 		game.toys_built.connect(_pair_pending_toys)
+	_props_net.attach(game)
 
 	if net.is_server:
 		game.player_killed.connect(_on_player_killed)

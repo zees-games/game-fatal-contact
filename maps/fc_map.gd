@@ -2,6 +2,7 @@ extends "fc_map_imported.gd"
 
 const FcLoadTimeline := preload("../game/fc_load_timeline.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
+const FcPropHulls := preload("fc_prop_hulls.gd")
 const FcEarlyReads := preload("../game/fc_early_reads.gd")
 ## The default per-frame budget in ms for making the painter's photo materials ahead (`cl_warm_frame_ms` overrides; 0 = unlimited).
 const PAINT_FRAME_MS := 12.0
@@ -53,6 +54,7 @@ func to_scene() -> Node3D:
 		if use_worlds or local_prefix != "":
 			var bare := Node3D.new()
 			bare.name = "Level"
+			_mark_props(bare)
 			if FcBspMap.draw_world(bare, String(id), dir):
 				return bare
 			bare.free()
@@ -115,6 +117,7 @@ func to_scene_async(slice: GSFrameSlice) -> Node3D:
 		if use_worlds or local_prefix != "":
 			var bare := Node3D.new()
 			bare.name = "Level"
+			_mark_props(bare)
 			if await FcBspMap.draw_world_async(bare, String(id), manifest_path.get_base_dir(), slice):
 				return bare
 			bare.free()
@@ -334,3 +337,9 @@ func describe() -> Dictionary:
 
 	return out
 
+
+## The physics props of the map's document, for the drawing to leave out: they are drawn on their bodies. A local original
+## has its own solid, which no prop's hull is taken from.
+func _mark_props(drawn: Node3D) -> void:
+	if local_prefix == "":
+		drawn.set_meta(&"phys_props", FcPropHulls.rows(FcImportedMaps.manifest(id)))
