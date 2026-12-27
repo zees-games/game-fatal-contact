@@ -603,17 +603,11 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 			b._anim_min_dt = anim
 		b.present(rows[r + 1])
 		r += 3
-	if not bodies.is_empty():
-		bodies[0]._rows_list()
 	return true
 
 ## Presents the armed bodies of [param rows] in one call and returns the rows left for the script.
 func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
 	return rows
-
-## Lists the armed bodies with a clip step or a tail to run this frame.
-func _rows_list() -> void:
-	pass
 
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:
@@ -679,4 +673,3 @@ const WATCHED_RECOIL := {
 
 ## Where [method attachment]'s hand is, in the body's frame. -Z is the way they face.
 const HAND_POSITION := Vector3(0.26, 1.12, -0.34)
-

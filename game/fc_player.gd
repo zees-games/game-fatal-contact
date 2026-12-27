@@ -29,8 +29,9 @@ static func open_render_batch() -> void:
 	_render_open = _render_native() != null
 
 
-## Runs the stages queued since [method open_render_batch]: every turn, every gun, every anim gate and the figure numbers of
-## the clips that step, one call each, then the tail of each body that has one, in the order presented.
+## Runs the stages queued since [method open_render_batch]: every turn, every gun, then gs-sim's `crowd_play` and
+## `crowd_close` (gs-sim 214): every anim gate, clip and tail of the queued and the armed bodies, which call a body only
+## for work of its own.
 static func close_render_batch() -> void:
 	if not _render_open:
 		return
@@ -43,28 +44,25 @@ static func close_render_batch() -> void:
 	_apply_queued_poses()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
 	_apply_queued_held()
-	if _rows_on:
-		_rows_tell()
-	if lap != 0: FcFrameProbe.lap(&"rb_held", lap)
+	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
+	_write_gate_rules()
+	var bodies := _row_bodies if _rows_on else _row_nobody
 	_anim_queueing = true
-	var due := _rest_queued(n)
-	if _rows_on:
-		_rows_animate()
+	var stepped: Array = _render.crowd_play(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, _q_gate_rules,  # perf-lint: allow untyped_array one mixed result a frame, not per body
+			AwWeaponNet.FIRE_SEQ_WRAP, _batch_open, GSPlayerAnimState.DEAD)
 	_anim_queueing = false
+	if _batch_open:
+		_batch_figures.append_array(stepped[0])
+		_batch_speeds.append_array(stepped[1])
+		_batch_deltas.append_array(stepped[2])
+	if lap != 0: FcFrameProbe.lap(&"r_anim", lap)
 	_apply_queued_anim()
 	lap = Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	for k in range(0, due.size(), 3):
-		if (int(due[k + 1]) & 2) == 0:
-			continue
-		var i := int(due[k])
-		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body):
-			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
-	if _rows_on:
-		_rows_tail()
-		_rows_done(n)
+	_render.crowd_close(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, GSPlayerAnimState.DEAD)
 	_q_rest.fill(null)
 	_q_rest_drawn.fill(null)
+	_rows_on = false
+	_row_bodies = _row_nobody
 	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
 
 

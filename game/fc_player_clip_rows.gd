@@ -4,16 +4,6 @@ extends "fc_player_render_state.gd"
 ## A settled remote body's clip rows: gs-sim keeps the stride, the moves, the last shot and the motion numbers its
 ## figure reads from frame to frame, and hands the script only the clips that step and what changed about them.
 
-## What the armed bodies' clips do this frame, five per body: its index in the crowd, the ground speed, the step, the
-## CLIP_* bits and the aim in radians.
-static var _row_clips := PackedFloat64Array()
-const CLIP_WIDTH := 5
-const CLIP_AIM := 1
-const CLIP_SPRINT := 2
-const CLIP_SPRINTING := 4
-const CLIP_SWING := 8
-const CLIP_MOVE_SHIFT := 4
-const CLIP_MOVES: Array[StringName] = [&"", &"dash", &"launch", &"wall_jump"]
 static var _clip_nums := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 ## The figure methods a step no longer calls every frame: a figure whose script replaces one keeps the script's step.
 const CLIP_HOOKS: PackedStringArray = ["set_motion", "aim", "set_hold"]
@@ -81,20 +71,3 @@ func _clip_take_back() -> void:
 	_move_walls = int(s[7])
 	if not is_nan(s[8]):
 		_stride_v = Vector3(s[8], s[9], s[10])
-
-
-## One clip gs-sim worked out: the figure is told what changed, then steps.
-# hot-script: calls the figure node with only what gs-sim says changed
-func _clip_step(speed: float, delta: float, events: int, aim: float) -> void:
-	_stride_frame = Engine.get_process_frames()
-	if events != 0:
-		var move := (events >> CLIP_MOVE_SHIFT) & 3
-		if move != 0:
-			_figure_move(CLIP_MOVES[move])
-		if (events & CLIP_SPRINT) != 0:
-			figure.sprinting = (events & CLIP_SPRINTING) != 0
-		if (events & CLIP_AIM) != 0:
-			figure.aim(aim)
-		if (events & CLIP_SWING) != 0:
-			_strike_figure()
-	_step_figure(speed, delta)
