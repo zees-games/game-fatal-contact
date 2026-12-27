@@ -696,6 +696,9 @@ func _on_read(data: PackedByteArray, path: String, width: int, height: int) -> v
 func _save(image: Image, path: String) -> void:
 	if image == null:
 		return
+	# A finished task holds its image until it is waited for: unreaped, a full run keeps ~10 GB and is OOM-killed.
+	while not _jobs.is_empty() and WorkerThreadPool.is_task_completed(_jobs[0]):
+		WorkerThreadPool.wait_for_task_completion(_jobs.pop_front())
 	_jobs.append(WorkerThreadPool.add_task(func() -> void: var _e := image.save_jpg(path, 0.9)))
 
 
@@ -718,7 +721,7 @@ func _finish(seconds: float) -> void:
 	var meta := {
 		"course_version": version, "plan": "weapons" if _weapons else "course", "map": String(Course.MAP), "date": Time.get_datetime_string_from_system(true),
 		"commit": OS.get_environment("MOTION_COMMIT"), "engine": Engine.get_version_info().string,
-		"renderer": RenderingServer.get_video_adapter_name(), "stalled_readbacks": _stalled, "size": str(_o.size), "views": Array(_views), "bots": int(_o.bots),
+		"renderer": RenderingServer.get_video_adapter_name(), "stalled_readbacks": _stalled, "peak_static_mb": OS.get_static_memory_peak_usage() / 1048576, "size": str(_o.size), "views": Array(_views), "bots": int(_o.bots),
 		"segments_only": str(_o.segments), "lag_ms_each_way": float(_o.lag), "jitter_ms": float(_o.jitter), "loss_each_way": float(_o.loss),
 		"relay": {"up": _relay.up.describe(), "down": _relay.down.describe()} if _relay != null else {},
 		"wall_seconds": seconds, "course_seconds": float(_length()) / Course.TICK_RATE, "clip_fps": rates,
