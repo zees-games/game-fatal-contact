@@ -5,13 +5,16 @@ extends GSSpawnDirector
 
 ## `(at: Vector3, enemies: Array) -> bool`: whether any enemy sees a site, all of them asked at once (and remembered).
 var seen_any_fn: Callable
+## GSSpawnScoring's `scatter_draw`: every draw of a pick and its sight questions in one native call, empty to draw in script.
+var draw_clear_fn: Callable
 ## The `can_see_fn` [member seen_any_fn] answers for. A replaced `can_see_fn` is asked enemy by enemy.
 var paired_fn: Callable
 
 
-func _init(seen_any: Callable = Callable(), paired: Callable = Callable()) -> void:
+func _init(seen_any: Callable = Callable(), paired: Callable = Callable(), draw_clear: Callable = Callable()) -> void:
 	seen_any_fn = seen_any
 	paired_fn = paired
+	draw_clear_fn = draw_clear
 
 
 ## gs-spawn asks `site_seen` once a site where it knows the key.
@@ -19,6 +22,7 @@ func _context(request: GSSpawnRequest) -> Dictionary:
 	var context := super(request)
 	if seen_any_fn.is_valid() and paired_fn.is_valid() and can_see_fn == paired_fn:
 		context["site_seen"] = seen_any_fn
+		context["scatter_draw"] = draw_clear_fn
 	return context
 
 

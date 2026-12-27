@@ -19,6 +19,10 @@ const ARSENAL_HOOKS: PackedStringArray = ["current_slot"]
 ## Flags of [code]throwers[/code]: the throwable is up, its last throw's trigger is still down.
 const IN_HAND := 1
 const LATCHED := 2
+## Flags of [code]behind[/code]: alive and written by a script, alive without a motor row, dead.
+const WRITTEN := 1
+const NO_ROW := 2
+const DEAD := 4
 
 var _native: Object = null
 var _missing := false
@@ -42,6 +46,12 @@ func ready() -> Object:
 func finds_throwers() -> Object:
 	var native := ready()
 	return native if native != null and native.has_method(&"throwers_of") else null
+
+
+## [method ready] when this gs-sim also finds the players a shot cannot meet by their motor row, else null.
+func finds_behind() -> Object:
+	var native := ready()
+	return native if native != null and native.has_method(&"behind") else null
 
 
 func clear() -> void:

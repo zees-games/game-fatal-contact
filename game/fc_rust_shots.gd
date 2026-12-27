@@ -12,6 +12,7 @@ const FC_SHOTS_SCRIPT := "res://game/fc_native_combat.gd"
 const LEVEL := 12
 const WORLD_API := 9
 const FcPlayerBody := preload("fc_player_sim.gd")
+const FcRosterGuns := preload("fc_roster_guns.gd")
 const CHANNEL := &"rust_tick"
 const FIRED := 44
 const COMMAND_LAG := 2
@@ -58,9 +59,17 @@ var _oldest_view := INF
 ## holds the same array, and empties it when the world made the target anew.
 var _stands: Dictionary[int, PackedFloat64Array] = {}
 var _keeps_stands := false
+## Whose standing may have moved since gs-combat last asked, and whose is worked out each time (loading, or guarded).
+var _stands_moved: Dictionary[int, bool] = {}
+var _stands_open: Dictionary[int, bool] = {}
+var _loading_heard: Callable = Callable()
 var _effects_heard: Object = null
 var _guard_heard: Object = null
 var _rate_seen := 0
+var _roster := FcRosterGuns.new()
+## Those dead when the rows were last looked over, when gs-sim looked ([member _dead_known]).
+var _dead: Array[int] = []
+var _dead_known := false
 
 
 func open(world: Object) -> void:
@@ -277,9 +286,25 @@ func _run(from: int, end: int) -> void:
 
 ## The world traces players by their motor rows and does not see one whose row is behind its state: writes the rows a script
 ## changed. False: a living player has no row to write (a lag-compensated mover, run by the script motor).
+# native-twin: GSSimRosterGuns.behind
 func _rows_current() -> bool:
 	var all := true
-	for id: int in _game.player_ids():
+	var ids: Array[int] = _game.player_ids()
+	var look := _roster.finds_behind()
+	_dead_known = look != null
+	_dead.clear()
+	if look != null:
+		var rows: PackedInt32Array = look.behind(ids, _game._players)
+		for at in range(0, rows.size(), 2):
+			var flags := rows[at + 1]
+			if flags & FcRosterGuns.NO_ROW != 0:
+				all = false
+			elif flags & FcRosterGuns.WRITTEN != 0:
+				_push_row.call(_game._players[ids[rows[at]]])  # perf-lint: allow dynamic_call only a player a script wrote, on a tick with a shot
+			if flags & FcRosterGuns.DEAD != 0:
+				_dead.append(ids[rows[at]])
+		return all
+	for id in ids:
 		var p: FcPlayerBody = _game._players[id]
 		if not p.health.alive:
 			continue
@@ -295,6 +320,11 @@ func _rows_current() -> bool:
 ## player's row is not kept up.
 func _may_trade() -> bool:
 	if _oldest_view == INF:
+		return false
+	if _dead_known:
+		for id in _dead:
+			if float(_game._died_tick.get(id, -1)) >= _oldest_view:
+				return true
 		return false
 	for id: int in _game.player_ids():
 		var p: FcPlayerBody = _game._players[id]
@@ -322,9 +352,12 @@ func _hear_standings() -> void:
 	var effects: GSEffectManager = _game.effects.manager if _game.effects != null else null
 	var guard := _guard()
 	var rate: int = _game.tick_rate
-	if effects == _effects_heard and guard == _guard_heard and rate == _rate_seen:
+	if effects == _effects_heard and guard == _guard_heard and rate == _rate_seen and _game.loading_fn == _loading_heard:
 		return
 	_stands.clear()
+	_stands_moved.clear()
+	_stands_open.clear()
+	var tells := _hear_loading()
 	_rate_seen = rate
 	if effects != _effects_heard:
 		if is_instance_valid(_effects_heard) and _effects_heard.is_connected(&"scales_changed", _on_scales_changed):
@@ -340,20 +373,57 @@ func _hear_standings() -> void:
 			var _c := guard.granted.connect(_on_guard_granted)
 	_keeps_stands = (effects == null or (effects.get_script() == GSEffectManager and effects.has_signal(&"scales_changed"))) \
 			and (guard == null or guard.get_script() == GSSpawnProtection)
+	if &"standing_moved" in native:
+		native.standing_moved = _standings_moved if _keeps_stands and tells else Callable()
+		native.ask_all()
+
+
+## Follows who is loading; false when the game's hook has no signal to say so. Only gs-game's roster is known to.
+func _hear_loading() -> bool:
+	var was: Object = _loading_heard.get_object()
+	if is_instance_valid(was) and was.has_signal(&"loading_changed") and was.is_connected(&"loading_changed", _on_loading_changed):
+		was.disconnect(&"loading_changed", _on_loading_changed)
+	_loading_heard = _game.loading_fn
+	if not _loading_heard.is_valid():
+		return true
+	var roster := _loading_heard.get_object() as GSGameRoster
+	if roster == null or roster.get_script() != GSGameRoster or _loading_heard != roster.is_loading:
+		return false
+	return roster.loading_changed.connect(_on_loading_changed) == OK
+
+
+func _on_loading_changed(entity: int, _loading: bool) -> void:
+	_stands_moved[entity] = true
 
 
 func _on_scales_changed(entity: int) -> void:
 	var _had := _stands.erase(entity)
+	_stands_moved[entity] = true
 
 
 func _on_guard_granted(key: String, _until_tick: int) -> void:
-	var _had := _stands.erase(key.to_int())
+	var entity := key.to_int()
+	var _had := _stands.erase(entity)
+	_stands_moved[entity] = true
+
+
+## gs-combat's `standing_moved`: everybody else's row is the one [method _standing] gave last.
+func _standings_moved() -> PackedInt64Array:
+	if _stands_moved.is_empty() and _stands_open.is_empty():
+		return PackedInt64Array()
+	_stands_moved.merge(_stands_open)
+	var ids := PackedInt64Array(_stands_moved.keys())  # perf-lint: allow alloc only while somebody's standing moves
+	_stands_moved.clear()
+	_stands_open.clear()
+	return ids
 
 
 ## What gs-combat asks of every target on a tick with a shot. A row stands until something it is made of moves; one still under
 ## spawn protection, or loading, is worked out each time (protection can be dropped without a word).
 func _standing(id: int) -> PackedFloat64Array:
 	var harmable: bool = _game.can_be_harmed(id)
+	if not harmable:
+		_stands_open[id] = true
 	if not harmable or not _keeps_stands:
 		return _stand(id, harmable)
 	if _stands.has(id):
@@ -363,6 +433,8 @@ func _standing(id: int) -> PackedFloat64Array:
 	elif _stands.size() >= STANDINGS_KEPT:
 		_stands.clear()
 	var row := _stand(id, harmable)
+	if row[3] > _tick:
+		_stands_open[id] = true
 	_stands[id] = row
 	return row
 

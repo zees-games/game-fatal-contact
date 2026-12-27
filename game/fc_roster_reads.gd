@@ -16,9 +16,12 @@ const PLAYER_HOOKS: PackedStringArray = ["head_gate", "use_hull_world", "is_aliv
 const HULL := 6
 
 var _native: Object = null
+var _no_records := {}
 var _missing := false
 var _has_living := -1
 var _has_bodies := -1
+## gs-sim's 133: the map bodies' sides with them, and crouched heights in [method hulls].
+var _has_sides := -1
 
 
 ## The native reads, or null when they are off or gs-sim lacks them.
@@ -74,13 +77,29 @@ func bodies(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictiona
 	return native.bodies(ids, players, into) if _has_bodies == 1 else null
 
 
+## [method bodies] with their sides, as the map world's list: "team" is what [param sides] has for the side of the player's
+## record in [param board] (null: everybody is side 0). Null when gs-sim cannot, or a player has no Dictionary yet.
+func bodies_sided(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictionary], board: GSScoreboard, sides: Dictionary[int, int]) -> Variant:
+	var native := ready()
+	if native == null or not _sided():
+		return null
+	return native.bodies_sided(ids, players, into, board._records if board != null else _no_records, sides)
+
+
+func _sided() -> bool:
+	if _has_sides < 0:
+		_has_sides = 1 if ClassDB.class_has_method(&"GSSimRosterReads", &"bodies_sided") else 0
+	return _has_sides == 1
+
+
 ## Files [param roster] in [param world] by roster index and returns the slots `GSSimHullWorld.begin` takes: where each player
 ## stands, its hull's size, and 1 there | 2 alive | 4 its body gathers from the world. With [param bind] a body does, unless
 ## [param lagged] and [param lags] (by id; invalid: everybody) says that player is lag-compensated.
 func hulls(roster: Array[FcPlayer], ids: PackedInt64Array, world: Object, bind: bool, lagged: bool, lags: Callable) -> PackedFloat64Array:
 	var native := ready()
 	if native != null:
-		return _crouched(native.hulls(roster, ids, world, bind, lagged, lags), roster)
+		var filed: PackedFloat64Array = native.hulls(roster, ids, world, bind, lagged, lags)
+		return filed if _sided() else _crouched(filed, roster)
 	var data := PackedFloat64Array()
 	data.resize(roster.size() * HULL)
 	var lags_known := lags.is_valid()
@@ -109,8 +128,7 @@ func hulls(roster: Array[FcPlayer], ids: PackedInt64Array, world: Object, bind: 
 	return _crouched(data, roster)
 
 
-## A crouched player's hull is as tall as they are crouched. Done here over both readers, so a gs-sim that files
-## standing heights and the script agree.
+## A crouched player's hull is as tall as they are crouched, for the script loop and for a gs-sim that files standing heights.
 # hot-script: a property read a player, a write for the crouched ones only
 func _crouched(data: PackedFloat64Array, roster: Array[FcPlayer]) -> PackedFloat64Array:
 	for i in range(roster.size()):

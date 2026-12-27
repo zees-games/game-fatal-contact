@@ -29,7 +29,7 @@ var _seen := {}
 var _seen_tick := -1
 ## Whether no script replaces [constant SIGHT_HOOKS]: 1 or 0, -1 not asked yet.
 var _sight_stock := -1
-const SIGHT_HOOKS: PackedStringArray = ["_traced_sight", "_can_see_site"]
+const SIGHT_HOOKS: PackedStringArray = ["_traced_sight", "_can_see_site", "_site_seen_by_any"]
 
 
 ## The gs-team side for one of gs-match's team ids. [b]An id, not an index[/b]: gs-match's `standard_pair()` is Red `1` and Blue `2`, a spectator team `31`; treating `team_of()`'s answer as a position would put team 1 on gs-team's first side by luck and a spectator nowhere.
@@ -155,6 +155,22 @@ func _native_sight(tick: int) -> Object:
 	if _sight_stock == 0:
 		return null
 	return (trace as FcGlassTrace).spawn_sight(tick, FcPlayer.eye_height())
+
+
+## A scatter pick's draws ([member FcSpawnDirector.draw_clear_fn]) with [method _site_seen_by_any] asked of each site, in one
+## native call over an imported map's trace. Empty where the script draws.
+# native-twin: GSSimSpawnSight.draw_clear
+func _draw_clear(weights: PackedFloat64Array, total: float, sites: PackedVector3Array, enemies: PackedVector3Array, budget: int, rng: RandomNumberGenerator) -> PackedFloat64Array:
+	if game == null or game.combat == null or game.combat.trace is GSTraceFlat:
+		return PackedFloat64Array()
+	var native := _native_sight(game.current_tick())
+	if native == null or not native.has_method(&"draw_clear"):  # perf-lint: allow dynamic_call once a spawn
+		return PackedFloat64Array()
+	var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	var found: PackedFloat64Array = native.draw_clear(weights, total, sites, enemies, budget, rng)
+	(game.combat.trace as FcGlassTrace).tell_sight_rays()
+	if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
+	return found
 
 
 ## Whether any of [param enemies] can see a site at [param at]: [method _can_see_site]'s answer for each, the same

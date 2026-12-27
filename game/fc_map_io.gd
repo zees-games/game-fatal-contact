@@ -124,11 +124,16 @@ func tick() -> void:
 
 ## GS-map body dictionaries for the living players; `body` is the player id. The dictionaries and the array are the
 ## same ones every tick: copy what must outlive it.
+# native-twin: GSSimRosterReads.bodies_sided
 func bodies() -> Array:
 	_living.clear()
 	_source_teams.clear()
 	if game == null:
 		return _living
+	if _sides_known():
+		var sided: Variant = game._reads.bodies_sided(game.player_ids(), game._players, _body_of, _board(), _source_teams)
+		if sided != null:
+			return sided
 	var living: Variant = game._reads.bodies(game.player_ids(), game._players, _body_of)
 	if living != null:
 		for id: int in living as PackedInt32Array:
@@ -143,6 +148,22 @@ func bodies() -> Array:
 		_measure(id, p)
 		_take_side(id)
 	return _living
+
+
+## Fills [member _source_teams] for every side in play. False off the authority, whose sides are the replicated ones.
+# hot-script: one pass over the sides in play (two to four) once a tick, not over the players
+func _sides_known() -> bool:
+	if not game.is_authority:
+		return false
+	for side: GSTeam in game.teams():
+		_source_teams[side.id] = source_team_of(side.id)
+	return true
+
+
+# hot-script: one lookup a tick, no loop
+func _board() -> GSScoreboard:
+	var node: GSMatch = game.match_node
+	return node.teams.scoreboard if node != null and node.teams != null else null
 
 
 func _measure(id: int, p: FcPlayer) -> void:

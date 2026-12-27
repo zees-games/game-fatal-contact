@@ -320,7 +320,7 @@ const SPAWN_MODES := ["avoid", "weighted", "furthest", "random"]
 
 
 func _build_spawns() -> void:
-	spawns = FcSpawnDirector.new(_site_seen_by_any, _can_see_site)
+	spawns = FcSpawnDirector.new(_site_seen_by_any, _can_see_site, _draw_clear)
 	spawns.name = "Spawns"
 	spawns.tick_rate = game.tick_rate
 	spawns.register_service = false

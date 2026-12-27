@@ -86,7 +86,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	hulls.clear()
 	_map = null
 	var how := wants(lending)
-	if how == 0:
+	if how == 0 or ids.is_empty() or _map_acts(players[ids[0]]):
 		return
 	var settles := (how & 1) != 0
 	var turns_on := (how & 2) != 0
@@ -126,6 +126,12 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 			player._settled_tick = -1
 		if turns_on and answer != 0.0:
 			player._quiet_tick = tick
+
+
+## Whether [param player]'s map has mechanics that act on its players, on which [method _body_may] refuses everybody.
+func _map_acts(player: FcPlayerBody) -> bool:
+	var map: FcMap = player._map
+	return map != null and map.mechanics != null and map.mechanics.acts()
 
 
 ## The rows gs-sim answered, or none when [param answer] is no array. A panic in the native call is caught and answers null: a debug build

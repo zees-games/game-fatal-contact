@@ -1,6 +1,7 @@
 extends Node
 
 const FcBots := preload("../game/fc_bots.gd")
+const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
@@ -273,17 +274,29 @@ func _make_soak(cfg: GSBotSoakConfig, map: FcMap, world: FcBots.World) -> GSBotS
 	return soak
 
 
+## Every bot's commands, made by the call the net bridge makes, so a capture here measures the server's own path.
+func _think() -> void:
+	var players: Array[FcPlayer] = []
+	var minds: Array[FcBots.Mind] = []
+	for player: FcPlayer in _game.players():
+		players.append(player)
+		minds.append(_minds[player.player_id])
+	FcBots.rest_held(players, minds, _tick, TICK_RATE)
+	var made: Array = FcBotThreads.think_all(_game, players, minds, _tick, float(TICK_RATE)) if FcBotThreads.takes(players.size()) else []
+	for i in players.size():
+		var pair: Array = made[i] if not made.is_empty() else FcBots.think(_game, players[i], minds[i], _tick, float(TICK_RATE))
+		if _lag > 0.0:
+			var late: Array = []
+			late.assign(pair)
+			late.append_array([_lag, _tick])
+			pair = late
+		_commands[players[i].player_id] = pair
+
+
 func _step(_delta: float) -> void:
 	_commands.clear()
 	var t_think := Time.get_ticks_usec()
-	for player in _game.players():
-		if player.is_alive():
-			_commands[player.player_id] = FcBots.think(_game, player, _minds[player.player_id], _tick, float(TICK_RATE))
-			if _lag > 0.0:
-				var late: Array = []
-				late.assign(_commands[player.player_id])
-				late.append_array([_lag, _tick])
-				_commands[player.player_id] = late
+	_think()
 	FcFrameProbe.add(&"soak_think", t_think)
 	var t_tick := Time.get_ticks_usec()
 	if _shots != null:

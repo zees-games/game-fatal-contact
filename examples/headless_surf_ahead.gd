@@ -10,7 +10,7 @@ const FcSurf := preload("../game/fc_surf.gd")
 const TICK_RATE := 66
 const RIDE_MAP := &"surf_ski_2"
 const SECTIONS := 1
-const CHECKS := 5
+const CHECKS := 6
 ## Ticks ridden down each edge, and how far beside the lip the off-line rides start (they make the pilot veto).
 const RIDE_TICKS := 400
 const OFFSETS: Array[Vector3] = [Vector3.ZERO, Vector3(0.6, 0.0, 0.3), Vector3(-0.9, 0.2, -0.5)]
@@ -18,7 +18,8 @@ const OFFSETS: Array[Vector3] = [Vector3.ZERO, Vector3(0.6, 0.0, 0.3), Vector3(-
 var _surf: FcSurf = null
 var _forecasts := 0
 var _vetoes := 0
-var _usec := [0, 0]
+var _drove := 0
+var _usec := [0, 0, 0]
 
 
 func _ready() -> void:
@@ -68,17 +69,23 @@ func _run() -> void:
 	_check(native == rides, "every ride's futures ran natively (%d of %d)" % [native, rides])
 	_check(same == rides, "every ride is the same in both (%d of %d)" % [same, rides])
 	_check(_forecasts > 0, "the rides looked ahead (%d ticks)" % _forecasts)
+	if ClassDB.class_exists(&"GSSimSurfPilot"):
+		_check(_drove > 0, "gs-sim drove whole pilots (%d ticks)" % _drove)
+	else:
+		_check(_drove == 0, "no GSSimSurfPilot in this build, every pilot is the script's")
 	_check(_vetoes > 0, "and some were vetoed (%d ticks tried)" % _vetoes)
-	print("  cost  rides with the look-ahead in script %.1f ms, native %.1f ms" % [_usec[0] / 1000.0, _usec[1] / 1000.0])
+	print("  cost  rides with the look-ahead in script %.1f ms, native %.1f ms, the whole pilot native %.1f ms (%d ticks)"
+		% [_usec[0] / 1000.0, _usec[1] / 1000.0, _usec[2] / 1000.0, _drove])
 	_done()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-## Rides [param edge] from [param offset] beside its lip twice, in script and native: [ran natively, the same].
+## Rides [param edge] from [param offset] beside its lip three times: in script, with native look-aheads, and with
+## the whole pilot native (where the library has it): [ran natively, the same].
 func _compare(edge: FcSurf.Edge, offset: Vector3) -> Array:
 	var riders: Array[GSBotSurfPilot] = []
 	var states: Array[GSFpsState] = []
-	for native: bool in [false, true]:
+	for way in 3:
 		var controller: Variant = _game.player_for(1).controller
 		controller.teleport(edge.from + offset, edge.course.start_yaw, 0.0)
 		var rider := GSBotSurfPilot.new().share_cache(edge.cache)
@@ -86,18 +93,20 @@ func _compare(edge: FcSurf.Edge, offset: Vector3) -> Array:
 		rider.sim = _surf._sim_for(edge, controller)
 		rider.tracking = false
 		rider.score = edge.course.score
-		rider.native_ahead = native
+		rider.native_ahead = way > 0
+		rider.native_drive = way == 2
 		rider.reset()
 		riders.append(rider)
 		states.append(controller.state.duplicate_state())
 	var ran := false
 	for t in RIDE_TICKS:
-		var event := [0, 0]
-		for i in 2:
+		var event := [0, 0, 0]
+		for i in 3:
 			var began := Time.get_ticks_usec()
 			var cmd: GSFpsCommand = riders[i].command(states[i])
 			_usec[i] += Time.get_ticks_usec() - began
 			event[i] = riders[i].sim.step(states[i], cmd)
+		_drove += int(riders[2]._drive != null)
 		ran = ran or (riders[1]._ahead_ok and riders[1].sim._ahead != null)
 		var why := _difference(riders, states, event)
 		if why != "":
@@ -112,17 +121,21 @@ func _compare(edge: FcSurf.Edge, offset: Vector3) -> Array:
 
 ## The first thing the two rides differ in, or nothing.
 func _difference(riders: Array[GSBotSurfPilot], states: Array[GSFpsState], event: Array) -> String:
-	if event[0] != event[1]:
+	if event[0] != event[1] or event[0] != event[2]:
 		return "event %s" % [event]
 	for p: Dictionary in states[0].get_property_list():
 		if not (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE):
 			continue
 		var a: Variant = states[0].get(p["name"])
 		var b: Variant = states[1].get(p["name"])
-		if not (a is Object) and var_to_bytes(a) != var_to_bytes(b):
-			return "state.%s %s, native %s" % [p["name"], a, b]
+		var c: Variant = states[2].get(p["name"])
+		if not (a is Object) and (var_to_bytes(a) != var_to_bytes(b) or var_to_bytes(a) != var_to_bytes(c)):
+			return "state.%s %s, native %s, driven %s" % [p["name"], a, b, c]
 	for name: StringName in [&"_pred_p", &"_pred_v", &"_pred_head", &"_override", &"_override_left", &"_end_event",
 			&"checks", &"vetoes", &"hopeless", &"resyncs", &"lookahead_ticks", &"veto_ticks"]:
 		if var_to_bytes(riders[0].get(name)) != var_to_bytes(riders[1].get(name)):
 			return "pilot %s" % name
+	for name: StringName in [&"checks", &"vetoes", &"hopeless", &"resyncs", &"lookahead_ticks", &"veto_ticks"]:
+		if riders[0].get(name) != riders[2].get(name):
+			return "driven pilot %s %s, script %s" % [name, riders[2].get(name), riders[0].get(name)]
 	return ""
