@@ -2,7 +2,9 @@
 # The animation review loop's capture step (docs/anim-review.md): plays every first-person clip of the named weapons, writes
 # labelled contact sheets per weapon and clip (first person, behind-right, opponent), one side-by-side clip per animation
 # (<weapon>/<clip>.mp4 at --fps, default 60) and a PASS/FAIL report from the glitch metrics.
-#   tools/anim_review.sh <game-dir> <weapon[,weapon]|all> [--anim reload_empty[,draw]] [--avatar] [--unarmed] [--wallrun] [--fps 60] [--frames] [--soft] [--team red|blue] [--fit optic=holo,muzzle=suppressor]
+#   tools/anim_review.sh <game-dir> <weapon[,weapon]|all> [--anim reload_empty[,draw]] [--all] [--avatar] [--unarmed] [--wallrun] [--fps 60] [--frames] [--soft] [--team red|blue] [--fit optic=holo,muzzle=suppressor]
+# --all is the whole list every weapon must have (tools/anim_review_all.gd): with sprint, walk, both fire modes, alternate fire,
+# melee, throw, one ADS clip per sight and one idle clip per attachment slot, each n/a or MISSING where it does not apply.
 # --team plays team deathmatch on that side, so the views show its team body (docs/client.md, Avatars).
 # --avatar adds the locomotion clips (avatar_walk, _strafe, _run, _crouch, _crouch_walk, _jump, _back, _death) with the weapon held.
 # --wallrun adds avatar_wallrun_left and _right: a sprint and jump along a lab wall into FC's auto wall run.
@@ -35,6 +37,7 @@ while (($#)); do
     --frames) frames=1; shift ;;
     --team) team=(--team "$2"); shift 2 ;;
     --fit) fit=(--fit "$2"); shift 2 ;;
+    --all) anims=all; shift ;;
     *) echo "anim_review.sh: unknown argument $1 (weapons and clips are one comma list each: launcher,knife)" >&2; exit 2 ;;
   esac
 done
@@ -50,7 +53,8 @@ rc=0
 pick=()
 [[ $weapons == all ]] || pick=(--only "$weapons")
 drive=(--shot tools/anim_review_shot.sh --out "$out" --fps "$fps" --fresh "$weapons" --no-report)
-[[ $soft == 1 ]] && drive+=(--soft)
+# Software frames are not evidence: without --soft the run needs a GPU box or stops (exit 76).
+if [[ $soft == 1 ]]; then drive+=(--soft); else drive+=(--require-gpu); fi
 # gs-game's driver routes the shot to a GPU box (heavy here when none takes it), files the clips as <weapon>/<clip>.mp4
 # and leaves report.md to the report below.
 bash addons/gs_game/tools/gs_game_visual_qa.sh "${drive[@]}" -- --anims "$anims" "${pick[@]}" "${team[@]}" "${fit[@]}" || rc=$?
@@ -59,7 +63,10 @@ import json, math, os, sys
 out, log, all_frames = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
 fps = sys.argv[4]
 rows, per_clip = [], {}
+errors = []
 for line in open(log, errors="replace"):
+    if "SCRIPT ERROR" in line:
+        errors.append(line.strip())
     if line.startswith("ANIMREVIEW {"):
         rows.append(json.loads(line[len("ANIMREVIEW "):]))
     elif line.startswith("ANIMFRAMES {"):
@@ -104,8 +111,9 @@ for r in sorted(rows, key=lambda r: (r["weapon"], r["anim"])):
     lines.append("| %s | %s | %s | %s | %s |" % (r["weapon"], r["anim"], verdict, why,
         " | ".join(os.path.abspath(f) if os.path.exists(f) else "missing" for f in files)))
 for r in sorted(skipped, key=lambda r: (r["weapon"], r["anim"])):
-    lines.append("| %s | %s | %s | %s | | | | |" % (r["weapon"], r["anim"], "MISSING" if r["anim"] == "inspect" else "N/A", r.get("why") or r.get("status")))
-lines += ["", "%d clips, %d FAIL, %d not playable" % (len(rows), fails, len(skipped))]
+    lines.append("| %s | %s | %s | %s | | | | |" % (r["weapon"], r["anim"], "MISSING" if r.get("status") == "missing" or r["anim"] == "inspect" else "N/A", r.get("why") or r.get("status")))
+missing = sum(1 for r in skipped if r.get("status") == "missing")
+lines += ["", "%d clips, %d FAIL, %d MISSING, %d not playable" % (len(rows), fails, missing, len(skipped))] + errors[:5]
 open(os.path.join(out, "report.md"), "w").write("\n".join(lines) + "\n")
 for r in sorted(rows, key=lambda r: (r["weapon"], r["anim"])):
     frames = per_clip.get((r["weapon"], r["anim"]))
@@ -119,7 +127,9 @@ for r in sorted(rows, key=lambda r: (r["weapon"], r["anim"])):
         print("\n== %s %s %s: %s" % (r["weapon"], r["anim"], "PASS" if r["pass"] else "FAIL", "; ".join(r["fail"]) or "clean"))
         for row in t:
             print("  ".join(v.rjust(w) for v, w in zip(row, width)).rstrip())
-print("anim_review: %d clips, %d PASS, %d FAIL; report %s" % (len(rows), len(rows) - fails, fails, os.path.abspath(os.path.join(out, "report.md"))))
+print("anim_review: %d clips, %d PASS, %d FAIL, %d MISSING; report %s" % (len(rows), len(rows) - fails, fails, missing, os.path.abspath(os.path.join(out, "report.md"))))
+if errors:
+    sys.exit("anim_review: script errors, first: %s" % errors[0])
 if not rows and not skipped:
     sys.exit("anim_review: nothing captured (see %s; llvmpipe crashes, so wait for a GPU box with GPU_SHOT_WAIT)" % log)
 PY

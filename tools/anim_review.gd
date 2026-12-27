@@ -9,6 +9,7 @@ const FcAttach := preload("../game/fc_attach.gd")
 const ClipRules := preload("fc_clip_rules.gd")
 const ModelChecks := preload("fc_view_model_checks.gd")
 const Moves := preload("anim_review_moves.gd")
+const All := preload("anim_review_all.gd")
 const Judge := preload("anim_review_judge.gd")
 ## Your own body draws only in the third-person view; the arms only in the first-person one.
 const BODY_LAYER := 1 << 18
@@ -31,6 +32,15 @@ var _isect_part := ""
 var _body_metrics := GSClipMetrics.new()
 var _clip_key := ""
 ## --fit optic=holo,muzzle=suppressor: the attachments every reviewed gun wears for every clip (it must offer them).
+## The first frame of the clip being sampled: the gun parts' resting pose.
+var _parts_base := {}
+## Failures a clip found while setting itself up, added to its verdict.
+var _extra_fail: Array[String] = []
+const STALL_MS := 120000
+var _script_errors: ScriptErrors
+var _watched_frames := 0
+var _watched_at := 0
+var _quitting := false
 var _fits := ""
 ## ModelChecks.model_facts per built weapon (instance id): they do not change over a clip.
 var _model_facts := {}
@@ -65,7 +75,7 @@ func _list_plan() -> void:
 		if def == null:
 			print("ANIMREVIEW " + JSON.stringify({"weapon": id_s, "status": "skip", "why": "unknown weapon"}))
 			continue
-		for a in anims:
+		for a in All.expand(anims, StringName(id_s), def):
 			var why := _skip_reason(a, StringName(id_s), def)
 			if why != "":
 				print("ANIMREVIEW " + JSON.stringify({"weapon": id_s, "anim": a, "status": "n/a", "why": why}))
@@ -87,6 +97,9 @@ func _skip_reason(a: String, id: StringName, def: GSWeaponDef) -> String:
 ## --team red|blue (or a team id) plays team deathmatch on that side, so the body and the arms are the side's team
 ## body (game/fc_team_bodies.gd); without it the lab is the free-for-all and the player's own look.
 func _before_lab(args: PackedStringArray) -> void:
+	_script_errors = ScriptErrors.new()
+	OS.add_logger(_script_errors)
+	var _watching := process_frame.connect(_watch)
 	_fits = _arg(args, "--fit", "")
 	var asked := _arg(args, "--team", "")
 	if asked == "":
@@ -139,6 +152,7 @@ func _save_frame(d: String, i: int, vp: Viewport = null) -> void:
 		return
 	if i == 0:
 		_frames.clear()
+		_parts_base.clear()
 		_body_metrics = GSClipMetrics.new()
 		# The outside views draw one frame behind a clip's first staging (the last clip's gun, or the camera inside a wall):
 		# one staged draw before frame 0 is saved.
@@ -260,6 +274,7 @@ func _sample(time: float) -> Dictionary:
 		var q := local.basis.get_rotation_quaternion()
 		out["weapon_q"] = [snappedf(q.x, 0.00001), snappedf(q.y, 0.00001), snappedf(q.z, 0.00001), snappedf(q.w, 0.00001)]
 		out["weapon_id"] = weapon.get_instance_id()
+		All.probe(me, weapon, _parts_base, out)
 		var gun := ModelChecks.parts(weapon)
 		var box := ModelChecks.camera_box(to_cam, gun)
 		if not box.is_empty():
@@ -399,17 +414,48 @@ func _inside_weapon(weapon: Node3D, at: Dictionary, sides: Array = [".R", ".L"])
 	return worst
 
 
+func _first_person(id: StringName, def: GSWeaponDef, wdir: String, anims: PackedStringArray) -> void:
+	await super._first_person(id, def, wdir, All.expand(anims, id, def))
+
+
+## A script error, or two minutes with no new frame (a clip's coroutine died), ends the run instead of hanging it.
+func _watch() -> void:
+	var now := Time.get_ticks_msec()
+	if _frames_saved != _watched_frames or _watched_at == 0:
+		_watched_frames = _frames_saved
+		_watched_at = now
+	var why := _script_errors.first
+	if why == "" and _frames_saved > 0 and now - _watched_at > STALL_MS:
+		why = "no new frame for %d s" % (STALL_MS / 1000)
+	if why != "" and not _quitting:
+		_quitting = true
+		printerr("anim_review: SCRIPT ERROR or stall, quitting: %s" % why)
+		print("ANIMREVIEW " + JSON.stringify({"weapon": "-", "anim": "run", "status": "missing", "why": why}))
+		quit(3)
+
+
+class ScriptErrors extends Logger:
+	var first := ""
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool, type: int,
+			_backtraces: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_SCRIPT and first == "":
+			first = "%s:%d %s" % [file, line, rationale if rationale != "" else code]
+
+
 ## A clip the lab cannot play (no magazine, no sights, no inspect animation) is still a line of the report.
 func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String, other_slot: int) -> Dictionary:
 	var res: Dictionary
-	var why := _skip_reason(a, id, def)
+	var why := "" if All.handles(a, def) else _skip_reason(a, id, def)
 	if why != "":
 		print("ANIMREVIEW " + JSON.stringify({"weapon": str(id), "anim": a, "status": "n/a", "why": why}))
 		return {"status": "n/a", "why": why}
 	if _fits != "":
 		await _ensure_in_hand(me, id, def)
 		await _wear_fits(me, id)
-	if a == "avatar_death":
+	if All.handles(a, def):
+		res = await All.clip(self, a, me, id, def, wdir)
+	elif a == "avatar_death":
 		res = await _death_clip(me, id, def, wdir)
 	elif AVATAR_ANIMS.has(a):
 		res = await _avatar_clip(a, me, id, def, wdir)
@@ -557,6 +603,11 @@ func _finish_clip(wdir: String, key: String, count: int) -> void:
 	verdict["anim"] = key.trim_prefix("fp_")
 	verdict["frames"] = count
 	verdict["fps"] = fps
+	(verdict["fail"] as Array).append_array(All.checks(_frames, verdict["anim"], StringName(verdict["weapon"]),
+		AwWeaponCatalogue.table()[StringName(verdict["weapon"])]))
+	(verdict["fail"] as Array).append_array(_extra_fail)
+	All.excuse(verdict["fail"], AwWeaponCatalogue.table()[StringName(verdict["weapon"])])
+	_extra_fail.clear()
 	for row in _body_metrics.evaluate({}):
 		if row["check"] == "pop" and not row.get("skip", false):
 			verdict["tp_pop"] = row["value"]

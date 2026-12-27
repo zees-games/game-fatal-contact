@@ -38,6 +38,10 @@ A draw or holster is a real switch (`GSWeaponArsenal.select`, the holster then t
 - `--soft` keeps it on the local machine with software rendering. On dev02 that build crashes (signal 11 in llvmpipe), as `weapon_lab.gd` does too, so use the GPU route.
 - One weapon with one clip takes 1 to 3 minutes; every weapon with every clip takes much longer. Run it in the background and poll.
 
+## Every animation of every weapon
+
+`tools/anim_review.sh <game-dir> <weapon[,weapon]|all> --all` is the acceptance run for a weapon: one command plays every animation on the client's own player and view model, with no per-weapon scene to write. The list comes from the catalogue and the attachment catalogue (`tools/anim_review_all.gd`), so a new weapon or attachment is covered the day its row lands. Usage and how to read the report are in fc-weapons `docs/weapon-animation-review.md`.
+
 ## Scene matrix
 
 `godot --headless --path . --script res://tools/anim_review.gd -- --list` prints the plan without loading the game: one `VISUALQA_PLAN` row per weapon and clip, `fp_<clip>` and `tp_<clip>`, and an n/a row with the reason for a clip a weapon has none of (`tools/fc_clip_rules.gd`: no magazine, no sights, no cycle). gs-game's gate reads it with the other capture tools' plans:
