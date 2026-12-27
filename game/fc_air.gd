@@ -1,0 +1,288 @@
+extends Node
+## The match's weather and wind, one node on each end, made by [method FcGame.start_air].
+##
+## The server rolls a seed for each round (`sv_weather`, `sv_wind_*`) and [signal changed] tells the wire; every end
+## builds the same document from that seed, so the wind that moves a bullet is one function of the seconds since the
+## roll, on the server and in each client's mirror. What is drawn and heard of it is `fc_weather_view.gd`'s.
+## Disasters are `fc_disasters.gd`, made the first time they are on or a server announces one.
+
+const FcPaths := preload("fc_paths.gd")
+const DISASTERS_SCRIPT := "res://game/fc_disasters.gd"
+const DISASTERS_ADDON := "res://addons/natural_disasters/runtime/gs_disaster_manager.gd"
+
+## Seconds a density of 1 takes to cover the ground. The snow cover's own pace, so a late joiner's depth agrees.
+const SNOW_FILL_SEC := 180.0
+## The wind is read again this often, on the same ticks since the roll on every end.
+const WIND_TICKS := 8
+
+## The weather or the wind is another one now.
+signal changed()
+## A disaster message for every client. Server side.
+signal disaster_said(msg: Dictionary)
+## The disasters node was made.
+signal disasters_made()
+
+## The FcGame. Untyped so this file does not preload the scripts that lead to it.
+var game = null
+## True on a server and offline, where the weather is rolled.
+var authority := true
+
+# What the operator set.
+var weather: StringName = GSWeatherRandom.RANDOM
+var intensity := 1.0
+var change_sec := 0.0
+var fixed_seed := 0
+var wind_speed := -1.0
+var wind_dir := -1.0
+var wind_gust := -1.0
+var wind_random := true
+var disasters_on := false
+var disaster_frequency := 1.0
+
+# What is blowing now.
+var weather_seed := 0
+## The rolled kind, never "random"; &"off" for no weather and still air.
+var kind: StringName = &"off"
+var doc: Dictionary = {}
+## How deep the snow lay when this roll began, 0..1.
+var depth_at_start := 0.0
+var wind := Vector3.ZERO
+## The manager, director and hooks, or null.
+var disasters: Node = null
+
+var _parsed: GSWeatherDoc = null
+var _rate := 0.0
+var _start := 0.0
+var _now := 0.0
+var _slot := -1
+var _change_ticks := 0.0
+## The age the last roll was told with, until a step has a clock to set it by; -1 after.
+var _told_age := -1.0
+
+
+## Rolls the first weather and follows the rounds and maps. Server side.
+# hot-script: once per game
+func begin(owner: Node) -> void:
+	game = owner
+	game.match_state_changed.connect(_on_match_state)
+	game.map_changed.connect(func(_map: Variant) -> void: new_round())
+	new_round()
+
+
+## The weather and wind cvars, through FcModule's own `add_cvar`.
+# hot-script: cvar registration, once when the module registers
+func bind_cvars(module: Object) -> void:
+	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY
+	module.add_cvar("sv_weather", String(weather),
+		"Weather of each round: off, random, clear, rain, storm, snow, blizzard or fog", flags).changed.connect(
+		func(_old: String, text: String) -> void:
+			weather = StringName(text.strip_edges().to_lower())
+			reroll())
+	_number(module, "sv_weather_intensity", intensity, 0.0, "How heavy the weather is: 1 = as designed, 0 = none falls",
+		func(v: float) -> void: intensity = v)
+	_number(module, "sv_weather_change_sec", change_sec, 0.0, "Seconds between new weather within a round; 0 = one weather a round",
+		func(v: float) -> void: change_sec = v)
+	_number(module, "sv_weather_seed", fixed_seed, 0.0, "Seed of the weather and wind; 0 = a new one each round",
+		func(v: float) -> void: fixed_seed = int(v))
+	_number(module, "sv_wind_speed", wind_speed, -1.0, "Wind speed in m/s; -1 = as rolled with the weather",
+		func(v: float) -> void: wind_speed = v)
+	_number(module, "sv_wind_dir", wind_dir, -1.0, "Where the wind goes, degrees clockwise from north; -1 = as rolled",
+		func(v: float) -> void: wind_dir = v)
+	_number(module, "sv_wind_gust", wind_gust, -1.0, "How much the wind gusts, 0 to 1; -1 = as rolled",
+		func(v: float) -> void: wind_gust = v)
+	_number(module, "sv_wind_random", 1.0 if wind_random else 0.0, 0.0, "1 = every round rolls its wind, 0 = still air unless sv_wind_speed is set",
+		func(v: float) -> void: wind_random = v != 0.0)
+	module.add_cvar("sv_disasters", "1" if disasters_on else "0",
+		"Natural disasters (tornado, earthquake, thunderstorm, blizzard, gale) at random times and places", flags) \
+		.with_min(0.0).with_max(1.0).changed.connect(
+		func(_old: String, text: String) -> void:
+			disasters_on = text.to_int() != 0
+			sync_disasters())
+	module.add_cvar("sv_disasters_frequency", String.num(disaster_frequency),
+		"How often disasters come: 2 = twice as often, 0 = never by themselves", flags).with_min(0.0).changed.connect(
+		func(_old: String, text: String) -> void:
+			disaster_frequency = text.to_float()
+			sync_disasters())
+
+
+func _number(module: Object, cvar: String, value: float, least: float, help: String, set_fn: Callable) -> void:
+	module.add_cvar(cvar, String.num(value), help, GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY) \
+		.with_min(least).changed.connect(func(_old: String, text: String) -> void:
+			set_fn.call(text.to_float())
+			reroll())
+
+
+func _on_match_state(_from: int, to: int) -> void:
+	if to == GSMatch.State.LIVE:
+		new_round()
+
+
+## New weather on bare ground.
+func new_round() -> void:
+	depth_at_start = 0.0
+	_roll(_new_seed())
+	if disasters != null:
+		disasters.round_started()
+
+
+## The same seed under the operator's new settings; the snow that lies stays.
+func reroll() -> void:
+	if not authority or game == null:
+		return
+	depth_at_start = snow_depth()
+	_roll(fixed_seed if fixed_seed > 0 else weather_seed)
+
+
+func _new_seed() -> int:
+	return fixed_seed if fixed_seed > 0 else randi_range(1, 0x7fffffff)
+
+
+# hot-script: once per roll, a round or sv_weather_change_sec apart
+func _roll(next_seed: int) -> void:
+	_change_ticks = change_sec * _rate_hz()
+	var speed := wind_speed
+	if speed < 0.0 and not wind_random:
+		speed = 0.0
+	var rolled := &"off" if weather == &"off" else GSWeatherRandom.resolve(next_seed, weather)
+	_take(next_seed, rolled, intensity, speed, wind_dir, wind_gust, 0.0)
+
+
+## Everything after the roll, the same on both ends. [param since] is how long ago the roll was, in seconds.
+# hot-script: once per roll
+func _take(next_seed: int, rolled: StringName, power: float, speed: float, dir: float, gust: float, since: float) -> void:
+	weather_seed = next_seed
+	kind = rolled
+	_told = [next_seed, rolled, power, speed, dir, gust]
+	_start = _now - since * _rate_hz()
+	_told_age = since
+	_slot = -1
+	doc = {}
+	_parsed = null
+	_rate = -0.5
+	# Weather off still blows when the operator names a speed: sv_wind_speed is a rule about bullets.
+	if rolled != &"off" or speed > 0.0:
+		doc = GSWeatherRandom.with_wind(
+			GSWeatherRandom.roll(next_seed, rolled if rolled != &"off" else GSWeatherRandom.CLEAR, power), speed, dir, gust)
+		_rate = GSWeatherRandom.snow_rate(doc)
+		var read := GSWeatherDoc.parse(doc)
+		if read.ok:
+			_parsed = read.value
+		else:
+			GSLog.result(&"fc.air", "the rolled weather", read)
+	_blow()
+	changed.emit()
+
+
+## The arguments of the last roll, for the wire.
+var _told: Array = []
+
+
+# hot-script: one division for the callers above
+func _rate_hz() -> float:
+	return float(maxi(game.tick_rate, 1)) if game != null else 64.0
+
+
+## Seconds since the roll.
+# hot-script: constant work, one value a frame
+func age() -> float:
+	return maxf(_now - _start, 0.0) / _rate_hz()
+
+
+## How deep the snow lies now, 0..1.
+# hot-script: once per roll or message
+func snow_depth() -> float:
+	return clampf(depth_at_start + _rate * age() / SNOW_FILL_SEC, 0.0, 1.0)
+
+
+## What the snow cover's rate should be.
+func snow_rate() -> float:
+	return _rate
+
+
+## One tick: the wind for [param bullets], which are all the server's or all this client's mirrors.
+# hot-script: constant work a tick; the wind itself is worked out every WIND_TICKS
+func step(now_tick: float, bullets: GSWeaponBullets) -> void:
+	_now = now_tick
+	if _told_age >= 0.0:
+		# A client learns its clock here: weather can arrive before the first tick does.
+		if not authority:
+			_start = now_tick - _told_age * _rate_hz()
+		_told_age = -1.0
+	var slot := int((now_tick - _start) / WIND_TICKS)
+	if slot != _slot:
+		_slot = slot
+		_blow()
+		if authority and _change_ticks > 0.0 and now_tick - _start >= _change_ticks:
+			depth_at_start = snow_depth()
+			_roll(randi_range(1, 0x7fffffff))
+	# Handed over only when it changed or the bullets are another map's; gs-sim then bends every bullet by it.
+	if bullets != null and (wind != _wind_given or bullets.get_instance_id() != _wind_to):
+		_wind_given = wind
+		_wind_to = bullets.get_instance_id()
+		if &"wind" in bullets:
+			bullets.set(&"wind", wind)  # perf-lint: allow dynamic_call when the wind changed; before gs-weapon 99 there is none
+	if disasters != null:
+		disasters.step(1.0 / _rate_hz())  # perf-lint: allow dynamic_call one a tick, only once disasters were on
+
+
+var _wind_given := Vector3.INF
+var _wind_to := 0
+
+
+# hot-script: every WIND_TICKS ticks, one value for all bullets
+func _blow() -> void:
+	wind = GSWeatherSchedule.wind_at(_parsed, maxf(_slot, 0.0) * WIND_TICKS / _rate_hz()) if _parsed != null else Vector3.ZERO
+
+
+# --- The wire ----------------------------------------------------------------
+
+
+## The roll, its age and the snow on the ground, for a client. Read by [method adopt].
+func write(w: GSNetWriter) -> void:
+	w.write_uint(int(_told[0]), 32)
+	w.write_string(String(_told[1]))
+	for i in range(2, 6):
+		w.write_float32(float(_told[i]))
+	w.write_float32(age())
+	w.write_float32(snow_depth())
+
+
+## Takes the server's weather. Client side.
+func adopt(reader: GSNetReader) -> void:
+	var next_seed := reader.read_uint(32)
+	var rolled := StringName(reader.read_string(32))
+	var told := PackedFloat32Array()
+	for i in 6:
+		told.append(reader.read_float32())
+	if not reader.ok():
+		return
+	# The depth told is now's: taken back to the roll, so snow_depth() reads the same here.
+	_take(next_seed, rolled, told[0], told[1], told[2], told[3], told[4])
+	depth_at_start = told[5] - _rate * told[4] / SNOW_FILL_SEC
+	changed.emit()
+
+
+# --- Disasters -----------------------------------------------------------------
+
+
+## Makes the disasters node when it is wanted and hands it the operator's settings.
+func sync_disasters() -> void:
+	if disasters == null and not disasters_on:
+		return
+	if need_disasters():
+		disasters.configure(disasters_on, disaster_frequency)
+
+
+## The disasters node, made now if there is none. False when the addon is not in this build.
+func need_disasters() -> bool:
+	if disasters != null:
+		return true
+	if not ResourceLoader.exists(DISASTERS_ADDON):
+		GSLog.warn(&"fc.air", "natural_disasters is not in this build; sv_disasters does nothing")
+		return false
+	disasters = (load(FcPaths.rebase(DISASTERS_SCRIPT)) as GDScript).new()
+	disasters.name = "Disasters"
+	add_child(disasters)
+	disasters.begin(game, authority, func(msg: Dictionary) -> void: disaster_said.emit(msg))
+	disasters_made.emit()
+	return true

@@ -89,6 +89,8 @@ Thumbs.db
 /addons/gs_player_class
 /addons/gs_team
 /addons/gs_lighting
+/addons/gs_weather
+/addons/natural_disasters
 /addons/gs_flashlight
 # fc-weapons: the game's whole weapon set (definitions and models), required.
 /addons/fc_weapons

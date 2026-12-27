@@ -7,9 +7,13 @@ const FcWeaponPacks := preload("fc_weapon_packs.gd")
 const FcPaths := preload("fc_paths.gd")
 const NET_VEHICLES := "res://game/fc_net_vehicles.gd"
 
+const NET_AIR := "res://game/fc_net_air.gd"
+
 ## Client side: the server runs weapons this machine does not have; [param why] is for the player.
 signal weapons_refused(why: String)
 
+## Made the first time there is weather to tell.
+var _air_net: RefCounted = null
 ## Made the first time `fc_vehicles` is on.
 var _vehicle_net: RefCounted = null
 
@@ -25,6 +29,8 @@ func _watch_knives() -> void:
 		return
 	if game.vehicles_on or _vehicle_net != null:
 		_vehicles().watch()
+	if game.air != null and _air_net == null:
+		_air().watch()
 	var layer: Node = game.knives
 	if layer == _watched_knives:
 		return
@@ -41,6 +47,8 @@ func _watch_knives() -> void:
 func _send_knives_signon(peer_id: int) -> void:
 	if _vehicle_net != null:
 		_vehicle_net.signon(peer_id)
+	if _air_net != null:
+		_air_net.signon(peer_id)
 	if game == null or game.knives == null:
 		return
 	for k in game.knives.entries():
@@ -53,6 +61,13 @@ func _vehicles() -> RefCounted:
 		_vehicle_net = (load(FcPaths.rebase(NET_VEHICLES)) as GDScript).new()
 		_vehicle_net.bridge = self
 	return _vehicle_net
+
+
+func _air() -> RefCounted:
+	if _air_net == null:
+		_air_net = (load(FcPaths.rebase(NET_AIR)) as GDScript).new()
+		_air_net.bridge = self
+	return _air_net
 
 
 ## A client's `use` or seat-change press.
@@ -89,6 +104,12 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.VEHICLES:
 			if net != null and not net.is_server and game != null:
 				_vehicles().apply(reader)
+		FcKnifeEvents.More.WEATHER:
+			if net != null and not net.is_server and game != null:
+				_air().apply_weather(reader)
+		FcKnifeEvents.More.DISASTER:
+			if net != null and not net.is_server and game != null:
+				_air().apply_disaster(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.WEAPON_PACKS:

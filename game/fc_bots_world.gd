@@ -719,7 +719,7 @@ class World:
 		if par:
 			# Filled by par_begin and only read while par is on: no lock.
 			var tuning: GSWeaponBallistics = _par_proj_tuning.get(shooter.id) if shooter != null else null
-			return tuning.speed if tuning != null else 0.0
+			return _flight_speed(tuning)
 		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var speed := _projectile_speed(shooter)
 		if t_lap != 0: FcFrameProbe.lap(&"bot_proj_speed", t_lap)
@@ -728,9 +728,10 @@ class World:
 	func _projectile_speed(shooter: GSBotContact) -> float:
 		return _projectile_speed_of(_players.get(shooter.id) if shooter != null else null)
 
-	## Each player's projectile tuning for [method projectile_speed] in par, worked out again only for the players whose weapon
-	## row gs-sim's gather found moved (FcBotContacts.proj_moved), else for every player.
+	## Each player's tuning for [method projectile_speed] in par, again only for rows gs-sim found moved, else for every player.
+	# hot-script: walks only the players gs-sim's gather says changed weapon
 	func _proj_prepare() -> void:
+		_bullet_rules = game.combat_feel.ballistics
 		var moved: Variant = _native_contacts.take_arm_moved(self, _tick)
 		if moved == null or not FcBotContacts.proj_moved:
 			_par_proj_tuning.clear()
@@ -757,7 +758,7 @@ class World:
 
 	func _projectile_speed_of(p: FcPlayer) -> float:
 		var tuning := _projectile_tuning_of(p)
-		return tuning.speed if tuning != null else 0.0
+		return _flight_speed(tuning)
 
 	## [param p]'s held weapon's ballistics when it shoots a projectile, else null.
 	func _projectile_tuning_of(p: FcPlayer) -> GSWeaponBallistics:
@@ -767,7 +768,7 @@ class World:
 		# The path test once per definition: par_begin asks for every player every tick, and it was most of the cost.
 		var shoots: Variant = _projectile_def.get(def)
 		if shoots == null:
-			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR)
+			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR) or GSWeaponTrajectory.is_simulated(def.tuning as GSWeaponBallistics)
 			_projectile_def[def] = shoots
 		if not shoots or not (def.tuning is GSWeaponBallistics):
 			return null

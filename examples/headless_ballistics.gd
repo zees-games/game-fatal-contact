@@ -91,7 +91,7 @@ func _run() -> void:
 	var health_before := _game.combat.health_of(2).health
 	var info := {"hits": [], "point": Vector3.ZERO, "ticks": 0}
 	_check(_game.bullet_bridge != null, "the game builds a bullet bridge")
-	_check(not _game.combat_feel.ballistics.enabled, "sv_ballistics is off by default")
+	_check(not _game.combat_feel.ballistics.enabled, "a bare game starts with bullets off; FcModule turns them on")
 	var round_of := shooter.arsenal.round_for(&"rifle")
 	_check(round_of != null and round_of.penetration > 0.0, "the rifle's round, from cfg ammo data, can penetrate")
 	var sniper := shooter.arsenal.round_for(&"sniper")

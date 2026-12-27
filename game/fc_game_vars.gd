@@ -131,6 +131,46 @@ func sync_vehicles() -> void:
 		vehicles = null
 	vehicles_changed.emit()
 
+
+# --- Weather, wind and disasters ----------------------------------------------
+
+const AIR_SCRIPT := "res://game/fc_air.gd"
+
+## The air node was made, on either end; the client's view follows it.
+signal air_made()
+
+## The weather, wind and disasters, or null in a build without gs_weather and in a game no module drives.
+var air: Node = null
+
+
+## [member air], made now if this build can. [param rolls] on the end that decides the weather.
+# hot-script: once per game
+func start_air(rolls: bool) -> Node:
+	if air == null and ResourceLoader.exists("res://addons/gs_weather/core/gs_weather_random.gd"):
+		air = (load(FcPaths.rebase(AIR_SCRIPT)) as GDScript).new()
+		air.name = "Air"
+		air.game = self
+		air.authority = rolls
+		add_child(air)
+		air_made.emit()
+	return air
+
+
+## Weather and flying bullets for a match no module drives, as a server has them by default.
+# hot-script: once per offline match
+func start_air_offline() -> void:
+	combat_feel.ballistics.enabled = true
+	if start_air(true) != null:
+		air.begin(self)
+
+
+## Registers the weather, wind and disaster cvars and rolls the first weather.
+# hot-script: cvar registration, once when the module registers, never per tick
+func add_air_cvars(module: Object) -> void:
+	if start_air(true) != null:
+		air.bind_cvars(module)
+		air.begin(self)
+
 ## Rules about what a death and a body look like, carried in the same set as the
 ## movement ones (RULES) because a client draws them and the server owner sets them:
 ## `break_mode` 0 none / 1 limbs / 2 explode, `break_limbs`, `break_criticals_only`,

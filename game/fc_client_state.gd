@@ -256,6 +256,9 @@ var _figure_loads: PackedStringArray = []
 ## The map's sun and environment (`FcMapLighting.build`), replaced with the level.
 var _lighting: Node3D = null
 
+## The weather on this level (`fc_weather_view.gd`), or null before the first level and in a build without gs_weather.
+var weather_view: Node3D = null
+
 ## gs-browser's client half, and the screen over it.
 var browser: FcBrowser = null
 

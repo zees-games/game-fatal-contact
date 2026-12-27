@@ -102,7 +102,10 @@ func _bind_rule_cvars() -> void:
 	# Aim down sights: spread and pace while aimed are predicted, so they cross as one JSON cvar.
 	var _ads_cvars := game.ads_rules.bind_cvars(add_cvar, replicated)
 
+	game.combat_feel.ballistics.enabled = true
 	game.combat_feel.bind_cvars(add_cvar)
+	_name_ballistics()
+	game.add_air_cvars(self)
 
 
 ## The manager, the bridge and the link. [b]The module drives the tick, not the game.[/b] The game's tick has to happen INSIDE gs-net's, between applying each peer's inputs and building the snapshot,
@@ -776,15 +779,17 @@ func _follow_mode() -> void:
 		_revert_mode(String(showing.id))
 
 
+## `sv_ballistics_enabled`, the name operators and the start menu use, and gs-weapon's replicated `sv_ballistics` are one
+## switch: setting either sets the other.
+func _name_ballistics() -> void:
+	add_cvar("sv_ballistics_enabled", "1", "1: bullets take time to arrive, drop and drift in the wind; 0: guns hit at once, as before", GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY)
+	# Bound names, not the cvars: two cvars holding each other are never freed.
+	for pair: Array in [["sv_ballistics_enabled", "sv_ballistics"], ["sv_ballistics", "sv_ballistics_enabled"]]:
+		console.find_cvar(pair[0]).changed.connect(_match_cvar.bind(pair[1]))
+	_match_cvar("", console.find_cvar("sv_ballistics_enabled").get_string(), "sv_ballistics")
 
 
-
-
-
-
-
-
-
-
-
-
+func _match_cvar(_old: String, value: String, other: String) -> void:
+	var cv: GSConVar = console.find_cvar(other)
+	if cv != null and cv.get_string() != value:
+		cv.force_set(value)

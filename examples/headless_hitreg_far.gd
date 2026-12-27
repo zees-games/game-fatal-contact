@@ -378,7 +378,7 @@ func _scoped_bot_sections() -> void:
 	print("    marksman: damage %.0f, spread %.2f (%.2f moving), sniper aimed spread %.2f, muzzle velocity %.0f: %s" % [
 		tuning.damage, tuning.spread, tuning.spread_moving, tuning.accuracy("spread_aim", "sniper"), tuning.muzzle_velocity,
 		"a flying round under sv_ballistics" if GSWeaponTrajectory.is_simulated(tuning) else "hitscan even with sv_ballistics on"])
-	_check(not GSWeaponBallisticsRules.simulates(rules, tuning), "as shipped (sv_ballistics 0) the Marksman is hitscan: rewound at the click")
+	_check(not GSWeaponBallisticsRules.simulates(rules, tuning), "with sv_ballistics_enabled 0 the Marksman is hitscan: rewound at the click")
 	var bot := _marked_bot()
 	var mind: Variant = _server_bridge._bot_minds.get(bot)
 	var kept_target := _target

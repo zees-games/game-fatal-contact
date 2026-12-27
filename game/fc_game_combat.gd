@@ -72,7 +72,7 @@ func _follow_cvar_source() -> bool:
 		return false
 	return bool(combat.call(&"follow_cvars", _cvar_source))
 
-## One bridge per combat manager, so a new map's manager gets its own. Inert while sv_ballistics is 0.
+## One bridge per combat manager, so a new map's manager gets its own. Inert while sv_ballistics_enabled is 0.
 func _build_bullets() -> void:
 	if bullet_bridge != null:
 		bullet_bridge.queue_free()
@@ -84,6 +84,7 @@ func _build_bullets() -> void:
 	bullet_bridge.name = "Bullets"
 	add_child(bullet_bridge)
 	bullet_bridge.setup(combat, rules, tick_rate)
+	_hook_swept_bounds(bullet_bridge.bullets)
 	bullet_bridge.rewinding.connect(func(owner_id: int) -> void: _unlag_shooter = owner_id)
 	if tracers == null:
 		tracers = GSWeaponTracers.new()
@@ -91,8 +92,7 @@ func _build_bullets() -> void:
 		add_child(tracers)
 	tracers.follow(bullet_bridge.bullets)
 
-## The fitted def that fired [param spawn]: its owner's weapon in hand, when that is the one it came from.
-## What tells the projectile layer a missile carries the Rocketjump warhead.
+## The fitted def that fired [param spawn], its owner's weapon in hand when it came from that; tells the layer of a Rocketjump warhead.
 func _fired_def(spawn: GSWeaponSpawn) -> GSWeaponDef:
 	var shooter := player_for(spawn.owner_entity)
 	if shooter == null or shooter.arsenal == null:

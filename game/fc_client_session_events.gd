@@ -737,6 +737,7 @@ func _start_offline() -> void:
 	Engine.max_physics_steps_per_frame = FcTickBudget.MAX_STEPS
 	var started := Time.get_ticks_usec()
 	game.start(0)
+	game.start_air_offline()
 	_start_solo_workbench()
 
 	_connect_offline_confirmations()

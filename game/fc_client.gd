@@ -43,6 +43,8 @@ func _present_frame(delta: float) -> void:
 			forward = -player.camera.global_transform.basis.z
 		var t_pres := Time.get_ticks_usec()
 		presentation.present(delta, eye, forward)
+		if weather_view != null:
+			weather_view.frame(delta, eye)  # perf-lint: allow dynamic_call one a frame
 		_apply_shake()
 		_apply_aim_sway(delta)
 		FcFrameProbe.add(&"c_presentation", t_pres)

@@ -95,9 +95,29 @@ func _enter_level(release: bool) -> void:
 		await get_tree().process_frame
 		FcLoadTimeline.mark("level drawn (first boot)")
 		eye.free()
+	_show_weather()
 	_level_busy = false
 	if release:
 		gate.release(&"map")
+
+
+const WEATHER_VIEW := "res://game/fc_weather_view.gd"
+
+
+## Puts the match's weather on the level just entered, under the sky [method _light] built for it.
+func _show_weather() -> void:
+	if weather_view == null:
+		if not ResourceLoader.exists("res://addons/gs_weather/runtime/gs_snow_cover.gd"):
+			return
+		weather_view = (load(preload("fc_paths.gd").rebase(WEATHER_VIEW)) as GDScript).new()
+		weather_view.name = "WeatherView"
+		add_child(weather_view)
+		if gate != null and not GSPlatform.is_headless():
+			gate.warm_up(weather_view.warm_items())
+	if presentation != null and presentation.settings != null:
+		weather_view.allow_flashes = presentation.settings.get_bool(&"allow_flashes", true)
+		weather_view.apply_prefs()
+	weather_view.show_on(game, _level)
 
 
 ## Whether this first boot draws its built-in level from a stand-in eye first; imported maps warm their worlds elsewhere.

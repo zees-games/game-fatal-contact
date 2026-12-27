@@ -668,6 +668,7 @@ func _apply_stun(delta: float, active: bool) -> void:
 ## Adds the frame's camera shake. gs-fx computes it; this is the only thing that applies it.
 ## Same rule as gs-spectate's camera: one implementation then serves the play rig, a
 ## spectator's and a headless suite, with no second code path to keep in step.
+# hot-script: adds the offsets gs-fx and gs-weather worked out, once a frame
 func _apply_shake() -> void:
 	if player == null or player.camera == null or presentation == null:
 		return
@@ -677,6 +678,8 @@ func _apply_shake() -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	var hit := _aim_break.shake(now)
 	player.camera_offset = presentation.camera_shake() + player.camera.global_transform.basis * Vector3(0.0, hit.y, hit.z)
+	if weather_view != null:
+		player.camera_offset += player.camera.global_transform.basis * (weather_view.shake as Vector3)
 	player.camera_roll = presentation.camera_roll() + deg_to_rad(hit.x)
 	_apply_hit_wobble(now)
 

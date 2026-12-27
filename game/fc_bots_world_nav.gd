@@ -110,6 +110,8 @@ class NavWorld:
 	## Player id -> the held projectile weapon's ballistics (null for none), written by par_begin on the main thread
 	## ([method _proj_prepare]), read lock-free by workers; the speed is read live from it.
 	var _par_proj_tuning: Dictionary = {}
+	## The game's bullet rules, fetched on the main thread each tick; workers only read it.
+	var _bullet_rules: GSWeaponBallisticsRules = null
 	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
 	## The trace's ray observer (dropped weapons nudged by a shot) is called on the main thread: a worker's wall
@@ -674,6 +676,16 @@ class NavWorld:
 			if tunables is GSFpsTunables:
 				return tunables
 		return (load(FcPaths.rebase("res://game/fc_player.gd")) as GDScript).call("fc_tunables")
+
+	## How fast a round of [param tuning] flies now, for leading a target, or 0 when it lands at once.
+	# hot-script: two reads for one bot's aim, inside the bots' parallel gather
+	func _flight_speed(tuning: GSWeaponBallistics) -> float:
+		if tuning == null:
+			return 0.0
+		if tuning.muzzle_velocity <= 0.0:
+			return tuning.speed
+		var rules := _bullet_rules
+		return tuning.muzzle_velocity * rules.velocity if rules != null and rules.enabled else 0.0
 
 	func _graph_for_map() -> GSNpcNavGraph:
 		if _graph_at == _tick and _tick >= 0 and _graph != null:
