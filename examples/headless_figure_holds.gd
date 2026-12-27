@@ -9,9 +9,9 @@ const FigureCarry := preload("headless_figure_carry.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
 const SETTLE := 60
-## The least height of the firing palm, as a share of the way from the Hips bone to the gun arm's (which sit close together on these rigs,
-## so a chest-high hand reads over 1). The marksman and sniper carried at the waist read 0.49, every other gun 1.2 or more.
-const MIN_HAND_SHARE := 1.0
+## The least height of the firing palm, as a share of the way from the Hips bone to the gun arm's. A low ready holds it between them: the
+## stock people's shoulder is just under the chin of a big head, so a palm at shoulder height (1.0) stood the gun across the face.
+const MIN_HAND_SHARE := 0.35
 ## The nearest any of the gun may come to the middle of the head (metres).
 const MIN_HEAD_CLEAR_M := 0.12
 ## The head's middle over its bone (metres).

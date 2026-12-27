@@ -347,7 +347,9 @@ static func _carry_class(id: StringName) -> StringName:
 
 ## Built once and shared by every figure (the styles are read, never written, by the carry).
 static var _styles: Dictionary = {}  # made typed (StringName to the carry script) on first use, as class_styles needs  # perf-lint: allow untyped_array its element type is a script that is loaded by path
-## [member _styles] for a body with its head bone high ([method _head_high]): the same stances, the aims brought up to its eye.
+## [member _styles_tall]: the match bodies' stances, and what [member _styles] is brought down from.
+static var _styles_tall: Dictionary = {}  # perf-lint: allow untyped_array its element type is a script that is loaded by path
+## [member _styles_tall] for a body with its head bone high ([method _head_high]): the same stances, the aims brought up to its eye.
 static var _styles_high: Dictionary = {}  # perf-lint: allow untyped_array its element type is a script that is loaded by path
 
 ## A body whose head bone rests over this, metres on a 1.8 m figure, is drawn in [member _styles_high]. The stock people's rests at about
@@ -376,7 +378,7 @@ static func _head_high(fig: Node3D, height: float) -> bool:
 static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	if not _styles_high.is_empty():
 		return _styles_high
-	var out := _carry_styles().duplicate()  # perf-lint: allow alloc built once, on first use
+	var out := _carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
 		if kind == &"heavy" or (kind in LONG_GUNS and c.id != &"sniper"):
@@ -389,15 +391,56 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 	return _styles_high
 
 
-## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
-## the grip at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging muzzle-up at
-## the hip, and its aim (0.86 m) fired from the hip.
+## The stock people's stances: [method _carry_styles_tall] brought down to their shoulders. All heights are on a 1.8 m figure: the stock body
+## is a big head on a short trunk, its shoulder at 0.83 m, its chin near 0.96 m and its eye near 1.30 m (a match body's are far higher), so the
+## tall heights, and anything over about 0.9 m, held every gun across its face. Ready under the shoulder, muzzle down and across; aim with the
+## grip at the shoulder, the sights under the chin.
+# hot-script: built once, on first use.
 static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	if not _styles.is_empty():
 		return _styles
+	_styles = _carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
+	for kind: StringName in _styles:
+		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
+		if kind == &"heavy":
+			_grips(c, Vector3(0.20, 0.62, -0.18), Vector3(0.19, 0.72, -0.18), Vector3(0.20, 0.60, -0.18))
+		elif kind == &"launcher":
+			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
+			_grips(c, Vector3(0.29, 0.72, -0.20), Vector3(0.31, 0.88, -0.20), Vector3(0.29, 0.70, -0.20))
+			c.reload_grip = Vector3(0.18, 0.70, -0.25)
+			c.swap_grip = Vector3(0.22, 0.72, -0.21)
+		elif kind == &"pistol":
+			_grips(c, Vector3(0.09, 0.66, -0.30), Vector3(0.10, 0.88, -0.40), Vector3(0.15, 0.62, -0.24))
+			c.reload_grip = Vector3(0.08, 0.74, -0.28)
+			c.swap_grip = Vector3(0.14, 0.66, -0.22)
+		else:
+			# A low ready, the stock under the armpit, the muzzle down and across.
+			_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.86, -0.19), Vector3(0.13, 0.63, -0.23))
+			c.ready_turn = Vector3(-24.0, 34.0, 18.0)
+			c.sprint_turn = Vector3(-28.0, 40.0, 26.0)
+			c.aim_turn = Vector3(0.0, 8.0, 0.0)
+			c.reload_grip = Vector3(0.11, 0.74, -0.25)
+			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
+			c.swap_grip = Vector3(0.13, 0.66, -0.22)
+		_styles[kind] = c
+	return _styles
+
+
+static func _grips(c: Resource, ready: Vector3, aim: Vector3, sprint: Vector3) -> void:
+	c.ready_grip = ready
+	c.aim_grip = aim
+	c.sprint_grip = sprint
+
+
+## FC's own stances, for [member GSHumanoidCarryPose.class_styles]: a long gun carried high, a sidearm at a chest-high ready. The shared ready held
+## the grip at the hip (0.78 m on a 1.8 m figure) with the muzzle forward, which from behind-right and in front read as a rifle hanging muzzle-up at
+## the hip, and its aim (0.86 m) fired from the hip.
+static func _carry_styles_tall() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	if not _styles_tall.is_empty():
+		return _styles_tall
 	# class_styles is a Dictionary[StringName, GSHumanoidCarry]: an untyped one is refused by set(), so type it by the loaded script.
-	_styles = Dictionary({}, TYPE_STRING_NAME, &"", null, TYPE_OBJECT, &"Resource", load(CARRY_SCRIPT))  # perf-lint: allow alloc built once, on first use
-	var out := _styles
+	_styles_tall = Dictionary({}, TYPE_STRING_NAME, &"", null, TYPE_OBJECT, &"Resource", load(CARRY_SCRIPT))  # perf-lint: allow alloc built once, on first use
+	var out := _styles_tall
 	for kind in LONG_GUNS:
 		var c: Resource = load(CARRY_SCRIPT).for_class(kind)
 		# Grip high and in, the stock in the shoulder pocket, the muzzle well across the chest so the gun elbow stands out past the

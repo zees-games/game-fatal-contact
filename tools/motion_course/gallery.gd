@@ -62,6 +62,7 @@ func _clips() -> Array:
 	for id: StringName in [&"rifle", &"smg", &"pistol", &"shotgun", &"sniper", &"minigun", &"launcher"]:
 		clips.append(["hold_run_" + id, 2.0, id])
 		clips.append(["reload_" + id, 4.0, id])
+		clips.append(["ads_" + id, 2.4, id])
 	clips.append_array([["switch_rifle_pistol", 3.0, &"rifle"], ["knife_slash", 2.5, &"knife"], ["knife_stab", 2.5, &"knife"],
 		["punch", 2.5, &""], ["grenade_throw", 3.0, &"frag"], ["knife_windup_throw", 3.0, &"knife"], ["flinch", 2.0, &"rifle"],
 		["slide", 2.5, &"rifle"], ["crouch_reload", 4.0, &"rifle"], ["swim", 4.0, &"rifle"], ["climb", 4.0, &"rifle"],
@@ -84,6 +85,11 @@ func _controls(name: String, t: float) -> Dictionary:
 		return c
 	if name.begins_with("reload_"):
 		c.reload = t >= 0.4 and t < 3.4
+		return c
+	# Aimed level, then up and down the pitch range.
+	if name.begins_with("ads_"):
+		c.ads = t >= 0.2
+		c.aim = 0.7 if t >= 1.2 and t < 1.8 else (-0.7 if t >= 1.8 else 0.0)
 		return c
 	if name.begins_with("emote_"):
 		c.do_emote = t >= 0.4
@@ -415,4 +421,5 @@ func _sheet(name: String, kept: Array[Image]) -> void:
 		var small: Image = kept[i * (kept.size() - 1) / (SHEET_FRAMES - 1)].duplicate()
 		small.resize(cell.x, cell.y, Image.INTERPOLATE_LANCZOS)
 		sheet.blit_rect(small, Rect2i(Vector2i.ZERO, cell), Vector2i(cell.x * (i % 2), cell.y * (i / 2)))
+	sheet.save_png(_out.path_join("sheets").path_join(name + ".png"))
 	sheet.save_jpg(_out.path_join("sheets").path_join(name + ".jpg"), 0.88)
