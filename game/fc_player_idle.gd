@@ -103,8 +103,8 @@ static var post_outcome_fast := true
 static var post_rows_lean := true
 
 
-## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (FcGame._walk_settled) and refills one context per
-## player for a full weapon tick; 0 walks both the long way. Bit for bit (headless_settled_parity).
+## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (gs-sim's) and refills one context per
+## player for a full weapon tick; 0 walks both the long way. Bit for bit.
 static var walk_lean := true
 ## Cvar [code]fc_walk_eyes[/code]: 1 leaves the eye and the combat's origin of a settled turn alone (only a shot reads them, and
 ## the full turn it needs writes both first), 0 writes them every turn.

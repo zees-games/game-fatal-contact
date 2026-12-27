@@ -6,7 +6,6 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcRosterGuns := preload("../game/fc_roster_guns.gd")
-const FcSpreadPass := preload("../game/fc_spread_pass.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
 ## `sv_native_weapon_clock`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
@@ -17,13 +16,15 @@ const NativeLaneSwitch := preload("native_lane_switch.gd")
 ## back, so no count would last. The default match keeps it on, against a script match that has it on too. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
 
 const TABLE_API := 5
+## gs-weapon's level with `GSWeaponArsenal.cooling_clock`.
+const GSW_CLOCK_LEVEL := 86
 ## The held count in a row of `GSSimWorld.clocks`.
 const WORLD_HELD := 12
 const TICK_RATE := 66
 const BOTS := 15
 const SECONDS := 6.0
 const SECTIONS := 1
-const CHECKS := 7
+const CHECKS := 5
 
 var _entered := 0
 var _completed := 0
@@ -37,14 +38,13 @@ func _ready() -> void:
 func _run() -> void:
 	print("game-fatal-contact: a held trigger counted by gs-sim plays the script's match to the bit")
 	var api: int = ClassDB.class_get_integer_constant(FcPlayerRow.CLASS, &"API") if ClassDB.class_exists(FcPlayerRow.CLASS) else 0
-	var native := FcPlayerRow.available() and api >= TABLE_API and GSAddonApi.build_level("gs_weapon") >= FcPlayerRow.GSW_CLOCK_LEVEL
+	var native := FcPlayerRow.available() and api >= TABLE_API and GSAddonApi.build_level("gs_weapon") >= GSW_CLOCK_LEVEL
 	if not native:
-		print("no GSSimPlayerState API %d or gs_weapon below level %d: only the script lane is exercised" % [TABLE_API, FcPlayerRow.GSW_CLOCK_LEVEL])
+		print("no GSSimPlayerState API %d or gs_weapon below level %d: only the script lane is exercised" % [TABLE_API, GSW_CLOCK_LEVEL])
 	_entered += 1
 	var was := GSWeaponArsenal.clock_loans
 	var passes := NativeLaneSwitch.new()
-	# The spread pass runs the lane itself ([method FcPlayerRow.cooling_tick]).
-	passes.off([FcSpreadPass])
+	passes.off([])
 	var compensated := FcBots.recoil_compensation
 	var aimed := await _play(false, false)
 	FcBots.recoil_compensation = false
@@ -64,9 +64,6 @@ func _run() -> void:
 	_check(script[1] > 0, "shots were fired in it (%d rounds)" % script[1])
 	_check(lane[0] == script[0], "every tick's states and weapons are the script's to the bit", "first differing tick %d" % _first_diff(script[0], lane[0]))
 	_check(turned[0] == script[0], "and with the cvar turned over every second", "first differing tick %d" % _first_diff(script[0], turned[0]))
-	_check(script[2] == 0, "with the cvar off no cooling tick skipped the arsenal (%d)" % script[2])
-	_check(not native or (lane[2] > 0 and turned[2] > 0 and turned[2] < lane[2]),
-		"with it on cooling ticks skipped it (%d, %d turned over)" % [lane[2], turned[2]])
 	_check(shipped[0] == aimed[0] and (not native or ended > 0), "as shipped, with every pass on, it is the script's match and gs-sim ended the guns (%d)" % ended,
 		"first differing tick %d" % _first_diff(aimed[0], shipped[0]))
 	_completed += 1
@@ -89,7 +86,7 @@ func _held_ticks(game: FcGame, player: FcPlayer) -> int:
 	return player.arsenal._held_ticks
 
 
-## One match: [per-tick digests and one of the held counts, rounds that left a magazine, cooling ticks with no arsenal call]. [param turn]:
+## One match: [per-tick digests and one of the held counts, rounds that left a magazine]. [param turn]:
 ## the cvar turns over every second.
 func _play(native: bool, turn: bool) -> Array:
 	GSWeaponArsenal.clock_loans = native
@@ -117,7 +114,6 @@ func _play(native: bool, turn: bool) -> Array:
 	game.start(0)
 	game.tick({})
 	await get_tree().process_frame
-	var skips0 := FcPlayerRow.clock_skips
 	var digests := PackedStringArray()
 	var fired := 0
 	var held := PackedInt64Array()
@@ -152,7 +148,7 @@ func _play(native: bool, turn: bool) -> Array:
 	for p: FcPlayer in players:
 		var _c := counts.append(_held_ticks(game, p))
 	digests.append(str(counts))
-	var out := [digests, fired, FcPlayerRow.clock_skips - skips0]
+	var out := [digests, fired]
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame

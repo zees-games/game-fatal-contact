@@ -1,7 +1,6 @@
 extends RefCounted
 ## The roster loops around `GSSimPlayerState.run_walk` and `run_lanes` in gs-sim (docs/native-server-tick.md):
-## [code]GSSimRosterWalk[/code] reads the players, tells the table and stamps them, for [code]FcWalkRows[/code] and
-## [code]FcLanePass[/code].
+## [code]GSSimRosterWalk[/code] reads the players, tells the table and stamps them, for [code]FcWalkRows[/code].
 
 const FcPlayerBody := preload("fc_player_sim.gd")
 
@@ -22,7 +21,7 @@ func ready() -> Object:
 	if _native == null:
 		if not GSSim.has(&"roster_walk") or not ClassDB.class_has_method(&"GSSimRosterWalk", &"tell"):
 			_missing = true
-			push_error("the server tick needs gs-sim API 213 (GSSimRosterWalk.tell); weapon lanes and turns are asked one by one")
+			push_error("the server tick needs gs-sim API 213 (GSSimRosterWalk.tell); every turn is walked whole")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterWalk")
 		_native.setup(is_plain)

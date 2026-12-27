@@ -316,9 +316,9 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 
 ## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
 func _arm_roster_passes() -> void:
-	_head_due = _native_tick_on and FcPostHeadPass.enabled and _head_pass.ready_on(_native_tick.native)
-	_lanes_due = _native_tick_on and not FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm(), _rust_tick.guns) and _lane_pass.ready_on(_native_tick, _roster_gen)
-	_spread_pass.on = false
+	_head_due = _native_tick_on and FcPostHeadPass.enabled
+	if _native_tick_on:
+		var _held := FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm(), _rust_tick.guns)
 
 
 ## The batched loop's second pass: each prepared player's motor row finished in roster order, with its edges written to

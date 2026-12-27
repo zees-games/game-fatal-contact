@@ -21,7 +21,7 @@ var _ab_lean := false
 ## the cached native rows reused while they provably hold; side 1 ("upstream") 0, every idle row re-read and re-checked.
 ## --idlegate 2 runs the verify mode instead; the report counts its misses either way.
 var _ab_gate := false
-## --walkab N: the same alternating A/B for the walk runs beside gs-sim's weapon turns (cvar sv_native_walk_turns): side 0
+## --walkab N: the same alternating A/B for the walk rows (cvar sv_native_walk_rows): side 0
 ## ("patched") walks the bodies in runs, side 1 ("upstream") one by one.
 var _ab_walk := false
 var _ab_side := 0
@@ -57,7 +57,7 @@ func _ab_set(side: int) -> void:
 	elif _ab_gate:
 		GSWeaponBehaviour.idle_gate = 1 if side == 0 else 0
 	elif _ab_walk:
-		FcWalkRows.turns = side == 0
+		FcWalkRows.enabled = side == 0
 	elif _ab_weap:
 		GSWeaponHitscan.native_tick = side == 0
 	else:

@@ -313,7 +313,7 @@ var _combat: GSCombatManager = null
 var _hand: Node3D = null
 var _seen_fire_seq: int = 0
 var _command := GSWeaponCommand.new()
-## Whether [member _command]'s yaw and pitch are gs-sim's until [code]take_view[/code] (sv_native_walk_views).
+## Whether [member _command]'s yaw and pitch are only in gs-sim's table: always false here, read and written by gs-sim's rosters.
 var _view_owed := false
 var _late_behind_now: int = 0
 ## Ticks a server's switch may trail the client's and still be settled for the client's shot (GSSimOwnTick); 0 settles only a switch

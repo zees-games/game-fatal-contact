@@ -5,11 +5,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcRustTick := preload("fc_rust_tick.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
-const FcWalkAims := preload("fc_walk_aims.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
-const FcWalkViews := preload("fc_walk_views.gd")
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 
@@ -118,43 +115,8 @@ static func _add_native_rows(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			var _took := FcPlayer.set_native_shots(new_value.to_float() >= 0.5))
-	m.add_cvar("sv_native_walk_spread", "1" if FcSpreadPass.due_enabled else "0",
-		"1: gs-sim's walk queues and ticks the weapon spread of the settled turns it takes (same states to the bit); 0: script lists them for it",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcSpreadPass.due_enabled = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_commands", "1" if FcWalkRows.commands else "0",
-		"1: gs-sim says each tick whose weapon command is not the one its row holds, and only those are written (same states); 0: the lanes and turns are asked one by one",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkRows.commands = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_context", "1" if FcWalkAims.enabled else "0",
-		"1: gs-sim answers the aim, muzzle, speeds and posture of the quiet players whose weapon needs its whole tick (same shots to the bit); 0: script works them out",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkAims.enabled = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_leave", "1" if FcWalkRows.leaves else "0",
-		"1: gs-sim says what each settled turn it took still changes on the player, and only that is written (same states); 0: script writes every such turn whole",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkRows.leaves = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_quiet_leave", "1" if FcWalkRows.quiet_leaves else "0",
-		"1: gs-sim says the same of the quiet turns, whose weapon still ticks (same states); 0: script writes the body's half of those whole",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkRows.quiet_leaves = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_turns", "1" if FcWalkRows.turns else "0",
-		"1: with sv_rust_tick, the bodies of neighbouring players, moving or standing, are walked in one gs-sim call (same states); 0: one by one",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkRows.turns = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_walk_told", "1" if FcWalkTold.enabled else "0",
 		"1: bots and net input tell gs-sim their weapon commands as they are made (same states); 0: script reads each player's command to ask whose moved",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkTold.enabled = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_walk_views", "1" if FcWalkViews.enabled else "0",
-		"1: gs-sim keeps where the players look and hands it to the net pull, the kill view and the weapon contexts (same states); 0: script writes each player's view on his command",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkViews.enabled = new_value.to_float() >= 0.5)

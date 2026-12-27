@@ -14,13 +14,8 @@ const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcRosterFill := preload("fc_roster_fill.gd")
-const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
-const FcLanePass := preload("fc_lane_pass.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
-const FcSettledPass := preload("fc_settled_pass.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
-const FcWalkSpans := preload("fc_walk_spans.gd")
 const FcWalkHeld := preload("fc_walk_held.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
@@ -258,21 +253,11 @@ func _add_sim_pool_cvars() -> void:
 
 ## Which players finish their turns in runs of one gs-sim call.
 func _add_walk_cvars() -> void:
-	add_cvar("sv_native_walk", "1" if FcWalkSpans.enabled else "0",
-		"1: neighbouring settled players finish their turns in one gs-sim call instead of a hook each (same states to the bit); 0: row by row",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkSpans.enabled = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_walk_held", "1" if FcWalkHeld.enabled else "0",
 		"1: after a player whose motor script runs (a client's), the roster's gs-sim passes are asked for the players behind him (same states to the bit); 0: those are walked one by one",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkHeld.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_walk_quiet", "1" if FcWalkSpans.quiet_enabled else "0",
-		"1: sv_native_walk's runs also take players quiet in all but an idle or cooling weapon (same states to the bit); 0: they are walked one by one",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkSpans.quiet_enabled = new_value.to_float() >= 0.5)
 
 
 ## The batched players' loop passes that answer the whole roster in one gs-sim call (activity, body gates, rows fill, post head).
@@ -287,26 +272,6 @@ func _add_players_pass_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPostHeadPass.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_weapon_lanes", "1" if FcLanePass.enabled else "0",
-		"1: gs-sim answers every player's weapon lane (idle, cooling, full tick) in one call from its resident rows (same states to the bit); 0: per player in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcLanePass.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_weapon_spread", "1" if FcSpreadPass.enabled else "0",
-		"1: a resting weapon's spread state lives in gs-sim and ticks there in one call (same states to the bit); 0: each idle weapon joins the batch every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcSpreadPass.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_settled", "1" if FcSettledPass.enabled else "0",
-		"1: one gs-sim call finds the players whose weapon rests or cools and whose body is near nothing, and their turns make no further asks (same states to the bit); 0: every player's whole turn",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcSettledPass.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_turns", "1" if FcSettledPass.turns_enabled else "0",
-		"1: the same gs-sim call finds the players whose body is near nothing while the weapon is busy, and their turns skip the head's and tail's asks (same states to the bit); 0: script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcSettledPass.turns_enabled = new_value.to_float() >= 0.5)
 	_add_walk_cvars()
 	add_cvar("sv_native_vitals", "1" if FcNativeVitals.enabled else "0",
 		"1: gs-sim owns each player's health regeneration and steps it on the ticks it is due (same health to the bit); 0: GSHealth.tick every tick",
@@ -339,11 +304,6 @@ func _add_roster_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterFill.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_leave", "1" if FcRosterLeave.enabled else "0",
-		"1: with sv_native_walk_leave, gs-sim writes what a span of settled and quiet turns leaves on its players (same states to the bit); 0: script writes it",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcRosterLeave.enabled = new_value.to_float() >= 0.5)
 
 
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
