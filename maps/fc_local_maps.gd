@@ -171,6 +171,9 @@ static func build_collision(prefix: String) -> StaticBody3D:
 		var shape := CollisionShape3D.new()
 		shape.shape = hull["shape"]
 		shape.position = origin
+		# The converter's surface word, where the map has one, for footsteps and grenade knocks.
+		if shape.shape.has_meta(&"surface"):
+			shape.set_meta(&"surface", shape.shape.get_meta(&"surface"))
 		body.add_child(shape)
 	var props := got.build_prop_collision()
 	if props != null:

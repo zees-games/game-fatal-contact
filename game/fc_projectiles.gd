@@ -128,13 +128,6 @@ class Flying extends RefCounted:
 			rows.call(&"rest", row_id, stuck_to if is_instance_valid(stuck_to) else null, stuck_offset)
 
 
-## How much speed a fused grenade keeps off a bounce, into the surface and along it, when there are no
-## [member grenade_rules] or fc-weapons is below level 27: the fallback. With them, `sv_grenade_bounce` and
-## `sv_grenade_friction` decide.
-##
-## Low into it, because a grenade that comes back off a wall at the speed it went in reads
-## as rubber; higher along it, so it still rolls into a room rather than dropping dead at
-## the door it was thrown through.
 ## The hand grenades [method _lob] gives an arm's arc.
 const THROWN: Array[StringName] = [&"frag", &"flash", &"smoke", &"incendiary", &"sticky"]
 ## Degrees of upward lift on a level or upward throw, and the gravity on a grenade in flight as a share of the game's
@@ -163,6 +156,13 @@ static func grenade_rules() -> GSGrenadeRules:
 	rules.bounce = 0.4
 	rules.friction = 0.78
 	return rules
+## How much speed a fused grenade keeps off a bounce, into the surface and along it, when there are no
+## [member grenade_rules] or fc-weapons is below level 27: the fallback. With them, `sv_grenade_bounce` and
+## `sv_grenade_friction` decide.
+##
+## Low into it, because a grenade that comes back off a wall at the speed it went in reads
+## as rubber; higher along it, so it still rolls into a room rather than dropping dead at
+## the door it was thrown through.
 const RESTITUTION := 0.35
 const SURFACE_KEEP := 0.7
 
@@ -240,7 +240,7 @@ func accept(outcome: GSWeaponOutcome) -> void:
 ## A hand grenade leaves with an arm's lift and falls slower than a jumping player, so it can be thrown high without
 ## being fired like a shot. Only the authority does it; the spawn it sends carries the result.
 func _lob(spawn: GSWeaponSpawn) -> void:
-	if spawn.fuse_ticks <= 0 or not THROWN.has(spawn.id):
+	if spawn.fuse_ticks <= 0 or not THROWN.has(spawn.id) or spawn.meta.has(&"dropped"):
 		return
 	spawn.gravity_scale = throw_gravity
 	var speed := spawn.velocity.length()

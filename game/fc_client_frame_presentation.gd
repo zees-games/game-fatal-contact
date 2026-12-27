@@ -75,7 +75,7 @@ func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	if presentation != null:
 		presentation.on_explosion(at, camera_position(), spawn.id)
 		if _hurt_sway != null and _hurt_sway.stun.BLASTS.has(spawn.id):
-			presentation.on_concussed(_hurt_sway.concuss(at))
+			presentation.on_concussed(_hurt_sway.concuss(at, game.ragdoll_rules.collision_mask))
 
 ## A thrown grenade's spoon leaves as it does.
 func _on_thrown(spawn: GSWeaponSpawn) -> void:
@@ -86,10 +86,11 @@ func _on_thrown(spawn: GSWeaponSpawn) -> void:
 ## it is against.
 # hot-script: a knock or a few rolls a second a grenade, client sound only
 func _on_knocked(at: Vector3, heard: float, away: Vector3) -> void:
-	if presentation == null or player == null or player.camera == null:
+	if presentation == null or game == null or player == null or player.camera == null:
 		return
 	var toward := -away if heard > 0.0 else Vector3.DOWN
-	var ray := PhysicsRayQueryParameters3D.create(at - toward * 0.15, at + toward * 0.6)
+	var ray := PhysicsRayQueryParameters3D.create(at - toward * 0.15, at + toward * 0.6,
+		game.ragdoll_rules.collision_mask)
 	var hit := player.camera.get_world_3d().direct_space_state.intersect_ray(ray)
 	var surface: StringName = &"" if hit.is_empty() else GSAudioFootsteps.surface_of_collider(hit.collider, hit.shape)
 	presentation.on_grenade_knock(at, surface, heard)
@@ -661,8 +662,8 @@ func _apply_aim_sway(delta: float) -> void:
 func _apply_stun(delta: float, active: bool) -> void:
 	if _hurt_sway == null or _sampler == null:
 		return
-	var turn: Vector2 = _hurt_sway.stun.step(delta)
-	if active and turn != Vector2.ZERO:
+	var turn: Vector2 = _hurt_sway.stun.step(delta, active)
+	if turn != Vector2.ZERO:
 		_sampler.look_at_angles(_sampler.yaw + turn.x, _sampler.pitch + turn.y)
 
 ## Adds the frame's camera shake. gs-fx computes it; this is the only thing that applies it.

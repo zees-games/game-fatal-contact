@@ -114,6 +114,8 @@ func _plain_physics(trace: GSTrace) -> bool:
 	return glass != null and kind == FcGlassTrace and (glass.glass == null or glass.glass.glass_mask == 0)
 
 
-## The world ray of any other trace: an analytic map, or one whose mask depends on where the ray starts.
-func _blocked(from: Vector3, direction: Vector3, distance: float) -> bool:
-	return _trace._world_ray(from, direction, distance).ok()
+## The world ray of any other trace (an analytic map, or one whose mask depends on where the ray starts): empty for a
+## miss, else the contact's point and normal, so gs-sim bounces and rolls a grenade off it as off the space.
+func _blocked(from: Vector3, direction: Vector3, distance: float) -> PackedVector3Array:
+	var hit := _trace._world_ray(from, direction, distance)
+	return PackedVector3Array([hit.point, hit.normal]) if hit.ok() else PackedVector3Array()

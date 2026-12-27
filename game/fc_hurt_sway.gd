@@ -29,11 +29,11 @@ var _side := 1.0
 
 
 ## A grenade went off at [param at]: the stun's strength for the local player, 0 to 1.
-func concuss(at: Vector3) -> float:
+func concuss(at: Vector3, mask: int) -> float:
 	var body: FcPlayer = local_fn.call() if local_fn.is_valid() else null
 	if body == null or body.camera == null or not body.is_alive():
 		return 0.0
-	var strength: float = stun.blast(at, body.camera.global_position, body.camera.get_world_3d(), rules)
+	var strength: float = stun.blast(at, body.camera.global_position, body.camera.get_world_3d(), rules, mask)
 	if strength > 0.0:
 		set_process(true)
 	return strength

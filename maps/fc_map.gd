@@ -84,8 +84,13 @@ func to_scene() -> Node3D:
 
 	return root
 
+## What a footstep or a grenade on it sounds like: what it is painted as (gs-audio reads the collider's meta).
+static func _surfaced(word: StringName, body: StaticBody3D) -> StaticBody3D:
+	body.set_meta(&"surface", word)
+	return body
+
 func _level_floor(painter: FcMapPaint.Painter, bake_floor: float) -> StaticBody3D:
-	return _make_box(
+	return _surfaced(FcMapPaint.KIND_GROUND, _make_box(
 		AABB(
 			Vector3(-extent - 2.0, floor_y - 1.0, -extent - 2.0),
 			Vector3(extent * 2.0 + 4.0, 1.0, extent * 2.0 + 4.0)
@@ -93,15 +98,16 @@ func _level_floor(painter: FcMapPaint.Painter, bake_floor: float) -> StaticBody3
 		painter.photo_ground(),
 		"Floor",
 		bake_floor
-	)
+	))
 
 func _level_box(painter: FcMapPaint.Painter, index: int, bake_floor: float) -> StaticBody3D:
-	return _make_box(
+	var role := FcMapPaint.role_of(boxes[index], extent)
+	return _surfaced(FcMapPaint.KIND_OF_ROLE[role], _make_box(
 		boxes[index],
-		painter.role_box(FcMapPaint.role_of(boxes[index], extent), FcMapPaint.colour_of(self, index)),
+		painter.role_box(role, FcMapPaint.colour_of(self, index)),
 		"Box%02d" % index,
 		bake_floor
-	)
+	))
 
 ## [method to_scene] built in slices behind a loading cover. A headless process, which draws nothing, gets the solid alone.
 func to_scene_async(slice: GSFrameSlice) -> Node3D:

@@ -84,6 +84,7 @@ static func drop_live(game, player) -> bool:
 	spawn.life_ticks = maxi(arsenal.ticks_for(def, b.life_ticks), left + 1)
 	spawn.splash_radius = b.splash_radius
 	spawn.splash_damage = b.splash_damage
+	spawn.meta[&"dropped"] = true
 	game.projectiles.launch(spawn)
 	return def.uses_ammo() and arsenal.ammo().count(def.ammo_type) < def.cost_per_use
 
