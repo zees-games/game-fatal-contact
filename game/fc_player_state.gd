@@ -401,7 +401,7 @@ const LOOK_DOWN_BACK := 0.65
 ## cl_fp_look_down_back: a value of 0 or more replaces the export for every player on this client.
 static var look_down_back_override: float = -1.0
 
-## Whether [method present_lod] may thin out the bodies nobody is looking at.
+## `cl_remote_lod`: whether [method present_crowd] may thin out the bodies nobody is looking at.
 static var present_lod_enabled: bool = true
 
 ## The server's players' loop without the per-player calls that change nothing: the surf rides follow the map once a tick
@@ -411,10 +411,6 @@ static var lean_tick: bool = true
 
 ## Probe only (`tools/client_cost.gd`): when true a remote body is not presented at all, to measure what presenting them costs.
 static var present_remote_paused: bool = false
-
-## Probe only: parts of a remote body's presentation switched off to find what each costs (bit 1 the figure's animation, 2 the held
-## gun's update, 4 the held gun's own per-frame process, 8 the pose/tag/beacon rest). 0 in the game.
-static var present_ablate: int = 0
 
 ## `cl_held_equips`: most remote bodies that build a new held gun in one frame (0: no limit). A
 ## respawn wave changes a dozen bodies' guns at once, and each build instances a model, so the
@@ -462,8 +458,6 @@ static var lod_frustum: bool = true
 ## with three rays per body per refresh. Drawing only: the tick and the hitboxes are never touched.
 static var occlusion_enabled: bool = true
 const OCCLUSION_RECHECK_MSEC := 100
-var _occluded: bool = false
-var _occlusion_next_msec: int = 0
 
 ## `cl_remote_lod_every`: frames between presents of a body out of sight (1 turns the off-screen thinning off).
 ## In a browser [constant WEB_LOD_OFF_EVERY]: an unseen body's pose matters only to the killcam and a glance back.
@@ -550,84 +544,47 @@ static func set_lod_crowd(players: int) -> void:
 	_anim_far2 = ANIM_GATE_FAR * ANIM_GATE_FAR * s2
 	_anim_near2 = ANIM_GATE_NEAR * ANIM_GATE_NEAR * s2
 
-## `cl_remote_lod_native`: judge every remote body's tier, beyond-figure bit and need for an occluder ray in one gs-sim call per
-## frame ([method classify_crowd]) instead of per body in script. The answers are the script's to the bit; off, or with no
-## `GSSimPresentLod` in the library, [method present_lod] judges each body itself.
-static var present_native: bool = true
+## The remote bodies' judge and thinner (`GSSimPresentLod`): one call a frame reads every body's place and tier, one casts the
+## occluder rays, one keeps the frame counts and hands back only the bodies to present.
 static var _crowd_lod: RefCounted = null
-## Whether [member _crowd_lod] has classify_nodes (asked once when it is made, never per frame).
-static var _crowd_gathers := false
-static var _crowd_occludes := false
-static var _crowd_positions := PackedVector3Array()
 static var _crowd_planes: Array[Plane] = []
-## `cl_remote_present_native`: with [member present_native], thin the whole crowd in the same gs-sim object
-## ([method present_crowd]): it keeps every body's frame count between frames and hands back only the bodies to present, so a
-## skipped body costs no script call at all. Off, or with an older library, each body thins itself ([method present_lod_coded]).
-static var present_schedule_native: bool = true
-## `cl_remote_gather_native`: with [member present_native], gs-sim reads every body's position and own-view mark itself
-## (`GSSimPresentLod.classify_nodes`) instead of a script loop over the crowd. Same codes and ids; off, or with a library
-## that lacks it, the script gathers.
-static var gather_native: bool = true
-## `cl_remote_occlusion_native`: with [member gather_native], gs-sim casts the crowd's occluder rays and keeps each body's answer
-## (`GSSimPresentLod.hidden_behind`); off, or with a library that lacks it, each body asks for itself ([method FcPlayer._behind_world]).
-static var occlusion_native: bool = true
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
 static var _crowd_hidden := PackedInt32Array()
-## Whether the native object holds this crowd's thinning: false after a frame thinned in script, so the next native frame
-## starts every body afresh rather than from counts and bits the script has since moved on from.
-static var _crowd_scheduled := false
-
-## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, [constant CODE_BEYOND_FIGURE],
-## [constant CODE_OCCLUSION]) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
-## array when the native pass is off or absent. Call [method set_lod_crowd] first.
+## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, 8 beyond
+## the figure's draw range, 16 wants an occluder ray) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
+## array without gs-sim. With [member present_lod_enabled] off no distance thins and nobody is out of sight. Call [method set_lod_crowd] first.
 static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustum: Array) -> PackedInt32Array:
-	if not present_native or not present_lod_enabled:
-		return PackedInt32Array()
 	if _crowd_lod == null:
 		if not GSSim.has(&"present"):
 			return PackedInt32Array()
 		_crowd_lod = ClassDB.instantiate(&"GSSimPresentLod")
-		_crowd_gathers = _crowd_lod.has_method(&"classify_nodes")  # perf-lint: allow dynamic_call once per judge
-		_crowd_occludes = _crowd_lod.has_method(&"hidden_behind")  # perf-lint: allow dynamic_call once per judge
 	_crowd_planes.assign(frustum)
 	var range2 := figure_draw_range * figure_draw_range if figure_draw_range > 0.0 else 0.0
 	var settings := PackedFloat64Array([
 		LOD_NEAR * LOD_NEAR, LOD_CONE, LOD_RADIUS, _lod_farthest2, _lod_far2, _anim_far2, _anim_near2, range2,
 		1.0 if lod_frustum and not frustum.is_empty() else 0.0, 1.0 if occlusion_enabled else 0.0])
-	if gather_native and _crowd_gathers:
-		var codes: PackedInt32Array = _crowd_lod.classify_nodes(bodies, eye, forward, _crowd_planes, settings)
-		_crowd_ids = _crowd_lod.gathered_ids()
-		return codes
-	var n := bodies.size()
-	_crowd_positions.resize(n)
-	_crowd_ids.resize(n)
-	for i in n:
-		var body: Node3D = bodies[i]
-		_crowd_positions[i] = body.global_position
-		_crowd_ids[i] = 0 if body.get(&"camera") != null else body.get_instance_id()
-	return _crowd_lod.classify(_crowd_positions, eye, forward, _crowd_planes, settings)
+	if not present_lod_enabled:
+		for i: int in _LOD_LIMITS:
+			settings[i] = INF
+	var codes: PackedInt32Array = _crowd_lod.classify_nodes(bodies, eye, forward, _crowd_planes, settings)
+	_crowd_ids = _crowd_lod.gathered_ids()
+	return codes
 
-## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim exactly as each
-## body's [method present_lod_coded] would. Returns false, having presented nothing, when the native thinning is off or absent or remote
-## bodies are paused: the caller then presents per body.
+## The distances among [method classify_crowd]'s settings that thin a body.
+const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
+
+## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
+## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then presents them itself.
 static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
-	if not present_schedule_native or present_remote_paused or _crowd_lod == null or not _crowd_lod.has_method(&"schedule") \
-			or _crowd_ids.size() != bodies.size():
-		forget_crowd()
+	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size():
 		return false
-	if not _crowd_scheduled:
-		_crowd_lod.reset()
-		_crowd_scheduled = true
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if occlusion_native and gather_native and _crowd_occludes and not bodies.is_empty() and bodies[0].is_inside_tree():
+	if not bodies.is_empty() and bodies[0].is_inside_tree():
 		_crowd_hidden = _crowd_lod.hidden_behind(bodies[0].get_world_3d().direct_space_state, eye, TagRules.occluder_mask,  # perf-lint: allow singleton_lookup the space, once a frame for the whole crowd
 				Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC)
 	else:
 		_crowd_hidden.clear()
-		for i: int in _crowd_lod.occlusion_candidates():
-			if _crowd_ids[i] != 0 and not bodies[i].see_through and bodies[i]._behind_world(eye):
-				_crowd_hidden.append(i)
 	var rows: PackedFloat64Array = _crowd_lod.schedule(_crowd_ids, _crowd_hidden, delta, PackedFloat64Array([
 		lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
 		1.0 if anim_gate_enabled else 0.0]))
@@ -660,55 +617,31 @@ func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:
 func _rows_list() -> void:
 	pass
 
-## Marks the native thinning stale: the next [method present_crowd] starts every body afresh.
-static func forget_crowd() -> void:
-	_crowd_scheduled = false
-
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:
 	_crowd_lod = null
-	_crowd_gathers = false
-	_crowd_occludes = false
-	_crowd_scheduled = false
-	_crowd_positions = PackedVector3Array()
 	_crowd_planes = []
 	_crowd_ids = PackedInt64Array()
 
 ## Whether this body's present is being held back by the thinning right now (a frame or more owed).
 func lod_held() -> bool:
-	if _crowd_scheduled and _crowd_lod != null:
+	if _crowd_lod != null:
 		var slot: PackedFloat64Array = _crowd_lod.slot_state(get_instance_id())
-		if not slot.is_empty():
-			return slot[0] > 0.0
-	return _lod_frames > 0
+		return not slot.is_empty() and slot[0] > 0.0
+	return false
 
 ## Tells the native thinning to hand this body its held-gun and figure-range bits again: the figure or gun they act on was
-## just rebuilt. The script path needs nothing (it sets both on every present).
+## just rebuilt.
 func _refresh_crowd_bits() -> void:
-	if _crowd_scheduled and _crowd_lod != null and _crowd_lod.has_method(&"refresh"):
+	if _crowd_lod != null:
 		_crowd_lod.refresh(get_instance_id())
-
-const CODE_BEYOND_FIGURE := 8
-const CODE_OCCLUSION := 16
 
 var _figure_motion: Dictionary = {}
 ## The seated pose in a vehicle: &"drive", &"sit", &"stand", or empty on foot (see set_riding).
 var _riding: StringName = &""
 var _anim_min_dt: float = 0.0
-var _anim_owed: float = 0.0
-## Per-body head start (game seconds) on the first gated step, so that bodies gated on the same frame
-## (a round start) do not all step their clips together on one frame.
-var _anim_phase: float = -1.0
-## Presents since the clip last stepped under the gate (-1: not gated yet; the first count is per body, see [member _anim_phase]).
-var _anim_frames: int = -1
 var _held_thin: bool = false
-## What the still test compared last present (yaw, pitch, crouch, mode as x/y/z/w), the shot count, and how long it has held.
-var _still_key: Vector4 = Vector4(NAN, NAN, NAN, NAN)
-var _still_seq: int = -1
-var _still_for: float = 0.0
 var _crest: Node3D = null
-var _lod_frames: int = 0
-var _lod_delta: float = 0.0
 
 var _figure_fire_seq: int = 0
 ## The weapon the figure's hold was last set for, and that hold (-1 until set).

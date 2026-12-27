@@ -161,8 +161,7 @@ var _crest_level := false:
 		_crest_level = v
 		_tail_changed()
 
-## Whether the native anim gate holds this body's gate counters (the script's `_anim_*` and `_still_*` go stale until
-## [method FcPlayer._gate_take_back]); seeded from them when it takes the body over.
+## Whether `GSSimRemoteRender` keeps an anim gate for this body (told on the first present it is batched).
 var _gate_native := false
 ## The last [method _tail_wanted] told to the native frame rest.
 var _tail_told := false

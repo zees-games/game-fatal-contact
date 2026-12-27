@@ -295,7 +295,7 @@ func _add_view_vars(local: GSConsoleLocal) -> void:
 	)
 
 
-## The remote-body thinning variables (FcPlayer.present_lod).
+## The remote-body thinning variables (FcPlayer.present_crowd).
 func _add_remote_lod_vars(local: GSConsoleLocal) -> void:
 	local.add_var(&"cl_remote_occlusion", "1 treats a remote player behind the level's walls (nothing of it in line of sight) as out of sight, 0 only by the view frustum.",
 		func() -> Variant: return 1 if FcPlayer.occlusion_enabled else 0,
@@ -349,42 +349,22 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.present_lod_enabled = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.present_lod_enabled else 0)
 	)
-	local.add_var(&"cl_remote_lod_native", "1 judges every remote player's present tier in one native call per frame (when the gs-sim library has it); 0 judges each in script. Same answers either way.",
-		func() -> Variant: return 1 if FcPlayer.present_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.present_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.present_native else 0)
-	)
-	local.add_var(&"cl_remote_present_native", "1 thins every remote player's presents in the same native object and calls script only for the players drawn this frame (with cl_remote_lod_native and a gs-sim library that has it); 0 thins each in script. Same presents either way.",
-		func() -> Variant: return 1 if FcPlayer.present_schedule_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.present_schedule_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.present_schedule_native else 0)
-	)
+
+
 	local.add_var(&"cl_remote_follow_events", "1 looks for remote players whose side's body changed only after a side, a body or the team bodies changed; 0 asks every player every frame. Same bodies either way.",
 		func() -> Variant: return 1 if FcPlayer.follow_events else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.follow_events = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.follow_events else 0)
 	)
-	local.add_var(&"cl_remote_follow_native", "Off by default (slower in a measure of 32 bodies). 1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with cl_remote_lod_native and a gs-sim library that has follow_changes); 0 asks every player in script. Same bodies either way.",
+	local.add_var(&"cl_remote_follow_native", "Off by default (slower in a measure of 32 bodies). 1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with a gs-sim library); 0 asks every player in script. Same bodies either way.",
 		func() -> Variant: return 1 if FcPlayer.follow_native else 0,
 		func(v: Variant) -> Variant:
 			FcPlayer.follow_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.follow_native else 0)
 	)
-	local.add_var(&"cl_remote_occlusion_native", "1 casts the rays of cl_remote_occlusion in gs-sim (with cl_remote_gather_native and a gs-sim library that has hidden_behind); 0 casts them in script. Same answers either way.",
-		func() -> Variant: return 1 if FcPlayer.occlusion_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.occlusion_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.occlusion_native else 0)
-	)
-	local.add_var(&"cl_remote_gather_native", "1 reads every remote player's position for the crowd judgement in gs-sim (with cl_remote_lod_native and a gs-sim library that has classify_nodes); 0 gathers in script. Same judgement either way.",
-		func() -> Variant: return 1 if FcPlayer.gather_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.gather_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.gather_native else 0)
-	)
+
+
 
 
 ## How remote bodies are judged out of sight, how often their clips step, and how their figures are posed.

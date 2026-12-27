@@ -135,9 +135,6 @@ func present(delta: float) -> void:
 				body_mesh.global_position = drawn.position
 			var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
 			yaw = rad_to_deg(lerp_angle(deg_to_rad(_yaw_before_tick), deg_to_rad(drawn.yaw), alpha))
-		if present_ablate != 0:
-			_ablated_present(drawn, delta)
-			return
 		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
 		# seven clock reads and probe calls a frame bought nothing.
 		var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
@@ -185,49 +182,11 @@ func _aim_camera(drawn: GSFpsState, delta: float) -> void:
 	camera.fov = (_base_fov + widen) * _view_fov_scale
 
 
+## The figure and what follows it for a body outside the frame's batch: the viewer's own, or any without gs-sim. A batched
+## remote body's clip waits on `GSSimRemoteRender.rest`'s anim gate instead.
 func _present_rest(delta: float, drawn: GSFpsState) -> void:
-	_present_anim_gate(delta, drawn)
+	_animate_figure(drawn, delta)
 	_present_tail(delta, drawn)
-
-
-## The figure's half of [method _present_rest]: the anim gate, then [method _animate_figure].
-func _present_anim_gate(delta: float, drawn: GSFpsState) -> void:
-	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if _gate_native:
-		_gate_take_back()
-	var step := _anim_gate_step(delta, drawn)
-	if not is_nan(step):
-		_animate_figure(drawn, step)
-	if t != 0: FcFrameProbe.lap(&"r_anim", t)
-
-
-## The anim gate (`GSSimRemoteRender.gate` is its native twin): the game time the clip steps by this present, or NAN
-## while it waits. Counts on this body's `_anim_*` and `_still_*` members.
-func _anim_gate_step(delta: float, drawn: GSFpsState) -> float:
-	var gate := _anim_min_dt
-	if camera == null and gate > 0.0 and still_anim_hz > 0.0 and _still(drawn, delta):
-		gate = maxf(gate, 1.0 / still_anim_hz)
-	if camera == null and anim_gate_enabled and gate > 0.0:
-		# A remote body in plain view past ANIM_GATE_NEAR: the clip advances at most every _anim_min_dt of game time,
-		# the skipped time carried. 60 Hz past 8 m, 30 Hz past 20 m: 30 and 20 read as a stiff walk on a fast screen.
-		if _anim_phase < 0.0:
-			_anim_phase = fmod(float(get_instance_id() % 1000) * 0.618034, 1.0) * gate
-		if _anim_frames < 0:
-			_anim_frames = get_instance_id() % anim_gate_every
-		_anim_owed += delta
-		_anim_frames += 1
-		if _anim_owed + _anim_phase >= gate and _anim_frames >= anim_gate_every:
-			var owed := _anim_owed
-			_anim_owed = 0.0
-			_anim_phase = 0.0
-			_anim_frames = 0
-			return owed
-		return NAN
-	var step := delta + _anim_owed
-	_anim_owed = 0.0
-	_anim_phase = -1.0
-	_anim_frames = -1
-	return step
 
 
 ## Lays a level crest flat: its axes the world's, turned only with the body's yaw (the crown mount nods and crouches with the head).
@@ -257,161 +216,6 @@ func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	if protected_view or protection_bubble != null:
 		_present_bubble(drawn.position)
 	if t != 0: FcFrameProbe.lap(&"r_bubble", t)
-
-## Whether this remote body has stood still for [constant STILL_AFTER_SEC]: no speed, alive, and the same yaw, pitch,
-## crouch, mode and shot count as at its last present. Any change restarts the count, so the very present it moves is full rate.
-func _still(drawn: GSFpsState, delta: float) -> bool:
-	var seq := _still_seq_now()
-	var key := Vector4(drawn.yaw, drawn.pitch, drawn.crouch_fraction, float(drawn.mode))
-	if key != _still_key or seq != _still_seq or windup >= 0.0 or drawn.velocity.length_squared() > STILL_SPEED2 or not is_alive():
-		_still_key = key
-		_still_seq = seq
-		_still_for = 0.0
-		return false
-	_still_for += delta
-	return _still_for >= STILL_AFTER_SEC
-
-
-## Probe only: the remote half of [method present] with the parts [member present_ablate] names left out.
-func _ablated_present(drawn: GSFpsState, delta: float) -> void:
-	if held != null and (present_ablate & 4) != 0:
-		held.set_ticking(false)
-	if (present_ablate & 8) == 0:
-		_pose_body(drawn, drawn.yaw, delta)
-	if (present_ablate & 2) == 0:
-		_present_held()
-	if (present_ablate & 1) == 0:
-		_animate_figure(drawn, delta)
-
-## [method present] for a remote body, one frame in [constant LOD_EVERY] while it is behind or
-## beside the viewer. Only the drawing is thinned: the tick and the hitboxes are untouched.
-func present_lod(delta: float, eye: Vector3, forward: Vector3, frustum: Array = []) -> void:
-	if camera == null and present_remote_paused:
-		return
-	var to := global_position - eye
-	var d2 := to.length_squared()
-	if camera == null:
-		_set_beyond_figure(figure != null and figure_draw_range > 0.0 and d2 > figure_draw_range * figure_draw_range)
-	if camera == null and present_lod_enabled:
-		var every := 1
-		var min_dt := 0.0
-		_anim_min_dt = 0.0
-		if d2 > LOD_NEAR * LOD_NEAR and _out_of_sight(to, d2, forward, frustum):
-			every = lod_off_every
-			min_dt = LOD_OFF_DT
-			_anim_min_dt = ANIM_GATE_OFF_DT
-		elif d2 > _lod_farthest2:
-			every = 4
-			min_dt = LOD_FARTHEST_DT
-			_anim_min_dt = ANIM_GATE_FAR_DT
-		elif d2 > _lod_far2:
-			every = 2
-			min_dt = LOD_FAR_DT
-			_anim_min_dt = ANIM_GATE_FAR_DT
-		elif d2 > _anim_far2:
-			_anim_min_dt = ANIM_GATE_FAR_DT
-		elif d2 > _anim_near2:
-			_anim_min_dt = ANIM_GATE_DT
-		delta = _thinned(delta, every, min_dt)
-		if delta < 0.0:
-			return
-	_lod_frames = 0
-	_lod_delta = 0.0
-	present(delta)
-
-## [method present_lod] with the judgement already made by [method classify_crowd]: [param code] is this body's entry and
-## [param eye] the viewer's. The same tier, the same thinning, the same present as the script judging it itself.
-func present_lod_coded(delta: float, code: int, eye: Vector3) -> void:
-	if camera == null and present_remote_paused:
-		return
-	if camera == null:
-		_set_beyond_figure(figure != null and (code & CODE_BEYOND_FIGURE) != 0)
-	if camera == null and present_lod_enabled:
-		var tier := code & 7
-		# The one part that is not arithmetic: a body in the frustum and past LOD_NEAR is off if the world hides it.
-		if (code & CODE_OCCLUSION) != 0 and not see_through and _behind_world(eye):
-			tier = 5
-		var every := 1
-		var min_dt := 0.0
-		match tier:
-			5:
-				every = lod_off_every
-				min_dt = LOD_OFF_DT
-				_anim_min_dt = ANIM_GATE_OFF_DT
-			4:
-				every = 4
-				min_dt = LOD_FARTHEST_DT
-				_anim_min_dt = ANIM_GATE_FAR_DT
-			3:
-				every = 2
-				min_dt = LOD_FAR_DT
-				_anim_min_dt = ANIM_GATE_FAR_DT
-			2:
-				_anim_min_dt = ANIM_GATE_FAR_DT
-			1:
-				_anim_min_dt = ANIM_GATE_DT
-			_:
-				_anim_min_dt = 0.0
-		delta = _thinned(delta, every, min_dt)
-		if delta < 0.0:
-			return
-	_lod_frames = 0
-	_lod_delta = 0.0
-	present(delta)
-
-## The thinning of one body's present: the delta to present with, or -1 when this frame is skipped. A body drawn every
-## [param every] frames and at least [param min_dt] game seconds apart.
-func _thinned(delta: float, every: int, min_dt: float) -> float:
-	_set_held_lod(every > 1)
-	if every > 1:
-		_lod_frames += 1
-		_lod_delta += delta
-		# A frame count alone is 300 presents a second at 1200 fps; the minimum game time keeps the thinning a rate.
-		if _lod_frames < every or (anim_gate_enabled and _lod_delta < min_dt):
-			return -1.0
-		return _lod_delta
-	return delta
-
-## Whether this body, [param to] metres from the eye, cannot be on screen this frame: outside the camera's real frustum
-## (the six planes of `Camera3D.get_frustum`, a sphere of [constant LOD_RADIUS] round the chest) when given, else behind
-## or beside the view axis. A body that comes into view is presented in full that same frame, so only what nobody sees is thinned.
-func _out_of_sight(to: Vector3, d2: float, forward: Vector3, frustum: Array) -> bool:
-	if frustum.is_empty() or not lod_frustum:
-		return to.dot(forward) < LOD_CONE * sqrt(d2)
-	var centre := global_position + Vector3(0.0, 1.0, 0.0)
-	for plane: Plane in frustum:
-		if plane.distance_to(centre) > LOD_RADIUS:
-			return true
-	return occlusion_enabled and _behind_world(global_position - to)
-
-## Whether the solid world hides the chest, the head and the knee of this body from [param eye]. Cached for
-## [constant OCCLUSION_RECHECK_MSEC]: a body stepping out from behind a corner is presented at the thinned rate for at
-## most that long, then in full. A body with no world mask or outside the tree is never hidden.
-const _OCCLUSION_LIFTS: Array[float] = [1.0, 1.7, 0.4]
-var _occlusion_query: PhysicsRayQueryParameters3D = null
-
-func _behind_world(eye: Vector3) -> bool:
-	var now := Time.get_ticks_msec()
-	if now < _occlusion_next_msec:
-		return _occluded
-	_occlusion_next_msec = now + OCCLUSION_RECHECK_MSEC
-	_occluded = false
-	if TagRules.occluder_mask == 0 or not is_inside_tree():
-		return false
-	var space := get_world_3d().direct_space_state
-	var feet := global_position
-	# One query reused: create()'s defaults are new()'s, so only the ends and the mask change.
-	if _occlusion_query == null:
-		_occlusion_query = PhysicsRayQueryParameters3D.new()  # perf-lint: allow alloc once a body
-	var query := _occlusion_query
-	query.from = eye
-	query.collision_mask = TagRules.occluder_mask
-	for lift: float in _OCCLUSION_LIFTS:
-		query.to = feet + Vector3(0.0, lift, 0.0)
-		if space.intersect_ray(query).is_empty():
-			return false
-	_occluded = true
-	return true
 
 ## Hides what a culled figure carries the frame it passes [member figure_draw_range] (a thinned body
 ## is presented only every few frames, which would leave its gun in the sky until then).

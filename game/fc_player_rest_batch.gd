@@ -14,8 +14,6 @@ const GATE_IN := 12
 static var _q_gate_ids := PackedInt64Array()
 static var _q_gate_rows := PackedFloat64Array()
 static var _q_gate_rules := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
-## One body's gate counters at a hand-over (`_gate_slot`), reused.
-static var _q_gate_seed := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 
 
 ## Every queued body's anim gate in one gs-sim call, then [method _animate_figure] for each clip that steps. Answers only the
@@ -66,12 +64,11 @@ func _defer_rest(delta: float, drawn: GSFpsState) -> void:
 	_queue_gate(i, delta, drawn)
 
 
-## Writes this body's row of the native anim gate at queue index [param i], handing its counters to the gate the
-## first present it takes the body over.
+## Writes this body's row of the native anim gate at queue index [param i], telling it on the first
+## which tails the body wants.
 func _queue_gate(i: int, delta: float, drawn: GSFpsState) -> void:
 	var id := get_instance_id()
 	if not _gate_native:
-		_render.gate_seed(id, _gate_slot())
 		_gate_native = true
 		_tail_told = _tail_wanted()
 		_render.rest_set(id, _tail_told)
@@ -95,43 +92,13 @@ func _queue_gate(i: int, delta: float, drawn: GSFpsState) -> void:
 	_q_gate_rows[r + 11] = delta
 
 
-## This body's gate counters in `GSSimRemoteRender.gate_slot`'s order, in a shared buffer read at once.
-func _gate_slot() -> PackedFloat64Array:
-	_q_gate_seed[0] = _anim_owed
-	_q_gate_seed[1] = _anim_phase
-	_q_gate_seed[2] = float(_anim_frames)
-	_q_gate_seed[3] = _still_key.x
-	_q_gate_seed[4] = _still_key.y
-	_q_gate_seed[5] = _still_key.z
-	_q_gate_seed[6] = _still_key.w
-	_q_gate_seed[7] = float(_still_seq)
-	_q_gate_seed[8] = _still_for
-	return _q_gate_seed
-
-
-## The script gate takes this body back from the native one: its counters become what the native gate kept.
-func _gate_take_back() -> void:
-	_gate_native = false
-	if _render == null:
-		return
-	var s: PackedFloat64Array = _render.gate_slot(get_instance_id())
-	if s.size() != 9:
-		return
-	_anim_owed = s[0]
-	_anim_phase = s[1]
-	_anim_frames = int(s[2])
-	_still_key = Vector4(s[3], s[4], s[5], s[6])
-	_still_seq = int(s[7])
-	_still_for = s[8]
-
-
 func _notification(what: int) -> void:
 	# The native gate keeps a body's counters until told: a freed body is forgotten there.
 	if what == NOTIFICATION_PREDELETE and _gate_native and _render != null:
 		_render.forget(get_instance_id())
 
 
-## The shot count [method _still] compares: the mirrored one, else the gun's.
+## The shot count the still test compares: the mirrored one, else the gun's.
 func _still_seq_now() -> int:
 	return mirror_fire_seq if mirrored else (weapons.fire_seq if weapons != null else 0)
 
@@ -153,7 +120,7 @@ static var _row_script: Script = null
 
 
 func _step_rows(bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
-	if not _render_open or present_ablate != 0 or FcWeaponIcons.shared.sprites:
+	if not _render_open or FcWeaponIcons.shared.sprites:
 		return rows
 	_rows_on = true
 	_row_bodies = bodies

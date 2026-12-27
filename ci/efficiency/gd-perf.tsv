@@ -315,10 +315,7 @@ game/fc_kill_pov_view.gd::warm::alloc	1
 game/fc_kill_pov_view.gd::warm::untyped_array	1
 game/fc_kill_pov_view.gd::warm_meshes::untyped_array	1
 game/fc_net_pull_native.gd::_wire_for::alloc	1
-game/fc_player.gd::_behind_world::singleton_lookup	1
-game/fc_player.gd::_out_of_sight::untyped_array	1
 game/fc_player.gd::describe::untyped_array	1
-game/fc_player.gd::present_lod::untyped_array	1
 game/fc_player_body.gd::_range_held::node_lookup	1
 game/fc_player_body.gd::_wear::alloc	2
 game/fc_player_body.gd::_wear::string_build	1
@@ -364,12 +361,9 @@ game/fc_player_stack_calls.gd::_site_seen_by_any::alloc	2
 game/fc_player_stack_calls.gd::_site_seen_by_any::untyped_array	1
 game/fc_player_stack_calls.gd::_traced_sights::untyped_array	1
 game/fc_player_state.gd::<members>::untyped_array	2
-game/fc_player_state.gd::_refresh_crowd_bits::dynamic_call	1
 game/fc_player_state.gd::classify_crowd::alloc	1
-game/fc_player_state.gd::classify_crowd::dynamic_call	1
 game/fc_player_state.gd::classify_crowd::untyped_array	1
 game/fc_player_state.gd::present_crowd::alloc	1
-game/fc_player_state.gd::present_crowd::dynamic_call	1
 game/fc_player_state.gd::present_crowd::untyped_array	1
 game/fc_player_state.gd::present_crowd::untyped_var	2
 game/fc_player_state.gd::release_crowd::alloc	1

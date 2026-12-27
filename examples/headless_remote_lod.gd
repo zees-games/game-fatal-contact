@@ -4,11 +4,11 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcKillcamBodies := preload("../game/fc_killcam_bodies.gd")
 
 ## Remote players nobody can see are presented less often, and the ones in view never are (arena-client-perf-1).
-## A bare FcPlayer has no controller, so `present` returns at once and the counters in `present_lod` are the whole
-## story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
+## A bare FcPlayer has no controller, so `present` returns at once and gs-sim's thinning record (`GSSimPresentLod.slot_state`) is the
+## whole story. Run: [code]godot --headless --path . res://examples/headless_remote_lod.tscn[/code]
 
-const SECTIONS := 14
-const CHECKS := 71
+const SECTIONS := 12
+const CHECKS := 65
 
 var _entered := 0
 var _completed := 0
@@ -39,7 +39,7 @@ func _body(at: Vector3) -> FcPlayer:
 	return p
 
 
-## A remote body with a figure, a held gun and a crest, as far as [method FcPlayer.present_lod] needs one.
+## A remote body with a figure, a held gun and a crest, as far as the thinning needs one.
 func _armed_body(at: Vector3) -> FcPlayer:
 	var p := _body(at)
 	p.health = GSHealth.new()
@@ -58,14 +58,13 @@ func _shown(node: Variant) -> bool:
 	return node is Node3D and (node as Node3D).visible
 
 
-## Presents [param p] for [param frames] frames and returns how many of them were let through (lod counter reset).
-func _passes(p: FcPlayer, frames: int) -> int:
+## Presents [param p] for [param frames] frames of [param delta] seconds and returns how many of them were let through.
+func _passes(p: FcPlayer, frames: int, delta := 0.016) -> int:
 	var passed := 0
 	var frustum := _cam.get_frustum()
 	for _i in frames:
-		var before := p.get("_lod_frames") as int
-		p.present_lod(0.016, _cam.global_position, -_cam.global_basis.z, frustum)
-		if (p.get("_lod_frames") as int) == 0 or (p.get("_lod_frames") as int) <= before:
+		FcPlayer.classify_crowd([p], _cam.global_position, -_cam.global_basis.z, frustum)
+		if FcPlayer.present_crowd([p], delta, _cam.global_position) and not p.lod_held():
 			passed += 1
 	return passed
 
@@ -141,7 +140,7 @@ func _run() -> void:
 	_check(_passes(beside, 8) == 2, "past the right edge of the view (the old cone kept it): 2 of 8", "%d" % _passes(beside, 8))
 	var carried := _body(Vector3(0, 0, 20))
 	var _a := _passes(carried, 3)
-	_check((carried.get("_lod_delta") as float) > 0.04, "the skipped time is carried to the frame that presents")
+	_check((FcPlayer._crowd_lod.slot_state(carried.get_instance_id()) as PackedFloat64Array)[1] > 0.04, "the skipped time is carried to the frame that presents")
 	_done()
 
 	_test_cvars()
@@ -336,22 +335,11 @@ func _test_anim_gate() -> void:
 	_section("thinning is a rate, not only a frame count")
 	FcPlayer.anim_gate_enabled = true
 	var fast_behind := _body(Vector3(0, 0, 20))
-	var fast_n := 0
-	var fast_frustum := _cam.get_frustum()
-	for _i in 36:  # 36 frames of 4 ms (250 fps): a frame count of 4 alone would be 9 presents; 30 Hz makes it 4
-		var b4 := fast_behind.get("_lod_frames") as int
-		fast_behind.present_lod(0.004, _cam.global_position, -_cam.global_basis.z, fast_frustum)
-		if (fast_behind.get("_lod_frames") as int) <= b4:
-			fast_n += 1
+	var fast_n := _passes(fast_behind, 36, 0.004)  # 250 fps: a frame count of 4 alone would be 9 presents; 30 Hz makes it 4
 	_check(fast_n >= 3 and fast_n <= 5, "out of sight at 250 fps: about 30 presents a second (4 of 36 frames)", "%d" % fast_n)
 	FcPlayer.anim_gate_enabled = false
 	var ungated := _body(Vector3(0, 0, 20))
-	var ungated_n := 0
-	for _i in 36:
-		var b5 := ungated.get("_lod_frames") as int
-		ungated.present_lod(0.004, _cam.global_position, -_cam.global_basis.z, fast_frustum)
-		if (ungated.get("_lod_frames") as int) <= b5:
-			ungated_n += 1
+	var ungated_n := _passes(ungated, 36, 0.004)
 	_check(ungated_n == 9, "cl_remote_anim_gate 0: back to every fourth frame (9 of 36)", "%d" % ungated_n)
 	FcPlayer.anim_gate_enabled = true
 	var mid := _body(Vector3(0, 0, -12))
@@ -366,58 +354,4 @@ func _test_anim_gate() -> void:
 	var close := _body(Vector3(0, 0, -5))
 	var _c := _passes(close, 1)
 	_check((close.get("_anim_min_dt") as float) == 0.0, "in view within 8 m: the clip is stepped every frame")
-	_done()
-
-	_section("in a browser a gated body steps its clip every second present (web-frame-1)")
-	var drawn := GSFpsState.new()
-	var still_hz := FcPlayer.still_anim_hz
-	FcPlayer.still_anim_hz = 0.0
-	for every: int in [2, 1]:
-		FcPlayer.anim_gate_every = every
-		var gated := _armed_body(Vector3(0, 0, -12))
-		gated.set("_anim_min_dt", FcPlayer.ANIM_GATE_DT)
-		var stepped := 0
-		for _i in 8:  # 8 frames of 70 ms (a 14 fps browser): the time gate alone lets every one through
-			gated._present_rest(0.07, drawn)
-			if (gated.get("_anim_owed") as float) == 0.0:
-				stepped += 1
-		_check(stepped == 8 / every, "anim_gate_every %d at 14 fps: the clip steps %d of 8 presents" % [every, 8 / every], "%d" % stepped)
-	FcPlayer.anim_gate_every = 1
-	FcPlayer.still_anim_hz = still_hz
-	_done()
-
-	_test_still_gate()
-
-
-## A body standing still past 8 m steps its idle at cl_remote_still_anim_hz; a move wakes it the same present.
-func _test_still_gate() -> void:
-	_section("a body standing still steps its idle less often (figure-still-pose-skip-1)")
-	var still_hz := FcPlayer.still_anim_hz
-	FcPlayer.still_anim_hz = 10.0
-	var drawn := GSFpsState.new()
-	var idle := _armed_body(Vector3(0, 0, -12))
-	idle.set("_anim_min_dt", FcPlayer.ANIM_GATE_DT)
-	var steps := func(p: FcPlayer, frames: int, state: GSFpsState) -> int:
-		var n := 0
-		for _i in frames:
-			p._present_rest(0.01, state)
-			if (p.get("_anim_owed") as float) == 0.0:
-				n += 1
-		return n
-	var _settle: int = steps.call(idle, 50, drawn)  # past STILL_AFTER_SEC
-	var idle_n: int = steps.call(idle, 100, drawn)  # one second at 100 fps
-	_check(idle_n >= 9 and idle_n <= 11, "still for a second at 100 fps: about 10 steps, not 50", "%d" % idle_n)
-	var moving := GSFpsState.new()
-	moving.velocity = Vector3(3.0, 0.0, 0.0)
-	var woke: int = steps.call(idle, 4, moving)
-	_check(woke >= 1, "a move steps the clip within one 60 Hz period (the owed time carried)", "%d" % woke)
-	var moving_n: int = steps.call(idle, 100, moving)
-	_check(moving_n >= 48 and moving_n <= 62, "moving: back to the 60 Hz gate (every 2nd frame at 100 fps)", "%d" % moving_n)
-	FcPlayer.still_anim_hz = 0.0
-	var off := _armed_body(Vector3(0, 0, -12))
-	off.set("_anim_min_dt", FcPlayer.ANIM_GATE_DT)
-	var _s: int = steps.call(off, 50, drawn)
-	var off_n: int = steps.call(off, 100, drawn)
-	_check(off_n >= 48 and off_n <= 62, "cl_remote_still_anim_hz 0: a still body keeps the 60 Hz gate", "%d" % off_n)
-	FcPlayer.still_anim_hz = still_hz
 	_done()

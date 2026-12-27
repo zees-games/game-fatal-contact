@@ -44,7 +44,7 @@ func note(server_players: Array, client_players: Array, own: Node) -> void:
 			continue
 		# A far or unseen body is posed every few frames only, and a near one's figure may wait for its clip's rate, its own
 		# skipped frames or the frame's budget: its pose is then of an older state than the one read here.
-		if Engine.get_process_frames() != p._stride_frame or p._anim_owed > 0.0 or p.figure._owed > 0.0 \
+		if Engine.get_process_frames() != p._stride_frame or p.figure._owed > 0.0 \
 				or FcPlayer._batch_figures.has(p.figure):
 			_stale += 1
 			continue
