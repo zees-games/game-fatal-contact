@@ -40,6 +40,9 @@ var _viewports: Dictionary = {}
 var _lists: Dictionary = {}
 var _counts: Dictionary = {}
 var _jobs: Array[int] = []
+## Readbacks asked of the GPU and not yet answered, and the frames that had to stall it instead.
+var _pending := 0
+var _stalled := 0
 var _start_tick := -1
 var _tick_rate := 60
 var _recording := false
@@ -403,6 +406,7 @@ func _run() -> void:
 	var done := await _until(func() -> bool: return _course_tick(true) >= _length(), float(_o.limit))
 	_recording = false
 	_release()
+	await _until(func() -> bool: return _pending == 0, 10.0)
 	for job in _jobs:
 		WorkerThreadPool.wait_for_task_completion(job)
 	if not done:
@@ -654,9 +658,6 @@ func _mark(clip: String, start: int, tick: int) -> void:
 
 
 func _shot(segment: String, view: String, wall: float) -> void:
-	var image := (_viewports[view] as Viewport).get_texture().get_image()
-	if image == null:
-		return
 	# "rifle/idle" must not nest a directory: live.sh takes one level under _frames.
 	var key := "%s_%s" % [segment.replace("/", "-"), view]
 	var dir := _path("_frames/" + key)
@@ -667,7 +668,35 @@ func _shot(segment: String, view: String, wall: float) -> void:
 	var file := "%05d.jpg" % _counts[key]
 	_counts[key] += 1
 	(_lists[key] as Array).append([file, wall])
-	_jobs.append(WorkerThreadPool.add_task(func() -> void: var _e := image.save_jpg(dir.path_join(file), 0.9)))
+	_grab(_viewports[view] as Viewport, dir.path_join(file))
+
+
+## get_image stalls the pipeline once per view, which held four views under 50 fps on a GTX 1660 Ti.
+## The asynchronous readback answers a few frames later with the same pixels.
+func _grab(port: Viewport, path: String) -> void:
+	var device := RenderingServer.get_rendering_device()
+	if device != null:
+		var texture := RenderingServer.texture_get_rd_texture(port.get_texture().get_rid())
+		if texture.is_valid():
+			var format := device.texture_get_format(texture)
+			if format.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM:
+				_pending += 1
+				if device.texture_get_data_async(texture, 0, _on_read.bind(path, format.width, format.height)) == OK:
+					return
+				_pending -= 1
+	_stalled += 1
+	_save(port.get_texture().get_image(), path)
+
+
+func _on_read(data: PackedByteArray, path: String, width: int, height: int) -> void:
+	_pending -= 1
+	_save(Image.create_from_data(width, height, false, Image.FORMAT_RGBA8, data), path)
+
+
+func _save(image: Image, path: String) -> void:
+	if image == null:
+		return
+	_jobs.append(WorkerThreadPool.add_task(func() -> void: var _e := image.save_jpg(path, 0.9)))
 
 
 func _finish(seconds: float) -> void:
@@ -689,7 +718,7 @@ func _finish(seconds: float) -> void:
 	var meta := {
 		"course_version": version, "plan": "weapons" if _weapons else "course", "map": String(Course.MAP), "date": Time.get_datetime_string_from_system(true),
 		"commit": OS.get_environment("MOTION_COMMIT"), "engine": Engine.get_version_info().string,
-		"renderer": RenderingServer.get_video_adapter_name(), "size": str(_o.size), "views": Array(_views), "bots": int(_o.bots),
+		"renderer": RenderingServer.get_video_adapter_name(), "stalled_readbacks": _stalled, "size": str(_o.size), "views": Array(_views), "bots": int(_o.bots),
 		"segments_only": str(_o.segments), "lag_ms_each_way": float(_o.lag), "jitter_ms": float(_o.jitter), "loss_each_way": float(_o.loss),
 		"relay": {"up": _relay.up.describe(), "down": _relay.down.describe()} if _relay != null else {},
 		"wall_seconds": seconds, "course_seconds": float(_length()) / Course.TICK_RATE, "clip_fps": rates,
