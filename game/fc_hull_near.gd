@@ -67,6 +67,16 @@ func between(ids: PackedInt64Array, gen: int, mover_id: int, tick: int, at: Vect
 	return _interpolator.near_between(_net_ids, &"net_position", at, near * near, reach_sq, view_older, view_newer, view_tick, cut)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the players near
 
 
+## gs-sim's interpolator behind gs-net's, when it keeps the draws [method between] reads; else null.
+func interpolator() -> Object:
+	return _interpolator.get(&"_native") if _between else null
+
+
+## The net ids [method between] asked with, in roster order.
+func net_ids() -> PackedInt64Array:
+	return _net_ids
+
+
 ## A player with no net id yet is filed as -1, which the interpolator does not know and so always names.
 func _read_ids(ids: PackedInt64Array, gen: int) -> void:
 	_net_ids.resize(ids.size())

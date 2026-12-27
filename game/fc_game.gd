@@ -31,6 +31,8 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 		var cand: Array = _hull_grid.near(me_at, coarse)
 		if FcHullGrid.fast and not remote:
 			_add_hulls_local(out, cand, id, me_at, coarse, tick)
+		elif remote and not FcHullGrid.verify and _unlag_ring() != null and hull_rows.lagged_view(id, tick, body_rules):
+			return hull_rows.lagged(cand, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn, _unlag_ring())
 		else:
 			for i: int in cand:
 				_add_hull(out, i, id, me_at, near, coarse, remote, tick)
@@ -46,9 +48,10 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
 			if rows is PackedFloat64Array:
 				var read: PackedFloat64Array = rows
-				if hull_rows == null:
-					hull_rows = FcHullRows.new(self)
 				if hull_rows.ready(body_rules):
+					var drawn: Variant = hull_rows.viewed(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn, hull_near, TELEPORT_CUT)
+					if drawn != null:
+						return drawn
 					return hull_rows.against(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn)
 				for o in range(0, read.size(), 5):
 					_add_hull_at(out, int(read[o]), id, me_at, coarse, read[o + 1] > 0.0, Vector3(read[o + 2], read[o + 3], read[o + 4]))

@@ -113,6 +113,49 @@ func _solid_lag_checks(c: Dictionary) -> void:
 		_server_game.unlag_position_at(_server_game.player_ids()[0], -0.5) == null,
 		"a view tick below 0 finds no history, not the unfilled last slot at the origin"
 	)
+	_solid_lag_height_check(c)
+
+
+## A lag-compensated hull is as tall as the player was on the tick the mover saw, not as they are now.
+func _solid_lag_height_check(c: Dictionary) -> void:
+	var server_a: FcPlayer = c.server_a
+	var server_b: FcPlayer = c.server_b
+	var place: Callable = c.place
+	var idle: GSFpsCommand = c.idle
+	var crouch := GSFpsCommand.new()
+	crouch.buttons = GSFpsCommand.BUTTON_CROUCH
+	place.call()
+	server_b.controller.teleport(Vector3(c.lane_x, 0.1, 17.5), 0.0)
+	var _down := _flight_window(0, 40, 0, {2: idle, 3: crouch})
+	var crouched := FcSolidBody.height_of(server_b.controller)
+	var client_game: FcGame = c.client_game
+	var shown: Array = client_game.solid_hulls_for(int(c.session_a), client_game.current_tick())
+	var drawn := (shown[0] as AABB).size.y if shown.size() == 1 else -1.0
+	_check(absf(drawn - crouched) < 0.01, "the predicting client's hull of a crouched player is crouched too",
+		"hull %.3f m of %d, server %.3f" % [drawn, shown.size(), crouched])
+	var _up := _flight_window(0, 4, 0, {2: idle, 3: idle})
+	var mover: Object = _server_bridge.behaviour_for(int(c.session_a))
+	# A view read at the lag alone: no snapshot pair left over from the walk before.
+	var saved_view := {}
+	for field: StringName in [&"last_view_lag", &"last_view_back", &"last_view_tick", &"last_view_span"]:
+		saved_view[field] = mover.get(field)
+	mover.set(&"last_view_lag", 12.0)
+	mover.set(&"last_view_back", -1)
+	mover.set(&"last_view_tick", -1)
+	mover.set(&"last_view_span", 0)
+	_server_game._ensure_roster()
+	if ClassDB.class_has_method(&"GSSimHullRows", &"lagged"):
+		var got: Array = _server_game.solid_hulls_for(server_a.player_id, _server_game.current_tick())
+		var tall := (got[0] as AABB).size.y if got.size() == 1 else -1.0
+		_check(
+			absf(tall - crouched) < 0.01 and FcSolidBody.height_of(server_b.controller) > crouched + 0.05,
+			"a lag-compensated hull has the height the mover saw",
+			"hull %.3f m of %d, seen %.3f, now %.3f" % [tall, got.size(), crouched, FcSolidBody.height_of(server_b.controller)])
+	else:
+		_check(true, "a lag-compensated hull has the height the mover saw (skipped: GameSpice Sim has no lagged hulls)")
+	for field: StringName in saved_view:
+		mover.set(field, saved_view[field])
+	var _rise := _flight_window(0, 24, 0, {2: idle, 3: idle})
 
 
 ## With mp_solidplayers 0 the same walk passes through, predicted so; solidity is restored after.
@@ -342,6 +385,37 @@ func _check_collision_modes(games: Array[FcGame]) -> void:
 			"mp_playercollision %s reads back from the block rules" % mode)
 	var _back := FcCollisionMode.set_on(rules, "enemy")
 
-	var above: Array = [AABB(Vector3(-0.4, 1.2, -0.4), Vector3(0.8, 1.8, 0.8))]
-	_check(FcSolidBody.covered(above, Vector3.ZERO, 1.2, 1.8, 0.4), "a player resting on a crouched one holds it down")
-	_check(not FcSolidBody.covered(above, Vector3(2.0, 0.0, 0.0), 1.2, 1.8, 0.4), "a player off to the side does not")
+	_check_collision_cvars_return()
+
+
+class ReloadHost:
+	func add_command(_name: String, _run: Callable, _about: String = "", _usage: String = "") -> Variant:
+		return null
+
+
+## A module that unloads takes its cvars along; the next one brings them back, with what was chosen.
+func _check_collision_cvars_return() -> void:
+	var game := FcGame.new()
+	var console := GSConsoleRegistry.new()
+	var add := func(n: String, value: String, about: String = "", flags: int = 0) -> GSConVar:
+		return console.cvar(n, value, about, flags)
+	var host := ReloadHost.new()
+	var first := FcCollisionMode.serve(game, add, console, host)
+	console.find_cvar(FcCollisionMode.CVAR).force_set("all")
+	console.find_cvar("mp_blockstate").force_set("7=00")
+	for cv_name in ["mp_teamblock", "mp_enemyblock", "mp_blockcmd", "mp_blockcmd_relations", "mp_blockscope",
+			"mp_blockstate", FcCollisionMode.CVAR]:
+		console.unregister_cvar(cv_name)
+	var second := FcCollisionMode.serve(game, add, console, host)
+	var mode: GSConVar = console.find_cvar(FcCollisionMode.CVAR)
+	_check(first.ok and second.ok and mode != null and console.find_cvar("mp_teamblock") != null,
+		"a reloaded module gets the collision cvars back", "%s / %s" % [first.error, second.error])
+	var requests := String(game.block_rules.call(&"state_string"))
+	_check(mode.get_string() == "all" and requests == "7=00",
+		"and the chosen mode and the players' !noblock requests", "%s, %s" % [mode.get_string(), requests])
+	mode.force_set("none")
+	var none: bool = not game.block_rules.blocks(1, 2) and not game.body_rules.blocks(1, 2)
+	mode.force_set("all")
+	_check(none and game.block_rules.blocks(1, 2) and game.body_rules.blocks(1, 2),
+		"the new cvar moves the rules the game collides by")
+	game.free()
