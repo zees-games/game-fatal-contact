@@ -83,7 +83,7 @@ func _on_monster_spawned(npc: GSNpcInstance) -> void:
 		return
 
 	_monster_nets[npc.instance_id] = behaviour
-	behaviour.pull()
+	FcNpcNet.pull_now(behaviour)
 	send_event(0, FcEvents.Kind.NPC, FcEvents.write_npc(
 		identity.net_id, npc.def.id, body.global_position
 	))

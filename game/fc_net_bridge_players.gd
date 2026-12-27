@@ -65,10 +65,8 @@ var settled_tick: int = -1
 var _tick: int = 0
 
 
-
 ## [code]func(peer: int) -> void[/code]. A peer said READY, server side.
 var peer_ready_fn: Callable = Callable()
-
 
 
 ## Peers whose READY came before their seat ([method add_player]). Server side.
@@ -294,6 +292,7 @@ func ensure_game_ticked(tick: int) -> void:
 	var t_pull := Time.get_ticks_usec()
 	for behaviour: FcToyNet in _toy_nets:
 		behaviour.pull()
+	FcNpcNet.pull_all(_monster_nets)
 	FcFrameProbe.add(&"srv_pulls", t_pull)
 
 	# Every player's pull, in one gs-sim call.

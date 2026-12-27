@@ -26,6 +26,8 @@ var net_state: int = 0
 
 
 func _register_net_vars() -> void:
+	_mirrored_as(&"npc", "fc_npc_net.gd")
+
 	for spec in GSNpcNetSync.specs():
 		var field := replicate(spec["property"], GSNetVar.Type[spec["type"]])
 
@@ -36,36 +38,37 @@ func _register_net_vars() -> void:
 			field.interpolated()
 
 
-func pull() -> void:
-	if npc == null or not npc.is_alive():
-		return
-
-	var state := GSNpcNetSync.State.IDLE
-
-	if npc.has_target():
-		state = GSNpcNetSync.State.ATTACKING
-
-	GSNpcNetSync.pull(npc, self, state)
+## `GSSimBodyMirror`: reads every body into its behaviour before a snapshot and draws a client's from it. Null
+## without a gs-sim that has it.
+static var _mirror: Object = null
 
 
-func _net_simulate(_tick: int, _delta: float) -> void:
-	if identity != null and identity.is_authoritative:
-		pull()
+static func mirror() -> Object:
+	if _mirror == null and ClassDB.class_exists(&"GSSimBodyMirror"):
+		_mirror = ClassDB.instantiate(&"GSSimBodyMirror")
+
+	return _mirror
 
 
-func _net_state_applied(_tick: int) -> void:
-	_draw()
+## Names what gs-sim does for this script: where the body is and how it is drawn. A script that extends it keeps its own `pull` and `_draw`.
+func _mirrored_as(shape: StringName, stock: String) -> void:
+	var native := mirror()
+
+	if native != null:
+		native.call(&"bind", self, stock, shape)  # perf-lint: allow dynamic_call once per body
 
 
-func _net_interpolated(_tick: int) -> void:
-	_draw()
+## Reads one body now, for its announcement; the bridge reads all of them every tick.
+static func pull_now(behaviour: GSNetBehaviour) -> void:
+	var native := mirror()
+
+	if native != null:
+		native.call(&"pull", behaviour)  # perf-lint: allow dynamic_call once per spawn
 
 
-func _draw() -> void:
-	if body == null or not is_instance_valid(body):
-		return
+## Every body in [param nets] (values are behaviours), in one call.
+static func pull_all(nets: Dictionary) -> void:
+	var native := mirror()
 
-	if identity != null and identity.is_authoritative:
-		return
-
-	GSNpcNetSync.apply(body, self)
+	if native != null:
+		native.call(&"pull_all", nets)  # perf-lint: allow dynamic_call one call a tick
