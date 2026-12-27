@@ -30,7 +30,7 @@ static func open_render_batch() -> void:
 
 
 ## Runs the stages queued since [method open_render_batch]: every turn, every gun, then gs-sim's `crowd_play` and
-## `crowd_close` (gs-sim 214): every anim gate, clip and tail of the queued and the armed bodies, which call a body only
+## `crowd_close` (gs-sim 215): every anim gate, clip and tail of the queued and the armed bodies, which call a body only
 ## for work of its own.
 static func close_render_batch() -> void:
 	if not _render_open:
