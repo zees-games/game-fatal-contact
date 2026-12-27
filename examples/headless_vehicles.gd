@@ -4,7 +4,7 @@ extends GSGameCheckSuite
 ## rack had no trigger), and a destroyed one is seen to explode.
 ## Run: [code]godot --headless --path . res://examples/headless_vehicles.tscn[/code]
 
-const FcVehicleInput := preload("res://game/fc_vehicle_input.gd")
+const FcVehicles := preload("../game/fc_vehicles.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
@@ -498,7 +498,7 @@ func _land(game: FcGame, jet: Object, move: GSFpsCommand, ground_y: float) -> vo
 			var target := clampf((wanted - sink) * 0.8 + trim, -8.0, 10.0)
 			var rate := rad_to_deg(jet.node.angular_velocity.dot(jet.node.global_basis.x))
 			var asked := clampf((target - nose) * 0.06 - rate * 0.02, -1.0, 1.0)
-			var travel := (asked - stick * FcVehicleInput.JET_STICK_HOLD) / FcVehicleInput.JET_GAIN
+			var travel: float = (asked - stick * FcVehicles.JET_STICK[1]) / FcVehicles.JET_STICK[0]
 			stick = asked
 			# A jump this big is thrown away by the game: re-centres the look without touching the stick.
 			if absf(move.pitch + travel) > 60.0:

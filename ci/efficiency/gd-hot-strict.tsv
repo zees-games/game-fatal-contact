@@ -311,7 +311,6 @@ game/fc_map_layer.gd::script::unported_gdscript	1
 game/fc_map_layer.gd::table::unported_gdscript	3
 game/fc_maps.gd::_map_id_of::unported_gdscript	2
 game/fc_maps.gd::_pack_aliases::unported_gdscript	7
-game/fc_maps.gd::delivered_def::unported_gdscript	22
 game/fc_maps.gd::is_delivered::unported_gdscript	5
 game/fc_maps.gd::manifest_in_mount::unported_gdscript	1
 game/fc_maps.gd::mount_of::unported_gdscript	1
