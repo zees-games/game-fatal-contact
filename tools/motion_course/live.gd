@@ -27,10 +27,6 @@ const Shot := preload("shot.gd")
 const BOT_NAME := "Motion %d"
 const LOOKER := "Looker"
 const OUTSIDE: PackedStringArray = ["front", "side", "follow"]
-## The input action the client presses for each of course.gd's.
-const BOUND: Dictionary = {"jump": &"gs_fps_jump", "crouch": FcBindings.DUCK, "walk": FcBindings.WALK,
-	"sprint": FcBindings.DASH, "fire": FcBindings.FIRE, "aim": FcBindings.AIM, "reload": FcBindings.RELOAD,
-	"melee": FcBindings.BASH}
 ## Ticks between the client saying it is ready and the course's tick 0.
 const LEAD_TICKS := 120
 
@@ -564,7 +560,7 @@ func _process(delta: float) -> void:
 	if move.x > 0.0: held.append("gs_fps_right")
 	if move.x < 0.0: held.append("gs_fps_left")
 	for action: String in actions:
-		var bound: StringName = BOUND.get(action, &"")
+		var bound: StringName = Course.BOUND.get(action, &"")
 		if bound != &"":
 			held.append(String(bound))
 	for action in _held:
@@ -594,14 +590,9 @@ func _switch(id: StringName) -> void:
 			continue
 		_last_press = Time.get_ticks_msec()
 		for pressed: bool in [true, false]:
-			# A fresh event: parse_input_event keeps the one it is given until the next flush.
 			var event := InputEventKey.new()
-			var key := bound as InputEventKey
-			event.keycode = key.keycode
-			event.physical_keycode = key.physical_keycode
-			event.shift_pressed = key.shift_pressed
-			event.ctrl_pressed = key.ctrl_pressed
-			event.alt_pressed = key.alt_pressed
+			event.keycode = (bound as InputEventKey).keycode
+			event.physical_keycode = (bound as InputEventKey).physical_keycode
 			event.pressed = pressed
 			Input.parse_input_event(event)
 			if _screen != null:

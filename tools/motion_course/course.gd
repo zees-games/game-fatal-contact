@@ -5,12 +5,18 @@ extends RefCounted
 ## Ticks are course ticks at TICK_RATE, whatever the server's tick rate is (driver.gd converts). Between segments
 ## there is a GAP of settle ticks, at whose start every bot is put on the next segment's spot.
 
+const FcBindings := preload("../../game/fc_bindings.gd")
+
 const VERSION := 1
 const TICK_RATE := 60
 ## The built-in map the spots below are on.
 const MAP := &"dm_box"
 ## Settle ticks before each segment (no segment covers them).
 const GAP := 60
+## The input action a playing client presses for each of a command's actions (live.gd).
+const BOUND: Dictionary = {"jump": &"gs_fps_jump", "crouch": FcBindings.DUCK, "walk": FcBindings.WALK,
+	"sprint": FcBindings.DASH, "fire": FcBindings.FIRE, "aim": FcBindings.AIM, "reload": FcBindings.RELOAD,
+	"melee": FcBindings.BASH}
 
 ## Where a segment starts: "at" is bot 0's feet, "yaw" the heading (radians, Godot's Y rotation: -PI/2 faces +X),
 ## "step" the offset from one bot to the next. "flat" is the open south strip; the stairs are the north-west corner
