@@ -289,8 +289,8 @@ func _watch(phase: String, drive: Callable) -> void:
 			foreign += 1
 		var now := cam.global_transform
 		longest = maxf(longest, dt)
-		# The stair step the eye is still taking up (fc_player_render_state.gd _absorb_step): what a long frame would otherwise show at once.
-		held = maxf(held, float(p.get("_step_offset")))
+		# The stair step the eye is still taking up (GSSimLocalEye): what a long frame would otherwise show at once.
+		held = maxf(held, float(p.get("_eye").offset()))
 		_keep_trace(trace, _trace_line(t, dt, p, last.origin.distance_to(now.origin) if have else -1.0))
 		if have:
 			var turn := rad_to_deg((-last.basis.z).angle_to(-now.basis.z))
@@ -349,10 +349,10 @@ func _trace_line(t: float, dt: float, p: Object, jump: float) -> String:
 		t, int(dt * 1000.0), jump, int(c.tick), int(c.received_tick), int(c.server_tick), int(c.snaps), int(c.catch_ups),
 		int(c.floors), int(c.lost_ms), str(pd.get("last_replay_ticks", "?")), off.length(), float(p.get("drawn_alpha")),
 		str(p.get_node("Net").get("last_state_tick")), float(p.get("controller").get("state").position.y),
-		float(p.call("_render_position", float(p.get("drawn_alpha"))).y), float(p.get("view").global_position.y),
+		float(p.get("_eye").drawn_position(p).y), float(p.get("view").global_position.y),
 		float(p.get("camera_motion").call("eye_drop")), float(p.get("camera_motion").call("eye_shift").y),
 		float(p.get("camera").global_position.y), str(p.get("controller").get("state").is_grounded()),
-		str(p.get("controller").get("state").is_crouched()), float(p.get("_step_offset"))]
+		str(p.get("controller").get("state").is_crouched()), float(p.get("_eye").offset())]
 
 
 ## The loadout lines of the hosted server's own log: the server arms the player, the client only hears of it.

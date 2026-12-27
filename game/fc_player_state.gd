@@ -645,21 +645,8 @@ var _figure_hold_kind: int = -1
 ## gs-player-controller's camera; this game writes its own in `present`). `headless_feel` measures it.
 var step_smooth_time: float = 0.05
 
-## The part of recent stair steps not yet shown, metres: subtracted from the eye, easing to 0.
-var _step_offset: float = 0.0
-## The tick whose step is being drawn, its rise if it was a stair step (else 0), and how much
-## of that rise this frame's interpolation has already drawn.
-var _step_tick: int = -1
-var _step_rise: float = 0.0
-var _step_drawn: float = 0.0
-## Where the body was at [member _step_tick]. A frame that runs several ticks draws all but the last of them at once, and their steps are measured from here: on staging02 a 73 ms frame ran four ticks, a dm_box tread (0.37 m) on one of the first three reached the eye whole, and the camera jumped 0.54 m.
-var _step_seen_position: Vector3 = Vector3(NAN, NAN, NAN)
-## The most of a frame that releases [member _step_offset], seconds. A 73 ms frame (staging02) would let 77% of a step out at once, on top of 0.4 m of walking.
-const STEP_RELEASE_MAX_DELTA := 1.0 / 30.0
-
-## A landing the eye has not reached yet: its impact (0 for none) and the tick it came on.
-var _landing_impact: float = 0.0
-var _landing_tick: int = -1
+## The local eye, a frame a call: the drawn state, the stair step still held back, a landing the eye has not reached yet (`GSSimLocalEye`).
+var _eye: RefCounted = ClassDB.instantiate(&"GSSimLocalEye")
 
 ## How far a watched gun kicks per kind of use. The real recoil is on an outcome that does
 ## not travel, so a watcher's is approximate on purpose — the same numbers the pack gives
