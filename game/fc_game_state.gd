@@ -254,7 +254,7 @@ signal grenade_effect(info: Dictionary)
 var grenades: FcGrenades = null
 ## `sv_grenade_*`, kept across maps so a cvar bound once survives a rebuild. Also how the projectile layer bounces
 ## a fused grenade (fc-weapons level 27), on the server and on a client flying its copy.
-var grenades_rules := FcProjectiles.grenade_rules()
+var grenades_rules := FcProjectiles.default_grenade_rules()
 ## `sv_rocket_*` (fc-weapons' `AwRocketRules`, level 27; null below): the single-missile launcher's tube and blast
 ## and the Rocketjump warhead. Kept across maps, like the grenade rules.
 var rocket_rules: RefCounted = FcRocketJump.make_rules()

@@ -149,7 +149,7 @@ static func add_throw_cvars(add_cvar: Callable) -> void:
 ## FC's `GSGrenadeRules` defaults: its own stop rules (`sv_grenade_rest_speed`, `sv_grenade_max_bounces`, set by name
 ## since both fields are level 27), and a steel body on the ground, which knocks a few times, then slides and rolls on.
 # hot-script: rules built at setup, never per tick
-static func grenade_rules() -> GSGrenadeRules:
+static func default_grenade_rules() -> GSGrenadeRules:
 	var rules := GSGrenadeRules.new()
 	rules.set(&"rest_speed", REST_SPEED)
 	rules.set(&"max_bounces", float(MAX_BOUNCES))
