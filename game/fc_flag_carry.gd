@@ -29,13 +29,6 @@ const REACH := 0.9
 ## Falling this fast it left the world: it goes home.
 const LOST_SPEED := 60.0
 
-## Third person: where the hand holds the pole, from the feet (side, up, forward).
-const BODY_GRIP := Vector3(0.3, 1.0, 0.12)
-## First person: from the eye, low at the shoulder side, so it shows looking down or that way.
-const EYE_GRIP := Vector3(0.34, -0.72, 0.1)
-## How far up the carried (scaled) pole the hand holds it.
-const GRIP_ALONG := 0.7
-
 
 ## A server setting by its name, for the cvars.
 static func setting(key: String) -> Variant:
@@ -259,79 +252,6 @@ static func read_wire(objectives, wire: Dictionary) -> void:
 static func flying(game, team: int) -> bool:
 	var objectives = game.objectives if game != null else null
 	return objectives != null and objectives.flag_motion.has(team) and objectives.flag_motion[team] != Vector3.INF
-
-
-## Client, every frame: puts a carried flag's [param view] in its carrier's hand. From the carrier's own
-## eye it hangs low at the shoulder side (the right one with cl_lefthand); for everyone else it is held
-## upright against the body in the free left hand, the left arm reaching for it.
-static func pose_view(view: Node3D, carrier: Node3D, cam: Camera3D, scale: float) -> void:
-	var eye := carrier.global_position + Vector3.UP * 1.4
-	var first := cam != null and cam.global_position.distance_to(eye) <= 1.2
-	var yaw_from: Basis = cam.global_basis if first else carrier.global_basis
-	var fwd := -yaw_from.z
-	fwd.y = 0.0
-	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
-	var right := fwd.cross(Vector3.UP).normalized()
-	var side := right if (first and left_handed) else -right
-	var grip: Vector3
-	var up: Vector3
-	if first:
-		grip = cam.global_position + side * EYE_GRIP.x + Vector3.UP * EYE_GRIP.y + fwd * EYE_GRIP.z
-		up = (Vector3.UP + side * 0.18 - fwd * 0.12).normalized()
-	else:
-		var crouch := 0.35 if crouched(carrier) else 0.0
-		grip = carrier.global_position + side * BODY_GRIP.x + Vector3.UP * (BODY_GRIP.y - crouch) + fwd * BODY_GRIP.z
-		up = (Vector3.UP - fwd * 0.22 + side * 0.08).normalized()
-	# The banner trails behind the pole.
-	var back := -fwd
-	var x := (back - up * back.dot(up)).normalized()
-	var z := x.cross(up).normalized()
-	view.global_transform = Transform3D(Basis(x, up, z).scaled_local(Vector3.ONE * scale), grip - up * GRIP_ALONG)
-	hold_pose(view, carrier, grip, first)
-
-
-## Whether [param carrier] is crouched, which lowers the flag in its hand.
-# hot-script: one question for each flag being carried.
-static func crouched(carrier: Node3D) -> bool:
-	var controller = carrier.get(&"controller")  # perf-lint: allow all once per carried flag
-	return controller != null and controller.state != null and controller.state.is_crouched()
-
-
-## The rest of the carried pose once [param view] is placed: the arm on the pole at [param grip], and the beam and tag
-## hidden from the carrier's own eyes ([param first]).
-# hot-script: once per carried flag; the arm is the figure's own script.
-static func hold_pose(view: Node3D, carrier: Node3D, grip: Vector3, first: bool) -> void:
-	_hold_with_arm(carrier, grip, not first)
-	for part: StringName in [&"Beam", &"Tag"]:
-		var node := view.get_node_or_null(NodePath(part)) as Node3D
-		if node == null:
-			continue
-		if first:
-			node.visible = false
-			node.set_meta(&"carry_hid", true)
-		elif node.has_meta(&"carry_hid"):
-			node.remove_meta(&"carry_hid")
-			node.visible = true
-
-
-## The left arm reaches for the pole (the figure's two-hand reach, aimed at the flag), or lets go.
-static func _hold_with_arm(carrier: Node3D, grip: Vector3, on: bool) -> void:
-	if carrier == null or not is_instance_valid(carrier):
-		return
-	var figure = carrier.get(&"figure")
-	if figure == null or not is_instance_valid(figure) or not figure.has_method(&"set_support_grip"):
-		return
-	if on:
-		figure.set_support_grip(grip)
-		figure.set_meta(&"flag_grip", true)
-	elif figure.has_meta(&"flag_grip"):
-		figure.remove_meta(&"flag_grip")
-		figure.set_support_grip(Vector3.INF)
-
-
-## Lets go of the flag's grip once the carrier no longer carries.
-static func release_arm(carrier: Node3D) -> void:
-	_hold_with_arm(carrier, Vector3.INF, false)
 
 
 ## Client console: cl_lefthand, kept in the client settings.

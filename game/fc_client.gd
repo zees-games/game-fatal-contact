@@ -138,7 +138,7 @@ func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
 
 ## The layout's masks, read once when the world's physics layout changes.
 # hot-script: hook once a map
-func _take_roof_layout(layout: Object) -> void:
+func _take_roof_layout(layout: GSPhysicsLayout) -> void:
 	_roof_layout = layout
 	_roof_mask = _roof_layout.mask_of([&"world"])
 	_tag_mask = _roof_layout.mask_of([&"world", &"prop"])

@@ -146,16 +146,6 @@ game/fc_drops.gd::set_packs::untyped_array	2
 game/fc_drops.gd::tick::dynamic_call	3
 game/fc_drops.gd::tick::emit_in_loop	2
 game/fc_drops.gd::tick::untyped_array	2
-game/fc_flag_view.gd::_grounded::untyped_var	1
-game/fc_flag_view.gd::_mark::dynamic_call	1
-game/fc_flag_view.gd::_place::alloc	2
-game/fc_flag_view.gd::_place::untyped_array	1
-game/fc_flag_view.gd::distance_text::string_build	1
-game/fc_flag_view.gd::indicator_on::dynamic_call	1
-game/fc_flag_view.gd::name_of::string_build	1
-game/fc_flag_view.gd::see_through::dynamic_call	1
-game/fc_flag_view.gd::warm::dynamic_call	1
-game/fc_flag_view.gd::warm::string_build	1
 game/fc_game.gd::_add_hull::dynamic_call	1
 game/fc_game.gd::_add_hull::untyped_array	1
 game/fc_game.gd::_add_hulls_local::dynamic_call	1
