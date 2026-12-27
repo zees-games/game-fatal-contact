@@ -5,4 +5,4 @@
 # Needs xvfb-run: under --headless every frame it saves is empty.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec timeout 300 xvfb-run -a godot --path . --resolution 640x256 --script res://tools/build_weapon_icons.gd
+exec timeout 300 xvfb-run -a godot --path . --resolution 640x256 --script res://tools/build_weapon_icons.gd -- "$@"

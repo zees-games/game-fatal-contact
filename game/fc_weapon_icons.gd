@@ -44,6 +44,7 @@ static func _make() -> GSWeaponIconStyle:
 	else:
 		s.tags = s.tags.duplicate()
 	for id: StringName in FcModern.ids():
-		if s.tags.has(FcModern.stand(id)):
+		# A gun with its own silhouette (tools/build_weapon_icons.sh) takes no sprite, so the HUD draws that file.
+		if s.tags.has(FcModern.stand(id)) and not ResourceLoader.exists("res://assets/weapon_icons/%s.png" % id):
 			s.tags[id] = s.tags[FcModern.stand(id)]
 	return s
