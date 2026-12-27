@@ -59,7 +59,8 @@ static var _leaves_ok := false
 static var _quiet_leaves_ok := false
 static var _commands_ok := false
 static var _turns_ok := false
-static var _rests_ok := false
+## Whether gs-player-controller's motor batch can run before its first row's finish; set once by [method available].
+static var rests_ok := false
 static var _aims_ok := false
 static var _checked := false
 static var _ok := false
@@ -96,8 +97,8 @@ static func available() -> bool:
 		_aims_ok = _ok and state >= FcWalkAims.STATE_API
 		_leaves_ok = _ok and state >= LEAVE_API
 		_quiet_leaves_ok = _ok and state >= QUIET_LEAVE_API
-		_rests_ok = GSAddonApi.build_level("gs_player_controller") >= RESTS_LEVEL
-		_turns_ok = _ok and state >= TURNS_API and _rests_ok
+		rests_ok = GSAddonApi.build_level("gs_player_controller") >= RESTS_LEVEL
+		_turns_ok = _ok and state >= TURNS_API and rests_ok
 		if _ok and not _turns_ok:
 			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_turns needs %s API %d (have %d) and gs_player_controller level %d; bodies are walked one by one" % [FcPlayerRow.CLASS, TURNS_API, state, RESTS_LEVEL])
 		if not _ok:
@@ -108,11 +109,6 @@ static func available() -> bool:
 ## Whether the walk may run while gs-sim takes the weapon turns after it.
 static func turns_ready() -> bool:
 	return enabled and turns and available() and _turns_ok
-
-
-## Whether the motor batch can be run before its first row's finish; asked once a tick.
-static func rests_ready() -> bool:
-	return available() and _rests_ok
 
 
 ## Answers the roster [param ids] at [param tick] ([param rows] and [param pairs] by roster index, as [method FcLanePass.run]
