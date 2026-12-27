@@ -15,9 +15,9 @@ const POSE_KINDS := {&"rifle": &"rifle", &"pistol": &"pistol", &"heavy": FOREGRI
 	&"thrown": &"grenade", &"fists": &"fists"}
 const FcModern := preload("fc_modern.gd")
 ## Weapons whose hands differ from their art pose's (a pump's fore-end, a scoped stock); edit or add ids.
-static var hand_kinds := {&"shotgun": &"shotgun", &"drum_shotgun": FOREGRIP_RIFLE, &"beamer": FOREGRIP_RIFLE, &"sniper": &"sniper",
+static var hand_kinds := FcModern.register_modern({&"shotgun": &"shotgun", &"drum_shotgun": FOREGRIP_RIFLE, &"beamer": FOREGRIP_RIFLE, &"sniper": &"sniper",
 	&"marksman": RIFLE_GRIP, &"fists": &"fists", &"machine_pistol": FOREGRIP_SIDEARM, &"revolver": REVOLVER_SIDEARM,
-	&"rifle": RIFLE_GRIP, &"launcher": LAUNCHER_TUBE}
+	&"rifle": RIFLE_GRIP, &"launcher": LAUNCHER_TUBE})
 ## The machine pistol's hands: the pistol's firing hand and the vertical fore grip's support hand (palm in, thumb up) on its
 ## front grip. Held in the pistol's wrap, a fist sat on top of the front grip and read as a mitten (FC judge).
 const FOREGRIP_SIDEARM := &"foregrip_sidearm"
@@ -395,8 +395,6 @@ static func fit_fingers(rig: GSPlayerViewArms, grip: GSViewGrip, pose: StringNam
 # hot-script: read when the held weapon changes and the grip is set up, not per frame
 static func hand_kind(pose: StringName, art: Resource) -> StringName:
 	var id: StringName = art.get(&"id") if art != null else &""
-	if not hand_kinds.has(id):
-		id = FcModern.stand(id)
 	if hand_kinds.has(id):
 		return hand_kinds[id]
 	return POSE_KINDS.get(pose, &"rifle")
