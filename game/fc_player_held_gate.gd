@@ -45,25 +45,6 @@ func _held_fired(fired: int, kind: int) -> void:
 		flush_fired()
 
 
-# One shot from script: with no gs-sim class only, else [method flush_fired] draws it.
-func _held_fired_now(kind: int, fired: int) -> void:
-	# The gun hangs under the figure's hand bone attachment, which follows the skeleton only at the next skeleton update:
-	# brought to this frame's pose first, so the flash and tracer start at the muzzle drawn this frame.
-	var mount := held.get_parent()
-	var bone := mount.get_parent() as BoneAttachment3D if mount != null else null
-	if bone != null:
-		bone.on_skeleton_update()
-	var recoil: Vector2 = WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1))
-	# The shot's line from the shooter's eye and view angles: a gun carried low (an SMG at the thigh) points at the
-	# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
-	if (_held_hooks & HELD_SHOT_AIM) != 0:
-		# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
-		var aim := shot_turned(shot_aim(), fired)
-		held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
-	else:
-		held.on_fired(recoil, kind)
-
-
 ## [param aim] turned by this body's recoil burst in script: gs-sim asks for it when a script overrides a recoil hook.
 func shot_turned(aim: Vector3, fired: int) -> Vector3:  # hot-script: hook a script's own recoil rules, asked by GSSimFiredQueue
 	if _shot_recoil == null:
@@ -127,18 +108,10 @@ static func flush_fired() -> void:
 	if not _fired_asked:
 		load_fired_queue()
 	var started := Time.get_ticks_usec()
-	var done := 0
+	# Without gs-sim's class (a plain web page carries no library) the shots are dropped undrawn.
+	var done := _q_fired.size()
 	if _fired_queue != null:
 		done = _fired_queue.flush(_q_fired, _q_fired_kinds, _q_fired_counts, _q_fired_frames, _flush_frames, fire_budget_usec, fire_max_wait)
-	# Without gs-sim's class (a plain web page carries no library).
-	while _fired_queue == null and done < _q_fired.size():
-		if fire_budget_usec > 0 and done > 0 and Time.get_ticks_usec() - started >= fire_budget_usec \
-				and (fire_max_wait <= 0 or _flush_frames - _q_fired_frames[done] < fire_max_wait):
-			break
-		var body = _q_fired[done]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body) and body.held != null and body.is_alive():
-			body._held_fired_now(int(_q_fired_kinds[done]), int(_q_fired_counts[done]))
-		done += 1
 	_q_fired = _q_fired.slice(done)
 	_q_fired_kinds = _q_fired_kinds.slice(done)
 	_q_fired_counts = _q_fired_counts.slice(done)
@@ -146,7 +119,7 @@ static func flush_fired() -> void:
 	FcFrameProbe.add(&"r_held_fired", started)
 
 
-## The unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):
+## For tools and tests: the unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):
 ## a remote body's command is not sent, its state's angles are.
 func shot_aim() -> Vector3:
 	if controller == null:
