@@ -1,13 +1,13 @@
-ex## A command with sprint held: the run the maps are sized against.
+extends "headless_match_spectating_and_objectives.gd"
+
+const FcTestToys := preload("fc_test_toys.gd")
+
+## A command with sprint held: the run the maps are sized against.
 func _sprinting() -> GSFpsCommand:
 	var command := GSFpsCommand.new()
 	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 	return command
 
-
-tends "headless_match_spectating_and_objectives.gd"
-
-const FcTestToys := preload("fc_test_toys.gd")
 
 ## gs-props' toys on the built-in maps, on a headless authority: every map's built, clear of its
 ## boxes and spawns; a walk into a ball sends it on; a shot pushes it and is still the combat's.

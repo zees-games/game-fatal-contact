@@ -51,12 +51,11 @@ func _test_atrium() -> void:
 	var start := Vector3(-22.0, 0.5, -2.0)
 	walker.controller.teleport(start)
 
-	var command := GSFpsCommand.new()
+	var command := _sprinting()
 	# +X, which is up the stair. Held rather than re-aimed: a bot that steers is a bot
 	# whose failure to arrive tells you nothing about the geometry.
 	command.yaw = 0.0
 	command.move = Vector2(1.0, 0.0)
-	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var tick_rate := 64
 	var delta := 1.0 / float(tick_rate)
@@ -140,10 +139,9 @@ func _test_atrium() -> void:
 	# has climbed it. Driven north (-Z at yaw 0) from the back of the yard.
 	walker.controller.teleport(Vector3(-8.0, 0.5, 28.0))
 
-	var north := GSFpsCommand.new()
+	var north := _sprinting()
 	north.yaw = 0.0
 	north.move = Vector2(0.0, 1.0)
-	north.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var roof_peak := 0.5
 	var on_roof := false
@@ -174,10 +172,9 @@ func _test_atrium() -> void:
 	# bot that starts inside the bunker, holds east, and comes out the far end.
 	walker.controller.teleport(Vector3(-18.0, 0.5, 15.5))
 
-	var east := GSFpsCommand.new()
+	var east := _sprinting()
 	east.yaw = 0.0
 	east.move = Vector2(1.0, 0.0)
-	east.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	for tick in range(tick_rate * 6):
 		walker.controller.apply_command(east)
@@ -244,10 +241,9 @@ func _test_atrium() -> void:
 	var keep_end_z := -4.35
 	walker.controller.teleport(keep_start)
 
-	var south := GSFpsCommand.new()
+	var south := _sprinting()
 	south.yaw = 0.0
 	south.move = Vector2(0.0, -1.0)
-	south.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var went_in := false
 	var door_north_tick := -1
@@ -292,10 +288,9 @@ func _test_atrium() -> void:
 	var arm_start := Vector3(-2.0, 4.7, -8.0)
 	walker.controller.teleport(arm_start)
 
-	var west := GSFpsCommand.new()
+	var west := _sprinting()
 	west.yaw = 0.0
 	west.move = Vector2(-1.0, 0.0)
-	west.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var on_keep := false
 	var takeoff_speed := 0.0
@@ -382,10 +377,9 @@ func _test_atrium() -> void:
 	var east_peak := 0.0
 
 	for tick in range(tick_rate * 3):
-		var step := GSFpsCommand.new()
+		var step := _sprinting()
 		step.yaw = 180.0
 		step.move = Vector2(0.0, 1.0)
-		step.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		walker.controller.apply_command(step)
 		walker.controller.simulate_tick(tick_rate * 40 + tick, delta)
 
@@ -485,10 +479,9 @@ func _test_atrium() -> void:
 	# the walkway's top on the way.
 	walker.controller.teleport(Vector3(-15.25, 5.6, -13.5))
 
-	var along := GSFpsCommand.new()
+	var along := _sprinting()
 	along.yaw = 0.0
 	along.move = Vector2(1.0, 0.0)
-	along.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var ramp_on := -1
 	var ramp_end := -1
@@ -534,10 +527,9 @@ func _test_atrium() -> void:
 	# pressed once it is within a stride of the perch's face. Grounded on the perch.
 	walker.controller.teleport(Vector3(18.5, rampart.end.y + 0.1, -14.7))
 
-	var hop := GSFpsCommand.new()
+	var hop := _sprinting()
 	hop.yaw = 0.0
 	hop.move = Vector2(0.0, -1.0)
-	hop.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var on_perch := false
 
@@ -627,9 +619,8 @@ func _test_atrium_dock(walker: FcPlayer, tick_rate: int, delta: float) -> void:
 	# The south stair, walked: held north, jump never pressed.
 	walker.controller.teleport(Vector3(21.0, 0.2, 24.0))
 
-	var up_dock := GSFpsCommand.new()
+	var up_dock := _sprinting()
 	up_dock.move = Vector2(0.0, 1.0)
-	up_dock.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 	var on_dock := false
 
 	for tick in range(tick_rate * 3):
@@ -665,9 +656,8 @@ func _test_atrium_dock(walker: FcPlayer, tick_rate: int, delta: float) -> void:
 				dock_landed += 1
 				break
 
-			var hop_up := GSFpsCommand.new()
+			var hop_up := _sprinting()
 			hop_up.move = to.limit_length(1.0) * 0.6
-			hop_up.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			hop_up.set_button(GSFpsCommand.BUTTON_JUMP, grounded and at.y < goal.y - 0.05 and to.length() < 3.2)
 			walker.controller.apply_command(hop_up)
 			walker.controller.simulate_tick(dock_tick, delta)
