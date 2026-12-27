@@ -16,7 +16,7 @@ static var spectate_recheck := 16
 ## The players near a pickup come from their native rows, so the drops look at nobody else.
 static var roster_takers := true
 
-## The players near a hurt volume, a resupply locker or the jail's button come from their native rows (`fc_player_zones.gd`).
+## The players near the jail's button come from their native rows (`fc_player_zones.gd`).
 static var player_zones := true
 
 ## The nearest goal of each player and their playtime come from a native table (`fc_goal_table.gd`).
@@ -51,9 +51,6 @@ static var horde := true
 ## Only the players whose round-freeze hold must change are named, from their native rows (`fc_game_input.gd`).
 static var round_freeze := true
 
-## Which map weapon points refill this tick comes from GameSpice Sim's deadlines (`fc_weapon_spawns.gd`).
-static var spawn_waits := true
-
 ## The gs-player-controller level that marks a motor row stale whenever script writes the state it mirrors.
 const _MARKS_LEVEL := 72
 ## 1 when it does, 0 when it is older, -1 before the first ask.
@@ -73,7 +70,7 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_spectate_events", spectate_recheck > 0, "a spectator's target is looked at when somebody dies, spawns or leaves, and four times a second", _set_spectate_events)
 	_bind(add_cvar, "sv_native_stat_tally", true, "GameSpice Sim sums the stat readings, from the next map", _set_stat_tally)
 	_bind(add_cvar, "sv_native_drop_takers", roster_takers, "GameSpice Sim names the players near a pickup from their own rows", _set_roster_takers)
-	_bind(add_cvar, "sv_native_zones", player_zones, "GameSpice Sim names the players near a hurt volume, a resupply locker or the jail's button", _set_player_zones)
+	_bind(add_cvar, "sv_native_zones", player_zones, "GameSpice Sim names the players near the jail's button", _set_player_zones)
 	_bind(add_cvar, "sv_native_progress", progress_goals, "GameSpice Sim holds each player's goals and playtime", _set_progress_goals)
 	_bind(add_cvar, "sv_native_unlag_rows", unlag_rows, "GameSpice Sim records the rewind history off the players' own rows", _set_unlag_rows)
 	_bind(add_cvar, "sv_native_stomps", stomps, "GameSpice Sim names who fell fast enough to stomp and who is under them", _set_stomps)
@@ -86,7 +83,6 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_grenades", grenades, "GameSpice Sim names the players near a fire or a utility grenade", _set_grenades)
 	_bind(add_cvar, "sv_native_horde", horde, "GameSpice Sim tells the horde who lives, where and how loud", _set_horde)
 	_bind(add_cvar, "sv_native_round_freeze", round_freeze, "GameSpice Sim names whom the round freeze must hold or let go", _set_round_freeze)
-	_bind(add_cvar, "sv_native_spawn_waits", spawn_waits, "GameSpice Sim holds the map weapons' respawn waits, from the next map", _set_spawn_waits)
 	_bind(add_cvar, "sv_native_map_volumes", true, "GameSpice Sim names the map volumes some player touches", _set_map_volumes)
 
 
@@ -166,10 +162,6 @@ static func _set_horde(_old: String, value: String) -> void:
 
 static func _set_round_freeze(_old: String, value: String) -> void:
 	round_freeze = value.to_float() >= 0.5
-
-
-static func _set_spawn_waits(_old: String, value: String) -> void:
-	spawn_waits = value.to_float() >= 0.5
 
 
 static func _set_map_volumes(_old: String, value: String) -> void:

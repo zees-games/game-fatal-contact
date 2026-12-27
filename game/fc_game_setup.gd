@@ -640,7 +640,7 @@ func change_map(new_map: FcMap, new_mode: FcMode = null) -> GSResult:
 		roster.append({"id": id, "name": player.display_name})
 
 	_teardown_world()
-	_hurt_due.clear()
+	_forget_pulses()
 	FcHostStages.mark("change_map: torn down")
 
 	map = new_map

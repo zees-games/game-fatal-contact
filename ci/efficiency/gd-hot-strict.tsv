@@ -878,10 +878,8 @@ maps/fc_map_imported.gd::spawn_tag::unported_gdscript	3
 maps/fc_map_imported.gd::to_fps_body::unported_gdscript	5
 maps/fc_map_lighting.gd::bounce::unported_gdscript	9
 maps/fc_map_mechanics.gd::acts::unported_gdscript	1
-maps/fc_map_mechanics.gd::hurts_at::unported_gdscript	13
 maps/fc_map_mechanics.gd::is_empty::unported_gdscript	2
 maps/fc_map_mechanics.gd::read_world::unported_gdscript	13
-maps/fc_map_mechanics.gd::regen_at::unported_gdscript	8
 maps/fc_map_mechanics.gd::water_holds::unported_gdscript	10
 maps/fc_map_mode_audit.gd::_blocked::unported_gdscript	8
 maps/fc_map_mode_audit.gd::_in_any::unported_gdscript	4

@@ -80,7 +80,7 @@ static func _players(game: Object, now: int, r: float, rate: int) -> void:
 		var row: Object = p.get(&"state_row")
 		if row != null:
 			row.call(&"push_vitals")
-	for key: StringName in [&"_spawned_tick", &"_fired_tick", &"_hurt_due", &"_regen_due"]:
+	for key: StringName in [&"_spawned_tick", &"_fired_tick"]:
 		_stamps(game.get(key), now, r)
 	var stomp: Object = game.get(&"stomp")
 	if stomp != null:

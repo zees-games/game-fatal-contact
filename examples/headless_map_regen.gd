@@ -1,7 +1,7 @@
 extends GSGameCheckSuite
 
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
-const FcPlayer := preload("../game/fc_player.gd")
+const FcMapPulses := preload("../game/fc_map_pulses.gd")
 
 ## The resupply lockers (`regenerate` volumes of a converted world) a map's mechanics read: a
 ## synthetic world with a blue and an open locker, the team mapping, and who stands inside.
@@ -13,6 +13,13 @@ const BRUSH := [[[-1.0, 0.0, 0.0, 63.37935], [1.0, 0.0, 0.0, -60.75045], [0.0, 0
 func _ready() -> void:
 	GSLog.set_level(GSLog.Level.ERROR)
 	_run.call_deferred()
+
+
+func _served(mech: FcMapMechanics, at: Vector3, team: int) -> bool:
+	var pulses := FcMapPulses.new(true, FcMapMechanics.REGEN_INTERVAL)
+	pulses.prepare(mech.regen, 0, 66)
+	return pulses.at(1, team, at, 0.0, 1).size() == 1 and pulses.at(1, team, at, 0.0, 66).is_empty() \
+			and pulses.at(1, team, at, 0.0, 67).size() == 1
 
 
 func _run() -> void:
@@ -33,17 +40,16 @@ func _run() -> void:
 	mech.read_world(path)
 	_check(mech.regen.size() == 2 and not mech.is_empty(), "only regenerate volumes are kept", str(mech.regen.size()))
 	_check(int(mech.regen[0].team) == 2 and int(mech.regen[1].team) == 0, "TeamNum 3 is blue (2), 0 serves both")
-	var tun := FcPlayer.fc_tunables()
 	var box: AABB = mech.regen[0].box
 	var inside := box.get_center()
 	inside.y = box.position.y
-	_check(mech.regen_at(inside, tun, 0.0, 2), "blue stands in the blue locker")
-	_check(not mech.regen_at(inside, tun, 0.0, 1), "red does not")
-	_check(not mech.regen_at(inside + Vector3(0, 0, 20), tun, 0.0, 2), "outside serves nobody")
+	_check(_served(mech, inside, 2), "blue stands in the blue locker")
+	_check(not _served(mech, inside, 1), "red does not")
+	_check(not _served(mech, inside + Vector3(0, 0, 20), 2), "outside serves nobody")
 	var open_box: AABB = mech.regen[1].box
 	var in_open := open_box.get_center()
 	in_open.y = open_box.position.y
-	_check(mech.regen_at(in_open, tun, 0.0, 1) and mech.regen_at(in_open, tun, 0.0, 2), "an open locker serves both sides")
+	_check(_served(mech, in_open, 1) and _served(mech, in_open, 2), "an open locker serves both sides")
 	DirAccess.remove_absolute(path + ".json")
 	var wet := FcMapMechanics.new()
 	var sheet := {"min": [0, 0, 0], "max": [6692, 2300, 4400]}

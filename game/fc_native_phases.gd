@@ -77,6 +77,11 @@ static func warn_lacks(cvar: String, class_id: String) -> void:
 	GSLog.warn(CHANNEL, "%s is on but gs-sim has no %s (library missing or older): the script runs" % [cvar, class_id])
 
 
+## Says that [param what] stays off: its code is only in gs-sim's [param class_id]. Each caller asks for its class once.
+static func warn_off(what: String, class_id: String) -> void:
+	GSLog.warn(CHANNEL, "%s: off, gs-sim has no %s (library missing or older)" % [what, class_id])
+
+
 static func reset_calls() -> void:
 	native_calls.fill(0)
 	script_calls.fill(0)

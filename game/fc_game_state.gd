@@ -9,6 +9,7 @@ const FcRideSource := preload("fc_ride_source.gd")
 const FcDemoSource := preload("fc_demo_source.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 const FcConfig := preload("fc_config.gd")
+const FcMapPulses := preload("fc_map_pulses.gd")
 const FcMapIo := preload("fc_map_io.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotLoadouts := preload("fc_bot_loadouts.gd")
@@ -579,13 +580,10 @@ var _protect_anchor: Dictionary[int, Vector3] = {}
 const FEET_TO_METRES := 0.3048
 var _registered_name: StringName = &""
 
-## The tick each (player, hurt volume) pair is next hurt on, kept after the player leaves
-## the volume until it passes. See
-## [method _hurt_from_map].
-var _hurt_due: Dictionary[Vector2i, int] = {}
-
-## The tick each player may next be resupplied at a locker (a stale tick reads as due). See [method _regen_from_map].
-var _regen_due: Dictionary[int, int] = {}
+## Who the map's hurt volumes pulse, each volume on its own clock ([method _hurt_from_map]).
+var _hurt_pulses := FcMapPulses.new(false, FcMap.FcMapMechanics.HURT_INTERVAL)
+## Who a resupply locker serves, one clock a player ([method _regen_from_map]).
+var _regen_pulses := FcMapPulses.new(true, FcMap.FcMapMechanics.REGEN_INTERVAL)
 
 ## What [method follow_server_cvars] follows; null on a server and offline.
 var _cvar_source: Object = null

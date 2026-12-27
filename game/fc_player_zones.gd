@@ -14,21 +14,7 @@ var _from: Variant = null
 var _body := Vector3.ZERO
 
 
-## Who may touch a box of [param volumes] (dictionaries with a [code]box[/code]), or null for the script's own walk.
-func near(volumes: Array[Dictionary], table: Object, below: float) -> Variant:
-	if not _ready_on(table):
-		return null
-	if not is_same(_from, volumes):
-		_from = volumes
-		var rows := PackedFloat32Array()
-		for v in volumes:
-			append(rows, v["box"])
-		_native.set_boxes(rows)
-	_size(below)
-	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; an older gs-sim has no such class
-
-
-## As [method near] over the one box [param box]; [param on] is the caller's own switch.
+## Who may touch the one box [param box], or null for the script's own walk; [param on] is the caller's own switch.
 func near_box(box: AABB, table: Object, on: bool = FcSideLoops.player_zones) -> Variant:
 	if not _ready_on(table, on):
 		return null
@@ -41,7 +27,7 @@ func near_box(box: AABB, table: Object, on: bool = FcSideLoops.player_zones) -> 
 	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; an older gs-sim has no such class
 
 
-## As [method near] over [param rows], six floats a box (position, then size); [param on] is the caller's own switch.
+## As [method near_box] over [param rows], six floats a box (position, then size); [param on] is the caller's own switch.
 func near_rows(rows: PackedFloat32Array, table: Object, on: bool) -> Variant:
 	if not _ready_on(table, on):
 		return null

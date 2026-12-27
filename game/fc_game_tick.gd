@@ -5,10 +5,6 @@ const FcTraceMirror := preload("fc_trace_mirror.gd")
 const FcToyNear := preload("fc_toy_near.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
 
-## Who is near the map's hurt volumes and its lockers ([method FcPlayerZones.near]).
-var _hurt_zones := FcPlayerZones.new()
-var _regen_zones := FcPlayerZones.new()
-
 ## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
 ## world damage through gs-combat.
 ##
@@ -23,43 +19,45 @@ var _regen_zones := FcPlayerZones.new()
 ## On the authority only: health is the server's and replicates, so a client predicting a
 ## hurt would only be corrected. Its movement half (where the player is) is already
 ## predicted, which is all this reads.
+##
+## Who stands in which volume and the half seconds between are gs-sim's ([member _hurt_pulses]); the wait belongs to the player
+## and the volume and outlives leaving it, so bobbing across a thin sheet's edge takes one pulse an interval, not one an entry.
 func _hurt_from_map() -> void:
 	if map == null or map.mechanics == null or map.mechanics.hurt.is_empty():
 		return
-
-	var interval := maxi(1, roundi(FcMap.FcMapMechanics.HURT_INTERVAL * float(tick_rate)))
-
-	# Due ticks are per player AND per volume, and kept when the player steps out: the half second belongs to the volume, so a hull bobbing across a thin sheet's edge (a hop, water)
-	# takes one pulse per interval rather than one per re-entry. An entry whose tick has passed means the same as none, so those go, and the table stays small.
-	for key: Vector2i in _hurt_due.keys():
-		if int(_hurt_due[key]) <= _tick:
-			var _gone: bool = _hurt_due.erase(key)
-
-	var near: Variant = _hurt_zones.near(map.mechanics.hurt, state_table(), FcMap.FcMapMechanics.TOUCH_BELOW)
-	for id: int in player_ids() if near == null else near:
-		var player: FcPlayer = _players.get(id)
+	var due := _hurt_pulses.due(map.mechanics.hurt, state_table(), _tick, tick_rate)
+	for i in range(0, due.size(), 2):
+		var player: FcPlayer = _players.get(due[i])
 		if player == null:
 			continue
-		var state := player.controller.state
-		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
+		if due[i + 1] >= 0:
+			_hurt_pulse(player, due[i + 1])
 			continue
+		var state := player.controller.state
+		if player.health.alive and state.mode != GSFpsState.Mode.NOCLIP:
+			for volume in _hurt_pulses.at(due[i], team_of(due[i]), state.position, state.crouch_fraction, _tick):
+				_hurt_pulse(player, volume)
 
-		for i in map.mechanics.hurts_at(state.position, player.controller.tunables, state.crouch_fraction, team_of(id)):
-			var key := Vector2i(id, i)
-			if _hurt_due.has(key):
-				continue
-			_hurt_due[key] = _tick + interval
 
-			var amount := float(map.mechanics.hurt[i]["damage"]) * FcMap.FcMapMechanics.HURT_INTERVAL
-			if amount < 0.0:
-				var _healed := player.health.heal(-amount)
-				continue
-			if amount == 0.0 or not player.health.alive:
-				continue
+## A new world: nobody waits for a hurt volume or a locker.
+# native-twin: GSSimMapPulses.reset
+func _forget_pulses() -> void:
+	_hurt_pulses.reset()
+	_regen_pulses.reset()
 
-			var damage := GSDamage.make(0, id, amount, combat.damage_type(FcContent.DAMAGE_WORLD))
-			damage.tick = _tick
-			var _dealt := combat.apply_damage(damage)
+
+## One pulse of hurt volume [param volume] on [param player].
+# hot-script: rules what a pulse does: the damage or the healing, once each half second in a volume
+func _hurt_pulse(player: FcPlayer, volume: int) -> void:
+	var amount := float(map.mechanics.hurt[volume]["damage"]) * FcMap.FcMapMechanics.HURT_INTERVAL
+	if amount == 0.0 or not player.health.alive:
+		return
+	if amount < 0.0:
+		var _healed := player.health.heal(-amount)
+		return
+	var damage := GSDamage.make(0, player.player_id, amount, combat.damage_type(FcContent.DAMAGE_WORLD))
+	damage.tick = _tick
+	var _dealt := combat.apply_damage(damage)
 
 ## The resupply lockers (`func_regenerate`): a living player standing in one that serves their
 ## side is healed to full and has their ammunition refilled, once a [constant
@@ -67,21 +65,16 @@ func _hurt_from_map() -> void:
 func _regen_from_map() -> void:
 	if map == null or map.mechanics == null or map.mechanics.regen.is_empty():
 		return
-
-	var interval := maxi(1, roundi(FcMap.FcMapMechanics.REGEN_INTERVAL * float(tick_rate)))
-	var near: Variant = _regen_zones.near(map.mechanics.regen, state_table(), FcMap.FcMapMechanics.TOUCH_BELOW)
-	for id: int in player_ids() if near == null else near:
-		var player: FcPlayer = _players.get(id)
-		if player == null:
+	var due := _regen_pulses.due(map.mechanics.regen, state_table(), _tick, tick_rate)
+	for i in range(0, due.size(), 2):
+		var player: FcPlayer = _players.get(due[i])
+		if player == null or not player.health.alive:
 			continue
-		var state := player.controller.state
-		if not player.health.alive or state.mode == GSFpsState.Mode.NOCLIP:
-			continue
-		if int(_regen_due.get(id, 0)) > _tick:
-			continue
-		if not map.mechanics.regen_at(state.position, player.controller.tunables, state.crouch_fraction, team_of(id)):
-			continue
-		_regen_due[id] = _tick + interval
+		if due[i + 1] < 0:
+			var state := player.controller.state
+			if state.mode == GSFpsState.Mode.NOCLIP \
+					or _regen_pulses.at(due[i], team_of(due[i]), state.position, state.crouch_fraction, _tick).is_empty():
+				continue
 		var _healed := player.health.heal(player.health.max_health)
 		player.refill_ammo(1.0)
 

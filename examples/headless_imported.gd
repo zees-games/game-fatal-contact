@@ -216,13 +216,19 @@ func _check_sight_ray(trace: GSTrace, eye: Vector3) -> void:
 
 # --- The map's mechanics ------------------------------------------------------------
 
+func _hurts_at(mech: FcMapMechanics, at: Vector3, team: int) -> PackedInt64Array:
+	var pulses := FcMapPulses.new(false, FcMapMechanics.HURT_INTERVAL)
+	pulses.prepare(mech.hurt, 0, 66)
+	return pulses.at(1, team, at, 0.0, 1)
+
+
 func _test_spawns_not_hurt() -> void:
 	var mech := _game.map.mechanics
 	# A spawn-room field (the importer cannot carry its team filter) must not stand over a spawn.
 	var spawn_held := 0
 	if mech != null:
 		for at in _game.map.spawns:
-			if not mech.hurts_at(at.origin, FcPlayer.fc_tunables(), 0.0).is_empty():
+			if not _hurts_at(mech, at.origin, 0).is_empty():
 				spawn_held += 1
 	var probe_mech := FcMapMechanics.new()
 	probe_mech.hurt = [{"box": AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2)), "damage": 100.0},
@@ -237,8 +243,8 @@ func _test_spawns_not_hurt() -> void:
 	var at := Vector3(0, 0.1, 0)
 	var tun := FcPlayer.fc_tunables()
 	_check(teamed.hurt.size() == 1 and int(teamed.hurt[0]["team"]) == 1
-			and teamed.hurts_at(at, tun, 0.0, 1).size() == 1
-			and teamed.hurts_at(at, tun, 0.0, 2).is_empty() and teamed.hurts_at(at, tun, 0.0, 0).is_empty(),
+			and _hurts_at(teamed, at, 1).size() == 1
+			and _hurts_at(teamed, at, 2).is_empty() and _hurts_at(teamed, at, 0).is_empty(),
 		"a red-only hurt volume hurts red and neither blue nor a sideless player")
 	_check(teamed.drop_hurts_holding([at] as Array[Vector3], tun) == 0 and teamed.hurt.size() == 1,
 		"a team-tagged hurt over a spawn stays, its filter is carried")

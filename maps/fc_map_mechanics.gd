@@ -81,7 +81,6 @@ var regen: Array[Dictionary] = []       # {box: AABB, team: int}: resupply locke
 var _grid_push: FcBoxGrid = null
 var _grid_gravity: FcBoxGrid = null
 var _grid_conveyor: FcBoxGrid = null
-var _grid_hurt: FcBoxGrid = null
 var _grid_water: FcBoxGrid = null
 var _near := PackedInt32Array()
 
@@ -151,18 +150,6 @@ func read_world(prefix: String, map_id: String = "") -> void:
 		regen.append({"box": GSMapVolume.from_record(rec).bounds(), "team": team})
 
 
-## Whether a player of [param team] standing at [param feet] is in a locker that serves that side.
-func regen_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, team: int) -> bool:
-	if regen.is_empty():
-		return false
-	var hull := hull_at(feet, tunables, crouch_fraction)
-	for r: Dictionary in regen:
-		var side: int = r["team"]
-		if (side == 0 or side == team) and (r["box"] as AABB).intersects(hull):
-			return true
-	return false
-
-
 ## Whether [method simulate] can change a state: the map has pushes, gravity or conveyors.
 func acts() -> bool:
 	return not (pushes.is_empty() and gravity.is_empty() and conveyors.is_empty())
@@ -212,27 +199,6 @@ func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float
 				break
 
 
-## The indexes into [member hurt] of every volume the hull touches, so a caller can time each one on its own: the engine these maps come from times a
-## hurt trigger per trigger, and a player stepping from one into the next takes the second's pulse at once. A team-filtered volume is skipped for the
-## other side; [param team] 0 (no side) is hurt by the untagged ones only.
-func hurts_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: float, team: int = 0) -> PackedInt32Array:
-	var touched := PackedInt32Array()
-	if hurt.is_empty():
-		return touched
-
-	var hull := hull_at(feet, tunables, crouch_fraction)
-	_grid_hurt = _fresh(_grid_hurt, hurt)
-	_grid_hurt.query(hull, _near)
-	for i in _near:
-		var side := int(hurt[i].get("team", 0))
-		if side != 0 and side != team:
-			continue
-		if (hurt[i]["box"] as AABB).intersects(hull):
-			touched.append(i)
-
-	return touched
-
-
 ## Removes every untagged damaging hurt volume that a spawn stands in, and returns how many went. Those are team spawn-room fields
 ## (`filter_activator_tfteam`: they kill the ENEMY team only) from a manifest older than the importer's `hurt_team`, so with every side spawning in
 ## them they killed whoever spawned: 34 of cp-orange-final's 81 spawns sat in one, and "the world" took most of its kills.
@@ -250,7 +216,6 @@ func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 
 	var gone := hurt.size() - kept.size()
 	hurt = kept
-	_grid_hurt = null
 	return gone
 
 

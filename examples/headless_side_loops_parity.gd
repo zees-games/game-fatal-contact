@@ -19,7 +19,7 @@ const FcToyNear := preload("../game/fc_toy_near.gd")
 const FcWeaponSpawns := preload("../game/fc_weapon_spawns.gd")
 
 ## `sv_native_unlag_rows`, `sv_native_stomps`, `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
-## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze`, `sv_native_spawn_waits` (each at 0 against 1) and `sv_native_objectives` (0 against 1 and 2): a bot match with forced stomps plays
+## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze` (each at 0 against 1) and `sv_native_objectives` (0 against 1 and 2): a bot match with forced stomps plays
 ## the same both ways, and every "who is near" answer keeps whoever the script's test would accept. A missing native class fails.
 
 const TICK_RATE := 66
@@ -30,7 +30,7 @@ const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"
 const SPOTS: Array[Vector3] = [Vector3(0, 0.1, 0), Vector3(8, 0.1, 0), Vector3(-8, 0.1, 0), Vector3(0, 0.1, 8), Vector3(70, 0.1, 70)]
 
 const SECTIONS := 8
-const CHECKS := 50
+const CHECKS := 47
 
 var _entered := 0
 var _completed := 0
@@ -60,7 +60,7 @@ func _run() -> void:
 func _switches() -> Array[bool]:
 	return [FcSideLoops.unlag_rows, FcSideLoops.stomps, FcSideLoops.presence, FcSideLoops.knives, FcSideLoops.toys,
 		FcSideLoops.grenades, FcSideLoops.player_zones, FcSideLoops.progress_goals,
-		FcSideLoops.round_freeze, FcSideLoops.spawn_waits]
+		FcSideLoops.round_freeze]
 
 
 func _restore(to: Array[bool]) -> void:
@@ -73,11 +73,10 @@ func _restore(to: Array[bool]) -> void:
 	FcSideLoops.player_zones = to[6]
 	FcSideLoops.progress_goals = to[7]
 	FcSideLoops.round_freeze = to[8]
-	FcSideLoops.spawn_waits = to[9]
 
 
 func _set_all(on: bool) -> void:
-	_restore([on, on, on, on, on, on, on, on, on, on])
+	_restore([on, on, on, on, on, on, on, on, on])
 
 
 func _test_classes() -> void:
@@ -370,13 +369,9 @@ func _test_freeze() -> void:
 	_completed += 1
 
 
-## What refills on each step of a fixed walk over three waits, with no match behind the points.
-func _spawn_run(on: bool) -> Array:
-	_set_all(on)
+## What still waits on each step of a fixed walk over three waits, with no match behind the points.
+func _spawn_run() -> PackedStringArray:
 	var spawns := FcWeaponSpawns.new()
-	spawns.refresh()
-	spawns._due = FcSideLoops.create(FcSideLoops.spawn_waits, &"GSSimDeadlines")
-	var native := spawns._due != null
 	var seen := PackedStringArray()
 	for i in 3:
 		var point := "p%d" % i
@@ -385,26 +380,22 @@ func _spawn_run(on: bool) -> Array:
 		spawns._on_removed(i, 0)
 	for step in 30:
 		spawns._physics_process(0.1)
+		var held: PackedInt64Array = spawns._due.call(&"due", 1 << 62)
 		var left := PackedStringArray()
 		for i in 3:
-			var point := "p%d" % i
-			var waits: bool = int(spawns._due.call(&"due", 1 << 62).find(spawns._due_keys.get(point, -1))) >= 0 if native else spawns._waiting.has(point)
-			if waits:
-				var _l := left.append(point)
+			if held.has(int(spawns._due_keys["p%d" % i])):
+				var _l := left.append("p%d" % i)
 		var _s := seen.append(",".join(left))
 	spawns.free()
-	return [seen, native]
+	return seen
 
 
 func _test_spawn_waits() -> void:
 	_entered += 1
 	# The refills themselves warn about a point with no weapon; only their timing is read.
-	var script := _spawn_run(false)
-	var native := _spawn_run(true)
-	_check(native[1], "sv_native_spawn_waits 1: GSSimDeadlines holds the waits")
-	_check(not script[1], "sv_native_spawn_waits 0: the script walks them")
-	_check(script[0][0] == "p0,p1,p2" and script[0][15] == "p0,p2" and script[0][29] == "", "the waits end in turn", str(script[0]))
-	_check(native[0] == script[0], "each point refills on the script's step", "script %s native %s" % [script[0], native[0]])
+	var seen := _spawn_run()
+	_check(seen[0] == "p0,p1,p2" and seen[9] == "p0,p1,p2" and seen[10] == "p0,p2" and seen[19] == "p0,p2" and seen[20] == "",
+		"each point refills on the step its wait ends", str(seen))
 	_completed += 1
 
 

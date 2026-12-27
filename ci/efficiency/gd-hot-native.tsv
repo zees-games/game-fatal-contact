@@ -595,8 +595,8 @@ game/fc_game_tick.gd::_begin_hull_world::hot_gdscript	9
 game/fc_game_tick.gd::_close_batch_counts::hot_gdscript	11
 game/fc_game_tick.gd::_dispatch_tick_events::hot_gdscript	17
 game/fc_game_tick.gd::_fine_add::hot_gdscript	10
-game/fc_game_tick.gd::_hurt_from_map::hot_gdscript	28
-game/fc_game_tick.gd::_regen_from_map::hot_gdscript	18
+game/fc_game_tick.gd::_hurt_from_map::hot_gdscript	14
+game/fc_game_tick.gd::_regen_from_map::hot_gdscript	14
 game/fc_game_tick.gd::_shoot_toys::hot_gdscript	8
 game/fc_game_tick.gd::_start_motor_batch::hot_gdscript	7
 game/fc_game_tick.gd::_tick_players::hot_gdscript	51
@@ -1146,7 +1146,6 @@ game/fc_player_tunables.gd::stand_height_m::hot_gdscript	1
 game/fc_player_zones.gd::_ready_on::hot_gdscript	6
 game/fc_player_zones.gd::_size::hot_gdscript	4
 game/fc_player_zones.gd::append::hot_gdscript	1
-game/fc_player_zones.gd::near::hot_gdscript	10
 game/fc_player_zones.gd::near_box::hot_gdscript	9
 game/fc_player_zones.gd::near_rows::hot_gdscript	7
 game/fc_presentation_fields.gd::_bake_hold::hot_gdscript	7
@@ -1383,8 +1382,7 @@ game/fc_weapon_drop_wiring.gd::pick_depth::hot_gdscript	1
 game/fc_weapon_drop_wiring.gd::prewarm_step::hot_gdscript	7
 game/fc_weapon_spawns.gd::_copy_rules::hot_gdscript	5
 game/fc_weapon_spawns.gd::_fill::hot_gdscript	17
-game/fc_weapon_spawns.gd::_physics_process::hot_gdscript	10
-game/fc_weapon_spawns.gd::_refill_due::hot_gdscript	7
+game/fc_weapon_spawns.gd::_physics_process::hot_gdscript	2
 maps/fc_ladder_mode.gd::_away::hot_gdscript	7
 maps/fc_ladder_mode.gd::_simulate::hot_gdscript	30
 maps/fc_ladder_mode.gd::touching::hot_gdscript	6
