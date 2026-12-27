@@ -1,23 +1,24 @@
 extends Node3D
 
-## A marker over each control point, seen through walls with the team-mate glow (gs-ui's GSTeamGlow), in its owner's colour,
-## with the point's number. It lives under the objectives node and is kept up by the HUD's slow refresh ([method follow]),
-## never per frame; materials change only when a point changes hands.
+## A holographic marker over each control point, seen through walls, in its owner's colour with the point's number and
+## the capture's progress, on a thread of light from the point. It lives under the objectives node and is kept up by the
+## HUD's slow refresh ([method follow]), never per frame; the shaders animate themselves.
 
-const FcNewerApi := preload("fc_newer_api.gd")
-const FcBodyGlow := preload("fc_body_glow.gd")
 const FcFlagView := preload("fc_flag_view.gd")
 const FcControlPoints := preload("fc_control_points.gd")
+const EMBLEM := preload("fc_cp_world.gdshader")
+const BEAM := preload("fc_cp_beam.gdshader")
 
 const NODE_NAME := "CpView"
 ## The marker's centre above the point's origin, metres.
 const HEIGHT := 3.0
-const SIZE := Vector2(1.0, 1.4)
-const NEUTRAL := Color(0.85, 0.85, 0.85)
-const LABEL_FONT := 28
+## The emblem's side as a share of the depth it stands at (so it holds its size on screen).
+const SIZE := 0.1
+const NEUTRAL := Color(0.62, 0.86, 0.95)
+const LABEL_FONT := 36
 const LABEL_PIXEL := 0.0009
 
-## The line the markers stand on, and per point [mesh, label, owner as last shown].
+## The line the markers stand on, and per point [mesh, label, emblem material, beam material, state as last shown].
 var _line: Array[GSObjective] = []
 var _marks: Array[Array] = []
 
@@ -40,18 +41,18 @@ static func follow(objectives: Node) -> void:
 	view.present(objectives.get(&"manager"))  # perf-lint: allow dynamic_call off the frame path
 
 
-## Rebuilds the markers when the line's points are new (a new map), and repaints those that changed hands.
+## Rebuilds the markers when the line's points are new (a new map), and repaints those whose state changed.
 # hot-script: with [method follow].
 func present(manager: GSObjectiveManager) -> void:
 	var line := FcControlPoints.line_of(manager)
 	if line != _line:
 		_build(line)
 	for i in _marks.size():
-		var mark := _marks[i]
-		var owner: int = _line[i].owner_team
-		if owner != mark[2]:
-			mark[2] = owner
-			_paint(mark[0], mark[1], FcFlagView.color_of(owner) if owner > 0 else NEUTRAL)
+		var obj := _line[i]
+		var state := Vector3(obj.owner_team, obj.progressing_team(), obj.progress())
+		if state != _marks[i][4]:
+			_marks[i][4] = state
+			_paint(_marks[i], state)
 
 
 # hot-script: a new map or a new match only.
@@ -60,16 +61,22 @@ func _build(line: Array[GSObjective]) -> void:
 		(mark[0] as Node).queue_free()
 	_marks.clear()
 	_line = line
-	var shape := SphereMesh.new()  # perf-lint: allow alloc only on a new line
-	shape.radius = SIZE.x * 0.5
-	shape.height = SIZE.y
-	shape.radial_segments = 4
-	shape.rings = 1
+	var quad := QuadMesh.new()  # perf-lint: allow alloc only on a new line
+	quad.size = Vector2(SIZE, SIZE)
+	var thread := QuadMesh.new()  # perf-lint: allow alloc only on a new line
+	thread.size = Vector2(0.45, HEIGHT)
 	for obj in line:
-		var mesh := MeshInstance3D.new()  # perf-lint: allow alloc only on a new line
-		mesh.mesh = shape
+		var emblem := ShaderMaterial.new()  # perf-lint: allow alloc only on a new line
+		emblem.shader = EMBLEM
+		emblem.render_priority = 9
+		var light := ShaderMaterial.new()  # perf-lint: allow alloc only on a new line
+		light.shader = BEAM
+		var mesh := _quad(quad, emblem)
 		mesh.position = obj.def.area.centre + Vector3.UP * HEIGHT
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mesh.extra_cull_margin = 16384.0  # its size on screen comes from the shader
+		var beam := _quad(thread, light)
+		beam.position = Vector3.DOWN * HEIGHT * 0.5
+		mesh.add_child(beam)
 		var label := Label3D.new()  # perf-lint: allow alloc only on a new line
 		label.text = obj.def.label
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -77,23 +84,30 @@ func _build(line: Array[GSObjective]) -> void:
 		label.fixed_size = true
 		label.pixel_size = LABEL_PIXEL
 		label.font_size = LABEL_FONT
-		label.outline_size = 8
-		label.outline_modulate = Color(0, 0, 0, 0.6)
-		label.render_priority = 10
-		label.position = Vector3.UP * (SIZE.y * 0.5 + 0.5)
+		label.outline_size = 10
+		label.outline_modulate = Color(0.0, 0.03, 0.08, 0.85)
+		label.render_priority = 11
+		label.outline_render_priority = 10
 		mesh.add_child(label)
 		add_child(mesh)
-		_marks.append([mesh, label, -1])
+		_marks.append([mesh, label, emblem, light, Vector3(-1.0, 0.0, 0.0)])
 
 
-# hot-script: a point changed hands.
-func _paint(mesh: MeshInstance3D, label: Label3D, colour: Color) -> void:
-	var fill := StandardMaterial3D.new()  # perf-lint: allow alloc only on a change
-	fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	fill.albedo_color = Color(colour, 0.55)
-	mesh.material_override = fill
-	label.modulate = colour.lightened(0.45)
-	if GSAddonApi.build_level("gs_ui") >= FcBodyGlow.GLOW_LEVEL:
-		# The glow leaves a mesh wearing another overlay alone, and only swaps its own.
-		FcNewerApi.call_static(&"GSTeamGlow", &"apply", [mesh, colour, true])  # perf-lint: allow alloc only on a change
+# hot-script: a new line only.
+static func _quad(shape: QuadMesh, look: ShaderMaterial) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()  # perf-lint: allow alloc only on a new line
+	mesh.mesh = shape
+	mesh.material_override = look
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mesh
+
+
+# hot-script: a point changed hands or its capture moved.
+func _paint(mark: Array, state: Vector3) -> void:  # perf-lint: allow untyped_array one marker's mixed row
+	var colour := FcFlagView.color_of(int(state.x)) if state.x > 0.0 else NEUTRAL
+	(mark[1] as Label3D).modulate = colour.lightened(0.6)
+	var emblem := mark[2] as ShaderMaterial
+	emblem.set_shader_parameter(&"tint", colour)
+	emblem.set_shader_parameter(&"capture_tint", FcFlagView.color_of(int(state.y)) if state.y > 0.0 else colour)
+	emblem.set_shader_parameter(&"progress", state.z if state.y > 0.0 else 0.0)
+	(mark[3] as ShaderMaterial).set_shader_parameter(&"tint", colour)

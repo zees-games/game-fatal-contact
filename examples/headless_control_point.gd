@@ -150,7 +150,7 @@ func _test_scripted() -> void:
 	add_child(view)
 	view.present(manager)
 	var held := view.get_child(1) as MeshInstance3D
-	_check(view.get_child_count() == 3 and (held.material_override as StandardMaterial3D).albedo_color.r > 0.9,
+	_check(view.get_child_count() == 3 and ((held.material_override as ShaderMaterial).get_shader_parameter(&"tint") as Color).r > 0.9,
 		"a see-through marker over each point, the middle in red's colour")
 	view.queue_free()
 
