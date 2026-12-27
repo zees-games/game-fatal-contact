@@ -713,9 +713,6 @@ func _on_event(message: GSNetMessage) -> void:
 			var view := GSKillViewClip.unpack(event.body)
 			if bool(view["ok"]):
 				killview_received.emit(view["clip"], view["info"])
-		FcEvents.Kind.HOMING, FcEvents.Kind.MINE_BLOWN, FcEvents.Kind.FLARE:
-			if game != null and game.projectiles != null:
-				game.projectiles.gadgets.receive(event.kind, reader, game.projectiles)
 		_:
 			_on_world_event(event, reader)
 

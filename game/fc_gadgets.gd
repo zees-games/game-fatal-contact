@@ -5,6 +5,7 @@ extends RefCounted
 ## on, and tells the clients. A gs-sim without it leaves mines inert and missiles straight.
 
 const FcEvents := preload("fc_events.gd")
+const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcProjectileRows := preload("fc_projectile_rows.gd")
 
 const MINE := &"claymore"
@@ -28,8 +29,8 @@ const FLARE_HEIGHT := 18.0
 const FLARE_END_HEIGHT := 3.0
 const FLARE_SECONDS := 25.0
 
-## Something every client has to hear ([enum FcEvents.Kind] and its body). The authority only.
-signal said(kind: int, body: PackedByteArray)
+## Something every client has to hear: the body of a MORE event, led by its [enum FcKnifeEvents.More]. The authority only.
+signal said(body: PackedByteArray)
 
 var game: Node = null
 
@@ -64,9 +65,10 @@ func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 		return
 	var mine := spawn.id == MINE
 	var writer := GSNetWriter.new()
+	writer.write_varint(FcKnifeEvents.More.MINE_BLOWN if mine else FcKnifeEvents.More.FLARE)
 	writer.write_varint(maxi(0, spawn.owner_entity) if mine else 0)
 	writer.write_vector3_range(at, -FcEvents.LAUNCH_EXTENT, FcEvents.LAUNCH_EXTENT, 24)
-	said.emit(FcEvents.Kind.MINE_BLOWN if mine else FcEvents.Kind.FLARE, writer.to_bytes())
+	said.emit(writer.to_bytes())
 	if not mine:
 		_native.call(&"flare", game, at, FLARE_HEIGHT, FLARE_END_HEIGHT, FLARE_SECONDS)
 
@@ -86,18 +88,19 @@ func asked(owner: int, reader: GSNetReader) -> void:
 		return
 	_hold(owner, instance)
 	var writer := GSNetWriter.new()
+	writer.write_varint(FcKnifeEvents.More.HOMING)
 	writer.write_varint(owner)
 	writer.write_varint(instance)
-	said.emit(FcEvents.Kind.HOMING, writer.to_bytes())
+	said.emit(writer.to_bytes())
 
 
-## The client's side of [signal said].
+## The client's side of [signal said], the sub-kind already read.
 func receive(kind: int, reader: GSNetReader, projectiles: RefCounted) -> void:
 	var owner := reader.read_varint()
-	if kind == FcEvents.Kind.HOMING:
+	if kind == FcKnifeEvents.More.HOMING:
 		_hold(owner, reader.read_varint())
-	elif kind == FcEvents.Kind.FLARE and _native != null:
+	elif kind == FcKnifeEvents.More.FLARE and _native != null:
 		var at := reader.read_vector3_range(-FcEvents.LAUNCH_EXTENT, FcEvents.LAUNCH_EXTENT, 24)
 		_native.call(&"flare", game, at, FLARE_HEIGHT, FLARE_END_HEIGHT, FLARE_SECONDS)
-	elif kind == FcEvents.Kind.MINE_BLOWN:
+	elif kind == FcKnifeEvents.More.MINE_BLOWN:
 		projectiles.blow(MINE, owner, reader.read_vector3_range(-FcEvents.LAUNCH_EXTENT, FcEvents.LAUNCH_EXTENT, 24))

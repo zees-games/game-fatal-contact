@@ -6,6 +6,7 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcEvents := preload("../game/fc_events.gd")
 const FcEvent := preload("../game/fc_event.gd")
 const FcKnifeEvents := preload("../game/fc_knife_events.gd")
+const FcGadgets := preload("../game/fc_gadgets.gd")
 const FcKnifeFollow := preload("../game/fc_knife_follow.gd")
 const FcThrowMeter := preload("../game/fc_throw_meter.gd")
 const FcAttach := preload("../game/fc_attach.gd")
@@ -21,7 +22,7 @@ const HOLD_FULL := 70
 ## The throws the layer announced, newest last: {"id", "speed", "glide", "turn"}, read at the moment of the throw.
 var _throws: Array = []
 const EXPECTED_SECTIONS := 4
-const EXPECTED_CHECKS := 52
+const EXPECTED_CHECKS := 55
 
 var _checks := 0
 var _failed := 0
@@ -400,5 +401,45 @@ func _test_wire() -> void:
 	_check(int(back["phase"]) == GSWeaponKnives.Phase.STUCK and (back["at"] as Vector3).distance_to(Vector3(12.5, 1.25, -30.0)) < 0.05, "and its phase and position")
 	_check((back["motion"] as Vector3).distance_to(Vector3(0.0, -0.6, 0.8)) < 0.05, "and its motion")
 	_check(FcEvents.Kind.MORE == FcEvents.Kind.TEAM + 1 and FcEvent.fits(), "MORE is appended after TEAM and the kinds still fit")
+	_check_gadget_wire()
 	_finished += 1
 
+
+class GadgetGame extends Node:
+	var is_authority := true
+
+
+class Blown extends RefCounted:
+	var owner := 0
+	var at := Vector3.ZERO
+
+	func blow(_kind: StringName, p_owner: int, p_at: Vector3) -> void:
+		owner = p_owner
+		at = p_at
+
+
+## A guided missile's mark and a tripped mine go out as MORE sub-kinds: as kinds of their own they went past the
+## header's 5 bits and arrived as the first ones.
+func _check_gadget_wire() -> void:
+	var gadgets := FcGadgets.new()
+	var stub := GadgetGame.new()
+	gadgets.game = stub
+	var told: Array[PackedByteArray] = []
+	gadgets.said.connect(func(body: PackedByteArray) -> void: told.append(body))
+
+	var ask := GSNetWriter.new()
+	ask.write_varint(0)
+	gadgets.asked(9, GSNetReader.new(ask.to_bytes()))
+	var spawn := GSWeaponSpawn.new()
+	spawn.id = FcGadgets.MINE
+	spawn.owner_entity = 5
+	gadgets._on_detonated(Vector3(4.0, 1.0, -7.0), spawn)
+	_check(told.size() == 2, "a lock and a tripped mine each tell the clients once", str(told.size()))
+
+	var mark := GSNetReader.new(told[0])
+	_check(FcKnifeEvents.read_more(mark) == FcKnifeEvents.More.HOMING and mark.read_varint() == 9, "a lock leads with HOMING and its owner")
+	var mine := GSNetReader.new(told[1])
+	var blown := Blown.new()
+	gadgets.receive(FcKnifeEvents.read_more(mine), mine, blown)
+	_check(blown.owner == 5 and blown.at.distance_to(Vector3(4.0, 1.0, -7.0)) < 0.05, "the client blows that owner's mine where it lay", str(blown.at))
+	stub.free()
