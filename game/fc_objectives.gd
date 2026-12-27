@@ -489,7 +489,7 @@ func _step_flags(flags: Array, from: int, tick: int) -> int:  # perf-lint: allow
 
 
 ## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a
-## flag when gs-sim can name them (`sv_native_presence`): its callers only ask who is inside one.
+## flag when gs-sim can name them: its callers only ask who is inside one.
 func _living() -> Array:
 	var keys := PackedStringArray()
 	var at := PackedVector3Array()

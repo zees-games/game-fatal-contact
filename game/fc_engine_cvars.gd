@@ -10,7 +10,6 @@ const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
-const FcActivityLane := preload("fc_activity_lane.gd")
 const FcRosterFill := preload("fc_roster_fill.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
@@ -95,11 +94,6 @@ func _add_walk_cvars() -> void:
 
 ## The batched players' loop passes that answer the whole roster in one gs-sim call (activity, body gates, rows fill, post head).
 func _add_players_pass_cvars() -> void:
-	add_cvar("sv_native_activity", "1" if FcActivityLane.enabled else "0",
-		"1: the batched players' loop notes the roster's activity in one gs-sim call, handed to the score records when the idle check reads them (same idle kicks and records); 0: GSMatch.note_activity per player per tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcActivityLane.enabled = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_post_head", "1" if FcPostHeadPass.enabled else "0",
 		"1: the batched players' loop answers every motor row's volume skip and hitbox scale in one gs-sim call (same states to the bit); 0: per player in script",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

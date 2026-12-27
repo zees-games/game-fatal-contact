@@ -238,10 +238,6 @@ static func _sum(counts: Dictionary) -> int:
 ## gs-bot 40: with bot_threads 4 the brains' phases (bb_*) and world queries (bq_*) are timed on the workers and
 ## merged after the join, where they read 0 before; and timing changes nothing the bots do. By name: older gs-bot has neither.
 func _brain_phases_threaded(match_digests: PackedStringArray) -> void:
-	if not FcBots.brain_merge:
-		for i in 3:
-			_check(true, "(skipped: gs-bot %d has no threaded brain timers)" % GSAddonApi.build_level("gs_bot"))
-		return
 	var brain: GDScript = GSBotBrain
 	var us: PackedInt64Array = brain.get(&"phase_us")
 	var calls: PackedInt64Array = brain.get(&"phase_calls")

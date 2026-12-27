@@ -26,7 +26,7 @@ var _asked := false
 
 ## Reads who lives, and where, for this tick. False without GameSpice Sim, or while the rows are not of this tick.
 func note(table: Object) -> bool:
-	if table == null or not FcSideLoops.rows_marked():
+	if table == null:
 		return false
 	if not _asked:
 		_asked = true

@@ -144,10 +144,6 @@ static var sight_far_reuse: float = 0.15
 ## think, so sight rays a tick stay near the budget instead of players squared; a bot that sees its target checks every think.
 ## 0 is off; at or under the budget every bot scans every think.
 static var scan_budget: int = 32
-## gs-bot level that has GSBotWorld.scan_every.
-const SCAN_LEVEL := 54
-## 1 when the loaded gs-bot has scan_every, 0 when not; -1 unknown.
-static var _scan_known := -1
 ## Pair sight (cvar `bot_pair_sight`, gs-bot 55): one shared eye-to-eye ray per pair a tick instead of each bot's chest-then-head
 ## rays (half the rays at 64 bots). Off by default: the shared ray answers some sightlines differently, so bots see and turn on
 ## other ticks than the script path (headless_bot_seek on dm-morpheus).
@@ -155,10 +151,6 @@ static var pair_sight: bool = false
 ## Sight grid cell in metres (cvar `bot_sight_grid`; gs-bot 55's GSBotWorld.sight_grid): the native scan looks only at bodies in the
 ## cells within a bot's sight instead of every row of the table. Same answers; 0 is off.
 static var sight_grid: float = 16.0
-## gs-bot level that has GSBotWorld.pair_sight and sight_grid.
-const PAIR_LEVEL := 55
-## 1 when the loaded gs-bot has pair_sight, 0 when not; -1 unknown.
-static var _pair_known := -1
 
 
 ## The perception stride for [param players]: 1 (scan every think) at or under [member scan_budget] or with it off.

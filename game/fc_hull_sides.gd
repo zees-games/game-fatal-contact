@@ -10,8 +10,6 @@ const BOARD_HOOKS: PackedStringArray = ["find"]
 const _NO_RECORDS: Dictionary = {}
 const SYSTEM := "hull sides"
 
-## Whether the library reads the sides itself; -1 not asked yet.
-var _reads: int = -1
 ## Each roster slot's side (0 none), and the number each side text got.
 var _sides := PackedInt64Array()
 var _side_ids: Dictionary[String, int] = {}
@@ -22,7 +20,7 @@ var _side_ids: Dictionary[String, int] = {}
 func file(world: Object, ids: PackedInt64Array, rules: GSTeamBlockRules, pair_fn: Callable) -> Object:
 	if rules == null or rules.get_script() != GSTeamBlockRules or rules.team_set != null or not rules._overrides.is_empty():
 		return world
-	if pair_fn != Callable(rules, &"blocks") or not world.has_method(&"sides"):  # perf-lint: allow dynamic_call once a tick, an older gs-sim has none
+	if pair_fn != Callable(rules, &"blocks"):
 		return world
 	var game := rules.side_fn.get_object() as FcGame
 	if game != null and _filed(world, game, rules):
@@ -47,9 +45,7 @@ func file(world: Object, ids: PackedInt64Array, rules: GSTeamBlockRules, pair_fn
 
 ## The same in gs-sim, off the scoreboard's records, while [param game] and its match answer as the stock ones do.
 func _filed(world: Object, game: FcGame, rules: GSTeamBlockRules) -> bool:
-	if _reads < 0:
-		_reads = int(ClassDB.class_has_method(&"GSSimHullWorld", &"sides_from"))
-	if _reads == 0 or not game.is_authority or rules.side_fn.get_method() != &"block_side" or rules.side_fn.get_bound_arguments_count() != 0:
+	if not game.is_authority or rules.side_fn.get_method() != &"block_side" or rules.side_fn.get_bound_arguments_count() != 0:
 		return false
 	var node := game.match_node
 	if node == null or node.teams == null or node.teams.scoreboard == null:

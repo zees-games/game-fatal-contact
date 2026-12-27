@@ -199,7 +199,7 @@ var shown_mode: FcMode = null
 
 var _roster: Array[FcPlayer] = []
 var _roster_ids := PackedInt64Array()
-## The players' last-active column (cvar sv_native_activity): the batched loop's activity notes in one gs-sim call.
+## The players' last-active column: the batched loop's activity notes in one gs-sim call.
 var _activity := FcActivityLane.new()
 ## The players' pre-motor pass: body gate and ladder wish for the roster in one gs-sim call.
 var _player_pass := FcPlayerPass.new()

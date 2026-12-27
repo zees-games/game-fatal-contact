@@ -2,7 +2,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_use_clocks`, `sv_native_slots`, `sv_native_activity`, `sv_native_post_head`, `sv_native_lanes`, `sv_wide_lanes`, `sv_native_turn_roster`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_walk_held`, `sv_native_walk_rows`, `sv_native_walk_told`, `sv_native_guard`, `sv_native_reload`, `sv_native_shots` |
+| players | `sv_native_use_clocks`, `sv_native_slots`, `sv_native_post_head`, `sv_native_lanes`, `sv_wide_lanes`, `sv_native_turn_roster`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_walk_held`, `sv_native_walk_rows`, `sv_native_walk_told`, `sv_native_guard`, `sv_native_reload`, `sv_native_shots` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_mechanics_native` |
 | bots | none: always on. `fc_bot_pvs_native` stays |
@@ -12,11 +12,11 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 The score wire (`game/fc_score_wire.gd`) has no switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
 
-`sv_native_zones` (`game/fc_player_zones.gd`): `GSSimPlayerZones` names the living players whose hull is near the jail's button; the script tests each one named and does the press. A map's hurt volumes and resupply lockers are `GSSimMapPulses` whole (`game/fc_map_pulses.gd`): it says who is in which volume and whose pulse is due, and the script deals the damage or the supplies. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
+`game/fc_player_zones.gd`: `GSSimPlayerZones` names the living players whose hull is near the jail's button; the script tests each one named and does the press. A map's hurt volumes and resupply lockers are `GSSimMapPulses` whole (`game/fc_map_pulses.gd`): it says who is in which volume and whose pulse is due, and the script deals the damage or the supplies. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
 
-`sv_native_objectives` (`game/fc_objective_feed.gd`): gs-objective's tick runs in `GSSimObjectives`, and `GSSimWorld.begin_objectives` reads the living off the player table and the motor rows. 1, the default, does that for modes that count people in areas (king of the hill, control points), and for capture the flag has `GSSimWorld.step_flags` run every tick in which no flag is taken, dropped, returned or scored, in one call; any other tick is the script's. A dropped flag in the air is flown by `GSSimFlagFlight` (6.4 us a step in script, 2.4 native, in a small physics room). 2 runs the flags through `GSSimObjectives` instead, which copies every field of every flag in and out each tick and is slower than the script; 0 is the script. The whole objectives tick in capture the flag, p50 at 0 / 1 / 2 (dm_box, 32 players, headless, staging, 2026-12-24): 31 / 10 / 50 us with both flags home, 48 / 14 / 74 with one carried, 30 / 14 / 50 with one lying dropped. A player script other than FcPlayer keeps the script's reads (logged).
+`game/fc_objective_feed.gd`: gs-objective's tick runs in `GSSimObjectives`, and `GSSimWorld.begin_objectives` reads the living off the player table and the motor rows. Modes that count people in areas (king of the hill, control points) do that; capture the flag has `GSSimWorld.step_flags` run every tick in which no flag is taken, dropped, returned or scored, in one call, and any other tick is the script's. A dropped flag in the air is flown by `GSSimFlagFlight`.
 
-`sv_native_progress` (`game/fc_goal_table.gd`): `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
+`game/fc_goal_table.gd`: `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
 
 The horde (`game/fc_horde_rows.gd`): `GSSimLivingPlayers` reads the living players off their native rows for the horde: whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. There is no script walk. Still script: the heat map, the monsters' brains and the waves (headless_horde_parity).
 
@@ -81,11 +81,11 @@ Bots always run in gs-sim; there is no cvar and no script twin. Without the libr
 - **Memory and decisions** (`GSSimBotMind`, `GSSimBotSeats`): a whole think is one call. An override hook in a subclass (see gs-bot's hook lists) takes that bot's step back to its script.
 - `headless_botthreads` plays the same match at every thread count and needs the same digests. No suite compares gs-sim with a script any more.
 
-## Activity column (`sv_native_activity`)
+## Activity column
 
-- The batched players' loop notes the roster's activity in one `GSSimServerTick.activity_note` call (gs-sim API 7) instead of one `GSMatch.note_activity` per player per tick (`game/fc_activity_lane.gd`).
-- Notes reach the score records only when gs-match's idle check could tell the difference (before `match_node.tick`), when a player leaves, at a match start and when the cvar goes to 0. Every `last_active_tick` write is the current tick, so the records hold the same values on the ticks the idle check reads them.
-- `headless_motor_batch` plays one recorded match both ways and compares every idle kick and every record.
+- The batched players' loop notes the roster's activity in one `GSSimServerTick.activity_note` call (gs-sim API 7) (`game/fc_activity_lane.gd`).
+- Notes reach the score records only when gs-match's idle check could tell the difference (before `match_node.tick`), when a player leaves and at a match start. Every `last_active_tick` write is the current tick, so the records hold the same values on the ticks the idle check reads them.
+- `headless_activity_stride` compares the strided note with the every-tick one.
 
 ## Master switch
 

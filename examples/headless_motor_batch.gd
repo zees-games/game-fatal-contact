@@ -12,7 +12,6 @@ const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcDemoSource := preload("../game/fc_demo_source.gd")
 const FcNativePhases := preload("../game/fc_native_phases.gd")
-const FcActivityLane := preload("../game/fc_activity_lane.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
 
 ## The players' motors ticked in runs of one gs-sim call: a recorded bot match replays to the bit, every player's
@@ -30,10 +29,8 @@ const MEDDLE_EVERY := 5
 const MEDDLES: Array[StringName] = [&"slay", &"slap", &"push"]
 const PUSH := Vector3(3.0, 6.0, -2.0)
 
-const SECTIONS := 7
-const CHECKS := 42
-## The idle check's threshold in the activity column's section: short enough that a dead player goes idle.
-const IDLE_SECONDS := 0.5
+const SECTIONS := 6
+const CHECKS := 39
 
 
 ## Kills, slaps and pushes players: between two ticks as the admin tools do, or in the place of the demo's statistics,
@@ -268,7 +265,6 @@ func _run_part2(kept: StringName, kept_streams: Array) -> void:
 		(GSFpsController as Script).set(&"direct_getters", true)
 		_check(props[0] == on[0] and sat_props == sat_on, "ctl_native 0 plays the same stepped match, %d bodies sat out (%s)" % [sat_props, _first_diff(on[0], props[0])])
 	_done()
-	await _check_activity()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -341,38 +337,6 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	_check(probed[0] == resident, "the fine probe's one call plays it to the bit as without the probe (%s)" % _first_diff(resident, probed[0]))
 
 
-## sv_native_activity: the roster's activity notes through the gs-sim column play the same idle kicks and leave
-## every score record's last_active_tick as GSMatch.note_activity per player does, to the tick.
-func _check_activity() -> void:
-	_section("activity column: the same idle kicks and last-active records as the per-player notes")
-	if not ClassDB.class_has_method(&"GSSimServerTick", &"activity_note"):
-		for i in 3:
-			_check(true, "(skipped: the loaded gs-sim has no activity column, API 7)")
-		_done()
-		return
-	var was := FcActivityLane.enabled
-	var stream: Array = []
-	var _recorded: Array = await _play(&"", SMALL_BOTS, SMALL_SECONDS, stream, true, {idle = IDLE_SECONDS, every = 1})
-	FcActivityLane.enabled = false
-	var native_before := FcNativePhases.native_calls[FcNativePhases.PLAYERS]
-	var off := await _play(&"", SMALL_BOTS, SMALL_SECONDS, stream, false, {idle = IDLE_SECONDS, every = 1})
-	var native_off := FcNativePhases.native_calls[FcNativePhases.PLAYERS] - native_before
-	FcActivityLane.enabled = true
-	native_before = FcNativePhases.native_calls[FcNativePhases.PLAYERS]
-	var on := await _play(&"", SMALL_BOTS, SMALL_SECONDS, stream, false, {idle = IDLE_SECONDS, every = 1})
-	var native_on := FcNativePhases.native_calls[FcNativePhases.PLAYERS] - native_before
-	FcActivityLane.enabled = was
-	var idles_off: PackedStringArray = off[6]
-	var idles_on: PackedStringArray = on[6]
-	print("activity: %d idle kicks (column %d), %d kills, native notes %d/%d" % [idles_off.size(), idles_on.size(), off[1], native_on, native_off])
-	_check(idles_on == idles_off and idles_off.size() > 0 and on[0] == off[0],
-			"the same match and idle kicks, tick and player (%d; %s)" % [idles_off.size(), _first_diff(idles_off, idles_on)])
-	_check(on[7] == off[7] and (off[7] as PackedStringArray).size() == SMALL_BOTS,
-			"every record's last_active_tick, a leaver's too (%s)" % _first_diff(off[7], on[7]))
-	_check(native_on > 0 and native_off == 0, "through the column with it on, not with it off (%d, %d ticks)" % [native_on, native_off])
-	_done()
-
-
 func _section(title: String) -> void:
 	_entered += 1
 	print("")
@@ -420,7 +384,6 @@ func _play(map_id: StringName, bots: int, seconds: float, streams: Array, think:
 		meddler.game = game
 		meddler.where = opts.meddle
 		game.demo_stats = meddler
-	# The activity section compares the column with the per-player note on every tick (sv_activity_every 1).
 	if opts.has("every"):
 		game.activity_every = int(opts.every)
 	var idle: float = opts.get("idle", 0.0)

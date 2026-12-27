@@ -14,15 +14,7 @@ var _activity_tick := -1
 var _activity_stride := 1
 
 
-## [method GSMatch.note_activity] for [param id] (its score key [param key]) on this tick's stride (offset by id, so the notes spread over the ticks).
-func _note_activity(id: int, key: String) -> void:
-	var stride := _activity_stride_now()
-	if stride > 1 and posmod(_tick + id, stride) != 0:
-		return
-	match_node.note_activity(key, _tick)
-
-
-## This tick's note stride (the activity column takes it too, so sv_native_activity notes the same ticks).
+## This tick's note stride for the activity column.
 func _activity_stride_now() -> int:
 	if _activity_tick != _tick:
 		_activity_tick = _tick
@@ -114,10 +106,6 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 		player.input_held = held if rests and held == GSWeaponCommand.BUTTON_AIM else 0
 	if move == null or fire == null:
 		return []
-	# With the column on (sv_native_activity), the whole roster is noted in one call after the loop's first pass;
-	# otherwise each player is noted on its sv_activity_every stride.
-	if not _activity.active:
-		_note_activity(id, player.score_key if player.player_id == id else str(id))
 	if fine:
 		t_lap = FcFrameProbe.lap(&"pp_note", t_lap)
 	if surfing:
@@ -155,12 +143,12 @@ func _release_from_round(id: int, player: FcPlayer) -> void:
 	player.arsenal.disabled = false
 	var _r := GSFpsAdminModifiers.set_frozen(player.controller, false)
 
-## The players [method _sync_round_freeze] looks at: gs-sim names those whose hold must change (`sv_native_round_freeze`), else everybody.
-func _freeze_moves(want: bool) -> Variant:
-	var table: Object = state_table() if FcSideLoops.round_freeze else null
-	if table == null or not table.has_method(&"hold_moves"):  # perf-lint: allow dynamic_call older gs-sim has no hold_moves; only while frozen or releasing
-		return player_ids()
-	return table.call(&"hold_moves", PackedInt64Array(_round_frozen_ids.keys()), want)  # perf-lint: allow dynamic_call,alloc the same older gs-sim; only the few held
+## The players [method _sync_round_freeze] looks at: gs-sim names those whose hold must change off their own rows.
+func _freeze_moves(want: bool) -> PackedInt64Array:
+	var table: Object = state_table()
+	if table == null:
+		return PackedInt64Array()
+	return table.call(&"hold_moves", PackedInt64Array(_round_frozen_ids.keys()), want)  # perf-lint: allow dynamic_call,alloc only while frozen or releasing, the few held
 
 
 ## Holds every living player still, unarmed and unhurtable while [method round_frozen], and

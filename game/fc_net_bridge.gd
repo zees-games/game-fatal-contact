@@ -107,7 +107,7 @@ func receive_snapshot(payload: PackedByteArray) -> GSResult:
 	if rtt_source.is_valid():
 		net.stats.note_rtt(float(rtt_source.call()) + net.latency.effective() * 2000.0)
 
-	if not FcFrameProbe.on():
+	if FcFrameProbe.interval <= 0.0:
 		return net.receive_snapshot(payload)
 	var t := Time.get_ticks_usec()
 	var replays := probe_replays_before()
@@ -119,7 +119,7 @@ func receive_snapshot(payload: PackedByteArray) -> GSResult:
 
 ## The predictor's reconciliation count, for [method probe_replays_after]; -1 with the probe off.
 func probe_replays_before() -> int:
-	if not FcFrameProbe.on() or net == null or net.predictor == null:
+	if FcFrameProbe.interval <= 0.0 or net == null or net.predictor == null:
 		return -1
 	return net.predictor._replays
 

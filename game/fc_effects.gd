@@ -304,7 +304,7 @@ func _apply_movement() -> void:
 	if game.objectives != null and game.objectives.ctf != null:
 		carriers = game.objectives.carrier_ids()
 		carry = game.objectives.ctf.rules.carrier_speed
-	if _told and FcSideLoops.effect_events and _writes_seen == FcSideLoops.speed_writes \
+	if _told and _writes_seen == FcSideLoops.speed_writes \
 			and carry == _carry_seen and carriers == _carriers_seen:
 		for id in _scale_due:
 			_scale_speed(id, carry if carriers.has(id) else 1.0)

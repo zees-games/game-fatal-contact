@@ -93,9 +93,9 @@ var rank: GSStatsRank = null
 var _keys: Dictionary = {}
 var _ids: Dictionary = {}
 
-## player id -> seconds of playtime not yet filed as a whole second.
+## The tracked players: player id -> true. Their unfiled playtime is in [member _goals].
 var _playtime: Dictionary = {}
-## Holds the seconds above and every player's goals while `sv_native_progress` is on.
+## Every player's goals and the seconds of playtime not yet filed as a whole second.
 var _goals := FcGoalTable.new()
 
 ## player id -> kills so far this round.
@@ -385,9 +385,8 @@ func begin(player_id: int, display_name: String = "") -> void:
 
 	stats.begin(StringName(key), display_name)
 
-	_playtime[player_id] = 0.0
-	if _goals.on(_playtime):
-		_goals.set_played(player_id, 0.0)
+	_playtime[player_id] = true
+	_goals.set_played(player_id, 0.0)
 	set_process(true)
 	_round_kills[player_id] = 0
 
@@ -478,15 +477,9 @@ func refresh_challenge(player_id: int) -> void:
 	if progress == null:
 		return
 
-	if _goals.on(_playtime):
-		var goal := _goals.nearest(player_id, achievements.catalogue, progress)
-		player.set("challenge", goal.x)
-		player.set("challenge_value", goal.y)
-		return
-
-	var picked := FcGoalTable.challenge_for(achievements.catalogue, progress)
-	player.set("challenge", int(picked[0]))
-	player.set("challenge_value", int(picked[1]))
+	var goal := _goals.nearest(player_id, achievements.catalogue, progress)
+	player.set("challenge", goal.x)
+	player.set("challenge_value", goal.y)
 
 
 ## A player's session values, for a HUD or a console command.
@@ -522,21 +515,12 @@ func _process(delta: float) -> void:
 		set_process(false)
 		return
 
-	if _goals.on(_playtime):
-		for id in _goals.tick(delta):
-			_flush_playtime(id, false)
-		return
-
-	for id in _playtime.keys():
-		_playtime[id] = float(_playtime[id]) + delta
-
-		if float(_playtime[id]) >= 1.0:
-			_flush_playtime(int(id), false)
+	for id in _goals.tick(delta):
+		_flush_playtime(id, false)
 
 
 func _flush_playtime(player_id: int, all_of_it: bool) -> void:
-	var native := _goals.on(_playtime)
-	var held := _goals.played(player_id) if native else float(_playtime.get(player_id, 0.0))
+	var held := _goals.played(player_id)
 
 	if held <= 0.0:
 		return
@@ -547,10 +531,7 @@ func _flush_playtime(player_id: int, all_of_it: bool) -> void:
 		return
 
 	record(player_id, FcStats.PLAYTIME_SEC, whole)
-	if native:
-		_goals.set_played(player_id, held - whole)
-	else:
-		_playtime[player_id] = held - whole
+	_goals.set_played(player_id, held - whole)
 
 
 # --- Events ----------------------------------------------------------------

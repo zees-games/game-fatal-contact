@@ -167,7 +167,7 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind], resident: bo
 ## The --brain-us profile: threaded brains timed into their own clocks; the main thread adds them up here, after the
 ## join and outside bot_brain (gs-bot 40). Off: one static read a tick.
 static func _merge(jobs: Array[FcBots.Mind]) -> void:
-	if FcBots.brain_merge and GSBotBrain.phase_timers:
+	if GSBotBrain.phase_timers:
 		var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc only while the phase timers are on
 		for mind: FcBots.Mind in jobs:
 			brains.append(mind.brain)

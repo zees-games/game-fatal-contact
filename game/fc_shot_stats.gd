@@ -21,8 +21,6 @@ const BLOCK_SLACK := 0.3
 ## How far off a pellet's line an impact may lie and still be that pellet's, metres.
 const IMPACT_SLACK := 0.02
 
-const KEEP := 32
-
 ## What GSSimShotTally.count files a shot as.
 const DAMAGED := 0
 const REFUSED := 1
@@ -30,24 +28,20 @@ const PREVENTED := 2
 
 ## Reason -> count, for refused shots and prevented damage.
 var refusals: Dictionary = {}:
-	get: return refusals if _tally == null else _tally.call(&"refusals")
+	get: return {} if _tally == null else _tally.call(&"refusals")
 
 ## attacker id -> {fired, damaged, refused, prevented, miss_aim, miss_blocked, miss_on_line}
 var by_shooter: Dictionary = {}:
-	get: return by_shooter if _tally == null else _tally.call(&"rows")
+	get: return {} if _tally == null else _tally.call(&"rows")
 
-## The last KEEP shots that were on line and still hit nothing.
+## The library's last shots that were on line and still hit nothing.
 var on_line_log: Array[Dictionary] = []:
-	get: return on_line_log if _tally == null else _tally.call(&"on_line")
+	get: return on_line_log if _tally == null else _tally.call(&"on_line")  # empty without the library
 
 var _game: Object = null
 
-## The GSSimShotTally that holds all of the above, or null for the script's own; chosen by [method reset].
+## The GSSimShotTally that holds all of the above; made by [method reset], null only without the library.
 var _tally: Object = null
-
-## Reason -> its refusals key, so a refused shot or damage builds no string.
-var _shot_keys: Dictionary = {}
-var _damage_keys: Dictionary = {}
 
 ## Every player's id and chest this game tick, gathered at the tick's first miss: everybody has moved before its shots resolve.
 var _chests_tick := -1
@@ -68,72 +62,29 @@ func attach(game: Object) -> void:
 
 
 func reset() -> void:
-	_tally = FcSideLoops.create(FcSideLoops.shot_stats, &"GSSimShotTally")
-	by_shooter.clear()
-	refusals.clear()
-	on_line_log.clear()
+	_tally = FcSideLoops.make_native(&"GSSimShotTally", &"count")
 
 
-## The counts of [param attacker]: the live row in script, a copy from the library.
+## A copy of the counts of [param attacker].
 func row(attacker: int) -> Dictionary:
-	if _tally != null:
-		return _tally.call(&"row", attacker)
-	if not by_shooter.has(attacker):
-		by_shooter[attacker] = {
-			"fired": 0, "damaged": 0, "refused": 0, "prevented": 0,
-			"miss_aim": 0, "miss_blocked": 0, "miss_on_line": 0,
-		}
-	return by_shooter[attacker]
+	return _tally.call(&"row", attacker) if _tally != null else {}
 
 
 func _on_refused(shot: GSShot, reason: String) -> void:
-	if _tally != null:
-		_tally.call(&"count", shot.attacker, REFUSED)
-		_tally.call(&"refuse", "shot", reason)
+	if _tally == null:
 		return
-	var r := row(shot.attacker)
-	r["fired"] += 1
-	r["refused"] += 1
-	var key: Variant = _shot_keys.get(reason)
-	if key == null:
-		key = "shot: " + reason
-		_shot_keys[reason] = key
-	refusals[key] = int(refusals.get(key, 0)) + 1
+	_tally.call(&"count", shot.attacker, REFUSED)
+	_tally.call(&"refuse", "shot", reason)
 
 
 func _on_resolved(shot: GSShot) -> void:
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_resolved(shot)
+	if _tally != null:
+		_file(shot)
 	if t_lap != 0: FcFrameProbe.lap(&"st_shotstats", t_lap)
 
 
-func _resolved(shot: GSShot) -> void:
-	if _tally != null:
-		_file(shot)
-		return
-	var r := row(shot.attacker)
-	r["fired"] += 1
-	var applied := false
-	var prevented := false
-	for damage: GSDamage in shot.damages:
-		if damage.refused:
-			prevented = true
-			var key: Variant = _damage_keys.get(damage.refusal)
-			if key == null:
-				key = "damage: " + str(damage.refusal)
-				_damage_keys[damage.refusal] = key
-			refusals[key] = int(refusals.get(key, 0)) + 1
-		elif damage.health_lost + damage.armour_absorbed > 0.0:
-			applied = true
-	if applied:
-		r["damaged"] += 1
-	elif prevented:
-		r["prevented"] += 1
-	else:
-		_classify_miss(shot, r)
-
-
-## [method _resolved] into the library: what the damages say, or the miss with the numbers it is classed by.
+## Files [param shot]: what the damages say, or the miss with the numbers it is classed by.
 func _file(shot: GSShot) -> void:
 	var applied := false
 	var prevented := false
@@ -212,21 +163,6 @@ func _judge_line(shot: GSShot, dir: Vector3) -> PackedFloat64Array:
 
 static func _stopped_short(judged: PackedFloat64Array) -> bool:
 	return judged[3] < judged[2] - BLOCK_SLACK
-
-
-## Why a shot that touched nobody touched nobody: aimed off, stopped by the level, or (the bug class) on line.
-func _classify_miss(shot: GSShot, r: Dictionary) -> void:
-	var judged := _judge(shot)
-	if judged.is_empty():
-		r["miss_aim"] += 1
-	elif _stopped_short(judged):
-		r["miss_blocked"] += 1
-	else:
-		r["miss_on_line"] += 1
-		on_line_log.append({"attacker": shot.attacker, "tick": shot.tick, "victim": int(judged[0]),
-			"lateral": judged[1], "distance": judged[2], "impact": judged[3]})
-		if on_line_log.size() > KEEP:
-			on_line_log.pop_front()
 
 
 ## `[id, lateral, along]` of the living player nearest the line of [param shot] along [param dir]; empty for nobody.

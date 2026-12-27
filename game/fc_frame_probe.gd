@@ -61,10 +61,6 @@ const CTL_PHASES := ["pre", "consume", "motor", "publish", "report", "signals", 
 const MT_SLOTS := ["cast", "rest", "overlap", "ray", "tick"]
 
 
-static func on() -> bool:
-	return interval > 0.0
-
-
 ## The slow-tick dump (`--sim_slow_tick MS`): above 0, every [method add], [method lap] and [method count] is also kept for the current tick
 ## ([method tick_begin] clears it) with its [method tick_event]s, so a tick over this many microseconds says where it went
 ## ([method slow_tick_line]). 0, the default, keeps nothing: one test per span.

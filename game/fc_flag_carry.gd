@@ -3,7 +3,6 @@ extends RefCounted
 ## The server runs the rules; a client learns them from the ctf wire ("fc") and only draws.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 
 ## A carrier holds only one-handed items: the melee weapon, the sidearm and the thrown slot (fc_ctf_one_hand).
 static var one_hand := true
@@ -181,7 +180,7 @@ static func step(objectives, delta: float) -> void:
 ## GameSpice Sim's [method fly] for this tick, or null for the script's: a trace with a script of its own keeps its own rays.
 # hot-script: binds the native flight, once a tick with a flag in the air
 static func _native_flight(trace) -> Object:
-	if FcSideLoops.objectives == 0 or trace.get_script() != FcGlassTrace:
+	if trace.get_script() != FcGlassTrace:
 		return null
 	return trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
 

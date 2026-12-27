@@ -276,13 +276,10 @@ func _apply_bench_flags() -> void:
 		sections = "1"
 	if sections == "1" or sections == "2":
 		FcFrameProbe.set_interval(1.0e9)
-		# The addons' own phases, in a SIM_HOST_PHASES line: the controller's always, the brain's on one thread only
-		# unless gs-bot times threaded brains (API 40, FcBots.brain_merge).
+		# The addons' own phases, in a SIM_HOST_PHASES line: the controller's and the brain's.
 		GSFpsController.phase_timers = true
 		FcBotThreads.phase_timers = true
-		if FcBots.brain_phases:
-			# By name: gs-bot 26 (the live shell's) has no brain phase timers.
-			(GSBotBrain as GDScript).set(&"phase_timers", FcBotThreads.threads == 0 or FcBots.brain_merge)
+		GSBotBrain.phase_timers = true
 		FcFrameProbe.fine = sections == "2"
 		# p_weapons split by the rig's and the arsenal's own clocks (pw_*, pa_*), on the fine level and only when asked
 		# ([member FcFrameProbe.weapon_phases]).
@@ -529,7 +526,7 @@ func _report(net: GSNetManager) -> void:
 		print(soak_line(_game))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if _soak_nodes > 0:
 			print(node_classes_line(get_tree().root, _soak_nodes))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-		if FcFrameProbe.on():
+		if FcFrameProbe.interval > 0.0:
 			print(sections_line(FcFrameProbe._sections, ticks))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			print(net_split_line(FcFrameProbe._sections, ticks, _per_tick(now, last, &"server_input_usec", ticks),  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 				_per_tick(now, last, &"server_check_usec", ticks), _per_tick(now, last, &"server_send_usec", ticks)))
@@ -740,8 +737,6 @@ static func phases_line(ticks: int) -> String:
 	for i in FcBotThreads.PHASES.size():
 		parts.append("%s %.3f" % [FcBotThreads.PHASES[i], FcBotThreads.phase_us[i] / 1000.0 / ticks])
 	FcBotThreads.phase_us.fill(0)
-	if not FcBots.brain_phases:
-		return "SIM_HOST_PHASES ms/tick | " + ", ".join(parts)
 	var brain: GDScript = GSBotBrain
 	var brain_names: Array = brain.get(&"PHASES")
 	var brain_us: PackedInt64Array = brain.get(&"phase_us")

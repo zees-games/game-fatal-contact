@@ -86,8 +86,7 @@ var _toy_near := FcToyNear.new()
 func _advance_toys(delta: float) -> void:
 	if toys == null or toys.count() == 0:
 		return
-	var near: Variant = _toy_near.ids(toys, state_table())
-	for id: int in (near if near != null else player_ids()):
+	for id: int in _toy_near.ids(toys, state_table()):
 		var player: FcPlayer = _players[id]
 		if not player.health.alive:
 			continue
@@ -175,7 +174,6 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	if _batch_rows.size() < n:
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)
-	_activity.begin(match_node)
 	_arm_roster_passes()
 	_head_ids = ids
 	if not _players_call_ready():

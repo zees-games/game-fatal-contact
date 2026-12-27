@@ -18,7 +18,7 @@ func apply(objectives) -> void:
 	var ids: Array[int] = game.player_ids()
 	var carriers: Array[int] = objectives.carrier_ids()
 	var carry: float = objectives.ctf.rules.carrier_speed
-	if FcSideLoops.effect_events and _writes == FcSideLoops.speed_writes and is_same(ids, _ids) \
+	if _writes == FcSideLoops.speed_writes and is_same(ids, _ids) \
 			and carry == _carry and carriers == _carriers:
 		return
 	_ids = ids

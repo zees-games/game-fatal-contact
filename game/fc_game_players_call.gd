@@ -62,8 +62,8 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	# Every row's input, then the roster's body gates and ladder wishes in one gs-sim call, then the controller batch.
 	_pc_fill_native(fill)
 	var _motored: Variant = _ctl_batch.tick_filled(_motor_batch, _tick, rows, _pc_live_fn, _pc_post_fn)
-	# The roster's activity in one call (sv_native_activity): the fill marked every row that reached the note with 0.
-	_activity.note(ids, _batch_rows, _tick, _activity_stride_now() if _activity.active else 1)
+	# The roster's activity in one call : the fill marked every row that reached the note with 0.
+	_activity.note(ids, _batch_rows, _tick, _activity_stride_now())
 	if _pc_mark_due:
 		# No row reached its finish: the marks still run, as between the two passes.
 		_pc_mark_due = false
@@ -81,7 +81,7 @@ func _pc_fill_native(fill: Object) -> void:
 	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
 	# An idle row skips its input in script, but not on a surf map (a ride runs before its player's input) nor with the
 	# activity lane off (each input notes its player).
-	_pc_rest = _keys_rest() and _activity.active and not _pc_surfing and (FcPlayer.lean_tick or surf_rides == null)
+	_pc_rest = _keys_rest() and not _pc_surfing and (FcPlayer.lean_tick or surf_rides == null)
 	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null, _pc_input_fn, _pc_rest, _tick)
 	_batch_rows = fill.rows()
 	var usable := false

@@ -91,15 +91,9 @@ static func _tick_world(game: Object, tick: int) -> World:
 	world.near_reach = think_near if _every > 1 and not _tier_on else 0.0
 	world.sight_far = sight_far_now()
 	world.sight_far_reuse = sight_far_reuse
-	if _scan_known < 0:
-		_scan_known = 1 if GSAddonApi.build_level("gs_bot") >= SCAN_LEVEL else 0
-	if _scan_known == 1:
-		world.set(&"scan_every", scan_every_for(players))  # perf-lint: allow dynamic_call level-gated by name so an older gs-bot parses; once a tick
-	if _pair_known < 0:
-		_pair_known = 1 if GSAddonApi.build_level("gs_bot") >= PAIR_LEVEL else 0
-	if _pair_known == 1:
-		world.set(&"pair_sight", pair_sight)  # perf-lint: allow dynamic_call level-gated by name so an older gs-bot parses; once a tick
-		world.set(&"sight_grid", sight_grid)  # perf-lint: allow dynamic_call level-gated by name so an older gs-bot parses; once a tick
+	world.scan_every = scan_every_for(players)
+	world.pair_sight = pair_sight
+	world.sight_grid = sight_grid
 	world.tiers = tiers
 	_begun_tick = tick
 	_begun_game = game.get_instance_id()
@@ -473,12 +467,6 @@ static var recoil_compensation := true
 static var brains_per_tick := 4
 ## The last [member World.plan_gen] dealt (see [method settings_base]).
 static var _plan_gens := 0
-
-## Whether [code]GSBotBrain[/code] has phase timers (gs-bot API 29) for the sim host's SIM_HOST_PHASES line.
-static var brain_phases := GSAddonApi.build_level("gs_bot") >= 29
-## Whether brains on worker threads time too (gs-bot API 40: a clock per brain, [code]GSBotBrain.merge_phases[/code]
-## after the join), so the brain phases stay on with bot threads.
-static var brain_merge := GSAddonApi.build_level("gs_bot") >= 40
 
 ## bot_recoil_control: the share of the recoil a bot pulls its aim back against, 0..1; below 0 (the default, -1)
 ## by difficulty from [constant RECOIL_CONTROL]. A whole share made every bot's burst a laser no person matches.

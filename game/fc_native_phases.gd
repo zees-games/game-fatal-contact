@@ -10,7 +10,7 @@ const MASTER := "sv_native_tick"
 ## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
-	{"id": "players", "cvars": ["sv_native_slots", "sv_native_activity",
+	{"id": "players", "cvars": ["sv_native_slots",
 		"sv_native_post_head", "sv_native_lanes", "sv_wide_lanes",
 		"sv_native_fire", "sv_native_vitals",
 		"sv_native_weapon_clock", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_told", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_turn_roster"],

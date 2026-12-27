@@ -1,12 +1,11 @@
 extends RefCounted
 
-## Who stands where, for gs-objective's native tick (`sv_native_objectives`): GSSimWorld reads the living off its own rows
+## Who stands where, for gs-objective's native tick: GSSimWorld reads the living off its own rows
 ## ([code]begin_objectives[/code]); teams and the capture rule are still asked of the script. Null has gs-objective ask
-## `living_fn`. [method step] is the flags' (`sv_native_objectives 1`): one call runs a tick in which no flag changes hands.
+## `living_fn`. [method step] is the flags': one call runs a tick in which no flag changes hands.
 
 const FcPaths := preload("fc_paths.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const PLAYER_SCRIPT := "res://game/fc_player.gd"
 const WORLD := &"GSSimWorld"
 const METHOD := &"begin_objectives"
@@ -45,7 +44,7 @@ var _step_ready := false
 
 ## `GSObjectivePresence.feed_fn`, with the roster's [param ids] and their [param keys] in the same order.
 func feed(sim: Object, objectives: Array, ids: Array[int], keys: PackedStringArray) -> Variant:  # perf-lint: allow untyped_array gs-objective's callable hands its typed array over as it is
-	if not _able or FcSideLoops.objectives == 0 or game.state_table() == null:
+	if not _able or game.state_table() == null:
 		return null
 	var world: Object = game._rust_tick.world() if game._rust_tick != null else null
 	if world == null:
@@ -76,7 +75,7 @@ func _take(world: Object, sim: Object, ids: Array[int], keys: PackedStringArray)
 # native-twin: GSSimWorld.step_flags
 func step(flags: Array, from: int, tick: int, ids: Array[int], keys: PackedStringArray) -> int:  # perf-lint: allow untyped_array gs-objective's callable hands its typed array over as it is
 	bits = -1
-	if not _steps or FcSideLoops.objectives != 1 or game._rust_tick == null or game.state_table() == null:
+	if not _steps or game._rust_tick == null or game.state_table() == null:
 		return -1
 	var world: Object = game._rust_tick.world()
 	if world == null:
@@ -107,7 +106,7 @@ func _all_plain(ids: Array[int]) -> bool:
 		var player: FcPlayer = game.player_for(id)
 		var script: Script = player.get_script() if player != null else null
 		if script != null and script.resource_path != plain:
-			GSLog.info(CHANNEL, "sv_native_objectives: the living are read in script: player %d's %s overrides FcPlayer" % [id, script.resource_path])  # perf-lint: allow string_build once a roster change
+			GSLog.info(CHANNEL, "objectives: the living are read in script: player %d's %s overrides FcPlayer" % [id, script.resource_path])  # perf-lint: allow string_build once a roster change
 			return false
 	return true
 

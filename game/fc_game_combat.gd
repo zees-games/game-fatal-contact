@@ -662,8 +662,7 @@ func _sweep_jail_button() -> void:
 	# The game tick, which every player's pits are asked on and a client predicts on too.
 	var at: int = _tick
 	var by := -1
-	var near: Variant = _jail_zone.near_box(box, state_table())
-	for id: int in player_ids() if near == null else near:
+	for id: int in _jail_zone.near_box(box, state_table()):
 		var p: FcPlayer = _players.get(id)
 		if p != null and p.is_alive() and box.has_point(p.controller.state.position) and jail.press(at):
 			by = id
@@ -729,7 +728,7 @@ func _drop_sweepers() -> Dictionary:
 	sweepers.clear()
 	if drops != null and not drops.has_work():
 		return sweepers
-	var table := state_table() if FcSideLoops.roster_takers else null
+	var table := state_table()
 	if table != null:
 		var named: Variant = drops.takers_in(table, _tick)
 		if named != null:

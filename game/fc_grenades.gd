@@ -6,7 +6,6 @@ extends RefCounted
 const FcPlayer := preload("fc_player.gd")
 const FcBots := preload("fc_bots.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 const CHANNEL := "arena.grenades"
@@ -148,18 +147,17 @@ func _monster_for(entity: int) -> GSNpcInstance:
 
 
 ## The players who may stand in a burning fire or in the last blast's reach, lowest id first: the rows gs-sim names, or everybody
-## for the script's walk. A superset: gs-weapon measures each one.
-func _near_ids() -> Variant:
-	if not FcSideLoops.grenades or _reach <= 0.0:
-		return game.player_ids()
+## on a tick whose rows are not filled (a roster change). A superset: gs-weapon measures each one.
+func _near_ids() -> PackedInt64Array:
+	var table: Object = game.state_table()
+	if table == null:
+		return PackedInt64Array(game.player_ids())  # perf-lint: allow alloc only on a tick of a roster change
 	var rows := PackedFloat32Array()  # perf-lint: allow alloc once a blast and twice a second for a fire
-	_append_reach(rows, _reach_at, _reach)
+	if _reach > 0.0:
+		_append_reach(rows, _reach_at, _reach)
 	for fire: Dictionary in zones._fires:
 		_append_reach(rows, fire["position"], maxf(float(fire["radius"]), GSUtilityZones.FIRE_HEIGHT))
-	var near: Variant = _zones.near_rows(rows, game.state_table(), true)
-	if near == null:
-		return game.player_ids()
-	var sorted: PackedInt64Array = near
+	var sorted := _zones.near_rows(rows, table)
 	sorted.sort()
 	return sorted
 

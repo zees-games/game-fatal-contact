@@ -7,44 +7,34 @@ const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const CLASS := &"GSSimPlayerZones"
 
-var _native: Object = null
-var _asked := false
+var _native: Object = FcSideLoops.make_native(CLASS, &"touching")
 ## What the boxes were last taken from; a map that changes its volumes makes a new list.
 var _from: Variant = null
 var _body := Vector3.ZERO
 
 
-## Who may touch the one box [param box], or null for the script's own walk; [param on] is the caller's own switch.
-func near_box(box: AABB, table: Object, on: bool = FcSideLoops.player_zones) -> Variant:
-	if not _ready_on(table, on):
-		return null
+## Who may touch the one box [param box]; nobody without this tick's rows.
+func near_box(box: AABB, table: Object) -> PackedInt64Array:
+	if table == null or _native == null:
+		return PackedInt64Array()
 	if _from != box:
 		_from = box
 		var rows := PackedFloat32Array()
 		append(rows, box)
 		_native.set_boxes(rows)
 	_size(0.0)
-	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; an older gs-sim has no such class
+	return _native.touching(table)  # perf-lint: allow dynamic_call one call a tick; GSSimPlayerZones cannot be named
 
 
-## As [method near_box] over [param rows], six floats a box (position, then size); [param on] is the caller's own switch.
-func near_rows(rows: PackedFloat32Array, table: Object, on: bool) -> Variant:
-	if not _ready_on(table, on):
-		return null
+## As [method near_box] over [param rows], six floats a box (position, then size).
+func near_rows(rows: PackedFloat32Array, table: Object) -> PackedInt64Array:
+	if table == null or _native == null:
+		return PackedInt64Array()
 	if not _from is PackedFloat32Array or _from != rows:
 		_from = rows
 		_native.set_boxes(rows)
 	_size(0.0)
-	return _native.touching(table)  # perf-lint: allow dynamic_call one call an area; an older gs-sim has no such class
-
-
-func _ready_on(table: Object, on: bool = FcSideLoops.player_zones) -> bool:
-	if table == null or not on:
-		return false
-	if not _asked:
-		_asked = true
-		_native = FcSideLoops.create(true, CLASS)
-	return _native != null
+	return _native.touching(table)  # perf-lint: allow dynamic_call one call an area; GSSimPlayerZones cannot be named
 
 
 ## The hull's sizes, written when the avatar's cvars moved them.

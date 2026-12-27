@@ -161,7 +161,7 @@ func _build_platform() -> void:
 		gate.warm_up(_weapon_warm_items())
 		gate.opened.connect(_begin_warm_rest, CONNECT_ONE_SHOT)
 		gate.opened.connect(_prebuild_catalogue, CONNECT_ONE_SHOT)
-	if FcFrameProbe.on() and GSWeb.available():
+	if FcFrameProbe.interval > 0.0 and GSWeb.available():
 		# Lets a page script split its own frame log at the cover (window.gsWeb.publishedAt.arena_gate_open, ms).
 		gate.opened.connect(func() -> void: GSWeb.publish("arena_gate_open", "1"))
 	# The chat box and console have the keyboard, and so does the menu: the platform polls
