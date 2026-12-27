@@ -88,8 +88,21 @@ func _run() -> void:
 	await _phase_first_open()
 	_phase_slots()
 	await _phase_reopens()
+	await _phase_wire()
 	print("headless_loadout_open: %d checks, %d failed" % [_checks, _failed])
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## B on a server (solo too) gets the offer in a notice, and a notice drops data over its cap whole: nothing opens.
+func _phase_wire() -> void:
+	var game: Node = _client.get("game")
+	var player: Object = _client.get("player")
+	var key: String = load("res://game/fc_game.gd").storage_key(int(player.get("player_id")))
+	var offer: Dictionary = await game.get("loadout_command").call(&"offer", key, true)
+	var plain: Dictionary = game.call(&"plain_data", offer)
+	var sent := GSNotice.make(&"", "", -1.0, &"loadout_menu", plain)
+	_check(not sent.data.is_empty() and not GSNotice.from_wire(sent.to_wire()).data.is_empty(), "the offer fits the notice B opens on",
+		"%d bytes, cap %d" % [var_to_bytes(plain).size(), GSNotice.max_data_bytes])
 
 
 ## What the load cover does: every picture, one viewport, a frame each.
