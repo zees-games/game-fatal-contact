@@ -31,7 +31,8 @@ AFTER_FRAMES = 60  # how long after a stop or a landing the feet are watched
 MOVING = 0.5  # m/s
 STILL = 0.05  # m/s
 
-# name: (which way is better: -1 lower, 1 higher, 0 neither; change below this is noise, until lane F measures it)
+# name: (which way is better: -1 lower, 1 higher, 0 neither; change below this is noise: the floor, which
+# compare.py raises per segment for live runs from noise.json, measured on a GTX 1660 Ti with two clean and two lagged runs)
 METRICS = {
     "snaps": (-1, 0),
     "snap_worst_deg": (-1, 1.0),

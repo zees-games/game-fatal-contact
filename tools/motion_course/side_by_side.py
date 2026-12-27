@@ -26,7 +26,7 @@ VIEWS = ("front", "side", "follow", "first")
 SIDES = ("before", "after")
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 TIMEOUT = 600
-VERDICTS = ("worse", "gone", "better", "changed", "new", "same")
+VERDICTS = ("worse", "gone", "better", "changed", "new", "noisy", "same")
 ROW = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(%s)$" % "|".join(VERDICTS))
 
 
@@ -172,7 +172,7 @@ def page(runs, results, numbers, note):
     out = ['<!doctype html><meta charset="utf-8"><title>%s</title>' % html.escape("%s vs %s" % (runs[0]["name"], runs[1]["name"])),
            "<style>body{font:14px sans-serif;background:#181818;color:#ddd;margin:16px}a{color:#8cf}"
            "table{border-collapse:collapse;margin:8px 0}td,th{border:1px solid #444;padding:2px 8px;text-align:left}"
-           "video{width:100%%;max-width:1284px;display:block}.worse,.gone{color:#f77}.better{color:#7e7}.same{color:#888}"
+           "video{width:100%%;max-width:1284px;display:block}.worse,.gone{color:#f77}.better{color:#7e7}.same,.noisy{color:#888}"
            ".miss{color:#f77;font-weight:bold}</style>",
            "<h1>Before %s / after %s</h1>" % tuple(html.escape(r["name"]) for r in runs)]
     a, b = runs[0]["meta"], runs[1]["meta"]
@@ -194,7 +194,7 @@ def page(runs, results, numbers, note):
         if rows:
             counts = ["%d %s" % (sum(r[-1] == v for r in rows), v) for v in VERDICTS if any(r[-1] == v for r in rows)]
             head = ("number", "before", "after", "verdict")
-            changed = [r for r in rows if r[-1] != "same"]
+            changed = [r for r in rows if r[-1] not in ("same", "noisy")]
             out.append("<p>Numbers (all views): %s</p>" % ", ".join(counts))
             if changed:
                 out.append(table(head, changed))
