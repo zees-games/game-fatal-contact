@@ -3,6 +3,7 @@ extends Node
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcModuleCvars := preload("../game/fc_module_cvars.gd")
+const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
 ## What gs-game's GSGameCombatFeel does to a real FcPlayer: spread widens while moving, airborne and
 ## sliding and narrows crouched; the recoil pattern is the same every run; the cl_crosshair_* cvars restyle
@@ -207,7 +208,7 @@ func _test_wiring() -> void:
 	arena.sprint_defaults(FcPlayer.fc_tunables())
 	var fc_tun := FcPlayer.fc_tunables()
 	arena.track_tunables(fc_tun)
-	_check(arena.sprint != null and is_equal_approx(fc_tun.sprint_speed_scale, 1.25) and fc_tun.sprint_can_shoot, "Fatal Contact loads the sprint rules without changing its speeds")
+	_check(arena.sprint != null and is_equal_approx(fc_tun.sprint_speed_scale, FcPlayerTunables.SPRINT_SCALE) and fc_tun.sprint_can_shoot, "Fatal Contact loads the sprint rules without changing its speeds")
 	var fc_names: Array[String] = []
 	arena.bind_cvars(func(n: String, _d: String, _h: String, _f: int) -> Object:
 		fc_names.append(n)
@@ -222,7 +223,7 @@ func _test_wiring() -> void:
 	_check(launch_default >= 12.0 * 1.25 and launch_default <= 12.0 * 1.35, "the launch defaults 25 to 35 percent above the old 12 m/s", str(launch_default))
 	_check(FcModuleCvars.MOVEMENT_CVARS.get("fc_launch_velocity", [""])[0] == "launch_velocity" and FcPlayer.MOVEMENT_RULES.has("launch_velocity"), "fc_launch_velocity sets the launch and is a replicated movement rule")
 	var speeds := FcPlayer.fc_tunables()
-	_check(speeds.max_speed < 6.0 and speeds.max_speed > 5.5, "Fatal Contact runs at 75 percent of the old 7.65 m/s", str(speeds.max_speed))
+	_check(is_equal_approx(speeds.max_speed, 3.5) and is_equal_approx(speeds.speed_for(GSFpsCommand.BUTTON_SPRINT), 5.74), "Fatal Contact runs at 3.5 m/s and sprints at 5.74", str(speeds.max_speed))
 	var run_before := speeds.speed_for(0)
 	speeds.speed_scale = 0.5
 	_check(is_equal_approx(speeds.speed_for(0), run_before * 0.5) and is_equal_approx(speeds.speed_for(GSFpsCommand.BUTTON_CROUCH), speeds.max_speed * speeds.crouch_speed_scale * 0.5), "speed_scale scales run and crouch alike")
@@ -230,7 +231,7 @@ func _test_wiring() -> void:
 	_check(is_equal_approx(fresh_speeds.speed_for(GSFpsCommand.BUTTON_SPRINT) / fresh_speeds.speed_for(0), fresh_speeds.sprint_speed_scale) and fresh_speeds.sprint_speed_scale > 1.2, "a held sprint is the configured ratio over a run", str(fresh_speeds.sprint_speed_scale))
 	var run_speed := _ground_speed(fresh_speeds, 0)
 	var sprint_speed := _ground_speed(fresh_speeds, GSFpsCommand.BUTTON_SPRINT)
-	_check(sprint_speed > run_speed * (1.0 + (fresh_speeds.sprint_speed_scale - 1.0) * 0.9) and run_speed > 5.0, "the motor moves a sprinting player faster than a running one (the client predicts the same motor)", "%.2f vs %.2f" % [sprint_speed, run_speed])
+	_check(sprint_speed > run_speed * (1.0 + (fresh_speeds.sprint_speed_scale - 1.0) * 0.9) and run_speed > 3.0, "the motor moves a sprinting player faster than a running one (the client predicts the same motor)", "%.2f vs %.2f" % [sprint_speed, run_speed])
 	var speed_ok := true
 	for cvar in ["fc_speed_scale", "fc_run_speed", "fc_walk_scale", "fc_sprint_scale", "fc_crouch_scale"]:
 		speed_ok = speed_ok and FcModuleCvars.MOVEMENT_CVARS.has(cvar) and FcPlayer.MOVEMENT_RULES.has(FcModuleCvars.MOVEMENT_CVARS[cvar][0])

@@ -56,6 +56,7 @@ func _test_pit() -> void:
 		var command := GSFpsCommand.new()
 		command.yaw = 270.0
 		command.move = Vector2(0.0, 1.0)
+		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, true)
 		lookout_climber.controller.apply_command(command)
 		lookout_climber.controller.simulate_tick(look_tick, 1.0 / 64.0)
@@ -150,6 +151,7 @@ func _test_pit() -> void:
 		command.yaw = 90.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
+		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(tick, delta)
 		highest = maxf(highest, bot.state.position.y)
@@ -179,6 +181,7 @@ func _test_pit() -> void:
 		command.yaw = 180.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
+		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(int(TICK_RATE * 4) + tick, delta)
 
@@ -204,6 +207,7 @@ func _test_pit() -> void:
 		command.yaw = -90.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
+		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(int(TICK_RATE * 8) + tick, delta)
 
@@ -294,6 +298,7 @@ func _top_speed(
 		command.yaw = 0.0
 		command.pitch = 0.0
 		command.move = Vector2(1.0, 0.0)
+		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, jumping)
 		bot.apply_command(command)
 		bot.simulate_tick(tick_base + tick, delta)
@@ -362,14 +367,14 @@ func _test_reach() -> void:
 	# The deliberate copy, and the check that the copies agree: a map is content (`by_id` runs with no player in the tree),
 	# so the numbers it sizes itself against cannot be read off the player class.
 	_check(
-		is_equal_approx(FcMap.MOVE_SPEED, tunables.max_speed)
+		is_equal_approx(FcMap.MOVE_SPEED, tunables.max_speed * tunables.sprint_speed_scale)
 		and is_equal_approx(FcMap.JUMP_HEIGHT, tunables.jump_height)
 		and is_equal_approx(FcMap.MOVE_GRAVITY, tunables.gravity)
 		and is_equal_approx(FcMap.STEP_HEIGHT, tunables.step_height),
 		"the numbers the maps are sized against are the ones the server applies",
 		"map %.2f/%.2f/%.2f/%.2f vs tunables %.2f/%.2f/%.2f/%.2f" % [
 			FcMap.MOVE_SPEED, FcMap.JUMP_HEIGHT, FcMap.MOVE_GRAVITY,
-			FcMap.STEP_HEIGHT, tunables.max_speed, tunables.jump_height,
+			FcMap.STEP_HEIGHT, tunables.max_speed * tunables.sprint_speed_scale, tunables.jump_height,
 			tunables.gravity, tunables.step_height
 		]
 	)

@@ -56,6 +56,7 @@ func _test_atrium() -> void:
 	# whose failure to arrive tells you nothing about the geometry.
 	command.yaw = 0.0
 	command.move = Vector2(1.0, 0.0)
+	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var tick_rate := 64
 	var delta := 1.0 / float(tick_rate)
@@ -142,6 +143,7 @@ func _test_atrium() -> void:
 	var north := GSFpsCommand.new()
 	north.yaw = 0.0
 	north.move = Vector2(0.0, 1.0)
+	north.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var roof_peak := 0.5
 	var on_roof := false
@@ -175,6 +177,7 @@ func _test_atrium() -> void:
 	var east := GSFpsCommand.new()
 	east.yaw = 0.0
 	east.move = Vector2(1.0, 0.0)
+	east.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	for tick in range(tick_rate * 6):
 		walker.controller.apply_command(east)
@@ -244,6 +247,7 @@ func _test_atrium() -> void:
 	var south := GSFpsCommand.new()
 	south.yaw = 0.0
 	south.move = Vector2(0.0, -1.0)
+	south.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var went_in := false
 	var door_north_tick := -1
@@ -291,6 +295,7 @@ func _test_atrium() -> void:
 	var west := GSFpsCommand.new()
 	west.yaw = 0.0
 	west.move = Vector2(-1.0, 0.0)
+	west.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var on_keep := false
 	var takeoff_speed := 0.0
@@ -380,6 +385,7 @@ func _test_atrium() -> void:
 		var step := GSFpsCommand.new()
 		step.yaw = 180.0
 		step.move = Vector2(0.0, 1.0)
+		step.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		walker.controller.apply_command(step)
 		walker.controller.simulate_tick(tick_rate * 40 + tick, delta)
 
@@ -482,6 +488,7 @@ func _test_atrium() -> void:
 	var along := GSFpsCommand.new()
 	along.yaw = 0.0
 	along.move = Vector2(1.0, 0.0)
+	along.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var ramp_on := -1
 	var ramp_end := -1
@@ -530,6 +537,7 @@ func _test_atrium() -> void:
 	var hop := GSFpsCommand.new()
 	hop.yaw = 0.0
 	hop.move = Vector2(0.0, -1.0)
+	hop.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 
 	var on_perch := false
 
@@ -621,6 +629,7 @@ func _test_atrium_dock(walker: FcPlayer, tick_rate: int, delta: float) -> void:
 
 	var up_dock := GSFpsCommand.new()
 	up_dock.move = Vector2(0.0, 1.0)
+	up_dock.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 	var on_dock := false
 
 	for tick in range(tick_rate * 3):
@@ -658,6 +667,7 @@ func _test_atrium_dock(walker: FcPlayer, tick_rate: int, delta: float) -> void:
 
 			var hop_up := GSFpsCommand.new()
 			hop_up.move = to.limit_length(1.0) * 0.6
+			hop_up.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			hop_up.set_button(GSFpsCommand.BUTTON_JUMP, grounded and at.y < goal.y - 0.05 and to.length() < 3.2)
 			walker.controller.apply_command(hop_up)
 			walker.controller.simulate_tick(dock_tick, delta)

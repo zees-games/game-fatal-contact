@@ -453,6 +453,14 @@ static func _keep_fire(into: GSWeaponCommand, from: GSWeaponCommand) -> GSWeapon
 	return into
 
 
+## Whether a bot holds sprint: moving, not firing, crouching, walking, throwing or fighting a person (a sprinting
+## shot leaves along the lowered barrel). gs-sim's table presses the same (GSSimBotTable.set_sprint).
+static func _runs(intent: GSBotIntent, mind: Mind) -> bool:
+	if intent.move.length_squared() <= 0.25 or intent.fire or intent.walk or intent.throw:
+		return false
+	return mind == null or (mind.throw_stage == 0 and (mind.t_world == null or not engaged_person(mind.t_world, intent)))
+
+
 ## [method GSBotIntent.write_move] (air jump on BUTTON_USER_0) and [method GSBotIntent.write_fire] for this game's
 ## own command classes, typed: the generic writers find each button's constant by name on the command's script, six
 ## dynamic lookups and calls per bot per tick (ba_write, half of bot_after). headless_bots checks both write the same.
@@ -464,6 +472,7 @@ static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponComman
 	move.set_button(GSFpsCommand.BUTTON_JUMP, intent.jump)
 	move.set_button(GSFpsCommand.BUTTON_WALK, intent.walk)
 	move.set_button(GSFpsCommand.BUTTON_USER_0, intent.air_jump)
+	move.set_button(GSFpsCommand.BUTTON_SPRINT, _runs(intent, mind))
 	fire.yaw = intent.yaw
 	fire.pitch = intent.pitch
 	fire.set_button(GSWeaponCommand.BUTTON_USE, intent.use)

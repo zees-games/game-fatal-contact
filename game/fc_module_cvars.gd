@@ -54,6 +54,8 @@ const _OTHER_MOVEMENT_CVARS := {
 	"fc_dash_lift": ["dash_lift", "Upward speed a dash adds, m/s"],
 	"fc_dash_cooldown": ["dash_cooldown", "Seconds between dashes"],
 	"fc_wall_run": ["wall_run_enabled", "A fast jump along a wall runs on it (1) or falls past it (0)"],
+	"fc_slide_sprint": ["slide_requires_sprint", "Only a sprint slides (1) or any crouch at speed does (0)"],
+	"fc_wall_run_sprint": ["wall_run_requires_sprint", "A wall run needs sprint held in a jump (1) or starts from any fall (0)"],
 	"fc_wall_run_min_speed": ["wall_run_min_speed", "Speed along a wall needed to run on it, m/s"],
 	"fc_wall_run_time": ["wall_run_max_time", "Longest a wall run lasts, seconds (at most 1.9)"],
 	"fc_wall_run_gravity": ["wall_run_gravity_scale", "Share of gravity felt while wall running, 0 to 1"],

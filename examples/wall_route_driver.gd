@@ -113,6 +113,14 @@ func next(state: GSFpsState) -> GSFpsCommand:
 		_last_wall_jump = _ticks
 	_wall_jumps = state.wall_jumps_in_air
 
+	# Routes are built for a sprint, and a wall run needs it held. A dash is a fresh press of the same button, so those variants let go just before it.
+	var dashes := variant == &"dash" or variant == &"jumpdash"
+	var to_edge: float = (_edge - state.position[_axis]) * _dir
+	var held := (_jumped_at < 0 and to_edge > 3.5) or (variant == &"dash" and (_jumped_at >= 0 or to_edge <= 2.0)) \
+			or (variant == &"jumpdash" and _jumped_at >= 0 and _ticks > _jumped_at + _t(3))
+	if not dashes or held:
+		c.buttons |= GSFpsCommand.BUTTON_SPRINT
+
 	if route["kind"] == &"run":
 		_next_run(state, c)
 	else:

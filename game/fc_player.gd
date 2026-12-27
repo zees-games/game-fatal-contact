@@ -521,11 +521,11 @@ var wall_run_eye_shift_m := WALL_RUN_EYE_SHIFT_M
 ## - **Landing dip**: 6 cm at the deepest for a 16 m/s landing (a 5.8 m fall), nothing under
 ##   8 m/s, so a plain hop on flat ground (7.4 m/s) and a run of bunny hops dip nothing and a
 ##   drop off a ledge or a launch does. A 0.25 s recovery; a nod of 1 degree at the deepest.
-## - **Strafe roll**: 1 degree at a 5.74 m/s strafe (the run), easing in and out at 8 a second;
+## - **Strafe roll**: 1 degree at a 5.74 m/s strafe (a sprint), easing in and out at 8 a second;
 ##   1.5 more while sliding.
 ## - **Wall-run lean**: 3.5 degrees toward the wall (negative wall_run_roll) at 6 a second.
 ## - **Bound**: the three together never past 7 degrees.
-## - **Widening**: none at or under the 5.74 m/s run, 4 degrees (vertical; about 5 at 4:3)
+## - **Widening**: none at or under the 5.74 m/s sprint, 4 degrees (vertical; about 5 at 4:3)
 ##   by 15 m/s, 2 more while sliding, 1 more on a wall; easing at 4 a second.
 static func camera_motion_picks() -> GSFpsViewMotion:
 	var m := GSFpsViewMotion.new()

@@ -297,7 +297,7 @@ class Climb:
 # preloads this one. The constants below stay because the survey and the suite read
 # them directly, and `headless_match` asserts they agree with the tunables.
 
-## Ground speed, m/s. `GSFpsTunables.max_speed`.
+## Fastest ground speed, m/s: the sprint (`FcPlayerTunables.SPRINT_SPEED`).
 const MOVE_SPEED := 5.74
 
 ## Metres. `GSFpsTunables.jump_height`, which is the PEAK of a standing jump and not
