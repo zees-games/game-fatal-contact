@@ -29,7 +29,7 @@ func _cmd(forward: float, jump: bool, yaw: float) -> GSFpsCommand:
 	var c := GSFpsCommand.new()
 	c.yaw = yaw
 	c.move = Vector2(0.0, forward)
-	c.buttons = GSFpsCommand.BUTTON_JUMP if jump else 0
+	c.buttons = GSFpsCommand.BUTTON_SPRINT | (GSFpsCommand.BUTTON_JUMP if jump else 0)
 	return c
 
 

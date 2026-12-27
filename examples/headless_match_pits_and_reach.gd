@@ -1,13 +1,6 @@
 extends "headless_match_toys_content_map.gd"
 
 ## `dm_pit`: the geometry, the bot that has to get out of the pit, and the mode gate.
-## A command with sprint held: the run the maps are sized against.
-func _sprinting() -> GSFpsCommand:
-	var command := GSFpsCommand.new()
-	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
-	return command
-
-
 func _test_pit() -> void:
 	_section("dm_pit")
 

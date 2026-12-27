@@ -224,7 +224,7 @@ func _test_moves() -> void:
 	await _wait(0.8)
 	_mover_frames = []
 	_measure()
-	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_CROUCH)
+	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_SPRINT | GSFpsCommand.BUTTON_CROUCH)
 	await _wait(0.6)
 	var slide := _mover_frames.duplicate()
 	var slide_starved := _starvation(OFFLINE_FPS)

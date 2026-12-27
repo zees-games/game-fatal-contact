@@ -1,4 +1,11 @@
-extends "headless_match_spectating_and_objectives.gd"
+ex## A command with sprint held: the run the maps are sized against.
+func _sprinting() -> GSFpsCommand:
+	var command := GSFpsCommand.new()
+	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
+	return command
+
+
+tends "headless_match_spectating_and_objectives.gd"
 
 const FcTestToys := preload("fc_test_toys.gd")
 
@@ -464,7 +471,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 	walker.controller.teleport(Vector3(2.45, 0.1, 6.0), 180.0, 0.0)
 
 	for step in range(20):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 180.0
 		command.move = Vector2(0.0, 1.0)
 		walker.controller.apply_command(command)
@@ -472,7 +479,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 		tick += 1
 
 	for step in range(24):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		walker.controller.apply_command(command)
 		walker.controller.simulate_tick(tick, delta)
@@ -482,7 +489,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 	var from_floor := false
 
 	for step in range(64 * 3):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.move = Vector2(0.0, 1.0)
 		walker.controller.apply_command(command)
@@ -515,7 +522,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 	var lowest := 99.0
 
 	for step in range(64 * 5):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.move = Vector2(0.0, 1.0)
 		walker.controller.apply_command(command)
@@ -560,7 +567,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 	# Held on for another half second the run ends against the perch, still on the
 	# shelf; and one hop from there is the perch.
 	for step in range(32):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.move = Vector2(0.0, 1.0)
 		walker.controller.apply_command(command)
@@ -579,7 +586,7 @@ func _test_pit_shelf_stair(map: FcMap, shelf: AABB, perch: AABB) -> void:
 	var perched := false
 
 	for step in range(64 * 2):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.move = Vector2(0.0, 1.0)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, true)

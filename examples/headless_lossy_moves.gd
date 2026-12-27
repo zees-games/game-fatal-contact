@@ -57,17 +57,13 @@ func _command_a(tick: int) -> GSFpsCommand:
 			move.buttons = GSFpsCommand.BUTTON_USER_0 if k == _t66(20) else 0
 		"wall jump":
 			# Onto the wall, then jump off it.
-			if k == _t66(12) or k == _t66(45):
-				move.buttons = GSFpsCommand.BUTTON_JUMP
-			elif k == _t66(15):
-				move.buttons = GSFpsCommand.BUTTON_SPRINT
+			# Sprint held: a wall run needs it.
+			move.buttons = GSFpsCommand.BUTTON_SPRINT \
+				| (GSFpsCommand.BUTTON_JUMP if k == _t66(12) or k == _t66(45) else 0)
 		"wall left", "wall right":
 			if k > _t66(75):
 				move.move = Vector2.ZERO
-			if k == _t66(12):
-				move.buttons = GSFpsCommand.BUTTON_JUMP
-			elif k == _t66(15):
-				move.buttons = GSFpsCommand.BUTTON_SPRINT
+			move.buttons = GSFpsCommand.BUTTON_SPRINT | (GSFpsCommand.BUTTON_JUMP if k == _t66(12) else 0)
 	return move
 
 
