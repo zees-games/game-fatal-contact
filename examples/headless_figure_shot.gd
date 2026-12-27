@@ -111,10 +111,10 @@ func run_aim(target: FcPlayer) -> void:
 	target._held_fired(1, AwWeaponNet.KIND_SHOT)
 	var from := Vector3.INF
 	var to := Vector3.INF
-	for live: Dictionary in fx._live:
-		if live["kind"] == &"tracer":
-			from = live["from"]
-			to = live["to"]
+	var ends: PackedVector3Array = fx.tracer_ends()
+	if not ends.is_empty():
+		from = ends[-2]
+		to = ends[-1]
 	var along := (from - eye).dot(aim) if from.is_finite() else -1.0
 	var off := (from - eye).length() if from.is_finite() else INF
 	var dir := (to - from).normalized() if from.is_finite() else Vector3.ZERO
@@ -140,9 +140,9 @@ func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
 	for i in 4:
 		target._held_fired(1, AwWeaponNet.KIND_SHOT)
 	var dir := Vector3.ZERO
-	for live: Dictionary in fx._live:
-		if live["kind"] == &"tracer":
-			dir = (Vector3(live["to"]) - Vector3(live["from"])).normalized()
+	var ends: PackedVector3Array = fx.tracer_ends()
+	if not ends.is_empty():
+		dir = ends[-2].direction_to(ends[-1])
 	target.arsenal.recoil_rules = keep
 	target._shot_recoil = null
 	var up := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)) - asin(clampf(aim.y, -1.0, 1.0)))

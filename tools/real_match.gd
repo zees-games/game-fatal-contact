@@ -510,24 +510,24 @@ static func live_tracers(me: Node) -> Array:
 	for n: Node in me.get_tree().root.find_children("*", "Node3D", true, false):
 		if not n is AwShotFx:
 			continue
-		for live: Dictionary in (n as AwShotFx)._live:
-			if live.get("kind") == &"tracer":
-				var a: Vector3 = live["from"] - base
-				var b: Vector3 = live["to"] - base
-				var row := {"by": str(n.get_parent().get_path()).get_slice("/", 4) + "/" + str(n.get_parent().name),
-					"from": [snappedf(a.x, 0.01), snappedf(a.y, 0.01), snappedf(a.z, 0.01)],
-					"to": [snappedf(b.x, 0.01), snappedf(b.y, 0.01), snappedf(b.z, 0.01)]}
-				var who: Node = n.get_parent()
-				while who != null and not (who.has_method(&"muzzle_position") and who.has_method(&"shot_aim")):
-					who = who.get_parent()
-				if who != null:
-					var eye: Vector3 = who.call(&"muzzle_position") - base
-					var feet: Vector3 = (who as Node3D).global_position - base
-					row["eye"] = [snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01)]
-					row["feet_y"] = snappedf(feet.y, 0.01)
-					row["pitch"] = snappedf(float(who.get(&"controller").state.pitch), 0.1)
-					row["aim"] = str(who.call(&"shot_aim"))
-				out.append(row)
+		var ends := (n as AwShotFx).tracer_ends()
+		for i in range(0, ends.size(), 2):
+			var a: Vector3 = ends[i] - base
+			var b: Vector3 = ends[i + 1] - base
+			var row := {"by": str(n.get_parent().get_path()).get_slice("/", 4) + "/" + str(n.get_parent().name),
+				"from": [snappedf(a.x, 0.01), snappedf(a.y, 0.01), snappedf(a.z, 0.01)],
+				"to": [snappedf(b.x, 0.01), snappedf(b.y, 0.01), snappedf(b.z, 0.01)]}
+			var who: Node = n.get_parent()
+			while who != null and not (who.has_method(&"muzzle_position") and who.has_method(&"shot_aim")):
+				who = who.get_parent()
+			if who != null:
+				var eye: Vector3 = who.call(&"muzzle_position") - base
+				var feet: Vector3 = (who as Node3D).global_position - base
+				row["eye"] = [snappedf(eye.x, 0.01), snappedf(eye.y, 0.01), snappedf(eye.z, 0.01)]
+				row["feet_y"] = snappedf(feet.y, 0.01)
+				row["pitch"] = snappedf(float(who.get(&"controller").state.pitch), 0.1)
+				row["aim"] = str(who.call(&"shot_aim"))
+			out.append(row)
 		for shell: Dictionary in (n as AwShotFx)._shells:
 			var at: Vector3 = (shell["pos"] as Vector3) - base
 			var node: Node3D = shell.get("node")
