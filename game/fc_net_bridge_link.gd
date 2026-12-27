@@ -719,6 +719,9 @@ func _on_event(message: GSNetMessage) -> void:
 			var view := GSKillViewClip.unpack(event.body)
 			if bool(view["ok"]):
 				killview_received.emit(view["clip"], view["info"])
+		FcEvents.Kind.HOMING, FcEvents.Kind.MINE_BLOWN, FcEvents.Kind.FLARE:
+			if game != null and game.projectiles != null:
+				game.projectiles.gadgets.receive(event.kind, reader, game.projectiles)
 		_:
 			_on_world_event(event, reader)
 
@@ -747,6 +750,9 @@ func _on_request(message: GSNetMessage) -> void:
 				KillPov.note_field_of_view(who, FcEvents.read_fov(request.reader()))
 		FcEvents.Ask.PROP_TOOL:
 			_on_prop_act(peer_id, FcEvents.read_prop_act(request.reader()))
+		FcEvents.Ask.LOCK:
+			if game != null and game.projectiles != null:
+				game.projectiles.gadgets.asked(session_for_peer(peer_id), request.reader())
 		FcEvents.Ask.HOST:
 			_on_host_ask(peer_id, request.reader())
 		FcEvents.Ask.VEHICLE:

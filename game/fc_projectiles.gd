@@ -1,5 +1,6 @@
 extends RefCounted
 
+const FcGadgets := preload("fc_gadgets.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcRocketJump := preload("fc_rocket_jump.gd")
 const FcProjectileRows := preload("fc_projectile_rows.gd")
@@ -87,7 +88,7 @@ class Flying extends RefCounted:
 	## Hands it to gs-sim's rows.
 	func enter(to: Object, id: int) -> void:
 		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
-		to.call(&"add", id, position, velocity, times, spawn.gravity_scale, not passes.is_empty())
+		to.call(&"add_spawn", id, position, velocity, times, spawn, not passes.is_empty())
 		var stopped := resting
 		var hops := bounces
 		rows = to
@@ -224,6 +225,8 @@ signal detonated(at: Vector3, spawn: GSWeaponSpawn)
 
 ## Emitted when one is launched, for whoever tells clients about it.
 signal launched(spawn: GSWeaponSpawn)
+
+var gadgets := FcGadgets.new()
 
 
 func setup(combat: GSCombatManager, gravity: float = 20.0) -> void:
@@ -450,6 +453,19 @@ func _damp(delta: float) -> float:
 	if not _bounce_helpers() or grenade_rules.damping <= 0.0:
 		return 1.0
 	return float(_grenade_script.call(&"damp_factor", grenade_rules, delta))
+
+
+## A client ends its copy of the mine the server blew: [param owner]'s of [param id] nearest [param at].
+func blow(id: StringName, owner: int, at: Vector3) -> void:
+	var best: Flying = null
+	for f in _live:
+		if f.spawn.id == id and f.spawn.owner_entity == owner and (best == null or f.position.distance_squared_to(at) < best.position.distance_squared_to(at)):
+			best = f
+	if best != null:
+		best.position = at
+		_live.erase(best)
+		_detonate(best, at)
+		best.leave()
 
 
 ## Sweeps one tick of flight and moves, bounces or sets it off. True when it went off.

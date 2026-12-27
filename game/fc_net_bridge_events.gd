@@ -86,6 +86,7 @@ func _watch_projectiles() -> void:
 
 	if layer != null and not layer.launched.is_connected(_on_launched):
 		layer.launched.connect(_on_launched)
+		layer.gadgets.said.connect(func(kind: int, body: PackedByteArray) -> void: send_event(0, kind, body))
 
 
 func _on_grenade_effect(info: Dictionary) -> void:

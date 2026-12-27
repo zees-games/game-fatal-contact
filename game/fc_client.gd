@@ -2,6 +2,7 @@ extends "fc_client_frame_presentation.gd"
 
 const FcHeldRelease := preload("fc_held_release.gd")
 const FcThermalHud := preload("fc_thermal_hud.gd")
+const FcLockHud := preload("fc_lock_hud.gd")
 
 # hot-script: the frame's orchestration; the added call hands over one flag and returns unless a replay starts or ends.
 func _present_frame(delta: float) -> void:
@@ -387,6 +388,10 @@ func _build_interface() -> void:
 	thermal.hud = hud
 	hud.add_child(thermal)
 	hud.move_child(thermal, 0)
+	var lock := FcLockHud.new()
+	lock.client = self
+	lock.hud = hud
+	hud.add_child(lock)
 
 ## Whether [param event] is on [param action], pressed or released. False for an action the
 ## InputMap does not have, which `InputEvent.is_action` reports as an error.

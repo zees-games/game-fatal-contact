@@ -51,7 +51,7 @@ static func available() -> bool:
 	if not _checked:
 		_checked = true
 		var have: int = ClassDB.class_get_integer_constant(CLASS, &"API") if ClassDB.class_exists(CLASS) else 0
-		_ok = have == API
+		_ok = have == API and ClassDB.class_has_method(CLASS, &"add_spawn")
 		if not _ok:
 			GSLog.warn(CHANNEL, "sv_native_projectiles needs %s API %d (have %d); projectiles fly in script" % [CLASS, API, have])
 	return _ok

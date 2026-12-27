@@ -126,6 +126,12 @@ enum Kind {
 	## The last kind KIND_BITS has room for: a varint sub-kind, then its body (FcKnifeEvents.More).
 	## Thrown knives are the first; later events go here as sub-kinds, after TEAM for the reason VOTE gives.
 	MORE,
+	## A guided missile's mark: its owner and the vehicle (fc_gadgets.gd). Before that shot's LAUNCH.
+	HOMING,
+	## A tripped claymore: its owner and where it lay.
+	MINE_BLOWN,
+	## An illumination round burst: owner (unused, 0) and where it landed.
+	FLARE,
 }
 
 enum Ask {
@@ -152,6 +158,8 @@ enum Ask {
 	## ATTACH puts one attachment on my gun or takes it off (`FcAttach.write_request`); FITTINGS is the saved set,
 	## sent at join (`FcFittings.write_request`). Only the server fits, as the catalogue allows (`net_fitted`).
 	ATTACH, VEHICLE, FITTINGS,
+	## The vehicle my guided launcher is locked on, 0 for none (fc_gadgets.gd).
+	LOCK,
 }
 
 ## What a [constant Ask.PROP_TOOL] asks for.

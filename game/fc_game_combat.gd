@@ -466,6 +466,7 @@ func _build_projectiles() -> void:
 	projectiles = FcProjectiles.new()
 	# The same gravity the players fall under (FcPlayer's tunables); the two must not drift.
 	projectiles.setup(combat, 22.0)
+	projectiles.gadgets.attach(self, projectiles)
 	if _native_tracer != null:
 		projectiles.posed_shots = _native_tracer.posed
 	projectiles.catalogue = FcPlayer.weapon_catalogue()
