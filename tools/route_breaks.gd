@@ -9,6 +9,8 @@ extends "../examples/bot_map_base.gd"
 ## gs-map-convert's tools/find_closing_hulls.py names the props standing on those stretches.
 const STEP := 0.5
 const REACHED := 6.0
+## How near a path must end to a point of the line for the two to be joined. REACHED would put the cut that much too far on.
+const JOINED := 1.0
 
 
 func _run() -> void:
@@ -74,9 +76,9 @@ func _breaks(before: Dictionary) -> void:
 		for p: Array in line:
 			points.append(Vector3(p[0], p[1], p[2]))
 		var last := points.size() - 1
-		if _joins(points[0], points[last]):
+		if _joins(points[0], points[last], REACHED):
 			continue
-		lost += 1
+		var cuts := cut.size()
 		var from := 0
 		while from < last:
 			# The furthest point of the line still joined to `from`, then the next one joined to the goal or to its own successor.
@@ -86,18 +88,23 @@ func _breaks(before: Dictionary) -> void:
 					near = i
 			if near == last:
 				break
+			# A long route stops short with nothing in its way (the path query has a length limit): go on from there.
+			if near > from and _joins(points[near], points[near + 1]):
+				from = near
+				continue
 			var far := near + 1
 			while far < last and not _joins(points[far], points[last]):
 				far += 1
 			cut.append(line.slice(near, far + 1))
 			from = far
+		lost += int(cut.size() > cuts)
 	print("BREAK ", JSON.stringify({"id": id, "routes": routes, "lost": lost, "breaks": cut}))
 	await _release(game)
 
 
-func _joins(a: Vector3, b: Vector3) -> bool:
+func _joins(a: Vector3, b: Vector3, within := JOINED) -> bool:
 	var path := _world.route(a, b)
-	return not path.is_empty() and path[path.size() - 1].distance_to(b) <= REACHED
+	return not path.is_empty() and path[path.size() - 1].distance_to(b) <= within
 
 
 func _walked(path: PackedVector3Array) -> PackedVector3Array:
