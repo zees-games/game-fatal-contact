@@ -195,7 +195,7 @@ static func sections() -> Dictionary:
 
 
 ## Adds the time since [param since_usec] to [param section]: `var t := Time.get_ticks_usec()` before the work, `FcFrameProbe.add(&"name", t)` after.
-## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_held`, `bot_after`, ...) instead of a bare `engine.script`.
+## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_tag`, `bot_after`, ...) instead of a bare `engine.script`.
 static func add(section: StringName, since_usec: int) -> void:
 	add_spent(section, Time.get_ticks_usec() - since_usec)
 
@@ -372,7 +372,7 @@ static func _reset() -> void:
 ## A client frame's stages in the order it runs them: prediction, the snapshot apply, the remote draw (the
 ## interpolator and each remote's copy onto its node), the bodies, then the presentation and its remote-player
 ## sub-spans (the `r_*` laps need [member fine]).
-const STAGES: Array[StringName] = [&"predict", &"net_snapshot", &"interpolate", &"bodies", &"present", &"r_pose", &"r_held", &"r_tag", &"r_anim"]
+const STAGES: Array[StringName] = [&"predict", &"net_snapshot", &"interpolate", &"bodies", &"present", &"r_tag"]
 
 
 ## One `STAGES` line: each of [constant STAGES] in ms per client frame over [param frames] frames, then whether the

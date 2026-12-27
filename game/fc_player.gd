@@ -1,42 +1,54 @@
 @tool
 extends "fc_player_rest_batch.gd"
 
-## Opens this frame's native render stages: each remote body's present queues its turn, gun and the rest of its present
-## for [method close_render_batch]. Without the gs-sim module each body presents itself.
-# native-twin: GSSimFcHeld.open_batch
+## The frame of every drawn body (`GSSimFcCrowd`), made on first use; null without gs-sim, when nobody is drawn.
+static var _crowd_draw: RefCounted = null
+
+
+# native-twin: GSSimFcCrowd.setup
+static func crowd_draw() -> RefCounted:
+	if _crowd_draw == null and held_side() != null and _own_view != null and _figures != null:
+		_crowd_draw = ClassDB.instantiate(&"GSSimFcCrowd")
+		if _crowd_draw != null:
+			_crowd_draw.setup(_render, _held_side, _own_view, _figures, GSPlayerAnimState.DEAD, AwWeaponNet.FIRE_SEQ_WRAP)
+	return _crowd_draw
+
+
+## Opens this frame's batch: each remote body presented until [method close_render_batch] queues its turn, gun, clip and tail.
+# native-twin: GSSimFcCrowd.open
 static func open_render_batch() -> void:
-	_render_open = held_side() != null
-	if _render_open:
-		_held_side.open_batch()
+	if crowd_draw() != null:
+		_crowd_draw.open()
 
 
-## Runs the stages queued since [method open_render_batch]: every turn, every gun, then gs-sim's `crowd_play` and
-## `crowd_close` (gs-sim 215): every anim gate, clip and tail of the queued and the armed bodies, which call a body only
-## for work of its own.
+## Runs what queued since [method open_render_batch]: every turn, every gun, then every anim gate, clip and tail of the queued
+## and the armed bodies. A body's script is called only for work of its own.
+# native-twin: GSSimFcCrowd.close
 static func close_render_batch() -> void:
-	if not _render_open:
-		return
-	_render_open = false
-	var n := _q_rest_n
-	_q_rest_n = 0
-	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
-	_own_view.apply_queued(pose_skip_enabled)
-	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
-	_held_side.apply_queued()
-	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
-	_write_gate_rules()
-	var bodies := _row_bodies if _rows_on else _row_nobody
-	_render.crowd_play(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, _q_gate_rules, AwWeaponNet.FIRE_SEQ_WRAP, _figures,
-			GSPlayerAnimState.DEAD)
-	if lap != 0: lap = FcFrameProbe.lap(&"r_anim", lap)
-	_render.crowd_close(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, GSPlayerAnimState.DEAD)
-	_q_rest.fill(null)
-	_q_rest_drawn.fill(null)
-	_rows_on = false
-	_row_bodies = _row_nobody
-	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
+	if _crowd_draw != null and _crowd_draw.is_open():
+		_crowd_draw.close(pose_skip_enabled, PackedFloat64Array([
+			1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]))
+
+
+## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
+## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then asks [method present_bodies].
+# native-twin: GSSimFcCrowd.present
+static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size() or crowd_draw() == null:
+		return false
+	_crowd_draw.present(_crowd_lod, bodies, delta, eye, TagRules.occluder_mask, Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC,
+			PackedFloat64Array([lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
+			1.0 if anim_gate_enabled else 0.0]), not FcWeaponIcons.shared.sprites,
+			PackedFloat64Array([1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]),
+			PackedFloat64Array([1.0 if pose_skip_enabled else 0.0, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP]))
+	return true
+
+
+## Presents every body of [param bodies] in full; while [member present_remote_paused], only the viewer's own.
+# native-twin: GSSimFcCrowd.present_all
+static func present_bodies(bodies: Array, delta: float) -> void:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	if crowd_draw() != null:
+		_crowd_draw.present_all(bodies, delta, present_remote_paused)
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
@@ -58,62 +70,16 @@ static func close_render_batch() -> void:
 ## is delivered once per frame and the sampler consumes everything pending, so whichever
 ## tick runs next absorbs exactly that frame's motion. Blending it would add a tick of
 ## latency to aiming to fix nothing.
+##
+## The whole of it is gs-sim's: the viewer's own view, body and gun, or a remote body's turn, gun, clip and tail (queued while a
+## batch is open). What a body has of its own ([method _present_view_model], [method _apply_near_hide], the tag) is called by name.
+# native-twin: GSSimFcCrowd.present_body
 func present(delta: float) -> void:
-	if controller == null:
-		return
-	if _row_armed:
-		_row_drop()
-
-	if camera != null:
-		# This frame's view and what is left of the last corrections laid over the drawn state, the stair step held back and [member view] put
-		# there: one call. The view is written globally, not by moving this node: it is the controller's body, and reconciliation would read the
-		# move back as what the client is showing.
-		var seen: GSFpsState = _eye.frame(self, delta)
-		_present_view_model(seen)
-		_own_view.aim(self, seen, delta)
-		if _tag_watched:
-			clear_name_tag()
-		_present_rest(delta, seen)
-		return
-
-	var drawn := controller.render_state() if interpolate_body else controller.state
-	if body_mesh != null:
-		# A remote player. Its node is moved by `_net_interpolated`, so all that is
-		# left is to face it the way its yaw says -- unless this machine ticks it, when
-		# the body is drawn between ticks here (see `interpolate_body`). The node stays
-		# where the tick put it: the hitboxes hang off it and are the simulation's.
-		var yaw := drawn.yaw
-		if not _tag_watched:
-			bind_name_tag()
-		if _near_hide_due:
-			_apply_near_hide()
-		if interpolate_body:
-			if body_mesh.global_position != drawn.position:
-				body_mesh.global_position = drawn.position
-			var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
-			yaw = rad_to_deg(lerp_angle(deg_to_rad(_yaw_before_tick), deg_to_rad(drawn.yaw), alpha))
-		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
-		# seven clock reads and probe calls a frame bought nothing.
-		var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_own_view.pose(self, drawn, yaw, delta, true)
-		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
-		_present_held(true)
-		if t != 0: FcFrameProbe.lap(&"r_held", t)
-		if _render_open:
-			_defer_rest(delta, drawn)
-			return
-
-	_present_rest(delta, drawn)
+	if crowd_draw() != null:
+		_crowd_draw.present_body(self, delta)
 
 
-## The figure and what follows it for a body outside the frame's batch: the viewer's own, or any without gs-sim. A batched
-## remote body's clip waits on `GSSimRemoteRender.rest`'s anim gate instead.
-func _present_rest(delta: float, drawn: GSFpsState) -> void:
-	_animate_figure(drawn, delta)
-	_present_tail(delta, drawn)
-
-
-## What [method _present_rest] does after the figure: level crest, respawn, beacon, mend, bubble.
+## What a present does after the figure: level crest, respawn, beacon, mend, bubble.
 # native-twin: GSSimFcHeld.present_tail
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	if held_side() != null:

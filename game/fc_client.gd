@@ -103,9 +103,7 @@ func _present_bodies(delta: float) -> void:
 	lap = FcFrameProbe.lap(&"b_team", lap)
 	# No camera, no gs-sim or paused by a probe: every body in full, a paused remote one not at all.
 	if codes.size() != bodies.size() or not FcPlayer.present_crowd(bodies, delta, view_eye):
-		for body in bodies:
-			if body.camera != null or not FcPlayer.present_remote_paused:
-				body.present(delta)
+		FcPlayer.present_bodies(bodies, delta)
 	lap = FcFrameProbe.lap_start()
 	FcPlayer.close_render_batch()
 	FcPlayer.step_name_tags(view_cam, delta)

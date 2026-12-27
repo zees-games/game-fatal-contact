@@ -6,8 +6,6 @@ extends "fc_player_ammo.gd"
 ## between [method open_render_batch] and [method close_render_batch]. It visits only the bodies with something to do; one with nothing
 ## changed since its last frame stays armed there (`crowd_step`) until a change hands it back to [method present].
 static var _render: RefCounted = null
-## Whether a render batch is open this frame.
-static var _render_open: bool = false
 
 ## Not `FcPaths`: fc_player_body.gd, further down this chain, already declares that name.
 const _TagPaths := preload("fc_paths.gd")

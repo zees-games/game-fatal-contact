@@ -537,7 +537,6 @@ static var _crowd_lod: RefCounted = null
 static var _crowd_planes: Array[Plane] = []
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
-static var _crowd_hidden := PackedInt32Array()
 ## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, 8 beyond
 ## the figure's draw range, 16 wants an occluder ray) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
 ## array without gs-sim. With [member present_lod_enabled] off no distance thins and nobody is out of sight. Call [method set_lod_crowd] first.
@@ -560,43 +559,6 @@ static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustu
 
 ## The distances among [method classify_crowd]'s settings that thin a body.
 const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
-
-## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
-## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then presents them itself.
-static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
-	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size():
-		return false
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if not bodies.is_empty() and bodies[0].is_inside_tree():
-		_crowd_hidden = _crowd_lod.hidden_behind(bodies[0].get_world_3d().direct_space_state, eye, TagRules.occluder_mask,  # perf-lint: allow singleton_lookup the space, once a frame for the whole crowd
-				Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC)
-	else:
-		_crowd_hidden.clear()
-	var rows: PackedFloat64Array = _crowd_lod.schedule(_crowd_ids, _crowd_hidden, delta, PackedFloat64Array([
-		lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
-		1.0 if anim_gate_enabled else 0.0]))
-	if lap != 0: lap = FcFrameProbe.lap(&"b_schedule", lap)
-	for bit: int in _crowd_lod.beyond_changes():
-		var b = bodies[bit >> 1]
-		b._set_beyond_figure(b.figure != null and (bit & 1) != 0)
-	for bit: int in _crowd_lod.held_changes():
-		bodies[bit >> 1]._set_held_lod((bit & 1) != 0)
-	if lap != 0: FcFrameProbe.lap(&"b_changes", lap)
-	if not bodies.is_empty():
-		rows = bodies[0]._step_rows(bodies, rows)
-	var r := 0
-	while r < rows.size():
-		var b = bodies[int(rows[r])]
-		var anim := rows[r + 2]
-		if not is_nan(anim):
-			b._anim_min_dt = anim
-		b.present(rows[r + 1])
-		r += 3
-	return true
-
-## Presents the armed bodies of [param rows] in one call and returns the rows left for the script.
-func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
-	return rows
 
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:

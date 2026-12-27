@@ -65,7 +65,7 @@ var _json := false
 var _t_load0 := 0
 var _gate_open_s := -1.0
 var _rec: RefCounted = null
-## `--fine 0`: no remote-present laps (r_pose, r_held, r_tag, r_anim) on the STAGES line, to measure without their clock reads.
+## `--fine 0`: no remote-present laps (r_tag) on the STAGES line, to measure without their clock reads.
 var _fine := true
 
 
@@ -553,7 +553,7 @@ func _print_mismatches() -> void:
 		print("    tick %d %-20s %.4f alive %s pred %s recv %s" % r)
 
 
-## The remote-present sub-spans (r_pose, r_held, r_tag, r_anim) are laps; `--fine 0` leaves them off to measure without the clock reads.
+## The remote-present sub-spans (r_tag) are laps; `--fine 0` leaves them off to measure without the clock reads.
 func _measure() -> void:
 	var fine_was := FcFrameProbe.fine
 	FcFrameProbe.fine = _fine
