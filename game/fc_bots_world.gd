@@ -5,7 +5,6 @@ const FcContent := preload("fc_content.gd")
 
 const FcPlayer := preload("fc_player.gd")
 const FcBotBeat := preload("fc_bot_beat.gd")
-const FcBotBrain := preload("fc_bot_brain.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
 const FcBotArms := preload("fc_bot_arms.gd")
@@ -38,9 +37,6 @@ const STYLE_CLASS := {
 	&"grenade_launcher": &"launcher", &"beamer": &"heavy", &"charge_rifle": &"sniper",
 	&"frag": &"throw", &"sticky": &"throw", &"flash": &"throw", &"smoke": &"throw", &"incendiary": &"throw",
 }
-## gs-bot API level of [code]GSBotContact.weapon_class[/code] and [code]magazine[/code] (weapon play styles). Below it the
-## contact has neither and the bot plays the generic style, so [code]requires.floor.json[/code] keeps gs_bot at 26.
-const STYLE_LEVEL := 32
 ## gs-bot API level of [code]GSBotWorld.prepare_drops[/code] (the drop table built on the main thread before the threaded
 ## thinks, read there without the lock). Below it the first worker to ask builds it under the lock, as before.
 const DROPS_PREP_LEVEL := 59
@@ -80,12 +76,9 @@ static func eye_height() -> float:
 ## instead of an untyped array, and whether the arsenal has [code]revision()[/code] asked once per arsenal, not per tick.
 class LoadoutHeld:
 	extends RefCounted
-	## Kept by the arsenal's revision (gs-weapon API 51), else by the tick it was rated on.
-	var by_revision := false
-	## The arsenal [member has_revision] was asked of (its instance id), 0 before the first.
+	## The arsenal the loadout is of (its instance id), 0 before the first.
 	var arsenal_id: int = 0
-	var has_revision := false
-	## The revision, or the tick, the loadout was rated at.
+	## The arsenal's revision the loadout was rated at.
 	var at: int = 0
 	## False until the first loadout is rated, so an empty one is still kept.
 	var rated := false
@@ -126,7 +119,7 @@ class Mind:
 	var door_until: int = 0
 	## Whether this tick's think saw a teleport: fc_surf.gd's steer takes the ride of the pad it landed on.
 	var teleported: bool = false
-	var out: Array[Object] = []  # The [move, fire] pair handed out every tick with FcBots.reuse_commands (bot_native_think).
+	var out: Array[Object] = []  # The [move, fire] pair handed out every tick (see FcBots._out_pair).
 	## Whether nobody was within [member think_near] metres at the last think.
 	var far: bool = false
 	## Between [method think_begin] and [method think_finish] (see FcBotThreads): the body's contact, the world and what the brain decided.
@@ -134,9 +127,6 @@ class Mind:
 	var t_world: Object = null
 	var t_intent: GSBotIntent = null
 
-
-## Ticks between rebuilds of a contact's loadout (see [method World._loadout_of]).
-const LOADOUT_EVERY := 4
 
 
 ## Think-rate staggering (cvar `bot_think_every`, `bot_think_near`). A bot with no enemy within [member think_near] metres, no target, no ride, no throw, a plain walk and nothing pressed runs its brain one tick in
@@ -188,7 +178,7 @@ static var _sight_lod_split := -1
 static func sight_far_now() -> float:
 	if _sight_lod_split < 0:
 		_sight_lod_split = 1 if ClassDB.class_exists(&"GSSimBotMind") and not ClassDB.class_has_method(&"GSSimBotMind", &"sight_cached_far") else 0
-	if _sight_lod_split == 1 and GSBotAim.native_enabled:
+	if _sight_lod_split == 1:
 		return 0.0
 	return sight_far
 
@@ -239,9 +229,6 @@ class World:
 	var tick_rate: float = float(FcContent.TICK_RATE)
 	var _loadouts: Dictionary[int, LoadoutHeld] = {}
 	static var style_classes := FcModern.register_modern(STYLE_CLASS)
-	var _classes: Dictionary[GSWeaponDef, StringName] = {}
-	## Whether this build's gs-bot has play styles ([constant STYLE_LEVEL]); asked once per world, not per contact.
-	var _styled: bool = GSAddonApi.build_level("gs_bot") >= STYLE_LEVEL
 	## Whether this build's gs-bot builds the drop table ahead ([constant DROPS_PREP_LEVEL]); asked once per world.
 	var _drops_prep: bool = GSAddonApi.build_level("gs_bot") >= DROPS_PREP_LEVEL
 	## Whether this build's gs-bot gathers attackers on a long route ([constant MUSTER_LEVEL]); asked once per world.
@@ -249,9 +236,9 @@ class World:
 	var _waypoints_tick: int = -1
 	var _waypoints_held := PackedVector3Array()
 	var _contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	## The native sight scan's table of [member _contacts], filled in [method refresh]'s loop (cvar `bot_native_think`).
+	## The native sight scan's table of [member _contacts], filled in [method refresh].
 	var _bot_rows := FcBotRows.new()
-	## [method refresh]'s contact build in gs-sim (cvar `bot_native_contacts`); the script loop when it declines.
+	## [method refresh]'s contact build in gs-sim; no contacts without it.
 	var _native_contacts := FcBotContacts.new()
 	## The bots' beat state in gs-sim (an FcBotState; untyped, that script preloads this one), or null while script has it.
 	var bot_state: RefCounted = null
@@ -375,15 +362,9 @@ class World:
 		var teams := _team_mode()
 		var eye := FcPlayer.eye_height()
 		var aim := CHEST * FcPlayer.stand_height() / 1.8
-		var rows := _bot_rows.begin()
 		var players: Array[FcPlayer] = game.players()
-		if not _native_contacts.build(self, players, tick, eye, aim, teams, rows):
-			for p: FcPlayer in players:
-				var c := _contact_of(p, tick, eye, aim, teams)
-				_contacts.append(c)
-				if rows:
-					_bot_rows.add(c)
-				_players[c.id] = p
+		if not _native_contacts.build(self, players, tick, eye, aim, teams):
+			_bot_rows.clear()
 		if _by_id.size() != _contacts.size():
 			# Someone left: only this tick's players have a contact.
 			_by_id.clear()
@@ -401,51 +382,6 @@ class World:
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
 		_near_refresh(_contacts, FcHullGrid.enabled)
 		if t_lap != 0: FcFrameProbe.lap(&"br_near", t_lap)
-
-	## [param p]'s contact for this tick: last tick's object, every field written again, as a fresh one would be, without a
-	## new object per player per tick.
-	func _contact_of(p: FcPlayer, tick: int, eye: float, aim: float, teams: bool) -> GSBotContact:
-		var c: GSBotContact = _by_id.get(p.player_id)
-		if c == null:
-			c = GSBotContact.new()
-			c.id = p.player_id
-			_by_id[c.id] = c
-		c.eye_height = eye
-		c.aim_height = aim
-		c.alive = p.is_alive()
-		c.team = p.team if teams else 0
-		if p.controller != null:
-			var state := p.controller.state
-			if FcPlayer.body_cols:
-				# One read of the state's columns (GSFpsStateColumns, gs-player-controller 36, by name so older builds
-				# parse) instead of a getter per field, each rebuilding its Vector3: the contact loop is per player per tick.
-				var f: PackedFloat64Array = state.get(&"_f")  # perf-lint: allow dynamic_call by name so older builds parse; one read replaces six getters
-				c.position = Vector3(f[0], f[1], f[2])
-				c.velocity = Vector3(f[3], f[4], f[5])
-				c.view_yaw = f[12]
-				_motion_cols(c, f)
-			else:
-				c.position = state.position
-				c.velocity = state.velocity
-				c.view_yaw = state.yaw
-				_motion_of(c, state)
-			c.view_pitch = state.pitch
-		else:
-			c.position = p.global_position
-			c.velocity = Vector3.ZERO
-			c.view_yaw = NAN
-			c.view_pitch = NAN
-			c.grounded = true
-			c.sliding = false
-			c.wall_running = false
-			c.air_jump_ready = false
-		c.health = p.health.health / p.health.max_health if p.health != null and p.health.max_health > 0.0 else 1.0
-		var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		c.loadout = _loadout_of(p, tick)
-		if t_c != 0: t_c = FcFrameProbe.lap(&"brc_loadout", t_c)
-		_weapon_of(c, p)
-		if t_c != 0: FcFrameProbe.lap(&"brc_weapon", t_c)
-		return c
 
 	## The flags as the HUD shows them, or the hill, into [member GSBotWorld.objective], for the bots' team jobs (defend,
 	## attack, support). Outside those modes the objective is empty and every bot roams as in a free-for-all.
@@ -500,60 +436,31 @@ class World:
 	func _tier_begin() -> void:
 		var t := table()
 		var applies: bool = tiers.applies(t.size() if t != null else _contacts.size())
-		if not (applies and t != null and _native_contacts.read_tier_rows(brains, _tick)):
-			FcBotContacts.tier_rows(t, _contacts, brains, applies)
+		if applies and t != null:
+			_native_contacts.read_tier_rows(brains, _tick)
+		else:
+			FcBotContacts.clear_tier_rows()
 		tiers.begin(_contacts.size(), FcBotContacts.tier_eyes, FcBotContacts.tier_looks, FcBotContacts.tier_ids, FcBotContacts.tier_at)
 
-	## What the player carries, rated: 33 slot reads and ratings per player for what only a pickup, a shot or a
-	## reload changes. Kept until the arsenal's [code]revision()[/code] (gs-weapon API 51) or the arsenal itself
-	## changes; an older gs-weapon falls back to one rebuild in [constant LOADOUT_EVERY] ticks (offset by id).
-	func _loadout_of(p: FcPlayer, tick: int) -> Dictionary:
+	## What the player carries, rated: kept until the arsenal's revision or the arsenal itself changes.
+	func _loadout_of(p: FcPlayer, _at_tick: int) -> Dictionary:
 		var held: LoadoutHeld = _loadouts.get(p.player_id)
 		if held == null:
 			held = LoadoutHeld.new()
 			_loadouts[p.player_id] = held
-		var arsenal: Object = p.arsenal
-		if arsenal != null:
-			var id := arsenal.get_instance_id()
-			if held.arsenal_id != id:
-				held.arsenal_id = id
-				held.has_revision = arsenal.has_method(&"revision")
-				held.by_revision = false
-			if held.has_revision:
-				var rev: int = arsenal.call(&"revision")  # perf-lint: allow dynamic_call by name so gs-weapon below API 51 parses; one call replaces 33 slot reads
-				if held.by_revision and held.at == rev:
-					return held.loadout
-				held.loadout = FcBotArms.loadout_of(p.arsenal, _rated) if FcBotArms.enabled else GSBotArms.loadout_of(arsenal, _rater)
-				held.by_revision = true
-				held.rated = true
-				held.at = rev
-				return held.loadout
-		if held.rated and not held.by_revision and (tick + p.player_id) % LOADOUT_EVERY != 0 \
-				and tick >= held.at and tick - held.at < LOADOUT_EVERY:
+		if p.arsenal == null:
+			held.rated = false
+			held.loadout = {}
 			return held.loadout
-		held.loadout = GSBotArms.loadout_of(arsenal, _rater)
-		held.by_revision = false
+		var id := p.arsenal.get_instance_id()
+		var rev := p.arsenal.revision()
+		if held.rated and held.arsenal_id == id and held.at == rev:
+			return held.loadout
+		held.loadout = FcBotArms.loadout_of(p.arsenal, _rated)
 		held.rated = true
-		held.at = tick
+		held.arsenal_id = id
+		held.at = rev
 		return held.loadout
-
-	## The class of the weapon in hand and how full its magazine is, for the bot's play style.
-	## Set by name: the fields exist from gs-bot [constant STYLE_LEVEL], and a host below it still parses this file.
-	func _weapon_of(c: GSBotContact, p: FcPlayer) -> void:
-		if not _styled:
-			return
-		var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
-		if slot == null or slot.def == null:
-			c.set(&"weapon_class", &"")
-			c.set(&"magazine", -1.0)
-			return
-		var def := slot.def
-		var klass: Variant = _classes.get(def)
-		if klass == null:
-			klass = _class_of(def)
-			_classes[def] = klass
-		c.set(&"weapon_class", klass)
-		c.set(&"magazine", float(slot.magazine) / float(def.magazine) if def.magazine > 0 else -1.0)
 
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
 	static func _class_of(def: GSWeaponDef) -> StringName:
@@ -574,25 +481,6 @@ class World:
 		for p: FcPlayer in g.call("players"):
 			return p.arsenal
 		return null
-
-	## What the bot's body is doing, and whether the game would honour an air-jump press now.
-	func _motion_of(c: GSBotContact, state: GSFpsState) -> void:
-		c.grounded = state.mode == GSFpsState.Mode.GROUND
-		c.sliding = state.slide_time >= 0.0
-		c.wall_running = state.wall_run_time >= 0.0
-		if _tunables == null:
-			_tunables = _body_tunables()
-		var tunables := _tunables
-		c.air_jump_ready = tunables.launch_enabled and state.launch_cooldown_left <= 0.0
-
-	## [method _motion_of] from the state's columns [param f]: mode 9, slide time 17, launch cooldown 19, wall run time 22.
-	func _motion_cols(c: GSBotContact, f: PackedFloat64Array) -> void:
-		c.grounded = int(f[9]) == GSFpsState.Mode.GROUND
-		c.sliding = f[17] >= 0.0
-		c.wall_running = f[22] >= 0.0
-		if _tunables == null:
-			_tunables = _body_tunables()
-		c.air_jump_ready = _tunables.launch_enabled and f[19] <= 0.0
 
 	## The nearest map surface along a direction, for the walls a bot could run beside.
 	## Gets the world ready for brains on other threads; false when the game's trace is one this cannot ask from them.
@@ -729,10 +617,10 @@ class World:
 		return _projectile_speed_of(_players.get(shooter.id) if shooter != null else null)
 
 	## Each player's projectile tuning for [method projectile_speed] in par, worked out again only for the players whose weapon
-	## row gs-sim's gather found moved (FcBotContacts.proj_moved), else for every player.
+	## row gs-sim's gather found moved, else for every player.
 	func _proj_prepare() -> void:
 		var moved: Variant = _native_contacts.take_arm_moved(self, _tick)
-		if moved == null or not FcBotContacts.proj_moved:
+		if moved == null:
 			_par_proj_tuning.clear()
 			for id: int in _players:
 				_par_proj_tuning[id] = _projectile_tuning_of(_players[id])
@@ -744,16 +632,6 @@ class World:
 			_par_proj_tuning[p.player_id] = _projectile_tuning_of(p)
 		FcBotContacts.proj_ticks += 1
 		FcBotContacts.proj_kept += _players.size() - rows.size()
-		if FcBotContacts.verify:
-			FcBotContacts.verified += 1
-			var differs := _par_proj_tuning.size() != _players.size()
-			for id: int in _players:
-				if differs:
-					break
-				differs = _par_proj_tuning.get(id) != _projectile_tuning_of(_players[id])
-			if differs:
-				FcBotContacts.mismatches += 1
-				push_error("bot contacts: the shot speeds kept from the moved rows differ from every player's gun")
 
 	func _projectile_speed_of(p: FcPlayer) -> float:
 		var tuning := _projectile_tuning_of(p)

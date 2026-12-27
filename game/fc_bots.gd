@@ -91,7 +91,7 @@ static func _tick_world(game: Object, tick: int) -> World:
 	_every = think_every if think_every > 0 else (2 if players > AUTO_STAGGER_ABOVE else 1)
 	_tier_on = tiers.applies(players)
 	# The near cells have one reader, _nobody_near, asked only on a staggered tick without tiers: not built for the rest.
-	world.near_reach = think_near if not near_when_read or (_every > 1 and not _tier_on) else 0.0
+	world.near_reach = think_near if _every > 1 and not _tier_on else 0.0
 	world.sight_far = sight_far_now()
 	world.sight_far_reuse = sight_far_reuse
 	if _scan_known < 0:
@@ -109,8 +109,6 @@ static func _tick_world(game: Object, tick: int) -> World:
 	_begun_world = weakref(world)
 	return world
 
-## False builds the near cells every tick, read or not (cvar `bot_near_when_read`).
-static var near_when_read := true
 static var _begun_tick: int = -1
 static var _begun_game: int = 0
 ## Weak: a static World would outlive its game and be freed in script teardown at exit (headless_net aborted, 134).
@@ -187,7 +185,8 @@ static func setup_view(world: World, bot: FcPlayer, mind: Mind) -> void:
 		var t := world.table()
 		var row := t.row_of(bot.player_id) if t != null else -1
 		if row >= 0:
-			FcBotContacts.turn_row(t, row, me.view_yaw, me.view_pitch)
+			t.floats[row * GSBotContactTable.FLOATS + 2] = me.view_yaw
+			t.floats[row * GSBotContactTable.FLOATS + 3] = me.view_pitch
 	# A teleport carries the bot further in a tick than anything walks or flies, and its route was
 	# laid from where it stood: walked on, the old corners lead it off the pad it landed on. The
 	# brain is told as it is when a ride ends, and plans from here (a ride the pilot has is not cut).
@@ -248,7 +247,7 @@ static func brain_ready(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick
 		mind.settings = GSBotSettings.derived(base, mind.persona, bot_seed) if mind.persona != null else null
 		mind.persona_bias = mind.persona.role_bias() if mind.persona != null else Vector3.ZERO
 		mind.persona_epoch = world.persona_epoch
-		mind.brain = FcBotBrain.new(bot_seed, mind.settings if mind.settings != null else base)
+		mind.brain = GSBotBrain.new(bot_seed, mind.settings if mind.settings != null else base)
 		# The bot's trick gates follow the motor: 1.18 times the minimum, as the old 6.5 was of 5.5.
 		var body_tunables: GSFpsTunables = bot.controller.tunables if bot.controller != null else null
 		if body_tunables != null:
@@ -474,9 +473,6 @@ static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponComman
 
 ## Off only for tests that measure the bots without the correction (headless_bot_hitreg).
 static var recoil_compensation := true
-## bot_native_think: every bot hands out one pair of commands of its own, overwritten every tick (Mind.out), instead
-## of two new commands and an array a tick; 0 makes new ones. headless_botthreads plays both to the same digests.
-static var reuse_commands := true
 
 ## bot_brains_per_tick: brains built on one tick at most; a bot past it stands still until a later tick builds its own. 0 = no limit.
 static var brains_per_tick := 4
@@ -638,11 +634,9 @@ static func coast_pair(mind: Mind, yaw: float, pitch: float) -> Array[Object]:
 	return made
 
 
-## The pair [param mind]'s bot hands out this tick: its own, overwritten every tick with [member reuse_commands],
-## else two new commands (the commands' four fields each are all the pair carries; a consumer copies what it keeps).
+## The pair [param mind]'s bot hands out this tick: its own, overwritten every tick
+## (the commands' four fields each are all the pair carries; a consumer copies what it keeps).
 static func _out_pair(mind: Mind) -> Array[Object]:
-	if not reuse_commands:
-		return [GSFpsCommand.new(), GSWeaponCommand.new()]
 	if mind.out.is_empty():
 		mind.out = [GSFpsCommand.new(), GSWeaponCommand.new()]
 	return mind.out

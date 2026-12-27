@@ -4,8 +4,6 @@ extends RefCounted
 ## generic reader names no weapon class, so each weapon it rates costs a dozen calls and reads by name; a bot in a fight
 ## has its loadout read again after every shot (bcg_arm). headless_bot_state compares both.
 
-## False reads through [method GSBotArms.loadout_of] (cvar `bot_typed_loadout`).
-static var enabled: bool = true
 ## Loadouts read here since start.
 static var read: int = 0
 

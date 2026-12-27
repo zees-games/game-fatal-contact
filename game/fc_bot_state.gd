@@ -58,10 +58,9 @@ static func native_tiers() -> Object:
 	return FcBots.tiers.get(&"_native")  # perf-lint: allow dynamic_call once a tick
 
 
-## Whether the table is used: the cvar, gs-sim's [code]bot_table[/code] module, and one kept command pair per bot
-## ([member FcBots.reuse_commands]; the table writes only what changed into it).
+## Whether the table is used: the cvar and gs-sim's [code]bot_table[/code] module.
 static func on() -> bool:
-	return resident and FcBots.reuse_commands and GSSim.has(&"bot_table")
+	return resident and GSSim.has(&"bot_table")
 
 
 func _init() -> void:

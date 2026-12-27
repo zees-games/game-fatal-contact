@@ -51,11 +51,6 @@ static func native_default() -> int:
 
 ## Ticks whose brains went through the worker path (for the suite).
 static var par_ticks: int = 0
-## Which hand-over the shell's gs-bot brains have ([constant BRAIN_PAR] from API 34), looked up once; -1 until then.
-static var _brain_api: int = -1
-const BRAIN_NEITHER := 0
-const BRAIN_LEAVE := 1
-const BRAIN_PAR := 2
 
 ## srv_bots outside the brains, by part, for the sim host's SIM_HOST_PHASES line (`--sim_sections` 1 or 2): the
 ## main-thread begin and finish loops, the par hand-off, the main thread's own share of brains, the join and the
@@ -149,18 +144,11 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind], resident: bo
 		_merge(all)
 		return
 	# Before par_begin (the world hands out no native scan once it is on): a native brain takes a
-	# handle on this tick's packed scan and stays native on its worker (gs-bot API 34 with a
-	# worker-safe gs_sim); without that it moves into script (a no-op once it is).
+	# handle on this tick's packed scan and stays native on its worker.
 	var t_part := phase_start()
-	if _brain_api < 0:
-		var brain := jobs[0].brain
-		_brain_api = BRAIN_PAR if brain.has_method(&"par_ready") else BRAIN_LEAVE if brain.has_method(&"leave_native") else BRAIN_NEITHER  # perf-lint: allow dynamic_call once per process
 	var t_pr := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	for mind: FcBots.Mind in jobs:
-		if _brain_api == BRAIN_PAR:
-			mind.brain.par_ready(mind.t_world)
-		elif _brain_api == BRAIN_LEAVE:
-			mind.brain.leave_native()
+		mind.brain.par_ready(mind.t_world)
 	if t_pr != 0: FcFrameProbe.lap(&"tm_parready", t_pr)
 	FcBotThinkMt.run(jobs, threads)
 	t_part = phase(SB_READY, t_part)
@@ -190,11 +178,11 @@ static func _decide(pending: Array[int], minds: Array[FcBots.Mind], resident: bo
 ## The --brain-us profile: threaded brains timed into their own clocks; the main thread adds them up here, after the
 ## join and outside bot_brain (gs-bot 40). Off: one static read a tick.
 static func _merge(jobs: Array[FcBots.Mind]) -> void:
-	if FcBots.brain_merge and (GSBotBrain as GDScript).get(&"phase_timers"):  # perf-lint: allow dynamic_call once a tick; newer gs-bots only
+	if FcBots.brain_merge and GSBotBrain.phase_timers:
 		var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc only while the phase timers are on
 		for mind: FcBots.Mind in jobs:
 			brains.append(mind.brain)
-		(GSBotBrain as GDScript).call(&"merge_phases", brains)  # perf-lint: allow dynamic_call only while the phase timers are on
+		GSBotBrain.merge_phases(brains)
 
 
 ## Takes brains off the shared queue until it is empty.

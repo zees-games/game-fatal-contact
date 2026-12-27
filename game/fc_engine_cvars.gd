@@ -3,7 +3,6 @@
 extends "fc_radar_cvars.gd"
 
 const FcPlayer := preload("fc_player.gd")
-const FcBotBrain := preload("fc_bot_brain.gd")
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
 const FcSimPool := preload("fc_sim_pool.gd")
@@ -25,12 +24,6 @@ const FcWalkHeld := preload("fc_walk_held.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
-const FcBotRows := preload("fc_bot_rows.gd")
-const FcBotArms := preload("fc_bot_arms.gd")
-const FcBotContacts := preload("fc_bot_contacts.gd")
-const FcBots := preload("fc_bots.gd")
-const FcBotThinkAll := preload("fc_bot_think_all.gd")
-const FcBotThinkMt := preload("fc_bot_think_mt.gd")
 const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcWeaponTickCvars := preload("fc_weapon_tick_cvars.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
@@ -39,180 +32,21 @@ const FcNewerApi := preload("fc_newer_api.gd")
 
 ## The native/threaded switches of the bot and motor engines.
 func _add_bot_engine_cvars() -> void:
-	add_cvar("bot_fast_sense", "1" if FcBotBrain.fast_sense else "0",
-		"1: bots scan candidates by squared distance and cone cosine (same result, cheaper); 0: gs-bot's stock scan",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotBrain.fast_sense = new_value.to_float() >= 0.5)
 	add_cvar("bot_threads", str(FcBotThreads.threads),
 		"Threads that run the bots' brains in parallel (the main thread is one); 0 thinks one bot after another on the main thread",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(64.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotThreads.threads = maxi(0, int(new_value.to_float())))
 	_add_sim_pool_cvars()
-	# On by default (FcPlayerStack._static_init): with a gs-sim whose mind is worker_safe, native brains
-	# stay native on bot_threads workers (gs-bot API 34 par_ready), and a 64-player sim host on staging02 spends
-	# ~0.25 ms/tick less on bot_brain (nightly simhost-bot-native-glue-1). An older library thinks in script there.
 	add_cvar("bot_spacing", str(FcBotSpacing.radius),
 		"Metres: a bot with a team mate closer than this steers away from it (team mates pass through each other, mp_teamblock 0). 0: off.",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotSpacing.radius = new_value.to_float())
-	add_cvar("bot_native_brain", "1",
-		"1: the bots' aim, fight step and perception run in gs-sim when its library has the bot mind (the same decisions to the bit, cheaper; on bot_threads workers too with a worker-safe library); 0: in script. Takes effect for bots added after the change",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayerStack.set_brain_native(new_value.to_float() >= 0.5))
-	add_cvar("bot_native_think", "1",
-		"1: the bots' world hands gs-sim's sight scan its contact table, filled while the contacts are built (gs-bot 37; the same answers, one walk of the contacts fewer per tick), every bot hands out one pair of commands of its own, overwritten every tick, and the movement tricks run in gs-sim (gs-bot 39, the same choices); 0: gs-bot packs the contacts itself, every tick makes new commands and runs the tricks in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotRows.set_native_think(new_value.to_float() >= 0.5))
-	_add_bot_mind_cvars()
-	_add_bot_contact_cvars()
 	# GameSpice Game's switches for the addons' own fast paths (bot_native*, motor_native*, ragdoll_native, net_pack_native);
 	# motor_native_tick reads FcPlayerStack._static_init's default, on.
 	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()
-
-
-## The bots' memory and what they do with it in gs-sim's mind. Set by name: an older gs-bot has no such switch.
-func _add_bot_mind_cvars() -> void:
-	add_cvar("bot_native_sense", "1",
-		"1: a bot notices pain, sees and hears in one gs-sim call, on the memory of its target the bot mind keeps (gs-bot 66 and GSSimBotMind.sense; the same choices and draws); 0, or without them: the separate steps",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_sense", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_recall", "1",
-		"1: a bot with nobody in sight searches, listens and picks its next waypoint in gs-sim (gs-bot 67 and GSSimBotMind.recall, with bot_native_sense on; the same choices and draws); 0, or without them: in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_recall", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_roam", "1",
-		"Bots hold their goal's post, walk their route and find a hunt's nearest enemy in Rust (GSSimBotMind.roam) when gs_sim has it and bot_native_act is on. 0: in script, the same steps.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_roam", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_style", "1",
-		"Bots play their style (cover, peeks, vantage points, rushes) natively, with bot_native_sense and bot_native_act on. 0: in script, the same steps.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_style", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_calm", "1",
-		"Bots with nobody in sight choose what to do and do it in one native call, with bot_native_style, bot_native_recall and bot_native_roam on. 0: script chooses, the same steps.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_calm", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_fight", "1",
-		"Bots with an enemy in sight aim, fire and move in one native call that keeps their settings, a flag carrier and an attacker included. 0: the older native step where it can, else script, the same fight.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_fight", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_goal", "1",
-		"Bots plan their goal and ride a ladder natively. 0: in script, the same goals and rides.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_goal", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_body", "1",
-		"Bots choose, move, do tricks and free themselves in one native call a think. 0: one call a step, the same intents.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_body", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_walk", "1",
-		"Bots ask for their routes and rides in the native mind. 0: script asks and passes the corners, the same way.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_walk", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_fetch", "1",
-		"Bots go for weapons on the floor in the native mind. 0: script looks and walks, the same way.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotBrain as Script).set(&"native_fetch", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_solver", "1",
-		"Bots with an aim solver fight in the native mind, which asks it for the lead. 0: script does, the same way.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotAim as Script).set(&"native_solver", new_value.to_float() >= 0.5))
-	add_cvar("bot_native_mlp", "1",
-		"1: a learned policy's net (GSBotMlp) runs its forward pass in gs-sim (GSSimBotMlp) when the library has it; 0, or without it: in script (the same answers)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			(GSBotMlp as Script).set(&"native", new_value.to_float() >= 0.5))
-
-
-## The bots' main-thread refresh in gs-sim: the contact build, its table and the threaded perceive pass.
-func _add_bot_contact_cvars() -> void:
-	add_cvar("bot_native_refresh", "1",
-		"1: the bots' main-thread refresh runs in gs-sim where its library has it: the contacts (with bot_native_contacts) and the hearing (GSSimBotContacts, GSSimBotMind.hear; the same match to the bit, warned once when a half is missing); 0: both in script, whatever bot_native_contacts says",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.set_native_refresh(new_value.to_float() >= 0.5))
-	add_cvar("bot_native_contacts", "1",
-		"1: the bots' worlds build their contacts and sight rows in gs-sim when its library has them (GSSimBotContacts; the same contacts to the bit, one call a tick); 0, or without the library: the script loop",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.enabled = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_contacts_delta", "1",
-		"1: gs-sim's contact build writes the fields a player keeps from tick to tick (heights, alive, team, motion flags, health) only when they change (GSSimBotContacts.fill_changed; the same contacts to the bit, fewer property writes); 0: every field every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.delta = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_contact_arms", "1",
-		"1: gs-sim's contact build also writes each contact's weapon in hand (weapon_class, magazine) from interned classes, one call a tick (GSSimBotContacts.fill_arms; the same values to the bit); 0, or a gs-sim without fill_arms: one script call and two writes per player",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.arms = new_value.to_float() >= 0.5)
-	add_cvar("bot_contact_table", "1",
-		"1: gs-sim fills the bots' contacts as one packed table (GSBotContactTable, gs-bot 44; the same decisions, a contact object written only when read); 0, or a gs-sim without fill_table: it writes every contact object every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.table = new_value.to_float() >= 0.5
-			GSBotWorld.table_enabled = FcBotContacts.table)
-	add_cvar("bot_native_resident", "1",
-		"1: with bot_contact_table on, gs-sim keeps the bots' contact table from tick to tick and works out only the rows whose record changed, and a weapon row whose arsenal revision and slot in hand did not move keeps its loadout (GSSimBotContacts.fill_resident; the same table to the bit, headless_sb_begin_parity); 0, or a gs-sim without fill_resident: a fresh table and every weapon row every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.resident = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_gather", "1",
-		"1: with bot_native_resident and bot_native_contact_arms on, gs-sim reads every player's record (head and state columns) and the weapon rows that moved in one call a tick (GSSimBotContacts.gather; the same table and weapons to the bit, headless_sb_begin_parity); 0, or a gs-sim without gather: the script loop gathers them",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.gather = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_proj", "1",
-		"1: with bot_native_gather on, the bots' worlds work out each player's shot speed again only for the weapon rows gs-sim's gather found moved (the same speeds, headless_sb_begin_parity); 0: every player's gun is read every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.proj_moved = new_value.to_float() >= 0.5)
-	add_cvar("bot_near_when_read", "1",
-		"1: the bots' near cells are built only on the ticks a bot asks for them (staggered thinking without think tiers; the same decisions, headless_bot_state); 0: every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBots.near_when_read = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_tier_rows", "1",
-		"1: with bot_contact_table on, gs-sim reads the think tiers' rows (the live people's eyes and views, the live bots' places) off the table it holds, one call a tick (GSSimBotContacts.world_rows; the same rows to the bit, headless_bot_state); 0, or a gs-sim without world_rows: the script walks the table",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.native_tiers = new_value.to_float() >= 0.5)
-	add_cvar("bot_typed_loadout", "1",
-		"1: a bot world reads a moved arsenal's loadout through this game's typed weapon fields (FcBotArms; the same loadout to the bit, headless_bot_state); 0: through gs-bot's generic reader, which asks every value by name",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotArms.enabled = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_setup", "1",
-		"1: with bot_contact_table on, the thinking bots' views are written, recoil-turned and teleport-tested in one gs-sim call a tick after their brains and objectives are set (GSSimBotContacts.setup_views; the same views and flags to the bit, headless_sb_begin_parity); 0, or a gs-sim without setup_views: each bot in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotContacts.setup = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_think_all", "1",
-		"1: every bot senses and decides in one gs-sim call a tick (gs-bot 78 think-all; the same intents) at any bot count or bot_threads, dead ones excepted; 0, or an older gs-bot or gs-sim: each brain thinks for itself",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotThinkAll.on = new_value.to_float() >= 0.5)
-	add_cvar("bot_native_think_mt", "1",
-		"1: with bot_threads on, gs-sim perceives for every threaded bot at once on its own threads before the brains start (GSSimBotThinkMt, gs-bot 53; the same choices to the bit); 0: each brain perceives on its worker",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotThinkMt.on = new_value.to_float() >= 0.5)
 
 
 ## The controller's direct-read switch, the server's batched snapshot submit and the client's carry check.
