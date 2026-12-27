@@ -396,7 +396,7 @@ class ReloadHost:
 ## A module that unloads takes its cvars along; the next one brings them back, with what was chosen.
 func _check_collision_cvars_return() -> void:
 	var game := FcGame.new()
-	var console := GSConsoleRegistry.new()
+	var console := GSConsole.new()
 	var add := func(n: String, value: String, about: String = "", flags: int = 0) -> GSConVar:
 		return console.cvar(n, value, about, flags)
 	var host := ReloadHost.new()

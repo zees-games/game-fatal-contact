@@ -154,7 +154,7 @@ func validate() -> GSResult:
 @export var stomp_effect: String = "stomp_puff"
 
 @export_group("Match")
-## Seconds before a dead player respawns: 0 is at once (after the death view, Space skips it), -1 keeps each mode's own.
+## Respawn delay in seconds: 0 is at once after the death view (Space skips it), -1 keeps the mode's.
 @export_range(-1.0, 60.0, 0.5) var respawn_delay_sec: float = 0.0
 
 ## Seconds of protection after a spawn (0.5 works); -1 keeps each mode's own. Default 3.
