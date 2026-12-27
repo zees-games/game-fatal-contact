@@ -52,6 +52,8 @@ var _hidden: Dictionary = {}
 var _near_was := 0.0
 var _head := Vector3.INF
 var _crest: Array[Mesh] = []
+## The bodies whose crest was put away.
+var _bodies: Array = []
 var _space: PhysicsDirectSpaceState3D = null
 var _query: PhysicsRayQueryParameters3D = null
 var _native: Object = null
@@ -131,6 +133,7 @@ func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was
 		ragdoll.process_priority = -1
 	else:
 		return false
+	_bodies = [broke, ragdoll]
 	for body: Node3D in [broke, ragdoll]:
 		if body != null and not _crest.is_empty():
 			_hide_meshes(body, _crest)
@@ -215,6 +218,16 @@ func stop() -> void:
 			var mesh := key as MeshInstance3D
 			mesh.visible = _hidden[key][0]
 			mesh.cast_shadow = _hidden[key][1]
+	# A body that fell on its face was jointed after the look began, with new copies of its crest
+	# that carried the shadow-only setting over.
+	for body: Variant in _bodies:
+		if not is_instance_valid(body) or _crest.is_empty():
+			continue
+		for node: Node in (body as Node).find_children("*", "MeshInstance3D", true, false):
+			var mesh := node as MeshInstance3D
+			if _crest.has(mesh.mesh) and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
+				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_bodies.clear()
 	_hidden.clear()
 
 
