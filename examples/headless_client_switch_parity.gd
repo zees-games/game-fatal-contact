@@ -2,13 +2,12 @@ extends "headless_net_base.gd"
 
 const FcClient := preload("../game/fc_client.gd")
 const FcEventLayouts := preload("../game/fc_event_layouts.gd")
-const FcShotTargets := preload("../game/fc_shot_targets.gd")
 const FcDropEvents := preload("../game/fc_weapon_drop_events.gd")
 
-## The client switches no other suite runs both ways: `cl_native_events`, `cl_native_coalesce`, `cl_native_input`,
-## `cl_native_view_targets` and `cl_native_flash_crowd`. Each section FAILS when the library's class is missing.
+## The client switches no other suite runs both ways: `cl_native_events`, `cl_native_coalesce`
+## and `cl_native_flash_crowd`. Each section FAILS when the library's class is missing.
 
-const SWITCH_SECTIONS := 5
+const SWITCH_SECTIONS := 3
 
 
 ## What a net link hands its bridge.
@@ -32,8 +31,6 @@ func _run() -> void:
 	_build_client(2, 11)
 	_build_client(3, 12)
 	_join_everyone()
-	_test_input()
-	_test_view_targets()
 	await _test_flash_crowd()
 	_report_sections(_entered, _completed, SWITCH_SECTIONS)
 
@@ -145,87 +142,6 @@ func _test_coalesce() -> void:
 	FcNetLink.coalesce = was
 	_check(script[1][-1][0] > 0 and script[1][-1][1] > 0, "script applied some and dropped some", str(script[1]))
 	_check(script == native, "the library applies and counts what script does", "%s / %s" % [script[1], native[1]])
-	_done()
-
-
-## Both packers asked for the same tick on one bridge: single-tick taps (sent again later) and held fire.
-func _test_input() -> void:
-	_section("[cl_native_input: the input packet is the same bytes]")
-	_pump(24)
-	var bridge: FcNetBridge = _clients[2]["bridge"]
-	var net: GSNetManager = _clients[2]["net"]
-	var library: RefCounted = bridge._native_batch()
-	_check(library != null, "gs-sim packs the input (GSSimInputBatch)")
-	# Both start empty: a tap left from the pumps above sat in the library's list only, and failed the run at tick 0.
-	if library != null:
-		library.call(&"clear")
-	bridge._pending_taps.clear()
-	net.local_inputs().clear()
-	var first := _server_game.current_tick() + 1
-	var differ := -1
-	var tapped := 0
-	for i in 96:
-		var tick := first + i
-		var move := GSFpsCommand.new()
-		move.move = Vector2(sin(i * 0.3), cos(i * 0.2))
-		move.yaw = fmod(i * 7.0, 360.0) - 180.0
-		var fire := GSWeaponCommand.new()
-		fire.slot = 2
-		if i % 11 == 0 or (i > 60 and i < 70):
-			fire.set_button(GSWeaponCommand.BUTTON_ATTACK, true)
-			tapped += 1
-		net.clock.tick = tick
-		bridge._input_batch = library
-		var native := bridge.encode_input(tick, move, fire)
-		bridge._input_batch = null
-		var script := bridge.encode_input(tick, move, fire)
-		if differ < 0 and native != script:
-			differ = i
-		var made := bridge._command_for(tick, move, fire)
-		net.local_inputs().push(made)
-		if library != null:
-			library.call(&"push_command", made.native_row(), made.native_targets())
-	bridge._input_batch = library
-	_check(tapped > 8, "the run held taps and held fire")
-	_check(library != null and differ < 0, "every packet is the script's", "first differing tick %d" % differ)
-	_done()
-
-
-func _test_view_targets() -> void:
-	_section("[cl_native_view_targets: a shot names the same targets]")
-	for i in 3:
-		var _bot := _server_bridge.add_bot("Target%d" % i)
-	for k in range(2, _joins.size()):
-		var _joined: Variant = _clients[2]["bridge"].apply_join(_joins[k])
-	_pump(24)
-	var bridge: FcNetBridge = _clients[2]["bridge"]
-	var net: GSNetManager = _clients[2]["net"]
-	var client_game: FcGame = bridge.game
-	var was := [FcShotTargets.on, bridge._library_feet, client_game.shot_view_cone_deg]
-	client_game.shot_view_cone_deg = 0.0
-	bridge._library_feet = net.interpolator.has_method(&"keeps_draws") and net.interpolator.keeps_draws()
-	_check(bridge._library_feet and net.interpolator.has_method(&"view_targets"), "gs-net and gs-sim name the targets")
-	var named := 0
-	var differ := ""
-	for i in 24:
-		_pump(1)
-		var tick := _server_game.current_tick()
-		bridge._back_for = -1
-		var move := GSFpsCommand.new()
-		move.yaw = i * 15.0
-		var render := float(tick) - 2.0 - float(i % 5) * 0.4
-		FcShotTargets.on = false
-		var script := bridge._view_targets(tick, render, move)
-		FcShotTargets.on = true
-		var native := bridge._view_targets(tick, render, move)
-		named += script.size()
-		if differ.is_empty() and var_to_str(script) != var_to_str(native):
-			differ = "tick %d: %s / %s" % [i, script, native]
-	_check(named > 0, "targets were named (%d)" % named)
-	_check(differ.is_empty(), "the library names what the script loop names", differ)
-	FcShotTargets.on = was[0]
-	bridge._library_feet = was[1]
-	client_game.shot_view_cone_deg = was[2]
 	_done()
 
 

@@ -69,9 +69,8 @@ var _effects_heard: Object = null
 var _guard_heard: Object = null
 var _rate_seen := 0
 var _roster := FcRosterGuns.new()
-## Those dead when the rows were last looked over, when gs-sim looked ([member _dead_known]).
+## Those dead when the rows were last looked over.
 var _dead: Array[int] = []
-var _dead_known := false
 
 
 func open(world: Object) -> void:
@@ -293,29 +292,16 @@ func _run(from: int, end: int) -> void:
 func _rows_current() -> bool:
 	var all := true
 	var ids: Array[int] = _game.player_ids()
-	var look := _roster.finds_behind()
-	_dead_known = look != null
 	_dead.clear()
-	if look != null:
-		var rows: PackedInt32Array = look.behind(ids, _game._players)
-		for at in range(0, rows.size(), 2):
-			var flags := rows[at + 1]
-			if flags & FcRosterGuns.NO_ROW != 0:
-				all = false
-			elif flags & FcRosterGuns.WRITTEN != 0:
-				_push_row.call(_game._players[ids[rows[at]]])  # perf-lint: allow dynamic_call only a player a script wrote, on a tick with a shot
-			if flags & FcRosterGuns.DEAD != 0:
-				_dead.append(ids[rows[at]])
-		return all
-	for id in ids:
-		var p: FcPlayerBody = _game._players[id]
-		if not p.health.alive:
-			continue
-		var motor := p.controller.motor
-		if motor.batch_slot < 0 or motor.batch_slot_state != p.controller.state:
+	var rows: PackedInt32Array = _roster.ready().behind(ids, _game._players)
+	for at in range(0, rows.size(), 2):
+		var flags := rows[at + 1]
+		if flags & FcRosterGuns.NO_ROW != 0:
 			all = false
-		elif p.controller.state.batch_dirty:
-			_push_row.call(p)  # perf-lint: allow dynamic_call only a player a script wrote, on a tick with a shot
+		elif flags & FcRosterGuns.WRITTEN != 0:
+			_push_row.call(_game._players[ids[rows[at]]])  # perf-lint: allow dynamic_call only a player a script wrote, on a tick with a shot
+		if flags & FcRosterGuns.DEAD != 0:
+			_dead.append(ids[rows[at]])
 	return all
 
 
@@ -324,14 +310,8 @@ func _rows_current() -> bool:
 func _may_trade() -> bool:
 	if _oldest_view == INF:
 		return false
-	if _dead_known:
-		for id in _dead:
-			if float(_game._died_tick.get(id, -1)) >= _oldest_view:
-				return true
-		return false
-	for id: int in _game.player_ids():
-		var p: FcPlayerBody = _game._players[id]
-		if not p.health.alive and float(_game._died_tick.get(id, -1)) >= _oldest_view:
+	for id in _dead:
+		if float(_game._died_tick.get(id, -1)) >= _oldest_view:
 			return true
 	return false
 

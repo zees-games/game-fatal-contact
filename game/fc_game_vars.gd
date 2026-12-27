@@ -291,7 +291,7 @@ var _pc_deltas := PackedFloat64Array()
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
-## `sv_native_roster_reads`: the short loops over the players around the tick's other passes, in gs-sim.
+## The short loops over the players around the tick's other passes, in gs-sim.
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []

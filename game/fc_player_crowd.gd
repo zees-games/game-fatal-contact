@@ -12,11 +12,6 @@ static var _follow_seen := Vector2i(-1, -1)
 ## Off by default: on 32 bodies (release build) the script loop costs 2 us and this 6 us, two script members read back per body.
 static var follow_native: bool = false
 
-## `cl_drawn_feet_native`: gs-sim writes the lag pass's drawn feet ([method FcNetBridge.draw_frame]); false loops in script. Neither
-## runs while gs-sim's interpolator keeps the draws itself (`cl_interp_lean`, the default); this only matters with that off.
-## Off by default: on 32 bodies (release build) the script loop costs 12 us and write_feet 22 us (four members read back per body).
-static var feet_native: bool = false
-
 ## Lets every one of [param bodies] follow its side's body ([method follow_team_body]). Natively only the bodies whose
 ## (team, [member FcTeamBodies.version]) differs from the one they were judged for are called, which is all the script
 ## test lets through; the dead and meshless ones it lets through are still declined by `follow_team_body` itself.

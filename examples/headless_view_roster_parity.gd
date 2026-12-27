@@ -8,8 +8,8 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerNet := preload("../game/fc_player_net.gd")
 const FcShotTargets := preload("../game/fc_shot_targets.gd")
 
-## The targets a firing command names are the same from gs-sim's kept roster (`cl_native_view_roster`) as from the list
-## script gathers per shot, through deaths, respawns, a leave, a join and a predicted player. Fails when gs-net or gs-sim
+## The targets a firing command names are the same from gs-sim's kept roster as from a list
+## of the living this suite gathers per shot, through deaths, respawns, a leave, a join and a predicted player. Fails when gs-net or gs-sim
 ## cannot take the roster.
 
 const TICK_RATE := 66
@@ -70,25 +70,20 @@ func _roster_section() -> void:
 	game.tick({})
 	await get_tree().physics_frame
 
-	var was := [FcShotTargets.on, FcShotTargets.roster_on]
-	FcShotTargets.on = true
-	var listed := FcShotTargets.new()
 	var kept := FcShotTargets.new()
-	var seen := _run_ticks(game, net, identities, behaviours, listed, kept)
+	var seen := _run_ticks(game, net, identities, behaviours, kept)
 	var diverged: int = seen["diverged"]
 	var named: int = seen["named"]
 	var deaths: int = seen["deaths"]
 	var gone: FcPlayerNet = seen["gone"]
-	_check(listed._registry == null and kept._registry == net.registry and not kept._stale,
-		"only the switched-on instance filed a roster")
+	_check(kept._registry == net.registry and not kept._stale,
+		"the roster is filed and current")
 	_check(net.interpolator.view_roster_targets(kept._roster, &"net_position", Vector3.ZERO, Vector3.FORWARD,
 		PackedFloat64Array([500, -2.0, 497.6, 500, 0, -1, -1, FcNetBridge.SHOT_BRACKET_SLACK, 6.0, FcNetCommand.EASE_PER_M])) is Array,
 		"the roster call answers")
 	_check(named > TICKS, "targets were named (%d)" % named)
 	_check(deaths > 6 and gone != null, "players died, came back, left and joined")
-	_check(diverged < 0, "every shot's targets are the script's", "first differing tick %d" % diverged)
-	FcShotTargets.on = was[0]
-	FcShotTargets.roster_on = was[1]
+	_check(diverged < 0, "every shot's targets are the gathered list's", "first differing tick %d" % diverged)
 	for id: int in behaviours:
 		var other: FcPlayerNet = behaviours[id]
 		other.free()
@@ -119,9 +114,9 @@ func _fill(game: FcGame, identities: Array[GSNetIdentity], behaviours: Dictionar
 		behaviours[100 + i] = other
 
 
-## Both instances asked the same shot every tick; what was named, who died and where they first differed.
+## The roster and a gathered list asked the same shot every tick; what was named, who died and where they first differed.
 func _run_ticks(game: FcGame, net: GSNetManager, identities: Array[GSNetIdentity], behaviours: Dictionary,
-		listed: FcShotTargets, kept: FcShotTargets) -> Dictionary:
+		kept: FcShotTargets) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8181
 	var diverged := -1
@@ -153,12 +148,25 @@ func _run_ticks(game: FcGame, net: GSNetManager, identities: Array[GSNetIdentity
 		var shot := PackedFloat64Array([tick, cos(deg_to_rad(40.0)) if t % 7 != 0 else -2.0, tick - 2.4, tick, t % 2, room.x, room.y,
 			FcNetBridge.SHOT_BRACKET_SLACK, 6.0, FcNetCommand.EASE_PER_M])
 		var eye := Vector3(0.0, 1.6, 0.0)
-		FcShotTargets.roster_on = false
-		var a: Variant = listed.ask(net, behaviours, eye, aim, shot)
-		FcShotTargets.roster_on = true
+		var a: Variant = _listed(net.interpolator, behaviours, eye, aim, shot)
 		var b: Variant = kept.ask(net, behaviours, eye, aim, shot)
 		if a is Array:
 			named += (a as Array).size()
 		if diverged < 0 and var_to_str(a) != var_to_str(b):
 			diverged = t
 	return {"diverged": diverged, "named": named, "deaths": deaths, "gone": gone}
+
+
+## The same shot over the living remote players listed one by one.
+func _listed(interpolator: GSNetInterpolator, behaviours: Dictionary, eye: Vector3, aim: Vector3, shot: PackedFloat64Array) -> Variant:
+	var ids := PackedInt64Array()
+	var bodies := PackedVector3Array()
+	var feet := PackedVector3Array()
+	for id: int in behaviours:
+		var other: FcPlayerNet = behaviours[id]
+		if other.identity.predicted or not other.player.is_alive():
+			continue
+		var _a := ids.append(other.identity.net_id)
+		_a = bodies.append(other.player.global_position)
+		_a = feet.append(other.net_position)
+	return interpolator.view_targets(ids, bodies, feet, &"net_position", eye, aim, shot)

@@ -71,53 +71,18 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 
 	var t := Time.get_ticks_usec()
 	# The snapshots read since the last tick, reconciled once against the newest, before
-	# this tick predicts on top of them (GSNetConfig.reconcile_once_per_frame; by name for
-	# an older shell's gs-net, where each snapshot already reconciled as it came).
-	if net.has_method(&"flush_reconcile"):
-		var replays := probe_replays_before()
-		net.call(&"flush_reconcile")
-		probe_replays_after(replays)
-		FcFrameProbe.add(&"reconcile", t)
-		t = Time.get_ticks_usec()
-	# [b]Through gs-net's predictor, not around it[/b] (`GSNetManager.predict_tick`, API 10).
-	# Simulating the predicted behaviours here by hand predicted the same thing, but the
-	# predictor never saw these ticks: `skip_matching_replays` had nothing remembered to
-	# compare a snapshot with unless a replay had happened to cover its tick, so most snapshots
-	# replayed the whole lead, and the net graph's prediction row read 0 ms/s. By name, with
-	# the old loop kept, for an older shell's gs-net.
-	#
-	# [b]The old loop predicts what the server will compute, and says so.[/b] The web shell
-	# pinned 2026-10-17 has gs-net 0.1.12: the skip (`skip_matching_replays`, `_remember`)
-	# but no `predict_tick`. That loop predicted on the command as typed while the server ran
-	# it as it arrived, rounded by the wire, so the prediction drifted off the server's by
-	# millimetres a tick and never matched a snapshot; and it remembered nothing, so nothing
-	# could be skipped anyway. Every snapshot replayed the whole lead: 29-41 ticks re-simulated
-	# a frame in a browser, the frame's largest cost. Rounding the command the way the wire
-	# does (what `predict_tick` does under `predict_wire_input`) and remembering each tick
-	# took a replica of that shell (24 s against three bots) from 92 of 500 snapshots skipped and
-	# 9.2 ticks re-simulated a frame to 458 of 485 skipped and 0.6.
-	if net.has_method(&"predict_tick"):
-		net.call(&"predict_tick", tick, command)
-	else:
-		# Same object as the one buffered above, so its replays run on the rounded one too.
-		var wire := GSNetWriter.new(32)
-		command.write(wire)
-		command.read(GSNetReader.new(wire.to_bytes()))
-		var remember := net.predictor != null and net.predictor.has_method(&"_remember")
-		for identity in net.registry.predicted():
-			for behaviour in identity.behaviours:
-				if behaviour.has_method("_net_apply_input"):
-					behaviour.call("_net_apply_input", command, tick)
-				behaviour._net_simulate(tick, net.clock.tick_duration())
-			if remember:
-				net.predictor.call(&"_remember", identity, tick)
+	# this tick predicts on top of them (GSNetConfig.reconcile_once_per_frame).
+	var replays := probe_replays_before()
+	net.flush_reconcile()
+	probe_replays_after(replays)
+	FcFrameProbe.add(&"reconcile", t)
+	t = Time.get_ticks_usec()
+	# [b]Through gs-net's predictor, not around it[/b]: it rounds the command as the wire does, remembers the tick, and
+	# so skips the replay of a snapshot that agrees.
+	net.predict_tick(tick, command)
 	FcFrameProbe.add(&"predict", t)
 	# After the predict, which rounds the command as the wire does: the copies sent again are the rounded ones.
-	var batch := _native_batch()
-	if batch != null and not (_batch_rows and batch.call(&"push_command", command.native_row(), command.native_targets())):  # perf-lint: allow dynamic_call one call a tick, an optional library's class
-		var body := GSNetWriter.new(32)
-		command._write(body)
-		batch.call(&"push", tick, command.delta, fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK), body.to_bytes(), body.bit_length())  # perf-lint: allow dynamic_call one call a tick, an optional library's class
+	_input_batch.push_command(command.native_row(), command.native_targets())
 
 
 ## Applies a snapshot. Client side.
@@ -191,104 +156,21 @@ func probe_replays_after(before: int) -> void:
 ## ones it has already simulated.
 func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> PackedByteArray:
 	var command := _command_for(tick, move, fire)
-	var native := _native_batch()
-	if native != null:
-		return _encode_native(native, command)
-
-	# The ones before this tick from the replay history; this one from the arguments,
-	# because a caller may encode before or after `client_tick` recorded it.
-	var batch: Array = Array(net.local_inputs().recent(INPUT_COPIES, tick - 1))
-	batch = batch.slice(maxi(0, batch.size() - (INPUT_COPIES - 1)))
-	_note_own_tap(command, batch)
-	batch = _with_pending_taps(batch, tick)
-	batch.append(command)
-
-	var writer := GSNetWriter.new()
-	GSNetInput.write_batch(writer, batch)
-
-	var out := net.encode_ack()
-	out.append_array(writer.to_bytes())
-	return out
-
-
-## gs-sim's [code]GSSimInputBatch[/code], which keeps the commands and taps and packs the packet; null for the script
-## below: `cl_native_input 0`, or a gs-sim without it.
-var _input_batch: RefCounted = null
-var _input_batch_asked := false
-## Whether the library writes a command's fields too (`push_command`), not only packs written ones.
-var _batch_rows := false
-
-
-func _native_batch() -> RefCounted:
-	if not _input_batch_asked:
-		_input_batch_asked = true
-		if ClassDB.class_exists(&"GSSimInputBatch") and FcFrameProbe.launch_value("cl_native_input") != "0":
-			_input_batch = ClassDB.instantiate(&"GSSimInputBatch") as RefCounted
-			_batch_rows = _input_batch != null and _input_batch.has_method(&"encode_command")
-	return _input_batch
-
-
-## [method encode_input] in one call: only this command's own fields are written here.
-func _encode_native(batch: RefCounted, command: FcNetCommand) -> PackedByteArray:
 	var oldest := net.local_inputs().oldest()
-	var limits := PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()])
-	if _batch_rows:
-		var packed: PackedByteArray = batch.call(&"encode_command", net.encode_ack(), command.native_row(), command.native_targets(),  # perf-lint: allow dynamic_call one call a tick, an optional library's class
-				oldest.tick if oldest != null else command.tick, limits)
-		if not packed.is_empty():
-			return packed
-	var body := GSNetWriter.new(32)
-	command._write(body)
-	var packed: PackedByteArray = batch.call(&"encode", command.tick, command.delta, command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK),  # perf-lint: allow dynamic_call one call a tick, an optional library's class
-			body.to_bytes(), body.bit_length(), oldest.tick if oldest != null else command.tick, limits)
-	var out := net.encode_ack()
-	out.append_array(packed)
-	return out
+	return _input_batch.encode_command(net.encode_ack(), command.native_row(), command.native_targets(),
+			oldest.tick if oldest != null else command.tick, PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()]))
 
 
+## gs-sim's [code]GSSimInputBatch[/code]: keeps the commands and the taps, and packs the packet. The game needs it.
+##
 ## The client's own taps (the command the trigger went down on), oldest first, sent again in front of every packet's
 ## copies until the server could no longer fire them ([method late_fire_max_ticks] old). Five copies of a tick are
 ## five packets; when all five are lost, or a stall sends the next packet after they are out of the window, the tap
 ## the client drew never reached the server. The server keeps the first copy of each tick it sees
 ## ([method _note_late_fires] and the input buffer both skip a tick already seen), so a resend fires nothing twice.
-var _pending_taps: Array[FcNetCommand] = []
-## The most [member _pending_taps] one packet carries: the batch's four-bit count less the copies.
+var _input_batch: Object = ClassDB.instantiate(&"GSSimInputBatch")
+## The most taps one packet carries: the batch's four-bit count less the copies.
 const RESENT_TAPS_MAX := 15 - INPUT_COPIES
-
-
-func _note_own_tap(command: FcNetCommand, before: Array) -> void:
-	if not command.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		return
-	if not _pending_taps.is_empty() and _pending_taps[-1].tick >= command.tick:
-		return
-	var prior: FcNetCommand = null
-	if not before.is_empty():
-		prior = before[-1] as FcNetCommand
-	if prior != null and prior.tick == command.tick - 1 and prior.fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		return
-	# Its own copy: the client's fire command is one object it rewrites every tick, so a tap sent again
-	# carried that tick's buttons, the trigger already up.
-	command.fire = command.fire.duplicate_command()
-	_pending_taps.append(command)
-
-
-## [param batch] (the copies before [param tick], oldest first) with the pending taps older than its first copy in front.
-func _with_pending_taps(batch: Array, tick: int) -> Array:
-	var window := late_fire_max_ticks()
-	while not _pending_taps.is_empty() and tick - _pending_taps[0].tick >= window:
-		_pending_taps.pop_front()
-	if _pending_taps.is_empty():
-		return batch
-	var first: int = (batch[0] as GSNetInput).tick if not batch.is_empty() else tick
-	var front: Array = []
-	for tap in _pending_taps:
-		if tap.tick < first:
-			front.append(tap)
-	if front.is_empty():
-		return batch
-	front = front.slice(maxi(0, front.size() - RESENT_TAPS_MAX))
-	front.append_array(batch)
-	return front
 
 
 var _lag_for_tick := -1
@@ -358,59 +240,10 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var since := net.clock.received_tick() - _drawn_received
 	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
 	var newest := _drawn_newest if fresh else 1 << 62
-	if _library_feet:
-		var named: Variant = _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
-				SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
-		if named is Array:
-			return named
-	for id: int in _behaviours:
-		var other: FcPlayerNet = _behaviours[id]
-		if other.identity == null or other.identity.predicted or other.player == null or not other.player.is_alive():
-			continue
-		var to := other.player.global_position + Vector3.UP - eye
-		if eye != Vector3.INF and cone > -1.5 and to.length_squared() > 0.01 and aim.dot(to.normalized()) < cone:
-			continue
-		var samples: Array = net.interpolator.track_samples(other.identity.net_id)
-		var own := _own_pair(samples, render, newest)
-		var drawn: Variant = _drawn_feet_of(other) if fresh and own.x >= 0 else null
-		var ease := _drawn_ease(drawn, samples, own, render) if drawn is Vector3 else Vector3i.ZERO
-		if own.x >= 0 and (own != room or render >= float(own.y) or ease != Vector3i.ZERO):
-			var entry := [other.identity.net_id, tick - own.x, own.y - own.x]
-			if ease != Vector3i.ZERO:
-				entry.append_array([ease.x, ease.y, ease.z])
-			out.append(entry)
-	return out
+	var named: Variant = _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
+			SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
+	return named if named is Array else out
 
-## Where the frame on screen drew [param other]'s feet: from the interpolator when it keeps its draws, else what [method draw_frame] noted. An entity that frame
-## did not draw stands where its state says.
-func _drawn_feet_of(other: FcPlayerNet) -> Variant:
-	if not _library_feet:
-		return _drawn_feet.get(other.identity.net_id)
-	var drawn: Variant = net.interpolator.call(&"drawn_at", other.identity.net_id, &"net_position")  # perf-lint: allow dynamic_call per target of a shot, by name for an older gs-net
-	return drawn if drawn is Vector3 else other.net_position
-
-
-## How far, in millimetres, [param drawn] sits off the line through [param pair]'s samples at [param render], the shot's view tick: the resume ease (GSNetInterpolator._ease_resume) the server cannot see.
-## Measured where the server's [method _target_source] puts the line for that view tick (clamped inside the pair, run on past the newer, held past `max_extrapolation_sec`),
-## not at the drawn frame's own tick: the server adds the ease to its line at the view tick, so a fast target's line moving between the two ticks would land the shot off the drawn body.
-func _drawn_ease(drawn: Vector3, samples: Array, pair: Vector2i, render: float) -> Vector3i:
-	var a: Variant = null
-	var b: Variant = null
-	for sample: Dictionary in samples:
-		if int(sample["tick"]) == pair.x:
-			a = (sample["values"] as Dictionary).get(&"net_position")
-		elif int(sample["tick"]) == pair.y:
-			b = (sample["values"] as Dictionary).get(&"net_position")
-	if not (a is Vector3 and b is Vector3):
-		return Vector3i.ZERO
-	var at := render
-	if render <= float(pair.y) + SHOT_BRACKET_SLACK:
-		at = clampf(render, float(pair.x), float(pair.y))
-	elif render - float(pair.y) > net.config.max_extrapolation_sec * float(net.config.tick_rate):
-		at = float(pair.y)
-	var t := (at - float(pair.x)) / float(pair.y - pair.x)
-	var off := (drawn - (a as Vector3).lerp(b as Vector3, t)) * FcNetCommand.EASE_PER_M
-	return Vector3i(roundi(off.x), roundi(off.y), roundi(off.z))
 
 ## The [member FcNetCommand.weapon] of a firing command at [param tick]: the predicted player's weapon in hand, 0 while a switch is pending (bar a deploy ending at [param tick]; the server's own switch decides then) or with none.
 ## Read before this tick predicts, like the rest of the command: the weapon the prediction fires with unless the command's own slot starts a switch, which holds it.
@@ -428,22 +261,6 @@ func _local_weapon(tick: int) -> int:
 func _local_eye() -> Vector3:
 	var mine := _own_net()
 	return mine.player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0) if mine != null else Vector3.INF
-
-
-## The two samples of [param samples] (`{tick, ...}`, oldest first) the interpolator draws between at [param render] (GSNetInterpolator.sample), counting none past tick [param newest]:
-## the newest two when it is past the newest, (-1, -1) when it holds one.
-static func _own_pair(samples: Array, render: float, newest: int) -> Vector2i:
-	var n := samples.size()
-	while n > 0 and int(samples[n - 1]["tick"]) > newest:
-		n -= 1
-	if n < 2 or render <= float(samples[0]["tick"]):
-		return Vector2i(-1, -1)
-	if render >= float(samples[n - 1]["tick"]):
-		return Vector2i(int(samples[n - 2]["tick"]), int(samples[n - 1]["tick"]))
-	for i in range(n - 2, -1, -1):
-		if render > float(samples[i]["tick"]):
-			return Vector2i(int(samples[i]["tick"]), int(samples[i + 1]["tick"]))
-	return Vector2i(-1, -1)
 
 
 ## How far behind [param tick] this client is drawing everybody else, in quarter ticks:
@@ -479,10 +296,6 @@ var _drawn_tick := -1.0
 var _drawn_received := -1
 ## The newest snapshot tick the interpolator held when that frame was drawn.
 var _drawn_newest := -1
-## Where that frame drew each remote player, by net id: a snapshot read since moves `net_position` on, not the body on screen.
-var _drawn_feet: Dictionary = {}
-## Whether the interpolator answers for the frame's feet itself (gs-net API 36 and gs-sim, `cl_interp_lean`): then [member _drawn_feet] stays empty.
-var _library_feet := false
 var _feet_asked: Object = null
 
 
@@ -506,38 +319,14 @@ func draw_frame(alpha: float = -1.0) -> void:
 		_drawn_tick = drawn_tick(alpha)
 		var timeline: Variant = net.interpolator.get(&"_timeline")
 		_drawn_newest = timeline[-1] if timeline is PackedInt32Array and not timeline.is_empty() else -1
-		# Written over in place: the same keys frame after frame, no rehash. A key left by a player gone or now
-		# predicted is never read (the lag pass looks up only remote players this loop writes), and the set is
-		# trimmed when it outgrows the players.
-		if _drawn_feet.size() > _behaviours.size():
-			_drawn_feet.clear()
 		if _feet_asked != net.interpolator:
 			_feet_asked = net.interpolator
-			_library_feet = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
+			var keeps: bool = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
 			if not net.is_server and game != null:
 				if game.hull_near == null:
 					game.hull_near = FcHullNear.new(_hull_view)
-				game.hull_near.bind(_feet_asked if _library_feet else null, _behaviours)
-		if not _library_feet and not (FcPlayer.feet_native and _write_feet_native()):
-			for id: int in _behaviours:
-				var other: FcPlayerNet = _behaviours[id]
-				if other.identity != null and not other.identity.predicted:
-					_drawn_feet[other.identity.net_id] = other.net_position
+				game.hull_near.bind(_feet_asked if keeps else null, _behaviours)
 		if lap != 0: lap = FcFrameProbe.lap(&"i_feet", lap)
-
-
-var _feet_lod: Object = null
-
-
-## The `_drawn_feet` write in gs-sim (`GSSimPresentLod.write_feet`, `cl_drawn_feet_native`): the same keys and feet as the
-## script loop above. False when the library has no such call, so the caller loops in script.
-func _write_feet_native() -> bool:
-	if _feet_lod == null:
-		if not ClassDB.class_exists(&"GSSimPresentLod") or not ClassDB.class_has_method(&"GSSimPresentLod", &"write_feet"):
-			return false
-		_feet_lod = ClassDB.instantiate(&"GSSimPresentLod")
-	_feet_lod.write_feet(_behaviours, _drawn_feet)  # perf-lint: allow dynamic_call once per frame
-	return true
 
 
 ## The render tick [method GSNetManager.interpolate_frame] draws remote entities at for

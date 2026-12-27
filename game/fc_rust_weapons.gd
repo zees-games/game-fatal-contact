@@ -8,7 +8,6 @@ const FcContent := preload("fc_content.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
 const FcRustShots := preload("fc_rust_shots.gd")
 const FcRustWalls := preload("fc_rust_walls.gd")
-const FcGrenadeCook := preload("fc_grenade_cook.gd")
 ## By path: a gs-weapon below [constant GUNS_LEVEL] has no such script, and this file must still parse.
 const GUNS_SCRIPT := "res://addons/gs_weapon/runtime/gs_weapon_native_world.gd"
 const GUNS_LEVEL := 92
@@ -35,8 +34,8 @@ var post_outcomes: Array[GSWeaponOutcome] = []
 
 var _world: Object = null
 var _guns: RefCounted = null
-## The arsenals [member _guns] seated by player id, its own dictionary; null in a gs-weapon that keeps them elsewhere.
-var _seated: Variant = null
+## The arsenals [member _guns] seated by player id, its own dictionary.
+var _seated: Dictionary = {}  # perf-lint: allow untyped_array the exporter's own dictionary
 var _state: Object = null
 var _rate := 0
 var _ads: AwAdsRules = null
@@ -68,8 +67,6 @@ var _rules := Vector3(-1.0, 0.0, 0.0)
 var _rules_owed := true
 var _roster := FcRosterGuns.new()
 var _walls := FcRustWalls.new()
-## The native loops of this tick ([code]GSSimRosterGuns[/code]), null while script walks the players.
-var _loops: Object = null
 ## The game whose players these are, set before [method begin].
 var game: Node = null
 ## What [code]look[/code] said of [member _ordered]: pairs of index and flags.
@@ -98,13 +95,9 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 		stand_down(tick)
 	if _state == null and not _bind(state):
 		return
-	_loops = _roster.ready()
-	if _loops != null:
-		var fresh: PackedInt32Array = _loops.begin(ids, roster, _tried)
-		for i in fresh:
-			_seat(ids[i], roster[i])
-	else:
-		_begin_all(ids, roster)
+	var fresh: PackedInt32Array = _roster.ready().begin(ids, roster, _tried)
+	for i in fresh:
+		_seat(ids[i], roster[i])
 	_bound = ids
 	turns_on = not _players.is_empty()
 
@@ -113,28 +106,10 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 # native-twin: GSSimRosterGuns.throwers_of
 func throwers(ids: Array[int], players: Dictionary) -> PackedInt32Array:  # perf-lint: allow untyped_array the game's players are FcPlayer, which this cannot name without a preload cycle
 	var out := PackedInt32Array()
-	var native := _roster.finds_throwers()
-	if native != null:
-		var rows: PackedInt32Array = native.throwers_of(ids, players, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
-		for at in range(0, rows.size(), 2):
-			out.append(rows[at])
-		return out
-	for i in range(ids.size()):
-		var player: FcPlayerBody = players[ids[i]]
-		if player.nade_latch or FcGrenadeCook.in_hand(player):
-			out.append(i)
+	var rows: PackedInt32Array = _roster.ready().throwers_of(ids, players, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
+	for at in range(0, rows.size(), 2):
+		out.append(rows[at])
 	return out
-
-
-func _begin_all(ids: PackedInt64Array, roster: Array) -> void:  # perf-lint: allow untyped_array as begin's
-	for i in range(mini(ids.size(), roster.size())):
-		var p: FcPlayerBody = roster[i]
-		if p == null:
-			continue
-		p.rust_turn = false
-		var id := ids[i]
-		if p.arsenal != null and _tried.get(id) != p.arsenal:
-			_seat(id, p)
 
 
 ## False once gs-sim or gs-weapon turned out too old for the weapon turns.
@@ -146,11 +121,8 @@ func can_run() -> bool:
 ## [member FcPlayerBody.lane_verify]: a turn taken there asks no lane, so there would be none to compare.
 func arm() -> bool:
 	armed = turns_on and not FcPlayerBody.lane_verify
-	if armed and _loops != null:
-		_loops.arm(_players)
-	elif armed:
-		for id: int in _players:
-			_players[id].rust_turn = true
+	if armed:
+		_roster.ready().arm(_players)
 	return armed
 
 
@@ -230,15 +202,11 @@ func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: a
 	else:
 		for id in _ids:
 			_by_script[id] = true
-	if _loops != null:
-		var left := _roster.finish(game, _ids, _ordered, _moves, tick, _by_script, _outcomes)
-		turns += _ids.size() - left.size()
-		FcRosterGuns.ended += _ids.size() - left.size()
-		for i in left:
-			_finish(_ids[i], _ordered[i], _moves[i], tick)
-	else:
-		for i in range(_ids.size()):
-			_finish(_ids[i], _ordered[i], _moves[i], tick)
+	var left := _roster.finish(game, _ids, _ordered, _moves, tick, _by_script, _outcomes)
+	turns += _ids.size() - left.size()
+	FcRosterGuns.ended += _ids.size() - left.size()
+	for i in left:
+		_finish(_ids[i], _ordered[i], _moves[i], tick)
 	_forget_orders()
 
 
@@ -353,15 +321,10 @@ func _seat(id: int, p: FcPlayerBody) -> void:
 
 ## Everything the turns read that changed since the last tick. False: GSSimWorld refused the rules.
 func _send() -> bool:
-	_flags.clear()
-	if _loops != null:
-		_flags = _loops.look(_ordered)
-		for at in range(0, _flags.size(), 2):
-			if (_flags[at + 1] & FcRosterGuns.DIRTY) != 0:
-				_push_state(_ordered[_flags[at]])
-	else:
-		for p in _ordered:
-			_push_state(p)
+	_flags = _roster.ready().look(_ordered)
+	for at in range(0, _flags.size(), 2):
+		if (_flags[at + 1] & FcRosterGuns.DIRTY) != 0:
+			_push_state(_ordered[_flags[at]])
 	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call twice a tick, not per player; loaded by path
 	var strike := -1
 	if not _ordered.is_empty():
@@ -372,9 +335,8 @@ func _send() -> bool:
 	shots.seat(_bound, _ordered[0].controller.tunables if not _ordered.is_empty() else null)
 	if _ads != null:
 		_ads_revision = _ads.revision
-	if not _screen_native():
-		_screen_all()
-	_screen_grenades()
+	if not _ordered.is_empty():
+		_screen()
 	if _rules_owed and not _ordered.is_empty():
 		_rules_owed = false
 		if not _world.call(&"set_turn_rules", _turn_rules(strike)):  # perf-lint: allow dynamic_call when a rule changed
@@ -397,43 +359,11 @@ func _push_state(p: FcPlayerBody) -> void:
 		motor.batch_slot_velocity = state.velocity
 
 
-## Leaves the turns gs-sim cannot take to script: unseated players and those with other sprint rules than the first.
-func _screen_all() -> void:
-	for i in range(_ids.size()):
-		var p := _ordered[i]
-		var tune := p.controller.tunables
-		var rules := Vector3(p.fire_settle_slack_ticks, float(not tune.sprint_can_shoot), float(tune.sprint_shot_follows_barrel))
-		if i == 0 and rules != _rules:
-			_rules = rules
-			_rules_owed = true
-		if rules != _rules:
-			_say_once("players with other sprint rules than the first keep the script weapon turn")
-			_by_script[_ids[i]] = true
-		elif not _guns.call(&"has", _ids[i]):  # perf-lint: allow dynamic_call loaded by path; a dictionary lookup
-			_by_script[_ids[i]] = true
-
-
-## A grenade in hand is cooked by script ([code]FcGrenadeCook[/code]), its freeze included, so script keeps the arsenal.
-# native-twin: GSSimRosterGuns.throwers
-func _screen_grenades() -> void:
-	if _loops != null and _roster.finds_throwers() != null:
-		var rows: PackedInt32Array = _loops.throwers(_ordered, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
-		for at in range(0, rows.size(), 2):
-			if (rows[at + 1] & FcRosterGuns.IN_HAND) != 0:
-				_by_script[_ids[rows[at]]] = true
-		return
-	for i in range(_ids.size()):
-		if FcGrenadeCook.in_hand(_ordered[i]):
-			_by_script[_ids[i]] = true
-
-
-## [method _screen_all] off what [member _flags] says; false when script has to look itself.
-func _screen_native() -> bool:
-	if _loops == null or _seated == null or _ordered.is_empty():
-		return false
-	if _flags.size() > 0 and _flags[0] == 0 and (_flags[1] & FcRosterGuns.OTHER_RULES) != 0:
-		return false
-	var rules: Vector3 = _loops.rules()
+## Leaves the turns gs-sim cannot take to script: unseated players, those with other sprint rules than the first, and a
+## grenade in hand ([code]FcGrenadeCook[/code] cooks it, its freeze included, so script keeps the arsenal).
+func _screen() -> void:
+	var native := _roster.ready()
+	var rules: Vector3 = native.rules()
 	if rules != _rules:
 		_rules = rules
 		_rules_owed = true
@@ -441,10 +371,13 @@ func _screen_native() -> bool:
 		if (_flags[at + 1] & FcRosterGuns.OTHER_RULES) != 0:
 			_say_once("players with other sprint rules than the first keep the script weapon turn")
 			_by_script[_ids[_flags[at]]] = true
-	var gone: PackedInt64Array = _loops.unseated(_ids, _seated)
+	var gone: PackedInt64Array = native.unseated(_ids, _seated)
 	for id in gone:
 		_by_script[id] = true
-	return true
+	var held: PackedInt32Array = native.throwers(_ordered, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
+	for at in range(0, held.size(), 2):
+		if (held[at + 1] & FcRosterGuns.IN_HAND) != 0:
+			_by_script[_ids[held[at]]] = true
 
 
 func _turn_rules(strike: int) -> Dictionary:
@@ -459,23 +392,12 @@ func _turn_rules(strike: int) -> Dictionary:
 func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
 	shots.claims(_rows, 10, commands, tick)
 	_world.call(&"set_orders", _rows)  # perf-lint: allow dynamic_call once a tick for the roster; gs-sim is reached by name
-	var out := PackedInt64Array()
-	if _loops != null:
-		out = _loops.left_out(_players, _ids, _by_script)
-	else:
-		for id: int in _players:
-			if _by_script.has(id) or not _ids.has(id):
-				out.append(id)
+	var out: PackedInt64Array = _roster.ready().left_out(_players, _ids, _by_script)
 	if not out.is_empty():
 		_world.call(&"sit_out", out)  # perf-lint: allow dynamic_call as above
-	if _loops != null:
-		for at in range(0, _flags.size(), 2):
-			if (_flags[at + 1] & FcRosterGuns.FIRED) != 0:
-				_settle(_ids[_flags[at]], _ordered[_flags[at]])
-	else:
-		for i in range(_ids.size()):
-			if _ordered[i].fire_weapon > 0:
-				_settle(_ids[i], _ordered[i])
+	for at in range(0, _flags.size(), 2):
+		if (_flags[at + 1] & FcRosterGuns.FIRED) != 0:
+			_settle(_ids[_flags[at]], _ordered[_flags[at]])
 	var owed: PackedInt64Array = _world.call(&"turns", tick, delta)  # perf-lint: allow dynamic_call as above
 	_undo_regen(_world.call(&"healed"))  # perf-lint: allow dynamic_call as above
 	_guns.call(&"read_back")  # perf-lint: allow dynamic_call as above
@@ -488,16 +410,7 @@ func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf
 		_by_script[left[i]] = true
 	shots.fired(_outcomes, _at, _by_script)
 	var sights: PackedFloat64Array = _world.call(&"sights")  # perf-lint: allow dynamic_call as above
-	if _loops != null:
-		_loops.sights(sights, _players, _by_script)
-		return
-	for i in range(0, sights.size(), 4):
-		var p: FcPlayerBody = _players.get(int(sights[i]))
-		if p == null or _by_script.has(int(sights[i])):
-			continue
-		p.weapons._aim_ticks = int(sights[i + 1])
-		p.weapons._ads_progress = sights[i + 2]
-		p.weapons._ads_move = sights[i + 3]
+	_roster.ready().sights(sights, _players, _by_script)
 
 
 ## The world's turn regenerates the bound row too, after the player's own turn did ([method FcPlayerRow.step_regen]): the row goes

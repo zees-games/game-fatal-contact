@@ -3,8 +3,6 @@
 
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
-const FcRosterGuns := preload("fc_roster_guns.gd")
-const FcRosterReads := preload("fc_roster_reads.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcRosterWalk := preload("fc_roster_walk.gd")
 const FcRustTick := preload("fc_rust_tick.gd")
@@ -93,21 +91,11 @@ static func _add_rosters(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterWalk.enabled = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_gun_roster", "1" if FcRosterGuns.enabled else "0",
-		"1: with sv_rust_tick, gs-sim reads and ends the roster's weapon turns (same turns to the bit); 0: script walks them",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcRosterGuns.enabled = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_turn_roster", "1" if FcRosterTurn.enabled else "0",
 		"1: with sv_rust_tick, gs-sim finishes the moving and fighting players after their controllers (same states to the bit); 0: script finishes them",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterTurn.enabled = new_value.to_float() >= 0.5)
-	m.add_cvar("sv_native_roster_reads", "1" if FcRosterReads.enabled else "0",
-		"1: gs-sim reads the players for the post-head rows, hull world, idle weapon posts, pickups and flag touches (same states to the bit); 0: script loops",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcRosterReads.enabled = new_value.to_float() >= 0.5)
 
 
 static func _add_native_rows(m: GSModule) -> void:
