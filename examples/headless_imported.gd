@@ -2,6 +2,7 @@ extends "headless_imported_worlds.gd"
 
 const FcContent := preload("../game/fc_content.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
+const FcMapPulses := preload("../game/fc_map_pulses.gd")
 
 
 ## The map whose hurt volumes are checked: MAP has none. surf_mai_redone_final2 has 17 hurt volumes and a healing one; the

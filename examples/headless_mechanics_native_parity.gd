@@ -188,13 +188,17 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 		await _ticks(TICKS_PER_ROUND)
 		for i in count:
 			var player := _game.player_for(10 + i)
-			if player == null or not player._volumes_skip(player._volumes_clear_tick, player._tick_start):
+			# Marked on the last tick it was asked about; never marked is -1 on both.
+			if player == null or player._volumes_clear_tick < 0 or player._volumes_clear_tick != player._volumes_asked_tick \
+					or not player._volumes_skip(player._volumes_clear_tick, player._tick_start):
 				continue
 			var state := player.controller.state
 			var before := [state.position, state.velocity, state.mode]
 			var out: PackedFloat64Array = _game._volume_pre.visit(player, player._tick_start, 1.0 / 64.0)
 			checked += 1
-			misses += int(out.is_empty() or int(out[1]) >= 0 or [state.position, state.velocity, state.mode] != before)
+			# A map without a volume has nothing to run and answers nothing.
+			var answered := out.is_empty() if boxes.is_empty() else not out.is_empty() and int(out[1]) < 0
+			misses += int(not answered or [state.position, state.velocity, state.mode] != before)
 	var skips := FcPlayer.mechanics_skips - skips_before
 	var rows := FcHullGrid.batch_rows - rows_before
 	var batched := count >= FcHullGrid.MIN_PLAYERS or FcRustTick.enabled
