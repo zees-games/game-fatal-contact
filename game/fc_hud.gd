@@ -626,7 +626,7 @@ func _present_points(live: bool) -> void:
 	FcHudAppPoints.present(app_points_label, holder)
 
 	if _points_seen >= 0 and count > _points_seen:
-		popup("".join(["+", points_text(count - _points_seen)]), Color(1.0, 0.82, 0.25))
+		popup("".join(["+", points_text(count - _points_seen)]))
 	_points_seen = count
 
 

@@ -12,6 +12,7 @@ const FcAvatars := preload("fc_avatars.gd")
 const FcHudGlance := preload("fc_hud_glance.gd")
 const Look := preload("fc_hud_look.gd")
 const MedalRow := preload("fc_hud_medal_row.gd")
+const KillTag := preload("fc_hud_kill_tag.gd")
 const ScopeRoom := preload("fc_hud_scope_room.gd")
 const FcEvents := preload("fc_events.gd")
 
@@ -302,7 +303,7 @@ static func points_text(count: int) -> String:
 	return "%d point" % count if absi(count) == 1 else "%d points" % count
 
 
-## Seconds a "+N" popup rises and fades over.
+## Seconds a "+N" popup holds and fades over.
 const POPUP_SEC := 1.3
 
 
@@ -311,7 +312,7 @@ const POPUP_SEC := 1.3
 const KILL_POPUP_SEC := 2.6
 
 
-## Rising "+1" / "+3 POINTS" lines beside the crosshair: [Label, age].
+## "+N" lines beside the crosshair: [KillTag, age, life].
 var _popups: Array = []
 
 
@@ -319,38 +320,30 @@ var _popups: Array = []
 var _points_seen: int = -1
 
 
-## A "+N" beside the crosshair that rises and fades: the genre's way of saying a kill or a
-## pickup counted. Several stack upward rather than overwriting each other. [param tail]
-## follows in [param tail_colour]: the victim's name after a kill's points.
-func popup(
-	text: String, colour: Color = GOLD, tail: String = "", tail_colour: Color = Color.WHITE,
-	life: float = POPUP_SEC
-) -> void:
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override(&"separation", 10)
+## Between two stacked popups' tops.
+const POPUP_PITCH := 34.0
+
+
+## A "+N" beside the crosshair: the genre's way of saying a kill or a pickup counted, drawn in the theme's look
+## ([code]fc_hud_kill_tag.gd[/code]). Several stack upward rather than overwriting each other. [param tail] follows:
+## the victim's name after a kill's points.
+func popup(text: String, tail: String = "", life: float = POPUP_SEC) -> void:
+	var row := KillTag.new()
+	row.setup(text, tail)
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	# Level with the crosshair and right of it, clear of the hit marker: the damage number
 	# of the shot that killed rises from about where the crosshair is, so a line above it
 	# was drawn over that number in the first render.
 	row.offset_left = ScopeRoom.popup_left(size, _scoped)
 	row.offset_right = row.offset_left + 464.0
-	row.offset_top = -16.0 - 30.0 * float(_popups.size())
-	row.offset_bottom = row.offset_top + 32.0
-	for part in [[text, colour], [tail, tail_colour]]:
-		if String(part[0]) == "":
-			continue
-		var label := Label.new()
-		label.text = String(part[0])
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		label.add_theme_font_override(&"font", Look.feedback_font(true))
-		label.add_theme_font_size_override(&"font_size", 22)
-		label.add_theme_color_override(&"font_color", part[1])
-		label.add_theme_color_override(&"font_outline_color", Color(0.05, 0.03, 0.08, 0.85))
-		label.add_theme_constant_override(&"outline_size", 7)
-		row.add_child(label)
+	_place_popup(row, _popups.size())
 	add_child(row)
-	_popups.append([row, 0.0, life])
+	_popups.append([row, 0.0, life]) # perf-lint: allow alloc once per kill
+
+
+func _place_popup(row: Control, index: int) -> void:
+	row.offset_top = -16.0 - POPUP_PITCH * float(index)
+	row.offset_bottom = row.offset_top + 32.0
 
 
 ## Whether the kill feedback and the prompt are laid out round a scope, and the frame they were laid out for.
@@ -389,20 +382,21 @@ func make_scope_room(scoped: bool) -> void:
 func _advance_popups(delta: float) -> void:
 	for i in range(_popups.size() - 1, -1, -1):
 		var entry: Array = _popups[i]
-		var label: Control = entry[0]
+		var row: KillTag = entry[0]
 		entry[1] = float(entry[1]) + delta
 		var t := float(entry[1]) / float(entry[2])
 
-		if t >= 1.0 or not is_instance_valid(label):
-			if is_instance_valid(label):
-				label.queue_free()
+		if t >= 1.0 or not is_instance_valid(row):
+			if is_instance_valid(row):
+				row.queue_free()
 			_popups.remove_at(i)
+			# The lines above drop into its slot, so the next one cannot land on them.
+			for k in range(i, _popups.size()):
+				_place_popup(_popups[k][0], k)
 			continue
 
-		# A slow drift: a kill's line is read, not glanced at, and the first renders at
-		# 40 px a second had it halfway to the medals before it could be.
-		label.position.y -= delta * 14.0
-		label.modulate.a = clampf((1.0 - t) / 0.35, 0.0, 1.0) * _scope_hud
+		row.step(float(entry[1]))
+		row.modulate.a = clampf((1.0 - t) / 0.2, 0.0, 1.0) * _scope_hud
 
 
 ## A kill's cause as a player reads it: a weapon's display name ("Machine Pistol", not
@@ -453,7 +447,7 @@ func note_award(info: Dictionary, own_id: int, victim_name: String, killer_name:
 		# missed; the server's wins.
 		streaks[killer] = int(info.get("streak", streaks.get(killer, 0)))
 		nemeses.erase(victim)
-		popup("+%d" % int(info.get("points", FcAwards.KILL_POINTS)), GOLD, victim_name, Color.WHITE, KILL_POPUP_SEC)
+		popup("+%d" % int(info.get("points", FcAwards.KILL_POINTS)), victim_name, KILL_POPUP_SEC)
 		for i in range(medals.size()):
 			medal_row.add(int(medals[i]), FcAwards.medal_name(int(medals[i])), MedalRow.STAGGER_SEC * float(i))
 

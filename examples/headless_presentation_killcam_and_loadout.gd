@@ -380,11 +380,11 @@ func _check_scoped_frames(hud: FcHud, frames: Array) -> void:
 	var stayed := PackedStringArray()
 	for frame: Vector2 in frames:
 		hud.fit_to_frame(frame)
-		hud.popup("+175", FcHud.GOLD, "Bot 3")
+		hud.popup("+175", "Bot 3")
 		await get_tree().process_frame
 		var hip := hud.footprints()
 		hud.make_scope_room(true)
-		hud.popup("+100", FcHud.GOLD, "Bot 4")
+		hud.popup("+100", "Bot 4")
 		await get_tree().process_frame
 		var rects := hud.footprints()
 		var feedback := {"medals": rects["medals"], "prompt": rects["prompt"]}

@@ -28,6 +28,24 @@ static func feedback_font(italic: bool = false) -> Font:
 	return _fonts[italic]
 
 
+## The dark themes' kill feedback type: upright, a little bold, letters [param tracking] px apart.
+static func tech_font(tracking: int = 1) -> Font:
+	var key := 10 + tracking
+	if not _fonts.has(key):
+		var font := FontVariation.new()
+		font.base_font = ThemeDB.fallback_font
+		font.variation_embolden = 0.55
+		font.spacing_glyph = tracking
+		_fonts[key] = font
+	return _fonts[key]
+
+
+## The theme's accent as the kill feedback draws it on a dark plate: a deep one (Paper's blue) is lifted to read.
+static func tech_accent(canvas: CanvasItem) -> Color:
+	var accent := FcHudGlance.Ink.c(canvas, &"accent")
+	return accent.lightened(0.3) if accent.get_luminance() < 0.5 else accent
+
+
 ## A medal icon by file name, or null when the art is missing: the badge still draws.
 static func medal_icon(file: String) -> Texture2D:
 	if not _icons.has(file):
