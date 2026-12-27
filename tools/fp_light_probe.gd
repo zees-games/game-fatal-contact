@@ -4,6 +4,12 @@ extends "real_match_avatars.gd"
 ## `shipped`, on the same paused frame; they should be close on a sunlit map. tools/fp_light_probe_shot.sh runs it and it
 ## prints one `FPPROBE {json}` line per map, body, weapon and variant, saving each frame.
 
+## The variants after the first three: the player's own flashlight on as shipped, and on with its beam reaching the view layer.
+const FLASH := ["flashlight", "flashlight_on_gun"]
+
+## What each part of the light and the material adds, all with the flashlight on the gun: the frame the owner reported.
+const PARTS := ["no_ambient", "untinted", "no_detail", "no_view_lights"]
+
 const FcViewArms := preload("../game/fc_view_arms.gd")
 
 
@@ -11,6 +17,11 @@ func _run() -> void:
 	var _scratch := FcPresentation.use_scratch_settings("fp_light_probe")
 	DirAccess.make_dir_recursive_absolute(out_dir)
 	await _boot("default")
+	if tiers[0] == "high":
+		var res: GSResult = client.presentation.settings.set_value(&"texture_quality", 2)
+		if not res.ok:
+			errors += 1
+			printerr("fp_light_probe: high textures refused: %s" % str(res.error))
 	var TeamBodies: Object = preload("../game/fc_team_bodies.gd")
 	for map_id in maps:
 		if not await _enter(map_id, modes[0]):
@@ -58,30 +69,103 @@ func _probe(map_id: String, weapon: String, body: String) -> void:
 	var own: Array[float] = []
 	for light in view_lights:
 		own.append(light.light_energy)
-	for variant: String in ["shipped", "nolights", "world"]:
+	var flash: GSFlashlight = client.flash
+	var variants: Array = ["shipped", "nolights", "world"]
+	if flash != null and flash.beam != null:
+		variants += FLASH + PARTS
+	else:
+		printerr("fp_light_probe: %s %s: no flashlight to switch on" % [map_id, weapon])
+		errors += 1
+	var env := root.get_world_3d().environment
+	var mats := _materials(model)
+	var tints: Array[Color] = []
+	var details: Array[bool] = []
+	for m in mats:
+		tints.append(m.albedo_color)
+		details.append(m.detail_enabled)
+	var ambient := env.ambient_light_energy if env != null else 0.0
+	print("FPPROBE " + JSON.stringify(_setup(map_id, weapon, env, mats)))
+	for variant: String in variants:
+		if env != null:
+			env.ambient_light_energy = 0.0 if variant == "no_ambient" else ambient
+		_vary(mats, tints, details, variant)
+		if variant in FLASH or variant in PARTS:
+			flash.apply_state({"on": true})
+			flash.beam.light_cull_mask = (flash.beam.light_cull_mask | bit) if variant != "flashlight" else (flash.beam.light_cull_mask & ~bit)
 		for i in view_lights.size():
 			var light := view_lights[i]
-			light.visible = variant != "nolights" and variant != "world"
+			light.visible = not variant in ["nolights", "world", "no_view_lights"]
 			light.light_energy = own[i]
 		for sun in suns:
 			sun.light_cull_mask = (sun.light_cull_mask | bit) if variant == "world" else (sun.light_cull_mask & ~bit)
-		var full := await _grab()
-		arms.visible = false
-		var no_arms := await _grab()
-		camera.cull_mask &= ~bit
-		var bare := await _grab()
-		camera.cull_mask |= bit
-		arms.visible = true
-		full.save_png("%s/%s_%s_%s_%s.png" % [out_dir, map_id, body, weapon, variant])
 		var row := {"map": map_id, "body": body, "weapon": weapon, "variant": variant, "suns": energies, "view_lights": view_lights.size()}
-		row.merge(_measure(full, no_arms, bare))
+		row.merge(await _shoot(camera, arms, bit, "%s/%s_%s_%s_%s.png" % [out_dir, map_id, body, weapon, variant]))
 		print("FPPROBE " + JSON.stringify(row))
+	if env != null:
+		env.ambient_light_energy = ambient
+	_vary(mats, tints, details, "shipped")
 	for i in view_lights.size():
 		view_lights[i].visible = true
 		view_lights[i].light_energy = own[i]
 	for sun in suns:
 		sun.light_cull_mask &= ~bit
+	if flash != null and flash.beam != null:
+		flash.beam.light_cull_mask &= ~bit
+		flash.apply_state({"on": false})
 	paused = false
+
+
+## The materials as the variant wants them; "shipped" puts them back.
+func _vary(mats: Array[BaseMaterial3D], tints: Array[Color], details: Array[bool], variant: String) -> void:
+	for i in mats.size():
+		mats[i].albedo_color = Color.WHITE if variant == "untinted" else tints[i]
+		mats[i].detail_enabled = details[i] and variant != "no_detail"
+
+
+## Saves the full frame and measures it against the same frame without arms, and without the first-person layer.
+func _shoot(camera: Camera3D, arms: Node3D, bit: int, path: String) -> Dictionary:
+	var full := await _grab()
+	arms.visible = false
+	var no_arms := await _grab()
+	camera.cull_mask &= ~bit
+	var bare := await _grab()
+	camera.cull_mask |= bit
+	arms.visible = true
+	full.save_png(path)
+	return _measure(full, no_arms, bare)
+
+
+func _materials(model: Node) -> Array[BaseMaterial3D]:
+	var out: Array[BaseMaterial3D] = []
+	for n: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh == null or not n.is_visible_in_tree():
+			continue
+		for i in n.mesh.get_surface_count():
+			var m := n.get_active_material(i) as BaseMaterial3D
+			if m != null and not out.has(m):
+				out.append(m)
+	return out
+
+
+## The environment and every material the gun is drawn with, so a pale frame says which part made it pale.
+func _setup(map_id: String, weapon: String, env: Environment, mats: Array[BaseMaterial3D]) -> Dictionary:
+	var rows: Array = []
+	for m in mats:
+		var tex := m.albedo_texture
+		var mean := ""
+		if tex != null and tex.get_image() != null:
+			var img := tex.get_image()
+			if img.is_compressed():
+				var _err := img.decompress()
+			img.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+			mean = img.get_pixel(0, 0).to_html(false)
+		rows.append([m.resource_name, m.albedo_color.to_html(), str(m.albedo_color), tex.resource_path if tex != null else "",
+			tex.get_width() if tex != null else 0, mean, m.metallic, m.roughness, m.emission_enabled, m.shading_mode, m.next_pass != null])
+	var out := {"map": map_id, "weapon": weapon, "materials": rows}
+	if env != null:
+		out["env"] = [env.ambient_light_source, env.ambient_light_color.to_html(false), env.ambient_light_energy,
+			env.ambient_light_sky_contribution, env.tonemap_mode, env.tonemap_exposure, env.tonemap_white, env.reflected_light_source]
+	return out
 
 
 func _grab() -> Image:

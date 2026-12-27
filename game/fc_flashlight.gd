@@ -18,6 +18,13 @@ static func hold_ticks(tick_rate: int) -> int:
 const BEAM_ANGLE := 48.0
 const BEAM_FADE := 0.3
 
+## Set once, on the light at your own eye. Your first-person shadow copy is on its own layer and throws no shadow in it.
+## Nor does it light your hands and gun: this close to it, a grey receiver went from 148 to 196 of 255.
+static func setup_eye_beam(beam: Light3D, shadow_layer: int, light_mask: int) -> void:
+	beam.shadow_caster_mask = 0xFFFFFFFF & ~(1 << (shadow_layer - 1))
+	beam.light_cull_mask = light_mask
+
+
 ## A config with this game's defaults: F switches it, a beam without an edge, and it starts off on the lit maps.
 static func make_config() -> GSFlashlightConfig:
 	var cfg := GSFlashlightConfig.new()

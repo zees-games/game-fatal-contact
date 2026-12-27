@@ -752,6 +752,12 @@ func _test_remote_beams_follow_the_light() -> void:
 	# My own beam sits ahead of my face: at the eye, inside the shadow-only head, it threw my face's shadow.
 	_check(client.flash == null or client.flash.beam_offset.z <= -0.15, "my own beam is ahead of my face, not inside my head",
 		str(client.flash.beam_offset if client.flash != null else null))
+	# It reached the first-person layer: this close to it, the gun was nearly white with the light on (2026-12-27).
+	var hands := AwViewModel.new()
+	client.flash.refresh()
+	var reach := client.flash.beam.light_cull_mask
+	_check(reach & (1 << (hands.view_layer - 1)) == 0 and reach & 1 != 0, "my own beam lights the world, never my hands and gun", str(reach))
+	hands.free()
 	_check(beam != null and beam.global_position.distance_to(lit.muzzle_position()) < 0.001,
 		"and it sits on their muzzle")
 

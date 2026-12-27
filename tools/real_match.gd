@@ -8,6 +8,8 @@ const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 
 ## Settings the low tier sets (the shipped default tier sets none: it is the build's own).
 const LOW_TIER := {&"fx_quality": 0, &"texture_quality": 0, &"render_scale": 0.5}
+## Settings the high tier sets: the downloaded High weapon textures, which no other tier draws.
+const HIGH_TIER := {&"texture_quality": 2}
 ## Weapons given before each clip's own and swapped through ([member SWAP_ROUNDS] times every slot) before it is held.
 const SWAP_KIT: Array[StringName] = [&"knife", &"derringer", &"lmg", &"frag"]
 const SWAP_ROUNDS := 3
@@ -212,16 +214,17 @@ func _default_maps() -> PackedStringArray:
 
 
 func _apply_tier(tier: String) -> void:
-	if tier != "low":
+	if tier != "low" and tier != "high":
 		return
+	var wanted := LOW_TIER if tier == "low" else HIGH_TIER
 	while client.get("presentation") == null or client.presentation.get("settings") == null:
 		await _seconds(0.25)
 	var settings: Object = client.presentation.settings
-	for key: StringName in LOW_TIER:
-		var res: GSResult = settings.set_value(key, LOW_TIER[key])
+	for key: StringName in wanted:
+		var res: GSResult = settings.set_value(key, wanted[key])
 		if not res.ok:
 			errors += 1
-			printerr("real_match: low tier setting %s refused: %s" % [key, str(res.error)])
+			printerr("real_match: %s tier setting %s refused: %s" % [tier, key, str(res.error)])
 	await _seconds(1.0)
 
 
