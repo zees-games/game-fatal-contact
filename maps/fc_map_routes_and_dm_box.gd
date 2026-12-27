@@ -54,7 +54,7 @@ static func climb_limit() -> float:
 ## Returns 0.0 for a rise no jump reaches at all, which is the honest answer: there is
 ## no gap you can cross onto something you cannot get on top of.
 static func jump_reach(rise: float) -> float:
-	return _movement().jump_reach(rise)
+	return _movement().jump_reach(rise, MOVE_SPEED)
 
 ## Declares that [param to_box] is meant to be reached from [param from_box].
 ##

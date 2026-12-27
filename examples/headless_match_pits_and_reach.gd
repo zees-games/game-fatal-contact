@@ -53,7 +53,7 @@ func _test_pit() -> void:
 	var look_tick := 0
 
 	for step in range(64 * 4):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 270.0
 		command.move = Vector2(0.0, 1.0)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, true)
@@ -146,7 +146,7 @@ func _test_pit() -> void:
 	var highest := bot.state.position.y
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
@@ -175,7 +175,7 @@ func _test_pit() -> void:
 	var crossed := false
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 180.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
@@ -199,7 +199,7 @@ func _test_pit() -> void:
 	var gantried := false
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		# -90 is +X in Godot's -Z-forward convention, which is the way this one runs.
 		command.yaw = -90.0
 		command.pitch = 0.0
@@ -290,7 +290,7 @@ func _top_speed(
 	var speed := 0.0
 
 	for tick in range(TICK_RATE * 2):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 0.0
 		command.pitch = 0.0
 		command.move = Vector2(1.0, 0.0)
@@ -362,14 +362,14 @@ func _test_reach() -> void:
 	# The deliberate copy, and the check that the copies agree: a map is content (`by_id` runs with no player in the tree),
 	# so the numbers it sizes itself against cannot be read off the player class.
 	_check(
-		is_equal_approx(FcMap.MOVE_SPEED, tunables.max_speed)
+		is_equal_approx(FcMap.MOVE_SPEED, tunables.max_speed * tunables.sprint_speed_scale)
 		and is_equal_approx(FcMap.JUMP_HEIGHT, tunables.jump_height)
 		and is_equal_approx(FcMap.MOVE_GRAVITY, tunables.gravity)
 		and is_equal_approx(FcMap.STEP_HEIGHT, tunables.step_height),
 		"the numbers the maps are sized against are the ones the server applies",
 		"map %.2f/%.2f/%.2f/%.2f vs tunables %.2f/%.2f/%.2f/%.2f" % [
 			FcMap.MOVE_SPEED, FcMap.JUMP_HEIGHT, FcMap.MOVE_GRAVITY,
-			FcMap.STEP_HEIGHT, tunables.max_speed, tunables.jump_height,
+			FcMap.STEP_HEIGHT, tunables.max_speed * tunables.sprint_speed_scale, tunables.jump_height,
 			tunables.gravity, tunables.step_height
 		]
 	)

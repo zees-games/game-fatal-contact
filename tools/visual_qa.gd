@@ -109,8 +109,8 @@ func _stage_avatar(item: String, clip: String) -> GSResult:
 		# The player's own figure settings (FcPlayerBody._build_figure): a QA threshold of its own judged a body the game never draws.
 		var tunables := FcPlayerTunables.make()
 		var mid := tunables.max_speed * (1.0 + tunables.walk_speed_scale) * 0.5
-		_fig.set_run_speeds(mid, mid - 0.8)
-		_fig.sprint_speed = 6.0
+		_fig.set_run_speeds(mid, mid - 0.3)
+		_fig.sprint_speed = 4.8
 		_fig.set(&"run_clip_max_speed", FcPlayerBody.RUN_CLIP_MAX_SPEED)
 		_kind = item
 	_fig.position = Vector3(0.0, 0.0, -CIRCLE_RADIUS)

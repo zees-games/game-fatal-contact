@@ -210,8 +210,8 @@ func _test_moves() -> void:
 	# tools/render_wall_moves.gd).
 	_mover.controller.teleport(Vector3(-12.0, 0.05, -12.0), -90.0, 0.0)
 
-	# Up the stair: +x along z -12 from four metres short of the first tread; long enough for the 5.74 m/s run.
-	_mover_command = _command(Vector2(0.0, 1.0), -90.0, 0)
+	# Up the stair: +x along z -12 from four metres short of the first tread; long enough for the 5.74 m/s sprint.
+	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_SPRINT)
 	_mover_frames = []
 	_measure()
 	await _wait(2.6)
@@ -220,11 +220,11 @@ func _test_moves() -> void:
 
 	# A slide on the floor: back to open ground, run, then duck.
 	_mover.controller.teleport(Vector3(-16.0, 0.05, 6.0), -90.0, 0.0)
-	_mover_command = _command(Vector2(0.0, 1.0), -90.0, 0)
+	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_SPRINT)
 	await _wait(0.8)
 	_mover_frames = []
 	_measure()
-	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_CROUCH)
+	_mover_command = _command(Vector2(0.0, 1.0), -90.0, GSFpsCommand.BUTTON_SPRINT | GSFpsCommand.BUTTON_CROUCH)
 	await _wait(0.6)
 	var slide := _mover_frames.duplicate()
 	var slide_starved := _starvation(OFFLINE_FPS)
@@ -255,9 +255,9 @@ func _test_moves() -> void:
 	await _wait(0.3)
 	_mover_frames = []
 	_measure()
-	_mover_command = _command(Vector2(1.0, 0.0), 0.0, 0)
+	_mover_command = _command(Vector2(1.0, 0.0), 0.0, GSFpsCommand.BUTTON_SPRINT)
 	await _wait(0.8)
-	_mover_command = _command(Vector2(-1.0, 0.0), 0.0, 0)
+	_mover_command = _command(Vector2(-1.0, 0.0), 0.0, GSFpsCommand.BUTTON_SPRINT)
 	await _wait(0.8)
 	_mover_command = _command(Vector2.ZERO, 0.0, 0)
 	await _wait(0.6)

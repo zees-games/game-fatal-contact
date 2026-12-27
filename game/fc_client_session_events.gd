@@ -196,7 +196,7 @@ func _reveal_winner() -> void:
 		hud.podium_figure_of if people else Callable())
 	winner_reveal.reduced_motion = presentation != null and presentation.settings != null \
 		and presentation.settings.get_bool(&"reduce_motion", false)
-	var shown := winner_reveal.present(entries, {"title": "MATCH MVP" if game.mode != null and game.mode.is_team_mode() else "WINNER",
+	var shown := winner_reveal.present(entries, {"title": "MATCH MVP" if game.displayed_mode() != null and game.displayed_mode().is_team_mode() else "WINNER",
 		"hint": "Jump or Fire to skip"})
 	if not shown.ok:
 		_show_match_summary()

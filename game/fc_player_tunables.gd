@@ -21,12 +21,17 @@ static var avatar_girth: float = 1.0
 ## The height Fatal Contact's hit zones, view and fallbacks were drawn for, metres.
 const LEGACY_HEIGHT := 1.8
 
+## Ground speeds, m/s. The run (no key held) is a quiet jog; Shift sprints at 5.74, the run before 2026-12-27.
+const RUN_SPEED := 3.5
+const SPRINT_SPEED := 5.74
+## The slow walk, crouch walk and aimed speed: what they were at the 5.74 run.
+const SLOW_SPEED := 2.583
 ## Sprint speed as a fraction of the run (`fc_sprint_scale`).
-const SPRINT_SCALE := 1.25
+const SPRINT_SCALE := SPRINT_SPEED / RUN_SPEED
 
 ## The movement command's aim bit and the share of ground speed an aimed player keeps (sv_ads_speed_mult).
 const AIM_BUTTON := GSFpsCommand.BUTTON_USER_1
-const AIM_SPEED_SCALE := 0.45
+const AIM_SPEED_SCALE := SLOW_SPEED / RUN_SPEED
 
 
 static func configure_body(height_units: float, crouch_units: float, radius_units: float, unit_metres: float) -> void:
@@ -72,14 +77,15 @@ static func apply_body(tunables: GSFpsTunables) -> void:
 	tunables.radius = radius_m()
 
 
+# hot-script: rules the movement profile, built once for each player
 static func make() -> GSFpsTunables:
 	var tunables := GSFpsTunables.with_profile("classic")
 	apply_body(tunables)
-	tunables.walk_speed_scale = 0.45
+	tunables.walk_speed_scale = SLOW_SPEED / RUN_SPEED
 	tunables.max_velocity = 400.0
 	tunables.max_wish_speed = 0.0
 	tunables.step_height = 0.4
-	tunables.max_speed = 5.74
+	tunables.max_speed = RUN_SPEED
 	tunables.accelerate = 12.0
 	tunables.friction = 5.5
 	tunables.stop_speed = 3.0
@@ -93,12 +99,15 @@ static func make() -> GSFpsTunables:
 	tunables.auto_hop = false
 	tunables.coyote_time = 0.08
 	tunables.jump_buffer_time = 0.12
-	# Shift sprints: a quarter over the run, unlimited (no stamina) and fireable. It was 1.0, so Shift did nothing
-	# and the owner reported sprint as broken. With fc_dash 1 the same bit also dashes.
+	# Shift sprints: unlimited (no stamina) and fireable. With fc_dash 1 the same bit also dashes.
 	tunables.sprint_speed_scale = SPRINT_SCALE
-	tunables.crouch_speed_scale = 0.45
+	tunables.crouch_speed_scale = SLOW_SPEED / RUN_SPEED
 	# Crouch at a run slides (GSFpsSlidePreset.apply_run: a burst and a long, low-friction carry).
 	GSFpsSlidePreset.apply_run(tunables)
+	# Source's floor rule: a face with a normal under 0.7 up (steeper than 45.57 degrees) is no floor. At the addon's 46 the surf ramps between the two were walked on.
+	tunables.max_slope_angle = rad_to_deg(acos(0.7))
+	# Only a sprint slides.
+	tunables.slide_requires_sprint = true
 	# E throws you upward on a cooldown, on the command's first user bit (the weapon buttons
 	# ride in their own). Off by default: a stray E must not fire the player; fc_launch 1 enables it.
 	tunables.launch_enabled = false
@@ -116,10 +125,12 @@ static func make() -> GSFpsTunables:
 	tunables.dash_lift = 2.5
 	tunables.dash_cooldown = 3.0
 	# Walls: run a few steps along one, jump off it, ride it down. gs-player-controller's defaults for everything but these four (docs/wall-movement.md there, docs/modes.md here).
-	# The run needs MORE than the 5.74 m/s plain run along the wall, so a run is something a player does on purpose: at the run speed or under, every jump beside a wall would become a run and peak about 40% lower than meant.
+	# The run needs MORE than the 3.5 m/s plain run along the wall, so a run is something a player does on purpose (a sprint will do): at the run speed or under, every jump beside a wall would become a run and peak about 40% lower than meant.
 	# The wall jump needs no speed at all, and the slide catches a fall against a wall.
 	tunables.wall_run_enabled = true
-	tunables.wall_run_min_speed = 5.9
+	# Sprint held, in air a jump began: walking or running off a slope or stair beside a wall starts no run.
+	tunables.wall_run_requires_sprint = true
+	tunables.wall_run_min_speed = 4.5
 	# Touching a wall in the air starts a run (the heading turns along it); a press jumps off.
 	tunables.wall_run_auto = true
 	tunables.wall_run_on_jump = false
@@ -137,11 +148,11 @@ static func make() -> GSFpsTunables:
 const MOVEMENT_RULES: PackedStringArray = [
 	"speed_scale", "max_speed", "walk_speed_scale", "sprint_speed_scale", "crouch_speed_scale", "aim_speed_scale",
 	"slide_enabled", "slide_min_speed", "slide_boost", "slide_max_speed",
-	"slide_friction", "slide_duration", "slide_cooldown",
+	"slide_friction", "slide_duration", "slide_cooldown", "slide_requires_sprint",
 	"auto_hop",
 	"launch_enabled", "launch_velocity", "launch_forward", "launch_cooldown",
 	"dash_enabled", "dash_speed", "dash_lift", "dash_cooldown",
-	"wall_run_enabled", "wall_run_min_speed", "wall_run_max_time", "wall_run_gravity_scale",
+	"wall_run_enabled", "wall_run_requires_sprint", "wall_run_min_speed", "wall_run_max_time", "wall_run_gravity_scale",
 	"wall_jump_enabled", "wall_jump_push_speed", "wall_jump_up_speed", "wall_jump_max_per_air",
 	"wall_slide_speed",
 	"wall_run_end_speed", "wall_run_vertical_damping", "wall_run_max_fall_speed",

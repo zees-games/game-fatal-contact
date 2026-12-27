@@ -30,6 +30,7 @@ func _runs_beside(t: GSFpsTunables, top: float) -> bool:
 	for _i in range(30):
 		var c := GSFpsCommand.new()
 		c.move = Vector2(0.0, 1.0)
+		c.buttons = GSFpsCommand.BUTTON_SPRINT
 		motor.simulate(s, c, STEP)
 	return motor.wall_runs > 0
 

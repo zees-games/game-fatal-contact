@@ -250,8 +250,8 @@ static func _take(got: PackedFloat64Array, at: int, bot: FcPlayer, mind: FcBots.
 func _sync(table: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
 	_rules[17] = FcBots.held_moves()
 	_rules[18] = FcBots.held_fires()
+	if table.has_method(&"set_sprint"): table.call(&"set_sprint", GSFpsCommand.BUTTON_SPRINT)  # perf-lint: allow all when the bots are handed over (gs-sim API 159)
 	synced = bool(table.call(&"set_rules", _rules, FcBots.COOK_SEC, FcBots.THROW_GIVE_UP_SEC))  # perf-lint: allow dynamic_call when the bots are handed over
 	for i in minds.size():
 		if players[i] != null:
-			var mind := minds[i]
-			var _known: bool = table.call(&"import_throw", i, mind.throw_stage, mind.throw_view, mind.throw_back, mind.throw_at, mind.throw_cook_from)  # perf-lint: allow dynamic_call when the bots are handed over
+			var _known: bool = table.call(&"import_throw", i, minds[i].throw_stage, minds[i].throw_view, minds[i].throw_back, minds[i].throw_at, minds[i].throw_cook_from)  # perf-lint: allow dynamic_call when the bots are handed over

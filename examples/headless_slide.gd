@@ -1,7 +1,6 @@
 extends GSGameCheckSuite
 
-## Fatal Contact's slide is unchanged: it never asks for the sprint button (that gate is Zombie Zone's
-## opt-in in the shared addon), so crouch at a run slides and a crouch-walk does not. And the
+## Fatal Contact's slide needs sprint: crouch at a sprint slides, at a plain run or a walk it does not. And the
 ## aim on the movement command slows a player to sv_ads_speed_mult of the run.
 
 const FcPlayer := preload("../game/fc_player.gd")
@@ -32,10 +31,10 @@ func _run_for(motor: GSFpsMotor, buttons: int, seconds: float) -> GSFpsState:
 
 
 func _run() -> void:
-	print("arena: slide rules unchanged")
+	print("arena: slide rules")
 	var t := FcPlayer.fc_tunables()
 	_check(t.slide_enabled, "sliding is on")
-	_check(not t.slide_requires_sprint, "a slide does not need the sprint button")
+	_check(t.slide_requires_sprint, "a slide needs the sprint button")
 	_check(is_equal_approx(t.slide_min_speed, 4.1), "the minimum speed is still 4.1 m/s")
 	var motor := GSFpsMotor.new(t, GSFpsFlatBody.with_floor(0.0))
 
@@ -45,7 +44,7 @@ func _run() -> void:
 
 	var jog := _run_for(motor, 0, 3.0)
 	motor.simulate(jog, _command(1.0, GSFpsCommand.BUTTON_CROUCH), STEP)
-	_check(jog.is_sliding(), "crouch at a plain run slides, no sprint button needed")
+	_check(not jog.is_sliding(), "crouch at a plain run does not slide")
 
 	var walk := _run_for(motor, GSFpsCommand.BUTTON_WALK, 3.0)
 	motor.simulate(walk, _command(1.0, GSFpsCommand.BUTTON_WALK | GSFpsCommand.BUTTON_CROUCH), STEP)
@@ -53,7 +52,8 @@ func _run() -> void:
 
 	var hip := _run_for(motor, 0, 2.0).velocity.length()
 	var aimed := _run_for(motor, FcPlayer.MOVE_BUTTON_AIM, 2.0).velocity.length()
-	_check(hip > 0.0 and absf(aimed / hip - 0.45) < 0.02, "aimed, a player runs at 0.45 of the run (%.2f of %.2f m/s)" % [aimed, hip])
+	_check(hip > 0.0 and absf(aimed / hip - t.aim_speed_scale) < 0.02 and absf(aimed - 2.583) < 0.05,
+		"aimed, a player moves at 2.58 m/s (%.2f of a %.2f run)" % [aimed, hip])
 	_check(FcModuleCvars.MOVEMENT_CVARS.get("sv_ads_speed_mult", [""])[0] == "aim_speed_scale" \
 		and FcPlayer.MOVEMENT_RULES.has("aim_speed_scale"), "sv_ads_speed_mult sets the rule, and it travels in RULES")
 	t.aim_speed_scale = 1.0

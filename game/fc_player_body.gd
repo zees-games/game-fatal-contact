@@ -11,8 +11,7 @@ const FcBodyGlow := preload("fc_body_glow.gd")
 ## How far above its origin a drawn body looks for the floor to stand on, metres ([member GSHumanoidFigure.floor_reach]).
 const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it stands under is in reach
 ## The fastest this game's figures play the run clip (m/s on a 1.8 m body, see [member GSHumanoidFigure.run_clip_max_speed]).
-## FC's figure is built at the hull's 1.37 m stand height, which scales the cap down to 6.1 m/s: above the plain run (5.74),
-## under the sprint (7.2).
+## FC's figure is built at the hull's 1.37 m stand height, which scales the cap down to 6.1 m/s: above the sprint (5.74).
 const RUN_CLIP_MAX_SPEED := 8.0
 ## The gs-player-char level with per-game carry styles (GSHumanoidCarryPose.class_styles) and the run clip cap.
 const CARRY_STYLES_LEVEL := 68
@@ -571,10 +570,10 @@ func _wear(avatar: GSAvatar) -> bool:
 		# This game walks at about the stock run threshold: switch halfway between its walk and run.
 		var t := controller.tunables
 		var mid := t.max_speed * (1.0 + t.walk_speed_scale) * 0.5
-		figure.set_run_speeds(mid, mid - 0.8)
-		# This game's full run is a sprint: the run clip raced past 4x and popped a foot at full speed.
-		figure.sprint_speed = 6.0
-		# Its plain run (5.74 m/s) is past the shared run clip cap (5.5, 4.2 on its 1.37 m figure): every run played the sprint clip's deep lean.
+		figure.set_run_speeds(mid, mid - 0.3)
+		# Past the plain run (3.5 m/s) is a sprint: the run clip raced past 4x and popped a foot at full speed.
+		figure.sprint_speed = 4.8
+		# The shared run clip cap (5.5, 4.2 on its 1.37 m figure) would end the run clip under a sprint's speed.
 		if styled:
 			figure.set(&"run_clip_max_speed", RUN_CLIP_MAX_SPEED)  # perf-lint: allow dynamic_call once per body built
 

@@ -28,15 +28,13 @@ var _cv_maxrate: GSConVar = null
 var _cv_snapshot_rate: GSConVar = null
 ## The most snapshot workers [method default_snapshot_workers] picks: 4 was the measured win (fc-snapshot-workers-1).
 const SNAPSHOT_WORKERS_MAX := 4
-## Relevance rings for a big room (sv_net_aoi_players and friends); see fc_net_aoi.gd.
-var net_aoi: FcNetAoi = null
+var net_aoi: FcNetAoi = null  ## Relevance rings for a big room (sv_net_aoi_players and friends); see fc_net_aoi.gd.
 ## The team menu server and its team layout cvars (fc_team_menu.gd).
 var team_menu: RefCounted = null
 
 
-## cvar -> the movement tunable it sets, with what it means. Each defaults to what `FcPlayer.fc_tunables()`
-## already says, so a server that sets none of them plays exactly as before; a change reaches every player now
-## and later and, through RULES, every client, so a client never predicts a slide the server does not make.
+## cvar -> the movement tunable it sets and what it means. Each defaults to `FcPlayer.fc_tunables()`; a change reaches every
+## player and, through RULES, every client, so a client never predicts a slide the server does not make.
 const _OTHER_MOVEMENT_CVARS := {
 	"fc_speed_scale": ["speed_scale", "Multiplier on every ground speed, 1 as set (a server-wide slowdown or speed-up)"],
 	"fc_run_speed": ["max_speed", "Running speed, m/s"],
@@ -54,6 +52,8 @@ const _OTHER_MOVEMENT_CVARS := {
 	"fc_dash_lift": ["dash_lift", "Upward speed a dash adds, m/s"],
 	"fc_dash_cooldown": ["dash_cooldown", "Seconds between dashes"],
 	"fc_wall_run": ["wall_run_enabled", "A fast jump along a wall runs on it (1) or falls past it (0)"],
+	"fc_slide_sprint": ["slide_requires_sprint", "Only a sprint slides (1) or any crouch at speed does (0)"],
+	"fc_wall_run_sprint": ["wall_run_requires_sprint", "A wall run needs sprint held in a jump (1) or starts from any fall (0)"],
 	"fc_wall_run_min_speed": ["wall_run_min_speed", "Speed along a wall needed to run on it, m/s"],
 	"fc_wall_run_time": ["wall_run_max_time", "Longest a wall run lasts, seconds (at most 1.9)"],
 	"fc_wall_run_gravity": ["wall_run_gravity_scale", "Share of gravity felt while wall running, 0 to 1"],

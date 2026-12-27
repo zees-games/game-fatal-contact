@@ -418,7 +418,9 @@ func _match_result() -> int:
 	if player == null or game.match_node.scoreboard == null:
 		return 0
 	var board: GSScoreboard = game.match_node.scoreboard
-	if game.mode != null and game.mode.is_team_mode():
+	# The mode being played: a networked client's own `mode` stays free-for-all.
+	var played := game.displayed_mode()
+	if played != null and played.is_team_mode():
 		var mine := int(game.team_of(player.player_id))
 		var best := board.leading_team()
 		if mine <= 0 or best <= 0:

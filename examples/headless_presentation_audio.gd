@@ -673,6 +673,35 @@ func _check_announcer(cat: GSAudioCatalogue) -> void:
 	a.on_own_kill(0.0, 1, false, false)
 	a.on_phase(10.0, false, true, false, -1)
 	_check(a.next_line(10.0) == &"loser" and a.pending() == 0, "a lost match says loser, never flawless victory")
+	_check_the_winning_team_is_no_loser()
+
+
+## A networked client's own mode stays free-for-all: the result follows the server's, so a winner below the top of the board is no loser.
+func _check_the_winning_team_is_no_loser() -> void:
+	var client: Node = load("res://game/fc_client.gd").new()
+	var game := FcGame.new()
+	game.is_authority = false
+	game.mode = FcMode.free_for_all()
+	game.shown_mode = FcMode.team_deathmatch()
+	game.match_node = GSMatch.new()
+	game.match_node.scoreboard = GSScoreboard.new()
+	var player := FcPlayer.new()
+	player.player_id = 1
+	game.replicated_teams[1] = 1
+	var board := game.match_node.scoreboard
+	board.join("1", "Me")
+	board.join("2", "Mate").score = 500
+	board.add_team_score(1, 10)
+	board.add_team_score(2, 4)
+	client.set(&"game", game)
+	client.set(&"player", player)
+	_check(client.call(&"_match_result") == 1, "my team won, so I won, though a team mate tops the board")
+	board.add_team_score(2, 20)
+	_check(client.call(&"_match_result") == -1, "my team lost, so I lost")
+	player.free()
+	game.match_node.free()
+	game.free()
+	client.free()
 
 
 ## A first-person launcher's muzzle is about 0.9 m out: its backblast starts behind the eye, out of the shooter's view.

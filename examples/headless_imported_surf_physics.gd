@@ -64,6 +64,9 @@ func _matches(player: FcPlayer, surf: Dictionary, air: float) -> bool:
 func _test_ramp() -> void:
 	_section("a ramp is ridden, not stood on")
 
+	var floor_y := cos(deg_to_rad(FcPlayer.fc_tunables().max_slope_angle))
+	_check(is_equal_approx(floor_y, 0.7), "a floor is what CS:S calls one (normal up %.4f, 0.7), so no surf ramp is walked on" % floor_y)
+
 	var face := _steepest_big_ramp()
 	_check(not face.is_empty(), "the map has a surf ramp (a face between %.0f and 75 degrees, %.0f m² of it)" % [
 		FcPlayer.fc_tunables().max_slope_angle, float(face.get("area", 0.0))
