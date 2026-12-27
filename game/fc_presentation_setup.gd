@@ -1,5 +1,6 @@
 extends "fc_presentation_blast_sound.gd"
 
+const PackGuns := preload("res://addons/fc_weapons/content/aw_pack_guns.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcAmbience := preload("fc_ambience.gd")
 const FcBindings := preload("fc_bindings.gd")
@@ -493,6 +494,24 @@ func _build_audio() -> GSResult:
 	return GSResult.success(null)
 
 
+## Metres at full level for other players' shots (near layers, far set) and where they end. gs-audio's 10, 45 and 600
+## left a rifle across the map a few dB under your own.
+const OTHERS_NEAR_UNIT := 9.0
+const OTHERS_FAR_UNIT := 30.0
+const OTHERS_MAX_METRES := 500.0
+
+
+## [param shot] is one of [member shots]', which play other players' guns only (your own is the weapon rig's
+## `AwShotFx`): it falls off sooner, and it does not take the manager's `loudness_trim_db`, which your own gun never had.
+func _hush_others(shot: GSShotDef) -> void:
+	shot.gain_db -= audio.loudness_trim_db
+	if shot.max_distance <= 100.0:
+		return  # a swing or a throw
+	shot.near_unit_size = OTHERS_NEAR_UNIT
+	shot.far_unit_size = OTHERS_FAR_UNIT
+	shot.max_distance = OTHERS_MAX_METRES
+
+
 ## Each stock shot class and each gun's own layers, in registration order, as [code][kind, key][/code] pairs for
 ## [method _register_shots].
 static func shot_queue() -> Array:
@@ -501,6 +520,9 @@ static func shot_queue() -> Array:
 		out.append([&"stock", weapon_class])
 	for gun: StringName in AwWeaponPack.SOUND_CLASSES:
 		out.append([&"gun", gun])
+	for gun: StringName in PackGuns.dirs:
+		if not AwWeaponPack.SOUND_CLASSES.has(gun):
+			out.append([&"gun", gun])
 	return out
 
 
@@ -524,6 +546,7 @@ func _register_shots(budget_msec: int) -> void:
 		else:
 			shot = AwShotLayers.gun_shot(item[1]) as GSShotDef
 		if shot != null and shots != null:
+			_hush_others(shot)
 			var _registered := shots.register(shot)
 			if slices_shots() and shots.has_method(&"warm_shot"):  # gs_audio 25
 				var _queued: Variant = shots.call(&"warm_shot", shot)  # decoded a few ms a frame, not at the first remote_shot

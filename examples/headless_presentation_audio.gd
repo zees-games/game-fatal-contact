@@ -115,6 +115,12 @@ func _test_audio_is_a_firefight() -> void:
 		"and it is positional, which is the only thing audio adds that the HUD cannot"
 	)
 	_check(rifle.max_distance > 0.0, "with a cull distance rather than an attenuation curve alone")
+	var theirs := GSAudioShotStock.shot(&"rifle")
+	p._hush_others(theirs)
+	_check(
+		theirs.gain_db + p.audio.loudness_trim_db <= 0.0 and theirs.near_unit_size < 10.0 and theirs.max_distance <= 500.0,
+		"other players' shots take no trim and fall off sooner than your own"
+	)
 	_check(
 		cat.find(&"hit_marker").kind == GSAudioDef.Kind.FLAT,
 		"while a hit marker is flat, because it is information about your own shot and "
