@@ -682,34 +682,15 @@ func _remote_push_note() -> void:
 	_pushed_fitting = held.fitting.get_instance_id() if held.fitting != null else 0
 
 
-## Copies the interpolated state onto the player, every frame, on a remote one.
-##
-## [b]Without this the interpolator's work is thrown away.[/b]
-## [method _net_state_applied] runs when a snapshot arrives — 20 times a second — and it is
-## the only other place these properties are read. A remote player driven only by that
-## moves in 50 ms steps, with the smoothed value sitting in a property nothing reads, and
-## the symptom is an interpolator that appears not to work.
-##
-## Deliberately not the bookkeeping half. [member last_state_tick] is what reconciliation
-## rewinds to and the tick here is a *render* tick, behind the server's. gs-net does not
-## call this on a predicted entity, which is why the predictor is not fought.
+## Asks for the native per-frame copy of a remote player: gs-sim's interpolator writes the drawn position, yaw, pitch and crouch onto the
+## player's state and node in its one call ([method _bind_mirror]). gs-net calls this only for a player that is not bound, so it copies
+## nothing: until the end of the frame that binds it, [method _net_state_applied] is what placed the body.
+## gs-net does not call it on a predicted entity, which is why the predictor is not fought.
 func _net_interpolated(_tick: int) -> void:
-	if player == null:
-		return
 	# Deferred: this runs inside the native interpolator's apply, which holds it, and binding there re-enters it (a gdext borrow panic).
-	if native_present and not _no_mirror and not _bind_queued:
+	if player != null and not _no_mirror and not _bind_queued:
 		_bind_queued = true
 		_bind_mirror.call_deferred()
-
-	# Only the interpolated vars: the rest changes per snapshot, and [method _net_state_applied] pushed it.
-	var state := player.controller.state
-	state.position = net_position
-	state.yaw = net_yaw
-	state.pitch = net_pitch
-	state.crouch_fraction = net_crouch
-	# A standing player's position repeats: setting it anyway re-sends the move through every node under the player.
-	if player.global_position != state.position:
-		player.global_position = state.position
 
 
 ## A remote player's position that jumps further than this, in metres, between two snapshots is a respawn or a teleport, drawn at once and not interpolated
@@ -723,19 +704,14 @@ static func tune_teleport(config: Object) -> void:
 		config.set(&"teleport_distance", TELEPORT_METRES)  # perf-lint: allow dynamic_call once at client start, and the setting is absent in an older gs-net
 
 
-## Whether gs-sim's interpolator does [method _net_interpolated]'s copy in its one call per frame ([method GSNetInterpolator.bind_mirror],
-## gs-net 25) instead of calling this script per remote player. Bit-identical (gs-sim's interp_selftest); `cl_present_script 1` keeps the
-## script copy, which the library-less web client always runs.
-static var native_present := true
-
-## Set once the interpolator cannot mirror (no library, an older gs-net): the script copy stays, unasked.
+## Set once the interpolator cannot mirror (no library, an older gs-net): it is not asked again.
 var _no_mirror := false
 ## A [method _bind_mirror] is waiting for the end of the frame.
 var _bind_queued := false
 
 
-## Hands this copy to the native interpolator. Called from the copy itself, so it binds only on a client, only
-## for a remote player, and binds again after an interpolator clear dropped the mirror.
+## Binds the player to the native interpolator. Asked for by [method _net_interpolated], so only on a client, only
+## for a remote player, and again after an interpolator clear dropped the mirror.
 func _bind_mirror() -> void:
 	_bind_queued = false
 	if player == null or not is_instance_valid(player):

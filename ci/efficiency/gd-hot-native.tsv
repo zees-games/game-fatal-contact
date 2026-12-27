@@ -890,7 +890,7 @@ game/fc_player_net.gd::_empty_rollback::hot_gdscript	4
 game/fc_player_net.gd::_follow_empty_hand::hot_gdscript	7
 game/fc_player_net.gd::_hold_subquantum::hot_gdscript	6
 game/fc_player_net.gd::_net_apply_input::hot_gdscript	35
-game/fc_player_net.gd::_net_interpolated::hot_gdscript	12
+game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
 game/fc_player_net.gd::_net_state_applied::hot_gdscript	48
 game/fc_player_net.gd::_predict::hot_gdscript	24
