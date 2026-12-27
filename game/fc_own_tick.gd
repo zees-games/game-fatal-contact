@@ -1,5 +1,5 @@
 extends RefCounted
-## One player's own tick, new and replayed, in one gs-sim call ([code]GSSimOwnTick[/code], gs-sim API 206): the weapon
+## One player's own tick, new and replayed, in one gs-sim call ([code]GSSimOwnTick[/code], gs-sim API 212): the weapon
 ## clocks a replay starts from, the view, the body tier, the movement command, the controller and all up to the weapon in
 ## hand. gs-sim calls the map's volumes, the hands, the muzzle and the rig by name. This only makes it.
 
@@ -16,7 +16,7 @@ static var native: Object = setup()
 
 static func setup() -> Object:
 	if not (ClassDB.class_exists(&"GSSimOwnTick") and ClassDB.class_has_method(&"GSSimOwnTick", &"note_lane")):
-		push_error("gs-sim lacks GSSimOwnTick (API 206): no player can tick")
+		push_error("gs-sim lacks GSSimOwnTick (API 212): no player can tick")
 		return null
 	var out: Object = ClassDB.instantiate(&"GSSimOwnTick")
 	var here := (FcFrameProbe as Script).resource_path.get_base_dir()

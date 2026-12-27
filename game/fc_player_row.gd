@@ -39,7 +39,7 @@ var _arsenal: GSWeaponArsenal = null
 var _motor: GSFpsMotor = null
 ## Written last, so a signal that changed nothing here makes no native call.
 var _weapon: int = -1
-## The command last written ([method push_hands]); -2: none yet.
+## The command last written (gs-sim's roster walk writes these four); -2: none yet.
 var _buttons: int = -2
 var _wanted: int = 0
 var _prev: int = -1
@@ -49,7 +49,7 @@ var _lane_push := Callable()
 ## The weapon lane [code]FcLanePass[/code] answered for [member lane_tick] (gs-weapon's LANE_*; -1 ask the script).
 var lane: int = -1
 var lane_tick: int = -1
-## Moves when the weapon's row or the command does ([method push_hands]).
+## Moves when the weapon's row or the command does.
 var hands_rev: int = 0
 ## [member hands_rev] and the tick of the weapon's last joined or lent idle tick ([method idled]).
 var _idle_rev: int = -1
@@ -261,61 +261,12 @@ func push_weapon() -> void:
 		gate_moved()
 
 
-## The weapon's row and the command [param fire] its next tick runs, each written only when it changed. [param cooling]:
-## whether the host takes the cooling lane at all.
-func push_hands(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
-	# The first push of a bind: a server rig with no view model draws nothing from a reload's ticks (gs-weapon 84).
-	if _buttons == -2:
-		_arsenal.set(&"clock_waits", weapons.role == AwWeaponRig.Role.SERVER and weapons.view_model() == null)  # perf-lint: allow dynamic_call once per bind; an older gs-weapon has no clock_waits
-	var moved: bool = _lane_push.call(_table, slot, _buttons == -2)  # perf-lint: allow dynamic_call one call per player tick; gs-weapon 81 may be absent
-	if push_command(weapons, fire, cooling) or moved:
-		hands_rev += 1
-
-
-## [method push_hands]' other half: writes the command [param fire] when it is not the one written last; true when it did.
-func push_command(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> bool:
-	var buttons := fire.buttons
-	var previous: GSWeaponCommand = weapons._previous_command
-	var prev := previous.buttons if previous != null else -1
-	var cool := cooling and weapons.role == AwWeaponRig.Role.SERVER and (buttons & weapons.ads_button) == 0
-	if buttons == _buttons and fire.slot == _wanted and prev == _prev and cool == _cool:
-		return false
-	_buttons = buttons
-	_wanted = fire.slot
-	_prev = prev
-	_cool = cool
-	var _w: bool = _table.write_command(slot, buttons, fire.slot, prev, cool)
-	return true
-
-
-## [method push_hands] for a gs-weapon that tells the table of its changes (level 88): the command alone.
-func push_told(weapons: AwWeaponRig, fire: GSWeaponCommand, cooling: bool) -> void:
-	if _buttons == -2:
-		push_hands(weapons, fire, cooling)
-	elif push_command(weapons, fire, cooling):
-		hands_rev += 1
-
-
-## The weapon's row again, after gs-weapon told the table it changed.
-func push_stale() -> void:
-	if _buttons != -2:
-		var _m: bool = _lane_push.call(_table, slot, true)  # perf-lint: allow dynamic_call only after a change; an older gs-weapon tells nothing
-		hands_rev += 1
-
-
 ## Something the walk's gate is worked out from changed: gs-sim answers this player's turn no more until it is written again.
 func gate_moved() -> void:
 	if gate_stale or slot < 0:
 		return
 	gate_stale = true
 	var _w: bool = _table.write_gate(slot, 0, 1.0, 0.0, -1, 0)
-
-
-## The gate as [code]FcWalkRows[/code] worked it out, for the tunables' revision [param rev].
-func push_gate(flags: int, ratio: float, depth: float, hull: int, map: int, rev: int) -> void:
-	gate_stale = false
-	gate_rev = rev
-	var _w: bool = _table.write_gate(slot, flags, ratio, depth, hull, map)
 
 
 ## The health node's protection, written when it is not what was written last: on its signal, and

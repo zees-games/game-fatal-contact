@@ -7,10 +7,11 @@ const FcNativePhases := preload("fc_native_phases.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
+const FcRosterWalk := preload("fc_roster_walk.gd")
 ## `GSSimPlayerState`'s level with `write_lane`, `write_command` and `run_lanes`.
 const STATE_API := 2
-## gs-weapon's level with `GSWeaponArsenal.lane_push`.
-const GSW_LEVEL := 81
+## gs-weapon's level whose arsenal tells the table of its own changes.
+const GSW_LEVEL := 88
 
 ## cvar sv_native_weapon_lanes: 1 asks gs-sim once a tick, 0 leaves every player on the script's two asks.
 static var enabled := true
@@ -19,11 +20,8 @@ static var _ok := false
 ## Passes run, for the parity suite.
 static var passes: int = 0
 
-## The table whose lane rules are set.
-var _ruled: Object = null
-var _ruled_wide := false
-var _asked: Array[FcPlayerRow] = []
-var _asked_at := PackedInt32Array()
+## The roster's reads in gs-sim, shared with [code]FcWalkRows[/code].
+var roster := FcRosterWalk.new()
 
 
 ## Whether [param native_tick]'s table holds this tick's roster (built at [param gen]) and can answer its lanes.
@@ -42,39 +40,11 @@ static func _available() -> bool:
 	return _ok
 
 
-## Sets the lane rules of the table [param state] from [param arsenal], once and again when sv_wide_lanes turns.
-func rule(state: Object, arsenal: GSWeaponArsenal) -> void:
-	if state != _ruled or _ruled_wide != FcPlayerBody.wide_lanes:
-		_ruled = state
-		_ruled_wide = FcPlayerBody.wide_lanes
-		arsenal.call(&"lane_rules", state)  # perf-lint: allow dynamic_call once per table; an older gs-weapon has no lane_rules
-
-
 ## Answers this tick's rows ([param rows] >= 0, by roster index into [param ids], commands in [param pairs]) and hands
-## each player's row its lane.
+## each player's row its lane, all in gs-sim.
 func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object) -> void:
-	_asked.clear()
-	_asked_at.clear()
-	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
-	for i in range(ids.size()):
-		if rows[i] < 0:
-			continue
-		var player: FcPlayerBody = players[ids[i]]
-		var row: FcPlayerRow = player.state_row
-		if not player.weapons.is_ready():
-			continue
-		rule(state, player.arsenal)
-		var fire: GSWeaponCommand = pairs[i][1]
-		row.push_hands(player.weapons, fire, cooling)
-		_asked.append(row)
-		var _a := _asked_at.append(i)
-	if _asked.is_empty():
-		return
-	var lanes: PackedInt32Array = state.run_lanes(tick)
-	passes += 1
-	if lanes.size() != ids.size():
-		return
-	for k in range(_asked.size()):
-		var row := _asked[k]
-		row.lane = lanes[_asked_at[k]]
-		row.lane_tick = tick
+	var native := roster.ready()
+	# 1: the host takes the cooling lane; 2: sv_wide_lanes.
+	var how := int(FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane) | int(FcPlayerBody.wide_lanes) << 1
+	if native != null and native.lanes(state, players, ids, rows, pairs, tick, how):
+		passes += 1

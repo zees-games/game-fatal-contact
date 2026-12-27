@@ -4,7 +4,6 @@
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
-const FcRosterWalk := preload("fc_roster_walk.gd")
 const FcRustTick := preload("fc_rust_tick.gd")
 const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkAims := preload("fc_walk_aims.gd")
@@ -86,11 +85,6 @@ static func add_to(m: GSModule) -> void:
 
 
 static func _add_rosters(m: GSModule) -> void:
-	m.add_cvar("sv_native_walk_roster", "1" if FcRosterWalk.enabled else "0",
-		"1: with sv_native_walk_told, gs-sim reads the roster for the native walk and stamps the players it answered (same states to the bit); 0: the lanes and turns are asked one by one",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcRosterWalk.enabled = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_turn_roster", "1" if FcRosterTurn.enabled else "0",
 		"1: with sv_rust_tick, gs-sim finishes the moving and fighting players after their controllers (same states to the bit); 0: script finishes them",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

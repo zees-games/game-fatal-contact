@@ -925,15 +925,10 @@ game/fc_player_row.gd::gate_moved::hot_gdscript	4
 game/fc_player_row.gd::idled::hot_gdscript	2
 game/fc_player_row.gd::is_for::hot_gdscript	1
 game/fc_player_row.gd::lane_for::hot_gdscript	4
-game/fc_player_row.gd::push_command::hot_gdscript	12
-game/fc_player_row.gd::push_gate::hot_gdscript	3
 game/fc_player_row.gd::push_guard::hot_gdscript	8
-game/fc_player_row.gd::push_hands::hot_gdscript	5
 game/fc_player_row.gd::push_heights::hot_gdscript	3
 game/fc_player_row.gd::push_regen::hot_gdscript	3
-game/fc_player_row.gd::push_stale::hot_gdscript	3
 game/fc_player_row.gd::push_team::hot_gdscript	2
-game/fc_player_row.gd::push_told::hot_gdscript	4
 game/fc_player_row.gd::push_vitals::hot_gdscript	4
 game/fc_player_row.gd::push_weapon::hot_gdscript	7
 game/fc_player_row.gd::recall_spread::hot_gdscript	2
