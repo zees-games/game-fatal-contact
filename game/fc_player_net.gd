@@ -382,6 +382,7 @@ func _pull_rest(fine: bool, lap: int) -> void:
 	# Owner-only, and a bot has no owner: 33 shelf scans a bot a tick for a mask nobody receives.
 	if not _server_owned():
 		net_carry = _carry.mask(player.arsenal)
+		net_carry_hi = _carry.hi
 	lap = FcFrameProbe.lap(&"np_content", lap) if fine else 0
 
 	net_blind = player.blinded
@@ -585,7 +586,7 @@ func _push_weapons() -> void:
 	var owned: bool = identity != null and identity.predicted
 
 	if owned:
-		var changed := FcContent.apply_carry_memo(player.arsenal, net_carry, _carry_memo)
+		var changed := FcContent.apply_carry_memo(player.arsenal, net_carry, _carry_memo, net_carry_hi)
 		_follow_empty_hand(changed > 0)
 
 	# The owner's own selector is predicted; only a remote copy adopts and clicks.

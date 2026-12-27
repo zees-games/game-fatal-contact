@@ -48,12 +48,14 @@ var net_charge: int = 0
 # --- Which weapon, and what is carried ---
 
 ## The weapon in hand, as `FcContent.weapon_index`. Everybody's. `net_slot` cannot say it: the pack carries nine primaries in
-## slot 3, and a watcher must know which one to draw. Five bits, nothing on a tick it did not change.
+## slot 3, and a watcher must know which one to draw. FcContent.WEAPON_INDEX_BITS, nothing on a tick it did not change.
 var net_weapon: int = 0
 
 ## Everything carried, one bit per weapon (`FcContent.carry_mask`), filling a connected client's own arsenal. OWNER ONLY: what
 ## somebody carries in the slots they are not holding is information an opponent should not have.
 var net_carry: int = 0
+## Carry word 1 (`FcContent.CARRY_WIRE_BITS` onward), owner only as [member net_carry].
+var net_carry_hi: int = 0
 
 # --- An administrator's marks, from FcModTools ---
 
@@ -119,6 +121,7 @@ func _register_net_vars() -> void:
 	# Appended last, so every var above keeps its place. VARINT: a balance has no ceiling here.
 	replicate(&"net_app_points_on", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	replicate(&"net_app_points", GSNetVar.Type.VARINT).to_owner_only().server_driven()
+	replicate(&"net_carry_hi", GSNetVar.Type.UINT).bits(FcContent.CARRY_WIRE_BITS).to_owner_only()
 	replicate(&"net_chute", GSNetVar.Type.BOOL).to_owner_only().server_driven()
 	_assign_state_groups()
 
@@ -134,7 +137,7 @@ func _assign_state_groups() -> void:
 	var combat := {}
 	for spec in GSCombatNetSync.specs():
 		combat[spec["property"]] = true
-	var weapons := {&"net_weapon": true, &"net_carry": true}
+	var weapons := {&"net_weapon": true, &"net_carry": true, &"net_carry_hi": true}
 	for spec in AwWeaponNet.all_specs() + AwWeaponNet.charge_specs() + GSWeaponNetSync.fire_mode_specs(false) + GSWeaponNetSync.fitting_specs():
 		weapons[spec["property"]] = true
 	var groups := PackedByteArray()

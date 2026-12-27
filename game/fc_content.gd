@@ -205,8 +205,8 @@ static func weapon_table() -> Dictionary:
 # server names its weapon packs at sign-on and the client takes that list (`fc_weapon_packs.gd`), so the list is
 # the same list on both, and a number is five bits where a StringName would be a string.
 
-## Bits a weapon index takes: room for the pack's twenty-seven and four more.
-const WEAPON_INDEX_BITS := 6
+## Bits a weapon index takes: 255 wire ids (the packs together ship over a hundred).
+const WEAPON_INDEX_BITS := 8
 
 
 ## [param id]'s wire number, or 0 for nothing and for anything the pack does not define.
@@ -223,18 +223,19 @@ static func weapon_at(index: int) -> StringName:
 
 
 ## Bits the carried set takes in a snapshot, whatever packs this machine has: a client without an optional weapon pack
-## must read the same layout as the server that has it. The most a positive int holds.
+## must read the same layout as the server that has it. The set travels as two words of this many bits, word 0 in
+## [member FcPlayerNet.net_carry] and word 1 in [member FcPlayerNet.net_carry_hi]: 126 wire ids.
 const CARRY_WIRE_BITS := 63
 
 
-## Bits of the carried set this machine can name: one per weapon in its packs.
-static func carry_bits() -> int:
-	return mini(Roles.wire_ids().size(), CARRY_WIRE_BITS)
+## Bits of carry word [param word] this machine can name: one per wire id in its range, 0 past the end.
+static func carry_bits(word: int = 0) -> int:
+	return clampi(Roles.wire_ids().size() - word * CARRY_WIRE_BITS, 0, CARRY_WIRE_BITS)
 
 
-## Every bit [method carry_mask] can set.
-static func carry_full() -> int:
-	return (1 << carry_bits()) - 1
+## Every bit [method carry_mask] can set in word [param word].
+static func carry_full(word: int = 0) -> int:
+	return (1 << carry_bits(word)) - 1
 
 
 ## Whether [method apply_carry] checks in one pass that nothing needs giving or taking before the full
@@ -244,8 +245,9 @@ static var carry_fast := true
 
 
 ## Whether [param arsenal] is ready and carries exactly [param mask].
-static func carries_exactly(arsenal: GSWeaponArsenal, mask: int) -> bool:
-	return arsenal != null and arsenal.is_ready() and carry_mask(arsenal) == mask & carry_full()
+static func carries_exactly(arsenal: GSWeaponArsenal, mask: int, mask_hi: int = 0) -> bool:
+	return arsenal != null and arsenal.is_ready() and carry_mask(arsenal) == mask & carry_full() \
+		and carry_mask(arsenal, 1) == mask_hi & carry_full(1)
 
 
 ## [method apply_carry] for a caller that applies a mask every frame (a client's own player): [param memo],
@@ -253,22 +255,22 @@ static func carries_exactly(arsenal: GSWeaponArsenal, mask: int) -> bool:
 ## was last found to carry, and while all three hold nothing is scanned at all (the revision moves on every
 ## give, take, drop, refit, ammo change and restore). Plain [method apply_carry] without the revision (gs-weapon
 ## before API 51) or with [member carry_fast] off.
-static func apply_carry_memo(arsenal: GSWeaponArsenal, mask: int, memo: Array) -> int:
+static func apply_carry_memo(arsenal: GSWeaponArsenal, mask: int, memo: Array, mask_hi: int = 0) -> int:
 	if not carry_fast or arsenal == null or not arsenal.has_method(&"revision"):
-		return apply_carry(arsenal, mask)
+		return apply_carry(arsenal, mask, mask_hi)
 	var id := arsenal.get_instance_id()
-	if memo.size() == 3 and memo[0] == id and memo[2] == mask and memo[1] == int(arsenal.call(&"revision")):
+	if memo.size() == 4 and memo[0] == id and memo[2] == mask and memo[3] == mask_hi and memo[1] == int(arsenal.call(&"revision")):
 		return 0
-	var changed := apply_carry(arsenal, mask)
-	if carries_exactly(arsenal, mask):
-		memo.assign([id, int(arsenal.call(&"revision")), mask])
+	var changed := apply_carry(arsenal, mask, mask_hi)
+	if carries_exactly(arsenal, mask, mask_hi):
+		memo.assign([id, int(arsenal.call(&"revision")), mask, mask_hi])
 	else:
 		memo.clear()
 	return changed
 
 
-## Everything [param arsenal] carries, one bit per weapon.
-static func carry_mask(arsenal: GSWeaponArsenal) -> int:
+## Everything [param arsenal] carries of carry word [param word], one bit per weapon.
+static func carry_mask(arsenal: GSWeaponArsenal, word: int = 0) -> int:
 	if arsenal == null:
 		return 0
 
@@ -276,11 +278,12 @@ static func carry_mask(arsenal: GSWeaponArsenal) -> int:
 	# per ~30 ids: 123 us of a 201 us pull on PH, every client frame and every server tick per person).
 	# `weapons_in` is the arsenal's carried set (the one `carried_weight` sums); a bit set twice is set once.
 	var mask := 0
-	var bits := carry_bits()
+	var bits := carry_bits(word)
+	var first := word * CARRY_WIRE_BITS
 
 	for s: int in arsenal.slots():
 		for w: GSWeaponSlot in arsenal.weapons_in(s):
-			var i := Roles.wire_index(w.id())
+			var i := Roles.wire_index(w.id()) - first
 			if i >= 0 and i < bits:
 				mask |= 1 << i
 
@@ -288,13 +291,13 @@ static func carry_mask(arsenal: GSWeaponArsenal) -> int:
 
 
 ## [method carry_mask] the slow way, one `carries` per wire id: what a suite holds the fast one to.
-static func carry_mask_by_id(arsenal: GSWeaponArsenal) -> int:
+static func carry_mask_by_id(arsenal: GSWeaponArsenal, word: int = 0) -> int:
 	if arsenal == null:
 		return 0
 	var mask := 0
 	var ids := Roles.wire_ids()
-	for i in range(carry_bits()):
-		if arsenal.carries(ids[i]):
+	for i in range(carry_bits(word)):
+		if arsenal.carries(ids[word * CARRY_WIRE_BITS + i]):
 			mask |= 1 << i
 	return mask
 
@@ -317,27 +320,30 @@ static func carry_mask_by_id(arsenal: GSWeaponArsenal) -> int:
 ## all but a handful of frames) gives and takes nothing in the full pass either, so [method carry_mask]'s
 ## one pass over the carried weapons answers instead of two catalogue scans of every wire id (141 us a
 ## call on PH). headless_roles holds the two ways together over random sequences.
-static func apply_carry(arsenal: GSWeaponArsenal, mask: int) -> int:
+static func apply_carry(arsenal: GSWeaponArsenal, mask: int, mask_hi: int = 0) -> int:
 	if arsenal == null or not arsenal.is_ready():
 		return 0
-	if carry_fast and carry_mask(arsenal) == mask & carry_full():
+	if carry_fast and carries_exactly(arsenal, mask, mask_hi):
 		return 0
 
 	var ids := Roles.wire_ids()
 	var changed := 0
 
-	for i in range(carry_bits()):
+	var count := mini(ids.size(), 2 * CARRY_WIRE_BITS)
+	for i in range(count):
 		var def := arsenal.catalogue.get_def(ids[i]) if arsenal.catalogue != null else null
 		if def == null:
 			continue
 
 		var held := arsenal.slot_at(def.slot)
-		if (mask & (1 << i)) == 0 and held != null and held.id() == ids[i]:
+		var word := mask if i < CARRY_WIRE_BITS else mask_hi
+		if (word & (1 << (i % CARRY_WIRE_BITS))) == 0 and held != null and held.id() == ids[i]:
 			var _taken := arsenal.take(def.slot)
 			changed += 1
 
-	for i in range(carry_bits()):
-		if (mask & (1 << i)) != 0 and not arsenal.carries(ids[i]):
+	for i in range(count):
+		var word := mask if i < CARRY_WIRE_BITS else mask_hi
+		if (word & (1 << (i % CARRY_WIRE_BITS))) != 0 and not arsenal.carries(ids[i]):
 			if arsenal.give(ids[i]).ok:
 				changed += 1
 
