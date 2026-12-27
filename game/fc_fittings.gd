@@ -84,7 +84,7 @@ static func adopt(arsenal: GSWeaponArsenal, fittings: Dictionary) -> void:
 	else:
 		arsenal.set_meta(WORN_META, fittings.duplicate())
 		# A bound static method: a lambda holding the arsenal would keep it alive through its own signal.
-		var _connected := arsenal.carried_changed.connect(_follow.bind(weakref(arsenal)))
+		var _connected := arsenal.carried_changed.connect(_wear_given.bind(weakref(arsenal)))
 	var _changed := apply_to(arsenal, arsenal.get_meta(WORN_META))
 
 
@@ -124,7 +124,7 @@ static func apply_to(arsenal: GSWeaponArsenal, fittings: Dictionary) -> int:
 	return changed
 
 
-static func _follow(arsenal_ref: WeakRef) -> void:
+static func _wear_given(arsenal_ref: WeakRef) -> void:
 	var arsenal := arsenal_ref.get_ref() as GSWeaponArsenal
 	if arsenal != null:
 		var _changed := apply_to(arsenal, arsenal.get_meta(WORN_META, {}))
