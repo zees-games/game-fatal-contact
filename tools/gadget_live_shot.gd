@@ -69,10 +69,10 @@ func _arm(gun: StringName, mount: StringName = &"", attachment: StringName = &""
 		_say(false, "%s is in the catalogue" % gun)
 		return false
 	if attachment != &"":
-		var fitting := GSWeaponFitting.new()
+		var fitting := GSWeaponFitting.make(def.id)
 		fitting.fit(mount, attachment)
 		var fitted: GSResult = me.arsenal.fit(def.slot, fitting)
-		_say(fitted.ok, "%s takes %s" % [gun, attachment])
+		_say(fitted.ok, "%s takes %s %s" % [gun, attachment, "" if fitted.ok else str(fitted.error)])
 	me.arsenal.equip(def.slot)
 	await _frames(150)
 	var held: bool = me.arsenal.current() != null and me.arsenal.current().def.id == gun
@@ -161,13 +161,23 @@ func _claymore() -> void:
 	bot.health.invulnerable = true
 
 
+## Offline the lock HUD stays idle (no net bridge), so the two lock checks fail here: try them on a hosted match.
 func _lock(game: Node, gun: StringName, vehicle_id: StringName, up: float) -> void:
+	if not game.vehicles_on:
+		game.vehicles_on = true
+		game.sync_vehicles()
+	if game.vehicles != null and game.vehicles.spawner == null:
+		game.vehicles.build()
 	if game.vehicles == null or game.vehicles.spawner == null:
 		_say(false, "%s: the match has no vehicle spawner" % gun)
 		return
 	var yaw: float = me.controller.state.yaw
-	var at: Vector3 = _ahead(35.0) + Vector3.UP * (up + 1.0)
+	var at: Vector3 = _ahead(22.0) + Vector3.UP * (up + 1.0)
 	var made: Variant = game.vehicles.spawner.spawn(vehicle_id, at)
+	# Held where it spawned: this is the lock being tried, not the ground under a windowed offline match.
+	for vehicle: Object in game.vehicles.all_vehicles():
+		if vehicle.node != null:
+			vehicle.node.set(&"freeze", true)
 	await _frames(30)
 	var target: Node3D = null
 	for vehicle: Object in game.vehicles.all_vehicles():
