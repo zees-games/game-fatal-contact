@@ -89,20 +89,10 @@ static func _gone(field: GSPropPhysField) -> Array[int]:
 	return out
 
 
-func _body(a: Dictionary) -> void:
-	_section("both ends build the map's props")
-	_check(_game.change_map(FcMap.by_id(MAP)).ok, "the server moves to %s" % MAP)
-	if not _check(_game.map_props != null, "the server has its props"):
-		return
-	var field: GSPropPhysField = _game.map_props.field
-	var copy := _follow(a)
-	if not _check(copy != null and copy.bodies().size() == field.bodies().size(), "the client has as many", str(field.bodies().size())):
-		return
-	var unlike := 0
+## How many hulls a prop replaced are still solid under [param roots].
+static func _still_solid(roots: Array) -> int:
 	var solid := 0
-	for i in field.bodies().size():
-		unlike += 1 if _shapes(field.bodies()[i]) != _shapes(copy.bodies()[i]) or _shapes(copy.bodies()[i]).is_empty() else 0
-	for root: Node in [_game.map.collision_root, (a["game"] as FcGame).map.collision_root]:
+	for root: Node in roots:
 		var replaced := {}
 		for hulls: Array in root.get_meta(&"phys_hulls"):
 			for points: PackedVector3Array in hulls:
@@ -111,6 +101,25 @@ func _body(a: Dictionary) -> void:
 			var shape := node as CollisionShape3D
 			if shape != null and not shape.disabled and shape.shape is ConvexPolygonShape3D:
 				solid += 1 if replaced.has((shape.shape as ConvexPolygonShape3D).points) else 0
+	return solid
+
+
+func _body(a: Dictionary) -> void:
+	_section("both ends build the map's props")
+	_check(_game.change_map(FcMap.by_id(MAP)).ok, "the server moves to %s" % MAP)
+	# No warmup or countdown: nobody can be hurt in either.
+	_game.match_node.rules.warmup_sec = 0.0
+	_game.match_node.rules.countdown_sec = 0.0
+	if not _check(_game.map_props != null, "the server has its props"):
+		return
+	var field: GSPropPhysField = _game.map_props.field
+	var copy := _follow(a)
+	if not _check(copy != null and copy.bodies().size() == field.bodies().size(), "the client has as many", str(field.bodies().size())):
+		return
+	var unlike := 0
+	for i in field.bodies().size():
+		unlike += 1 if _shapes(field.bodies()[i]) != _shapes(copy.bodies()[i]) or _shapes(copy.bodies()[i]).is_empty() else 0
+	var solid := _still_solid([_game.map.collision_root, (a["game"] as FcGame).map.collision_root])
 	_check(unlike == 0, "every prop has the same shape on both ends", "%d differ" % unlike)
 	_check(solid == 0, "no hull a prop replaced is still solid", "%d are" % solid)
 	_done()
@@ -133,6 +142,7 @@ func _body(a: Dictionary) -> void:
 	_game.combat_feel.ballistics.set(&"enabled", false)
 	var _s := _game.add_player(SHOOTER, "Shooter")
 	var _v := _game.add_player(VICTIM, "Victim")
+	await _until(func() -> bool: return _game.match_node.state == GSMatch.State.LIVE, 12.0)
 	await _wait_game(1.0)
 	var line := _line_to(field, 0)
 	if _check(not line.is_empty(), "the server's trace stops on the cart"):
@@ -150,13 +160,14 @@ func _body(a: Dictionary) -> void:
 	var barrel := field.bodies()[31].global_position
 	_game.player_for(SHOOTER).spawn(Transform3D(Basis(), barrel - line[1] * 12.0 + Vector3.UP * 0.2), 1)
 	_game.player_for(VICTIM).spawn(Transform3D(Basis(), barrel - line[1] * 2.5 + Vector3.UP * 0.2), 1)
+	_game.end_spawn_protection(SHOOTER)
+	_game.end_spawn_protection(VICTIM)
 	var hurt := []
 	var _d := _game.combat.damage_applied.connect(func(d: GSDamage) -> void: hurt.append(d))
+	_watch_blasts()
 	_shoot(line, 200.0)
 	var off := await _until(func() -> bool: return _booms.size() >= 2, 12.0)
 	print("    explosions (id, at, damage, radius, by): %s" % str(_booms))
-	for d: GSDamage in hurt:
-		print("    damage: %s" % str(d.to_dict() if d.has_method(&"to_dict") else d))
 	_check(not _booms.is_empty() and int(_booms[0][0]) == 31, "the shot barrel explodes")
 	_check(off, "and sets off the one beside it", "%d exploded" % _booms.size())
 	_check(not _booms.is_empty() and int(_booms[0][4]) == SHOOTER, "the shooter is who did it")
@@ -191,6 +202,20 @@ func _afterwards(field: GSPropPhysField, copy: GSPropPhysField) -> void:
 	_check(_game.change_map(FcMap.dm_box()).ok and _game.map_props == null, "a map without props has none")
 	await _wait_game(0.5)
 	_done()
+
+
+## Says what became of each explosion: who it reached, what was refused and why, and where the victim stood.
+func _watch_blasts() -> void:
+	var _r := _game.combat.shot_refused.connect(func(shot: GSShot, why: String) -> void:
+		print("    refused shot %s: %s" % [shot.weapon_id, why]))
+	var _s := _game.combat.shot_resolved.connect(func(shot: GSShot) -> void:
+		if shot.weapon_id != &"barrel":
+			return
+		var near := _game.combat.hitboxes_of(VICTIM).closest_point(shot.impacts[0])
+		print("    blast at %s, victim's nearest point %s, in sight %s, protected %s" % [shot.impacts[0], near,
+			_game.combat.trace.line_of_sight(shot.impacts[0], near), _game.player_for(VICTIM).health.is_protected(_game.current_tick())])
+		for d in shot.damages:
+			print("      %s" % d.describe()))
 
 
 ## A clear line onto prop [param id] from two and a half metres off: [from, direction], or empty.
