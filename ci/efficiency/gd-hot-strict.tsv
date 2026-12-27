@@ -229,17 +229,12 @@ game/fc_kill_pov.gd::mark_replay_camera::unported_gdscript	2
 game/fc_kill_pov_arms.gd::_arms_pick::unported_gdscript	10
 game/fc_kill_pov_arms.gd::_begin_arms::unported_gdscript	15
 game/fc_kill_pov_arms.gd::_finish_arms::unported_gdscript	7
-game/fc_kill_pov_arms.gd::_fit_now::unported_gdscript	7
 game/fc_kill_pov_arms.gd::_hide_until_fitted::unported_gdscript	2
 game/fc_kill_pov_arms.gd::_new_arms::unported_gdscript	10
 game/fc_kill_pov_arms.gd::_set_arms_aside::unported_gdscript	5
 game/fc_kill_pov_arms.gd::_worn::unported_gdscript	1
 game/fc_kill_pov_arms.gd::killer_of::unported_gdscript	14
 game/fc_kill_pov_arms.gd::look_for::unported_gdscript	7
-game/fc_kill_pov_lens.gd::_kick::unported_gdscript	5
-game/fc_kill_pov_lens.gd::_kick_script::unported_gdscript	5
-game/fc_kill_pov_lens.gd::_native_lens::unported_gdscript	5
-game/fc_kill_pov_lens.gd::_rest_lens::unported_gdscript	3
 game/fc_kill_pov_port_release.gd::_ask_at::unported_gdscript	3
 game/fc_kill_pov_port_release.gd::_release::unported_gdscript	8
 game/fc_kill_pov_port_release.gd::later::unported_gdscript	2
@@ -247,8 +242,6 @@ game/fc_kill_pov_recoil.gd::_ballistics::unported_gdscript	4
 game/fc_kill_pov_recoil.gd::_interval::unported_gdscript	4
 game/fc_kill_pov_recoil.gd::_one::unported_gdscript	24
 game/fc_kill_pov_recoil.gd::shots::unported_gdscript	18
-game/fc_kill_pov_view.gd::_other_recorded::unported_gdscript	4
-game/fc_kill_pov_view.gd::_replay_shots::unported_gdscript	4
 game/fc_kill_pov_warm.gd::begin_killer_gun::unported_gdscript	12
 game/fc_killcam_bodies.gd::hz_for::unported_gdscript	3
 game/fc_killview_server.gd::_eyes::unported_gdscript	8

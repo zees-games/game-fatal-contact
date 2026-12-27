@@ -297,7 +297,6 @@ game/fc_kill_pov_view.gd::mount::alloc	1
 game/fc_kill_pov_view.gd::mount::dynamic_call	8
 game/fc_kill_pov_view.gd::parked::alloc	1
 game/fc_kill_pov_view.gd::parked::untyped_array	2
-game/fc_kill_pov_view.gd::present::untyped_array	1
 game/fc_kill_pov_view.gd::warm::alloc	1
 game/fc_kill_pov_view.gd::warm::untyped_array	1
 game/fc_kill_pov_view.gd::warm_meshes::untyped_array	1

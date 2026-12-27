@@ -593,7 +593,6 @@ game/fc_kill_pov.gd::aux_of::hot_gdscript	3
 game/fc_kill_pov.gd::aux_of_tick::hot_gdscript	12
 game/fc_kill_pov.gd::fill_aux::hot_gdscript	38
 game/fc_kill_pov.gd::marks_of::hot_gdscript	5
-game/fc_kill_pov.gd::step_out::hot_gdscript	15
 game/fc_kill_pov.gd::watch_recoil::hot_gdscript	10
 game/fc_kill_pov.gd::weapon_hash::hot_gdscript	5
 game/fc_kill_pov_arms.gd::_live::hot_gdscript	1
@@ -601,17 +600,14 @@ game/fc_kill_pov_arms.gd::_park_arms::hot_gdscript	10
 game/fc_kill_pov_arms.gd::_prune_arms::hot_gdscript	3
 game/fc_kill_pov_arms.gd::_resume_arms::hot_gdscript	5
 game/fc_kill_pov_arms.gd::_step_arms::hot_gdscript	12
-game/fc_kill_pov_recoil.gd::step::hot_gdscript	3
 game/fc_kill_pov_view.gd::_end::hot_gdscript	35
 game/fc_kill_pov_view.gd::_fire_fx::hot_gdscript	11
 game/fc_kill_pov_view.gd::_fired::hot_gdscript	4
 game/fc_kill_pov_view.gd::_held_rig::hot_gdscript	24
 game/fc_kill_pov_view.gd::_holds::hot_gdscript	4
 game/fc_kill_pov_view.gd::_holds_current::hot_gdscript	4
-game/fc_kill_pov_view.gd::_hud::hot_gdscript	15
 game/fc_kill_pov_view.gd::_killer_look::hot_gdscript	4
 game/fc_kill_pov_view.gd::_mount_arms::hot_gdscript	37
-game/fc_kill_pov_view.gd::_move_hands::hot_gdscript	23
 game/fc_kill_pov_view.gd::_new_crosshair::hot_gdscript	5
 game/fc_kill_pov_view.gd::_new_fx::hot_gdscript	4
 game/fc_kill_pov_view.gd::_new_hands::hot_gdscript	7
@@ -629,7 +625,6 @@ game/fc_kill_pov_view.gd::park_held::hot_gdscript	10
 game/fc_kill_pov_view.gd::parked::hot_gdscript	5
 game/fc_kill_pov_view.gd::prepare_killer_arms::hot_gdscript	16
 game/fc_kill_pov_view.gd::prepare_spare::hot_gdscript	1
-game/fc_kill_pov_view.gd::present::hot_gdscript	24
 game/fc_kill_pov_view.gd::rig_cap::hot_gdscript	1
 game/fc_kill_pov_view.gd::warm::hot_gdscript	4
 game/fc_kill_pov_warm.gd::_can_hold::hot_gdscript	8
