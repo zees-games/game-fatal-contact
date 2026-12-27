@@ -49,7 +49,7 @@ game/fc_bot_trigger.gd::press::unported_gdscript	8
 game/fc_bots_world.gd::release::unported_gdscript	4
 game/fc_bots_world_nav.gd::_has_ride_cache::unported_gdscript	1
 game/fc_client.gd::_draw_past_the_sky::unported_gdscript	14
-game/fc_client.gd::_present_bodies::unported_gdscript	47
+game/fc_client.gd::_present_bodies::unported_gdscript	31
 game/fc_client.gd::_present_frame::unported_gdscript	50
 game/fc_client.gd::cycle_scope_zoom::unported_gdscript	4
 game/fc_client_bots.gd::_drive_bots::unported_gdscript	26
@@ -392,7 +392,7 @@ game/fc_net_bridge_link.gd::link_rtt_ms::unported_gdscript	1
 game/fc_net_bridge_link.gd::remove_bot::unported_gdscript	14
 game/fc_net_bridge_link.gd::send_request::unported_gdscript	7
 game/fc_net_bridge_players.gd::_own_net::unported_gdscript	9
-game/fc_net_bridge_players.gd::ensure_game_ticked::unported_gdscript	25
+game/fc_net_bridge_players.gd::ensure_game_ticked::unported_gdscript	24
 game/fc_net_bridge_players.gd::mark_ready::unported_gdscript	14
 game/fc_net_bridge_players.gd::server_tick::unported_gdscript	20
 game/fc_net_carry.gd::mask::unported_gdscript	16
@@ -405,7 +405,7 @@ game/fc_net_knives.gd::_knife_body::unported_gdscript	4
 game/fc_net_knives.gd::_send_knives_signon::unported_gdscript	7
 game/fc_net_panes.gd::_send_event::unported_gdscript	1
 game/fc_net_panes.gd::_send_panes_signon::unported_gdscript	5
-game/fc_net_pull_batch.gd::pull_all::unported_gdscript	60
+game/fc_net_pull_batch.gd::pull_all::unported_gdscript	24
 game/fc_net_unsent.gd::replay::unported_gdscript	1
 game/fc_net_vehicles.gd::mirrored::unported_gdscript	4
 game/fc_net_weapon_drops.gd::_send_weapon_drops_signon::unported_gdscript	5
@@ -456,7 +456,6 @@ game/fc_player_clip_rows.gd::_clip_arm::unported_gdscript	27
 game/fc_player_clip_rows.gd::_clip_figure_plain::unported_gdscript	5
 game/fc_player_clip_rows.gd::_clip_step::unported_gdscript	12
 game/fc_player_clip_rows.gd::_clip_take_back::unported_gdscript	13
-game/fc_player_clip_rows.gd::_clips_native::unported_gdscript	3
 game/fc_player_figure.gd::_carry_styles_high::unported_gdscript	12
 game/fc_player_figure.gd::_head_high::unported_gdscript	10
 game/fc_player_figure.gd::set_riding::unported_gdscript	9
@@ -465,7 +464,7 @@ game/fc_player_net.gd::_pull_owner_extras::unported_gdscript	3
 game/fc_player_net.gd::_push_owner_extras::unported_gdscript	3
 game/fc_player_rest_batch.gd::_rows_animate::unported_gdscript	26
 game/fc_player_rest_batch.gd::_rows_clip_arm::unported_gdscript	6
-game/fc_player_rest_batch.gd::_rows_done::unported_gdscript	12
+game/fc_player_rest_batch.gd::_rows_done::unported_gdscript	11
 game/fc_player_sim.gd::_post_head::unported_gdscript	10
 game/fc_player_sim.gd::_post_tail::unported_gdscript	48
 game/fc_presentation_blast_sound.gd::recorded::unported_gdscript	13

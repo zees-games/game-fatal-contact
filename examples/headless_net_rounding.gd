@@ -4,7 +4,6 @@ extends "headless_net_base.gd"
 ## EXPECTED_CHECKS is this suite's own total (the base class's CHECKS belongs to headless_net).
 const EXPECTED_CHECKS := 57
 const EXPECTED_SECTIONS := 4
-const FcNetPullNative := preload("../game/fc_net_pull_native.gd")
 const FcNetPullOwn := preload("../game/fc_net_pull_own.gd")
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
 ## Pulls compared between the script and the one gs-sim call, each from its own state.
@@ -162,7 +161,6 @@ func _test_own_pull_matches_script() -> void:
 	var state := net.player.controller.state
 	var rig: Object = net.player.weapons
 	var slot: Object = rig.arsenal.current()
-	var enabled := FcNetPullNative.enabled
 	var own := FcNetPullOwn.native
 	var native := 0
 	var apart := ""
@@ -180,11 +178,11 @@ func _test_own_pull_matches_script() -> void:
 		if slot != null:
 			slot.magazine = rng.randi() % 30
 		var before := _pulled(net, names)
-		FcNetPullNative.enabled = false
+		FcNetPullOwn.native = null  # the script pull
 		net.pull()
 		var script := _pulled(net, names)
 		_put_back(net, names, before)
-		FcNetPullNative.enabled = true
+		FcNetPullOwn.native = own
 		net.net_carry = -7
 		net.net_carry_hi = -7
 		if own != null and own.run(net, FcWeaponRoles.wire_ids(), FcPlayerNet.hold_subquantum, GSFpsNetSync.timer_scale):
@@ -195,7 +193,6 @@ func _test_own_pull_matches_script() -> void:
 		for k in got.size():
 			if apart.is_empty() and var_to_bytes(got[k]) != var_to_bytes(script[k]):
 				apart = "pull %d, %s: %s, script %s" % [i, names[k] if k < names.size() else "state", got[k], script[k]]
-	FcNetPullNative.enabled = enabled
 	_check(apart.is_empty(), "the fields and the state are the script's", apart)
 	var here := own != null
 	_check(native == (OWN_PULLS if here else 0), "every pull ran in the one call" if here else "this gs-sim has no GSSimOwnPull.run: script",

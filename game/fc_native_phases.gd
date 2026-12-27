@@ -28,8 +28,7 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
 	{"id": "shots", "cvars": ["sv_native_shots"],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native", "sv_net_pull_native", "sv_net_pull_weapons_native",
-		"sv_net_pull_content_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
+	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 

@@ -4,12 +4,9 @@ const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
 const FcPlayerNet := preload("../game/fc_player_net.gd")
-const FcNetPullNative := preload("../game/fc_net_pull_native.gd")
-const FcNetPullWeapons := preload("../game/fc_net_pull_weapons.gd")
 const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
 const FcNetPullRoster := preload("../game/fc_net_pull_roster.gd")
-const MoveParity := preload("headless_netpull_native_parity.gd")
-const WeaponParity := preload("headless_netpull_weapons_parity.gd")
+const Seeds := preload("net_pull_seeds.gd")
 
 ## The batched pull (FcNetPullBatch, gs-sim's GSSimNetPullRoster) writes every replicated net_* field, the identity's relevance and aim and
 ## the snapshot state bytes as each player's own FcPlayerNet.pull does, to the bit, over seeded bots and people, arsenals, rigs and
@@ -18,15 +15,13 @@ const WeaponParity := preload("headless_netpull_weapons_parity.gd")
 const ROUNDS := 4000
 const SEED := 6262
 const PLAYERS := 6
-## [max_speed, velocity_bits, yaw_bits, pitch_bits]: MoveParity.WIRES, then a velocity width only the script handles.
+## [max_speed, velocity_bits, yaw_bits, pitch_bits]: the defaults, other widths, then a velocity width only the script handles.
 const WIRES := [[0.0, 0, 0, 0], [100.0, 12, 0, 0], [40.0, 10, 9, 8], [300.0, 16, 12, 16], [10.0, 1, 1, 1], [100.0, 63, 16, 16]]
 const DECLINED := 5
 const CONTINUED := 2000
 
 var _checks := 0
 var _failed := 0
-var _move := MoveParity.new()
-var _weapon := WeaponParity.new()
 var _fields: Array[StringName] = []
 var _base: Array = []
 
@@ -61,17 +56,15 @@ func _run() -> void:
 	var configs: Array = []
 	_make_nets(game, nets, configs)
 
-	var native := FcNetPullBatch.native() != null and FcNetPullRoster.new().ready() != null and FcNetPullNative.native_pack() != null and FcNetPullWeapons.native() != null
+	var native := FcNetPullBatch.native() != null and FcNetPullRoster.new().ready() != null
 	if not native:
 		print("gs-sim has no whole GSSimNetPullRoster: only the per-player lanes are exercised")
-	var was := [FcPlayerNet.hold_subquantum, FcNetPullNative.enabled, FcNetPullWeapons.weapons_enabled, FcNetPullWeapons.content_enabled]
+	var was := FcPlayerNet.hold_subquantum
 	_compare(nets, configs, native, was)
 	for net: FcPlayerNet in nets:
 		net.identity.free()
 		net.free()
-	_move.free()
-	_weapon.free()
-	var expected := 6 if native else 5
+	var expected := 5 if native else 4
 	var ok := _failed == 0 and _checks == expected
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, expected])
 	get_tree().quit(0 if ok else 1)
@@ -101,22 +94,18 @@ func _make_nets(game: FcGame, nets: Array, configs: Array) -> void:
 
 
 ## Runs the rounds and the kept ticks, puts the switches back to [param was] and checks what they found.
-func _compare(nets: Array, configs: Array, native: bool, was: Array) -> void:
+func _compare(nets: Array, configs: Array, native: bool, was: bool) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	var run := _rounds(nets, configs, rng, native)
-	var differ: Array = run[0]
+	var differ: int = run[0]
 	var first: String = run[1]
 	var batched: int = run[2]
 	var expect_batched: int = run[3]
 	var went_on := _continue(nets, configs, rng)
-	FcPlayerNet.hold_subquantum = was[0]
-	FcNetPullNative.enabled = was[1]
-	FcNetPullWeapons.weapons_enabled = was[2]
-	FcNetPullWeapons.content_enabled = was[3]
+	FcPlayerNet.hold_subquantum = was
 	print("  %d rounds of %d players, %d player pulls through the batch" % [ROUNDS, PLAYERS, batched])
-	_check(differ[0] == 0, "batch net_* equal each player's script pull to the bit", "%d differ; %s" % [differ[0], first])
-	_check(differ[1] == 0, "and each player's native pull", "%d differ; %s" % [differ[1], first])
+	_check(differ == 0, "batch net_* equal each player's script pull to the bit", "%d differ; %s" % [differ, first])
 	_check(went_on[0] == 0 and went_on[1] > 0, "kept rows still equal the script tick after tick, writing only what changed",
 			"%d of %d ticks differ, %d held a value; %s" % [went_on[0], CONTINUED, went_on[1], went_on[2]])
 	if native:
@@ -125,9 +114,9 @@ func _compare(nets: Array, configs: Array, native: bool, was: Array) -> void:
 		_bench(nets, configs, rng)
 
 
-## [constant ROUNDS] seeded rounds in three lanes (batch, script, per-player natives): [differences per other lane, the first, players batched, players the batch should take].
+## [constant ROUNDS] seeded rounds in two lanes (batch, script): [differences, the first, players batched, players the batch should take].
 func _rounds(nets: Array, configs: Array, rng: RandomNumberGenerator, native: bool) -> Array:
-	var differ := [0, 0]
+	var differ := 0
 	var first := ""
 	var batched := 0
 	var expect_batched := 0
@@ -135,10 +124,9 @@ func _rounds(nets: Array, configs: Array, rng: RandomNumberGenerator, native: bo
 		FcPlayerNet.hold_subquantum = i % 11 != 0
 		var start := rng.state
 		var lanes: Array = []
-		for lane in 3:
+		for lane in 2:
 			rng.state = start
 			_seed_round(nets, configs, rng, i, i % 2 == 0)
-			_set_natives(lane != 1)
 			if lane == 0:
 				var before := FcNetPullRoster.pulls
 				var _n := FcNetPullBatch.pull_all(nets, i)
@@ -152,11 +140,10 @@ func _rounds(nets: Array, configs: Array, rng: RandomNumberGenerator, native: bo
 				if FcPlayerNet.hold_subquantum and (i + k) % WIRES.size() == DECLINED:
 					continue
 				expect_batched += 1
-		for other in 2:
-			if var_to_bytes(lanes[0]) != var_to_bytes(lanes[other + 1]):
-				differ[other] += 1
-				if first == "":
-					first = "round %d vs %s: %s" % [i, ["script", "native"][other], _first_diff(lanes[0], lanes[other + 1])]
+		if var_to_bytes(lanes[0]) != var_to_bytes(lanes[1]):
+			differ += 1
+			if first == "":
+				first = "round %d: %s" % [i, _first_diff(lanes[0], lanes[1])]
 	return [differ, first, batched, expect_batched]
 
 
@@ -166,12 +153,12 @@ func _seed_round(nets: Array, configs: Array, rng: RandomNumberGenerator, at: in
 	for k in nets.size():
 		var net: FcPlayerNet = nets[k]
 		var wire: Array = WIRES[(at + k) % WIRES.size()]
-		_move._configure(net, configs[k], wire)
+		Seeds.configure(net, configs[k], wire)
 		var state: GSFpsState = net.player.controller.state
-		_move._randomize(state, rng)
-		var held := _move._held(state, rng, wire)
+		Seeds.movement(state, rng)
+		var held := Seeds.held(state, rng, wire)
 		var arsenal: GSWeaponArsenal = net.player.arsenal
-		net.player.windup = _weapon._randomize(net.player.weapons, arsenal, arsenal._slots.keys(), rng)
+		net.player.windup = Seeds.weapon(net.player.weapons, arsenal, arsenal._slots.keys(), rng)
 		for f in _fields.size():
 			var v: Variant = _base[f]
 			match typeof(v):
@@ -182,8 +169,8 @@ func _seed_round(nets: Array, configs: Array, rng: RandomNumberGenerator, at: in
 				TYPE_FLOAT:
 					v = -7.0
 			net.set(_fields[f], v)
-		for f in MoveParity.FIELDS.size():
-			net.set(MoveParity.FIELDS[f], held[f])
+		for f in Seeds.FIELDS.size():
+			net.set(Seeds.FIELDS[f], held[f])
 		net._batched_tick = -1
 		net.identity.always_relevant = not poison
 		net.identity.interest_aim = Vector3(7.0, 7.0, 7.0)
@@ -220,17 +207,17 @@ func _continue(nets: Array, configs: Array, rng: RandomNumberGenerator) -> Array
 		for k in nets.size():
 			var net: FcPlayerNet = nets[k]
 			var wire: Array = WIRES[(i / 60 + k) % WIRES.size()]
-			_move._configure(net, configs[k], wire)
-			_move._configure(twins[k], twin_configs[k], wire)
+			Seeds.configure(net, configs[k], wire)
+			Seeds.configure(twins[k], twin_configs[k], wire)
 			var state: GSFpsState = net.player.controller.state
 			if i % 8 == 0:
-				_move._randomize(state, rng)
+				Seeds.movement(state, rng)
 			else:
 				state.velocity += Vector3(rng.randf_range(-0.001, 0.001), 0.0, 0.0)
 			var arsenal: GSWeaponArsenal = net.player.arsenal
 			match rng.randi() % 6:
 				0:
-					net.player.windup = _weapon._randomize(net.player.weapons, arsenal, arsenal._slots.keys(), rng)
+					net.player.windup = Seeds.weapon(net.player.weapons, arsenal, arsenal._slots.keys(), rng)
 				1:
 					net.player.weapons.fire_seq += 1
 				2:
@@ -283,29 +270,20 @@ func _make_twins(nets: Array, twins: Array, twin_configs: Array) -> void:
 		twin_configs.append(GSNetConfig.new())
 
 
-## Pulls [param nets] in the batch at [param tick] (-1: each alone through the natives), then [param twins] through the
+## Pulls [param nets] in the batch at [param tick] (-1: each alone), then [param twins] through the
 ## script from the same state: a pull rounds the state of a player somebody plays.
 func _pull_both(nets: Array, twins: Array, tick: int) -> void:
 	var before: Array[GSFpsState] = []
 	for net: FcPlayerNet in nets:
 		before.append(net.player.controller.state.duplicate_state())
-	_set_natives(true)
 	if tick >= 0:
 		var _n := FcNetPullBatch.pull_all(nets, tick)
 	else:
 		for net: FcPlayerNet in nets:
 			net.pull()
-	_set_natives(false)
 	for k in twins.size():
 		twins[k].player.controller.state.copy_from(before[k])
 		twins[k].pull()
-
-
-## The per-player pulls through gs-sim, or the script.
-func _set_natives(natives: bool) -> void:
-	FcNetPullNative.enabled = natives
-	FcNetPullWeapons.weapons_enabled = natives
-	FcNetPullWeapons.content_enabled = natives
 
 
 ## Every net_* field of every player, then its identity's relevance and aim and its snapshot state bytes (all declarations).
@@ -335,7 +313,6 @@ func _bench(nets: Array, configs: Array, rng: RandomNumberGenerator) -> void:
 	_seed_round(nets, configs, rng, 0, false)
 	FcPlayerNet.hold_subquantum = true
 	var us := []
-	_set_natives(true)
 	for lane in 2:
 		var t := Time.get_ticks_usec()
 		for tick in 4000:

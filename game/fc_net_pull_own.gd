@@ -3,7 +3,6 @@ extends RefCounted
 ## movement with its hold, weapon, exact copy and the rest, to the bit. gs-sim decides which nets it takes; this only makes it.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 
 ## A net whose script overrides one of these pulls through the script, so the override runs.
@@ -23,7 +22,4 @@ static func setup() -> Object:
 	out.setup(func(net: Object) -> bool: return not GSNativeHooks.overridden(net, load(here.path_join("fc_player_net.gd")), HOOKS, "own net pull"),
 		FcNetPullWeapons.fitted_code)
 	out.gate(FcFrameProbe, &"fine", false)
-	out.gate(FcNetPullNative, &"enabled", true)
-	out.gate(FcNetPullWeapons, &"weapons_enabled", true)
-	out.gate(FcNetPullWeapons, &"content_enabled", true)
 	return out

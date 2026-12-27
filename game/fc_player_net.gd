@@ -358,20 +358,14 @@ func pull() -> void:
 	var held_velocity := net_velocity
 	var held_yaw := net_yaw
 	var held_pitch := net_pitch
-	var native := FcNetPullNative.enabled and _native_pull.pull(self, hold_subquantum, held_velocity, held_yaw, held_pitch)
-	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, native)
-	if not native:
-		GSFpsNetSync.pull(player.controller.state, self)
-		if hold_subquantum:
-			_hold_subquantum(held_velocity, held_yaw, held_pitch)
+	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, false)
+	GSFpsNetSync.pull(player.controller.state, self)
+	if hold_subquantum:
+		_hold_subquantum(held_velocity, held_yaw, held_pitch)
 	lap = FcFrameProbe.lap(&"np_fps", lap) if fine else 0
-	# The rig's pull (gs-weapon's three, the pack's four, the knife's wind-up), with the held weapon's wire number, in
-	# one gs-sim call where cvars sv_net_pull_weapons_native and sv_net_pull_content_native allow; else the script.
-	var weapon_code := FcNetPullWeapons.pull_weapons(self, player.weapons, player.arsenal, player.windup)
-	lap = FcFrameProbe.lap(&"np_weapons", lap) if fine else 0
-
-	FcNetPullWeapons.pull_content(self, player.arsenal, weapon_code)
-	_pull_rest(fine, FcFrameProbe.lap(&"np_content", lap) if fine else 0)
+	FcNetPullWeapons.pull_script(self, player.weapons, player.arsenal, player.windup)
+	FcNetPullWeapons.pull_content(self, player.arsenal)
+	_pull_rest(fine, FcFrameProbe.lap(&"np_weapons", lap) if fine else 0)
 
 
 ## [method pull] past the movement and weapon fields: exact copy, combat, carry, the rest.
