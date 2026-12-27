@@ -128,6 +128,10 @@ func _thermal() -> void:
 	Input.action_press(&"arena_aim")
 	await _frames(90)
 	await _save("thermal_aimed")
+	var pictures := client.find_children("*", "ColorRect", true, false).filter(func(n: Node) -> bool:
+		return n.get_script() != null and str(n.get_script().resource_path).ends_with("fc_thermal_hud.gd"))
+	var picture: ColorRect = pictures[0] if not pictures.is_empty() else null
+	_say(picture != null and picture.is_visible_in_tree() and picture.get_index() > client.get("hud").scope.get_index(), "the thermal picture is drawn over the scope while aimed")
 	Input.action_release(&"arena_aim")
 	await _frames(40)
 
@@ -161,7 +165,6 @@ func _claymore() -> void:
 	bot.health.invulnerable = true
 
 
-## Offline the lock HUD stays idle (no net bridge), so the two lock checks fail here: try them on a hosted match.
 func _lock(game: Node, gun: StringName, vehicle_id: StringName, up: float) -> void:
 	if not game.vehicles_on:
 		game.vehicles_on = true

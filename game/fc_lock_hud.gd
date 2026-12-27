@@ -1,6 +1,6 @@
 extends Control
 
-## The Javelin's and Stinger's lock: held on an enemy vehicle long enough, the server is told and the next shot homes.
+## The Javelin's and Stinger's lock: held on an enemy vehicle long enough, the authority is told and the shot homes.
 ## The cone is gs-sim's (`GSSimSeeker.lock`, one call a physics tick while a launcher is in hand).
 
 const FcEvents := preload("fc_events.gd")
@@ -66,15 +66,23 @@ func _physics_process(_delta: float) -> void:
 		_told_at = now
 		var writer := GSNetWriter.new()
 		writer.write_varint(mark)
-		bridge.send_request(FcEvents.Ask.LOCK, writer.to_bytes())
+		_tell(writer.to_bytes())
 	if progress != _progress:
 		_progress = progress
 		queue_redraw()
 
 
+## To the server; an offline match has no bridge and this game is the authority, so it takes the mark itself.
+func _tell(body: PackedByteArray) -> void:
+	if bridge != null:
+		bridge.send_request(FcEvents.Ask.LOCK, body)
+	elif game.is_authority:
+		game.projectiles.gadgets.asked(hud.player.player_id, GSNetReader.new(body))
+
+
 ## The guided launcher in the local player's hands, or empty.
 func _launcher() -> StringName:
-	if hud == null or game == null or bridge == null or game.vehicles == null:
+	if hud == null or game == null or game.vehicles == null:
 		return &""
 	var player: Object = hud.player
 	if player == null or not is_instance_valid(player) or not player.is_alive() or player.arsenal == null:
