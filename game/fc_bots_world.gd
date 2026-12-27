@@ -434,9 +434,7 @@ class World:
 	## Hands the tiers the live people's eyes and views and the bots' positions (a person is a contact with no brain),
 	## or empty lists when the tiers do not apply at this many contacts.
 	func _tier_begin() -> void:
-		var t := table()
-		var applies: bool = tiers.applies(t.size() if t != null else _contacts.size())
-		if applies and t != null:
+		if table() != null and tiers.applies(table().size()):
 			_native_contacts.read_tier_rows(brains, _tick)
 		else:
 			FcBotContacts.clear_tier_rows()

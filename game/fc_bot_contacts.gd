@@ -61,7 +61,7 @@ func sim() -> Object:
 		_tried = true
 		if GSSim.has(&"contacts"):
 			_sim = ClassDB.instantiate(&"GSSimBotContacts")
-			_sim.call(&"gather_stock", FcPlayer, GSFpsState, GSWeaponArsenal)
+			_sim.gather_stock(FcPlayer, GSFpsState, GSWeaponArsenal)
 		else:
 			GSLog.warn(CHANNEL, "bot contacts: this gs-sim has no GSSimBotContacts; bots see nobody")
 	return _sim
@@ -195,14 +195,13 @@ func _arm_row(world: Object, native: Object, p: FcPlayer, c: GSBotContact, i: in
 		_arm_rounds[i * 2] = 0
 		_arm_rounds[i * 2 + 1] = 0
 		return
-	var def := slot.def
-	var k: int = _class_ids.get(def, -1)
+	var k: int = _class_ids.get(slot.def, -1)
 	if k < 0:
-		k = native.intern_class(world._class_of(def))
-		_class_ids[def] = k
+		k = native.intern_class(world._class_of(slot.def))
+		_class_ids[slot.def] = k
 	_arm_classes[i] = k
 	_arm_rounds[i * 2] = slot.magazine
-	_arm_rounds[i * 2 + 1] = def.magazine
+	_arm_rounds[i * 2 + 1] = slot.def.magazine
 
 
 ## gs-sim's fill_arms of [member _arm_classes] and [member _arm_rounds] into [param contacts]. Whether it wrote them.

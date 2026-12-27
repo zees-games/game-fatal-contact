@@ -23,8 +23,6 @@ var taken: int = 0
 
 var _native: Object = null
 var _missing := false
-# Whether gs-sim writes the carry words itself (GSSimNetPullRoster.carry_table).
-var _carries := false
 var _hold := false
 var _left: Array[Object] = []
 var _stock: Script = null
@@ -34,15 +32,14 @@ var _stock: Script = null
 func ready() -> Object:
 	if _native != null or _missing:
 		return _native
-	# An older library leaves first pulls and exact copies to a script gather that is gone.
-	_missing = not (GSSim.has(&"net_pull_roster") and ClassDB.class_has_method(&"GSSimNetPullRoster", &"whole"))
+	# An older library leaves first pulls, exact copies and carry masks to a script gather that is gone.
+	_missing = not (GSSim.has(&"net_pull_roster") and ClassDB.class_has_method(&"GSSimNetPullRoster", &"carry_table"))
 	if _missing:
-		GSLog.warn("fc.net_pull", "gs-sim has no whole GSSimNetPullRoster (library missing or older than API 204): every player pulls alone")
+		GSLog.warn("fc.net_pull", "gs-sim has no GSSimNetPullRoster.carry_table (library missing or older): every player pulls alone")
 		return null
 	_native = ClassDB.instantiate(&"GSSimNetPullRoster")
 	_native.setup(_is_plain)
 	_native.code_fittings(FcNetPullWeapons.fitted_code)
-	_carries = ClassDB.class_has_method(&"GSSimNetPullRoster", &"carry_table")
 	return _native
 
 
@@ -65,12 +62,10 @@ func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  
 		_hold = hold
 	var bridge: Object = first.bridge
 	var gates := int(hold) * HOLD + int(first.skip_idle_pull) * SKIP_IDLE
-	if bridge == null or bridge.snapshot_due():
-		gates += DUE
+	gates += DUE * int(bridge == null or bridge.snapshot_due())
 	if FcWalkViews.table == table:
 		gates += VIEWS
-	if _carries:
-		native.carry_table(Roles.wire_ids())
+	native.carry_table(Roles.wire_ids())
 	var left: PackedInt32Array = native.pull(nets, tick, bridge, batch, table, gates, timer_scale)
 	_left.clear()
 	for i in left:
