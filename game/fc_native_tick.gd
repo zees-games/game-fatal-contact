@@ -15,7 +15,7 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const CLASS := &"GSSimServerTick"
 const METHODS: Array[StringName] = [&"configure", &"motor", &"bind_world", &"begin", &"run_rows", &"step", &"table", &"digest", &"events", &"counters"]
 
-## `sv_native_motor_state`: 1 steps the native tick (with `fc_motor_batch`); 0 the script loop alone.
+## `sv_native_motor_state`: 1 steps the native tick; 0 the script loop alone.
 static var enabled := true
 ## Ticks stepped natively since start (the suites check it moved).
 static var steps := 0

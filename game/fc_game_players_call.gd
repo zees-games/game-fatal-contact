@@ -45,7 +45,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	if _post_native == null:
 		_post_native = FcPlayer.make_native_post()
 	_pc_post_from = _motor_batch if _motor_post_row else null
-	_demo_gated = FcHullGrid.demo_flush_gate and demo_stats != null
+	_demo_gated = demo_stats != null
 	if demo_stats != null:
 		demo_stats.begin_tick()
 	_pc_mark_due = FcPlayer.mechanics_native
@@ -78,7 +78,6 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 
 ## The roster's tick start by gs-sim over the players' own objects ([param fill]): script runs only for the inputs that need it.
 func _pc_fill_native(fill: Object) -> void:
-	FcRosterFill.calls += 1
 	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
 	# An idle row skips its input in script, but not on a surf map (a ride runs before its player's input) nor with the
 	# activity lane off (each input notes its player).
@@ -332,7 +331,7 @@ func _pc_span(from: int, limit: int) -> int:
 func _pc_span_post(from: int, to: int) -> void:
 	var leave := _roster_leave.ready(_pc_delta)
 	var words := _walk_rows.left(from, to)
-	var gates := int(FcHullGrid.enabled) * FcRosterLeave.HULLS + int(map.mechanics != null) * FcRosterLeave.MECHANICS
+	var gates := FcRosterLeave.HULLS + int(map.mechanics != null) * FcRosterLeave.MECHANICS
 	var at := 0
 	while true:
 		at = leave.take(_players, _pc_ids, _batch_pairs, words, from, at, _tick, _walk_rows.out, gates, _protect_anchor)

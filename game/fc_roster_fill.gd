@@ -5,9 +5,6 @@ extends RefCounted
 
 const FcPlayerBody := preload("fc_player_sim.gd")
 
-## Players calls since start whose rows were filled here.
-static var calls := 0
-
 ## The hooks a player and a controller may define again; one that does keeps its own.
 const PLAYER_HOOKS: PackedStringArray = ["pre_head", "pre_apply"]
 const CONTROLLER_HOOKS: PackedStringArray = ["apply_command", "previous_position", "has_external_velocity"]

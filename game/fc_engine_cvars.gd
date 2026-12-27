@@ -7,7 +7,6 @@ const FcBotThreads := preload("fc_bot_threads.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
 const FcSimPool := preload("fc_sim_pool.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
@@ -134,36 +133,6 @@ func _add_players_pass_cvars() -> void:
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
 func _add_hull_and_pvs_cvars() -> void:
 	_add_players_pass_cvars()
-	add_cvar("fc_hull_grid", "1" if FcHullGrid.enabled else "0",
-		"1: players' standing hulls are found through a grid filed once per tick (same hulls, cheaper above 12 players); 0: scan the whole roster per bot",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.enabled = new_value.to_float() >= 0.5)
-	add_cvar("fc_hull_scan", "1" if FcHullGrid.scan_inline else "0",
-		"1: a hull gather with no grid filed (client prediction and replays) tests distances in one inlined loop (same hulls); 0: one call per roster player",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.scan_inline = new_value.to_float() >= 0.5)
-	add_cvar("fc_demo_flush_gate", "1" if FcHullGrid.demo_flush_gate else "0",
-		"1: the batched loop keeps idle weapon ticks waiting for one gs-sim call past the demo statistics' turn when they read nothing of that player (bots, or not recording); 0: flush before every turn",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.demo_flush_gate = new_value.to_float() >= 0.5)
-	add_cvar("fc_hull_fast", "1" if FcHullGrid.fast else "0",
-		"1: the hull gather tests the grid's candidates in one hoisted loop (same hulls); 0: one call per candidate",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.fast = new_value.to_float() >= 0.5)
-	add_cvar("fc_hull_native", "1" if FcHullGrid.native else "0",
-		"1: with fc_hull_fast, a mover that is not lag-compensated gathers its hulls in gs-sim (same hulls, no script call per player); 0: by script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.native = new_value.to_float() >= 0.5)
-	add_cvar("fc_hull_grid_native", "1" if FcHullGrid.grid_native else "0",
-		"1: with fc_hull_native, the players are filed in gs-sim's hull world cells (same hulls, one call a turn); 0: by script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.grid_native = new_value.to_float() >= 0.5)
 	_add_motor_tick_cvars()
 	add_cvar("fc_bot_pvs", "1" if FcBotPvs.enabled else "0",
 		"1: a bot's sight ray is skipped where the map's PVS rules the pair out (same answers: those rays come back blocked); 0: every ray is cast",
@@ -225,13 +194,8 @@ func _add_use_key_cvars() -> void:
 
 
 func _add_motor_tick_cvars() -> void:
-	add_cvar("fc_motor_batch", "1" if FcHullGrid.batch else "0",
-		"1: with fc_hull_native, gs-sim ticks the players' motors in runs of one call a game tick (same states); 0: one call per player",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullGrid.batch = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_motor_state", "1" if GSFpsMotorBatch.native_state else "0",
-		"1: with fc_motor_batch, each player's motor state stays in gs-sim across ticks, only script writes are sent, and gs-sim's server tick steps the player table once a tick (same states); 0: the script loop alone, every column sent each tick",
+		"1: each player's motor state stays in gs-sim across ticks, only script writes are sent, and gs-sim's server tick steps the player table once a tick (same states); 0: the script loop alone, every column sent each tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			GSFpsMotorBatch.native_state = new_value.to_float() >= 0.5

@@ -13,7 +13,7 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcNativesStamp := preload("../game/fc_natives_stamp.gd")
 
 const SECTIONS := 5
-const CHECKS := 50
+const CHECKS := 47
 
 var _entered := 0
 var _completed := 0
@@ -47,10 +47,9 @@ func _done() -> void:
 func _test_natives() -> void:
 	_section("the natives line says what runs")
 	var n := FcProfilerContext.natives()
-	for key: String in ["loaded", "stamp", "status", "hull_native", "fc_hull_native"]:
+	for key: String in ["loaded", "stamp", "status"]:
 		_check(n.has(key), "natives has %s" % key)
 	_check(str(n.status).begins_with("gs-sim:"), "the status is gs_sim_status()", str(n.status))
-	_check(n.fc_hull_native == ("1" if n.hull_native else "0"), "the hull cvar matches the flag")
 	_check(n.loaded == ClassDB.class_exists(&"GSSimFpsBody"), "loaded follows the class")
 	var stamp_file := FcNativesStamp.DIR + ".natives-" + FcNativesStamp.platform()
 	_check(FcNativesStamp.platform().contains("-"), "the stamp names a platform", FcNativesStamp.platform())

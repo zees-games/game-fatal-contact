@@ -7,7 +7,6 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcModule := preload("../game/fc_module.gd")
 const LoopbackServer := preload("loopback_server.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
-const FcHullGrid := preload("../game/fc_hull_grid.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
@@ -135,11 +134,7 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--port": _port = int(args[i + 1])
 			"--map": _map = args[i + 1]
 			"--mode": _mode = args[i + 1]
-			"--hullgrid": FcHullGrid.enabled = args[i + 1] != "0"
-			"--hullfast": FcHullGrid.fast = args[i + 1] != "0"
 			"--worldcoarse": GSFpsFlatBody.world_coarse = args[i + 1] != "0"
-			"--hullverify": FcHullGrid.verify = args[i + 1] != "0"
-			"--hullnative": FcHullGrid.native = args[i + 1] != "0"
 			"--threads": FcBotThreads.threads = int(args[i + 1])
 			"--thinkevery": FcBots.think_every = int(args[i + 1])
 			"--thinknear": FcBots.think_near = float(args[i + 1])
@@ -352,11 +347,6 @@ func _report(extra: Dictionary) -> void:
 	out.merge(_ab_report())
 	out["idle_gate"] = GSWeaponBehaviour.idle_gate
 	out["idle_gate_misses"] = GSWeaponBehaviour.idle_gate_misses
-	if FcHullGrid.verify:
-		out["hull_verified"] = FcHullGrid.verified
-		out["hull_mismatches"] = FcHullGrid.mismatches
-		out["hull_native_verified"] = FcHullGrid.native_verified
-		out["hull_native_mismatches"] = FcHullGrid.native_mismatches
 	# Hull gathers gs-sim's hull world answered in the motor tick (no script call), and the pair calls it made.
 	var arena := get_tree().root.find_child("Arena", true, false)
 	var world: Object = arena.get(&"_hull_world") if arena != null else null

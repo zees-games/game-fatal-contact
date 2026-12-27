@@ -85,7 +85,7 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 	if not _broken.is_empty() or not holds or state == null:
 		_waited += 1
 		if _waited == WAIT_TICKS and _broken.is_empty():
-			_say_once("weapon turns stay in script while the batched native tick does not run or hold every player (players not solid, FcHullGrid or FcNativeTick off, or an old gs-sim)")
+			_say_once("weapon turns stay in script while the batched native tick does not run or hold every player (FcNativeTick off, or an old gs-sim)")
 		stand_down(tick)
 		return
 	_waited = 0

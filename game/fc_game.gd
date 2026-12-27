@@ -23,26 +23,18 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 	var me: FcPlayer = _players.get(id)
 	var me_at := me.controller.state.position if me != null and me.controller != null and me.controller.state != null else Vector3.INF
 	_ensure_roster()
-	var remote: bool = remote_feet_fn.is_valid() and tick >= 0 and (not FcHullGrid.enabled or not remote_lags_fn.is_valid() or remote_lags_fn.call(id))
+	var remote: bool = remote_feet_fn.is_valid() and tick >= 0 and (not remote_lags_fn.is_valid() or remote_lags_fn.call(id))
 	var near := me_at != Vector3.INF
 	# Position first: most of a crowd is out of reach, and the pair and alive tests cost more than the read.
 	var coarse := HULL_NEAR_SQ if remote else HULL_REACH_SQ
 	if near and _hull_grid.live:
-		var cand: Array = _hull_grid.near(me_at, coarse)
-		if FcHullGrid.fast and not remote:
-			_add_hulls_local(out, cand, id, me_at, coarse, tick)
-		else:
-			for i: int in cand:
-				_add_hull(out, i, id, me_at, near, coarse, remote, tick)
-		if FcHullGrid.verify:
-			_verify_hulls(out, id, me_at, coarse, remote, tick)
-			if not remote and _hull_world != null and _hull_world.is_live():
-				FcHullGrid.native_verified += 1
-				if _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z) != out:
-					FcHullGrid.native_mismatches += 1
+		if not remote:
+			return _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z)
+		for i: int in _hull_grid.near(me_at, coarse):
+			_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 		return out
 	if near and hull_near != null and FcHullNear.enabled:
-		if remote and not FcHullGrid.verify:
+		if remote:
 			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
 			if rows is PackedFloat64Array:
 				var read: PackedFloat64Array = rows
@@ -58,98 +50,10 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 			var few: PackedInt32Array = named
 			for i in few:
 				_add_hull(out, i, id, me_at, true, coarse, remote, tick)
-			if FcHullGrid.verify:
-				_verify_hulls(out, id, me_at, coarse, remote, tick)
 			return out
-	if near and FcHullGrid.scan_inline:
-		# The whole-roster gather outside the players' loop (the client's prediction and every replay of it, where no
-		# grid is filed), with the distance test inlined (cvar `fc_hull_scan`): the per-player call into _add_hull and
-		# the position accessor were most of a reconcile's hull cost at 128 players (about 2.5 us a player). The position
-		# is built from the state's columns exactly as the accessor builds it, and _add_hull still runs every test on
-		# the players within reach, in roster order, so the hulls are the per-player loop's to the bit.
-		var roster := _roster
-		for i in range(roster.size()):
-			var other := roster[i]
-			if other == null or other.unsent:
-				continue
-			var ctl := other.controller
-			if ctl == null:
-				continue
-			var st := ctl.state
-			if st == null:
-				continue
-			var f: PackedFloat64Array = st._f
-			if Vector3(f[0], f[1], f[2]).distance_squared_to(me_at) > coarse:
-				continue
-			_add_hull(out, i, id, me_at, true, coarse, remote, tick)
-		return out
 	for i in range(_roster.size()):
 		_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 	return out
-
-
-## Counts [param out] against the whole-roster scan's hulls ([member FcHullGrid.verify]).
-func _verify_hulls(out: Array, id: int, me_at: Vector3, coarse: float, remote: bool, tick: int) -> void:  # perf-lint: allow untyped_array test hook, off in a match
-	var full: Array[AABB] = []  # perf-lint: allow alloc test hook, off in a match
-	for i in range(_roster.size()):
-		_add_hull(full, i, id, me_at, true, coarse, remote, tick)
-	FcHullGrid.verified += 1
-	if str(full) != str(out):  # perf-lint: allow string_build test hook, off in a match
-		FcHullGrid.mismatches += 1
-
-
-## [method _add_hull] over [param cand] for a mover whose neighbours are where they stand now (no lag compensation): the same tests, with the loop invariants (ids, roster, the pair callable) hoisted out of the per-candidate call. Cvar `fc_hull_fast`.
-## The pair test is asked once per pair and tick ([method _pair_index]), and only of living players: about 10 us a call through gs-team's block rules, the largest part of a gather.
-## One answer serves both players of a pair: gs-team's `blocks(a, b)` is symmetric (one relation, both players' overrides).
-func _add_hulls_local(out: Array, cand: Array, id: int, me_at: Vector3, coarse: float, tick: int = -1) -> void:
-	var ids := _roster_ids
-	var roster := _roster
-	var pair := body_rules.pair_fn
-	var paired := pair.is_valid()
-	var n := ids.size()
-	var me_i := _pair_index(id, tick, pair) if paired and tick >= 0 else -1
-	var row := me_i * n if me_i >= 0 else -1
-	for i: int in cand:
-		var other_id := ids[i]
-		if other_id == id:
-			continue
-		var other := roster[i]
-		if other == null:
-			continue
-		var ctl := other.controller
-		if ctl == null or ctl.state == null:
-			continue
-		var feet := ctl.state.position
-		if feet.distance_squared_to(me_at) > coarse:
-			continue
-		if not other.health.alive:
-			continue
-		if paired:
-			var known: int = _pair_memo[row + i] if row >= 0 else 0
-			if known == 0:
-				known = 1 if bool(pair.call(id, other_id)) else 2
-				if row >= 0:
-					_pair_memo[row + i] = known
-					_pair_memo[i * n + me_i] = known
-			if known == 2:
-				continue
-		var tunables := ctl.tunables
-		var radius: float = tunables.radius
-		out.append(AABB(feet - Vector3(radius, 0.0, radius), Vector3(radius * 2.0, FcSolidBody.height_of(ctl), radius * 2.0)))
-
-
-## [param id]'s roster index, its row in [member _pair_memo], or -1 when it is not on the roster.
-## The memo is cleared when the tick, the roster or the pair callable changes: block rules and
-## sides change between ticks (commands, team switches), not while the players' loop runs.
-func _pair_index(id: int, tick: int, pair: Callable) -> int:
-	var n := _roster_ids.size()
-	if tick != _pair_memo_tick or pair != _pair_memo_fn or _pair_memo.size() != n * n:
-		_pair_memo.resize(n * n)
-		_pair_memo.fill(0)
-		_pair_memo_tick = tick
-		_pair_memo_fn = pair
-	var at: int = _roster_at.get(id, -1)
-	return at
 
 
 ## Appends roster player [param i]'s hull to [param out] when it is one [param id] stops at.

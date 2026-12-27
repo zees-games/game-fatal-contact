@@ -64,10 +64,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 - What a server at [constant SLOW_FPS] must hold in every BEHIND window...: On a loaded PH the server ran 29-54 of 66 with frame gaps of 1.0-3.7 s; every one of the 41 named rewinds past the samples had the target's newest sample equal to the room's newest (room_newer == pair end, 41 of 41): the client had drawn past everything it had received while no snapshot came, a stall, not the pace this suite is about.
 - headless_hitreg_hosted against a server that keeps only 56 of its 66 t...: A client that follows the slow server's pace draws inside the samples it has; this checks the server's own count of how each named target was stood, from the moment the client's clock follows that pace. unrecorded is not a named target's error and is not counted: it is the ring path (a target the client did not name), and the server's view tick is `min(base, tick) - lag`, never past its own tick, so the ring always holds an entry at or before it; unrecorded means the body was reset after that tick (a respawn or teleport). On 2026-12-12's runs every unrecorded id was a bystander logged "dead since N" a window before, never the tap's target.
 
-## `examples/headless_hull_scan_parity.gd`
-
-- `fc_hull_scan`: a hull gather with no grid filed (a client's predictio...: Over a seeded 600-tick crowd with injected snapshot corrections (the predicted player put somewhere else, as a rewind does) and replays of four ticks after each, every gather of every player, lag compensated or not, returns the per-player loop's hulls, and the replayed player's position and velocity are the per-player loop's to the bit.
-
 ## `examples/headless_imported_fallout.gd`
 
 - A respawn is not a way out. The faller is a bot, and gs-bot sends one...: A map's own teleport or lift is a way out, and so is a pit that kills (the death is the map's catch-all): only a spawn of a faller that never died, nor was swimming or on a ladder, is the bot's unstrand (a pool the walk cannot measure, surf_machine's pit 0, is not a sealed cell).

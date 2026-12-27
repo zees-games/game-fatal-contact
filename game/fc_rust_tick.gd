@@ -12,7 +12,6 @@ static var _player_path := FcPaths.rebase(PLAYER_SCRIPT)
 const API := 3
 const FcRustWeapons := preload("fc_rust_weapons.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const CHANNEL := &"rust_tick"
 
 static var enabled := true
@@ -69,7 +68,7 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 	if _on:
 		guns.shots.begin(game, tick)
 		guns.game = game
-		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
+		guns.begin(_world, native_tick.state, native_tick.state_holds(gen), ids, roster, tick)
 
 
 ## Who has the flashlight stepped here: only a change of the roster or of this tick's lane changes it.
@@ -81,12 +80,6 @@ func _mark_lamps(roster: Array) -> void:  # perf-lint: allow untyped_array as in
 			p.rust_lamp = false
 		elif not p.rust_lamp:
 			p.rust_lamp = _runs(p)
-
-
-## Whether the batched loop must run however few players there are: the weapon turns are taken after it, so below
-## FcHullGrid.min_players (12) no turn would run natively.
-func wants_loop() -> bool:
-	return _on and guns.can_run()
 
 
 ## The GDScript hooks installed on [param combat] that keep every shot in script, by part; anything else that keeps a

@@ -47,7 +47,7 @@ static func rows() -> Array[Dictionary]:
 		out.append({"lane": "phase " + id, "native": FcNativePhases.native_calls[i], "script": FcNativePhases.script_calls[i],
 			"why": why.get(id, [])})
 	var us := FcNativePhases.native_us
-	out.append({"lane": "roster fill", "native": FcRosterFill.calls, "script": maxi(FcNativeTick.player_calls - FcRosterFill.calls, 0),
+	out.append({"lane": "roster fill", "native": FcPlayerPass.fill_calls, "script": maxi(FcNativeTick.player_calls - FcPlayerPass.fill_calls, 0),
 		"usec": us[FcNativePhases.US_FILL], "why": _fill_why()})
 	out.append({"lane": "player start rows", "native": FcPlayerPass.fill_calls, "script": 0, "why": []})
 	out.append({"lane": "roster turn", "native": FcRosterTurn.taken, "script": FcRosterTurn.refused, "why": _turn_why()})

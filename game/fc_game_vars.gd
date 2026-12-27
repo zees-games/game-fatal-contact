@@ -224,10 +224,6 @@ var hull_near: FcHullNear = null
 var hull_rows: FcHullRows = null
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
-## [method _add_hulls_local]'s pair answers this tick, row-major by roster index: 0 unasked, 1 blocks, 2 passes.
-var _pair_memo := PackedByteArray()
-var _pair_memo_tick: int = -1
-var _pair_memo_fn: Callable = Callable()
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
 var _hull_grid := FcHullGrid.new()
 ## gs-sim's `GSSimHullWorld` for the players' loop ([method _begin_hull_world]), and its per-slot data.
@@ -334,7 +330,6 @@ func _ensure_roster() -> void:
 		_roster.append(_players[id])
 	_roster_dirty = false
 	_roster_gen += 1
-	_pair_memo_tick = -1
 	_hull_grid.live = false
 ## The sorted ids of [member _players], rebuilt when somebody joins or leaves ([method player_ids]); empty means stale.
 var _ids_cache: Array[int] = []

@@ -3,7 +3,6 @@ extends "fc_player_row_vars.gd"
 
 const Roles := preload("fc_weapon_roles.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcAvatars := preload("fc_avatars.gd")

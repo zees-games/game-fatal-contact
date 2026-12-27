@@ -6,7 +6,6 @@ extends RefCounted
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -72,7 +71,7 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 		_native = ClassDB.instantiate(&"GSSimRosterTurn")
 		_newest = weakref(_native)
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
-	var gates := int(FcHullGrid.enabled) * HULLS + int(FcNativeVitals.enabled) * VITALS + int(FcPlayerBody.lean_tick) * LEAN
+	var gates := HULLS + int(FcNativeVitals.enabled) * VITALS + int(FcPlayerBody.lean_tick) * LEAN
 	if map.mechanics != null:
 		gates += MECHANICS + int(map.mechanics.acts()) * ACTS
 	var bottom := -INF

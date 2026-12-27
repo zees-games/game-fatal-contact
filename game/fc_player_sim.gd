@@ -39,7 +39,7 @@ func fit_hitboxes_to_crouch(crouch: float) -> void:
 
 ## The zones at height scale [param k] ([method fit_hitboxes_to_crouch]'s, or gs-sim's post-head row's).
 func _fit_hitboxes_k(k: float) -> void:
-	if FcHullGrid.enabled and k == _fit_k:
+	if k == _fit_k:
 		return
 	_fit_k = k
 	for box in hitboxes.hitboxes():

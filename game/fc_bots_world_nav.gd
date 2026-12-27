@@ -140,14 +140,14 @@ class NavWorld:
 	static func near_key(x: float, z: float, cell: float) -> int:
 		return (int(floorf(x / cell)) + 4096) * 8192 + int(floorf(z / cell)) + 4096
 
-	## Files the live [param contacts] into [member near_cells]; built only with [param grid] on and above 16 contacts. With this
-	## tick's [GSBotContactTable], the cells hold its rows (ints), read from its columns.
-	func _near_refresh(contacts: Array, grid: bool) -> void:
+	## Files the live rows of this
+	## tick's [GSBotContactTable] (ints) into [member near_cells]; built only above 16 rows.
+	func _near_refresh() -> void:
 		near_cells.clear()
 		_cells_used = 0
 		near_cell = 0.0
 		var t := table()
-		if t != null and grid and near_reach > 0.0 and t.size() > 16:
+		if t != null and near_reach > 0.0 and t.size() > 16:
 			near_cell = near_reach
 			for i in t.size():
 				if t.flags[i] & GSBotContactTable.ALIVE != 0:
@@ -158,16 +158,6 @@ class NavWorld:
 						make_near_cell(k, i)
 					else:
 						(cell as Array).append(i)
-		elif t == null and grid and near_reach > 0.0 and contacts.size() > 16:
-			near_cell = near_reach
-			for c: GSBotContact in contacts:
-				if c.alive:
-					var k := near_key(c.position.x, c.position.z, near_cell)
-					var cell: Variant = near_cells.get(k)
-					if cell == null:
-						make_near_cell(k, c)
-					else:
-						(cell as Array).append(c)
 
 	func par_end() -> void:
 		par = false

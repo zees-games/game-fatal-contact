@@ -5,7 +5,6 @@ const FcContent := preload("fc_content.gd")
 
 const FcPlayer := preload("fc_player.gd")
 const FcBotBeat := preload("fc_bot_beat.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
 const FcBotArms := preload("fc_bot_arms.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
@@ -380,7 +379,7 @@ class World:
 		if tiers != null:
 			_tier_begin()
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
-		_near_refresh(_contacts, FcHullGrid.enabled)
+		_near_refresh()
 		if t_lap != 0: FcFrameProbe.lap(&"br_near", t_lap)
 
 	## The flags as the HUD shows them, or the hill, into [member GSBotWorld.objective], for the bots' team jobs (defend,
