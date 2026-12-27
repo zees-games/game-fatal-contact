@@ -23,6 +23,12 @@ signal player_announced(payload: PackedByteArray)
 
 ## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
 const AVATAR_BYTES := 1024
+## What [method _follow_layers] looks at, each owner before what it owns.
+const FOLLOWED: PackedStringArray = [
+	"net", "net.is_server", "game", "game.horde", "game.horde.spawner", "game.projectiles", "game.drops",
+	"game.weapon_drops", "game.knives", "game.vehicles_on", "game.vehicles", "game.vehicles.pads",
+	"game.vehicles.pads.revision", "game.map", "game.map.id", "game.map_io", "game.bullet_bridge", "_panes_epoch",
+]
 
 
 ## `func(session_id: int) -> GSAvatar`: what a player looks like, asked as they are
@@ -37,6 +43,8 @@ var _behaviours: Dictionary = {}
 var _own_id := -1
 ## Hides the players the server has stopped sending. Client side.
 var unsent := FcNetUnsent.new()
+## Tells when the game's layers are others, null without gs-sim's class.
+var _layer_watch := _make_layer_watch()
 ## [member _behaviours]' nets for the batched pull, refilled each tick.
 var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
@@ -244,14 +252,7 @@ func server_tick(tick: int) -> void:
 	if game != null:
 		game.tick_gate.open()
 	_answer_tick_asks()
-	_watch_horde()
-	_watch_projectiles()
-	_watch_drops()
-	_watch_weapon_drops()
-	_watch_knives()
-	_watch_panes()
-	_watch_map_io()
-	_watch_bullets()
+	_follow_layers()
 	_send_ctf(0, tick)
 	_send_teams(0, tick)
 	_send_scores(0, tick)
@@ -493,6 +494,34 @@ func _watch_bullets() -> void:
 		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
 	bridge.bullets.expired.connect(func(id: int) -> void:
 		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
+
+
+## Server, every tick: whether the game has other layers than at the last look, asked in one gs-sim call. A library without
+## the class gives no answer, so every tick counts as a change; each handler returns at once when its layer is the same.
+# native-twin: GSSimLayerWatch.changed
+func _follow_layers() -> void:
+	if _layer_watch == null or _layer_watch.changed(self):
+		on_layers_changed()
+
+
+static func _make_layer_watch() -> Object:
+	if not GSSim.has(&"layer_watch"):
+		return null
+	var watch: Object = ClassDB.instantiate(&"GSSimLayerWatch")
+	var known: bool = watch.watch(FOLLOWED, PackedStringArray(["gs_map_glass"]), PackedStringArray(["arena_props"]))
+	return watch if known else null
+
+
+## Follows the layers the game has now: a map, a mode or the first tick made or dropped one.
+func on_layers_changed() -> void:
+	_watch_horde()
+	_watch_projectiles()
+	_watch_drops()
+	_watch_weapon_drops()
+	_watch_knives()
+	_watch_panes()
+	_watch_map_io()
+	_watch_bullets()
 
 
 ## Sends the flag state to [param peer_id] (0 for everyone) when it changed, or at once when [param force].

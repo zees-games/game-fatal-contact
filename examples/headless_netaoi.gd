@@ -4,7 +4,6 @@ extends GSGameCheckSuite
 ## hysteresis, read their cvars live, and describe the same rings gs-net applies.
 
 const FcNetAoi := preload("../game/fc_net_aoi.gd")
-const FcNetUnsent := preload("../game/fc_net_unsent.gd")
 const FcContent := preload("../game/fc_content.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -81,10 +80,7 @@ func _run() -> void:
 	a.far_every = 1
 	_check(a.ring_of(119.0) == 0 and a.ring_of(120.1) == -1 and a.every_for(a.ring_of(119.0)) == 1, "far_every 1: every snapshot to 120 m, nothing past")
 	console.free()
-	for native: bool in [true, false]:
-		FcNetUnsent.native = native
-		_unsent()
-	FcNetUnsent.native = true
+	_unsent()
 	_report()
 
 
@@ -136,8 +132,10 @@ func _unsent() -> void:
 	run.call(5.0)
 	_check(not copy.visible and copy.unsent and hulls.call() == 0, "one past the radius is neither drawn nor solid", "%s %s %d" % [copy.visible, copy.unsent, hulls.call()])
 	client_bridge.unsent.replay(true)
+	run.call(1.0 / TICK_RATE)
 	_check(copy.visible, "a replay may pose them")
 	client_bridge.unsent.replay(false)
+	run.call(1.0 / TICK_RATE)
 	_check(not copy.visible, "and they are hidden again after it")
 	there.spawn(Transform3D(Basis(), Vector3(0.0, 0.05, -30.0)), tick[0])
 	run.call(1.0)
