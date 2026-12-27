@@ -218,10 +218,10 @@ func decide_death(entity_id: int, damage: GSDamage) -> GSPlayerDeath:
 		if killer != null and victim != null:
 			direction = victim.controller.state.position - killer.controller.state.position
 	direction.y = clampf(direction.y, -0.4, 0.4)
-	return GSPlayerDeath.decide(
-		ragdoll_rules.reactions(), damage.is_headshot(), damage.amount, direction,
-		GSPlayerDeath.seed_of(entity_id, _tick), def
-	)
+	var out := GSPlayerDeath.decide(ragdoll_rules.reactions(), damage.is_headshot(), damage.amount, direction,
+		GSPlayerDeath.seed_of(entity_id, _tick), def)
+	out.parts = preload("fc_sever.gd").parts(self, damage, def)
+	return out
 
 ## What the mode says a player carries, over whatever their loadout gave them: gun game's
 ## weapon at their score, or the mode's pool. Authority side; the arsenal replicates.

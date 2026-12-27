@@ -53,6 +53,8 @@ var _owed := false
 var _ran := false
 ## This tick's shooter to the tick its command was measured from.
 var _bases: Dictionary[int, int] = {}
+## The rows each shooter was last answered this tick, for what their hit takes off (fc_sever.gd).
+var _shown_to: Dictionary[int, PackedFloat64Array] = {}
 ## The earliest tick a rewound shot of this tick looks back to (INF: none rewound).
 var _oldest_view := INF
 ## Entity to its standing as last worked out, erased by the signals of what it is made of. Never written in place: gs-combat
@@ -133,6 +135,7 @@ func seat(ids: PackedInt64Array, tune: GSFpsTunables) -> void:
 ## Each order's claim: the tick its client measured from, and how far behind it drew the others.
 func claims(rows: PackedFloat64Array, stride: int, commands: Dictionary, tick: int) -> void:  # perf-lint: allow untyped_array the game's own command table
 	_bases.clear()
+	_shown_to.clear()
 	_oldest_view = INF
 	if native == null:
 		return
@@ -457,7 +460,14 @@ func _stand(id: int, harmable: bool) -> PackedFloat64Array:
 
 ## Who [param shooter] was shown where, for the world's lag compensation.
 func _shown(shooter: int, view_tick: float) -> PackedFloat64Array:
-	return _game.unlag_rows(shooter, view_tick, _bases.get(shooter, _tick))
+	var rows: PackedFloat64Array = _game.unlag_rows(shooter, view_tick, _bases.get(shooter, _tick))
+	_shown_to[shooter] = rows
+	return rows
+
+
+## What [method _shown] last answered [param shooter] this tick, empty for a shot traced unrewound or in script.
+func shown_to(shooter: int) -> PackedFloat64Array:
+	return _shown_to.get(shooter, PackedFloat64Array())
 
 
 ## One line for a harness.

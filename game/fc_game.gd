@@ -307,11 +307,13 @@ func displayed_mode() -> FcMode:
 	return shown_mode if shown_mode != null else mode
 
 ## How a body comes apart on death under the current rules.
+# hot-script: once a death, rule look-ups only
 func break_rules() -> GSPlayerBreakRules:
 	var rules := GSPlayerBreakRules.new()
 	rules.mode = clampi(int(rule("break_mode")), 0, 2) as GSPlayerBreakRules.Mode
 	rules.limbs = maxi(int(rule("break_limbs")), 1)
 	rules.criticals_only = rule("break_criticals_only") != 0.0
+	rules.min_power = rule("break_min_power")
 	return rules
 
 ## Puts a player back into the world now, alive, at a spawn the director chooses.

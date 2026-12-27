@@ -107,8 +107,8 @@ func _test_bodies_fall() -> void:
 	# The client is not in the tree here (its _ready builds a whole game); its yard has to be.
 	client.remove_child(client.ragdolls)
 	add_child(client.ragdolls)
-	var added: GSResult = g.add_player(11, "Eleven")
-	var eleven: FcPlayer = added.value if added.ok else null
+	_test_severed_parts(g, client)
+	var eleven: FcPlayer = g.add_player(11, "Eleven").value
 	eleven.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"eleven"))
 	eleven.make_dead()
 	var entry := GSKillFeed.Entry.new()
@@ -145,6 +145,98 @@ func _fall_own_corpse(player: FcPlayer, yard: GSPlayerRagdolls, fall: GSPlayerDe
 		_check(cut > 0 and bones > 0 and gone.is_empty() and caps == 0,
 			"your own corpse is whole, not the first-person %s view (%d cut before, %d bones, shrunk %s, %d hip caps)" % ["legs" if view == FcPlayer.OWN_VIEW_LEGS else "body", cut, bones, str(gone), caps])
 	return body
+
+
+## Only the part the killing hit landed on comes off, and only by a strong gun: the server's decision, over KILL, to the
+## body a client draws, from several killers (the old pick was a shuffle seeded by the ids, so one killer proves nothing).
+func _test_severed_parts(g: FcGame, client: FcClient) -> void:
+	var added: GSResult = g.add_player(21, "Severed")
+	var victim: FcPlayer = added.value if added.ok else null
+	if victim == null:
+		_check(false, "a victim to sever")
+		return
+	victim.spawn(Transform3D(Basis(), Vector3(8.0, 0.0, 8.0)), 0)
+	victim.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"severed"))
+	var sniper := AwWeaponIds.SNIPER
+	var shotgun := AwWeaponIds.SHOTGUN
+	var chest := Vector3(0.0, 1.2, 0.0)
+	var arm_r := Vector3(0.28, 1.1, 0.0)
+	var arm_l := Vector3(-0.28, 1.1, 0.0)
+	var head := Vector3(0.0, 1.65, 0.0)
+	# What it is, weapon, distance, pellets on the head, pellets on the right arm, the killing point, and the parts off.
+	var cases: Array[Array] = [
+		["a sniper headshot takes the head", sniper, 30.0, 0, 0, head, [&"head"]],
+		["a sniper hit on the right arm takes that arm", sniper, 30.0, 0, 0, arm_r, [&"arm_r"]],
+		["and on the left, the left", sniper, 30.0, 0, 0, arm_l, [&"arm_l"]],
+		["a chest hit takes nothing", sniper, 30.0, 0, 0, chest, []],
+		["a pistol headshot takes nothing", AwWeaponIds.PISTOL, 5.0, 0, 0, head, []],
+		["nor an SMG's", AwWeaponIds.SMG, 5.0, 0, 0, head, []],
+		["a close shotgun headshot with two stray pellets on an arm takes only the head", shotgun, 3.0, 7, 2, head, [&"head"]],
+		["a shotgun's pellets split over two parts are not added up", shotgun, 3.0, 4, 4, head, []],
+		["a shotgun headshot at 20 m takes nothing", shotgun, 20.0, 9, 0, head, []],
+	]
+	for one: Array in cases:
+		var seen := PackedStringArray()
+		var right := true
+		for killer in range(1, 7):
+			victim.health.alive = true
+			victim.present(0.016)
+			var shot: GSShot = null
+			if int(one[3]) + int(one[4]) > 0:
+				shot = GSShot.new()
+				shot.attacker = killer
+				var _r := shot.pellets.resize(9)
+				for i in int(one[3]):
+					shot.damages.append(_severing_hit(killer, victim, one[1], one[2], head))
+				for i in int(one[4]):
+					shot.damages.append(_severing_hit(killer, victim, one[1], one[2], arm_r))
+			g._resolving_shot = shot
+			var lethal := _severing_hit(killer, victim, one[1], one[2], one[5])
+			var death := g.decide_death(21, lethal)
+			g._resolving_shot = null
+			var read := FcEvents.read_kill(GSNetReader.new(FcEvents.write_kill(killer, 21, String(one[1]), lethal.is_headshot(), lethal.critical, death)))
+			var entry := GSKillFeed.Entry.new()
+			entry.killer_key = str(killer)
+			entry.victim_key = "21"
+			entry.set_meta(&"death", GSPlayerDeath.from_dict(read))
+			entry.set_meta(&"critical", bool(read["critical"]))
+			victim.make_dead()
+			client._on_solo_kill(entry)
+			var off := _parts_off(victim)
+			right = right and off == one[6]
+			seen.append(str(off))
+			client.ragdolls.clear()
+			# Seen dead, or the next life starts on this one's stumps.
+			victim.present(0.016)
+		_check(right, "%s (%s)" % [one[0], ", ".join(seen)])
+	g.remove_player(21)
+
+
+static func _severing_hit(killer: int, victim: FcPlayer, weapon: StringName, distance: float, at: Vector3) -> GSDamage:
+	var out := GSDamage.new()
+	out.attacker = killer
+	out.victim = 21
+	out.weapon_id = weapon
+	out.amount = 150.0
+	out.distance = distance
+	out.direction = Vector3(0, 0, -1)
+	out.point = victim.controller.state.position + at
+	out.hit_group = &"head" if at.y > 1.5 else &"chest"
+	out.critical = at.y > 1.5
+	return out
+
+
+## The parts whose bones a break shrank to the stump, by the skeleton's own names and sides.
+static func _parts_off(player: FcPlayer) -> Array:
+	var names := {GSPlayerRagdoll.Role.HEAD: &"head", GSPlayerRagdoll.Role.ARM_L: &"arm_l", GSPlayerRagdoll.Role.ARM_R: &"arm_r",
+		GSPlayerRagdoll.Role.LEG_L: &"leg_l", GSPlayerRagdoll.Role.LEG_R: &"leg_r"}
+	var out: Array = []
+	var skel: Skeleton3D = player.figure.skeleton()
+	for i in skel.get_bone_count():
+		var part: Variant = names.get(GSPlayerRagdoll.role_of_name(skel.get_bone_name(i)))
+		if part != null and skel.get_bone_pose_scale(i).x < 0.01 and not out.has(part):
+			out.append(part)
+	return out
 
 
 ## A lethal critical, solo: the body comes apart before it falls, as a KILL message's does.

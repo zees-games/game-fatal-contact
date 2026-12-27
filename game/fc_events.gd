@@ -305,8 +305,7 @@ static func read_prop_act(reader: GSNetReader) -> Dictionary:
 ##
 ## [param death] (gs-player-char's [GSPlayerDeath]: the reaction the server picked, its
 ## seed, the shot's direction and damage) comes after it and is optional the same way, so
-## every client builds the same fall and an older client reads the kill without it. About
-## seven bytes, in gs-player-char's own form (`GSPlayerDeath.write_to`).
+## an older client reads the kill without it (`GSPlayerDeath.write_to`). The parts that came off follow, plus one.
 static func write_kill(
 	killer_id: int, victim_id: int, weapon: String, headshot: bool, critical: bool = false,
 	death: GSPlayerDeath = null
@@ -319,6 +318,7 @@ static func write_kill(
 	writer.write_bool(critical)
 	if death != null:
 		death.write_to(writer)
+		writer.write_varint(death.parts + 1)
 	return writer.to_bytes()
 
 
@@ -333,8 +333,8 @@ static func read_kill(reader: GSNetReader) -> Dictionary:
 	# A byte's worth or more left is the death; less is the padding to the last byte.
 	if reader.bits_remaining() >= 8:
 		var death := GSPlayerDeath.read_from(reader).to_dict()
-		# `headshot` is the kill's own field, read above; the death's copy is the same fact.
-		death.erase("headshot")
+		death["death_parts"] = reader.read_varint() - 1 if reader.bits_remaining() >= 8 else -1
+		death.erase("headshot")  # The kill's own field, read above, is the same fact.
 		out.merge(death)
 	out["ok"] = reader.ok()
 	return out

@@ -36,7 +36,7 @@ var _own_shadow_figure: Object = null
 ## Breaks this player's body apart on a death, [param rules] deciding how much. Client side, drawing only. [param direction]
 ## is the killing hit's travel; the seed is the victim and the tick, so every client breaks the same body the same way.
 func break_body(
-	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool
+	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool, parts: int = -1
 ) -> Node3D:
 	if body_mesh == null or rules == null:
 		return null
@@ -47,7 +47,7 @@ func break_body(
 	FcBodyGlow.strip(self)
 	var before: Array = broke.visible_meshes(body_mesh)  # perf-lint: allow untyped_array the element type lives in a script loaded by path
 	var made: Node3D = broke.break_apart(
-		body_mesh, get_parent(), rules, global_position, direction, p_seed, true, critical
+		body_mesh, get_parent(), rules, global_position, direction, p_seed, true, critical, parts
 	)
 
 	if made != null:

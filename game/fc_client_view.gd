@@ -766,7 +766,7 @@ func _draw_body_fall(
 		# Its own view shrinks bones out of sight: read the head from the whole body.
 		victim._show_whole_body()
 	var head := FcDeathEyes.head_at(victim.body_mesh) if eyes else Vector3.INF
-	var broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical)
+	var broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical, death.parts)
 	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
 		# An older server sent no direction: away from the killer is the honest guess.
 		death.direction = away.normalized()
