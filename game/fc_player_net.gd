@@ -4,10 +4,12 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNetCarry := preload("fc_net_carry.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
+const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetCommand := preload("fc_net_command.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcWeaponRoles := preload("fc_weapon_roles.gd")
 
 ## The thirty lines gs-player-controller and gs-combat each say belong in the game.
 ##
@@ -347,9 +349,9 @@ func is_replay(tick: int) -> bool:
 
 ## Copies the simulation into the replicated properties.
 func pull() -> void:
-	if player == null:
-		return
 	_pull_row = null
+	if player == null or (FcNetPullOwn.native != null and FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)):
+		return
 
 	# The laps only count in a recording ([member FcFrameProbe.fine]); outside one, six calls a pull were a test each.
 	var fine := FcFrameProbe.fine

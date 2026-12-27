@@ -313,14 +313,14 @@ static func _pull_rests(tick: int) -> void:
 	for net: Object in _nets:
 		net._batched_tick = tick
 		var row: Row = net._pull_row
-		if natively and row.sync_rest(net):
-			if row.owner_peer != 0:
-				net._pull_exact(net.player.controller.state)
-				net.net_carry = net._carry.mask(net.player.arsenal)
-			continue
-		if row != null:
-			row.flags = -1
-		net._pull_rest(fine, FcFrameProbe.lap_start() if fine else 0)
+		if not (natively and row.sync_rest(net)):
+			if row != null:
+				row.flags = -1
+			net._pull_rest(fine, FcFrameProbe.lap_start() if fine else 0)
+		elif row.owner_peer != 0:
+			net._pull_exact(net.player.controller.state)
+			net.net_carry = net._carry.mask(net.player.arsenal)
+			net.net_carry_hi = net._carry.hi
 	if natively:
 		var lap := FcFrameProbe.lap_start() if fine else 0
 		if not _owed.is_empty():

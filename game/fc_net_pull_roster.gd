@@ -81,11 +81,11 @@ func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  
 	taken = native.pulled()
 	pulls += taken
 	FcWalkViews.used += native.views()
-	var owners: PackedInt32Array = native.owners()
-	for i in owners:
+	for i: int in native.owners():
 		var net: Object = nets[i]
 		net._pull_exact(net.player.controller.state)
 		net.net_carry = net._carry.mask(net.player.arsenal)
+		net.net_carry_hi = net._carry.hi
 	return _left
 
 

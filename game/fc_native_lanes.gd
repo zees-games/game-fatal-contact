@@ -12,6 +12,7 @@ const FcBotCommands := preload("fc_bot_commands.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
+const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
@@ -61,6 +62,8 @@ static func rows() -> Array[Dictionary]:
 		"usec": us[FcNativePhases.US_THINK], "why": ["the think table declined the tick"] if FcBotCommands.script_thinks > 0 else []})
 	out.append({"lane": "snapshot pull", "native": FcNativePhases.native_calls[FcNativePhases.SNAPSHOTS],
 		"script": FcNativePhases.script_calls[FcNativePhases.SNAPSHOTS], "usec": us[FcNativePhases.US_PULL], "why": why.get("snapshots", [])})
+	if FcNetPullOwn.native != null:
+		out.append({"lane": "own net pull", "native": FcNetPullOwn.native.taken(), "script": 0, "why": []})
 	return out
 
 
