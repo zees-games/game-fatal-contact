@@ -110,7 +110,7 @@ var input_idle := false
 var input_held := 0
 var _windup_was: float = -1.0
 var _held_suppressed: bool = false
-## [method _held_code_cached]'s last answer and the held slot, definition and attachments catalogue it was for.
+## [method _held_code_new]'s last answer and the held slot, definition and attachments catalogue it was for.
 var _held_code: int = 0
 var _held_code_slot: GSWeaponSlot = null
 var _held_code_def: GSWeaponDef = null

@@ -3,8 +3,11 @@ extends "fc_player_rest_batch.gd"
 
 ## Opens this frame's native render stages: each remote body's present queues its turn, gun and the rest of its present
 ## for [method close_render_batch]. Without the gs-sim module each body presents itself.
+# native-twin: GSSimFcHeld.open_batch
 static func open_render_batch() -> void:
-	_render_open = _render_native() != null
+	_render_open = held_side() != null
+	if _render_open:
+		_held_side.open_batch()
 
 
 ## Runs the stages queued since [method open_render_batch]: every turn, every gun, then gs-sim's `crowd_play` and
@@ -21,7 +24,7 @@ static func close_render_batch() -> void:
 	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
 	_own_view.apply_queued(pose_skip_enabled)
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
-	_apply_queued_held()
+	_held_side.apply_queued()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
 	_write_gate_rules()
 	var bodies := _row_bodies if _rows_on else _row_nobody
@@ -110,54 +113,25 @@ func _present_rest(delta: float, drawn: GSFpsState) -> void:
 	_present_tail(delta, drawn)
 
 
-## Lays a level crest flat: its axes the world's, turned only with the body's yaw (the crown mount nods and crouches with the head).
-func _level_crest() -> void:
-	var ahead := -global_basis.z
-	_crest.global_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)).scaled(_crest.global_basis.get_scale())
-
-
-## What [method _present_rest] does after the figure: beacon, bubble, mend.
+## What [method _present_rest] does after the figure: level crest, respawn, beacon, mend, bubble.
+# native-twin: GSSimFcHeld.present_tail
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
-	# Each call is skipped when it would do nothing: no beacon or bubble shown or wanted, nothing broken to mend. At 127 bodies
-	# the three calls a frame were most of this tail, and almost every body has none of the three.
-	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if _crest_level and is_instance_valid(_crest) and _crest.visible:
-		_level_crest()
-	_respawn_hidden = respawn_at.x != INF and respawn_waiting(drawn.position)
-	if _respawn_hidden:
-		_hold_for_respawn()
-	if beacon or beacon_marker != null:
-		_present_beacon(delta, drawn.position)
-	if t != 0: t = FcFrameProbe.lap(&"r_beacon", t)
-	# Still called on a dead body: it notes the death a respawn mends after.
-	if _severed or _fell or not _broken.is_empty() or not is_alive():
-		_mend_body()
-	if t != 0: t = FcFrameProbe.lap(&"r_mend", t)
-	# After the mend: the bubble is drawn only round a body that is showing.
-	if protected_view or protection_bubble != null:
-		_present_bubble(drawn.position)
-	if t != 0: FcFrameProbe.lap(&"r_bubble", t)
+	if held_side() != null:
+		_held_side.present_tail(self, delta, drawn)
+
 
 ## Hides what a culled figure carries the frame it passes [member figure_draw_range] (a thinned body
 ## is presented only every few frames, which would leave its gun in the sky until then).
+# native-twin: GSSimFcHeld.set_beyond
 func _set_beyond_figure(far: bool) -> void:
-	if far == beyond_figure:
-		return
-	beyond_figure = far
-	if held != null:
-		held.visible = health != null and held_may_show()
-	if _held_sprite != null:
-		_held_sprite.visible = not far and _held_sprite.visible
-	if is_instance_valid(_crest):
-		_crest.visible = not far
-	if far and protection_bubble != null:
-		protection_bubble.sync(false)
+	held_side().set_beyond(self, far)
+
 
 ## A thinned body's gun stops running its own per-frame hand and recoil too (it catches up when drawn again).
+# native-twin: GSSimFcHeld.set_thin
 func _set_held_lod(thin: bool) -> void:
-	if held != null and thin != _held_thin:
-		_held_thin = thin
-		_tick_held()
+	held_side().set_thin(self, thin)
+
 
 ## Draws the held gun as a kill view's row says ([param id]: the weapon carried then) on this body, whatever the live player
 ## does now: dead, fallen, holding something else. Called every replayed frame; [method replay_gun_over] ends it.
@@ -395,4 +369,3 @@ func describe_lines() -> PackedStringArray:
 	out.append_array(health.describe_lines())
 	out.append_array(arsenal.describe_lines())
 	return out
-
