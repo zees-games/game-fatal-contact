@@ -65,10 +65,6 @@ const DEFAULTS := {
 		"packs": ["fc_weapons"],
 		# The pack that owns the plain ids (`rifle`, not `aw_rifle`): the game's own set, registered first.
 		"own": "fc_weapons",
-		# Operator overrides of the players' item settings: "" leaves it to them, "on"/"off", and "add"/"replace".
-		"modern": "",
-		"ww2": "",
-		"ww2_mode": "",
 		# Weapon ids kept out of the catalogue.
 		"exclude": [],
 		# role -> weapon id, over the automatic choice (the first enabled pack's weapon for that slot).
@@ -202,7 +198,7 @@ static func _wanted(base: String, mounted: Dictionary) -> Array:
 static func _choose_set(wanted: Array, dirs: PackedStringArray) -> Array:
 	var listed := wanted.has(WeaponSet.WW2_DIR)
 	var installed := dirs.has(WeaponSet.WW2_DIR)
-	applied = WeaponSet.choice(config, listed, installed)
+	applied = WeaponSet.choice(listed, installed)
 	if not _told.is_empty() or not force_packs.is_empty() or _packs_off():
 		applied["ww2"] = listed and installed
 		applied["modern"] = applied["modern"] or not applied["ww2"]
@@ -268,7 +264,7 @@ static func follow(told: PackedStringArray, sum: int) -> String:
 ## Client side: the modern/WW2 pair the server's RULES name (which of the registered weapons are in play).
 static func follow_set(told: Dictionary) -> void:
 	WeaponSet.from_server = told.duplicate()
-	if _scanned and WeaponSet.served.is_empty() and WeaponSet.choice(config, false, packs.has(WeaponSet.WW2_DIR)) != applied:
+	if _scanned and WeaponSet.served.is_empty() and WeaponSet.choice(false, packs.has(WeaponSet.WW2_DIR)) != applied:
 		scan()
 
 

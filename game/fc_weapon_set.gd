@@ -1,15 +1,16 @@
 extends RefCounted
 
-## Which of the two weapon items are on: modern (fc-weapons) and WW2 (fc-weapons-ww2, optional). The player's choice is
-## gs-core's item settings store (level 73); an operator's `weapons.modern` / `weapons.ww2` / `weapons.ww2_mode`
-## (cfg/addons/game_fatal_contact_weapons) wins over it. The server decides and tells clients in RULES, because a weapon
+## Which of the two weapon items are on: modern (fc-weapons) and WW2 (fc-weapons-ww2, optional). The answer is the family's
+## item settings: the player's choice (gs-core, level 73), under a server operator's `games.<game>.settings` (read through
+## gs-cloud's GSCloudItemSettings where it is installed). The server decides and tells clients in RULES, because a weapon
 ## travels as an index into the registered set and both ends must hold the same one.
 
 const MODERN_ITEM := "gamemann/fc-weapons"
 const WW2_ITEM := "gamemann/fc-weapons-ww2"
 const WW2_DIR := "fc_weapons_ww2"
-## The names this game has had on the site; the first with a stored entry is the one read.
-const GAME_KEYS: Array[String] = ["fatal-contact", "fatalcontact", "arena", "game-fatal-contact"]
+## The key menus, account sync and the operator's file use: the last segment of the game's content id.
+const GAME := "game-fatal-contact"
+const CLOUD_SCRIPT := "res://addons/gs_cloud/workshop/gs_cloud_item_settings.gd"
 const STORE_SCRIPT := "res://addons/gs_core/core/gs_item_settings_store.gd"
 const STORE_LEVEL := 73
 const RULE_MODERN := "wpn_modern"
@@ -29,28 +30,19 @@ static func pick(modern_enabled: bool, ww2_enabled: bool, replace: bool, install
 	return {"modern": modern or not ww2, "ww2": ww2}
 
 
-## The pair to register, against the weapon [param config]; [param listed] is WW2 opted in by config or subscription,
-## [param installed] whether it can be loaded.
-static func choice(config: Dictionary, listed: bool, installed: bool) -> Dictionary:
+## The pair to register; [param listed] is WW2 opted in by config or subscription, [param installed] whether it can be
+## loaded.
+static func choice(listed: bool, installed: bool) -> Dictionary:
 	var told := served if not served.is_empty() else from_server
 
 	if not told.is_empty():
 		return {"modern": bool(told["modern"]), "ww2": bool(told["ww2"]) and installed}
 
-	var modern := _stored(MODERN_ITEM)
-	var ww2 := _stored(WW2_ITEM)
-	var operator: Dictionary = config.get("weapons", {})
-	var mode := str(operator.get("ww2_mode", ""))
+	var mode_field: Array[Dictionary] = [{"name": "weapons_mode", "type": "string", "default": "add", "enum": ["add", "replace"]}]
+	var modern := _effective(MODERN_ITEM, [], true)
+	var ww2 := _effective(WW2_ITEM, mode_field, listed)
 
-	if mode == "":
-		mode = str((ww2.get("values", {}) as Dictionary).get("weapons_mode", "add"))
-
-	return pick(
-		_flag(operator.get("modern", ""), modern.get("enabled"), true),
-		_flag(operator.get("ww2", ""), ww2.get("enabled"), listed),
-		mode == "replace",
-		installed,
-	)
+	return pick(bool(modern["enabled"]), bool(ww2["enabled"]), str((ww2["values"] as Dictionary).get("weapons_mode", "add")) == "replace", installed)
 
 
 ## The RULES keys for [param applied], the pair a server registered.
@@ -67,25 +59,19 @@ static func from_rules(told: Dictionary) -> Dictionary:
 	return {"modern": float(told.get(RULE_MODERN, 1.0)) > 0.5, "ww2": float(told[RULE_WW2]) > 0.5}
 
 
-static func _flag(operator: Variant, player: Variant, fallback: bool) -> bool:
-	match str(operator).to_lower():
-		"true", "on", "1":
-			return true
-		"false", "off", "0":
-			return false
-	return player if player is bool else fallback
-
-
-static func _stored(content_id: String) -> Dictionary:
+## `{enabled, values}` for one item. Both scripts are loaded by path: an older gs-core or no gs-cloud must still run.
+static func _effective(content_id: String, fields: Array[Dictionary], default_enabled: bool) -> Dictionary:
 	if GSAddonApi.build_level("gs_core") < STORE_LEVEL or not ResourceLoader.exists(STORE_SCRIPT):
-		return {}
+		return {"enabled": default_enabled, "values": {}}
+
+	if ResourceLoader.exists(CLOUD_SCRIPT):
+		var cloud: GDScript = load(CLOUD_SCRIPT)
+
+		if cloud != null:
+			return cloud.call("effective", GAME, content_id, fields, default_enabled)
 
 	var store: GDScript = load(STORE_SCRIPT)
+	var stored: Dictionary = store.call("entry", GAME, content_id)
+	var enabled: Variant = stored.get("enabled")
 
-	for game in GAME_KEYS:
-		var found: Dictionary = store.call("entry", game, content_id)
-
-		if found.get("enabled") != null or not (found.get("values", {}) as Dictionary).is_empty():
-			return found
-
-	return {}
+	return {"enabled": enabled if enabled is bool else default_enabled, "values": stored.get("values", {})}
