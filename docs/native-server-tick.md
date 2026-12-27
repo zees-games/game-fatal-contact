@@ -5,7 +5,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | players | `sv_native_players`, `sv_native_use_clocks`, `sv_native_slots`, `sv_native_activity`, `sv_native_post_head`, `sv_native_lanes`, `sv_wide_lanes`, `sv_native_fill`, `sv_native_leave`, `sv_native_walk_roster`, `sv_native_turn_roster`, `sv_native_weapon_lanes`, `sv_native_weapon_spread`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_settled`, `sv_native_turns`, `sv_native_walk`, `sv_native_walk_held`, `sv_native_walk_quiet`, `sv_native_walk_rows`, `sv_native_walk_spread`, `sv_native_walk_commands`, `sv_native_walk_context`, `sv_native_walk_leave`, `sv_native_walk_quiet_leave`, `sv_native_walk_turns`, `sv_native_walk_told`, `sv_native_walk_views`, `sv_native_guard`, `sv_native_reload`, `sv_native_shots` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
 | motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_mechanics_native`, `fc_tick_events` |
-| bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
+| bots | none: always on. `fc_bot_pvs_native` and `fc_hull_grid_native` stay |
 | shots | `sv_native_shots` |
 | snapshots | `net_pack_native`, `sv_native_snapshots`, `GSSimNetPullRoster` (no cvar, gs-sim API 204: pulls every player whole in one call; a fitting's wire number and a person's carry mask are asked of the script, and only a net with hooks of its own or a wire width gs-sim cannot hold pulls by itself), `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 | pool | `sv_native_pool_threads` (0 = one worker per core, 1 = caller only, no cap), `sv_native_pool_spin_usec` (0 = park at once); bound to gs-sim `GSSimPool.set_max_threads` / `set_spin_usec`, a no-op on a gs-sim older than v0.2.52 |
@@ -80,63 +80,18 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 - Without `GSSimPlayerState`, `GSSimServerTick` API 8, gs-player-controller level 69 or gs-weapon level 80, `_begin_script` packs the rows each tick as before; a warning names what is missing once.
 - `headless_motor_batch` compares every resident row with the script's objects after every step.
 
-## Bots' resident contact table (`bot_native_resident`)
+## Bots
 
-- Part of `sb_begin` (the bots' per-tick snapshot, `FcBotThreads.SB_BEGIN`): the world's refresh packs every player into records and gs-sim builds the bots' contact table from them (`game/fc_bot_contacts.gd`).
-- With the cvar on, `GSSimBotContacts.fill_resident` keeps the table from tick to tick: a row whose record is last tick's, to the bit, keeps its columns; changed, joined and moved-up rows are worked out again, and nothing is handed back to the script when no row changed.
-- A weapon row whose contact, arsenal, arsenal revision (gs-weapon API 51) and slot in hand are last tick's keeps its loadout, class and rounds without a script read.
-- `headless_sb_begin_parity` plays a seeded match with joins, a leave, deaths, respawns and weapon swaps three ways (off, resident with `FcBotContacts.verify`, resident) and needs the same bot commands and states every tick, no verify mismatch, and kept rows. Set it to 0, or run without the library, for a fresh table every tick.
-- A resident build hands gs-sim each player's head numbers and its state's own column array (`fill_resident_parts`), so the script packs no record per player, and gs-sim writes only the rows it worked out into the table's columns, in place.
-- Alive players move every tick, so their rows are worked out again; the saving is the dead and idle rows, the kept weapon rows and the skipped hand-back.
+Bots always run in gs-sim; there is no cvar and no script twin. Without the library a bot sees nobody and does not think.
 
-## Bots' batched setup (`bot_native_setup`)
-
-- `FcBotCoast.begin_all` makes or keeps each thinking bot's brain in turn (`FcBots.brain_ready`). One `GSSimBotContacts.setup_plan` call then names, per bot, the brain steps not already done: register the brain in the world's map, sync its settings, assign its objective role (`FcBotCoast._setup_brains`). One `GSSimBotContacts.setup_views` call writes every bot's own view from this tick's table, applies its recoil turn and returns the teleport flags (`FcBotCoast._setup_all`).
-- The plan is exact because every input of a step is a key: the world's `plan_epoch` (bumped when a brain leaves the map, a new objective is made, or any setup runs in script), the game settings' revision, the team, and a fresh flag when a bot's brain or the settings base changed. A bot whose settings follow another base syncs every tick.
-- It needs a table gs-sim filled this tick; otherwise each bot is set up in script (`FcBots.setup_kept`, `FcBots.setup_rest`), the same as `think_setup`. When `setup_plan` declines (or the library lacks it) every step runs in script and the plan starts over.
-- `headless_sb_begin_parity`'s second section plays the match through `FcBotThreads.think_all` with the cvar off and on and needs the same commands, states, teleport flags, last positions, handed views, brain map, settings revisions, personas and objective roles every tick.
-
-## Bots' contact gather (`bot_native_gather`)
-
-- With the parts table and weapon rows on, one `GSSimBotContacts.gather` call per tick reads every player's head (controller, alive, team, pitch, health) and weapon keys and writes the contact records and the rows whose weapon changed (`FcBotContacts._build_gathered`). The script then fills only the moved weapon rows (`gather_arm_rows`).
-- A negative return (or a library without `gather`) drops the bot back to the script loop in the same tick, for the rest of the match.
-- `bot_native_proj`: `par_begin` works out a shot's projectile tuning again only for the players in those moved rows (`FcBotContacts.take_arm_moved`); a roster change, a row gs-sim did not keep or a tick the script loop built reads every player. Under `verify` the kept tunings are compared against every player's gun each tick.
-- `headless_sb_begin_parity`'s third section plays the batched match with the cvar off, on with `verify` (records and weapon rows compared every tick) and on, and needs the same digests every tick.
-
-## Think tiers' rows and typed loadouts (`bot_native_tier_rows`, `bot_typed_loadout`, `bot_near_when_read`)
-
-- `bot_native_tier_rows`: the think tiers read the live people's eyes and views and the live bots' places from the table gs-sim already holds (`GSSimBotContacts.world_rows`, `FcBotContacts.read_tier_rows`). Without a table, or without `world_rows`, the script loop (`FcBotContacts.tier_rows`) reads them.
-- `bot_typed_loadout` (script only): a moved weapon row's loadout is read through this game's typed fields (`game/fc_bot_arms.gd`) instead of gs-bot's by-name reader.
-- `bot_near_when_read` (script only): with staggered thinking and no tiers, the near cells are built only on ticks a bot asks for them.
-- `headless_bot_state` needs the same digests every tick with each switch off and on, and equal rows and loadouts by `var_to_bytes`. `tools/bench/bot_state_bench.tscn -- --switch=<bots|contacts|arms>.<var>` times one switch.
-
-## Bots' resident state (`bot_state_native`, `bot_native_command`)
-
-- gs-sim's `GSSimBotTable` (module `bot_table`) owns each threaded bot's beat state by player id: think period, last think tick, the views a coast walks between, the commands it repeats and the recoil its view was turned by. `game/fc_bot_state.gd` is the only caller.
-- Per tick: `begin` names the coasting and thinking bots, `coast` gives the coasting bots' commands, `finish` takes each thinking bot's decision once and gives its view. The schedule columns (`bot_schedule_columns`) are not used while it is on.
-- With the think tiers on, the table also holds the tier schedule (`finish_tiered`, over gs-bot's native `GSSimThinkTier`): script pushes engaged, idle and rooted from the intent, the table gives each bot's beat and body rate. An older gs-sim, or a decline, runs `FcBots.schedule_tiered`.
-- The matching `Mind` fields are stale while `Mind.held` is set. Call `take_back()` before reading or writing one outside FcBotState; the next tick then hands every bot over again. A tick rate change does this.
-- `bot_native_command` (needs the think tiers): each intent becomes a command in the table too (`GSSimBotTable.act`, `game/fc_bot_commands.gd`): buttons, the throw's draw, cook and release, the command's limits, the beat and the turn. The table owns the throw and hands a copy to the `Mind`. Script still respawns a stranded bot, steers a surf ride, and reads the arsenal and its recoil numbers.
-- `bot_native_roster`: the loops around those calls (`GSSimRosterBots`, `game/fc_roster_bots.gd`) read the intents and write the commands on the bots' own objects, and fill the tick's command table. A bot that throws, rides, is stranded or may change guns this tick is pressed for in script; so is every bot on a surf map. `GSSimRosterSetup` (`game/fc_roster_setup.gd`, the same cvar) walks the thinking bots before their brains run and reads the firing bots' recoil numbers; a tick on which a brain must be made walks them in script.
-- `bot_native_roster` also picks who steers bots off their team mates (`bot_spacing`, `game/fc_bot_spacing.gd`): `GSSimBotSpacing` (gs-sim API 74), else the script around gs-bot's `GSBotSpacing`. A subclass of that put in `FcBotSpacing.spacing` with hooks of its own keeps the script.
-- `bot_state_native 0`, `bot_coast_native 0`, `bot_native_think 0`, fewer bots than `FcBotThreads.MIN_BOTS`, or a gs-sim without the module: script, from where the table left off. `headless_botthreads` plays both and needs the same digests.
-
-## Bots' memory (`bot_native_sense`, `bot_native_recall`, `bot_native_roam`, `bot_native_style`, `bot_native_calm`, `bot_native_fight`, `bot_native_goal`, `bot_native_body`, `bot_native_walk`, `bot_native_fetch`, `bot_native_solver`)
-
-- gs-sim's `GSSimBotMind` keeps a bot's memory: its target, when and where it was last seen, pain, sounds and the rolls made when it is lost.
-- `bot_native_sense` (gs-bot API 66): noticing pain, seeing and hearing are one `sense` call a think. `bot_native_recall` (gs-bot API 67) needs it on: searching for a lost target, listening and picking the next waypoint are `recall` and `waypoint` calls.
-- `bot_native_roam` (gs-bot API 68) needs `bot_native_act` on: holding a goal's post and walking the route are one `roam` call, and a hunt's nearest enemy is a `nearest_enemy` call. Script still asks for each route and takes the rides and ladders on it.
-- `bot_native_style` (gs-bot API 69) needs `bot_native_act` on: a style's hiding, peeking, vantage points and rushes are `style_lead` and `style_after_fight` calls. The mind keeps the phase until script asks for it. Script still answers walkable points, waypoints, routes and rides.
-- `bot_native_calm` (gs-bot API 70) needs the style, recall and roam cvars on: a bot with nobody in sight chooses among them and acts in one `act_calm` call. Picking a waypoint, asking for a route, a ride and looking over the drops go back to script.
-- `bot_native_fight` (gs-bot API 71): aiming, firing, strafing and the walk in on a long standoff are one `fight_act` call, for a flag carrier and an attacker too. The mind keeps the profile and the standoff clock. Script still answers the shot's speed and the way to the goal, and fights when an aim solver leads the shot.
-- `bot_native_goal` (gs-bot API 72): planning a goal is one `goal_plan` call, and a ladder ride is `climb_begin` and `climb_step`. Script still answers which waypoints there are and what is walkable, and finds the ladder.
-- `bot_native_body` (gs-bot API 73) needs all the others above and `bot_native_unstick` on: a whole think's choice, intent, tricks and unstick are one `think_act` call. The mind keeps the rolls, the first shot, the strafe and the hesitation between thinks. Script goes on where it stops: a route, a waypoint, a vantage point, cover or a wall probe.
-- gs-bot's script fields hold the same values (the strafe only while script acts), so either switch can change during a match and script carries on from there.
-- `bot_native_walk` (gs-bot API 74): the mind owns the route. It calls `route_detail` and `ladder` on the world itself, passes the corners and begins a ride, so a think that needs a new route no longer goes back to script.
-- `bot_native_fetch` (gs-bot API 75): the mind keeps the pickup errand and the drops, handed over when they changed, and walks to a weapon and takes it inside the think. Only a choice asks script, for the loadout and the sight.
-- `bot_native_solver` (gs-bot API 76): an aim with a solver stays in the mind, which calls it for the lead; `GSBotAimSolver.solve` itself is native. No bot here sets a solver yet.
-- Still in script: policy (off in every preset).
-- An older gs-bot or gs-sim runs the script steps. gs-bot's `examples/native_parity_mind.gd` compares both to the bit, and `headless_botthreads` compares whole matches.
+- **Contacts** (`GSSimBotContacts`, `game/fc_bot_contacts.gd`): part of `sb_begin`. One `gather` call a tick reads every player's head, and the table stays from tick to tick: a row whose record and weapon revision are last tick's keeps its columns. A fitting's script is asked only about a weapon row that moved.
+- **Setup** (`setup_plan`): one call names, per bot, the setup steps whose inputs changed since that bot last ran them.
+- **Tiers and schedule** (gs-bot's `GSSimThinkTier`): fed from the table's own eyes, views and places.
+- **Beat state** (`GSSimBotTable`, `game/fc_bot_state.gd`): think period, coast views and held decision by player id. The matching `Mind` fields are stale while `Mind.held` is set; call `take_back()` before reading or writing one outside FcBotState.
+- **Commands** (`GSSimBotTable.act`, `game/fc_bot_commands.gd`; the loops around it `GSSimRosterBots`, `game/fc_roster_bots.gd`): intents become commands in the table; what a bot is made to do by a game rule stays script.
+- **Spacing** (`GSSimBotSpacing`, `game/fc_bot_spacing.gd`): a `GSBotSpacing` with its own `nudge` or `gather` is still asked.
+- **Memory and decisions** (`GSSimBotMind`, `GSSimBotSeats`): a whole think is one call. An override hook in a subclass (see gs-bot's hook lists) takes that bot's step back to its script.
+- `headless_botthreads` plays the same match at every thread count and needs the same digests. No suite compares gs-sim with a script any more.
 
 ## Activity column (`sv_native_activity`)
 

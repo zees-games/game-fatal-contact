@@ -2,7 +2,7 @@ extends RefCounted
 
 ## [method GSBotArms.loadout_of] for this game's own arsenal: the same dictionary to the bit, read through typed fields. The
 ## generic reader names no weapon class, so each weapon it rates costs a dozen calls and reads by name; a bot in a fight
-## has its loadout read again after every shot (bcg_arm). headless_bot_state compares both.
+## has its loadout read again after every shot (bcg_arm).
 
 ## Loadouts read here since start.
 static var read: int = 0

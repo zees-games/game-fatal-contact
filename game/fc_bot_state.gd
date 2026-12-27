@@ -10,8 +10,6 @@ const FcPlayer := preload("fc_player.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 const CHANNEL := "fc.bots"
 
-## Whether the bots' beat state lives in gs-sim (cvar [code]bot_state_native[/code]); the same commands either way.
-static var resident := true
 ## Ticks the table worked since start (the suites read it to know the native path ran).
 static var native_ticks := 0
 
@@ -22,10 +20,6 @@ const THROWS := 4
 const MASKED := 8
 const RELEASED := 16
 const RECOILS := 32
-const TIERED := 64
-const ENGAGED := 128
-const IDLE := 256
-const ROOTED := 512
 const INTS := 6
 const FLOATS := 9
 const TURNED := 5
@@ -41,26 +35,19 @@ var _minds: Array[FcBots.Mind] = []
 var _ints := PackedInt64Array()
 var _floats := PackedFloat64Array()
 var _recoil := PackedFloat64Array()
-## This tick's gs-sim think tier (null: beats are picked in script) and its inputs per decision.
+## This tick's gs-sim think tier; null when the tiers are off.
 var _tier: Object = null
-var _at := PackedVector3Array()
-var _seeds := PackedInt64Array()
 var _woken := PackedInt32Array()
 var _commands := FcBotCommands.new()
 ## The player table [member _table] tells each weapon command it makes ([FcWalkTold]).
 var _told_to: Object = null
 
 
-## The gs-sim tier this tick's beats may come from, for the bot table; null when tiers are off or run in script.
+## The gs-sim tier this tick's beats may come from, for the bot table; null when tiers are off.
 static func native_tiers() -> Object:
-	if not FcBots._tier_on or not FcBots.tier_schedule or not FcBots.tiers.is_on() or not bool(FcBots.tiers.get(&"_use")):  # perf-lint: allow dynamic_call once a tick
+	if not FcBots._tier_on or not FcBots.tiers.is_on():
 		return null
 	return FcBots.tiers.get(&"_native")  # perf-lint: allow dynamic_call once a tick
-
-
-## Whether the table is used: the cvar and gs-sim's [code]bot_table[/code] module.
-static func on() -> bool:
-	return resident and GSSim.has(&"bot_table")
 
 
 func _init() -> void:
@@ -141,8 +128,8 @@ func _tell() -> void:
 
 ## Whether [method finish] has gs-sim write the commands.
 func commands_ready() -> bool:
-	_tier = native_tiers() if _table.has_method(&"finish_tiered") else null  # perf-lint: allow dynamic_call once a tick
-	return _commands.ready(_table, _tier)
+	_tier = native_tiers()
+	return _commands.ready(_tier)
 
 
 ## [method FcBots.think_finish] of the [param pending] bots: script turns each intent into presses and picks the next beat, then
@@ -155,37 +142,27 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 	_floats.resize(n * FLOATS)
 	_recoil.clear()
 	_tell()
-	# An older gs-sim has the table without finish_tiered: its beats come from script.
+	# With the tiers off a bot either thinks every tick or sits out far from everybody: script picks that beat.
 	if commands_ready():
 		if not _commands.act(_table, _tier, game, players, minds, pending, tick, tick_rate, out):
 			_stand(pending, out)
 		return
 	_commands.synced = false
-	_at.resize(n)
-	_seeds.resize(n)
 	for k in n:
 		var i := pending[k]
 		var bot: FcPlayer = players[i]
 		var mind: FcBots.Mind = minds[i]
-		FcBots.think_act(game, bot, mind, tick, tick_rate, _tier != null)
+		FcBots.think_act(game, bot, mind, tick, tick_rate)
 		var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		_push(k, i, bot, mind, tick_rate)
 		if t_beat != 0: FcFrameProbe.lap(&"ba_tail", t_beat)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var got: PackedFloat64Array
-	if _tier == null:
-		got = _table.finish(tick, tick_rate, _ints, _floats, FcBots.held_moves(), FcBots.held_fires(), _recoil)
-	else:
-		got = _table.finish_tiered(tick, tick_rate, _ints, _floats, FcBots.held_moves(), FcBots.held_fires(), _recoil,  # perf-lint: allow dynamic_call once a tick
-				_tier, _at, _seeds, FcBots.think_floor, FcBots.think_floor_engaged)
-	if got.size() != n * (TURNED if _tier == null else TURNED + 2):
+	var got: PackedFloat64Array = _table.finish(tick, tick_rate, _ints, _floats, FcBots.held_moves(), FcBots.held_fires(), _recoil)
+	if got.size() != n * TURNED:
 		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.finish gave the wrong number of values; the bots play in script")
 		for i in pending:
 			if minds[i].held == _table:
 				minds[i].take_back()
-			if _tier != null:
-				var lost: FcBots.Mind = minds[i]
-				FcBots.schedule_tiered(players[i], lost, lost.t_world, lost.t_me, lost.t_intent, tick)
 			out[i] = FcBots.think_tail(players[i], minds[i], tick, tick_rate)
 		let_go()
 		return
@@ -193,12 +170,6 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 		var mind: FcBots.Mind = minds[pending[k]]
 		var pair := FcBots.pair_of(mind)
 		var move: GSFpsCommand = pair[0]
-		if _tier != null:
-			# The mind's copy of the table's beat, for the paths that read it.
-			var beat := n * TURNED + k * 2
-			mind.every = int(got[beat])
-			mind.coasting = mind.every > 1 and (_ints[k * INTS + 1] & ROOTED) == 0
-			players[pending[k]].body_every = int(got[beat + 1])
 		move.yaw = got[k * TURNED]
 		move.pitch = got[k * TURNED + 1]
 		if got[k * TURNED + 4] != 0.0 and (_ints[k * INTS + 1] & THROWS) != 0:
@@ -214,10 +185,9 @@ func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out:
 	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
 
 
-## The table declined the [param pending] bots' intents: they press nothing this tick, and script plays from the next.
+## The table declined the [param pending] bots' intents: they press nothing this tick and are handed over again on the next.
 func _stand(pending: Array[int], out: Array[Array]) -> void:
-	GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.act gave the wrong number of values; the bots play in script")
-	FcBotCommands.enabled = false
+	GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.act gave the wrong number of values; the bots press nothing this tick")
 	for i in pending:
 		var pair := FcBots.pair_of(_minds[i])
 		FcBots._clear(pair[0], pair[1])
@@ -241,21 +211,7 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick_rate: float)
 	var move: GSFpsCommand = pair[0]
 	var fire: GSWeaponCommand = pair[1]
 	var flags := 0
-	if _tier != null:
-		# gs-sim adds COASTS from the beat it picks, and drops MASKED and RELEASED when there is none.
-		var intent: GSBotIntent = mind.t_intent
-		flags = TIERED | MASKED
-		if intent.state == &"dead":
-			flags |= RELEASED
-		if FcBots.engaged_person(mind.t_world, intent):
-			flags |= ENGAGED
-		if FcBots.idle_intent(intent):
-			flags |= IDLE
-		if mind.ride != null or mind.throw_stage != 0:
-			flags |= ROOTED
-		_at[k] = mind.t_me.position
-		_seeds[k] = mind.seed
-	elif mind.coasting:
+	if mind.coasting:
 		flags |= COASTS
 		if FcBots.tiers_on():
 			flags |= MASKED

@@ -6,7 +6,6 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcEffects := preload("../game/fc_effects.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerNet := preload("../game/fc_player_net.gd")
-const FcRosterBots := preload("../game/fc_roster_bots.gd")
 const FcBotSpacing := preload("../game/fc_bot_spacing.gd")
 
 ## Team deathmatch must spawn each side at its own spots; a free-for-all stays random.
@@ -331,11 +330,10 @@ func _bot_spacing() -> void:
 	game.queue_free()
 
 
-## gs-sim's pass and the script's give the same commands, and a mod's own spacing is asked with native on.
+## gs-sim turns bots off their team mates every pass, and a mod's own spacing is still asked.
 func _bot_spacing_paths(game: FcGame, bots: Array[FcPlayer]) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
-	var differ := 0
 	var turned := 0
 	var here: Vector3 = game.player_for(1).controller.state.position
 	var before: int = FcBotSpacing.native_passes
@@ -348,26 +346,21 @@ func _bot_spacing_paths(game: FcGame, bots: Array[FcPlayer]) -> void:
 			move.yaw = rng.randf_range(-180.0, 180.0)
 			move.buttons = rng.randi_range(0, 7)
 			moves.append(move)
-		var native := _spaced(game, bots, moves, true)
-		var script := _spaced(game, bots, moves, false)
-		differ += int(native != script)
-		turned += int(native[0] != _told(moves[0]))
+		turned += int(_spaced(game, bots, moves)[0] != _told(moves[0]))
 	var passes: int = FcBotSpacing.native_passes - before
-	_check(differ == 0 and turned > 20, "native and script turn bots the same", "%d differ, %d turned" % [differ, turned])
-	_check(passes == (200 if GSSim.has(&"bot_spacing") else 0), "gs-sim works every pass it has the class for", str(passes))
+	_check(turned > 20, "gs-sim turns bots off each other", "%d turned" % turned)
+	_check(passes == 100, "gs-sim works every pass", str(passes))
 	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
 	var stock: RefCounted = FcBotSpacing.spacing
 	FcBotSpacing.spacing = (load("res://examples/bot_spacing_own.gd") as GDScript).new()
 	var asked: Array[GSFpsCommand] = [GSFpsCommand.new(), GSFpsCommand.new()]
 	FcBotSpacing.turn(game, bots, asked)
 	FcBotSpacing.spacing = stock
-	_check((asked[0] as GSFpsCommand).move == Vector2(0.25, 0.5), "a mod's own nudge is used with native on", str(asked[0]))
+	_check((asked[0] as GSFpsCommand).move == Vector2(0.25, 0.5), "a mod's own nudge is used", str(asked[0]))
 
 
 ## What [method FcBotSpacing.turn] and then [method FcBotSpacing.driven] make of [param moves], as text.
-func _spaced(game: FcGame, bots: Array[FcPlayer], moves: Array[GSFpsCommand], native: bool) -> PackedStringArray:
-	var was: bool = FcRosterBots.enabled
-	FcRosterBots.enabled = native
+func _spaced(game: FcGame, bots: Array[FcPlayer], moves: Array[GSFpsCommand]) -> PackedStringArray:
 	var out := PackedStringArray()
 	var plain: Array[GSFpsCommand] = moves.duplicate()
 	FcBotSpacing.turn(game, bots, plain)
@@ -386,7 +379,6 @@ func _spaced(game: FcGame, bots: Array[FcPlayer], moves: Array[GSFpsCommand], na
 	for net in nets:
 		out.append("%s %s %s %s %s" % [_told(net.last_move), net.last_view_lag, net.last_view_back, net.last_view_tick, net.last_view_base])
 		net.free()
-	FcRosterBots.enabled = was
 	return out
 
 

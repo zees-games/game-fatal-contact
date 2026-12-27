@@ -23,7 +23,7 @@ const FcNativeLanes := preload("fc_native_lanes.gd")
 const FcSimBootDiag := preload("fc_sim_boot_diag.gd")
 
 ## The authoritative game of a solo session in its own process (`--sim_host 1`, [FcSimHost]): a loopback dedicated server the solo client spawns and joins, so the 66 Hz simulation never runs on the render thread. The same [FcModule] a public server runs.
-## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
+## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHostStages := preload("fc_host_stages.gd")
@@ -244,15 +244,6 @@ func _apply_cvars(server: GSServer) -> bool:
 func _apply_bench_flags() -> void:
 	# The brains on worker threads: the same match as one thread (headless_botthreads), less of each tick.
 	FcBotThreads.threads = maxi(0, int(_arg("--bot_threads", str(FcBotThreads.native_default()))))
-	# gs-bot's native mind (the `bot_native_brain` cvar, on by default) for a bench's A/B; brains on workers keep it with a worker-safe gs-sim.
-	var brain_native := _arg("--bot_native_brain", "")
-	if brain_native != "":
-		FcPlayerStack.set_brain_native(brain_native.to_int() != 0)
-	# gs-sim's native bot loop (think tiers so far; on when the library is loaded) off for a bench's A/B.
-	var native_loop := _arg("--bot_native_loop", "")
-	if native_loop != "" and FcBots.tier_schedule:
-		# By name: gs-bot 26 (the live shell's) has no native tier to switch.
-		FcBots.tiers.set(&"native", native_loop.to_int() != 0)
 	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
 	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
 	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
@@ -793,8 +784,8 @@ static func _arg(flag: String, fallback: String) -> String:
 static func _print_ready(map_id: String, mode_id: String, bots: int) -> void:
 	print("SIM_HOST ready map=%s mode=%s bots=%d bot_threads=%d brain=%s loop=%s drops=%s unstick=%s" % [map_id, mode_id, bots,  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		FcBotThreads.threads, "native" if FcPlayerStack.brain_native() else "script",
-		"native" if FcBots.tier_schedule and bool(FcBots.tiers.get(&"native")) and ClassDB.class_exists(&"GSSimThinkTier") else "script",
-		"native" if bool((GSBotWorld as Script).get(&"native_drops")) and ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
-		"native" if bool((GSBotUnstick as Script).get(&"native_enabled")) and ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
+		"native" if ClassDB.class_exists(&"GSSimThinkTier") else "script",
+		"native" if ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
+		"native" if ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
 
 

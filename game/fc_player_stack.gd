@@ -97,26 +97,17 @@ static var _gs_sim_status_printed: bool = false
 
 # The addon's default is off. On at script load, so a solo client and a listen host run it too
 # (motor_native_tick exists only where FcModule loads), and that cvar can still turn it off.
-# gs-bot's native mind (GSSimBotMind) on too, as bot_native_brain's default says.
 static func _static_init() -> void:
 	GSFpsMotor.native_tick = true
-	set_brain_native(true)
 
 
-## gs-bot's native mind (GSSimBotMind: aim, fight step, perception) on or off for brains made
-## from now on. By name: an older gs-bot has no such switches, and the set is then a no-op.
-static func set_brain_native(on: bool) -> void:
-	(GSBotAim as Script).set(&"native_enabled", on)
-	(GSBotBrain as Script).set(&"native_perceive", on)
-
-
-## Whether new bot brains think in gs-sim (the switch is on and the library has GSSimBotMind).
+## Whether bot brains can think: gs-sim's library is loaded (GSSimBotMind), there is no other.
 static func brain_native() -> bool:
-	return (GSBotAim as Script).get(&"native_enabled") == true and ClassDB.class_exists(&"GSSimBotMind")
+	return ClassDB.class_exists(&"GSSimBotMind")
 
 
 ## One line per process saying whether gs-sim's library loaded and what runs in it, so a
-## player or a log can tell native from the GDScript twins (bootstrap fetches the library;
+## player or a log can tell whether it is there (bootstrap fetches the library;
 ## the web never has it).
 static func _print_gs_sim_status() -> void:
 	if _gs_sim_status_printed:
@@ -138,11 +129,9 @@ static func gs_sim_status() -> String:
 			used = loaded and GSFpsPhysicsBody.native_enabled
 			if used and GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available():
 				parts.append("motor_tick=%s" % ("full" if GSFpsMotor.native_full and GSFpsPhysicsBody.native_full_available() else "on"))
-		elif module == "bots":
-			used = loaded and GSBotWorld.native_enabled
 		parts.append("%s=%s" % [module, ("on" if used else "off") if loaded else "missing"])
 	if not any:
-		return "gs-sim: native library not loaded, the GDScript twins run (bootstrap fetches it; web never has it)"
+		return "gs-sim: native library not loaded: bots and most tick work do not run (bootstrap fetches it; web never has it)"
 	return "gs-sim: native version=%s api=%d %s" % [FcNativesStamp.tag(), GSAddonApi.build_level("gs_sim"), " ".join(parts)]  # the floor lets an older gs-sim host this
 
 

@@ -4,11 +4,9 @@ const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const ClientBench := preload("client_bench.gd")
-# Loaded with this script, so its _static_init (native brain off) runs before --brain-native.
-const FcPlayerStack := preload("../game/fc_player_stack.gd")
 
 ## Solo (offline) client with N bots on `--map`: `godot --path . res://tools/offline_cost.tscn -- --map blackhawkdown --bots 10 --seconds 25`. Prints fps, frame p50/p95/max, the engine's monitors and physics steps per frame.
-## `--native 0` keeps the bots' sight scan in script, `--brain-native 0` their aim, fight step and perception (GSSimBotMind), `--motor-native 0` the movement queries; `--motor-tick 1|0` toggles [member GSFpsMotor.native_tick] (needs a gs-sim with the motor tick).
+## `--motor-native 0` keeps the movement queries; `--motor-tick 1|0` toggles [member GSFpsMotor.native_tick] (needs a gs-sim with the motor tick).
 
 var _bots := 10
 ## `--physoff 1`: switch the engine's 3D physics step off after warm-up. What the "physics" phase still costs is script (game tick plus every _physics_process); the drop is the engine's own share.
@@ -51,8 +49,6 @@ func _ready() -> void:
 			"--tier-body-far": preload("../game/fc_bots.gd").tiers.body_far_every = int(args[i + 1])
 			"--fire-budget": FcPlayer.fire_budget_usec = int(args[i + 1])
 			"--lod": FcPlayer.present_lod_enabled = int(args[i + 1]) != 0
-			"--native": GSBotWorld.native_enabled = int(args[i + 1]) != 0
-			"--brain-native": FcPlayerStack.set_brain_native(int(args[i + 1]) != 0)
 			"--motor-native": GSFpsPhysicsBody.native_enabled = int(args[i + 1]) != 0
 			"--motor-us": _motor_us = int(args[i + 1]) != 0
 			"--motor-tick": GSFpsMotor.native_tick = int(args[i + 1]) != 0
@@ -125,7 +121,7 @@ func _report() -> void:
 	for f in _frames:
 		if f > 33.0:
 			hitches += 1
-	print("OFFLINE_COST native sight scan: %s, native motor queries: %s, native motor tick: %s, native brain: %s" % [GSBotWorld.native_available(), GSFpsPhysicsBody.native_available(), GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available(), GSBotWorld.native_available() and (GSBotAim as Script).get(&"native_enabled") == true])
+	print("OFFLINE_COST native sight scan: %s, native motor queries: %s, native motor tick: %s, native brain: %s" % [ClassDB.class_exists(&"GSSimBotMind"), GSFpsPhysicsBody.native_available(), GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available(), ClassDB.class_exists(&"GSSimBotMind") and (GSBotAim as Script).get(&"native_enabled") == true])
 	print("OFFLINE_COST fps %.1f | frame mean %.2f p50 %.2f p95 %.2f p99 %.2f max %.2f ms | >33ms %d | physics %.2f ms/frame process %.2f ms/frame | steps %.2f/frame (%d Hz, max %d) | %d bots" % [
 		1000.0 / mean, mean, sorted[n / 2], sorted[int(n * 0.95)], sorted[int(n * 0.99)], sorted[n - 1], hitches,
 		_phys / _n, _proc / _n, float(Engine.get_physics_frames() - _steps0) / _n,

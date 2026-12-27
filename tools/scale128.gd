@@ -8,7 +8,6 @@ const FcModule := preload("../game/fc_module.gd")
 const LoopbackServer := preload("loopback_server.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
 const FcHullGrid := preload("../game/fc_hull_grid.gd")
-const FcBotBrain := preload("../game/fc_bot_brain.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
@@ -138,7 +137,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--port": _port = int(args[i + 1])
 			"--map": _map = args[i + 1]
 			"--mode": _mode = args[i + 1]
-			"--fastsense": FcBotBrain.fast_sense = args[i + 1] != "0"
 			"--hullgrid": FcHullGrid.enabled = args[i + 1] != "0"
 			"--hullfast": FcHullGrid.fast = args[i + 1] != "0"
 			"--worldcoarse": GSFpsFlatBody.world_coarse = args[i + 1] != "0"
@@ -166,7 +164,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			# --empty 0: an unarmed bot's weapon tick builds the context (fc_weapon_empty_hands 0); by name, fc-weapons 60 has the flag.
 			"--empty": (AwWeaponRig as GDScript).set(&"empty_hands", args[i + 1] != "0")
 			"--wlane": _PlayerBody.idle_row_lane = args[i + 1] != "0"
-			"--native": GSBotWorld.native_enabled = args[i + 1] != "0"
 			# --scanbudget/--pairsight/--sightgrid: the bot perception cvars (bot_scan_budget, bot_pair_sight, bot_sight_grid);
 			# all three 0 is the perception before them.
 			"--scanbudget": FcBots.scan_budget = int(args[i + 1])
@@ -351,7 +348,7 @@ func _report(extra: Dictionary) -> void:
 		"respawns": snappedf(_respawns / minutes, 0.1)}
 	out["over_budget_ticks"] = _over(budget_ms * 1000.0)
 	_spike_report(out)
-	out["native_scan"] = GSBotWorld.native_available()
+	out["native_scan"] = ClassDB.class_exists(&"GSSimBotMind")
 	out["motor_native"] = GSFpsPhysicsBody.native_enabled and ClassDB.class_exists(&"GSSimFpsBody")
 	out.merge(extra)
 	out.merge(_ab_report())

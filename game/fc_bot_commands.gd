@@ -1,9 +1,8 @@
 extends RefCounted
-## The bots' intents pressed into commands by one gs-sim call ([code]GSSimBotTable.act[/code], cvar [code]bot_native_command[/code]).
+## The bots' intents pressed into commands by one gs-sim call ([code]GSSimBotTable.act[/code]).
 ## The table keeps each grenade throw and [FcBots.Mind] holds a copy, so script can carry on at any tick.
 ## What asks the engine or the game stays here: respawn, surf ride, an arsenal gs-sim does not know, recoil.
 
-const FcBotTrigger := preload("fc_bot_trigger.gd")
 const FcBots := preload("fc_bots.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -11,11 +10,9 @@ const FcPlayer := preload("fc_player.gd")
 const FcRosterBots := preload("fc_roster_bots.gd")
 const FcRosterSetup := preload("fc_roster_setup.gd")
 
-## Whether gs-sim presses the bots' buttons; the same commands either way.
-static var enabled := true
 ## Bot thinks closed here since start (the suites read it to know the native path ran).
 static var native_thinks := 0
-## Thinks the table declined, which the script closed.
+## Thinks the table declined, whose bots press nothing that tick.
 static var script_thinks := 0
 
 ## GSSimBotTable's flags (gs-sim's gs-sim-bots/src/table.rs and decide.rs) and row sizes.
@@ -38,7 +35,7 @@ const THROW := 7
 
 ## Whether the table's throws are the minds'; false hands them over before the next call.
 var synced := false
-## The loops over the bots in gs-sim (cvar bot_native_roster).
+## The loops over the bots in gs-sim.
 var roster := FcRosterBots.new()
 ## Command rows, and their bots', whose recoil numbers [method _push_left] still has to read.
 var _kicked := PackedInt32Array()
@@ -56,9 +53,9 @@ var _rules := PackedInt64Array([
 	GSWeaponCommand.BUTTON_ATTACK, 0, 0])
 
 
-## Whether [param table] presses for the bots on [param tier]'s beats. An older gs-sim has no [code]act[/code].
-func ready(table: Object, tier: Object) -> bool:
-	return enabled and tier != null and table.has_method(&"act")  # perf-lint: allow dynamic_call once a tick
+## Whether the table presses for the bots on [param tier]'s beats: with the tiers off there is none.
+func ready(tier: Object) -> bool:
+	return tier != null
 
 
 ## Closes the thinks of the [param pending] bots into [param out]; false, with nothing taken, when the table declines.
@@ -86,7 +83,7 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_act := Time.get_ticks_usec() if FcNativePhases.timing else 0
-	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, _pressed(players, minds, pending), _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
+	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, roster.ready().press(_ints, minds, players, pending), _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
 	if got.size() < n * MADE or (got.size() - n * MADE) % THROW != 0:
 		script_thinks += n
 		return false
@@ -123,11 +120,8 @@ func _push_left(left: PackedInt32Array, game: Object, players: Array[FcPlayer], 
 		var bot: FcPlayer = players[pending[k]]
 		var mind: FcBots.Mind = minds[pending[k]]
 		if left[at + 1] == FcRosterBots.RECOIL:
-			if setup == null:
-				_ints[k * INTS + 1] |= _add_recoil(bot, mind)
-			else:
-				_kicked.append(k)
-				_kicked_rows.append(pending[k])
+			_kicked.append(k)
+			_kicked_rows.append(pending[k])
 			continue
 		if not _kicked.is_empty():
 			_add_recoils(setup, players, minds)
@@ -148,20 +142,6 @@ func _add_recoils(setup: Object, players: Array[FcPlayer], minds: Array[FcBots.M
 			next += 1
 	_kicked.clear()
 	_kicked_rows.clear()
-
-
-## The rows of [method act] with each trigger as script's [code]FcBots._write[/code] holds it: a semi-automatic or burst gun lets
-## go between shots, else the bot fires once and never again. The table takes a row's recoil numbers whether it fires or not.
-# native-twin: GSSimRosterBots.press
-func _pressed(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int]) -> PackedInt64Array:
-	if roster.presses():
-		return roster.ready().press(_ints, minds, players, pending)
-	for k in pending.size():
-		var at := k * INTS + 2
-		var bits := _ints[at]
-		if not FcBotTrigger.press(minds[pending[k]], players[pending[k]], bits & GSBotIntentTable.FIRE != 0):
-			_ints[at] = bits & ~GSBotIntentTable.FIRE
-	return _ints
 
 
 ## [param bot]'s recoil numbers for this call, if its gun has any: the flag that says so, else 0.
@@ -250,7 +230,7 @@ static func _take(got: PackedFloat64Array, at: int, bot: FcPlayer, mind: FcBots.
 func _sync(table: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
 	_rules[17] = FcBots.held_moves()
 	_rules[18] = FcBots.held_fires()
-	if table.has_method(&"set_sprint"): table.call(&"set_sprint", GSFpsCommand.BUTTON_SPRINT)  # perf-lint: allow all when the bots are handed over (gs-sim API 159)
+	table.call(&"set_sprint", GSFpsCommand.BUTTON_SPRINT)  # perf-lint: allow dynamic_call when the bots are handed over
 	synced = bool(table.call(&"set_rules", _rules, FcBots.COOK_SEC, FcBots.THROW_GIVE_UP_SEC))  # perf-lint: allow dynamic_call when the bots are handed over
 	for i in minds.size():
 		if players[i] != null:

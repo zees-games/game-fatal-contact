@@ -51,9 +51,6 @@ static func world_for(game: Object) -> World:
 			return held
 	var made := World.new(game)
 	game.set_meta(WORLD_META, made)
-	var node := game as Node
-	if node != null and not node.tree_exiting.is_connected(FcBotCoast.release):
-		node.tree_exiting.connect(FcBotCoast.release)
 	return made
 
 
@@ -295,7 +292,7 @@ static func think_finish(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 
 ## [method think_finish] up to the presses: the intent into [member Mind.out] and the bot's next beat picked. What is left is the
 ## beat's own state: [method think_tail] here, or gs-sim's table (FcBotState.finish).
-static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, table_tiers := false) -> void:
+static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> void:
 	# Kept for the tail, also when every tick makes new commands.
 	mind.out = _out_pair(mind)
 	var move: GSFpsCommand = mind.out[0]
@@ -322,7 +319,7 @@ static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_
 	fire.sanitise()
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_schedule_beat(bot, mind, world, me, intent, move, fire, tick, table_tiers)
+	_schedule_beat(bot, mind, world, me, intent, move, fire, tick)
 	if t_beat != 0: FcFrameProbe.lap(&"ba_tail", t_beat)
 
 
@@ -352,13 +349,11 @@ static func think_tail(bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -
 
 ## The bot's next beat: its tier's period, or a coast over the ticks until it.
 static func _schedule_beat(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent,
-		move: GSFpsCommand, fire: GSWeaponCommand, tick: int, table_tiers: bool) -> void:
+		move: GSFpsCommand, fire: GSWeaponCommand, tick: int) -> void:
 	world.woken.erase(bot.player_id)
 	if _tier_on and tiers.is_on():
 		mind.far = false
-		# gs-sim's table picks the beat itself as it closes the think (FcBotState.finish).
-		if not table_tiers:
-			schedule_tiered(bot, mind, world, me, intent, tick)
+		schedule_tiered(bot, mind, world, me, intent, tick)
 	else:
 		bot.body_every = 1
 		mind.far = _every > 1 and _nobody_near(me, world)
@@ -479,9 +474,6 @@ static var brains_per_tick := 4
 ## The last [member World.plan_gen] dealt (see [method settings_base]).
 static var _plan_gens := 0
 
-## Whether the think tiers come from [code]GSBotThinkTier.schedule[/code] (gs-bot API 27) or, on a host's gs-bot 26
-## (the live shell's pin), from period, until_beat and body_period, which answer the same. headless_botthreads plays both.
-static var tier_schedule := GSAddonApi.build_level("gs_bot") >= 27
 ## Whether [code]GSBotBrain[/code] has phase timers (gs-bot API 29) for the sim host's SIM_HOST_PHASES line.
 static var brain_phases := GSAddonApi.build_level("gs_bot") >= 29
 ## Whether brains on worker threads time too (gs-bot API 40: a clock per brain, [code]GSBotBrain.merge_phases[/code]
@@ -666,20 +658,13 @@ static func _tier_coastable(mind: Mind, _intent: GSBotIntent) -> bool:
 	return mind.ride == null and mind.throw_stage == 0
 
 
-## A thought bot's think and body tiers: one [code]GSBotThinkTier.schedule[/code] (gs-bot API 27; native in gs-sim when
-## loaded), or on a host's gs-bot 26 the three calls it replaced, which answer the same (headless_botthreads plays both).
+## A thought bot's think and body tiers, for a bot that thinks alone; the whole roster's come from gs-sim's bot table.
 static func _schedule_tiers(bot: FcPlayer, mind: Mind, at: Vector3, engaged: bool, idle: bool, tick: int, coastable: bool) -> void:
 	var floor_every := think_floor_engaged if engaged else think_floor
-	if tier_schedule:
-		# Untyped: gs-bot 26 has no schedule, and a typed call would not parse there.
-		var plan: Vector2i = tiers.call(&"schedule", bot.player_id, at, engaged, idle, tick, mind.seed, floor_every, coastable)
-		mind.every = plan.x
-		mind.coasting = plan.x > 1 and coastable
-		bot.body_every = plan.y
-	else:
-		mind.every = GSBotThinkTier.until_beat(tick, mind.seed, maxi(tiers.period(bot.player_id, at, engaged, idle), floor_every))
-		mind.coasting = mind.every > 1 and coastable
-		bot.body_every = tiers.body_period(bot.player_id, at, engaged, idle) if mind.coasting else 1
+	var plan: Vector2i = tiers.schedule(bot.player_id, at, engaged, idle, tick, mind.seed, floor_every, coastable)
+	mind.every = plan.x
+	mind.coasting = plan.x > 1 and coastable
+	bot.body_every = plan.y
 
 
 ## Whether this tick repeats the last commands rather than think. See [member think_every] and [member tiers].

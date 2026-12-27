@@ -537,7 +537,7 @@ class World:
 	func now() -> float:
 		return float(maxi(_tick, 0)) / tick_rate + clock_shift
 
-	## Through this tick's [GSBotContactTable] when gs-sim filled one (cvar `bot_contact_table`): its view, written on this read.
+	## Through this tick's [GSBotContactTable] when gs-sim filled one: its view, written on this read.
 	func contact(id: int) -> GSBotContact:
 		var t := table()
 		return t.contact_by_id(id) if t != null else _by_id.get(id)

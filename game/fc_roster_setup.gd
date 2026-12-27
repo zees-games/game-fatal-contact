@@ -1,13 +1,11 @@
 extends RefCounted
 ## The loops over the thinking bots before their brains run and over the firing bots' weapons, in gs-sim
-## ([code]GSSimRosterSetup[/code], cvar bot_native_roster, docs/native-server-tick.md). [FcBotCoast] and [FcBotCommands] keep
+## ([code]GSSimRosterSetup[/code], docs/native-server-tick.md). [FcBotCoast] and [FcBotCommands] keep
 ## their script loops for what it declines: a bot whose brain is still to be made, or one without a contact row.
 
 const FcBots := preload("fc_bots.gd")
-const FcNativePhases := preload("fc_native_phases.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcRosterBots := preload("fc_roster_bots.gd")
 
 ## Passes taken here since start, and those handed back to script.
 static var taken: int = 0
@@ -16,14 +14,13 @@ static var _missing := false
 static var _native: Object = null
 
 
-## The native loops, or null when they are off or gs-sim lacks them.
+## The native loops, or null without gs-sim.
 static func ready() -> Object:
-	if not FcRosterBots.enabled or _missing:
+	if _missing:
 		return null
 	if _native == null:
 		if not GSSim.has(&"roster_setup"):
 			_missing = true
-			FcNativePhases.warn_lacks("bot_native_roster", "GSSimRosterSetup")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterSetup")
 		_native.set_shares(FcBots.RECOIL_CONTROL, GSBotProfile.DEFAULT_PRESET)

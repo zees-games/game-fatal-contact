@@ -1,6 +1,6 @@
 extends Node
 ## Server bot cost, one switch off against on: the same seeded match per lane, `think_all` timed, fastest round per tick, digests equal.
-## hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=bots.near_when_read,arms.enabled --rounds=4 --seconds=6
+## hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=<script>.<static bool> --rounds=4 --seconds=6
 ## Without --switch it plays one lane; --fine prints the refresh, gate and finish sub-spans (their clocks cost).
 
 const FcBots := preload("../../game/fc_bots.gd")

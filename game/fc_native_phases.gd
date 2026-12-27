@@ -21,10 +21,7 @@ const PHASES: Array[Dictionary] = [
 	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
 		"fc_mechanics_native", "fc_tick_events"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
-	{"id": "bots", "cvars": ["bot_native", "bot_native_brain", "bot_native_sense", "bot_native_recall", "bot_native_roam", "bot_native_style", "bot_native_calm", "bot_native_fight", "bot_native_goal", "bot_native_body", "bot_native_walk", "bot_native_fetch", "bot_native_solver", "bot_native_mlp", "bot_native_pickup", "bot_native_drops",
-		"bot_native_unstick", "bot_native_act", "bot_native_think", "fc_bot_pvs_native", "bot_native_think_mt", "bot_native_think_all",
-		"bot_native_refresh", "bot_native_contacts", "fc_hull_grid_native", "bot_native_resident",
-		"bot_native_setup", "bot_native_gather", "bot_native_proj", "bot_native_tier_rows"],
+	{"id": "bots", "cvars": ["fc_bot_pvs_native", "fc_hull_grid_native"],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
 	{"id": "shots", "cvars": ["sv_native_shots"],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
@@ -211,9 +208,6 @@ static func _runtime_off(id: String) -> String:
 			var body: Script = GSFpsPhysicsBody
 			if body.has_method(&"native_tick_available") and not body.call(&"native_tick_available"):
 				return "GSFpsPhysicsBody.native_tick_available()"
-		"bots":
-			if not GSBotWorld.native_enabled:
-				return "GSBotWorld.native_enabled"
 		"snapshots":
 			if (GSFpsNetSync as Script).get(&"native_pack") == false:
 				return "GSFpsNetSync.native_pack"

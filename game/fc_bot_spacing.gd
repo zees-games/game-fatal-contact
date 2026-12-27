@@ -1,17 +1,15 @@
 extends RefCounted
 
 ## Team mates pass through each other (mp_teamblock 0), so bots on one route walked inside one another. Once the thinks
-## are made, a grounded bot with a team mate bot closer than [member radius] is turned away: in gs-sim (GSSimBotSpacing), else
-## by the script here around gs-bot's GSBotSpacing, which also runs for a subclass of that with hooks of its own.
+## are made, a grounded bot with a team mate bot closer than [member radius] is turned away: in gs-sim (GSSimBotSpacing). The
+## script here runs only for a mod's own [member spacing], a subclass of gs-bot's GSBotSpacing with hooks of its own.
 ## Only the driven bots are read: a bot is never steered away from a human, which read as being pushed off them.
 
-const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
-const FcRosterBots := preload("fc_roster_bots.gd")
 const PATH := "res://addons/gs_bot/runtime/gs_bot_spacing.gd"
 ## GSBotSpacing's methods the native pass answers itself.
-const HOOKS: PackedStringArray = ["pushes", "nudge", "_tie", "_script_push"]
+const HOOKS: PackedStringArray = ["pushes", "nudge", "_tie"]
 
 ## The cvar `bot_spacing`: metres centre to centre, 0 = off.
 static var radius := 0.9
@@ -23,8 +21,6 @@ static var _stock: GDScript = null
 static var _looked := false
 static var _native: Object = null
 static var _missing := false
-## Whether this gs-sim writes the made pairs too (GSSimBotSpacing.drive_made).
-static var _makes := false
 ## Each bot's nudged command, its own: the brain keeps the one it made and may repeat it, so it is never written.
 static var _turned: Dictionary[int, GSFpsCommand] = {}
 ## The script passes' working rows: the commands being turned, and each living player's row by id.
@@ -32,7 +28,7 @@ static var _moves: Array[GSFpsCommand] = []
 static var _row_of: Dictionary[int, int] = {}
 
 
-## GSSimBotSpacing, or null for the script: switched off, not in this gs-sim, or a spacing with hooks of its own.
+## GSSimBotSpacing, or null without gs-sim or with a spacing that has hooks of its own.
 # hot-script: a few flag tests a tick that choose native or script, no loop
 static func _ready_native() -> Object:
 	if not _looked:
@@ -41,30 +37,27 @@ static func _ready_native() -> Object:
 			_stock = load(PATH)
 			if spacing == null:
 				spacing = _stock.new()
-	if not FcRosterBots.enabled or _missing or spacing == null or not spacing.native:
+	if _missing or spacing == null:
 		return null
 	if GSNativeHooks.overridden(spacing, _stock, HOOKS, "bot_spacing"):
 		return null
 	if _native == null:
 		if not GSSim.has(&"bot_spacing"):
 			_missing = true
-			FcNativePhases.warn_lacks("bot_native_roster", "GSSimBotSpacing")
 			return null
 		_native = ClassDB.instantiate(&"GSSimBotSpacing")
-		_makes = _native.has_method(&"drive_made")  # perf-lint: allow dynamic_call once, when gs-sim's class is made
-		if _native.has_method(&"stock_state"):  # perf-lint: allow dynamic_call once, as above
-			_native.call(&"stock_state", GSFpsState)  # perf-lint: allow dynamic_call once, as above
+		_native.call(&"stock_state", GSFpsState)  # perf-lint: allow dynamic_call once, when gs-sim's class is made
 	return _native
 
 
 ## Writes what the thinks made ([param made_all]: a [code][move, fire][/code] per bot) to [param nets], turned as [method driven]
-## turns them, in one gs-sim call. False with nothing written: no pairs, or a gs-sim without it; the caller then does both steps.
+## turns them, in one gs-sim call. False with nothing written: no pairs, or a mod's own spacing; the caller then does both steps.
 # native-twin: GSSimBotSpacing.drive_made
 static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], made_all: Array) -> bool:  # perf-lint: allow untyped_array the thinks' own [move, fire] pairs
 	if made_all.is_empty():
 		return false
 	var native := _ready_native()
-	if native == null or not _makes:
+	if native == null:
 		return false
 	if native.drive_made(game, bots, bots, nets, made_all, _turned, radius, spacing.weight) < 0:
 		return false
