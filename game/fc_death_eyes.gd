@@ -148,6 +148,9 @@ func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was
 	_since_ms = Time.get_ticks_msec()
 	_until_ms = _since_ms + int(seconds * 1000.0)
 	_native = ClassDB.instantiate(NATIVE_CLASS) if native and ClassDB.class_exists(NATIVE_CLASS) else null
+	# A severed head rolls against the body it came off: the library keeps its eye out of the trunk.
+	if _native != null and piece != null and ragdoll != null and _native.has_method(&"keep_out"):
+		_native.call(&"keep_out", ragdoll.call(&"skeleton_copy"))  # perf-lint: allow dynamic_call once a death
 	return true
 
 
