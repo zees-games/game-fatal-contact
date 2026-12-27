@@ -201,7 +201,7 @@ func _connect_offline_confirmations() -> void:
 		game.match_node.state_changed.connect(
 			func(_from: GSMatch.State, to: GSMatch.State) -> void:
 				if presentation != null:
-					presentation.on_match_phase(to == GSMatch.State.LIVE, to == GSMatch.State.MATCH_END)
+					presentation.on_match_phase(to == GSMatch.State.LIVE, to == GSMatch.State.MATCH_END, to == GSMatch.State.INTERMISSION or to == GSMatch.State.MATCH_END)
 		)
 	game.medals_awarded.connect(
 		func(killer: int, victim: int, medals: Array, points: int, streak: int) -> void:

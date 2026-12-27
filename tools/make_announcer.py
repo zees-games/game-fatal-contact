@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate Fatal Contact's announcer, medal and objective lines into assets/audio/.
 
-    python tools/make_announcer.py          (needs kokoro-onnx, soundfile, numpy, scipy, ffmpeg)
+    python tools/make_announcer.py [name ...]   (no names: every line; needs kokoro-onnx, soundfile, numpy, scipy, ffmpeg)
 
 Voice: Kokoro-82M `am_michael` (Apache 2.0 weights), run locally; KOKORO_MODEL names the folder with
 kokoro-v1.0.onnx and voices-v1.0.bin. Pitched down, compressed, a short arena reverb and a low hit.
 """
-import os, subprocess, tempfile
+import os, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
 import soundfile as sf
@@ -25,6 +25,7 @@ LINES = {  # file name -> spoken text
     "unstoppable": "Unstoppable!", "godlike": "Godlike!", "headshot": "Headshot!",
     "humiliation": "Humiliation!", "flawless_victory": "Flawless victory!",
     "prepare_to_fight": "Prepare to fight!", "last_man_standing": "Last man standing!",
+    "round_over": "Round over!",
     # medals
     "medal_triple_kill": "Triple kill!", "medal_revenge": "Revenge!", "medal_shutdown": "Shut down!",
     "medal_point_blank": "Point blank!", "medal_no_scope": "No scope!", "medal_long_shot": "Long shot!",
@@ -107,10 +108,12 @@ def level(x, rms_db=-13.5, peak_db=-1.8):
 
 def main():
     tts = Kokoro(str(MODEL / "kokoro-v1.0.onnx"), str(MODEL / "voices-v1.0.bin"))
-    for name, text in LINES.items():
+    names = sys.argv[1:] or list(LINES)
+    for name in names:
+        text = LINES[name]
         samples, rate = tts.create(text, voice=VOICE, speed=SPEED, lang=LANG)
         sf.write(OUT / (name + ".ogg"), level(treat(samples, rate, PITCH)), RATE, format="OGG", subtype="VORBIS")
-    print(len(LINES), "lines ->", OUT)
+    print(len(names), "lines ->", OUT)
 
 
 if __name__ == "__main__":

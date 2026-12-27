@@ -305,10 +305,11 @@ func on_own_kill(streak: int, medals: Array) -> void:
 	)
 
 
-## The round went live or the match ended: "prepare to fight", "flawless victory".
+## The round went live, finished or the match ended: "prepare to fight", "round over", "flawless victory".
+## [param ended] the phase is the intermission or the match end; it is a round over only straight from live.
 ## A round going live also starts clean, as a map change does: warmup's or the last round's holes and blood go.
-func on_match_phase(live: bool, match_end: bool) -> void:
-	announcer.on_phase(Time.get_ticks_msec() * 0.001, live, match_end)
+func on_match_phase(live: bool, match_end: bool, ended := false) -> void:
+	announcer.on_phase(Time.get_ticks_msec() * 0.001, live, match_end, ended and _phase_live)
 	if live and not _phase_live:
 		if fx != null:
 			fx.clear()

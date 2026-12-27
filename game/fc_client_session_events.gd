@@ -254,7 +254,8 @@ func _on_match(info: Dictionary) -> void:
 	var was := game.match_node.state
 	game.match_node.state = int(info["state"]) as GSMatch.State
 	if presentation != null and was != game.match_node.state:
-		presentation.on_match_phase(game.match_node.state == GSMatch.State.LIVE, game.match_node.state == GSMatch.State.MATCH_END)
+		var now_state := game.match_node.state
+		presentation.on_match_phase(now_state == GSMatch.State.LIVE, now_state == GSMatch.State.MATCH_END, now_state == GSMatch.State.INTERMISSION or now_state == GSMatch.State.MATCH_END)
 	game.match_node.round_number = int(info["round"])
 
 	# The end of the match: the scoreboard comes up by itself, and the notice line names

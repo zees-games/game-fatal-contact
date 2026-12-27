@@ -50,6 +50,7 @@ const RECORDED := {
 	&"announce_flawless_victory": [&"fc", "flawless_victory", 1, 0.0, 1.0, 1.0],
 	&"announce_prepare_to_fight": [&"fc", "prepare_to_fight", 1, 0.0, 1.0, 1.0],
 	&"announce_last_man_standing": [&"fc", "last_man_standing", 1, 0.0, 1.0, 1.0],
+	&"announce_round_over": [&"fc", "round_over", 1, 0.0, 1.0, 1.0],
 	&"medal_first_blood": [&"fc", "first_blood", 1, 0.0, 1.0, 1.0],
 	&"medal_headshot": [&"fc", "headshot", 1, 0.0, 1.0, 1.0],
 	&"medal_double_kill": [&"fc", "double_kill", 1, 0.0, 1.0, 1.0],

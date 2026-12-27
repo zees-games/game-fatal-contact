@@ -23,6 +23,7 @@ const LINES := {
 	&"flawless_victory": [1, 110],
 	&"prepare_to_fight": [1, 65],
 	&"last_man_standing": [1, 105],
+	&"round_over": [1, 112],
 }
 ## Spoken medals with no line of their own -> priority. They queue here so one voice never talks
 ## over itself; their sound id is the medal's.
@@ -110,8 +111,11 @@ func on_own_death() -> void:
 	_multi_count = 0
 
 
-## A round or match phase began. [param live] a round starting, [param match_end] the match over.
-func on_phase(now: float, live: bool, match_end: bool) -> void:
+## A round or match phase began. [param live] a round starting, [param match_end] the match over,
+## [param round_over] a live round just finished (said before "flawless victory").
+func on_phase(now: float, live: bool, match_end: bool, round_over := false) -> void:
+	if round_over:
+		request(&"round_over", now)
 	if live:
 		request(&"prepare_to_fight", now)
 	if match_end:

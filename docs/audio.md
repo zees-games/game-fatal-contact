@@ -11,7 +11,7 @@ Every sound in `assets/audio`, except the hurt voices below, is generated: hit s
 | Category | Examples | LUFS | Centroid max | Tail max |
 |---|---|---|---|---|
 | hit | hit_body, hit_head, hit_armor, hit_kill | -26..-16 | low-mid | 0.4 s |
-| announcer | the 30 spoken lines | -24..-12 | 2.2 kHz | 2.5 s |
+| announcer | the 31 spoken lines | -24..-12 | 2.2 kHz | 2.5 s |
 | move, impact, ui, pickup, ambience | later slices | defined in the script | | |
 
 ## Measured before and after

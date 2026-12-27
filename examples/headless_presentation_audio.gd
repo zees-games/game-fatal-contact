@@ -655,6 +655,14 @@ func _check_announcer(cat: GSAudioCatalogue) -> void:
 	a.on_own_kill(0.0, 1, false, false)
 	a.on_phase(10.0, false, true)
 	_check(a.next_line(10.0) == &"flawless_victory", "a match won without dying says flawless victory")
+	a = FcAnnouncer.new()
+	a.on_phase(0.0, false, false, true)
+	_check(a.next_line(0.0) == &"round_over", "a finished round says round over")
+	a = FcAnnouncer.new()
+	a.on_own_kill(0.0, 1, false, false)
+	a.on_phase(10.0, false, true, true)
+	_check(a.next_line(10.0) == &"round_over", "the last round says round over first")
+	_check(a.next_line(10.0 + FcAnnouncer.LINE_SEC + a.gap_sec + 0.01) == &"flawless_victory", "and flawless victory after it")
 
 
 ## A first-person launcher's muzzle is about 0.9 m out: its backblast starts behind the eye, out of the shooter's view.
