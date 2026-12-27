@@ -199,8 +199,8 @@ static func weapon_table() -> Dictionary:
 
 # --- On the wire -------------------------------------------------------------
 #
-# A weapon travels as its place in `AwWeaponIds.all()`, plus one, so nothing is 0. The
-# same addon is compiled into both ends — the server and the client shell — so the list is
+# A weapon travels as its place in `Roles.wire_ids()`, plus one, so nothing is 0. The
+# server names its weapon packs at sign-on and the client takes that list (`fc_weapon_packs.gd`), so the list is
 # the same list on both, and a number is five bits where a StringName would be a string.
 
 ## Bits a weapon index takes: room for the pack's twenty-seven and four more.

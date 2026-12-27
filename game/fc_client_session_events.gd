@@ -134,6 +134,13 @@ func _on_hello(info: Dictionary) -> void:
 	if hud != null:
 		hud.notice(FcMatchText.connected_notice(String(info["map_name"])))
 
+## A weapon is a number on the wire: playing on with another list would put the wrong gun in every hand.
+func _on_weapons_refused(why: String) -> void:
+	if hud != null:
+		hud.notice(why)
+	if link != null and is_instance_valid(link) and link.has_method(&"disconnect_from_server"):
+		link.call_deferred(&"disconnect_from_server", why)
+
 func _in_match_end() -> bool:
 	return game != null and game.match_node != null and game.match_node.state == GSMatch.State.MATCH_END
 
@@ -394,6 +401,8 @@ func _build_netcode() -> GSResult:
 
 ## What the bridge relays from the wire, onto the handlers that draw it.
 func _connect_bridge_events() -> void:
+	FcContent.Roles.unfollow()
+	bridge.weapons_refused.connect(_on_weapons_refused)
 	bridge.hello_received.connect(_on_hello)
 	bridge.notice_received.connect(_on_notice)
 	bridge.vote_received.connect(_on_vote)

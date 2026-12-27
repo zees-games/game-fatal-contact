@@ -22,7 +22,7 @@ func _ready() -> void:
 	Roles.clear()
 	Roles.scan()
 	var has_default := ResourceLoader.exists("res://addons/fc_weapons/spawn_provider.gd")
-	_check(Roles.packs.has("fc_weapons") == has_default, "fc_weapons is the default provider exactly when linked")
+	_check(Roles.packs == PackedStringArray(["fc_weapons"] if has_default else []), "fc_weapons is the only default pack, whatever else is linked: %s" % str(Roles.packs))
 
 	# A pack that is not there: the own pack alone fills every role.
 	Roles.force_packs = ["not_installed"]

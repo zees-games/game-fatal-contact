@@ -3,8 +3,12 @@ extends "fc_net_host.gd"
 
 const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcRespawnWire := preload("fc_respawn_wire.gd")
+const FcWeaponPacks := preload("fc_weapon_packs.gd")
 const FcPaths := preload("fc_paths.gd")
 const NET_VEHICLES := "res://game/fc_net_vehicles.gd"
+
+## Client side: the server runs weapons this machine does not have; [param why] is for the player.
+signal weapons_refused(why: String)
 
 ## Made the first time `fc_vehicles` is on.
 var _vehicle_net: RefCounted = null
@@ -87,7 +91,20 @@ func _apply_more_event(reader: GSNetReader) -> void:
 				_vehicles().apply(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
+		FcKnifeEvents.More.WEAPON_PACKS:
+			if net != null and not net.is_server:
+				_follow_weapon_packs(FcWeaponPacks.read(reader))
 		FcKnifeEvents.More.RESPAWN_WAIT:
 			var wait := FcRespawnWire.read_wait(reader)
 			if bool(wait["ok"]) and game != null:
 				game.respawn_delay.note(int(wait["victim"]), float(wait["sec"]))
+
+
+## Client side: this machine's weapon list made the server's, or [signal weapons_refused] when it cannot be.
+func _follow_weapon_packs(told: Dictionary) -> void:
+	if not bool(told["ok"]):
+		return
+	var why: String = FcContent.Roles.follow(told["packs"], int(told["sum"]))
+	if why != "":
+		GSLog.error("arena.roles", "the server's weapons are not here", {"why": why, "packs": ", ".join(told["packs"] as PackedStringArray)})
+		weapons_refused.emit(why)

@@ -2,7 +2,7 @@
     "schema": 1,
     "kinds": ["game"],
     "accepts": {
-        "kinds": ["map"],
+        "kinds": ["map", "weapon"],
         "map_kinds": ["arena"]
     }
 }

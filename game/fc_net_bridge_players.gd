@@ -396,6 +396,9 @@ func send_signon(peer_id: int) -> void:
 
 	send_hello(peer_id)
 
+	# Before anything that names a weapon by its number.
+	send_event(peer_id, FcEvents.Kind.MORE, FcWeaponPacks.write(FcContent.Roles.packs, FcContent.Roles.wire_ids()))
+
 	# Straight after HELLO and before any JOIN: the players about to be described are
 	# predicted with these numbers, so they have to be in place before the first of them.
 	if game != null and not game.movement_rules.is_empty():

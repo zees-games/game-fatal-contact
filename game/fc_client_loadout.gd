@@ -8,6 +8,8 @@ var _loadout_restored := false
 var _loadout_scratch := false
 var _previews: Node = null
 var _weapon_table: Dictionary = {}
+## The pack set [member _weapon_table] was built from.
+var _weapon_table_of := -1
 ## gs-menu's loadout menu, or null on a host whose gs-menu predates it (API 6).
 var loadout_menu: Object = null
 
@@ -139,8 +141,10 @@ func decorate_loadout_choice(_slot_id: String, choice: Dictionary) -> Dictionary
 		out["detail"] = "Hold jump in a long fall to open it. Steer while you hang, and shoot your sidearm."
 		out["kind"] = "Gear"
 		return out
-	if _weapon_table.is_empty():
+	FcContent.Roles.ensure()
+	if _weapon_table.is_empty() or _weapon_table_of != FcContent.Roles.generation:
 		_weapon_table = FcContent.weapon_table()
+		_weapon_table_of = FcContent.Roles.generation
 	if _weapon_table.has(id):
 		out.merge(AwWeaponCards.card(_weapon_table[id]))
 	return out

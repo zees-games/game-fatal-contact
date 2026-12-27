@@ -133,7 +133,7 @@ func _test_accepts() -> void:
 	_check(kinds == PackedStringArray(["arena"]), "provides.json accepts the arena map kind only", str(kinds))
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://provides.json"))
 	var accepts: Dictionary = (parsed as Dictionary).get("accepts", {})
-	_check(accepts.get("kinds") == ["map"], "and only maps (weapons need a loadout change)", str(accepts))
+	_check(accepts.get("kinds") == ["map", "weapon"], "and maps and weapon packs", str(accepts))
 	_completed += 1
 
 

@@ -5,13 +5,19 @@ extends RefCounted
 ## can fill them, so a zz pack can drive Fatal Contact and, the other way, fc-weapons can drive Zombie Zone.
 ##
 ## `weapons.own` (fc-weapons) is the game's whole gun set under plain ids and is always registered first; `weapons.packs`
-## names the packs that join after it, prefixed. A missing own pack is an error: Fatal Contact then has no weapons. Tuned in
-## `cfg/addons/game_fatal_contact_weapons/*.yml` (gs-core's GSAddonConfig, so an operator's cfg/server tier wins).
+## names the packs that join after it, prefixed. The default names none: an extra pack is something a player subscribes to in
+## the Workshop (`fc_weapon_packs.gd` finds it mounted) or an operator lists, never a side effect of its folder being there. A
+## missing own pack is an error: Fatal Contact then has no weapons. Tuned in `cfg/addon/game_fatal_contact_weapons/*.yml`
+## (gs-core's GSAddonConfig, so an operator's cfg/server tier wins).
+
+const Packs := preload("fc_weapon_packs.gd")
 
 const CHANNEL := "arena.roles"
 const ADDON := "game_fatal_contact_weapons"
 const PROVIDER := "spawn_provider.gd"
 const SOURCE_PREFIX := "arenapack:"
+## The most weapons that have a number: 6 bits, 0 for none (`FcContent.WEAPON_INDEX_BITS`), and one bit each in the carried set.
+const MAX_WIRE_IDS := 63
 const OFF_ARG := "--arena-no-weapon-packs"
 
 ## Role -> the arsenal slot it fills (the pack's own `slot` decides, not its tags, which no two packs agree on).
@@ -53,8 +59,9 @@ const RETIRED := {
 
 const DEFAULTS := {
 	"weapons": {
-		# Pack folders under res://addons whose weapons join the own pack's ([] = none); a missing one is skipped.
-		"packs": ["fc_weapons", "fc_weapons_ww2"],
+		# Pack folders under res://addons whose weapons join the own pack's (the WW2 set: ["fc_weapons_ww2"]); a missing
+		# one is skipped. A subscribed Workshop pack joins without being named here.
+		"packs": ["fc_weapons"],
 		# The pack that owns the plain ids (`rifle`, not `aw_rifle`): the game's own set, registered first.
 		"own": "fc_weapons",
 		# Weapon ids kept out of the catalogue.
@@ -80,6 +87,8 @@ static var _by_role: Dictionary = {}
 static var _sources: Array[StringName] = []
 ## Overrides `weapons.packs` when not empty (tests and a console).
 static var force_packs: Array = []
+## The packs the server this client is on said it runs (see [method follow]); empty when nobody told.
+static var _told: PackedStringArray = PackedStringArray()
 static var _scanned := false
 ## Bumped by every [method clear]; caches of the weapon table compare it to know the pack set changed.
 static var generation := 0
@@ -98,17 +107,19 @@ static func scan(from: String = "") -> void:
 		GSLog.warn(CHANNEL, "the weapon pack settings do not load, defaults used", {"why": res.error.message})
 
 	var base := from if from != "" else root
-	var wanted: Array = force_packs if not force_packs.is_empty() else GSAddonConfig.get_value(config, "weapons.packs", [])
-
-	# The off switch drops the extra packs only; the own pack is the game's weapons.
-	if OS.get_cmdline_user_args().has(OFF_ARG) or OS.get_cmdline_args().has(OFF_ARG):
-		GSLog.info(CHANNEL, "extra weapon packs are off", {"arg": OFF_ARG})
-		wanted = []
-
+	var mounted := Packs.mounted(PROVIDER)
+	var wanted := _wanted(base, mounted)
 	var excluded: Array = GSAddonConfig.get_value(config, "weapons.exclude", [])
 	var own := str(GSAddonConfig.get_value(config, "weapons.own", ""))
 	var dirs := AwPackScan.provider_dirs(base, PROVIDER)
 	var own_script: GDScript = null
+	mounted.erase(own)
+
+	# By folder name wherever a pack lies, so two ends with the same packs register them in one order.
+	for dir: String in mounted:
+		if not dirs.has(dir):
+			dirs.append(dir)
+	dirs.sort()
 
 	if own != "" and dirs.has(own):
 		own_script = AwPackScan.load_provider(CHANNEL, own, base.path_join(own).path_join(PROVIDER), true)
@@ -125,25 +136,19 @@ static func scan(from: String = "") -> void:
 		GSLog.error(CHANNEL, "the game's own weapon pack is missing; Fatal Contact has no weapons", {"pack": own})
 
 	var taken: Array = []
+	var numbered := AwWeaponIds.all().duplicate()
 
 	for dir in dirs:
 		if not wanted.has(dir):
 			continue
 
-		var script := own_script if dir == own_pack else AwPackScan.load_provider(CHANNEL, dir, base.path_join(dir).path_join(PROVIDER), true)
+		var home: String = mounted.get(dir, base)
+		var script := own_script if dir == own_pack else AwPackScan.load_provider(CHANNEL, dir, home.path_join(dir).path_join(PROVIDER), true)
 
 		if script == null:
 			continue
 
-		var kept := PackedStringArray()
-
-		for def in AwPackScan.kept(AwPackScan.defs_of(AwWeaponDamage.table(), script), excluded, taken):
-			if taken.has(def.id):
-				continue
-
-			taken.append(def.id)
-			pack_ids.append(def.id)
-			kept.append(String(def.id))
+		var kept := _keep(dir, AwPackScan.kept(AwPackScan.defs_of(AwWeaponDamage.table(), script), excluded, taken), taken, numbered)
 
 		if kept.is_empty():
 			continue
@@ -155,14 +160,75 @@ static func scan(from: String = "") -> void:
 		if dir != own_pack:
 			_extra_scripts.append(script)
 		_class_sounds(script, kept)
-		GSLog.info(CHANNEL, "weapon pack registered", {"pack": dir, "weapons": kept.size()})
+		GSLog.info(CHANNEL, "weapon pack registered", {"pack": dir, "weapons": kept.size(), "from": home})
 
 	_settle()
 
 
+## The packs to register, own pack aside: the server's when one told us, else the forced or configured ones and what is
+## subscribed. Drops from [param mounted] a pack whose linked folder is named, as that folder is the one to load.
+static func _wanted(base: String, mounted: Dictionary) -> Array:
+	if not _told.is_empty():
+		return Array(_told)
+	# The off switch drops the extra packs only; the own pack is the game's weapons.
+	if OS.get_cmdline_user_args().has(OFF_ARG) or OS.get_cmdline_args().has(OFF_ARG):
+		GSLog.info(CHANNEL, "extra weapon packs are off", {"arg": OFF_ARG})
+		return []
+	if not force_packs.is_empty():
+		return force_packs
+	var named: Array = GSAddonConfig.get_value(config, "weapons.packs", [])
+	for pack: Variant in named:
+		if ResourceLoader.exists(base.path_join(str(pack)).path_join(PROVIDER)):
+			mounted.erase(str(pack))
+	return named + mounted.keys()
+
+
+## Lists one pack's weapons, up to the most that have a number, and returns the ids taken.
+static func _keep(pack: String, defs: Array, taken: Array, numbered: Array) -> PackedStringArray:
+	var kept := PackedStringArray()
+	for def: GSWeaponDef in defs:
+		if taken.has(def.id):
+			continue
+		if not numbered.has(def.id):
+			if numbered.size() >= MAX_WIRE_IDS:
+				GSLog.warn(CHANNEL, "too many weapons, the rest of the pack is left out", {"pack": pack, "weapon": String(def.id), "most": MAX_WIRE_IDS})
+				break
+			numbered.append(def.id)
+		taken.append(def.id)
+		pack_ids.append(def.id)
+		kept.append(String(def.id))
+	return kept
+
+
 static func ensure() -> void:
-	if not _scanned:
+	if not _scanned or Packs.stale:
 		scan()
+
+
+## Client side: takes the packs the server runs in place of this machine's own choice, so a weapon number means the same
+## weapon on both ends. Returns "" when the lists then agree ([param sum] is [method Packs.sum] of the server's), else why not.
+static func follow(told: PackedStringArray, sum: int) -> String:
+	ensure()
+	if told != packs:
+		_told = told.duplicate()
+		scan()
+	var missing := PackedStringArray()
+	for pack: String in told:
+		if not packs.has(pack):
+			missing.append(pack)
+	if not missing.is_empty():
+		return "This server uses a weapon pack you do not have: %s." % ", ".join(missing)
+	if Packs.sum(wire_ids()) != sum:
+		return "This server's weapons differ from yours. Update the game or its weapon packs."
+	return ""
+
+
+## Back to this machine's own choice of packs, for the next session.
+static func unfollow() -> void:
+	if _told.is_empty():
+		return
+	_told = PackedStringArray()
+	_scanned = false
 
 
 ## Gives each of a pack's guns the sound class it names (a provider's `sound_classes()`), so its lmg is not the rifle.

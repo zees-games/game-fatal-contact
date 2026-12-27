@@ -5,6 +5,15 @@
 
 **Weapons by role.** `FcWeaponRoles` (`game/fc_weapon_roles.gd`) answers which weapon fills melee, secondary, primary, heavy and thrown, and which packs add weapons: any addon with `spawn_provider.gd` and a static `weapon_defs()` (the contract Zombie Zone scans too) joins the catalogue after fc-weapons through `AwWeaponCatalogue.add_source` and `AwWeaponArtTable.add_source`. `weapons.packs: [zz_modern_weapons]` in `cfg/addon/game_fatal_contact_weapons/*.yml` (gs-core `GSAddonConfig`) adds another pack; `weapons.roles` pins a role to an id, `weapons.exclude` drops ids, `--arena-no-weapon-packs` drops every extra pack (the own pack stays). A role's automatic pick is the pack weapon of that arsenal slot. Extra pack weapons take wire numbers after the own pack's (`WEAPON_INDEX_BITS` is 6 for that), and a pack without art is dressed from its `art_rows()` over the base gun of its slot. `headless_roles` holds it.
 
+**Extra weapon packs are opt-in.** Only `fc_weapons` is on by default; a linked folder adds nothing by itself.
+
+| To turn a pack on | Do |
+| --- | --- |
+| As a player, solo | Subscribe to it in the Workshop. `game/fc_weapon_packs.gd` finds the mounted pack in `GSContentIndex` and loads its `addons/<name>/spawn_provider.gd` from its own prefix |
+| On a server, or in a local build with the addon linked | In `cfg/server/addon/game_fatal_contact_weapons/weapons.yml`: `weapons: {packs: [fc_weapons_ww2]}` |
+
+Online the server decides: it sends its packs and a checksum of its weapon list at sign-on, and the client turns the same packs on for that match. A client that lacks one, or whose list differs, leaves with a message that says so. A pack's scripts must load their own files by relative path, because a subscribed pack is not at `res://addons/`. `headless_weapon_packs` holds it.
+
 ## The rig drives the player's own arsenal
 
 `FcPlayer._build_rig` hands a `AwWeaponRig` the existing `Arsenal` node by `arsenal_ref` rather than letting it build its own. A rig's role, which decides what it draws, is fixed at `setup()`, and a player is built before anybody knows whether it is the one at this keyboard. So the client rebuilds the rig as LOCAL when it adopts its player (`arm_first_person`, with a `AwViewModel` under the camera), and everything carried survives because it lives in the arsenal. Every reader of `player.arsenal` (HUD, netcode, mod tools, loadout) reads the same node. The old rig is freed with `free()`, not `queue_free()`: one alive until the end of the frame counts a reload twice.
