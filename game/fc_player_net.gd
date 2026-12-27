@@ -117,10 +117,9 @@ var _newest_simulated: int = -1
 
 ## The movement pull through gs-sim, and the widths it holds through (fc_net_pull_native.gd).
 var _native_pull := FcNetPullNative.new()
-## The tick FcNetPullBatch last pulled this player for: its own pull skips that tick.
+## The tick FcNetPullBatch last pulled this player for: its own pull skips that tick, and any other pull clears it so gs-sim
+## does not trust the values it wrote last.
 var _batched_tick := -1
-## His row in gs-sim (fc_net_pull_row.gd), dropped by any other pull: those write fields the row thinks it wrote last.
-var _pull_row: RefCounted = null
 ## A person's carry mask, kept until his arsenal changes (fc_net_carry.gd).
 var _carry := FcNetCarry.new()
 
@@ -349,7 +348,7 @@ func is_replay(tick: int) -> bool:
 
 ## Copies the simulation into the replicated properties.
 func pull() -> void:
-	_pull_row = null
+	_batched_tick = -1
 	if player == null or (FcNetPullOwn.native != null and FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)):
 		return
 
@@ -375,7 +374,7 @@ func pull() -> void:
 	_pull_rest(fine, FcFrameProbe.lap(&"np_content", lap) if fine else 0)
 
 
-## [method pull] past the movement and weapon fields (FcNetPullBatch runs it too): exact copy, combat, carry, the rest.
+## [method pull] past the movement and weapon fields: exact copy, combat, carry, the rest.
 func _pull_rest(fine: bool, lap: int) -> void:
 	_pull_exact(player.controller.state)
 	lap = FcFrameProbe.lap(&"np_exact", lap) if fine else 0

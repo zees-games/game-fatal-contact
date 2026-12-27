@@ -14,7 +14,7 @@ const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
 const FcBotsWorld := preload("../game/fc_bots_world.gd")
 const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
-const FcNetPullBatch := preload("../game/fc_net_pull_batch.gd")
+const FcNetPullRoster := preload("../game/fc_net_pull_roster.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcSettledPass := preload("../game/fc_settled_pass.gd")
 const FcWalkSpans := preload("../game/fc_walk_spans.gd")
@@ -377,7 +377,7 @@ func _report(extra: Dictionary) -> void:
 		"on_net": _pvs_net, "on_game": _pvs_game, "asks": pv[0], "ruled_out": pv[1], "ruled_out_clear": pv[2], "native_mismatch": pv[3],
 	}
 	# Which of the per-player native paths a match took, and how often.
-	out["player_paths"] = {"net_state_pulls": FcNetPullBatch.state_pulls, "walk_passes": FcWalkRows.passes,
+	out["player_paths"] = {"net_state_pulls": FcNetPullRoster.pulls, "walk_passes": FcWalkRows.passes,
 		"spans": FcWalkSpans.taken, "spans_quiet": FcWalkSpans.quiet_taken, "settled": FcSettledPass.turns,
 		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script,
 		"keys_idle": GAME_INPUT.keys_idle, "keys_ran": GAME_INPUT.keys_ran,

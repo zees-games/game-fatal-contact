@@ -60,7 +60,7 @@ var _players_by_peer: Dictionary = {}
 
 
 var _game_ticked_for: int = -1
-## The tick every player's pull was answered for at once (FcNetPullBatch.settled): each net's own turn then has nothing left.
+## The tick every player was pulled for at once (FcNetPullBatch.pull_all): each net's own turn then has nothing left.
 var settled_tick: int = -1
 var _tick: int = 0
 
@@ -296,13 +296,12 @@ func ensure_game_ticked(tick: int) -> void:
 		behaviour.pull()
 	FcFrameProbe.add(&"srv_pulls", t_pull)
 
-	# Every player's movement and weapon fields in one gs-sim call (cvar sv_net_pull_batch); each pulled here skips its own.
+	# Every player's pull, in one gs-sim call.
 	var t_batch := Time.get_ticks_usec()
 	_pull_nets.assign(_behaviours.values())
 	if FcNetPullBatch.pull_all(_pull_nets, tick) > 0:
 		FcFrameProbe.add(&"srv_netpull", t_batch)
-	if FcNetPullBatch.settled:
-		settled_tick = tick
+	settled_tick = tick
 
 
 ## The command table [method FcGame.tick] takes, built from what each peer sent.
