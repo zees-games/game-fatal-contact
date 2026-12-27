@@ -5,6 +5,7 @@ extends RefCounted
 
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcWalkViews := preload("fc_walk_views.gd")
+const Roles := preload("fc_weapon_roles.gd")
 
 ## The bits of [code]pull[/code]'s gates.
 const DUE := 1
@@ -22,6 +23,8 @@ var taken: int = 0
 
 var _native: Object = null
 var _missing := false
+# Whether gs-sim writes the carry words itself (GSSimNetPullRoster.carry_table).
+var _carries := false
 var _hold := false
 var _left: Array[Object] = []
 var _stock: Script = null
@@ -39,6 +42,7 @@ func ready() -> Object:
 	_native = ClassDB.instantiate(&"GSSimNetPullRoster")
 	_native.setup(_is_plain)
 	_native.code_fittings(FcNetPullWeapons.fitted_code)
+	_carries = ClassDB.class_has_method(&"GSSimNetPullRoster", &"carry_table")
 	return _native
 
 
@@ -65,6 +69,8 @@ func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  
 		gates += DUE
 	if FcWalkViews.table == table:
 		gates += VIEWS
+	if _carries:
+		native.carry_table(Roles.wire_ids())
 	var left: PackedInt32Array = native.pull(nets, tick, bridge, batch, table, gates, timer_scale)
 	_left.clear()
 	for i in left:
