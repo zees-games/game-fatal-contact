@@ -9,10 +9,11 @@ const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
 ## The steepest a carried sidearm's muzzle may point down (degrees below level) standing, running and sprinting.
 const MAX_DOWN_DEG := 30.0
-## The lowest its muzzle may be over the feet (metres): the old carry's 0.14 m sprint and 0.50 m stand were by the knee and the crotch (the figure is drawn at about 0.83 of the carry's 1.8 m frame).
-const MIN_MUZZLE_Y := 0.80
-## The lowest it may be held to fire (metres): the old aim fired from the hip, 0.79 m.
-const MIN_AIM_Y := 1.0
+## The lowest its muzzle may be, against the figure's own bones (metres): carried, this far over the hips; fired, at most this far
+## under the shoulder. Fixed heights (0.80 carried, 1.0 firing) asked for the muzzle at or over the stock body's shoulder (0.66 m),
+## so the gun covered its face; the old faults (0.14 m sprinting, 0.50 m standing, by the knee and crotch) are still under these.
+const MIN_OVER_HIPS_M := 0.10
+const MAX_AIM_UNDER_SHOULDER_M := 0.12
 ## Frames each way of moving is held before it is measured.
 const SETTLE := 90
 ## The farthest the drawn support hand may be from the Rail Rifle's fore-end point (metres): the judge saw it off the gun.
@@ -106,7 +107,7 @@ func run(target: FcPlayer) -> void:
 				await suite.get_tree().process_frame
 			var m: Transform3D = fig.global_transform.affine_inverse() * held.muzzle_transform()
 			var down := rad_to_deg(asin(clampf(-(-m.basis.z).normalized().y, -1.0, 1.0)))
-			var low := MIN_AIM_Y if case[3] else MIN_MUZZLE_Y
+			var low := _bone_y(fig, "UpperArm.R") - MAX_AIM_UNDER_SHOULDER_M if case[3] else _bone_y(fig, "Hips") + MIN_OVER_HIPS_M
 			suite._check(down < MAX_DOWN_DEG and m.origin.y > low, "%s %s by others: the muzzle %.0f deg down at %.2f m (under %.0f, over %.2f)" % [
 				id, case[0], down, m.origin.y, MAX_DOWN_DEG, low])
 
@@ -504,6 +505,12 @@ func _reload_under_shoulder(target: FcPlayer, speed: float, crouch: float) -> Ve
 
 
 ## Head, firing hand, chest and hips over the figure's feet (metres), for a failed reload height's message.
+func _bone_y(fig: Node3D, bone: String) -> float:
+	var sk: Skeleton3D = fig.skeleton()
+	var to_fig: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
+	return (to_fig * sk.get_bone_global_pose(sk.find_bone(bone)).origin).y
+
+
 func _bone_heights(fig: Node3D) -> String:
 	var sk: Skeleton3D = fig.skeleton()
 	var to_fig: Transform3D = fig.global_transform.affine_inverse() * sk.global_transform
