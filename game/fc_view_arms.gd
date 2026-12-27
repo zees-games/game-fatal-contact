@@ -5,7 +5,6 @@ extends Node3D
 
 const GloveCuff := preload("fc_glove_cuff.gd")
 const GripCurl := preload("fc_grip_curl.gd")
-const ArmsLayer := preload("fc_arms_layer.gd")
 const NEEDS_LEVEL := 8
 ## Poses held with the firing hand alone.
 const ONE_HAND: Array[StringName] = [&"melee", &"thrown", &"fists"]
@@ -110,7 +109,7 @@ static var team_bare_forearms: Dictionary[StringName, bool] = {}
 static var debug_pose := false
 ## cl_fp_hand_scale: multiplies the held-hand size of every weapon (1 leaves the profile's).
 static var hand_scale_mult := 1.0
-## Per weapon id, a further multiplier on its held-hand size ([method follow_model]); edit or add ids. The revolver's
+## Per weapon id, a further multiplier on its held-hand size (gs-sim's `GSSimViewFollow.fit`); edit or add ids. The revolver's
 ## sidearm hands (fc-weapons' tier size floored at the family's) drew a glove 1.7 to 1.8 times the gun's length, a mitten
 ## the revolver perched on (FC judge rm14, revolver D1/D2).
 static var hand_scale_by_id := {&"revolver": 0.78}
@@ -204,8 +203,8 @@ var _has_bolt_grip := false
 var _body_windup := false
 ## Whether the firing hand turns with a turn-bolt's handle as it works it ([constant HAND_AXES_LEVEL], [constant BOLT_HAND_LEVEL]).
 var _bolt_axes := false
-## Keeps the arms on the gun's view layer ([ArmsLayer]).
-var arms_layer := ArmsLayer.new()
+## gs-sim's frame of this view: the follow, the gun's view layer, the tick and the glove cuffs.
+var _frame_native: RefCounted = _new_frame()
 ## Keeps the arms drawable ([Fallback]).
 var fallback := Fallback.new()
 
@@ -505,23 +504,19 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
-## (a downed crawl), by yaw only. Hidden with the view model or a scope. All of it is the native frame's, which answers the
-## ground speed: NAN with no camera to follow, below 0 while dead.
-# native-twin: GSSimViewFollow.frame
+## (a downed crawl), by yaw only. Hidden with the view model or a scope. Stops once the plain hands had to take over.
+# native-twin: GSSimFcArms.frame
 func _process(delta: float) -> void:
-	var speed: float = _follow.frame(self)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	if is_nan(speed):
-		return
-	var model: AwViewModel = body.weapons.view_model() if body.weapons != null else null
-	arms_layer.follow(arms, model)
-	if not fallback.tick(arms, model, body.camera, _depth if draw_at_gun_depth and holding() else 1.0):
+	if _frame_native != null and not _frame_native.frame(self, _follow, delta):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 		set_process(false)
-		return
-	# Not while dead: a tick counts as a drawn frame, so the next life's first grip would be eased in from the dead hand's pose.
-	if speed < 0.0:
-		return
-	arms.tick(speed, delta)
-	GloveCuff.follow(arms)
+
+
+static func _new_frame() -> RefCounted:
+	if not bind_native() or not ClassDB.class_exists(&"GSSimFcArms"):
+		return null
+	var made: RefCounted = ClassDB.instantiate(&"GSSimFcArms")
+	made.setup(GloveCuff)
+	return made
 
 
 ## The native frame calls this when the arms' look may have changed ([member _worn]): the cvar's look, else the team body's,
@@ -537,16 +532,6 @@ func _wear_look() -> void:
 	var drawn: GSHumanoidLook = over if over != null else arms.own_look
 	_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
 	arms.set_look_override(over if over != null else team)
-
-
-## The per-frame fit of [param rig] to the weapon [param model] holds, for the live view and the kill view alike: the hands frame's size and aim, the
-## arms' drawn depth at the gun's ([param depth], [method drawn_depth]), the art's hand and forearm sizes and lean ([param own_lean] when the art has
-## none).
-# native-twin: GSSimViewFollow.fit
-static func follow_model(rig: GSPlayerViewArms, model: AwViewModel, depth: float, pose: StringName, own_lean: float,
-		has_min_depth: bool, has_draw_depth: bool) -> void:
-	if bind_native():
-		_follower.fit(rig, model, depth, pose, own_lean, has_min_depth, has_draw_depth)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 func holding() -> bool:
