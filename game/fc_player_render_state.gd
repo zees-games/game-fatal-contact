@@ -142,7 +142,7 @@ static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint:
 ## Draws [member protected_view] as a bubble round the body. Not on your own camera (inside it you would
 ## see nothing but its inner edge), and only while alive.
 func _present_bubble(at: Vector3) -> void:
-	var want := protected_view and not replay_on_screen and is_alive() and not _respawn_hidden and not (camera != null and camera.current) and not beyond_figure
+	var want := protected_view and not replay_on_screen and is_alive() and not _respawn_hidden and (body_mesh == null or body_mesh.visible) and not (camera != null and camera.current) and not beyond_figure
 	if not want:
 		if protection_bubble != null:
 			protection_bubble.sync(false)

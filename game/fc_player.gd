@@ -287,13 +287,14 @@ func _present_tail(delta: float, drawn: GSFpsState) -> void:
 	if beacon or beacon_marker != null:
 		_present_beacon(delta, drawn.position)
 	if t != 0: t = FcFrameProbe.lap(&"r_beacon", t)
-	if protected_view or protection_bubble != null:
-		_present_bubble(drawn.position)
-	if t != 0: t = FcFrameProbe.lap(&"r_bubble", t)
 	# Still called on a dead body: it notes the death a respawn mends after.
 	if _severed or _fell or not _broken.is_empty() or not is_alive():
 		_mend_body()
-	if t != 0: FcFrameProbe.lap(&"r_mend", t)
+	if t != 0: t = FcFrameProbe.lap(&"r_mend", t)
+	# After the mend: the bubble is drawn only round a body that is showing.
+	if protected_view or protection_bubble != null:
+		_present_bubble(drawn.position)
+	if t != 0: FcFrameProbe.lap(&"r_bubble", t)
 
 ## Whether this remote body has stood still for [constant STILL_AFTER_SEC]: no speed, alive, and the same yaw, pitch,
 ## crouch, mode and shot count as at its last present. Any change restarts the count, so the very present it moves is full rate.
