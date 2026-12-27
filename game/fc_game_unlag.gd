@@ -447,22 +447,15 @@ const SWEPT_PAD := 1.4
 
 
 ## Where everyone stands this tick, and the wind this tick's bullets fly in.
-# hot-script: two calls a tick; the ring is recorded and the bullets flown in gs-sim
+# native-twin: GSSimMatchAir.step
 func _unlag_and_air() -> void:
 	_unlag_record()
-	if air != null:
-		air.step(float(_tick), bullet_bridge.bullets if bullet_bridge != null else null)  # perf-lint: allow dynamic_call one a tick
-
-
-## Lets lagged bullets fly natively: gs-weapon 99 asks for the boxes the bodies swept since a tick. Older ones stay in script.
-# hot-script: once per bullet bridge
-func _hook_swept_bounds(bullets: GSWeaponBullets) -> void:
-	if &"rewound_bounds_fn" in bullets:
-		bullets.set(&"rewound_bounds_fn", _unlag_swept)  # perf-lint: allow dynamic_call once per match, older gs-weapon lacks it
+	if air != null and air.clock != null:
+		air.clock.step(float(_tick), bullet_bridge.bullets if bullet_bridge != null else null)  # perf-lint: allow dynamic_call one a tick
 
 
 ## `[centres, radii]` over the ring, or `[]` when it cannot say, which keeps the bullet in script.
-# hot-script: one call a tick for all lagged bullets, answered by gs-sim's ring
+# native-twin: GSSimUnlagRing.swept
 func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_array the shape gs-weapon asks for
 	var ring := _unlag_ring()
 	if ring == null or not ring.has_method(&"swept"):  # perf-lint: allow dynamic_call one a tick for all lagged bullets

@@ -62,14 +62,6 @@ func round_started() -> void:
 		director.round_started()
 
 
-# hot-script: the addon's own step, once a tick and only while disasters are on
-func step(delta: float) -> void:
-	if director != null and _on:
-		director.step(delta)
-	if manager.active_count() > 0:
-		manager.step(delta)
-
-
 func _living() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for player in game.players():

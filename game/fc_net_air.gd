@@ -13,7 +13,7 @@ var bridge = null
 var _hooked := false
 
 
-## Server side, once a tick: hooks the air the first time there is one.
+## Server side: hooks the match's air, once.
 func watch() -> void:
 	if _hooked or bridge.game == null or bridge.game.air == null:
 		return
@@ -47,13 +47,13 @@ func _tell_disaster(peer_id: int, msg: Dictionary) -> void:
 
 ## Client side.
 func apply_weather(reader: GSNetReader) -> void:
-	var air: Node = bridge.game.start_air(false)
+	var air: Node = bridge.game.make_air(false)
 	if air != null:
 		air.adopt(reader)
 
 
 func apply_disaster(reader: GSNetReader) -> void:
 	var msg: Variant = bytes_to_var(reader.read_bytes(DISASTER_BYTES))
-	var air: Node = bridge.game.start_air(false)
+	var air: Node = bridge.game.make_air(false)
 	if msg is Dictionary and air != null and air.need_disasters():
 		air.disasters.manager.receive(msg)

@@ -105,7 +105,7 @@ func _bind_rule_cvars() -> void:
 	game.combat_feel.ballistics.enabled = true
 	game.combat_feel.bind_cvars(add_cvar)
 	_name_ballistics()
-	game.add_air_cvars(self)
+	game.bind_air_cvars(self)
 
 
 ## The manager, the bridge and the link. [b]The module drives the tick, not the game.[/b] The game's tick has to happen INSIDE gs-net's, between applying each peer's inputs and building the snapshot,
@@ -140,6 +140,7 @@ func _build_netcode() -> GSResult:
 
 	if not attached.ok:
 		return attached
+	bridge.air_net().watch()
 
 	# Under the GSServer node, whose name is the first half of the RPC routing. The
 	# client parents its copy under `GSClientLink`, which is named to match.
@@ -336,6 +337,7 @@ func _build_maps() -> GSResult:
 	# Admitted at READY rather than at the seat: a client builds its world on the default map, and only an admission tells it the one the server is on.
 	# Otherwise every client joining after a map change predicted against the wrong level for the whole map (a correction on most frames, walls in the wrong place).
 	bridge.peer_ready_fn = func(peer: int) -> void:
+		bridge.air_net().signon(peer)
 		if maps != null:
 			maps.admit_peer(peer)
 		if profile_link != null:

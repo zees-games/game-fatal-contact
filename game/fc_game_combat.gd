@@ -84,7 +84,7 @@ func _build_bullets() -> void:
 	bullet_bridge.name = "Bullets"
 	add_child(bullet_bridge)
 	bullet_bridge.setup(combat, rules, tick_rate)
-	_hook_swept_bounds(bullet_bridge.bullets)
+	bullet_bridge.bullets.rewound_bounds_fn = _unlag_swept  # Lets lagged bullets fly natively.
 	bullet_bridge.rewinding.connect(func(owner_id: int) -> void: _unlag_shooter = owner_id)
 	if tracers == null:
 		tracers = GSWeaponTracers.new()

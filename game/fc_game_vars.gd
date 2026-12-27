@@ -144,8 +144,7 @@ var air: Node = null
 
 
 ## [member air], made now if this build can. [param rolls] on the end that decides the weather.
-# hot-script: once per game
-func start_air(rolls: bool) -> Node:
+func make_air(rolls: bool) -> Node:
 	if air == null and ResourceLoader.exists("res://addons/gs_weather/core/gs_weather_random.gd"):
 		air = (load(FcPaths.rebase(AIR_SCRIPT)) as GDScript).new()
 		air.name = "Air"
@@ -157,17 +156,15 @@ func start_air(rolls: bool) -> Node:
 
 
 ## Weather and flying bullets for a match no module drives, as a server has them by default.
-# hot-script: once per offline match
-func start_air_offline() -> void:
+func setup_air_offline() -> void:
 	combat_feel.ballistics.enabled = true
-	if start_air(true) != null:
+	if make_air(true) != null:
 		air.begin(self)
 
 
 ## Registers the weather, wind and disaster cvars and rolls the first weather.
-# hot-script: cvar registration, once when the module registers, never per tick
-func add_air_cvars(module: Object) -> void:
-	if start_air(true) != null:
+func bind_air_cvars(module: Object) -> void:
+	if make_air(true) != null:
 		air.bind_cvars(module)
 		air.begin(self)
 

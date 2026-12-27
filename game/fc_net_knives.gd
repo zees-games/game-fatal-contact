@@ -12,7 +12,7 @@ const NET_AIR := "res://game/fc_net_air.gd"
 ## Client side: the server runs weapons this machine does not have; [param why] is for the player.
 signal weapons_refused(why: String)
 
-## Made the first time there is weather to tell.
+## Made by the first [method air_net].
 var _air_net: RefCounted = null
 ## Made the first time `fc_vehicles` is on.
 var _vehicle_net: RefCounted = null
@@ -29,8 +29,6 @@ func _watch_knives() -> void:
 		return
 	if game.vehicles_on or _vehicle_net != null:
 		_vehicles().watch()
-	if game.air != null and _air_net == null:
-		_air().watch()
 	var layer: Node = game.knives
 	if layer == _watched_knives:
 		return
@@ -47,8 +45,6 @@ func _watch_knives() -> void:
 func _send_knives_signon(peer_id: int) -> void:
 	if _vehicle_net != null:
 		_vehicle_net.signon(peer_id)
-	if _air_net != null:
-		_air_net.signon(peer_id)
 	if game == null or game.knives == null:
 		return
 	for k in game.knives.entries():
@@ -63,7 +59,8 @@ func _vehicles() -> RefCounted:
 	return _vehicle_net
 
 
-func _air() -> RefCounted:
+## The weather on the wire. The server's module hooks it once the bridge has its game, and tells each player who is ready.
+func air_net() -> RefCounted:
 	if _air_net == null:
 		_air_net = (load(FcPaths.rebase(NET_AIR)) as GDScript).new()
 		_air_net.bridge = self
@@ -106,10 +103,10 @@ func _apply_more_event(reader: GSNetReader) -> void:
 				_vehicles().apply(reader)
 		FcKnifeEvents.More.WEATHER:
 			if net != null and not net.is_server and game != null:
-				_air().apply_weather(reader)
+				air_net().apply_weather(reader)
 		FcKnifeEvents.More.DISASTER:
 			if net != null and not net.is_server and game != null:
-				_air().apply_disaster(reader)
+				air_net().apply_disaster(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.WEAPON_PACKS:

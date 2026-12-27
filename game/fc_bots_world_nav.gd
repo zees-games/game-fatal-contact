@@ -110,10 +110,10 @@ class NavWorld:
 	## Player id -> the held projectile weapon's ballistics (null for none), written by par_begin on the main thread
 	## ([method _proj_prepare]), read lock-free by workers; the speed is read live from it.
 	var _par_proj_tuning: Dictionary = {}
-	## The game's bullet rules, fetched on the main thread each tick; workers only read it.
-	var _bullet_rules: GSWeaponBallisticsRules = null
 	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
+	## For each gun whose bullets fly: a ballistics of its own whose `speed` is how fast a round flies now, 0 while guns hit at once.
+	var _leads: Dictionary[GSWeaponDef, GSWeaponBallistics] = {}
 	## The trace's ray observer (dropped weapons nudged by a shot) is called on the main thread: a worker's wall
 	## rays are logged per job and replayed in job order by [method par_end].
 	var _par_observe: bool = false
@@ -677,15 +677,22 @@ class NavWorld:
 				return tunables
 		return (load(FcPaths.rebase("res://game/fc_player.gd")) as GDScript).call("fc_tunables")
 
-	## How fast a round of [param tuning] flies now, for leading a target, or 0 when it lands at once.
-	# hot-script: two reads for one bot's aim, inside the bots' parallel gather
-	func _flight_speed(tuning: GSWeaponBallistics) -> float:
-		if tuning == null:
-			return 0.0
-		if tuning.muzzle_velocity <= 0.0:
-			return tuning.speed
-		var rules := _bullet_rules
-		return tuning.muzzle_velocity * rules.velocity if rules != null and rules.enabled else 0.0
+	## Keeps [param def]'s flight speed in [member _leads]; false when its bullets do not fly. Once per gun; after that only a
+	## changed ballistics cvar touches it.
+	func _make_lead(def: GSWeaponDef) -> bool:
+		if not GSWeaponTrajectory.is_simulated(def.tuning as GSWeaponBallistics):
+			return false
+		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
+		if not rules.changed.is_connected(_on_bullet_rules):
+			var _err := rules.changed.connect(_on_bullet_rules)
+		_leads[def] = GSWeaponBallistics.new()
+		_on_bullet_rules()
+		return true
+
+	func _on_bullet_rules() -> void:
+		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
+		for def: GSWeaponDef in _leads:
+			_leads[def].speed = (def.tuning as GSWeaponBallistics).muzzle_velocity * rules.velocity if rules.enabled else 0.0
 
 	func _graph_for_map() -> GSNpcNavGraph:
 		if _graph_at == _tick and _tick >= 0 and _graph != null:

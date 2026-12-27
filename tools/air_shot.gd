@@ -140,7 +140,7 @@ func _weather(game, kind: StringName, speed: float, dir: float) -> void:
 	var cleared := Time.get_ticks_usec()
 	var _applied = view._weather.apply(game.air.doc)
 	var applied := Time.get_ticks_usec()
-	view.rebake_roofs()
+	view.build_roofs()
 	print("  again, warm: clear %.2f ms, apply %.2f ms, roofs %.2f ms" % [(cleared - t) / 1000.0, (applied - cleared) / 1000.0,
 		(Time.get_ticks_usec() - applied) / 1000.0])
 

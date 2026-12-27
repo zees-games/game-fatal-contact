@@ -96,8 +96,8 @@ func _test_time_to_kill() -> void:
 func _test_weather() -> void:
 	_section("weather and wind")
 	var air: Node = _game.air
-	_check(air != null, "the server has weather")
-	if air == null:
+	_check(air != null and air.clock != null, "the server has weather (gs-sim API 193)")
+	if air == null or air.clock == null:
 		return
 	_check(air.weather == &"random" and air.wind_random and air.wind_speed < 0.0, "weather and wind are random by default")
 	var kinds := {}
@@ -111,7 +111,7 @@ func _test_weather() -> void:
 	_cmd("sv_weather snow")
 	air.new_round()
 	_check(air.kind == &"snow" and air.snow_depth() == 0.0, "a round starts on bare ground")
-	air.step(float(64 * 60), null)
+	air.clock.step(float(64 * 60), null)
 	var lying: float = air.snow_depth()
 	_check(lying > 0.0, "snow settles (%.2f after a minute)" % lying)
 	air.new_round()
@@ -127,24 +127,28 @@ func _test_weather() -> void:
 func _test_late_joiner() -> void:
 	_section("a late joiner")
 	var air: Node = _game.air
+	if air == null or air.clock == null:
+		return
 	_cmd("sv_wind_speed -1")
 	_cmd("sv_wind_gust -1")
 	_cmd("sv_weather blizzard")
+	var rolled_at := 100000.0
+	air.clock.step(rolled_at, null)
 	air.new_round()
-	var now: float = air._now + 64.0 * 45.0
-	air.step(now, null)
+	var now := rolled_at + 64.0 * 45.0
+	air.clock.step(now, null)
 	var w := GSNetWriter.new()
 	air.write(w)
 	var theirs: Node = FcAir.new()
 	theirs.authority = false
 	theirs.game = _game
 	theirs.adopt(GSNetReader.new(w.to_bytes()))
-	theirs.step(now, null)
+	theirs.clock.step(now, null)
 	_check(theirs.kind == air.kind and theirs.weather_seed == air.weather_seed, "has the server's weather (%s)" % theirs.kind)
 	_check(theirs.wind.distance_to(air.wind) < 0.05, "the same wind (%s, %s)" % [theirs.wind, air.wind])
 	_check(absf(theirs.snow_depth() - air.snow_depth()) < 0.01, "the same snow (%.3f)" % theirs.snow_depth())
-	air.step(now + 640.0, null)
-	theirs.step(now + 640.0, null)
+	air.clock.step(now + 640.0, null)
+	theirs.clock.step(now + 640.0, null)
 	_check(theirs.wind.distance_to(air.wind) < 0.05, "and still the same wind ten seconds on")
 	theirs.free()
 	_done()

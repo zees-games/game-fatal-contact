@@ -111,13 +111,14 @@ func _show_weather() -> void:
 			return
 		weather_view = (load(preload("fc_paths.gd").rebase(WEATHER_VIEW)) as GDScript).new()
 		weather_view.name = "WeatherView"
+		weather_view.shaken = self
 		add_child(weather_view)
 		if gate != null and not GSPlatform.is_headless():
 			gate.warm_up(weather_view.warm_items())
 	if presentation != null and presentation.settings != null:
 		weather_view.allow_flashes = presentation.settings.get_bool(&"allow_flashes", true)
-		weather_view.apply_prefs()
-	weather_view.show_on(game, _level)
+		weather_view.configure_prefs()
+	weather_view.attach_level(game, _level)
 
 
 ## Whether this first boot draws its built-in level from a stand-in eye first; imported maps warm their worlds elsewhere.
