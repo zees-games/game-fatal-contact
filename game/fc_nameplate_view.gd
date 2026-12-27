@@ -14,7 +14,8 @@ const _TagPaths := preload("fc_paths.gd")
 const _TagLoops := preload("fc_side_loops.gd")
 const _SELF_PATH := "res://game/fc_nameplate_view.gd"
 
-## The gs-sim render stages, made on first use; null with a library that lacks them.
+
+## The gs-sim render stages, made on first use.
 static func _render_native() -> RefCounted:
 	if _render == null and GSSim.has(&"remote_render"):
 		_render = ClassDB.instantiate(&"GSSimRemoteRender")

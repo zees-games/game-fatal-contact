@@ -82,12 +82,10 @@ static var fire_budget_usec := 0
 static var fire_max_wait := 4
 ## gs-sim's `GSSimFiredQueue`, null without it ([method load_fired_queue]).
 static var _fired_queue: RefCounted = null
-static var _fired_asked := false
 
 
 static func load_fired_queue() -> void:
-	_fired_asked = true
-	if ClassDB.class_exists(&"GSSimFiredQueue") and GSAddonApi.build_level("gs_weapon") >= 54:
+	if ClassDB.class_exists(&"GSSimFiredQueue"):
 		_fired_queue = ClassDB.instantiate(&"GSSimFiredQueue")
 		_fired_queue.configure(WATCHED_RECOIL, Vector2(0.6, 0.1), FcPlayerTunables.eye_height_m())
 
@@ -105,7 +103,7 @@ static func flush_fired() -> void:
 	_flush_frames += 1
 	if _q_fired.is_empty():
 		return
-	if not _fired_asked:
+	if _fired_queue == null:
 		load_fired_queue()
 	var started := Time.get_ticks_usec()
 	# Without gs-sim's class (a plain web page carries no library) the shots are dropped undrawn.
