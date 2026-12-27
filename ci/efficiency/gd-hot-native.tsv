@@ -723,15 +723,11 @@ game/fc_net_bridge_players.gd::_answer_tick_asks::hot_gdscript	12
 game/fc_net_bridge_players.gd::_commands::hot_gdscript	17
 game/fc_net_bridge_players.gd::_flush_hits::hot_gdscript	13
 game/fc_net_bridge_players.gd::_jail_body::hot_gdscript	2
-game/fc_net_bridge_players.gd::_live_map_io::hot_gdscript	1
 game/fc_net_bridge_players.gd::_send_ctf::hot_gdscript	5
-game/fc_net_bridge_players.gd::_send_map_state::hot_gdscript	5
 game/fc_net_bridge_players.gd::_send_match_state::hot_gdscript	8
 game/fc_net_bridge_players.gd::_send_scores::hot_gdscript	15
 game/fc_net_bridge_players.gd::_send_teams::hot_gdscript	20
 game/fc_net_bridge_players.gd::_tick_killview::hot_gdscript	14
-game/fc_net_bridge_players.gd::_watch_bullets::hot_gdscript	15
-game/fc_net_bridge_players.gd::_watch_map_io::hot_gdscript	8
 game/fc_net_bridge_players.gd::holds_unready::hot_gdscript	1
 game/fc_net_bridge_players.gd::join_payload::hot_gdscript	11
 game/fc_net_bridge_players.gd::peer_for_session::hot_gdscript	4
@@ -776,7 +772,6 @@ game/fc_net_pull_weapons.gd::native::hot_gdscript	5
 game/fc_net_pull_weapons.gd::pull_content::hot_gdscript	11
 game/fc_net_pull_weapons.gd::pull_script::hot_gdscript	6
 game/fc_net_pull_weapons.gd::pull_weapons::hot_gdscript	24
-game/fc_objectives.gd::_touch_flags::hot_gdscript	20
 game/fc_player.gd::_ablated_present::hot_gdscript	8
 game/fc_player.gd::_aim_camera::hot_gdscript	23
 game/fc_player.gd::_anim_gate_step::hot_gdscript	22
