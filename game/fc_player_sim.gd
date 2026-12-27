@@ -167,40 +167,9 @@ func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 		FcFrameProbe.add(&"p_pre", t_fine)
 
 
-## [method tick_pre] and the inputs of [method body_delta] as one row of the batched loop's native pass
-## (FcPlayerPass, gs-sim's [code]GSSimServerTick.pre[/code]): [param row] at [param at] gets the pass's 13 floats; the
-## ladder wish and the gate's answer come back through [method pre_apply]. Only with [member body_cols].
-func pre_row(tick: int, delta: float, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:
-	var fine := FcFrameProbe.fine
-	var t_fine := Time.get_ticks_usec() if fine else 0
-	var s := controller.state
-	_tick_start = s.position
-	_yaw_before_tick = s.yaw
-	_position_two_back = controller.previous_position()
-	ladder.now = tick
-	# The wish is the unsanitised move's, as in tick_pre.
-	row[at + 10] = _yaw_before_tick
-	row[at + 11] = movement_command.move.x
-	row[at + 12] = movement_command.move.y
-	_hull_tick = tick
-	FcSolidBody.apply_movement(controller, movement_command, solid_hulls_fn, player_id, _hull_tick)
-	if fine:
-		FcFrameProbe.add(&"p_pre", t_fine)
-	var f: PackedFloat64Array = s._f  # gs-player-controller 36 columns; the floor (39) has them
-	row[at] = tick
-	row[at + 1] = body_last_tick
-	row[at + 2] = body_every
-	row[at + 3] = delta
-	row[at + 4] = controller.current_command.buttons
-	row[at + 5] = f[13]
-	row[at + 6] = 1.0 if controller.has_external_velocity() else 0.0
-	row[at + 7] = f[9]
-	row[at + 8] = f[17]
-	row[at + 9] = f[22]
-
-
-## [method pre_row] for the pass that reads the state's columns itself (FcPlayerPass.run_states): the same saves, then
-## [param row] at [param at] gets only the 6 floats the columns do not hold.
+## [method tick_pre]'s saves for the batched loop's native pass (FcPlayerPass.run_states), which reads the state's columns itself:
+## [param row] at [param at] gets the 6 floats they do not hold. The ladder wish and the gate's answer come back through
+## [method pre_apply].
 func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:
 	var fine := FcFrameProbe.fine
 	var t_fine := Time.get_ticks_usec() if fine else 0

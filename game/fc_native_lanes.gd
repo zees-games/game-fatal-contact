@@ -53,8 +53,7 @@ static func rows() -> Array[Dictionary]:
 	var us := FcNativePhases.native_us
 	out.append({"lane": "roster fill", "native": FcRosterFill.calls, "script": maxi(FcNativeTick.player_calls - FcRosterFill.calls, 0),
 		"usec": us[FcNativePhases.US_FILL], "why": _fill_why()})
-	out.append({"lane": "player start rows", "native": FcPlayerPass.fill_calls, "script": FcPlayerPass.hook_calls,
-		"why": ["a player overrides pre_head or pre_apply, or sv_native_players_rows is 0"] if FcPlayerPass.hook_calls > 0 else []})
+	out.append({"lane": "player start rows", "native": FcPlayerPass.fill_calls, "script": 0, "why": []})
 	out.append({"lane": "roster turn", "native": FcRosterTurn.taken, "script": FcRosterTurn.refused, "why": _turn_why()})
 	out.append(_controller("controller begin", "native_begins", "roster_begins", "native_begin_us"))
 	out.append(_controller("controller end", "native_ends", "roster_ends", "native_end_us"))
@@ -121,8 +120,6 @@ static func _fill_why() -> Array[String]:
 		why.append("sv_native_fill 0")
 	if not GSSim.has(&"roster_fill"):
 		why.append("gs-sim has no GSSimRosterFill")
-	if not FcPlayerPass.states_fill:
-		why.append("sv_native_pre_states 0")
 	if FcNativeTick.player_calls > FcRosterFill.calls and why.is_empty():
 		why.append("a surf map's rides or the activity lane being off, at those ticks")
 	return why

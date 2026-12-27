@@ -99,7 +99,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `examples/headless_native_tick_coverage.gd`
 
-- Native server tick coverage (docs/native-server-tick.md): a dedicated...: The players phase counts each players call too: a call that ran the per-row pre hook instead of its rows pass (`sv_native_players_rows`, gs-player-controller below level 60) is a script call and fails the native run.
 
 ## `examples/headless_nav_big_map.gd`
 
@@ -215,7 +214,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `game/fc_game_players_call.gd`
 
-- The players call's rows pass (`sv_native_players_rows`): [method _pc_p...: Every row's input comes before the first controller starts, the order FcPlayerPass's own lane already plays (headless_player_pass_parity); headless_players_rows_parity holds it to the hook.
 
 ## `game/fc_game_unlag.gd`
 

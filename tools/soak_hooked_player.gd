@@ -10,11 +10,6 @@ func pre_head(tick: int, movement_command: GSFpsCommand, row: PackedFloat64Array
 	super(tick, movement_command, row, at)
 
 
-func pre_row(tick: int, delta: float, movement_command: GSFpsCommand, row: PackedFloat64Array, at: int) -> void:
-	hook_calls += 1
-	super(tick, delta, movement_command, row, at)
-
-
 func tick_pre(tick: int, movement_command: GSFpsCommand) -> void:
 	hook_calls += 1
 	super(tick, movement_command)

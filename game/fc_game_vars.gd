@@ -204,7 +204,7 @@ var _roster: Array[FcPlayer] = []
 var _roster_ids := PackedInt64Array()
 ## The players' last-active column (cvar sv_native_activity): the batched loop's activity notes in one gs-sim call.
 var _activity := FcActivityLane.new()
-## The players' pre-motor pass (cvar sv_native_player_pass): body gate and ladder wish for the roster in one gs-sim call.
+## The players' pre-motor pass: body gate and ladder wish for the roster in one gs-sim call.
 var _player_pass := FcPlayerPass.new()
 ## That call's rows filled from the players' own objects (cvar sv_native_fill), and its input hook.
 var _roster_fill := FcRosterFill.new()
@@ -256,7 +256,6 @@ var _native_tick_on := false
 var _ctl_batch: Object = null
 var _ctl_controllers: Array[GSFpsController] = []
 var _ctl_tried := false
-var _pc_pre_fn := Callable()
 var _pc_live_fn := Callable()
 var _pc_post_fn := Callable()
 var _pc_span_fn := Callable()
@@ -275,14 +274,10 @@ var _pc_delta := 0.0
 var _pc_knife := false
 var _pc_surfing := false
 var _pc_fine := false
-var _pc_post_lane := false
 var _pc_mark_due := false
 ## Fine probe only: when the last hook returned (0 none) and the motor batch's run count then.
 var _pc_ret: int = 0
 var _pc_runs: int = 0
-## Whether gs-player-controller's batched call takes rows the game filled itself (`tick_filled`, level 60): the
-## players call's rows pass (`sv_native_players_rows`) needs it; older levels keep the per-row pre hook.
-var _pc_fill_ready := false
 ## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
 var _pc_deltas := PackedFloat64Array()
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the

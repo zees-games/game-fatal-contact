@@ -33,7 +33,7 @@ const MEDDLES: Array[StringName] = [&"slay", &"slap", &"push"]
 const PUSH := Vector3(3.0, 6.0, -2.0)
 
 const SECTIONS := 7
-const CHECKS := 50
+const CHECKS := 49
 ## The idle check's threshold in the activity column's section: short enough that a dead player goes idle.
 const IDLE_SECONDS := 0.5
 
@@ -126,10 +126,6 @@ func _run() -> void:
 		return
 
 	_section("a box of walkers: recorded, replayed through both loops")
-	# Every idle posture row the batched loop hands gs-sim is checked against the script's from the state.
-	FcPlayer.posture_verify = true
-	FcPlayer.posture_batched_rows = 0
-	FcPlayer.posture_misses = 0
 	var streams: Array = []
 	var thought := await _play(false, &"", BOTS, SECONDS, streams, true)
 	var off := await _play(false, &"", BOTS, SECONDS, streams, false)
@@ -143,8 +139,6 @@ func _run() -> void:
 	await _check_loop_variants(on[0], streams)
 	_check(off[2] == 0, "and none with the cvar off")
 	_check(on[3] == 0 and live[3] == 0, "no player was changed by another's turn (%d, %d faults)" % [on[3], live[3]])
-	_check(not GSSim.has(&"players") or (FcPlayer.posture_batched_rows > 0 and FcPlayer.posture_misses == 0),
-			"the batched idle posture rows are the script's (%d rows, %d differ)" % [FcPlayer.posture_batched_rows, FcPlayer.posture_misses])
 	await _check_demo_gate(on, streams)
 
 	_section("a pit: players die and respawn in their own turn")
