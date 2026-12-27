@@ -7,6 +7,7 @@ extends RefCounted
 const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerState := preload("fc_player_state.gd")
+const FcWeaponIcons := preload("fc_weapon_icons.gd")
 const CLASS := &"GSSimKillcamRows"
 ## The class's layout level this file is written for.
 const API := 1
@@ -73,3 +74,16 @@ static func record_poses(players: Array, ids: Array, last: Dictionary, held: Dic
 	var left := PackedInt32Array([0])
 	left.append_array(PackedInt32Array(range(players.size())))
 	return left
+
+
+## Whether this install's library draws a replayed frame's bodies (gs-sim level 164); asked once, when the host is set up.
+static func draws_replays() -> bool:
+	return poses_available() and _poses.has_method(&"draw")
+
+
+## [code]GSKillcamHost.draw_fn[/code]; [param placed] is where [method FcKillcamBodies.place_body] last put each body.
+## Set only once [method draws_replays] has said yes, so nothing is looked up again per frame.
+static func draw(host: Object, drawn: Dictionary, cull: Array, left: Dictionary, placed: Dictionary) -> int:
+	if enabled and GSHumanoidPoseRecord.native and _poses != null:
+		return _poses.call(&"draw", host, drawn, cull, [placed, KillPov.weapon_ids(), FcWeaponIcons.shared.sprites], left)
+	return -1
