@@ -90,9 +90,12 @@ static func adopt(arsenal: GSWeaponArsenal, fittings: Dictionary) -> void:
 
 ## The fitting now on the gun in [param slot] is the one to keep for it (a pick the server has just served).
 static func remember(arsenal: GSWeaponArsenal, slot: int) -> void:
-	if arsenal == null or not arsenal.has_meta(WORN_META) or not arsenal.has_slot(slot):
+	if arsenal == null or not arsenal.has_slot(slot):
 		return
 	var now := arsenal.fitting_at(slot)
+	if not arsenal.has_meta(WORN_META):
+		adopt(arsenal, {now.weapon_id: now})
+		return
 	var worn: Dictionary = arsenal.get_meta(WORN_META)
 	worn[now.weapon_id] = now
 

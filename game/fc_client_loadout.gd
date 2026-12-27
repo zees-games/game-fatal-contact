@@ -169,9 +169,6 @@ func _save_fitting(arsenal: GSWeaponArsenal, slot: int, mount: StringName, id: S
 		return
 	var _set := presentation.settings.set_value(FcFittings.SETTING, FcFittings.format(saved))
 	var _flushed := presentation.settings.flush()
-	# Offline there is no server to remember it: the arsenal here does.
-	if _offline:
-		FcFittings.adopt(arsenal, saved)
 
 
 ## Puts the saved attachments on this player's guns: here offline, else by asking the server.
