@@ -36,8 +36,8 @@ const FcProjectileRows := preload("fc_projectile_rows.gd")
 ## One projectile, mid-air, rolling, or stuck to something.
 class Flying extends RefCounted:
 	var spawn: GSWeaponSpawn = null
-	## The gs-sim rows that fly it ([FcProjectileRows]) and its id there; null while the script does.
-	## With rows, these three live there and only there.
+	## The gs-sim rows that fly it ([FcProjectileRows]) and its id there; null before it is launched and once it is over,
+	## when what is written here is where it was last.
 	var rows: Object = null
 	var row_id := 0
 	var position: Vector3 = Vector3.ZERO:
@@ -61,20 +61,18 @@ class Flying extends RefCounted:
 	var explodes: bool = false
 	## Stopped: on the floor, or stuck. A stopped projectile is not swept.
 	var resting: bool = false:
-		get: return resting if not touches else rows.call(&"is_resting", row_id)
+		get: return resting if rows == null else rows.call(&"is_resting", row_id)
 		set(value):
 			resting = value
-			if touches and value: rows.call(&"rest", row_id, null, Vector3.ZERO)
+			if rows != null and value: rows.call(&"rest", row_id, null, Vector3.ZERO)
 	## What a sticky stuck to, if it was a body that moves, and where on it.
 	var stuck_to: Node3D = null
 	var stuck_offset: Vector3 = Vector3.ZERO
 	var bounces: int = 0:
-		get: return bounces if not touches else rows.call(&"bounces_of", row_id)
+		get: return bounces if rows == null else rows.call(&"bounces_of", row_id)
 		set(value):
 			bounces = value
-			if touches: rows.call(&"set_bounces", row_id, value)
-	## The rows bounce it off the world and stop it there, and hold [member resting] and [member bounces].
-	var touches: bool = false
+			if rows != null: rows.call(&"set_bounces", row_id, value)
 	## Hitbox sets that held the launch point and that it passes through: team-mates the
 	## thrower was standing inside. See [method FcProjectiles._passes_at_launch].
 	var passes: Array = []
@@ -85,21 +83,16 @@ class Flying extends RefCounted:
 	## What says a missile carries the Rocketjump warhead.
 	var def: GSWeaponDef = null
 
-	## Hands it to gs-sim's rows.
+	## Hands it to gs-sim's rows, which fly it from here on.
 	func enter(to: Object, id: int) -> void:
 		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
+		position = spawn.origin
+		velocity = spawn.velocity
 		to.call(&"add_spawn", id, position, velocity, times, spawn, not passes.is_empty())
-		var stopped := resting
-		var hops := bounces
+		if spawn.fuse_ticks > 0 and not explodes:
+			to.call(&"set_touch", id, spawn.radius, sticks)
 		rows = to
 		row_id = id
-		touches = to.has_method(&"set_touch")
-		if touches:
-			if spawn.fuse_ticks > 0 and not explodes:
-				to.call(&"set_touch", id, spawn.radius, sticks)
-			bounces = hops
-			resting = stopped
-		push_contact()
 
 	## Takes it back, as far as it has flown.
 	func leave() -> void:
@@ -112,7 +105,6 @@ class Flying extends RefCounted:
 		var stopped := resting
 		var hops := bounces
 		rows = null
-		touches = false
 		resting = stopped
 		bounces = hops
 		position = at
@@ -191,10 +183,10 @@ var _combat: GSCombatManager = null
 var _gravity: float = 20.0
 ## Seconds a tick lasts, as the last [method tick] was given it.
 var _tick_seconds: float = 1.0 / 66.0
-var _rows: FcProjectileRows = null
+var _rows := FcProjectileRows.new()
 
 ## `func() -> Object`: gs-sim's shot walker with every hitbox set posed for now, or null when it cannot hold them
-## (FcNativeShots.posed). Invalid leaves every projectile to the script.
+## (FcNativeShots.posed). Without it every step is swept here, against the sets as they stand.
 var posed_shots: Callable = Callable()
 
 ## What the [code]sticks[/code] param is read from: a spawn carries the weapon's id and
@@ -263,14 +255,13 @@ func launch(spawn: GSWeaponSpawn) -> void:
 		_lob(spawn)
 	var f := Flying.new()
 	f.spawn = spawn
-	f.position = spawn.origin
-	f.velocity = spawn.velocity
 	f.sticks = _sticks(spawn)
 	f.explodes = _explodes(spawn)
 	f.passes = _passes_at_launch(spawn)
 	f.pass_all = _passes_every_team_mate()
 	if def_of.is_valid() and _combat != null and _combat.is_authority:
 		f.def = def_of.call(spawn)
+	f.enter(_rows.native, _rows.next_id())
 	_live.append(f)
 	launched.emit(spawn)
 
@@ -317,7 +308,7 @@ func _passes_at_launch(spawn: GSWeaponSpawn) -> Array:
 
 func _explodes(spawn: GSWeaponSpawn) -> bool:
 	var def := catalogue.get_def(spawn.id) if catalogue != null else null
-	return def != null and bool(def.params.get(&"explode_on_impact", false))
+	return bool(spawn.meta.get(&"explodes", def != null and bool(def.params.get(&"explode_on_impact", false))))
 
 
 func _sticks(spawn: GSWeaponSpawn) -> bool:
@@ -352,7 +343,8 @@ func in_flight() -> Array:
 
 
 func clear() -> void:
-	_leave_rows()
+	for f in _live:
+		f.leave()
 	_live.clear()
 
 
@@ -362,15 +354,11 @@ func times_changed() -> void:
 		f.age_ticks = f.age_ticks
 
 
-func _leave_rows() -> void:
-	for f in _live:
-		f.leave()
-
-
 ## Advances every projectile one tick and detonates the ones that are due.
 ##
-## Iterated backwards so a detonation can remove its own entry without the loop
-## skipping the next one, which is the classic way this kind of list loses an element.
+## gs-sim flies them all, and names the ones to sweep against the hitboxes and the ones to set off, last launched
+## first so one going off can leave the list. They have all moved before any of this tick's detonations, which push
+## players about but never a projectile.
 ##
 ## [b]Two kinds of spawn, told apart by the fuse.[/b] A spawn with no fuse — the
 ## launcher's — goes off on contact. A spawn with one — a grenade — goes off when the fuse
@@ -382,48 +370,7 @@ func tick(delta: float) -> void:
 	_tick_seconds = maxf(delta, 0.0001)
 	if _live.is_empty():
 		return
-	if posed_shots.is_valid() and FcProjectileRows.available():
-		var shots: Object = posed_shots.call()
-		if shots != null:
-			_tick_rows(delta, shots)
-			return
-	_leave_rows()
-	var damp := _damp(delta)
-	for i in range(_live.size() - 1, -1, -1):
-		var f: Flying = _live[i]
-		f.age_ticks += 1
-
-		if _due(f):
-			_detonate(f, f.position)
-			_live.remove_at(i)
-			continue
-
-		if f.resting:
-			_follow(f)
-		else:
-			if f.spawn.gravity_scale > 0.0:
-				f.velocity.y -= _gravity * f.spawn.gravity_scale * delta
-
-			if f.spawn.fuse_ticks > 0:
-				f.velocity *= damp
-
-			if _advance(f, delta):
-				_live.remove_at(i)
-				continue
-
-		if f.age_ticks >= f.spawn.life_ticks:
-			_detonate(f, f.position)
-			_live.remove_at(i)
-
-
-## The same tick with gs-sim flying the ones that meet nothing. Its one difference: those have all moved before any of this
-## tick's detonations, which push players about but never a projectile.
-func _tick_rows(delta: float, shots: Object) -> void:
-	if _rows == null:
-		_rows = FcProjectileRows.new()
-	for f in _live:
-		if f.rows == null:
-			f.enter(_rows.native, _rows.next_id())
+	var shots: Object = posed_shots.call() if posed_shots.is_valid() else null
 	if _bounce_helpers():
 		_rows.set_bounce(grenade_rules.bounce, grenade_rules.friction, grenade_rules.rest_speed, int(grenade_rules.max_bounces))
 	else:
@@ -493,18 +440,6 @@ func _off_surface(hit: GSHitbox.Hit) -> Vector3:
 	return hit.point + hit.normal.normalized() * IMPACT_LIFT
 
 
-## Whether [param f] goes off this tick without touching anything.
-##
-## A fused spawn whose fuse has run out, and one with no fuse AND no speed: the shape
-## gs-weapon gives a grenade cooked past its fuse — "no velocity, no fuse, at the
-## carrier's own position" — which means now.
-func _due(f: Flying) -> bool:
-	if f.spawn.fuse_ticks > 0:
-		return f.age_ticks >= f.spawn.fuse_ticks
-
-	return f.age_ticks <= 1 and f.velocity == Vector3.ZERO
-
-
 ## A fused projectile met something: stick to it or bounce off it.
 func _touch(f: Flying, hit: GSHitbox.Hit) -> void:
 	var normal := hit.normal
@@ -559,18 +494,6 @@ func _bounce_helpers() -> bool:
 	if _grenade_script == null:
 		_grenade_script = load("res://addons/gs_weapon/grenade/gs_grenade.gd") as Script
 	return _grenade_script != null
-
-
-## Keeps a stuck projectile on the body it stuck to.
-func _follow(f: Flying) -> void:
-	if f.stuck_to == null:
-		return
-
-	if not is_instance_valid(f.stuck_to) or not f.stuck_to.is_inside_tree():
-		f.stuck_to = null
-		return
-
-	f.position = f.stuck_to.global_position + f.stuck_offset
 
 
 ## The node a hit belongs to, if it was a hitbox rather than the world.

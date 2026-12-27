@@ -1,15 +1,11 @@
 extends RefCounted
 
-## Rockets and grenades flown in gs-sim ([code]GSSimFlights[/code]); it names the few [FcProjectiles] must sweep or set off.
-## Grenades bounce on the world there too with [code]set_touch[/code]. Behind `sv_native_projectiles`; off, or with an
-## older gs-sim, the script loop flies them all.
+## Rockets and grenades flown in gs-sim ([code]GSSimFlights[/code]), which bounces the fused ones off the world too and
+## names the few [FcProjectiles] must sweep or set off.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
 
-const CHANNEL := "fc.projectiles"
 const CLASS := &"GSSimFlights"
-## The class's level this file is written for.
-const API := 1
 ## Metres a second into the floor below which a grenade rolls, and the speed it keeps each contact.
 const ROLL_IMPACT := 2.5
 const ROLL_KEEP := 0.93
@@ -19,15 +15,10 @@ const DUE := 1
 const SWEEP := 2
 const OVER := 3
 
-static var enabled := true
-static var _checked := false
-static var _ok := false
-
 var native: Object = null
 var _next_id := 0
 var _trace: GSTrace = null
 var _blocked_fn: Callable
-var _touches := false
 # What the rows were last told of a bounce.
 var _bounce := -1.0
 var _friction := -1.0
@@ -35,35 +26,11 @@ var _rest_speed := -1.0
 var _max_bounces := -1
 
 
-static func bind_cvars(add_cvar: Callable) -> void:
-	add_cvar.call("sv_native_projectiles", "1" if enabled else "0", "Fly rockets and grenades in gs-sim until one meets something (needs GSSimFlights); 0 flies them in script, to the same impacts.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_enabled)
-
-
-static func _set_enabled(_old: String, new_value: String) -> void:
-	enabled = new_value.to_float() >= 0.5
-
-
-## Whether the switch is on and the library has the class at this file's level; what is missing is said once.
-static func available() -> bool:
-	if not enabled:
-		return false
-	if not _checked:
-		_checked = true
-		var have: int = ClassDB.class_get_integer_constant(CLASS, &"API") if ClassDB.class_exists(CLASS) else 0
-		_ok = have == API and ClassDB.class_has_method(CLASS, &"add_spawn")
-		if not _ok:
-			GSLog.warn(CHANNEL, "sv_native_projectiles needs %s API %d (have %d); projectiles fly in script" % [CLASS, API, have])
-	return _ok
-
-
 func _init() -> void:
 	native = ClassDB.instantiate(CLASS)
 	_blocked_fn = _blocked
-	_touches = native.has_method(&"set_touch")
-	# A grenade too slow to hop off the floor rolls along it (gs-sim 155).
-	if native.has_method(&"set_roll"):
-		native.call(&"set_roll", ROLL_IMPACT, ROLL_KEEP)
+	# A grenade too slow to hop off the floor rolls along it.
+	native.call(&"set_roll", ROLL_IMPACT, ROLL_KEEP)
 
 
 ## The id of the next projectile handed over.
@@ -74,7 +41,7 @@ func next_id() -> int:
 
 ## How a grenade bounces and stops; told on when it changes.
 func set_bounce(bounce: float, friction: float, rest_speed: float, max_bounces: int) -> void:
-	if not _touches or (bounce == _bounce and friction == _friction and rest_speed == _rest_speed and max_bounces == _max_bounces):
+	if bounce == _bounce and friction == _friction and rest_speed == _rest_speed and max_bounces == _max_bounces:
 		return
 	_bounce = bounce
 	_friction = friction
