@@ -5,7 +5,9 @@ extends Node
 ## behind while its own player runs the same commands for the first-person view. The bone numbers come from the CLIENT's
 ## drawn figures (recorder.gd). Run it through tools/motion_course/live.sh, which also makes the clips.
 ##   -- --out <abs dir> [--lag ms] [--jitter ms] [--loss 0..1] [--views front,side,follow,first] [--size 640x360]
-##      [--bots 2] [--segments a,b] [--port n] [--limit s] [--weapons[=a,b]]
+##      [--bots 2] [--segments a,b] [--port n] [--limit s] [--weapons[=a,b]] [--offscreen 1]
+## With --offscreen 1 the client is drawn in its own viewport by forced draws, so a minimized window still films
+## (winpack/, the Windows station package).
 ## With --weapons the plan is weapons.gd's: the server refills and draws each weapon, the client switches with its slot keys,
 ## its own player is sampled with anim_review.gd's _sample() (weapons.json) and the server times it (timing.json).
 ## Out: motion.json, meta.json and _frames/<segment>_<view>/ with a ffmpeg concat list per clip.
@@ -28,7 +30,7 @@ const OUTSIDE: PackedStringArray = ["front", "side", "follow"]
 const LEAD_TICKS := 120
 
 var _o := {"role": "client", "out": "", "lag": 0.0, "jitter": 0.0, "loss": 0.0, "views": "front,side,follow,first",
-	"size": "640x360", "bots": 2, "segments": "", "port": 27311, "limit": 900.0}
+	"size": "640x360", "bots": 2, "segments": "", "port": 27311, "limit": 900.0, "offscreen": 0}
 
 var _client: Node = null
 var _link: GSClientLink = null
@@ -37,6 +39,8 @@ var _recorder: RefCounted = Recorder.new()
 var _views: PackedStringArray = []
 var _cameras: Dictionary = {}
 var _viewports: Dictionary = {}
+## The client's own viewport with --offscreen 1 (a window that is never drawn); null with it in the root viewport.
+var _screen: SubViewport = null
 var _lists: Dictionary = {}
 var _counts: Dictionary = {}
 var _jobs: Array[int] = []
@@ -46,6 +50,7 @@ var _stalled := 0
 var _start_tick := -1
 var _tick_rate := 60
 var _recording := false
+var _shot_at := 0.0
 var _held: PackedStringArray = []
 var _marked: Dictionary = {}
 var _last_feet: Dictionary = {}
@@ -368,7 +373,11 @@ func _run() -> void:
 		return
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	_client.set("mouse_capture_override", true)
-	add_child(_client)
+	if int(_o.offscreen) != 0:
+		_open_screen()
+		_screen.add_child(_client)
+	else:
+		add_child(_client)
 	var ready := await _until(func() -> bool:
 		var me: Node = _client.get("player")
 		var net: Object = _client.get("net")
@@ -390,7 +399,7 @@ func _run() -> void:
 			return
 		get_tree().set(&"client", _client)
 	# Settle: the figures' art and the cameras' first frames.
-	await get_tree().create_timer(3.0).timeout
+	await _settle()
 	_note("client_ready.json", {})
 	if not await _until(func() -> bool: return FileAccess.file_exists(_path("start.json")), 60.0):
 		_fail("the course never started")
@@ -435,9 +444,27 @@ func _bot(i: int) -> Node3D:
 	return null
 
 
-func _make_cameras() -> void:
+func _size() -> Vector2i:
 	var parts := str(_o.size).split("x")
-	var size := Vector2i(int(parts[0]), int(parts[1]))
+	return Vector2i(int(parts[0]), int(parts[1]))
+
+
+## A minimized window is never drawn, so the client gets a viewport of its own and every frame is forced
+## (_process). The outside views share its world.
+func _open_screen() -> void:
+	_screen = SubViewport.new()
+	_screen.size = _size()
+	_screen.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_screen.msaa_3d = get_viewport().msaa_3d
+	# The game reads its viewport's world_3d, which a SubViewport only has when it is given one.
+	_screen.world_3d = get_viewport().find_world_3d()
+	add_child(_screen)
+	RenderingServer.render_loop_enabled = false
+
+
+func _make_cameras() -> void:
+	var size := _size()
+	var main: Viewport = _screen if _screen != null else get_viewport()
 	var me: Node = _client.get("player")
 	var mask := 0xFFFFF & ~(1 << (PlayerBody.OWN_SHADOW_LAYER - 1))
 	var model: Object = me.weapons.view_model() if me.get(&"weapons") != null else null
@@ -450,7 +477,7 @@ func _make_cameras() -> void:
 		var port := SubViewport.new()
 		port.size = size
 		port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		port.msaa_3d = get_viewport().msaa_3d
+		port.msaa_3d = main.msaa_3d
 		add_child(port)
 		var camera := Camera3D.new()
 		camera.cull_mask = mask
@@ -460,7 +487,7 @@ func _make_cameras() -> void:
 		_viewports[view] = port
 		_cameras[view] = camera
 	if _views.has("first"):
-		_viewports["first"] = get_viewport()
+		_viewports["first"] = main
 	# The figures pose fully only for cameras that count (real_match.gd).
 	var watchers: Variant = (GSHumanoidFrames as Script).get(&"watchers")
 	if watchers is Array:
@@ -468,8 +495,32 @@ func _make_cameras() -> void:
 			(watchers as Array).append(camera)
 
 
+## Waits for the figures' art and the cameras' first frames. Offscreen (a station job, whose user folder is new) also
+## until shaders and pipelines stop compiling, or the course is filmed at a few frames a second.
+func _settle() -> void:
+	await get_tree().create_timer(3.0).timeout
+	var end := Time.get_ticks_msec() + 240000
+	var seen := -1
+	while _screen != null and Time.get_ticks_msec() < end:
+		var from := Engine.get_process_frames()
+		var at := Time.get_ticks_msec()
+		await get_tree().create_timer(5.0, true, false, true).timeout
+		var fps := (Engine.get_process_frames() - from) * 1000.0 / maxf(1.0, Time.get_ticks_msec() - at)
+		var compiled := 0
+		for monitor in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE,
+				Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+			compiled += int(Performance.get_monitor(monitor))
+		print("motion_course client: warming, %.1f fps, %d pipelines" % [fps, compiled])
+		if fps >= 30.0 and compiled == seen:
+			return
+		seen = compiled
+
+
 ## Before anything else in the frame: the client's own player is told what the course says, as a person's keys would.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _screen != null:
+		# Deferred: drawn once every node has had its frame, as the engine's own draw is.
+		RenderingServer.force_draw.call_deferred(true, delta)
 	if not _recording:
 		return
 	var tick := int(floor(_course_tick(false)))
@@ -529,6 +580,8 @@ func _switch(id: StringName) -> void:
 			var event := bound.duplicate() as InputEventKey
 			event.pressed = pressed
 			Input.parse_input_event(event)
+			if _screen != null:
+				_screen.push_input(event)
 		return
 
 
@@ -604,6 +657,10 @@ func _on_post_draw() -> void:
 		_recorder.begin(clip, skeleton)
 		_mark(clip, int(segment.start), int(tick))
 		_recorder.sample(t, Transform3D(Basis(Vector3.UP, deg_to_rad(float(state.yaw))), feet), speed, not state.is_grounded())
+	# Offscreen keeps 80 frames a second at most: a fast GPU would write more than one job output may hold.
+	if _screen != null and wall - _shot_at < 0.0125:
+		return
+	_shot_at = wall
 	for view: String in _viewports:
 		_shot(name, view, wall)
 
