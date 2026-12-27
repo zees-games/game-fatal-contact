@@ -70,6 +70,8 @@ var _roster := FcRosterGuns.new()
 var _walls := FcRustWalls.new()
 ## The native loops of this tick ([code]GSSimRosterGuns[/code]), null while script walks the players.
 var _loops: Object = null
+## The game whose players these are, set before [method begin].
+var game: Node = null
 ## What [code]look[/code] said of [member _ordered]: pairs of index and flags.
 var _flags := PackedInt32Array()
 
@@ -229,7 +231,7 @@ func run(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: a
 		for id in _ids:
 			_by_script[id] = true
 	if _loops != null:
-		var left: PackedInt32Array = _loops.finish(_ids, _ordered, tick, _by_script, _outcomes)
+		var left := _roster.finish(game, _ids, _ordered, _moves, tick, _by_script, _outcomes)
 		turns += _ids.size() - left.size()
 		FcRosterGuns.ended += _ids.size() - left.size()
 		for i in left:

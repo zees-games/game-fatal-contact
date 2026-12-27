@@ -73,6 +73,7 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 		_mark_lamps(roster)
 	if _on:
 		guns.shots.begin(game, tick)
+		guns.game = game
 		guns.begin(_world, native_tick.state, FcHullGrid.batch and not GSFpsMotor.profile and native_tick.state_holds(gen), ids, roster, tick)
 
 
