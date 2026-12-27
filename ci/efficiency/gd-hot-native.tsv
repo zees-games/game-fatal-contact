@@ -242,7 +242,7 @@ game/fc_bots_world_nav.gd::nav_for_rides::hot_gdscript	1
 game/fc_bots_world_nav.gd::near_key::hot_gdscript	1
 game/fc_bots_world_nav.gd::par_end::hot_gdscript	12
 game/fc_bots_world_nav.gd::route::hot_gdscript	9
-game/fc_bots_world_nav.gd::route_detail::hot_gdscript	9
+game/fc_bots_world_nav.gd::route_detail::hot_gdscript	1
 game/fc_bots_world_nav.gd::senses::hot_gdscript	1
 game/fc_bots_world_nav.gd::surf_at::hot_gdscript	4
 game/fc_bots_world_nav.gd::surf_for_map::hot_gdscript	24
@@ -424,7 +424,7 @@ game/fc_drops.gd::packs_out::hot_gdscript	8
 game/fc_drops.gd::resync_expiry::hot_gdscript	4
 game/fc_drops.gd::set_packs::hot_gdscript	34
 game/fc_drops.gd::takers_in::hot_gdscript	5
-game/fc_drops.gd::tick::hot_gdscript	59
+game/fc_drops.gd::tick::hot_gdscript	51
 game/fc_effects.gd::_apply_movement::hot_gdscript	16
 game/fc_effects.gd::_scale_speed::hot_gdscript	13
 game/fc_effects.gd::tick::hot_gdscript	7
@@ -510,7 +510,7 @@ game/fc_game_idle.gd::_flush_posts::hot_gdscript	25
 game/fc_game_idle.gd::_idle_batch_ready::hot_gdscript	3
 game/fc_game_idle.gd::_idle_batch_ticks::hot_gdscript	30
 game/fc_game_idle.gd::_post_outcome::hot_gdscript	17
-game/fc_game_idle.gd::_scatter_idle::hot_gdscript	23
+game/fc_game_idle.gd::_scatter_idle::hot_gdscript	4
 game/fc_game_input.gd::_activity_stride_now::hot_gdscript	6
 game/fc_game_input.gd::_batched_input::hot_gdscript	34
 game/fc_game_input.gd::_drop_input_idle::hot_gdscript	12
@@ -750,14 +750,10 @@ game/fc_native_tick.gd::step::hot_gdscript	22
 game/fc_native_tick.gd::table_weapons::hot_gdscript	14
 game/fc_native_tick.gd::weapon_of::hot_gdscript	4
 game/fc_net_bridge.gd::_command_for::hot_gdscript	30
-game/fc_net_bridge.gd::_drawn_ease::hot_gdscript	17
-game/fc_net_bridge.gd::_drawn_feet_of::hot_gdscript	4
 game/fc_net_bridge.gd::_drawn_fresh_ticks::hot_gdscript	1
 game/fc_net_bridge.gd::_local_eye::hot_gdscript	2
 game/fc_net_bridge.gd::_local_weapon::hot_gdscript	6
-game/fc_net_bridge.gd::_native_batch::hot_gdscript	6
-game/fc_net_bridge.gd::_own_pair::hot_gdscript	11
-game/fc_net_bridge.gd::_view_targets::hot_gdscript	34
+game/fc_net_bridge.gd::_view_targets::hot_gdscript	15
 game/fc_net_bridge.gd::drawn_tick::hot_gdscript	4
 game/fc_net_bridge.gd::probe_replays_after::hot_gdscript	2
 game/fc_net_bridge.gd::probe_replays_before::hot_gdscript	3
