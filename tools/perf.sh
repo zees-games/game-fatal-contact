@@ -5,6 +5,9 @@ export PERF_GAME=fc
 export PERF_SERVER_SCENE=res://tools/soak.tscn
 export PERF_SERVER_BOTS_ARG='--bots %d'
 export PERF_SERVER_MAP_ARG='--map %s'
+# tools/hotpath_capture.py (gs-profiler): the owner's map, warmed until the bots fight.
+export HOTPATH_MAP=omaha-v2
+export HOTPATH_WARMUP=40
 # The frozen client bench is the owner's match, not the old in-process one (which read 7.7/9.2 ms against the owner's 16.5/22.5):
 # the bots think in a loopback sim host, on omaha-v2, at 2560x1440, with the fixed camera (draws repeat run to run). `--bots 31` is 32 players,
 # `--bots 63` is 64. PERF_PRESET=legacy is the old row (cp-orange-x3, in-process bots, 1152x648), kept as the secondary.
