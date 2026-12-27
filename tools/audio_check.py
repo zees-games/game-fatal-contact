@@ -34,7 +34,7 @@ CATS = {
     "fire": (-34, -20, 3600, 0.50, 99),
 }
 ANNOUNCER = ("first_blood double_kill multi_kill mega_kill ultra_kill monster_kill killing_spree rampage dominating "
-             "unstoppable godlike headshot humiliation flawless_victory prepare_to_fight last_man_standing round_over "
+             "unstoppable godlike headshot humiliation flawless_victory loser prepare_to_fight last_man_standing round_over "
              "medal_triple_kill medal_revenge medal_shutdown medal_point_blank medal_no_scope medal_long_shot medal_nemesis "
              "flag_taken_by_me flag_taken flag_lost flag_dropped_by_me flag_captured point_captured point_lost").split()
 
@@ -77,6 +77,8 @@ def check(p):
     m.update(extra(x))
     cat = category(p)
     lo, hi, cen, ton, tail = CATS[cat]
+    if p.stem == "loser":
+        tail = 3.0  # it echoes away on purpose
     f = []
     if m["tp_db"] > -1.0: f.append("true peak %.1f" % m["tp_db"])
     if m["clipped"] > 0: f.append("clipped %d" % m["clipped"])

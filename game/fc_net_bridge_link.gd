@@ -585,7 +585,10 @@ func _drop_monster_mirror(net_id: int) -> void:
 		behaviour.body.queue_free()
 
 
-func _on_match_state_changed(_from: int, _to: int) -> void:
+func _on_match_state_changed(_from: int, to: int) -> void:
+	# The winning kill's score goes first: a client judges "did I win" the moment it hears the end.
+	if to == GSMatch.State.MATCH_END:
+		_send_scores(0, 0, true)
 	_send_match_state(0)
 
 

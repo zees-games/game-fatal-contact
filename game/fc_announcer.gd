@@ -21,6 +21,7 @@ const LINES := {
 	&"headshot": [1, 50],
 	&"humiliation": [1, 55],
 	&"flawless_victory": [1, 110],
+	&"loser": [1, 110],
 	&"prepare_to_fight": [1, 65],
 	&"last_man_standing": [1, 105],
 	&"round_over": [1, 112],
@@ -36,6 +37,8 @@ const STREAK_LINES: Array[StringName] = [&"killing_spree", &"rampage", &"dominat
 const SOUND_PREFIX := "announce_"
 ## What a spoken line takes to say, seconds; only a reverb tail runs past it.
 const LINE_SEC := 1.6
+## The lost-match line echoes away for longer than the others.
+const LOSER_SEC := 3.0
 
 ## Seconds of silence after a line; 0 = lines may follow at once (they still never overlap).
 var gap_sec := 0.35
@@ -112,15 +115,18 @@ func on_own_death() -> void:
 
 
 ## A round or match phase began. [param live] a round starting, [param match_end] the match over,
-## [param round_over] a live round just finished (said before "flawless victory").
-func on_phase(now: float, live: bool, match_end: bool, round_over := false) -> void:
+## [param round_over] a live round just finished (said before the result).
+## [param result] how the match ended for you: 1 won, -1 lost, 0 a draw or watching.
+func on_phase(now: float, live: bool, match_end: bool, round_over := false, result := 0) -> void:
 	if round_over:
 		request(&"round_over", now)
 	if live:
 		request(&"prepare_to_fight", now)
 	if match_end:
-		if _kills > 0 and _deaths == 0:
+		if result > 0 and _kills > 0 and _deaths == 0:
 			request(&"flawless_victory", now)
+		elif result < 0:
+			request(&"loser", now)
 		_kills = 0
 		_deaths = 0
 
@@ -157,7 +163,7 @@ func next_line(now: float) -> StringName:
 			at = i
 	var line: StringName = _queue[at][0]
 	_queue.remove_at(at)
-	_busy_until = now + LINE_SEC + gap_sec
+	_busy_until = now + (LOSER_SEC if line == &"loser" else LINE_SEC) + gap_sec
 	return line
 
 

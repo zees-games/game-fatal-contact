@@ -407,3 +407,24 @@ func _death_watch_left() -> float:
 	if _died_at_ms == 0:
 		return 0.0
 	return maxf(FcSpectate.killview_delay - float(Time.get_ticks_msec() - _died_at_ms) / 1000.0, 0.0)
+
+## How the match stands for the local player: 1 won, -1 lost, 0 a draw, watching or unknown.
+func _match_result() -> int:
+	if player == null or game.match_node.scoreboard == null:
+		return 0
+	var board: GSScoreboard = game.match_node.scoreboard
+	if game.mode != null and game.mode.is_team_mode():
+		var mine := int(game.team_of(player.player_id))
+		var best := board.leading_team()
+		if mine <= 0 or best <= 0:
+			return 0
+		if board.team_score(mine) < board.team_score(best):
+			return -1
+		for team: int in board.team_scores():
+			if team != mine and board.team_score(team) == board.team_score(mine):
+				return 0
+		return 1
+	var own := board.find(str(player.player_id))
+	if own == null or own.spectating:
+		return 0
+	return 1 if board.leader() == own else -1

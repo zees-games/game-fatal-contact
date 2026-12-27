@@ -23,7 +23,7 @@ LINES = {  # file name -> spoken text
     "mega_kill": "Mega kill!", "ultra_kill": "Ultra kill!", "monster_kill": "Monster kill!",
     "killing_spree": "Killing spree!", "rampage": "Rampage!", "dominating": "Dominating!",
     "unstoppable": "Unstoppable!", "godlike": "Godlike!", "headshot": "Headshot!",
-    "humiliation": "Humiliation!", "flawless_victory": "Flawless victory!",
+    "humiliation": "Humiliation!", "flawless_victory": "Flawless victory!", "loser": "Loser!",
     "prepare_to_fight": "Prepare to fight!", "last_man_standing": "Last man standing!",
     "round_over": "Round over!",
     # medals
@@ -106,13 +106,26 @@ def level(x, rms_db=-13.5, peak_db=-1.8):
     return np.tanh(x / ceiling) * ceiling
 
 
+def echo_down(line, length=3.0, step=0.48, drop=0.86, decay=0.66):
+    """The lost-match line: said, then echoed away, each repeat lower and quieter, `length` seconds in all."""
+    out = np.zeros((int(length * RATE), 2))
+    for k in range(int(length / step)):
+        e = line if k == 0 else ffmpeg_filter(line, RATE, "rubberband=pitch=%f:pitchq=quality" % drop ** k, 2)
+        at = int(k * step * RATE)
+        e = e[: len(out) - at]
+        out[at : at + len(e)] += e * decay ** k
+    fade = int(0.35 * RATE)
+    out[-fade:] *= np.linspace(1, 0, fade)[:, None]
+    return out
+
+
 def main():
     tts = Kokoro(str(MODEL / "kokoro-v1.0.onnx"), str(MODEL / "voices-v1.0.bin"))
     names = sys.argv[1:] or list(LINES)
     for name in names:
         text = LINES[name]
         samples, rate = tts.create(text, voice=VOICE, speed=SPEED, lang=LANG)
-        sf.write(OUT / (name + ".ogg"), level(treat(samples, rate, PITCH)), RATE, format="OGG", subtype="VORBIS")
+        sf.write(OUT / (name + ".ogg"), level(echo_down(treat(samples, rate, PITCH)), peak_db=-2.3) if name == "loser" else level(treat(samples, rate, PITCH)), RATE, format="OGG", subtype="VORBIS")
     print(len(names), "lines ->", OUT)
 
 
