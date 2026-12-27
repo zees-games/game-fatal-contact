@@ -17,7 +17,9 @@ static func parts(root: Node3D) -> Array[MeshInstance3D]:
 		return out
 	for n in root.find_children("*", "MeshInstance3D", true, false):
 		var m := n as MeshInstance3D
-		if m.mesh == null or not m.is_visible_in_tree() or _is_fx(m):
+		# A top-level mesh is placed in the world, not on the gun (the laser's dot out on the wall): counted, it grew the
+		# gun's box to the hit point and read as a weapon filling the view.
+		if m.mesh == null or m.top_level or not m.is_visible_in_tree() or _is_fx(m):
 			continue
 		out.append(m)
 	return out
