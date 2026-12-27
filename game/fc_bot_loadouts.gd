@@ -90,6 +90,7 @@ func load_from(profiles: GSProfileSet = null) -> int:
 	_built.clear()
 	_candidates.clear()
 	_override_text = "\u0001"
+	var catalogue := FcContent.weapon_catalogue()
 	for id in profiles.list_ids():
 		var res := profiles.load_profile(id)
 		if not res.ok:
@@ -111,7 +112,7 @@ func load_from(profiles: GSProfileSet = null) -> int:
 			kit.attachments = (att as Dictionary).duplicate(true)
 		# A kit for a gun this weapon pack does not have yet is left out, not dealt half empty.
 		var lacking := [&"primary", &"secondary"].filter(func(slot: StringName) -> bool:
-			return kit.items.has(slot) and not FcPlayer.weapon_catalogue().has(kit.items[slot]))
+			return kit.items.has(slot) and not catalogue.has(kit.items[slot]))
 		if not lacking.is_empty():
 			GSLog.info(CHANNEL, "a bot loadout names a weapon this pack lacks", {"id": id})
 			continue
