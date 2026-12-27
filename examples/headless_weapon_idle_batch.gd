@@ -82,7 +82,7 @@ func _run() -> void:
 	_check(unjoined[0] == on[0] and unjoined[2] == on[2],
 		"the per-flush join charge plays the match the per-join charge plays (%d batched weapon ticks)" % unjoined[2])
 	_check(two_asks[0] == on[0] and two_asks[2] == on[2],
-		"sv_native_lanes 0 (would_idle, then would_cool) plays the match the one lane ask plays (lanes ask %s, kernel %s)" % [FcPlayerIdle.lanes_ask, GSSim.has(&"weapon_lanes")])
+		"sv_native_lanes 0 (gs-weapon's script) plays the match the kernel plays (kernel %s)" % GSSim.has(&"weapon_lanes"))
 	_check(verified[0] == on[0] and misses == 0,
 		"sv_native_lanes 2 checks every lane answer against the script: the same match, %d misses" % misses)
 	_check(narrow[0] == on[0] and (narrow[2] < on[2] if wide else narrow[2] == on[2]),

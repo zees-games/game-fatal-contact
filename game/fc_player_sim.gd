@@ -155,15 +155,7 @@ func pre_apply(tick: int, out: PackedFloat64Array, at: int) -> float:
 	return 0.0
 
 
-## [method simulate_tick] after the controller's tick: the map's mechanics, the health and the weapons.
-func tick_post(tick: int, delta: float, combat_command: GSWeaponCommand) -> GSWeaponOutcome:
-	if tick_post_head(tick, delta, combat_command):
-		var still := _idle_row()
-		return tick_idle_row(_posture_row, still)
-	return tick_weapons(tick)
-
-
-## [method tick_post] up to its weapons. True when they tick idle through the row lane: the caller then hands
+## [method simulate_tick] after the controller's tick, up to its weapons: the map's mechanics and the health. True when they tick idle through the row lane: the caller then hands
 ## [method tick_idle_row] the posture row (FcGame's batched loop fills every such player's in one gs-sim call).
 func tick_post_head(tick: int, delta: float, combat_command: GSWeaponCommand) -> bool:
 	_post_head(tick, delta)
@@ -190,45 +182,11 @@ func _post_tail(tick: int, delta: float, combat_command: GSWeaponCommand) -> boo
 	return FcOwnTick.native.tail(self, tick, delta, combat_command)
 
 
-## Which weapon lane this tick takes, into [member _idle_now] and [member _cool_now]: one ask of the rig's
-## [code]lane_for[/code] ([member native_lanes]), or would_idle, then would_cool.
-func _ask_lanes(tick: int) -> void:
-	if native_lanes != 0 and lanes_ask:
-		var cool_ok := weapon_cooling_row and cooling_lane and controller != null
-		var lane: int = weapons.call(&"lane_for", _command, tick, cool_ok and controller.state.sprinting,  # perf-lint: allow dynamic_call fc-weapons below 74 has no lane_for; gated by lanes_ask
-			cool_ok and not controller.tunables.sprint_can_shoot, cool_ok)
-		_idle_now = lane == 1
-		_cool_now = lane == 2
-	else:
-		_idle_now = weapons.would_idle(_command)
-		_cool_now = not _idle_now and _would_cool(tick)
-
-
 ## For the parity suite: an answered lane also asks the script; [member lane_misses] counts the ones that disagree and
 ## the script's answer stands. Off in play. [member lane_told]: player ticks gs-sim answered, counted with it on.
 static var lane_verify := false
 static var lane_told: int = 0
 static var lane_misses: int = 0
-
-
-## This tick's weapon lane: [code]FcLanePass[/code]'s answer while it holds, else [method _ask_lanes].
-func _take_lane(tick: int) -> void:
-	var told := state_row.lane_for(tick, _command)
-	if told < 0:
-		_ask_lanes(tick)
-		return
-	_idle_now = told == FcPlayerRow.LANE_IDLE
-	# gs-sim's row does not know the sprint: a carrier who sprints and may not shoot takes the full tick.
-	_cool_now = told == FcPlayerRow.LANE_COOL and controller != null \
-		and not (controller.state.sprinting and not controller.tunables.sprint_can_shoot)
-	# would_idle (sv_native_lanes 0) knows no due tick, so a waiting reload or switch is not compared.
-	if lane_verify and not (weapons.arsenal.is_reloading() or weapons.arsenal.is_switching()):
-		lane_told += 1
-		var idle := _idle_now
-		var cool := _cool_now
-		_ask_lanes(tick)
-		if idle != _idle_now or cool != _cool_now:
-			lane_misses += 1
 
 
 ## gs-sim's post-head row for this player ([code]fc_post_head_pass.gd[/code]): the tick it was answered on and its
@@ -439,49 +397,13 @@ func settled_again(tick: int, delta: float, fire: GSWeaponCommand, k: float, wor
 	row._idle_tick = tick
 
 
-## Settles the weapon a client's firing command says it fired with ([member fire_weapon]) in hand before the weapon tick judges the shot, when this
-## server's copy of the switch runs behind the client's: a slot request carried on a lost or repeated command started the switch a tick or more later
-## here, and the shot the client drew was refused as "Switching." (or fired the holstered gun) while the client counted a hit.
-func _settle_fired_weapon(index: int, tick: int) -> void:
-	if arsenal == null or not _command.is_pressed(GSWeaponCommand.BUTTON_ATTACK) or not arsenal.has_method(&"settle_in_hand"):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-		return
-	var id := FcContent.weapon_at(index)
-	var current := arsenal.current_def()
-	if id == &"" or (current != null and current.id == id and not arsenal.is_switching()):
-		return
-	if not arsenal.is_switching() or _switch_seen_tick < 0:
-		return
-	for s: int in arsenal.slots():
-		var slot := arsenal.slot_at(s)
-		if slot == null or slot.def == null or slot.def.id != id:
-			continue
-		if s != arsenal.current_slot() and _command.slot != s:
-			return
-		if tick - _switch_seen_tick + fire_settle_slack_ticks < _switch_owed(s, slot.def):
-			return
-		if arsenal.call(&"settle_in_hand", s):  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-			fire_settled += 1
-		return
-
-
-## The ticks a switch to [param slot] ([param def]) takes from where this server first saw it: the deploy, plus the holster
-## of the weapon it left when that was still in hand then (the hand still holds it now, or [member _switch_seen_from] was it).
-func _switch_owed(slot: int, def: GSWeaponDef) -> int:
-	var owed := arsenal.ticks_for(def, def.deploy_ticks)
-	var from := arsenal.current_slot() if arsenal.current_slot() != slot else _switch_seen_from
-	if from == slot or from < 0:
-		return owed
-	var left := arsenal.slot_at(from)
-	return owed + (arsenal.ticks_for(left.def, left.def.holster_ticks) if left != null and left.def != null else 0)
-
-
-## Notes the tick this server's switch was first seen under way, and the slot then in hand, for [method _settle_fired_weapon].
+## Notes the tick this server's switch was first seen under way, and the slot then in hand.
 # native-twin: GSSimOwnTick.note_switch
 func _note_switch(tick: int) -> void:
 	FcOwnTick.native.note_switch(self, tick)
 
 
-## The idle (or cooling, [method _would_cool]) weapon tick of a [method tick_post_head] that answered true: [param row]
+## The idle (or cooling, [member _cool_now]) weapon tick of a [method tick_post_head] that answered true: [param row]
 ## is [method _idle_row]'s (its first 9 floats), [param still] its still flag.
 func tick_idle_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 	var t_wp := Time.get_ticks_usec()

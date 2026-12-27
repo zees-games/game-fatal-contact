@@ -268,10 +268,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 - `cl_fire_budget_us`: microseconds a frame spends drawing other bodies'...: Measured 2026-12-17 at 63 bots, 4 alternating pairs: p95 20.51 ms unlimited vs 20.80 ms at 3000, within noise, so it stays off until a run shows a gain.
 - One kick however many uses the snapshot covered, the way `AwWeaponNet....: While the client presents its bodies ([method open_fire_batch]) a shot waits for [method flush_fired]: the flash is drawn from the gun hand, and before the figures are stepped that hand still holds the last pose drawn, a frozen or hidden body's from frames ago (the real match's flash at the shin, the swat's gun gone from the hands as it fired).
 
-## `game/fc_player_sim.gd`
-
-- Settles the weapon a client's firing command says it fired with ([memb...: Only a switch already under way that this server has run for at least its holster and deploy ([method _switch_owed]) less [member fire_settle_slack_ticks] is settled, so a claimed weapon cannot skip a switch: a weapon not carried, or a hand that is not switching to or from it, is left alone.
-
 ## `game/fc_player_tunables.gd`
 
 - How far above the crouched hull the hit zones squeeze to, in map units...: The hull, the eye and movement keep the crouch height.

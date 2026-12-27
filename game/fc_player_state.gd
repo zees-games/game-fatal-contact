@@ -316,11 +316,9 @@ var _command := GSWeaponCommand.new()
 ## Whether [member _command]'s yaw and pitch are gs-sim's until [code]take_view[/code] (sv_native_walk_views).
 var _view_owed := false
 var _late_behind_now: int = 0
-## Ticks a server's switch may trail the client's and still be settled for the client's shot (FcPlayerBody._settle_fired_weapon); 0 settles only a switch
+## Ticks a server's switch may trail the client's and still be settled for the client's shot (GSSimOwnTick); 0 settles only a switch
 ## run for the whole deploy here. About the input copies' reach under loss.
 var fire_settle_slack_ticks: int = 8
-## Shots whose weapon was settled in hand that way; a server's diagnostic.
-var fire_settled: int = 0
 var _switch_seen_tick: int = -1
 ## The slot in hand when [member _switch_seen_tick] was taken: a switch first seen while it still holstered that weapon owes its holster too.
 var _switch_seen_from: int = -1

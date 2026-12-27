@@ -469,9 +469,6 @@ game/fc_presentation_vars_and_frame.gd::keep_walkers::unported_gdscript	7
 game/fc_profiler_context.gd::game_context::unported_gdscript	37
 game/fc_projectile_rows.gd::next_id::unported_gdscript	2
 game/fc_projectile_rows.gd::set_bounce::unported_gdscript	7
-game/fc_projectile_view.gd::_note_muzzle_start::unported_gdscript	13
-game/fc_projectile_view.gd::_release::unported_gdscript	7
-game/fc_projectile_view.gd::present::unported_gdscript	26
 game/fc_projectiles.gd::_explodes::unported_gdscript	2
 game/fc_projectiles.gd::_lob::unported_gdscript	12
 game/fc_projectiles.gd::_passes_at_launch::unported_gdscript	5

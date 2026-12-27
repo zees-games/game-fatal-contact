@@ -39,7 +39,7 @@ static func add_to(m: GSModule) -> void:
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.walk_lean = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_lanes", str(FcPlayer.native_lanes),
-		"1: a server weapon's idle and cooling lanes come from one ask, answered by gs-sim from gs-weapon's packed lane row (the same lanes); 2: also checked against the script each tick; 0: two script asks",
+		"1: a server weapon's idle and cooling lanes come from one ask, answered by gs-sim from gs-weapon's packed lane row (the same lanes); 2: also checked against the script each tick; 0: gs-weapon's script answers",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.set_native_lanes(new_value.to_int()))

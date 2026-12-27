@@ -160,11 +160,10 @@ static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
 static var empty_lane := GSAddonApi.build_level("fc_weapons") >= 60
 
 
-## Cvar [code]sv_native_lanes[/code]: 1 asks the rig's [code]lane_for[/code] (fc-weapons 74) for both lanes at once, which
-## gs-weapon 79 answers from its packed lane row through gs-sim's GSSimWeaponLanes; 2 also checks every answer against
-## the script (GSWeaponArsenal.lane_misses); 0 asks would_idle, then would_cool, in script. The same lanes.
+## Cvar [code]sv_native_lanes[/code]: 1 lets gs-weapon answer the rig's [code]lane_for[/code] from its packed lane row through
+## gs-sim's GSSimWeaponLanes; 2 also checks every answer against the script (GSWeaponArsenal.lane_misses); 0 answers it in
+## gs-weapon's script. The same lanes.
 static var native_lanes: int = 1
-static var lanes_ask := GSAddonApi.build_level("fc_weapons") >= 74
 const _ARSENAL_SCRIPT := preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
 
 
@@ -223,11 +222,6 @@ static func _set_arsenal(which: StringName, level: int, on: bool) -> bool:
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].
 var _cool_now := false
-
-
-func _would_cool(tick: int) -> bool:
-	return weapon_cooling_row and cooling_lane and controller != null and weapons.would_cool(_command, tick,
-		controller.state.sprinting, not controller.tunables.sprint_can_shoot)
 
 
 ## Set by [method tick_post_head] when the map's mechanics, a ladder, water or a teleport may have moved the state

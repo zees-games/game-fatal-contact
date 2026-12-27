@@ -3,6 +3,7 @@ extends RefCounted
 ## call answers the roster and [method take] writes what a turn leaves (headless_settled_parity).
 ## With sv_native_turns it also answers players quiet in all but the weapon ([method quiet]).
 
+const FcOwnTick := preload("fc_own_tick.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -253,7 +254,6 @@ func quiet(player: FcPlayerBody, tick: int, delta: float, fire: GSWeaponCommand)
 		return false
 	player.quiet_turn(tick, delta, fire, _out[at + 1])
 	if not player.rust_turn:
-		player._note_switch(tick)
-		player._take_lane(tick)
+		FcOwnTick.native.note_lane(player, tick)
 	quiets += 1
 	return true
