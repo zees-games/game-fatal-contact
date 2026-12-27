@@ -411,12 +411,12 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_grip = Vector3(0.18, 0.70, -0.25)
 			c.swap_grip = Vector3(0.22, 0.72, -0.21)
 		elif kind == &"pistol":
-			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.88, -0.40), Vector3(0.15, 0.70, -0.24))
+			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
 			c.reload_grip = Vector3(0.08, 0.74, -0.28)
 			c.swap_grip = Vector3(0.14, 0.66, -0.22)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
-			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.86, -0.19), Vector3(0.13, 0.63, -0.23))
+			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.81, -0.19), Vector3(0.13, 0.63, -0.23))
 			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
 			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
 			if c.id == &"sniper":
@@ -433,8 +433,19 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_grip = Vector3(0.11, 0.74, -0.25)
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
 			c.swap_grip = Vector3(0.13, 0.66, -0.22)
+		if kind != &"heavy" and kind != &"launcher":
+			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
+			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
+			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
 	return _styles
+
+
+## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
+const STOCK_PITCH_UP_DEG := 6.0
+## The most a stock person's muzzle is lifted at a full crouch, degrees.
+const STOCK_CROUCH_LIFT_DEG := 6.0
 
 
 static func _build_grips(c: Resource, ready: Vector3, aim: Vector3, sprint: Vector3) -> void:

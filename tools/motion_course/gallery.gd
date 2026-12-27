@@ -64,6 +64,7 @@ func _clips() -> Array:
 		clips.append(["reload_" + id, 4.0, id])
 		clips.append(["ads_" + id, 2.4, id])
 		clips.append(["crouch_ads_" + id, 2.4, id])
+		clips.append(["move_fire_" + id, 4.0, id])
 	clips.append_array([["ads_charge_rifle", 2.4, &"charge_rifle"], ["hold_run_charge_rifle", 2.0, &"charge_rifle"]])
 	clips.append_array([["switch_rifle_pistol", 3.0, &"rifle"], ["knife_slash", 2.5, &"knife"], ["knife_stab", 2.5, &"knife"],
 		["punch", 2.5, &""], ["grenade_throw", 3.0, &"frag"], ["knife_windup_throw", 3.0, &"knife"], ["flinch", 2.0, &"rifle"],
@@ -81,17 +82,27 @@ func _clips() -> Array:
 func _weapon_controls(name: String, t: float) -> Dictionary:
 	if name.begins_with("hold_run_"):
 		return {"velocity": Vector3(0.0, 0.0, -float(_t.get(&"max_speed")))} if t >= 0.6 else {}
+	if name.begins_with("move_fire_"):
+		return _move_fire_controls(t)
 	if name.begins_with("reload_"):
 		return {"reload": t >= 0.4 and t < 3.4}
 	return {"crouched": name.begins_with("crouch_"), "ads": t >= 0.2,
 		"aim": 0.7 if t >= 1.2 and t < 1.8 else (-0.7 if t >= 1.8 else 0.0)}
 
 
+## A second each of: crouched still and firing, crouch-running firing, running firing, then running and firing aimed up.
+func _move_fire_controls(t: float) -> Dictionary:
+	var crouched := t < 2.0
+	var speed := float(_t.get(&"max_speed")) * (0.5 if crouched else 1.0)
+	return {"crouched": crouched, "velocity": Vector3(0.0, 0.0, -speed) if t >= 1.0 else Vector3.ZERO,
+		"aim": 0.7 if t >= 3.0 else 0.0, "do_fire": t >= 0.3 and int(t / DT) % 12 == 0}
+
+
 ## The controls of clip [param name] at [param t] seconds. Keys starting "do_" happen on the frame they turn true.
 func _controls(name: String, t: float) -> Dictionary:
 	var c: Dictionary = {}
 	var run: float = _t.get(&"max_speed")
-	for prefix: String in ["hold_run_", "reload_", "ads_", "crouch_ads_"]:
+	for prefix: String in ["hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_"]:
 		if name.begins_with(prefix):
 			return _weapon_controls(name, t)
 	if name.begins_with("emote_"):
