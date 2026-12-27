@@ -18,7 +18,7 @@ const FcSideLoops := preload("../game/fc_side_loops.gd")
 const FcToyNear := preload("../game/fc_toy_near.gd")
 const FcWeaponSpawns := preload("../game/fc_weapon_spawns.gd")
 
-## `sv_native_unlag_rows`, `sv_native_stomps`, `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
+## `sv_native_presence`, `sv_native_knives`, `sv_native_toys`,
 ## `sv_native_grenades`, `sv_native_zones`, `sv_native_progress`, `sv_native_round_freeze` (each at 0 against 1) and `sv_native_objectives` (0 against 1 and 2): a bot match with forced stomps plays
 ## the same both ways, and every "who is near" answer keeps whoever the script's test would accept. A missing native class fails.
 
@@ -30,7 +30,7 @@ const CLASSES: Array[StringName] = [&"GSSimPlayerState", &"GSSimPlayerZones", &"
 const SPOTS: Array[Vector3] = [Vector3(0, 0.1, 0), Vector3(8, 0.1, 0), Vector3(-8, 0.1, 0), Vector3(0, 0.1, 8), Vector3(70, 0.1, 70)]
 
 const SECTIONS := 8
-const CHECKS := 47
+const CHECKS := 46
 
 var _entered := 0
 var _completed := 0
@@ -58,25 +58,23 @@ func _run() -> void:
 
 
 func _switches() -> Array[bool]:
-	return [FcSideLoops.unlag_rows, FcSideLoops.stomps, FcSideLoops.presence, FcSideLoops.knives, FcSideLoops.toys,
+	return [FcSideLoops.presence, FcSideLoops.knives, FcSideLoops.toys,
 		FcSideLoops.grenades, FcSideLoops.player_zones, FcSideLoops.progress_goals,
 		FcSideLoops.round_freeze]
 
 
 func _restore(to: Array[bool]) -> void:
-	FcSideLoops.unlag_rows = to[0]
-	FcSideLoops.stomps = to[1]
-	FcSideLoops.presence = to[2]
-	FcSideLoops.knives = to[3]
-	FcSideLoops.toys = to[4]
-	FcSideLoops.grenades = to[5]
-	FcSideLoops.player_zones = to[6]
-	FcSideLoops.progress_goals = to[7]
-	FcSideLoops.round_freeze = to[8]
+	FcSideLoops.presence = to[0]
+	FcSideLoops.knives = to[1]
+	FcSideLoops.toys = to[2]
+	FcSideLoops.grenades = to[3]
+	FcSideLoops.player_zones = to[4]
+	FcSideLoops.progress_goals = to[5]
+	FcSideLoops.round_freeze = to[6]
 
 
 func _set_all(on: bool) -> void:
-	_restore([on, on, on, on, on, on, on, on, on])
+	_restore([on, on, on, on, on, on, on])
 
 
 func _test_classes() -> void:
@@ -114,12 +112,10 @@ func _drop(game: FcGame) -> void:
 	await get_tree().process_frame
 
 
-## [digests, rewound feet, rewound crouches, stomps, native falls made, native ring made, rows recorded natively].
+## [digests, rewound feet, rewound crouches, stomps, falls made, ring made].
 func _play(on: bool) -> Array:
 	_set_all(on)
 	var game := _arena(0)
-	game.native_unlag = 1 if on else 0
-	game.apply_native_unlag()
 	var players: Array[FcPlayer] = []
 	var minds: Array = []
 	for i in BOTS:
@@ -163,7 +159,7 @@ func _play(on: bool) -> Array:
 		var _d := digests.append(row.to_byte_array().hex_encode().md5_text())
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var out := [digests, feet, crouches, stomps, game._falls != null, game._unlag_native != null, game._ur_rows]
+	var out := [digests, feet, crouches, stomps, game._falls != null, game._unlag_native != null]
 	await _drop(game)
 	return out
 
@@ -187,8 +183,7 @@ func _test_match() -> void:
 	_check(script[2].size() == native[2].size() and crouch_far == 0, "rewound crouches agree", "%d differ" % crouch_far)
 	_check(not script[3].is_empty(), "somebody was stomped (%d)" % script[3].size())
 	_check(native[3] == script[3], "the same stomps on the same ticks", "script %s native %s" % [script[3], native[3]])
-	_check(native[4] and native[5] and native[6], "the native run used the fall watch, the ring and its rows", str(native.slice(4)))
-	_check(not script[4] and not script[5], "the script run used neither", str(script.slice(4)))
+	_check(native[4] and native[5] and script[4] and script[5], "both runs had gs-sim's fall watch and rewind ring", str(native.slice(4)))
 	_completed += 1
 
 

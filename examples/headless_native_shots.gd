@@ -10,7 +10,7 @@ const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
 ## Hitscan parity: GSSimShots (sv_native_shots 1) and gs-combat's GSPelletTracer give the same damage rows, impacts, wall passes and
 ## ricochets, to the bit, over pellet fans, walls, sheets, panes, shotgun spreads and lag-compensated targets; and GSSimUnlagRing
-## answers as the script rings (sv_native_unlag). Without the native class every comparison FAILS: the suite proves the native path.
+## answers what was recorded. Without the native class every comparison FAILS: the suite proves the native path.
 
 const TICK_RATE := FcContent.TICK_RATE
 const SHOOTER := 1
@@ -22,7 +22,7 @@ const SHIELD := 5
 const FAN := 13
 const SPAN := 5.0
 
-const CHECKS := 30
+const CHECKS := 31
 const SECTIONS := 13
 
 var _entered := 0
@@ -318,11 +318,10 @@ func _lagcomp() -> void:
 	_completed += 1
 
 
-## sv_native_unlag: a near target strafing and crouching and a far one teleporting, recorded into the script rings and GSSimUnlagRing.
-## Both answer the same feet and crouch at every view a 0 to 900 ms ping names, and fans rewound from either ring hit and miss
-## the same bodies with the same rows. The script tracer walks both: only the ring differs.
+## A near target strafing and crouching and a far one teleporting, recorded into GSSimUnlagRing: every view a 0 to 400 ms
+## ping names answers the feet and crouch that were recorded (nothing from before a teleport), and a shot aimed there hits.
 func _unlag_rings() -> void:
-	_section("lag-comp rings: GSSimUnlagRing against the script rings, near and far, across pings")
+	_section("lag-comp ring: the recorded feet, near and far, across pings")
 	var near: FcPlayer = _game.player_for(STANDING)
 	var far: FcPlayer = _game.player_for(BEHIND)
 	var near_was := near.global_position
@@ -332,95 +331,63 @@ func _unlag_rings() -> void:
 	var tick_was: int = _game._tick
 	var now: int = tick_was + 200
 	var span := 40
-	var views: Array[float] = [float(now - span - 3), float(now - span) + 0.5, float(now - span + 20) - 0.5, float(now - span + 20) + 0.25]
-	for ping_ms in [0.0, 15.0, 33.0, 50.0, 80.0, 120.0, 180.0, 250.0, 400.0, 600.0, 900.0]:
-		views.append(float(now) - ping_ms / 1000.0 * float(TICK_RATE) - 0.37)
-	var answers := {}
-	var shots := {}
-	var native_used := false
-	for mode in [0, 1]:
-		_game.native_unlag = mode
-		_game.apply_native_unlag()
-		for k in span:
-			var back := float(span - 1 - k)
-			_game._tick = now - span + 1 + k
-			near.global_position = near_was + Vector3.LEFT * 0.3 * back
-			near.controller.state.crouch_fraction = clampf(fmod(0.13 * float(k), 1.4), 0.0, 1.0)
-			far.global_position = far_now + Vector3.RIGHT * 0.2 * back + (Vector3.LEFT * 15.0 if k < 20 else Vector3.ZERO)
-			# As the game moves a player: the native ring reads the state's own row, and only a write to the state says it is out of date.
-			far.controller.state.position = far.global_position
-			_game._unlag_record()
-		_game._tick = now
-		near.global_position = near_was
-		near.controller.state.crouch_fraction = crouch_was
-		far.global_position = far_now
-		far.controller.state.position = far_now
-		if mode == 1:
-			native_used = _game._unlag_native != null and _game._unlag.is_empty()
-		var rows: Array = []
-		for view in views:
-			rows.append([_game.unlag_position_at(STANDING, view), _game.unlag_crouch_at(STANDING, view),
-				_game.unlag_position_at(BEHIND, view), _game.unlag_crouch_at(BEHIND, view)])
-		answers[mode] = rows
-		var fired: Array = []
-		for i in views.size():
-			for target in [[STANDING, near_was], [BEHIND, far_now]]:
-				var then: Variant = (answers[0] as Array)[i][0 if target[0] == STANDING else 2]
-				for aim_at in [then, target[1]]:
-					if aim_at == null:
-						continue
-					var shooter: FcPlayer = _game.player_for(SHOOTER)
-					var origin := shooter.muzzle_position()
-					var at: Vector3 = aim_at
-					var aim: Vector3 = at + Vector3.UP * 1.0 * FcPlayerTunables.body_scale()
-					var shot := _shot(origin, (aim - origin).normalized(), null)
-					var tracer_was: RefCounted = _game.combat._tracer
-					_game.combat._tracer = _script
-					var out := _outputs(shot, views[i])
-					_game.combat._tracer = tracer_was
-					fired.append([target[0], out])
-		shots[mode] = fired
-	_game.native_unlag = 1
-	_game.apply_native_unlag()
+	var near_feet := PackedVector3Array()
+	var far_feet := PackedVector3Array()
+	var crouches := PackedFloat64Array()
+	for k in span:
+		var back := float(span - 1 - k)
+		_game._tick = now - span + 1 + k
+		near.global_position = near_was + Vector3.LEFT * 0.3 * back
+		near.controller.state.crouch_fraction = clampf(fmod(0.13 * float(k), 1.4), 0.0, 1.0)
+		far.global_position = far_now + Vector3.RIGHT * 0.2 * back + (Vector3.LEFT * 15.0 if k < 20 else Vector3.ZERO)
+		# As the game moves a player: the ring reads the state's own row, and only a write to the state says it is out of date.
+		far.controller.state.position = far.global_position
+		var _n := near_feet.append(near.global_position)
+		var _f := far_feet.append(far.global_position)
+		var _c := crouches.append(near.controller.state.crouch_fraction)
+		_game._unlag_record()
+	_game._tick = now
+	near.global_position = near_was
+	near.controller.state.crouch_fraction = crouch_was
+	far.global_position = far_now
+	far.controller.state.position = far_now
+	var wrong := ""
+	var hits := {STANDING: 0, BEHIND: 0}
+	var cut_views := 0
+	for ping_ms: float in [0.0, 15.0, 33.0, 50.0, 80.0, 120.0, 180.0, 250.0, 400.0]:
+		var view := float(now) - ping_ms / 1000.0 * float(TICK_RATE) - 0.37
+		var at := view - float(now - span + 1)
+		var i := int(at)
+		for id: int in [STANDING, BEHIND]:
+			var rows: PackedVector3Array = near_feet if id == STANDING else far_feet
+			var want := rows[i].lerp(rows[i + 1], at - float(i))
+			var then: Variant = _game.unlag_position_at(id, view)
+			# The far one teleports at row 20, which clears its ring: a view before that finds nothing.
+			if id == BEHIND and i < 20:
+				cut_views += 1
+				if then != null:
+					wrong = "P%d at %.2f: %s from before its teleport" % [id, view - float(now), then]
+				continue
+			if then == null or (then as Vector3).distance_to(want) >= 0.001:
+				wrong = "P%d at %.2f: %s, not %s" % [id, view - float(now), then, want]
+				continue
+			var shooter: FcPlayer = _game.player_for(SHOOTER)
+			var origin := shooter.muzzle_position()
+			var aim: Vector3 = then + Vector3.UP * 0.7 * FcPlayerTunables.body_scale()
+			for row in _outputs(_shot(origin, (aim - origin).normalized(), null), view)[0]:
+				hits[id] += 1 if row[1] == id else 0
+		var crouch := lerpf(crouches[i], crouches[i + 1], at - float(i))
+		if absf(_game.unlag_crouch_at(STANDING, view) - crouch) > 0.001:
+			wrong = "crouch at %.2f: %.3f, not %.3f" % [view - float(now), _game.unlag_crouch_at(STANDING, view), crouch]
+	var before: Variant = _game.unlag_position_at(STANDING, float(now - span - 3))
 	_game._tick = tick_was
 	far.global_position = far_was
 	far.controller.state.position = far_was
-	var ring_diff := ""
-	var unrecorded := 0
-	for i in views.size():
-		if var_to_str(answers[0][i]) != var_to_str(answers[1][i]) and ring_diff == "":
-			ring_diff = "view %.2f: script %s vs native %s" % [views[i] - float(now), var_to_str(answers[0][i]), var_to_str(answers[1][i])]
-		unrecorded += 1 if answers[0][i][0] == null else 0
-	_check(native_used and ring_diff == "" and unrecorded > 0 and unrecorded < views.size(),
-		"the native rings answer the script rings' feet and crouch at every view, both targets",
-		"native %s, %d views, %d before the history%s" % [native_used, views.size(), unrecorded, "" if ring_diff == "" else "; " + ring_diff])
-	_check_unlag_shots(shots)
+	_check(_game._unlag_native != null and wrong == "" and cut_views > 0,
+		"the ring answers the recorded feet and crouch at every view, and nothing from before a teleport", "%s, %d cut views" % [wrong, cut_views])
+	_check(before == null, "a view before the history finds nothing", str(before))
+	_check(hits[STANDING] > 0 and hits[BEHIND] > 0, "fans rewound to the ring's feet hit, near and far", str(hits))
 	_completed += 1
-
-
-## Both modes' fans from [method _unlag_rings]: the same rows, rewound alike, hitting near and far and missing.
-func _check_unlag_shots(shots: Dictionary) -> void:
-	var shot_diff := ""
-	var hits := {STANDING: 0, BEHIND: 0}
-	var misses := 0
-	for j in (shots[0] as Array).size():
-		var a: Array = shots[0][j]
-		var b: Array = shots[1][j]
-		var diff := _first_difference(a[1], b[1])
-		if diff == "" and a[1][4] != b[1][4]:
-			diff = "rewound %s (script) vs %s (native)" % [a[1][4], b[1][4]]
-		if diff != "" and shot_diff == "":
-			shot_diff = "shot %d at P%d: %s" % [j, a[0], diff]
-		var hit := false
-		for row in a[1][0]:
-			hit = hit or row[1] == a[0]
-		if hit:
-			hits[a[0]] += 1
-		else:
-			misses += 1
-	_check(shot_diff == "" and hits[STANDING] > 0 and hits[BEHIND] > 0 and misses > 0,
-		"fans rewound from either ring hit and miss alike, near and far",
-		"%d shots: %d near hits, %d far hits, %d misses%s" % [(shots[0] as Array).size(), hits[STANDING], hits[BEHIND], misses, "" if shot_diff == "" else "; " + shot_diff])
 
 
 ## The cache is proved once per physics frame; every other shot of the frame checks only that the set list names the

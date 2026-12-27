@@ -51,12 +51,8 @@ signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 ## A fused round struck something or is rolling (gs-sim's reading of its flight): [param heard] is the speed into it,
 ## or below 0 the speed it rolls at; [param away] points off the surface.
 signal knocked(at: Vector3, heard: float, away: Vector3)
-## Entry -> its launch offset (muzzle minus true origin) and the seconds it has been drawn.
-var _from_muzzle: Dictionary = {}
-## Entry -> its GSSimRoundView (gs-sim), which places the drawn node each frame and eases it off the muzzle; empty without the
-## class, and the script below does the same.
+## Entry -> its GSSimRoundView (gs-sim), which places the drawn node each frame and eases it off the muzzle.
 var _views: Dictionary[FcProjectiles.Flying, Object] = {}
-var _native: bool = ClassDB.class_exists(&"GSSimRoundView")
 
 ## One drawn node per flying entry, keyed by the entry.
 var _drawn: Dictionary = {}
@@ -129,30 +125,14 @@ func present(delta: float = 0.0) -> void:
 			if node.has_meta(&"trail"):
 				(node.get_meta(&"trail") as CPUParticles3D).restart()
 			_drawn[f] = node
-			if _native:
-				var made: Object = ClassDB.instantiate(&"GSSimRoundView")
-				made.call(&"bind", node, node.get_meta(&"trail") if node.has_meta(&"trail") else null, TRAIL_SPREAD, FLAME_BACK)  # perf-lint: allow dynamic_call once a new round
-				_views[f] = made
+			var made: Object = ClassDB.instantiate(&"GSSimRoundView")
+			made.call(&"bind", node, node.get_meta(&"trail") if node.has_meta(&"trail") else null, TRAIL_SPREAD, FLAME_BACK)  # perf-lint: allow dynamic_call once a new round
+			_views[f] = made
 			_note_muzzle_start(f)
 
-		if _native:
-			var heard: Variant = _views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
-			if heard is float and heard != 0.0:
-				knocked.emit(f.position, heard, _views[f].call(&"impact_normal"))  # perf-lint: allow all only on a knock or a few rolls a second a grenade
-			continue
-
-		var was := node.global_position
-		node.global_position = f.position + _muzzle_offset(f, delta)
-		if node.has_meta(&"trail"):
-			_stretch_trail(node.get_meta(&"trail") as CPUParticles3D, 0.0 if fresh else was.distance_to(node.global_position))
-		node.visible = f.spawn.fuse_ticks > 0 or not _from_muzzle.has(f) or not _at_the_eye(node.global_position)
-
-		# A rocket points where it is going; a grenade tumbles, which is what a thrown
-		# object does and what tells a watcher it is not a rocket.
-		if f.spawn.fuse_ticks <= 0 and f.velocity.length_squared() > 0.01:
-			node.look_at(f.position + f.velocity, _up_for(f.velocity))
-		elif not f.resting:
-			node.rotate_x(0.2)
+		var heard: Variant = _views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
+		if heard is float and heard != 0.0:
+			knocked.emit(f.position, heard, _views[f].call(&"impact_normal"))  # perf-lint: allow all only on a knock or a few rolls a second a grenade
 
 	# Every live round is drawn, so the drawn ones match the live ones unless some landed: only then find which (no
 	# per-frame set of the live ones).
@@ -177,33 +157,9 @@ func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
 			var light: Light3D = node.get_meta(&"fuse") if node.has_meta(&"fuse") else null
 			if light != null:
 				light.visible = false
-			if _native:
-				_views[f].call(&"ease", offset, MUZZLE_EASE, light)  # perf-lint: allow dynamic_call once a new round
-			else:
-				_from_muzzle[f] = [offset, 0.0, light]
+			_views[f].call(&"ease", offset, MUZZLE_EASE, light)  # perf-lint: allow dynamic_call once a new round
 			if (_drawn[f] as Node).has_meta(&"trail") and f.velocity.length_squared() > 0.01:
 				launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
-
-
-## Whether [param at] is within [constant NEAR_HIDE] of the camera that draws it.
-func _at_the_eye(at: Vector3) -> bool:
-	var camera := get_viewport().get_camera_3d()  # perf-lint: allow singleton_lookup only in a rocket's first 0.18 s
-	return camera != null and camera.global_position.distance_squared_to(at) < NEAR_HIDE * NEAR_HIDE
-
-
-## The launch offset of [param f] at this frame: all of it at launch, none after [constant MUZZLE_EASE].
-func _muzzle_offset(f: FcProjectiles.Flying, delta: float) -> Vector3:
-	var held: Variant = _from_muzzle.get(f)
-	if held == null:
-		return Vector3.ZERO
-	var age: float = float(held[1]) + delta
-	held[1] = age
-	if age >= MUZZLE_EASE:
-		if held[2] != null:
-			(held[2] as Light3D).visible = true
-		_from_muzzle.erase(f)
-		return Vector3.ZERO
-	return (held[0] as Vector3) * (1.0 - age / MUZZLE_EASE)
 
 
 func drawn_count() -> int:
@@ -222,7 +178,6 @@ func clear() -> void:
 func _release(f: Variant) -> void:
 	var node := _drawn[f] as Node3D
 	_drawn.erase(f)
-	_from_muzzle.erase(f)
 	_views.erase(f)
 	if node.has_meta(&"trail"):
 		_leave_trail(node)
@@ -441,16 +396,6 @@ func _smoke_trail() -> CPUParticles3D:
 	return trail
 
 
-## Puffs are born where the rocket stands this frame: the box covers the [param step] metres it moved since the last one, or a slow
-## frame leaves a clump of smoke and a gap instead of a line.
-func _stretch_trail(trail: CPUParticles3D, step: float) -> void:
-	var half := maxf(TRAIL_SPREAD, step * 0.5)
-	if absf(trail.emission_box_extents.z - half) < 0.02:
-		return
-	trail.emission_box_extents = Vector3(0.02, 0.02, half)
-	trail.position.z = FLAME_BACK + half
-
-
 ## The flame and the trail's puff, curve and fade: built on the first rocket, shared by every one after it (each rocket
 ## built its own material and a 64x64 texture, a new pipeline per shot).
 func _motor_assets() -> void:
@@ -570,7 +515,3 @@ func _round_assets() -> void:
 	_round_material.emission = ROUND_COLOUR
 	_round_material.emission_energy_multiplier = 3.0
 	_round_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-
-
-static func _up_for(direction: Vector3) -> Vector3:
-	return Vector3.RIGHT if absf(direction.normalized().dot(Vector3.UP)) > 0.99 else Vector3.UP

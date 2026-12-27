@@ -23,28 +23,24 @@ static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
 	return deg_to_rad(clampf(pitch_deg + effects_deg, -PITCH_TOTAL_LIMIT_DEG, PITCH_TOTAL_LIMIT_DEG))
 
 
-## Opens this frame's native render stages (cl_native_r_held, cl_native_r_tag, cl_native_r_anim, cl_native_r_gate,
-## cl_native_r_pose): each remote body's present queues its turn, gun, tag and the rest of its present for [method close_render_batch].
+## Opens this frame's native render stages (cl_native_r_held, cl_native_r_anim, cl_native_r_gate,
+## cl_native_r_pose): each remote body's present queues its turn, gun and the rest of its present for [method close_render_batch].
 ## Without the gs-sim module every stage stays in script.
 static func open_render_batch() -> void:
-	var r := _render_native() if remote_pipeline_native and (native_r_held or native_r_tag or native_r_anim or native_r_gate or native_r_pose) else null
+	var r := _render_native() if remote_pipeline_native and (native_r_held or native_r_anim or native_r_gate or native_r_pose) else null
 	_batch_held = native_r_held and r != null
-	_batch_tag = native_r_tag and r != null
 	_batch_anim = native_r_anim and r != null
 	_batch_gate = native_r_gate and r != null and _render_gate_ready()
 	_batch_pose = native_r_pose and r != null and _render_pose_ready()
 	_batch_due = native_r_due and r != null and _render_due_ready()
-	_batch_steady = _open_steady()
-	_steady_seen = false
-	_view_read = false
-	_render_open = _batch_held or _batch_tag or _batch_anim or _batch_gate or _batch_pose
+	_render_open = _batch_held or _batch_anim or _batch_gate or _batch_pose
 	if not _render_said:
 		_render_said = true
-		print("fc present: native render stages %s (held=%s tag=%s anim=%s gate=%s pose=%s due=%s)" % ["on" if _render_open else "off, script only", # perf-lint: allow string_build printed once per process check-logging: allow print
-			_batch_held, _batch_tag, _batch_anim, _batch_gate, _batch_pose, _batch_due])
+		print("fc present: native render stages %s (held=%s anim=%s gate=%s pose=%s due=%s)" % ["on" if _render_open else "off, script only", # perf-lint: allow string_build printed once per process check-logging: allow print
+			_batch_held, _batch_anim, _batch_gate, _batch_pose, _batch_due])
 
 
-## Runs the stages queued since [method open_render_batch]: every gun in one gate call, every tag in one placement,
+## Runs the stages queued since [method open_render_batch]: every gun in one gate call,
 ## then every anim gate (in one call, or each body's in script) and the figure numbers of the clips that step (in one
 ## call), then the rest of each body's present, in the order presented.
 static func close_render_batch() -> void:
@@ -55,7 +51,7 @@ static func close_render_batch() -> void:
 	_q_rest_n = 0
 	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	# The turns first: a body's gun and tag were queued after its pose, and are applied after it here too.
+	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
 	if _batch_pose:
 		_apply_queued_poses()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
@@ -63,12 +59,7 @@ static func close_render_batch() -> void:
 		_apply_queued_held()
 	if _rows_on:
 		_rows_tell()
-	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
-	if _batch_steady and _steady_seen:
-		_step_steady_tags()
-	if _batch_tag:
-		_place_queued_tags()
-	if lap != 0: FcFrameProbe.lap(&"rb_tags", lap)
+	if lap != 0: FcFrameProbe.lap(&"rb_held", lap)
 	_anim_queueing = _batch_anim
 	var due := _rest_queued(n) if _batch_gate and _batch_due else _no_rest
 	var listed := due.size() % 3 == 0
@@ -98,12 +89,10 @@ static func close_render_batch() -> void:
 	_q_rest_drawn.fill(null)
 	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
 	_batch_held = false
-	_batch_tag = false
 	_batch_anim = false
 	_batch_gate = false
 	_batch_pose = false
 	_batch_due = false
-	_batch_steady = false
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
@@ -156,13 +145,16 @@ func present(delta: float) -> void:
 
 		_present_view_model(drawn)
 		_aim_camera(drawn, delta)
-		_view_read = false
+		if _tag_watched:
+			clear_name_tag()
 	elif body_mesh != null:
 		# A remote player. Its node is moved by `_net_interpolated`, so all that is
 		# left is to face it the way its yaw says -- unless this machine ticks it, when
 		# the body is drawn between ticks here (see `interpolate_body`). The node stays
 		# where the tick put it: the hitboxes hang off it and are the simulation's.
 		var yaw := drawn.yaw
+		if not _tag_watched:
+			bind_name_tag()
 		if _near_hide_due:
 			_apply_near_hide()
 		if interpolate_body:
@@ -179,10 +171,7 @@ func present(delta: float) -> void:
 		_pose_body(drawn, yaw, delta, true)
 		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
-		if t != 0: t = FcFrameProbe.lap(&"r_held", t)
-		if (not _tags_watched or _tag_quiet != _tag_epoch or team != _tag_quiet_team) and not (_batch_steady and _tag_rests()):
-			_present_health_tag(delta)
-		if t != 0: FcFrameProbe.lap(&"r_tag", t)
+		if t != 0: FcFrameProbe.lap(&"r_held", t)
 		if _render_open:
 			_defer_rest(delta, drawn)
 			return
@@ -316,7 +305,6 @@ func _ablated_present(drawn: GSFpsState, delta: float) -> void:
 		held.set_ticking(false)
 	if (present_ablate & 8) == 0:
 		_pose_body(drawn, drawn.yaw, delta)
-		_present_health_tag(delta)
 	if (present_ablate & 2) == 0:
 		_present_held()
 	if (present_ablate & 1) == 0:

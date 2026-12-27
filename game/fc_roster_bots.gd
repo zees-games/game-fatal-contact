@@ -1,7 +1,7 @@
 extends RefCounted
 ## The loops over the bots' own objects around gs-sim's bot table, and the tick's command table (cvar bot_native_roster,
 ## docs/native-server-tick.md): [code]GSSimRosterBots[/code] reads the intents and leaves the commands, where
-## [FcBotCommands], [FcBotState] and the net bridge walk the bots in script. What it does not know it hands back untouched.
+## [FcBotCommands] and [FcBotState] walk the bots in script with the cvar off. What it does not know it hands back untouched.
 
 const FcBots := preload("fc_bots.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -16,7 +16,7 @@ const RECOIL := 1
 ## Slots gs-sim is told the kind of; a bot holding a weapon in a later one stays with script.
 const GUN_SLOTS := 16
 
-## cvar bot_native_roster: 1 works the bots' objects in gs-sim, 0 with the script loops (the fallback).
+## cvar bot_native_roster: 1 works the bots' objects in gs-sim, 0 leaves its presses to script. The net bridge always asks gs-sim.
 static var enabled := true
 ## Bots pressed here since start, and those handed back to script.
 static var taken: int = 0
@@ -32,9 +32,9 @@ var _surf: FcSurfPilot = null
 var _stock_surf := false
 
 
-## The native loops, or null when they are off or gs-sim lacks them.
-func ready() -> Object:
-	if not enabled or _missing:
+## The native loops, or null when gs-sim lacks them or they are off; [param always] skips the cvar (the net bridge has no others).
+func ready(always := false) -> Object:
+	if not (enabled or always) or _missing:
 		return null
 	if _native == null:
 		if not GSSim.has(&"roster_bots"):
@@ -71,17 +71,9 @@ func gather(minds: Dictionary, nets: Dictionary, driven: Array[FcPlayerNet], pla
 	driven.clear()
 	players.clear()
 	out.clear()
-	var native := ready()
+	var native := ready(true)
 	if native != null and _gathers:
 		native.gather(minds, nets, driven, players, out)
-		return
-	for session_id: int in minds:
-		var behaviour: FcPlayerNet = nets.get(session_id)
-		if behaviour == null or behaviour.player == null:
-			continue
-		driven.append(behaviour)
-		players.append(behaviour.player)
-		out.append(minds[session_id])
 
 
 ## The [param pending] bots' rows of `GSSimBotTable.act`, as `[row, what is left]` pairs for script; null when script reads
@@ -119,9 +111,9 @@ func _tells_surf(surf: FcSurfPilot) -> bool:
 	return true
 
 
-## Each bot's command pair of [param made] in its net; false for the script loop.
+## Each bot's command pair of [param made] in its net; false when there is nothing to write.
 func drive(driven: Array[FcPlayerNet], made: Array) -> bool:
-	var native := ready()
+	var native := ready(true)
 	if native == null or made.size() != driven.size():
 		return false
 	native.drive(driven, made)
@@ -131,21 +123,9 @@ func drive(driven: Array[FcPlayerNet], made: Array) -> bool:
 ## Every net's command row into [param out] by player id, and what [FcWalkTold] is told of those that are no bots.
 func table(nets: Dictionary, bots: Dictionary, out: Dictionary) -> void:
 	var tell := FcWalkTold.to != null
-	var native := ready()
-	if native != null:
-		var told: PackedInt64Array = native.table(nets, out, bots, tell)
-		if not told.is_empty():
-			FcWalkTold.net_all(told)
+	var native := ready(true)
+	if native == null:
 		return
-	for session_id: int in nets:
-		var behaviour: FcPlayerNet = nets[session_id]
-		if tell and not bots.has(session_id):
-			FcWalkTold.net(session_id, behaviour.last_fire)
-		# The lag as it was sent, on a repeated command too (the lost command carried the same; headless_net measures it). The fourth is the tick it
-		# was measured from (the command's own, -1 for a bot): the shot rewinds from it, not from the tick the server applied the command on.
-		var row := behaviour.command_row
-		row[0] = behaviour.last_move
-		row[1] = behaviour.last_fire
-		row[2] = behaviour.last_view_lag
-		row[3] = behaviour.last_view_base
-		out[session_id] = row
+	var told: PackedInt64Array = native.table(nets, out, bots, tell)
+	if not told.is_empty():
+		FcWalkTold.net_all(told)

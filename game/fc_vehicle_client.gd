@@ -200,35 +200,6 @@ static func _speed(vehicle: Object) -> float:
 func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3D) -> void:
 	Input_.probe_rider()
 	var frame: Object = Input_.rider_frame
-	if frame != null:
-		_update_native(frame, vehicles, vehicle, view_yaw, camera)
-		return
-	var turn: Vector3 = vehicle.node.global_basis.get_euler()
-	_held.health = vehicle.health / maxf(vehicle.def.max_health, 1.0)
-	_held.hull_yaw = turn.y
-	_held.turret_yaw = turn.y
-	_held.view_yaw = view_yaw
-	_held.speed = _speed(vehicle)
-	_held.altitude = vehicle.node.global_position.y
-	_held.pitch = turn.x
-	_held.roll = turn.z
-	_held.erase("gun_mark")
-	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
-	if _held.gun == &"" or mounts == null:
-		return
-	var rounds: int = mounts.ammo(_held.gun)
-	_jolt(rounds)
-	_held.ammo = rounds
-	_held.reload = 1.0 if mounts.is_reloading(_held.gun) else 0.0
-	_held.turret_yaw = turn.y + mounts.aim(_held.gun).x
-	var muzzle: Transform3D = mounts.muzzle_transform(_held.gun)
-	var far := muzzle.origin - muzzle.basis.z * 200.0
-	if not camera.is_position_behind(far):
-		_held.gun_mark = camera.unproject_position(far)
-
-
-# hot-script: hands the numbers to the native, HUD stays script
-func _update_native(frame: Object, vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3D) -> void:
 	frame.hud(_held, vehicle.node, vehicle.health, vehicle.def.max_health, view_yaw, _speed(vehicle))
 	var gun: StringName = _held.gun
 	if gun == &"":
@@ -390,7 +361,6 @@ func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) 
 		return
 	var pose: StringName = Input_.seat_pose(seat)
 	player.set_riding(pose)
-	var frame: Object = Input_.rider_frame
 	var drop := 0.0
 	if pose != &"stand" and player.figure != null:
 		drop = player.figure.seat_height()
@@ -407,11 +377,6 @@ func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) 
 		elif pose != &"stand" and gun.swivel != null:
 			# A sitter swivels on the stool.
 			facing += rad_to_deg(gun.swivel.rotation.y - gun.centre)
-	if frame != null:
-		frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
-	else:
-		var hull: Basis = vehicle.node.global_basis.orthonormalized()
-		player.body_mesh.global_basis = hull * Basis(Vector3.UP, deg_to_rad(facing))
-		player.body_mesh.global_position = Input_.seat_position(vehicle, seat_id) - hull.y * drop
+	Input_.rider_frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
 	if gun != null:
 		gun.hold()

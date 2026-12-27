@@ -117,7 +117,7 @@ func _write(writer: GSNetWriter) -> void:
 
 
 ## This command as gs-sim's [code]GSSimInputBatch.push_command[/code] takes it, [method _write] being its layout: tick, delta, move x and y, yaw, pitch, move buttons, slot, fire buttons,
-## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always]. One shared row, read before the next command asks.
+## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always], and the bits of the weapon index (gs-sim API 191). One shared row, read before the next command asks.
 func native_row() -> PackedFloat64Array:
 	_row[0] = tick
 	_row[1] = delta
@@ -151,7 +151,7 @@ func native_targets() -> PackedInt64Array:
 	return out
 
 
-static var _row: PackedFloat64Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+static var _row: PackedFloat64Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, FcContent.WEAPON_INDEX_BITS]
 const _NO_TARGETS: PackedInt64Array = []
 
 

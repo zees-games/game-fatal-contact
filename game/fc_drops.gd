@@ -100,7 +100,7 @@ var _drawn: Dictionary = {}
 var _rows: Object = ClassDB.instantiate(&"GSSimDropRows") if ClassDB.class_exists(&"GSSimDropRows") else null
 ## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
 var _tick_players := {}
-## `sv_native_roster_reads`: where the takers stand, read in gs-sim.
+## Where the takers stand, read in gs-sim.
 var _reads := FcRosterReads.new()
 ## This tick's takers and where they are, side by side (reused).
 var _ids: PackedInt32Array = PackedInt32Array()
@@ -324,16 +324,8 @@ func tick(tick: int, players: Dictionary) -> void:
 		field.wants_fn = _wants
 
 	var reads := _reads.ready()
-	if reads != null:
-		_ids = reads.standing(players)
-		_at = reads.standing_at()
-	else:
-		_ids.clear()
-		_at.clear()
-		for id: int in players:
-			var who: Variant = players[id]
-			_ids.append(id)
-			_at.append((who as Dictionary)["position"] if who is Dictionary else (who as FcPlayer).controller.state.position)
+	_ids = reads.standing(players)
+	_at = reads.standing_at()
 
 	for i in _near(tick):
 		var id := _ids[i]

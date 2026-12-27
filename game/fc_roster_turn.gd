@@ -51,12 +51,8 @@ static var ran := 0
 static var rested := 0
 ## Those that ran the player's own head first (near a map volume), taken or handed back.
 static var headed := 0
-static var _runs := -1
-static var _heads := -1
-static var _places := -1
-static var _rests := -1
-static var _modes := -1
 ## The newest pass, for [method refusals].
+static var _runs := -1
 static var _newest: WeakRef = null
 
 var _native: Object = null
@@ -85,24 +81,21 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 	if map.is_imported() and not map.spawns.is_empty():
 		bottom = map.bounds.position.y
 	_native.begin(tick, delta, gates, bottom, hulls, anchors)
-	if rests_ready():
-		_native.rests(maxf(FcPlayerTunables.avatar_crouch_zone_lift_units, 0.0) * FcPlayerTunables.avatar_unit_metres,
-				FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
+	_native.rests(maxf(FcPlayerTunables.avatar_crouch_zone_lift_units, 0.0) * FcPlayerTunables.avatar_unit_metres,
+			FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
 	return _native
 
 
 ## Lets a run also take the players near a volume of [param map], moved by its pushes, gravity and conveyors ([param pre],
-## [param batch]), and with a gs-sim of API 105 its ladders and water. [param any]: one of the players, who all have its gravity
+## [param batch]), and its ladders and water. [param any]: one of the players, who all have its gravity
 ## and modes. A map, player or mode with a script of its own keeps the script.
 # native-twin: GSSimRosterTurn.places
 func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, any: FcPlayerBody) -> void:
-	if not places_ready():
-		return
 	var volumes: Object = null
 	var gravity: float = any.controller.motor.tunables.gravity
 	if FcPlayerBody.mechanics_native and pre.can_mark(map) and pre.on_batch(batch, map, gravity):
 		volumes = pre.volumes()
-		if modes_ready() and (pre.builds() != _modes_build or gravity != _modes_gravity):
+		if pre.builds() != _modes_build or gravity != _modes_gravity:
 			_modes_build = pre.builds()
 			_modes_gravity = gravity
 			_tell_modes(map, any, gravity)
@@ -153,43 +146,6 @@ static func print_bench_end() -> void:
 	print("FC_ROSTER_TURN native=%d script=%d headed=%d why=[%s]" % [taken, refused, headed, ", ".join(refusals())])  # check-logging: allow print (bench end line)
 
 
-## Whether gs-player-controller's batch and gs-sim both have the run of turns ([method run]); without it every turn is a call.
-static func runs_ready() -> bool:
-	if _runs < 0:
-		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL and GSSim.has(&"roster_turn")
-				and ClassDB.class_has_method(&"GSSimRosterTurn", &"run"))
-	return _runs == 1
-
-
-## Whether gs-sim can take a turn after the player's own head ([code]take_headed[/code]); without it a player near a volume is
-## the script's.
-static func heads_ready() -> bool:
-	if _heads < 0:
-		_heads = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"take_headed"))
-	return _heads == 1
-
-
-## Whether gs-sim's run can take a player near a map volume (API 86); without it each is a call to its own head.
-static func places_ready() -> bool:
-	if _places < 0:
-		_places = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"places"))
-	return _places == 1
-
-
-## Whether gs-sim's run can take a player on a ladder or in water (API 105); without it those are the script's.
-static func modes_ready() -> bool:
-	if _modes < 0:
-		_modes = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"modes"))
-	return _modes == 1
-
-
-## Whether gs-sim can take the turn of a player whose body sits the tick out (API 93); without it those are the script's.
-static func rests_ready() -> bool:
-	if _rests < 0:
-		_rests = int(ClassDB.class_has_method(&"GSSimRosterTurn", &"take_rest"))
-	return _rests == 1
-
-
 ## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.
 ## It stops at a settled run's row ([param spans]: the batch marks them) and at the script's [param readers].
 # native-twin: GSSimRosterTurn.run
@@ -206,6 +162,13 @@ func run(ticks: Object, roster: Object, batch: GSFpsMotorBatch, events: GSFpsTic
 	taken += said[TURNS]
 	ran += said[TURNS]
 	return said
+
+
+## Whether gs-player-controller's batch has the run of turns ([method run]); without it every turn is a call.
+static func runs_ready() -> bool:
+	if _runs < 0:
+		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL)
+	return _runs == 1
 
 
 ## Whether [param player] finishes its tick as the stock scripts do. Its muzzle, hitboxes and flashlight are always asked of

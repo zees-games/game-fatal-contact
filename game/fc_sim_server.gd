@@ -671,7 +671,7 @@ static func soak_line(game: Variant) -> String:
 		OS.get_static_memory_usage() / 1048576.0, int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))]
 	if game != null:
-		line += " players=%d rings=%d died=%d" % [game.player_ids().size(), game._unlag.size(), game._died_tick.size()]
+		line += " players=%d died=%d" % [game.player_ids().size(), game._died_tick.size()]
 		for key in game.shot_rewind_counts:
 			line += " shot_%s=%d" % [key, game.shot_rewind_counts[key]]
 	return line

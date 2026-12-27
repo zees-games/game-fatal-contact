@@ -1,14 +1,14 @@
 extends RefCounted
 
-## The living players as the horde reads them three times a tick (cvar sv_native_horde): whom the monsters perceive, where the
+## The living players as the horde reads them three times a tick: whom the monsters perceive, where the
 ## party stood and what the wave director is told. [code]GSSimLivingPlayers[/code] reads all of it off the players' native rows.
-## Every method answers false when it cannot, and `fc_horde.gd` then walks the players.
+## Every method answers false when it cannot: the monsters then keep the players of the tick before.
 
 const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## A chest's height over the feet, and how a player is heard: silent below the first m/s, else from the second to the third
-## metres as the speed goes to the fourth, times the last when ducking. `FcHorde._rebuild_candidates` has the same numbers.
+## metres as the speed goes to the fourth, times the last when ducking.
 const RAISE := 0.9
 const STILL := 0.5
 const QUIET := 4.0
@@ -24,13 +24,13 @@ var _living: Object = null
 var _asked := false
 
 
-## Reads who lives, and where, for this tick. False sends the caller to its own walk.
+## Reads who lives, and where, for this tick. False without GameSpice Sim, or while the rows are not of this tick.
 func note(table: Object) -> bool:
-	if not FcSideLoops.horde or table == null or not FcSideLoops.rows_marked():
+	if table == null or not FcSideLoops.rows_marked():
 		return false
 	if not _asked:
 		_asked = true
-		_living = FcSideLoops.create(true, &"GSSimLivingPlayers")
+		_living = FcSideLoops.make_native(&"GSSimLivingPlayers", &"note")
 		if _living != null:
 			_living.configure(RAISE, STILL, QUIET, LOUD, FULL, DUCKED)
 	return _living != null and (_living.note(table) or (_push_stale() and _living.note(table)))
@@ -55,8 +55,6 @@ func _push_stale() -> bool:
 
 ## Hands the players of the last [method note] to [param spawner] as what its monsters may perceive.
 func perceive(spawner: GSNpcSpawner) -> bool:
-	if not spawner.has_method(&"set_candidate_rows"):  # an older pinned gs-npc
-		return false
 	spawner.call(&"set_candidate_rows", _living.names(), _living.raised(), _living.loudness(), &"player")  # perf-lint: allow dynamic_call once a tick; the pinned gs-npc may be older
 	used += 1
 	return true
@@ -69,7 +67,7 @@ func feet() -> PackedVector3Array:
 
 ## Tells [param director] of every player living now: the monsters' tick may have hurt or killed some since [method perceive].
 func report(director: GSNpcDirector, table: Object) -> bool:
-	if not director.has_method(&"report_rows") or not note(table):  # an older pinned gs-npc-ai-director
+	if not note(table):
 		return false
 	director.call(&"report_rows", _living.names(), _living.positions(), _living.health())  # perf-lint: allow dynamic_call once a tick; the pinned director may be older
 	return true

@@ -225,7 +225,7 @@ When the match ends every client plays, in order, the final killcam, the winner 
 Each switch at 0, or an older gs-sim, runs the script path with the same picture.
 
 - **Flashlights** (`cl_native_flash_crowd`, launch value, 1 by default; gs-flashlight's `place_beams`): gs-sim ranks the lit beams and places them; making, styling and freeing a beam is script. 0 is the old walk.
-- **Settled name tags** (`cl_native_r_tag_steady`, 1 by default; `fc_nameplate_view.gd`): gs-sim sizes, fades and places a tag until its text, look or sight line has to change; the occluder ray and `GSHealthTag` stay in script. A settled tag moves every frame, even when its body's present is thinned.
+- **Name tags** (`fc_nameplate_view.gd`, no switch): gs-sim (`GSSimNameTags`) decides, sizes, fades and places every tag in one call a frame; script draws a `GSHealthTag` when what it shows changes. A game script that replaces `_tag_shown`, `_under_cursor` or `_tag_distance_fade` is still asked.
 - **Who the footsteps follow** (`cl_walkers_on_change`, launch value, 1 by default) is handed over only after a join or a leave.
 
 ## Footsteps and the bed

@@ -9,7 +9,6 @@ const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcSpawnDirector := preload("fc_spawn_director.gd")
 const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcGlassTrace := preload("fc_glass_trace.gd")
-const FcRosterReads := preload("fc_roster_reads.gd")
 
 ## The player-facing addons, stood up once and bound to the game. Seven addons that each know
 ## nothing about Fatal Contact, met here: session roster, sides, classes, spawns and physics settings.
@@ -139,10 +138,10 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	return sees
 
 
-## gs-sim's spawn sight over an imported map's shot trace (cvar sv_native_roster_reads); null keeps the script's: another
+## gs-sim's spawn sight over an imported map's shot trace; null keeps the script's: another
 ## trace, or a script that replaces one of [constant SIGHT_HOOKS].
 func _native_sight(tick: int) -> Object:
-	if not FcRosterReads.enabled or game == null or game.combat == null:
+	if game == null or game.combat == null:
 		return null
 	var trace: GSTrace = game.combat.trace
 	if trace == null or trace.get_script() != FcGlassTrace:

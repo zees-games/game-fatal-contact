@@ -136,7 +136,7 @@ func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
 	var rules := GSWeaponRecoilRules.new()
 	rules.enabled = true
 	target.arsenal.recoil_rules = rules
-	target._shot_recoil = null
+	target.clear_shot_burst()
 	for i in 4:
 		target._held_fired(1, AwWeaponNet.KIND_SHOT)
 	var dir := Vector3.ZERO
@@ -144,7 +144,7 @@ func _burst_follows_recoil(target: FcPlayer, fx: Object, aim: Vector3) -> void:
 	if not ends.is_empty():
 		dir = ends[-2].direction_to(ends[-1])
 	target.arsenal.recoil_rules = keep
-	target._shot_recoil = null
+	target.clear_shot_burst()
 	var up := rad_to_deg(asin(clampf(dir.y, -1.0, 1.0)) - asin(clampf(aim.y, -1.0, 1.0)))
 	suite._check(up > 0.2 and dir.dot(aim) > 0.98,
 			"a remote SMG's fourth round in a burst draws its tracer %.2f deg above the view, where the server's recoil turned the bullet (above 0.2, dot %.3f)" % [up, dir.dot(aim)])

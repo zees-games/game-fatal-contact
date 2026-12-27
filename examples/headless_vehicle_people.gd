@@ -530,29 +530,23 @@ func _test_gunners() -> void:
 	game.remove_player(MAN)
 
 
-## The view jumps when the seat's gun fires, and only then, whichever side writes the HUD.
+## The view jumps when the seat's gun fires, and only then.
 func _jolts(view: Node, vehicle: Object) -> void:
-	var input: GDScript = load("res://game/fc_vehicle_input.gd")
-	input.probe_rider()
-	var rider: Object = input.rider_frame
 	var camera := Camera3D.new()
 	add_child(camera)
 	var mounts: Object = veh.mounts[vehicle.instance_id]
 	var rounds: PackedInt32Array = mounts._ammo.duplicate()
-	for native: bool in [true, false]:
-		input.rider_frame = rider if native else null
-		view._held = load("res://game/fc_vehicle_readout.gd").seat_state(game, vehicle, &"gunner")
-		view._rounds = 0
-		view._camera._kick = 0.0
-		view._update(veh, vehicle, 0.0, camera)
-		var still: float = view._camera._kick
-		for i in mounts._ammo.size():
-			mounts._ammo[i] -= 1
-		view._update(veh, vehicle, 0.0, camera)
-		_check(still == 0.0 and view._camera._kick > 0.0, "a shot jolts the gunner's view (%s)" % ("native" if native else "script"),
-				"%s then %s" % [still, view._camera._kick])
-		mounts._ammo = rounds.duplicate()
-	input.rider_frame = rider
+	view._held = load("res://game/fc_vehicle_readout.gd").seat_state(game, vehicle, &"gunner")
+	view._rounds = 0
+	view._camera._kick = 0.0
+	view._update(veh, vehicle, 0.0, camera)
+	var still: float = view._camera._kick
+	for i in mounts._ammo.size():
+		mounts._ammo[i] -= 1
+	view._update(veh, vehicle, 0.0, camera)
+	_check(still == 0.0 and view._camera._kick > 0.0, "a shot jolts the gunner's view",
+			"%s then %s" % [still, view._camera._kick])
+	mounts._ammo = rounds.duplicate()
 	view._held = {}
 	camera.queue_free()
 

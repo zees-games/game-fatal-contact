@@ -24,15 +24,11 @@ var _on := false
 ## The roster generation and the switch [method _mark_lamps] last ran for.
 var _lamp_gen := -1
 var _lamp_on := false
-## Whether the world steps the flashlights from the players themselves (`step_roster_lamps`, gs-sim API 22).
-var _lamps_whole := false
 var _ask_rules := _lamp_rules
 ## Flashlight rows the world has stepped, for a harness to report that it ran.
 var stepped := 0
 ## Why the whole tick stays in script; empty while the world runs.
 var _refused := ""
-## Player id to `[on, charge, held]` as the world holds it, to seed it again after a script wrote one of them.
-var _lamps: Dictionary[int, Array] = {}
 ## Players already logged as kept in script.
 var _overridden: Dictionary[int, bool] = {}
 ## Whether this match's blockers ([method blockers]) have been logged.
@@ -59,7 +55,6 @@ func begin(authority: bool, ids: PackedInt64Array, roster: Array, game: Node, na
 		return
 	_on = want and _open()
 	if not _on:
-		_lamps.clear()
 		guns.stand_down(tick)
 		guns.turns_on = false
 	if _on and not _told:
@@ -124,7 +119,6 @@ func _open() -> bool:
 		GSLog.info(CHANNEL, "sv_rust_tick 1, but the whole tick runs in script: %s" % _refused)
 		return false
 	_world = ClassDB.instantiate(&"GSSimWorld")
-	_lamps_whole = ClassDB.class_has_method(&"GSSimWorld", &"step_roster_lamps")
 	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement, projectiles and objectives use their own native switches (sv_native_*); the match and the game's rules run in script")
 	return true
 
@@ -153,39 +147,5 @@ func flush(ids: PackedInt64Array, roster: Array, delta: float, tick: int, comman
 	if not _on:
 		return
 	guns.run(tick, delta, commands)
-	if _lamps_whole:
-		var done: int = _world.call(&"step_roster_lamps", ids, roster, delta, _ask_rules)  # perf-lint: allow dynamic_call GSSimWorld cannot be named: a shell without it must still parse
-		if done >= 0:
-			stepped += done
-			return
-	var rows := PackedInt64Array()
-	var due: Array[FcPlayerGate] = []
-	var cfg: GSFlashlightConfig = null
-	for i in range(mini(ids.size(), roster.size())):
-		var p: FcPlayerGate = roster[i]
-		if p == null or not p.rust_lamp_due:
-			continue
-		p.rust_lamp_due = false
-		var id := ids[i]
-		if cfg == null:
-			cfg = p.flashlight_cfg
-			_world.call(&"set_flashlight_rules", GSFlashlightRules.allowed_on(cfg, p.get(&"flashlight_map")), cfg.battery, cfg.battery_seconds, cfg.recharge_seconds, cfg.restart_charge)  # perf-lint: allow dynamic_call GSSimWorld cannot be named: a shell without it must still parse
-		var on: bool = p.get(&"flashlight")  # perf-lint: allow dynamic_call declared on FcPlayer's state script, above the gate
-		var charge: float = p.get(&"flashlight_charge")  # perf-lint: allow dynamic_call as above
-		var held: Array = _lamps.get(id, [])
-		if held.is_empty() or held[0] != on or held[1] != charge or held[2] != p.rust_lamp_was:
-			_world.call(&"set_flashlight", id, on, charge, p.rust_lamp_was)  # perf-lint: allow dynamic_call as above
-		rows.append_array([id, int(p.rust_lamp_press), int(p.rust_lamp_alive)])
-		due.append(p)
-	if due.is_empty():
-		return
-	var out: PackedFloat64Array = _world.call(&"step_flashlights", rows, delta)  # perf-lint: allow dynamic_call as above
-	stepped += due.size()
-	for i in range(due.size()):
-		var p := due[i]
-		var on := out[i * 3 + 1] != 0.0
-		var charge := out[i * 3 + 2]
-		p.set(&"flashlight", on)  # perf-lint: allow dynamic_call as above
-		if p.flashlight_cfg.battery:
-			p.set(&"flashlight_charge", charge)  # perf-lint: allow dynamic_call as above
-		_lamps[rows[i * 3]] = [on, charge, p.rust_lamp_press]
+	var done: int = _world.call(&"step_roster_lamps", ids, roster, delta, _ask_rules)  # perf-lint: allow dynamic_call GSSimWorld cannot be named: a shell without it must still parse
+	stepped += maxi(done, 0)

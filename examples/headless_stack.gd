@@ -441,7 +441,8 @@ func _stomp_try(top: FcPlayer, under: FcPlayer, speed: float, height := 1.8) -> 
 	for p: FcPlayer in [top, under]:
 		_game.combat.health_of(p.player_id).revive()
 		_game.combat.health_of(p.player_id).invulnerable_until_tick = -1
-	_game.stomp.forget(top.player_id)
+	_game._falls_asked = false  # A new GSSimFalls: no wait left from the stomp before.
+	_game._told_wait = -1  # Tells the new one its rules.
 	under.controller.state.position = Vector3(300, 0, 300)
 	under.controller.state.velocity = Vector3.ZERO
 	top.controller.state.position = Vector3(300, height + 0.1, 300)

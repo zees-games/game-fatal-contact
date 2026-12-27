@@ -235,7 +235,7 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `game/fc_nameplate_view.gd`
 
-- `cl_native_r_held`, `cl_native_r_tag`, `cl_native_r_anim`, `cl_native_...: `cl_remote_pipeline_native`: the master switch over the five stages below. 0 runs every stage in script whatever the per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
+- `cl_native_r_held`, `cl_native_r_anim`, `cl_native_...: `cl_remote_pipeline_native`: the master switch over the stages below. 0 runs every stage in script whatever the per-stage cvars say (the whole fallback in one flag); 1 (default) lets each stage's own cvar decide.
 
 ## `game/fc_native_shots.gd`
 

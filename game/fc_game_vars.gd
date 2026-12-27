@@ -50,9 +50,6 @@ var fall_rules: GSFallDamageRules = make_fall_rules()
 
 ## Landing on a head (`sv_stomp*`, the cfg `stomp_*` keys); the numbers are copied from [member config] each tick.
 var stomp := GSStomp.new()
-var _pre_vy: Dictionary[int, float] = {}
-## gs-sim noted this tick's falls (`_note_falls`), so the walk does not fill [member _pre_vy].
-var _falls_on := false
 ## Where each player's saved loadouts are filed (a stable key when they have one).
 var loadout_identity := FcLoadoutIdentity.new()
 
@@ -391,7 +388,7 @@ var _pc_deltas := PackedFloat64Array()
 ## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
-## `sv_native_roster_reads`: the short loops over the players around the tick's other passes, in gs-sim.
+## The short loops over the players around the tick's other passes, in gs-sim.
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []

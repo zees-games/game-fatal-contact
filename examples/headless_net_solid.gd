@@ -109,17 +109,10 @@ func _solid_lag_checks(c: Dictionary) -> void:
 	)
 	_server_game.max_unlag_ms = saved_unlag
 	_server_game.movement_rules_changed.disconnect(relay)
-	var fresh_ticks := PackedInt32Array()
-	fresh_ticks.resize(FcGame.UNLAG_HISTORY)
-	fresh_ticks.fill(-1)
-	var fresh_positions := PackedVector3Array()
-	fresh_positions.resize(FcGame.UNLAG_HISTORY)
-	_server_game._unlag[-77] = [fresh_positions, fresh_ticks]
 	_check(
-		_server_game.unlag_position_at(-77, -0.5) == null,
+		_server_game.unlag_position_at(_server_game.player_ids()[0], -0.5) == null,
 		"a view tick below 0 finds no history, not the unfilled last slot at the origin"
 	)
-	_server_game._unlag.erase(-77)
 
 
 ## With mp_solidplayers 0 the same walk passes through, predicted so; solidity is restored after.

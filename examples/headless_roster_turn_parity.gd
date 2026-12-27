@@ -62,7 +62,7 @@ func _run() -> void:
 		_completed += 1
 	for map in WET_MAPS:
 		_entered += 1
-		if FcImportedMaps.has(map) and FcRosterTurn.modes_ready():
+		if FcImportedMaps.has(map):
 			await _wet(map)
 		else:
 			for _i in CHECKS_WET:
@@ -88,11 +88,11 @@ func _map(map: StringName) -> void:
 	_check(first == -1 and native[0].size() == script[0].size(), "%s: every tick's players are the script's" % map, "first differing tick %d" % first)
 	var asked: bool = map == &"surf_japan_ptad" or native[2] > 0
 	_check(native[1] > 0 or not asked, "%s: gs-sim finished turns (%d, the script %d; why: %s)" % [map, native[1], native[2], native[4]])
-	var near: bool = FcRosterTurn.heads_ready() and map == &"surf_japan_ptad"
-	var few: bool = native[3] * 4 < native[1] if FcRosterTurn.places_ready() else native[3] > 0
-	_check(few or not near, "%s: gs-sim moved the players near a volume, or an older one had them run their own head first (%d)" % [map, native[3]])
-	# Half the match's rows rest: without API 93 they would all be the script's.
-	var rests: bool = FcRosterTurn.rests_ready() and map == &"surf_japan_ptad"
+	var near: bool = map == &"surf_japan_ptad"
+	var few: bool = native[3] * 4 < native[1]
+	_check(few or not near, "%s: gs-sim moved the players near a volume (%d)" % [map, native[3]])
+	# Half the match's rows rest.
+	var rests: bool = map == &"surf_japan_ptad"
 	_check(native[1] > native[2] or not rests, "%s: gs-sim finished most turns with bodies sitting ticks out (%d, the script %d)" % [map, native[1], native[2]])
 
 

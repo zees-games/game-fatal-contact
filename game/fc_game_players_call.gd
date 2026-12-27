@@ -67,7 +67,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 		_pc_spans_set = spans
 		_ctl_batch.span = _pc_span_fn if spans else _pc_no_span
 		_ctl_batch.span_post = _pc_span_post_fn if spans else _pc_no_span
-		if FcWalkRows.rests_ready():
+		if FcWalkRows.available() and FcWalkRows.rests_ok:
 			_ctl_batch.span_rests = spans and _rust_tick.guns.turns_on
 	_pc_turns = _roster_turn.ready(_tick, delta, map, hull_world, _protect_anchor) if _rust_tick.guns.armed and _demo_leaves() and _hull_grid.files_alone() else null
 	_offer_turns()
@@ -110,7 +110,6 @@ func _pc_pre(i: int) -> float:
 		return -1.0
 	var t_fine := Time.get_ticks_usec() if _pc_fine else 0
 	var controller := player.controller
-	if not _falls_on: _pre_vy[id] = controller.state.velocity.y
 	var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
 	if pair.is_empty():
 		return -1.0
@@ -156,7 +155,6 @@ func _pc_fill(n: int) -> void:
 			continue
 		if _pc_fine:
 			t_fine = Time.get_ticks_usec()
-		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
 		var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
 		if pair.is_empty():
 			continue
@@ -191,7 +189,7 @@ func _roster_fill_ready(surfing: bool) -> Object:
 func _pc_fill_native(fill: Object) -> void:
 	FcRosterFill.calls += 1
 	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
-	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null if _falls_on else _pre_vy, _pc_input_fn, _keys_rest(), _tick)
+	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null, _pc_input_fn, _keys_rest(), _tick)
 	_batch_rows = fill.rows()
 	var usable := false
 	var volumes: Object = null
@@ -347,16 +345,14 @@ func _turn_taken(i: int, row: int, told: bool) -> bool:
 	if player._quiet_tick == _tick:
 		return false  # The settled pass has answered it.
 	var rests := row < 0
-	if (rests and not FcRosterTurn.rests_ready()) or not player.rust_turn or (not rests and player._head_tick != _tick) or (not _pc_readers.is_empty() and _pc_readers.has(i)):
+	if not player.rust_turn or (not rests and player._head_tick != _tick) or (not _pc_readers.is_empty() and _pc_readers.has(i)):
 		return false
 	var t_ctl := Time.get_ticks_usec()
 	var said := 0
 	if rests:
 		said = _pc_turns.take_rest(id, player, _batch_pairs[i])
-	elif FcRosterTurn.heads_ready():
-		said = _pc_turns.take_headed(id, player, _batch_pairs[i], told)
 	else:
-		said = _pc_turns.take(id, player, _batch_pairs[i], told)
+		said = _pc_turns.take_headed(id, player, _batch_pairs[i], told)
 	var headed := said & FcRosterTurn.HEADED != 0
 	if headed:
 		FcRosterTurn.headed += 1
@@ -733,7 +729,7 @@ func _demo_after(id: int, player: FcPlayer, move: GSFpsCommand, fire: GSWeaponCo
 
 ## The roster-wide native passes of this tick, once each: the post-head pass and the weapon lanes.
 func _run_roster_passes(fine: bool) -> void:
-	if FcWalkRows.rests_ready():
+	if FcWalkRows.available() and FcWalkRows.rests_ok:
 		# The first player may rest: the passes read what the motor answered for the others.
 		_motor_batch.run_ahead()
 	if _lanes_due:
