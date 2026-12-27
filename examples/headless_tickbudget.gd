@@ -155,27 +155,30 @@ func _run_part2(hitched) -> void:
 
 	var audio := FcAudioManager.new()
 	add_child(audio)
+	audio.sink = GSAudioSinkNull.new()
 	var refused: Array = []
 	audio.played.connect(func(_id: StringName, handle: int, why: StringName) -> void:
 		if handle == 0 and why == &"shed":
 			refused.append(why))
 	audio.listener_position = Vector3.ZERO
 	FcTickBudget.shed_now = 0.0
+	audio.follow_shed()
 	for _n in 6:
 		audio.play_at(&"no_such_sound", Vector3(40, 0, 0))
-	_check(audio.shed_count == 0, "on time, no sound is shed", "%d" % audio.shed_count)
+	_check(audio.far_shed == 0, "on time, no sound is shed", "%d" % audio.far_shed)
 	FcTickBudget.shed_now = 1.0
+	audio.follow_shed()
 	for _n in 6:
 		audio.play_at(&"no_such_sound", Vector3(40, 0, 0))
-	_check(audio.shed_count == 6 - FcAudioManager.SHED_FAR_PER_FRAME and refused.size() == audio.shed_count, "behind, distant one-shots past the first two of a frame are refused", "%d" % audio.shed_count)
-	var was := audio.shed_count
+	_check(audio.far_shed == _shed_of(audio, 6) and refused.size() == audio.far_shed, "behind, distant one-shots past the first two of a frame are refused", "%d" % audio.far_shed)
+	var was := audio.far_shed
 	for _n in 6:
 		audio.play_at(&"no_such_sound", Vector3(3, 0, 0))
 		audio.play(&"no_such_sound")
-	_check(audio.shed_count == was, "sounds near the listener and sounds without a position always play")
+	_check(audio.far_shed == was, "sounds near the listener and sounds without a position always play")
 	await get_tree().process_frame
 	audio.play_at(&"no_such_sound", Vector3(40, 0, 0))
-	_check(audio.shed_count == was, "and the next frame has its own allowance")
+	_check(audio.far_shed == was, "and the next frame has its own allowance")
 	FcTickBudget.shed_now = 0.0
 	audio.queue_free()
 	_done()
@@ -238,22 +241,24 @@ func _run_slow_frames() -> void:
 	_check(is_zero_approx(FcTickBudget.new().note_slow_frame(1.0, 0.0)), "no tick period, no verdict")
 	var audio := FcAudioManager.new()
 	add_child(audio)
+	audio.sink = GSAudioSinkNull.new()
 	audio.listener_position = Vector3.ZERO
 	FcTickBudget.shed_now = jb.note_slow_frame(period * 6.0, period)
+	audio.follow_shed()
 	for _n in 5:
 		audio.play_at(&"no_such_sound", Vector3(0, 0, 30))
 		audio.play_at(&"no_such_sound", Vector3(0, 0, 4))
-	_check(audio.shed_count == 5 - FcAudioManager.SHED_FAR_PER_FRAME, "while slow, the distant one-shots past two a frame are shed and the near ones play",
-		"%d shed" % audio.shed_count)
+	_check(audio.far_shed == _shed_of(audio, 5), "while slow, the distant one-shots past two a frame are shed and the near ones play",
+		"%d shed" % audio.far_shed)
 	var frames := 0
 	while jb.shed() >= FcTickBudget.SHED_ON and frames < 1000:
 		FcTickBudget.shed_now = jb.note_slow_frame(period * 2.0, period)
 		frames += 1
 	await get_tree().process_frame
-	var was := audio.shed_count
+	var was := audio.far_shed
 	for _n in 5:
 		audio.play_at(&"no_such_sound", Vector3(0, 0, 30))
-	_check(audio.shed_count == was and frames < 1000, "once frames are short again every sound plays", "after %d short frames, %d shed" % [frames, audio.shed_count - was])
+	_check(audio.far_shed == was and frames < 1000, "once frames are short again every sound plays", "after %d short frames, %d shed" % [frames, audio.far_shed - was])
 	FcTickBudget.shed_now = 0.0
 	audio.queue_free()
 	_done()
@@ -298,3 +303,11 @@ class _Burner extends Node:
 		ticks += 1
 		if budget != null:
 			Engine.max_physics_steps_per_frame = budget.steps_for(float(Time.get_ticks_usec() - t) / 1000000.0)
+
+
+## How many of [param count] distant sounds one slow frame sheds: gs-sim's sound desk does it (GameSpice Sim 196), so none go without that class.
+func _shed_of(audio: FcAudioManager, count: int) -> int:
+	if audio.desk == null:
+		print("         note  no GSSimAudioDesk in this library: shedding is off, expecting 0")
+		return 0
+	return count - FcAudioManager.SHED_FAR_PER_FRAME

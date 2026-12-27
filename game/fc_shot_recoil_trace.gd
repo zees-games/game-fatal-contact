@@ -12,17 +12,35 @@ static var _rows: GDScript = null
 
 var _state := {}
 var _id: StringName = &""
-## This body's burst in gs-sim (`GSSimShotTrace`); null on a library without it.
-var _native: RefCounted = null
-var _asked := false
-## What the row held in gs-sim was made from, and the tick of the last shot.
-var _rules: GSWeaponRecoilRules = null
-var _gun: GSWeaponHitscan = null
-var _rate := 0
-var _last := 0
-## The rules or gun a script overrides, and so the script path.
-var _plain := false
-var _was_native := false
+
+
+## What gs-sim's `GSSimFiredQueue` is told of the gun [param id]: nothing with no recoil pattern, one number when a script
+## works it out ([method turned]: an overridden hook, or a body whose own behaviour does not hold the gun), else the row and
+## the gun's interval in ticks. [param stale] is called when the rules change.
+static func load_row(id: StringName, catalogue: GSWeaponCatalogue, arsenal: GSWeaponArsenal, stale: Callable) -> PackedFloat64Array:
+	var rules := GSWeaponRecoilRules.of(arsenal)
+	var def := catalogue.get_def(id) if catalogue != null and catalogue.has(id) else null
+	var b := def.tuning as GSWeaponBallistics if def != null else null
+	if rules == null or b == null:
+		return PackedFloat64Array()
+	if not rules.changed.is_connected(stale):
+		rules.changed.connect(stale)
+	var gun := _behaviour_for(arsenal, def) as GSWeaponHitscan
+	if gun == null or GSNativeHooks.overridden(rules, GSWeaponRecoilRules, RULES_HOOKS, "shot trace") \
+			or GSNativeHooks.overridden(gun, GSWeaponHitscan, GUN_HOOKS, "shot trace"):
+		return PackedFloat64Array([1.0])
+	if _rows == null:
+		_rows = load("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd")
+	var row: PackedFloat64Array = _rows.recoil_row(gun, b, rules, def.id)
+	row[0] = float(maxi(Engine.physics_ticks_per_second, 1))
+	row.append(float(maxi(def.use_interval_ticks, 1)))
+	return row
+
+
+## [param arsenal]'s own behaviour when it holds [param def], else null.
+static func _behaviour_for(arsenal: GSWeaponArsenal, def: GSWeaponDef) -> Object:
+	var slot: GSWeaponSlot = arsenal.current()
+	return slot.behaviour if slot != null and slot.behaviour != null and slot.behaviour.def == def else null
 
 
 ## [param aim] (the body's view direction) turned by the bullet offset of the last of [param fired] rounds of the gun
@@ -37,21 +55,12 @@ func turned(aim: Vector3, id: StringName, catalogue: GSWeaponCatalogue, arsenal:
 	var b := def.tuning as GSWeaponBallistics if def != null else null
 	if b == null:
 		return aim
-	var slot: GSWeaponSlot = arsenal.current()
-	var behaviour: Object = slot.behaviour if slot != null and slot.behaviour != null and slot.behaviour.def == def else null
+	var behaviour := _behaviour_for(arsenal, def)
 	var rate := maxi(Engine.physics_ticks_per_second, 1)
 	var now := int(Time.get_ticks_msec() * rate / 1000)
-	var native := _held_row(rules, behaviour as GSWeaponHitscan, b, def.id, rate, now)
-	if def.id != _id or native != _was_native:
+	if def.id != _id:
 		_id = def.id
-		_was_native = native
 		_state.clear()
-		if _native != null:
-			_native.clear()
-	if native:
-		return _native.turned(aim, now, maxi(def.use_interval_ticks, 1), clampi(fired, 1, MAX_SHOTS),
-			state.horizontal_speed() if state != null else 0.0, state != null and not state.is_grounded(),
-			state != null and state.is_crouched())
 	var ctx := GSWeaponContext.new()
 	if state != null:
 		ctx.speed = state.horizontal_speed()
@@ -68,45 +77,3 @@ func turned(aim: Vector3, id: StringName, catalogue: GSWeaponCatalogue, arsenal:
 		ctx.tick = now - (n - 1 - i) * interval
 		offset = rules.apply(out, b, _state, ctx, def.id, rate, weapon)
 	return GSWeaponRecoilRules.offset_direction(aim, offset)
-
-
-# Whether gs-sim holds this gun's row: sent when the rules, the gun, the rate or a rules cvar changed, and with the first
-# shot after a quarter second without one (a property written without its cvar). A script that overrides a hook, a body
-# whose own behaviour does not hold the gun and a library without the class keep the script.
-func _held_row(rules: GSWeaponRecoilRules, gun: GSWeaponHitscan, b: GSWeaponBallistics, id: StringName, rate: int,
-		now: int) -> bool:
-	if gun == null or not _has_native():
-		return false
-	var quiet := (now - _last) * 4 > rate
-	_last = now
-	if rules == _rules and gun == _gun and rate == _rate and id == _id and not quiet:
-		return _plain
-	if rules != _rules:
-		if _rules != null and _rules.changed.is_connected(_forget_row):
-			_rules.changed.disconnect(_forget_row)
-		if not rules.changed.is_connected(_forget_row):
-			rules.changed.connect(_forget_row)
-	_rules = rules
-	_gun = gun
-	_rate = rate
-	_plain = not GSNativeHooks.overridden(rules, GSWeaponRecoilRules, RULES_HOOKS, "shot trace") \
-			and not GSNativeHooks.overridden(gun, GSWeaponHitscan, GUN_HOOKS, "shot trace")
-	if _plain:
-		var row: PackedFloat64Array = _rows.recoil_row(gun, b, rules, id)
-		row[0] = float(rate)
-		_plain = _native.set_gun(row)
-	return _plain
-
-
-func _forget_row() -> void:
-	_gun = null
-
-
-func _has_native() -> bool:
-	if not _asked:
-		_asked = true
-		if ClassDB.class_exists(&"GSSimShotTrace") and GSAddonApi.build_level("gs_weapon") >= 54:
-			if _rows == null:
-				_rows = load("res://addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd")
-			_native = ClassDB.instantiate(&"GSSimShotTrace")
-	return _native != null

@@ -37,17 +37,16 @@ func _tell_held(id: StringName, state: int, charge: float) -> void:
 func _held_fired(fired: int, kind: int) -> void:
 	if fired <= 0 or not is_alive():
 		return
-	if _fire_later:
-		_q_fired.append(self)
-		_q_fired_kinds.append(kind)
-		_q_fired_counts.append(fired)
-		_q_fired_frames.append(_flush_frames)
-		return
-	_held_fired_now(kind, fired)
+	_q_fired.append(self)
+	_q_fired_kinds.append(kind)
+	_q_fired_counts.append(fired)
+	_q_fired_frames.append(_flush_frames)
+	if not _fire_later:
+		flush_fired()
 
 
+# One shot from script: with no gs-sim class only, else [method flush_fired] draws it.
 func _held_fired_now(kind: int, fired: int) -> void:
-	var t_fired := Time.get_ticks_usec()
 	# The gun hangs under the figure's hand bone attachment, which follows the skeleton only at the next skeleton update:
 	# brought to this frame's pose first, so the flash and tracer start at the muzzle drawn this frame.
 	var mount := held.get_parent()
@@ -59,14 +58,30 @@ func _held_fired_now(kind: int, fired: int) -> void:
 	# floor, and its barrel's line put the tracer and the flash's glow there (the judge's "floor glow").
 	if (_held_hooks & HELD_SHOT_AIM) != 0:
 		# ...and turned by the recoil the bullet followed: a burst held on target pulls the view under it.
-		if _shot_recoil == null:
-			_shot_recoil = ShotRecoilTrace.new()
-		var aim := _shot_recoil.turned(shot_aim(), held.equipped(), weapon_catalogue(), arsenal,
-			controller.state if controller != null else null, fired)
+		var aim := shot_turned(shot_aim(), fired)
 		held.call(&"on_fired_at", recoil, kind, muzzle_position(), aim)  # perf-lint: allow dynamic_call a newer fc-weapons hook, once a shot
 	else:
 		held.on_fired(recoil, kind)
-	FcFrameProbe.add(&"r_held_fired", t_fired)
+
+
+## [param aim] turned by this body's recoil burst in script: gs-sim asks for it when a script overrides a recoil hook.
+func shot_turned(aim: Vector3, fired: int) -> Vector3:  # hot-script: hook a script's own recoil rules, asked by GSSimFiredQueue
+	if _shot_recoil == null:
+		_shot_recoil = ShotRecoilTrace.new()
+	return _shot_recoil.turned(aim, held.equipped(), weapon_catalogue(), arsenal,
+		controller.state if controller != null else null, fired)
+
+
+## The recoil row of this body's gun [param id], asked by gs-sim when it may have changed ([method ShotRecoilTrace.load_row]).
+func load_shot_row(id: StringName) -> PackedFloat64Array:
+	return ShotRecoilTrace.load_row(id, weapon_catalogue(), arsenal, _fired_queue.stale)
+
+
+## Starts this body's recoil burst over.
+func clear_shot_burst() -> void:
+	_shot_recoil = null
+	if _fired_queue != null:
+		_fired_queue.forget(self)
 
 
 ## Shots queued by [method _held_fired] while the bodies are presented, drawn by [method flush_fired].
@@ -84,6 +99,16 @@ static var _flush_frames := 0
 static var fire_budget_usec := 0
 ## `cl_fire_max_wait`: frames a held shot may wait; one that waited that long is drawn whatever the budget. 0 = no limit.
 static var fire_max_wait := 4
+## gs-sim's `GSSimFiredQueue`, null without it ([method load_fired_queue]).
+static var _fired_queue: RefCounted = null
+static var _fired_asked := false
+
+
+static func load_fired_queue() -> void:
+	_fired_asked = true
+	if ClassDB.class_exists(&"GSSimFiredQueue") and GSAddonApi.build_level("gs_weapon") >= 54:
+		_fired_queue = ClassDB.instantiate(&"GSSimFiredQueue")
+		_fired_queue.configure(WATCHED_RECOIL, Vector2(0.6, 0.1), FcPlayerTunables.eye_height_m())
 
 
 ## Holds this frame's shots until [method flush_fired], after the figures are stepped.
@@ -97,12 +122,16 @@ static func open_fire_batch() -> void:
 static func flush_fired() -> void:
 	_fire_later = false
 	_flush_frames += 1
-	var count := _q_fired.size()
-	if count == 0:
+	if _q_fired.is_empty():
 		return
+	if not _fired_asked:
+		load_fired_queue()
 	var started := Time.get_ticks_usec()
 	var done := 0
-	while done < count:
+	if _fired_queue != null:
+		done = _fired_queue.flush(_q_fired, _q_fired_kinds, _q_fired_counts, _q_fired_frames, _flush_frames, fire_budget_usec, fire_max_wait)
+	# Without gs-sim's class (a plain web page carries no library).
+	while _fired_queue == null and done < _q_fired.size():
 		if fire_budget_usec > 0 and done > 0 and Time.get_ticks_usec() - started >= fire_budget_usec \
 				and (fire_max_wait <= 0 or _flush_frames - _q_fired_frames[done] < fire_max_wait):
 			break
@@ -110,16 +139,11 @@ static func flush_fired() -> void:
 		if is_instance_valid(body) and body.held != null and body.is_alive():
 			body._held_fired_now(int(_q_fired_kinds[done]), int(_q_fired_counts[done]))
 		done += 1
-	if done >= count:
-		_q_fired.clear()
-		_q_fired_kinds.resize(0)
-		_q_fired_counts.resize(0)
-		_q_fired_frames.resize(0)
-		return
 	_q_fired = _q_fired.slice(done)
 	_q_fired_kinds = _q_fired_kinds.slice(done)
 	_q_fired_counts = _q_fired_counts.slice(done)
 	_q_fired_frames = _q_fired_frames.slice(done)
+	FcFrameProbe.add(&"r_held_fired", started)
 
 
 ## The unit direction this body's view angles look along (degrees, as [method GSWeaponCommand.aim_direction] reads them):
