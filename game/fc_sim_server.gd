@@ -266,9 +266,8 @@ func _apply_bench_flags() -> void:
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
 	_pacer.apply_process_qos(int(_arg("--sim_process_qos", "1")))
 	_pacer.catch_up = _arg("--sim_pace_catchup", "1") != "0"
-	if _arg("--sim_native_timer", "1") != "0":
-		_pacer.use_native_timer()
-	_pacer.enabled = paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
+	var opened := _arg("--sim_native_timer", "1") != "0" and _pacer.open()
+	_pacer.enabled = opened and paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
 	_step_cap = Engine.max_physics_steps_per_frame
 	print("SIM_HOST_PACE path: %s" % _pacer.path())  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	for boot_line in FcSimBootDiag.boot_lines(_pacer.boot, int(_arg("--sim_process_qos", "1"))):
@@ -500,7 +499,8 @@ func _report(net: GSNetManager) -> void:
 				over += 1
 		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
 			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
-		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period, _frame_gap_max_usec, tick_max, _step_cap) if _pacer.enabled else "", frames)
+		var paced := _pacer.window(rate)
+		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), paced[FcSimPacer.FRAMES_OVER], paced[FcSimPacer.FRAMES], paced[FcSimPacer.STALL_MAX], paced[FcSimPacer.OVER_MAX], period, _frame_gap_max_usec, tick_max, _step_cap) if _pacer.enabled else "", frames)
 		_frames = 0
 		_capped_frames = 0
 		_step_cap = Engine.max_physics_steps_per_frame
