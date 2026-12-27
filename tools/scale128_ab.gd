@@ -21,9 +21,6 @@ var _ab_lean := false
 ## the cached native rows reused while they provably hold; side 1 ("upstream") 0, every idle row re-read and re-checked.
 ## --idlegate 2 runs the verify mode instead; the report counts its misses either way.
 var _ab_gate := false
-## --walkab N: the same alternating A/B for the walk rows (cvar sv_native_walk_rows): side 0
-## ("patched") walks the bodies in runs, side 1 ("upstream") one by one.
-var _ab_walk := false
 var _ab_side := 0
 var _ab_ticks := PackedInt64Array([0, 0])
 var _ab_script := PackedFloat64Array([0.0, 0.0])
@@ -38,7 +35,7 @@ func _ab_begin() -> void:
 	if _cellab <= 0:
 		return
 	var need := &"GSSimWeaponSpread" if _ab_weap else &"GSSimCell"
-	if not _ab_lean and not _ab_gate and not _ab_walk and not ClassDB.class_exists(need):
+	if not _ab_lean and not _ab_gate and not ClassDB.class_exists(need):
 		push_error("scale128: --%s needs gs-sim's %s" % ["weapab" if _ab_weap else "cellab", need])
 		get_tree().quit(1)
 		return
@@ -56,8 +53,6 @@ func _ab_set(side: int) -> void:
 		FcPlayer.lean_tick = side == 0
 	elif _ab_gate:
 		GSWeaponBehaviour.idle_gate = 1 if side == 0 else 0
-	elif _ab_walk:
-		FcWalkRows.enabled = side == 0
 	elif _ab_weap:
 		GSWeaponHitscan.native_tick = side == 0
 	else:
@@ -107,5 +102,5 @@ func _ab_report() -> Dictionary:
 			"net_sim_ms": snappedf(_ab_net_acc[side * 2] / 1000.0 / maxi(1, _ab_net_acc[side * 2 + 1]), 0.001),
 			"sections_ms": sec,
 		}
-	var key := "walkab" if _ab_walk else "leanab" if _ab_lean else ("gateab" if _ab_gate else ("weapab" if _ab_weap else "cellab"))
+	var key := "leanab" if _ab_lean else ("gateab" if _ab_gate else ("weapab" if _ab_weap else "cellab"))
 	return {key: out}

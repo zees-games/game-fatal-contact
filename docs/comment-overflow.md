@@ -106,7 +106,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `examples/headless_post_head_parity.gd`
 
-- `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume sk...: Without the library only the script lane runs; without the converted map only dm_box is played.
 
 ## `examples/headless_spawn_audit.gd`
 

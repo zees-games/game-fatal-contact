@@ -59,8 +59,6 @@ static var resident := false
 ## revision it was worked out for.
 var gate_stale := true
 var gate_rev: int = -1
-## cvar sv_native_guard: 1 leaves the guard to [code]GSHealth.protection_changed[/code], 0 also compares it each tick.
-static var guard_on_write := true
 ## Whether the health node tells this row of its protection.
 var guard_linked := false
 var _guard_told := false
@@ -232,7 +230,7 @@ func gate_moved() -> void:
 
 
 ## The health node's protection, written when it is not what was written last: on its signal, and
-## each tick for a node that has none (plain fields, set anywhere) or with [member guard_on_write] off.
+## each tick for a node that has none (plain fields, set anywhere).
 func push_guard() -> void:
 	var on := _health.invulnerable
 	var until := _health.invulnerable_until_tick

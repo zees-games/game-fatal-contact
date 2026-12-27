@@ -1,11 +1,10 @@
 extends RefCounted
 ## The walk's question about all players in one [code]GSSimPlayerState.run_walk[/code] call over rows written on change (cvar
-## sv_native_walk_rows, docs/native-server-tick.md). It answers for the bodies; gs-sim takes the weapon turns after the loop.
+## docs/native-server-tick.md). It answers for the bodies; gs-sim takes the weapon turns after the loop.
 
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
-const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const FcRosterWalk := preload("fc_roster_walk.gd")
@@ -26,8 +25,6 @@ const NO_MOTOR := -2
 ## What `run_walk` is asked for: quiet turns, and the weapon turns left out ([code]WALK_TURNS[/code]).
 const WALK_HOW := 2 | 16
 
-## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 walks every turn whole.
-static var enabled := true
 ## Quiet turns after another, which wrote only what changed, for the parity suite.
 static var quiet_lean: int = 0
 ## Players taken in runs, for the parity suite.
@@ -57,13 +54,13 @@ static func available() -> bool:
 		_ok = state >= STATE_API and tick >= TICK_API and gsw >= GSW_LEVEL and gpc >= RESTS_LEVEL
 		FcPlayerRow.resident = _ok
 		if not _ok:
-			GSLog.warn(FcNativePhases.CHANNEL, "sv_native_walk_rows needs %s API %d (have %d), %s API %d (have %d), gs_weapon level %d (have %d) and gs_player_controller level %d (have %d); every player's turn is walked whole" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw, RESTS_LEVEL, gpc])
+			GSLog.warn(FcNativePhases.CHANNEL, "the walk rows need %s API %d (have %d), %s API %d (have %d), gs_weapon level %d (have %d) and gs_player_controller level %d (have %d); every player's turn is walked whole" % [FcPlayerRow.CLASS, STATE_API, state, FcPlayerRow.TICK_CLASS, TICK_API, tick, GSW_LEVEL, gsw, RESTS_LEVEL, gpc])
 	return _ok
 
 
 ## Whether the walk may run while gs-sim takes the weapon turns after it.
 static func ready() -> bool:
-	return enabled and available() and FcNativeVitals.enabled and FcPlayerBody.idle_row_lane and not FcPlayerBody.head_verify
+	return available() and FcPlayerBody.idle_row_lane and not FcPlayerBody.head_verify
 
 
 ## Answers the roster [param ids] at [param tick] and stamps each player's lane and turn; false leaves every turn to be walked
@@ -99,16 +96,16 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 
 
 ## Has gs-sim read the players and tell the table what changed since the last tick (weapons, commands, gates). False when it
-## does not answer: nobody to ask, commands not told in one call, guards compared, a player of its own kind.
+## does not answer: nobody to ask, commands not told in one call, a player of its own kind.
 # native-twin: GSSimRosterWalk.tell
 func _tell(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object) -> bool:
 	_loops = null
-	if FcWalkTold.live == null or FcWalkTold.live != state or not FcPlayerRow.guard_on_write:
+	if FcWalkTold.live == null or FcWalkTold.live != state:
 		return false
 	var native := _roster.ready()
 	if native == null:
 		return false
-	var how := int(FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane) | int(FcPlayerBody.wide_lanes) << 1
+	var how := int(FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane) | int(FcPlayerBody.FcArsenalSwitches.wide_lanes) << 1
 	var told: int = native.tell(state, players, ids, rows, pairs, tick, how, AwWeaponIds.thrown_slot())
 	if told < 0:
 		FcRosterWalk.refused += 1

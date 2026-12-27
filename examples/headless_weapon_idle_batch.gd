@@ -8,7 +8,7 @@ const FcRosterGuns := preload("../game/fc_roster_guns.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
 ## `fc_weapon_idle_batch` (one GSSimWeaponIdleBatch call a tick) plays the same match as one call per weapon: hashes compare with
-## it off and on, with the lean cvars at 0 and with `sv_native_lanes` 0 and 2 (no lane miss) and `sv_wide_lanes` 0.
+## it off and on, and with the lean cvars at 0.
 ## The passes that end a gun's whole turn before the batch is asked are off for these, and one more match with them on (the
 ## default) must be the same and end its guns in gs-sim. Without the library only the script lane runs, and the suite says so.
 
@@ -17,7 +17,7 @@ const BOTS := 16
 const SECONDS := 15.0
 
 const SECTIONS := 1
-const CHECKS := 10
+const CHECKS := 7
 
 var _entered := 0
 var _completed := 0
@@ -52,20 +52,6 @@ func _run() -> void:
 	FcPlayerIdle.weapon_join_lean = false
 	var unjoined := await _play()
 	FcPlayerIdle.weapon_join_lean = true
-	FcPlayerIdle.set_native_lanes(0)
-	var two_asks := await _play()
-	var arsenal_script: Script = preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
-	var counted := GSAddonApi.build_level("gs_weapon") >= 79
-	if counted:
-		arsenal_script.set(&"lane_misses", 0)
-	FcPlayerIdle.set_native_lanes(2)
-	var verified := await _play()
-	var misses: int = arsenal_script.get(&"lane_misses") if counted else 0
-	FcPlayerIdle.set_native_lanes(1)
-	var wide := FcPlayerIdle.wide_lanes
-	var _off := FcPlayerIdle.set_wide_lanes(false)
-	var narrow := await _play()
-	var _back := FcPlayerIdle.set_wide_lanes(wide)
 	passes.restore()
 	var ended0 := FcRosterGuns.ended
 	var shipped := await _play()
@@ -81,12 +67,6 @@ func _run() -> void:
 		"the lean batch join plays the match the helper join plays (%d batched weapon ticks)" % unlean[2])
 	_check(unjoined[0] == on[0] and unjoined[2] == on[2],
 		"the per-flush join charge plays the match the per-join charge plays (%d batched weapon ticks)" % unjoined[2])
-	_check(two_asks[0] == on[0] and two_asks[2] == on[2],
-		"sv_native_lanes 0 (gs-weapon's script) plays the match the kernel plays (kernel %s)" % GSSim.has(&"weapon_lanes"))
-	_check(verified[0] == on[0] and misses == 0,
-		"sv_native_lanes 2 checks every lane answer against the script: the same match, %d misses" % misses)
-	_check(narrow[0] == on[0] and (narrow[2] < on[2] if wide else narrow[2] == on[2]),
-		"sv_wide_lanes 0 plays the same match (%d batched weapon ticks, %d with it %s)" % [narrow[2], on[2], "on" if wide else "off too: an addon or gs-sim is older"])
 	_check(shipped[0] == off[0] and (not native or ended > 0), "as shipped, with every pass on, it is the same match and gs-sim ended the guns (%d)" % ended)
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)

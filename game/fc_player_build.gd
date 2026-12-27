@@ -466,10 +466,6 @@ func _volumes_send(to: Vector3, yaw: float) -> void:
 	_forget_drawn()
 
 
-## Cvar [code]fc_mechanics_native[/code]: 1 lets FcGame's batched loop mark the players gs-sim finds clear of every
-## map volume ([code]GSSimVolumes[/code], one call a tick), whose ticks then skip [method _visit_map_volumes]'s call;
-## 0 asks gs-sim for every player.
-static var mechanics_native := true
 static var mechanics_skips: int = 0
 
 ## The game tick FcVolumePrefilter last found this player's tick start clear of every map volume on.

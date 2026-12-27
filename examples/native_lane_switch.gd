@@ -2,13 +2,10 @@ extends RefCounted
 ## Switches the roster passes that take whole turns off and back on, for the suites of the per-player lanes under them: with
 ## the passes on, those lanes are asked about almost nobody, and a match that counts them would prove nothing.
 
-const FcRosterTurn := preload("../game/fc_roster_turn.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
-const FcWalkRows := preload("../game/fc_walk_rows.gd")
 
 ## [script, its switch].
-const SWITCHES: Array[Array] = [[FcRustTick, &"enabled"], [FcRosterTurn, &"enabled"],
-	[FcWalkRows, &"enabled"]]
+const SWITCHES: Array[Array] = [[FcRustTick, &"enabled"]]
 
 var _was: Array[bool] = []
 

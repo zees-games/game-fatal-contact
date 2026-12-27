@@ -209,7 +209,7 @@ var _pc_input_fn := Callable()
 var _pc_rest := false
 ## What that call's settled spans leave on their players.
 var _roster_leave := FcRosterLeave.new()
-## What finishes the moving and fighting players of that call (cvar sv_native_turn_roster), and its pass for this tick.
+## What finishes the moving and fighting players of that call, and its pass for this tick.
 var _roster_turn := FcRosterTurn.new()
 var _pc_turns: Object = null
 var _roster_dirty := true
@@ -270,23 +270,23 @@ var _pc_ret: int = 0
 var _pc_runs: int = 0
 ## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
 var _pc_deltas := PackedFloat64Array()
-## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
+## The players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
 ## The short loops over the players around the tick's other passes, in gs-sim.
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
-## Every player's lane and turn from gs-sim's own rows (sv_native_walk_rows).
+## Every player's lane and turn from gs-sim's own rows.
 var _walk_rows := preload("fc_walk_rows.gd").new()
-## The passes asked again after a player whose motor ran in script (sv_native_walk_held).
+## The passes asked again after a player whose motor ran in script.
 var _walk_held := preload("fc_walk_held.gd").new()
 ## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its
 ## `GSSimPlayerPost`, the input rows (10 floats each) and each one's player, id and move command.
 var _post_native: Object = null
-## Which batched players are clear of the map's volumes this tick (cvar fc_mechanics_native).
+## Which batched players are clear of the map's volumes this tick.
 var _volume_pre := preload("fc_volume_prefilter.gd").new()
 var _post_in := PackedFloat64Array()
 var _post_players: Array[FcPlayer] = []

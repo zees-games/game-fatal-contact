@@ -1,12 +1,11 @@
 extends RefCounted
-## The rest of a moving or fighting player's tick after its controller, in gs-sim (cvar sv_native_turn_roster,
-## docs/native-server-tick.md): [code]GSSimRosterTurn[/code] does FcGame's [code]_finish_batched_player[/code] for a player whose
+## The rest of a moving or fighting player's tick after its controller, in gs-sim (
+## see docs/native-server-tick.md): [code]GSSimRosterTurn[/code] does FcGame's [code]_finish_batched_player[/code] for a player whose
 ## weapon turn gs-sim takes. A turn it does not know it leaves untouched, and the script finishes that player.
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
-const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
@@ -37,8 +36,6 @@ const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_
 	"_volumes_send", "_volumes_skip", "fit_hitboxes_to_stance", "fit_hitboxes_to_crouch"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
-## cvar sv_native_turn_roster: 1 finishes those players in gs-sim, 0 with the script (the fallback).
-static var enabled := true
 ## Turns since start finished here, and those handed back to script.
 static var taken := 0
 static var refused := 0
@@ -61,17 +58,17 @@ var _modes_gravity := NAN
 
 ## The native pass for tick [param tick] of [param map], or null when it is off, gs-sim lacks it or the script has to look on.
 func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictionary) -> Object:
-	if not enabled or _missing or hulls == null or FcPlayerBody.head_verify:
+	if _missing or hulls == null or FcPlayerBody.head_verify:
 		return null
 	if _native == null:
 		if not GSSim.has(&"roster_turn"):
 			_missing = true
-			FcNativePhases.warn_lacks("sv_native_turn_roster", "GSSimRosterTurn")
+			FcNativePhases.warn_off("players' turns in one run", "GSSimRosterTurn")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterTurn")
 		_newest = weakref(_native)
 		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
-	var gates := HULLS + int(FcNativeVitals.enabled) * VITALS + int(FcPlayerBody.lean_tick) * LEAN
+	var gates := HULLS + VITALS + int(FcPlayerBody.lean_tick) * LEAN
 	if map.mechanics != null:
 		gates += MECHANICS + int(map.mechanics.acts()) * ACTS
 	var bottom := -INF
@@ -90,7 +87,7 @@ func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictiona
 func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, any: FcPlayerBody) -> void:
 	var volumes: Object = null
 	var gravity: float = any.controller.motor.tunables.gravity
-	if FcPlayerBody.mechanics_native and pre.can_mark(map) and pre.on_batch(batch, map, gravity):
+	if pre.can_mark(map) and pre.on_batch(batch, map, gravity):
 		volumes = pre.volumes()
 		if pre.builds() != _modes_build or gravity != _modes_gravity:
 			_modes_build = pre.builds()

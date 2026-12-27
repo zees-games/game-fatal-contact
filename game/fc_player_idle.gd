@@ -160,64 +160,8 @@ static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
 static var empty_lane := GSAddonApi.build_level("fc_weapons") >= 60
 
 
-## Cvar [code]sv_native_lanes[/code]: 1 lets gs-weapon answer the rig's [code]lane_for[/code] from its packed lane row through
-## gs-sim's GSSimWeaponLanes; 2 also checks every answer against the script (GSWeaponArsenal.lane_misses); 0 answers it in
-## gs-weapon's script. The same lanes.
-static var native_lanes: int = 1
-const _ARSENAL_SCRIPT := preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
-
-
-## Sets [member native_lanes] and gs-weapon's own switch (API 79; older ones have none).
-static func set_native_lanes(mode: int) -> void:
-	native_lanes = mode
-	if GSAddonApi.build_level("gs_weapon") >= 79:
-		var arsenal_script: Script = _ARSENAL_SCRIPT
-		arsenal_script.set(&"native_lanes", mode)  # perf-lint: allow dynamic_call gs-weapon below 79 has no native_lanes; cvar change only
-
-
-## Cvar [code]sv_wide_lanes[/code]: the idle and cooling lanes also take the tick a trigger comes up on, a trigger held
-## through a switch and a held burst between its shots (gs-weapon 87, fc-weapons 75, gs-sim's set_wide). The same weapon state.
-static var wide_lanes := set_wide_lanes(true)
-
-
-## Sets [member wide_lanes] in gs-weapon and gs-sim; whether it took (off with an older addon or library).
-static func set_wide_lanes(on: bool) -> bool:
-	wide_lanes = false
-	if GSAddonApi.build_level("gs_weapon") >= 87 and GSAddonApi.build_level("fc_weapons") >= 75:
-		var arsenal_script: Script = _ARSENAL_SCRIPT
-		wide_lanes = arsenal_script.call(&"set_wide_lanes", on)  # perf-lint: allow dynamic_call gs-weapon below 87 has no set_wide_lanes; cvar change only
-	return wide_lanes
-
-
-## Cvar [code]sv_native_reload[/code]: gs-sim (player state API 10) works out what a finished reload puts in the magazine
-## and takes from the reserve (gs-weapon 89). The same rounds on the same ticks.
-static var native_reload := set_native_reload(true)
-
-
-## Sets [member native_reload] in gs-weapon; whether it took (off with an older addon).
-static func set_native_reload(on: bool) -> bool:
-	native_reload = _set_arsenal(&"native_reload", 89, on)
-	return native_reload
-
-
-## Cvar [code]sv_native_use_clocks[/code]: gs-sim (player state API 17) works out what a use leaves in the weapon, when the next
-## may come, and the clocks after a switch (gs-weapon 91). The same rounds, ticks and signals.
-static var native_shots := set_native_shots(true)
-
-
-## Sets [member native_shots] in gs-weapon; whether it took (off with an older addon).
-static func set_native_shots(on: bool) -> bool:
-	native_shots = _set_arsenal(&"native_shots", 91, on)
-	return native_shots
-
-
-## Sets the switch [param which] of gs-weapon's arsenal, new in its [param level]; whether it is on now.
-static func _set_arsenal(which: StringName, level: int, on: bool) -> bool:
-	if GSAddonApi.build_level("gs_weapon") < level:
-		return false
-	var arsenal_script: Script = _ARSENAL_SCRIPT
-	arsenal_script.set(which, on)  # perf-lint: allow dynamic_call an older gs-weapon has no such switch; cvar change only
-	return on
+## Loading it is what turns gs-weapon's native reloads, use clocks and wide lanes on.
+const FcArsenalSwitches := preload("fc_arsenal_switches.gd")
 
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].

@@ -48,7 +48,7 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	_demo_gated = demo_stats != null
 	if demo_stats != null:
 		demo_stats.begin_tick()
-	_pc_mark_due = FcPlayer.mechanics_native
+	_pc_mark_due = true
 	var spans := _spans_ready()
 	if spans or _pc_spans_set:
 		_pc_spans_set = spans
@@ -175,7 +175,7 @@ func _pc_post_held(i: int, row: int) -> void:
 	var next := FcWalkHeld.next_row(i, motor_rows)
 	if next < 0 or not _motor_batch.answered(next):
 		return
-	_head_due = _native_tick_on and FcPostHeadPass.enabled
+	_head_due = _native_tick_on
 	if _head_due:
 		FcWalkHeld.asks += 1
 		_run_roster_spans()
@@ -314,7 +314,7 @@ func _pc_active(ticks: Object, events: GSFpsTickEvents, from: int) -> PackedInt6
 	return said
 
 
-## Whether this tick's quiet neighbours are taken together (`sv_native_walk_rows`): the hull world files the cells alone and
+## Whether this tick's quiet neighbours are taken together: the hull world files the cells alone and
 ## nothing watches the rows one by one, as [method _pc_post]'s lean branch asks.
 func _spans_ready() -> bool:
 	return FcPlayer.walk_lean and FcPlayer.lean_tick and not _surf_after and not FcWeaponCensus.on \

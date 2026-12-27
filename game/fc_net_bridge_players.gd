@@ -45,8 +45,6 @@ var _own_id := -1
 var unsent := FcNetUnsent.new()
 ## Tells when the game's layers are others, null without gs-sim's class.
 var _layer_watch := _make_layer_watch()
-## [member _behaviours]' nets for the batched pull, refilled each tick.
-var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
 var _command_table: Dictionary = {}
 var _driven: Array[FcPlayerNet] = []
@@ -297,9 +295,8 @@ func ensure_game_ticked(tick: int) -> void:
 
 	# Every player's pull, in one gs-sim call.
 	var t_batch := Time.get_ticks_usec()
-	_pull_nets.assign(_behaviours.values())
-	if FcNetPullBatch.pull_all(_pull_nets, tick) > 0:
-		FcFrameProbe.add(&"srv_netpull", t_batch)
+	FcNetPullBatch.pull_all(_behaviours.values(), tick)
+	FcFrameProbe.add(&"srv_netpull", t_batch)
 	settled_tick = tick
 
 

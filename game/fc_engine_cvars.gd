@@ -10,17 +10,11 @@ const FcPlayerStack := preload("fc_player_stack.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
-const FcRosterFill := preload("fc_roster_fill.gd")
-const FcPostHeadPass := preload("fc_post_head_pass.gd")
-const FcNativeVitals := preload("fc_native_vitals.gd")
-const FcWalkHeld := preload("fc_walk_held.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
 const FcTraceMirror := preload("fc_trace_mirror.gd")
-const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcWeaponTickCvars := preload("fc_weapon_tick_cvars.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
-const FcNewerApi := preload("fc_newer_api.gd")
 
 
 ## The native/threaded switches of the bot and motor engines.
@@ -83,50 +77,8 @@ func _add_sim_pool_cvars() -> void:
 			FcSimPool.apply())
 
 
-## Which players finish their turns in runs of one gs-sim call.
-func _add_walk_cvars() -> void:
-	add_cvar("sv_native_walk_held", "1" if FcWalkHeld.enabled else "0",
-		"1: after a player whose motor script runs (a client's), the roster's gs-sim passes are asked for the players behind him (same states to the bit); 0: those are walked one by one",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcWalkHeld.enabled = new_value.to_float() >= 0.5)
-
-
-## The batched players' loop passes that answer the whole roster in one gs-sim call (activity, body gates, rows fill, post head).
-func _add_players_pass_cvars() -> void:
-	add_cvar("sv_native_post_head", "1" if FcPostHeadPass.enabled else "0",
-		"1: the batched players' loop answers every motor row's volume skip and hitbox scale in one gs-sim call (same states to the bit); 0: per player in script",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPostHeadPass.enabled = new_value.to_float() >= 0.5)
-	_add_walk_cvars()
-	add_cvar("sv_native_vitals", "1" if FcNativeVitals.enabled else "0",
-		"1: gs-sim owns each player's health regeneration and steps it on the ticks it is due (same health to the bit); 0: GSHealth.tick every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcNativeVitals.enabled = new_value.to_float() >= 0.5)
-	add_cvar("sv_native_fire", "1",
-		"1: a hitscan use's cones, recoil, pellets and bloom come from one gs-sim call (same shots to the bit); 0: the four calls it replaces",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			# By name: a gs-weapon older than level 85 has no such switch, and the write does nothing there.
-			FcNewerApi.script_of(&"GSWeaponHitscan").set(&"native_fire", new_value.to_float() >= 0.5))
-	add_cvar("sv_native_weapon_clock", "1",
-		"1: gs-sim counts a cooling weapon's held trigger while its spread state is lent, and script runs only the ticks something is due (same weapon to the bit); 0: script counts every tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			# By name: a gs-weapon older than level 86 has no such switch, and the write does nothing there.
-			FcNewerApi.script_of(&"GSWeaponArsenal").set(&"clock_loans", new_value.to_float() >= 0.5))
-	add_cvar("fc_post_head_script_rows", "1" if FcPlayer.head_script_rows else "0",
-		"1: a post-head row gs-sim did not answer (the body sat the tick out) takes the same fast head from the script's skip test (same states to the bit); 0: the script's whole head",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayer.head_script_rows = new_value.to_float() >= 0.5)
-
-
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
 func _add_hull_and_pvs_cvars() -> void:
-	_add_players_pass_cvars()
 	_add_motor_tick_cvars()
 	add_cvar("fc_bot_pvs", "1" if FcBotPvs.enabled else "0",
 		"1: a bot's sight ray is skipped where the map's PVS rules the pair out (same answers: those rays come back blocked); 0: every ray is cast",
@@ -138,17 +90,7 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotPvs.native = new_value.to_float() >= 0.5)
-	add_cvar("fc_spawn_native", "1" if FcSpawnPick.native else "0",
-		"1: the spawn occupancy count and gs-spawn's scatter pick run in gs-sim where its library has GSSimSpawnPick; 0: the script, to the same sites",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcSpawnPick.set_native(new_value.to_float() >= 0.5))
 	FcWeaponTickCvars.add_to(self)
-	add_cvar("fc_mechanics_native", "1" if FcPlayer.mechanics_native else "0",
-		"1: the batched tick asks gs-sim (GSSimVolumes, one call) which players are clear of every map volume and skips their pushes, ladders, water and pits; 0: gs-sim runs them for every player (the same states)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayer.mechanics_native = new_value.to_float() >= 0.5)
 	add_cvar("fc_drop_idle_skip", "1" if FcWeaponDropWiring.idle_keys_skip else "0",
 		"1: a player with no drop or use key down this tick or last only runs the auto pickup (its key holds are idle); 0: both keys step anyway",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

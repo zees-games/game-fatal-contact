@@ -6,7 +6,7 @@ const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcMapVisit := preload("../maps/fc_map_visit.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 
-## What a map's volumes mean for the players this tick (cvar [code]fc_mechanics_native[/code]): gs-sim's [code]GSSimVolumes[/code] marks the
+## What a map's volumes mean for the players this tick: gs-sim's [code]GSSimVolumes[/code] marks the
 ## batched players clear of every one ([method mark]), and [method visit] runs them on a player the server's native turn left over, or
 ## the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
 ## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Held by [code]headless_mechanics_native_parity[/code].

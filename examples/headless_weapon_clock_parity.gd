@@ -8,8 +8,8 @@ const FcPlayerRow := preload("../game/fc_player_row.gd")
 const FcRosterGuns := preload("../game/fc_roster_guns.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
-## `sv_native_weapon_clock`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
-## every tick (body, magazine, reserve, timers) and in the held count at the end, and so does a match that turns the cvar
+## gs-weapon's `clock_loans`: a held trigger counted by gs-sim plays the same bot match as the script's count, bit for bit
+## every tick (body, magazine, reserve, timers) and in the held count at the end, and so does a match that turns it
 ## over every second. The passes that end a gun's whole turn before the count is asked are off for these, and one more match
 ## with them on (the default) must be the script's too and end its guns in gs-sim. The clock's matches leave the bots' recoil
 ## compensation off: [method FcBots.recoil_row] reads the state of a firing bot's weapon each tick, and a read takes the loan
@@ -63,7 +63,7 @@ func _run() -> void:
 	_check(script[0].size() == int(SECONDS * TICK_RATE) + 1, "the match was played (%d digests)" % script[0].size())
 	_check(script[1] > 0, "shots were fired in it (%d rounds)" % script[1])
 	_check(lane[0] == script[0], "every tick's states and weapons are the script's to the bit", "first differing tick %d" % _first_diff(script[0], lane[0]))
-	_check(turned[0] == script[0], "and with the cvar turned over every second", "first differing tick %d" % _first_diff(script[0], turned[0]))
+	_check(turned[0] == script[0], "and with it turned over every second", "first differing tick %d" % _first_diff(script[0], turned[0]))
 	_check(shipped[0] == aimed[0] and (not native or ended > 0), "as shipped, with every pass on, it is the script's match and gs-sim ended the guns (%d)" % ended,
 		"first differing tick %d" % _first_diff(aimed[0], shipped[0]))
 	_completed += 1

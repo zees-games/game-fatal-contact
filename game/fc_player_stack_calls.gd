@@ -329,25 +329,16 @@ func _push_spawn_occupancy(director: GSSpawnDirector, except_key: String) -> voi
 	var by_id := {}
 	var counts := PackedInt32Array()
 
-	if FcSpawnPick.native and FcSpawnPick.has_kernel():
-		var site_at := PackedVector3Array()
-		site_at.resize(sites.size())
-		for i in sites.size():
-			site_at[i] = sites[i].position
-		counts = FcSpawnPick.occupancy(site_at, PackedVector3Array(standing), SPAWN_OCCUPIED_RADIUS)
+	var site_at := PackedVector3Array()
+	site_at.resize(sites.size())
+	for i in sites.size():
+		site_at[i] = sites[i].position
+	counts = FcSpawnPick.occupancy(site_at, PackedVector3Array(standing), SPAWN_OCCUPIED_RADIUS)
+	if counts.size() != sites.size():
+		return
 
 	for i in sites.size():
-		var site: GSSpawnSite = sites[i]
-		var count := 0
-
-		if counts.size() == sites.size():
-			count = counts[i]
-		else:
-			for at in standing:
-				if at.distance_to(site.position) <= SPAWN_OCCUPIED_RADIUS:
-					count += 1
-
-		by_id[site.id] = count
+		by_id[sites[i].id] = counts[i]
 
 	for site in sites:
 		site.occupants = maxi(0, by_id[site.id])

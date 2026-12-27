@@ -151,7 +151,7 @@ static func natives() -> Dictionary:
 	out["stamp"] = FcNativesStamp.tag()
 	out["status"] = FcPlayerStack.gs_sim_status()
 	out["fc_bot_pvs"] = ("native" if FcBotPvs.native and GSSim.has(&"pvs") else "script") if FcBotPvs.enabled else "off"
-	out["fc_spawn_native"] = ("native" if FcSpawnPick.has_kernel() else "batched sight") if FcSpawnPick.native else "off"
+	out["fc_spawn_native"] = "native" if FcSpawnPick.has_kernel() else "off"
 	return out
 
 

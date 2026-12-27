@@ -116,8 +116,6 @@ static func _fill_why() -> Array[String]:
 
 static func _turn_why() -> Array[String]:
 	var why: Array[String] = []
-	if not FcRosterTurn.enabled:
-		why.append("sv_native_turn_roster 0")
 	if not GSSim.has(&"roster_turn"):
 		why.append("gs-sim has no GSSimRosterTurn")
 	if FcPlayerBody.head_verify:

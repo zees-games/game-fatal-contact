@@ -211,9 +211,7 @@ static var head_verify := false
 static var head_fast: int = 0
 static var head_checked: int = 0
 static var head_misses: int = 0
-## Cvar fc_post_head_script_rows: 1 lets a row gs-sim did not answer (its motor slot did not run: the body sat the tick
-## out) take the same fast head from the script's own skip test and scale; 0 sends it down the script's whole head. [member head_script]: player ticks that did.
-static var head_script_rows := true
+## Player ticks whose row gs-sim did not answer (the body sat the tick out) and that took the fast head all the same.
 static var head_script: int = 0
 ## Floats per answered row (gs_sim_players::post_head OUT).
 const HEAD_OUT := 6
@@ -265,7 +263,7 @@ func _post_head_fast(tick: int) -> bool:
 			return false
 		skip = out[b + 1] == 1.0
 		k = out[b + 2]
-	elif head_script_rows and _volumes_clear_tick == tick:
+	elif _volumes_clear_tick == tick:
 		# No slot ran for the row (a far bot's body sat this tick out, body_delta): the script's own skip test and scale.
 		skip = _volumes_skip(tick, _tick_start)
 		if not skip:

@@ -1,6 +1,6 @@
 extends "imported_base.gd"
 
-## The map-volume skip (cvar `fc_mechanics_native`): gs-sim's `GSSimVolumes.clear_of` matches this suite's own slow test
+## The map-volume skip: gs-sim's `GSSimVolumes.clear_of` matches this suite's own slow test
 ## byte for byte over seeded boxes and points, and on a converted map running the volumes (`GSSimMapPlaces.visit`) on a
 ## player marked clear changes nothing and finds no pit.
 

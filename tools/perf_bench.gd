@@ -32,7 +32,6 @@ var _brain_us := false
 var _weapon_us := false
 ## `--ctl-native 0|1`: the ctl_native cvar (FcPlayer.body_cols and GSFpsController.direct_getters) for an A/B of the controller's direct reads.
 ## `--post-rows-lean 0|1`: the fc_post_rows_lean cvar (FcPlayer.post_rows_lean) for an A/B of the post lane's reused rows and idle scatter.
-## `--post-head-script-rows 0|1`: the fc_post_head_script_rows cvar (FcPlayer.head_script_rows): sat-out bodies' fast post-head.
 var _tick := 0
 var _max_steps := -1
 ## `--fine 0`: no sub-spans inside a system (FcFrameProbe.fine), so a report matches one from before they were on by default.
@@ -150,13 +149,11 @@ func _ready() -> void:
 	cuts.idle_quads = int(args.get("cut-idle-quads", 0)) != 0
 	preload("../game/fc_client_prewarm.gd").prewarm_weapons_enabled = int(args.get("prewarm", 1)) != 0
 
-## Server tick lane switches: `--post-rows-lean`, `--post-head-script-rows`, `--weapon-native`, `--wall-bound` (each 0|1).
+## Server tick lane switches: `--post-rows-lean`, `--weapon-native`, `--wall-bound` (each 0|1).
 func _sim_lane_flags() -> void:
 	say("brain: %s" % ("native" if FcPlayerStack.brain_native() else "none"))
 	if args.has("post-rows-lean"):
 		preload("../game/fc_player_idle.gd").post_rows_lean = int(args["post-rows-lean"]) != 0
-	if args.has("post-head-script-rows"):
-		preload("../game/fc_player_sim.gd").head_script_rows = int(args["post-head-script-rows"]) != 0
 	if args.has("weapon-native"):
 		AwWeaponRig.native_spread = int(args["weapon-native"]) != 0
 	say("weapon spread: %s" % ("native" if AwWeaponRig.native_spread_active() else "script"))

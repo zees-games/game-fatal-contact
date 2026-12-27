@@ -177,9 +177,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--gateab":
 				_cellab = int(args[i + 1])
 				_ab_gate = _cellab > 0
-			"--walkab":
-				_cellab = int(args[i + 1])
-				_ab_walk = _cellab > 0
 			"--idlegate": GSWeaponBehaviour.idle_gate = int(args[i + 1])
 			# --engaged 1: the firefight preset (dm_box, everyone spawned and respawned), so the bots meet within seconds.
 			"--engaged":
