@@ -10,6 +10,8 @@ const FcMapDirector := preload("../game/fc_map_director.gd")
 const FcContentGroups := preload("../game/fc_content_groups.gd")
 const FcClientView := preload("../game/fc_client_view.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
+const FcModes := preload("../game/fc_modes.gd")
+const FcVoteSource := preload("../game/fc_vote_source.gd")
 
 ## An arena map delivered the way a player gets it: published as a signed pack, fetched by a
 ## real [GSCloudClient], mounted, and built from the mount alone.
@@ -44,9 +46,9 @@ const STAGE := "res://.godot/fc_delivered_stage"
 var PACK_ROOT := "user://fc_pack_maps_check_%d" % OS.get_process_id()
 ## Where the per-map groups section publishes and mounts its stand-in pack.
 var GROUPS_ROOT := "user://fc_map_groups_check_%d" % OS.get_process_id()
-const SECTIONS := 9
+const SECTIONS := 10
 ## Without a frame; two more with `--shot`.
-const CHECKS := 43
+const CHECKS := 49
 ## The groups section's mount checks, skipped (and not expected) on a gs-cloud before API 22.
 const GROUP_MOUNT_CHECKS := 5
 
@@ -85,6 +87,7 @@ func _run() -> void:
 	_test_legacy_mount()
 	_test_game_pack_leaves_maps_out()
 	_test_solo_start_map()
+	_test_unmounted_modes()
 	var source_manifest := FcImportedMaps.manifest_path(MAP)
 
 	if source_manifest.is_empty():
@@ -128,6 +131,40 @@ func _test_solo_start_map() -> void:
 	_check(FcClientView._solo_start_map() == "", "a start map that is not a map id is ignored")
 	GSRegistry.unregister(&"gs_solo")
 	solo.queue_free()
+	_done()
+
+
+## A published map not downloaded yet is listed, in the M menu and on a server's ballot, under the modes the
+## maps repositories say it hosts (`fc_published_packs.json`): a control point game offers the other CP maps.
+func _test_unmounted_modes() -> void:
+	_section("an unmounted delivered map is listed by its published modes")
+	var catalogue := GSMapCatalogue.new()
+
+	for id in ["anvil", "alley"]:
+		var key := ""
+
+		for published in FcMaps.STANDALONE_KEYS:
+			if published.get_slice("@", 0).get_file() == id:
+				key = published
+
+		_check(key != "" and catalogue.add(FcMaps.delivered_def(key)).ok, "%s is a published pack" % id, key)
+
+	var cp := FcMode.control_point()
+	var rows: Array = FcMaps.menu_rows(catalogue, &"dm_atrium", cp, FcModes.all())
+	var listed := rows.map(func(row: Dictionary) -> String: return str(row["id"]))
+	_check(listed.has("map:anvil") and not listed.has("map:alley"), "the menu lists the CP map and not the other one",
+		str(listed))
+	var game := FcGame.new()
+	game.mode = cp
+	var ballot := FcVoteSource.of(catalogue, null, game).choices().map(func(choice: GSVoteChoice) -> String: return str(choice.id))
+	_check(ballot.has("map:anvil") and not ballot.has("map:alley"), "and so does the server's ballot", str(ballot))
+	var fetched := GSResult.success(null)
+	_check(FcMaps.hosted(fetched, catalogue, &"anvil", cp).ok and not FcMaps.hosted(fetched, catalogue, &"alley", cp).ok,
+		"a fetched map that cannot host the solo pick is refused")
+	game.mode = FcMode.free_for_all(4)
+	var all := FcVoteSource.of(catalogue, null, game).choices().map(func(choice: GSVoteChoice) -> String: return str(choice.id))
+	_check(all.has("map:anvil") and all.has("map:alley"), "both are on a free-for-all ballot", str(all))
+	game.free()
 	_done()
 
 

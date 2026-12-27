@@ -136,7 +136,9 @@ func _change_covered(id: StringName, picked_mode: StringName) -> GSResult:
 	var _listed := await _catalogue_sliced()
 	FcLoadTimeline.mark("change: maps listed")
 	if text.begins_with("map:"):
-		var fetched := await _fetch_picked(StringName(text.substr(4)))
+		if String(picked_mode).begins_with("mode:"):
+			mode = FcModes.by_id(StringName(String(picked_mode).substr(5)))
+		var fetched: GSResult = FcMaps.hosted(await _fetch_picked(StringName(text.substr(4))), _catalogue(), StringName(text.substr(4)), mode if mode != null else game.displayed_mode())
 		FcLoadTimeline.mark("change: map fetched")
 		if not fetched.ok:
 			return fetched
@@ -145,8 +147,6 @@ func _change_covered(id: StringName, picked_mode: StringName) -> GSResult:
 		if not built.ok:
 			return built
 		map = built.value
-		if String(picked_mode).begins_with("mode:"):
-			mode = FcModes.by_id(StringName(String(picked_mode).substr(5)))
 	elif text.begins_with("mode:"):
 		mode = FcModes.by_id(StringName(text.substr(5)))
 		if mode == null:

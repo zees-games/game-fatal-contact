@@ -178,7 +178,7 @@ func _run_part3(red: int, blue: int) -> void:
 	# The web build gets the map as a delivered pack, whose def knows only its key until it is mounted.
 	var listed := ["ffa", "tdm", "ctf", "gungame", "cp"]
 	var delivered := FcMaps.delivered_def("gamemann/cp-orange-x3@1.0.7")
-	_check(_offered(delivered) == ["ffa", "tdm", "gungame"], "a delivered def not yet mounted offers the modes about the players, team deathmatch included (no objective modes)", str(_offered(delivered)))
+	_check(_offered(delivered) == listed, "a delivered def not yet mounted offers the modes the published table lists for it", str(_offered(delivered)))
 	_check(delivered.display_name == "Cp Orange X3" and FcMaps.pretty_name("gamemann/fc-surf-dm-maps-surf_a@1.0") == "Surf A",
 		"a delivered map is listed by a name, not its package id", delivered.display_name)
 	FcMaps.refresh_delivered_meta(delivered)

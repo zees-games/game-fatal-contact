@@ -124,12 +124,23 @@ static func _start_row(id: StringName, modes: Dictionary) -> Dictionary:
 	return row
 
 
+## [method _published_modes], read once: the pickers ask for every one of ~200 maps.
+static var _modes_table: Dictionary = {}
+static var _modes_read := false
+
+
 ## map id -> the modes it hosts, comma separated, as `tools/sync_published_packs.py` read them from the maps repositories.
+# hot-script: menu the start menu and map pickers, read once
 static func _published_modes() -> Dictionary:
+	if _modes_read:
+		return _modes_table
+
+	_modes_read = true
 	var file := FcPaths.rebase("res://game/fc_published_packs.json")
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file)) if FileAccess.file_exists(file) else null
 	var modes: Variant = (parsed as Dictionary).get("modes") if parsed is Dictionary else null
-	return modes if modes is Dictionary else {}
+	_modes_table = modes if modes is Dictionary else {}
+	return _modes_table
 
 
 ## [method catalogue] a few maps a frame: reading 100-odd manifests at once was a 156 ms frame on staging02.

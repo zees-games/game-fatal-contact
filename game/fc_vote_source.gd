@@ -215,8 +215,8 @@ func apply_with_mode(id: StringName, mode_id: StringName) -> GSResult:
 	var def: GSMapDef = catalogue.get_map(StringName(map_text.substr(MAP_PREFIX.length()))) if catalogue != null else null
 	if mode == null or def == null:
 		return GSResult.fail(GSError.CODE_INVALID, "There is no such map or mode.", "%s / %s" % [map_text, mode_text])
-	# A delivered map not mounted here yet lists no modes (its manifest is in the pack), so asking now refused
-	# Control Point on cp-balloon-race and omaha-v2 that the client's menu offered: the session asks again once mounted.
+	# A delivered map not mounted here and not in the published modes table lists none (its manifest is in the pack),
+	# so it cannot be judged yet: the session asks again once mounted.
 	var unread := FcMaps.is_delivered(def) and not def.meta.has("modes")
 	if not unread and not FcMaps.supports_mode(def, mode):
 		return GSResult.fail(GSError.CODE_INVALID, "%s cannot host %s." % [def.name_or_id(), mode.display_name])

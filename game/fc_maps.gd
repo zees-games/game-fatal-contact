@@ -136,8 +136,8 @@ static func mounted_versions(content: GSContentIndex) -> Dictionary:
 ## a megabyte to five each and a server that fetched every one at boot would sit
 ## unreachable while it did, so a pack is fetched when the map is changed to
 ## (`FcMapSession`), as game-airdrift fetches its own. So the def says what the key says
-## — id, content id, version — and nothing measured: no spawn count, no size, untagged, so
-## the team modes are refused by the existing rule and the box-built modes by `imported`.
+## — id, content id, version — and nothing measured: no spawn count, no size, untagged. The one thing added is
+## the modes the published table lists for the id; a map not in it is refused the box-built modes by `imported`.
 ##
 ## [b]The version is the pack's, not the manifest's hash.[/b] A local import is hashed
 ## because nobody versions a link; a pack is versioned by whoever published it, the server
@@ -149,6 +149,7 @@ static func mounted_versions(content: GSContentIndex) -> Dictionary:
 ## [FcMap] is built from, and inside the pack's own content — which is what lets a client
 ## that has never heard of the map accept it (`GSMapSyncClient` takes an unknown map only
 ## when its scene is under its mount). Null when the key is not `<owner>/<id>@<version>`.
+# hot-script: menu the def a map picker or ballot lists before the pack is mounted
 static func delivered_def(key: String) -> GSMapDef:
 	var def := GSMapDef.from_content_key(key)
 
@@ -174,6 +175,14 @@ static func delivered_def(key: String) -> GSMapDef:
 		"teams": true,
 		"movement": "surf",
 	}
+	# The manifest is in the pack, so until it is mounted the published table says what the map hosts: without it a
+	# control point game's pickers left out every CP map not yet downloaded. A map not in the table lists none.
+	var listed: Dictionary = _published_modes()
+	var id := String(def.id)
+
+	if listed.has(id):
+		def.meta["modes"] = Array(str(listed[id]).split(",", false))
+
 	# The CDN's maps are the game's suggestions: the "Show suggested maps" setting hides them from the pickers.
 	var _marked := GSMapSuggested.mark(def)
 	return def
@@ -299,8 +308,20 @@ static func predownload(catalogue: GSMapCatalogue, loader: GSMapLoader, allow_la
 	return {"fetched": fetched, "failed": failed}
 
 
-## Fills a mounted delivered map's listing from its manifest, as `_imported_def_for` does for a linked one: the key alone
-## cannot say which modes the map lists or whether it lays an objective, so until then only the modes about the players are offered (team deathmatch among them: every map hosts it).
+## [param fetched] unless it succeeded for a delivered map that cannot host [param mode]: the solo picker listed it by
+## the published table before its download, and the mounted manifest has the last word, as on a server.
+# hot-script: menu the solo map picker, once per pick
+static func hosted(fetched: GSResult, catalogue: GSMapCatalogue, id: StringName, mode: FcMode) -> GSResult:
+	var def := catalogue.get_map(id)
+
+	if not fetched.ok or mode == null or not is_delivered(def) or supports_mode(def, mode):
+		return fetched
+
+	return GSResult.fail(GSError.CODE_INVALID, "%s cannot host %s." % [def.name_or_id(), mode.display_name])
+
+
+## Fills a mounted delivered map's listing from its manifest, as `_imported_def_for` does for a linked one, over what
+## [method delivered_def] took from the published table: the manifest also says which listed modes it cannot play.
 static func refresh_delivered_meta(def: GSMapDef) -> void:
 	var map: FcMap = FcMap.imported(def.id, true) if def != null else null
 
