@@ -45,6 +45,9 @@ func attach(p_game: Node, projectiles: RefCounted) -> void:
 	var rows := FcProjectileRows.new()
 	projectiles.set(&"_rows", rows)
 	_native = rows.native
+	# An analytic map's script world holds no vehicles: the flights ask physics for them (gs-sim API 198).
+	if _native.has_method(&"set_bodies"):
+		_native.call(&"set_bodies", game)
 	_native.call(&"mine_kind", MINE, ARM_SECONDS, COS_HALF, RANGE, LIFT)
 	for kind: StringName in SEEKERS:
 		var flight: Array = SEEKERS[kind]
