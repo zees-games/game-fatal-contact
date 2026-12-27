@@ -59,6 +59,8 @@ A point is taken by standing in its cylinder: gs-objective's capture curve, so a
 
 When one side holds every point (`all_captured`) that is the round's point, credited to the last capper on that side; kills score nothing. The mode's score limit is 1, so the sweep ends the match; `fc_scorelimit` is a frag limit and does not apply here (`FcMode.control_point(limit)` sets the sweeps), and every point goes back to its starting owner each time the match goes live. Captures and sweeps are announced in chat and raise `FcGameState.cp_seen` for the presentation's sound. Clients get the points as the CTF event (the two layouts never run together): the manager's wire, at most eight times a second on a change and every two seconds otherwise.
 
+Every point also wears a marker in the world (`fc_cp_view.gd`): a diamond over it with its number, in its owner's colour (grey when neutral), seen through walls with the team-mate glow. The HUD's slow refresh keeps it up (`FcCpView.follow`); nothing runs per frame.
+
 The HUD row under the score strip (`fc_hud_control_points.gd`) draws one disc per point in line order in its owner's side colour, an arc of the capturing side's colour for progress, and a slash over a point neither side may start. Bots play it: `FcControlPoints.front` is the point being captured, else the next point of the side holding more, and both sides' bots go there (to take or to defend it) through the same objective hook as king of the hill.
 
 A map hosts `cp` when its manifest lists `cp` in `modes` and has a `control_points` list ([control-points](control-points.md) has the schema). A built-in map gets three points along its longest axis. Checked by `headless_control_point`, which also has bots take all five points of `cp-orange-x3`.

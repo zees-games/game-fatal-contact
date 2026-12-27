@@ -11,6 +11,7 @@ const FcMode := preload("../game/fc_mode.gd")
 const FcModes := preload("../game/fc_modes.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcControlPoints := preload("../game/fc_control_points.gd")
+const FcCpView := preload("../game/fc_cp_view.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcMapControlPoints := preload("../maps/fc_map_control_points.gd")
@@ -144,6 +145,14 @@ func _test_scripted() -> void:
 	_check(rows.size() == 3 and int(rows[1]["owner"]) == FcControlPoints.RED and not bool(rows[2]["locked"]),
 		"the HUD rows read the line: three, the middle red, blue's end open", str(rows))
 	hud.free()
+
+	var view := FcCpView.new()
+	add_child(view)
+	view.present(manager)
+	var held := view.get_child(1) as MeshInstance3D
+	_check(view.get_child_count() == 3 and (held.material_override as StandardMaterial3D).albedo_color.r > 0.9,
+		"a see-through marker over each point, the middle in red's colour")
+	view.queue_free()
 
 	var text := game.objectives.ctf_wire_text(game.current_tick(), true)
 	var client := _new_game(FcMap.dm_atrium(), false)

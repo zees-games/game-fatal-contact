@@ -4,6 +4,7 @@ extends "fc_hud_build.gd"
 const FcFlagView := preload("fc_flag_view.gd")
 const FcHudAppPoints := preload("fc_hud_app_points.gd")
 const FcControlPoints := preload("fc_control_points.gd")
+const FcCpView := preload("fc_cp_view.gd")
 const FcMode := preload("fc_mode.gd")
 const Spans := preload("fc_process_spans.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
@@ -174,6 +175,7 @@ func _present_slow() -> void:
 		objective_label.text = _objective_line()
 	if control_points != null:
 		control_points.present(control_point_rows())
+	FcCpView.follow(game.objectives)
 	if carry_label != null:
 		var carrying := carrying_flag_text()
 		carry_label.text = carrying
