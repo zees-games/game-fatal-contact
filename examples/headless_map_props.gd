@@ -1,6 +1,6 @@
 extends "lossy_base.gd"
 
-const EXPECTED_CHECKS := 46
+const EXPECTED_CHECKS := 48
 const EXPECTED_SECTIONS := 9
 const MAP := &"dm-morpheus"
 const SHOOTER := 9101
@@ -53,6 +53,15 @@ func _join(label: String) -> Dictionary:
 	return made
 
 
+func _leave(label: String) -> void:
+	var gone: Dictionary = _clients[label]
+	(gone["link"] as GSClientLink).disconnect_from_server("test over")
+	await get_tree().process_frame
+	(gone["side"] as Node).queue_free()
+	var _was := _clients.erase(label)
+	await get_tree().process_frame
+
+
 func _teardown() -> void:
 	for label: String in _clients:
 		var link: GSClientLink = _clients[label]["link"]
@@ -77,9 +86,15 @@ func _lift(game: FcGame) -> void:
 	if game.map_props == null:
 		return
 	for body: RigidBody3D in game.map_props.field.bodies():
-		body.collision_layer = 0
-		body.collision_mask = 0
+		_lift_body(body)
 		body.set_meta(&"disaster_immune", true)
+		# A prop that comes back in a new round is solid again. Deferred is still ahead of the physics step.
+		var _on := body.visibility_changed.connect(_lift_body.bind(body), CONNECT_DEFERRED)
+
+
+static func _lift_body(body: RigidBody3D) -> void:
+	body.collision_layer = 0
+	body.collision_mask = 0
 
 
 func _follow(record: Dictionary) -> GSPropPhysField:
@@ -127,6 +142,8 @@ static func _still_solid(roots: Array) -> int:
 func _body(a: Dictionary) -> void:
 	_section("both ends build the map's props")
 	_check(_game.change_map(FcMap.by_id(MAP)).ok, "the server moves to %s" % MAP)
+	# The module does this when its map changer changes the map; the game was told directly here.
+	FcMapLayer.open(_module().net, String(MAP))
 	# No warmup or countdown: nobody can be hurt in either.
 	_game.match_node.rules.warmup_sec = 0.0
 	_game.match_node.rules.countdown_sec = 0.0
@@ -219,8 +236,12 @@ func _afterwards(field: GSPropPhysField, copy: GSPropPhysField) -> void:
 	_game.map_props.reset()
 	_check(_gone(field).is_empty(), "every prop is back on the server")
 	_check(await _until(func() -> bool: return _gone(copy).is_empty(), RELIABLE_SECONDS), "and on the client", str(_gone(copy)))
+	await _wait_game(1.0)
+	_check(_gone(field).is_empty(), "and stays there", str(_gone(field)))
 	_done()
 
+	# One client from here: an edit is told to every layer in the process, and a second client's would answer for the first's.
+	await _leave("B")
 	await _edited(_clients["A"])
 	await _blown(_clients["A"])
 
@@ -250,6 +271,19 @@ func _alike(client: FcGame) -> bool:
 	return _gone(here) == _gone(there)
 
 
+## What [method _alike] compares, for a failed check's line.
+func _both(client: FcGame) -> String:
+	var here := _field_of(_game)
+	var there := _field_of(client)
+	if here == null or there == null:
+		return "no props on %s" % ("the server" if here == null else "the client")
+	var differ: Array[int] = []
+	for i in mini(here.bodies().size(), there.bodies().size()):
+		if _shapes(here.bodies()[i]) != _shapes(there.bodies()[i]):
+			differ.append(i)
+	return "%d and %d, broken %s and %s, other shapes %s" % [here.bodies().size(), there.bodies().size(), _gone(here), _gone(there), differ]
+
+
 ## Whether the client's copy of prop [param id] goes where the server's is pushed: only when it took the state of this build.
 func _follows(client: FcGame, id: int) -> bool:
 	var body: RigidBody3D = _field_of(_game).bodies()[id]
@@ -257,7 +291,12 @@ func _follows(client: FcGame, id: int) -> bool:
 	body.apply_central_impulse(Vector3.UP * body.mass * 4.0)
 	await _wait_game(0.3)
 	var there: Node3D = _field_of(client).bodies()[id]
-	await _until(func() -> bool: return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1, 8.0)
+	var landed := func() -> bool:
+		return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1
+	await _until(func() -> bool: return not is_instance_valid(body) or not is_instance_valid(there) or landed.call(), 8.0)
+	if not is_instance_valid(body) or not is_instance_valid(there):
+		print("    built again while prop %d moved" % id)
+		return false
 	print("    prop %d went %.2f m, the copy is %.3f m off" % [id, body.global_position.distance_to(was), there.global_position.distance_to(body.global_position)])
 	return there.global_position.distance_to(body.global_position) < 0.1 and there.global_position.distance_to(was) > 0.005
 
@@ -281,7 +320,7 @@ func _edited(a: Dictionary) -> void:
 	var still := _edit(int(barrel["prop"]), barrel["model"], barrel["at"], false)
 	_check(hull.disabled and layers.layer.apply_ops([still]).ok, "a barrel is made static")
 	_check(await _until(func() -> bool: return _field_of(client).bodies().size() == count - 1 and _alike(client), RELIABLE_SECONDS),
-		"both ends have one fewer", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+		"both ends have one fewer", _both(client))
 	_check(not hull.disabled, "and its hull is solid again")
 	_check(await _follows(client, 0), "the client follows the server's new build")
 
@@ -291,10 +330,10 @@ func _edited(a: Dictionary) -> void:
 	var loose := _edit(9000, "models/test/loose.mdl", [box[0], box[1], box[2]], PropPhys.edited(null, "phys_on", true),
 		{"yaw": 0.0, "box": {"centre": [box[0], box[1], box[2]], "size": [box[3], box[4], box[5]], "yaw": 0.0}})
 	_check(copy.layer.apply_ops([loose]).ok, "a static prop is made loose, on the client's end first")
-	await _wait_game(0.5)
-	_check(_field_of(client).bodies().size() == count and _field_of(_game).bodies().size() == count - 1, "which builds it alone")
-	_check(layers.layer.apply_ops([loose]).ok and await _until(func() -> bool: return _alike(client), RELIABLE_SECONDS),
-		"the server builds the same", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+	var _built := await _until(func() -> bool: return _field_of(client).bodies().size() == count, 5.0)
+	_check(_field_of(client).bodies().size() == count and _field_of(_game).bodies().size() == count - 1, "which builds it alone", _both(client))
+	_check(layers.layer.apply_ops([loose]).ok and await _until(func() -> bool: return _field_of(_game).bodies().size() == count and _alike(client), RELIABLE_SECONDS),
+		"the server builds the same", _both(client))
 	_check((found["shape"] as CollisionShape3D).disabled, "its hull is no longer the map's")
 	_check(await _follows(client, 0), "and the client follows that build too")
 
@@ -316,7 +355,7 @@ func _placed(client: FcGame, layers: GSGameMapLayers, solid: Node3D, count: int)
 	item["phys"] = PropPhys.edited(null, "phys_on", true)
 	var set_it := layers.layer.apply_ops([{"op": "set", "kind": "props", "id": id, "item": item}])
 	_check(set_it.ok and await _until(func() -> bool: return _field_of(client).bodies().size() == count + 1 and _alike(client), RELIABLE_SECONDS),
-		"a placed crate is one more on both ends", "%d and %d" % [_field_of(_game).bodies().size(), _field_of(client).bodies().size()])
+		"a placed crate is one more on both ends", _both(client))
 	var rows := FcPropHulls.rows_on(solid)
 	_check(str((rows[-1] as Dictionary).get("layer")) == id, "in a row the level does not draw")
 	var _gone_now := layers.layer.apply_ops([{"op": "unset", "kind": "props", "id": id}])
