@@ -23,9 +23,8 @@ const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const STATE_API := 9
 const TICK_API := 12
 const GSW_LEVEL := 88
-## `GSSimPlayerState`'s level with `moved_commands`, and its buttons for a player not asked about.
+## `GSSimPlayerState`'s level with `moved_commands`.
 const COMMANDS_API := 12
-const COMMAND_NONE := -9223372036854775807 - 1
 ## `GSSimPlayerState`'s level with `leave_walk`.
 const LEAVE_API := 14
 const QUIET_LEAVE_API := 15
@@ -44,7 +43,7 @@ const WALK_TURNS := 16
 
 ## cvar sv_native_walk_rows: 1 asks gs-sim about every player's turn from its own rows, 0 asks each player in script.
 static var enabled := true
-## cvar sv_native_walk_commands: 1 has gs-sim say whose command moved, 0 compares each player's in script.
+## cvar sv_native_walk_commands: 1 has gs-sim say whose command moved, 0 leaves the lanes and turns to the script's passes.
 static var commands := true
 ## cvar sv_native_walk_leave: 1 has gs-sim say what each settled turn it took still changes on the player, 0 writes it all.
 static var leaves := true
@@ -71,25 +70,17 @@ static var passes: int = 0
 var answered: int = -1
 ## Whether gs-sim's walk queues the spreads of the settled turns it takes in that tick.
 var queues := false
-## Whether gs-sim called a turn settled that [method _stamp] did not: its queued spread must be withdrawn.
+## Whether gs-sim called a turn settled that the stamp did not: its queued spread must be withdrawn.
 var overruled := false
 ## Whether that tick's weapon turns come after the walk, so its answers are about the bodies alone.
 var bodies := false
 var _ruled: Object = null
 ## The mechanics of the map last seen: a new object is every gate's business.
 var _mechanics: FcMapMechanics = null
-var _asked: Array[FcPlayerBody] = []
-var _asked_at := PackedInt32Array()
-## One byte per [member _asked]: marked clear of the map's volumes this tick with a body inside the prefilter's reaches.
-var _clear := PackedByteArray()
-## Each roster player's buttons and wanted slot, as `moved_commands` takes them.
-var _commands := PackedInt64Array()
 ## Each roster player's view pitch, NaN for one not asked about; empty where script keeps the views.
 var _pitches := PackedFloat64Array()
-## Each roster player's yaw where the body rests this tick, NaN for the others.
-var _yaws := PackedFloat64Array()
 var _roster := FcRosterWalk.new()
-## The native reads of this tick ([code]GSSimRosterWalk[/code]), null while script walks the players.
+## The native reads of this tick ([code]GSSimRosterWalk[/code]), null in a tick it refused.
 var _loops: Object = null
 
 
@@ -147,13 +138,8 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	if views:
 		var _r := _pitches.resize(ids.size())
 		_pitches.fill(NAN)
-	_asked.clear()
-	_asked_at.clear()
-	_clear.clear()
 	_push_stale(ids, players, rows, state)
 	if not _push_native(tick, ids, players, rows, pairs, state, lanes, map):
-		_push(tick, ids, players, rows, pairs, state, lanes, map)
-	if _asked_at.is_empty():
 		return false
 	if FcSpreadPass._cooling:
 		how |= WALK_COOLING
@@ -162,7 +148,7 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 		how |= WALK_SPREADS
 	if bodies:
 		how = 2 | WALK_TURNS
-		_tell_rests(tick, ids.size(), motor_rows, state)
+		var _rests: bool = state.tell_rests(tick, _loops.rests(motor_rows, NO_MOTOR))
 	var bottom := map.bounds.position.y if map.is_imported() and not map.spawns.is_empty() else -INF
 	var told_views := views and FcWalkViews.tell(state, tick, _pitches)
 	var out := FcSettledPass.rows_of(state.run_walk(tick, how, map.get_instance_id(), bottom, prefilter.volumes()))
@@ -175,13 +161,9 @@ func run(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array
 	var aims := not bodies and _aims_ok and FcWalkAims.enabled
 	if aims:
 		FcWalkAims.begin(motors)
-	if _loops != null:
-		overruled = _loops.stamp(tick, out, FcSettledPass.OUT, told, aims, FcWalkAims.WIDTH)
-		if aims:
-			FcWalkAims.ask_all(_loops.aim_rows(), _loops.aim_pitches())
-	else:
-		_stamp(tick, out, told, aims)
+	overruled = _loops.stamp(tick, out, FcSettledPass.OUT, told, aims, FcWalkAims.WIDTH)
 	if aims:
+		FcWalkAims.ask_all(_loops.aim_rows(), _loops.aim_pitches())
 		FcWalkAims.run(state, FcPlayerBody.eye_height(), tick if told_views else -1)
 	answered = tick
 	passes += 1
@@ -198,8 +180,8 @@ func _push_stale(ids: Array[int], players: Dictionary, rows: PackedInt32Array, s
 			player.state_row.push_stale()
 
 
-## [method _push] with the players read by gs-sim: script writes only the guards and gates that changed. False, with nothing
-## a second walk minds, when it must read them all: commands not told in one call, guards compared, a player of its own kind.
+## Tells gs-sim what changed since the last tick: it reads the players, script writes only the guards and gates that changed.
+## False when it does not answer: nobody to ask, commands not told in one call, guards compared, a player of its own kind.
 func _push_native(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
 		lanes: FcLanePass, map: FcMap) -> bool:
 	_loops = null
@@ -228,13 +210,13 @@ func _push_native(tick: int, ids: Array[int], players: Dictionary, rows: PackedI
 		native.again(stale, tick)
 	_loops = native
 	FcRosterWalk.passes += 1
-	_asked_at = native.asked()
-	if _asked_at.is_empty():
-		return true
+	var asked: PackedInt32Array = native.asked()
+	if asked.is_empty():
+		return false
 	if not _pitches.is_empty():
 		_pitches = native.pitches()
-	lanes.rule(state, (players[ids[_asked_at[0]]] as FcPlayerBody).arsenal)
-	_push_moved(state.moved_told(_asked_at, GSWeaponCommand.BUTTON_AIM, FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane), ids, players, pairs)
+	lanes.rule(state, (players[ids[asked[0]]] as FcPlayerBody).arsenal)
+	_push_moved(state.moved_told(asked, GSWeaponCommand.BUTTON_AIM, FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane), ids, players, pairs)
 	FcWalkTold.passes += 1
 	return true
 
@@ -245,71 +227,6 @@ func _push_moved(moved: PackedInt32Array, ids: Array[int], players: Dictionary, 
 	for i in moved:
 		var player: FcPlayerBody = players[ids[i]]
 		player.state_row.push_told(player.weapons, pairs[i][1], cooling)
-
-
-## Writes what changed since the last tick: commands, protection and gates.
-func _push(tick: int, ids: Array[int], players: Dictionary, rows: PackedInt32Array, pairs: Array, state: Object,
-		lanes: FcLanePass, map: FcMap) -> void:
-	var cooling := FcPlayerBody.weapon_cooling_row and FcPlayerBody.cooling_lane
-	var turned: bool = map.mechanics != _mechanics
-	_mechanics = map.mechanics
-	var compare := not FcPlayerRow.guard_on_write
-	var ask := commands and _commands_ok
-	var views := not _pitches.is_empty()
-	var told: bool = ask and FcWalkTold.live != null and FcWalkTold.live == state
-	if ask and not told and _commands.size() != ids.size() * 2:
-		var _r := _commands.resize(ids.size() * 2)
-	for i in range(ids.size()):
-		var player: FcPlayerBody = players[ids[i]]
-		var row: FcPlayerRow = player.state_row
-		if turned:
-			row.gate_moved()
-		if rows[i] < 0 or not player.weapons.is_ready():
-			if ask and not told:
-				_commands[i * 2] = COMMAND_NONE
-			continue
-		if views:
-			_pitches[i] = player.controller.state.pitch
-		lanes.rule(state, player.arsenal)
-		if not told:
-			var fire: GSWeaponCommand = pairs[i][1]
-			if ask:
-				_commands[i * 2] = fire.buttons
-				_commands[i * 2 + 1] = fire.slot
-			else:
-				row.push_told(player.weapons, fire, cooling)
-		if compare or not row.guard_linked:
-			row.push_guard()
-		var clear := player.head_gate(tick) == 1.0
-		if row.gate_stale or player._head_rev != row.gate_rev:
-			_push_gate(player, row)
-		_asked.append(player)
-		var _a := _asked_at.append(i)
-		var _c := _clear.append(int(clear))
-	if ask:
-		# A knife's wind-up may have let go of the aim key since the command was told.
-		var moved: PackedInt32Array = state.moved_told(_asked_at, GSWeaponCommand.BUTTON_AIM, cooling) if told \
-				else state.moved_commands(_commands, cooling)
-		if told:
-			FcWalkTold.passes += 1
-		_push_moved(moved, ids, players, pairs)
-
-
-## Names the players whose body rests, unless a script changed one since gs-sim's row was written.
-func _tell_rests(tick: int, n: int, motor_rows: PackedInt32Array, state: Object) -> void:
-	if _loops != null:
-		var _n: bool = state.tell_rests(tick, _loops.rests(motor_rows, NO_MOTOR))
-		return
-	if _yaws.size() != n:
-		var _r := _yaws.resize(n)
-	_yaws.fill(NAN)
-	for k in range(_asked.size()):
-		var i := _asked_at[k]
-		if motor_rows[i] == NO_MOTOR:
-			var body := _asked[k].controller.state
-			if not body.batch_dirty:
-				_yaws[i] = body.yaw
-	var _t: bool = state.tell_rests(tick, _yaws)
 
 
 ## [method FcSettledPass._body_may] and [method FcPlayerBody.head_gate] without what the tick decides (the light button, the
@@ -327,30 +244,6 @@ func _push_gate(player: FcPlayerBody, row: FcPlayerRow) -> void:
 	if player._flashlight_held:
 		flags |= GATE_LIGHT_HELD
 	row.push_gate(flags, player._head_ratio, player._fall_out_depth, player.hull_slot, map.get_instance_id() if map != null else 0, player._head_rev)
-
-
-## Hands each asked player his lane ([param told]) and his turn ([param out]), as [method FcSettledPass.run] leaves them.
-## [param aims]: ask [FcWalkAims] for the quiet ones whose weapon needs its whole tick.
-func _stamp(tick: int, out: PackedFloat64Array, told: PackedInt32Array, aims: bool) -> void:
-	overruled = false
-	for k in range(_asked.size()):
-		var i := _asked_at[k]
-		var player := _asked[k]
-		var row := player.state_row
-		# The row of a weapon gs-sim ticks is not kept current here: a turn handed back to script asks its lane itself.
-		if not player.rust_turn:
-			row.lane = told[i]
-			row.lane_tick = tick
-		player._settled_at = i * FcSettledPass.OUT
-		var answer := out[i * FcSettledPass.OUT] if _clear[k] != 0 else 0.0
-		if _clear[k] == 0 and out[i * FcSettledPass.OUT] == 2.0:
-			overruled = true
-		player._settled_tick = tick if answer == 2.0 else -1
-		player._quiet_tick = tick if answer != 0.0 else -1
-		if aims and answer != 0.0 and row.lane <= 0 and player.view == null:
-			player._aim_tick = tick
-			player._aim_pitch = player.controller.state.pitch
-			player._aim_at = FcWalkAims.ask(i, player._aim_pitch)
 
 
 ## Where the run of settled and quiet turns from row [param from] on ends, before [param limit], as

@@ -89,7 +89,7 @@ static func add_to(m: GSModule) -> void:
 
 static func _add_rosters(m: GSModule) -> void:
 	m.add_cvar("sv_native_walk_roster", "1" if FcRosterWalk.enabled else "0",
-		"1: with sv_native_walk_told, gs-sim reads the roster for the native walk and stamps the players it answered (same states to the bit); 0: script walks them",
+		"1: with sv_native_walk_told, gs-sim reads the roster for the native walk and stamps the players it answered (same states to the bit); 0: the lanes and turns are asked one by one",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcRosterWalk.enabled = new_value.to_float() >= 0.5)
@@ -142,7 +142,7 @@ static func _add_native_rows(m: GSModule) -> void:
 		func(_old: String, new_value: String) -> void:
 			FcSpreadPass.due_enabled = new_value.to_float() >= 0.5)
 	m.add_cvar("sv_native_walk_commands", "1" if FcWalkRows.commands else "0",
-		"1: gs-sim says each tick whose weapon command is not the one its row holds, and only those are written (same states); 0: script compares every player's",
+		"1: gs-sim says each tick whose weapon command is not the one its row holds, and only those are written (same states); 0: the lanes and turns are asked one by one",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWalkRows.commands = new_value.to_float() >= 0.5)

@@ -1,11 +1,11 @@
 extends RefCounted
 ## The roster loops around `GSSimPlayerState.run_walk` in gs-sim (cvar sv_native_walk_roster, docs/native-server-tick.md):
-## [code]GSSimRosterWalk[/code] reads the players and stamps them, where [code]FcWalkRows[/code] walks them in script.
+## [code]GSSimRosterWalk[/code] reads the players and stamps them, for [code]FcWalkRows[/code].
 
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
 
-## cvar sv_native_walk_roster: 1 reads and stamps the roster in gs-sim, 0 with the script loops (the fallback).
+## cvar sv_native_walk_roster: 1 reads and stamps the roster in gs-sim, 0 leaves the lanes and turns to the passes one by one.
 static var enabled := true
 ## Ticks gathered here, and ticks handed back to script.
 static var passes: int = 0

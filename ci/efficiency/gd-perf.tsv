@@ -451,7 +451,6 @@ game/fc_view_arms.gd::<members>::untyped_array	3
 game/fc_view_arms.gd::arm_set_look::alloc	1
 game/fc_view_arms.gd::arm_set_look::dynamic_call	1
 game/fc_view_arms.gd::arm_set_look::untyped_array	1
-game/fc_view_arms.gd::drawn_depth::node_lookup	1
 game/fc_view_arms.gd::hand_kind::dynamic_call	1
 game/fc_view_arms.gd::mount::dynamic_call	1
 game/fc_view_arms.gd::team_look::alloc	1
@@ -462,4 +461,3 @@ game/fc_view_arms_fallback.gd::<members>::untyped_array	1
 game/fc_view_arms_fallback.gd::figure::node_lookup	1
 game/fc_view_arms_fallback.gd::plain_materials::alloc	2
 game/fc_view_arms_fallback.gd::plain_materials::node_lookup	1
-game/fc_view_arms_fallback.gd::tick::string_build	1
