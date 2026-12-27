@@ -26,6 +26,7 @@ var _model: Node3D
 var _weapon: StringName = &""
 var _wall: MeshInstance3D
 var _ladder: Node3D
+var _yard: Node3D
 var _pos := Vector3.ZERO
 var _was: Dictionary = {}
 
@@ -189,6 +190,8 @@ func _step(name: String, t: float) -> void:
 	if on_floor:
 		_pos.y = 0.0
 	_figure.position = _pos
+	if name == "death" and t >= 0.5 and _yard == null:
+		_fall(velocity)
 	var side: float = c.get("wall_run", 0.0)
 	_wall.visible = side != 0.0
 	var plane := Plane()
@@ -274,6 +277,9 @@ func _spawn(weapon: StringName) -> void:
 		_figure.queue_free()
 	_was = {}
 	_pos = Vector3.ZERO
+	if _yard != null:
+		_yard.queue_free()
+		_yard = null
 	_figure = (load("res://addons/gs_player_char/nodes/gs_humanoid_figure.gd") as GDScript).new()
 	add_child(_figure)
 	var height: float = _t.get(&"stand_height")
@@ -298,6 +304,23 @@ func _spawn(weapon: StringName) -> void:
 	if not _model.call(&"attach_to", _figure):
 		printerr("gallery: the weapon did not attach")
 	_equip(weapon)
+
+
+## A death as the game plays it (FcPlayerBody.fall_body): the gun is dropped and a ragdoll takes the body's place.
+## The figure's own dead pose (alive false) is only what shows where ragdolls are off.
+func _fall(velocity: Vector3) -> void:
+	_yard = (load("res://addons/gs_player_char/nodes/gs_player_ragdolls.gd") as GDScript).new()
+	add_child(_yard)
+	var death: Object = (load("res://addons/gs_player_char/core/gs_player_death.gd") as GDScript).new()
+	death.set(&"reaction", &"crumple")
+	death.set(&"roll_seed", 99)
+	death.set(&"direction", Vector3(0.0, 0.0, 1.0))
+	death.set(&"damage", 60.0)
+	if _model != null and _weapon != &"":
+		_yard.call(&"drop_prop", _model, velocity)
+		_model.visible = false
+	if _yard.call(&"spawn", _figure, death, velocity) != null:
+		_figure.visible = false
 
 
 func _build_stage() -> void:
@@ -329,6 +352,11 @@ func _build_stage() -> void:
 	var ground := MeshInstance3D.new()
 	ground.mesh = floor_mesh
 	add_child(ground)
+	var solid := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = WorldBoundaryShape3D.new()
+	solid.add_child(shape)
+	add_child(solid)
 	var brick := BoxMesh.new()
 	brick.size = Vector3(0.2, 3.0, 80.0)
 	var brick_paint := StandardMaterial3D.new()
