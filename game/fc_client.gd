@@ -22,10 +22,7 @@ func _present_frame(delta: float) -> void:
 	if extras != null:
 		extras.pump_voice(delta)
 
-	_ease_view_turn(delta)
-	_fold_look()
-	_fold_correction()
-	_fold_alpha()
+	_view_native.call(&"look", self, delta)  # perf-lint: allow dynamic_call optional native class
 
 	# Your own body when you look down: the player's setting, else the server's mp_fp_body.
 	if player != null and game != null and player.controller != null:
@@ -43,7 +40,7 @@ func _present_frame(delta: float) -> void:
 			forward = -player.camera.global_transform.basis.z
 		var t_pres := Time.get_ticks_usec()
 		presentation.present(delta, eye, forward)
-		_apply_shake()
+		_view_native.call(&"shake", self)  # perf-lint: allow dynamic_call optional native class
 		_apply_aim_sway(delta)
 		FcFrameProbe.add(&"c_presentation", t_pres)
 		if platform != null and platform.slide_sounds != null and presentation.steps != null:
@@ -52,7 +49,7 @@ func _present_frame(delta: float) -> void:
 		if presentation.walkers_due(game.get_instance_id(), game.roster_generation()):
 			presentation.keep_walkers(game.players())
 		FcFrameProbe.add(&"c_walkers", t_walk)
-		_present_roof(delta, eye)
+		_view_native.call(&"roof", self, delta, eye)  # perf-lint: allow dynamic_call optional native class
 
 	_report_position(delta)
 
@@ -132,94 +129,19 @@ func _report_position(delta: float) -> void:
 			"predicted": _is_predicted(),
 		})
 
-## The rig [method _present_roof] last probed for [code]shot_fx[/code] (older rigs lack it), and the answer.
-var _shot_rig_probed: Object = null
-var _shot_rig_has_fx := false
-
-var _shot_body_trace: Callable
-
-## Where a drawn shot from [param eye] along [param dir] meets a player within [param reach]: the nearest other live
-## player's hit zones (FcPlayer.shot_fx_trace), as {position, normal, collider}, or empty. The spark ray's body judge.
-func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	var best := {}  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	var best_d := reach
-	if game == null:
-		return best
-	best_d = _shot_world_reach(eye, dir, reach)
-	for p: FcPlayer in game.players():
-		# A spawn-protected body takes no hit (the server answers "invulnerable"): no flesh is drawn on it.
-		if p == player or not is_instance_valid(p) or not p.is_alive() or p.invulnerable_view or p.unsent:
-			continue
-		var at: Dictionary = p.shot_fx_trace(eye, dir, best_d)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-		if not at.has("position"):
-			continue
-		var d := eye.distance_to(at["position"])
-		if d <= best_d:
-			best_d = d
-			best = {"position": at["position"], "normal": at["normal"], "collider": p}  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	return best
+## The spark ray's body judge (AwShotFx.body_trace): where a drawn shot from [param eye] along [param dir] meets a
+## player within [param reach], as {position, normal, collider}, or empty.
+# native-twin: GSSimFcView.shot_body_trace
+func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
+	return _view_native.call(&"shot_body_trace", self, eye, dir, reach)  # perf-lint: allow dynamic_call optional native class
 
 
-## How far a drawn shot from [param eye] along [param dir] travels before the level stops it, by the server's own trace (`combat.trace`,
-## FcMap.shot_trace) out to the weapon's range, not the spark ray's physics reach [param reach]. The two disagree at a box's edge: a sniper shot 1 mm
-## inside the corner of a physics box 25 m out drew a miss on a still bot the server's flat trace let it hit (headless_hitreg_hosted_gd tap 4).
-func _shot_world_reach(eye: Vector3, dir: Vector3, reach: float) -> float:
-	var trace: Object = game.combat.trace if game.combat != null else null
-	if trace == null or not trace.has_method(&"_world_ray"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-		return reach
-	var full := reach
-	var arsenal: Object = player.arsenal if player != null and is_instance_valid(player) else null
-	var slot: Object = arsenal.call(&"current") if arsenal != null and arsenal.has_method(&"current") else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	var def: Object = slot.get(&"def") if slot != null else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	var tuning: Object = def.get(&"tuning") if def != null else null  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	if tuning != null and &"max_range" in tuning:
-		full = maxf(reach, float(tuning.get(&"max_range")))  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	# The world-only half of GSTrace.ray, as GSTrace.line_of_sight asks it: no hitboxes, no ray observer.
-	var wall: Object = trace.call(&"_world_ray", eye, dir, full)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	if wall != null and bool(wall.call(&"ok")):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-		return float(wall.get(&"distance"))  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	return full
-
-## The roof the world's physics layout names, for the name tags, the roof sounds and the shot effects.
-func _present_roof(delta: float, eye: Vector3) -> void:
-	var stack_now := game.player_stack
-	if stack_now != null and stack_now.physics != null and stack_now.physics.layout != null:
-		if _roof_layout != stack_now.physics.layout:
-			_roof_layout = stack_now.physics.layout
-			_roof_mask = _roof_layout.mask_of([&"world"])
-			_tag_mask = _roof_layout.mask_of([&"world", &"prop"])
-		sync_name_tags(_tag_mask)
-		presentation.follow_roof(delta, eye, get_viewport().world_3d.direct_space_state, _roof_mask)
-		var shot_rig: Object = player.weapons if player != null else null
-		if shot_rig != _shot_rig_probed:
-			# The has_method probe runs once per rig, not every frame.
-			_shot_rig_probed = shot_rig
-			_shot_rig_has_fx = shot_rig != null and is_instance_valid(shot_rig) and shot_rig.has_method(&"shot_fx")
-		if _shot_rig_has_fx and is_instance_valid(shot_rig):
-			var shot_fx: Object = shot_rig.call(&"shot_fx")
-			if shot_fx != null:
-				shot_fx.set(&"roof", presentation.shot_roof)
-	_judge_shot_bodies()
-
-
-## fc-weapons 51: the shot effects' sparks land on the server's hit zones, not a capsule (a remote player has none here).
-## Older fc-weapons have no body_trace: their ray keeps its full mask, since the capsule is then the only body it can meet.
-func _judge_shot_bodies() -> void:
-	var shot_rig: Object = player.weapons if player != null else null
-	if shot_rig == null or not is_instance_valid(shot_rig) or not shot_rig.has_method(&"shot_fx"):  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-		return
-	var shot_fx: Object = shot_rig.call(&"shot_fx")  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	if not _shot_body_trace.is_valid():
-		_shot_body_trace = shot_body_trace
-	if shot_fx == null or not &"body_trace" in shot_fx:
-		return
-	shot_fx.set(&"body_trace", _shot_body_trace)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	# The server's shot trace is the level only (FcMap.shot_trace): a drawn shot stopped by a gib, a pickup or a toy
-	# mirror on another layer drew a miss on a body the server hit. Only with body_trace: a world-only ray without it
-	# meets no body at all (fc-weapons 48 drew 0 of 16 aimed taps on the target, headless_hitreg_hosted).
-	if _roof_mask != 0:
-		shot_fx.set(&"collision_mask", _roof_mask)  # perf-lint: allow all hitreg probe: runs once per fired shot on the client, not per frame; fc-weapons nodes are untyped addon objects
-	_draw_past_the_sky(shot_fx)
+## The layout's masks, read once when the world's physics layout changes.
+# hot-script: hook once a map
+func _take_roof_layout(layout: Object) -> void:
+	_roof_layout = layout
+	_roof_mask = _roof_layout.mask_of([&"world"])
+	_tag_mask = _roof_layout.mask_of([&"world", &"prop"])
 
 
 var _sky_drawn := false

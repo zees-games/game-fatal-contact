@@ -74,9 +74,6 @@ game/fc_bots_world_nav.gd::surf_for_map::dynamic_call	1
 game/fc_bots_world_nav.gd::wall_ahead::untyped_array	1
 game/fc_client.gd::_present_bodies::untyped_array	1
 game/fc_client.gd::_present_frame::dynamic_call	1
-game/fc_client.gd::_present_roof::alloc	2
-game/fc_client.gd::_present_roof::dynamic_call	3
-game/fc_client.gd::_present_roof::singleton_lookup	1
 game/fc_client.gd::_scoped::dynamic_call	1
 game/fc_client.gd::cycle_scope_zoom::dynamic_call	1
 game/fc_client.gd::describe::untyped_array	1

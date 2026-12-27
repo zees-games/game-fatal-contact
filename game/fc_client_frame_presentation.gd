@@ -343,6 +343,7 @@ var _faded_covers: Dictionary[int, float] = {}
 
 ## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b] The kill view hides the game's own HUD
 ## through `hide_fn`, but a ballot is drawn by the client shell over the game, so it sat on top of the killer's view (seen in a real match). Its `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote still counts keys.
+# hot-script: hud only while a replay is on
 func _cover_shell_hud(replay: bool) -> void:
 	if not replay:
 		if not _faded_covers.is_empty():
@@ -362,37 +363,10 @@ func _cover_shell_hud(replay: bool) -> void:
 			_faded_covers[item.get_instance_id()] = item.modulate.a
 			item.modulate.a = 0.0
 
-## Hands the local player this frame's view, this frame's mouse motion folded in, so a frame on
-## which no tick ran still turns. See [member FcPlayer.view_now].
+## Hands the local player this frame's view ([member FcPlayer.view_now]), its prediction correction and the clock's fraction.
+# native-twin: GSSimFcView.look
 func _fold_look() -> void:
-	if player == null:
-		return
-	if _sampler == null:
-		player.view_now = null
-		return
-	player.view_now = _sampler.look_now()
-
-## Hands the local player what is left of its prediction corrections, so the eye eases
-## across one rather than jumping with it. See [member FcPlayer.drawn_offset].
-func _fold_correction() -> void:
-	if player == null:
-		return
-	player.drawn_offset = Vector3.ZERO
-	if _offline or net == null or net.predictor == null or bridge == null:
-		return
-	var mine := bridge.behaviour_for(player.player_id)
-	if mine != null and mine.identity != null and mine.identity.predicted:
-		player.drawn_offset = net.predictor.visual_offset(mine.identity.net_id)
-
-## Hands the local player how far through the clock's current tick this frame is, which a connected
-## client's ticks are counted on. See [member FcPlayer.drawn_alpha].
-func _fold_alpha() -> void:
-	if player == null:
-		return
-	player.drawn_alpha = NAN
-	if _offline or net == null or net.clock == null:
-		return
-	player.drawn_alpha = net.clock.render_alpha()
+	_view_native.call(&"look", self, 0.0)  # perf-lint: allow dynamic_call optional native class
 
 ## The server's tag look (RULES) into [FcNameTagRules]'s statics; a handful of dictionary reads, every few frames.
 # hot-script: a rules copy, every TAG_SYNC_FRAMES.
@@ -525,127 +499,40 @@ func _on_flash_switch(_want: bool) -> void:
 ## the own body's head (drawn as a shadow only) from inside, and threw the player's own face shadow down the beam.
 const EYE_BEAM_OFFSET := Vector3(0.0, 0.05, -0.2)
 
-## What the eye's light is told, kept so a frame builds no dictionary ([method GSFlashlight.apply_state] only reads it).
-const FLASH_ON := {"on": true}
-const FLASH_OFF := {"on": false}
-
-## [code]cl_native_flash_crowd 0[/code]: every player's switch is looked at every frame, and script places each beam.
-static var flash_crowd_on: bool = FcFrameProbe.launch_value("cl_native_flash_crowd") != "0"
-
 ## The eye's light follows the server (but not for 0.4 s after our own switch, which shows at once); everyone else's beams follow theirs.
+# native-twin: GSSimFcView.flashlights
 func _present_flashlights() -> void:
-	if player == null or player.camera == null or game == null:
-		return
+	_view_native.call(&"flashlights", self)  # perf-lint: allow dynamic_call optional native class
+
+
+## Builds the light on the eye; gs-sim asks for it when there is none.
+# hot-script: hook once a client
+func _new_eye_light() -> void:
 	var cfg := game.flashlight_conf()
-	if flash == null or not is_instance_valid(flash):
-		flash = GSFlashlight.new()
-		flash.name = "Flashlight"
-		flash.config = cfg
-		flash.handle_input = false
-		flash.beam_offset = EYE_BEAM_OFFSET
-		flash.authoritative = false
-		flash.allowed = GSFlashlightRules.allowed_on(cfg, String(game.map.id if game.map != null else ""))
-		flash.audio = _flash_audio_ref()
-		if not flash.switch_requested.is_connected(_on_flash_switch):
-			flash.switch_requested.connect(_on_flash_switch)
-		player.camera.add_child(flash)
-		if flash.beam != null:
-			FcFlashlight.setup_eye_beam(flash.beam, player.OWN_SHADOW_LAYER, FcProjectileView.WORLD_LIGHT_MASK)
-	if flash.get_parent() != player.camera:
-		flash.reparent(player.camera, false)
-	if _watching_other():
-		_flash_ticks = 0
-		flash.apply_state(FLASH_OFF)
-	elif Time.get_ticks_msec() - _flash_msec > 400:
-		flash.apply_state(FLASH_ON if player.flashlight and player.is_alive() else FLASH_OFF)
-	if flash_crowd == null or not is_instance_valid(flash_crowd):
-		flash_crowd = GSFlashlightCrowd.new()
-		flash_crowd.name = "Flashlights"
-		flash_crowd.config = cfg
-		flash_crowd.audio = _flash_audio_ref()
-		add_child(flash_crowd)
-		_flash_lit_was.clear()
-		_flash_looked.x = -1
-	flash_crowd.set_viewer(camera_position())
-	var look := Vector3i(FcPlayer.flash_revision, game._players.size(), player.player_id)
-	if flash_crowd_on and FcPlayer.flash_hears_lives and look == _flash_looked:
-		_place_lit_beams()
-		return
-	_flash_looked = look
-	_look_at_beams()
+	flash = GSFlashlight.new()
+	flash.name = "Flashlight"
+	flash.config = cfg
+	flash.handle_input = false
+	flash.beam_offset = EYE_BEAM_OFFSET
+	flash.authoritative = false
+	flash.allowed = GSFlashlightRules.allowed_on(cfg, String(game.map.id if game.map != null else ""))
+	flash.audio = _flash_audio_ref()
+	flash.switch_requested.connect(_on_flash_switch)
+	player.camera.add_child(flash)
+	if flash.beam != null:
+		FcFlashlight.setup_eye_beam(flash.beam, player.OWN_SHADOW_LAYER, FcProjectileView.WORLD_LIGHT_MASK)
 
-## A frame on which nobody switched, died, came back, joined or left: the lit beams follow their players.
-func _place_lit_beams() -> void:
-	if _flash_ids.is_empty():
-		for other in _flash_lit:
-			flash_crowd.place(other.player_id, other.muzzle_position(), other.aim_direction())
-		return
-	var origins := PackedVector3Array()
-	var aims := PackedVector3Array()
-	for other in _flash_lit:
-		origins.append(other.muzzle_position())
-		aims.append(other.aim_direction())
-	flash_crowd.call(&"place_beams", _flash_ids, origins, aims)  # perf-lint: allow dynamic_call gs-flashlight 2 API, one call a frame
 
-func _look_at_beams() -> void:
-	_flash_lit.clear()
-	_flash_ids.clear()
-	# Only a lit beam, a beam switching and a player's first sighting (told once, so their first switch clicks) cost
-	# anything: an unlit body that stays unlit, which most of 32 are every frame, is two field reads and a lookup.
-	var players := game.players()
-	for other: FcPlayer in players:
-		var key := other.player_id
-		var lit: bool = other != player and other.flashlight and other.is_alive()
-		if lit:
-			_flash_lit.append(other)
-		var known := _flash_lit_was.has(key)
-		var was: bool = known and _flash_lit_was[key]
-		if known and not lit and not was:
-			continue
-		if lit or was:
-			# Placed before set_lit, so a switch click sounds where the beam is now.
-			flash_crowd.place(key, other.muzzle_position(), other.aim_direction())
-		if known and lit == was:
-			continue
-		flash_crowd.set_lit(key, lit)
-		_flash_lit_was[key] = lit
-		if lit:
-			flash_crowd.place(key, other.muzzle_position(), other.aim_direction())
-	# Every player drawn is in the table by now, so it is longer only when somebody left.
-	if _flash_lit_was.size() > players.size():
-		_forget_gone_beams(players)
-	if flash_crowd_on and flash_crowd.has_method(&"beam_ids"):  # perf-lint: allow dynamic_call an older pin has none, once a switch
-		_flash_seen.clear()
-		for other in _flash_lit:
-			_flash_seen.append(other.player_id)
-		_flash_ids = flash_crowd.call(&"beam_ids", _flash_seen)  # perf-lint: allow dynamic_call gs-flashlight 2 API, once a switch
+## Builds the other players' beams; gs-sim asks for them when there are none.
+# hot-script: hook once a client
+func _new_flash_crowd() -> void:
+	flash_crowd = GSFlashlightCrowd.new()
+	flash_crowd.name = "Flashlights"
+	flash_crowd.config = game.flashlight_conf()
+	flash_crowd.audio = _flash_audio_ref()
+	add_child(flash_crowd)
+	_flash_lit_was.clear()
 
-func _forget_gone_beams(players: Array[FcPlayer]) -> void:
-	_flash_seen.clear()
-	for other: FcPlayer in players:
-		_flash_seen.append(other.player_id)
-	flash_crowd.retain(_flash_seen)
-	for key: Variant in _flash_lit_was.keys():
-		if not _flash_seen.has(key):
-			_flash_lit_was.erase(key)
-
-## Settles the view along the wall over about a tenth of a second instead of snapping it.
-func _ease_view_turn(delta: float) -> void:
-	if _sampler == null or is_zero_approx(_view_turn_left):
-		return
-	var step := _view_turn_left if absf(_view_turn_left) < 0.1 else _view_turn_left * GSCameraSmoothing.blend(VIEW_TURN_HALF_LIFE, delta)
-	_view_turn_left -= step
-	_sampler.look_at_angles(_sampler.yaw + step, _sampler.pitch)
-
-## Moves the aim by the change in the hit wobble since last frame, so the shots go where the sights wobble to; none at the hip.
-func _apply_hit_wobble(now: float) -> void:
-	if _sampler == null:
-		return
-	var target := _aim_break.wobble(now) if player.aim_held else Vector2.ZERO
-	var step := target - _hit_wobble_applied
-	_hit_wobble_applied = target
-	if step != Vector2.ZERO:
-		_sampler.look_at_angles(_sampler.yaw + step.x, _sampler.pitch + step.y)
 
 ## Sways the aim; dead, roaming, in a menu or watching a replay it does not.
 # hot-script: wiring only; the sway and stun math are gs-sim's
@@ -664,21 +551,6 @@ func _apply_stun(delta: float, active: bool) -> void:
 	var turn: Vector2 = _hurt_sway.stun.step(delta, active)
 	if turn != Vector2.ZERO:
 		_sampler.look_at_angles(_sampler.yaw + turn.x, _sampler.pitch + turn.y)
-
-## Adds the frame's camera shake. gs-fx computes it; this is the only thing that applies it.
-## Same rule as gs-spectate's camera: one implementation then serves the play rig, a
-## spectator's and a headless suite, with no second code path to keep in step.
-func _apply_shake() -> void:
-	if player == null or player.camera == null or presentation == null:
-		return
-	# Handed to the player rather than written onto the camera. `FcPlayer.present` is
-	# the one place the camera's transform is set -- it says so in its own comment -- and a
-	# second writer would fight it every frame for the same value.
-	var now := Time.get_ticks_msec() * 0.001
-	var hit := _aim_break.shake(now)
-	player.camera_offset = presentation.camera_shake() + player.camera.global_transform.basis * (disaster_shake + Vector3(0.0, hit.y, hit.z))
-	player.camera_roll = presentation.camera_roll() + deg_to_rad(hit.x)
-	_apply_hit_wobble(now)
 
 ## Whether the local player is gs-net's idea of a predicted entity. Not the same question as "is it ours". `GSNetIdentity.is_predicted` also requires
 ## the authority to be SHARED and the owner peer id to match this manager's local one — and a client whose local peer id does not match what the server addressed it as gets
