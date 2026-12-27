@@ -365,7 +365,7 @@ func _present_held(remote: bool = false) -> void:
 	# (and whose model is the same) is not told again except every HELD_RETELL frames (a person's carry can appear late).
 	var charge := mirror_charge if mirrored else 0.0
 	var alive := is_alive()
-	var state := (int(switching) | (int(reloading and alive) << 1) | (int(aim_held and not mirrored and alive) << 2)
+	var state := (int(switching) | (int(reloading and alive) << 1) | (int((mirror_aiming if mirrored else aim_held) and alive) << 2)
 		| (int(shown) << 3))
 	if remote and _render_open:
 		_queue_held(id, state, seq, kind, charge, alive)

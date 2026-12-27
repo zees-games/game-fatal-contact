@@ -26,7 +26,7 @@ func _tell_held(id: StringName, state: int, charge: float) -> void:
 	# The hooks newer fc-weapons levels have, looked up once per gun in _hold_weapon.
 	if (_held_hooks & HELD_RELOADING) != 0:
 		held.call(&"on_reloading", (state & 2) != 0)  # perf-lint: allow dynamic_call a newer fc-weapons hook
-	# Aiming is not replicated: only a body this client drives shoulders its gun for it (a shot does for all).
+	# A body this client drives aims from its own input, anyone else from net_aiming.
 	if (_held_hooks & HELD_AIMING) != 0:
 		held.call(&"on_aiming", (state & 4) != 0)  # perf-lint: allow dynamic_call a newer fc-weapons hook
 	if (_held_hooks & HELD_CHARGE) != 0:
@@ -232,7 +232,7 @@ static func _apply_queued_held() -> void:
 
 
 ## Turns the held gun through the first-person inspect playing on this client's hands (fc-weapons API 42), so the
-## third-person view and the lab's outside cameras see the gun looked over. Not replicated, like aiming: only a
+## third-person view and the lab's outside cameras see the gun looked over. Not replicated: only a
 ## body this client drives has a view model to read, and a fraction not told again lets the held gun go.
 func _present_inspect(alive: bool) -> void:
 	if mirrored or weapons == null or not alive:

@@ -234,7 +234,7 @@ static func _rows_clip_arm() -> void:
 
 ## The bits [method _tell_held] takes for a remote body with its gun in hand.
 func _row_held_state() -> int:
-	return (int(mirror_reloading) << 1) | 8
+	return (int(mirror_reloading) << 1) | (int(mirror_aiming) << 2) | 8
 
 
 ## Arms this body's row when nothing about it needs the script: a settled remote body, alive, holding the gun it was last told of.
