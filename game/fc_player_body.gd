@@ -120,6 +120,7 @@ var beacon: bool = false:
 var protected_view: bool = false:
 	set(v):
 		protected_view = v
+		if not v and protection_bubble != null: protection_bubble.sync(false)  # A thinned body may not be presented.
 		_tail_changed()
 
 ## The bubble node while one is drawn. See [method _present_bubble].
