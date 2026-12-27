@@ -298,15 +298,19 @@ func _new_extras() -> Node:
 	add_child(made)
 	return made
 
-func _build_netcode() -> GSResult:
-	# The server's `mp_teammate_passthrough` through the link (FcGame.follow_server_cvars).
-	if link != null:
-		var _following := game.follow_server_cvars(link)
-		platform.map_config_game = "game-fatal-contact"
-		GSLog.result(CHANNEL, "noblock", platform.add_noblock(game, Callable(game, "block_side")))
-		game.noblock = platform.noblock
+## The server's `mp_teammate_passthrough` through the link (FcGame.follow_server_cvars).
+func _follow_server_rules() -> void:
+	if link == null:
+		return
+	var _following := game.follow_server_cvars(link)
+	platform.map_config_game = "game-fatal-contact"
+	GSLog.result(CHANNEL, "noblock", platform.add_noblock(game, Callable(game, "block_side")))
+	game.noblock = platform.noblock
 
-	preload("fc_weapon_roles.gd").follow()
+
+func _build_netcode() -> GSResult:
+	_follow_server_rules()
+
 	net = GSNetManager.new()
 	net.name = "Net"
 	net.is_server = false
