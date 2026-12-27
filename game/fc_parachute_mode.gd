@@ -1,15 +1,13 @@
 extends GSFpsMoveMode
 
-const FcFlagCarry := preload("fc_flag_carry.gd")
-
 ## Gliding under a parachute: the gear item [code]parachute[/code]. [method update] opens it (held jump, a fast fall, room
 ## below) before the tick's move; [method _simulate] is the flight: a slow sink and a little steering toward the move
 ## keys, until the jump is let go or the feet are down.
 ##
 ## Deterministic (state and command only), so a predicting client agrees with the server. Landing out of it emits no
-## [code]landed[/code] (that is only from the air mode), so a canopy landing does no fall damage. The flight, the
-## opening, the hands and the client's canopies also run in GameSpice Sim ([method _native_tail], [method native]); the
-## scripts are their specification and fallback.
+## [code]landed[/code] (that is only from the air mode), so a canopy landing does no fall damage. The opening, the
+## hands and the client's canopies are GameSpice Sim's ([method native]), and without it no canopy opens; so is the
+## flight in its whole tick ([method _native_tail]), while [method _simulate] serves gs-fps's own motor.
 
 ## Sink rate under the canopy, m/s.
 var descent_speed: float = 3.6
@@ -31,6 +29,11 @@ var held_before: int = 0
 ## which keeps its own script.
 var native_rule: PackedInt64Array = _stock_rule()
 
+static var _stock_hands := PackedInt64Array([
+	AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE,
+	GSWeaponCommand.BUTTON_ATTACK | GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_AIM,
+	GSWeaponCommand.BUTTON_NEXT, GSWeaponCommand.BUTTON_PREVIOUS, GSWeaponCommand.BUTTON_LAST,
+])
 static var _native: Object = null
 static var _native_asked: bool = false
 
@@ -48,11 +51,7 @@ static func native() -> Object:
 func _stock_rule() -> PackedInt64Array:
 	if (get_script() as Script).get_base_script() != GSFpsMoveMode:
 		return PackedInt64Array()
-	return PackedInt64Array([
-		AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE,
-		GSWeaponCommand.BUTTON_ATTACK | GSWeaponCommand.BUTTON_ALT | GSWeaponCommand.BUTTON_AIM,
-		GSWeaponCommand.BUTTON_NEXT, GSWeaponCommand.BUTTON_PREVIOUS, GSWeaponCommand.BUTTON_LAST,
-	])
+	return _stock_hands
 
 
 func _name() -> StringName:
@@ -63,36 +62,21 @@ func _uses_crouch() -> bool:
 	return false
 
 
-## Once a tick, before the move, for a wearer: opens the canopy.
-# native-twin: GSSimParachute.open
+## Once a tick, before the move, for a wearer: opens the canopy. A subclass may answer for its own.
 func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void:
 	var lib := native()
-	if lib != null and not native_rule.is_empty():
+	if lib != null:
 		lib.call(&"open", motor, state, command, self) # perf-lint: allow dynamic_call an optional native class
-		return
-	if mode_id < 0 or state.mode != GSFpsState.Mode.AIR or state.velocity.y > -deploy_speed \
-			or not command.is_pressed(GSFpsCommand.BUTTON_JUMP):
-		return
-	# Room to take the whole fall off, or it stays shut: a late opening must not cheat the fall damage.
-	var v := state.velocity.y
-	var room := (v * v - descent_speed * descent_speed) / (2.0 * maxf(brake, 0.001)) + 0.5
-	if motor.probe(state, state.position, Vector3.DOWN * maxf(deploy_height, room)).hit:
-		return
-	motor.set_mode(state, mode_id)
 
 
 ## Opens the wearers' canopies before any lane of the batched loop reads the tick ([code]simulate_tick[/code] does this
 ## itself, and the lanes, some wholly in gs-sim, do not call it). Hands [param delta] back.
-# native-twin: GSSimParachute.open_all
 static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, delta: float) -> float:
-	if wearers.is_empty():
-		return delta
 	var lib := native()
+	if lib == null or wearers.is_empty():
+		return delta
 	# The library answers the wearers whose chute is a subclass: only those are walked here.
-	var left: Variant = wearers
-	if lib != null:
-		left = lib.call(&"open_all", wearers, commands) # perf-lint: allow dynamic_call an optional native class
-	for id: int in left:
+	for id: int in lib.call(&"open_all", wearers, commands): # perf-lint: allow dynamic_call an optional native class
 		var wearer: Object = wearers[id]
 		var pair: Array = commands.get(id, [])
 		var command: GSFpsCommand = pair[0] if not pair.is_empty() else null
@@ -104,15 +88,11 @@ static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, del
 ## Takes back a wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still to be taken
 ## back out, where the hand rule is the script's: GameSpice Sim's turns apply the stock one themselves. Hands
 ## [param armed] back.
-# native-twin: GSSimParachute.scripted
 static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Object) -> bool:
-	if wearers.is_empty():
-		return armed
 	var lib := native()
-	var left: Variant = wearers
-	if lib != null:
-		left = lib.call(&"scripted", wearers) # perf-lint: allow dynamic_call an optional native class
-	for id: int in left:
+	if lib == null or wearers.is_empty():
+		return armed
+	for id: int in lib.call(&"scripted", wearers): # perf-lint: allow dynamic_call an optional native class
 		var wearer: Object = wearers[id]
 		if wearer.controller.state.mode == wearer.chute.mode_id or wearer.chute.held_before != 0:
 			wearer.rust_turn = false
@@ -122,38 +102,17 @@ static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Obje
 
 ## A wearer's hands, each tick: under the canopy the sidearm, or the knife for a player who carries none, and nothing
 ## fires until one of them is out. After it, back to the weapon held before.
-# native-twin: GSSimParachute.hands
 static func filter_command(player, cmd: GSWeaponCommand) -> void:
-	var arsenal: GSWeaponArsenal = player.arsenal
-	var chute: Object = player.chute
 	var lib := native()
-	if lib != null and not chute.native_rule.is_empty():
-		lib.call(&"hands", player, cmd) # perf-lint: allow dynamic_call an optional native class
+	if lib == null:
 		return
-	if arsenal == null:
-		return
-	var allowed := 0
-	if arsenal.has_slot(AwWeaponIds.SLOT_SIDEARM):
-		allowed = AwWeaponIds.SLOT_SIDEARM
-	elif arsenal.has_slot(AwWeaponIds.SLOT_MELEE):
-		allowed = AwWeaponIds.SLOT_MELEE
-	var current := arsenal.current_slot()
-	if player.controller.state.mode != chute.mode_id:
-		if chute.held_before != 0:
-			if current == allowed and cmd.slot == 0 and arsenal.has_slot(chute.held_before):
-				cmd.slot = chute.held_before
-			chute.held_before = 0
-		return
-	if chute.held_before == 0 and current != allowed:
-		chute.held_before = current
-	var owned: Array[int] = []
-	if allowed != 0:
-		owned.append(allowed)
-	FcFlagCarry.restrict(arsenal, cmd, owned)
-	if allowed == 0 or current != allowed:
-		cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
-		cmd.set_button(GSWeaponCommand.BUTTON_ALT, false)
-		cmd.set_button(GSWeaponCommand.BUTTON_AIM, false)
+	var chute: Object = player.chute
+	var rule: PackedInt64Array = chute.native_rule
+	if rule.is_empty():
+		# A subclass opens and flies its own way, under the same hand rule.
+		chute.native_rule = _stock_hands
+	lib.call(&"hands", player, cmd) # perf-lint: allow dynamic_call an optional native class
+	chute.native_rule = rule
 
 
 # native-twin: GSSimFpsBody.motor_tick

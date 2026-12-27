@@ -429,9 +429,9 @@ game/fc_own_waist.gd::back::unported_gdscript	14
 game/fc_own_waist.gd::edge_ahead::unported_gdscript	1
 game/fc_parachute_canopy.gd::set_amount::unported_gdscript	1
 game/fc_parachute_mode.gd::_simulate::unported_gdscript	13
-game/fc_parachute_mode.gd::keep_hands::unported_gdscript	12
+game/fc_parachute_mode.gd::keep_hands::unported_gdscript	9
 game/fc_parachute_mode.gd::native::unported_gdscript	5
-game/fc_parachute_mode.gd::open_all::unported_gdscript	13
+game/fc_parachute_mode.gd::open_all::unported_gdscript	10
 game/fc_parachute_view.gd::_apply::unported_gdscript	13
 game/fc_parachute_view.gd::_carry::unported_gdscript	6
 game/fc_parachute_view.gd::_deploy::unported_gdscript	16
@@ -439,8 +439,6 @@ game/fc_parachute_view.gd::_drop::unported_gdscript	7
 game/fc_parachute_view.gd::_float_away::unported_gdscript	11
 game/fc_parachute_view.gd::_ground_under::unported_gdscript	5
 game/fc_parachute_view.gd::_release::unported_gdscript	27
-game/fc_parachute_view.gd::_scan::unported_gdscript	23
-game/fc_parachute_view.gd::_under_canopy::unported_gdscript	1
 game/fc_party.gd::host::unported_gdscript	15
 game/fc_paths.gd::rebase::unported_gdscript	1
 game/fc_paths.gd::rebase_onto::unported_gdscript	5
