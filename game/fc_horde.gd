@@ -148,13 +148,7 @@ var _by_entity: Dictionary = {}
 ## entity id -> [GSHitboxSet], so a monster can be shot.
 var _hitboxes: Dictionary = {}
 
-## The players as perception candidates, rebuilt once per tick.
-##
-## Once per tick and not once per monster: forty monsters each building their own list
-## of sixteen players is six hundred allocations a tick to answer one question.
-var _candidates: Array = []
-
-## The same players from their native rows, while `sv_native_horde` is on.
+## The living players off their native rows, read once a tick and not once a monster.
 var _rows := FcHordeRows.new()
 
 var _registered: bool = false
@@ -338,16 +332,15 @@ func _rules() -> GSNpcDirectorRules:
 ## first so every monster perceives where the players are AFTER they moved this tick;
 ## the spawner ticks next, which is what runs perception and every brain; the director
 ## last, because what it decides to spawn depends on the stress the tick just produced.
+# hot-script: rules the order of the horde's tick; who lives, where and how loud is GSSimLivingPlayers'
 func tick(delta: float) -> void:
 	if spawner == null or game == null:
 		return
 
-	var by_rows := _rows.note(game.state_table()) and _rows.perceive(spawner)
-	if not by_rows:
-		_rebuild_candidates()
-		spawner.set_candidates(_candidates)
+	var known := _rows.note(game.state_table()) and _rows.perceive(spawner)
 	_hear_rockets(delta)
-	_learn(delta, by_rows)
+	if known:
+		heat.tick(delta, game.map.id if game.map != null else &"", Array(_rows.feet()), spawner.now(), spawner)
 	spawner.tick(delta)
 	squads.prune()
 
@@ -355,22 +348,8 @@ func tick(delta: float) -> void:
 		return
 
 	director.enabled = enabled
-	if not _rows.report(director, game.state_table()):
-		_report_players()
-
+	var _told := _rows.report(director, game.state_table())
 	director.tick(delta)
-
-
-func _report_players() -> void:
-	for player in game.players():
-		if not player.is_alive():
-			continue
-
-		director.report_player(
-			StringName(str(player.player_id)),
-			player.controller.state.position,
-			player.health.health / maxf(player.health.max_health, 1.0)
-		)
 
 
 ## A player fired. Every monster in earshot hears it, and knows who.
@@ -445,48 +424,9 @@ func npc_shoot(npc: GSNpcInstance, origin: Vector3, aim_at: Vector3, amount: flo
 	return resolved
 
 
-## Samples where the players are into the heat map, and keeps it per map.
-func _learn(delta: float, by_rows: bool) -> void:
-	var positions: Array = []
-
-	if by_rows:
-		positions = Array(_rows.feet())
-	else:
-		for player in game.players():
-			if player.is_alive():
-				positions.append(player.controller.state.position)
-
-	heat.tick(delta, game.map.id if game.map != null else &"", positions, spawner.now(), spawner)
-
-
 func _on_detonated(at: Vector3, _spawn: GSWeaponSpawn) -> void:
 	if spawner != null:
 		sounds.emit(GSNpcAiSounds.Kind.COMBAT, at, EXPLOSION_RADIUS, spawner.now(), 0.5)
-
-
-func _rebuild_candidates() -> void:
-	_candidates.clear()
-
-	for player in game.players():
-		if not player.is_alive():
-			continue
-
-		var state: GSFpsState = player.controller.state
-
-		# Loudness as a radius, which is the number this game already has: a running
-		# player is heard further than a still one, and a crouching one barely at all.
-		var speed: float = state.horizontal_speed()
-		var loudness := 0.0 if speed < 0.5 else lerpf(4.0, 18.0, clampf(speed / 9.0, 0.0, 1.0))
-
-		if state.is_crouched():
-			loudness *= 0.4
-
-		_candidates.append(GSNpcSenses.Candidate.new(
-			StringName(str(player.player_id)),
-			state.position + Vector3(0.0, 0.9, 0.0),
-			&"player",
-			loudness
-		))
 
 
 # --- Combat ----------------------------------------------------------------

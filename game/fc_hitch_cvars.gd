@@ -35,7 +35,7 @@ static var equip_reuse := true:
 		apply_store_cap()
 ## cl_trail_share: thrown-knife streaks share one material, gradient and glint (made and drawn under the load cover); 0 builds them per knife.
 static var trail_share := true
-## cl_native_trails: thrown-knife streaks, weapon tracers and map sprite trails made from now on sample and draw in gs-sim; 0 runs their script loops.
+## cl_native_trails: weapon tracers and map sprite trails made from now on sample and draw in gs-sim; 0 runs their script loops.
 static var native_trails := true:
 	set(value):
 		native_trails = value

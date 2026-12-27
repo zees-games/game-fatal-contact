@@ -1,6 +1,5 @@
 extends RefCounted
-## Where a rewound hitscan shot's shooter was shown every target, answered in gs-sim (under cvar sv_native_unlag,
-## docs/native-server-tick.md): [code]GSSimUnlagShown[/code] does [code]unlag_rows[/code]'s walk and the net bridge's
+## Where a rewound hitscan shot's shooter was shown every target, answered in gs-sim (docs/native-server-tick.md): [code]GSSimUnlagShown[/code] does [code]unlag_rows[/code]'s walk and the net bridge's
 ## [code]shot_feet[/code] and [code]shot_crouch[/code] in one call, off the rewind history gs-sim already holds.
 
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -63,7 +62,7 @@ func _ready_native() -> Object:
 	if _native == null:
 		if not GSSim.has(&"unlag_shown"):
 			_missing = true
-			FcNativePhases.warn_lacks("sv_native_unlag", "GSSimUnlagShown")
+			FcNativePhases.warn_lacks("the shown rewind", "GSSimUnlagShown")
 			return null
 		_native = ClassDB.instantiate(&"GSSimUnlagShown")
 		_native.setup(_is_plain, GSNetVar.Type.VECTOR3_POSITION)

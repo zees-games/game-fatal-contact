@@ -442,7 +442,7 @@ var _tag_declutter: RefCounted = null
 
 # hot-script: once a client, from the settings copy.
 func _start_tag_sweep() -> void:
-	if GSAddonApi.build_level("gs_ui") < TAG_DECLUTTER_LEVEL:
+	if _tag_declutter != null or GSAddonApi.build_level("gs_ui") < TAG_DECLUTTER_LEVEL:
 		return
 	_tag_declutter = (load("res://addons/gs_ui/hud/gs_tag_declutter.gd") as GDScript).new()  # perf-lint: allow all once a client; by path, an older gs-ui has no such class
 	var timer := Timer.new()  # perf-lint: allow all once a client
@@ -467,8 +467,7 @@ func _sweep_tags(camera: Camera3D) -> void:
 
 # hot-script: a settings copy, every TAG_SYNC_FRAMES.
 func _sync_tag_settings() -> void:
-	if _tag_declutter == null:
-		_start_tag_sweep()
+	_start_tag_sweep()
 	var settings: Object = presentation.settings if presentation != null else null
 	if settings != null:
 		TagRules.client_names = maxi(TagRules.parse(settings.get_string(&"name_tags", "team_hover")), 0)
@@ -487,6 +486,7 @@ func _sync_tag_settings() -> void:
 	TagRules.server_names = int(game.rule("nametags"))
 	TagRules.server_bars = int(game.rule("hpbars"))
 	_sync_tag_look()
+	FcPlayer.tell_tag_rules()
 
 
 ## How much of their own body the local player sees in first person (GSPlayerViewRules.BODY_*):

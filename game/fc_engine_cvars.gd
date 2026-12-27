@@ -514,13 +514,6 @@ func _add_shot_rewind_cvars() -> void:
 			game.native_shots = new_value.to_int()
 			game.apply_native_shots()
 			log_info("native shots changed", {"on": game.native_shots}))
-	add_cvar("sv_native_unlag", str(game.native_unlag),
-		"1 keeps lag-compensation history natively (GameSpice Sim GSSimUnlagRing), 0 in script",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.native_unlag = new_value.to_int()
-			game.apply_native_unlag()
-			log_info("native unlag changed", {"on": game.native_unlag}))
 	add_cvar("sv_shot_debug", "1" if game.shot_debug else "0",
 		"Logs one line per human hitscan shot: its ray, the nearest rewound target and who was hit (0 off)",
 		GSConVar.FLAG_NOTIFY).changed.connect(

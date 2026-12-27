@@ -174,7 +174,6 @@ func _tick_players(commands: Dictionary, delta: float, use_grid: bool, hull_worl
 		if fine:
 			t_fine = Time.get_ticks_usec()
 		var pair: Array = commands.get(id, [])
-		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
 		player.input_idle = false; player.input_held = 0
 		FcWeaponDropWiring.input(self, id, player, pair)
 		var move: GSFpsCommand = pair[0] if pair.size() > 0 else GSFpsCommand.new()
@@ -240,7 +239,6 @@ func _tick_players_pass1_native(ids: Array, commands: Dictionary, delta: float, 
 			continue
 		if fine:
 			t_fine = Time.get_ticks_usec()
-		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
 		var pair := _batched_input(id, player, commands.get(id, _NO_PAIR), knife_charge, surfing, t_fine)
 		if pair.is_empty():
 			continue
@@ -313,7 +311,6 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		if fine:
 			t_fine = Time.get_ticks_usec()
 		var pair: Array = commands.get(id, [])
-		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
 		pair = _batched_input(id, player, pair, knife_charge, surfing, t_fine)
 		if pair.is_empty():
 			continue
@@ -450,13 +447,12 @@ func tick(commands: Dictionary = {}) -> void:
 	var shots: Array[GSShot] = []
 	var delta := 1.0 / float(tick_rate)
 
-	_pre_vy.clear()
 	if vehicles != null:
 		vehicles.before_players(commands)
 	var t_sim := Time.get_ticks_usec()
 	var t_tp := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_ensure_roster()
-	_falls_on = is_authority and _note_falls()
+	_note_falls()
 	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
 	# client alike, the space is the fallback.
 	FcTraceMirror.bind_players(self, _roster)

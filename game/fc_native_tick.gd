@@ -76,8 +76,7 @@ static func rows_dispatch() -> GDScript:
 
 ## The `GSSimServerTick` (null until [method start] first answers true).
 var native: Object = null
-var _begin_rows := PackedFloat64Array()
-## gs-sim's resident player state (`GSSimPlayerState`), null when the rows are packed by script ([method _begin_script]).
+## gs-sim's resident player state (`GSSimPlayerState`), made with [member native].
 var state: Object = null
 ## Each bound player's row by id, and the roster rebuild ([param gen] of [method step]) they were bound at.
 var _state_rows: Dictionary[int, FcPlayerRow] = {}
@@ -118,6 +117,8 @@ static func _build_status() -> bool:
 			var api: int = ClassDB.class_get_integer_constant(CLASS, &"API")
 			if api < API:
 				missing.append("%s API %d (have %d)" % [CLASS, API, api])
+	if not FcPlayerRow.available():
+		missing.append("class %s" % FcPlayerRow.CLASS)
 	var level := GSAddonApi.build_level("gs_player_controller")
 	if level < GSPC_LEVEL:
 		missing.append("gs_player_controller level %d (have %d)" % [GSPC_LEVEL, level])
@@ -144,8 +145,7 @@ func _bind_native(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 		native.call(&"configure", GSFpsState.Mode.GROUND, GSWeaponAccuracyClass.FLINCH_SEC)
 		_motor = native.call(&"motor")
 		_native_derives = native.has_method(&"derive")
-		if FcPlayerRow.available():
-			state = native.state()
+		state = native.state()
 	if batch.native() != _motor:
 		var _used := batch.use_native(_motor)
 	var derives := events != null and events.has_method(&"use_native")
@@ -175,17 +175,15 @@ func state_holds(gen: int) -> bool:
 	return _state_ok and state != null and gen == _state_gen
 
 
-## Ends the players' loop: the tick begun from the players' resident rows (or [method _begin_script]'s), the hull world
+## Ends the players' loop: the tick begun from the players' resident rows, the hull world
 ## bound, one native step [param delta] long. [param gen] moves whenever [param roster] is rebuilt.
 func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, delta: float, gen: int) -> void:
-	if state != null and gen != _state_gen:
+	# A roster with a player not built yet is bound again next tick: until then that player has no row.
+	if gen != _state_gen or not _state_ok:
 		_state_gen = gen
 		_state_ok = _bind_rows(roster, ids)
-	if _state_ok:
-		var _begun: int = native.begin_state()
-		state_steps += 1
-	else:
-		_begin_script(roster, ids)
+	var _begun: int = native.begin_state()
+	state_steps += 1
 	if hull_world != _world:
 		_world = hull_world
 		native.bind_world(hull_world)
@@ -203,7 +201,7 @@ func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, de
 
 
 ## Gives every player of [param roster] a resident row, drops the rows of those who left and sets the order the tick
-## runs them in; false (the script packs the rows) when a player is not built.
+## runs them in; false when a player is not built (it has no row).
 func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
 	var slots := PackedInt64Array()
 	var kept: Dictionary[int, FcPlayerRow] = {}
@@ -230,28 +228,6 @@ func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
 	_state_rows = kept
 	var set_ok: bool = state.set_roster(slots)
 	return whole and set_ok
-
-
-## The begin rows packed from the script's objects, for a library or addon without the resident state.
-func _begin_script(roster: Array[FcPlayer], ids: PackedInt64Array) -> void:
-	var n := roster.size()
-	var stride := 5
-	if _begin_rows.size() != n * stride:
-		var _r := _begin_rows.resize(n * stride)
-	for i in range(n):
-		var p := roster[i]
-		var o := i * stride
-		_begin_rows[o] = float(ids[i])
-		if p == null or p.controller == null or p.health == null:
-			_begin_rows[o + 1] = -1.0
-			_begin_rows[o + 2] = 0.0
-			_begin_rows[o + 3] = 0.0
-		else:
-			_begin_rows[o + 1] = float(p.controller.motor.batch_slot)
-			_begin_rows[o + 2] = 1.0 if p.health.alive else 0.0
-			_begin_rows[o + 3] = p.health.health
-		_begin_rows[o + 4] = float(weapon_of(p))
-	native.begin(_begin_rows)
 
 
 ## Suites only: the resident rows and what others sense from them, against the script's objects, value for value.

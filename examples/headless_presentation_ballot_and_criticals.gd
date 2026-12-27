@@ -317,19 +317,19 @@ func _check_health_tag(player: FcPlayer) -> void:
 	var saved_mode: int = Rules.enemy_bar_mode
 	Rules.enemy_bar_mode = 2  # an enemy's bar is off by default (mp_enemy_bar_mode 0); the bar's own look is under test
 	player.health.health = player.health.max_health
-	player.present(0.016)
+	_tagged(player, 0.016)
 	player.health.health = player.health.max_health * 0.4
-	player.present(0.016)
+	_tagged(player, 0.016)
 	var tag := player._health_tag
 	_check(tag != null and tag.visible and tag.get_node("Bar").visible,
 		"a hurt player shows a bar over their head")
 	for _i in 120:
-		player.present(0.016)
+		_tagged(player, 0.016)
 	_check(tag != null and absf(tag.shown_fraction - 0.4) < 0.01 and absf(tag.trail_fraction - 0.4) < 0.01,
 		"filled to what is left, the trail caught up")
 	Rules.enemy_bar_mode = saved_mode
-	player.present(FcPlayer.HEALTH_TAG_SEC + 0.1)
-	_check(not player._health_tag.visible, "and with the server's default (no enemy bar) it is gone")
+	_tagged(player, FcPlayer.HEALTH_TAG_SEC + 0.1)
+	_check(player._health_tag == null or not player._health_tag.visible, "and with the server's default (no enemy bar) it is gone")
 	player.health.health = player.health.max_health
 
 
@@ -358,15 +358,15 @@ func _check_enemy_modes(Rules, player: FcPlayer, tag: Node) -> void:
 	Rules.client_names = Rules.ALL
 	Rules.client_bars = Rules.ALL
 	Rules.enemy_name_mode = 2
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(tag.visible and tag.get_node("Name").visible and not tag.get_node("Bar").visible,
 		"enemy_name_mode 2 shows an enemy's name alone")
 	Rules.enemy_bar_mode = 2
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(tag.visible and tag.get_node("Bar").visible, "enemy_bar_mode 2 adds the bar")
 	Rules.enemy_bar_mode = cfg[0]
 	Rules.enemy_name_mode = 0
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(not tag.visible, "and both at 0 hide the enemy again")
 	Rules.enemy_name_mode = cfg[1]
 	_check(FcGame.SHOW_DEFAULTS["enemy_bar_mode"] == 0.0 and FcGame.SHOW_DEFAULTS["enemy_name_mode"] == 1.0
@@ -412,25 +412,25 @@ func _check_tag_rules(player: FcPlayer) -> void:
 	player.team = 1
 	Rules.viewer_team = 1
 	player.health.health = player.health.max_health
-	player.present(0.016)
+	_tagged(player, 0.016)
 	var tag := player._health_tag
 	_check(player.team >= 0 and tag != null and tag.visible and tag.get_node("Name").visible
 		and tag.get_node("Name").text == player.display_name,
 		"a team-mate wears their name and a bar at full health")
 	Rules.server_names = 0
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(tag.visible and not tag.get_node("Name").visible and tag.get_node("Bar").visible,
 		"the server turning names off hides the name and leaves the bar")
 	Rules.server_bars = 0
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(not tag.visible, "and both off hides the tag")
 	Rules.server_names = Rules.ALL
 	Rules.server_bars = Rules.ALL
 	Rules.viewer_team = -1
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(not tag.visible, "a stranger, unhurt and not under the cursor, gets no tag")
 	player.health.health = player.health.max_health * 0.5
-	player.present(0.016)
+	_tagged(player, 0.016)
 	_check(not tag.visible, "and hurt too: an enemy's bar is off by default (mp_enemy_bar_mode 0)")
 	_check_enemy_modes(Rules, player, tag)
 	player.health.health = player.health.max_health
@@ -441,7 +441,14 @@ func _check_tag_rules(player: FcPlayer) -> void:
 	Rules.server_bars = saved[3]
 	Rules.viewer_id = saved[4]
 	Rules.viewer_team = saved[5]
-	player.present(FcPlayer.HEALTH_TAG_SEC + 0.1)
+	_tagged(player, FcPlayer.HEALTH_TAG_SEC + 0.1)
+
+
+## One frame of [param player] and of the name tags, under the rules as they stand.
+func _tagged(player: FcPlayer, delta: float) -> void:
+	FcPlayer.tell_tag_rules()
+	player.present(delta)
+	FcPlayer.step_name_tags(get_viewport().get_camera_3d(), delta)
 
 
 ## A client turns the server's HIT and AWARD into the hit marker, a damage number, the medals and

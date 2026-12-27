@@ -22,12 +22,6 @@ static var player_zones := true
 ## The nearest goal of each player and their playtime come from a native table (`fc_goal_table.gd`).
 static var progress_goals := true
 
-## The rewind history is recorded off the players' native rows, not gathered player by player (`fc_game_unlag.gd`).
-static var unlag_rows := true
-
-## Who fell fast enough to stomp, and who stands under them, come from their native rows (`fc_game_unlag.gd`).
-static var stomps := true
-
 ## Only the players near a capture area or a flag are shown to gs-objective (`fc_presence_near.gd`).
 static var presence := true
 
@@ -45,8 +39,6 @@ static var toys := true
 ## Only the players near a fire or a utility grenade's blast are measured against it (`fc_grenades.gd`).
 static var grenades := true
 
-## The living players the horde reads three times a tick come from their native rows (`fc_horde_rows.gd`).
-static var horde := true
 
 ## Only the players whose round-freeze hold must change are named, from their native rows (`fc_game_input.gd`).
 static var round_freeze := true
@@ -72,8 +64,6 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_drop_takers", roster_takers, "GameSpice Sim names the players near a pickup from their own rows", _set_roster_takers)
 	_bind(add_cvar, "sv_native_zones", player_zones, "GameSpice Sim names the players near the jail's button", _set_player_zones)
 	_bind(add_cvar, "sv_native_progress", progress_goals, "GameSpice Sim holds each player's goals and playtime", _set_progress_goals)
-	_bind(add_cvar, "sv_native_unlag_rows", unlag_rows, "GameSpice Sim records the rewind history off the players' own rows", _set_unlag_rows)
-	_bind(add_cvar, "sv_native_stomps", stomps, "GameSpice Sim names who fell fast enough to stomp and who is under them", _set_stomps)
 	_bind(add_cvar, "sv_native_presence", presence, "GameSpice Sim names the players near a capture area or a flag", _set_presence)
 	add_cvar.call("sv_native_objectives", str(objectives),
 		"1: GameSpice Sim runs the hill's, the control points' and the flags' tick, with the living read off GSSimWorld's rows; 2: the flags' through gs-objective's native tick (slower than the script's); 0: the script's loops.",
@@ -81,7 +71,6 @@ static func bind_cvars(add_cvar: Callable) -> void:
 	_bind(add_cvar, "sv_native_knives", knives, "GameSpice Sim names the players near a thrown knife lying still", _set_knives)
 	_bind(add_cvar, "sv_native_toys", toys, "GameSpice Sim names the players near a loose toy", _set_toys)
 	_bind(add_cvar, "sv_native_grenades", grenades, "GameSpice Sim names the players near a fire or a utility grenade", _set_grenades)
-	_bind(add_cvar, "sv_native_horde", horde, "GameSpice Sim tells the horde who lives, where and how loud", _set_horde)
 	_bind(add_cvar, "sv_native_round_freeze", round_freeze, "GameSpice Sim names whom the round freeze must hold or let go", _set_round_freeze)
 	_bind(add_cvar, "sv_native_map_volumes", true, "GameSpice Sim names the map volumes some player touches", _set_map_volumes)
 
@@ -112,14 +101,6 @@ static func _set_player_zones(_old: String, value: String) -> void:
 
 static func _set_progress_goals(_old: String, value: String) -> void:
 	progress_goals = value.to_float() >= 0.5
-
-
-static func _set_unlag_rows(_old: String, value: String) -> void:
-	unlag_rows = value.to_float() >= 0.5
-
-
-static func _set_stomps(_old: String, value: String) -> void:
-	stomps = value.to_float() >= 0.5
 
 
 static func _set_presence(_old: String, value: String) -> void:
@@ -156,10 +137,6 @@ static func _set_grenades(_old: String, value: String) -> void:
 	grenades = value.to_float() >= 0.5
 
 
-static func _set_horde(_old: String, value: String) -> void:
-	horde = value.to_float() >= 0.5
-
-
 static func _set_round_freeze(_old: String, value: String) -> void:
 	round_freeze = value.to_float() >= 0.5
 
@@ -179,3 +156,11 @@ static func rows_marked() -> bool:
 ## A new [param cls] when [param on] and the library has it, else null for the script's path.
 static func create(on: bool, cls: StringName) -> Object:
 	return ClassDB.instantiate(cls) if on and ClassDB.class_exists(cls) else null
+
+
+## A new [param cls] for a loop only gs-sim runs, or null, logged as an error, when the library is missing or lacks [param method].
+static func make_native(cls: StringName, method: StringName) -> Object:
+	if ClassDB.class_exists(cls) and ClassDB.class_has_method(cls, method):
+		return ClassDB.instantiate(cls)
+	GSLog.error("fc.native", "GameSpice Sim is missing or too old: no %s.%s" % [cls, method])
+	return null

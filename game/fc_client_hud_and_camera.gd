@@ -318,12 +318,12 @@ func _level_mask() -> int:
 		return stack.physics.layout.mask_of([&"world", &"prop"])
 	return 1
 
-var _crowd_look: RefCounted = CrowdLook.make()
+var _crowd_look: Object = CrowdLook.make()
 
-## Everybody else's drawn figure, for the camera fade.
+## Everybody else's drawn figure, for the camera fade. In a replay our own body is posed like theirs and can stand at its lens.
+# native-twin: GSSimCrowdLook.figures
 func _other_figures() -> Array:
-	# During a replay our own body is posed like everybody else's, and can stand at its lens.
-	return [] if game == null else CrowdLook.figures(_crowd_look, game.players(), null if _replay_lens() != null else player)
+	return [] if game == null or _crowd_look == null else _crowd_look.figures(game.players(), null if _replay_lens() != null else player)
 
 ## The camera a kill view or final killcam is drawing through, or null when neither plays.
 func _replay_lens() -> Camera3D:

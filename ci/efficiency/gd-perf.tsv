@@ -226,10 +226,6 @@ game/fc_game_tick.gd::_tick_players_batched::alloc	1
 game/fc_game_tick.gd::_tick_players_batched::untyped_array	2
 game/fc_game_tick.gd::tick::alloc	1
 game/fc_game_tick.gd::tick::untyped_array	1
-game/fc_game_unlag.gd::_resolve_stomps::alloc	1
-game/fc_game_unlag.gd::_resolve_stomps::emit_in_loop	1
-game/fc_game_unlag.gd::_stomp_hulls_under::alloc	2
-game/fc_game_unlag.gd::_stomp_hulls_under::untyped_array	2
 game/fc_game_unlag.gd::player_ids::alloc	1
 game/fc_game_unlag.gd::team_of::string_build	1
 game/fc_game_vars.gd::<members>::untyped_array	1
@@ -319,9 +315,6 @@ game/fc_kill_pov_view.gd::present::untyped_array	1
 game/fc_kill_pov_view.gd::warm::alloc	1
 game/fc_kill_pov_view.gd::warm::untyped_array	1
 game/fc_kill_pov_view.gd::warm_meshes::untyped_array	1
-game/fc_nameplate_view.gd::_present_health_tag::dynamic_call	1
-game/fc_nameplate_view.gd::_under_cursor::alloc	1
-game/fc_nameplate_view.gd::_under_cursor::singleton_lookup	1
 game/fc_net_pull_native.gd::_wire_for::alloc	1
 game/fc_player.gd::_behind_world::singleton_lookup	1
 game/fc_player.gd::_out_of_sight::untyped_array	1

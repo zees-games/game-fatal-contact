@@ -172,27 +172,6 @@ var aiming: bool = false
 ## A bar over somebody else's head for a few seconds after they are hurt, the way the
 ## genre shows that a shot landed. Client side; built on first need.
 var _health_tag: GSHealthTag = null
-var _last_health: float = -1.0
-var _hurt_age: float = 999.0
-## What the tag was last given ([method _present_health_tag]); an unchanged, settled tag is not told again.
-var _tag_told: bool = false
-var _tag_frac: float = -1.0
-var _tag_bar: bool = false
-var _tag_named: bool = false
-var _tag_name: String = ""
-var _tag_friend: bool = false
-var _tag_tone: Color = Color(0, 0, 0, 0)
-var _tag_enemy: Color = Color(0, 0, 0, 0)
-var _tag_scale: float = 1.0
-## Seconds since the cursor was last on this body (999 = never), for an enemy's hover tag to linger and fade; and the opacity the tag was told.
-var _hover_age: float = 999.0
-var _tag_opacity: float = 1.0
-## The scale the tag is drawn at this frame: [member _tag_scale] after [method TagRules.distance_scale]'s limits on its size on screen.
-var _tag_draw_scale: float = 1.0
-## Where [method _place_health_tag] left the tag (as read back) and the eye it faced then; [member _tag_placed] false = place it again.
-var _tag_xf := Transform3D()
-var _tag_eye := Vector3.ZERO
-var _tag_placed := false
 ## What a remote body's held gun was last told ([method _present_held]); re-told when it changes and every HELD_RETELL frames.
 var _held_told: int = 0
 var _held_told_id: StringName = &""
@@ -598,8 +577,6 @@ static var _crowd_hidden := PackedInt32Array()
 ## Whether the native object holds this crowd's thinning: false after a frame thinned in script, so the next native frame
 ## starts every body afresh rather than from counts and bits the script has since moved on from.
 static var _crowd_scheduled := false
-## True inside [method present_crowd] while gs-sim watches the quiet name tags (fc_player_crowd.gd's [method _wake_tags]).
-static var _tags_watched := false
 
 ## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, [constant CODE_BEYOND_FIGURE],
 ## [constant CODE_OCCLUSION]) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
@@ -661,7 +638,6 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 	for bit: int in _crowd_lod.held_changes():
 		bodies[bit >> 1]._set_held_lod((bit & 1) != 0)
 	if lap != 0: FcFrameProbe.lap(&"b_changes", lap)
-	_tags_watched = not bodies.is_empty() and bodies[0]._wake_tags(bodies)
 	if not bodies.is_empty():
 		rows = bodies[0]._step_rows(bodies, rows)
 	var r := 0
@@ -671,20 +647,17 @@ static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
 		if not is_nan(anim):
 			b._anim_min_dt = anim
 		b.present(rows[r + 1])
-		if _tags_watched and _crowd_ids[int(rows[r])] == 0:
-			b._wake_tags(bodies)  # the viewer's own body just moved the camera
 		r += 3
 	if not bodies.is_empty():
-		bodies[0]._rows_tags()
-	_tags_watched = false
+		bodies[0]._rows_list()
 	return true
 
 ## Presents the armed bodies of [param rows] in one call and returns the rows left for the script.
 func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
 	return rows
 
-## Looks at the health tags of the armed bodies that need it, once every camera has moved.
-func _rows_tags() -> void:
+## Lists the armed bodies with a clip step or a tail to run this frame.
+func _rows_list() -> void:
 	pass
 
 ## Marks the native thinning stale: the next [method present_crowd] starts every body afresh.

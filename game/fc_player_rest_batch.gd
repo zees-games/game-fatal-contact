@@ -200,7 +200,6 @@ static var _row_work := PackedFloat64Array()
 const ROW_CLIP := 1
 const ROW_TAIL := 2
 const ROW_TOLD := 4
-const ROW_TAG := 8
 static var _row_settings := PackedFloat64Array([1.0, 0.0, 0.0])
 static var _row_refs := PackedInt64Array([0, 0, 0, 0, 0, 0, 0])
 static var _row_nums := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -210,7 +209,7 @@ static var _row_script: Script = null
 
 func _step_rows(bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
 	if not (native_r_rows and _render != null and _render_open and _batch_held and _batch_gate and _batch_pose and _batch_due
-			and _batch_anim and _batch_tag and present_ablate == 0 and not render_parity and _render_rows_ready()) or FcWeaponIcons.shared.sprites:
+			and _batch_anim and present_ablate == 0 and not render_parity and _render_rows_ready()) or FcWeaponIcons.shared.sprites:
 		return rows
 	_rows_on = true
 	_row_bodies = bodies
@@ -225,22 +224,12 @@ func _step_rows(bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array: 
 
 
 # native-twin: GSSimRemoteRender.crowd_work
-func _rows_tags() -> void:
+func _rows_list() -> void:
 	if not _rows_on:
 		return
 	if _clips_native():
 		_row_clips = _render.crowd_clips(AwWeaponNet.FIRE_SEQ_WRAP)
-	_row_work = _render.crowd_work(_tag_epoch if _tags_watched else -1)
-	for k: int in range(0, _row_work.size(), 4):
-		if (int(_row_work[k + 1]) & ROW_TAG) == 0:
-			continue
-		var b = _row_bodies[int(_row_work[k])]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if not is_instance_valid(b):
-			continue
-		if _tags_watched and b._tag_quiet == _tag_epoch and b.team == b._tag_quiet_team:
-			continue
-		if not (_batch_steady and b._tag_rests()):
-			b._present_health_tag(_row_work[k + 3])
+	_row_work = _render.crowd_work(0)  # epoch 0: the rows carry no tag work, GSSimNameTags has the tags
 
 
 # native-twin: GSSimRemoteRender.crowd_drop
@@ -372,7 +361,7 @@ func _row_arm() -> void:
 	_row_nums[4] = mirror_charge
 	_row_nums[5] = windup
 	_row_nums[6] = _anim_min_dt
-	_row_nums[7] = float(_tag_quiet) if _tag_quiet_team == team else -1.0
+	_row_nums[7] = 0.0  # the tag epoch crowd_work(0) never finds due
 	_row_armed = _render.crowd_arm(_row_refs, _row_nums)
 
 

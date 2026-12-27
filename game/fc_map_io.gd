@@ -15,11 +15,8 @@ var use: GSMapUse = null
 var transport: GSMapStateTransport = GSMapStateTransport.new()
 var is_authority := true
 var game = null
-## One body dictionary per player, refilled each tick, and the tick's living ones.
-var _body_of: Dictionary[int, Dictionary] = {}
-var _living: Array[Dictionary] = []
-## The map's team number of each side this tick, so it is worked out once per side.
-var _source_teams: Dictionary[int, int] = {}
+var _nobody: Array[Dictionary] = []
+var _no_records := {}
 ## A Day of Defeat map, whose filters count Allies (this game's blue) as 2 and Axis (red) as 3: the other way round from TF and CS.
 var _dod := false
 
@@ -126,71 +123,16 @@ func tick() -> void:
 		world.step(bodies())
 
 
-## GS-map body dictionaries for the living players; `body` is the player id. The dictionaries and the array are the
+## GS-map body dictionaries for the living players; `body` is the player id. The dictionaries are the
 ## same ones every tick: copy what must outlive it.
-# native-twin: GSSimRosterReads.bodies_sided
+# native-twin: GSSimRosterReads.map_bodies
 func bodies() -> Array:
-	_living.clear()
-	_source_teams.clear()
-	if game == null:
-		return _living
-	if _sides_known():
-		var sided: Variant = game._reads.bodies_sided(game.player_ids(), game._players, _body_of, _board(), _source_teams)
-		if sided != null:
-			return sided
-	var living: Variant = game._reads.bodies(game.player_ids(), game._players, _body_of)
-	if living != null:
-		for id: int in living as PackedInt32Array:
-			if not _body_of.has(id):
-				_measure(id, game.player_for(id))
-			_take_side(id)
-		return _living
-	for id: int in game.player_ids():
-		var p = game.player_for(id)
-		if p == null or not p.is_alive() or p.controller == null:
-			continue
-		_measure(id, p)
-		_take_side(id)
-	return _living
-
-
-## Fills [member _source_teams] for every side in play. False off the authority, whose sides are the replicated ones.
-# hot-script: one pass over the sides in play (two to four) once a tick, not over the players
-func _sides_known() -> bool:
-	if not game.is_authority:
-		return false
-	for side: GSTeam in game.teams():
-		_source_teams[side.id] = source_team_of(side.id)
-	return true
-
-
-# hot-script: one lookup a tick, no loop
-func _board() -> GSScoreboard:
+	var reads: Object = game._reads.ready() if game != null else null
+	if reads == null:
+		return _nobody
 	var node: GSMatch = game.match_node
-	return node.teams.scoreboard if node != null and node.teams != null else null
-
-
-func _measure(id: int, p: FcPlayer) -> void:
-	if not _body_of.has(id):
-		_body_of[id] = {"id": id, "body": id}
-	var body: Dictionary = _body_of[id]
-	var tunables: GSFpsTunables = p.controller.tunables
-	body["position"] = p.controller.state.position
-	body["height"] = tunables.stand_height
-	body["radius"] = tunables.radius
-
-
-func _take_side(id: int) -> void:
-	var body: Dictionary = _body_of[id]
-	var team: int = game.team_of(id)
-	if not _source_teams.has(team):
-		_source_teams[team] = source_team_of(team)
-	var source_team := _source_teams[team]
-	if source_team != 0:
-		body["team"] = source_team
-	else:
-		body.erase("team")
-	_living.append(body)
+	var board: GSScoreboard = node.teams.scoreboard if node != null and node.teams != null else null
+	return reads.map_bodies(game.player_ids(), game._players, board._records if board != null else _no_records, game.teams(), _dod)
 
 
 ## Reads once per map, from the entities in [param io], which way round the map numbers its two sides.

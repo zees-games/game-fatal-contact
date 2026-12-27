@@ -227,9 +227,8 @@ func _command_for(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> FcNet
 ## [member FcNetCommand.view_targets] for a firing command at [param tick] drawn at [param render]: each remote player within `cl_shot_view_cone_deg` of [param move]'s aim
 ## that the interpolator drew across a sample pair of its own other than the room's ([member _back_for], [member _span_for]), or ran on past its newest sample.
 func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
-	var out: Array = []
 	if net.interpolator == null or game == null:
-		return out
+		return []
 	var room := Vector2i(tick - _back_for, tick - _back_for + _span_for) if _back_for >= 0 else Vector2i(-1, -1)
 	var yaw := deg_to_rad(move.yaw)
 	var pitch := deg_to_rad(move.pitch)
@@ -240,10 +239,8 @@ func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
 	var since := net.clock.received_tick() - _drawn_received
 	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
 	var newest := _drawn_newest if fresh else 1 << 62
-	var named: Variant = _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
+	return _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
 			SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
-	return named if named is Array else out
-
 
 ## The [member FcNetCommand.weapon] of a firing command at [param tick]: the predicted player's weapon in hand, 0 while a switch is pending (bar a deploy ending at [param tick]; the server's own switch decides then) or with none.
 ## Read before this tick predicts, like the rest of the command: the weapon the prediction fires with unless the command's own slot starts a switch, which holds it.

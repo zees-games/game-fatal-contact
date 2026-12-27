@@ -97,7 +97,8 @@ func _present_bodies(delta: float) -> void:
 	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
 	FcPlayer.open_figure_batch()
 	FcPlayer.open_fire_batch()
-	# Every remote body's gun, tag and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step.
+	# Every remote body's gun and figure numbers go to gs-sim at the close (cl_native_r_*), before the figures step; the name tags
+	# follow in one call of their own.
 	FcPlayer.open_render_batch()
 	if coded:
 		FcPlayer.follow_team_bodies(bodies)
@@ -105,6 +106,7 @@ func _present_bodies(delta: float) -> void:
 		if FcPlayer.present_crowd(bodies, delta, view_eye):
 			lap = FcFrameProbe.lap_start()
 			FcPlayer.close_render_batch()
+			FcPlayer.step_name_tags(view_cam, delta)
 			var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 			FcPlayer.close_figure_batch()
 			FcPlayer.flush_fired()
@@ -114,18 +116,17 @@ func _present_bodies(delta: float) -> void:
 			return
 	else:
 		FcPlayer.forget_crowd()
-	var at := 0
-	for body in bodies:
-		if not coded:
-			body.follow_team_body()
+	for at in bodies.size():
+		var body := bodies[at]
+		if not coded: body.follow_team_body()
 		if coded:
 			body.present_lod_coded(delta, codes[at], view_eye)
 		elif view_cam != null:
 			body.present_lod(delta, view_eye, view_forward, frustum)
 		else:
 			body.present(delta)
-		at += 1
 	FcPlayer.close_render_batch()
+	FcPlayer.step_name_tags(view_cam, delta)
 	FcPlayer.close_figure_batch()
 	FcPlayer.flush_fired()
 	FcFrameProbe.add(&"bodies", t)

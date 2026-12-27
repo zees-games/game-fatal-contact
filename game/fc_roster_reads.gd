@@ -10,7 +10,6 @@ static var passes: int = 0
 const PLAYER_HOOKS: PackedStringArray = ["head_gate", "use_hull_world", "is_alive"]
 
 var _native: Object = null
-var _no_records := {}
 
 
 ## The native reads.
@@ -40,18 +39,6 @@ func places(players: Dictionary, skip: int, teams: GSTeamRoster, team: StringNam
 	return out
 
 
-## Tells each living player's Dictionary in [param into] (by id) where its body is and its size, and returns the living in [param ids]'
-## order, those without a Dictionary too.
-# native-twin: GSSimRosterReads.bodies
-func bodies(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictionary]) -> PackedInt32Array:
-	return ready().bodies(ids, players, into)
-
-
-## [method bodies] with their sides, as the map world's list: "team" is what [param sides] has for the side of the player's
-## record in [param board] (null: everybody is side 0). Null when a player has no Dictionary yet.
-# native-twin: GSSimRosterReads.bodies_sided
-func bodies_sided(ids: Array[int], players: Dictionary, into: Dictionary[int, Dictionary], board: GSScoreboard, sides: Dictionary[int, int]) -> Variant:
-	return ready().bodies_sided(ids, players, into, board._records if board != null else _no_records, sides)
 
 
 ## Files [param roster] in [param world] by roster index and returns the slots `GSSimHullWorld.begin` takes: where each player

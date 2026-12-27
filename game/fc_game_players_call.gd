@@ -110,7 +110,6 @@ func _pc_pre(i: int) -> float:
 		return -1.0
 	var t_fine := Time.get_ticks_usec() if _pc_fine else 0
 	var controller := player.controller
-	if not _falls_on: _pre_vy[id] = controller.state.velocity.y
 	var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
 	if pair.is_empty():
 		return -1.0
@@ -156,7 +155,6 @@ func _pc_fill(n: int) -> void:
 			continue
 		if _pc_fine:
 			t_fine = Time.get_ticks_usec()
-		if not _falls_on: _pre_vy[id] = player.controller.state.velocity.y
 		var pair := _batched_input(id, player, _batch_pairs[i], _pc_knife, _pc_surfing, t_fine)
 		if pair.is_empty():
 			continue
@@ -191,7 +189,7 @@ func _roster_fill_ready(surfing: bool) -> Object:
 func _pc_fill_native(fill: Object) -> void:
 	FcRosterFill.calls += 1
 	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
-	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null if _falls_on else _pre_vy, _pc_input_fn, _keys_rest(), _tick)
+	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null, _pc_input_fn, _keys_rest(), _tick)
 	_batch_rows = fill.rows()
 	var usable := false
 	var volumes: Object = null

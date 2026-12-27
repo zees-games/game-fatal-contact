@@ -23,27 +23,14 @@ extends Node3D
 ## Only for this long after the knife appears (seconds): a knife lying or stuck near the camera later is drawn as it is.
 @export var near_window: float = 0.5
 
-## GameSpice Sim's streak, optional (cl_native_trails): it owns the points, the clock, the near fade and the ribbon. The glint, the model's
-## scale and hiding it stay engine writes here. The look is handed over once, as the streak is built.
-const NATIVE_CLASS := &"GSSimKnifeTrail"
-var _native: RefCounted = null
-var _points: Array[Vector3] = []
-var _ages: PackedFloat32Array = PackedFloat32Array()
-var _last: Vector3 = Vector3.ZERO
-var _has_last: bool = false
+## The streak in GameSpice Sim: it owns the points, the clock, the near fade and the ribbon, and moves the glint and the model.
+## The look is handed over once, as the streak is built.
+const _Loops := preload("fc_side_loops.gd")
+var _native: Object = null
 var _mesh: ImmediateMesh = null
 var _drawn: MeshInstance3D = null
 var _material: StandardMaterial3D = null
 var _glint: MeshInstance3D = null
-## How much of the flight look is on, 0 to 1: up while the knife flies, down once it stops.
-var _flying: float = 0.0
-var _scaled: Node3D = null
-var _rest_scale := Vector3.ONE
-## [method _nearness] of the camera this frame, and whether the model is hidden for it.
-var _near: float = 0.0
-var _model_hidden: bool = false
-var _age: float = 0.0
-var _parent_layers: int = 1
 
 const _Cvars := preload("fc_hitch_cvars.gd")
 ## cl_trail_share: the streak material and glint quad every knife draws, made once (a knife's first flight compiled them: Streak and Glint, 113 ms).
@@ -71,11 +58,11 @@ func _build() -> void:
 	if glint_size > 0.0:
 		_glint = _make_glint()
 		add_child(_glint)
-	if _Cvars.native_trails and ClassDB.class_exists(NATIVE_CLASS):
-		_native = ClassDB.instantiate(NATIVE_CLASS) as RefCounted
-		_native.call(&"attach", _mesh, _material)
-		_native.call(&"set_style", life, width, min_angle, min_speed, color)
-		_native.call(&"set_near", near_hide, near_full, near_window)
+	_native = _Loops.make_native(&"GSSimKnifeTrail", &"fly")
+	if _native != null:
+		_native.attach(_mesh, _material)
+		_native.set_style(life, width, min_angle, min_speed, color)
+		_native.set_near(near_hide, near_full, near_window)
 
 
 ## The streak's material: shared with cl_trail_share on, a new one per knife off.
@@ -161,106 +148,9 @@ func _make_glint() -> MeshInstance3D:
 	return glint
 
 
+# native-twin: GSSimKnifeTrail.fly
 func _process(delta: float) -> void:
 	if _drawn == null:
 		_build()
-	var parent := get_parent() as Node3D
-	if parent == null:
-		return
-	# The knife's centre: the parent spins about it, so its origin would draw a corkscrew.
-	var holder := parent.get_parent() as Node3D
-	var at := (holder if holder != null else parent).global_position
 	if _native != null:
-		var view := get_viewport().get_camera_3d() if get_viewport() != null else null
-		var seen := view != null
-		var from_eye := view.global_position if seen else Vector3.ZERO
-		_flying = _native.call(&"step", delta, at, seen, from_eye)  # perf-lint: allow dynamic_call optional native class, one call a thrown knife a frame
-		_near = _native.call(&"near")  # perf-lint: allow dynamic_call optional native class
-		_hide_model(parent, _near >= 1.0)
-		_show_flight(parent, at)
-		return
-	for i in _ages.size():
-		_ages[i] += delta
-	while not _ages.is_empty() and _ages[0] >= life:
-		_ages.remove_at(0)
-		_points.remove_at(0)
-	var speed := (at - _last).length() / maxf(delta, 0.0001) if _has_last else 0.0
-	var flying := _has_last and speed >= min_speed
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	_age += delta
-	var gap := camera.global_position.distance_to(at) if camera != null and _age < near_window else INF
-	_near = _nearness(gap)
-	_hide_model(parent, _near >= 1.0)
-	if flying and _near < 1.0:
-		_points.append(at)
-		_ages.append(0.0)
-	_last = at
-	_has_last = true
-	_flying = move_toward(_flying, 1.0 if flying else 0.0, delta / maxf(life, 0.05))
-	_show_flight(parent, at)
-	_redraw()
-
-
-## The glint and the larger model, faded in and out with [member _flying].
-func _show_flight(parent: Node3D, at: Vector3) -> void:
-	if _glint != null:
-		_glint.visible = _flying > 0.01
-		_glint.global_position = at
-		_glint.transparency = 1.0 - _flying
-	if flight_scale == 1.0 or not is_finite(flight_scale) or flight_scale <= 0.0:
-		return
-	if _scaled != parent:
-		_scaled = parent
-		_rest_scale = parent.scale
-	parent.scale = _rest_scale * lerpf(1.0, flight_scale, _flying * (1.0 - _near))
-
-
-## 1 at or inside [member near_hide] of the camera, 0 from [member near_full] out, straight between.
-func _nearness(distance: float) -> float:
-	if near_full <= near_hide:
-		return 1.0 if distance <= near_hide else 0.0
-	return clampf((near_full - distance) / (near_full - near_hide), 0.0, 1.0)
-
-
-## The model's meshes (every child of the knife model but this streak) off while [param hidden].
-func _hide_model(parent: Node3D, hidden: bool) -> void:
-	if hidden == _model_hidden:
-		return
-	_model_hidden = hidden
-	# A model that is itself the mesh: off its render layers, as hiding it would hide this streak too.
-	if parent is VisualInstance3D:
-		var mesh := parent as VisualInstance3D
-		if hidden:
-			_parent_layers = mesh.layers
-			mesh.layers = 0
-		else:
-			mesh.layers = _parent_layers
-	for child in parent.get_children():
-		if child != self and child is Node3D:
-			(child as Node3D).visible = not hidden
-
-
-func _redraw() -> void:
-	_mesh.clear_surfaces()
-	if _points.size() < 2:
-		return
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var eye := camera.global_position if camera != null else Vector3.UP * 1000.0
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, _material)
-	var count := _points.size()
-	for i in count:
-		var p := _points[i]
-		var along := (_points[mini(i + 1, count - 1)] - _points[maxi(i - 1, 0)])
-		var side := along.cross(eye - p)
-		side = side.normalized() if side.length_squared() > 1e-8 else Vector3.UP
-		var fresh := 1.0 - clampf(_ages[i] / life, 0.0, 1.0)
-		var wide := maxf(width, eye.distance_to(p) * min_angle) if min_angle > 0.0 else width
-		var half := wide * 0.5 * fresh
-		var c := Color(color, color.a * fresh * fresh)
-		_mesh.surface_set_color(c)
-		_mesh.surface_set_uv(Vector2(0.0, 0.5))
-		_mesh.surface_add_vertex(p - side * half)
-		_mesh.surface_set_color(c)
-		_mesh.surface_set_uv(Vector2(1.0, 0.5))
-		_mesh.surface_add_vertex(p + side * half)
-	_mesh.surface_end()
+		_native.fly(self, _glint, delta, flight_scale)

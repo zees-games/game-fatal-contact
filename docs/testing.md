@@ -37,7 +37,7 @@ The family's rules for checks are in [testing.md](../../../docs/testing.md) and 
 | `headless_projectiles_parity` | flying projectiles with gs-sim's step and with the script's: the same flight, bounces and ends; fails without the native class |
 | `headless_drops_parity` | weapon-drop ages and who picks a drop up, gs-sim against the script; fails without the native classes |
 | `headless_shot_stats_parity` | `FcSideLoops.shot_stats`: `GSSimShotTally`'s rows, totals, refusal reasons and on-line miss log equal the script's |
-| `headless_view_roster_parity` | each shot's view targets from gs-sim's kept roster equal a gathered list, through deaths, a leave and a join |
+| `headless_view_roster_parity` | each shot's view targets from gs-sim's kept roster equal a plain list of the living players, through deaths, a leave and a join |
 | `headless_state_copies_parity` | `cl_native_state_mirror` and `cl_native_state_copies`: a client's remote player state is the script hook's every tick |
 | `headless_native_fire_parity` | `sv_native_fire` 0 against 1: every hitscan gun of the pack fires the same shots, kick and spread state to the bit; fails when gs-sim has no `GSSimWeaponSpread.fire` |
 | `headless_workshop` | subscribed maps against a fixture `GSContentIndex`: the accepted kind is listed in solo (catalogue, map menu rows, the ballot) as `Name [Pack]`, an unaccepted `map_kind` is not, an online session lists none, a pack cannot take a built-in map's id, a pack map's document builds and a game changes to it and spawns a player on it, and a bad document (not JSON, another id, no spawn) is refused and not listed |

@@ -379,12 +379,6 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.occlusion_native = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.occlusion_native else 0)
 	)
-	local.add_var(&"cl_remote_tag_quiet_native", "1 leaves an enemy's hidden name tag alone until the crosshair nears the body, watched in gs-sim (with cl_remote_gather_native and a gs-sim library that has wake_tags); 0 works out every tag. Same tags either way.",
-		func() -> Variant: return 1 if FcPlayer.native_tag_quiet else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_tag_quiet = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_tag_quiet else 0)
-	)
 	local.add_var(&"cl_remote_gather_native", "1 reads every remote player's position for the crowd judgement in gs-sim (with cl_remote_lod_native and a gs-sim library that has classify_nodes); 0 gathers in script. Same judgement either way.",
 		func() -> Variant: return 1 if FcPlayer.gather_native else 0,
 		func(v: Variant) -> Variant:
@@ -484,18 +478,6 @@ func _add_remote_render_vars(local: GSConsoleLocal) -> void:
 		func(v: Variant) -> Variant:
 			FcPlayer.native_r_held = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.native_r_held else 0)
-	)
-	local.add_var(&"cl_native_r_tag", "1 places every remote player's name tag in one gs-sim call per frame (when the library has remote_render); 0 places each in script. Same tags either way.",
-		func() -> Variant: return 1 if FcPlayer.native_r_tag else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_r_tag = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_r_tag else 0)
-	)
-	local.add_var(&"cl_native_r_tag_steady", "1 leaves a settled name tag to gs-sim, which sizes, fades and places it every frame (with cl_native_r_tag and a gs-sim library that has step_tags); 0 works out every tag in script. Same tags either way.",
-		func() -> Variant: return 1 if FcPlayer.native_tag_steady else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.native_tag_steady = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.native_tag_steady else 0)
 	)
 	local.add_var(&"cl_native_r_anim", "1 computes every remote player's figure motion numbers in one gs-sim call per frame (when the library has remote_render); 0 computes each in script. Same figures either way.",
 		func() -> Variant: return 1 if FcPlayer.native_r_anim else 0,

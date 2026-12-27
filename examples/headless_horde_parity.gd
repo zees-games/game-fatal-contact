@@ -8,15 +8,15 @@ const FcNpcs := preload("../game/fc_npcs.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcSideLoops := preload("../game/fc_side_loops.gd")
 
-## `sv_native_horde` at 0 against 1: a horde among fighting bots plays the same both ways, and on every tick the native rows
-## are the living players the script's walk finds, to the bit. A missing native class or an older addon fails.
+## A horde among fighting bots: on every tick the native rows it perceives, learns from and reports are the living players
+## this suite finds by asking each one, to the bit. A missing native class or an older addon fails.
 
 const TICK_RATE := 66
 const BOTS := 6
 const SECONDS := 12.0
 
 const SECTIONS := 2
-const CHECKS := 13
+const CHECKS := 11
 
 var _entered := 0
 var _completed := 0
@@ -29,11 +29,9 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("game-fatal-contact: the horde's players, native rows against the script's walk")
-	var was := FcSideLoops.horde
+	print("game-fatal-contact: the horde's players, native rows against each player asked")
 	_test_classes()
 	await _test_horde()
-	FcSideLoops.horde = was
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -69,28 +67,31 @@ func _arena() -> FcGame:
 	return game
 
 
-## What the script's three walks read of the living players, in their order.
-func _by_script(horde: FcHorde, players: Array[FcPlayer]) -> Array:
-	horde._rebuild_candidates()
+## The living players, each asked: id, chest, how far it is heard, feet and share of health.
+func _asked(players: Array[FcPlayer]) -> Array:
 	var names: Array = []
 	var raised := PackedVector3Array()
 	var loudness := PackedFloat64Array()
 	var feet := PackedVector3Array()
 	var health := PackedFloat64Array()
-	for candidate: GSNpcSenses.Candidate in horde._candidates:
-		names.append(candidate.id)
-		var _r := raised.append(candidate.position)
-		var _l := loudness.append(candidate.loudness)
 	for p in players:
-		if p.is_alive():
-			var _f := feet.append(p.controller.state.position)
-			var _h := health.append(p.health.health / maxf(p.health.max_health, 1.0))
+		if not p.is_alive():
+			continue
+		var state: GSFpsState = p.controller.state
+		var speed: float = state.horizontal_speed()
+		var loud := 0.0 if speed < 0.5 else lerpf(4.0, 18.0, clampf(speed / 9.0, 0.0, 1.0))
+		if state.is_crouched():
+			loud *= 0.4
+		names.append(StringName(str(p.player_id)))
+		var _r := raised.append(state.position + Vector3(0.0, 0.9, 0.0))
+		var _l := loudness.append(loud)
+		var _f := feet.append(state.position)
+		var _h := health.append(p.health.health / maxf(p.health.max_health, 1.0))
 	return [names, raised, loudness, feet, health]
 
 
-## {digests, used, apart (ticks whose rows were not the script's), missing (ticks without rows), dead, hurt, monsters}.
-func _play(on: bool) -> Dictionary:
-	FcSideLoops.horde = on
+## {ticks, used, apart (ticks whose rows were not the players'), missing (ticks without rows), dead, hurt, monsters}.
+func _play() -> Dictionary:
 	var game := _arena()
 	var players: Array[FcPlayer] = []
 	var minds: Array = []
@@ -107,7 +108,7 @@ func _play(on: bool) -> Dictionary:
 	horde.persist_heat = false
 	game.add_child(horde)
 	var built := horde.setup()
-	var out := {"digests": PackedStringArray(), "used": 0, "apart": 0, "missing": 0, "dead": 0, "hurt": 0, "monsters": 0}
+	var out := {"ticks": 0, "used": 0, "apart": 0, "missing": 0, "dead": 0, "hurt": 0, "monsters": 0}
 	if not built.ok:
 		remove_child(game)
 		game.queue_free()
@@ -116,7 +117,6 @@ func _play(on: bool) -> Dictionary:
 	for i in 6:
 		var _npc := horde.spawn_one(FcNpcs.GRUNT, horde.nav.points[(i * 7) % horde.nav.point_count()])
 	await get_tree().physics_frame
-	var digests := PackedStringArray()
 	for tick_index in int(SECONDS * TICK_RATE):
 		var commands := {}
 		for i in players.size():
@@ -127,28 +127,20 @@ func _play(on: bool) -> Dictionary:
 			before += p.health.health
 		horde.tick(1.0 / float(TICK_RATE))
 		var after := 0.0
-		var row := PackedFloat64Array([horde.director.stress(), horde.director.party_travel(), float(horde.director.phase()), float(horde.count())])
 		for p in players:
 			after += p.health.health
 			out.dead += int(not p.is_alive())
-			var at: Vector3 = p.controller.state.position
-			row.append_array([at.x, at.y, at.z, p.health.health])
 		out.hurt += int(after < before)
-		for npc in horde.spawner.all_npcs():
-			var at := npc.position()
-			row.append_array([at.x, at.y, at.z, npc.health])
-		var _d := digests.append(row.to_byte_array().hex_encode().md5_text())
-		if on:
-			# Right after the monsters hurt somebody: the director's own moment.
-			if horde._rows.note(game.state_table()):
-				var living: Object = horde._rows._living
-				var native := [living.names(), living.raised(), living.loudness(), living.positions(), living.health()]
-				out.apart += int(native != _by_script(horde, players))
-			else:
-				out.missing += 1
+		out.ticks += 1
+		# Right after the monsters hurt somebody: the director's own moment.
+		if horde._rows.note(game.state_table()):
+			var living: Object = horde._rows._living
+			var native := [living.names(), living.raised(), living.loudness(), living.positions(), living.health()]
+			out.apart += int(native != _asked(players))
+		else:
+			out.missing += 1
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	out.digests = digests
 	out.used = horde._rows.used
 	out.monsters = horde.count()
 	remove_child(game)
@@ -160,20 +152,10 @@ func _play(on: bool) -> Dictionary:
 func _test_horde() -> void:
 	_entered += 1
 	var ticks := int(SECONDS * TICK_RATE)
-	var script := await _play(false)
-	var native := await _play(true)
-	_check(script.digests.size() == ticks and script.monsters > 0, "the horde was played (%d ticks, %d monsters)" % [script.digests.size(), script.monsters])
-	_check(script.hurt > 0 and script.dead > 0, "monsters hurt players, and some ticks had one dead (%d, %d)" % [script.hurt, script.dead])
-	_check(script.used == 0, "sv_native_horde 0: the script walks")
-	_check(native.used == ticks, "sv_native_horde 1: every tick took the rows", "%d of %d" % [native.used, ticks])
-	_check(native.missing == 0, "the rows are up to date after the monsters' tick too", "%d ticks without" % native.missing)
-	_check(native.apart == 0 and native.used > 0, "the rows are the script's living players to the bit", "%d ticks differ" % native.apart)
-	_check(native.digests == script.digests, "players, monsters, stress and phase are the script's on every tick", "first differing tick %d" % _first_diff(script.digests, native.digests))
+	var out := await _play()
+	_check(out.ticks == ticks and out.monsters > 0, "the horde was played (%d ticks, %d monsters)" % [out.ticks, out.monsters])
+	_check(out.hurt > 0 and out.dead > 0, "monsters hurt players, and some ticks had one dead (%d, %d)" % [out.hurt, out.dead])
+	_check(out.used == ticks, "every tick took the rows", "%d of %d" % [out.used, ticks])
+	_check(out.missing == 0, "the rows are up to date after the monsters' tick too", "%d ticks without" % out.missing)
+	_check(out.apart == 0 and out.used > 0, "the rows are the living players to the bit", "%d ticks differ" % out.apart)
 	_completed += 1
-
-
-func _first_diff(a: PackedStringArray, b: PackedStringArray) -> int:
-	for i in mini(a.size(), b.size()):
-		if a[i] != b[i]:
-			return i
-	return -1 if a.size() == b.size() else mini(a.size(), b.size())

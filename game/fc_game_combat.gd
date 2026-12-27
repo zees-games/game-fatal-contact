@@ -4,11 +4,11 @@ extends "fc_game_unlag.gd"
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
 const FcNativeShots := preload("fc_native_shots.gd")
+const FcPlayerZones := preload("fc_player_zones.gd")
 const FcKnifeNear := preload("fc_knife_near.gd")
 
 ## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
 var _native_tracer: FcNativeShots = null
-
 
 ## Who is near the jail's button ([method FcPlayerZones.near_box]).
 var _jail_zone := FcPlayerZones.new()

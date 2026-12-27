@@ -26,11 +26,10 @@ var local_fn: Callable = Callable()
 ## `() -> Vector3`: where the listener is.
 var ear_fn: Callable = Callable()
 
-var _health: Dictionary = {}  # player id -> health at the last look
 var _last_msec: Dictionary = {}  # player id -> when they last grunted
 var _since := 0.0
-## gs-sim's look, holding the healths itself; null: the script's.
-var _native: RefCounted = CrowdLook.make()
+## gs-sim's look, holding the healths itself; null (said once): nobody is heard hurt.
+var _native: Object = CrowdLook.make()
 
 
 static func sound_id(voice: String, flat: bool) -> StringName:
@@ -80,37 +79,17 @@ func _process(delta: float) -> void:
 	look()
 
 
-## One look at everybody's health; a drop since the last one is a grunt. Public so a suite can drive it.
-# native-twin: GSSimCrowdLook.drops
+## One look at everybody's health, in one gs-sim call: a drop since the last one is a grunt. Public so a suite can drive it.
+# hot-script: hud visits only the players gs-sim says lost health
 func look() -> void:
-	if game == null:
+	if game == null or _native == null:
 		return
 	var rules: Object = game.get(&"hurt_rules")
 	if not rules.voice:
-		_health.clear()
-		if _native != null:
-			_native.call(&"forget")
+		_native.call(&"forget")
 		return
-	var mine: Object = local_fn.call() if local_fn.is_valid() else null
-	if _native != null:
-		_look_native(rules, mine)
-		return
-	for player: Object in game.call(&"players"):
-		var own := player == mine
-		if player == null or player.get(&"health") == null or (not own and not rules.others):
-			continue
-		var id := int(player.get(&"player_id"))
-		var now := float(player.health.health) if bool(player.call(&"is_alive")) else 0.0
-		var before := float(_health.get(id, now))
-		_health[id] = now
-		if before - now >= maxf(rules.min_damage, 0.01):
-			_grunt(player, before - now, now <= 0.0, own)
-
-
-## [method look]'s loop in one gs-sim call; only a player who lost health comes back to the script.
-# hot-script: visits only the players gs-sim says lost health
-func _look_native(rules: Object, mine: Object) -> void:
 	var people: Array = game.call(&"players")
+	var mine: Object = local_fn.call() if local_fn.is_valid() else null
 	var drops: PackedFloat64Array = _native.call(&"drops", people, mine, rules.others, rules.min_damage)
 	for at in range(0, drops.size(), CrowdLook.STRIDE):
 		_grunt(people[int(drops[at])], drops[at + 1], drops[at + 2] > 0.0, drops[at + 3] > 0.0)

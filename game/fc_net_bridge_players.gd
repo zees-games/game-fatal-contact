@@ -313,20 +313,14 @@ func _commands() -> Dictionary:
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_part := FcBotThreads.phase_start()
 	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
-	# bot_threads: every brain decides at once on worker threads; 0 thinks one bot after another.
 	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
 	FcBots.rest_held(_driven_players, _driven_minds, _tick, game.tick_rate)
-	var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate)) if FcBotThreads.takes(_driven.size()) else []
-	t_part = FcBotThreads.phase_start()
-	var written := FcBotSpacing.made(game, _driven_players, _driven, made_all)
-	for i in (0 if written or _roster_bots.drive(_driven, made_all) else _driven.size()):
-		var behaviour := _driven[i]
-		var made: Array = made_all[i] if not made_all.is_empty() else FcBots.think(game, _driven_players[i], _driven_minds[i], _tick, float(game.tick_rate))
-		behaviour.last_move = made[0]
-		behaviour.last_fire = made[1]
-	if not written:
-		FcBotSpacing.driven(game, _driven_players, _driven)
-	# The serial path's thinks are in this loop too: sb_apply is the apply alone only under bot_threads.
+	if not _driven.is_empty():
+		var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate))
+		t_part = FcBotThreads.phase_start()
+		# gs-sim writes the pairs and the spacing in one call; a spacing with hooks of its own runs after the pairs are written.
+		if not FcBotSpacing.made(game, _driven_players, _driven, made_all) and _roster_bots.drive(_driven, made_all):
+			FcBotSpacing.driven(game, _driven_players, _driven)
 	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
 
@@ -514,7 +508,6 @@ func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
 var _teams_wire := ""
 ## The two messages below out of the scoreboard's native table.
 var _score_wire := FcScoreWire.new()
-var _sides_sig := 0  ## Without the native table: roster and sides last broadcast, as one number.
 
 
 ## Sends who is on which side to [param peer_id] (0 for everyone) on the tick it changed.
@@ -525,22 +518,11 @@ func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
 	var text := ""
 	if not game.teams().is_empty():
 		var ids: Array[int] = game.player_ids()
-		if game.match_node != null and game.match_node.scoreboard != null and _score_wire.open(game.match_node.scoreboard, ids):
-			if peer_id == 0 and not _score_wire.sides_moved():
-				return
-			text = _score_wire.sides_text()
-		else:
-			var sig := ids.size()
-			for id: int in ids:
-				sig = (sig * 31 + id) * 31 + game.team_of(id)
-			if not due and sig == _sides_sig:
-				return
-			if peer_id == 0:
-				_sides_sig = sig
-			var parts := PackedStringArray()
-			for id in ids:
-				parts.append("%d:%d" % [id, game.team_of(id)])
-			text = ";".join(parts)
+		if game.match_node == null or game.match_node.scoreboard == null or not _score_wire.open(game.match_node.scoreboard, ids):
+			return
+		if peer_id == 0 and not _score_wire.sides_moved():
+			return
+		text = _score_wire.sides_text()
 	elif not due:
 		return
 	if peer_id == 0:
@@ -565,30 +547,16 @@ func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 	if peer_id == 0 and not force and tick % 15 != 8:
 		return
 	var board: GSScoreboard = game.match_node.scoreboard
-	var body: PackedByteArray
-	if _score_wire.open(board, game.player_ids()):
-		if peer_id == 0 and not _score_wire.scores_moved():
-			return
-		body = _score_wire.score_body()
-	else:
-		body = _script_scores(board)
+	if not _score_wire.open(board, game.player_ids()):
+		return
+	if peer_id == 0 and not _score_wire.scores_moved():
+		return
+	var body := _score_wire.score_body()
 	if peer_id == 0:
 		if body == _scores_wire:
 			return
 		_scores_wire = body
 	send_event(peer_id, FcEvents.Kind.SCORE, body)
-
-
-## The SCORE body built here, for a scoreboard without the native table.
-func _script_scores(board: GSScoreboard) -> PackedByteArray:
-	var rows: Array[Dictionary] = []
-	for id in game.player_ids():
-		var record := board.find(str(id))
-		if record == null:
-			continue
-		rows.append({"session_id": id, "kills": record.kills, "deaths": record.deaths,
-			"assists": record.assists, "score": record.score, "objectives": FcEvents.objectives_of(record)})
-	return FcEvents.write_scores(rows, board.team_scores())
 
 
 func _send_match_state(peer_id: int) -> void:

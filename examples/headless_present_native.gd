@@ -152,8 +152,7 @@ func _run() -> void:
 		p.free()
 	_follow_parity()
 	await _occlusion_parity()
-	_quiet_tag_parity()
-	_judged_tag_parity()
+	_name_tags()
 	FcPlayer.release_crowd()
 	_report()
 
@@ -275,87 +274,6 @@ func _occlusion_parity() -> void:
 	root.free()
 
 
-## An enemy's hidden name tag left alone until gs-sim wakes it (`GSSimPresentLod.wake_tags`) shows what the tag worked out every frame shows,
-## through a turning camera, moving bodies, a hover that ends, changed enemy modes and a changed side; and most tags are in fact left alone.
-func _quiet_tag_parity() -> void:
-	var Rules := FcPlayer.TagRules
-	var was := [Rules.viewer_id, Rules.viewer_team, Rules.enemy_bar_mode, Rules.enemy_name_mode]
-	var root := Node3D.new()
-	add_child(root)
-	var cam := Camera3D.new()
-	root.add_child(cam)
-	cam.global_position = Vector3(0.0, 1.7, 0.0)
-	cam.make_current()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 12
-	var spots: Array = []
-	for i in 60:
-		var a := rng.randf() * TAU
-		spots.append(Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(4.0, 50.0))
-	var crowds := [_crowd(root, spots), _crowd(root, spots)]
-	for bodies: Array in crowds:
-		for i in bodies.size():
-			var p: FcPlayer = bodies[i]
-			p.player_id = 100 + i
-			p.team = 1 + i % 2
-			p.health = GSHealth.new()
-			p.add_child(p.health)
-			p.health.max_health = 100.0
-			p.health.health = 100.0
-			p.health.alive = true
-	Rules.viewer_id = 1
-	Rules.viewer_team = 1
-	Rules.enemy_bar_mode = 0
-	Rules.enemy_name_mode = 1
-	var diff := ""
-	var shown := 0
-	var skipped := 0
-	var watched := true
-	for f in 400:
-		cam.rotation.y = f * 0.05 if f < 250 else 250 * 0.05
-		if f == 150:
-			Rules.enemy_bar_mode = 1
-		if f == 200:
-			Rules.viewer_team = 2
-		if f == 300:
-			Rules.enemy_name_mode = 2
-		if f == 330:
-			Rules.enemy_name_mode = 1
-		var step := Vector3(rng.randf_range(-0.2, 0.2), 0.0, rng.randf_range(-0.2, 0.2))
-		for bodies: Array in crowds:
-			for i in bodies.size():
-				bodies[i].global_position += step if i % 3 == 0 else Vector3.ZERO
-				if f == 270 and i == 5:
-					bodies[i].team = 3 - bodies[i].team
-		var quiet: Array = crowds[1]
-		FcPlayer.classify_crowd(quiet, cam.global_position, -cam.global_basis.z, [])
-		for p: FcPlayer in crowds[0]:
-			p._present_health_tag(0.016)
-		FcPlayer._tags_watched = quiet[0]._wake_tags(quiet)
-		watched = watched and FcPlayer._tags_watched
-		for p: FcPlayer in quiet:
-			# The test FcPlayer.present makes before it works a tag out.
-			if not FcPlayer._tags_watched or p._tag_quiet != FcPlayer._tag_epoch or p.team != p._tag_quiet_team:
-				p._present_health_tag(0.016)
-			else:
-				skipped += 1
-		FcPlayer._tags_watched = false
-		for i in quiet.size():
-			var a := _tag_look(crowds[0][i])
-			shown += 1 if a[0] else 0
-			if diff.is_empty() and a != _tag_look(quiet[i]):
-				diff = "frame %d body %d: every frame %s, watched %s" % [f, i, a, _tag_look(quiet[i])]
-	_check(watched, "the loaded gs-sim library has GSSimPresentLod.wake_tags")
-	_check(diff.is_empty(), "quiet name tags show what tags worked out every frame show", diff)
-	_check(shown > 0 and skipped > 400 * 60 / 4, "tags were shown (%d) and most enemies' left alone (%d of %d)" % [shown, skipped, 400 * 60])
-	Rules.viewer_id = was[0]
-	Rules.viewer_team = was[1]
-	Rules.enemy_bar_mode = was[2]
-	Rules.enemy_name_mode = was[3]
-	FcPlayer.forget_crowd()
-	root.free()
-
-
 ## A game script's own rule: the cursor is always on this body.
 class AlwaysHovered:
 	extends FcPlayer
@@ -364,88 +282,81 @@ class AlwaysHovered:
 		return true
 
 
-## Tags judged by gs-sim's GSSimTagJudge show, fade and hang as the script's own do, and a body whose script replaces a rule keeps that rule.
-func _judged_tag_parity() -> void:
+## gs-sim's name tags (GSSimNameTags) on a small crowd: who wears one, through a turning camera, a changed mode, a death, a fade with distance
+## and a body whose script replaces a rule.
+func _name_tags() -> void:
+	if not _check(GSSim.has(&"name_tags"), "the loaded gs-sim library has GSSimNameTags"):
+		return
 	var Rules := FcPlayer.TagRules
-	var was := [Rules.viewer_id, Rules.viewer_team, Rules.enemy_bar_mode, Rules.enemy_name_mode]
-	var was_native := FcPlayer.native_tag_judge
+	var was := [Rules.viewer_id, Rules.viewer_team, Rules.enemy_bar_mode, Rules.enemy_name_mode, Rules.client_names, Rules.client_bars, Rules.occluder_mask]
 	var root := Node3D.new()
 	add_child(root)
 	var cam := Camera3D.new()
 	root.add_child(cam)
-	cam.global_position = Vector3(0.0, 1.7, 0.0)
+	cam.global_position = Vector3(0.0, 1.2, 0.0)
 	cam.make_current()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 46
-	var spots: Array = []
-	for i in 40:
-		var a := rng.randf() * TAU
-		spots.append(Vector3(cos(a), 0.0, sin(a)) * rng.randf_range(3.0, 70.0))
-	var crowds := [_crowd(root, spots), _crowd(root, spots)]
+	# An enemy ahead, a team-mate to the right, an enemy past the fade behind, and one whose script says the cursor is always on it.
+	var bodies := _crowd(root, [Vector3(0, 0, -10), Vector3(10, 0, 0), Vector3(0, 0, Rules.fade_end + 5.0)])
 	var own := AlwaysHovered.new()
 	root.add_child(own)
-	own.global_position = Vector3(0.0, 0.0, 8.0)
-	for bodies: Array in crowds + [[own]]:
-		for i in bodies.size():
-			var p: FcPlayer = bodies[i]
-			p.player_id = 300 + i
-			p.team = 2 - i % 2
-			p.health = GSHealth.new()
-			p.add_child(p.health)
-			p.health.max_health = 100.0
-			p.health.health = 100.0
-			p.health.alive = true
+	own.global_position = Vector3(-10.0, 0.0, 0.0)
+	bodies.append(own)
+	FcPlayer.make_name_tags()
+	for i in bodies.size():
+		var p: FcPlayer = bodies[i]
+		p.player_id = 300 + i
+		p.team = 1 if i == 1 else 2
+		p.health = GSHealth.new()
+		p.add_child(p.health)
+		p.health.max_health = 100.0
+		p.health.health = 100.0
+		p.health.alive = true
+		p.bind_name_tag()
 	Rules.viewer_id = 1
 	Rules.viewer_team = 1
-	Rules.enemy_bar_mode = 1
+	Rules.enemy_bar_mode = 0
 	Rules.enemy_name_mode = 1
-	var diff := ""
-	var shown := 0
-	var judged := 0
-	for f in 300:
-		cam.rotation.y = f * 0.05
-		if f == 200:
-			Rules.enemy_bar_mode = 2
-		for bodies: Array in crowds:
-			for i in bodies.size():
-				bodies[i].global_position.x += 0.05 if i % 3 == 0 else 0.0
-				bodies[i].health.alive = i != 7 or f < 100
-		FcPlayer.open_render_batch()
-		for side in 2:
-			FcPlayer.native_tag_judge = side == 1
-			for p: FcPlayer in crowds[side]:
-				judged += int(p._judged_native())
-				p._present_health_tag(0.016)
-		own._present_health_tag(0.016)
-		for i in spots.size():
-			var a := _judged_look(crowds[0][i])
-			shown += int(a[0])
-			if diff.is_empty() and a != _judged_look(crowds[1][i]):
-				diff = "frame %d body %d: script %s, gs-sim %s" % [f, i, a, _judged_look(crowds[1][i])]
-		FcPlayer.close_render_batch()
-	var has := GSSim.has(&"tag_judge")
-	_check(not has or judged == 300 * spots.size(), "gs-sim judged every tag of its crowd (tag_judge in the library: %s)" % has, str(judged))
-	_check(diff.is_empty() and shown > 0, "gs-sim's tags show, fade and hang as the script's (%d shown)" % shown, diff)
-	_check((not has or own._tag_own_rules == 1) and own._shown_drawn and own._shown_named, "a body whose script replaces _under_cursor keeps its rule with native on",
-		"own rules %d, drawn %s" % [own._tag_own_rules, own._shown_drawn])
-	FcPlayer.native_tag_judge = was_native
+	Rules.client_names = Rules.ALL
+	Rules.client_bars = Rules.ALL
+	Rules.occluder_mask = 0
+	_step_tags(cam, 1)
+	_check(_tag_look(bodies[0]) == [true, false, true] and (bodies[0] as FcPlayer)._health_tag.visible, "the enemy under the crosshair wears a name alone", str(_tag_look(bodies[0])))
+	_check(_tag_look(bodies[1]) == [true, true, true], "a team-mate wears both without it", str(_tag_look(bodies[1])))
+	_check(own._tag_own_rules == 1 and _tag_look(own) == [true, false, true], "a body whose script replaces _under_cursor keeps its rule", str(_tag_look(own)))
+	_check((bodies[0] as FcPlayer)._tag_own_rules == 0, "and a stock body has none of its own")
+	cam.rotation.y = PI
+	_step_tags(cam, 1)
+	_check(_tag_look(bodies[0])[0], "a name found by the crosshair holds for a moment")
+	_step_tags(cam, 60)
+	_check(not _tag_look(bodies[0])[0] and not (bodies[0] as FcPlayer)._health_tag.visible, "and goes once the camera has turned away")
+	Rules.enemy_name_mode = 2
+	_step_tags(cam, 1)
+	_check(_tag_look(bodies[0])[0] and not _tag_look(bodies[2])[0], "names always on show every enemy nearer than the fade", str(_tag_look(bodies[2])))
+	(bodies[1] as FcPlayer).health.alive = false
+	_step_tags(cam, 1)
+	_check(not _tag_look(bodies[1])[0] and not (bodies[1] as FcPlayer)._health_tag.visible, "a dead body wears none")
+	(bodies[0] as FcPlayer).clear_name_tag()
+	_check(FcPlayer._names.state_of(bodies[0]).is_empty() and not (bodies[0] as FcPlayer)._health_tag.visible, "nor one the viewer looks through")
 	Rules.viewer_id = was[0]
 	Rules.viewer_team = was[1]
 	Rules.enemy_bar_mode = was[2]
 	Rules.enemy_name_mode = was[3]
+	Rules.client_names = was[4]
+	Rules.client_bars = was[5]
+	Rules.occluder_mask = was[6]
+	FcPlayer.tell_tag_rules()
 	root.free()
 
 
-## What the tag of [param p] was judged to show, and how faded, how large and where when it draws.
-func _judged_look(p: FcPlayer) -> Array:
-	if not p._shown_drawn:
-		return [false]
-	return [true, p._shown_bar, p._shown_named, snappedf(p._drawn_opacity, 0.0001), snappedf(p._tag_draw_scale, 0.0001), p._drawn_at.snappedf(0.001)]
+func _step_tags(cam: Camera3D, frames: int) -> void:
+	FcPlayer.tell_tag_rules()
+	for _i in frames:
+		FcPlayer.step_name_tags(cam, 0.016)
 
 
-## Whether a body's tag is drawn, its opacity and whether its bar is.
+## Whether the tag of [param p] is drawn, its bar and its name.
 func _tag_look(p: FcPlayer) -> Array:
-	var tag := p._health_tag
-	if tag == null or not tag.visible:
-		return [false]
-	return [true, p._shown_bar, p._shown_named, snappedf(p._shown_opacity, 0.0001)]
+	var state: PackedFloat64Array = FcPlayer._names.state_of(p)
+	if state.is_empty() or state[0] <= 0.0:
+		return [false, false, false]
+	return [true, state[1] > 0.0, state[2] > 0.0]

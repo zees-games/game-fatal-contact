@@ -3,11 +3,12 @@ extends RefCounted
 ## there is read again after a join or a leave, who is alive is written by each GSHealth as it changes, so a shot walks
 ## no players here.
 
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
 
 const ROSTER_CLASS := &"GSSimViewRoster"
 
-var _roster: Object = ClassDB.instantiate(ROSTER_CLASS)
+var _roster: Object = FcSideLoops.make_native(ROSTER_CLASS, &"set_living")
 ## The registry whose joins and leaves are heard; a reconnect makes another.
 var _registry: Object = null
 var _stale := true
@@ -17,16 +18,18 @@ var _known := -1
 var _heard: Dictionary = {}
 
 
-## The entries for [param behaviours]' living remote players in their order, or null when someone cannot be filed yet.
-## [param shot] is [code]GSNetInterpolator.view_targets[/code]'s.
-func ask(net: GSNetManager, behaviours: Dictionary, eye: Vector3, aim: Vector3, shot: PackedFloat64Array) -> Variant:
-	if not _filed(net.registry, behaviours):
-		return null
-	return net.interpolator.view_roster_targets(_roster, &"net_position", eye, aim, shot)
+## The entries for [param behaviours]' living remote players in their order; none without gs-sim's interpolator.
+## [param shot] is [code]GSNetInterpolator.view_roster_targets[/code]'s.
+func ask(net: GSNetManager, behaviours: Dictionary, eye: Vector3, aim: Vector3, shot: PackedFloat64Array) -> Array:  # perf-lint: allow untyped_array the wire entries, once a shot
+	if _roster == null:
+		return []
+	_file(net.registry, behaviours)
+	var named: Variant = net.interpolator.view_roster_targets(_roster, &"net_position", eye, aim, shot)
+	return named if named is Array else []
 
 
-## Whether the roster holds everyone in [param behaviours]; it is filled again here after a join or a leave.
-func _filed(registry: GSNetRegistry, behaviours: Dictionary) -> bool:
+## Files everyone in [param behaviours] again after a join or a leave.
+func _file(registry: GSNetRegistry, behaviours: Dictionary) -> void:
 	if registry != _registry:
 		_registry = registry
 		_stale = true
@@ -35,24 +38,25 @@ func _filed(registry: GSNetRegistry, behaviours: Dictionary) -> bool:
 	if _stale or behaviours.size() != _known:
 		_stale = not _fill(behaviours)
 		_known = behaviours.size()
-	return not _stale
 
 
 func _on_roster_changed() -> void:
 	_stale = true
 
 
-## False when someone cannot be filed yet: the next shot tries again.
+## False when someone has no body yet: the others are filed, and the next shot tries again.
 func _fill(behaviours: Dictionary) -> bool:
 	for health: Variant in _heard:
 		if is_instance_valid(health):
 			(health as GSHealth).disconnect(&"alive_changed", _heard[health])
 	_heard.clear()
 	_roster.clear()
+	var all := true
 	for id: int in behaviours:
 		var other: FcPlayerNet = behaviours[id]
 		if other.identity == null or other.player == null:
-			return false
+			all = false
+			continue
 		if other.identity.predicted:
 			continue
 		var health: GSHealth = other.player.health
@@ -60,4 +64,4 @@ func _fill(behaviours: Dictionary) -> bool:
 		_roster.put(net_id, other.player, other, health.alive)
 		_heard[health] = Callable(_roster, &"set_living").bind(net_id)
 		var _c := health.connect(&"alive_changed", _heard[health])
-	return true
+	return all
