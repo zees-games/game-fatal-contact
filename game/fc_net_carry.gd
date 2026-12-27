@@ -17,23 +17,23 @@ var hi := 0
 
 
 ## [method FcContent.carry_mask] of [param arsenal], from the kept mask while nothing it reads has moved.
+# native-twin: GSSimCarryWords.words
 func mask(arsenal: GSWeaponArsenal) -> int:
-	if arsenal == null:
+	if arsenal == null or not FcContent.carry_native():
 		hi = 0
 		return 0
 	if arsenal != _arsenal:
 		_arsenal = arsenal
 		_versioned = arsenal.has_method(&"revision")
 		_ids = []
-	if not _versioned:
-		hi = FcContent.carry_mask(arsenal, 1) if FcContent.carry_bits(1) > 0 else 0
-		return FcContent.carry_mask(arsenal)
-	var revision: int = arsenal.call(&"revision")
 	var ids := Roles.wire_ids()
-	if revision == _revision and is_same(ids, _ids):
-		return _mask
-	_mask = FcContent.carry_mask(arsenal)
-	hi = FcContent.carry_mask(arsenal, 1) if FcContent.carry_bits(1) > 0 else 0
-	_revision = revision
-	_ids = ids
+	if _versioned:
+		var revision: int = arsenal.call(&"revision")
+		if revision == _revision and is_same(ids, _ids):
+			return _mask
+		_revision = revision
+		_ids = ids
+	var words: PackedInt64Array = ClassDB.class_call_static(&"GSSimCarryWords", &"words", arsenal, ids)
+	hi = words[1]
+	_mask = words[0]
 	return _mask

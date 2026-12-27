@@ -392,12 +392,11 @@ static func fit_fingers(rig: GSPlayerViewArms, grip: GSViewGrip, pose: StringNam
 
 ## The hand pose [param art] is held in: its id's in [member hand_kinds], else its art pose's ([constant POSE_KINDS]),
 ## else a rifle's.
-# hot-script: read when the held weapon changes and the grip is set up, not per frame
+# native-twin: GSSimViewArms.hand_kind
 static func hand_kind(pose: StringName, art: Resource) -> StringName:
-	var id: StringName = art.get(&"id") if art != null else &""
-	if hand_kinds.has(id):
-		return hand_kinds[id]
-	return POSE_KINDS.get(pose, &"rifle")
+	if not ClassDB.class_exists(&"GSSimViewArms"):
+		return &"rifle"
+	return ClassDB.class_call_static(&"GSSimViewArms", &"hand_kind", art, hand_kinds, pose, POSE_KINDS)
 
 
 ## How many times further off than [param anchor] the weapon is drawn: the hands frame is the drawn gun (its sibling "Animated") shrunk about the eye to life size so life-size arms reach it, which put
