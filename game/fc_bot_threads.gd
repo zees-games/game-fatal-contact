@@ -98,18 +98,8 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	out.resize(players.size())
 	var pending: Array[int] = []
 	var t_part := phase_start()
-	var coast: Object = FcBotCoast.native() if game != null else null
-	var state: FcBotState = null
-	if coast != null:
-		FcBotCoast.begin_all(coast, game, players, minds, tick, tick_rate, out, pending)
-		state = FcBotCoast.state_at(game, tick)
-	else:
-		for i in players.size():
-			var early := FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
-			if early.is_empty():
-				pending.append(i)
-			else:
-				out[i] = early
+	FcBotCoast.begin_all(game, players, minds, tick, tick_rate, out, pending)
+	var state := FcBotCoast.state_at(game, tick)
 	t_part = phase(SB_BEGIN, t_part)
 	if not pending.is_empty():
 		_decide(pending, minds, state != null and state.commands_ready())
@@ -119,7 +109,6 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 		else:
 			for i in pending:
 				out[i] = FcBots.think_finish(game, players[i], minds[i], tick, tick_rate)
-				FcBotCoast.thought(i, minds[i], tick)
 		phase(SB_FINISH, t_part)
 	return out
 
