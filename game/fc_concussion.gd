@@ -35,6 +35,7 @@ func blast(at: Vector3, eye: Vector3, world: World3D, rules: RefCounted, mask: i
 
 
 ## Moves the stun a frame on; the aim's turn this frame, (yaw, pitch) radians, zero while not [param active].
+# hot-script: one GSSimConcussion.step call a frame while stunned and its result unpacked; the sway is Rust, no loop.
 func step(delta: float, active: bool) -> Vector2:
 	if native == null or level <= 0.0:
 		return Vector2.ZERO
