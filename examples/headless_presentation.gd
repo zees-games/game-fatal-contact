@@ -478,7 +478,7 @@ func _test_team_bodies_from_pack() -> void:
 	_check(pinned, "content.lock.json pins gamemann/fc-player-classes as a store into assets/team_bodies")
 	if not FileAccess.file_exists("res://assets/team_bodies/fc_swat.glb"):
 		print("  SKIP: res://assets/team_bodies is not fetched here (gs-bootstrap tools/fetch_lock.sh content.lock.json)")
-		_skipped = FETCHED_PACK_CHECKS
+		_skipped += FETCHED_PACK_CHECKS
 		_done()
 		return
 	for id in ["fc_swat", "fc_military"]:

@@ -42,5 +42,10 @@ static func _ready_native() -> bool:
 		_native = ClassDB.instantiate(&"GSSimSever")
 	if _native == null and not _told:
 		_told = true
-		push_error("Fatal Contact: this GameSpice Sim library has no GSSimSever, so no body part comes off. Update gs_sim.")
+		var said := "Fatal Contact: this GameSpice Sim library has no GSSimSever, so no body part comes off. Update gs_sim."
+		# A library that is there but too old is a fault; no library at all (CI, a plain web build) is a supported run.
+		if GSSim.loaded().is_empty():
+			print(said)
+		else:
+			push_error(said)
 	return _native != null

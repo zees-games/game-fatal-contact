@@ -147,9 +147,17 @@ func _fall_own_corpse(player: FcPlayer, yard: GSPlayerRagdolls, fall: GSPlayerDe
 	return body
 
 
+const SEVER_CHECKS := 9
+
+
 ## Only the part the killing hit landed on comes off, and only by a strong gun: the server's decision, over KILL, to the
 ## body a client draws, from several killers (the old pick was a shuffle seeded by the ids, so one killer proves nothing).
 func _test_severed_parts(g: FcGame, client: FcClient) -> void:
+	# Which part comes off is decided in gs-sim alone, so without the library there is nothing to check.
+	if not GSSim.has(&"sever"):
+		print("  SKIP: no GSSimSever here, so no body part comes off")
+		_skipped += SEVER_CHECKS
+		return
 	var added: GSResult = g.add_player(21, "Severed")
 	var victim: FcPlayer = added.value if added.ok else null
 	if victim == null:
