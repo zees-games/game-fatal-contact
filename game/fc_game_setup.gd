@@ -483,7 +483,10 @@ func end_bullet_mirror(server_id: int) -> void:
 	_mirror_ids.erase(server_id)
 
 ## Advances the mirrored bullets one tick. Client side, from the bridge's client tick.
+# native-twin: GSSimMatchAir.step
 func step_bullet_mirrors(now_tick: float) -> void:
+	if air != null and air.clock != null:
+		air.clock.step(now_tick, bullet_mirrors)  # perf-lint: allow dynamic_call one a tick
 	if bullet_mirrors != null and bullet_mirrors.count() > 0:
 		if _mirror_world != null:
 			_mirror_world.set(&"combat", combat)  # perf-lint: allow dynamic_call one a tick for all bullets; a new map has a new combat

@@ -215,7 +215,7 @@ func _test_bullets_reach_a_client() -> void:
 				var _r: GSResult = _clients[2]["bridge"].receive_event(item[1])
 		sent.clear()
 
-	_check(not _server_game.combat_feel.ballistics.enabled, "sv_ballistics is off by default")
+	_check(not _server_game.combat_feel.ballistics.enabled, "a bare game starts with bullets off")
 	fire.call()
 	_pump(2)
 	_check(kinds.call(FcEvents.Kind.BULLET).is_empty() and kinds.call(FcEvents.Kind.BULLET_END).is_empty(),

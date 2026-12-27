@@ -102,7 +102,10 @@ func _bind_rule_cvars() -> void:
 	# Aim down sights: spread and pace while aimed are predicted, so they cross as one JSON cvar.
 	var _ads_cvars := game.ads_rules.bind_cvars(add_cvar, replicated)
 
+	game.combat_feel.ballistics.enabled = true
 	game.combat_feel.bind_cvars(add_cvar)
+	_name_ballistics()
+	game.bind_air_cvars(self)
 
 
 ## The manager, the bridge and the link. [b]The module drives the tick, not the game.[/b] The game's tick has to happen INSIDE gs-net's, between applying each peer's inputs and building the snapshot,
@@ -137,6 +140,7 @@ func _build_netcode() -> GSResult:
 
 	if not attached.ok:
 		return attached
+	bridge.air_net().watch()
 
 	# Under the GSServer node, whose name is the first half of the RPC routing. The
 	# client parents its copy under `GSClientLink`, which is named to match.
@@ -333,6 +337,7 @@ func _build_maps() -> GSResult:
 	# Admitted at READY rather than at the seat: a client builds its world on the default map, and only an admission tells it the one the server is on.
 	# Otherwise every client joining after a map change predicted against the wrong level for the whole map (a correction on most frames, walls in the wrong place).
 	bridge.peer_ready_fn = func(peer: int) -> void:
+		bridge.air_net().signon(peer)
 		if maps != null:
 			maps.admit_peer(peer)
 		if profile_link != null:
@@ -776,15 +781,17 @@ func _follow_mode() -> void:
 		_revert_mode(String(showing.id))
 
 
+## `sv_ballistics_enabled`, the name operators and the start menu use, and gs-weapon's replicated `sv_ballistics` are one
+## switch: setting either sets the other.
+func _name_ballistics() -> void:
+	add_cvar("sv_ballistics_enabled", "1", "1: bullets take time to arrive, drop and drift in the wind; 0: guns hit at once, as before", GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY)
+	# Bound names, not the cvars: two cvars holding each other are never freed.
+	for pair: Array in [["sv_ballistics_enabled", "sv_ballistics"], ["sv_ballistics", "sv_ballistics_enabled"]]:
+		console.find_cvar(pair[0]).changed.connect(_match_cvar.bind(pair[1]))
+	_match_cvar("", console.find_cvar("sv_ballistics_enabled").get_string(), "sv_ballistics")
 
 
-
-
-
-
-
-
-
-
-
-
+func _match_cvar(_old: String, value: String, other: String) -> void:
+	var cv: GSConVar = console.find_cvar(other)
+	if cv != null and cv.get_string() != value:
+		cv.force_set(value)

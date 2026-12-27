@@ -77,10 +77,22 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 				host.set(&"unchanged_for", host.get(&"pose_unchanged_fn"))
 				host.set(&"poses_fn", read_poses)
 	if GSAddonApi.build_level("gs_replay") >= 8:
-		host.set(&"event_fn", func(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool) -> void:
+		var tell := func(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool) -> void:
 			var again: Array = host.get(&"_again")
 			var at: float = float((again[0] as Dictionary).get("time", -1.0)) if not again.is_empty() else -1.0
-			replay_events(p, ra, rb, alpha, is_victim, yard_fn.call() if yard_fn.is_valid() else null, shots, at))
+			replay_events(p, ra, rb, alpha, is_victim, yard_fn.call() if yard_fn.is_valid() else null, shots, at)
+		host.set(&"event_fn", tell)
+		if GSAddonApi.build_level("gs_replay") >= 17 and FcKillcamNative.draws_replays():
+			host.set(&"place_for", host.place_body_fn)
+			host.set(&"apply_for", host.get(&"apply_pose_fn"))
+			host.set(&"event_for", tell)
+			host.set(&"draw_fn", draw_bodies)
+
+
+## [code]GSKillcamHost.draw_fn[/code]: [method place_body], [method apply_pose] and [method replay_events] for the bodies
+## that need no script.
+static func draw_bodies(host: Object, drawn: Dictionary, cull: Array, left: Dictionary) -> int:
+	return FcKillcamNative.draw(host, drawn, cull, left, _placed)
 
 
 ## What a body did between two recorded rows: its muzzle flash and tracer for each new shot, and the death ragdoll

@@ -617,6 +617,8 @@ func _add_arm_vars(local: GSConsoleLocal) -> void:
 	)
 	FcScopePrefs.bind_cvars(local)
 	FcScopeBody.bind_cvars(local)
+	if ResourceLoader.exists("res://addons/gs_weather/runtime/gs_snow_cover.gd"):
+		(load(preload("fc_paths.gd").rebase("res://game/fc_weather_view.gd")) as GDScript).call(&"bind_cvars", local)
 	local.add_var(&"cl_fp_hold_depth", "Share of the viewmodel_fov size the first-person gun gives back by sitting farther out (0 to 1; 0 by default, 1 is the old far, small gun).",
 		func() -> Variant: return FcViewArms.hold_depth_comp,
 		func(v: Variant) -> Variant:

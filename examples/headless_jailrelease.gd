@@ -13,7 +13,7 @@ const FcBots := preload("../game/fc_bots.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 32
+const EXPECTED_CHECKS := 35
 const MAP := &"surf_10x_reloaded_fixed"
 const BUTTON := 271
 const DOOR := 308
@@ -231,6 +231,7 @@ func _check_body_teams(game: FcGame, map: FcMap) -> void:
 	var seen := teams.values()
 	_check(seen.all(func(t: int) -> bool: return t == 2 or t == 3), "in a team mode each body carries Source team 2 or 3", str(teams))
 	_check(game.map_io.source_team_of(0) == 0 and game.map_io.source_team_of(99) == 0, "no side, no number")
+	_check_dod_numbers(game)
 
 	var ffa := FcGame.new()
 	ffa.name = "FFA"
@@ -248,6 +249,28 @@ func _check_body_teams(game: FcGame, map: FcMap) -> void:
 	_check(bodies.size() == 1, "a free-for-all has its body", str(bodies.size()))
 	_check(not (bodies[0] as Dictionary).has("team") if not bodies.is_empty() else false, "and it carries no team")
 	_check_team_filtered_hurt(team_bodies, bodies)
+
+
+## A Day of Defeat map numbers its sides the other way round (2 Allies, which spawn as blue; 3 Axis, red), so its spawn protection hurts the enemy.
+func _check_dod_numbers(game: FcGame) -> void:
+	var sides: Array = game.teams().map(func(side: GSTeam) -> int: return side.id)
+	var numbers := func() -> Array: return sides.map(func(id: int) -> int: return game.map_io.source_team_of(id))
+	var usual: Array = numbers.call()
+	var no_outputs: Array = []
+	var dod := GSMapIO.new()
+	dod.load_records([{"index": 0, "classname": "dod_control_point", "targetname": "", "parentname": "", "pairs": [], "outputs": no_outputs}])
+	game.map_io.read_numbering(dod)
+	var swapped: Array = numbers.call()
+	_check(usual.has(2) and usual.has(3) and swapped == usual.map(func(n: int) -> int: return 5 - n if n != 0 else 0),
+			"a Day of Defeat map swaps the two numbers", "%s -> %s" % [usual, swapped])
+	game.map_io.read_numbering(game.map_io.world.io)
+	_check(numbers.call() == usual, "and any other map keeps them")
+	# The manifest's copies of a base's own field have no team, so they would kill the side the field guards.
+	var mechanics := FcMap.FcMapMechanics.new()
+	mechanics.hurt = [{"box": AABB(Vector3.ONE, Vector3.ONE), "damage": 1000.0}, {"box": AABB(Vector3.ONE * 9.0, Vector3.ONE), "damage": 1000.0},
+		{"box": AABB(Vector3.ONE, Vector3.ONE), "damage": 1000.0, "team": 1}]
+	var gone := mechanics.drop_hurts_inside([AABB(Vector3.ZERO, Vector3.ONE * 4.0)])
+	_check(gone == 1 and mechanics.hurt.size() == 2, "a hurt the live map runs behind a team filter leaves the manifest's list", "%d gone" % gone)
 
 
 ## What the map does with those bodies: a hurt volume behind a `filter_activator_tfteam` for red (the anti-spawn-camp trigger of cp-orange-final, which stands

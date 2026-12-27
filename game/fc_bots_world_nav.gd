@@ -15,6 +15,8 @@ const NAV_RADIUS_BY_MAP := {&"cp-orange-x3": 0.3}
 const SURF_CACHE := "res://maps/surf/%s.surf.json"
 ## Damage a second from which a map's hurt volume is ground no bot routes over: a full-health body lasts two seconds.
 const HURT_AVOID := 50.0
+## The same for a hurt volume that spares a side (a base's own field): any real damage, for only the side it hurts goes round.
+const HURT_GUARD := 1.0
 ## GSBotLinks.joined's ladder count and a GSBotLinks.ladders entry's box.
 const JOINED_LADDERS := "ladders"
 const LADDER_BOX := "box"
@@ -58,6 +60,8 @@ class NavWorld:
 	## a surf cache; and whether that was looked for on this mesh.
 	var _surf: FcSurfPilot = null
 	var _surf_looked: bool = false
+	## Whether a side of this map's mesh keeps off ground of its own ([method _setup_nav_guards]).
+	var _guarded: bool = false
 	var _surf_tick: int = -1
 	var _surf_now: FcSurfPilot = null
 	## The map's ladders joined into [member _nav] as climb edges, and how many got one.
@@ -108,6 +112,8 @@ class NavWorld:
 	var _par_proj_tuning: Dictionary = {}
 	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
+	## For each gun whose bullets fly: a ballistics of its own whose `speed` is how fast a round flies now, 0 while guns hit at once.
+	var _leads: Dictionary[GSWeaponDef, GSWeaponBallistics] = {}
 	## The trace's ray observer (dropped weapons nudged by a shot) is called on the main thread: a worker's wall
 	## rays are logged per job and replayed in job order by [method par_end].
 	var _par_observe: bool = false
@@ -247,17 +253,22 @@ class NavWorld:
 	## A route that may ride a ramp or walk through a teleport: the mesh's own answer once the
 	## map's ride edges are linked into it, the walked corners otherwise.
 	func route_detail(from: Vector3, to: Vector3) -> Dictionary:
+		return route_detail_as(from, to, 0)
+
+	## [method route_detail] round the hurt volumes that spare the other side ([method _setup_nav_guards]). What the brains ask (gs-bot 95).
+	# hot-script: hook gs-bot asks the game for a map's routes here, once per goal change
+	func route_detail_as(from: Vector3, to: Vector3, team: int) -> Dictionary:  # perf-lint: allow untyped_array the brain keeps the answer
 		if par:
 			_par_lock.lock()
-			var held := _route_detail(from, to)
+			var held := _route_detail(from, to, team)
 			_par_lock.unlock()
 			return held
 		var t_lap := FcFrameProbe.lap_start()
-		var detail := _route_detail(from, to)
+		var detail := _route_detail(from, to, team)
 		FcFrameProbe.lap(&"bot_route_detail", t_lap)
 		return detail
 
-	func _route_detail(from: Vector3, to: Vector3) -> Dictionary:
+	func _route_detail(from: Vector3, to: Vector3, team: int = 0) -> Dictionary:
 		var surf := surf_for_map()
 		if surf != null:
 			return surf.route_detail(from, to)
@@ -266,7 +277,7 @@ class NavWorld:
 				return {"points": PackedVector3Array(), "rides": PackedInt32Array()}
 			if _search_waits():
 				return {"points": PackedVector3Array(), "rides": PackedInt32Array(), "later": true}  # perf-lint: allow alloc the caller owns the answer, as below
-			return _nav.route(from, to)
+			return _nav.route_as(from, to, team) if _guarded else _nav.route(from, to)
 		var points := route(from, to)
 		var rides := PackedInt32Array()
 		rides.resize(points.size())
@@ -557,10 +568,34 @@ class NavWorld:
 	## Cuts the hurt volumes of [param map] out of the coming bake (cp-train's ground between its trains). A map with a ride
 	## cache is left whole: the cache is tied to the exact mesh it was made on.
 	func _setup_nav_hurts(nav: GSBotNav, map: FcMap) -> void:
+		_guarded = false
 		var io: Variant = game.get(&"map_io")
 		if GSAddonApi.build_level("gs_bot") < 93 or _has_ride_cache(map) or not is_instance_valid(io) or io.get(&"world") == null:
 			return
-		GSBotLinks.read(io.get(&"world"), {"lethal": HURT_AVOID}).carve(nav)
+		var links := GSBotLinks.read(io.get(&"world"), {"lethal": HURT_AVOID, "guard": HURT_GUARD})
+		links.carve(nav)
+		if GSAddonApi.build_level("gs_bot") >= 95:
+			_setup_nav_guards(nav, links.guarded, io)
+
+	## Keeps each side in play off the ground of the hurt volumes that hurt it and spare another. A volume whose filter does
+	## not ask for the team is left alone, and so is a side the map's filters do not know (a free for all): neither is hurt by side.
+	# hot-script: once per map bake
+	func _setup_nav_guards(nav: GSBotNav, guarded: Array[Dictionary], io: Object) -> void:
+		var map_io := (io.get(&"world") as Object).get(&"io") as GSMapIO
+		var kept := {}
+		for hurt in guarded:
+			var found := map_io.find(str(hurt["filter"]))
+			var filter: GSMapFilter = found[0] as GSMapFilter if not found.is_empty() else null
+			if filter == null or not filter.team_based(map_io):
+				continue
+			for side: GSTeam in game.call(&"teams"):
+				var source_team: int = io.call(&"source_team_of", side.id)
+				if source_team != 0 and filter.passes(map_io, {"team": source_team}):
+					var boxes: Array[AABB] = kept.get_or_add(side.id, [] as Array[AABB])
+					boxes.append(hurt["box"])
+		for team: int in kept:
+			nav.keep_off(team, kept[team])
+		_guarded = not kept.is_empty()
 
 	# hot-script: one file probe per map bake, never per tick
 	func _has_ride_cache(map: FcMap) -> bool:
@@ -641,6 +676,23 @@ class NavWorld:
 			if tunables is GSFpsTunables:
 				return tunables
 		return (load(FcPaths.rebase("res://game/fc_player.gd")) as GDScript).call("fc_tunables")
+
+	## Keeps [param def]'s flight speed in [member _leads]; false when its bullets do not fly. Once per gun; after that only a
+	## changed ballistics cvar touches it.
+	func _make_lead(def: GSWeaponDef) -> bool:
+		if not GSWeaponTrajectory.is_simulated(def.tuning as GSWeaponBallistics):
+			return false
+		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
+		if not rules.changed.is_connected(_on_bullet_rules):
+			var _err := rules.changed.connect(_on_bullet_rules)
+		_leads[def] = GSWeaponBallistics.new()
+		_on_bullet_rules()
+		return true
+
+	func _on_bullet_rules() -> void:
+		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
+		for def: GSWeaponDef in _leads:
+			_leads[def].speed = (def.tuning as GSWeaponBallistics).muzzle_velocity * rules.velocity if rules.enabled else 0.0
 
 	func _graph_for_map() -> GSNpcNavGraph:
 		if _graph_at == _tick and _tick >= 0 and _graph != null:

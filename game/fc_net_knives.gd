@@ -8,9 +8,13 @@ const FcPaths := preload("fc_paths.gd")
 const FcNetProps := preload("fc_net_props.gd")
 const NET_VEHICLES := "res://game/fc_net_vehicles.gd"
 
+const NET_AIR := "res://game/fc_net_air.gd"
+
 ## Client side: the server runs weapons this machine does not have; [param why] is for the player.
 signal weapons_refused(why: String)
 
+## Made by the first [method air_net].
+var _air_net: RefCounted = null
 ## Made the first time `fc_vehicles` is on.
 var _vehicle_net: RefCounted = null
 ## The map's physics props on the wire.
@@ -58,6 +62,14 @@ func _vehicles() -> RefCounted:
 	return _vehicle_net
 
 
+## The weather on the wire. The server's module hooks it once the bridge has its game, and tells each player who is ready.
+func air_net() -> RefCounted:
+	if _air_net == null:
+		_air_net = (load(FcPaths.rebase(NET_AIR)) as GDScript).new()
+		_air_net.bridge = self
+	return _air_net
+
+
 ## A client's `use` or seat-change press.
 func _on_vehicle_ask(player: Object, reader: GSNetReader) -> void:
 	if player != null and game.vehicles != null:
@@ -95,6 +107,12 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.MAP_PROPS:
 			if net != null and not net.is_server and game != null:
 				_props_net.apply(reader)
+		FcKnifeEvents.More.WEATHER:
+			if net != null and not net.is_server and game != null:
+				air_net().apply_weather(reader)
+		FcKnifeEvents.More.DISASTER:
+			if net != null and not net.is_server and game != null:
+				air_net().apply_disaster(reader)
 		FcKnifeEvents.More.HOST:
 			_apply_host_reply(reader)
 		FcKnifeEvents.More.WEAPON_PACKS:

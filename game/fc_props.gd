@@ -589,6 +589,9 @@ func _on_spawned(prop: GSPropInstance) -> void:
 	if game != null and game.player_stack != null and prop.node != null:
 		var _put: GSResult = game.player_stack.classify(prop.node, &"prop")
 
+	if prop.node is RigidBody3D:
+		prop.node.add_to_group(&"disaster_bodies")  # A tornado finds what it can throw by this group.
+
 	if prop.node is RigidBody3D and prop_damage != null and prop.def != null and prop.def.max_health > 0.0 and prop.node.get_script() == null:
 		prop.node.set_script(PropTarget)
 		prop.node.set(&"damage", prop_damage)

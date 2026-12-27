@@ -759,7 +759,7 @@ class World:
 		var tuning := _projectile_tuning_of(p)
 		return tuning.speed if tuning != null else 0.0
 
-	## [param p]'s held weapon's ballistics when it shoots a projectile, else null.
+	## [param p]'s held weapon's ballistics when what it shoots takes time to arrive, else null.
 	func _projectile_tuning_of(p: FcPlayer) -> GSWeaponBallistics:
 		var def: GSWeaponDef = p.arsenal.current_def() if p != null and p.arsenal != null else null
 		if def == null:
@@ -767,11 +767,11 @@ class World:
 		# The path test once per definition: par_begin asks for every player every tick, and it was most of the cost.
 		var shoots: Variant = _projectile_def.get(def)
 		if shoots == null:
-			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR)
+			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR) or _make_lead(def)
 			_projectile_def[def] = shoots
 		if not shoots or not (def.tuning is GSWeaponBallistics):
 			return null
-		return def.tuning as GSWeaponBallistics
+		return _leads.get(def, def.tuning)
 
 	func _team_mode() -> bool:
 		var mode: Variant = game.get("mode")

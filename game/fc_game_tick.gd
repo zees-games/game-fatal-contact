@@ -501,7 +501,7 @@ func tick(commands: Dictionary = {}) -> void:
 	var t_shots := Time.get_ticks_usec()
 	var t_lap := FcFrameProbe.lap_start()
 	if is_authority:
-		_unlag_record()
+		_unlag_and_air()
 		t_lap = FcFrameProbe.lap(&"s_unlag", t_lap)
 		for shot in shots:
 			_resolve_tick_shot(shot, commands)

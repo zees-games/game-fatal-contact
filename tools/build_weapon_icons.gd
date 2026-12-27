@@ -9,9 +9,12 @@ extends SceneTree
 ## scale all come from `AwWeaponArtTable`, the one table that knows a filename. The art is
 ## Kenney's CC0 blaster and tool kits, already vendored under `assets/`.
 ##
+## A modern gun without its own art row borrows another gun's model: it gets no icon (the HUD keeps the stand-in's).
+##
 ## Run `tools/build_weapon_icons.sh` (xvfb-run: under `--headless` every frame is empty)
-## after the weapon pack's art changes, and commit the PNGs.
+## after the weapon pack's art changes, and commit the PNGs. Ids after `--` render only those.
 
+const FcModern := preload("../game/fc_modern.gd")
 const OUT_DIR := "res://assets/weapon_icons"
 
 ## The render, before cropping: wide, because every weapon is long and thin side-on.
@@ -52,8 +55,11 @@ func _initialize() -> void:
 	_viewport.add_child(_camera)
 	_camera.current = true
 
+	var only := OS.get_cmdline_user_args()
+	var modern := FcModern.ids()
 	for art in AwWeaponArtTable.all():
-		if art.model_path != "":
+		var borrowed := modern.has(art.id) and not AwWeaponArt._OWN.has(art.id)
+		if art.model_path != "" and not borrowed and (only.is_empty() or only.has(String(art.id))):
 			_arts.append(art)
 
 

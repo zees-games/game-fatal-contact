@@ -441,6 +441,28 @@ func _unlag_ring() -> Object:
 	return _unlag_native
 
 
+## Where a rewound body may reach outside its feet point: the middle of a standing body, and its half height with arms.
+const SWEPT_MIDDLE := Vector3(0.0, 0.9, 0.0)
+const SWEPT_PAD := 1.4
+
+
+## Where everyone stands this tick, and the wind this tick's bullets fly in.
+# native-twin: GSSimMatchAir.step
+func _unlag_and_air() -> void:
+	_unlag_record()
+	if air != null and air.clock != null:
+		air.clock.step(float(_tick), bullet_bridge.bullets if bullet_bridge != null else null)  # perf-lint: allow dynamic_call one a tick
+
+
+## `[centres, radii]` over the ring, or `[]` when it cannot say, which keeps the bullet in script.
+# native-twin: GSSimUnlagRing.swept
+func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_array the shape gs-weapon asks for
+	var ring := _unlag_ring()
+	if ring == null or not ring.has_method(&"swept"):  # perf-lint: allow dynamic_call one a tick for all lagged bullets
+		return []  # perf-lint: allow alloc only on natives without swept()
+	return ring.call(&"swept", oldest_tick, SWEPT_MIDDLE, SWEPT_PAD)  # perf-lint: allow dynamic_call one a tick for all lagged bullets
+
+
 ## Applies `sv_native_unlag`: both kinds of ring start empty, so neither answers from history the other recorded.
 func apply_native_unlag() -> void:
 	_unlag.clear()

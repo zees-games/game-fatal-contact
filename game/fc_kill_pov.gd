@@ -279,10 +279,15 @@ static func fov_of(p: Object) -> float:
 
 ## The weapon id an aux hash names, or empty.
 static func weapon_of(hash_value: float) -> StringName:
+	return weapon_ids().get(int(hash_value), &"")
+
+
+## Every weapon id by its aux hash.
+static func weapon_ids() -> Dictionary:
 	Roles.ensure()
 	if _ids.is_empty() or _ids_generation != Roles.generation:
 		_ids_generation = Roles.generation
 		_ids.clear()
 		for k: Variant in AwWeaponArtTable.table().keys():
 			_ids[int(String(k).hash() & 0xFFFFFF)] = StringName(k)
-	return _ids.get(int(hash_value), &"")
+	return _ids

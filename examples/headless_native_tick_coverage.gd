@@ -94,7 +94,8 @@ func _serve(map: StringName, seconds: float, master: String) -> Dictionary:
 	if project != "" and not OS.has_feature("template"):
 		args.append_array(["--path", project])
 	args.append_array(["--", FcSimHost.SERVER_FLAG, "1", "--port", str(port), "--bots", str(BOTS),
-		"--map", String(map), "--mode", "ctf", "--sim_bench_sec", str(seconds), "--cvar", "sv_native_tick=" + master])
+		"--map", String(map), "--mode", "ctf", "--sim_bench_sec", str(seconds), "--cvar", "sv_native_tick=" + master,
+		"--cvar", "sv_ballistics_enabled=0"])  # the shots phase counts the hitscan resolver; bullets fly in gs-weapon
 	var pid := OS.create_process(OS.get_executable_path(), args)
 	if pid <= 0:
 		return {"error": "the server process did not start"}

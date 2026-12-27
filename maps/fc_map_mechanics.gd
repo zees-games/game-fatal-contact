@@ -203,6 +203,15 @@ func drop_hurts_holding(points: Array[Vector3], tunables: GSFpsTunables) -> int:
 	return gone
 
 
+## Removes every untagged damaging hurt volume inside one of [param fields], the team-filtered hurts the live map runs, and returns how
+## many went. The manifest lost their filter, so they killed the side they guard as it left its own base (anvil).
+func drop_hurts_inside(fields: Array[AABB]) -> int:
+	var before := hurt.size()
+	hurt = hurt.filter(func(v: Dictionary) -> bool:
+		return float(v["damage"]) <= 0.0 or int(v.get("team", 0)) != 0 or not fields.any(func(f: AABB) -> bool: return f.grow(0.1).encloses(v["box"])))
+	return before - hurt.size()
+
+
 ## A manifest box in metres. `abs()` for [method FcBspMap.bounds_of]'s reason: the
 ## importer's corners are not min and max on every axis.
 static func _box(v: Variant) -> AABB:

@@ -676,7 +676,7 @@ func _apply_shake() -> void:
 	# second writer would fight it every frame for the same value.
 	var now := Time.get_ticks_msec() * 0.001
 	var hit := _aim_break.shake(now)
-	player.camera_offset = presentation.camera_shake() + player.camera.global_transform.basis * Vector3(0.0, hit.y, hit.z)
+	player.camera_offset = presentation.camera_shake() + player.camera.global_transform.basis * (disaster_shake + Vector3(0.0, hit.y, hit.z))
 	player.camera_roll = presentation.camera_roll() + deg_to_rad(hit.x)
 	_apply_hit_wobble(now)
 
