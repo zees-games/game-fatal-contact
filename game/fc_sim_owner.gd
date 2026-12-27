@@ -72,6 +72,10 @@ func _on_line(peer_id: int, seq: int, line: String) -> void:
 		_:
 			var ctx := GSCmdContext.console("", PackedStringArray())
 			ctx.address = "owner"
+			# The owner's own body: what `@me` and a bare `give` or `noclip` act on.
+			for session in server.sessions():
+				if session.peer_id == peer_id:
+					ctx.session = session
 			ctx.reply_sink = func(text: String) -> void: module.bridge.send_host_reply(peer_id, seq, false, true, text)
 			result = server.console.execute(line, ctx)
 	if not result.ok:
@@ -128,7 +132,13 @@ func list_local(map_id: String) -> GSResult:
 ## Every command and cvar name, a full reply of them at a time: what the owner's Tab and launch lines know.
 func _send_names(peer_id: int, seq: int) -> void:
 	var line := ""
-	for known: String in server.console.command_names() + server.console.cvar_names():
+	var words: PackedStringArray = server.console.command_names() + server.console.cvar_names()
+	# `give`'s arguments, for the owner's Tab: `w:` a weapon, `a:` an attachment (FcHostSource).
+	for weapon: String in server.console.complete_argument("give", "", 0):
+		words.append("w:" + weapon)
+	for attachment: String in server.console.complete_argument("give", "", 1):
+		words.append("a:" + attachment)
+	for known: String in words:
 		if line.length() + known.length() >= FcHostWire.REPLY_CHARS:
 			module.bridge.send_host_reply(peer_id, seq, false, true, line)
 			line = ""

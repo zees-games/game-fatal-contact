@@ -122,7 +122,7 @@ static func _item_handlers(game: FcGame) -> Dictionary:
 					GSError.CODE_INVALID, "There is no weapon called %s." % String(item),
 					", ".join(item_ids(game))
 				)
-			return player.arsenal.give(item),
+			return _give(player, item, PackedStringArray(args.get("attachments", PackedStringArray()))),
 
 		GSModTools.ACTION_STRIP: func(id: StringName, _args: Dictionary) -> GSResult:
 			var player := _player(game, id)
@@ -170,6 +170,67 @@ static func _item_handlers(game: FcGame) -> Dictionary:
 			player.beacon = bool(args["on"])
 			return GSResult.success(player.beacon),
 	}
+
+
+## Gives [param item] with [param wanted] fitted. Checked first: an attachment that does not fit gives nothing.
+static func _give(player: FcPlayer, item: StringName, wanted: PackedStringArray) -> GSResult:
+	if wanted.is_empty():
+		return player.arsenal.give(item)
+	var catalogue: GSWeaponAttachments = player.arsenal.attachments
+	if catalogue == null:
+		return GSResult.fail(GSError.CODE_UNSUPPORTED, "This server has no weapon attachments.")
+	var def := player.arsenal.catalogue.get_def(item)
+	var fitting := GSWeaponFitting.make(item)
+	for id in wanted:
+		var att := catalogue.get_attachment(StringName(id))
+		if att == null:
+			return GSResult.fail(GSError.CODE_INVALID, "There is no attachment called %s." % id)
+		if not att.fits(def) or not def.mounts.has(att.mount):
+			return GSResult.fail(
+				GSError.CODE_CONFLICT, "%s does not fit %s." % [att.display_name, def.display_name]
+			)
+		if fitting.attachment_on(att.mount) != &"":
+			return GSResult.fail(
+				GSError.CODE_CONFLICT, "Only one attachment goes on the %s." % String(att.mount)
+			)
+		fitting.fit(att.mount, att.id)
+	var valid := catalogue.validate_fitting(def, fitting)
+	if not valid.ok:
+		return valid
+	var given := player.arsenal.give(item)
+	if not given.ok:
+		return given
+	return player.arsenal.fit(def.slot, fitting)
+
+
+## A weapon's shown name, for `list_weapons` and for `give` by name.
+static func item_name(game: FcGame, id: String) -> String:
+	for player in game.players():
+		var def := player.arsenal.catalogue.get_def(StringName(id))
+		return def.display_name if def != null else ""
+	return ""
+
+
+## Every attachment codename, or none when this server has no attachments.
+static func attachment_ids(game: FcGame) -> PackedStringArray:
+	var out := PackedStringArray()
+
+	for player in game.players():
+		if player.arsenal.attachments != null:
+			for id in player.arsenal.attachments.ids():
+				out.append(String(id))
+		break
+
+	return out
+
+
+static func attachment_name(game: FcGame, id: String) -> String:
+	for player in game.players():
+		if player.arsenal.attachments == null:
+			break
+		var att := player.arsenal.attachments.get_attachment(StringName(id))
+		return att.display_name if att != null else ""
+	return ""
 
 
 ## Why the rest are refused. Nothing is, now that blind and beacon have a client to draw

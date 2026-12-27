@@ -525,6 +525,30 @@ func _drop_checks() -> void:
 
 
 ## What solo does in its own process, asked of the server process: bots, difficulty, cheats, pause, map and mode.
+## `give` is the owner's own, `@me` is the owner, and Tab offers weapons.
+func _weapon_command_checks() -> void:
+	var source := _client.get("host_console").get("source") as GSConsoleRemote
+	var weapons := source.complete("give ", 256)
+	_check(weapons.size() > 0, "Tab after give offers weapons", str(weapons.size()))
+	_check(source.complete("give_to @me ", 256).size() == weapons.size(), "and after give_to and a name")
+	_check(source.complete("give zzz", 256).size() == weapons.size(), "a word no weapon starts with offers them all")
+	var listed: GSResult = await _ask("list_weapons")
+	_check(listed.ok and str(listed.value).contains("knife - "), "list_weapons names them", _said(listed))
+	var given: GSResult = await _ask("give knife")
+	_check(given.ok and _said(given).contains("given"), "a bare give reaches the owner", _said(given))
+	var named: GSResult = await _ask("give_to @me knife")
+	_check(named.ok and _said(named).contains("given"), "@me is the owner", _said(named))
+	var fittings := source.complete("give knife ", 256)
+	_check(fittings.size() > 0, "Tab then offers attachments", str(fittings.size()))
+	if fittings.size() > 0:
+		var refused: GSResult = await _ask(fittings[0])
+		_check(_said(refused).contains("does not fit"), "an attachment that does not fit is said so", _said(refused))
+
+
+func _said(result: GSResult) -> String:
+	return str(result.value) if result.ok else result.error.message
+
+
 func _owner_checks(game: Object) -> void:
 	var bound := await _until(func() -> bool:
 		var console: Node = _client.get("host_console")
@@ -559,6 +583,7 @@ func _owner_checks(game: Object) -> void:
 	var cheats: GSResult = await _ask("sv_cheats 1")
 	var cheats_now: GSResult = await _ask("sv_cheats")
 	_check(cheats.ok and str(cheats_now.value).contains("1"), "sv_cheats reaches the server", str(cheats_now.value))
+	await _weapon_command_checks()
 	var unknown: GSResult = await _ask("no_such_thing_at_all 1")
 	_check(not unknown.ok and unknown.error.message != "", "a wrong name is answered with the server's refusal", "" if unknown.ok else unknown.error.message)
 

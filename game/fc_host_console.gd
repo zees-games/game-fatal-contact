@@ -6,6 +6,7 @@ extends Node
 const FcEvents := preload("fc_events.gd")
 const FcHostWire := preload("fc_host_wire.gd")
 const FcLaunchCommands := preload("fc_launch_commands.gd")
+const FcHostSource := preload("fc_host_source.gd")
 const CHANNEL := "arena.host_console"
 ## Silence, not total time: a reply line or the server's keep-alive (an empty line, [FcSimOwner]'s
 ## `host_change` sends one every few seconds while it builds) starts it again, so a map that takes a
@@ -18,7 +19,7 @@ var bridge: Node = null
 var console: GSConsoleController = null
 var local: Object = null
 ## Claims whatever no local command did, so `bot_quota 8` typed solo reaches the server process.
-var source := GSConsoleRemote.new("solo server")
+var source := FcHostSource.new("solo server")
 
 ## [constant ANSWER_SEC] unless a check wants it shorter.
 var answer_sec := ANSWER_SEC
@@ -37,7 +38,7 @@ func attach(with_bridge: Node, with_console: GSConsoleController, local_console:
 		console.add_source(source)
 	var names: GSResult = await ask("host_names")
 	if names.ok:
-		source.learn_names(str(names.value).replace("\n", " ").split(" ", false))
+		source.learn_words(str(names.value).replace("\n", " ").split(" ", false))
 
 
 ## Sends one line and waits for its answer: the text on success, the server's refusal otherwise.

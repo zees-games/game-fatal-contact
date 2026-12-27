@@ -288,6 +288,10 @@ func _build_mod_commands() -> void:
 		return str(game.team_of(String(id).to_int())) if String(id).is_valid_int() else ""
 	mod_commands.items_fn = func() -> PackedStringArray:
 		return FcModTools.item_ids(game)
+	# Set by name: a gs-moderation from before attachments has none of these, and must still parse.
+	mod_commands.set(&"item_name_fn", func(id: String) -> String: return FcModTools.item_name(game, id))
+	mod_commands.set(&"attachments_fn", func() -> PackedStringArray: return FcModTools.attachment_ids(game))
+	mod_commands.set(&"attachment_name_fn", func(id: String) -> String: return FcModTools.attachment_name(game, id))
 
 	# A new body is a new body: a respawn switches a freeze or a noclip off and puts god
 	# back on. `player_spawned` is the match's respawn AND an admin's, because
