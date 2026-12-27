@@ -1,6 +1,13 @@
 extends "headless_match_toys_content_map.gd"
 
 ## `dm_pit`: the geometry, the bot that has to get out of the pit, and the mode gate.
+## A command with sprint held: the run the maps are sized against.
+func _sprinting() -> GSFpsCommand:
+	var command := GSFpsCommand.new()
+	command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
+	return command
+
+
 func _test_pit() -> void:
 	_section("dm_pit")
 
@@ -53,10 +60,9 @@ func _test_pit() -> void:
 	var look_tick := 0
 
 	for step in range(64 * 4):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 270.0
 		command.move = Vector2(0.0, 1.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, true)
 		lookout_climber.controller.apply_command(command)
 		lookout_climber.controller.simulate_tick(look_tick, 1.0 / 64.0)
@@ -147,11 +153,10 @@ func _test_pit() -> void:
 	var highest := bot.state.position.y
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(tick, delta)
 		highest = maxf(highest, bot.state.position.y)
@@ -177,11 +182,10 @@ func _test_pit() -> void:
 	var crossed := false
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 180.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(int(TICK_RATE * 4) + tick, delta)
 
@@ -202,12 +206,11 @@ func _test_pit() -> void:
 	var gantried := false
 
 	for tick in range(int(TICK_RATE * 4)):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		# -90 is +X in Godot's -Z-forward convention, which is the way this one runs.
 		command.yaw = -90.0
 		command.pitch = 0.0
 		command.move = Vector2(0.0, 1.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		bot.apply_command(command)
 		bot.simulate_tick(int(TICK_RATE * 8) + tick, delta)
 
@@ -294,11 +297,10 @@ func _top_speed(
 	var speed := 0.0
 
 	for tick in range(TICK_RATE * 2):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 0.0
 		command.pitch = 0.0
 		command.move = Vector2(1.0, 0.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, jumping)
 		bot.apply_command(command)
 		bot.simulate_tick(tick_base + tick, delta)

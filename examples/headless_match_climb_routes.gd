@@ -46,14 +46,13 @@ func _test_box_upper() -> void:
 	var settle := 16
 
 	for step in range(64 * 20):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 90.0 if on_top_crate else 180.0
 
 		if on_top_crate and settle > 0:
 			settle -= 1
 		else:
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			command.set_button(GSFpsCommand.BUTTON_JUMP, true)
 
 		climber.controller.apply_command(command)
@@ -89,10 +88,9 @@ func _test_box_upper() -> void:
 		var crossed := false
 
 		for step in range(64 * 8):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = leg["yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -121,10 +119,9 @@ func _test_box_upper() -> void:
 	var nested := false
 
 	for step in range(64 * 6):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 0.0
 		command.move = Vector2(0.0, 1.0)
-		command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		command.set_button(GSFpsCommand.BUTTON_JUMP, true)
 		climber.controller.apply_command(command)
 		climber.controller.simulate_tick(tick, delta)
@@ -163,10 +160,9 @@ func _test_box_upper() -> void:
 		var top_x := 0.0
 
 		for step in range(64 * 4):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = flight["up_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -203,10 +199,9 @@ func _test_box_upper() -> void:
 		# The run ends against the pillar rather than off the end of the stair: held on
 		# for another half second, the bot is still standing on the top tread.
 		for step in range(32):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = flight["up_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -222,10 +217,9 @@ func _test_box_upper() -> void:
 		var onto_gantry := false
 
 		for step in range(64 * 2):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = flight["across_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -322,10 +316,9 @@ func _test_box_upper() -> void:
 		var top_x := 0.0
 
 		for step in range(64 * 4):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = corner["up_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -362,10 +355,9 @@ func _test_box_upper() -> void:
 		# Held on for a second and a half — more than the 6.5 m of landing takes — the run ends
 		# against the side wall, still at ledge height, not in the corner below.
 		for step in range(96):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = corner["up_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -383,10 +375,9 @@ func _test_box_upper() -> void:
 		var onto_ledge := false
 
 		for step in range(64 * 2):
-			var command := GSFpsCommand.new()
+			var command := _sprinting()
 			command.yaw = corner["ledge_yaw"]
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			climber.controller.apply_command(command)
 			climber.controller.simulate_tick(tick, delta)
 			tick += 1
@@ -588,7 +579,7 @@ func _test_crate_climb() -> void:
 	# Two held directions, and the switch is the honest part: the column climbs north and the ring
 	# is west of its top, so north and jump until up, then west and no jump.
 	for tick in range(tick_rate * 24):
-		var command := GSFpsCommand.new()
+		var command := _sprinting()
 		command.yaw = 0.0
 		command.pitch = 0.0
 
@@ -596,10 +587,8 @@ func _test_crate_climb() -> void:
 			# North-west, not west: the bot arrives at the landing's south-east corner and the ring's adjacent 4 m is its northern
 			# half, so due west crosses x 10 south of anything and falls into the yard.
 			command.move = Vector2(-1.0, 1.0).normalized()
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 		else:
 			command.move = Vector2(0.0, 1.0)
-			command.set_button(GSFpsCommand.BUTTON_SPRINT, true)
 			command.set_button(GSFpsCommand.BUTTON_JUMP, true)
 
 		climber.controller.apply_command(command)

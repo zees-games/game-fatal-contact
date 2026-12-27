@@ -28,15 +28,13 @@ var _cv_maxrate: GSConVar = null
 var _cv_snapshot_rate: GSConVar = null
 ## The most snapshot workers [method default_snapshot_workers] picks: 4 was the measured win (fc-snapshot-workers-1).
 const SNAPSHOT_WORKERS_MAX := 4
-## Relevance rings for a big room (sv_net_aoi_players and friends); see fc_net_aoi.gd.
-var net_aoi: FcNetAoi = null
+var net_aoi: FcNetAoi = null  ## Relevance rings for a big room (sv_net_aoi_players and friends); see fc_net_aoi.gd.
 ## The team menu server and its team layout cvars (fc_team_menu.gd).
 var team_menu: RefCounted = null
 
 
-## cvar -> the movement tunable it sets, with what it means. Each defaults to what `FcPlayer.fc_tunables()`
-## already says, so a server that sets none of them plays exactly as before; a change reaches every player now
-## and later and, through RULES, every client, so a client never predicts a slide the server does not make.
+## cvar -> the movement tunable it sets and what it means. Each defaults to `FcPlayer.fc_tunables()`; a change reaches every
+## player and, through RULES, every client, so a client never predicts a slide the server does not make.
 const _OTHER_MOVEMENT_CVARS := {
 	"fc_speed_scale": ["speed_scale", "Multiplier on every ground speed, 1 as set (a server-wide slowdown or speed-up)"],
 	"fc_run_speed": ["max_speed", "Running speed, m/s"],

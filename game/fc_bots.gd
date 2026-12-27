@@ -310,6 +310,9 @@ static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_
 	steer_intent(_game, bot, mind, tick, tick_rate)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_surf", t_lap)
 	_write(intent, move, fire, mind, bot)
+	# A moving bot holds sprint unless firing, walking, throwing or fighting a person (a sprinting shot leaves along
+	# the lowered barrel). gs-sim's table presses the same (GSSimBotTable.set_sprint).
+	move.set_button(GSFpsCommand.BUTTON_SPRINT, intent.move.length_squared() > 0.25 and not (intent.fire or intent.walk or intent.throw) and mind.throw_stage == 0 and (mind.t_world == null or not engaged_person(mind.t_world, intent)))
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_write", t_lap)
 	_throw(bot, mind, intent, move, fire, tick, tick_rate)
 	# Only a bot that drew a kit switches; one on the default loadout plays as it always has.
@@ -318,7 +321,6 @@ static func think_act(_game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ba_throw", t_lap)
 	move.sanitise()
 	fire.sanitise()
-	if t_lap != 0: FcFrameProbe.lap(&"ba_sanitise", t_lap)
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	_schedule_beat(bot, mind, world, me, intent, move, fire, tick, table_tiers)
@@ -453,14 +455,6 @@ static func _keep_fire(into: GSWeaponCommand, from: GSWeaponCommand) -> GSWeapon
 	return into
 
 
-## Whether a bot holds sprint: moving, not firing, crouching, walking, throwing or fighting a person (a sprinting
-## shot leaves along the lowered barrel). gs-sim's table presses the same (GSSimBotTable.set_sprint).
-static func _runs(intent: GSBotIntent, mind: Mind) -> bool:
-	if intent.move.length_squared() <= 0.25 or intent.fire or intent.walk or intent.throw:
-		return false
-	return mind == null or (mind.throw_stage == 0 and (mind.t_world == null or not engaged_person(mind.t_world, intent)))
-
-
 ## [method GSBotIntent.write_move] (air jump on BUTTON_USER_0) and [method GSBotIntent.write_fire] for this game's
 ## own command classes, typed: the generic writers find each button's constant by name on the command's script, six
 ## dynamic lookups and calls per bot per tick (ba_write, half of bot_after). headless_bots checks both write the same.
@@ -472,7 +466,6 @@ static func _write(intent: GSBotIntent, move: GSFpsCommand, fire: GSWeaponComman
 	move.set_button(GSFpsCommand.BUTTON_JUMP, intent.jump)
 	move.set_button(GSFpsCommand.BUTTON_WALK, intent.walk)
 	move.set_button(GSFpsCommand.BUTTON_USER_0, intent.air_jump)
-	move.set_button(GSFpsCommand.BUTTON_SPRINT, _runs(intent, mind))
 	fire.yaw = intent.yaw
 	fire.pitch = intent.pitch
 	fire.set_button(GSWeaponCommand.BUTTON_USE, intent.use)

@@ -77,6 +77,7 @@ static func apply_body(tunables: GSFpsTunables) -> void:
 	tunables.radius = radius_m()
 
 
+# hot-script: rules the movement profile, built once for each player
 static func make() -> GSFpsTunables:
 	var tunables := GSFpsTunables.with_profile("classic")
 	apply_body(tunables)
