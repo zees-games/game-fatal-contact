@@ -1,28 +1,6 @@
 @tool
 extends "fc_player_rest_batch.gd"
 
-## The most the view may roll in total, in degrees: the movement roll (strafe, slide, wall-run: capped at
-## its own `roll_limit`), the camera shake and a hit's flinch each stay small alone but summed they stacked
-## to a canted view (the owner's "my view was slanted"). Every one of them decays, so this only bounds the peak.
-const ROLL_TOTAL_LIMIT_DEG := 6.0
-
-
-## The camera's roll in radians: [param effects_rad] (shake and flinch) plus [param motion_deg] (movement), bounded by [constant ROLL_TOTAL_LIMIT_DEG].
-static func view_roll(effects_rad: float, motion_deg: float) -> float:
-	return clampf(effects_rad + deg_to_rad(motion_deg), -deg_to_rad(ROLL_TOTAL_LIMIT_DEG), deg_to_rad(ROLL_TOTAL_LIMIT_DEG))
-
-
-## The most the view may look up or down in total, in degrees. The look pitch alone stops at the poles, but the recoil
-## punch, the landing nod and the scope breath are added on top: past 90 the camera flips over the zenith and the view
-## runs upside down.
-const PITCH_TOTAL_LIMIT_DEG := 89.0
-
-
-## The camera's pitch in radians: the look [param pitch_deg] plus the view effects [param effects_deg], held short of the poles.
-static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
-	return deg_to_rad(clampf(pitch_deg + effects_deg, -PITCH_TOTAL_LIMIT_DEG, PITCH_TOTAL_LIMIT_DEG))
-
-
 ## Opens this frame's native render stages: each remote body's present queues its turn, gun and the rest of its present
 ## for [method close_render_batch]. Without the gs-sim module each body presents itself.
 static func open_render_batch() -> void:
@@ -41,7 +19,7 @@ static func close_render_batch() -> void:
 	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
 	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
-	_apply_queued_poses()
+	_own_view.apply_queued(pose_skip_enabled)
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
 	_apply_queued_held()
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
@@ -89,7 +67,7 @@ func present(delta: float) -> void:
 		# move back as what the client is showing.
 		var seen: GSFpsState = _eye.frame(self, delta)
 		_present_view_model(seen)
-		_aim_camera(seen, delta)
+		_own_view.aim(self, seen, delta)
 		if _tag_watched:
 			clear_name_tag()
 		_present_rest(delta, seen)
@@ -114,7 +92,7 @@ func present(delta: float) -> void:
 		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
 		# seven clock reads and probe calls a frame bought nothing.
 		var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_pose_body(drawn, yaw, delta, true)
+		_own_view.pose(self, drawn, yaw, delta, true)
 		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
 		_present_held(true)
 		if t != 0: FcFrameProbe.lap(&"r_held", t)
@@ -123,38 +101,6 @@ func present(delta: float) -> void:
 			return
 
 	_present_rest(delta, drawn)
-
-
-## Places the local camera for this frame on the drawn state: the recoil punch, the landing dip, roll and widening,
-## then third person or the own body, and the field of view.
-func _aim_camera(drawn: GSFpsState, delta: float) -> void:
-	var punch := recoil_view.step(delta, is_alive())
-
-	# The landing dip, the roll and the widening, once a frame from the drawn state.
-	var dip := 0.0
-	var nod := 0.0
-	var lean := 0.0
-	var widen := 0.0
-	if camera_motion != null:
-		camera_motion.advance(drawn, delta)
-		dip = camera_motion.eye_drop()
-		nod = camera_motion.pitch()
-		lean = camera_motion.roll()
-		widen = camera_motion.fov_added()
-
-	var shift := camera_motion.eye_shift() if camera_motion != null else Vector3.ZERO
-	camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
-	camera.global_rotation = Vector3(
-		view_pitch(drawn.pitch, punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
-		view_roll(camera_roll, lean)
-	)
-	if third_person and camera.current:
-		_place_third_person(drawn, delta)
-	else:
-		_place_own_body(drawn, delta)
-	# Widened from the player's own field of view, then zoomed by the aim: a scope at a run
-	# is the scope's zoom of a slightly wider lens, and nothing compounds frame to frame.
-	camera.fov = (_base_fov + widen) * _view_fov_scale
 
 
 ## The figure and what follows it for a body outside the frame's batch: the viewer's own, or any without gs-sim. A batched

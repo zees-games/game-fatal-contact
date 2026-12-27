@@ -73,4 +73,4 @@ func _eye_height() -> float:
 func _offsets() -> Dictionary:
 	# The spectator's chase camera is gs-spectate's: 3.5 m behind the eye and 0.9 up (the
 	# Fatal Contact's rules), along the watched player's view.
-	return {"third_person": FcPlayer.THIRD_PERSON_OFFSET, "chase": Vector3(0.0, 0.9, 3.5)}
+	return {"third_person": Vector3(0.45, 0.35, 2.6), "chase": Vector3(0.0, 0.9, 3.5)}

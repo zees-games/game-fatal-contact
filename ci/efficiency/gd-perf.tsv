@@ -320,7 +320,6 @@ game/fc_player_body.gd::_range_held::node_lookup	1
 game/fc_player_body.gd::_wear::alloc	2
 game/fc_player_body.gd::_wear::string_build	1
 game/fc_player_body.gd::present_own_body::alloc	1
-game/fc_player_build.gd::_pose_body::singleton_lookup	1
 game/fc_player_build.gd::_solid_hulls::dynamic_call	1
 game/fc_player_build.gd::_solid_hulls::untyped_array	1
 game/fc_player_build.gd::_use_map_volumes::alloc	2
@@ -330,7 +329,6 @@ game/fc_player_build.gd::give_loadout::alloc	1
 game/fc_player_build.gd::look_down_back_of::dynamic_call	1
 game/fc_player_build.gd::warm_catalogue_step::untyped_array	1
 game/fc_player_figure.gd::<members>::untyped_array	1
-game/fc_player_figure.gd::_place_third_person::singleton_lookup	1
 game/fc_player_idle.gd::tick_idle_batch::untyped_array	1
 game/fc_player_net.gd::<members>::untyped_array	2
 game/fc_player_net.gd::_follow_empty_hand::dynamic_call	2

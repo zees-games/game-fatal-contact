@@ -1,5 +1,5 @@
 @tool
-extends "fc_player_pose_batch.gd"
+extends "fc_player_crowd.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
@@ -531,39 +531,13 @@ func apply_movement_rules(rules: Dictionary) -> void:
 		if _class_base != null:
 			_set_rule(_class_base, String(key), rules[key])
 
-## Poses [member body_mesh] from [param drawn]: its yaw, then the wall-run roll and turn.
-## A body not on a wall has exactly the yaw it had, so this is every body's placement. [param batched] (a remote
-## body's present inside an open render batch) queues the turn for [method _apply_queued_poses].
-func _pose_body(drawn: GSFpsState, yaw: float, delta: float, batched: bool = false) -> void:
-	if body_mesh == null:
-		return
-	if body_motion == null:
-		body_motion = GSFpsViewMotion.new()
-		body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
-		body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
-		_apply_body_rules()
-	# The wall is not replicated: a body drawn from the wire finds it with two rays, once a run. Kept past the
-	# run, the next one along a wall on the other side would lean into the air.
-	if not drawn.is_wall_running():
-		drawn.wall_normal = Vector3.ZERO
-	elif drawn.wall_normal == Vector3.ZERO and body_mesh.is_inside_tree():
-		drawn.wall_normal = GSFpsWallProbe.find(
-			body_mesh.get_world_3d().direct_space_state, drawn.position, drawn.velocity,
-			controller.tunables.collision_mask if controller != null else 1)
-	# Off a wall with the lean eased out, the advance only moves cues a body never reads (its roll and turn stay put).
-	if drawn.is_wall_running() or absf(body_motion.body_yaw()) > POSE_SETTLED_DEG or absf(body_motion.body_roll()) > POSE_SETTLED_DEG:
-		body_motion.advance(drawn, delta)
-	var turn := yaw + body_motion.body_yaw()
-	var roll := body_motion.body_roll()
-	if batched and _render_open:
-		_queue_pose(turn, roll)
-		return
-	var posed := Basis(Vector3.UP, deg_to_rad(turn)) * Basis(Vector3.BACK, deg_to_rad(roll))
-	# A body that did not turn keeps its placement: a write re-propagates the transform through the whole figure
-	# (skeleton, gun, tag) even when it is the same. Compared against the node itself, so whatever else turned it is undone.
-	if pose_skip_enabled and body_mesh.global_basis.is_equal_approx(posed):
-		return
-	body_mesh.global_basis = posed
+## The wall run's lean and turn of the drawn body, made once by the first turn (`GSSimFcOwnView`).
+func _make_body_motion() -> GSFpsViewMotion:
+	body_motion = GSFpsViewMotion.new()
+	body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
+	body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
+	_apply_body_rules()
+	return body_motion
 
 ## Makes this the player at this keyboard: the hands under [param view_model] and a rig that draws
 ## them, its tracers and its reports. Client side, once, on adoption.

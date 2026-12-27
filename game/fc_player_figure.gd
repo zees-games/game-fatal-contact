@@ -313,19 +313,10 @@ static func _sidearm_style() -> Resource:
 	return c
 
 
-## Moves the camera from the eye to behind it, and draws the body where the eye is. Swept from the eye, not set: gs-core's [GSCameraProbe] pulls the camera in ahead of a wall it is swinging toward and eases it back out; a camera simply placed 2.6 m back spends every corner inside the corner.
-## The body is placed on the drawn feet every frame, not left on this node: this node is moved by the tick, and a body drawn at the tick under a camera drawn per frame shakes.
-func _place_third_person(drawn: GSFpsState, delta: float) -> void:
-	if _tp_probe == null:
-		_tp_probe = GSCameraProbe.new(camera.get_world_3d(), third_person_mask)
-	_tp_probe.collision_mask = third_person_mask
-	var pivot := view.global_position
-	var wanted := pivot + camera.global_basis * THIRD_PERSON_OFFSET
-	camera.global_position = _tp_probe.resolve(pivot, wanted, delta)
-
-	if body_mesh != null:
-		body_mesh.global_position = drawn.position
-		_pose_body(drawn, drawn.yaw, delta)
+## The probe that keeps the third-person camera out of walls (gs-core's [GSCameraProbe]), made once by the first such frame.
+func _make_third_person_probe() -> GSCameraProbe:
+	_tp_probe = GSCameraProbe.new(camera.get_world_3d(), third_person_mask)
+	return _tp_probe
 
 
 ## Whether the body is drawn sliding: the replicated slide timer (net_flags), for bots, humans and remote copies alike.

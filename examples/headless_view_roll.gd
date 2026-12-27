@@ -1,9 +1,8 @@
 extends GSGameCheckSuite
 ## The view never stays slanted: the roll the camera gets from movement, shake and a hit's
-## flinch is bounded in total (FcPlayer.view_roll), every part of it decays to 0, and the mouse look is the same angle at 30 and at 144 fps.
+## flinch is bounded in total (`GSSimFcOwnView.view_roll`), every part of it decays to 0, and the mouse look is the same angle at 30 and at 144 fps.
 ## Run: [code]godot --headless --path . res://examples/headless_view_roll.tscn[/code]
 
-const FcPlayer := preload("../game/fc_player.gd")
 const LIMIT := 6.0
 
 
@@ -32,18 +31,19 @@ func _state(sliding: bool, wall: bool, side: float) -> GSFpsState:
 
 
 func _run() -> void:
+	var view: RefCounted = ClassDB.instantiate(&"GSSimFcOwnView")
 	print("game-fatal-contact: the view roll is bounded and decays")
 	# The sum of every effect at its worst is held to the limit, both ways.
 	for sign_i in [-1.0, 1.0]:
-		var worst: float = FcPlayer.view_roll(deg_to_rad(sign_i * 4.6 + sign_i * 6.0), sign_i * 5.0)
+		var worst: float = view.view_roll(deg_to_rad(sign_i * 4.6 + sign_i * 6.0), sign_i * 5.0)
 		_check(absf(rad_to_deg(worst)) <= LIMIT + 0.001, "all effects at their peak stay within %.0f degrees" % LIMIT, "%.2f" % rad_to_deg(worst))
-	_check(is_zero_approx(FcPlayer.view_roll(0.0, 0.0)), "no effect is no roll")
-	_check(is_equal_approx(FcPlayer.view_roll(deg_to_rad(2.0), 1.0), deg_to_rad(3.0)), "a small roll passes through unchanged")
+	_check(is_zero_approx(view.view_roll(0.0, 0.0)), "no effect is no roll")
+	_check(is_equal_approx(view.view_roll(deg_to_rad(2.0), 1.0), deg_to_rad(3.0)), "a small roll passes through unchanged")
 
 	# The pitch never passes the poles: a look to the zenith plus a recoil punch would flip the camera upside down.
-	_check(is_equal_approx(FcPlayer.view_pitch(88.0, 10.0), deg_to_rad(FcPlayer.PITCH_TOTAL_LIMIT_DEG)), "looking straight up with a recoil punch stops short of the zenith")
-	_check(is_equal_approx(FcPlayer.view_pitch(-88.0, -10.0), -deg_to_rad(FcPlayer.PITCH_TOTAL_LIMIT_DEG)), "looking straight down with a nod stops short of the nadir")
-	_check(is_equal_approx(FcPlayer.view_pitch(20.0, 3.0), deg_to_rad(23.0)), "an ordinary pitch passes through unchanged")
+	_check(is_equal_approx(view.view_pitch(88.0, 10.0), deg_to_rad(89.0)), "looking straight up with a recoil punch stops short of the zenith")
+	_check(is_equal_approx(view.view_pitch(-88.0, -10.0), -deg_to_rad(89.0)), "looking straight down with a nod stops short of the nadir")
+	_check(is_equal_approx(view.view_pitch(20.0, 3.0), deg_to_rad(23.0)), "an ordinary pitch passes through unchanged")
 
 	# A flinch ends exactly at 0 and a death clears it.
 	var tun := GSFpsTunables.new()

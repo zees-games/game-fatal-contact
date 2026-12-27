@@ -417,8 +417,6 @@ game/fc_objectives.gd::_step_flags::unported_gdscript	2
 game/fc_objectives.gd::carrier_ids::unported_gdscript	7
 game/fc_objectives.gd::ctf_wire_text::unported_gdscript	15
 game/fc_objectives.gd::tick::unported_gdscript	20
-game/fc_own_waist.gd::back::unported_gdscript	14
-game/fc_own_waist.gd::edge_ahead::unported_gdscript	1
 game/fc_parachute_canopy.gd::set_amount::unported_gdscript	1
 game/fc_parachute_mode.gd::_simulate::unported_gdscript	13
 game/fc_parachute_mode.gd::keep_hands::unported_gdscript	9

@@ -205,9 +205,6 @@ var third_person_mask: int = 1
 
 var _tp_probe: GSCameraProbe = null
 
-## The third-person camera's place behind the eye, in the view's own axes: right, up, back.
-const THIRD_PERSON_OFFSET := Vector3(0.45, 0.35, 2.6)
-
 ## The camera's own field of view, before an aim zooms it. Written by
 ## [method set_field_of_view] so a zoom always scales the player's setting, never itself.
 var _base_fov: float = 75.0
@@ -386,13 +383,7 @@ static var _shared_generation := -1
 ## Whether every behaviour script of [member _shared_catalogue] is loaded (see [method warm_catalogue_step]).
 static var _shared_warm := false
 
-## How far behind the eye your own body is drawn in first person, in metres: far enough that the
-## chest under a hidden neck stays out of the near plane.
-const FIRST_PERSON_BACK := 0.18
-## The same with only the legs drawn: nothing above the belly reaches the near plane, and further back the feet leave the view.
-const FIRST_PERSON_BACK_LEGS := 0.0
-
-## Extra metres the body trails behind as the view tips down (FcPlayer.LOOK_DOWN_FROM to LOOK_DOWN_FULL): without it
+## Extra metres the body trails behind as the view tips down: without it
 ## the open hips and the disc closing them come into view and fill the screen.
 const LOOK_DOWN_BACK := 0.65
 @export var first_person_look_down_back: float = LOOK_DOWN_BACK
@@ -508,8 +499,6 @@ const STILL_SPEED2 := 0.0025
 ## `cl_remote_pose_skip`: a remote body whose drawn yaw and lean did not change keeps its placement instead of being
 ## written again (1, the default); 0 writes it every present.
 static var pose_skip_enabled: bool = true
-## Degrees of wall-run lean or turn below which the lean counts as eased out.
-const POSE_SETTLED_DEG := 1e-3
 
 ## `cl_remote_lod_scale`: every LOD and animation-gate distance above (all but [constant LOD_NEAR]) times this; under 1 thins
 ## nearer bodies. Must be above 0.
@@ -647,6 +636,8 @@ var step_smooth_time: float = 0.05
 
 ## The local eye, a frame a call: the drawn state, the stair step still held back, a landing the eye has not reached yet (`GSSimLocalEye`).
 var _eye: RefCounted = ClassDB.instantiate(&"GSSimLocalEye")
+## Places the camera and the body under it, and turns every drawn body.
+static var _own_view: RefCounted = ClassDB.instantiate(&"GSSimFcOwnView")
 
 ## How far a watched gun kicks per kind of use. The real recoil is on an outcome that does
 ## not travel, so a watcher's is approximate on purpose — the same numbers the pack gives
