@@ -17,15 +17,6 @@ func _init() -> void:
 	shed_near = SHED_NEAR
 
 
-## A sound without a position. Sim's desk times its own starts ([method follow_shed]); without the library it is timed here.
-func play(id: StringName, volume_scale: float = 1.0, pitch_scale: float = 1.0) -> int:
-	var t := Time.get_ticks_usec()
-	var handle := super(id, volume_scale, pitch_scale)
-	if desk == null:
-		FcFrameProbe.add(&"audio", t)
-	return handle
-
-
 func _process(delta: float) -> void:
 	var t := Time.get_ticks_usec()
 	super(delta)
