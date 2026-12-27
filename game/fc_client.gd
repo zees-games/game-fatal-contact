@@ -1,6 +1,7 @@
 extends "fc_client_frame_presentation.gd"
 
 const FcHeldRelease := preload("fc_held_release.gd")
+const FcThermalHud := preload("fc_thermal_hud.gd")
 
 # hot-script: the frame's orchestration; the added call hands over one flag and returns unless a replay starts or ends.
 func _present_frame(delta: float) -> void:
@@ -377,6 +378,15 @@ func cycle_scope_zoom() -> int:
 
 func _scoped() -> bool:
 	return view_model != null and view_model.has_method(&"is_scoped") and view_model.is_scoped()
+
+## The thermal sight's picture goes under the rest of the HUD.
+func _build_interface() -> void:
+	super()
+	var thermal := FcThermalHud.new()
+	thermal.client = self
+	thermal.hud = hud
+	hud.add_child(thermal)
+	hud.move_child(thermal, 0)
 
 ## Whether [param event] is on [param action], pressed or released. False for an action the
 ## InputMap does not have, which `InputEvent.is_action` reports as an error.
