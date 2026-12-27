@@ -13,9 +13,9 @@ const NODE_NAME := "CpView"
 ## The marker's centre above the point's origin, metres.
 const HEIGHT := 3.0
 ## The emblem's side as a share of the depth it stands at (so it holds its size on screen).
-const SIZE := 0.1
+const SIZE := 0.118
 const NEUTRAL := Color(0.62, 0.86, 0.95)
-const LABEL_FONT := 36
+const LABEL_FONT := 42
 const LABEL_PIXEL := 0.0009
 
 ## The line the markers stand on, and per point [mesh, label, emblem material, beam material, state as last shown].

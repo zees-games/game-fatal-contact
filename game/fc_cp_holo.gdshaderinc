@@ -33,7 +33,7 @@ vec4 holo_emblem(vec2 p, float time) {
 	vec4 col = vec4(plate, inside * 0.8);
 
 	// Bright edge, a fainter inner one and a halo.
-	vec3 bright = mix(tint.rgb, vec3(1.0), 0.45);
+	vec3 bright = mix(tint.rgb, vec3(1.0), 0.28);
 	float edge = holo_line(hex, 0.025, px);
 	float inner = holo_line(hex + 0.1, 0.006, px) * 0.55;
 	float halo = exp(-max(hex, 0.0) * 11.0) * step(0.0, hex) * 0.45 * pulse;
@@ -41,6 +41,12 @@ vec4 holo_emblem(vec2 p, float time) {
 	col.a = max(col.a, max(edge, inner));
 	if (col.a < halo) {
 		col = vec4(tint.rgb, halo);
+	}
+
+	// A soft dark disc behind it all, so the light lines still read against a bright sky.
+	float backing = 0.5 * (1.0 - smoothstep(0.62, 1.0, r));
+	if (col.a < backing) {
+		col = vec4(mix(vec3(0.01, 0.03, 0.06), col.rgb, col.a / backing), backing);
 	}
 
 	// Three broken arcs turning outside it, and fine ticks turning the other way.

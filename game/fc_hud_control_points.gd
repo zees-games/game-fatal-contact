@@ -7,7 +7,7 @@ const FcHudGlance := preload("fc_hud_glance.gd")
 const Look := preload("fc_hud_look.gd")
 const EMBLEM := preload("fc_cp_hud.gdshader")
 
-const RADIUS := 17.0
+const RADIUS := 19.0
 ## The emblem's quad past the disc, for its ring and halo.
 const GLOW := 8.0
 const NEUTRAL := Color(0.62, 0.86, 0.95)
