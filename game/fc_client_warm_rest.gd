@@ -131,10 +131,10 @@ func _build_platform() -> void:
 				hud.notice(text))
 	add_child(platform)
 	gate = platform.gate
-	# gs-game installs the content client only for an offline game, and a link to this machine's own server is not
-	# offline, so without this the client could not fetch a delivered or converted map's pack: the sync failed, the
-	# cover lifted, and the player the server had spawned hung in an empty sky.
-	if _sim_host != null and DisplayServer.get_name() != "headless":
+	# gs-game installs the content client only for an offline game (or one declaring map packs). A link to this
+	# machine's own server and a joined server are neither, and both fetch: delivered and converted maps' packs, and
+	# the High and above weapon texture packs. Without it a hosted player hung in an empty sky. Null when a shell has one.
+	if DisplayServer.get_name() != "headless":
 		var _cloud := GSGameStandaloneContent.install(self, gate)
 	_widen_cover_slice()
 	# A browser's first start compiles every shader while the weapons warm (slow frames of 0.3 to 3 s): the
