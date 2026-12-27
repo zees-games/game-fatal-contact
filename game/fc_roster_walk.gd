@@ -21,7 +21,7 @@ func ready() -> Object:
 	if _native == null:
 		if not GSSim.has(&"roster_walk") or not ClassDB.class_has_method(&"GSSimRosterWalk", &"tell"):
 			_missing = true
-			push_error("the server tick needs gs-sim API 213 (GSSimRosterWalk.tell); every turn is walked whole")
+			push_error("the server tick needs gs-sim API 214 (GSSimRosterWalk.tell); every turn is walked whole")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterWalk")
 		_native.setup(is_plain)
