@@ -741,7 +741,7 @@ game/fc_player.gd::_set_held_lod::hot_gdscript	3
 game/fc_player.gd::aim_direction::hot_gdscript	1
 game/fc_player.gd::aim_zoom::hot_gdscript	1
 game/fc_player.gd::camera_motion_picks::hot_gdscript	21
-game/fc_player.gd::close_render_batch::hot_gdscript	32
+game/fc_player.gd::close_render_batch::hot_gdscript	29
 game/fc_player.gd::mirror_mode_click::hot_gdscript	9
 game/fc_player.gd::open_render_batch::hot_gdscript	1
 game/fc_player.gd::present::hot_gdscript	45
@@ -898,17 +898,8 @@ game/fc_player_render_state.gd::_render_position::hot_gdscript	14
 game/fc_player_render_state.gd::_render_state::hot_gdscript	12
 game/fc_player_render_state.gd::_step_rise_between::hot_gdscript	6
 game/fc_player_render_state.gd::set_replay_on_screen::hot_gdscript	6
-game/fc_player_rest_batch.gd::_defer_rest::hot_gdscript	10
-game/fc_player_rest_batch.gd::_queue_gate::hot_gdscript	23
-game/fc_player_rest_batch.gd::_rest_queued::hot_gdscript	13
-game/fc_player_rest_batch.gd::_row_arm::hot_gdscript	33
-game/fc_player_rest_batch.gd::_row_held_state::hot_gdscript	1
-game/fc_player_rest_batch.gd::_row_plain::hot_gdscript	4
-game/fc_player_rest_batch.gd::_rows_tail::hot_gdscript	6
-game/fc_player_rest_batch.gd::_rows_tell::hot_gdscript	6
-game/fc_player_rest_batch.gd::_size_gate::hot_gdscript	4
+game/fc_player_rest_batch.gd::_defer_rest::hot_gdscript	9
 game/fc_player_rest_batch.gd::_step_rows::hot_gdscript	12
-game/fc_player_rest_batch.gd::_still_seq_now::hot_gdscript	1
 game/fc_player_rest_batch.gd::_write_gate_rules::hot_gdscript	5
 game/fc_player_row.gd::available::hot_gdscript	4
 game/fc_player_row.gd::gate_moved::hot_gdscript	4
@@ -976,7 +967,7 @@ game/fc_player_state.gd::game_tick::hot_gdscript	1
 game/fc_player_state.gd::held_equip_allowed::hot_gdscript	10
 game/fc_player_state.gd::lod_distance_scale::hot_gdscript	4
 game/fc_player_state.gd::lod_held::hot_gdscript	4
-game/fc_player_state.gd::present_crowd::hot_gdscript	31
+game/fc_player_state.gd::present_crowd::hot_gdscript	29
 game/fc_player_state.gd::release_crowd::hot_gdscript	3
 game/fc_player_state.gd::set_lod_crowd::hot_gdscript	6
 game/fc_player_tunables.gd::apply_body::hot_gdscript	3
