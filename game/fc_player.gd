@@ -47,17 +47,9 @@ static func close_render_batch() -> void:
 	if lap != 0: lap = FcFrameProbe.lap(&"rb_held", lap)
 	_write_gate_rules()
 	var bodies := _row_bodies if _rows_on else _row_nobody
-	_anim_queueing = true
-	var stepped: Array = _render.crowd_play(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, _q_gate_rules,  # perf-lint: allow untyped_array one mixed result a frame, not per body
-			AwWeaponNet.FIRE_SEQ_WRAP, _batch_open, GSPlayerAnimState.DEAD)
-	_anim_queueing = false
-	if _batch_open:
-		_batch_figures.append_array(stepped[0])
-		_batch_speeds.append_array(stepped[1])
-		_batch_deltas.append_array(stepped[2])
-	if lap != 0: FcFrameProbe.lap(&"r_anim", lap)
-	_apply_queued_anim()
-	lap = Time.get_ticks_usec() if FcFrameProbe.fine else 0
+	_render.crowd_play(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, _q_gate_rules, AwWeaponNet.FIRE_SEQ_WRAP, _figures,
+			GSPlayerAnimState.DEAD)
+	if lap != 0: lap = FcFrameProbe.lap(&"r_anim", lap)
 	_render.crowd_close(bodies, _q_rest, _q_rest_drawn, _q_rest_delta, n, GSPlayerAnimState.DEAD)
 	_q_rest.fill(null)
 	_q_rest_drawn.fill(null)
