@@ -464,8 +464,7 @@ func _on_damage_applied(damage: GSDamage) -> void:
 
 func _build_projectiles() -> void:
 	projectiles = FcProjectiles.new()
-	# The same gravity the players fall under (FcPlayer's tunables); the two must not drift.
-	projectiles.setup(combat, 22.0)
+	projectiles.setup(combat, 22.0)  # The gravity players fall under (FcPlayer's tunables); the two must not drift.
 	projectiles.gadgets.attach(self, projectiles)
 	if _native_tracer != null:
 		projectiles.posed_shots = _native_tracer.posed

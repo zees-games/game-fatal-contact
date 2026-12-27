@@ -43,13 +43,11 @@ enum Kind {
 	NPC_GONE,
 	## A rocket or a grenade left somebody's hands: who, which weapon, from where, how
 	## fast, and its fuse. The client flies a copy of it to draw, and decides nothing.
-	##
 	## After NPC_GONE, for the reason VOTE gives.
 	LAUNCH,
 	## The server's movement rules that differ from the game's defaults: slide and launch
 	## numbers, as key -> number. Sent after HELLO and again whenever one changes, because
 	## a client predicting with different numbers mispredicts every slide.
-	##
 	## After LAUNCH, for the reason VOTE gives.
 	RULES,
 	## Something dropped out of a body: its id, kind, value, where the body was and where it
@@ -72,7 +70,6 @@ enum Kind {
 	## it then stays shut (ticks), and the tick it was last opened (0 for never, else tick + 1).
 	## A client's prediction asks the same function the server's does, and this is the one number
 	## it cannot work out. When the gate is pressed or a rule changes, and to a joiner at signon.
-	##
 	## After TOYS, for the reason VOTE gives.
 	JAIL,
 	## A simulated bullet left a muzzle (`sv_ballistics` on): its id, owner, weapon, origin and velocity.
@@ -82,19 +79,15 @@ enum Kind {
 	BULLET_END,
 	## The victim's kill view (`mp_killview`): the killer's recorded view as a clip, to the victim alone. A
 	## var-encoded dictionary, because gs-replay owns the clip's shape and a copy here would drift from it.
-	##
 	## After BULLET_END, for the reason VOTE gives.
 	KILLVIEW,
 	## A head stomp: who, on whom, the fall speed, where, and the sound and effect ids to present. To everybody.
-	##
 	## After KILLVIEW, for the reason VOTE gives.
 	STOMP,
 	## A utility grenade's effect: a smoke cloud, a fire zone, or a blind for one player. To everybody.
-	##
 	## After STOMP, for the reason VOTE gives.
 	GRENADE_FX,
 	## A weapon left a hand or a corpse (`sv_weapondrop`): its id, weapon, ammo, pose, throw, seconds left and whether it already lies still. Also one per lying weapon at signon.
-	##
 	## After GRENADE_FX, for the reason VOTE gives.
 	WEAPON_DROP,
 	## A dropped weapon came to rest: its id and the pose to snap to.
@@ -102,7 +95,6 @@ enum Kind {
 	## A dropped weapon is gone: its id and who took it (0 for expiry or the cap).
 	WEAPON_GONE,
 	## A converted map's mover state (gs-map's io_snapshot, io_state or a batch of them), as UTF-8 JSON. One per tick while something moves, and the whole state at signon.
-	##
 	## After WEAPON_GONE, for the reason VOTE gives.
 	MAP_STATE,
 	## A map's glass pane broke on the server: its model number (as the id) and 0. Also one per broken pane at signon.

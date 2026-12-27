@@ -8,17 +8,14 @@ const FcLinkRtt := preload("fc_link_rtt.gd")
 const FcNpcs := preload("fc_npcs.gd")
 const FcRequest := preload("fc_request.gd")
 
-## Joins [FcGame] to a [GSNetManager]. The netcode seam, and the only file in game-fatal-contact that
-## names both.
+## Joins [FcGame] to a [GSNetManager]. The netcode seam, and the only file in game-fatal-contact that names both.
 
 
-## Commands in every input packet: this tick's and the four before it, so a packet lost costs the
-## server no tick unless four more after it are lost too. See [method encode_input].
+## Commands in every input packet: this tick's and the four before it, so a packet lost costs the server no tick unless four more after it are lost too. See [method encode_input].
 const INPUT_COPIES := 5
 
 
-## Input packets taken, per peer. Server side; what `fc_net` reads to tell one client's
-## lossy uplink from another's.
+## Input packets taken, per peer. Server side; what `fc_net` reads to tell one client's lossy uplink from another's.
 var inputs_from: Dictionary = {}
 
 
@@ -26,19 +23,16 @@ var inputs_from: Dictionary = {}
 static var solid_trace := false
 
 
-## [code]func(bytes: PackedByteArray) -> void[/code]. Where a received voice frame goes on a client.
-## [FcClient] points it at `GSVoiceManager.receive`.
+## [code]func(bytes: PackedByteArray) -> void[/code]. Where a received voice frame goes on a client. [FcClient] points it at `GSVoiceManager.receive`.
 var voice_in_fn: Callable = Callable()
 
 
-## [code]func(speaker_peer: int, bytes: PackedByteArray) -> void[/code]. Where a
-## client's captured audio goes on a server. [FcServices] points it at
+## [code]func(speaker_peer: int, bytes: PackedByteArray) -> void[/code]. Where a client's captured audio goes on a server. [FcServices] points it at
 ## `GSVoiceRouter.relay`.
 var voice_relay_fn: Callable = Callable()
 
 
-## [code]func(payload: Dictionary) -> void[/code]. A map-change announcement, client
-## side. [FcClient] points it at `GSMapSyncClient.handle`.
+## [code]func(payload: Dictionary) -> void[/code]. A map-change announcement, client side. [FcClient] points it at `GSMapSyncClient.handle`.
 var map_in_fn: Callable = Callable()
 
 
