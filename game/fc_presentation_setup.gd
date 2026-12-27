@@ -335,6 +335,7 @@ func _on_setting_changed(key: StringName, value: Variant, _why: StringName) -> v
 			fx.config.penetration_decals = bool(value)
 		&"fx_quality":
 			fx.config.quality = int(value)
+			AwShotFx.smoke_quality = int(value)
 		&"texture_quality", &"mip_bias":
 			FcTeamBodies.follow_texture_quality(settings)
 		&"chat_window":
@@ -574,6 +575,7 @@ func _build_fx() -> GSResult:
 	fx.catalogue = fx_catalogue()
 	fx.config = GSFxConfig.new()
 	fx.config.quality = settings.get_int(&"fx_quality", 3)
+	AwShotFx.smoke_quality = fx.config.quality
 	fx.config.shake_scale = settings.get_float(&"shake_scale", 1.0)
 	fx.config.allow_flashes = settings.get_bool(&"allow_flashes", true)
 	fx.config.max_decals = 192
