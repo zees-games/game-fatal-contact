@@ -8,7 +8,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcShotStats := preload("../game/fc_shot_stats.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
-## Hitscan parity: GSSimShots (sv_native_shots 1) and gs-combat's GSPelletTracer give the same damage rows, impacts, wall passes and
+## Hitscan parity: GSSimShots and gs-combat's GSPelletTracer give the same damage rows, impacts, wall passes and
 ## ricochets, to the bit, over pellet fans, walls, sheets, panes, shotgun spreads and lag-compensated targets; and GSSimUnlagRing
 ## answers what was recorded. Without the native class every comparison FAILS: the suite proves the native path.
 
@@ -96,7 +96,7 @@ func _boot() -> void:
 		_game.tick({})
 	await get_tree().physics_frame
 	_native = _game.combat._tracer as FcNativeShots
-	_check(_native != null, "sv_native_shots builds the native tracer on the combat manager")
+	_check(_native != null, "the game sets the native tracer on the combat manager")
 	_script = GSPelletTracer.new(_game.combat)
 	if _native == null:
 		_skip = "no FcNativeShots on the combat manager"
@@ -402,7 +402,6 @@ func _frame_proof() -> void:
 		return
 	var combat := _game.combat
 	var tracer_was: RefCounted = combat._tracer
-	_native.enabled = true
 	_native.prove_every_shot = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -476,7 +475,6 @@ func _at_the_muzzle() -> void:
 	for id: int in [SHOOTER, SHIELD, BEHIND, STANDING]:
 		teams_was[id] = _game.player_for(id).team
 		_game.player_for(id).team = 2 if id == STANDING else 1
-	_native.enabled = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var diff := ""
@@ -522,7 +520,6 @@ func _misses() -> void:
 	var tracer_was: RefCounted = combat._tracer
 	var tick: int = _game.current_tick()
 	combat._tracer = _native
-	_native.enabled = true
 	var dead := _game.player_for(CROUCHED)
 	var alive_was: bool = dead.health.alive
 	dead.health.alive = false
@@ -551,9 +548,9 @@ func _misses() -> void:
 				shot.impacts.append(origin + pellet)
 		measured += 1 if _native.measures(shot) else 0
 		var native := _miss_of(stats, shot)
-		_native.enabled = false
+		_game._native_tracer = null
 		var script := _miss_of(stats, shot)
-		_native.enabled = true
+		_game._native_tracer = _native
 		classes[script[0]] = true
 		if native != script and diff == "":
 			diff = "shot %d: script %s vs native %s" % [n, var_to_str(script), var_to_str(native)]
@@ -589,7 +586,6 @@ func _timing() -> void:
 	var combat := _game.combat
 	var tracer_was: RefCounted = combat._tracer
 	var per := {}
-	_native.enabled = true
 	for tracer in [_script, _native]:
 		combat._tracer = tracer
 		for i in 5:
@@ -699,7 +695,6 @@ func _compare(label: String, shot: GSShot, view_tick := -1.0) -> int:
 		combat._tracer = tracer_was
 		_check(false, "%s: native and script give the same hits, damage and passes" % label, "no native path: " + _skip)
 		return 0
-	_native.enabled = true
 	var before := _native.native_pellets
 	combat._tracer = _native
 	var got := _outputs(shot, view_tick)

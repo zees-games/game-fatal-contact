@@ -15,13 +15,13 @@ const PHASES: Array[Dictionary] = [
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
-	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full"],
+	{"id": "motor", "cvars": ["motor_native", "motor_native_tick", "motor_native_full"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
-	{"id": "bots", "cvars": ["fc_bot_pvs_native"],
+	{"id": "bots", "cvars": [],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
-	{"id": "shots", "cvars": ["sv_native_shots"],
+	{"id": "shots", "cvars": [],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
+	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 
@@ -170,7 +170,7 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 		if off.is_empty() and not cvar.get_bool():
 			off = "%s 0" % name
 	var cvars: Array = phase["cvars"]
-	if present.is_empty():
+	if present.is_empty() and not cvars.is_empty():
 		return {"id": id, "status": "absent", "reason": "not in this build (no %s)" % cvars[0]}
 	if not library:
 		return {"id": id, "status": "fallback", "reason": "gs-sim library not loaded"}

@@ -667,8 +667,6 @@ var shot_bracket_max_span: int = 32
 var shot_ease_max: float = 3.0
 ## `cl_shot_view_cone_deg`: a firing command names a target's own sample pair (FcNetCommand.view_targets) only for players within this many degrees of the aim; 0 names every one drawn off the shared pair.
 var shot_view_cone_deg: float = 10.0
-## `sv_native_shots`: 1 walks hitscan pellets (walls, ricochets, bodies, hitbox shapes) in GameSpice Sim's `GSSimShots` and applies its event rows (fc_native_shots.gd); 0 runs gs-combat's script tracer, the specification. Without the library the script runs and an error is logged once.
-var native_shots: int = 1
 ## Every player's recent feet and crouch, in GameSpice Sim (`GSSimUnlagRing`); asked for once, by [method FcGame._unlag_ring].
 var _unlag_native: Object = null
 var _unlag_asked := false

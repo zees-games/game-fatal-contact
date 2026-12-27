@@ -1,6 +1,6 @@
 extends RefCounted
 ## The map's PVS before a bot's sight ray (cvar `fc_bot_pvs`), as the Source engine asks it before its own trace (`CCSBot::IsVisible`): a cluster pair that no position can see between needs no ray. The PVS is the one gs-net already holds for snapshot interest (`GSNetVisibility`, attached by the module on a converted map with vis data). Same answers: the set only says "no" where the map's world brushes block every line between the two clusters (doors count as open); `fc_bot_pvs_verify` (scale128 `--pvsverify`) casts the ray anyway and counts every disagreement.
-## gs-sim's `GSSimPvs` asks the same set natively (cvar `fc_bot_pvs_native`, bit for bit with the script). Without the library no set is asked: the script set costs more than the rays it saves (scale128 A/B, blackhawkdown 32 bots: bot_los 0.50 ms off, 0.36 native, 0.65 script), so it answers only when `fc_bot_pvs_native` is 0 (the reference and the A/B arm).
+## gs-sim's `GSSimPvs` asks the same set natively. Without the library no set is asked: the script set costs more than the rays it saves (scale128 A/B, blackhawkdown 32 bots: bot_los 0.50 ms off, 0.36 native, 0.65 script); the script set answers only `fc_bot_pvs_verify`.
 ## Typed loosely on purpose: a build whose gs-net lacks the class still parses this file.
 
 ## The game's meta holding the map's set, written by the module when it attaches the set to its netcode.
@@ -8,8 +8,6 @@ const META := &"fc_bot_pvs_set"
 
 ## Cvar `fc_bot_pvs`: 0 casts every sight ray.
 static var enabled := true
-## Cvar `fc_bot_pvs_native`: 0 asks the script set even where gs-sim has `GSSimPvs` (slower than no set).
-static var native := true
 ## Cvar `fc_bot_pvs_verify`: every pair the set rules out is also cast, and with the native set every ask is also
 ## put to the script set; [member stats] counts what disagreed. The ray's answer is the one used.
 static var verify := false
@@ -21,7 +19,7 @@ static var _lock := Mutex.new()
 
 ## The script set ([code]GSNetVisibility[/code]) of the map in play, or null.
 var script_set: Object = null
-## The set [method open] asks: the native one, the script one or null (no PVS: every ray is cast).
+## The set [method open] asks: the native one or null (no PVS: every ray is cast).
 var active: Object = null
 var _native: Object = null
 
@@ -48,9 +46,6 @@ func bind(game: Object) -> void:
 	if not vis is Object or not (vis as Object).has_method(&"native_dict") or not bool((vis as Object).call(&"is_ready")):
 		return
 	script_set = vis
-	if not native:
-		active = vis
-		return
 	if not GSSim.has(&"pvs"):
 		return
 	if _native == null:

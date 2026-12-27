@@ -240,7 +240,7 @@ var _motor_post_row := false
 const _NO_PAIR: Array[Object] = []
 var _batch_rows := PackedInt32Array()
 var _batch_pairs: Array[Array] = []
-## gs-sim's server tick (`sv_native_motor_state`): holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
+## gs-sim's server tick: holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
 var _native_tick := FcNativeTick.new()
 var _native_tick_on := false
 ## gs-player-controller's batched call over every player's controller (null until first used), its controllers column, its three hooks (made once) and the tick's loop state they read.

@@ -17,8 +17,6 @@ const GSW_LEVEL := 83
 ## The cone gs-sim reads from its own loan.
 const LENT := -1.0
 
-## cvar [code]sv_killview_native[/code] (default on): off, the script builds every eye.
-static var enabled := true
 ## Samples gs-sim stored since the start (headless_bot_pull asks whether any were).
 static var taken := 0
 static var _checked := false
@@ -132,26 +130,15 @@ class Row extends RefCounted:
 		values[KillPov.SIZE + 3] = radius
 
 
-static func bind_cvars(add_cvar: Callable) -> void:
-	add_cvar.call("sv_killview_native", "1" if enabled else "0", "Record the kill view's samples in gs-sim, in one call for every player due (needs GSSimKillViewBatch); off builds each in script.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_enabled)
-
-
-static func _set_enabled(_old: String, new_value: String) -> void:
-	enabled = new_value.to_float() >= 0.5
-
-
-## Whether the switch is on and the library has the class at this file's level; what is missing is said once.
+## Whether the library has the class at this file's level; what is missing is said once.
 static func available() -> bool:
-	if not enabled:
-		return false
 	if not _checked:
 		_checked = true
 		var have: int = ClassDB.class_get_integer_constant(CLASS, &"API") if ClassDB.class_exists(CLASS) else 0
 		_ok = have == API and KillPov.SIZE == GSKillViewRing.AUX and GSKillViewRing.native_track_available()
 		_loans = GSAddonApi.build_level("gs_weapon") >= GSW_LEVEL
 		if not _ok:
-			GSLog.warn(CHANNEL, "sv_killview_native needs %s API %d (have %d) and %s; the script builds the kill view's samples" % [CLASS, API, have, GSKillViewRing.NATIVE_TRACK_CLASS])
+			GSLog.warn(CHANNEL, "the kill view needs %s API %d (have %d) and %s; the script builds the kill view's samples" % [CLASS, API, have, GSKillViewRing.NATIVE_TRACK_CLASS])
 	return _ok
 
 

@@ -148,9 +148,8 @@ func _parse_args(args: PackedStringArray) -> void:
 			# --wlane 0: idle weapons through the arsenal's idle_still and idle_posture callables (the row lane's A/B arm).
 			# --bphases 1: GSBotBrain's phase clocks (bb_*, main thread only: with --threads 0), the split of bot_brain.
 			"--bphases": (GSBotBrain as GDScript).set(&"phase_timers", args[i + 1] != "0")
-			# --pvs/--pvsnative/--pvsverify: the bots' PVS pre-cull before a sight ray (fc_bot_pvs*).
+			# --pvs/--pvsverify: the bots' PVS pre-cull before a sight ray (fc_bot_pvs*).
 			"--pvs": FcBotPvs.enabled = args[i + 1] != "0"
-			"--pvsnative": FcBotPvs.native = args[i + 1] != "0"
 			"--pvsverify": FcBotPvs.verify = args[i + 1] != "0"
 			# --census 1: FcWeaponCensus (wc_* counts: which path each server weapon tick takes and why).
 			"--census": FcWeaponCensus.on = args[i + 1] != "0"
@@ -355,7 +354,7 @@ func _report(extra: Dictionary) -> void:
 	_report_phases(out)
 	var pv := FcBotPvs.stats
 	out["bot_pvs"] = {
-		"mode": ("native" if FcBotPvs.native and GSSim.has(&"pvs") else "script") if FcBotPvs.enabled else "off",
+		"mode": ("native" if GSSim.has(&"pvs") else "missing") if FcBotPvs.enabled else "off",
 		"on_net": _pvs_net, "on_game": _pvs_game, "asks": pv[0], "ruled_out": pv[1], "ruled_out_clear": pv[2], "native_mismatch": pv[3],
 	}
 	# Which of the per-player native paths a match took, and how often.

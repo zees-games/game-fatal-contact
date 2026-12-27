@@ -85,11 +85,6 @@ func _add_hull_and_pvs_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotPvs.enabled = new_value.to_float() >= 0.5)
-	add_cvar("fc_bot_pvs_native", "1" if FcBotPvs.native else "0",
-		"1: with fc_bot_pvs, gs-sim asks the PVS where its library has it (bit for bit with the script), else no pre-cull; 0: the script set (slower than none)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcBotPvs.native = new_value.to_float() >= 0.5)
 	FcWeaponTickCvars.add_to(self)
 	add_cvar("fc_drop_idle_skip", "1" if FcWeaponDropWiring.idle_keys_skip else "0",
 		"1: a player with no drop or use key down this tick or last only runs the auto pickup (its key holds are idle); 0: both keys step anyway",
@@ -130,12 +125,6 @@ func _add_use_key_cvars() -> void:
 
 
 func _add_motor_tick_cvars() -> void:
-	add_cvar("sv_native_motor_state", "1" if GSFpsMotorBatch.native_state else "0",
-		"1: each player's motor state stays in gs-sim across ticks, only script writes are sent, and gs-sim's server tick steps the player table once a tick (same states); 0: the script loop alone, every column sent each tick",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			GSFpsMotorBatch.native_state = new_value.to_float() >= 0.5
-			FcNativeTick.enabled = GSFpsMotorBatch.native_state)
 
 
 ## The hitscan rewind's knobs: `sv_shot_bracket_max_span`, `sv_shot_ease_max` and `sv_shot_rewind_log_sec` (server), `cl_shot_view_cone_deg` (client); see [member FcGame.shot_bracket_max_span].
@@ -158,13 +147,6 @@ func _add_shot_rewind_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			game.shot_rewind_log_sec = new_value.to_float()
 			log_info("shot rewind log period changed", {"sec": game.shot_rewind_log_sec}))
-	add_cvar("sv_native_shots", str(game.native_shots),
-		"1 walks hitscan pellets natively (GameSpice Sim GSSimShots), 0 runs the script tracer",
-		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			game.native_shots = new_value.to_int()
-			game.apply_native_shots()
-			log_info("native shots changed", {"on": game.native_shots}))
 	add_cvar("sv_shot_debug", "1" if game.shot_debug else "0",
 		"Logs one line per human hitscan shot: its ray, the nearest rewound target and who was hit (0 off)",
 		GSConVar.FLAG_NOTIFY).changed.connect(

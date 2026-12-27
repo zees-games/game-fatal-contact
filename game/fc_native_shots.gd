@@ -1,7 +1,6 @@
 extends GSPelletTracer
-## The combat manager's pellet tracer walked in GameSpice Sim (`GSSimShots`, `sv_native_shots`), its event rows applied as
-## [code]GSPelletTracer._step_body[/code] would. The script tracer is the specification and the fallback: switch off, no library,
-## another hitbox layout or a pane on the line, and the pellet goes to [code]super[/code].
+## The combat manager's pellet tracer walked in GameSpice Sim (`GSSimShots`), its event rows applied as
+## [code]GSPelletTracer._step_body[/code] would. Another hitbox layout or a pane on the line goes to [code]super[/code].
 
 const FcPlayer := preload("fc_player.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
@@ -10,9 +9,6 @@ const FcShotProof := preload("fc_shot_proof.gd")
 
 const CHANNEL := "fc.native_shots"
 const CLASS := &"GSSimShots"
-
-## Set from `sv_native_shots`; false runs the script tracer.
-var enabled := true
 
 var _native: Object = null
 var _proof: FcShotProof = null
@@ -53,8 +49,7 @@ var _mat_ricochet := PackedByteArray()
 var _mat_sheet := PackedFloat64Array()
 var _mat_known := PackedByteArray()
 
-# The library reads the poses itself (gs-sim's pose_live), and _roots, _sets reached it with the last rebuild.
-var _has_live := false
+# _roots and _sets reached the library with the last rebuild: it reads the poses itself.
 var _nodes_ok := false
 ## The shot [method begin_shot] posed and no pellet has been traced of yet.
 var _posed_shot: GSShot = null
@@ -63,7 +58,6 @@ var _posed_shot: GSShot = null
 var _synced_shot: GSShot = null
 var _shot_ok := false
 var _shot_pen: GSPenetration = null
-var _poses := PackedFloat64Array()
 var _set_rows := PackedFloat64Array()
 var _box_rows := PackedFloat64Array()
 var _pen_params := PackedFloat64Array()
@@ -81,16 +75,15 @@ func _init(manager: GSCombatManager) -> void:
 	_pen_params.resize(12)
 	if ClassDB.class_exists(CLASS):
 		_native = ClassDB.instantiate(CLASS)
-	if _native == null or not _native.has_method(&"walk"):
+	if _native == null or not _native.has_method(&"pose_live"):
 		_native = null
 		return
 	_stride = int(ClassDB.class_get_integer_constant(CLASS, &"STRIDE"))
 	_native.call(&"set_world", _world_fn)
-	_has_live = _native.has_method(&"pose_live")
 	_proof = FcShotProof.new(manager)
 
 
-## Whether pellets are walked natively when [member enabled]: the library is loaded and has the class.
+## Whether pellets are walked natively: the library is loaded and has the class.
 func is_native() -> bool:
 	return _native != null
 
@@ -98,7 +91,7 @@ func is_native() -> bool:
 ## gs-combat 8 asks this inside the rewind, before it looks for bodies at the muzzle: every set's pose is read here, natively.
 func begin_shot(shot: GSShot) -> bool:
 	_posed_shot = null
-	if not enabled or _native == null or not _has_live:
+	if _native == null:
 		return false
 	if not _pose():
 		_proved_frame = -1
@@ -110,10 +103,10 @@ func begin_shot(shot: GSShot) -> bool:
 ## The library's walker with every set posed where it is now, for a sweep that is not a shot (FcProjectileRows); null when it
 ## does not hold them.
 func posed() -> Object:
-	if _native == null or not _has_live:
+	if _native == null:
 		return null
 	_posed_shot = null
-	if _pose() and _nodes_ok:
+	if _pose():
 		return _native
 	_proved_frame = -1
 	return null
@@ -128,7 +121,7 @@ func sets_near(point: Vector3, out: Array[GSHitboxSet]) -> void:
 
 ## Whether [method nearest_to_line] can answer for [param shot]: the native path just traced it, over live nodes.
 func measures(shot: GSShot) -> bool:
-	return enabled and _nodes_ok and _shot_ok and shot == _synced_shot
+	return _nodes_ok and _shot_ok and shot == _synced_shot
 
 
 ## The GSSimShots behind [method nearest_to_line], for a library class that measures by itself.
@@ -142,15 +135,12 @@ func nearest_to_line(origin: Vector3, direction: Vector3, chest: Vector3, attack
 
 
 func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetration, excluded: Array) -> void:
-	FcNativePhases.tally(FcNativePhases.SHOTS, enabled and _native != null)
-	if not enabled:
-		super(shot, pellet, type, pen, excluded)
-		return
+	FcNativePhases.tally(FcNativePhases.SHOTS, _native != null)
 	if _native == null:
 		if not _missing_logged:
 			_missing_logged = true
 			if ClassDB.class_exists(FcNativePhases.LIBRARY_PROBE):
-				GSLog.error(CHANNEL, "sv_native_shots is on but GameSpice Sim has no GSSimShots.walk; hitscan runs the script tracer", {})
+				GSLog.error(CHANNEL, "GameSpice Sim has no GSSimShots.pose_live; hitscan runs the script tracer", {})
 			else:
 				GSLog.warn(CHANNEL, "gs-sim library not loaded; hitscan runs the script tracer", {})
 		super(shot, pellet, type, pen, excluded)
@@ -191,49 +181,11 @@ func _pose() -> bool:
 			return false
 		_proved_frame = frame
 	if lap != 0: lap = FcFrameProbe.lap(&"sh_cache", lap)
-	if not _layout_ok:
+	if not _nodes_ok:
 		return false
-
-	if _nodes_ok:
-		var read := bool(_native.call(&"pose_live"))
-		if lap != 0: FcFrameProbe.lap(&"sh_poses", lap)
-		return read
-	return _pose_by_rows(sets, lap)
-
-
-## The poses gathered here for a library without pose_live.
-func _pose_by_rows(sets: Array[GSHitboxSet], lap: int) -> bool:
-	var n := sets.size()
-	_poses.resize(n * 14)
-	for i in n:
-		var set_node := sets[i]
-		var at := i * 14
-		var root := _roots[i]
-		var live := set_node != null and is_instance_valid(set_node) and root != null and is_instance_valid(root)
-		_poses[at] = 1.0 if live and set_node.enabled else 0.0
-		if not live:
-			continue
-		# _put_basis inline: one call less per set and shot.
-		var t := root.global_transform
-		var b := t.basis
-		_poses[at + 1] = b.x.x
-		_poses[at + 2] = b.y.x
-		_poses[at + 3] = b.z.x
-		_poses[at + 4] = b.x.y
-		_poses[at + 5] = b.y.y
-		_poses[at + 6] = b.z.y
-		_poses[at + 7] = b.x.z
-		_poses[at + 8] = b.y.z
-		_poses[at + 9] = b.z.z
-		_poses[at + 10] = t.origin.x
-		_poses[at + 11] = t.origin.y
-		_poses[at + 12] = t.origin.z
-		var player := _players[i]
-		_poses[at + 13] = player._fit_k if player != null else -1.0
-	if lap != 0: lap = FcFrameProbe.lap(&"sh_poses", lap)
-	var posed := bool(_native.call(&"set_poses", _poses))
-	if lap != 0: FcFrameProbe.lap(&"sh_setposes", lap)
-	return posed
+	var read := bool(_native.call(&"pose_live"))
+	if lap != 0: FcFrameProbe.lap(&"sh_poses", lap)
+	return read
 
 
 ## Hands over this shot's exclusions and what its round can pass. False sends the shot to the script.
@@ -406,7 +358,7 @@ func _rebuild(sets: Array[GSHitboxSet]) -> bool:
 	_box_base[sets.size()] = _boxes.size()
 	if not bool(_native.call(&"set_boxes", _set_rows, _box_rows)):
 		_layout_ok = false
-	_nodes_ok = _has_live and _layout_ok and _hand_nodes()
+	_nodes_ok = _layout_ok and _hand_nodes()
 	return true
 
 

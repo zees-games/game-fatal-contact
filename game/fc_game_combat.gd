@@ -7,7 +7,7 @@ const FcNativeShots := preload("fc_native_shots.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
 const FcKnifeNear := preload("fc_knife_near.gd")
 
-## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
+## The combat manager's gs-sim tracer, made with the combat manager.
 var _native_tracer: FcNativeShots = null
 
 ## Who is near the jail's button ([method FcPlayerZones.near_box]).
@@ -480,14 +480,6 @@ func _build_projectiles() -> void:
 			var _pushed := FcRocketJump.launch(player_for(entity_id), def, rocket_rules, at)
 
 
-## Hands `sv_native_shots` to the combat manager's tracer (fc_native_shots.gd).
-func apply_native_shots() -> void:
-	if combat == null:
-		return
-	if _native_tracer != null:
-		_native_tracer.enabled = native_shots != 0
-
-
 func _build_combat() -> GSResult:
 	combat = GSCombatManager.new()
 	combat.name = "Combat"
@@ -512,14 +504,13 @@ func _build_combat() -> GSResult:
 	combat.config = config
 	combat.rewind_fn = _unlag_rewind
 	combat.restore_fn = _unlag_restore
-	# Hitscan pellets walk in GameSpice Sim when it is loaded (sv_native_shots); the script tracer stays the fallback.
+	# Hitscan pellets walk in GameSpice Sim (fc_native_shots.gd).
 	# gs-combat 8's set_tracer is the seam; an older gs-combat only has the private field.
 	_native_tracer = FcNativeShots.new(combat)
 	if combat.has_method(&"set_tracer"):
 		var _set: bool = combat.call(&"set_tracer", _native_tracer)
 	else:
 		combat._tracer = _native_tracer
-	apply_native_shots()
 
 	add_child(combat)
 

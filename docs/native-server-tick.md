@@ -2,11 +2,11 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 | Phase | Cvars the master writes |
 |---|---|
-| players | `sv_native_slots`, `sv_native_shots` |
+| players | `sv_native_slots` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
-| motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full` |
-| bots | none: always on. `fc_bot_pvs_native` stays |
-| shots | `sv_native_shots` |
+| motor | `motor_native`, `motor_native_tick`, `motor_native_full` |
+| bots | none: always on |
+| shots | none: always on |
 | snapshots | `net_pack_native`, `sv_native_snapshots`, `GSSimNetPullRoster` (no cvar, gs-sim API 204: pulls every player whole in one call; a fitting's wire number and a person's carry mask are asked of the script, and only a net with hooks of its own or a wire width gs-sim cannot hold pulls by itself), `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
 | pool | `sv_native_pool_threads` (0 = one worker per core, 1 = caller only, no cap), `sv_native_pool_spin_usec` (0 = park at once); bound to gs-sim `GSSimPool.set_max_threads` / `set_spin_usec`, a no-op on a gs-sim older than v0.2.52 |
 
