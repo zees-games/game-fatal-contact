@@ -137,6 +137,8 @@ static func weapons() -> Array[GSWeaponDef]:
 	Roles.ensure()
 	AwWeaponPack.game = GAME_ID
 	var out := AwWeaponCatalogue.weapons(damage_table())
+	if not Roles.hidden.is_empty():
+		out = out.filter(func(def: GSWeaponDef) -> bool: return not Roles.hidden.has(def.id))
 	for def in out:
 		normalise_slot(def)
 		if def.id == melee_id() and not def.mounts.has(KNIFE_MOUNT):

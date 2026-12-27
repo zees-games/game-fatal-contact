@@ -306,6 +306,7 @@ func _build_netcode() -> GSResult:
 		GSLog.result(CHANNEL, "noblock", platform.add_noblock(game, Callable(game, "block_side")))
 		game.noblock = platform.noblock
 
+	preload("fc_weapon_roles.gd").follow()
 	net = GSNetManager.new()
 	net.name = "Net"
 	net.is_server = false

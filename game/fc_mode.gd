@@ -1,6 +1,7 @@
 extends Resource
 
 const FcGunGameRules := preload("fc_gun_game_rules.gd")
+const FcContent := preload("fc_content.gd")
 
 ## The factories below return Resource and build with a bare new() on purpose: naming this script
 ## inside itself is a self-preload, and GDScript never frees the parser tree of a script in a
@@ -147,7 +148,7 @@ static func gun_game_mode(teams: bool = true) -> Resource:
 	var mode := free_for_all(0)
 	mode.id = &"gungame"
 	mode.display_name = "Gun Game"
-	mode.gun_game = PackedStringArray(GUN_GAME_LINEUP)
+	mode.gun_game = PackedStringArray(FcContent.Roles.ladder(GUN_GAME_LINEUP))
 	mode.rules = FcGunGameRules.from_rules(mode.rules)
 	mode.rules.score_limit = mode.gun_game.size()
 	mode.rules.display_name = "Gun Game"

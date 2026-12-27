@@ -54,7 +54,7 @@ func refresh() -> void:
 
 func _fill(point_id: String) -> void:
 	var p: Dictionary = _points.get(point_id, {})
-	var def: GSWeaponDef = FcContent.weapon_table().get(StringName(p.get("weapon", ""))) as GSWeaponDef
+	var def: GSWeaponDef = FcContent.weapon_table().get(FcContent.Roles.stand_in(StringName(p.get("weapon", "")))) as GSWeaponDef
 	if def == null:
 		GSLog.warn(CHANNEL, "unknown weapon on a map point", {"point": point_id, "weapon": p.get("weapon", "")})
 		return

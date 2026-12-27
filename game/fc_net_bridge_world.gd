@@ -65,6 +65,7 @@ func _on_world_event(event: FcEvent, reader: GSNetReader) -> void:
 		FcEvents.Kind.RULES:
 			var rules := FcEvents.read_rules(reader)
 			if bool(rules["ok"]) and game != null:
+				_follow_weapon_set(rules["rules"])
 				game.set_movement_rules(rules["rules"])
 		_:
 			pass
@@ -180,3 +181,11 @@ func _adopt_tick_rate(rate: int, snapshot_rate: int = 0) -> void:
 	else:
 		Engine.max_physics_steps_per_frame = maxi(Engine.max_physics_steps_per_frame, ceili(0.25 * float(rate)))
 		Engine.physics_ticks_per_second = rate
+
+
+## Puts in play the weapons of the set a RULES message names, before the mode and loadouts it brings are built. The
+## packs themselves came first ([constant FcKnifeEvents.More.WEAPON_PACKS]), where a missing one is refused.
+func _follow_weapon_set(told: Dictionary) -> void:
+	var set_told := FcContent.Roles.WeaponSet.from_rules(told)
+	if not set_told.is_empty():
+		FcContent.Roles.follow_set(set_told)

@@ -5,6 +5,7 @@ const Roles := preload("../game/fc_weapon_roles.gd")
 const FcContent := preload("../game/fc_content.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcModule := preload("../game/fc_module.gd")
+const FcModes := preload("../game/fc_mode.gd")
 
 ## Weapons by role: with no extra pack the own pack (fc_weapons) fills every role on the append-only wire numbers; with a pack
 ## enabled its weapons join, carry a wire number and survive the round trip, and clearing puts everything back. Skips the pack half unless a
@@ -66,9 +67,46 @@ func _ready() -> void:
 		_check(Roles.pack_ids.size() == own_count and FcContent.weapons().size() == own_count, "clearing leaves the own pack alone")
 		_check(FcPlayer.weapon_catalogue().ids() == FcContent.weapon_catalogue().ids(), "the shared rig catalogue follows the clear")
 
+	_check_weapon_set()
 	Roles.clear()
 	print("RESULT: ", "PASS" if _failed == 0 and _checks >= 5 else "FAIL", " ", _checks, " checks, ", _failed, " failed")
 	get_tree().quit(1 if _failed > 0 else 0)
+
+
+## The four combinations of modern, WW2 and add|replace, then each pair as a server would tell it.
+func _check_weapon_set() -> void:
+	const Set := Roles.WeaponSet
+
+	for row: Array in [
+		# modern, ww2, replace -> modern, ww2
+		[true, false, false, true, false], [true, false, true, true, false],
+		[true, true, false, true, true], [true, true, true, false, true],
+		[false, true, false, false, true], [false, true, true, false, true],
+		[false, false, false, true, false], [false, false, true, true, false],
+	]:
+		var got := Set.pick(row[0], row[1], row[2], true)
+		_check(got == {"modern": row[3], "ww2": row[4]}, "pick %s gives %s" % [str(row.slice(0, 3)), str(got)])
+
+	_check(Set.pick(false, true, true, false) == {"modern": true, "ww2": false}, "WW2 not installed leaves modern")
+
+	if not ResourceLoader.exists("res://addons/fc_weapons_ww2/spawn_provider.gd"):
+		print("  skip  fc_weapons_ww2 is not linked")
+		return
+
+	Roles.force_packs = []
+
+	for told: Dictionary in [{"modern": true, "ww2": false}, {"modern": true, "ww2": true}, {"modern": false, "ww2": true}]:
+		Set.from_server = told
+		Roles.scan()
+		var table := FcContent.weapon_table()
+		_check(Roles.applied == told, "the told pair %s is applied: %s" % [str(told), str(Roles.applied)])
+		_check(Roles.packs.has("fc_weapons_ww2") == bool(told["ww2"]), "WW2 is registered exactly when on: %s" % str(told))
+		_check(table.has(Roles.resolve(&"primary")) and table.has(Roles.resolve(&"melee")), "the roles resolve to catalogue weapons: %s" % str(told))
+
+		for id in Roles.ladder(FcModes.GUN_GAME_LINEUP):
+			_check(table.has(id), "gun game's %s is in the catalogue: %s" % [id, str(told)])
+
+	Set.from_server = {}
 
 
 ## A pack's own attachments join the one catalogue, each on a gun of its pack, and a gun's fitting still fits the wire.

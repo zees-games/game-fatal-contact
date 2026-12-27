@@ -4,5 +4,9 @@
     "accepts": {
         "kinds": ["map", "weapon"],
         "map_kinds": ["arena"]
-    }
+    },
+    "items": [
+        {"content_id": "gamemann/fc-weapons", "title": "Modern weapons", "default": true},
+        {"content_id": "gamemann/fc-weapons-ww2", "title": "WW2 weapons", "default": false}
+    ]
 }

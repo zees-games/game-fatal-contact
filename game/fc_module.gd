@@ -97,6 +97,8 @@ func _build_optional() -> void:
 
 
 func _module_load() -> GSResult:
+	# Before anything reads a weapon table: this server's item settings decide which packs it registers.
+	_Content.Roles.serve()
 	game = GSRegistry.get_node_service(FcGame.SERVICE) as FcGame
 
 	if game == null:
@@ -362,6 +364,7 @@ func _cmd_restart(ctx: GSCmdContext) -> void:
 func _on_game_freed() -> void:
 	if is_instance_valid(game) and game.is_queued_for_deletion():
 		game = null
+		_Content.Roles.stop_serving()
 
 
 ## sv_profiler_record/stop/status for a dedicated server's console and RCON, and for the solo server process. Null

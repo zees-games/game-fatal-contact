@@ -244,7 +244,7 @@ static func _build(kit: Kit, manager: GSLoadoutManager, ents: GSLoadoutEntitleme
 	for i in DEFAULT_SLOTS.size():
 		loadout.set_item(DEFAULT_SLOTS[i], defaults[i])
 	for slot: StringName in kit.items:
-		loadout.set_item(slot, kit.items[slot])
+		loadout.set_item(slot, FcContent.Roles.stand_in(kit.items[slot]))
 	for c in GSLoadoutValidator.conform(loadout, manager.schema, ents, manager.rules):
 		if c.was != &"":
 			GSLog.debug(CHANNEL, "a bot loadout item was replaced", {"kit": String(kit.id), "change": str(c)})

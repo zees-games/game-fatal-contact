@@ -401,8 +401,13 @@ func send_signon(peer_id: int) -> void:
 
 	# Straight after HELLO and before any JOIN: the players about to be described are
 	# predicted with these numbers, so they have to be in place before the first of them.
-	if game != null and not game.movement_rules.is_empty():
-		send_event(peer_id, FcEvents.Kind.RULES, FcEvents.write_rules(game.movement_rules))
+	if game != null:
+		# The weapon set goes first too: every weapon index after this is read against it.
+		var rules: Dictionary = game.movement_rules.duplicate()
+		FcContent.Roles.ensure()
+		rules.merge(FcContent.Roles.WeaponSet.rules(FcContent.Roles.applied))
+		if not rules.is_empty():
+			send_event(peer_id, FcEvents.Kind.RULES, FcEvents.write_rules(rules))
 
 	# Every player already here, this peer's own included. A client that was only told
 	# about players who joined AFTER it would see an empty Fatal Contact on a busy server, and

@@ -12,6 +12,7 @@ extends RefCounted
 
 const Packs := preload("fc_weapon_packs.gd")
 
+const WeaponSet := preload("fc_weapon_set.gd")
 const CHANNEL := "arena.roles"
 const ADDON := "game_fatal_contact_weapons"
 const PROVIDER := "spawn_provider.gd"
@@ -64,6 +65,10 @@ const DEFAULTS := {
 		"packs": ["fc_weapons"],
 		# The pack that owns the plain ids (`rifle`, not `aw_rifle`): the game's own set, registered first.
 		"own": "fc_weapons",
+		# Operator overrides of the players' item settings: "" leaves it to them, "on"/"off", and "add"/"replace".
+		"modern": "",
+		"ww2": "",
+		"ww2_mode": "",
 		# Weapon ids kept out of the catalogue.
 		"exclude": [],
 		# role -> weapon id, over the automatic choice (the first enabled pack's weapon for that slot).
@@ -80,6 +85,12 @@ static var pack_ids: Array[StringName] = []
 ## The pack registered under plain ids in the last [method scan], or "" when it is missing.
 static var own_pack: String = ""
 static var _own_script: GDScript = null
+## The pair [WeaponSet] gave the last [method scan]; what a server replicates.
+static var applied: Dictionary = {}
+## Own-pack ids out of play (WW2 replaces them) -> the weapon standing in for each.
+static var hidden: Dictionary = {}
+static var _extra_ids: Array[StringName] = []
+static var _modern_off := false
 ## The providers of the packs that joined after the own pack, in the order of [member packs].
 static var _extra_scripts: Array[GDScript] = []
 static var _classed: Array[StringName] = []
@@ -112,6 +123,7 @@ static func scan(from: String = "") -> void:
 	var excluded: Array = GSAddonConfig.get_value(config, "weapons.exclude", [])
 	var own := str(GSAddonConfig.get_value(config, "weapons.own", ""))
 	var dirs := AwPackScan.provider_dirs(base, PROVIDER)
+
 	var own_script: GDScript = null
 	mounted.erase(own)
 
@@ -120,6 +132,7 @@ static func scan(from: String = "") -> void:
 		if not dirs.has(dir):
 			dirs.append(dir)
 	dirs.sort()
+	wanted = _choose_set(wanted, dirs)
 
 	if own != "" and dirs.has(own):
 		own_script = AwPackScan.load_provider(CHANNEL, own, base.path_join(own).path_join(PROVIDER), true)
@@ -171,7 +184,7 @@ static func _wanted(base: String, mounted: Dictionary) -> Array:
 	if not _told.is_empty():
 		return Array(_told)
 	# The off switch drops the extra packs only; the own pack is the game's weapons.
-	if OS.get_cmdline_user_args().has(OFF_ARG) or OS.get_cmdline_args().has(OFF_ARG):
+	if _packs_off():
 		GSLog.info(CHANNEL, "extra weapon packs are off", {"arg": OFF_ARG})
 		return []
 	if not force_packs.is_empty():
@@ -181,6 +194,30 @@ static func _wanted(base: String, mounted: Dictionary) -> Array:
 		if ResourceLoader.exists(base.path_join(str(pack)).path_join(PROVIDER)):
 			mounted.erase(str(pack))
 	return named + mounted.keys()
+
+
+## [param wanted] after the item settings' say on WW2; sets [member applied]. A listed pack (configured or subscribed) is
+## opted in unless its item is turned off, and turning the item on opts in one that is only installed. A forced list or
+## the server's is taken as it is.
+static func _choose_set(wanted: Array, dirs: PackedStringArray) -> Array:
+	var listed := wanted.has(WeaponSet.WW2_DIR)
+	var installed := dirs.has(WeaponSet.WW2_DIR)
+	applied = WeaponSet.choice(config, listed, installed)
+	if not _told.is_empty() or not force_packs.is_empty() or _packs_off():
+		applied["ww2"] = listed and installed
+		applied["modern"] = applied["modern"] or not applied["ww2"]
+	elif applied["ww2"] != listed:
+		wanted = wanted.duplicate()
+		if applied["ww2"]:
+			wanted.append(WeaponSet.WW2_DIR)
+		else:
+			wanted.erase(WeaponSet.WW2_DIR)
+	_modern_off = not applied["modern"] and applied["ww2"]
+	return wanted
+
+
+static func _packs_off() -> bool:
+	return OS.get_cmdline_user_args().has(OFF_ARG) or OS.get_cmdline_args().has(OFF_ARG)
 
 
 ## Lists one pack's weapons, up to the most that have a number, and returns the ids taken.
@@ -196,6 +233,8 @@ static func _keep(pack: String, defs: Array, taken: Array, numbered: Array) -> P
 			numbered.append(def.id)
 		taken.append(def.id)
 		pack_ids.append(def.id)
+		if pack != own_pack:
+			_extra_ids.append(def.id)
 		kept.append(String(def.id))
 	return kept
 
@@ -209,7 +248,10 @@ static func ensure() -> void:
 ## weapon on both ends. Returns "" when the lists then agree ([param sum] is [method Packs.sum] of the server's), else why not.
 static func follow(told: PackedStringArray, sum: int) -> String:
 	ensure()
-	if told != packs:
+	# The server's set, never this player's item settings: modern stays on unless its RULES say otherwise.
+	var modern: bool = WeaponSet.from_server.get("modern", true)
+	WeaponSet.from_server = {"modern": modern, "ww2": told.has(WeaponSet.WW2_DIR)}
+	if told != packs or applied.get("modern") != modern:
 		_told = told.duplicate()
 		scan()
 	var missing := PackedStringArray()
@@ -223,12 +265,32 @@ static func follow(told: PackedStringArray, sum: int) -> String:
 	return ""
 
 
+## Client side: the modern/WW2 pair the server's RULES name (which of the registered weapons are in play).
+static func follow_set(told: Dictionary) -> void:
+	WeaponSet.from_server = told.duplicate()
+	if _scanned and WeaponSet.served.is_empty() and WeaponSet.choice(config, false, packs.has(WeaponSet.WW2_DIR)) != applied:
+		scan()
+
+
 ## Back to this machine's own choice of packs, for the next session.
 static func unfollow() -> void:
-	if _told.is_empty():
+	if _told.is_empty() and WeaponSet.from_server.is_empty():
 		return
 	_told = PackedStringArray()
+	WeaponSet.from_server = {}
 	_scanned = false
+
+
+## A server's boot: its own settings decide the set, and it keeps it until [method stop_serving].
+static func serve() -> void:
+	WeaponSet.served = {}
+	unfollow()
+	scan()
+	WeaponSet.served = applied.duplicate()
+
+
+static func stop_serving() -> void:
+	WeaponSet.served = {}
 
 
 ## Gives each of a pack's guns the sound class it names (a provider's `sound_classes()`), so its lmg is not the rifle.
@@ -251,6 +313,10 @@ static func clear() -> void:
 
 	_classed.clear()
 	_extra_scripts.clear()
+	_extra_ids.clear()
+	hidden.clear()
+	applied = {}
+	_modern_off = false
 
 	for source in _sources:
 		AwPackSource.unregister(source)
@@ -309,15 +375,31 @@ static var _wire_cache_size: int = -1
 static var _wire_index: Dictionary = {}
 
 
+## [param id], or the weapon that stands in for it when it is out of play.
+static func stand_in(id: StringName) -> StringName:
+	ensure()
+	return hidden.get(id, id)
+
+
+## A list of weapon ids (the gun game order) with stand-ins, each once.
+static func ladder(ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	for id: Variant in ids:
+		var now := String(stand_in(StringName(str(id))))
+		if not out.has(now):
+			out.append(now)
+	return out
+
+
 ## Today's id for a weapon id a client remembered: the pack's `aw_` ids and the retired melee weapons.
 static func alias(id: StringName) -> StringName:
 	ensure()
 	var s := String(id)
 
 	if own_pack != "" and s.begins_with(AW_PREFIX) and pack_ids.has(StringName(s.trim_prefix(AW_PREFIX))):
-		return StringName(s.trim_prefix(AW_PREFIX))
+		return stand_in(StringName(s.trim_prefix(AW_PREFIX)))
 
-	return RETIRED.get(id, id) if own_pack != "" else id
+	return stand_in(RETIRED.get(id, id) if own_pack != "" else id)
 
 
 ## The attachments the packs after the own one bring (a provider's `attachment_defs()`), each fitting only the guns it names.
@@ -370,11 +452,17 @@ static func normalise_slot(def: GSWeaponDef) -> void:
 
 static func _settle() -> void:
 	var by_id := {}
+	# Before slots are normalised: a heavy's own slot is how its stand-in is found.
+	var kinds := {}
 
 	for def in AwWeaponCatalogue.weapons(AwWeaponDamage.table()):
+		kinds[def.id] = def.slot
 		# The railgun (charge rifle) is primary-only, as in `FcContent.weapons`: never a heavy-slot pick, auto or forced.
 		normalise_slot(def)
 		by_id[def.id] = def
+
+	if _modern_off:
+		_hide_own(by_id, kinds)
 
 	var forced: Dictionary = GSAddonConfig.get_value(config, "weapons.roles", {})
 
@@ -386,9 +474,44 @@ static func _settle() -> void:
 			continue
 
 		var pick := _auto(role, by_id)
+		pick = hidden.get(pick, pick)
 
 		if pick != &"":
 			_by_role[role] = pick
+
+
+## Takes each own-pack weapon out of play that a joined pack has a stand-in for: the same kind of weapon, else the
+## same slot. A slot the joined packs leave empty keeps its modern weapons, so no role is ever without one.
+static func _hide_own(by_id: Dictionary, kinds: Dictionary) -> void:
+	var seen := {}
+
+	for id in pack_ids:
+		if _extra_ids.has(id) or not by_id.has(id):
+			continue
+
+		var slot: int = (by_id[id] as GSWeaponDef).slot
+		var same: Array[StringName] = []
+		var near: Array[StringName] = []
+
+		for other in _extra_ids:
+			if not by_id.has(other) or (by_id[other] as GSWeaponDef).slot != slot:
+				continue
+			near.append(other)
+			if kinds[other] == kinds[id]:
+				same.append(other)
+
+		var from := same if not same.is_empty() else near
+
+		if from.is_empty():
+			continue
+
+		var key: int = kinds[id]
+		var turn: int = seen.get(key, 0)
+		seen[key] = turn + 1
+		hidden[id] = from[turn % from.size()]
+
+	for id: StringName in hidden:
+		by_id.erase(id)
 
 
 ## The first registered pack weapon for [param role]'s slot, one called `<prefix>_<default's name>` before the rest.
