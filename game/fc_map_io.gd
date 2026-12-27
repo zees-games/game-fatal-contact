@@ -20,6 +20,8 @@ var _body_of: Dictionary[int, Dictionary] = {}
 var _living: Array[Dictionary] = []
 ## The map's team number of each side this tick, so it is worked out once per side.
 var _source_teams: Dictionary[int, int] = {}
+## A Day of Defeat map, whose filters count Allies (this game's blue) as 2 and Axis (red) as 3: the other way round from TF and CS.
+var _dod := false
 
 
 ## The world for the game's current map, or null when the map is built in, has no converted world, or has no movers.
@@ -93,9 +95,11 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 		return null
 	node.game = game
 	node.world = made.value
+	node.read_numbering(node.world.io)
 	node.world.io.carry_fn = node._carry
 	node.world.io.damage_fn = node._damage
 	node.add_child(node.world)
+	node.own_filtered_hurts(game.map.mechanics)
 	node.transport.flush_on(node.world.io)
 	use_rules.attach(node.world)
 	node.use = use_rules
@@ -189,8 +193,28 @@ func _take_side(id: int) -> void:
 	_living.append(body)
 
 
-## The team number the map's filters speak (Source's 2 red, 3 blue) for one of this game's sides, by the spawn tag that
-## sends the side to its own end of the map; 0 for a free-for-all and for a side with no such end, so a filter on a team asks nothing of them.
+## Reads once per map, from the entities in [param io], which way round the map numbers its two sides.
+# hot-script: once per map build
+func read_numbering(io: GSMapIO) -> void:
+	_dod = io.entities.any(func(e: GSMapEntity) -> bool: return e.classname.begins_with("dod_"))
+
+
+## The live map runs its team-filtered hurts itself, so the manifest's copies of them, which hurt everybody, go.
+# hot-script: once per map build
+func own_filtered_hurts(mechanics: FcMap.FcMapMechanics) -> void:
+	if mechanics == null or world.volumes == null:
+		return
+	var fields: Array[AABB] = []
+	for node: GSMapVolumeNode in world.volumes.nodes:
+		if node.volume != null and node.volume.kind == "hurt" and node.volume.filter not in ["", "<null>"]:
+			fields.append(node.volume.bounds())
+	var dropped := mechanics.drop_hurts_inside(fields)
+	if dropped > 0:
+		GSLog.info(CHANNEL, "team-filtered hurts left to the live map", {"map": String(game.map.id), "dropped": dropped})
+
+
+## The team number the map's filters speak (Source's 2 red, 3 blue; swapped on a Day of Defeat map) for one of this game's sides,
+## by the spawn tag that sends the side to its own end of the map; 0 for a free-for-all and for a side with no such end, so a filter on a team asks nothing of them.
 func source_team_of(team_id: int) -> int:
 	if team_id == 0 or game == null:
 		return 0
@@ -199,9 +223,9 @@ func source_team_of(team_id: int) -> int:
 		return 0
 	match side.spawn_tag:
 		&"red":
-			return 2
+			return 3 if _dod else 2
 		&"blue":
-			return 3
+			return 2 if _dod else 3
 	return 0
 
 
