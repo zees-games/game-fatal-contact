@@ -13,6 +13,7 @@ there was no pair to make; 2: bad arguments.
 import argparse
 import concurrent.futures
 import html
+import gzip
 import json
 import os
 import re
@@ -32,8 +33,10 @@ ROW = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(%s)$" % "|".join(VERDICTS))
 
 def read_json(path):
     """The file's object, or {} with why it could not be read."""
+    if not os.path.exists(path) and os.path.exists(path + ".gz"):  # a saved baseline is stored compressed
+        path += ".gz"
     try:
-        with open(path, errors="replace") as handle:
+        with (gzip.open(path, "rt") if path.endswith(".gz") else open(path, errors="replace")) as handle:
             data = json.load(handle)
         if isinstance(data, dict):
             return data, ""

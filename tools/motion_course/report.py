@@ -70,7 +70,9 @@ def load(path):
     """A recording from a run directory, a motion.json or a lab log."""
     if os.path.isdir(path):
         path = os.path.join(path, "motion.json")
-    with open(path, errors="replace") as handle:
+        if not os.path.exists(path) and os.path.exists(path + ".gz"):  # a saved baseline is stored compressed
+            path += ".gz"
+    with (gzip.open(path, "rt") if path.endswith(".gz") else open(path, errors="replace")) as handle:
         if handle.read(1) == "{":
             handle.seek(0)
             return json.load(handle)
