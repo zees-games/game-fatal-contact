@@ -52,8 +52,9 @@ static func place(client: Node, cameras: Dictionary, feet: Vector3, spot: Dictio
 	var offsets := {
 		"front": [ahead * 3.4 + Vector3.UP * 1.3],
 		# Closer on the same side first; the other side only when a wall leaves no room, as it mirrors the picture.
-		"side": [beside + Vector3.UP * 1.1, beside * 0.65 + Vector3.UP * 1.1, -beside + Vector3.UP * 1.1,
-				-beside * 0.65 + Vector3.UP * 1.1],
+		# The other bots stand on that side and the wall trace does not see them: look down over their heads.
+		"side": [beside + Vector3.UP * 1.1, beside * 0.65 + Vector3.UP * 1.1, -beside * 0.65 + Vector3.UP * 3.4,
+				-beside * 0.45 + Vector3.UP * 3.0],
 		"follow": [-ahead * 3.0 + right * 0.6 + Vector3.UP * 1.9],
 	}
 	for view: String in cameras:
