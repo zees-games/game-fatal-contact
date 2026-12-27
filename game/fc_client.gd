@@ -380,14 +380,14 @@ func cycle_scope_zoom() -> int:
 func _scoped() -> bool:
 	return view_model != null and view_model.has_method(&"is_scoped") and view_model.is_scoped()
 
-## The thermal sight's picture goes under the rest of the HUD.
+## The thermal sight's picture goes over the scope's picture (the lens is HUD too) and under the rest of the HUD.
 func _build_interface() -> void:
 	super()
 	var thermal := FcThermalHud.new()
 	thermal.client = self
 	thermal.hud = hud
 	hud.add_child(thermal)
-	hud.move_child(thermal, 0)
+	hud.move_child(thermal, hud.scope.get_index() + 1)
 	var lock := FcLockHud.new()
 	lock.client = self
 	lock.hud = hud

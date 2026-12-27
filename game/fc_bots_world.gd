@@ -238,7 +238,7 @@ class World:
 	var clock_shift: float = 0.0
 	var tick_rate: float = float(FcContent.TICK_RATE)
 	var _loadouts: Dictionary[int, LoadoutHeld] = {}
-	## [constant STYLE_CLASS] by weapon definition, so a contact's class is one lookup a tick.
+	static var style_classes := FcModern.register_modern(STYLE_CLASS)
 	var _classes: Dictionary[GSWeaponDef, StringName] = {}
 	## Whether this build's gs-bot has play styles ([constant STYLE_LEVEL]); asked once per world, not per contact.
 	var _styled: bool = GSAddonApi.build_level("gs_bot") >= STYLE_LEVEL
@@ -558,7 +558,7 @@ class World:
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
 	static func _class_of(def: GSWeaponDef) -> StringName:
 		var id := String(def.id)
-		var known: Variant = STYLE_CLASS.get(FcModern.stand(StringName(id.trim_prefix("aw_"))))
+		var known: Variant = style_classes.get(StringName(id.trim_prefix("aw_")))
 		if known != null:
 			return known
 		if def.tags.has(&"melee"):

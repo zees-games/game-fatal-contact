@@ -176,11 +176,18 @@ static func gun_game_lineup() -> Array[String]:
 	var table := FcContent.weapon_table()
 	var modern := FcModern.ids()
 	var out: Array[String] = []
+	var core := {}
+
+	for id in GUN_GAME_LINEUP:
+		core[StringName(id)] = id
+
+	# Each modern gun under the core gun whose model it borrows.
+	core = FcModern.register_modern(core)
 
 	for id in GUN_GAME_LINEUP:
 		out.append(id)
 		for gun in modern:
-			if String(FcModern.stand(gun)) == id and table.has(gun):
+			if core.get(gun) == id and table.has(gun):
 				out.append(String(gun))
 
 	return out
