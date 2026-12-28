@@ -664,12 +664,15 @@ func _gun_bashed(target: FcPlayer) -> void:
 	target.mirror_fire_kind = AwWeaponNet.KIND_SWING
 	target.mirror_fire_seq += 1
 	var far := before
+	var swung := false
 	for i in 40:
 		target._animate_figure(target.controller.state, 1.0 / 60.0)
 		await suite.get_tree().process_frame
 		far = maxf(far, ahead.call())
+		swung = swung or (target.held as AwWorldModel)._action_keys == AwWorldModel.SWING_KEYS
 	var after: float = ahead.call()
 	suite._check(far - before > 0.06 and absf(after - before) < 0.03, "a gun bash by others drives the hand forward and back", "%.2f m out, %.2f m left over" % [far - before, after - before])
+	suite._check(not swung, "a bashed gun does not also swing out of the hands", "")
 	target.mirrored = was[0]
 	target.mirror_weapon = was[1]
 	target.mirror_fire_seq = was[2]

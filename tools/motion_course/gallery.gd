@@ -230,7 +230,7 @@ func _step(name: String, t: float) -> void:
 			_model.call(&"swing")
 	if _pressed(c, "do_bash"):
 		_figure.call(&"bash")
-		_model.call(&"swing")
+		_model.call(&"on_fired", Vector2(0.5, 0.1), 2)  # AwWeaponNet.KIND_SWING, the path a watcher takes
 	if _pressed(c, "do_stab"):
 		_figure.call(&"swing", &"stab")
 		_model.call(&"swing")

@@ -307,12 +307,14 @@ static func grenade_fist(id: StringName) -> float:
 
 
 ## Whether the last use of the hand's weapon was a blow with it rather than a shot: a gun bash.
+# hot-script: rules which blow a held weapon deals
 func _figure_bashes() -> bool:
 	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
 	return used == AwWeaponNet.KIND_SWING
 
 
 ## A use of what the hand holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
+# hot-script: hook a strike, once per use of the weapon
 func _strike_figure() -> void:
 	if _figure_throws:
 		figure.throw_release()
