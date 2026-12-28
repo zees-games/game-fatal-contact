@@ -475,7 +475,7 @@ static func _cap_aim(c: Resource, deg: float) -> void:
 
 
 ## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
-const RELOAD_KINDS: Dictionary = {&"shotgun": 2, &"heavy": 3, &"launcher": 4}
+const RELOAD_KINDS: Dictionary = {&"pistol": 0, &"shotgun": 2, &"heavy": 3, &"launcher": 4}
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
@@ -537,7 +537,7 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew every long gun's reload and deploy at the hip,
 			# one-handed and muzzle down along the thigh (FC judge, real_match shotgun D4, smg D3/D4, rifle D6): both stay at the
 			# chest, near level, the magazine well rolled toward the support hand (the shotgun, loaded through the port, rolls less).
-			c.reload_grip = Vector3(0.10, 1.21, -0.24)
+			c.reload_grip = Vector3(0.10, 1.16, -0.24)
 			c.reload_turn = Vector3(-8.0, 28.0, 12.0 if c.id == &"shotgun" else 24.0)
 			c.swap_grip = Vector3(0.10, 1.10, -0.22)
 			c.swap_turn = Vector3(-18.0, 28.0, 0.0)
@@ -546,8 +546,9 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
 	for kind: StringName in out:
-		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): the pistol's slide and the rest's
-		# charging handle after a magazine, shells into the shotgun, a belt box for the machine guns, a rocket down the tube.
+		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): a magazine and charging handle,
+		# shells into the shotgun, a belt box for the machine guns, a rocket down the tube. Sidearms keep the plain magazine path:
+		# the revolver shares their class, has no handle, and the choreography took its support hand 0.4 m off the gun.
 		out[kind].set(&"reload_kind", RELOAD_KINDS.get(kind, 1))  # perf-lint: allow dynamic_call once per style build
 	return out
 

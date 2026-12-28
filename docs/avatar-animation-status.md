@@ -103,6 +103,8 @@ Rows for standing poses, holds, aiming, firing, reloads, draw and switch, dash, 
 
 Sheets were judged as reduced montages, so finger and hand detail was not judged. Not looked at: live-match footage, team bodies, bullpup, revolver and lmg reloads, pistol and shotgun firing, the ADS and moving-fire clips, and most back and close views.
 
+`headless_figure_reload`'s 21 failures came from the native reload choreography added that day (gs-sim API 215, `reload_kind`): with it off the suite passed. Sidearms now keep the plain magazine path (the revolver has no charging handle) and the long guns' reload grip sits 5 cm lower. The frames of this change were not looked at.
+
 ## How to film
 
 | What | Tool |
