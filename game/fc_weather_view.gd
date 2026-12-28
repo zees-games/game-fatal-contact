@@ -143,6 +143,7 @@ func _on_air_changed() -> void:
 		_drawn = _air.doc
 		_weather.clear()
 		_wet_lenses(_air.doc.get("precipitation", {}))
+		_snow_underfoot(0.0)
 		if not _air.doc.is_empty():
 			var applied := _weather.apply(_air.doc)
 			if not applied.ok:
@@ -152,6 +153,7 @@ func _on_air_changed() -> void:
 		_weather.call(&"set_time_of_day", _air.hour_now(), _air.time_cycle_sec, _air.light_level)
 	var depth: float = _air.snow_depth()
 	var rate: float = _air.snow_rate()
+	_snow_underfoot(depth)
 	if not snow_cover or (depth <= 0.0 and rate <= 0.0):
 		_snow_on = false
 		_snow.clear()
@@ -161,6 +163,16 @@ func _on_air_changed() -> void:
 		_snow.attach(_level)
 	_snow.depth = depth
 	_snow.set_rate(rate)
+
+
+## How deep the snow is to the feet: its sound and prints (gs-audio 41; an older one stays as it was). Heard with
+## cl_snow_cover off too; 0 clears the prints.
+# hot-script: hook once per change of the air
+func _snow_underfoot(depth: float) -> void:
+	var presentation: Object = shaken.get(&"presentation") if shaken != null else null  # perf-lint: allow dynamic_call once per change of the air
+	var steps: Object = presentation.get(&"steps") if presentation != null else null  # perf-lint: allow dynamic_call once per change of the air
+	if steps != null and &"snow_depth" in steps:
+		steps.set(&"snow_depth", depth)  # perf-lint: allow dynamic_call once per change of the air
 
 
 ## Rain drops on scope and red-dot glass (fc-weapons `set_rain`; an older pack has none and stays dry).
