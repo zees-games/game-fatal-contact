@@ -10,6 +10,9 @@ const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcMapRound := preload("fc_map_round.gd")
 const Barriers := preload("fc_team_barriers.gd")
+const Teleports := preload("fc_map_teleports.gd")
+## Metres a teleport sets a body above its landing mark, as the baked pits do, so no sole starts inside the floor.
+const LANDING_LIFT := 0.4572
 
 ## The host's clock source and the client's mirror of it.
 var world: GSMapWorld = null
@@ -78,7 +81,7 @@ static func _plan(game) -> Dictionary:
 		GSLog.warn(CHANNEL, "a map's world would not read; its doors stay solid walls", {"map": String(map.id), "why": got.error.message})
 		return {}
 	var mesh: GSMapBspMesh = got.value
-	if not _has_logic(mesh.manifest):
+	if not _has_logic(mesh.manifest) and not (Teleports.live(map) and Teleports.any_picky(mesh.manifest)):
 		return {}
 	var node = load(FcPaths.rebase("res://game/fc_map_io.gd")).new()
 	node.name = "MapIo"
@@ -114,6 +117,9 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	node.read_numbering(node.world.io)
 	node.world.io.carry_fn = node._carry
 	node.world.io.damage_fn = node._damage
+	if Teleports.live(game.map) and node.world.volumes != null:
+		node.world.io.move_fn = node._move
+		var _dropped := Teleports.drop_picky(game.map, node.world.volumes.nodes)
 	node.add_child(node.world)
 	node.own_filtered_hurts(game.map.mechanics)
 	node.transport.flush_on(node.world.io)
@@ -199,6 +205,14 @@ func _carry(body, velocity: Vector3, _mover) -> void:
 	var p = game.player_for(int(body)) if game != null else null
 	if p != null and p.controller != null:
 		p.controller.state.position += velocity / float(game.tick_rate)
+
+
+## The map sends a body to a teleport's landing. Its pushes and gravity are the arena's own (gs-sim, predicted), so they pass by here.
+# hot-script: rules when a player enters a teleport
+func _move(body, motion) -> void:
+	var p = game.player_for(int(body)) if game != null and motion is Transform3D else null
+	if p != null and p.controller != null and p.is_alive():
+		p._volumes_send(motion.origin + Vector3.UP * LANDING_LIFT, rad_to_deg(motion.basis.get_euler().y))
 
 
 func _damage(body, amount: float, _kind: String, _attacker) -> void:

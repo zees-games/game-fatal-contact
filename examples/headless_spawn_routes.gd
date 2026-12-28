@@ -116,6 +116,9 @@ func _route(map, mode: StringName) -> void:
 				points.reverse()
 			for p: Dictionary in points:
 				game.map_io.rounds.captured(p["id"], team, "")
+				# a won stage holds its next gates for a setup of its own
+				while game.map_io.rounds.setup_left() > 0.1:
+					await hold(game, {RED: FAR, BLUE: FAR}, 0.25, true)
 				await hold(game, {RED: FAR, BLUE: FAR}, 4.0, true)
 				await _walk_sides(game, map, mode, walked, " once %s holds %s" % [SIDES[team], p["id"]])
 	game.queue_free()

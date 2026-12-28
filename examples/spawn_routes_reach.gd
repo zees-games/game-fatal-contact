@@ -313,7 +313,8 @@ func _step_away(other: int) -> void:
 
 
 func _let_go(spot: Vector3, other: int) -> bool:
-	await _suite.hold(_game, {_who: spot, other: FAR}, 0.05)
+	# one tick only: a teleport takes him on his first, and he must not be put back
+	await _suite.hold(_game, {_who: spot, other: FAR}, 0.0)
 	await _suite.hold(_game, {other: FAR}, 3.0)
 	var p = _game.player_for(_who)
 	if not p.is_alive():
