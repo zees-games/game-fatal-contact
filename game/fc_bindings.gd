@@ -58,7 +58,7 @@ const WEAPON_LAST := &"arena_weapon_last"
 ## Steps a scope to its next zoom level (fc-weapons AwViewModel.cycle_zoom, API 37). The wheel does the same while scoped.
 const SCOPE_ZOOM := &"arena_scope_zoom"
 const PUNT := &"arena_punt"
-## Takes out the grenade, throws it and puts the weapon from before back (fc_quick_nade.gd).
+## Takes out the grenade, throws it and puts the weapon from before back (GSSimFcFireKeys).
 const QUICK_NADE := &"arena_quick_grenade"
 const FIRE_MODE := &"arena_fire_mode"
 ## The attachments menu on the gun in hand (gs-weapon's action, so its menu closes on the same key).
