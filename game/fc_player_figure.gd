@@ -341,7 +341,7 @@ var _figure_hold_waited := 0
 ## How far the hand closes on a grenade, of a whole fist: its body is wider than a handle, and closed further the fingertips came through it.
 const GRENADE_FIST := 0.15
 ## The thinner bodies, which a hand closes further on.
-const THIN_GRENADE_FIST: Dictionary[StringName, float] = {&"flash": 0.35, &"incendiary": 0.3, &"smoke": 0.2}
+const THIN_GRENADE_FIST: Dictionary[StringName, float] = {&"flash": 0.42, &"incendiary": 0.3, &"smoke": 0.2}
 ## [method grenade_fist] of the thrown weapon in hand.
 var _figure_fist := GRENADE_FIST
 ## True while the hand holds something thrown ([method _strike_figure]).
