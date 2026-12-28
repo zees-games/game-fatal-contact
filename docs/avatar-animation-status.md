@@ -62,7 +62,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | --- | --- | --- | --- |
 | Holding: rifle, smg, pistol, shotgun | not ready | rifle, smg and shotgun carried at chest to chin, clear of the face from the side; pistol held out two-handed below the eyes; upper body frozen when running (current-main gallery) | arms |
 | Holding: sniper | not ready | thin, held out at the chest with arms extended, upper body frozen when running (current-main gallery) | arms, body |
-| Holding: minigun, launcher | not judged | 2026-12-28 gallery frames: from the front the gun-hand forearm crosses the chest to the grip on the other side; side view shows no arm through the gun; unchanged, no judge run; launcher not looked at again | arms |
+| Holding: minigun, launcher | not judged | 2026-12-28 gallery frames: the arm across the chest was the support arm reaching the top handle; the gun is now carried lower and centred, so the chest is clear, but that forearm still crosses the belly; no judge run; launcher not looked at again | arms |
 | Aim pitch up and down | not ready | 2026-12-28 gallery on staging (anim-verify), rifle: looking up, the gun rises only about 15-20 degrees at the peak, then settles near level while the head stays tilted; looking down, gun and head drop; no fresh judge | body, arms |
 | Aim down sights | not ready | 2026-12-28 gallery on staging (anim-verify), older gs-sim build: rifle reaches about mouth to eye height, pistol eye level; sniper not looked at; no fresh judge | arms |
 | Draw and switch | not ready | rifle to pistol and back now filmed: the gun lowers to the hip and the other comes up; no stow to the back visible (current-main gallery) | arms |
@@ -86,9 +86,9 @@ In the gallery-d2685585 footage every emote plays with the rifle still in hand, 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
 | Vehicle passenger seat | not ready | real match on omaha-v2: the motorcycle pillion rider now sits (thighs forward, knees bent, feet at the pegs); the humvee is closed so its passengers could not be seen; tank, helicopter and gunboat seats not filmed | legs, arms |
-| Vehicle driving | not ready | vehicle_play on omaha-v2: the motorcycle rider's fists are now on the handlebars (needs the fc-vehicles grips row released); humvee driver not visible; humvee gunner height unchanged (lowering the seat 0.34 buried the figure to the head, not kept); driver's own third-person camera shows viewmodel arms and a headless body; no judge run | arms, vehicles |
-| Cheer (podium winner), thumbs up | not ready | anim-emote gallery: rifle on the back, cheer reads; thumbs up is now a fist out in front, other arm down, but the thumb still does not read as raised; not seen in a live match | arms |
-| Clap (podium others) | not ready | anim-emote gallery: rifle on the back, hands open and meet in front of the chest; the fingers still overlap at the met pose; not seen in a live match | arms |
+| Vehicle driving | not ready | vehicle_play on omaha-v2: the motorcycle rider's fists are now on the handlebars (needs the fc-vehicles grips row released); humvee driver not visible; humvee gunner still stands on the roof (seat -0.65 looked no better than -0.92, -1.12 buried the figure; none kept); driver's own third-person camera now shows the full body with its head; no judge run | arms, vehicles |
+| Cheer (podium winner), thumbs up | not ready | anim-emote gallery: rifle on the back, cheer reads; thumbs up is now a fist out in front, other arm down, and the thumb now reads as raised (finger keys were dropped by the overlay); no judge run; not seen in a live match | arms |
+| Clap (podium others) | not ready | anim-emote gallery: rifle on the back, hands open and meet in front of the chest; the hands now stay apart at the met pose (0.18 m gap in the suite); no judge run; not seen in a live match | arms |
 | Salute | not ready | anim-emote gallery: rifle on the back, hand to the brow, other arm down, no defect seen; no fresh judge, not seen in a live match | arms |
 | Bow | not ready | anim-emote gallery: rifle on the back and the fold reads; in the side view the rifle seems to sit slightly off the back; not seen in a live match | arms, body |
 | Dance | not ready | anim-emote gallery: rifle on the back, reads; no fresh judge, not seen in a live match | arms, body |

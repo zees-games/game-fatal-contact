@@ -417,7 +417,11 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
 		if kind == &"heavy":
 			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
-			_build_grips(c, Vector3(0.22, 0.62, -0.20), Vector3(0.21, 0.69, -0.22), Vector3(0.22, 0.60, -0.20))
+			# In front of the body, barrels straight ahead: held out at the side, the support arm lay across the chest to its handle.
+			_build_grips(c, Vector3(0.09, 0.58, -0.22), Vector3(0.08, 0.62, -0.23), Vector3(0.09, 0.57, -0.22))
+			c.ready_turn = Vector3(-4.0, 0.0, 0.0)
+			c.aim_turn = Vector3.ZERO
+			c.sprint_turn = Vector3(-8.0, 0.0, 0.0)
 		elif kind == &"launcher":
 			# On the shoulder, its underside sunk a little into it: any higher it reads as held at the chin, and further out
 			# than 0.19 m it hung beside the arm, resting on nothing.

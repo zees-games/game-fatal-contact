@@ -666,8 +666,8 @@ func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
 ## at the drawn feet, so it moves with the interpolated eye. The held gun's world model stays hidden.
 func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 	own_body_mode = mode
-	if third_person and is_alive() and camera != null and camera.current:
-		# Seen from behind: the whole body and the gun in its hands. Placed by `present`.
+	if (third_person or chase_view) and is_alive() and camera != null and camera.current:
+		# Seen from behind, on foot or in a vehicle: the whole body and the gun in its hands. Placed by `present`.
 		if body_mesh == null:
 			attach_body_mesh(Color.WHITE, avatar)
 		if _first_person != null:

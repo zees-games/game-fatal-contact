@@ -166,6 +166,8 @@ func _process(delta: float) -> void:
 func leave() -> void:
 	_held.clear()
 	_hud.show_state(_held)
+	if client.player != null:
+		client.player.chase_view = false
 	if _inside == 0:
 		return
 	_inside = 0
@@ -322,7 +324,7 @@ func _boom(at: Vector3, sound: AudioStream) -> void:
 func _show_bodies(vehicles: Object) -> void:
 	for id: int in vehicles.seated:
 		var player = client.game.player_for(id)
-		if player == null or player.body_mesh == null:
+		if player == null:
 			continue
 		var held: Dictionary = vehicles.seated[id]
 		var vehicle: Object = vehicles.find(held.vehicle)
@@ -331,6 +333,10 @@ func _show_bodies(vehicles: Object) -> void:
 		var shown: bool = not vehicles.closed_of(vehicle.def)
 		if player == client.player:
 			shown = shown and _camera.mode == _camera.THIRD
+			# Before the body is asked for: with the own body off, the player only builds one when this says it is seen.
+			player.chase_view = shown and player.is_alive()
+		if player.body_mesh == null:
+			continue
 		# A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
 		_bodies[id] = true
 		if not player.is_alive():
@@ -343,6 +349,7 @@ func _show_bodies(vehicles: Object) -> void:
 			continue
 		var player = client.game.player_for(id)
 		if player != null and player.body_mesh != null:
+			player.chase_view = false
 			player.set_riding(&"")
 			player.body_mesh.position = Vector3.ZERO
 			# Held until the respawn: with no ragdoll, nothing else would show a body hidden in a closed hull.
@@ -377,6 +384,9 @@ func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) 
 		elif pose != &"stand" and gun.swivel != null:
 			# A sitter swivels on the stool.
 			facing += rad_to_deg(gun.swivel.rotation.y - gun.centre)
+	else:
+		# Moved from a gun to a seat without one: the old grip must not stay with them.
+		_hands.erase(id)
 	Input_.rider_frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
 	if gun != null:
 		gun.hold()
