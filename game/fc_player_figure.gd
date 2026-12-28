@@ -450,6 +450,9 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			if c.id == &"rifle":
 				# The addon's rifle climbs 13 degrees a shot, which put a run aimed up at 22-23 degrees, the line it has to stay under.
 				c.kick_climb = 11.0
+			if c.id == &"rifle" or c.id == &"sniper":
+				# gs-sim 0.2.65 rocks the chest by these (5 and 7 degrees), which stood the Rail Rifle over the shoulder.
+				c.body_kick = 2.0
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
 			_cap_aim(c, STOCK_PITCH_UP_DEG)
