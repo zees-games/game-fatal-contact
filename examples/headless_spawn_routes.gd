@@ -110,7 +110,11 @@ func _route(map, mode: StringName) -> void:
 	await _walk_sides(game, map, mode, walked, "")
 	if mode == &"cp" and game.map_io != null:
 		for team: int in [2, 1]:
-			for p: Dictionary in FcControlPoints.points_of(map):
+			# each side works outwards from its own end, the order a map with a line of points locks them in
+			var points := FcControlPoints.points_of(map)
+			if team == 1:
+				points.reverse()
+			for p: Dictionary in points:
 				game.map_io.rounds.captured(p["id"], team, "")
 				await hold(game, {RED: FAR, BLUE: FAR}, 4.0, true)
 				await _walk_sides(game, map, mode, walked, " once %s holds %s" % [SIDES[team], p["id"]])
@@ -202,11 +206,24 @@ func _watch_gates(game: FcGame) -> void:
 				moved_early[e] = true
 	_check(moved_early.is_empty(), "%d gates stay as they are through the setup" % gates.size(), Gates.names(moved_early.keys()))
 	var opened := {}
+	await _await_gates(game, gates, shut, opened)
+	# A map in stages opens the gates of a later stage once that one is played.
+	var stages := io.entities.filter(func(e: GSMapEntity) -> bool: return e.classname == "team_control_point_round")
+	if stages.size() > 1 and opened.size() < gates.size() and _check(not opened.is_empty(), "the first stage's gates open once it ends"):
+		for p: Dictionary in FcControlPoints.points_of(game.map):
+			game.map_io.rounds.captured(p["id"], 2, "")
+			while game.map_io.rounds.setup_left() > 0.1:
+				await hold(game, places, 0.05, true)
+			await _await_gates(game, gates, shut, opened)
+	var still := gates.filter(func(e: Variant) -> bool: return not opened.has(e))
+	_check(still.is_empty(), "%d of %d gates open once %s ends" % [opened.size(), gates.size(), "their setup" if stages.size() > 1 else "it"], Gates.names(still))
+
+
+## Adds to [param opened] each of [param gates] that leaves its [param shut] state within OPENS_WITHIN seconds.
+func _await_gates(game: FcGame, gates: Array, shut: Dictionary, opened: Dictionary) -> void:
 	for _k in int(OPENS_WITHIN * 4.0):
-		await hold(game, places, 0.25, true)
-		var now := Gates.states(io, gates)
+		await hold(game, {RED: FAR, BLUE: FAR}, 0.25, true)
+		var now := Gates.states(game.map_io.world.io, gates)
 		for e: Variant in gates:
 			if now[e] != shut[e]:
 				opened[e] = true
-	var still := gates.filter(func(e: Variant) -> bool: return not opened.has(e))
-	_check(still.is_empty(), "%d of %d gates open once it ends" % [opened.size(), gates.size()], Gates.names(still))

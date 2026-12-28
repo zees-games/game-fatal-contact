@@ -46,7 +46,7 @@ func bind_match() -> void:
 ## Lets every setup gate go at once: outside a control point or flag round nobody waits for a setup phase, and no spawn room is one side's own.
 func open() -> void:
 	var io: GSMapIO = node.world.io
-	GSMapRound.begin(io, 0.0, false, true)
+	GSMapRound.open(io)
 	if not _has_setup():
 		for e: GSMapEntity in io.entities:
 			if e is GSMapTeamBarrier:
@@ -165,7 +165,12 @@ func _bomb(kind: String, data: Dictionary) -> void:
 ## Point [param id] of the arena went to [param team].
 func captured(id: StringName, team: int, by: String) -> void:
 	GSMapRound.point_captured(node.world.io, entity_of(id), node.source_team_of(team), _who(by))
+	var before := until
 	spawns.captured(entity_of(id), node.source_team_of(team))
+	# A won stage holds the next one's gates for its own setup, which is not taken out of the round's time either.
+	if until > before and game.match_node.is_live() and game.match_node.rules.time_limit_sec > 0.0:
+		game.match_node.rules.time_limit_sec += setup_left()
+		_extended = true
 
 
 ## A capture of point [param id] began ([param going]) or was broken off.
@@ -178,7 +183,7 @@ func capturing(id: StringName, team: int, by: String, going: bool) -> void:
 
 func won(team: int) -> void:
 	if node.source_team_of(team) != 0:
-		GSMapRound.round_won(node.world.io, node.source_team_of(team))
+		GSMapRound.round_won(node.world.io, node.source_team_of(team), spawns.stages.stage_index() if spawns.stages != null else -1)
 
 
 ## The flag of [param team] was taken, dropped, returned or captured.

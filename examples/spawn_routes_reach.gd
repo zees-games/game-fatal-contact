@@ -17,6 +17,8 @@ const FINE_CELLS := 40000
 const WIDE := 5000
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const FAR := Vector3(0.0, 4000.0, 0.0)
+## How near a touch door a cell may be for him to walk on into it.
+const NEAR_TOUCH := 0.6
 const PUSHED: Array[String] = ["teleport", "push"]
 
 ## What stopped the last walk, for the failure line.
@@ -198,7 +200,21 @@ func _touch(feet: Vector3) -> bool:
 		if n.volume.kind == "hurt":
 			return true
 		_hits[i] = feet
+	for m in _movers:
+		if m.mover.touch and not _tried.has(-1 - m.index) and not _hits.has(-1 - m.index):
+			_note_touch_door(m, feet)
 	return false
+
+
+## A door that opens to a touch: he walks into it from the first place beside it (its key is below zero, a trigger's is not).
+func _note_touch_door(m: GSMapMoverNode, feet: Vector3) -> void:
+	var box := m.hit_frame * AABB(-m.hit_half, m.hit_half * 2.0)
+	var r: float = _info.get("radius", 0.35)
+	if not box.grow(NEAR_TOUCH).intersects(AABB(feet - Vector3(r, 0.0, r), Vector3(r * 2.0, _height, r * 2.0))):
+		return
+	var by := feet.clamp(box.position, box.end) - feet
+	by.y = 0.0
+	_hits[-1 - m.index] = feet + by * _sweep(feet + Vector3(0.0, 0.05, 0.0), by) if by.length() > 0.01 else feet
 
 
 func _flood() -> bool:
@@ -276,7 +292,7 @@ func _work_next() -> bool:
 	_hits.erase(i)
 	_tried[i] = true
 	var other: int = _suite.BLUE if _who == _suite.RED else _suite.RED
-	if _volumes[i].volume.kind in PUSHED:
+	if i >= 0 and _volumes[i].volume.kind in PUSHED:
 		return await _let_go(spot, other)
 	var before := _poses()
 	for _k in 12:
