@@ -769,6 +769,7 @@ func _draw_body_fall(
 	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
 		# An older server sent no direction: away from the killer is the honest guess.
 		death.direction = away.normalized()
+	victim.set_meta(&"last_death", death)  # The killcam replays the fall as it happened.
 	var fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
 	_note_own_death(victim)
 	if eyes:

@@ -67,7 +67,7 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	if yard == null or body_mesh == null or not body_mesh.is_inside_tree():
 		return null
 	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
-	if _fell and not body_mesh.visible:
+	if _fell and not body_mesh.visible and Time.get_ticks_msec() - _down_at_ms < 250:
 		return null
 	_show_whole_body()
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
@@ -88,7 +88,11 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	return made
 
 ## The ragdoll the last [method fall_body] built.
-var _ragdoll: GSPlayerRagdoll = null
+var _ragdoll: GSPlayerRagdoll = null:
+	set(v):
+		_ragdoll = v
+		if v != null:  # When it fell: the final killcam hides only the corpses newer than the moment it replays.
+			v.set_meta(&"fell_ms", Time.get_ticks_msec())
 
 ## Ragdoll and break pieces copy the bones as drawn; your own are headless, legs only or shadow only until made whole.
 # hot-script: once a death.

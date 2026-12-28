@@ -93,7 +93,8 @@ func _sample(_tick: int) -> void:
 	for id: int in _module.bridge.bot_ids():
 		var player: Object = nets[id].player
 		var state: Object = player.controller.state
-		row.append([state.position, state.yaw, player.health.health, player.health.alive, state.crouch_fraction])
+		row.append([state.position, state.yaw, player.health.health, player.health.alive, state.crouch_fraction,
+				state.wall_run_time >= 0.0, state.slide_time >= 0.0])
 	_run[at] = row
 
 
@@ -107,7 +108,8 @@ func _check(ok: bool, what: String) -> void:
 ## total turn in degrees, most crouched, lowest health, alive at the end, died at any tick.
 func _summary(run: Dictionary, segment: Dictionary, bot: int) -> Dictionary:
 	var spot_yaw := float(Course.SPOTS[segment.spot].yaw)
-	var out := {"moved": Vector3.ZERO, "path": 0.0, "rise": 0.0, "turn": 0.0, "crouch": 0.0, "health": INF, "alive": true, "died": false, "y": 0.0}
+	var out := {"moved": Vector3.ZERO, "path": 0.0, "rise": 0.0, "turn": 0.0, "crouch": 0.0, "health": INF, "alive": true, "died": false, "y": 0.0,
+			"wall": 0, "slide": 0}
 	var first: Array = []
 	var last: Array = []
 	for at in range(int(segment.start), int(segment.start) + int(segment.ticks)):
@@ -124,6 +126,8 @@ func _summary(run: Dictionary, segment: Dictionary, bot: int) -> Dictionary:
 		out.crouch = maxf(out.crouch, now[4])
 		out.health = minf(out.health, now[2])
 		out.alive = now[3]
+		out.wall += int(now[5])
+		out.slide += int(now[6])
 		out.died = out.died or not now[3]
 	if not first.is_empty():
 		out.moved = (last[0] - first[0]).rotated(Vector3.UP, -spot_yaw)
@@ -136,9 +140,9 @@ func _judge(run: Dictionary) -> void:
 	for segment: Dictionary in Course.segments():
 		var s := _summary(run, segment, 0)
 		by_name[segment.name] = s
-		print("    %-13s moved %s path %.2f rise %.2f turn %.0f crouch %.2f health %.0f alive %s y %.2f" % [
+		print("    %-13s moved %s path %.2f rise %.2f turn %.0f crouch %.2f health %.0f alive %s y %.2f wall %d slide %d" % [
 				segment.name, "(%.2f, %.2f, %.2f)" % [s.moved.x, s.moved.y, s.moved.z], s.path, s.rise, s.turn, s.crouch,
-				s.health, s.alive, s.y])
+				s.health, s.alive, s.y, s.wall, s.slide])
 	_check(by_name[&"idle"].path < 0.05, "idle stands still")
 	_check(by_name[&"walk"].moved.z < -2.0 and by_name[&"walk"].path < by_name[&"run"].path, "walk goes forward, slower than run")
 	_check(by_name[&"run"].moved.z < -8.0, "run goes forward")
@@ -151,6 +155,9 @@ func _judge(run: Dictionary) -> void:
 	_check(by_name[&"run_jump"].rise > 0.5 and by_name[&"run_jump"].path > 4.0, "run_jump jumps while moving")
 	_check(by_name[&"stairs_up"].y > 3.0, "stairs_up ends on top")
 	_check(by_name[&"stairs_down"].y < 0.6, "stairs_down ends at the bottom")
+	_check(by_name[&"slide"].slide > 20, "slide slides")
+	_check(by_name[&"wall_run_left"].wall > 20 and by_name[&"wall_run_right"].wall > 20, "wall_run_left and wall_run_right run on the wall")
+	_check(by_name[&"wall_jump"].wall > 10 and by_name[&"wall_jump"].wall < by_name[&"wall_run_left"].wall and by_name[&"wall_jump"].moved.x > 1.0, "wall_jump leaves the wall early and away from it")
 	_check(by_name[&"hit"].health < by_name[&"idle"].health and by_name[&"hit"].alive, "hit takes health and leaves the bot alive")
 	_check(by_name[&"death"].died, "death kills")
 

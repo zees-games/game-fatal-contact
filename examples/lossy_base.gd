@@ -331,6 +331,7 @@ func _client_netcode(record: Dictionary, side: Node, link: GSClientLink, label: 
 	bridge.open_link(link)
 	if _map_layers:
 		FcMapLayer.attach(game, net)
+	_client_messages(net)
 	net.messages.seal()
 	# What `FcClient` feeds it. `--ping-rtt` puts back the heartbeat alone, which is the
 	# control for the clock checks: the first eight seconds of a connection are late then.
@@ -349,6 +350,11 @@ func _client_netcode(record: Dictionary, side: Node, link: GSClientLink, label: 
 	net.start()
 	bridge.send_request(FcEvents.Ask.READY)
 	return net
+
+
+## A suite's own message types on a client, before its list is sealed.
+func _client_messages(_net: GSNetManager) -> void:
+	pass
 
 
 ## A client: a GSClientLink on ENet only, and the netcode `FcClient._build_netcode`

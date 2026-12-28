@@ -3,6 +3,7 @@ extends "fc_module_cmds.gd"
 const FcPaths := preload("fc_paths.gd")
 
 
+const FcEmotePlace := preload("fc_emote_place.gd")
 const FcEvents := preload("fc_events.gd")
 const GSGameRelevance := preload("res://addons/gs_game/net/gs_game_relevance.gd")
 const FcMode := preload("fc_mode.gd")
@@ -154,6 +155,8 @@ func _build_netcode() -> GSResult:
 	var avatar := GSGameAvatarActionRelay.serve(net, self, server)
 	if not avatar.ok:
 		log_warn("avatar actions not served", {"why": avatar.error.message})
+	else:
+		(avatar.value as GSGameAvatarActionRelay).position_fn = func(peer: int) -> Variant: return FcEmotePlace.of(game, server, peer)
 
 	# The remote workbench's frame (inert until sv_workbench_remote) and the profile rows an admin's edit sends.
 	var bench := GSGameWorkbenchRemote.serve(net)

@@ -7,7 +7,7 @@ extends RefCounted
 
 const FcBindings := preload("../../game/fc_bindings.gd")
 
-const VERSION := 1
+const VERSION := 2
 const TICK_RATE := 60
 ## The built-in map the spots below are on.
 const MAP := &"dm_box"
@@ -21,10 +21,13 @@ const BOUND: Dictionary = {"jump": &"gs_fps_jump", "crouch": FcBindings.DUCK, "w
 ## Where a segment starts: "at" is bot 0's feet, "yaw" the heading (radians, Godot's Y rotation: -PI/2 faces +X),
 ## "step" the offset from one bot to the next. "flat" is the open south strip; the stairs are the north-west corner
 ## stair (ten 0.36 treads up to a landing at 3.6), too narrow for bots abreast, so they go single file.
+## "wall_left" and "wall_right" run along the outer wall on that hand, single file so that every bot is beside it.
 const SPOTS := {
 	&"flat": {"at": Vector3(-10.0, 0.0, 14.5), "yaw": -PI * 0.5, "step": Vector3(0.0, 0.0, 1.6)},
 	&"stairs_foot": {"at": Vector3(-6.0, 0.0, -22.5), "yaw": PI * 0.5, "step": Vector3(1.5, 0.0, 0.0)},
 	&"stairs_top": {"at": Vector3(-18.0, 3.65, -22.5), "yaw": -PI * 0.5, "step": Vector3(-1.5, 0.0, 0.0)},
+	&"wall_left": {"at": Vector3(-2.0, 0.0, -23.5), "yaw": -PI * 0.5, "step": Vector3(-1.5, 0.0, 0.0)},
+	&"wall_right": {"at": Vector3(-6.0, 0.0, 23.5), "yaw": -PI * 0.5, "step": Vector3(-1.5, 0.0, 0.0)},
 }
 
 ## [name, length in ticks, spot]. Order is the course's order; death is last because it takes the bots out.
@@ -45,6 +48,10 @@ const PLAN := [
 	[&"run_jump", 150, &"flat"],
 	[&"stairs_up", 180, &"stairs_foot"],
 	[&"stairs_down", 180, &"stairs_top"],
+	[&"slide", 150, &"flat"],
+	[&"wall_run_left", 150, &"wall_left"],
+	[&"wall_run_right", 150, &"wall_right"],
+	[&"wall_jump", 150, &"wall_left"],
 	[&"hit", 150, &"flat"],
 	[&"death", 240, &"flat"],
 ]
@@ -53,6 +60,10 @@ const PLAN := [
 const TURN_TICKS := 6
 const RUN_TURN_TICKS := 15
 const JUMP_HOLD := 6
+## A wall run is entered with a jump at a sprint, this far turned into the wall (radians); a second jump springs off it.
+const WALL_JUMP_ON := 36
+const WALL_JUMP_OFF := 66
+const WALL_LEAN_IN := 0.12
 
 
 ## Named stretches of the course in order: [{"name": String, "start": int tick, "ticks": int, "spot": StringName}].
@@ -137,6 +148,21 @@ static func command(_bot: int, tick: int) -> Dictionary:
 					actions.append("jump")
 			"stairs_up", "stairs_down":
 				move = Vector2(0.0, 1.0 if t < 138 else 0.0)
+			"slide":
+				move = Vector2(0.0, 1.0 if t < 110 else 0.0)
+				if t < 110:
+					actions.append("sprint")
+				if t >= 45 and t < 110:
+					actions.append("crouch")
+			"wall_run_left", "wall_run_right", "wall_jump":
+				move = Vector2(0.0, 1.0 if t < 120 else 0.0)
+				if t < 120:
+					actions.append("sprint")
+				if t < WALL_JUMP_OFF:
+					yaw = -WALL_LEAN_IN if String(segment.name) == "wall_run_right" else WALL_LEAN_IN
+				var off := String(segment.name) == "wall_jump" and t >= WALL_JUMP_OFF and t < WALL_JUMP_OFF + JUMP_HOLD
+				if off or (t >= WALL_JUMP_ON and t < WALL_JUMP_ON + JUMP_HOLD):
+					actions.append("jump")
 			"hit":
 				if t == 30 or t == 90:
 					event = &"hit"

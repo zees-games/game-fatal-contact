@@ -4,6 +4,8 @@ extends CanvasLayer
 ## gs-player-char has GSPlayerViewArms.build_step), parked outside the tree, and taken by the kill that needs one.
 
 const FcViewArms := preload("fc_view_arms.gd")
+const FcPlayer := preload("fc_player.gd")
+const FcAttach := preload("fc_attach.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 ## Most view models kept parked between kills (each holds one weapon, built).
 const RIGS := 4
@@ -178,6 +180,46 @@ func parked_arms() -> Array:
 static func _hide_until_fitted(rig: GSPlayerViewArms) -> void:
 	if &"hide_until_fitted" in rig:
 		rig.set(&"hide_until_fitted", true)
+
+
+## [method _hide_until_fitted] holds the sleeves back a few ticks from a new grip while the gun and gloves draw at once
+## (footage-1224 12:36), so a kill view pays those ticks in the frame the grip arrives.
+static func _fit_now(rig: GSPlayerViewArms, speed: float, delta: float) -> void:
+	var drawn := rig.arms()
+	if drawn == null or not rig.shown:
+		return
+	for _i in FIT_TICKS_MOST:
+		if drawn.visible:
+			return
+		rig.tick(speed, delta)
+
+
+# hot-script: hook wired once, when the kill view is mounted.
+## The killer of [param target]'s kill: their arms' look, and their gun's fittings each time the replay shows another gun.
+func _wire_killer(game: Object, target: Object) -> void:
+	killer_look_fn = func() -> Array: return look_for(game, killer_of(target))
+	recoil.on_weapon = func(id: StringName) -> void: _dress_killer_gun(killer_of(target), id)
+
+
+# hot-script: hook once per weapon change in a replay.
+## The optic and the rest of what the killer's [param id] wears, on the replayed view model: without it the replay aims
+## down a bare gun where the killer saw a scope.
+func _dress_killer_gun(killer: int, id: StringName) -> void:
+	if hands == null or killer == 0 or rules == null or not rules.has_method(&"player_for"):
+		return
+	var p := rules.call(&"player_for", killer) as FcPlayer
+	if p == null:
+		return
+	var fitting: GSWeaponFitting = null
+	var arsenal := p.arsenal
+	if p.mirrored:
+		var catalogue := FcPlayer.weapon_catalogue()
+		var def: GSWeaponDef = catalogue.get_def(id) if catalogue.has(id) else null
+		if p.mirror_weapon == id and def != null and FcAttach.catalogue().code_bits(def) <= GSWeaponNetSync.FITTED_BITS:
+			fitting = FcAttach.catalogue().decode(def, p.mirror_fitted)
+	elif arsenal != null and arsenal.current() != null and arsenal.current().id() == id:
+		fitting = arsenal.fitting_at(arsenal.current_slot())
+	hands.set_fitting(fitting)
 
 
 ## The kill's killer, read from the kill view (its describe) or the final killcam (its last kill); 0 when neither says.

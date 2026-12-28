@@ -395,7 +395,7 @@ static var _shared_warm := false
 
 ## Extra metres the body trails behind as the view tips down: without it
 ## the open hips and the disc closing them come into view and fill the screen.
-const LOOK_DOWN_BACK := 0.65
+const LOOK_DOWN_BACK := 0.72
 @export var first_person_look_down_back: float = LOOK_DOWN_BACK
 ## cl_fp_look_down_back: a value of 0 or more replaces the export for every player on this client.
 static var look_down_back_override: float = -1.0

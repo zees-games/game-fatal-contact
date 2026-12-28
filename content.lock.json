@@ -7,9 +7,9 @@
 			"id": "gamemann/fc-player-classes",
 			"into": "assets/team_bodies",
 			"kind": "store",
-			"manifest_sha256": "66a2cfc4bebb67b7ea0484410140c5ec141fc17b576273703b4bdc1c413f2377",
+			"manifest_sha256": "04b59c59d2be73772ea6a9421db00ed6fde073c71f320f86b453165f6d4c8313",
 			"optional": true,
-			"version": "0.1.2"
+			"version": "0.1.3"
 		},
 		{
 			"id": "gamemann/game-fatal-contact",

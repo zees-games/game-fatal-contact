@@ -80,7 +80,8 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 		var tell := func(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool) -> void:
 			var again: Array = host.get(&"_again")
 			var at: float = float((again[0] as Dictionary).get("time", -1.0)) if not again.is_empty() else -1.0
-			replay_events(p, ra, rb, alpha, is_victim, yard_fn.call() if yard_fn.is_valid() else null, shots, at)
+			replay_events(p, ra, rb, alpha, is_victim, yard_fn.call() if yard_fn.is_valid() else null, shots, at,
+				host.buffer.newest_time() - at if at >= 0.0 else -1.0)
 		host.set(&"event_fn", tell)
 		if GSAddonApi.build_level("gs_replay") >= 17 and FcKillcamNative.draws_replays():
 			host.set(&"place_for", host.place_body_fn)
@@ -96,8 +97,9 @@ static func draw_bodies(host: Object, drawn: Dictionary, cull: Array, left: Dict
 
 
 ## What a body did between two recorded rows: its muzzle flash and tracer for each new shot, and the death ragdoll
-## the frame the victim's row turns dead.
-static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool, yard: Variant, shots: KillcamShots = null, at: float = -1.0) -> void:
+## the frame a body's row turns dead. [param ago] is how many seconds back the drawn moment is: the corpses that fell since
+## are hidden until the replay gets to their deaths, the older ones stay where they lie.
+static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool, yard: Variant, shots: KillcamShots = null, at: float = -1.0, ago: float = -1.0) -> void:
 	var row := rb if alpha >= 0.5 else ra
 	if row.size() > ROW_WEAPON and p is FcPlayer:
 		_replay_gun(p as FcPlayer, row)
@@ -123,15 +125,27 @@ static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim
 				else:
 					held.call(&"on_fired", recoil, kind, false)
 					shots.play_shot(shot, p, kind)
-	# Only the victim's death turns into a ragdoll, so only its alive flag is tracked.
-	if is_victim:
-		var alive: bool = row[3]
-		var was: bool = p.get_meta(ALIVE_META, alive)
-		p.set_meta(ALIVE_META, alive)
-		if was and not alive and yard is GSPlayerRagdolls and not p.has_meta(FALL_META):
-			var body: Node3D = p.get(&"body_mesh")
-			if body != null:
-				_fall(p, body, ra, rb, alpha, yard as GSPlayerRagdolls)
+	var alive: bool = row[3]
+	var was: bool = p.get_meta(ALIVE_META, alive)
+	p.set_meta(ALIVE_META, alive)
+	if not (yard is GSPlayerRagdolls):
+		return
+	if is_victim and ago >= 0.0 and not p.has_meta(HIDDEN_META):
+		_hide_since(p, yard as GSPlayerRagdolls, Time.get_ticks_msec() - int(ago * 1000.0))
+	if was and not alive and not p.has_meta(FALL_META):
+		var body: Node3D = p.get(&"body_mesh")
+		if body != null:
+			_fall(p, body, ra, rb, alpha, yard as GSPlayerRagdolls)
+
+
+## Hides the corpses that fell after [param since_ms], noted on [param p] for [method _forget].
+static func _hide_since(p: Node, yard: GSPlayerRagdolls, since_ms: int) -> void:
+	var hidden: Array = []
+	for old: GSPlayerRagdoll in yard.live():
+		if old.visible and int(old.get_meta(&"fell_ms", 0)) >= since_ms:
+			old.visible = false
+			hidden.append(old)
+	p.set_meta(HIDDEN_META, hidden)
 
 
 ## The gun a replayed body carries: the recorded one while the row has it alive. The live player may be dead, down or
@@ -147,20 +161,14 @@ static func _replay_gun(p: FcPlayer, row: Array) -> void:
 
 
 static func _fall(p: Node, body: Node3D, ra: Array, rb: Array, alpha: float, yard: GSPlayerRagdolls) -> void:
-	var hidden: Array = []
-	for old: GSPlayerRagdoll in yard.live():
-		if old.visible:
-			old.visible = false
-			hidden.append(old)
 	body.global_position = (ra[0] as Vector3).lerp(rb[0], alpha)
 	body.global_basis = Basis(Vector3.UP, lerp_angle(deg_to_rad(ra[1]), deg_to_rad(rb[1]), alpha))
 	var was_shown := body.visible
 	body.visible = true
-	var made: Variant = p.call(&"fall_body", yard, GSPlayerDeath.new(), false)
+	var made: Variant = p.call(&"fall_body", yard, p.get_meta(&"last_death") if p.has_meta(&"last_death") else GSPlayerDeath.new(), false)
 	body.visible = was_shown
 	if made != null:
 		p.set_meta(FALL_META, made)
-	p.set_meta(HIDDEN_META, hidden)
 
 
 ## Puts back what [method replay_events] changed on [param p]: the ragdoll it made, the ones it hid, its counters.
