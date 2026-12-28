@@ -22,7 +22,7 @@ const COOK_SEC := 0.3
 const HILL := &"hill"
 
 
-## A bot looks at which gun to hold one tick in this many (see `FcBots._choose_gun`).
+## A bot looks at which gun to hold one tick in this many (see `FcBotGuns.gun_wanted`).
 const GUN_CHECK_EVERY := 8
 const FcModern := preload("fc_modern.gd")
 ## The play style class (gs-bot's [GSBotStyle] table) of each FC weapon id; a pack's other weapons go by their tags
@@ -119,9 +119,7 @@ class Mind:
 	## Whether this tick's think saw a teleport: fc_surf.gd's steer takes the ride of the pad it landed on.
 	var teleported: bool = false
 	var out: Array[Object] = []  # The [move, fire] pair handed out every tick (see FcBots._out_pair).
-	## Whether nobody was within [member think_near] metres at the last think.
-	var far: bool = false
-	## Between [method think_begin] and [method think_finish] (see FcBotThreads): the body's contact, the world and what the brain decided.
+	## Between the begin and finish passes (see FcBotThreads): the body's contact, the world and what the brain decided.
 	var t_me: GSBotContact = null
 	var t_world: Object = null
 	var t_intent: GSBotIntent = null
@@ -371,8 +369,6 @@ class World:
 		if tiers != null:
 			_tier_begin()
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
-		_near_refresh()
-		if t_lap != 0: FcFrameProbe.lap(&"br_near", t_lap)
 
 	## The flags as the HUD shows them, or the hill, into [member GSBotWorld.objective], for the bots' team jobs (defend,
 	## attack, support). Outside those modes the objective is empty and every bot roams as in a free-for-all.

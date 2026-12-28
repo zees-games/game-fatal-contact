@@ -43,7 +43,6 @@ game/fc_bot_spacing.gd::_ready_native::unported_gdscript	17
 game/fc_bot_spacing.gd::driven::unported_gdscript	14
 game/fc_bot_spacing.gd::turn::unported_gdscript	37
 game/fc_bot_steer.gd::rest_held::unported_gdscript	6
-game/fc_bot_trigger.gd::press::unported_gdscript	8
 game/fc_bots_world_nav.gd::_has_ride_cache::unported_gdscript	1
 game/fc_client.gd::_draw_past_the_sky::unported_gdscript	14
 game/fc_client.gd::_present_bodies::unported_gdscript	31

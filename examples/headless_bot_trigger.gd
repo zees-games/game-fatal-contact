@@ -2,6 +2,7 @@ extends GSGameCheckSuite
 
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotLoadouts := preload("../game/fc_bot_loadouts.gd")
+const FcRosterBots := preload("../game/fc_roster_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -59,10 +60,9 @@ func _held_trigger() -> void:
 	for i in DRAW_TICKS:
 		game.tick({})
 
-	# The bot's command as its think writes it, for a brain that wants to shoot on every think.
+	# The bot's trigger as gs-sim presses it each think (GSSimRosterBots.press), for a brain that always wants to shoot.
 	var mind := FcBots.Mind.new()
-	var intent := GSBotIntent.new()
-	intent.fire = true
+	var native := FcRosterBots.new().ready()
 	var bot_move := GSFpsCommand.new()
 	var bot_fire := GSWeaponCommand.new()
 	var human_fire := GSWeaponCommand.new()
@@ -70,20 +70,28 @@ func _held_trigger() -> void:
 	var bot_before := bot.arsenal.current().magazine
 	var human_before := human.arsenal.current().magazine
 	for i in HELD_TICKS:
-		FcBots._write(intent, bot_move, bot_fire, mind, bot)
+		bot_fire.set_button(GSWeaponCommand.BUTTON_ATTACK, _pressed(native, mind, bot, true))
 		game.tick({bot_id: [bot_move, bot_fire], HUMAN: [GSFpsCommand.new(), human_fire]})
 
 	var bot_shots := bot_before - bot.arsenal.current().magazine
 	var human_shots := human_before - human.arsenal.current().magazine
 	_check(bot_shots >= 3, "the bot fires again and again", "%d shots with %s" % [bot_shots, bot.arsenal.current().id()])
 	_check(human_shots == 1, "a person's held trigger fires once", "%d shots with %s" % [human_shots, human.arsenal.current().id()])
-	intent.fire = false
-	FcBots._write(intent, bot_move, bot_fire, mind, bot)
-	_check(not bot_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK), "a bot that does not want to shoot holds nothing")
+	_check(not _pressed(native, mind, bot, false), "a bot that does not want to shoot holds nothing")
 	FcBotLoadouts.mode = FcBotLoadouts.ALL
 	remove_child(game)
 	game.queue_free()
 	_done()
+
+
+## Whether gs-sim holds [param bot]'s trigger down this think, its brain wanting to shoot or not ([param want]).
+func _pressed(native: Object, mind: FcBots.Mind, bot: FcPlayer, want: bool) -> bool:
+	var row := PackedInt64Array([0, 0, int(want), 0, 0, 0])
+	var minds: Array[FcBots.Mind] = [mind]
+	var bots: Array[FcPlayer] = [bot]
+	var pending: Array[int] = [0]
+	var got: PackedInt64Array = native.press(row, minds, bots, pending)
+	return got[2] & 1 != 0
 
 
 func _section(title: String) -> void:

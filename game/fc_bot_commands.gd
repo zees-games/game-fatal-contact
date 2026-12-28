@@ -30,8 +30,6 @@ const SWITCHING := 4096
 const HAS_BACK := 8192
 const INTS := 6
 const FLOATS := 7
-const MADE := 12
-const THROW := 7
 
 ## Whether the table's throws are the minds'; false hands them over before the next call.
 var synced := false
@@ -53,12 +51,8 @@ var _rules := PackedInt64Array([
 	GSWeaponCommand.BUTTON_ATTACK, 0, 0])
 
 
-## Whether the table presses for the bots on [param tier]'s beats: with the tiers off there is none.
-func ready(tier: Object) -> bool:
-	return tier != null
-
-
-## Closes the thinks of the [param pending] bots into [param out]; false, with nothing taken, when the table declines.
+## Closes the thinks of the [param pending] bots into [param out], on [param tier]'s beats or, when it is null, on
+## [member FcBots.think_every]; false, with nothing taken, when gs-sim declines.
 func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int],
 		tick: int, tick_rate: float, out: Array[Array]) -> bool:
 	if not synced:
@@ -83,27 +77,34 @@ func act(table: Object, tier: Object, game: Object, players: Array[FcPlayer], mi
 	FcFrameProbe.add(&"bot_after", t_after)
 	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var t_act := Time.get_ticks_usec() if FcNativePhases.timing else 0
-	var got: PackedFloat64Array = table.call(&"act", tick, tick_rate, roster.ready().press(_ints, minds, players, pending), _floats, _at, _recoil, tier, _shared)  # perf-lint: allow dynamic_call once a tick
-	if got.size() < n * MADE or (got.size() - n * MADE) % THROW != 0:
+	var native := roster.ready()
+	if native == null:
+		script_thinks += n
+		return false
+	_ints = native.press(_ints, minds, players, pending)
+	var got: PackedFloat64Array
+	if tier == null:
+		got = _flat(table, minds[pending[0]].t_world if n > 0 else null, tick, tick_rate)
+	else:
+		got = table.act(tick, tick_rate, _ints, _floats, _at, _recoil, tier, _shared)
+	if t_act != 0:
+		FcNativePhases.native_us[FcNativePhases.US_THINK] += Time.get_ticks_usec() - t_act
+	if not native.take(got, minds, players, pending, out):
 		script_thinks += n
 		return false
 	native_thinks += n
-	if t_act != 0:
-		FcNativePhases.native_us[FcNativePhases.US_THINK] += Time.get_ticks_usec() - t_act
-	for k in (0 if left != null and roster.ready().take(got, minds, players, pending, out) else n):
-		var mind: FcBots.Mind = minds[pending[k]]
-		mind.out = FcBots.pair_of(mind)
-		_take(got, k * MADE, players[pending[k]], mind)
-		out[pending[k]] = mind.out
-	for at in range(n * MADE, got.size(), THROW):
-		var mind: FcBots.Mind = minds[pending[int(got[at])]]
-		mind.throw_stage = int(got[at + 1])
-		mind.throw_view = Vector2(got[at + 2], got[at + 3])
-		mind.throw_back = int(got[at + 4])
-		mind.throw_at = int(got[at + 5])
-		mind.throw_cook_from = int(got[at + 6])
 	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
 	return true
+
+
+## The presses with the tiers off: who is near comes from [param world]'s contact columns (none: every bot thinks every tick).
+func _flat(table: Object, world: FcBots.World, tick: int, tick_rate: float) -> PackedFloat64Array:
+	var near: GSBotContactTable = world.table() if world != null else null
+	if near == null:
+		near = GSBotContactTable.new()
+	var every := FcBots._every if not near.ids.is_empty() else 1
+	return table.act_flat(tick, tick_rate, _ints, _floats, _at, _recoil, every, FcBots.think_near, _shared,
+			near.ids, near.positions, near.flags, near.teams)
 
 
 ## The rows [code]GSSimRosterBots.push[/code] read, and script's part of the ones in [param left], in row order: gs-sim takes the
@@ -158,7 +159,6 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick: int, tick_r
 	var intent: GSBotIntent = mind.t_intent
 	var arsenal := bot.arsenal
 	world.woken.erase(bot.player_id)
-	mind.far = false
 	var flags := TIERED | MASKED
 	if intent.state == &"dead":
 		flags |= RELEASED
@@ -204,26 +204,6 @@ func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick: int, tick_r
 	_floats[f + 4] = me.view_yaw
 	_floats[f + 5] = me.view_pitch
 	_floats[f + 6] = rate
-
-
-## The command and the beat at [param at] in [param got] onto [param mind] and its pair.
-static func _take(got: PackedFloat64Array, at: int, bot: FcPlayer, mind: FcBots.Mind) -> void:
-	var move: GSFpsCommand = mind.out[0]
-	var fire: GSWeaponCommand = mind.out[1]
-	move.move = Vector2(got[at], got[at + 1])
-	move.yaw = got[at + 2]
-	move.pitch = got[at + 3]
-	move.buttons = int(got[at + 4])
-	fire.slot = int(got[at + 5])
-	fire.buttons = int(got[at + 6])
-	fire.yaw = got[at + 7]
-	fire.pitch = got[at + 8]
-	mind.every = int(got[at + 9])
-	bot.body_every = int(got[at + 10])
-	mind.coasting = got[at + 11] != 0.0
-	mind.t_me = null
-	mind.t_world = null
-	mind.t_intent = null
 
 
 ## The rules of a command and every throw under way, from script into [param table].

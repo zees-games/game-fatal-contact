@@ -5,7 +5,6 @@ extends RefCounted
 
 const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBots := preload("fc_bots.gd")
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
 const CHANNEL := "fc.bots"
@@ -13,16 +12,6 @@ const CHANNEL := "fc.bots"
 ## Ticks the table worked since start (the suites read it to know the native path ran).
 static var native_ticks := 0
 
-## GSSimBotTable's decision flags and row sizes (gs-sim's gs-sim-bots/src/table.rs).
-const COASTS := 1
-const LIMITS := 2
-const THROWS := 4
-const MASKED := 8
-const RELEASED := 16
-const RECOILS := 32
-const INTS := 6
-const FLOATS := 9
-const TURNED := 5
 ## A tick no tick follows, so the next one hands every bot over again.
 const _NO_TICK := -2
 
@@ -32,9 +21,6 @@ var _tick: int = _NO_TICK
 var _takes: int = -1
 var _players: Array[FcPlayer] = []
 var _minds: Array[FcBots.Mind] = []
-var _ints := PackedInt64Array()
-var _floats := PackedFloat64Array()
-var _recoil := PackedFloat64Array()
 ## This tick's gs-sim think tier; null when the tiers are off.
 var _tier: Object = null
 var _woken := PackedInt32Array()
@@ -73,7 +59,7 @@ func begin(world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mi
 	var bodies := int(got[0]) if got.size() >= 2 else 0
 	var firing := int(got[1]) if got.size() >= 2 else 0
 	if got.size() != 2 + bodies + firing + (players.size() - bodies) * 3:
-		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.begin gave the wrong number of values; the bots play in script")
+		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.begin gave the wrong number of values; the bots press nothing this tick")
 		let_go()
 		return PackedFloat64Array()
 	native_ticks += 1
@@ -93,29 +79,16 @@ func coast(coasting: PackedInt32Array, firing: PackedInt32Array, recoil: PackedF
 	_tell()
 	var got: PackedFloat64Array = _table.coast(tick, tick_rate, firing, recoil)
 	if got.size() < n * 4 or (got.size() - n * 4) % 6 != 0:
-		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.coast gave the wrong number of values; the bots play in script")
+		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.coast gave the wrong number of values; the bots press nothing this tick")
 		FcWalkTold.to = null
 		let_go()
 		return false
 	var native := _commands.roster.ready()
-	if native != null and native.coast(got, coasting, _minds, out):
-		return true
-	for k in n:
-		var pair := FcBots.pair_of(_minds[coasting[k]])
-		var move: GSFpsCommand = pair[0]
-		move.yaw = got[k * 4]
-		move.pitch = got[k * 4 + 1]
-		move.buttons = int(got[k * 4 + 2])
-		(pair[1] as GSWeaponCommand).buttons = int(got[k * 4 + 3])
-		out[coasting[k]] = pair
-	# The rest of a command is as it was left, but for a bot whose held command is new.
-	for at in range(n * 4, got.size(), 6):
-		var fresh := FcBots.pair_of(_minds[coasting[int(got[at])]])
-		(fresh[0] as GSFpsCommand).move = Vector2(got[at + 1], got[at + 2])
-		var fire: GSWeaponCommand = fresh[1]
-		fire.slot = int(got[at + 3])
-		fire.yaw = got[at + 4]
-		fire.pitch = got[at + 5]
+	if native == null or not native.coast(got, coasting, _minds, out):
+		GSLog.error(CHANNEL, "FcBotState: GSSimRosterBots.coast took no command; the bots press nothing this tick")
+		FcWalkTold.to = null
+		let_go()
+		return false
 	return true
 
 
@@ -126,76 +99,23 @@ func _tell() -> void:
 		_table.tell_to(_told_to)
 
 
-## Whether [method finish] has gs-sim write the commands.
-func commands_ready() -> bool:
-	_tier = native_tiers()
-	return _commands.ready(_tier)
-
-
-## [method FcBots.think_finish] of the [param pending] bots: script turns each intent into presses and picks the next beat, then
-## the table keeps every decision and turns the views in one call.
+## Closes the thinks of the [param pending] bots: gs-sim turns each intent into presses, picks the next beat (from the
+## tiers, or from who is near with them off) and turns the views in one call.
 func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
-	var n := pending.size()
-	var players := _players
-	var minds := _minds
-	_ints.resize(n * INTS)
-	_floats.resize(n * FLOATS)
-	_recoil.clear()
 	_tell()
-	# With the tiers off a bot either thinks every tick or sits out far from everybody: script picks that beat.
-	if commands_ready():
-		if not _commands.act(_table, _tier, game, players, minds, pending, tick, tick_rate, out):
-			_stand(pending, out)
-		return
-	_commands.synced = false
-	for k in n:
-		var i := pending[k]
-		var bot: FcPlayer = players[i]
-		var mind: FcBots.Mind = minds[i]
-		FcBots.think_act(game, bot, mind, tick, tick_rate)
-		var t_beat := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_push(k, i, bot, mind, tick_rate)
-		if t_beat != 0: FcFrameProbe.lap(&"ba_tail", t_beat)
-	var t_tail := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var got: PackedFloat64Array = _table.finish(tick, tick_rate, _ints, _floats, FcBots.held_moves(), FcBots.held_fires(), _recoil)
-	if got.size() != n * TURNED:
-		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.finish gave the wrong number of values; the bots play in script")
-		for i in pending:
-			if minds[i].held == _table:
-				minds[i].take_back()
-			out[i] = FcBots.think_tail(players[i], minds[i], tick, tick_rate)
-		let_go()
-		return
-	for k in n:
-		var mind: FcBots.Mind = minds[pending[k]]
-		var pair := FcBots.pair_of(mind)
-		var move: GSFpsCommand = pair[0]
-		move.yaw = got[k * TURNED]
-		move.pitch = got[k * TURNED + 1]
-		if got[k * TURNED + 4] != 0.0 and (_ints[k * INTS + 1] & THROWS) != 0:
-			# A throw that starts on a held-back turn keeps that view (see FcBots._turn_beat).
-			mind.throw_view = Vector2(got[k * TURNED + 2], got[k * TURNED + 3])
-			var fire: GSWeaponCommand = pair[1]
-			fire.yaw = got[k * TURNED + 2]
-			fire.pitch = got[k * TURNED + 3]
-		mind.t_me = null
-		mind.t_world = null
-		mind.t_intent = null
-		out[pending[k]] = pair
-	if t_tail != 0: FcFrameProbe.lap(&"ba_tail", t_tail)
+	if not _commands.act(_table, native_tiers(), game, _players, _minds, pending, tick, tick_rate, out):
+		_stand(pending, out)
 
 
 ## The table declined the [param pending] bots' intents: they press nothing this tick and are handed over again on the next.
 func _stand(pending: Array[int], out: Array[Array]) -> void:
-	GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.act gave the wrong number of values; the bots press nothing this tick")
+	GSLog.error(CHANNEL, "FcBotState: gs-sim took no intent; the bots press nothing this tick")
 	for i in pending:
-		var pair := FcBots.pair_of(_minds[i])
-		FcBots._clear(pair[0], pair[1])
-		out[i] = pair
+		out[i] = FcBots.stand(_minds[i])
 	let_go()
 
 
-## Every bot's state back in its [FcBots.Mind], and none held: the script paths play from there.
+## Every bot's state back in its [FcBots.Mind], and none held: the next tick hands them over again.
 func let_go() -> void:
 	for mind: FcBots.Mind in _minds:
 		if mind.held == _table:
@@ -203,48 +123,6 @@ func let_go() -> void:
 	_minds.clear()
 	_players.clear()
 	_tick = _NO_TICK
-
-
-## One bot's decision as row [param k] of the finish call.
-func _push(k: int, row: int, bot: FcPlayer, mind: FcBots.Mind, tick_rate: float) -> void:
-	var pair := FcBots.pair_of(mind)
-	var move: GSFpsCommand = pair[0]
-	var fire: GSWeaponCommand = pair[1]
-	var flags := 0
-	if mind.coasting:
-		flags |= COASTS
-		if FcBots.tiers_on():
-			flags |= MASKED
-			if mind.t_intent.state == &"dead":
-				flags |= RELEASED
-	var rate := 0.0
-	if FcBots.coasting_on():
-		flags |= LIMITS
-		rate = mind.brain.settings.profile.turn_rate / tick_rate
-	if FcBots.throws(mind):
-		flags |= THROWS
-	if FcBots.recoil_compensation and bot.arsenal != null and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		var recoil := FcBots.recoil_row(bot, FcBots.recoil_share(mind))
-		if not recoil.is_empty():
-			flags |= RECOILS
-			_recoil.append_array(recoil)
-	var i := k * INTS
-	_ints[i] = row
-	_ints[i + 1] = flags
-	_ints[i + 2] = mind.every
-	_ints[i + 3] = move.buttons
-	_ints[i + 4] = fire.slot
-	_ints[i + 5] = fire.buttons
-	var f := k * FLOATS
-	_floats[f] = move.move.x
-	_floats[f + 1] = move.move.y
-	_floats[f + 2] = move.yaw
-	_floats[f + 3] = move.pitch
-	_floats[f + 4] = fire.yaw
-	_floats[f + 5] = fire.pitch
-	_floats[f + 6] = mind.t_me.view_yaw
-	_floats[f + 7] = mind.t_me.view_pitch
-	_floats[f + 8] = rate
 
 
 ## Every bot's state from its mind into the table: on the first tick, and when the bots or the tick jumped.
@@ -264,6 +142,7 @@ func _hand_over(players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
 		# A mind another game's table still has.
 		if mind.held != null:
 			mind.take_back()
+		mind.out = FcBots.pair_of(mind)
 		if _table.import_row(i, mind.beat_state(mind.brain != null and mind.ride == null and mind.throw_stage == 0)):
 			mind.held = _table
 			mind.held_id = ids[i]

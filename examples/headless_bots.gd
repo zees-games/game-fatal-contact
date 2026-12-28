@@ -76,10 +76,10 @@ const REFERENCE_PROFILE := {
 }
 
 ## 46 + the setup pair repeated for each of the 2 extra seeds in each of 4 presets.
-const CHECKS := 63
+const CHECKS := 62
 const SECTIONS := 5
-## The same, split for the shards (`--shard PRESET`) and the merge (`--merge LOG...`): the order checks are seven, the presets share the rest.
-const ORDER_CHECKS := 7
+## The same, split for the shards (`--shard PRESET`) and the merge (`--merge LOG...`): the order checks are six, the presets share the rest.
+const ORDER_CHECKS := 6
 const PRESET_CHECKS := (CHECKS - ORDER_CHECKS) / 4
 
 var _entered := 0
@@ -368,37 +368,7 @@ func _test_order() -> void:
 		"reaction quickens easy to medium to hard")
 	_check(_results["medium"]["kd"] < 1.8, "the default (medium) is not the bot that killed a person twelve times in ninety seconds")
 	_check(GSBotSettings.new().difficulty() == "medium", "and medium is the default")
-	_check_typed_write()
 	_done()
-
-
-## FcBots' typed command writer gives exactly what gs-bot's generic write_move/write_fire give.
-func _check_typed_write() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 0xb07
-	var same := 0
-	for i in 64:
-		var intent := GSBotIntent.new()
-		intent.yaw = rng.randf_range(-400.0, 400.0)
-		intent.pitch = rng.randf_range(-95.0, 95.0)
-		intent.move = Vector2(rng.randf_range(-2.0, 2.0), rng.randf_range(-2.0, 2.0))
-		intent.crouch = rng.randi() % 2 == 0
-		intent.jump = rng.randi() % 2 == 0
-		intent.walk = rng.randi() % 2 == 0
-		intent.air_jump = rng.randi() % 2 == 0
-		intent.use = rng.randi() % 2 == 0
-		intent.fire = rng.randi() % 2 == 0
-		var move_a := GSFpsCommand.new()
-		var fire_a := GSWeaponCommand.new()
-		intent.write_move(move_a, "BUTTON_USER_0")
-		intent.write_fire(fire_a)
-		var move_b := GSFpsCommand.new()
-		var fire_b := GSWeaponCommand.new()
-		FcBots._write(intent, move_b, fire_b)
-		if move_a.yaw == move_b.yaw and move_a.pitch == move_b.pitch and move_a.move == move_b.move and move_a.buttons == move_b.buttons \
-				and fire_a.yaw == fire_b.yaw and fire_a.pitch == fire_b.pitch and fire_a.buttons == fire_b.buttons and fire_a.slot == fire_b.slot:
-			same += 1
-	_check(same == 64, "the bots' typed command writer matches gs-bot's write_move/write_fire", "%d of 64 the same" % same)
 
 
 func _sighted(trace: GSTrace, bot: Node3D, target: Node3D) -> bool:

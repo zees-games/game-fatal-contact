@@ -3,18 +3,9 @@ extends "fc_bots_world.gd"
 ## Which carried gun a bot holds for the fight: reach, ammo to pay for a shot, primary before sidearm.
 
 
-## Draws the carried gun that suits the fight: one that reaches the target (`params.max_range`) and
-## can still pay for a shot, the primary before the sidearm, the sidearm inside [constant GUN_CLOSE]
-## when the primary is scoped. Only for a bot that drew a kit; checked one tick in [constant GUN_CHECK_EVERY].
-static func _choose_gun(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent, fire: GSWeaponCommand, tick: int) -> void:
-	if mind.throw_stage != 0 or fire.slot != 0:
-		return
-	var want := gun_wanted(bot, mind, world, me, intent, tick)
-	if want > 0:
-		fire.slot = want
-
-
-## The slot [method _choose_gun] would draw at [param tick], 0 for no change.
+## The slot of the carried gun that suits the fight at [param tick], 0 for no change: one that reaches the target and can still pay
+## for a shot, the primary before the sidearm, the sidearm inside [constant GUN_CLOSE] when the primary is scoped.
+## Only for a bot that drew a kit; checked one tick in [constant GUN_CHECK_EVERY].
 static func gun_wanted(bot: FcPlayer, mind: Mind, world: World, me: GSBotContact, intent: GSBotIntent, tick: int) -> int:
 	if (tick + mind.seed) % GUN_CHECK_EVERY != 0:
 		return 0

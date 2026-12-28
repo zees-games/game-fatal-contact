@@ -26,7 +26,7 @@ static var _setup_flags := PackedByteArray()
 static var _no_rows := PackedInt32Array()
 
 
-## [method FcBots.think_begin] for each of [param players]: commands into [param out] for the bots that coast (or
+## The start of a tick's thinks for [param players]: commands into [param out] for the bots that coast (or
 ## have no body), the index into [param pending] for the ones whose brain runs.
 static func begin_all(game: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int,
 		tick_rate: float, out: Array[Array], pending: Array[int]) -> void:
@@ -48,11 +48,7 @@ static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool
 	var coasts := int(got[0]) if not got.is_empty() else 0
 	if got.is_empty():
 		for i in players.size():
-			var made := FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
-			if made.is_empty():
-				pending.append(i)
-			else:
-				out[i] = made
+			out[i] = FcBots.stand(minds[i])
 		return
 	var native: Object = FcRosterSetup.begin(got, world, players, minds, tick, tick_rate) if batch_setup else null
 	if native != null:
@@ -74,7 +70,7 @@ static func _begin_resident(game: Object, world: FcBots.World, batch_setup: bool
 	var t_coast := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if not state.coast(_table_coasting, _table_firing, _recoil, tick, tick_rate, out):
 		for i in _table_coasting:
-			out[i] = FcBots.think_begin(game, players[i], minds[i], tick, tick_rate)
+			out[i] = FcBots.stand(minds[i])
 	if t_coast != 0: FcFrameProbe.lap(&"bt_coast", t_coast)
 
 
@@ -90,7 +86,7 @@ static func _begin_rows(game: Object, world: FcBots.World, batch_setup: bool, pl
 		var mind: FcBots.Mind = minds[i]
 		var early: Array[Object]
 		if bot == null:
-			early = FcBots.think_begin(game, bot, mind, tick, tick_rate)
+			early = FcBots.stand(mind)
 		else:
 			mind.recoil_comp = Vector2(got[k + 1], got[k + 2])
 			if batch_setup:

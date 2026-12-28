@@ -3,8 +3,6 @@
 ## the body's presentation ([code]fc_player_body.gd[/code]).
 extends "fc_player_body.gd"
 
-
-
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
 ## floated above the crouched head, so a shot at the drawn head landed on the chest. Heights (and capsule lengths) scale,
 ## widths do not, and the feet stay on the ground.

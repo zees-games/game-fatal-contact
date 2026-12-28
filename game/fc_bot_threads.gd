@@ -1,6 +1,6 @@
 extends RefCounted
 
-## The bots' brains on worker threads (cvar `bot_threads`, 0 = off: the stock one-bot-at-a-time loop). A tick of bot commands is three steps (see [method FcBots.think_begin]): per bot on the main thread the snapshot and bookkeeping;
+## The bots' brains on worker threads (cvar `bot_threads`, 0 = off: the stock one-bot-at-a-time loop). A tick of bot commands is three steps (see [method FcBotCoast.begin_all]): per bot on the main thread the snapshot and bookkeeping;
 ## the brains' decisions, which read that snapshot and write one [GSBotIntent] each, split over [member threads] threads; per bot on the main thread the commands from the intent. The motor and weapons run after, from those commands.
 ## The brains touch no node: sight and wall rays use queries of their own, routes and waypoints take the world's lock ([member FcBots.World.par]); a brain is only its bot's, so answers do not depend on which thread runs which bot.
 
@@ -102,26 +102,26 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	var state := FcBotCoast.state_at(game, tick)
 	t_part = phase(SB_BEGIN, t_part)
 	if not pending.is_empty():
-		_decide(pending, minds, state != null and state.commands_ready())
+		_decide(pending, minds)
 		t_part = phase_start()
 		if state != null:
 			state.finish(game, pending, tick, tick_rate, out)
 		else:
 			for i in pending:
-				out[i] = FcBots.think_finish(game, players[i], minds[i], tick, tick_rate)
+				out[i] = FcBots.stand(minds[i])
 		phase(SB_FINISH, t_part)
 	return out
 
 
-## [param resident]: gs-sim writes the commands, so an intent may stay there (see [method FcBotThinkAll.run]).
-static func _decide(pending: Array[int], minds: Array[FcBots.Mind], resident: bool) -> void:
+## The brains of the [param pending] bots. gs-sim writes the commands, so an intent may stay there (see [method FcBotThinkAll.run]).
+static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
 	var jobs: Array[FcBots.Mind] = []
 	for i in pending:
 		jobs.append(minds[i])
 	var world: FcBots.World = jobs[0].t_world
 	var started := Time.get_ticks_usec()
 	var all := jobs
-	jobs = FcBotThinkAll.run(jobs, threads, resident)
+	jobs = FcBotThinkAll.run(jobs, threads, true)
 	if jobs.is_empty():
 		FcFrameProbe.add(&"bot_brain", started)
 		_merge(all)

@@ -17,10 +17,8 @@ game/fc_bot_threads.gd::_decide::alloc	1
 game/fc_bot_threads.gd::think_all::alloc	2
 game/fc_bots.gd::<members>::untyped_array	1
 game/fc_bots.gd::_out_pair::alloc	1
-game/fc_bots.gd::_throw::dynamic_call	2
 game/fc_bots.gd::forget::alloc	1
 game/fc_bots.gd::forget::string_build	1
-game/fc_bots.gd::think_begin::alloc	1
 game/fc_bots_world.gd::_any_arsenal::dynamic_call	1
 game/fc_bots_world.gd::_class_of::alloc	1
 game/fc_bots_world.gd::_hill_of::dynamic_call	1
@@ -48,7 +46,6 @@ game/fc_bots_world_nav.gd::_link_ladders::dynamic_call	1
 game/fc_bots_world_nav.gd::_link_step::dynamic_call	1
 game/fc_bots_world_nav.gd::_nav_for_map::alloc	2
 game/fc_bots_world_nav.gd::_nav_for_map::dynamic_call	2
-game/fc_bots_world_nav.gd::_near_refresh::untyped_array	1
 game/fc_bots_world_nav.gd::_ray_par::untyped_array	1
 game/fc_bots_world_nav.gd::_route_detail::alloc	2
 game/fc_bots_world_nav.gd::_route_detail::untyped_array	1

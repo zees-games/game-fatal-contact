@@ -33,14 +33,6 @@ class NavWorld:
 
 	var game: Object = null
 	var brains: Dictionary[int, GSBotBrain] = {}
-	## The live contacts filed by cell of [member FcBots.think_near] metres (key -> contacts), for [method FcBots._nobody_near]; empty cell size: not built.
-	var near_cells: Dictionary = {}
-	var near_cell: float = 0.0
-	## The cell arrays [member near_cells] is filed into, kept across ticks; the first [member _cells_used] are this tick's.
-	var _cell_pool: Array[Array] = []
-	var _cells_used: int = 0
-	## [member FcBots.think_near], set by the thinking bot before [method refresh].
-	var near_reach: float = 0.0
 	var _tick: int = -1
 	## The drop list of [member _drops_tick]: drops lie still while the brains of a tick think, and every brain asks.
 	var _drops_held: Array = []
@@ -126,38 +118,6 @@ class NavWorld:
 		q.collide_with_bodies = true
 		q.hit_from_inside = false
 		return q
-
-	## Files [param first] into a new cell [param k] of [member near_cells], reusing a kept cell array.
-	func make_near_cell(k: int, first: Variant) -> void:
-		if _cells_used == _cell_pool.size():
-			_cell_pool.append([])
-		var made := _cell_pool[_cells_used]
-		_cells_used += 1
-		made.clear()
-		made.append(first)
-		near_cells[k] = made
-
-	static func near_key(x: float, z: float, cell: float) -> int:
-		return (int(floorf(x / cell)) + 4096) * 8192 + int(floorf(z / cell)) + 4096
-
-	## Files the live rows of this
-	## tick's [GSBotContactTable] (ints) into [member near_cells]; built only above 16 rows.
-	func _near_refresh() -> void:
-		near_cells.clear()
-		_cells_used = 0
-		near_cell = 0.0
-		var t := table()
-		if t != null and near_reach > 0.0 and t.size() > 16:
-			near_cell = near_reach
-			for i in t.size():
-				if t.flags[i] & GSBotContactTable.ALIVE != 0:
-					var at := t.positions[i]
-					var k := near_key(at.x, at.z, near_cell)
-					var cell: Variant = near_cells.get(k)
-					if cell == null:
-						make_near_cell(k, i)
-					else:
-						(cell as Array).append(i)
 
 	func par_end() -> void:
 		par = false
