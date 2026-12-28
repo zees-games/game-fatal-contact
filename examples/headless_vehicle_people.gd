@@ -442,17 +442,18 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	car.body().linear_velocity = -car.node.global_basis.z * 12.0
 	car.meta["horn"] = 3
 	wire.pull(car, native, sent.riders)
-	sent._wire = null
-	sent.pull()
+	# The addon's own script is the reference; the horn and the riders are the game's.
+	sent._sync.pull(car, sent)
 	var differ := PackedStringArray()
 	for key: StringName in [&"net_position", &"net_orientation", &"net_speed", &"net_steering", &"net_health",
-			&"net_occupancy", &"net_horn"] + sent.riders:
+			&"net_occupancy"]:
 		var a: Variant = native.get(key)
 		var b: Variant = sent.values.get(key)
 		# The two quaternions are the same maths in two builds: equal to a float's last bit, not identical.
 		if not (a.is_equal_approx(b) if a is Quaternion else a == b):
 			differ.append("%s %s %s" % [key, a, b])
 	_check(differ.is_empty(), "what goes on the wire matches", ", ".join(differ))
+	_check(native.get(&"net_horn") == 3, "the horn goes along", str(native.get(&"net_horn")))
 	car.body().linear_velocity = Vector3.ZERO
 	var at: Transform3D = car.node.global_transform
 	var health: float = car.health

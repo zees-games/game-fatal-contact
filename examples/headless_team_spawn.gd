@@ -348,7 +348,7 @@ func _bot_spacing_paths(game: FcGame, bots: Array[FcPlayer]) -> void:
 		turned += int(_spaced(game, bots, moves)[0] != _told(moves[0]))
 	var passes: int = FcBotSpacing.native_passes - before
 	_check(turned > 20, "gs-sim turns bots off each other", "%d turned" % turned)
-	_check(passes == 100, "gs-sim works every pass", str(passes))
+	_check(passes == 200, "gs-sim works every pass, a turn and a drive a round", str(passes))
 	game.player_for(3).controller.state.position = here + Vector3(0.2, 0.0, 0.0)
 	var stock: RefCounted = FcBotSpacing.spacing
 	FcBotSpacing.spacing = (load("res://examples/bot_spacing_own.gd") as GDScript).new()

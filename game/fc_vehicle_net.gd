@@ -26,7 +26,7 @@ var riders: Array[StringName] = []
 ## Server: the vehicle last sent.
 var _last: Object = null
 var _sync: GDScript = null
-## gs-sim's twin of the pull below; null where the library has none.
+## Reads the vehicle and its riders into [member values]; null where the library has none.
 var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
 
 
@@ -103,12 +103,6 @@ func pull() -> void:
 		held.pull(self)
 	if _wire != null:
 		_wire.pull(live, values, riders)
-		return
-	_sync.pull(live, self)
-	var seats: Array = live.def.seats
-	for i in seats.size():
-		values[riders[i]] = String(live.occupants.get(seats[i].id, &"0")).to_int()
-	values[&"net_horn"] = live.meta.get("horn", 0)
 
 
 func _net_simulate(_tick: int, _delta: float) -> void:
