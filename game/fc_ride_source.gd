@@ -20,17 +20,13 @@ func begin_tick() -> bool:
 	return false
 
 
-## Before [param _player] (an FcPlayer) simulates its tick.
-func before(_id: int, _player: Object) -> void:
+## Before any of [param _ids] in [param _players] simulates a tick [method begin_tick] answered true for.
+func before_all(_ids: Array, _players: Dictionary) -> void:
 	pass
 
 
-## Before a player whose command came in synced simulates its tick.
-func before_synced(_id: int, _player: Object) -> void:
-	pass
-
-
-## After [param _player] simulated a tick with [param _command].
+## After [param _player] simulated a tick with [param _command]. Asked only of a source that has no native
+## [code]watch[/code] (the recorder has one, so this is for a source of a script's own).
 func after(_id: int, _player: Object, _command: GSFpsCommand, _tick: int) -> void:
 	pass
 

@@ -78,14 +78,3 @@ func _finish_rust_tick(delta: float, shots: Array[GSShot], commands: Dictionary)
 	_count_posts(_posts.post_all(self, guns.post_ids, _players, guns.post_moves, guns.post_outcomes, shots, FcPlayer.post_outcome_fast))
 	guns.post_ids.clear()
 	guns.shots.offer(shots)
-
-
-## [param player]'s idle weapon tick queued for [method _flush_posts].
-func _queue_post(id: int, player: FcPlayer, move: GSFpsCommand, post_from: GSFpsMotorBatch, row: int) -> void:
-	_posts.queue(id, player, move, post_from, row)
-
-
-## What [method _post_outcome]'s fast path does for an idle row.
-func _post_unprotected(id: int, player: FcPlayer) -> void:
-	_posts.unprotected(self, id, player)
-	post_outcome_fast_count += 1

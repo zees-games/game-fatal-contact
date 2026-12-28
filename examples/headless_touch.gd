@@ -62,7 +62,7 @@ func _run() -> void:
 	var client_methods: Array = []
 	for m: Dictionary in load("res://game/fc_client.gd").get_script_method_list():
 		client_methods.append(m["name"])
-	_check("touch_next_weapon" in client_methods and "_touch_held" in client_methods, "the split client carries the touch wiring")
+	_check("touch_next_weapon" in client_methods and "_touch_on" in client_methods, "the split client carries the touch wiring")
 	var drag := InputEventScreenDrag.new()
 	drag.relative = Vector2(NAN, 3.0)
 	var sampler := GSFpsTouchSampler.new(GSFpsTunables.new())

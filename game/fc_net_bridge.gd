@@ -173,16 +173,14 @@ var _input_batch: Object = ClassDB.instantiate(&"GSSimInputBatch")
 const RESENT_TAPS_MAX := 15 - INPUT_COPIES
 
 
-var _lag_for_tick := -1
+## What the last command said of the view, written by gs-sim for a tick's first command: its lag in quarter ticks, the pair
+## as ticks back and a span, the tick its shot is traced at, and the targets the last shot named.
 var _lag_for_q := -1
 var _back_for := -1
 var _span_for := 0
-var _render_for := -1.0
-## The tick the frame on screen was drawn at, uncapped: where the server traces this tick's shot. Past
-## [constant FcGame.COLLISION_LAG_MAX_SEC] it is older than [member _render_for], and the targets' own pairs are chosen here.
 var _shot_render_for := -1.0
-var _targets_tick := -1
 var _targets_for: Array = []
+var _own_command: Object = ClassDB.instantiate(&"GSSimFcOwnCommand")
 
 
 ## The command for [param tick], the same whether [method client_tick] or [method encode_input] made
@@ -190,104 +188,12 @@ var _targets_for: Array = []
 func _command_for(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> FcNetCommand:
 	var command := FcNetCommand.new()
 	command.tick = tick
-	command.delta = net.clock.tick_duration()
 	command.move = move
 	command.fire = fire
-	# Measured once per tick: a snapshot read between the two calls moved the receive clock,
-	# the server kept one lag and the replay used the other, and bumps diverged.
-	if tick != _lag_for_tick:
-		_lag_for_tick = tick
-		_lag_for_q = view_lag_q(tick)
-		_back_for = -1
-		_span_for = 0
-		var lag := game.collision_lag(float(_lag_for_q) * 0.25) if game != null and _lag_for_q >= 0 else -1.0
-		_render_for = float(tick) - lag if lag >= 0.0 else -1.0
-		_shot_render_for = float(tick) - float(_lag_for_q) * 0.25 if lag >= 0.0 else -1.0
-		if lag >= 0.0 and net.interpolator.has_method(&"bracket_at"):
-			var pair: Vector2i = net.interpolator.call(&"bracket_at", _render_for)
-			if pair.x >= 0 and tick - pair.x < (1 << FcNetCommand.VIEW_BACK_BITS) and pair.y - pair.x < (1 << FcNetCommand.VIEW_SPAN_BITS):
-				_back_for = tick - pair.x
-				_span_for = pair.y - pair.x
-	command.view_lag_q = _lag_for_q
-	command.view_back = _back_for
-	command.view_span = _span_for
-	if _shot_render_for >= 0.0 and fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		if _targets_tick != tick:
-			_targets_tick = tick
-			# At the shot's view, not the collision's capped one: a client drawing more than the cap behind named pairs
-			# the server's view tick sat ticks before, and every target fell to the ring (fc-hitreg-hosted-gd-flaky).
-			_targets_for = _view_targets(tick, _shot_render_for, move)
-		command.view_targets = _targets_for
-	if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		command.weapon = _local_weapon(tick)
-	command.lag_always = game != null and game.body_rules.solid
+	_own_command.call(&"fill", command, self, net, game, _own_net(), _shot_targets.roster(net.registry, _behaviours),
+			FcContent.weapon_places(), FcPlayer.eye_height())
 	return command
 
-
-## [member FcNetCommand.view_targets] for a firing command at [param tick] drawn at [param render]: each remote player within `cl_shot_view_cone_deg` of [param move]'s aim
-## that the interpolator drew across a sample pair of its own other than the room's ([member _back_for], [member _span_for]), or ran on past its newest sample.
-func _view_targets(tick: int, render: float, move: GSFpsCommand) -> Array:
-	if net.interpolator == null or game == null:
-		return []
-	var room := Vector2i(tick - _back_for, tick - _back_for + _span_for) if _back_for >= 0 else Vector2i(-1, -1)
-	var yaw := deg_to_rad(move.yaw)
-	var pitch := deg_to_rad(move.pitch)
-	var aim := Vector3(-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
-	var cone := cos(deg_to_rad(game.shot_view_cone_deg)) if game.shot_view_cone_deg > 0.0 else -2.0
-	var eye := _local_eye()
-	# The frame on screen was drawn before any snapshot read since: its samples, not newer ones.
-	var since := net.clock.received_tick() - _drawn_received
-	var fresh := _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks()
-	var newest := _drawn_newest if fresh else 1 << 62
-	return _shot_targets.ask(net, _behaviours, eye, aim, PackedFloat64Array([tick, cone if eye != Vector3.INF else -2.0, render, newest, fresh, room.x, room.y,
-			SHOT_BRACKET_SLACK, net.config.max_extrapolation_sec * float(net.config.tick_rate), FcNetCommand.EASE_PER_M]))
-
-## The [member FcNetCommand.weapon] of a firing command at [param tick]: the predicted player's weapon in hand, 0 while a switch is pending (bar a deploy ending at [param tick]; the server's own switch decides then) or with none.
-## Read before this tick predicts, like the rest of the command: the weapon the prediction fires with unless the command's own slot starts a switch, which holds it.
-func _local_weapon(tick: int) -> int:
-	var mine := _own_net()
-	var arsenal: GSWeaponArsenal = mine.player.arsenal if mine != null else null
-	# A deploy ending on this very tick finishes before the weapon tick fires: that shot is the new weapon's, not "mid-switch".
-	if arsenal == null or (arsenal.is_switching() and not (arsenal.has_method(&"in_hand_by") and arsenal.call(&"in_hand_by", tick))):
-		return 0
-	var def := arsenal.current_def()
-	return FcContent.weapon_index(def.id) if def != null else 0
-
-
-## Where this client's own player's eye is, or [constant Vector3.INF] for none.
-func _local_eye() -> Vector3:
-	var mine := _own_net()
-	return mine.player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0) if mine != null else Vector3.INF
-
-
-## How far behind [param tick] this client is drawing everybody else, in quarter ticks:
-## what the server rewinds the other players by when this tick's command fires.
-##
-## Remote players are drawn at the receive timeline less the interpolation delay
-## ([method GSNetManager.interpolate_frame]); this command is for [param tick], ahead of
-## the server by the input lead. A shot on it was aimed at players as they were drawn, so
-## the difference is the whole of what the server has to undo: the lead, the flight time
-## and the interpolation delay. -1 when there is nothing to measure against yet.
-func view_lag_q(tick: int) -> int:
-	if net == null or net.interpolator == null or not net.clock.is_synced():
-		return -1
-	var drawn := float(net.clock.received_tick()) - net.interpolator.delay_ticks()
-	# The click was aimed at the frame on screen, drawn a fraction into an earlier tick, not at
-	# the start of the tick the receive clock has walked on to since: up to a tick of strafe
-	# (9 cm at 66 Hz) between the body drawn and the one rewound.
-	var since := net.clock.received_tick() - _drawn_received
-	if _drawn_tick >= 0.0 and since >= 0 and since <= _drawn_fresh_ticks():
-		drawn = _drawn_tick
-	return clampi(int(roundf((float(tick) - drawn) * 4.0)), 0, FcNetCommand.MAX_VIEW_LAG_Q)
-
-
-## How long the receive clock may walk past the last frame drawn before that frame stops being what the player is looking at (a stall, a re-anchor). A
-## duration, not a tick count: a slow client (or a host behind its tick) still shows that frame, and measuring the shot against the later receive tick
-## rewound the target to where the screen had not yet drawn it.
-const DRAWN_FRESH_SEC := 0.25
-
-func _drawn_fresh_ticks() -> int:
-	return maxi(4, ceili(DRAWN_FRESH_SEC * float(net.config.tick_rate)))
 
 var _drawn_tick := -1.0
 var _drawn_received := -1

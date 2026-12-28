@@ -13,38 +13,27 @@ const FcBotSpacing := preload("fc_bot_spacing.gd")
 ## wall and hold the trigger under 40 m -- `headless_match`'s aimbot -- and a first play test
 ## died twelve times in ninety seconds to it. See FcBots.
 func _drive_bots() -> void:
-	var tick := game.current_tick()
+	if _offline_bots == null or _bots.is_empty():
+		return
 	var driven: Array[FcPlayer] = []
 	var minds: Array[FcBots.Mind] = []
-	for id in _bots:
-		var bot: FcPlayer = _bots[id]
-
-		# A tool or suite that stages a bot (tools/screenshot_weapons.gd, headless_feel)
-		# writes its `bot_move` and `bot_fire` itself; driving it here as well would
-		# overwrite them every tick.
-		if bot.get_meta(&"bot_scripted", false):
-			continue
-
-		var mind: FcBots.Mind = _bot_minds.get(id)
-		if mind == null:
-			mind = FcBots.Mind.new()
-			mind.seed = int(id)
-			_bot_minds[id] = mind
-		driven.append(bot)
-		minds.append(mind)
-	# bot_threads (the server's cvar, or FcBotThreads.threads set by a tool): brains decide on worker threads.
+	# A bot staged by a tool or a suite (`bot_scripted`) writes its own commands and is not driven.
+	_offline_bots.gather(_bots, _bot_minds, _new_mind, driven, minds)
+	if driven.is_empty():
+		return
+	var tick := game.current_tick()
 	FcBots.rest_held(driven, minds, tick, game.tick_rate)
-	var threaded: Array = FcBotThreads.think_all(game, driven, minds, tick, float(game.tick_rate)) if FcBotThreads.takes(driven.size()) else []
-	for i in driven.size():
-		var made: Array = threaded[i] if not threaded.is_empty() else FcBots.think(game, driven[i], minds[i], tick, float(game.tick_rate))
-		driven[i].set_meta("bot_move", made[0])
-		driven[i].set_meta("bot_fire", made[1])
 	var moves: Array[GSFpsCommand] = []
-	for body: FcPlayer in driven:
-		moves.append(body.get_meta("bot_move"))
+	_offline_bots.place(driven, FcBotThreads.think_all(game, driven, minds, tick, float(game.tick_rate)), moves)
 	FcBotSpacing.turn(game, driven, moves)
-	for i in driven.size():
-		driven[i].set_meta("bot_move", moves[i])
+	_offline_bots.settle(driven, moves)
+
+
+## A bot's mind, once a bot.
+func _new_mind(id: int) -> FcBots.Mind:
+	var mind := FcBots.Mind.new()
+	mind.seed = id
+	return mind
 
 
 ## Adds or removes offline bots until there are [param count], named from gs-bot's pool.

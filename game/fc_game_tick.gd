@@ -153,10 +153,8 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	var ids := player_ids()
 	var n := ids.size()
 	# The surf rides follow the map once a tick, not once per player (~4 us a player a tick of lookups that change nothing).
-	var lean := FcPlayer.lean_tick
-	var surfing := lean and surf_rides != null and surf_rides.begin_tick()
-	# Off a surf map the rides' after() only answers is_on() false (~3 us a player a tick of a dispatch that does nothing).
-	_surf_after = surf_rides != null and (surfing or not lean)
+	var surfing := surf_rides != null and surf_rides.begin_tick()
+	_surf_after = surfing
 	if _batch_rows.size() < n:
 		_batch_rows.resize(n)
 		_batch_pairs.resize(n)

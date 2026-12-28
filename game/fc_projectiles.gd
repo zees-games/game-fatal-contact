@@ -66,8 +66,10 @@ class Flying extends RefCounted:
 			resting = value
 			if rows != null and value: rows.call(&"rest", row_id, null, Vector3.ZERO)
 	## What a sticky stuck to, if it was a body that moves, and where on it.
-	var stuck_to: Node3D = null
-	var stuck_offset: Vector3 = Vector3.ZERO
+	var stuck_to: Node3D = null:
+		get: return stuck_to if rows == null else rows.call(&"stuck_to", row_id)
+	var stuck_offset: Vector3 = Vector3.ZERO:
+		get: return stuck_offset if rows == null else rows.call(&"stuck_offset", row_id)
 	var bounces: int = 0:
 		get: return bounces if rows == null else rows.call(&"bounces_of", row_id)
 		set(value):
@@ -88,7 +90,9 @@ class Flying extends RefCounted:
 		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
 		position = spawn.origin
 		velocity = spawn.velocity
-		to.call(&"add_spawn", id, position, velocity, times, spawn, not passes.is_empty())
+		to.call(&"add_spawn", id, position, velocity, times, spawn, false)
+		if not passes.is_empty():
+			to.call(&"set_passing", id, passes, pass_all)
 		if spawn.fuse_ticks > 0 and not explodes:
 			to.call(&"set_touch", id, spawn.radius, sticks)
 		rows = to
@@ -104,21 +108,17 @@ class Flying extends RefCounted:
 		var age := age_ticks
 		var stopped := resting
 		var hops := bounces
+		var body := stuck_to
+		var offset := stuck_offset
 		rows = null
+		stuck_to = body
+		stuck_offset = offset
 		resting = stopped
 		bounces = hops
 		position = at
 		velocity = speed
 		age_ticks = age
 		from.call(&"remove", row_id)
-
-	## What a sweep decides besides its place: whether it stopped, and on whom, and whom it still passes through.
-	func push_contact() -> void:
-		if rows == null:
-			return
-		rows.call(&"set_passes", row_id, not passes.is_empty())
-		if resting:
-			rows.call(&"rest", row_id, stuck_to if is_instance_valid(stuck_to) else null, stuck_offset)
 
 
 ## The hand grenades [method _lob] gives an arm's arc.
@@ -170,24 +170,25 @@ const MAX_BOUNCES := 12
 ## Seconds a thrown grenade ignores its thrower (8 ticks at 66; the same time at any rate), against one tick for a rocket.
 ## Longer, because a grenade lobbed while running forward is overtaken by its thrower's own hull on the second or third tick, and then bounces off their face.
 const THROWER_GRACE_SEC := 0.12
-## The longest a projectile keeps passing through its own shooter while it is still inside their body (see [method _sweep]).
+## The longest a projectile keeps passing through its own shooter while it is still inside their body: they run and surf
+## on with the missile, and it went off in them.
 const SHOOTER_INSIDE_MAX_SEC := 0.5
 
 ## How far off the surface it struck an impact goes off, in metres: enough that the splash's line-of-sight rays
-## start in the air (see [method _off_surface]).
+## start in the air. A ray that starts exactly on the floor is blocked by it, and a missile at somebody's feet did no
+## splash at all.
 const IMPACT_LIFT := 0.05
 
 
 var _live: Array[Flying] = []
 var _combat: GSCombatManager = null
 var _gravity: float = 20.0
-## Seconds a tick lasts, as the last [method tick] was given it.
-var _tick_seconds: float = 1.0 / 66.0
 var _rows := FcProjectileRows.new()
 ## gs-sim's rows of every projectile (GSSimFlights), for the client's view and the gadgets.
 var flights: Object = _rows.native
 
-## gs-sim's bounds of every hitbox set (GSSimShots), posed each tick something flies: only a step that meets one is swept here.
+## gs-sim's bounds of every hitbox set (GSSimShots), posed each tick something flies: only a step that meets one is swept
+## against them.
 var _bounds: Object = ClassDB.instantiate(&"GSSimShots")
 
 ## What the [code]sticks[/code] param is read from: a spawn carries the weapon's id and
@@ -225,6 +226,7 @@ var gadgets := FcGadgets.new()
 func setup(combat: GSCombatManager, gravity: float = 20.0) -> void:
 	_combat = combat
 	_gravity = gravity
+	_rows.set_combat(combat, THROWER_GRACE_SEC, SHOOTER_INSIDE_MAX_SEC, IMPACT_LIFT)
 
 
 ## Takes everything a tick of weapon use produced.
@@ -292,7 +294,7 @@ func _passes_every_team_mate() -> bool:
 ## the muzzle, with its splash back on the shooter, and a grenade bounced off them. gs-combat
 ## leaves such a team-mate out of a gun's trace ([code]GSCombatManager.pass_through_sets[/code],
 ## governed by [code]GSDamageRules.pass_through_team_mate_at_muzzle[/code] and
-## [code]pass_through_fn[/code]); the flight sweep below is a trace of its own and has to ask
+## [code]pass_through_fn[/code]); gs-sim's flight sweep is a trace of its own and has to ask
 ## the same question. An enemy holding the launch point is not in the answer, so it is
 ## still hit at 0 m.
 ##
@@ -357,7 +359,8 @@ func times_changed() -> void:
 
 ## Advances every projectile one tick and detonates the ones that are due.
 ##
-## gs-sim flies them all, and names the ones to sweep against the hitboxes and the ones to set off, last launched
+## gs-sim flies them all, sweeps them against the world and the hitboxes, bounces or sticks the fused ones, and names
+## the ones to set off, last launched
 ## first so one going off can leave the list. They have all moved before any of this tick's detonations, which push
 ## players about but never a projectile.
 ##
@@ -368,7 +371,6 @@ func times_changed() -> void:
 ## knew only the first kind, so a thrown grenade would have gone off on the first wall it
 ## met, and one cooked in the hand floated where it was for twelve seconds.
 func tick(delta: float) -> void:
-	_tick_seconds = maxf(delta, 0.0001)
 	if _live.is_empty():
 		return
 	var posed: bool = _bounds.call(&"pose_manager", _combat)
@@ -384,17 +386,9 @@ func tick(delta: float) -> void:
 		if i >= _live.size():
 			return
 		var f: Flying = _live[i]
-		var gone := false
-		if acts[k + 1] == FcProjectileRows.SWEEP:
-			gone = _advance(f, delta)
-			if not gone:
-				f.push_contact()
-		if not gone and (acts[k + 1] != FcProjectileRows.SWEEP or f.age_ticks >= f.spawn.life_ticks):
-			_detonate(f, f.position)
-			gone = true
-		if gone:
-			f.leave()
-			_live.erase(f)
+		_detonate(f, f.position)
+		f.leave()
+		_live.erase(f)
 
 
 ## What a fused projectile keeps of its speed over a tick: `sv_grenade_damping`, 1 without it.
@@ -417,74 +411,6 @@ func blow(id: StringName, owner: int, at: Vector3) -> void:
 		best.leave()
 
 
-## Sweeps one tick of flight and moves, bounces or sets it off. True when it went off.
-func _advance(f: Flying, delta: float) -> bool:
-	var step := f.velocity * delta
-	var hit := _sweep(f, step)
-	if hit == null:
-		f.position += step
-	elif f.spawn.fuse_ticks <= 0 or f.explodes:
-		_detonate(f, _off_surface(hit))
-		return true
-	else:
-		_touch(f, hit)
-	return false
-
-
-## Where an impact goes off: [param hit]'s point, lifted [constant IMPACT_LIFT] off the surface it struck.
-##
-## [b]A rocket into the floor hurt nobody.[/b] Splash needs a line of sight from the blast to each body, and a ray
-## that starts exactly on the floor is blocked by that floor: a missile at somebody's feet did no splash at all,
-## the shooter's included.
-func _off_surface(hit: GSHitbox.Hit) -> Vector3:
-	if hit.normal == Vector3.ZERO:
-		return hit.point
-	return hit.point + hit.normal.normalized() * IMPACT_LIFT
-
-
-## A fused projectile met something: stick to it or bounce off it.
-func _touch(f: Flying, hit: GSHitbox.Hit) -> void:
-	var normal := hit.normal
-
-	if normal.length_squared() < 0.0001:
-		normal = -f.velocity.normalized()
-
-	# Just off the surface, so the next sweep does not start inside it.
-	f.position = hit.point + normal * maxf(f.spawn.radius, 0.02)
-
-	if f.sticks:
-		f.velocity = Vector3.ZERO
-		f.resting = true
-
-		# A body that moves takes it with them: thrown at a person, it is on the person.
-		var body := _body_of(hit)
-		if body != null:
-			f.stuck_to = body
-			f.stuck_offset = f.position - body.global_position
-		return
-
-	f.bounces += 1
-	var on_floor := normal.y > 0.7
-	var stops := false
-
-	if _bounce_helpers():
-		f.velocity = _grenade_script.call(&"bounce_velocity", f.velocity, normal, grenade_rules)
-		# Slow stops it on a floor only: a grenade crawling down a wall still falls.
-		var cap := int(grenade_rules.max_bounces)
-		stops = bool(_grenade_script.call(&"settles", f.velocity, f.bounces, grenade_rules)) if on_floor \
-			else (cap >= 1 and f.bounces >= cap)
-	else:
-		var into := f.velocity.dot(normal)
-		var along := f.velocity - normal * into
-		f.velocity = along * SURFACE_KEEP - normal * into * RESTITUTION
-		stops = (on_floor and f.velocity.length() < REST_SPEED) or f.bounces >= MAX_BOUNCES
-
-	# Stops on a floor once it is slow, or anywhere once it has bounced enough.
-	if stops:
-		f.velocity = Vector3.ZERO
-		f.resting = true
-
-
 ## fc-weapons' `GSGrenade` with its bounce helpers, loaded once; static so every map's layer shares it.
 static var _grenade_script: Script = null
 
@@ -496,66 +422,6 @@ func _bounce_helpers() -> bool:
 	if _grenade_script == null:
 		_grenade_script = load("res://addons/gs_weapon/grenade/gs_grenade.gd") as Script
 	return _grenade_script != null
-
-
-## The node a hit belongs to, if it was a hitbox rather than the world.
-func _body_of(hit: GSHitbox.Hit) -> Node3D:
-	if hit.blocked or hit.hitbox == null:
-		return null
-
-	var set_node := hit.hitbox.get_parent()
-	return set_node as Node3D if set_node is Node3D else null
-
-
-## Traces one tick of flight. Returns what it hit, or null.
-##
-## [b]A swept segment rather than a point test.[/b] A rocket at 44 m/s moves 69 cm in a
-## tick at 64 Hz, and a wall is thinner than that: testing only the end point lets a
-## rocket pass through geometry roughly one time in three, which presents as the weapon
-## being unreliable rather than as a bug in a trace.
-func _sweep(f: Flying, step: Vector3) -> GSHitbox.Hit:
-	if _combat == null or _combat.trace == null:
-		return null
-
-	var distance := step.length()
-
-	if distance <= 0.0:
-		return null
-
-	var shooter := _combat.hitboxes_of(f.spawn.owner_entity)
-	# Not the person who fired it, at first, or every rocket detonates in the shooter's
-	# face. After that it may.
-	var grace := 1 if f.spawn.fuse_ticks <= 0 else maxi(1, roundi(THROWER_GRACE_SEC / _tick_seconds))
-	var excluded: Array = [shooter] if shooter != null and f.age_ticks <= grace else []
-
-	# [b]Running or surfing, the rocket went off inside the shooter.[/b] The shooter's boxes move on at their own speed while the missile leaves the
-	# muzzle at its own; past the grace they still hold the missile's position, so the sweep hit them at 0 m. Keep the shooter out for as long as the
-	# missile is inside them, bounded so a rocket cannot ride in a body forever.
-	if shooter != null and excluded.is_empty() and float(f.age_ticks) * _tick_seconds <= SHOOTER_INSIDE_MAX_SEC \
-			and shooter.has_method(&"contains_point") and bool(shooter.call(&"contains_point", f.position)):
-		excluded.append(shooter)
-
-	# Team-mates it was launched inside, for the same grace and then for as long as it is
-	# still inside them: a rocket aimed down through a friend's chest is in their boxes for
-	# more than one step. Once out, a body is dropped for good and may be hit like any other.
-	for i in range(f.passes.size() - 1, -1, -1):
-		var set_node = f.passes[i]
-		if not is_instance_valid(set_node):
-			f.passes.remove_at(i)
-		elif f.pass_all or f.age_ticks <= grace or set_node.contains_point(f.position):
-			excluded.append(set_node)
-		else:
-			f.passes.remove_at(i)
-
-	_combat.trace.exclude = excluded
-
-	var hit := _combat.trace.ray(
-		f.position, step / distance, distance, _combat.hitbox_sets()
-	)
-
-	_combat.trace.exclude = []
-
-	return hit if hit.ok() else null
 
 
 ## Turns an arrival into an ordinary [GSShot] with a splash, and lets gs-combat do

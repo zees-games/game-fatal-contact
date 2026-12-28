@@ -234,6 +234,11 @@ static func weapon_index(id: StringName) -> int:
 	return Roles.wire_index(id) + 1
 
 
+## Every weapon's place on the wire, [method weapon_index] less one. Read only.
+static func weapon_places() -> Dictionary:
+	return Roles.wire_places()
+
+
 ## The weapon [param index] names, or `&""`.
 static func weapon_at(index: int) -> StringName:
 	var ids := Roles.wire_ids()

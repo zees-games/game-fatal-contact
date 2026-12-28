@@ -65,23 +65,6 @@ class EdgeCourse:
 	var landing_islands: PackedInt32Array = PackedInt32Array()
 	var pit_boxes: Array[AABB] = []
 
-	func event_at(state: Variant) -> int:
-		var p: Vector3 = state.position
-		if p.y < floor_y:
-			return EVENT_BELOW
-		# Before the goal: a teleport on the landing platform still takes the player away.
-		for box in pit_boxes:
-			if box.has_point(p):
-				return EVENT_PIT
-		# Standing, or nearly: the mesh is baked at 46 degrees and these maps' movement stands at
-		# 45.57, so a landing's edge can be a slope the motor slides on and the mesh walks on.
-		var v: Vector3 = state.velocity
-		if state.is_grounded() or v.y > -LANDED_FALL:
-			for island in landing_islands:
-				if nav.on_island(island, p, 0.6):
-					return EVENT_GOAL
-		return EVENT_NONE
-
 
 ## One ride edge: from where, to where, its course, its cache and its simulator.
 class Edge:
@@ -103,8 +86,8 @@ var nav: GSBotNav = null
 var edges: Array[Edge] = []
 ## Recorded rides ([code]fc_surf_rides.gd[/code]): an edge with a verified recording rides one of them.
 var rides: FcRideSource = null
-## The empty pick when the map has no recorded rides, shared rather than built each takeoff.
-const _NO_RECORDING: Dictionary = {}
+## What a bot rides an edge with; gs-sim makes one at each takeoff.
+var ride_script: GDScript = GSBotSurfRide
 
 ## Teleport id -> the linked edge that starts on its landing pad, built with the teleports' links.
 var _pads: Dictionary[int, int] = {}
@@ -371,47 +354,6 @@ func steer(bot: Object, mind: RefCounted, intent: GSBotIntent, tick: int, tick_r
 	_legs.steer(self, bot, mind, intent, tick, tick_rate)
 
 
-## Puts [param p_bot] on edge [param id]; gs-sim calls it once a ride.
-func begin_ride(p_bot: Object, p_mind: RefCounted, id: int, tick: int, tick_rate: float) -> void:
-	var bot := p_bot as FcPlayer
-	var mind := p_mind as FcBotsWorld.Mind
-	var edge := edges[id]
-	var sim := _sim_for(edge, bot.controller) if edge.veto else null
-	var ride := GSBotSurfRide.new().begin(edge.cache, edge.course, sim, tick, tick_rate, RIDE_SECONDS)
-	# A recording starts at the takeoff fc_surf_rides.gd saw (airborne above no island), so the pilot runs up and the recording takes over there.
-	var recorded: Dictionary = rides.pick(edge.id) if rides != null else _NO_RECORDING
-	if not recorded.is_empty():
-		ride.set_meta(&"recording", recorded)
-	mind.ride = ride
-	begun += 1
-
-
-## The recording [param ride] was picked with takes over; gs-sim calls it at the takeoff.
-func take_over(ride: GSBotSurfRide) -> void:
-	var entry: Dictionary = ride.get_meta(&"recording")
-	ride.remove_meta(&"recording")
-	ride.picked = entry
-	ride.recorded = entry["data"]
-	ride.decode = rides.decode
-	ride.ticks = 1
-
-
-## Counts how [param ride] ended and tells the brain; gs-sim calls it once a ride.
-func end_ride(p_mind: RefCounted, ride: GSBotSurfRide, status: int) -> void:
-	var mind := p_mind as FcBotsWorld.Mind
-	match status:
-		GSBotSurfRide.LANDED:
-			landed += 1
-		GSBotSurfRide.TIMED_OUT:
-			timed_out += 1
-		_:
-			fell += 1
-	_tally(ride)
-	mind.ride = null
-	if mind.brain != null:
-		mind.brain.ride_ended(status == GSBotSurfRide.LANDED)
-
-
 ## The simulator a ride's veto runs on: the rider's own motor over the map's brushes (not its solid-players wrapper,
 ## whose hulls would stand still in a forecast), the map's pushes its mechanics, the edge's course its oracle.
 # hot-script: a cached simulator handed back; the rest runs once per ride edge
@@ -450,14 +392,3 @@ func describe() -> Dictionary:
 		"fell": fell, "timed_out": timed_out,
 		"steer_us_per_tick": snappedf(float(steer_usec) / maxf(1.0, float(steer_ticks)), 0.1),
 		"steer_ticks": steer_ticks, "pilot": pilot_totals}
-
-
-func _tally(ride: GSBotSurfRide) -> void:
-	if not ride.recorded.is_empty():
-		pilot_totals["recorded"] = int(pilot_totals.get("recorded", 0)) + 1
-		return
-	if ride.pilot == null:
-		return
-	var d := ride.pilot.describe()
-	for key: String in ["checks", "vetoes", "hopeless", "resyncs", "lookahead_ticks", "veto_ticks"]:
-		pilot_totals[key] = int(pilot_totals.get(key, 0)) + int(d.get(key, 0))

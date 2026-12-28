@@ -289,9 +289,11 @@ var _post_native: Object = null
 var _volume_pre := preload("fc_volume_prefilter.gd").new()
 ## The idle players waiting on it, their weapons' step and every weapon outcome's post (fc_game_idle.gd).
 var _posts: RefCounted = GSNativeHooks.make(&"GSSimFcPosts", "server weapons do not tick and nothing is shot")
+## A batched player's tick from its controller on, for the turns gs-sim's roster handed back.
+var _whole_turn: RefCounted = GSNativeHooks.make(&"GSSimFcWholeTurn", "server players walk but never shoot, die or fall")
 var _demo_gated := false
 ## Whether this batched tick's players hand their move to the surf rides' [code]after[/code]: the tick's
-## [code]begin_tick[/code] answered true, or the lean tick is off and each player syncs on its own.
+## [code]begin_tick[/code] answered true.
 var _surf_after := false
 
 
