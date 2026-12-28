@@ -25,6 +25,7 @@ class Keeper extends Node:
 	var worst_ms := 0.0
 	var worst_physics_ms := 0.0
 	var frames := 0
+	var game_sec := 0.0
 
 	func _ready() -> void:
 		process_priority = 1 << 30
@@ -34,7 +35,8 @@ class Keeper extends Node:
 		worst_physics_ms = 0.0
 		frames = 0
 
-	func _process(_delta: float) -> void:
+	func _process(delta: float) -> void:
+		game_sec += delta
 		worst_ms = maxf(worst_ms, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 		worst_physics_ms = maxf(worst_physics_ms, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 		frames += 1
@@ -114,6 +116,20 @@ func _view() -> Node:
 	return null
 
 
+## Whether the kill view covers the frame.
+func _kill_view_on() -> bool:
+	var view: Object = client.get("killview")
+	return view != null and view.call(&"is_active")
+
+
+## Nobody shoots the player while the frames are taken. Again after each wait, as a new life brings a new body.
+func _quiet(game) -> void:
+	client.get("player").health.invulnerable = true
+	for id in game.player_ids():
+		if id != client.get("player").player_id:
+			game.player_for(id).set_meta(&"bot_scripted", true)
+
+
 ## Mean brightness of the frame, after saving it.
 func _shot(game, name: String, kind: StringName, hour: String = "map", level: float = 1.0, fade: bool = false) -> float:
 	game.air.weather = kind
@@ -128,7 +144,11 @@ func _shot(game, name: String, kind: StringName, hour: String = "map", level: fl
 		await _grab(name + "_after_1s")
 		await _wait(1.0)
 		await _grab(name + "_after_2s")
+	# The sky fades in game time, which runs slower than the clock where frames are long (software rendering).
+	var settled := _keeper.game_sec + 4.0
 	await _wait(8.0)
+	while _keeper.game_sec < settled or _kill_view_on():
+		await process_frame
 	await _grab(name)
 	var image := root.get_texture().get_image()
 	image.resize(64, 36, Image.INTERPOLATE_BILINEAR)
@@ -154,17 +174,15 @@ func _run() -> void:
 		quit(1)
 		return
 	var _changed = game.change_map(def)
+	_quiet(game)
 	await _wait(3.0)
+	_quiet(game)
 	var gate: Object = client.get("gate")
 	for i in range(480):
 		if gate == null or gate.call(&"is_open"):
 			break
 		await _wait(0.25)
-	var me = client.get("player")
-	me.health.invulnerable = true
-	for id in game.player_ids():
-		if id != me.player_id:
-			game.player_for(id).set_meta(&"bot_scripted", true)
+	_quiet(game)
 	_cam = Camera3D.new()
 	_cam.fov = 80.0
 	_cam.far = 4000.0
