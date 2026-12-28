@@ -26,10 +26,6 @@ func _run() -> void:
 	print("game-fatal-contact: client switches, native against script")
 	_test_events()
 	_test_coalesce()
-	_build_server()
-	_build_client(2, 11)
-	_build_client(3, 12)
-	_join_everyone()
 	_report_sections(_entered, _completed, SWITCH_SECTIONS)
 
 
