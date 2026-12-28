@@ -398,14 +398,14 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
-	_styles_high = _muzzles_follow(HoldTuning.build_tuned_styles(out, "high:"))
+	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
 	return _styles_high
 
 
 ## The stock people's stances: [method _build_carry_styles_tall] brought down to their shoulders. All heights are on a 1.8 m figure: the stock body
 ## is a big head on a short trunk, its shoulder at 0.83 m, its chin near 0.96 m and its eye near 1.30 m (a match body's are far higher), so the
 ## tall heights, and anything over about 0.9 m, held every gun across its face. Ready under the shoulder, muzzle down and across; aim with the
-## grip at the shoulder, the sights under the chin.
+## grip just ahead of the chin, so the sights come up to the eye.
 static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	return _styles if not _styles.is_empty() else _build_carry_styles()
 
@@ -452,26 +452,22 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 				c.kick_climb = 11.0
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
-			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+			_cap_aim(c, STOCK_PITCH_UP_DEG)
 			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
 			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
 	# Here and not on the tall set: the grips above would write over a saved row.
-	return _muzzles_follow(HoldTuning.build_tuned_styles(_styles, ""))
+	return HoldTuning.build_tuned_styles(_styles, "")
 
 
-## Where GameSpice Sim can (API 224), a long gun's or sidearm's cap holds only the grip's arc and its muzzle follows the whole look: capped
-## whole, a rifle aimed level while its body looked up. Without it the cap stays on both.
-static func _muzzles_follow(styles: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
-	if not ClassDB.class_has_method(&"GSSimFigurePose", &"carry_caps_grip"):
-		return styles
-	for kind: StringName in styles:
-		var c: Resource = styles[kind]
-		var cap: Variant = c.get(&"pitch_up")  # perf-lint: allow dynamic_call gs-player-char API by name, once per style build
-		if kind != &"heavy" and kind != &"launcher" and &"grip_pitch_up" in c and float(cap) > 0.0:
-			c.set(&"grip_pitch_up", cap)  # perf-lint: allow dynamic_call same API, once per style build
-			c.set(&"pitch_up", 0.0)  # perf-lint: allow dynamic_call same API, once per style build
-	return styles
+## A long gun's or sidearm's pitch cap. Where GameSpice Sim can (API 225) it holds only the grip's arc and the muzzle follows the whole look:
+## capped whole, a rifle aimed level while its body looked up. Without it the cap is on both.
+# hot-script: rules which pitch cap a stock style carries, once per style build
+static func _cap_aim(c: Resource, deg: float) -> void:
+	var split: bool = ClassDB.class_has_method(&"GSSimFigurePose", &"carry_caps_grip") and &"grip_pitch_up" in c
+	c.set(&"grip_pitch_up" if split else &"pitch_up", deg)  # perf-lint: allow dynamic_call gs-player-char API by name, once per style build
+	if split:
+		c.set(&"pitch_up", 0.0)  # perf-lint: allow dynamic_call same API, once per style build
 
 
 ## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
@@ -532,7 +528,7 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 			c.run_sway = Vector3(0.045, 0.035, 9.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
-		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+		_cap_aim(c, 12.0)
 		if c.id != &"sniper":
 			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew every long gun's reload and deploy at the hip,
 			# one-handed and muzzle down along the thigh (FC judge, real_match shotgun D4, smg D3/D4, rifle D6): both stay at the
