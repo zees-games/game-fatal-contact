@@ -17,7 +17,7 @@ static var _native: Object = null
 static func sync(body: Object) -> void:
 	var judge := _judge()
 	if judge != null:
-		judge.sync(_script(), TagRules, body, GSAddonApi.build_level("gs_ui") >= GLOW_LEVEL)
+		judge.sync_body(TagRules, body, GSAddonApi.build_level("gs_ui") >= GLOW_LEVEL)
 
 
 ## Puts [param body]'s overlay on or takes it off, as [method sync] judged it.
@@ -34,13 +34,10 @@ static func dress(body: Object, wears: bool) -> void:
 
 static func _judge() -> Object:
 	if _native == null:
-		_native = FcSideLoops.make_native(&"GSSimFcGlow", &"sync_team")
+		_native = FcSideLoops.make_native(&"GSSimFcGlow", &"sweep")
+		if _native != null:
+			_native.hold(preload("fc_body_glow.gd"))
 	return _native
-
-
-## This script, for gs-sim to call back.
-static func _script() -> Object:
-	return preload("fc_body_glow.gd")
 
 
 static func strip(body: Object) -> void:
@@ -64,4 +61,4 @@ static func warm(person: Node, through_walls: bool) -> Array:
 static func sync_team(bodies: Array, lod: Object) -> void:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
 	var judge := _judge()
 	if judge != null:
-		judge.sync_team(_script(), TagRules, PlayerState, bodies, lod, GSAddonApi.build_level("gs_ui") >= GLOW_LEVEL)
+		judge.sweep(TagRules, PlayerState, bodies, lod, GSAddonApi.build_level("gs_ui") >= GLOW_LEVEL)

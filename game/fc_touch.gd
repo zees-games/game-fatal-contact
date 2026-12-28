@@ -145,21 +145,23 @@ static func crosshair_kind(eye: Vector3, forward: Vector3, me: Node3D, others: A
 
 
 ## The chests of living opponents near the crosshair with no wall between, for aim assist.
+# native-twin: GSSimFcTouch.assist_targets
 static func assist_targets(eye: Vector3, forward: Vector3, me: Node3D, others: Array, space: PhysicsDirectSpaceState3D,
 		mask: int) -> PackedVector3Array:
 	var native := _judge()
 	if native == null:
 		return PackedVector3Array()
-	return native.call(&"assist_targets", eye, forward, me, others, space, mask, ASSIST_CONE_DEG, ASSIST_RANGE)
+	return native.assist_targets(eye, forward, me, others, space, mask, ASSIST_CONE_DEG, ASSIST_RANGE)
 
 
 ## gs-sim's judge, told who looks; null (logged once) without it, and then nothing is under the crosshair.
+# native-twin: GSSimFcTouch.set_viewer
 static func _judge() -> Object:
 	if not _judge_asked:
 		_judge_asked = true
 		_native = FcSideLoops.make_native(&"GSSimFcTouch", &"crosshair_kind")
 	if _native != null:
-		_native.call(&"set_viewer", TagRules.viewer_id, TagRules.viewer_team)
+		_native.set_viewer(TagRules.viewer_id, TagRules.viewer_team)
 	return _native
 
 

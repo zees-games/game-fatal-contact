@@ -84,12 +84,11 @@ func _pushes() -> bool:
 
 
 ## Tells the observer the rays [method spawn_sight] asked, as [method ray] would have.
+# native-twin: GSSimSpawnSight.tell_sight_rays
 func tell_sight_rays() -> void:
 	if not _pushes():
 		return
-	var rays: PackedVector3Array = _sight.take_rays()
-	for i in range(0, rays.size(), 3):
-		ray_observer.call(rays[i], rays[i + 1], rays[i + 2].x)
+	_sight.tell_sight_rays(ray_observer, drops_observer, drops)
 
 
 ## What the observer acts on, for native bullet flight (gs-weapon 96, the only caller). Empty for an observer not ours: then

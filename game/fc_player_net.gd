@@ -185,6 +185,7 @@ func _net_apply_input(input: GSNetInput, tick: int) -> void:
 ## whole of what a client is entitled to compute. Its shots are discarded: the server
 ## resolves hits, and a client that resolved its own would be a client that decides
 ## whether it hit.
+# native-twin: GSSimNetPlayerWork.simulate
 func _net_simulate(tick: int, delta: float) -> void:
 	if _work != null:
 		_work.simulate(self, tick, delta)

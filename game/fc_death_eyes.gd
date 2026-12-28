@@ -166,17 +166,9 @@ func running(alive: bool) -> bool:
 
 
 ## This frame's eye, gs-sim's; [param mask] is what the level is made of.
+# native-twin: GSSimDeathEyes.pose
 func pose(mask: int) -> Transform3D:
-	_query.collision_mask = mask
-	var fraction := 0.0
-	if _bone < 0:
-		var step := Engine.get_physics_frames()
-		if step != _step:
-			_step = step
-			_before = _last
-			_last = _anchor.global_transform
-		fraction = Engine.get_physics_interpolation_fraction()
-	return _native.call(&"eye", _anchor, _bone, _offset, _before, _last, fraction, _space, _query)  # perf-lint: allow dynamic_call once a frame; the library's class is only known at run time
+	return _native.pose(self, mask)
 
 
 ## Gives the lens back, and the body its head.

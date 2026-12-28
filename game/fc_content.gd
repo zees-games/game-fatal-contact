@@ -235,6 +235,7 @@ static func weapon_index(id: StringName) -> int:
 
 
 ## Every weapon's place on the wire, [method weapon_index] less one. Read only.
+# native-twin: GSSimFcRoles.wire_places
 static func weapon_places() -> Dictionary:
 	return Roles.wire_places()
 

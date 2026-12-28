@@ -39,6 +39,7 @@ static func follow(to: Node) -> void:
 
 ## The client's own prediction of one tick: somebody in a seat predicts standing still, the
 ## server is still sent what was really pressed.
+# native-twin: GSSimFcVehicleView.client_tick
 static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
 	if _walk == null:
 		_walk = FcSideLoops.make_native(&"GSSimFcVehicleView", &"client_tick")

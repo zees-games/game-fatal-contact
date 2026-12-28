@@ -89,6 +89,7 @@ func _ask(action: int) -> void:
 		client.bridge.send_request(FcEvents.Ask.VEHICLE, PackedByteArray([action]))
 
 
+# native-twin: GSSimFcVehicleView.frame
 func _process(delta: float) -> void:
 	_walk.frame(self, delta, Follow, Readout, Input_, _camera.THIRD, _camera.FIRST,
 		GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM)

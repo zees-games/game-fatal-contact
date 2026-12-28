@@ -21,7 +21,7 @@ func _drive_bots() -> void:
 	var driven: Array[FcPlayer] = []
 	var minds: Array[FcBots.Mind] = []
 	# A bot staged by a tool or a suite (`bot_scripted`) writes its own commands and is not driven.
-	_offline_bots.gather(_bots, _bot_minds, _new_mind, driven, minds)
+	_offline_bots.gather_new(_bots, _bot_minds, FcBots.Mind, driven, minds)
 	if driven.is_empty():
 		return
 	var tick := game.current_tick()
@@ -30,13 +30,6 @@ func _drive_bots() -> void:
 	_offline_bots.place(driven, FcBotThreads.think_all(game, driven, minds, tick, float(game.tick_rate)), moves)
 	FcBotSpacing.turn(game, driven, moves)
 	_offline_bots.settle(driven, moves)
-
-
-## A bot's mind, once a bot.
-func _new_mind(id: int) -> FcBots.Mind:
-	var mind := FcBots.Mind.new()
-	mind.seed = id
-	return mind
 
 
 ## Adds or removes offline bots until there are [param count], named from gs-bot's pool.

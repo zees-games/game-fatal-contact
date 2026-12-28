@@ -141,6 +141,7 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	return sees
 
 
+# native-twin: GSSimSpawnSight.tell_sight_rays
 func _tell_sight_rays() -> void:
 	var glass := game.combat.trace as FcGlassTrace
 	if glass != null:

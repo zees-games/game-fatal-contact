@@ -334,8 +334,7 @@ static func clear() -> void:
 
 	packs = PackedStringArray()
 	pack_ids.clear()
-	_wire_cache = []
-	_wire_cache_size = -1
+	_native.forget()
 	_by_role.clear()
 	config = DEFAULTS.duplicate(true)
 	_scanned = false
@@ -348,57 +347,41 @@ static func resolve(role: StringName) -> StringName:
 
 
 ## Every id that has a wire number: the append-only [method AwWeaponIds.all] (the own pack reuses them), then the packs' new ones.
+# native-twin: GSSimFcRoles.wire_ids
 static func wire_ids() -> Array[StringName]:
 	ensure()
-	# Built once per pack set: every player's pull asked for it (a 27-id array, a copy and a scan) each tick.
-	# The list only changes when the pack ids do, and a caller only reads it.
-	if _wire_cache_size == pack_ids.size() and not _wire_cache.is_empty():
-		return _wire_cache
-	var out := AwWeaponIds.all().duplicate()
-
-	for id in pack_ids:
-		if not out.has(id):
-			out.append(id)
-
-	_wire_cache = out
-	_wire_cache_size = pack_ids.size()
-	_wire_index.clear()
-	for i in out.size():
-		_wire_index[out[i]] = i
-	return out
+	return _native.wire_ids(pack_ids, _all_ids)
 
 
 ## Every id's place in [method wire_ids]. Read only.
+# native-twin: GSSimFcRoles.wire_places
 static func wire_places() -> Dictionary:
-	var _ids := wire_ids()
-	return _wire_index
+	ensure()
+	return _native.wire_places(pack_ids, _all_ids)
 
 
 ## [param id]'s place in [method wire_ids], or -1.
 static func wire_index(id: StringName) -> int:
-	var _ids := wire_ids()
-	return _wire_index.get(id, -1)
+	return wire_places().get(id, -1)
 
 
-static var _wire_cache: Array[StringName] = []
-static var _wire_cache_size: int = -1
-static var _wire_index: Dictionary = {}
+## GSSimFcRoles: the wire table and the stand-ins.
+static var _native: Object = ClassDB.instantiate(&"GSSimFcRoles")
+static var _all_ids: Array[StringName] = AwWeaponIds.all()
 
 
 ## [param id], or the weapon that stands in for it when it is out of play.
+# native-twin: GSSimFcRoles.stand_in
 static func stand_in(id: StringName) -> StringName:
 	ensure()
-	return hidden.get(id, id)
+	return _native.stand_in(hidden, id)
 
 
 ## A list of weapon ids (the gun game order) with stand-ins, each once.
+# native-twin: GSSimFcRoles.ladder
 static func ladder(ids: Array) -> Array[String]:
-	var out: Array[String] = []
-	for id: Variant in ids:
-		var now := String(stand_in(StringName(str(id))))
-		if not out.has(now):
-			out.append(now)
-	return out
+	ensure()
+	return _native.ladder(hidden, ids)
 
 
 ## Today's id for a weapon id a client remembered: the pack's `aw_` ids and the retired melee weapons.
