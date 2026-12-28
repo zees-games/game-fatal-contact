@@ -8,7 +8,9 @@ extends RefCounted
 const FcBots := preload("fc_bots.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
+const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBotState := preload("fc_bot_state.gd")
 const FcBotThinkAll := preload("fc_bot_think_all.gd")
 const FcRosterSetup := preload("fc_roster_setup.gd")
@@ -94,6 +96,9 @@ static func _tick_native() -> Object:
 		_native.setup({"bots": FcBots, "mind": FcBots.Mind, "threads": load((FcBots as Script).resource_path.get_base_dir().path_join("fc_bot_threads.gd")), "coast": FcBotCoast,
 			"state": FcBotState, "roster_setup": FcRosterSetup, "think_all": FcBotThinkAll, "think_lib": GSBotThinkAll,
 			"brain": GSBotBrain, "probe": FcFrameProbe, "walk_told": FcWalkTold, "log": GSLog,
-			"attack": GSWeaponCommand.BUTTON_ATTACK, "teleport_jump": FcBots.TELEPORT_JUMP})
+			"attack": GSWeaponCommand.BUTTON_ATTACK, "teleport_jump": FcBots.TELEPORT_JUMP, "commands": FcBotCommands,
+			"weapon_ids": AwWeaponIds, "contacts": GSBotContactTable, "cost": GSFrameCost, "phases": FcNativePhases,
+			"sprint": GSFpsCommand.BUTTON_SPRINT, "gun_beat": FcBots.GUN_CHECK_EVERY, "cook_sec": FcBots.COOK_SEC,
+			"give_up_sec": FcBots.THROW_GIVE_UP_SEC, "phase_bots": FcNativePhases.BOTS, "us_think": FcNativePhases.US_THINK})
 	return _native
 

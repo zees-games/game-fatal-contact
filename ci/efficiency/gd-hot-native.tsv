@@ -23,8 +23,6 @@ game/fc_award_store.gd::_tick::hot_gdscript	10
 game/fc_award_store.gd::_write::hot_gdscript	9
 game/fc_bot_beat.gd::beat_state::hot_gdscript	23
 game/fc_bot_beat.gd::take_back::hot_gdscript	23
-game/fc_bot_commands.gd::_sync::hot_gdscript	7
-game/fc_bot_commands.gd::act::hot_gdscript	43
 game/fc_bot_contacts.gd::_arm_gathered::hot_gdscript	19
 game/fc_bot_contacts.gd::_gather_players::hot_gdscript	17
 game/fc_bot_contacts.gd::_launch_enabled::hot_gdscript	5
@@ -52,9 +50,6 @@ game/fc_bot_rows.gd::take_cols::hot_gdscript	7
 game/fc_bot_state.gd::_hand_over::hot_gdscript	18
 game/fc_bot_state.gd::let_go::hot_gdscript	6
 game/fc_bot_state.gd::native_tiers::hot_gdscript	3
-game/fc_bot_steer.gd::steer_intent::hot_gdscript	13
-game/fc_bot_steer.gd::tell_intent::hot_gdscript	2
-game/fc_bot_steer.gd::unstrand::hot_gdscript	7
 game/fc_bot_think_all.gd::ready::hot_gdscript	1
 game/fc_bot_threads.gd::launch_default::hot_gdscript	8
 game/fc_bot_threads.gd::native_default::hot_gdscript	2
@@ -244,7 +239,6 @@ game/fc_demo_stats.gd::refresh::hot_gdscript	15
 game/fc_drops.gd::_announce_pack::hot_gdscript	6
 game/fc_drops.gd::_model::hot_gdscript	5
 game/fc_drops.gd::_process::hot_gdscript	26
-game/fc_drops.gd::_process_rows::hot_gdscript	12
 game/fc_drops.gd::_spares_of::hot_gdscript	6
 game/fc_drops.gd::_spawn::hot_gdscript	22
 game/fc_drops.gd::drawn_count::hot_gdscript	1

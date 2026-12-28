@@ -121,7 +121,7 @@ func _walk_forward(player: FcPlayer, yaw: float, start: Vector3) -> Array:
 		_game.tick({player.player_id: [move, GSWeaponCommand.new()]})
 		var here := player.controller.state.position
 		# A respawn is not a way out. The faller is a bot, and gs-bot sends one that stands still a few seconds with no way off back to a spawn
-		# (FcBots.unstrand): surf_flowing's noob room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
+		# (GSSimRosterBots.unstrand): surf_flowing's noob room, walled all round, "passed" through that on pit 5 and failed on pit 8 by timing alone.
 		var spawn_now := int(_game._spawned_tick.get(player.player_id, -1))
 		if spawn_now != spawned:
 			if deaths[0] == 0 and not in_water:

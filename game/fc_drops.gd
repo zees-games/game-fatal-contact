@@ -295,9 +295,7 @@ func takers_in(state: Object, tick: int) -> Variant:
 func tick(tick: int, players: Dictionary) -> void:
 	if not is_authority or field == null:
 		return
-	if _tick_native == null:
-		_tick_native = FcSideLoops.make_native(&"GSSimFcDrops", &"tick")
-	if _tick_native != null:
+	if _native() != null:
 		_tick_native.tick(self, _reads.ready(), tick, players)
 
 
@@ -331,31 +329,10 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 		_rows.add(id, node, from, at)
 
 
-## A drop the server says is gone: flown to its taker and counted, or simply gone.
+## A drop the server says is gone: flown to its taker and counted, or simply gone (gs-sim's [code]GSSimFcDrops[/code]).
 func mirror_taken(id: int, taker: int) -> void:
-	var known: Dictionary = _known.get(id, {})
-	_known.erase(id)
-
-	# The authority counted it when it was taken; a client counts what TAKEN tells it.
-	if not is_authority and taker != 0 and int(known.get("kind", -1)) == Kind.POINT:
-		points[taker] = int(points.get(taker, 0)) + int(known.get("value", 0))
-
-	var entry: Dictionary = _drawn.get(id, {})
-
-	if entry.is_empty():
-		return
-
-	if taker == 0:
-		_give_back(entry["node"] as Node3D, int(entry["kind"]))
-		_drawn.erase(id)
-		if _rows != null:
-			_rows.remove(id)
-		return
-
-	entry["taker"] = taker
-	entry["age"] = 0.0
-	if _rows != null:
-		_rows.take(id, taker)
+	if _native() != null:
+		_tick_native.mirror_taken(self, id, taker)
 
 
 ## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
@@ -364,27 +341,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _drawn.is_empty():
-		set_process(false)
-		return
-	if _rows != null:
-		_process_rows(delta)
+	if _native() != null:
+		_tick_native.frame(self, delta)
 
 
-## [method _process] with the rows in gs-sim: only a taken drop comes back here, for where its taker is.
-func _process_rows(delta: float) -> void:
-	var taken_rows: PackedInt64Array = _rows.step(delta)
-	for i in range(0, taken_rows.size(), 2):
-		var id := int(taken_rows[i])
-		var taker := int(taken_rows[i + 1])
-		var target: Variant = position_of.call(taker) if position_of.is_valid() else null  # perf-lint: allow dynamic_call only a taken drop, for 0.3 s
-		if target != null and _rows.fly(id, target):
-			continue
-		var entry: Dictionary = _drawn.get(id, {})  # perf-lint: allow all only a finished flight
-		if not entry.is_empty():
-			_give_back(entry["node"] as Node3D, int(entry["kind"]))
-		_drawn.erase(id)
-		_rows.remove(id)
+## gs-sim's drop loops, made on first use (a client never ticks).
+func _native() -> Object:
+	if _tick_native == null:
+		_tick_native = FcSideLoops.make_native(&"GSSimFcDrops", &"frame")
+	return _tick_native
 
 
 ## A model for a drop of [param kind]: a parked one shown again (already a child), or with cl_drop_pool 0 a new one.
@@ -419,18 +384,6 @@ func _pooled_model(kind: int) -> Node3D:
 		template = _model(kind)
 		_templates[kind] = template
 	return template.duplicate() as Node3D  # perf-lint: allow alloc only on a pool miss
-
-
-## [param node] is done with: parked hidden for the next drop, or freed (cl_drop_pool 0, or the pool full).
-func _give_back(node: Node3D, kind: int) -> void:
-	if not is_instance_valid(node):
-		return
-	var list := _spares_of(kind)
-	if not FcHitchCvars.drop_pool or list.size() >= SPARES_KEEP or node.get_parent() != self:
-		node.queue_free()
-		return
-	node.visible = false
-	list.append(node)
 
 
 ## Parks [constant SPARES_WARM] models of each kind and appends their materials to [param into], for the load

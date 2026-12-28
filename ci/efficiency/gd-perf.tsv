@@ -110,8 +110,6 @@ game/fc_drops.gd::_spawn::alloc	1
 game/fc_drops.gd::_spawn::string_build	1
 game/fc_drops.gd::describe::untyped_array	1
 game/fc_drops.gd::mirror_drop::alloc	2
-game/fc_drops.gd::mirror_taken::alloc	2
-game/fc_drops.gd::mirror_taken::untyped_array	2
 game/fc_drops.gd::packs_out::alloc	2
 game/fc_drops.gd::set_packs::alloc	1
 game/fc_drops.gd::set_packs::dynamic_call	1
