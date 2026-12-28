@@ -3,6 +3,7 @@ extends SceneTree
 ## The sky under weather and time of day in the shipped offline client: clear, rain, storm, snow, night, dusk, then clear again.
 ## `tools/weather_sky_shot.gd -- --map <id>` writes screenshots/sky/<map>_*.png. Fails (exit 1) when the last clear frame's brightness
 ## does not come back to the first one's.
+## `--from 3` goes from the first clear frame straight to frame 3, to finish a run the GPU box cut short.
 
 const FcPresentation := preload("../game/fc_presentation.gd")
 const WeatherView := preload("../game/fc_weather_view.gd")
@@ -11,6 +12,7 @@ const OUT_DIR := "res://screenshots/sky"
 
 var client: Node = null
 var _map := "cp-orange-x3"
+var _from := 1
 var _cam: Camera3D = null
 var _keeper: Keeper = null
 var _failures := 0
@@ -45,6 +47,9 @@ func _initialize() -> void:
 	var at := args.find("--map")
 	if at >= 0 and at + 1 < args.size():
 		_map = args[at + 1]
+	var from_at := args.find("--from")
+	if from_at >= 0 and from_at + 1 < args.size():
+		_from = int(args[from_at + 1])
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 	var _scratch := FcPresentation.use_scratch_settings("weather_sky_shot")
 	client = (load("res://game/fc.tscn") as PackedScene).instantiate()
@@ -179,12 +184,16 @@ func _run() -> void:
 	for node in root.find_children("*", "GSSimMatchAirView", true, false):
 		node.process_priority = _keeper.process_priority + 1
 	var first := await _shot(game, "0_clear", &"clear")
-	await _shot(game, "1_rain", &"rain", "map", 1.0, true)
-	await _shot(game, "2_storm", &"storm")
-	await _shot(game, "3_snow", &"snow")
-	await _shot(game, "4_night", &"clear", "night")
-	await _shot(game, "5_dusk", &"clear", "dusk")
-	await _shot(game, "6_dark", &"clear", "map", 0.3)
+	for step: Array in [
+		["1_rain", &"rain", "map", 1.0, true],
+		["2_storm", &"storm", "map", 1.0, false],
+		["3_snow", &"snow", "map", 1.0, false],
+		["4_night", &"clear", "night", 1.0, false],
+		["5_dusk", &"clear", "dusk", 1.0, false],
+		["6_dark", &"clear", "map", 0.3, false],
+	]:
+		if int((step[0] as String).left(1)) >= _from:
+			await _shot(game, step[0], step[1], step[2], step[3], step[4])
 	var last := await _shot(game, "7_clear_again", &"clear")
 	_check(absf(first - last) < 0.02, "clear comes back: %.3f then %.3f" % [first, last])
 	print("weather_sky_shot: %d failed" % _failures)
