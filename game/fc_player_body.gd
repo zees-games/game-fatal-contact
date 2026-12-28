@@ -67,7 +67,7 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	if yard == null or body_mesh == null or not body_mesh.is_inside_tree():
 		return null
 	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
-	if _fell and not body_mesh.visible:
+	if _fell and not body_mesh.visible and Time.get_ticks_msec() - _down_at_ms < 250:
 		return null
 	_show_whole_body()
 	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
