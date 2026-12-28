@@ -11,9 +11,6 @@ const FcWalkRows := preload("../game/fc_walk_rows.gd")
 ## --cellab N: an in-process A/B of gs-sim's binding cell (GSSimCell): every N ticks the run flips between the patched
 ## cell (side 0, notify only waiters) and upstream's notify-on-every-drop (side 1); the report splits the sections by side.
 var _cellab := 0
-## --weapab N: the same alternating A/B for gs-weapon's native hitscan spread tick (GSWeaponHitscan.native_tick):
-## side 0 ("patched") runs gs-sim's GSSimWeaponSpread, side 1 ("upstream") the GDScript tick.
-var _ab_weap := false
 ## --leanab N: the same alternating A/B for the server's lean players' loop (FcPlayer.lean_tick): side 0 ("patched") lean,
 ## side 1 ("upstream") every per-player call the long way.
 var _ab_lean := false
@@ -34,9 +31,9 @@ var _ab_net_acc := PackedInt64Array([0, 0, 0, 0])
 func _ab_begin() -> void:
 	if _cellab <= 0:
 		return
-	var need := &"GSSimWeaponSpread" if _ab_weap else &"GSSimCell"
+	var need := &"GSSimCell"
 	if not _ab_lean and not _ab_gate and not ClassDB.class_exists(need):
-		push_error("scale128: --%s needs gs-sim's %s" % ["weapab" if _ab_weap else "cellab", need])
+		push_error("scale128: --cellab needs gs-sim's %s" % need)
 		get_tree().quit(1)
 		return
 	_ab_side = 0
@@ -53,8 +50,6 @@ func _ab_set(side: int) -> void:
 		FcPlayer.lean_tick = side == 0
 	elif _ab_gate:
 		GSWeaponBehaviour.idle_gate = 1 if side == 0 else 0
-	elif _ab_weap:
-		GSWeaponHitscan.native_tick = side == 0
 	else:
 		ClassDB.class_call_static(&"GSSimCell", &"set_notify_always", side == 1)
 
@@ -102,5 +97,5 @@ func _ab_report() -> Dictionary:
 			"net_sim_ms": snappedf(_ab_net_acc[side * 2] / 1000.0 / maxi(1, _ab_net_acc[side * 2 + 1]), 0.001),
 			"sections_ms": sec,
 		}
-	var key := "leanab" if _ab_lean else ("gateab" if _ab_gate else ("weapab" if _ab_weap else "cellab"))
+	var key := "leanab" if _ab_lean else ("gateab" if _ab_gate else "cellab")
 	return {key: out}

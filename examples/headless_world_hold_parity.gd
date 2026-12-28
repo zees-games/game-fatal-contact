@@ -74,7 +74,6 @@ func _pass(batch: bool) -> Array:
 		p.global_position = Vector3(float(i) * 3.0, 0.0, 0.0)
 		p.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(StringName("arena-player-%08d" % (i + 1))))
 		var held: Node = p.held
-		held.set(&"_own_tick", true)
 		held.call(&"equip", _art(GUNS[i]))
 		held.call(&"set_ticking", false)
 		held.set_process(false)

@@ -501,8 +501,7 @@ func _record_begin() -> void:
 	GSWeaponArsenal.phase_timers = _weapon_us
 	AwWeaponRig.phase_us.fill(0)
 	AwWeaponRig.phase_calls.fill(0)
-	GSWeaponArsenal.phase_us.fill(0)
-	GSWeaponArsenal.phase_calls.fill(0)
+	GSWeaponArsenal.clear_phases()
 	if _ctl_us:
 		GSFpsController.phase_us.fill(0)
 	if _motor_us:

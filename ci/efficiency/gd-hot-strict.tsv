@@ -44,7 +44,6 @@ game/fc_bot_spacing.gd::driven::unported_gdscript	14
 game/fc_bot_spacing.gd::turn::unported_gdscript	37
 game/fc_bot_steer.gd::rest_held::unported_gdscript	6
 game/fc_bot_trigger.gd::press::unported_gdscript	8
-game/fc_bots_world.gd::release::unported_gdscript	4
 game/fc_bots_world_nav.gd::_has_ride_cache::unported_gdscript	1
 game/fc_client.gd::_draw_past_the_sky::unported_gdscript	14
 game/fc_client.gd::_present_bodies::unported_gdscript	31
@@ -148,7 +147,6 @@ game/fc_events.gd::write_taken::unported_gdscript	4
 game/fc_figure_arms.gd::step::unported_gdscript	5
 game/fc_flag_carry.gd::_floor_below::unported_gdscript	4
 game/fc_flag_carry.gd::_hold_with_arm::unported_gdscript	11
-game/fc_flag_carry.gd::_native_flight::unported_gdscript	3
 game/fc_flag_carry.gd::carried::unported_gdscript	4
 game/fc_flag_carry.gd::crouched::unported_gdscript	2
 game/fc_flag_carry.gd::hold_pose::unported_gdscript	11
@@ -182,7 +180,6 @@ game/fc_game_idle.gd::_queue_post::unported_gdscript	23
 game/fc_game_loadouts.gd::players::unported_gdscript	4
 game/fc_game_players_call.gd::_demo_leaves::unported_gdscript	9
 game/fc_game_players_call.gd::_finish_headed::unported_gdscript	11
-game/fc_game_players_call.gd::_leave_grenades::unported_gdscript	3
 game/fc_game_players_call.gd::_offer_turns::unported_gdscript	11
 game/fc_game_players_call.gd::_pc_post_held::unported_gdscript	22
 game/fc_game_players_call.gd::_run_roster_spans::unported_gdscript	5
@@ -208,7 +205,6 @@ game/fc_glove_skin.gd::_write::unported_gdscript	16
 game/fc_glove_skin.gd::repair::unported_gdscript	49
 game/fc_goal_table.gd::_read::unported_gdscript	11
 game/fc_goal_table.gd::_seat::unported_gdscript	9
-game/fc_goal_table.gd::challenge_for::unported_gdscript	17
 game/fc_goal_table.gd::nearest::unported_gdscript	3
 game/fc_goal_table.gd::played::unported_gdscript	1
 game/fc_goal_table.gd::set_played::unported_gdscript	1
@@ -224,7 +220,6 @@ game/fc_hitch_cvars.gd::value::unported_gdscript	32
 game/fc_horde.gd::note_fire::unported_gdscript	6
 game/fc_horde_rows.gd::feet::unported_gdscript	1
 game/fc_horde_rows.gd::perceive::unported_gdscript	3
-game/fc_hull_grid.gd::can_file::unported_gdscript	1
 game/fc_hull_grid.gd::files_alone::unported_gdscript	1
 game/fc_hull_sides.gd::_filed::unported_gdscript	12
 game/fc_hull_sides.gd::file::unported_gdscript	23
@@ -346,7 +341,6 @@ game/fc_native_shots.gd::_hand_nodes::unported_gdscript	9
 game/fc_native_shots.gd::_index::unported_gdscript	4
 game/fc_native_shots.gd::_owner_of::unported_gdscript	1
 game/fc_native_shots.gd::_pose::unported_gdscript	17
-game/fc_native_shots.gd::_pose_by_rows::unported_gdscript	30
 game/fc_native_shots.gd::_put_basis::unported_gdscript	13
 game/fc_native_shots.gd::_rebuild::unported_gdscript	72
 game/fc_native_shots.gd::_v::unported_gdscript	1
@@ -409,7 +403,6 @@ game/fc_objective_feed.gd::may_have::unported_gdscript	1
 game/fc_objective_feed.gd::step::unported_gdscript	16
 game/fc_objectives.gd::_cp_wire_text::unported_gdscript	10
 game/fc_objectives.gd::_player_keys::unported_gdscript	8
-game/fc_objectives.gd::_step_flags::unported_gdscript	2
 game/fc_objectives.gd::carrier_ids::unported_gdscript	7
 game/fc_objectives.gd::ctf_wire_text::unported_gdscript	15
 game/fc_objectives.gd::tick::unported_gdscript	20
@@ -465,10 +458,8 @@ game/fc_projectiles.gd::_passes_at_launch::unported_gdscript	5
 game/fc_projectiles.gd::_passes_every_team_mate::unported_gdscript	4
 game/fc_projectiles.gd::_sticks::unported_gdscript	6
 game/fc_projectiles.gd::accept::unported_gdscript	2
-game/fc_projectiles.gd::enter::unported_gdscript	8
 game/fc_projectiles.gd::in_flight::unported_gdscript	4
 game/fc_projectiles.gd::launch::unported_gdscript	13
-game/fc_projectiles.gd::push_contact::unported_gdscript	5
 game/fc_props.gd::release_player::unported_gdscript	9
 game/fc_quick_nade.gd::last_after::unported_gdscript	5
 game/fc_quiet_peers.gd::heard::unported_gdscript	10
@@ -492,7 +483,6 @@ game/fc_rust_shots.gd::offer::unported_gdscript	2
 game/fc_rust_shots.gd::shown_to::unported_gdscript	1
 game/fc_rust_tick.gd::_runs::unported_gdscript	8
 game/fc_rust_tick.gd::add_cvar::unported_gdscript	5
-game/fc_rust_tick.gd::wants_loop::unported_gdscript	1
 game/fc_rust_weapons.gd::_add_orders::unported_gdscript	6
 game/fc_rust_weapons.gd::_take_waiting::unported_gdscript	2
 game/fc_rust_weapons.gd::arm::unported_gdscript	4
@@ -500,7 +490,6 @@ game/fc_rust_weapons.gd::can_run::unported_gdscript	1
 game/fc_rust_weapons.gd::order::unported_gdscript	17
 game/fc_rust_weapons.gd::script_turn::unported_gdscript	2
 game/fc_rust_weapons.gd::take_orders::unported_gdscript	2
-game/fc_rust_weapons.gd::throwers::unported_gdscript	5
 game/fc_score_wire.gd::score_body::unported_gdscript	1
 game/fc_score_wire.gd::scores_moved::unported_gdscript	5
 game/fc_score_wire.gd::sides_moved::unported_gdscript	5
@@ -509,12 +498,8 @@ game/fc_services.gd::announce::unported_gdscript	2
 game/fc_services.gd::notice::unported_gdscript	2
 game/fc_sever.gd::_ready_native::unported_gdscript	10
 game/fc_sever.gd::parts::unported_gdscript	21
-game/fc_shot_stats.gd::_classify_miss::unported_gdscript	11
 game/fc_shot_stats.gd::_file::unported_gdscript	14
 game/fc_shot_stats.gd::_file_miss::unported_gdscript	5
-game/fc_shot_stats.gd::_judge::unported_gdscript	12
-game/fc_shot_stats.gd::_resolved::unported_gdscript	23
-game/fc_shot_stats.gd::_stopped_short::unported_gdscript	1
 game/fc_shot_stats.gd::row::unported_gdscript	8
 game/fc_shot_stats.gd::total::unported_gdscript	8
 game/fc_sim_host.gd::_end_child::unported_gdscript	5
@@ -601,7 +586,6 @@ game/fc_vehicle_input.gd::flies::unported_gdscript	1
 game/fc_vehicle_input.gd::native::unported_gdscript	1
 game/fc_vehicle_input.gd::probe_rider::unported_gdscript	4
 game/fc_vehicle_input.gd::seat_pose::unported_gdscript	1
-game/fc_vehicle_input.gd::walk::unported_gdscript	8
 game/fc_vehicle_people.gd::_choose::unported_gdscript	11
 game/fc_vehicle_people.gd::_give_up::unported_gdscript	2
 game/fc_vehicle_people.gd::_made::unported_gdscript	1
@@ -759,11 +743,7 @@ maps/fc_map_mode_audit.gd::spawn_points::unported_gdscript	5
 maps/fc_map_mode_audit.gd::switched_off_teleports::unported_gdscript	6
 maps/fc_map_mode_audit.gd::top_spawn_height::unported_gdscript	5
 maps/fc_map_mode_audit.gd::unplayable::unported_gdscript	25
-maps/fc_map_paint.gd::_fallback::unported_gdscript	7
-maps/fc_map_paint.gd::_material::unported_gdscript	13
-maps/fc_map_paint.gd::box::unported_gdscript	4
 maps/fc_map_paint.gd::colour_of::unported_gdscript	12
-maps/fc_map_paint.gd::ground::unported_gdscript	3
 maps/fc_map_paint.gd::role_of::unported_gdscript	15
 maps/fc_map_paint.gd::zone_colour::unported_gdscript	9
 maps/fc_map_routes_and_dm_box.gd::_floor_at::unported_gdscript	1

@@ -167,9 +167,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			# --fine 1: FcFrameProbe.fine for the recording, so the sections split tick_players, bots and the world (laps).
 			"--fine": _fine = args[i + 1] != "0"
 			"--cellab": _cellab = int(args[i + 1])
-			"--weapab":
-				_cellab = int(args[i + 1])
-				_ab_weap = _cellab > 0
 			"--leanab":
 				_cellab = int(args[i + 1])
 				_ab_lean = _cellab > 0
@@ -342,7 +339,6 @@ func _report(extra: Dictionary) -> void:
 	out.merge(extra)
 	out.merge(_ab_report())
 	out["idle_gate"] = GSWeaponBehaviour.idle_gate
-	out["idle_gate_misses"] = GSWeaponBehaviour.idle_gate_misses
 	# Hull gathers gs-sim's hull world answered in the motor tick (no script call), and the pair calls it made.
 	var arena := get_tree().root.find_child("Arena", true, false)
 	var world: Object = arena.get(&"_hull_world") if arena != null else null
@@ -472,8 +468,7 @@ func _begin_record() -> void:
 	FcFrameProbe._sections.clear()
 	AwWeaponRig.phase_us.fill(0)
 	AwWeaponRig.phase_calls.fill(0)
-	GSWeaponArsenal.phase_us.fill(0)
-	GSWeaponArsenal.phase_calls.fill(0)
+	GSWeaponArsenal.clear_phases()
 	if (GSBotBrain as GDScript).get(&"phase_timers"):
 		var b_us: PackedInt64Array = (GSBotBrain as GDScript).get(&"phase_us")
 		b_us.fill(0)
@@ -603,8 +598,7 @@ func _serve_measure(module: FcModule, made: int, add_ms: float) -> void:
 		"net_send_ms_per_tick": snappedf((int(after[&"server_send_usec"]) - int(before[&"server_send_usec"])) / 1000.0 / nt, 0.001),
 		"net_ticks": nt, "snapshot_every_ticks": net.config.ticks_per_snapshot(),
 		"snapshot_hz": net.config.snapshot_rate, "entities": net.registry.all().size(),
-		# Whether gs-sim's hitscan spread tick is loaded: false with a gs-sim build older than its weapon module, where
-		# every weapon tick runs the GDScript fallback (--weapab toggles GSWeaponHitscan.native_tick on top of this).
+		# Whether gs-sim's hitscan spread tick is loaded.
 		"weapon_native_loaded": ClassDB.class_exists(&"GSSimWeaponSpread"),
 		"census": _census(game, null),
 	})

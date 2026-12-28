@@ -8,7 +8,7 @@
 #   sudo -u gamedev tools/engaged_bench.sh "16" 5 -- --threads 0   extra scale128 flags after --
 #   PIN=2-5 ...                                                    pins the run's threads to those cores
 #
-# For a code change, prefer an in-process A/B (scale128's --weapab/--leanab/--gateab style flags): both sides share
+# For a code change, prefer an in-process A/B (scale128's --leanab/--gateab style flags): both sides share
 # the host's load, which a run-to-run spread on a shared box does not. Raw lines go to $OUT (default engaged-<date>.jsonl).
 set -uo pipefail
 cd "$(dirname "$0")/.."
