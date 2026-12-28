@@ -5,7 +5,8 @@ extends Node3D
 ## `fc_air.gd` says what the weather is and how old it is; this turns it into the gs_weather nodes. A client makes one
 ## at its first level; gs-sim's GSSimMatchAirView drives them each drawn frame. The snow cover reads a map only when it snows.
 
-const SnowCover := preload("fc_snow_cover.gd")
+## Imported maps' light is baked into this shader; its surfaces take snow all the same.
+const MAP_SHADER: Shader = preload("../maps/fc_bsp_lightmapped.gdshader")
 ## gs-weather 5; an older one draws no puddles.
 const PUDDLE_SHADER := "res://addons/gs_weather/runtime/gs_puddle_cover.gdshader"
 
@@ -74,11 +75,13 @@ func _ready() -> void:
 	_weather.name = "Weather"
 	_weather.fade_in = 2.0
 	add_child(_weather)
-	_snow = SnowCover.new()
+	_snow = GSSnowCover.new()
 	_snow.name = "SnowCover"
+	_snow.snow_shaders = [MAP_SHADER]
 	add_child(_snow)
 	if ResourceLoader.exists(PUDDLE_SHADER):
-		var puddles := SnowCover.new()
+		var puddles := GSSnowCover.new()
+		puddles.snow_shaders = [MAP_SHADER]
 		if &"cover_shader" in puddles:
 			puddles.name = "PuddleCover"
 			puddles.set(&"cover_shader", load(PUDDLE_SHADER))
