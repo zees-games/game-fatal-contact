@@ -17,8 +17,6 @@ var flashes: AwShotFx = null
 var arms: GSPlayerViewArms = null
 
 var _grip: GSViewGrip = null
-## Returns [key, look] of the killer now playing; unset draws a stock person.
-var killer_look_fn: Callable = Callable()
 var _boxes: Dictionary = {}
 ## Whose look [member arms] was built with; it parks under that key, so a kill by the same person reuses the rig.
 var _arms_key := ""
