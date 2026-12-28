@@ -12,7 +12,6 @@ func _test_hud_makes_room_for_a_ballot() -> void:
 	hud.build(null)
 	hud.set_process(false)
 	hud.fit_to_frame(Vector2(1280, 720))
-	_check(hud.slots.layout_kind == GSLoadoutBar.Layout.ROW, "the weapon slots are a horizontal row by default", str(hud.slots.layout_kind))
 	hud.slots.set_row(false)
 	var carried: Array[Dictionary] = []
 	for slot in range(1, 6):

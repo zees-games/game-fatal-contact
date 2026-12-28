@@ -237,9 +237,8 @@ static func _add_chat_and_comfort(s: GSSettingsSchema) -> void:
 
 	FcRadarRules.declare_settings(s)
 
-	# The carried weapons: a horizontal row of rendered models, or the vertical stack of silhouettes.
-	s.add(GSSettingsDef.choice(&"hud_slot_layout", &"row", [&"row", &"stack"], &"hud")
-		.with_description("The weapons you carry, bottom right: a horizontal row, or a vertical list."))
+	# The carried weapons, bottom right: a horizontal row of rendered models, or the vertical stack of silhouettes.
+	s.add(GSSettingsDef.choice(&"hud_slot_layout", &"row", [&"row", &"stack"], &"hud").with_description("The weapons you carry: a horizontal row, or a vertical list."))
 
 	# The key list at the left: shown for the first seconds after the first spawn, always, or never.
 	s.add(GSSettingsDef.choice(&"hud_key_hints", &"first", [&"first", &"always", &"off"], &"hud")

@@ -11,8 +11,8 @@ const RENDER := Vector2i(384, 160)
 const SETTLE_FRAMES := 2
 
 ## model path -> its SubViewport, or null for one that keeps its sprite; and the frame each was built in.
-var _views: Dictionary = {}
-var _built_at: Dictionary = {}
+var _views: Dictionary[String, SubViewport] = {}
+var _built_at: Dictionary[String, int] = {}
 var _built_frame := -1
 
 
