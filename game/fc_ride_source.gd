@@ -21,7 +21,7 @@ func begin_tick() -> bool:
 
 
 ## Before any of [param _ids] in [param _players] simulates a tick [method begin_tick] answered true for.
-func before_all(_ids: Array, _players: Dictionary) -> void:
+func before_all(_ids: Array[int], _players: Dictionary) -> void:
 	pass
 
 

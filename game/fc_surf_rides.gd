@@ -123,48 +123,24 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 	rng = GSRandomStream.new(ride_config.seed)
 	_replay_course = ReplayCourse.new()
 	watch = FcSideLoops.make_native(&"GSSimFcRideWatch", &"before")
-	_native = FcSideLoops.make_native(&"GSSimFcRides", &"begin_tick")
+	_native = FcSideLoops.make_native(&"GSSimFcRides", &"set_map")
+	if _native != null:
+		_native.world_for = FcBots.world_for
 	return GSResult.success(self)
 
 
 ## Keys the recorder and the book to the game's current map, with its mesh once baked.
+# native-twin: GSSimFcRides.set_map
 func set_map(p_map: FcSurf.FcMap, p_nav: GSBotNav) -> void:
-	map = p_map
-	nav = p_nav
-	if watch != null:
-		watch.clear()
-	_courses.clear()
-	_floors.clear()
-	_edge_keys.clear()
-	_edge_courses.clear()
-	_dirty.clear()
-	_attached = false
-	_sim = null
-	var id := String(p_map.id)
-	var version := str(p_map.call(&"effective_content_version")) if p_map.has_method(&"effective_content_version") else "0"
-	recorder.set_map(id, version)
-	book.set_map(id, version)
+	if _native != null:
+		_native.set_map(self, p_map, p_nav)
 
 
 ## Lets go of everything that points back at this object, so it frees when the game does.
+# native-twin: GSSimFcRides.release
 func release() -> void:
-	if recorder != null:
-		recorder.include_fn = Callable()
-	if _sim != null:
-		_sim.oracle = Callable()
-	_job = null
-	harvest = null
-	_sim = null
-	_replay_course = null
-	book = null
-	recorder = null
-	store = null
-	game = null
-	nav = null
-	map = null
-	if watch != null:
-		watch.clear()
-	_courses.clear()
+	if _native != null:
+		_native.release(self)
 
 
 ## True while recording would happen now.
@@ -174,55 +150,37 @@ func is_on() -> bool:
 
 # --- Recording -----------------------------------------------------------------------
 
-## The bots' world, for [code]GSSimFcRides[/code].
-func _world() -> Object:
-	return FcBots.world_for(game)
-
-
 ## Once a tick, before the players' loop: follows the map and the bots' mesh, then answers whether the rides record
 ## ([method is_on]).
+# native-twin: GSSimFcRides.begin_tick
 func begin_tick() -> bool:
-	return _native != null and _native.call(&"begin_tick", self)
+	return _native != null and _native.begin_tick(self)
 
 
 ## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
 ## stands, which is what its command is judged from.
-func before_all(ids: Array, players: Dictionary) -> void:
-	watch.before(ids, players)
+# native-twin: GSSimFcRides.before_all
+func before_all(ids: Array[int], players: Dictionary) -> void:
+	_native.before_all(self, ids, players)
 
 
 ## Player [param id] left an island, from the standing state [param from]: whether its ride is being recorded.
+# native-twin: GSSimFcRides.ride_began
 func ride_began(id: int, from: GSFpsState) -> bool:
-	if not recorder.begin(id, KIND, "", encode_state(from)).ok:
-		return false
-	begun += 1
-	return true
+	return _native.ride_began(self, id, from)
 
 
 ## Player [param id]'s ride came to nothing.
+# native-twin: GSSimFcRides.ride_dropped
 func ride_dropped(id: int, reason: String) -> void:
-	recorder.cancel(id)
-	_discard(reason)
+	_native.ride_dropped(self, id, reason)
 
 
 ## Player [param id] came to rest on floor [param to] after a ride from floor [param from]; [param far] when it is
 ## more than a hop between neighbouring floors.
+# native-twin: GSSimFcRides.ride_ended
 func ride_ended(id: int, from: int, to: int, far: bool) -> void:
-	if to == from or not far:
-		recorder.cancel(id)
-		_discard("same floor" if to == from else "short")
-		return
-	var key := "%d>%d" % [from, to]
-	if recorder.end(id, "landed", key).ok:
-		kept += 1
-		_dirty[key] = true
-	else:
-		_discard("not kept")
-
-
-func _discard(reason: String) -> void:
-	discarded += 1
-	why_not[reason] = int(why_not.get(reason, 0)) + 1
+	_native.ride_ended(self, id, from, to, far)
 
 
 ## The island that names [param island]'s floor: a floor a kerb splits is one place to a rider.
@@ -387,9 +345,10 @@ static func decode_state(data: Dictionary) -> GSFpsState:
 # --- Harvesting on a running server ----------------------------------------------------
 
 ## Call every frame: writes the recorder's queue, and when a key has new recordings replays them a slice at a time.
+# native-twin: GSSimFcRides.process
 func process(delta: float) -> void:
 	if _native != null:
-		_native.call(&"process", self, delta)
+		_native.process(self, delta)
 
 
 func _start_job() -> void:
