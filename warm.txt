@@ -14,7 +14,6 @@ addons/fc_weapons/aw_grenade_fx.gd
 addons/gs_weapon/grenade/gs_grenade_rules.gd
 addons/fc_weapons/view/aw_gun_cues.gd
 addons/fc_weapons/view/aw_hands_frame.gd
-addons/fc_weapons/view/aw_minigun_spin.gd
 addons/fc_weapons/art/aw_model_cache.gd
 addons/fc_weapons/content/aw_pack_roles.gd
 addons/fc_weapons/content/aw_pack_scan.gd
