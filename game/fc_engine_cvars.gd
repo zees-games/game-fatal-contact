@@ -30,7 +30,7 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotSpacing.radius = new_value.to_float())
-	# GameSpice Game's switches for the addons' own fast paths (bot_native*, motor_native*, ragdoll_native, net_pack_native);
+	# GameSpice Game's switches for the addons' own fast paths (motor_native*, ragdoll_native, net_pack_native);
 	# motor_native_tick reads FcPlayerStack._static_init's default, on.
 	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()

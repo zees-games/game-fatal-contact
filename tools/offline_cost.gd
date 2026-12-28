@@ -37,7 +37,6 @@ func _ready() -> void:
 			"--solid": _solid = int(args[i + 1]) != 0
 			"--prof": GSFpsPhysicsBody.profile = int(args[i + 1]) != 0
 			"--physoff": _physoff = int(args[i + 1]) != 0
-			"--target-first": (GSBotBrain as Script).set(&"target_first", int(args[i + 1]) != 0)
 			"--near": preload("../game/fc_bots.gd").think_near = float(args[i + 1])
 			"--every": preload("../game/fc_bots.gd").think_every = int(args[i + 1])
 			"--tier-above": preload("../game/fc_bots.gd").tiers.above = int(args[i + 1])

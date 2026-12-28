@@ -139,9 +139,6 @@ func _ready() -> void:
 	if args.has("ragdoll-native"):
 		# By name: the bench also runs against a gs-player-char older than the switch.
 		(GSPlayerRagdoll as Script).set(&"native_pose", int(args["ragdoll-native"]) != 0)
-	if int(args.get("target-first", 1)) == 0:
-		# By name: the bench also runs against a gs-bot older than the switch.
-		(GSBotBrain as Script).set(&"target_first", false)
 	_ablate = String(args.get("ablate", "")).split(",", false)
 	var cuts := preload("../game/fc_render_cuts.gd")
 	cuts.gun_range = float(args.get("cut-gun-range", 0.0))

@@ -41,7 +41,7 @@ static func steer_intent(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 	tell_intent(mind)
 	var intent: GSBotIntent = mind.t_intent
 	if mind.brain != null:
-		FcNativePhases.tally(FcNativePhases.BOTS, mind.brain.aim.is_native())
+		FcNativePhases.tally(FcNativePhases.BOTS, true)
 	if unstrand(bot, mind, intent) and bot.controller != null:
 		# The respawn turned the body to the spawn's view; the brain's aim was for the old place. Commanding that aim would snap the view the whole gap in one tick (headless_bots.medium, 8586 deg/s), so the tick holds the view the spawn gave.
 		intent.yaw = bot.controller.state.yaw
