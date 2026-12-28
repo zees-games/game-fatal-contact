@@ -36,7 +36,7 @@ const FcVote := preload("../game/fc_vote.gd")
 ## Exits non-zero on any failure.
 
 const SECTIONS := 44
-const CHECKS := 586
+const CHECKS := 589
 
 var _entered := 0
 var _completed := 0
