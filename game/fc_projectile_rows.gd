@@ -33,6 +33,8 @@ func _init() -> void:
 	_blocked_fn = _blocked
 	# A grenade too slow to hop off the floor rolls along it.
 	native.call(&"set_roll", ROLL_IMPACT, ROLL_KEEP)
+	# Every sweep is made there, also before a layer has named its combat manager.
+	native.call(&"set_combat", null, 0.12, 0.5, 0.05)
 
 
 ## The id of the next projectile handed over.
