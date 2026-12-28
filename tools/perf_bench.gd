@@ -143,9 +143,6 @@ func _ready() -> void:
 		# By name: a no-op against an fc-weapons older than the switch.
 		(AwWorldModel as Script).set(&"person_carry", false)
 	_sim_lane_flags()
-	if args.has("ragdoll-native"):
-		# By name: the bench also runs against a gs-player-char older than the switch.
-		(GSPlayerRagdoll as Script).set(&"native_pose", int(args["ragdoll-native"]) != 0)
 	if int(args.get("target-first", 1)) == 0:
 		# By name: the bench also runs against a gs-bot older than the switch.
 		(GSBotBrain as Script).set(&"target_first", false)
