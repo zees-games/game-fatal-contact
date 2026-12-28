@@ -67,6 +67,12 @@ const LOADOUT_COMMAND_SCRIPT := "res://addons/gs_loadout/integrations/gs_loadout
 ## A client behind a loading cover sets this and calls [method build_map_io_async], so the movers are not one long frame.
 var defer_map_io := false
 
+## Seconds a control point or flag map holds its gates before the attack (`mp_setuptime`): -1 the map's own, 0 none.
+var setup_sec := -1.0
+
+## The tick that setup ends on, which holds the objectives until then; 0 for none. The host's ([code]fc_map_round.gd[/code]).
+var setup_until := 0
+
 ## Server bot session ids start here; stats and progress never count them.
 const BOT_SESSION_BASE := 900_000_000
 

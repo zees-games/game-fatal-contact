@@ -140,7 +140,7 @@ static func _draw_plan(drawn: Node3D, id: String, got: GSResult) -> Dictionary:
 		child.free()
 	var surfaces := FcPaths.rebase("res://assets/surfaces")
 	var options := {
-		"props": true, "phys_props": drawn.get_meta(&"phys_props", []),
+		"props": true, "phys_props": drawn.get_meta(&"phys_props", []), "followers": not (got.value.manifest.get("movers", []) as Array).is_empty(),  # drawn by game/fc_map_io.gd
 		# Folded after FC trims the small ones (fc_prop_shadows.gd), or the fold keeps their shadows.
 		"prop_shadow": _PropShadows.fold_in_world(),
 		"mark": func(label: String) -> void: FcLoadTimeline.mark(label),

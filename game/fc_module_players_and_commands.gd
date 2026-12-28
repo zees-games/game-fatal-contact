@@ -141,6 +141,10 @@ func _add_match_cvars() -> void:
 			_apply_match_limits()
 			log_info("freeze time changed", {"countdown_sec": game.match_node.rules.countdown_sec})
 	)
+	add_cvar(
+		"mp_setuptime", str(game.setup_sec), "Seconds a control point or flag map holds its gates each round; 0 none, -1 the map's own",
+		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY
+	).with_min(-1.0).changed.connect(func(_old: String, new_value: String) -> void: game.setup_sec = new_value.to_float())
 
 
 ## Puts the game's limits on the running match and tells every client: MATCH carries the

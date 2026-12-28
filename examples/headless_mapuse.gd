@@ -164,9 +164,9 @@ func _test_bodies_and_plain(mio: Object, world: GSMapWorld, player: Object, game
 ## A round timer's setup gates open as the world is built (the arena has no setup phase of its own).
 func _test_end_setup(mio: Object, world: GSMapWorld) -> void:
 	var probe := world.io.spawn_record({"classname": "math_counter", "targetname": "setup_probe", "pairs": [], "outputs": []}) as GSMapCounter
-	var _t := world.io.spawn_record({"classname": "team_round_timer", "pairs": [], "outputs": [
+	var _t := world.io.spawn_record({"classname": "team_round_timer", "pairs": [["setup_length", "60"]], "outputs": [
 		{"output": "OnSetupFinished", "target": "setup_probe", "input": "Add", "param": "1", "delay": 0.0, "times": -1}]})
-	mio.end_setup()
+	mio.rounds.open()
 	_check(probe.value == 1.0, "a round timer's setup-finished outputs are fired, so setup gates open", str(probe.value))
 
 

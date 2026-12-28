@@ -8,10 +8,14 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcMapRound := preload("fc_map_round.gd")
+const Barriers := preload("fc_team_barriers.gd")
 
 ## The host's clock source and the client's mirror of it.
 var world: GSMapWorld = null
 var use: GSMapUse = null
+## The map's rounds: its setup phase, its fresh start each round, its capture outputs.
+var rounds: FcMapRound = null
 var transport: GSMapStateTransport = GSMapStateTransport.new()
 var is_authority := true
 var game = null
@@ -76,8 +80,12 @@ static func _plan(game) -> Dictionary:
 	if game.is_authority:
 		hooks["send_fn"] = node.transport.send
 	var surfaces := FcPaths.rebase("res://assets/surfaces")
+	var turned := (mesh.manifest.get("entities", []) as Array).any(func(rec: Dictionary) -> bool: return str(rec.get("classname", "")).begins_with("dod_"))
 	return {"node": node, "mesh": mesh, "hooks": hooks, "options": {
 		"movers_only": true, "environment": false, "props": false, "sounds": false,
+		# The panels that ride a door; the drawn world leaves them out (maps/fc_bsp_map.gd _draw_plan).
+		"followers": true,
+		"layers": Barriers.layers(turned),
 		"draw": not GSPlatform.is_headless(), "authoritative": game.is_authority,
 		"rate": game.tick_rate, "map_id": String(map.id),
 		"surfaces_root": surfaces if DirAccess.dir_exists_absolute(surfaces) else GSMapSurfaces.DEFAULT_ROOT,
@@ -100,21 +108,12 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	node.transport.flush_on(node.world.io)
 	use_rules.attach(node.world)
 	node.use = use_rules
-	if game.is_authority:
-		node.end_setup()
+	node.rounds = FcMapRound.new(game, node)
 	var root: Variant = game.map.collision_root
 	if root is Node and is_instance_valid(root):
 		var _released := FcBspMap.release_mover_hulls(root, node.world)
 	GSLog.debug(CHANNEL, "movers built", {"map": String(game.map.id), "authority": game.is_authority})
 	return node
-
-
-## A TF map holds its spawns shut (gate doors, a toggled clip over the exit) until its round timer's setup ends.
-## The arena has no setup phase and no such timer, so the timer's outputs are fired once, as the world is built.
-func end_setup() -> void:
-	for e: GSMapEntity in world.io.entities:
-		if e.classname == "team_round_timer":
-			var _fired: GSResult = world.io.raise(e.index, "OnSetupFinished")
 
 
 ## The host runs the logic one tick with the living players as the bodies movers carry, push and crush.
@@ -157,6 +156,7 @@ func own_filtered_hurts(mechanics: FcMap.FcMapMechanics) -> void:
 
 ## The team number the map's filters speak (Source's 2 red, 3 blue; swapped on a Day of Defeat map) for one of this game's sides,
 ## by the spawn tag that sends the side to its own end of the map; 0 for a free-for-all and for a side with no such end, so a filter on a team asks nothing of them.
+# hot-script: rules asked when a point, flag or round changes, never in a tick
 func source_team_of(team_id: int) -> int:
 	if team_id == 0 or game == null:
 		return 0

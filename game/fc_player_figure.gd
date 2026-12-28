@@ -451,6 +451,10 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
 			c.swap_grip = Vector3(0.15, 0.46, -0.18)
 			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
+			if c.id == &"sniper":
+				# Dipped a little from the ready, not hung: at 50 degrees down the Rail Rifle deployed aimed at the floor.
+				c.swap_grip = Vector3(0.12, 0.74, -0.23)
+				c.swap_turn = Vector3(-6.0, 30.0, 75.0)
 			if c.id == &"rifle":
 				# The addon's rifle climbs 13 degrees a shot, which put a run aimed up at 22-23 degrees, the line it has to stay under.
 				c.kick_climb = 11.0

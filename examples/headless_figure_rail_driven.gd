@@ -17,6 +17,9 @@ const MAX_RAIL_UP_DEG := 25.0
 ## A sprint is an upright run: the hips at least this share of their standing height (a deep crouch-lunge with the knee near
 ## the floor is not a sprint).
 const MIN_SPRINT_HIPS := 0.85
+## Ticks the sprint key has been down before the hips are judged as a sprint's: the figure is told a tick later and eases in
+## over GSHumanoidFigure.SPRINT_SECONDS (0.2 s), and until then it is still the run it was.
+const SPRINT_IN_TICKS := 14
 ## Nothing of the carried gun more than this share of the standing hips below the drawn hips: a gun hung muzzle-down by the knees, or a stock through
 ## the thigh, reaches below it (sprint judge D3, D4; crouch judge D2). Measured from the drawn hips, not the floor: a slide or a deep crouch lowers
 ## the whole body, and the gun with it.
@@ -129,7 +132,7 @@ func _drive(target: FcPlayer, id: StringName, action: String, place: String, at:
 		var hips: float = m.hips / stand_hips
 		var low: float = m.low / stand_hips
 		worst.low = minf(worst.low, low - hips)
-		var sprinting: bool = action == "sprint" and target.controller.state.sprinting and not target._drawn_sliding(target.controller.state)
+		var sprinting: bool = action == "sprint" and t >= SETTLE_TICKS + SPRINT_IN_TICKS and target.controller.state.sprinting and not target._drawn_sliding(target.controller.state)
 		if sprinting:
 			worst.hips = minf(worst.hips, hips)
 			worst.knee = minf(worst.knee, m.knee)

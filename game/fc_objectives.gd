@@ -247,6 +247,8 @@ func _announce_flag(team: int, what: StringName, data: Dictionary) -> void:
 	if not game.is_authority:
 		return
 	var who := str(data.get("by", ""))
+	if _map_round() != null:
+		_map_round().flag(team, what, who)
 	var text := ""
 	match what:
 		&"taken":
@@ -267,6 +269,8 @@ func _announce_flag(team: int, what: StringName, data: Dictionary) -> void:
 
 func _on_ctf_ended(winner: int, reason: StringName) -> void:
 	GSLog.info(CHANNEL, "ctf ended", {"winner": winner, "reason": str(reason)})
+	if _map_round() != null:
+		_map_round().won(winner)
 
 
 ## The replicated state as JSON text when it changed (or every two seconds), else "". The bridge sends it.
@@ -318,6 +322,9 @@ var _cp_owners := {}
 func _connect_cp() -> void:
 	if not manager.objective_completed.is_connected(_on_cp_captured):
 		manager.objective_completed.connect(_on_cp_captured)
+	if not manager.objective_started.is_connected(_on_cp_started):
+		manager.objective_started.connect(_on_cp_started)
+		manager.objective_interrupted.connect(_on_cp_broken)
 	if not manager.all_captured.is_connected(_on_cp_swept):
 		manager.all_captured.connect(_on_cp_swept)
 	if not game.match_state_changed.is_connected(_on_cp_match_state):
@@ -337,6 +344,8 @@ func _on_cp_captured(id: StringName, team: int, by: String) -> void:
 	if layout != CP:
 		return
 	_cp_last_by = by
+	if _map_round() != null:
+		_map_round().captured(id, team, by)
 	if by != "" and game.match_node != null:
 		game.match_node.report_objective(by, &"cp_captures", game.current_tick(), 0)
 	var obj := manager.objective(id)
@@ -350,11 +359,28 @@ func _on_cp_captured(id: StringName, team: int, by: String) -> void:
 	game.cp_seen.emit(&"captured", id, team)
 
 
+func _on_cp_started(id: StringName, team: int, by: String) -> void:
+	if layout == CP and _map_round() != null:
+		_map_round().capturing(id, team, by, true)
+
+
+func _on_cp_broken(id: StringName, team: int, _why: StringName) -> void:
+	if layout == CP and _map_round() != null:
+		_map_round().capturing(id, team, "", false)
+
+
+## The converted map's own logic, which hears what the objectives do; null on a client and on a map with none.
+func _map_round() -> Variant:
+	return game.map_io.rounds if game.is_authority and game.map_io != null else null
+
+
 ## One side holds every point: the round's one point, credited to the last capper when they are on that side.
 func _on_cp_swept(team: int) -> void:
 	if layout != CP or not game.is_authority:
 		return
 	GSLog.info(CHANNEL, "control points swept", {"team": team, "by": _cp_last_by})
+	if _map_round() != null:
+		_map_round().won(team)
 	game.ctf_announced.emit("%s holds every point" % _side_name(team))
 	game.cp_seen.emit(&"swept", &"", team)
 	var by := _cp_last_by if _cp_last_by.is_valid_int() and game.team_of(int(_cp_last_by)) == team else ""
@@ -611,7 +637,7 @@ func tick(delta: float) -> void:
 		# Sub-spans of the sim host's w_objectives (`--sim_sections 2`): 0 and one test each outside a recording.
 		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		_feed.bits = -1
-		ctf.advance(game.current_tick(), game.match_node != null and game.match_node.is_live())
+		ctf.advance(game.current_tick(), game.match_node != null and game.match_node.is_live() and game.current_tick() >= game.setup_until)
 		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_advance", t_lap)
 		if game.is_authority:
 			if _feed.may_have(FcObjectiveFeed.DROPPED) or not flag_motion.is_empty():
@@ -628,7 +654,7 @@ func tick(delta: float) -> void:
 	# nobody was allowed to make, and warmup is when everybody is standing on
 	# everything.
 	if game.match_node != null:
-		manager.set_live(game.match_node.is_live())
+		manager.set_live(game.match_node.is_live() and game.current_tick() >= game.setup_until)
 
 	manager.advance(game.current_tick())  # no flags here: only capture the flag has them, and it returned above
 
