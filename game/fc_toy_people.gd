@@ -2,14 +2,14 @@ extends RefCounted
 
 ## The players against the map's loose toys (balls, cones), the whole roster a call: gs-sim reads where everybody living
 ## stands off their rows ([code]GSSimLivingPlayers.note_walkers[/code]) and gs-props pushes the toys they walk into;
-## [code]GSSimToyShots[/code] finds the toys the tick's shots meet.
+## [code]GSSimToyShots[/code] casts the tick's shots and has gs-props push the toys they meet.
 
 const FcSideLoops := preload("fc_side_loops.gd")
 const FcHordeRows := preload("fc_horde_rows.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 var _walkers: Object = FcSideLoops.make_native(&"GSSimLivingPlayers", &"note_walkers")
-var _shots: Object = FcSideLoops.make_native(&"GSSimToyShots", &"met")
+var _shots: Object = FcSideLoops.make_native(&"GSSimToyShots", &"push")
 
 
 ## Everybody living in [param game] against [param toys]; nobody without this tick's rows ([param table]).
@@ -29,7 +29,4 @@ func push(game: Object, toys: GSPropBodyBox, table: Object) -> void:
 func shoot(toys: GSPropBodyBox, shots: Array[GSShot], wall_mask: int) -> void:
 	if _shots == null or not toys.authoritative or not toys.rules.enabled or not toys.is_inside_tree():
 		return
-	var space := toys.get_world_3d().direct_space_state
-	var met: Array = _shots.met(space, shots, wall_mask | toys.loose_layer | toys.solid_layer)
-	for i in range(0, met.size(), 4):
-		var _index := toys.shot(met[i], met[i + 1], met[i + 2], met[i + 3])
+	var _met: int = _shots.push(toys.get_world_3d().direct_space_state, shots, wall_mask | toys.loose_layer | toys.solid_layer, toys)

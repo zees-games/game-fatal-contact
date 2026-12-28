@@ -159,8 +159,7 @@ static func step(objectives, delta: float) -> void:
 			asked = true
 			flight = trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
 		if flight == null:
-			# Without gs-sim, or with a game's own glass rule, the flag drops straight to the floor.
-			flag.at = _floor_below(trace, flag.at)
+			# Without gs-sim, or with a game's own glass rule, the flag lies where it was let go.
 			motion[team] = Vector3.INF
 			continue
 		var got: PackedVector3Array = flight.fly(flag.at, vel, delta)
