@@ -100,7 +100,13 @@ static func _tick_native() -> Object:
 			"cost": GSFrameCost, "phases": FcNativePhases,
 			"sprint": GSFpsCommand.BUTTON_SPRINT, "gun_beat": FcBots.GUN_CHECK_EVERY, "cook_sec": FcBots.COOK_SEC,
 			"give_up_sec": FcBots.THROW_GIVE_UP_SEC, "phase_bots": FcNativePhases.BOTS, "us_think": FcNativePhases.US_THINK,
-			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand})
+			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand,
+			"coast_moves": FcBots._COAST_MOVE, "coast_fires": FcBots._COAST_FIRE,
+			"world": FcBots.World, "settings": GSBotSettings, "contacts": FcBots.FcBotContacts, "player": FcPlayer,
+			"objective": GSBotObjective, "points": FcBots.FcControlPoints, "contact": GSBotContact,
+			"contact_table": GSBotContactTable, "weapon_def": GSWeaponDef, "chest": FcBots.CHEST,
+			"stagger_above": FcBots.AUTO_STAGGER_ABOVE, "personas_off": FcBots.PERSONAS_OFF})
 		FcBots.Mind.taker = _native
+		FcBots.World.ticker = _native
 	return _native
 

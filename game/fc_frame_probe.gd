@@ -215,6 +215,12 @@ static func add_spent(section: StringName, spent: int) -> void:
 	_sections[section] = row
 
 
+## [method add_spent] for every section gs-sim's bot tick timed, in one call.
+static func add_rows(names: Array[StringName], spent: PackedInt64Array) -> void:
+	for i in names.size():
+		add_spent(names[i], spent[i])
+
+
 ## The clock a run of [method lap]s starts from; 0 while [member fine] is off.
 static func lap_start() -> int:
 	return Time.get_ticks_usec() if fine else 0

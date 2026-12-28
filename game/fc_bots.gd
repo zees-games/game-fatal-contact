@@ -77,48 +77,9 @@ static func stand(mind: Mind) -> Array[Object]:
 	return made
 
 
-## [method _tick_world], for FcBotCoast's begin pass.
-static func world_this_tick(game: Object, tick: int) -> World:
-	return _tick_world(game, tick)
-
-
-## The game's world, the think rate and the world's knobs, once a tick however many bots ask (31 calls a tick at 32
-## bots were 31 meta lookups, player counts and tier tests); a tick below 0 or another game sets them again.
-static func _tick_world(game: Object, tick: int) -> World:
-	if tick >= 0 and tick == _begun_tick and _begun_game == game.get_instance_id() and _begun_world != null:
-		var held: World = _begun_world.get_ref()
-		if held != null:
-			return held
-	var world := world_for(game)
-	# Counted once a tick for every bot (player_ids is a new array each call).
-	var players := world.player_count(tick)
-	_every = think_every if think_every > 0 else (2 if players > AUTO_STAGGER_ABOVE else 1)
-	_tier_on = tiers.applies(players)
-	world.sight_far = sight_far_now()
-	world.sight_far_reuse = sight_far_reuse
-	world.scan_every = scan_every_for(players)
-	world.pair_sight = pair_sight
-	world.sight_grid = sight_grid
-	world.tiers = tiers
-	_begun_tick = tick
-	_begun_game = game.get_instance_id()
-	_begun_world = weakref(world)
-	return world
-
-static var _begun_tick: int = -1
-static var _begun_game: int = 0
-## Weak: a static World would outlive its game and be freed in script teardown at exit (headless_net aborted, 134).
-static var _begun_world: WeakRef = null
-
-
 ## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
 static func settings_base(world: World, game: Object) -> GSBotSettings:
-	var base := GSBotSettings.of(game)
-	if base != world.plan_base:
-		world.plan_base = base
-		_plan_gens += 1
-		world.plan_gen = _plan_gens
-	return base
+	return FcBotThreads._tick_native().settings_base(world, game)
 
 
 ## Makes [param mind]'s brain, once a bot and again when the personas are dealt anew: [FcBotCoast]'s begin pass calls it from
@@ -156,15 +117,6 @@ static func _take_brain_slot(world: World, tick: int) -> bool:
 		return false
 	world.brains_made += 1
 	return true
-
-
-## The buttons a tiered coast repeats.
-static func held_moves() -> int:
-	return _COAST_MOVE
-
-
-static func held_fires() -> int:
-	return _COAST_FIRE
 
 
 ## [param mind]'s own command pair (see [method _out_pair]).

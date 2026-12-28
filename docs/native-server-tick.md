@@ -72,8 +72,8 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 
 Bots always run in gs-sim; there is no cvar and no script twin. Without the library a bot sees nobody and does not think.
 
-- **Contacts** (`GSSimBotContacts`, `game/fc_bot_contacts.gd`): part of `sb_begin`. One `gather` call a tick reads every player's head, and the table stays from tick to tick: a row whose record and weapon revision are last tick's keeps its columns. The loadout and weapon in hand of a row that moved are worked out and written there too (`arm`); script is asked only for a new definition's worth and class.
-- **Setup** (`setup_plan`): one call names, per bot, the setup steps whose inputs changed since that bot last ran them.
+- **Contacts** (`GSSimBotContacts`, run by `GSSimFcBotTick`; `game/fc_bot_contacts.gd` holds the state): part of `sb_begin`. One `gather` call a tick reads every player's head, and the table stays from tick to tick: a row whose record and weapon revision are last tick's keeps its columns. The loadout and weapon in hand of a row that moved are worked out and written there too (`arm`); script is asked only for a new definition's worth and class.
+- **Setup** (`setup_plan`, asked and carried out by `GSSimFcBotTick`): one call names, per bot, the setup steps whose inputs changed since that bot last ran them.
 - **Tiers and schedule** (gs-bot's `GSSimThinkTier`): fed from the table's own eyes, views and places.
 - **Beat state** (`GSSimBotTable`, `game/fc_bot_state.gd`): think period, coast views and held decision by player id. The matching `Mind` fields are stale while `Mind.held` is set; call `take_back()` before reading or writing one outside FcBotState.
 - **Commands** (`GSSimBotTable.act`, `game/fc_bot_commands.gd`; the loops around it `GSSimRosterBots`, `game/fc_roster_bots.gd`): intents become commands in the table; what a bot is made to do by a game rule stays script.

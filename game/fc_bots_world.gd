@@ -5,7 +5,6 @@ const FcContent := preload("fc_content.gd")
 
 const FcPlayer := preload("fc_player.gd")
 const FcBotBeat := preload("fc_bot_beat.gd")
-const FcBotRows := preload("fc_bot_rows.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 
@@ -17,8 +16,6 @@ const PROJECTILE_BEHAVIOUR := "gs_weapon_projectile.gd"
 
 ## How long a bot cooks a grenade before letting go, seconds. Well inside the frag's 3 s fuse.
 const COOK_SEC := 0.3
-## The KOTH layout's hill (FcObjectives.build), the point the bots' team jobs gather round.
-const HILL := &"hill"
 
 
 ## A bot looks at which gun to hold one tick in this many (gs-sim's GSSimRosterBots).
@@ -134,27 +131,6 @@ static var pair_sight: bool = false
 static var sight_grid: float = 16.0
 
 
-## The perception stride for [param players]: 1 (scan every think) at or under [member scan_budget] or with it off.
-static func scan_every_for(players: int) -> int:
-	if scan_budget <= 0 or players <= scan_budget:
-		return 1
-	return ceili(float(players) / float(scan_budget))
-
-
-## 1 when a native bot mind (gs_sim's GSSimBotMind) holds sight without the sight LOD (no `sight_cached_far`), 0 when not; -1 unknown.
-static var _sight_lod_split := -1
-
-
-## The sight LOD distance the brains get this tick: [member sight_far], or 0 (off) on a gs_sim whose bot mind has no sight LOD. A brain with a native mind perceives and caches sight there without the LOD, while a brain in script
-## (every brain on a worker thread when gs_sim cannot think there, cvar `bot_threads`) holds far bodies unseen: the two would see different bots and play a different match (dm-morpheus at 16 bots, threads 0 vs 4).
-static func sight_far_now() -> float:
-	if _sight_lod_split < 0:
-		_sight_lod_split = 1 if ClassDB.class_exists(&"GSSimBotMind") and not ClassDB.class_has_method(&"GSSimBotMind", &"sight_cached_far") else 0
-	if _sight_lod_split == 1:
-		return 0.0
-	return sight_far
-
-
 ## Think-rate tiers (cvars `bot_tier_*`): above [member GSBotThinkTier.above] players a bot that fights a person,
 ## was hurt by one, is near or in view of one, or is among the nearest to one thinks every tick; the rest every 2-4
 ## ticks and coast between, fighting included. Server-side commands only: the motor and prediction are untouched.
@@ -205,8 +181,6 @@ class World:
 	var _waypoints_tick: int = -1
 	var _waypoints_held := PackedVector3Array()
 	var _contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	## The native sight scan's table of [member _contacts], filled in [method refresh].
-	var _bot_rows := FcBotRows.new()
 	## [method refresh]'s contact build in gs-sim; no contacts without it.
 	var _native_contacts := FcBotContacts.new()
 	## The bots' beat state in gs-sim (an FcBotState; untyped, that script preloads this one), or null while script has it.
@@ -216,9 +190,6 @@ class World:
 	var _players: Dictionary[int, FcPlayer] = {}
 	## Weapon ratings (def -> [method GSBotArms.rate]) of this tick: every loadout and drop list rates the same few definitions.
 	var _rated: Dictionary[Object, float] = {}  # freed-key: allow weapon definitions are Resources, held by the key
-	## The tick [method player_count] counted on, and its count.
-	var _count_tick: int = -1
-	var _count: int = 0
 	## [method GSBotArms.rate] once a tick per definition (over [member _rated]), for every loadout and drop list here.
 	var _rater: Callable = Callable()
 	## The body tunables of this tick, looked up once for all contacts (the lookup walks every player).
@@ -297,106 +268,20 @@ class World:
 			return held
 		GSBotArms.wire(self, func() -> Variant: return p_game.get("weapon_drops"), func() -> Object: return _any_arsenal(p_game), _rater)
 
-	## Players in the game on [param tick], counted once a tick however many bots ask.
-	func player_count(tick: int) -> int:
-		if tick != _count_tick or tick < 0:
-			_count_tick = tick
-			_count = (game.call(&"player_ids") as Array).size()
-		return _count
+	## gs-sim's bot tick (GSSimFcBotTick), which works this world out; set as FcBotThreads makes it.
+	static var ticker: Object = null
 
-	## Rebuilds the contacts once a tick, however many bots ask.
+	## [member ticker], made when a world is asked before the first tick.
+	static func _native_tick() -> Object:
+		if ticker == null:
+			var threads: GDScript = load((FcContent as Script).resource_path.get_base_dir().path_join("fc_bot_threads.gd"))
+			threads.call(&"_tick_native")
+		return ticker
+
+	## The contacts, the objective and the tiers of [param tick], once however many bots ask. A class that extends this
+	## one may override it; gs-sim then calls the override.
 	func refresh(tick: int, rate: float) -> void:
-		tick_rate = maxf(rate, 1.0)
-		if tick == _tick:
-			return
-		_tick = tick
-		var shifted: Variant = game.get(&"clock_shift") if game != null else null  # perf-lint: allow dynamic_call once a tick, the game is untyped here
-		clock_shift = shifted if shifted is float else 0.0
-		pvs.bind(game)
-		contacts_version = tick
-		_contacts.clear()
-		_players.clear()
-		_rated.clear()
-		_tunables = null
-		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		var teams := _team_mode()
-		var eye := FcPlayer.eye_height()
-		var aim := CHEST * FcPlayer.stand_height() / 1.8
-		var players: Array[FcPlayer] = game.players()
-		if not _native_contacts.build(self, players, tick, eye, aim, teams):
-			_bot_rows.clear()
-		if _by_id.size() != _contacts.size():
-			# Someone left: only this tick's players have a contact.
-			_by_id.clear()
-			for c: GSBotContact in _contacts:
-				_by_id[c.id] = c
-		var t_hand := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_bot_rows.hand(self, tick)
-		if t_hand != 0: FcFrameProbe.lap(&"br_hand", t_hand)
-		var t_obj := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_objective_refresh(teams)
-		if t_obj != 0: FcFrameProbe.lap(&"brc_objective", t_obj)
-		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_contacts", t_lap)
-		if tiers != null:
-			_tier_begin()
-		if t_lap != 0: t_lap = FcFrameProbe.lap(&"br_tiers", t_lap)
-
-	## The flags as the HUD shows them, or the hill, into [member GSBotWorld.objective], for the bots' team jobs (defend,
-	## attack, support). Outside those modes the objective is empty and every bot roams as in a free-for-all.
-	func _objective_refresh(teams: bool) -> void:
-		var objectives: Variant = game.get("objectives") if teams else null
-		var ctf: Variant = objectives.get("ctf") if objectives is Object else null
-		if not (ctf is GSObjectiveCtf):
-			var hill := FcControlPoints.front_of(objectives) if objectives is Object and objectives.get("layout") == &"cp" else _hill_of(objectives)  # perf-lint: allow dynamic_call objectives is any mode's node; one read per objective refresh
-			if hill != null:
-				if objective == null:
-					objective = GSBotObjective.new()
-					plan_epoch += 1
-				objective.set_point(hill.def.area.centre, hill.def.area.radius, hill.owner_team)
-			elif objective != null:
-				objective.clear_flags()
-			return
-		if objective == null:
-			objective = GSBotObjective.new()
-			plan_epoch += 1
-		var flags: Array[GSObjectiveFlag] = (ctf as GSObjectiveCtf).flags()
-		for flag in flags:
-			if flag == null or flag.def == null or flag.def.area == null:
-				continue
-			var team := flag.home_team()
-			var capture := Vector3.INF
-			for other in flags:
-				if other != null and other != flag and other.home_team() != team:
-					var area := other.capture_area_for(team, flags)
-					if area != null:
-						capture = area.centre
-					break
-			var carrier := -1
-			if flag.state == GSObjectiveFlag.State.CARRIED and flag.carrier.is_valid_int():
-				carrier = flag.carrier.to_int()
-			objective.set_flag(team, flag.def.area.centre, flag.position(), carrier, int(flag.state), capture)
-		# Attackers on a long route gather first (gs-bot GSBotMuster), on a host that has it.
-		if _musters:
-			var muster: Object = objective.get(&"muster")  # perf-lint: allow dynamic_call read by name so a gs-bot below MUSTER_LEVEL still parses; one read per objective refresh
-			if muster != null:
-				muster.call(&"update", objective, _contacts, float(_tick) / tick_rate + clock_shift)  # perf-lint: allow dynamic_call as above
-
-	## The hill of a hill mode, or null.
-	func _hill_of(objectives: Variant) -> GSObjective:
-		var manager: Variant = objectives.get("manager") if objectives is Object else null
-		if not (manager is GSObjectiveManager):
-			return null
-		var hill := (manager as GSObjectiveManager).objective(HILL)
-		return hill if hill != null and hill.def != null and hill.def.area != null else null
-
-	## Hands the tiers the live people's eyes and views and the bots' positions (a person is a contact with no brain),
-	## or empty lists when the tiers do not apply at this many contacts.
-	func _tier_begin() -> void:
-		if table() != null and tiers.applies(table().size()):
-			_native_contacts.read_tier_rows(brains, _tick)
-		else:
-			FcBotContacts.clear_tier_rows()
-		tiers.begin(_contacts.size(), FcBotContacts.tier_eyes, FcBotContacts.tier_looks, FcBotContacts.tier_ids, FcBotContacts.tier_at)
+		_native_tick().refresh_world(self, tick, rate)
 
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
 	static func _class_of(def: GSWeaponDef) -> StringName:
@@ -418,9 +303,9 @@ class World:
 			return p.arsenal
 		return null
 
-	## The nearest map surface along a direction, for the walls a bot could run beside.
+	## Seconds of the world's tick, in the game's clock.
 	func now() -> float:
-		return float(maxi(_tick, 0)) / tick_rate + clock_shift
+		return _native_tick().now_of(self)
 
 	## Through this tick's [GSBotContactTable] when gs-sim filled one: its view, written on this read.
 	func contact(id: int) -> GSBotContact:
@@ -509,10 +394,6 @@ class World:
 		if not shoots or not (def.tuning is GSWeaponBallistics):
 			return null
 		return _leads.get(def, def.tuning)
-
-	func _team_mode() -> bool:
-		var mode: Variant = game.get("mode")
-		return mode is Object and (mode as Object).has_method("is_team_mode") and bool((mode as Object).call("is_team_mode"))
 
 	## Every shot is a sound; a swing or a throw is a quieter one.
 	func _hear_player(p: Object) -> void:

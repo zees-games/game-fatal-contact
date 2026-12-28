@@ -1,9 +1,8 @@
 extends RefCounted
 ## The bots' contact build in gs-sim ([code]GSSimBotContacts[/code]): every player's record, contact table row and weapon in hand in one
-## call a tick. The table and the weapons stay resident between ticks and only changed rows are worked out again.
+## call a tick. GSSimFcBotTick runs it and fills the members here; the table and the weapons stay resident between ticks.
 
 const CHANNEL := "fc.bots"
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcPlayer := preload("fc_player.gd")
 
 ## Ticks whose contacts gs-sim built, whose table it filled and whose weapons in hand it wrote, for the suites.
@@ -19,7 +18,7 @@ static var arm_rows_kept: int = 0
 static var setup_bots: int = 0
 ## Ticks whose tier rows gs-sim read, for the suites.
 static var tiers_read: int = 0
-## The rows [method read_tier_rows] last filled.
+## The think tiers' rows of the last tick that had them.
 static var tier_eyes := PackedVector3Array()
 static var tier_looks := PackedVector3Array()
 static var tier_ids := PackedInt32Array()
@@ -53,152 +52,3 @@ func sim() -> Object:
 		else:
 			GSLog.warn(CHANNEL, "bot contacts: this gs-sim has no GSSimBotContacts; bots see nobody")
 	return _sim
-
-
-## Builds [param world]'s contacts for [param players] and hands their columns to its row table. False, with the contacts and players
-## cleared, without gs-sim or when it refuses the players.
-func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: float, teams: bool) -> bool:
-	var contacts: Array = world._contacts  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var by_player: Dictionary[int, FcPlayer] = world._players
-	var native := sim()
-	if native == null:
-		contacts.clear()
-		by_player.clear()
-		return false
-	if world.get_instance_id() != _g_world or players != _g_players:
-		_gather_players(world, players)
-	contacts.assign(_g_contacts)
-	by_player.assign(_g_by_player)
-	var keep := _arms_fresh
-	var launch := _launch_enabled(world)
-	var t_g := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var wrote: int = native.call(&"gather", _g_list, contacts, teams, eye, aim, launch, true, keep)  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
-	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_gather", t_g)
-	if wrote < 0:
-		push_error("bot contacts: gs-sim's gather refused these players")
-		_arms_fresh = false
-		_g_world = 0
-		contacts.clear()
-		by_player.clear()
-		return false
-	built += 1
-	resident_ticks += 1
-	resident_wrote += wrote
-	resident_kept += contacts.size() - wrote
-	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_filled", t_g)
-	_arms_fresh = _arm_gathered(world, native, contacts)
-	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_arm", t_g)
-	_take_table(world, native, tick, contacts, _g_ids)
-	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_table", t_g)
-	_build_rows(world, contacts, _g_ids)
-	if t_g != 0: FcFrameProbe.lap(&"bcg_rows", t_g)
-	return true
-
-
-## The gather's players for [param players] (see [member _g_players]), each with its contact (last tick's object, or a new one).
-func _gather_players(world: Object, players: Array[FcPlayer]) -> void:
-	var by_id: Dictionary[int, GSBotContact] = world._by_id
-	_g_world = world.get_instance_id()
-	_g_players.assign(players)
-	_g_list.assign(players)
-	_g_contacts.clear()
-	_g_by_player.clear()
-	# A new array, not cleared in place: the world's table holds the last one by reference and rebuilds its id index only when
-	# the ids it is handed are not that same array.
-	_g_ids = PackedInt64Array()  # perf-lint: allow alloc only when the roster changes
-	for p: FcPlayer in players:
-		var c: GSBotContact = by_id.get(p.player_id)
-		if c == null:
-			c = GSBotContact.new()
-			c.id = p.player_id
-			by_id[c.id] = c
-		_g_contacts.append(c)
-		_g_by_player[c.id] = p
-		_g_ids.append(c.id)
-
-
-## The table's columns to [param world]'s row table, shared (copy on write).
-func _build_rows(world: Object, contacts: Array, ids: PackedInt64Array) -> void:  # perf-lint: allow untyped_array gs-sim's plain VarArray of contacts, as in build
-	var bot_rows: Object = world.get(&"_bot_rows")
-	bot_rows.call(&"take_cols", contacts.duplicate(), ids, _table.points, _table.teams, _table.alive,
-		_table.eyes, _table.positions)
-
-
-## Whether [param world]'s bodies may air-jump (its tunables, made once a tick).
-static func _launch_enabled(world: Object) -> bool:
-	var tunables: GSFpsTunables = world._tunables
-	if tunables == null:
-		tunables = world._body_tunables()
-		world._tunables = tunables
-	return tunables != null and tunables.launch_enabled
-
-
-## The loadouts and weapons in hand of the players whose row gs-sim's gather found moved (every player's when nothing was kept),
-## worked out and written by gs-sim. Whether it wrote them; [param world] is asked only to rate or class a definition.
-# native-twin: GSSimBotContacts.arm
-func _arm_gathered(world: Object, native: Object, contacts: Array) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var n := contacts.size()
-	var moved: PackedInt32Array = native.call(&"gather_arm_rows")  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
-	arm_rows_kept += n - moved.size()
-	var wrote: bool = native.call(&"arm", _g_list, contacts, GSWeaponDef, world._rater, Callable(world, &"_class_of"), _arms_fresh)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
-	if wrote:
-		armed += 1
-	else:
-		push_error("bot contacts: gs-sim's arm declined these weapons")
-	return wrote
-
-
-## Hands gs-sim's filled columns to [param world] as its [GSBotContactTable]. The objects hold only what a read of their row
-## wrote, never the whole tick's.
-func _take_table(world: Object, native: Object, tick: int, contacts: Array, ids: PackedInt64Array) -> void:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	if _table == null:
-		_table = GSBotContactTable.new()
-	_table.take(tick, contacts, ids, native.positions(), native.velocities(), native.floats(),
-		native.teams(), native.flags(), native.points(), native.eyes(), native.alive())
-	world.set_table(_table)
-	_tabled_tick = tick
-	_tabled_ids = ids
-	tabled += 1
-
-
-## gs-sim's view setup for the bots at table [param rows] (its row written onto its contact, its recoil-corrected view), [param turn] three per bot (1 or 0, yaw, pitch: the view
-## it meant) and [param last] its last think's position (INF: none, or on a ride). Per bot 1 when it moved further than [param jump];
-## empty when gs-sim declined (nothing written).
-func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedVector3Array, jump: float) -> PackedByteArray:
-	var hops: PackedByteArray = _sim.call(&"setup_views", _table, _table.views, rows, turn, last, jump)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
-	if hops.size() == rows.size():
-		setup_bots += rows.size()
-	return hops
-
-
-## gs-sim's brain setup plan for the bots [param ids] at table [param rows] (taken by `GSSimRosterSetup.run_plan`):
-## per bot 1 register, 2 sync, 4 assign; empty when it declined.
-func setup_plan(ids: PackedInt32Array, rows: PackedInt32Array, flags: PackedByteArray, epoch: int, revision: int,
-		objective: bool) -> PackedByteArray:
-	return _sim.call(&"setup_plan", ids, rows, flags, epoch, revision, objective)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
-
-
-## Fills the tiers' rows [member tier_eyes], [member tier_looks], [member tier_ids], [member tier_at] from the table gs-sim filled at
-## [param tick]: the live people's eyes and views and the live bots' ids and positions. Cleared when it holds no such table.
-func read_tier_rows(brains: Dictionary[int, GSBotBrain], tick: int) -> void:
-	if _sim == null or tick != _tabled_tick:
-		clear_tier_rows()
-		return
-	var got: Array = _sim.call(&"world_rows", _tabled_ids, PackedInt64Array(brains.keys()), true, 0.0)  # perf-lint: allow all by name so a gs-sim without it parses; one call a tick hands back packed arrays of different types
-	if got.size() != 7:
-		push_error("bot contacts: gs-sim's world_rows does not fit this table")
-		clear_tier_rows()
-		return
-	tier_eyes = got[0]
-	tier_looks = got[1]
-	tier_ids = got[2]
-	tier_at = got[3]
-	tiers_read += 1
-
-
-## No tier rows (the tiers do not apply, or there is no table).
-static func clear_tier_rows() -> void:
-	tier_eyes.clear()
-	tier_looks.clear()
-	tier_ids.clear()
-	tier_at.clear()

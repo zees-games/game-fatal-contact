@@ -989,7 +989,6 @@ game/fc_boards.gd
 game/fc_bot_brain.gd
 game/fc_bot_loadouts.gd
 game/fc_bot_pvs.gd
-game/fc_bot_rows.gd
 game/fc_bot_threads.gd
 game/fc_bots.gd
 game/fc_bots_world.gd
