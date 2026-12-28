@@ -334,17 +334,6 @@ game/fc_name_tag_rules.gd::through_walls_on::unported_gdscript	1
 game/fc_native_lanes.gd::clocks::unported_gdscript	3
 game/fc_native_phases.gd::print_calls_once::unported_gdscript	11
 game/fc_native_phases.gd::tally::unported_gdscript	4
-game/fc_native_shots.gd::_cache_current::unported_gdscript	20
-game/fc_native_shots.gd::_group_of::unported_gdscript	6
-game/fc_native_shots.gd::_hand_nodes::unported_gdscript	9
-game/fc_native_shots.gd::_index::unported_gdscript	4
-game/fc_native_shots.gd::_owner_of::unported_gdscript	1
-game/fc_native_shots.gd::_pose::unported_gdscript	17
-game/fc_native_shots.gd::_put_basis::unported_gdscript	13
-game/fc_native_shots.gd::_rebuild::unported_gdscript	72
-game/fc_native_shots.gd::_v::unported_gdscript	1
-game/fc_native_shots.gd::is_native::unported_gdscript	1
-game/fc_native_shots.gd::posed::unported_gdscript	7
 game/fc_native_tick.gd::rows_dispatch::unported_gdscript	5
 game/fc_native_tick.gd::state_holds::unported_gdscript	1
 game/fc_natives_stamp.gd::platform::unported_gdscript	9

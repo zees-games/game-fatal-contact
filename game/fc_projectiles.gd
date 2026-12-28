@@ -187,9 +187,8 @@ var _rows := FcProjectileRows.new()
 ## gs-sim's rows of every projectile (GSSimFlights), for the client's view and the gadgets.
 var flights: Object = _rows.native
 
-## `func() -> Object`: gs-sim's shot walker with every hitbox set posed for now, or null when it cannot hold them
-## (FcNativeShots.posed). Without it every step is swept here, against the sets as they stand.
-var posed_shots: Callable = Callable()
+## gs-sim's bounds of every hitbox set (GSSimShots), posed each tick something flies: only a step that meets one is swept here.
+var _bounds: Object = ClassDB.instantiate(&"GSSimShots")
 
 ## What the [code]sticks[/code] param is read from: a spawn carries the weapon's id and
 ## the definition carries the rule. Null leaves every fused spawn a bouncer.
@@ -372,7 +371,8 @@ func tick(delta: float) -> void:
 	_tick_seconds = maxf(delta, 0.0001)
 	if _live.is_empty():
 		return
-	var shots: Object = posed_shots.call() if posed_shots.is_valid() else null
+	var posed: bool = _bounds.call(&"pose_manager", _combat)
+	var shots: Object = _bounds if posed else null
 	if _bounce_helpers():
 		_rows.set_bounce(grenade_rules.bounce, grenade_rules.friction, grenade_rules.rest_speed, int(grenade_rules.max_bounces))
 	else:

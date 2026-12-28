@@ -3,12 +3,9 @@ extends "fc_game_unlag.gd"
 
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
-const FcNativeShots := preload("fc_native_shots.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
 const FcKnifeNear := preload("fc_knife_near.gd")
 
-## The combat manager's gs-sim tracer, made with the combat manager.
-var _native_tracer: FcNativeShots = null
 
 ## Who is near the jail's button ([method FcPlayerZones.near_box]).
 var _jail_zone := FcPlayerZones.new()
@@ -466,8 +463,6 @@ func _build_projectiles() -> void:
 	projectiles = FcProjectiles.new()
 	projectiles.setup(combat, 22.0)  # The gravity players fall under (FcPlayer's tunables); the two must not drift.
 	projectiles.gadgets.attach(self, projectiles)
-	if _native_tracer != null:
-		projectiles.posed_shots = _native_tracer.posed
 	projectiles.catalogue = FcPlayer.weapon_catalogue()
 	projectiles.origin_of = func(entity_id: int) -> Variant:
 		var thrower := player_for(entity_id)
@@ -504,13 +499,6 @@ func _build_combat() -> GSResult:
 	combat.config = config
 	combat.rewind_fn = _unlag_rewind
 	combat.restore_fn = _unlag_restore
-	# Hitscan pellets walk in GameSpice Sim (fc_native_shots.gd).
-	# gs-combat 8's set_tracer is the seam; an older gs-combat only has the private field.
-	_native_tracer = FcNativeShots.new(combat)
-	if combat.has_method(&"set_tracer"):
-		var _set: bool = combat.call(&"set_tracer", _native_tracer)
-	else:
-		combat._tracer = _native_tracer
 
 	add_child(combat)
 

@@ -226,10 +226,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - cl_killview_cache: parks a view model holding one gun some player has...: One build a call; true when nothing was built.
 
-## `game/fc_native_shots.gd`
-
-- True proves the cache (a box prune and an owner lookup per set) before...: Sets are added and removed only by (un)registering, which the per-shot identity check sees; a set's boxes and owner are fixed while it is registered, so the frame's proof holds for its other shots.
-
 ## `game/fc_natives_stamp.gd`
 
 - Which gs-sim release this process runs, for the profiler's `natives` l...: The chain: that file, the same file beside the executable, then `natives_id.json` (tools/stamp_natives.sh writes it before an export; `*.json` is in the preset's include_filter, so it ships), else "unknown".
