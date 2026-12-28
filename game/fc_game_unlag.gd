@@ -5,8 +5,8 @@ const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcShownRows := preload("fc_shown_rows.gd")
 
-## [method unlag_rows] in gs-sim, made with the first rewound shot.
-var _shown_rows: FcShownRows = null
+## gs-sim's [code]GSSimFcRewind[/code], made with the first rewound shot.
+var _rewind: Object = null
 
 ## gs-sim's table of the players when its rows are this tick's roster, else null: the script walks the players itself.
 func state_table() -> Object:
@@ -129,98 +129,13 @@ func unlag_crouch_at(id: int, at: float) -> float:
 ## crouch, and a target that crouched since would be traced a standing head too short. [b]Alive as of [param view_tick], not as of now[/b]: a hitscan
 ## shot whose view tick is no later than a player's death ([member _died_tick]) traces them too.
 func _unlag_rewind(view_tick: float) -> void:
-	for id in _players:
-		if id == _unlag_shooter:
-			continue
-		var player: FcPlayer = _players[id]
-		var traded := false
-		if not player.health.alive:
-			traded = _unlag_shot and float(_died_tick.get(id, -1)) >= view_tick
-			if not traded:
-				if shot_debug and _unlag_ray != null:
-					# The tick they died at: a death after the view is traced (above), so this names one before it.
-					_unlag_skipped[id] = "dead since %d" % int(_died_tick.get(id, -1))
-				continue
-		# A hitscan shot: where the shooter's screen blended them, when the command named its two snapshots.
-		var then: Variant = shot_feet_fn.call(id, _unlag_shooter, view_tick) if _unlag_shot and shot_feet_fn.is_valid() else null  # perf-lint: allow dynamic_call a hook Callable held once, not a lookup by name
-		var crouch := -1.0
-		if then != null and shot_crouch_fn.is_valid():
-			crouch = shot_crouch_fn.call(id, _unlag_shooter, view_tick)  # perf-lint: allow dynamic_call as above
-		var why := ""
-		if then == null:
-			# shot_debug: why the bridge gave this target the ring rather than a pair the shooter drew.
-			if shot_debug and _unlag_shot and shot_feet_fn.is_valid():
-				why = str(shot_feet_fn.get_object().get(&"shot_ring_why"))  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
-			then = ring_feet(id, view_tick)
-		if then == null:
-			if shot_debug and _unlag_ray != null:
-				_unlag_skipped[id] = "unrecorded"
-			continue
-		if shot_debug and _unlag_ray != null:
-			_note_nearest(id, then, player.global_position, why)
-		_unlag_moved[id] = player.global_position
-		player.global_position = then
-		if traded:
-			# Only for this trace: [method _unlag_restore] takes the zones back, and gs-health refuses the damage.
-			player.hitboxes.enabled = true
-			_unlag_traded[id] = true
-		if crouch < 0.0:
-			crouch = unlag_crouch_at(id, view_tick)
-		if crouch >= 0.0 and player.controller != null and crouch != player.controller.state.crouch_fraction:
-			player.fit_hitboxes_to_crouch(crouch)
-			_unlag_refit[id] = true
-		if shot_debug and _unlag_ray != null and _unlag_nearest.has("id") and int(_unlag_nearest["id"]) == id:
-			# The stance and zones the trace met: a miss at a torso gap the HITs share is told apart from here.
-			_unlag_nearest["crouch"] = snappedf(crouch, 0.01)
-			_unlag_nearest["k"] = snappedf(player._fit_k, 0.001)
-			_unlag_nearest["zones"] = player.hitboxes.enabled
+	_rewinder().rewind(self, _unlag_ring(), view_tick)
 
 
 ## [method _unlag_rewind] as rows `[id, feet xyz, crouch or -1]` for GSSimWorld, which moves its own zones: the same
 ## targets, feet and stance, and no player is touched. [param fired_tick] is the tick the shooter's command was measured from.
 func unlag_rows(shooter: int, view_tick: float, fired_tick: int) -> PackedFloat64Array:
-	var out := PackedFloat64Array()
-	var was := _unlag_fired_tick
-	_unlag_shooter = shooter
-	_unlag_shot = true
-	if _shown_rows == null:
-		_shown_rows = FcShownRows.new()  # perf-lint: allow alloc once a game
-	var native: Variant = _shown_rows.rows(self, _unlag_ring(), shooter, view_tick)
-	if native != null:
-		return native
-	_unlag_fired_tick = fired_tick
-	for id in _players:
-		if id == shooter or (not _players[id].health.alive and float(_died_tick.get(id, -1)) < view_tick):
-			continue
-		var then: Variant = shot_feet_fn.call(id, shooter, view_tick) if shot_feet_fn.is_valid() else null  # perf-lint: allow dynamic_call a hook Callable held once, not a lookup by name
-		var crouch := -1.0
-		if then != null and shot_crouch_fn.is_valid():
-			crouch = shot_crouch_fn.call(id, shooter, view_tick)  # perf-lint: allow dynamic_call as above
-		if then == null:
-			then = ring_feet(id, view_tick)
-		if then == null:
-			continue
-		var feet: Vector3 = then
-		if crouch < 0.0:
-			crouch = unlag_crouch_at(id, view_tick)
-		out.append_array(PackedFloat64Array([id, feet.x, feet.y, feet.z, crouch]))  # perf-lint: allow alloc once per target of a rewound shot
-	_unlag_fired_tick = was
-	return out
-
-
-## [member shot_debug]: keeps the rewound target whose torso (feet + 0.98 m) the traced ray passes nearest.
-func _note_nearest(id: int, feet: Vector3, now: Vector3, why: String = "") -> void:
-	var torso := feet + Vector3(0.0, 0.98 * preload("fc_player_tunables.gd").body_scale(), 0.0)
-	var along := (torso - _unlag_ray.origin).dot(_unlag_ray.direction)
-	if along <= 0.0:
-		return
-	var gap := (_unlag_ray.origin + _unlag_ray.direction * along).distance_to(torso)
-	if not _unlag_nearest.is_empty() and float(_unlag_nearest.gap) <= gap:
-		return
-	_unlag_nearest = {"id": id, "gap": snappedf(gap, 0.001), "dist": snappedf(along, 0.01), "how": String(_last_rewind_key),  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
-		"feet": feet.snappedf(0.001), "now": now.snappedf(0.001)}
-	if why != "":
-		_unlag_nearest["why"] = why
+	return _rewinder().rows(self, _unlag_ring(), shooter, view_tick, fired_tick)
 
 
 ## Player id -> how a named target stood past the shooter's samples (target_ahead or target_held): its pair, the view tick and the room's newest snapshot, for [member shot_debug]'s line.
@@ -238,34 +153,20 @@ func note_shot_ahead(other_id: int, shooter, pair: Vector2i, view_tick: float, k
 
 ## And back, after the trace.
 func _unlag_restore() -> void:
-	for id in _unlag_moved:
-		var player: FcPlayer = _players.get(id)
-		if player != null:
-			player.global_position = _unlag_moved[id]
-	_unlag_moved.clear()
-	for id in _unlag_refit:
-		var player: FcPlayer = _players.get(id)
-		if player != null:
-			player.fit_hitboxes_to_stance()
-	_unlag_refit.clear()
-	for id in _unlag_traded:
-		var player: FcPlayer = _players.get(id)
-		if player != null:
-			player.hitboxes.enabled = player.health.alive
+	_rewinder().restore(self)
 
-
-## gs-health's refusal of damage to the dead ([method GSHealth.apply]).
-const DEAD_REFUSAL := "victim is already dead"
 
 ## A hit on a player the rewind traced alive though they died since: gs-health refused it ("already dead",
 ## no damage, no second kill), and the shooter is still told it landed, with nothing dealt and not lethal.
 ## Their client drew the hit on a body it was right to draw alive.
 func _confirm_traded_hits(shot: GSShot) -> void:
-	for damage in shot.damages:
-		# Refused for being dead and nothing else: friendly fire or spawn protection on the same body is not a hit.
-		if damage.refusal == DEAD_REFUSAL and _unlag_traded.has(damage.victim) and damage.attacker != damage.victim:
-			hit_confirmed.emit(damage.attacker, damage.victim, 0.0, damage.point, damage.is_headshot(), false)  # perf-lint: allow all once per rewound shot, not per tick; shot_*_fn hooks are Callables held on the game
-	_unlag_traded.clear()
+	_rewinder().confirm_traded(self, shot)
+
+
+func _rewinder() -> Object:
+	if _rewind == null:
+		_rewind = FcShownRows.make()
+	return _rewind
 
 
 ## Slots in a position ring: [constant UNLAG_SECONDS] of ticks at this game's rate (never under [constant UNLAG_HISTORY]).
