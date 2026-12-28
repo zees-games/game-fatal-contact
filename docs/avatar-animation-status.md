@@ -105,6 +105,20 @@ Sheets were judged as reduced montages, so finger and hand detail was not judged
 
 `headless_figure_reload`'s 21 failures came from the native reload choreography added that day (gs-sim API 215, `reload_kind`): with it off the suite passed. Sidearms now keep the plain magazine path (the revolver has no charging handle) and the long guns' reload grip sits 5 cm lower. The frames of this change were not looked at.
 
+## Body shaping on by default, 2026-12-28
+
+`avatar_body_shaping` is on (needs gs-sim API 233). The waist counter-bends the pelvis sway, so the shoulders and head stay in their hit zones: 0 of 264 cases with misses (6 avatars, 4 seeds, 11 cases). Verdicts above are unchanged: no fresh judge ran.
+
+| Drawn motion (degrees) | Off | On |
+| --- | --- | --- |
+| Head yaw range, run and strafe | 22.4 | 0.7 |
+| Torso yaw range, run and strafe | 37.7 | 12.5 to 12.7 |
+| Hip yaw range, run | 0 | 13.6 |
+| Hip yaw mean, strafe | 0 | -14.7 |
+| Difference between two bots | 0.00 to 0.01 | 2.8 to 3.5 |
+
+At gallery distance the change is small in stills (idle, run, strafe, moving fire looked at); it was not judged in video or in a live match. Overlapping start and settle was not measured. The pelvis sway may move planted feet.
+
 ## How to film
 
 | What | Tool |
