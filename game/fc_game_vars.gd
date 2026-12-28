@@ -220,8 +220,8 @@ var _players_stale := true
 var _roster_gen := 0
 ## Set by a client's bridge: names the players a gather outside the loop needs to test. Null: every one.
 var hull_near: FcHullNear = null
-## Turns what [member hull_near] names into hulls; made at the first gather.
-var hull_rows: FcHullRows = null
+## Turns what [member hull_near] names into hulls.
+var hull_rows := FcHullRows.new(self)
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
@@ -362,3 +362,9 @@ static func _make_killview_rules() -> GSKillViewRules:
 	var rules := GSKillViewRules.new()
 	rules.enabled = true
 	return rules
+
+## `(mover_id, tick) -> PackedFloat64Array [at, older, span]`: the view [member remote_feet_fn] reads at for that mover, for
+## gs-sim to read every other player at once (`FcNetBridge.remote_view`); empty: ask per player. Fills [member remote_wire].
+var remote_view_fn: Callable = Callable()
+## `[position extent, position bits, crouch bits]`: how `net_position` and `net_crouch` reach a client.
+var remote_wire := PackedFloat64Array([2048.0, 19.0, 6.0])

@@ -5,13 +5,18 @@ extends RefCounted
 ## Run alone with `headless_figure_fit.tscn -- --holds`.
 
 const FcPlayer := preload("../game/fc_player.gd")
+const FcPlayerFigure := preload("../game/fc_player_figure.gd")
 const FigureCarry := preload("headless_figure_carry.gd")
 const FigureForeEnd := preload("headless_figure_fore_end.gd")
 
 const SETTLE := 60
-## The least height of the firing palm, as a share of the way from the Hips bone to the gun arm's (which sit close together on these rigs,
-## so a chest-high hand reads over 1). The marksman and sniper carried at the waist read 0.49, every other gun 1.2 or more.
+## The least height of the firing palm, as a share of the way from the Hips bone to the gun arm's.
 const MIN_HAND_SHARE := 1.0
+## The one exception, the stock body's low ready ([method FcPlayerFigure._carry_styles]): its chin is just over its shoulder (0.83 m on a 1.8 m
+## figure, the chin near 0.96 m), so a palm at shoulder height stood the gun across the face. A long gun or sidearm is held low on purpose,
+## only clear over the hips; the sniper and the launcher stay higher. Every other body and style keeps [constant MIN_HAND_SHARE].
+const MIN_LOW_READY_HAND_SHARE := 0.2
+const MIN_LOW_READY_SHOULDERED_SHARE := 0.6
 ## The nearest any of the gun may come to the middle of the head (metres).
 const MIN_HEAD_CLEAR_M := 0.12
 ## The head's middle over its bone (metres).
@@ -58,7 +63,10 @@ func run(target: FcPlayer) -> void:
 		var hips: float = (inv * _bone(sk, "Hips")).y
 		var shoulder: float = (inv * _bone(sk, "UpperArm.R")).y
 		var share := ((inv * FigureCarry._firing_palm(sk)).y - hips) / (shoulder - hips)
-		suite._check(share >= MIN_HAND_SHARE, "%s held by others: the firing hand is up (%.2f of hips to shoulder, at least %.2f)" % [id, share, MIN_HAND_SHARE])
+		var least := MIN_HAND_SHARE
+		if fig.carry.style != null and fig.carry.style == FcPlayerFigure._carry_styles().get(kind):
+			least = MIN_LOW_READY_SHOULDERED_SHARE if kind == &"sniper" or kind == &"launcher" else MIN_LOW_READY_HAND_SHARE
+		suite._check(share >= least, "%s held by others: the firing hand is up (%.2f of hips to shoulder, at least %.2f)" % [id, share, least])
 		var head := _bone(sk, "Head") + fig.global_basis.y.normalized() * HEAD_UP_M
 		var near := _nearest(held, head)
 		suite._check(near >= MIN_HEAD_CLEAR_M, "%s held by others: the gun is clear of the head (%.3f m, at least %.2f)" % [id, near, MIN_HEAD_CLEAR_M])

@@ -1,0 +1,7 @@
+; The launcher of the Windows station package (build.sh copies this beside launch.gd as project.godot).
+config_version=5
+
+[application]
+
+config/name="FC motion course launcher"
+config/features=PackedStringArray("4.7")

@@ -31,7 +31,7 @@ func _clip_arm() -> void:
 	var nums := _clip_nums
 	nums[0] = float(_figure_fire_seq)
 	nums[1] = float(mirror_fire_seq)
-	nums[2] = 1.0 if _figure_hold_kind == HOLD_MELEE else 0.0
+	nums[2] = 1.0 if _figure_hold_kind == HOLD_MELEE or (_figure_hold_kind == HOLD_GUN and mirror_fire_kind == AwWeaponNet.KIND_SWING) else 0.0
 	nums[3] = _stride_from.x
 	nums[4] = _stride_from.z
 	nums[5] = 1.0 if _stride_seeded else 0.0

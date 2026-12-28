@@ -1,8 +1,40 @@
-# A modern-roster kit; dropped where the weapon pack lacks its guns.
-name: Carbine (modern)
-weight: 1.0
-primary: m4a1
-secondary: m17
+# The modern assault rifles.
+name: Rifleman (modern)
+weight: 2.0
+primary: [m4a1, ak12, hk416a5, m7, aug_a3, famas_g2, bren2, rfb, scar_h, mcx_rattler]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
 melee: knife
-thrown: frag
+thrown: [frag, frag, flash, smoke]
 tags: [mid]
+attachments:
+  m4a1:
+    optic: holo
+    underbarrel: vertical_grip
+  hk416a5:
+    optic: holo
+    underbarrel: vertical_grip
+  bren2:
+    optic: holo
+    underbarrel: vertical_grip
+  ak12:
+    optic: prism_3x
+    ammo: ammo_ap
+  scar_h:
+    optic: prism_3x
+    ammo: ammo_ap
+  m7:
+    optic: prism_3x
+    ammo: ammo_ap
+  aug_a3:
+    optic: red_dot
+    muzzle: compensator
+  famas_g2:
+    optic: red_dot
+    muzzle: compensator
+  rfb:
+    optic: red_dot
+    muzzle: compensator
+  mcx_rattler:
+    optic: red_dot
+    muzzle: suppressor
+    ammo: ammo_subsonic

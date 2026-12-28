@@ -20,6 +20,7 @@ The detail behind [CLAUDE.md](../CLAUDE.md). Fatal Contact plays free-for-all, t
 | [css-dedicated-server-baseline.md](css-dedicated-server-baseline.md) | re-measuring a stock CS:S dedicated server (srcds, 31 bots) on the Pterodactyl node: `tools/css_server_profile.sh`, the bot-quota and update-rate matrix, and how much its tick moves with the match |
 | [anim-review.md](anim-review.md) | judging or fixing a weapon's first-person or third-person animation: the capture, the contact sheets, the glitch metrics, the loop |
 | [map-roam.md](map-roam.md) | judging a map's look: the roam capture over the nav mesh, coverage, and the missing-texture, flat-colour, navy-wall and stretched-UV sweep |
+| [motion-course.md](motion-course.md) | recording, comparing or judging the scripted motion course in a live match |
 | [testing.md](testing.md) | adding a check, or believing a green run |
 | [history.md](history.md) | a bug that "cannot be happening"; what this game found and how it looked |
 | [not-yet.md](not-yet.md) | planning: what is not built yet (the gs-game conversion, bots on the nav graph, monster animation, pickups, real audio, …) |

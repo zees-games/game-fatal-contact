@@ -26,6 +26,13 @@ const FcWeaponRoles := preload("fc_weapon_roles.gd")
 
 ## The player this replicates. Set by [FcNetBridge] before registration.
 var player: FcPlayer = null
+## [code]FcPlayer.aiming[/code] as replicated (declared in [method _register_net_vars]; gs-sim writes it
+## on the server): others see the gun shouldered. A setter, so every way a snapshot writes it reaches the body.
+var net_aiming: bool = false:
+	set(value):
+		net_aiming = value
+		if player != null:
+			player.mirror_aiming = value
 
 ## The bridge, so the authority can drive the whole game exactly once per tick.
 ## Typed as its native base on purpose: a typed reference back to the bridge closes a preload

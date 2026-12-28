@@ -31,7 +31,7 @@ const TOP_OVERLAP := 0.05
 static func hull_against(feet: Vector3, height: float, radius: float, me: Vector3) -> AABB:
 	var box := hull_at(feet, height, radius)
 	var up := me.y - feet.y
-	if up >= height or up <= -height * 0.7:
+	if up >= height or up <= -minf(height * 0.7, FcPlayerTunables.crouch_height_m() - TOP_OVERLAP):
 		return box
 	var dx := me.x - feet.x
 	var dz := me.z - feet.z

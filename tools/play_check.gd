@@ -156,7 +156,7 @@ func _why(no_route: String, floats: int) -> PackedStringArray:
 	return why
 
 
-## "" when the nav joins the first bot to every other one it should meet, else how many it does not.
+## "" when the nav joins the first bot and every other one it should meet, one way or the other, else how many it does not.
 func _routes(game: FcGame, teamed: bool) -> String:
 	var from := game.player_for(1)
 	if from == null:
@@ -169,10 +169,15 @@ func _routes(game: FcGame, teamed: bool) -> String:
 			continue
 		tried += 1
 		var goal: Vector3 = to.controller.state.position
-		var path := _world.route(from.controller.state.position, goal)
-		if path.is_empty() or path[path.size() - 1].distance_to(goal) > 6.0:
+		# a spawn left only by a drop is reached by nobody: the pair still meets when its side can come down
+		if not _leads(from.controller.state.position, goal) and not _leads(goal, from.controller.state.position):
 			missed += 1
 	return "" if missed == 0 else "%d/%d" % [missed, tried]
+
+
+func _leads(from: Vector3, to: Vector3) -> bool:
+	var path := _world.route(from, to)
+	return not path.is_empty() and path[path.size() - 1].distance_to(to) <= 6.0
 
 
 func _on_damaged(damage: GSDamage, game: FcGame, teamed: bool) -> void:

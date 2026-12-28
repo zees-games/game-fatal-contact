@@ -475,7 +475,7 @@ func map_menu_rows() -> Array:
 	if game == null:
 		return []
 	var here := game.map.id if game.map != null else &""
-	return FcMaps.menu_rows(_catalogue(), here, game.displayed_mode(), FcModes.all(),
+	return FcMaps.menu_rows(_catalogue(), here, game.displayed_mode(), FcModes.listed(),
 		GSMapSuggested.shown(presentation.settings if presentation != null else null))
 
 

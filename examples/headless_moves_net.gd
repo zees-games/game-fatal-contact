@@ -116,6 +116,7 @@ func _test_moves_seen() -> void:
 	var _dash_on := _server.console.set_cvar("fc_dash", "1")
 	var _auto_off := _server.console.set_cvar("fc_wall_run_auto", "0")
 	await _moves_told(own)
+	_wall_hold_sprint = true  # A wall run needs sprint held (fc_wall_run_sprint).
 	for z: float in [-23.6, 23.6]:
 		_seen = {}
 		for attempt in range(3):

@@ -143,6 +143,7 @@ func attach(p_game: FcGame, p_net: GSNetManager) -> GSResult:
 
 	game.remote_feet_fn = remote_feet
 	game.remote_lags_fn = remote_lags
+	game.remote_view_fn = Callable(self, &"remote_view")  # FcNetBridgeLate's
 	if net.is_server:
 		game.shot_feet_fn = shot_feet
 		game.shot_crouch_fn = shot_crouch

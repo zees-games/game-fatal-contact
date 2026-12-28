@@ -1,8 +1,24 @@
-# A modern-roster kit; dropped where the weapon pack lacks its guns.
+# Precision and anti-materiel rifles.
 name: Precision rifle
-weight: 0.4
-primary: m2010
-secondary: mk23
+weight: 0.7
+primary: [m2010, axmc, mrad, m107a1, dvl10]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
 melee: knife
-thrown: frag
-tags: [long]
+thrown: [claymore, smoke]
+difficulty: [medium, hard, nightmare]
+tags: [long, scoped]
+attachments:
+  m2010:
+    optic: scope_7_35
+    underbarrel: bipod
+  axmc:
+    optic: scope_7_35
+    underbarrel: bipod
+  mrad:
+    optic: scope_7_35
+    underbarrel: bipod
+  m107a1:
+    optic: thermal
+    ammo: ammo_ap
+  dvl10:
+    optic: scope_6x

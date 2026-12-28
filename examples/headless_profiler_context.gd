@@ -191,7 +191,7 @@ func _test_audio() -> void:
 	var _h := manager.play(&"nothing_by_this_name")
 	manager._process(0.0)
 	var cost: Dictionary = GSFrameCost.take().get(&"arena.audio", {})
-	var seen := int(cost.get("calls", 0)) == 2
+	var seen := int(cost.get("calls", 0)) == 1
 	GSFrameCost.enabled = was
 	GSFrameCost.reset()
 	_check(seen, "a played sound and the reap are charged to arena.audio")

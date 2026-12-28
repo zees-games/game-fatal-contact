@@ -1,0 +1,9 @@
+# The WW2 scoped rifle.
+name: Marksman (WW2)
+weight: 0.7
+primary: ww2_m1_garand_m84
+secondary: [ww2_m1911a1, ww2_tt33, ww2_walther_p38, ww2_luger_p08, ww2_luger_p08_snail]
+melee: [ww2_trench_knife, ww2_entrenching_spade]
+thrown: [ww2_mk2_grenade, ww2_stielhandgranate, ww2_molotov]
+difficulty: [medium, hard, nightmare]
+tags: [long, scoped]
