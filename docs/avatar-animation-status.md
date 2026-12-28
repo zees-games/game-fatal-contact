@@ -79,17 +79,17 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 ## Seats and emotes
 
-In the gallery-d2685585 footage every emote plays with the rifle still in hand, so the gun waves or passes through the body, and each one snaps back to the aim pose. Current gs-player-char puts the rifle on the back (seen on the sit, nod and shrug sheets only).
+In the gallery-d2685585 footage every emote plays with the rifle still in hand, so the gun waves or passes through the body, and each one snaps back to the aim pose. Current gs-player-char puts the rifle on the back (seen on the sit, nod, shrug, cheer, clap, bow, salute, thumbs up and dance sheets).
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Vehicle passenger seat | not ready | low crouch with hands at the shins, no seated posture | legs, arms |
-| Vehicle driving | not ready | stands upright with arms splayed, no hands on a wheel | legs, arms |
-| Cheer (podium winner), thumbs up | not ready | raises the rifle; no thumb readable | arms, body |
-| Clap (podium others) | not ready | hands together around the gun, no clap | arms |
-| Salute | not ready | hands cover the face, gun through the head | arms |
-| Bow | not ready | the fold reads, but the gun drags | arms, body |
-| Dance | not ready | small arm pump holding the gun | arms, body |
+| Vehicle passenger seat | not ready | real match on omaha-v2: the motorcycle pillion rider now sits (thighs forward, knees bent, feet at the pegs); the humvee is closed so its passengers could not be seen; tank, helicopter and gunboat seats not filmed | legs, arms |
+| Vehicle driving | not ready | real match: the motorcycle front rider sits, but the arms stretch out level and the hands miss the handlebars (needs per-vehicle grip targets); humvee driver not visible; the humvee gunner stands on top of the roof | arms, vehicles |
+| Cheer (podium winner), thumbs up | not ready | anim-emote gallery: rifle on the back, cheer reads; thumbs up is now a fist out in front, other arm down, but the thumb still does not read as raised; not seen in a live match | arms |
+| Clap (podium others) | not ready | anim-emote gallery: rifle on the back, hands open and meet in front of the chest; the fingers still overlap at the met pose; not seen in a live match | arms |
+| Salute | not ready | anim-emote gallery: rifle on the back, hand to the brow, other arm down, no defect seen; no fresh judge, not seen in a live match | arms |
+| Bow | not ready | anim-emote gallery: rifle on the back and the fold reads; in the side view the rifle seems to sit slightly off the back; not seen in a live match | arms, body |
+| Dance | not ready | anim-emote gallery: rifle on the back, reads; no fresh judge, not seen in a live match | arms, body |
 | Sit | not ready | branch anim-react2, gallery frames: now sits on the ground, legs forward, rifle on the back (was a squat); the arm shows as a tan wedge at the belly; not seen in a live match | legs, arms |
 | Wave, nod, shake head, point, shrug, arms crossed, hands on hips | not ready | branch anim-react2, gallery frames: the nod now pitches the head clearly; the shrug is a mild open-hands shrug, rifle on the back; the others not re-checked (were unreadable) | arms, body |
 
