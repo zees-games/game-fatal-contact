@@ -70,7 +70,7 @@ static func control_points_of(manifest: Dictionary) -> Array[Dictionary]:
 			"at": FcBspMap.to_metres(cp.get("origin", [0, 0, 0])),
 			"radius": float(cp.get("radius", CONTROL_POINT_RADIUS_UNITS)) * FcBspMap.METRES_PER_UNIT,
 			"order": int(cp.get("order", index)),
-			"owner": owner,
+			"owner": owner, "entity": int(cp.get("entity", -1)),
 			"seconds": maxf(float(cp.get("capture_seconds", CONTROL_POINT_SECONDS)), 0.5),
 		})
 

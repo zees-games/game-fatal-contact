@@ -185,7 +185,16 @@ func _present_slow() -> void:
 ## One row per control point in line order (owner, capturing side, progress, locked), or
 ## none outside that layout. Public so a suite can read what the row draws.
 func control_point_rows() -> Array[Dictionary]:
-	return FcControlPoints.rows_of(game.objectives)
+	var rows := FcControlPoints.rows_of(game.objectives)
+	if _setup_left() > 0.0:
+		for row in rows:
+			row["locked"] = true
+	return rows
+
+
+## Seconds until the map lets its gates go, 0 outside a setup phase.
+func _setup_left() -> float:
+	return game.map_io.rounds.setup_left() if game.map_io != null else 0.0
 
 
 ## The clock, the two scores, the target and the mode, into the strip. Public so a render
@@ -211,7 +220,11 @@ func present_scores() -> void:
 	var mode := game.displayed_mode()
 	# The target and the mode are not drawn under the strip (owner): the Tab board's header
 	# carries them ([method FcMenus.Board.match_facts]).
-	strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0, "", "")
+	var setup := _setup_left()
+	if setup > 0.0:
+		strip.show_clock(GSScoreStrip.clock_text(setup), setup <= 10.0, "Setup", "")
+	else:
+		strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0, "", "")
 
 	var board := game.match_node.scoreboard
 	var me := str(player.player_id) if _live() else ""

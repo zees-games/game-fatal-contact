@@ -1,0 +1,173 @@
+extends RefCounted
+## A converted map's rounds in the arena: its logic starts afresh with every round, a control point or flag map holds its
+## gates (and the objectives) for its setup time, and the map hears every capture, flag and win (docs/modes.md, gs-map docs/io.md).
+
+const CHANNEL := "arena.map_io"
+const FcControlPoints := preload("fc_control_points.gd")
+const FcMapSpawns := preload("fc_map_spawns.gd")
+## The map entities a manifest that does not name its points' entities is matched to, by the nearest.
+const POINT_CLASSES: Array[String] = ["team_control_point", "dod_control_point"]
+
+var game = null
+## The MapIo node this belongs to ([code]fc_map_io.gd[/code]), which owns it.
+var node = null
+## The map tick the longest running setup ends on, on the host and on a client; 0 when none runs.
+var until := 0
+## Which spawns the sides use ([code]fc_map_spawns.gd[/code]); null on a client.
+var spawns = null
+
+## Setup timers running: entity index to the map tick it ends on.
+var _running := {}
+## Reset since the last round went live, so a countdown that is called off opens the gates again.
+var _fresh := false
+## Point id to map entity index.
+var _points := {}
+
+
+func _init(p_game, p_node) -> void:
+	game = p_game
+	node = p_node
+	node.world.io.event_fn = _on_event
+	if game.is_authority:
+		game.match_state_changed.connect(_on_match_state)
+		spawns = FcMapSpawns.new(game, node.world.io)
+		spawns.open()
+		open()
+
+
+## Lets every setup gate go at once: outside a control point or flag round nobody waits for a setup phase, and no spawn room is one side's own.
+func open() -> void:
+	var io: GSMapIO = node.world.io
+	GSMapRound.begin(io, 0.0, false, true)
+	if not _has_setup():
+		for e: GSMapEntity in io.entities:
+			if e is GSMapTeamBarrier:
+				(e as GSMapTeamBarrier).aim(io, 0)
+
+
+## Seconds of setup left, 0 when none runs.
+func setup_left() -> float:
+	if until <= 0:
+		return 0.0
+	var io: GSMapIO = node.world.io
+	return maxf(float(until - io.now) / float(io.rate), 0.0)
+
+
+func _has_setup() -> bool:
+	return game.mode != null and game.mode.objective_layout in [&"cp", &"ctf"]
+
+
+func _on_match_state(_from: GSMatch.State, to: GSMatch.State) -> void:
+	match to:
+		GSMatch.State.COUNTDOWN:
+			_restart()
+			_fresh = true
+			if not _has_setup():
+				open()
+		GSMatch.State.LIVE:
+			if not _fresh:
+				_restart()
+			var was_open := _fresh and not _has_setup()
+			_fresh = false
+			if not was_open:
+				_go_live()
+		GSMatch.State.IDLE, GSMatch.State.WARMUP:
+			if _fresh:
+				_fresh = false
+				open()
+
+
+func _restart() -> void:
+	_running.clear()
+	until = 0
+	game.setup_until = 0
+	var res: GSResult = GSMapRound.restart(node.world.io, node.world.volumes)
+	if not res.ok:
+		GSLog.warn(CHANNEL, "a map's logic would not start afresh", {"map": String(game.map.id), "why": res.error.message})
+	spawns.open()
+
+
+func _go_live() -> void:
+	if not _has_setup():
+		open()
+		return
+	GSMapRound.begin(node.world.io, game.setup_sec, false, true)
+	var left := setup_left()
+	if left <= 0.0:
+		return
+	# The setup is not taken out of the round's time.
+	game.apply_match_limits()
+	if game.match_node.rules.time_limit_sec > 0.0:
+		game.match_node.rules.time_limit_sec += left
+	GSLog.info(CHANNEL, "setup", {"map": String(game.map.id), "seconds": left})
+
+
+## The map asks for the round to be won, or gives a point away, in a few maps with several stages; the arena's own sweep decides that, so only the phases are followed.
+func _on_event(kind: String, data: Dictionary) -> void:
+	if kind == "team_spawn" and spawns != null:
+		spawns.heard()
+	if kind != "round_phase":
+		return
+	if int(data["phase"]) == GSMapRoundTimer.PHASE_SETUP:
+		_running[int(data["entity"])] = int(data["ends"])
+	else:
+		_running.erase(int(data["entity"]))
+	until = 0
+	for at: int in _running.values():
+		until = maxi(until, at)
+	if game.is_authority:
+		game.setup_until = game.current_tick() + until - node.world.io.now if until > 0 else 0
+
+
+## Point [param id] of the arena went to [param team].
+func captured(id: StringName, team: int, by: String) -> void:
+	GSMapRound.point_captured(node.world.io, entity_of(id), node.source_team_of(team), _who(by))
+	spawns.captured(entity_of(id), node.source_team_of(team))
+
+
+## A capture of point [param id] began ([param going]) or was broken off.
+func capturing(id: StringName, team: int, by: String, going: bool) -> void:
+	if going:
+		GSMapRound.capture_started(node.world.io, entity_of(id), node.source_team_of(team), _who(by))
+	else:
+		GSMapRound.capture_broken(node.world.io, entity_of(id), node.source_team_of(team), _who(by))
+
+
+func won(team: int) -> void:
+	if node.source_team_of(team) != 0:
+		GSMapRound.round_won(node.world.io, node.source_team_of(team))
+
+
+## The flag of [param team] was taken, dropped, returned or captured.
+# hot-script: rules when a flag is taken, dropped, returned or captured
+func flag(team: int, what: StringName, by: String) -> void:
+	var said: String = {&"taken": "pickup", &"dropped": "drop", &"returned": "return", &"captured": "capture"}.get(what, "")
+	if said != "":
+		GSMapRound.flag_event(node.world.io, node.source_team_of(team), said, _who(by))
+
+
+# hot-script: rules when a point or flag changes, never in a tick
+func _who(by: String) -> Variant:
+	return int(by) if by.is_valid_int() else null
+
+
+## The map entity of an arena point: the one the converter named, else the nearest on the plan; -1 when the map has none.
+func entity_of(id: StringName) -> int:
+	if _points.is_empty():
+		for row: Dictionary in FcControlPoints.points_of(game.map):
+			var named := int(row.get("entity", -1))
+			_points[row["id"]] = named if named >= 0 else _nearest(row["at"])
+	return int(_points.get(id, -1))
+
+
+func _nearest(at: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	for e: GSMapEntity in node.world.io.entities:
+		if e.classname in POINT_CLASSES:
+			var from: Vector3 = e.origin(node.world.io)
+			var d := Vector2(from.x - at.x, from.z - at.z).length_squared()
+			if d < best_d:
+				best_d = d
+				best = e.index
+	return best

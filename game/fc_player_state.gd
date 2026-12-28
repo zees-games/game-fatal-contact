@@ -84,8 +84,16 @@ var glow_on: bool = false
 			glow_dirty = true
 			if _row_armed:
 				_row_drop()
+		var sided := team != value
 		team = value
 		state_row.push_team(value)
+		if sided:
+			_on_side_changed()
+
+
+## The movement mask follows the side ([code]fc_player_build.gd[/code]): a map's team barriers stop one side only.
+func _on_side_changed() -> void:
+	pass
 
 
 var mode: Mode = Mode.HEADLESS

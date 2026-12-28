@@ -3,6 +3,7 @@ extends "fc_player_pose_batch.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
+const TeamBarriers := preload("fc_team_barriers.gd")
 
 func _solid_hulls() -> Array:
 	return solid_hulls_fn.call(player_id, _hull_tick) if solid_hulls_fn.is_valid() else []
@@ -213,7 +214,7 @@ func _build_rig(role: AwWeaponRig.Role, authority: bool, view_model: Node3D) -> 
 	weapons.authority = authority
 	weapons.tick_rate = _tick_rate
 	# The held weapon lowers at every brush that stops the player, clip and fences included, though shots pass them.
-	weapons.wall_extra_mask = controller.tunables.collision_mask if controller != null else 0
+	weapons.wall_extra_mask = _walk_mask if _walk_mask >= 0 else (controller.tunables.collision_mask if controller != null else 0)
 	weapons.catalogue = _catalogue()
 	weapons.arsenal_ref = GSNodeRef.of_path(^"../Arsenal")
 	weapons.player_ref = GSNodeRef.of_path(^"..")
@@ -356,9 +357,21 @@ func use_collision_mask(mask: int) -> void:
 	if controller == null or controller.tunables == null:
 		return
 
-	controller.tunables.collision_mask = mask
+	_walk_mask = mask
+	_on_side_changed()
+
+
+## The layout's mask plus the layer that stops this side; -1 until [method use_collision_mask] names one.
+var _walk_mask := -1
+
+
+func _on_side_changed() -> void:
+	if _walk_mask < 0 or controller == null:
+		return
+
+	controller.set_collision_mask(_walk_mask | TeamBarriers.bit_of(team))
 	if weapons != null:
-		weapons.wall_extra_mask = mask
+		weapons.wall_extra_mask = _walk_mask
 
 ## The class profile's `look_down_back` attribute (metres your body trails back looking down), else the default.
 static func look_down_back_of(def: GSPlayerClassDef) -> float:
