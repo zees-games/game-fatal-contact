@@ -38,14 +38,25 @@ static func all() -> Array[FcMode]:
 	]
 
 
+## The ids of [method all], in its order. A list of names, so asking for one builds no mode: Gun Game's builds the
+## whole weapon catalogue for its ladder, about 65 ms a time.
+const IDS: Array[StringName] = [&"ffa", &"tdm", &"siege", &"koth", &"ctf", &"gungame", &"cp"]
+
+static var _listed: Array[FcMode] = []
+
+
 ## The ids a server or a vote can name.
 static func ids() -> Array[StringName]:
-	var out: Array[StringName] = []
+	return IDS.duplicate()
 
-	for mode in all():
-		out.append(mode.id)
 
-	return out
+## [method all], built once and shared: for menus and ballots, which only read a mode's name and flags.
+## Never change one, and never play one; [method by_id] gives a fresh copy for that.
+# hot-script: menu the mode names and flags a map menu or ballot lists
+static func listed() -> Array[FcMode]:
+	if _listed.is_empty():
+		_listed = all()
+	return _listed
 
 
 ## A mode by id, or null. Callers report their own error: what to do about an unknown
@@ -55,9 +66,14 @@ static func by_id(id: StringName) -> FcMode:
 	if legacy != &"":
 		GSLog.warn(CHANNEL, "deprecated mode id, using its replacement; snipers only is now the server rule `mp_loadout_allow primary=tag:scoped`", {"wanted": str(id), "using": str(legacy)})
 		id = legacy
-	for mode in all():
-		if mode.id == id:
-			return mode
+	match id:
+		&"ffa": return FcMode.free_for_all()
+		&"tdm": return FcMode.team_deathmatch()
+		&"siege": return FcMode.siege()
+		&"koth": return FcMode.king_of_the_hill()
+		&"ctf": return FcMode.capture_the_flag()
+		&"gungame": return FcMode.gun_game_mode()
+		&"cp": return FcMode.control_point()
 
 	return null
 

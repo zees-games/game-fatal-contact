@@ -61,6 +61,8 @@ static func of(
 	source.catalogue = p_catalogue
 	source.director = p_director
 	source.game = p_game
+	# Built here, at boot, so no map menu pays for it.
+	FcModes.listed()
 	return source
 
 
@@ -98,10 +100,8 @@ func choices() -> Array[GSVoteChoice]:
 		out.append(_map_choice(def))
 
 	if include_modes and game != null:
-		for id in FcModes.ids():
-			var candidate := FcModes.by_id(id)
-
-			if candidate == null or (game.mode != null and candidate.id == game.mode.id):
+		for candidate in FcModes.listed():
+			if game.mode != null and candidate.id == game.mode.id:
 				continue
 
 			# Symmetrically: a mode the CURRENT map cannot host is not offered either.
