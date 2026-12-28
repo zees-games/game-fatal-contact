@@ -161,13 +161,6 @@ func _take_table(world: Object, native: Object, tick: int, contacts: Array, ids:
 	tabled += 1
 
 
-## Whether [method setup_views] can set up [param world]'s bots this tick: the world's table is the one gs-sim
-## filled for this tick (its columns are gs-sim's own).
-func setup_ready(world: Object) -> bool:
-	return _sim != null and _table != null and _tabled_tick == _table.version \
-			and world.call(&"table") == _table  # perf-lint: allow dynamic_call World is fc_bots_world's inner class; once a tick
-
-
 ## gs-sim's view setup for the bots at table [param rows] (its row written onto its contact, its recoil-corrected view), [param turn] three per bot (1 or 0, yaw, pitch: the view
 ## it meant) and [param last] its last think's position (INF: none, or on a ride). Per bot 1 when it moved further than [param jump];
 ## empty when gs-sim declined (nothing written).

@@ -111,11 +111,6 @@ static var _begun_game: int = 0
 static var _begun_world: WeakRef = null
 
 
-## Whether any bot may coast at all (think rates above 1 or think tiers on).
-static func coasting_on() -> bool:
-	return _every > 1 or _tier_on
-
-
 ## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
 static func settings_base(world: World, game: Object) -> GSBotSettings:
 	var base := GSBotSettings.of(game)

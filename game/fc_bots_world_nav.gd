@@ -152,15 +152,9 @@ class NavWorld:
 		_nav.set(&"searches_per_tick", config.get(&"bot_path_searches"))  # perf-lint: allow dynamic_call as below
 		return _nav.call(&"route_waits")  # perf-lint: allow dynamic_call a few asks a tick; gs-bot 82 is above the floor
 
-	## [method surf_for_map] as it was at the first ask of [param tick]: the map and nav checks once a tick, not per bot.
-	func surf_at(tick: int) -> FcSurfPilot:
-		if tick != _surf_tick or tick < 0:
-			_surf_tick = tick
-			_surf_now = surf_for_map()
-		return _surf_now
-
 	## The map's ride edges, linked into its mesh: null on a built-in map, before the mesh lands,
 	## on a map with no surf cache, and on a shell without gs-bot 4 or gs-player-controller 3.
+	## A world may replace it: gs-sim's bot tick asks once a tick and keeps the answer in _surf_now.
 	func surf_for_map() -> FcSurfPilot:
 		var nav := _nav_for_map()
 		if nav == null:

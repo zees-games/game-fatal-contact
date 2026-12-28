@@ -60,7 +60,6 @@ game/fc_bot_threads.gd::think_all::hot_gdscript	17
 game/fc_bots.gd::_out_pair::hot_gdscript	3
 game/fc_bots.gd::_take_brain_slot::hot_gdscript	7
 game/fc_bots.gd::_tick_world::hot_gdscript	25
-game/fc_bots.gd::coasting_on::hot_gdscript	1
 game/fc_bots.gd::every_for_hz::hot_gdscript	1
 game/fc_bots.gd::forget::hot_gdscript	11
 game/fc_bots.gd::held_fires::hot_gdscript	1
@@ -98,7 +97,6 @@ game/fc_bots_world_nav.gd::drops::hot_gdscript	9
 game/fc_bots_world_nav.gd::nav_for_rides::hot_gdscript	1
 game/fc_bots_world_nav.gd::route::hot_gdscript	9
 game/fc_bots_world_nav.gd::route_detail::hot_gdscript	1
-game/fc_bots_world_nav.gd::surf_at::hot_gdscript	4
 game/fc_bots_world_nav.gd::surf_for_map::hot_gdscript	24
 game/fc_bots_world_nav.gd::walkable_near::hot_gdscript	9
 game/fc_bots_world_nav.gd::wall_ahead::hot_gdscript	6
