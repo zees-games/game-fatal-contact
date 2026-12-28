@@ -452,7 +452,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 				c.follow = 1.0
 				c.run_sway = Vector3(0.045, 0.035, 14.0)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
-			c.reload_grip = Vector3(0.11, 0.74, -0.25)
+			# Under the shoulder through the walk too: at 0.74 the thinner stock bodies' hand rode level with it (headless_figure_reload).
+			c.reload_grip = Vector3(0.11, 0.70, -0.25)
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
 			c.swap_grip = Vector3(0.15, 0.46, -0.18)
 			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
