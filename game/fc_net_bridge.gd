@@ -82,7 +82,7 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 	net.predict_tick(tick, command)
 	FcFrameProbe.add(&"predict", t)
 	# After the predict, which rounds the command as the wire does: the copies sent again are the rounded ones.
-	_input_batch.push_command(command.native_row(), command.native_targets())
+	_input_batch.push_own(command)
 
 
 ## Applies a snapshot. Client side.
@@ -157,7 +157,7 @@ func probe_replays_after(before: int) -> void:
 func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> PackedByteArray:
 	var command := _command_for(tick, move, fire)
 	var oldest := net.local_inputs().oldest()
-	return _input_batch.encode_command(net.encode_ack(), command.native_row(), command.native_targets(),
+	return _input_batch.encode_own(net.encode_ack(), command,
 			oldest.tick if oldest != null else command.tick, PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()]))
 
 
