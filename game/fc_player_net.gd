@@ -1,11 +1,8 @@
 extends "fc_player_net_vars.gd"
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcNetCarry := preload("fc_net_carry.gd")
-const FcNativePhases := preload("fc_native_phases.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullOwn := preload("fc_net_pull_own.gd")
-const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetCommand := preload("fc_net_command.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcOwnTick := preload("fc_own_tick.gd")
@@ -121,10 +118,6 @@ var _native_pull := FcNetPullNative.new()
 ## The tick FcNetPullBatch last pulled this player for: its own pull skips that tick, and any other pull clears it so gs-sim
 ## does not trust the values it wrote last.
 var _batched_tick := -1
-## A person's carry mask, kept until his arsenal changes (fc_net_carry.gd).
-var _carry := FcNetCarry.new()
-
-
 # --- Input -----------------------------------------------------------------
 
 ## Takes one tick of a peer's intent. Server side, and the replay half of
@@ -213,7 +206,7 @@ func _net_simulate(tick: int, delta: float) -> void:
 		_predict(tick, delta)
 
 	# A bot's copy between snapshots is read by nobody: at 66 ticks and 33 snapshots, half
-	# of 31 bots' pulls a tick were thrown away. A person's is never skipped: _pull_exact
+	# of 31 bots' pulls a tick were thrown away. A person's is never skipped: the pull
 	# puts his simulation itself back through float32 every tick, as his client's replay does.
 	if _batched_tick == tick or not _pulls_now():
 		return
@@ -281,25 +274,6 @@ func _net_predicts() -> bool:
 	return player != null and player.health != null and player.health.alive
 
 
-## Puts back each of velocity, yaw and pitch whose new value would be written as the same codes as the one it
-## replaced (see [member hold_subquantum]), so gs-net does not see a change no receiver could.
-func _hold_subquantum(velocity: Vector3, yaw: float, pitch: float) -> void:
-	if _velocity_var != null and net_velocity != velocity and _velocity_var.wire_value(net_velocity) == _velocity_var.wire_value(velocity):
-		net_velocity = velocity
-	if _yaw_var != null and net_yaw != yaw and _angle_code(net_yaw, _yaw_var.bit_width) == _angle_code(yaw, _yaw_var.bit_width):
-		net_yaw = yaw
-	if _pitch_var != null and net_pitch != pitch and _angle_code(net_pitch, _pitch_var.bit_width) == _angle_code(pitch, _pitch_var.bit_width):
-		net_pitch = pitch
-
-
-## The code [method GSNetWriter.write_angle] puts on the wire for [param degrees], with its arithmetic.
-## [method GSNetVar.wire_value] gives the same answer for an ANGLE through a writer and a reader built per call,
-## which is two allocations per property per player per snapshot for a comparison of two integers.
-static func _angle_code(degrees: float, bits: int) -> int:
-	var mask := (1 << bits) - 1
-	return int(roundf(fposmod(degrees, 360.0) / 360.0 * float(mask))) & mask
-
-
 ## Whether a tick simulated now is a replay: the predictor's flag where gs-net has one,
 ## else whether [param tick] was simulated before.
 func is_replay(tick: int) -> bool:
@@ -309,100 +283,18 @@ func is_replay(tick: int) -> bool:
 	return tick <= _newest_simulated
 
 
-## Copies the simulation into the replicated properties.
+## Copies the simulation into the replicated properties, whole and in one gs-sim call. Both ends of a predicted player go
+## on from the float32 copy, as a rewind does; a bot's state stays unrounded (its planned rides miss otherwise).
+# native-twin: GSSimOwnPull.run
 func pull() -> void:
 	_batched_tick = -1
-	if player == null or (FcNetPullOwn.native != null and FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)):
-		return
-
-	# The laps only count in a recording ([member FcFrameProbe.fine]); outside one, six calls a pull were a test each.
-	var fine := FcFrameProbe.fine
-	var lap := FcFrameProbe.lap_start() if fine else 0
-	var held_velocity := net_velocity
-	var held_yaw := net_yaw
-	var held_pitch := net_pitch
-	FcNativePhases.tally(FcNativePhases.SNAPSHOTS, false)
-	GSFpsNetSync.pull(player.controller.state, self)
-	if hold_subquantum:
-		_hold_subquantum(held_velocity, held_yaw, held_pitch)
-	lap = FcFrameProbe.lap(&"np_fps", lap) if fine else 0
-	FcNetPullWeapons.pull_script(self, player.weapons, player.arsenal, player.windup)
-	FcNetPullWeapons.pull_content(self, player.arsenal)
-	_pull_rest(fine, FcFrameProbe.lap(&"np_weapons", lap) if fine else 0)
-
-
-## [method pull] past the movement and weapon fields: exact copy, combat, carry, the rest.
-func _pull_rest(fine: bool, lap: int) -> void:
-	_pull_exact(player.controller.state)
-	lap = FcFrameProbe.lap(&"np_exact", lap) if fine else 0
-	GSCombatNetSync.pull(player.health, self)
-	lap = FcFrameProbe.lap(&"np_combat", lap) if fine else 0
-	# Owner-only, and a bot has no owner: 33 shelf scans a bot a tick for a mask nobody receives.
-	if not _server_owned():
-		net_carry = _carry.mask(player.arsenal)
-		net_carry_hi = _carry.hi
-	lap = FcFrameProbe.lap(&"np_content", lap) if fine else 0
-
-	net_blind = player.blinded
-	net_challenge = clampi(player.challenge + 1, 0, 127)
-	net_challenge_value = clampi(player.challenge_value, 0, 65535)
-	_pull_owner_extras()
-	net_beacon = player.beacon
-	net_flashlight = player.flashlight
-	net_protected = player.protected_view
-	net_invulnerable = player.invulnerable_view
-
-	# A beaconed player is relevant to everybody, wherever they are. The beacon's whole
-	# job is that the room can find this player, and a client whose interest set had cut
-	# them for distance would receive neither the flag nor the position to draw it at —
-	# a beacon that works everywhere except across a big map. On the authority only:
-	# relevance is the server's decision, and a client's copy of the flag decides nothing.
-	if identity != null and identity.is_authoritative:
-		identity.always_relevant = player.beacon
-		# Where this player looks, for gs-net's aim cone (FcNetAoi.aim_cone_deg): far players
-		# in it keep the first ring's rate, so a scoped shot has samples to rewind against.
-		identity.interest_aim = player.aim_direction()
-	lap = FcFrameProbe.lap(&"np_rest", lap) if fine else 0
+	if player != null:
+		var _done: bool = FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)
 
 
 ## Whether this player belongs to the server itself (a bot): there is no client to send owner-only state to.
 func _server_owned() -> bool:
 	return identity != null and identity.is_authoritative and identity.owner_peer_id == 0
-
-
-## Fills [member net_exact] from the simulation; every end, every tick it pulls.
-func _pull_exact(state: GSFpsState) -> void:
-	# The server's own (a bot's): the copy goes to its owner alone and nobody predicts it, so
-	# neither the 14 floats nor their encoding are worth a tick, 32 times a tick.
-	if _server_owned():
-		if net_exact.size() != 0:
-			net_exact = PackedFloat32Array()
-		return
-	var exact := PackedFloat32Array()
-	exact.resize(EXACT_FLOATS)
-	exact[0] = state.position.x
-	exact[1] = state.position.y
-	exact[2] = state.position.z
-	exact[3] = state.velocity.x
-	exact[4] = state.velocity.y
-	exact[5] = state.velocity.z
-	exact[6] = state.crouch_fraction
-	# The jump timers: a rewind that kept the client's own coyote and buffer jumped where the server did not.
-	exact[7] = state.time_since_grounded
-	exact[8] = state.time_since_jump
-	exact[9] = state.time_since_jump_pressed
-	# Not in the quantised copy: a replay that forgot the wall-run cooldown re-entered the run a
-	# tick the server refused, and stamina (sv_stamina) decides whether a sprint tick moves.
-	exact[10] = state.wall_run_cooldown_left
-	exact[11] = state.stamina
-	exact[12] = 1.0 if state.stamina_exhausted else 0.0
-	exact[13] = state.stamina_delay_left
-	net_exact = exact
-	# Both ends go on from the float32 copy, as a rewind does: from the float64 state the next
-	# server tick differed from a replay by an ulp, and every such snapshot replayed the whole lead.
-	# Only a player some client predicts: a bot's planned surf rides are open-loop and miss rounded.
-	if identity != null and (identity.predicted or (identity.is_authoritative and identity.owner_peer_id != 0)):
-		var _pushed := GSFpsNetSync.push_exact(state, net_exact)
 
 
 ## [method GSFpsNetSync.push] for this behaviour, which declares net_timers2 and neither net_timers nor
@@ -422,14 +314,6 @@ func _push_fps(state: GSFpsState) -> void:
 		state.crouch_fraction = net_crouch
 	if net_modifiers != 0 or not state.modifiers.is_empty():
 		GSFpsNetSync.unpack_modifiers(state, net_modifiers)
-
-
-## The app's points and the worn parachute, both the owner's alone.
-# hot-script: three property copies, the snapshot's own script path
-func _pull_owner_extras() -> void:
-	net_app_points_on = player.app_points_on
-	net_app_points = player.app_points
-	net_chute = player.chute_worn
 
 
 # hot-script: three property copies, only when the misc group changed

@@ -424,7 +424,6 @@ game/fc_player_figure.gd::_carry_styles_high::unported_gdscript	12
 game/fc_player_figure.gd::_head_high::unported_gdscript	10
 game/fc_player_figure.gd::set_riding::unported_gdscript	9
 game/fc_player_net.gd::_net_simulate::unported_gdscript	15
-game/fc_player_net.gd::_pull_owner_extras::unported_gdscript	3
 game/fc_player_net.gd::_push_owner_extras::unported_gdscript	3
 game/fc_player_sim.gd::_post_head::unported_gdscript	10
 game/fc_presentation_blast_sound.gd::recorded::unported_gdscript	13

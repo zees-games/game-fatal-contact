@@ -568,6 +568,14 @@ func _hop_section_part2(pilot: bool, a: Dictionary, own: FcPlayer, replays, corr
 	_done()
 
 
+## [param behaviour]'s pull of [param state] in place of its player's own.
+func _pull_from(behaviour: Object, own: FcPlayer, state: GSFpsState) -> void:
+	var held := own.controller.state
+	own.controller.state = state
+	behaviour.call("pull")
+	own.controller.state = held
+
+
 ## A's bridge keeps the jump timers, the wall-run cooldown and the stamina across a rewind.
 func _check_exact_roundtrip(a: Dictionary, own: FcPlayer) -> void:
 	# A rewind lands on a tick in the middle of a hop only rarely in six seconds, so the timers'
@@ -578,7 +586,7 @@ func _check_exact_roundtrip(a: Dictionary, own: FcPlayer) -> void:
 	said.time_since_jump = 1.25
 	said.time_since_jump_pressed = 0.5
 	var kept: PackedFloat32Array = behaviour.get("net_exact")
-	behaviour.call("_pull_exact", said)
+	_pull_from(behaviour, own, said)
 	var rewound := said.duplicate_state()
 	rewound.time_since_grounded = 0.0
 	rewound.time_since_jump = 0.0
@@ -597,7 +605,7 @@ func _check_exact_roundtrip(a: Dictionary, own: FcPlayer) -> void:
 	drained.stamina_exhausted = true
 	drained.stamina_delay_left = 0.5
 	kept = behaviour.get("net_exact")
-	behaviour.call("_pull_exact", drained)
+	_pull_from(behaviour, own, drained)
 	var fresh := drained.duplicate_state()
 	fresh.wall_run_cooldown_left = 0.0
 	fresh.stamina = 1.0

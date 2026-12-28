@@ -72,7 +72,7 @@ The network-side techniques explain about 1.5-2.5 ms of the roughly 10.5 ms gap.
   - gs-net deltas against the client's acked snapshot (`encode_ack` / `receive_ack`).
   - The replicated fields are a mirror that `FcPlayerNet.pull()` refills every tick, for every player.
   - The in-flight `arena-simnet` patch stops refilling bots between snapshots. That is half of 31 bots' pulls.
-  - A person's pull cannot skip, because `_pull_exact` puts his state back through float32 every tick, as his client's replay does.
+  - A person's pull cannot skip, because the pull puts his state back through float32 every tick, as his client's replay does.
 - **Saves.** The bot half is about 0.3-0.8 ms and is the in-flight patch, not repeated here.
   - Rebuilding dynamic prop sets per tick inside the addon pulls is `simhost-addon-pull-sets-1`, about 0.5 ms.
 - **Risk.** None for bots: nothing predicts a bot, and the snapshot ticks still pull. For persons, skipping would change the sim, so it is excluded.

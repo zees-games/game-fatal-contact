@@ -620,8 +620,6 @@ game/fc_net_pull_roster.gd::_is_plain::hot_gdscript	3
 game/fc_net_pull_roster.gd::pull::hot_gdscript	25
 game/fc_net_pull_roster.gd::ready::hot_gdscript	10
 game/fc_net_pull_weapons.gd::fitted_code::hot_gdscript	6
-game/fc_net_pull_weapons.gd::pull_content::hot_gdscript	2
-game/fc_net_pull_weapons.gd::pull_script::hot_gdscript	6
 game/fc_player.gd::aim_direction::hot_gdscript	1
 game/fc_player.gd::aim_zoom::hot_gdscript	1
 game/fc_player.gd::camera_motion_picks::hot_gdscript	21
@@ -696,15 +694,11 @@ game/fc_player_idle.gd::_idle_posture::hot_gdscript	14
 game/fc_player_idle.gd::_idle_row::hot_gdscript	7
 game/fc_player_idle.gd::_idle_still::hot_gdscript	11
 game/fc_player_idle.gd::post_input::hot_gdscript	15
-game/fc_player_net.gd::_angle_code::hot_gdscript	2
 game/fc_player_net.gd::_follow_empty_hand::hot_gdscript	7
-game/fc_player_net.gd::_hold_subquantum::hot_gdscript	6
 game/fc_player_net.gd::_net_apply_input::hot_gdscript	35
 game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
 game/fc_player_net.gd::_net_state_applied::hot_gdscript	48
-game/fc_player_net.gd::_pull_exact::hot_gdscript	23
-game/fc_player_net.gd::_pull_rest::hot_gdscript	20
 game/fc_player_net.gd::_pulls_now::hot_gdscript	1
 game/fc_player_net.gd::_push_fps::hot_gdscript	8
 game/fc_player_net.gd::_push_weapons::hot_gdscript	30

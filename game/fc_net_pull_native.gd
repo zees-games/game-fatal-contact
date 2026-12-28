@@ -4,7 +4,7 @@ extends RefCounted
 ## scripts a compile cycle.
 
 ## [code][max_speed, velocity_bits, yaw_bits, pitch_bits][/code] built for [member _wire_config] (gs-net binds a
-## declaration's config after [method FcPlayerNet._register_net_vars]); empty when only the script can decide.
+## declaration's config after [method FcPlayerNet._register_net_vars]); empty when nothing can be held.
 var _wire := PackedFloat64Array()
 var _wire_config: Object = null
 var _wire_built := false
@@ -15,8 +15,8 @@ func invalidate() -> void:
 	_wire_built = false
 
 
-## The widths [method FcPlayerNet._hold_subquantum] compares through: a missing declaration is width 0 (never held);
-## a velocity gs-net quantises some other way, or a width past 62 bits, is empty (the script decides).
+## The widths the sub-quantum hold compares through: a missing declaration is width 0 (never held);
+## a velocity gs-net quantises some other way, or a width past 62 bits, is empty (nothing is held).
 func _wire_for(net: Object) -> PackedFloat64Array:
 	var velocity_var: GSNetVar = net._velocity_var
 	var yaw_var: GSNetVar = net._yaw_var

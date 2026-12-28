@@ -11,7 +11,7 @@ const DUE := 1
 const SKIP_IDLE := 2
 const HOLD := 4
 
-const NET_HOOKS: PackedStringArray = ["batch_wants", "_pull_rest", "_pull_exact", "_server_owned"]
+const NET_HOOKS: PackedStringArray = ["batch_wants", "_server_owned"]
 
 ## Pulls made here since start.
 static var pulls: int = 0
