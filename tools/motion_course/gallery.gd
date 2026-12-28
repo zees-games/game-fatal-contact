@@ -298,9 +298,12 @@ func _spawn(weapon: StringName) -> void:
 	_figure.set(&"floor_reach", 0.6)
 	var max_speed: float = _t.get(&"max_speed")
 	var mid: float = max_speed * (1.0 + float(_t.get(&"walk_speed_scale"))) * 0.5
-	_figure.call(&"set_run_speeds", mid, mid - 0.8)
-	_figure.set(&"sprint_speed", 6.0)
+	_figure.call(&"set_run_speeds", mid, mid - 0.3)
+	_figure.set(&"sprint_speed", 4.8)
 	_figure.set(&"run_clip_max_speed", 8.0)
+	var gait: Dictionary = (load("res://game/fc_player_tunables.gd") as GDScript).get_script_constant_map()["GAIT"]
+	for key: StringName in gait:
+		_figure.set(key, gait[key])
 	var bodies: GDScript = load("res://game/fc_team_bodies.gd")
 	var look: Object = bodies.call(&"look_of", null, &"arena-player-00000001", 1, 1)
 	(load("res://game/fc_body_fingers.gd") as GDScript).call(&"mend", look.get(&"body"))

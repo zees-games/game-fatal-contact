@@ -29,9 +29,16 @@ const BODY_SHAPING: Array[StringName] = [
 ]
 
 
-## Builds a figure's body and applies the setting above to its upper body motion (an older addon has none). `figure` is a GSHumanoidFigure.
+## How a body starts, stops and changes gait (GSHumanoidFigure): a running start skips the walk, a stop from a sprint does not flash the run, and a sprint key held at a walk is no sprint.
+## Net start acceleration here is about 14 m/s2 walking, 25 running and 52 sprinting; a stop brakes at 16 to 31.
+const GAIT := {&"start_run_accel": 20.0, &"brake_accel": 6.0, &"sprint_min_speed": 3.2}
+
+
+## Builds a figure's body, sets [constant GAIT] and applies the body shaping setting to its upper body motion (an older addon has none). `figure` is a GSHumanoidFigure.
 static func build_figure(figure: Variant, look: Variant, height: float) -> void:
 	figure.build(look, height)
+	for key: StringName in GAIT:
+		figure.set(key, GAIT[key])  # perf-lint: allow dynamic_call once per body built; an older addon has none
 	var secondary: Variant = figure.get(&"secondary")  # perf-lint: allow dynamic_call once per body built
 	if secondary != null and not (avatar_body_shaping and GSAddonApi.build_level("gs_sim") >= SHAPING_LEVEL):
 		for member in BODY_SHAPING:

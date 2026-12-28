@@ -2,7 +2,7 @@ extends RefCounted
 ## Records every bone of a figure frame by frame and writes motion.json, which report.py and compare.py read.
 ## File: {"course_version": int, "clips": {segment name: {"bones": [..], "parents": [..], "from_art": bool,
 ##  "rest_q": [4 per bone], "rest_p": [3 per bone], "events": [[frame index, name]],
-##  "frames": [{"t": float, "root": [x,y,z,yaw], "speed": float, "air": bool, "q": [8 floats per bone: local, world], "p": [3 per bone]}]}}}
+##  "frames": [{"t": float, "root": [x,y,z,yaw], "speed": float, "air": bool, "clip": the clip playing or "", "carry": the gun's sprint carry 0..1, "q": [8 floats per bone: local, world], "p": [3 per bone]}]}}}
 ## q and p are world space; rest_q and rest_p are the rest pose in the body's own frame (root at the origin, yaw 0).
 ##
 ## One recorder records one body. Call sample() once a drawn frame, after the figure has animated that frame.
@@ -42,7 +42,7 @@ func event(name: String) -> void:
 
 
 ## One drawn frame of the current clip. [param root] is the body's feet and facing (-Z forward).
-func sample(t: float, root: Transform3D, speed: float, airborne: bool) -> void:
+func sample(t: float, root: Transform3D, speed: float, airborne: bool, clip: String = "", carry: float = 0.0) -> void:
 	if _clip.is_empty() or not is_instance_valid(_skeleton):
 		return
 	_skeleton.force_update_all_bone_transforms()
@@ -59,7 +59,7 @@ func sample(t: float, root: Transform3D, speed: float, airborne: bool) -> void:
 		q.append_array([local.x, local.y, local.z, local.w, world.x, world.y, world.z, world.w])
 		p.append_array([at.origin.x, at.origin.y, at.origin.z])
 	var frames: Array = _clip["frames"]
-	frames.append({"t": t, "root": [root.origin.x, root.origin.y, root.origin.z, root.basis.get_euler().y], "speed": speed, "air": airborne, "q": q, "p": p})  # perf-lint: allow all a tool, the recorded row
+	frames.append({"t": t, "root": [root.origin.x, root.origin.y, root.origin.z, root.basis.get_euler().y], "speed": speed, "air": airborne, "clip": clip, "carry": carry, "q": q, "p": p})  # perf-lint: allow all a tool, the recorded row
 
 
 ## Everything recorded so far, in the file's shape.

@@ -6,19 +6,28 @@ extends Node
 ##      python3 -I tools/motion_course/report.py lab.log --save screenshots/motion_course/<run>
 
 ## Bump on any change to what a scenario does. Written as a negative course_version, so a lab run never compares with a course run.
-const VERSION := 1
+const VERSION := 2
 const DT := 1.0 / 60.0
 
 var _t: Object
 var _figure_script: GDScript
 var _team_bodies: GDScript
 var _fingers: GDScript
+## fc_player_tunables.gd's GAIT; `-- --gait 0,0,0` (start, brake, sprint floor) records other values.
+var _gait: Dictionary = {}
+## `-- --only run,sprint` records just those scenarios.
+var _only: PackedStringArray = PackedStringArray()
 var _recorder: RefCounted = (load("res://tools/motion_course/recorder.gd") as GDScript).new()
 
 
 func _ready() -> void:
 	get_tree().create_timer(600.0).timeout.connect(func() -> void: get_tree().quit(2))
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--only")
+	if at >= 0 and at + 1 < args.size():
+		_only = args[at + 1].split(",", false)
 	_t = (load("res://game/fc_player_tunables.gd") as GDScript).call(&"make")
+	_read_gait(args)
 	_figure_script = load("res://game/fc_player_figure.gd")
 	_team_bodies = load("res://game/fc_team_bodies.gd")
 	_fingers = load("res://game/fc_body_fingers.gd")
@@ -35,6 +44,17 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
+func _read_gait(args: PackedStringArray) -> void:
+	_gait = (load("res://game/fc_player_tunables.gd") as GDScript).get_script_constant_map()["GAIT"].duplicate()
+	var at := args.find("--gait")
+	if at < 0 or at + 1 >= args.size():
+		return
+	var given := args[at + 1].split_floats(",")
+	var keys: Array = _gait.keys()
+	for i: int in mini(given.size(), keys.size()):
+		_gait[keys[i]] = given[i]
+
+
 func _figure(id: int) -> Node3D:
 	var figure: Node3D = (load("res://addons/gs_player_char/nodes/gs_humanoid_figure.gd") as GDScript).new()
 	add_child(figure)
@@ -43,9 +63,11 @@ func _figure(id: int) -> Node3D:
 	figure.set(&"floor_reach", 0.6)
 	var max_speed: float = _t.get(&"max_speed")
 	var mid: float = max_speed * (1.0 + float(_t.get(&"walk_speed_scale"))) * 0.5
-	figure.call(&"set_run_speeds", mid, mid - 0.8)
-	figure.set(&"sprint_speed", 6.0)
+	figure.call(&"set_run_speeds", mid, mid - 0.3)
+	figure.set(&"sprint_speed", 4.8)
 	figure.set(&"run_clip_max_speed", 8.0)
+	for key: StringName in _gait:
+		figure.set(key, _gait[key])
 	var look: Object = _team_bodies.call(&"look_of", null, StringName("arena-player-%08d" % id), 1, id)
 	_fingers.call(&"mend", look.get(&"body"))
 	figure.call(&"build", look, height)
@@ -149,6 +171,8 @@ func _held(c: Dictionary, key: String) -> bool:
 
 ## [param script] returns the controls at a time in seconds. One second of standing is run first and not kept.
 func _scenario(name: String, seconds: float, script: Callable, ids: Array = [1]) -> void:
+	if not _only.is_empty() and name not in _only:
+		return
 	var bodies: Array = []
 	var last: Array = []
 	for i: int in ids.size():
@@ -168,7 +192,7 @@ func _scenario(name: String, seconds: float, script: Callable, ids: Array = [1])
 			_recorder.call(&"begin", name if n == 0 else "%s@%d" % [name, n + 1], figure.call(&"skeleton"))
 			_mark(controls, last[n])
 			last[n] = controls
-			_recorder.call(&"sample", t, figure.transform, Vector2(s.vel.x, s.vel.z).length(), s.air)
+			_recorder.call(&"sample", t, figure.transform, Vector2(s.vel.x, s.vel.z).length(), s.air, String(figure.get(&"clip")), float(figure.get(&"sprint_raw")))
 		await get_tree().process_frame
 	print("recorded ", name)
 	for s: Dictionary in bodies:
@@ -183,6 +207,12 @@ func _run_all() -> void:
 	await _scenario("run", 4.5, func(t: float) -> Dictionary: return {"move": fwd} if t >= 0.5 and t < 3.0 else {})
 	await _scenario("walk", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": walk} if t >= 0.5 and t < 3.0 else {})
 	await _scenario("sprint", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint, "sprint": true} if t >= 0.5 and t < 3.0 else {})
+	# The key still held as the body stops (into a wall, or between two inputs), then eased to a walk, then a run let down to a walk.
+	await _scenario("sprint_held", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint, "sprint": true} if t >= 0.5 and t < 3.0 else {"sprint": t >= 0.5})
+	await _scenario("sprint_walk", 5.0, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint if t < 2.5 else walk, "sprint": t < 2.5} if t >= 0.5 else {})
+	await _scenario("sprint_slowed", 5.0, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint if t < 2.5 else walk, "sprint": true} if t >= 0.5 else {})
+	await _scenario("run_walk", 5.0, func(t: float) -> Dictionary: return {"move": fwd, "speed": float(_t.get(&"max_speed")) if t < 2.5 else walk} if t >= 0.5 else {})
+	await _scenario("tap", 3.0, func(t: float) -> Dictionary: return {"move": fwd} if t >= 0.5 and t < 0.7 else {})
 	await _scenario("strafe", 4.8, func(t: float) -> Dictionary: return {"move": Vector2(1 if int(t / 0.8) % 2 == 0 else -1, 0)} if t < 4.0 else {})
 	await _scenario("turn_fast", 3.0, func(t: float) -> Dictionary: return {"yaw": clampf((t - 0.5) / 0.1, 0.0, 1.0) * PI * 0.5})
 	await _scenario("turn_slow", 4.0, func(t: float) -> Dictionary: return {"yaw": clampf((t - 0.5) / 2.0, 0.0, 1.0) * PI})
