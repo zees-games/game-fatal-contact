@@ -1,7 +1,6 @@
 @tool
 extends "fc_player_held_gate.gd"
 
-const OwnWaist := preload("fc_own_waist.gd")
 const FcPaths := preload("fc_paths.gd")
 const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
@@ -727,13 +726,13 @@ func _reload_hides_body() -> bool:
 ## Extra metres your own body trails behind the eye while you are in the air: the jump clip tucks the knee and shoe up and forward to eye height, and they showed as a navy slab in front of the camera at the top of every jump (nightly anim-review-knife-1, real capture frames 9, 18, 27).
 const AIRBORNE_BACK := 0.7
 
-## The view pitch (degrees down) your own body starts trailing back at, the one it is fully back by, the curve between and
-## the share of the cvar's distance used: at the narrow view (vertical fov, field of view setting 100) and at the wide one
-## (setting 120), blended between. The disc closing the cut waist (gs-player-char's `OwnHipCap`) came on screen from about 45 down (a large brown dome, footage 5azh 12:08); a wider view sees it sooner, and at 60 down the feet must stay in view.
+## The view pitch (degrees down) your own body starts stepping back at and the one it is all the way back by, at the narrow view (vertical fov,
+## field of view setting 100) and the wide one (setting 120), blended between. The step is over before the feet come into view, so they stand in
+## one place however far down you look (they slid and the body leaned as the view tipped: footage 12-28 14:45). Back that far, the disc closing
+## the cut waist (gs-player-char's `OwnHipCap`) stays under the bottom edge.
 const LOOK_DOWN_VIEW := Vector2(84.0, 104.0)
-const LOOK_DOWN_FROM := Vector2(50.0, 38.0)
-const LOOK_DOWN_FULL := 88.0
-const LOOK_DOWN_CURVE := Vector2(1.36, 1.2)
+const LOOK_DOWN_FROM := Vector2(24.0, 10.0)
+const LOOK_DOWN_FULL := Vector2(50.0, 40.0)
 const LOOK_DOWN_SHARE := Vector2(1.0, 1.55)
 
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
@@ -744,8 +743,8 @@ func own_body_back(pitch: float) -> float:
 	var fov := camera.fov if camera != null else LOOK_DOWN_VIEW.x
 	var wide := clampf(inverse_lerp(LOOK_DOWN_VIEW.x, LOOK_DOWN_VIEW.y, fov), 0.0, 1.0)
 	var from := lerpf(LOOK_DOWN_FROM.x, LOOK_DOWN_FROM.y, wide)
-	var along := clampf((down - from) / (LOOK_DOWN_FULL - from), 0.0, 1.0)
-	return base + extra * lerpf(LOOK_DOWN_SHARE.x, LOOK_DOWN_SHARE.y, wide) * pow(along, lerpf(LOOK_DOWN_CURVE.x, LOOK_DOWN_CURVE.y, wide))
+	var along := clampf((down - from) / (lerpf(LOOK_DOWN_FULL.x, LOOK_DOWN_FULL.y, wide) - from), 0.0, 1.0)
+	return base + extra * lerpf(LOOK_DOWN_SHARE.x, LOOK_DOWN_SHARE.y, wide) * along
 
 ## In first person: places your own body, when one is drawn, at the drawn feet behind the eye, with the wall-run roll.
 func _place_own_body(drawn: GSFpsState, delta: float) -> void:
@@ -756,8 +755,6 @@ func _place_own_body(drawn: GSFpsState, delta: float) -> void:
 	_pose_body(drawn, drawn.yaw, delta)
 	var back := own_body_back(drawn.pitch) + (0.0 if drawn.is_grounded() else AIRBORNE_BACK)
 	var sink := own_body_sink(drawn)
-	if own_body_mode == 1 and figure != null:
-		back = OwnWaist.settle(camera, figure.skeleton(), body_mesh, drawn.position + Vector3(0.0, sink, 0.0), deg_to_rad(drawn.yaw), back)
 	body_mesh.global_position = drawn.position + Basis(Vector3.UP, deg_to_rad(drawn.yaw)) * Vector3(0.0, sink, back)
 
 ## How far the eye is drawn below the drawn eye (metres, 0 or less): the stair step the eye is still easing out and the landing dip. The body sinks by the same: after a landing on a tread or ledge the eye sits that far under where the feet put it, and the knee and shoe come up in front of it (nightly anim-review-knife-1, the navy slab on the knife sheet's landing frames).

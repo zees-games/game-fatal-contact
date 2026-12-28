@@ -209,7 +209,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 	# The view's pitch: the upper body, the arms and the gun follow it, so anybody watching
 	# reads where this player is aiming.
-	motion["aim"] = deg_to_rad(wrapf(drawn.pitch, -180.0, 180.0))  # a replicated pitch arrives 0..360: just below level reads 359.9
+	motion["aim"] = deg_to_rad(wrapf(drawn.pitch, -180.0, 180.0)) * float(figure.first_person == GSHumanoidOwnView.THIRD)  # your own legs never follow the look; a replicated pitch arrives 0..360
 	figure.set_motion(motion)
 	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
 	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
