@@ -2,11 +2,11 @@ extends "fc_net_knives.gd"
 
 const FcEvent := preload("fc_event.gd")
 const FcNetLink := preload("fc_net_link.gd")
-const FcQuietPeers := preload("fc_quiet_peers.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 ## Peers that have said they can receive. Server side.
 var _ready_peers: Dictionary = {}
 ## Who gets fewer snapshots, and their events later, because nothing is heard from them. Server side.
-var quiet_peers := FcQuietPeers.new()
+var quiet_peers: Object = FcSideLoops.make_native(&"GSSimFcQuietPeers", &"lets")
 var _watched_projectiles: RefCounted = null
 ## The RPC surface, on both ends. Created by [method attach].
 var link: FcNetLink = null
@@ -33,13 +33,13 @@ func send_event(peer_id: int, kind: int, body: PackedByteArray) -> void:
 
 
 func _event_to(peer_id: int, payload: PackedByteArray) -> void:
-	if not quiet_peers.keeps(peer_id, payload):
+	if quiet_peers == null or not quiet_peers.keeps(peer_id, payload):
 		link.send_event(peer_id, payload)
 
 
 ## Something came from [param peer_id]: what waited for it goes out.
 func _heard(peer_id: int) -> void:
-	if not _ready_peers.has(peer_id):
+	if not _ready_peers.has(peer_id) or quiet_peers == null:
 		return
 	for waited in quiet_peers.heard(peer_id, Time.get_ticks_usec()):
 		link.send_event(peer_id, waited)
@@ -47,6 +47,8 @@ func _heard(peer_id: int) -> void:
 
 ## Whether a snapshot of [param bytes] goes to [param peer_id] now.
 func _snapshot_goes(peer_id: int, bytes: int) -> bool:
+	if quiet_peers == null:
+		return true
 	var now := Time.get_ticks_usec()
 	if not quiet_peers.lets(peer_id, net.clock.tick, now, bytes):
 		return false

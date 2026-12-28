@@ -423,8 +423,6 @@ game/fc_projectiles.gd::accept::unported_gdscript	2
 game/fc_projectiles.gd::launch::unported_gdscript	13
 game/fc_props.gd::release_player::unported_gdscript	9
 game/fc_quick_nade.gd::last_after::unported_gdscript	5
-game/fc_quiet_peers.gd::heard::unported_gdscript	10
-game/fc_quiet_peers.gd::keeps::unported_gdscript	5
 game/fc_radar_rules.gd::fitted::unported_gdscript	2
 game/fc_radar_rules.gd::held::unported_gdscript	6
 game/fc_respawn_delay.gd::range_for::unported_gdscript	3

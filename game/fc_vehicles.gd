@@ -55,6 +55,7 @@ var _down := PhysicsRayQueryParameters3D.new()
 ## vehicles stand still (FcNativePhases.warn_off).
 var _rides: Object = null
 var _crowd: Object = null
+var _chores: Object = null
 var _natives_probed := false
 ## A jet's virtual stick: what a degree of mouse travel adds, what is left of it a tick later (a mouse only reports
 ## movement, so a pull has to be remembered or the jet never rotates off the runway), and the travel in degrees
@@ -447,9 +448,8 @@ func before_players(commands: Dictionary) -> void:
 		if left != null:
 			spawner.ride.exit(left, StringName(str(id)), true)
 		_unseat(id)
-	var rows: Array[Array] = []
-	for id: int in out[1]:
-		Input_.crew(self, id, rows)
+	# The crew's minds for the riding bots, asked in one call.
+	var rows: Array = [] if _chores == null else _chores.crew(self, out[1], load(Input_.COMMAND))
 	_rides.crew(rows, commands, mounts, Input_._launch.bind(self))
 	people.walk_bots(commands)
 
@@ -565,6 +565,7 @@ func _probe_natives() -> void:
 	Input_.probe_rider()
 	_crowd = Input_.native(&"GSSimVehicleCrowd")
 	_rides = Input_.native(&"GSSimVehicleMatch")
+	_chores = Input_.native(&"GSSimFcChores")
 	if _rides == null:
 		FcNativePhases.warn_off("vehicles", "GSSimVehicleMatch")
 		return

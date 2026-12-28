@@ -212,7 +212,8 @@ func remove_peer(peer_id: int) -> void:
 	_players_by_peer.erase(peer_id)
 	_behaviours.erase(session_id)
 	_ready_peers.erase(peer_id)
-	quiet_peers.forget(peer_id)
+	if quiet_peers != null:
+		quiet_peers.forget(peer_id)
 	if game != null and game.map_io != null:
 		game.map_io.remove_peer(peer_id)
 	if killview != null:

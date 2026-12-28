@@ -1,7 +1,6 @@
 extends Node
 
 const FcPresentation := preload("../game/fc_presentation.gd")
-const FcQuietPeers := preload("../game/fc_quiet_peers.gd")
 const FcSimHost := preload("../game/fc_sim_host.gd")
 
 ## A hosted solo match plays to its end and into the next round, and a server that dies afterwards is named in the log.
@@ -110,20 +109,20 @@ func _log_checks() -> void:
 
 ## What the server sends a client it hears nothing from, on a clock of its own: 66 ticks a second, two packets a tick.
 func _quiet_checks() -> void:
-	var quiet := FcQuietPeers.new()
+	var quiet: Object = ClassDB.instantiate(&"GSSimFcQuietPeers")
 	_check(quiet.lets(7, 1, 90_000_000, 985), "a peer never heard of is not held")
-	var _first := quiet.heard(7, 0)
+	var _first: Array = quiet.heard(7, 0)
 	var sent := 0
 	var split := 0
 	for tick in range(1, 30 * 66 + 1):
 		var now := tick * 1_000_000 / 66
-		var first := quiet.lets(7, tick, now, 985)
-		var second := quiet.lets(7, tick, now + 50, 985)
+		var first: bool = quiet.lets(7, tick, now, 985)
+		var second: bool = quiet.lets(7, tick, now + 50, 985)
 		sent += int(first) + int(second)
 		split += int(first != second)
 	_check(split == 0, "the parts of one snapshot go out together or not at all", str(split))
 	_check(sent > 40 and sent < RECEIVE_BUFFER_PACKETS * 3 / 4, "30 s of silence do not fill a client's receive buffer", "%d datagrams" % sent)
-	var _none := quiet.heard(7, 30_100_000)
+	var _none: Array = quiet.heard(7, 30_100_000)
 	var full := true
 	for tick in 12:
 		full = full and quiet.lets(7, 3000 + tick, 30_100_000 + tick * 15_000, 985)
@@ -135,8 +134,8 @@ func _quiet_checks() -> void:
 
 ## The events of a server full of shooting bots, two a tick, to a client that freezes.
 func _event_checks() -> void:
-	var quiet := FcQuietPeers.new()
-	var _first := quiet.heard(7, 0)
+	var quiet: Object = ClassDB.instantiate(&"GSSimFcQuietPeers")
+	var _first: Array = quiet.heard(7, 0)
 	var got: Array[int] = []
 	var early := 0
 	var in_freeze := 0
@@ -154,7 +153,7 @@ func _event_checks() -> void:
 				early += 1
 		if tick == 9 * 66:
 			in_freeze = got.size()
-	_check(early > 0 and in_freeze == early and early <= FcQuietPeers.FREE_DATAGRAMS * 2, "a frozen client's events wait", "%d sent, %d by 9 s" % [early, in_freeze])
+	_check(early > 0 and in_freeze == early and early <= int(ClassDB.class_get_integer_constant(&"GSSimFcQuietPeers", &"FREE_DATAGRAMS")) * 2, "a frozen client's events wait", "%d sent, %d by 9 s" % [early, in_freeze])
 	_check(got.size() > in_freeze, "a client that stays silent still gets some", str(got.size() - in_freeze))
 	for event in quiet.heard(7, 20_100_000):
 		got.append(event.decode_u32(0))

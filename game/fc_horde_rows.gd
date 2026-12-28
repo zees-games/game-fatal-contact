@@ -38,19 +38,18 @@ func note(table: Object) -> bool:
 
 ## Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
 static func push_stale(of: Object) -> bool:
-	if of == null:
-		return false
-	var pushed := false
-	for p: FcPlayerBody in of.call(&"players"):  # perf-lint: allow dynamic_call only on a tick the rows were refused
-		var state := p.controller.state
-		var motor := p.controller.motor
-		if p.is_alive() and state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:
-			motor.batch_slot_owner.slot_push(motor.batch_slot, state._f)
-			state.batch_dirty = false
-			motor.batch_slot_position = state.position
-			motor.batch_slot_velocity = state.velocity
-			pushed = true
-	return pushed
+	var native := chores()
+	return of != null and native != null and native.push_stale(of.call(&"players"))  # perf-lint: allow dynamic_call only on a tick the rows were refused
+
+
+static var _chores: Object = null
+
+
+## gs-sim's walks of the roster (GSSimFcChores), or null where the library has none.
+static func chores() -> Object:
+	if _chores == null:
+		_chores = FcSideLoops.make_native(&"GSSimFcChores", &"push_stale")
+	return _chores
 
 
 ## Hands the players of the last [method note] to [param spawner] as what its monsters may perceive.
