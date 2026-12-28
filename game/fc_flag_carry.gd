@@ -2,7 +2,6 @@ extends RefCounted
 ## Carrying a flag: the drop key, a thrown flag's flight, the one-handed rule, and where the flag is held.
 ## The server runs the rules; a client learns them from the ctf wire ("fc") and only draws.
 
-const FcGlassTrace := preload("fc_glass_trace.gd")
 
 ## A carrier holds only one-handed items: the melee weapon, the sidearm and the thrown slot (fc_ctf_one_hand).
 static var one_hand := true
@@ -158,81 +157,24 @@ static func step(objectives, delta: float) -> void:
 			continue
 		if not asked:
 			asked = true
-			flight = _native_flight(trace)
-		var rest := false
-		if flight != null:
-			var got: PackedVector3Array = flight.fly(flag.at, vel, delta)
-			flag.at = got[0]
-			vel = got[1]
-			rest = got[2].x != 0.0
-			flown += 1
-		else:
-			var out := fly(trace, flag.at, vel, delta)
-			flag.at = out[0]
-			vel = out[1]
-			rest = out[2]
-		motion[team] = Vector3.INF if rest else vel
+			flight = trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
+		if flight == null:
+			# Without gs-sim, or with a game's own glass rule, the flag drops straight to the floor.
+			flag.at = _floor_below(trace, flag.at)
+			motion[team] = Vector3.INF
+			continue
+		var got: PackedVector3Array = flight.fly(flag.at, vel, delta)
+		flag.at = got[0]
+		vel = got[1]
+		flown += 1
+		motion[team] = Vector3.INF if got[2].x != 0.0 else vel
 		if vel.y < -LOST_SPEED:
 			var _home: GSResult = flag.send_home("")
 			motion.erase(team)
 
 
-## GameSpice Sim's [method fly] for this tick, or null for the script's: a trace with a script of its own keeps its own rays.
-# hot-script: binds the native flight, once a tick with a flag in the air
-static func _native_flight(trace) -> Object:
-	if trace.get_script() != FcGlassTrace:
-		return null
-	return trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
-
-
 ## Flights [method step] had from GameSpice Sim, for a suite to check that it ran.
 static var flown := 0
-
-
-## One step of a flag's foot at [param at] with [param vel]: [new at, new velocity, at rest].
-static func fly(trace, at: Vector3, vel: Vector3, delta: float) -> Array:
-	vel.y -= GRAVITY * delta
-	var flat := Vector3(vel.x, 0.0, vel.z) * delta
-	if flat.length() > 0.0001:
-		var dir := flat.normalized()
-		var wall: GSHitbox.Hit = trace._world_ray(at + Vector3.UP * BODY_UP, dir, flat.length() + RADIUS)
-		if wall.ok():
-			var n := Vector3(wall.normal.x, 0.0, wall.normal.z)
-			var side := Vector3(vel.x, 0.0, vel.z)
-			side = side.bounce(n.normalized()) * BOUNCE if n.length() > 0.01 else Vector3.ZERO
-			vel.x = side.x
-			vel.z = side.z
-			at += dir * maxf(wall.distance - RADIUS, 0.0)
-		else:
-			at += flat
-	var grounded := false
-	var fall := vel.y * delta
-	if fall <= 0.0:
-		var floor_hit: GSHitbox.Hit = trace._world_ray(at + Vector3.UP * BODY_UP, Vector3.DOWN, BODY_UP - fall + 0.02)
-		if floor_hit.ok():
-			at.y = floor_hit.point.y
-			grounded = true
-			vel.y = -vel.y * BOUNCE if vel.y < -6.0 else 0.0
-		else:
-			at.y += fall
-	else:
-		var roof: GSHitbox.Hit = trace._world_ray(at + Vector3.UP * BODY_UP, Vector3.UP, fall + 0.2)
-		if roof.ok():
-			vel.y = 0.0
-		else:
-			at.y += fall
-	var rest := false
-	if grounded and vel.y == 0.0:
-		var side := Vector3(vel.x, 0.0, vel.z)
-		var speed := side.length()
-		var left := maxf(speed - FRICTION * delta, 0.0)
-		side = side * (left / speed) if speed > 0.0 else Vector3.ZERO
-		vel.x = side.x
-		vel.z = side.z
-		rest = left < 0.05
-		if rest:
-			vel = Vector3.ZERO
-	return [at, vel, rest]
 
 
 ## The server's carry rule and which flags fly, into the ctf wire.
