@@ -60,7 +60,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | --- | --- | --- | --- |
 | Holding: rifle, smg, pistol, shotgun | not ready | rifle, smg and shotgun carried at chest to chin, clear of the face from the side; pistol held out two-handed below the eyes; upper body frozen when running (current-main gallery) | arms |
 | Holding: sniper | not ready | thin, held out at the chest with arms extended, upper body frozen when running (current-main gallery) | arms, body |
-| Holding: minigun, launcher | not ready | not fixed. Minigun held by its top handle hangs low, worse crouched; support hand sits about 0.1 figure units inboard of the fore_end point on both (probe, 2026-12-27); launcher tube passes the head side | arms |
+| Holding: minigun, launcher | not judged | 2026-12-28: trigger grips are in the hand and the minigun is held up in both hands (gallery frames, no judge run). Arms look crossed from the front on both; the launcher tube is shouldered at chin height, hardly lower than before; quad launcher not checked | arms |
 | Aim pitch up and down | not ready | head tilts, but looking up the rifle stays level; looking down the gun drops and the head bows (current-main gallery) | body, arms |
 | Aim down sights | not ready | rifle only rises to about chin or shoulder, never to the eye (current-main gallery) | arms |
 | Draw and switch | not ready | rifle to pistol and back now filmed: the gun lowers to the hip and the other comes up; no stow to the back visible (current-main gallery) | arms |

@@ -393,10 +393,10 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 	var out := _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
-		if kind == &"heavy" or kind in LONG_GUNS:
+		if kind in LONG_GUNS:
 			c = c.duplicate()  # perf-lint: allow alloc built once, on first use
 			# Sights just under the eye, gun along the look, fore-end within the support hand's reach.
-			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
+			c.aim_grip = Vector3(0.05, 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
 	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
@@ -417,10 +417,10 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
 		if kind == &"heavy":
 			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
-			_build_grips(c, Vector3(0.20, 0.68, -0.18), Vector3(0.19, 0.80, -0.18), Vector3(0.20, 0.66, -0.18))
+			_build_grips(c, Vector3(0.22, 0.62, -0.20), Vector3(0.21, 0.69, -0.22), Vector3(0.22, 0.60, -0.20))
 		elif kind == &"launcher":
 			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
-			_build_grips(c, Vector3(0.29, 0.82, -0.20), Vector3(0.31, 0.88, -0.20), Vector3(0.29, 0.82, -0.20))
+			_build_grips(c, Vector3(0.30, 0.80, -0.20), Vector3(0.33, 0.86, -0.20), Vector3(0.30, 0.80, -0.20))
 			c.reload_grip = Vector3(0.18, 0.70, -0.25)
 			c.swap_grip = Vector3(0.22, 0.72, -0.21)
 		elif kind == &"pistol":

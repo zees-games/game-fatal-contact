@@ -62,8 +62,8 @@ const SEEN_FRAMES := 12
 
 ## Where the firing hand closes on each heavy gun's own model (its grip's middle, model metres), and the farthest the palm may be off
 ## it: the launcher's hand hung at the chest 10 cm behind the grip.
-const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.01, 0.005), &"quad_launcher": Vector3(0.0, -0.005, 0.025),
-		&"minigun": Vector3(0.0, -0.015, -0.003)}
+const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.018, -0.16), &"quad_launcher": Vector3(0.0, -0.005, 0.025),
+		&"minigun": Vector3(0.0, -0.205, -0.008)}
 const MAX_GRIP_GAP_M := 0.05
 ## How far ahead of the spine the minigun's firing hand is held (metres, at least): the hip carry held it behind the back.
 const MIN_MINIGUN_AHEAD_M := 0.05
