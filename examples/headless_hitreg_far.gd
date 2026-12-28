@@ -171,8 +171,7 @@ func _far_section(link: Array, rtt: int, cone: float, ranges: Array) -> void:
 	var buffer := 2.0 if _jitter_ticks == 0 else (period + float(_jitter_ticks)) / period
 	for peer_id: int in _clients:
 		var interp: GSNetInterpolator = _clients[peer_id]["net"].interpolator
-		interp._delay_snapshots = buffer
-		interp._target_snapshots = buffer
+		interp.hold_delay(buffer)
 	_section("far: %s, rtt %d ms, %s, interp %.1f ticks" % [_link, rtt,
 		"rings off" if cone < 0.0 else "rings on, aim cone %.0f deg" % cone, buffer * period])
 	_ease_reset()

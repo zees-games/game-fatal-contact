@@ -91,8 +91,6 @@ func _ready() -> void:
 			"--map": _map_id = args[i + 1]
 			"--port": _port = int(args[i + 1])
 			"--control": _control = int(args[i + 1])
-	if args.has("--no-snapshot-batch"):
-		GSNetSnapshotBatch.enabled = false
 	_fields = args.has("--fields")
 	_sections = args.has("--sections")
 	_moves = load("res://tools/net_probe_moves.gd").new() if args.has("--moves") else null
@@ -486,10 +484,8 @@ func _measure_and_report() -> void:
 		(int(perf1[&"server_sim_usec"]) - int(perf0[&"server_sim_usec"])) / 1000.0 / nticks,
 		nticks, net.registry.all().size()])
 	var applied: PackedInt64Array = FcFrameProbe._sections.get(&"net_snapshot", PackedInt64Array([0, 0, 0]))
-	# tracks_only: remote samples live only in gs-sim's interpolator (GSNetConfig.sim_interp_tracks_only took effect).
-	var tracks_only: bool = cnet.interpolator != null and bool(cnet.interpolator.get(&"_native_only"))
-	print("CLIENT net_snapshot_ms=%.3f max=%.3f snapshots=%d tracks_only=%s skip_hooks=%s" % [
-		applied[0] / 1000.0 / maxf(applied[1], 1), applied[2] / 1000.0, applied[1], "on" if tracks_only else "off",
+	print("CLIENT net_snapshot_ms=%.3f max=%.3f snapshots=%d skip_hooks=%s" % [
+		applied[0] / 1000.0 / maxf(applied[1], 1), applied[2] / 1000.0, applied[1],
 		cnet.config.get("skip_unchanged_state_applied")])
 	if _sections:
 		print(FcFrameProbe.stages_line(frames, cnet.interpolator))
@@ -498,7 +494,7 @@ func _measure_and_report() -> void:
 	FcFrameProbe.set_interval(0.0)
 	var snaps := maxi(1, int(perf1[&"snap_snapshots"]) - int(perf0[&"snap_snapshots"]))
 	var ph := ""
-	for k in ["prepare", "reads", "interest", "build", "thaw", "begin", "nint", "submit", "join", "apply"]:
+	for k in ["prepare", "thaw", "begin", "nint", "submit", "join", "apply"]:
 		ph += " %s=%.3f" % [k, (int(perf1[StringName("snap_%s_usec" % k)]) - int(perf0[StringName("snap_%s_usec" % k)])) / 1000.0 / snaps]
 	if _control > 0:
 		print("CONTROL eyed_bytes_per_snapshot=%d control_bytes_per_snapshot=%d" % [

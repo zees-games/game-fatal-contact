@@ -150,7 +150,7 @@ func _physics_rest(server_tick: int) -> void:
 			_hop_starved_seen = hop_buffer.starved_count
 	if _hop_from >= 0:
 		var predictor: Object = (_clients["A"]["net"] as GSNetManager).predictor
-		var applied := int(predictor.get("_corrections_applied"))
+		var applied := int(predictor.corrections())
 		var input_tick := (_clients["A"]["net"] as GSNetManager).clock.input_tick()
 		if _hop_clock_seen >= 0 and input_tick != _hop_clock_seen + 1:
 			_hop_steps.append(Vector2i(server_tick - _hop_from, input_tick - _hop_clock_seen - 1))
@@ -352,16 +352,16 @@ func _test_wall_moves() -> void:
 		own.controller.wall_jumped.connect(on_jump)
 		runs = server_a.controller.motor.wall_runs
 		jumps = server_a.controller.motor.wall_jumps
-		replays = int(net.predictor.get("_replays"))
-		corrections = int(net.predictor.get("_corrections_applied"))
+		replays = int(net.predictor.replays())
+		corrections = int(net.predictor.corrections())
 
 		_wall_from = net.clock.input_tick() + 4
 		await _wait_game(2.6)
 
 		runs = server_a.controller.motor.wall_runs - runs
 		jumps = server_a.controller.motor.wall_jumps - jumps
-		replays = int(net.predictor.get("_replays")) - replays
-		corrections = int(net.predictor.get("_corrections_applied")) - corrections
+		replays = int(net.predictor.replays()) - replays
+		corrections = int(net.predictor.corrections()) - corrections
 		own.controller.wall_run_changed.disconnect(on_run)
 		own.controller.wall_jumped.disconnect(on_jump)
 		var holes := _wall_holes(_wall_from)
@@ -472,8 +472,8 @@ func _hop_section(title: String, pilot: bool, seconds: float) -> void:
 		server_a.controller.teleport(Vector3(21.0, 0.1, -21.0), -90.0, 0.0)
 		await _wait_game(0.75)
 
-	var replays := int(net.predictor.get("_replays"))
-	var corrections := int(net.predictor.get("_corrections_applied"))
+	var replays := int(net.predictor.replays())
+	var corrections := int(net.predictor.corrections())
 	_hop_fixes.clear()
 	_hop_fix_seen = corrections
 
@@ -485,8 +485,8 @@ func _hop_section(title: String, pilot: bool, seconds: float) -> void:
 	_wall_idle = false
 	await _wait_game(0.5)
 
-	replays = int(net.predictor.get("_replays")) - replays
-	corrections = int(net.predictor.get("_corrections_applied")) - corrections
+	replays = int(net.predictor.replays()) - replays
+	corrections = int(net.predictor.corrections()) - corrections
 	# A correction that came down within a snapshot's trip of a hole on a changed command is the
 	# hole's: the server did not run what A predicted with. The others are held to the limits.
 	var hop_from := _hop_from

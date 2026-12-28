@@ -572,29 +572,26 @@ func _ease_vector(net: GSNetManager, bridge: FcNetBridge, render_tick: float) ->
 	if behaviour == null or behaviour.identity == null:
 		return Vector3.ZERO
 	var net_id: int = behaviour.identity.net_id
-	if net.interpolator.is_native():
-		# gs-sim's GSSimInterpolator draws the whole frame, ease included, and keeps its offsets to itself: the GDScript track's offsets stay empty. The ease is how far the drawn position is
-		# off the blend of the same snapshots at the same tick, or off the line through the two newest past them (a new newest sample eases out of the old line, GSNetInterpolator._ease_resume).
-		var samples: Array = net.interpolator.track_samples(net_id)
-		if samples.size() < 2:
-			return Vector3.ZERO
-		var blend: Variant = net.interpolator.value_at(net_id, &"net_position", render_tick)
-		var last: int = samples.size() - 1
-		if render_tick >= float(samples[last]["tick"]):
-			blend = net.interpolator._continue(samples[last], samples[last - 1], render_tick).get(&"net_position")
-		var drawn: Variant = behaviour.get(&"net_position")
-		if blend is Vector3 and drawn is Vector3:
-			return (drawn as Vector3) - (blend as Vector3)
+	# gs-sim's GSSimInterpolator draws the whole frame, ease included, and keeps its offsets to itself. The ease is how far the drawn position is off the blend of the
+	# same snapshots at the same tick, or off the line through the two newest past them (a new newest sample eases out of the old line).
+	var samples: Array = net.interpolator.track_samples(net_id)
+	if samples.size() < 2:
 		return Vector3.ZERO
-	var track: Variant = net.interpolator._tracks.get(net_id)
-	if track == null:
-		return Vector3.ZERO
-	var most := Vector3.ZERO
-	for property: Variant in track.offsets:
-		var offset: Variant = track.offsets[property]
-		if offset is Vector3 and (offset as Vector3).length() > most.length():
-			most = offset
-	return most
+	var blend: Variant = net.interpolator.value_at(net_id, &"net_position", render_tick)
+	var newest: Dictionary = samples[samples.size() - 1]
+	var previous: Dictionary = samples[samples.size() - 2]
+	if render_tick >= float(newest["tick"]):
+		var at: Variant = newest["values"].get(&"net_position")
+		var before: Variant = previous["values"].get(&"net_position")
+		var ahead := render_tick - float(newest["tick"])
+		var span := float(newest["tick"]) - float(previous["tick"])
+		blend = at
+		if at is Vector3 and before is Vector3 and span > 0.0 and ahead <= net.config.max_extrapolation_sec * float(net.config.tick_rate):
+			blend = (at as Vector3) + ((at as Vector3) - (before as Vector3)) / span * ahead
+	var drawn: Variant = behaviour.get(&"net_position")
+	if blend is Vector3 and drawn is Vector3:
+		return (drawn as Vector3) - (blend as Vector3)
+	return Vector3.ZERO
 
 
 ## Counts this frame's resume ease into [member _eased_frames], [member _ease_most] and [member _ease_step].

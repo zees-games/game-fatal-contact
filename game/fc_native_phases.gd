@@ -21,7 +21,7 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
 	{"id": "shots", "cvars": [],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch"],
+	{"id": "snapshots", "cvars": ["net_pack_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 

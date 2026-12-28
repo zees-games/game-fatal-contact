@@ -444,7 +444,7 @@ func _play_window(window: Array) -> void:
 	_release_movement()
 
 	var net: GSNetManager = _client.get("net")
-	var corrections := int(net.predictor.get("_corrections_applied")) - int(w["corrections"])
+	var corrections := int(net.predictor.corrections()) - int(w["corrections"])
 	_report_local(w)
 	_report_others(w)
 	_report_view_model(w)

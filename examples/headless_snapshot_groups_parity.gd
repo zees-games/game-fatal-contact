@@ -2,7 +2,7 @@ extends "headless_net_base.gd"
 
 ## cl_native_snapshot: a remote player's snapshot hook skips the pushes whose state groups did not change. After every
 ## snapshot each remote player is fingerprinted, the full hook re-runs with the cvar off, and the fingerprint must not move.
-## Client 2 reads through gs-sim's GSSimSnapshotBatch, client 3 through gs-net's script read.
+## Client 2 reads through gs-sim's GSSimSnapshotBatch.
 const EXPECTED_SECTIONS := 2
 const TICKS := 480
 
@@ -34,15 +34,9 @@ func _run() -> void:
 	for peer_id in _clients:
 		for k in range(joined, _joins.size()):
 			_check(_clients[peer_id]["bridge"].apply_join(_joins[k]).ok, "client %d mirrors bot join %d" % [peer_id, k])
-	# Client 3 reads through the script: gs-net's _apply_read marks the groups.
-	var script_net: GSNetManager = _clients[3]["net"]
-	if script_net.interpolator != null:
-		script_net.interpolator.snapshot_batch = null
 	var native_net: GSNetManager = _clients[2]["net"]
 	var batch: GSNetSnapshotBatch = native_net.interpolator.snapshot_batch if native_net.interpolator != null else null
-	var native := batch != null and batch._group_rows
-	if not native:
-		print("gs-sim's snapshot batch does not group (or is absent): both clients read through the script")
+	var native := batch != null
 
 	_test_parity(native, batch)
 
@@ -92,7 +86,7 @@ func _test_parity(native: bool, batch: GSNetSnapshotBatch) -> void:
 	if native:
 		_check(batch.size() > 0, "the batch holds entities", str(batch.size()))
 	else:
-		print("  (no grouping library: the script lane alone ran)")
+		print("  (no snapshot batch)")
 	_done()
 
 

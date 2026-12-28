@@ -85,11 +85,7 @@ static func _nojoin_reason(player: Object) -> StringName:
 		return StringName("wc_n_kind_" + String(slot.def.id))
 	if GSWeaponBehaviour.idle_gate != 1:
 		return &"wc_n_idle_gate"
-	if int(b.get(&"_native_idle")) != 1:
-		return &"wc_n_native_idle"
 	var cone := ars.crosshair_cone and ars.spread_rules != null
 	if not b.call(&"_tick_gate_holds", ars.spread_rules, cone, ars.tick_rate):
 		return &"wc_n_rows_stale"
-	if cone and b.get(&"_steady"):
-		return &"wc_n_steady_cone"
 	return &"wc_n_other"

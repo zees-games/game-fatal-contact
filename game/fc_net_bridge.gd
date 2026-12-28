@@ -121,12 +121,12 @@ func receive_snapshot(payload: PackedByteArray) -> GSResult:
 func probe_replays_before() -> int:
 	if FcFrameProbe.interval <= 0.0 or net == null or net.predictor == null:
 		return -1
-	return net.predictor._replays
+	return net.predictor.replays()
 
 
 ## Counts the ticks the reconciliation since [param before] replayed, for `cl_perf`.
 func probe_replays_after(before: int) -> void:
-	if before >= 0 and net.predictor._replays != before:
+	if before >= 0 and net.predictor.replays() != before:
 		FcFrameProbe.count(&"replay_n", net.predictor._last_replay_ticks)
 
 
