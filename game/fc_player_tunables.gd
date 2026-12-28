@@ -39,6 +39,8 @@ static func build_figure(figure: Variant, look: Variant, height: float) -> void:
 	figure.build(look, height)
 	for key: StringName in GAIT:
 		figure.set(key, GAIT[key])  # perf-lint: allow dynamic_call once per body built; an older addon has none
+	if FcTeamBodies.SLING_BACKS.has(look.body):
+		figure.set(&"sling_back", FcTeamBodies.SLING_BACKS[look.body])  # perf-lint: allow dynamic_call once per body built; no such property before gs-player-char 195
 	var secondary: Variant = figure.get(&"secondary")  # perf-lint: allow dynamic_call once per body built
 	if secondary != null and not (avatar_body_shaping and GSAddonApi.build_level("gs_sim") >= SHAPING_LEVEL):
 		for member in BODY_SHAPING:

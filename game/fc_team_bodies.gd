@@ -38,6 +38,10 @@ const CREDITS := {
 	],
 }
 
+## Metres behind the torso bone the rifle hangs on each body's back through an emote (gs-player-char's `sling_back`): both are thinner
+## than the stock people, whose 0.17 left the rifle floating off the camo soldier. A body not named here keeps the stock distance.
+const SLING_BACKS := {&"fc_military": 0.12, &"fc_swat": 0.15}
+
 ## Whether the server forces the team bodies (its `team_avatars` rule, `fc_team_avatars`).
 static var forced := true
 ## Whether this is a free-for-all dealing the registered bodies out by player id (the `ffa_bodies` config, the `team_avatars` rule, a mode with no sides).
