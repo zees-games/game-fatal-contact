@@ -17,6 +17,9 @@ const WALK_TO := 200
 const AGAIN := 230
 const FIRE_AT := 280
 
+## An ask is due: an event a few times a run, not work of every frame.
+signal ask_due(segment: Dictionary, at: int)
+
 var _asked := {}
 var _input: Node = null
 
@@ -34,6 +37,7 @@ func _ready() -> void:
 	_o.bots = 1
 	_o.views = "first" if _o.role == "performer" else "front,side"
 	GSLog.set_level(GSLog.Level.WARN)
+	ask_due.connect(_on_ask_due)
 	var _scratch := FcPresentation.use_scratch_settings("motion_emotes_" + str(_o.role))
 	var at := 0
 	for row: Array in EMOTES:
@@ -198,11 +202,26 @@ func _process(_delta: float) -> void:
 	if segment.is_empty() or t < 0:
 		_release()
 		return
+	_ask_when_due(segment, t)
+	_hold_keys(t)
+	var spot: Dictionary = Course.SPOTS[segment.spot]
+	var sampler: Object = _client.get("_sampler")
+	sampler.look_at_angles(rad_to_deg(float(spot.yaw)), 0.0)
+
+
+func _ask_when_due(segment: Dictionary, t: int) -> void:
 	for at: int in [ASK, AGAIN]:
-		var key := "%s@%d" % [segment.name, at]
-		if t >= at and not _asked.has(key):
-			_asked[key] = true
-			_ask(str(segment.name), segment.kind, at == ASK and str(segment.name) == str(EMOTES[0][0]))
+		var due := int(segment.start) + at
+		if t >= at and not _asked.has(due):
+			_asked[due] = true
+			ask_due.emit(segment, at)
+
+
+func _on_ask_due(segment: Dictionary, at: int) -> void:
+	_ask(str(segment.name), segment.kind, at == ASK and str(segment.name) == str(EMOTES[0][0]))
+
+
+func _hold_keys(t: int) -> void:
 	var held := PackedStringArray()
 	if t >= WALK_FROM and t < WALK_TO:
 		held.append("gs_fps_forward")
@@ -215,9 +234,6 @@ func _process(_delta: float) -> void:
 		if not _held.has(action):
 			Input.action_press(action)
 	_held = held
-	var spot: Dictionary = Course.SPOTS[segment.spot]
-	var sampler: Object = _client.get("_sampler")
-	sampler.look_at_angles(rad_to_deg(float(spot.yaw)), 0.0)
 
 
 func _ask(id: String, kind: StringName, by_key: bool) -> void:
@@ -227,7 +243,7 @@ func _ask(id: String, kind: StringName, by_key: bool) -> void:
 			if String(name).ends_with("avatar_emote"):
 				action = name
 	if action != &"" and not InputMap.action_get_events(action).is_empty():
-		var event := InputMap.action_get_events(action)[0].duplicate() as InputEventKey
+		var event := _key_press(action)
 		event.pressed = true
 		Input.parse_input_event(event)
 		print("motion_course performer: %s by key %s" % [id, event.as_text()])
@@ -235,6 +251,11 @@ func _ask(id: String, kind: StringName, by_key: bool) -> void:
 	var entry: Dictionary = _input.call(&"request", kind, id)
 	if entry.is_empty():
 		printerr("motion_course performer: %s %s not played" % [kind, id])
+
+
+## A copy of the action's first key, so pressing it leaves the binding alone.
+func _key_press(action: StringName) -> InputEventKey:
+	return InputMap.action_get_events(action)[0].duplicate() as InputEventKey
 
 
 var _noted := -1
