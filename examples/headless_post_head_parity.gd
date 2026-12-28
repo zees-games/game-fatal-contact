@@ -6,22 +6,21 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcPostHeadPass := preload("../game/fc_post_head_pass.gd")
-const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcImportedMaps := preload("../maps/fc_imported_maps.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
-## `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume skip, hitbox height scale, end feet) plays the same match as
-## `FcPlayerBody.tick_post_head`'s script path, bit for bit every tick, in both batched lanes; a verify play counts rows whose skip or scale disagree,
-## on the converted map and on dm_box (a built-in map: every player is clear, FcVolumePrefilter).
+## The players' post-head (gs-sim's `GSSimServerTick.post_head`: volume skip, hitbox height scale, end feet): a play that checks every row
+## against `FcPlayerBody.tick_post_head`'s own reads counts the rows whose skip or scale disagree, and a plain play is the same match, on
+## the converted map and on dm_box (a built-in map: every player is clear, FcVolumePrefilter).
 
 const TICK_RATE := 66
 const BOTS := 14
 const SECONDS := 4.0
 const MAP := &"cp-orange-x3"
 
-## Two maps (the converted one, then dm_box) in two lanes each.
-const SECTIONS := 4
-const CHECKS_PER_LANE := 7
+## Two maps: the converted one, then dm_box.
+const SECTIONS := 2
+const CHECKS_PER_LANE := 6
 const CHECKS := SECTIONS * CHECKS_PER_LANE
 
 var _entered := 0
@@ -34,7 +33,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("game-fatal-contact: the players' post-head in gs-sim plays the script's match to the bit")
+	print("game-fatal-contact: the players' post-head in gs-sim agrees with the rows checked in script")
 	var native := ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"post_head")
 	if not native:
 		print("gs-sim has no GSSimServerTick.post_head: only the script lane is exercised")
@@ -42,52 +41,40 @@ func _run() -> void:
 	var imported: Variant = FcMap.by_id(MAP) if FcImportedMaps.has(MAP) else null
 	if imported == null:
 		print("absent here: %s; only the built-in box map is played" % MAP)
-	var players_was := FcNativeTick.players
 	for entry: Array in [[imported, String(MAP)], [FcMap.dm_box(), "dm_box"]]:
-		for lane_players in [true, false]:
-			_entered += 1
-			FcNativeTick.players = lane_players
-			var lane := "%s %s" % [entry[1], "call lane" if lane_players else "pass lane"]
-			if entry[0] == null:
-				for _i in CHECKS_PER_LANE:
-					_check(true, "%s: no converted map: not played" % lane)
-			else:
-				await _lane(entry[0], native, lane, entry[1] != "dm_box")
-			_completed += 1
-	FcNativeTick.players = players_was
+		_entered += 1
+		var lane: String = entry[1]
+		if entry[0] == null:
+			for _i in CHECKS_PER_LANE:
+				_check(true, "%s: no converted map: not played" % lane)
+		else:
+			await _lane(entry[0], native, lane, lane != "dm_box")
+		_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
 func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
-	var was := FcPostHeadPass.enabled
-	FcPostHeadPass.enabled = false
-	# These passes take most turns whole, post head included, before this one is asked (and count them as fast ticks with its
-	# cvar off too): all three matches go without them.
+	# This pass takes most turns whole, post head included, before the rows are asked: both matches go without it.
 	var passes := NativeLaneSwitch.new()
 	passes.off()
-	var script := await _play(def)
-	FcPostHeadPass.enabled = true
 	FcPlayerBody.head_verify = true
 	var verify := await _play(def)
 	FcPlayerBody.head_verify = false
 	var fast := await _play(def)
 	passes.restore()
-	FcPostHeadPass.enabled = was
-	_check(script[0].size() == int(SECONDS * TICK_RATE), "%s: the match was played (%d ticks)" % [lane, script[0].size()])
+	_check(verify[0].size() == int(SECONDS * TICK_RATE), "%s: the match was played (%d ticks)" % [lane, verify[0].size()])
 	var first := -1
-	for i in mini(script[0].size(), fast[0].size()):
-		if script[0][i] != fast[0][i]:
+	for i in mini(verify[0].size(), fast[0].size()):
+		if verify[0][i] != fast[0][i]:
 			first = i
 			break
-	_check(first == -1 and fast[0].size() == script[0].size(), "%s: every tick's states and hitboxes are the script's" % lane,
+	_check(first == -1 and fast[0].size() == verify[0].size(), "%s: every tick's states and hitboxes are the verified play's" % lane,
 		"first differing tick %d" % first)
-	_check(script[1] == 0 and script[4].x == 0, "%s: with the cvar off no row was answered (%d fast, %d rows)" % [lane, script[1], script[4].x])
 	if native:
 		_check(verify[2] > 0 and verify[3] == 0, "%s: verified rows agree with the script (%d checked, %d differ)" % [lane, verify[2], verify[3]])
 		_check(fast[1] > 0, "%s: players took the gs-sim path (%d player ticks)" % [lane, fast[1]])
 		_check(fast[4].x > 0, "%s: gs-sim answered rows (%d, %d slot misses)" % [lane, fast[4].x, fast[4].y])
-		# The call lane (sv_native_players, the default) leaves a sat-out body's row unrun; the pass lane need not.
-		_check(fast[5] > 0 or not imported or not lane.ends_with("call lane"), "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
+		_check(fast[5] > 0 or not imported, "%s: rows with no slot run took the script rows (%d player ticks, %d slot misses)" % [lane, fast[5], fast[4].y])
 	else:
 		_check(true, "%s: no library: the verify play is not checked" % lane)
 		_check(true, "%s: no library: the fast path is not checked" % lane)
@@ -98,7 +85,7 @@ func _lane(def: Variant, native: bool, lane: String, imported: bool) -> void:
 ## One match: [per-tick digests, fast player ticks, verified rows, differing rows, gs-sim (rows, misses), script rows].
 func _play(def: Variant) -> Array:
 	var game := FcGame.new()
-	game.name = "Arena_head_%d" % (1 if FcPostHeadPass.enabled else 0)
+	game.name = "Arena_head"
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
 	game.time_limit_sec = 0.0
@@ -132,7 +119,7 @@ func _play(def: Variant) -> Array:
 		var commands := {}
 		for i in players.size():
 			commands[players[i].player_id] = FcBots.think(game, players[i], minds[i], tick, float(TICK_RATE))
-			# Far-bot body periods, so some bodies sit ticks out and their rows reach the script rows (fc_post_head_script_rows).
+			# Far-bot body periods, so some bodies sit ticks out and their rows reach the script rows.
 			players[i].body_every = 1 + (i % 4)
 		game.tick(commands)
 		var row := PackedFloat64Array()

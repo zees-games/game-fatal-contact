@@ -3,12 +3,9 @@ extends "fc_game_unlag.gd"
 
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
-const FcNativeShots := preload("fc_native_shots.gd")
 const FcPlayerZones := preload("fc_player_zones.gd")
 const FcKnifeNear := preload("fc_knife_near.gd")
 
-## The combat manager's gs-sim tracer (`sv_native_shots`), made with the combat manager.
-var _native_tracer: FcNativeShots = null
 
 ## Who is near the jail's button ([method FcPlayerZones.near_box]).
 var _jail_zone := FcPlayerZones.new()
@@ -466,8 +463,6 @@ func _build_projectiles() -> void:
 	projectiles = FcProjectiles.new()
 	projectiles.setup(combat, 22.0)  # The gravity players fall under (FcPlayer's tunables); the two must not drift.
 	projectiles.gadgets.attach(self, projectiles)
-	if _native_tracer != null:
-		projectiles.posed_shots = _native_tracer.posed
 	projectiles.catalogue = FcPlayer.weapon_catalogue()
 	projectiles.origin_of = func(entity_id: int) -> Variant:
 		var thrower := player_for(entity_id)
@@ -478,14 +473,6 @@ func _build_projectiles() -> void:
 		projectiles.def_of = _fired_def
 		projectiles.launch_owner = func(entity_id: int, def: GSWeaponDef, at: Vector3) -> void:
 			var _pushed := FcRocketJump.launch(player_for(entity_id), def, rocket_rules, at)
-
-
-## Hands `sv_native_shots` to the combat manager's tracer (fc_native_shots.gd).
-func apply_native_shots() -> void:
-	if combat == null:
-		return
-	if _native_tracer != null:
-		_native_tracer.enabled = native_shots != 0
 
 
 func _build_combat() -> GSResult:
@@ -512,14 +499,6 @@ func _build_combat() -> GSResult:
 	combat.config = config
 	combat.rewind_fn = _unlag_rewind
 	combat.restore_fn = _unlag_restore
-	# Hitscan pellets walk in GameSpice Sim when it is loaded (sv_native_shots); the script tracer stays the fallback.
-	# gs-combat 8's set_tracer is the seam; an older gs-combat only has the private field.
-	_native_tracer = FcNativeShots.new(combat)
-	if combat.has_method(&"set_tracer"):
-		var _set: bool = combat.call(&"set_tracer", _native_tracer)
-	else:
-		combat._tracer = _native_tracer
-	apply_native_shots()
 
 	add_child(combat)
 
@@ -653,24 +632,13 @@ func _resolve_shot(shot: GSShot, view_tick: float) -> void:
 
 ## Whoever stands in the jail's button presses it. Authority side, after everybody has moved.
 func _sweep_jail_button() -> void:
-	if not is_authority or map == null or map.jail == null:
+	if not is_authority or map == null or map.jail == null or not map.jail.enabled or _tick_walks == null:
 		return
-	var jail: RefCounted = map.jail
-	if not jail.enabled:
-		return
-	var box: AABB = jail.button_box()
 	# The game tick, which every player's pits are asked on and a client predicts on too.
-	var at: int = _tick
-	var by := -1
-	var near: Variant = _jail_zone.near_box(box, state_table())
-	for id: int in player_ids() if near == null else near:
-		var p: FcPlayer = _players.get(id)
-		if p != null and p.is_alive() and box.has_point(p.controller.state.position) and jail.press(at):
-			by = id
-			break
+	var by: int = _tick_walks.sweep_jail(self, _jail_zone, map.jail, state_table(), _tick)
 	if by < 0:
 		return
-	GSLog.info(CHANNEL, "the jail's gate opened", {"by": by, "tick": at})  # perf-lint: allow alloc once a gate opening, not per tick
+	GSLog.info(CHANNEL, "the jail's gate opened", {"by": by, "tick": _tick})
 	jail_changed.emit()
 
 
@@ -729,58 +697,21 @@ func _drop_sweepers() -> Dictionary:
 	sweepers.clear()
 	if drops != null and not drops.has_work():
 		return sweepers
-	var table := state_table() if FcSideLoops.roster_takers else null
-	if table != null:
-		var named: Variant = drops.takers_in(table, _tick)
-		if named != null:
-			for id: int in named:
-				var near: FcPlayer = _players.get(id)
-				if near != null and near.is_alive():
-					sweepers[id] = near
-			return sweepers
-	for id in player_ids():
-		var p: FcPlayer = _players[id]
-		if p.is_alive():
-			# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots.
-			# The drops replace a player in reach with an entry of their own, so most ticks build none.
-			sweepers[id] = p
+	var table := state_table()
+	var named: Variant = drops.takers_in(table, _tick) if drops != null and table != null else null
+	# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots. The drops replace a
+	# player in reach with an entry of their own, so most ticks build none.
+	_sweeper_rows.call(&"fill", sweepers, _players, named if named != null else PackedInt64Array(player_ids()))
 	return sweepers
 
 
+var _sweeper_rows: Object = ClassDB.instantiate(&"GSSimFcSweepers")
 var _sweepers: Dictionary[int, Variant] = {}
 
 
-## One shot of this tick, traced where its shooter saw the others: the command carries how far behind the
-## client was drawing (-1 for a local player or bot: nothing is rewound).
-func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	_fired_tick[shot.attacker] = _tick
-	var pair: Array = commands.get(shot.attacker, [])  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	var lag: float = float(pair[2]) if pair.size() > 2 else -1.0
-	# The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
-	# frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).
-	var base: int = int(pair[3]) if pair.size() > 3 and int(pair[3]) >= 0 else _tick
-	_unlag_shooter = shot.attacker
-	_unlag_shot = true
-	# Every human shot, a view lag or not: one the client sent with none is traced unrewound, and was the tap
-	# missing from these lines.
-	if shot_debug and pair.size() > 2:
-		_unlag_ray = shot
-		_unlag_nearest = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-		_unlag_skipped = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-		_unlag_ahead = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	_resolving_shot = shot
-	_unlag_fired_tick = mini(base, _tick)
-	var view := float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0
-	if not _rust_tick.guns.shots.take(shot):
-		_resolve_shot(shot, view)
-	# Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
-	if not _unlag_traded.is_empty():
-		_confirm_traded_hits(shot)
-	_unlag_fired_tick = -1
-	_resolving_shot = null
-	_unlag_shot = false
-	if _unlag_ray != null:
-		_log_shot_debug(shot, lag, view)
+## The tick's shots in order, each traced where its shooter saw the others. What the world cannot resolve comes back to
+## [method _resolve_shot].
+var _shot_turn: Object = ClassDB.instantiate(&"GSSimFcShotTurn")
 
 
 ## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back. "view" is this

@@ -92,46 +92,13 @@ static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Obje
 	var lib := native()
 	if lib == null or wearers.is_empty():
 		return armed
-	for id: int in lib.call(&"scripted", wearers): # perf-lint: allow dynamic_call an optional native class
-		var wearer: Object = wearers[id]
-		if wearer.controller.state.mode == wearer.chute.mode_id or wearer.chute.held_before != 0:
-			wearer.rust_turn = false
-			guns.script_turn(id)
-	return armed
+	return lib.call(&"keep_hands", wearers, armed, guns) # perf-lint: allow dynamic_call an optional native class
 
 
-## A wearer's hands, each tick: under the canopy the sidearm, or the knife for a player who carries none, and nothing
-## fires until one of them is out. After it, back to the weapon held before.
-static func filter_command(player, cmd: GSWeaponCommand) -> void:
-	var lib := native()
-	if lib == null:
-		return
-	var chute: Object = player.chute
-	var rule: PackedInt64Array = chute.native_rule
-	if rule.is_empty():
-		# A subclass opens and flies its own way, under the same hand rule.
-		chute.native_rule = _stock_hands
-	lib.call(&"hands", player, cmd) # perf-lint: allow dynamic_call an optional native class
-	chute.native_rule = rule
-
-
-# native-twin: GSSimFpsBody.motor_tick
 func _simulate(state: GSFpsState, command: GSFpsCommand, delta: float, motor: GSFpsMotor) -> void:
-	if require_hold and not command.is_pressed(GSFpsCommand.BUTTON_JUMP):
-		motor.set_mode(state, GSFpsState.Mode.AIR)
-		motor.move_and_slide(state, delta)
-		return
-
-	var basis := GSFpsMotor._view_basis(state.yaw, 0.0)
-	var wish := (basis.right * command.move.x + basis.forward * command.move.y).limit_length(1.0) * steer_speed
-	var flat := Vector3(state.velocity.x, 0.0, state.velocity.z).move_toward(wish, steer_accel * delta)
-	state.velocity = Vector3(flat.x, move_toward(state.velocity.y, -descent_speed, brake * delta), flat.z)
-	motor.move_and_slide(state, delta)
-
-	if state.velocity.y <= 0.0:
-		motor.categorise_ground(state)
-		if not state.is_grounded():
-			state.mode = mode_id
+	var lib := native()
+	if lib != null:
+		lib.call(&"fly", state, command, delta, motor, self) # perf-lint: allow dynamic_call an optional native class
 
 
 ## -1 not asked yet, else whether GameSpice Sim's whole tick runs a glide tail ([code]has_glide[/code]).

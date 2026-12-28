@@ -10,30 +10,20 @@ const MASTER := "sv_native_tick"
 ## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
-	{"id": "players", "cvars": ["sv_native_players", "sv_native_slots", "sv_native_activity",
-		"sv_native_post_head", "sv_native_lanes", "sv_wide_lanes",
-		"sv_native_weapon_lanes", "sv_native_weapon_spread", "sv_native_fire", "sv_native_vitals",
-		"sv_native_weapon_clock", "sv_native_settled", "sv_native_turns", "sv_native_walk", "sv_native_walk_quiet", "sv_native_walk_held", "sv_native_walk_rows", "sv_native_walk_spread", "sv_native_walk_commands", "sv_native_walk_context", "sv_native_walk_leave", "sv_native_walk_quiet_leave", "sv_native_walk_turns", "sv_native_walk_told", "sv_native_walk_views", "sv_native_guard", "sv_native_reload", "sv_native_use_clocks", "sv_native_fill", "sv_native_leave", "sv_native_walk_roster", "sv_native_turn_roster"],
-		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"], ["GSSimServerTick", "pre_states"],
+	{"id": "players", "cvars": [],
+		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
-	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
-		"fc_mechanics_native", "fc_tick_events"],
+	{"id": "motor", "cvars": [],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
-	{"id": "bots", "cvars": ["bot_native", "bot_native_brain", "bot_native_sense", "bot_native_recall", "bot_native_roam", "bot_native_style", "bot_native_calm", "bot_native_fight", "bot_native_goal", "bot_native_body", "bot_native_walk", "bot_native_fetch", "bot_native_solver", "bot_native_mlp", "bot_native_pickup", "bot_native_drops",
-		"bot_native_unstick", "bot_native_act", "bot_native_think", "fc_bot_pvs_native", "bot_native_think_mt", "bot_native_think_all",
-		"bot_native_refresh", "bot_native_contacts", "fc_hull_grid_native", "bot_native_resident",
-		"bot_native_setup", "bot_native_gather", "bot_native_proj", "bot_native_tier_rows"],
+	{"id": "bots", "cvars": [],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
-	{"id": "shots", "cvars": ["sv_native_shots"],
+	{"id": "shots", "cvars": [],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
+	{"id": "snapshots", "cvars": [],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
-
-## Phase cvars whose gs-sim path is not 1, by what it is: `fc_tick_events` 1 is the script's own table.
-const NATIVE_LEVELS: Dictionary[String, int] = {"fc_tick_events": 2}
 
 ## The class every gs-sim build registers; without it the library is not loaded at all.
 const LIBRARY_PROBE := "GSSimFpsBody"
@@ -143,7 +133,7 @@ static func install(module: GSModule) -> GSConVar:
 	return master
 
 
-## Writes every registered phase cvar to its native level (1, or [constant NATIVE_LEVELS]) or 0 (off); the native paths
+## Writes every registered phase cvar to its native level (1) or 0 (off); the native paths
 ## still check their library at the call site, so on without it is the fallback, never an error.
 static func apply(console: GSConsole, on: bool) -> void:
 	for phase: Dictionary in PHASES:
@@ -154,7 +144,7 @@ static func apply(console: GSConsole, on: bool) -> void:
 				continue
 			var cvar: GSConVar = console.find_cvar(name)
 			if cvar != null:
-				cvar.force_set(str(NATIVE_LEVELS.get(name, 1)) if on else "0")
+				cvar.force_set("1" if on else "0")
 
 
 ## One row per phase: {id, status: "native" | "fallback" | "absent", reason}.
@@ -177,11 +167,10 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 		if cvar == null:
 			continue
 		present.append(cvar)
-		var level: int = NATIVE_LEVELS.get(name, 1)
-		if off.is_empty() and (not cvar.get_bool() or level > 1 and cvar.get_float() < level):
-			off = "%s %s" % [name, cvar.get_string() if level > 1 else "0"]
+		if off.is_empty() and not cvar.get_bool():
+			off = "%s 0" % name
 	var cvars: Array = phase["cvars"]
-	if present.is_empty():
+	if present.is_empty() and not cvars.is_empty():
 		return {"id": id, "status": "absent", "reason": "not in this build (no %s)" % cvars[0]}
 	if not library:
 		return {"id": id, "status": "fallback", "reason": "gs-sim library not loaded"}
@@ -206,17 +195,9 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 static func _runtime_off(id: String) -> String:
 	match id:
 		"motor":
-			if not GSFpsPhysicsBody.native_enabled:
-				return "GSFpsPhysicsBody.native_enabled"
 			var body: Script = GSFpsPhysicsBody
 			if body.has_method(&"native_tick_available") and not body.call(&"native_tick_available"):
 				return "GSFpsPhysicsBody.native_tick_available()"
-		"bots":
-			if not GSBotWorld.native_enabled:
-				return "GSBotWorld.native_enabled"
-		"snapshots":
-			if (GSFpsNetSync as Script).get(&"native_pack") == false:
-				return "GSFpsNetSync.native_pack"
 	return ""
 
 
@@ -235,15 +216,12 @@ static func status_line(console: GSConsole) -> String:
 			_:
 				absent.append("%s: %s" % [row["id"], row["reason"]])
 	return "master=%s native=[%s] fallback=[%s] absent=[%s] lanes=%s" % [
-		master.get_string() if master != null else "?", ", ".join(native), "; ".join(fallback), "; ".join(absent), lanes_status(console)]
+		master.get_string() if master != null else "?", ", ".join(native), "; ".join(fallback), "; ".join(absent), lanes_status()]
 
 
-## Which path answers the weapon lanes (`sv_native_lanes`): `native`, or `script (why)`. Not a phase requirement: an older gs-sim,
+## Which path answers the weapon lanes: `native`, or `script (why)`. Not a phase requirement: an older gs-sim,
 ## gs-weapon or fc-weapons keeps the players phase native and only this ask in script.
-static func lanes_status(console: GSConsole) -> String:
-	var cvar: GSConVar = console.find_cvar("sv_native_lanes")
-	if cvar == null or not cvar.get_bool():
-		return "script (sv_native_lanes 0)"
+static func lanes_status() -> String:
 	if GSAddonApi.build_level("fc_weapons") < 74 or GSAddonApi.build_level("gs_weapon") < 79:
 		return "script (weapon addons too old)"
 	if not ClassDB.class_exists(&"GSSimWeaponLanes"):

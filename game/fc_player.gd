@@ -1,71 +1,54 @@
 @tool
 extends "fc_player_rest_batch.gd"
 
-## The most the view may roll in total, in degrees: the movement roll (strafe, slide, wall-run: capped at
-## its own `roll_limit`), the camera shake and a hit's flinch each stay small alone but summed they stacked
-## to a canted view (the owner's "my view was slanted"). Every one of them decays, so this only bounds the peak.
-const ROLL_TOTAL_LIMIT_DEG := 6.0
+## The frame of every drawn body (`GSSimFcCrowd`), made on first use; null without gs-sim, when nobody is drawn.
+static var _crowd_draw: RefCounted = null
 
 
-## The camera's roll in radians: [param effects_rad] (shake and flinch) plus [param motion_deg] (movement), bounded by [constant ROLL_TOTAL_LIMIT_DEG].
-static func view_roll(effects_rad: float, motion_deg: float) -> float:
-	return clampf(effects_rad + deg_to_rad(motion_deg), -deg_to_rad(ROLL_TOTAL_LIMIT_DEG), deg_to_rad(ROLL_TOTAL_LIMIT_DEG))
+# native-twin: GSSimFcCrowd.setup
+static func crowd_draw() -> RefCounted:
+	if _crowd_draw == null and held_side() != null and _own_view != null and _figures != null:
+		_crowd_draw = ClassDB.instantiate(&"GSSimFcCrowd")
+		if _crowd_draw != null:
+			_crowd_draw.setup(_render, _held_side, _own_view, _figures, GSPlayerAnimState.DEAD, AwWeaponNet.FIRE_SEQ_WRAP)
+	return _crowd_draw
 
 
-## The most the view may look up or down in total, in degrees. The look pitch alone stops at the poles, but the recoil
-## punch, the landing nod and the scope breath are added on top: past 90 the camera flips over the zenith and the view
-## runs upside down.
-const PITCH_TOTAL_LIMIT_DEG := 89.0
-
-
-## The camera's pitch in radians: the look [param pitch_deg] plus the view effects [param effects_deg], held short of the poles.
-static func view_pitch(pitch_deg: float, effects_deg: float) -> float:
-	return deg_to_rad(clampf(pitch_deg + effects_deg, -PITCH_TOTAL_LIMIT_DEG, PITCH_TOTAL_LIMIT_DEG))
-
-
-## Opens this frame's native render stages: each remote body's present queues its turn, gun and the rest of its present
-## for [method close_render_batch]. Without the gs-sim module each body presents itself.
+## Opens this frame's batch: each remote body presented until [method close_render_batch] queues its turn, gun, clip and tail.
+# native-twin: GSSimFcCrowd.open
 static func open_render_batch() -> void:
-	_render_open = _render_native() != null
+	if crowd_draw() != null:
+		_crowd_draw.open()
 
 
-## Runs the stages queued since [method open_render_batch]: every turn, every gun, every anim gate and the figure numbers of
-## the clips that step, one call each, then the tail of each body that has one, in the order presented.
+## Runs what queued since [method open_render_batch]: every turn, every gun, then every anim gate, clip and tail of the queued
+## and the armed bodies. A body's script is called only for work of its own.
+# native-twin: GSSimFcCrowd.close
 static func close_render_batch() -> void:
-	if not _render_open:
-		return
-	_render_open = false
-	var n := _q_rest_n
-	_q_rest_n = 0
-	# Sub-spans of b_figures, only in a recording (FcFrameProbe.fine).
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	# The turns first: a body's gun was queued after its pose, and is applied after it here too.
-	_apply_queued_poses()
-	if lap != 0: lap = FcFrameProbe.lap(&"rb_pose", lap)
-	_apply_queued_held()
-	if _rows_on:
-		_rows_tell()
-	if lap != 0: FcFrameProbe.lap(&"rb_held", lap)
-	_anim_queueing = true
-	var due := _rest_queued(n)
-	if _rows_on:
-		_rows_animate()
-	_anim_queueing = false
-	_apply_queued_anim()
-	lap = Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	for k in range(0, due.size(), 3):
-		if (int(due[k + 1]) & 2) == 0:
-			continue
-		var i := int(due[k])
-		var body = _q_rest[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body):
-			body._present_tail(_q_rest_delta[i], _q_rest_drawn[i])
-	if _rows_on:
-		_rows_tail()
-		_rows_done(n)
-	_q_rest.fill(null)
-	_q_rest_drawn.fill(null)
-	if lap != 0: FcFrameProbe.lap(&"rb_tail", lap)
+	if _crowd_draw != null and _crowd_draw.is_open():
+		_crowd_draw.close(pose_skip_enabled, PackedFloat64Array([
+			1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]))
+
+
+## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
+## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then asks [method present_bodies].
+# native-twin: GSSimFcCrowd.present
+static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size() or crowd_draw() == null:
+		return false
+	_crowd_draw.present(_crowd_lod, bodies, delta, eye, TagRules.occluder_mask, Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC,
+			PackedFloat64Array([lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
+			1.0 if anim_gate_enabled else 0.0]), not FcWeaponIcons.shared.sprites,
+			PackedFloat64Array([1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]),
+			PackedFloat64Array([1.0 if pose_skip_enabled else 0.0, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP]))
+	return true
+
+
+## Presents every body of [param bodies] in full; while [member present_remote_paused], only the viewer's own.
+# native-twin: GSSimFcCrowd.present_all
+static func present_bodies(bodies: Array, delta: float) -> void:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
+	if crowd_draw() != null:
+		_crowd_draw.present_all(bodies, delta, present_remote_paused)
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.
@@ -87,156 +70,34 @@ static func close_render_batch() -> void:
 ## is delivered once per frame and the sampler consumes everything pending, so whichever
 ## tick runs next absorbs exactly that frame's motion. Blending it would add a tick of
 ## latency to aiming to fix nothing.
+##
+## The whole of it is gs-sim's: the viewer's own view, body and gun, or a remote body's turn, gun, clip and tail (queued while a
+## batch is open). What a body has of its own ([method _present_view_model], [method _apply_near_hide], the tag) is called by name.
+# native-twin: GSSimFcCrowd.present_body
 func present(delta: float) -> void:
-	if controller == null:
-		return
-	if _row_armed:
-		_row_drop()
-
-	var drawn := (
-		_render_state(drawn_alpha) if camera != null or interpolate_body
-		else controller.state
-	)
-
-	if camera != null:
-		# This frame's view and what is left of the last corrections, from the client. A
-		# copy rather than the state: render_state duplicates, and the state is the tick's.
-		if view_now != null or drawn_offset != Vector3.ZERO:
-			drawn = drawn.duplicate_state() if drawn == controller.state else drawn
-			drawn.position += drawn_offset
-			if view_now != null:
-				drawn.yaw = (view_now as Vector2).x
-				drawn.pitch = (view_now as Vector2).y
-		# Written globally, not by moving this node: it is the controller's body, and
-		# reconciliation would read the move back as what the client is showing.
-		if view != null:
-			view.global_position = (
-				controller.motor.eye_position(drawn)
-				if controller.motor != null
-				else drawn.position + Vector3(0.0, eye_height(), 0.0)
-			) - Vector3(0.0, _absorb_step(drawn_alpha, delta), 0.0)
-
-		_present_view_model(drawn)
-		_aim_camera(drawn, delta)
-		if _tag_watched:
-			clear_name_tag()
-	elif body_mesh != null:
-		# A remote player. Its node is moved by `_net_interpolated`, so all that is
-		# left is to face it the way its yaw says -- unless this machine ticks it, when
-		# the body is drawn between ticks here (see `interpolate_body`). The node stays
-		# where the tick put it: the hitboxes hang off it and are the simulation's.
-		var yaw := drawn.yaw
-		if not _tag_watched:
-			bind_name_tag()
-		if _near_hide_due:
-			_apply_near_hide()
-		if interpolate_body:
-			if body_mesh.global_position != drawn.position:
-				body_mesh.global_position = drawn.position
-			var alpha := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
-			yaw = rad_to_deg(lerp_angle(deg_to_rad(_yaw_before_tick), deg_to_rad(drawn.yaw), alpha))
-		# Per-body sub-spans, only in a recording ([member FcFrameProbe.fine]): outside one, a few dozen bodies times
-		# seven clock reads and probe calls a frame bought nothing.
-		var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_pose_body(drawn, yaw, delta, true)
-		if t != 0: t = FcFrameProbe.lap(&"r_pose", t)
-		_present_held(true)
-		if t != 0: FcFrameProbe.lap(&"r_held", t)
-		if _render_open:
-			_defer_rest(delta, drawn)
-			return
-
-	_present_rest(delta, drawn)
+	if crowd_draw() != null:
+		_crowd_draw.present_body(self, delta)
 
 
-## Places the local camera for this frame on the drawn state: the recoil punch, the landing dip, roll and widening,
-## then third person or the own body, and the field of view.
-func _aim_camera(drawn: GSFpsState, delta: float) -> void:
-	var punch := recoil_view.step(delta, is_alive())
-
-	# The landing dip, the roll and the widening, once a frame from the drawn state.
-	var dip := 0.0
-	var nod := 0.0
-	var lean := 0.0
-	var widen := 0.0
-	if camera_motion != null:
-		_kick_landing(drawn)
-		camera_motion.advance(drawn, delta)
-		dip = camera_motion.eye_drop()
-		nod = camera_motion.pitch()
-		lean = camera_motion.roll()
-		widen = camera_motion.fov_added()
-
-	var shift := camera_motion.eye_shift() if camera_motion != null else Vector3.ZERO
-	camera.global_position = view.global_position + camera_offset + Vector3(0.0, dip, 0.0) + shift
-	camera.global_rotation = Vector3(
-		view_pitch(drawn.pitch, punch.x + nod + _scope_breath.y), deg_to_rad(drawn.yaw + punch.y + _scope_breath.x),
-		view_roll(camera_roll, lean)
-	)
-	if third_person and camera.current:
-		_place_third_person(drawn, delta)
-	else:
-		_place_own_body(drawn, delta)
-	# Widened from the player's own field of view, then zoomed by the aim: a scope at a run
-	# is the scope's zoom of a slightly wider lens, and nothing compounds frame to frame.
-	camera.fov = (_base_fov + widen) * _view_fov_scale
-
-
-## The figure and what follows it for a body outside the frame's batch: the viewer's own, or any without gs-sim. A batched
-## remote body's clip waits on `GSSimRemoteRender.rest`'s anim gate instead.
-func _present_rest(delta: float, drawn: GSFpsState) -> void:
-	_animate_figure(drawn, delta)
-	_present_tail(delta, drawn)
-
-
-## Lays a level crest flat: its axes the world's, turned only with the body's yaw (the crown mount nods and crouches with the head).
-func _level_crest() -> void:
-	var ahead := -global_basis.z
-	_crest.global_basis = Basis(Vector3.UP, atan2(-ahead.x, -ahead.z)).scaled(_crest.global_basis.get_scale())
-
-
-## What [method _present_rest] does after the figure: beacon, bubble, mend.
+## What a present does after the figure: level crest, respawn, beacon, mend, bubble.
+# native-twin: GSSimFcHeld.present_tail
 func _present_tail(delta: float, drawn: GSFpsState) -> void:
-	# Each call is skipped when it would do nothing: no beacon or bubble shown or wanted, nothing broken to mend. At 127 bodies
-	# the three calls a frame were most of this tail, and almost every body has none of the three.
-	var t := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if _crest_level and is_instance_valid(_crest) and _crest.visible:
-		_level_crest()
-	_respawn_hidden = respawn_at.x != INF and respawn_waiting(drawn.position)
-	if _respawn_hidden:
-		_hold_for_respawn()
-	if beacon or beacon_marker != null:
-		_present_beacon(delta, drawn.position)
-	if t != 0: t = FcFrameProbe.lap(&"r_beacon", t)
-	# Still called on a dead body: it notes the death a respawn mends after.
-	if _severed or _fell or not _broken.is_empty() or not is_alive():
-		_mend_body()
-	if t != 0: t = FcFrameProbe.lap(&"r_mend", t)
-	# After the mend: the bubble is drawn only round a body that is showing.
-	if protected_view or protection_bubble != null:
-		_present_bubble(drawn.position)
-	if t != 0: FcFrameProbe.lap(&"r_bubble", t)
+	if held_side() != null:
+		_held_side.present_tail(self, delta, drawn)
+
 
 ## Hides what a culled figure carries the frame it passes [member figure_draw_range] (a thinned body
 ## is presented only every few frames, which would leave its gun in the sky until then).
+# native-twin: GSSimFcHeld.set_beyond
 func _set_beyond_figure(far: bool) -> void:
-	if far == beyond_figure:
-		return
-	beyond_figure = far
-	if held != null:
-		held.visible = health != null and held_may_show()
-	if _held_sprite != null:
-		_held_sprite.visible = not far and _held_sprite.visible
-	if is_instance_valid(_crest):
-		_crest.visible = not far
-	if far and protection_bubble != null:
-		protection_bubble.sync(false)
+	held_side().set_beyond(self, far)
+
 
 ## A thinned body's gun stops running its own per-frame hand and recoil too (it catches up when drawn again).
+# native-twin: GSSimFcHeld.set_thin
 func _set_held_lod(thin: bool) -> void:
-	if held != null and thin != _held_thin:
-		_held_thin = thin
-		_tick_held()
+	held_side().set_thin(self, thin)
+
 
 ## Draws the held gun as a kill view's row says ([param id]: the weapon carried then) on this body, whatever the live player
 ## does now: dead, fallen, holding something else. Called every replayed frame; [method replay_gun_over] ends it.
@@ -337,7 +198,7 @@ func set_camera_motion_scales(landing: float, strafe: float, wall: float, widen:
 	# wall_run_eye_shift_m is per player (main): it replaces the picks' shift after the shared scaling.
 	camera_motion.wall_run_eye_shift = wall_run_eye_shift_m * clampf(wall, 0.0, 1.0)
 
-## Holds a landing until the drawn eye reaches the floor ([method _kick_landing]).
+## Holds a landing until the drawn eye reaches the floor (GSSimLocalEye).
 ##
 ## [b]The signal comes a tick early for the eye.[/b] It is emitted by the tick that lands, and
 ## the frames after it still draw between the tick before (in the air) and that one; kicked
@@ -347,8 +208,7 @@ func set_camera_motion_scales(landing: float, strafe: float, wall: float, widen:
 func _on_landed(impact: float) -> void:
 	if camera_motion == null:
 		return
-	_landing_impact = maxf(_landing_impact, impact)
-	_landing_tick = controller.state.tick
+	_eye.land(impact, controller.state.tick)
 
 ## The field-of-view fraction the sights give now (1 unaimed); the mouse look scales by it.
 func aim_zoom() -> float:
@@ -431,8 +291,6 @@ func rewear(next: GSAvatar) -> void:
 	rebuild_body()
 
 func aim_direction() -> Vector3:
-	if _view_owed:
-		take_view()
 	return _command.aim_direction()
 
 ## The current cone half-angle, for a crosshair.
@@ -477,4 +335,3 @@ func describe_lines() -> PackedStringArray:
 	out.append_array(health.describe_lines())
 	out.append_array(arsenal.describe_lines())
 	return out
-

@@ -6,7 +6,7 @@ const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcMapVisit := preload("../maps/fc_map_visit.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 
-## What a map's volumes mean for the players this tick (cvar [code]fc_mechanics_native[/code]): gs-sim's [code]GSSimVolumes[/code] marks the
+## What a map's volumes mean for the players this tick: gs-sim's [code]GSSimVolumes[/code] marks the
 ## batched players clear of every one ([method mark]), and [method visit] runs them on a player the server's native turn left over, or
 ## the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
 ## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Held by [code]headless_mechanics_native_parity[/code].
@@ -59,6 +59,7 @@ var _visit := FcMapVisit.new()
 var _visit_build := -1
 var _visit_rules := Vector3.ZERO
 var _visit_stock := false
+var _first: Object = ClassDB.instantiate(&"GSSimFcRows")
 
 
 ## Every box a map's mechanics or pits can act through.
@@ -95,9 +96,7 @@ static func bits_of(map: Object) -> PackedInt64Array:
 ## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
 ## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
 func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
-	var first := 0
-	while first < rows.size() and rows[first] == -1:
-		first += 1
+	var first: int = _first.call(&"first", rows)
 	if first >= ids.size() or first >= rows.size():
 		return
 	var ready := _ready_for(players[ids[first]]._map)
@@ -105,7 +104,7 @@ func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) 
 		_native.mark(tick, ids, players, rows, ready, BELOW, ABOVE)
 
 
-## [method mark] for a call that tests the points itself (FcPlayerPass.run_states): whether players on [param map] can be
+## [method mark] for a call that tests the points itself (gs-sim's roster fill): whether players on [param map] can be
 ## marked at all; [method volumes] is then what to test against.
 func can_mark(map: Object) -> bool:
 	return _ready_for(map)
@@ -216,7 +215,7 @@ func _ready_for(map: Object) -> bool:
 
 
 ## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used.
-## Built-in maps count too: no pits, so their players are all clear and take [method FcPlayerBuild._post_head_fast].
+## Built-in maps count too: no pits, so their players are all clear and take gs-sim's short head.
 # hot-script: once per map, or when a map's volume list changes size
 func _build(map: Object) -> bool:
 	var mech: Object = map.mechanics

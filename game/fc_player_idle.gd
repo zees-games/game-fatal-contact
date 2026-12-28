@@ -60,35 +60,9 @@ static func make_native_post() -> Object:
 	return post
 
 
-## The input row of [code]GSSimPlayerPost.run_rows[/code] for this player, 10 floats at [param at] in [param into], after [method tick_post_head] answered true. [param batch] (a [GSFpsMotorBatch] with [code]post_row[/code], API 34, or null) and [param row] are the batched loop's motor row:
-## its first 7 columns come from the batch's answer ([method GSFpsMotorBatch.post_row]) unless something after the motor moved the state ([member _post_moved]); else from the state.
-func post_input(into: PackedFloat64Array, at: int, batch: GSFpsMotorBatch, row: int) -> void:
-	var state := controller.state
-	if row < 0 or _post_moved or batch == null:
-		var v := state.velocity
-		into[at] = v.x
-		into[at + 1] = v.z
-		into[at + 2] = state.mode
-		into[at + 3] = state.crouch_fraction
-		into[at + 4] = state.slide_time
-		into[at + 5] = state.wall_run_time
-		into[at + 6] = 1.0 if state.sprinting else 0.0
-	else:
-		batch.post_row(row, into, at)
-	into[at + 7] = _posture_tick
-	into[at + 8] = health.last_damage_tick if health != null else -1
-	into[at + 9] = arsenal.tick_rate if arsenal != null else 0
-
-
 ## [method _idle_posture]'s context, refilled each idle tick: a new one per idle player per tick cost
 ## an allocation of 21 fields and a dictionary. A behaviour's tick only reads it.
 var _posture_ctx := GSWeaponContext.new()
-
-
-## Cvar [code]fc_weapon_idle_batch[/code]: 1 joins every idle server weapon's native idle call into one gs-sim call per
-## tick ([code]GSSimWeaponIdleBatch[/code], fc-weapons 45, gs-weapon API 58) where the library has it (bit for bit:
-## [code]headless_weapon_idle_batch[/code]); 0 ticks each weapon on its own ([method tick_idle_row]).
-static var weapon_idle_batch := true
 
 
 ## Cvar [code]fc_post_outcome_fast[/code]: 1 posts an empty weapon outcome (no shots, no spawns) of an unprotected
@@ -97,61 +71,16 @@ static var weapon_idle_batch := true
 static var post_outcome_fast := true
 
 
-## Cvar [code]fc_post_rows_lean[/code]: 1 keeps FcGame's post-lane rows at their largest size across ticks (written in
-## place) and posts the flush's idle outcomes in its loop (no call per idle row); 0 appends and clears every flush and posts
-## each row by a call. Bit for bit (headless_post_outcome_parity).
-static var post_rows_lean := true
-
-
-## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (FcGame._walk_settled) and refills one context per
-## player for a full weapon tick; 0 walks both the long way. Bit for bit (headless_settled_parity).
+## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (gs-sim's) and refills one context per
+## player for a full weapon tick; 0 walks both the long way. Bit for bit.
 static var walk_lean := true
 ## Cvar [code]fc_walk_eyes[/code]: 1 leaves the eye and the combat's origin of a settled turn alone (only a shot reads them, and
 ## the full turn it needs writes both first), 0 writes them every turn.
 static var eyes_on_shot := true
 
 
-## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
-## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
-func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
-	var rig := weapons
-	if rig == null:
-		return null
-	# Typed calls on the rig (fc-weapons floor 54 has both since 45/48), not call(&"..."): one dispatch less per join.
-	var t_wp := Time.get_ticks_usec()
-	var out := rig.cooling_batch(_command, _posture_tick, entries, k) if _cool_now \
-		else rig.idle_batch(_command, _posture_tick, entries, k)
-	if out == null:
-		return null
-	if weapon_join_lean:
-		# A server's rig has no hands; the listen host's still carries the sprint. p_weapons is charged once per flush.
-		if _rig_viewed:
-			var view := rig.view_model()
-			if view != null:
-				view.set_sprinting(controller.state.sprinting)
-		join_usec += Time.get_ticks_usec() - t_wp
-		if FcWeaponCensus.on:
-			FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
-		return out
-	var hands := rig.view_model()
-	if hands != null:
-		hands.set_sprinting(controller.state.sprinting)
-	FcFrameProbe.add(&"p_weapons", t_wp)
-	if FcWeaponCensus.on:
-		FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
-	return out
-
-
-## Cvar [code]fc_weapon_join_lean[/code]: 1 sums the joins' time and FcGame charges p_weapons once per flush
-## ([member join_usec]), and a rig with no view model (a server's) skips the hands call; 0 charges each join and asks
-## every rig for its hands. Same weapon state either way (headless_weapon_idle_batch).
-static var weapon_join_lean := true
-## The time this flush's joins spent ([member weapon_join_lean]); FcGame zeroes it and charges it to p_weapons.
-static var join_usec: int = 0
-
-
 ## Cvar [code]fc_weapon_cooling_row[/code]: 1 ticks a server weapon whose trigger is held inside its cadence (nothing
-## fires, nothing else changes) from the posture row like an idle one ([method tick_idle_row], the idle batch;
+## fires, nothing else changes) from the posture row like an idle one ([method tick_idle_row], gs-sim's idle step;
 ## fc-weapons 47, gs-weapon API 59; bit for bit: aw_selftest's cooling parity); 0 builds the full context each time.
 static var weapon_cooling_row := true
 static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
@@ -160,74 +89,12 @@ static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47
 static var empty_lane := GSAddonApi.build_level("fc_weapons") >= 60
 
 
-## Cvar [code]sv_native_lanes[/code]: 1 asks the rig's [code]lane_for[/code] (fc-weapons 74) for both lanes at once, which
-## gs-weapon 79 answers from its packed lane row through gs-sim's GSSimWeaponLanes; 2 also checks every answer against
-## the script (GSWeaponArsenal.lane_misses); 0 asks would_idle, then would_cool, in script. The same lanes.
-static var native_lanes: int = 1
-static var lanes_ask := GSAddonApi.build_level("fc_weapons") >= 74
-const _ARSENAL_SCRIPT := preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
-
-
-## Sets [member native_lanes] and gs-weapon's own switch (API 79; older ones have none).
-static func set_native_lanes(mode: int) -> void:
-	native_lanes = mode
-	if GSAddonApi.build_level("gs_weapon") >= 79:
-		var arsenal_script: Script = _ARSENAL_SCRIPT
-		arsenal_script.set(&"native_lanes", mode)  # perf-lint: allow dynamic_call gs-weapon below 79 has no native_lanes; cvar change only
-
-
-## Cvar [code]sv_wide_lanes[/code]: the idle and cooling lanes also take the tick a trigger comes up on, a trigger held
-## through a switch and a held burst between its shots (gs-weapon 87, fc-weapons 75, gs-sim's set_wide). The same weapon state.
-static var wide_lanes := set_wide_lanes(true)
-
-
-## Sets [member wide_lanes] in gs-weapon and gs-sim; whether it took (off with an older addon or library).
-static func set_wide_lanes(on: bool) -> bool:
-	wide_lanes = false
-	if GSAddonApi.build_level("gs_weapon") >= 87 and GSAddonApi.build_level("fc_weapons") >= 75:
-		var arsenal_script: Script = _ARSENAL_SCRIPT
-		wide_lanes = arsenal_script.call(&"set_wide_lanes", on)  # perf-lint: allow dynamic_call gs-weapon below 87 has no set_wide_lanes; cvar change only
-	return wide_lanes
-
-
-## Cvar [code]sv_native_reload[/code]: gs-sim (player state API 10) works out what a finished reload puts in the magazine
-## and takes from the reserve (gs-weapon 89). The same rounds on the same ticks.
-static var native_reload := set_native_reload(true)
-
-
-## Sets [member native_reload] in gs-weapon; whether it took (off with an older addon).
-static func set_native_reload(on: bool) -> bool:
-	native_reload = _set_arsenal(&"native_reload", 89, on)
-	return native_reload
-
-
-## Cvar [code]sv_native_use_clocks[/code]: gs-sim (player state API 17) works out what a use leaves in the weapon, when the next
-## may come, and the clocks after a switch (gs-weapon 91). The same rounds, ticks and signals.
-static var native_shots := set_native_shots(true)
-
-
-## Sets [member native_shots] in gs-weapon; whether it took (off with an older addon).
-static func set_native_shots(on: bool) -> bool:
-	native_shots = _set_arsenal(&"native_shots", 91, on)
-	return native_shots
-
-
-## Sets the switch [param which] of gs-weapon's arsenal, new in its [param level]; whether it is on now.
-static func _set_arsenal(which: StringName, level: int, on: bool) -> bool:
-	if GSAddonApi.build_level("gs_weapon") < level:
-		return false
-	var arsenal_script: Script = _ARSENAL_SCRIPT
-	arsenal_script.set(which, on)  # perf-lint: allow dynamic_call an older gs-weapon has no such switch; cvar change only
-	return on
+## Loading it is what turns gs-weapon's native reloads, use clocks and wide lanes on.
+const FcArsenalSwitches := preload("fc_arsenal_switches.gd")
 
 
 ## Whether this tick's weapon only cools ([member weapon_cooling_row]); set by [method tick_post_head].
 var _cool_now := false
-
-
-func _would_cool(tick: int) -> bool:
-	return weapon_cooling_row and cooling_lane and controller != null and weapons.would_cool(_command, tick,
-		controller.state.sprinting, not controller.tunables.sprint_can_shoot)
 
 
 ## Set by [method tick_post_head] when the map's mechanics, a ladder, water or a teleport may have moved the state

@@ -373,11 +373,10 @@ func _wander(ctx: GSNpcAiContext) -> GSNpcAiNode.Status:
 	if npc == null or not npc.is_alive():
 		return GSNpcAiNode.Status.FAILURE
 
-	_wander_angle = GSNpcAiSteering.wander(
-		_wander_angle, 0.6 * ctx.delta, npc.seed + int(ctx.now)
-	)
-
-	var direction := GSNpcAiSteering.angle_to_direction(_wander_angle)
+	# [angle, x, z] of the new heading.
+	var turned: PackedFloat64Array = GSNpcAiSteering.native().wander(_wander_angle, 0.6 * ctx.delta, npc.seed + int(ctx.now))
+	_wander_angle = turned[0]
+	var direction := Vector3(turned[1], 0.0, turned[2])
 	var speed := (npc.def.move_speed if npc.def != null else 3.0) * 0.35
 
 	steer_with_spacing(

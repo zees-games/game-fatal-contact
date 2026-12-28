@@ -270,6 +270,20 @@ func _shoots(kit: FcBotLoadouts.Kit, slot_name: StringName, item: StringName, de
 	return [hurt, reloaded, seen]
 
 
+## A brain that wants to throw while [member wants] holds, and nothing else.
+class ThrowBrain extends GSBotBrain:
+	var wants := true
+
+	func think(_me: GSBotContact, _world: GSBotWorld, _now: float) -> GSBotIntent:
+		var out := GSBotIntent.new()
+		out.throw = wants
+		return out
+
+	# A script's own seat hook: gs-sim then asks [method think] instead of thinking natively.
+	func row_intent() -> GSBotIntent:
+		return super()
+
+
 ## "" when the throwable left the hand and, unless it is a mine that waits, went off.
 func _throws(kit: FcBotLoadouts.Kit, slot_name: StringName, item: StringName) -> String:
 	_place(10.0)
@@ -279,17 +293,18 @@ func _throws(kit: FcBotLoadouts.Kit, slot_name: StringName, item: StringName) ->
 	var bot := _game.player_for(SHOOTER)
 	var mine := int(bot.arsenal.slot_at(at).def.params.get(&"fuse_ticks", 0)) > 60 * TICK_RATE
 	var mind := FcBots.Mind.new()
-	var intent := GSBotIntent.new()
-	intent.throw = true
+	mind.seed = 11
+	# The first think makes the bot's brain; one that only ever asks for a throw then takes its place.
+	var _first := _think(bot, mind)
+	var brain := ThrowBrain.new(mind.seed, mind.brain.settings)
+	mind.brain = brain
 	var launched := _launched
 	var detonated := _detonated
 	for i in int(THROW_SECONDS * TICK_RATE):
-		var move := GSFpsCommand.new()
-		var fire := GSWeaponCommand.new()
-		FcBots._throw(bot, mind, intent, move, fire, _game.current_tick(), float(TICK_RATE))
+		var commands := _think(bot, mind)
 		if mind.throw_stage == FcBots.THROW_BACK:
-			intent.throw = false
-		_game.tick({SHOOTER: [move, fire]})
+			brain.wants = false
+		_game.tick({SHOOTER: commands})
 		if i % TICK_RATE == 0:
 			await get_tree().process_frame
 	if _launched == launched:

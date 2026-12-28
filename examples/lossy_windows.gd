@@ -115,8 +115,8 @@ func _begin_window() -> void:
 		"frames": 0,
 		"stats_lost": net.stats.snapshots_lost,
 		"stats_received": net.stats.snapshots_received,
-		"replays": int(net.predictor.get("_replays")),
-		"corrections": int(net.predictor.get("_corrections_applied")),
+		"replays": int(net.predictor.replays()),
+		"corrections": int(net.predictor.corrections()),
 		"snaps": int(net.clock.get("_snap_count")),
 		"catch_ups": int(net.clock.get("_catch_up_count")),
 		"starved": buffer.starved_count,
@@ -365,8 +365,8 @@ func _measure_window(
 	var d50 := diffs[diffs.size() / 2] if not diffs.is_empty() else -1.0
 	var d95 := diffs[int(diffs.size() * 0.95)] if not diffs.is_empty() else -1.0
 	var dmax := diffs[diffs.size() - 1] if not diffs.is_empty() else -1.0
-	var replays := int(net.predictor.get("_replays")) - int(_w["replays"])
-	var corrections := int(net.predictor.get("_corrections_applied")) - int(_w["corrections"])
+	var replays := int(net.predictor.replays()) - int(_w["replays"])
+	var corrections := int(net.predictor.corrections()) - int(_w["corrections"])
 	var rate := float(corrections) / float(maxi(1, replays))
 	print("    A's prediction against the server's A, %d ticks: p50 %.3f / p95 %.3f / max %.3f m; %d of %d replays corrected (%.1f%%), worst ever %s" % [
 		diffs.size(), d50, d95, dmax, corrections, replays, rate * 100.0,

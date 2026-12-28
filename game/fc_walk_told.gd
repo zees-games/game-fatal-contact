@@ -1,5 +1,5 @@
 extends RefCounted
-## The tick's weapon commands told straight to gs-sim's player table by whoever makes them (cvar sv_native_walk_told): the bot
+## The tick's weapon commands told straight to gs-sim's player table by whoever makes them: the bot
 ## table as it answers, net input in one call. [FcWalkRows] then asks whose command moved without reading one. Only the tick
 ## the net bridge drives has them; a tick given commands by anyone else asks as before.
 
@@ -9,7 +9,6 @@ const TABLE_CLASS := &"GSSimBotTable"
 const API := 16
 const FcPlayerRow := preload("fc_player_row.gd")
 
-static var enabled := true
 ## Ticks asked from told commands, for the suites.
 static var passes: int = 0
 ## The table told this tick, null for none.
@@ -31,7 +30,7 @@ static func available() -> bool:
 ## A new tick's commands are about to be made for [param table], the game's resident player state (null: none).
 static func begin(table: Object) -> void:
 	live = null
-	to = table if enabled and FcPlayerRow.resident and available() else null
+	to = table if FcPlayerRow.resident and available() else null
 	if to != null:
 		to.begin_told()
 		_net.clear()

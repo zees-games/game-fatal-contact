@@ -26,31 +26,30 @@ var _asked := false
 
 ## Reads who lives, and where, for this tick. False without GameSpice Sim, or while the rows are not of this tick.
 func note(table: Object) -> bool:
-	if table == null or not FcSideLoops.rows_marked():
+	if table == null:
 		return false
 	if not _asked:
 		_asked = true
 		_living = FcSideLoops.make_native(&"GSSimLivingPlayers", &"note")
 		if _living != null:
 			_living.configure(RAISE, STILL, QUIET, LOUD, FULL, DUCKED)
-	return _living != null and (_living.note(table) or (_push_stale() and _living.note(table)))
+	return _living != null and (_living.note(table) or (push_stale(game) and _living.note(table)))
 
 
 ## Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
-func _push_stale() -> bool:
-	if game == null:
-		return false
-	var pushed := false
-	for p: FcPlayerBody in game.call(&"players"):  # perf-lint: allow dynamic_call only on a tick the rows were refused
-		var state := p.controller.state
-		var motor := p.controller.motor
-		if p.is_alive() and state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:
-			motor.batch_slot_owner.slot_push(motor.batch_slot, state._f)
-			state.batch_dirty = false
-			motor.batch_slot_position = state.position
-			motor.batch_slot_velocity = state.velocity
-			pushed = true
-	return pushed
+static func push_stale(of: Object) -> bool:
+	var native := chores()
+	return of != null and native != null and native.push_stale(of.call(&"players"))  # perf-lint: allow dynamic_call only on a tick the rows were refused
+
+
+static var _chores: Object = null
+
+
+## gs-sim's walks of the roster (GSSimFcChores), or null where the library has none.
+static func chores() -> Object:
+	if _chores == null:
+		_chores = FcSideLoops.make_native(&"GSSimFcChores", &"push_stale")
+	return _chores
 
 
 ## Hands the players of the last [method note] to [param spawner] as what its monsters may perceive.

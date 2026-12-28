@@ -13,7 +13,7 @@ static func is_pinned(def: GSWeaponDef) -> bool:
 		and def.params.has(&"fuse_ticks")
 
 
-## Whether the throwable is up. Such a player takes the whole script turn, so that [method filter_command] is over every
+## Whether the throwable is up. Such a player takes the whole script turn, so that [code]GSSimOwnTick.tail[/code] is over every
 ## tick of a cook: the settled and quiet lanes and gs-sim's weapon turns all go past it.
 static func in_hand(player) -> bool:
 	return player.arsenal != null and player.arsenal.current_slot() == AwWeaponIds.thrown_slot()
@@ -26,37 +26,6 @@ static func pin_tick(player) -> int:
 		return -1
 	var since := int(arsenal.get(&"_charge_started"))
 	return since if since >= 0 and is_pinned(arsenal.current_def()) else -1
-
-
-## Over the tick's command, before the arsenal reads it: on the server and in the client's prediction alike.
-static func filter_command(player, cmd: GSWeaponCommand, tick: int) -> void:
-	if player.nade_latch:
-		# It left the hand with the trigger still down: that press must not pull the next pin.
-		if cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-			cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
-		else:
-			player.nade_latch = false
-		return
-	var since := pin_tick(player)
-	if since < 0:
-		# The throw before is still cooling: the arsenal would pull this pin and then refuse the release, which puts it back.
-		if cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK) and player.arsenal != null and is_pinned(player.arsenal.current_def()) \
-				and tick < int(player.arsenal.get(&"_next_use_tick")):
-			cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
-		return
-	# A frozen arsenal reads nothing, so the release would be lost and the grenade stuck live: the freeze makes it safe.
-	if player.arsenal.disabled:
-		player.arsenal.set(&"_charge_started", -1)
-		return
-	cmd.slot = 0
-	cmd.set_button(GSWeaponCommand.BUTTON_NEXT, false)
-	cmd.set_button(GSWeaponCommand.BUTTON_PREVIOUS, false)
-	cmd.set_button(GSWeaponCommand.BUTTON_LAST, false)
-	cmd.set_button(GSWeaponCommand.BUTTON_DROP, false)
-	var def: GSWeaponDef = player.arsenal.current_def()
-	if tick - since >= player.arsenal.ticks_for(def, def.charge_ticks):
-		player.nade_latch = cmd.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
-		cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
 
 
 ## The holder died with the pin out: what is left of the fuse runs on the ground. Server only. True when that was the

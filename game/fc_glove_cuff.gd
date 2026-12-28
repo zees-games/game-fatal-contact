@@ -1,7 +1,8 @@
 extends RefCounted
 ## Bends each first-person glove at the wrist, so its cuff stays on the sleeve. The addon's glove ([GSViewHand]) has finger joints only: its cuff
 ## is one piece with the palm, so a hand turned from its forearm (30 to 60 degrees on every gun) leaves the cuff empty. This adds the wrist joint:
-## a Cuff bone, the glove below the heel of the hand weighted to it, turned each frame to the forearm.
+## a Cuff bone, the glove below the heel of the hand weighted to it, turned each frame to the forearm
+## by gs-sim's `GSSimFcArms` and `GSSimFcKillScreen`, which call [method _fit] once a hand.
 
 const GloveSkin := preload("fc_glove_skin.gd")
 const BONE := "Cuff"
@@ -16,38 +17,6 @@ static var length := 1.25
 
 ## The weighted meshes, by the glove mesh they came from (held as the key, so it is not freed under us): a second rig shares them.
 static var _meshes: Dictionary[Mesh, ArrayMesh] = {}
-
-
-## Turns the cuffs of [param rig]'s drawn hands to their forearms; call after its tick.
-static func follow(rig: GSPlayerViewArms) -> void:
-	var figure := rig.arms() as GSHumanoidFigure
-	if figure == null:
-		return
-	var skeleton := figure.skeleton()
-	var hands := rig.hands()
-	if skeleton == null or hands.size() < 2:
-		return
-	_turn(skeleton, hands[0], &"LowerArm.R")
-	_turn(skeleton, hands[1], &"LowerArm.L")
-
-
-static func _turn(skeleton: Skeleton3D, hand: GSViewHand, forearm: StringName) -> void:
-	if not hand.visible or hand.mesh_instance() == null:
-		return
-	var elbow := skeleton.find_bone(forearm)
-	var bones := hand.mesh_instance().get_parent() as Skeleton3D
-	if elbow < 0 or bones == null:
-		return
-	var cuff := bones.find_bone(BONE)
-	if cuff < 0:
-		cuff = _fit(hand.mesh_instance(), bones)
-		if cuff < 0:
-			return
-	var frame := hand.global_transform
-	var line := frame.basis.orthonormalized().inverse() * (frame.origin - skeleton.global_transform * skeleton.get_bone_global_pose(elbow).origin)
-	var turn := cuff_turn(line, most)
-	if not turn.is_equal_approx(bones.get_bone_pose_rotation(cuff)):
-		bones.set_bone_pose_rotation(cuff, turn)
 
 
 ## The cuff's turn in the hand's frame for a forearm running along [param line] (elbow to wrist), by [param limit] degrees at most.

@@ -28,6 +28,13 @@ func ask(net: GSNetManager, behaviours: Dictionary, eye: Vector3, aim: Vector3, 
 	return named if named is Array else []
 
 
+## The roster itself, with everyone in [param behaviours] filed.
+func roster(registry: GSNetRegistry, behaviours: Dictionary) -> Object:
+	if _roster != null:
+		_file(registry, behaviours)
+	return _roster
+
+
 ## Files everyone in [param behaviours] again after a join or a leave.
 func _file(registry: GSNetRegistry, behaviours: Dictionary) -> void:
 	if registry != _registry:

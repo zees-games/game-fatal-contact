@@ -243,7 +243,7 @@ func _forward_flags(args: PackedStringArray) -> PackedStringArray:
 	if bot_threads != "":
 		args.append_array(["--bot_threads", bot_threads])
 	# The child's Windows process settings and native timer (both on by default): `--sim_process_qos 0` on the game's own
-	# command line keeps the path before gs-sim's apply_process_qos (2 asks above normal), `--sim_native_timer 0` the engine's timer.
+	# command line keeps the path before gs-sim's apply_process_qos (2 asks above normal), `--sim_native_timer 0` the engine's pacing.
 	for flag in ["--sim_process_qos", "--sim_native_timer", "--sim_pace_catchup"]:
 		if _arg(flag) != "":
 			args.append_array([flag, _arg(flag)])
@@ -267,18 +267,6 @@ func _forward_flags(args: PackedStringArray) -> PackedStringArray:
 	var slow_tick := _arg("--sim_slow_tick")
 	if slow_tick != "":
 		args.append_array(["--sim_slow_tick", slow_tick])
-	# gs-bot's native mind on the server (perf_bench's `--brain-native` names the same switch).
-	var brain_native := _arg("--bot_native_brain")
-	if brain_native == "":
-		brain_native = _arg("--brain-native")
-	if brain_native != "":
-		args.append_array(["--bot_native_brain", brain_native])
-	# gs-sim's native bot loop on the server (perf_bench's `--native-loop` names the same switch).
-	var native_loop := _arg("--bot_native_loop")
-	if native_loop == "":
-		native_loop = _arg("--native-loop")
-	if native_loop != "":
-		args.append_array(["--bot_native_loop", native_loop])
 	# `--cvar name=value` (repeatable): a server cvar for a bench A/B of one setting (fc_sim_server applies them).
 	var user := OS.get_cmdline_user_args()
 	for k in user.size() - 1:

@@ -667,8 +667,6 @@ var shot_bracket_max_span: int = 32
 var shot_ease_max: float = 3.0
 ## `cl_shot_view_cone_deg`: a firing command names a target's own sample pair (FcNetCommand.view_targets) only for players within this many degrees of the aim; 0 names every one drawn off the shared pair.
 var shot_view_cone_deg: float = 10.0
-## `sv_native_shots`: 1 walks hitscan pellets (walls, ricochets, bodies, hitbox shapes) in GameSpice Sim's `GSSimShots` and applies its event rows (fc_native_shots.gd); 0 runs gs-combat's script tracer, the specification. Without the library the script runs and an error is logged once.
-var native_shots: int = 1
 ## Every player's recent feet and crouch, in GameSpice Sim (`GSSimUnlagRing`); asked for once, by [method FcGame._unlag_ring].
 var _unlag_native: Object = null
 var _unlag_asked := false
@@ -676,7 +674,7 @@ var _unlag_asked := false
 var shot_rewind_log_sec: float = 30.0
 ## How each hitscan rewind stood a target, by key: target (its own pair, blended), target_ahead (its own pair, run on past the newer), target_held (past the extrapolation limit, held at the newer), bracket (the shared pair), ring (the server's own tick),
 ## eased (a target's own pair with the client's resume ease added), refused_ease (over [member shot_ease_max]), held (a repeated command: its pairs no longer name what was drawn), refused_span (over [member shot_bracket_max_span]), refused_view (the view tick outside the pair), unrecorded (no ring entry: not rewound, logged), bullet (a bullet's or projectile's rewind, the ring),
-## late_fired (a tap whose command came after its tick was simulated, fired on the next command: FcNetBridge.take_late_fire), late_dropped (one older than FcNetBridge.late_fire_max_ticks: not fired, logged).
+## late_fired (a tap whose command came after its tick was simulated, fired on the next command: GSSimFcLateFires), late_dropped (one older than FcNetBridge.late_fire_max_ticks: not fired, logged).
 var shot_rewind_counts: Dictionary[StringName, int] = {}
 
 ## `sv_shot_debug`: logs one line per human hitscan shot (tick, view tick, ray, the nearest rewound target with how it was

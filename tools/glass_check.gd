@@ -64,8 +64,7 @@ func _init() -> void:
 		shot.pellets = [dir_v]
 		shot.damage = 100.0
 		shot.max_range = 10.0
-		var type := GSDamageType.new()
-		combat._trace_pellet(shot, 0, type, null, [])
+		var _done := combat.resolve_shot(shot)
 		var broke: bool = pane.is_broken()
 		var end: Vector3 = shot.impacts[shot.impacts.size() - 1] if shot.impacts.size() > 0 else origin
 		var beyond := (end - origin).dot(dir_v) > 2.0 + box.size[axis] + 0.05

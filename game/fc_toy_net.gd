@@ -1,5 +1,7 @@
 extends GSNetBehaviour
 
+const FcNpcNet := preload("fc_npc_net.gd")
+
 ## One of the map's toys on the wire (gs-props' [GSPropBody]): where its moving part is and
 ## how it is turned, whether it is on, and how often it has been used.
 ##
@@ -25,6 +27,10 @@ var net_count: int = 0
 
 
 func _register_net_vars() -> void:
+	var native := FcNpcNet.mirror()
+	if native != null:
+		native.call(&"bind", self, "fc_toy_net.gd", &"toy")  # perf-lint: allow dynamic_call once per body
+
 	replicate(&"net_position", GSNetVar.Type.VECTOR3_POSITION).interpolated()
 	# Nine bits an element, under a degree: nobody lines a ball up to a degree.
 	replicate(&"net_rotation", GSNetVar.Type.QUATERNION).bits(9).interpolated()
@@ -32,40 +38,12 @@ func _register_net_vars() -> void:
 	replicate(&"net_count", GSNetVar.Type.UINT).bits(8)
 
 
-## Authority only: the toy's state into the replicated fields.
+## Authority only: its state into the replicated fields, once on registration. Every tick after that the bridge has all of
+## them read in one call.
 func pull() -> void:
-	# Out of the tree is a map rebuilt inside the netcode's own tick, which a gs-net from
-	# before history.md #30 still walks: a toy taken out has no transform to give.
-	if toy == null or not is_instance_valid(toy) or not toy.is_inside_tree():
-		return
-	var at := toy.state_transform()
-	net_position = at.origin
-	net_rotation = at.basis.get_rotation_quaternion()
-	net_on = toy.on
-	net_count = toy.count
-
-
-func _net_simulate(_tick: int, _delta: float) -> void:
-	if identity != null and identity.is_authoritative:
-		pull()
-
-
-func _net_state_applied(_tick: int) -> void:
-	_seen = true
-	_draw()
-
-
-## Every frame between snapshots, or a ball steps at the snapshot rate.
-func _net_interpolated(_tick: int) -> void:
-	_draw()
+	FcNpcNet.pull_now(self)
 
 
 ## Whether a state has arrived: before one the fields are zero, and a toy posed from them would
 ## jump to the world's origin.
 var _seen: bool = false
-
-
-func _draw() -> void:
-	if not _seen or toy == null or not is_instance_valid(toy) or (identity != null and identity.is_authoritative):
-		return
-	toy.show_state(net_position, net_rotation, net_on, net_count)

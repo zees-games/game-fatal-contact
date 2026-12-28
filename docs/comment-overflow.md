@@ -64,10 +64,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 - What a server at [constant SLOW_FPS] must hold in every BEHIND window...: On a loaded PH the server ran 29-54 of 66 with frame gaps of 1.0-3.7 s; every one of the 41 named rewinds past the samples had the target's newest sample equal to the room's newest (room_newer == pair end, 41 of 41): the client had drawn past everything it had received while no snapshot came, a stall, not the pace this suite is about.
 - headless_hitreg_hosted against a server that keeps only 56 of its 66 t...: A client that follows the slow server's pace draws inside the samples it has; this checks the server's own count of how each named target was stood, from the moment the client's clock follows that pace. unrecorded is not a named target's error and is not counted: it is the ring path (a target the client did not name), and the server's view tick is `min(base, tick) - lag`, never past its own tick, so the ring always holds an entry at or before it; unrecorded means the body was reset after that tick (a respawn or teleport). On 2026-12-12's runs every unrecorded id was a bystander logged "dead since N" a window before, never the tap's target.
 
-## `examples/headless_hull_scan_parity.gd`
-
-- `fc_hull_scan`: a hull gather with no grid filed (a client's predictio...: Over a seeded 600-tick crowd with injected snapshot corrections (the predicted player put somewhere else, as a rewind does) and replays of four ticks after each, every gather of every player, lag compensated or not, returns the per-player loop's hulls, and the replayed player's position and velocity are the per-player loop's to the bit.
-
 ## `examples/headless_imported_fallout.gd`
 
 - A respawn is not a way out. The faller is a bot, and gs-bot sends one...: A map's own teleport or lift is a way out, and so is a pit that kills (the death is the map's catch-all): only a spawn of a faller that never died, nor was swimming or on a ladder, is the bot's unstrand (a pool the walk cannot measure, surf_machine's pit 0, is not a sealed cell).
@@ -110,7 +106,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 ## `examples/headless_post_head_parity.gd`
 
-- `sv_native_post_head`: gs-sim's `GSSimServerTick.post_head` (volume sk...: Without the library only the script lane runs; without the converted map only dm_box is played.
 
 ## `examples/headless_spawn_audit.gd`
 
@@ -231,10 +226,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - cl_killview_cache: parks a view model holding one gun some player has...: One build a call; true when nothing was built.
 
-## `game/fc_native_shots.gd`
-
-- True proves the cache (a box prune and an owner lookup per set) before...: Sets are added and removed only by (un)registering, which the per-shot identity check sees; a set's boxes and owner are fixed while it is registered, so the frame's proof holds for its other shots.
-
 ## `game/fc_natives_stamp.gd`
 
 - Which gs-sim release this process runs, for the profiler's `natives` l...: The chain: that file, the same file beside the executable, then `natives_id.json` (tools/stamp_natives.sh writes it before an export; `*.json` is in the preset's include_filter, so it ships), else "unknown".
@@ -267,10 +258,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - `cl_fire_budget_us`: microseconds a frame spends drawing other bodies'...: Measured 2026-12-17 at 63 bots, 4 alternating pairs: p95 20.51 ms unlimited vs 20.80 ms at 3000, within noise, so it stays off until a run shows a gain.
 - One kick however many uses the snapshot covered, the way `AwWeaponNet....: While the client presents its bodies ([method open_fire_batch]) a shot waits for [method flush_fired]: the flash is drawn from the gun hand, and before the figures are stepped that hand still holds the last pose drawn, a frozen or hidden body's from frames ago (the real match's flash at the shin, the swat's gun gone from the hands as it fired).
-
-## `game/fc_player_sim.gd`
-
-- Settles the weapon a client's firing command says it fired with ([memb...: Only a switch already under way that this server has run for at least its holster and deploy ([method _switch_owed]) less [member fire_settle_slack_ticks] is settled, so a claimed weapon cannot skip a switch: a weapon not carried, or a hand that is not switching to or from it, is left alone.
 
 ## `game/fc_player_tunables.gd`
 

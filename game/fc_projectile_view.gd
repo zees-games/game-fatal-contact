@@ -51,13 +51,11 @@ signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 ## A fused round struck something or is rolling (gs-sim's reading of its flight): [param heard] is the speed into it,
 ## or below 0 the speed it rolls at; [param away] points off the surface.
 signal knocked(at: Vector3, heard: float, away: Vector3)
-## Entry -> its GSSimRoundView (gs-sim), which places the drawn node each frame and eases it off the muzzle.
-var _views: Dictionary[FcProjectiles.Flying, Object] = {}
-
-## One drawn node per flying entry, keyed by the entry.
-var _drawn: Dictionary = {}
-## What [method present] reads with no [member projectiles]: every drawn round is released (never added to).
-var _none: Array[FcProjectiles.Flying] = []
+## The drawn rounds (gs-sim's GSSimRounds): it places each one's node every frame, eases it off the muzzle and keeps a
+## landed rocket's smoke.
+var _rounds: Object = ClassDB.instantiate(&"GSSimRounds")
+## The frame being drawn, in seconds: a new round is moved by it at once.
+var _delta := 0.0
 
 ## Radius, in metres, of the motor's flame at its clear rim (the hot core is about half of it). Small, so the 9 cm round's
 ## own shape shows from behind: at 0.12 the glow covered its tail and fins.
@@ -73,8 +71,6 @@ var _missile_art: Script = null
 var _spares: Dictionary = {}
 ## The motor's flame and smoke-trail meshes, built once and shared by every rocket: one material each, so one pipeline each.
 var _flame_mesh: QuadMesh = null
-## Landed rockets still smoking: the drawn node -> seconds left of its trail.
-var _landed: Dictionary[Node3D, float] = {}  # freed-key: allow this view's own nodes, parked and never freed
 var _trail_mesh: QuadMesh = null
 var _trail_grow: Curve = null
 var _trail_fade: Gradient = null
@@ -92,6 +88,13 @@ func _notification(what: int) -> void:
 		_spares.clear()
 
 
+func _init() -> void:
+	_rounds.call(&"setup", TRAIL_SPREAD, FLAME_BACK, NEAR_HIDE, TRAIL_LIFETIME)
+	_rounds.connect(&"fresh", _draw_new)
+	_rounds.connect(&"knocked", knocked.emit)
+	_rounds.connect(&"parked", _park)
+
+
 func _ready() -> void:
 	# Top level, so the world's position is the only one: a parent that moved would carry
 	# every grenade in the air with it.
@@ -104,105 +107,50 @@ func _process(delta: float) -> void:
 	present(delta)
 
 
-## Moves every drawn node to where its entry is, adding and freeing as they come and go.
+## Moves every drawn node to where its round is, adding and taking back as they come and go.
 ## Public so a suite can step it with no frame.
-# native-twin: GSSimRoundView.step
+# native-twin: GSSimRounds.step
 func present(delta: float = 0.0) -> void:
-	var live: Array[FcProjectiles.Flying] = projectiles.flying() if projectiles != null else _none
-	if not _landed.is_empty():
-		_fade_landed(delta)
-	if live.is_empty() and _drawn.is_empty():
+	_delta = delta
+	_rounds.call(&"step", projectiles.flights if projectiles != null else null, delta)  # perf-lint: allow dynamic_call the one native call a frame
+
+
+## Gives the round [param id] its node. It starts at the shooter's muzzle (a thrown grenade, at the hand), not the eye the
+## shot is simulated from, and a fuse's light stays dark until the grenade has left the hand: lit at the eye it floods
+## the whole view red.
+# hot-script: hook GSSimRounds.fresh, once a new round: builds or takes back its nodes
+func _draw_new(id: int) -> void:
+	var live := projectiles.flying()
+	var row := live.find_custom(func(f: FcProjectiles.Flying) -> bool: return f.row_id == id)
+	if row < 0:
 		return
-
-	for f: FcProjectiles.Flying in live:
-		var node: Node3D = _drawn.get(f)
-		var fresh := node == null
-
-		if fresh:
-			node = _take(f.spawn.id, f.spawn.fuse_ticks > 0)
-			add_child(node)
-			# A kept rocket's trail still holds the last flight's puffs, in world space: start it clean.
-			if node.has_meta(&"trail"):
-				(node.get_meta(&"trail") as CPUParticles3D).restart()
-			_drawn[f] = node
-			var made: Object = ClassDB.instantiate(&"GSSimRoundView")
-			made.call(&"bind", node, node.get_meta(&"trail") if node.has_meta(&"trail") else null, TRAIL_SPREAD, FLAME_BACK)  # perf-lint: allow dynamic_call once a new round
-			_views[f] = made
-			_note_muzzle_start(f)
-
-		var heard: Variant = _views[f].call(&"step", f.position, f.velocity, f.spawn.fuse_ticks > 0, f.resting, fresh, NEAR_HIDE, delta)  # perf-lint: allow dynamic_call gs-sim by name, one call a round
-		if heard is float and heard != 0.0:
-			knocked.emit(f.position, heard, _views[f].call(&"impact_normal"))  # perf-lint: allow all only on a knock or a few rolls a second a grenade
-
-	# Every live round is drawn, so the drawn ones match the live ones unless some landed: only then find which (no
-	# per-frame set of the live ones).
-	if _drawn.size() == live.size():
-		return
-	for f: FcProjectiles.Flying in _drawn.keys():
-		if not live.has(f):
-			_release(f)
-
-
-## A round launched this frame starts at the shooter's muzzle (a thrown grenade, at the hand), not the eye the shot is simulated from.
-## A fuse's light stays dark until the grenade has left the hand: lit at the eye it floods the whole view red.
-# hot-script: runs once a new round, not a frame
-func _note_muzzle_start(f: FcProjectiles.Flying) -> void:
-	if not muzzle_of.is_valid():
-		return
-	var at: Variant = muzzle_of.call(f.spawn.owner_entity)
-	if at is Vector3 and (at as Vector3).is_finite():
-		var offset: Vector3 = (at as Vector3) - f.position
-		if offset.length() < 3.0:
-			var node := _drawn[f] as Node3D
-			var light: Light3D = node.get_meta(&"fuse") if node.has_meta(&"fuse") else null
-			if light != null:
-				light.visible = false
-			_views[f].call(&"ease", offset, MUZZLE_EASE, light)  # perf-lint: allow dynamic_call once a new round
-			if (_drawn[f] as Node).has_meta(&"trail") and f.velocity.length_squared() > 0.01:
-				launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
+	var f := live[row]
+	var node := _take(f.spawn.id, f.spawn.fuse_ticks > 0)
+	add_child(node)
+	var trail: CPUParticles3D = node.get_meta(&"trail") if node.has_meta(&"trail") else null
+	# A kept rocket's trail still holds the last flight's puffs, in world space: start it clean.
+	if trail != null:
+		trail.restart()
+	var offset := Vector3.ZERO
+	var light: Light3D = null
+	var at: Variant = muzzle_of.call(f.spawn.owner_entity) if muzzle_of.is_valid() else null  # perf-lint: allow dynamic_call once a new round
+	if at is Vector3 and (at as Vector3).is_finite() and (at as Vector3).distance_to(f.position) < 3.0:
+		offset = (at as Vector3) - f.position
+		light = node.get_meta(&"fuse") if node.has_meta(&"fuse") else null
+		if light != null:
+			light.visible = false
+	_rounds.call(&"add", projectiles.flights, id, node, trail, offset, MUZZLE_EASE, light, _delta)  # perf-lint: allow dynamic_call once a new round
+	if offset != Vector3.ZERO and trail != null and f.velocity.length_squared() > 0.01:
+		launched.emit(at as Vector3, f.velocity.normalized(), f.spawn.id)
 
 
 func drawn_count() -> int:
-	return _drawn.size()
+	return _rounds.call(&"count")  # perf-lint: allow dynamic_call for suites
 
 
 ## Drops everything drawn: a map change, the client leaving.
 func clear() -> void:
-	for f in _drawn.keys():
-		_release(f)
-	_fade_landed(TRAIL_LIFETIME)
-
-
-## Takes the drawn node of [param f] back for its weapon's next shot.
-# hot-script: runs once a landed round, not a frame
-func _release(f: Variant) -> void:
-	var node := _drawn[f] as Node3D
-	_drawn.erase(f)
-	_views.erase(f)
-	if node.has_meta(&"trail"):
-		_leave_trail(node)
-	else:
-		_park(node)
-
-
-## A rocket that hit keeps its smoke for as long as a puff lives and loses the rest: the whole line vanished with the missile.
-func _leave_trail(node: Node3D) -> void:
-	var trail := node.get_meta(&"trail") as CPUParticles3D
-	trail.emitting = false
-	for part: Node in node.get_children():
-		(part as Node3D).visible = part == trail
-	_landed[node] = TRAIL_LIFETIME
-
-
-## Takes back each landed rocket whose smoke is gone after [param delta] more seconds.
-func _fade_landed(delta: float) -> void:
-	for node: Node3D in _landed.keys():
-		_landed[node] -= delta
-		if _landed[node] > 0.0:
-			continue
-		_landed.erase(node)
-		for part: Node in node.get_children():
-			(part as Node3D).visible = true
+	for node: Node3D in _rounds.call(&"clear"):
 		_park(node)
 
 

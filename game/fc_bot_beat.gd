@@ -5,7 +5,7 @@ extends RefCounted
 ## The commands of the last tick the brain thought, repeated on the ticks it coasts (see [constant THINK_EVERY]).
 var last_move: GSFpsCommand = null
 var last_fire: GSWeaponCommand = null
-## Whether the last think pulled the trigger (fc_bot_trigger.gd lets it go on the next).
+## Whether the last think pulled the trigger (gs-sim's roster_bots lets it go on the next).
 var trigger_down: bool = false
 ## The view the last think moved from and to, which the coast ticks walk along.
 var view_from: Vector2 = Vector2.ZERO
@@ -24,57 +24,10 @@ static var takes: int = 0
 ## [member recoil_comp] for this bot, by [member held_id]; those fields here are stale until [method take_back]. Null: they are true.
 var held: Object = null
 var held_id: int = -1
-
-
-## The fields a table takes over, as GSSimBotTable.import_row reads them ([param may_coast] false: it thinks every tick).
-func beat_state(may_coast: bool) -> PackedFloat64Array:
-	var ticks := every if may_coast and coasting and last_move != null else 0
-	var s := PackedFloat64Array()
-	s.resize(17)
-	s[0] = ticks
-	s[1] = last_think_tick
-	s[2] = view_from.x
-	s[3] = view_from.y
-	s[4] = view_to.x
-	s[5] = view_to.y
-	if last_move != null:
-		s[6] = last_move.move.x
-		s[7] = last_move.move.y
-		s[8] = last_move.yaw
-		s[9] = last_move.pitch
-		s[10] = last_move.buttons
-	if last_fire != null:
-		s[11] = last_fire.slot
-		s[12] = last_fire.buttons
-		s[13] = last_fire.yaw
-		s[14] = last_fire.pitch
-	s[15] = recoil_comp.x
-	s[16] = recoil_comp.y
-	return s
+## gs-sim's bot tick (FcBotThreads), which took the state over.
+static var taker: Object = null
 
 
 ## The state [member held] has for this bot back in these fields, and none held.
 func take_back() -> void:
-	var s: PackedFloat64Array = held.call(&"export_bot", held_id)  # perf-lint: allow dynamic_call only when a bot leaves gs-sim's table
-	held = null
-	takes += 1
-	if s.size() != 17:
-		return
-	last_think_tick = int(s[1])
-	view_from = Vector2(s[2], s[3])
-	view_to = Vector2(s[4], s[5])
-	recoil_comp = Vector2(s[15], s[16])
-	if last_think_tick < 0:
-		return
-	if last_move == null:
-		last_move = GSFpsCommand.new()
-	if last_fire == null:
-		last_fire = GSWeaponCommand.new()
-	last_move.move = Vector2(s[6], s[7])
-	last_move.yaw = s[8]
-	last_move.pitch = s[9]
-	last_move.buttons = int(s[10])
-	last_fire.slot = int(s[11])
-	last_fire.buttons = int(s[12])
-	last_fire.yaw = s[13]
-	last_fire.pitch = s[14]
+	taker.take_back(self)

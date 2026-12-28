@@ -39,7 +39,7 @@ var _native: Object = null
 
 func attach(p_game: Node, projectiles: RefCounted) -> void:
 	game = p_game
-	_native = projectiles.get(&"_rows").native
+	_native = projectiles.get(&"flights")
 	# An analytic map's script world holds no vehicles: the flights ask physics for them (gs-sim API 198).
 	if _native.has_method(&"set_bodies"):
 		_native.call(&"set_bodies", game)

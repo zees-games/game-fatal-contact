@@ -23,6 +23,7 @@ var bridge: Node:
 	get: return client.bridge if client != null else null
 
 var _seeker: Object = null
+var _marks: Object = ClassDB.instantiate(&"GSSimFcVehicleFoot")
 var _locked := 0
 var _progress := 0.0
 var _told_at := 0
@@ -32,7 +33,7 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	set_anchors_preset(PRESET_FULL_RECT)
 	_seeker = ClassDB.instantiate(FcGadgets.CLASS) if ClassDB.class_exists(FcGadgets.CLASS) else null
-	set_physics_process(_seeker != null)
+	set_physics_process(_seeker != null and _marks != null)
 
 
 func _physics_process(_delta: float) -> void:
@@ -48,16 +49,9 @@ func _physics_process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	var points := PackedVector3Array()
-	var ids := PackedInt64Array()
-	var side: int = game.team_of(hud.player.player_id)
-	for vehicle: Object in game.vehicles.all_vehicles():
-		if vehicle.node == null or (weapon == &"stinger" and not game.vehicles._flies(vehicle)) or _ours(vehicle, side):
-			continue
-		points.append(vehicle.node.global_position)
-		ids.append(vehicle.instance_id)
+	var marks: Array = _marks.marks(game.vehicles, game, hud.player.player_id, weapon == &"stinger")
 	var need := int(LOCK_SECONDS * Engine.physics_ticks_per_second)
-	var found: int = _seeker.call(&"lock", 0, camera.global_position, -camera.global_basis.z, COS_HALF, FcGadgets.LOCK_RANGE, points, ids, need)
+	var found: int = _seeker.call(&"lock", 0, camera.global_position, -camera.global_basis.z, COS_HALF, FcGadgets.LOCK_RANGE, marks[1], marks[0], need)
 	var progress: float = _seeker.call(&"progress", 0, need)
 	var now := Time.get_ticks_msec()
 	var mark := maxi(0, found)
@@ -89,14 +83,6 @@ func _launcher() -> StringName:
 		return &""
 	var slot: GSWeaponSlot = player.arsenal.current()
 	return slot.def.id if slot != null and FcGadgets.SEEKERS.has(slot.def.id) else &""
-
-
-func _ours(vehicle: Object, side: int) -> bool:
-	for rider: StringName in vehicle.occupants.values():
-		var id := String(rider).to_int()
-		if id == hud.player.player_id or (side > 0 and game.team_of(id) == side):
-			return true
-	return false
 
 
 func _draw() -> void:

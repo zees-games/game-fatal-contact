@@ -23,7 +23,7 @@ const FcNativeLanes := preload("fc_native_lanes.gd")
 const FcSimBootDiag := preload("fc_sim_boot_diag.gd")
 
 ## The authoritative game of a solo session in its own process (`--sim_host 1`, [FcSimHost]): a loopback dedicated server the solo client spawns and joins, so the 66 Hz simulation never runs on the render thread. The same [FcModule] a public server runs.
-## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --bot_native_brain 0|1 --bot_native_loop 0|1 --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
+## Launch flags (after `--`): `--port N --bots N --map ID --mode ID --ready PATH --bot_threads N --sim_load_us N --sim_sections 1 --sim_bench_sec N --sim_tick_raw 1 --sim_grow_bots N --sim_grow_sec S --cvar name=value`. It writes PATH once it accepts players, and quits a few seconds after its player left.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHostStages := preload("fc_host_stages.gd")
@@ -244,15 +244,6 @@ func _apply_cvars(server: GSServer) -> bool:
 func _apply_bench_flags() -> void:
 	# The brains on worker threads: the same match as one thread (headless_botthreads), less of each tick.
 	FcBotThreads.threads = maxi(0, int(_arg("--bot_threads", str(FcBotThreads.native_default()))))
-	# gs-bot's native mind (the `bot_native_brain` cvar, on by default) for a bench's A/B; brains on workers keep it with a worker-safe gs-sim.
-	var brain_native := _arg("--bot_native_brain", "")
-	if brain_native != "":
-		FcPlayerStack.set_brain_native(brain_native.to_int() != 0)
-	# gs-sim's native bot loop (think tiers so far; on when the library is loaded) off for a bench's A/B.
-	var native_loop := _arg("--bot_native_loop", "")
-	if native_loop != "" and FcBots.tier_schedule:
-		# By name: gs-bot 26 (the live shell's) has no native tier to switch.
-		FcBots.tiers.set(&"native", native_loop.to_int() != 0)
 	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
 	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
 	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
@@ -266,9 +257,8 @@ func _apply_bench_flags() -> void:
 	# The native timer first: its resolution request can make the probe below find a fine timer, leaving the engine's pacing.
 	_pacer.apply_process_qos(int(_arg("--sim_process_qos", "1")))
 	_pacer.catch_up = _arg("--sim_pace_catchup", "1") != "0"
-	if _arg("--sim_native_timer", "1") != "0":
-		_pacer.use_native_timer()
-	_pacer.enabled = paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
+	var opened := _arg("--sim_native_timer", "1") != "0" and _pacer.open()
+	_pacer.enabled = opened and paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
 	_step_cap = Engine.max_physics_steps_per_frame
 	print("SIM_HOST_PACE path: %s" % _pacer.path())  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	for boot_line in FcSimBootDiag.boot_lines(_pacer.boot, int(_arg("--sim_process_qos", "1"))):
@@ -286,13 +276,10 @@ func _apply_bench_flags() -> void:
 		sections = "1"
 	if sections == "1" or sections == "2":
 		FcFrameProbe.set_interval(1.0e9)
-		# The addons' own phases, in a SIM_HOST_PHASES line: the controller's always, the brain's on one thread only
-		# unless gs-bot times threaded brains (API 40, FcBots.brain_merge).
+		# The addons' own phases, in a SIM_HOST_PHASES line: the controller's and the brain's.
 		GSFpsController.phase_timers = true
 		FcBotThreads.phase_timers = true
-		if FcBots.brain_phases:
-			# By name: gs-bot 26 (the live shell's) has no brain phase timers.
-			(GSBotBrain as GDScript).set(&"phase_timers", FcBotThreads.threads == 0 or FcBots.brain_merge)
+		GSBotBrain.phase_timers = true
 		FcFrameProbe.fine = sections == "2"
 		# p_weapons split by the rig's and the arsenal's own clocks (pw_*, pa_*), on the fine level and only when asked
 		# ([member FcFrameProbe.weapon_phases]).
@@ -500,7 +487,7 @@ func _report(net: GSNetManager) -> void:
 				over += 1
 		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
 			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
-		var behind := behind_line(held, rate, sim_ms, FcSimPacer.cause(over, costs.size(), _pacer.frames_over, _pacer.frames, _pacer.stall_max_usec, _pacer.over_max_usec, period, _frame_gap_max_usec, tick_max, _step_cap) if _pacer.enabled else "", frames)
+		var behind := behind_line(held, rate, sim_ms, _pacer.window_cause(over, costs.size(), rate, _frame_gap_max_usec, tick_max, _step_cap), frames)
 		_frames = 0
 		_capped_frames = 0
 		_step_cap = Engine.max_physics_steps_per_frame
@@ -539,7 +526,7 @@ func _report(net: GSNetManager) -> void:
 		print(soak_line(_game))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if _soak_nodes > 0:
 			print(node_classes_line(get_tree().root, _soak_nodes))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-		if FcFrameProbe.on():
+		if FcFrameProbe.interval > 0.0:
 			print(sections_line(FcFrameProbe._sections, ticks))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			print(net_split_line(FcFrameProbe._sections, ticks, _per_tick(now, last, &"server_input_usec", ticks),  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 				_per_tick(now, last, &"server_check_usec", ticks), _per_tick(now, last, &"server_send_usec", ticks)))
@@ -750,8 +737,6 @@ static func phases_line(ticks: int) -> String:
 	for i in FcBotThreads.PHASES.size():
 		parts.append("%s %.3f" % [FcBotThreads.PHASES[i], FcBotThreads.phase_us[i] / 1000.0 / ticks])
 	FcBotThreads.phase_us.fill(0)
-	if not FcBots.brain_phases:
-		return "SIM_HOST_PHASES ms/tick | " + ", ".join(parts)
 	var brain: GDScript = GSBotBrain
 	var brain_names: Array = brain.get(&"PHASES")
 	var brain_us: PackedInt64Array = brain.get(&"phase_us")
@@ -793,8 +778,8 @@ static func _arg(flag: String, fallback: String) -> String:
 static func _print_ready(map_id: String, mode_id: String, bots: int) -> void:
 	print("SIM_HOST ready map=%s mode=%s bots=%d bot_threads=%d brain=%s loop=%s drops=%s unstick=%s" % [map_id, mode_id, bots,  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		FcBotThreads.threads, "native" if FcPlayerStack.brain_native() else "script",
-		"native" if FcBots.tier_schedule and bool(FcBots.tiers.get(&"native")) and ClassDB.class_exists(&"GSSimThinkTier") else "script",
-		"native" if bool((GSBotWorld as Script).get(&"native_drops")) and ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
-		"native" if bool((GSBotUnstick as Script).get(&"native_enabled")) and ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
+		"native" if ClassDB.class_exists(&"GSSimThinkTier") else "script",
+		"native" if ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
+		"native" if ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
 
 

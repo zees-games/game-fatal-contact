@@ -173,7 +173,7 @@ func _fire_budget_spreads(target: FcPlayer, fx: Object) -> void:
 	FcPlayer.flush_fired()
 	var first: int = fx.tracer_count() - before
 	var frames := 1
-	while not FcPlayer._q_fired.is_empty() and frames < 10:
+	while not FcPlayer._held_side.waiting() == 0 and frames < 10:
 		FcPlayer.flush_fired()
 		frames += 1
 	var total: int = fx.tracer_count() - before
@@ -181,8 +181,8 @@ func _fire_budget_spreads(target: FcPlayer, fx: Object) -> void:
 	FcPlayer.fire_max_wait = keep_wait
 	suite._check(held_back == 0 and all_at_once > 1,
 			"shots held in a batch draw nothing until the flush, and a budget of 0 draws all of them there (%d held back, %d drawn)" % [held_back, all_at_once])
-	suite._check(first >= 1 and first < all_at_once and FcPlayer._q_fired.is_empty() and frames <= 3,
-			"a 1 us budget draws the first shot at once (%d of %d), the rest within cl_fire_max_wait frames (%d flushes, %d drawn, %d still held)" % [first, all_at_once, frames, total, FcPlayer._q_fired.size()])
+	suite._check(first >= 1 and first < all_at_once and FcPlayer._held_side.waiting() == 0 and frames <= 3,
+			"a 1 us budget draws the first shot at once (%d of %d), the rest within cl_fire_max_wait frames (%d flushes, %d drawn, %d still held)" % [first, all_at_once, frames, total, FcPlayer._held_side.waiting()])
 
 
 ## The same for the figure batch: with a budget the first chunk steps at once, the rest carry, every queued step runs exactly once

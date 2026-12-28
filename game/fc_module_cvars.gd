@@ -2,15 +2,9 @@ extends "fc_engine_cvars.gd"
 
 const FcNetAoi := preload("fc_net_aoi.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
-const FcKillViewNative := preload("fc_killview_native.gd")
-const FcDrops := preload("fc_drops.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcBotLoadouts := preload("fc_bot_loadouts.gd")
-const FcBotCommands := preload("fc_bot_commands.gd")
-const FcRosterBots := preload("fc_roster_bots.gd")
-const FcBotCoast := preload("fc_bot_coast.gd")
-const FcBotState := preload("fc_bot_state.gd")
+const FcBots := preload("fc_bots.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 const FcRetierCvars := preload("fc_retier_cvars.gd")
 const FcFlagCarry := preload("fc_flag_carry.gd")
@@ -261,7 +255,7 @@ func _add_avatar_library_cvars() -> void:
 			var _r := FcAvatarLibrary.apply_loadout_limits(GSGameAvatarLoadoutMessage.max_entries, int(new_value.to_float())))
 
 
-## `bot_think_every`, `bot_think_near`: bot think-rate staggering (see [member FcBots.think_every]); `bot_scan_budget`: the perception stride ([member FcBots.scan_budget]); `bot_pair_sight`, `bot_sight_grid`: shared pair sight rays and the native scan's grid ([member FcBots.pair_sight], [member FcBots.sight_grid]); `bot_native`: gs-sim's sight scan; `bot_native_brain`: gs-bot's native mind (on); `bot_native_think`: the contact table handed to the native sight scan (on); `motor_native`: gs-sim's movement collision queries and collide-and-slide; `motor_native_tick`: a plain ground or air tick's start and end in gs-sim; `motor_native_full`: the whole tick there; `ragdoll_native`: gs-sim's ragdoll bone pose.
+## `bot_think_every`, `bot_think_near`: bot think-rate staggering (see [member FcBots.think_every]); `bot_scan_budget`: the perception stride ([member FcBots.scan_budget]); `bot_pair_sight`, `bot_sight_grid`: shared pair sight rays and the native scan's grid ([member FcBots.pair_sight], [member FcBots.sight_grid]); `bot_native`: gs-sim's sight scan; `motor_native`: gs-sim's movement collision queries and collide-and-slide; `motor_native_tick`: a plain ground or air tick's start and end in gs-sim; `motor_native_full`: the whole tick there; `ragdoll_native`: gs-sim's ragdoll bone pose.
 func _add_bot_think_cvars() -> void:
 	add_cvar("bot_think_every", str(FcBots.think_every),
 		"A bot far from every enemy runs its brain one tick in this many (1 = every tick, 0 = 2 above 16 players)",
@@ -321,7 +315,6 @@ func _add_bot_think_cvars() -> void:
 	_add_bot_tiers_and_aim_cvars()
 	_add_bot_engine_cvars()
 	_add_hull_and_pvs_cvars()
-	_add_roster_cvars()
 	_add_hull_near_cvar()
 	_add_tick_budget_cvars()
 	game.add_vehicle_cvars(self)
@@ -357,18 +350,6 @@ func _add_bot_tiers_and_aim_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY).with_min(-1.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBots.recoil_control = new_value.to_float())
-	_add_coast_switch("bot_coast_native", FcBotCoast.enabled, "1 (default): the bots that sit a tick out are worked in one gs-sim call (GSSimBotCoast); 0, or without gs-sim: in script, one by one (the same commands)", func(on: bool) -> void: FcBotCoast.enabled = on)
-	_add_coast_switch("bot_schedule_columns", FcBotCoast.columns, "1 (default): with bot_coast_native, the bots that sit a tick out are found from packed schedule columns in one gate call (gs-bot GSBotScheduleColumns, native in gs-sim); 0: bot by bot (the same commands)", func(on: bool) -> void: FcBotCoast.columns = on)
-	_add_coast_switch("bot_gate_split", FcBotCoast.split, "1 (default): with bot_schedule_columns, one split gate call (gs-bot GSBotScheduleColumns.gate_split, native in gs-sim) hands the coasting and the thinking bots as two lists; 0: every bot against the coasting answer (the same commands)", func(on: bool) -> void: FcBotCoast.split = on)
-	_add_coast_switch("bot_state_native", FcBotState.resident, "1 (default): with bot_coast_native and bot_native_think, every bot's beat state (last think, coast views, repeated commands, recoil turn) lives in gs-sim (GSSimBotTable), which gates, coasts and closes the thinks; 0, or without gs-sim: in script (the same commands)", func(on: bool) -> void: FcBotState.resident = on)
-	_add_coast_switch("bot_native_command", FcBotCommands.enabled, "1 (default): with bot_state_native and the think tiers, gs-sim presses the buttons a bot's brain asks for and works its grenade throws (GSSimBotTable.act); 0, or with an older gs-sim: in script (the same commands)", func(on: bool) -> void: FcBotCommands.enabled = on)
-	_add_coast_switch("bot_native_roster", FcRosterBots.enabled, "1 (default): the loops over the bots' objects around the bot table and the tick's command table run in gs-sim (GSSimRosterBots); 0, or with an older gs-sim: in script (the same commands)", func(on: bool) -> void: FcRosterBots.enabled = on)
-
-
-## A FcBotCoast switch as an archived 0/1 cvar ([param on] its default); [param set_on] takes each new value.
-func _add_coast_switch(cvar: String, on: bool, help: String, set_on: Callable) -> void:
-	add_cvar(cvar, "1" if on else "0", help, GSConVar.FLAG_ARCHIVE).changed.connect(
-		func(_old: String, new_value: String) -> void: set_on.call(new_value.to_int() != 0))
 
 
 ## How many ticks one frame may run to catch up: solo (`fc_tick_max_steps`) and server (`sv_max_physics_steps`).
@@ -738,9 +719,6 @@ func _add_aoi_cvars() -> void:
 		func(_old: String, new_value: String) -> void:
 			FcPlayerNet.hold_subquantum = new_value.to_float() != 0.0
 			log_info("sub-quantum hold changed", {"on": FcPlayerNet.hold_subquantum}))
-	FcKillViewNative.bind_cvars(add_cvar)
-	FcDrops.bind_cvars(add_cvar)
-	FcSideLoops.bind_cvars(add_cvar)
 	add_cvar("cl_native_snapshot", "1" if FcPlayerNet.native_snapshot else "0",
 		"1: a remote player's snapshot hook skips the movement, health and weapon pushes whose values the snapshot left unchanged (gs-sim's batch or gs-net's read marks them); 0: every push on every snapshot",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

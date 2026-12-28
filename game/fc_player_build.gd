@@ -1,9 +1,9 @@
 @tool
-extends "fc_player_pose_batch.gd"
+extends "fc_player_crowd.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const TeamBarriers := preload("fc_team_barriers.gd")
+const FcOwnTick := preload("fc_own_tick.gd")
 
 func _solid_hulls() -> Array:
 	return solid_hulls_fn.call(player_id, _hull_tick) if solid_hulls_fn.is_valid() else []
@@ -427,11 +427,7 @@ func apply_map_movement(overrides: Dictionary) -> void:
 func _forget_drawn() -> void:
 	_yaw_before_tick = controller.state.yaw
 	_position_two_back = Vector3(NAN, NAN, NAN)
-	_step_offset = 0.0
-	_step_rise = 0.0
-	_step_drawn = 0.0
-	_step_tick = controller.state.tick
-	_landing_impact = 0.0
+	_eye.forget(controller.state.tick)
 	if camera_motion != null:
 		camera_motion.snap()
 	if body_motion != null:
@@ -493,10 +489,6 @@ func _volumes_send(to: Vector3, yaw: float) -> void:
 	_forget_drawn()
 
 
-## Cvar [code]fc_mechanics_native[/code]: 1 lets FcGame's batched loop mark the players gs-sim finds clear of every
-## map volume ([code]GSSimVolumes[/code], one call a tick), whose ticks then skip [method _visit_map_volumes]'s call;
-## 0 asks gs-sim for every player.
-static var mechanics_native := true
 static var mechanics_skips: int = 0
 
 ## The game tick FcVolumePrefilter last found this player's tick start clear of every map volume on.
@@ -509,17 +501,9 @@ var volume_pre: Object = null
 
 ## Whether this tick may skip the map's volumes: marked clear on [param tick], moved at most the prefilter's slack
 ## from [param start], and a body inside the reaches it was asked with.
+# native-twin: GSSimOwnTick.volumes_skip
 func _volumes_skip(tick: int, start: Vector3) -> bool:
-	if _volumes_clear_tick != tick or controller.motor == null:
-		return false
-	var t := controller.motor.tunables
-	var slack := FcVolumePrefilter.SLACK
-	# The hull reaches sideways (radius, ladder reach) on x and z, and up from the feet (height, waist) under a box.
-	var side := t.radius + ladder.reach + slack
-	var up := maxf(t.stand_height, swim.waist) + slack
-	return start.distance_squared_to(controller.state.position) <= slack * slack \
-		and side <= minf(minf(FcVolumePrefilter.BELOW.x, FcVolumePrefilter.BELOW.z), minf(FcVolumePrefilter.ABOVE.x, FcVolumePrefilter.ABOVE.z)) \
-		and up <= FcVolumePrefilter.BELOW.y and slack <= FcVolumePrefilter.ABOVE.y
+	return FcOwnTick.native.volumes_skip(self, tick, start)
 
 
 func _apply_body_rules() -> void:
@@ -558,39 +542,13 @@ func apply_movement_rules(rules: Dictionary) -> void:
 		if _class_base != null:
 			_set_rule(_class_base, String(key), rules[key])
 
-## Poses [member body_mesh] from [param drawn]: its yaw, then the wall-run roll and turn.
-## A body not on a wall has exactly the yaw it had, so this is every body's placement. [param batched] (a remote
-## body's present inside an open render batch) queues the turn for [method _apply_queued_poses].
-func _pose_body(drawn: GSFpsState, yaw: float, delta: float, batched: bool = false) -> void:
-	if body_mesh == null:
-		return
-	if body_motion == null:
-		body_motion = GSFpsViewMotion.new()
-		body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
-		body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
-		_apply_body_rules()
-	# The wall is not replicated: a body drawn from the wire finds it with two rays, once a run. Kept past the
-	# run, the next one along a wall on the other side would lean into the air.
-	if not drawn.is_wall_running():
-		drawn.wall_normal = Vector3.ZERO
-	elif drawn.wall_normal == Vector3.ZERO and body_mesh.is_inside_tree():
-		drawn.wall_normal = GSFpsWallProbe.find(
-			body_mesh.get_world_3d().direct_space_state, drawn.position, drawn.velocity,
-			controller.tunables.collision_mask if controller != null else 1)
-	# Off a wall with the lean eased out, the advance only moves cues a body never reads (its roll and turn stay put).
-	if drawn.is_wall_running() or absf(body_motion.body_yaw()) > POSE_SETTLED_DEG or absf(body_motion.body_roll()) > POSE_SETTLED_DEG:
-		body_motion.advance(drawn, delta)
-	var turn := yaw + body_motion.body_yaw()
-	var roll := body_motion.body_roll()
-	if batched and _render_open:
-		_queue_pose(turn, roll)
-		return
-	var posed := Basis(Vector3.UP, deg_to_rad(turn)) * Basis(Vector3.BACK, deg_to_rad(roll))
-	# A body that did not turn keeps its placement: a write re-propagates the transform through the whole figure
-	# (skeleton, gun, tag) even when it is the same. Compared against the node itself, so whatever else turned it is undone.
-	if pose_skip_enabled and body_mesh.global_basis.is_equal_approx(posed):
-		return
-	body_mesh.global_basis = posed
+## The wall run's lean and turn of the drawn body, made once by the first turn (`GSSimFcOwnView`).
+func _make_body_motion() -> GSFpsViewMotion:
+	body_motion = GSFpsViewMotion.new()
+	body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
+	body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
+	_apply_body_rules()
+	return body_motion
 
 ## Makes this the player at this keyboard: the hands under [param view_model] and a rig that draws
 ## them, its tracers and its reports. Client side, once, on adoption.

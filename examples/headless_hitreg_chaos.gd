@@ -68,8 +68,7 @@ func _run() -> void:
 				buffer = (period + float(_jitter_ticks) + (period if _loss > 0.0 else 0.0)) / period
 			for peer_id: int in _clients:
 				var interp: GSNetInterpolator = _clients[peer_id]["net"].interpolator
-				interp._delay_snapshots = buffer
-				interp._target_snapshots = buffer
+				interp.hold_delay(buffer)
 			var total := int(roundf(float(rtt) / 1000.0 * float(TICK_RATE)))
 			_section("%s, rtt %d ms: up %d down %d ticks, jitter 0-%d ticks, loss %.0f%%, lead %d ticks, interp %.2f snapshots (%.1f ticks)" % [
 				_link, rtt, total / 2, total - total / 2, _jitter_ticks, _loss * 100.0, total / 2 + 1 + _jitter_ticks,
@@ -104,8 +103,7 @@ func _late_tap_section(weapons: Array[StringName]) -> void:
 	_loss = 0.0
 	for peer_id: int in _clients:
 		var interp: GSNetInterpolator = _clients[peer_id]["net"].interpolator
-		interp._delay_snapshots = 2.0
-		interp._target_snapshots = 2.0
+		interp.hold_delay(2.0)
 	var honoured := _late_counter("late_fire_honoured")
 	var dropped := _late_counter("late_fire_dropped")
 	_round(id, 60)

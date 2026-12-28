@@ -560,25 +560,16 @@ func right_mouse_aims() -> bool:
 static func _held(action: StringName) -> bool:
 	return InputMap.has_action(action) and Input.is_action_pressed(action)
 
-const BOT_MOVE := &"bot_move"
-const BOT_FIRE := &"bot_fire"
+
+## The loops over the solo client's own bots (gs-sim).
+var _client_frame: Object = FcSideLoops.make_native(&"GSSimFcClientFrame", &"face_a_respawn")
 
 func _local_commands(move: GSFpsCommand) -> Dictionary:
-	var out: Dictionary = {}
-
 	if player != null:
-		out[player.player_id] = [move, _fire]
 		FcWeaponCommand.shot.apply(player, move, _fire)
-
-	# The fresh commands are made only for a bot that has none yet: as `get_meta` defaults they were built for every
-	# bot every tick and thrown away (two objects a bot, ~150 us a tick at 31 bots on the web build).
-	for id in _bots:
-		var bot: FcPlayer = _bots[id]
-		var bot_move: Variant = bot.get_meta(BOT_MOVE) if bot.has_meta(BOT_MOVE) else GSFpsCommand.new()
-		var bot_fire: Variant = bot.get_meta(BOT_FIRE) if bot.has_meta(BOT_FIRE) else GSWeaponCommand.new()
-		out[int(id)] = [bot_move, bot_fire]
-
-	return out
+	if _offline_bots == null:
+		return {}
+	return _offline_bots.commands(player.player_id if player != null else -1, move, _fire, _bots, GSFpsCommand, GSWeaponCommand)
 
 ## The followed player's id as the string key spectate wants, rebuilt only when the id changes.
 var _roam_id := -1
@@ -593,28 +584,10 @@ func is_roaming() -> bool:
 		_roam_key = String.num_int64(_roam_id)
 	return game.spectate.is_roaming(_roam_key)
 
-func _touch_held(id: StringName) -> bool:
-	return _touch != null and bool(_touch.call(&"is_held", id))
-
 ## The overlay is up. Godot then turns every touch into a left click too, which must not read as the Fire key.
 func _touch_on() -> bool:
 	return _touch != null and bool(_touch.call(&"active"))
 
-
-## Remembers the slot before the one in hand, for Q.
-func _note_held_slot() -> void:
-	if player == null or player.arsenal == null:
-		return
-
-	var now := player.arsenal.current_slot()
-
-	if now != _held_slot:
-		if _held_slot > 0:
-			_last_slot = _held_slot
-		_held_slot = now
-		_last_slot = _quick_nade.last_after(now, _last_slot)
-	if _wanted_slot == 0 and player.is_alive():
-		_wanted_slot = _spent_throw.wanted(player.arsenal, _last_slot)
 
 ## Whether the pointer is currently the player's aim rather than a pointer.
 func mouse_drives_view() -> bool:
@@ -627,61 +600,27 @@ func mouse_drives_view() -> bool:
 ## cannot swallow the whole tap, short of the hold that replaces a weapon.
 const USE_LATCH_TICKS := 8
 
-## The fire command, from the keyboard and the mouse. [b]`GSWeaponCommand` is a button BITMASK, not
-## a set of booleans.[/b] `set_button` is the accessor; assigning `.attack` creates nothing and
-## errors at runtime with "Invalid assignment of property or key 'attack'".
+## The keys' ticks, the quick grenade's throw and Space held through a death (gs-sim).
+var _fire_keys: Object = FcSideLoops.make_native(&"GSSimFcFireKeys", &"read")
+
+## The fire command, from the keyboard, the mouse and the touch overlay, in one native call.
 ## [param driven] is [method mouse_drives_view], read once for the whole step.
 func _read_fire(move: GSFpsCommand, driven := mouse_drives_view()) -> void:
-	var editing := _map_edit != null and _map_edit.is_active()
-	var firing := not editing and driven and ((_held(FcBindings.FIRE) and not _touch_on()) or _touch_held(&"fire"))
+	if _fire_keys != null:
+		_fire_keys.read(self, move, driven, right_mouse_aims(), props_on_e(), is_roaming(), AwWeaponIds.thrown_slot())
 
-	_fire.set_button(GSWeaponCommand.BUTTON_ATTACK, firing)
-	# The Aim key (right mouse) aims down the sights, by default; the Bash key (X) is the pack's
-	# alt-fire ("quick melee"). A player who would rather bash with the Aim key turns the
-	# `right_mouse_aims` setting off.
-	var right := driven and _held(FcBindings.AIM) \
-		and not _aim_break.blocked(Time.get_ticks_msec() * 0.001)
-	var aims := right_mouse_aims() and not props_on_e()
-	var bash := (right and not aims) or (not props_on_e() and driven and _held(FcBindings.BASH))
-	_fire.set_button(GSWeaponCommand.BUTTON_ALT, bash)
-	_fire.set_button(FcFlashlight.BUTTON, _flash_ticks > 0)
-	_flash_ticks = maxi(_flash_ticks - 1, 0)
-	if player != null:
-		player.aim_held = right and aims
-	if _sampler != null:
-		_sampler.look_scale = (player.aim_zoom() if player != null else 1.0) * (_hurt_sway.stun.look if _hurt_sway != null else 1.0)
-	# On the wire as well, for the server's No Scope medal; nothing simulated reads it.
-	_fire.set_button(FcPlayer.BUTTON_AIM, right and aims)
-	# And on the move command, where the motor slows an aimed player (sv_ads_speed_mult) the same in prediction and on the server.
-	move.set_button(FcPlayer.MOVE_BUTTON_AIM, right and aims and not is_roaming())
-	_fire.set_button(GSWeaponCommand.BUTTON_RELOAD, driven and (_held(FcBindings.RELOAD) or _touch_held(&"reload")))
-	_fire.set_button(GSWeaponCommand.BUTTON_FIRE_MODE, driven and _held(FcBindings.FIRE_MODE))
-	_fire.set_button(GSWeaponCommand.BUTTON_DROP, driven and _held(FcBindings.WEAPON_DROP))
-	_fire.set_button(GSWeaponCommand.BUTTON_USE, driven and (_held(FcBindings.USE) or _use_ticks > 0))
-	_use_ticks = maxi(_use_ticks - 1, 0)
-	_note_held_slot()
-	FcWeaponCommand.shot.measure(_fire, player, move, right and aims)
-
-	# `GSArsenal` reads `command.slot > 0` as "switch to this" and 0 as "leave it alone", so this
-	# is a REQUEST that is cleared once made rather than a mirror of the current slot.
-	_fire.slot = 0 if editing else _wanted_slot
-	_wanted_slot = 0
-	_quick_nade.drive(_fire, player, editing, driven and _held(FcBindings.QUICK_NADE))
-
-const FcJumpGate := preload("fc_jump_gate.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
 const KillPovRules := preload("fc_kill_pov.gd")
 
-var _jump_gate := FcJumpGate.new()
-
-## `cl_respawn_jump_gate` (default 1): see [FcJumpGate].
+## `cl_respawn_jump_gate` (default 1): Space held through a death does not jump on the respawn.
 func _gate_jump_after_death(move: GSFpsCommand) -> void:
 	var on := presentation == null or presentation.settings == null \
 		or presentation.settings.get_bool(&"respawn_jump_gate", true)
 	var away := player != null and (not player.is_alive() \
 		or (killcam != null and killcam.is_playing()) \
 		or (killview != null and killview.is_active()))
-	_jump_gate.filter(move, away, on and player != null)
+	if _fire_keys != null:
+		_fire_keys.gate(move, away, on and player != null)
 
 func _physics_step(delta: float) -> void:
 	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
@@ -691,15 +630,12 @@ func _physics_step(delta: float) -> void:
 	# The launch: the movement command's first user bit, which the motor reads when the
 	# server's rules have the launch on. Same guard as the trigger, so typing in the chat
 	# box does not throw anybody into the air.
-	move.set_button(
-		GSFpsCommand.BUTTON_USER_0, mouse_drives_view() and _held(launch)
-	)
-	if is_roaming():
-		# The roaming spectator flies a camera and does not walk the dead player about.
-		move.move = Vector2.ZERO
-		move.buttons = 0
-	_read_fire(move)
-	_sway.take_dash(move, player, _sampler, _held(FcBindings.DASH), mouse_drives_view())
+	# The roaming spectator flies a camera and does not walk the dead player about.
+	var driven := mouse_drives_view()
+	if _fire_keys != null:
+		_fire_keys.launch(move, launch, driven, is_roaming())
+	_read_fire(move, driven)
+	_sway.take_dash(move, player, _sampler, _held(FcBindings.DASH), driven)
 
 	if _offline:
 		if game != null:
@@ -773,25 +709,4 @@ func _physics_process(delta: float) -> void:
 ## view[/b]: the server teleports the player facing the spawn, then applies the next command, whose
 ## angles are this client's sampler's -- the look the mouse left before the death.
 func _face_a_respawn() -> void:
-	if _offline or player == null or player.controller == null or _sampler == null or game == null:
-		return
-
-	var alive := player.is_alive()
-	var came_back := alive and not _was_alive
-	_was_alive = alive
-
-	if not came_back or game.map == null:
-		return
-
-	var at := player.controller.state.position
-	var nearest := INF
-	var yaw := NAN
-
-	for spawn: Transform3D in game.map.spawns:
-		var d := spawn.origin.distance_to(at)
-		if d < nearest:
-			nearest = d
-			yaw = rad_to_deg(spawn.basis.get_euler().y)
-
-	if nearest < SPAWN_FACE_REACH:
-		_sampler.look_at_angles(yaw, 0.0)
+	_client_frame.face_a_respawn(self, SPAWN_FACE_REACH)

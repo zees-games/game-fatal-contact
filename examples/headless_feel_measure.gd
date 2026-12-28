@@ -548,7 +548,7 @@ func _begin_window(_unused: float) -> void:
 	_w = {"frames": [], "started": Time.get_ticks_msec(), "last": null, "tick0": _game.current_tick() if _game != null else 0}
 	var net: GSNetManager = _client.get("net")
 	if net != null:
-		_w["corrections"] = int(net.predictor.get("_corrections_applied"))
+		_w["corrections"] = int(net.predictor.corrections())
 		_w["snaps"] = int(net.clock.get("_snap_count"))
 		_w["catch_ups"] = int(net.clock.get("_catch_up_count"))
 		var buffer := _server_buffer()

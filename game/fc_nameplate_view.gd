@@ -6,15 +6,14 @@ extends "fc_player_ammo.gd"
 ## between [method open_render_batch] and [method close_render_batch]. It visits only the bodies with something to do; one with nothing
 ## changed since its last frame stays armed there (`crowd_step`) until a change hands it back to [method present].
 static var _render: RefCounted = null
-## Whether a render batch is open this frame.
-static var _render_open: bool = false
 
 ## Not `FcPaths`: fc_player_body.gd, further down this chain, already declares that name.
 const _TagPaths := preload("fc_paths.gd")
 const _TagLoops := preload("fc_side_loops.gd")
 const _SELF_PATH := "res://game/fc_nameplate_view.gd"
 
-## The gs-sim render stages, made on first use; null with a library that lacks them.
+
+## The gs-sim render stages, made on first use.
 static func _render_native() -> RefCounted:
 	if _render == null and GSSim.has(&"remote_render"):
 		_render = ClassDB.instantiate(&"GSSimRemoteRender")

@@ -73,10 +73,13 @@ func _find_spot(game) -> Dictionary:
 	return {}
 
 
-## [pose, found]: locked gs-spectate v0.1.14 returns this pair; newer returns the pose and keeps found in _pose_found.
+## [pose, found] of [param key] as the manager's camera asks for it: its history under a delay, else [member GSSpectatorManager.pose_fn].
 func _killer_pose(m: GSSpectatorManager, key: String) -> Array:
-	var posed: Variant = m.call(&"_pose_of", key)
-	return posed if posed is Array else [posed, m.get(&"_pose_found")]
+	if m.rules.delay_ticks > 0:
+		var sampled: Transform3D = m.history.sample_pose(m._tick, m.rules.delay_ticks, key)
+		return [sampled, m.history.found]
+	var posed: Variant = m.pose_fn.call(key) if key != "" and m.pose_fn.is_valid() else null
+	return [posed if posed is Transform3D else Transform3D.IDENTITY, posed is Transform3D]
 
 
 func _run() -> void:
@@ -142,8 +145,8 @@ func _run() -> void:
 		if seen != null:
 			var m: GSSpectatorManager = game.spectate.manager
 			var kp := _killer_pose(m, seen.killer)
-			print("t=%.1f spectator mode %d killer \"%s\" (bot %d) delay %d pose %s found %s framing %s" % [at_sec, int(seen.mode), seen.killer, killer_id,
-				m.rules.delay_ticks, str(kp[0].origin.snapped(Vector3.ONE * 0.01)), str(kp[1]), str(m._death_framing.get(str(me.player_id), []))])
+			print("t=%.1f spectator mode %d killer \"%s\" (bot %d) delay %d pose %s found %s" % [at_sec, int(seen.mode), seen.killer, killer_id,
+				m.rules.delay_ticks, str(kp[0].origin.snapped(Vector3.ONE * 0.01)), str(kp[1])])
 		print("t=%.1f watching=%s view_model=%s eye=%s body=%s eye-to-body=%.2f m  eye-to-killer=%.2f m  wall between body and eye=%s" % [
 			at_sec, watching, "shown" if view_model != null and view_model.is_visible_in_tree() else "hidden", str(eye.snapped(Vector3.ONE * 0.01)), str(body.snapped(Vector3.ONE * 0.01)), eye.distance_to(body),
 			eye.distance_to(killer.controller.state.position), str(not wall_gap.is_empty())])

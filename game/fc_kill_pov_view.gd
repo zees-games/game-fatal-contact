@@ -23,14 +23,13 @@ var killer_look_fn: Callable = Callable()
 var _boxes: Dictionary = {}
 ## Whose look [member arms] was built with; it parks under that key, so a kill by the same person reuses the rig.
 var _arms_key := ""
-## The shown arms' fit to the gun, as the live view keeps it ([method FcViewArms.follow_model]): the gun's drawn depth
+## The shown arms' fit to the gun, as the live view keeps it (gs-sim's `GSSimViewFollow.fit`): the gun's drawn depth
 ## and pose from the last hands_reached, and the rig's own lean.
 var _depth := 1.0
 var _pose: StringName = &""
 var _own_lean := 0.4
 var _has_min_depth := false
 var _has_draw_depth := false
-var _arms_layer := FcViewArms.ArmsLayer.new()
 var crosshair: GSCrosshair = null
 var label: Label = null
 
@@ -47,7 +46,10 @@ var _warm_rig: AwViewModel = null
 var _held: Array[StringName] = []
 ## Where [method warm_killers] goes on when it judges a few players a call.
 var _warm_from := 0
-var _hits := -1.0
+## The gun [method _hold_gun] last put in the hands, and whether the recording holds another one: its shots and ammunition
+## are not this gun's then. gs-sim's frame reads both.
+var _gun_id: StringName = &""
+var _gun_other := false
 ## The weapon the kill event names, drawn for the whole kill view: the label names it, and the recording holds whatever the killer switched
 ## to around the kill. Set by the client before each kill view; empty when it has no art row (the recorded weapon then shows).
 var kill_weapon: StringName = &"":
@@ -59,7 +61,9 @@ func _init() -> void:
 	layer = 4
 
 
-## Draws one frame of the killer's screen; {} ends it.
+## Draws one frame of the killer's screen; {} ends it. The lens, hands, arms, recoil and HUD are gs-sim's frame, which
+## calls back [method _hold_gun], [method _fire] and [method _say_ammo] when the gun, the fire count or the ammunition changed.
+# native-twin: GSSimFcKillScreen.frame
 func present(view: Dictionary) -> void:
 	if view.is_empty():
 		_end()
@@ -75,16 +79,9 @@ func present(view: Dictionary) -> void:
 	if cam != _camera:
 		_start(cam, _weapon_in(aux[0]))
 	KillPov.mark_replay_camera(cam, true)
-	_clear_lens(cam)
-	visible = not behind
-	if hands != null:
-		hands.visible = not behind
-		if arms != null:
-			arms.visible = not behind
-	_move_hands(aux, cam)
-	if not behind:
-		_kick(cam)
-	_hud(aux, cam.fov)
+	var screen := _native_screen()
+	if screen != null:
+		screen.frame(self, cam, aux, behind, get_process_delta_time())  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
 
 
 func _start(cam: Camera3D, weapon: StringName = &"") -> void:
@@ -93,7 +90,6 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	_end()
 	lap = FcFrameProbe.lap(&"kv_end", lap)
 	_camera = cam
-	_hits = -1.0
 	recoil.clear()
 	var took := Time.get_ticks_usec()
 	hands = _take_rig(weapon)
@@ -110,7 +106,7 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 		hands.get_parent().remove_child(hands)
 	lap = FcFrameProbe.lap(&"kv_rig", lap)
 	cam.add_child(hands)
-	hands.set_process(false)  # _move_hands steps it, once a frame
+	hands.set_process(false)  # gs-sim's frame steps it, once a frame
 	lap = FcFrameProbe.lap(&"kv_attach", lap)
 	_mount_arms(cam)
 	lap = FcFrameProbe.lap(&"kv_arms", lap)
@@ -126,8 +122,6 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	label = _spare_label if _live(_spare_label) else _new_label()
 	_spare_label = null
 	label.text = ""
-	_label_for = null
-	_space_cam = null
 	label.visible = true
 	# A frame or so on, not this one: the next kill finds it built.
 	get_tree().create_timer(0.5).timeout.connect(_prepare_spare)
@@ -610,48 +604,37 @@ func _weapon_in(hash_value: float) -> StringName:
 	return kill_weapon if kill_weapon != &"" else KillPov.weapon_of(hash_value)
 
 
-## True while the recording holds another weapon than the one drawn: its shots and ammunition are not this gun's.
-# hot-script: one hash lookup on the kill view's frames only.
-func _other_recorded(hash_value: float) -> bool:
-	if kill_weapon == &"":
-		return false
-	var id := KillPov.weapon_of(hash_value)
-	return id != &"" and id != kill_weapon
+## Puts the gun the recording names ([param handle], its aux hash) into the killer's hands.
+# hot-script: hook gs-sim's frame calls it on a change of gun and twice a second
+func _hold_gun(handle: float) -> void:
+	_gun_id = _weapon_in(handle)
+	var recorded := KillPov.weapon_of(handle) if kill_weapon != &"" else &""
+	_gun_other = recorded != &"" and recorded != kill_weapon
+	if hands == null or _gun_id == &"" or _holds_current(hands, _gun_id):
+		return
+	var art: Variant = AwWeaponArtTable.table().get(_gun_id)
+	if not art is AwWeaponVisual:
+		return
+	var began := Time.get_ticks_usec()
+	if _swap_rig(_gun_id):
+		FcFrameProbe.add(&"killview_swap", began)
+	else:
+		var _drawn := hands.equip(art as AwWeaponVisual)
+		FcFrameProbe.add(&"killview_equip", began)
 
 
-func _move_hands(aux: PackedFloat32Array, cam: Camera3D) -> void:
-	var id := _weapon_in(aux[0])
-	if id != &"" and not _holds_current(hands, id):
-		var art: Variant = AwWeaponArtTable.table().get(id)
-		if art is AwWeaponVisual:
-			var began := Time.get_ticks_usec()
-			if _swap_rig(id):
-				FcFrameProbe.add(&"killview_swap", began)
-			else:
-				var _drawn := hands.equip(art as AwWeaponVisual)
-				FcFrameProbe.add(&"killview_equip", began)
-	hands.aim(aux[1] > 0.5)
-	var flags := int(aux[10])
-	var look := cam.global_basis.get_euler()
-	hands.drive(Vector2(rad_to_deg(look.y), rad_to_deg(look.x)), aux[11], flags & KillPov.GROUNDED != 0 or aux[11] == 0.0, flags & KillPov.CROUCHED != 0)
-	_replay_shots(aux, id, cam)
-	# Its whole frame, late art and smoothing included: its own processing is off, or the pose would step twice a frame.
-	hands._process(get_process_delta_time())
-	if arms != null:
-		FcViewArms.follow_model(arms, hands, _depth, _pose, _own_lean, _has_min_depth, _has_draw_depth)
-		arms.visible = hands.visible and not hands.arms_hidden_by_scope()
-		arms.tick(aux[11], get_process_delta_time())
-		_fit_now(arms, aux[11], get_process_delta_time())
-		_arms_layer.follow(arms, hands)
-		FcViewArms.GloveCuff.follow(arms)
+## The rounds fired since the last frame.
+# hot-script: hook gs-sim's frame calls it only when the recorded fire count moved
+func _fire(aux: PackedFloat32Array, cam: Camera3D, delta: float) -> void:
+	for outcome in recoil.shots(aux, delta):
+		if not _gun_other:
+			_fired(_gun_id, outcome, cam)
 
 
-# hot-script: a few outcomes a frame at most, into the GDScript view model.
-func _replay_shots(aux: PackedFloat32Array, id: StringName, cam: Camera3D) -> void:
-	var other := _other_recorded(aux[0])
-	for outcome in recoil.shots(aux, get_process_delta_time()):
-		if not other:
-			_fired(id, outcome, cam)
+## The ammunition line, empty without [param any].
+# hot-script: hud written only when a count changes
+func _say_ammo(mag: int, reserve: int, any: bool) -> void:
+	label.text = "%d / %d" % [mag, reserve] if any else ""  # perf-lint: allow all only when a count changes
 
 
 ## A round in the replay: its kick through the view model's spring and the camera's share, and the muzzle flash.
@@ -678,32 +661,6 @@ func _fire_fx(id: StringName, outcome: GSWeaponOutcome, cam: Camera3D) -> void:
 		flashes.play_eject(hands.eject_transform(), id, hands.eject_speed(), hands.eject_scale())
 
 
-func _hud(aux: PackedFloat32Array, fov: float) -> void:
-	crosshair.fov_degrees = fov
-	crosshair.set_aim(aux[1])
-	crosshair.set_spread(aux[6])
-	if _hits >= 0.0 and aux[7] != _hits:
-		crosshair.flash_hit()
-	_hits = aux[7]
-	# The ammunition text is built only when a count changes, not a string a frame.
-	var mag := int(aux[4])
-	var reserve := int(aux[5])
-	var any := (aux[4] > 0.0 or aux[5] > 0.0) and not _other_recorded(aux[0])
-	if label != _label_for or mag != _label_mag or reserve != _label_reserve or any != _label_any:
-		_label_for = label
-		_label_mag = mag
-		_label_reserve = reserve
-		_label_any = any
-		label.text = "%d / %d" % [mag, reserve] if any else ""  # perf-lint: allow all only when a count changes
-
-
-## What [method _hud] last wrote, and into which label (a parked label comes back with its old text).
-var _label_for: Label = null
-var _label_mag := 0
-var _label_reserve := 0
-var _label_any := false
-
-
 ## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.
 func _end() -> void:
 	if _live(hands):
@@ -722,7 +679,8 @@ func _end() -> void:
 	arms = null
 	_arms_key = ""
 	_grip = null
-	_rest_lens()
+	if _screen != null:
+		_screen.reset()
 	if _live(flashes):
 		flashes.stop_flashes()
 		if flashes.get_parent() != null:

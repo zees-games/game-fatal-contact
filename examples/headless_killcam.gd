@@ -12,7 +12,6 @@ const OwnBody := preload("killcam_own_body.gd")
 const Bubble := preload("killcam_bubble.gd")
 const HeldWeapon := preload("killcam_held_weapon.gd")
 const Poses := preload("killcam_poses.gd")
-const KillcamNative := preload("../game/fc_killcam_native.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
@@ -318,28 +317,14 @@ func _check_events(killer: Object, me: Object) -> void:
 	_check(not bot.has_meta(Bodies.FALL_META), "and the restore takes it away")
 
 
-## The scan in gs-sim and the script one note the same shots, the wrap included, and changing over notes none.
+## The scan notes a shot each time a body's fire count moves on, the wrap included.
 func _check_fire_scans(bot: Object) -> void:
-	var kept: bool = KillcamNative.enabled
-	var told: Array[Array] = []
-	for native: bool in [true, false]:
-		KillcamNative.enabled = native
-		var scan := KillcamShots.new()
-		var counts: Array[int] = []
-		for seq: int in [4094, 4094, 4095, 1, 1, 0, 2]:
-			bot.mirror_fire_seq = seq
-			counts.append(scan._fired([null, bot]).size())
-		told.append(counts)
-	_check(told[0] == told[1] and told[0].has(1), "the native fire scan and the script one agree", str(told))
-	var swapped := KillcamShots.new()
-	var noted := 0
-	for native: bool in [true, false, true]:
-		KillcamNative.enabled = native
-		bot.mirror_fire_seq = int(bot.mirror_fire_seq) + 1
-		noted += swapped._fired([bot]).size()
-	# Without the class there is one scan, so nothing changes over and both moves are shots.
-	_check(noted == (0 if swapped._fires != null else 2), "and changing over starts the counts afresh, so it notes no shot", str(noted))
-	KillcamNative.enabled = kept
+	var scan := KillcamShots.new()
+	var counts: Array[int] = []
+	for seq: int in [4094, 4094, 4095, 1, 1, 0, 2]:
+		bot.mirror_fire_seq = seq
+		counts.append(scan._fired([null, bot]).size())
+	_check(counts == ([0, 0, 1, 1, 0, 0, 1] as Array[int]), "the fire scan notes each move of a body's count", str(counts))
 
 
 ## A shot is recorded when a body's fire count moves, kept within a cap, and the replay draws that recorded shot
@@ -474,32 +459,24 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	view.queue_free()
 
 
-## gs-sim's lens (GSSimKillLens) clears walls and kicks as the script's does, for eyes before, in and away from a wall.
+## gs-sim's lens (GSSimKillLens) ends clear of the wall, for eyes before, in and away from it.
 func _check_native_lens(cam: Camera3D, wall_eye: Vector3, wall_dir: Vector3, mask: int) -> void:
-	var was := KillPovView.native
-	var views: Array[KillPovView] = [KillPovView.new(), KillPovView.new()]
-	for view in views:
-		view.world_mask = mask
-		add_child(view)
-	var diff := ""
+	var has := ClassDB.class_exists(&"GSSimKillLens")
+	_check(has, "gs-sim holds the replay lens")
+	if not has:
+		return
+	var lens: RefCounted = ClassDB.instantiate(&"GSSimKillLens")
+	var space := cam.get_world_3d().direct_space_state
+	var sunk := ""
 	var moved := 0
 	for i in 60:
 		var eye := wall_eye + wall_dir * (sin(i * 0.2) * 0.5)
-		var at: Array[Vector3] = []
-		for side in 2:
-			KillPovView.native = side == 1
-			cam.look_at_from_position(eye, eye + wall_dir)
-			views[side]._clear_lens(cam)
-			at.append(cam.global_position)
-		moved += int(at[0].distance_to(eye) > 0.01)
-		if diff.is_empty() and at[0].distance_to(at[1]) > 0.001:
-			diff = "eye %d: script %s, gs-sim %s" % [i, at[0], at[1]]
-	KillPovView.native = was
-	var has := GSSim.has(&"kill_lens")
-	_check((views[1]._lens != null) == has, "gs-sim holds the replay lens (kill_lens in the library: %s)" % has)
-	_check(diff.is_empty() and moved > 0, "and puts it where the script does (%d of 60 moved)" % moved, diff)
-	for view in views:
-		view.free()
+		cam.look_at_from_position(eye, eye + wall_dir)
+		lens.clear(cam, mask, get_process_delta_time())
+		moved += int(cam.global_position.distance_to(eye) > 0.01)
+		if sunk.is_empty() and GSCameraProbe.is_inside(space, cam.global_position, 0.05, mask):
+			sunk = "eye %d at %s" % [i, cam.global_position]
+	_check(sunk.is_empty() and moved > 0, "and keeps it out of the wall (%d of 60 moved)" % moved, sunk)
 
 
 func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:

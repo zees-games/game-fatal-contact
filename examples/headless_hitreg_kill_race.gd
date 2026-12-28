@@ -160,7 +160,7 @@ func _make_shot(game: FcGame, attacker: int, tick: int, at: Vector3, damage: flo
 func _fire(game: FcGame, attacker: int, fired_tick: int, view_tick: float, at: Vector3, damage: float) -> GSShot:
 	var shot := _make_shot(game, attacker, fired_tick, at, damage)
 	var pair: Array = [null, null, float(fired_tick) - view_tick, fired_tick] if view_tick >= 0.0 else []
-	game._resolve_tick_shot(shot, {attacker: pair})
+	game._shot_turn.run(game, [shot], {attacker: pair})
 	return shot
 
 
@@ -174,6 +174,6 @@ func _hit(shot: GSShot) -> bool:
 func _refused(shot: GSShot) -> bool:
 	for d: GSDamage in shot.damages:
 		if d.victim == TARGET:
-			return d.refusal == FcGame.DEAD_REFUSAL and d.amount == 0.0
+			return d.refusal == "victim is already dead" and d.amount == 0.0
 	return false
 

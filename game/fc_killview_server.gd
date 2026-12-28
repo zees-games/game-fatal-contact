@@ -6,7 +6,6 @@ extends GSKillViewServer
 
 const KillPov := preload("fc_kill_pov.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewNative := preload("fc_killview_native.gd")
 const FcSpectate := preload("fc_spectate.gd")
 
@@ -25,15 +24,13 @@ var _turns := 1
 var _turn := 0
 
 var _native := FcKillViewNative.new()
-## The players of one [method record] the script builds.
-var _script_eyes: Array[FcPlayer] = []
 
 
 func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	super(p_rules)
 	game = p_game
 	# A bound method holds no strong reference to this server: no cycle.
-	eyes_fn = _eyes
+	eyes_fn = _eye_rows
 
 
 ## Drops the clip of a victim already back on a chosen respawn time: the client would hold it and play it on the next death.
@@ -91,59 +88,14 @@ func record(time: float) -> void:
 		super.record(time)
 		return
 	# gs-sim keeps only the ring's aux: the killcam bodies read theirs when they ask (KillPov.aux_of_tick).
-	var native := FcKillViewNative.available()
 	var cursor := Vector2(0.5, 0.5)
-	var named: Variant = null
-	if native:
-		if ask_due_only:
-			named = _native.take(game, _turns, _turn, time, ring, cursor)
-		if named == null:
-			named = _native.due(game, _turns, _turn)
-	for p: FcPlayer in game.call(&"players") if named == null else named:
-		if _turns > 1 and posmod(p.player_id, _turns) != _turn:
-			continue
-		if not _alive(p) or (ask_due_only and not ring.is_due(p.player_id, time)):
-			continue
-		if not (native and ring.is_due(p.player_id, time) and _native.add(p, ring._tracks.get(p.player_id))):
-			_script_eyes.append(p)
-	if native:
-		_script_eyes.append_array(_native.flush(time, ring, cursor))
-	if not _script_eyes.is_empty():
-		_record_script(time, cursor)
-		_script_eyes.clear()
-
-
-## The samples of [member _script_eyes], built here one by one.
-func _record_script(time: float, cursor: Vector2) -> void:
-	var fine: bool = FcFrameProbe.fine
-	var eyes_us := 0
-	var aux_us := 0
-	var ring_us := 0
-	var t := Time.get_ticks_usec() if fine else 0
-	for p in _script_eyes:
-		var xf := eye_transform(p)
-		var fov := KillPov.fov_of(p)
-		if fine:
-			var now := Time.get_ticks_usec()
-			eyes_us += now - t
-			t = now
-		KillPov.fill_aux(p)
-		KillPov.keep_tick_aux(p)
-		if fine:
-			var now := Time.get_ticks_usec()
-			aux_us += now - t
-			t = now
-		var _kept := ring.record(p.player_id, time, xf, fov, cursor, KillPov.aux_buf)
-		if fine:
-			var now := Time.get_ticks_usec()
-			ring_us += now - t
-			t = now
-	if fine:
-		var now := Time.get_ticks_usec()
-		eyes_us += now - t
-		FcFrameProbe.lap(&"kv_eyes", now - eyes_us)
-		FcFrameProbe.lap(&"kv_aux", now - aux_us)
-		FcFrameProbe.lap(&"kv_ring", now - ring_us)
+	var left: Variant = null
+	if ask_due_only and FcKillViewNative.available():
+		left = _native.take(game, _turns, _turn, time, ring, cursor)
+	var rows := KillPov.rows()
+	if rows != null:
+		# The players gs-sim's batch cannot read.
+		rows.record(self, KillPov, game.call(&"players") if left == null else left, _turns, _turn, ask_due_only, ring, time, cursor)
 
 
 func forget(id: Variant) -> void:
@@ -163,7 +115,7 @@ static func _alive(p: FcPlayer) -> bool:
 
 
 ## [member eyes_fn]: every living eye the ring keeps now ([method eye_due]; every one outside [method record]), as dictionaries.
-func _eyes() -> Array:
+func _eye_rows() -> Array:
 	var eyes: Array = []
 	if game == null or not is_instance_valid(game):
 		return eyes

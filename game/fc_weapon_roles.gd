@@ -368,6 +368,12 @@ static func wire_ids() -> Array[StringName]:
 	return out
 
 
+## Every id's place in [method wire_ids]. Read only.
+static func wire_places() -> Dictionary:
+	var _ids := wire_ids()
+	return _wire_index
+
+
 ## [param id]'s place in [method wire_ids], or -1.
 static func wire_index(id: StringName) -> int:
 	var _ids := wire_ids()

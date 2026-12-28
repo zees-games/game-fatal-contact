@@ -27,9 +27,6 @@ func _ready() -> void:
 
 
 func _speed(native: bool, buttons: int, rewrite_speed: bool, release_at: int = -1) -> float:
-	GSFpsMotor.native_tick = native
-	GSFpsMotor.native_full = native
-	GSFpsPhysicsBody.native_enabled = native
 	var t := FcPlayer.fc_tunables()
 	var body: GSFpsBody = GSFpsPhysicsBody.for_node(_world) if native else GSFpsFlatBody.with_floor(0.0)
 	var motor := GSFpsMotor.new(t, body)
@@ -49,9 +46,6 @@ func _speed(native: bool, buttons: int, rewrite_speed: bool, release_at: int = -
 
 ## The server's loop: the motor ticked through [GSFpsMotorBatch] with a hull world, as FcServer runs its players.
 func _batched(buttons: int, release_at: int = -1) -> float:
-	GSFpsMotor.native_tick = true
-	GSFpsMotor.native_full = true
-	GSFpsPhysicsBody.native_enabled = true
 	var t := FcPlayer.fc_tunables()
 	var physics := GSFpsPhysicsBody.for_node(_world)
 	var body: GSFpsBody = GSFpsHullBody.new().wrap(physics, func() -> Array: return [])

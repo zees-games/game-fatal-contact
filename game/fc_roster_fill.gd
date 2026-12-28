@@ -1,15 +1,9 @@
 extends RefCounted
-## The players call's start of tick over the whole roster in gs-sim (cvar sv_native_fill, docs/native-server-tick.md):
-## [code]GSSimRosterFill[/code] reads each player's objects itself, where FcGame's [code]_pc_fill[/code] walks them in script.
+## The players call's start of tick over the whole roster in gs-sim (docs/native-server-tick.md):
+## [code]GSSimRosterFill[/code] reads each player's objects itself.
 ## A row whose keys are not idle still runs its input in script, and a player or controller with hooks of its own runs those.
 
-const FcNativePhases := preload("fc_native_phases.gd")
 const FcPlayerBody := preload("fc_player_sim.gd")
-
-## cvar sv_native_fill: 1 fills the players call's rows in gs-sim, 0 with the script loop (the fallback).
-static var enabled := true
-## Players calls since start whose rows were filled here.
-static var calls := 0
 
 ## The hooks a player and a controller may define again; one that does keeps its own.
 const PLAYER_HOOKS: PackedStringArray = ["pre_head", "pre_apply"]
@@ -18,18 +12,11 @@ const CONTROLLER_HOOKS: PackedStringArray = ["apply_command", "previous_position
 const COMMAND: Script = preload("res://addons/gs_player_controller/fp/core/gs_fps_command.gd")
 
 var _native: Object = null
-var _missing := false
 
 
-## The native pass, or null when it is off or gs-sim lacks it. [param keys]: the buttons that always run the input.
+## The native pass, made once. [param keys]: the buttons that always run the input.
 func ready(keys: int) -> Object:
-	if not enabled or _missing:
-		return null
 	if _native == null:
-		if not GSSim.has(&"roster_fill"):
-			_missing = true
-			FcNativePhases.warn_lacks("sv_native_fill", "GSSimRosterFill")
-			return null
 		_native = ClassDB.instantiate(&"GSSimRosterFill")
 		_native.setup(is_plain, COMMAND, GSFpsState.Mode.GROUND, keys)
 	return _native

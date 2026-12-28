@@ -126,11 +126,9 @@ static var _bound_mirror := 0
 ## Metres around a player's middle (plus this tick's travel) that must hold only the mirror's static brushes for its
 ## motor to ask the mirror; anything else there sends that player back to the space for the tick.
 const NEAR_RADIUS := 2.5
-## A crowded sphere is not sorted through: this many answers or more counts as something unmirrored near.
-const NEAR_MAX := 32
 ## Ticks a player's motor was sent back to the space because something the motor's mirror does not hold was near.
 static var near_fallbacks := 0
-static var _near_params: PhysicsShapeQueryParameters3D = null
+static var _near: Object = null
 
 
 ## The map body under [param body] whose native motor takes a trace world: a [GSFpsPhysicsBody], unwrapped from a
@@ -153,27 +151,16 @@ static func bind_body(body: Object, mirror: Object) -> bool:
 ## Whether everything [param world] could touch this tick is in the motor's mirror: within [constant NEAR_RADIUS] plus [param travel] of its middle
 ## there is only static brush under [param root] that it does not exclude.
 static func clear_near(world: GSFpsPhysicsBody, feet: Vector3, height: float, travel: float, root: Node3D) -> bool:
-	var space := root.get_world_3d().direct_space_state if root.is_inside_tree() else null
-	if space == null:
-		return false
-	if _near_params == null:
-		_near_params = PhysicsShapeQueryParameters3D.new()
-		_near_params.shape = SphereShape3D.new()
-		_near_params.collide_with_areas = false
-	(_near_params.shape as SphereShape3D).radius = NEAR_RADIUS + travel
-	_near_params.transform = Transform3D(Basis.IDENTITY, feet + Vector3(0.0, height * 0.5, 0.0))
-	_near_params.collision_mask = world.collision_mask | world.pass_out_mask
-	var hits := space.intersect_shape(_near_params, NEAR_MAX)
-	if hits.size() >= NEAR_MAX:
-		return false
-	for hit: Dictionary in hits:
-		var c: Object = hit.get("collider")
-		if _props_held and c is RigidBody3D and c.has_meta(&"phys_prop"):
-			continue
-		if not c is StaticBody3D or c is AnimatableBody3D or (c as Node).is_in_group(&"trace_dynamic") \
-				or not root.is_ancestor_of(c as Node) or world.exclude.has(hit.get("rid", RID())):
-			return false
-	return true
+	return bool(_near_check().call(&"clear", world, feet, height, travel, root))
+
+
+## gs-sim's walk over the players ([code]GSSimTraceNear[/code]), made once.
+static func _near_check() -> Object:
+	if _near == null:
+		_near = ClassDB.instantiate(&"GSSimTraceNear")
+		_near.set(&"radius", NEAR_RADIUS)
+	_near.set(&"props_held", _props_held)
+	return _near
 
 
 ## Once a tick before the players' loop, on every end that simulates (the server, and a client predicting its own player, so both ask the same world):
@@ -189,18 +176,6 @@ static func bind_players(game: Object, players: Array) -> void:
 		var map: Variant = game.get("map")
 		root = (map as Object).get("collision_root") as Node3D
 	var delta := 1.0 / maxf(1.0, float(game.get("tick_rate")))
-	for p: Variant in players:
-		var controller: Variant = (p as Object).get(&"controller") if p is Object else null
-		if not controller is GSFpsController:
-			continue
-		var c := controller as GSFpsController
-		var world := world_body(c.body)
-		if world == null:
-			continue
-		var use: Object = mirror
-		if use != null and not clear_near(world, c.state.position, c.tunables.stand_height, c.state.velocity.length() * delta, root):
-			use = null
-			near_fallbacks += 1
-		if bind_body(world, use):
-			FcNativePhases.tally(FcNativePhases.MIRROR, true)
-
+	var told: Vector2i = _near_check().call(&"bind_all", players, mirror, root, delta)
+	near_fallbacks += told.y
+	FcNativePhases.native_calls[FcNativePhases.MIRROR] += told.x

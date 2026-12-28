@@ -52,8 +52,8 @@ func _test_stamina_under_loss() -> void:
 			lows["exhausted"] += 1
 	var tick_hook := func() -> void:
 		sample.call()
-	var replays := int(net.predictor.get("_replays"))
-	var corrections := int(net.predictor.get("_corrections_applied"))
+	var replays := int(net.predictor.replays())
+	var corrections := int(net.predictor.corrections())
 	net.predictor.set("_worst_error", 0.0)
 
 	_stam_from = net.clock.input_tick() + 4
@@ -66,8 +66,8 @@ func _test_stamina_under_loss() -> void:
 	var last := net.clock.input_tick()
 	_stam_from = -1
 	await _wait_game(0.5)
-	replays = int(net.predictor.get("_replays")) - replays
-	corrections = int(net.predictor.get("_corrections_applied")) - corrections
+	replays = int(net.predictor.replays()) - replays
+	corrections = int(net.predictor.corrections()) - corrections
 	_stam_from = from
 	var open: Array = _prediction_gap(session, from, last, _excused(_edge_holes(from, last, _command_a), net))
 	_stam_from = -1
@@ -110,15 +110,15 @@ func _stamina_wall_run(server_a: FcPlayer, session: int, net: GSNetManager) -> v
 			server_a.controller.teleport(Vector3(-7.0, 0.1, -23.6), -90.0, 0.0)
 			await _wait_game(0.75)
 		runs = server_a.controller.motor.wall_runs
-		replays = int(net.predictor.get("_replays"))
-		corrections = int(net.predictor.get("_corrections_applied"))
+		replays = int(net.predictor.replays())
+		corrections = int(net.predictor.corrections())
 		_wall_hold_sprint = true
 		_wall_from = net.clock.input_tick() + 4
 		from = _wall_from
 		await _wait_game(2.6)
 		runs = server_a.controller.motor.wall_runs - runs
-		replays = int(net.predictor.get("_replays")) - replays
-		corrections = int(net.predictor.get("_corrections_applied")) - corrections
+		replays = int(net.predictor.replays()) - replays
+		corrections = int(net.predictor.corrections()) - corrections
 		var holes := _wall_holes(from)
 		if holes.is_empty():
 			break
@@ -167,11 +167,11 @@ func _test_teleport_under_loss() -> void:
 			if at.distance_to(other) > at.distance_to(to):
 				to = other
 		var moved := at.distance_to(to)
-		var snaps := int(net.predictor.get("_snaps"))
+		var snaps := int(net.predictor.snaps())
 		server_a.controller.teleport(to, server_a.controller.state.yaw, 0.0)
 		var input0 := net.clock.input_tick()
 		await _wait_game(3.0)
-		snaps = int(net.predictor.get("_snaps")) - snaps
+		snaps = int(net.predictor.snaps()) - snaps
 		var settled := input0 + _ticks(64)
 		# Ticks the server ran without A's command (or in a stalled burst) while A's view and strafe were changing are not the prediction's: the server repeated an older command (see _edge_holes). A
 		# stretch of them failed this check at 22 Hz by up to 1.8 m for 8 ticks; the convergence check below (same place tick for tick at the end) and the 0.5 m bound on the rest stay.

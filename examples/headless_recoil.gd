@@ -336,6 +336,27 @@ func _aux(id: StringName, seq: int, kick: Vector2 = Vector2.ZERO) -> PackedFloat
 	return aux
 
 
+## What the kill screen's frame reads off the kill view, without its gun, arms and HUD.
+class KillScreenStub extends Node3D:
+	var recoil: RefCounted = null
+	var hands: Node3D = null
+
+
+class HandsStub extends Node3D:
+	func aim(_down: bool) -> void:
+		pass
+
+	func drive(_look: Vector2, _speed: float, _grounded: bool, _crouched: bool) -> void:
+		pass
+
+
+## One frame of the killer's screen with no new round; how far up it turned [param cam], in degrees.
+func _kill_frame(native: Object, screen: Node3D, cam: Camera3D, r: KillPovRecoil, delta: float) -> float:
+	cam.rotation = Vector3.ZERO
+	native.frame(screen, cam, _aux(&"rifle", int(r._seq)), false, delta)
+	return rad_to_deg(cam.rotation.x)
+
+
 func _test_killcam() -> void:
 	_entered += 1
 	print("== a killcam replays the killer's kick, shot by shot")
@@ -355,15 +376,26 @@ func _test_killcam() -> void:
 			pitches.append(o.recoil.x)
 			r.kick(o)
 	_check(pitches[0] > 0.0 and pitches[pitches.size() - 1] > pitches[0] and burst[0].recoil_signed, "a mirrored killer (no recorded kick) climbs by the weapon's own pattern", str(pitches))
+	# The camera is turned by gs-sim's frame of the killer's screen, which settles the recoil as it goes.
+	var screen := KillScreenStub.new()
+	screen.recoil = r
+	screen.hands = HandsStub.new()
+	screen.add_child(screen.hands)
+	add_child(screen)
+	var cam := Camera3D.new()
+	add_child(cam)
+	var native: Object = ClassDB.instantiate(&"GSSimFcKillScreen")
 	KillPovRecoil.scale = 1.0
-	var shown := r.step(0.0)
-	_check(shown.x > 1.0, "the replay camera turns with it", str(shown))
+	var shown := _kill_frame(native, screen, cam, r, 0.0)
+	_check(shown > 1.0, "the replay camera turns with it", str(shown))
 	KillPovRecoil.scale = 0.0
-	_check(r.step(0.0) == Vector2.ZERO and r.offset().x > 1.0, "cl_killcam_recoil 0 holds the camera still")
+	_check(is_zero_approx(_kill_frame(native, screen, cam, r, 0.0)) and r.offset().x > 1.0, "cl_killcam_recoil 0 holds the camera still")
 	KillPovRecoil.scale = 1.0
 	for _i in 120:
-		var _s := r.step(1.0 / 60.0)
+		var _turned := _kill_frame(native, screen, cam, r, 1.0 / 60.0)
 	_check(r.offset().length() < 0.05, "and it settles once the trigger is let go", str(r.offset()))
+	screen.queue_free()
+	cam.queue_free()
 	r.clear()
 	var _first := r.shots(_aux(&"rifle", 4095), 0.016)
 	_check(r.shots(_aux(&"rifle", 1), 0.016).size() == 2, "the fire count wraps at 4096")

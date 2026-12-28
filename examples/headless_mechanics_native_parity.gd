@@ -1,6 +1,6 @@
 extends "imported_base.gd"
 
-## The map-volume skip (cvar `fc_mechanics_native`): gs-sim's `GSSimVolumes.clear_of` matches this suite's own slow test
+## The map-volume skip: gs-sim's `GSSimVolumes.clear_of` matches this suite's own slow test
 ## byte for byte over seeded boxes and points, and on a converted map running the volumes (`GSSimMapPlaces.visit`) on a
 ## player marked clear changes nothing and finds no pit.
 
@@ -201,19 +201,11 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 			misses += int(not answered or [state.position, state.velocity, state.mode] != before)
 	var skips := FcPlayer.mechanics_skips - skips_before
 	var rows := FcHullGrid.batch_rows - rows_before
-	var batched := count >= FcHullGrid.MIN_PLAYERS or FcRustTick.enabled
-	var lane := "batched" if batched else "one by one"
 	print("  %s, %d players: %d boxes, %d batched rows, %d skips, %d clear players visited, %d changed" % [id, count,
 			boxes.size(), rows, skips, checked, misses])
-	if batched:
-		_check(rows > 0, "%s: the batched tick ran (it marks the clear players)" % id, "%d rows" % rows)
-	else:
-		_check(rows == 0, "%s, %d players: the one-by-one tick ran" % [id, count], "%d rows" % rows)
-	if batched:
-		_check(checked > ROUNDS, "%s (%s): players were marked clear" % [id, lane], "%d" % checked)
-	else:
-		_check(checked == 0 and skips == 0, "%s (%s): nobody is marked, everyone's volumes run" % [id, lane], "%d, %d skips" % [checked, skips])
-	_check(misses == 0, "%s (%s): the volumes change no clear player" % [id, lane], "%d of %d" % [misses, checked])
+	_check(rows > 0, "%s: the batched tick ran (it marks the clear players)" % id, "%d rows" % rows)
+	_check(checked > ROUNDS, "%s: players were marked clear" % id, "%d" % checked)
+	_check(misses == 0, "%s: the volumes change no clear player" % id, "%d of %d" % [misses, checked])
 	_game.queue_free()
 	_game = null
 	await get_tree().physics_frame

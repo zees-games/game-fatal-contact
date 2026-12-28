@@ -3,21 +3,20 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcPlayerIdle := preload("../game/fc_player_idle.gd")
 const FcRosterGuns := preload("../game/fc_roster_guns.gd")
 const NativeLaneSwitch := preload("native_lane_switch.gd")
 
-## `fc_weapon_idle_batch` (one GSSimWeaponIdleBatch call a tick) plays the same match as one call per weapon: hashes compare with
-## it off and on, with the lean cvars at 0 and with `sv_native_lanes` 0 and 2 (no lane miss) and `sv_wide_lanes` 0.
-## The passes that end a gun's whole turn before the batch is asked are off for these, and one more match with them on (the
-## default) must be the same and end its guns in gs-sim. Without the library only the script lane runs, and the suite says so.
+## The one native call a flush makes for idle and cooling guns (GSSimRigIdle) plays the same match as every rig ticking itself.
+## The passes that end a gun's whole turn before that call are off for these, and one more match with them on (the default)
+## must be the same and end its guns in gs-sim. Needs the library.
 
 const TICK_RATE := 33
 const BOTS := 16
 const SECONDS := 15.0
 
 const SECTIONS := 1
-const CHECKS := 10
+const CHECKS := 5
+
 
 var _entered := 0
 var _completed := 0
@@ -32,76 +31,35 @@ func _run() -> void:
 	print("game-fatal-contact: the idle weapon batch plays the same match")
 	FcBots.tiers.above = -1
 	_entered += 1
-	var native := GSSim.has(&"weapon_idle")
-	if not native:
-		print("gs-sim has no weapon_idle module: only the script lane is exercised")
+	_check(GSSim.has(&"rig_idle"), "gs-sim has the rig_idle module")
 	var passes := NativeLaneSwitch.new()
 	passes.off()
-	FcPlayerIdle.weapon_idle_batch = false
-	var off := await _play()
-	var again := await _play()
-	FcPlayerIdle.weapon_idle_batch = true
-	var on := await _play()
-	# fc_weapon_idle_lean 0, written the way the cvar writes it: the joins go through the rig's idle helpers.
-	var rig_script: Script = AwWeaponRig
-	rig_script.set(&"idle_batch_lean", false)
-	var unlean := await _play()
-	var flag_seen: bool = AwWeaponRig.idle_batch_lean
-	rig_script.set(&"idle_batch_lean", true)
-	# fc_weapon_join_lean 0: each join charged to p_weapons and asked for its hands, as before the per-flush charge.
-	FcPlayerIdle.weapon_join_lean = false
-	var unjoined := await _play()
-	FcPlayerIdle.weapon_join_lean = true
-	FcPlayerIdle.set_native_lanes(0)
-	var two_asks := await _play()
-	var arsenal_script: Script = preload("res://addons/gs_weapon/runtime/gs_weapon_arsenal.gd")
-	var counted := GSAddonApi.build_level("gs_weapon") >= 79
-	if counted:
-		arsenal_script.set(&"lane_misses", 0)
-	FcPlayerIdle.set_native_lanes(2)
-	var verified := await _play()
-	var misses: int = arsenal_script.get(&"lane_misses") if counted else 0
-	FcPlayerIdle.set_native_lanes(1)
-	var wide := FcPlayerIdle.wide_lanes
-	var _off := FcPlayerIdle.set_wide_lanes(false)
-	var narrow := await _play()
-	var _back := FcPlayerIdle.set_wide_lanes(wide)
+	var off := await _play(false)
+	var again := await _play(false)
+	var on := await _play(true)
 	passes.restore()
 	var ended0 := FcRosterGuns.ended
-	var shipped := await _play()
+	var shipped := await _play(true)
 	var ended := FcRosterGuns.ended - ended0
-	_check(off[0].size() > 10, "the match was played (%d digests, %d kills)" % [off[0].size(), off[1]])
-	_check(off[0] == again[0], "two runs with the batch off are identical (the match is deterministic)")
-	_check(on[0] == off[0], "the batch on plays the match the batch off plays (%d kills, %d batched weapon ticks)" % [on[1], on[2]])
-	if native:
-		_check(on[2] > 100 and off[2] == 0, "the weapons really ran through the batch (%d weapon ticks), and never with it off" % on[2])
-	else:
-		_check(on[2] == 0, "(skipped: no weapon_idle module) nothing batched")
-	_check(not flag_seen and AwWeaponRig.idle_batch_lean and unlean[0] == on[0] and unlean[2] == on[2],
-		"the lean batch join plays the match the helper join plays (%d batched weapon ticks)" % unlean[2])
-	_check(unjoined[0] == on[0] and unjoined[2] == on[2],
-		"the per-flush join charge plays the match the per-join charge plays (%d batched weapon ticks)" % unjoined[2])
-	_check(two_asks[0] == on[0] and two_asks[2] == on[2],
-		"sv_native_lanes 0 (would_idle, then would_cool) plays the match the one lane ask plays (lanes ask %s, kernel %s)" % [FcPlayerIdle.lanes_ask, GSSim.has(&"weapon_lanes")])
-	_check(verified[0] == on[0] and misses == 0,
-		"sv_native_lanes 2 checks every lane answer against the script: the same match, %d misses" % misses)
-	_check(narrow[0] == on[0] and (narrow[2] < on[2] if wide else narrow[2] == on[2]),
-		"sv_wide_lanes 0 plays the same match (%d batched weapon ticks, %d with it %s)" % [narrow[2], on[2], "on" if wide else "off too: an addon or gs-sim is older"])
-	_check(shipped[0] == off[0] and (not native or ended > 0), "as shipped, with every pass on, it is the same match and gs-sim ended the guns (%d)" % ended)
+	_check(off[0].size() > 10 and off[0] == again[0], "the match is deterministic (%d digests, %d kills)" % [off[0].size(), off[1]])
+	_check(on[0] == off[0], "the native step plays the match the rigs play one by one (%d kills)" % on[1])
+	_check(on[2] > 100 and off[2] == 0, "the weapons really ran through it (%d weapon ticks)" % on[2])
+	_check(shipped[0] == off[0] and ended > 0, "as shipped, with every pass on, it is the same match and gs-sim ended the guns (%d)" % ended)
 	_completed += 1
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-## One match: [digests, kills, batched weapon ticks].
-func _play() -> Array:
+## One match: [digests, kills, weapon ticks the native step ended]. [param native] false: every rig ticks itself.
+func _play(native: bool) -> Array:
 	var game := FcGame.new()
-	game.name = "Arena_%d" % int(FcPlayerIdle.weapon_idle_batch)
+	game.name = "Arena_%d" % int(native)
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
 	game.time_limit_sec = 0.0
 	game.headless = true
 	game.is_authority = true
 	game.register_service = false
+	game._posts.lane = native
 	add_child(game)
 	var _setup := game.setup(FcMap.dm_box())
 	game.match_node.rules.warmup_sec = 0.0
@@ -123,7 +81,6 @@ func _play() -> Array:
 	await get_tree().process_frame
 	var digests := PackedStringArray()
 	var window := PackedStringArray()
-	var batched := 0
 	for tick_index in int(SECONDS * TICK_RATE):
 		var tick := game.current_tick()
 		var commands := {}
@@ -139,16 +96,15 @@ func _play() -> Array:
 			if players[i].health != null:
 				window.append("%.3f" % players[i].health.health)
 		game.tick(commands)
-		batched += game._idle_owners.size()
-		game._idle_owners.clear()
 		if tick_index % 10 == 9:
 			digests.append(" ".join(window).md5_text())
 			window.clear()
 		# One physics step every 8 ticks, never "a frame" (headless_botthreads says why).
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
+	var ended: int = game._posts.stepped()
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
-	return [digests, kills[0], batched]
+	return [digests, kills[0], ended]
 

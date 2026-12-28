@@ -2,6 +2,7 @@ extends GSGameCheckSuite
 
 const FcBots := preload("../game/fc_bots.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcRosterBots := preload("../game/fc_roster_bots.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 
@@ -217,11 +218,12 @@ func _test_unstrand() -> void:
 	var _c := bot.stranded.connect(game.respawn_player)
 	var mind := FcBots.Mind.new()
 	var intent := GSBotIntent.new()
-	_check(not FcBots.unstrand(bot, mind, intent) and game.respawned.is_empty(), "an intent that is not stranded respawns nobody")
+	var loops: Object = FcRosterBots.new().ready()
+	_check(not loops.unstrand(bot, mind, intent) and game.respawned.is_empty(), "an intent that is not stranded respawns nobody")
 	intent.stranded = true
-	_check(FcBots.unstrand(bot, mind, intent), "a stranded intent respawns")
+	_check(loops.unstrand(bot, mind, intent), "a stranded intent respawns")
 	_check(game.respawned == [7], "the bot's own id is respawned", str(game.respawned))
 	bot.stranded.disconnect(game.respawn_player)
-	_check(not FcBots.unstrand(bot, mind, intent), "no game, no respawn, no crash")
+	_check(not loops.unstrand(bot, mind, intent), "no game, no respawn, no crash")
 	bot.free()
 	_done()

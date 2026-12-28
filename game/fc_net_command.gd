@@ -122,45 +122,6 @@ func _write(writer: GSNetWriter) -> void:
 					writer.write_svarint(int(entry[i]))
 
 
-## This command as gs-sim's [code]GSSimInputBatch.push_command[/code] takes it, [method _write] being its layout: tick, delta, move x and y, yaw, pitch, move buttons, slot, fire buttons,
-## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always], the bits of the weapon index (gs-sim API 191), and the reticle's pitch and yaw (API 221). One shared row, read before the next command asks.
-func native_row() -> PackedFloat64Array:
-	_row[0] = tick
-	_row[1] = delta
-	_row[2] = move.move.x
-	_row[3] = move.move.y
-	_row[4] = move.yaw
-	_row[5] = move.pitch
-	_row[6] = move.buttons
-	_row[7] = fire.slot
-	_row[8] = fire.buttons
-	_row[9] = weapon
-	_row[10] = view_lag_q
-	_row[11] = view_back
-	_row[12] = view_span
-	_row[13] = 1.0 if lag_always else 0.0
-	return _row
-
-
-## [member view_targets] for the same call, seven numbers each: id, back, span, whether an ease follows, and the ease. Empty for all but a firing command.
-func native_targets() -> PackedInt64Array:
-	if view_targets.is_empty():
-		return _NO_TARGETS
-	var out := PackedInt64Array()
-	out.resize(view_targets.size() * 7)
-	var at := 0
-	for entry: Array in view_targets:
-		for i in entry.size():
-			out[at + (i if i < 3 else i + 1)] = int(entry[i])
-		out[at + 3] = 1 if entry.size() == 6 else 0
-		at += 7
-	return out
-
-
-static var _row: PackedFloat64Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, FcContent.WEAPON_INDEX_BITS]
-const _NO_TARGETS: PackedInt64Array = []
-
-
 ## [method _read] past the movement command, as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number: an older gs-net lacks the
 ## last two), so gs-sim reads a packet's commands in one call. Change it with [method _write]; headless_net compares the two.
 const _WIRE_ROWS: PackedFloat64Array = [
@@ -241,27 +202,10 @@ func _read(reader: GSNetReader) -> void:
 ## [b]Not optional, and not redundant with quantisation.[/b] Quantisation bounds each
 ## field on its own; it cannot bound the relationship between them. A move vector of
 ## (1, 1) is two legal components and a length of 1.41, which is 41% more speed than
-## anyone else — [method GSFpsCommand.sanitise] is what clamps the length.
+## anyone else — the length is clamped too. gs-sim does it for every command a peer sends without asking here
+## ([code]fc_command.rs[/code]); this is for one command a caller sanitises itself.
 func _sanitise() -> void:
-	move.sanitise()
-	# `max_slots` matches FcPlayer's arsenal: the pack's five. A slot outside it cannot select anything, but bounding it here keeps a nonsense value
-	# out of the simulation rather than relying on every downstream reader to range-check. It was 4 when the arsenal had four, and a hard 4 here would
-	# have made the throwable slot unreachable over the wire while it worked offline.
-	fire.sanitise(FcPlayer.MAX_SLOTS)
-	# Re-derived after both sanitise calls, so a clamped pitch cannot leave the
-	# aim pointing somewhere the movement never looked.
-	FcWeaponCommand.shot.sanitise(move, fire)
-	view_lag_q = clampi(view_lag_q, -1, MAX_VIEW_LAG_Q)
-	view_back = clampi(view_back, -1, (1 << VIEW_BACK_BITS) - 1)
-	view_span = clampi(view_span, 0, (1 << VIEW_SPAN_BITS) - 1)
-	weapon = clampi(weapon, 0, (1 << FcContent.WEAPON_INDEX_BITS) - 1) if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK) else 0
-	# A target's pair is judged by the server's rewind (sv_shot_bracket_max_span, the ring's reach), not here; an entry that cannot be one is dropped.
-	if not view_targets.is_empty():
-		var kept: Array = []
-		for entry: Variant in view_targets:
-			if entry is Array and (entry as Array).size() in [3, 6] and int(entry[0]) > 0 and int(entry[1]) >= 0 and int(entry[2]) > 0:
-				kept.append(entry)
-		view_targets = kept
+	native().sanitise(self)
 
 
 ## Stands still and holds fire, looking where it looked (GSNetConfig.starved_input_hold_sec).
@@ -273,12 +217,16 @@ func _neutralise() -> void:
 
 ## [member view_targets] in absolute ticks: `{net_id: [Vector2i(older, newer), ease]}`, measured from this command's own tick; ease in metres, zero for none.
 func view_target_pairs() -> Dictionary:
-	var pairs := {}
-	for entry: Array in view_targets:
-		var older := tick - int(entry[1])
-		var ease := Vector3(entry[3], entry[4], entry[5]) / EASE_PER_M if entry.size() == 6 else Vector3.ZERO
-		pairs[int(entry[0])] = [Vector2i(older, older + int(entry[2])), ease]
-	return pairs
+	return native().pairs(view_targets, tick)
+
+
+static var _native: Object = null
+
+## The one [code]GSSimFcNetInput[/code] every net and command shares: it keeps no state.
+static func native() -> Object:
+	if _native == null:
+		_native = ClassDB.instantiate(&"GSSimFcNetInput")
+	return _native
 
 
 ## The view lag in ticks, or -1 for none sent.

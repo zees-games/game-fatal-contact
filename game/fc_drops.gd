@@ -19,6 +19,7 @@ const FcDropModels := preload("fc_drop_models.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 enum Kind { POINT, HEALTH, AMMO }
 
@@ -76,16 +77,13 @@ const FLOOR_BELOW := 32.0
 var points: Dictionary = {}
 
 var field: GSPickupField = null
-## cvar sv_pickup_native: whether the field's respawn waits and reach test run in gs-sim.
-static var pickup_native := true
-var _field_native := true
 var _tick_rate: int = FcContent.TICK_RATE
 var _next_id: int = 1
 
 ## id -> {"pickup": GSPickup, "kind": int, "value": int, "expires": int}. Authority side.
 var _live: Dictionary = {}
-## Each live drop's "expires", pushed on every write ([method resync_expiry]); null runs the script walk.
-var _deadlines: Object = ClassDB.instantiate(&"GSSimDeadlines") if ClassDB.class_exists(&"GSSimDeadlines") else null
+## Each live drop's "expires", pushed on every write ([method resync_expiry]).
+var _deadlines: Object = GSNativeHooks.make(&"GSSimDeadlines", "a drop lies there until it is taken")
 
 ## One per map pack spot: {"pickup": GSPickup, "kind": int, "id": int, "at": Vector3}. Kept for
 ## the life of the layer, unlike a kill's drop: the family's [GSPickup] does the respawn.
@@ -95,18 +93,13 @@ var _packs: Array[Dictionary] = []
 ## id -> {"node": Node3D, "value": int, "kind": int, "from": Vector3, "at": Vector3, "age": float,
 ## "taker_at": Variant}. Drawing side.
 var _drawn: Dictionary = {}
-## gs-sim's motion rows for [member _drawn]: it ages and moves the models. Null without the library (or with one
-## older than the class), and then [method _process] runs the loop itself.
-var _rows: Object = ClassDB.instantiate(&"GSSimDropRows") if ClassDB.class_exists(&"GSSimDropRows") else null
-## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
+## gs-sim's motion rows for [member _drawn]: it ages and moves the models.
+var _rows: Object = GSNativeHooks.make(&"GSSimDropRows", "drops lie still where they fell")
+## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by the field's wants_fn.
 var _tick_players := {}
 ## Where the takers stand, read in gs-sim.
 var _reads := FcRosterReads.new()
-## This tick's takers and where they are, side by side (reused).
-var _ids: PackedInt32Array = PackedInt32Array()
-var _at: PackedVector3Array = PackedVector3Array()
-## Drop ids that expired this tick, reused so a tick allocates nothing for them.
-var _expired: Array[int] = []
+var _tick_native: Object = null
 
 ## id -> {"kind", "value"} for every drop this end has been told about, drawn or not: the
 ## point count a HUD shows is kept from it, and a headless client draws nothing.
@@ -128,15 +121,6 @@ const POOLED_KINDS: Array[int] = [Kind.POINT, Kind.HEALTH, Kind.AMMO]
 const SPARES_WARM := 12
 ## Models kept parked per kind at most; a model given back past this is freed.
 const SPARES_KEEP := 48
-
-
-static func bind_cvars(add_cvar: Callable) -> void:
-	add_cvar.call("sv_pickup_native", "1" if pickup_native else "0", "Map packs and drops: gs-sim answers which respawns are due and which pickups are in reach; 0 asks each one in script, to the same takes.",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(_set_pickup_native)
-
-
-static func _set_pickup_native(_old: String, new_value: String) -> void:
-	pickup_native = new_value.to_float() >= 0.5
 
 
 func setup(tick_rate: int) -> void:
@@ -295,7 +279,7 @@ func has_work() -> bool:
 ## The living players of [param state] (GSSimPlayerState) that may have a pickup in reach, in id order as the game's own
 ## walk; null when the field or the library cannot say, and the game hands over everybody.
 func takers_in(state: Object, tick: int) -> Variant:
-	if not pickup_native or not field.has_method(&"names_takers") or not field.call(&"names_takers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
+	if not field.has_method(&"names_takers") or not field.call(&"names_takers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
 		return null
 	var named: PackedInt64Array = field.call(&"takers_in", state, tick)  # perf-lint: allow dynamic_call same
 	named.sort()
@@ -305,68 +289,14 @@ func takers_in(state: Object, tick: int) -> Variant:
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
 ## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
 ## in reach of a pickup is replaced by such an entry.
+## One tick: every live player sweeps the drops, and old ones go (gs-sim's [code]GSSimFcDrops[/code]). Authority side.
+## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
+## in reach of a pickup is replaced by such an entry.
 func tick(tick: int, players: Dictionary) -> void:
-	if not is_authority or field == null or (_live.is_empty() and _packs.is_empty()):
+	if not is_authority or field == null:
 		return
-
-	if _field_native != pickup_native:
-		_field_native = pickup_native
-		# By name: a pinned gs-loadout may be older than either.
-		field.set(&"tick_native", pickup_native)  # perf-lint: allow dynamic_call only when the cvar changes
-		field.set(&"sweep_native", pickup_native)  # perf-lint: allow dynamic_call same
-
-	# Respawns first, so a pack that comes back this tick can be taken this tick.
-	var _back := field.tick(tick)
-
-	# One bound method for the field's whole life (not a new lambda every tick); it reads this tick's players.
-	_tick_players = players
-	if not field.wants_fn.is_valid():
-		field.wants_fn = _wants
-
-	var reads := _reads.ready()
-	_ids = reads.standing(players)
-	_at = reads.standing_at()
-
-	for i in _near(tick):
-		var id := _ids[i]
-		if not players[id] is Dictionary:
-			players[id] = {"position": _at[i], "player": players[id]}  # perf-lint: allow alloc only a player not yet given as an entry, once per tick it is looked at
-		var entry: Dictionary = players[id]
-		var swept := field.sweep(id, _at[i], tick)
-		if swept.is_empty():
-			continue
-		entry = _filled(entry)
-		for pickup in swept:
-			if pickup.has_meta(&"pack"):
-				var pack := _packs[int(pickup.get_meta(&"pack"))]
-				var give := &"ammo" if pickup.item_id == &"ammo_pack" else &"heal"
-				if give == &"ammo" and entry.has("ammo"):
-					(entry["ammo"] as Callable).call(pack_ammo_share)
-				elif give == &"heal" and entry.has("heal"):
-					(entry["heal"] as Callable).call(float(pickup.count))
-				taken.emit(int(pack["id"]), id)
-				mirror_taken(int(pack["id"]), id)
-				continue
-			var drop_id := int(pickup.get_meta(&"drop_id", 0))
-			if pickup.item_id == &"point":
-				points[id] = int(points.get(id, 0)) + pickup.count
-				points_collected.emit(id, pickup.count)
-			elif entry.has("heal"):
-				(entry["heal"] as Callable).call(float(pickup.count))
-			_forget(drop_id, id)
-
-	# Collected first (_forget erases from _live); no keys() copy on the ticks nothing expires.
-	if _deadlines != null:
-		for drop_id: int in _deadlines.due(tick):
-			_expired.append(drop_id)
-	else:
-		for drop_id: Variant in _live:
-			if tick >= int(_live[drop_id]["expires"]):
-				_expired.append(int(drop_id))
-	if not _expired.is_empty():
-		for drop_id: int in _expired:
-			_forget(drop_id, 0)
-		_expired.clear()
+	if _native() != null:
+		_tick_native.tick(self, _reads.ready(), tick, players)
 
 
 ## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
@@ -375,59 +305,6 @@ func resync_expiry() -> void:
 		return
 	for drop_id: int in _live:
 		_deadlines.set_due(drop_id, int(_live[drop_id]["expires"]))
-
-
-## Indices into [member _at] of the takers to sweep: the field's native prefilter where it has one, else all.
-func _near(tick: int) -> PackedInt32Array:
-	if field.has_method(&"reachers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
-		return field.call(&"reachers", _at, tick)  # perf-lint: allow dynamic_call same
-	return PackedInt32Array(range(_at.size()))  # perf-lint: allow alloc older gs-loadout only
-
-
-## The field's wants_fn: whether [param taker] (in this tick's players) wants [param pickup].
-func _wants(taker: int, pickup: GSPickup) -> bool:
-	if pickup.item_id == &"health" or pickup.item_id == &"ammo_pack":
-		var entry: Variant = _tick_players.get(taker)
-		if entry == null:
-			return false
-		var filled := _filled(entry)
-		var key := "hurt" if pickup.item_id == &"health" else "needs_ammo"
-		return filled.has(key) and bool(filled[key])
-	return true
-
-
-## A sweeper given as {"position", "player"} (the game's, each tick) gets what it lacks and how to give it
-## the first time a pickup asks; one given whole (a suite's) is left as it is.
-static func _filled(entry: Dictionary) -> Dictionary:
-	if entry.has("hurt") or not entry.has("player"):
-		return entry
-	var p: Object = entry["player"]
-	entry["hurt"] = p.health.health < p.health.max_health
-	entry["heal"] = func(amount: float) -> void: var _h: Variant = p.health.heal(amount)
-	entry["needs_ammo"] = p.needs_ammo()
-	entry["ammo"] = func(share: float) -> void: p.refill_ammo(share)
-	return entry
-
-
-func _forget(id: int, taker: int) -> void:
-	var entry: Dictionary = _live.get(id, {})
-
-	if entry.is_empty():
-		return
-
-	_live.erase(id)
-	if _deadlines != null:
-		_deadlines.clear(id)
-	var pickup: GSPickup = entry["pickup"]
-	if is_instance_valid(pickup):
-		# Out of the field NOW, not at the end of the frame: a server runs several ticks
-		# in one frame, and a pickup still in the field's list after queue_free is swept
-		# again as a freed object (four errors in headless_match before this).
-		field.remove_child(pickup)
-		pickup.queue_free()
-	field.refresh()
-	taken.emit(id, taker)
-	mirror_taken(id, taker)
 
 
 # --- Drawing ----------------------------------------------------------------
@@ -452,31 +329,10 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 		_rows.add(id, node, from, at)
 
 
-## A drop the server says is gone: flown to its taker and counted, or simply gone.
+## A drop the server says is gone: flown to its taker and counted, or simply gone (gs-sim's [code]GSSimFcDrops[/code]).
 func mirror_taken(id: int, taker: int) -> void:
-	var known: Dictionary = _known.get(id, {})
-	_known.erase(id)
-
-	# The authority counted it when it was taken; a client counts what TAKEN tells it.
-	if not is_authority and taker != 0 and int(known.get("kind", -1)) == Kind.POINT:
-		points[taker] = int(points.get(taker, 0)) + int(known.get("value", 0))
-
-	var entry: Dictionary = _drawn.get(id, {})
-
-	if entry.is_empty():
-		return
-
-	if taker == 0:
-		_give_back(entry["node"] as Node3D, int(entry["kind"]))
-		_drawn.erase(id)
-		if _rows != null:
-			_rows.remove(id)
-		return
-
-	entry["taker"] = taker
-	entry["age"] = 0.0
-	if _rows != null:
-		_rows.take(id, taker)
+	if _native() != null:
+		_tick_native.mirror_taken(self, id, taker)
 
 
 ## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
@@ -485,51 +341,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if _drawn.is_empty():
-		set_process(false)
-		return
-	if _rows != null:
-		_process_rows(delta)
-		return
-	for id in _drawn.keys():
-		var entry: Dictionary = _drawn[id]
-		var node: Node3D = entry["node"]
-		entry["age"] = float(entry["age"]) + delta
-		var age: float = entry["age"]
-
-		if int(entry["taker"]) != 0:
-			var target: Variant = position_of.call(int(entry["taker"])) if position_of.is_valid() else null
-			if target == null or age > 0.3:
-				_give_back(node, int(entry["kind"]))
-				_drawn.erase(id)
-				continue
-			node.global_position = node.global_position.lerp((target as Vector3) + Vector3(0.0, 1.0, 0.0), clampf(age / 0.3, 0.0, 1.0))
-			continue
-
-		# Out of the body in an arc over the first 0.4 s, then bobbing where it landed.
-		var burst := clampf(age / 0.4, 0.0, 1.0)
-		var from: Vector3 = entry["from"]
-		var at: Vector3 = entry["at"]
-		var ground := from.lerp(at, burst)
-		var arc := 1.0 + 1.6 * sin(burst * PI) * (1.0 - burst * 0.5)
-		node.global_position = ground + Vector3(0.0, (arc if burst < 1.0 else 0.45 + 0.08 * sin(age * 4.0)), 0.0)
-		node.rotation.y = age * 4.0
+	if _native() != null:
+		_tick_native.frame(self, delta)
 
 
-## [method _process] with the rows in gs-sim: only a taken drop comes back here, for where its taker is.
-func _process_rows(delta: float) -> void:
-	var taken_rows: PackedInt64Array = _rows.step(delta)
-	for i in range(0, taken_rows.size(), 2):
-		var id := int(taken_rows[i])
-		var taker := int(taken_rows[i + 1])
-		var target: Variant = position_of.call(taker) if position_of.is_valid() else null  # perf-lint: allow dynamic_call only a taken drop, for 0.3 s
-		if target != null and _rows.fly(id, target):
-			continue
-		var entry: Dictionary = _drawn.get(id, {})  # perf-lint: allow all only a finished flight
-		if not entry.is_empty():
-			_give_back(entry["node"] as Node3D, int(entry["kind"]))
-		_drawn.erase(id)
-		_rows.remove(id)
+## gs-sim's drop loops, made on first use (a client never ticks).
+func _native() -> Object:
+	if _tick_native == null:
+		_tick_native = FcSideLoops.make_native(&"GSSimFcDrops", &"frame")
+	return _tick_native
 
 
 ## A model for a drop of [param kind]: a parked one shown again (already a child), or with cl_drop_pool 0 a new one.
@@ -564,18 +384,6 @@ func _pooled_model(kind: int) -> Node3D:
 		template = _model(kind)
 		_templates[kind] = template
 	return template.duplicate() as Node3D  # perf-lint: allow alloc only on a pool miss
-
-
-## [param node] is done with: parked hidden for the next drop, or freed (cl_drop_pool 0, or the pool full).
-func _give_back(node: Node3D, kind: int) -> void:
-	if not is_instance_valid(node):
-		return
-	var list := _spares_of(kind)
-	if not FcHitchCvars.drop_pool or list.size() >= SPARES_KEEP or node.get_parent() != self:
-		node.queue_free()
-		return
-	node.visible = false
-	list.append(node)
 
 
 ## Parks [constant SPARES_WARM] models of each kind and appends their materials to [param into], for the load

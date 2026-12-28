@@ -1,11 +1,10 @@
 extends Node
 ## Server bot cost, one switch off against on: the same seeded match per lane, `think_all` timed, fastest round per tick, digests equal.
-## hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=bots.near_when_read,arms.enabled --rounds=4 --seconds=6
+## hv <worktree> scene res://tools/bench/bot_state_bench.tscn -- --switch=<script>.<static bool> --rounds=4 --seconds=6
 ## Without --switch it plays one lane; --fine prints the refresh, gate and finish sub-spans (their clocks cost).
 
 const FcBots := preload("../../game/fc_bots.gd")
 const FcBotContacts := preload("../../game/fc_bot_contacts.gd")
-const FcBotArms := preload("../../game/fc_bot_arms.gd")
 const FcBotThreads := preload("../../game/fc_bot_threads.gd")
 const FcFrameProbe := preload("../../game/fc_frame_probe.gd")
 const FcGame := preload("../../game/fc_game.gd")
@@ -83,7 +82,7 @@ func _run() -> void:
 func _set_switch(on: bool) -> void:
 	for name: String in _switch.split(","):
 		var kv := name.split(".")
-		var script: GDScript = {"bots": FcBots, "contacts": FcBotContacts, "arms": FcBotArms}[kv[0]]
+		var script: GDScript = {"bots": FcBots, "contacts": FcBotContacts}[kv[0]]
 		script.set(kv[1], on)
 		if script.get(kv[1]) != on:
 			push_error("no switch %s" % name)

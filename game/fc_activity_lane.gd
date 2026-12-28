@@ -1,49 +1,34 @@
 extends RefCounted
-## The players' last-active column (cvar sv_native_activity): one gs-sim call ([code]GSSimServerTick.activity_note[/code], API 7)
-## notes the roster's activity instead of one [code]GSMatch.note_activity[/code] per player per tick. Notes reach the records
-## before the idle check, on leave and on switch-off; why that is exact: docs/native-server-tick.md, Activity column.
+## The players' last-active column: one gs-sim call ([code]GSSimServerTick.activity_note[/code], API 7) notes the
+## roster's activity. Notes reach the records before the idle check, on leave and at a match start; why that is exact:
+## docs/native-server-tick.md, Activity column.
 
 const FcNativePhases := preload("fc_native_phases.gd")
-
-## cvar sv_native_activity: 1 notes through the column, 0 through GSMatch.note_activity (the fallback).
-static var enabled := true
 
 var _native: Object = null
 var _missing := false
 ## The roster ids as the column takes them, rebuilt when player_ids() hands a new array.
 var _ids := PackedInt64Array()
 var _ids_src: Array[int] = []
-## The rows on this tick's stride ([method note]).
-var _rows := PackedInt32Array()
-## Whether this tick's batched loop notes through the column ([method begin]).
-var active := false
+## Keeps the rows on this tick's stride ([method note]).
+var _stride: Object = ClassDB.instantiate(&"GSSimFcRows")
 ## The latest tick noted or checked; whether notes wait in the column.
 var _now := 0
 var _pending := false
 
 
-## Decides this tick's path; writes back every pending note when the lane was switched off.
-func begin(match_node: GSMatch) -> void:
-	active = enabled and _lane_ready()
-	if not active and _pending:
-		flush(match_node)
-
-
-## With the lane on this tick, notes ids[i] active at [param tick] for every rows[i] that is not -1 (the loop's
-## "no tick" marker) and on the sv_activity_every [param stride] (offset by id, as the script's notes); counts
-## the dispatch either way.
+## Notes ids[i] active at [param tick] for every rows[i] that is not -1 (the loop's
+## "no tick" marker) and on the sv_activity_every [param stride] (offset by id, so
+## the notes spread over the ticks).
 func note(ids: Array[int], rows: PackedInt32Array, tick: int, stride := 1) -> void:
-	FcNativePhases.tally(FcNativePhases.PLAYERS, active)
-	if not active:
+	if not _lane_ready():
 		return
+	FcNativePhases.tally(FcNativePhases.PLAYERS, true)
 	if not is_same(ids, _ids_src):
 		_ids_src = ids
 		_ids = PackedInt64Array(ids)
 	if stride > 1:
-		_rows.resize(rows.size())
-		for i in range(mini(ids.size(), rows.size())):
-			_rows[i] = rows[i] if posmod(tick + ids[i], stride) == 0 else -1
-		rows = _rows
+		rows = _stride.call(&"every", _ids, rows, tick, stride)
 	_native.activity_note(_ids, rows, tick)
 	_now = tick
 	_pending = true
@@ -70,7 +55,7 @@ func leave(match_node: GSMatch, id: int) -> void:
 		_write_one(match_node, id, noted)
 
 
-## Every pending note into the records (tests, the off switch, and a match (re)start, before its ticks
+## Every pending note into the records (tests and a match (re)start, before its ticks
 ## count from the start again).
 func flush(match_node: GSMatch) -> void:
 	if _native != null and _pending:
@@ -85,7 +70,7 @@ func _write(match_node: GSMatch, pairs: PackedInt64Array) -> void:
 
 func _write_one(match_node: GSMatch, id: int, noted: int) -> void:
 	var record := match_node.scoreboard.find(str(id))
-	# Later than now: stamped before a restart, which the script's next note overwrites.
+	# Later than now: stamped before a restart, which the next note overwrites.
 	if record != null and (record.last_active_tick < noted or record.last_active_tick > _now):
 		record.last_active_tick = noted
 
@@ -97,7 +82,7 @@ func _lane_ready() -> bool:
 		return false
 	if not (ClassDB.class_exists(&"GSSimServerTick") and ClassDB.class_has_method(&"GSSimServerTick", &"activity_note")):
 		_missing = true
-		GSLog.warn(FcNativePhases.CHANNEL, "sv_native_activity: gs-sim lacks GSSimServerTick.activity_note (API 7); activity notes stay in script")
+		GSLog.warn(FcNativePhases.CHANNEL, "gs-sim lacks GSSimServerTick.activity_note (API 7): nobody idles out")
 		return false
 	_native = ClassDB.instantiate(&"GSSimServerTick")
 	return true

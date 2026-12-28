@@ -1,5 +1,6 @@
 extends Node
 
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcPaths := preload("fc_paths.gd")
 
 const FcEvents := preload("fc_events.gd")
@@ -83,6 +84,7 @@ var _phys_guns: Dictionary = {}
 
 ## Punt and pull. Same reason.
 var _grav_guns: Dictionary = {}
+var _guns_native: Object = ClassDB.instantiate(&"GSSimFcPropGuns")
 
 ## Where the props live, and what they land on.
 var _world: Node3D = null
@@ -94,6 +96,7 @@ var _limits: GSPropLimits = null
 ## [b]A request handler never queries the physics space[/b]: packets are polled in the idle frame, and with physics on its own
 ## thread (`physics/3d/run_on_separate_thread`, or Jolt's) a query there races the step. gs-physics `docs/threading.md`.
 var _queued_acts: Array = []
+var _native_world: Object = null
 
 
 ## A basis looking along [param direction] whose up is never colinear with it (Basis.looking_at errors otherwise); identity for a zero direction.
@@ -431,17 +434,10 @@ func queue_act(player_id: int, action: int, direction: Vector3) -> void:
 func _answer_queued() -> void:
 	if _queued_acts.is_empty():
 		return
-
-	var queued := _queued_acts
-	_queued_acts = []
-
-	for entry: Array in queued:
-		var player: FcPlayer = game.player_for(int(entry[0])) if game != null else null
-
-		if player == null or not player.is_alive():
-			continue
-
-		var _done := act(int(entry[0]), int(entry[1]), player.muzzle_position(), entry[2] as Vector3)
+	if _native_world == null:
+		_native_world = FcSideLoops.make_native(&"GSSimFcWorld", &"answer_props")
+	if _native_world != null:
+		_native_world.answer_props(self)
 
 
 ## Keeps every held prop where its holder is looking. Once per tick.
@@ -451,46 +447,12 @@ func _answer_queued() -> void:
 ## stayed exactly where it was picked up — which reads as the physics gun not working
 ## rather than as a missing call.
 ##
-## `held` is checked rather than an `is_holding()`: `GSPhysGun` exposes the instance
-## and not a predicate, and a prop can be freed while it is held — an admin clearing
-## the world, a map change — so the aliveness test is the one that matters.
+## Both guns are walked in gs-sim (`GSSimFcPropGuns`); one whose player left or died lets go.
 func _carry(delta: float) -> void:
-	if game == null:
+	if game == null or (_phys_guns.is_empty() and _grav_guns.is_empty()):
 		return
 
-	for id in _phys_guns.keys():
-		var gun: GSPhysGun = _phys_guns[id]
-
-		if gun.held == null or not gun.held.is_alive():
-			continue
-
-		var player: FcPlayer = game.player_for(int(id))
-
-		if player == null or not player.is_alive():
-			gun.release()
-			continue
-
-		var aim := player.aim_direction()
-		gun.hold(
-			player.muzzle_position(),
-			aim,
-			_look_basis(aim),
-			delta
-		)
-
-	for id in _grav_guns.keys():
-		var gun: GSGravGun = _grav_guns[id]
-
-		if not gun.is_carrying():
-			continue
-
-		var player: FcPlayer = game.player_for(int(id))
-
-		if player == null or not player.is_alive():
-			gun.drop()
-			continue
-
-		gun.carry(player.muzzle_position(), player.aim_direction(), delta)
+	_guns_native.carry(_phys_guns, _grav_guns, game, FcPlayer.eye_height(), delta)
 
 
 ## The physics space the tools trace in, or null when there is none.

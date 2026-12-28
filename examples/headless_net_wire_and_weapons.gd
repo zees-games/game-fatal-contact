@@ -1,5 +1,7 @@
 extends "headless_net_client_views.gd"
 
+const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
+
 func _test_command_wire() -> void:
 	print("")
 	_section("[command wire]")
@@ -367,7 +369,7 @@ func _test_switch_keeps_counts(own: FcPlayerNet) -> void:
 	own.net_slot = other
 	own.net_magazine = rounds + 3
 	own.net_reserve = pool + 5
-	own._push_weapons()
+	own._apply.weapons(own, FcWeaponRoles.wire_ids())
 	_check(
 		held.magazine == rounds and arsenal.ammo().count(held.def.ammo_type) == pool,
 		"the last weapon's counts stay off the one in hand",

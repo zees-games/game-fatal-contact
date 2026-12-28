@@ -2,7 +2,6 @@ extends GSSpectatorHost
 
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
 const FcSpectate := preload("fc_spectate.gd")
 
@@ -50,6 +49,8 @@ var game: Node = null
 var _participant_ids: Array[int] = []
 var _participant_keys := PackedStringArray()
 ## The recheck interval the manager was last given; -1 before the first tick.
+## Ticks between two looks at every spectator's target when no death, spawn or departure asks for one.
+const RECHECK := 16
 var _recheck := -1
 
 
@@ -207,10 +208,10 @@ func tick(_delta: float) -> void:
 	advance_live()
 
 
-## `sv_spectate_events`, on a server and on a client alike.
+## On a server and on a client alike.
 func _follow_recheck() -> void:
-	if _recheck != FcSideLoops.spectate_recheck and manager != null:
-		_recheck = FcSideLoops.spectate_recheck
+	if _recheck != RECHECK and manager != null:
+		_recheck = RECHECK
 		# By name: a pinned gs-spectate without the property looks every tick.
 		manager.set(&"recheck_ticks", _recheck)
 

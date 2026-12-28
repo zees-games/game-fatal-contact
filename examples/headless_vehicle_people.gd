@@ -225,7 +225,7 @@ func _parity_still() -> void:
 	var quiet := GSFpsCommand.new()
 	var fire := GSWeaponCommand.new()
 	fire.buttons = 1
-	load("res://game/fc_vehicle_follow.gd")._quiet_into(move, quiet, held, fire)
+	ClassDB.instantiate(&"GSSimVehicleRider").still(move, quiet, held, fire)
 	var made: Array = [quiet.move, quiet.yaw, quiet.pitch, quiet.buttons, fire.slot, fire.yaw, fire.pitch, fire.buttons]
 	_check(made == [Vector2.ZERO, 71.0, 3.0, 0, 2, 12.0, 4.0, 0], "the still command keeps only the look", str(made))
 
@@ -332,18 +332,16 @@ func _parity_sound(car: Object) -> void:
 	var sounds: Dictionary = car.def.meta["audio"]
 	sounds["rotor"] = sounds["engine_idle"]
 	var both: Array = []
-	for native: bool in [true, false]:
-		script.native_mix = native
+	for _i in 2:  # gs-vehicle has no script mixer any more: two native ones must play the same
 		var audio: Node3D = script.new()
 		add_child(audio)
 		audio.global_position = car.node.global_position
 		audio.setup(car.def)
 		audio.set_ground(&"road")
 		both.append(audio)
-	script.native_mix = true
 	sounds.erase("rotor")
 	_check(both[0]._loops[7] != null, "the lent rotor loads")
-	_check(both[0]._mix != null and both[1]._mix == null, "vehicle sound mixes native by default")
+	_check(both[0]._mix != null and both[1]._mix != null, "vehicle sound mixes native")
 	var differ := PackedStringArray()
 	for step: Array in [[0.0, 0.0, false], [0.0, 1.0, true], [6.0, 1.0, true], [18.0, 1.0, true], [30.0, 0.2, true], [4.0, 0.0, false]]:
 		for i in 8:
@@ -357,7 +355,7 @@ func _parity_sound(car: Object) -> void:
 				if a.playing != b.playing or (a.playing and not (is_equal_approx(a.volume_db, b.volume_db) and is_equal_approx(a.pitch_scale, b.pitch_scale))):
 					differ.append("%s loop %d: %s %.3f %.3f, %s %.3f %.3f" % [step, loop, a.playing, a.volume_db, a.pitch_scale, b.playing, b.volume_db, b.pitch_scale])
 	_check(differ.is_empty() and both[0].played == both[1].played and not both[0].played.is_empty(),
-		"and plays what the script plays", "%s %s %s" % [both[0].played, both[1].played, differ.slice(0, 4)])
+		"and two mixers play the same", "%s %s %s" % [both[0].played, both[1].played, differ.slice(0, 4)])
 	for audio: Node3D in both:
 		audio.free()
 	await _ticks(1)
@@ -446,17 +444,18 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	car.body().linear_velocity = -car.node.global_basis.z * 12.0
 	car.meta["horn"] = 3
 	wire.pull(car, native, sent.riders)
-	sent._wire = null
-	sent.pull()
+	# The addon's own script is the reference; the horn and the riders are the game's.
+	sent._sync.pull(car, sent)
 	var differ := PackedStringArray()
 	for key: StringName in [&"net_position", &"net_orientation", &"net_speed", &"net_steering", &"net_health",
-			&"net_occupancy", &"net_horn"] + sent.riders:
+			&"net_occupancy"]:
 		var a: Variant = native.get(key)
 		var b: Variant = sent.values.get(key)
 		# The two quaternions are the same maths in two builds: equal to a float's last bit, not identical.
 		if not (a.is_equal_approx(b) if a is Quaternion else a == b):
 			differ.append("%s %s %s" % [key, a, b])
 	_check(differ.is_empty(), "what goes on the wire matches", ", ".join(differ))
+	_check(native.get(&"net_horn") == 3, "the horn goes along", str(native.get(&"net_horn")))
 	car.body().linear_velocity = Vector3.ZERO
 	var at: Transform3D = car.node.global_transform
 	var health: float = car.health
@@ -478,7 +477,7 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	sent.free()
 
 
-## Everybody on a mounted gun has both hands on its grips wherever it points, by gs-sim and by the script, and
+## Everybody on a mounted gun has both hands on its grips wherever it points, and
 ## stands or sits where a body fits; a rider without one holds nothing.
 func _test_gunners() -> void:
 	game.add_player(MAN, "Man")
@@ -523,9 +522,9 @@ func _test_gunners() -> void:
 				await _ticks(2)
 				_check(veh.board(man, vehicle, &"front_passenger"), "humvee: a passenger boards")
 				man.present(1.0 / 60.0)
-				view._pose_rider(MAN, man, vehicle, &"front_passenger")
+				view._draw.pose_rider(MAN, man, vehicle, &"front_passenger")
 				man.present(1.0 / 60.0)
-				_check(not man.held_may_show() and man.figure.hold == 0 and not view._hands.has(MAN), "humvee: a passenger holds no gun", "hold %s" % man.figure.hold)
+				_check(not man.held_may_show() and man.figure.hold == 0 and not view._draw.has_hands(MAN), "humvee: a passenger holds no gun", "hold %s" % man.figure.hold)
 			veh.ask(MAN, 0)
 			await _ticks(2)
 	var _reset := FcTeamBodies.register("", "")
@@ -543,11 +542,11 @@ func _jolts(view: Node, vehicle: Object) -> void:
 	view._held = load("res://game/fc_vehicle_readout.gd").seat_state(game, vehicle, &"gunner")
 	view._rounds = 0
 	view._camera._kick = 0.0
-	view._update(veh, vehicle, 0.0, camera)
+	view._walk.update(view, veh, vehicle, 0.0, camera, load("res://game/fc_vehicle_input.gd"))
 	var still: float = view._camera._kick
 	for i in mounts._ammo.size():
 		mounts._ammo[i] -= 1
-	view._update(veh, vehicle, 0.0, camera)
+	view._walk.update(view, veh, vehicle, 0.0, camera, load("res://game/fc_vehicle_input.gd"))
 	_check(still == 0.0 and view._camera._kick > 0.0, "a shot jolts the gunner's view",
 			"%s then %s" % [still, view._camera._kick])
 	mounts._ammo = rounds.duplicate()
@@ -600,7 +599,7 @@ func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void
 	var pitch: Node3D = vehicle.node.get_node(NodePath(str(row.pitch_path)))
 	var sk: Skeleton3D = man.figure.skeleton()
 	var centre := deg_to_rad(float(row.get("yaw_center_deg", 0.0)))
-	var worst := [0.0, 0.0]
+	var worst := 0.0
 	var short := -1.0
 	var shortest := ""
 	var facing := 0.0
@@ -611,36 +610,32 @@ func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void
 		for tip: float in [0.0, float(row.pitch_max_deg), float(row.pitch_min_deg)]:
 			yaw.rotation.y = centre + deg_to_rad(turn)
 			pitch.rotation.x = deg_to_rad(tip)
-			for script: int in 2:
-				for i in 20:
-					man.present(1.0 / 60.0)
-					view._pose_rider(MAN, man, vehicle, &"gunner")
-					if script == 1 and view._hands.has(MAN) and view._hands[MAN].native != null:
-						view._hands[MAN].native = null
-				var hands: Object = view._hands.get(MAN)
-				if hands == null or hands.skeleton == null:
-					continue
+			for i in 20:
+				man.present(1.0 / 60.0)
+				view._draw.pose_rider(MAN, man, vehicle, &"gunner")
+			var grips: PackedVector3Array = view._draw.grips(MAN)
+			if grips.size() == 2:
 				solved += 1
+				var arms: PackedInt32Array = view._draw.arms(MAN)
 				for side in 2:
 					var bone := sk.find_bone("Middle1.R" if side == 0 else "Middle1.L")
 					var at: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bone).origin
 					# An arm too short for the gun points at the grip, straight out.
-					var bones: PackedInt32Array = hands._arms.slice(side * 3, side * 3 + 3)
-					var from: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[0]).origin
-					var elbow: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[1]).origin
+					var from: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, arms[side * 3]).origin
+					var elbow: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, arms[side * 3 + 1]).origin
 					var arm := from.distance_to(elbow) + elbow.distance_to(at)
-					var needed := from.distance_to(hands.grip_at(side))
+					var needed := from.distance_to(grips[side])
 					if needed - arm > short:
 						short = needed - arm
 						var into: Transform3D = vehicle.node.global_transform.affine_inverse()
-						shortest = "yaw %d pitch %d side %d, shoulder %s, grip %s" % [turn, tip, side, into * from, into * hands.grip_at(side)]
-					worst[script] = maxf(worst[script], at.distance_to(hands.grip_at(side)) - maxf(needed - arm, 0.0))
-				view._hands.erase(MAN)
+						shortest = "yaw %d pitch %d side %d, shoulder %s, grip %s" % [turn, tip, side, into * from, into * grips[side]]
+					worst = maxf(worst, at.distance_to(grips[side]) - maxf(needed - arm, 0.0))
+				view._draw.forget(MAN)
 			if row.yaw_path == str(vehicle.def.get_seat(&"gunner").attach_path):
 				var ahead: Vector3 = yaw.global_basis.z.normalized()
 				facing = maxf(facing, rad_to_deg(ahead.angle_to(man.body_mesh.global_basis.z.normalized())))
-	_check(solved == 18, "%s: the gunner's arms are solved" % id, "%d of 18" % solved)
-	_check(worst[0] < 0.03 and worst[1] < 0.03, "%s: both hands stay on the grips" % id, "worst %.3f m, by script %.3f m" % worst)
+	_check(solved == 9, "%s: the gunner's arms are solved" % id, "%d of 9" % solved)
+	_check(worst < 0.03, "%s: both hands stay on the grips" % id, "worst %.3f m" % worst)
 	_check(short < 0.0 or id.begins_with("stand-in"), "%s: the grips are within the arms' reach" % id, "%.3f m short at %s" % [short, shortest])
 	_check(facing < 2.0, "%s: a standing gunner turns with the gun" % id, "%.1f degrees off" % facing)
 	_check(not man.held_may_show() and man.figure.hold == 0, "%s: with no gun of their own" % id, "hold %s" % man.figure.hold)

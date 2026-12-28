@@ -2,11 +2,11 @@ extends "headless_net_base.gd"
 
 ## 5002df3 / 10daeef: both ends of a predicted player go on from the float32 copy of the state, a bot does not.
 ## EXPECTED_CHECKS is this suite's own total (the base class's CHECKS belongs to headless_net).
-const EXPECTED_CHECKS := 57
+const EXPECTED_CHECKS := 56
 const EXPECTED_SECTIONS := 4
 const FcNetPullOwn := preload("../game/fc_net_pull_own.gd")
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
-## Pulls compared between the script and the one gs-sim call, each from its own state.
+## Pulls of the predicted player, each from its own state.
 const OWN_PULLS := 200
 
 
@@ -29,7 +29,7 @@ func _run() -> void:
 	_test_bot_stays_unrounded(bot_session)
 	_test_peer_owned_rounds_identically()
 	_test_replay_stays_consistent()
-	_test_own_pull_matches_script()
+	_test_own_pull_is_one_call()
 
 	OS.remove_logger(errors)
 	var seen := errors.seen()
@@ -125,37 +125,11 @@ func _test_replay_stays_consistent() -> void:
 	_done()
 
 
-## The replicated fields and the state's own numbers, which is everything a pull writes.
-func _pulled(net: FcPlayerNet, names: PackedStringArray) -> Array:
-	var out := []
-	for field in names:
-		var value: Variant = net.get(field)
-		out.append(value.duplicate() if value is PackedFloat32Array else value)
-	var state := net.player.controller.state
-	out.append_array([state._f.duplicate(), state.stamina, state.stamina_delay_left])
-	return out
-
-
-func _put_back(net: FcPlayerNet, names: PackedStringArray, was: Array) -> void:
-	for i in names.size():
-		net.set(names[i], was[i])
-	var state := net.player.controller.state
-	state._f = was[names.size()].duplicate()
-	state.stamina = was[names.size() + 1]
-	state.stamina_delay_left = was[names.size() + 2]
-	state.mark_dirty()
-
-
-func _test_own_pull_matches_script() -> void:
+func _test_own_pull_is_one_call() -> void:
 	print("")
-	_section("[the predicting client's pull is one gs-sim call, to the bit the script's]")
+	_section("[the predicting client's pull is one gs-sim call, and the state goes on from its copy]")
 	var session := int(_clients[2]["session"])
 	var net: FcPlayerNet = (_clients[2]["bridge"] as FcNetBridge).behaviour_for(session)
-	var names := PackedStringArray()
-	for property in net.get_property_list():
-		if str(property.name).begins_with("net_") and property.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
-			names.append(property.name)
-	_check(names.size() > 20, "every replicated field is compared", str(names.size()))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1227
 	var state := net.player.controller.state
@@ -177,26 +151,16 @@ func _test_own_pull_matches_script() -> void:
 		rig.fire_seq += i % 2
 		if slot != null:
 			slot.magazine = rng.randi() % 30
-		var before := _pulled(net, names)
-		FcNetPullOwn.native = null  # the script pull
-		net.pull()
-		var script := _pulled(net, names)
-		_put_back(net, names, before)
-		FcNetPullOwn.native = own
-		net.net_carry = -7
-		net.net_carry_hi = -7
-		if own != null and own.run(net, FcWeaponRoles.wire_ids(), FcPlayerNet.hold_subquantum, GSFpsNetSync.timer_scale):
+		if own.run(net, FcWeaponRoles.wire_ids(), FcPlayerNet.hold_subquantum, GSFpsNetSync.timer_scale):
 			native += 1
-		else:
-			net.pull()
-		var got := _pulled(net, names)
-		for k in got.size():
-			if apart.is_empty() and var_to_bytes(got[k]) != var_to_bytes(script[k]):
-				apart = "pull %d, %s: %s, script %s" % [i, names[k] if k < names.size() else "state", got[k], script[k]]
-	_check(apart.is_empty(), "the fields and the state are the script's", apart)
-	var here := own != null
-	_check(native == (OWN_PULLS if here else 0), "every pull ran in the one call" if here else "this gs-sim has no GSSimOwnPull.run: script",
-		"%d of %d" % [native, OWN_PULLS])
+		var copy := net.net_exact
+		if apart.is_empty() and (copy.size() != FcPlayerNet.EXACT_FLOATS or net.net_position != state.position
+				or Vector3(copy[0], copy[1], copy[2]) != state.position or Vector3(copy[3], copy[4], copy[5]) != state.velocity
+				or float(copy[7]) != state.time_since_grounded or float(copy[11]) != state.stamina
+				or (slot != null and net.net_magazine != slot.magazine)):
+			apart = "pull %d: %s, %s" % [i, copy, state.position]
+	_check(apart.is_empty(), "the copy, the fields and the state agree", apart)
+	_check(native == OWN_PULLS, "every pull ran in the one call", "%d of %d" % [native, OWN_PULLS])
 	_done()
 
 ## Counts the engine's own errors while installed (mg-smash-copter's dedicated suite has the

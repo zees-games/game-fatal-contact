@@ -7,7 +7,7 @@ const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
 ## The native motor (cvar `sv_trace_mirror`) colliding against gs-sim's collision mirror instead of the physics space: the same bodies, inputs and
 ## start on the same solid, ticked once against Godot Physics and once against the mirror, the whole tick native both times. Bodies stand at the map's
-## spawns and run seeded random commands (as motor_native_tick_parity) and scripted bot-like ones (run a heading, strafe-jump, turn at walls).
+## spawns and run seeded random commands (seeded) and scripted bot-like ones (run a heading, strafe-jump, turn at walls).
 
 const SEED := 20261127
 const BODIES := 12
@@ -153,9 +153,6 @@ func _row(r: Array) -> String:
 
 
 func _motor(mirror: Object) -> GSFpsMotor:
-	GSFpsPhysicsBody.native_enabled = true
-	GSFpsMotor.native_tick = true
-	GSFpsMotor.native_full = true
 	var body := GSFpsPhysicsBody.for_node(_anchor)
 	var _on := FcTraceMirror.bind_body(body, mirror)
 	return GSFpsMotor.new(FcPlayerTunables.make(), body)
@@ -287,7 +284,7 @@ func _bench(mirror: Object, starts: PackedVector3Array) -> void:
 			"mirror" if way == 1 else "space ", per, BENCH_BODIES, per / BENCH_BODIES])
 
 
-## Seeded commands: random ones (as motor_native_tick_parity), or [param scripted] bot-like runs: a heading held
+## Seeded commands: random ones (seeded), or [param scripted] bot-like runs: a heading held
 ## for a second or two with sprint, strafe-jumps, a crouch now and then, a sharp turn.
 func _stream(seed: int, scripted: bool) -> Array[GSFpsCommand]:
 	var rng := RandomNumberGenerator.new()

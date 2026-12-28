@@ -14,14 +14,10 @@ const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
 const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
-const FcPlayerRow := preload("fc_player_row.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterGuns := preload("fc_roster_guns.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
-const FcSettledPass := preload("fc_settled_pass.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
-const FcWalkSpans := preload("fc_walk_spans.gd")
 const Batch: Script = preload("res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd")
 
 ## By path: a gs-profiler older than its lanes simply has no such section.
@@ -51,7 +47,7 @@ static func rows() -> Array[Dictionary]:
 		out.append({"lane": "phase " + id, "native": FcNativePhases.native_calls[i], "script": FcNativePhases.script_calls[i],
 			"why": why.get(id, [])})
 	var us := FcNativePhases.native_us
-	out.append({"lane": "roster fill", "native": FcRosterFill.calls, "script": maxi(FcNativeTick.player_calls - FcRosterFill.calls, 0),
+	out.append({"lane": "roster fill", "native": FcPlayerPass.fill_calls, "script": maxi(FcNativeTick.player_calls - FcPlayerPass.fill_calls, 0),
 		"usec": us[FcNativePhases.US_FILL], "why": _fill_why()})
 	out.append({"lane": "player start rows", "native": FcPlayerPass.fill_calls, "script": 0, "why": []})
 	out.append({"lane": "roster turn", "native": FcRosterTurn.taken, "script": FcRosterTurn.refused, "why": _turn_why()})
@@ -77,14 +73,10 @@ static func print_bench_end(tick: Object) -> void:
 	var head := FcPostHeadPass.counters(tick)
 	print("FC_NATIVE_TURNS " + " ".join([  # check-logging: allow print (bench end line)
 		"heads=%d/%d" % [head.x, FcPlayerBody.head_script], "head_misses=%d" % head.y, "head_fast=%d" % FcPlayerBody.head_fast,
-		"guns=%d" % FcRosterGuns.ended, "clock_skips=%d" % FcPlayerRow.clock_skips,
+		"guns=%d" % FcRosterGuns.ended,
 		"vitals=%d" % FcNativeVitals.steps, "leave=%d/%d" % [FcRosterLeave.taken, FcRosterLeave.refused],
-		"settled=%d" % FcSettledPass.turns, "quiet=%d" % FcSettledPass.quiets,
-		"spans=%d" % FcWalkSpans.taken, "spans_quiet=%d" % FcWalkSpans.quiet_taken,
-		"lean=%d" % FcWalkRows.left_lean, "lean_quiet=%d" % FcWalkRows.quiet_lean, "walk_ticks=%d" % FcWalkRows.passes,
-		"spread=%d/%d" % [FcSpreadPass.ticks + FcSpreadPass.due_ticks, FcSpreadPass.declines],
-		"hull_rows=%d" % FcHullGrid.batch_rows, "hull_faults=%d" % FcHullGrid.batch_faults,
-		"proj_ticks=%d" % FcBotContacts.proj_ticks]))
+		"spans=%d" % FcWalkRows.taken, "lean_quiet=%d" % FcWalkRows.quiet_lean, "walk_ticks=%d" % FcWalkRows.passes,
+		"hull_rows=%d" % FcHullGrid.batch_rows, "hull_faults=%d" % FcHullGrid.batch_faults]))
 
 
 ## Phase id -> why it may run in script: the phase report's own reason, then every switch of the phase that is off.
@@ -116,19 +108,13 @@ static func _said(why: Array, line: String) -> bool:
 
 static func _fill_why() -> Array[String]:
 	var why: Array[String] = []
-	if not FcRosterFill.enabled:
-		why.append("sv_native_fill 0")
 	if not GSSim.has(&"roster_fill"):
 		why.append("gs-sim has no GSSimRosterFill")
-	if FcNativeTick.player_calls > FcRosterFill.calls and why.is_empty():
-		why.append("a surf map's rides or the activity lane being off, at those ticks")
 	return why
 
 
 static func _turn_why() -> Array[String]:
 	var why: Array[String] = []
-	if not FcRosterTurn.enabled:
-		why.append("sv_native_turn_roster 0")
 	if not GSSim.has(&"roster_turn"):
 		why.append("gs-sim has no GSSimRosterTurn")
 	if FcPlayerBody.head_verify:
@@ -145,8 +131,6 @@ static func _controller(lane: String, native: String, all: String, usec: String)
 	var script := maxi(int(Batch.get(all)) - ran, 0)
 	var out := {"lane": lane, "native": ran, "script": script,
 		"why": _left_why() if script > 0 else []}
-	if not Batch.get(&"native_roster"):
-		out["why"] = ["GSFpsControllerBatch.native_roster is off"]
 	var spent: Variant = Batch.get(usec)
 	if spent != null:
 		out["usec"] = int(spent)

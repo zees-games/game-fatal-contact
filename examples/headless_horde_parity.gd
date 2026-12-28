@@ -16,7 +16,7 @@ const BOTS := 6
 const SECONDS := 12.0
 
 const SECTIONS := 2
-const CHECKS := 11
+const CHECKS := 10
 
 var _entered := 0
 var _completed := 0
@@ -39,7 +39,6 @@ func _test_classes() -> void:
 	_entered += 1
 	for cls: StringName in [&"GSSimPlayerState", &"GSSimLivingPlayers", &"GSSimDirectorStress"]:
 		_check(ClassDB.class_exists(cls), "gs-sim has %s" % cls)
-	_check(FcSideLoops.rows_marked(), "the motor marks its rows (gs_player_controller)")
 	_check(GSAddonApi.build_level("gs_npc") >= 16, "gs-npc takes its candidates as rows")
 	_check(GSAddonApi.build_level("gs_npc_ai_director") >= 5, "gs-npc-ai-director takes its players as rows")
 	_completed += 1

@@ -42,17 +42,16 @@ func _run() -> void:
 	_report()
 
 
-## follow_team_bodies: with the native list and with the script loop the same bodies end up judged for the same side, and the library
-## must have `follow_changes` (so a box that loads an old library fails here rather than running the script twice).
+## follow_team_bodies: the change-driven pass judges the same bodies for the same side as asking every frame, and then rests.
 class Spy:
 	extends FcPlayer
 	var asked := 0
 
+	func is_alive() -> bool:
+		return true
+
 	func follow_team_body() -> void:
-		if _team_judged == Vector2i(team, FcTeamBodies.version):
-			return
 		asked += 1
-		_team_judged = Vector2i(team, FcTeamBodies.version)
 
 
 func _spies() -> Array:
@@ -60,6 +59,8 @@ func _spies() -> Array:
 	for i in 40:
 		var p := Spy.new()
 		add_child(p)
+		p.body_mesh = Node3D.new()
+		p.add_child(p.body_mesh)
 		p.global_position = Vector3(i * 3.0, 0.0, 0.0)
 		out.append(p)
 	return out
@@ -68,11 +69,6 @@ func _spies() -> Array:
 func _follow_parity() -> void:
 	var a := _spies()
 	var b := _spies()
-	var c := _spies()
-	FcPlayer.classify_crowd(a, Vector3.ZERO, Vector3.FORWARD, [])
-	var have: bool = FcPlayer._crowd_lod != null and FcPlayer._crowd_lod.has_method(&"follow_changes")
-	_check(have, "the loaded gs-sim library has GSSimPresentLod.follow_changes (marker: native build in use)")
-	var was := FcPlayer.follow_native
 	var was_events := FcPlayer.follow_events
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
@@ -81,27 +77,21 @@ func _follow_parity() -> void:
 			var t := rng.randi_range(0, 2)
 			a[i].team = t
 			b[i].team = t
-			c[i].team = t
 		FcTeamBodies.version += round_at % 2
 		FcPlayer.follow_events = false
-		FcPlayer.follow_native = true
 		FcPlayer.follow_team_bodies(a)
-		FcPlayer.follow_native = false
-		FcPlayer.follow_team_bodies(b)
 		FcPlayer.follow_events = true
-		FcPlayer.follow_team_bodies(c)
+		FcPlayer.follow_dirty = true
+		FcPlayer._team_follow = null
+		FcPlayer.follow_team_bodies(b)
 		var settled := not FcPlayer.follow_dirty
-		FcPlayer.follow_team_bodies(c)
-		var same := true
-		var same_events := settled
+		FcPlayer.follow_team_bodies(b)
+		var same := settled
 		for i in 40:
-			same = same and a[i].asked == b[i].asked and a[i]._team_judged == b[i]._team_judged
-			same_events = same_events and c[i].asked == b[i].asked and c[i]._team_judged == b[i]._team_judged
-		_check(same, "follow round %d: native list judges the same bodies as the script loop" % round_at)
-		_check(same_events, "follow round %d: the change-driven pass judges the same bodies and then rests" % round_at)
-	FcPlayer.follow_native = was
+			same = same and a[i].asked > 0 and b[i].asked == round_at + 1
+		_check(same, "follow round %d: every body is judged, and a settled pass rests" % round_at)
 	FcPlayer.follow_events = was_events
-	for p: FcPlayer in a + b + c:
+	for p: FcPlayer in a + b:
 		p.free()
 
 

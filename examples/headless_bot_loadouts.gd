@@ -6,6 +6,7 @@ const FcContent := preload("../game/fc_content.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const FcRosterBots := preload("../game/fc_roster_bots.gd")
 
 ## Bot loadouts: the profiles load and fit the owner's rules, draws follow the weights, `sv_bot_loadouts` and the difficulty narrow them, a seed repeats them, and the kit a bot
 ## draws is the gun it spawns holding and fires. [codeblock]
@@ -279,7 +280,7 @@ func _fight() -> void:
 	_done()
 
 
-## What [method FcBots.gun_for] gets wrong for an smg bot, or "".
+## What gs-sim's `gun_for` gets wrong for an smg bot, or "".
 func _gun_choices(bot: FcPlayer) -> String:
 	if bot == null or not bot.is_alive():
 		return "the bot is dead"
@@ -292,9 +293,12 @@ func _gun_choices(bot: FcPlayer) -> String:
 	var _e := arsenal.equip(smg)
 	if arsenal.current_slot() != smg:
 		return "the smg is not held"
-	if FcBots.gun_for(arsenal, 8.0) != 0:
+	var native := FcRosterBots.new().ready()
+	if native == null:
+		return "gs-sim has no GSSimRosterBots"
+	if int(native.gun_for(arsenal, 8.0)) != 0:
 		return "it drops the smg at 8 m"
-	var far := FcBots.gun_for(arsenal, 100000.0)
+	var far: int = native.gun_for(arsenal, 100000.0)
 	if far == smg:
 		return "it keeps the smg out of reach"
 	return ""

@@ -1,12 +1,14 @@
 extends RefCounted
 ## The hulls a lag-compensated mover stops at, in one gs-sim call: on a client over [method FcHullNear.between]'s rows, on the
 ## server over the hull grid's candidates off the lag-compensation ring. Both also give each hull the height the player had
-## where the mover saw their feet; the script loop (a game with its own hooks or body rules, an older library) gives the present one.
+## where the mover saw their feet. A game with its own hooks or body rules is walked by `GSSimFcHulls`, which asks them.
 
 const FcGame := preload("fc_game.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 
 const GAME_HOOKS: PackedStringArray = ["_add_hull_at"]
+## The hook that makes gs-sim's walk ask the game for each player.
+const WALK_HOOKS: PackedStringArray = ["_add_hull"]
 const RULE_HOOKS: PackedStringArray = ["blocks"]
 ## What [method lagged] answers in place of, on the game and on the bridge that set [member FcGame.remote_feet_fn].
 const LAGGED_HOOKS: PackedStringArray = ["_add_hull", "unlag_position_at", "unlag_position_between", "unlag_crouch_at", "unlag_crouch_between"]
@@ -15,6 +17,10 @@ const BRIDGE := "fc_net_bridge_late.gd"
 
 ## Cvar `cl_hull_rows`: 0 reads each row in script.
 static var enabled := true
+
+## A game defines [code]_add_hull[/code] or [code]_add_hull_at[/code] again, so [code]GSSimFcHulls[/code] calls it.
+var add_hooked := false
+var row_hooked := false
 
 var _native: Object = null
 var _game: Object = null
@@ -28,6 +34,8 @@ var _bridge_hooked := false
 
 func _init(game: Object) -> void:
 	_game = game
+	add_hooked = GSNativeHooks.overridden(game, FcGame, WALK_HOOKS, "hull walk")
+	row_hooked = GSNativeHooks.overridden(game, FcGame, GAME_HOOKS, "hull rows")
 	if not GSSim.has(&"hull_rows"):
 		FcNativePhases.warn_lacks("cl_hull_rows", "GSSimHullRows")
 	elif not GSNativeHooks.overridden(game, FcGame, GAME_HOOKS, "hull rows"):
@@ -40,6 +48,14 @@ func _init(game: Object) -> void:
 # hot-script: hook whether the game's own body rules answer, so gs-sim may not
 func ready(rules: GSPlayerBodyRules) -> bool:
 	return enabled and _native != null and not GSNativeHooks.overridden(rules, GSPlayerBodyRules, RULE_HOOKS, "hull rows")
+
+
+## What answers whether two players block each other: the rules' pair rule, or their own [code]blocks[/code] where a game
+## defines it again.
+func pair_of(rules: GSPlayerBodyRules) -> Callable:
+	if GSNativeHooks.overridden(rules, GSPlayerBodyRules, RULE_HOOKS, "hull rows"):
+		return Callable(rules, &"blocks")
+	return rules.pair_fn
 
 
 ## The hulls player [param id] at [param me_at] stops at, of [param rows].

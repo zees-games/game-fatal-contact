@@ -13,19 +13,13 @@ extends "fc_ride_source.gd"
 const FcContent := preload("fc_content.gd")
 const FcBots := preload("fc_bots.gd")
 const FcSurf := preload("fc_surf.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 const KIND := "ride"
 
-## A recorded ride shorter than this, metres, is a hop between neighbouring floors.
-const MIN_RIDE_METRES := 40.0
-## How long a rider stays on one island before the ride ends there, seconds; a rider crossing a ledge or
-## skidding over a rim on the way down is not there that long.
+## How long a rider stays on one island before the ride ends there, seconds. [code]ride_watch.rs[/code] in GameSpice Sim
+## decides it and must hold the same number.
 const SETTLE_SECONDS := 0.3
-## Rising faster than this, m/s, off the ground is still in the air, however close a floor is.
-const AIRBORNE_RISE := 0.5
-
-## A step further than this in one tick is a teleport, and ends the recording.
-const JUMPED := 6.0
 
 ## What a hand-planned ride is worth in the book until it is measured.
 const SEED_SCORE := 0.5
@@ -43,22 +37,6 @@ class ReplayCourse:
 	func event_at(state: Variant) -> int:
 		return current.event_at(state) if current != null else EVENT_NONE
 
-
-## One player's place in the stretch of play being watched.
-class Track:
-	extends RefCounted
-	var island: int = -1
-	var riding: bool = false
-	var from_island: int = -1
-	var from_pos: Vector3 = Vector3.ZERO
-	var last_pos: Vector3 = Vector3.INF
-	var pre_pos: Vector3 = Vector3.ZERO
-	var pre_vel: Vector3 = Vector3.ZERO
-	var pre_state: GSFpsState = null
-	var ticks: int = 0
-	## The island the rider is coming to rest on and for how many ticks, while a ride ends.
-	var landing: int = -1
-	var settled: int = 0
 
 var game: Object = null
 var demo: GSBotDemoConfig = null
@@ -81,7 +59,12 @@ var harvested: int = 0
 ## Why stretches were thrown away: reason -> count.
 var why_not: Dictionary[String, int] = {}
 
-var _tracks: Dictionary[int, Track] = {}
+## Who is riding: gs-sim notes every player before the tick and follows its ride after its turn
+## ([code]GSSimFcWholeTurn[/code] asks it), and calls the [code]ride_*[/code] methods here. Null without the library: no recording.
+var watch: RefCounted = null
+## [code]GSSimFcRides[/code]: the tick's and the frame's work.
+var _native: RefCounted = null
+
 var _courses: Dictionary = {}
 var _floors: Dictionary[int, int] = {}
 var _replay_course: ReplayCourse = null
@@ -139,6 +122,8 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 	book = GSBotRideBook.new(ride_config)
 	rng = GSRandomStream.new(ride_config.seed)
 	_replay_course = ReplayCourse.new()
+	watch = FcSideLoops.make_native(&"GSSimFcRideWatch", &"before")
+	_native = FcSideLoops.make_native(&"GSSimFcRides", &"begin_tick")
 	return GSResult.success(self)
 
 
@@ -146,7 +131,8 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 func set_map(p_map: FcSurf.FcMap, p_nav: GSBotNav) -> void:
 	map = p_map
 	nav = p_nav
-	_tracks.clear()
+	if watch != null:
+		watch.clear()
 	_courses.clear()
 	_floors.clear()
 	_edge_keys.clear()
@@ -176,161 +162,67 @@ func release() -> void:
 	game = null
 	nav = null
 	map = null
-	_tracks.clear()
+	if watch != null:
+		watch.clear()
 	_courses.clear()
 
 
 ## True while recording would happen now.
 func is_on() -> bool:
-	return recorder != null and recorder.is_on() and nav != null and nav.is_ready()
+	return recorder != null and watch != null and recorder.is_on() and nav != null and nav.is_ready()
 
 
 # --- Recording -----------------------------------------------------------------------
 
-## Follows the game's map and the bots' mesh, and hands bots the recorded rides once the surf cache is linked.
-func _sync() -> void:
-	var current := game.get(&"map") as FcSurf.FcMap
-	if current == null or not current.is_imported() or not recorder.config.record:
-		return
-	var world := FcBots.world_for(game)
-	var mesh := world.nav_for_rides()
-	if mesh == null:
-		return
-	if mesh != nav or current != map:
-		set_map(current, mesh)
-	# warm() is false while the edge search is still sliced, when the surf is not loaded yet.
-	if mesh.is_ready() and not _attached and world.warm():
-		_attached = true
-		var surf := world.surf_for_map()
-		if surf != null:
-			(surf as FcSurf).rides = self
-			attach_surf(surf)
+## The bots' world, for [code]GSSimFcRides[/code].
+func _world() -> Object:
+	return FcBots.world_for(game)
 
-## Once a tick, before the players' loop: what [method before] does first for every player (follow the map and the
-## bots' mesh), done once, then whether the rides record ([method is_on]). Nothing in the loop changes either, so
-## [method before_synced] per player after it is [method before] per player.
+
+## Once a tick, before the players' loop: follows the map and the bots' mesh, then answers whether the rides record
+## ([method is_on]).
 func begin_tick() -> bool:
-	if recorder == null:
+	return _native != null and _native.call(&"begin_tick", self)
+
+
+## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
+## stands, which is what its command is judged from.
+func before_all(ids: Array, players: Dictionary) -> void:
+	watch.before(ids, players)
+
+
+## Player [param id] left an island, from the standing state [param from]: whether its ride is being recorded.
+func ride_began(id: int, from: GSFpsState) -> bool:
+	if not recorder.begin(id, KIND, "", encode_state(from)).ok:
 		return false
-	_sync()
-	return is_on()
+	begun += 1
+	return true
 
 
-## Before [param player] simulates a tick: where it stands, which is what its command is judged from.
-func before(id: int, player: Object) -> void:
-	if recorder == null:
-		return
-	_sync()
-	if not is_on():
-		return
-	before_synced(id, player)
-
-
-## [method before] for a tick whose [method begin_tick] answered true.
-func before_synced(id: int, player: Object) -> void:
-	var state: GSFpsState = player.controller.state
-	var t := _track(id)
-	t.pre_pos = state.position
-	t.pre_vel = state.velocity
-	if not t.riding:
-		t.pre_state = state.duplicate_state()
-
-
-## After [param player] simulated [param command] on [param tick]: begins, extends, ends or drops a ride.
-func after(id: int, player: Object, command: GSFpsCommand, tick: int) -> void:
-	if not is_on():
-		return
-	var t := _track(id)
-	var state: GSFpsState = player.controller.state
-	if player.has_meta(&"bot"):
-		_tracks.erase(id)
-		return
-	if not bool(player.call(&"is_alive")) or (t.last_pos != Vector3.INF and state.position.distance_to(t.last_pos) > JUMPED):
-		_drop(id, t, "moved or died")
-		t.island = -1
-	t.last_pos = state.position
-	var grounded := state.is_grounded()
-	var here := nav.island_at(state.position, 1.0)
-	if t.riding:
-		_extend(id, t, state, command, tick, grounded, here)
-	elif grounded and here >= 0:
-		t.island = canonical(here)
-	elif not grounded and t.island >= 0 and here < 0:
-		# From the standing state before this tick, so the run-off is in the recording and a bot replaying it starts on the ground too.
-		var begun_res := recorder.begin(id, KIND, "", encode_state(t.pre_state if t.pre_state != null else state))
-		if begun_res.ok:
-			t.riding = true
-			t.from_island = t.island
-			t.from_pos = t.pre_pos
-			t.ticks = 0
-			t.landing = -1
-			t.settled = 0
-			begun += 1
-			_extend(id, t, state, command, tick, grounded, here)
-
-
-func _extend(id: int, t: Track, state: GSFpsState, command: GSFpsCommand, tick: int, grounded: bool, here: int) -> void:
-	t.ticks += 1
-	var obs := PackedFloat32Array([t.pre_pos.x, t.pre_pos.y, t.pre_pos.z, t.pre_vel.x, t.pre_vel.y, t.pre_vel.z])
-	var act := PackedFloat32Array([command.yaw, command.move.x, command.move.y, 1.0 if command.is_pressed(GSFpsCommand.BUTTON_JUMP) else 0.0])
-	var _kept := recorder.sample(id, obs, act, tick)
-	var bounds: AABB = map.bounds
-	var lost := state.position.y < bounds.position.y - FcSurf.FALL_OUT_DEPTH or float(t.ticks) / tick_rate > FcSurf.RIDE_SECONDS
-	for pit: Dictionary in map.pits:
-		if (pit["box"] as AABB).has_point(state.position):
-			lost = true
-	if lost:
-		_drop(id, t, "fell, pit or timed out")
-		return
-	# Standing, or nearly (the course's own rule): a slope the motor slides down is a landing too. Unlike the course, which only asks about its landing, the recorder asks about every floor on the way, so
-	# it also wants the rider over the island seen from above (the nearest-polygon reach takes a rider on the ramp beside a ledge), not rising, and still there SETTLE_SECONDS on: ski_2's riders cross
-	# island 33 (a 1 m strip atop a ramp) on every line down, and skid over island 9's rim into the pit, island 3.
-	var down := nav.island_at(state.position, 0.6)
-	if down >= 0 and not nav.on_island(down, state.position, 0.6):
-		down = -1
-	if down < 0 or not (grounded or (state.velocity.y > -FcSurf.LANDED_FALL and state.velocity.y < AIRBORNE_RISE)):
-		t.settled = 0
-		return
-	var to := canonical(down)
-	if to != t.landing:
-		t.landing = to
-		t.settled = 0
-	t.settled += 1
-	if t.settled < ceili(SETTLE_SECONDS * tick_rate):
-		return
-	t.landing = -1
-	t.settled = 0
-	t.riding = false
-	if to == t.from_island or t.from_pos.distance_to(state.position) < MIN_RIDE_METRES:
-		recorder.cancel(id)
-		discarded += 1
-		var reason := "same floor" if to == t.from_island else "short"
-		why_not[reason] = int(why_not.get(reason, 0)) + 1
-	else:
-		var key := "%d>%d" % [t.from_island, to]
-		if recorder.end(id, "landed", key).ok:
-			kept += 1
-			_dirty[key] = true
-		else:
-			discarded += 1
-			why_not["not kept"] = int(why_not.get("not kept", 0)) + 1
-	t.island = to
-
-
-func _drop(id: int, t: Track, reason: String) -> void:
-	if t.riding:
-		discarded += 1
-		why_not[reason] = int(why_not.get(reason, 0)) + 1
-	t.riding = false
+## Player [param id]'s ride came to nothing.
+func ride_dropped(id: int, reason: String) -> void:
 	recorder.cancel(id)
+	_discard(reason)
 
 
-func _track(id: int) -> Track:
-	var t: Track = _tracks.get(id)
-	if t == null:
-		t = Track.new()
-		_tracks[id] = t
-	return t
+## Player [param id] came to rest on floor [param to] after a ride from floor [param from]; [param far] when it is
+## more than a hop between neighbouring floors.
+func ride_ended(id: int, from: int, to: int, far: bool) -> void:
+	if to == from or not far:
+		recorder.cancel(id)
+		_discard("same floor" if to == from else "short")
+		return
+	var key := "%d>%d" % [from, to]
+	if recorder.end(id, "landed", key).ok:
+		kept += 1
+		_dirty[key] = true
+	else:
+		_discard("not kept")
+
+
+func _discard(reason: String) -> void:
+	discarded += 1
+	why_not[reason] = int(why_not.get(reason, 0)) + 1
 
 
 ## The island that names [param island]'s floor: a floor a kerb splits is one place to a rider.
@@ -496,16 +388,8 @@ static func decode_state(data: Dictionary) -> GSFpsState:
 
 ## Call every frame: writes the recorder's queue, and when a key has new recordings replays them a slice at a time.
 func process(delta: float) -> void:
-	if recorder == null:
-		return
-	recorder.process(delta)
-	if _job != null:
-		if not _job.is_settled():
-			var _more := _job.step()
-		elif not _busy:
-			_commit_job()
-	elif not _dirty.is_empty() and not _busy and recorder.queued() == 0 and is_on():
-		_start_job()
+	if _native != null:
+		_native.call(&"process", self, delta)
 
 
 func _start_job() -> void:
@@ -578,7 +462,7 @@ func decode(action: PackedFloat32Array, _state: Variant, intent: GSBotIntent) ->
 
 func describe() -> Dictionary:
 	return {"on": is_on(), "begun": begun, "kept": kept, "discarded": discarded, "harvested": harvested,
-		"open": _tracks.size(), "why_not": why_not, "map": "%s@%s" % [recorder.map_id, recorder.map_version]}
+		"open": watch.open() if watch != null else 0, "why_not": why_not, "map": "%s@%s" % [recorder.map_id, recorder.map_version]}
 
 
 func describe_lines() -> PackedStringArray:

@@ -45,18 +45,12 @@ const ADDON_TRAILS: Dictionary[String, StringName] = {
 	"res://addons/gs_map/bsp/gs_map_trail.gd": &"native_trail",
 	"res://addons/gs_weapon/runtime/gs_weapon_tracers.gd": &"native_tracers",
 }
-## cl_native_voice: voice streams opened from now on code, resample, gate and mix their samples in gs-sim; 0 runs the script loops.
-static var native_voice := true:
-	set(value):
-		native_voice = value
-		_switch_addons(ADDON_VOICE, value)
 ## cl_native_map_vis: maps loaded from now on decide their drawn chunks and props in gs-sim; 0 walks clusters, items and lights in script.
 static var native_map_vis := true:
 	set(value):
 		native_map_vis = value
 		_switch_addons(ADDON_MAP_VIS, value)
 const ADDON_MAP_VIS: Dictionary[String, StringName] = {"res://addons/gs_map/bsp/gs_map_visibility.gd": &"native_walk"}
-const ADDON_VOICE: Dictionary[String, StringName] = {"res://addons/gs_voice/runtime/gs_voice_native.gd": &"native"}
 ## cl_drop_warm: every weapon's drop look and a kill's point, health and ammo pickups drawn for real ahead of the camera under the load
 ## cover, so their lit, fogged pass compiles there (a first battle_rifle drop was 9 shader compiles, 71 ms); 0 leaves only the collected warm-up.
 static var drop_warm := true
@@ -79,7 +73,7 @@ const KILLVIEW_RIGS := 10
 
 const VARS: Array[StringName] = [&"cl_scoreboard_reuse", &"cl_scoreboard_native", &"cl_killview_cache", &"cl_scope_prewarm", &"cl_drop_pool",
 	&"cl_scope_release", &"cl_equip_reuse", &"cl_trail_share", &"cl_drop_warm", &"cl_threaded_reads", &"cl_scoreboard_warm",
-	&"cl_killview_warm_all", &"cl_native_trails", &"cl_native_voice", &"cl_native_map_vis"]
+	&"cl_killview_warm_all", &"cl_native_trails", &"cl_native_map_vis"]
 const HELP: Array[String] = [
 	"1 refills the scoreboard's drawn rows on a refresh; 0 builds every row again.",
 	"1 ranks the scoreboard in gs-sim and prepares its snapshot shallow; 0 sorts and deep-copies in script.",
@@ -94,7 +88,6 @@ const HELP: Array[String] = [
 	"1 draws the Tab board's rows once while it is hidden (after the load cover, and as the roster grows), so opening it refills them; 0 builds them on the first open.",
 	"1 holds every weapon on the kill view under the load cover; 0 holds only the guns built there, the rest after the late views.",
 	"1 samples and draws knife streaks, tracers and map trails in gs-sim (those made after the change); 0 runs their script loops.",
-	"1 runs voice chat's codec, resample, gate and gain in gs-sim (streams opened after the change); 0 runs the script loops.",
 	"1 decides a map's drawn chunks and props in gs-sim (maps loaded after the change); 0 walks them in script.",
 ]
 
@@ -149,8 +142,6 @@ static func value(key: StringName) -> bool:
 			return trail_share
 		&"cl_native_trails":
 			return native_trails
-		&"cl_native_voice":
-			return native_voice
 		&"cl_native_map_vis":
 			return native_map_vis
 		&"cl_drop_warm":
@@ -184,8 +175,6 @@ static func store(key: StringName, on: bool) -> void:
 			trail_share = on
 		&"cl_native_trails":
 			native_trails = on
-		&"cl_native_voice":
-			native_voice = on
 		&"cl_native_map_vis":
 			native_map_vis = on
 		&"cl_drop_warm":

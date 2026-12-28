@@ -488,13 +488,11 @@ func _presence() -> GSObjectivePresence:
 	# counts_in) instead of three callables per player; same answer as the above.
 	if GSAddonApi.build_level("gs_objective") >= LIVING_LEVEL:
 		presence.set(&"living_fn", _living)
-	var feeds := GSAddonApi.build_level("gs_objective") >= FEED_LEVEL
-	if feeds:
+	if GSAddonApi.build_level("gs_objective") >= FEED_LEVEL:
 		_feed.game = game
 		presence.set(&"feed_fn", _feed_living)
 	if layout == CTF and GSAddonApi.build_level("gs_objective") >= FcObjectiveFeed.LEVEL:
 		presence.set(&"flag_step_fn", _step_flags)
-	FcSideLoops.apply_objectives(feeds and layout != CTF)
 	return presence
 
 
@@ -516,7 +514,7 @@ func _step_flags(flags: Array, from: int, tick: int) -> int:  # perf-lint: allow
 
 
 ## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a
-## flag when gs-sim can name them (`sv_native_presence`): its callers only ask who is inside one.
+## flag when gs-sim can name them: its callers only ask who is inside one.
 func _living() -> Array:
 	var keys := PackedStringArray()
 	var at := PackedVector3Array()

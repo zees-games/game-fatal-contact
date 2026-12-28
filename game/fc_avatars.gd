@@ -317,7 +317,7 @@ static func look_of(stored: GSAvatar, player_key: StringName) -> GSHumanoidLook:
 const CREST_LIFT := {&"fc_crest_fin": 0.09, &"fc_crest_ring": 0.02}
 
 ## The crests that lie flat whatever the head does: a ring on a nodding or crouching head bone was a tilted green ring over the
-## player (FC judge); [method FcPlayer._level_crest] keeps it level and turns it with the body only.
+## player (FC judge); gs-sim's `GSSimFcHeld` (its present tail) keeps it level and turns it with the body only.
 const LEVEL_CRESTS: Array[StringName] = [&"fc_crest_ring"]
 
 

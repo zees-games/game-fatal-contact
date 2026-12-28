@@ -61,10 +61,6 @@ const CTL_PHASES := ["pre", "consume", "motor", "publish", "report", "signals", 
 const MT_SLOTS := ["cast", "rest", "overlap", "ray", "tick"]
 
 
-static func on() -> bool:
-	return interval > 0.0
-
-
 ## The slow-tick dump (`--sim_slow_tick MS`): above 0, every [method add], [method lap] and [method count] is also kept for the current tick
 ## ([method tick_begin] clears it) with its [method tick_event]s, so a tick over this many microseconds says where it went
 ## ([method slow_tick_line]). 0, the default, keeps nothing: one test per span.
@@ -195,7 +191,7 @@ static func sections() -> Dictionary:
 
 
 ## Adds the time since [param since_usec] to [param section]: `var t := Time.get_ticks_usec()` before the work, `FcFrameProbe.add(&"name", t)` after.
-## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_held`, `bot_after`, ...) instead of a bare `engine.script`.
+## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_tag`, `bot_after`, ...) instead of a bare `engine.script`.
 static func add(section: StringName, since_usec: int) -> void:
 	add_spent(section, Time.get_ticks_usec() - since_usec)
 
@@ -217,6 +213,12 @@ static func add_spent(section: StringName, spent: int) -> void:
 	row[1] += 1
 	row[2] = maxi(row[2], spent)
 	_sections[section] = row
+
+
+## [method add_spent] for every section gs-sim's bot tick timed, in one call.
+static func add_rows(names: Array[StringName], spent: PackedInt64Array) -> void:
+	for i in names.size():
+		add_spent(names[i], spent[i])
 
 
 ## The clock a run of [method lap]s starts from; 0 while [member fine] is off.
@@ -372,7 +374,7 @@ static func _reset() -> void:
 ## A client frame's stages in the order it runs them: prediction, the snapshot apply, the remote draw (the
 ## interpolator and each remote's copy onto its node), the bodies, then the presentation and its remote-player
 ## sub-spans (the `r_*` laps need [member fine]).
-const STAGES: Array[StringName] = [&"predict", &"net_snapshot", &"interpolate", &"bodies", &"present", &"r_pose", &"r_held", &"r_tag", &"r_anim"]
+const STAGES: Array[StringName] = [&"predict", &"net_snapshot", &"interpolate", &"bodies", &"present", &"r_tag"]
 
 
 ## One `STAGES` line: each of [constant STAGES] in ms per client frame over [param frames] frames, then whether the

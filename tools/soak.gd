@@ -187,9 +187,9 @@ func _run() -> void:
 			await get_tree().physics_frame
 
 	var report := soak.finish()
-	if FcFrameProbe.on():
+	if FcFrameProbe.interval > 0.0:
 		print(FcSimServer.sections_line(FcFrameProbe._sections, maxi(1, soak.ticks)))
-		var surf: RefCounted = FcBots.world_for(_game).surf_at(_tick)
+		var surf: RefCounted = FcBots.world_for(_game).surf_for_map()
 		if surf != null:
 			print("SOAK_SURF ", JSON.stringify(surf.call(&"describe")))
 	report["map"] = String(map_id)

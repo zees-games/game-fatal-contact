@@ -1,7 +1,7 @@
 extends RefCounted
 ## What gs-sim needs to find the wall in front of a barrel itself, inside its weapon turns, instead of asking
-## [code]fc_rust_weapons.gd[/code]'s Callable for every player who may fire. Off with [member AwWallSlam.native_probe],
-## with an older gs-sim, and for a rig whose script has its own [code]wall_barrel[/code]: those are asked as before.
+## [code]fc_rust_weapons.gd[/code]'s Callable for every player who may fire. Off
+## with an older gs-sim and for a rig whose script has its own [code]wall_barrel[/code]: those are asked as before.
 
 const HOOKS_PATH := "res://addons/gs_core/core/gs_native_hooks.gd"
 const RIG_PATH := "res://addons/fc_weapons/runtime/aw_weapon_rig_aim.gd"
@@ -32,7 +32,7 @@ func open(world: Object) -> void:
 func prepare(p: Node3D) -> void:
 	if _world == null:
 		return
-	var space: World3D = p.get_world_3d() if AwWallSlam.native_probe and p.is_inside_tree() else null
+	var space: World3D = p.get_world_3d() if p.is_inside_tree() else null
 	if space == _space and AwWallSlam.bound_first == _bound:
 		return
 	_space = space

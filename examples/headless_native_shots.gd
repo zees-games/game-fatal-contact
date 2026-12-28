@@ -3,14 +3,12 @@ extends GSGameCheckSuite
 const FcContent := preload("../game/fc_content.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcNativeShots := preload("../game/fc_native_shots.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcShotStats := preload("../game/fc_shot_stats.gd")
 const FcPlayerTunables := preload("../game/fc_player_tunables.gd")
 
-## Hitscan parity: GSSimShots (sv_native_shots 1) and gs-combat's GSPelletTracer give the same damage rows, impacts, wall passes and
-## ricochets, to the bit, over pellet fans, walls, sheets, panes, shotgun spreads and lag-compensated targets; and GSSimUnlagRing
-## answers what was recorded. Without the native class every comparison FAILS: the suite proves the native path.
+## Hitscan pellets walk in GameSpice Sim (GSSimCombatShots, behind GSCombatManager.resolve_shot): over fans, walls, sheets,
+## panes, spreads and rewound targets a shot resolved twice answers the same to the bit, and GSSimUnlagRing what was recorded.
 
 const TICK_RATE := FcContent.TICK_RATE
 const SHOOTER := 1
@@ -22,16 +20,13 @@ const SHIELD := 5
 const FAN := 13
 const SPAN := 5.0
 
-const CHECKS := 31
-const SECTIONS := 13
+const CHECKS := 28
+const SECTIONS := 12
 
 var _entered := 0
 var _completed := 0
 var _game: FcGame = null
-var _native: FcNativeShots = null
-var _script: GSPelletTracer = null
-var _skip := ""
-## Called before each trace of a comparison (a pane mended), when valid.
+## Called before each resolve of a comparison (a pane mended), when valid.
 var _before_trace := Callable()
 
 
@@ -41,7 +36,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("game-fatal-contact headless native shots parity")
+	print("game-fatal-contact headless native shots")
 	await _boot()
 	_plain()
 	_crouched()
@@ -53,10 +48,8 @@ func _run() -> void:
 	_spread()
 	_lagcomp()
 	_unlag_rings()
-	_frame_proof()
 	_at_the_muzzle()
 	_misses()
-	_timing()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
@@ -95,14 +88,14 @@ func _boot() -> void:
 	for _i in 24:
 		_game.tick({})
 	await get_tree().physics_frame
-	_native = _game.combat._tracer as FcNativeShots
-	_check(_native != null, "sv_native_shots builds the native tracer on the combat manager")
-	_script = GSPelletTracer.new(_game.combat)
-	if _native == null:
-		_skip = "no FcNativeShots on the combat manager"
-	elif not _native.is_native():
-		_skip = "GameSpice Sim has no GSSimShots in this build"
-	_check(_skip == "", "GameSpice Sim's GSSimShots is loaded (the comparisons need it)", _skip)
+	_check(_game.combat._tracer == null, "no tracer is set: pellets walk in GameSpice Sim")
+	# A resolve applies its damage: nobody may die between two of them, nor a shot be moved to its shooter's eye.
+	_game.combat.config.max_origin_error = 1000.0
+	# Hundreds of shots in one tick: the rate limit is not what is tested.
+	_game.combat.config.shots_per_second = 1000000.0
+	_game.combat._make_limiter()
+	for id in [SHOOTER, STANDING, CROUCHED, BEHIND, SHIELD]:
+		_game.player_for(id).health.invulnerable = true
 
 
 func _spawn(id: int, at: Vector3, tick: int) -> void:
@@ -119,7 +112,7 @@ func _section(title: String) -> void:
 func _plain() -> void:
 	_section("a fan over a standing target, no penetration")
 	var shot := _shot_at(STANDING, 1.2, null)
-	var _w := _compare("standing", shot)
+	_compare("standing", shot)
 	_completed += 1
 
 
@@ -127,7 +120,7 @@ func _crouched() -> void:
 	_section("a fan over a crouch-fitted target")
 	var p: FcPlayer = _game.player_for(CROUCHED)
 	p.fit_hitboxes_to_crouch(0.6)
-	var _w := _compare("crouched", _shot_at(CROUCHED, 0.8, null))
+	_compare("crouched", _shot_at(CROUCHED, 0.8, null))
 	p.fit_hitboxes_to_crouch(0.0)
 	_completed += 1
 
@@ -151,7 +144,7 @@ func _wall() -> void:
 	pen.min_damage = 0.2
 	pen.max_passes = 4
 	var shot := _shot_at(SHIELD, 1.1, pen)
-	var _n := _compare("wall", shot)
+	_compare("wall", shot)
 	_check(not shot.penetrations.is_empty(), "the wall fan passes the wall", "%d passes" % shot.penetrations.size())
 	flat.boxes.assign(boxes_was)
 	flat.box_materials.assign(mats_was)
@@ -179,7 +172,7 @@ func _ricochet() -> void:
 	pen.max_ricochets = 2
 	var shooter: FcPlayer = _game.player_for(SHOOTER)
 	var shot := _shot(shooter.muzzle_position(), Vector3(-0.12, 0.0, -1.0).normalized(), pen)
-	var _n := _compare("ricochet", shot)
+	_compare("ricochet", shot)
 	_check(not shot.ricochets.is_empty(), "the grazing fan bounces", "%d bounces" % shot.ricochets.size())
 	combat.ricochet_enabled = ricochet_was
 	flat.boxes.assign(boxes_was)
@@ -196,7 +189,7 @@ func _two_walls() -> void:
 	var _b: RefCounted = flat.add_box(AABB(Vector3(-9.0, 0.0, -6.6), Vector3(6.0, 4.0, 0.25)), &"wood")
 	var pen := _wood_round(2.4)
 	var shot := _shot_at(SHIELD, 1.1, pen)
-	var _w := _compare("two walls", shot)
+	_compare("two walls", shot)
 	var per_pellet := {}
 	for p: Dictionary in shot.penetrations:
 		per_pellet[p["pellet"]] = int(per_pellet.get(p["pellet"], 0)) + 1
@@ -226,7 +219,7 @@ func _sheet() -> void:
 	pen.body_cost = 0.3
 	pen.max_passes = 3
 	var shot := _shot_at(STANDING, 1.2, pen)
-	var _w := _compare("sheet", shot)
+	_compare("sheet", shot)
 	var sheets := 0
 	for p: Dictionary in shot.penetrations:
 		sheets += 1 if p["sheet"] else 0
@@ -237,22 +230,21 @@ func _sheet() -> void:
 
 
 func _pane() -> void:
-	_section("a breakable pane: its pellets go to the script, the rest stay native")
+	_section("a breakable pane across half the fan")
 	var flat := _game.combat.trace as GSTraceFlat
 	var faced := _faced(flat)
 	faced.pane_box = faced.boxes.size()
-	# Left of the line of fire only: the fan is about 0.7 m across here, so half its pellets meet the glass
-	# and go to the script, and the other half must stay native.
+	# Left of the line of fire only: the fan is about 0.7 m across here, so half its pellets meet the glass.
 	var _p: RefCounted = faced.add_box(AABB(Vector3(-1.0, 0.0, -4.005), Vector3(1.0, 3.0, 0.005)), &"glass")
 	faced.pane = Pane.new()
 	var combat := _game.combat
 	combat.trace = faced
 	_before_trace = func() -> void: faced.pane.mend(70.0)
 	var shot := _shot_at(STANDING, 1.2, null)
-	var walked := _compare("pane", shot)
+	_compare("pane", shot)
 	_before_trace = Callable()
-	_check(faced.pane.hits > 0 and walked < shot.pellets.size(), "the pane takes pellets and hands them to the script",
-		"%d pane hits, broken %s, %d of %d pellets native" % [faced.pane.hits, faced.pane.is_broken(), walked, shot.pellets.size()])
+	_check(faced.pane.hits > 0 and faced.pane.hits < shot.pellets.size(), "the pane takes its half of the pellets",
+		"%d pane hits of %d pellets, broken %s" % [faced.pane.hits, shot.pellets.size(), faced.pane.is_broken()])
 	combat.trace = flat
 	faced.pane.free()
 	_completed += 1
@@ -279,7 +271,7 @@ func _spread() -> void:
 			var off := tan(deg_to_rad(4.0)) * sqrt(rng.randf())
 			shot.pellets.append((shot.direction + (right * cos(spin) + up * sin(spin)) * off).normalized())
 		shot.pellet_count = shot.pellets.size()
-		var _w := _compare("spread at P%d" % t[0], shot)
+		_compare("spread at P%d" % t[0], shot)
 	crouched.fit_hitboxes_to_crouch(0.0)
 	_completed += 1
 
@@ -302,19 +294,17 @@ func _lagcomp() -> void:
 	p.global_position = start
 	p.controller.state.crouch_fraction = crouch_was
 	var hits := 0
-	var rewound := true
 	for view in [float(now) - 9.5, float(now) - 4.6]:
 		var then: Vector3 = _game.unlag_position_at(STANDING, view)
 		var shooter: FcPlayer = _game.player_for(SHOOTER)
 		var origin := shooter.muzzle_position()
 		var aim := then + Vector3.UP * 0.7 * FcPlayerTunables.body_scale()
 		var shot := _shot(origin, (aim - origin).normalized(), null)
-		var _w := _compare("rewound to %.1f" % (view - float(now)), shot, view)
-		rewound = rewound and _outputs(shot, view)[4]
+		_compare("rewound to %.1f" % (view - float(now)), shot, view)
 		for d in shot.damages:
 			hits += 1 if d.victim == STANDING else 0
-	_check(rewound and hits > 0 and p.global_position == start, "the rewound fans hit P2 where it was, and it is put back",
-		"rewound %s, %d hits on P2" % [rewound, hits])
+	_check(hits > 0 and p.global_position == start, "the rewound fans hit P2 where it was, and it is put back",
+		"%d hits on P2" % hits)
 	_completed += 1
 
 
@@ -390,93 +380,15 @@ func _unlag_rings() -> void:
 	_completed += 1
 
 
-## The cache is proved once per physics frame; every other shot of the frame checks only that the set list names the
-## same sets. Sixty seeded shots in one frame from three shooters at four targets (so the exclusions change), with sets
-## switched off, crouch-fitted and re-registered between them (same count, new order): native and script agree on every one.
-func _frame_proof() -> void:
-	_section("one frame, sixty shots: sets disabled, refitted and re-registered between them; the shooter changes")
-	if _skip != "":
-		_check(false, "per-frame proof: native and script agree on every shot", _skip)
-		_check(false, "per-frame proof: proved once a frame, again after each re-registration", _skip)
-		_completed += 1
-		return
-	var combat := _game.combat
-	var tracer_was: RefCounted = combat._tracer
-	_native.enabled = true
-	_native.prove_every_shot = false
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	var shooters := [SHOOTER, STANDING, BEHIND]
-	var targets := [STANDING, CROUCHED, SHIELD, BEHIND, SHOOTER]
-	var diff := ""
-	var hit_victims := {}
-	var walked := 0
-	var reregistered := 0
-	var proofs_was := _native.proofs
-	var rebuilds_was := _native.rebuilds
-	var frame := Engine.get_physics_frames()
-	for n in 60:
-		var event := n % 6
-		var who: FcPlayer = _game.player_for(targets[rng.randi_range(0, targets.size() - 2)])
-		if event == 1:
-			who.hitboxes.enabled = not who.hitboxes.enabled
-		elif event == 3:
-			who.fit_hitboxes_to_crouch(rng.randf())
-		elif event == 5:
-			combat.unregister_hitboxes(who.hitboxes)
-			who.hitboxes.register_with(combat, who.player_id)
-			reregistered += 1
-		var attacker: int = shooters[n % shooters.size()]
-		var victim: int = targets[rng.randi_range(0, targets.size() - 1)]
-		if victim == attacker:
-			victim = CROUCHED
-		var from: FcPlayer = _game.player_for(attacker)
-		var to: FcPlayer = _game.player_for(victim)
-		var origin := from.muzzle_position()
-		var aim := to.global_position + Vector3.UP * rng.randf_range(0.4, 1.6) * FcPlayerTunables.body_scale()
-		var shot := _shot(origin, (aim - origin).normalized(), _wood_round(1.6) if n % 2 == 0 else null)
-		shot.attacker = attacker
-		combat._tracer = _script
-		var want := _outputs(shot, -1.0)
-		combat._tracer = _native
-		var before := _native.native_pellets
-		var got := _outputs(shot, -1.0)
-		walked += _native.native_pellets - before
-		var d := _first_difference(want, got)
-		if d != "" and diff == "":
-			diff = "shot %d (P%d at P%d): %s" % [n, attacker, victim, d]
-		for row: Array in want[0]:
-			hit_victims[row[1]] = true
-	combat._tracer = tracer_was
-	for id in targets:
-		var p: FcPlayer = _game.player_for(id)
-		p.hitboxes.enabled = true
-		p.fit_hitboxes_to_crouch(0.0)
-	var same_frame := Engine.get_physics_frames() == frame
-	var proofs := _native.proofs - proofs_was
-	var rebuilds := _native.rebuilds - rebuilds_was
-	_check(diff == "" and walked > 0 and hit_victims.size() >= 3, "per-frame proof: native and script agree on every shot",
-		"%d pellets native, victims hit %s%s" % [walked, str(hit_victims.keys()), "" if diff == "" else "; " + diff])
-	_check(same_frame and proofs <= reregistered + 1 and rebuilds >= 1, "per-frame proof: proved once a frame, again after each re-registration",
-		"same frame %s, %d proofs and %d rebuilds for 60 shots and %d re-registrations" % [same_frame, proofs, rebuilds, reregistered])
-	_completed += 1
-
-
-## Bodies holding the muzzle: which team-mates a shot leaves is asked only of the sets the native tracer names (gs-combat 8's begin_shot).
+## Bodies holding the muzzle: a shot leaves the ones it passes through, at every level, and hurts none of them.
 func _at_the_muzzle() -> void:
 	_section("shots from inside a team-mate and an enemy, at every pass-through level")
-	if _skip != "":
-		_check(false, "at the muzzle: native and script agree on every shot", _skip)
-		_completed += 1
-		return
 	var combat := _game.combat
-	var tracer_was: RefCounted = combat._tracer
 	var level_was: int = combat.rules.pass_through_level()
 	var teams_was := {}
 	for id: int in [SHOOTER, SHIELD, BEHIND, STANDING]:
 		teams_was[id] = _game.player_for(id).team
 		_game.player_for(id).team = 2 if id == STANDING else 1
-	_native.enabled = true
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var diff := ""
@@ -488,49 +400,38 @@ func _at_the_muzzle() -> void:
 		var origin := host.global_position + Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.3, 1.5), rng.randf_range(-0.3, 0.3))
 		var to: FcPlayer = _game.player_for([BEHIND, CROUCHED, SHIELD][n % 7 % 3])
 		var shot := _shot(origin, (to.global_position + Vector3.UP * 0.9 - origin).normalized(), _wood_round(1.6) if n % 2 == 0 else null)
-		passed += combat.pass_through_sets(shot).size()
-		combat._tracer = _script
+		var left := combat.pass_through_sets(shot)
+		passed += left.size()
 		var want := _outputs(shot, -1.0)
-		var left_out: Array = combat._shot_exclude.duplicate()
-		combat._tracer = _native
-		var before := _native.native_pellets
 		var got := _outputs(shot, -1.0)
-		walked += _native.native_pellets - before
+		walked += shot.impacts.size()
 		var d := _first_difference(want, got)
-		if d == "" and combat._shot_exclude != left_out:
-			d = "left out %s (script) vs %s (native)" % [left_out, combat._shot_exclude]
+		for set_node in left:
+			for row: Array in got[0]:
+				if row[1] == combat._entity_id_of(set_node.entity_owner()):
+					d = "P%d was hit, and the shot passes through it" % row[1]
 		if d != "" and diff == "":
 			diff = "shot %d: %s" % [n, d]
-	combat._tracer = tracer_was
 	combat.rules.set_pass_through_level(level_was)
 	for id: int in teams_was:
 		_game.player_for(id).team = teams_was[id]
-	_check(diff == "" and passed > 10 and walked > 0, "at the muzzle: native and script agree on every shot",
-		"%d bodies passed, %d pellets native%s" % [passed, walked, "" if diff == "" else "; " + diff])
+	_check(diff == "" and passed > 10 and walked > 0, "at the muzzle: a body passed through is never hit, and every shot repeats",
+		"%d bodies passed, %d impacts%s" % [passed, walked, "" if diff == "" else "; " + diff])
 	_completed += 1
 
 
-## Why a shot missed (fc_shot_stats.gd): the nearest living player to its line, from the library against the script's loop.
+## Why a shot missed (fc_shot_stats.gd): every class is filed, and never against the dead.
 func _misses() -> void:
 	_section("the class of a miss, one player dead")
-	if _skip != "":
-		_check(false, "misses: native and script file every shot the same", _skip)
-		_check(false, "misses: every class was seen, measured natively", _skip)
-		_completed += 1
-		return
 	var combat := _game.combat
-	var tracer_was: RefCounted = combat._tracer
 	var tick: int = _game.current_tick()
-	combat._tracer = _native
-	_native.enabled = true
 	var dead := _game.player_for(CROUCHED)
 	var alive_was: bool = dead.health.alive
 	dead.health.alive = false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var stats := _game.shot_stats
-	var diff := ""
-	var measured := 0
+	var wrong := 0
 	var classes := {}
 	for n in 400:
 		var attacker: int = [SHOOTER, STANDING, BEHIND][n % 3]
@@ -549,57 +450,27 @@ func _misses() -> void:
 			shot.impacts.clear()
 			for pellet: Vector3 in shot.pellets:
 				shot.impacts.append(origin + pellet)
-		measured += 1 if _native.measures(shot) else 0
-		var native := _miss_of(stats, shot)
-		_native.enabled = false
-		var script := _miss_of(stats, shot)
-		_native.enabled = true
-		classes[script[0]] = true
-		if native != script and diff == "":
-			diff = "shot %d: script %s vs native %s" % [n, var_to_str(script), var_to_str(native)]
+		var filed := _miss_of(stats, shot)
+		classes[filed[0]] = true
+		if filed[1] != null and int(filed[1]["victim"]) in [CROUCHED, attacker]:
+			wrong += 1
 	dead.health.alive = alive_was
-	combat._tracer = tracer_was
 	stats.reset()
-	_check(diff == "", "misses: native and script file every shot the same", diff)
-	_check(measured == 400 and classes.size() == 3 and stats._tally != null, "misses: every class was seen, measured natively and filed by the library tally",
-		"%d measured, classes %s, tally %s" % [measured, str(classes.keys()), stats._tally != null])
+	_check(wrong == 0, "misses: nobody dead or shooting is named", "%d wrong" % wrong)
+	_check(classes.size() == 3 and not classes.has("none"), "misses: every class was seen",
+		"classes %s" % str(classes.keys()))
 	_completed += 1
 
 
 ## [class, the on-line log entry or null] of [param shot] filed as a miss.
 static func _miss_of(stats: FcShotStats, shot: GSShot) -> Array:
 	stats.reset()
-	if stats._tally != null:
-		stats._file_miss(shot)
-	else:
-		stats._classify_miss(shot, stats.row(shot.attacker))
+	stats._file_miss(shot)
 	var row := stats.row(shot.attacker)
 	for kind: String in ["miss_aim", "miss_blocked", "miss_on_line"]:
 		if row[kind] == 1:
 			return [kind, stats.on_line_log[0] if not stats.on_line_log.is_empty() else null]
 	return ["none", null]
-
-
-## Not a check: microseconds per traced shot (a 169-pellet penetrating fan at P4 in the open map), script then
-## native, for the report. Printed only; boxes differ too much for a bound to mean anything.
-func _timing() -> void:
-	if _skip != "":
-		return
-	var shot := _shot_at(BEHIND, 1.0, _wood_round(2.4))
-	var combat := _game.combat
-	var tracer_was: RefCounted = combat._tracer
-	var per := {}
-	_native.enabled = true
-	for tracer in [_script, _native]:
-		combat._tracer = tracer
-		for i in 5:
-			var _warm := _outputs(shot, -1.0)
-		var t0 := Time.get_ticks_usec()
-		for i in 100:
-			var _o := _outputs(shot, -1.0)
-		per[tracer] = float(Time.get_ticks_usec() - t0) / 100.0
-	combat._tracer = tracer_was
-	print("timing: %d pellets a shot, script %.0f us, native %.0f us (%.1fx)" % [shot.pellets.size(), per[_script], per[_native], per[_script] / maxf(per[_native], 0.001)])
 
 
 func _wood_round(power: float) -> GSPenetration:
@@ -689,31 +560,18 @@ func _shot(origin: Vector3, direction: Vector3, pen: GSPenetration) -> GSShot:
 	return shot
 
 
-## Traces [param shot] with the script tracer, then a copy with the native one, and checks every output matches.
-func _compare(label: String, shot: GSShot, view_tick := -1.0) -> int:
-	var combat := _game.combat
-	var tracer_was: RefCounted = combat._tracer
-	combat._tracer = _script
+## Resolves [param shot] twice and checks both answered the same, and something.
+func _compare(label: String, shot: GSShot, view_tick := -1.0) -> void:
 	var want := _outputs(shot, view_tick)
-	if _skip != "":
-		combat._tracer = tracer_was
-		_check(false, "%s: native and script give the same hits, damage and passes" % label, "no native path: " + _skip)
-		return 0
-	_native.enabled = true
-	var before := _native.native_pellets
-	combat._tracer = _native
 	var got := _outputs(shot, view_tick)
-	combat._tracer = tracer_was
-	var walked := _native.native_pellets - before
 	var diff := _first_difference(want, got)
-	_check(diff == "" and walked > 0, "%s: native and script give the same hits, damage and passes" % label,
-		"%d damages, %d impacts, %d passes, %d bounces; %d of %d pellets native%s" % [
-			(want[0] as Array).size(), (want[1] as Array).size(), (want[2] as Array).size(), (want[3] as Array).size(),
-			walked, shot.pellets.size(), "" if diff == "" else "; " + diff])
-	return walked
+	_check(diff == "" and not (got[1] as Array).is_empty(), "%s: a shot resolved twice gives the same hits, damage and passes" % label,
+		"%d damages, %d impacts, %d passes, %d bounces%s" % [
+			(got[0] as Array).size(), (got[1] as Array).size(), (got[2] as Array).size(), (got[3] as Array).size(),
+			"" if diff == "" else "; " + diff])
 
 
-## [damages as value rows, impacts, penetrations, ricochets] after one trace of [param shot], rewound to [param view_tick] when it is not negative.
+## [damages as value rows, impacts, penetrations, ricochets] of [param shot], rewound to [param view_tick] when it is not negative.
 func _outputs(shot: GSShot, view_tick: float) -> Array:
 	shot.damages.clear()
 	shot.impacts.clear()
@@ -721,18 +579,13 @@ func _outputs(shot: GSShot, view_tick: float) -> Array:
 	shot.ricochets.clear()
 	if _before_trace.is_valid():
 		_before_trace.call()
-	var combat := _game.combat
-	var rewound := false
-	if view_tick >= 0.0:
-		_game._unlag_shooter = SHOOTER
-		rewound = combat._begin_rewind(shot, view_tick)
-	var _lap := combat._trace_shot(shot)
-	combat._end_rewind(rewound)
+	_game._unlag_shooter = shot.attacker
+	var _done := _game.combat.resolve_shot(shot, view_tick)
 	var rows: Array = []
 	for d in shot.damages:
 		rows.append([d.attacker, d.victim, d.base_amount, d.amount, d.hit_group, d.limb, d.point, d.direction,
 			d.distance, d.weapon_id, d.tick, d.type, d.context])
-	return [rows, shot.impacts.duplicate(), shot.penetrations.duplicate(true), shot.ricochets.duplicate(true), rewound]
+	return [rows, shot.impacts.duplicate(), shot.penetrations.duplicate(true), shot.ricochets.duplicate(true)]
 
 
 static func _first_difference(want: Array, got: Array) -> String:
@@ -741,8 +594,8 @@ static func _first_difference(want: Array, got: Array) -> String:
 		var a: Array = want[k]
 		var b: Array = got[k]
 		if a.size() != b.size():
-			return "%s count %d (script) vs %d (native)" % [names[k], a.size(), b.size()]
+			return "%s count %d then %d" % [names[k], a.size(), b.size()]
 		for i in a.size():
 			if a[i] != b[i]:
-				return "%s %d: script %s vs native %s" % [names[k], i, var_to_str(a[i]), var_to_str(b[i])]
+				return "%s %d: %s then %s" % [names[k], i, var_to_str(a[i]), var_to_str(b[i])]
 	return ""

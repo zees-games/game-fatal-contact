@@ -8,17 +8,14 @@ const FcPlayer := preload("../game/fc_player.gd")
 const FcModTools := preload("../game/fc_mod_tools.gd")
 const FcNativeTick := preload("../game/fc_native_tick.gd")
 const FcPlayerRow := preload("../game/fc_player_row.gd")
-const FcLanePass := preload("../game/fc_lane_pass.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
 const FcFrameProbe := preload("../game/fc_frame_probe.gd")
 const FcDemoSource := preload("../game/fc_demo_source.gd")
 const FcNativePhases := preload("../game/fc_native_phases.gd")
-const FcActivityLane := preload("../game/fc_activity_lane.gd")
 const FcRustTick := preload("../game/fc_rust_tick.gd")
 
-## `fc_motor_batch`: the players' motors ticked in runs of one gs-sim call play exactly the
-## match the loop one player after another plays. A recorded bot match is replayed through both
-## loops and every player's state, hashed every few ticks, is identical, on box, pit, imported and surf maps.
+## The players' motors ticked in runs of one gs-sim call: a recorded bot match replays to the bit, every player's
+## state hashed every few ticks, on box, pit, imported and surf maps, and through each variant of the loop.
 
 const TICK_RATE := 33
 const BOTS := 24
@@ -32,10 +29,8 @@ const MEDDLE_EVERY := 5
 const MEDDLES: Array[StringName] = [&"slay", &"slap", &"push"]
 const PUSH := Vector3(3.0, 6.0, -2.0)
 
-const SECTIONS := 7
-const CHECKS := 49
-## The idle check's threshold in the activity column's section: short enough that a dead player goes idle.
-const IDLE_SECONDS := 0.5
+const SECTIONS := 6
+const CHECKS := 37
 
 
 ## Kills, slaps and pushes players: between two ticks as the admin tools do, or in the place of the demo's statistics,
@@ -85,7 +80,7 @@ class Meddler extends FcDemoSource:
 				victim.controller.apply_external_velocity(PUSH)
 
 ## In the place of the demo's statistics while they do not record: reads nothing and says so (`after_reads`), so the
-## batched loop keeps the idle weapon ticks waiting past each turn (cvar `fc_demo_flush_gate`).
+## batched loop keeps the idle weapon ticks waiting past each turn.
 class Passive extends FcDemoSource:
 	var asked := 0
 	var done := 0
@@ -114,38 +109,32 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("game-fatal-contact: fc_motor_batch plays the same match")
+	print("game-fatal-contact: the batched players' loop replays its match")
 	FcBots.tiers.above = -1
-	var was := FcHullGrid.batch
 	if not GSFpsMotorBatch.available() or not ClassDB.class_exists(&"GSSimHullWorld"):
-		# Natives older than the batch: the cvar changes nothing and there is nothing to compare.
+		# Natives older than the batch: no player ticks and there is nothing to compare.
 		print("skip: the loaded gs-sim has no motor batch")
 		for i in CHECKS:
 			_check(true, "(skipped: no motor batch in gs-sim)")
 		_report_sections(SECTIONS, SECTIONS, SECTIONS, CHECKS)
 		return
 
-	_section("a box of walkers: recorded, replayed through both loops")
+	_section("a box of walkers: recorded and replayed")
 	var streams: Array = []
-	var thought := await _play(false, &"", BOTS, SECONDS, streams, true)
-	var off := await _play(false, &"", BOTS, SECONDS, streams, false)
-	var on := await _play(true, &"", BOTS, SECONDS, streams, false)
-	var live := await _play(true, &"", BOTS, SECONDS, [], true)
+	var thought := await _play(&"", BOTS, SECONDS, streams, true)
+	var on := await _play(&"", BOTS, SECONDS, streams, false)
 	_check(thought[0].size() > 10 and thought[1] > 0, "the match was played (%d digests, %d kills)" % [thought[0].size(), thought[1]])
-	_check(off[0] == thought[0], "the recorded commands replay the match (%s)" % _first_diff(thought[0], off[0]))
-	_check(on[0] == off[0], "the batched loop plays the recording to the bit (%s)" % _first_diff(off[0], on[0]))
-	_check(live[0] == thought[0], "and the bots' own match, thinking on what it gives them (%s)" % _first_diff(thought[0], live[0]))
-	_check(on[1] == off[1], "as many kills (%d, batched %d)" % [off[1], on[1]])
+	_check(on[0] == thought[0], "the recorded commands replay the match to the bit (%s)" % _first_diff(thought[0], on[0]))
 	await _check_loop_variants(on[0], streams)
-	_check(off[2] == 0, "and none with the cvar off")
-	_check(on[3] == 0 and live[3] == 0, "no player was changed by another's turn (%d, %d faults)" % [on[3], live[3]])
+	_check(on[2] > 0, "through the batch (%d rows)" % on[2])
+	_check(on[3] == 0 and thought[3] == 0, "no player was changed by another's turn (%d, %d faults)" % [on[3], thought[3]])
 	await _check_demo_gate(on, streams)
 
 	_section("a pit: players die and respawn in their own turn")
 	streams = []
-	off = await _play(false, &"dm_pit", SMALL_BOTS, SECONDS, streams, true)
-	on = await _play(true, &"dm_pit", SMALL_BOTS, SECONDS, streams, false)
-	_check(on[0] == off[0] and off[0].size() > 10, "the batched loop plays the pit's match to the bit (%s; %d kills)" % [_first_diff(off[0], on[0]), off[1]])
+	var off := await _play(&"dm_pit", SMALL_BOTS, SECONDS, streams, true)
+	on = await _play(&"dm_pit", SMALL_BOTS, SECONDS, streams, false)
+	_check(on[0] == off[0] and off[0].size() > 10, "the replay plays the pit's match to the bit (%s; %d kills)" % [_first_diff(off[0], on[0]), off[1]])
 	_check(on[3] == 0, "no player was changed by another's turn (%d faults)" % on[3])
 	_done()
 
@@ -161,11 +150,11 @@ func _run() -> void:
 			_check(true, "(skipped: %s is not linked)" % id)
 			continue
 		streams = []
-		off = await _play(false, id, SMALL_BOTS, SMALL_SECONDS, streams, true)
-		var again: Array = await _play(false, id, SMALL_BOTS, SMALL_SECONDS, streams, false)
-		on = await _play(true, id, SMALL_BOTS, SMALL_SECONDS, streams, false)
+		off = await _play(id, SMALL_BOTS, SMALL_SECONDS, streams, true)
+		var again: Array = await _play(id, SMALL_BOTS, SMALL_SECONDS, streams, false)
+		on = await _play(id, SMALL_BOTS, SMALL_SECONDS, streams, false)
 		FcPlayer.lean_tick = false
-		var long_map: Array = await _play(true, id, SMALL_BOTS, SMALL_SECONDS, streams, false)
+		var long_map: Array = await _play(id, SMALL_BOTS, SMALL_SECONDS, streams, false)
 		FcPlayer.lean_tick = true
 		if long_map[0] != on[0]:
 			lean_diffs.append("%s: %s" % [id, _first_diff(long_map[0], on[0])])
@@ -175,74 +164,49 @@ func _run() -> void:
 		rows += on[2]
 		ran += 1
 		print("%s: %d digests, %d kills, %d rows, %d faults" % [id, off[0].size(), again[1], on[2], on[3]])
-		# A map with moving things may not replay its recording; the two loops are held to the same replay.
+		# A map with moving things may not replay its recording; two replays are held to each other.
 		print("%s: replay against the recording: %s" % [id, _first_diff(off[0], again[0])])
-		_check(on[0] == again[0] and again[0].size() > 5, "the batched loop plays %s to the bit (%s)" % [id, _first_diff(again[0], on[0])])
+		_check(on[0] == again[0] and again[0].size() > 5, "two replays of %s are the same to the bit (%s)" % [id, _first_diff(again[0], on[0])])
 	_check(ran == 0 or rows > 0, "through the batch (%d rows)" % rows)
 	_check(lean_diffs.is_empty(), "the lean players' loop (surf rides once a tick) plays every map as the long way (%s)" % ", ".join(lean_diffs))
 	_done()
 
-	await _run_part2(was, off, on, rows, kept, kept_streams)
+	await _run_part2(kept, kept_streams)
 
 
-## fc_hull_grid_native: the players filed in gs-sim's hull world cells play the script grid's match, and with
-## FcHullGrid.verify every native answer is checked against the script cells'.
-func _check_native_grid(on: Array, streams: Array) -> void:
-	FcHullGrid.grid_native = false
-	var script_grid := await _play(true, &"", BOTS, SECONDS, streams, false)
-	FcHullGrid.grid_native = true
-	FcHullGrid.verify = true
-	FcHullGrid.grid_native_verified = 0
-	FcHullGrid.grid_native_mismatches = 0
-	var checked := await _play(true, &"", BOTS, SECONDS, streams, false)
-	FcHullGrid.verify = false
-	_check(script_grid[0] == on[0] and checked[0] == on[0],
-			"filed in gs-sim's cells or the script's, the same match to the bit (%s; %s)" % [_first_diff(on[0], script_grid[0]), _first_diff(on[0], checked[0])])
-	var native := ClassDB.class_has_method(&"GSSimHullWorld", &"near")
-	print("native hull grid: %s, %d answers checked, %d differ" % [native, FcHullGrid.grid_native_verified, FcHullGrid.grid_native_mismatches])
-	_check(not native or (FcHullGrid.grid_native_verified > 0 and FcHullGrid.grid_native_mismatches == 0),
-			"gs-sim's cells answer every gather as the script's (%d answers, %d differ)" % [FcHullGrid.grid_native_verified, FcHullGrid.grid_native_mismatches])
-
-
-## [method _check_native_grid], then demo statistics that read nothing this turn ([Passive]): played with
-## fc_demo_flush_gate off and on; ends the section.
+## Demo statistics that read nothing this turn ([Passive]) leave the idle posture ticks waiting; ends the section.
 func _check_demo_gate(on: Array, streams: Array) -> void:
-	await _check_native_grid(on, streams)
 	# GSSimWorld's weapon turns (sv_rust_tick) leave no idle posture row waiting, so the gate is played without them.
 	var rust := FcRustTick.enabled
 	FcRustTick.enabled = false
-	FcHullGrid.demo_flush_gate = false
 	FcHullGrid.post_flushes = 0
-	var each := await _play(true, &"", BOTS, SECONDS, streams, false, {passive = true})
-	var each_flushes := FcHullGrid.post_flushes
-	FcHullGrid.demo_flush_gate = true
-	FcHullGrid.post_flushes = 0
-	var gated := await _play(true, &"", BOTS, SECONDS, streams, false, {passive = true})
+	var gated := await _play(&"", BOTS, SECONDS, streams, false, {passive = true})
 	var gated_flushes := FcHullGrid.post_flushes
 	FcRustTick.enabled = rust
-	print("demo stats in place: %d idle flushes flushing every turn, %d gated (%d turns)" % [each_flushes, gated_flushes, gated[5]])
-	_check(each[0] == on[0] and gated[0] == on[0], "with demo statistics in place both ways play the recording to the bit (%s; %s)" % [_first_diff(on[0], each[0]), _first_diff(on[0], gated[0])])
-	_check(gated[5] > BOTS and gated[5] == each[5], "their after ran each turn (%d, flushing every turn %d)" % [gated[5], each[5]])
-	# A turn that fires still flushes (its shot reads the posture), so the gate saves the idle ones: about 40% here.
-	_check(not GSSim.has(&"players") or (gated_flushes > 0 and gated_flushes * 3 < each_flushes * 2),
-			"and the idle ticks waited past them: %d gs-sim posture calls, %d flushing every turn" % [gated_flushes, each_flushes])
+	print("demo stats in place: %d idle flushes (%d turns)" % [gated_flushes, gated[5]])
+	_check(gated[0] == on[0], "with demo statistics in place the recording plays to the bit (%s)" % _first_diff(on[0], gated[0]))
+	_check(gated[5] > BOTS, "their after ran each turn (%d)" % gated[5])
+	_check(not GSSim.has(&"players") or (gated_flushes > 0 and gated_flushes < gated[5]),
+			"and the idle ticks waited past them: %d gs-sim posture calls" % gated_flushes)
 	_done()
 
 
-func _run_part2(was, off, on, rows, kept: StringName, kept_streams: Array) -> void:
+func _run_part2(kept: StringName, kept_streams: Array) -> void:
+	var off: Array = []
+	var on: Array = []
 	_section("lag compensation: shots judged against the past, lagged movers colliding with it")
 	if kept == &"":
 		for i in 4:
 			_check(true, "(skipped: no imported map is linked)")
 	else:
-		off = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true})
-		on = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true})
+		off = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true})
+		on = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true})
 		print("%s, shots rewound: %d hits, %d rewound places, %d rows, %d faults" % [kept, off[4], off[5], on[2], on[3]])
 		_check(off[4] > 0 and off[5] > 0, "shots hit players stood back where the shooter saw them (%d hits, %d places)" % [off[4], off[5]])
-		_check(on[0] == off[0] and off[0].size() > 5, "the same rewound places and hits in both loops (%s)" % _first_diff(off[0], on[0]))
+		_check(on[0] == off[0] and off[0].size() > 5, "the same rewound places and hits in both replays (%s)" % _first_diff(off[0], on[0]))
 		var rewound_rows: int = on[2]
-		off = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true, collide = true})
-		on = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true, collide = true})
+		off = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true, collide = true})
+		on = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {lag = true, collide = true})
 		print("%s, lagged movers: %d hits, %d rewound places, %d rows, %d faults" % [kept, off[4], off[5], on[2], on[3]])
 		_check(on[0] == off[0] and off[0].size() > 5, "and with the lagged movers colliding with the past (%s)" % _first_diff(off[0], on[0]))
 		_check(rewound_rows > 0 and on[2] > 0, "through the batch (%d and %d rows)" % [rewound_rows, on[2]])
@@ -254,15 +218,14 @@ func _run_part2(was, off, on, rows, kept: StringName, kept_streams: Array) -> vo
 			_check(true, "(skipped: no imported map is linked)")
 	else:
 		for where: StringName in [&"between", &"earlier"]:
-			off = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = where})
-			on = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = where})
-			print("%s, %s: %d changed (batched %d), %d kills, %d rows, %d faults" % [kept, where, off[5], on[5], off[1], on[2], on[3]])
-			_check(on[0] == off[0] and off[0].size() > 5, "%s: both loops play the same match (%s)" % [where, _first_diff(off[0], on[0])])
+			off = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = where})
+			on = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = where})
+			print("%s, %s: %d changed (again %d), %d kills, %d rows, %d faults" % [kept, where, off[5], on[5], off[1], on[2], on[3]])
+			_check(on[0] == off[0] and off[0].size() > 5, "%s: both replays play the same match (%s)" % [where, _first_diff(off[0], on[0])])
 			_check(off[5] > 3 and on[2] > 0 and on[3] == 0, "%s: %d players changed, through the batch with no fault" % [where, off[5]])
-		# Before its turn the player's tick has started in the batched loop and not in the other: not the same match, and counted.
-		off = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = &"later"})
-		on = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = &"later"})
-		print("%s, later: %d changed, %d faults, %s" % [kept, on[5], on[3], _first_diff(off[0], on[0])])
+		# Before its turn the player's tick has started in the batched loop: counted.
+		on = await _play(kept, SMALL_BOTS, SMALL_SECONDS, kept_streams, false, {meddle = &"later"})
+		print("%s, later: %d changed, %d faults" % [kept, on[5], on[3]])
 		_check(on[5] > 3 and on[3] >= on[5], "before its turn: the batched loop counts each (%d changed, %d faults)" % [on[5], on[3]])
 	_done()
 
@@ -277,37 +240,35 @@ func _run_part2(was, off, on, rows, kept: StringName, kept_streams: Array) -> vo
 		FcBots.tiers.body_near_every = 2
 		FcBots.tiers.body_far_every = 3
 		var stepped: Array = []
-		var _thought: Array = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, stepped, true)
+		var _thought: Array = await _play(kept, SMALL_BOTS, SMALL_SECONDS, stepped, true)
 		FcBots.tiers.body_near_every = 1
 		FcBots.tiers.body_far_every = 1
 		FcBots.tiers.body_above = 24
 		FcBots.tiers.above = -1
 		var sat := FcPlayer.body_skipped
-		off = await _play(false, kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
+		off = await _play(kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
 		var sat_off := FcPlayer.body_skipped - sat
-		on = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
+		on = await _play(kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
 		var sat_on := FcPlayer.body_skipped - sat - sat_off
 		print("%s, body tiers: %d and %d bodies sat out, %d kills, %d rows, %d faults" % [kept, sat_off, sat_on, off[1], on[2], on[3]])
-		_check(sat_off > SMALL_BOTS and sat_on == sat_off, "bodies sat out ticks (%d, batched %d)" % [sat_off, sat_on])
-		_check(on[0] == off[0] and off[0].size() > 5, "both loops play the same stepped match (%s)" % _first_diff(off[0], on[0]))
+		_check(sat_off > SMALL_BOTS and sat_on == sat_off, "bodies sat out ticks (%d, again %d)" % [sat_off, sat_on])
+		_check(on[0] == off[0] and off[0].size() > 5, "both replays play the same stepped match (%s)" % _first_diff(off[0], on[0]))
 		_check(on[2] > 0 and on[3] == 0, "through the batch with no fault (%d rows)" % on[2])
 		# cvar ctl_native 0: body_delta and the collider sizing through the properties, not the columns and engine getters.
 		var cols := FcPlayer.body_cols
 		FcPlayer.body_cols = false
 		(GSFpsController as Script).set(&"direct_getters", false)
 		var sat_props := FcPlayer.body_skipped
-		var props: Array = await _play(true, kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
+		var props: Array = await _play(kept, SMALL_BOTS, SMALL_SECONDS, stepped, false)
 		sat_props = FcPlayer.body_skipped - sat_props
 		FcPlayer.body_cols = cols
 		(GSFpsController as Script).set(&"direct_getters", true)
 		_check(props[0] == on[0] and sat_props == sat_on, "ctl_native 0 plays the same stepped match, %d bodies sat out (%s)" % [sat_props, _first_diff(on[0], props[0])])
 	_done()
-	await _check_activity()
-	FcHullGrid.batch = was
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-## The batched loop's variants replay the recording to the bit: the long way and sv_native_motor_state 0 (no native server tick).
+## The batched loop's variants replay the recording to the bit: the long way and the fine probe.
 func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	# The lean loop (FcPlayer.lean_tick) only skips calls that change nothing: the long way must play the same match.
 	FcPlayer.lean_tick = false
@@ -324,19 +285,17 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	FcPlayerBody.lane_verify = true
 	FcPlayerBody.lane_told = 0
 	FcPlayerBody.lane_misses = 0
-	var lane_passes := FcLanePass.passes
-	var long_way: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
+	var long_way: Array = await _play(&"", BOTS, SECONDS, streams, false)
 	FcNativeTick.check_weapons = false
 	stepped = FcNativeTick.steps - stepped
 	begun = FcNativeTick.state_steps - begun
 	FcPlayerBody.lane_verify = false
 	FcRustTick.enabled = rust
-	lane_passes = FcLanePass.passes - lane_passes
 	FcPlayer.lean_tick = true
-	# sv_native_motor_state 1 steps gs-sim's server tick once a tick when the library has it (FcNativeTick says loudly what is missing).
+	# FcNativeTick steps gs-sim's server tick once a tick when the library has it (FcNativeTick says loudly what is missing).
 	var has_tick := FcNativeTick.available()
 	print("  native server tick (GSSimServerTick): %s, %d steps" % [has_tick, stepped])
-	_check(stepped > 0 if has_tick else stepped == 0, "sv_native_motor_state 1 steps the native server tick once a tick when gs-sim has it (%d steps, available %s)" % [stepped, has_tick])
+	_check(stepped > 0 if has_tick else stepped == 0, "the tick steps the native server tick once a tick when gs-sim has it (%d steps, available %s)" % [stepped, has_tick])
 	var w := FcNativeTick.weapon_rows
 	print("  native table weapon column: %d rows, %d differ, %d holding a weapon" % [w[0], w[1], w[2]])
 	_check((w[0] > 0 and w[1] == 0 and w[2] > 0) if has_tick else w[0] == 0, "the native table's weapon column is each player's weapon in hand after every step (%d rows, %d differ, %d armed)" % [w[0], w[1], w[2]])
@@ -346,78 +305,25 @@ func _check_loop_variants(resident: PackedStringArray, streams: Array) -> void:
 	print("  resident player state (GSSimPlayerState): %s, %d ticks begun from it, %d rows compared, %d differ" % [resident_state, begun, sr[0], sr[1]])
 	_check((begun == stepped and sr[0] > 0) if resident_state else begun == 0, "every native tick begins from the resident player state when the library has it (%d of %d)" % [begun, stepped])
 	_check(sr[1] == 0, "the resident rows and senses are the script's values after every step (%d rows)" % sr[0], FcNativeTick.state_diff)
-	# sv_native_weapon_lanes: the lanes answered from resident weapon rows, each one also asked of the script.
-	var lanes := resident_state and FcLanePass._available()
-	print("  weapon lanes from the resident rows (sv_native_weapon_lanes): %s, %d passes, %d player ticks answered, %d differ" % [lanes, lane_passes, FcPlayerBody.lane_told, FcPlayerBody.lane_misses])
-	_check((lane_passes > 0 and FcPlayerBody.lane_told > lane_passes) if lanes else lane_passes == 0, "gs-sim answers the players' weapon lanes when the library and gs-weapon have them (%d passes, %d answers)" % [lane_passes, FcPlayerBody.lane_told])
+	# GSSimRosterWalk.lanes: the lanes answered from resident weapon rows, each one also asked of the script.
+	print("  weapon lanes from the resident rows: %s, %d player ticks answered, %d differ" % [resident_state, FcPlayerBody.lane_told, FcPlayerBody.lane_misses])
+	_check(FcPlayerBody.lane_told > 0 if resident_state else FcPlayerBody.lane_told == 0, "gs-sim answers the players' weapon lanes when the library has them (%d answers)" % FcPlayerBody.lane_told)
 	_check(FcPlayerBody.lane_misses == 0, "every lane gs-sim answers is would_idle's and would_cool's (%d differ)" % FcPlayerBody.lane_misses)
 	var derives := has_tick and ClassDB.class_has_method(&"GSSimServerTick", &"derive") and GSFpsTickEvents.new().has_method(&"use_native")
 	print("  native server tick derives the motor edges (GSSimServerTick API 2): %s, %d events" % [derives, FcNativeTick.native_events])
 	_check(FcNativeTick.native_events > 0 if derives else FcNativeTick.native_events == 0, "with gs-sim's derive the native server tick answers the tick's motor edges from events() (%d events)" % FcNativeTick.native_events)
 	_check(long_way[0] == resident, "the lean players' loop plays it to the bit as the long way (%s)" % _first_diff(long_way[0], resident))
-	# sv_native_motor_state 0: the batch is handed every column each tick instead of keeping the motor state in gs-sim.
-	print("  resident motor state in gs-sim (run_slots): %s" % ClassDB.class_has_method(&"GSSimMotorBatch", &"run_slots"))
-	GSFpsMotorBatch.native_state = false
-	FcNativeTick.enabled = false
-	var off_from := FcNativeTick.steps
-	var copied: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
-	var off_steps := FcNativeTick.steps - off_from
-	FcNativeTick.enabled = true
-	GSFpsMotorBatch.native_state = true
-	_check(off_steps == 0, "sv_native_motor_state 0 never steps the native server tick (%d steps)" % off_steps)
-	_check(copied[0] == resident, "sv_native_motor_state 0 (columns sent each tick) plays it to the bit as the resident state (%s)" % _first_diff(resident, copied[0]))
-	# sv_native_players 1 (the recording above): the batched loop's two passes are one gs-player-controller call; 0 plays
-	# them by hand, and must be the same match to the bit.
-	var has_call := FcHullGrid.events and GSAddonApi.build_level("gs_player_controller") >= FcNativeTick.PLAYERS_LEVEL
 	var calls := FcNativeTick.player_calls
-	print("  players' controllers in one call (gs-player-controller %d): %s, %d calls so far" % [FcNativeTick.PLAYERS_LEVEL, has_call, calls])
-	_check(calls > 0 if has_call else calls == 0, "sv_native_players 1 runs the batched loop as one call when gs-player-controller has it (%d calls)" % calls)
-	FcNativeTick.players = false
-	var by_hand: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
-	var hand_calls := FcNativeTick.player_calls - calls
-	FcNativeTick.players = true
-	_check(hand_calls == 0, "sv_native_players 0 never makes the call (%d calls)" % hand_calls)
-	_check(by_hand[0] == resident, "sv_native_players 0 (the loop's two passes) plays it to the bit as the one call (%s)" % _first_diff(resident, by_hand[0]))
+	print("  players' controllers in one call: %d calls so far" % calls)
+	_check(calls > 0, "the batched loop is one gs-player-controller call (%d calls)" % calls)
 	# The fine probe (FcFrameProbe.fine) takes the same one call, its laps from the hooks: the same match to the bit.
 	var fine_from := FcNativeTick.player_calls
 	FcFrameProbe.fine = true
-	var probed: Array = await _play(true, &"", BOTS, SECONDS, streams, false)
+	var probed: Array = await _play(&"", BOTS, SECONDS, streams, false)
 	FcFrameProbe.fine = false
 	var fine_calls := FcNativeTick.player_calls - fine_from
-	_check(fine_calls > 0 if has_call else fine_calls == 0, "with the fine probe on, sv_native_players 1 still runs the batched loop as one call (%d calls)" % fine_calls)
+	_check(fine_calls > 0, "with the fine probe on, the match still runs the batched loop as one call (%d calls)" % fine_calls)
 	_check(probed[0] == resident, "the fine probe's one call plays it to the bit as without the probe (%s)" % _first_diff(resident, probed[0]))
-
-
-## sv_native_activity: the roster's activity notes through the gs-sim column play the same idle kicks and leave
-## every score record's last_active_tick as GSMatch.note_activity per player does, to the tick.
-func _check_activity() -> void:
-	_section("activity column: the same idle kicks and last-active records as the per-player notes")
-	if not ClassDB.class_has_method(&"GSSimServerTick", &"activity_note"):
-		for i in 3:
-			_check(true, "(skipped: the loaded gs-sim has no activity column, API 7)")
-		_done()
-		return
-	var was := FcActivityLane.enabled
-	var stream: Array = []
-	var _recorded: Array = await _play(true, &"", SMALL_BOTS, SMALL_SECONDS, stream, true, {idle = IDLE_SECONDS, every = 1})
-	FcActivityLane.enabled = false
-	var native_before := FcNativePhases.native_calls[FcNativePhases.PLAYERS]
-	var off := await _play(true, &"", SMALL_BOTS, SMALL_SECONDS, stream, false, {idle = IDLE_SECONDS, every = 1})
-	var native_off := FcNativePhases.native_calls[FcNativePhases.PLAYERS] - native_before
-	FcActivityLane.enabled = true
-	native_before = FcNativePhases.native_calls[FcNativePhases.PLAYERS]
-	var on := await _play(true, &"", SMALL_BOTS, SMALL_SECONDS, stream, false, {idle = IDLE_SECONDS, every = 1})
-	var native_on := FcNativePhases.native_calls[FcNativePhases.PLAYERS] - native_before
-	FcActivityLane.enabled = was
-	var idles_off: PackedStringArray = off[6]
-	var idles_on: PackedStringArray = on[6]
-	print("activity: %d idle kicks (column %d), %d kills, native notes %d/%d" % [idles_off.size(), idles_on.size(), off[1], native_on, native_off])
-	_check(idles_on == idles_off and idles_off.size() > 0 and on[0] == off[0],
-			"the same match and idle kicks, tick and player (%d; %s)" % [idles_off.size(), _first_diff(idles_off, idles_on)])
-	_check(on[7] == off[7] and (off[7] as PackedStringArray).size() == SMALL_BOTS,
-			"every record's last_active_tick, a leaver's too (%s)" % _first_diff(off[7], on[7]))
-	_check(native_on > 0 and native_off == 0, "through the column with it on, not with it off (%d, %d ticks)" % [native_on, native_off])
-	_done()
 
 
 func _section(title: String) -> void:
@@ -440,11 +346,10 @@ func _first_diff(a: PackedStringArray, b: PackedStringArray) -> String:
 ## One match, the bots thinking ([param think], commands appended to [param streams]) or
 ## [param streams] replayed: [digests, kills, batch rows, batch faults, hits, rewound changes].
 ## [param opts]: `lag`, `collide`, `meddle` (where a [Meddler] acts), `passive` (a [Passive] in the demo statistics' place).
-func _play(batched: bool, map_id: StringName, bots: int, seconds: float, streams: Array, think: bool, opts: Dictionary = {}) -> Array:
-	FcHullGrid.batch = batched
+func _play(map_id: StringName, bots: int, seconds: float, streams: Array, think: bool, opts: Dictionary = {}) -> Array:
 	FcHullGrid.batch_rows = 0
 	FcHullGrid.batch_faults = 0
-	var game := _new_game(batched, think, map_id)
+	var game := _new_game(think, map_id)
 	var kills := [0]
 	game.player_killed.connect(func(_entry: GSKillFeed.Entry) -> void: kills[0] += 1)
 	var hits: Array = []
@@ -468,7 +373,6 @@ func _play(batched: bool, map_id: StringName, bots: int, seconds: float, streams
 		meddler.game = game
 		meddler.where = opts.meddle
 		game.demo_stats = meddler
-	# The activity section compares the column with the per-player note on every tick (sv_activity_every 1).
 	if opts.has("every"):
 		game.activity_every = int(opts.every)
 	var idle: float = opts.get("idle", 0.0)
@@ -549,9 +453,9 @@ func _read_records(game: FcGame, bots: int) -> PackedStringArray:
 	return records
 
 
-func _new_game(batched: bool, think: bool, map_id: StringName) -> FcGame:
+func _new_game(think: bool, map_id: StringName) -> FcGame:
 	var game := FcGame.new()
-	game.name = "Arena_%d_%d" % [int(batched), int(think)]
+	game.name = "Arena_%d" % int(think)
 	game.tick_rate = TICK_RATE
 	game.score_limit = 100000
 	game.time_limit_sec = 0.0

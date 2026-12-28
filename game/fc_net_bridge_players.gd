@@ -51,8 +51,6 @@ var _own_id := -1
 var unsent := FcNetUnsent.new()
 ## Tells when the game's layers are others, null without gs-sim's class.
 var _layer_watch := _make_layer_watch()
-## [member _behaviours]' nets for the batched pull, refilled each tick.
-var _pull_nets: Array[Object] = []
 ## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
 var _command_table: Dictionary = {}
 var _driven: Array[FcPlayerNet] = []
@@ -71,10 +69,8 @@ var settled_tick: int = -1
 var _tick: int = 0
 
 
-
 ## [code]func(peer: int) -> void[/code]. A peer said READY, server side.
 var peer_ready_fn: Callable = Callable()
-
 
 
 ## Peers whose READY came before their seat ([method add_player]). Server side.
@@ -88,6 +84,8 @@ var unready_held: int = 0
 ## [method server_tick]. A request handler runs in the idle frame, and what these start (a spawn and its sight trace) must not query
 ## the physics space outside the physics step. Server side.
 var _tick_asks: Array = []
+## The hits', the asks' walk (GSSimFcTickNet).
+var _tick_walks: Object = FcSideLoops.make_native(&"GSSimFcTickNet", &"flush_hits")
 
 
 ## Server: records every view and cuts the victims' clips (null until the first tick).
@@ -216,7 +214,8 @@ func remove_peer(peer_id: int) -> void:
 	_players_by_peer.erase(peer_id)
 	_behaviours.erase(session_id)
 	_ready_peers.erase(peer_id)
-	quiet_peers.forget(peer_id)
+	if quiet_peers != null:
+		quiet_peers.forget(peer_id)
 	if game != null and game.map_io != null:
 		game.map_io.remove_peer(peer_id)
 	if killview != null:
@@ -295,18 +294,18 @@ func ensure_game_ticked(tick: int) -> void:
 	_tick_killview()
 	FcFrameProbe.add(&"srv_killview", t_kv)
 
-	# The toys where the physics left them, before the snapshot: a toy's own `_net_simulate`
-	# can run before the player whose turns this tick.
+	# The toys where the physics left them, after every player's turn and before the snapshot.
 	var t_pull := Time.get_ticks_usec()
-	for behaviour: FcToyNet in _toy_nets:
-		behaviour.pull()
+	var mirror := FcNpcNet.mirror()
+	if mirror != null:
+		mirror.call(&"pull_list", _toy_nets)  # perf-lint: allow dynamic_call one call a tick
+	FcNpcNet.pull_all(_monster_nets)
 	FcFrameProbe.add(&"srv_pulls", t_pull)
 
 	# Every player's pull, in one gs-sim call.
 	var t_batch := Time.get_ticks_usec()
-	_pull_nets.assign(_behaviours.values())
-	if FcNetPullBatch.pull_all(_pull_nets, tick) > 0:
-		FcFrameProbe.add(&"srv_netpull", t_batch)
+	FcNetPullBatch.pull_all(_behaviours.values(), tick)
+	FcFrameProbe.add(&"srv_netpull", t_batch)
 	settled_tick = tick
 
 
@@ -646,19 +645,7 @@ func _tick_killview() -> void:
 ## Sends this tick's hits, each to the player who dealt it. A bot has no peer and is told
 ## nothing.
 func _flush_hits() -> void:
-	if _pending_hits.is_empty():
-		return
-	for attacker in _pending_hits:
-		var peer := peer_for_session(int(attacker))
-		if peer == 0:
-			continue
-		var mine: Dictionary = _pending_hits[attacker]
-		for victim in mine:
-			var hit: Array = mine[victim]
-			send_event(peer, FcEvents.Kind.HIT, FcEvents.write_hit(
-				int(victim), float(hit[0]), hit[1], bool(hit[2]), bool(hit[3]), int(hit[4])
-			))
-	_pending_hits.clear()
+	_tick_walks.flush_hits(self, _pending_hits, FcEvents, FcEvents.Kind.HIT)
 
 
 ## The peer a session plays from, or 0 for a bot or somebody gone.
@@ -671,24 +658,7 @@ func peer_for_session(session_id: int) -> int:
 
 ## Answers the queued READY and RESPAWN requests ([member _tick_asks]) in arrival order. Inside the server tick.
 func _answer_tick_asks() -> void:
-	if _tick_asks.is_empty():
-		return
-
-	var asks := _tick_asks
-	_tick_asks = []
-
-	for ask: Array in asks:
-		var peer_id := int(ask[0])
-
-		match int(ask[1]):
-			FcEvents.Ask.READY:
-				mark_ready(peer_id)
-			FcEvents.Ask.RESPAWN:
-				# Asked for, never taken. gs-match owns respawning and has its own
-				# timer; a client that could respawn itself could respawn instantly. The one
-				# exception is a victim watching their kill view, who may skip it.
-				if killview != null and game != null:
-					killview.skip(session_for_peer(peer_id), game.current_tick())
+	_tick_walks.answer_asks(self, FcEvents.Ask.READY, FcEvents.Ask.RESPAWN)
 
 
 ## Whether gs-net's sends wait for a peer's READY: over a socket, where a call to a node the client has not built yet

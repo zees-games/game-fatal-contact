@@ -317,7 +317,7 @@ class OwnMarks:
 
 
 func _test_native_markers() -> void:
-	_section("ctf carry: gs-sim's flag markers match the script's")
+	_section("ctf carry: gs-sim's flag markers")
 	var got := _carrying()
 	if got.is_empty():
 		return
@@ -326,47 +326,36 @@ func _test_native_markers() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
 	cam.make_current()
-	var views: Array[FlagView] = [FlagView.new(), FlagView.new(), OwnMarks.new()]
+	var stock := FlagView.new()
+	var own := OwnMarks.new()
+	var views: Array[FlagView] = [stock, own]
 	for view in views:
 		view.game = game
 		view.ctf = game.objectives.ctf
 		view.set_process(false)
 		add_child(view)
-	var was := FlagView.native
-	var diff := ""
+	var held := false
 	for f in 40:
 		cam.look_at_from_position(Vector3(f * 0.4 - 8.0, 3.0, 9.0), Vector3.ZERO)
 		if f == 30:
 			game.ctf_view.see_through = false
 		game.tick({thief: _pair(game, thief, func(c: GSWeaponCommand) -> void: c.set_button(GSWeaponCommand.BUTTON_DROP, f == 15))})
-		FlagView.native = false
-		views[0].refresh()
-		FlagView.native = true
-		views[1].refresh()
-		views[2].refresh()
-		for team: int in views[0]._views:
-			var a := _marker_look(views[0], team)
-			var b := _marker_look(views[1], team)
-			if diff.is_empty() and a != b:
-				diff = "frame %d flag %d: script %s, gs-sim %s" % [f, team, a, b]
-	FlagView.native = was
-	var has := GSSim.has(&"flag_view")
-	_check((views[1]._markers != null) == has, "gs-sim places the stock view's markers (flag_view in the library: %s)" % has)
-	_check(_flag(game, 2).state != GSObjectiveFlag.State.CARRIED, "the flag was carried, then dropped")
-	_check(diff.is_empty() and views[0].drawn_count() == 2, "same place, pose, visibility and distance text every frame", diff)
-	_check(views[2]._markers == null and views[2].get(&"marked") == 80, "a view that replaces _mark keeps its own with native on", str(views[2].get(&"marked")))
+		for view in views:
+			view.refresh()
+		held = held or (stock._views.size() == 2 and not (stock._parts[2][0] as Node3D).visible)
+	_check(held and _flag(game, 2).state != GSObjectiveFlag.State.CARRIED, "the flag was carried, then dropped")
+	_check(stock.drawn_count() == 2, "both flags are drawn", str(stock.drawn_count()))
+	for team: int in stock._views:
+		var root: Node3D = stock._views[team]
+		var icon: Sprite3D = stock._parts[team][1]
+		var dist: Label3D = stock._parts[team][2]
+		_check(root.visible and icon.visible and dist.visible, "flag %d and its marker show" % team)
+		_check(not icon.no_depth_test and not dist.no_depth_test, "flag %d's marker stops at walls once see_through is off" % team)
+		var metres := FlagView.distance_text(cam.global_position.distance_to(icon.global_position))
+		_check(dist.text == metres, "flag %d's distance is written" % team, "%s, want %s" % [dist.text, metres])
+	_check(own.marked == 80, "a view that replaces _mark draws its own", str(own.marked))
 	for view in views:
 		view.queue_free()
 	cam.queue_free()
 	await _free(game)
 	_done()
-
-
-func _marker_look(view: FlagView, team: int) -> Array:
-	var root: Node3D = view._views[team]
-	var parts: Array = view._parts[team]
-	var icon := parts[1] as Sprite3D
-	var dist := parts[2] as Label3D
-	var at := root.global_transform
-	return [at.origin.snappedf(0.001), at.basis.x.snappedf(0.001), at.basis.y.snappedf(0.001), (parts[0] as Node3D).visible, root.visible, icon.visible,
-		icon.no_depth_test, dist.visible, dist.no_depth_test, dist.text]

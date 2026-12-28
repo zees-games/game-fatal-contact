@@ -3,7 +3,6 @@ extends "fc_player_row_vars.gd"
 
 const Roles := preload("fc_weapon_roles.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
-const FcHullGrid := preload("fc_hull_grid.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcAvatars := preload("fc_avatars.gd")
@@ -118,7 +117,7 @@ var input_idle := false
 var input_held := 0
 var _windup_was: float = -1.0
 var _held_suppressed: bool = false
-## [method _held_code_cached]'s last answer and the held slot, definition and attachments catalogue it was for.
+## [method _held_code_new]'s last answer and the held slot, definition and attachments catalogue it was for.
 var _held_code: int = 0
 var _held_code_slot: GSWeaponSlot = null
 var _held_code_def: GSWeaponDef = null
@@ -215,9 +214,6 @@ var hands_covered: bool = false
 var third_person_mask: int = 1
 
 var _tp_probe: GSCameraProbe = null
-
-## The third-person camera's place behind the eye, in the view's own axes: right, up, back.
-const THIRD_PERSON_OFFSET := Vector3(0.45, 0.35, 2.6)
 
 ## The camera's own field of view, before an aim zooms it. Written by
 ## [method set_field_of_view] so a zoom always scales the player's setting, never itself.
@@ -324,14 +320,12 @@ var _combat: GSCombatManager = null
 var _hand: Node3D = null
 var _seen_fire_seq: int = 0
 var _command := GSWeaponCommand.new()
-## Whether [member _command]'s yaw and pitch are gs-sim's until [code]take_view[/code] (sv_native_walk_views).
+## Whether [member _command]'s yaw and pitch are only in gs-sim's table: always false here, read and written by gs-sim's rosters.
 var _view_owed := false
 var _late_behind_now: int = 0
-## Ticks a server's switch may trail the client's and still be settled for the client's shot (FcPlayerBody._settle_fired_weapon); 0 settles only a switch
+## Ticks a server's switch may trail the client's and still be settled for the client's shot (GSSimOwnTick); 0 settles only a switch
 ## run for the whole deploy here. About the input copies' reach under loss.
 var fire_settle_slack_ticks: int = 8
-## Shots whose weapon was settled in hand that way; a server's diagnostic.
-var fire_settled: int = 0
 var _switch_seen_tick: int = -1
 ## The slot in hand when [member _switch_seen_tick] was taken: a switch first seen while it still holstered that weapon owes its holster too.
 var _switch_seen_from: int = -1
@@ -399,13 +393,7 @@ static var _shared_generation := -1
 ## Whether every behaviour script of [member _shared_catalogue] is loaded (see [method warm_catalogue_step]).
 static var _shared_warm := false
 
-## How far behind the eye your own body is drawn in first person, in metres: far enough that the
-## chest under a hidden neck stays out of the near plane.
-const FIRST_PERSON_BACK := 0.18
-## The same with only the legs drawn: nothing above the belly reaches the near plane, and further back the feet leave the view.
-const FIRST_PERSON_BACK_LEGS := 0.0
-
-## Extra metres the body trails behind as the view tips down (FcPlayer.LOOK_DOWN_FROM to LOOK_DOWN_FULL): without it
+## Extra metres the body trails behind as the view tips down: without it
 ## the open hips and the disc closing them come into view and fill the screen.
 const LOOK_DOWN_BACK := 0.65
 @export var first_person_look_down_back: float = LOOK_DOWN_BACK
@@ -521,8 +509,6 @@ const STILL_SPEED2 := 0.0025
 ## `cl_remote_pose_skip`: a remote body whose drawn yaw and lean did not change keeps its placement instead of being
 ## written again (1, the default); 0 writes it every present.
 static var pose_skip_enabled: bool = true
-## Degrees of wall-run lean or turn below which the lean counts as eased out.
-const POSE_SETTLED_DEG := 1e-3
 
 ## `cl_remote_lod_scale`: every LOD and animation-gate distance above (all but [constant LOD_NEAR]) times this; under 1 thins
 ## nearer bodies. Must be above 0.
@@ -558,10 +544,11 @@ static func set_lod_crowd(players: int) -> void:
 ## The remote bodies' judge and thinner (`GSSimPresentLod`): one call a frame reads every body's place and tier, one casts the
 ## occluder rays, one keeps the frame counts and hands back only the bodies to present.
 static var _crowd_lod: RefCounted = null
+## Who was judged for which side, and the loop that asks them (`GSSimFcTeamFollow`, fc_player_crowd.gd).
+static var _team_follow: Object = null
 static var _crowd_planes: Array[Plane] = []
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
-static var _crowd_hidden := PackedInt32Array()
 ## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, 8 beyond
 ## the figure's draw range, 16 wants an occluder ray) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
 ## array without gs-sim. With [member present_lod_enabled] off no distance thins and nobody is out of sight. Call [method set_lod_crowd] first.
@@ -585,52 +572,10 @@ static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustu
 ## The distances among [method classify_crowd]'s settings that thin a body.
 const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
 
-## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
-## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then presents them itself.
-static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:
-	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size():
-		return false
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if not bodies.is_empty() and bodies[0].is_inside_tree():
-		_crowd_hidden = _crowd_lod.hidden_behind(bodies[0].get_world_3d().direct_space_state, eye, TagRules.occluder_mask,  # perf-lint: allow singleton_lookup the space, once a frame for the whole crowd
-				Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC)
-	else:
-		_crowd_hidden.clear()
-	var rows: PackedFloat64Array = _crowd_lod.schedule(_crowd_ids, _crowd_hidden, delta, PackedFloat64Array([
-		lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
-		1.0 if anim_gate_enabled else 0.0]))
-	if lap != 0: lap = FcFrameProbe.lap(&"b_schedule", lap)
-	for bit: int in _crowd_lod.beyond_changes():
-		var b = bodies[bit >> 1]
-		b._set_beyond_figure(b.figure != null and (bit & 1) != 0)
-	for bit: int in _crowd_lod.held_changes():
-		bodies[bit >> 1]._set_held_lod((bit & 1) != 0)
-	if lap != 0: FcFrameProbe.lap(&"b_changes", lap)
-	if not bodies.is_empty():
-		rows = bodies[0]._step_rows(bodies, rows)
-	var r := 0
-	while r < rows.size():
-		var b = bodies[int(rows[r])]
-		var anim := rows[r + 2]
-		if not is_nan(anim):
-			b._anim_min_dt = anim
-		b.present(rows[r + 1])
-		r += 3
-	if not bodies.is_empty():
-		bodies[0]._rows_list()
-	return true
-
-## Presents the armed bodies of [param rows] in one call and returns the rows left for the script.
-func _step_rows(_bodies: Array, rows: PackedFloat64Array) -> PackedFloat64Array:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
-	return rows
-
-## Lists the armed bodies with a clip step or a tail to run this frame.
-func _rows_list() -> void:
-	pass
-
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:
 	_crowd_lod = null
+	_team_follow = null
 	_crowd_planes = []
 	_crowd_ids = PackedInt64Array()
 
@@ -664,21 +609,10 @@ var _figure_hold_kind: int = -1
 ## gs-player-controller's camera; this game writes its own in `present`). `headless_feel` measures it.
 var step_smooth_time: float = 0.05
 
-## The part of recent stair steps not yet shown, metres: subtracted from the eye, easing to 0.
-var _step_offset: float = 0.0
-## The tick whose step is being drawn, its rise if it was a stair step (else 0), and how much
-## of that rise this frame's interpolation has already drawn.
-var _step_tick: int = -1
-var _step_rise: float = 0.0
-var _step_drawn: float = 0.0
-## Where the body was at [member _step_tick]. A frame that runs several ticks draws all but the last of them at once, and their steps are measured from here: on staging02 a 73 ms frame ran four ticks, a dm_box tread (0.37 m) on one of the first three reached the eye whole, and the camera jumped 0.54 m.
-var _step_seen_position: Vector3 = Vector3(NAN, NAN, NAN)
-## The most of a frame that releases [member _step_offset], seconds. A 73 ms frame (staging02) would let 77% of a step out at once, on top of 0.4 m of walking.
-const STEP_RELEASE_MAX_DELTA := 1.0 / 30.0
-
-## A landing the eye has not reached yet: its impact (0 for none) and the tick it came on.
-var _landing_impact: float = 0.0
-var _landing_tick: int = -1
+## The local eye, a frame a call: the drawn state, the stair step still held back, a landing the eye has not reached yet (`GSSimLocalEye`).
+var _eye: RefCounted = ClassDB.instantiate(&"GSSimLocalEye")
+## Places the camera and the body under it, and turns every drawn body.
+static var _own_view: RefCounted = ClassDB.instantiate(&"GSSimFcOwnView")
 
 ## How far a watched gun kicks per kind of use. The real recoil is on an outcome that does
 ## not travel, so a watcher's is approximate on purpose — the same numbers the pack gives
@@ -692,4 +626,3 @@ const WATCHED_RECOIL := {
 
 ## Where [method attachment]'s hand is, in the body's frame. -Z is the way they face.
 const HAND_POSITION := Vector3(0.26, 1.12, -0.34)
-

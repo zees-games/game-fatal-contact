@@ -3,10 +3,11 @@ extends GSGameCheckSuite
 const Dots := preload("../game/fc_hud_radar_dots.gd")
 const MapMesh := preload("../game/fc_hud_radar_map.gd")
 const FcPlayer := preload("../game/fc_player.gd")
+const Rules := preload("../game/fc_radar_rules.gd")
 
-## The radar's native half (gs-sim's [code]GSSimRadar[/code]) against its script: the dot buffer over seeded players
-## (fire counts that wrap, gaps that forget them, shots, deaths, floors, both shapes) to the bit, and the footprint
-## mesh of seeded solids with equal heights. Without the library only the script's own wrap and gap rules are checked.
+## gs-sim's radar ([code]GSSimRadar[/code]): shots and the wire count that wraps, the dot buffer over seeded players
+## (shots, deaths, floors, both shapes) inside the edge and the same twice, and the footprint mesh of seeded solids.
+## Without the library there is no radar, and nothing to check.
 
 const PLAYERS := 40
 const FRAMES := 600
@@ -30,7 +31,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	print("FC — radar: native and script agree")
+	print("FC — radar")
 	for i in PLAYERS:
 		var p := FcPlayer.new()
 		p.player_id = i + 1
@@ -41,9 +42,9 @@ func _run() -> void:
 		_players.append(p)
 	var native := ClassDB.class_exists(&"GSSimRadar")
 	if not native:
-		print("gs-sim has no radar class: only the script lane is exercised")
-	_check_shots()
+		print("gs-sim has no radar class: skipped")
 	if native:
+		_check_shots()
 		_check_dots()
 		var rng := RandomNumberGenerator.new()
 		rng.seed = SEED
@@ -56,12 +57,11 @@ func _run() -> void:
 		p.controller.free()
 		p.health.free()
 		p.free()
-	_report(6 if native else 2)
+	_report(6 if native else 0)
 
 
 ## A shot shows the shooter, a wrap of the wire count included, and a gap forgets everyone.
 func _check_shots() -> void:
-	Dots.native_enabled = false
 	var dots := Dots.new()
 	var two: Array[FcPlayer] = [_players[1], _players[2]]
 	for p in two:
@@ -83,17 +83,16 @@ func _check_shots() -> void:
 	view[Dots.View.NOW] = 9.0
 	dots.frame(two, view, PackedStringArray())
 	_check(dots.count == 0, "counts after a gap are no shots", "%d dots" % dots.count)
-	Dots.native_enabled = true
 
 
 func _check_dots() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
-	var theirs := Dots.new()
-	var ours := Dots.new()
+	var dots := Dots.new()
+	var again := Dots.new()
 	var silent := PackedStringArray(["knife"])
 	var now := 1.0
-	var diff := 0
+	var bad := 0
 	var drawn := 0
 	var first := ""
 	for f in FRAMES:
@@ -101,18 +100,24 @@ func _check_dots() -> void:
 		for p in _players:
 			_step(rng, p)
 		var view := _view(rng, now)
-		Dots.native_enabled = true
-		var got := theirs.frame(_players, view, silent).to_byte_array()
-		Dots.native_enabled = false
-		var want := ours.frame(_players, view, silent).to_byte_array()
-		drawn += ours.count
-		if theirs.count != ours.count or got != want:
-			diff += 1
+		var got := dots.frame(_players, view, silent)
+		var same := again.frame(_players, view, silent)
+		drawn += dots.count
+		if got.to_byte_array() != same.to_byte_array() or got.size() < dots.count * Dots.FLOATS or not _within(got, dots.count, view):
+			bad += 1
 			if first == "":
-				first = "frame %d: %d native dots, %d script, %d and %d bytes" % [f, theirs.count, ours.count, got.size(), want.size()]
-	Dots.native_enabled = true
+				first = "frame %d: %d dots, %d floats" % [f, dots.count, got.size()]
 	_check(drawn > FRAMES, "the seeded frames draw dots", "%d" % drawn)
-	_check(diff == 0, "the dot buffer equals the script's to the bit", "%d frames differ; %s" % [diff, first])
+	_check(bad == 0, "every dot is inside the edge, and the same frames draw the same", "%d frames are not; %s" % [bad, first])
+
+
+func _within(buffer: PackedFloat32Array, count: int, view: PackedFloat64Array) -> bool:
+	var half := Vector2(view[Dots.View.HALF_W], view[Dots.View.HALF_H])
+	for i in count:
+		var at := Vector2(buffer[i * Dots.FLOATS + 3], buffer[i * Dots.FLOATS + 7])
+		if not Rules.inside(at, half, view[Dots.View.CIRCLE] != 0.0, view[Dots.View.MARGIN] - 0.01):
+			return false
+	return true
 
 
 func _step(rng: RandomNumberGenerator, p: FcPlayer) -> void:
@@ -167,22 +172,20 @@ func _brushes(rng: RandomNumberGenerator) -> MapStub:
 	return map
 
 
+## Every corner has its heights and every index a corner, and the tops rise so a wall draws over its floor.
 func _check_mesh(what: String, map: MapStub) -> void:
-	var built: Array[PackedByteArray] = []
-	for with_native: bool in [true, false]:
-		var mesh := MapMesh.new()
-		if not with_native:
-			mesh._native = null
-		mesh.sync(map)
-		while not mesh._todo.is_empty():
-			mesh.sync(map)
-		var bytes := PackedByteArray()
+	var mesh := MapMesh.new()
+	mesh.sync(map)
+	var corners := 0
+	var good := mesh._fill.mesh != null and mesh._lines.mesh != null
+	if good:
 		for part: MeshInstance2D in [mesh._fill, mesh._lines]:
-			if part.mesh != null:
-				var arrays := (part.mesh as ArrayMesh).surface_get_arrays(0)
-				for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
-					bytes.append_array(var_to_bytes(arrays[k]))
-		built.append(bytes)
-		mesh.free()
-	_check(not built[0].is_empty() and built[0] == built[1], "the %s footprint mesh equals the script's" % what,
-			"%d and %d bytes" % [built[0].size(), built[1].size()])
+			var arrays := (part.mesh as ArrayMesh).surface_get_arrays(0)
+			var heights: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			corners = heights.size()
+			for i in range(1, corners):
+				good = good and heights[i].y >= heights[i - 1].y
+			for index: int in arrays[Mesh.ARRAY_INDEX]:
+				good = good and index >= 0 and index < corners
+	mesh.free()
+	_check(good and corners > 0, "the %s footprint mesh is whole and drawn by height" % what, "%d corners" % corners)

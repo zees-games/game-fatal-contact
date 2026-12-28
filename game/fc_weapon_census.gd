@@ -61,8 +61,8 @@ static func _attack_reason(player: Object, ars: GSWeaponArsenal, prev: GSWeaponC
 	return StringName("wc_t_%d_%s_%s" % [slot.fire_mode(), held, why])
 
 
-## Why [method AwWeaponRig.idle_batch] handed [param player]'s idle weapon back (the first reason it and
-## [method GSWeaponArsenal.idle_batch_add] meet).
+## Why gs-sim's idle step ([code]GSSimRigIdle.run[/code]) handed [param player]'s idle weapon back (the first reason
+## it meets).
 static func not_joined(player: Object) -> void:
 	FcFrameProbe.count(&"wc_nojoin")
 	FcFrameProbe.count(_nojoin_reason(player))
@@ -70,8 +70,8 @@ static func not_joined(player: Object) -> void:
 
 static func _nojoin_reason(player: Object) -> StringName:
 	var rig: Object = player.get(&"weapons")
-	if not rig.has_method(&"idle_batch"):
-		return &"wc_n_old_pack"
+	if rig == null:
+		return &"wc_n_no_rig"
 	if int(rig.get(&"role")) != 2:
 		return &"wc_n_role_timers"
 	var ars: GSWeaponArsenal = rig.get(&"arsenal")
@@ -85,11 +85,7 @@ static func _nojoin_reason(player: Object) -> StringName:
 		return StringName("wc_n_kind_" + String(slot.def.id))
 	if GSWeaponBehaviour.idle_gate != 1:
 		return &"wc_n_idle_gate"
-	if int(b.get(&"_native_idle")) != 1:
-		return &"wc_n_native_idle"
 	var cone := ars.crosshair_cone and ars.spread_rules != null
 	if not b.call(&"_tick_gate_holds", ars.spread_rules, cone, ars.tick_rate):
 		return &"wc_n_rows_stale"
-	if cone and b.get(&"_steady"):
-		return &"wc_n_steady_cone"
 	return &"wc_n_other"

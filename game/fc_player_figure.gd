@@ -22,17 +22,16 @@ const LONG_GUNS: Array[StringName] = [&"rifle", &"smg", &"shotgun", &"sniper"]
 ## gs-player-char before [constant FIGURE_BATCH_LEVEL], steps each figure where its body presents. The same poses either way.
 static var figure_batch := true
 static var _batch_script: Script = null
-static var _batch_open := false
-static var _batch_figures: Array = []
-static var _batch_speeds := PackedFloat64Array()
-static var _batch_deltas := PackedFloat64Array()
+## `GSSimFcFigures` (gs-sim): the clip step of every body and the frame's queue of figure steps. Without it nobody's figure moves.
+static var _figures: RefCounted = ClassDB.instantiate(&"GSSimFcFigures")
 
 
 ## Starts queueing the figure steps of this frame's presents (with [member figure_batch] and a gs-player-char that has it).
 static func open_figure_batch() -> void:
 	if figure_batch and _batch_script == null and GSAddonApi.build_level("gs_player_char") >= FIGURE_BATCH_LEVEL:
 		_batch_script = FcNewerApi.script_of(&"GSHumanoidFigureBatch")
-	_batch_open = figure_batch and _batch_script != null
+	if _figures != null:
+		_figures.open(_batch_script if figure_batch else null)
 
 
 ## `cl_figure_budget_us`: microseconds a frame spends stepping figures in [method close_figure_batch]; the figures left carry to
@@ -41,118 +40,32 @@ static func open_figure_batch() -> void:
 static var figure_budget_usec := 1000
 ## `cl_figure_max_wait`: consecutive frames a carry may last before the whole queue is stepped anyway; 0 = no limit.
 static var figure_max_wait := 4
-## The fewest figures stepped per native call while a budget is set (the budget is checked between calls).
-const FIGURE_CHUNK := 8
-## Microseconds one figure's step has cost lately, and how much of that each call's own measure replaces.
-static var _figure_usec := 60.0
-const FIGURE_COST_EASE := 0.25
-static var _carry_frames := 0
 
 
-## Steps every figure queued since [method open_figure_batch] in one batch, each with its own speed and delta.
-## With [member figure_budget_usec] it runs in chunks until the budget is spent and the rest carry to the next frame.
+## Steps every figure queued since [method open_figure_batch], each with its own speed and delta, until
+## [member figure_budget_usec] is spent; the rest carry to the next frame.
+# native-twin: GSSimFcFigures.close
 static func close_figure_batch() -> void:
-	if not _batch_open:
-		return
-	_batch_open = false
-	_drop_freed_figures()
-	var count := _batch_figures.size()
-	if count == 0:
-		_carry_frames = 0
-		return
-	# One animate_all over everything: no budget, or a carry that has already lasted figure_max_wait frames.
-	var unlimited := figure_budget_usec <= 0 or (figure_max_wait > 0 and _carry_frames >= figure_max_wait)
-	# The first call takes as many as the last frames' cost per figure says the budget holds: each call restores, poses
-	# and closes its own native batch, so one call for a crowd is cheaper than one per FIGURE_CHUNK.
-	var step := count if unlimited else maxi(FIGURE_CHUNK, int(float(figure_budget_usec) / maxf(_figure_usec, 1.0)))
-	var started := Time.get_ticks_usec()
-	var done := 0
-	while done < count:
-		var stop := mini(done + step, count)
-		var before := Time.get_ticks_usec()
-		_batch_script.call(&"animate_all", _batch_figures.slice(done, stop), _batch_speeds.slice(done, stop), _batch_deltas.slice(done, stop))
-		var now := Time.get_ticks_usec()
-		_figure_usec = lerpf(_figure_usec, float(now - before) / float(stop - done), FIGURE_COST_EASE)
-		done = stop
-		step = count if unlimited else FIGURE_CHUNK
-		if not unlimited and now - started >= figure_budget_usec:
-			break
-	if done == count:
-		_batch_figures.clear()
-		_batch_speeds.resize(0)
-		_batch_deltas.resize(0)
-		_carry_frames = 0
-		return
-	_batch_figures = _batch_figures.slice(done)
-	_batch_speeds = _batch_speeds.slice(done)
-	_batch_deltas = _batch_deltas.slice(done)
-	_carry_frames += 1
+	if _figures != null:
+		_figures.close(figure_budget_usec, figure_max_wait)
 
 
-## Takes out the figures freed since they were queued: a body rebuilt after its present queued the figure it had then.
-static func _drop_freed_figures() -> void:
-	for i in range(_batch_figures.size() - 1, -1, -1):
-		if not is_instance_valid(_batch_figures[i]):
-			_batch_figures.remove_at(i)
-			_batch_speeds.remove_at(i)
-			_batch_deltas.remove_at(i)
-
-
-## Values per body of the native motion rows ([method _queue_anim]) and of their answers.
-const ANIM_IN := 14
-const ANIM_OUT := 7
-## Values more in each with `GSSimRemoteRender.stride_anim`, which steps the stride ([method _stride_velocity]) as well.
-const STRIDE_IN := 5
-const STRIDE_OUT := 4
-## True only while [method close_render_batch] runs the deferred anim pass: [method _animate_figure] then queues the body.
-static var _anim_queueing := false
-static var _q_anim: Array[Node3D] = []
-static var _q_anim_drawn: Array[GSFpsState] = []
-static var _q_anim_delta := PackedFloat64Array()
-static var _q_anim_rows := PackedFloat64Array()
-static var _q_anim_n := 0
-
-
-## [method GSHumanoidFigure.animate] now, or queued for [method close_figure_batch] while a batch is open.
+## Steps the figure alone, now or with the open batch.
+# native-twin: GSSimFcFigures.step
 func _step_figure(speed: float, delta: float) -> void:
-	if _figure_throws and _figure_hold_kind == HOLD_MELEE:
-		figure.arms.fist = minf(figure.arms.fist, _figure_fist - delta / figure.arms.FIST_SECONDS)
-	if not _batch_open:
-		figure.animate(speed, delta)
-		return
-	_batch_figures.append(figure)
-	_batch_speeds.append(speed)
-	_batch_deltas.append(delta)
+	if _figures != null:
+		_figures.step(self, speed, delta)
+
 
 ## True while the figure was skipped for a hidden body; the next frame shown resumes it fresh.
 var _figure_frozen := false
-## The addon level whose figure draws dash, launch and wall jump poses ([code]play_move[/code]).
-const MOVE_POSE_LEVEL := 133
 ## The dash and launch cooldowns and wall jumps in air last drawn; a rise in one is that move. -1 until seen.
 var _move_dash := -1.0
 var _move_launch := -1.0
 var _move_walls := 0
 ## Moves handed to the figure since it was built, for the real-server suite.
-var move_poses_drawn: Dictionary[StringName, int] = {}
+var move_poses_drawn := {}  # untyped: gs-sim counts in it
 
-
-## A move shows in the replicated timers: its cooldown (or the wall jump count) goes up on the tick it happens.
-func _figure_moves(drawn: GSFpsState) -> void:
-	if _move_dash >= 0.0:
-		if drawn.dash_cooldown_left > _move_dash + 0.2:
-			_figure_move(&"dash")
-		elif drawn.launch_cooldown_left > _move_launch + 0.2:
-			_figure_move(&"launch")
-		elif drawn.wall_jumps_in_air > _move_walls:
-			_figure_move(&"wall_jump")
-	_move_dash = drawn.dash_cooldown_left
-	_move_launch = drawn.launch_cooldown_left
-	_move_walls = drawn.wall_jumps_in_air
-
-
-func _figure_move(named: StringName) -> void:
-	if GSAddonApi.build_level("gs_player_char") >= MOVE_POSE_LEVEL and figure.call(&"play_move", named):  # perf-lint: allow dynamic_call older addon releases lack play_move; runs once per move
-		move_poses_drawn[named] = move_poses_drawn.get(named, 0) + 1
 
 ## A vehicle seat's pose, or empty on foot. Written to the figure as well as the motion dictionary: the batched animation reads the figure's own flags.
 # hot-script: one comparison a frame, writes animation flags only when the seat pose changes
@@ -172,105 +85,13 @@ func set_riding(pose: StringName) -> void:
 
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.
 ## The weapon kind picks the arms: a gun, a melee weapon (a swing plays the slash over the legs), or empty hands.
+# native-twin: GSSimFcFigures.animate
 func _animate_figure(drawn: GSFpsState, delta: float) -> void:
-	if figure == null or body_mesh == null or not body_mesh.visible:
-		_figure_frozen = figure != null
-		_move_dash = -1.0
-		return
-	if _figure_frozen:
-		# Hidden (your own body in first person) it was not animated: seed it like a first frame, or the first third-person frame
-		# eases out of the pose frozen when it was hidden (the frag's raised free arm under a fresh Rail Rifle, real match).
-		_figure_frozen = false
-		if GSAddonApi.build_level("gs_player_char") >= FIGURE_RESUME_LEVEL:
-			figure.resume()
-
-	var queued_stride := _anim_queueing and _riding == &""
-	var v := drawn.velocity if queued_stride else _stride_velocity(drawn, delta) * float(_riding == &"")
-	# One dictionary per player, rewritten in place: a fresh one per body per frame was 32 dictionaries a frame.
-	var motion := _figure_motion
-	motion["on_floor"] = drawn.mode == GSFpsState.Mode.GROUND or _riding != &""
-	motion["vertical"] = v.y
-	motion["crouched"] = drawn.crouch_fraction > 0.5 and _riding == &""
-	# The figure lerps its own crouch amount toward this (render side only), so a remote's crouch and slide ease in and out.
-	motion["crouch"] = drawn.crouch_fraction * float(_riding == &"")
-	motion["sliding"] = _riding == &"" and _drawn_sliding(drawn)
-	motion["swimming"] = drawn.mode == swim.mode_id and _riding == &""
-	motion["climbing"] = drawn.mode == ladder.mode_id and _riding == &""
-	motion["alive"] = is_alive()
-	motion["wall_running"] = drawn.is_wall_running() and _riding == &""
-	if not queued_stride:
-		motion["velocity"] = v
-	_figure_moves(drawn)
-	var seq := _fire_seq_ending_emote()
-	# A rider is animated here: the batch steps its stride from the drawn velocity, which a seat does not have.
-	if _anim_queueing and _riding == &"":
-		_queue_anim(drawn, delta, seq)
-		return
-	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
-	# The view's pitch: the upper body, the arms and the gun follow it, so anybody watching
-	# reads where this player is aiming.
-	motion["aim"] = deg_to_rad(wrapf(drawn.pitch, -180.0, 180.0))  # a replicated pitch arrives 0..360: just below level reads 359.9
-	figure.set_motion(motion)
-	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
-	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
-	_figure_hold_rest(kind, drawn)
-	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and (kind == HOLD_MELEE or kind == HOLD_GUN and _figure_bashes()):
-		_strike_figure()
-	_figure_fire_seq = seq
-
-	_animate_windup()
-	_step_figure(Vector2(v.x, v.z).length(), delta)
+	if _figures != null:
+		_figures.animate(self, drawn, delta, AwWeaponNet.FIRE_SEQ_WRAP)
 
 
-## The fire counter as drawn. A shot, a reload or a switch ends an emote: the gun is on the back through it, and was fired from there.
-# hot-script: rules an emote ends on an event; one test a frame while one plays
-func _fire_seq_ending_emote() -> int:
-	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
-	if figure.action != &"":
-		var busy := mirror_reloading or mirror_switching if mirrored else arsenal != null and (arsenal.is_reloading() or arsenal.is_switching())
-		if busy or AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0:
-			figure.stop_action()
-	return seq
-
-
-## The velocity the figure strides and leans by: the drawn velocity, its ground part cut to the ground the drawn body really covered since the clip
-## last stepped.
-func _stride_velocity(drawn: GSFpsState, delta: float) -> Vector3:
-	var frame := Engine.get_process_frames()
-	if frame == _stride_frame:
-		return _stride_v
-	_stride_frame = frame
-	var v := drawn.velocity
-	var p := drawn.position
-	var speed := Vector2(v.x, v.z).length()
-	var target := 1.0
-	if _stride_seeded and delta > 0.0 and speed > STRIDE_MIN_SPEED:
-		target = clampf(Vector2(p.x - _stride_from.x, p.z - _stride_from.z).length() / (delta * speed), 0.0, 1.0)
-	_stride_from = p
-	_stride_seeded = true
-	_stride_scale = lerpf(_stride_scale, target, 1.0 - exp(-STRIDE_EASE_HZ * delta)) if target < _stride_scale else target
-	# Cut under the stride floor, the body stands: at 0.1 m/s it kept the walk clip frozen mid-stride, legs wide against
-	# a pillar; standing, the feet step onto the stance.
-	var cut := _stride_scale if speed * _stride_scale >= STRIDE_MIN_SPEED or speed <= STRIDE_MIN_SPEED else 0.0
-	_stride_v = Vector3(v.x * cut, v.y, v.z * cut)
-	return _stride_v
-
-
-## Takes the stride the native anim call stepped, from entry [param o] of [param out].
-func _take_stride(out: PackedFloat64Array, o: int, drawn: GSFpsState) -> void:
-	var v := Vector3(out[o], out[o + 1], out[o + 2])
-	_stride_v = v
-	_stride_scale = out[o + 3]
-	_stride_from = drawn.position
-	_stride_seeded = true
-	_stride_frame = Engine.get_process_frames()
-	_figure_motion["velocity"] = v
-
-
-## The ground speed below which the stride is not cut (a standing body's drift is the clip's own).
-const STRIDE_MIN_SPEED := 0.3
-## How fast the stride scale falls to a blocked body's covered ground (per second); it rises at once.
-const STRIDE_EASE_HZ := 10.0
+## The stride, kept by gs-sim: the last one, where and in which frame it was taken, and the share of the drawn speed covered.
 var _stride_v := Vector3.ZERO
 var _stride_from := Vector3.ZERO
 var _stride_seeded := false
@@ -278,66 +99,36 @@ var _stride_scale := 1.0
 var _stride_frame := -1
 
 
-## The controller's radius the wall plane is drawn back by.
-func _figure_radius() -> float:
-	return controller.tunables.radius if controller != null else 0.35
-
-
-## The figure's hold for the weapon in hand: looked up (catalogue, slot tests) only when the weapon changes.
+## The figure's hold for the weapon in hand; none until a gun's model is drawn.
+# native-twin: GSSimFcFigures.hold
 func _figure_hold() -> int:
-	var held_def: GSWeaponDef = arsenal.current_def() if arsenal != null else null
-	var id := mirror_weapon if mirrored else (held_def.id if held_def != null else &"")
-	if _figure_hold_wait:
-		# The gun's model is built a few frames late (deferred build): until it is in the hand the body shows empty hands, not
-		# the carry's arms holding nothing (the judge's support arm held out with an empty palm, frame 0 to 12 of a spawn).
-		_figure_hold_waited += 1
-		if _figure_hold_waited > HOLD_WAIT_FRAMES or _figure_gun_drawn():
-			_figure_hold_wait = false
-			# The gun is first seen now: eased up from hanging arms, it pointed back over the shoulder for two frames.
-			figure.carry.weight = 1.0
-	if id != _figure_hold_id or _figure_hold_kind < 0:
-		var def := weapon_catalogue().get_def(id) if id != &"" else null
-		var picked := HOLD_NONE
-		if def != null:
-			_figure_throws = def.slot == AwWeaponIds.thrown_slot()
-			_figure_fist = grenade_fist(id)
-			# A grenade is held as a blade is: in a closed fist, with the arms tucked at a run.
-			picked = HOLD_MELEE if _figure_throws or def.slot == AwWeaponIds.SLOT_MELEE else HOLD_GUN
-		var was_gun := _figure_hold_kind == HOLD_GUN
-		_figure_hold_id = id
-		_figure_hold_kind = picked
-		_figure_hold_wait = false
-		if picked == HOLD_GUN:
-			figure.carry.set_class(_carry_class(id))
-			_figure_hold_waited = 0
-			# Only a gun taken up from empty hands (a spawn): a switch between guns has its own swap to cover the build.
-			_figure_hold_wait = not was_gun and not _figure_gun_drawn()
-	return HOLD_NONE if _figure_hold_wait else _figure_hold_kind
+	return _figures.hold(self) if _figures != null else HOLD_NONE
+
+
+## The weapon in hand changed to [param id]: its hold, carry class and fist, looked up once here (called by gs-sim).
+# hot-script: hook runs when the weapon in hand changes, not per frame
+func _figure_take_up(id: StringName) -> void:
+	var def := weapon_catalogue().get_def(id) if id != &"" else null
+	var picked := HOLD_NONE
+	if def != null:
+		_figure_throws = def.slot == AwWeaponIds.thrown_slot()
+		_figure_fist = grenade_fist(id)
+		picked = HOLD_MELEE if _figure_throws or def.slot == AwWeaponIds.SLOT_MELEE else HOLD_GUN
+	var was_gun := _figure_hold_kind == HOLD_GUN
+	_figure_hold_id = id
+	_figure_hold_kind = picked
+	_figure_hold_wait = false
+	if picked == HOLD_GUN:
+		figure.carry.set_class(_carry_class(id))
+		_figure_hold_waited = 0
+		# The gun's model is built a few frames late: until it is in the hand the body shows empty hands, not the carry's
+		# arms holding nothing. From another gun the hold stays.
+		_figure_hold_wait = not was_gun and not _figure_gun_drawn()
 
 
 ## How far the hand closes on the grenade [param id], of a whole fist.
 static func grenade_fist(id: StringName) -> float:
 	return THIN_GRENADE_FIST.get(id, GRENADE_FIST)
-
-
-## Whether the last use of the hand's weapon was a blow with it rather than a shot: a gun bash.
-# hot-script: rules which blow a held weapon deals
-func _figure_bashes() -> bool:
-	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
-	return used == AwWeaponNet.KIND_SWING
-
-
-## A use of what the hand holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
-# hot-script: hook a strike, once per use of the weapon
-func _strike_figure() -> void:
-	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
-	if _figure_throws or used == AwWeaponNet.KIND_THROW:
-		_throw_figure()
-	elif _figure_hold() == HOLD_GUN:
-		if figure.has_method(&"bash"):  # perf-lint: allow dynamic_call an older gs-player-char has no gun bash
-			figure.call(&"bash")  # perf-lint: allow dynamic_call once per strike
-	else:
-		figure.swing()
 
 
 ## Whether the held gun's model is in the hand (or there is no model node to ask).
@@ -358,10 +149,8 @@ const GRENADE_FIST := 0.15
 const THIN_GRENADE_FIST: Dictionary[StringName, float] = {&"flash": 0.42, &"incendiary": 0.3, &"smoke": 0.2}
 ## [method grenade_fist] of the thrown weapon in hand.
 var _figure_fist := GRENADE_FIST
-## True while the hand holds something thrown ([method _strike_figure]).
+## True while the hand holds something thrown.
 var _figure_throws := false
-## A gun with no model to draw is not waited for past this many frames.
-const HOLD_WAIT_FRAMES := 90
 
 
 ## The carry stance a gun is drawn in by others: the world model's own class for the gun ([method AwWorldModel.carry_class]), a rifle when the
@@ -641,132 +430,10 @@ static func _sidearm_style() -> Resource:
 	return c
 
 
-## Hands the figure its hold and the sprint flag: a blade or empty hands pump the free arm with it, and a gun goes to port
-## arms and the sprint clip only on a real sprint. Without the flag every run past the run speed was drawn as a sprint, the
-## gun at port arms and the body in the sprint's deep lean (SWAT judge, fc-swat-gait-arms-1).
-func _figure_hold_rest(kind: int, drawn: GSFpsState) -> void:
-	figure.set_hold(kind)
-	_figure_motion["sprinting"] = _sprinting_from_wire(drawn) if mirrored else drawn.sprinting
-
-
-## [code]sprinting[/code] is not on the wire: another player's sprint is read from the buttons that are.
-func _sprinting_from_wire(drawn: GSFpsState) -> bool:
-	var held := drawn.previous_buttons
-	return (held & GSFpsCommand.BUTTON_SPRINT) != 0 and (held & (GSFpsCommand.BUTTON_CROUCH | GSFpsCommand.BUTTON_WALK)) == 0 \
-		and drawn.horizontal_speed() > 1.0
-
-
-## Queues this body's motion numbers for the one native anim call of [method close_render_batch]. The queues keep
-## their size between frames (written by index, cut to the count at the call), so a steady crowd allocates nothing.
-func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
-	var i := _q_anim_n
-	_q_anim_n += 1
-	if _q_anim.size() < _q_anim_n:
-		_q_anim.resize(_q_anim_n)
-		_q_anim_drawn.resize(_q_anim_n)
-		_q_anim_delta.resize(_q_anim_n)
-	const width := ANIM_IN + STRIDE_IN
-	if _q_anim_rows.size() < _q_anim_n * width:
-		_q_anim_rows.resize(_q_anim_n * width)
-	_q_anim[i] = self
-	_q_anim_drawn[i] = drawn
-	_q_anim_delta[i] = delta
-	var stepped := _stride_frame == Engine.get_process_frames()
-	var v := drawn.velocity if not stepped else _stride_v
-	var p := drawn.position
-	var n := drawn.wall_normal
-	var r := i * width
-	var rows := _q_anim_rows
-	rows[r] = v.x
-	rows[r + 1] = v.y
-	rows[r + 2] = v.z
-	rows[r + 3] = p.x
-	rows[r + 4] = p.y
-	rows[r + 5] = p.z
-	rows[r + 6] = n.x
-	rows[r + 7] = n.y
-	rows[r + 8] = n.z
-	rows[r + 9] = _figure_radius()
-	rows[r + 10] = wrapf(drawn.pitch, -180.0, 180.0)
-	rows[r + 11] = _figure_fire_seq
-	rows[r + 12] = seq
-	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE or _figure_bashes() else 0.0
-	_figure_fire_seq = seq
-	rows[r + 14] = _stride_from.x
-	rows[r + 15] = _stride_from.z
-	rows[r + 16] = -1.0 if stepped else (1.0 if _stride_seeded else 0.0)
-	rows[r + 17] = _stride_scale
-	rows[r + 18] = delta
-
-
-## Hands the figure what the native anim call answered: [param out] from [param o], seven values (speed, aim, wall plane
-## normal and d, swing).
-func _apply_anim(out: PackedFloat64Array, o: int, drawn: GSFpsState, delta: float) -> void:
-	_take_stride(out, o + ANIM_OUT, drawn)
-	_figure_motion["wall"] = Plane(Vector3(out[o + 2], out[o + 3], out[o + 4]), out[o + 5])
-	_figure_motion["aim"] = out[o + 1]
-	figure.set_motion(_figure_motion)
-	var kind := HOLD_NONE if _figure_hold_wait else _figure_hold_kind
-	_figure_hold_rest(kind, drawn)
-	if out[o + 6] != 0.0:
-		_strike_figure()
-	_animate_windup()
-	_step_figure(out[o], delta)
-
-
-## Runs every queued anim row through gs-sim in one call and hands each figure its numbers.
-static func _apply_queued_anim() -> void:
-	var n := _q_anim_n
-	if n == 0:
-		return
-	_q_anim_n = 0
-	_q_anim_rows.resize(n * (ANIM_IN + STRIDE_IN))
-	var out: PackedFloat64Array = _render.stride_anim(_q_anim_rows, AwWeaponNet.FIRE_SEQ_WRAP)
-	for i in n:
-		var body = _q_anim[i]  # perf-lint: allow untyped_var this script, which has no class_name (pack delivery)
-		if is_instance_valid(body) and body.figure != null:
-			body._apply_anim(out, i * (ANIM_OUT + STRIDE_OUT), _q_anim_drawn[i], _q_anim_delta[i])
-	_q_anim.fill(null)
-	_q_anim_drawn.fill(null)
-
-
-## What the hand holds leaves it, on the figure: a blade is flicked from the ear, a grenade lobbed.
-# hot-script: hook a throw, told once per use
-func _throw_figure() -> void:
-	figure.set(&"throws_blade", not _figure_throws)  # perf-lint: allow dynamic_call an older gs-player-char throws all alike
-	figure.throw_release()
-
-
-## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away
-## from the hand (a throw), not on a cancel (a death or a switch leaves it in hand or the figure's own reset).
-func _animate_windup() -> void:
-	# A figure rests at no wind-up; the hands are told each time, as a gun put away mid-throw keeps its last one.
-	if windup >= 0.0 or _windup_was >= 0.0:
-		figure.set_throw_charge(windup)
-	var hands := weapons.view_model() if weapons != null else null
-	if hands != null:
-		hands.on_windup(windup)
-	if _windup_was >= 0.0 and windup < 0.0 and is_alive():
-		_throw_figure()
-		# The owner's knife leaves on the server, so no throw outcome reaches the hands; the release plays from here.
-		if hands != null and hands.has_method(&"on_throw"):
-			hands.call(&"on_throw")
-	_windup_was = windup
-
-
-## Moves the camera from the eye to behind it, and draws the body where the eye is. Swept from the eye, not set: gs-core's [GSCameraProbe] pulls the camera in ahead of a wall it is swinging toward and eases it back out; a camera simply placed 2.6 m back spends every corner inside the corner.
-## The body is placed on the drawn feet every frame, not left on this node: this node is moved by the tick, and a body drawn at the tick under a camera drawn per frame shakes.
-func _place_third_person(drawn: GSFpsState, delta: float) -> void:
-	if _tp_probe == null:
-		_tp_probe = GSCameraProbe.new(camera.get_world_3d(), third_person_mask)
-	_tp_probe.collision_mask = third_person_mask
-	var pivot := view.global_position
-	var wanted := pivot + camera.global_basis * THIRD_PERSON_OFFSET
-	camera.global_position = _tp_probe.resolve(pivot, wanted, delta)
-
-	if body_mesh != null:
-		body_mesh.global_position = drawn.position
-		_pose_body(drawn, drawn.yaw, delta)
+## The probe that keeps the third-person camera out of walls (gs-core's [GSCameraProbe]), made once by the first such frame.
+func _make_third_person_probe() -> GSCameraProbe:
+	_tp_probe = GSCameraProbe.new(camera.get_world_3d(), third_person_mask)
+	return _tp_probe
 
 
 ## Whether the body is drawn sliding: the replicated slide timer (net_flags), for bots, humans and remote copies alike.

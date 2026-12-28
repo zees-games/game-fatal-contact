@@ -1,8 +1,8 @@
 extends RefCounted
 
 ## FC's native server tick (phase P1): gs-sim's `GSSimServerTick` stepped once per tick after the batched players' loop, holding the
-## struct-of-arrays player table later phases read (roster order, motor rows, feet). [member enabled] is `sv_native_motor_state`; off,
-## or without the library, the loop runs in script, and a library missing a class, method or API level is said once.
+## struct-of-arrays player table later phases read (roster order, motor rows, feet). Without
+## the library no player ticks, and a library missing a class, method or API level is said once.
 
 ## The `GSSimServerTick` API level this needs.
 const API := 1
@@ -15,8 +15,6 @@ const FcPlayerRow := preload("fc_player_row.gd")
 const CLASS := &"GSSimServerTick"
 const METHODS: Array[StringName] = [&"configure", &"motor", &"bind_world", &"begin", &"run_rows", &"step", &"table", &"digest", &"events", &"counters"]
 
-## `sv_native_motor_state`: 1 steps the native tick (with `fc_motor_batch`); 0 the script loop alone.
-static var enabled := true
 ## Ticks stepped natively since start (the suites check it moved).
 static var steps := 0
 ## Suites only: compare the table's weapon column with each player's weapon right after every step, adding up
@@ -32,15 +30,9 @@ static var state_steps := 0
 ## Suites only (with [member check_weapons]): events the native tick answered from `events()` after its steps.
 static var native_events := 0
 
-## gs-player-controller's level with every player's controller tick in one call (`fp/nodes/gs_fps_controller_batch.gd`).
-const PLAYERS_LEVEL := 53
+## gs-player-controller's script with every player's controller tick in one call (`fp/nodes/gs_fps_controller_batch.gd`).
 const PLAYERS_SCRIPT := "res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd"
-## gs-player-controller's level whose end_tick holds its surface, modifier and simulated signals in the event table.
-const ROWS_LEVEL := 54
 const ROWS_SCRIPT := "res://game/fc_tick_rows.gd"
-## `sv_native_players`: 1 runs the batched loop's two passes as one gs-player-controller call (with `fc_tick_events`;
-## the same states and edges, the fine probe included); 0 the loop's own two passes.
-static var players := true
 ## Suites only: ticks the batched loop ran as that one call.
 static var player_calls := 0
 
@@ -48,30 +40,23 @@ static var _checked := false
 static var _ok := false
 static var _players_checked := false
 static var _players_script: GDScript = null
-static var _rows_checked := false
 static var _rows_script: GDScript = null
 
 
-## A new controllers' batched call, or null when gs-player-controller is older than [constant PLAYERS_LEVEL] (said
-## loudly once; the loop's two passes run instead).
+## A new controllers' batched call, or null without gs-player-controller's script (said loudly once).
 static func make_players() -> RefCounted:
 	if not _players_checked:
 		_players_checked = true
-		var level := GSAddonApi.build_level("gs_player_controller")
-		if level < PLAYERS_LEVEL or not ResourceLoader.exists(PLAYERS_SCRIPT):
-			push_error("FcNativeTick: sv_native_players 1 needs gs_player_controller level %d (have %d); the loop's two passes run instead" % [PLAYERS_LEVEL, level])
-		else:
-			_players_script = load(PLAYERS_SCRIPT) as GDScript
+		_players_script = load(PLAYERS_SCRIPT) as GDScript
+		if _players_script == null:
+			push_error("FcNativeTick: gs_player_controller has no batched players' call; no player ticks")
 	return _players_script.new() if _players_script != null else null
 
 
-## `fc_tick_rows.gd` when gs-player-controller has [constant ROWS_LEVEL] (its end_tick holds the side signals in the
-## event table), else null: the events are dispatched by cursor and the controllers emit their own. Loaded once.
+## `fc_tick_rows.gd`, which dispatches the event table's rows and the side signals end_tick held in it. Loaded once.
 static func rows_dispatch() -> GDScript:
-	if not _rows_checked:
-		_rows_checked = true
-		if GSAddonApi.build_level("gs_player_controller") >= ROWS_LEVEL:
-			_rows_script = load(FcPaths.rebase(ROWS_SCRIPT)) as GDScript
+	if _rows_script == null:
+		_rows_script = load(FcPaths.rebase(ROWS_SCRIPT)) as GDScript
 	return _rows_script
 
 ## The `GSSimServerTick` (null until [method start] first answers true).
@@ -123,19 +108,19 @@ static func _build_status() -> bool:
 	if level < GSPC_LEVEL:
 		missing.append("gs_player_controller level %d (have %d)" % [GSPC_LEVEL, level])
 	if not missing.is_empty():
-		push_error("FcNativeTick: sv_native_motor_state 1 needs %s; the script loop runs instead" % ", ".join(missing))
+		push_error("FcNativeTick: the server tick needs %s" % ", ".join(missing))
 		return false
 	return true
 
 
 ## Whether this tick runs natively; hands [param batch] the tick's resident motor batch and [param events] the tick's
-## event derive (gs-sim `GSSimServerTick` API 2, gs-player-controller 52; older ones keep their own), or takes both
-## back when off.
+## event derive (gs-sim `GSSimServerTick` API 2, gs-player-controller 52; older ones keep their own), false without the library.
 func start(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
-	var on := enabled and available()
-	if on and _wired_batch == batch and _wired_events == events and batch.native() == _motor:
+	if not available():
+		return false
+	if _wired_batch == batch and _wired_events == events and batch.native() == _motor:
 		return true
-	return _bind_native(batch, events) if on else _rebind_script(batch, events)
+	return _bind_native(batch, events)
 
 
 ## Hands [param batch] and [param events] the native objects; once per change of either, not per tick.
@@ -154,20 +139,6 @@ func _bind_native(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 	_wired_batch = batch
 	_wired_events = events
 	return true
-
-
-## Takes the native objects back from [param batch] and [param events] when the tick is off; once per change.
-func _rebind_script(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
-	if _wired_batch == null and _wired_events == null:
-		return false
-	if _motor != null and batch.native() == _motor:
-		var _taken := batch.use_native(null)
-	var derives := events != null and events.has_method(&"use_native")
-	if derives and native != null and events.call(&"native_table") == native:
-		var _back: bool = events.call(&"use_native", null)
-	_wired_batch = null
-	_wired_events = null
-	return false
 
 
 ## Whether every player of the roster built at [param gen] has its row in [member state], in roster order.
@@ -214,8 +185,6 @@ func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
 		var id := ids[i]
 		var row: FcPlayerRow = p.state_row
 		if not row.is_for(state, p.health, p.controller.motor):
-			if p._view_owed:
-				p.take_view()
 			# The id's former player first: a row is one id's.
 			if _state_rows.has(id):
 				_state_rows[id].release()

@@ -17,10 +17,8 @@ const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
-const FcLanePass := preload("fc_lane_pass.gd")
-const FcSettledPass := preload("fc_settled_pass.gd")
-const FcSpreadPass := preload("fc_spread_pass.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Hurt grunts and screen blood: the server's `fc_hurt_voice*` and `fc_blood_screen*` cvars, followed by clients.
@@ -310,20 +308,19 @@ var shown_mode: FcMode = null
 
 var _roster: Array[FcPlayer] = []
 var _roster_ids := PackedInt64Array()
-## The players' last-active column (cvar sv_native_activity): the batched loop's activity notes in one gs-sim call.
+## The players' last-active column: the batched loop's activity notes in one gs-sim call.
 var _activity := FcActivityLane.new()
 ## The players' pre-motor pass: body gate and ladder wish for the roster in one gs-sim call.
 var _player_pass := FcPlayerPass.new()
-## That call's rows filled from the players' own objects (cvar sv_native_fill), and its input hook.
+## That call's rows filled from the players' own objects , its input hook, and whether an idle row skips it.
 var _roster_fill := FcRosterFill.new()
 var _pc_input_fn := Callable()
-## What that call's settled spans leave on their players (cvar sv_native_leave).
+var _pc_rest := false
+## What that call's settled spans leave on their players.
 var _roster_leave := FcRosterLeave.new()
-## What finishes the moving and fighting players of that call (cvar sv_native_turn_roster), and its pass for this tick.
+## What finishes the moving and fighting players of that call, and its pass for this tick.
 var _roster_turn := FcRosterTurn.new()
 var _pc_turns: Object = null
-## Row k of the pass to its index in the batched loop.
-var _pass_index := PackedInt32Array()
 var _roster_dirty := true
 ## [method players]' list, made again when somebody joined or left since ([member _players_stale]).
 var _players_typed: Array[FcPlayer] = []
@@ -334,12 +331,10 @@ var _roster_gen := 0
 var hull_near: FcHullNear = null
 ## Turns what [member hull_near] names into hulls.
 var hull_rows := FcHullRows.new(self)
+## [code]GSSimFcHulls[/code]: what a mover stops at, per sweep.
+var _hulls: RefCounted = FcSideLoops.make_native(&"GSSimFcHulls", &"solid")
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
-## [method _add_hulls_local]'s pair answers this tick, row-major by roster index: 0 unasked, 1 blocks, 2 passes.
-var _pair_memo := PackedByteArray()
-var _pair_memo_tick: int = -1
-var _pair_memo_fn: Callable = Callable()
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
 var _hull_grid := FcHullGrid.new()
 ## gs-sim's `GSSimHullWorld` for the players' loop ([method _begin_hull_world]), and its per-slot data.
@@ -356,14 +351,12 @@ var _motor_post_row := false
 const _NO_PAIR: Array[Object] = []
 var _batch_rows := PackedInt32Array()
 var _batch_pairs: Array[Array] = []
-## gs-sim's server tick (`sv_native_motor_state`): holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
+## gs-sim's server tick: holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
 var _native_tick := FcNativeTick.new()
 var _native_tick_on := false
-## `sv_native_players`: gs-player-controller's batched call over every player's controller (null until first used, or
-## without it), its controllers column, its three hooks (made once) and the tick's loop state they read.
+## gs-player-controller's batched call over every player's controller (null until first used), its controllers column, its three hooks (made once) and the tick's loop state they read.
 var _ctl_batch: Object = null
 var _ctl_controllers: Array[GSFpsController] = []
-var _ctl_tried := false
 var _pc_live_fn := Callable()
 var _pc_post_fn := Callable()
 var _pc_span_fn := Callable()
@@ -388,49 +381,32 @@ var _pc_ret: int = 0
 var _pc_runs: int = 0
 ## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
 var _pc_deltas := PackedFloat64Array()
-## `sv_native_post_head`: the players' post-head rows in one gs-sim call, run by the first row to finish after the
+## The players' post-head rows in one gs-sim call, run by the first row to finish after the
 ## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
 var _head_pass := FcPostHeadPass.new()
 ## The short loops over the players around the tick's other passes, in gs-sim.
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
-## `sv_native_weapon_lanes`: every player's weapon lane in one gs-sim call, run by the first row to finish, when the
-## tick's commands are known.
-var _lane_pass := FcLanePass.new()
-var _lanes_due := false
-## `sv_native_weapon_spread`: resting weapons' spread states, ticked in gs-sim at each [method _flush_posts].
-var _spread_pass := FcSpreadPass.new()
-## `sv_native_settled`: the whole turn of a settled player from one gs-sim answer.
-var _settled_pass := FcSettledPass.new()
-## `sv_native_walk`: neighbouring settled players taken in one gs-sim call.
-var _walk_spans := preload("fc_walk_spans.gd").new()
-## Every player's lane and turn from gs-sim's own rows (sv_native_walk_rows).
+## Every player's lane and turn from gs-sim's own rows.
 var _walk_rows := preload("fc_walk_rows.gd").new()
-## The passes asked again after a player whose motor ran in script (sv_native_walk_held).
+## The passes asked again after a player whose motor ran in script.
 var _walk_held := preload("fc_walk_held.gd").new()
-## The batched loop's motor edges for every player ([member FcHullGrid.events]): one row per player's tick, derived and dispatched after the loop.
+## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
-## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its
-## `GSSimPlayerPost`, the input rows (10 floats each) and each one's player, id and move command.
+## The posture step the idle players' flush runs ([method _flush_posts]): a `GSSimPlayerPost` or the tick's own.
 var _post_native: Object = null
-## Which batched players are clear of the map's volumes this tick (cvar fc_mechanics_native).
+## Which batched players are clear of the map's volumes this tick.
 var _volume_pre := preload("fc_volume_prefilter.gd").new()
-var _post_in := PackedFloat64Array()
-var _post_players: Array[FcPlayer] = []
-var _post_ids := PackedInt64Array()
-var _post_moves: Array[GSFpsCommand] = []
-## How many of the rows above wait ([member FcPlayer.post_rows_lean] keeps the arrays at their largest size across ticks).
-var _post_count := 0
-## The idle weapons' batch ([member FcPlayer.weapon_idle_batch]): gs-sim's runner, its flat entries, each entry's player
-## and each posted player's outcome.
-var _idle_batch: Object = null
-var _idle_entries: Array = []
-var _idle_owners: Array[FcPlayer] = []
-var _idle_outs: Array[GSWeaponOutcome] = []
+## The idle players waiting on it, their weapons' step and every weapon outcome's post (fc_game_idle.gd).
+## The game tick's walks, gs-sim's.
+var _tick_walks: Object = FcSideLoops.make_native(&"GSSimFcTickGame", &"sweep_jail")
+var _posts: RefCounted = GSNativeHooks.make(&"GSSimFcPosts", "server weapons do not tick and nothing is shot")
+## A batched player's tick from its controller on, for the turns gs-sim's roster handed back.
+var _whole_turn: RefCounted = GSNativeHooks.make(&"GSSimFcWholeTurn", "server players walk but never shoot, die or fall")
 var _demo_gated := false
 ## Whether this batched tick's players hand their move to the surf rides' [code]after[/code]: the tick's
-## [code]begin_tick[/code] answered true, or the lean tick is off and each player syncs on its own.
+## [code]begin_tick[/code] answered true.
 var _surf_after := false
 
 
@@ -445,21 +421,8 @@ func roster_generation() -> int:
 ## Rebuilds [member _roster] (the players by id, and their ids) after a join or a leave. The order is that of
 ## [method player_ids]: gs-sim answers by roster index, and the players' passes read those answers by that one.
 func _ensure_roster() -> void:
-	if not _roster_dirty:
-		return
-	_roster.clear()
-	_roster_ids.resize(0)
-	_roster_at.clear()
-	for key: Variant in _players.keys():
-		_roster_ids.append(int(key))
-	_roster_ids.sort()
-	for id: int in _roster_ids:
-		_roster_at[id] = _roster.size()
-		_roster.append(_players[id])
-	_roster_dirty = false
-	_roster_gen += 1
-	_pair_memo_tick = -1
-	_hull_grid.live = false
+	if _roster_dirty and _tick_walks != null:
+		_tick_walks.ensure_roster(self, _hull_grid)
 ## The sorted ids of [member _players], rebuilt when somebody joins or leaves ([method player_ids]); empty means stale.
 var _ids_cache: Array[int] = []
 

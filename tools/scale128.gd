@@ -7,8 +7,6 @@ const FcMap := preload("../maps/fc_map.gd")
 const FcModule := preload("../game/fc_module.gd")
 const LoopbackServer := preload("loopback_server.gd")
 const FcPresentation := preload("../game/fc_presentation.gd")
-const FcHullGrid := preload("../game/fc_hull_grid.gd")
-const FcBotBrain := preload("../game/fc_bot_brain.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
@@ -16,8 +14,6 @@ const FcBotsWorld := preload("../game/fc_bots_world.gd")
 const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
 const FcNetPullRoster := preload("../game/fc_net_pull_roster.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
-const FcSettledPass := preload("../game/fc_settled_pass.gd")
-const FcWalkSpans := preload("../game/fc_walk_spans.gd")
 const FcRosterLeave := preload("../game/fc_roster_leave.gd")
 
 ## The 128-player scale harness (nightly arena-128-scale-1). Measures; asserts nothing; prints one `SCALE128 {json}` line. Driven by tools/scale128.sh, which runs it through `heavy`.
@@ -138,12 +134,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--port": _port = int(args[i + 1])
 			"--map": _map = args[i + 1]
 			"--mode": _mode = args[i + 1]
-			"--fastsense": FcBotBrain.fast_sense = args[i + 1] != "0"
-			"--hullgrid": FcHullGrid.enabled = args[i + 1] != "0"
-			"--hullfast": FcHullGrid.fast = args[i + 1] != "0"
-			"--worldcoarse": GSFpsFlatBody.world_coarse = args[i + 1] != "0"
-			"--hullverify": FcHullGrid.verify = args[i + 1] != "0"
-			"--hullnative": FcHullGrid.native = args[i + 1] != "0"
 			"--threads": FcBotThreads.threads = int(args[i + 1])
 			"--thinkevery": FcBots.think_every = int(args[i + 1])
 			"--thinknear": FcBots.think_near = float(args[i + 1])
@@ -157,16 +147,14 @@ func _parse_args(args: PackedStringArray) -> void:
 			# --wlane 0: idle weapons through the arsenal's idle_still and idle_posture callables (the row lane's A/B arm).
 			# --bphases 1: GSBotBrain's phase clocks (bb_*, main thread only: with --threads 0), the split of bot_brain.
 			"--bphases": (GSBotBrain as GDScript).set(&"phase_timers", args[i + 1] != "0")
-			# --pvs/--pvsnative/--pvsverify: the bots' PVS pre-cull before a sight ray (fc_bot_pvs*).
+			# --pvs/--pvsverify: the bots' PVS pre-cull before a sight ray (fc_bot_pvs*).
 			"--pvs": FcBotPvs.enabled = args[i + 1] != "0"
-			"--pvsnative": FcBotPvs.native = args[i + 1] != "0"
 			"--pvsverify": FcBotPvs.verify = args[i + 1] != "0"
 			# --census 1: FcWeaponCensus (wc_* counts: which path each server weapon tick takes and why).
 			"--census": FcWeaponCensus.on = args[i + 1] != "0"
 			# --empty 0: an unarmed bot's weapon tick builds the context (fc_weapon_empty_hands 0); by name, fc-weapons 60 has the flag.
 			"--empty": (AwWeaponRig as GDScript).set(&"empty_hands", args[i + 1] != "0")
 			"--wlane": _PlayerBody.idle_row_lane = args[i + 1] != "0"
-			"--native": GSBotWorld.native_enabled = args[i + 1] != "0"
 			# --scanbudget/--pairsight/--sightgrid: the bot perception cvars (bot_scan_budget, bot_pair_sight, bot_sight_grid);
 			# all three 0 is the perception before them.
 			"--scanbudget": FcBots.scan_budget = int(args[i + 1])
@@ -174,22 +162,15 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--sightgrid": FcBots.sight_grid = float(args[i + 1])
 			# --native-sight 0: bot sight rays through script, never gs-sim's native ray (the A/B of World.native_sight).
 			"--native-sight": FcBotsWorld.World.native_sight = args[i + 1] != "0"
-			"--motornative": GSFpsPhysicsBody.native_enabled = args[i + 1] != "0"
 			# --fine 1: FcFrameProbe.fine for the recording, so the sections split tick_players, bots and the world (laps).
 			"--fine": _fine = args[i + 1] != "0"
 			"--cellab": _cellab = int(args[i + 1])
-			"--weapab":
-				_cellab = int(args[i + 1])
-				_ab_weap = _cellab > 0
 			"--leanab":
 				_cellab = int(args[i + 1])
 				_ab_lean = _cellab > 0
 			"--gateab":
 				_cellab = int(args[i + 1])
 				_ab_gate = _cellab > 0
-			"--walkab":
-				_cellab = int(args[i + 1])
-				_ab_walk = _cellab > 0
 			"--idlegate": GSWeaponBehaviour.idle_gate = int(args[i + 1])
 			# --engaged 1: the firefight preset (dm_box, everyone spawned and respawned), so the bots meet within seconds.
 			"--engaged":
@@ -341,7 +322,6 @@ func _report(extra: Dictionary) -> void:
 	out["bot_threads"] = FcBotThreads.threads
 	out["think_every"] = FcBots.think_every
 	out["think_near"] = FcBots.think_near
-	out["par_ticks"] = FcBotThreads.par_ticks
 	out["tiers"] = FcBots.tiers.describe()
 	# What the bots did while recorded, so a think-rate change shows its cost in play (shots per hit, kills).
 	out["combat"] = {"shots": _shots, "hits": _hits, "headshots": _heads, "kills": _kills,
@@ -351,17 +331,11 @@ func _report(extra: Dictionary) -> void:
 		"respawns": snappedf(_respawns / minutes, 0.1)}
 	out["over_budget_ticks"] = _over(budget_ms * 1000.0)
 	_spike_report(out)
-	out["native_scan"] = GSBotWorld.native_available()
-	out["motor_native"] = GSFpsPhysicsBody.native_enabled and ClassDB.class_exists(&"GSSimFpsBody")
+	out["native_scan"] = ClassDB.class_exists(&"GSSimBotMind")
+	out["motor_native"] = ClassDB.class_exists(&"GSSimFpsBody")
 	out.merge(extra)
 	out.merge(_ab_report())
 	out["idle_gate"] = GSWeaponBehaviour.idle_gate
-	out["idle_gate_misses"] = GSWeaponBehaviour.idle_gate_misses
-	if FcHullGrid.verify:
-		out["hull_verified"] = FcHullGrid.verified
-		out["hull_mismatches"] = FcHullGrid.mismatches
-		out["hull_native_verified"] = FcHullGrid.native_verified
-		out["hull_native_mismatches"] = FcHullGrid.native_mismatches
 	# Hull gathers gs-sim's hull world answered in the motor tick (no script call), and the pair calls it made.
 	var arena := get_tree().root.find_child("Arena", true, false)
 	var world: Object = arena.get(&"_hull_world") if arena != null else null
@@ -373,13 +347,12 @@ func _report(extra: Dictionary) -> void:
 	_report_phases(out)
 	var pv := FcBotPvs.stats
 	out["bot_pvs"] = {
-		"mode": ("native" if FcBotPvs.native and GSSim.has(&"pvs") else "script") if FcBotPvs.enabled else "off",
+		"mode": ("native" if GSSim.has(&"pvs") else "missing") if FcBotPvs.enabled else "off",
 		"on_net": _pvs_net, "on_game": _pvs_game, "asks": pv[0], "ruled_out": pv[1], "ruled_out_clear": pv[2], "native_mismatch": pv[3],
 	}
 	# Which of the per-player native paths a match took, and how often.
 	out["player_paths"] = {"net_state_pulls": FcNetPullRoster.pulls, "walk_passes": FcWalkRows.passes,
-		"spans": FcWalkSpans.taken, "spans_quiet": FcWalkSpans.quiet_taken, "settled": FcSettledPass.turns,
-		"quiets": FcSettledPass.quiets, "head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script,
+		"head_fast": FcPlayerBody.head_fast, "head_script": FcPlayerBody.head_script,
 		"keys_idle": GAME_INPUT.keys_idle, "keys_ran": GAME_INPUT.keys_ran,
 		"leave_taken": FcRosterLeave.taken, "leave_refused": FcRosterLeave.refused}
 	out["roster"] = _roster_counts()
@@ -394,7 +367,7 @@ func _report(extra: Dictionary) -> void:
 func _roster_counts() -> Dictionary:
 	var batch: GDScript = load(FcNativeTick.PLAYERS_SCRIPT) if ResourceLoader.exists(FcNativeTick.PLAYERS_SCRIPT) else null
 	var counts := {}
-	for key: StringName in [&"roster", &"native_place", &"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
+	for key: StringName in [&"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
 		var value: Variant = batch.get(key) if batch != null else null
 		if value != null:
 			counts[key] = value
@@ -492,8 +465,7 @@ func _begin_record() -> void:
 	FcFrameProbe._sections.clear()
 	AwWeaponRig.phase_us.fill(0)
 	AwWeaponRig.phase_calls.fill(0)
-	GSWeaponArsenal.phase_us.fill(0)
-	GSWeaponArsenal.phase_calls.fill(0)
+	GSWeaponArsenal.clear_phases()
 	if (GSBotBrain as GDScript).get(&"phase_timers"):
 		var b_us: PackedInt64Array = (GSBotBrain as GDScript).get(&"phase_us")
 		b_us.fill(0)
@@ -623,8 +595,7 @@ func _serve_measure(module: FcModule, made: int, add_ms: float) -> void:
 		"net_send_ms_per_tick": snappedf((int(after[&"server_send_usec"]) - int(before[&"server_send_usec"])) / 1000.0 / nt, 0.001),
 		"net_ticks": nt, "snapshot_every_ticks": net.config.ticks_per_snapshot(),
 		"snapshot_hz": net.config.snapshot_rate, "entities": net.registry.all().size(),
-		# Whether gs-sim's hitscan spread tick is loaded: false with a gs-sim build older than its weapon module, where
-		# every weapon tick runs the GDScript fallback (--weapab toggles GSWeaponHitscan.native_tick on top of this).
+		# Whether gs-sim's hitscan spread tick is loaded.
 		"weapon_native_loaded": ClassDB.class_exists(&"GSSimWeaponSpread"),
 		"census": _census(game, null),
 	})

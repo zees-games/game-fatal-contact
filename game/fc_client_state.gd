@@ -170,7 +170,6 @@ var _hit_wobble_applied := Vector2.ZERO
 var _sway := preload("fc_sway.gd").new()
 ## Degrees of a wall-run attach turn not yet applied to the view.
 var _view_turn_left := 0.0
-const VIEW_TURN_HALF_LIFE := 0.0315
 var _fire := FcWeaponCommand.new()
 
 ## A weapon slot the player asked for this tick, or 0 for "no change". Cleared once
@@ -186,14 +185,10 @@ var _flash_ticks := 0
 ## Client ticks the use bit is still held after a press, so a tap that rose and fell between two polls (or two ticks the server folded into one) still gives the server an edge.
 var _use_ticks := 0
 var _flash_msec := -100000
-var _flash_seen: Array = []
 ## Each player's beam as last drawn (player_id -> lit), so unlit bodies skip the muzzle and aim reads.
 var _flash_lit_was: Dictionary = {}
-## The lit others and their beams' native ids (none: the script places them), as the last look at every player found them,
-## and what that look saw: [member FcPlayerState.flash_revision], the player count and whose eyes these are.
-var _flash_lit: Array[FcPlayer] = []
-var _flash_ids := PackedInt64Array()
-var _flash_looked := Vector3i(-1, -1, -1)
+## This client's drawn view in gs-sim: the look, the shake, the flashlights, the roof and the drawn shots' bodies.
+var _view_native: RefCounted = ClassDB.instantiate(&"GSSimFcView")
 
 ## What the server last said was left on the clock, in seconds. Negative for "no
 ## limit", which is what `GSMatch.seconds_remaining` returns and what the HUD reads as
@@ -330,8 +325,6 @@ var _heard_projectiles: RefCounted = null
 ## "back" to a weapon the server already took away.
 var _held_slot: int = 0
 var _last_slot: int = 0
-var _spent_throw := preload("fc_spent_throw.gd").new()
-var _quick_nade := preload("fc_quick_nade.gd").new()
 
 
 ## When this player last died (ticks, msec); 0 before the first death.

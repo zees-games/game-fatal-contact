@@ -1,13 +1,12 @@
 extends "headless_net_base.gd"
 
-const FcClient := preload("../game/fc_client.gd")
 const FcEventLayouts := preload("../game/fc_event_layouts.gd")
 const FcDropEvents := preload("../game/fc_weapon_drop_events.gd")
 
-## The client switches no other suite runs both ways: `cl_native_events`, `cl_native_coalesce`
-## and `cl_native_flash_crowd`. Each section FAILS when the library's class is missing.
+## The client switches no other suite runs both ways: `cl_native_events` and `cl_native_coalesce`.
+## Each section FAILS when the library's class is missing.
 
-const SWITCH_SECTIONS := 3
+const SWITCH_SECTIONS := 2
 
 
 ## What a net link hands its bridge.
@@ -27,11 +26,6 @@ func _run() -> void:
 	print("game-fatal-contact: client switches, native against script")
 	_test_events()
 	_test_coalesce()
-	_build_server()
-	_build_client(2, 11)
-	_build_client(3, 12)
-	_join_everyone()
-	await _test_flash_crowd()
 	_report_sections(_entered, _completed, SWITCH_SECTIONS)
 
 
@@ -143,86 +137,3 @@ func _test_coalesce() -> void:
 	_check(script[1][-1][0] > 0 and script[1][-1][1] > 0, "script applied some and dropped some", str(script[1]))
 	_check(script == native, "the library applies and counts what script does", "%s / %s" % [script[1], native[1]])
 	_done()
-
-
-## Sixty frames of players walking, switching, dying and coming back; the beams after each.
-func _beams_over(game: FcGame, players: Array[FcPlayer], native: bool) -> Dictionary:
-	FcClient.flash_crowd_on = native
-	GSFlashlightCrowd.native_crowd = native
-	var client := FcClient.new()
-	client.game = game
-	client.player = players[0]
-	var crowd := GSFlashlightCrowd.new()
-	crowd.config = game.flashlight_conf()
-	add_child(crowd)
-	client.flash_crowd = crowd
-	for i in players.size():
-		players[i].flashlight = i < 3
-		players[i].health.alive = true
-		players[i].controller.state.position = Vector3(i * 2.0, 0.0, -3.0)
-		players[i].global_position = players[i].controller.state.position
-	FcPlayer.flash_revision += 1
-	var seen := PackedStringArray()
-	var most := 0
-	for frame in 60:
-		for i in range(1, players.size()):
-			players[i].global_position = Vector3(i * 2.0 + sin(frame * 0.2 + i), 0.0, -3.0 - frame * 0.05)
-			players[i].controller.state.position = players[i].global_position
-		if frame % 13 == 5:
-			var other: FcPlayer = players[1 + frame % (players.size() - 1)]
-			other.flashlight = not other.flashlight
-			FcPlayer.flash_revision += 1
-		if frame == 20 or frame == 40:
-			players[2].health.alive = frame == 40
-			FcPlayer.flash_revision += 1
-		client._present_flashlights()
-		crowd.rank()
-		var keys: Array = crowd._beams.keys()
-		keys.sort()
-		var line := PackedStringArray()
-		for key in keys:
-			var beam: SpotLight3D = crowd._beams[key]
-			line.append("%s %s %s %s %s" % [key, beam.visible, beam.shadow_enabled, beam.global_position.snappedf(0.001),
-				(-beam.global_basis.z).snappedf(0.001)])
-			most = maxi(most, keys.size())
-		seen.append("; ".join(line))
-	var out := {"seen": seen, "most": most, "native": crowd._native != null}
-	if client.flash != null:
-		client.flash.free()
-	client.player = null
-	client.game = null
-	client.free()
-	crowd.free()
-	return out
-
-
-func _test_flash_crowd() -> void:
-	_section("[cl_native_flash_crowd: the same beams frame after frame]")
-	var game := FcGame.new()
-	game.name = "Arena_flash"
-	game.headless = true
-	game.is_authority = true
-	game.register_service = false
-	add_child(game)
-	var _setup := game.setup(FcMap.dm_box())
-	var players: Array[FcPlayer] = []
-	for id: int in [7, 8, 9, 10]:
-		players.append(game.add_player(id, "P%d" % id).value)
-	var _camera := players[0].attach_camera()
-	var was := [FcClient.flash_crowd_on, GSFlashlightCrowd.native_crowd]
-	var script := _beams_over(game, players, false)
-	var native := _beams_over(game, players, true)
-	FcClient.flash_crowd_on = was[0]
-	GSFlashlightCrowd.native_crowd = was[1]
-	_check(FcPlayer.flash_hears_lives and bool(native["native"]) and not bool(script["native"]),
-		"gs-sim keeps the crowd (GSSimFlashCrowd) and only the native run used it")
-	_check(int(script["most"]) >= 2, "beams were lit (%d)" % script["most"])
-	var differ := -1
-	for i in (script["seen"] as PackedStringArray).size():
-		if differ < 0 and script["seen"][i] != native["seen"][i]:
-			differ = i
-	_check(differ < 0, "every frame's beams are the script's",
-		"frame %d: %s / %s" % [differ, script["seen"][maxi(differ, 0)], native["seen"][maxi(differ, 0)]])
-	game.queue_free()
-	await get_tree().process_frame
-	_completed += 1

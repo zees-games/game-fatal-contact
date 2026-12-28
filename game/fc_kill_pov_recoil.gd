@@ -74,17 +74,10 @@ func _one(aux: PackedFloat32Array, id: StringName, b: GSWeaponBallistics, tick: 
 	return outcome
 
 
-## Adds one round's kick to the camera's share.
+## Adds one round's kick to the camera's share. gs-sim's frame settles it and turns the replay camera by all of it times
+## [member scale], so the replayed crosshair is where the killer's bullets went.
 func kick(outcome: GSWeaponOutcome) -> void:
 	_recoil.kick_outcome(outcome)
-
-
-## Settles by [param delta] and returns the offset to add to the replay camera (x pitch up, y yaw, degrees),
-## all of the kick, as FcRecoilView draws it on a live camera, so the replayed crosshair is where the killer's bullets went.
-func step(delta: float) -> Vector2:
-	_recoil.advance(delta)
-	var shown := _recoil.offset() * clampf(scale, 0.0, 5.0)
-	return shown if shown.is_finite() else Vector2.ZERO
 
 
 func offset() -> Vector2:
