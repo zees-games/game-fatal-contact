@@ -163,16 +163,6 @@ static func _take_brain_slot(world: World, tick: int) -> bool:
 	return true
 
 
-## Whether the bot fights a person (a bot fighting a bot does not count).
-static func engaged_person(world: World, intent: GSBotIntent) -> bool:
-	return intent.target_id >= 0 and not world.brains.has(intent.target_id)
-
-
-## Idle: no target, or dead; a seen idle bot thins to tiers.idle_view_every.
-static func idle_intent(intent: GSBotIntent) -> bool:
-	return intent.target_id < 0
-
-
 ## The buttons a tiered coast repeats.
 static func held_moves() -> int:
 	return _COAST_MOVE
@@ -198,73 +188,7 @@ static var _plan_gens := 0
 ## bot_recoil_control: the share of the recoil a bot pulls its aim back against, 0..1; below 0 (the default, -1)
 ## by difficulty from [constant RECOIL_CONTROL]. A whole share made every bot's burst a laser no person matches.
 static var recoil_control := -1.0
-## Weapon id -> recoil seed, for [method _recoil_seed].
-static var _recoil_seeds: Dictionary = {}
-## [method recoil_row]'s row, rewritten each call (a packed array, so a caller's copy is its own).
-static var _recoil_buf := PackedFloat64Array()
-## The recoil keys gs-weapon's recoil rules keep in a weapon behaviour's state.
-const _RECOIL_TICK := &"recoil_tick"
-const _RECOIL_N := &"recoil_n"
-const _RECOIL_AX := &"recoil_ax"
-const _RECOIL_AY := &"recoil_ay"
 const RECOIL_CONTROL := {"easy": 0.3, "medium": 0.55, "hard": 0.75, "nightmare": 0.9}
-
-
-## The share of the recoil [param mind]'s bot pulls back against.
-static func recoil_share(mind: Mind) -> float:
-	if recoil_control >= 0.0:
-		return clampf(recoil_control, 0.0, 1.0)
-	var preset := GSBotProfile.DEFAULT_PRESET
-	if mind != null and mind.brain != null and mind.brain.settings != null and mind.brain.settings.profile != null:
-		preset = mind.brain.settings.profile.preset_name
-	return float(RECOIL_CONTROL.get(preset, RECOIL_CONTROL[GSBotProfile.DEFAULT_PRESET]))
-
-
-## The numbers gs-sim works [param bot]'s next recoil from, with [param taken] the share kept, in gs-sim's
-## [code]recoil_preview[/code] row order (see [method FcBotCoast.begin_all]); empty with recoil patterns off.
-static func recoil_row(bot: FcPlayer, taken: float) -> PackedFloat64Array:
-	var rr := GSWeaponRecoilRules.of(bot.arsenal)
-	var slot: GSWeaponSlot = bot.arsenal.current()
-	if rr == null or slot == null or slot.behaviour == null or slot.behaviour.def == null:
-		return PackedFloat64Array()
-	var b := slot.behaviour.def.tuning as GSWeaponBallistics
-	if b == null:
-		return PackedFloat64Array()
-	var state := slot.behaviour.state as Dictionary
-	var r := _recoil_buf
-	r.resize(18)
-	r[0] = rr.reset
-	r[1] = b.recoil_recovery
-	r[2] = rr.recovery
-	r[3] = b.recoil_build
-	r[4] = rr.build
-	r[5] = b.recoil_build_max
-	r[6] = b.recoil_pitch
-	r[7] = rr.vertical
-	r[8] = b.recoil_yaw
-	r[9] = rr.horizontal
-	r[10] = b.recoil_camera if b.recoil_camera >= 0.0 else rr.punch
-	r[11] = rr.follow
-	r[12] = _recoil_seed(b, slot.behaviour.def.id)
-	r[13] = int(state.get(_RECOIL_TICK, -1000000))
-	r[14] = int(state.get(_RECOIL_N, 0))
-	r[15] = float(state.get(_RECOIL_AX, 0.0))
-	r[16] = float(state.get(_RECOIL_AY, 0.0))
-	r[17] = taken
-	_recoil_buf = r
-	return r
-
-
-## [method GSWeaponRecoilRules.seed_for], with the hash of a weapon id kept: it is worked from the id's bytes on every
-## call, and a coasting bot asks for it each tick it holds the trigger.
-static func _recoil_seed(b: GSWeaponBallistics, id: StringName) -> int:
-	if b.recoil_seed != 0:
-		return b.recoil_seed
-	var cached: Variant = _recoil_seeds.get(id)
-	if cached == null:
-		cached = GSWeaponRecoilRules.seed_for(b, id)
-		_recoil_seeds[id] = cached
-	return cached
 
 
 ## The pair [param mind]'s bot hands out this tick: its own, overwritten every tick

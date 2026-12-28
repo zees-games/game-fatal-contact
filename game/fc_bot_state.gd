@@ -101,9 +101,9 @@ func _tell() -> void:
 
 ## Closes the thinks of the [param pending] bots: gs-sim turns each intent into presses, picks the next beat (from the
 ## tiers, or from who is near with them off) and turns the views in one call.
-func finish(game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
+func finish(_game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
 	_tell()
-	if not _commands.act(_table, native_tiers(), game, _players, _minds, pending, tick, tick_rate, out):
+	if not _commands.act(_table, native_tiers(), _players, _minds, pending, tick, tick_rate, out):
 		_stand(pending, out)
 
 

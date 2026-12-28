@@ -1,6 +1,5 @@
 # gd-perf
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-game/fc_bot_guns.gd::_gun_range::dynamic_call	1
 game/fc_bot_loadouts.gd::<members>::untyped_array	6
 game/fc_bot_loadouts.gd::_filter::alloc	1
 game/fc_bot_loadouts.gd::_refresh_override::alloc	1

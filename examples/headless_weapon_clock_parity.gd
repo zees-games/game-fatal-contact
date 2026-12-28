@@ -12,7 +12,7 @@ const NativeLaneSwitch := preload("native_lane_switch.gd")
 ## every tick (body, magazine, reserve, timers) and in the held count at the end, and so does a match that turns it
 ## over every second. The passes that end a gun's whole turn before the count is asked are off for these, and one more match
 ## with them on (the default) must be the script's too and end its guns in gs-sim. The clock's matches leave the bots' recoil
-## compensation off: [method FcBots.recoil_row] reads the state of a firing bot's weapon each tick, and a read takes the loan
+## compensation off: gs-sim's push of the bots reads the state of a firing bot's weapon each tick, and a read takes the loan
 ## back, so no count would last. The default match keeps it on, against a script match that has it on too. Without gs-sim's API 5 or gs-weapon level 86 only the script lane runs.
 
 const TABLE_API := 5
