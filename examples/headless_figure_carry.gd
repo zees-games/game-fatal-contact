@@ -25,9 +25,12 @@ const MAX_RAIL_DOWN_DEG := 10.0
 ## Aimed, the firing hand is at most this far under the head bone, metres, and the muzzle this far off the look, degrees.
 const AIM_HAND_UNDER_M := 0.12
 const MAX_AIM_OFF_DEG := 25.0
-## A rifle fired by others looking up: the most its muzzle may point up (degrees) and the most it may stand over the head bone
-## (metres). Before the FC long-gun pitch_up cap and lower aim grip: 28 and 26 degrees, 0.60 m (fc_military judge D3).
+## A rifle fired by others looking up: the most its muzzle may point over and under the look (degrees; it follows the look,
+## only the grip is capped, 924a2519) and the most it may stand over the head bone (metres). The judge's defect (fc_military
+## D3) was a muzzle 28 degrees over a level look, 0.60 m over the head. run_rifle_up measures over the look; the pistol
+## loop's cases measure it above level.
 const MAX_RIFLE_UP_DEG := 22.0
+const MAX_RIFLE_UNDER_DEG := 8.0
 const MAX_RIFLE_OVER_HEAD_M := 0.40
 ## A rifle runner seen head on ([method run_rifle_wide]): the least the gun elbow may stand out past its shoulder, and the
 ## least it may travel fore and aft over a stride (metres); under either the runner reads thin and frozen from the waist up.
@@ -250,6 +253,7 @@ func run_rifle_up(target: FcPlayer) -> void:
 	# name, speed, pitch (degrees, up positive)
 	for case: Array in [["standing level", 0.0, 0.0], ["standing 25 up", 0.0, 25.0], ["running 25 up", 5.0, 25.0], ["running 40 up", 5.0, 40.0]]:
 		var worst_up := -INF
+		var least_up := INF
 		var worst_gap := 0.0
 		var worst_top := -INF
 		var grip_y := 0.0
@@ -265,16 +269,18 @@ func run_rifle_up(target: FcPlayer) -> void:
 				continue
 			var inv: Transform3D = fig.global_transform.affine_inverse()
 			var m: Transform3D = inv * held.muzzle_transform()
-			worst_up = maxf(worst_up, rad_to_deg(asin(clampf((-m.basis.z).normalized().y, -1.0, 1.0))))
+			var over := rad_to_deg(asin(clampf((-m.basis.z).normalized().y, -1.0, 1.0))) - float(case[2])
+			worst_up = maxf(worst_up, over)
+			least_up = minf(least_up, over)
 			worst_gap = maxf(worst_gap, _support_gap(fig, held))
 			var head: Vector3 = inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin
 			worst_top = maxf(worst_top, m.origin.y - head.y)
 			grip_y = (inv * (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.R"))).origin).y - head.y
-		print("  rifle %s: muzzle %.0f deg up, support hand %.3f m off the fore-end, muzzle %.3f m over the head bone, grip %.3f" % [
-			case[0], worst_up, worst_gap, worst_top, grip_y])
-		suite._check(worst_up < MAX_RIFLE_UP_DEG and worst_top < MAX_RIFLE_OVER_HEAD_M and worst_gap < MAX_SUPPORT_GAP_M,
-				"rifle fired by others %s: muzzle %.0f deg up (under %.0f), %.2f m over the head (under %.2f), support hand %.3f m off (under %.2f)" % [
-				case[0], worst_up, MAX_RIFLE_UP_DEG, worst_top, MAX_RIFLE_OVER_HEAD_M, worst_gap, MAX_SUPPORT_GAP_M])
+		print("  rifle %s: muzzle %.0f to %.0f deg over the look, support hand %.3f m off the fore-end, muzzle %.3f m over the head bone, grip %.3f" % [
+			case[0], least_up, worst_up, worst_gap, worst_top, grip_y])
+		suite._check(worst_up < MAX_RIFLE_UP_DEG and least_up > -MAX_RIFLE_UNDER_DEG and worst_top < MAX_RIFLE_OVER_HEAD_M and worst_gap < MAX_SUPPORT_GAP_M,
+				"rifle fired by others %s: muzzle %.0f to %.0f deg over the look (%.0f under to %.0f over), %.2f m over the head (under %.2f), support hand %.3f m off (under %.2f)" % [
+				case[0], least_up, worst_up, MAX_RIFLE_UNDER_DEG, MAX_RIFLE_UP_DEG, worst_top, MAX_RIFLE_OVER_HEAD_M, worst_gap, MAX_SUPPORT_GAP_M])
 	# Level and still again for whatever runs next.
 	fig.set_motion({"sprinting": false, "velocity": Vector3.ZERO, "alive": true, "aim": 0.0, "crouched": false, "crouch": 0.0})
 	for i in 30:
@@ -530,6 +536,13 @@ func run_rifle_wide(target: FcPlayer) -> void:
 	fig.carry.set_class(&"rifle")
 	fig.set_hold(FcPlayer.HOLD_GUN)
 	var sk: Skeleton3D = fig.skeleton()
+	# The rifle-up cases before this run at 5 m/s, which latches the sprint clip (its exit sits 0.8 m/s under its entry and a
+	# stop does not clear it). Only the walk and run states look at it: a run under the exit lets go, so what is judged is the run
+	# a runner from a stand is drawn in.
+	for i in 30:
+		fig.set_motion({"sprinting": false, "velocity": Vector3(0.0, 0.0, -3.4), "alive": true, "aim": 0.0})
+		fig.animate(3.4, 1.0 / 60.0)
+		await suite.get_tree().process_frame
 	var out := 0.0
 	var seen := 0
 	var near := INF
