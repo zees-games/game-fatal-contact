@@ -1,7 +1,7 @@
 extends RefCounted
 ## People on foot around the vehicles, on the server: the ones a moving vehicle runs over, and the
-## bots walking to one by the game's own nav. The rules are gs-vehicle's (`gs_vehicle_run_over.gd`,
-## `gs_vehicle_walker.gd`), loaded at run time; an older addon has neither and bots walk straight.
+## bots walking to one by the game's own nav. Running over is gs-vehicle's (`gs_vehicle_run_over.gd`, loaded at run
+## time); the walk and the turning of the mounts are gs-sim's.
 
 const Input_ := preload("fc_vehicle_input.gd")
 const FcContent := preload("fc_content.gd")
@@ -19,13 +19,9 @@ const SPARE_SECONDS := 1.0
 ## The fc_vehicles.gd node, untyped so this file does not preload the script that preloads it.
 var owner = null
 var _run_over: RefCounted = null
-var _walker: RefCounted = null
-## Bot id -> [vehicle instance id, seat id, tick to give up at].
-var _walking: Dictionary[int, Array] = {}
-## Bot id -> the tick it may look for a vehicle again.
-var _rest: Dictionary[int, int] = {}
+## The bots on their way to a vehicle: gs-sim's `GSSimFcVehicleFoot` walks them all in one call a tick.
+var _foot: Object = ClassDB.instantiate(&"GSSimFcVehicleFoot")
 var _turn := 0
-var _no_way := false
 var _ids := PackedInt64Array()
 var _feet := PackedVector3Array()
 ## gs-sim's twin of the gather in run_over; null where the library has none.
@@ -36,15 +32,22 @@ var _crowd_probed := false
 func _init(vehicles: Node) -> void:
 	owner = vehicles
 	_run_over = _made("runtime/gs_vehicle_run_over.gd")
-	_walker = _made("crew/gs_vehicle_walker.gd")
-	if _walker != null:
-		_walker.path = _walk_route
-		if owner.crew != null:
-			owner.crew.path = _drive_route
+	if _foot != null:
+		_foot.route = _route
+		_foot.hull_reach = vehicles.ENTER_REACH
+		_foot.middle_reach = vehicles.ENTER_RANGE
+		_foot.straight = STRAIGHT
+	if owner.crew != null:
+		owner.crew.path = _route
 
 
 static func _made(file: String) -> RefCounted:
 	return load(ROOT + file).new() if ResourceLoader.exists(ROOT + file) else null
+
+
+func turn_mounts(mounts: Dictionary, delta: float) -> void:
+	if _foot != null:
+		_foot.turn(mounts, delta)
 
 
 func spare(id: int) -> void:
@@ -66,21 +69,10 @@ func _route(from: Vector3, to: Vector3) -> Variant:
 	return detail.points
 
 
-func _walk_route(from: Vector3, to: Vector3) -> Variant:
-	var found: Variant = _route(from, to)
-	_no_way = found is PackedVector3Array and found.is_empty()
-	return found
-
-
-func _drive_route(from: Vector3, to: Vector3) -> Variant:
-	return _route(from, to)
-
-
 ## One bot a tick decides whether to board; those on the way have their walk overwritten.
-# hot-script: only bots on their way to a vehicle, and one that may choose one.
 func walk_bots(commands: Dictionary) -> void:
 	var game = owner.game
-	if owner.crew == null or not (game.bot_vehicle_ride or game.bot_vehicle_drive) or game.round_frozen():
+	if owner.crew == null or _foot == null or not (game.bot_vehicle_ride or game.bot_vehicle_drive) or game.round_frozen():
 		return
 	var vehicles: Array = owner.all_vehicles()
 	var ids: Array = game.player_ids()
@@ -88,13 +80,13 @@ func walk_bots(commands: Dictionary) -> void:
 		return
 	_turn = (_turn + 1) % ids.size()
 	_choose(ids[_turn], vehicles)
-	for id: int in _walking.keys():
-		_walk(id, commands)
+	_foot.rest_ticks = roundi(REST_SECONDS * game.tick_rate)
+	_foot.walk(owner, game._players, commands, game.current_tick(), 1.0 / float(game.tick_rate))
 
 
 func _choose(id: int, vehicles: Array) -> void:
 	var game = owner.game
-	if not owner.is_bot(id) or owner.seated.has(id) or _walking.has(id) or game.current_tick() < _rest.get(id, 0):
+	if not owner.is_bot(id) or owner.seated.has(id) or _foot.busy(id, game.current_tick()):
 		return
 	var bot = game.player_for(id)
 	if bot == null or not bot.is_alive():
@@ -103,44 +95,7 @@ func _choose(id: int, vehicles: Array) -> void:
 	var found: Dictionary = owner.crew.board(bot.position, str(side) if side > 0 else "", vehicles,
 		game.bot_vehicle_drive, game.bot_vehicle_ride)
 	if not found.is_empty():
-		_walking[id] = [found.vehicle.instance_id, found.seat, game.current_tick() + roundi(WALK_SECONDS * game.tick_rate)]
-
-
-func _walk(id: int, commands: Dictionary) -> void:
-	var game = owner.game
-	var walk := _walking[id]
-	var player = game.player_for(id)
-	var vehicle = owner.find(walk[0])
-	if player == null or not player.is_alive() or vehicle == null or not vehicle.is_alive() or vehicle.is_seat_taken(walk[1]):
-		_stop(id)
-		return
-	if game.current_tick() >= walk[2]:
-		_give_up(id)
-		return
-	if owner.in_reach(player, vehicle):
-		_stop(id)
-		if not owner.board(player, vehicle, walk[1]):
-			_give_up(id)
-		return
-	var towards: Vector3 = vehicle.position()
-	if _walker != null:
-		_no_way = false
-		towards = _walker.next(id, player.position, towards, 1.0 / float(game.tick_rate))
-		if _no_way and player.position.distance_squared_to(vehicle.position()) > STRAIGHT * STRAIGHT:
-			_give_up(id)
-			return
-	Input_.walk(commands, id, player.position, towards)
-
-
-func _stop(id: int) -> void:
-	_walking.erase(id)
-	if _walker != null:
-		_walker.forget(id)
-
-
-func _give_up(id: int) -> void:
-	_stop(id)
-	_rest[id] = owner.game.current_tick() + roundi(REST_SECONDS * owner.game.tick_rate)
+		_foot.send(id, found.vehicle.instance_id, found.seat, game.current_tick() + roundi(WALK_SECONDS * game.tick_rate))
 
 
 ## Whoever stands in front of a moving vehicle is hurt, by its driver or, with nobody driving, the world.

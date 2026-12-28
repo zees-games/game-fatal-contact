@@ -467,13 +467,11 @@ func is_bot(id: int) -> bool:
 
 ## After the players moved: seats carry their riders, mounts turn, the guns' rounds that met a
 ## vehicle hurt it, and the vehicles take their tick.
-# hot-script: runs once per tick, and loops only over mounts that turn themselves (gs-vehicle)
 func after_players(delta: float, shots: Array) -> void:
 	if spawner == null or not game.is_authority or _rides == null:
 		return
 	_rides.seat(seated, game.players(), all_vehicles())
-	for held: RefCounted in mounts.values():
-		held.step(delta)
+	people.turn_mounts(mounts, delta)
 	if not shots.is_empty():
 		_shoot_vehicles(shots)
 	people.run_over(delta)

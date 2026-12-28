@@ -112,15 +112,3 @@ static func crew(owner: Object, id: int, rows: Array[Array]) -> void:
 	rows.append([id, held, vehicle, look if look is Vector2 else null, made.get("fire", false)])
 
 
-## The rider's own body does nothing: no walking, no jumping, no shooting its hand weapon. The command pair is
-## [param held]'s own, two taken in turn (the last tick's stays whole for one tick) and rewritten every tick.
-# native-twin: GSSimVehicleRider.still
-static func walk(commands: Dictionary, id: int, from: Vector3, to: Vector3) -> void:
-	var pair: Array = commands.get(id, [])
-	if pair.size() < 2:
-		return
-	var move: GSFpsCommand = pair[0].duplicate_command()
-	move.yaw = rad_to_deg(atan2(from.x - to.x, from.z - to.z))
-	move.pitch = 0.0
-	move.move = Vector2(0.0, 1.0)
-	commands[id] = [move, pair[1]]
