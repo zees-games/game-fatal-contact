@@ -1,7 +1,7 @@
 extends Node
 ## The part of the motion course the live match cannot reach: one match avatar on a gridded floor, driven through the
 ## figure's and the weapon model's own hooks (what fc_player_figure.gd calls), filmed from four cameras. No server, no
-## map. For looking at, not for numbers.
+## map. For looking at; the only numbers are the `gun:` lines of the pitch clips (where the muzzle points).
 ## Run on a GPU: godot --path . res://tools/motion_course/gallery.tscn -- --out <dir> [--clips a,b] [--offscreen 1]
 ## Headless it films nothing and only drives the clips.
 ## Writes <out>/_frames/<clip>/*.jpg + frames.txt (winpack/encode.sh makes clips of them) and <out>/sheets/<clip>.jpg
@@ -67,6 +67,8 @@ func _clips() -> Array:
 		clips.append(["ads_" + id, 2.4, id])
 		clips.append(["crouch_ads_" + id, 2.4, id])
 		clips.append(["move_fire_" + id, 4.0, id])
+		for way: String in ["pitch_", "pitch_run_", "pitch_ads_", "pitch_ads_run_"]:
+			clips.append([way + id, 4.0, id])
 	clips.append_array([["ads_charge_rifle", 2.4, &"charge_rifle"], ["hold_run_charge_rifle", 2.0, &"charge_rifle"]])
 	clips.append_array([["switch_rifle_pistol", 3.0, &"rifle"], ["knife_slash", 2.5, &"knife"], ["knife_stab", 2.5, &"knife"],
 		["punch", 2.5, &""], ["grenade_throw", 3.0, &"frag"], ["knife_windup_throw", 3.0, &"knife"], ["flinch", 2.0, &"rifle"],
@@ -87,6 +89,8 @@ func _weapon_controls(name: String, t: float) -> Dictionary:
 		return {"velocity": Vector3(0.0, 0.0, -float(_t.get(&"max_speed")))} if t >= 0.6 else {}
 	if name.begins_with("move_fire_"):
 		return _move_fire_controls(t)
+	if name.begins_with("pitch_"):
+		return _pitch_controls(name, t)
 	if name.begins_with("reload_"):
 		return {"reload": t >= 0.4 and t < 3.4}
 	return {"crouched": name.begins_with("crouch_"), "ads": t >= 0.2,
@@ -101,11 +105,18 @@ func _move_fire_controls(t: float) -> Dictionary:
 		"aim": 0.7 if t >= 3.0 else 0.0, "do_fire": t >= 0.3 and int(t / DT) % 12 == 0}
 
 
+## Level, 1.2 rad up held 1.3 s, then 1.2 rad down held: what is lost while the look is held shows as drift.
+func _pitch_controls(name: String, t: float) -> Dictionary:
+	var speed := float(_t.get(&"max_speed")) if name.contains("_run_") else 0.0
+	return {"ads": name.contains("_ads_"), "velocity": Vector3(0.0, 0.0, -speed),
+		"aim": 0.0 if t < 0.7 else (1.2 if t < 2.3 else -1.2)}
+
+
 ## The controls of clip [param name] at [param t] seconds. Keys starting "do_" happen on the frame they turn true.
 func _controls(name: String, t: float) -> Dictionary:
 	var c: Dictionary = {}
 	var run: float = _t.get(&"max_speed")
-	for prefix: String in ["hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_"]:
+	for prefix: String in ["hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_", "pitch_"]:
 		if name.begins_with(prefix):
 			return _weapon_controls(name, t)
 	if name.begins_with("emote_"):
@@ -488,6 +499,8 @@ func _run() -> void:
 		for i: int in total:
 			_step(name, i * DT)
 			await _frame()
+			if i % 12 == 0 and (name.contains("ads_") or name.contains("pitch_")):
+				_report_gun(name, i * DT)
 			# A headless run only proves the clips drive the figure and the weapon without errors.
 			if i % KEEP != 0 or DisplayServer.get_name() == "headless":
 				continue
@@ -502,6 +515,21 @@ func _run() -> void:
 		if not kept.is_empty():
 			_sheet(name, kept)
 		print("gallery: %s %d frames" % [name, kept.size()])
+
+
+## Prints the gun against the look: the muzzle's pitch, and how far bore and firing hand are from eye height.
+func _report_gun(name: String, t: float) -> void:
+	var body: Transform3D = _figure.global_transform.affine_inverse()
+	var skeleton: Skeleton3D = _figure.call(&"skeleton")
+	var bones: Transform3D = body * skeleton.global_transform
+	var head: Transform3D = bones * skeleton.get_bone_global_pose(skeleton.find_bone("Head"))
+	var hand: Vector3 = (bones * skeleton.get_bone_global_pose(skeleton.find_bone("Middle1.R"))).origin
+	var muzzle: Transform3D = body * (_model.call(&"muzzle_transform") as Transform3D)
+	var along := -muzzle.basis.z.normalized()
+	# Where the bore line passes nearest the head bone: what the shooter would sight along.
+	var near := muzzle.origin + along * (head.origin - muzzle.origin).dot(along) - head.origin
+	print("gun: %s t=%.1f look %.0f muzzle %.0f yaw %.0f | bore past head bone %s | hand %s" % [name, t, rad_to_deg(float(_was.get("aim", 0.0))),
+			rad_to_deg(asin(clampf(along.y, -1.0, 1.0))), rad_to_deg(atan2(-along.x, -along.z)), near.snappedf(0.01), (hand - head.origin).snappedf(0.01)])
 
 
 func _sheet(name: String, kept: Array[Image]) -> void:

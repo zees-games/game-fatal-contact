@@ -438,9 +438,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.swap_turn = Vector3(-55.0, 0.0, 0.0)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
-			# Aimed, raised from the chest toward the eye; the Rail Rifle stays low, its top already stands over the shoulder
-			# after a shot (headless_figure_fit).
-			var aim := Vector3(0.14, 0.79, -0.19) if c.id == &"sniper" else Vector3(0.13, 0.93, -0.27)
+			# Aimed, the sights stand at the right eye; the Rail Rifle's grip is a little lower, its scope sits that much higher.
+			var aim := Vector3(0.13, 1.04, -0.27) if c.id == &"sniper" else Vector3(0.12, 1.08, -0.28)
 			_build_grips(c, Vector3(0.12, 0.66, -0.22), aim, Vector3(0.13, 0.63, -0.23))
 			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
 			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
@@ -494,6 +493,12 @@ static func _cap_aim(c: Resource, deg: float) -> void:
 const RELOAD_KINDS: Dictionary = {&"pistol": 0, &"shotgun": 2, &"heavy": 3, &"launcher": 4}
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
+## How much of the aim stance a look up or down brings to a long gun or sidearm (gs-player-char 193; an older one ignores it). From the low
+## ready the rifle got no higher than level under a head tilted right back. The kinds not here: all of it.
+const LOOK_RAISE: Dictionary = {&"rifle": 0.8, &"smg": 0.8, &"shotgun": 0.8}
+## How much of it a shot not down the sights brings (gs-player-char 193): under the eye, and the Rail Rifle, whose top stands high over
+## the palm, fires from its ready, or it blocks the view over the shoulder (headless_figure_carry run_rail).
+const SHOT_RAISE: Dictionary = {&"rifle": 0.8, &"smg": 0.8, &"shotgun": 0.8, &"sniper": 0.0}
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
 const STOCK_CROUCH_LIFT_DEG := 9.0
 
@@ -566,6 +571,9 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 		# shells into the shotgun, a belt box for the machine guns, a rocket down the tube. Sidearms keep the plain magazine path:
 		# the revolver shares their class, has no handle, and the choreography took its support hand 0.4 m off the gun.
 		out[kind].set(&"reload_kind", RELOAD_KINDS.get(kind, 1))  # perf-lint: allow dynamic_call once per style build
+		if kind == &"pistol" or kind in LONG_GUNS:
+			out[kind].set(&"look_raise", LOOK_RAISE.get(kind, 1.0))  # perf-lint: allow dynamic_call same API, once per style build
+			out[kind].set(&"shot_raise", SHOT_RAISE.get(kind, 1.0))  # perf-lint: allow dynamic_call same API, once per style build
 	return out
 
 
