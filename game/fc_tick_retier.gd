@@ -260,6 +260,9 @@ func apply(game: FcGame, module: FcModule, rate: int) -> bool:
 	if module != null and module.bridge != null and net != null:
 		for peer in net.peers():
 			module.bridge.send_hello(peer)
+		# The map's movers send their state in ticks: again, right after the HELLO that says how long those are now. The native look
+		# for changed layers does not see a rate change.
+		module.bridge.on_layers_changed()
 	# `sv_tickrate` reads the rate the server runs, so typing the old number after a re-tier is a change.
 	if module != null and module.server != null:
 		module.server.config.tickrate = rate

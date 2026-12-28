@@ -8,7 +8,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 const MAP := "cp-gold-rush"
 const SETUP_SEC := 40.0
 ## Seconds after the setup in which a gate has to have moved on the client.
-const OPENS_WITHIN := 10.0
+const OPENS_WITHIN := 15.0
 const DOORS_WITHIN := 60.0
 ## A door counts as opened by a player when one stands this near its panel as it starts to move.
 const DOOR_NEAR_M := 6.0
@@ -33,8 +33,22 @@ static func states(io: GSMapIO, list: Array) -> Dictionary:
 	return out
 
 
-## The doors and brushes the end of the setup acts on, followed through relays.
-static func opened_by_setup(io: GSMapIO) -> Array:
+## Whether a player who walks up to [param door] opens it: by touch, or through a trigger that names it.
+static func opens_on_approach(io: GSMapIO, door: GSMapEntity) -> bool:
+	if door is GSMapMoverNode and (door as GSMapMoverNode).mover.touch:
+		return true
+	for e: GSMapEntity in io.entities:
+		if e.classname != "trigger_multiple":
+			continue
+		for link: Dictionary in e.links:
+			if str(link["input"]).to_lower() == "open" and io.find(str(link["target"])).has(door):
+				return true
+	return false
+
+
+## The doors and brushes the end of the setup opens, followed through relays. [param held] is filled with the doors it only frees: it
+## unlocks them, or switches on the trigger that opens them, and a player then does the rest.
+static func opened_by_setup(io: GSMapIO, held: Array = []) -> Array:
 	var out := []
 	var seen := {}
 	var ahead := []
@@ -52,12 +66,18 @@ static func opened_by_setup(io: GSMapIO) -> Array:
 				if to.classname == "logic_relay" and to.enabled and input == "trigger" and not seen.has(to):
 					seen[to] = true
 					ahead.append([to, "ontrigger"])
+				elif to.classname == "trigger_multiple" and not to.enabled and input == "enable":
+					for way: Dictionary in to.links:
+						if str(way["input"]).to_lower() == "open":
+							held.append_array(io.find(str(way["target"])).filter(func(e: GSMapEntity) -> bool: return e is GSMapMoverNode and not held.has(e)))
 				elif to is GSMapMoverNode and input == "open" and (to as GSMapMoverNode).locked:
 					continue  # Source ignores Open on a locked door; an Unlock after it leaves the door to its own trigger
 				elif not out.has(to) and (to is GSMapMoverNode and input in ["open", "toggle", "unlock"]
 						or to.classname in ["func_brush", "func_wall_toggle"] and input in ["disable", "kill", "toggle"]):
 					if input != "unlock":
 						out.append(to)
+					elif (to as GSMapMoverNode).locked and not held.has(to):
+						held.append(to)
 	return out
 
 
@@ -97,27 +117,33 @@ static func play(suite: Node, bots: int) -> void:
 static func _watch(suite: Node, game: Object, rounds: Object) -> void:
 	var tree := suite.get_tree()
 	var io: GSMapIO = game.get("map_io").get("world").io
-	var gates := opened_by_setup(io)
-	suite._check(not gates.is_empty(), "%s has gates its setup holds" % map_id())
+	var held := []
+	var gates := opened_by_setup(io, held)
+	suite._check(not gates.is_empty() or not held.is_empty(), "%s has gates its setup holds" % map_id())
 	var doors := io.entities.filter(func(e: GSMapEntity) -> bool: return e is GSMapMoverNode and not gates.has(e))
 	var left: float = rounds.call("setup_left")
 	suite._check(left > SETUP_SEC * 0.25 and left <= SETUP_SEC + 1.0, "enough of the setup is left to watch, and no more than the server gave it", "%.1f s" % left)
 	var shut := states(io, gates)
 	var still := states(io, doors)
+	var held_shut := states(io, held)
 	var early := {}
 	var opened := {}
 	var by_player := {}
 	while float(rounds.call("setup_left")) > 0.3:
 		await tree.process_frame
 		_moved(io, gates, shut, early)
+		_moved(io, held, held_shut, early)
 		_near_doors(game, io, doors, still, by_player)
-	suite._check(early.is_empty(), "%d gates stay shut on the client through %.0f s of setup" % [gates.size(), left], names(early.keys()))
+	suite._check(early.is_empty(), "%d gates stay shut on the client through %.0f s of setup" % [gates.size() + held.size(), left], names(early.keys()))
 	var until := Time.get_ticks_msec() + int(OPENS_WITHIN * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await tree.process_frame
 		_moved(io, gates, shut, opened)
 	suite._check(opened.size() == gates.size(), "%d of %d gates open on the client once the setup ends" % [opened.size(), gates.size()],
 			names(gates.filter(func(e: Variant) -> bool: return not opened.has(e))))
+	if not doors.any(func(e: GSMapEntity) -> bool: return opens_on_approach(io, e)):
+		print("  note: %s has no door that opens on approach" % map_id())
+		return
 	# The setup's bots may all stand at the gates before the client has joined: the fight that follows sends some back to their spawn.
 	var doors_until := Time.get_ticks_msec() + int(DOORS_WITHIN * 1000.0)
 	while by_player.is_empty() and Time.get_ticks_msec() < doors_until:

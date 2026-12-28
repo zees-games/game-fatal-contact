@@ -284,6 +284,7 @@ static func _setup(game: Object, now: int, r: float) -> void:
 	var map_io: Object = game.get(&"map_io")
 	if map_io != null and map_io.get(&"rounds") != null:
 		(map_io.get(&"rounds") as Object).call(&"rescale", r)
+		(map_io.get(&"world") as Object).set(&"touch_interval_steps", maxi(1, int(game.get(&"tick_rate")) / 4))
 
 
 ## The map's jail, and its entity I/O: gs-map counts its own ticks, so its whole time axis is scaled.

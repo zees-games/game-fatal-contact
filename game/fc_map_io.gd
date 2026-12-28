@@ -112,6 +112,8 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 		return null
 	node.game = game
 	node.world = made.value
+	# A client may have adopted another rate while the movers were built in slices.
+	node.world.io.rate = game.tick_rate
 	node.world.touch_doors = true
 	node.world.touch_interval_steps = maxi(1, game.tick_rate / 4)
 	node.read_numbering(node.world.io)
