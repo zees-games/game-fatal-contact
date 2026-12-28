@@ -123,6 +123,7 @@ func _register_net_vars() -> void:
 	replicate(&"net_app_points", GSNetVar.Type.VARINT).to_owner_only().server_driven()
 	replicate(&"net_carry_hi", GSNetVar.Type.UINT).bits(FcContent.CARRY_WIRE_BITS).to_owner_only()
 	replicate(&"net_chute", GSNetVar.Type.BOOL).to_owner_only().server_driven()
+	replicate(&"net_aiming", GSNetVar.Type.BOOL)
 	_assign_state_groups()
 
 

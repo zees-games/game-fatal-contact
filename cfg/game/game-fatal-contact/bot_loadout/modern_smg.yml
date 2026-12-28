@@ -1,8 +1,30 @@
-# A modern-roster kit; dropped where the weapon pack lacks its guns.
+# Submachine guns and PDWs.
 name: PDW
-weight: 0.6
-primary: p90
-secondary: five_seven
+weight: 1.2
+primary: [p90, mp5a5, vector45, mp7a2, vityaz, apc9k, mpx]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
 melee: knife
-thrown: frag
-tags: [close]
+thrown: [flash, incendiary, frag]
+tags: [close, rush]
+attachments:
+  p90:
+    optic: red_dot
+    ammo: ammo_ap
+  mp7a2:
+    optic: red_dot
+    ammo: ammo_ap
+  vector45:
+    optic: holo
+    ammo: ammo_jhp
+  vityaz:
+    optic: holo
+    ammo: ammo_jhp
+  apc9k:
+    optic: holo
+    ammo: ammo_jhp
+  mp5a5:
+    optic: holo
+    muzzle: suppressor
+  mpx:
+    optic: holo
+    muzzle: suppressor

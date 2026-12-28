@@ -26,6 +26,13 @@ const FcWeaponRoles := preload("fc_weapon_roles.gd")
 
 ## The player this replicates. Set by [FcNetBridge] before registration.
 var player: FcPlayer = null
+## [code]FcPlayer.aiming[/code] as replicated (declared in [method _register_net_vars]; gs-sim writes it
+## on the server): others see the gun shouldered. A setter, so every way a snapshot writes it reaches the body.
+var net_aiming: bool = false:
+	set(value):
+		net_aiming = value
+		if player != null:
+			player.mirror_aiming = value
 
 ## The bridge, so the authority can drive the whole game exactly once per tick.
 ## Typed as its native base on purpose: a typed reference back to the bridge closes a preload
@@ -121,20 +128,42 @@ var _native_pull := FcNetPullNative.new()
 var _batched_tick := -1
 # --- Input -----------------------------------------------------------------
 
+static var _shared_work: RefCounted = null
+
+## Both halves of a tick, a peer's command and the step, in gs-sim. The server and the predictor call it directly; the two
+## methods below are for a script that calls or extends them.
+var _work: RefCounted = _player_work()
+
+
+## One object for every behaviour, or null without the library.
+static func _player_work() -> RefCounted:
+	if _shared_work == null:
+		var step := GSNativeHooks.make(&"GSSimFcPlayerTick", "players do not tick")
+		var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
+
+		if step != null and work != null:
+			step.setup(FcFrameProbe)
+			work.input_by(FcNetCommand.native(), &"run", true)
+			work.step_by(step, &"simulate", GSFpsNetSync)
+			_shared_work = work
+
+	return _shared_work
+
+
+func _register_net_vars() -> void:
+	use_net_work(_work, "fc_player_net.gd")
+	super._register_net_vars()
+
+
 ## Takes one tick of a peer's intent. Server side, and the replay half of
 ## reconciliation.
 ##
 ## Already sanitised: [method GSNetManager._apply_input] calls
 ## [method GSNetInput.sanitise] before this runs, on the server, because everything
 ## in it came from a client.
-func _net_apply_input(input: GSNetInput, _tick: int) -> void:
-	var command := input as FcNetCommand
-
-	if command == null:
-		return
-
-	# native-twin: GSSimFcNetInput.run
-	FcNetCommand.native().run(self, command, _tick)
+func _net_apply_input(input: GSNetInput, tick: int) -> void:
+	if _work != null:
+		_work.apply_input_at(self, input, tick)
 
 
 # --- Simulation ------------------------------------------------------------
@@ -156,28 +185,9 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 ## whole of what a client is entitled to compute. Its shots are discarded: the server
 ## resolves hits, and a client that resolved its own would be a client that decides
 ## whether it hit.
-# hot-script: chooses who ticks and who pulls, a few tests
 func _net_simulate(tick: int, delta: float) -> void:
-	if player == null:
-		return
-
-	if identity != null and identity.is_authoritative:
-		if bridge != null:
-			if bridge.settled_tick != tick:
-				bridge.ensure_game_ticked(tick)
-			if bridge.settled_tick == tick:
-				return
-	else:
-		_predict(tick, delta)
-
-	# A bot's copy between snapshots is read by nobody: at 66 ticks and 33 snapshots, half
-	# of 31 bots' pulls a tick were thrown away. A person's is never skipped: the pull
-	# puts his simulation itself back through float32 every tick, as his client's replay does.
-	if _batched_tick == tick or not _pulls_now():
-		return
-	var t_pull := Time.get_ticks_usec()
-	pull()
-	FcFrameProbe.add(&"srv_netpull", t_pull)
+	if _work != null:
+		_work.simulate(self, tick, delta)
 
 
 ## Whether this tick's pull is read by anybody (see [member skip_idle_pull]).

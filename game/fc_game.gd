@@ -30,18 +30,18 @@ func _solid_hulls_for(id: int, tick: int = -1) -> Array:
 	if near and _hull_grid.live:
 		if not remote:
 			return _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z)
-		for i: int in _hull_grid.near(me_at, coarse):
-			_add_hull(out, i, id, me_at, near, coarse, remote, tick)
+		var cand: Array = _hull_grid.near(me_at, coarse)
+		if not hull_rows.lagged(out, cand, id, tick, me_at, coarse, body_rules, _unlag_ring()):
+			for i: int in cand:
+				_add_hull(out, i, id, me_at, near, coarse, remote, tick)
 		return out
 	if near and hull_near != null and FcHullNear.enabled:
 		if remote:
 			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
 			if rows is PackedFloat64Array:
 				var read: PackedFloat64Array = rows
-				if hull_rows == null:
-					hull_rows = FcHullRows.new(self)
 				if hull_rows.ready(body_rules):
-					return hull_rows.against(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn)
+					return hull_rows.viewed(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn, hull_near, TELEPORT_CUT)
 				for o in range(0, read.size(), 5):
 					_add_hull_at(out, int(read[o]), id, me_at, coarse, read[o + 1] > 0.0, Vector3(read[o + 2], read[o + 3], read[o + 4]))
 				return out
@@ -139,6 +139,7 @@ func add_player(
 	# Before it enters the tree, so the controller that readies (and logs) is the map's.
 	FcPlayer.configure_body(config.avatar_height_units, config.avatar_crouch_units, config.avatar_radius_units, config.avatar_unit_metres)
 	FcPlayerTunables.avatar_girth = clampf(config.avatar_girth, 0.5, 2.0)
+	FcPlayerTunables.avatar_body_shaping = config.avatar_body_shaping
 	FcPlayerTunables.avatar_crouch_zone_lift_units = maxf(config.avatar_crouch_zone_lift_units, 0.0)
 	player.apply_map_movement(map_movement())
 	player.apply_vitals(config.player_health, config.player_armour, config.player_regen, config.fall_out_depth)

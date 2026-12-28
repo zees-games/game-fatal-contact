@@ -1,0 +1,9 @@
+# Grenade launchers.
+name: Grenadier
+weight: 0.4
+primary: [grenade_launcher, mgl_m32]
+secondary: [pistol, glock18c, derringer]
+melee: knife
+thrown: [sticky, incendiary]
+difficulty: [medium, hard, nightmare]
+tags: [heavy, mid]

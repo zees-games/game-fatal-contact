@@ -156,6 +156,8 @@ func _build_platform() -> void:
 	link = platform.link as Node
 	gate.ready_to_show.connect(func() -> void: ready_to_show.emit())
 	gate.hold(&"map", "Loading the map")
+	# The map menu's mode list, built under the cover so the first M does not pay for it.
+	FcModes.listed()
 	# Headless draws nothing: loading every weapon model to warm its materials is 38 MB for no frame.
 	if not GSPlatform.is_headless():
 		gate.warm_up(_weapon_warm_items())

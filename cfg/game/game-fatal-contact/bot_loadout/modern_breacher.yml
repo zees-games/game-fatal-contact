@@ -1,8 +1,19 @@
-# A modern-roster kit; dropped where the weapon pack lacks its guns.
-name: Breacher
-weight: 0.5
-primary: m1014
-secondary: glock18c
+# The modern shotguns.
+name: Breacher (modern)
+weight: 0.8
+primary: [m1014, m590a1, saiga12k, ksg, m26_mass]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
 melee: knife
-thrown: frag
+thrown: [flash, frag, incendiary]
 tags: [close]
+attachments:
+  m1014:
+    optic: red_dot
+  m590a1:
+    ammo: ammo_slug
+  saiga12k:
+    muzzle: breacher
+  ksg:
+    ammo: ammo_flechette
+  m26_mass:
+    ammo: ammo_dragon

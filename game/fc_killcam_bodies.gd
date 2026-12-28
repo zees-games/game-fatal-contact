@@ -122,7 +122,7 @@ static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim
 					held.call(&"on_fired", recoil, kind)
 				else:
 					held.call(&"on_fired", recoil, kind, false)
-					shots.play(shot, p, kind)
+					shots.play_shot(shot, p, kind)
 	# Only the victim's death turns into a ragdoll, so only its alive flag is tracked.
 	if is_victim:
 		var alive: bool = row[3]

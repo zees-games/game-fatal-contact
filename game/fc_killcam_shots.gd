@@ -123,7 +123,7 @@ func take(id: int, at: float) -> Dictionary:
 
 
 ## Draws [param shot] as a live shot: the muzzle flash, a tracer to what it hit and a spark there.
-func play(shot: Dictionary, p: Node, kind: int) -> void:
+func play_shot(shot: Dictionary, p: Node, kind: int) -> void:
 	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
 		return
 	_build_fx()

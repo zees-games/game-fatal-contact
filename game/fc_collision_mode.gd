@@ -39,15 +39,28 @@ static func set_on(rules: Object, mode: String) -> bool:
 ## cvar over them; the value is the new instance. Without them a server stops everybody while a client predicts walking
 ## through a team mate.
 static func serve(game: Object, add_cvar: Callable, console: Object, host: Object) -> GSResult:
-	if game.get(&"noblock") == null:
+	# A module reload took the cvars with it, and bound rules cannot be bound twice: they are built again, keeping
+	# what was chosen at the console and by the players.
+	var lost: Object = null
+	if game.get(&"noblock") == null or (game.get(&"noblock_bound") and console.call(&"find_cvar", "mp_teamblock") == null):
+		lost = game.get(&"block_rules") if game.get(&"noblock_bound") else null
 		var made: GSResult = game.call(&"make_noblock")
 		if not made.ok:
 			return made
 	var blocking: GSGameNoblock = game.get(&"noblock")
-	var bound := blocking.bind(add_cvar, host)
-	if not bound.ok:
-		return bound.wrap("noblock")
-	game.set(&"noblock_bound", true)
+	if lost != null:
+		var held: Object = blocking.rules.get(&"config")
+		for field: String in GSGameNoblock.CVAR_FIELDS:
+			held.set(field, (lost.get(&"config") as Object).get(field))
+	if not game.get(&"noblock_bound"):
+		var bound := blocking.bind(add_cvar, host)
+		if not bound.ok:
+			return bound.wrap("noblock")
+		game.set(&"noblock_bound", true)
+	if lost != null:
+		var state: GSConVar = console.call(&"find_cvar", "mp_blockstate")
+		if state != null:
+			state.force_set(String(lost.call(&"state_string")))
 	var mode := new()
 	if not mode.bind(add_cvar, console, blocking.rules):
 		return GSResult.fail(GSError.CODE_STATE, "cvar %s was not added" % CVAR)
