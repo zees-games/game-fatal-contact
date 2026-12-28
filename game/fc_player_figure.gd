@@ -424,13 +424,16 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_grip = Vector3(0.18, 0.70, -0.25)
 			c.swap_grip = Vector3(0.22, 0.72, -0.21)
 		elif kind == &"pistol":
-			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
+			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.06, 1.10, -0.42), Vector3(0.15, 0.70, -0.24))
 			c.reload_grip = Vector3(0.08, 0.74, -0.28)
 			c.swap_grip = Vector3(0.14, 0.48, -0.20)
 			c.swap_turn = Vector3(-55.0, 0.0, 0.0)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
-			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
+			# Aimed, raised from the chest toward the eye; the Rail Rifle stays low, its top already stands over the shoulder
+			# after a shot (headless_figure_fit).
+			var aim := Vector3(0.14, 0.79, -0.19) if c.id == &"sniper" else Vector3(0.13, 0.93, -0.27)
+			_build_grips(c, Vector3(0.12, 0.66, -0.22), aim, Vector3(0.13, 0.63, -0.23))
 			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
 			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
 			if c.id == &"sniper":
