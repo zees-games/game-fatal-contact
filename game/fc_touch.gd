@@ -6,6 +6,7 @@ extends RefCounted
 
 const SelfScript := preload("fc_touch.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Offsets are from the bottom-right corner (see [GSTouchButtons]). Every radius is at least 24 so a
 ## button is 48 px across, thumb size, and the cluster still sits above the ammunition plate.
@@ -135,84 +136,32 @@ func _assist_targets() -> PackedVector3Array:
 
 ## What the crosshair is on: the nearest body the camera's ray passes through (the name tags' own test), ENEMY for a
 ## living opponent, FRIEND for a team-mate or the dead (never shot), NONE when nothing is or a wall is in front.
-## One analytic test a body and at most one physics ray.
-static func crosshair_kind(eye: Vector3, forward: Vector3, me: Object, others: Array, space: PhysicsDirectSpaceState3D,
+static func crosshair_kind(eye: Vector3, forward: Vector3, me: Node3D, others: Array, space: PhysicsDirectSpaceState3D,
 		mask: int) -> int:
-	var best: Node3D = null
-	var best_t := INF
-	var best_aim := Vector3.ZERO
-	for p: Node3D in others:
-		if p == me or not is_instance_valid(p) or not p.is_inside_tree():
-			continue
-		var body: Node3D = p.get(&"body_mesh")
-		if body != null and not body.is_visible_in_tree():
-			continue
-		var feet := body.global_position if body != null else p.global_position
-		# Behind the eye: skipped before the dynamic height lookup and the ray test.
-		var t := forward.dot(feet - eye)
-		if t < -1.0 or t >= best_t:
-			continue
-		var height := _height(p)
-		if not TagRules.ray_hits_body(eye, forward, feet, height):
-			continue
-		best_t = t
-		best = p
-		best_aim = feet + Vector3(0.0, height * 0.6, 0.0)
-	if best == null:
+	var native := _judge()
+	if native == null:
 		return GSMobileAutoFire.TARGET_NONE
-	if not _is_enemy(best):
-		return GSMobileAutoFire.TARGET_FRIEND
-	if _blocked(space, mask, eye, best_aim):
-		return GSMobileAutoFire.TARGET_NONE
-	return GSMobileAutoFire.TARGET_ENEMY
+	return native.call(&"crosshair_kind", eye, forward, me, others, space, mask)
 
 
 ## The chests of living opponents near the crosshair with no wall between, for aim assist.
-static func assist_targets(eye: Vector3, forward: Vector3, me: Object, others: Array, space: PhysicsDirectSpaceState3D,
+static func assist_targets(eye: Vector3, forward: Vector3, me: Node3D, others: Array, space: PhysicsDirectSpaceState3D,
 		mask: int) -> PackedVector3Array:
-	var out := PackedVector3Array()
-	var cos_cone := cos(deg_to_rad(ASSIST_CONE_DEG))
-	for p: Node3D in others:
-		if p == me or not _shown(p) or not _is_enemy(p):
-			continue
-		var at := _feet(p) + Vector3(0.0, _height(p) * 0.6, 0.0)
-		var to := at - eye
-		var dist := to.length()
-		if dist < 0.01 or dist > ASSIST_RANGE or forward.dot(to / dist) < cos_cone:
-			continue
-		if not _blocked(space, mask, eye, at):
-			out.append(at)
-	return out
+	var native := _judge()
+	if native == null:
+		return PackedVector3Array()
+	return native.call(&"assist_targets", eye, forward, me, others, space, mask, ASSIST_CONE_DEG, ASSIST_RANGE)
 
 
-static func _shown(p: Node3D) -> bool:
-	if not is_instance_valid(p) or not p.is_inside_tree():
-		return false
-	var body: Node3D = p.get(&"body_mesh")
-	return body == null or body.is_visible_in_tree()
+## gs-sim's judge, told who looks; null (logged once) without it, and then nothing is under the crosshair.
+static func _judge() -> Object:
+	if not _judge_asked:
+		_judge_asked = true
+		_native = FcSideLoops.make_native(&"GSSimFcTouch", &"crosshair_kind")
+	if _native != null:
+		_native.call(&"set_viewer", TagRules.viewer_id, TagRules.viewer_team)
+	return _native
 
 
-static func _feet(p: Node3D) -> Vector3:
-	var body: Node3D = p.get(&"body_mesh")
-	return body.global_position if body != null else p.global_position
-
-
-static func _height(p: Node3D) -> float:
-	return float(p.call(&"stand_height")) if p.has_method(&"stand_height") else 1.8
-
-
-static func _is_enemy(p: Node3D) -> bool:
-	return bool(p.call(&"is_alive")) and not TagRules.is_teammate(int(p.get(&"player_id")), int(p.get(&"team")))
-
-
-static func _blocked(space: PhysicsDirectSpaceState3D, mask: int, from: Vector3, to: Vector3) -> bool:
-	if space == null or mask == 0:
-		return false
-	# One query for every ray (a frame asks one for the crosshair and one an assist candidate): only its ends and mask change.
-	_ray.from = from
-	_ray.to = to
-	_ray.collision_mask = mask
-	return not space.intersect_ray(_ray).is_empty()
-
-
-static var _ray := PhysicsRayQueryParameters3D.new()
+static var _native: Object = null
+static var _judge_asked := false
