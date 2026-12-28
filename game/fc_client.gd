@@ -289,7 +289,8 @@ func toggle_roam() -> void:
 ## The carried slot [param step] places along from the one in hand, wrapping. For the
 ## wheel. 0 when there is nothing else to go to.
 func _cycled_slot(step: int) -> int:
-	if player == null or player.arsenal == null:
+	# Nothing while a quick grenade runs: a middle click often turns the wheel a notch, which cancelled the throw.
+	if player == null or player.arsenal == null or _quick_nade.active():
 		return 0
 
 	var carried := player.arsenal.slots()

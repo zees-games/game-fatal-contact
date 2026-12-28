@@ -55,8 +55,9 @@ func press(arsenal: GSWeaponArsenal, last: int) -> void:
 func drive(fire: GSWeaponCommand, player, editing: bool, held: bool) -> void:
 	if not active() or player == null:
 		return
-	# A slot the player asks for themselves ends the quick throw, unless the pin is already out.
-	if editing or (fire.slot > 0 and Cook.pin_tick(player) < 0):
+	# A slot the player asks for themselves ends the quick throw, unless the pin is already out. Asking for the throwable
+	# is not a change of mind.
+	if editing or (fire.slot > 0 and fire.slot != AwWeaponIds.thrown_slot() and Cook.pin_tick(player) < 0):
 		cancel()
 		return
 	step(player, held)
@@ -106,9 +107,10 @@ func step(player, held: bool) -> void:
 		var def := arsenal.current_def()
 		if def != null and _ticks < maxi(1, arsenal.ticks_for(def, def.use_interval_ticks) >> 1):
 			return
-		if back > 0 and arsenal.slot_at(back) != null:
-			slot = back
-		cancel_after_asking()
+		# Asked every tick until it is in hand: one request the server never took left the throwable out.
+		if back <= 0 or arsenal.slot_at(back) == null or arsenal.current_slot() == back or _ticks > PATIENCE_TICKS:
+			cancel_after_asking()
+		slot = back if state == BACK else 0
 	elif _ticks > PATIENCE_TICKS and not _pinned:
 		# Never came up, or never pulled (a sprint that blocks fire): put the weapon from before back.
 		slot = back if back > 0 and arsenal.slot_at(back) != null else 0
