@@ -8,10 +8,9 @@ const VICTIM := 9102
 const FcPropHulls := preload("../maps/fc_prop_hulls.gd")
 const PropPhys := preload("res://addons/gs_game/core/gs_game_map_phys.gd")
 
-## A converted map's crates and barrels over a real server and real ENet clients: both ends build the same shapes, no hull
-## stays where a prop stood, a shot barrel goes off through the game's own explosion with the shooter's credit, sets off its
-## neighbours, a joiner sees them gone and a new round brings them back. The map editor's changes reach both ends whichever
-## builds first, and the weather and a tornado move them. Without the map linked it says so and passes.
+## A converted map's crates and barrels over a real server and ENet clients: both ends build the same shapes, a shot
+## barrel explodes with the shooter's credit and sets off its neighbours, joiners and new rounds see the right props, and
+## editor changes, weather and a tornado reach them. Without the map linked it says so and passes.
 
 var _booms: Array[Array] = []
 ## Checks left out because an optional addon is not in this build.

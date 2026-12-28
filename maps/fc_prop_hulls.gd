@@ -22,7 +22,7 @@ static func rows(manifest: Dictionary) -> Array:
 
 
 ## Switches the replaced hulls of [param body] off, one shape per hull in the list's order (they stay children: the sky and the
-## glass are found by their place). Returns [param body].
+## glass keep their places in that order). Returns [param body].
 static func take(body: StaticBody3D, manifest: Dictionary) -> StaticBody3D:
 	if not GSPropPhysField.available():
 		return body
