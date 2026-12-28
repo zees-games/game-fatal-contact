@@ -32,7 +32,7 @@ const TURNS := 5
 const LET_GO := 7
 const SPENT := 8
 
-const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_head_fast", "_post_tail", "_post_head", "_visit_map_volumes",
+const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_tail", "_post_head", "_visit_map_volumes",
 	"_volumes_send", "_volumes_skip", "fit_hitboxes_to_stance", "fit_hitboxes_to_crouch"]
 const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 

@@ -216,7 +216,7 @@ func _ready_for(map: Object) -> bool:
 
 
 ## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used.
-## Built-in maps count too: no pits, so their players are all clear and take [method FcPlayerBuild._post_head_fast].
+## Built-in maps count too: no pits, so their players are all clear and take gs-sim's short head.
 # hot-script: once per map, or when a map's volume list changes size
 func _build(map: Object) -> bool:
 	var mech: Object = map.mechanics

@@ -3,6 +3,7 @@ extends RefCounted
 ## [code]GSSimRosterReads[/code].
 
 const FcPlayer := preload("fc_player.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 ## Calls answered here since the library was loaded.
 static var passes: int = 0
@@ -17,6 +18,7 @@ func ready() -> Object:
 	if _native == null:
 		_native = ClassDB.instantiate(&"GSSimRosterReads")
 		_native.setup(is_plain)
+		_native.set_sizes(FcPlayerTunables)
 	passes += 1
 	return _native
 

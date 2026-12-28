@@ -3,6 +3,7 @@ extends "fc_player_crowd.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
+const FcOwnTick := preload("fc_own_tick.gd")
 
 func _solid_hulls() -> Array:
 	return solid_hulls_fn.call(player_id, _hull_tick) if solid_hulls_fn.is_valid() else []
@@ -478,17 +479,9 @@ var volume_pre: Object = null
 
 ## Whether this tick may skip the map's volumes: marked clear on [param tick], moved at most the prefilter's slack
 ## from [param start], and a body inside the reaches it was asked with.
+# native-twin: GSSimOwnTick.volumes_skip
 func _volumes_skip(tick: int, start: Vector3) -> bool:
-	if _volumes_clear_tick != tick or controller.motor == null:
-		return false
-	var t := controller.motor.tunables
-	var slack := FcVolumePrefilter.SLACK
-	# The hull reaches sideways (radius, ladder reach) on x and z, and up from the feet (height, waist) under a box.
-	var side := t.radius + ladder.reach + slack
-	var up := maxf(t.stand_height, swim.waist) + slack
-	return start.distance_squared_to(controller.state.position) <= slack * slack \
-		and side <= minf(minf(FcVolumePrefilter.BELOW.x, FcVolumePrefilter.BELOW.z), minf(FcVolumePrefilter.ABOVE.x, FcVolumePrefilter.ABOVE.z)) \
-		and up <= FcVolumePrefilter.BELOW.y and slack <= FcVolumePrefilter.ABOVE.y
+	return FcOwnTick.native.volumes_skip(self, tick, start)
 
 
 func _apply_body_rules() -> void:

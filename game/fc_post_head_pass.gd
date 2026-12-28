@@ -1,7 +1,7 @@
 extends RefCounted
 ## The players' post-head pass in one gs-sim call (docs/native-server-tick.md): after the motor run,
 ## [code]GSSimServerTick.post_head[/code] answers volume skip, hitbox height scale and end feet for every row; a skip row whose
-## state still stands on those feet takes [code]FcPlayerBody._post_head_fast[/code] (bit for bit: headless_post_head_parity).
+## state still stands on those feet takes gs-sim's short head (bit for bit: headless_post_head_parity).
 
 const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")

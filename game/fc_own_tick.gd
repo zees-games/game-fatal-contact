@@ -6,16 +6,19 @@ extends RefCounted
 const FcContent := preload("fc_content.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcNativeVitals := preload("fc_native_vitals.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
+const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 ## A player whose script overrides one of these ticks through its own functions, so the override runs.
-const HOOKS: PackedStringArray = ["simulate_tick", "tick_pre", "body_delta", "tick_post_head", "_post_tail"]
+const HOOKS: PackedStringArray = ["simulate_tick", "tick_pre", "body_delta", "tick_post_head", "_post_head", "_post_tail",
+	"fit_hitboxes_to_stance", "fit_hitboxes_to_crouch", "tick_idle_row", "tick_weapons"]
 
 ## gs-sim's [code]GSSimOwnTick[/code]. The game needs it: there is no script tick behind it.
 static var native: Object = setup()
 
 
 static func setup() -> Object:
-	if not (ClassDB.class_exists(&"GSSimOwnTick") and ClassDB.class_has_method(&"GSSimOwnTick", &"note_lane")):
+	if not (ClassDB.class_exists(&"GSSimOwnTick") and ClassDB.class_has_method(&"GSSimOwnTick", &"set_scripts")):
 		push_error("gs-sim lacks GSSimOwnTick (API 213): no player can tick")
 		return null
 	var out: Object = ClassDB.instantiate(&"GSSimOwnTick")
@@ -25,4 +28,5 @@ static func setup() -> Object:
 		func() -> GSWeaponOutcome: return GSWeaponOutcome.nothing("Dead."),
 		FcContent.weapon_at,
 		FcFrameProbe, FcNativeVitals, AwWeaponIds, Vector2i(AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE))
+	out.set_scripts(FcPlayerTunables, FcWeaponCensus)
 	return out
