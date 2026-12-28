@@ -14,7 +14,7 @@ func _solid_walk_checks(c: Dictionary) -> void:
 	var lane_x: float = c.lane_x
 	var two_radii: float = c.two_radii
 	place.call()
-	var solid := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var solid := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	var a_z := server_a.controller.state.position.z
 	var b_z := server_b.controller.state.position.z
 	print("  measured: solid, closest %.3f m (two radii %.2f), A at z %.2f, B at z %.2f, worst prediction gap %.3f m" % [
@@ -44,8 +44,8 @@ func _solid_walk_checks(c: Dictionary) -> void:
 	var lag_repeats := 0
 	var lag_worst := 0.0
 	FcNetBridge.solid_trace = OS.get_environment("NC_SOLID_TRACE") == "1"
-	# A leg is seven ticks at 66 Hz; slower rates need more ticks to cover the same ground.
-	var leg_ticks := maxi(7, ceili(7.0 * 66.0 / float(TICK_RATE)))
+	# A leg is seven ticks at 66 Hz, and as long in seconds at any other rate: longer, and the blocker strafes clear.
+	var leg_ticks := maxi(3, roundi(7.0 * float(TICK_RATE) / 66.0))
 	for leg in range(14):
 		var strafe := GSFpsCommand.new()
 		strafe.move = Vector2(1.0 if leg % 2 == 0 else -1.0, 0.0)
@@ -174,7 +174,7 @@ func _solid_off_checks(c: Dictionary) -> void:
 	for peer_id in _clients:
 		(_clients[peer_id]["bridge"] as FcNetBridge).game.body_rules.solid = false
 	place.call()
-	var through := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var through := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	print("  measured: mp_solidplayers 0, closest %.3f m, A at z %.2f, worst prediction gap %.3f m" % [
 		float(through["closest"]), server_a.controller.state.position.z, float(through["worst_aligned"])])
 	_check(
@@ -213,7 +213,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 			var _made := g.make_noblock(false)
 		g.block_rules.side_fn = func(id: Variant) -> Variant: return sides.get(int(id), "")
 	place.call()
-	var mates := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var mates := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(
 		server_a.controller.state.position.z < server_b.controller.state.position.z - 1.0,
 		"teammates pass through each other by default (mp_teamblock 0)",
@@ -224,7 +224,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 
 	sides[ids[1]] = "2"
 	place.call()
-	var foes := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var foes := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z > server_b.controller.state.position.z
 		and float(foes["worst_aligned"]) < 0.03, "enemies still stop, predicted",
 		"A z %.2f, B z %.2f" % [server_a.controller.state.position.z, server_b.controller.state.position.z])
@@ -235,7 +235,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 	for g in games:
 		g.block_rules.config.team_block = true
 	place.call()
-	var forced := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var forced := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z > server_b.controller.state.position.z
 		and float(forced["worst_aligned"]) < 0.03, "mp_teamblock 1 makes teammates stop, predicted")
 
@@ -245,10 +245,12 @@ func _solid_team_checks(c: Dictionary) -> void:
 		if g != _server_game:
 			g.block_rules.apply_state_string(_server_game.block_rules.state_string())
 	place.call()
-	var asked := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var asked := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z < server_b.controller.state.position.z - 1.0
 		and float(asked["worst_aligned"]) < 0.03,
-		"and with the state string on the client too, the pair passes, predicted")
+		"and with the state string on the client too, the pair passes, predicted",
+		"A z %.2f, B z %.2f, worst %.3f m" % [server_a.controller.state.position.z,
+			server_b.controller.state.position.z, float(asked["worst_aligned"])])
 
 	for g in games:
 		g.block_rules.config.team_block = false
@@ -377,6 +379,11 @@ func _solid_inching_check(c: Dictionary) -> void:
 		"a walker held against a player inching toward them does not walk through",
 		"closest %.4f m, two radii %.2f, %.3f m past" % [float(inching["closest"]), two_radii, past]
 	)
+
+
+## Ticks a walk from the start of the lane needs to end past a blocker six metres on, at the walker's run speed.
+func _walk_ticks(walker: FcPlayer) -> int:
+	return maxi(96, ceili(8.5 / walker.controller.tunables.max_speed * float(TICK_RATE)))
 
 
 ## Each `mp_playercollision` value sets the pair of block rules that reads back as it.
