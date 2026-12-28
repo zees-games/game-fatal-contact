@@ -17,7 +17,9 @@ static var asks: int = 0
 ## Roster rows from the first on whose turns were over when the passes ran: left out of them.
 var done: int = 0
 var _done_tick: int = -1
-var _kept := PackedInt32Array()
+static var _rows: Object = ClassDB.instantiate(&"GSSimFcRows")
+## This roster's own rows, kept between [method hide] and [method show].
+var _hidden: Object = ClassDB.instantiate(&"GSSimFcRows")
 
 
 static func ready() -> bool:
@@ -38,10 +40,7 @@ static func waits(i: int, motor_rows: PackedInt32Array, motors: GSFpsMotorBatch)
 
 
 static func next_row(i: int, motor_rows: PackedInt32Array) -> int:
-	for k in range(i + 1, motor_rows.size()):
-		if motor_rows[k] >= 0:
-			return motor_rows[k]
-	return -1
+	return _rows.call(&"next", motor_rows, i)
 
 
 ## The turns of the first [param count] roster rows are over in tick [param tick].
@@ -54,15 +53,8 @@ func over(count: int, tick: int) -> void:
 func hide(rows: PackedInt32Array, tick: int) -> PackedInt32Array:
 	if _done_tick != tick:
 		done = 0
-	if _kept.size() < done:
-		var _r := _kept.resize(rows.size())
-	for k in range(done):
-		_kept[k] = rows[k]
-		rows[k] = -1
-	return rows
+	return _hidden.call(&"hide", rows, done)
 
 
 func show(rows: PackedInt32Array) -> PackedInt32Array:
-	for k in range(done):
-		rows[k] = _kept[k]
-	return rows
+	return _hidden.call(&"show", rows)

@@ -10,8 +10,8 @@ var _missing := false
 ## The roster ids as the column takes them, rebuilt when player_ids() hands a new array.
 var _ids := PackedInt64Array()
 var _ids_src: Array[int] = []
-## The rows on this tick's stride ([method note]).
-var _rows := PackedInt32Array()
+## Keeps the rows on this tick's stride ([method note]).
+var _stride: Object = ClassDB.instantiate(&"GSSimFcRows")
 ## The latest tick noted or checked; whether notes wait in the column.
 var _now := 0
 var _pending := false
@@ -28,10 +28,7 @@ func note(ids: Array[int], rows: PackedInt32Array, tick: int, stride := 1) -> vo
 		_ids_src = ids
 		_ids = PackedInt64Array(ids)
 	if stride > 1:
-		_rows.resize(rows.size())
-		for i in range(mini(ids.size(), rows.size())):
-			_rows[i] = rows[i] if posmod(tick + ids[i], stride) == 0 else -1
-		rows = _rows
+		rows = _stride.call(&"every", _ids, rows, tick, stride)
 	_native.activity_note(_ids, rows, tick)
 	_now = tick
 	_pending = true

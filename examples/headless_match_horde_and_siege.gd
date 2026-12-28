@@ -651,7 +651,6 @@ const SPACE_QUERY_FILES := {
 	"game/fc_projectile_rows.gd": "tick",
 	"game/fc_props.gd": "tick",
 	"game/fc_surf.gd": "tick",
-	"game/fc_trace_mirror.gd": "tick",
 	"game/fc_vehicles.gd": "tick",
 	"game/fc_client.gd": "client",
 	"game/fc_client_frame_presentation.gd": "client",

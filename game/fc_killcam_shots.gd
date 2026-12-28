@@ -3,15 +3,12 @@ extends RefCounted
 ## The shots a killcam replays: where each body's gun stood and pointed the frame its fire count moved,
 ## kept for the recording window only and capped, so a kill's data is a few kilobytes at most.
 
-const FcKillcamNative := preload("fc_killcam_native.gd")
-
 ## Most shots kept at once (about 72 bytes each, so well under 10 KB), oldest dropped first.
 const MAX_SHOTS := 96
 ## How far from a replayed row's time a recorded shot may sit and still be that row's shot, in seconds.
 const MATCH_WINDOW := 0.3
-const SEQ_RANGE := 4096
 
-## The fire counts' scan in gs-sim; [method _fired_script] is its specification and does it without the library.
+## The fire counts' scan in gs-sim.
 const FIRES_CLASS := &"GSSimKillcamFires"
 const FIRES_API := 1
 
@@ -25,7 +22,6 @@ var fx: AwShotFx = null
 ## A body's [feet, yaw, pitch, alive, eye height] row, for a shooter whose gun is not drawn (set by the bodies' hooks).
 var state_fn: Callable = Callable()
 
-var _seen: Dictionary = {}
 var _fires: Object = null
 var _fires_checked := false
 var _serial: int = 0
@@ -42,44 +38,13 @@ func record(now: float, players: Array) -> void:
 		shots.pop_front()
 
 
-## The places in [param players] whose fire count moved. Only one of the two scans holds counts, so switching
-## [member FcKillcamNative.enabled] starts the other afresh instead of from old ones.
+## The places in [param players] whose fire count moved.
 func _fired(players: Array) -> PackedInt32Array:
 	if not _fires_checked:
 		_fires_checked = true
 		if ClassDB.class_exists(FIRES_CLASS) and ClassDB.class_get_integer_constant(FIRES_CLASS, &"API") == FIRES_API:
 			_fires = ClassDB.instantiate(FIRES_CLASS)
-	if _fires != null and FcKillcamNative.enabled:
-		if not _seen.is_empty():
-			_seen.clear()
-		return _fires.call(&"fired", players)
-	if _fires != null:
-		_fires.call(&"clear")
-	return _fired_script(players)
-
-
-# native-twin: GSSimKillcamFires.fired
-func _fired_script(players: Array) -> PackedInt32Array:
-	var out := PackedInt32Array()
-	for at in players.size():
-		var p: Variant = players[at]
-		if not (p is Node) or not is_instance_valid(p):
-			continue
-		var seq := _fire_count(p)
-		var id: int = int(p.get(&"player_id"))
-		var before: int = _seen.get(id, seq)
-		_seen[id] = seq
-		var fresh := posmod(seq - before, SEQ_RANGE)
-		if fresh > 0 and fresh < SEQ_RANGE / 2:
-			out.append(at)
-	return out
-
-
-func _fire_count(p: Node) -> int:
-	if bool(p.get(&"mirrored")):
-		return int(p.get(&"mirror_fire_seq")) % SEQ_RANGE
-	var weapons: Variant = p.get(&"weapons")
-	return int(weapons.fire_seq) % SEQ_RANGE if weapons != null else 0
+	return _fires.call(&"fired", players) if _fires != null else PackedInt32Array()
 
 
 func _note(now: float, id: int, p: Node) -> void:
@@ -155,7 +120,6 @@ func warm() -> Array:
 ## Forgets everything, for a new match.
 func clear() -> void:
 	shots.clear()
-	_seen.clear()
 	if _fires != null:
 		_fires.call(&"clear")
 	_played.clear()

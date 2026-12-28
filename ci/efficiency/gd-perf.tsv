@@ -138,7 +138,6 @@ game/fc_game.gd::respawn_player::string_build	2
 game/fc_game.gd::solid_hulls_for::untyped_array	1
 game/fc_game.gd::unlag_position_between::dynamic_call	2
 game/fc_game_combat.gd::_demote_for_melee::string_build	1
-game/fc_game_combat.gd::_drop_sweepers::untyped_array	1
 game/fc_game_combat.gd::_follow_cvar_source::dynamic_call	2
 game/fc_game_combat.gd::_tick_rest::dynamic_call	1
 game/fc_game_combat.gd::apply_drop_rules::alloc	1

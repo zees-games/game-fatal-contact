@@ -59,6 +59,7 @@ var _visit := FcMapVisit.new()
 var _visit_build := -1
 var _visit_rules := Vector3.ZERO
 var _visit_stock := false
+var _first: Object = ClassDB.instantiate(&"GSSimFcRows")
 
 
 ## Every box a map's mechanics or pits can act through.
@@ -95,9 +96,7 @@ static func bits_of(map: Object) -> PackedInt64Array:
 ## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
 ## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
 func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
-	var first := 0
-	while first < rows.size() and rows[first] == -1:
-		first += 1
+	var first: int = _first.call(&"first", rows)
 	if first >= ids.size() or first >= rows.size():
 		return
 	var ready := _ready_for(players[ids[first]]._map)

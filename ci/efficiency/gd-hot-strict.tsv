@@ -51,7 +51,7 @@ game/fc_client.gd::cycle_scope_zoom::unported_gdscript	4
 game/fc_client_bots.gd::_drive_bots::unported_gdscript	26
 game/fc_client_extras.gd::pump_voice::unported_gdscript	3
 game/fc_client_extras.gd::set_talking::unported_gdscript	7
-game/fc_client_extras.gd::update_speakers::unported_gdscript	6
+game/fc_client_extras.gd::update_speakers::unported_gdscript	3
 game/fc_client_eye_bodies.gd::_eye_watched_player::unported_gdscript	13
 game/fc_client_eye_bodies.gd::_present_eye_view_body::unported_gdscript	8
 game/fc_client_frame_presentation.gd::_apply_aim_sway::unported_gdscript	5
@@ -209,7 +209,7 @@ game/fc_horde_rows.gd::feet::unported_gdscript	1
 game/fc_horde_rows.gd::perceive::unported_gdscript	3
 game/fc_hull_grid.gd::files_alone::unported_gdscript	1
 game/fc_hull_sides.gd::_filed::unported_gdscript	12
-game/fc_hull_sides.gd::file::unported_gdscript	23
+game/fc_hull_sides.gd::file::unported_gdscript	9
 game/fc_hurt_rules.gd::voice_of::unported_gdscript	5
 game/fc_jump_gate.gd::filter::unported_gdscript	11
 game/fc_kill_pov.gd::fov_of::unported_gdscript	10
@@ -580,10 +580,10 @@ game/fc_volume_prefilter.gd::bits_of::unported_gdscript	12
 game/fc_volume_prefilter.gd::can_mark::unported_gdscript	1
 game/fc_volume_prefilter.gd::volumes::unported_gdscript	1
 game/fc_vote_source.gd::unavailable_reason::unported_gdscript	25
-game/fc_walk_held.gd::hide::unported_gdscript	8
-game/fc_walk_held.gd::next_row::unported_gdscript	4
+game/fc_walk_held.gd::hide::unported_gdscript	3
+game/fc_walk_held.gd::next_row::unported_gdscript	1
 game/fc_walk_held.gd::over::unported_gdscript	2
-game/fc_walk_held.gd::show::unported_gdscript	3
+game/fc_walk_held.gd::show::unported_gdscript	1
 game/fc_walk_held.gd::waits::unported_gdscript	2
 game/fc_walk_told.gd::net::unported_gdscript	2
 game/fc_walk_told.gd::seal::unported_gdscript	2

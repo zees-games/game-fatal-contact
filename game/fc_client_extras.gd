@@ -298,17 +298,16 @@ func is_talking() -> bool:
 	return _talking
 
 
+var _speaker_places: Object = ClassDB.instantiate(&"GSSimFcRows")
+
+
 ## Pushes each speaker's position, so proximity playback puts a voice where its player
 ## is. Once per frame, from the client's own `_process`.
 func update_speakers() -> void:
 	if voice == null or game == null or not voice.positional_playback:
 		return
 
-	for speaker in voice.active_speakers():
-		var player := game.player_for(int(speaker))
-
-		if player != null:
-			voice.set_speaker_position(int(speaker), player.controller.state.position)
+	_speaker_places.call(&"place_speakers", voice, game._players)
 
 
 ## Sends one captured frame, if the manager produced one.

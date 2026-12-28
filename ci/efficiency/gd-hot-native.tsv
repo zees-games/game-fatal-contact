@@ -306,7 +306,6 @@ game/fc_game.gd::unlag_crouch_between::hot_gdscript	7
 game/fc_game.gd::unlag_position_between::hot_gdscript	10
 game/fc_game_combat.gd::_apply_respawn_delay::hot_gdscript	6
 game/fc_game_combat.gd::_demote_for_melee::hot_gdscript	13
-game/fc_game_combat.gd::_drop_sweepers::hot_gdscript	18
 game/fc_game_combat.gd::_fired_def::hot_gdscript	5
 game/fc_game_combat.gd::_follow_cvar_source::hot_gdscript	5
 game/fc_game_combat.gd::_kill_facts::hot_gdscript	18

@@ -708,23 +708,14 @@ func _drop_sweepers() -> Dictionary:
 	if drops != null and not drops.has_work():
 		return sweepers
 	var table := state_table()
-	if table != null:
-		var named: Variant = drops.takers_in(table, _tick)
-		if named != null:
-			for id: int in named:
-				var near: FcPlayer = _players.get(id)
-				if near != null and near.is_alive():
-					sweepers[id] = near
-			return sweepers
-	for id in player_ids():
-		var p: FcPlayer = _players[id]
-		if p.is_alive():
-			# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots.
-			# The drops replace a player in reach with an entry of their own, so most ticks build none.
-			sweepers[id] = p
+	var named: Variant = drops.takers_in(table, _tick) if drops != null and table != null else null
+	# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots. The drops replace a
+	# player in reach with an entry of their own, so most ticks build none.
+	_sweeper_rows.call(&"fill", sweepers, _players, named if named != null else PackedInt64Array(player_ids()))
 	return sweepers
 
 
+var _sweeper_rows: Object = ClassDB.instantiate(&"GSSimFcSweepers")
 var _sweepers: Dictionary[int, Variant] = {}
 
 

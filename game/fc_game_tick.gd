@@ -119,7 +119,7 @@ func _begin_hull_world() -> Object:
 	var lagged := remote_feet_fn.is_valid()
 	_hull_world_data = _reads.hulls(_roster, _roster_ids, _hull_world, true, lagged, remote_lags_fn)
 	_hull_world.begin(_roster_ids, _hull_world_data, body_rules.pair_fn, HULL_REACH_SQ if body_rules.solid else -1.0)
-	return _hull_sides.file(_hull_world, _roster_ids, block_rules as GSTeamBlockRules, body_rules.pair_fn)
+	return _hull_sides.file(_hull_world, block_rules as GSTeamBlockRules, body_rules.pair_fn)
 
 
 ## Makes the motor batch once and notes whether its gs-player-controller has post_row.
