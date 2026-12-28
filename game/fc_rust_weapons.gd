@@ -74,7 +74,6 @@ var _flags := PackedInt32Array()
 
 
 func _init() -> void:
-	shots._push_row = _push_state
 
 
 ## Before the players' turns. [param holds]: [param state] has the roster's rows in this order. Players whose
@@ -390,7 +389,7 @@ func _turn_rules(strike: int) -> Dictionary:
 
 
 func _take_turns(tick: int, delta: float, commands: Dictionary) -> void:  # perf-lint: allow untyped_array the game's own command table
-	shots.claims(_rows, 10, commands, tick)
+	_rows = shots.claims(_rows, 10, commands, tick)
 	_world.call(&"set_orders", _rows)  # perf-lint: allow dynamic_call once a tick for the roster; gs-sim is reached by name
 	var out: PackedInt64Array = _roster.ready().left_out(_players, _ids, _by_script)
 	if not out.is_empty():
