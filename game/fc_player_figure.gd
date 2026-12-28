@@ -446,6 +446,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 	return HoldTuning.build_tuned_styles(_styles, "")
 
 
+## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
+const RELOAD_KINDS: Dictionary = {&"shotgun": 2, &"heavy": 3, &"launcher": 4}
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
@@ -515,6 +517,10 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 	out[&"pistol"] = _sidearm_style()
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
+	for kind: StringName in out:
+		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): the pistol's slide and the rest's
+		# charging handle after a magazine, shells into the shotgun, a belt box for the machine guns, a rocket down the tube.
+		out[kind].set(&"reload_kind", RELOAD_KINDS.get(kind, 1))  # perf-lint: allow dynamic_call once per style build
 	return out
 
 
