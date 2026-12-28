@@ -299,6 +299,7 @@ func _spawn(weapon: StringName) -> void:
 	carry.set(&"class_styles", _figure_script.call(&"_carry_styles_high" if high else &"_carry_styles"))
 	_figure.set(&"at_eye", true)
 	_model = (load("res://addons/fc_weapons/view/aw_world_model.gd") as GDScript).new()
+	_model.set(&"hide_while_switching", false)
 	_model.set(&"effects", false)
 	add_child(_model)
 	if not _model.call(&"attach_to", _figure):

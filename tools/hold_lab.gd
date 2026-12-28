@@ -133,10 +133,25 @@ func _wear_avatar(key: String) -> void:
 	await _wait(1.0)
 	me.rebuild_body()
 	await _wait(0.5)
-	var sk: Skeleton3D = me.figure.skeleton() if me.figure != null else null
+	var figure: Node3D = me.figure
+	var head := _head_height(figure)
+	var high: bool = figure != null and is_same(figure.carry.get(&"class_styles"), Figure._carry_styles_high())
+	print("HOLDLAB avatar %s: team bodies %s, head %.2f m, %s hold set" % [key, str(Bodies._bodies) if team else "off",
+		head, "tall-body" if high else "stock"])
+
+
+## The head bone's rest height over the figure's feet, as the figure measures it to choose a hold set; -1 without one.
+func _head_height(figure: Node3D) -> float:
+	var sk: Skeleton3D = figure.skeleton() if figure != null else null
 	var head := sk.find_bone("Head") if sk != null else -1
-	print("HOLDLAB avatar %s: team bodies %s, head bone %.2f" % [key, str(Bodies._bodies) if team else "off",
-		sk.get_bone_global_rest(head).origin.y if head >= 0 else -1.0])
+	if head < 0:
+		return -1.0
+	var at := sk.get_bone_global_rest(head).origin
+	var up: Node = sk
+	while up != figure and up is Node3D:
+		at = (up as Node3D).transform * at
+		up = up.get_parent()
+	return at.y
 
 
 func _release() -> void:

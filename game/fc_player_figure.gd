@@ -381,10 +381,10 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 	var out := _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
-		if kind == &"heavy" or (kind in LONG_GUNS and c.id != &"sniper"):
+		if kind == &"heavy" or kind in LONG_GUNS:
 			c = c.duplicate()  # perf-lint: allow alloc built once, on first use
-			# The sights just under the eye, the gun along the look; the fore-end stays within the support hand's reach.
-			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.50, -0.20)
+			# Sights just under the eye, gun along the look, fore-end within the support hand's reach.
+			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
 	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
@@ -414,7 +414,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		elif kind == &"pistol":
 			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
 			c.reload_grip = Vector3(0.08, 0.74, -0.28)
-			c.swap_grip = Vector3(0.14, 0.66, -0.22)
+			c.swap_grip = Vector3(0.14, 0.48, -0.20)
+			c.swap_turn = Vector3(-55.0, 0.0, 0.0)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
 			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
@@ -433,16 +434,20 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			c.reload_grip = Vector3(0.11, 0.74, -0.25)
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
-			c.swap_grip = Vector3(0.13, 0.66, -0.22)
+			c.swap_grip = Vector3(0.15, 0.46, -0.18)
+			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
 			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
 			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
 			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
-	return _styles
+	# Here and not on the tall set: the grips above would write over a saved row.
+	return HoldTuning.build_tuned_styles(_styles, "")
 
 
+## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
+const RELOAD_KINDS: Dictionary = {&"shotgun": 2, &"heavy": 3, &"launcher": 4}
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
@@ -512,7 +517,11 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 	out[&"pistol"] = _sidearm_style()
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
-	return HoldTuning.build_tuned_styles(out, "")
+	for kind: StringName in out:
+		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): the pistol's slide and the rest's
+		# charging handle after a magazine, shells into the shotgun, a belt box for the machine guns, a rocket down the tube.
+		out[kind].set(&"reload_kind", RELOAD_KINDS.get(kind, 1))  # perf-lint: allow dynamic_call once per style build
+	return out
 
 
 ## The minigun at the hip, in front of the body. The shared carry held the grip level with the spine, so the firing forearm
