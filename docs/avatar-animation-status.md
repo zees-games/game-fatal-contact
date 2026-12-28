@@ -49,10 +49,10 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Hit reaction | not ready | not perceptible (a slight gun dip); torso and neck move 7 degrees, head 4 (measured), gone in about 20 frames | body |
+| Hit reaction | not ready | was not perceptible; with the native head snap (branch anim-react2, gallery frames) the chin jerks up and back and the gun holds still; torso motion unchanged; not seen in a live match or from the side and back | body |
 | Death, live match | not ready | ragdoll works (seen on a second bot at the frame edge in `hit_follow`, 3090 Ti set: collapses at the knees, drops the gun, lies), not filmed close up: the `death` clip's cameras follow the victim to its respawn | body |
 | Ragdoll (gallery) | not ready | falls and lies on its back, but the gun stays glued to the hand and the legs stay straight with no crumple; the live fall above does not show either defect | body |
-| Gibs | not ready | none appeared in the live death footage; not filmed otherwise | body |
+| Gibs | not ready | branch anim-react2, gallery frames: the black capsule piece is gone and the piece cuts are lidded; an arm piece still flies beside the head (reads as a stray hand); the body stump has no cap; a body with a material override stays hollow | body |
 
 ## Weapons
 
@@ -79,7 +79,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 ## Seats and emotes
 
-Every emote plays with the rifle still in hand, so the gun waves or passes through the body, and each one snaps back to the aim pose.
+In the gallery-d2685585 footage every emote plays with the rifle still in hand, so the gun waves or passes through the body, and each one snaps back to the aim pose. Current gs-player-char puts the rifle on the back (seen on the sit, nod and shrug sheets only).
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
@@ -90,8 +90,8 @@ Every emote plays with the rifle still in hand, so the gun waves or passes throu
 | Salute | not ready | hands cover the face, gun through the head | arms |
 | Bow | not ready | the fold reads, but the gun drags | arms, body |
 | Dance | not ready | small arm pump holding the gun | arms, body |
-| Sit | not ready | crouch with the gun through the legs | legs, arms |
-| Wave, nod, shake head, point, shrug, arms crossed, hands on hips | not ready | unreadable; point is only the aim pose, several crouch with the gun at the floor | arms, body |
+| Sit | not ready | branch anim-react2, gallery frames: now sits on the ground, legs forward, rifle on the back (was a squat); the arm shows as a tan wedge at the belly; not seen in a live match | legs, arms |
+| Wave, nod, shake head, point, shrug, arms crossed, hands on hips | not ready | branch anim-react2, gallery frames: the nod now pitches the head clearly; the shrug is a mild open-hands shrug, rifle on the back; the others not re-checked (were unreadable) | arms, body |
 
 ## Re-check, evening of 2026-12-27
 
