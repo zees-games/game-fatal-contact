@@ -69,7 +69,7 @@ static func poses_available() -> bool:
 ## How many of [param last]'s poses were kept, then the places left for the script. [param read_at] is player instance id ->
 ## the process frame of his last read, shared with the script; [param keep] off reads every body.
 static func record_poses(players: Array, ids: Array, last: Dictionary, held: Dictionary, read_at: Dictionary, keep: bool) -> PackedInt32Array:
-	if enabled and GSHumanoidPoseRecord.native and poses_available():
+	if enabled and poses_available():
 		return _poses.call(&"record", players, ids, last, held, read_at, keep)
 	var left := PackedInt32Array([0])
 	left.append_array(PackedInt32Array(range(players.size())))
@@ -84,6 +84,6 @@ static func draws_replays() -> bool:
 ## [code]GSKillcamHost.draw_fn[/code]; [param placed] is where [method FcKillcamBodies.place_body] last put each body.
 ## Set only once [method draws_replays] has said yes, so nothing is looked up again per frame.
 static func draw(host: Object, drawn: Dictionary, cull: Array, left: Dictionary, placed: Dictionary) -> int:
-	if enabled and GSHumanoidPoseRecord.native and _poses != null:
+	if enabled and _poses != null:
 		return _poses.call(&"draw", host, drawn, cull, [placed, KillPov.weapon_ids(), FcWeaponIcons.shared.sprites], left)
 	return -1
