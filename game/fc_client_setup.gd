@@ -560,24 +560,14 @@ func right_mouse_aims() -> bool:
 static func _held(action: StringName) -> bool:
 	return InputMap.has_action(action) and Input.is_action_pressed(action)
 
-const BOT_MOVE := &"bot_move"
-const BOT_FIRE := &"bot_fire"
+
+## The loops over the solo client's own bots (gs-sim).
+var _offline_bots: Object = FcSideLoops.make_native(&"GSSimFcOfflineBots", &"commands")
 
 func _local_commands(move: GSFpsCommand) -> Dictionary:
-	var out: Dictionary = {}
-
-	if player != null:
-		out[player.player_id] = [move, _fire]
-
-	# The fresh commands are made only for a bot that has none yet: as `get_meta` defaults they were built for every
-	# bot every tick and thrown away (two objects a bot, ~150 us a tick at 31 bots on the web build).
-	for id in _bots:
-		var bot: FcPlayer = _bots[id]
-		var bot_move: Variant = bot.get_meta(BOT_MOVE) if bot.has_meta(BOT_MOVE) else GSFpsCommand.new()
-		var bot_fire: Variant = bot.get_meta(BOT_FIRE) if bot.has_meta(BOT_FIRE) else GSWeaponCommand.new()
-		out[int(id)] = [bot_move, bot_fire]
-
-	return out
+	if _offline_bots == null:
+		return {}
+	return _offline_bots.commands(player.player_id if player != null else -1, move, _fire, _bots, GSFpsCommand, GSWeaponCommand)
 
 ## The followed player's id as the string key spectate wants, rebuilt only when the id changes.
 var _roam_id := -1
