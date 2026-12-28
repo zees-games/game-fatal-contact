@@ -24,6 +24,7 @@ const LADDER_BOX := "box"
 const FcPaths := preload("fc_paths.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHostStages := preload("fc_host_stages.gd")
+const FcBotGlass := preload("fc_bot_glass.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcSurfPilot := preload("fc_surf_pilot.gd")
 
@@ -340,6 +341,8 @@ class NavWorld:
 		if is_instance_valid(io) and io.get(&"world") != null:
 			for body: CollisionObject3D in GSBotLinks.read(io.get(&"world")).swing_bodies():
 				shut.append(body.get_rid())
+		if game.is_inside_tree():
+			shut.append_array(FcBotGlass.weak_pane_bodies(game.get_tree()))
 		nav.set(&"see_through", shut)
 		return GSBotLinks.new()
 

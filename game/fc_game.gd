@@ -258,7 +258,7 @@ func add_player(
 	player.apply_movement_rules(movement_rules)
 	player.arsenal.fire_buffer_seconds = fire_buffer_seconds
 	player.solid_hulls_fn = solid_hulls_for
-	var _s := player.stranded.connect(respawn_player)
+	var _s := player.stranded.connect(func(id: int) -> void: FcBotGlass.unstick(self, id))
 	player.chute_wearers = chute_wearers
 	_players[id] = player
 	_players_stale = true
@@ -340,6 +340,8 @@ func respawn_player(id: int) -> GSResult:
 const BOT_RECORD_DIR := "res://addons/gs_bot_record/"
 ## FC's kill view server: builds an eye only when the ring keeps it, straight into the ring.
 const FcKillViewServer := preload("fc_killview_server.gd")
+## A bot stuck behind a breakable pane breaks it.
+const FcBotGlass := preload("fc_bot_glass.gd")
 
 ## The kill view's server half over this game: every living eye, respawns held in gs-match's queue.
 func make_killview_server() -> GSKillViewServer:

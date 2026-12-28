@@ -225,6 +225,14 @@ static func _hold(table: Dictionary[int, bool], id: int, down: bool, was: bool) 
 		var _up := table.erase(id)
 
 
+## Keeps the use key's state; the tick it comes up ends a charge half set or half taken off.
+# hot-script: rules when the use key goes down or up
+static func _use_edge(game, id: int, now: bool, was: bool) -> void:
+	_hold(game.use_held, id, now, was)
+	if was and not now and game.map_io != null:
+		game.map_io.release_for(id)
+
+
 ## The drop key's rising edge throws the weapon in hand along the aim; the use key's takes the
 ## dropped weapon looked at; with `sv_weapon_drop_auto` an empty slot also takes one in reach.
 static func input(game, id: int, player, pair: Array) -> void:
@@ -236,7 +244,7 @@ static func input(game, id: int, player, pair: Array) -> void:
 	_hold(game.drop_held, id, held, was)
 	var use_now: bool = (pair[1] as GSWeaponCommand).is_pressed(GSWeaponCommand.BUTTON_USE)
 	var used: bool = game.use_held.get(id, false)
-	_hold(game.use_held, id, use_now, used)
+	_use_edge(game, id, use_now, used)
 	# A flag carrier's drop key lets go of the flag, not the gun. An id is only swallowed while its key is held (set on a
 	# held tick, cleared on the first tick up; teardown clears it with `drop_held`), so a key up last tick and this one has
 	# nothing to clear: the per-player per-tick meta lookup and its throwaway default dictionary are skipped then.

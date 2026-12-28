@@ -63,7 +63,7 @@ func _bind_rule_cvars() -> void:
 	# Dead bodies: gs-player-char's sv_ragdoll* (the server picks each reaction, FcGame.decide_death).
 	var _ragdoll_cvars := game.ragdoll_rules.bind_cvars(add_cvar, replicated)
 	var _weapon_drop_cvars := game.weapon_drop_rules.bind_cvars(add_cvar, replicated)  # sv_weapon_drop*
-	var _use_cvars := game.map_use.bind_cvars(add_cvar, replicated)  # sv_use_reach, sv_use_cooldown
+	var _use_cvars := game.map_use.bind_cvars(add_cvar, replicated)  # sv_use_*, sv_mover_*, sv_bomb_*
 
 	# The map's toys: gs-props' sv_toys, sv_toys_awake, sv_toys_push.
 	var _toy_cvars := game.toy_rules.bind_cvars(add_cvar, replicated)

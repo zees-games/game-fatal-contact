@@ -46,7 +46,7 @@ static func build_async(game, use_rules: GSMapUse, slice: GSFrameSlice):
 	return _finish(plan, game, use_rules, made)
 
 
-## The linked world of [param map] that has movers in its `.json` but no `.bin` beside it (git ignores the bins, so a
+## The linked world of [param map] that has logic to run in its `.json` but no `.bin` beside it (git ignores the bins, so a
 ## copy of tracked files alone lacks them), or "" when none does.
 static func half_world(map: FcMap) -> String:
 	for root: String in [FcBspMap.WORLD_ROOT, FcBspMap.WORLD_ROOT_DM]:
@@ -54,7 +54,7 @@ static func half_world(map: FcMap) -> String:
 		if FileAccess.file_exists(prefix + ".bin") or not FileAccess.file_exists(prefix + ".json"):
 			continue
 		var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(prefix + ".json"))
-		if manifest is Dictionary and not ((manifest as Dictionary).get("movers", []) as Array).is_empty():
+		if manifest is Dictionary and _has_logic(manifest):
 			return prefix
 	return ""
 
@@ -127,6 +127,7 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	node.transport.flush_on(node.world.io)
 	use_rules.attach(node.world)
 	node.use = use_rules
+	use_rules.hold_fn = node.near_use
 	node.rounds = FcMapRound.new(game, node)
 	var root: Variant = game.map.collision_root
 	if root is Node and is_instance_valid(root):
@@ -272,6 +273,20 @@ func press_for(player, id: int) -> bool:
 		return false
 	var _pressed := use.press_entity(int(info["index"]), id, id, info["at"], source_team_of(game.team_of(id)))
 	return true
+
+
+## The use key of player [param id] came up: a charge half set or half taken off stays as it was. Host only.
+# hot-script: rules when a use key comes up
+func release_for(id: int) -> void:
+	if is_authority and use != null:
+		use.release(id)
+
+
+## Whether player [param id] lives and is still near enough to [param entity] to finish what its use key began.
+# hot-script: rules asked when a held key's time is over
+func near_use(id: Variant, entity: GSMapEntity) -> bool:
+	var player = game.player_for(int(id))
+	return player != null and player.is_alive() and player.muzzle_position().distance_to(entity.origin(world.io)) <= use.reach + 0.5
 
 
 ## The prompt info for an eye at [param from] looking along [param dir], or empty. [param id] is the looker, whose side a bomb target asks for.

@@ -112,8 +112,8 @@ func _stage_avatar(item: String, clip: String) -> GSResult:
 		_fig.set_run_speeds(mid, mid - 0.3)
 		_fig.sprint_speed = 4.8
 		_fig.set(&"run_clip_max_speed", FcPlayerBody.RUN_CLIP_MAX_SPEED)
-		for key: StringName in FcPlayerTunables.GAIT:
-			_fig.set(key, FcPlayerTunables.GAIT[key])
+		for gait: StringName in FcPlayerTunables.GAIT:
+			_fig.set(gait, FcPlayerTunables.GAIT[gait])
 		_kind = item
 	_fig.position = Vector3(0.0, 0.0, -CIRCLE_RADIUS)
 	_fig.rotation = Vector3.ZERO

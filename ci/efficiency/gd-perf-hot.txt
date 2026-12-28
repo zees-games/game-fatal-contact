@@ -40,3 +40,6 @@ cold+: \w+_line|behind_notice
 cold+: warm_\w+|spare_count|_glint_mesh|_streak_material|texture|_take_model|_pooled_model|_give_back|_assign_state_groups
 # Once per map load or map editor change, never per tick: the physics props' rows and hulls, and the layer they are edited in.
 cold+: map_phys_changed|_follow_prop_edits|_map_props_ready|merge_rows|rows_on|_switch_hulls|_solid_boxes|_hull_bounds|_layers_node|has_phys|phys_rows|carry_phys|carry_placed
+# Bots and breakable panes: the pane list is read once per nav bake, and the box query runs when a bot reports itself
+# stranded after seconds of pushing, never per tick.
+cold+: weak_pane_bodies|_break_near
