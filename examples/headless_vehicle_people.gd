@@ -474,7 +474,7 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	sent.free()
 
 
-## Everybody on a mounted gun has both hands on its grips wherever it points, by gs-sim and by the script, and
+## Everybody on a mounted gun has both hands on its grips wherever it points, and
 ## stands or sits where a body fits; a rider without one holds nothing.
 func _test_gunners() -> void:
 	game.add_player(MAN, "Man")
@@ -517,9 +517,9 @@ func _test_gunners() -> void:
 				await _ticks(2)
 				_check(veh.board(man, vehicle, &"front_passenger"), "humvee: a passenger boards")
 				man.present(1.0 / 60.0)
-				view._pose_rider(MAN, man, vehicle, &"front_passenger")
+				view._draw.pose_rider(MAN, man, vehicle, &"front_passenger")
 				man.present(1.0 / 60.0)
-				_check(not man.held_may_show() and man.figure.hold == 0 and not view._hands.has(MAN), "humvee: a passenger holds no gun", "hold %s" % man.figure.hold)
+				_check(not man.held_may_show() and man.figure.hold == 0 and not view._draw.has_hands(MAN), "humvee: a passenger holds no gun", "hold %s" % man.figure.hold)
 			veh.ask(MAN, 0)
 			await _ticks(2)
 	var _reset := FcTeamBodies.register("", "")
@@ -558,7 +558,7 @@ func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void
 	var pitch: Node3D = vehicle.node.get_node(NodePath(str(row.pitch_path)))
 	var sk: Skeleton3D = man.figure.skeleton()
 	var centre := deg_to_rad(float(row.get("yaw_center_deg", 0.0)))
-	var worst := [0.0, 0.0]
+	var worst := 0.0
 	var short := -1.0
 	var shortest := ""
 	var facing := 0.0
@@ -569,36 +569,32 @@ func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void
 		for tip: float in [0.0, float(row.pitch_max_deg), float(row.pitch_min_deg)]:
 			yaw.rotation.y = centre + deg_to_rad(turn)
 			pitch.rotation.x = deg_to_rad(tip)
-			for script: int in 2:
-				for i in 20:
-					man.present(1.0 / 60.0)
-					view._pose_rider(MAN, man, vehicle, &"gunner")
-					if script == 1 and view._hands.has(MAN) and view._hands[MAN].native != null:
-						view._hands[MAN].native = null
-				var hands: Object = view._hands.get(MAN)
-				if hands == null or hands.skeleton == null:
-					continue
+			for i in 20:
+				man.present(1.0 / 60.0)
+				view._draw.pose_rider(MAN, man, vehicle, &"gunner")
+			var grips: PackedVector3Array = view._draw.grips(MAN)
+			if grips.size() == 2:
 				solved += 1
+				var arms: PackedInt32Array = view._draw.arms(MAN)
 				for side in 2:
 					var bone := sk.find_bone("Middle1.R" if side == 0 else "Middle1.L")
 					var at: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bone).origin
 					# An arm too short for the gun points at the grip, straight out.
-					var bones: PackedInt32Array = hands._arms.slice(side * 3, side * 3 + 3)
-					var from: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[0]).origin
-					var elbow: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, bones[1]).origin
+					var from: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, arms[side * 3]).origin
+					var elbow: Vector3 = sk.global_transform * GSHumanoidIk.global_pose(sk, arms[side * 3 + 1]).origin
 					var arm := from.distance_to(elbow) + elbow.distance_to(at)
-					var needed := from.distance_to(hands.grip_at(side))
+					var needed := from.distance_to(grips[side])
 					if needed - arm > short:
 						short = needed - arm
 						var into: Transform3D = vehicle.node.global_transform.affine_inverse()
-						shortest = "yaw %d pitch %d side %d, shoulder %s, grip %s" % [turn, tip, side, into * from, into * hands.grip_at(side)]
-					worst[script] = maxf(worst[script], at.distance_to(hands.grip_at(side)) - maxf(needed - arm, 0.0))
-				view._hands.erase(MAN)
+						shortest = "yaw %d pitch %d side %d, shoulder %s, grip %s" % [turn, tip, side, into * from, into * grips[side]]
+					worst = maxf(worst, at.distance_to(grips[side]) - maxf(needed - arm, 0.0))
+				view._draw.forget(MAN)
 			if row.yaw_path == str(vehicle.def.get_seat(&"gunner").attach_path):
 				var ahead: Vector3 = yaw.global_basis.z.normalized()
 				facing = maxf(facing, rad_to_deg(ahead.angle_to(man.body_mesh.global_basis.z.normalized())))
-	_check(solved == 18, "%s: the gunner's arms are solved" % id, "%d of 18" % solved)
-	_check(worst[0] < 0.03 and worst[1] < 0.03, "%s: both hands stay on the grips" % id, "worst %.3f m, by script %.3f m" % worst)
+	_check(solved == 9, "%s: the gunner's arms are solved" % id, "%d of 9" % solved)
+	_check(worst < 0.03, "%s: both hands stay on the grips" % id, "worst %.3f m" % worst)
 	_check(short < 0.0 or id.begins_with("stand-in"), "%s: the grips are within the arms' reach" % id, "%.3f m short at %s" % [short, shortest])
 	_check(facing < 2.0, "%s: a standing gunner turns with the gun" % id, "%.1f degrees off" % facing)
 	_check(not man.held_may_show() and man.figure.hold == 0, "%s: with no gun of their own" % id, "hold %s" % man.figure.hold)

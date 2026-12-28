@@ -10,26 +10,23 @@ const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
 const Follow := preload("fc_vehicle_follow.gd")
-const Hands := preload("fc_vehicle_hands.gd")
 const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
-## Frames between two looks at what a vehicle is standing on (~5 Hz at 60).
-const GROUND_EVERY := 12
 ## Radians the view jumps as the seat's gun fires (GSVehicleCamera.kick).
 const CANNON_KICK := 0.035
 const GUN_KICK := 0.008
-const SOFT: Array[StringName] = [&"dirt", &"grass", &"sand", &"gravel", &"mud", &"snow"]
 
 
 var client = null
-var _ray := PhysicsRayQueryParameters3D.new()
+## Every vehicle's audio and every rider's body, walked in gs-sim.
+var _draw: RefCounted = ClassDB.instantiate(&"GSSimFcVehicleDraw")
 var _surfaces: GDScript = null
 var _camera: RefCounted = null
 var _hud: Control = null
 var _textures: GDScript = null
 var _audio_script: GDScript = null
 var _explosion: GDScript = null
-## instance id -> {audio, guns, boom, horn, seen, at, alive}
+## instance id -> what [code]fc_vehicle_readout.adopt[/code] made of a vehicle; gs-sim adds and drops them.
 var _known: Dictionary = {}
 ## The HUD's dictionary for the seat held, and what it was made for.
 var _held: Dictionary = {}
@@ -37,10 +34,6 @@ var _held_mark := 0
 ## The rounds the seat's gun had last frame, and whether this GameSpice Vehicle can jolt the view (2).
 var _rounds := 0
 var _kicks := false
-## player ids whose body this node hid or showed.
-var _bodies: Dictionary = {}
-## Player id -> [Hands], for the gunners of mounted guns that are drawn.
-var _hands: Dictionary = {}
 var _inside := 0
 var _lever := 0.0
 var _fov := 0.0
@@ -56,6 +49,7 @@ func _ready() -> void:
 	_surfaces = load("res://addons/gs_audio/runtime/gs_audio_footsteps.gd")
 	if ResourceLoader.exists(EXPLOSION):
 		_explosion = load(EXPLOSION)
+	_draw.setup(_adopt, _boom, Callable(_surfaces, &"surface_of_collider"))
 	var layer := CanvasLayer.new()
 	# Under the game's HUD, above the world: the tank sight's black surround must not cover health and ammo.
 	layer.layer = -1
@@ -106,8 +100,8 @@ func _process(delta: float) -> void:
 	var vehicles = client.game.vehicles
 	if vehicles == null:
 		return
-	_dress(vehicles, delta)
-	_show_bodies(vehicles)
+	watch(vehicles)
+	_draw.frame(vehicles, _known, client.game, client.player, _camera.mode == _camera.THIRD, Follow.pedal, delta)
 	var held := _seat()
 	var vehicle: Object = vehicles.find(held.vehicle) if not held.is_empty() else null
 	# The dead look out of their own eyes, seat or no seat.
@@ -220,80 +214,7 @@ func _jolt(rounds: int) -> void:
 	_rounds = rounds
 
 
-## Every vehicle's sound and texture tier, one record per vehicle in the world.
-# hot-script: engine audio calls, client only, nothing to compute
-func _dress(vehicles: Object, delta: float) -> void:
-	watch(vehicles)
-	var frame := Engine.get_process_frames()
-	var count := 0
-	var mine := _seat()
-	for vehicle: Object in vehicles.all_vehicles():
-		if vehicle.node == null:
-			continue
-		var record: Variant = _known.get(vehicle.instance_id)
-		if record == null or not is_instance_valid(record.audio):
-			record = Readout.adopt(client, vehicle, _audio_script, _textures)
-			_known[vehicle.instance_id] = record
-		record.seen = frame
-		# A mirror has no `destroyed` signal: the wire says whether it was wrecked or taken back by its pad.
-		if vehicle.alive:
-			record.at = vehicle.node.global_position
-		elif vehicles.spawner == null and record.get("alive", false) and vehicle.meta.get("wrecked", true):
-			_boom(record.at, record.boom)
-		record.alive = vehicle.alive
-		count += 1
-		_sound(vehicles, vehicle, record, mine, frame, delta)
-	if _known.size() == count:
-		return
-	for id: int in _known.keys():
-		if _known[id].seen != frame:
-			_known.erase(id)
 
-
-## What one vehicle is doing, told to its audio node.
-# hot-script: engine audio calls, client only, nothing to compute
-func _sound(vehicles: Object, vehicle: Object, record: Dictionary, my_seat: Dictionary, frame: int, delta: float) -> void:
-	var audio: Node3D = record.audio
-	var mine: bool = my_seat.get("vehicle", 0) == vehicle.instance_id
-	var driving: bool = mine and my_seat.get("seat", &"") == record.driver_seat
-	audio.update(_speed(vehicle), Follow.pedal if driving else 0.0, vehicle.alive and not vehicle.occupants.is_empty(), delta)
-	# Doors and per-gun recoil: an older GameSpice Vehicle has neither these nor the calls below.
-	if audio.has_method(&"crew"):
-		audio.crew(vehicle.occupants)
-	if not audio.has_method(&"observe_ammo"):
-		return
-	audio.set_occupants(vehicle.occupants.size())
-	audio.set_health(vehicle.health)
-	audio.set_interior(mine and _camera.mode != _camera.THIRD and vehicles.closed_of(vehicle.def))
-	if (frame + vehicle.instance_id) % GROUND_EVERY == 0:
-		audio.set_ground(_ground(vehicles, vehicle.node))
-	var horn: int = vehicle.meta.get("horn", 0)
-	if horn != record.horn:
-		record.horn = horn
-		audio.play("horn")
-	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
-	if mounts == null:
-		return
-	for gun: StringName in record.guns:
-		audio.observe_ammo(gun, mounts.ammo(gun))
-
-
-## Water, a road, soft ground, or nothing: what the tyres, tracks and hull are heard on.
-# hot-script: one ray a vehicle a few times a second, client only
-func _ground(vehicles: Object, node: Node3D) -> StringName:
-	var at := node.global_position
-	var water: float = vehicles.water_surface(at.x, at.z)
-	if not is_nan(water) and at.y < water + 1.5:
-		return &"water"
-	_ray.from = at + Vector3.UP
-	_ray.to = at + Vector3.DOWN * 2.5
-	if node is CollisionObject3D:
-		_ray.exclude = [node.get_rid()]
-	var hit := node.get_world_3d().direct_space_state.intersect_ray(_ray)
-	if hit.is_empty():
-		return &""
-	var surface: StringName = _surfaces.surface_of_collider(hit.collider, hit.shape)
-	return &"dirt" if surface in SOFT else &"road"
 
 
 ## A destroyed vehicle goes up where it stood; the spawner frees its node at once.
@@ -317,66 +238,11 @@ func _boom(at: Vector3, sound: AudioStream) -> void:
 			_explosion.spawn(self, at, 1.5, sound)
 
 
-## A rider inside a closed hull is not drawn.
-# hot-script: node visibility flags, client only
+## A vehicle's audio node and texture tier, made as gs-sim first sees it.
+func _adopt(vehicle: Object) -> Dictionary:
+	return Readout.adopt(client, vehicle, _audio_script, _textures)
+
+
+## The riders' bodies alone, for a check that draws no frame.
 func _show_bodies(vehicles: Object) -> void:
-	for id: int in vehicles.seated:
-		var player = client.game.player_for(id)
-		if player == null or player.body_mesh == null:
-			continue
-		var held: Dictionary = vehicles.seated[id]
-		var vehicle: Object = vehicles.find(held.vehicle)
-		if vehicle == null:
-			continue
-		var shown: bool = not vehicles.closed_of(vehicle.def)
-		if player == client.player:
-			shown = shown and _camera.mode == _camera.THIRD
-		# A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
-		_bodies[id] = true
-		if not player.is_alive():
-			continue
-		player.body_mesh.visible = shown
-		if shown:
-			_pose_rider(id, player, vehicle, held.seat)
-	for id: int in _bodies.keys():
-		if vehicles.seated.has(id):
-			continue
-		var player = client.game.player_for(id)
-		if player != null and player.body_mesh != null:
-			player.set_riding(&"")
-			player.body_mesh.position = Vector3.ZERO
-			# Held until the respawn: with no ragdoll, nothing else would show a body hidden in a closed hull.
-			if not player.is_alive():
-				continue
-			player.body_mesh.visible = player != client.player or player.third_person
-		_bodies.erase(id)
-		_hands.erase(id)
-
-
-## Puts a seen rider on the seat in its pose. Runs after the player has drawn itself (process priority), so this placement is the one on screen.
-# hot-script: transform writes on seated bodies, client only
-func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) -> void:
-	var seat: Object = vehicle.def.get_seat(seat_id)
-	if seat == null or vehicle.node == null:
-		return
-	var pose: StringName = Input_.seat_pose(seat)
-	player.set_riding(pose)
-	var drop := 0.0
-	if pose != &"stand" and player.figure != null:
-		drop = player.figure.seat_height()
-	var facing := float(seat.meta.get("facing_deg", 0.0))
-	var gun: Hands = null
-	if seat.may_fire and not seat.drives and player.figure != null:
-		gun = _hands.get(id)
-		if gun == null or not gun.fits(player.figure, vehicle, seat_id):
-			gun = Hands.new(player.figure, vehicle, seat)
-			_hands[id] = gun
-		# A stander's seat hangs from the gun ring: the body turns round with it.
-		if pose == &"stand" and gun.ring != null:
-			facing += rad_to_deg((vehicle.node.global_basis.orthonormalized().inverse() * gun.ring.global_basis.orthonormalized()).get_euler().y)
-		elif pose != &"stand" and gun.swivel != null:
-			# A sitter swivels on the stool.
-			facing += rad_to_deg(gun.swivel.rotation.y - gun.centre)
-	Input_.rider_frame.seated(player.body_mesh, vehicle.node, seat.attach_path, seat.seat_offset, drop, facing)
-	if gun != null:
-		gun.hold()
+	_draw.bodies(vehicles, client.game, client.player, _camera.mode == _camera.THIRD)
