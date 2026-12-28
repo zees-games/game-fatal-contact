@@ -119,6 +119,12 @@ class Ink:
 			box.border_color = edge
 			box.set_border_width_all(edge_width)
 		canvas.draw_style_box(box, rect)
+		# The theme's `strip` tab on a big plate, as gs-ui's pieces draw it; a theme without one has none.
+		var control := canvas as Control
+		if radius >= 6 and rect.size.y >= 40.0 and fill.a > 0.3 and control != null and control.has_theme_color(&"strip", &"GSHudPiece"):
+			var strip := control.get_theme_color(&"strip", &"GSHudPiece")
+			if strip.a > 0.0:
+				canvas.draw_rect(Rect2(rect.position + Vector2(radius, 0.0), Vector2(minf(36.0, rect.size.x - 2.0 * radius), 2.0)), strip)
 
 	## A key drawn as a key: a cap in the theme's `keycap` with the key's name, its left edge at
 	## [param at].x and its centre at [param at].y. Returns its width.
@@ -477,9 +483,10 @@ class KillFeed extends Control:
 		Ink.text(self, Vector2(x, base), victim, NAME_SIZE, Color(e["victim_colour"], fade), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 4)
 
 
-## The right edge: one silhouette per weapon carried, with the number that selects it.
-## The one in hand is bright and larger; the rest wait dimmed.
+## One picture per weapon carried, with the number that selects it: a horizontal row above the ammunition counter with each
+## weapon's rendered model (the default), or a stack of silhouettes up the right edge (`hud_slot_layout`).
 class WeaponSlots extends GSLoadoutBar:
+	const WeaponRender := preload("fc_hud_weapon_render.gd")
 	const ROW_H := 40.0
 	## The tightest pitch a row is drawn at under a ballot: a 24 px plate, which the 22 px
 	## keycap and the 24 px current-weapon icon still fit in.
@@ -508,10 +515,25 @@ class WeaponSlots extends GSLoadoutBar:
 	## The slot dictionaries handed to the bar, reused: the bar copies them, so a rebuild allocates no array.
 	var _scratch: Array = []
 
+	var _renders := WeaponRender.new()
+
 	func _init() -> void:
 		super._init()
-		set_layout(GSLoadoutBar.Layout.STACK)
+		add_child(_renders)
+		custom_minimum_size = Vector2.ZERO
 		stack_foot = ROW_H * 0.5
+
+	## The horizontal row or the vertical stack; a change rebuilds the slots.
+	func set_row(on: bool) -> void:
+		var mode := GSLoadoutBar.Layout.ROW if on else GSLoadoutBar.Layout.STACK
+		if mode != layout_kind:
+			set_layout(mode)
+			custom_minimum_size = Vector2.ZERO
+			_sync()
+
+	## A rendered picture is used whole: reading its pixels back to trim it would stall the frame.
+	func _used_rect(icon: Texture2D) -> Rect2:
+		return Rect2(Vector2.ZERO, icon.get_size()) if icon is ViewportTexture else super._used_rect(icon)
 
 	func show_slots(p_rows: Array[Dictionary], p_current: int) -> void:
 		if p_current != current or p_rows.size() != rows.size() or str(p_rows) != str(rows):
@@ -539,9 +561,13 @@ class WeaponSlots extends GSLoadoutBar:
 		var laid := layout()
 		_icons_pending = false
 		_scratch.clear()
+		var row := layout_kind == GSLoadoutBar.Layout.ROW
 		for r in laid["rows"]:
-			var tex := Ink.weapon_icon(r["id"])
-			_icons_pending = _icons_pending or tex == null
+			var tex: Texture2D = _renders.texture(r["id"]) if row else null
+			_icons_pending = _icons_pending or (row and _renders.pending(r["id"]))
+			if tex == null:
+				tex = Ink.weapon_icon(r["id"])
+				_icons_pending = _icons_pending or tex == null
 			_scratch.append({"key": r["key"] if r.has("key") else r["slot"], "icon": tex, "name": r["name"], "id": r["id"], "selected": int(r["slot"]) == current})
 		set_stack_pitch(float(laid["pitch"]))
 		set_slots(_scratch)
@@ -561,6 +587,11 @@ class WeaponSlots extends GSLoadoutBar:
 		var count := rows.size()
 		if count == 0 or is_inf(cover_bottom):
 			return {"rows": rows, "pitch": ROW_H}
+		if layout_kind == GSLoadoutBar.Layout.ROW:
+			# The row sits low; a cover that still reaches it leaves only the one in hand.
+			if cover_bottom + COVER_GAP <= size.y - SLOT_H:
+				return {"rows": rows, "pitch": ROW_H}
+			return {"rows": rows.filter(func(r: Dictionary) -> bool: return int(r["slot"]) == current), "pitch": ROW_H}
 		# The top plate (pitch - PLATE_GAP tall) has to end above the bottom row's centre by
 		# no more than `room`: (count - 1) * pitch + (pitch - PLATE_GAP) / 2 <= room.
 		var room := (size.y - ROW_H * 0.5) - (cover_bottom + COVER_GAP)

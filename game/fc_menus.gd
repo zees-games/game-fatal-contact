@@ -153,6 +153,8 @@ static func add_pages(menu: GSMenu, browser: FcBrowser = null) -> void:
 	interface.section("HUD") \
 		.add(GSMenuRow.select(&"crosshair", "Crosshair", "Circle draws the cross for now.",
 			[[&"cross", "Cross"], [&"dot", "Dot"], [&"circle", "Circle"], [&"none", "None"]])) \
+		.add(GSMenuRow.select(&"hud_slot_layout", "Weapon slots", "The weapons you carry, at the bottom right.",
+			[[&"row", "Horizontal"], [&"stack", "Vertical"]])) \
 		.add(GSMenuRow.select(&"hud_key_hints", "Key list", "The key list at the left of the screen. It covers name tags, so it shows for the first seconds by default.",
 			[[&"first", "First seconds"], [&"always", "Always"], [&"off", "Off"]])) \
 		.add(GSMenuRow.slider(&"hud_safe_area", "Edge margin", "Room between the HUD and the edge of the screen, for a television or a notch.")
