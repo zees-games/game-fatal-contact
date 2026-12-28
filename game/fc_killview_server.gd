@@ -91,23 +91,15 @@ func record(time: float) -> void:
 		super.record(time)
 		return
 	# gs-sim keeps only the ring's aux: the killcam bodies read theirs when they ask (KillPov.aux_of_tick).
-	var native := FcKillViewNative.available()
 	var cursor := Vector2(0.5, 0.5)
-	var named: Variant = null
-	if native:
-		if ask_due_only:
-			named = _native.take(game, _turns, _turn, time, ring, cursor)
-		if named == null:
-			named = _native.due(game, _turns, _turn)
-	for p: FcPlayer in game.call(&"players") if named == null else named:
+	var left: Variant = null
+	if ask_due_only and GSKillViewRing.cache_newest and FcKillViewNative.available():
+		left = _native.take(game, _turns, _turn, time, ring, cursor)
+	for p: FcPlayer in game.call(&"players") if left == null else left:
 		if _turns > 1 and posmod(p.player_id, _turns) != _turn:
 			continue
-		if not _alive(p) or (ask_due_only and not ring.is_due(p.player_id, time)):
-			continue
-		if not (native and ring.is_due(p.player_id, time) and _native.add(p, ring._tracks.get(p.player_id))):
+		if _alive(p) and (not ask_due_only or ring.is_due(p.player_id, time)):
 			_script_eyes.append(p)
-	if native:
-		_script_eyes.append_array(_native.flush(time, ring, cursor))
 	if not _script_eyes.is_empty():
 		_record_script(time, cursor)
 		_script_eyes.clear()
