@@ -22,7 +22,7 @@ Across every row with a gun: the gun is held at face height and covers the face 
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Idle | not ready | completely static (no breathing or weight shift); deep squat; rifle at the forehead with the stock through the head | arms, body |
+| Idle | not ready | completely static in all 48 samples (anim-int gallery); rifle at head height over the face | arms, body |
 | Walk | not ready | legs cycle, upper body and arms frozen | arms, body, legs |
 | Run | not ready | upper body frozen; planted feet slide 1.2 to 2.0 m/s (measured); hips never twist or sway | legs, body |
 | Back pedal | not ready | reads as a forward run; feet slide (measured) | legs |
@@ -37,11 +37,11 @@ Across every row with a gun: the gun is held at face height and covers the face 
 | Land | not ready | slight dip only; both feet leave the floor afterwards (measured) | legs |
 | Stairs up and down | not ready | upper body frozen; left upper arm roll and feet off the floor (measured) | arms, legs |
 | Slide | not ready | readable leg pose, but the upper body keeps the standing aim; one airborne frame | legs, body |
-| Wall run left and right | not ready | plain run legs, no lean to the wall, upper body aims as normal | legs, body |
-| Wall jump | not ready | reads as a hop; no push-off from the wall | legs, body |
-| Dash | not ready | barely distinct from a run (brief leg extension, off hand leaves the gun for a frame) | body |
-| Launch | not ready | small leg dangle only | body |
-| Swim | not ready | flat prone float, no stroke or kick; the rifle swings under the body from one hand | legs, arms |
+| Wall run left and right | not ready | run legs with only a slight lean, upper body aims as normal (moves-after; the wall-run pose changes made after it were not filmed) | legs, body |
+| Wall jump | not ready | one tucked sample, otherwise reads as a hop (moves-after) | legs, body |
+| Dash | not ready | one deep lunge sample with the gun dropped, the rest is a plain run (moves-after) | body |
+| Launch | not ready | legs tuck and dangle briefly, upper body still aims (moves-after) | body |
+| Swim | not ready | flat prone float, no stroke or kick; rifle hangs under the body from one hand (anim-int) | legs, arms |
 | Ladder climb | not ready | aims the rifle while climbing; no hand-over-hand, small leg motion | legs, arms |
 | Prone and crawl (downed) | not applicable | downed is off in Fatal Contact (`game/fc_effects.gd`) | none |
 
@@ -58,20 +58,20 @@ Across every row with a gun: the gun is held at face height and covers the face 
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Holding: rifle, smg, pistol, shotgun | not ready | gun across the face, stock through the head | arms |
-| Holding: sniper | not ready | best of the holds (eye line, no clipping seen), upper body frozen when running | arms, body |
-| Holding: minigun, launcher | not ready | minigun hand and stock at the mouth; launcher tube through the head | arms |
-| Aim pitch up and down | not ready | head and chest rotate with the gun; down buries the head into the chest, up tilts it far back | body, arms |
-| Aim down sights | not ready | hands and arms cover the face from the front | arms |
-| Draw and switch | not ready | gun pops into the raised hands, no stow or draw | arms |
-| Fire: rifle, pistol, shotgun | not ready | muzzle flash only, no visible recoil or body kick; shotgun changes pose once, stock through the head | arms, body |
-| Reload: rifle, pistol, smg, sniper | not ready | magazine drop and insert read, but forearms cross, the head is static and the move from face to waist is abrupt | arms |
-| Reload: shotgun | not ready | hand barely moves, no shell loading visible | arms |
-| Reload: minigun | not ready | gun lowered to the thighs, hands static, no reload action | arms |
-| Reload: launcher | not ready | little motion, tube through the forearms | arms |
+| Holding: rifle, smg, pistol, shotgun | not ready | rifle, smg and shotgun still at head height across the face; pistol now held out at eye line beside the face (anim-int) | arms |
+| Holding: sniper | not ready | eye line, no clipping seen, upper body frozen when running (anim-int; the later tall-body shouldering change was not filmed) | arms, body |
+| Holding: minigun, launcher | not ready | minigun hand and stock at the mouth (not re-judged here); launcher tube at head height, against the head (anim-int) | arms |
+| Aim pitch up and down | not ready | head tilts with the gun, down buries it into the chest (anim-int) | body, arms |
+| Aim down sights | not ready | gun and hands cover the face from the front (anim-int) | arms |
+| Draw and switch | not ready | gun popped into the raised hands on anim-int; the stow-and-draw added since (e8745a61) has not been filmed | arms |
+| Fire: rifle, pistol, shotgun | not ready | no visible recoil or body kick between samples; rifle and shotgun across the face (anim-int) | arms, body |
+| Reload: rifle, pistol, smg, sniper | not ready | rifle and pistol now stay at chest to waist, clear of the face (anim-actions), hand work barely readable; smg and sniper on anim-int still drop abruptly from face to waist | arms |
+| Reload: shotgun | not ready | gun held clear of the face, no shell loading visible (anim-actions) | arms |
+| Reload: minigun | not ready | gun hangs low, hands static, no reload action (anim-actions) | arms |
+| Reload: launcher | not ready | tube held across the chest, clear of the face, little motion (anim-actions) | arms |
 | Reload: bullpup, revolver (live course) | not ready | hands return to face height mid-reload, magazine barely visible | arms |
 | Reload: lmg | not ready | no motion in the first 5 s of the live clip; the rest was not viewed | arms |
-| Crouched reload | not ready | magazine swap reads, arms overlap | arms |
+| Crouched reload | not ready | gun low and clear of the face, hand work barely readable (anim-actions) | arms |
 | Gun bash (pistol, smg, sniper, minigun) | not ready | no third-person animation in the live match | arms |
 | Knife slash and stab | not ready | small arm-only move from a squat, no torso; other arm splayed | arms |
 | Punch | not ready | arms flap out sideways, no forward punch | arms |
@@ -92,6 +92,18 @@ Every emote plays with the rifle still in hand, so the gun waves or passes throu
 | Dance | not ready | small arm pump holding the gun | arms, body |
 | Sit | not ready | crouch with the gun through the legs | legs, arms |
 | Wave, nod, shake head, point, shrug, arms crossed, hands on hips | not ready | unreadable; point is only the aim pose, several crouch with the gun at the floor | arms, body |
+
+## Re-check, evening of 2026-12-27
+
+Rows for standing poses, holds, aiming, firing, reloads, dash, launch, swim and wall moves were looked at again. Rows owned by the legs, melee and throws, and reaction, seat, emote and death lanes were not. No verdict changed: every row is still `not ready`, and no fresh judge ran.
+
+| Footage | When rendered | Where |
+| --- | --- | --- |
+| Gallery anim-int | morning | `~/footage/motion_course/2026-12-27-gallery-anim-int/` |
+| Gallery moves-after | midday | `~/footage/motion_course/2026-12-27-moves-after/` |
+| Gallery anim-actions (six reloads) | evening, a lane build | `~/footage/motion_course/2026-12-27-gallery-anim-actions/` |
+
+None of these is a render of current main (`a9051dd9`): that render was still waiting for a GPU box. Sheets were judged as reduced montages, so finger and hand detail was not judged. The reload kinds added by `a9051dd9` need gs-sim API 215, which the pinned v0.2.64 does not have. Not looked at: live-match footage, team bodies, bullpup, revolver and lmg reloads.
 
 ## How to film
 
