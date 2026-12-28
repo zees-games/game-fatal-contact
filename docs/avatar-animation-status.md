@@ -13,7 +13,7 @@ No row is `ready`. No row is `unseen` either: each was looked at on at least one
 | Live course | baseline `e7d162b9`, a real match: `clean1` course segments and `weapons` | `~/footage/motion_course/2026-12-26-baseline-e7d162b9/` |
 | Live course, RTX 3090 Ti | `d2685585` package without the capture fixes below (job `j261227-3050b8e397cb`), 72 clips at 1080p | `~/footage/motion_course/2026-12-27-desktop-prefix/` |
 | Gallery | `d2685585`, one bot, one sheet per clip (53 sheets), no map, vehicle, ladder or water drawn | `~/footage/motion_course/2026-12-27-gallery-d2685585/` |
-| Melee and throws (melee2) | 2026-12-28 gallery before and after, live knife, pistol and smg; needs gs-sim API 237 and the matching gs-player-char | `~/footage/motion_course/2026-12-28-melee2/` |
+| Melee and throws (melee2) | 2026-12-28 gallery before and after, live knife, pistol and smg; needs gs-sim API 238 and the matching gs-player-char | `~/footage/motion_course/2026-12-28-melee2/` |
 
 Gallery sheets were judged from 8 samples per clip on the front and side views. Not looked at: the back and head-follow views of the gallery, `clean2`, `lag1`, `lag2`, the first-person and most follow views of the course, the team bodies (SWAT and military; the footage is the stock person FFA draws), and death or gibs on the gallery beyond one ragdoll fall. Of the 3090 Ti set, only the side views and the death and hit clips.
 
