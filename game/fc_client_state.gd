@@ -34,6 +34,7 @@ const FcNetBridge := preload("fc_net_bridge.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcProjectileView := preload("fc_projectile_view.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcWeaponCommand := preload("fc_weapon_command.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
 const FcPresentation := preload("fc_presentation.gd")
 const FcWeaponIcons := preload("fc_weapon_icons.gd")
@@ -170,7 +171,7 @@ var _sway := preload("fc_sway.gd").new()
 ## Degrees of a wall-run attach turn not yet applied to the view.
 var _view_turn_left := 0.0
 const VIEW_TURN_HALF_LIFE := 0.0315
-var _fire := GSWeaponCommand.new()
+var _fire := FcWeaponCommand.new()
 
 ## A weapon slot the player asked for this tick, or 0 for "no change". Cleared once
 ## sent — see [method _read_fire].
