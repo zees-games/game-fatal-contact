@@ -26,6 +26,7 @@ func push(game: Object, toys: GSPropBodyBox, table: Object) -> void:
 
 
 ## The first toy along each pellet of [param shots], nearer than any wall ([param wall_mask]), pushed as gs-props' `shot` does.
+# native-twin: GSSimToyShots.push
 func shoot(toys: GSPropBodyBox, shots: Array[GSShot], wall_mask: int) -> void:
 	if _shots == null or not toys.authoritative or not toys.rules.enabled or not toys.is_inside_tree():
 		return

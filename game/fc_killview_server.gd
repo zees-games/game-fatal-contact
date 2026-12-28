@@ -9,6 +9,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcKillViewNative := preload("fc_killview_native.gd")
 const FcSpectate := preload("fc_spectate.gd")
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 ## Off builds every living eye and lets the ring refuse the ones it does not keep, as before:
 ## headless_bot_pull holds the two to the same samples.
 static var ask_due_only := true
@@ -104,14 +106,14 @@ func forget(id: Variant) -> void:
 
 
 ## Where [param p]'s eye is and looks: the motor's eye, else eye height above the feet.
+# native-twin: GSSimFcSideBits.eye_transform
 static func eye_transform(p: FcPlayer) -> Transform3D:
-	var st: GSFpsState = p.controller.state
-	var eye: Vector3 = p.controller.motor.eye_position(st) if p.controller.motor != null else st.position + Vector3(0.0, FcPlayer.eye_height(), 0.0)
-	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(st.pitch), deg_to_rad(st.yaw), 0.0)), eye)
+	return _side_bits.eye_transform(p, FcPlayer.eye_height())
 
 
+# native-twin: GSSimFcSideBits.alive
 static func _alive(p: FcPlayer) -> bool:
-	return p.health.alive and p.controller != null and p.controller.state != null
+	return _side_bits.alive(p)
 
 
 ## [member eyes_fn]: every living eye the ring keeps now ([method eye_due]; every one outside [method record]), as dictionaries.

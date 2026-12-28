@@ -20,6 +20,8 @@ const WAIT_TICKS := 100
 ## The strike's numbers as GSSimWorld takes them: the arc (AwWeaponBash.ARC_DEGREES, halved there), rays, recoil.
 const BASH_SHAPE: PackedFloat64Array = [22.0, 3.0, 0.8, 0.0]
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 ## This tick's weapon turns may be left for [method run]; set by [method begin].
 var turns_on := false
 ## The batched loop runs this tick, so they are ([method arm]).
@@ -110,6 +112,7 @@ func begin(world: Object, state: Object, holds: bool, ids: PackedInt64Array, ros
 
 
 ## [param readers] and the indices into [param ids] of the players who hold a throwable or whose throw is still latched.
+# native-twin: GSSimRosterReads.join_throwers
 func with_throwers(readers: PackedInt32Array, ids: Array[int], players: Dictionary) -> PackedInt32Array:  # perf-lint: allow untyped_array the game's players are FcPlayer, which this cannot name without a preload cycle
 	return _roster.ready().join_throwers(readers, ids, players, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
 
@@ -307,15 +310,9 @@ func _send() -> bool:
 
 ## Leaves the turns gs-sim cannot take to script: unseated players, those with other sprint rules than the first, and a
 ## grenade in hand ([code]FcGrenadeCook[/code] cooks it, its freeze included, so script keeps the arsenal).
+# native-twin: GSSimFcSideBits.screen
 func _screen() -> void:
-	var native := _roster.ready()
-	var rules: Vector3 = native.rules()
-	if rules != _rules:
-		_rules = rules
-		_rules_owed = true
-	var gone: PackedInt64Array = native.unseated(_ids, _seated)
-	var held: PackedInt32Array = native.throwers(_ordered, AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal)
-	if _turned.call(&"screen", _ids, _flags, gone, held, _by_script):  # perf-lint: allow dynamic_call once a tick for the roster
+	if _side_bits.screen(self, _roster.ready(), AwWeaponIds.thrown_slot(), FcRosterGuns.is_stock_arsenal):
 		_say_once("players with other sprint rules than the first keep the script weapon turn")
 
 
@@ -399,7 +396,7 @@ func _wall(id: int, weapon: int, origin: Vector3, direction: Vector3, speed: flo
 	return Vector3.ZERO if turn == Basis.IDENTITY else turn * Vector3.FORWARD
 
 
+# native-twin: GSSimFcSideBits.say_once
 func _say_once(what: String) -> void:
-	if not _said.has(what):
-		_said[what] = true
+	if _side_bits.say_once(_said, what):
 		GSLog.info(CHANNEL, "sv_rust_tick: %s" % what)

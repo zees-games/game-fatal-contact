@@ -251,7 +251,6 @@ class _Fill:
 	var cell_nodes: Array = []
 
 	## Union-find over nodes a player walks between in both directions.
-	var parent := PackedInt32Array()
 
 	func _init(of_map: FcMap) -> void:
 		map = of_map
@@ -265,13 +264,8 @@ class _Fill:
 	func run() -> Dictionary:
 		_rasterise()
 		_nodes()
-		_walk()
 
-		var comp := PackedInt32Array()
-		comp.resize(node_h.size())
-
-		for index in range(node_h.size()):
-			comp[index] = _find(index)
+		var comp: PackedInt32Array = ClassDB.instantiate(&"GSSimFcSideBits").walk_parts(n, cell_nodes, node_h, FcMap.STEP_HEIGHT + _EPS)
 
 		var edges := {}
 		_drops(comp, edges)
@@ -390,11 +384,6 @@ class _Fill:
 
 			cell_nodes[cell] = mine
 
-		parent.resize(node_h.size())
-
-		for index in range(node_h.size()):
-			parent[index] = index
-
 	## Whether a crouching player fits at [param h] over this cell. Anything that
 	## tops out within a step of the feet is walked onto rather than into, so only
 	## solid between a step and a crouch above them is in the way.
@@ -408,29 +397,6 @@ class _Fill:
 		return true
 
 	# --- Joining it up -------------------------------------------------------
-
-	func _find(x: int) -> int:
-		while parent[x] != x:
-			parent[x] = parent[parent[x]]
-			x = parent[x]
-		return x
-
-	func _walk() -> void:
-		for cell in range(n * n):
-			var i := cell % n
-			var k := cell / n
-
-			for other in [cell + 1 if i + 1 < n else -1, cell + n if k + 1 < n else -1]:
-				if other < 0:
-					continue
-
-				for a: int in cell_nodes[cell]:
-					for b: int in cell_nodes[other]:
-						if absf(node_h[a] - node_h[b]) <= FcMap.STEP_HEIGHT + _EPS:
-							var ra := _find(a)
-							var rb := _find(b)
-							if ra != rb:
-								parent[ra] = rb
 
 	## Walking off an edge: from a node into the neighbouring column at the same
 	## height, landing on the highest surface there that is more than a step lower.

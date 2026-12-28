@@ -8,6 +8,8 @@ const FcPlayerNet := preload("fc_player_net.gd")
 
 const ROSTER_CLASS := &"GSSimViewRoster"
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 var _roster: Object = FcSideLoops.make_native(ROSTER_CLASS, &"set_living")
 ## The registry whose joins and leaves are heard; a reconnect makes another.
 var _registry: Object = null
@@ -36,39 +38,11 @@ func roster(registry: GSNetRegistry, behaviours: Dictionary) -> Object:
 
 
 ## Files everyone in [param behaviours] again after a join or a leave.
+# native-twin: GSSimFcSideBits.file_roster
 func _file(registry: GSNetRegistry, behaviours: Dictionary) -> void:
-	if registry != _registry:
-		_registry = registry
-		_stale = true
-		var _c := registry.registered.connect(_on_roster_changed.unbind(1))
-		_c = registry.unregistered.connect(_on_roster_changed.unbind(2))
-	if _stale or behaviours.size() != _known:
-		_stale = not _fill(behaviours)
-		_known = behaviours.size()
+	_side_bits.file_roster(self, registry, behaviours)
 
 
 func _on_roster_changed() -> void:
 	_stale = true
 
-
-## False when someone has no body yet: the others are filed, and the next shot tries again.
-func _fill(behaviours: Dictionary) -> bool:
-	for health: Variant in _heard:
-		if is_instance_valid(health):
-			(health as GSHealth).disconnect(&"alive_changed", _heard[health])
-	_heard.clear()
-	_roster.clear()
-	var all := true
-	for id: int in behaviours:
-		var other: FcPlayerNet = behaviours[id]
-		if other.identity == null or other.player == null:
-			all = false
-			continue
-		if other.identity.predicted:
-			continue
-		var health: GSHealth = other.player.health
-		var net_id: int = other.identity.net_id
-		_roster.put(net_id, other.player, other, health.alive)
-		_heard[health] = Callable(_roster, &"set_living").bind(net_id)
-		var _c := health.connect(&"alive_changed", _heard[health])
-	return all

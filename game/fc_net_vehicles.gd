@@ -223,29 +223,11 @@ func _draw(from: Behaviour) -> void:
 		from.mounts.apply(from)
 
 
-## The script twin of GSSimVehicleWire.stale.
-func _stale(from: Behaviour, vehicles: Node, present: bool) -> bool:
-	var vehicle: RefCounted = from.vehicle
-	var seats: Array = vehicle.def.seats
-	for i in from.riders.size():
-		var rider: int = from.values.get(from.riders[i], 0) if present else 0
-		if rider != from.seen[i]:
-			return true
-		if rider != 0:
-			var held: Variant = vehicles.seated.get(rider)
-			if held == null or held.vehicle != vehicle.instance_id or held.seat != seats[i].id:
-				return true
-	return false
-
-
 ## The seats refilled only when a rider changed, or somebody else's draw took one of them.
 func _seat(from: Behaviour, vehicles: Node, present: bool) -> void:
 	var vehicle: RefCounted = from.vehicle
 	var seats: Array = vehicle.def.seats
-	if _wire != null:
-		if not _wire.stale(vehicle.instance_id, seats, from.riders, from.seen, from.values, vehicles.seated, present):
-			return
-	elif not _stale(from, vehicles, present):
+	if _wire != null and not _wire.stale(vehicle.instance_id, seats, from.riders, from.seen, from.values, vehicles.seated, present):
 		return
 	for id: int in vehicles.seated.keys():
 		if vehicles.seated[id].vehicle == vehicle.instance_id:

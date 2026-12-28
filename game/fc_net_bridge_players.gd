@@ -23,6 +23,8 @@ signal player_announced(payload: PackedByteArray)
 ## Raised in place of the bots' thinking on every tick [member bots_scripted] is on: write each bot's last_move and last_fire now.
 signal bots_due(tick: int)
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
 var bots_scripted := false
 
@@ -240,8 +242,9 @@ func remove_peer(peer_id: int) -> void:
 	game.remove_player(session_id)
 
 
+# native-twin: GSSimFcSideBits.session_for_peer
 func session_for_peer(peer_id: int) -> int:
-	return int(_players_by_peer.get(peer_id, 0))
+	return _side_bits.session_for_peer(_players_by_peer, peer_id)
 
 
 ## One authoritative tick. Server side, and it replaces [method FcGame.tick]. [method GSNetManager.server_tick] hands each peer's input to its entities, simulates, records lag-compensation history and sends snapshots, in that order;
@@ -275,38 +278,9 @@ func server_tick(tick: int) -> void:
 
 
 ## Runs the whole game for a tick, at most once. Called from every replicated player's [code]_net_simulate[/code]; the first one through does the work.
-# hot-script: the order of one tick's calls and their spans; the work under each is gs-sim's
+# native-twin: GSSimFcSideBits.ensure_game_ticked
 func ensure_game_ticked(tick: int) -> void:
-	if _game_ticked_for == tick or game == null or host_paused:
-		return
-
-	_game_ticked_for = tick
-	var t_cmd := Time.get_ticks_usec()
-	FcWalkTold.begin(game._native_tick.state)
-	var cmds := _commands()
-	FcWalkTold.seal()
-	FcFrameProbe.add(&"srv_bots", t_cmd)
-	var t_game := Time.get_ticks_usec()
-	game.tick(cmds)
-	FcWalkTold.close()
-	FcFrameProbe.add(&"srv_game", t_game)
-	var t_kv := Time.get_ticks_usec()
-	_tick_killview()
-	FcFrameProbe.add(&"srv_killview", t_kv)
-
-	# The toys where the physics left them, after every player's turn and before the snapshot.
-	var t_pull := Time.get_ticks_usec()
-	var mirror := FcNpcNet.mirror()
-	if mirror != null:
-		mirror.call(&"pull_list", _toy_nets)  # perf-lint: allow dynamic_call one call a tick
-	FcNpcNet.pull_all(_monster_nets)
-	FcFrameProbe.add(&"srv_pulls", t_pull)
-
-	# Every player's pull, in one gs-sim call.
-	var t_batch := Time.get_ticks_usec()
-	FcNetPullBatch.pull_all(_behaviours.values(), tick)
-	FcFrameProbe.add(&"srv_netpull", t_batch)
-	settled_tick = tick
+	_side_bits.ensure_game_ticked(self, tick, FcWalkTold, FcFrameProbe, FcNpcNet, FcNetPullBatch)
 
 
 # hot-script: hook tools' scripted bots take the place of thinking; the gathering itself is gs-sim's
@@ -610,18 +584,9 @@ func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
 	send_event(peer_id, FcEvents.Kind.SCORE, body)
 
 
+# native-twin: GSSimFcSideBits.send_match_state
 func _send_match_state(peer_id: int) -> void:
-	if game == null or game.match_node == null:
-		return
-
-	# Ticks, not seconds, because seconds are what the two ends would disagree about: `seconds_remaining` is derived from the tick rate, and the client's rate is whatever HELLO told it.
-	# Sending the count and letting each end divide keeps one number on the wire and one conversion on each side.
-	send_event(peer_id, FcEvents.Kind.MATCH, FcEvents.write_match(
-		int(game.match_node.state),
-		int(round(game.match_node.seconds_remaining() * float(net.config.tick_rate))),
-		game.match_node.round_number,
-		game.match_node.rules.score_limit if game.match_node.rules != null else 0
-	))
+	_side_bits.send_match_state(self, peer_id, FcEvents, FcEvents.Kind.MATCH)
 
 
 ## Records this tick's views and sends the clips that are ready, each to its victim.

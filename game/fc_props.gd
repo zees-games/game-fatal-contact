@@ -51,6 +51,8 @@ signal prop_broke(material: String, at: Vector3)
 
 const PropTarget := preload("fc_prop_target.gd")
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 var prop_damage: GSPropDamage = null
 
 @export_group("Rules")
@@ -97,14 +99,6 @@ var _limits: GSPropLimits = null
 ## thread (`physics/3d/run_on_separate_thread`, or Jolt's) a query there races the step. gs-physics `docs/threading.md`.
 var _queued_acts: Array = []
 var _native_world: Object = null
-
-
-## A basis looking along [param direction] whose up is never colinear with it (Basis.looking_at errors otherwise); identity for a zero direction.
-static func _look_basis(direction: Vector3) -> Basis:
-	if not direction.is_finite() or direction.length_squared() < 0.000001:
-		return Basis.IDENTITY
-	var dir := direction.normalized()
-	return Basis.looking_at(dir, Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.999 else Vector3.FORWARD)
 
 
 ## Builds the spawner and puts the level into a physics space.
@@ -361,25 +355,15 @@ func scatter(count: int) -> int:
 # --- Tools -----------------------------------------------------------------
 
 ## This player's physics gun, made on first use.
+# native-twin: GSSimFcSideBits.gun
 func phys_gun(player_id: int) -> GSPhysGun:
-	if not _phys_guns.has(player_id):
-		var gun := GSPhysGun.new()
-		gun.spawner = spawner
-		gun.wielder = StringName(str(player_id))
-		_phys_guns[player_id] = gun
-
-	return _phys_guns[player_id]
+	return _side_bits.gun(_phys_guns, player_id, GSPhysGun, spawner)
 
 
 ## This player's gravity gun, made on first use.
+# native-twin: GSSimFcSideBits.gun
 func grav_gun(player_id: int) -> GSGravGun:
-	if not _grav_guns.has(player_id):
-		var gun := GSGravGun.new()
-		gun.spawner = spawner
-		gun.wielder = StringName(str(player_id))
-		_grav_guns[player_id] = gun
-
-	return _grav_guns[player_id]
+	return _side_bits.gun(_grav_guns, player_id, GSGravGun, spawner)
 
 
 ## Does what a player asked with their tools. The one door for a prop intent.
@@ -389,39 +373,9 @@ func grav_gun(player_id: int) -> GSGravGun:
 ## across machines; the client sends what it wanted and this decides whether it
 ## happened. `GSPropTool.may_act_on` is what enforces the range, the mass limit and
 ## whose prop it is — none of which a client is asked about.
+# native-twin: GSSimFcSideBits.act
 func act(player_id: int, action: int, origin: Vector3, direction: Vector3) -> bool:
-	if spawner == null or not spawner.authoritative:
-		return false
-
-	# Typed, not inferred. `_space()` returns Variant — the tools take one so they
-	# compile outside a 3D scene — and `var x := f()` on a Variant is a parse ERROR
-	# under these projects' warning settings, not a warning.
-	var space: Variant = _space()
-
-	if space == null:
-		# No physics space to query. A dedicated server has one — `_rebuild_collision`
-		# put the level in it — but a client mirroring this layer does not, and a tool
-		# with nothing to trace against would grab whatever was last returned.
-		return false
-
-	# The player's view as a Basis, which `GSPhysGun` needs and the wire does not
-	# carry: it is derivable from the two angles it does carry, and a third
-	# representation of the same aim on the wire is a third thing that can disagree.
-	var view := _look_basis(direction)
-
-	match action:
-		FcEvents.PropAct.GRAB:
-			return phys_gun(player_id).grab(space, origin, direction, view).ok
-		FcEvents.PropAct.RELEASE:
-			return phys_gun(player_id).release() != null
-		FcEvents.PropAct.FREEZE:
-			return phys_gun(player_id).freeze_held().ok
-		FcEvents.PropAct.PUNT:
-			return grav_gun(player_id).punt(space, origin, direction) != null
-		FcEvents.PropAct.PULL:
-			return grav_gun(player_id).pull(space, origin, direction).ok
-
-	return false
+	return _side_bits.act(self, player_id, action, origin, direction, FcEvents.PropAct, GSPhysGun, GSGravGun)
 
 
 ## Queues a client's prop intent for the next tick ([member _queued_acts]); the network's door, where [method act] is the tick's.
@@ -465,15 +419,9 @@ func _carry(delta: float) -> void:
 ## [Node] and `get_world_3d()` does not exist on one — gs-npc's own notes record the
 ## same mistake, where a duck-typed `has_method` branch around it would not even
 ## compile because GDScript cannot infer what such a branch returns.
+# native-twin: GSSimFcSideBits.space
 func _space() -> Variant:
-	if _world == null or not _world.is_inside_tree():
-		return null
-
-	# Typed explicitly. `var x := f()` where f returns Variant is a parse ERROR under
-	# these projects' warning settings, and `_world.get_world_3d()` on a Node3D
-	# reached through an untyped path is exactly that case.
-	var world: World3D = _world.get_world_3d()
-	return world.direct_space_state if world != null else null
+	return _side_bits.space(_world)
 
 
 ## Drops whatever a player was holding and forgets their tools.

@@ -24,6 +24,8 @@ const Batch: Script = preload("res://addons/gs_player_controller/fp/nodes/gs_fps
 const LANES := "res://addons/gs_profiler/core/gs_profiler_lanes.gd"
 
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 ## Hands the lanes to the profiler, once per process however often it is called.
 static func install() -> void:
 	if ResourceLoader.exists(LANES):
@@ -102,8 +104,9 @@ static func _reasons() -> Dictionary[String, Array]:
 	return out
 
 
+# native-twin: GSSimFcSideBits.said
 static func _said(why: Array, line: String) -> bool:
-	return why.any(func(said: String) -> bool: return said.ends_with(line))
+	return _side_bits.said(why, line)
 
 
 static func _fill_why() -> Array[String]:

@@ -39,6 +39,7 @@ static func _made(file: String) -> RefCounted:
 	return load(ROOT + file).new() if ResourceLoader.exists(ROOT + file) else null
 
 
+# native-twin: GSSimFcVehicleFoot.turn
 func turn_mounts(mounts: Dictionary, delta: float) -> void:
 	if _foot != null:
 		_foot.turn(mounts, delta)

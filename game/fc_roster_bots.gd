@@ -64,6 +64,7 @@ func stock_surf(surf: Object) -> bool:
 
 
 ## Each bot's command pair of [param made] in its net; false when there is nothing to write.
+# native-twin: GSSimRosterReads.drive
 func drive(driven: Array[FcPlayerNet], made: Array) -> bool:
 	var native := ready()
 	if native == null or made.size() != driven.size():

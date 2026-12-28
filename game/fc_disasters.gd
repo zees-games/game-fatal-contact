@@ -5,6 +5,8 @@ extends Node
 
 const FcContent := preload("fc_content.gd")
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 var game = null
 var manager: GSDisasterManager = null
 ## Server side only.
@@ -83,11 +85,6 @@ func _push(player: Node3D, dv: Vector3, _event: GSDisasterEvent) -> void:
 		player.controller.apply_external_velocity(dv)
 
 
+# native-twin: GSSimFcSideBits.bounds
 func _bounds() -> AABB:
-	if game == null or game.map == null:
-		return AABB()
-	var map = game.map
-	if map.bounds.has_volume():
-		return map.bounds
-	# A box map keeps its size as an extent and a wall height.
-	return AABB(Vector3(-map.extent, map.floor_y, -map.extent), Vector3(map.extent * 2.0, maxf(map.wall_height, 4.0), map.extent * 2.0))
+	return _side_bits.bounds(game)

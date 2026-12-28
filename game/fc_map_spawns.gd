@@ -9,6 +9,8 @@ const REACH := 7.3
 const OTHER_SIDE := 2.0
 const TAGS: Dictionary[int, StringName] = {2: &"red", 3: &"blue"}
 
+static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+
 var game = null
 ## Null on a map without team spawn entities.
 var stages: GSMapSpawnStages = null
@@ -62,39 +64,11 @@ func heard() -> void:
 
 
 ## Writes the sides onto the arena's spawn points and spawn sites. A state that leaves a side nowhere to come back is not taken.
+# native-twin: GSSimFcSideBits.apply_spawns
 func apply() -> void:
-	var points: Array = game._spawn_points
-	if stages == null or _entities.is_empty() or points.size() != game.map.spawns.size() or game.mode == null or not game.mode.is_team_mode():
-		return
-	var left := {&"red": 0, &"blue": 0}
-	for i in points.size():
-		var tag: StringName = side_at(i)
-		if left.has(tag):
-			left[tag] += 1
-	if left[&"red"] == 0 or left[&"blue"] == 0:
-		GSLog.debug(CHANNEL, "a side would have no spawn, kept the last ones", {"map": String(game.map.id), "left": left})
-		return
-	var sites := {}
-	var stack = game.player_stack
-	if stack != null and stack.spawns != null:
-		for site: GSSpawnSite in stack.spawns.sites():
-			sites[site.id] = site
-	for i: int in _entities:
-		var point: GSSpawnPoint = points[i]
-		var tag := side_at(i)
-		point.enabled = tag != &""
-		if point.enabled:
-			point.tags.assign([tag])
-		var site: GSSpawnSite = sites.get(StringName(point.name))
-		if site != null:
-			site.enabled = point.enabled
-			site.team = stack._side_of_tags(point.tags)
-
-
-## The tag of the side that may use spawn [param i] of the map now, empty for none. A spawn without an entity keeps the map's.
-func side_at(i: int) -> StringName:
-	var from: GSMapTeamSpawn = _entities.get(i)
-	return TAGS.get(from.side(), &"") if from != null else game.map.spawn_tag(i)
+	var short: Variant = _side_bits.apply_spawns(self)
+	if short != null:
+		GSLog.debug(CHANNEL, "a side would have no spawn, kept the last ones", {"map": String(game.map.id), "left": short})
 
 
 func _nearest(at: Vector3, tag: StringName) -> GSMapTeamSpawn:
