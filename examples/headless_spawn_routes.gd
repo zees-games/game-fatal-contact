@@ -141,8 +141,10 @@ func _walk_sides(game: FcGame, map, mode: StringName, walked: Dictionary, when: 
 			var from: Vector3 = map.spawns[i].origin
 			if not await reach.walks_out(from):
 				stuck.append("%d at %s%s" % [i, from.snapped(Vector3.ONE * 0.1), reach.why])
-		_check(stuck.is_empty(), "%s walks from %d spawns to an objective%s (%s)" % [side, fresh.size(), when, reach.describe()],
+		_check(stuck.is_empty(), "%s walks out of %d spawns%s (%s)" % [side, fresh.size(), when, reach.describe()],
 			"%d stuck: %s" % [stuck.size(), "; ".join(stuck.slice(0, 6))])
+		if stuck.size() < fresh.size():
+			_check(reach.reached, "and on to an objective of %s%s" % [side, when])
 
 
 func _goals(map, mode: StringName, team: int) -> Array[Dictionary]:
@@ -206,5 +208,5 @@ func _watch_gates(game: FcGame) -> void:
 		for e: Variant in gates:
 			if now[e] != shut[e]:
 				opened[e] = true
-	_check(gates.is_empty() or not opened.is_empty(), "%d of %d gates open once it ends" % [opened.size(), gates.size()], Gates.names(gates))
-	print("  note: gates that did not move: %s" % Gates.names(gates.filter(func(e: Variant) -> bool: return not opened.has(e))))
+	var still := gates.filter(func(e: Variant) -> bool: return not opened.has(e))
+	_check(still.is_empty(), "%d of %d gates open once it ends" % [opened.size(), gates.size()], Gates.names(still))

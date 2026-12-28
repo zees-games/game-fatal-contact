@@ -738,7 +738,7 @@ func _build_match() -> GSResult:
 		match_node.add_spawn_point(point)
 		_spawn_points.append(point)
 	if is_authority and map_io != null and map_io.rounds != null:
-		map_io.rounds.spawns.apply()
+		map_io.rounds.bind_match()
 
 	# Where everyone is, so the spawn selector can put a player away from the fight.
 	# Without this it falls back to cooldowns alone and will happily spawn someone in

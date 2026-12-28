@@ -102,6 +102,28 @@ static func next_for(manager: GSObjectiveManager, team: int) -> GSObjective:
 	return null
 
 
+## Gives point [param obj] to [param team] as a capture would (a bomb won it, nobody stood on it): the capture is announced, scored
+## and swept the same way. False when they held it already.
+# hot-script: rules when a bomb wins a point
+static func give(obj: GSObjective, team: int) -> bool:
+	if obj == null or team <= 0 or obj.owner_team == team or obj.is_finished():
+		return false
+	obj.owner_team = team
+	obj.completed.emit(team, "")
+	return true
+
+
+## Tells the control point [param rules] which side starts the round holding every point, 0 for neither.
+static func note_holder(manager: GSObjectiveManager, rules: GSMatchRules) -> void:
+	var points := line_of(manager)
+	var side := points[0].owner_team if not points.is_empty() else 0
+	for obj in points:
+		if obj.owner_team != side:
+			side = 0
+	if "holder" in rules:
+		rules.set(&"holder", side)
+
+
 ## How many points [param team] holds.
 static func held_by(manager: GSObjectiveManager, team: int) -> int:
 	var n := 0

@@ -1,6 +1,7 @@
 extends Resource
 
 const FcGunGameRules := preload("fc_gun_game_rules.gd")
+const FcCpRules := preload("fc_cp_rules.gd")
 const FcContent := preload("fc_content.gd")
 const FcModern := preload("fc_modern.gd")
 
@@ -400,7 +401,7 @@ static func control_point(limit: int = 1) -> Resource:
 	rules.friendly_points = 0
 	rules.assist_points = 0
 	rules.time_limit_sec = 0.0
-	mode.rules = rules
+	mode.rules = FcGunGameRules.from_rules(rules, FcCpRules.new())
 
 	return mode
 

@@ -22,6 +22,8 @@ var _running := {}
 var _fresh := false
 ## Point id to map entity index.
 var _points := {}
+## A bomb added seconds to the round's clock, taken back at the next restart.
+var _extended := false
 
 
 func _init(p_game, p_node) -> void:
@@ -33,6 +35,12 @@ func _init(p_game, p_node) -> void:
 		spawns = FcMapSpawns.new(game, node.world.io)
 		spawns.open()
 		open()
+
+
+## The match is built after its map: its round's end is heard, and its spawn points go to the sides the map's logic gave them.
+func bind_match() -> void:
+	game.match_node.round_ended.connect(_on_round_ended)
+	spawns.apply()
 
 
 ## Lets every setup gate go at once: outside a control point or flag round nobody waits for a setup phase, and no spawn room is one side's own.
@@ -77,7 +85,18 @@ func _on_match_state(_from: GSMatch.State, to: GSMatch.State) -> void:
 				open()
 
 
+## A side that held out until the clock did hears it as a win; a sweep has said so already.
+# hot-script: rules once a round
+func _on_round_ended(_number: int, winner: int, outcome: GSMatchRules.Outcome) -> void:
+	if winner > 0 and outcome == GSMatchRules.Outcome.TIME and game.mode.objective_layout == &"cp":
+		won(winner)
+		game.ctf_announced.emit("Every point was held")
+
+
 func _restart() -> void:
+	if _extended:
+		_extended = false
+		game.apply_match_limits()
 	_running.clear()
 	until = 0
 	game.setup_until = 0
@@ -102,10 +121,12 @@ func _go_live() -> void:
 	GSLog.info(CHANNEL, "setup", {"map": String(game.map.id), "seconds": left})
 
 
-## The map asks for the round to be won, or gives a point away, in a few maps with several stages; the arena's own sweep decides that, so only the phases are followed.
+## The map asks for the round to be won, or gives a point away, in a few maps with several stages; the arena's own sweep decides that, so only the phases and the bombs are followed.
 func _on_event(kind: String, data: Dictionary) -> void:
 	if kind == "team_spawn" and spawns != null:
 		spawns.heard()
+	if kind.begins_with("bomb_"):
+		_bomb(kind, data)
 	if kind != "round_phase":
 		return
 	if int(data["phase"]) == GSMapRoundTimer.PHASE_SETUP:
@@ -117,6 +138,28 @@ func _on_event(kind: String, data: Dictionary) -> void:
 		until = maxi(until, at)
 	if game.is_authority:
 		game.setup_until = game.current_tick() + until - node.world.io.now if until > 0 else 0
+
+
+## A charge was set on a bomb target, taken off, or went off: everybody hears it, and a blast that wins a control point
+## gives it to the bombers and adds the target's seconds to a timed round.
+# hot-script: rules when a bomb is planted, defused or goes off
+func _bomb(kind: String, data: Dictionary) -> void:
+	if not game.is_authority:
+		return
+	if kind != "bomb_exploded":
+		var who: Variant = data["by"]
+		var player = game.player_for(int(who)) if who != null else null
+		var name: String = String(player.display_name) if player != null else "Somebody"
+		game.ctf_announced.emit("%s planted a charge: %d seconds" % [name, int(data["fuse"])] if kind == "bomb_planted" else "%s defused the charge" % name)
+		return
+	var added := float(data["add_seconds"])
+	if _has_setup() and game.match_node.is_live():
+		if added > 0.0 and game.match_node.rules.time_limit_sec > 0.0:
+			game.match_node.rules.time_limit_sec += added
+			_extended = true
+		if int(data["point"]) >= 0 and FcControlPoints.give(_objective_at(int(data["point"])), node.side_of(int(data["team"]))):
+			return
+	game.ctf_announced.emit("The charge went off")
 
 
 ## Point [param id] of the arena went to [param team].
@@ -158,6 +201,16 @@ func entity_of(id: StringName) -> int:
 			var named := int(row.get("entity", -1))
 			_points[row["id"]] = named if named >= 0 else _nearest(row["at"])
 	return int(_points.get(id, -1))
+
+
+## The arena's objective for map point entity [param index]; null in a mode without control points.
+# hot-script: rules when a bomb goes off
+func _objective_at(index: int) -> GSObjective:
+	if game.objectives == null or game.objectives.manager == null or game.mode.objective_layout != &"cp":
+		return null
+	var rows: Array = FcControlPoints.points_of(game.map)
+	var at := rows.find_custom(func(row: Dictionary) -> bool: return entity_of(row["id"]) == index)
+	return game.objectives.manager.objective(rows[at]["id"]) if at >= 0 else null
 
 
 func _nearest(at: Vector3) -> int:

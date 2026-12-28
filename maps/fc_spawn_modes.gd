@@ -1,6 +1,7 @@
 extends RefCounted
 
 ## Drops the spawns a map's world doc keeps out of the mode being played.
+## A team spawn the mapper starts disabled belongs to a later stage: a team mode keeps it, and the map's own logic switches it.
 
 const CHANNEL := "arena.spawn_modes"
 ## The shared rule. Loaded by path so an older gs-spawn without the editor leaves spawns unfiltered.
@@ -20,8 +21,8 @@ static func world_spawns_of(map: Object, world_prefix: String) -> Array:
 	return spawns if spawns is Array else []
 
 
-## Removes from [param map] the spawns [param records] keep out of [param mode]; returns how many went.
-static func apply(map: Object, mode: String, records: Array) -> int:
+## Removes from [param map] the spawns [param records] keep out of [param mode]; returns how many went. [param teams]: a team mode.
+static func apply(map: Object, mode: String, records: Array, teams := false) -> int:
 	if map == null or mode.is_empty() or records.is_empty() or not _any_tagged(records):
 		return 0
 	if not ResourceLoader.exists(DOC_SCRIPT):
@@ -32,6 +33,8 @@ static func apply(map: Object, mode: String, records: Array) -> int:
 	var drop: Array[int] = []
 	for index in range(spawns.size()):
 		var record := _record_at(records, spawns[index].origin)
+		if teams and record.get("classname") == "info_player_teamspawn" and not record.has("modes"):
+			continue
 		if not record.is_empty() and not bool(doc_script.in_mode(record, mode)):
 			drop.append(index)
 	if drop.is_empty():

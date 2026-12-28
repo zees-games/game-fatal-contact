@@ -13,7 +13,7 @@ const CONTROL_POINT_RADIUS_UNITS := 160.0
 const CONTROL_POINT_SECONDS := 8.0
 
 
-## Maps whose capture-the-flag flags stand on a control point other than the manifest's `flag_spawns`, by map id: side tag -> the point's `order` (1 =
+## Maps whose capture-the-flag flags stand on a control point other than the manifest's `flag_spawns`, by map id: side tag -> the point's place on the line (1 =
 ## the red end). cp-orange-x3's authored flags sit on its end points, which are the spawn rooms' own doorsteps: attackers walk into the enemy's
 ## respawn fire 40-60 m short of the flag (147 attacker deaths against 5 defender deaths in a 25v25 bot match, no flag taken in 240 s).
 const CTF_FLAG_POINT_BY_MAP := {&"cp-orange-x3": {"red": 2, "blue": 4}}
@@ -24,9 +24,10 @@ static func flag_homes_for(map_id: StringName, homes: Dictionary, points: Array[
 	var on_point: Dictionary = CTF_FLAG_POINT_BY_MAP.get(map_id, {})
 	var out := homes.duplicate()
 	for tag: String in on_point:
-		for point in points:
-			if int(point["order"]) == int(on_point[tag]):
-				out[tag] = point["at"]
+		# by place, not by `order`: a map's orders may start at 0 or at 1
+		var place := int(on_point[tag]) - 1
+		if place < points.size():
+			out[tag] = points[place]["at"]
 	return out
 
 

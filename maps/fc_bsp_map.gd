@@ -222,7 +222,8 @@ static func release_mover_hulls(root: Node, world: GSMapWorld) -> int:
 			legacy[key] = []
 		(legacy[key] as Array).append([cs, box])
 	var released := 0
-	for node in world.visual.get_children():
+	# all the way down: what hangs on a door or a lift is under it
+	for node in world.visual.find_children("*", "Node3D", true, false):
 		if not node.has_meta(&"model") or node.find_children("col_*", "PhysicsBody3D", false, false).is_empty():
 			continue
 		var model := int(node.get_meta(&"model"))

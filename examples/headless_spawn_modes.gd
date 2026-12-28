@@ -28,7 +28,7 @@ func _run() -> void:
 		_one(id)
 	_check(ran > 0, "at least one FFA / GunGame map is linked")
 	_check(FcSpawnModes.apply(FcMap.dm_box(), "ffa", []) == 0, "a map with no world doc keeps its spawns")
-	_report(1 + 1 + ran * 8)
+	_report(1 + 1 + ran * 9)
 
 
 func _records(map: FcMap) -> Array:
@@ -62,6 +62,11 @@ func _one(id: StringName) -> void:
 	(one_off[0] as Dictionary)["disabled"] = true
 	var dis: FcMap = FcMap.by_id(id)
 	_check(FcSpawnModes.apply(dis, "gungame", one_off) == 1 and dis.spawns.size() == n - 1, "%s: a disabled spawn leaves every mode" % id)
+
+	(one_off[0] as Dictionary)["classname"] = "info_player_teamspawn"
+	var later: FcMap = FcMap.by_id(id)
+	_check(FcSpawnModes.apply(later, "cp", one_off, true) == 0 and FcSpawnModes.apply(FcMap.by_id(id), "gungame", one_off) == 1,
+		"%s: a later stage's team spawn stays in a team mode, and only there" % id)
 
 	var off: Array = []
 	for v: Variant in records:

@@ -1,6 +1,6 @@
 extends Node
 ## A converted map's doors, lifts and buttons in the arena: gs-map's mover world built on every machine, the host's use key, and the client's mirror.
-## A map with no movers gets none of this (`build` returns null), so it pays nothing per frame.
+## A map with nothing that moves, breaks or blows up gets none of this (`build` returns null), so it pays nothing per frame.
 
 const CHANNEL := "arena.map_io"
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
@@ -25,7 +25,7 @@ var _no_records := {}
 var _dod := false
 
 
-## The world for the game's current map, or null when the map is built in, has no converted world, or has no movers.
+## The world for the game's current map, or null when the map is built in, has no converted world, or has no logic to run.
 ## [param use_rules] is the game's one GSMapUse (its cvars outlive the map).
 static func build(game, use_rules: GSMapUse):
 	var plan := _plan(game)
@@ -56,6 +56,13 @@ static func half_world(map: FcMap) -> String:
 	return ""
 
 
+## Whether a map has anything for this node to run: things that move, brushes that break, targets for a bomb.
+static func _has_logic(manifest: Dictionary) -> bool:
+	if not (manifest.get("movers", []) as Array).is_empty() or not (manifest.get("breakables", []) as Array).is_empty():
+		return true
+	return (manifest.get("entities", []) as Array).any(func(rec: Dictionary) -> bool: return str(rec.get("classname", "")) == "dod_bomb_target")
+
+
 static func _plan(game) -> Dictionary:
 	var map = game.map
 	if map == null or not map.is_imported() or not (FcMap.use_worlds or map.local_prefix != ""):
@@ -71,7 +78,7 @@ static func _plan(game) -> Dictionary:
 		GSLog.warn(CHANNEL, "a map's world would not read; its doors stay solid walls", {"map": String(map.id), "why": got.error.message})
 		return {}
 	var mesh: GSMapBspMesh = got.value
-	if (mesh.manifest.get("movers", []) as Array).is_empty():
+	if not _has_logic(mesh.manifest):
 		return {}
 	var node = load(FcPaths.rebase("res://game/fc_map_io.gd")).new()
 	node.name = "MapIo"
@@ -85,6 +92,8 @@ static func _plan(game) -> Dictionary:
 		"movers_only": true, "environment": false, "props": false, "sounds": false,
 		# The panels that ride a door; the drawn world leaves them out (maps/fc_bsp_map.gd _draw_plan).
 		"followers": true,
+		# maps/fc_bsp_map.gd builds the panes on both ends; `bind_panes` below hands them to the map's logic.
+		"glass": false,
 		"layers": Barriers.layers(turned),
 		"draw": not GSPlatform.is_headless(), "authoritative": game.is_authority,
 		"rate": game.tick_rate, "map_id": String(map.id),
@@ -112,6 +121,11 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	var root: Variant = game.map.collision_root
 	if root is Node and is_instance_valid(root):
 		var _released := FcBspMap.release_mover_hulls(root, node.world)
+		var panes: Array[GSMapGlass] = []
+		for child: Node in (root as Node).get_children():
+			if child is GSMapGlass:
+				panes.append(child)
+		var _bound: int = node.world.bind_panes(panes)
 	GSLog.debug(CHANNEL, "movers built", {"map": String(game.map.id), "authority": game.is_authority})
 	return node
 
@@ -169,6 +183,14 @@ func source_team_of(team_id: int) -> int:
 		&"blue":
 			return 2 if _dod else 3
 	return 0
+
+
+## The side of this game the map numbers [param source_team], 0 for none: [method source_team_of] the other way round.
+# hot-script: rules when a bomb goes off
+func side_of(source_team: int) -> int:
+	if source_team == 0 or game == null:
+		return 0
+	return 1 if source_team_of(1) == source_team else (2 if source_team_of(2) == source_team else 0)
 
 
 func _carry(body, velocity: Vector3, _mover) -> void:
@@ -230,19 +252,19 @@ func press_for(player, id: int) -> bool:
 	var info := aim_of(player)
 	if info.is_empty() or not bool(info["in_range"]):
 		return false
-	var _pressed := use.press_entity(int(info["index"]), id, id, info["at"])
+	var _pressed := use.press_entity(int(info["index"]), id, id, info["at"], source_team_of(game.team_of(id)))
 	return true
 
 
-## The prompt info for an eye at [param from] looking along [param dir], or empty.
-func aim_from(from: Vector3, dir: Vector3) -> Dictionary:
+## The prompt info for an eye at [param from] looking along [param dir], or empty. [param id] is the looker, whose side a bomb target asks for.
+func aim_from(from: Vector3, dir: Vector3, id: int = 0) -> Dictionary:
 	if use == null or world == null or not is_inside_tree():
 		return {}
-	return use.aim(world.get_world_3d().direct_space_state, from, dir)
+	return use.aim(world.get_world_3d().direct_space_state, from, dir, [], source_team_of(game.team_of(id)) if id != 0 and game != null else 0)
 
 
 func aim_of(player) -> Dictionary:
-	return aim_from(player.muzzle_position(), player.aim_direction())
+	return aim_from(player.muzzle_position(), player.aim_direction(), int(player.player_id) if "player_id" in player else 0)
 
 
 func describe() -> Dictionary:

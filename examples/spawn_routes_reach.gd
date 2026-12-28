@@ -10,12 +10,19 @@ const DROP := 60.0
 ## A cell this close to a mover's box is tried again once it moved.
 const NEAR_DOOR := 3.0
 const MAX_CELLS := 400000
+## The second look, crouched and on a finer grid, for what the first is too coarse for: a doorway hardly wider than he is, a gap between crates.
+const FINE := 0.2
+const FINE_CELLS := 40000
+## So many cells are the map, not a spawn room.
+const WIDE := 5000
 const SIDES: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 const FAR := Vector3(0.0, 4000.0, 0.0)
 const PUSHED: Array[String] = ["teleport", "push"]
 
 ## What stopped the last walk, for the failure line.
 var why := ""
+## Whether any walk came to an objective.
+var reached := false
 
 var _suite: Node
 var _game = null
@@ -28,10 +35,13 @@ var _volumes: Array[GSMapVolumeNode] = []
 var _climbs: Array[AABB] = []
 var _query := PhysicsShapeQueryParameters3D.new()
 var _height := 0.0
+var _hulls: Array[CapsuleShape3D] = []
 var _info := {}
 
 ## Cells known to lead to an objective, from any earlier spawn.
 var _good := {}
+## Cells of a walk that left the spawn far behind and still found no objective.
+var _wide := {}
 ## This walk's cells: key to feet, and to the key they were reached from.
 var _at := {}
 var _from := {}
@@ -39,6 +49,9 @@ var _ahead: Array[Vector4i] = []
 var _tried := {}
 var _hits := {}
 var _opened := {}
+## The cells beside what moved last.
+var _beside: Array[Vector4i] = []
+var _tight := 0
 var _most := 0
 
 
@@ -48,11 +61,17 @@ func _init(suite: Node, game, who: int, goals: Array[Dictionary]) -> void:
 	_who = who
 	_goals = goals
 	_space = (game.map.collision_root as Node3D).get_world_3d().direct_space_state
-	_height = FcPlayerTunables.stand_height_m()
-	var hull := CapsuleShape3D.new()
-	hull.radius = FcPlayerTunables.radius_m() * 0.9
-	hull.height = _height - 0.04
-	_query.shape = hull
+	for tall: float in [FcPlayerTunables.stand_height_m(), FcPlayerTunables.crouch_height_m()]:
+		var hull := CapsuleShape3D.new()
+		hull.radius = FcPlayerTunables.radius_m() * 0.9
+		hull.height = tall - 0.04
+		_hulls.append(hull)
+	_stand(true)
+	# he pushes the loose props out of his way
+	var loose: Array[RID] = []
+	for body in game.find_children("*", "RigidBody3D", true, false):
+		loose.append((body as RigidBody3D).get_rid())
+	_query.exclude = loose
 	# his own mask, so the team barriers stop him where they stop his side
 	_query.collision_mask = game.player_for(who).controller.tunables.collision_mask
 	if game.map_io == null:
@@ -69,10 +88,15 @@ func _init(suite: Node, game, who: int, goals: Array[Dictionary]) -> void:
 
 
 func describe() -> String:
-	return "%d cells at most, %d doors opened" % [_most, _opened.size()]
+	return "%d cells at most, %d doors opened, %d spawns left through a tight place" % [_most, _opened.size(), _tight]
 
 
-## Whether the player gets from [param spawn] to an objective, or to where an earlier spawn already did.
+func _stand(up: bool) -> void:
+	_query.shape = _hulls[0 if up else 1]
+	_height = _hulls[0 if up else 1].height + 0.04
+
+
+## Whether the player gets from [param spawn] out into the map, or to where an earlier spawn already did; [member reached] tells of the objectives.
 func walks_out(spawn: Vector3) -> bool:
 	_at.clear()
 	_from.clear()
@@ -83,14 +107,29 @@ func walks_out(spawn: Vector3) -> bool:
 	for body: Dictionary in _game.map_io.bodies() if _io != null else []:
 		if int(body["id"]) == _who:
 			_info = body.duplicate()
-	var feet := _floor_under(spawn + Vector3(0.0, 0.3, 0.0))
+	var feet := Vector3.INF
+	for lift: float in [0.3, 0.1, 0.6, 1.0]:
+		if not feet.is_finite():
+			feet = _floor_under(spawn + Vector3(0.0, lift, 0.0))
 	if not feet.is_finite():
 		why = " (no floor under it)"
 		return false
 	var won := _visit(feet, Vector4i.MAX) or _flood()
-	while not won and not _hits.is_empty():
-		won = await _work_next()
+	var fine := false
+	while not won:
+		if not _hits.is_empty():
+			won = await _work_next()
+		elif not fine and _at.size() < WIDE:
+			fine = true
+			var had := _at.size()
+			won = _squeeze(_at.keys())
+			_tight += int(won or _at.size() >= WIDE and had < WIDE)
+		else:
+			break
 	_most = maxi(_most, _at.size())
+	if not won and _at.size() >= WIDE:
+		_wide.merge(_at)
+		return true
 	if not won and not _at.is_empty():
 		why = " (%d cells, %d switches tried, nearest shut: %s)" % [_at.size(), _tried.size(), _shut_near()]
 	return won
@@ -129,12 +168,15 @@ func _visit(feet: Vector3, from: Vector4i) -> bool:
 	_at[key] = feet
 	_from[key] = from
 	_ahead.append(key)
+	if _wide.has(key):
+		return true
 	var there := _good.has(key)
 	for g: Dictionary in _goals:
 		var to: Vector3 = (g["at"] as Vector3) - feet
 		if Vector2(to.x, to.z).length() <= float(g["radius"]) and absf(to.y) <= 2.5:
 			there = true
 	if there:
+		reached = true
 		var back := key
 		while back != Vector4i.MAX:
 			_good[back] = true
@@ -166,21 +208,59 @@ func _flood() -> bool:
 	return false
 
 
+## Looks again from [param seeds], crouched and in small steps, and walks on from every place that comes to; true at an objective.
+func _squeeze(seeds: Array) -> bool:
+	var seen := {}
+	var ahead: Array[Vector3] = []
+	var roots: Array[Vector4i] = []
+	for key: Vector4i in seeds:
+		ahead.append(_at[key])
+		roots.append(key)
+	var won := false
+	_stand(false)
+	while not won and not ahead.is_empty() and seen.size() < FINE_CELLS:
+		var feet: Vector3 = ahead.pop_back()
+		var root: Vector4i = roots.pop_back()
+		for side in SIDES:
+			var down := _beyond(feet, Vector3(side.x * FINE, 0.0, side.y * FINE))
+			var cell := Vector3i((down / FINE).round()) if down.is_finite() else Vector3i.ZERO
+			if not down.is_finite() or seen.has(cell):
+				continue
+			seen[cell] = true
+			ahead.append(down)
+			roots.append(root)
+			if _at.has(_key(down)):
+				continue
+			_stand(true)
+			won = _free(down) and (_visit(down, root) or _flood())
+			_stand(false)
+			if won:
+				break
+	_stand(true)
+	return won
+
+
+## Where a step [param by] from [param feet] comes down, over what he can climb or jump; INF when nothing lets him.
+func _beyond(feet: Vector3, by: Vector3) -> Vector3:
+	for lift in LIFTS:
+		var up := feet + Vector3(0.0, lift, 0.0)
+		if not _free(up):
+			break
+		if _sweep(up, by) < 1.0:
+			continue
+		var down := _floor_under(up + by)
+		if down.is_finite():
+			return down
+	return Vector3.INF
+
+
 func _step(key: Vector4i) -> bool:
 	var feet: Vector3 = _at[key]
 	for side in SIDES:
 		var by := Vector3(side.x * CELL, 0.0, side.y * CELL)
-		for lift in LIFTS:
-			var up := feet + Vector3(0.0, lift, 0.0)
-			if not _free(up):
-				break
-			if _sweep(up, by) < 1.0:
-				continue
-			var down := _floor_under(up + by)
-			if down.is_finite():
-				if _visit(down, key):
-					return true
-				break
+		var down := _beyond(feet, by)
+		if down.is_finite() and _visit(down, key):
+			return true
 	for box in _climbs:
 		if box.grow(0.5).has_point(feet + Vector3(0.0, 0.5, 0.0)):
 			var up := feet + Vector3(0.0, 0.5, 0.0)
@@ -203,7 +283,7 @@ func _work_next() -> bool:
 		var last := _poses()
 		await _suite.hold(_game, {_who: spot, other: FAR}, 0.5)
 		var now := _poses()
-		if _try_again(before, now) or _flood():
+		if _try_again(before, now) or _flood() or not _beside.is_empty() and _at.size() < WIDE and now == last and _squeeze(_beside):
 			await _step_away(other)
 			return true
 		if _k > 1 and now == last:
@@ -234,6 +314,7 @@ func _poses() -> Array:
 ## Puts the places beside every mover that changed back on the list, and takes those standing on one along with it.
 func _try_again(before: Array, now: Array) -> bool:
 	var boxes: Array[AABB] = []
+	_beside.clear()
 	for i in _movers.size():
 		if before[i] != now[i]:
 			var m := _movers[i]
@@ -249,6 +330,7 @@ func _try_again(before: Array, now: Array) -> bool:
 			if not box.has_point(feet + Vector3(0.0, 0.9, 0.0)):
 				continue
 			_ahead.append(key)
+			_beside.append(key)
 			for up: float in [1.5, 3.0, 4.5, 6.0, 9.0, 12.0]:
 				var top := _floor_under(feet + Vector3(0.0, up, 0.0))
 				if top.is_finite() and top.y > feet.y + 0.5 and _on_mover(top) and _visit(top, key):

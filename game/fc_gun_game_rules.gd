@@ -3,9 +3,9 @@ extends GSMatchRules
 ## Gun game's match rules: the level is a player's own score whether or not there are teams.
 
 
-## A copy of [param from]'s settings under these rules.
-static func from_rules(from: GSMatchRules) -> GSMatchRules:
-	var rules: GSMatchRules = new()
+## A copy of [param from]'s settings under these rules, or under [param into] when another mode's own rules are given.
+static func from_rules(from: GSMatchRules, into: GSMatchRules = null) -> GSMatchRules:
+	var rules: GSMatchRules = into if into != null else new()
 	for prop in from.get_property_list():
 		if int(prop["usage"]) & PROPERTY_USAGE_STORAGE and String(prop["name"]) != "script":
 			rules.set(prop["name"], from.get(prop["name"]))

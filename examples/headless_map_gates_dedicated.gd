@@ -13,8 +13,8 @@ func _suite() -> String:
 
 func _run() -> void:
 	print("game-fatal-contact: a converted map's gates, server process and client (dedicated)")
-	if FcMaps.imported_ids().has(StringName(Gates.MAP)):
+	if FcMaps.imported_ids().has(StringName(Gates.map_id())):
 		await Gates.play(self, BOTS)
 	else:
-		print("  note: %s is not linked here, nothing checked" % Gates.MAP)
+		print("  note: %s is not linked here, nothing checked" % Gates.map_id())
 	await _end()

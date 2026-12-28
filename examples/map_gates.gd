@@ -13,6 +13,13 @@ const OPENS_WITHIN := 10.0
 const DOOR_NEAR_M := 6.0
 
 
+## The map to play: `-- --map <id>`, or [constant MAP].
+static func map_id() -> String:
+	var args := OS.get_cmdline_user_args()
+	var at := args.find("--map")
+	return args[at + 1] if at >= 0 and at + 1 < args.size() else MAP
+
+
 static func names(list: Array) -> String:
 	return ", ".join(list.map(func(e: GSMapEntity) -> String: return "%s %s #%d" % [e.classname, e.targetname, e.index]))
 
@@ -41,7 +48,7 @@ static func opened_by_setup(io: GSMapIO) -> Array:
 				continue
 			var input := str(link["input"]).to_lower()
 			for to: GSMapEntity in io.find(str(link["target"])):
-				if to.classname == "logic_relay" and input == "trigger" and not seen.has(to):
+				if to.classname == "logic_relay" and to.enabled and input == "trigger" and not seen.has(to):
 					seen[to] = true
 					ahead.append([to, "ontrigger"])
 				elif not out.has(to) and (to is GSMapMoverNode and input in ["open", "toggle", "unlock"]
@@ -60,7 +67,7 @@ static func server_cvars(bots: int) -> PackedStringArray:
 static func play(suite: Node, bots: int) -> void:
 	FcSimHost.server_log = "user://logs/sim_server_%s.log" % suite._suite()
 	FcSimHost.ask_cvars = server_cvars(bots)
-	FcSimHost.ask_map = MAP
+	FcSimHost.ask_map = map_id()
 	FcSimHost.ask_mode = "cp"
 	if not await suite._start_client():
 		return
@@ -88,7 +95,7 @@ static func _watch(suite: Node, game: Object, rounds: Object) -> void:
 	var tree := suite.get_tree()
 	var io: GSMapIO = game.get("map_io").get("world").io
 	var gates := opened_by_setup(io)
-	suite._check(not gates.is_empty(), "%s has gates its setup holds" % MAP)
+	suite._check(not gates.is_empty(), "%s has gates its setup holds" % map_id())
 	var doors := io.entities.filter(func(e: GSMapEntity) -> bool: return e is GSMapMoverNode and not gates.has(e))
 	var left: float = rounds.call("setup_left")
 	suite._check(left > SETUP_SEC * 0.25, "enough of the setup is left to watch", "%.1f s" % left)

@@ -22,7 +22,7 @@ const MAP := &"cp-orange-x3"
 const CP_ORANGE_RADIUS_UNITS := 192.0
 const BOTS := 6
 const BOT_SECONDS := 240.0
-const SECTIONS := 3
+const SECTIONS := 4
 
 var _entered := 0
 var _finished := 0
@@ -37,6 +37,7 @@ func _run() -> void:
 	print("arena — control point: lock order, capture, contest, decay, sweep, wire, bots")
 	_test_mode()
 	_test_scripted()
+	_test_held()
 	await _test_bots()
 	_report_sections(_entered, _finished, SECTIONS)
 
@@ -170,6 +171,42 @@ func _test_scripted() -> void:
 	_check(game.match_node.scoreboard.team_score(FcControlPoints.RED) >= 1, "the sweep scores red's round",
 		str(game.match_node.scoreboard.team_score(FcControlPoints.RED)))
 	_check(ended[0], "holding every point wins the match at the score limit", "%d ticks" % took)
+	game.queue_free()
+	_finished += 1
+
+
+## A map one side begins holding whole: holding out until the clock does wins it, and a point given by a bomb counts as a capture.
+func _test_held() -> void:
+	_entered += 1
+	print("-- one side starts with every point: the clock running out is its win; a given point is a capture")
+	var game := _new_game(FcMap.dm_atrium())
+	if game == null:
+		return
+	game.start(0)
+	var _a := game.add_player(901, "Red")
+	var _b := game.add_player(902, "Blue")
+	_go_live(game)
+	var manager: GSObjectiveManager = game.objectives.manager
+	var rules: GSMatchRules = game.match_node.rules
+	var line := FcControlPoints.line_of(manager)
+	FcControlPoints.note_holder(manager, rules)
+	_check(int(rules.get(&"holder")) == 0, "shared points have no holder")
+	for obj in line:
+		obj.owner_team = FcControlPoints.RED
+	FcControlPoints.note_holder(manager, rules)
+	_check(int(rules.get(&"holder")) == FcControlPoints.RED, "red holds the line whole")
+	for obj in line:
+		obj.reset()
+	var caps := [0]
+	manager.objective_completed.connect(func(_o: Variant, _t: Variant, _by: Variant) -> void: caps[0] += 1)
+	_check(FcControlPoints.give(line[1], FcControlPoints.BLUE) and not FcControlPoints.give(line[1], FcControlPoints.BLUE), "a point is given once")
+	game.tick({})
+	_check(caps[0] == 1 and line[1].owner_team == FcControlPoints.BLUE, "and counts as a capture that stays", "%d, side %d" % [caps[0], line[1].owner_team])
+	var winners := []
+	game.match_node.round_ended.connect(func(_n: Variant, winner: Variant, _o: Variant) -> void: winners.append(winner))
+	rules.time_limit_sec = 2.0
+	var _t := _hold(game, {}, TICK_RATE * 6, func() -> bool: return not winners.is_empty())
+	_check(winners == [FcControlPoints.RED], "the clock running out is red's win", str(winners))
 	game.queue_free()
 	_finished += 1
 

@@ -395,6 +395,7 @@ func _on_cp_match_state(_from: GSMatch.State, to: GSMatch.State) -> void:
 	if layout != CP or manager == null or not game.is_authority or to != GSMatch.State.LIVE:
 		return
 	manager.reset_round()
+	FcControlPoints.note_holder(manager, game.match_node.rules)
 	_cp_last_by = ""
 	_cp_owners = _cp_owners_now()
 	_last_wire = ""

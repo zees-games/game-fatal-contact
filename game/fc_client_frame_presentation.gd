@@ -167,7 +167,7 @@ func _pickup_hint() -> String:
 func _aimed_hint() -> String:
 	if player.camera != null:
 		var io: FcMapIo = game.map_io
-		var aimed := io.aim_from(player.camera.global_position, -player.camera.global_basis.z)
+		var aimed := io.aim_from(player.camera.global_position, -player.camera.global_basis.z, player.player_id)
 		if not aimed.is_empty() and io.use.in_reach(aimed):
 			return String(aimed["label"])
 	return ""
