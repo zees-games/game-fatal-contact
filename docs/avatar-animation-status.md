@@ -37,12 +37,12 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | Land | not ready | slight dip only; both feet leave the floor afterwards (measured) | legs |
 | Stairs up and down | not ready | upper body frozen; left upper arm roll and feet off the floor (measured) | arms, legs |
 | Slide | not ready | readable leg pose, but the upper body keeps the standing aim; one airborne frame | legs, body |
-| Wall run left and right | not ready | branch anim-swim-fix (gs-sim level 236), gallery frames: shoes keep their shape and stay on the shins (fold was 180 degrees, now 42 at most); still upright with little lean, aim unchanged; no fresh judge, not seen in a live match | legs, body |
-| Wall jump | not ready | branch anim-swim-fix (gs-sim level 236), gallery frames: no spikes; the shoe still folds past 45 degrees for some landing frames (12 of 150, 105 at the peak); otherwise reads as a run or hop; no fresh judge, not seen in a live match | legs, body |
+| Wall run left and right | not ready | gs-sim level 237, gallery frames: shoes keep their shape and stay on the shins (fold was 180 degrees, now 42 at most); still upright with little lean, aim unchanged; no fresh judge, not seen in a live match | legs, body |
+| Wall jump | not ready | gs-sim level 237, gallery frames: no spikes; the shoe still folds past 45 degrees for some landing frames (12 of 150, 105 at the peak); otherwise reads as a run or hop; no fresh judge, not seen in a live match | legs, body |
 | Dash | not ready | one deep lunge sample, the rest is a plain run (current-main gallery) | body |
-| Launch | not ready | branch anim-swim-fix (gs-sim level 236), gallery frames: no spikes; one shoe folds to 83 degrees for a few landing frames (6 of 150); legs dangle, upper body still aims; no fresh judge, not seen in a live match | body |
-| Swim | not ready | branch anim-swim-fix (gs-sim level 236), gallery frames: rifle lies along the back, muzzle to the feet, clear of the head and body; feet keep their shape; no fresh judge, not seen in a live match | legs, arms |
-| Ladder climb | not ready | branch anim-swim-fix (gs-sim level 236), gallery frames: rifle on the back, hands and feet alternate on the rungs; still sits a little, and the feet end slightly short of the rungs from the side; no fresh judge, not seen in a live match | legs, arms |
+| Launch | not ready | gs-sim level 237, gallery frames: no spikes; one shoe folds to 83 degrees for a few landing frames (6 of 150); legs dangle, upper body still aims; no fresh judge, not seen in a live match | body |
+| Swim | not ready | gs-sim level 237, gallery frames: rifle lies along the back, muzzle to the feet, clear of the head and body; feet keep their shape; no fresh judge, not seen in a live match | legs, arms |
+| Ladder climb | not ready | gs-sim level 237, gallery frames: rifle on the back, hands and feet alternate on the rungs; still sits a little, and the feet end slightly short of the rungs from the side; no fresh judge, not seen in a live match | legs, arms |
 | Prone and crawl (downed) | not applicable | downed is off in Fatal Contact (`game/fc_effects.gd`) | none |
 
 ## Hits and death
