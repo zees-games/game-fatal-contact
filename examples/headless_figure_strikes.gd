@@ -28,6 +28,26 @@ func run(target: FcPlayer) -> void:
 	target.mirror_weapon = was[1]
 	target.mirror_fire_seq = was[2]
 	target.mirror_fire_kind = was[3]
+	_wire_pitch_and_emote_cancel(target)
+
+
+## Others' view of a player: a level pitch off the wire (359.9) stays level, and a shot ends an emote.
+func _wire_pitch_and_emote_cancel(target: FcPlayer) -> void:
+	var state := target.controller.state
+	var was: Array = [state.pitch, target.mirrored, target.mirror_fire_seq]
+	state.pitch = 359.9
+	target._animate_figure(state, 1.0 / 60.0)
+	suite._check(absf(target.figure.aim_pitch) < 0.01, "a wrapped replicated pitch reads level", "aim %.2f" % target.figure.aim_pitch)
+	target.mirrored = true
+	target.figure.play_action(&"dance")
+	var playing: bool = target.figure.action == &"dance"
+	target.mirror_fire_seq += 1
+	target._animate_figure(state, 1.0 / 60.0)
+	suite._check(playing and target.figure.action == &"", "a shot ends an emote", str(target.figure.action))
+	state.pitch = was[0]
+	target.mirrored = was[1]
+	target.mirror_fire_seq = was[2]
+	target._animate_figure(state, 1.0 / 60.0)
 
 
 ## One use of [param id]: how far the hand gets from where it was, how far off it ends and how high over the shoulder.

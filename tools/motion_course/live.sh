@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # The motion course in a live match: server + real client, filmed; then one clip per segment and view.
+# --emotes[=id,id] runs emotes.gd instead: a performer client emotes, an observer films it (--size 640x720).
 #   tools/motion_course/live.sh [--run NAME] [any live.gd argument: --lag 60 --loss 0.02 --segments idle,walk ...]
 # --weapons[=rifle,knife] runs weapons.gd instead of the course and adds weapons.json, weapons.txt and timing.json.
 # GPU capture (as gamedev): gs-bootstrap tools/gpu.sh shot --pull screenshots/motion_course <project> tools/motion_course/live.sh
@@ -17,8 +18,13 @@ scene=res://tools/motion_course/live.tscn
 # --weapons[=a,b]: the client is a SceneTree script, so it can sample with anim_review.gd's own _sample().
 client=("$scene")
 weapons=""
+emotes=""
 for arg in "$@"; do
-	case "$arg" in --weapons*) weapons=1; client=(-s res://tools/motion_course/live_lab.gd) ;; esac
+	case "$arg" in
+		--weapons*) weapons=1; client=(-s res://tools/motion_course/live_lab.gd) ;;
+		# emotes.gd: a second client performs, this one watches.
+		--emotes*) emotes=1; scene=res://tools/motion_course/emotes.tscn; client=("$scene") ;;
+	esac
 done
 # A fresh worktree has no import cache; without it neither process can load the game.
 # .godot/imported alone is not enough: an import that was killed leaves it half filled.
@@ -27,7 +33,7 @@ if [ ! -f .godot/motion_imported ]; then
 fi
 
 # A scene whose script does not parse never quits: check first.
-for script in live.gd live_lab.gd; do
+for script in live.gd live_lab.gd emotes.gd; do
 	if ! timeout 300 "$godot" --headless --path . --check-only --script "res://tools/motion_course/$script" >"$out/check.log" 2>&1; then
 		grep -A1 -E "SCRIPT ERROR|Parse Error" "$out/check.log" | head -20
 		echo "motion_course: $script does not parse ($out/check.log)"
@@ -47,9 +53,16 @@ if [ -z "${RENDERER+x}" ] && ! vulkaninfo --summary 2>/dev/null | grep -qE 'PHYS
 fi
 wrap=()
 [ -z "${DISPLAY:-}" ] && wrap=(xvfb-run -a -s "-screen 0 1280x720x24")
+if [ -n "$emotes" ]; then
+	timeout "$limit" "${wrap[@]}" "$godot" --path . --audio-driver Dummy --resolution "${MOTION_WINDOW:-640x360}" --max-fps 60 ${RENDERER:+--rendering-method "$RENDERER"} \
+		"$scene" -- --role performer --out "$out" "$@" >"$out/performer.log" 2>&1 &
+	trap 'kill "$server" $! 2>/dev/null' EXIT
+fi
 timeout "$limit" "${wrap[@]}" "$godot" --path . --audio-driver Dummy --resolution "${MOTION_WINDOW:-640x360}" --max-fps 60 ${RENDERER:+--rendering-method "$RENDERER"} \
 	"${client[@]}" -- --role client --out "$out" "$@" >"$out/client.log" 2>&1
 status=$?
+# The performer writes its clips after its last frame.
+[ -n "$emotes" ] && { wait $! 2>/dev/null || status=1; }
 
 for list in "$out"/_frames/*/frames.txt; do
 	[ -f "$list" ] || continue
@@ -62,7 +75,7 @@ done
 if [ -n "$weapons" ] && [ -f "$out/weapons.json" ]; then
 	python3 -I tools/motion_course/weapon_report.py "$out/weapons.json" >"$out/weapons.txt" || echo "motion_course: weapon_report fails (see $out/weapons.txt)"
 fi
-grep -hE "^motion_course|SCRIPT ERROR|Parse Error" "$out"/server.log "$out"/client.log | head -20
+grep -hE "^motion_course|SCRIPT ERROR|Parse Error" "$out"/*.log | head -60
 # The achieved frame rate, and whether compare.py will take this run (it refuses software and slow ones).
 [ -f "$out/meta.json" ] && echo "motion_course: $(python3 -I tools/motion_course/compare.py --check "$out")"
 echo "motion_course: $out ($(ls "$out"/*.mp4 2>/dev/null | wc -l) clips, exit $status)"

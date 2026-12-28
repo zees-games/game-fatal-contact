@@ -201,7 +201,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	if not queued_stride:
 		motion["velocity"] = v
 	_figure_moves(drawn)
-	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
+	var seq := _fire_seq_ending_emote()
 	# A rider is animated here: the batch steps its stride from the drawn velocity, which a seat does not have.
 	if _anim_queueing and _riding == &"":
 		_queue_anim(drawn, delta, seq)
@@ -209,7 +209,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	motion["wall"] = Plane(drawn.wall_normal, drawn.position - drawn.wall_normal * _figure_radius()) if drawn.wall_normal != Vector3.ZERO else Plane()
 	# The view's pitch: the upper body, the arms and the gun follow it, so anybody watching
 	# reads where this player is aiming.
-	motion["aim"] = deg_to_rad(drawn.pitch)
+	motion["aim"] = deg_to_rad(wrapf(drawn.pitch, -180.0, 180.0))  # a replicated pitch arrives 0..360: just below level reads 359.9
 	figure.set_motion(motion)
 	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
 	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
@@ -220,6 +220,17 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 
 	_animate_windup()
 	_step_figure(Vector2(v.x, v.z).length(), delta)
+
+
+## The fire counter as drawn. A shot, a reload or a switch ends an emote: the gun is on the back through it, and was fired from there.
+# hot-script: rules an emote ends on an event; one test a frame while one plays
+func _fire_seq_ending_emote() -> int:
+	var seq := mirror_fire_seq if mirrored else (weapons.fire_seq % AwWeaponNet.FIRE_SEQ_WRAP if weapons != null else 0)
+	if figure.action != &"":
+		var busy := mirror_reloading or mirror_switching if mirrored else arsenal != null and (arsenal.is_reloading() or arsenal.is_switching())
+		if busy or AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0:
+			figure.stop_action()
+	return seq
 
 
 ## The velocity the figure strides and leans by: the drawn velocity, its ground part cut to the ground the drawn body really covered since the clip
@@ -676,7 +687,7 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 7] = n.y
 	rows[r + 8] = n.z
 	rows[r + 9] = _figure_radius()
-	rows[r + 10] = drawn.pitch
+	rows[r + 10] = wrapf(drawn.pitch, -180.0, 180.0)
 	rows[r + 11] = _figure_fire_seq
 	rows[r + 12] = seq
 	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE or _figure_bashes() else 0.0
