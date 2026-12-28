@@ -99,6 +99,8 @@ static func _tick_native() -> Object:
 			"attack": GSWeaponCommand.BUTTON_ATTACK, "teleport_jump": FcBots.TELEPORT_JUMP, "commands": FcBotCommands,
 			"cost": GSFrameCost, "phases": FcNativePhases,
 			"sprint": GSFpsCommand.BUTTON_SPRINT, "gun_beat": FcBots.GUN_CHECK_EVERY, "cook_sec": FcBots.COOK_SEC,
-			"give_up_sec": FcBots.THROW_GIVE_UP_SEC, "phase_bots": FcNativePhases.BOTS, "us_think": FcNativePhases.US_THINK})
+			"give_up_sec": FcBots.THROW_GIVE_UP_SEC, "phase_bots": FcNativePhases.BOTS, "us_think": FcNativePhases.US_THINK,
+			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand})
+		FcBots.Mind.taker = _native
 	return _native
 

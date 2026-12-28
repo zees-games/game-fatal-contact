@@ -6,8 +6,6 @@ extends RefCounted
 const FcBotCommands := preload("fc_bot_commands.gd")
 const FcBots := preload("fc_bots.gd")
 const FcPlayer := preload("fc_player.gd")
-const FcWalkTold := preload("fc_walk_told.gd")
-const CHANNEL := "fc.bots"
 
 ## Ticks the table worked since start (the suites read it to know the native path ran).
 static var native_ticks := 0
@@ -26,46 +24,5 @@ var _commands := FcBotCommands.new()
 var _told_to: Object = null
 
 
-## The gs-sim tier this tick's beats may come from, for the bot table; null when tiers are off.
-static func native_tiers() -> Object:
-	if not FcBots._tier_on or not FcBots.tiers.is_on():
-		return null
-	return FcBots.tiers.get(&"_native")  # perf-lint: allow dynamic_call once a tick
-
-
 func _init() -> void:
 	_table = ClassDB.instantiate(GSSim.MODULES.get(&"bot_table", &""))
-
-
-## Every bot's state back in its [FcBots.Mind], and none held: the next tick hands them over again.
-func let_go() -> void:
-	for mind: FcBots.Mind in _minds:
-		if mind.held == _table:
-			mind.take_back()
-	_minds.clear()
-	_players.clear()
-	_tick = _NO_TICK
-
-
-## Every bot's state from its mind into the table: on the first tick, and when the bots or the tick jumped.
-func _hand_over(players: Array[FcPlayer], minds: Array[FcBots.Mind]) -> void:
-	let_go()
-	_commands.synced = false
-	_players.assign(players)
-	_minds.assign(minds)
-	var ids := PackedInt32Array()
-	for bot: FcPlayer in players:
-		ids.append(bot.player_id if bot != null else -1)
-	_table.roster(ids)
-	for i in minds.size():
-		if players[i] == null:
-			continue
-		var mind: FcBots.Mind = minds[i]
-		# A mind another game's table still has.
-		if mind.held != null:
-			mind.take_back()
-		mind.out = FcBots.pair_of(mind)
-		if _table.import_row(i, mind.beat_state(mind.brain != null and mind.ride == null and mind.throw_stage == 0)):
-			mind.held = _table
-			mind.held_id = ids[i]
-	_takes = FcBots.Mind.takes

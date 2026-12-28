@@ -21,8 +21,6 @@ game/fc_award_store.gd::_stop_ticking::hot_gdscript	6
 game/fc_award_store.gd::_take::hot_gdscript	7
 game/fc_award_store.gd::_tick::hot_gdscript	10
 game/fc_award_store.gd::_write::hot_gdscript	9
-game/fc_bot_beat.gd::beat_state::hot_gdscript	23
-game/fc_bot_beat.gd::take_back::hot_gdscript	23
 game/fc_bot_contacts.gd::_arm_gathered::hot_gdscript	19
 game/fc_bot_contacts.gd::_gather_players::hot_gdscript	17
 game/fc_bot_contacts.gd::_launch_enabled::hot_gdscript	5
@@ -47,9 +45,6 @@ game/fc_bot_pvs.gd::open::hot_gdscript	10
 game/fc_bot_pvs.gd::ruled_out_but::hot_gdscript	2
 game/fc_bot_rows.gd::hand::hot_gdscript	1
 game/fc_bot_rows.gd::take_cols::hot_gdscript	7
-game/fc_bot_state.gd::_hand_over::hot_gdscript	18
-game/fc_bot_state.gd::let_go::hot_gdscript	6
-game/fc_bot_state.gd::native_tiers::hot_gdscript	3
 game/fc_bot_think_all.gd::ready::hot_gdscript	1
 game/fc_bot_threads.gd::launch_default::hot_gdscript	8
 game/fc_bot_threads.gd::native_default::hot_gdscript	2
