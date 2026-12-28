@@ -37,6 +37,7 @@ func _init(game: Object) -> void:
 
 
 ## Whether [param rules] can be answered for here.
+# hot-script: hook whether the game's own body rules answer, so gs-sim may not
 func ready(rules: GSPlayerBodyRules) -> bool:
 	return enabled and _native != null and not GSNativeHooks.overridden(rules, GSPlayerBodyRules, RULE_HOOKS, "hull rows")
 
@@ -47,10 +48,12 @@ func against(rows: PackedFloat64Array, ids: PackedInt64Array, roster: Array, id:
 	return _native.against(rows, ids, roster, id, me_at, coarse, reach, pair)
 
 
-## The `[at, older, span]` view and the bridge's wire rounding [method lagged] reads player [param id] at on [param tick];
-## false when the server cannot answer that way (an older library, no ring, or a feet hook that is not the bridge's).
-func lagged_view(id: int, tick: int, rules: GSPlayerBodyRules) -> bool:
-	if not _lagged or not ready(rules):
+## Adds to [param out] the hulls player [param id] stops at among the roster indices [param cand], each as the player's view
+## of [param tick] had it on [param ring]. False, adding nothing, when gs-sim cannot answer that way (an older library, no
+## ring, a feet hook that is not the bridge's, or a game or bridge with hooks of its own).
+## native-twin: GSSimHullRows.lagged
+func lagged(out: Array, cand: Array, id: int, tick: int, me_at: Vector3, coarse: float, rules: GSPlayerBodyRules, ring: Object) -> bool:  # perf-lint: allow untyped_array the hull list the controller takes
+	if ring == null or not _lagged or not ready(rules):
 		return false
 	var feet: Callable = _game.remote_feet_fn
 	var view: Callable = _game.remote_view_fn
@@ -64,19 +67,19 @@ func lagged_view(id: int, tick: int, rules: GSPlayerBodyRules) -> bool:
 	if _bridge_hooked:
 		return false
 	_view = view.call(id, tick)
-	return _view.size() == 3
+	if _view.size() != 3:
+		return false
+	out.append_array(_native.lagged(cand, _game._roster_ids, _game._roster, id, me_at, coarse, FcGame.HULL_REACH_SQ, rules.pair_fn, ring, _view, _game.remote_wire))
+	return true
 
 
-## The hulls player [param id] stops at among the roster indices [param cand], after [method lagged_view] said true.
-func lagged(cand: Array, ids: PackedInt64Array, roster: Array, id: int, me_at: Vector3, coarse: float, reach: float, pair: Callable, ring: Object) -> Array:  # perf-lint: allow untyped_array the hull list the controller takes
-	return _native.lagged(cand, ids, roster, id, me_at, coarse, reach, pair, ring, _view, _game.remote_wire)
-
-
-## [method against] with each hull at the height gs-net drew that player at, read over [param near]'s view; null when it cannot.
-func viewed(rows: PackedFloat64Array, ids: PackedInt64Array, roster: Array, id: int, me_at: Vector3, coarse: float, reach: float, pair: Callable, near: Object, cut: float) -> Variant:
-	if not _viewed or near.interpolator() == null:
-		return null
+## [method against] with each hull at the height gs-net drew that player at, read over [param near]'s view; as
+## [method against] alone when gs-sim cannot.
+## native-twin: GSSimHullRows.viewed
+func viewed(rows: PackedFloat64Array, ids: PackedInt64Array, roster: Array, id: int, me_at: Vector3, coarse: float, reach: float, pair: Callable, near: Object, cut: float) -> Array:  # perf-lint: allow untyped_array the hull list the controller takes
+	if not _viewed or near.native_interpolator == null:
+		return against(rows, ids, roster, id, me_at, coarse, reach, pair)
 	_view[0] = near.view_tick
 	_view[1] = near.view_older
 	_view[2] = near.view_newer - near.view_older
-	return _native.viewed(rows, ids, roster, id, me_at, coarse, reach, pair, near.interpolator(), near.net_ids(), &"net_crouch", _view, cut)
+	return _native.viewed(rows, ids, roster, id, me_at, coarse, reach, pair, near.native_interpolator, near.net_ids, &"net_crouch", _view, cut)

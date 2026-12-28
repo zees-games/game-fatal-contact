@@ -23,7 +23,10 @@ var view_tick := 0.0
 var _interpolator: Object = null
 var _between := false
 var _behaviours: Dictionary = {}
-var _net_ids := PackedInt64Array()
+## The net ids [method between] asked with, in roster order.
+var net_ids := PackedInt64Array()
+## gs-sim's interpolator behind gs-net's, when it keeps the draws [method between] reads; else null.
+var native_interpolator: Object = null
 var _gen := -1
 var _known := -1
 var _left := 0
@@ -38,6 +41,7 @@ func _init(view := Callable()) -> void:
 func bind(interpolator: Object, behaviours: Dictionary) -> void:
 	_interpolator = interpolator if interpolator != null and interpolator.has_method(&"near_ids") else null
 	_between = _interpolator != null and _interpolator.has_method(&"near_between")
+	native_interpolator = _interpolator.get(&"_native") if _between else null
 	_behaviours = behaviours
 	_gen = -1
 
@@ -51,7 +55,7 @@ func near(ids: PackedInt64Array, gen: int, at: Vector3, reach_sq: float) -> Vari
 	if gen != _gen or _behaviours.size() != _known or _left < 0:
 		_read_ids(ids, gen)
 	var reach := sqrt(reach_sq) + MARGIN
-	return _interpolator.near_ids(_net_ids, &"net_position", at, reach * reach)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the roster
+	return _interpolator.near_ids(net_ids, &"net_position", at, reach * reach)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the roster
 
 
 ## Rows of 5 (`index, known, x, y, z`, gs-net's `near_between`), in roster order: the players of [param ids] whose feet,
@@ -64,28 +68,18 @@ func between(ids: PackedInt64Array, gen: int, mover_id: int, tick: int, at: Vect
 	if gen != _gen or _behaviours.size() != _known or _left < 0:
 		_read_ids(ids, gen)
 	var near := sqrt(near_sq) + MARGIN
-	return _interpolator.near_between(_net_ids, &"net_position", at, near * near, reach_sq, view_older, view_newer, view_tick, cut)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the players near
-
-
-## gs-sim's interpolator behind gs-net's, when it keeps the draws [method between] reads; else null.
-func interpolator() -> Object:
-	return _interpolator.get(&"_native") if _between else null
-
-
-## The net ids [method between] asked with, in roster order.
-func net_ids() -> PackedInt64Array:
-	return _net_ids
+	return _interpolator.near_between(net_ids, &"net_position", at, near * near, reach_sq, view_older, view_newer, view_tick, cut)  # perf-lint: allow dynamic_call one call per gather, replaces a script loop over the players near
 
 
 ## A player with no net id yet is filed as -1, which the interpolator does not know and so always names.
 func _read_ids(ids: PackedInt64Array, gen: int) -> void:
-	_net_ids.resize(ids.size())
+	net_ids.resize(ids.size())
 	var complete := true
 	for i in range(ids.size()):
 		var behaviour: GSNetBehaviour = _behaviours.get(ids[i])
 		var net_id: int = behaviour.identity.net_id if behaviour != null and behaviour.identity != null else 0
 		complete = complete and net_id > 0
-		_net_ids[i] = net_id if net_id > 0 else -1
+		net_ids[i] = net_id if net_id > 0 else -1
 	_gen = gen
 	_known = _behaviours.size()
 	_left = KEEP_COMPLETE if complete else KEEP_PARTIAL
