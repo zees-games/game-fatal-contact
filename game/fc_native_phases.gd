@@ -10,7 +10,7 @@ const MASTER := "sv_native_tick"
 ## coverage suite does not expect it; the mirror stays opt-in until its casts match the physics space on every map (fc_trace_mirror.gd). methods:
 ## [class, method] pairs a too-old library lacks.
 const PHASES: Array[Dictionary] = [
-	{"id": "players", "cvars": ["sv_native_slots"],
+	{"id": "players", "cvars": [],
 		"classes": ["GSSimServerTick"], "methods": [["GSSimServerTick", "activity_note"],
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
@@ -21,7 +21,7 @@ const PHASES: Array[Dictionary] = [
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
 	{"id": "shots", "cvars": [],
 		"classes": ["GSSimShots", "GSSimUnlagRing"], "methods": []},
-	{"id": "snapshots", "cvars": ["net_pack_native"],
+	{"id": "snapshots", "cvars": [],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
 

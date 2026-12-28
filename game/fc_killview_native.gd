@@ -59,10 +59,10 @@ static func available() -> bool:
 	if not _checked:
 		_checked = true
 		var have: int = ClassDB.class_get_integer_constant(CLASS, &"API") if ClassDB.class_exists(CLASS) else 0
-		_ok = have == API and KillPov.SIZE == GSKillViewRing.AUX and GSKillViewRing.native_track_available()
+		_ok = have == API and KillPov.SIZE == GSKillViewRing.AUX and ClassDB.class_exists(GSKillViewRing.NATIVE_TRACK_CLASS)
 		_loans = GSAddonApi.build_level("gs_weapon") >= GSW_LEVEL
 		if not _ok:
-			GSLog.warn(CHANNEL, "the kill view needs %s API %d (have %d) and %s; the script builds the kill view's samples" % [CLASS, API, have, GSKillViewRing.NATIVE_TRACK_CLASS])
+			GSLog.warn(CHANNEL, "the kill view needs %s API %d (have %d) and %s; no kill view samples are built" % [CLASS, API, have, GSKillViewRing.NATIVE_TRACK_CLASS])
 	return _ok
 
 

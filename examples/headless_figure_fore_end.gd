@@ -19,8 +19,8 @@ const PALM_SEAT := 0.7
 ## handguard; 0.045 to 0.069 m before the palm was seated).
 const MAX_TIPS_AHEAD_M := 0.03
 ## The farthest a drawn boot (Foot.L/R) may be off its shin's end (FC judge D3: a boot stretched into a flipper, 0.16 to
-## 0.23 m): gs-player-char's stretch cap plus a millimetre; a planted boot keeps its own 0.02 to 0.03 m.
-const MAX_FEET_GAP_M := GSHumanoidLegs.FOOT_STRETCH + 0.001
+## 0.23 m): gs-sim-figure's FOOT_STRETCH (0.04) plus a millimetre; a planted boot keeps its own 0.02 to 0.03 m.
+const MAX_FEET_GAP_M := 0.041
 ## The most a knee may bow outward off its hip-to-ankle line, sideways (metres): judge round 27 D3 saw the military
 ## run frog-legged, knees far outside the hips over feet held together.
 const MAX_KNEE_OUT_M := 0.06
@@ -37,6 +37,19 @@ var suite: GSGameCheckSuite
 
 func _init(p_suite: GSGameCheckSuite) -> void:
 	suite = p_suite
+
+
+## The largest gap between a foot control and the end of its leg as drawn now (skeleton space, metres).
+func _feet_gap(sk: Skeleton3D) -> float:
+	var gap := 0.0
+	for names: Array in GSHumanoidLegs.LEGS:
+		var lower := sk.find_bone(names[1])
+		var foot := sk.find_bone(names[2])
+		if lower < 0 or foot < 0:
+			continue
+		var end_local := sk.get_bone_global_rest(lower).affine_inverse() * sk.get_bone_global_rest(foot).origin
+		gap = maxf(gap, (sk.get_bone_global_pose(lower) * end_local).distance_to(sk.get_bone_global_pose(foot).origin))
+	return gap
 
 
 func run(target: FcPlayer) -> void:
@@ -86,7 +99,7 @@ func run(target: FcPlayer) -> void:
 				var palm := support_palm(sk)
 				var gap := palm.distance_to(_fore_end(held))
 				ahead = maxf(ahead, _tips_ahead(sk, held))
-				feet = maxf(feet, fig.legs.feet_gap(sk))
+				feet = maxf(feet, _feet_gap(sk))
 				splay = maxf(splay, _knee_out(sk))
 				worst = maxf(worst, gap)
 				pelvis = minf(pelvis, _hip_share(sk))

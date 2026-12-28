@@ -93,7 +93,7 @@ func record(time: float) -> void:
 	# gs-sim keeps only the ring's aux: the killcam bodies read theirs when they ask (KillPov.aux_of_tick).
 	var cursor := Vector2(0.5, 0.5)
 	var left: Variant = null
-	if ask_due_only and GSKillViewRing.cache_newest and FcKillViewNative.available():
+	if ask_due_only and FcKillViewNative.available():
 		left = _native.take(game, _turns, _turn, time, ring, cursor)
 	for p: FcPlayer in game.call(&"players") if left == null else left:
 		if _turns > 1 and posmod(p.player_id, _turns) != _turn:

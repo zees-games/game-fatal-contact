@@ -330,18 +330,16 @@ func _parity_sound(car: Object) -> void:
 	var sounds: Dictionary = car.def.meta["audio"]
 	sounds["rotor"] = sounds["engine_idle"]
 	var both: Array = []
-	for native: bool in [true, false]:
-		script.native_mix = native
+	for _i in 2:  # gs-vehicle has no script mixer any more: two native ones must play the same
 		var audio: Node3D = script.new()
 		add_child(audio)
 		audio.global_position = car.node.global_position
 		audio.setup(car.def)
 		audio.set_ground(&"road")
 		both.append(audio)
-	script.native_mix = true
 	sounds.erase("rotor")
 	_check(both[0]._loops[7] != null, "the lent rotor loads")
-	_check(both[0]._mix != null and both[1]._mix == null, "vehicle sound mixes native by default")
+	_check(both[0]._mix != null and both[1]._mix != null, "vehicle sound mixes native")
 	var differ := PackedStringArray()
 	for step: Array in [[0.0, 0.0, false], [0.0, 1.0, true], [6.0, 1.0, true], [18.0, 1.0, true], [30.0, 0.2, true], [4.0, 0.0, false]]:
 		for i in 8:
@@ -355,7 +353,7 @@ func _parity_sound(car: Object) -> void:
 				if a.playing != b.playing or (a.playing and not (is_equal_approx(a.volume_db, b.volume_db) and is_equal_approx(a.pitch_scale, b.pitch_scale))):
 					differ.append("%s loop %d: %s %.3f %.3f, %s %.3f %.3f" % [step, loop, a.playing, a.volume_db, a.pitch_scale, b.playing, b.volume_db, b.pitch_scale])
 	_check(differ.is_empty() and both[0].played == both[1].played and not both[0].played.is_empty(),
-		"and plays what the script plays", "%s %s %s" % [both[0].played, both[1].played, differ.slice(0, 4)])
+		"and two mixers play the same", "%s %s %s" % [both[0].played, both[1].played, differ.slice(0, 4)])
 	for audio: Node3D in both:
 		audio.free()
 	await _ticks(1)

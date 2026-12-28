@@ -74,14 +74,14 @@ func _run() -> void:
 	else:
 		_check(_drove == 0, "no GSSimSurfPilot in this build, every pilot is the script's")
 	_check(_vetoes > 0, "and some were vetoed (%d ticks tried)" % _vetoes)
-	print("  cost  rides with the look-ahead in script %.1f ms, native %.1f ms, the whole pilot native %.1f ms (%d ticks)"
+	print("  cost  the three rides %.1f ms, %.1f ms, %.1f ms (%d ticks)"
 		% [_usec[0] / 1000.0, _usec[1] / 1000.0, _usec[2] / 1000.0, _drove])
 	_done()
 	_report_sections(_entered, _completed, SECTIONS, CHECKS)
 
 
-## Rides [param edge] from [param offset] beside its lip three times: in script, with native look-aheads, and with
-## the whole pilot native (where the library has it): [ran natively, the same].
+## Rides [param edge] from [param offset] beside its lip three times: [ran natively, the same]. gs-bot no longer has a
+## script look-ahead or pilot to compare with, so the three rides only show that a ride repeats.
 func _compare(edge: FcSurf.Edge, offset: Vector3) -> Array:
 	var riders: Array[GSBotSurfPilot] = []
 	var states: Array[GSFpsState] = []
@@ -93,8 +93,6 @@ func _compare(edge: FcSurf.Edge, offset: Vector3) -> Array:
 		rider.sim = _surf._sim_for(edge, controller)
 		rider.tracking = false
 		rider.score = edge.course.score
-		rider.native_ahead = way > 0
-		rider.native_drive = way == 2
 		rider.reset()
 		riders.append(rider)
 		states.append(controller.state.duplicate_state())

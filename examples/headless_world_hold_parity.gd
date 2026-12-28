@@ -115,7 +115,7 @@ func _pass(batch: bool) -> Array:
 		var row: Array = []
 		for i in bodies.size():
 			var held: Node = helds[i]
-			if batch and int(held.get(&"_batch_slot")) >= 0:
+			if batch and int(held.get(&"_awake_slot")) >= 0:
 				_slotted = true
 			if batch:
 				if float(held.get(&"_reload_blend")) > 0.0:
