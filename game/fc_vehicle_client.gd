@@ -166,8 +166,6 @@ func _process(delta: float) -> void:
 func leave() -> void:
 	_held.clear()
 	_hud.show_state(_held)
-	if client.player != null:
-		client.player.chase_view = false
 	if _inside == 0:
 		return
 	_inside = 0
@@ -322,34 +320,31 @@ func _boom(at: Vector3, sound: AudioStream) -> void:
 ## A rider inside a closed hull is not drawn.
 # hot-script: node visibility flags, client only
 func _show_bodies(vehicles: Object) -> void:
+	# Every frame, so it cannot outlive the seat: a rider can leave before the body it asks for is built.
+	if client.player != null:
+		client.player.chase_view = false
 	for id: int in vehicles.seated:
 		var player = client.game.player_for(id)
-		if player == null:
-			continue
 		var held: Dictionary = vehicles.seated[id]
 		var vehicle: Object = vehicles.find(held.vehicle)
-		if vehicle == null:
+		if player == null or vehicle == null:
 			continue
-		var shown: bool = not vehicles.closed_of(vehicle.def)
-		if player == client.player:
-			shown = shown and _camera.mode == _camera.THIRD
-			# Before the body is asked for: with the own body off, the player only builds one when this says it is seen.
-			player.chase_view = shown and player.is_alive()
+		var shown: bool = not vehicles.closed_of(vehicle.def) and (player != client.player or _camera.mode == _camera.THIRD)
+		# Before the body is asked for: with the own body off, the player only builds one when this says it is seen.
+		player.chase_view = shown and player == client.player and player.is_alive() and vehicle.node != null and client._death_eyes == null
 		if player.body_mesh == null:
 			continue
-		# A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
 		_bodies[id] = true
-		if not player.is_alive():
-			continue
-		player.body_mesh.visible = shown
-		if shown:
-			_pose_rider(id, player, vehicle, held.seat)
+		# A dead rider's body is the ragdoll's to hide: showing it here leaves a corpse sitting in the seat.
+		if player.is_alive():
+			player.body_mesh.visible = shown
+			if shown:
+				_pose_rider(id, player, vehicle, held.seat)
 	for id: int in _bodies.keys():
 		if vehicles.seated.has(id):
 			continue
 		var player = client.game.player_for(id)
 		if player != null and player.body_mesh != null:
-			player.chase_view = false
 			player.set_riding(&"")
 			player.body_mesh.position = Vector3.ZERO
 			# Held until the respawn: with no ragdoll, nothing else would show a body hidden in a closed hull.
@@ -368,9 +363,7 @@ func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) 
 		return
 	var pose: StringName = Input_.seat_pose(seat)
 	player.set_riding(pose)
-	var drop := 0.0
-	if pose != &"stand" and player.figure != null:
-		drop = player.figure.seat_height()
+	var drop: float = player.figure.seat_height() if pose != &"stand" and player.figure != null else 0.0
 	var facing := float(seat.meta.get("facing_deg", 0.0))
 	var gun: Hands = null
 	if (seat.may_fire and not seat.drives or seat.meta.has("grips")) and player.figure != null:

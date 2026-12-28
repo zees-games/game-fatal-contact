@@ -662,6 +662,7 @@ func _test_helicopter() -> void:
 		gunner.attach_body_mesh(Color.WHITE, FcAvatars.stock_avatar(&"nine"))
 	view._show_bodies(veh)
 	_check(gunner.body_mesh.visible, "the door gunner is drawn in his seat")
+	_check_chase_view(view, gunner)
 	# Instant respawn is the default: a wait, so that the death can still be seen two ticks later.
 	var wait: float = game.match_node.rules.respawn_delay_sec
 	game.match_node.rules.respawn_delay_sec = 5.0
@@ -689,6 +690,24 @@ func _test_helicopter() -> void:
 	_put(SHOOTER, heli.position() - heli.node.global_basis.x * 2.5)
 	_check(veh.board(next, heli, &"gunner"), "and another takes it")
 	game.combat.trace = kept
+
+
+## The gunner as the player at this keyboard: his body follows the camera he rides with.
+func _check_chase_view(view: Node, gunner: Node) -> void:
+	view.client = {"game": game, "player": gunner, "_death_eyes": null}
+	view._camera.mode = view._camera.FIRST
+	view._show_bodies(game.vehicles)
+	_check(not gunner.chase_view and not gunner.body_mesh.visible, "his own eyes do not see his body")
+	view._camera.mode = view._camera.THIRD
+	view._show_bodies(game.vehicles)
+	_check(gunner.chase_view and gunner.body_mesh.visible, "his own chase camera does")
+	# Left before a body was built: nothing but the frame's own reset takes the view back.
+	var walker := game.player_for(SHOOTER)
+	walker.chase_view = true
+	view.client.player = walker
+	view._show_bodies(game.vehicles)
+	_check(not walker.chase_view, "on foot the chase view is over")
+	view.client.player = null
 
 
 func _shoot(target: Vector3, from_side: Vector3, distance: float) -> void:
