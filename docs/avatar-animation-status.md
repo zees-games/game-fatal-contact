@@ -60,7 +60,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | --- | --- | --- | --- |
 | Holding: rifle, smg, pistol, shotgun | not ready | rifle, smg and shotgun carried at chest to chin, clear of the face from the side; pistol held out two-handed below the eyes; upper body frozen when running (current-main gallery) | arms |
 | Holding: sniper | not ready | thin, held out at the chest with arms extended, upper body frozen when running (current-main gallery) | arms, body |
-| Holding: minigun, launcher | not ready | minigun hip-held, hanging low with the hands above it; launcher tube on the shoulder passes through the side of the head (current-main gallery) | arms |
+| Holding: minigun, launcher | not ready | not fixed. Minigun held by its top handle hangs low, worse crouched; support hand sits about 0.1 figure units inboard of the fore_end point on both (probe, 2026-12-27); launcher tube passes the head side | arms |
 | Aim pitch up and down | not ready | head tilts, but looking up the rifle stays level; looking down the gun drops and the head bows (current-main gallery) | body, arms |
 | Aim down sights | not ready | rifle only rises to about chin or shoulder, never to the eye (current-main gallery) | arms |
 | Draw and switch | not ready | rifle to pistol and back now filmed: the gun lowers to the hip and the other comes up; no stow to the back visible (current-main gallery) | arms |
@@ -73,9 +73,9 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | Reload: lmg | not ready | no motion in the first 5 s of the live clip; the rest was not viewed | arms |
 | Crouched reload | not ready | crouched, gun low, hand works; detail not judged (current-main gallery) | arms |
 | Gun bash (pistol, smg, sniper, minigun) | not ready | no third-person animation in the live match | arms |
-| Knife slash and stab | not ready | small arm-only move from a squat, no torso; other arm splayed | arms |
-| Punch | not ready | arms flap out sideways, no forward punch | arms |
-| Frag throw and knife throw | not ready | wind-up reads, but the arm only drops to chest height with no torso turn; both throws look identical | arms |
+| Knife slash and stab | not ready | replicated and posed natively (GSSimFigureStrike, gs-sim API 224) with torso turn; not yet rendered or judged. Before: small arm-only move from a squat | arms |
+| Punch | not ready | replicated and posed natively (API 224); not yet rendered or judged. Before: arms flap out sideways | arms |
+| Frag throw and knife throw | not ready | two separate native strokes (API 224); not yet rendered or judged. Before: arm drops to chest height, both throws identical | arms |
 
 ## Seats and emotes
 

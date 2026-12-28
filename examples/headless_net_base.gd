@@ -84,6 +84,8 @@ var _drop_down := 0
 var _drop_up := 0
 ## A peer that bashes instead of firing; 0 for none.
 var _bashing_peer := 0
+## Peer 2 takes this slot and attacks with it (a knife, a grenade); 0 for none.
+var _using_slot := 0
 var _joins: Array[PackedByteArray] = []
 var _progress_dir := ""  # the per-process achievement folder, see _make_game
 
@@ -362,7 +364,10 @@ func _commands_for(peer_id: int, tick: int) -> Array:
 	var fire := GSWeaponCommand.new()
 	fire.slot = 2
 
-	if peer_id == _bashing_peer:
+	if peer_id == 2 and _using_slot != 0:
+		fire.slot = _using_slot
+		fire.set_button(GSWeaponCommand.BUTTON_ATTACK, tick % 32 < 4)
+	elif peer_id == _bashing_peer:
 		fire.set_button(GSWeaponCommand.BUTTON_ALT, tick % 4 < 2)
 	elif tick % 8 == 0:
 		fire.set_button(GSWeaponCommand.BUTTON_ATTACK, true)

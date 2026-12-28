@@ -316,8 +316,9 @@ func _figure_bashes() -> bool:
 ## A use of what the hand holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
 # hot-script: hook a strike, once per use of the weapon
 func _strike_figure() -> void:
-	if _figure_throws:
-		figure.throw_release()
+	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
+	if _figure_throws or used == AwWeaponNet.KIND_THROW:
+		_throw_figure()
 	elif _figure_hold() == HOLD_GUN:
 		if figure.has_method(&"bash"):  # perf-lint: allow dynamic_call an older gs-player-char has no gun bash
 			figure.call(&"bash")  # perf-lint: allow dynamic_call once per strike
@@ -693,6 +694,13 @@ static func _apply_queued_anim() -> void:
 	_q_anim_drawn.fill(null)
 
 
+## What the hand holds leaves it, on the figure: a blade is flicked from the ear, a grenade lobbed.
+# hot-script: hook a throw, told once per use
+func _throw_figure() -> void:
+	figure.set(&"throws_blade", not _figure_throws)  # perf-lint: allow dynamic_call an older gs-player-char throws all alike
+	figure.throw_release()
+
+
 ## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away
 ## from the hand (a throw), not on a cancel (a death or a switch leaves it in hand or the figure's own reset).
 func _animate_windup() -> void:
@@ -703,7 +711,7 @@ func _animate_windup() -> void:
 	if hands != null:
 		hands.on_windup(windup)
 	if _windup_was >= 0.0 and windup < 0.0 and is_alive():
-		figure.throw_release()
+		_throw_figure()
 		# The owner's knife leaves on the server, so no throw outcome reaches the hands; the release plays from here.
 		if hands != null and hands.has_method(&"on_throw"):
 			hands.call(&"on_throw")

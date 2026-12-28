@@ -309,6 +309,7 @@ func _test_weapons_over_the_wire() -> void:
 	_test_launch_flies_on_client(own)
 	_test_switch_keeps_counts(own)
 	_test_bash_reaches_watchers(own, seen)
+	_test_blade_and_throw_reach_watchers(seen)
 	_done()
 
 
@@ -327,6 +328,24 @@ func _test_bash_reaches_watchers(own: FcPlayerNet, seen: FcPlayerNet) -> void:
 		"a gun bash reaches the watcher as a swing",
 		"seq %d then %d, kind %d" % [before, seen.player.mirror_fire_seq, seen.player.mirror_fire_kind]
 	)
+
+
+## A knife's slash and a grenade's throw are the server's too: the watcher's counter moves with their kinds.
+func _test_blade_and_throw_reach_watchers(seen: FcPlayerNet) -> void:
+	var arsenal: GSWeaponArsenal = _server_bridge.behaviour_for(11).player.arsenal
+	for row: Array in [[AwWeaponIds.SLOT_MELEE, AwWeaponNet.KIND_SWING, "a knife slash"], [AwWeaponIds.thrown_slot(), AwWeaponNet.KIND_THROW, "a grenade throw"]]:
+		var carried := int(row[0]) in arsenal.slots()
+		_check(carried, "the server's player carries %s's weapon" % row[2], str(arsenal.slots()))
+		if not carried:
+			continue
+		_using_slot = row[0]
+		var before := seen.player.mirror_fire_seq
+		var reached := false
+		for i in TICK_RATE * 3:
+			_pump(1)
+			reached = reached or (seen.player.mirror_fire_seq != before and seen.player.mirror_fire_kind == int(row[1]))
+		_using_slot = 0
+		_check(reached, "%s reaches the watcher" % row[2], "seq %d then %d, kind %d, holding %s" % [before, seen.player.mirror_fire_seq, seen.player.mirror_fire_kind, seen.player.mirror_weapon])
 
 
 ## A snapshot from before the owner's predicted switch still counts the gun they put away: it must not be
