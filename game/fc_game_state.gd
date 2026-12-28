@@ -674,7 +674,7 @@ var _unlag_asked := false
 var shot_rewind_log_sec: float = 30.0
 ## How each hitscan rewind stood a target, by key: target (its own pair, blended), target_ahead (its own pair, run on past the newer), target_held (past the extrapolation limit, held at the newer), bracket (the shared pair), ring (the server's own tick),
 ## eased (a target's own pair with the client's resume ease added), refused_ease (over [member shot_ease_max]), held (a repeated command: its pairs no longer name what was drawn), refused_span (over [member shot_bracket_max_span]), refused_view (the view tick outside the pair), unrecorded (no ring entry: not rewound, logged), bullet (a bullet's or projectile's rewind, the ring),
-## late_fired (a tap whose command came after its tick was simulated, fired on the next command: FcNetBridge.take_late_fire), late_dropped (one older than FcNetBridge.late_fire_max_ticks: not fired, logged).
+## late_fired (a tap whose command came after its tick was simulated, fired on the next command: GSSimFcLateFires), late_dropped (one older than FcNetBridge.late_fire_max_ticks: not fired, logged).
 var shot_rewind_counts: Dictionary[StringName, int] = {}
 
 ## `sv_shot_debug`: logs one line per human hitscan shot (tick, view tick, ray, the nearest rewound target with how it was

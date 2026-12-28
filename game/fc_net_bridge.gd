@@ -167,7 +167,7 @@ func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> Packe
 ## copies until the server could no longer fire them ([method late_fire_max_ticks] old). Five copies of a tick are
 ## five packets; when all five are lost, or a stall sends the next packet after they are out of the window, the tap
 ## the client drew never reached the server. The server keeps the first copy of each tick it sees
-## ([method _note_late_fires] and the input buffer both skip a tick already seen), so a resend fires nothing twice.
+## ([code]GSSimFcLateFires.note[/code] and the input buffer both skip a tick already seen), so a resend fires nothing twice.
 var _input_batch: Object = ClassDB.instantiate(&"GSSimInputBatch")
 ## The most taps one packet carries: the batch's four-bit count less the copies.
 const RESENT_TAPS_MAX := 15 - INPUT_COPIES
@@ -360,7 +360,8 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
 	# late, and the arrival lead is measured on the packet's own command only. A resend seen
 	# first here was in a lost packet, and measuring it made the client's clock jump under loss.
 	var buffer := net.input_buffer_for(peer_id)
-	_note_late_fires(peer_id, buffer, batch)
+	# native-twin: GSSimFcLateFires.note
+	late_shots.note(self, peer_id, buffer, batch)
 	var overflow_before := _input_overflow(buffer)
 	# Only a push that can overflow keeps the commands it may drop (the buffer's own array, copied by reference).
 	var before: Array = buffer.since(buffer.last_consumed_tick() + 1) if buffer.size() + batch.size() > buffer.capacity else []
@@ -369,7 +370,7 @@ func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
 	# stalled 3 s let the client run 132 ticks ahead and the tap the client drew vanished without a "fire refused" line.
 	var overflow := _input_overflow(buffer)
 	if overflow > overflow_before:
-		_note_overflow_fires(peer_id, buffer, before, batch)
+		late_shots.overflow(self, peer_id, buffer, before, batch)
 	if overflow > overflow_before and game != null and game.shot_debug:
 		GSLog.warn(game.CHANNEL, "shot debug input overflow", {"peer": peer_id, "dropped": overflow - overflow_before,
 			"total": overflow, "capacity": buffer.capacity, "consumed": buffer.last_consumed_tick(), "taps_queued": overflow_fires_queued})

@@ -637,7 +637,7 @@ func _on_resolved(shot: GSShot) -> void:
 	for d: GSDamage in shot.damages:
 		if d.victim == _target and not d.refused:
 			hit = true
-	# The tap this is: a late shot (FcNetBridge.take_late_fire) fires on a later tick than its
+	# The tap this is: a late shot (GSSimFcLateFires) fires on a later tick than its
 	# command's, so it is the newest tap not yet resolved within the late-fire window before it.
 	var tap := shot.tick
 	if not _drawn_for.has(tap):

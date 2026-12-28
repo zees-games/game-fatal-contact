@@ -351,11 +351,7 @@ game/fc_net_bridge_events.gd::_event_to::unported_gdscript	2
 game/fc_net_bridge_events.gd::_heard::unported_gdscript	4
 game/fc_net_bridge_events.gd::encode_event::unported_gdscript	8
 game/fc_net_bridge_events.gd::send_event::unported_gdscript	11
-game/fc_net_bridge_late.gd::_count_late_fire::unported_gdscript	6
-game/fc_net_bridge_late.gd::_held_since::unported_gdscript	5
 game/fc_net_bridge_late.gd::late_fire_max_ticks::unported_gdscript	3
-game/fc_net_bridge_late.gd::take_late_fire::unported_gdscript	28
-game/fc_net_bridge_late.gd::take_late_release::unported_gdscript	21
 game/fc_net_bridge_link.gd::_hull_view::unported_gdscript	11
 game/fc_net_bridge_link.gd::_send_held::unported_gdscript	7
 game/fc_net_bridge_link.gd::_view_older::unported_gdscript	8
