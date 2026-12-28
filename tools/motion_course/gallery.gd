@@ -239,6 +239,7 @@ func _step(name: String, t: float) -> void:
 		_figure.call(&"swing", &"stab")
 		_model.call(&"swing")
 	if _pressed(c, "do_throw"):
+		_figure.set(&"throws_blade", _weapon == &"knife")  # as the game does: a frag is lobbed, not flicked
 		_figure.call(&"throw_release")
 		_model.call(&"throw")
 	if _pressed(c, "do_flinch"):

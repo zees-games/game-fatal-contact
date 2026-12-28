@@ -13,6 +13,7 @@ No row is `ready`. No row is `unseen` either: each was looked at on at least one
 | Live course | baseline `e7d162b9`, a real match: `clean1` course segments and `weapons` | `~/footage/motion_course/2026-12-26-baseline-e7d162b9/` |
 | Live course, RTX 3090 Ti | `d2685585` package without the capture fixes below (job `j261227-3050b8e397cb`), 72 clips at 1080p | `~/footage/motion_course/2026-12-27-desktop-prefix/` |
 | Gallery | `d2685585`, one bot, one sheet per clip (53 sheets), no map, vehicle, ladder or water drawn | `~/footage/motion_course/2026-12-27-gallery-d2685585/` |
+| Melee and throws (melee2) | 2026-12-28 gallery before and after, live knife, pistol and smg; needs gs-sim API 235 and the matching gs-player-char | `~/footage/motion_course/2026-12-28-melee2/` |
 
 Gallery sheets were judged from 8 samples per clip on the front and side views. Not looked at: the back and head-follow views of the gallery, `clean2`, `lag1`, `lag2`, the first-person and most follow views of the course, the team bodies (SWAT and military; the footage is the stock person FFA draws), and death or gibs on the gallery beyond one ragdoll fall. Of the 3090 Ti set, only the side views and the death and hit clips.
 
@@ -72,10 +73,10 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | Reload: bullpup, revolver (live course) | not ready | hands return to face height mid-reload, magazine barely visible | arms |
 | Reload: lmg | not ready | no motion in the first 5 s of the live clip; the rest was not viewed | arms |
 | Crouched reload | not ready | crouched, gun low, hand works; detail not judged (current-main gallery) | arms |
-| Gun bash (pistol, smg, sniper, minigun) | not ready | no third-person animation in the live match | arms |
-| Knife slash and stab | not ready | replicated and posed natively (GSSimFigureStrike, gs-sim API 224) with torso turn; not yet rendered or judged. Before: small arm-only move from a squat | arms |
-| Punch | not ready | replicated and posed natively (API 224); not yet rendered or judged. Before: arms flap out sideways | arms |
-| Frag throw and knife throw | not ready | two separate native strokes (API 224); not yet rendered or judged. Before: arm drops to chest height, both throws identical | arms |
+| Gun bash (pistol, smg, sniper, minigun) | not ready | now shows in third person, live match too (pistol, smg): wind-up, torso and pelvis drive in, settle. Open: at the peak the support arm stretches past the fore-end on smg (the short left arm cannot reach a long gun's swing), no lead-foot step, sleeve flange shows behind the shoulder, minigun hands hidden by the model (melee2) | arms, rig |
+| Knife slash and stab | not ready | weight now shifts over planted feet with anticipation and follow-through (melee2 gallery; side view of a live match). Open: sleeve flange pokes out detached behind the shoulder, the open off hand lies across the body, no step | arms, rig |
+| Punch | not ready | hips and torso now drive it (melee2 gallery). Open: open hand, not a fist, crossing in front of the chest; sleeve flange; no live-match punch filmed | arms, rig |
+| Frag throw and knife throw | not ready | frag now has a wind-up, weight transfer and follow-through, distinct from the knife flick (melee2 gallery). Open: sleeve flange, no step; no live-match throw filmed | arms, rig |
 
 ## Seats and emotes
 
