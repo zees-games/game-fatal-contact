@@ -461,13 +461,11 @@ func _presence() -> GSObjectivePresence:
 	# counts_in) instead of three callables per player; same answer as the above.
 	if GSAddonApi.build_level("gs_objective") >= LIVING_LEVEL:
 		presence.set(&"living_fn", _living)
-	var feeds := GSAddonApi.build_level("gs_objective") >= FEED_LEVEL
-	if feeds:
+	if GSAddonApi.build_level("gs_objective") >= FEED_LEVEL:
 		_feed.game = game
 		presence.set(&"feed_fn", _feed_living)
 	if layout == CTF and GSAddonApi.build_level("gs_objective") >= FcObjectiveFeed.LEVEL:
 		presence.set(&"flag_step_fn", _step_flags)
-	FcSideLoops.apply_objectives(feeds and layout != CTF)
 	return presence
 
 
