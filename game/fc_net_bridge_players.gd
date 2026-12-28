@@ -285,11 +285,11 @@ func ensure_game_ticked(tick: int) -> void:
 	_tick_killview()
 	FcFrameProbe.add(&"srv_killview", t_kv)
 
-	# The toys where the physics left them, before the snapshot: a toy's own `_net_simulate`
-	# can run before the player whose turns this tick.
+	# The toys where the physics left them, after every player's turn and before the snapshot.
 	var t_pull := Time.get_ticks_usec()
-	for behaviour: FcToyNet in _toy_nets:
-		behaviour.pull()
+	var mirror := FcNpcNet.mirror()
+	if mirror != null:
+		mirror.call(&"pull_list", _toy_nets)  # perf-lint: allow dynamic_call one call a tick
 	FcNpcNet.pull_all(_monster_nets)
 	FcFrameProbe.add(&"srv_pulls", t_pull)
 
