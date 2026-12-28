@@ -120,7 +120,8 @@ func _round_in_hand(target: FcPlayer, fig: Node3D, held: AwWorldModel, sk: Skele
 				var shell := held.get(&"_round") as Node3D
 				if i < SETTLE or shell == null or not shell.is_visible_in_tree():
 					continue
-				var mid := AwWorldModel.ROUND_HELD_ROCKET if held.get(&"_round_part") == &"rocket" else AwWorldModel.ROUND_HELD_GRENADE
+				# The gun's own holding point: a modelled rocket is not named "rocket" and was measured as a grenade, 0.155 m low.
+				var mid := float(held.call(&"_round_held", 0.0))
 				var gap := _off_round(held, shell, mid, FigureForeEnd.support_palm(sk))
 				drawn += 1
 				sum += gap

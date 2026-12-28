@@ -58,10 +58,14 @@ func _profiles(game: FcGame, pool: FcBotLoadouts) -> void:
 	var unfit: Array[String] = []
 	var primaries := {}
 	for kit in pool.kits:
-		var loadout := FcBotLoadouts.build(kit, game.loadouts, game._loadout_key(FcGame.BOT_SESSION_BASE))
 		for slot: StringName in kit.items:
-			if loadout.item_in(slot) != kit.items[slot]:
-				unfit.append("%s.%s=%s" % [kit.id, slot, kit.items[slot]])
+			for item: StringName in kit.pools.get(slot, [kit.items[slot]]):
+				var one := FcBotLoadouts.Kit.new()
+				one.items = kit.items.duplicate()
+				one.items[slot] = item
+				var loadout := FcBotLoadouts.build(one, game.loadouts, game._loadout_key(FcGame.BOT_SESSION_BASE))
+				if loadout.item_in(slot) != FcContent.Roles.stand_in(item):
+					unfit.append("%s.%s=%s" % [kit.id, slot, item])
 		primaries[kit.items.get(&"primary", &"")] = true
 	_check(unfit.is_empty(), "no profile item is replaced by the rules", ", ".join(unfit))
 	_check(primaries.size() >= 8, "the kits carry at least eight different primaries", "%d" % primaries.size())
@@ -96,14 +100,16 @@ func _distribution(pool: FcBotLoadouts) -> void:
 	_section("draws follow the profile weights")
 	var counts := _count(pool, "")
 	var total := 0.0
+	var weights := {}
 	for kit in pool.kits:
 		total += kit.weight
+		weights[kit.id] = float(weights.get(kit.id, 0.0)) + kit.weight
 	var off: Array[String] = []
-	for kit in pool.kits:
-		var share := float(counts.get(kit.id, 0)) / DRAWS
-		if absf(share - kit.weight / total) > SHARE_SLACK:
-			off.append("%s %.3f vs %.3f" % [kit.id, share, kit.weight / total])
-	_check(counts.size() == pool.kits.size(), "every kit is drawn", "%d of %d" % [counts.size(), pool.kits.size()])
+	for id: StringName in weights:
+		var share := float(counts.get(id, 0)) / DRAWS
+		if absf(share - weights[id] / total) > SHARE_SLACK:
+			off.append("%s %.3f vs %.3f" % [id, share, weights[id] / total])
+	_check(counts.size() == weights.size(), "every kit is drawn", "%d of %d" % [counts.size(), weights.size()])
 	_check(off.is_empty(), "each kit's share is within %.3f of its weight's" % SHARE_SLACK, ", ".join(off))
 	_done()
 
@@ -121,7 +127,10 @@ func _restricted(pool: FcBotLoadouts) -> void:
 	FcBotLoadouts.mode = "no_such_kit"
 	_check(pool.draw_kit(1) == null, "a list naming no kit draws nothing, so the bot keeps the default loadout")
 	FcBotLoadouts.mode = "ALL"
-	_check(_count(pool, "").size() == pool.kits.size(), "'ALL' is every kit again")
+	var ids := {}
+	for kit in pool.kits:
+		ids[kit.id] = true
+	_check(_count(pool, "").size() == ids.size(), "'ALL' is every kit again")
 	_done()
 
 
@@ -168,9 +177,9 @@ func _spawned(game: FcGame) -> void:
 		var carried := _carried(bot.arsenal)
 		for slot: StringName in kit.items:
 			# Gear (armour) is worn, not carried in the arsenal.
-			if slot != &"gear" and not carried.has(kit.items[slot]):
-				wrong.append("%s lacks %s" % [kit.id, kit.items[slot]])
-		if held == null or held.id() != kit.items.get(&"primary", &""):
+			if slot != &"gear" and _any_of(carried, kit.pools.get(slot, [kit.items[slot]])) == &"":
+				wrong.append("%s lacks %s" % [kit.id, kit.pools.get(slot, [kit.items[slot]])])
+		if held == null or not _ids(kit.pools.get(&"primary", [kit.items[&"primary"]])).has(held.id()):
 			wrong.append("%s holds %s" % [kit.id, held.id() if held != null else &"nothing"])
 	_check(wrong.is_empty(), "every bot carries its whole kit and holds its primary", "; ".join(wrong))
 	_check(kinds.size() >= 4, "%d bots spawn with at least four different kits" % SPAWNED, str(kinds.keys()))
@@ -253,7 +262,8 @@ func _fight() -> void:
 			var key := "%d/%s" % [id, slot.id()]
 			if mags.has(key) and slot.magazine < int(mags[key]):
 				fired[slot.id()] = true
-				if not _kit_of(game, bot).items.values().has(slot.id()):
+				var kit := _kit_of(game, bot)
+				if not kit.items.keys().any(func(s: StringName) -> bool: return _ids(kit.pools.get(s, [kit.items[s]])).has(slot.id())):
 					stray.append(String(slot.id()))
 			mags[key] = slot.magazine
 		if fired.has(&"smg") and i > 10 * TICK_RATE:
@@ -347,12 +357,27 @@ func _bare_fittings(game: FcGame) -> String:
 			continue
 		for gun: Variant in kit.attachments:
 			var slot := _slot_of(bot.arsenal, StringName(str(gun)))
+			# A pool's other guns are not this bot's.
+			if slot == 0:
+				continue
 			var fitting := bot.arsenal.fitting_at(slot)
 			var mounts: Dictionary = kit.attachments[gun]
 			for mount: Variant in mounts:
 				if fitting.attachment_on(StringName(str(mount))) != StringName(str(mounts[mount])):
 					missing.append("%s %s.%s" % [kit.id, gun, mount])
 	return ", ".join(missing)
+
+
+## The weapon ids [param pool] is dealt as.
+func _ids(pool: Array) -> Array:
+	return pool.map(func(item: StringName) -> StringName: return FcContent.Roles.stand_in(item))
+
+
+func _any_of(carried: Dictionary, pool: Array) -> StringName:
+	for id: StringName in _ids(pool):
+		if carried.has(id):
+			return id
+	return &""
 
 
 func _carried(arsenal: GSWeaponArsenal) -> Dictionary:

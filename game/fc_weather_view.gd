@@ -110,6 +110,8 @@ func attach_level(owner: Node, level: Node3D) -> void:
 	_snow_on = false
 	_snow.clear()
 	_drawn = null
+	if _weather.has_method(&"rebind_sky"):  # Before gs-weather LEVEL 4 the sky is the map's.
+		_weather.call(&"rebind_sky")
 	_make_roof_layers()  # The copy is made here, under the map hold, not at the first rain.
 	_on_air_made()
 
@@ -145,6 +147,8 @@ func _on_air_changed() -> void:
 			if not applied.ok:
 				GSLog.result(&"fc.air", "drawing the weather", applied)
 			build_roofs()
+	if _weather.has_method(&"set_time_of_day"):
+		_weather.call(&"set_time_of_day", _air.hour_now(), _air.time_cycle_sec, _air.light_level)
 	var depth: float = _air.snow_depth()
 	var rate: float = _air.snow_rate()
 	if not snow_cover or (depth <= 0.0 and rate <= 0.0):

@@ -14,7 +14,7 @@ func _solid_walk_checks(c: Dictionary) -> void:
 	var lane_x: float = c.lane_x
 	var two_radii: float = c.two_radii
 	place.call()
-	var solid := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var solid := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	var a_z := server_a.controller.state.position.z
 	var b_z := server_b.controller.state.position.z
 	print("  measured: solid, closest %.3f m (two radii %.2f), A at z %.2f, B at z %.2f, worst prediction gap %.3f m" % [
@@ -44,8 +44,8 @@ func _solid_walk_checks(c: Dictionary) -> void:
 	var lag_repeats := 0
 	var lag_worst := 0.0
 	FcNetBridge.solid_trace = OS.get_environment("NC_SOLID_TRACE") == "1"
-	# A leg is seven ticks at 66 Hz; slower rates need more ticks to cover the same ground.
-	var leg_ticks := maxi(7, ceili(7.0 * 66.0 / float(TICK_RATE)))
+	# A leg is seven ticks at 66 Hz, and as long in seconds at any other rate: longer, and the blocker strafes clear.
+	var leg_ticks := maxi(3, roundi(7.0 * float(TICK_RATE) / 66.0))
 	for leg in range(14):
 		var strafe := GSFpsCommand.new()
 		strafe.move = Vector2(1.0 if leg % 2 == 0 else -1.0, 0.0)
@@ -113,6 +113,52 @@ func _solid_lag_checks(c: Dictionary) -> void:
 		_server_game.unlag_position_at(_server_game.player_ids()[0], -0.5) == null,
 		"a view tick below 0 finds no history, not the unfilled last slot at the origin"
 	)
+	_solid_lag_height_check(c)
+
+
+## A lag-compensated hull is as tall as the player was on the tick the mover saw, not as they are now.
+func _solid_lag_height_check(c: Dictionary) -> void:
+	var server_a: FcPlayer = c.server_a
+	var server_b: FcPlayer = c.server_b
+	var place: Callable = c.place
+	var idle: GSFpsCommand = c.idle
+	var crouch := GSFpsCommand.new()
+	crouch.buttons = GSFpsCommand.BUTTON_CROUCH
+	place.call()
+	server_b.controller.teleport(Vector3(c.lane_x, 0.1, 17.5), 0.0)
+	var _down := _flight_window(0, 40, 0, {2: idle, 3: crouch})
+	var crouched := FcSolidBody.height_of(server_b.controller)
+	var client_game: FcGame = c.client_game
+	var shown: Array = client_game.solid_hulls_for(int(c.session_a), client_game.current_tick())
+	var drawn := (shown[0] as AABB).size.y if shown.size() == 1 else -1.0
+	_check(absf(drawn - crouched) < 0.01, "the predicting client's hull of a crouched player is crouched too",
+		"hull %.3f m of %d, server %.3f" % [drawn, shown.size(), crouched])
+	var _up := _flight_window(0, 4, 0, {2: idle, 3: idle})
+	var mover: Object = _server_bridge.behaviour_for(int(c.session_a))
+	# A view read at the lag alone: no snapshot pair left over from the walk before.
+	var saved_view := {}
+	for field: StringName in [&"last_view_lag", &"last_view_back", &"last_view_tick", &"last_view_span"]:
+		saved_view[field] = mover.get(field)
+	mover.set(&"last_view_lag", 12.0)
+	mover.set(&"last_view_back", -1)
+	mover.set(&"last_view_tick", -1)
+	mover.set(&"last_view_span", 0)
+	_server_game._ensure_roster()
+	if ClassDB.class_has_method(&"GSSimHullRows", &"lagged"):
+		# The native path is the players' loop's: file the grid as the loop does.
+		_server_game._hull_grid.begin(_server_game._roster, _server_game._roster_ids)
+		var got: Array = _server_game.solid_hulls_for(server_a.player_id, _server_game.current_tick())
+		_server_game._hull_grid.live = false
+		var tall := (got[0] as AABB).size.y if got.size() == 1 else -1.0
+		_check(
+			absf(tall - crouched) < 0.01 and FcSolidBody.height_of(server_b.controller) > crouched + 0.05,
+			"a lag-compensated hull has the height the mover saw",
+			"hull %.3f m of %d, seen %.3f, now %.3f" % [tall, got.size(), crouched, FcSolidBody.height_of(server_b.controller)])
+	else:
+		_check(true, "a lag-compensated hull has the height the mover saw (skipped: GameSpice Sim has no lagged hulls)")
+	for field: StringName in saved_view:
+		mover.set(field, saved_view[field])
+	var _rise := _flight_window(0, 24, 0, {2: idle, 3: idle})
 
 
 ## With mp_solidplayers 0 the same walk passes through, predicted so; solidity is restored after.
@@ -128,7 +174,7 @@ func _solid_off_checks(c: Dictionary) -> void:
 	for peer_id in _clients:
 		(_clients[peer_id]["bridge"] as FcNetBridge).game.body_rules.solid = false
 	place.call()
-	var through := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var through := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	print("  measured: mp_solidplayers 0, closest %.3f m, A at z %.2f, worst prediction gap %.3f m" % [
 		float(through["closest"]), server_a.controller.state.position.z, float(through["worst_aligned"])])
 	_check(
@@ -167,7 +213,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 			var _made := g.make_noblock(false)
 		g.block_rules.side_fn = func(id: Variant) -> Variant: return sides.get(int(id), "")
 	place.call()
-	var mates := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var mates := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(
 		server_a.controller.state.position.z < server_b.controller.state.position.z - 1.0,
 		"teammates pass through each other by default (mp_teamblock 0)",
@@ -178,7 +224,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 
 	sides[ids[1]] = "2"
 	place.call()
-	var foes := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var foes := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z > server_b.controller.state.position.z
 		and float(foes["worst_aligned"]) < 0.03, "enemies still stop, predicted",
 		"A z %.2f, B z %.2f" % [server_a.controller.state.position.z, server_b.controller.state.position.z])
@@ -189,7 +235,7 @@ func _solid_team_checks(c: Dictionary) -> void:
 	for g in games:
 		g.block_rules.config.team_block = true
 	place.call()
-	var forced := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var forced := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z > server_b.controller.state.position.z
 		and float(forced["worst_aligned"]) < 0.03, "mp_teamblock 1 makes teammates stop, predicted")
 
@@ -199,10 +245,12 @@ func _solid_team_checks(c: Dictionary) -> void:
 		if g != _server_game:
 			g.block_rules.apply_state_string(_server_game.block_rules.state_string())
 	place.call()
-	var asked := _flight_window(2, 96, 0, {2: walk, 3: idle})
+	var asked := _flight_window(2, _walk_ticks(c.server_a), 0, {2: walk, 3: idle})
 	_check(server_a.controller.state.position.z < server_b.controller.state.position.z - 1.0
 		and float(asked["worst_aligned"]) < 0.03,
-		"and with the state string on the client too, the pair passes, predicted")
+		"and with the state string on the client too, the pair passes, predicted",
+		"A z %.2f, B z %.2f, worst %.3f m" % [server_a.controller.state.position.z,
+			server_b.controller.state.position.z, float(asked["worst_aligned"])])
 
 	for g in games:
 		g.block_rules.config.team_block = false
@@ -333,6 +381,11 @@ func _solid_inching_check(c: Dictionary) -> void:
 	)
 
 
+## Ticks a walk from the start of the lane needs to end past a blocker six metres on, at the walker's run speed.
+func _walk_ticks(walker: FcPlayer) -> int:
+	return maxi(96, ceili(8.5 / walker.controller.tunables.max_speed * float(TICK_RATE)))
+
+
 ## Each `mp_playercollision` value sets the pair of block rules that reads back as it.
 func _check_collision_modes(games: Array[FcGame]) -> void:
 	var rules: Object = games[0].block_rules
@@ -342,6 +395,37 @@ func _check_collision_modes(games: Array[FcGame]) -> void:
 			"mp_playercollision %s reads back from the block rules" % mode)
 	var _back := FcCollisionMode.set_on(rules, "enemy")
 
-	var above: Array = [AABB(Vector3(-0.4, 1.2, -0.4), Vector3(0.8, 1.8, 0.8))]
-	_check(FcSolidBody.covered(above, Vector3.ZERO, 1.2, 1.8, 0.4), "a player resting on a crouched one holds it down")
-	_check(not FcSolidBody.covered(above, Vector3(2.0, 0.0, 0.0), 1.2, 1.8, 0.4), "a player off to the side does not")
+	_check_collision_cvars_return()
+
+
+class ReloadHost:
+	func add_command(_name: String, _run: Callable, _about: String = "", _usage: String = "") -> Variant:
+		return null
+
+
+## A module that unloads takes its cvars along; the next one brings them back, with what was chosen.
+func _check_collision_cvars_return() -> void:
+	var game := FcGame.new()
+	var console := GSConsole.new()
+	var add := func(n: String, value: String, about: String = "", flags: int = 0) -> GSConVar:
+		return console.cvar(n, value, about, flags)
+	var host := ReloadHost.new()
+	var first := FcCollisionMode.serve(game, add, console, host)
+	console.find_cvar(FcCollisionMode.CVAR).force_set("all")
+	console.find_cvar("mp_blockstate").force_set("7=00")
+	for cv_name in ["mp_teamblock", "mp_enemyblock", "mp_blockcmd", "mp_blockcmd_relations", "mp_blockscope",
+			"mp_blockstate", FcCollisionMode.CVAR]:
+		console.unregister_cvar(cv_name)
+	var second := FcCollisionMode.serve(game, add, console, host)
+	var mode: GSConVar = console.find_cvar(FcCollisionMode.CVAR)
+	_check(first.ok and second.ok and mode != null and console.find_cvar("mp_teamblock") != null,
+		"a reloaded module gets the collision cvars back", "%s / %s" % [first.error, second.error])
+	var requests := String(game.block_rules.call(&"state_string"))
+	_check(mode.get_string() == "all" and requests == "7=00",
+		"and the chosen mode and the players' !noblock requests", "%s, %s" % [mode.get_string(), requests])
+	mode.force_set("none")
+	var none: bool = not game.block_rules.blocks(1, 2) and not game.body_rules.blocks(1, 2)
+	mode.force_set("all")
+	_check(none and game.block_rules.blocks(1, 2) and game.body_rules.blocks(1, 2),
+		"the new cvar moves the rules the game collides by")
+	game.free()

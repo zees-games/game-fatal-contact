@@ -18,6 +18,24 @@ static var avatar_unit_metres: float = 0.01905
 static var avatar_crouch_zone_lift_units: float = 4.0
 ## Width and depth of the drawn figure relative to its natural build (`avatar_girth`); the hull is unchanged.
 static var avatar_girth: float = 1.0
+## Whether the drawn figure gets the addon's upper body shaping (`avatar_body_shaping`); off keeps it inside the hit zones.
+static var avatar_body_shaping: bool = false
+## The addon's members that move the drawn body away from where the hit zones stand; 0 turns each off.
+const BODY_SHAPING: Array[StringName] = [
+	&"hip_twist_deg", &"hip_roll_deg", &"hip_sway_m", &"strafe_hip_deg", &"strafe_lean_deg",
+	&"head_aim", &"chest_steady", &"overlap", &"variation",
+]
+
+
+## Builds a figure's body and applies the setting above to its upper body motion (an older addon has none). `figure` is a GSHumanoidFigure.
+static func build_figure(figure: Variant, look: Variant, height: float) -> void:
+	figure.build(look, height)
+	var secondary: Variant = figure.get(&"secondary")  # perf-lint: allow dynamic_call once per body built
+	if secondary != null and not avatar_body_shaping:
+		for member in BODY_SHAPING:
+			(secondary as Object).set(member, 0.0)  # perf-lint: allow dynamic_call once per body built
+
+
 ## The height Fatal Contact's hit zones, view and fallbacks were drawn for, metres.
 const LEGACY_HEIGHT := 1.8
 

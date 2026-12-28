@@ -9,6 +9,7 @@ extends Node
 ## Disasters are `fc_disasters.gd`, made the first time they are on or a server announces one.
 
 const FcPaths := preload("fc_paths.gd")
+const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const DISASTERS_SCRIPT := "res://game/fc_disasters.gd"
 const DISASTERS_ADDON := "res://addons/natural_disasters/runtime/gs_disaster_manager.gd"
 
@@ -45,6 +46,18 @@ var wind_gust := -1.0
 var wind_random := true
 var disasters_on := false
 var disaster_frequency := 1.0
+## sv_time_of_day: "map" (the map's own light), dawn, day, dusk, night or an hour 0..24.
+var time_of_day := "map"
+## Real seconds a full day takes; 0 stands still.
+var time_cycle_sec := 0.0
+## The brightness of the whole level: 1 the map's own.
+var light_level := 1.0
+
+## The hour when it was last set or told (below zero: the map's light), and when that was in msec.
+var _hour := -1.0
+var _hour_at := 0
+
+const HOURS := {"map": -1.0, "dawn": 6.5, "day": 13.0, "dusk": 17.5, "night": 0.0}
 
 # What is blowing now.
 var weather_seed := 0
@@ -58,6 +71,8 @@ var wind: Vector3:
 var disasters: Node = null
 
 var _rate := 0.0
+## Map id to its climate: a world document is megabytes, so it is read once.
+var _climates := {}
 ## The arguments of the last roll, for the wire: seed, kind, intensity, wind speed, direction and gust.
 var _told: Array = [0, &"off", 0.0, 0.0, -1.0, -1.0]
 
@@ -67,6 +82,23 @@ func _init() -> void:
 		clock = ClassDB.instantiate(CLOCK)
 		clock.authority = authority
 		clock.reroll_due.connect(func() -> void: _roll(randi_range(1, 0x7fffffff)))
+
+
+## The hour now, 0..24, or below zero for the map's own light.
+func hour_now() -> float:
+	if _hour < 0.0 or time_cycle_sec <= 0.0:
+		return _hour
+	return fposmod(_hour + float(Time.get_ticks_msec() - _hour_at) * 0.024 / time_cycle_sec, 24.0)
+
+
+# The cvars' time becomes the running hour. A cycle from "map" starts at noon.
+func _set_sky() -> void:
+	var hour: float = HOURS.get(time_of_day, time_of_day.to_float() if time_of_day.is_valid_float() else -1.0)
+	if hour < 0.0 and time_cycle_sec > 0.0:
+		hour = 12.0
+	_hour = fposmod(hour, 24.0) if hour >= 0.0 else -1.0
+	_hour_at = Time.get_ticks_msec()
+	changed.emit()
 
 
 ## Rolls the first weather and follows the rounds and maps. Server side.
@@ -83,10 +115,25 @@ func begin(owner: Node) -> void:
 func bind_cvars(module: Object) -> void:
 	var flags := GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY
 	module.add_cvar("sv_weather", String(weather),
-		"Weather of each round: off, random, clear, rain, storm, snow, blizzard or fog", flags).changed.connect(
+		"Weather of each round: off, random, map (what suits the map), clear, rain, storm, snow, blizzard or fog", flags).changed.connect(
 		func(_old: String, text: String) -> void:
 			weather = StringName(text.strip_edges().to_lower())
 			reroll())
+	module.add_cvar("sv_time_of_day", time_of_day,
+		"Time of day: map (the map's own light), dawn, day, dusk, night or an hour 0 to 24", flags).changed.connect(
+		func(_old: String, text: String) -> void:
+			time_of_day = text.strip_edges().to_lower()
+			_set_sky())
+	module.add_cvar("sv_time_cycle_sec", String.num(time_cycle_sec),
+		"Real seconds a full day takes; 0 = the time stands still", flags).with_min(0.0).changed.connect(
+		func(_old: String, text: String) -> void:
+			time_cycle_sec = maxf(text.to_float(), 0.0)
+			_set_sky())
+	module.add_cvar("sv_light_level", String.num(light_level),
+		"Brightness of the whole level: 1 = the map's own, 0.1 very dark, 2 bright", flags).with_min(0.1).with_max(2.0).changed.connect(
+		func(_old: String, text: String) -> void:
+			light_level = clampf(text.to_float(), 0.1, 2.0)
+			changed.emit())
 	_number(module, "sv_weather_intensity", intensity, 0.0, "How heavy the weather is: 1 = as designed, 0 = none falls",
 		func(v: float) -> void: intensity = v)
 	_number(module, "sv_weather_change_sec", change_sec, 0.0, "Seconds between new weather within a round; 0 = one weather a round",
@@ -151,8 +198,27 @@ func _roll(next_seed: int) -> void:
 	var speed := wind_speed
 	if speed < 0.0 and not wind_random:
 		speed = 0.0
-	var rolled := &"off" if weather == &"off" else GSWeatherRandom.resolve(next_seed, weather)
+	var rolled := &"off"
+	if weather == GSWeatherRandom.MAP:
+		rolled = GSWeatherRandom.resolve(next_seed, weather, climate())
+	elif weather != &"off":
+		rolled = GSWeatherRandom.resolve(next_seed, weather)
 	_take(next_seed, rolled, intensity, speed, wind_dir, wind_gust, 0.0)
+
+
+## The climate of the map being played, from its manifest and drawn world ([GSWeatherClimate]); temperate without a map.
+func climate() -> StringName:
+	if game == null or game.map == null:
+		return GSWeatherClimate.TEMPERATE
+	var id := String(game.map.id)
+	if not _climates.has(id):
+		var path := String(game.map.manifest_path)
+		var manifest := FcBspMap.read_manifest(path) if FileAccess.file_exists(path) else {}
+		var world_path := FcBspMap.world_prefix(id, path.get_base_dir()) + ".json"
+		var world := FcBspMap.read_manifest(world_path) if FileAccess.file_exists(world_path) else {}
+		_climates[id] = GSWeatherClimate.detect(manifest, id, world)
+		GSLog.info(&"fc.air", "%s is %s: sv_weather map rolls its weather" % [id, _climates[id]])
+	return _climates[id]
 
 
 ## Everything after the roll, the same on both ends. [param since] is how long ago the roll was, in seconds.
@@ -207,6 +273,9 @@ func write(w: GSNetWriter) -> void:
 		w.write_float32(float(_told[i]))
 	w.write_float32(age())
 	w.write_float32(snow_depth())
+	w.write_float32(hour_now())
+	w.write_float32(time_cycle_sec)
+	w.write_float32(light_level)
 
 
 ## Takes the server's weather. Client side.
@@ -216,8 +285,15 @@ func adopt(reader: GSNetReader) -> void:
 	var told := PackedFloat32Array()
 	for i in 6:
 		told.append(reader.read_float32())
+	var hour := reader.read_float32()
+	var cycle := reader.read_float32()
+	var level := reader.read_float32()
 	if not reader.ok() or clock == null:
 		return
+	_hour = hour
+	_hour_at = Time.get_ticks_msec()
+	time_cycle_sec = cycle
+	light_level = level
 	# The depth told is now's: taken back to the roll, so snow_depth() reads the same here.
 	_take(next_seed, rolled, told[0], told[1], told[2], told[3], told[4])
 	clock.depth_at_start = told[5] - _rate * told[4] / SNOW_FILL_SEC

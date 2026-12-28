@@ -1,6 +1,7 @@
 extends GSNetInput
 
 const FcNetCommand := preload("fc_net_command.gd")
+const FcWeaponCommand := preload("fc_weapon_command.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcContent := preload("fc_content.gd")
 
@@ -29,7 +30,7 @@ const FcContent := preload("fc_content.gd")
 var move: GSFpsCommand = GSFpsCommand.new()
 
 ## Weapons: the selected slot, attack, reload, and the rest of the buttons.
-var fire: GSWeaponCommand = GSWeaponCommand.new()
+var fire: GSWeaponCommand = FcWeaponCommand.new()
 
 ## How far behind this command's tick the client was drawing everybody else, in quarter ticks: the tick a shot fired on this command was aimed at, as the server rewinds to it
 ## for lag compensation (`FcGame._rewind_to`). Sent only when a button is down -- a command that cannot fire costs one bit for it -- and capped by the server, never
@@ -91,6 +92,11 @@ func _write(writer: GSNetWriter) -> void:
 		writer.write_angle(move.yaw, AIM_BITS)
 		writer.write_float_range(move.pitch, -90.0, 90.0, AIM_BITS)
 		writer.write_uint(clampi(weapon, 0, (1 << FcContent.WEAPON_INDEX_BITS) - 1), FcContent.WEAPON_INDEX_BITS)
+		var reticle: Variant = fire.get(&"reticle")
+		writer.write_bool(reticle is Vector2 and reticle != Vector2.ZERO)
+		if reticle is Vector2 and reticle != Vector2.ZERO:
+				writer.write_float_range(reticle.x, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
+				writer.write_float_range(reticle.y, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
 	var lagged := (fire.buttons != 0 or lag_always) and view_lag_q >= 0
 	writer.write_bool(lagged)
 	if lagged:
@@ -117,7 +123,7 @@ func _write(writer: GSNetWriter) -> void:
 
 
 ## This command as gs-sim's [code]GSSimInputBatch.push_command[/code] takes it, [method _write] being its layout: tick, delta, move x and y, yaw, pitch, move buttons, slot, fire buttons,
-## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always], and the bits of the weapon index (gs-sim API 191). One shared row, read before the next command asks.
+## weapon, [member view_lag_q], [member view_back], [member view_span], [member lag_always], the bits of the weapon index (gs-sim API 191), and the reticle's pitch and yaw (API 221). One shared row, read before the next command asks.
 func native_row() -> PackedFloat64Array:
 	_row[0] = tick
 	_row[1] = delta
@@ -172,24 +178,35 @@ const _WIRE_NAMES: PackedStringArray = [
 
 func _wire_layout() -> PackedFloat64Array:
 	# Empty with an older gs-player-controller: _read reads.
-	return move.call(&"wire_layout", _WIRE_ROWS) if move.has_method(&"wire_layout") else PackedFloat64Array()
+	if not move.has_method(&"wire_layout"):
+		return PackedFloat64Array()
+	# A flag and the reticle behind the weapon (row 6 of these), inside the firing command's rows, now five.
+	var rows := _WIRE_ROWS.slice(0, 24) + PackedFloat64Array([14, 1, 0, 0, 15, FcWeaponCommand.RETICLE_BITS, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX]) + _WIRE_ROWS.slice(24)
+	rows[9] = 5
+	return move.call(&"wire_layout", rows)
 
 
 func _wire_names() -> PackedStringArray:
-	return move.call(&"wire_names", "move", _WIRE_NAMES) if move.has_method(&"wire_names") else PackedStringArray()
+	if not move.has_method(&"wire_names"):
+		return PackedStringArray()
+	var names := _WIRE_NAMES.slice(0, 6) + PackedStringArray(["", "fire:reticle"]) + _WIRE_NAMES.slice(6)
+	return move.call(&"wire_names", "move", names)
 
 
 func _read(reader: GSNetReader) -> void:
 	move = GSFpsCommand.new()
 	move.read(reader)
 
-	fire = GSWeaponCommand.new()
+	fire = FcWeaponCommand.new()
 	fire.slot = reader.read_uint(4)
 	fire.buttons = reader.read_uint(GSWeaponCommand.BUTTON_BITS)
 	if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
 		move.yaw = reader.read_angle(AIM_BITS)
 		move.pitch = reader.read_float_range(-90.0, 90.0, AIM_BITS)
 		weapon = reader.read_uint(FcContent.WEAPON_INDEX_BITS)
+		if reader.read_bool():
+			var x := reader.read_float_range(-FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
+			(fire as FcWeaponCommand).reticle = Vector2(x, reader.read_float_range(-FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS))
 	else:
 		weapon = 0
 	fire.yaw = move.yaw
@@ -233,8 +250,7 @@ func _sanitise() -> void:
 	fire.sanitise(FcPlayer.MAX_SLOTS)
 	# Re-derived after both sanitise calls, so a clamped pitch cannot leave the
 	# aim pointing somewhere the movement never looked.
-	fire.yaw = move.yaw
-	fire.pitch = move.pitch
+	FcWeaponCommand.shot.sanitise(move, fire)
 	view_lag_q = clampi(view_lag_q, -1, MAX_VIEW_LAG_Q)
 	view_back = clampi(view_back, -1, (1 << VIEW_BACK_BITS) - 1)
 	view_span = clampi(view_span, 0, (1 << VIEW_SPAN_BITS) - 1)

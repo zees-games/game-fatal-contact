@@ -1,0 +1,20 @@
+# Designated marksman rifles.
+name: Designated marksman
+weight: 0.8
+primary: [g28, mk14_ebr, vss, sr25]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
+melee: knife
+thrown: [frag, smoke]
+tags: [long]
+attachments:
+  g28:
+    optic: lpvo_1_10
+    ammo: ammo_ap
+  sr25:
+    optic: lpvo_1_10
+    ammo: ammo_ap
+  mk14_ebr:
+    optic: scope_6x
+    underbarrel: bipod
+  vss:
+    optic: prism_4x

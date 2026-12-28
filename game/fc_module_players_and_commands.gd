@@ -196,6 +196,8 @@ func _start_workbench() -> void:
 	if game.player_stack != null and game.player_stack.spawn_overrides != null:
 		wb.add_set(game.player_stack.spawn_overrides, "Spawn points (per map)")
 		wb.add_set(game.player_stack.weapon_spawn_overrides, "Map weapons (per map)")
+	if game.noblock != null:
+		wb.add_set(game.noblock.binder.profile_set(), "Noblock")
 	var ambient_set := GSGameWorkbench.cvar_set(console, FcAmbience.cvar_types(), AMBIENT_KIND)
 	if ambient_set != null:
 		wb.add_set(ambient_set, "Ambience (fc_ambient*)")
@@ -230,6 +232,8 @@ func _start_workbench() -> void:
 		game.config_binder.attach(rt)
 	if game.flashlight_binder != null:
 		game.flashlight_binder.attach(rt)
+	if game.noblock != null:
+		game.noblock.binder.attach(rt)
 	if ambient_set != null:
 		var _applied := GSGameWorkbench.bind_cvar_set(ambient_set, rt, console)
 	if wall_set != null:

@@ -9,6 +9,7 @@ const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 const FcNetCommand := preload("fc_net_command.gd")
 const FcNetStateMirror := preload("fc_net_state_mirror.gd")
 const FcPlayer := preload("fc_player.gd")
+const FcWeaponCommand := preload("fc_weapon_command.gd")
 const FcWeaponRoles := preload("fc_weapon_roles.gd")
 
 ## The thirty lines gs-player-controller and gs-combat each say belong in the game.
@@ -159,8 +160,8 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 	elif not last_view_targets.is_empty():
 		last_view_targets = {}  # perf-lint: allow alloc only when targets stop, never a fresh dict a tick
 	last_view_targets_tick = command.tick
-	if player != null and identity != null and identity.is_authoritative:
-		player.fire_weapon = command.weapon
+	# The server takes the command's weapon, and both sides aim the shot along the reticle.
+	FcWeaponCommand.shot.apply_net(player, identity, command)
 
 	# A shot whose own command came after its tick fires on this one, aimed where the shooter drew.
 	if bridge != null and identity != null and identity.is_authoritative and identity.owner_peer_id != 0:

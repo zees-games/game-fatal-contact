@@ -26,6 +26,7 @@ var _model: Node3D
 var _weapon: StringName = &""
 var _wall: MeshInstance3D
 var _ladder: Node3D
+var _seat: MeshInstance3D
 var _yard: Node3D
 var _pos := Vector3.ZERO
 var _was: Dictionary = {}
@@ -69,13 +70,14 @@ func _clips() -> Array:
 	clips.append_array([["ads_charge_rifle", 2.4, &"charge_rifle"], ["hold_run_charge_rifle", 2.0, &"charge_rifle"]])
 	clips.append_array([["switch_rifle_pistol", 3.0, &"rifle"], ["knife_slash", 2.5, &"knife"], ["knife_stab", 2.5, &"knife"],
 		["punch", 2.5, &""], ["grenade_throw", 3.0, &"frag"], ["knife_windup_throw", 3.0, &"knife"], ["flinch", 2.0, &"rifle"],
+		["bash_pistol", 2.5, &"pistol"], ["bash_smg", 2.5, &"smg"], ["bash_sniper", 2.5, &"sniper"], ["bash_minigun", 2.5, &"minigun"],
 		["slide", 2.5, &"rifle"], ["crouch_reload", 4.0, &"rifle"], ["swim", 4.0, &"rifle"], ["climb", 4.0, &"rifle"],
 		["wall_run_left", 2.5, &"rifle"], ["wall_run_right", 2.5, &"rifle"], ["wall_jump", 2.5, &"rifle"], ["dash", 2.0, &"rifle"],
 		["launch", 2.5, &"rifle"], ["seated", 3.0, &""], ["driving", 3.0, &""]])
 	for id: StringName in [&"wave", &"nod", &"shake_head", &"point", &"thumbs_up", &"shrug", &"cheer", &"dance", &"clap", &"bow",
 			&"salute", &"arms_crossed", &"hands_on_hips", &"sit"]:
 		clips.append(["emote_" + id, 4.0, &"rifle"])
-	clips.append(["death", 3.0, &"rifle"])
+	clips.append_array([["death", 3.0, &"rifle"], ["gib_limbs", 3.0, &"rifle"], ["gib_explode", 3.0, &"rifle"]])
 	return clips
 
 
@@ -109,6 +111,8 @@ func _controls(name: String, t: float) -> Dictionary:
 	if name.begins_with("emote_"):
 		c.do_emote = t >= 0.4
 		return c
+	if name.begins_with("bash_"):
+		return {"do_bash": (t >= 0.5 and t < 0.6) or (t >= 1.5 and t < 1.6)}
 	match name:
 		"aim_pitch_rifle":
 			c.aim = sin(clampf((t - 0.3) / 3.4, 0.0, 1.0) * TAU) * 1.2
@@ -172,8 +176,9 @@ func _controls(name: String, t: float) -> Dictionary:
 		"seated":
 			c.seated = true
 		"driving":
+			c.seated = true
 			c.driving = true
-		"death":
+		"death", "gib_limbs", "gib_explode":
 			c.alive = t < 0.5
 	return c
 
@@ -192,6 +197,8 @@ func _step(name: String, t: float) -> void:
 	_figure.position = _pos
 	if name == "death" and t >= 0.5 and _yard == null:
 		_fall(velocity)
+	elif name.begins_with("gib_") and t >= 0.5 and _yard == null:
+		_break(name == "gib_explode", velocity)
 	var side: float = c.get("wall_run", 0.0)
 	_wall.visible = side != 0.0
 	var plane := Plane()
@@ -200,6 +207,7 @@ func _step(name: String, t: float) -> void:
 		plane = Plane(Vector3(-side, 0.0, 0.0), point)
 		_wall.position = point + Vector3(side * 0.1, 1.5, 0.0)
 	_ladder.visible = name == "climb"
+	_seat.visible = name == "seated" or name == "driving"
 	var crouched: bool = c.get("crouched", false)
 	_figure.call(&"set_motion", {"on_floor": on_floor, "vertical": velocity.y, "crouched": crouched,
 		"crouch": 1.0 if crouched else 0.0, "sliding": c.get("sliding", false), "swimming": c.get("swimming", false),
@@ -224,6 +232,9 @@ func _step(name: String, t: float) -> void:
 		_figure.call(&"swing")
 		if _weapon != &"":
 			_model.call(&"swing")
+	if _pressed(c, "do_bash"):
+		_figure.call(&"bash")
+		_model.call(&"on_fired", Vector2(0.5, 0.1), 2)  # AwWeaponNet.KIND_SWING, the path a watcher takes
 	if _pressed(c, "do_stab"):
 		_figure.call(&"swing", &"stab")
 		_model.call(&"swing")
@@ -324,6 +335,30 @@ func _fall(velocity: Vector3) -> void:
 		_figure.visible = false
 
 
+## A kill that takes the body apart, as FcPlayerBody.break_body then fall_body draw it: the head and left arm
+## off (parts 3), or the whole body burst. What is left of the body falls as a ragdoll.
+func _break(explode: bool, velocity: Vector3) -> void:
+	var rules: Object = (load("res://addons/gs_player_char/core/gs_player_break_rules.gd") as GDScript).new()
+	rules.set(&"mode", 2 if explode else 1)
+	rules.set(&"limbs", 2)
+	rules.set(&"criticals_only", false)
+	rules.set(&"min_power", 0.0)
+	_yard = (load("res://addons/gs_player_char/nodes/gs_player_ragdolls.gd") as GDScript).new()
+	add_child(_yard)
+	if _model != null and _weapon != &"":
+		_yard.call(&"drop_prop", _model, velocity)
+		_model.visible = false
+	var broke: GDScript = load("res://addons/gs_player_char/nodes/gs_player_body_break.gd")
+	broke.call(&"break_apart", _figure, _yard, rules, _figure.global_position, Vector3(0.0, 0.0, 1.0), 99, true, true,
+			-1 if explode else 3)
+	var death: Object = (load("res://addons/gs_player_char/core/gs_player_death.gd") as GDScript).new()
+	death.set(&"reaction", &"crumple")
+	death.set(&"roll_seed", 99)
+	death.set(&"direction", Vector3(0.0, 0.0, 1.0))
+	if _figure.visible and _yard.call(&"spawn", _figure, death, velocity) != null:
+		_figure.visible = false
+
+
 func _build_stage() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
@@ -376,6 +411,14 @@ func _build_stage() -> void:
 		rung.mesh = bar
 		rung.position = Vector3(0.0, i * 0.3, -0.4)
 		_ladder.add_child(rung)
+	# What a seated body sits on: without it a chair sit reads as a squat.
+	var seat := BoxMesh.new()
+	seat.size = Vector3(0.5, 0.18, 0.3)
+	seat.material = brick_paint
+	_seat = MeshInstance3D.new()
+	_seat.mesh = seat
+	_seat.position = Vector3(0.0, 0.09, 0.32)
+	add_child(_seat)
 	var watchers: Variant = (load("res://addons/gs_player_char/nodes/gs_humanoid_frames.gd") as GDScript).get(&"watchers")
 	for i: int in 4:
 		var view := SubViewport.new()
@@ -399,7 +442,7 @@ func _place_cameras(name: String) -> void:
 	# Behind the wall the right-hand views would see brick: the wall is see-through, so they stay.
 	var places: Array[Vector3] = [Vector3(0.0, 1.3, -3.3), Vector3(3.4, 1.1, 0.0), Vector3(1.5, 2.0, 2.6), Vector3(-0.8, 1.55, -1.3)]
 	for i: int in 4:
-		var target := chest if i < 3 else base + Vector3.UP * (0.7 if name.begins_with("emote_sit") or name == "seated" else 1.25)
+		var target := chest if i < 3 else base + Vector3.UP * (0.45 if name.begins_with("gib_") else 0.7 if name.begins_with("emote_sit") or name == "seated" else 1.25)
 		_cameras[i].look_at_from_position(base + places[i], target)
 
 

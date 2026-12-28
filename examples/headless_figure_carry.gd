@@ -62,8 +62,8 @@ const SEEN_FRAMES := 12
 
 ## Where the firing hand closes on each heavy gun's own model (its grip's middle, model metres), and the farthest the palm may be off
 ## it: the launcher's hand hung at the chest 10 cm behind the grip.
-const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.01, 0.005), &"quad_launcher": Vector3(0.0, -0.005, 0.025),
-		&"minigun": Vector3(0.0, -0.015, -0.003)}
+const HEAVY_GRIPS := {&"launcher": Vector3(0.0, -0.018, -0.16), &"quad_launcher": Vector3(0.0, -0.005, 0.025),
+		&"minigun": Vector3(0.0, -0.205, -0.008)}
 const MAX_GRIP_GAP_M := 0.05
 ## How far ahead of the spine the minigun's firing hand is held (metres, at least): the hip carry held it behind the back.
 const MIN_MINIGUN_AHEAD_M := 0.05
@@ -635,6 +635,7 @@ func run_grenades(target: FcPlayer) -> void:
 		_grenade_wrapped(id, art, model, sk)
 	_grenade_thrown(target)
 	_gun_first_seen(target)
+	await _gun_bashed(target)
 
 
 ## A gun whose model came late is held from the first frame others see it, not raised from hanging arms.
@@ -644,6 +645,39 @@ func _gun_first_seen(target: FcPlayer) -> void:
 	target._figure_hold_wait = true
 	var _seen := target._figure_hold()
 	suite._check(is_equal_approx(target.figure.carry.weight, 1.0), "a gun drawn late is held the frame it appears", "weight %.2f" % target.figure.carry.weight)
+
+
+## A gun's bash, as others see it, drives the gun hand out in front and brings it back.
+func _gun_bashed(target: FcPlayer) -> void:
+	var fig: Node3D = target.figure
+	var sk: Skeleton3D = fig.skeleton()
+	var was: Array = [target.mirrored, target.mirror_weapon, target.mirror_fire_seq, target.mirror_fire_kind]
+	target.mirrored = true
+	target.mirror_weapon = &"minigun"
+	target.mirror_fire_kind = AwWeaponNet.KIND_SHOT
+	var _e := (target.held as AwWorldModel).equip(AwWeaponArtTable.get_art(&"minigun"))
+	for i in SETTLE:
+		target._animate_figure(target.controller.state, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+	var ahead := func() -> float: return (_firing_palm(sk) - fig.global_position).dot(-fig.global_basis.z.normalized())
+	var before: float = ahead.call()
+	target.mirror_fire_kind = AwWeaponNet.KIND_SWING
+	target.mirror_fire_seq += 1
+	var far := before
+	var swung := false
+	for i in 40:
+		target._animate_figure(target.controller.state, 1.0 / 60.0)
+		await suite.get_tree().process_frame
+		far = maxf(far, ahead.call())
+		swung = swung or (target.held as AwWorldModel)._action_keys == AwWorldModel.SWING_KEYS
+	var after: float = ahead.call()
+	suite._check(far - before > 0.06 and absf(after - before) < 0.03, "a gun bash by others drives the hand forward and back", "%.2f m out, %.2f m left over" % [far - before, after - before])
+	suite._check(not swung, "a bashed gun does not also swing out of the hands", "")
+	target.mirrored = was[0]
+	target.mirror_weapon = was[1]
+	target.mirror_fire_seq = was[2]
+	target.mirror_fire_kind = was[3]
+
 
 
 ## A held grenade lies across the palm as a handle does; a failure prints the row's `world_rotation` and `world_offset`.

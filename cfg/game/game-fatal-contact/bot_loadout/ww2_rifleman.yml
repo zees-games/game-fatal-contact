@@ -1,0 +1,8 @@
+# The WW2 pack's service rifles (left out when the pack is off).
+name: Rifleman (WW2)
+weight: 2.0
+primary: [ww2_m1_garand, ww2_m1_garand_bayonet]
+secondary: [ww2_m1911a1, ww2_tt33, ww2_walther_p38, ww2_luger_p08, ww2_luger_p08_snail]
+melee: [ww2_trench_knife, ww2_entrenching_spade]
+thrown: [ww2_mk2_grenade, ww2_stielhandgranate, ww2_molotov]
+tags: [mid]

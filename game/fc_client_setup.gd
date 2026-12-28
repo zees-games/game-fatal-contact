@@ -568,6 +568,7 @@ func _local_commands(move: GSFpsCommand) -> Dictionary:
 
 	if player != null:
 		out[player.player_id] = [move, _fire]
+		FcWeaponCommand.shot.apply(player, move, _fire)
 
 	# The fresh commands are made only for a bot that has none yet: as `get_meta` defaults they were built for every
 	# bot every tick and thrown away (two objects a bot, ~150 us a tick at 31 bots on the web build).
@@ -659,8 +660,7 @@ func _read_fire(move: GSFpsCommand, driven := mouse_drives_view()) -> void:
 	_fire.set_button(GSWeaponCommand.BUTTON_USE, driven and (_held(FcBindings.USE) or _use_ticks > 0))
 	_use_ticks = maxi(_use_ticks - 1, 0)
 	_note_held_slot()
-	_fire.yaw = move.yaw
-	_fire.pitch = move.pitch
+	FcWeaponCommand.shot.measure(_fire, player, move, right and aims)
 
 	# `GSArsenal` reads `command.slot > 0` as "switch to this" and 0 as "leave it alone", so this
 	# is a REQUEST that is cleared once made rather than a mirror of the current slot.

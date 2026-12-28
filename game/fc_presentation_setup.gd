@@ -294,7 +294,7 @@ func _build_settings() -> GSResult:
 	GSMapTextureTier.follow(settings)
 	# Common props above 1k come from the shared tier packs, when the player has them (nothing is downloaded by default).
 	# Set by name so an older gs-map ignores it.
-	(load("res://addons/gs_map/store/gs_map_store.gd") as Script).set("tier_pack", {"id": "gamemann/common-props-{tier}", "version": "1.0.0", "group": "game-fatal-contact"})
+	(load("res://addons/gs_map/store/gs_map_store.gd") as Script).set("tier_pack", {"id": "gamemann/common-props-{tier}", "version": "1.0.1", "group": "game-fatal-contact"})
 	return GSResult.success(null)
 
 

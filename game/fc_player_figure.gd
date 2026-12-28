@@ -211,7 +211,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
 	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
 	_figure_hold_rest(kind, drawn)
-	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == HOLD_MELEE:
+	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and (kind == HOLD_MELEE or kind == HOLD_GUN and _figure_bashes()):
 		_strike_figure()
 	_figure_fire_seq = seq
 
@@ -306,10 +306,22 @@ static func grenade_fist(id: StringName) -> float:
 	return THIN_GRENADE_FIST.get(id, GRENADE_FIST)
 
 
-## A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
+## Whether the last use of the hand's weapon was a blow with it rather than a shot: a gun bash.
+# hot-script: rules which blow a held weapon deals
+func _figure_bashes() -> bool:
+	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
+	return used == AwWeaponNet.KIND_SWING
+
+
+## A use of what the hand holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
+# hot-script: hook a strike, once per use of the weapon
 func _strike_figure() -> void:
-	if _figure_throws:
-		figure.throw_release()
+	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
+	if _figure_throws or used == AwWeaponNet.KIND_THROW:
+		_throw_figure()
+	elif _figure_hold() == HOLD_GUN:
+		if figure.has_method(&"bash"):  # perf-lint: allow dynamic_call an older gs-player-char has no gun bash
+			figure.call(&"bash")  # perf-lint: allow dynamic_call once per strike
 	else:
 		figure.swing()
 
@@ -381,10 +393,10 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 	var out := _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
-		if kind == &"heavy" or kind in LONG_GUNS:
+		if kind in LONG_GUNS:
 			c = c.duplicate()  # perf-lint: allow alloc built once, on first use
 			# Sights just under the eye, gun along the look, fore-end within the support hand's reach.
-			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
+			c.aim_grip = Vector3(0.05, 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
 	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
@@ -394,7 +406,7 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 ## The stock people's stances: [method _build_carry_styles_tall] brought down to their shoulders. All heights are on a 1.8 m figure: the stock body
 ## is a big head on a short trunk, its shoulder at 0.83 m, its chin near 0.96 m and its eye near 1.30 m (a match body's are far higher), so the
 ## tall heights, and anything over about 0.9 m, held every gun across its face. Ready under the shoulder, muzzle down and across; aim with the
-## grip at the shoulder, the sights under the chin.
+## grip just ahead of the chin, so the sights come up to the eye.
 static func _carry_styles() -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
 	return _styles if not _styles.is_empty() else _build_carry_styles()
 
@@ -405,20 +417,23 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
 		if kind == &"heavy":
 			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
-			_build_grips(c, Vector3(0.20, 0.68, -0.18), Vector3(0.19, 0.80, -0.18), Vector3(0.20, 0.66, -0.18))
+			_build_grips(c, Vector3(0.22, 0.62, -0.20), Vector3(0.21, 0.69, -0.22), Vector3(0.22, 0.60, -0.20))
 		elif kind == &"launcher":
 			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
-			_build_grips(c, Vector3(0.29, 0.82, -0.20), Vector3(0.31, 0.88, -0.20), Vector3(0.29, 0.82, -0.20))
+			_build_grips(c, Vector3(0.30, 0.80, -0.20), Vector3(0.33, 0.86, -0.20), Vector3(0.30, 0.80, -0.20))
 			c.reload_grip = Vector3(0.18, 0.70, -0.25)
 			c.swap_grip = Vector3(0.22, 0.72, -0.21)
 		elif kind == &"pistol":
-			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.10, 0.82, -0.40), Vector3(0.15, 0.70, -0.24))
+			_build_grips(c, Vector3(0.09, 0.70, -0.30), Vector3(0.06, 1.10, -0.42), Vector3(0.15, 0.70, -0.24))
 			c.reload_grip = Vector3(0.08, 0.74, -0.28)
 			c.swap_grip = Vector3(0.14, 0.48, -0.20)
 			c.swap_turn = Vector3(-55.0, 0.0, 0.0)
 		else:
 			# A low ready, the stock under the armpit, the muzzle down and across.
-			_build_grips(c, Vector3(0.12, 0.66, -0.22), Vector3(0.14, 0.79, -0.19), Vector3(0.13, 0.63, -0.23))
+			# Aimed, raised from the chest toward the eye; the Rail Rifle stays low, its top already stands over the shoulder
+			# after a shot (headless_figure_fit).
+			var aim := Vector3(0.14, 0.79, -0.19) if c.id == &"sniper" else Vector3(0.13, 0.93, -0.27)
+			_build_grips(c, Vector3(0.12, 0.66, -0.22), aim, Vector3(0.13, 0.63, -0.23))
 			# The Rail Rifle keeps the tall style's flat cant, its grip just under the shoulder: at the others' 0.66 m its long barrel
 			# pointed 20-30 degrees at the floor (FC judge, real_match charge_rifle round 8; headless_figure_carry run_rail).
 			if c.id == &"sniper":
@@ -436,9 +451,15 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
 			c.swap_grip = Vector3(0.15, 0.46, -0.18)
 			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
+			if c.id == &"rifle":
+				# The addon's rifle climbs 13 degrees a shot, which put a run aimed up at 22-23 degrees, the line it has to stay under.
+				c.kick_climb = 11.0
+			if c.id == &"rifle" or c.id == &"sniper":
+				# gs-sim 0.2.65 rocks the chest by these (5 and 7 degrees), which stood the Rail Rifle over the shoulder.
+				c.body_kick = 2.0
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
-			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+			_cap_aim(c, STOCK_PITCH_UP_DEG)
 			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
 			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
@@ -446,8 +467,18 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 	return HoldTuning.build_tuned_styles(_styles, "")
 
 
+## A long gun's or sidearm's pitch cap. Where GameSpice Sim can (API 225) it holds only the grip's arc and the muzzle follows the whole look:
+## capped whole, a rifle aimed level while its body looked up. Without it the cap is on both.
+# hot-script: rules which pitch cap a stock style carries, once per style build
+static func _cap_aim(c: Resource, deg: float) -> void:
+	var split: bool = ClassDB.class_has_method(&"GSSimFigurePose", &"carry_caps_grip") and &"grip_pitch_up" in c
+	c.set(&"grip_pitch_up" if split else &"pitch_up", deg)  # perf-lint: allow dynamic_call gs-player-char API by name, once per style build
+	if split:
+		c.set(&"pitch_up", 0.0)  # perf-lint: allow dynamic_call same API, once per style build
+
+
 ## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
-const RELOAD_KINDS: Dictionary = {&"shotgun": 2, &"heavy": 3, &"launcher": 4}
+const RELOAD_KINDS: Dictionary = {&"pistol": 0, &"shotgun": 2, &"heavy": 3, &"launcher": 4}
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## The most a stock person's muzzle is lifted at a full crouch, degrees.
@@ -504,12 +535,12 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 			c.run_sway = Vector3(0.045, 0.035, 9.0)
 		# The gun follows the look at most 12 degrees up; the chest still bends with it (the shot's line is the eye's, not the
 		# muzzle's). By name: a gs-player-char without pitch_up ignores it.
-		c.set(&"pitch_up", 12.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
+		_cap_aim(c, 12.0)
 		if c.id != &"sniper":
 			# The shared reload (0.76 m) and swap (0.58 m, 55 degrees down) drew every long gun's reload and deploy at the hip,
 			# one-handed and muzzle down along the thigh (FC judge, real_match shotgun D4, smg D3/D4, rifle D6): both stay at the
 			# chest, near level, the magazine well rolled toward the support hand (the shotgun, loaded through the port, rolls less).
-			c.reload_grip = Vector3(0.10, 1.21, -0.24)
+			c.reload_grip = Vector3(0.10, 1.16, -0.24)
 			c.reload_turn = Vector3(-8.0, 28.0, 12.0 if c.id == &"shotgun" else 24.0)
 			c.swap_grip = Vector3(0.10, 1.10, -0.22)
 			c.swap_turn = Vector3(-18.0, 28.0, 0.0)
@@ -518,8 +549,9 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
 	for kind: StringName in out:
-		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): the pistol's slide and the rest's
-		# charging handle after a magazine, shells into the shotgun, a belt box for the machine guns, a rocket down the tube.
+		# How each kind reloads (gs-player-char reload_kind; by name, so an older one ignores it): a magazine and charging handle,
+		# shells into the shotgun, a belt box for the machine guns, a rocket down the tube. Sidearms keep the plain magazine path:
+		# the revolver shares their class, has no handle, and the choreography took its support hand 0.4 m off the gun.
 		out[kind].set(&"reload_kind", RELOAD_KINDS.get(kind, 1))  # perf-lint: allow dynamic_call once per style build
 	return out
 
@@ -626,7 +658,7 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 10] = drawn.pitch
 	rows[r + 11] = _figure_fire_seq
 	rows[r + 12] = seq
-	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE else 0.0
+	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE or _figure_bashes() else 0.0
 	_figure_fire_seq = seq
 	rows[r + 14] = _stride_from.x
 	rows[r + 15] = _stride_from.z
@@ -666,6 +698,13 @@ static func _apply_queued_anim() -> void:
 	_q_anim_drawn.fill(null)
 
 
+## What the hand holds leaves it, on the figure: a blade is flicked from the ear, a grenade lobbed.
+# hot-script: hook a throw, told once per use
+func _throw_figure() -> void:
+	figure.set(&"throws_blade", not _figure_throws)  # perf-lint: allow dynamic_call an older gs-player-char throws all alike
+	figure.throw_release()
+
+
 ## The knife throw's wind-up on the figure and the view model, and the release when it ends with the knife away
 ## from the hand (a throw), not on a cancel (a death or a switch leaves it in hand or the figure's own reset).
 func _animate_windup() -> void:
@@ -676,7 +715,7 @@ func _animate_windup() -> void:
 	if hands != null:
 		hands.on_windup(windup)
 	if _windup_was >= 0.0 and windup < 0.0 and is_alive():
-		figure.throw_release()
+		_throw_figure()
 		# The owner's knife leaves on the server, so no throw outcome reaches the hands; the release plays from here.
 		if hands != null and hands.has_method(&"on_throw"):
 			hands.call(&"on_throw")

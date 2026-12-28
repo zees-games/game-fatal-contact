@@ -1,0 +1,10 @@
+# The heavy and energy weapons.
+name: Specialist
+weight: 0.4
+primary: [minigun, beamer, charge_rifle]
+secondary: [pistol, revolver, derringer]
+melee: knife
+thrown: sticky
+gear: armour
+difficulty: [medium, hard, nightmare]
+tags: [heavy]

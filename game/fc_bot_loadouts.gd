@@ -1,7 +1,8 @@
 extends RefCounted
 
-## The loadouts bots draw from: one `cfg/game/game-fatal-contact/bot_loadout/<id>.yml` profile per kit,
-## dealt per life by weight, narrowed by `sv_bot_loadouts` and the bot difficulty.
+## The loadouts bots draw from: one `cfg/game/game-fatal-contact/bot_loadout/<id>.yml` profile per kit (a role),
+## dealt per life by weight, narrowed by `sv_bot_loadouts` and the bot difficulty. A slot names one weapon
+## or a list, the role's pool, of which each life takes one.
 ## Deterministic: a draw depends only on [member seed], the bot's id and its life count.
 
 const CHANNEL := "arena.bots"
@@ -36,11 +37,15 @@ class Kit extends RefCounted:
 	var weight := 1.0
 	## Loadout slot -> weapon id; a slot left out keeps the default loadout's.
 	var items: Dictionary = {}
+	## Loadout slot -> every weapon id it may pick, for the slots that list more than one.
+	var pools: Dictionary[StringName, Array] = {}
 	## Weapon id -> {mount: attachment id}.
 	var attachments: Dictionary = {}
 	## Bot difficulties (gs-bot presets) it is dealt at; empty for any.
 	var difficulty := PackedStringArray()
 	var tags := PackedStringArray()
+	## This kit's part of its profile's weight: a profile with pools loads as several kits.
+	var share := 1.0
 
 
 ## What a draw gave: the kit and the loadout built from it, already conformed to the owner's rules.
@@ -69,11 +74,11 @@ var _candidates: Dictionary = {}
 static func schema() -> Array:
 	return [
 		GSProfileSet.field("name", "string", ""),
-		GSProfileSet.field("primary", "string", ""),
-		GSProfileSet.field("secondary", "string", ""),
-		GSProfileSet.field("melee", "string", ""),
-		GSProfileSet.field("thrown", "string", ""),
-		GSProfileSet.field("gear", "string", ""),
+		GSProfileSet.field("primary", "any", ""),
+		GSProfileSet.field("secondary", "any", ""),
+		GSProfileSet.field("melee", "any", ""),
+		GSProfileSet.field("thrown", "any", ""),
+		GSProfileSet.field("gear", "any", ""),
 		GSProfileSet.field("attachments", "dict", {}),
 		GSProfileSet.field("weight", "float", 1.0, {"min": 0.0}),
 		GSProfileSet.field("difficulty", "any", []),
@@ -103,23 +108,53 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		kit.id = StringName(id)
 		kit.display_name = str(v.get("name", "")) if str(v.get("name", "")) != "" else id
 		kit.weight = maxf(float(v.get("weight", 1.0)), 0.0)
+		# A weapon this pack does not have leaves the pool; a kit whose gun slot empties is
+		# left out, not dealt half empty.
+		var lacking := false
 		for slot in SLOTS:
-			var item := str(v.get(String(slot), "")).strip_edges()
-			if item != "":
-				kit.items[slot] = StringName(item)
+			var named := _words(v.get(String(slot), ""))
+			var have: Array[StringName] = []
+			for word in named:
+				var item := StringName(word)
+				if slot == &"gear" or catalogue.has(FcContent.Roles.stand_in(item)):
+					have.append(item)
+			if have.is_empty():
+				lacking = lacking or (not named.is_empty() and (slot == &"primary" or slot == &"secondary"))
+				continue
+			kit.items[slot] = have[0]
+			if have.size() > 1:
+				kit.pools[slot] = have
 		var att: Variant = v.get("attachments", {})
 		if att is Dictionary:
 			kit.attachments = (att as Dictionary).duplicate(true)
-		# A kit for a gun this weapon pack does not have yet is left out, not dealt half empty.
-		var lacking := [&"primary", &"secondary"].filter(func(slot: StringName) -> bool:
-			return kit.items.has(slot) and not catalogue.has(kit.items[slot]))
-		if not lacking.is_empty():
+		if lacking:
 			GSLog.info(CHANNEL, "a bot loadout names a weapon this pack lacks", {"id": id})
 			continue
 		kit.difficulty = _words(v.get("difficulty", []))
 		kit.tags = _words(v.get("tags", []))
-		kits.append(kit)
+		_load_pooled(kit)
 	return kits.size()
+
+
+## Adds [param kit], or one kit per place in its longest pool, so every pooled weapon is dealt.
+func _load_pooled(kit: Kit) -> void:
+	var count := 1
+	for from: Array in kit.pools.values():
+		count = maxi(count, from.size())
+	for i in count:
+		var out := Kit.new()
+		out.id = kit.id
+		out.display_name = kit.display_name
+		out.share = 1.0 / count
+		out.weight = kit.weight * out.share
+		out.items = kit.items.duplicate()
+		for slot: StringName in kit.pools:
+			out.items[slot] = kit.pools[slot][i % kit.pools[slot].size()]
+		out.pools = kit.pools
+		out.attachments = kit.attachments
+		out.difficulty = kit.difficulty
+		out.tags = kit.tags
+		kits.append(out)
 
 
 ## The cvar text as id -> weight; empty for "all".
@@ -172,7 +207,7 @@ func weight_of(kit: Kit) -> float:
 	_refresh_override()
 	if _override.is_empty():
 		return kit.weight
-	return float(_override.get(kit.id, 0.0))
+	return float(_override.get(kit.id, 0.0)) * kit.share
 
 
 ## The kit [param roll] (0..1) lands on among [param from], by weight; null when none can be drawn.

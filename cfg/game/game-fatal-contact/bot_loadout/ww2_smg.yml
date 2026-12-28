@@ -1,0 +1,8 @@
+# WW2 submachine guns.
+name: Submachine gunner (WW2)
+weight: 2.0
+primary: [ww2_thompson_m1a1, ww2_thompson_m1a1_box30, ww2_mp40, ww2_ppsh41, ww2_ppsh41_stick, ww2_sten_mk2, ww2_sten_mk2_bayonet, ww2_sten_mk2_suppressor, ww2_m3_greasegun, ww2_m3_greasegun_suppressor]
+secondary: [ww2_m1911a1, ww2_tt33, ww2_walther_p38, ww2_luger_p08, ww2_luger_p08_snail]
+melee: [ww2_trench_knife, ww2_entrenching_spade]
+thrown: [ww2_mk2_grenade, ww2_stielhandgranate, ww2_molotov]
+tags: [close, rush]
