@@ -86,6 +86,7 @@ func _run() -> void:
 		await _plant_and_defuse()
 		await _explode()
 		_restart_round()
+		await _bots_plant_and_defuse()
 	_quit()
 
 
@@ -186,3 +187,22 @@ func _restart_round() -> void:
 	_mio.rounds._restart()
 	_check(is_equal_approx(_game.match_node.rules.time_limit_sec, TIME_LIMIT), "a restart takes the added seconds back", "%.0f" % _game.match_node.rules.time_limit_sec)
 	_check(_target.use_state_for(_mio.source_team_of(_team)) != &"", "and the target can be bombed again")
+
+
+## Nobody presses a key here: a player marked as a bot does what its side can do where it stands.
+func _bots_plant_and_defuse() -> void:
+	var io: GSMapIO = _mio.world.io
+	var goal: Variant = _mio.rounds.bombs.goal(_target.wins(io))
+	_check(goal != null or _target.wins(io) < 0, "a bot is sent to the target that wins the point", str(goal))
+	_heard.clear()
+	await _stand(_bomber)
+	await _play(_mio.use.plant_time + 1.5)
+	_check(_heard.is_empty(), "a person who only stands at it plants nothing", str(_heard))
+	_game.player_for(_bomber).set_meta(&"offline_bot", true)
+	await _play(_mio.use.plant_time + 1.5, func() -> bool: return not _heard.is_empty())
+	_check(_heard.size() == 1 and String(_heard[0]).contains("planted"), "a bot that stands at it plants by itself", str(_heard))
+	_heard.clear()
+	_game.player_for(_other).set_meta(&"offline_bot", true)
+	await _stand(_other)
+	await _play(_mio.use.defuse_time + 1.5, func() -> bool: return not _heard.is_empty())
+	_check(_heard.size() == 1 and String(_heard[0]).contains("defused"), "and a bot of the other side takes it off", str(_heard))

@@ -142,9 +142,12 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 
 
 ## The host runs the logic one tick with the living players as the bodies movers carry, push and crush.
+# hot-script: rules two calls a tick into the map's logic and its bomb targets, no loop
 func tick() -> void:
 	if is_authority and world != null:
-		world.step(bodies())
+		var living := bodies()
+		world.step(living)
+		rounds.bombs.step(self, living)
 
 
 ## GS-map body dictionaries for the living players; `body` is the player id. The dictionaries are the

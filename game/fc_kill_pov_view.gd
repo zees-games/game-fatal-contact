@@ -2,7 +2,6 @@ extends "fc_kill_pov_lens.gd"
 
 ## The killer's own screen over a replay camera: their viewmodel, crosshair and ammo, from the recorded aux.
 
-const FcPlayer := preload("fc_player.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")

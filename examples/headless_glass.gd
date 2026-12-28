@@ -1,8 +1,9 @@
 extends GSGameCheckSuite
 
 const FcMap := preload("../maps/fc_map.gd")
+const FcBotGlass := preload("../game/fc_bot_glass.gd")
 
-const EXPECTED_CHECKS := 10
+const EXPECTED_CHECKS := 14
 const MAP := &"crackhouse"
 
 ## A hitscan shot breaks a glass pane of a converted dm world in the running game: the pane is on the shot layer, the shot
@@ -140,4 +141,32 @@ func _run() -> void:
 	var again := trace.ray(origin, dir, 3.0, [])
 	_check(not again.ok() or again.collider != target, "a broken pane no longer stops a shot")
 	_check(int(target.get(&"collision_layer")) == 0, "and it leaves every collision layer")
+	await _bot_breaks_out(gm, me, target as GSMapGlass, box.get_center() - dir * 0.6)
 	_report(EXPECTED_CHECKS)
+
+
+## A bot pressed against a weak pane ([param mid] is its middle) breaks it and stays; behind one too strong it goes back to a spawn.
+func _bot_breaks_out(gm: Object, me: Object, pane: GSMapGlass, mid: Vector3) -> void:
+	pane.mend()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var feet := mid - FcBotGlass.MIDDLE
+	var weak := FcBotGlass.weak_pane_bodies(get_tree())
+	_check(weak.has(pane.get_rid()), "the route search looks through a weak pane", "%d weak" % weak.size())
+
+	var healths := {}
+	for node in _panes():
+		healths[node] = (node as GSMapGlass).health
+		(node as GSMapGlass).health = FcBotGlass.WEAK_HEALTH * 5.0
+	_check(FcBotGlass.weak_pane_bodies(get_tree()).is_empty(), "and through no strong one")
+	me.controller.teleport(feet)
+	me.stranded.emit(me.player_id)
+	var moved: float = me.controller.state.position.distance_to(feet)
+	_check(_broken_count() == 0 and moved > 0.5, "a bot stuck at a strong pane goes back to a spawn", "%.1f m, %d broken" % [moved, _broken_count()])
+
+	for node: GSMapGlass in healths:
+		node.health = healths[node]
+	me.controller.teleport(feet)
+	me.stranded.emit(me.player_id)
+	moved = me.controller.state.position.distance_to(feet)
+	_check(_broken_count() == 1 and moved < 0.1, "at a weak one it breaks it and stays", "%.1f m, %d broken" % [moved, _broken_count()])

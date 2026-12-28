@@ -38,7 +38,8 @@ var clock: RefCounted = null
 # What the operator set.
 var weather: StringName = GSWeatherRandom.RANDOM
 var intensity := 1.0
-var change_sec := 0.0
+## New weather this often within a round, so rain comes and goes.
+var change_sec := 240.0
 var fixed_seed := 0
 var wind_speed := -1.0
 var wind_dir := -1.0
@@ -64,6 +65,8 @@ var weather_seed := 0
 ## The rolled kind, never "random"; &"off" for no weather and still air.
 var kind: StringName = &"off"
 var doc: Dictionary = {}
+## How much rain water stands, 0..1.
+var puddle_level := 0.0
 var wind: Vector3:
 	get:
 		return clock.wind() if clock != null else Vector3.ZERO
@@ -241,8 +244,19 @@ func _take(next_seed: int, rolled: StringName, power: float, speed: float, dir: 
 			parsed = read.value
 		else:
 			GSLog.result(&"fc.air", "the rolled weather", read)
+	_set_puddles(doc.get("precipitation", {}))
 	clock.take(parsed, _rate, since, change_sec, float(maxi(game.tick_rate, 1)) if game != null else 64.0)
 	changed.emit()
+
+
+## How much rain water stands, 0..1: the puddles drawn, and in gs-sim (312) the slow and splash on both ends.
+# hot-script: rules once per weather roll
+func _set_puddles(fall: Variant) -> void:
+	puddle_level = 0.0
+	if "kind" in fall and fall["kind"] == "rain":
+		puddle_level = clampf(float(fall["density"]) / 2.0, 0.0, 1.0)
+	if ClassDB.class_exists(&"GSSimPuddles"):
+		ClassDB.class_call_static(&"GSSimPuddles", &"set_level", puddle_level)  # perf-lint: allow dynamic_call once per weather roll
 
 
 ## Seconds since the roll.

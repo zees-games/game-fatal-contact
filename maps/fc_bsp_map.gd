@@ -99,8 +99,7 @@ static func draw_world(drawn: Node3D, id: String, map_dir: String = "") -> bool:
 	return true
 
 
-## [method draw_world] in slices: the pack is read on a worker ([method GSMapBspMesh.load_prefix_async]) and the build
-## awaits [param slice] between batches, so the cover never freezes on one frame.
+## [method draw_world] in slices (the pack read on a worker), awaiting [param slice] so the cover never freezes.
 static func draw_world_async(drawn: Node3D, id: String, map_dir: String, slice: GSFrameSlice) -> bool:
 	var prefix := _draw_prefix(id, map_dir)
 	if prefix.is_empty():
@@ -167,6 +166,7 @@ static func _swap_glass(body: StaticBody3D, id: String, dir: String) -> void:
 	for child in body.get_children():
 		if child is CollisionShape3D and (child as CollisionShape3D).shape is ConvexPolygonShape3D:
 			solids.append(child)
+	if ResourceLoader.exists(FOOTING): load(FOOTING).call("tag_legacy", got, solids) # surface words, for footsteps
 	var swapped := 0
 	for rec: Dictionary in got.breakables():
 		if rec.get("model") == null:
@@ -202,6 +202,7 @@ static func _swap_glass(body: StaticBody3D, id: String, dir: String) -> void:
 
 ## Box tolerance, in metres, for a legacy hull to be a mover's: the converter writes both from the same brush.
 const OWNED_HULL_SLACK := 0.06
+const FOOTING := "res://addons/gs_map/bsp/gs_map_footing.gd"
 
 
 ## Disables the legacy hulls in [param root] of every brush model [param world] built a body for (doors, buttons,
@@ -639,12 +640,10 @@ static func build_collision(manifest: Dictionary, dir: String) -> StaticBody3D:
 	return body
 
 
-## Hulls a [method build_collision_async] step adds before it asks the slice whether the frame is spent.
 const COLLISION_HULLS_PER_STEP := 64
 
-## [method build_collision] a few hundred hulls a frame, for a client changing map behind its cover: the
-## same body, built in the same order, so the solid the game is handed is the one the one-shot build makes.
-## A map with no hull table takes the one-shot build.
+## [method build_collision] a few hundred hulls a frame, behind a map change's cover: the same body in the same
+## order. A map with no hull table takes the one-shot build.
 static func build_collision_async(manifest: Dictionary, dir: String, slice: GSFrameSlice) -> StaticBody3D:
 	var id := str(manifest.get("id", ""))
 	var info: Dictionary = manifest.get("collision", {})

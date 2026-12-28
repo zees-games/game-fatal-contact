@@ -6,10 +6,12 @@ extends Node3D
 ## at its first level; gs-sim's GSSimMatchAirView drives them each drawn frame. The snow cover reads a map only when it snows.
 
 const SnowCover := preload("fc_snow_cover.gd")
+## gs-weather 5; an older one draws no puddles.
+const PUDDLE_SHADER := "res://addons/gs_weather/runtime/gs_puddle_cover.gdshader"
 
 ## cl_weather_particles: how much rain and snow falls, 0 (none) to 2.
 static var particles := 1.0
-## cl_snow_cover: whether snow is drawn on the ground.
+## cl_snow_cover: whether snow and rain water are drawn on the ground.
 static var snow_cover := true
 ## cl_wind_volume: how loud the wind is, 0 to 1.
 static var wind_volume := 1.0
@@ -26,6 +28,9 @@ var _air: Node = null
 var _level: Node3D = null
 var _weather: GSWeather = null
 var _snow: GSSnowCover = null
+## Rain water, by the same pick of the map's flat faces; null without the shader.
+var _puddles: GSSnowCover = null
+var _puddles_on := false
 var _wind: GSWindSound = null
 var _snow_on := false
 ## The document on screen. A change of snow depth alone comes with the same one and must not start the rain anew.
@@ -43,7 +48,7 @@ static func bind_cvars(local: Object) -> void:
 			particles = clampf(str(v).to_float(), 0.0, 2.0)
 			_on_prefs_changed()
 			return GSResult.success(particles))
-	local.call(&"add_var", &"cl_snow_cover", "1 draws the snow that settles on the ground, 0 leaves the map bare.",
+	local.call(&"add_var", &"cl_snow_cover", "1 draws the snow and rain puddles on the ground, 0 leaves the map bare.",
 		func() -> Variant: return 1 if snow_cover else 0,
 		func(v: Variant) -> Variant:
 			snow_cover = str(v).to_int() != 0
@@ -72,6 +77,15 @@ func _ready() -> void:
 	_snow = SnowCover.new()
 	_snow.name = "SnowCover"
 	add_child(_snow)
+	if ResourceLoader.exists(PUDDLE_SHADER):
+		var puddles := SnowCover.new()
+		if &"cover_shader" in puddles:
+			puddles.name = "PuddleCover"
+			puddles.set(&"cover_shader", load(PUDDLE_SHADER))
+			_puddles = puddles
+			add_child(_puddles)
+		else:
+			puddles.free()
 	_wind = GSWindSound.new()
 	_wind.name = "Wind"
 	if AudioServer.get_bus_index(&"SFX") >= 0:
@@ -96,7 +110,14 @@ func warm_items() -> Array[ArrayMesh]:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, material)
-	return [mesh]
+	if _puddles == null:
+		return [mesh]
+	var wet := ShaderMaterial.new()
+	wet.shader = load(PUDDLE_SHADER)
+	var pool := ArrayMesh.new()
+	pool.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	pool.surface_set_material(0, wet)
+	return [mesh, pool]
 
 
 ## Draws the weather on [param level], new in the tree under its own sky. [param owner] is the client's game.
@@ -109,6 +130,9 @@ func attach_level(owner: Node, level: Node3D) -> void:
 	_level = level
 	_snow_on = false
 	_snow.clear()
+	_puddles_on = false
+	if _puddles != null:
+		_puddles.clear()
 	_drawn = null
 	if _weather.has_method(&"rebind_sky"):  # Before gs-weather LEVEL 4 the sky is the map's.
 		_weather.call(&"rebind_sky")
@@ -143,6 +167,7 @@ func _on_air_changed() -> void:
 		_drawn = _air.doc
 		_weather.clear()
 		_wet_lenses(_air.doc.get("precipitation", {}))
+		_snow_underfoot(0.0)
 		if not _air.doc.is_empty():
 			var applied := _weather.apply(_air.doc)
 			if not applied.ok:
@@ -152,6 +177,8 @@ func _on_air_changed() -> void:
 		_weather.call(&"set_time_of_day", _air.hour_now(), _air.time_cycle_sec, _air.light_level)
 	var depth: float = _air.snow_depth()
 	var rate: float = _air.snow_rate()
+	_snow_underfoot(depth)
+	_lay_puddles()
 	if not snow_cover or (depth <= 0.0 and rate <= 0.0):
 		_snow_on = false
 		_snow.clear()
@@ -161,6 +188,33 @@ func _on_air_changed() -> void:
 		_snow.attach(_level)
 	_snow.depth = depth
 	_snow.set_rate(rate)
+
+
+## The rain water on the ground; cl_snow_cover takes it off with the snow. Its slow and splash stay, being rules.
+# hot-script: hook once per change of the air
+func _lay_puddles() -> void:
+	if _puddles == null:
+		return
+	var level: float = _air.puddle_level if snow_cover else 0.0
+	if level < 0.05:
+		if _puddles_on:
+			_puddles_on = false
+			_puddles.clear()
+		return
+	if not _puddles_on:
+		_puddles_on = true
+		_puddles.attach(_level)
+	_puddles.depth = level
+
+
+## How deep the snow is to the feet: its sound and prints (gs-audio 41; an older one stays as it was). Heard with
+## cl_snow_cover off too; 0 clears the prints.
+# hot-script: hook once per change of the air
+func _snow_underfoot(depth: float) -> void:
+	var presentation: Object = shaken.get(&"presentation") if shaken != null else null  # perf-lint: allow dynamic_call once per change of the air
+	var steps: Object = presentation.get(&"steps") if presentation != null else null  # perf-lint: allow dynamic_call once per change of the air
+	if steps != null and &"snow_depth" in steps:
+		steps.set(&"snow_depth", depth)  # perf-lint: allow dynamic_call once per change of the air
 
 
 ## Rain drops on scope and red-dot glass (fc-weapons `set_rain`; an older pack has none and stays dry).
