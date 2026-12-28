@@ -51,6 +51,8 @@ static func opened_by_setup(io: GSMapIO) -> Array:
 				if to.classname == "logic_relay" and to.enabled and input == "trigger" and not seen.has(to):
 					seen[to] = true
 					ahead.append([to, "ontrigger"])
+				elif to is GSMapMoverNode and input == "open" and (to as GSMapMoverNode).locked:
+					continue  # Source ignores Open on a locked door; an Unlock after it leaves the door to its own trigger
 				elif not out.has(to) and (to is GSMapMoverNode and input in ["open", "toggle", "unlock"]
 						or to.classname in ["func_brush", "func_wall_toggle"] and input in ["disable", "kill", "toggle"]):
 					if input != "unlock":
