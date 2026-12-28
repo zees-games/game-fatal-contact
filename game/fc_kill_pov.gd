@@ -142,11 +142,12 @@ static func fill_aux(p: Object) -> void:
 		aux_buf.fill(0.0)
 
 
+static var _port_pov: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## gs-sim's kill view rows (GSSimFcKillviewRows); null without the library.
+# native-twin: GSSimFcLate.kill_rows
 static func rows() -> Object:
-	if _rows == null and ClassDB.class_exists(&"GSSimFcKillviewRows"):
-		_rows = ClassDB.instantiate(&"GSSimFcKillviewRows")
-	return _rows
+	return _port_pov.kill_rows(preload("fc_kill_pov.gd"))
 
 
 ## The [class Marks] kept on [param o], made on the first ask.

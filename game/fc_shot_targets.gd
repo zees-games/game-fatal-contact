@@ -30,11 +30,12 @@ func ask(net: GSNetManager, behaviours: Dictionary, eye: Vector3, aim: Vector3, 
 	return named if named is Array else []
 
 
+static var _port_targets: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## The roster itself, with everyone in [param behaviours] filed.
+# native-twin: GSSimFcLate.roster
 func roster(registry: GSNetRegistry, behaviours: Dictionary) -> Object:
-	if _roster != null:
-		_file(registry, behaviours)
-	return _roster
+	return _port_targets.roster(self, registry, behaviours)
 
 
 ## Files everyone in [param behaviours] again after a join or a leave.

@@ -270,12 +270,12 @@ class World:
 	## gs-sim's bot tick (GSSimFcBotTick), which works this world out; set as FcBotThreads makes it.
 	static var ticker: Object = null
 
+	static var _port_world: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 	## [member ticker], made when a world is asked before the first tick.
+	# native-twin: GSSimFcLate.world_ticker
 	static func _native_tick() -> Object:
-		if ticker == null:
-			var threads: GDScript = load((FcContent as Script).resource_path.get_base_dir().path_join("fc_bot_threads.gd"))
-			threads.call(&"_tick_native")
-		return ticker
+		return _port_world.world_ticker(World, FcContent)
 
 	## The contacts, the objective and the tiers of [param tick], once however many bots ask. A class that extends this
 	## one may override it; gs-sim then calls the override.

@@ -21,27 +21,20 @@ static func open_render_batch() -> void:
 		_crowd_draw.open()
 
 
+static var _port_present: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Runs what queued since [method open_render_batch]: every turn, every gun, then every anim gate, clip and tail of the queued
 ## and the armed bodies. A body's script is called only for work of its own.
-# native-twin: GSSimFcCrowd.close
+# native-twin: GSSimFcLate.crowd_close
 static func close_render_batch() -> void:
-	if _crowd_draw != null and _crowd_draw.is_open():
-		_crowd_draw.close(pose_skip_enabled, PackedFloat64Array([
-			1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]))
+	_port_present.crowd_close(preload("fc_player.gd"))
 
 
 ## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
 ## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then asks [method present_bodies].
-# native-twin: GSSimFcCrowd.present
+# native-twin: GSSimFcLate.crowd_present
 static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
-	if present_remote_paused or _crowd_lod == null or _crowd_ids.size() != bodies.size() or crowd_draw() == null:
-		return false
-	_crowd_draw.present(_crowd_lod, bodies, delta, eye, TagRules.occluder_mask, Time.get_ticks_msec(), OCCLUSION_RECHECK_MSEC,
-			PackedFloat64Array([lod_off_every, LOD_OFF_DT, LOD_FARTHEST_DT, LOD_FAR_DT, ANIM_GATE_OFF_DT, ANIM_GATE_FAR_DT, ANIM_GATE_DT,
-			1.0 if anim_gate_enabled else 0.0]), not FcWeaponIcons.shared.sprites,
-			PackedFloat64Array([1.0 if anim_gate_enabled else 0.0, anim_gate_every, still_anim_hz, STILL_AFTER_SEC, STILL_SPEED2]),
-			PackedFloat64Array([1.0 if pose_skip_enabled else 0.0, HELD_RETELL, AwWeaponNet.FIRE_SEQ_WRAP]))
-	return true
+	return _port_present.crowd_present(preload("fc_player.gd"), bodies, delta, eye)
 
 
 ## Presents every body of [param bodies] in full; while [member present_remote_paused], only the viewer's own.

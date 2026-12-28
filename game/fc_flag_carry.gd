@@ -29,10 +29,11 @@ const REACH := 0.9
 const LOST_SPEED := 60.0
 
 
+static var _port_flags: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
+# native-twin: GSSimFcLate.world_native
 static func _world_native() -> Object:
-	if _world == null:
-		_world = preload("fc_side_loops.gd").make_native(&"GSSimFcWorld", &"flags")
-	return _world
+	return _port_flags.world_native(preload("fc_flag_carry.gd"))
 
 
 ## A server setting by its name, for the cvars.

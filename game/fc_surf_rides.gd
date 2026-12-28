@@ -160,7 +160,7 @@ func begin_tick() -> bool:
 ## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
 ## stands, which is what its command is judged from.
 # native-twin: GSSimFcRides.before_all
-func before_all(ids: Array[int], players: Dictionary) -> void:
+func before_all(ids: Array[int], players: Variant) -> void:
 	_native.before_all(self, ids, players)
 
 

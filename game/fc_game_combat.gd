@@ -631,15 +631,9 @@ func _resolve_shot(shot: GSShot, view_tick: float) -> void:
 
 
 ## Whoever stands in the jail's button presses it. Authority side, after everybody has moved.
+# native-twin: GSSimFcLate.sweep_jail
 func _sweep_jail_button() -> void:
-	if not is_authority or map == null or map.jail == null or not map.jail.enabled or _tick_walks == null:
-		return
-	# The game tick, which every player's pits are asked on and a client predicts on too.
-	var by: int = _tick_walks.sweep_jail(self, _jail_zone, map.jail, state_table(), _tick)
-	if by < 0:
-		return
-	GSLog.info(CHANNEL, "the jail's gate opened", {"by": by, "tick": _tick})
-	jail_changed.emit()
+	_port_combat.sweep_jail(self)
 
 
 
@@ -689,20 +683,14 @@ func _tick_rest(delta: float) -> void:
 	if demo_stats != null:
 		demo_stats.process(delta)
 
+static var _port_combat: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Who can pick up a drop this tick, keyed by player id.
 ## One dictionary for the game's life, refilled each tick: the drops read it only inside that tick's sweep.
 ## Left empty while the drops have nothing to sweep (most ticks of a map with no packs), as they never read it then.
+# native-twin: GSSimFcLate.drop_sweepers
 func _drop_sweepers() -> Dictionary:
-	var sweepers := _sweepers
-	sweepers.clear()
-	if drops != null and not drops.has_work():
-		return sweepers
-	var table := state_table()
-	var named: Variant = drops.takers_in(table, _tick) if drops != null and table != null else null
-	# The player, asked only when a pickup is in reach: what it lacks is a walk over its slots. The drops replace a
-	# player in reach with an entry of their own, so most ticks build none.
-	_sweeper_rows.call(&"fill", sweepers, _players, named if named != null else PackedInt64Array(player_ids()))
-	return sweepers
+	return _port_combat.drop_sweepers(self)
 
 
 var _sweeper_rows: Object = ClassDB.instantiate(&"GSSimFcSweepers")

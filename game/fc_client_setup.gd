@@ -586,9 +586,12 @@ func is_roaming() -> bool:
 		_roam_key = String.num_int64(_roam_id)
 	return game.spectate.is_roaming(_roam_key)
 
+static var _port_touch: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## The overlay is up. Godot then turns every touch into a left click too, which must not read as the Fire key.
+# native-twin: GSSimFcLate.touch_on
 func _touch_on() -> bool:
-	return _touch != null and bool(_touch.call(&"active"))
+	return _port_touch.touch_on(self)
 
 
 ## Whether the pointer is currently the player's aim rather than a pointer.

@@ -131,17 +131,18 @@ func _report_position(delta: float) -> void:
 
 ## The spark ray's body judge (AwShotFx.body_trace): where a drawn shot from [param eye] along [param dir] meets a
 ## player within [param reach], as {position, normal, collider}, or empty.
-# native-twin: GSSimFcView.shot_body_trace
-func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary:
-	return _view_native.call(&"shot_body_trace", self, eye, dir, reach)  # perf-lint: allow dynamic_call optional native class
+# native-twin: GSSimFcView.shot_body_hit
+func shot_body_trace(eye: Vector3, dir: Vector3, reach: float) -> Dictionary[String, Variant]:
+	return _view_native.call(&"shot_body_hit", self, eye, dir, reach)  # perf-lint: allow dynamic_call optional native class
 
+
+static var _port_roof: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
 ## The layout's masks, read once when the world's physics layout changes.
 # hot-script: hook once a map
+# native-twin: GSSimFcLate.take_roof_layout
 func _take_roof_layout(layout: GSPhysicsLayout) -> void:
-	_roof_layout = layout
-	_roof_mask = _roof_layout.mask_of([&"world"])
-	_tag_mask = _roof_layout.mask_of([&"world", &"prop"])
+	_port_roof.take_roof_layout(self, layout)
 
 
 var _sky_drawn := false

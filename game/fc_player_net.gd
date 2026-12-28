@@ -135,19 +135,12 @@ static var _shared_work: RefCounted = null
 var _work: RefCounted = _player_work()
 
 
+static var _port_work: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## One object for every behaviour, or null without the library.
+# native-twin: GSSimFcLate.player_work
 static func _player_work() -> RefCounted:
-	if _shared_work == null:
-		var step := GSNativeHooks.make(&"GSSimFcPlayerTick", "players do not tick")
-		var work := GSNativeHooks.make(&"GSSimNetPlayerWork", "players take no input and do not tick")
-
-		if step != null and work != null:
-			step.setup(FcFrameProbe)
-			work.input_by(FcNetCommand.native(), &"run", true)
-			work.step_by(step, &"simulate", GSFpsNetSync)
-			_shared_work = work
-
-	return _shared_work
+	return _port_work.player_work(preload("fc_player_net.gd"))
 
 
 func _register_net_vars() -> void:

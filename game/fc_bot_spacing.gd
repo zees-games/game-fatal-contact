@@ -25,24 +25,12 @@ static var _missing := false
 static var _turned: Dictionary[int, GSFpsCommand] = {}
 
 
+static var _port_spacing: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## GSSimBotSpacing, told of a spacing with hooks of its own; null without gs-sim.
+# native-twin: GSSimFcLate.spacing_native
 static func _ready_native() -> Object:
-	if not _looked:
-		_looked = true
-		if ResourceLoader.exists(PATH):
-			_stock = load(PATH)
-			if spacing == null:
-				spacing = _stock.new()
-	if _missing or spacing == null:
-		return null
-	if _native == null:
-		if not GSSim.has(&"bot_spacing"):
-			_missing = true
-			return null
-		_native = ClassDB.instantiate(&"GSSimBotSpacing")
-		_native.call(&"stock_state", GSFpsState)  # perf-lint: allow dynamic_call once, when gs-sim's class is made
-	_native.asked = spacing if GSNativeHooks.overridden(spacing, _stock, HOOKS, "bot_spacing") else null
-	return _native
+	return _port_spacing.spacing_native(preload("fc_bot_spacing.gd"))
 
 
 ## Writes what the thinks made ([param made_all]: a [code][move, fire][/code] per bot) to [param nets], turned as [method driven]

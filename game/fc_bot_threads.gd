@@ -89,24 +89,10 @@ static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBot
 	return out
 
 
+static var _port_threads: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## gs-sim's bot tick (GSSimFcBotTick), told once the scripts it asks.
+# native-twin: GSSimFcLate.bot_tick_native
 static func _tick_native() -> Object:
-	if _native == null:
-		_native = FcSideLoops.make_native(&"GSSimFcBotTick", &"think_all")
-		_native.setup({"bots": FcBots, "mind": FcBots.Mind, "threads": load((FcBots as Script).resource_path.get_base_dir().path_join("fc_bot_threads.gd")), "coast": FcBotCoast,
-			"state": FcBotState, "roster_setup": FcRosterSetup, "think_all": FcBotThinkAll, "think_lib": GSBotThinkAll,
-			"brain": GSBotBrain, "probe": FcFrameProbe, "walk_told": FcWalkTold, "log": GSLog,
-			"attack": GSWeaponCommand.BUTTON_ATTACK, "teleport_jump": FcBots.TELEPORT_JUMP, "commands": FcBotCommands,
-			"cost": GSFrameCost, "phases": FcNativePhases,
-			"sprint": GSFpsCommand.BUTTON_SPRINT, "gun_beat": FcBots.GUN_CHECK_EVERY, "cook_sec": FcBots.COOK_SEC,
-			"give_up_sec": FcBots.THROW_GIVE_UP_SEC, "phase_bots": FcNativePhases.BOTS, "us_think": FcNativePhases.US_THINK,
-			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand,
-			"coast_moves": FcBots._COAST_MOVE, "coast_fires": FcBots._COAST_FIRE,
-			"world": FcBots.World, "settings": GSBotSettings, "contacts": FcBots.FcBotContacts, "player": FcPlayer,
-			"objective": GSBotObjective, "points": FcBots.FcControlPoints, "contact": GSBotContact,
-			"contact_table": GSBotContactTable, "weapon_def": GSWeaponDef, "chest": FcBots.CHEST,
-			"stagger_above": FcBots.AUTO_STAGGER_ABOVE, "personas_off": FcBots.PERSONAS_OFF})
-		FcBots.Mind.taker = _native
-		FcBots.World.ticker = _native
-	return _native
+	return _port_threads.bot_tick_native(preload("fc_bot_threads.gd"))
 

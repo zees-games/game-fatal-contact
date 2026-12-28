@@ -349,29 +349,34 @@ var _walkers: Object = FcSideLoops.make_native(&"GSSimFcClientFrame", &"keep_wal
 
 ## Everybody on the map steps, once a frame: players and bots, each grounded by a ray (a
 ## mirrored player's controller is never ticked here, so its own answer is stale).
+# native-twin: GSSimFcClientFrame.keep_walkers
 func keep_walkers(bodies: Array) -> void:
 	if _walkers != null:
 		_walkers.keep_walkers(self, bodies)
 
 
 ## The gear class [param player] is heard carrying; a game with its own kit overrides this.
+# native-twin: GSSimFcLate.gear_of
 func gear_of(player: FcPlayer) -> StringName:
-	return FcStepGear.of_player(player)
+	return _port_gear.gear_of(self, player)
 
 
+# native-twin: GSSimFcLate.wear
 func _wear(player: FcPlayer) -> void:
-	if steps != null and is_instance_valid(player):
-		steps.set_gear(player, gear_of(player))
+	_port_gear.wear(self, player)
 
 
+# native-twin: GSSimFcLate.wear
 func _wear_armour(_armour: float, player: FcPlayer) -> void:
-	_wear(player)
+	_port_gear.wear(self, player)
 
+
+static var _port_gear: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
 ## The player at this screen is heard by their own gear ids, at any distance.
+# native-twin: GSSimFcLate.hear_local_gear
 func _hear_local_gear() -> void:
-	if steps != null:
-		steps.local_body = _camera_player as Node3D if is_instance_valid(_camera_player) else null
+	_port_gear.hear_local_gear(self)
 
 
 ## [code]cl_walkers_on_change 0[/code]: the footsteps compare every body against their list on every frame.

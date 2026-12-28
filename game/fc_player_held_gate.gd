@@ -14,10 +14,11 @@ var _shot_recoil: ShotRecoilTrace = null
 static var _held_side: RefCounted = null
 
 
+static var _port_gate: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
+# native-twin: GSSimFcLate.held_side
 static func held_side() -> RefCounted:
-	if _held_side == null:
-		load_fired_queue()
-	return _held_side
+	return _port_gate.held_side(preload("fc_player_held_gate.gd"))
 
 
 ## A gun not told again this frame: only what the model's own switching may have shown is hidden.

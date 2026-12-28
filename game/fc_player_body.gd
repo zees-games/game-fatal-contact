@@ -308,19 +308,12 @@ func _present_held(remote: bool = false) -> void:
 		_held_side.present(self, remote)
 
 
+static var _port_body: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Puts the model of the gun [param id] in the hand; gs-sim asks when the body changes gun.
+# native-twin: GSSimFcLate.equip_held
 func _equip_held(id: StringName, remote: bool) -> void:
-	var t_equip := Time.get_ticks_usec()
-	# Somebody else's reload is heard from their gun (fc-weapons API 90); the player's own view model voices theirs.
-	held.set(&"reload_heard", remote)  # perf-lint: allow dynamic_call absent before fc-weapons API 90; once per equip
-	var art: Variant = AwWeaponArtTable.table().get(id)
-	_held_fitted = -1
-	if art is AwWeaponVisual:
-		var _drawn: GSResult = held.equip(art as AwWeaponVisual)
-	else:
-		held.clear()
-	_tick_held()
-	FcFrameProbe.add(&"r_held_equip", t_equip)
+	_port_body.equip_held(self, id, remote)
 
 
 ## The held gun model's own `fore_end` node, for the figure's support hand (gs_player_char 102, `set_support_node`): the
@@ -358,15 +351,9 @@ func _present_fitting(id: StringName) -> void:
 
 ## Puts the attachments [param code] on the held gun, and marks the hand (and the local rig) suppressed for
 ## FcAttach.wrap_report; gs-sim asks when the code changes.
+# native-twin: GSSimFcLate.fit_held
 func _fit_held(id: StringName, code: int) -> void:
-	held.attachments = FcAttach.catalogue()
-	held.on_fitted(code)
-	_held_fitted = code
-	_range_held()
-	_held_suppressed = FcAttach.suppressed(id, code)
-	held.set_meta(FcAttach.SUPPRESSED_META, _held_suppressed)
-	if weapons != null:
-		weapons.set_meta(FcAttach.SUPPRESSED_META, _held_suppressed)
+	_port_body.fit_held(self, id, code)
 
 ## Gives every part of the held gun (attachments included) [member held_draw_range] as its draw distance.
 func _range_held() -> void:
@@ -377,9 +364,9 @@ func _range_held() -> void:
 
 ## [method FcAttach.held_code] for this body's own arsenal. gs-sim asks only when the held slot, its definition or the
 ## attachments catalogue changes (`GSWeaponArsenal.fit` always puts a new definition in the slot): it walks the catalogue twice.
+# native-twin: GSSimFcLate.held_code
 func _held_code_new() -> int:
-	_held_code = FcAttach.held_code(arsenal)
-	return _held_code
+	return _port_body.held_code(self)
 
 ## Emitted when a world model is hung on the hand, with the player: a rebuilt body (a team switch) makes its gun
 ## afresh, so whoever wired the old one (the shot player's sharing) wires this one.

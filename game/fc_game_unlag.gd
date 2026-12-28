@@ -162,10 +162,11 @@ func _confirm_traded_hits(shot: GSShot) -> void:
 	_rewinder().confirm_traded(self, shot)
 
 
+static var _port_unlag: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
+# native-twin: GSSimFcLate.rewinder
 func _rewinder() -> Object:
-	if _rewind == null:
-		_rewind = FcShownRows.make()
-	return _rewind
+	return _port_unlag.rewinder(self)
 
 
 ## Slots in a position ring: [constant UNLAG_SECONDS] of ticks at this game's rate (never under [constant UNLAG_HISTORY]).

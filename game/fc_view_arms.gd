@@ -511,12 +511,11 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
+static var _port_arms: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
+# native-twin: GSSimFcLate.arms_frame
 static func _new_frame() -> RefCounted:
-	if not bind_native() or not ClassDB.class_exists(&"GSSimFcArms"):
-		return null
-	var made: RefCounted = ClassDB.instantiate(&"GSSimFcArms")
-	made.setup(GloveCuff)
-	return made
+	return _port_arms.arms_frame(preload("fc_view_arms.gd"))
 
 
 ## The native frame calls this when the arms' look may have changed ([member _worn]): the cvar's look, else the team body's,

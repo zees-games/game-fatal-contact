@@ -26,12 +26,12 @@ static var _batch_script: Script = null
 static var _figures: RefCounted = ClassDB.instantiate(&"GSSimFcFigures")
 
 
+static var _port_figures: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Starts queueing the figure steps of this frame's presents (with [member figure_batch] and a gs-player-char that has it).
+# native-twin: GSSimFcLate.open_figures
 static func open_figure_batch() -> void:
-	if figure_batch and _batch_script == null and GSAddonApi.build_level("gs_player_char") >= FIGURE_BATCH_LEVEL:
-		_batch_script = FcNewerApi.script_of(&"GSHumanoidFigureBatch")
-	if _figures != null:
-		_figures.open(_batch_script if figure_batch else null)
+	_port_figures.open_figures(preload("fc_player_figure.gd"))
 
 
 ## `cl_figure_budget_us`: microseconds a frame spends stepping figures in [method close_figure_batch]; the figures left carry to

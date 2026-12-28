@@ -77,34 +77,12 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 	FcNativeTick.player_calls += 1
 
 
+static var _port_fill: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## The roster's tick start by gs-sim over the players' own objects ([param fill]): script runs only for the inputs that need it.
+# native-twin: GSSimFcLate.pc_fill
 func _pc_fill_native(fill: Object) -> void:
-	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
-	# An idle row skips its input in script.
-	_pc_rest = _keys_rest()
-	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null, _pc_input_fn, _pc_rest, _tick)
-	_batch_rows = fill.rows()
-	if _pc_surfing:
-		surf_rides.before_all(_pc_ids, _players)
-	var usable := false
-	var volumes: Object = null
-	var marks := _pc_mark_due and gathered > 0
-	if marks:
-		var first: FcPlayer = _players[_pc_ids[fill.first()]]
-		usable = _volume_pre.can_mark(first._map)
-		volumes = _volume_pre.volumes() if usable else null
-		_pc_mark_due = false
-	_pc_deltas = fill.apply(_tick, _pc_delta, FcPlayer.BODY_MAX_GAP, volumes, _volume_pre.BELOW, _volume_pre.ABOVE,
-			marks, usable and volumes == null)
-	_ctl_batch.deltas = _pc_deltas
-	if FcNativePhases.timing:
-		FcNativePhases.native_us[FcNativePhases.US_FILL] += Time.get_ticks_usec() - t_fill
-	var tallies: PackedInt64Array = fill.tallies()
-	keys_idle += tallies[0]
-	FcPlayer.body_skipped += tallies[1]
-	_player_pass.tally_native(tallies[3], tallies[2])
-	if _pc_fine:
-		FcFrameProbe.lap(&"pl_rows", t_fill)
+	_port_fill.pc_fill(self, fill)
 
 
 ## Row [param i]'s input for the roster fill: 1 when the row ticks, plus 2 while the rows after it may count as idle.

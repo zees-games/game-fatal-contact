@@ -13,14 +13,12 @@ const PLAYER_HOOKS: PackedStringArray = ["head_gate", "use_hull_world", "is_aliv
 var _native: Object = null
 
 
+static var _port_reads: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## The native reads.
+# native-twin: GSSimFcLate.roster_ready
 func ready() -> Object:
-	if _native == null:
-		_native = ClassDB.instantiate(&"GSSimRosterReads")
-		_native.setup(is_plain)
-		_native.set_sizes(FcPlayerTunables)
-	passes += 1
-	return _native
+	return _port_reads.roster_ready(self)
 
 
 ## Whether [param player] keeps the methods gs-sim answers for; any other has its own called.

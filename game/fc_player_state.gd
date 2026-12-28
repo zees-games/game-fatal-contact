@@ -572,12 +572,12 @@ static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustu
 ## The distances among [method classify_crowd]'s settings that thin a body.
 const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
 
+static var _port_release: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
+# native-twin: GSSimFcLate.release_crowd
 static func release_crowd() -> void:
-	_crowd_lod = null
-	_team_follow = null
-	_crowd_planes = []
-	_crowd_ids = PackedInt64Array()
+	_port_release.release_crowd(preload("fc_player_state.gd"))
 
 ## Whether this body's present is being held back by the thinning right now (a frame or more owed).
 func lod_held() -> bool:

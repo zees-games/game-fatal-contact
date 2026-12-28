@@ -118,11 +118,12 @@ static func carry_phys(field: Node, rows: Array, map_id: String, authority: bool
 	return true
 
 
+static var _port_spawns: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## Puts the layer's player spawns over [param sites].
+# native-twin: GSSimFcLate.apply_spawns
 static func apply_spawns(sites: Array[GSSpawnSite], map_id: String) -> void:
-	var points := table(map_id, "spawns")
-	if not points.is_empty():
-		GSSpawnOverrides.apply(sites, points)
+	_port_spawns.apply_spawns(preload("fc_map_layer.gd"), sites, map_id)
 
 
 ## The map's weapon points: the layer's, then [param profiles]' (F9) entries over them by id.

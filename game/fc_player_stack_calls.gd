@@ -148,34 +148,13 @@ func _tell_sight_rays() -> void:
 		glass.tell_sight_rays()
 
 
+static var _port_sight: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## gs-sim's spawn sight over an imported map's shot trace or a native flat one; null keeps the script's: another
 ## trace, or a script that replaces one of [constant SIGHT_HOOKS].
+# native-twin: GSSimFcLate.native_sight
 func _native_sight(tick: int) -> Object:
-	if game == null or game.combat == null:
-		return null
-	var trace: GSTrace = game.combat.trace
-	if trace == null:
-		return null
-	var is_flat: bool = trace.get_script() == GSTraceFlat and (trace as GSTraceFlat).is_native()
-	if not is_flat and trace.get_script() != FcGlassTrace:
-		return null
-	if _sight_stock < 0:
-		var root: Script = get_script()
-		while root.get_base_script() != null:
-			root = root.get_base_script()
-		_sight_stock = 0 if GSNativeHooks.overridden(self, root, SIGHT_HOOKS, "spawn sight") else 1
-	if _sight_stock == 0:
-		return null
-	if not is_flat:
-		return (trace as FcGlassTrace).spawn_sight(tick, FcPlayer.eye_height())
-	var flat := trace as GSTraceFlat
-	flat.prepare()
-	if _flat_sight == null:
-		_flat_sight = FcSideLoops.make_native(&"GSSimSpawnSight", &"begin_flat")
-	if _flat_sight == null or flat._bvh == null:
-		return null
-	_flat_sight.begin_flat(tick, flat._bvh, flat.floor_y, FcPlayer.eye_height())
-	return _flat_sight
+	return _port_sight.native_sight(self, tick)
 
 
 ## A scatter pick's draws ([member FcSpawnDirector.draw_clear_fn]) with [method _site_seen_by_any] asked of each site, in one

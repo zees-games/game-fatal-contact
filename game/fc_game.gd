@@ -8,11 +8,9 @@ var tick_gate := GSTickGate.new()
 ## The standing hulls player [param id] stops at: every other living player's, where they stand now; none
 ## while `mp_solidplayers` is 0. Asked per sweep by the movement body, so a player moved earlier in this tick
 ## is met where it moved to (the same on every machine: players tick in one order).
+# native-twin: GSSimFcLate.solid_hulls
 func solid_hulls_for(id: int, tick: int = -1) -> Array:
-	var t_h := Time.get_ticks_usec()
-	var got: Array = _hulls.solid(self, id, tick, HULL_NEAR_SQ, HULL_REACH_SQ, TELEPORT_CUT, FcHullNear.enabled) if _hulls != null else []
-	FcFrameProbe.add(&"p_hulls", t_h)
-	return got
+	return _port_hulls.solid_hulls(self, id, tick)
 
 
 ## Appends roster player [param i]'s hull to [param out] when it is one [param id] stops at. An override hook:
@@ -22,10 +20,12 @@ func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: 
 		_hulls.one(self, out, i, id, me_at, near, coarse, HULL_REACH_SQ, remote, tick)
 
 
+static var _port_hulls: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## [method _add_hull] for a player gs-net has already read where the mover's view had them ([param at], when [param known]).
+# native-twin: GSSimFcLate.add_hull_at
 func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, known: bool, at: Vector3) -> void:  # perf-lint: allow untyped_array the hull list the controller takes
-	if _hulls != null:
-		out.append_array(_hulls.row(self, PackedFloat64Array([i, 1.0 if known else 0.0, at.x, at.y, at.z]), id, me_at, coarse, HULL_REACH_SQ))
+	_port_hulls.add_hull_at(self, out, i, id, me_at, coarse, known, at)
 
 
 ## Changes the game's tick rate and every player's with it. Assigning [member tick_rate] alone

@@ -345,11 +345,12 @@ func _process(delta: float) -> void:
 		_tick_native.frame(self, delta)
 
 
+static var _port_drops: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
+
 ## gs-sim's drop loops, made on first use (a client never ticks).
+# native-twin: GSSimFcLate.drops_native
 func _native() -> Object:
-	if _tick_native == null:
-		_tick_native = FcSideLoops.make_native(&"GSSimFcDrops", &"frame")
-	return _tick_native
+	return _port_drops.drops_native(self)
 
 
 ## A model for a drop of [param kind]: a parked one shown again (already a child), or with cl_drop_pool 0 a new one.
