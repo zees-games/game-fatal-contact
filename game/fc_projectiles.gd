@@ -1,5 +1,6 @@
 extends RefCounted
 
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcGadgets := preload("fc_gadgets.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcRocketJump := preload("fc_rocket_jump.gd")
@@ -182,6 +183,7 @@ const IMPACT_LIFT := 0.05
 
 var _live: Array[Flying] = []
 var _combat: GSCombatManager = null
+var _world: Object = null
 var _gravity: float = 20.0
 var _rows := FcProjectileRows.new()
 ## gs-sim's rows of every projectile (GSSimFlights), for the client's view and the gadgets.
@@ -416,62 +418,10 @@ func _bounce_helpers() -> bool:
 ## Turns an arrival into an ordinary [GSShot] with a splash, and lets gs-combat do
 ## the rest — the same falloff, friendly fire and armour rules as every other hit.
 func _detonate(f: Flying, at: Vector3) -> void:
-	if _combat != null and _combat.is_authority:
-		var shot := GSShot.make(f.spawn.id, f.spawn.owner_entity, f.spawn.tick, 0)
-		shot.origin = at
-		shot.direction = f.velocity.normalized() if f.velocity != Vector3.ZERO else Vector3.DOWN
-		shot.damage = 0.0
-		shot.damage_type = f.spawn.damage_type
-		shot.splash_type = f.spawn.damage_type
-		var rocketjump := f.spawn.fuse_ticks <= 0 and FcRocketJump.is_rocketjump(f.def) and rocket_rules != null
-
-		# The Rocketjump's own blast hurts its shooter by `sv_rocket_jump_self_damage_scale` of the usual.
-		if rocketjump:
-			var base: GSDamageType = shot.splash_type if shot.splash_type != null else _combat.damage_type(&"")
-			shot.splash_type = FcRocketJump.self_scaled_type(
-				base, FcRocketJump.self_damage_scale(f.def, rocket_rules)
-			)
-		shot.splash_radius = f.spawn.splash_radius
-		shot.splash_damage = f.spawn.splash_damage
-		shot.splash_hurts_owner = true
-		shot.max_range = 0.0
-		# The impact is where it landed. Set by hand rather than traced, because the
-		# trace already happened: this is the answer, not the question.
-		shot.impacts = [at]
-		shot.pellets = [shot.direction]
-
-		# [b]The blast is where it landed, and gs-combat had to be stopped moving it.[/b]
-		# `resolve_shot` corrects a shot's origin to where it believes the attacker is
-		# whenever the two are more than `max_origin_error` apart — right for a gun, whose
-		# shot must leave the shooter — and then re-traces, clearing the impacts set
-		# above. With `max_range` 0 the trace ends where it starts, so every rocket and
-		# grenade that went off more than 2.5 m from its owner exploded in the OWNER'S
-		# FACE: the launcher hurt nobody but the person firing it, for as long as it had
-		# existed, and a frag thrown fifteen metres took half its damage off the thrower.
-		# The believed
-		# origin is pinned to the blast for this one resolution and put back after.
-		var eye: Variant = origin_of.call(f.spawn.owner_entity) if origin_of.is_valid() else null
-
-		if eye is Vector3:
-			_combat.set_authoritative_origin(f.spawn.owner_entity, at)
-
-		_combat.resolve_shot(shot)
-
-		if eye is Vector3:
-			_combat.set_authoritative_origin(f.spawn.owner_entity, eye)
-
-		# Cooked too long: the holder gets all of it, whatever the falloff and armour would leave of the splash.
-		if f.spawn.splash_damage > 0.0 and FcGrenadeCook.went_off_in_hand(f.spawn):
-			var own := GSDamage.make(f.spawn.owner_entity, f.spawn.owner_entity, FcGrenadeCook.IN_HAND_DAMAGE, f.spawn.damage_type)
-			own.tick = f.spawn.tick
-			var _taken: GSDamage = _combat.apply_damage(own)
-
-		# A launcher's missile throws its own shooter: the Rocketjump always, a plain one by
-		# `sv_rocket_plain_jump_scale` (0 = never, which `AwRocketJump` answers by leaving them be).
-		if f.spawn.fuse_ticks <= 0 and f.def != null and rocket_rules != null and launch_owner.is_valid():
-			launch_owner.call(f.spawn.owner_entity, f.def, at)
-
-	detonated.emit(at, f.spawn)
+	if _world == null:
+		_world = FcSideLoops.make_native(&"GSSimFcWorld", &"detonate")
+	if _world != null:
+		_world.detonate(self, f, at, GSShot, GSDamage, FcRocketJump, FcGrenadeCook.IN_HAND_DAMAGE)
 
 
 func describe() -> Dictionary:

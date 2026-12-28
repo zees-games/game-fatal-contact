@@ -18,6 +18,7 @@ const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const HULL_NEAR_SQ := 144.0
 
 ## Hurt grunts and screen blood: the server's `fc_hurt_voice*` and `fc_blood_screen*` cvars, followed by clients.
@@ -222,6 +223,8 @@ var _roster_gen := 0
 var hull_near: FcHullNear = null
 ## Turns what [member hull_near] names into hulls.
 var hull_rows := FcHullRows.new(self)
+## [code]GSSimFcHulls[/code]: what a mover stops at, per sweep.
+var _hulls: RefCounted = FcSideLoops.make_native(&"GSSimFcHulls", &"solid")
 ## Roster index by player id, rebuilt with [member _roster].
 var _roster_at: Dictionary[int, int] = {}
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
@@ -288,6 +291,8 @@ var _post_native: Object = null
 ## Which batched players are clear of the map's volumes this tick.
 var _volume_pre := preload("fc_volume_prefilter.gd").new()
 ## The idle players waiting on it, their weapons' step and every weapon outcome's post (fc_game_idle.gd).
+## The game tick's walks, gs-sim's.
+var _tick_walks: Object = FcSideLoops.make_native(&"GSSimFcTickGame", &"sweep_jail")
 var _posts: RefCounted = GSNativeHooks.make(&"GSSimFcPosts", "server weapons do not tick and nothing is shot")
 ## A batched player's tick from its controller on, for the turns gs-sim's roster handed back.
 var _whole_turn: RefCounted = GSNativeHooks.make(&"GSSimFcWholeTurn", "server players walk but never shoot, die or fall")
@@ -308,20 +313,8 @@ func roster_generation() -> int:
 ## Rebuilds [member _roster] (the players by id, and their ids) after a join or a leave. The order is that of
 ## [method player_ids]: gs-sim answers by roster index, and the players' passes read those answers by that one.
 func _ensure_roster() -> void:
-	if not _roster_dirty:
-		return
-	_roster.clear()
-	_roster_ids.resize(0)
-	_roster_at.clear()
-	for key: Variant in _players.keys():
-		_roster_ids.append(int(key))
-	_roster_ids.sort()
-	for id: int in _roster_ids:
-		_roster_at[id] = _roster.size()
-		_roster.append(_players[id])
-	_roster_dirty = false
-	_roster_gen += 1
-	_hull_grid.live = false
+	if _roster_dirty and _tick_walks != null:
+		_tick_walks.ensure_roster(self, _hull_grid)
 ## The sorted ids of [member _players], rebuilt when somebody joins or leaves ([method player_ids]); empty means stale.
 var _ids_cache: Array[int] = []
 

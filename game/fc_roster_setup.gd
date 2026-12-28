@@ -25,26 +25,7 @@ static func ready() -> Object:
 	return _native
 
 
-## Takes [param got] apart, the bot table's answer, and turns the thinking bots back by their recoil: `coasting()`, `firing()`,
-## `thinking()` and `standing()` of the native object then stand. Null without gs-sim.
-static func begin(got: PackedFloat64Array, game: Object, world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int,
-		tick_rate: float) -> Object:
-	var native := ready()
-	if native == null:
-		return null
-	if got.size() > 2 + int(got[0]) + int(got[1]):
-		var t_refresh := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		world.refresh(tick, tick_rate)
-		if t_refresh != 0: FcFrameProbe.add(&"bot_refresh", t_refresh)
-		var _pool: Variant = world.personas_for(FcBots.personas_mode)
-	var make := func(i: int) -> bool: return FcBots.make_brain(game, players[i], minds[i], tick, world)
-	if not native.begin(got, minds, players, world.persona_epoch, make):
-		return null
-	taken += 1
-	return native
+## Makes row [code]i[/code]'s brain, for GSSimRosterSetup.begin (gs-sim's bot tick asks once a tick).
+static func maker(game: Object, world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int) -> Callable:
+	return func(i: int) -> bool: return FcBots.make_brain(game, players[i], minds[i], tick, world)
 
-
-## The recoil numbers of the bots at [param rows] ([constant FcBots.RECOIL_CONTROL] the share kept); the native object's `firing()` then lists
-## the rows that had any.
-static func recoil(native: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], rows: PackedInt32Array) -> PackedFloat64Array:
-	return native.recoil(minds, players, rows, FcBots.recoil_control)

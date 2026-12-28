@@ -11,6 +11,7 @@ extends Node
 const Input_ := preload("fc_vehicle_input.gd")
 const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
 const People := preload("fc_vehicle_people.gd")
 const AirSpace := preload("fc_air_space.gd")
@@ -54,6 +55,8 @@ var _down := PhysicsRayQueryParameters3D.new()
 ## gs-sim's passes over every rider, hull and shot, and its scan for a bot's nearest enemy. Without them
 ## vehicles stand still (FcNativePhases.warn_off).
 var _rides: Object = null
+## The seats', the strays' and the walk's tick (GSSimFcTickVehicles).
+var _walk: Object = FcSideLoops.make_native(&"GSSimFcTickVehicles", &"before_players")
 var _crowd: Object = null
 var _chores: Object = null
 var _natives_probed := false
@@ -301,24 +304,6 @@ func ask(player_id: int, action: int) -> void:
 	asks.append([player_id, action])
 
 
-func _answer_asks() -> void:
-	# A held player neither gets in nor out: the hold and a closed seat both keep `invulnerable`.
-	if game.round_frozen():
-		asks.clear()
-		return
-	for one: Array in asks:
-		var player = game.player_for(one[0])
-		if player == null or not player.is_alive():
-			continue
-		if one[1] == 0:
-			toggle(player)
-		elif one[1] == 2:
-			honk(player)
-		else:
-			next_seat(player)
-	asks.clear()
-
-
 ## The `use` key: out of the seat, or into the nearest vehicle in reach.
 func toggle(player: Object) -> void:
 	if spawner == null or not player.is_alive():
@@ -435,23 +420,10 @@ static func _place(player: Object, at: Vector3) -> void:
 
 ## Before the players move: riders' commands become vehicle commands and are replaced by still ones,
 ## and bots that are boarding or riding are steered by the crew.
-# hot-script: runs once per tick, and loops only over riders who are gone, riding bots' minds and rounds fired
 func before_players(commands: Dictionary) -> void:
-	if spawner == null or not game.is_authority or _rides == null:
+	if spawner == null or _rides == null:
 		return
-	_answer_asks()
-	# perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	var out: Array = _rides.ride(spawner, seated, commands, mounts, game.players(), all_vehicles(),
-			game.BOT_SESSION_BASE, Input_._launch.bind(self))
-	for id: int in out[0]:
-		var left = vehicle_of_player(id)
-		if left != null:
-			spawner.ride.exit(left, StringName(str(id)), true)
-		_unseat(id)
-	# The crew's minds for the riding bots, asked in one call.
-	var rows: Array = [] if _chores == null else _chores.crew(self, out[1], load(Input_.COMMAND))
-	_rides.crew(rows, commands, mounts, Input_._launch.bind(self))
-	people.walk_bots(commands)
+	_walk.before_players(self, commands, _chores, load(Input_.COMMAND), Input_._launch.bind(self))
 
 
 ## Launches the [id, vehicle, round] rows the seats' guns fired.
@@ -547,15 +519,8 @@ func leaving(vehicle: Object) -> bool:
 
 
 ## Past the sky box there is no ground: a jet that leaves the combat area is wrecked, and so is a player falling under the map.
-# hot-script: runs once per 16 ticks over an open sky, and loops only over who left the combat area
 func _lose_the_strays() -> void:
-	var lost: Array = _rides.strays(all_vehicles(), game.players(), seated, _air.area)
-	for instance: int in lost[0]:
-		spawner.damage(instance, 100000.0, &"0")
-	for id: int in lost[1]:
-		var damage := GSDamage.make(0, id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
-		damage.tick = game.current_tick()
-		game.combat.apply_damage(damage)
+	_walk.lose_the_strays(self, GSDamage, FcContent.DAMAGE_WORLD)
 
 
 func _probe_natives() -> void:

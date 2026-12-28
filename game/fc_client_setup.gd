@@ -563,6 +563,7 @@ static func _held(action: StringName) -> bool:
 
 
 ## The loops over the solo client's own bots (gs-sim).
+var _client_frame: Object = FcSideLoops.make_native(&"GSSimFcClientFrame", &"face_a_respawn")
 var _offline_bots: Object = FcSideLoops.make_native(&"GSSimFcOfflineBots", &"commands")
 
 func _local_commands(move: GSFpsCommand) -> Dictionary:
@@ -708,25 +709,4 @@ func _physics_process(delta: float) -> void:
 ## view[/b]: the server teleports the player facing the spawn, then applies the next command, whose
 ## angles are this client's sampler's -- the look the mouse left before the death.
 func _face_a_respawn() -> void:
-	if _offline or player == null or player.controller == null or _sampler == null or game == null:
-		return
-
-	var alive := player.is_alive()
-	var came_back := alive and not _was_alive
-	_was_alive = alive
-
-	if not came_back or game.map == null:
-		return
-
-	var at := player.controller.state.position
-	var nearest := INF
-	var yaw := NAN
-
-	for spawn: Transform3D in game.map.spawns:
-		var d := spawn.origin.distance_to(at)
-		if d < nearest:
-			nearest = d
-			yaw = rad_to_deg(spawn.basis.get_euler().y)
-
-	if nearest < SPAWN_FACE_REACH:
-		_sampler.look_at_angles(yaw, 0.0)
+	_client_frame.face_a_respawn(self, SPAWN_FACE_REACH)

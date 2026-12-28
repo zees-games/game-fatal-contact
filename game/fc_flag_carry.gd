@@ -13,6 +13,7 @@ static var drop_speed := 4.0
 static var physics := true
 ## This client holds its own flag in the right hand (cl_lefthand); in first person only, as others are not told.
 static var left_handed := false
+static var _world: Object = null
 
 const GRAVITY := 20.0
 ## Metres a second lost each second sliding on the floor.
@@ -26,6 +27,12 @@ const BODY_UP := 0.3
 const REACH := 0.9
 ## Falling this fast it left the world: it goes home.
 const LOST_SPEED := 60.0
+
+
+static func _world_native() -> Object:
+	if _world == null:
+		_world = preload("fc_side_loops.gd").make_native(&"GSSimFcWorld", &"flags")
+	return _world
 
 
 ## A server setting by its name, for the cvars.
@@ -83,21 +90,9 @@ static func restrict(arsenal: GSWeaponArsenal, cmd: GSWeaponCommand, owned: Arra
 
 ## Both ends, each tick: who carries, for [method filter_command] (the server's rule; a client has it from the wire).
 static func mark_carriers(objectives) -> void:
-	var game = objectives.game
-	# Only the carriers are touched: last tick's are unmarked and this tick's marked (a pass over every player
-	# was a str(id) and a player_for each a tick). Marked every tick, so a carrier's new body is marked too.
-	var now: Array[int] = []
-	if one_hand:
-		now = objectives.carrier_ids()
-	for id: int in objectives.one_hand_ids:
-		var player = game.player_for(id) if not now.has(id) else null
-		if player != null:
-			player.flag_one_hand = false
-	for id in now:
-		var player = game.player_for(id)
-		if player != null:
-			player.flag_one_hand = true
-	objectives.one_hand_ids = now
+	var native := _world_native()
+	if native != null:
+		native.carriers(preload("fc_flag_carry.gd"), objectives)
 
 
 ## Server: the drop key while carrying drops the flag ahead of the aim. True when it did (the weapon stays in hand).
@@ -127,42 +122,12 @@ static func try_drop(game, id: int, player) -> bool:
 
 ## Server, each tick after the flags advance: a dropped flag in flight falls, slides to a stop and bounces off walls.
 ## Only its foot moves, so it stays upright. A death drop starts with half the carrier's speed.
-# native-twin: GSSimFlagFlight.fly
 static func step(objectives, delta: float) -> void:
-	var motion: Dictionary = objectives.flag_motion
-	var game = objectives.game
-	var trace = _trace(game)
-	var flight: Object = null
-	var asked := false
-	for flag: GSObjectiveFlag in objectives.ctf.flags():
-		var team: int = flag.home_team()
-		if flag.state != GSObjectiveFlag.State.DROPPED:
-			motion.erase(team)
-			continue
-		if not motion.has(team):
-			var v := Vector3.ZERO
-			var by = game.player_for(int(flag.dropper)) if flag.dropper.is_valid_int() else null
-			if by != null and by.controller != null:
-				v = by.controller.state.velocity * 0.5
-			motion[team] = v if physics else Vector3.INF
-		var vel: Vector3 = motion[team]
-		if vel == Vector3.INF or trace == null:
-			continue
-		if not asked:
-			asked = true
-			flight = trace.flag_flight(PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP]))
-		if flight == null:
-			# Without gs-sim, or with a game's own glass rule, the flag lies where it was let go.
-			motion[team] = Vector3.INF
-			continue
-		var got: PackedVector3Array = flight.fly(flag.at, vel, delta)
-		flag.at = got[0]
-		vel = got[1]
-		flown += 1
-		motion[team] = Vector3.INF if got[2].x != 0.0 else vel
-		if vel.y < -LOST_SPEED:
-			var _home: GSResult = flag.send_home("")
-			motion.erase(team)
+	var native := _world_native()
+	if native != null:
+		var ball := PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP])
+		native.flags(preload("fc_flag_carry.gd"), objectives, delta, _trace(objectives.game),
+			GSObjectiveFlag.State.DROPPED, ball, LOST_SPEED)
 
 
 ## Flights [method step] had from GameSpice Sim, for a suite to check that it ran.

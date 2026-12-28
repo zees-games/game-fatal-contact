@@ -88,7 +88,7 @@ func _run() -> void:
 				view.client = {"game": game}
 				add_child(view)
 				view.set_process(false)
-				view.watch(veh)
+				veh.spawner.destroyed.connect(view._on_destroyed)
 				# The boat: the pilotless jet may have come down by now.
 				_check(veh.spawner.destroy(boat.instance_id) and view.get_node_or_null("Explosion") != null, "a destroyed vehicle explodes where it stood")
 				view.queue_free()

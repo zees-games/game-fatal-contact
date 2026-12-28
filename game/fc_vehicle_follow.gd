@@ -4,6 +4,7 @@ extends RefCounted
 ## With `fc_vehicles 0` no other vehicle script is loaded.
 
 const FcPaths := preload("fc_paths.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const CLIENT := "res://game/fc_vehicle_client.gd"
 const CAMERA := "res://addons/gs_vehicle/client/gs_vehicle_camera.gd"
 const NODE := "VehicleView"
@@ -13,12 +14,10 @@ static var pedal := 0.0
 ## The same with its sign: a helicopter pilot's collective.
 static var collective := 0.0
 
-const RING := 256
-
-static var _ring: Array = []
+static var _ring: Array[Object] = []
 static var _at := 0
-static var _native: Object = null
-static var _probed := false
+static var _native: Variant = null
+static var _walk: Object = null
 
 
 static func follow(to: Node) -> void:
@@ -40,33 +39,14 @@ static func follow(to: Node) -> void:
 
 ## The client's own prediction of one tick: somebody in a seat predicts standing still, the
 ## server is still sent what was really pressed.
-# hot-script: two neutral commands or a pass-through, nothing to compute
 static func client_tick(of: Node, tick: int, move: GSFpsCommand) -> void:
-	var vehicles = of.game.vehicles
-	if vehicles == null or of.player == null or not vehicles.seated.has(of.player.player_id):
-		of.bridge.client_tick(tick, move, of._fire)
-		return
-	pedal = absf(move.move.y)
-	collective = clampf(move.move.y, -1.0, 1.0)
-	# The bridge keeps both commands in the input history it replays, so they come from a ring longer than that
-	# history: by the time one is rewritten its tick has been dropped.
-	var net: Object = of.bridge.net
-	var size: int = RING if net == null else maxi(RING, net.config.input_history_ticks * 2)
-	while _ring.size() < size:
-		_ring.append([GSFpsCommand.new(), GSWeaponCommand.new()])
-	_at = (_at + 1) % size
-	var quiet: GSFpsCommand = _ring[_at][0]
-	var fire: GSWeaponCommand = _ring[_at][1]
-	_quiet_into(move, quiet, of._fire, fire)
-	of.bridge.client_tick(tick, quiet, fire)
+	if _walk == null:
+		_walk = FcSideLoops.make_native(&"GSSimFcVehicleView", &"client_tick")
+	var out: Array = _walk.client_tick(of, tick, move, GSFpsCommand, GSWeaponCommand, Vector2(pedal, collective),
+		_ring, _at, _native)
+	var held: Vector2 = out[0]
+	pedal = held.x
+	collective = held.y
+	_at = out[1]
+	_native = out[2]
 
-
-## Its own probe: with `fc_vehicles 0` this is the only vehicle script loaded, and it must stay so.
-# native-twin: GSSimVehicleRider.still
-static func _quiet_into(move: GSFpsCommand, quiet: GSFpsCommand, held_fire: GSWeaponCommand, fire: GSWeaponCommand) -> void:
-	if not _probed:
-		_probed = true
-		var made: Object = ClassDB.instantiate(&"GSSimVehicleRider") if ClassDB.class_exists(&"GSSimVehicleRider") else null
-		_native = made if made != null and made.has_method(&"still") else null
-	if _native != null:
-		_native.still(move, quiet, held_fire, fire)

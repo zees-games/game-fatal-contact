@@ -19,6 +19,7 @@ const FcDropModels := preload("fc_drop_models.gd")
 const FcHitchCvars := preload("fc_hitch_cvars.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 enum Kind { POINT, HEALTH, AMMO }
 
@@ -94,13 +95,11 @@ var _packs: Array[Dictionary] = []
 var _drawn: Dictionary = {}
 ## gs-sim's motion rows for [member _drawn]: it ages and moves the models.
 var _rows: Object = GSNativeHooks.make(&"GSSimDropRows", "drops lie still where they fell")
-## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
+## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by the field's wants_fn.
 var _tick_players := {}
 ## Where the takers stand, read in gs-sim.
 var _reads := FcRosterReads.new()
-## This tick's takers and where they are, side by side (reused).
-var _ids: PackedInt32Array = PackedInt32Array()
-var _at: PackedVector3Array = PackedVector3Array()
+var _tick_native: Object = null
 
 ## id -> {"kind", "value"} for every drop this end has been told about, drawn or not: the
 ## point count a HUD shows is kept from it, and a headless client draws nothing.
@@ -290,53 +289,16 @@ func takers_in(state: Object, tick: int) -> Variant:
 ## One tick: every live player sweeps the drops, and old ones go. Authority side.
 ## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
 ## in reach of a pickup is replaced by such an entry.
+## One tick: every live player sweeps the drops, and old ones go (gs-sim's [code]GSSimFcDrops[/code]). Authority side.
+## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
+## in reach of a pickup is replaced by such an entry.
 func tick(tick: int, players: Dictionary) -> void:
-	if not is_authority or field == null or (_live.is_empty() and _packs.is_empty()):
+	if not is_authority or field == null:
 		return
-
-	# Respawns first, so a pack that comes back this tick can be taken this tick.
-	var _back := field.tick(tick)
-
-	# One bound method for the field's whole life (not a new lambda every tick); it reads this tick's players.
-	_tick_players = players
-	if not field.wants_fn.is_valid():
-		field.wants_fn = _wants
-
-	var reads := _reads.ready()
-	_ids = reads.standing(players)
-	_at = reads.standing_at()
-
-	for i in _near(tick):
-		var id := _ids[i]
-		if not players[id] is Dictionary:
-			players[id] = {"position": _at[i], "player": players[id]}  # perf-lint: allow alloc only a player not yet given as an entry, once per tick it is looked at
-		var entry: Dictionary = players[id]
-		var swept := field.sweep(id, _at[i], tick)
-		if swept.is_empty():
-			continue
-		entry = _filled(entry)
-		for pickup in swept:
-			if pickup.has_meta(&"pack"):
-				var pack := _packs[int(pickup.get_meta(&"pack"))]
-				var give := &"ammo" if pickup.item_id == &"ammo_pack" else &"heal"
-				if give == &"ammo" and entry.has("ammo"):
-					(entry["ammo"] as Callable).call(pack_ammo_share)
-				elif give == &"heal" and entry.has("heal"):
-					(entry["heal"] as Callable).call(float(pickup.count))
-				taken.emit(int(pack["id"]), id)
-				mirror_taken(int(pack["id"]), id)
-				continue
-			var drop_id := int(pickup.get_meta(&"drop_id", 0))
-			if pickup.item_id == &"point":
-				points[id] = int(points.get(id, 0)) + pickup.count
-				points_collected.emit(id, pickup.count)
-			elif entry.has("heal"):
-				(entry["heal"] as Callable).call(float(pickup.count))
-			_forget(drop_id, id)
-
-	if _deadlines != null:
-		for drop_id: int in _deadlines.due(tick):
-			_forget(drop_id, 0)
+	if _tick_native == null:
+		_tick_native = FcSideLoops.make_native(&"GSSimFcDrops", &"tick")
+	if _tick_native != null:
+		_tick_native.tick(self, _reads.ready(), tick, players)
 
 
 ## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
@@ -345,57 +307,6 @@ func resync_expiry() -> void:
 		return
 	for drop_id: int in _live:
 		_deadlines.set_due(drop_id, int(_live[drop_id]["expires"]))
-
-
-## Indices into [member _at] of the takers to sweep: the field's native prefilter.
-func _near(tick: int) -> PackedInt32Array:
-	return field.call(&"reachers", _at, tick)  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack its name
-
-
-## The field's wants_fn: whether [param taker] (in this tick's players) wants [param pickup].
-func _wants(taker: int, pickup: GSPickup) -> bool:
-	if pickup.item_id == &"health" or pickup.item_id == &"ammo_pack":
-		var entry: Variant = _tick_players.get(taker)
-		if entry == null:
-			return false
-		var filled := _filled(entry)
-		var key := "hurt" if pickup.item_id == &"health" else "needs_ammo"
-		return filled.has(key) and bool(filled[key])
-	return true
-
-
-## A sweeper given as {"position", "player"} (the game's, each tick) gets what it lacks and how to give it
-## the first time a pickup asks; one given whole (a suite's) is left as it is.
-static func _filled(entry: Dictionary) -> Dictionary:
-	if entry.has("hurt") or not entry.has("player"):
-		return entry
-	var p: Object = entry["player"]
-	entry["hurt"] = p.health.health < p.health.max_health
-	entry["heal"] = func(amount: float) -> void: var _h: Variant = p.health.heal(amount)
-	entry["needs_ammo"] = p.needs_ammo()
-	entry["ammo"] = func(share: float) -> void: p.refill_ammo(share)
-	return entry
-
-
-func _forget(id: int, taker: int) -> void:
-	var entry: Dictionary = _live.get(id, {})
-
-	if entry.is_empty():
-		return
-
-	_live.erase(id)
-	if _deadlines != null:
-		_deadlines.clear(id)
-	var pickup: GSPickup = entry["pickup"]
-	if is_instance_valid(pickup):
-		# Out of the field NOW, not at the end of the frame: a server runs several ticks
-		# in one frame, and a pickup still in the field's list after queue_free is swept
-		# again as a freed object (four errors in headless_match before this).
-		field.remove_child(pickup)
-		pickup.queue_free()
-	field.refresh()
-	taken.emit(id, taker)
-	mirror_taken(id, taker)
 
 
 # --- Drawing ----------------------------------------------------------------

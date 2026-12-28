@@ -632,23 +632,13 @@ func _resolve_shot(shot: GSShot, view_tick: float) -> void:
 
 ## Whoever stands in the jail's button presses it. Authority side, after everybody has moved.
 func _sweep_jail_button() -> void:
-	if not is_authority or map == null or map.jail == null:
+	if not is_authority or map == null or map.jail == null or not map.jail.enabled or _tick_walks == null:
 		return
-	var jail: RefCounted = map.jail
-	if not jail.enabled:
-		return
-	var box: AABB = jail.button_box()
 	# The game tick, which every player's pits are asked on and a client predicts on too.
-	var at: int = _tick
-	var by := -1
-	for id: int in _jail_zone.near_box(box, state_table()):
-		var p: FcPlayer = _players.get(id)
-		if p != null and p.is_alive() and box.has_point(p.controller.state.position) and jail.press(at):
-			by = id
-			break
+	var by: int = _tick_walks.sweep_jail(self, _jail_zone, map.jail, state_table(), _tick)
 	if by < 0:
 		return
-	GSLog.info(CHANNEL, "the jail's gate opened", {"by": by, "tick": at})  # perf-lint: allow alloc once a gate opening, not per tick
+	GSLog.info(CHANNEL, "the jail's gate opened", {"by": by, "tick": _tick})
 	jail_changed.emit()
 
 

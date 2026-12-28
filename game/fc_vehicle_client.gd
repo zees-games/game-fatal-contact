@@ -10,14 +10,14 @@ const Input_ := preload("fc_vehicle_input.gd")
 const Readout := preload("fc_vehicle_readout.gd")
 const DIR := "res://addons/gs_vehicle/client/"
 const Follow := preload("fc_vehicle_follow.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 ## Radians the view jumps as the seat's gun fires (GSVehicleCamera.kick).
-const CANNON_KICK := 0.035
-const GUN_KICK := 0.008
-
 
 var client = null
+## The seat view's frame (GSSimFcVehicleView).
+var _walk: Object = FcSideLoops.make_native(&"GSSimFcVehicleView", &"frame")
 ## Every vehicle's audio and every rider's body, walked in gs-sim.
 var _draw: RefCounted = ClassDB.instantiate(&"GSSimFcVehicleDraw")
 var _surfaces: GDScript = null
@@ -42,7 +42,7 @@ var _fov := 0.0
 func _ready() -> void:
 	process_priority = 100
 	_camera = load(DIR + "gs_vehicle_camera.gd").new()
-	_camera.obstruction = _blocked
+	_camera.obstruction = _walk.blocked.bind(client)
 	_kicks = _camera.has_method(&"kick")
 	_textures = load(DIR + "gs_vehicle_textures.gd")
 	_audio_script = load(DIR + "gs_vehicle_audio.gd")
@@ -57,12 +57,6 @@ func _ready() -> void:
 	_hud = load(DIR + "gs_vehicle_hud.gd").new()
 	layer.add_child(_hud)
 	_hud.show_state({})
-
-
-func _blocked(from: Vector3, to: Vector3) -> Variant:
-	var space: PhysicsDirectSpaceState3D = client.player.camera.get_world_3d().direct_space_state
-	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
-	return hit.get("position")
 
 
 # hot-script: one dictionary lookup
@@ -95,133 +89,14 @@ func _ask(action: int) -> void:
 		client.bridge.send_request(FcEvents.Ask.VEHICLE, PackedByteArray([action]))
 
 
-# hot-script: client glue, engine camera and node calls, nothing to compute
 func _process(delta: float) -> void:
-	var vehicles = client.game.vehicles
-	if vehicles == null:
-		return
-	watch(vehicles)
-	_draw.frame(vehicles, _known, client.game, client.player, _camera.mode == _camera.THIRD, Follow.pedal, delta)
-	var held := _seat()
-	var vehicle: Object = vehicles.find(held.vehicle) if not held.is_empty() else null
-	# The dead look out of their own eyes, seat or no seat.
-	if vehicle == null or vehicle.node == null or client.player.camera == null or client._death_eyes != null:
-		leave()
-		return
-	var camera: Camera3D = client.player.camera
-	var sampler: GSFpsSampler = client._sampler
-	if _inside != vehicle.instance_id:
-		leave()
-		_inside = vehicle.instance_id
-		_lever = 0.0
-		_fov = camera.fov
-		if sampler != null:
-			var taken: Object = vehicle.def.get_seat(held.seat)
-			var faces := float(taken.meta.get("facing_deg", 0.0)) if taken != null else 0.0
-			sampler.look_at_angles(rad_to_deg(vehicle.node.global_basis.get_euler().y) + faces, 0.0)
-	var mark: int = hash(held.seat) ^ vehicle.occupants.hash() ^ vehicle.instance_id
-	if _held.is_empty() or mark != _held_mark:
-		_held_mark = mark
-		_held = Readout.seat_state(client.game, vehicle, held.seat)
-		_rounds = 0
-	# A pilot's look is a stick, not a heading: put it back before it reaches the sampler's pitch clamp, past which a
-	# pull reports no movement. The jump is over JET_JUMP_DEG, so the authority does not read it as a push.
-	var sat: Object = vehicle.def.get_seat(held.seat)
-	# Only the pilot's look is a stick: a gunner in the same craft looks about.
-	var flying: bool = Input_.flies(vehicle) and sat != null and sat.drives
-	if sampler != null and flying and absf(sampler.pitch) > 60.0:
-		sampler.look_at_angles(sampler.yaw, 0.0)
-	var yaw := deg_to_rad(sampler.yaw) if sampler != null else 0.0
-	var pitch := deg_to_rad(sampler.pitch) if sampler != null else 0.0
-	_camera.zoomed = client._fire.buttons & (GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM) != 0 and _held.gun_count < 2
-	var view: Dictionary = _camera.view(vehicle.def, vehicle.node, held.seat, yaw, pitch, delta, flying)
-	camera.global_transform = view.transform
-	camera.fov = view.fov
-	_held.optic = view.mode == _camera.FIRST and sat != null and bool(sat.meta.get("optic", false))
-	if client.view_model != null:
-		client.view_model.visible = false
-	_update(vehicles, vehicle, yaw, camera)
-	vehicles.watch_sky()
-	if vehicles.leaving(vehicle):
-		_held.warning = "LEAVING THE COMBAT AREA - TURN BACK"
-	else:
-		_held.erase("warning")
-	if _held.flies:
-		_held.altitude = vehicles.height_above(vehicle)
-	if flying:
-		_held.collective = _throttle(vehicle, delta)
-		if vehicle.def.id == &"heli":
-			_held.heading = fposmod(-rad_to_deg(vehicle.node.global_basis.get_euler().y), 360.0)
-	_hud.show_state(_held)
+	_walk.frame(self, delta, Follow, Readout, Input_, _camera.THIRD, _camera.FIRST,
+		GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM)
 
 
 ## Back on foot: the camera's field of view, the hands and the overlay as they were.
-# hot-script: puts three engine properties back once, on leaving a seat
 func leave() -> void:
-	_held.clear()
-	_hud.show_state(_held)
-	if _inside == 0:
-		return
-	_inside = 0
-	if client.player != null and client.player.camera != null:
-		client.player.camera.fov = _fov
-	if client.view_model != null:
-		client.view_model.visible = true
-
-
-## The pilot's throttle box, 0..1. A helicopter's collective: half holds the height. A jet's lever stays where it is
-## put; a mirror does not fly its own, so it is worked out from what was held, at the chassis's own rate.
-# hot-script: a few floats for the one local pilot
-func _throttle(vehicle: Object, delta: float) -> float:
-	if vehicle.def.id == &"heli":
-		return (Follow.collective + 1.0) * 0.5
-	var chassis: Object = vehicle.chassis
-	if client._offline and chassis != null and chassis.has_method(&"lever"):
-		return chassis.lever()
-	var rate: Variant = chassis.get(&"lever_rate") if chassis != null else null
-	_lever = clampf(_lever + Follow.collective * (float(rate) if rate != null else 0.6) * delta, 0.0, 1.0)
-	return _lever
-
-
-# hot-script: one getter, client only
-static func _speed(vehicle: Object) -> float:
-	return float(vehicle.meta["speed"]) if vehicle.meta.has("speed") else vehicle.speed()
-
-
-## The numbers that move, into the HUD's dictionary.
-# native-twin: GSSimVehicleRider.hud
-# hot-script: copies a few values into the HUD dictionary, HUD stays script
-func _update(vehicles: Object, vehicle: Object, view_yaw: float, camera: Camera3D) -> void:
-	Input_.probe_rider()
-	var frame: Object = Input_.rider_frame
-	frame.hud(_held, vehicle.node, vehicle.health, vehicle.def.max_health, view_yaw, _speed(vehicle))
-	var gun: StringName = _held.gun
-	if gun == &"":
-		return
-	var mounts: Object = vehicles.mounts.get(vehicle.instance_id)
-	if mounts == null:
-		return
-	var rounds: int = mounts.ammo(gun)
-	_jolt(rounds)
-	frame.hud_gun(_held, camera, mounts.muzzle_transform(gun), mounts.aim(gun).x, rounds, mounts.is_reloading(gun))
-
-
-## The view jumps when the seat's gun has fewer rounds than last frame.
-# hot-script: one comparison a frame, a call only on a shot
-func _jolt(rounds: int) -> void:
-	if _kicks and rounds < _rounds:
-		_camera.kick(CANNON_KICK if _held.gun == &"cannon" else GUN_KICK)
-	_rounds = rounds
-
-
-
-
-
-## A destroyed vehicle goes up where it stood; the spawner frees its node at once.
-# hot-script: client only, one is_connected test a frame to follow a rebuilt spawner
-func watch(vehicles: Object) -> void:
-	if vehicles.spawner != null and not vehicles.spawner.destroyed.is_connected(_on_destroyed):
-		vehicles.spawner.destroyed.connect(_on_destroyed)
+	_walk.leave(self)
 
 
 func _on_destroyed(vehicle: Object, _by: StringName) -> void:

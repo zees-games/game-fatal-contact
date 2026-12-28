@@ -357,14 +357,6 @@ func _add_remote_vars(local: GSConsoleLocal) -> void:
 			FcPlayer.follow_events = str(v).strip_edges() != "0"
 			return GSResult.success(1 if FcPlayer.follow_events else 0)
 	)
-	local.add_var(&"cl_remote_follow_native", "Off by default (slower in a measure of 32 bodies). 1 has gs-sim pick the remote players whose side's body changed, so script checks only those (with a gs-sim library); 0 asks every player in script. Same bodies either way.",
-		func() -> Variant: return 1 if FcPlayer.follow_native else 0,
-		func(v: Variant) -> Variant:
-			FcPlayer.follow_native = str(v).strip_edges() != "0"
-			return GSResult.success(1 if FcPlayer.follow_native else 0)
-	)
-
-
 
 
 ## How remote bodies are judged out of sight, how often their clips step, and how their figures are posed.

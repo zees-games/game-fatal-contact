@@ -23,20 +23,8 @@ const FcParachuteMode := preload("fc_parachute_mode.gd")
 ## Who stands in which volume and the half seconds between are gs-sim's ([member _hurt_pulses]); the wait belongs to the player
 ## and the volume and outlives leaving it, so bobbing across a thin sheet's edge takes one pulse an interval, not one an entry.
 func _hurt_from_map() -> void:
-	if map == null or map.mechanics == null or map.mechanics.hurt.is_empty():
-		return
-	var due := _hurt_pulses.due(map.mechanics.hurt, state_table(), _tick, tick_rate)
-	for i in range(0, due.size(), 2):
-		var player: FcPlayer = _players.get(due[i])
-		if player == null:
-			continue
-		if due[i + 1] >= 0:
-			_hurt_pulse(player, due[i + 1])
-			continue
-		var state := player.controller.state
-		if player.health.alive and state.mode != GSFpsState.Mode.NOCLIP:
-			for volume in _hurt_pulses.at(due[i], team_of(due[i]), state.position, state.crouch_fraction, _tick):
-				_hurt_pulse(player, volume)
+	if map != null and map.mechanics != null and not map.mechanics.hurt.is_empty() and _tick_walks != null:
+		_tick_walks.hurt(self, _hurt_pulses, map.mechanics.hurt, GSFpsState.Mode.NOCLIP)
 
 
 ## A new world: nobody waits for a hurt volume or a locker.
@@ -63,20 +51,8 @@ func _hurt_pulse(player: FcPlayer, volume: int) -> void:
 ## side is healed to full and has their ammunition refilled, once a [constant
 ## FcMapMechanics.REGEN_INTERVAL] while they stay. Authority only, as [method _hurt_from_map].
 func _regen_from_map() -> void:
-	if map == null or map.mechanics == null or map.mechanics.regen.is_empty():
-		return
-	var due := _regen_pulses.due(map.mechanics.regen, state_table(), _tick, tick_rate)
-	for i in range(0, due.size(), 2):
-		var player: FcPlayer = _players.get(due[i])
-		if player == null or not player.health.alive:
-			continue
-		if due[i + 1] < 0:
-			var state := player.controller.state
-			if state.mode == GSFpsState.Mode.NOCLIP \
-					or _regen_pulses.at(due[i], team_of(due[i]), state.position, state.crouch_fraction, _tick).is_empty():
-				continue
-		var _healed := player.health.heal(player.health.max_health)
-		player.refill_ammo(1.0)
+	if map != null and map.mechanics != null and not map.mechanics.regen.is_empty() and _tick_walks != null:
+		_tick_walks.regen(self, _regen_pulses, map.mechanics.regen, GSFpsState.Mode.NOCLIP)
 
 
 var _toy_people := FcToyPeople.new()
@@ -108,7 +84,7 @@ func _shoot_toys(shots: Array[GSShot]) -> void:
 	_toy_people.shoot(toys, shots, layout.layer_mask(&"world") if layout != null else 1)
 
 ## Starts gs-sim's hull world for this players' loop: where everybody stands, their hull sizes, who is alive, and
-## which movers gather natively (not lag-compensated: [method _solid_hulls_for]'s `remote` false). Their movement
+## which movers gather natively (not lag-compensated: [method solid_hulls_for]'s `remote` false). Their movement
 ## bodies then gather in the motor tick with no script call. Players who are not solid meet nobody (no reach). Null
 ## without the library, and then nobody ticks.
 func _begin_hull_world() -> Object:
@@ -378,14 +354,9 @@ func _apply_loadout_deferred(id: int) -> void:
 
 ## gs-match drains its respawn queue only in a countdown or a live round, so a player who died while the match was still
 ## waiting for players stayed dead for good.
-# hot-script: idle outside warm-up, and in warm-up only hands a due respawn to the usual spawn path
 func _respawn_in_warmup() -> void:
-	if match_node.state != GSMatch.State.WARMUP or match_node.respawns.waiting_count() == 0:
-		return
-	for key in match_node.respawns.take_ready(_tick):
-		var record := match_node.scoreboard.find(key)
-		if record != null and record.present and not record.spectating:
-			_on_respawn_due(key, match_node.choose_spawn(key, _tick), _tick)
+	if _tick_walks != null:
+		_tick_walks.respawn_in_warmup(self, GSMatch.State.WARMUP)
 
 func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	var id := int(key)

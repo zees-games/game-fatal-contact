@@ -11,6 +11,11 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBotCoast := preload("fc_bot_coast.gd")
 const FcBotState := preload("fc_bot_state.gd")
 const FcBotThinkAll := preload("fc_bot_think_all.gd")
+const FcRosterSetup := preload("fc_roster_setup.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
+const FcWalkTold := preload("fc_walk_told.gd")
+
+static var _native: Object = null
 
 ## Rust threads the brains' scans run on (the main thread is one); 0 and 1 stay on the main thread.
 static var threads: int = launch_default()
@@ -78,39 +83,17 @@ static func takes(bot_count: int) -> bool:
 static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int, tick_rate: float) -> Array[Array]:
 	var out: Array[Array] = []
 	out.resize(players.size())
-	var pending: Array[int] = []
-	var t_part := phase_start()
-	FcBotCoast.begin_all(game, players, minds, tick, tick_rate, out, pending)
-	var state := FcBotCoast.state_at(game, tick)
-	t_part = phase(SB_BEGIN, t_part)
-	if not pending.is_empty():
-		_decide(pending, minds)
-		t_part = phase_start()
-		if state != null:
-			state.finish(game, pending, tick, tick_rate, out)
-		else:
-			for i in pending:
-				out[i] = FcBots.stand(minds[i])
-		phase(SB_FINISH, t_part)
+	_tick_native().think_all(game, players, minds, tick, tick_rate, out)
 	return out
 
 
-## The brains of the [param pending] bots. gs-sim writes the commands, so an intent may stay there (see [method FcBotThinkAll.run]).
-static func _decide(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
-	var started := Time.get_ticks_usec()
-	for i in FcBotThinkAll.run(pending, minds, threads):
-		var mind := minds[i]
-		mind.t_intent = mind.brain.think(mind.t_me, mind.t_world, mind.t_world.now())
-	FcFrameProbe.add(&"bot_brain", started)
-	var t_part := phase_start()
-	_merge(pending, minds)
-	phase(SB_MERGE, t_part)
+## gs-sim's bot tick (GSSimFcBotTick), told once the scripts it asks.
+static func _tick_native() -> Object:
+	if _native == null:
+		_native = FcSideLoops.make_native(&"GSSimFcBotTick", &"think_all")
+		_native.setup({"bots": FcBots, "mind": FcBots.Mind, "threads": load((FcBots as Script).resource_path.get_base_dir().path_join("fc_bot_threads.gd")), "coast": FcBotCoast,
+			"state": FcBotState, "roster_setup": FcRosterSetup, "think_all": FcBotThinkAll, "think_lib": GSBotThinkAll,
+			"brain": GSBotBrain, "probe": FcFrameProbe, "walk_told": FcWalkTold, "log": GSLog,
+			"attack": GSWeaponCommand.BUTTON_ATTACK, "teleport_jump": FcBots.TELEPORT_JUMP})
+	return _native
 
-
-## The --brain-us profile: the brains' own clocks, added up here outside bot_brain (gs-bot 40). Off: one static read a tick.
-static func _merge(pending: Array[int], minds: Array[FcBots.Mind]) -> void:
-	if GSBotBrain.phase_timers:
-		var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc only while the phase timers are on
-		for i in pending:
-			brains.append(minds[i].brain)
-		GSBotBrain.merge_phases(brains)

@@ -223,7 +223,7 @@ func _parity_still() -> void:
 	var quiet := GSFpsCommand.new()
 	var fire := GSWeaponCommand.new()
 	fire.buttons = 1
-	load("res://game/fc_vehicle_follow.gd")._quiet_into(move, quiet, held, fire)
+	ClassDB.instantiate(&"GSSimVehicleRider").still(move, quiet, held, fire)
 	var made: Array = [quiet.move, quiet.yaw, quiet.pitch, quiet.buttons, fire.slot, fire.yaw, fire.pitch, fire.buttons]
 	_check(made == [Vector2.ZERO, 71.0, 3.0, 0, 2, 12.0, 4.0, 0], "the still command keeps only the look", str(made))
 
@@ -538,11 +538,11 @@ func _jolts(view: Node, vehicle: Object) -> void:
 	view._held = load("res://game/fc_vehicle_readout.gd").seat_state(game, vehicle, &"gunner")
 	view._rounds = 0
 	view._camera._kick = 0.0
-	view._update(veh, vehicle, 0.0, camera)
+	view._walk.update(view, veh, vehicle, 0.0, camera, load("res://game/fc_vehicle_input.gd"))
 	var still: float = view._camera._kick
 	for i in mounts._ammo.size():
 		mounts._ammo[i] -= 1
-	view._update(veh, vehicle, 0.0, camera)
+	view._walk.update(view, veh, vehicle, 0.0, camera, load("res://game/fc_vehicle_input.gd"))
 	_check(still == 0.0 and view._camera._kick > 0.0, "a shot jolts the gunner's view",
 			"%s then %s" % [still, view._camera._kick])
 	mounts._ammo = rounds.duplicate()

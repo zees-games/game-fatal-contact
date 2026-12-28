@@ -411,19 +411,13 @@ func _hold_weapon() -> void:
 	_refresh_crowd_bits()
 	held_made.emit(self)
 
-## What the drawn body wears for its side ([method FcTeamBodies.wear_key]; "" its own look), and the
-## team and [member FcTeamBodies.version] it was last judged for.
+## What the drawn body wears for its side ([method FcTeamBodies.wear_key]; "" its own look).
 var _team_worn := ""
-var _team_judged := Vector2i(-1, -1)
 
 
 ## Rebuilds the body on a team switch, a `team_avatars` / `team_tint` change or a team mode starting or ending.
 ## Client side, once a frame; a dead player keeps the body it fell as (ragdoll and gibs are made of it).
 func follow_team_body() -> void:
-	var judged := Vector2i(team, FcTeamBodies.version)
-	if judged == _team_judged or body_mesh == null or not is_alive():
-		return
-	_team_judged = judged
 	if FcTeamBodies.wear_key(team, player_id, avatar) != _team_worn:
 		rebuild_body()
 

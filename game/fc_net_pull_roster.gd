@@ -4,12 +4,6 @@ extends RefCounted
 ## script holds.
 
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
-const Roles := preload("fc_weapon_roles.gd")
-
-## The bits of [code]pull[/code]'s gates.
-const DUE := 1
-const SKIP_IDLE := 2
-const HOLD := 4
 
 const NET_HOOKS: PackedStringArray = ["batch_wants", "_server_owned"]
 
@@ -21,8 +15,6 @@ var taken: int = 0
 
 var _native: Object = null
 var _missing := false
-var _hold := false
-var _left: Array[Object] = []
 var _stock: Script = null
 
 
@@ -39,36 +31,6 @@ func ready() -> Object:
 	_native.setup(_is_plain)
 	_native.code_fittings(FcNetPullWeapons.fitted_code)
 	return _native
-
-
-## Pulls [param nets] for [param tick] into [param batch] (GSSimFpsNetPullBatch); returns those left to the script.
-func pull(nets: Array, tick: int, batch: Object, timer_scale: float) -> Array:  # perf-lint: allow untyped_array the batch's callers pass plain and typed net lists
-	taken = 0
-	var native := ready()
-	if native == null or nets.is_empty():
-		return nets
-	var first: Object = nets[0]
-	if first.player == null or first.player.state_row == null:
-		return nets
-	var table: Object = first.player.state_row._table
-	if table == null:
-		return nets
-	var hold: bool = first.hold_subquantum
-	if hold != _hold:
-		# Every row was written with the other widths.
-		native.clear()
-		_hold = hold
-	var bridge: Object = first.bridge
-	var gates := int(hold) * HOLD + int(first.skip_idle_pull) * SKIP_IDLE
-	gates += DUE * int(bridge == null or bridge.snapshot_due())
-	native.carry_table(Roles.wire_ids())
-	var left: PackedInt32Array = native.pull(nets, tick, bridge, batch, table, gates, timer_scale)
-	_left.clear()
-	for i in left:
-		_left.append(nets[i])
-	taken = native.pulled()
-	pulls += taken
-	return _left
 
 
 ## Whether [param net] pulls as the stock player net does.

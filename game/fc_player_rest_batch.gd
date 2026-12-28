@@ -15,7 +15,7 @@ func _row_drop() -> void:
 	if _render == null:
 		return
 	if _clip_armed:
-		_clip_take_back()
+		_render.crowd_clip_take_back(self)
 	var min_dt: float = _render.crowd_drop(get_instance_id())
 	if not is_nan(min_dt):
 		_anim_min_dt = min_dt

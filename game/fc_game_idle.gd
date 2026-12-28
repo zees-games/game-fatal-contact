@@ -27,23 +27,9 @@ func _count_posts(posted: PackedInt64Array) -> void:
 
 ## The waiting idle players' posture rows, each one's weapon tick, then the outcomes in roster order, in one gs-sim call.
 func _flush_posts(shots: Array[GSShot]) -> void:
-	if _posts.waiting() == 0:
-		return
-	FcHullGrid.post_flushes += 1
-	var posted: PackedInt64Array = _posts.flush(self, _post_native, shots, FcPlayer.post_outcome_fast)
-	_count_posts(posted)
-	FcFrameProbe.add_spent(&"p_weapons", posted[6])
-	if FcFrameProbe.fine:
-		var now := Time.get_ticks_usec()
-		FcFrameProbe.lap(&"tf_rows", now - posted[5])
-		FcFrameProbe.lap(&"tf_post", now - posted[7])
-	if FcWeaponCensus.on:
-		FcFrameProbe.count(&"wc_flush")
-		FcFrameProbe.add_spent(&"pwx_batch_run", posted[6])
-		FcFrameProbe.count(&"wc_joined", posted[3] - posted[4])
-		FcFrameProbe.count(&"wc_declined", posted[4])
-		for player: FcPlayer in _posts.turned_down():
-			FcWeaponCensus.not_joined(player)
+	if _tick_walks != null:
+		_tick_walks.flush_posts(self, _posts, _post_native, shots, FcPlayer.post_outcome_fast, FcHullGrid, FcFrameProbe,
+				FcWeaponCensus)
 
 
 ## [member shot_debug]'s "fire refused" line: a human's trigger went down on a simulated command and no shot came out,

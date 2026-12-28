@@ -84,6 +84,8 @@ var unready_held: int = 0
 ## [method server_tick]. A request handler runs in the idle frame, and what these start (a spawn and its sight trace) must not query
 ## the physics space outside the physics step. Server side.
 var _tick_asks: Array = []
+## The hits', the asks' walk (GSSimFcTickNet).
+var _tick_walks: Object = FcSideLoops.make_native(&"GSSimFcTickNet", &"flush_hits")
 
 
 ## Server: records every view and cuts the victims' clips (null until the first tick).
@@ -635,19 +637,7 @@ func _tick_killview() -> void:
 ## Sends this tick's hits, each to the player who dealt it. A bot has no peer and is told
 ## nothing.
 func _flush_hits() -> void:
-	if _pending_hits.is_empty():
-		return
-	for attacker in _pending_hits:
-		var peer := peer_for_session(int(attacker))
-		if peer == 0:
-			continue
-		var mine: Dictionary = _pending_hits[attacker]
-		for victim in mine:
-			var hit: Array = mine[victim]
-			send_event(peer, FcEvents.Kind.HIT, FcEvents.write_hit(
-				int(victim), float(hit[0]), hit[1], bool(hit[2]), bool(hit[3]), int(hit[4])
-			))
-	_pending_hits.clear()
+	_tick_walks.flush_hits(self, _pending_hits, FcEvents, FcEvents.Kind.HIT)
 
 
 ## The peer a session plays from, or 0 for a bot or somebody gone.
@@ -660,24 +650,7 @@ func peer_for_session(session_id: int) -> int:
 
 ## Answers the queued READY and RESPAWN requests ([member _tick_asks]) in arrival order. Inside the server tick.
 func _answer_tick_asks() -> void:
-	if _tick_asks.is_empty():
-		return
-
-	var asks := _tick_asks
-	_tick_asks = []
-
-	for ask: Array in asks:
-		var peer_id := int(ask[0])
-
-		match int(ask[1]):
-			FcEvents.Ask.READY:
-				mark_ready(peer_id)
-			FcEvents.Ask.RESPAWN:
-				# Asked for, never taken. gs-match owns respawning and has its own
-				# timer; a client that could respawn itself could respawn instantly. The one
-				# exception is a victim watching their kill view, who may skip it.
-				if killview != null and game != null:
-					killview.skip(session_for_peer(peer_id), game.current_tick())
+	_tick_walks.answer_asks(self, FcEvents.Ask.READY, FcEvents.Ask.RESPAWN)
 
 
 ## Whether gs-net's sends wait for a peer's READY: over a socket, where a call to a node the client has not built yet

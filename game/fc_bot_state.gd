@@ -21,9 +21,6 @@ var _tick: int = _NO_TICK
 var _takes: int = -1
 var _players: Array[FcPlayer] = []
 var _minds: Array[FcBots.Mind] = []
-## This tick's gs-sim think tier; null when the tiers are off.
-var _tier: Object = null
-var _woken := PackedInt32Array()
 var _commands := FcBotCommands.new()
 ## The player table [member _table] tells each weapon command it makes ([FcWalkTold]).
 var _told_to: Object = null
@@ -38,81 +35,6 @@ static func native_tiers() -> Object:
 
 func _init() -> void:
 	_table = ClassDB.instantiate(GSSim.MODULES.get(&"bot_table", &""))
-
-
-## Whether the table holds the bots' state for [param tick].
-func holds(tick: int) -> bool:
-	return tick == _tick
-
-
-## Which of the bots sit [param tick] out: GSSimBotTable.begin's answer ([coasting count, firing count, coasting rows, firing
-## rows, then (row, recoil yaw, recoil pitch) per thinking row]). A tick that does not follow the last one, other bots
-## or a mind taken back hands every bot over first. Empty (and nothing held) when the table declines.
-func begin(world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int) -> PackedFloat64Array:
-	if tick != _tick + 1 or _takes != FcBots.Mind.takes or minds != _minds or players != _players:
-		_hand_over(players, minds)
-	_tick = tick
-	_woken.clear()
-	for id: int in world.woken:
-		_woken.append(id)
-	var got: PackedFloat64Array = _table.begin(tick, FcBots.coasting_on(), _woken, GSWeaponCommand.BUTTON_ATTACK)
-	var bodies := int(got[0]) if got.size() >= 2 else 0
-	var firing := int(got[1]) if got.size() >= 2 else 0
-	if got.size() != 2 + bodies + firing + (players.size() - bodies) * 3:
-		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.begin gave the wrong number of values; the bots press nothing this tick")
-		let_go()
-		return PackedFloat64Array()
-	native_ticks += 1
-	return got
-
-
-## The bot at [param row] thinks every tick until its next decision (it stood still this tick, with no brain yet).
-func stop(row: int) -> void:
-	var _known: bool = _table.stop(row)
-
-
-## The [param coasting] bots' commands into [param out], in [method begin]'s order: [param firing] are the rows whose recoil
-## numbers are in [param recoil]. False (and nothing held) when the table declines.
-func coast(coasting: PackedInt32Array, firing: PackedInt32Array, recoil: PackedFloat64Array, tick: int, tick_rate: float,
-		out: Array[Array]) -> bool:
-	var n := coasting.size()
-	_tell()
-	var got: PackedFloat64Array = _table.coast(tick, tick_rate, firing, recoil)
-	if got.size() < n * 4 or (got.size() - n * 4) % 6 != 0:
-		GSLog.error(CHANNEL, "FcBotState: GSSimBotTable.coast gave the wrong number of values; the bots press nothing this tick")
-		FcWalkTold.to = null
-		let_go()
-		return false
-	var native := _commands.roster.ready()
-	if native == null or not native.coast(got, coasting, _minds, out):
-		GSLog.error(CHANNEL, "FcBotState: GSSimRosterBots.coast took no command; the bots press nothing this tick")
-		FcWalkTold.to = null
-		let_go()
-		return false
-	return true
-
-
-## Has the table tell this tick's player table what it makes, or nobody.
-func _tell() -> void:
-	if _told_to != FcWalkTold.to:
-		_told_to = FcWalkTold.to
-		_table.tell_to(_told_to)
-
-
-## Closes the thinks of the [param pending] bots: gs-sim turns each intent into presses, picks the next beat (from the
-## tiers, or from who is near with them off) and turns the views in one call.
-func finish(_game: Object, pending: Array[int], tick: int, tick_rate: float, out: Array[Array]) -> void:
-	_tell()
-	if not _commands.act(_table, native_tiers(), _players, _minds, pending, tick, tick_rate, out):
-		_stand(pending, out)
-
-
-## The table declined the [param pending] bots' intents: they press nothing this tick and are handed over again on the next.
-func _stand(pending: Array[int], out: Array[Array]) -> void:
-	GSLog.error(CHANNEL, "FcBotState: gs-sim took no intent; the bots press nothing this tick")
-	for i in pending:
-		out[i] = FcBots.stand(_minds[i])
-	let_go()
 
 
 ## Every bot's state back in its [FcBots.Mind], and none held: the next tick hands them over again.

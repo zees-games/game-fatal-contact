@@ -12,7 +12,6 @@ game/fc_bot_loadouts.gd::parse_mode::untyped_array	1
 game/fc_bot_loadouts.gd::schema::alloc	5
 game/fc_bot_loadouts.gd::schema::untyped_array	1
 game/fc_bot_rows.gd::<members>::untyped_array	1
-game/fc_bot_threads.gd::_decide::alloc	1
 game/fc_bot_threads.gd::think_all::alloc	2
 game/fc_bots.gd::<members>::untyped_array	1
 game/fc_bots.gd::_out_pair::alloc	1
@@ -105,9 +104,6 @@ game/fc_client_view.gd::map_menu_rows::untyped_array	1
 game/fc_client_view.gd::on_maps_dropped::untyped_array	1
 game/fc_client_view.gd::watch_map_drops::dynamic_call	1
 game/fc_drops.gd::<members>::untyped_array	4
-game/fc_drops.gd::_filled::untyped_array	1
-game/fc_drops.gd::_forget::alloc	1
-game/fc_drops.gd::_forget::untyped_array	1
 game/fc_drops.gd::_process::dynamic_call	1
 game/fc_drops.gd::_process::untyped_array	1
 game/fc_drops.gd::_spawn::alloc	1
@@ -127,11 +123,6 @@ game/fc_drops.gd::tick::emit_in_loop	2
 game/fc_drops.gd::tick::untyped_array	2
 game/fc_game.gd::_add_hull::dynamic_call	1
 game/fc_game.gd::_add_hull::untyped_array	1
-game/fc_game.gd::_add_hulls_local::dynamic_call	1
-game/fc_game.gd::_add_hulls_local::untyped_array	1
-game/fc_game.gd::_solid_hulls_for::alloc	1
-game/fc_game.gd::_solid_hulls_for::dynamic_call	1
-game/fc_game.gd::_solid_hulls_for::untyped_array	3
 game/fc_game.gd::can_be_harmed::dynamic_call	1
 game/fc_game.gd::describe::untyped_array	1
 game/fc_game.gd::respawn_player::string_build	2
@@ -143,7 +134,6 @@ game/fc_game_combat.gd::_tick_rest::dynamic_call	1
 game/fc_game_combat.gd::apply_drop_rules::alloc	1
 game/fc_game_combat.gd::arm_for_mode::alloc	1
 game/fc_game_combat.gd::arm_for_mode::string_build	1
-game/fc_game_idle.gd::_idle_batch_ticks::dynamic_call	1
 game/fc_game_input.gd::_batched_input::alloc	1
 game/fc_game_input.gd::_batched_input::dynamic_call	1
 game/fc_game_input.gd::_batched_input::string_build	1
@@ -183,10 +173,6 @@ game/fc_game_state.gd::parse_streak_rewards::alloc	1
 game/fc_game_state.gd::ring_feet::dynamic_call	1
 game/fc_game_tick.gd::_begin_hull_world::dynamic_call	1
 game/fc_game_tick.gd::_shoot_toys::untyped_array	1
-game/fc_game_tick.gd::_tick_players::alloc	1
-game/fc_game_tick.gd::_tick_players::dynamic_call	1
-game/fc_game_tick.gd::_tick_players::string_build	1
-game/fc_game_tick.gd::_tick_players::untyped_array	2
 game/fc_game_tick.gd::_tick_players_batched::untyped_array	1
 game/fc_game_tick.gd::tick::alloc	1
 game/fc_game_tick.gd::tick::untyped_array	1
@@ -344,12 +330,8 @@ game/fc_surf.gd::route_detail::untyped_array	1
 game/fc_surf.gd::unsupported_test::alloc	2
 game/fc_surf.gd::unsupported_test::singleton_lookup	1
 game/fc_surf_rides.gd::<members>::untyped_array	3
-game/fc_surf_rides.gd::_extend::alloc	2
-game/fc_surf_rides.gd::_extend::string_build	1
 game/fc_surf_rides.gd::_start_job::dynamic_call	1
 game/fc_surf_rides.gd::_start_job::untyped_array	1
-game/fc_surf_rides.gd::_sync::dynamic_call	1
-game/fc_surf_rides.gd::after::dynamic_call	1
 game/fc_surf_rides.gd::decode_state::alloc	2
 game/fc_surf_rides.gd::decode_state::untyped_array	1
 game/fc_surf_rides.gd::describe::untyped_array	1

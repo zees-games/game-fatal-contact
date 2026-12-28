@@ -533,6 +533,8 @@ static func set_lod_crowd(players: int) -> void:
 ## The remote bodies' judge and thinner (`GSSimPresentLod`): one call a frame reads every body's place and tier, one casts the
 ## occluder rays, one keeps the frame counts and hands back only the bodies to present.
 static var _crowd_lod: RefCounted = null
+## Who was judged for which side, and the loop that asks them (`GSSimFcTeamFollow`, fc_player_crowd.gd).
+static var _team_follow: Object = null
 static var _crowd_planes: Array[Plane] = []
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
@@ -562,6 +564,7 @@ const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
 ## Drops the native judge and its scratch arrays (a suite's exit, a library reload).
 static func release_crowd() -> void:
 	_crowd_lod = null
+	_team_follow = null
 	_crowd_planes = []
 	_crowd_ids = PackedInt64Array()
 

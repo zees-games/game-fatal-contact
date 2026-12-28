@@ -62,6 +62,8 @@ var why_not: Dictionary[String, int] = {}
 ## Who is riding: gs-sim notes every player before the tick and follows its ride after its turn
 ## ([code]GSSimFcWholeTurn[/code] asks it), and calls the [code]ride_*[/code] methods here. Null without the library: no recording.
 var watch: RefCounted = null
+## [code]GSSimFcRides[/code]: the tick's and the frame's work.
+var _native: RefCounted = null
 
 var _courses: Dictionary = {}
 var _floors: Dictionary[int, int] = {}
@@ -121,6 +123,7 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 	rng = GSRandomStream.new(ride_config.seed)
 	_replay_course = ReplayCourse.new()
 	watch = FcSideLoops.make_native(&"GSSimFcRideWatch", &"before")
+	_native = FcSideLoops.make_native(&"GSSimFcRides", &"begin_tick")
 	return GSResult.success(self)
 
 
@@ -171,38 +174,15 @@ func is_on() -> bool:
 
 # --- Recording -----------------------------------------------------------------------
 
-## Follows the game's map and the bots' mesh, and hands bots the recorded rides once the surf cache is linked.
-func _sync() -> void:
-	var current := game.get(&"map") as FcSurf.FcMap
-	if current == null or not current.is_imported() or not recorder.config.record:
-		return
-	var world := FcBots.world_for(game)
-	var mesh := world.nav_for_rides()
-	if mesh == null:
-		return
-	if mesh != nav or current != map:
-		set_map(current, mesh)
-	# warm() is false while the edge search is still sliced, when the surf is not loaded yet.
-	if mesh.is_ready() and not _attached and world.warm():
-		_attached = true
-		var surf := world.surf_for_map()
-		if surf != null:
-			(surf as FcSurf).rides = self
-			attach_surf(surf)
+## The bots' world, for [code]GSSimFcRides[/code].
+func _world() -> Object:
+	return FcBots.world_for(game)
 
 
 ## Once a tick, before the players' loop: follows the map and the bots' mesh, then answers whether the rides record
 ## ([method is_on]).
 func begin_tick() -> bool:
-	if recorder == null:
-		return false
-	_sync()
-	if not is_on():
-		return false
-	if nav._poly_index == null:
-		# The watch reads the mesh's islands from the index the mesh makes at its first question.
-		nav.island_at(Vector3.ZERO)
-	return true
+	return _native != null and _native.call(&"begin_tick", self)
 
 
 ## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
@@ -408,16 +388,8 @@ static func decode_state(data: Dictionary) -> GSFpsState:
 
 ## Call every frame: writes the recorder's queue, and when a key has new recordings replays them a slice at a time.
 func process(delta: float) -> void:
-	if recorder == null:
-		return
-	recorder.process(delta)
-	if _job != null:
-		if not _job.is_settled():
-			var _more := _job.step()
-		elif not _busy:
-			_commit_job()
-	elif not _dirty.is_empty() and not _busy and recorder.queued() == 0 and is_on():
-		_start_job()
+	if _native != null:
+		_native.call(&"process", self, delta)
 
 
 func _start_job() -> void:

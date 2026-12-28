@@ -10,98 +10,22 @@ var tick_gate := GSTickGate.new()
 ## is met where it moved to (the same on every machine: players tick in one order).
 func solid_hulls_for(id: int, tick: int = -1) -> Array:
 	var t_h := Time.get_ticks_usec()
-	var got := _solid_hulls_for(id, tick)
+	var got: Array = _hulls.solid(self, id, tick, HULL_NEAR_SQ, HULL_REACH_SQ, TELEPORT_CUT, FcHullNear.enabled) if _hulls != null else []
 	FcFrameProbe.add(&"p_hulls", t_h)
 	return got
 
 
-# native-twin: GSSimHullRows.against
-func _solid_hulls_for(id: int, tick: int = -1) -> Array:
-	var out: Array = []
-	if not body_rules.solid:
-		return out
-	var me: FcPlayer = _players.get(id)
-	var me_at := me.controller.state.position if me != null and me.controller != null and me.controller.state != null else Vector3.INF
-	_ensure_roster()
-	var remote: bool = remote_feet_fn.is_valid() and tick >= 0 and (not remote_lags_fn.is_valid() or remote_lags_fn.call(id))
-	var near := me_at != Vector3.INF
-	# Position first: most of a crowd is out of reach, and the pair and alive tests cost more than the read.
-	var coarse := HULL_NEAR_SQ if remote else HULL_REACH_SQ
-	if near and _hull_grid.live:
-		if not remote:
-			return _hull_world.gather(_roster_at.get(id, -1), me_at.x, me_at.y, me_at.z)
-		var cand: Array = _hull_grid.near(me_at, coarse)
-		if not hull_rows.lagged(out, cand, id, tick, me_at, coarse, body_rules, _unlag_ring()):
-			for i: int in cand:
-				_add_hull(out, i, id, me_at, near, coarse, remote, tick)
-		return out
-	if near and hull_near != null and FcHullNear.enabled:
-		if remote:
-			var rows: Variant = hull_near.between(_roster_ids, _roster_gen, id, tick, me_at, coarse, HULL_REACH_SQ, TELEPORT_CUT)
-			if rows is PackedFloat64Array:
-				var read: PackedFloat64Array = rows
-				if hull_rows.ready(body_rules):
-					return hull_rows.viewed(read, _roster_ids, _roster, id, me_at, coarse, HULL_REACH_SQ, body_rules.pair_fn, hull_near, TELEPORT_CUT)
-				for o in range(0, read.size(), 5):
-					_add_hull_at(out, int(read[o]), id, me_at, coarse, read[o + 1] > 0.0, Vector3(read[o + 2], read[o + 3], read[o + 4]))
-				return out
-		var named: Variant = hull_near.near(_roster_ids, _roster_gen, me_at, coarse)
-		if named is PackedInt32Array:
-			var few: PackedInt32Array = named
-			for i in few:
-				_add_hull(out, i, id, me_at, true, coarse, remote, tick)
-			return out
-	for i in range(_roster.size()):
-		_add_hull(out, i, id, me_at, near, coarse, remote, tick)
-	return out
-
-
-## Appends roster player [param i]'s hull to [param out] when it is one [param id] stops at.
+## Appends roster player [param i]'s hull to [param out] when it is one [param id] stops at. An override hook:
+## [code]GSSimFcHulls[/code] walks the players itself unless a game defines this again.
 func _add_hull(out: Array, i: int, id: int, me_at: Vector3, near: bool, coarse: float, remote: bool, tick: int) -> void:
-	var other_id := _roster_ids[i]
-	if other_id == id:
-		return
-	var other := _roster[i]
-	if other == null or other.unsent:
-		return
-	var ctl := other.controller
-	if ctl == null or ctl.state == null:
-		return
-	var feet := ctl.state.position
-	if near and feet.distance_squared_to(me_at) > coarse:
-		return
-	if not body_rules.blocks(id, other_id) or not other.health.alive:
-		return
-	var tunables := ctl.tunables
-	if remote:
-		var at: Variant = remote_feet_fn.call(other_id, id, tick)
-		if at is Vector3:
-			feet = at
-		if near and feet.distance_squared_to(me_at) > HULL_REACH_SQ:
-			return
-		out.append(FcSolidBody.hull_against(feet, FcSolidBody.height_of(ctl), tunables.radius, me_at))
-		return
-	out.append(FcSolidBody.hull_at(feet, FcSolidBody.height_of(ctl), tunables.radius))
+	if _hulls != null:
+		_hulls.one(self, out, i, id, me_at, near, coarse, HULL_REACH_SQ, remote, tick)
 
 
 ## [method _add_hull] for a player gs-net has already read where the mover's view had them ([param at], when [param known]).
 func _add_hull_at(out: Array, i: int, id: int, me_at: Vector3, coarse: float, known: bool, at: Vector3) -> void:  # perf-lint: allow untyped_array the hull list the controller takes
-	var other_id := _roster_ids[i]
-	var other := _roster[i]
-	if other_id == id or other == null or other.unsent:
-		return
-	var ctl := other.controller
-	if ctl == null or ctl.state == null:
-		return
-	var now := ctl.state.position
-	if now.distance_squared_to(me_at) > coarse or not other.health.alive:
-		return
-	if not known and now.distance_squared_to(me_at) > HULL_REACH_SQ:
-		return
-	if not body_rules.blocks(id, other_id):
-		return
-	var tunables := ctl.tunables
-	out.append(FcSolidBody.hull_against(at if known else now, FcSolidBody.height_of(ctl), tunables.radius, me_at))
+	if _hulls != null:
+		out.append_array(_hulls.row(self, PackedFloat64Array([i, 1.0 if known else 0.0, at.x, at.y, at.z]), id, me_at, coarse, HULL_REACH_SQ))
 
 
 ## Changes the game's tick rate and every player's with it. Assigning [member tick_rate] alone

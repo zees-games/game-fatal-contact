@@ -17,19 +17,3 @@ static var _mes: Array[GSBotContact] = []
 static func ready() -> bool:
 	return GSBotThinkAll.available()
 
-
-## Thinks for every one of the [param pending] rows of [param minds] the call can (their t_intent is set, null for one
-## gs-sim holds: [method FcBots.tell_intent] fetches it) and returns the rows left out.
-static func run(pending: Array[int], minds: Array[FcBots.Mind], threads: int) -> PackedInt32Array:
-	if not ready():
-		return PackedInt32Array(pending)
-	if _native == null:
-		_native = ClassDB.instantiate(&"GSSimRosterBots")
-	_native.thinkers(pending, minds, _brains, _mes)
-	var world: FcBots.World = minds[pending[0]].t_world
-	var words := GSBotThinkAll.run_rows(_brains, _mes, world, world.now(), maxi(threads, 1), _intents)
-	var left: PackedInt32Array = _native.thought(pending, minds, words, _intents)
-	_intents.clear()
-	_brains.clear()
-	_mes.clear()
-	return left
