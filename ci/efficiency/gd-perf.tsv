@@ -22,7 +22,6 @@ game/fc_bots.gd::forget::string_build	1
 game/fc_bots_world.gd::_any_arsenal::dynamic_call	1
 game/fc_bots_world.gd::_class_of::alloc	1
 game/fc_bots_world.gd::_hill_of::dynamic_call	1
-game/fc_bots_world.gd::_loadout_of::untyped_array	1
 game/fc_bots_world.gd::_objective_refresh::dynamic_call	2
 game/fc_bots_world.gd::_places::dynamic_call	3
 game/fc_bots_world.gd::_places::untyped_array	1

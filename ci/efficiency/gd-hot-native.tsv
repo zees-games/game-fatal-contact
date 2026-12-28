@@ -35,8 +35,6 @@ game/fc_bot_commands.gd::_push_left::hot_gdscript	19
 game/fc_bot_commands.gd::_sync::hot_gdscript	7
 game/fc_bot_commands.gd::act::hot_gdscript	43
 game/fc_bot_contacts.gd::_arm_gathered::hot_gdscript	19
-game/fc_bot_contacts.gd::_arm_row::hot_gdscript	14
-game/fc_bot_contacts.gd::_arm_write::hot_gdscript	8
 game/fc_bot_contacts.gd::_gather_players::hot_gdscript	17
 game/fc_bot_contacts.gd::_launch_enabled::hot_gdscript	5
 game/fc_bot_contacts.gd::_take_table::hot_gdscript	8

@@ -165,8 +165,8 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	if not _players_call_ready():
 		return
 	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
-	for i in range(n):
-		_batch_pairs[i] = commands.get(ids[i], _NO_PAIR)
+	# native-twin: GSSimRosterFill.pairs
+	_roster_fill.ready(INPUT_KEYS).pairs(commands, ids, _NO_PAIR, _batch_pairs)
 	_tick_players_call(delta, hull_world, shots, ids, knife_charge, surfing, _tick_events, fine)
 	t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
 	_flush_posts(shots)

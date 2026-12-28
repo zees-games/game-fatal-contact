@@ -381,7 +381,6 @@ static func forget(game: Object, id: int) -> void:
 		if held is World:
 			(held as World).brains.erase(id)
 			(held as World).plan_epoch += 1
-			(held as World)._loadouts.erase(id)
 			(held as World).woken.erase(id)
 			if (held as World).objective != null:
 				(held as World).objective.release(id)

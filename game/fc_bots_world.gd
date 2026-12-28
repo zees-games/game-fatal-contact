@@ -6,7 +6,6 @@ const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcBotBeat := preload("fc_bot_beat.gd")
 const FcBotRows := preload("fc_bot_rows.gd")
-const FcBotArms := preload("fc_bot_arms.gd")
 const FcBotContacts := preload("fc_bot_contacts.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 
@@ -69,19 +68,6 @@ static func chest_height() -> float:
 ## The eye of the avatar body in play.
 static func eye_height() -> float:
 	return FcPlayer.eye_height()
-
-
-## One player's rated loadout, kept by [method World._loadout_of] until what the arsenal holds changes: typed fields
-## instead of an untyped array, and whether the arsenal has [code]revision()[/code] asked once per arsenal, not per tick.
-class LoadoutHeld:
-	extends RefCounted
-	## The arsenal the loadout is of (its instance id), 0 before the first.
-	var arsenal_id: int = 0
-	## The arsenal's revision the loadout was rated at.
-	var at: int = 0
-	## False until the first loadout is rated, so an empty one is still kept.
-	var rated := false
-	var loadout: Dictionary = {}  # perf-lint: allow untyped_array GSBotArms.loadout_of returns a plain Dictionary
 
 
 ## One bot's memory between ticks. Kept by the caller, one per bot.
@@ -218,7 +204,6 @@ class World:
 	## The game's [member FcGame.clock_shift], read once a tick.
 	var clock_shift: float = 0.0
 	var tick_rate: float = float(FcContent.TICK_RATE)
-	var _loadouts: Dictionary[int, LoadoutHeld] = {}
 	static var style_classes := FcModern.register_modern(STYLE_CLASS)
 	## Whether this build's gs-bot builds the drop table ahead ([constant DROPS_PREP_LEVEL]); asked once per world.
 	var _drops_prep: bool = GSAddonApi.build_level("gs_bot") >= DROPS_PREP_LEVEL
@@ -428,26 +413,6 @@ class World:
 		else:
 			FcBotContacts.clear_tier_rows()
 		tiers.begin(_contacts.size(), FcBotContacts.tier_eyes, FcBotContacts.tier_looks, FcBotContacts.tier_ids, FcBotContacts.tier_at)
-
-	## What the player carries, rated: kept until the arsenal's revision or the arsenal itself changes.
-	func _loadout_of(p: FcPlayer, _at_tick: int) -> Dictionary:
-		var held: LoadoutHeld = _loadouts.get(p.player_id)
-		if held == null:
-			held = LoadoutHeld.new()
-			_loadouts[p.player_id] = held
-		if p.arsenal == null:
-			held.rated = false
-			held.loadout = {}
-			return held.loadout
-		var id := p.arsenal.get_instance_id()
-		var rev := p.arsenal.revision()
-		if held.rated and held.arsenal_id == id and held.at == rev:
-			return held.loadout
-		held.loadout = FcBotArms.loadout_of(p.arsenal, _rated)
-		held.rated = true
-		held.arsenal_id = id
-		held.at = rev
-		return held.loadout
 
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
 	static func _class_of(def: GSWeaponDef) -> StringName:

@@ -49,10 +49,6 @@ var _proj_full: bool = true
 var _proj_tick: int = -1
 ## Whether the last build's weapons in hand were gs-sim's, so what it remembers writing is what the contacts hold.
 var _arms_fresh: bool = false
-## gs-sim's interned style class index by weapon definition.
-var _class_ids: Dictionary[GSWeaponDef, int] = {}
-var _arm_classes := PackedInt32Array()
-var _arm_rounds := PackedInt64Array()
 
 
 ## gs-sim's contact build, or null (no library).
@@ -99,7 +95,7 @@ func build(world: Object, players: Array[FcPlayer], tick: int, eye: float, aim: 
 	resident_wrote += wrote
 	resident_kept += contacts.size() - wrote
 	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_filled", t_g)
-	_arms_fresh = _arm_gathered(world, native, players, contacts, tick)
+	_arms_fresh = _arm_gathered(world, native, contacts, tick)
 	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_arm", t_g)
 	_take_table(world, native, tick, contacts, _g_ids)
 	if t_g != 0: t_g = FcFrameProbe.lap(&"bcg_table", t_g)
@@ -161,58 +157,25 @@ static func _launch_enabled(world: Object) -> bool:
 	return tunables != null and tunables.launch_enabled
 
 
-## The loadouts and weapon rows of the players whose row gs-sim's gather found moved (every player's when nothing was kept), then the
-## weapons in hand through its fill_arms. Whether gs-sim wrote them.
-func _arm_gathered(world: Object, native: Object, players: Array[FcPlayer], contacts: Array, tick: int) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var n := players.size()
-	var keep := _arms_fresh and _arm_classes.size() == n
-	_arm_classes.resize(n)
-	_arm_rounds.resize(n * 2)
+## The loadouts and weapons in hand of the players whose row gs-sim's gather found moved (every player's when nothing was kept),
+## worked out and written by gs-sim. Whether it wrote them; [param world] is asked only to rate or class a definition.
+# native-twin: GSSimBotContacts.arm
+func _arm_gathered(world: Object, native: Object, contacts: Array, tick: int) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
+	var n := contacts.size()
 	var moved: PackedInt32Array = native.call(&"gather_arm_rows")  # perf-lint: allow dynamic_call by name so a gs-sim without gather parses; once a tick
 	# Kept only up to a row a player: a world that never takes them (no brains in par) reads every row on its next take.
-	if keep and _proj_moved.size() + moved.size() <= n:
+	if _arms_fresh and _proj_moved.size() + moved.size() <= n:
 		_proj_moved.append_array(moved)
 	else:
 		_proj_full = true
 		_proj_moved.clear()
 	_proj_tick = tick
-	if keep:
-		for i: int in moved:
-			_arm_row(world, native, players[i], contacts[i], i, tick)
-		arm_rows_kept += n - moved.size()
-	else:
-		for i in n:
-			_arm_row(world, native, players[i], contacts[i], i, tick)
-	return _arm_write(native, contacts)
-
-
-## Writes [param c]'s loadout and its row [param i] of what fill_arms takes; each style class is interned once per definition.
-func _arm_row(world: Object, native: Object, p: FcPlayer, c: GSBotContact, i: int, tick: int) -> void:
-	c.loadout = world._loadout_of(p, tick)
-	var slot: GSWeaponSlot = p.arsenal.current() if p.arsenal != null else null
-	if slot == null or slot.def == null:
-		_arm_classes[i] = -1
-		_arm_rounds[i * 2] = 0
-		_arm_rounds[i * 2 + 1] = 0
-		return
-	var k: int = _class_ids.get(slot.def, -1)
-	if k < 0:
-		k = native.intern_class(world._class_of(slot.def))
-		_class_ids[slot.def] = k
-	_arm_classes[i] = k
-	_arm_rounds[i * 2] = slot.magazine
-	_arm_rounds[i * 2 + 1] = slot.def.magazine
-
-
-## gs-sim's fill_arms of [member _arm_classes] and [member _arm_rounds] into [param contacts]. Whether it wrote them.
-func _arm_write(native: Object, contacts: Array) -> bool:  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
-	var t_c := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var wrote: bool = native.fill_arms(contacts, _arm_classes, _arm_rounds, _arms_fresh)
+	arm_rows_kept += n - moved.size()
+	var wrote: bool = native.call(&"arm", _g_list, contacts, GSWeaponDef, world._rater, Callable(world, &"_class_of"), _arms_fresh)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick
 	if wrote:
 		armed += 1
 	else:
-		push_error("bot contacts: gs-sim's fill_arms declined these weapons")
-	if t_c != 0: FcFrameProbe.lap(&"brc_weapon", t_c)
+		push_error("bot contacts: gs-sim's arm declined these weapons")
 	return wrote
 
 
