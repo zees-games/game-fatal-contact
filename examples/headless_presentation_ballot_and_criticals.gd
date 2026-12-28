@@ -12,12 +12,11 @@ func _test_hud_makes_room_for_a_ballot() -> void:
 	hud.build(null)
 	hud.set_process(false)
 	hud.fit_to_frame(Vector2(1280, 720))
-	hud.slots.set_row(false)
+	hud.slots.set_row(false) # the vertical stack is the layout a ballot squeezes
 	var carried: Array[Dictionary] = []
 	for slot in range(1, 6):
 		carried.append({"slot": slot, "id": &"", "name": "Gun %d" % slot, "key": str(slot)})
-	hud.slots.show_slots(carried, 3)
-	hud.make_room()
+	hud.slots.show_slots(carried, 3); hud.make_room()
 	var free_top: float = hud.footprints()["slots"].position.y
 
 	# Where the shell puts a seven-row ballot at 1280 wide, on a layer of its own.
