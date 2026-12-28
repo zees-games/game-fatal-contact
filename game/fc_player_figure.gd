@@ -419,8 +419,9 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
 			_build_grips(c, Vector3(0.22, 0.62, -0.20), Vector3(0.21, 0.69, -0.22), Vector3(0.22, 0.60, -0.20))
 		elif kind == &"launcher":
-			# Under the arm, rising to the shoulder to fire: the head is too wide to carry a tube beside it.
-			_build_grips(c, Vector3(0.30, 0.80, -0.20), Vector3(0.33, 0.86, -0.20), Vector3(0.30, 0.80, -0.20))
+			# On the shoulder, its underside sunk a little into it: any higher it reads as held at the chin, and further out
+			# than 0.19 m it hung beside the arm, resting on nothing.
+			_build_grips(c, Vector3(0.195, 0.79, -0.20), Vector3(0.195, 0.80, -0.20), Vector3(0.195, 0.78, -0.20))
 			c.reload_grip = Vector3(0.18, 0.70, -0.25)
 			c.swap_grip = Vector3(0.22, 0.72, -0.21)
 		elif kind == &"pistol":
