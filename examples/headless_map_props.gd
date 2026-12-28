@@ -1,6 +1,6 @@
 extends "lossy_base.gd"
 
-const EXPECTED_CHECKS := 48
+const EXPECTED_CHECKS := 49
 const EXPECTED_SECTIONS := 9
 const MAP := &"dm-morpheus"
 const SHOOTER := 9101
@@ -141,6 +141,7 @@ static func _still_solid(roots: Array) -> int:
 
 func _body(a: Dictionary) -> void:
 	_section("both ends build the map's props")
+	_wind(0.0)  # A round rolls its own weather, and a storm moves what the checks below stand by.
 	_check(_game.change_map(FcMap.by_id(MAP)).ok, "the server moves to %s" % MAP)
 	# The module does this when its map changer changes the map; the game was told directly here.
 	FcMapLayer.open(_module().net, String(MAP))
@@ -381,7 +382,7 @@ func _blown(a: Dictionary) -> void:
 	var air: Node = _game.air
 	if air == null or not air.need_disasters():
 		print("SKIP: this build has no gs_weather or no natural_disasters")
-		_skipped = 3
+		_skipped = 4
 		_done()
 		return
 	var field := _field_of(_game)
@@ -404,7 +405,22 @@ func _blown(a: Dictionary) -> void:
 	await _until(func() -> bool: return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1, 12.0)
 	_check(there.global_position.distance_to(body.global_position) < 0.1, "and the client sees it where it lands",
 		"%.3f m apart" % there.global_position.distance_to(body.global_position))
+	_wind(26.0)
+	var again := _game.change_map(FcMap.by_id(MAP)).ok
+	var fastest := 0.0
+	for _i in 12:
+		await get_tree().physics_frame
+		for prop: RigidBody3D in _field_of(_game).bodies():
+			fastest = maxf(fastest, prop.linear_velocity.length())
+	_check(again and fastest < 26.0, "a map that loads in a storm throws no prop", "%.1f m/s" % fastest)
+	_wind(0.0)
 	_done()
+
+
+func _wind(speed: float) -> void:
+	if _game.air != null:
+		_game.air.wind_speed = speed
+		_game.air.reroll()
 
 
 ## Says what became of each explosion: who it reached, what was refused and why, and where the victim stood.

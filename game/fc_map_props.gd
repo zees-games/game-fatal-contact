@@ -36,6 +36,8 @@ var _radii := PackedFloat64Array()
 var _heights := PackedFloat64Array([HEIGHT])
 var _projectiles: Object = null
 var _carried := false
+## The physics frame the last body was made in ([method tick]).
+var _made_at := 0
 
 
 ## The props of [param p_game]'s current map, in the tree and built, or null when it has none.
@@ -161,6 +163,7 @@ static func _v3(from: Array) -> Vector3:
 
 
 func _finish(rows: Array, drawn: Array) -> void:
+	_made_at = Engine.get_physics_frames()
 	var unseen := 0
 	for i in rows.size():
 		if field.draw and not (rows[i] as Dictionary).has("layer") and (i >= drawn.size() or field.body_of(i).find_children("*", "VisualInstance3D", true, false).is_empty()):
@@ -198,7 +201,9 @@ func tick(delta: float) -> void:
 		if _projectiles != null and not _projectiles.is_connected(&"detonated", _on_detonated):
 			_projectiles.connect(&"detonated", _on_detonated)  # perf-lint: allow alloc once per map
 	var air: Variant = game.get(&"air")
-	if air != null:
+	# Not before the physics server has stepped the new bodies once: a push before that step goes off hundreds of times too
+	# hard, so a map that loaded in a storm threw its props.
+	if air != null and Engine.get_physics_frames() > _made_at + 1:
 		field.wind = air.wind
 	var feet := PackedVector3Array()
 	var going := PackedVector3Array()
