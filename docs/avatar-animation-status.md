@@ -14,6 +14,7 @@ No row is `ready`. No row is `unseen` either: each was looked at on at least one
 | Live course, RTX 3090 Ti | `d2685585` package without the capture fixes below (job `j261227-3050b8e397cb`), 72 clips at 1080p | `~/footage/motion_course/2026-12-27-desktop-prefix/` |
 | Gallery | `d2685585`, one bot, one sheet per clip (53 sheets), no map, vehicle, ladder or water drawn | `~/footage/motion_course/2026-12-27-gallery-d2685585/` |
 | Melee and throws (melee2) | 2026-12-28 gallery before and after, live knife, pistol and smg; needs gs-sim API 238 and the matching gs-player-char | `~/footage/motion_course/2026-12-28-melee2/` |
+| Shoes and pitch check (anim-verify) | 2026-12-28 gallery on staging: aim pitch, wall run left and right, wall jump, slide, launch; `before` (older gs-sim), `base-current-source`, `after` (gs-sim `76597319`) | `~/footage/motion_course/2026-12-28-verify/` |
 
 Gallery sheets were judged from 8 samples per clip on the front and side views. Not looked at: the back and head-follow views of the gallery, `clean2`, `lag1`, `lag2`, the first-person and most follow views of the course, the team bodies (SWAT and military; the footage is the stock person FFA draws), and death or gibs on the gallery beyond one ragdoll fall. Of the 3090 Ti set, only the side views and the death and hit clips.
 
@@ -37,11 +38,11 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | Running jump | not ready | legs split, upper body frozen; left upper arm rolls 163 to 168 degrees in one frame on landing (measured) | arms, legs |
 | Land | not ready | slight dip only; both feet leave the floor afterwards (measured) | legs |
 | Stairs up and down | not ready | upper body frozen; left upper arm roll and feet off the floor (measured) | arms, legs |
-| Slide | not ready | readable leg pose, but the upper body keeps the standing aim; one airborne frame | legs, body |
-| Wall run left and right | not ready | gs-sim level 237, gallery frames: shoes keep their shape and stay on the shins (fold was 180 degrees, now 42 at most); still upright with little lean, aim unchanged; no fresh judge, not seen in a live match | legs, body |
-| Wall jump | not ready | gs-sim level 237, gallery frames: no spikes; the shoe still folds past 45 degrees for some landing frames (12 of 150, 105 at the peak); otherwise reads as a run or hop; no fresh judge, not seen in a live match | legs, body |
+| Slide | not ready | 2026-12-28 gallery on staging (anim-verify): reads as a deep kneeling squat, not a slide; upper body keeps the standing aim; part of one leg vanishes for a frame on entry (frame 16); shoe leveling (gs-sim `76597319`) makes no visible difference; no fresh judge, not seen in a live match | legs, body |
+| Wall run left and right | not ready | 2026-12-28 gallery on staging (anim-verify): upright with little lean and aim unchanged on both sides, shoes keep their shape; reads as running in the air more than stepping on the wall; no fresh judge, not seen in a live match | legs, body |
+| Wall jump | not ready | 2026-12-28 gallery on staging (anim-verify): no spikes; with gs-sim `76597319` shoes are only slightly flatter (frames 20-24); they sink into the floor for one landing frame (28); reads as a run or hop; no fresh judge, not seen in a live match | legs, body |
 | Dash | not ready | one deep lunge sample, the rest is a plain run (current-main gallery) | body |
-| Launch | not ready | gs-sim level 237, gallery frames: no spikes; one shoe folds to 83 degrees for a few landing frames (6 of 150); legs dangle, upper body still aims; no fresh judge, not seen in a live match | body |
+| Launch | not ready | 2026-12-28 gallery on staging (anim-verify): a toe-down, tall-looking shoe on landing (frames 22-26), unchanged by gs-sim `76597319`; sinks into the floor for one frame (28); legs dangle, upper body still aims; no fresh judge, not seen in a live match | body |
 | Swim | not ready | gs-sim level 237, gallery frames: rifle lies along the back, muzzle to the feet, clear of the head and body; feet keep their shape; no fresh judge, not seen in a live match | legs, arms |
 | Ladder climb | not ready | gs-sim level 237, gallery frames: rifle on the back, hands and feet alternate on the rungs; still sits a little, and the feet end slightly short of the rungs from the side; no fresh judge, not seen in a live match | legs, arms |
 | Prone and crawl (downed) | not applicable | downed is off in Fatal Contact (`game/fc_effects.gd`) | none |
@@ -62,8 +63,8 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 | Holding: rifle, smg, pistol, shotgun | not ready | rifle, smg and shotgun carried at chest to chin, clear of the face from the side; pistol held out two-handed below the eyes; upper body frozen when running (current-main gallery) | arms |
 | Holding: sniper | not ready | thin, held out at the chest with arms extended, upper body frozen when running (current-main gallery) | arms, body |
 | Holding: minigun, launcher | not judged | 2026-12-28 gallery frames: from the front the gun-hand forearm crosses the chest to the grip on the other side; side view shows no arm through the gun; unchanged, no judge run; launcher not looked at again | arms |
-| Aim pitch up and down | not ready | head tilts, but looking up the rifle stays level; looking down the gun drops and the head bows (current-main gallery) | body, arms |
-| Aim down sights | not ready | rifle only rises to about chin or shoulder, never to the eye (current-main gallery) | arms |
+| Aim pitch up and down | not ready | 2026-12-28 gallery on staging (anim-verify), rifle: looking up, the gun rises only about 15-20 degrees at the peak, then settles near level while the head stays tilted; looking down, gun and head drop; no fresh judge | body, arms |
+| Aim down sights | not ready | 2026-12-28 gallery on staging (anim-verify), older gs-sim build: rifle reaches about mouth to eye height, pistol eye level; sniper not looked at; no fresh judge | arms |
 | Draw and switch | not ready | rifle to pistol and back now filmed: the gun lowers to the hip and the other comes up; no stow to the back visible (current-main gallery) | arms |
 | Fire: rifle, pistol, shotgun | not ready | rifle muzzle climbs about 15 to 20 degrees, no body kick (current-main gallery); pistol and shotgun not re-looked at | arms, body |
 | Reload: rifle, pistol, smg, sniper | not ready | off hand works at the magazine, clear of the face; dropped magazine seen on pistol, smg and sniper; hand detail not judged (current-main gallery) | arms |
