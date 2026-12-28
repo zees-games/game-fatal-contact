@@ -369,7 +369,6 @@ game/fc_net_bridge_players.gd::server_tick::unported_gdscript	20
 game/fc_net_command.gd::native_row::unported_gdscript	15
 game/fc_net_command.gd::native_targets::unported_gdscript	11
 game/fc_net_command.gd::view_lag_ticks::unported_gdscript	1
-game/fc_net_command.gd::view_target_pairs::unported_gdscript	6
 game/fc_net_horde.gd::_send_monsters_signon::unported_gdscript	6
 game/fc_net_knives.gd::_knife_body::unported_gdscript	4
 game/fc_net_knives.gd::_send_knives_signon::unported_gdscript	7

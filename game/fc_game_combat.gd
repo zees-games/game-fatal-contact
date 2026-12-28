@@ -728,37 +728,9 @@ func _drop_sweepers() -> Dictionary:
 var _sweepers: Dictionary[int, Variant] = {}
 
 
-## One shot of this tick, traced where its shooter saw the others: the command carries how far behind the
-## client was drawing (-1 for a local player or bot: nothing is rewound).
-func _resolve_tick_shot(shot: GSShot, commands: Dictionary) -> void:  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	_fired_tick[shot.attacker] = _tick
-	var pair: Array = commands.get(shot.attacker, [])  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	var lag: float = float(pair[2]) if pair.size() > 2 else -1.0
-	# The tick the client measured that lag from: a command applied late (or a late tap) is still traced at the
-	# frame the shooter drew, never one tick on per tick of delay (fc-native-jumpy-hitreg-1).
-	var base: int = int(pair[3]) if pair.size() > 3 and int(pair[3]) >= 0 else _tick
-	_unlag_shooter = shot.attacker
-	_unlag_shot = true
-	# Every human shot, a view lag or not: one the client sent with none is traced unrewound, and was the tap
-	# missing from these lines.
-	if shot_debug and pair.size() > 2:
-		_unlag_ray = shot
-		_unlag_nearest = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-		_unlag_skipped = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-		_unlag_ahead = {}  # perf-lint: allow all once per shot resolve (not per entity per tick); _log_shot_debug runs only under sv_shot_debug
-	_resolving_shot = shot
-	_unlag_fired_tick = mini(base, _tick)
-	var view := float(mini(base, _tick)) - lag if lag >= 0.0 else -1.0
-	if not _rust_tick.guns.shots.take(shot):
-		_resolve_shot(shot, view)
-	# Before the shot stops being the one resolving: the bridge names the tap a HIT was from by it.
-	if not _unlag_traded.is_empty():
-		_confirm_traded_hits(shot)
-	_unlag_fired_tick = -1
-	_resolving_shot = null
-	_unlag_shot = false
-	if _unlag_ray != null:
-		_log_shot_debug(shot, lag, view)
+## The tick's shots in order, each traced where its shooter saw the others. What the world cannot resolve comes back to
+## [method _resolve_shot].
+var _shot_turn: Object = ClassDB.instantiate(&"GSSimFcShotTurn")
 
 
 ## [member shot_debug]'s line for one human hitscan shot, after it was traced and the targets put back. "view" is this

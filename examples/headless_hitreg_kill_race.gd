@@ -160,7 +160,7 @@ func _make_shot(game: FcGame, attacker: int, tick: int, at: Vector3, damage: flo
 func _fire(game: FcGame, attacker: int, fired_tick: int, view_tick: float, at: Vector3, damage: float) -> GSShot:
 	var shot := _make_shot(game, attacker, fired_tick, at, damage)
 	var pair: Array = [null, null, float(fired_tick) - view_tick, fired_tick] if view_tick >= 0.0 else []
-	game._resolve_tick_shot(shot, {attacker: pair})
+	game._shot_turn.run(game, [shot], {attacker: pair})
 	return shot
 
 

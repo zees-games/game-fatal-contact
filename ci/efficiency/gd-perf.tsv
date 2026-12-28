@@ -320,7 +320,6 @@ game/fc_player_build.gd::warm_catalogue_step::untyped_array	1
 game/fc_player_figure.gd::<members>::untyped_array	1
 game/fc_player_idle.gd::tick_idle_batch::untyped_array	1
 game/fc_player_net.gd::<members>::untyped_array	2
-game/fc_player_net.gd::_net_apply_input::untyped_array	1
 game/fc_player_net.gd::_net_interpolated::dynamic_call	1
 game/fc_player_net.gd::describe::untyped_array	1
 game/fc_player_stack.gd::_adopt_match_sides::string_build	1

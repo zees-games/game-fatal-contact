@@ -261,8 +261,8 @@ func tick(commands: Dictionary = {}) -> void:
 	if is_authority:
 		_unlag_and_air()
 		t_lap = FcFrameProbe.lap(&"s_unlag", t_lap)
-		for shot in shots:
-			_resolve_tick_shot(shot, commands)
+		# native-twin: GSSimFcShotTurn.run
+		_shot_turn.run(self, shots, commands)
 		t_lap = FcFrameProbe.lap(&"s_resolve", t_lap)
 		if bullet_bridge != null:
 			bullet_bridge.tick(float(_tick))

@@ -1,6 +1,6 @@
 extends "headless_net_client_views.gd"
 
-const FcWeaponRoles := preload("res://game/fc_weapon_roles.gd")
+const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
 
 func _test_command_wire() -> void:
 	print("")

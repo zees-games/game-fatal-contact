@@ -133,44 +133,8 @@ func _net_apply_input(input: GSNetInput, _tick: int) -> void:
 	if command == null:
 		return
 
-	# Whether the trigger was down on the last command applied (or repeated over starved ticks), for a late release below.
-	var was_held := last_fire != null and last_fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
-	last_move = command.move
-	last_fire = command.fire
-	last_view_lag = command.view_lag_ticks()
-	last_view_back = command.view_back
-	last_view_span = command.view_span
-	last_view_tick = _tick
-	last_view_base = command.tick
-	if not command.view_targets.is_empty():
-		last_view_targets = command.view_target_pairs()
-	elif not last_view_targets.is_empty():
-		last_view_targets = {}  # perf-lint: allow alloc only when targets stop, never a fresh dict a tick
-	last_view_targets_tick = command.tick
-	if player != null and identity != null and identity.is_authoritative:
-		player.fire_weapon = command.weapon
-
-	# A shot whose own command came after its tick fires on this one, aimed where the shooter drew.
-	if bridge != null and identity != null and identity.is_authoritative and identity.owner_peer_id != 0:
-		var late: Array = bridge.take_late_fire(identity.owner_peer_id, _tick, command)
-		# A release whose own command came late ends a trigger gs-net held over the starved ticks: a weapon that fires on
-		# release fires now, and it is the shot the shooter's client fired on the release's tick, aimed and drawn there.
-		if late.is_empty() and was_held:
-			late = bridge.take_late_release(identity.owner_peer_id, _tick, command)
-		if not late.is_empty():
-			last_fire = late[0]
-			last_view_lag = late[1]
-			last_view_back = late[2]
-			last_view_span = late[3]
-			player.late_fire_aim = Vector2(late[4], late[5])
-			player.late_fire_behind = maxi(0, _tick - int(late[7]))
-			player.fire_weapon = int(late[8])
-			last_view_targets = late[6]
-			last_view_targets_tick = _tick
-			# take_late_fire already moved the lag and bracket to this tick.
-			last_view_base = _tick
-			late_fire_tick = int(late[7])
-			late_fire_on_tick = _tick
+	# native-twin: GSSimFcNetInput.run
+	FcNetCommand.native().run(self, command, _tick)
 
 
 # --- Simulation ------------------------------------------------------------

@@ -257,12 +257,16 @@ func _neutralise() -> void:
 
 ## [member view_targets] in absolute ticks: `{net_id: [Vector2i(older, newer), ease]}`, measured from this command's own tick; ease in metres, zero for none.
 func view_target_pairs() -> Dictionary:
-	var pairs := {}
-	for entry: Array in view_targets:
-		var older := tick - int(entry[1])
-		var ease := Vector3(entry[3], entry[4], entry[5]) / EASE_PER_M if entry.size() == 6 else Vector3.ZERO
-		pairs[int(entry[0])] = [Vector2i(older, older + int(entry[2])), ease]
-	return pairs
+	return native().pairs(view_targets, tick)
+
+
+static var _native: Object = null
+
+## The one [code]GSSimFcNetInput[/code] every net and command shares: it keeps no state.
+static func native() -> Object:
+	if _native == null:
+		_native = ClassDB.instantiate(&"GSSimFcNetInput")
+	return _native
 
 
 ## The view lag in ticks, or -1 for none sent.

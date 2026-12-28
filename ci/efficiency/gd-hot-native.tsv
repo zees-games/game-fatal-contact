@@ -385,7 +385,6 @@ game/fc_game_combat.gd::_log_shot_debug::hot_gdscript	10
 game/fc_game_combat.gd::_override_ctf_rules::hot_gdscript	8
 game/fc_game_combat.gd::_override_rules::hot_gdscript	16
 game/fc_game_combat.gd::_resolve_shot::hot_gdscript	6
-game/fc_game_combat.gd::_resolve_tick_shot::hot_gdscript	23
 game/fc_game_combat.gd::_reward_kill::hot_gdscript	18
 game/fc_game_combat.gd::_reward_streak::hot_gdscript	17
 game/fc_game_combat.gd::_sweep_jail_button::hot_gdscript	18
@@ -694,7 +693,6 @@ game/fc_player_idle.gd::_idle_posture::hot_gdscript	14
 game/fc_player_idle.gd::_idle_row::hot_gdscript	7
 game/fc_player_idle.gd::_idle_still::hot_gdscript	11
 game/fc_player_idle.gd::post_input::hot_gdscript	15
-game/fc_player_net.gd::_net_apply_input::hot_gdscript	35
 game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
 game/fc_player_net.gd::_pulls_now::hot_gdscript	1
