@@ -1,7 +1,6 @@
 @tool
 extends "fc_game_vars.gd"
 
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcShownRows := preload("fc_shown_rows.gd")
 

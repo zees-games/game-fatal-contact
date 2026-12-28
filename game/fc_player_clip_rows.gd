@@ -17,6 +17,10 @@ func _clip_figure_plain() -> bool:
 	var id := figure.get_instance_id()
 	if _clip_figure != id:
 		_clip_figure = id
-		_clip_plain = not GSHumanoidNativeSupport.overridden(figure, CLIP_HOOKS, "remote clip rows")
+		# Matched by the class's name: naming the class here would be a cyclic reference.
+		var base: Script = figure.get_script()
+		while base != null and base.get_global_name() != &"GSHumanoidFigure":
+			base = base.get_base_script()
+		_clip_plain = base == null or not GSNativeHooks.overridden(figure, base, CLIP_HOOKS, "remote clip rows")
 	return _clip_plain
 

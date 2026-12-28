@@ -96,7 +96,7 @@ var _limits: GSPropLimits = null
 ## [b]A request handler never queries the physics space[/b]: packets are polled in the idle frame, and with physics on its own
 ## thread (`physics/3d/run_on_separate_thread`, or Jolt's) a query there races the step. gs-physics `docs/threading.md`.
 var _queued_acts: Array = []
-var _world: Object = null
+var _native_world: Object = null
 
 
 ## A basis looking along [param direction] whose up is never colinear with it (Basis.looking_at errors otherwise); identity for a zero direction.
@@ -434,10 +434,10 @@ func queue_act(player_id: int, action: int, direction: Vector3) -> void:
 func _answer_queued() -> void:
 	if _queued_acts.is_empty():
 		return
-	if _world == null:
-		_world = FcSideLoops.make_native(&"GSSimFcWorld", &"answer_props")
-	if _world != null:
-		_world.answer_props(self)
+	if _native_world == null:
+		_native_world = FcSideLoops.make_native(&"GSSimFcWorld", &"answer_props")
+	if _native_world != null:
+		_native_world.answer_props(self)
 
 
 ## Keeps every held prop where its holder is looking. Once per tick.

@@ -324,7 +324,7 @@ func _check_fire_scans(bot: Object) -> void:
 	for seq: int in [4094, 4094, 4095, 1, 1, 0, 2]:
 		bot.mirror_fire_seq = seq
 		counts.append(scan._fired([null, bot]).size())
-	_check(counts == [0, 0, 1, 1, 0, 0, 1] as Array[int], "the fire scan notes each move of a body's count", str(counts))
+	_check(counts == ([0, 0, 1, 1, 0, 0, 1] as Array[int]), "the fire scan notes each move of a body's count", str(counts))
 
 
 ## A shot is recorded when a body's fire count moves, kept within a cap, and the replay draws that recorded shot

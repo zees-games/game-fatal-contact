@@ -2,7 +2,6 @@
 extends "fc_player_crowd.gd"
 
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcOwnTick := preload("fc_own_tick.gd")
 
 func _solid_hulls() -> Array:

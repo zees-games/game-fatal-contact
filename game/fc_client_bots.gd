@@ -4,6 +4,9 @@ extends "fc_client_view.gd"
 const FcBotThreads := preload("fc_bot_threads.gd")
 const FcLaunchCommands := preload("fc_launch_commands.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
+
+var _offline_bots: Object = FcSideLoops.make_native(&"GSSimFcOfflineBots", &"commands")
 
 
 ## The offline bots: the brain a server's bots run (FcBots, gs-bot), with the same

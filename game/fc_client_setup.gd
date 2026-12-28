@@ -7,7 +7,6 @@ const SUN_SHADOW_SPLITS := 1.0
 const SUN_SHADOW_DISTANCE := 60.0
 const _RenderQuality := preload("res://addons/gs_game/runtime/gs_game_render_quality.gd")
 const _UserDir := preload("fc_user_dir.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 const _ClientRender := preload("res://addons/gs_game/runtime/gs_game_client_render.gd")
 
 ## The saved settings, read again before the presentation exists, that [method _apply_render_quality_early] follows until [method _follow_render_quality] hands the quality to the real ones.
@@ -564,7 +563,6 @@ static func _held(action: StringName) -> bool:
 
 ## The loops over the solo client's own bots (gs-sim).
 var _client_frame: Object = FcSideLoops.make_native(&"GSSimFcClientFrame", &"face_a_respawn")
-var _offline_bots: Object = FcSideLoops.make_native(&"GSSimFcOfflineBots", &"commands")
 
 func _local_commands(move: GSFpsCommand) -> Dictionary:
 	if _offline_bots == null:

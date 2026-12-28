@@ -18,7 +18,7 @@
     "gs_props": 6,
     "gs_replay": 13,
     "gs_server": 18,
-    "gs_sim": 2,
+    "gs_sim": 255,
     "gs_ui": 35
   }
 }

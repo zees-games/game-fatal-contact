@@ -30,7 +30,7 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 	super(p_rules)
 	game = p_game
 	# A bound method holds no strong reference to this server: no cycle.
-	eyes_fn = _eyes
+	eyes_fn = _eye_rows
 
 
 ## Drops the clip of a victim already back on a chosen respawn time: the client would hold it and play it on the next death.
@@ -115,7 +115,7 @@ static func _alive(p: FcPlayer) -> bool:
 
 
 ## [member eyes_fn]: every living eye the ring keeps now ([method eye_due]; every one outside [method record]), as dictionaries.
-func _eyes() -> Array:
+func _eye_rows() -> Array:
 	var eyes: Array = []
 	if game == null or not is_instance_valid(game):
 		return eyes

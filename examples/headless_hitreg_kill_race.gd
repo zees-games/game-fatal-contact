@@ -174,6 +174,6 @@ func _hit(shot: GSShot) -> bool:
 func _refused(shot: GSShot) -> bool:
 	for d: GSDamage in shot.damages:
 		if d.victim == TARGET:
-			return d.refusal == FcGame.DEAD_REFUSAL and d.amount == 0.0
+			return d.refusal == "victim is already dead" and d.amount == 0.0
 	return false
 
