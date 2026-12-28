@@ -134,7 +134,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--port": _port = int(args[i + 1])
 			"--map": _map = args[i + 1]
 			"--mode": _mode = args[i + 1]
-			"--worldcoarse": GSFpsFlatBody.world_coarse = args[i + 1] != "0"
 			"--threads": FcBotThreads.threads = int(args[i + 1])
 			"--thinkevery": FcBots.think_every = int(args[i + 1])
 			"--thinknear": FcBots.think_near = float(args[i + 1])
@@ -163,7 +162,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--sightgrid": FcBots.sight_grid = float(args[i + 1])
 			# --native-sight 0: bot sight rays through script, never gs-sim's native ray (the A/B of World.native_sight).
 			"--native-sight": FcBotsWorld.World.native_sight = args[i + 1] != "0"
-			"--motornative": GSFpsPhysicsBody.native_enabled = args[i + 1] != "0"
 			# --fine 1: FcFrameProbe.fine for the recording, so the sections split tick_players, bots and the world (laps).
 			"--fine": _fine = args[i + 1] != "0"
 			"--cellab": _cellab = int(args[i + 1])
@@ -335,7 +333,7 @@ func _report(extra: Dictionary) -> void:
 	out["over_budget_ticks"] = _over(budget_ms * 1000.0)
 	_spike_report(out)
 	out["native_scan"] = ClassDB.class_exists(&"GSSimBotMind")
-	out["motor_native"] = GSFpsPhysicsBody.native_enabled and ClassDB.class_exists(&"GSSimFpsBody")
+	out["motor_native"] = ClassDB.class_exists(&"GSSimFpsBody")
 	out.merge(extra)
 	out.merge(_ab_report())
 	out["idle_gate"] = GSWeaponBehaviour.idle_gate
@@ -370,7 +368,7 @@ func _report(extra: Dictionary) -> void:
 func _roster_counts() -> Dictionary:
 	var batch: GDScript = load(FcNativeTick.PLAYERS_SCRIPT) if ResourceLoader.exists(FcNativeTick.PLAYERS_SCRIPT) else null
 	var counts := {}
-	for key: StringName in [&"roster", &"native_place", &"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
+	for key: StringName in [&"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
 		var value: Variant = batch.get(key) if batch != null else null
 		if value != null:
 			counts[key] = value

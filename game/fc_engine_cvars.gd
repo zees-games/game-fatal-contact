@@ -30,8 +30,6 @@ func _add_bot_engine_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcBotSpacing.radius = new_value.to_float())
-	# GameSpice Game's switches for the addons' own fast paths (motor_native*, ragdoll_native, net_pack_native);
-	# motor_native_tick reads FcPlayerStack._static_init's default, on.
 	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()
 
@@ -79,7 +77,6 @@ func _add_sim_pool_cvars() -> void:
 
 ## The players' hull grid (its fast, native and batched gathers) and the bots' PVS sight pre-cull.
 func _add_hull_and_pvs_cvars() -> void:
-	_add_motor_tick_cvars()
 	add_cvar("fc_bot_pvs", "1" if FcBotPvs.enabled else "0",
 		"1: a bot's sight ray is skipped where the map's PVS rules the pair out (same answers: those rays come back blocked); 0: every ray is cast",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
@@ -122,9 +119,6 @@ func _add_use_key_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE | GSConVar.FLAG_NOTIFY | GSConVar.FLAG_REPLICATED).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcWeaponDropWiring.tap_replaces_full = new_value.to_float() >= 0.5)
-
-
-func _add_motor_tick_cvars() -> void:
 
 
 ## The hitscan rewind's knobs: `sv_shot_bracket_max_span`, `sv_shot_ease_max` and `sv_shot_rewind_log_sec` (server), `cl_shot_view_cone_deg` (client); see [member FcGame.shot_bracket_max_span].

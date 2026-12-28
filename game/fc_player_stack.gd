@@ -95,10 +95,6 @@ func setup(p_game: Node) -> GSResult:
 static var _gs_sim_status_printed: bool = false
 
 
-# The addon's default is off. On at script load, so a solo client and a listen host run it too
-# (motor_native_tick exists only where FcModule loads), and that cvar can still turn it off.
-static func _static_init() -> void:
-	GSFpsMotor.native_tick = true
 
 
 ## Whether bot brains can think: gs-sim's library is loaded (GSSimBotMind), there is no other.
@@ -124,12 +120,10 @@ static func gs_sim_status() -> String:
 	for module: String in natives:
 		var loaded := ClassDB.class_exists(natives[module])
 		any = any or loaded
-		var used := loaded
 		if module == "motor":
-			used = loaded and GSFpsPhysicsBody.native_enabled
-			if used and GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available():
-				parts.append("motor_tick=%s" % ("full" if GSFpsMotor.native_full and GSFpsPhysicsBody.native_full_available() else "on"))
-		parts.append("%s=%s" % [module, ("on" if used else "off") if loaded else "missing"])
+			if GSFpsPhysicsBody.native_full_available():
+				parts.append("motor_tick=full")
+		parts.append("%s=%s" % [module, "on" if loaded else "missing"])
 	if not any:
 		return "gs-sim: native library not loaded: bots and most tick work do not run (bootstrap fetches it; web never has it)"
 	return "gs-sim: native version=%s api=%d %s" % [FcNativesStamp.tag(), GSAddonApi.build_level("gs_sim"), " ".join(parts)]  # the floor lets an older gs-sim host this

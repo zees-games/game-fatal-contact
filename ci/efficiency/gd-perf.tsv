@@ -62,9 +62,6 @@ game/fc_bots_world_nav.gd::surf_for_map::dynamic_call	1
 game/fc_bots_world_nav.gd::wall_ahead::untyped_array	1
 game/fc_client.gd::_present_bodies::untyped_array	1
 game/fc_client.gd::_present_frame::dynamic_call	1
-game/fc_client.gd::_present_roof::alloc	2
-game/fc_client.gd::_present_roof::dynamic_call	3
-game/fc_client.gd::_present_roof::singleton_lookup	1
 game/fc_client.gd::_scoped::dynamic_call	1
 game/fc_client.gd::cycle_scope_zoom::dynamic_call	1
 game/fc_client.gd::describe::untyped_array	1
@@ -137,16 +134,6 @@ game/fc_drops.gd::set_packs::untyped_array	2
 game/fc_drops.gd::tick::dynamic_call	3
 game/fc_drops.gd::tick::emit_in_loop	2
 game/fc_drops.gd::tick::untyped_array	2
-game/fc_flag_view.gd::_grounded::untyped_var	1
-game/fc_flag_view.gd::_mark::dynamic_call	1
-game/fc_flag_view.gd::_place::alloc	2
-game/fc_flag_view.gd::_place::untyped_array	1
-game/fc_flag_view.gd::distance_text::string_build	1
-game/fc_flag_view.gd::indicator_on::dynamic_call	1
-game/fc_flag_view.gd::name_of::string_build	1
-game/fc_flag_view.gd::see_through::dynamic_call	1
-game/fc_flag_view.gd::warm::dynamic_call	1
-game/fc_flag_view.gd::warm::string_build	1
 game/fc_game.gd::_add_hull::dynamic_call	1
 game/fc_game.gd::_add_hull::untyped_array	1
 game/fc_game.gd::_add_hulls_local::dynamic_call	1
@@ -298,7 +285,6 @@ game/fc_kill_pov_view.gd::mount::alloc	1
 game/fc_kill_pov_view.gd::mount::dynamic_call	8
 game/fc_kill_pov_view.gd::parked::alloc	1
 game/fc_kill_pov_view.gd::parked::untyped_array	2
-game/fc_kill_pov_view.gd::present::untyped_array	1
 game/fc_kill_pov_view.gd::warm::alloc	1
 game/fc_kill_pov_view.gd::warm::untyped_array	1
 game/fc_kill_pov_view.gd::warm_meshes::untyped_array	1
@@ -307,7 +293,6 @@ game/fc_player.gd::describe::untyped_array	1
 game/fc_player_body.gd::_range_held::node_lookup	1
 game/fc_player_body.gd::_wear::alloc	2
 game/fc_player_body.gd::_wear::string_build	1
-game/fc_player_body.gd::present_own_body::alloc	1
 game/fc_player_build.gd::_solid_hulls::dynamic_call	1
 game/fc_player_build.gd::_solid_hulls::untyped_array	1
 game/fc_player_build.gd::_use_map_volumes::alloc	2

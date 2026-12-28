@@ -15,7 +15,7 @@ const PHASES: Array[Dictionary] = [
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
-	{"id": "motor", "cvars": ["motor_native", "motor_native_tick", "motor_native_full"],
+	{"id": "motor", "cvars": [],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
 	{"id": "bots", "cvars": [],
 		"classes": ["GSSimBotSenses", "GSSimBotMind"], "methods": []},
@@ -195,14 +195,9 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 static func _runtime_off(id: String) -> String:
 	match id:
 		"motor":
-			if not GSFpsPhysicsBody.native_enabled:
-				return "GSFpsPhysicsBody.native_enabled"
 			var body: Script = GSFpsPhysicsBody
 			if body.has_method(&"native_tick_available") and not body.call(&"native_tick_available"):
 				return "GSFpsPhysicsBody.native_tick_available()"
-		"snapshots":
-			if (GSFpsNetSync as Script).get(&"native_pack") == false:
-				return "GSFpsNetSync.native_pack"
 	return ""
 
 

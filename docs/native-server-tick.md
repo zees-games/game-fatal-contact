@@ -4,7 +4,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 |---|---|
 | players | `sv_native_slots` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
-| motor | `motor_native`, `motor_native_tick`, `motor_native_full` |
+| motor | none: always on |
 | bots | none: always on |
 | shots | none: always on |
 | snapshots | `net_pack_native`, `sv_native_snapshots`, `GSSimNetPullRoster` (no cvar, gs-sim API 204: pulls every player whole in one call; a fitting's wire number and a person's carry mask are asked of the script, and only a net with hooks of its own or a wire width gs-sim cannot hold pulls by itself), `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
@@ -90,7 +90,7 @@ Bots always run in gs-sim; there is no cvar and no script twin. Without the libr
 ## Master switch
 
 - `sv_native_tick 1` is the default. It sets every phase cvar registered in this build to 1. `0` sets them all to 0, so every phase runs its GDScript fallback.
-- The phase cvars still work as overrides. A later `--cvar motor_native=0`, or a write from the console, wins until the master is written again.
+- The phase cvars still work as overrides. A later `--cvar fc_motor_batch=0`, or a write from the console, wins until the master is written again.
 - A phase cvar set to 1 without its library still runs the fallback. It never errors.
 
 ## Startup report

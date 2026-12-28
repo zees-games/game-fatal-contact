@@ -23,7 +23,6 @@ var _pilot := true
 var _motor_us := false
 ## Off by default: the script query timers switch the native body off, so every player would run the
 ## script collision path (about twice the motor cost) instead of the one a match really runs.
-var _queries := false
 var _native_us := false
 var _ctl_us := false
 var _brain_us := false
@@ -83,7 +82,6 @@ func _ready() -> void:
 	super()
 	_pilot = int(args.get("pilot", 1)) != 0
 	_motor_us = int(args.get("motor-us", 0)) != 0
-	_queries = int(args.get("queries", 0)) != 0
 	_ctl_us = int(args.get("ctl-us", 0)) != 0
 	_brain_us = int(args.get("brain-us", 0)) != 0
 	_weapon_us = int(args.get("weapon-us", 0)) != 0
@@ -136,9 +134,6 @@ func _ready() -> void:
 		# By name: a no-op against an fc-weapons older than the switch.
 		(AwWorldModel as Script).set(&"person_carry", false)
 	_sim_lane_flags()
-	if args.has("ragdoll-native"):
-		# By name: the bench also runs against a gs-player-char older than the switch.
-		(GSPlayerRagdoll as Script).set(&"native_pose", int(args["ragdoll-native"]) != 0)
 	_ablate = String(args.get("ablate", "")).split(",", false)
 	var cuts := preload("../game/fc_render_cuts.gd")
 	cuts.gun_range = float(args.get("cut-gun-range", 0.0))
@@ -486,8 +481,6 @@ func _record_begin() -> void:
 		add_child(_census)
 	_obj_soak = preload("perf_bench_profiler_readers.gd").object_soak(self, float(args.get("obj-soak", 0)), say)
 	if float(args.get("soak-every", 0)) > 0.0: add_child(preload("soak_sampler.gd").new().setup(float(args["soak-every"]), int(args.get("soak-nodes", 12)), say, int(args.get("soak-orphans", 0)) != 0, int(args.get("soak-depth", 3)), int(args.get("soak-owners", 0))))
-	GSFpsPhysicsBody.profile = _queries
-	GSFpsPhysicsBody.prof.fill(0)
 	# --ctl-us 1: the controller's phases alone, on whichever motor path runs (--motor-us forces the script one).
 	GSFpsController.phase_timers = _ctl_us
 	GSBotBrain.phase_timers = _brain_us
@@ -534,7 +527,6 @@ func _record_end() -> void:
 		for r: Dictionary in _sched[who]:
 			say("sched %s %s%s run %.2f rq %.2f vcs %.2f nvcs %.2f ms|n/frame" % [who, r.comm, " (main)" if r.main else "", r.run_ms, r.rq_wait_ms, r.vcs, r.nvcs])
 	FcFrameProbe.fine = false
-	GSFpsPhysicsBody.profile = false
 	GSFpsMotor.profile = false
 	GSFpsController.phase_timers = false
 	GSBotBrain.phase_timers = false
@@ -552,12 +544,6 @@ func _record_end() -> void:
 
 func _sidecar_extra(_game: Object) -> Dictionary:
 	var n := frames_recorded()
-	var pr := GSFpsPhysicsBody.prof
-	var queries := {}
-	var names := ["cast", "rest", "overlap", "ray"]
-	for i in names.size():
-		queries[names[i]] = {"per_frame": snappedf(pr[i * 2] / n, 0.01), "ms_per_frame": snappedf(pr[i * 2 + 1] / 1000.0 / n, 0.001),
-			"us_each": snappedf(float(pr[i * 2 + 1]) / maxf(pr[i * 2], 1.0), 0.01)}
 	var phases := {}
 	if _motor_us or _ctl_us:
 		# Totals over the recording in ms per frame; per player tick is these over arena.p_controller calls.
@@ -609,7 +595,7 @@ func _sidecar_extra(_game: Object) -> Dictionary:
 		hulls["native"] = native_n
 		hulls["batch_rows"] = FcHullGrid.batch_rows
 		hulls["batch_faults"] = FcHullGrid.batch_faults
-	return {"phases_ms_per_frame": phases, "weapon_us_per_call": weapon, "native": native, "hulls": hulls, "sim_host": _sim_host and client.get("_sim_host") != null, "sched": _sched, "net": FcNetContext.describe(client.get("bridge")), "pilot": _pilot, "pilot_view": String(args.get("pilot-view", "")) if _pilot else "", "brain_native": FcPlayerStack.brain_native(), "ragdoll_native": (GSPlayerRagdoll as Script).get(&"native_pose") == true and ClassDB.class_exists(&"GSSimRagdollPose"), "queries": _queries, "max_steps": _max_steps, "fine": _fine, "motor_queries": queries, "body_skipped": preload("../game/fc_player.gd").body_skipped, "tiers": preload("../game/fc_bots.gd").tiers.describe()}
+	return {"phases_ms_per_frame": phases, "weapon_us_per_call": weapon, "native": native, "hulls": hulls, "sim_host": _sim_host and client.get("_sim_host") != null, "sched": _sched, "net": FcNetContext.describe(client.get("bridge")), "pilot": _pilot, "pilot_view": String(args.get("pilot-view", "")) if _pilot else "", "brain_native": FcPlayerStack.brain_native(), "ragdoll_native": (GSPlayerRagdoll as Script).get(&"native_pose") == true and ClassDB.class_exists(&"GSSimRagdollPose"), "max_steps": _max_steps, "fine": _fine, "body_skipped": preload("../game/fc_player.gd").body_skipped, "tiers": preload("../game/fc_bots.gd").tiers.describe()}
 
 
 ## Casters by size: the census (`shadowcensus`) and the cuts `smallcast` (longest side < 0.6 m) and `smallcast2` (< 1.5 m).

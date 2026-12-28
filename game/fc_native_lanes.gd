@@ -132,8 +132,6 @@ static func _controller(lane: String, native: String, all: String, usec: String)
 	var script := maxi(int(Batch.get(all)) - ran, 0)
 	var out := {"lane": lane, "native": ran, "script": script,
 		"why": _left_why() if script > 0 else []}
-	if not Batch.get(&"native_roster"):
-		out["why"] = ["GSFpsControllerBatch.native_roster is off"]
 	var spent: Variant = Batch.get(usec)
 	if spent != null:
 		out["usec"] = int(spent)

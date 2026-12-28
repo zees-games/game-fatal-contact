@@ -465,7 +465,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	var look := FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id)
 	load(FcPaths.rebase(BODY_FINGERS_SCRIPT)).mend(look.body)
 	figure.build(look, height)
-	figure.arms.call(&"hold_up", figure)  # perf-lint: allow dynamic_call once per body built; a blade or grenade is held up in front
+	figure.arms.call(&"hold_up")  # perf-lint: allow dynamic_call once per body built; a blade or grenade is held up in front
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:
 		figure.carry.set(&"class_styles", _carry_styles_high() if _head_high(figure, height) else _carry_styles())  # perf-lint: allow dynamic_call once per body built
@@ -574,67 +574,24 @@ func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
 ## Your own body in first person: [param mode] is GSPlayerViewRules' BODY_OFF, BODY_LEGS or
 ## BODY_FULL. Client side, for the player at this keyboard; placed each frame by [method present]
 ## at the drawn feet, so it moves with the interpolated eye. The held gun's world model stays hidden.
+# native-twin: GSSimFcOwnView.show_body
 func present_own_body(mode: int, _yaw: float = 0.0) -> void:
 	own_body_mode = mode
-	if third_person and is_alive() and camera != null and camera.current:
-		# Seen from behind: the whole body and the gun in its hands. Placed by `present`.
-		if body_mesh == null:
-			attach_body_mesh(Color.WHITE, avatar)
-		if _first_person != null:
-			_first_person.restore()
-		if figure != null:
-			figure.first_person = OWN_VIEW_THIRD
-			figure.position = Vector3.ZERO
-		body_mesh.visible = true
-		_present_held()
-		return
+	if _own_view != null:
+		_own_view.show_body(self, mode)
 
-	# Wall running poses the legs against the wall: the thigh and shoe fill the view over the gun. No body then.
-	if mode <= 0 or _fell or not is_alive() or camera == null or not camera.current or (controller != null and controller.state != null and controller.state.is_wall_running()) or _reload_hides_body():
-		if _first_person != null:
-			_first_person.restore()
-		if figure != null:
-			figure.first_person = OWN_VIEW_THIRD
-		if body_mesh != null:
-			body_mesh.visible = false
-		if held != null:
-			held.visible = false
-		return
-
-	if body_mesh == null:
-		attach_body_mesh(Color.WHITE, avatar)
-	if held != null:
-		held.visible = false
-	body_mesh.visible = true
-	if figure != null:
-		figure.first_person = OWN_VIEW_BODY if mode >= 2 else OWN_VIEW_LEGS
-		# The shadow-only copy (head included) goes on its own layer, which the eye's flashlight leaves out.
-		if _own_shadow_figure != figure and &"own_shadow_layers" in figure:  # gs-player-char 87; a shell below it draws the old shadow
-			_own_shadow_figure = figure
-			figure.set(&"own_shadow_layers", 1 << (OWN_SHADOW_LAYER - 1))  # perf-lint: allow dynamic_call once per figure
-		# The eye never draws that layer: the shadow-only copy still reached the colour pass as a dark cut-out of the arms
-		# beside the gun. The lights cast it.
-		var own_bit := 1 << (OWN_SHADOW_LAYER - 1)
-		if camera.cull_mask & own_bit:
-			camera.cull_mask &= ~own_bit
-		return
-	if _first_person == null:
-		_first_person = load(FIRST_PERSON_SCRIPT).new()
-		_first_person.back_offset = 0.0
-		# What to keep, by name: the box avatars' parts are not named what a hide list would guess.
-		_first_person.shown_names = PackedStringArray(["leg", "foot", "shoe", "boot"])
-	_first_person.apply(body_mesh)
+## What cuts a box avatar's body for first person; gs-sim asks once.
+# hot-script: hook built once a player.
+func _make_first_person() -> RefCounted:
+	_first_person = load(FIRST_PERSON_SCRIPT).new()
+	_first_person.back_offset = 0.0
+	# What to keep, by name: the box avatars' parts are not named what a hide list would guess.
+	_first_person.shown_names = PackedStringArray(["leg", "foot", "shoe", "boot"])
+	return _first_person
 
 ## The weapons whose reload hides your own body in first person: a launcher reload brings the tube and the loading hand down
 ## past the chest, and the hips and legs drew under them (FC judge, launcher reload, #22266). Empty hides none.
 static var reload_hides_body: Array[StringName] = [&"launcher", &"quad_launcher"]
-
-## Whether the gun in hand is being reloaded and is one of [member reload_hides_body].
-func _reload_hides_body() -> bool:
-	if arsenal == null or reload_hides_body.is_empty() or not arsenal.is_reloading():
-		return false
-	var def := arsenal.current_def()
-	return def != null and reload_hides_body.has(def.id)
 
 ## Where your own body stands behind the eye for a view pitch in degrees (negative is down).
 func own_body_back(pitch: float) -> float:  # native-twin: GSSimFcOwnView.body_back
@@ -644,27 +601,10 @@ func own_body_back(pitch: float) -> float:  # native-twin: GSSimFcOwnView.body_b
 func move_flags() -> int:
 	return controller.state.move_flags() if controller != null and controller.state != null else 0
 
-## The light follows the rising edge of the switch bit, on the machine that decides (offline or the server).
-func _flashlight_hands(pressed: bool, delta: float) -> void:
-	var was := _flashlight_held
-	var edge := pressed and not was
-	_flashlight_held = pressed
-	if flashlight_cfg == null:
-		return
-	if not flashlight_ready:
-		flashlight_ready = true
-		flashlight = FcFlashlight.starts_on(flashlight_cfg, flashlight_map)
-	if rust_lamp:
-		rust_lamp_due = true
-		rust_lamp_press = pressed
-		rust_lamp_was = was
-		rust_lamp_alive = is_alive()
-		return
-	if edge and is_alive() and flashlight_cfg.enabled and GSFlashlightRules.allowed_on(flashlight_cfg, flashlight_map):
-		flashlight = not flashlight and GSFlashlightRules.can_light(flashlight_cfg, flashlight_charge)
-	if flashlight_cfg.battery:
-		flashlight_charge = GSFlashlightRules.step_charge(flashlight_cfg, flashlight_charge, flashlight, delta)
-		if flashlight and flashlight_charge <= 0.0:
-			flashlight = false
+## The state the light starts a map in; gs-sim asks once a map, on the machine that decides (offline or the server).
+# hot-script: rules once a map.
+func _start_flashlight() -> void:
+	flashlight_ready = true
+	flashlight = FcFlashlight.starts_on(flashlight_cfg, flashlight_map)
 
 

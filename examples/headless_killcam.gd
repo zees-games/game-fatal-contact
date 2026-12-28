@@ -474,32 +474,24 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	view.queue_free()
 
 
-## gs-sim's lens (GSSimKillLens) clears walls and kicks as the script's does, for eyes before, in and away from a wall.
+## gs-sim's lens (GSSimKillLens) ends clear of the wall, for eyes before, in and away from it.
 func _check_native_lens(cam: Camera3D, wall_eye: Vector3, wall_dir: Vector3, mask: int) -> void:
-	var was := KillPovView.native
-	var views: Array[KillPovView] = [KillPovView.new(), KillPovView.new()]
-	for view in views:
-		view.world_mask = mask
-		add_child(view)
-	var diff := ""
+	var has := ClassDB.class_exists(&"GSSimKillLens")
+	_check(has, "gs-sim holds the replay lens")
+	if not has:
+		return
+	var lens: RefCounted = ClassDB.instantiate(&"GSSimKillLens")
+	var space := cam.get_world_3d().direct_space_state
+	var sunk := ""
 	var moved := 0
 	for i in 60:
 		var eye := wall_eye + wall_dir * (sin(i * 0.2) * 0.5)
-		var at: Array[Vector3] = []
-		for side in 2:
-			KillPovView.native = side == 1
-			cam.look_at_from_position(eye, eye + wall_dir)
-			views[side]._clear_lens(cam)
-			at.append(cam.global_position)
-		moved += int(at[0].distance_to(eye) > 0.01)
-		if diff.is_empty() and at[0].distance_to(at[1]) > 0.001:
-			diff = "eye %d: script %s, gs-sim %s" % [i, at[0], at[1]]
-	KillPovView.native = was
-	var has := GSSim.has(&"kill_lens")
-	_check((views[1]._lens != null) == has, "gs-sim holds the replay lens (kill_lens in the library: %s)" % has)
-	_check(diff.is_empty() and moved > 0, "and puts it where the script does (%d of 60 moved)" % moved, diff)
-	for view in views:
-		view.free()
+		cam.look_at_from_position(eye, eye + wall_dir)
+		lens.clear(cam, mask, get_process_delta_time())
+		moved += int(cam.global_position.distance_to(eye) > 0.01)
+		if sunk.is_empty() and GSCameraProbe.is_inside(space, cam.global_position, 0.05, mask):
+			sunk = "eye %d at %s" % [i, cam.global_position]
+	_check(sunk.is_empty() and moved > 0, "and keeps it out of the wall (%d of 60 moved)" % moved, sunk)
 
 
 func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
