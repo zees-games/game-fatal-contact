@@ -65,6 +65,9 @@ func _build_top() -> void:
 
 ## The player's `radar*` settings, pushed by the client.
 func set_radar_settings(settings: Object) -> void:
+	# The weapon slots' layout travels with the same settings copy; setting the layout it has does nothing.
+	if slots != null:
+		slots.set_row(settings.get_string(&"hud_slot_layout", "row") != "stack")
 	if radar != null and radar.configure(settings):
 		arrange_around_radar()
 

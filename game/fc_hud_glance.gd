@@ -585,13 +585,9 @@ class WeaponSlots extends GSLoadoutBar:
 	## moves (it sits on the ammunition counter).
 	func layout() -> Dictionary:
 		var count := rows.size()
-		if count == 0 or is_inf(cover_bottom):
+		# The horizontal row sits low, under anything that covers the column from above.
+		if count == 0 or is_inf(cover_bottom) or layout_kind == GSLoadoutBar.Layout.ROW:
 			return {"rows": rows, "pitch": ROW_H}
-		if layout_kind == GSLoadoutBar.Layout.ROW:
-			# The row sits low; a cover that still reaches it leaves only the one in hand.
-			if cover_bottom + COVER_GAP <= size.y - SLOT_H:
-				return {"rows": rows, "pitch": ROW_H}
-			return {"rows": rows.filter(func(r: Dictionary) -> bool: return int(r["slot"]) == current), "pitch": ROW_H}
 		# The top plate (pitch - PLATE_GAP tall) has to end above the bottom row's centre by
 		# no more than `room`: (count - 1) * pitch + (pitch - PLATE_GAP) / 2 <= room.
 		var room := (size.y - ROW_H * 0.5) - (cover_bottom + COVER_GAP)

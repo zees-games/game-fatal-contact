@@ -10,8 +10,9 @@ const RENDER := Vector2i(384, 160)
 ## Frames after a build before its picture is handed out.
 const SETTLE_FRAMES := 2
 
-## model path -> [SubViewport, the frame it was built in], or [] for one that keeps its sprite.
-var _made: Dictionary = {}
+## model path -> its SubViewport, or null for one that keeps its sprite; and the frame each was built in.
+var _views: Dictionary = {}
+var _built_at: Dictionary = {}
 var _built_frame := -1
 
 
@@ -20,13 +21,11 @@ func texture(id: StringName) -> Texture2D:
 	var art := _art(id)
 	if art == null:
 		return null
-	var have: Array = _made.get(art.model_path, [])
-	if not have.is_empty():
-		var old := have[0] as SubViewport
-		return old.get_texture() if Engine.get_process_frames() - int(have[1]) >= SETTLE_FRAMES else null
-	if not _made.has(art.model_path):
+	if not _views.has(art.model_path):
 		_build(art)
-	return null
+		return null
+	var view: SubViewport = _views[art.model_path]
+	return view.get_texture() if view != null and _settled(art.model_path) else null
 
 
 ## Whether a picture of [param id] is still on its way.
@@ -34,10 +33,13 @@ func pending(id: StringName) -> bool:
 	var art := _art(id)
 	if art == null:
 		return false
-	if not _made.has(art.model_path):
+	if not _views.has(art.model_path):
 		return true
-	var have: Array = _made[art.model_path]
-	return not have.is_empty() and Engine.get_process_frames() - int(have[1]) < SETTLE_FRAMES
+	return _views[art.model_path] != null and not _settled(art.model_path)
+
+
+func _settled(path: String) -> bool:
+	return Engine.get_process_frames() - int(_built_at[path]) >= SETTLE_FRAMES
 
 
 ## The art to render for [param id]; null with no display, no model, or a gun drawn with another gun's model.
@@ -60,7 +62,7 @@ func _build(art: AwWeaponVisual) -> void:
 	_built_frame = frame
 	var model := AwModelCache.instantiate(art.model_path)
 	if model == null:
-		_made[art.model_path] = []
+		_views[art.model_path] = null
 		return
 	var view := _studio()
 	var forward := art.model_forward.normalized()
@@ -82,7 +84,8 @@ func _build(art: AwWeaponVisual) -> void:
 	view.add_child(camera)
 	add_child(view)
 	camera.current = true
-	_made[art.model_path] = [view, frame]
+	_views[art.model_path] = view
+	_built_at[art.model_path] = frame
 
 
 ## An empty viewport with its own world, a key light from above the camera and a soft ambient.
