@@ -1,0 +1,12 @@
+# Rocket launchers and guided missiles.
+name: Anti-armour
+weight: 0.5
+primary: [launcher, quad_launcher, carl_gustaf, javelin, stinger]
+secondary: [pistol, m17, machine_pistol]
+melee: knife
+thrown: frag
+difficulty: [medium, hard, nightmare]
+tags: [heavy, long]
+attachments:
+  carl_gustaf:
+    ammo: ammo_heat

@@ -1,8 +1,22 @@
-# A modern-roster kit; dropped where the weapon pack lacks its guns.
-name: SAW gunner
-weight: 0.4
-primary: m249
-secondary: m17
+# Machine guns and the automatic rifle.
+name: Machine gunner
+weight: 0.8
+primary: [m249, m250, pkp, negev_ng7, m27]
+secondary: [m17, glock18c, five_seven, mk23, desert_eagle, rhino60]
 melee: knife
-thrown: frag
-tags: [mid, long]
+thrown: [frag, claymore]
+gear: armour
+tags: [mid, long, heavy]
+attachments:
+  m249:
+    optic: holo
+  negev_ng7:
+    optic: holo
+  pkp:
+    optic: holo
+  m250:
+    optic: prism_4x
+    underbarrel: bipod
+  m27:
+    optic: prism_4x
+    underbarrel: bipod

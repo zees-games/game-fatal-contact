@@ -1,0 +1,8 @@
+# WW2 automatic rifles and machine guns.
+name: Machine gunner (WW2)
+weight: 1.0
+primary: [ww2_bar_m1918a2, ww2_bar_m1918a2_stripped, ww2_bren_mk2, ww2_bren_mk2_drum100, ww2_dp27, ww2_mg42]
+secondary: [ww2_m1911a1, ww2_tt33, ww2_walther_p38, ww2_luger_p08, ww2_luger_p08_snail]
+melee: [ww2_trench_knife, ww2_entrenching_spade]
+thrown: [ww2_mk2_grenade, ww2_stielhandgranate, ww2_molotov]
+tags: [mid, heavy]

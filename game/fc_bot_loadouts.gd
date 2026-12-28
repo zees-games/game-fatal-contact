@@ -1,7 +1,8 @@
 extends RefCounted
 
-## The loadouts bots draw from: one `cfg/game/game-fatal-contact/bot_loadout/<id>.yml` profile per kit,
-## dealt per life by weight, narrowed by `sv_bot_loadouts` and the bot difficulty.
+## The loadouts bots draw from: one `cfg/game/game-fatal-contact/bot_loadout/<id>.yml` profile per kit (a role),
+## dealt per life by weight, narrowed by `sv_bot_loadouts` and the bot difficulty. A slot names one weapon
+## or a list, the role's pool, of which each life takes one.
 ## Deterministic: a draw depends only on [member seed], the bot's id and its life count.
 
 const CHANNEL := "arena.bots"
@@ -34,13 +35,22 @@ class Kit extends RefCounted:
 	var id: StringName = &""
 	var display_name := ""
 	var weight := 1.0
-	## Loadout slot -> weapon id; a slot left out keeps the default loadout's.
+	## Loadout slot -> weapon id; a slot left out keeps the default loadout's. A pooled slot
+	## holds this life's pick (the pool's first on a profile's own kit).
 	var items: Dictionary = {}
+	## Loadout slot -> every weapon id it may pick, for the slots that list more than one.
+	var pools: Dictionary = {}
 	## Weapon id -> {mount: attachment id}.
 	var attachments: Dictionary = {}
 	## Bot difficulties (gs-bot presets) it is dealt at; empty for any.
 	var difficulty := PackedStringArray()
 	var tags := PackedStringArray()
+
+	## Every weapon id [param slot] can deal.
+	func pool(slot: StringName) -> Array:
+		if pools.has(slot):
+			return pools[slot]
+		return [items[slot]] if items.has(slot) else []
 
 
 ## What a draw gave: the kit and the loadout built from it, already conformed to the owner's rules.
@@ -61,6 +71,8 @@ var _lives: Dictionary = {}
 ## [kit, schema, catalogue, rules, unrestricted, entitlement ids, default ids] -> [loadout, entries],
 ## see [method built_for].
 var _built: Dictionary = {}
+## [kit, picked ids...] -> the [Kit] carrying those picks, so [method built_for] memoes a pool's picks too.
+var _variants: Dictionary = {}
 ## Difficulty -> [method candidates]' read-only list, until [method load_from] or [member mode] changes it.
 var _candidates: Dictionary = {}
 
@@ -69,11 +81,11 @@ var _candidates: Dictionary = {}
 static func schema() -> Array:
 	return [
 		GSProfileSet.field("name", "string", ""),
-		GSProfileSet.field("primary", "string", ""),
-		GSProfileSet.field("secondary", "string", ""),
-		GSProfileSet.field("melee", "string", ""),
-		GSProfileSet.field("thrown", "string", ""),
-		GSProfileSet.field("gear", "string", ""),
+		GSProfileSet.field("primary", "any", ""),
+		GSProfileSet.field("secondary", "any", ""),
+		GSProfileSet.field("melee", "any", ""),
+		GSProfileSet.field("thrown", "any", ""),
+		GSProfileSet.field("gear", "any", ""),
 		GSProfileSet.field("attachments", "dict", {}),
 		GSProfileSet.field("weight", "float", 1.0, {"min": 0.0}),
 		GSProfileSet.field("difficulty", "any", []),
@@ -88,6 +100,7 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		profiles = GSProfileSet.create("", "game-fatal-contact", KIND, schema())
 	kits.clear()
 	_built.clear()
+	_variants.clear()
 	_candidates.clear()
 	_override_text = "\u0001"
 	var catalogue := FcContent.weapon_catalogue()
@@ -103,17 +116,26 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		kit.id = StringName(id)
 		kit.display_name = str(v.get("name", "")) if str(v.get("name", "")) != "" else id
 		kit.weight = maxf(float(v.get("weight", 1.0)), 0.0)
+		# A weapon this pack does not have leaves the pool; a kit whose gun slot empties is
+		# left out, not dealt half empty.
+		var lacking := false
 		for slot in SLOTS:
-			var item := str(v.get(String(slot), "")).strip_edges()
-			if item != "":
-				kit.items[slot] = StringName(item)
+			var named := _words(v.get(String(slot), ""))
+			var have: Array[StringName] = []
+			for word in named:
+				var item := StringName(word)
+				if slot == &"gear" or catalogue.has(FcContent.Roles.stand_in(item)):
+					have.append(item)
+			if have.is_empty():
+				lacking = lacking or (not named.is_empty() and (slot == &"primary" or slot == &"secondary"))
+				continue
+			kit.items[slot] = have[0]
+			if have.size() > 1:
+				kit.pools[slot] = have
 		var att: Variant = v.get("attachments", {})
 		if att is Dictionary:
 			kit.attachments = (att as Dictionary).duplicate(true)
-		# A kit for a gun this weapon pack does not have yet is left out, not dealt half empty.
-		var lacking := [&"primary", &"secondary"].filter(func(slot: StringName) -> bool:
-			return kit.items.has(slot) and not catalogue.has(kit.items[slot]))
-		if not lacking.is_empty():
+		if lacking:
 			GSLog.info(CHANNEL, "a bot loadout names a weapon this pack lacks", {"id": id})
 			continue
 		kit.difficulty = _words(v.get("difficulty", []))
@@ -196,7 +218,35 @@ func draw_kit(bot_id: int, difficulty: String = "") -> Kit:
 	_lives[bot_id] = life + 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (seed * 1_000_003 + bot_id * 7919 + life * 104_729) & 0x7fffffffffffffff
-	return pick(candidates(difficulty), rng.randf())
+	var kit := pick(candidates(difficulty), rng.randf())
+	if kit == null or kit.pools.is_empty():
+		return kit
+	return _variant(kit, rng)
+
+
+## [param kit] with one weapon taken from each of its pools.
+func _variant(kit: Kit, rng: RandomNumberGenerator) -> Kit:
+	var picks := {}
+	var memo: Array = [kit]
+	for slot in SLOTS:
+		if kit.pools.has(slot):
+			var from: Array = kit.pools[slot]
+			picks[slot] = from[rng.randi() % from.size()]
+			memo.append(picks[slot])
+	var hit: Variant = _variants.get(memo)
+	if hit != null:
+		return hit
+	var out := Kit.new()
+	out.id = kit.id
+	out.display_name = kit.display_name
+	out.weight = kit.weight
+	out.items = kit.items.duplicate()
+	out.items.merge(picks, true)
+	out.attachments = kit.attachments
+	out.difficulty = kit.difficulty
+	out.tags = kit.tags
+	_variants[memo] = out
+	return out
 
 
 ## Draws the next kit and builds its loadout against [param manager]; null when there is none.
