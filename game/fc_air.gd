@@ -38,7 +38,8 @@ var clock: RefCounted = null
 # What the operator set.
 var weather: StringName = GSWeatherRandom.RANDOM
 var intensity := 1.0
-var change_sec := 0.0
+## New weather this often within a round, so rain comes and goes.
+var change_sec := 240.0
 var fixed_seed := 0
 var wind_speed := -1.0
 var wind_dir := -1.0
