@@ -144,14 +144,12 @@ static func weapons() -> Array[GSWeaponDef]:
 		normalise_slot(def)
 		if def.id == melee_id() and not def.mounts.has(KNIFE_MOUNT):
 			def.mounts.append(KNIFE_MOUNT)
-		bot_ranges(def)
-		# A dry pull reloads every magazine weapon, launchers and one-shots too: a bot has no reload key.
-		def.auto_reload = def.auto_reload or def.uses_magazine()
 	return out
 
 
 ## The distances a bot picks [param def] between, where the gun choice reads them: no further than it reaches,
 ## and no closer than its own blast. A profile's own numbers win.
+# hot-script: rules bot engagement distances, set once per def
 static func bot_ranges(def: GSWeaponDef) -> void:
 	var b := def.tuning as GSWeaponBallistics
 	if b == null:
@@ -181,8 +179,12 @@ static func is_grenade_slot(slot: int) -> bool:
 	return Roles.is_grenade_slot(slot)
 
 
+# hot-script: rules what the game sets on each def as the weapon table is built
 static func normalise_slot(def: GSWeaponDef) -> void:
 	Roles.normalise_slot(def)
+	bot_ranges(def)
+	# A dry pull reloads every magazine weapon, launchers and one-shots too: a bot has no reload key.
+	def.auto_reload = def.auto_reload or def.uses_magazine()
 
 
 ## Guns that may only ever sit in the primary slot, whatever slot the pack file asks for.

@@ -35,8 +35,7 @@ class Kit extends RefCounted:
 	var id: StringName = &""
 	var display_name := ""
 	var weight := 1.0
-	## Loadout slot -> weapon id; a slot left out keeps the default loadout's. A pooled slot
-	## holds this life's pick (the pool's first on a profile's own kit).
+	## Loadout slot -> weapon id; a slot left out keeps the default loadout's.
 	var items: Dictionary = {}
 	## Loadout slot -> every weapon id it may pick, for the slots that list more than one.
 	var pools: Dictionary = {}
@@ -45,12 +44,8 @@ class Kit extends RefCounted:
 	## Bot difficulties (gs-bot presets) it is dealt at; empty for any.
 	var difficulty := PackedStringArray()
 	var tags := PackedStringArray()
-
-	## Every weapon id [param slot] can deal.
-	func pool(slot: StringName) -> Array:
-		if pools.has(slot):
-			return pools[slot]
-		return [items[slot]] if items.has(slot) else []
+	## This kit's part of its profile's weight: a profile with pools loads as several kits.
+	var share := 1.0
 
 
 ## What a draw gave: the kit and the loadout built from it, already conformed to the owner's rules.
@@ -71,8 +66,6 @@ var _lives: Dictionary = {}
 ## [kit, schema, catalogue, rules, unrestricted, entitlement ids, default ids] -> [loadout, entries],
 ## see [method built_for].
 var _built: Dictionary = {}
-## [kit, picked ids...] -> the [Kit] carrying those picks, so [method built_for] memoes a pool's picks too.
-var _variants: Dictionary = {}
 ## Difficulty -> [method candidates]' read-only list, until [method load_from] or [member mode] changes it.
 var _candidates: Dictionary = {}
 
@@ -100,7 +93,6 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		profiles = GSProfileSet.create("", "game-fatal-contact", KIND, schema())
 	kits.clear()
 	_built.clear()
-	_variants.clear()
 	_candidates.clear()
 	_override_text = "\u0001"
 	var catalogue := FcContent.weapon_catalogue()
@@ -140,8 +132,29 @@ func load_from(profiles: GSProfileSet = null) -> int:
 			continue
 		kit.difficulty = _words(v.get("difficulty", []))
 		kit.tags = _words(v.get("tags", []))
-		kits.append(kit)
+		_deal(kit)
 	return kits.size()
+
+
+## Adds [param kit], or one kit per place in its longest pool, so every pooled weapon is dealt.
+func _deal(kit: Kit) -> void:
+	var count := 1
+	for from: Array in kit.pools.values():
+		count = maxi(count, from.size())
+	for i in count:
+		var out := Kit.new()
+		out.id = kit.id
+		out.display_name = kit.display_name
+		out.share = 1.0 / count
+		out.weight = kit.weight * out.share
+		out.items = kit.items.duplicate()
+		for slot: StringName in kit.pools:
+			out.items[slot] = kit.pools[slot][i % kit.pools[slot].size()]
+		out.pools = kit.pools
+		out.attachments = kit.attachments
+		out.difficulty = kit.difficulty
+		out.tags = kit.tags
+		kits.append(out)
 
 
 ## The cvar text as id -> weight; empty for "all".
@@ -194,7 +207,7 @@ func weight_of(kit: Kit) -> float:
 	_refresh_override()
 	if _override.is_empty():
 		return kit.weight
-	return float(_override.get(kit.id, 0.0))
+	return float(_override.get(kit.id, 0.0)) * kit.share
 
 
 ## The kit [param roll] (0..1) lands on among [param from], by weight; null when none can be drawn.
@@ -218,35 +231,7 @@ func draw_kit(bot_id: int, difficulty: String = "") -> Kit:
 	_lives[bot_id] = life + 1
 	var rng := RandomNumberGenerator.new()
 	rng.seed = (seed * 1_000_003 + bot_id * 7919 + life * 104_729) & 0x7fffffffffffffff
-	var kit := pick(candidates(difficulty), rng.randf())
-	if kit == null or kit.pools.is_empty():
-		return kit
-	return _variant(kit, rng)
-
-
-## [param kit] with one weapon taken from each of its pools.
-func _variant(kit: Kit, rng: RandomNumberGenerator) -> Kit:
-	var picks := {}
-	var memo: Array = [kit]
-	for slot in SLOTS:
-		if kit.pools.has(slot):
-			var from: Array = kit.pools[slot]
-			picks[slot] = from[rng.randi() % from.size()]
-			memo.append(picks[slot])
-	var hit: Variant = _variants.get(memo)
-	if hit != null:
-		return hit
-	var out := Kit.new()
-	out.id = kit.id
-	out.display_name = kit.display_name
-	out.weight = kit.weight
-	out.items = kit.items.duplicate()
-	out.items.merge(picks, true)
-	out.attachments = kit.attachments
-	out.difficulty = kit.difficulty
-	out.tags = kit.tags
-	_variants[memo] = out
-	return out
+	return pick(candidates(difficulty), rng.randf())
 
 
 ## Draws the next kit and builds its loadout against [param manager]; null when there is none.

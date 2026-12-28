@@ -68,7 +68,7 @@ func _dealt() -> Dictionary:
 		for slot: StringName in kit.items:
 			if slot == &"gear":
 				continue
-			for item: StringName in kit.pool(slot):
+			for item: StringName in kit.pools.get(slot, [kit.items[slot]]):
 				var id := FcContent.Roles.stand_in(item)
 				if not out.has(id):
 					out[id] = [kit, slot]
@@ -148,7 +148,7 @@ func _fittings() -> void:
 			var item := StringName(str(gun))
 			var in_slot := &""
 			for slot: StringName in kit.items:
-				if kit.pool(slot).has(item):
+				if kit.pools.get(slot, [kit.items[slot]]).has(item):
 					in_slot = slot
 			if not FcContent.weapon_catalogue().has(FcContent.Roles.stand_in(item)) or FcContent.Roles.stand_in(item) != item:
 				continue
