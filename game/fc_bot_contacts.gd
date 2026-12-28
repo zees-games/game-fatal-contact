@@ -209,8 +209,8 @@ func setup_views(rows: PackedInt32Array, turn: PackedFloat64Array, last: PackedV
 	return hops
 
 
-## gs-sim's brain setup plan for the bots [param ids] at table [param rows] (see [method FcBots.setup_kept] and
-## [method FcBots.setup_objective]): per bot 1 register, 2 sync, 4 assign; empty when it declined.
+## gs-sim's brain setup plan for the bots [param ids] at table [param rows] (taken by `GSSimRosterSetup.run_plan`):
+## per bot 1 register, 2 sync, 4 assign; empty when it declined.
 func setup_plan(ids: PackedInt32Array, rows: PackedInt32Array, flags: PackedByteArray, epoch: int, revision: int,
 		objective: bool) -> PackedByteArray:
 	return _sim.call(&"setup_plan", ids, rows, flags, epoch, revision, objective)  # perf-lint: allow dynamic_call by name so a gs-sim without it parses; once a tick

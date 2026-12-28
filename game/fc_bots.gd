@@ -116,63 +116,6 @@ static func coasting_on() -> bool:
 	return _every > 1 or _tier_on
 
 
-## The setup of a bot that does not coast this tick: the world refreshed, the brain made or kept, and
-## [member Mind.t_me] and [member Mind.t_world] set (an empty array), or still commands while no brain slot is free.
-static func think_setup(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
-	var idle := setup_brain(game, bot, mind, tick, tick_rate, world)
-	if not idle.is_empty():
-		return idle
-	var fine := FcFrameProbe.fine
-	var t_setup := Time.get_ticks_usec() if fine else 0
-	setup_rest(world, bot, mind)
-	if fine:
-		FcFrameProbe.lap(&"bt_setup", t_setup)
-	return _PENDING
-
-
-## [method think_setup] after [method setup_brain], for one bot: its objective, then [method setup_view].
-static func setup_rest(world: World, bot: FcPlayer, mind: Mind) -> void:
-	world.plan_epoch += 1
-	setup_objective(world, bot, mind, world.contact(bot.player_id).team)
-	setup_view(world, bot, mind)
-
-
-## [method think_setup]'s view and teleport test, for a bot whose objective is set.
-static func setup_view(world: World, bot: FcPlayer, mind: Mind) -> void:
-	var me := world.contact(bot.player_id)
-	# The body's view carries last tick's recoil correction; the brain steers from the view it meant, or it would walk
-	# the correction back out (smoothing and the turn limit) and the bullets drift off again.
-	if mind.recoil_comp != Vector2.ZERO and bot.controller != null:
-		me.view_yaw = bot.controller.state.yaw + mind.recoil_comp.x
-		me.view_pitch = bot.controller.state.pitch + mind.recoil_comp.y
-		var t := world.table()
-		var row := t.row_of(bot.player_id) if t != null else -1
-		if row >= 0:
-			t.floats[row * GSBotContactTable.FLOATS + 2] = me.view_yaw
-			t.floats[row * GSBotContactTable.FLOATS + 3] = me.view_pitch
-	# A teleport carries the bot further in a tick than anything walks or flies, and its route was
-	# laid from where it stood: walked on, the old corners lead it off the pad it landed on. The
-	# brain is told as it is when a ride ends, and plans from here (a ride the pilot has is not cut).
-	setup_done(world, mind, me, mind.ride == null and mind.last_position != Vector3.INF \
-			and me.position.distance_to(mind.last_position) > TELEPORT_JUMP)
-
-
-## The first half of [method think_setup], in the order bots are set up (brain slots are dealt in it): the world refreshed and
-## the brain made or kept; an empty array, or still commands while no brain slot is free.
-static func setup_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
-	var idle := brain_ready(game, bot, mind, tick, tick_rate, world)
-	if idle.is_empty():
-		setup_kept(world, bot, mind)
-	return idle
-
-
-## [method setup_brain]'s steps that repeat every tick: the brain in [member World.brains] and its settings synced.
-static func setup_kept(world: World, bot: FcPlayer, mind: Mind) -> void:
-	world.brains[bot.player_id] = mind.brain
-	if mind.settings != null:
-		var _resynced := mind.settings.sync()
-
-
 ## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
 static func settings_base(world: World, game: Object) -> GSBotSettings:
 	var base := GSBotSettings.of(game)
@@ -183,57 +126,29 @@ static func settings_base(world: World, game: Object) -> GSBotSettings:
 	return base
 
 
-## [method setup_brain] without [method setup_kept]: the world refreshed and the brain made unless kept; an empty array, or
-## still commands while no brain slot is free.
-static func brain_ready(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float, world: World) -> Array[Object]:
-	var t_refresh := Time.get_ticks_usec()
-	world.refresh(tick, tick_rate)
-	FcFrameProbe.add(&"bot_refresh", t_refresh)
-	var t_setup := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-
+## Makes [param mind]'s brain, once a bot and again when the personas are dealt anew: [FcBotCoast]'s begin pass calls it from
+## gs-sim, in row order. False while no brain slot is free this tick.
+static func make_brain(game: Object, bot: FcPlayer, mind: Mind, tick: int, world: World) -> bool:
+	mind.brain = null
+	if not _take_brain_slot(world, tick):
+		return false
+	var t_new := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var pool := world.personas_for(personas_mode)
-	if t_setup != 0: t_setup = FcFrameProbe.lap(&"bt_personas", t_setup)
-	# A brain a caller made itself (persona_epoch -1) is never replaced.
-	if mind.brain != null and mind.persona_epoch >= 0 and mind.persona_epoch != world.persona_epoch:
-		mind.brain = null
-	if mind.brain == null:
-		if not _take_brain_slot(world, tick):
-			if t_setup != 0: FcFrameProbe.lap(&"bt_setup", t_setup)
-			return stand(mind)
-		var t_new := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		var bot_seed := mind.seed if mind.seed != 0 else bot.player_id
-		var base := settings_base(world, game)
-		mind.settings_gen = world.plan_gen
-		mind.persona = world.deal_persona(pool, bot.player_id) if pool != null else null
-		mind.settings = GSBotSettings.derived(base, mind.persona, bot_seed) if mind.persona != null else null
-		mind.persona_bias = mind.persona.role_bias() if mind.persona != null else Vector3.ZERO
-		mind.persona_epoch = world.persona_epoch
-		mind.brain = GSBotBrain.new(bot_seed, mind.settings if mind.settings != null else base)
-		# The bot's trick gates follow the motor: 1.18 times the minimum, as the old 6.5 was of 5.5.
-		var body_tunables: GSFpsTunables = bot.controller.tunables if bot.controller != null else null
-		if body_tunables != null:
-			mind.brain.tricks.slide_speed = body_tunables.slide_min_speed * 1.18
-			mind.brain.tricks.wall_run_speed = body_tunables.wall_run_min_speed * 1.17
-		if t_new != 0: FcFrameProbe.lap(&"bt_brain_new", t_new)
-	if t_setup != 0: FcFrameProbe.lap(&"bt_setup", t_setup)
-	return _PENDING
-
-
-## A team job in a flag mode for the bot on [param team], kept until the bot changes team (assign is a lookup after the first);
-## the persona's lean puts holders on defence and hunters on attack.
-static func setup_objective(world: World, bot: FcPlayer, mind: Mind, team: int) -> void:
-	if world.objective != null and world.objective.active and team > 0:
-		var _role := world.objective.assign(bot.player_id, team, mind.brain.settings.profile, mind.persona_bias)
-
-
-## The last of [method think_setup]: [param me], the bot's view, and whether it [param teleported] handed to the brain's tick.
-static func setup_done(world: World, mind: Mind, me: GSBotContact, teleported: bool) -> void:
-	mind.teleported = teleported
-	if teleported:
-		mind.brain.ride_ended(true)
-	mind.last_position = me.position
-	mind.t_me = me
-	mind.t_world = world
+	var bot_seed := mind.seed if mind.seed != 0 else bot.player_id
+	var base := settings_base(world, game)
+	mind.settings_gen = world.plan_gen
+	mind.persona = world.deal_persona(pool, bot.player_id) if pool != null else null
+	mind.settings = GSBotSettings.derived(base, mind.persona, bot_seed) if mind.persona != null else null
+	mind.persona_bias = mind.persona.role_bias() if mind.persona != null else Vector3.ZERO
+	mind.persona_epoch = world.persona_epoch
+	mind.brain = GSBotBrain.new(bot_seed, mind.settings if mind.settings != null else base)
+	# The bot's trick gates follow the motor: 1.18 times the minimum, as the old 6.5 was of 5.5.
+	var body_tunables: GSFpsTunables = bot.controller.tunables if bot.controller != null else null
+	if body_tunables != null:
+		mind.brain.tricks.slide_speed = body_tunables.slide_min_speed * 1.18
+		mind.brain.tricks.wall_run_speed = body_tunables.wall_run_min_speed * 1.17
+	if t_new != 0: FcFrameProbe.lap(&"bt_brain_new", t_new)
+	return true
 
 
 ## A full server's bots all join on one tick, and 31 brains built together were about 12 ms of tick 1 (bt_brain_new).
@@ -287,8 +202,6 @@ static var recoil_control := -1.0
 static var _recoil_seeds: Dictionary = {}
 ## [method recoil_row]'s row, rewritten each call (a packed array, so a caller's copy is its own).
 static var _recoil_buf := PackedFloat64Array()
-## [method think_setup]'s answer for a bot whose brain thinks this tick: no commands yet.
-const _PENDING: Array[Object] = []
 ## The recoil keys gs-weapon's recoil rules keep in a weapon behaviour's state.
 const _RECOIL_TICK := &"recoil_tick"
 const _RECOIL_N := &"recoil_n"

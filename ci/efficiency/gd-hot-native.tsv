@@ -23,8 +23,6 @@ game/fc_award_store.gd::_tick::hot_gdscript	10
 game/fc_award_store.gd::_write::hot_gdscript	9
 game/fc_bot_beat.gd::beat_state::hot_gdscript	23
 game/fc_bot_beat.gd::take_back::hot_gdscript	23
-game/fc_bot_coast.gd::_begin_resident::hot_gdscript	35
-game/fc_bot_coast.gd::_begin_rows::hot_gdscript	36
 game/fc_bot_coast.gd::_run_plan::hot_gdscript	25
 game/fc_bot_coast.gd::begin_all::hot_gdscript	5
 game/fc_bot_coast.gd::state_at::hot_gdscript	2
@@ -96,7 +94,6 @@ game/fc_bots.gd::_out_pair::hot_gdscript	3
 game/fc_bots.gd::_recoil_seed::hot_gdscript	7
 game/fc_bots.gd::_take_brain_slot::hot_gdscript	7
 game/fc_bots.gd::_tick_world::hot_gdscript	25
-game/fc_bots.gd::brain_ready::hot_gdscript	30
 game/fc_bots.gd::coasting_on::hot_gdscript	1
 game/fc_bots.gd::engaged_person::hot_gdscript	1
 game/fc_bots.gd::every_for_hz::hot_gdscript	1
@@ -109,7 +106,6 @@ game/fc_bots.gd::recoil_row::hot_gdscript	30
 game/fc_bots.gd::recoil_share::hot_gdscript	6
 game/fc_bots.gd::settings_base::hot_gdscript	6
 game/fc_bots.gd::think::hot_gdscript	7
-game/fc_bots.gd::think_setup::hot_gdscript	9
 game/fc_bots.gd::world_for::hot_gdscript	7
 game/fc_bots.gd::world_this_tick::hot_gdscript	1
 game/fc_bots_world.gd::chest_height::hot_gdscript	1
