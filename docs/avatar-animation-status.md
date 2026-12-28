@@ -15,6 +15,7 @@ No row is `ready`. No row is `unseen` either: each was looked at on at least one
 | Gallery | `d2685585`, one bot, one sheet per clip (53 sheets), no map, vehicle, ladder or water drawn | `~/footage/motion_course/2026-12-27-gallery-d2685585/` |
 | Melee and throws (melee2) | 2026-12-28 gallery before and after, live knife, pistol and smg; needs gs-sim API 238 and the matching gs-player-char | `~/footage/motion_course/2026-12-28-melee2/` |
 | Shoes and pitch check (anim-verify) | 2026-12-28 gallery on staging: aim pitch, wall run left and right, wall jump, slide, launch; `before` (older gs-sim), `base-current-source`, `after` (gs-sim `76597319`) | `~/footage/motion_course/2026-12-28-verify/` |
+| Breath and shrug (anim-breath) | 2026-12-28 live match on staging, `before` and `after`, 14 clips each: idle and hits with rifle and pistol, idle with knife, burst, hit while running; made with a throwaway course, weather differs between the two | `~/footage/motion_course/2026-12-28-breath-shrug/` |
 
 Gallery sheets were judged from 8 samples per clip on the front and side views. Not looked at: the back and head-follow views of the gallery, `clean2`, `lag1`, `lag2`, the first-person and most follow views of the course, the team bodies (SWAT and military; the footage is the stock person FFA draws), and death or gibs on the gallery beyond one ragdoll fall. Of the 3090 Ti set, only the side views and the death and hit clips.
 
@@ -24,7 +25,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Idle | not ready | live match on staging 2026-12-28 (9 s, front and side): breathing cannot be seen; only a slow weight sway (shoulders and head move about 4 cm). Rifle at the chest, clear of the face. Follow and first-person views not looked at. A visible breath needs a shoulder rise in gs-sim-figure `secondary.rs` (it only pitches the spine by 2 degrees) | arms, body |
+| Idle | not ready | breath added 2026-12-28 (needs gs-sim API 241 and gs-player-char API 192): standing still, the shoulders rise and fall about 2 cm (0.25 cm before). Live match on staging, front view with rifle, pistol and knife, side view with rifle and pistol: the breath can be seen up close, weakest with the knife, and is probably hard to see at normal play distance. No breath lift on the move, on purpose (it turned the rifle too far). Knife side, follow and first-person views not looked at; no fresh judge yet. In the pistol side view a second pistol floats behind the held one, also without this change; cause unknown | arms, body |
 | Walk | not ready | legs cycle, upper body and arms frozen | arms, body, legs |
 | Run | not ready | upper body frozen; planted feet slide 1.2 to 2.0 m/s (measured); hips never twist or sway | legs, body |
 | Back pedal | not ready | reads as a forward run; feet slide (measured) | legs |
@@ -51,7 +52,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Hit reaction | not ready | fixed 2026-12-28: a connected client never played it (no `GSHealth.damaged` there; `FcHurtVoices` now calls `flinch_seen`). Live match, standing rifle: in front view the head snaps back and the gun jerks, in follow view a small body jolt; unchanged tree shows nothing. The shoulder shrug cannot be told apart from the flinch. Side view blocked by HUD text and a second bot; moving, other weapons and hit direction not looked at | body |
+| Hit reaction | not ready | a connected client plays the flinch since 2026-12-28 (`FcHurtVoices` calls `flinch_seen`). The shrug is now a second reaction (needs gs-sim API 241 and gs-player-char API 192): the head snaps first, then from about 0.3 to 0.5 s the shoulders ride up round the neck with the head tucked. Live match on staging, standing, rifle and pistol, front view: seen, shoulders up about 3 cm; before, the body went straight back to normal. Under a burst the repeated flinches mostly hide it. Running: measured only (2 to 3 cm), not visible in side stills, where a wall blocks the camera after 0.5 s; running front view, other weapons and hit direction not looked at; no fresh judge yet | body |
 | Death, live match | not ready | ragdoll works (seen on a second bot at the frame edge in `hit_follow`, 3090 Ti set: collapses at the knees, drops the gun, lies), not filmed close up: the `death` clip's cameras follow the victim to its respawn | body |
 | Ragdoll (gallery) | not ready | falls and lies on its back, but the gun stays glued to the hand and the legs stay straight with no crumple; the live fall above does not show either defect | body |
 | Gibs | not ready | branch anim-react2, gallery frames: the black capsule piece is gone and the piece cuts are lidded; an arm piece still flies beside the head (reads as a stray hand); the body stump has no cap; a body with a material override stays hollow | body |
