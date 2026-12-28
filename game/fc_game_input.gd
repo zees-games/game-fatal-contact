@@ -140,19 +140,23 @@ func round_frozen() -> bool:
 		return true
 	return state == GSMatch.State.COUNTDOWN and match_node.rules != null and match_node.rules.freeze_during_countdown
 
+## What a round sets on somebody it holds: the trigger alone, so the hands still switch weapons (gs-sim 306 with
+## gs-weapon's `holds_fire`; an older pair can only disable the whole arsenal).
+var _trigger_hold: StringName = &"holds_fire" if GSAddonApi.build_level("gs_sim") >= 306 else &"disabled"
+
 func _freeze_for_round(id: int, player: FcPlayer) -> void:
 	if _round_frozen_ids.has(id) or GSFpsAdminModifiers.is_frozen(player.controller):
 		return
 	_round_frozen_ids[id] = player.health.invulnerable
 	player.health.invulnerable = true
-	player.arsenal.disabled = true
+	player.arsenal.set(_trigger_hold if _trigger_hold in player.arsenal else &"disabled", true)
 	var _r := GSFpsAdminModifiers.set_frozen(player.controller, true)
 
 func _release_from_round(id: int, player: FcPlayer) -> void:
 	var god: bool = _round_frozen_ids[id]
 	_round_frozen_ids.erase(id)
 	player.health.invulnerable = god
-	player.arsenal.disabled = false
+	player.arsenal.set(_trigger_hold if _trigger_hold in player.arsenal else &"disabled", false)
 	var _r := GSFpsAdminModifiers.set_frozen(player.controller, false)
 
 ## The players [method _sync_round_freeze] looks at: gs-sim names those whose hold must change (`sv_native_round_freeze`), else everybody.

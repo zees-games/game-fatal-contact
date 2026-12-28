@@ -45,7 +45,7 @@ static func filter_command(player, cmd: GSWeaponCommand, tick: int) -> void:
 			cmd.set_button(GSWeaponCommand.BUTTON_ATTACK, false)
 		return
 	# A frozen arsenal reads nothing, so the release would be lost and the grenade stuck live: the freeze makes it safe.
-	if player.arsenal.disabled:
+	if player.arsenal.disabled or player.arsenal.get(&"holds_fire"):
 		player.arsenal.set(&"_charge_started", -1)
 		return
 	cmd.slot = 0
