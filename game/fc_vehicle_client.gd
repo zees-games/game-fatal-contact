@@ -366,7 +366,7 @@ func _pose_rider(id: int, player: Object, vehicle: Object, seat_id: StringName) 
 		drop = player.figure.seat_height()
 	var facing := float(seat.meta.get("facing_deg", 0.0))
 	var gun: Hands = null
-	if seat.may_fire and not seat.drives and player.figure != null:
+	if (seat.may_fire and not seat.drives or seat.meta.has("grips")) and player.figure != null:
 		gun = _hands.get(id)
 		if gun == null or not gun.fits(player.figure, vehicle, seat_id):
 			gun = Hands.new(player.figure, vehicle, seat)

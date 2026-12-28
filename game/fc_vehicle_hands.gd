@@ -1,6 +1,7 @@
 extends RefCounted
-## One drawn gunner's hands on a mounted gun: both arms reach for the grips the vehicle's mount names
-## ([code]grips[/code]: half width, up and back from the pitch node), the waist leaning in when they are too short.
+## One drawn rider's hands on what they hold: both arms reach for the grips the vehicle's mount (a gunner) or the
+## seat's meta (a handlebar: [code]{path, at}[/code]) names ([code]grips[/code]: half width, up and back from that
+## node), the waist leaning in when they are too short.
 ## Client side, after the body is on its seat.
 
 const RIGHT: Array[StringName] = [&"UpperArm.R", &"LowerArm.R", &"Middle1.R"]
@@ -48,6 +49,12 @@ func _init(figure: Object, vehicle: Object, seat: Object) -> void:
 		if pitch != null:
 			swivel = pitch.get_parent() as Node3D
 			centre = deg_to_rad(float(mount.get("yaw_center_deg", 0.0)))
+	# A handlebar is no gun: it turns nobody round, so there is no swivel.
+	if pitch == null and seat.meta.has("grips"):
+		var bar: Dictionary = seat.meta["grips"]
+		var spot: Array = bar["at"]
+		grip = Vector3(float(spot[0]), float(spot[1]), float(spot[2]))
+		pitch = vehicle.node.get_node_or_null(NodePath(str(bar["path"]))) as Node3D
 	var found: Skeleton3D = figure.skeleton()
 	if found == null or pitch == null:
 		return
