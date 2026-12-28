@@ -46,7 +46,7 @@ const RIDE_COST := 0.25
 
 ## The longest a ride may run before the bot is told it did not land, seconds.
 const RIDE_SECONDS := 30.0
-## How near a teleport's landing a ride's start is for the ride to be that pad's (see [method pad_ride_at]).
+## How near a teleport's landing a ride's start is for the ride to be that pad's (gs-sim's `GSSimSurfLegs` asks).
 const PAD_REACH := 3.0
 
 ## How far below the map's bounds a ride has fallen out (what `FcPlayer` catches).
@@ -108,6 +108,9 @@ const _NO_RECORDING: Dictionary = {}
 
 ## Teleport id -> the linked edge that starts on its landing pad, built with the teleports' links.
 var _pads: Dictionary[int, int] = {}
+
+## gs-sim's `GSSimSurfLegs`, made at the first steer.
+var _legs: Object = null
 
 ## Rides begun and how they ended, and the microseconds spent steering them, for describe().
 var begun: int = 0
@@ -358,87 +361,44 @@ func _build_teleport_pads() -> void:
 				break
 
 
-## The ride starting on the teleport pad at [param at], or -1. A pad's push throws a player down the ramp before a walked route
-## reaches the ride's corner, so the ride is the only way off the pad and a bot a teleport put there takes it.
-func pad_ride_at(at: Vector3) -> int:
-	for id: int in _pads:
-		if edges[_pads[id]].from.distance_to(at) < PAD_REACH:
-			return _pads[id]
-	return -1
-
-
-## A teleport door is a pit about a metre wide. The brain passes a route's door corner at 1 m and then heads for the landing
-## across the map, past the pit, and a free roamer whose waypoint is the door counts it reached at 2 m. When the bot gets
-## to a door either way, walk to its centre until the teleport takes it (a second).
-func _walk_into_door(mind: FcBotsWorld.Mind, intent: GSBotIntent, state: GSFpsState, tick: int, tick_rate: float) -> void:
-	if state == null:
-		return
-	if intent.ride >= TELEPORT_BASE and teleports.has(intent.ride):
-		mind.door = (teleports[intent.ride] as Array)[0]
-		mind.door_until = tick + int(tick_rate)
-	elif mind.door == Vector3.INF and mind.brain != null and not intent.fire and intent.state == &"roam":
-		var target: Vector3 = mind.brain.roam_target()
-		for id in teleports:
-			var near: Vector3 = (teleports[id] as Array)[0]
-			if target != Vector3.INF and Vector2(target.x - near.x, target.z - near.z).length() < 0.2 and absf(target.y - near.y) < 1.0 \
-					and Vector2(near.x - state.position.x, near.z - state.position.z).length() < 3.0:
-				mind.door = near
-				mind.door_until = tick + int(tick_rate)
-				break
-	if mind.door == Vector3.INF:
-		return
-	var flat := Vector2(mind.door.x - state.position.x, mind.door.z - state.position.z)
-	if mind.teleported or tick >= mind.door_until or flat.length() < 0.15 or absf(mind.door.y - state.position.y) > 2.0:
-		mind.door = Vector3.INF
-		return
-	var yaw := deg_to_rad(intent.yaw)
-	var dir := flat.normalized()
-	intent.move = Vector2(dir.dot(Vector2(cos(yaw), -sin(yaw))), dir.dot(Vector2(-sin(yaw), -cos(yaw)))).limit_length(1.0)
-
-
 ## The legs of [param bot] this tick, when its route reached a ride edge or it is riding one:
-## [param intent] (the brain's) gets the pilot's move and jump for its own view.
-func steer(p_bot: Object, p_mind: RefCounted, intent: GSBotIntent, tick: int, tick_rate: float) -> void:
+## [param intent] (the brain's) gets the pilot's move and jump for its own view. The bots of a tick are steered in one
+## gs-sim call (`GSSimRosterBots.push`); this is for one bot.
+# native-twin: GSSimSurfLegs.steer
+func steer(bot: Object, mind: RefCounted, intent: GSBotIntent, tick: int, tick_rate: float) -> void:
+	if _legs == null:
+		_legs = ClassDB.instantiate(&"GSSimSurfLegs")
+	_legs.steer(self, bot, mind, intent, tick, tick_rate)
+
+
+## Puts [param p_bot] on edge [param id]; gs-sim calls it once a ride.
+func begin_ride(p_bot: Object, p_mind: RefCounted, id: int, tick: int, tick_rate: float) -> void:
 	var bot := p_bot as FcPlayer
 	var mind := p_mind as FcBotsWorld.Mind
-	var ride: GSBotSurfRide = mind.ride
-	var controller: GSFpsController = bot.controller
-	var state: GSFpsState = controller.state if controller != null else null
-	var alive := state != null and bot.is_alive()
-	if ride == null:
-		_walk_into_door(mind, intent, state, tick, tick_rate)
-		var id := intent.ride
-		if id < 0 and mind.teleported:
-			id = pad_ride_at(state.position if state != null else Vector3.INF)
-		if id < 0 or id >= edges.size() or not edges[id].linked or not alive:
-			return
-		var edge := edges[id]
-		var sim := _sim_for(edge, controller) if edge.veto else null
-		ride = GSBotSurfRide.new().begin(edge.cache, edge.course, sim, tick, tick_rate, RIDE_SECONDS)
-		# A recording starts at the takeoff fc_surf_rides.gd saw (airborne above no island), so the pilot runs up and the recording takes over there.
-		var recorded: Dictionary = rides.pick(edge.id) if rides != null else _NO_RECORDING
-		if not recorded.is_empty():
-			ride.set_meta(&"recording", recorded)
-		mind.ride = ride
-		begun += 1
-	if ride != null and ride.has_meta(&"recording") and state != null and not state.is_grounded() and nav.island_at(state.position, 1.0) < 0:
-		var entry: Dictionary = ride.get_meta(&"recording")
-		ride.remove_meta(&"recording")
-		ride.picked = entry
-		ride.recorded = entry["data"]
-		ride.decode = rides.decode
-		ride.ticks = 1
-	var status := GSBotSurfRide.FELL
-	if alive:
-		var began := Time.get_ticks_usec()
-		status = ride.steer(state, intent, tick)
-		var spent := Time.get_ticks_usec() - began
-		steer_usec += spent
-		if GSFrameCost.enabled:
-			GSFrameCost.add_usec(&"surf_pilot", spent, "bot steer, ride %d" % intent.ride)  # perf-lint: allow string_build only while the frame-cost profile is on
-		steer_ticks += 1
-	if status == GSBotSurfRide.RIDING:
-		return
+	var edge := edges[id]
+	var sim := _sim_for(edge, bot.controller) if edge.veto else null
+	var ride := GSBotSurfRide.new().begin(edge.cache, edge.course, sim, tick, tick_rate, RIDE_SECONDS)
+	# A recording starts at the takeoff fc_surf_rides.gd saw (airborne above no island), so the pilot runs up and the recording takes over there.
+	var recorded: Dictionary = rides.pick(edge.id) if rides != null else _NO_RECORDING
+	if not recorded.is_empty():
+		ride.set_meta(&"recording", recorded)
+	mind.ride = ride
+	begun += 1
+
+
+## The recording [param ride] was picked with takes over; gs-sim calls it at the takeoff.
+func take_over(ride: GSBotSurfRide) -> void:
+	var entry: Dictionary = ride.get_meta(&"recording")
+	ride.remove_meta(&"recording")
+	ride.picked = entry
+	ride.recorded = entry["data"]
+	ride.decode = rides.decode
+	ride.ticks = 1
+
+
+## Counts how [param ride] ended and tells the brain; gs-sim calls it once a ride.
+func end_ride(p_mind: RefCounted, ride: GSBotSurfRide, status: int) -> void:
+	var mind := p_mind as FcBotsWorld.Mind
 	match status:
 		GSBotSurfRide.LANDED:
 			landed += 1

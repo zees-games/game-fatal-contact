@@ -369,7 +369,6 @@ game/fc_surf.gd::_vector::untyped_array	1
 game/fc_surf.gd::attach::untyped_array	1
 game/fc_surf.gd::describe::untyped_array	1
 game/fc_surf.gd::route_detail::untyped_array	1
-game/fc_surf.gd::steer::untyped_array	2
 game/fc_surf.gd::unsupported_test::alloc	2
 game/fc_surf.gd::unsupported_test::singleton_lookup	1
 game/fc_surf_rides.gd::<members>::untyped_array	3

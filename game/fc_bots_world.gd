@@ -111,6 +111,8 @@ class Mind:
 	var throw_cook_from: int = 0
 	## The ride under way (gs-bot's GSBotSurfRide, untyped so an older shell still compiles this), or null.
 	var ride: Variant = null
+	## The last tick gs-sim's push steered this bot's legs on (GSSimRosterBots).
+	var legs_at: int = -1
 	## Where the bot was last tick, to see a teleport.
 	var last_position: Vector3 = Vector3.INF
 	## The teleport door a free roamer or a route reached and the tick the walk into it gives up (fc_surf.gd's steer).

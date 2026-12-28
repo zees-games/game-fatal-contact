@@ -904,16 +904,13 @@ game/fc_spectate.gd::tick::hot_gdscript	2
 game/fc_surf.gd::_link_teleports::hot_gdscript	19
 game/fc_surf.gd::_tally::hot_gdscript	8
 game/fc_surf.gd::_vector::hot_gdscript	1
-game/fc_surf.gd::_walk_into_door::hot_gdscript	23
 game/fc_surf.gd::bake_id::hot_gdscript	15
 game/fc_surf.gd::course_for::hot_gdscript	17
 game/fc_surf.gd::landing_floor::hot_gdscript	14
 game/fc_surf.gd::landing_island_at::hot_gdscript	5
 game/fc_surf.gd::landing_points::hot_gdscript	7
-game/fc_surf.gd::pad_ride_at::hot_gdscript	4
 game/fc_surf.gd::path_for::hot_gdscript	1
 game/fc_surf.gd::route_detail::hot_gdscript	1
-game/fc_surf.gd::steer::hot_gdscript	50
 game/fc_surf.gd::unsupported_test::hot_gdscript	20
 game/fc_surf_pilot.gd::route_detail::hot_gdscript	1
 game/fc_surf_rides.gd::_commit_job::hot_gdscript	11

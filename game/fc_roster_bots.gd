@@ -65,10 +65,14 @@ func gather(minds: Dictionary, nets: Dictionary, driven: Array[FcPlayerNet], pla
 func push(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[int], tick: int, tick_rate: float) -> Variant:
 	var native := ready()
 	var world: FcBots.World = minds[pending[0]].t_world if native != null and not pending.is_empty() else null
-	if world == null or not _tells_surf(world.surf_at(tick)):
+	var surf: FcSurfPilot = world.surf_at(tick) if world != null else null
+	if world == null or not _tells_surf(surf):
 		return null
+	var steered: int = surf.get(&"steer_usec") if surf != null and GSFrameCost.enabled else 0
 	var left: PackedInt32Array = native.push(minds, players, pending, world, world.woken, world.brains, Vector2i(tick, FcBots.GUN_CHECK_EVERY),
 			tick_rate, FcBots.coasting_on(), FcBots.recoil_compensation)
+	if surf != null and GSFrameCost.enabled:
+		GSFrameCost.add_usec(&"surf_pilot", int(surf.get(&"steer_usec")) - steered, "bots' rides")
 	var aims: Vector2i = native.tallies()
 	FcNativePhases.native_calls[FcNativePhases.BOTS] += aims.x
 	FcNativePhases.script_calls[FcNativePhases.BOTS] += aims.y
@@ -77,19 +81,18 @@ func push(players: Array[FcPlayer], minds: Array[FcBots.Mind], pending: Array[in
 	return left
 
 
-## Tells gs-sim of the map's surf pilot [param surf] (null: no surf map), which steers the bots that ride, start a ride or
-## walk into a teleport's door: those are left to script, the others are not. False with a pilot whose steer is not
-## fc_surf.gd's own: then that script steers every bot.
+## Tells gs-sim of the map's surf pilot [param surf] (null: no surf map), whose legs it steers in its push. False with a
+## pilot whose steer is not fc_surf.gd's own: then that script steers every bot.
 func _tells_surf(surf: FcSurfPilot) -> bool:
 	if surf == null:
-		_native.set_surf(false, false)
+		_native.set_surf(null, false)
 		return true
 	if surf != _surf:
 		_surf = surf
 		_stock_surf = surf.get_script() == load(FcPaths.rebase("res://game/fc_surf.gd"))  # perf-lint: allow load once per map; needs gs-bot 4, so not preloaded
 	if not _stock_surf:
 		return false
-	_native.set_surf(true, not surf.teleports.is_empty())
+	_native.set_surf(surf, not surf.teleports.is_empty())
 	return true
 
 

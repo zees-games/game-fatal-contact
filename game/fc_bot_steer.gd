@@ -48,6 +48,8 @@ static func steer_intent(_game: Object, bot: FcPlayer, mind: Mind, tick: int, ti
 		intent.pitch = bot.controller.state.pitch
 	var world: World = mind.t_world
 	var surf := world.surf_at(tick)
+	if surf != null and mind.legs_at == tick:
+		return  # Steered in gs-sim's push, which then handed the row back.
 	if surf != null:
 		surf.steer(bot, mind, intent, tick, tick_rate)
 	elif mind.ride != null:
