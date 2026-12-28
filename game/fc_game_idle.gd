@@ -9,50 +9,51 @@ static var post_outcome_full_count := 0
 static var post_outcome_shots := 0
 
 ## The tick's posture flush (the waiting idle players' rows and their weapon outcomes in roster order) and the idle
-## weapons' native batch ([member FcPlayer.weapon_idle_batch]); split out of fc_game_tick.gd for file size.
+## weapons' native step; split out of fc_game_tick.gd for file size.
 
 
-## Whether gs-sim's [code]GSSimWeaponIdleBatch[/code] is there (made once). [code]MODULES.get[/code], never
-## [code]MODULES[key][/code]: a constant index is folded at compile time, so a gs-sim without the key failed the whole
-## fc_game chain to parse ("Could not resolve class fc_game_setup.gd") instead of falling back.
-func _idle_batch_ready() -> bool:
-	if _idle_batch == null and GSSim.has(&"weapon_idle"):
-		_idle_batch = ClassDB.instantiate(GSSim.MODULES.get(&"weapon_idle", &""))  # perf-lint: allow dynamic_call made once; MODULES.get keeps an older gs-sim parsing
-	return _idle_batch != null
-
-
-## Each waiting player's weapon tick with the native idle calls in one gs-sim run: each rig ticks around its deferred
-## call (or alone, when it cannot join), the batch runs, the entries it declined tick in script. Returns the outcomes
-## in roster order (the caller clears them). The batch only touches weapon state nothing reads in between.
+## Each waiting player's weapon tick from its posture row, in one gs-sim call ([code]GSSimRigIdle.run[/code]). Returns the
+## outcomes in roster order (the caller clears them). A rig whose class overrides a hook of that tick, or that the native
+## step cannot take, comes back null untouched and ticks itself here.
+# native-twin: GSSimRigIdle.run
 func _idle_batch_ticks(out: PackedFloat64Array, count: int) -> Array[GSWeaponOutcome]:
-	_idle_entries.clear()
-	_idle_owners.clear()
 	_idle_outs.resize(count)
-	FcPlayer.join_usec = 0
+	_idle_rigs.resize(count)
+	_idle_commands.resize(count)
+	_idle_ticks.resize(count)
+	_idle_cooling.resize(count)
 	for k in range(count):
 		var player: FcPlayer = _post_players[k]
-		var size := _idle_entries.size()
-		var outcome := player.tick_idle_batch(_idle_entries, k)
+		_idle_rigs[k] = player.weapons
+		_idle_commands[k] = player._command
+		_idle_ticks[k] = player._posture_tick
+		_idle_cooling[k] = 1 if player._cool_now else 0
+	var t_wp := Time.get_ticks_usec()
+	var took: Array = []
+	if _idle_batch != null:
+		took = _idle_batch.call(&"run", _idle_rigs, _idle_commands, _idle_ticks, _idle_cooling, out, 10, true)  # perf-lint: allow dynamic_call one native call per flush
+	else:
+		took.resize(count)
+	FcFrameProbe.add(&"p_weapons", t_wp)
+	var declined := 0
+	for k in range(count):
+		var player: FcPlayer = _post_players[k]
+		var outcome: GSWeaponOutcome = took[k]
 		if outcome == null:
+			declined += 1
 			if FcWeaponCensus.on:
 				FcWeaponCensus.not_joined(player)
 			var at := k * 10
 			outcome = player.tick_idle_row(out.slice(at, at + 10), out[at + 9] != 0.0)
-		elif _idle_entries.size() > size:
-			_idle_owners.append(player)
+		elif player._rig_viewed:
+			player._idle_hands()
 		_idle_outs[k] = outcome
-	if FcPlayer.join_usec > 0:
-		FcFrameProbe.add_spent(&"p_weapons", FcPlayer.join_usec)
-	if not _idle_owners.is_empty():
-		var t_wp := Time.get_ticks_usec()
-		var declined: PackedInt32Array = _idle_batch.call(&"run", _idle_entries, out, 10)
-		for e in declined:
-			_idle_owners[e].weapons.idle_batch_declined()
-		FcFrameProbe.add(&"p_weapons", t_wp)
-		if FcWeaponCensus.on:
-			FcFrameProbe.add(&"pwx_batch_run", t_wp)
-			FcFrameProbe.count(&"wc_joined", _idle_owners.size())
-			FcFrameProbe.count(&"wc_declined", declined.size())
+	if FcWeaponCensus.on:
+		FcFrameProbe.add(&"pwx_batch_run", t_wp)
+		FcFrameProbe.count(&"wc_joined", count - declined)
+		FcFrameProbe.count(&"wc_declined", declined)
+	_idle_rigs.fill(null)
+	_idle_commands.fill(null)
 	return _idle_outs
 
 
@@ -90,14 +91,7 @@ func _flush_posts(shots: Array[GSShot]) -> void:
 	var t_rows := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var out: PackedFloat64Array = _post_native.run_rows(input)
 	if t_rows != 0: FcFrameProbe.lap(&"tf_rows", t_rows)
-	if FcPlayer.weapon_idle_batch and _idle_batch_ready():
-		_flush_idle_batch(out, count, shots)
-	else:
-		for k in range(count):
-			var player: FcPlayer = _post_players[k]
-			var at := k * 10
-			var outcome := player.tick_idle_row(out.slice(at, at + 10), out[at + 9] != 0.0)
-			_post_outcome(_post_ids[k], player, _post_moves[k], outcome, shots)
+	_flush_idle_batch(out, count, shots)
 	_post_count = 0
 	if not FcPlayer.post_rows_lean:
 		_post_players.clear()

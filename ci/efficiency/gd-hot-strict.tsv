@@ -533,7 +533,6 @@ game/fc_step_gear.gd::of_weapon::unported_gdscript	12
 game/fc_step_gear.gd::of_worn::unported_gdscript	5
 game/fc_surf.gd::_sim_for::unported_gdscript	20
 game/fc_surf_ahead.gd::_box::unported_gdscript	2
-game/fc_surf_ahead.gd::_triangles::unported_gdscript	16
 game/fc_surf_ahead.gd::_vector::unported_gdscript	3
 game/fc_surf_ahead.gd::places::unported_gdscript	17
 game/fc_surf_ahead.gd::tell::unported_gdscript	10

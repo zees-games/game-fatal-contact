@@ -85,12 +85,6 @@ func post_input(into: PackedFloat64Array, at: int, batch: GSFpsMotorBatch, row: 
 var _posture_ctx := GSWeaponContext.new()
 
 
-## Cvar [code]fc_weapon_idle_batch[/code]: 1 joins every idle server weapon's native idle call into one gs-sim call per
-## tick ([code]GSSimWeaponIdleBatch[/code], fc-weapons 45, gs-weapon API 58) where the library has it (bit for bit:
-## [code]headless_weapon_idle_batch[/code]); 0 ticks each weapon on its own ([method tick_idle_row]).
-static var weapon_idle_batch := true
-
-
 ## Cvar [code]fc_post_outcome_fast[/code]: 1 posts an empty weapon outcome (no shots, no spawns) of an unprotected
 ## player with only its protection bookkeeping, skipping the calls that would find nothing to do (bit for bit:
 ## [code]headless_post_outcome_parity[/code]); 0 posts every outcome through the full path.
@@ -111,47 +105,8 @@ static var walk_lean := true
 static var eyes_on_shot := true
 
 
-## [method tick_idle_row] with the weapon's native idle call left in [param entries] (entry for posture row [param k])
-## for the caller's one batch run. Null when the rig cannot join (an older pack, a weapon without a twin, timers on).
-func tick_idle_batch(entries: Array, k: int) -> GSWeaponOutcome:
-	var rig := weapons
-	if rig == null:
-		return null
-	# Typed calls on the rig (fc-weapons floor 54 has both since 45/48), not call(&"..."): one dispatch less per join.
-	var t_wp := Time.get_ticks_usec()
-	var out := rig.cooling_batch(_command, _posture_tick, entries, k) if _cool_now \
-		else rig.idle_batch(_command, _posture_tick, entries, k)
-	if out == null:
-		return null
-	if weapon_join_lean:
-		# A server's rig has no hands; the listen host's still carries the sprint. p_weapons is charged once per flush.
-		if _rig_viewed:
-			var view := rig.view_model()
-			if view != null:
-				view.set_sprinting(controller.state.sprinting)
-		join_usec += Time.get_ticks_usec() - t_wp
-		if FcWeaponCensus.on:
-			FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
-		return out
-	var hands := rig.view_model()
-	if hands != null:
-		hands.set_sprinting(controller.state.sprinting)
-	FcFrameProbe.add(&"p_weapons", t_wp)
-	if FcWeaponCensus.on:
-		FcFrameProbe.add(&"pwx_cool_batch" if _cool_now else &"pwx_batch_join", t_wp)
-	return out
-
-
-## Cvar [code]fc_weapon_join_lean[/code]: 1 sums the joins' time and FcGame charges p_weapons once per flush
-## ([member join_usec]), and a rig with no view model (a server's) skips the hands call; 0 charges each join and asks
-## every rig for its hands. Same weapon state either way (headless_weapon_idle_batch).
-static var weapon_join_lean := true
-## The time this flush's joins spent ([member weapon_join_lean]); FcGame zeroes it and charges it to p_weapons.
-static var join_usec: int = 0
-
-
 ## Cvar [code]fc_weapon_cooling_row[/code]: 1 ticks a server weapon whose trigger is held inside its cadence (nothing
-## fires, nothing else changes) from the posture row like an idle one ([method tick_idle_row], the idle batch;
+## fires, nothing else changes) from the posture row like an idle one ([method tick_idle_row], gs-sim's idle step;
 ## fc-weapons 47, gs-weapon API 59; bit for bit: aw_selftest's cooling parity); 0 builds the full context each time.
 static var weapon_cooling_row := true
 static var cooling_lane := GSAddonApi.build_level("fc_weapons") >= 47

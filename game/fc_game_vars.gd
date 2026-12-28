@@ -294,11 +294,12 @@ var _post_ids := PackedInt64Array()
 var _post_moves: Array[GSFpsCommand] = []
 ## How many of the rows above wait ([member FcPlayer.post_rows_lean] keeps the arrays at their largest size across ticks).
 var _post_count := 0
-## The idle weapons' batch ([member FcPlayer.weapon_idle_batch]): gs-sim's runner, its flat entries, each entry's player
-## and each posted player's outcome.
-var _idle_batch: Object = null
-var _idle_entries: Array = []
-var _idle_owners: Array[FcPlayer] = []
+## The idle weapons' native step: its runner, what it is handed (one entry per posted player) and each one's outcome.
+var _idle_batch: RefCounted = GSNativeHooks.make(&"GSSimRigIdle", "idle and cooling server weapons do not tick")
+var _idle_rigs: Array = []
+var _idle_commands: Array = []
+var _idle_ticks := PackedInt64Array()
+var _idle_cooling := PackedByteArray()
 var _idle_outs: Array[GSWeaponOutcome] = []
 var _demo_gated := false
 ## Whether this batched tick's players hand their move to the surf rides' [code]after[/code]: the tick's
