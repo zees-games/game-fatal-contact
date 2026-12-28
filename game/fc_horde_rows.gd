@@ -33,15 +33,15 @@ func note(table: Object) -> bool:
 		_living = FcSideLoops.make_native(&"GSSimLivingPlayers", &"note")
 		if _living != null:
 			_living.configure(RAISE, STILL, QUIET, LOUD, FULL, DUCKED)
-	return _living != null and (_living.note(table) or (_push_stale() and _living.note(table)))
+	return _living != null and (_living.note(table) or (push_stale(game) and _living.note(table)))
 
 
 ## Rewrites the motor rows of the living players whose state changed since the batch ran. False when there was none.
-func _push_stale() -> bool:
-	if game == null:
+static func push_stale(of: Object) -> bool:
+	if of == null:
 		return false
 	var pushed := false
-	for p: FcPlayerBody in game.call(&"players"):  # perf-lint: allow dynamic_call only on a tick the rows were refused
+	for p: FcPlayerBody in of.call(&"players"):  # perf-lint: allow dynamic_call only on a tick the rows were refused
 		var state := p.controller.state
 		var motor := p.controller.motor
 		if p.is_alive() and state.batch_dirty and motor.batch_slot >= 0 and motor.batch_slot_state == state:

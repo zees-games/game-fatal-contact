@@ -2,7 +2,7 @@
 extends "fc_game_players_call.gd"
 
 const FcTraceMirror := preload("fc_trace_mirror.gd")
-const FcToyNear := preload("fc_toy_near.gd")
+const FcToyPeople := preload("fc_toy_people.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
 
 ## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
@@ -79,22 +79,14 @@ func _regen_from_map() -> void:
 		player.refill_ammo(1.0)
 
 
-var _toy_near := FcToyNear.new()
+var _toy_people := FcToyPeople.new()
 
 ## Everybody near a toy against the toys this tick, after they moved: a walk into a ball pushes it, then
 ## the box's own tick (the awake cap, the lost sent home). Authority only.
 func _advance_toys(delta: float) -> void:
 	if toys == null or toys.count() == 0:
 		return
-	for id: int in _toy_near.ids(toys, state_table()):
-		var player: FcPlayer = _players[id]
-		if not player.health.alive:
-			continue
-		var state := player.controller.state
-		var tunables := player.controller.tunables
-		var radius := tunables.radius if tunables != null else 0.35
-		var height := lerpf(tunables.stand_height, tunables.crouch_height, state.crouch_fraction) if tunables != null else FcPlayer.stand_height()
-		var _pushed := toys.push_from(state.position, state.velocity, radius, height)
+	_toy_people.push(self, toys, state_table())
 	toys.advance(delta)
 
 # hot-script: hands the tick to the toys, the vehicles node and the warm-up queue, no arithmetic of its own
@@ -110,16 +102,10 @@ func _after_moves(delta: float, shots: Array[GSShot]) -> void:
 ## Every shot this tick against the toys: the first toy along each pellet, nearer than any wall, is pushed by gs-props' `shot`. The
 ## shot goes on as if the toy were not there, so a ball is never cover. Authority only.
 func _shoot_toys(shots: Array[GSShot]) -> void:
-	# shot_along arrived at gs-props level 6; an older checkout has no such method.
-	if toys == null or toys.count() == 0 or shots.is_empty() or GSAddonApi.build_level("gs_props") < 6:
+	if toys == null or toys.count() == 0 or shots.is_empty():
 		return
 	var layout: GSPhysicsLayout = player_stack.physics.layout if player_stack != null and player_stack.physics != null else null
-	var level := layout.layer_mask(&"world") if layout != null else 1
-	for shot in shots:
-		var directions: Array = shot.pellets if not shot.pellets.is_empty() else [shot.direction]
-		# Each pellet carries the shot's damage, as gs-combat resolves them.
-		for raw: Variant in directions:
-			var _pushed := toys.shot_along(shot.origin, raw as Vector3, maxf(shot.max_range, 1.0), shot.damage, level)
+	_toy_people.shoot(toys, shots, layout.layer_mask(&"world") if layout != null else 1)
 
 ## Starts gs-sim's hull world for this players' loop: where everybody stands, their hull sizes, who is alive, and
 ## which movers gather natively (not lag-compensated: [method _solid_hulls_for]'s `remote` false). Their movement
