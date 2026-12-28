@@ -172,6 +172,7 @@ func _controls(name: String, t: float) -> Dictionary:
 		"seated":
 			c.seated = true
 		"driving":
+			c.seated = true
 			c.driving = true
 		"death":
 			c.alive = t < 0.5
