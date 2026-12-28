@@ -1,6 +1,7 @@
 extends "fc_player_net_vars.gd"
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcNetApply := preload("fc_net_apply.gd")
 const FcNetPullNative := preload("fc_net_pull_native.gd")
 const FcNetPullOwn := preload("fc_net_pull_own.gd")
 const FcNetCommand := preload("fc_net_command.gd")
@@ -297,231 +298,17 @@ func _server_owned() -> bool:
 	return identity != null and identity.is_authoritative and identity.owner_peer_id == 0
 
 
-## [method GSFpsNetSync.push] for this behaviour, which declares net_timers2 and neither net_timers nor
-## net_stamina: the same writes in the same order, read as properties rather than through `get`, and the
-## modifier list left alone when it is empty and the mask is zero (the usual case).
-func _push_fps(state: GSFpsState) -> void:
-	# Position, velocity, yaw, flags and timers2 in one call (native with GSFpsNetSync.native_pack).
-	# The owner's exact copy ([member net_exact]) goes over the quantised one in the same call.
-	# The fine slide and wall-run timers go to the owner alone. Anybody else holds a 0, which reads "not sliding, not on
-	# a wall" and would undo net_flags, so no other player was ever drawn sliding or wall running. Negative is "not sent",
-	# here and in gs-sim's state mirror, which reads this same property.
-	if identity != null and not identity.predicted and not identity.is_authoritative:
-		net_timers2 = -1
-	GSFpsNetSync.push_core(state, net_position, net_velocity, net_yaw, net_flags, net_timers2, net_exact)
-	state.pitch = net_pitch
-	if net_exact.size() != EXACT_FLOATS:
-		state.crouch_fraction = net_crouch
-	if net_modifiers != 0 or not state.modifiers.is_empty():
-		GSFpsNetSync.unpack_modifiers(state, net_modifiers)
-
-
-# hot-script: three property copies, only when the misc group changed
-func _push_owner_extras() -> void:
-	player.app_points_on = net_app_points_on
-	player.app_points = net_app_points
-	player.chute_worn = net_chute
-
-
-## Copies received state back into the simulation. Receiving side.
-##
-## Runs for a remote player, where it is the only thing that moves them, and for the
-## owning client, where it is the rewind half of reconciliation — the server's answer
-## is adopted wholesale and [GSNetPredictor] replays every unacknowledged command on
-## top of it. Everything the simulation reads has to be restored, which is why
-## [GSFpsNetSync.push] takes the whole [GSFpsState] rather than a position.
-## The last snapshot applied left this player dead, so the next that leaves it alive is a respawn ([method _net_state_applied]).
+## The last snapshot applied left this player dead, so the next that leaves it alive is a respawn. gs-sim writes it.
 var _was_dead := false
 
+## This net's own [code]GSSimFcNetApply[/code]: it remembers the last push onto the arsenal.
+var _apply: Object = FcNetApply.make()
+
+## Copies received state back into the simulation, in one gs-sim call. Runs for a remote player, where it is all that
+## moves them, and for the owning client, where it is the rewind before [GSNetPredictor] replays on top.
+# native-twin: GSSimFcNetApply.run
 func _net_state_applied(tick: int) -> void:
-	if player == null:
-		return
-
-	var first := last_state_tick < 0
-	last_state_tick = tick
-
-	# The groups this snapshot changed; -1 (everything) for the first, the predicted player, a rewind or the cvar off.
-	# One answer for the tests below (is_predicted was a call into gs-net, 1380 a frame at 32 bots; the cached predicted field replaces it).
-	var predicted: bool = identity != null and identity.predicted
-	var groups := -1
-	if native_snapshot and not first and identity != null and not predicted:
-		groups = int(get(&"_changed_groups")) if &"_changed_groups" in self else -1
-		if groups != -1 and (groups & 7) != 7:
-			group_skips += 1
-		if groups == 1 << GROUP_FPS and FcNetStateMirror.enabled and not (_no_state_mirror or _state_bind_queued or _was_dead) and player.health.alive:
-			# Deferred: the batch that is calling this hook takes the binding once it is done.
-			_state_bind_queued = true
-			_bind_state_mirror.call_deferred()  # perf-lint: allow dynamic_call once per remote player
-
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if groups & (1 << GROUP_FPS):
-		_push_fps(player.controller.state)
-	if lap != 0: lap = FcFrameProbe.lap(&"ns_fps", lap)
-	if groups & (1 << GROUP_COMBAT):
-		GSCombatNetSync.push(self, player.health)
-	if lap != 0: lap = FcFrameProbe.lap(&"ns_combat", lap)
-	if groups & (1 << GROUP_WEAPONS):
-		_push_weapons()
-	if lap != 0: lap = FcFrameProbe.lap(&"ns_weapons", lap)
-
-	if groups & (1 << GROUP_MISC):
-		player.blinded = net_blind
-		player.challenge = net_challenge - 1
-		player.challenge_value = net_challenge_value
-		_push_owner_extras()
-		player.beacon = net_beacon
-		player.flashlight = net_flashlight
-		player.protected_view = net_protected
-		player.invulnerable_view = net_invulnerable
-
-	# The controller writes its state out to the body node during simulation, and a
-	# receiving client does not simulate this player. Without this the state moves and
-	# the node — and so the view, the muzzle and the hitboxes hanging off it — stays
-	# where it spawned.
-	#
-	# [b]But NOT on a predicted entity, which is the local player.[/b]
-	# `GSNetManager.receive_snapshot` calls `read_state` — and therefore this — BEFORE
-	# `GSNetPredictor.reconcile`, and the first thing reconcile does is read the node
-	# as "what the client is showing" so it can measure the correction. Writing the
-	# server's position here first makes that measurement the entire replay distance:
-	# every reconciliation logs a snap, `correction_rate()` reads near 1.0, and the
-	# simulation is right the whole time. game-hungario had this exact line and the
-	# family's notes have named it as unfixed here ever since; nothing in this
-	# repository could see it, because `headless_net` drives the bridge directly and
-	# there has never been a client to feel it.
-	if not predicted:
-		player.global_position = player.controller.state.position
-
-	if first:
-		first_state_applied.emit()
-
-	# A remote player the snapshot has just made alive again was put at net_position, which the drawn body (delayed) has not reached.
-	if not predicted:
-		if not player.health.alive:
-			_was_dead = true
-		elif _was_dead:
-			_was_dead = false
-			player.note_respawn(net_position)
-
-	if not player.health.alive and player.hitboxes.enabled:
-		# The server's word that this player is dead. `make_dead` is what takes them
-		# out of play locally; leaving the hitboxes on would let a client draw hits on
-		# a corpse the server has already removed.
-		player.make_dead()
-	elif player.health.alive and not player.hitboxes.enabled:
-		player.hitboxes.enabled = true
-		player.arsenal.disabled = false
-	var _lap := FcFrameProbe.lap(&"ns_rest", lap) if lap != 0 else 0
-
-
-## The weapon half of a snapshot, on whichever end is not the authority.
-##
-## [b]The owner's arsenal is made to carry what the server says it carries, and its
-## ammunition corrected[/b] — before the predictor replays on top, because this hook runs
-## first. Then the slot, through gs-weapon's own push. Anybody else's is drawn, not
-## simulated: what they hold and how often they have used it go to the player's mirror
-## fields, and `FcPlayer` hangs the gun in their hand from those.
-func _push_weapons() -> void:
-	if identity != null and identity.is_authoritative:
-		return
-
-	var owned: bool = identity != null and identity.predicted
-
-	if owned:
-		var changed := FcContent.apply_carry_memo(player.arsenal, net_carry, _carry_memo, net_carry_hi)
-		_follow_empty_hand(changed > 0)
-
-	# The owner's own selector is predicted; only a remote copy adopts and clicks.
-	# A remote copy whose inputs match the last push skips it: the push copies a fitting per call.
-	var arsenal := player.arsenal
-	# A remote copy that holds nothing and is not told to hold a slot it has: the push is a no-op and no
-	# mode can change, which is every remote player on a client that gives them no guns.
-	var idle: bool = not owned and arsenal.current() == null and (net_slot <= 0 or not arsenal.has_slot(net_slot))
-	var unchanged: bool = idle or (not owned and _remote_push_unchanged())
-	var clicks: bool = not owned and not unchanged and GSWeaponNetSync.fire_mode_will_change(self, arsenal)
-	if not unchanged:
-		GSWeaponNetSync.push(self, arsenal, not owned)
-		if not owned:
-			_remote_push_note()
-
-	if owned:
-		# The counts are the slot the server held; over a predicted switch that is the other gun, so null (no write).
-		GSWeaponNetSync.correct_ammo(self, player.arsenal if net_slot == player.arsenal.current_slot() else null)
-		GSWeaponNetSync.correct_fire_mode(self, player.arsenal)
-		player.mirrored = false
-		return
-
-	player.mirrored = true
-	player.mirror_weapon = FcContent.weapon_at(net_weapon)
-	player.mirror_fire_seq = net_fire_seq
-	player.mirror_fire_kind = net_fire_kind
-	player.mirror_switching = net_switching
-	player.mirror_charge = float(net_charge) / AwWeaponNet.CHARGE_MAX
-	player.windup = player.mirror_charge if net_charge > 0 and player.mirror_weapon == &"knife" else -1.0
-	player.mirror_reloading = net_reloading
-	player.mirror_fitted = net_fitted
-	if clicks:
-		player.mirror_mode_click()
-
-
-## The slot the server last said the owner holds, for [method _follow_empty_hand].
-var _owner_slot_was := 0
-
-
-## The owner's arsenal lowers its weapon when the server emptied the hand: a Boomerang thrower waits for the catch bare-handed (gs-weapon rule `boomerang_empty_hand`), where the carry's take alone
-## would draw the next weapon. Only on the snapshot that took a weapon away or emptied the hand, so a draw the owner predicts from an empty hand is not undone while the server catches up.
-func _follow_empty_hand(carry_changed: bool) -> void:
-	var was := _owner_slot_was
-	_owner_slot_was = net_slot
-	if net_slot != 0 or not (carry_changed or was > 0):
-		return
-	var arsenal := player.arsenal
-	if arsenal != null and arsenal.current_slot() != 0 and arsenal.has_method(&"empty_hand"):
-		var _emptied: bool = arsenal.call(&"empty_hand")
-
-
-## What [method GSWeaponNetSync.push] reads and writes on a remote arsenal, as of the last push: the snapshot's
-## slot, mode and fitting code, and the held slot, its mode and its fitting by identity. [member _pushed_held]
-## is 0 when the push could not land (a slot the arsenal lacks), so that case is always pushed again.
-var _pushed_held := 0
-var _pushed_slot := 0
-var _pushed_mode := 0
-var _pushed_fitted := 0
-var _pushed_index := 0
-var _pushed_fitting := 0
-
-
-## [method FcContent.apply_carry_memo]'s memory of the owner's arsenal.
-var _carry_memo: Array = []
-
-
-func _remote_push_unchanged() -> bool:
-	if _pushed_held == 0:
-		return false
-	var arsenal := player.arsenal
-	var held := arsenal.current()
-	if held == null or net_slot != _pushed_slot or net_fire_mode != _pushed_mode or net_fitted != _pushed_fitted:
-		return false
-	if net_slot > 0 and net_slot != arsenal.current_slot():
-		return false
-	var fitting := held.fitting
-	return (held.get_instance_id() == _pushed_held and held.fire_mode_index == _pushed_index
-		and (fitting.get_instance_id() if fitting != null else 0) == _pushed_fitting)
-
-
-func _remote_push_note() -> void:
-	var arsenal := player.arsenal
-	var held := arsenal.current()
-	if held == null or (net_slot > 0 and net_slot != arsenal.current_slot()):
-		_pushed_held = 0
-		return
-	_pushed_held = held.get_instance_id()
-	_pushed_slot = net_slot
-	_pushed_mode = net_fire_mode
-	_pushed_fitted = net_fitted
-	_pushed_index = held.fire_mode_index
-	_pushed_fitting = held.fitting.get_instance_id() if held.fitting != null else 0
-
+	group_skips += int(_apply.run(self, tick, native_snapshot, FcNetStateMirror.enabled, FcWeaponRoles.wire_ids(), GSFpsNetSync.timer_scale))
 
 ## Asks for the native per-frame copy of a remote player: gs-sim's interpolator writes the drawn position, yaw, pitch and crouch onto the
 ## player's state and node in its one call ([method _bind_mirror]). gs-net calls this only for a player that is not bound, so it copies

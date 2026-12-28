@@ -46,7 +46,7 @@ static var copies_on: bool = preload("fc_frame_probe.gd").launch_value("cl_nativ
 
 
 ## What [method FcPlayerNet._net_state_applied] only copies onto [param player], as [code]GSNetSnapshotBatch.bind_state_copies[/code] takes it: `[property, object, target, offset, as float]`.
-## [code]net_alive[/code] is not here: a death or a respawn is the hook's. [param unarmed]: the copy holds no weapon, so a shot only moves the mirror fields; else [method FcPlayerNet._push_weapons] may owe its arsenal a push.
+## [code]net_alive[/code] is not here: a death or a respawn is the hook's. [param unarmed]: the copy holds no weapon, so a shot only moves the mirror fields; else [code]GSSimFcNetApply[/code] may owe its arsenal a push.
 static func copies_of(player: Object, health: Object, unarmed: bool) -> Array:  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
 	var rows: Array = [  # perf-lint: allow all once per remote player, passed to a Rust #[func] VarArray param (typed fails, error 1337)
 		[&"net_health", health, &"health", 0, true],

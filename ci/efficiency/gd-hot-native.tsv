@@ -694,16 +694,10 @@ game/fc_player_idle.gd::_idle_posture::hot_gdscript	14
 game/fc_player_idle.gd::_idle_row::hot_gdscript	7
 game/fc_player_idle.gd::_idle_still::hot_gdscript	11
 game/fc_player_idle.gd::post_input::hot_gdscript	15
-game/fc_player_net.gd::_follow_empty_hand::hot_gdscript	7
 game/fc_player_net.gd::_net_apply_input::hot_gdscript	35
 game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
-game/fc_player_net.gd::_net_state_applied::hot_gdscript	48
 game/fc_player_net.gd::_pulls_now::hot_gdscript	1
-game/fc_player_net.gd::_push_fps::hot_gdscript	8
-game/fc_player_net.gd::_push_weapons::hot_gdscript	30
-game/fc_player_net.gd::_remote_push_note::hot_gdscript	11
-game/fc_player_net.gd::_remote_push_unchanged::hot_gdscript	11
 game/fc_player_net.gd::_server_owned::hot_gdscript	1
 game/fc_player_net.gd::batch_wants::hot_gdscript	2
 game/fc_player_net.gd::forget_rollbacks::hot_gdscript	1
