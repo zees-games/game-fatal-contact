@@ -398,7 +398,7 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
-	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
+	_styles_high = _muzzles_follow(HoldTuning.build_tuned_styles(out, "high:"))
 	return _styles_high
 
 
@@ -457,7 +457,21 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
 	# Here and not on the tall set: the grips above would write over a saved row.
-	return HoldTuning.build_tuned_styles(_styles, "")
+	return _muzzles_follow(HoldTuning.build_tuned_styles(_styles, ""))
+
+
+## Where GameSpice Sim can (API 224), a long gun's or sidearm's cap holds only the grip's arc and its muzzle follows the whole look: capped
+## whole, a rifle aimed level while its body looked up. Without it the cap stays on both.
+static func _muzzles_follow(styles: Dictionary) -> Dictionary:  # perf-lint: allow untyped_array the element type is a script loaded by path
+	if not ClassDB.class_has_method(&"GSSimFigurePose", &"carry_caps_grip"):
+		return styles
+	for kind: StringName in styles:
+		var c: Resource = styles[kind]
+		var cap: Variant = c.get(&"pitch_up")  # perf-lint: allow dynamic_call gs-player-char API by name, once per style build
+		if kind != &"heavy" and kind != &"launcher" and &"grip_pitch_up" in c and float(cap) > 0.0:
+			c.set(&"grip_pitch_up", cap)  # perf-lint: allow dynamic_call same API, once per style build
+			c.set(&"pitch_up", 0.0)  # perf-lint: allow dynamic_call same API, once per style build
+	return styles
 
 
 ## The reload choreography by carry class (gs-sim reload kinds), 1 (magazine) where not named.
