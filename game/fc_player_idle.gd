@@ -60,26 +60,6 @@ static func make_native_post() -> Object:
 	return post
 
 
-## The input row of [code]GSSimPlayerPost.run_rows[/code] for this player, 10 floats at [param at] in [param into], after [method tick_post_head] answered true. [param batch] (a [GSFpsMotorBatch] with [code]post_row[/code], API 34, or null) and [param row] are the batched loop's motor row:
-## its first 7 columns come from the batch's answer ([method GSFpsMotorBatch.post_row]) unless something after the motor moved the state ([member _post_moved]); else from the state.
-func post_input(into: PackedFloat64Array, at: int, batch: GSFpsMotorBatch, row: int) -> void:
-	var state := controller.state
-	if row < 0 or _post_moved or batch == null:
-		var v := state.velocity
-		into[at] = v.x
-		into[at + 1] = v.z
-		into[at + 2] = state.mode
-		into[at + 3] = state.crouch_fraction
-		into[at + 4] = state.slide_time
-		into[at + 5] = state.wall_run_time
-		into[at + 6] = 1.0 if state.sprinting else 0.0
-	else:
-		batch.post_row(row, into, at)
-	into[at + 7] = _posture_tick
-	into[at + 8] = health.last_damage_tick if health != null else -1
-	into[at + 9] = arsenal.tick_rate if arsenal != null else 0
-
-
 ## [method _idle_posture]'s context, refilled each idle tick: a new one per idle player per tick cost
 ## an allocation of 21 fields and a dictionary. A behaviour's tick only reads it.
 var _posture_ctx := GSWeaponContext.new()
@@ -89,12 +69,6 @@ var _posture_ctx := GSWeaponContext.new()
 ## player with only its protection bookkeeping, skipping the calls that would find nothing to do (bit for bit:
 ## [code]headless_post_outcome_parity[/code]); 0 posts every outcome through the full path.
 static var post_outcome_fast := true
-
-
-## Cvar [code]fc_post_rows_lean[/code]: 1 keeps FcGame's post-lane rows at their largest size across ticks (written in
-## place) and posts the flush's idle outcomes in its loop (no call per idle row); 0 appends and clears every flush and posts
-## each row by a call. Bit for bit (headless_post_outcome_parity).
-static var post_rows_lean := true
 
 
 ## Cvar [code]fc_walk_lean[/code]: 1 finishes a settled row on a short path (gs-sim's) and refills one context per

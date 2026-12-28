@@ -283,24 +283,12 @@ var _walk_rows := preload("fc_walk_rows.gd").new()
 var _walk_held := preload("fc_walk_held.gd").new()
 ## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
-## The batched loop's idle weapon ticks waiting on one gs-sim posture call ([method _flush_posts]): its
-## `GSSimPlayerPost`, the input rows (10 floats each) and each one's player, id and move command.
+## The posture step the idle players' flush runs ([method _flush_posts]): a `GSSimPlayerPost` or the tick's own.
 var _post_native: Object = null
 ## Which batched players are clear of the map's volumes this tick.
 var _volume_pre := preload("fc_volume_prefilter.gd").new()
-var _post_in := PackedFloat64Array()
-var _post_players: Array[FcPlayer] = []
-var _post_ids := PackedInt64Array()
-var _post_moves: Array[GSFpsCommand] = []
-## How many of the rows above wait ([member FcPlayer.post_rows_lean] keeps the arrays at their largest size across ticks).
-var _post_count := 0
-## The idle weapons' native step: its runner, what it is handed (one entry per posted player) and each one's outcome.
-var _idle_batch: RefCounted = GSNativeHooks.make(&"GSSimRigIdle", "idle and cooling server weapons do not tick")
-var _idle_rigs: Array = []
-var _idle_commands: Array = []
-var _idle_ticks := PackedInt64Array()
-var _idle_cooling := PackedByteArray()
-var _idle_outs: Array[GSWeaponOutcome] = []
+## The idle players waiting on it, their weapons' step and every weapon outcome's post (fc_game_idle.gd).
+var _posts: RefCounted = GSNativeHooks.make(&"GSSimFcPosts", "server weapons do not tick and nothing is shot")
 var _demo_gated := false
 ## Whether this batched tick's players hand their move to the surf rides' [code]after[/code]: the tick's
 ## [code]begin_tick[/code] answered true, or the lean tick is off and each player syncs on its own.

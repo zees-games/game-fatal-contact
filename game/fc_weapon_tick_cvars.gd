@@ -14,11 +14,6 @@ static func add_to(m: GSModule) -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcPlayer.post_outcome_fast = new_value.to_float() >= 0.5)
-	m.add_cvar("fc_post_rows_lean", "1" if FcPlayer.post_rows_lean else "0",
-		"1: the tick's post lane keeps its row arrays across ticks and posts idle outcomes in its loop (bit for bit); 0: rows appended and cleared each flush, each outcome posted by a call",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcPlayer.post_rows_lean = new_value.to_float() >= 0.5)
 	m.add_cvar("fc_walk_lean", "1" if FcPlayer.walk_lean else "0",
 		"1: a settled player's turn ends on a short path and a full weapon tick refills one context per player (same states to the bit); 0: the whole finish and a new context",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

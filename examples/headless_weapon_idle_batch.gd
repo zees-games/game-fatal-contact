@@ -18,23 +18,6 @@ const SECTIONS := 1
 const CHECKS := 5
 
 
-## Stands in front of the native step: counts what it ended, or declines every rig when [member inner] is null.
-class Counted extends RefCounted:
-	var inner: RefCounted
-	var ended := 0
-
-
-	func run(rigs: Array, commands: Array, ticks: PackedInt64Array, cooling: PackedByteArray, rows: PackedFloat64Array, stride: int,
-			gate: bool) -> Array:
-		if inner == null:
-			var none: Array = []
-			none.resize(rigs.size())
-			return none
-		var out: Array = inner.call(&"run", rigs, commands, ticks, cooling, rows, stride, gate)
-		ended += out.size() - out.count(null)
-		return out
-
-
 var _entered := 0
 var _completed := 0
 
@@ -76,9 +59,7 @@ func _play(native: bool) -> Array:
 	game.headless = true
 	game.is_authority = true
 	game.register_service = false
-	var counted := Counted.new()
-	counted.inner = game._idle_batch if native else null
-	game._idle_batch = counted
+	game._posts.lane = native
 	add_child(game)
 	var _setup := game.setup(FcMap.dm_box())
 	game.match_node.rules.warmup_sec = 0.0
@@ -121,8 +102,9 @@ func _play(native: bool) -> Array:
 		# One physics step every 8 ticks, never "a frame" (headless_botthreads says why).
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
+	var ended: int = game._posts.stepped()
 	remove_child(game)
 	game.queue_free()
 	await get_tree().process_frame
-	return [digests, kills[0], counted.ended]
+	return [digests, kills[0], ended]
 
