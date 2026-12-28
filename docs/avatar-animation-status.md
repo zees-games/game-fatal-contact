@@ -24,7 +24,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Idle | not ready | no visible breathing or motion between samples; rifle at the chest, clear of the face (current-main gallery) | arms, body |
+| Idle | not ready | live match on staging 2026-12-28 (9 s, front and side): breathing cannot be seen; only a slow weight sway (shoulders and head move about 4 cm). Rifle at the chest, clear of the face. Follow and first-person views not looked at. A visible breath needs a shoulder rise in gs-sim-figure `secondary.rs` (it only pitches the spine by 2 degrees) | arms, body |
 | Walk | not ready | legs cycle, upper body and arms frozen | arms, body, legs |
 | Run | not ready | upper body frozen; planted feet slide 1.2 to 2.0 m/s (measured); hips never twist or sway | legs, body |
 | Back pedal | not ready | reads as a forward run; feet slide (measured) | legs |
@@ -51,7 +51,7 @@ Across rows with a gun, the upper body does not follow the legs, and bots move i
 
 | Animation | Verdict | Defect | Lane |
 | --- | --- | --- | --- |
-| Hit reaction | not ready | was not perceptible; with the native head snap (branch anim-react2, gallery frames) the chin jerks up and back and the gun holds still; torso motion unchanged; not seen in a live match or from the side and back | body |
+| Hit reaction | not ready | fixed 2026-12-28: a connected client never played it (no `GSHealth.damaged` there; `FcHurtVoices` now calls `flinch_seen`). Live match, standing rifle: in front view the head snaps back and the gun jerks, in follow view a small body jolt; unchanged tree shows nothing. The shoulder shrug cannot be told apart from the flinch. Side view blocked by HUD text and a second bot; moving, other weapons and hit direction not looked at | body |
 | Death, live match | not ready | ragdoll works (seen on a second bot at the frame edge in `hit_follow`, 3090 Ti set: collapses at the knees, drops the gun, lies), not filmed close up: the `death` clip's cameras follow the victim to its respawn | body |
 | Ragdoll (gallery) | not ready | falls and lies on its back, but the gun stays glued to the hand and the legs stay straight with no crumple; the live fall above does not show either defect | body |
 | Gibs | not ready | branch anim-react2, gallery frames: the black capsule piece is gone and the piece cuts are lidded; an arm piece still flies beside the head (reads as a stray hand); the body stump has no cap; a body with a material override stays hollow | body |

@@ -101,7 +101,17 @@ func is_alive() -> bool:
 
 ## The body flinches on a hit that leaves the player alive, so a third-person view shows it.
 func _on_damaged(_damage: GSDamage) -> void:
+	_told_of_damage = true
 	if figure != null and is_alive():
+		figure.flinch()
+
+## This end resolves the damage itself and hears [signal GSHealth.damaged], so a seen health drop is not a second flinch.
+var _told_of_damage := false
+
+## [FcHurtVoices] saw this body lose health. A connected client's copy of a player is told no other way.
+# hot-script: hook only the turn a body is seen to lose health
+func flinch_seen() -> void:
+	if not _told_of_damage and figure != null and is_alive():
 		figure.flinch()
 
 func make_dead() -> void:

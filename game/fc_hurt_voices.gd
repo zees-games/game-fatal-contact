@@ -85,14 +85,18 @@ func look() -> void:
 	if game == null or _native == null:
 		return
 	var rules: Object = game.get(&"hurt_rules")
-	if not rules.voice:
-		_native.call(&"forget")
-		return
 	var people: Array = game.call(&"players")
 	var mine: Object = local_fn.call() if local_fn.is_valid() else null
-	var drops: PackedFloat64Array = _native.call(&"drops", people, mine, rules.others, rules.min_damage)
+	# Everybody, whatever the voice rules say: the drop is also how a connected client's bodies flinch.
+	var drops: PackedFloat64Array = _native.call(&"drops", people, mine, true, 0.0)
 	for at in range(0, drops.size(), CrowdLook.STRIDE):
-		_grunt(people[int(drops[at])], drops[at + 1], drops[at + 2] > 0.0, drops[at + 3] > 0.0)
+		var player: Object = people[int(drops[at])]
+		var lethal := drops[at + 2] > 0.0
+		var own := drops[at + 3] > 0.0
+		if not lethal and player.has_method(&"flinch_seen"):  # perf-lint: allow dynamic_call only the players who lost health
+			player.call(&"flinch_seen")  # perf-lint: allow dynamic_call only the players who lost health
+		if own or rules.others:
+			_grunt(player, drops[at + 1], lethal, own)
 
 
 func _grunt(player: Object, amount: float, lethal: bool, own: bool) -> void:

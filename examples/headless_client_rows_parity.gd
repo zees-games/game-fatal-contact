@@ -13,7 +13,7 @@ const FLIGHT_FRAMES := 40
 const FRAMES := 90
 
 const SECTIONS := 3
-const CHECKS := 10
+const CHECKS := 11
 
 var _entered := 0
 var _completed := 0
@@ -129,8 +129,11 @@ class _HurtBody:
 	var player_id := 0
 	var health := _Hurt.new()
 	var avatar: GSAvatar = null
+	var flinches := 0
 	func is_alive() -> bool:
 		return health.health > 0.0
+	func flinch_seen() -> void:
+		flinches += 1
 
 
 class _HurtGame:
@@ -164,29 +167,30 @@ func _test_hurt_looks() -> void:
 	rng.seed = 3
 	var want: Array[String] = []
 	var kept := {}
+	var flinched := 0
 	for turn in 200:
 		var others := turn % 40 < 30
-		var voiced := turn % 50 != 49
-		game.hurt_rules.set(&"voice", voiced)
 		game.hurt_rules.set(&"others", others)
 		for body in game.people:
 			if rng.randf() < 0.3:
 				body.health.health = maxf(rng.randf_range(-20.0, 100.0), 0.0)
 		ear.look()
-		if not voiced:
-			kept.clear()
-			continue
 		for i in game.people.size():
 			var body: _HurtBody = game.people[i]
-			if i != 2 and not others:
-				continue
 			var now: float = body.health.health if body.is_alive() else 0.0
 			var fell: float = float(kept.get(i, now)) - now
 			kept[i] = now
-			if fell >= maxf(game.hurt_rules.min_damage, 0.01):
+			# Every fall a body lives through flinches it, whatever the voice rules say.
+			if fell >= 0.01 and now > 0.0:
+				flinched += 1
+			if fell >= 0.01 and (i == 2 or others):
 				want.append("%d %s %s %s" % [body.player_id, fell, now <= 0.0, i == 2])
 	_check(ear.heard.size() > 50, "falls in health are heard", str(ear.heard.size()))
 	_check(ear.heard == want, "exactly the ones that happened")
+	var seen := 0
+	for body in game.people:
+		seen += body.flinches
+	_check(flinched > 50 and seen == flinched, "every body that lived through a fall flinched", "%d of %d" % [seen, flinched])
 	_check(ear.heard.any(func(line: String) -> bool: return line.ends_with("true")), "your own among them")
 	ear.free()
 	for body in game.people:
