@@ -352,6 +352,7 @@ func _apply_loadout_deferred(id: int) -> void:
 
 ## gs-match drains its respawn queue only in a countdown or a live round, so a player who died while the match was still
 ## waiting for players stayed dead for good.
+# native-twin: GSSimFcTickGame.respawn_in_warmup
 func _respawn_in_warmup() -> void:
 	if _tick_walks != null:
 		_tick_walks.respawn_in_warmup(self, GSMatch.State.WARMUP)

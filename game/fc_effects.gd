@@ -59,6 +59,8 @@ var manager: GSEffectManager = null
 var _speeds: Object = FcSideLoops.make_native(&"GSSimFcMoveSpeed", &"apply")
 
 
+static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
+
 func setup() -> GSResult:
 	if game == null:
 		return GSResult.fail(GSError.CODE_STATE, "FcEffects needs a game.")
@@ -273,16 +275,10 @@ func has(id: StringName, entity: int) -> bool:
 	return manager != null and manager.has(entity, id)
 
 
+# native-twin: GSSimFcClientBits.effects
 func tick(_delta: float) -> void:
-	if manager == null:
-		return
 	# Sub-spans of the sim host's w_effects (`--sim_sections 2`).
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	manager.advance(game.current_tick())
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ef_advance", t_lap)
-	if _speeds != null:
-		_speeds.apply(game, manager, game.player_ids(), FcSideLoops.speed_writes)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"ef_move", t_lap)
+	_client_bits.effects(self, FcFrameProbe if FcFrameProbe.fine else null, FcSideLoops.speed_writes)
 
 
 func _on_damaged(entity: int, amount: float, type: StringName, source: int) -> void:

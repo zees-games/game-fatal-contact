@@ -60,21 +60,15 @@ static func every_for_hz(hz: float, tick_rate: int) -> int:
 
 
 ## [move, fire] for [param bot] this tick.
+# native-twin: GSSimFcBotTick.think_one
 static func think(game: Object, bot: FcPlayer, mind: Mind, tick: int, tick_rate: float) -> Array[Object]:
-	if game == null or bot == null:
-		return [GSFpsCommand.new(), GSWeaponCommand.new()]
-	var bots: Array[FcPlayer] = [bot]
-	var minds: Array[Mind] = [mind]
-	var made: Array[Object] = []
-	made.assign(FcBotThreads.think_all(game, bots, minds, tick, tick_rate)[0])
-	return made
+	return FcBotThreads._tick_native().think_one(game, bot, mind, tick, tick_rate)
 
 
 ## Still commands for [param mind]: a bot gs-sim could not press for, or one waiting for its brain.
+# native-twin: GSSimFcBotTick.stand_one
 static func stand(mind: Mind) -> Array[Object]:
-	var made := _out_pair(mind)
-	_clear(made[0], made[1])
-	return made
+	return FcBotThreads._tick_native().stand_one(mind)
 
 
 ## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
@@ -144,18 +138,6 @@ static func _out_pair(mind: Mind) -> Array[Object]:
 	if mind.out.is_empty():
 		mind.out = [GSFpsCommand.new(), GSWeaponCommand.new()]
 	return mind.out
-
-
-## [param move] and [param fire] as new commands are.
-static func _clear(move: GSFpsCommand, fire: GSWeaponCommand) -> void:
-	move.move = Vector2.ZERO
-	move.yaw = 0.0
-	move.pitch = 0.0
-	move.buttons = 0
-	fire.slot = 0
-	fire.buttons = 0
-	fire.yaw = 0.0
-	fire.pitch = 0.0
 
 
 ## Forgets a bot that left, so its brain is not told about hits any more.

@@ -95,6 +95,7 @@ static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Obje
 	return lib.call(&"keep_hands", wearers, armed, guns) # perf-lint: allow dynamic_call an optional native class
 
 
+# native-twin: GSSimParachute.fly
 func _simulate(state: GSFpsState, command: GSFpsCommand, delta: float, motor: GSFpsMotor) -> void:
 	var lib := native()
 	if lib != null:

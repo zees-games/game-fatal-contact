@@ -29,5 +29,6 @@ static var taker: Object = null
 
 
 ## The state [member held] has for this bot back in these fields, and none held.
+# native-twin: GSSimFcBotTick.take_back
 func take_back() -> void:
 	taker.take_back(self)

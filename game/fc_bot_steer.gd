@@ -10,6 +10,7 @@ static var _chores: Object = null
 
 ## A bot held still (a countdown, the match end, an admin's freeze) pushes and does not move: twice a second its brain
 ## forgets that, or every held bot reported itself stranded and was respawned under the match-end scoreboard.
+# native-twin: GSSimFcChores.rest_held
 static func rest_held(players: Array[FcPlayer], minds: Array[Mind], tick: int, tick_rate: int) -> void:
 	if tick % maxi(1, tick_rate >> 1) != 0:
 		return

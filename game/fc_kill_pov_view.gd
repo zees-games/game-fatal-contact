@@ -57,6 +57,8 @@ var kill_weapon: StringName = &"":
 		kill_weapon = value if value != &"" and AwWeaponArtTable.table().get(value) is AwWeaponVisual else &""
 
 
+static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
+
 func _init() -> void:
 	layer = 4
 
@@ -625,10 +627,9 @@ func _hold_gun(handle: float) -> void:
 
 ## The rounds fired since the last frame.
 # hot-script: hook gs-sim's frame calls it only when the recorded fire count moved
+# native-twin: GSSimFcClientBits.fire
 func _fire(aux: PackedFloat32Array, cam: Camera3D, delta: float) -> void:
-	for outcome in recoil.shots(aux, delta):
-		if not _gun_other:
-			_fired(_gun_id, outcome, cam)
+	_client_bits.fire(self, aux, cam, delta)
 
 
 ## The ammunition line, empty without [param any].
@@ -662,45 +663,9 @@ func _fire_fx(id: StringName, outcome: GSWeaponOutcome, cam: Camera3D) -> void:
 
 
 ## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.
+# native-twin: GSSimFcClientBits.end_view
 func _end() -> void:
-	if _live(hands):
-		if hands.has_signal(&"hands_reached") and hands.hands_reached.is_connected(_on_hands):
-			hands.hands_reached.disconnect(_on_hands)
-		_park_rig(hands)
-	hands = null
-	if _live(arms):
-		# Outside the tree, as a spare rig waits ([method _exit_tree] frees it).
-		if arms.get_parent() != null:
-			arms.get_parent().remove_child(arms)
-		arms.visible = false
-		# Drop the grip so the next kill refits (and stays hidden until fitted) instead of reusing a stale fit.
-		arms.set_held(null)
-		_park_arms(_arms_key, arms)
-	arms = null
-	_arms_key = ""
-	_grip = null
-	if _screen != null:
-		_screen.reset()
-	if _live(flashes):
-		flashes.stop_flashes()
-		if flashes.get_parent() != null:
-			flashes.get_parent().remove_child(flashes)
-		if _live(_spare_fx) or not is_inside_tree():
-			flashes.queue_free()
-		else:
-			add_child(flashes)
-			_spare_fx = flashes
-	flashes = null
-	if _live(crosshair):
-		crosshair.visible = false
-		_spare_crosshair = crosshair
-	crosshair = null
-	if _live(label):
-		label.visible = false
-		_spare_label = label
-	label = null
-	KillPov.mark_replay_camera(_camera, false)
-	_camera = null
+	_client_bits.end_view(self, KillPov)
 
 
 ## Puts the killer's screen under [param parent] and hands it to a kill view or killcam host as its `present_fn`.

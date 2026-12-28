@@ -47,6 +47,7 @@ static func _ready_native() -> Object:
 
 ## Writes what the thinks made ([param made_all]: a [code][move, fire][/code] per bot) to [param nets], turned as [method driven]
 ## turns them, in one gs-sim call. False with nothing written when there are no pairs to turn.
+# native-twin: GSSimBotSpacing.drive_made
 static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], made_all: Array) -> bool:  # perf-lint: allow untyped_array the thinks' own [move, fire] pairs
 	if made_all.is_empty():
 		return false
@@ -61,6 +62,7 @@ static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], 
 
 ## [method turn] over the server's driven bots: [param nets] hold each one's last_move, in [param bots]' order.
 ## A bot's command is decided on the server's present, so its view lag and bracket are cleared here too.
+# native-twin: GSSimBotSpacing.drive
 static func driven(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet]) -> void:
 	var native := _ready_native()
 	if native != null and native.drive(game, bots, bots, nets, _turned, radius, spacing.weight) >= 0:
@@ -68,6 +70,7 @@ static func driven(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet]
 
 
 ## [param moves] (one per bot of [param bots]) with the crowded ones replaced by a turned copy.
+# native-twin: GSSimBotSpacing.turn
 static func turn(game: Object, bots: Array[FcPlayer], moves: Array[GSFpsCommand]) -> void:
 	if radius <= 0.0 or bots.is_empty():
 		return

@@ -12,6 +12,8 @@ static var post_outcome_shots := 0
 ## outcome does to its player, and the idle weapons' step: gs-sim's `GSSimFcPosts` ([member _posts]) runs all of it.
 
 
+static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
+
 ## What a player's weapon tick did: its shots, its protection and the horde's and rockets' share. With [member
 ## FcPlayer.post_outcome_fast] an empty outcome of an unprotected player only clears its protection record. A class that
 ## overrides this is asked for every outcome.
@@ -19,10 +21,9 @@ func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWea
 	_count_posts(_posts.post(self, id, player, move, outcome, shots, FcPlayer.post_outcome_fast))
 
 
+# native-twin: GSSimFcClientBits.count_posts
 func _count_posts(posted: PackedInt64Array) -> void:
-	post_outcome_fast_count += posted[0]
-	post_outcome_full_count += posted[1]
-	post_outcome_shots += posted[2]
+	_client_bits.count_posts(self, posted)
 
 
 ## The waiting idle players' posture rows, each one's weapon tick, then the outcomes in roster order, in one gs-sim call.

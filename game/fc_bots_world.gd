@@ -48,7 +48,6 @@ const WORLD_META := &"fc_bot_world"
 
 
 
-
 ## Height of the eye and of a target's chest above its feet, metres.
 const EYE := 1.6
 const CHEST := 1.25
@@ -103,7 +102,6 @@ class Mind:
 	var t_me: GSBotContact = null
 	var t_world: Object = null
 	var t_intent: GSBotIntent = null
-
 
 
 ## Think-rate staggering (cvar `bot_think_every`, `bot_think_near`). A bot with no enemy within [member think_near] metres, no target, no ride, no throw, a plain walk and nothing pressed runs its brain one tick in
@@ -176,6 +174,7 @@ class World:
 	var clock_shift: float = 0.0
 	var tick_rate: float = float(FcContent.TICK_RATE)
 	static var style_classes := FcModern.register_modern(STYLE_CLASS)
+	static var _bits: Object = ClassDB.instantiate(&"GSSimFcWorldBits")
 	## Whether this build's gs-bot gathers attackers on a long route ([constant MUSTER_LEVEL]); asked once per world.
 	var _musters: bool = GSAddonApi.build_level("gs_bot") >= MUSTER_LEVEL
 	var _waypoints_tick: int = -1
@@ -284,24 +283,14 @@ class World:
 		_native_tick().refresh_world(self, tick, rate)
 
 	## A weapon's style class: its id (with or without a pack's `aw_` prefix) in [constant STYLE_CLASS], else its tags.
+	# native-twin: GSSimFcWorldBits.class_of
 	static func _class_of(def: GSWeaponDef) -> StringName:
-		var id := String(def.id)
-		var known: Variant = style_classes.get(StringName(id.trim_prefix("aw_")))
-		if known != null:
-			return known
-		if def.tags.has(&"melee"):
-			return &"melee"
-		if def.tags.has(&"scoped"):
-			return &"sniper"
-		if def.tags.has(&"thrown") or def.tags.has(&"grenade"):
-			return &"throw"
-		return &"rifle" if def.tags.has(&"automatic") else &""
+		return _bits.class_of(def, style_classes)
 
 	## Arsenal of any player: its catalogue knows every weapon lying about.
+	# native-twin: GSSimFcWorldBits.any_arsenal
 	static func _any_arsenal(g: Object) -> Object:
-		for p: FcPlayer in g.call("players"):
-			return p.arsenal
-		return null
+		return _bits.any_arsenal(g)
 
 	## Seconds of the world's tick, in the game's clock.
 	func now() -> float:
@@ -320,11 +309,7 @@ class World:
 		return contact(id) if is_same(all, _contacts) or (all.is_empty() and table() != null) else GSBotWorld.find(all, id)
 
 	const SPAWN_THINNING := 25.0
-	static func _near_any(points: PackedVector3Array, at: Vector3, within: float) -> bool:
-		for point in points:
-			if point.distance_to(at) < within:
-				return true
-		return false
+
 
 	## Spawns and landings, repeated where people stand once the game has recorded enough of it.
 	func waypoints() -> PackedVector3Array:
@@ -341,20 +326,11 @@ class World:
 		var stats: Variant = game.get("demo_stats")
 		return (stats as Object).call(&"weight_waypoints", _waypoints_held) if stats is Object else _waypoints_held
 
+	# native-twin: GSSimFcWorldBits.places
 	func _places() -> PackedVector3Array:
-		var out := PackedVector3Array()
-		var map: Variant = game.get("map")
-		var spawns: Array = (map as Object).get("spawns") if map is Object else []
-		var surf := surf_for_map()
-		for spawn: Transform3D in spawns:
-			# A combat surf map has dozens of spawns on one platform (surf_snipers_island: 48); each as a waypoint outweighed the few landings and ramp starts a ride is taken from, and the bots never rode.
-			# With ride edges linked, spawns closer than this to one kept are one place.
-			if surf != null and out.size() > 0 and _near_any(out, spawn.origin, SPAWN_THINNING):
-				continue
-			out.append(spawn.origin)
-		if surf != null:
-			out.append_array(surf.call(&"landing_points"))
-		return out
+		# A combat surf map has dozens of spawns on one platform (surf_snipers_island: 48); each as a waypoint outweighed the few landings and ramp starts a ride is taken from, and the bots never rode.
+		# With ride edges linked, spawns closer than this to one kept are one place.
+		return _bits.places(self, SPAWN_THINNING)
 
 	## The nearest standable point of the mesh, for a bot that cannot free itself; INF off it.
 	func _walkable_near(at: Vector3) -> Vector3:
@@ -374,39 +350,23 @@ class World:
 		if t_lap != 0: FcFrameProbe.lap(&"bot_proj_speed", t_lap)
 		return speed
 
+	# native-twin: GSSimFcWorldBits.projectile_speed
 	func _projectile_speed(shooter: GSBotContact) -> float:
-		return _projectile_speed_of(_players.get(shooter.id) if shooter != null else null)
+		return _bits.projectile_speed(self, shooter, PROJECTILE_BEHAVIOUR)
 
+	# native-twin: GSSimFcWorldBits.speed_of
 	func _projectile_speed_of(p: FcPlayer) -> float:
-		var tuning := _projectile_tuning_of(p)
-		return tuning.speed if tuning != null else 0.0
+		return _bits.speed_of(self, p, PROJECTILE_BEHAVIOUR)
 
 	## [param p]'s held weapon's ballistics when what it shoots takes time to arrive, else null.
+	# native-twin: GSSimFcWorldBits.tuning_of
 	func _projectile_tuning_of(p: FcPlayer) -> GSWeaponBallistics:
-		var def: GSWeaponDef = p.arsenal.current_def() if p != null and p.arsenal != null else null
-		if def == null:
-			return null
-		# The path test once per definition: it was most of the cost.
-		var shoots: Variant = _projectile_def.get(def)
-		if shoots == null:
-			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR) or _make_lead(def)
-			_projectile_def[def] = shoots
-		if not shoots or not (def.tuning is GSWeaponBallistics):
-			return null
-		return _leads.get(def, def.tuning)
+		return _bits.tuning_of(self, p, PROJECTILE_BEHAVIOUR)
 
 	## Every shot is a sound; a swing or a throw is a quieter one.
+	# native-twin: GSSimFcWorldBits.hear_player
 	func _hear_player(p: Object) -> void:
-		if not (p is FcPlayer) or p.has_meta(&"fc_bot_heard"):
-			return
-		p.set_meta(&"fc_bot_heard", true)
-		var body := p as FcPlayer
-		body.used.connect(func(outcome: GSWeaponOutcome) -> void:
-			if outcome == null or not outcome.used:
-				return
-			var loud := 1.0 if not outcome.shots.is_empty() or not outcome.spawns.is_empty() else 0.3
-			emit_sound(body.muzzle_position(), loud, body.player_id, now())
-		)
+		_bits.hear_player(self, p)
 
 	func _on_hit(attacker: int, victim: int, _amount: float, _point: Vector3, _headshot: bool, _lethal: bool) -> void:
 		var brain: GSBotBrain = brains.get(victim)

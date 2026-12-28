@@ -12,6 +12,8 @@ const _ClientRender := preload("res://addons/gs_game/runtime/gs_game_client_rend
 ## The saved settings, read again before the presentation exists, that [method _apply_render_quality_early] follows until [method _follow_render_quality] hands the quality to the real ones.
 var _early_settings: GSSettingsManager
 
+static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
+
 func _render_defaults() -> void:
 	if float(_RenderQuality.values[&"r_sun_shadow_splits"]) < 0.0:
 		_RenderQuality.values[&"r_sun_shadow_splits"] = SUN_SHADOW_SPLITS
@@ -613,14 +615,9 @@ const TagRules := preload("fc_name_tag_rules.gd")
 const KillPovRules := preload("fc_kill_pov.gd")
 
 ## `cl_respawn_jump_gate` (default 1): Space held through a death does not jump on the respawn.
+# native-twin: GSSimFcClientBits.gate_jump
 func _gate_jump_after_death(move: GSFpsCommand) -> void:
-	var on := presentation == null or presentation.settings == null \
-		or presentation.settings.get_bool(&"respawn_jump_gate", true)
-	var away := player != null and (not player.is_alive() \
-		or (killcam != null and killcam.is_playing()) \
-		or (killview != null and killview.is_active()))
-	if _fire_keys != null:
-		_fire_keys.gate(move, away, on and player != null)
+	_client_bits.gate_jump(self, move)
 
 func _physics_step(delta: float) -> void:
 	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
