@@ -361,7 +361,7 @@ func _miss_classes() -> void:
 				_game._unlag_rewind(float(_game.current_tick()) - 8.0)
 				moved += _game._unlag_moved.size()
 			var before: Dictionary = _game.shot_stats.row(ids[n]).duplicate()
-			_game.shot_stats._resolved(shot)
+			_game.shot_stats._file(shot)
 			var want := _miss_class(shot)
 			got[want] += 1
 			if int(_game.shot_stats.row(ids[n])[want]) != int(before[want]) + 1:

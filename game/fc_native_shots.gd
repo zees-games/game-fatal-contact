@@ -119,21 +119,6 @@ func sets_near(point: Vector3, out: Array[GSHitboxSet]) -> void:
 		out.append(_sets[i])
 
 
-## Whether [method nearest_to_line] can answer for [param shot]: the native path just traced it, over live nodes.
-func measures(shot: GSShot) -> bool:
-	return _nodes_ok and _shot_ok and shot == _synced_shot
-
-
-## The GSSimShots behind [method nearest_to_line], for a library class that measures by itself.
-func library() -> Object:
-	return _native
-
-
-## `[entity, lateral, along]` of the living player nearest the line of a shot, where they stand now; empty for nobody.
-func nearest_to_line(origin: Vector3, direction: Vector3, chest: Vector3, attacker: int) -> PackedFloat64Array:
-	return _native.call(&"nearest_to_line", origin, direction, chest, attacker)
-
-
 func trace_pellet(shot: GSShot, pellet: int, type: GSDamageType, pen: GSPenetration, excluded: Array) -> void:
 	FcNativePhases.tally(FcNativePhases.SHOTS, _native != null)
 	if _native == null:

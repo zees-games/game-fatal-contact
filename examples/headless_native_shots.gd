@@ -508,12 +508,12 @@ func _at_the_muzzle() -> void:
 	_completed += 1
 
 
-## Why a shot missed (fc_shot_stats.gd): the nearest living player to its line, from the library against the script's loop.
+## Why a shot missed (fc_shot_stats.gd): every class is filed, and never against the dead.
 func _misses() -> void:
 	_section("the class of a miss, one player dead")
 	if _skip != "":
-		_check(false, "misses: native and script file every shot the same", _skip)
-		_check(false, "misses: every class was seen, measured natively", _skip)
+		_check(false, "misses: nobody dead or shooting is named", _skip)
+		_check(false, "misses: every class was seen", _skip)
 		_completed += 1
 		return
 	var combat := _game.combat
@@ -526,8 +526,7 @@ func _misses() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 23
 	var stats := _game.shot_stats
-	var diff := ""
-	var measured := 0
+	var wrong := 0
 	var classes := {}
 	for n in 400:
 		var attacker: int = [SHOOTER, STANDING, BEHIND][n % 3]
@@ -546,30 +545,23 @@ func _misses() -> void:
 			shot.impacts.clear()
 			for pellet: Vector3 in shot.pellets:
 				shot.impacts.append(origin + pellet)
-		measured += 1 if _native.measures(shot) else 0
-		var native := _miss_of(stats, shot)
-		_game._native_tracer = null
-		var script := _miss_of(stats, shot)
-		_game._native_tracer = _native
-		classes[script[0]] = true
-		if native != script and diff == "":
-			diff = "shot %d: script %s vs native %s" % [n, var_to_str(script), var_to_str(native)]
+		var filed := _miss_of(stats, shot)
+		classes[filed[0]] = true
+		if filed[1] != null and int(filed[1]["victim"]) in [CROUCHED, attacker]:
+			wrong += 1
 	dead.health.alive = alive_was
 	combat._tracer = tracer_was
 	stats.reset()
-	_check(diff == "", "misses: native and script file every shot the same", diff)
-	_check(measured == 400 and classes.size() == 3 and stats._tally != null, "misses: every class was seen, measured natively and filed by the library tally",
-		"%d measured, classes %s, tally %s" % [measured, str(classes.keys()), stats._tally != null])
+	_check(wrong == 0, "misses: nobody dead or shooting is named", "%d wrong" % wrong)
+	_check(classes.size() == 3 and not classes.has("none"), "misses: every class was seen",
+		"classes %s" % str(classes.keys()))
 	_completed += 1
 
 
 ## [class, the on-line log entry or null] of [param shot] filed as a miss.
 static func _miss_of(stats: FcShotStats, shot: GSShot) -> Array:
 	stats.reset()
-	if stats._tally != null:
-		stats._file_miss(shot)
-	else:
-		stats._classify_miss(shot, stats.row(shot.attacker))
+	stats._file_miss(shot)
 	var row := stats.row(shot.attacker)
 	for kind: String in ["miss_aim", "miss_blocked", "miss_on_line"]:
 		if row[kind] == 1:
