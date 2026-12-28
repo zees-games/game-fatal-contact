@@ -447,6 +447,9 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			c.reload_turn = Vector3(-6.0, 26.0, 20.0)
 			c.swap_grip = Vector3(0.15, 0.46, -0.18)
 			c.swap_turn = Vector3(-50.0, 30.0, 0.0)
+			if c.id == &"rifle":
+				# The addon's rifle climbs 13 degrees a shot, which put a run aimed up at 22-23 degrees, the line it has to stay under.
+				c.kick_climb = 11.0
 		if kind != &"heavy" and kind != &"launcher":
 			# The chin is just over the shoulder: following the look further than this, an aim up stood the hands over the face.
 			c.set(&"pitch_up", STOCK_PITCH_UP_DEG)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build

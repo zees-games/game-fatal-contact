@@ -97,6 +97,9 @@ func validate() -> GSResult:
 ## How much wider and deeper than its natural proportions the drawn figure is, so its trunk fills the hull (1.2: the 72 unit body is 1.37 m, and the stock 1.8 m proportions drawn that small left the trunk about half the hull). 1 draws the body as modelled. Needs gs_player_char level 92; older addons ignore it.
 @export_range(0.5, 2.0, 0.01) var avatar_girth: float = 1.2
 
+## The addon's upper body shaping on the drawn figure (hip twist, roll and sway, strafe lean, head on the aim, steady chest, follow-through, per-figure variation). Off (the default) keeps the drawn shoulders inside the hit zones; on, some figures carry one out of them.
+@export var avatar_body_shaping: bool = false
+
 ## Team avatars: the body each side wears in a team mode, in team order (comma list; an empty entry leaves that side its own looks). Each is <id>.glb (web builds: <id>.webp.glb first) in team_body_dirs; a missing one falls back to the player's own look. The server's fc_team_avatars turns them on or off.
 @export var team_bodies: String = "fc_swat,fc_military"
 
