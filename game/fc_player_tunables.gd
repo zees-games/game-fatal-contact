@@ -25,7 +25,7 @@ const SHAPING_LEVEL := 233
 ## The addon's shaping members; 0 turns each off.
 const BODY_SHAPING: Array[StringName] = [
 	&"hip_twist_deg", &"hip_roll_deg", &"hip_sway_m", &"strafe_hip_deg", &"strafe_lean_deg",
-	&"head_aim", &"chest_steady", &"overlap", &"variation",
+	&"head_aim", &"chest_steady", &"overlap", &"variation", &"arm_swing_deg", &"elbow_swing",
 ]
 
 
