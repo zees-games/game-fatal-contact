@@ -18,7 +18,7 @@ const PHASES: Array[Dictionary] = [
 		["GSSimServerTick", "post_head"]]},
 	{"id": "mirror", "cvars": ["sv_trace_mirror"], "opt_in": true,
 		"classes": ["GSSimTraceMirror", "GSSimFpsBody"], "methods": [["GSSimFpsBody", "set_trace_mirror"]]},
-	{"id": "motor", "cvars": ["motor_native", "sv_native_motor_state", "motor_native_tick", "motor_native_full", "fc_hull_native",
+	{"id": "motor", "cvars": ["sv_native_motor_state", "fc_hull_native",
 		"fc_mechanics_native", "fc_tick_events"],
 		"classes": ["GSSimFpsBody", "GSSimMotorBatch"], "methods": []},
 	{"id": "bots", "cvars": ["bot_native", "bot_native_brain", "bot_native_sense", "bot_native_recall", "bot_native_roam", "bot_native_style", "bot_native_calm", "bot_native_fight", "bot_native_goal", "bot_native_body", "bot_native_walk", "bot_native_fetch", "bot_native_solver", "bot_native_mlp", "bot_native_pickup", "bot_native_drops",
@@ -31,9 +31,6 @@ const PHASES: Array[Dictionary] = [
 	{"id": "snapshots", "cvars": ["net_pack_native", "sv_native_snapshots", "sv_net_submit_batch", "sv_killview_native"],
 		"classes": ["GSSimFpsNetPack", "GSSimSnapshotCodec"], "methods": []},
 ]
-
-## Phase cvars whose gs-sim path is not 1, by what it is: `fc_tick_events` 1 is the script's own table.
-const NATIVE_LEVELS: Dictionary[String, int] = {"fc_tick_events": 2}
 
 ## The class every gs-sim build registers; without it the library is not loaded at all.
 const LIBRARY_PROBE := "GSSimFpsBody"
@@ -143,7 +140,7 @@ static func install(module: GSModule) -> GSConVar:
 	return master
 
 
-## Writes every registered phase cvar to its native level (1, or [constant NATIVE_LEVELS]) or 0 (off); the native paths
+## Writes every registered phase cvar to its native level (1) or 0 (off); the native paths
 ## still check their library at the call site, so on without it is the fallback, never an error.
 static func apply(console: GSConsole, on: bool) -> void:
 	for phase: Dictionary in PHASES:
@@ -154,7 +151,7 @@ static func apply(console: GSConsole, on: bool) -> void:
 				continue
 			var cvar: GSConVar = console.find_cvar(name)
 			if cvar != null:
-				cvar.force_set(str(NATIVE_LEVELS.get(name, 1)) if on else "0")
+				cvar.force_set("1" if on else "0")
 
 
 ## One row per phase: {id, status: "native" | "fallback" | "absent", reason}.
@@ -177,9 +174,8 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 		if cvar == null:
 			continue
 		present.append(cvar)
-		var level: int = NATIVE_LEVELS.get(name, 1)
-		if off.is_empty() and (not cvar.get_bool() or level > 1 and cvar.get_float() < level):
-			off = "%s %s" % [name, cvar.get_string() if level > 1 else "0"]
+		if off.is_empty() and not cvar.get_bool():
+			off = "%s 0" % name
 	var cvars: Array = phase["cvars"]
 	if present.is_empty():
 		return {"id": id, "status": "absent", "reason": "not in this build (no %s)" % cvars[0]}
@@ -206,8 +202,6 @@ static func _phase_row(console: GSConsole, phase: Dictionary, master_on: bool, l
 static func _runtime_off(id: String) -> String:
 	match id:
 		"motor":
-			if not GSFpsPhysicsBody.native_enabled:
-				return "GSFpsPhysicsBody.native_enabled"
 			var body: Script = GSFpsPhysicsBody
 			if body.has_method(&"native_tick_available") and not body.call(&"native_tick_available"):
 				return "GSFpsPhysicsBody.native_tick_available()"

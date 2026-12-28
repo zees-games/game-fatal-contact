@@ -139,7 +139,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--fastsense": FcBotBrain.fast_sense = args[i + 1] != "0"
 			"--hullgrid": FcHullGrid.enabled = args[i + 1] != "0"
 			"--hullfast": FcHullGrid.fast = args[i + 1] != "0"
-			"--worldcoarse": GSFpsFlatBody.world_coarse = args[i + 1] != "0"
 			"--hullverify": FcHullGrid.verify = args[i + 1] != "0"
 			"--hullnative": FcHullGrid.native = args[i + 1] != "0"
 			"--threads": FcBotThreads.threads = int(args[i + 1])
@@ -172,7 +171,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--sightgrid": FcBots.sight_grid = float(args[i + 1])
 			# --native-sight 0: bot sight rays through script, never gs-sim's native ray (the A/B of World.native_sight).
 			"--native-sight": FcBotsWorld.World.native_sight = args[i + 1] != "0"
-			"--motornative": GSFpsPhysicsBody.native_enabled = args[i + 1] != "0"
 			# --fine 1: FcFrameProbe.fine for the recording, so the sections split tick_players, bots and the world (laps).
 			"--fine": _fine = args[i + 1] != "0"
 			"--cellab": _cellab = int(args[i + 1])
@@ -350,7 +348,7 @@ func _report(extra: Dictionary) -> void:
 	out["over_budget_ticks"] = _over(budget_ms * 1000.0)
 	_spike_report(out)
 	out["native_scan"] = GSBotWorld.native_available()
-	out["motor_native"] = GSFpsPhysicsBody.native_enabled and ClassDB.class_exists(&"GSSimFpsBody")
+	out["motor_native"] = ClassDB.class_exists(&"GSSimFpsBody")
 	out.merge(extra)
 	out.merge(_ab_report())
 	out["idle_gate"] = GSWeaponBehaviour.idle_gate

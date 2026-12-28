@@ -16,7 +16,7 @@ const DrawCensus := preload("draw_census.gd")
 const CutsProbe := preload("cuts_probe.gd")
 const FirstUse := preload("perf_bench_first_use.gd")
 
-## The 16v16 benchmark: gs-game's GSGamePerfBench (flags, recording, sidecar; see it) on Fatal Contact's client. Windowed on a GPU box (tools/perf_bench.sh) or headless through hv: `godot --path . res://tools/perf_bench.tscn -- --map cp-orange-x3 --mode ctf --bots 31 --seconds 30`. Fatal Contact's flags: `--pilot 0`, `--pilot-view sweep` (the pilot's look turns through the whole compass instead of swaying on one wall: the owner's draw counts need it), `--pilot-view tour` (the pilot is teleported through the spawn points; offline only, a sim host's reconcile puts it back), `--pilot-view fixed` (the drawn camera is the bench's: every spawn point at eye height, one turn each, the whole pass as long as `--seconds`; draws repeat run to run, the perf gate's view), `--motor-us 1`, `--queries 1` (script query timers; native body off), `--ctl-us 1`, `--brain-us 1` (GSBotBrain.think phases, as brain.bb_*), `--max-steps N`, `--native-us 1`, `--batch 0` (`fc_motor_batch` off), `--hull-min N`, `--hull-scan 0` (`fc_hull_scan` off: the per-player hull gather), `--sim-host 1` (solo game as a loopback server; its cost is the `SIM_HOST` log lines; `--boot-map dm_box` boots there and times a menu map change to the map). `--ragdoll-native 0|1`: gs-player-char's ragdoll bone pose in gs-sim (GSSimRagdollPose) or script; without the library it is script either way (the sidecar's `ragdoll_native` says which ran). `--brain-native 0|1`: gs-bot's native mind (GSSimBotMind: aim, fight step, perception) off or on; without the gs-sim library it is script either way (the sidecar's `brain_native` says which ran). `--tier-idle-seen N`: ticks between thinks of an idle bot a person only sees (bot_tier_every_idle_seen; 1 is the old every tick).
+## The 16v16 benchmark: gs-game's GSGamePerfBench (flags, recording, sidecar; see it) on Fatal Contact's client. Windowed on a GPU box (tools/perf_bench.sh) or headless through hv: `godot --path . res://tools/perf_bench.tscn -- --map cp-orange-x3 --mode ctf --bots 31 --seconds 30`. Fatal Contact's flags: `--pilot 0`, `--pilot-view sweep` (the pilot's look turns through the whole compass instead of swaying on one wall: the owner's draw counts need it), `--pilot-view tour` (the pilot is teleported through the spawn points; offline only, a sim host's reconcile puts it back), `--pilot-view fixed` (the drawn camera is the bench's: every spawn point at eye height, one turn each, the whole pass as long as `--seconds`; draws repeat run to run, the perf gate's view), `--motor-us 1`, `--ctl-us 1`, `--brain-us 1` (GSBotBrain.think phases, as brain.bb_*), `--max-steps N`, `--native-us 1`, `--batch 0` (`fc_motor_batch` off), `--hull-min N`, `--hull-scan 0` (`fc_hull_scan` off: the per-player hull gather), `--sim-host 1` (solo game as a loopback server; its cost is the `SIM_HOST` log lines; `--boot-map dm_box` boots there and times a menu map change to the map). `--ragdoll-native 0|1`: gs-player-char's ragdoll bone pose in gs-sim (GSSimRagdollPose) or script; without the library it is script either way (the sidecar's `ragdoll_native` says which ran). `--brain-native 0|1`: gs-bot's native mind (GSSimBotMind: aim, fight step, perception) off or on; without the gs-sim library it is script either way (the sidecar's `brain_native` says which ran). `--tier-idle-seen N`: ticks between thinks of an idle bot a person only sees (bot_tier_every_idle_seen; 1 is the old every tick).
 ## `--sight-far M`, `--sight-far-reuse S`: bot sight LOD (bot_sight_far, bot_sight_far_reuse; default 20 m and 0.15 s, 0 turns it off). `--tier-body-near N`, `--tier-body-far N`: ticks between motor ticks of a coasting bot nobody sees (bot_tier_body_every_near/far; 1, the default, every tick). `--web-defaults 1`: the browser build's defaults (cl_remote_lod_every 8). Render knobs: `--res 1920x1080`, `--killcam-hz N`, `--killcam-crowd N` (cl_killcam_crowd; 0 never), `--lod-crowd N` (cl_remote_lod_crowd; 0 never), `--lod-scale F` (cl_remote_lod_scale), `--figure-lift-range M` (cl_figure_lift_range; 0 every frame), `--lod 0` (FcPlayer.present_lod_enabled off), `--anim-gate 0` (cl_remote_anim_gate off), `--occl 0` (cl_remote_occlusion off), `--carry 0` (AwWorldModel.person_carry off: the held gun's own kick and reload dip, no humanoid carry), `--world-shadow 0|1`, `--world-shadow-cell M` (r_world_shadow, r_world_shadow_cell), `--central-tick 0|1` (cl_held_central_tick), `--vis-mode both|pvs|occluders|off` (r_vis_mode: the map's PVS and baked occluders), `--figure-central-tick 0|1` (cl_figure_central_tick), `--ablate a,b` (after the warm-up: shadowcensus, smallcast, smallcast2, noshadow, nofx, nohud, nobots, no3d, norender, rstate). `--soak-every S` (`--soak-nodes N`, `--soak-orphans 1`): SOAK_CLIENT/SOAK_CLASSES/SOAK_TREE lines of this process's nodes (tools/soak_sampler.gd; tools/soak_curve.sh --client), `--obj-soak S` (non-node object census every S seconds, OBJECT_GROWTH at the end), `--census-every S` (`--census-top N`): a `census` line every S seconds of the recorded window, the draws and the geometry groups by triangles (tools/draw_census.gd), so a spike is caught as it happens. `--first-use 1` (gs-game's first-use rows): every weapon equipped, fired once cold and once warm, before the warm-up (offline only;
 ## `--first-use-only a,b` for some ids; `--first-use-spans 1`: the kill and death rows print the FcFrameProbe sections of every frame over 18 ms (SPANS lines); rows also: hit, kill, death, `reload ID` (`--first-use-reload 0` skips), a thrown weapon's shot over `--first-use-thrown-frames N` frames (default 240: the fuse and blast), `npc ID` and `npc kill ID` with a horde mode such as `--mode siege`); `--prewarm 0` skips the client's weapon warm-up, so `--ab DIR DIR::--prewarm 0 -- --first-use 1` prices it. `--proc-split 1`: the process phase split by wall clock and a census of what processes (tools/proc_split.gd); `--proc-ablate a,b --proc-slice N` (with --proc-split 1): each named group off for slices of N frames (default 40) between base slices, its ms/frame against them (tools/proc_slices.gd lists the groups; `own:<script>` / `sub:<script>` for one script's nodes). `--script-top N`: the N GDScript functions with the most self time in the report's script_functions (gs-profiler's profiler_script_top); needs the engine started with -d, which slows scripts, so read shares, not ms. `--lazy-models 1`: the client defers the models of weapons nobody carries until after the cover, as the web build does (FcClient defer_models_everywhere), and the bench does not read them all ahead, so `--first-use 1` prices those first equips. `--native-calls N`: the N gs_sim methods called most per frame over the recorded window (gs-profiler's GSProfilerNativeCalls; NATIVE_CALLS lines), to find many tiny script-to-Rust calls worth batching. `--warm-list 1`: after the first-use rows, a `WARM_LIST <path>` line for every script loaded so far that the cover warms anyway (GSCloudSliceLoader.cached_scripts; pack scripts and addon classes; tools/record_warm_list.sh turns them into warm.txt).
 
@@ -24,7 +24,6 @@ var _pilot := true
 var _motor_us := false
 ## Off by default: the script query timers switch the native body off, so every player would run the
 ## script collision path (about twice the motor cost) instead of the one a match really runs.
-var _queries := false
 var _native_us := false
 var _ctl_us := false
 var _brain_us := false
@@ -85,7 +84,6 @@ func _ready() -> void:
 	super()
 	_pilot = int(args.get("pilot", 1)) != 0
 	_motor_us = int(args.get("motor-us", 0)) != 0
-	_queries = int(args.get("queries", 0)) != 0
 	_ctl_us = int(args.get("ctl-us", 0)) != 0
 	_brain_us = int(args.get("brain-us", 0)) != 0
 	_weapon_us = int(args.get("weapon-us", 0)) != 0
@@ -504,8 +502,6 @@ func _record_begin() -> void:
 		add_child(_census)
 	_obj_soak = preload("perf_bench_profiler_readers.gd").object_soak(self, float(args.get("obj-soak", 0)), say)
 	if float(args.get("soak-every", 0)) > 0.0: add_child(preload("soak_sampler.gd").new().setup(float(args["soak-every"]), int(args.get("soak-nodes", 12)), say, int(args.get("soak-orphans", 0)) != 0, int(args.get("soak-depth", 3)), int(args.get("soak-owners", 0))))
-	GSFpsPhysicsBody.profile = _queries
-	GSFpsPhysicsBody.prof.fill(0)
 	# --ctl-us 1: the controller's phases alone, on whichever motor path runs (--motor-us forces the script one).
 	GSFpsController.phase_timers = _ctl_us
 	GSBotBrain.phase_timers = _brain_us
@@ -553,7 +549,6 @@ func _record_end() -> void:
 		for r: Dictionary in _sched[who]:
 			say("sched %s %s%s run %.2f rq %.2f vcs %.2f nvcs %.2f ms|n/frame" % [who, r.comm, " (main)" if r.main else "", r.run_ms, r.rq_wait_ms, r.vcs, r.nvcs])
 	FcFrameProbe.fine = false
-	GSFpsPhysicsBody.profile = false
 	GSFpsMotor.profile = false
 	GSFpsController.phase_timers = false
 	GSBotBrain.phase_timers = false
@@ -571,12 +566,6 @@ func _record_end() -> void:
 
 func _sidecar_extra(_game: Object) -> Dictionary:
 	var n := frames_recorded()
-	var pr := GSFpsPhysicsBody.prof
-	var queries := {}
-	var names := ["cast", "rest", "overlap", "ray"]
-	for i in names.size():
-		queries[names[i]] = {"per_frame": snappedf(pr[i * 2] / n, 0.01), "ms_per_frame": snappedf(pr[i * 2 + 1] / 1000.0 / n, 0.001),
-			"us_each": snappedf(float(pr[i * 2 + 1]) / maxf(pr[i * 2], 1.0), 0.01)}
 	var phases := {}
 	if _motor_us or _ctl_us:
 		# Totals over the recording in ms per frame; per player tick is these over arena.p_controller calls.
@@ -629,7 +618,7 @@ func _sidecar_extra(_game: Object) -> Dictionary:
 		hulls["batch"] = FcHullGrid.batch
 		hulls["batch_rows"] = FcHullGrid.batch_rows
 		hulls["batch_faults"] = FcHullGrid.batch_faults
-	return {"phases_ms_per_frame": phases, "weapon_us_per_call": weapon, "native": native, "hulls": hulls, "sim_host": _sim_host and client.get("_sim_host") != null, "sched": _sched, "net": FcNetContext.describe(client.get("bridge")), "pilot": _pilot, "pilot_view": String(args.get("pilot-view", "")) if _pilot else "", "brain_native": FcPlayerStack.brain_native(), "ragdoll_native": (GSPlayerRagdoll as Script).get(&"native_pose") == true and ClassDB.class_exists(&"GSSimRagdollPose"), "queries": _queries, "max_steps": _max_steps, "fine": _fine, "motor_queries": queries, "body_skipped": preload("../game/fc_player.gd").body_skipped, "tiers": preload("../game/fc_bots.gd").tiers.describe()}
+	return {"phases_ms_per_frame": phases, "weapon_us_per_call": weapon, "native": native, "hulls": hulls, "sim_host": _sim_host and client.get("_sim_host") != null, "sched": _sched, "net": FcNetContext.describe(client.get("bridge")), "pilot": _pilot, "pilot_view": String(args.get("pilot-view", "")) if _pilot else "", "brain_native": FcPlayerStack.brain_native(), "ragdoll_native": (GSPlayerRagdoll as Script).get(&"native_pose") == true and ClassDB.class_exists(&"GSSimRagdollPose"), "max_steps": _max_steps, "fine": _fine, "body_skipped": preload("../game/fc_player.gd").body_skipped, "tiers": preload("../game/fc_bots.gd").tiers.describe()}
 
 
 ## Casters by size: the census (`shadowcensus`) and the cuts `smallcast` (longest side < 0.6 m) and `smallcast2` (< 1.5 m).

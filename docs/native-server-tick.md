@@ -1,10 +1,10 @@
-The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a GDScript fallback. `sv_native_tick` is the master switch for all of them (`game/fc_native_phases.gd`). It writes 1 to each phase cvar, and 2 to `fc_tick_events`, whose 1 is the script's own event table and keeps every controller end in script.
+The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a GDScript fallback. `sv_native_tick` is the master switch for all of them (`game/fc_native_phases.gd`). It writes 1 to each phase cvar.
 
 | Phase | Cvars the master writes |
 |---|---|
 | players | `sv_native_players`, `sv_native_use_clocks`, `sv_native_slots`, `sv_native_activity`, `sv_native_post_head`, `sv_native_lanes`, `sv_wide_lanes`, `sv_native_fill`, `sv_native_turn_roster`, `sv_native_fire`, `sv_native_vitals`, `sv_native_weapon_clock`, `sv_native_walk_held`, `sv_native_walk_rows`, `sv_native_walk_told`, `sv_native_guard`, `sv_native_reload`, `sv_native_shots` |
 | mirror | none: `sv_trace_mirror` is opt-in (default 0, set it by hand). The master only turns it off, until the motor's casts on the mirror match the physics space on every map (`game/fc_trace_mirror.gd`, headless_motor_mirror) |
-| motor | `motor_native`, `sv_native_motor_state`, `motor_native_tick`, `motor_native_full`, `fc_hull_native`, `fc_mechanics_native`, `fc_tick_events` |
+| motor | `sv_native_motor_state`, `fc_hull_native`, `fc_mechanics_native`, `fc_tick_events` |
 | bots | `bot_native*` (incl. `bot_native_resident`, `bot_native_setup`, `bot_native_gather`, `bot_native_proj`, `bot_native_tier_rows`), `fc_bot_pvs_native`, `fc_hull_grid_native` |
 | shots | `sv_native_shots` |
 | snapshots | `net_pack_native`, `sv_native_snapshots`, `GSSimNetPullRoster` (no cvar, gs-sim API 204: pulls every player whole in one call; a fitting's wire number and a person's carry mask are asked of the script, and only a net with hooks of its own or a wire width gs-sim cannot hold pulls by itself), `sv_net_submit_batch` (every peer's snapshot build handed to gs-sim's net core in one call, gs-net 29) |
@@ -135,7 +135,7 @@ The flush (`tb_flush`, `_flush_posts` in `game/fc_game_idle.gd`) posts each wait
 ## Master switch
 
 - `sv_native_tick 1` is the default. It sets every phase cvar registered in this build to 1. `0` sets them all to 0, so every phase runs its GDScript fallback.
-- The phase cvars still work as overrides. A later `--cvar motor_native=0`, or a write from the console, wins until the master is written again.
+- The phase cvars still work as overrides. A later `--cvar fc_motor_batch=0`, or a write from the console, wins until the master is written again.
 - A phase cvar set to 1 without its library still runs the fallback. It never errors.
 
 ## Startup report

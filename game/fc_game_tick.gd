@@ -447,7 +447,7 @@ func tick(commands: Dictionary = {}) -> void:
 		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
 		_tick_players(commands, delta, use_grid, hull_world, shots)
 		if not _roster.is_empty():
-			FcNativePhases.tally(FcNativePhases.MOTOR, GSFpsPhysicsBody.native_enabled)
+			FcNativePhases.tally(FcNativePhases.MOTOR, GSFpsPhysicsBody.native_available())
 	if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_loop", t_tp)
 
 	_hull_grid.live = false

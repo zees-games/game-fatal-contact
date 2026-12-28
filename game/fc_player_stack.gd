@@ -95,11 +95,9 @@ func setup(p_game: Node) -> GSResult:
 static var _gs_sim_status_printed: bool = false
 
 
-# The addon's default is off. On at script load, so a solo client and a listen host run it too
-# (motor_native_tick exists only where FcModule loads), and that cvar can still turn it off.
-# gs-bot's native mind (GSSimBotMind) on too, as bot_native_brain's default says.
+# gs-bot's native mind (GSSimBotMind) on at script load, as bot_native_brain's default says, so a solo
+# client and a listen host run it too.
 static func _static_init() -> void:
-	GSFpsMotor.native_tick = true
 	set_brain_native(true)
 
 
@@ -135,9 +133,8 @@ static func gs_sim_status() -> String:
 		any = any or loaded
 		var used := loaded
 		if module == "motor":
-			used = loaded and GSFpsPhysicsBody.native_enabled
-			if used and GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available():
-				parts.append("motor_tick=%s" % ("full" if GSFpsMotor.native_full and GSFpsPhysicsBody.native_full_available() else "on"))
+			if GSFpsPhysicsBody.native_full_available():
+				parts.append("motor_tick=full")
 		elif module == "bots":
 			used = loaded and GSBotWorld.native_enabled
 		parts.append("%s=%s" % [module, ("on" if used else "off") if loaded else "missing"])

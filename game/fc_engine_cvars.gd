@@ -65,8 +65,7 @@ func _add_bot_engine_cvars() -> void:
 			FcBotRows.set_native_think(new_value.to_float() >= 0.5))
 	_add_bot_mind_cvars()
 	_add_bot_contact_cvars()
-	# GameSpice Game's switches for the addons' own fast paths (bot_native*, motor_native*, ragdoll_native, net_pack_native);
-	# motor_native_tick reads FcPlayerStack._static_init's default, on.
+	# GameSpice Game's switches for the addons' own fast paths (bot_native*, net_pack_native).
 	var _native := GSGameNativeCvars.register(add_cvar)
 	_add_motor_engine_cvars()
 
@@ -405,13 +404,11 @@ func _add_motor_tick_cvars() -> void:
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			FcHullGrid.batch = new_value.to_float() >= 0.5)
-	add_cvar("fc_tick_events", "0" if not FcHullGrid.events else ("2" if GSFpsTickEvents.native_enabled else "1"),
-		"2: with fc_motor_batch, the players' motor edges are one table gs-sim derives after the loop; 1: the same table derived by script; 0: each player's edges inside its own tick",
+	add_cvar("fc_tick_events", "1" if FcHullGrid.events else "0",
+		"1: with fc_motor_batch, the players' motor edges are one table gs-sim derives after the loop; 0: each player's edges inside its own tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(2.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
-			var level := new_value.to_float()
-			FcHullGrid.events = level >= 0.5
-			GSFpsTickEvents.native_enabled = level >= 1.5)
+			FcHullGrid.events = new_value.to_float() >= 0.5)
 	add_cvar("sv_native_motor_state", "1" if GSFpsMotorBatch.native_state else "0",
 		"1: with fc_motor_batch, each player's motor state stays in gs-sim across ticks, only script writes are sent, and gs-sim's server tick steps the player table once a tick (same states); 0: the script loop alone, every column sent each tick",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(

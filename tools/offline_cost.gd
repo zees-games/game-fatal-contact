@@ -8,7 +8,7 @@ const ClientBench := preload("client_bench.gd")
 const FcPlayerStack := preload("../game/fc_player_stack.gd")
 
 ## Solo (offline) client with N bots on `--map`: `godot --path . res://tools/offline_cost.tscn -- --map blackhawkdown --bots 10 --seconds 25`. Prints fps, frame p50/p95/max, the engine's monitors and physics steps per frame.
-## `--native 0` keeps the bots' sight scan in script, `--brain-native 0` their aim, fight step and perception (GSSimBotMind), `--motor-native 0` the movement queries; `--motor-tick 1|0` toggles [member GSFpsMotor.native_tick] (needs a gs-sim with the motor tick).
+## `--native 0` keeps the bots' sight scan in script, `--brain-native 0` their aim, fight step and perception (GSSimBotMind).
 
 var _bots := 10
 ## `--physoff 1`: switch the engine's 3D physics step off after warm-up. What the "physics" phase still costs is script (game tick plus every _physics_process); the drop is the engine's own share.
@@ -37,7 +37,6 @@ func _ready() -> void:
 			"--seconds": _seconds = float(args[i + 1])
 			"--reuse": _reuse = int(args[i + 1]) != 0
 			"--solid": _solid = int(args[i + 1]) != 0
-			"--prof": GSFpsPhysicsBody.profile = int(args[i + 1]) != 0
 			"--physoff": _physoff = int(args[i + 1]) != 0
 			"--target-first": (GSBotBrain as Script).set(&"target_first", int(args[i + 1]) != 0)
 			"--near": preload("../game/fc_bots.gd").think_near = float(args[i + 1])
@@ -53,9 +52,7 @@ func _ready() -> void:
 			"--lod": FcPlayer.present_lod_enabled = int(args[i + 1]) != 0
 			"--native": GSBotWorld.native_enabled = int(args[i + 1]) != 0
 			"--brain-native": FcPlayerStack.set_brain_native(int(args[i + 1]) != 0)
-			"--motor-native": GSFpsPhysicsBody.native_enabled = int(args[i + 1]) != 0
 			"--motor-us": _motor_us = int(args[i + 1]) != 0
-			"--motor-tick": GSFpsMotor.native_tick = int(args[i + 1]) != 0
 	var _scratch := FcPresentation.use_scratch_settings("offline_cost")
 	_run.call_deferred()
 
@@ -125,7 +122,7 @@ func _report() -> void:
 	for f in _frames:
 		if f > 33.0:
 			hitches += 1
-	print("OFFLINE_COST native sight scan: %s, native motor queries: %s, native motor tick: %s, native brain: %s" % [GSBotWorld.native_available(), GSFpsPhysicsBody.native_available(), GSFpsMotor.native_tick and GSFpsPhysicsBody.native_tick_available(), GSBotWorld.native_available() and (GSBotAim as Script).get(&"native_enabled") == true])
+	print("OFFLINE_COST native sight scan: %s, native motor queries: %s, native motor tick: %s, native brain: %s" % [GSBotWorld.native_available(), GSFpsPhysicsBody.native_available(), GSFpsPhysicsBody.native_tick_available(), GSBotWorld.native_available() and (GSBotAim as Script).get(&"native_enabled") == true])
 	print("OFFLINE_COST fps %.1f | frame mean %.2f p50 %.2f p95 %.2f p99 %.2f max %.2f ms | >33ms %d | physics %.2f ms/frame process %.2f ms/frame | steps %.2f/frame (%d Hz, max %d) | %d bots" % [
 		1000.0 / mean, mean, sorted[n / 2], sorted[int(n * 0.95)], sorted[int(n * 0.99)], sorted[n - 1], hitches,
 		_phys / _n, _proc / _n, float(Engine.get_physics_frames() - _steps0) / _n,
@@ -137,8 +134,6 @@ func _report() -> void:
 	print("  bot tiers: %s" % JSON.stringify(preload("../game/fc_bots.gd").tiers.describe()))
 	print("  bodies sat out: %.1f per frame" % (float(FcPlayer.body_skipped) / maxf(float(_n), 1.0)))
 	print("  controller queries per physics step: %.1f" % (float(_queries(self) - _q0) / maxf(float(Engine.get_physics_frames() - _steps0), 1.0)))
-	var pr := GSFpsPhysicsBody.prof
-	print("  engine queries/frame: cast %.1f (%.2f ms) rest %.1f (%.2f ms) overlap %.1f (%.2f ms) ray %.1f (%.2f ms)" % [pr[0] / float(_n), pr[1] / 1000.0 / _n, pr[2] / float(_n), pr[3] / 1000.0 / _n, pr[4] / float(_n), pr[5] / 1000.0 / _n, pr[6] / float(_n), pr[7] / 1000.0 / _n])
 	_ticks = 0; _reused = 0; _settled = 0
 	var _qq := _queries(self)
 	print("  motor ticks %d settled-skips %d reused start probes %d (queries per tick %.2f)" % [_ticks, _settled, _reused, float(_qq) / maxf(_ticks, 1.0)])

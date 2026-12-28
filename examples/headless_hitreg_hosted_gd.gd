@@ -10,4 +10,4 @@ func _suite() -> String:
 
 
 func _server_cvars() -> PackedStringArray:
-	return PackedStringArray(["motor_native=0", "fc_mechanics_native=0", "fc_hull_native=0", "ctl_native=0"])
+	return PackedStringArray(["fc_mechanics_native=0", "fc_hull_native=0", "ctl_native=0"])
