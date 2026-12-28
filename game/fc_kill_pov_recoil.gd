@@ -22,6 +22,8 @@ var _state := {}
 var _id := &""
 var _seq := -1.0
 var _clock := 0.0
+## Told of each other weapon the replay shows.
+var on_weapon := Callable()
 
 
 ## The rounds fired since the last frame, one outcome each, in order; advances the replay clock by [param delta].
@@ -31,7 +33,7 @@ func shots(aux: PackedFloat32Array, delta: float) -> Array[GSWeaponOutcome]:
 	var id := KillPov.weapon_of(aux[KillPov.WEAPON])
 	if id != _id:
 		_id = id
-		_state.clear()
+		_new_weapon(id)
 	var seq := aux[KillPov.FIRE_SEQ]
 	if _seq < 0.0 or seq == _seq:
 		_seq = seq
@@ -44,6 +46,13 @@ func shots(aux: PackedFloat32Array, delta: float) -> Array[GSWeaponOutcome]:
 	for i in n:
 		out.append(_one(aux, id, b, now - (n - 1 - i) * interval))
 	return out
+
+
+# hot-script: hook once per weapon change in a replay.
+func _new_weapon(id: StringName) -> void:
+	_state.clear()
+	if on_weapon.is_valid():
+		on_weapon.call(id)
 
 
 func _one(aux: PackedFloat32Array, id: StringName, b: GSWeaponBallistics, tick: int) -> GSWeaponOutcome:

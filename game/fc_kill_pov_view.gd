@@ -765,7 +765,7 @@ static func mount(parent: Node, game: Object, target: Object, label: String, def
 		var layers: Array[StringName] = [&"world", &"prop"]
 		view.world_mask = stack.physics.layout.mask_of(layers)
 	view.rules = game
-	view.killer_look_fn = func() -> Array: return look_for(game, killer_of(target))
+	view._wire_killer(game, target)
 	parent.add_child(view)
 	target.set(&"present_fn", view.present)
 	# The first kill view found its 30-odd view-model nodes unbuilt (KillerHands, 125 ms); build the spare now, off the kill's frame.
