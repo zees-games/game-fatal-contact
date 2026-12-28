@@ -7,7 +7,7 @@ func _test_horde() -> void:
 	_section("monsters")
 
 	var catalogue := FcNpcs.catalogue()
-	_check(catalogue.size() == 4, "four monsters are catalogued: three that close and one that shoots")
+	_check(catalogue.kind_count() == 4, "four monsters are catalogued: three that close and one that shoots")
 
 	var bad := PackedStringArray()
 
