@@ -6,7 +6,7 @@ A fixed, scripted course played in a live match (a dedicated server process and 
 
 | Plan | Segments | Views |
 | --- | --- | --- |
-| Course (`course.gd`) | idle, walk, run, sprint, back, strafe, stop, turns standing and running, crouch, jump, run-jump, stairs up and down, hit, death | front, side, follow, first |
+| Course (`course.gd`) | idle, walk, run, sprint, back, strafe, stop, turns standing and running, crouch, jump, run-jump, stairs up and down, slide, wall run left and right, wall jump, hit, death | front, side, follow, first |
 | Weapons (`weapons.gd`) | per weapon: draw, idle, aim, fire, reload tactical and empty, switch, melee, as far as the weapon has them | front, side, follow, first (`--views first` for one) |
 
 Bots obey the script instead of `FcBots.think`; the client's own player sends the same commands for the first-person view. Ticks are course ticks at 60 Hz. `melee` is the quick melee (the bash key), so a weapon without one has no melee segment: the knife's attack is its `fire`.
