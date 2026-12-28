@@ -320,10 +320,10 @@ static func _server_config(port: int, tickrate: int, data: String) -> GSServerCo
 	config.query_enabled = false
 	config.enet_share_udp_port = false
 	config.stdin_console_enabled = false
-	# Only the owner chats here, and the menus ask over chat (B, the team screen's 2 s refresh): the
-	# public 20 a minute refused them with "sending messages too quickly".
+	# Only the owner chats here and the menus ask over chat (B, the team screen): the public 20 a minute refused them.
 	config.chat_rate_per_minute = 240
 	config.log_level = "warn"
+	config.client_timeout_sec = 240.0  # the only player is this machine: a frozen client (77 s seen) is kept, not timed out
 	return config
 
 
@@ -374,7 +374,7 @@ func _process(delta: float) -> void:
 	_since_check = 0.0
 	_joined = _joined or _alone_sec == 0.0
 	if _bench_usec <= 0 and _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):  # a bench ends on its own clock, never on being alone
-		FcSimWatch.quit_server(get_tree(), "alone; its host is gone")  # perf-lint: allow singleton_lookup once, at server exit
+		FcSimWatch.quit_server(get_tree(), "alone: its player left or stayed silent past client_timeout; host gone")  # perf-lint: allow singleton_lookup once, at server exit
 
 
 ## Once a second: the player count and the measured tick cost go to [FcTickRetier], which says when the rate should change (`sv_retier*`).
