@@ -88,7 +88,11 @@ func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Nod
 	return made
 
 ## The ragdoll the last [method fall_body] built.
-var _ragdoll: GSPlayerRagdoll = null
+var _ragdoll: GSPlayerRagdoll = null:
+	set(v):
+		_ragdoll = v
+		if v != null:  # When it fell: the final killcam hides only the corpses newer than the moment it replays.
+			v.set_meta(&"fell_ms", Time.get_ticks_msec())
 
 ## Ragdoll and break pieces copy the bones as drawn; your own are headless, legs only or shadow only until made whole.
 # hot-script: once a death.
