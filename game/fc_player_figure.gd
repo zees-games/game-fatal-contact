@@ -381,10 +381,10 @@ static func _carry_styles_high() -> Dictionary:  # perf-lint: allow untyped_arra
 	var out := _build_carry_styles_tall().duplicate()  # perf-lint: allow alloc built once, on first use
 	for kind: StringName in out:
 		var c: Resource = out[kind]
-		if kind == &"heavy" or (kind in LONG_GUNS and c.id != &"sniper"):
+		if kind == &"heavy" or kind in LONG_GUNS:
 			c = c.duplicate()  # perf-lint: allow alloc built once, on first use
-			# The sights just under the eye, the gun along the look; the fore-end stays within the support hand's reach.
-			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.50, -0.20)
+			# Sights just under the eye, gun along the look, fore-end within the support hand's reach.
+			c.aim_grip = Vector3(0.05, 1.44 if kind == &"heavy" else 1.48 if c.id == &"sniper" else 1.50, -0.20)
 			c.aim_turn = Vector3(0.0, 8.0, 0.0)
 			out[kind] = c
 	_styles_high = HoldTuning.build_tuned_styles(out, "high:")
@@ -442,7 +442,8 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 			# The crouch lift is added past that limit, so the tall styles' 20-30 degrees put the hands over a crouched face.
 			c.set(&"crouch_lift", minf(float(c.get(&"crouch_lift")), STOCK_CROUCH_LIFT_DEG))  # perf-lint: allow dynamic_call same API, once per style build
 		_styles[kind] = c
-	return _styles
+	# Here and not on the tall set: the grips above would write over a saved row.
+	return HoldTuning.build_tuned_styles(_styles, "")
 
 
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
@@ -514,7 +515,7 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 	out[&"pistol"] = _sidearm_style()
 	out[&"launcher"] = _launcher_style()
 	out[&"heavy"] = _heavy_style()
-	return HoldTuning.build_tuned_styles(out, "")
+	return out
 
 
 ## The minigun at the hip, in front of the body. The shared carry held the grip level with the spine, so the firing forearm
