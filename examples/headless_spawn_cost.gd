@@ -137,7 +137,7 @@ func _sight_parity(game: FcGame, id: StringName) -> void:
 	_check(pairs > 0 and differ == 0, "%s: spawn sight matches the per-pair ray() answer" % id, "%d of %d differ" % [differ, pairs])
 
 
-## The batched spawn sight (every enemy's ray to a site in one native call) against `_traced_sight` pair by pair.
+## gs-sim's spawn sight against `_traced_sight` pair by pair.
 func _batched_sight_parity(game: FcGame, id: StringName) -> void:
 	var stack = game.player_stack
 	var froms: Array[Vector3] = []
@@ -147,10 +147,9 @@ func _batched_sight_parity(game: FcGame, id: StringName) -> void:
 	var pairs := 0
 	var differ := 0
 	for site: GSSpawnSite in stack.spawns.sites():
-		var batched: PackedByteArray = stack._traced_sights(froms, site.position)
 		for k in froms.size():
 			pairs += 1
-			differ += 1 if (batched[k] != 0) != bool(stack._traced_sight(froms[k], site.position)) else 0
+			differ += 1 if bool(stack._can_see_site(froms[k], site.position)) != bool(stack._traced_sight(froms[k], site.position)) else 0
 	print("BATCHED %s: %d pairs, %d differ" % [id, pairs, differ])
 	_check(pairs > 0 and differ == 0, "%s: batched spawn sight matches the pair-by-pair trace" % id, "%d of %d differ" % [differ, pairs])
 

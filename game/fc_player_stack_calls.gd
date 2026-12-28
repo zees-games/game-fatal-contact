@@ -7,8 +7,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcSpawnDirector := preload("fc_spawn_director.gd")
-const FcSpawnPick := preload("fc_spawn_pick.gd")
 const FcGlassTrace := preload("fc_glass_trace.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## The player-facing addons, stood up once and bound to the game. Seven addons that each know
 ## nothing about Fatal Contact, met here: session roster, sides, classes, spawns and physics settings.
@@ -28,6 +28,9 @@ var _seen := {}
 var _seen_tick := -1
 ## Whether no script replaces [constant SIGHT_HOOKS]: 1 or 0, -1 not asked yet.
 var _sight_stock := -1
+## gs-sim's spawn sight over a flat trace, whose own is only on an imported map's trace.
+var _flat_sight: Object = null
+var _occupancy: Object = null
 const SIGHT_HOOKS: PackedStringArray = ["_traced_sight", "_can_see_site", "_site_seen_by_any"]
 
 
@@ -121,7 +124,7 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	if native != null:
 		var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var clear: bool = native.sees(from, to)
-		(game.combat.trace as FcGlassTrace).tell_sight_rays()
+		_tell_sight_rays()
 		if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
 		return clear
 	if tick != _seen_tick or tick < 0:
@@ -138,13 +141,22 @@ func _can_see_site(from: Vector3, to: Vector3) -> bool:
 	return sees
 
 
-## gs-sim's spawn sight over an imported map's shot trace; null keeps the script's: another
+func _tell_sight_rays() -> void:
+	var glass := game.combat.trace as FcGlassTrace
+	if glass != null:
+		glass.tell_sight_rays()
+
+
+## gs-sim's spawn sight over an imported map's shot trace or a native flat one; null keeps the script's: another
 ## trace, or a script that replaces one of [constant SIGHT_HOOKS].
 func _native_sight(tick: int) -> Object:
 	if game == null or game.combat == null:
 		return null
 	var trace: GSTrace = game.combat.trace
-	if trace == null or trace.get_script() != FcGlassTrace:
+	if trace == null:
+		return null
+	var is_flat: bool = trace.get_script() == GSTraceFlat and (trace as GSTraceFlat).is_native()
+	if not is_flat and trace.get_script() != FcGlassTrace:
 		return null
 	if _sight_stock < 0:
 		var root: Script = get_script()
@@ -153,109 +165,51 @@ func _native_sight(tick: int) -> Object:
 		_sight_stock = 0 if GSNativeHooks.overridden(self, root, SIGHT_HOOKS, "spawn sight") else 1
 	if _sight_stock == 0:
 		return null
-	return (trace as FcGlassTrace).spawn_sight(tick, FcPlayer.eye_height())
+	if not is_flat:
+		return (trace as FcGlassTrace).spawn_sight(tick, FcPlayer.eye_height())
+	var flat := trace as GSTraceFlat
+	flat.prepare()
+	if _flat_sight == null:
+		_flat_sight = FcSideLoops.make_native(&"GSSimSpawnSight", &"begin_flat")
+	if _flat_sight == null or flat._bvh == null:
+		return null
+	_flat_sight.begin_flat(tick, flat._bvh, flat.floor_y, FcPlayer.eye_height())
+	return _flat_sight
 
 
 ## A scatter pick's draws ([member FcSpawnDirector.draw_clear_fn]) with [method _site_seen_by_any] asked of each site, in one
 ## native call over an imported map's trace. Empty where the script draws.
 # native-twin: GSSimSpawnSight.draw_clear
 func _draw_clear(weights: PackedFloat64Array, total: float, sites: PackedVector3Array, enemies: PackedVector3Array, budget: int, rng: RandomNumberGenerator) -> PackedFloat64Array:
-	if game == null or game.combat == null or game.combat.trace is GSTraceFlat:
+	if game == null or game.combat == null:
 		return PackedFloat64Array()
 	var native := _native_sight(game.current_tick())
 	if native == null or not native.has_method(&"draw_clear"):  # perf-lint: allow dynamic_call once a spawn
 		return PackedFloat64Array()
 	var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	var found: PackedFloat64Array = native.draw_clear(weights, total, sites, enemies, budget, rng)
-	(game.combat.trace as FcGlassTrace).tell_sight_rays()
+	_tell_sight_rays()
 	if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
 	return found
 
 
 ## Whether any of [param enemies] can see a site at [param at]: [method _can_see_site]'s answer for each, the same
-## memo, but on a flat trace every pair not yet known this tick asked in one native call (`world_rays_raw`). Any other
-## trace (an imported map's brushes) asks pair by pair and stops at the first enemy that sees: tracing them all cost 4x.
+## memo, stopping at the first enemy that sees, in one native call where the trace has one.
 func _site_seen_by_any(at: Vector3, enemies: Array) -> bool:
-	if not (game != null and game.combat != null and game.combat.trace is GSTraceFlat):
-		var native := _native_sight(game.current_tick() if game != null else -1)
-		if native != null:
-			var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-			var met: bool = native.seen_by_any(at, enemies)
-			(game.combat.trace as FcGlassTrace).tell_sight_rays()
-			if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
-			return met
-		for e: Variant in enemies:
-			if _can_see_site(e as Vector3, at):
-				return true
-		return false
-	var tick: int = game.current_tick() if game != null else -1
-	if tick != _seen_tick or tick < 0:
-		_seen_tick = tick
-		_seen.clear()
-	var unknown: Array[Vector3] = []
+	var native := _native_sight(game.current_tick() if game != null else -1)
+	if native != null:
+		var t_native := Time.get_ticks_usec() if FcFrameProbe.fine else 0
+		var met: bool = native.seen_by_any(at, enemies)
+		_tell_sight_rays()
+		if t_native != 0: FcFrameProbe.lap(&"sp_see", t_native)
+		return met
 	for e: Variant in enemies:
-		var known: Variant = _seen.get([e, at])
-		if known == null:
-			unknown.append(e as Vector3)
-		elif bool(known):
+		if _can_see_site(e as Vector3, at):
 			return true
-	if unknown.is_empty():
-		return false
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var seen := _traced_sights(unknown, at)
-	if t_lap != 0: FcFrameProbe.lap(&"sp_see", t_lap)
-	var any := false
-	for k in unknown.size():
-		_seen[[unknown[k], at]] = seen[k] != 0
-		any = any or seen[k] != 0
-	return any
+	return false
 
 
-## [method _traced_sight] from each of [param froms] to [param to] (1 seen, 0 not), in one call on a native flat trace.
-## The same rays as its `line_of_sight`: the end 5 cm short, the direction and length taken the same way, and a world
-## ray that met nothing (neither the ground nor a box) is a clear sight.
-func _traced_sights(froms: Array[Vector3], to: Vector3) -> PackedByteArray:
-	var n := froms.size()
-	var out := PackedByteArray()
-	out.resize(n)
-	var trace: GSTrace = game.combat.trace if game != null and game.combat != null else null
-	if trace is GSTraceFlat:
-		var head := to + Vector3(0, FcPlayer.eye_height(), 0)
-		var eyes := PackedVector3Array()
-		var dirs := PackedVector3Array()
-		var limits := PackedFloat64Array()
-		var ray_of := PackedInt32Array()
-		ray_of.resize(n)
-		for k in n:
-			var eye := froms[k] + Vector3(0, FcPlayer.eye_height(), 0)
-			var span := head - eye
-			var length := span.length()
-			ray_of[k] = -1
-			out[k] = 1
-			if length <= 0.05:
-				continue
-			var offset := (eye + span * ((length - 0.05) / length)) - eye
-			var distance := offset.length()
-			if distance <= 0.0001:
-				continue
-			ray_of[k] = eyes.size()
-			eyes.append(eye)
-			dirs.append(offset / distance)
-			limits.append(distance)
-		if eyes.is_empty():
-			return out
-		var raw: Dictionary = (trace as GSTraceFlat).world_rays_raw(eyes, dirs, limits)
-		if not raw.is_empty():
-			var kind: PackedByteArray = raw["kind"]
-			for k in n:
-				if ray_of[k] >= 0:
-					out[k] = 1 if kind[ray_of[k]] == 0 else 0
-			return out
-	for k in n:
-		out[k] = 1 if _traced_sight(froms[k], to) else 0
-	return out
-
-
+## [method _can_see_site]'s one pair for a trace gs-sim does not walk, a script that replaces it, and a game with no combat yet.
 func _traced_sight(from: Vector3, to: Vector3) -> bool:
 	var eye := from + Vector3(0, FcPlayer.eye_height(), 0)
 	var head := to + Vector3(0, FcPlayer.eye_height(), 0)
@@ -317,31 +271,10 @@ const SPAWN_OCCUPIED_RADIUS := 1.5
 ## Tells gs-spawn who stands on which site; only needed for the strict `one_per_spawn` rule, which refuses an occupied site. The spawning player does not occupy a site against themselves.
 func _push_spawn_occupancy(director: GSSpawnDirector, except_key: String) -> void:
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var standing: Array[Vector3] = []
-
-	for player in game.players():
-		if player.is_alive() and player.controller != null and str(player.player_id) != except_key:
-			standing.append(player.controller.state.position)
-
-	# Written onto the sites, not through `set_occupancy`: that walks every site to find the id, so pushing all of them was sites squared
-	# id compares a spawn (32 sites, 32 spawns at a round start: 32k a tick). Same result: a shared id gets the count of its last site, as the last call gave it.
-	var sites := director.sites()
-	var by_id := {}
-	var counts := PackedInt32Array()
-
-	var site_at := PackedVector3Array()
-	site_at.resize(sites.size())
-	for i in sites.size():
-		site_at[i] = sites[i].position
-	counts = FcSpawnPick.occupancy(site_at, PackedVector3Array(standing), SPAWN_OCCUPIED_RADIUS)
-	if counts.size() != sites.size():
-		return
-
-	for i in sites.size():
-		by_id[sites[i].id] = counts[i]
-
-	for site in sites:
-		site.occupants = maxi(0, by_id[site.id])
+	if _occupancy == null:
+		_occupancy = FcSideLoops.make_native(&"GSSimSpawnPick", &"occupy")
+	if _occupancy != null:
+		_occupancy.occupy(director.sites(), game._players, _id_of_key(except_key), SPAWN_OCCUPIED_RADIUS)
 	if t_lap != 0: FcFrameProbe.lap(&"sp_occupancy", t_lap)
 
 
