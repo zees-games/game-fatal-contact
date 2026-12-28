@@ -7,10 +7,6 @@ const SURFACE_ROW := 5
 
 ## Whether this gs-sim runs a tick's shots in spans (`shots_until`), so the script's own can come in between.
 var spans := false
-## This tick's rows the script has to resolve, and why.
-var dropped: Dictionary[int, String] = {}
-## Rows whose weapon changed its kind of round since its last shot of the tick: `[weapon, round, zones]`, sent when their span starts.
-var fresh: Dictionary[int, Array] = {}  # perf-lint: allow untyped_array a number and two packed rows
 
 
 func open(sim_world: Object) -> bool:
@@ -21,79 +17,12 @@ func open(sim_world: Object) -> bool:
 
 ## [method run] up to and without row [param until].
 func run_span(from: int, until: int) -> int:
-	if fresh.has(from):
-		var round_of := fresh[from]
-		fresh.erase(from)
-		if not _set_round(round_of[0], round_of[1], round_of[2]):
-			return from
-	if not spans:
-		return run(from)
-	var stop: int = world.shots_until(from, until)
-	_index_rows()
-	if stop >= 0:
-		handed_back += 1
-	return stop
+	return _rows.run_span(self, world, from, until, spans)
 
 
-func _index_rows() -> void:
-	_hurts = world.hurts()
-	_marks = world.marks()
-	_hurt_at.clear()
-	_mark_at.clear()
-	for at in range(_hurts.size() - HURT, -1, -HURT):
-		_hurt_at[int(_hurts[at])] = at
-	for at in range(_marks.size() - MARK, -1, -MARK):
-		_mark_at[int(_marks[at])] = at
-	for index: int in world.refused():
-		_dead[index] = true
-
-
-## The base's proofs, a shot at a time: one the world cannot run is [member dropped], and the rest of the tick stays native.
+## The base's proofs, a shot at a time: one the world cannot run is left to the script, and the rest of the tick stays native.
 func _send_rounds(fired: PackedFloat64Array, by_row: Dictionary[int, GSShot]) -> String:
-	dropped.clear()
-	fresh.clear()
-	var rows := by_row.keys()
-	rows.sort()
-	var seen: Dictionary[int, Array] = {}  # perf-lint: allow all a number and two packed rows, only on a tick with a shot
-	for index: int in rows:
-		var shot := by_row[index]
-		var pen := _pen_of(shot)
-		var why := _unfit(fired, index * FIRED, shot, pen)
-		if not why.is_empty():
-			dropped[index] = why
-			continue
-		var weapon := int(fired[index * FIRED + 2])
-		var now: Array = [weapon, _pen_row(pen), _zone_row(pen)]  # perf-lint: allow all a number and two packed rows, once per shot
-		if seen.has(weapon):
-			if seen[weapon] != now:
-				fresh[index] = now
-		elif not _set_round(weapon, now[1], now[2]):
-			return "a weapon's rounds were refused"
-		seen[weapon] = now
-	return ""
-
-
-func _unfit(fired: PackedFloat64Array, at: int, shot: GSShot, pen: GSPenetration) -> String:
-	if shot.deferred or shot.tick < 0:
-		return "a round that flies"
-	if not _as_fired(fired, at, shot):
-		return "a listener changed the shot"
-	var believed: Vector3 = manager._origins.get(shot.attacker, shot.origin)
-	if believed.distance_to(shot.origin) > manager.config.max_origin_error:
-		return "a shot from somewhere else than its shooter"
-	if pen != null and not _same_walls(pen):
-		return "a round with its own table of materials"
-	return ""
-
-
-func _set_round(weapon: int, row: PackedFloat64Array, zones: PackedFloat64Array) -> bool:
-	if _pens.has(weapon) and _pens[weapon] == row and _zones[weapon] == zones:
-		return true
-	if not world.set_rounds(weapon, row, zones, false):
-		return false
-	_pens[weapon] = row
-	_zones[weapon] = zones
-	return true
+	return _rows.send_rounds(self, world, fired, by_row, true)
 
 
 ## The flat trace in play, or null: a map with a physics space, a trace of the game's own, or a gs-sim without flat walls.
