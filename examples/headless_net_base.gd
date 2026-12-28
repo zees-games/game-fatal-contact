@@ -82,6 +82,8 @@ var _clients: Dictionary = {}
 var _downstream: Array = []
 var _drop_down := 0
 var _drop_up := 0
+## A peer that bashes instead of firing; 0 for none.
+var _bashing_peer := 0
 var _joins: Array[PackedByteArray] = []
 var _progress_dir := ""  # the per-process achievement folder, see _make_game
 
@@ -360,7 +362,9 @@ func _commands_for(peer_id: int, tick: int) -> Array:
 	var fire := GSWeaponCommand.new()
 	fire.slot = 2
 
-	if tick % 8 == 0:
+	if peer_id == _bashing_peer:
+		fire.set_button(GSWeaponCommand.BUTTON_ALT, tick % 4 < 2)
+	elif tick % 8 == 0:
 		fire.set_button(GSWeaponCommand.BUTTON_ATTACK, true)
 
 	return [move, fire]

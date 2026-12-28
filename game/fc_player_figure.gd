@@ -211,7 +211,7 @@ func _animate_figure(drawn: GSFpsState, delta: float) -> void:
 	# No gun is drawn on a rider (held_may_show), so the arms must not hold one.
 	var kind := _figure_hold() if _riding == &"" else HOLD_NONE
 	_figure_hold_rest(kind, drawn)
-	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and kind == HOLD_MELEE:
+	if AwWeaponNet.uses_between(_figure_fire_seq, seq) > 0 and (kind == HOLD_MELEE or kind == HOLD_GUN and _figure_bashes()):
 		_strike_figure()
 	_figure_fire_seq = seq
 
@@ -306,10 +306,19 @@ static func grenade_fist(id: StringName) -> float:
 	return THIN_GRENADE_FIST.get(id, GRENADE_FIST)
 
 
-## A use of what the closed fist holds: a blade is swung, a grenade thrown overhand.
+## Whether the last use of the hand's weapon was a blow with it rather than a shot: a gun bash.
+func _figure_bashes() -> bool:
+	var used: int = mirror_fire_kind if mirrored else (weapons.fire_kind if weapons != null else 0)
+	return used == AwWeaponNet.KIND_SWING
+
+
+## A use of what the hand holds: a blade is swung, a grenade thrown overhand, a gun driven into them.
 func _strike_figure() -> void:
 	if _figure_throws:
 		figure.throw_release()
+	elif _figure_hold() == HOLD_GUN:
+		if figure.has_method(&"bash"):  # perf-lint: allow dynamic_call an older gs-player-char has no gun bash
+			figure.call(&"bash")  # perf-lint: allow dynamic_call once per strike
 	else:
 		figure.swing()
 
@@ -626,7 +635,7 @@ func _queue_anim(drawn: GSFpsState, delta: float, seq: int) -> void:
 	rows[r + 10] = drawn.pitch
 	rows[r + 11] = _figure_fire_seq
 	rows[r + 12] = seq
-	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE else 0.0
+	rows[r + 13] = 1.0 if _figure_hold() == HOLD_MELEE or _figure_bashes() else 0.0
 	_figure_fire_seq = seq
 	rows[r + 14] = _stride_from.x
 	rows[r + 15] = _stride_from.z

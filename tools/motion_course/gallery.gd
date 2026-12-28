@@ -69,6 +69,7 @@ func _clips() -> Array:
 	clips.append_array([["ads_charge_rifle", 2.4, &"charge_rifle"], ["hold_run_charge_rifle", 2.0, &"charge_rifle"]])
 	clips.append_array([["switch_rifle_pistol", 3.0, &"rifle"], ["knife_slash", 2.5, &"knife"], ["knife_stab", 2.5, &"knife"],
 		["punch", 2.5, &""], ["grenade_throw", 3.0, &"frag"], ["knife_windup_throw", 3.0, &"knife"], ["flinch", 2.0, &"rifle"],
+		["bash_pistol", 2.5, &"pistol"], ["bash_smg", 2.5, &"smg"], ["bash_sniper", 2.5, &"sniper"], ["bash_minigun", 2.5, &"minigun"],
 		["slide", 2.5, &"rifle"], ["crouch_reload", 4.0, &"rifle"], ["swim", 4.0, &"rifle"], ["climb", 4.0, &"rifle"],
 		["wall_run_left", 2.5, &"rifle"], ["wall_run_right", 2.5, &"rifle"], ["wall_jump", 2.5, &"rifle"], ["dash", 2.0, &"rifle"],
 		["launch", 2.5, &"rifle"], ["seated", 3.0, &""], ["driving", 3.0, &""]])
@@ -109,6 +110,8 @@ func _controls(name: String, t: float) -> Dictionary:
 	if name.begins_with("emote_"):
 		c.do_emote = t >= 0.4
 		return c
+	if name.begins_with("bash_"):
+		return {"do_bash": (t >= 0.5 and t < 0.6) or (t >= 1.5 and t < 1.6)}
 	match name:
 		"aim_pitch_rifle":
 			c.aim = sin(clampf((t - 0.3) / 3.4, 0.0, 1.0) * TAU) * 1.2
@@ -225,6 +228,9 @@ func _step(name: String, t: float) -> void:
 		_figure.call(&"swing")
 		if _weapon != &"":
 			_model.call(&"swing")
+	if _pressed(c, "do_bash"):
+		_figure.call(&"bash")
+		_model.call(&"swing")
 	if _pressed(c, "do_stab"):
 		_figure.call(&"swing", &"stab")
 		_model.call(&"swing")
