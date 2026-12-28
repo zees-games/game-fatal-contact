@@ -208,9 +208,6 @@ static func _runtime_off(id: String) -> String:
 		"bots":
 			if not GSBotWorld.native_enabled:
 				return "GSBotWorld.native_enabled"
-		"snapshots":
-			if (GSFpsNetSync as Script).get(&"native_pack") == false:
-				return "GSFpsNetSync.native_pack"
 	return ""
 
 

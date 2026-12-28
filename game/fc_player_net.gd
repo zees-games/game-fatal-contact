@@ -409,7 +409,7 @@ func _pull_exact(state: GSFpsState) -> void:
 ## net_stamina: the same writes in the same order, read as properties rather than through `get`, and the
 ## modifier list left alone when it is empty and the mask is zero (the usual case).
 func _push_fps(state: GSFpsState) -> void:
-	# Position, velocity, yaw, flags and timers2 in one call (native with GSFpsNetSync.native_pack).
+	# Position, velocity, yaw, flags and timers2 in one call.
 	# The owner's exact copy ([member net_exact]) goes over the quantised one in the same call.
 	# The fine slide and wall-run timers go to the owner alone. Anybody else holds a 0, which reads "not sliding, not on
 	# a wall" and would undo net_flags, so no other player was ever drawn sliding or wall running. Negative is "not sent",
