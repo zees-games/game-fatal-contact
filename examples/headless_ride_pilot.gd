@@ -173,8 +173,9 @@ func _bot_rides(player: FcPlayer, entry: Dictionary) -> int:
 	var ride := GSBotSurfRide.new().begin_picked(entry, _edge.cache, _edge.course, sim, 0, _rides.decode, float(TICK_RATE))
 	var intent := GSBotIntent.new()
 	intent.yaw = _edge.course.start_yaw
+	var legs: Object = ClassDB.instantiate(&"GSSimSurfRide")
 	for t in int(FcSurf.RIDE_SECONDS * TICK_RATE):
-		var status := ride.steer(s, intent, t)
+		var status: int = legs.steer(ride, s, intent, t)
 		if status != GSBotSurfRide.RIDING:
 			return status
 		var cmd: GSFpsCommand = sim.command(intent.yaw, intent.move, intent.jump)
