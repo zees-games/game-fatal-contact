@@ -285,6 +285,12 @@ func release_for(id: int) -> void:
 		use.release(id)
 
 
+## A map that goes away lets go of every key held on it: a bomb target and its unfinished hold keep each other alive.
+func _exit_tree() -> void:
+	for id: int in game.player_ids():
+		release_for(id)
+
+
 ## Whether player [param id] lives and is still near enough to [param entity] to finish what its use key began.
 # hot-script: rules asked when a held key's time is over
 func near_use(id: Variant, entity: GSMapEntity) -> bool:
