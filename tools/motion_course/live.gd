@@ -495,7 +495,7 @@ func _make_cameras() -> void:
 		port.msaa_3d = main.msaa_3d
 		add_child(port)
 		var camera := Camera3D.new()
-		camera.cull_mask = mask
+		camera.cull_mask = mask & ~(1 << (Shot.BEHIND_LAYER - 1)) if view == "side" else mask
 		camera.fov = 50.0
 		port.add_child(camera)
 		camera.current = true
@@ -627,7 +627,7 @@ func _on_pre_draw() -> void:
 	var bot := _bot(0)
 	if segment.is_empty() or bot == null or bot.figure == null:
 		return
-	Shot.hide_looker(_client)
+	Shot.hide_bodies(_client, range(1, int(_o.bots)).map(_bot))
 	var spot: Dictionary = Course.SPOTS[segment.spot]
 	var into := _course_tick(true) - float(segment.start)
 	Shot.place(_client, _cameras, bot.figure.global_position, spot, str(segment.name), into)

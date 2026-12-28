@@ -46,6 +46,7 @@ func run(target: FcPlayer) -> void:
 		if art == null:
 			continue
 		var fisted := slot == AwWeaponIds.SLOT_MELEE or slot == AwWeaponIds.thrown_slot()
+		var was: Variant = held.get(&"_weapon")
 		var _e := held.equip(art)
 		held.visible = true
 		var kind := FcPlayer._carry_class(id)
@@ -56,6 +57,9 @@ func run(target: FcPlayer) -> void:
 			target._follow_fore_end(false)
 			fig.animate(0.0, 1.0 / 60.0)
 			await suite.get_tree().process_frame
+		var guns := _guns_shown(target)
+		var left: bool = is_instance_valid(was) and was != held.get(&"_weapon") and (was as Node3D).is_visible_in_tree()
+		suite._check(guns == 1 and not left, "%s held by others: the body shows one gun (%d gun models%s)" % [id, guns, ", the last weapon's mesh still in it" if left else ""])
 		if fisted:
 			_check_fisted(id, fig, sk)
 			continue
@@ -85,6 +89,15 @@ func _check_fisted(id: StringName, fig: Node3D, sk: Skeleton3D) -> void:
 	suite._check(ahead >= MIN_READY_AHEAD_M and free_ahead >= MIN_FREE_AHEAD_M, "%s held by others: both hands are up in front (%.2f and %.2f m ahead of the hips)" % [id, ahead, free_ahead])
 	var spread := absf(hand.x - free.x)
 	suite._check(spread <= MAX_READY_SPREAD_M, "%s held by others: the arms are not spread (hands %.2f m apart, at most %.2f)" % [id, spread, MAX_READY_SPREAD_M])
+
+
+## Gun models drawn anywhere on [param body]: one in the hand, none slung, stowed or left over from a rebuild.
+static func _guns_shown(body: Node) -> int:
+	var shown := 0
+	for node: Node in body.find_children("*", "Node3D", true, false):
+		if node is AwWorldModel and (node as Node3D).is_visible_in_tree():
+			shown += 1
+	return shown
 
 
 static func _bone(sk: Skeleton3D, bone: String) -> Vector3:

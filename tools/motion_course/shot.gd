@@ -3,9 +3,15 @@
 ## The looker's own first-person body (its legs) goes here, which the outside cameras leave out: it stood in their
 ## picture as a pair of legs with no torso.
 const LOOKER_LAYER := 18
+## The other bots, guns included, go here, which only the side camera leaves out: they stand in a row straight behind
+## bot 1 from there, so their guns poked out past its body and read as a second, floating one.
+const BEHIND_LAYER := 17
 
 
-static func hide_looker(client: Node) -> void:
+static func hide_bodies(client: Node, others: Array) -> void:
+	for other: Variant in others:
+		if other is Node:
+			_put_behind(other)
 	var me: Object = client.get("player")
 	var body: Node = me.get(&"body_mesh") if me != null else null
 	if body == null:
@@ -14,6 +20,12 @@ static func hide_looker(client: Node) -> void:
 		mesh.layers = 1 << (LOOKER_LAYER - 1)
 	if body is VisualInstance3D:
 		(body as VisualInstance3D).layers = 1 << (LOOKER_LAYER - 1)
+
+
+## Moves everything [param other] draws to [constant BEHIND_LAYER]. Every frame: a weapon switch builds new meshes.
+static func _put_behind(other: Node) -> void:
+	for mesh: VisualInstance3D in other.find_children("*", "VisualInstance3D", true, false):
+		mesh.layers = 1 << (BEHIND_LAYER - 1)
 
 
 ## The first of [param offsets] from [param feet] that the map leaves in sight of [param chest]; if none does, the first
@@ -43,7 +55,8 @@ static func place(client: Node, cameras: Dictionary, feet: Vector3, spot: Dictio
 		return
 	client.set_meta(&"course_shot", [segment, feet])
 	var ahead := Vector3.FORWARD.rotated(Vector3.UP, float(spot.yaw))
-	# The side camera stands on the side away from the other bots (they are spaced along the spot's "step").
+	# The side camera stands on the side away from the other bots (spaced along the spot's "step"), which puts them
+	# behind the body: see BEHIND_LAYER.
 	var away := -signf((spot.step as Vector3).dot(ahead.cross(Vector3.UP)))
 	var side := ahead.cross(Vector3.UP) * (away if away != 0.0 else -1.0)
 	var chest := feet + Vector3.UP * 1.0
