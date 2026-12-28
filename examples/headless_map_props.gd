@@ -50,7 +50,18 @@ func _join(label: String) -> Dictionary:
 	if made.get("game") != null:
 		var game: FcGame = made["game"]
 		var _c := game.map_props_built.connect(_lift.bind(game))
+	if not get_tree().physics_frame.is_connected(_answer):
+		var _a := get_tree().physics_frame.connect(_answer)
 	return made
+
+
+## A real client answers every tick; these send no input, and the server holds the events of a client that says nothing.
+func _answer() -> void:
+	if _module() == null:
+		return
+	var bridge: Object = _module().bridge
+	for peer: int in bridge._ready_peers:
+		bridge._heard(peer)
 
 
 func _leave(label: String) -> void:
@@ -286,20 +297,35 @@ func _both(client: FcGame) -> String:
 
 
 ## Whether the client's copy of prop [param id] goes where the server's is pushed: only when it took the state of this build.
+## A client that built an edit before the server told it builds once more when it is told: wait that out.
+func _settled(client: FcGame) -> void:
+	var field := 0
+	var still := 0
+	var until := Time.get_ticks_msec() + int(RELIABLE_SECONDS * 1000.0)
+	while still < 90 and Time.get_ticks_msec() < until:
+		var now := _field_of(client).get_instance_id()
+		still = still + 1 if now == field else 0
+		field = now
+		await get_tree().physics_frame
+
+
 func _follows(client: FcGame, id: int) -> bool:
+	await _settled(client)
 	var body: RigidBody3D = _field_of(_game).bodies()[id]
 	var was := body.global_position
-	body.apply_central_impulse(Vector3.UP * body.mass * 4.0)
-	await _wait_game(0.3)
 	var there: Node3D = _field_of(client).bodies()[id]
-	var landed := func() -> bool:
-		return body.linear_velocity.length() < 0.05 and there.global_position.distance_to(body.global_position) < 0.1
-	await _until(func() -> bool: return not is_instance_valid(body) or not is_instance_valid(there) or landed.call(), 8.0)
+	var there_was := there.global_position
+	body.apply_central_impulse(Vector3.UP * body.mass * 4.0)
+	var peak := Vector2.ZERO
+	var until := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < until and is_instance_valid(body) and is_instance_valid(there):
+		peak = Vector2(maxf(peak.x, body.global_position.y - was.y), maxf(peak.y, there.global_position.y - there_was.y))
+		await get_tree().physics_frame
 	if not is_instance_valid(body) or not is_instance_valid(there):
 		print("    built again while prop %d moved" % id)
 		return false
-	print("    prop %d went %.2f m, the copy is %.3f m off" % [id, body.global_position.distance_to(was), there.global_position.distance_to(body.global_position)])
-	return there.global_position.distance_to(body.global_position) < 0.1 and there.global_position.distance_to(was) > 0.005
+	print("    prop %d rose %.3f m, the copy %.3f m, then %.3f m apart, asleep %s" % [id, peak.x, peak.y, there.global_position.distance_to(body.global_position), body.sleeping])
+	return peak.x > 0.1 and peak.y > peak.x * 0.5 and there.global_position.distance_to(body.global_position) < 0.1
 
 
 func _edited(a: Dictionary) -> void:
