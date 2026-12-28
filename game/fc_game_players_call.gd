@@ -80,11 +80,12 @@ func _tick_players_call(delta: float, hull_world: Object, shots: Array[GSShot], 
 ## The roster's tick start by gs-sim over the players' own objects ([param fill]): script runs only for the inputs that need it.
 func _pc_fill_native(fill: Object) -> void:
 	var t_fill := Time.get_ticks_usec() if _pc_fine or FcNativePhases.timing else 0
-	# An idle row skips its input in script, but not on a surf map (a ride runs before its player's input) nor with the
-	# activity lane off (each input notes its player).
-	_pc_rest = _keys_rest() and not _pc_surfing and (FcPlayer.lean_tick or surf_rides == null)
+	# An idle row skips its input in script.
+	_pc_rest = _keys_rest()
 	var gathered: int = fill.heads(_pc_ids, _batch_pairs, null, _pc_input_fn, _pc_rest, _tick)
 	_batch_rows = fill.rows()
+	if _pc_surfing:
+		surf_rides.before_all(_pc_ids, _players)
 	var usable := false
 	var volumes: Object = null
 	var marks := _pc_mark_due and gathered > 0
@@ -109,7 +110,7 @@ func _pc_fill_native(fill: Object) -> void:
 ## Row [param i]'s input for the roster fill: 1 when the row ticks, plus 2 while the rows after it may count as idle.
 func _pc_input(i: int) -> int:
 	var id: int = _pc_ids[i]
-	var pair := _batched_input(id, _players[id], _batch_pairs[i], _pc_knife, _pc_surfing,
+	var pair := _batched_input(id, _players[id], _batch_pairs[i], _pc_knife,
 			Time.get_ticks_usec() if _pc_fine else 0)
 	var told := 2 if _pc_rest else 0
 	if pair.is_empty():

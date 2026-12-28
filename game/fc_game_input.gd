@@ -77,10 +77,10 @@ func _keys_rest() -> bool:
 	return drops == null or drops.count() == 0 or not drops.rules.auto_pickup or not weapon_drops_allowed()
 
 
-## A player's command input before its controller ticks (weapon drop, knife, activity note, surf ride), with
+## A player's command input before its controller ticks (weapon drop, knife, activity note), with
 ## [code]pp_*[/code] laps from [param t_fine]: the command pair as it came (no new two-item array per player per tick),
 ## or empty when the move or fire command is null.
-func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, surfing: bool, t_fine: int) -> Array:
+func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, t_fine: int) -> Array:
 	var t_lap := t_fine
 	# The pp_* laps are skipped outside a recording (FcFrameProbe.lap answers 0 there and does nothing): four static calls less per player per tick.
 	var fine := FcFrameProbe.fine
@@ -107,13 +107,7 @@ func _batched_input(id: int, player: FcPlayer, pair: Array, knife_charge: bool, 
 	if move == null or fire == null:
 		return []
 	if fine:
-		t_lap = FcFrameProbe.lap(&"pp_note", t_lap)
-	if surfing:
-		surf_rides.before_synced(id, player)
-	elif not FcPlayer.lean_tick and surf_rides != null:
-		surf_rides.before(id, player)
-	if fine:
-		FcFrameProbe.lap(&"pp_surf", t_lap)
+		FcFrameProbe.lap(&"pp_note", t_lap)
 	return pair if pair.size() == 2 else [move, fire]
 
 
