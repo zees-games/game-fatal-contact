@@ -163,6 +163,7 @@ func _adopt_tick_rate(rate: int, snapshot_rate: int = 0) -> void:
 	game.set_tick_rate(rate)
 	# About the predicted tick: a client's game never ticks. The kept rollbacks hold old-rate stamps.
 	FcTickRescale.apply(game, old, rate, self, _tick)
+	game.map_held.release(game)
 	if old != rate:
 		for behaviour: FcPlayerNet in _behaviours.values():
 			behaviour.forget_rollbacks()

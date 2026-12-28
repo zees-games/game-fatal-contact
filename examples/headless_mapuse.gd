@@ -11,8 +11,9 @@ const FcMode := preload("../game/fc_mode.gd")
 ## godot --headless --path . res://examples/headless_mapuse.tscn
 ## [/codeblock]
 
+const FcTickRescale := preload("res://game/fc_tick_rescale.gd")
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 18
+const EXPECTED_CHECKS := 19
 const MAP := &"surf_forbidden_ways_2nd"
 
 var _checks := 0
@@ -191,6 +192,15 @@ func _test_state_kept(client: FcGame, told: Dictionary) -> void:
 	io.now = int(told["tick"]) + 900
 	client.map_held.take(client, early)
 	_check(io.now == int(told["tick"]), "and a client whose clock ran ahead still takes the host's", str(io.now))
+	var slower := early.duplicate(true)
+	slower["rate"] = TICK_RATE / 2
+	io.now = 1
+	client.map_held.take(client, slower)
+	var waited := io.now == 1
+	client.tick_rate = TICK_RATE / 2
+	client.map_held.release(client)
+	client.tick_rate = TICK_RATE
+	_check(waited and io.now == int(told["tick"]), "state counted at a new tick rate waits until the client runs at it", str(io.now))
 
 
 ## A setup phase lasts as many seconds after the server drops its tick rate.

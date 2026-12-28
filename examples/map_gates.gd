@@ -9,6 +9,7 @@ const MAP := "cp-gold-rush"
 const SETUP_SEC := 40.0
 ## Seconds after the setup in which a gate has to have moved on the client.
 const OPENS_WITHIN := 10.0
+const DOORS_WITHIN := 60.0
 ## A door counts as opened by a player when one stands this near its panel as it starts to move.
 const DOOR_NEAR_M := 6.0
 
@@ -100,7 +101,7 @@ static func _watch(suite: Node, game: Object, rounds: Object) -> void:
 	suite._check(not gates.is_empty(), "%s has gates its setup holds" % map_id())
 	var doors := io.entities.filter(func(e: GSMapEntity) -> bool: return e is GSMapMoverNode and not gates.has(e))
 	var left: float = rounds.call("setup_left")
-	suite._check(left > SETUP_SEC * 0.25, "enough of the setup is left to watch", "%.1f s" % left)
+	suite._check(left > SETUP_SEC * 0.25 and left <= SETUP_SEC + 1.0, "enough of the setup is left to watch, and no more than the server gave it", "%.1f s" % left)
 	var shut := states(io, gates)
 	var still := states(io, doors)
 	var early := {}
@@ -111,14 +112,19 @@ static func _watch(suite: Node, game: Object, rounds: Object) -> void:
 		_moved(io, gates, shut, early)
 		_near_doors(game, io, doors, still, by_player)
 	suite._check(early.is_empty(), "%d gates stay shut on the client through %.0f s of setup" % [gates.size(), left], names(early.keys()))
-	suite._check(not by_player.is_empty(), "%d spawn doors open on the client as players walk up to them" % by_player.size(), "%d doors watched" % doors.size())
-	print("  note: doors %s" % names(by_player.keys()))
 	var until := Time.get_ticks_msec() + int(OPENS_WITHIN * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await tree.process_frame
 		_moved(io, gates, shut, opened)
 	suite._check(opened.size() == gates.size(), "%d of %d gates open on the client once the setup ends" % [opened.size(), gates.size()],
 			names(gates.filter(func(e: Variant) -> bool: return not opened.has(e))))
+	# The setup's bots may all stand at the gates before the client has joined: the fight that follows sends some back to their spawn.
+	var doors_until := Time.get_ticks_msec() + int(DOORS_WITHIN * 1000.0)
+	while by_player.is_empty() and Time.get_ticks_msec() < doors_until:
+		await tree.process_frame
+		_near_doors(game, io, doors, still, by_player)
+	suite._check(not by_player.is_empty(), "%d spawn doors open on the client as players walk up to them" % by_player.size(), "%d doors watched" % doors.size())
+	print("  note: doors %s" % names(by_player.keys()))
 
 
 static func _moved(io: GSMapIO, list: Array, was: Dictionary, into: Dictionary) -> void:

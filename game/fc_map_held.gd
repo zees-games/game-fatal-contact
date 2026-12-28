@@ -9,27 +9,28 @@ const LIMIT := 2048
 var _list: Array[Dictionary] = []
 
 
-## Client side: gives [param payload] to the map's movers, or keeps it until [method release] when they are not built yet.
+## Client side: gives [param payload] to the map's movers, or keeps it while they are not built yet or this client still runs at
+## another tick rate than the one it was counted in.
 func take(game, payload: Dictionary) -> void:
-	if game.map_io != null and _fits(game, payload):
-		game.map_io.receive(payload)
-		return
-	if _list.size() >= LIMIT:
+	if payload.get("type", "") == GSMapStateSync.TYPE_SNAPSHOT or _list.size() >= LIMIT:
 		_list.clear()
-	_list.append(payload)
+	if _fits(game, payload):
+		game.map_io.receive(payload)
+	else:
+		_list.append(payload)
 
 
-## Hands over what was kept for the map [param game] has just built, and lets the rest go.
+## Hands over what was kept and fits now: call once the movers are built or the tick rate has changed.
 func release(game) -> void:
 	var kept := _list
 	_list = []
-	if game.map_io == null:
-		return
 	for payload in kept:
 		if _fits(game, payload):
 			game.map_io.receive(payload)
+		else:
+			_list.append(payload)
 
 
-## A server from before the name was sent speaks of the map being played.
+## A server from before the name and the rate were sent speaks of the map being played, at the rate it runs.
 static func _fits(game, payload: Dictionary) -> bool:
-	return game.map != null and str(payload.get("map", game.map.id)) == String(game.map.id)
+	return game.map_io != null and str(payload.get("map", game.map.id)) == String(game.map.id) and int(payload.get("rate", game.tick_rate)) == game.tick_rate

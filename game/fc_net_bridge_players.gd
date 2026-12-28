@@ -465,15 +465,22 @@ var _watched_bullets: GSWeaponBulletBridge = null
 var _watched_map_io: Node = null
 
 
-## Hands a map's mover state to the peers that are ready, and again to all of them when a map change builds a new world.
+## The tick rate the movers' state was last sent at.
+var _map_state_rate := 0
+
+
+## Hands a map's mover state to the peers that are ready, and again to all of them when a map change builds a new world or the server
+## changes its tick rate: the state counts ticks, so what was sent before means other seconds now.
 func _watch_map_io() -> void:
-	if net == null or not net.is_server or game == null or game.map_io == _live_map_io():
+	if net == null or not net.is_server or game == null or (game.map_io == _live_map_io() and game.tick_rate == _map_state_rate):
 		return
+	_map_state_rate = game.tick_rate
 	_watched_map_io = game.map_io
 	if _watched_map_io == null:
 		return
 	_watched_map_io.transport.raw_send = _send_map_state
 	for peer in _ready_peers:
+		_watched_map_io.world.remove_peer(int(peer))
 		_watched_map_io.add_peer(int(peer))
 
 
@@ -483,6 +490,7 @@ func _live_map_io() -> Node:
 
 func _send_map_state(peer: Variant, payload: Dictionary) -> void:
 	payload["map"] = String(game.map.id)
+	payload["rate"] = game.tick_rate
 	var body := JSON.stringify(payload).to_utf8_buffer()
 	if body.size() > FcEvent.MAX_BODY:
 		GSLog.error(CHANNEL, "map state too large for one event, dropped", {"bytes": body.size()})
