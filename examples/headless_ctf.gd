@@ -349,7 +349,7 @@ func _test_indicator() -> void:
 	var view := game.objectives.flag_view
 	view.refresh()
 	_check(view.drawn_count() == 2, "both flags drawn")
-	var flag: Node3D = view._views[1]
+	var flag := view.get_node_or_null("Flag1") as Node3D
 	var icon := flag.get_node_or_null("Icon") as Sprite3D
 	var dist := flag.get_node_or_null("Dist") as Label3D
 	_check(flag.get_node_or_null("Beam") == null and flag.get_node_or_null("Tag") == null, "no beam and no team-name text")

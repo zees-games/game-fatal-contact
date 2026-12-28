@@ -342,13 +342,14 @@ func _test_native_markers() -> void:
 		game.tick({thief: _pair(game, thief, func(c: GSWeaponCommand) -> void: c.set_button(GSWeaponCommand.BUTTON_DROP, f == 15))})
 		for view in views:
 			view.refresh()
-		held = held or (stock._views.size() == 2 and not (stock._parts[2][0] as Node3D).visible)
+		var plate := stock.get_node_or_null("Flag2/Plate") as Node3D
+		held = held or (stock.drawn_count() == 2 and plate != null and not plate.visible)
 	_check(held and _flag(game, 2).state != GSObjectiveFlag.State.CARRIED, "the flag was carried, then dropped")
 	_check(stock.drawn_count() == 2, "both flags are drawn", str(stock.drawn_count()))
-	for team: int in stock._views:
-		var root: Node3D = stock._views[team]
-		var icon: Sprite3D = stock._parts[team][1]
-		var dist: Label3D = stock._parts[team][2]
+	for team: int in [1, 2]:
+		var root := stock.get_node("Flag%d" % team) as Node3D
+		var icon := root.get_node("Icon") as Sprite3D
+		var dist := root.get_node("Dist") as Label3D
 		_check(root.visible and icon.visible and dist.visible, "flag %d and its marker show" % team)
 		_check(not icon.no_depth_test and not dist.no_depth_test, "flag %d's marker stops at walls once see_through is off" % team)
 		var metres := FlagView.distance_text(cam.global_position.distance_to(icon.global_position))
