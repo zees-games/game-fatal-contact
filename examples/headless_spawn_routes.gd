@@ -110,9 +110,9 @@ func _route(map, mode: StringName) -> void:
 	await _walk_sides(game, map, mode, walked, "")
 	if mode == &"cp" and game.map_io != null:
 		for team: int in [2, 1]:
-			# each side works outwards from its own end, the order a map with a line of points locks them in
-			var points := FcControlPoints.points_of(map)
-			if team == 1:
+			# each side works outwards from its own end, the order the line is locked in: red from the first point, blue from the last
+			var points := FcControlPoints.points_of(map).duplicate()
+			if team == 2:
 				points.reverse()
 			for p: Dictionary in points:
 				game.map_io.rounds.captured(p["id"], team, "")
@@ -121,6 +121,10 @@ func _route(map, mode: StringName) -> void:
 				while game.map_io.rounds.setup_left() > 0.1:
 					await hold(game, {RED: FAR, BLUE: FAR}, 0.25, true)
 				await hold(game, {RED: FAR, BLUE: FAR}, 4.0, true)
+				# a map may free the new spawn's doors some seconds after the capture (15 on cp-gold-rush)
+				for k in 24:
+					if game.map_io.world.io.pending() > 0:
+						await hold(game, {RED: FAR, BLUE: FAR}, 0.5, true)
 				await _walk_sides(game, map, mode, walked, " once %s holds %s" % [SIDES[team], p["id"]])
 	game.queue_free()
 	await get_tree().physics_frame

@@ -70,14 +70,16 @@ static func opened_by_setup(io: GSMapIO, held: Array = []) -> Array:
 					for way: Dictionary in to.links:
 						if str(way["input"]).to_lower() == "open":
 							held.append_array(io.find(str(way["target"])).filter(func(e: GSMapEntity) -> bool: return e is GSMapMoverNode and not held.has(e)))
-				elif to is GSMapMoverNode and input == "open" and (to as GSMapMoverNode).locked:
-					continue  # Source ignores Open on a locked door; an Unlock after it leaves the door to its own trigger
+				elif to is GSMapMoverNode and input == "open" and (to as GSMapMoverNode).locked and not held.has(to):
+					continue  # Source ignores Open on a door that is still locked
 				elif not out.has(to) and (to is GSMapMoverNode and input in ["open", "toggle", "unlock"]
 						or to.classname in ["func_brush", "func_wall_toggle"] and input in ["disable", "kill", "toggle"]):
 					if input != "unlock":
 						out.append(to)
 					elif (to as GSMapMoverNode).locked and not held.has(to):
 						held.append(to)
+	for e: GSMapEntity in out:
+		held.erase(e)
 	return out
 
 
