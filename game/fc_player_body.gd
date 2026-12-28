@@ -465,7 +465,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	var look := FcTeamBodies.look_of(avatar, StringName("arena-player-%08d" % player_id), team, player_id)
 	load(FcPaths.rebase(BODY_FINGERS_SCRIPT)).mend(look.body)
 	figure.build(look, height)
-	figure.arms.call(&"hold_up", figure)  # perf-lint: allow dynamic_call once per body built; a blade or grenade is held up in front
+	figure.arms.call(&"hold_up")  # perf-lint: allow dynamic_call once per body built; a blade or grenade is held up in front
 	var styled := GSAddonApi.build_level("gs_player_char") >= CARRY_STYLES_LEVEL
 	if styled:
 		figure.carry.set(&"class_styles", _carry_styles_high() if _head_high(figure, height) else _carry_styles())  # perf-lint: allow dynamic_call once per body built
