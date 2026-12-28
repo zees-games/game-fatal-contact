@@ -5,6 +5,7 @@ extends RefCounted
 const CHANNEL := "arena.map_io"
 const FcControlPoints := preload("fc_control_points.gd")
 const FcMapSpawns := preload("fc_map_spawns.gd")
+const FcMapBombs := preload("fc_map_bombs.gd")
 ## The map entities a manifest that does not name its points' entities is matched to, by the nearest.
 const POINT_CLASSES: Array[String] = ["team_control_point", "dod_control_point"]
 
@@ -15,6 +16,8 @@ var node = null
 var until := 0
 ## Which spawns the sides use ([code]fc_map_spawns.gd[/code]); null on a client.
 var spawns = null
+## The bots' part in the map's bomb targets.
+var bombs: FcMapBombs = null
 
 ## Setup timers running: entity index to the map tick it ends on.
 var _running := {}
@@ -30,6 +33,10 @@ func _init(p_game, p_node) -> void:
 	game = p_game
 	node = p_node
 	node.world.io.event_fn = _on_event
+	bombs = FcMapBombs.new(node.world.io)
+	for row: Dictionary in FcControlPoints.points_of(game.map):
+		var named := int(row.get("entity", -1))
+		_points[row["id"]] = named if named >= 0 else _nearest(row["at"])
 	if game.is_authority:
 		game.match_state_changed.connect(_on_match_state)
 		spawns = FcMapSpawns.new(game, node.world.io)
@@ -207,11 +214,8 @@ func _who(by: String) -> Variant:
 
 
 ## The map entity of an arena point: the one the converter named, else the nearest on the plan; -1 when the map has none.
+# hot-script: rules a lookup
 func entity_of(id: StringName) -> int:
-	if _points.is_empty():
-		for row: Dictionary in FcControlPoints.points_of(game.map):
-			var named := int(row.get("entity", -1))
-			_points[row["id"]] = named if named >= 0 else _nearest(row["at"])
 	return int(_points.get(id, -1))
 
 

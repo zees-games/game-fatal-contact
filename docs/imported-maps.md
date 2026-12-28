@@ -125,7 +125,7 @@ A converted map whose manifest lists `movers` gets `FcMapIo` (`game/fc_map_io.gd
 
 The use key is one key for two things: `FcWeaponDropWiring.input` asks `map_io.press_for` first (a button or door looked at in reach wins, and the key is spent even while it cools down), and only otherwise lets a dropped weapon take it. The prompt is the same ordering through `FcClient._pickup_hint`, one line in `hud.use_hint`. Movers carry riders, push and crush players (`FcMapIo.bodies`, `sv_mover_ride`, `sv_mover_push`; a crush is world damage through gs-combat), and the prompt follows `sv_use_reach`.
 
-A Day of Defeat bomb target (`dod_bomb_target`) is held, not pressed: `sv_bomb_plant_time` seconds to plant and `sv_bomb_defuse_time` to take off (gs-map `GSMapUse`, `GSMapBombTarget`), letting the key go, dying or walking off cancels. A target that wins a point gives it to the bombing side and adds its seconds to the round (`game/fc_map_round.gd`). Bots do not plant or defuse yet. Suite: `headless_map_bombs`, `-- --map strand` for another map.
+A Day of Defeat bomb target (`dod_bomb_target`) is held, not pressed: `sv_bomb_plant_time` seconds to plant and `sv_bomb_defuse_time` to take off (gs-map `GSMapUse`, `GSMapBombTarget`), letting the key go, dying or walking off cancels. A target that wins a point gives it to the bombing side and adds its seconds to the round (`game/fc_map_round.gd`). Bots go to the target of the point being fought over and hold the key there (`game/fc_map_bombs.gd` over gs-sim `GSSimMapBombs`, once a second). Suite: `headless_map_bombs`, `-- --map strand` for another map.
 
 ## The maps' own mechanics
 

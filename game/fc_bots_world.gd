@@ -458,7 +458,7 @@ class World:
 				if objective == null:
 					objective = GSBotObjective.new()
 					plan_epoch += 1
-				objective.set_point(hill.def.area.centre, hill.def.area.radius, hill.owner_team)
+				FcControlPoints.aim(objective, game, hill)
 			elif objective != null:
 				objective.clear_flags()
 			return
