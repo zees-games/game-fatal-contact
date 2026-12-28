@@ -43,8 +43,8 @@ func _on_world_event(event: FcEvent, reader: GSNetReader) -> void:
 			var told_state: Variant = null
 			if not event.body.is_empty():
 				told_state = JSON.parse_string(event.body.get_string_from_utf8())
-			if told_state is Dictionary and game != null and game.map_io != null:
-				game.map_io.receive(told_state)
+			if told_state is Dictionary and game != null:
+				game.map_held.take(game, told_state)
 		FcEvents.Kind.CTF:
 			if game != null and game.objectives != null:
 				game.objectives.apply_ctf_text(event.body.get_string_from_utf8())

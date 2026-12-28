@@ -482,6 +482,7 @@ func _live_map_io() -> Node:
 
 
 func _send_map_state(peer: Variant, payload: Dictionary) -> void:
+	payload["map"] = String(game.map.id)
 	var body := JSON.stringify(payload).to_utf8_buffer()
 	if body.size() > FcEvent.MAX_BODY:
 		GSLog.error(CHANNEL, "map state too large for one event, dropped", {"bytes": body.size()})

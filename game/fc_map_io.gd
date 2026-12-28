@@ -255,9 +255,9 @@ func receive(payload: Dictionary) -> void:
 	var list: Array = payload.get("messages", [payload]) if str(payload.get("type", "")) == GSMapStateTransport.TYPE_BATCH else [payload]
 	for m in list:
 		if m is Dictionary:
-			var tick := int(m.get("tick", 0))
-			if tick > world.io.now:
-				world.io.now = tick
+			# The host's tick is the clock, back as well as on: this mirror runs ahead of a host that ticks late, and the
+			# world refuses a message older than its clock.
+			world.io.now = int(m.get("tick", 0))
 			var _r := world.apply_state(m)
 
 

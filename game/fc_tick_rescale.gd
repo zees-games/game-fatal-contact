@@ -28,6 +28,7 @@ static func apply(game: Object, old: int, rate: int, bot_minds: Object = null, p
 	_effects(game.get(&"effects"), now, r, rate)
 	_drops(game.get(&"drops"), now, r, rate)
 	_map(game, now, r, rate)
+	_setup(game, now, r)
 	_recorders(game, now, r, rate)
 	if bot_minds != null:
 		var minds: Variant = bot_minds.get(&"_bot_minds")
@@ -277,6 +278,14 @@ static func _drops(drops: Object, now: int, r: float, rate: int) -> void:
 			_stamp(pickup, &"respawn_tick", now, r)
 
 
+## The setup phase: the lock on the objectives, in game ticks, and the map's own round clocks.
+static func _setup(game: Object, now: int, r: float) -> void:
+	_stamp(game, &"setup_until", now, r)
+	var map_io: Object = game.get(&"map_io")
+	if map_io != null and map_io.get(&"rounds") != null:
+		(map_io.get(&"rounds") as Object).call(&"rescale", r)
+
+
 ## The map's jail, and its entity I/O: gs-map counts its own ticks, so its whole time axis is scaled.
 static func _map(game: Object, now: int, r: float, rate: int) -> void:
 	var map: Object = game.get(&"map")
@@ -297,7 +306,7 @@ static func _map(game: Object, now: int, r: float, rate: int) -> void:
 	for e: Object in io.get(&"entities"):
 		if not is_instance_valid(e):
 			continue
-		for key: StringName in [&"_t0", &"_blocked_until", &"_pose_tick"]:
+		for key: StringName in [&"_t0", &"_blocked_until", &"_pose_tick", &"ends", &"_left"]:
 			var v: Variant = e.get(key)
 			if v is int and v > 0:
 				e.set(key, roundi(float(v) * r))

@@ -49,6 +49,7 @@ func _enter_level(release: bool) -> void:
 		warm["done"] = false
 		_warm_boot_shaders(warm)
 	await game.build_map_io_async(slice)
+	game.map_held.release(game)
 	FcLoadTimeline.mark("map_io_built")
 	while not warm["done"]:
 		await get_tree().process_frame

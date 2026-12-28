@@ -116,7 +116,8 @@ func _route(map, mode: StringName) -> void:
 				points.reverse()
 			for p: Dictionary in points:
 				game.map_io.rounds.captured(p["id"], team, "")
-				# a won stage holds its next gates for a setup of its own
+				# a won stage holds its next gates for a setup of its own, which starts once its outputs have fired
+				await hold(game, {RED: FAR, BLUE: FAR}, 2.0, true)
 				while game.map_io.rounds.setup_left() > 0.1:
 					await hold(game, {RED: FAR, BLUE: FAR}, 0.25, true)
 				await hold(game, {RED: FAR, BLUE: FAR}, 4.0, true)

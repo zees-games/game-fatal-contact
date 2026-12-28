@@ -12,7 +12,7 @@ const FcMode := preload("../game/fc_mode.gd")
 ## [/codeblock]
 
 const TICK_RATE := 64
-const EXPECTED_CHECKS := 14
+const EXPECTED_CHECKS := 18
 const MAP := &"surf_forbidden_ways_2nd"
 
 var _checks := 0
@@ -102,9 +102,10 @@ func _run() -> void:
 	var _r := mirror_game.setup(FcMap.imported(MAP))
 	var mirror = mirror_game.map_io
 	_check(mirror != null and not mirror.is_authority, "a client game builds the mirror, without authority")
-	var sent := [0]
+	var sent := [0, {}]
 	mio.transport.raw_send = func(_peer, payload) -> void:
 		sent[0] += 1
+		sent[1] = payload.duplicate(true)
 		mirror.receive(payload)
 	mio.add_peer(7)
 	game.tick({})
@@ -124,6 +125,7 @@ func _run() -> void:
 	await get_tree().physics_frame
 	var mirrored := _door_y(mirror.world)
 	_check(absf(mirrored - opened) < 0.3, "and the client's mirror door is there too", "host %.2f, mirror %.2f" % [opened, mirrored])
+	_test_state_kept(mirror_game, sent[1])
 
 	var sky_info: Dictionary = mio.aim_from(stand + Vector3(0.0, 1.6, 0.0), Vector3(0.0, 1.0, 0.0))
 	_check(sky_info.is_empty(), "looking away shows no prompt, so a pickup's prompt may show")
@@ -131,6 +133,7 @@ func _run() -> void:
 
 	_test_bodies_and_plain(mio, world, player, game)
 	_test_end_setup(mio, world)
+	_test_retier(game, mio)
 
 	var ok := _failed == 0 and _checks == EXPECTED_CHECKS
 	print("%d checks, %d failed (expected %d)" % [_checks, _failed, EXPECTED_CHECKS])
@@ -168,6 +171,37 @@ func _test_end_setup(mio: Object, world: GSMapWorld) -> void:
 		{"output": "OnSetupFinished", "target": "setup_probe", "input": "Add", "param": "1", "delay": 0.0, "times": -1}]})
 	mio.rounds.open()
 	_check(probe.value == 1.0, "a round timer's setup-finished outputs are fired, so setup gates open", str(probe.value))
+
+
+## State that arrives before a client has built its movers, for another map, or while its clock runs ahead of the host's.
+func _test_state_kept(client: FcGame, told: Dictionary) -> void:
+	var mirror: Object = client.map_io
+	var io: GSMapIO = mirror.world.io
+	var early := told.duplicate(true)
+	early["map"] = String(client.map.id)
+	var other := early.duplicate(true)
+	other["map"] = "another-map"
+	client.map_io = null
+	client.map_held.take(client, early)
+	client.map_held.take(client, other)
+	client.map_io = mirror
+	io.now = 1
+	client.map_held.release(client)
+	_check(io.now == int(told["tick"]), "state sent before the client built its movers reaches them afterwards", str(io.now))
+	io.now = int(told["tick"]) + 900
+	client.map_held.take(client, early)
+	_check(io.now == int(told["tick"]), "and a client whose clock ran ahead still takes the host's", str(io.now))
+
+
+## A setup phase lasts as many seconds after the server drops its tick rate.
+func _test_retier(game: FcGame, mio: Object) -> void:
+	mio.rounds.until = mio.world.io.now + 20 * TICK_RATE
+	game.setup_until = game.current_tick() + 20 * TICK_RATE
+	var lower := TICK_RATE / 2
+	game.set_tick_rate(lower)
+	FcTickRescale.apply(game, TICK_RATE, lower)
+	_check(absf(mio.rounds.setup_left() - 20.0) < 0.2, "a setup phase keeps its seconds when the tick rate changes", str(mio.rounds.setup_left()))
+	_check(absi(game.setup_until - game.current_tick() - 20 * lower) <= 1, "and so does the objectives' lock", str(game.setup_until - game.current_tick()))
 
 
 ## Stands in for a player who looks along +Y.

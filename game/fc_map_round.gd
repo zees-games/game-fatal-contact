@@ -61,6 +61,13 @@ func setup_left() -> float:
 	return maxf(float(until - io.now) / float(io.rate), 0.0)
 
 
+## The map's clock went to another rate: its ticks count [param r] times as many.
+func rescale(r: float) -> void:
+	until = roundi(float(until) * r)
+	for entity: int in _running.keys():
+		_running[entity] = roundi(float(_running[entity]) * r)
+
+
 func _has_setup() -> bool:
 	return game.mode != null and game.mode.objective_layout in [&"cp", &"ctf"]
 
