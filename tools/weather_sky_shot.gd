@@ -84,32 +84,20 @@ func _roof_mask(game) -> int:
 	return AirSpace.LAYER if not _hit(top, top + Vector3.DOWN * (box.size.y + 10.0), AirSpace.LAYER).is_empty() else 1
 
 
-## The open-air ground point and level direction with the longest view: a grid over the map, one ray down a cell.
+## The spawn point under open sky, and the level direction, with the longest view.
 func _spot(game) -> Dictionary:
 	var mask := _roof_mask(game)
-	var box: AABB = game.map.bounds
 	var best := {"at": game.map.spawns[0].origin, "dir": Vector3.FORWARD, "open": 0.0}
-	for x in 24:
-		for z in 24:
-			var top := Vector3(box.position.x + box.size.x * (x + 0.5) / 24.0, box.end.y + 5.0, box.position.z + box.size.z * (z + 0.5) / 24.0)
-			var ground := _hit(top, top + Vector3.DOWN * (box.size.y + 10.0), mask)
-			if ground.is_empty() or ground.normal.y < 0.9:
-				continue
-			var eye: Vector3 = ground.position + Vector3.UP * 1.6
-			var near := INF
-			var far := 0.0
-			var way := Vector3.FORWARD
-			for n in 32:
-				var dir := Vector3(sin(n * TAU / 32.0), 0.0, cos(n * TAU / 32.0))
-				var hit := _hit(eye, eye + dir * 400.0)
-				var open: float = 400.0 if hit.is_empty() else eye.distance_to(hit.position)
-				near = minf(near, open)
-				if open > far:
-					far = open
-					way = dir
-			# A point outside the shell sees 400 m of nothing; one against a wall has no room for the player.
-			if near > 1.5 and far < 399.0 and far > float(best["open"]):
-				best = {"at": ground.position + Vector3.UP * 0.05, "dir": way, "open": far}
+	for spawn: Transform3D in game.map.spawns:
+		var eye: Vector3 = spawn.origin + Vector3.UP * 1.6
+		if mask == AirSpace.LAYER and not _hit(eye, eye + Vector3.UP * 200.0, mask).is_empty():
+			continue
+		for n in 32:
+			var dir := Vector3(sin(n * TAU / 32.0), 0.0, cos(n * TAU / 32.0))
+			var hit := _hit(eye, eye + dir * 400.0)
+			var open: float = 400.0 if hit.is_empty() else eye.distance_to(hit.position)
+			if open < 399.0 and open > float(best["open"]):
+				best = {"at": spawn.origin, "dir": dir, "open": open}
 	return best
 
 
@@ -122,7 +110,7 @@ func _view() -> Node:
 
 
 ## Mean brightness of the frame, after saving it.
-func _shot(game, name: String, kind: StringName, hour: String = "map", level: float = 1.0) -> float:
+func _shot(game, name: String, kind: StringName, hour: String = "map", level: float = 1.0, fade: bool = false) -> float:
 	game.air.weather = kind
 	game.air.wind_speed = 2.0
 	game.air.intensity = 1.0
@@ -130,6 +118,11 @@ func _shot(game, name: String, kind: StringName, hour: String = "map", level: fl
 	game.air.time_of_day = hour
 	game.air.light_level = level
 	game.air._set_sky()
+	if fade:
+		await _wait(1.0)
+		await _grab(name + "_after_1s")
+		await _wait(1.0)
+		await _grab(name + "_after_2s")
 	await _wait(8.0)
 	await _grab(name)
 	var image := root.get_texture().get_image()
@@ -177,13 +170,16 @@ func _run() -> void:
 	var spot := _spot(game)
 	var dir: Vector3 = spot["dir"]
 	print("spot %s open %.0f m" % [spot["at"], spot["open"]])
-	_cam.global_position = (spot["at"] as Vector3) + Vector3.UP * 3.0
-	_cam.look_at(_cam.global_position + dir * 10.0 + Vector3.UP * 0.8, Vector3.UP)
+	_cam.global_position = (spot["at"] as Vector3) + Vector3.UP * 2.6
+	_cam.look_at(_cam.global_position + dir * 10.0, Vector3.UP)
 	_keeper.hold = true
 	_cam.current = true
 	_check(ClassDB.class_exists(&"GSSimSkyLight"), "the native sky is in this build")
+	# After the keeper: the rain falls around the current camera, which the client sets to its own first.
+	for node in root.find_children("*", "GSSimMatchAirView", true, false):
+		node.process_priority = _keeper.process_priority + 1
 	var first := await _shot(game, "0_clear", &"clear")
-	await _shot(game, "1_rain", &"rain")
+	await _shot(game, "1_rain", &"rain", "map", 1.0, true)
 	await _shot(game, "2_storm", &"storm")
 	await _shot(game, "3_snow", &"snow")
 	await _shot(game, "4_night", &"clear", "night")
