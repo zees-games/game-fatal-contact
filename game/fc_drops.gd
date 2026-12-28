@@ -81,8 +81,8 @@ var _next_id: int = 1
 
 ## id -> {"pickup": GSPickup, "kind": int, "value": int, "expires": int}. Authority side.
 var _live: Dictionary = {}
-## Each live drop's "expires", pushed on every write ([method resync_expiry]); null runs the script walk.
-var _deadlines: Object = ClassDB.instantiate(&"GSSimDeadlines") if ClassDB.class_exists(&"GSSimDeadlines") else null
+## Each live drop's "expires", pushed on every write ([method resync_expiry]).
+var _deadlines: Object = GSNativeHooks.make(&"GSSimDeadlines", "a drop lies there until it is taken")
 
 ## One per map pack spot: {"pickup": GSPickup, "kind": int, "id": int, "at": Vector3}. Kept for
 ## the life of the layer, unlike a kill's drop: the family's [GSPickup] does the respawn.
@@ -92,9 +92,8 @@ var _packs: Array[Dictionary] = []
 ## id -> {"node": Node3D, "value": int, "kind": int, "from": Vector3, "at": Vector3, "age": float,
 ## "taker_at": Variant}. Drawing side.
 var _drawn: Dictionary = {}
-## gs-sim's motion rows for [member _drawn]: it ages and moves the models. Null without the library (or with one
-## older than the class), and then [method _process] runs the loop itself.
-var _rows: Object = ClassDB.instantiate(&"GSSimDropRows") if ClassDB.class_exists(&"GSSimDropRows") else null
+## gs-sim's motion rows for [member _drawn]: it ages and moves the models.
+var _rows: Object = GSNativeHooks.make(&"GSSimDropRows", "drops lie still where they fell")
 ## The players dictionary of the tick in progress (id -> entry, as [method tick] takes it), read by [method _wants].
 var _tick_players := {}
 ## Where the takers stand, read in gs-sim.
@@ -102,8 +101,6 @@ var _reads := FcRosterReads.new()
 ## This tick's takers and where they are, side by side (reused).
 var _ids: PackedInt32Array = PackedInt32Array()
 var _at: PackedVector3Array = PackedVector3Array()
-## Drop ids that expired this tick, reused so a tick allocates nothing for them.
-var _expired: Array[int] = []
 
 ## id -> {"kind", "value"} for every drop this end has been told about, drawn or not: the
 ## point count a HUD shows is kept from it, and a headless client draws nothing.
@@ -337,18 +334,9 @@ func tick(tick: int, players: Dictionary) -> void:
 				(entry["heal"] as Callable).call(float(pickup.count))
 			_forget(drop_id, id)
 
-	# Collected first (_forget erases from _live); no keys() copy on the ticks nothing expires.
 	if _deadlines != null:
 		for drop_id: int in _deadlines.due(tick):
-			_expired.append(drop_id)
-	else:
-		for drop_id: Variant in _live:
-			if tick >= int(_live[drop_id]["expires"]):
-				_expired.append(int(drop_id))
-	if not _expired.is_empty():
-		for drop_id: int in _expired:
 			_forget(drop_id, 0)
-		_expired.clear()
 
 
 ## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
@@ -359,11 +347,9 @@ func resync_expiry() -> void:
 		_deadlines.set_due(drop_id, int(_live[drop_id]["expires"]))
 
 
-## Indices into [member _at] of the takers to sweep: the field's native prefilter where it has one, else all.
+## Indices into [member _at] of the takers to sweep: the field's native prefilter.
 func _near(tick: int) -> PackedInt32Array:
-	if field.has_method(&"reachers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
-		return field.call(&"reachers", _at, tick)  # perf-lint: allow dynamic_call same
-	return PackedInt32Array(range(_at.size()))  # perf-lint: allow alloc older gs-loadout only
+	return field.call(&"reachers", _at, tick)  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack its name
 
 
 ## The field's wants_fn: whether [param taker] (in this tick's players) wants [param pickup].
@@ -472,30 +458,6 @@ func _process(delta: float) -> void:
 		return
 	if _rows != null:
 		_process_rows(delta)
-		return
-	for id in _drawn.keys():
-		var entry: Dictionary = _drawn[id]
-		var node: Node3D = entry["node"]
-		entry["age"] = float(entry["age"]) + delta
-		var age: float = entry["age"]
-
-		if int(entry["taker"]) != 0:
-			var target: Variant = position_of.call(int(entry["taker"])) if position_of.is_valid() else null
-			if target == null or age > 0.3:
-				_give_back(node, int(entry["kind"]))
-				_drawn.erase(id)
-				continue
-			node.global_position = node.global_position.lerp((target as Vector3) + Vector3(0.0, 1.0, 0.0), clampf(age / 0.3, 0.0, 1.0))
-			continue
-
-		# Out of the body in an arc over the first 0.4 s, then bobbing where it landed.
-		var burst := clampf(age / 0.4, 0.0, 1.0)
-		var from: Vector3 = entry["from"]
-		var at: Vector3 = entry["at"]
-		var ground := from.lerp(at, burst)
-		var arc := 1.0 + 1.6 * sin(burst * PI) * (1.0 - burst * 0.5)
-		node.global_position = ground + Vector3(0.0, (arc if burst < 1.0 else 0.45 + 0.08 * sin(age * 4.0)), 0.0)
-		node.rotation.y = age * 4.0
 
 
 ## [method _process] with the rows in gs-sim: only a taken drop comes back here, for where its taker is.
