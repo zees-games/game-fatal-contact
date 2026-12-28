@@ -8,8 +8,6 @@ const FcFlagCarry := preload("fc_flag_carry.gd")
 const FcScopePrefs := preload("fc_scope_prefs.gd")
 const FcScopeBody := preload("fc_scope_body.gd")
 const FcBodyGlow := preload("fc_body_glow.gd")
-## How far above its origin a drawn body looks for the floor to stand on, metres ([member GSHumanoidFigure.floor_reach]).
-const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it stands under is in reach
 ## The fastest this game's figures play the run clip (m/s on a 1.8 m body, see [member GSHumanoidFigure.run_clip_max_speed]).
 ## FC's figure is built at the hull's 1.37 m stand height, which scales the cap down to 6.1 m/s: above the sprint (5.74).
 const RUN_CLIP_MAX_SPEED := 8.0
@@ -564,7 +562,7 @@ func _wear(avatar: GSAvatar) -> bool:
 	# A drawn origin can sit about 0.5 m under the tread it stands on (a slow browser frame between two
 	# ticks across a step, crouched): past the stock 0.45 m the lift ray starts under that floor, misses it,
 	# and the body is drawn sunk to the waist. Drawing only; no hull fits under a floor this close above it.
-	figure.floor_reach = FIGURE_FLOOR_REACH
+	figure.floor_reach = FIGURE_FLOOR_REACH if _riding == &"" else 0.0  # see set_riding
 	if controller != null and controller.tunables != null:
 		# This game walks at about the stock run threshold: switch halfway between its walk and run.
 		var t := controller.tunables

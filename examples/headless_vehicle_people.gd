@@ -20,6 +20,8 @@ const FcAvatars := preload("../game/fc_avatars.gd")
 const FcTeamBodies := preload("../game/fc_team_bodies.gd")
 const MAN := 14
 const BODY_DIR := "res://assets/team_bodies"
+## Top of the Humvee's roof plate at the gun ring, metres in the vehicle's own frame.
+const HUMVEE_ROOF := 0.72
 
 var game: FcGame = null
 var veh: Node = null
@@ -512,6 +514,8 @@ func _test_gunners() -> void:
 					vehicle = made
 			if not _check(vehicle != null and veh.board(man, vehicle, &"gunner"), "%s: a gunner boards" % id):
 				continue
+			if id != "heli":
+				_in_hatch(view, man, vehicle, "%s %s" % [who, id])
 			_gunner_hands(view, man, vehicle, "%s %s" % [who, id])
 			if id == "humvee":
 				_jolts(view, vehicle)
@@ -549,6 +553,42 @@ func _jolts(view: Node, vehicle: Object) -> void:
 	mounts._ammo = rounds.duplicate()
 	view._held = {}
 	camera.queue_free()
+
+
+## The drawn bones of a standing gunner, not the body's node: the figure's floor lift once stood the Humvee's on its
+## own hull box, whole on the roof, with the node still exactly on the seat.
+func _in_hatch(view: Node, man: Object, vehicle: Object, id: String) -> void:
+	var y := _drawn_heights(view, man, vehicle)
+	_check(man.figure.floor_lift == 0.0, "%s: the seat alone places a standing gunner" % id, "lifted %.3f m" % man.figure.floor_lift)
+	if vehicle.def.id != &"humvee":
+		return
+	_check(maxf(y["Foot.R"], y["Foot.L"]) < HUMVEE_ROOF - 0.2 and y["Hips"] < HUMVEE_ROOF + 0.15,
+			"%s: the drawn legs are inside the hatch" % id, str(y))
+	# The stand-in is about 0.4 m shorter than the soldiers: only its head clears the roof.
+	var short := id.begins_with("stand-in")
+	_check(y["Head"] > HUMVEE_ROOF + (0.0 if short else 0.3)
+			and (short or minf(y["UpperArm.R"], y["UpperArm.L"]) > HUMVEE_ROOF + 0.15),
+			"%s: the drawn head and shoulders are above the roof" % id, str(y))
+	# The same body with the lift on: the hull is under it here too, so the checks above can fail.
+	man.figure.floor_reach = man.FIGURE_FLOOR_REACH
+	var lifted := _drawn_heights(view, man, vehicle)
+	_check(minf(lifted["Foot.R"], lifted["Foot.L"]) > HUMVEE_ROOF - 0.2, "%s: the floor lift would stand them on the roof" % id, str(lifted))
+	man.set_riding(&"")
+	_check(man.figure.floor_reach == man.FIGURE_FLOOR_REACH, "%s: out of the seat the lift is back" % id, str(man.figure.floor_reach))
+	_drawn_heights(view, man, vehicle)
+
+
+## Height of a rider's drawn bones in the vehicle's own frame, by bone name, once the pose has settled.
+func _drawn_heights(view: Node, man: Object, vehicle: Object) -> Dictionary:
+	for i in 40:
+		man.present(1.0 / 60.0)
+		view._pose_rider(MAN, man, vehicle, &"gunner")
+	var sk: Skeleton3D = man.figure.skeleton()
+	var into: Transform3D = vehicle.node.global_transform.affine_inverse() * sk.global_transform
+	var y := {}
+	for bone: String in ["Foot.R", "Foot.L", "Hips", "UpperArm.R", "UpperArm.L", "Head"]:
+		y[bone] = snappedf((into * GSHumanoidIk.global_pose(sk, sk.find_bone(bone)).origin).y, 0.001)
+	return y
 
 
 func _gunner_hands(view: Node, man: Object, vehicle: Object, id: String) -> void:

@@ -6,6 +6,8 @@ const FcNewerApi := preload("fc_newer_api.gd")
 const FIGURE_BATCH_LEVEL := 50
 ## gs-player-char's first level with `GSHumanoidFigure.resume`.
 const FIGURE_RESUME_LEVEL := 97
+## How far above its origin a drawn body looks for the floor to stand on, metres ([member GSHumanoidFigure.floor_reach]).
+const FIGURE_FLOOR_REACH := 0.6  # under the 0.69 m crouched hull: nothing it stands under is in reach
 ## GSHumanoidFigure.Hold, and the carry script: named by path so a server does not compile the figure's closure.
 const HOLD_NONE := 0
 const HOLD_GUN := 1
@@ -159,12 +161,13 @@ func set_riding(pose: StringName) -> void:
 		return
 	_riding = pose
 	# A driver is seated too: the figure draws the wheel pose only for a seated, driving body.
-	var seated := pose == &"sit" or pose == &"drive"
-	_figure_motion["seated"] = seated
+	_figure_motion["seated"] = pose == &"sit" or pose == &"drive"
 	_figure_motion["driving"] = pose == &"drive"
 	if figure != null:
-		figure.seated = seated
+		figure.seated = _figure_motion["seated"]
 		figure.driving = pose == &"drive"
+		# The seat places a rider: the floor lift stood a gunner in a hatch on the vehicle's own hull box, half a metre up.
+		figure.floor_reach = FIGURE_FLOOR_REACH if pose == &"" else 0.0
 
 
 ## Tells the person how this player moves, and advances its clip. Client side. [b]From the drawn state[/b], the same one the body is placed from, so the stride matches the ground covered this frame.
