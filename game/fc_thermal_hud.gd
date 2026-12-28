@@ -4,16 +4,34 @@ extends ColorRect
 
 const FcAttach := preload("fc_attach.gd")
 
-## The body's overlay, brighter than anything the screen shader lets through unchanged.
-const HOT := Color(1.0, 1.0, 1.0)
 ## How often the lit bodies are looked at again while scoped, for the ones that came or changed.
 const RELIGHT_SEC := 0.5
 const SCREEN := """
 shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, filter_nearest;
+uniform vec3 glass;
+varying vec2 at;
+void vertex() {
+	at = VERTEX;
+}
 void fragment() {
+	if (distance(at, glass.xy) > glass.z) {
+		discard;
+	}
 	float light = dot(texture(screen, SCREEN_UV).rgb, vec3(0.299, 0.587, 0.114));
 	COLOR = vec4(vec3(light > 0.95 ? 1.0 : light * 0.45), 1.0);
+}
+"""
+## The bodies' white, drawn only into the scope's lens picture (lens_size) when the scope has one, so nothing outside the glass changes.
+const BODY := """
+shader_type spatial;
+render_mode unshaded;
+uniform vec2 lens_size;
+void fragment() {
+	if (lens_size.x > 0.0 && distance(VIEWPORT_SIZE, lens_size) > 1.5) {
+		discard;
+	}
+	ALBEDO = vec3(1.0);
 }
 """
 
@@ -23,7 +41,7 @@ var hud: Node = null
 
 var _on := false
 var _lit: Array[GeometryInstance3D] = []
-var _hot: StandardMaterial3D = null
+var _hot: ShaderMaterial = null
 var _relight := Timer.new()
 var _seen_code := -1
 var _seen_id := &""
@@ -40,6 +58,8 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _on:
+		_fit_glass()
 	var on := _wanted()
 	if on != _on:
 		_on = on
@@ -55,7 +75,23 @@ func _process(_delta: float) -> void:
 			screen.shader = shader
 			material = screen
 		_relight.start()
+		_fit_glass()
 		_light.call_deferred()
+
+
+## Keeps the grey picture and the white bodies inside the sight's glass.
+# hot-script: hud two uniforms while the one local thermal scope is up
+func _fit_glass() -> void:
+	var scope: Variant = hud.scope if hud != null and is_instance_valid(hud) else null
+	var glass := Vector3(size.x * 0.5, size.y * 0.5, minf(size.x, size.y) * 0.3)
+	var lens := Vector2.ZERO
+	if scope != null and scope.has_method(&"glass_circle"):  # perf-lint: allow dynamic_call an older weapons pack has no circle
+		glass = scope.call(&"glass_circle")  # perf-lint: allow dynamic_call an older weapons pack has no circle
+		var picture: Texture2D = scope.call(&"lens_picture")  # perf-lint: allow dynamic_call same overlay
+		lens = picture.get_size() if picture != null else Vector2.ZERO
+	(material as ShaderMaterial).set_shader_parameter(&"glass", glass)
+	if _hot != null:
+		_hot.set_shader_parameter(&"lens_size", lens)
 
 
 func _exit_tree() -> void:
@@ -89,9 +125,10 @@ func _has_thermal(arsenal: GSWeaponArsenal, code: int) -> bool:
 
 func _light() -> void:
 	if _hot == null:
-		_hot = StandardMaterial3D.new()
-		_hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_hot.albedo_color = HOT
+		var shader := Shader.new()
+		shader.code = BODY
+		_hot = ShaderMaterial.new()
+		_hot.shader = shader
 	_cool()
 	for other: Object in client.game.players():
 		if other == hud.player or not other.is_alive() or other.body_mesh == null:
