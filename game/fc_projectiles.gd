@@ -334,17 +334,6 @@ func flying() -> Array[Flying]:
 	return _live
 
 
-## Every rocket in the air, as `[position, splash_radius]`. What the horde turns into a
-## danger its monsters can hear and get out from under.
-func in_flight() -> Array:
-	var out: Array = []
-
-	for f in _live:
-		out.append([f.position, f.spawn.splash_radius])
-
-	return out
-
-
 func clear() -> void:
 	for f in _live:
 		f.leave()

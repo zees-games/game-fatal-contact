@@ -112,6 +112,8 @@ var squads: GSNpcAiSquads = GSNpcAiSquads.new()
 ## explosion. A monster you shoot from out of its sight comes to find you; one under a
 ## rocket gets out from under it.
 var sounds: GSNpcAiSounds = GSNpcAiSounds.new()
+## Puts every rocket in the air on [member sounds] in one call.
+var _rocket_noise: Object = ClassDB.instantiate(&"GSSimFcRocketNoise")
 
 ## How far a shot is heard, in metres, by a monster of alertness 1. Most of the arena: a
 ## gunfight is not a secret.
@@ -381,12 +383,7 @@ func _hear_rockets(delta: float) -> void:
 	if not projectiles.detonated.is_connected(_on_detonated):
 		projectiles.detonated.connect(_on_detonated)
 
-	for rocket in projectiles.in_flight():
-		var reach := float(rocket[1]) + DANGER_MARGIN
-		sounds.emit(
-			GSNpcAiSounds.Kind.DANGER, rocket[0], reach * 3.0, spawner.now(), delta * 1.5,
-			&"", reach
-		)
+	_rocket_noise.call(&"hear", projectiles._live, sounds, spawner.now(), delta * 1.5, DANGER_MARGIN)
 
 
 ## A gunner fired. Resolved by gs-combat like any player's shot — hitboxes, armour, the

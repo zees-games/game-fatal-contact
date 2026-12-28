@@ -420,7 +420,6 @@ game/fc_projectiles.gd::_passes_at_launch::unported_gdscript	5
 game/fc_projectiles.gd::_passes_every_team_mate::unported_gdscript	4
 game/fc_projectiles.gd::_sticks::unported_gdscript	6
 game/fc_projectiles.gd::accept::unported_gdscript	2
-game/fc_projectiles.gd::in_flight::unported_gdscript	4
 game/fc_projectiles.gd::launch::unported_gdscript	13
 game/fc_props.gd::release_player::unported_gdscript	9
 game/fc_quick_nade.gd::last_after::unported_gdscript	5

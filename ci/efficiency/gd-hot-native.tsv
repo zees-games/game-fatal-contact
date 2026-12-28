@@ -435,7 +435,7 @@ game/fc_goal_table.gd::tick::hot_gdscript	1
 game/fc_grenade_cook.gd::is_pinned::hot_gdscript	2
 game/fc_grenade_cook.gd::pin_tick::hot_gdscript	5
 game/fc_grenades.gd::tick::hot_gdscript	2
-game/fc_horde.gd::_hear_rockets::hot_gdscript	11
+game/fc_horde.gd::_hear_rockets::hot_gdscript	6
 game/fc_hurt_voices.gd::_grunt::hot_gdscript	24
 game/fc_hurt_voices.gd::_process::hot_gdscript	5
 game/fc_hurt_voices.gd::body_of::hot_gdscript	6
