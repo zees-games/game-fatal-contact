@@ -142,6 +142,7 @@ func _on_air_changed() -> void:
 	if _drawn == null or not is_same(_drawn, _air.doc):
 		_drawn = _air.doc
 		_weather.clear()
+		_wet_lenses(_air.doc.get("precipitation", {}))
 		if not _air.doc.is_empty():
 			var applied := _weather.apply(_air.doc)
 			if not applied.ok:
@@ -160,6 +161,17 @@ func _on_air_changed() -> void:
 		_snow.attach(_level)
 	_snow.depth = depth
 	_snow.set_rate(rate)
+
+
+## Rain drops on scope and red-dot glass (fc-weapons `set_rain`; an older pack has none and stays dry).
+# hot-script: hook once per weather roll
+func _wet_lenses(fall: Variant) -> void:
+	var level := 0.0
+	if "kind" in fall and fall["kind"] == "rain" and particles > 0.0:
+		level = clampf(float(fall["density"]) / 2.5, 0.25, 1.0)
+	var glass: Script = load("res://addons/fc_weapons/view/aw_optic_materials.gd")
+	if glass.get_script_constant_map().has("RAIN_CODE"):
+		glass.call(&"set_rain", level)  # perf-lint: allow dynamic_call once per weather roll, and an older pack has none
 
 
 ## Reads the roofs over the rain again: after a new sky, or when map collision arrived late. gs-fx spreads the work
