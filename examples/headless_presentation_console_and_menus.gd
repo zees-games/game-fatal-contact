@@ -780,8 +780,8 @@ func _test_remote_beams_follow_the_light() -> void:
 
 	g.remove_player(dark.player_id)
 	client._present_flashlights()
-	_check(not crowd._beams.has(dark.player_id) and not client._flash_lit_was.has(dark.player_id),
-		"a player who left is forgotten", str(client._flash_lit_was))
+	_check(not crowd._beams.has(dark.player_id) and not crowd._lit.has(dark.player_id),
+		"a player who left is forgotten", str(crowd._lit))
 
 	client.player = null
 	client.game = null
