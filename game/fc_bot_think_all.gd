@@ -2,11 +2,15 @@ extends RefCounted
 
 ## gs-bot's GSBotThinkAll decides for every bot of the tick in one gs-sim call, on the main thread, the scans on
 ## [member FcBotThreads.threads] Rust threads; a bot it leaves out (a game's own overriding brain) thinks by itself. A think
-## script has no part in leaves its intent in gs-sim for the bot's command row.
+## script has no part in leaves its intent in gs-sim for the bot's command row. gs-sim also gathers the brains and hands
+## the intents back (GSSimRosterBots.thinkers, thought).
 
 const FcBots := preload("fc_bots.gd")
 
+static var _native: Object = null
 static var _intents: Array[GSBotIntent] = []
+static var _brains: Array[GSBotBrain] = []
+static var _mes: Array[GSBotContact] = []
 
 
 ## Whether gs-sim is loaded: then a match batches at any bot count, with or without brain threads.
@@ -14,37 +18,18 @@ static func ready() -> bool:
 	return GSBotThinkAll.available()
 
 
-## Thinks for every one of [param jobs] the call can (their t_intent is set) and returns the rest. With [param resident] the
-## caller takes a null t_intent for one gs-sim holds ([method FcBots.tell_intent] fetches it).
-static func run(jobs: Array[FcBots.Mind], threads: int, resident := false) -> Array[FcBots.Mind]:
-	if jobs.is_empty() or not ready():
-		return jobs
-	var brains: Array[GSBotBrain] = []  # perf-lint: allow alloc once a tick, not per bot
-	var mes: Array[GSBotContact] = []  # perf-lint: allow alloc once a tick, not per bot
-	for mind: FcBots.Mind in jobs:
-		brains.append(mind.brain)
-		mes.append(mind.t_me)
-	var world: FcBots.World = jobs[0].t_world
-	if resident:
-		return _run_rows(jobs, brains, mes, world, threads)
-	var intents: Array[GSBotIntent] = GSBotThinkAll.run(brains, mes, world, world.now(), maxi(threads, 1))
-	var rest: Array[FcBots.Mind] = []  # perf-lint: allow alloc once a tick, not per bot
-	for i in jobs.size():
-		if intents[i] == null:
-			rest.append(jobs[i])
-		else:
-			jobs[i].t_intent = intents[i]
-	return rest
-
-
-static func _run_rows(jobs: Array[FcBots.Mind], brains: Array[GSBotBrain], mes: Array[GSBotContact], world: FcBots.World,
-		threads: int) -> Array[FcBots.Mind]:
-	var words := GSBotThinkAll.run_rows(brains, mes, world, world.now(), maxi(threads, 1), _intents)
-	var rest: Array[FcBots.Mind] = []  # perf-lint: allow alloc once a tick, not per bot
-	for i in jobs.size():
-		if words[i] == GSBotThinkAll.LEFT:
-			rest.append(jobs[i])
-		else:
-			jobs[i].t_intent = _intents[i]
+## Thinks for every one of the [param pending] rows of [param minds] the call can (their t_intent is set, null for one
+## gs-sim holds: [method FcBots.tell_intent] fetches it) and returns the rows left out.
+static func run(pending: Array[int], minds: Array[FcBots.Mind], threads: int) -> PackedInt32Array:
+	if not ready():
+		return PackedInt32Array(pending)
+	if _native == null:
+		_native = ClassDB.instantiate(&"GSSimRosterBots")
+	_native.thinkers(pending, minds, _brains, _mes)
+	var world: FcBots.World = minds[pending[0]].t_world
+	var words := GSBotThinkAll.run_rows(_brains, _mes, world, world.now(), maxi(threads, 1), _intents)
+	var left: PackedInt32Array = _native.thought(pending, minds, words, _intents)
 	_intents.clear()
-	return rest
+	_brains.clear()
+	_mes.clear()
+	return left

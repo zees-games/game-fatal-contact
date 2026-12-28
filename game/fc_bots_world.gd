@@ -35,9 +35,6 @@ const STYLE_CLASS := {
 	&"grenade_launcher": &"launcher", &"beamer": &"heavy", &"charge_rifle": &"sniper",
 	&"frag": &"throw", &"sticky": &"throw", &"flash": &"throw", &"smoke": &"throw", &"incendiary": &"throw",
 }
-## gs-bot API level of [code]GSBotWorld.prepare_drops[/code] (the drop table built on the main thread before the threaded
-## thinks, read there without the lock). Below it the first worker to ask builds it under the lock, as before.
-const DROPS_PREP_LEVEL := 59
 ## gs-bot API level of [code]GSBotObjective.muster[/code] ([code]GSBotMuster[/code]: attackers on a long route gather at a
 ## staging point first). Below it the attackers go one by one, as before, so [code]requires.floor.json[/code] keeps gs_bot at
 ## the shell's level rather than this one.
@@ -203,8 +200,6 @@ class World:
 	var clock_shift: float = 0.0
 	var tick_rate: float = float(FcContent.TICK_RATE)
 	static var style_classes := FcModern.register_modern(STYLE_CLASS)
-	## Whether this build's gs-bot builds the drop table ahead ([constant DROPS_PREP_LEVEL]); asked once per world.
-	var _drops_prep: bool = GSAddonApi.build_level("gs_bot") >= DROPS_PREP_LEVEL
 	## Whether this build's gs-bot gathers attackers on a long route ([constant MUSTER_LEVEL]); asked once per world.
 	var _musters: bool = GSAddonApi.build_level("gs_bot") >= MUSTER_LEVEL
 	var _waypoints_tick: int = -1
@@ -257,13 +252,6 @@ class World:
 			if errand != null:
 				errand.set(&"_world", null)  # perf-lint: allow dynamic_call the addon's private back reference, at teardown only
 
-	## Which job (brain) the calling thread works on, for the log of its wall rays.
-	func par_job(job: int) -> void:
-		if _par_observe:
-			_par_lock.lock()
-			_par_job[OS.get_thread_caller_id()] = job
-			_par_lock.unlock()
-
 	## The pool for `bot_personas` [param mode], or null for "off". Loaded once from the `bot` profiles; a changed
 	## mode sets the override, forgets who had what and bumps [member persona_epoch].
 	func personas_for(mode: String) -> GSBotPersonaPool:
@@ -300,8 +288,6 @@ class World:
 		for p in game.call("players"):
 			_hear_player(p)
 		walkable_fn = _walkable_near
-		# The lambdas hold the box, not self: a lambda on self in a field of self is a reference cycle.
-		var box := _par_arsenal
 		var rated := _rated
 		_rater = func(def: Object) -> float:
 			var held: Variant = rated.get(def)
@@ -309,7 +295,7 @@ class World:
 				held = GSBotArms.rate(def)
 				rated[def] = held
 			return held
-		GSBotArms.wire(self, func() -> Variant: return p_game.get("weapon_drops"), func() -> Object: return box[0] if box[0] != null else _any_arsenal(p_game), _rater)
+		GSBotArms.wire(self, func() -> Variant: return p_game.get("weapon_drops"), func() -> Object: return _any_arsenal(p_game), _rater)
 
 	## Players in the game on [param tick], counted once a tick however many bots ask.
 	func player_count(tick: int) -> int:
@@ -433,57 +419,6 @@ class World:
 		return null
 
 	## The nearest map surface along a direction, for the walls a bot could run beside.
-	## Gets the world ready for brains on other threads; false when the game's trace is one this cannot ask from them.
-	## Starts what a worker would otherwise start (the imported map's mesh bake) on the calling thread first.
-	func par_begin() -> bool:
-		if _los_at != _tick:
-			_los_bind()
-		if _los_trace == null:
-			return false
-		_par_trace = _los_trace
-		_par_observe = _par_trace.ray_observer.is_valid()
-		_par_job.clear()
-		_par_rays.clear()
-		_par_arsenal[0] = _any_arsenal(game)
-		_par_physics = false
-		_par_space = null
-		_par_trace_glass = _trace_glass(_par_trace)
-		if _par_trace is GSTracePhysics:
-			var bound: World3D = (_par_trace as GSTracePhysics)._world
-			if bound == null:
-				return false
-			_par_space = bound.direct_space_state
-			if _par_space == null:
-				return false
-			_par_physics = true
-		elif not _par_trace is GSTraceFlat:
-			return false
-		# The jail glass rule applies on a map with a collision root, as _line_of_sight has it.
-		_par_glass = false
-		if _cell_root() != null:
-			if _par_space == null:
-				return false
-			_par_glass = true
-		var t_pb := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		var _nav_warm := _nav_for_map()
-		var _surf_warm := surf_for_map()
-		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_warm", t_pb)
-		# The brain prunes both each think; once here, theirs find nothing to remove.
-		prune_sight_blockers(now())
-		var _heard := sounds_after(1 << 60, now())
-		# The drop table for this tick, packed here once: the pickup on every worker reads it without the lock.
-		if _drops_prep:
-			call(&"prepare_drops")  # perf-lint: allow dynamic_call once per tick; named so a gs-bot below DROPS_PREP_LEVEL parses
-		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_prune_drops", t_pb)
-		_sight_par = _sight_bind(true)
-		if t_pb != 0: t_pb = FcFrameProbe.lap(&"pb_sight", t_pb)
-		# Each player's shot speed, once on main: a worker's projectile_speed reads it without a lock (it was the
-		# top world query at 32 bots, 43 us a call waiting on _par_lock). Brains never switch guns while in par.
-		_proj_prepare()
-		if t_pb != 0: FcFrameProbe.lap(&"pb_proj", t_pb)
-		par = true
-		return true
-
 	func now() -> float:
 		return float(maxi(_tick, 0)) / tick_rate + clock_shift
 
@@ -508,11 +443,6 @@ class World:
 
 	## Spawns and landings, repeated where people stand once the game has recorded enough of it.
 	func waypoints() -> PackedVector3Array:
-		if par:
-			_par_lock.lock()
-			var held := _waypoints()
-			_par_lock.unlock()
-			return held
 		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var points := _waypoints()
 		if t_lap != 0: FcFrameProbe.lap(&"bot_waypoints", t_lap)
@@ -554,10 +484,6 @@ class World:
 
 	## How fast the held weapon's shot flies, m/s; 0 for hitscan, a swing or a throw.
 	func projectile_speed(shooter: GSBotContact) -> float:
-		if par:
-			# Filled by par_begin and only read while par is on: no lock.
-			var tuning: GSWeaponBallistics = _par_proj_tuning.get(shooter.id) if shooter != null else null
-			return tuning.speed if tuning != null else 0.0
 		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 		var speed := _projectile_speed(shooter)
 		if t_lap != 0: FcFrameProbe.lap(&"bot_proj_speed", t_lap)
@@ -565,23 +491,6 @@ class World:
 
 	func _projectile_speed(shooter: GSBotContact) -> float:
 		return _projectile_speed_of(_players.get(shooter.id) if shooter != null else null)
-
-	## Each player's projectile tuning for [method projectile_speed] in par, worked out again only for the players whose weapon
-	## row gs-sim's gather found moved, else for every player.
-	func _proj_prepare() -> void:
-		var moved: Variant = _native_contacts.take_arm_moved(self, _tick)
-		if moved == null:
-			_par_proj_tuning.clear()
-			for id: int in _players:
-				_par_proj_tuning[id] = _projectile_tuning_of(_players[id])
-			return
-		var list: Array = moved[0]  # perf-lint: allow untyped_array the gather's plain list
-		var rows: PackedInt32Array = moved[1]
-		for i: int in rows:
-			var p: FcPlayer = list[i]
-			_par_proj_tuning[p.player_id] = _projectile_tuning_of(p)
-		FcBotContacts.proj_ticks += 1
-		FcBotContacts.proj_kept += _players.size() - rows.size()
 
 	func _projectile_speed_of(p: FcPlayer) -> float:
 		var tuning := _projectile_tuning_of(p)
@@ -592,7 +501,7 @@ class World:
 		var def: GSWeaponDef = p.arsenal.current_def() if p != null and p.arsenal != null else null
 		if def == null:
 			return null
-		# The path test once per definition: par_begin asks for every player every tick, and it was most of the cost.
+		# The path test once per definition: it was most of the cost.
 		var shoots: Variant = _projectile_def.get(def)
 		if shoots == null:
 			shoots = def.behaviour_path.ends_with(PROJECTILE_BEHAVIOUR) or _make_lead(def)

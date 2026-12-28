@@ -84,100 +84,13 @@ class NavWorld:
 	## take the put-off answer for no way at all.
 	static var _budgets: bool = GSAddonApi.build_level("gs_bot") >= 82 \
 			and (ClassDB.class_exists(&"GSSimNavRoute") or not ClassDB.class_exists(&"GSSimBotMind"))
-	## Parallel think (cvar `bot_threads`, FcBotThreads): while true, brains on worker threads ask this world, whose
-	## sight and wall rays then use queries of their own on [member _par_space] and whose other answers take [member _par_lock].
-	var par: bool = false
-	var _par_space: PhysicsDirectSpaceState3D = null
-	var _par_trace: GSTrace = null
-	var _par_physics: bool = false
-	var _par_lock := Mutex.new()
 	## GodotPhysics3D answers every query out of buffers the space shares, so rays go one at a time.
 	var _ray_lock := Mutex.new()
-	## The ray query of [method _ray_par], made once and only touched under [member _ray_lock].
-	var _par_query := _make_par_query()
-	## The trace's sight glass, looked up once by [method par_begin] (see [method _glass_of_trace]).
-	var _par_trace_glass: GSMapGlassSight = null
-	## Any player's arsenal, taken on the main thread (walking the roster is not for a worker).
-	var _par_arsenal: Array = [null]
-	## Player id -> the held projectile weapon's ballistics (null for none), written by par_begin on the main thread
-	## ([method _proj_prepare]), read lock-free by workers; the speed is read live from it.
-	var _par_proj_tuning: Dictionary = {}
 	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
 	## For each gun whose bullets fly: a ballistics of its own whose `speed` is how fast a round flies now, 0 while guns hit at once.
 	var _leads: Dictionary[GSWeaponDef, GSWeaponBallistics] = {}
-	## The trace's ray observer (dropped weapons nudged by a shot) is called on the main thread: a worker's wall
-	## rays are logged per job and replayed in job order by [method par_end].
-	var _par_observe: bool = false
-	var _par_job: Dictionary = {}
-	var _par_rays: Dictionary = {}
-
-	static func _make_par_query() -> PhysicsRayQueryParameters3D:
-		var q := PhysicsRayQueryParameters3D.new()
-		q.collide_with_areas = false
-		q.collide_with_bodies = true
-		q.hit_from_inside = false
-		return q
-
-	func par_end() -> void:
-		par = false
-		if _par_observe:
-			var jobs := _par_rays.keys()
-			jobs.sort()
-			for job: int in jobs:
-				for r: Array in _par_rays[job]:
-					_par_trace.ray_observer.call(r[0], r[1], r[2])
-		_par_rays.clear()
-		_par_arsenal[0] = null
-		_par_space = null
-		_par_trace = null
-		_par_trace_glass = null
-
-	## No native sight scan while brains think in parallel: gs-bot gives it only to the main thread, so the
-	## brains that happened to run there scanned natively and the rest in script, a mix that changed run to run.
-	func senses(all: Array) -> Object:
-		return null if par else super(all)
-
-	func _glass_of_trace() -> GSMapGlassSight:
-		return _par_trace_glass
-
-	func _ray_par(from: Vector3, to: Vector3, mask: int) -> Dictionary:
-		# One query for every worker: it is filled and asked under the ray lock the rays already take.
-		_ray_lock.lock()
-		var q := _par_query
-		q.from = from
-		q.to = to
-		q.collision_mask = mask
-		q.exclude = _par_trace.exclude_rids
-		var result := _par_space.intersect_ray(q)
-		_ray_lock.unlock()
-		return result
-
-	func _wall_par(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
-		var found := {}
-		if not _par_physics:
-			# GSTrace.ray with no hitboxes is this world ray (the observer is called below, on the main thread).
-			var flat: GSHitbox.Hit = _par_trace.call(&"_world_ray", from, dir, reach)
-			if flat.ok():
-				found = {"normal": flat.normal, "distance": flat.distance}
-		else:
-			var glass := _glass_of_trace()
-			var base: int = _par_trace.collision_mask
-			var result := _ray_par(from, from + dir * reach, glass.shot_mask(from, base) if glass != null else base)
-			if not result.is_empty():
-				found = {"normal": result["normal"], "distance": from.distance_to(result["position"])}
-		if _par_observe:
-			_par_lock.lock()
-			var job: int = _par_job.get(OS.get_thread_caller_id(), -1)
-			if not _par_rays.has(job):
-				_par_rays[job] = []
-			(_par_rays[job] as Array).append([from, dir, float(found["distance"]) if not found.is_empty() else reach])
-			_par_lock.unlock()
-		return found
-
 	func wall_ahead(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
-		if par:
-			return _wall_par(from, dir, reach)
 		var t_wall := Time.get_ticks_usec()
 		var found := _wall_ahead(from, dir, reach)
 		FcFrameProbe.add(&"bot_wall_ray", t_wall)
@@ -208,11 +121,6 @@ class NavWorld:
 	## [method route_detail] round the hurt volumes that spare the other side ([method _setup_nav_guards]). What the brains ask (gs-bot 95).
 	# hot-script: hook gs-bot asks the game for a map's routes here, once per goal change
 	func route_detail_as(from: Vector3, to: Vector3, team: int) -> Dictionary:  # perf-lint: allow untyped_array the brain keeps the answer
-		if par:
-			_par_lock.lock()
-			var held := _route_detail(from, to, team)
-			_par_lock.unlock()
-			return held
 		var t_lap := FcFrameProbe.lap_start()
 		var detail := _route_detail(from, to, team)
 		FcFrameProbe.lap(&"bot_route_detail", t_lap)
@@ -234,10 +142,9 @@ class NavWorld:
 		rides.fill(-1)
 		return {"points": points, "rides": rides}
 
-	## Whether the tick's path searches (FcConfig.bot_path_searches) are spent, so this bot asks again next think. Never on
-	## worker threads: which bot waits would hang on their order, and the match with it.
+	## Whether the tick's path searches (FcConfig.bot_path_searches) are spent, so this bot asks again next think.
 	func _search_waits() -> bool:
-		if par or not _budgets:
+		if not _budgets:
 			return false
 		var config := game.get(&"config") as GSConfig  # perf-lint: allow dynamic_call as below
 		if config == null:
@@ -302,7 +209,7 @@ class NavWorld:
 		if not _joining:
 			_joining = true
 			_edges = _make_edges(nav)
-		if par or _join_frame == Engine.get_process_frames():
+		if _join_frame == Engine.get_process_frames():
 			return false
 		_join_frame = Engine.get_process_frames()
 		var t_link := Time.get_ticks_usec()
@@ -322,9 +229,6 @@ class NavWorld:
 
 	## Runs link stage [member _link_stage] on [param nav]; true once the last one (the ladders) is done.
 	func _link_step(nav: GSBotNav) -> bool:
-		# main thread only (par_begin steps it before the workers start): its map updates are not for a worker
-		if par:
-			return false
 		var t_stage := Time.get_ticks_usec()
 		if _link_busy and _link_stage == 2:
 			# the ledge climbs' background map update: wait for it a frame at a time, never on this thread
@@ -438,11 +342,6 @@ class NavWorld:
 	## built-in map, over the mesh baked from the brushes on an imported one; empty (walk
 	## straight) off either, with no way, or while an imported map's mesh is still baking.
 	func route(from: Vector3, to: Vector3) -> PackedVector3Array:
-		if par:
-			_par_lock.lock()
-			var held := _route(from, to)
-			_par_lock.unlock()
-			return held
 		var t_route := Time.get_ticks_usec()
 		var corners := _route(from, to)
 		FcFrameProbe.add(&"bot_route", t_route)
@@ -578,22 +477,12 @@ class NavWorld:
 			_nav_source = null
 
 	func walkable_near(at: Vector3) -> Vector3:
-		if par:
-			_par_lock.lock()
-			var held := super(at)
-			_par_lock.unlock()
-			return held
 		var t_lap := FcFrameProbe.lap_start()
 		var spot := super(at)
 		FcFrameProbe.lap(&"bot_walkable", t_lap)
 		return spot
 
 	func drops() -> Array:
-		if par:
-			_par_lock.lock()
-			var held := _drops_now()
-			_par_lock.unlock()
-			return held
 		var t_lap := FcFrameProbe.lap_start()
 		var lying := _drops_now()
 		FcFrameProbe.lap(&"bot_drops", t_lap)
@@ -605,14 +494,6 @@ class NavWorld:
 			_drops_held = super.drops()
 			_drops_tick = _tick
 		return _drops_held
-
-	func ladder(ride_id: int) -> Dictionary:
-		if par:
-			_par_lock.lock()
-			var held := super(ride_id)
-			_par_lock.unlock()
-			return held
-		return super(ride_id)
 
 	## A body as the map moves it: a live player's, or Fatal Contact's own.
 	## arena_npcs reaches the map, and so this file again; it is loaded when first asked for.

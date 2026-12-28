@@ -322,7 +322,6 @@ func _report(extra: Dictionary) -> void:
 	out["bot_threads"] = FcBotThreads.threads
 	out["think_every"] = FcBots.think_every
 	out["think_near"] = FcBots.think_near
-	out["par_ticks"] = FcBotThreads.par_ticks
 	out["tiers"] = FcBots.tiers.describe()
 	# What the bots did while recorded, so a think-rate change shows its cost in play (shots per hit, kills).
 	out["combat"] = {"shots": _shots, "hits": _hits, "headshots": _heads, "kills": _kills,

@@ -3,6 +3,7 @@ extends GSGameCheckSuite
 const FcBots := preload("../game/fc_bots.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
+const FcBotThinkAll := preload("../game/fc_bot_think_all.gd")
 const Tables := preload("botthreads_tables.gd")
 const FcGame := preload("../game/fc_game.gd")
 const FcMap := preload("../maps/fc_map.gd")
@@ -65,12 +66,9 @@ func _run() -> void:
 	await _imported_map()
 	_done()
 
-	_section("under the minimum, or off, nothing changes")
-	FcBotThreads.threads = 4
-	_check(not FcBotThreads.active(FcBotThreads.MIN_BOTS - 1), "fewer bots than the minimum think on the main thread")
-	_check(FcBotThreads.active(FcBotThreads.MIN_BOTS), "the minimum goes parallel")
-	FcBotThreads.threads = 0
-	_check(not FcBotThreads.active(64), "bot_threads 0 is off at any count")
+	_section("which counts go through the one call")
+	_check(not FcBotThreads.takes(0), "no bots, no call")
+	_check(FcBotThreads.takes(1) == FcBotThinkAll.ready(), "one bot goes through it when gs-sim is there")
 	_done()
 
 	_section("coasting bots play the same match twice")
@@ -125,10 +123,15 @@ func _routes_warm(world: FcBots.World) -> void:
 		frames += 1
 
 
+## Ticks [method _think] gave the whole crowd to one call; at bot_threads 0 this suite asks each bot by itself.
+static var _crowd_ticks: int = 0
+
+
 ## Every one of [param players]' commands this tick, by player id, each also written onto [param window] with where it stands.
 static func _think(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int, window: PackedStringArray) -> Dictionary:
 	var made: Array = []
-	if FcBotThreads.active(players.size()):
+	if FcBotThreads.threads > 0 and FcBotThreads.takes(players.size()):
+		_crowd_ticks += 1
 		made = FcBotThreads.think_all(game, players, minds, tick, float(TICK_RATE))
 	else:
 		for i in players.size():
@@ -148,7 +151,7 @@ static func _think(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.M
 ## One match with [param count] threads: [digests, kills, ticks the whole-crowd path ran, the raw windows behind the digests].
 func _play(count: int, map_id: StringName = &"") -> Array:
 	FcBotThreads.threads = count
-	FcBotThreads.par_ticks = 0
+	_crowd_ticks = 0
 	var game := FcGame.new()
 	game.name = "Arena_%d" % count
 	game.tick_rate = TICK_RATE
@@ -201,7 +204,7 @@ func _play(count: int, map_id: StringName = &"") -> Array:
 		# One physics step every 8 ticks, never "a frame" (what the wall clock owes): the steps move the queries (ecaa619).
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	var parallel := FcBotThreads.par_ticks
+	var parallel := _crowd_ticks
 	remove_child(top)
 	top.queue_free()
 	await get_tree().process_frame
@@ -235,8 +238,7 @@ static func _sum(counts: Dictionary) -> int:
 	return total
 
 
-## gs-bot 40: with bot_threads 4 the brains' phases (bb_*) and world queries (bq_*) are timed on the workers and
-## merged after the join, where they read 0 before; and timing changes nothing the bots do. By name: older gs-bot has neither.
+## gs-bot 40: with bot_threads 4 the brains' phases (bb_*) and world queries (bq_*) are timed; and timing changes nothing the bots do. By name: older gs-bot has neither.
 func _brain_phases_threaded(match_digests: PackedStringArray) -> void:
 	var brain: GDScript = GSBotBrain
 	var us: PackedInt64Array = brain.get(&"phase_us")

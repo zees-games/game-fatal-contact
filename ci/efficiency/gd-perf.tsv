@@ -31,7 +31,6 @@ game/fc_bots_world.gd::contacts::untyped_array	1
 game/fc_bots_world.gd::deal_persona::alloc	1
 game/fc_bots_world.gd::deal_persona::string_build	1
 game/fc_bots_world.gd::is_route_pending::dynamic_call	1
-game/fc_bots_world.gd::par_begin::singleton_lookup	1
 game/fc_bots_world.gd::personas_for::alloc	1
 game/fc_bots_world.gd::player_count::dynamic_call	1
 game/fc_bots_world.gd::refresh::dynamic_call	1
@@ -44,19 +43,12 @@ game/fc_bots_world_nav.gd::_link_ladders::dynamic_call	1
 game/fc_bots_world_nav.gd::_link_step::dynamic_call	1
 game/fc_bots_world_nav.gd::_nav_for_map::alloc	2
 game/fc_bots_world_nav.gd::_nav_for_map::dynamic_call	2
-game/fc_bots_world_nav.gd::_ray_par::untyped_array	1
 game/fc_bots_world_nav.gd::_route_detail::alloc	2
 game/fc_bots_world_nav.gd::_route_detail::untyped_array	1
 game/fc_bots_world_nav.gd::_wall_ahead::alloc	3
 game/fc_bots_world_nav.gd::_wall_ahead::untyped_array	1
-game/fc_bots_world_nav.gd::_wall_par::alloc	5
-game/fc_bots_world_nav.gd::_wall_par::dynamic_call	1
-game/fc_bots_world_nav.gd::_wall_par::untyped_array	1
 game/fc_bots_world_nav.gd::drops::untyped_array	1
-game/fc_bots_world_nav.gd::ladder::untyped_array	1
-game/fc_bots_world_nav.gd::par_end::dynamic_call	1
 game/fc_bots_world_nav.gd::route_detail::untyped_array	1
-game/fc_bots_world_nav.gd::senses::untyped_array	1
 game/fc_bots_world_nav.gd::surf_for_map::dynamic_call	1
 game/fc_bots_world_nav.gd::wall_ahead::untyped_array	1
 game/fc_client.gd::_present_bodies::untyped_array	1

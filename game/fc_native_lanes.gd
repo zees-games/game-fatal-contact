@@ -76,8 +76,7 @@ static func print_bench_end(tick: Object) -> void:
 		"guns=%d" % FcRosterGuns.ended,
 		"vitals=%d" % FcNativeVitals.steps, "leave=%d/%d" % [FcRosterLeave.taken, FcRosterLeave.refused],
 		"spans=%d" % FcWalkRows.taken, "lean_quiet=%d" % FcWalkRows.quiet_lean, "walk_ticks=%d" % FcWalkRows.passes,
-		"hull_rows=%d" % FcHullGrid.batch_rows, "hull_faults=%d" % FcHullGrid.batch_faults,
-		"proj_ticks=%d" % FcBotContacts.proj_ticks]))
+		"hull_rows=%d" % FcHullGrid.batch_rows, "hull_faults=%d" % FcHullGrid.batch_faults]))
 
 
 ## Phase id -> why it may run in script: the phase report's own reason, then every switch of the phase that is off.

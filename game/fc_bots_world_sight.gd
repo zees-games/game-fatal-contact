@@ -10,39 +10,15 @@ class SightWorld:
 
 	## The map's PVS before each sight ray (cvar `fc_bot_pvs`), bound by World.refresh.
 	var pvs := FcBotPvs.new()
-	## Whether the jail glass rule applies to rays on workers, set by World.par_begin.
-	var _par_glass: bool = false
-
-	func _los_par(from: Vector3, to: Vector3) -> bool:
-		if _par_glass:
-			_ray_lock.lock()
-			var shut := _los_cell.blocks(_par_space, from, to)
-			_ray_lock.unlock()
-			if shut:
-				return false
-		if not _par_physics:
-			return _par_trace.line_of_sight(from, to)
-		var distance := from.distance_to(to)
-		if distance <= 0.0001:
-			return true
-		var glass := _glass_of_trace()
-		var base: int = _par_trace.collision_mask
-		return _ray_par(from, from + (to - from) / distance * distance, (base & ~glass.glass_mask) if glass != null else base).is_empty()
-
 	func line_of_sight(from: Vector3, to: Vector3) -> bool:
 		if not sight_blockers.is_empty() and _in_smoke(from, to):
 			return false
-		if par:
-			if pvs.active != null and not pvs.open(from, to):
-				return _pvs_ruled_out(from, to)
-			return _los_par(from, to)
 		var t_los := Time.get_ticks_usec()
 		var seen := _pvs_ruled_out(from, to) if pvs.active != null and not pvs.open(from, to) else _line_of_sight(from, to)
 		FcFrameProbe.add(&"bot_los", t_los)
 		return seen
 
-	## The sight blockers (smoke clouds) as x, y, z, radius rows, packed again only when one starts or ends; par_begin's
-	## bind packs them before a worker reads them.
+	## The sight blockers (smoke clouds) as x, y, z, radius rows, packed again only when one starts or ends.
 	var _smoke := PackedFloat64Array()
 	var _smoke_stamp: int = 0
 
@@ -70,7 +46,7 @@ class SightWorld:
 	func _pvs_ruled_out(from: Vector3, to: Vector3) -> bool:
 		if not FcBotPvs.verify:
 			return false
-		var seen := _los_par(from, to) if par else _line_of_sight(from, to)
+		var seen := _line_of_sight(from, to)
 		FcBotPvs.ruled_out_but(seen)
 		return seen
 
@@ -131,7 +107,7 @@ class SightWorld:
 
 	## A trace's sight glass ([code]fc_glass_trace.gd[/code]'s), or null.
 	static func _trace_glass(trace: Object) -> GSMapGlassSight:
-		var g: Variant = trace.get(&"glass") if trace != null else null  # perf-lint: allow dynamic_call once a tick or per par_begin, not per ray
+		var g: Variant = trace.get(&"glass") if trace != null else null  # perf-lint: allow dynamic_call once a tick, not per ray
 		return g as GSMapGlassSight if g is GSMapGlassSight and (g as GSMapGlassSight).glass_mask != 0 else null
 
 	## The trace's own line_of_sight is a [GSHitbox.Hit] world ray: two Hit objects and, on a hit, the surface's
@@ -198,8 +174,6 @@ class SightWorld:
 	var _sight_tried: bool = false
 	## The native ray's [code]clear[/code], made with it.
 	var _sight_clear: Callable = Callable()
-	## [method sight_callable]'s answer while a tick's brains think on workers, bound by [method par_begin].
-	var _sight_par: Callable = Callable()
 	## [method sight_callable]'s answer on the main thread, bound once per tick ([member _sight_at]).
 	var _sight_main: Callable = Callable()
 	var _sight_at: int = -1
@@ -209,11 +183,9 @@ class SightWorld:
 	var _sight_smoke: bool = false
 
 	## gs-bot's hook: the native ray's [code]clear[/code] when this world's sight is the one plain engine ray
-	## [method _sight_ray] / [method _los_par] ask (a plain physics or glass trace; the jail glass rule goes with it),
+	## [method _sight_ray] asks (a plain physics or glass trace; the jail glass rule goes with it),
 	## bound to that ray's space, mask and exclusions; else [method line_of_sight]. The same answer to the bit.
 	func sight_callable() -> Callable:
-		if par:
-			return _sight_par
 		var stamp := sight_stamp()
 		if _sight_at != _tick or _sight_stamp != stamp or not _sight_main.is_valid():
 			_sight_at = _tick
@@ -222,7 +194,7 @@ class SightWorld:
 		return _sight_main
 
 	## The native ray bound to this moment's trace, or [method line_of_sight] when the ray does not answer the same.
-	func _sight_bind(for_par: bool = false) -> Callable:
+	func _sight_bind() -> Callable:
 		var script_sight := line_of_sight
 		var _packed := _smoke_rows()
 		if not native_sight:
@@ -232,8 +204,7 @@ class SightWorld:
 			_create_sight_native()
 		if _sight_native == null or not _bind_spheres():
 			return script_sight
-		# The jail glass rule, as _line_of_sight (main thread: the collision root's space) and _los_par
-		# (par_begin's space) ask it: the native ray asks it too, for rays from inside the cell.
+		# The jail glass rule, as _line_of_sight (the collision root's space) asks it: the native ray asks it too, for rays from inside the cell.
 		if _los_at != _tick:
 			_los_bind()
 		var trace := _los_ray
@@ -243,7 +214,7 @@ class SightWorld:
 		var cell: GSMapGlassSight = _los_cell if root != null else null
 		var cell_space: PhysicsDirectSpaceState3D = null
 		if cell != null:
-			cell_space = _par_space if for_par else _los_cell_space
+			cell_space = _los_cell_space
 		var space := _los_ray_space
 		# GSSimSightRay is a native class only some builds have, so it is called untyped, once a tick.
 		_sight_native.bind(space, _sight_mask(trace), trace.exclude_rids, _ray_lock,  # perf-lint: allow dynamic_call once a tick, not per ray
