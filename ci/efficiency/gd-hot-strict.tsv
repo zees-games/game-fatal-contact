@@ -567,7 +567,6 @@ game/fc_tick_retier.gd::grow_bots::unported_gdscript	9
 game/fc_tick_retier.gd::note_map::unported_gdscript	14
 game/fc_tick_retier.gd::note_usec::unported_gdscript	6
 game/fc_tick_retier.gd::step::unported_gdscript	65
-game/fc_tick_rows.gd::dispatch::unported_gdscript	8
 game/fc_vehicle_client.gd::_ask::unported_gdscript	4
 game/fc_vehicle_client.gd::_boom::unported_gdscript	5
 game/fc_vehicle_client.gd::_dress::unported_gdscript	24

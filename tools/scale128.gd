@@ -389,7 +389,7 @@ func _report(extra: Dictionary) -> void:
 func _roster_counts() -> Dictionary:
 	var batch: GDScript = load(FcNativeTick.PLAYERS_SCRIPT) if ResourceLoader.exists(FcNativeTick.PLAYERS_SCRIPT) else null
 	var counts := {}
-	for key: StringName in [&"roster", &"native_place", &"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
+	for key: StringName in [&"roster_begins", &"roster_ends", &"place_calls", &"place_rows", &"place_moved"]:
 		var value: Variant = batch.get(key) if batch != null else null
 		if value != null:
 			counts[key] = value
