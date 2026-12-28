@@ -8,7 +8,10 @@ const FcNetAoi := preload("../game/fc_net_aoi.gd")
 
 const SCOPE_PINGS: Array[int] = [20, 50]
 const RANGES: Array[float] = [30.0, 60.0]
-const SCOPE_CHECKS := 116
+## The harness's own checks, then [constant ROUND_CHECKS] per round: one round a gun, range, ping and pass (player, rings, bot).
+const SETUP_CHECKS := 20
+const ROUND_CHECKS := 4
+const PASSES := 3
 
 
 func _run() -> void:
@@ -48,7 +51,8 @@ func _run() -> void:
 		_section("ping %d ms, scoped, at a bot" % ping)
 		_rounds(weapons, ping)
 		_done()
-	_report_sections(_entered, _completed, 2 + 3 * SCOPE_PINGS.size(), SCOPE_CHECKS)
+	_report_sections(_entered, _completed, 2 + PASSES * SCOPE_PINGS.size(),
+		SETUP_CHECKS + ROUND_CHECKS * PASSES * SCOPE_PINGS.size() * RANGES.size() * weapons.size())
 
 
 func _rounds(weapons: Array[StringName], ping: int) -> void:

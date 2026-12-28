@@ -50,7 +50,10 @@ const AIM_NOISE: Array[StringName] = [&"spread", &"spread_moving", &"spread_airb
 const PLAYED_TAP_TICKS := 96
 ## Played rounds: the target crouches and stands every this many ticks.
 const CROUCH_TICKS := 13
-const CHECKS := 220
+## The pack check and fifteen more before the first round, then four for each gun at each ping: derived, so a gun added to the pack
+## does not read as a check lost.
+const SETUP_CHECKS := 16
+const ROUND_CHECKS := 4
 const SECTIONS := 4
 
 var _entered := 0
@@ -115,7 +118,7 @@ func _run() -> void:
 		for id in weapons:
 			_round(id, ping)
 		_done()
-	_report_sections(_entered, _completed, SECTIONS, CHECKS)
+	_report_sections(_entered, _completed, SECTIONS, SETUP_CHECKS + ROUND_CHECKS * PINGS.size() * weapons.size())
 
 
 func _section(title: String) -> void:
@@ -511,6 +514,7 @@ func _read_frame(k: int) -> void:
 		# over ten times as many ticks as a 64 Hz screen shows it, a different number on every box.
 		net._last_frame_usec = Time.get_ticks_usec() - int(1.0e6 / float(TICK_RATE))
 		(_clients[SHOOTER_PEER]["bridge"] as FcNetBridge).draw_frame(alpha)
+		_end_frame(_clients[SHOOTER_PEER]["bridge"])
 		var drawn: FcPlayer = (_clients[SHOOTER_PEER]["game"] as FcGame).player_for(_target)
 		var drawn_at := float(net.clock.received_tick()) + alpha - net.interpolator.delay_ticks()
 		_last_frame = {
@@ -524,6 +528,14 @@ func _read_frame(k: int) -> void:
 			"eased": _ease_offset(net, _clients[SHOOTER_PEER]["bridge"], drawn_at),
 		}
 		_note_ease(_ease_vector(net, _clients[SHOOTER_PEER]["bridge"], drawn_at), drawn.global_position)
+
+
+## The end of the frame a draw sits in. A remote player asks for gs-sim's native copy with a deferred call, and this suite steps a whole
+## session inside one engine frame, so without this the body stays at the newest snapshot and reads as drawn ahead of the rewind.
+func _end_frame(bridge: FcNetBridge) -> void:
+	var remote := bridge.behaviour_for(_target)
+	if remote != null and remote._bind_queued:
+		remote._bind_mirror()
 
 
 ## Hands each client the snapshots that have reached it by step [param k].
