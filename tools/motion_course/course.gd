@@ -7,7 +7,7 @@ extends RefCounted
 
 const FcBindings := preload("../../game/fc_bindings.gd")
 
-const VERSION := 2
+const VERSION := 3
 const TICK_RATE := 60
 ## The built-in map the spots below are on.
 const MAP := &"dm_box"
@@ -46,8 +46,8 @@ const PLAN := [
 	[&"crouch", 180, &"flat"],
 	[&"jump", 120, &"flat"],
 	[&"run_jump", 150, &"flat"],
-	[&"stairs_up", 180, &"stairs_foot"],
-	[&"stairs_down", 180, &"stairs_top"],
+	[&"stairs_up", 240, &"stairs_foot"],
+	[&"stairs_down", 240, &"stairs_top"],
 	[&"slide", 150, &"flat"],
 	[&"wall_run_left", 150, &"wall_left"],
 	[&"wall_run_right", 150, &"wall_right"],
@@ -147,7 +147,7 @@ static func command(_bot: int, tick: int) -> Dictionary:
 				if t >= 84 and t < 84 + JUMP_HOLD:
 					actions.append("jump")
 			"stairs_up", "stairs_down":
-				move = Vector2(0.0, 1.0 if t < 138 else 0.0)
+				move = Vector2(0.0, 1.0 if t < 200 else 0.0)
 			"slide":
 				move = Vector2(0.0, 1.0 if t < 110 else 0.0)
 				if t < 110:
