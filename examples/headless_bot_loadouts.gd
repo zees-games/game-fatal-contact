@@ -179,7 +179,7 @@ func _spawned(game: FcGame) -> void:
 			# Gear (armour) is worn, not carried in the arsenal.
 			if slot != &"gear" and _any_of(carried, kit.pools.get(slot, [kit.items[slot]])) == &"":
 				wrong.append("%s lacks %s" % [kit.id, kit.pools.get(slot, [kit.items[slot]])])
-		if held == null or not _ids(kit.pool(&"primary")).has(held.id()):
+		if held == null or not _ids(kit.pools.get(&"primary", [kit.items[&"primary"]])).has(held.id()):
 			wrong.append("%s holds %s" % [kit.id, held.id() if held != null else &"nothing"])
 	_check(wrong.is_empty(), "every bot carries its whole kit and holds its primary", "; ".join(wrong))
 	_check(kinds.size() >= 4, "%d bots spawn with at least four different kits" % SPAWNED, str(kinds.keys()))

@@ -38,7 +38,7 @@ class Kit extends RefCounted:
 	## Loadout slot -> weapon id; a slot left out keeps the default loadout's.
 	var items: Dictionary = {}
 	## Loadout slot -> every weapon id it may pick, for the slots that list more than one.
-	var pools: Dictionary = {}
+	var pools: Dictionary[StringName, Array] = {}
 	## Weapon id -> {mount: attachment id}.
 	var attachments: Dictionary = {}
 	## Bot difficulties (gs-bot presets) it is dealt at; empty for any.
@@ -132,12 +132,12 @@ func load_from(profiles: GSProfileSet = null) -> int:
 			continue
 		kit.difficulty = _words(v.get("difficulty", []))
 		kit.tags = _words(v.get("tags", []))
-		_deal(kit)
+		_load_pooled(kit)
 	return kits.size()
 
 
 ## Adds [param kit], or one kit per place in its longest pool, so every pooled weapon is dealt.
-func _deal(kit: Kit) -> void:
+func _load_pooled(kit: Kit) -> void:
 	var count := 1
 	for from: Array in kit.pools.values():
 		count = maxi(count, from.size())

@@ -183,7 +183,7 @@ func _each_weapon() -> void:
 		var kit: FcBotLoadouts.Kit = dealt[def.id][0]
 		var slot_name: StringName = dealt[def.id][1]
 		var item := def.id
-		for named: StringName in kit.pool(slot_name):
+		for named: StringName in kit.pools.get(slot_name, [kit.items[slot_name]]):
 			if FcContent.Roles.stand_in(named) == def.id:
 				item = named
 		if FcContent.is_grenade_slot(def.slot):
