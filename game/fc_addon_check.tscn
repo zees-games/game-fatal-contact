@@ -10,8 +10,16 @@ script/source = "extends Node
 
 static var _held: Array[Resource] = []
 
+## Logs any frame of STALL_LOG_MS or more, in the client and in the Solo server process. Native: it listens to the
+## engine's frame signals itself, so nothing here runs per frame.
+const STALL_LOG_MS := 250
+var _stall: Object = null
+
 
 func _ready() -> void:
+	if ClassDB.class_exists(&\"GSSimStallWatch\"):
+		_stall = ClassDB.instantiate(&\"GSSimStallWatch\")
+		_stall.start(get_tree(), STALL_LOG_MS)
 	if not OS.has_feature(\"editor\"):
 		return
 	var check: GDScript = load(\"res://game/fc_addon_check.gd\") as GDScript
