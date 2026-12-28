@@ -1,14 +1,9 @@
 ## The buildings under the radar's dots: one mesh of every solid's footprint, built once a map and turned by a shader,
-## so a frame costs a few uniforms. gs-sim's [code]GSSimRadar.map_mesh[/code] builds it; [method _add] and
-## [method _mesh] are its specification and build the same without the library, a slice a frame.
+## so a frame costs a few uniforms. gs-sim's [code]GSSimRadar.map_mesh[/code] builds it.
 extends Node2D
 
 const CLASS := &"GSSimRadar"
 const API := 1
-const SLAB := 300.0
-const SPECK := 0.05
-## Microseconds a frame the script build may take.
-const SLICE_USEC := 2000
 
 const SHADER := """
 shader_type canvas_item;
@@ -51,10 +46,6 @@ var _lines := MeshInstance2D.new()
 var _native: Object = null
 var _built_map: Object = null
 var _built_root: Object = null
-## The script build's solids still to add, as point lists, and the pieces added.
-var _todo: Array[PackedVector3Array] = []
-var _next := 0
-var _pieces: Array[Array] = []
 
 
 func _init() -> void:
@@ -74,17 +65,12 @@ func _init() -> void:
 func sync(map: Object) -> bool:
 	var root: Object = map.get(&"collision_root") if map != null else null  # perf-lint: allow dynamic_call only an imported map has it
 	if map == _built_map and root == _built_root:
-		if not _todo.is_empty():
-			_step()
 		return false
 	_built_map = map
 	_built_root = root
 	_fill.mesh = null
 	_lines.mesh = null
-	_todo.clear()
-	_next = 0
-	_pieces.clear()
-	if map != null:
+	if map != null and _native != null:
 		_build(map, root as Node)
 	return true
 
@@ -110,85 +96,8 @@ func _build(map: Object, root: Node) -> void:
 			boxes.push_back(box.size)
 	if not imported or (root != null and not root.is_inside_tree()):
 		root = null
-	if _native != null:
-		var made: Array[Variant] = _native.call(&"map_mesh", root, boxes)
-		_show(made[0], made[1], made[2], made[3])
-		return
-	for i in range(0, boxes.size(), 2):
-		var corners := PackedVector3Array()
-		for c in 8:
-			corners.push_back(boxes[i] + boxes[i + 1] * Vector3(c & 1, (c >> 1) & 1, (c >> 2) & 1))
-		_todo.append(corners)
-	if root != null:
-		_walk(root)
-
-
-func _walk(node: Node) -> void:
-	var shape := node as CollisionShape3D
-	if shape != null and not shape.disabled:
-		var at := shape.global_transform
-		if shape.shape is ConvexPolygonShape3D:
-			_todo.append(at * (shape.shape as ConvexPolygonShape3D).points)
-		elif shape.shape is ConcavePolygonShape3D:
-			var faces := at * (shape.shape as ConcavePolygonShape3D).get_faces()
-			for i in range(0, faces.size() - 2, 3):
-				_todo.append(faces.slice(i, i + 3))
-	for child in node.get_children():
-		_walk(child)
-
-
-func _step() -> void:
-	var until := Time.get_ticks_usec() + SLICE_USEC
-	# In order: it breaks height ties, as the native build does.
-	while _next < _todo.size() and Time.get_ticks_usec() < until:
-		_add(_todo[_next])
-		_next += 1
-	if _next >= _todo.size():
-		_todo.clear()
-		_next = 0
-		_mesh()
-
-
-# native-twin: GSSimRadar.map_mesh
-func _add(points: PackedVector3Array) -> void:
-	var low := INF
-	var high := -INF
-	var flat := PackedVector2Array()
-	for p in points:
-		low = minf(low, p.y)
-		high = maxf(high, p.y)
-		flat.push_back(Vector2(p.x, p.z))
-	var ring := _hull(flat)
-	if ring.size() < 3 or _area(ring) < SPECK:
-		return
-	var box := Rect2(ring[0], Vector2.ZERO)
-	for p in ring:
-		box = box.expand(p)
-	if box.size.x > SLAB and box.size.y > SLAB:
-		return
-	_pieces.append([high, _pieces.size(), low, ring])  # perf-lint: allow alloc once a solid, a map build
-
-
-func _mesh() -> void:
-	# By height, so a wall draws over its floor.
-	_pieces.sort()
-	var vertices := PackedVector2Array()
-	var heights := PackedVector2Array()
-	var fill := PackedInt32Array()
-	var lines := PackedInt32Array()
-	for piece: Array in _pieces:
-		var base := vertices.size()
-		var ring: PackedVector2Array = piece[3]
-		var n := ring.size()
-		for p in ring:
-			vertices.push_back(p)
-			heights.push_back(Vector2(piece[2], piece[0]))
-		for i in range(1, n - 1):
-			fill.append_array([base, base + i, base + i + 1])  # perf-lint: allow alloc once a map build
-		for i in n:
-			lines.append_array([base + i, base + (i + 1) % n])  # perf-lint: allow alloc once a map build
-	_pieces.clear()
-	_show(vertices, heights, fill, lines)
+	var made: Array[Variant] = _native.call(&"map_mesh", root, boxes)
+	_show(made[0], made[1], made[2], made[3])
 
 
 func _show(vertices: PackedVector2Array, heights: PackedVector2Array, fill: PackedInt32Array, lines: PackedInt32Array) -> void:
@@ -207,32 +116,3 @@ static func _surface(vertices: PackedVector2Array, heights: PackedVector2Array, 
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(kind, arrays)
 	return mesh
-
-
-## The convex hull, without the repeated first point (monotone chain).
-static func _hull(points: PackedVector2Array) -> PackedVector2Array:
-	points.sort()
-	var unique := PackedVector2Array()
-	for p in points:
-		if unique.is_empty() or unique[unique.size() - 1] != p:
-			unique.push_back(p)
-	if unique.size() < 3:
-		return unique
-	var out := PackedVector2Array()
-	var lower := 2
-	for pass_of in 2:
-		for k in range(0 if pass_of == 0 else 1, unique.size()):
-			var p := unique[k] if pass_of == 0 else unique[unique.size() - 1 - k]
-			while out.size() >= lower and (out[out.size() - 1] - out[out.size() - 2]).cross(p - out[out.size() - 2]) <= 0.0:
-				out.remove_at(out.size() - 1)
-			out.push_back(p)
-		lower = out.size() + 1
-	out.remove_at(out.size() - 1)
-	return out
-
-
-static func _area(ring: PackedVector2Array) -> float:
-	var sum := 0.0
-	for i in range(1, ring.size() - 1):
-		sum += (ring[i] - ring[0]).cross(ring[i + 1] - ring[0])
-	return absf(sum) * 0.5

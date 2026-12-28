@@ -4,8 +4,6 @@ extends RefCounted
 ## angle it had on the head when you died. That head is not drawn while you look out of it; the rest of your body is. `fc_death_eyes` turns it off; it lasts as long as the death cam, so
 ## `cl_killview_delay` sets when the kill view takes over. Made once a death; [method pose] runs once a frame.
 
-## How short of a wall or floor the eye stops, metres.
-const MARGIN := 0.12
 ## The lens while it looks: the eye lies against floors and on its own chest.
 const NEAR := 0.04
 ## The eye from the head bone, up and forward the way the player faced (level, whatever the pitch); then from a severed
@@ -32,9 +30,6 @@ class HideHead extends SkeletonModifier3D:
 	func _process_modification_with_delta(_delta: float) -> void:
 		get_skeleton().set_bone_pose_scale(bone, Vector3.ONE * 0.001)
 
-
-## False keeps the script (the baseline a suite compares with).
-static var native := true
 
 var headshot := false
 
@@ -94,11 +89,11 @@ func ready_body(victim: Node) -> void:
 
 
 ## Starts looking through [param camera] from what is left of its player: the head piece of [param broke] if the head
-## came off, else the head of [param ragdoll]. False when neither is there (bodies hidden) and the view stays as it was.
+## came off, else the head of [param ragdoll]. False when neither is there (bodies hidden) or gs-sim is not: the view stays as it was.
 # hot-script: once a death.
 func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was_headshot: bool) -> bool:
 	var head := _head
-	if camera == null or head == Vector3.INF or not camera.is_inside_tree():
+	if camera == null or head == Vector3.INF or not camera.is_inside_tree() or not ClassDB.class_exists(NATIVE_CLASS):
 		return false
 	var view := camera.global_transform.basis.orthonormalized()
 	# The offset is from the heading alone: looking straight down must not put the eye in the neck.
@@ -150,9 +145,9 @@ func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was
 	_query.collide_with_areas = false
 	_since_ms = Time.get_ticks_msec()
 	_until_ms = _since_ms + int(seconds * 1000.0)
-	_native = ClassDB.instantiate(NATIVE_CLASS) if native and ClassDB.class_exists(NATIVE_CLASS) else null
+	_native = ClassDB.instantiate(NATIVE_CLASS)
 	# A severed head rolls against the body it came off: the library keeps its eye out of the trunk.
-	if _native != null and piece != null and ragdoll != null and _native.has_method(&"keep_out"):
+	if piece != null and ragdoll != null and _native.has_method(&"keep_out"):
 		_native.call(&"keep_out", ragdoll.call(&"skeleton_copy"))  # perf-lint: allow dynamic_call once a death
 	return true
 
@@ -170,8 +165,7 @@ func running(alive: bool) -> bool:
 	return not _seen_dead and now - _since_ms < SNAPSHOT_GRACE_MS
 
 
-## This frame's eye; [param mask] is what the level is made of.
-# native-twin: GSSimDeathEyes.eye
+## This frame's eye, gs-sim's; [param mask] is what the level is made of.
 func pose(mask: int) -> Transform3D:
 	_query.collision_mask = mask
 	var fraction := 0.0
@@ -182,23 +176,7 @@ func pose(mask: int) -> Transform3D:
 			_before = _last
 			_last = _anchor.global_transform
 		fraction = Engine.get_physics_interpolation_fraction()
-	if _native != null:
-		return _native.call(&"eye", _anchor, _bone, _offset, _before, _last, fraction, _space, _query)  # perf-lint: allow dynamic_call once a frame; the library's class is only known at run time
-	var at: Transform3D
-	if _bone >= 0:
-		var skeleton := _anchor as Skeleton3D
-		at = skeleton.global_transform * skeleton.get_bone_global_pose(_bone)
-	else:
-		at = _before.interpolate_with(_last, fraction)
-	var out := at * _offset
-	_query.from = at.origin
-	_query.to = out.origin
-	var hit := _space.intersect_ray(_query)
-	if not hit.is_empty():
-		var point: Vector3 = hit["position"]
-		var way := out.origin - at.origin
-		out.origin = at.origin + way.normalized() * maxf((point - at.origin).length() - MARGIN, 0.0)
-	return out
+	return _native.call(&"eye", _anchor, _bone, _offset, _before, _last, fraction, _space, _query)  # perf-lint: allow dynamic_call once a frame; the library's class is only known at run time
 
 
 ## Gives the lens back, and the body its head.
