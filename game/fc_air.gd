@@ -244,19 +244,32 @@ func _take(next_seed: int, rolled: StringName, power: float, speed: float, dir: 
 			parsed = read.value
 		else:
 			GSLog.result(&"fc.air", "the rolled weather", read)
-	_set_puddles(doc.get("precipitation", {}))
+	_set_puddles(doc.get("precipitation", {}), since)
 	clock.take(parsed, _rate, since, change_sec, float(maxi(game.tick_rate, 1)) if game != null else 64.0)
 	changed.emit()
 
 
-## How much rain water stands, 0..1: the puddles drawn, and in gs-sim (312) the slow and splash on both ends.
+## The rain water the weather wants, 0..1: the puddles drawn, and in gs-sim (312) the slow and splash on both ends.
+## From gs-sim 316 they fill and dry over time, [param since] seconds after the roll.
 # hot-script: rules once per weather roll
-func _set_puddles(fall: Variant) -> void:
+func _set_puddles(fall: Variant, since: float) -> void:
 	puddle_level = 0.0
 	if "kind" in fall and fall["kind"] == "rain":
 		puddle_level = clampf(float(fall["density"]) / 2.0, 0.0, 1.0)
-	if ClassDB.class_exists(&"GSSimPuddles"):
+	if not ClassDB.class_exists(&"GSSimPuddles"):
+		return
+	if ClassDB.class_has_method(&"GSSimPuddles", &"drift_to"):
+		ClassDB.class_call_static(&"GSSimPuddles", &"drift_to", puddle_level, since)  # perf-lint: allow dynamic_call once per weather roll
+	else:
 		ClassDB.class_call_static(&"GSSimPuddles", &"set_level", puddle_level)  # perf-lint: allow dynamic_call once per weather roll
+
+
+## The rain water standing now.
+# hot-script: hook every other second while the puddles fill or dry
+func water_now() -> float:
+	if ClassDB.class_has_method(&"GSSimPuddles", &"level"):
+		return ClassDB.class_call_static(&"GSSimPuddles", &"level")  # perf-lint: allow dynamic_call every other second
+	return puddle_level
 
 
 ## Seconds since the roll.

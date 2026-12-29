@@ -32,6 +32,7 @@ var _snow: GSSnowCover = null
 ## Rain water, by the same pick of the map's flat faces; null without the shader.
 var _puddles: GSSnowCover = null
 var _puddles_on := false
+var _puddle_clock: Timer = null
 var _wind: GSWindSound = null
 var _snow_on := false
 ## The document on screen. A change of snow depth alone comes with the same one and must not start the rain anew.
@@ -87,6 +88,10 @@ func _ready() -> void:
 			puddles.set(&"cover_shader", load(PUDDLE_SHADER))
 			_puddles = puddles
 			add_child(_puddles)
+			_puddle_clock = Timer.new()
+			_puddle_clock.wait_time = 2.0
+			_puddle_clock.timeout.connect(_lay_puddles)
+			add_child(_puddle_clock)
 		else:
 			puddles.free()
 	_wind = GSWindSound.new()
@@ -194,11 +199,16 @@ func _on_air_changed() -> void:
 
 
 ## The rain water on the ground; cl_snow_cover takes it off with the snow. Its slow and splash stay, being rules.
-# hot-script: hook once per change of the air
+# hot-script: hook once per change of the air, and every other second while they fill or dry
 func _lay_puddles() -> void:
-	if _puddles == null:
+	if _puddles == null or _air == null or _level == null or not is_instance_valid(_level):
 		return
-	var level: float = _air.puddle_level if snow_cover else 0.0
+	var water: float = _air.water_now()
+	if absf(water - _air.puddle_level) < 0.01:
+		_puddle_clock.stop()
+	elif _puddle_clock.is_stopped():
+		_puddle_clock.start()
+	var level: float = water if snow_cover else 0.0
 	if level < 0.05:
 		if _puddles_on:
 			_puddles_on = false
