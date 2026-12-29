@@ -88,12 +88,19 @@ func _clips() -> Array:
 	for id: StringName in [&"wave", &"nod", &"shake_head", &"point", &"thumbs_up", &"shrug", &"cheer", &"dance", &"clap", &"bow",
 			&"salute", &"arms_crossed", &"hands_on_hips", &"sit"]:
 		clips.append(["emote_" + id, 4.0, &"rifle"])
+	# Standing still and hit, in every hold: long enough for a weight shift each way, hits apart and in a row.
+	for hold: Array in [["rifle", &"rifle"], ["pistol", &"pistol"], ["knife", &"knife"], ["bare", &""]]:
+		for stance: String in ["", "crouch_"]:
+			clips.append([stance + "stand_" + hold[0], 12.0, hold[1]])
+			clips.append([stance + "hit_" + hold[0], 5.0, hold[1]])
 	clips.append_array([["death", 3.0, &"rifle"], ["gib_limbs", 3.0, &"rifle"], ["gib_explode", 3.0, &"rifle"]])
 	return clips
 
 
 ## The controls of the per-weapon clips: a run held, a reload, and aimed level then up and down the pitch range, standing or crouched.
 func _weapon_controls(name: String, t: float) -> Dictionary:
+	if name.contains("stand_") or name.contains("hit_"):
+		return _still_controls(name, t)
 	if name.begins_with("hold_walk_"):
 		return {"velocity": Vector3(0.0, 0.0, -float(_t.get(&"max_speed")) * float(_t.get(&"walk_speed_scale")))} if t >= 0.6 else {}
 	if name.begins_with("hold_run_"):
@@ -123,11 +130,20 @@ func _pitch_controls(name: String, t: float) -> Dictionary:
 		"aim": 0.0 if t < 0.7 else (1.2 if t < 2.3 else -1.2)}
 
 
+## Standing still, and hit at 0.4 s and then three times in a row.
+func _still_controls(name: String, t: float) -> Dictionary:
+	var hit := false
+	for at: float in [0.4, 2.0, 2.3, 2.6]:
+		hit = hit or (t >= at and t < at + 0.1)
+	return {"crouched": name.begins_with("crouch_"), "do_flinch": hit and name.contains("hit_")}
+
+
 ## The controls of clip [param name] at [param t] seconds. Keys starting "do_" happen on the frame they turn true.
 func _controls(name: String, t: float) -> Dictionary:
 	var c: Dictionary = {}
 	var run: float = _t.get(&"max_speed")
-	for prefix: String in ["hold_walk_", "hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_", "pitch_"]:
+	for prefix: String in ["hold_walk_", "hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_", "pitch_",
+			"stand_", "crouch_stand_", "hit_", "crouch_hit_"]:
 		if name.begins_with(prefix):
 			return _weapon_controls(name, t)
 	if name.begins_with("emote_"):
@@ -353,6 +369,8 @@ func _spawn(weapon: StringName) -> void:
 	(load("res://game/fc_body_fingers.gd") as GDScript).call(&"mend", look.get(&"body"))
 	_set_styles()
 	_figure.call(&"build", look, height)
+	# The same body stands and breathes alike in every run, so two builds can be compared frame by frame.
+	(_figure.get(&"secondary") as Object).set(&"variation_seed", 1 + _person)
 	var carry: Object = _figure.get(&"carry")
 	var high: bool = _figure_script.call(&"_head_high", _figure, height)
 	carry.set(&"class_styles", _figure_script.call(&"_carry_styles_high" if high else &"_carry_styles"))
