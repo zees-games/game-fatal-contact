@@ -100,6 +100,7 @@ The goals below are defaults. Set `fc_scorelimit` and `fc_timelimit` to change t
 | King of the Hill | Hold the one point in the middle | 90 seconds of holding |
 | Capture the Flag | Take their flag to yours | 3 captures |
 | Gun Game | Every kill gives you a different gun | first through the list |
+| Control Point | Red against Blue take a line of points in order ([rules](docs/modes.md#control-point)) | hold every point |
 
 Every round opens with one warmup: 5 seconds with everybody placed at their spawn and frozen (no moving, no shooting), then it goes live. There is no separate free-play warmup before it; a room waiting for its minimum number of players is the only time anybody moves before a round.
 
@@ -248,6 +249,46 @@ Items `gamemann/fc-weapons` (on) and `gamemann/fc-weapons-ww2` (off) switch the 
 <tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_bazooka_m1.jpg" width="160" alt="M1 Bazooka"><br>M1 Bazooka</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_panzerschreck.jpg" width="160" alt="Panzerschreck"><br>Panzerschreck</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_mk2_grenade.jpg" width="160" alt="Mk 2 Grenade"><br>Mk 2 Grenade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_molotov.jpg" width="160" alt="Molotov Cocktail"><br>Molotov Cocktail</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_stielhandgranate.jpg" width="160" alt="Stielhandgranate 24"><br>Stielhandgranate 24</td></tr>
 </table>
 
+## Weather and disasters
+
+Each round rolls its own weather and wind, and the wind moves bullets. Natural disasters are off until a server turns them on. The drawing comes from [gs-weather](https://github.com/gamespice-platform/weather) and [natural-disasters](https://github.com/zees-games/natural-disasters); the captures below are from `dm_atrium`.
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/rain.gif" width="260" alt="Rain"><br>Rain</td><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/storm.gif" width="260" alt="Storm"><br>Storm</td><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/snow.gif" width="260" alt="Snow"><br>Snow</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/blizzard.gif" width="260" alt="Blizzard"><br>Blizzard</td><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/fog.gif" width="260" alt="Fog"><br>Fog</td><td align="center"><img src="https://raw.githubusercontent.com/gamespice-platform/weather/main/docs/media/clear.jpg" width="260" alt="Clear"><br>Clear</td></tr>
+</table>
+
+Disasters:
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/natural-disasters/main/docs/media/thunderstorm.gif" width="260" alt="Thunderstorm"><br>Thunderstorm</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/natural-disasters/main/docs/media/tornado.gif" width="260" alt="Tornado"><br>Tornado</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/natural-disasters/main/docs/media/earthquake.gif" width="260" alt="Earthquake"><br>Earthquake</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/natural-disasters/main/docs/media/blizzard.gif" width="260" alt="Blizzard"><br>Blizzard</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/natural-disasters/main/docs/media/wind.gif" width="260" alt="Gale"><br>Gale</td></tr>
+</table>
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `sv_weather` | `random` | `off`, `random`, `map`, `clear`, `rain`, `storm`, `snow`, `blizzard` or `fog` |
+| `sv_time_of_day` | `map` | `map`, `dawn`, `day`, `dusk`, `night` or an hour |
+| `sv_disasters` | `0` | `1` lets disasters strike at random times and places |
+| `sv_disasters_frequency` | `1` | `2` is twice as often, `0` never by themselves |
+
+## Vehicles
+
+Work in progress. [fc-vehicles](https://github.com/zees-games/fc-vehicles) has a tank, a utility truck, a strike jet, a transport helicopter, a gunboat and a motorcycle. They are off by default, the pack is not published yet, and handling has not been judged in a real match. The pictures are model renders, not match footage.
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/tank.webp" width="260" alt="Tank"><br>Tank</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/humvee.webp" width="260" alt="Utility truck"><br>Utility truck</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/jet.webp" width="260" alt="Strike jet"><br>Strike jet</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/heli.webp" width="260" alt="Transport helicopter"><br>Transport helicopter</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/gunboat.webp" width="260" alt="Gunboat"><br>Gunboat</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-vehicles/main/docs/img/motorcycle.webp" width="260" alt="Motorcycle"><br>Motorcycle</td></tr>
+</table>
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `fc_vehicles` | `0` | `1` puts vehicles on maps that have vehicle pads (the built-in maps have none) |
+| `fc_bot_vehicle_drive` | `1` | Bots may drive |
+| `fc_bot_vehicle_ride` | `1` | Bots board vehicles and man the guns |
+
+In a vehicle: **E** gets in or out, **C** changes seat, **CapsLock** sounds the horn.
+
 ## Controls
 
 Every key except Esc can be rebound under Menu, Controls. Changes apply at once and are saved.
@@ -259,14 +300,16 @@ Every key except Esc can be rebound under Menu, Controls. Changes apply at once 
 | **Ctrl** | Crouch |
 | **Alt** | Walk |
 | **C** | Slide (Ctrl at a run does too) |
-| **Shift** | Dash |
-| **E** | Launch yourself forward |
+| **Shift** | Sprint; hold breath on a scope |
+| **E** | Pick up the dropped weapon you are looking at |
 | **Mouse 1** | Fire (hold to cook a grenade, release to throw) |
 | **Mouse 2** | Aim down the sights |
 | **F** | Flashlight (everyone sees your beam) |
 | **X** | Bash with whatever is in your hand |
 | **R** | Reload |
 | **N** | Fire mode: semi, burst, auto (on guns that have more than one) |
+| **L** | Inspect the weapon in hand |
+| **I** | Attachments on the weapon in hand |
 | **1**-**5** / wheel | Weapon slot: melee, sidearm, primary, heavy, grenade |
 | **Q** | Last weapon |
 | **G** | Drop the weapon in hand |
@@ -276,9 +319,11 @@ Every key except Esc can be rebound under Menu, Controls. Changes apply at once 
 | **Y** / **U** | Chat / team chat |
 | **Tab** (hold) | Scoreboard |
 | **H** | Help: modes and your key bindings |
+| **M** / **B** | Map menu / loadout |
+| **F5** | First or third person, where the server allows it |
 | **Esc** | Menu and release the mouse; Leave is at the bottom |
 
-In Siege, **E** picks up and drops a prop, **X** freezes it, **Z** punts it, and launch moves to **P**.
+In Siege, **E** picks up and drops a prop, **X** freezes it and **Z** punts it. Dash and launch are off by default (`fc_dash 1`, `fc_launch 1`).
 
 ## Running a server
 
