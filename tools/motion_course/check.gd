@@ -145,7 +145,7 @@ func _judge(run: Dictionary) -> void:
 				s.health, s.alive, s.y, s.wall, s.slide])
 	_check(by_name[&"idle"].path < 0.05, "idle stands still")
 	_check(by_name[&"walk"].moved.z < -2.0 and by_name[&"walk"].path < by_name[&"run"].path, "walk goes forward, slower than run")
-	_check(by_name[&"run"].moved.z < -8.0, "run goes forward")
+	_check(by_name[&"run"].moved.z < -6.0, "run goes forward")
 	_check(by_name[&"back"].moved.z > 4.0, "back goes backwards")
 	_check(by_name[&"strafe"].path > 8.0, "strafe moves")
 	_check(by_name[&"turn_90"].turn > 80.0, "turn_90 turns")

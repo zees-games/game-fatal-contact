@@ -191,6 +191,9 @@ func _restart_round() -> void:
 
 ## Nobody presses a key here: a player marked as a bot does what its side can do where it stands.
 func _bots_plant_and_defuse() -> void:
+	if not ClassDB.class_exists(&"GSSimMapBombs"):
+		print("  skip  bots at bomb targets: this gs-sim has no GSSimMapBombs (API 308)")
+		return
 	var io: GSMapIO = _mio.world.io
 	var goal: Variant = _mio.rounds.bombs.goal(_target.wins(io))
 	_check(goal != null or _target.wins(io) < 0, "a bot is sent to the target that wins the point", str(goal))

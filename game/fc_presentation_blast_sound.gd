@@ -355,6 +355,7 @@ static func _add_vote_sounds(c: GSAudioCatalogue) -> void:
 
 ## The addon-shipped fall and toy sounds.
 static func _add_body_sounds(c: GSAudioCatalogue) -> void:
+	preload("fc_death_voice.gd").add_to(c)
 	# A body landing: gs-player-char's stock death sounds (Kenney, CC0), the thud, the face
 	# plant's smack, a crumple's slump and a launch's whoosh. Positional, because they say
 	# where somebody went down; the files ship in the addon, so the paths are its own.

@@ -3,6 +3,8 @@ extends Node
 ## figure's and the weapon model's own hooks (what fc_player_figure.gd calls), filmed from four cameras. No server, no
 ## map. For looking at; the only numbers are the `gun:` lines of the pitch clips (where the muzzle points).
 ## Run on a GPU: godot --path . res://tools/motion_course/gallery.tscn -- --out <dir> [--clips a,b] [--offscreen 1]
+##   [--body fc_swat] (a registered match body from assets/team_bodies instead of the stock person) [--person 1] (which stock person)
+##   [--style heavy:support=-0.2,-0.1,-0.2] (a carry style's value for this run, to try one before it is written; may repeat)
 ## Headless it films nothing and only drives the clips.
 ## Writes <out>/_frames/<clip>/*.jpg + frames.txt (winpack/encode.sh makes clips of them) and <out>/sheets/<clip>.jpg
 ## (12 frames of the clip, two to a row). Views left to right: front, right side, behind right, close front left.
@@ -17,6 +19,9 @@ const WARM := 90
 var _out := ""
 var _only: PackedStringArray = []
 var _offscreen := false
+var _body := ""
+var _person := 1
+var _style_sets: PackedStringArray = []
 var _t: Object
 var _figure_script: GDScript
 var _views: Array[SubViewport] = []
@@ -39,6 +44,9 @@ func _ready() -> void:
 		match args[i]:
 			"--out": _out = args[i + 1]
 			"--clips": _only = args[i + 1].split(",", false)
+			"--body": _body = args[i + 1]
+			"--person": _person = int(args[i + 1])
+			"--style": _style_sets.append(args[i + 1])
 			"--offscreen": _offscreen = args[i + 1] == "1"
 	if _out == "":
 		printerr("gallery: --out <dir> is required")
@@ -61,7 +69,8 @@ func _clips() -> Array:
 	(load("res://game/fc_weapon_roles.gd") as GDScript).call(&"ensure")
 	var clips: Array = [["idle_rifle", 3.0, &"rifle"], ["aim_pitch_rifle", 4.0, &"rifle"], ["aim_down_sights", 3.0, &"rifle"],
 		["fire_rifle", 2.0, &"rifle"], ["fire_pistol", 2.0, &"pistol"], ["fire_shotgun", 2.0, &"shotgun"]]
-	for id: StringName in [&"rifle", &"smg", &"pistol", &"shotgun", &"sniper", &"minigun", &"launcher"]:
+	for id: StringName in [&"rifle", &"smg", &"lmg", &"pistol", &"shotgun", &"sniper", &"minigun", &"launcher", &"beamer"]:
+		clips.append(["hold_walk_" + id, 2.0, id])
 		clips.append(["hold_run_" + id, 2.0, id])
 		clips.append(["reload_" + id, 4.0, id])
 		clips.append(["ads_" + id, 2.4, id])
@@ -85,6 +94,8 @@ func _clips() -> Array:
 
 ## The controls of the per-weapon clips: a run held, a reload, and aimed level then up and down the pitch range, standing or crouched.
 func _weapon_controls(name: String, t: float) -> Dictionary:
+	if name.begins_with("hold_walk_"):
+		return {"velocity": Vector3(0.0, 0.0, -float(_t.get(&"max_speed")) * float(_t.get(&"walk_speed_scale")))} if t >= 0.6 else {}
 	if name.begins_with("hold_run_"):
 		return {"velocity": Vector3(0.0, 0.0, -float(_t.get(&"max_speed")))} if t >= 0.6 else {}
 	if name.begins_with("move_fire_"):
@@ -116,7 +127,7 @@ func _pitch_controls(name: String, t: float) -> Dictionary:
 func _controls(name: String, t: float) -> Dictionary:
 	var c: Dictionary = {}
 	var run: float = _t.get(&"max_speed")
-	for prefix: String in ["hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_", "pitch_"]:
+	for prefix: String in ["hold_walk_", "hold_run_", "reload_", "ads_", "crouch_ads_", "move_fire_", "pitch_"]:
 		if name.begins_with(prefix):
 			return _weapon_controls(name, t)
 	if name.begins_with("emote_"):
@@ -295,6 +306,21 @@ func _equip(id: StringName) -> void:
 		carry.set(&"weight", 1.0)
 
 
+## `--style kind:property=value` put on every body's style of that kind (three numbers are a vector).
+func _set_styles() -> void:
+	for text in _style_sets:
+		var kind := text.get_slice(":", 0)
+		var property := text.get_slice(":", 1).get_slice("=", 0)
+		var numbers := text.get_slice("=", 1).split_floats(",")
+		var value: Variant = Vector3(numbers[0], numbers[1], numbers[2]) if numbers.size() == 3 else numbers[0]
+		for set_name: StringName in [&"_carry_styles", &"_build_carry_styles_tall", &"_carry_styles_high"]:
+			var style: Resource = _figure_script.call(set_name).get(StringName(kind))
+			if style == null or not property in style:
+				printerr("gallery: no style value: ", text)
+				continue
+			style.set(property, value)
+
+
 func _spawn(weapon: StringName) -> void:
 	if _figure != null:
 		_figure.queue_free()
@@ -317,8 +343,15 @@ func _spawn(weapon: StringName) -> void:
 	for key: StringName in gait:
 		_figure.set(key, gait[key])
 	var bodies: GDScript = load("res://game/fc_team_bodies.gd")
-	var look: Object = bodies.call(&"look_of", null, &"arena-player-00000001", 1, 1)
+	var look: Object = bodies.call(&"look_of", null, StringName("arena-player-%08d" % _person), 1, _person)
+	if _body != "":
+		var got: Array = bodies.call(&"register", _body, "res://assets/team_bodies")
+		if got.is_empty() or got[0] == &"":
+			printerr("gallery: body not found: ", _body)
+		else:
+			look.set(&"body", StringName(_body))
 	(load("res://game/fc_body_fingers.gd") as GDScript).call(&"mend", look.get(&"body"))
+	_set_styles()
 	_figure.call(&"build", look, height)
 	var carry: Object = _figure.get(&"carry")
 	var high: bool = _figure_script.call(&"_head_high", _figure, height)

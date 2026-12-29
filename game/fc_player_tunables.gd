@@ -20,6 +20,7 @@ static var avatar_crouch_zone_lift_units: float = 4.0
 static var avatar_girth: float = 1.0
 ## Whether the drawn figure gets the addon's upper body shaping (`avatar_body_shaping`).
 static var avatar_body_shaping: bool = true
+const FcTeamBodies := preload("fc_team_bodies.gd")
 ## The first GameSpice Sim level that keeps the shoulders in the hit zones under a pelvis sway; an older one draws no shaping.
 const SHAPING_LEVEL := 233
 ## The addon's shaping members; 0 turns each off.
@@ -39,6 +40,8 @@ static func build_figure(figure: Variant, look: Variant, height: float) -> void:
 	figure.build(look, height)
 	for key: StringName in GAIT:
 		figure.set(key, GAIT[key])  # perf-lint: allow dynamic_call once per body built; an older addon has none
+	if FcTeamBodies.SLING_BACKS.has(look.body):
+		figure.set(&"sling_back", FcTeamBodies.SLING_BACKS[look.body])  # perf-lint: allow dynamic_call once per body built; no such property before gs-player-char 195
 	var secondary: Variant = figure.get(&"secondary")  # perf-lint: allow dynamic_call once per body built
 	if secondary != null and not (avatar_body_shaping and GSAddonApi.build_level("gs_sim") >= SHAPING_LEVEL):
 		for member in BODY_SHAPING:

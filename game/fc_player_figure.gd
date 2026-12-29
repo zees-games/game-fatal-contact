@@ -220,8 +220,9 @@ static func _build_carry_styles() -> Dictionary:  # perf-lint: allow untyped_arr
 		var c: Resource = _styles[kind].duplicate()  # perf-lint: allow alloc built once, on first use
 		if kind == &"heavy":
 			# No higher than the chest: the crouch folds it, and a minigun held at the hip dragged its ammo box on the floor.
-			# In front of the body, barrels straight ahead: held out at the side, the support arm lay across the chest to its handle.
-			_build_grips(c, Vector3(0.09, 0.58, -0.22), Vector3(0.08, 0.62, -0.23), Vector3(0.09, 0.57, -0.22))
+			# On the body's middle line and well ahead of it, barrels straight: 9 cm out to the right and close in, the support forearm
+			# lay level across the belly to reach the gun's top (and the firing hand hung at the hip bone).
+			_build_grips(c, Vector3(0.0, 0.64, -0.28), Vector3(0.0, 0.64, -0.28), Vector3(0.0, 0.62, -0.28))
 			c.ready_turn = Vector3(-4.0, 0.0, 0.0)
 			c.aim_turn = Vector3.ZERO
 			c.sprint_turn = Vector3(-8.0, 0.0, 0.0)
@@ -294,8 +295,9 @@ const RELOAD_KINDS: Dictionary = {&"pistol": 0, &"shotgun": 2, &"heavy": 3, &"la
 ## The furthest up a stock person's long gun or sidearm follows the look, degrees (match bodies: 12).
 const STOCK_PITCH_UP_DEG := 6.0
 ## How much of the aim stance a look up or down brings to a long gun or sidearm (gs-player-char 193; an older one ignores it). From the low
-## ready the rifle got no higher than level under a head tilted right back. The kinds not here: all of it.
-const LOOK_RAISE: Dictionary = {&"rifle": 0.8, &"smg": 0.8, &"shotgun": 0.8}
+## ready the rifle got no higher than level under a head tilted right back; at 0.8 the hands and the gun hid the face in a steep
+## look up. The kinds not here: all of it.
+const LOOK_RAISE: Dictionary = {&"rifle": 0.3, &"smg": 0.3, &"shotgun": 0.3}
 ## How much of it a shot not down the sights brings (gs-player-char 193): under the eye, and the Rail Rifle, whose top stands high over
 ## the palm, fires from its ready, or it blocks the view over the shoulder (headless_figure_carry run_rail).
 const SHOT_RAISE: Dictionary = {&"rifle": 0.8, &"smg": 0.8, &"shotgun": 0.8, &"sniper": 0.0}
@@ -378,15 +380,15 @@ static func _build_carry_styles_tall() -> Dictionary:  # perf-lint: allow untype
 
 
 ## The minigun at the hip, in front of the body. The shared carry held the grip level with the spine, so the firing forearm
-## ran behind the back and the housing through the belt, and a sprint hung the gun at the thigh.
+## ran behind the back and the housing through the belt, and a sprint hung the gun at the thigh. The support hand holds the
+## housing's left side: on its top, with the gun out at the right, that forearm crossed the belly.
 static func _heavy_style() -> Resource:
 	var c: Resource = load(CARRY_SCRIPT).for_class(&"heavy")
-	c.ready_grip = Vector3(0.17, 1.06, -0.15)
-	c.ready_turn = Vector3(-4.0, 18.0, 0.0)
-	c.aim_grip = Vector3(0.16, 1.09, -0.14)
-	c.aim_turn = Vector3(0.0, 12.0, 0.0)
-	c.sprint_grip = Vector3(0.17, 1.02, -0.15)
-	c.sprint_turn = Vector3(-10.0, 24.0, 0.0)
+	_build_grips(c, Vector3(0.06, 1.09, -0.24), Vector3(0.06, 1.10, -0.24), Vector3(0.06, 1.06, -0.24))
+	c.ready_turn = Vector3(-4.0, 4.0, 0.0)
+	c.aim_turn = Vector3(0.0, 4.0, 0.0)
+	c.sprint_turn = Vector3(-10.0, 8.0, 0.0)
+	c.support = Vector3(-0.20, -0.09, -0.18)
 	# Capped: uncapped the gun swung up with the look, over the head on a short body.
 	c.set(&"pitch_up", 5.0)  # perf-lint: allow dynamic_call gs-player-char 107 API, once per style build
 	return c

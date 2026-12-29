@@ -6,7 +6,7 @@ extends Node
 ##      python3 -I tools/motion_course/report.py lab.log --save screenshots/motion_course/<run>
 
 ## Bump on any change to what a scenario does. Written as a negative course_version, so a lab run never compares with a course run.
-const VERSION := 2
+const VERSION := 3
 const DT := 1.0 / 60.0
 
 var _t: Object
@@ -17,17 +17,24 @@ var _fingers: GDScript
 var _gait: Dictionary = {}
 ## `-- --only run,sprint` records just those scenarios.
 var _only: PackedStringArray = PackedStringArray()
+## The body drawn: one of the pack's, or "kit" for the stock people.
+var _body := "fc_swat"
+## The figure's own settings for this pass, "key=value,key=value"; "-" leaves them.
+var _tune := "-"
 var _recorder: RefCounted = (load("res://tools/motion_course/recorder.gd") as GDScript).new()
 
 
 func _ready() -> void:
-	get_tree().create_timer(600.0).timeout.connect(func() -> void: get_tree().quit(2))
+	get_tree().create_timer(1500.0).timeout.connect(func() -> void: get_tree().quit(2))
 	var args := OS.get_cmdline_user_args()
 	var at := args.find("--only")
 	if at >= 0 and at + 1 < args.size():
 		_only = args[at + 1].split(",", false)
 	_t = (load("res://game/fc_player_tunables.gd") as GDScript).call(&"make")
 	_read_gait(args)
+	# `-- --tune floor_turn_accel=0/-` records everything once per setting, each recording after a "VARIANT" line.
+	at = args.find("--tune")
+	var tunes := args[at + 1].split("/", false) if at >= 0 and at + 1 < args.size() else PackedStringArray(["-"])
 	_figure_script = load("res://game/fc_player_figure.gd")
 	_team_bodies = load("res://game/fc_team_bodies.gd")
 	_fingers = load("res://game/fc_body_fingers.gd")
@@ -35,13 +42,35 @@ func _ready() -> void:
 		print("MREC_FAIL scripts did not load")
 		get_tree().quit(1)
 		return
-	await _run_all()
+	# The match's own body (`--body kit`, or `body=kit` in a tune, for the stock people, whose runs keep the kit's stride). Never fall back to them in
+	# silence: their legs are other legs.
+	at = args.find("--body")
+	var body := args[at + 1] if at >= 0 and at + 1 < args.size() else "fc_swat"
+	var variants := args.has("--tune")
+	for tune: String in tunes:
+		_tune = tune
+		_body = body
+		for pair: String in tune.split(","):
+			if pair.begins_with("body="):
+				_body = pair.get_slice("=", 1)
+		if _body != "kit" and not (_team_bodies.call(&"register", _body, "res://assets/team_bodies,user://team_bodies") as Array).has(StringName(_body)):
+			print("MREC_FAIL no body %s in res://assets/team_bodies (fetch the pack in content.lock.json, or ask for --body kit)" % _body)
+			get_tree().quit(1)
+			return
+		if variants:
+			print("VARIANT ", tune)
+		_recorder = (load("res://tools/motion_course/recorder.gd") as GDScript).new()
+		await _run_all()
+		_print_recording()
+	get_tree().quit(0)
+
+
+func _print_recording() -> void:
 	var bytes: PackedByteArray = JSON.stringify(_recorder.call(&"data", -VERSION)).to_utf8_buffer()
 	var packed := Marshalls.raw_to_base64(bytes.compress(FileAccess.COMPRESSION_GZIP))
 	for i in range(0, packed.length(), 4000):
 		print("MREC " + packed.substr(i, 4000))
 	print("MREC_END %d" % packed.length())
-	get_tree().quit(0)
 
 
 func _read_gait(args: PackedStringArray) -> void:
@@ -68,7 +97,18 @@ func _figure(id: int) -> Node3D:
 	figure.set(&"run_clip_max_speed", 8.0)
 	for key: StringName in _gait:
 		figure.set(key, _gait[key])
+	if _tune != "-":
+		for pair: String in _tune.split(","):
+			var key := StringName(pair.get_slice("=", 0))
+			if key == &"body":
+				continue
+			figure.set(key, str_to_var(pair.get_slice("=", 1)))
+			if id == 1 and _recorder.call(&"data", 0).get("clips", {}).is_empty():
+				print("TUNED ", key, " ", figure.get(key))
 	var look: Object = _team_bodies.call(&"look_of", null, StringName("arena-player-%08d" % id), 1, id)
+	if _body != "kit":
+		look.set(&"body", StringName(_body))
+		look.set(&"top", Color.WHITE)
 	_fingers.call(&"mend", look.get(&"body"))
 	figure.call(&"build", look, height)
 	var carry: Object = figure.get(&"carry")
@@ -206,6 +246,7 @@ func _run_all() -> void:
 	await _scenario("idle", 6.0, func(_x: float) -> Dictionary: return {})
 	await _scenario("run", 4.5, func(t: float) -> Dictionary: return {"move": fwd} if t >= 0.5 and t < 3.0 else {})
 	await _scenario("walk", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": walk} if t >= 0.5 and t < 3.0 else {})
+	await _scenario("backpedal", 4.5, func(t: float) -> Dictionary: return {"move": -fwd} if t >= 0.5 and t < 3.0 else {})
 	await _scenario("sprint", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint, "sprint": true} if t >= 0.5 and t < 3.0 else {})
 	# The key still held as the body stops (into a wall, or between two inputs), then eased to a walk, then a run let down to a walk.
 	await _scenario("sprint_held", 4.5, func(t: float) -> Dictionary: return {"move": fwd, "speed": sprint, "sprint": true} if t >= 0.5 and t < 3.0 else {"sprint": t >= 0.5})

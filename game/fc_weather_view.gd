@@ -5,7 +5,8 @@ extends Node3D
 ## `fc_air.gd` says what the weather is and how old it is; this turns it into the gs_weather nodes. A client makes one
 ## at its first level; gs-sim's GSSimMatchAirView drives them each drawn frame. The snow cover reads a map only when it snows.
 
-const SnowCover := preload("fc_snow_cover.gd")
+## Imported maps' light is baked into this shader; its surfaces take snow all the same.
+const MAP_SHADER: Shader = preload("../maps/fc_bsp_lightmapped.gdshader")
 ## gs-weather 5; an older one draws no puddles.
 const PUDDLE_SHADER := "res://addons/gs_weather/runtime/gs_puddle_cover.gdshader"
 
@@ -31,6 +32,7 @@ var _snow: GSSnowCover = null
 ## Rain water, by the same pick of the map's flat faces; null without the shader.
 var _puddles: GSSnowCover = null
 var _puddles_on := false
+var _puddle_clock: Timer = null
 var _wind: GSWindSound = null
 var _snow_on := false
 ## The document on screen. A change of snow depth alone comes with the same one and must not start the rain anew.
@@ -74,16 +76,22 @@ func _ready() -> void:
 	_weather.name = "Weather"
 	_weather.fade_in = 2.0
 	add_child(_weather)
-	_snow = SnowCover.new()
+	_snow = GSSnowCover.new()
 	_snow.name = "SnowCover"
+	_snow.snow_shaders = [MAP_SHADER]
 	add_child(_snow)
 	if ResourceLoader.exists(PUDDLE_SHADER):
-		var puddles := SnowCover.new()
+		var puddles := GSSnowCover.new()
+		puddles.snow_shaders = [MAP_SHADER]
 		if &"cover_shader" in puddles:
 			puddles.name = "PuddleCover"
 			puddles.set(&"cover_shader", load(PUDDLE_SHADER))
 			_puddles = puddles
 			add_child(_puddles)
+			_puddle_clock = Timer.new()
+			_puddle_clock.wait_time = 2.0
+			_puddle_clock.timeout.connect(_lay_puddles)
+			add_child(_puddle_clock)
 		else:
 			puddles.free()
 	_wind = GSWindSound.new()
@@ -191,11 +199,16 @@ func _on_air_changed() -> void:
 
 
 ## The rain water on the ground; cl_snow_cover takes it off with the snow. Its slow and splash stay, being rules.
-# hot-script: hook once per change of the air
+# hot-script: hook once per change of the air, and every other second while they fill or dry
 func _lay_puddles() -> void:
-	if _puddles == null:
+	if _puddles == null or _air == null or _level == null or not is_instance_valid(_level):
 		return
-	var level: float = _air.puddle_level if snow_cover else 0.0
+	var water: float = _air.water_now()
+	if absf(water - _air.puddle_level) < 0.01:
+		_puddle_clock.stop()
+	elif _puddle_clock.is_stopped():
+		_puddle_clock.start()
+	var level: float = water if snow_cover else 0.0
 	if level < 0.05:
 		if _puddles_on:
 			_puddles_on = false
@@ -223,8 +236,9 @@ func _wet_lenses(fall: Variant) -> void:
 	var level := 0.0
 	if "kind" in fall and fall["kind"] == "rain" and particles > 0.0:
 		level = clampf(float(fall["density"]) / 2.5, 0.25, 1.0)
-	var glass: Script = load("res://addons/fc_weapons/view/aw_optic_materials.gd")
-	if glass.get_script_constant_map().has("RAIN_CODE"):
+	const GLASS := "res://addons/fc_weapons/view/aw_optic_materials.gd"
+	var glass: Script = load(GLASS) if ResourceLoader.exists(GLASS) else null
+	if glass != null and glass.get_script_constant_map().has("RAIN_CODE"):
 		glass.call(&"set_rain", level)  # perf-lint: allow dynamic_call once per weather roll, and an older pack has none
 
 

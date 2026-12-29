@@ -187,15 +187,20 @@ class NavWorld:
 	## the bake already leaves them out ([method FcBspMap.release_mover_hulls]), but the live body still stops a ray, so a spawn
 	## left by a hatch had no link.
 	func _make_edges(nav: GSBotNav) -> GSBotLinks:
+		var links := GSBotLinks.new()
 		var shut: Array[RID] = []
 		var io: Variant = game.get(&"map_io")
 		if is_instance_valid(io) and io.get(&"world") != null:
-			for body: CollisionObject3D in GSBotLinks.read(io.get(&"world")).swing_bodies():
+			var read := GSBotLinks.read(io.get(&"world"))
+			for body: CollisionObject3D in read.swing_bodies():
 				shut.append(body.get_rid())
+			# only the lifts: teleports, doors and ladders are the game's own; an older gs_bot has none
+			if &"lifts" in read:
+				links.set(&"lifts", read.get(&"lifts"))
 		if game.is_inside_tree():
 			shut.append_array(FcBotGlass.weak_pane_bodies(game.get_tree()))
 		nav.set(&"see_through", shut)
-		return GSBotLinks.new()
+		return links
 
 	## True once the edge search is done; until then one slice per frame, on the main thread (its rays are physics queries).
 	## The nav is held unready meanwhile, so bots walk as before the bake landed and route once every edge is in.

@@ -771,6 +771,7 @@ func _draw_body_fall(
 		death.direction = away.normalized()
 	victim.set_meta(&"last_death", death)  # The killcam replays the fall as it happened.
 	var fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
+	preload("fc_death_voice.gd").cry(presentation, victim.global_position, victim_id, death)
 	_note_own_death(victim)
 	if eyes:
 		if look.start(player.camera, broke, fell, FcSpectate._death_cam_length(), death.headshot):

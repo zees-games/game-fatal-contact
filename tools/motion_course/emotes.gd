@@ -3,12 +3,17 @@ extends "live.gd"
 ## Every emote on a player's avatar in a live match, as another player sees it and as the player does: a dedicated server,
 ## a performer client that asks for each emote as a person does, walks during it and fires during it, and an observer
 ## client that films the performer from the front and the side. Run it through live.sh --emotes[=id,id] (the roles are
-## `server`, `performer` and `client`, the observer). Out: _frames/<id>_<front|side|first>/.
+## `server`, `performer` and `client`, the observer). --body fc_swat|fc_military draws every player in that team body.
+## Out: _frames/<id>_<front|side|first>/.
 
+const HumanoidClips := preload("res://addons/gs_player_char/core/gs_humanoid_clips.gd")
+## No player can ask for this one (it is not in STARTER_KINDS): the observer plays it on the performer's drawn figure.
+const ON_FIGURE := &"figure"
 ## Ids by request kind (GSGameAvatarLoadouts.STARTER_KINDS), filmed in this order. The first is asked for by its key.
 const EMOTES := [["cheer", &"emote"], ["clap", &"emote"], ["bow", &"emote"], ["dance", &"emote"],
 	["sit", &"pose"], ["salute", &"pose"], ["arms_crossed", &"pose"], ["hands_on_hips", &"pose"],
-	["wave", &"gesture"], ["point", &"gesture"], ["thumbs_up", &"gesture"], ["nod", &"gesture"], ["shrug", &"gesture"]]
+	["wave", &"gesture"], ["point", &"gesture"], ["thumbs_up", &"gesture"], ["nod", &"gesture"], ["shrug", &"gesture"],
+	["shake_head", ON_FIGURE]]
 const SEGMENT := 330
 ## Segment ticks: the emote, a walk during it, the emote again, a shot during it.
 const ASK := 30
@@ -25,6 +30,7 @@ var _input: Node = null
 
 
 func _ready() -> void:
+	_o["body"] = ""
 	var args := OS.get_cmdline_user_args()
 	for i in range(args.size() - 1):
 		var key := args[i].trim_prefix("--")
@@ -137,6 +143,9 @@ func _run() -> void:
 	_client = (load("res://game/fc.tscn") as PackedScene).instantiate()
 	_client.set("mouse_capture_override", true)
 	add_child(_client)
+	if str(_o.body) != "" and not await _until(_wear_body, 60.0):
+		_fail("no client config to put the body in")
+		return
 	var ready := await _until(func() -> bool:
 		var me: Node = _client.get("player")
 		var net: Object = _client.get("net")
@@ -145,7 +154,9 @@ func _run() -> void:
 		return me != null and me.is_alive() and net != null and net.clock.is_synced() and (gate == null or gate.is_open()) \
 				and them != null and them.figure != null and them.figure.skeleton() != null, 600.0)
 	if not ready:
-		_fail("never saw the performer")
+		var me: Node = _client.get("player")
+		var gate: Object = _client.get("gate")
+		_fail("never saw the performer: me=%s alive=%s holds=%s" % [me, me != null and me.is_alive(), gate.reasons() if gate != null else []])
 		return
 	if _o.role == "client":
 		_make_cameras()
@@ -181,6 +192,16 @@ func _run() -> void:
 	get_tree().quit(0 if done else 1)
 
 
+## Deals [code]--body[/code] to every player this client draws: a free-for-all alternates the configured bodies by player id.
+func _wear_body() -> bool:
+	var game: Object = _client.get("game")
+	var config: Object = game.get("config") if game != null else null
+	if config == null:
+		return false
+	config.set("team_bodies", str(_o.body))
+	return true
+
+
 func _find_input(node: Node) -> Node:
 	var script := node.get_script() as Script
 	if script != null and script.resource_path.ends_with("gs_avatar_action_input.gd"):
@@ -192,17 +213,21 @@ func _find_input(node: Node) -> Node:
 	return null
 
 
-## The performer's keys: the emote, forward, fire. The observer presses nothing.
+## The performer's keys: the emote, forward, fire. The observer presses nothing (it plays [constant ON_FIGURE] itself).
 func _process(_delta: float) -> void:
-	if not _recording or _o.role != "performer":
+	if not _recording:
 		return
-	var tick := int(floor(_course_tick(false)))
+	var performs: bool = _o.role == "performer"
+	var tick := int(floor(_course_tick(not performs)))
 	var segment := _segment_at(tick) if tick >= 0 else {}
 	var t := tick - int(segment.get("start", 0))
 	if segment.is_empty() or t < 0:
 		_release()
 		return
-	_ask_when_due(segment, t)
+	if performs != (segment.kind == ON_FIGURE):
+		_ask_when_due(segment, t)
+	if not performs:
+		return
 	_hold_keys(t)
 	var spot: Dictionary = Course.SPOTS[segment.spot]
 	var sampler: Object = _client.get("_sampler")
@@ -218,6 +243,9 @@ func _ask_when_due(segment: Dictionary, t: int) -> void:
 
 
 func _on_ask_due(segment: Dictionary, at: int) -> void:
+	if segment.kind == ON_FIGURE:
+		_bot(0).figure.emote(HumanoidClips.NO)
+		return
 	_ask(str(segment.name), segment.kind, at == ASK and str(segment.name) == str(EMOTES[0][0]))
 
 
