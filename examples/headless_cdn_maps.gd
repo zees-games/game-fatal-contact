@@ -70,7 +70,8 @@ func _test_every_pack() -> void:
 	var loaded := 0
 	var missing := PackedStringArray()
 
-	for key in FcMaps.STANDALONE_KEYS:
+	# The whole list outlasts the suite's time limit: `--skip N` starts after the first N packs, to walk it in parts.
+	for key in FcMaps.STANDALONE_KEYS.slice(int(_arg("--skip"))):
 		if filter != "" and not key.contains(filter):
 			continue
 
