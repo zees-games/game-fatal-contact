@@ -51,6 +51,10 @@ var _held: Array[PackedByteArray] = []
 ## gs-sim's [code]GSSimSnapshotHold[/code], which holds them and picks the newest tick's in place of [member _held] and the loop of [method _flush_held]. Null for the script:
 ## an older library, [code]--cl_native_coalesce 0[/code] or [code]?cl_native_coalesce=0[/code] on a page.
 var _hold: RefCounted = null
+## A gap this long between snapshots means this client fell behind: the backlog poll keeps only its newest tick and the predicted history is dropped (gs-sim 315).
+const BEHIND_MSEC := 250
+var _can_catch_up: bool = false
+var _behind: bool = false
 
 ## Sends dropped because there was no peer to send them on.
 var dropped: int = 0
@@ -65,6 +69,7 @@ func _init() -> void:
 	channel = CHANNEL
 	if ClassDB.class_exists(&"GSSimSnapshotHold") and FcFrameProbe.launch_value("cl_native_coalesce") != "0":
 		_hold = ClassDB.instantiate(&"GSSimSnapshotHold") as RefCounted
+		_can_catch_up = _hold.has_method(&"hold_after_gap")
 
 
 static func attached_to(
@@ -216,6 +221,14 @@ func _net_snapshot(payload: PackedByteArray) -> void:
 		_held.append(payload)
 		return
 
+	if _can_catch_up and not is_server:
+		var held := int(_hold.call(&"hold_after_gap", payload, BEHIND_MSEC))  # perf-lint: allow dynamic_call one call a snapshot, an optional library's class
+		if held > 0:
+			if held == 1:
+				_behind = true
+				_flush_held.call_deferred()
+			return
+
 	_apply_snapshot(payload)
 
 
@@ -235,6 +248,9 @@ func _flush_held() -> void:
 		if parts.is_empty() or bridge == null:
 			return
 		snapshots_coalesced = _hold.call(&"dropped")  # perf-lint: allow dynamic_call once a poll, an optional library's class
+		if _behind:
+			_behind = false
+			_drop_prediction()
 		for part in parts:
 			_apply_snapshot(part)
 		return
@@ -261,6 +277,13 @@ func _flush_held() -> void:
 			_apply_snapshot(held[i])
 		else:
 			snapshots_coalesced += 1
+
+
+## The history predicted before a stall replays into nothing: the newest server state stands alone.
+func _drop_prediction() -> void:
+	var net: Variant = (bridge as Object).get(&"net")
+	if net is Object and (net as Object).get(&"predictor") != null:
+		(net as Object).get(&"predictor").call(&"clear")
 
 
 ## Anything from the authority that must arrive: HELLO, joins, kills, the match state.
