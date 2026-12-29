@@ -283,7 +283,7 @@ Work in progress. [fc-vehicles](https://github.com/zees-games/fc-vehicles) has a
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `fc_vehicles` | `0` | `1` puts vehicles on maps that have vehicle pads (the built-in maps have none) |
+| `fc_vehicles` | `0` | `1` puts vehicles on maps with vehicle spots (some open maps have them; the map editor places more) |
 | `fc_bot_vehicle_drive` | `1` | Bots may drive |
 | `fc_bot_vehicle_ride` | `1` | Bots board vehicles and man the guns |
 
