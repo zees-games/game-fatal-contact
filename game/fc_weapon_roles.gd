@@ -381,7 +381,10 @@ static func stand_in(id: StringName) -> StringName:
 # native-twin: GSSimFcRoles.ladder
 static func ladder(ids: Array) -> Array[String]:
 	ensure()
-	return _native.ladder(hidden, ids)
+	# Rust takes an untyped array; a typed one fails the call.
+	var plain: Array = []
+	plain.append_array(ids)
+	return _native.ladder(hidden, plain)
 
 
 ## Today's id for a weapon id a client remembered: the pack's `aw_` ids and the retired melee weapons.

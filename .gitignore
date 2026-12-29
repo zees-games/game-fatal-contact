@@ -9,9 +9,7 @@
 /addons/gs_profile
 /addons/gs_profiler
 /addons/gs_entity
-# gs-net: native snapshot codec; without its library for this platform the GDScript path runs ("native snapshots unavailable").
-# bootstrap fetches the release zip into addons/gs_net/native/bin and export copies it beside the exe (gs-bootstrap: bootstrap-natives).
-# bootstrap-natives: gs-net v0.1.55 native/bin
+# gs-net: snapshots go through gs-sim, so no gs-net library is pinned.
 /addons/gs_net
 /addons/gs_server
 /addons/gs_server_query
