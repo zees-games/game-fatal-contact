@@ -189,3 +189,172 @@ class MedalBook:
 	func judge(k: KillFacts) -> Array[int]:
 		return _native.judge(self, k, [AwWeaponIds.TAG_MELEE, AwWeaponIds.TAG_THROWN, AwWeaponIds.TAG_EXPLOSIVE,
 			AwWeaponIds.TAG_SCOPED])
+
+
+static func catalogue() -> GSAchievementCatalogue:
+	var out: Array[GSAchievement] = []
+
+	# --- Kills: the spine, three tiers ------------------------------------
+	out.append(_sum(
+		&"arena.first_blood", "First Blood", FcStats.KILLS, 1,
+		"Kill somebody.", CAT_COMBAT, 5, &"arena.killer", 1
+	))
+	out.append(_sum(
+		&"arena.centurion", "Centurion", FcStats.KILLS, 100,
+		"A hundred kills.", CAT_COMBAT, 25, &"arena.killer", 2
+	))
+	out.append(_sum(
+		&"arena.millennium", "Millennium", FcStats.KILLS, 1000,
+		"A thousand kills.", CAT_COMBAT, 100, &"arena.killer", 3
+	))
+
+	# --- Headshots --------------------------------------------------------
+	out.append(_sum(
+		&"arena.marksman", "Marksman", FcStats.HEADSHOTS, 25,
+		"Twenty-five headshots.", CAT_SKILL, 20, &"arena.headhunter", 1
+	))
+	out.append(_sum(
+		&"arena.headhunter", "Headhunter", FcStats.HEADSHOTS, 250,
+		"Two hundred and fifty headshots.", CAT_SKILL, 60, &"arena.headhunter", 2
+	))
+
+	# --- Streaks. HIGHEST, because a streak is a best and not a total. -----
+	out.append(_best(
+		&"arena.triple", "On a Roll", FcStats.BEST_STREAK, 3,
+		"Three kills without dying.", CAT_SKILL, 10, &"arena.streak", 1
+	))
+	out.append(_best(
+		&"arena.rampage", "Rampage", FcStats.BEST_STREAK, 5,
+		"Five kills without dying.", CAT_SKILL, 20, &"arena.streak", 2
+	))
+	out.append(_best(
+		&"arena.unstoppable", "Unstoppable", FcStats.BEST_STREAK, 10,
+		"Ten kills without dying.", CAT_SKILL, 50, &"arena.streak", 3
+	))
+	out.append(_best(
+		&"arena.big_round", "Carried It", FcStats.BEST_ROUND_KILLS, 15,
+		"Fifteen kills in one round.", CAT_SKILL, 40
+	))
+
+	# --- Damage -----------------------------------------------------------
+	out.append(_sum(
+		&"arena.heavy_hitter", "Heavy Hitter", FcStats.DAMAGE_DEALT, 100000,
+		"A hundred thousand points of damage.", CAT_COMBAT, 40
+	))
+
+	# --- Match ------------------------------------------------------------
+	out.append(_sum(
+		&"arena.regular", "Regular", FcStats.ROUNDS_PLAYED, 50,
+		"Fifty rounds played.", CAT_MATCH, 15
+	))
+	out.append(_sum(
+		&"arena.winner", "Winner", FcStats.MATCHES_WON, 1,
+		"Win a match.", CAT_MATCH, 15, &"arena.champion", 1
+	))
+	out.append(_sum(
+		&"arena.champion", "Champion", FcStats.MATCHES_WON, 25,
+		"Win twenty-five matches.", CAT_MATCH, 60, &"arena.champion", 2
+	))
+	out.append(_sum(
+		&"arena.veteran", "Veteran", FcStats.PLAYTIME_SEC, 36000,
+		"Ten hours in the arena.", CAT_MATCH, 30
+	))
+
+	# --- Two-rule entries -------------------------------------------------
+	#
+	# The pair is the point: gs-achievements ANDs the requirements by default
+	# (`require_all`), so "landed a lot of shots AND played a lot of rounds" is two
+	# rules rather than a derived percentage. Accuracy is deliberately NOT a stat —
+	# see FcStats.accuracy_of — because a stored percentage is a third number that
+	# can disagree with the two it came from.
+	var sharp: Array[GSAchievementRule] = [
+		GSAchievementRule.make(FcStats.SHOTS_HIT, 5000.0),
+		GSAchievementRule.make(FcStats.ROUNDS_PLAYED, 100.0),
+	]
+	var sharp_entry := GSAchievement.make(&"arena.sharpshooter", "Sharpshooter", sharp)
+	sharp_entry.description = "Five thousand shots landed over a hundred rounds."
+	sharp_entry.category = CAT_SKILL
+	sharp_entry.points = 50
+	out.append(sharp_entry)
+
+	# --- Monsters, and the sandbox ----------------------------------------
+	out.append(_sum(
+		&"arena.exterminator", "Exterminator", FcStats.NPC_KILLS, 200,
+		"Two hundred monsters put down.", CAT_COMBAT, 30
+	))
+	out.append(_sum(
+		&"arena.decorator", "Interior Decorator", FcStats.PROPS_SPAWNED, 100,
+		"Spawn a hundred props.", CAT_SANDBOX, 10
+	))
+
+	# --- One secret one ---------------------------------------------------
+	#
+	# `secret` withholds the description until it is earned and `hidden` withholds the
+	# whole entry. Applied in `to_player_dictionary`, not in a UI: a description a
+	# screen chose not to draw is one that was still sent to the client.
+	var clumsy := _sum(
+		&"arena.gravity", "Gravity Wins", FcStats.SUICIDES, 25,
+		"Twenty-five deaths nobody else is to blame for.", CAT_COMBAT, 5
+	)
+	clumsy.secret = true
+	out.append(clumsy)
+
+	return GSAchievementCatalogue.of(out)
+
+
+static func _sum(
+	id: StringName,
+	display: String,
+	stat: StringName,
+	threshold: float,
+	description: String,
+	category: StringName,
+	points: int,
+	series: StringName = &"",
+	tier: int = 0
+) -> GSAchievement:
+	return _entry(
+		id, display, stat, threshold, GSAchievementRule.Merge.SUM,
+		description, category, points, series, tier
+	)
+
+
+static func _best(
+	id: StringName,
+	display: String,
+	stat: StringName,
+	threshold: float,
+	description: String,
+	category: StringName,
+	points: int,
+	series: StringName = &"",
+	tier: int = 0
+) -> GSAchievement:
+	return _entry(
+		id, display, stat, threshold, GSAchievementRule.Merge.HIGHEST,
+		description, category, points, series, tier
+	)
+
+
+static func _entry(
+	id: StringName,
+	display: String,
+	stat: StringName,
+	threshold: float,
+	merge: GSAchievementRule.Merge,
+	description: String,
+	category: StringName,
+	points: int,
+	series: StringName,
+	tier: int
+) -> GSAchievement:
+	var rules: Array[GSAchievementRule] = [
+		GSAchievementRule.make(stat, threshold, GSAchievementRule.Op.AT_LEAST, merge)
+	]
+	var out := GSAchievement.make(id, display, rules)
+	out.description = description
+	out.category = category
+	out.points = points
+	out.series = series
+	out.tier = tier
+	return out

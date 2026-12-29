@@ -9,6 +9,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const CHANNEL := "arena.killpov"
 const CLASS := &"GSSimKillViewBatch"
+## The native track gs_replay's ring hands out.
+const TRACK_CLASS := &"GSSimKillViewTrack"
 ## The class's layout level this file writes for.
 const API := 1
 ## gs-weapon's level with [method GSWeaponArsenal.cooling_lent], the later of the two loans.
@@ -59,10 +61,10 @@ static func available() -> bool:
 	if not _checked:
 		_checked = true
 		var have: int = ClassDB.class_get_integer_constant(CLASS, &"API") if ClassDB.class_exists(CLASS) else 0
-		_ok = have == API and KillPov.SIZE == GSKillViewRing.AUX and ClassDB.class_exists(GSKillViewRing.NATIVE_TRACK_CLASS)
+		_ok = have == API and KillPov.SIZE == GSKillViewRing.AUX and ClassDB.class_exists(TRACK_CLASS)
 		_loans = GSAddonApi.build_level("gs_weapon") >= GSW_LEVEL
 		if not _ok:
-			GSLog.warn(CHANNEL, "the kill view needs %s API %d (have %d) and %s; no kill view samples are built" % [CLASS, API, have, GSKillViewRing.NATIVE_TRACK_CLASS])
+			GSLog.warn(CHANNEL, "the kill view needs %s API %d (have %d) and %s; no kill view samples are built" % [CLASS, API, have, TRACK_CLASS])
 	return _ok
 
 
@@ -106,7 +108,7 @@ func _watch(game: Node, ids: PackedInt64Array, ring: GSKillViewRing) -> bool:
 	for id in ids:
 		var p: FcPlayer = game.player_for(id)  # perf-lint: allow dynamic_call one call per player left
 		var track: Object = ring._tracks.get(id)
-		if p == null or track == null or not track.is_class(GSKillViewRing.NATIVE_TRACK_CLASS) or p.state_row.slot < 0 \
+		if p == null or track == null or not track.is_class(TRACK_CLASS) or p.state_row.slot < 0 \
 				or p.controller.motor == null or p.weapons == null or p.arsenal == null:
 			continue
 		var row: Row = _rows.get(id)

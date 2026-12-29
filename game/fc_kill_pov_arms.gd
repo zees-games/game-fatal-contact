@@ -180,18 +180,6 @@ static func _hide_until_fitted(rig: GSPlayerViewArms) -> void:
 		rig.set(&"hide_until_fitted", true)
 
 
-## [method _hide_until_fitted] holds the sleeves back a few ticks from a new grip while the gun and gloves draw at once
-## (footage-1224 12:36), so a kill view pays those ticks in the frame the grip arrives.
-static func _fit_now(rig: GSPlayerViewArms, speed: float, delta: float) -> void:
-	var drawn := rig.arms()
-	if drawn == null or not rig.shown:
-		return
-	for _i in FIT_TICKS_MOST:
-		if drawn.visible:
-			return
-		rig.tick(speed, delta)
-
-
 ## The kill's killer, read from the kill view (its describe) or the final killcam (its last kill); 0 when neither says.
 static func killer_of(target: Object) -> int:
 	if target == null:
