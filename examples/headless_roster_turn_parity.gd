@@ -23,7 +23,7 @@ const WET_MAPS: Array[StringName] = [&"crackhouse", &"surf_japan_ptad"]
 const DROP_TICKS := 45
 
 ## The players whose motors run in script in each held match: the first, two later ones, the first two and the last.
-const HELD: Array[PackedInt32Array] = [[0], [2, 5], [0, 1, 13]]
+const HELD: Array[Array] = [[0], [2, 5], [0, 1, 13]]
 
 const CHECKS_PER_MAP := 5
 const CHECKS_HELD := 2 * 3
