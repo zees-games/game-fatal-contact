@@ -105,7 +105,7 @@ Every round opens with one warmup: 5 seconds with everybody placed at their spaw
 
 ### Weapons and feedback
 
-The weapons come from [fc-weapons](https://github.com/zees-games/fc-weapons): melee, sidearms, rifles, heavies and grenades, each with a view model, world model, sounds and recoil. A loadout is a melee weapon, a sidearm, a primary, a grenade and armour. All are free by default; a server can price weapons (`params.loadout_cost` in the weapon profile) and set a total with `mp_loadout_budget`. "Every spawn" next to Random rolls a new loadout at each spawn (`mp_loadout_random_on_spawn`).
+The weapons come from [fc-weapons](https://github.com/zees-games/fc-weapons): melee, sidearms, rifles, heavies and grenades, each with a view model, world model, sounds and recoil (all of them are listed under [Weapons](#weapons)). A loadout is a melee weapon, a sidearm, a primary, a grenade and armour. All are free by default; a server can price weapons (`params.loadout_cost` in the weapon profile) and set a total with `mp_loadout_budget`. "Every spawn" next to Random rolls a new loadout at each spawn (`mp_loadout_random_on_spawn`).
 
 The server confirms every hit and kill. You see a hit marker, damage numbers, medals (First Blood, Headshot, Double, Triple and Multi Kill, Revenge, Shutdown, Point Blank, No Scope, Long Shot, Nemesis), a killstreak meter and the points for each kill. A headshot kill gives its killer +5 health, up to 110. A critical kill drops points. Kill streaks and per-kill rewards (haste, empowered, health, armour) are available to server owners and off by default.
 
@@ -122,6 +122,131 @@ Every player is a SWAT or Military operator (the [fc-player-classes](https://git
 | `ffa_bodies 0` (client config) | client `config_players/game.yml` | Free-for-all keeps the library people; teams still wear the operators |
 
 A player whose own avatar is a choice, not the stock look, keeps it in a free-for-all. A client without the pack (offline, old build) shows the library people.
+
+## Weapons
+
+| Set | Weapons | Attachments | In the game |
+| --- | --- | --- | --- |
+| [fc-weapons](https://github.com/zees-games/fc-weapons), core | 27 | 46 (shared with the modern guns) | on by default |
+| [fc-weapons](https://github.com/zees-games/fc-weapons#modern-weapons), modern real guns | 47 | as above | on by default with the pack; on `main`, not in a tagged pack release yet |
+| [fc-weapons-ww2](https://github.com/zees-games/fc-weapons-ww2) | 21 | 10 | optional, off by default |
+| **Total** | **95** | **56** | |
+
+Items `gamemann/fc-weapons` (on) and `gamemann/fc-weapons-ww2` (off) switch the packs; the WW2 item's `weapons_mode` is `add` (default) or `replace`. The pictures are studio renders, not in-game shots. Stats and attachment pictures are in each pack's README.
+
+### Core (27)
+
+**Melee** (1)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/knife_thumb.webp" width="160" alt="Knife"><br>Knife</td></tr>
+</table>
+
+**Sidearms** (4)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/pistol_thumb.webp" width="160" alt="Pistol"><br>Pistol</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/revolver_thumb.webp" width="160" alt="Revolver"><br>Revolver</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/machine_pistol_thumb.webp" width="160" alt="Machine Pistol"><br>Machine Pistol</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/derringer_thumb.webp" width="160" alt="Derringer"><br>Derringer</td></tr>
+</table>
+
+**SMGs and rifles** (8)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/smg_thumb.webp" width="160" alt="SMG"><br>SMG</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/carbine_thumb.webp" width="160" alt="Carbine"><br>Carbine</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/rifle_thumb.webp" width="160" alt="Assault Rifle"><br>Assault Rifle</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/bullpup_thumb.webp" width="160" alt="Bullpup"><br>Bullpup</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/battle_rifle_thumb.webp" width="160" alt="Battle Rifle"><br>Battle Rifle</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/burst_rifle_thumb.webp" width="160" alt="Burst Rifle"><br>Burst Rifle</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/marksman_thumb.webp" width="160" alt="Marksman Rifle"><br>Marksman Rifle</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/sniper_thumb.webp" width="160" alt="Sniper Rifle"><br>Sniper Rifle</td></tr>
+</table>
+
+**Shotguns, heavy, launchers and energy** (9)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/shotgun_thumb.webp" width="160" alt="Shotgun"><br>Shotgun</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/drum_shotgun_thumb.webp" width="160" alt="Drum Shotgun"><br>Drum Shotgun</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/lmg_thumb.webp" width="160" alt="Light Machine Gun"><br>Light Machine Gun</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/minigun_thumb.webp" width="160" alt="Minigun"><br>Minigun</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/launcher_thumb.webp" width="160" alt="Rocket Launcher"><br>Rocket Launcher</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/quad_launcher_thumb.webp" width="160" alt="Quad Rocket Launcher"><br>Quad Rocket Launcher</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/grenade_launcher_thumb.webp" width="160" alt="Grenade Launcher"><br>Grenade Launcher</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/beamer_thumb.webp" width="160" alt="Plasma Beamer"><br>Plasma Beamer</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/charge_rifle_thumb.webp" width="160" alt="Rail Rifle"><br>Rail Rifle</td></tr>
+</table>
+
+**Grenades** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/frag_thumb.webp" width="160" alt="Frag Grenade"><br>Frag Grenade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/sticky_thumb.webp" width="160" alt="Sticky Grenade"><br>Sticky Grenade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/flash_thumb.webp" width="160" alt="Flashbang"><br>Flashbang</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/smoke_thumb.webp" width="160" alt="Smoke Grenade"><br>Smoke Grenade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/incendiary_thumb.webp" width="160" alt="Incendiary Grenade"><br>Incendiary Grenade</td></tr>
+</table>
+
+### Modern (47)
+
+**Assault rifles and carbines** (10)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m4a1_thumb.webp" width="160" alt="M4A1"><br>M4A1</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/ak12_thumb.webp" width="160" alt="AK-12"><br>AK-12</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/hk416a5_thumb.webp" width="160" alt="HK416 A5"><br>HK416 A5</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m7_thumb.webp" width="160" alt="M7"><br>M7</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/aug_a3_thumb.webp" width="160" alt="AUG A3"><br>AUG A3</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/famas_g2_thumb.webp" width="160" alt="FAMAS G2"><br>FAMAS G2</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mcx_rattler_thumb.webp" width="160" alt="MCX Rattler"><br>MCX Rattler</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/bren2_thumb.webp" width="160" alt="BREN 2"><br>BREN 2</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/rfb_thumb.webp" width="160" alt="RFB"><br>RFB</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m27_thumb.webp" width="160" alt="M27 IAR"><br>M27 IAR</td></tr>
+</table>
+
+**Battle and designated marksman rifles** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/scar_h_thumb.webp" width="160" alt="SCAR-H"><br>SCAR-H</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/g28_thumb.webp" width="160" alt="G28"><br>G28</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mk14_ebr_thumb.webp" width="160" alt="Mk 14 EBR"><br>Mk 14 EBR</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/vss_thumb.webp" width="160" alt="VSS Vintorez"><br>VSS Vintorez</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/sr25_thumb.webp" width="160" alt="SR-25"><br>SR-25</td></tr>
+</table>
+
+**Submachine guns** (7)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mp5a5_thumb.webp" width="160" alt="MP5A5"><br>MP5A5</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/vector45_thumb.webp" width="160" alt="Vector .45"><br>Vector .45</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/p90_thumb.webp" width="160" alt="P90"><br>P90</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mp7a2_thumb.webp" width="160" alt="MP7A2"><br>MP7A2</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/vityaz_thumb.webp" width="160" alt="PP-19-01 Vityaz"><br>PP-19-01 Vityaz</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/apc9k_thumb.webp" width="160" alt="APC9K"><br>APC9K</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mpx_thumb.webp" width="160" alt="MPX"><br>MPX</td></tr>
+</table>
+
+**Machine guns** (4)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m249_thumb.webp" width="160" alt="M249"><br>M249</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m250_thumb.webp" width="160" alt="M250"><br>M250</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/pkp_thumb.webp" width="160" alt="PKP Pecheneg"><br>PKP Pecheneg</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/negev_ng7_thumb.webp" width="160" alt="Negev NG-7"><br>Negev NG-7</td></tr>
+</table>
+
+**Sniper rifles** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/axmc_thumb.webp" width="160" alt="AXMC .338"><br>AXMC .338</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mrad_thumb.webp" width="160" alt="Mk22 MRAD"><br>Mk22 MRAD</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m107a1_thumb.webp" width="160" alt="M107A1"><br>M107A1</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/dvl10_thumb.webp" width="160" alt="DVL-10 M2"><br>DVL-10 M2</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m2010_thumb.webp" width="160" alt="M2010 ESR"><br>M2010 ESR</td></tr>
+</table>
+
+**Shotguns** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m1014_thumb.webp" width="160" alt="M1014"><br>M1014</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m590a1_thumb.webp" width="160" alt="M590A1"><br>M590A1</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/saiga12k_thumb.webp" width="160" alt="Saiga-12K"><br>Saiga-12K</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/ksg_thumb.webp" width="160" alt="KSG"><br>KSG</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m26_mass_thumb.webp" width="160" alt="M26 MASS"><br>M26 MASS</td></tr>
+</table>
+
+**Sidearms** (6)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/m17_thumb.webp" width="160" alt="M17"><br>M17</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/glock18c_thumb.webp" width="160" alt="Glock 18C"><br>Glock 18C</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/five_seven_thumb.webp" width="160" alt="Five-seveN"><br>Five-seveN</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mk23_thumb.webp" width="160" alt="Mk 23"><br>Mk 23</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/desert_eagle_thumb.webp" width="160" alt="Desert Eagle .50"><br>Desert Eagle .50</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/rhino60_thumb.webp" width="160" alt="Rhino 60DS"><br>Rhino 60DS</td></tr>
+</table>
+
+**Launchers and explosives** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/carl_gustaf_thumb.webp" width="160" alt="Carl Gustaf M4"><br>Carl Gustaf M4</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/javelin_thumb.webp" width="160" alt="FGM-148 Javelin"><br>FGM-148 Javelin</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/stinger_thumb.webp" width="160" alt="FIM-92 Stinger"><br>FIM-92 Stinger</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/mgl_m32_thumb.webp" width="160" alt="M32 MGL"><br>M32 MGL</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons/main/docs/img/claymore_thumb.webp" width="160" alt="M18A1 Claymore"><br>M18A1 Claymore</td></tr>
+</table>
+
+### World War II (21, optional)
+
+**Melee** (2)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_entrenching_spade.jpg" width="160" alt="Entrenching Spade"><br>Entrenching Spade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_trench_knife.jpg" width="160" alt="Mark I Trench Knife"><br>Mark I Trench Knife</td></tr>
+</table>
+
+**Sidearms** (4)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_luger_p08.jpg" width="160" alt="Luger P08"><br>Luger P08</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_m1911a1.jpg" width="160" alt="M1911A1"><br>M1911A1</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_tt33.jpg" width="160" alt="TT-33"><br>TT-33</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_walther_p38.jpg" width="160" alt="Walther P38"><br>Walther P38</td></tr>
+</table>
+
+**Primaries** (10)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_bren_mk2.jpg" width="160" alt="Bren Mk 2"><br>Bren Mk 2</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_dp27.jpg" width="160" alt="DP-27"><br>DP-27</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_m1_garand.jpg" width="160" alt="M1 Garand"><br>M1 Garand</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_bar_m1918a2.jpg" width="160" alt="M1918A2 BAR"><br>M1918A2 BAR</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_m3_greasegun.jpg" width="160" alt="M3 Grease Gun"><br>M3 Grease Gun</td></tr>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_mg42.jpg" width="160" alt="MG 42"><br>MG 42</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_mp40.jpg" width="160" alt="MP40"><br>MP40</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_ppsh41.jpg" width="160" alt="PPSh-41"><br>PPSh-41</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_sten_mk2.jpg" width="160" alt="Sten Mk II"><br>Sten Mk II</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_thompson_m1a1.jpg" width="160" alt="Thompson M1A1"><br>Thompson M1A1</td></tr>
+</table>
+
+**Heavy and thrown** (5)
+
+<table>
+<tr><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_bazooka_m1.jpg" width="160" alt="M1 Bazooka"><br>M1 Bazooka</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_panzerschreck.jpg" width="160" alt="Panzerschreck"><br>Panzerschreck</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_mk2_grenade.jpg" width="160" alt="Mk 2 Grenade"><br>Mk 2 Grenade</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_molotov.jpg" width="160" alt="Molotov Cocktail"><br>Molotov Cocktail</td><td align="center"><img src="https://raw.githubusercontent.com/zees-games/fc-weapons-ww2/main/docs/shots/ww2_stielhandgranate.jpg" width="160" alt="Stielhandgranate 24"><br>Stielhandgranate 24</td></tr>
+</table>
 
 ## Controls
 
@@ -340,6 +465,7 @@ Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 | Weapon icons | Jestan, [The Ultimate Weapons Pack](https://jestan.itch.io/weapons-pack) | CC0 1.0 (per the itch.io page; the licence file in the zip is outdated) | gs-ui, `addons/gs_ui/icons/jestan/CREDITS.md` |
 | Older weapon silhouettes | Rendered from Kenney weapon models by `tools/build_weapon_icons.sh` | CC0 | `assets/weapon_icons/` |
 | Weapons (models, sounds, art) | [fc-weapons](https://github.com/zees-games/fc-weapons), which credits its own sources | see fc-weapons | fc-weapons |
+| World War II weapons (optional) | [fc-weapons-ww2](https://github.com/zees-games/fc-weapons-ww2), which credits its own sources | see fc-weapons-ww2 | fc-weapons-ww2 |
 | Built-in map surfaces (Bricks097, Concrete047A, PaintedPlaster017, Concrete034, Metal063, Planks039) | [ambientCG](https://ambientcg.com), Lennart Demes and contributors | CC0 1.0 | `assets/surfaces/`, details in `assets/surfaces/CREDITS.md` |
 | Footsteps, landings and gear | Freesound recordists | CC0 | gs-audio, `addons/gs_audio/stock/CREDITS.md` |
 | Ambience beds | Generated by gs-audio | none (synthesized) | gs-audio |
