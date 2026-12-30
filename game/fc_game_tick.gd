@@ -27,14 +27,7 @@ func _hurt_pulse(player: FcPlayer, volume: int) -> void:
 var _toy_people := FcToyPeople.new()
 
 ## gs-sim's server tick; every hook and system of this game is still asked by its own name.
-var _driver: Object = _new_driver()
-
-
-static func _new_driver() -> Object:
-	var made := GSNativeHooks.make(&"GSSimFcDriver", "the server does not tick")
-	if made != null:
-		made.set_states(GSMatch.State.WARMUP, GSFpsState.Mode.NOCLIP)
-	return made
+var _driver: Object = GSNativeHooks.make(&"GSSimFcDriver", "the server does not tick")
 
 
 ## Advances the whole game one tick in gs-sim's order: players simulate and produce shots, the shots are resolved
@@ -50,6 +43,7 @@ func tick(commands: Dictionary = {}) -> void:
 
 ## The addon objects gs-sim's tick drives, made on its first tick.
 func _make_batch_parts() -> void:
+	_driver.set_states(GSMatch.State.WARMUP, GSFpsState.Mode.NOCLIP)
 	_motor_batch = GSFpsMotorBatch.new()
 	_motor_post_row = _motor_batch.has_method(&"post_row")
 	_knife_charges = GSAddonApi.build_level("gs_weapon") >= 41
