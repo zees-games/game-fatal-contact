@@ -138,6 +138,7 @@ static func slots(map: FcMap) -> Array[Dictionary]:
 ##   into and not climb out of — and `trapped_regions` in the same shape;
 ## - `spawns_reached`: how many spawns are on reached ground (all of them, or the
 ##   flood fill started somewhere it should not have).
+# hot-script: rules only the map test suites ask it, never a match
 static func reach(map: FcMap) -> Dictionary:
 	var fill := _Fill.new(map)
 	return fill.run()
