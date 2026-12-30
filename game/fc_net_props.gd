@@ -78,12 +78,14 @@ func _refresh() -> void:
 		_state(0)
 
 
+# hot-script: rules an event: a peer joins, the map changes, the props reset, or every NEWS_MAX news
 func _state(peer: int) -> void:
 	if peer == 0:
 		_news = 0
 	_tell(peer, Op.STATE, _field.snapshot() if _field != null else PackedByteArray())
 
 
+# hot-script: rules an event: a joiner's state, or a send in which something happened to a prop; moves skip this
 func _tell(peer: int, op: int, bytes: PackedByteArray) -> void:
 	var w := GSNetWriter.new()
 	w.write_varint(FcKnifeEvents.More.MAP_PROPS)

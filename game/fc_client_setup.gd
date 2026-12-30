@@ -494,6 +494,8 @@ var _roam_id := -1
 var _roam_key := ""
 
 
+## Whether the local player flies the spectator's camera.
+# hot-script: hook for a developer's own client; the stock client's frame and tick ask gs-sim, input events ask this
 func is_roaming() -> bool:
 	if game == null or game.spectate == null or player == null:
 		return false
@@ -511,6 +513,7 @@ func _touch_on() -> bool:
 
 
 ## Whether the pointer is currently the player's aim rather than a pointer.
+# hot-script: hook for a developer's own client; the stock client's frame and tick ask gs-sim, input events ask this
 func mouse_drives_view() -> bool:
 	if mouse_capture_override != null:
 		return bool(mouse_capture_override)

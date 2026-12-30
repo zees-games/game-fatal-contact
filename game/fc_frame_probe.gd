@@ -29,15 +29,6 @@ const CHANNEL := "arena.perf"
 static var interval: float = 0.0
 
 static var _sections: Dictionary = {}
-static var _frames: PackedFloat32Array = PackedFloat32Array()
-static var _process_max: float = 0.0
-static var _process_sum: float = 0.0
-static var _physics_max: float = 0.0
-static var _physics_sum: float = 0.0
-static var _steps_max: int = 0
-static var _last_physics_frame: int = -1
-static var _elapsed: float = 0.0
-static var _last_usec: int = 0
 ## `arena.<section>` per section, built once: a string join and a StringName intern on each of
 ## the ~600 spans a 31-bot frame records were a measurable part of the profiler's own cost.
 static var _profiled_names: Dictionary = {}
@@ -181,7 +172,6 @@ static func loader_threads_usable() -> bool:
 
 static func set_interval(seconds: float) -> void:
 	interval = maxf(0.0, seconds)
-	_last_usec = 0
 	_reset()
 
 
@@ -303,44 +293,20 @@ static func count(key: StringName, amount: int = 1) -> void:
 	_sections[key] = row
 
 
-## Once a frame, from the client's `_process`. Returns the report when one is due, else
-## an empty dictionary; [param extra] is merged into it (round trip, lead).
-static func frame(delta: float, extra: Callable) -> Dictionary:
-	if interval <= 0.0:
-		return {}
-
-	# Wall time, not [param delta]: the engine clamps delta (max_physics_steps_per_frame
-	# ticks' worth), so a 450 ms browser frame reads as 125 ms, and the stalls this exists
-	# to show were the frames it shortened.
-	var now := Time.get_ticks_usec()
-	var spent := delta if _last_usec == 0 else (now - _last_usec) / 1000000.0
-	_last_usec = now
-	_frames.append(spent)
-	var p := Performance.get_monitor(Performance.TIME_PROCESS)
-	var f := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
-	_process_sum += p
-	_process_max = maxf(_process_max, p)
-	_physics_sum += f
-	_physics_max = maxf(_physics_max, f)
-	var physics_frame := Engine.get_physics_frames()
-	if _last_physics_frame >= 0:
-		_steps_max = maxi(_steps_max, physics_frame - _last_physics_frame)
-	_last_physics_frame = physics_frame
-
-	_elapsed += spent
-	if _elapsed < interval:
-		return {}
-
-	var n := _frames.size()
-	var sorted := _frames.duplicate()
+## One report over the frames gs-sim's client loop recorded ([param frames], seconds each, over [param elapsed]), once an
+## [member interval]; [param extra] is merged into it (round trip, lead).
+static func report_frames(frames: PackedFloat32Array, elapsed: float, process_sum: float, process_max: float,
+		physics_sum: float, physics_max: float, steps_max: int, extra: Callable) -> void:
+	var n := frames.size()
+	var sorted := frames.duplicate()
 	sorted.sort()
 	var report := {
-		"fps": snappedf(n / _elapsed, 0.1),
+		"fps": snappedf(n / elapsed, 0.1),
 		"frame_ms": "p50 %.1f p95 %.1f max %.1f" % [
 			sorted[n / 2] * 1000.0, sorted[mini(n - 1, int(n * 0.95))] * 1000.0, sorted[n - 1] * 1000.0],
-		"process_ms": "avg %.2f max %.1f" % [_process_sum / n * 1000.0, _process_max * 1000.0],
-		"physics_ms": "avg %.2f max %.1f" % [_physics_sum / n * 1000.0, _physics_max * 1000.0],
-		"steps_max": _steps_max,
+		"process_ms": "avg %.2f max %.1f" % [process_sum / n * 1000.0, process_max * 1000.0],
+		"physics_ms": "avg %.2f max %.1f" % [physics_sum / n * 1000.0, physics_max * 1000.0],
+		"steps_max": steps_max,
 	}
 	# Per frame: the average a frame spent in a section, the worst single call, and calls a
 	# frame. A count's "ms" is its plain sum per frame instead.
@@ -357,18 +323,10 @@ static func frame(delta: float, extra: Callable) -> Dictionary:
 		report.merge(extra.call(), true)
 	GSLog.info(CHANNEL, "frame", report)
 	_reset()
-	return report
 
 
 static func _reset() -> void:
 	_sections.clear()
-	_frames.clear()
-	_process_max = 0.0
-	_process_sum = 0.0
-	_physics_max = 0.0
-	_physics_sum = 0.0
-	_steps_max = 0
-	_elapsed = 0.0
 
 
 ## A client frame's stages in the order it runs them: prediction, the snapshot apply, the remote draw (the
