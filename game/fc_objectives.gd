@@ -512,14 +512,6 @@ static func build(
 	return []
 
 
-# The tick.
-
-# hot-script: chooses the mode's tick, whose loops are gs-sim's
-# native-twin: GSSimFcObjectives.tick
-func tick(delta: float) -> void:
-	_native.tick(self, delta)
-
-
 # Events.
 
 ## Where a completion becomes a score.

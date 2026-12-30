@@ -258,7 +258,7 @@ func _test_replication() -> void:
 	_check(is_equal_approx(client.objectives.speed_scale(one[0]), server.ctf_rules.carrier_speed), "and applies the same slowdown")
 	var before := mirrored.state
 	var clock := client.objectives.ctf.live_ticks
-	client.objectives.tick(0.0)
+	client.objectives._native.tick(client.objectives, 0.0)
 	_check(mirrored.state == before and client.objectives.ctf.live_ticks == clock, "a client never simulates a flag")
 	_go(server, one[0], _stand_of(server, 1))
 	client.objectives.apply_ctf_text(server.objectives.ctf_wire_text(server.current_tick(), true))

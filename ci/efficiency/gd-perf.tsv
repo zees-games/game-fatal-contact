@@ -97,8 +97,6 @@ game/fc_client_view.gd::map_menu_rows::untyped_array	1
 game/fc_client_view.gd::on_maps_dropped::untyped_array	1
 game/fc_client_view.gd::watch_map_drops::dynamic_call	1
 game/fc_drops.gd::<members>::untyped_array	4
-game/fc_drops.gd::_process::dynamic_call	1
-game/fc_drops.gd::_process::untyped_array	1
 game/fc_drops.gd::_spawn::alloc	1
 game/fc_drops.gd::_spawn::string_build	1
 game/fc_drops.gd::describe::untyped_array	1
@@ -109,9 +107,6 @@ game/fc_drops.gd::set_packs::dynamic_call	1
 game/fc_drops.gd::set_packs::emit_in_loop	1
 game/fc_drops.gd::set_packs::string_build	1
 game/fc_drops.gd::set_packs::untyped_array	2
-game/fc_drops.gd::tick::dynamic_call	3
-game/fc_drops.gd::tick::emit_in_loop	2
-game/fc_drops.gd::tick::untyped_array	2
 game/fc_game.gd::_add_hull::dynamic_call	1
 game/fc_game.gd::_add_hull::untyped_array	1
 game/fc_game.gd::can_be_harmed::dynamic_call	1

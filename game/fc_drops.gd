@@ -294,7 +294,8 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 	if node.get_parent() == null:
 		add_child(node)
 	node.global_position = from + Vector3(0.0, 1.0, 0.0)
-	set_process(true)
+	if _native() != null:
+		_tick_native.animate(self)
 	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
 	if _rows != null:
 		_rows.add(id, node, from, at)
@@ -304,17 +305,6 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 func mirror_taken(id: int, taker: int) -> void:
 	if _native() != null:
 		_tick_native.mirror_taken(self, id, taker)
-
-
-## Burst, settle, spin; and a taken point flies to its taker. Frame rate, drawing only.
-func _ready() -> void:
-	set_process(false)
-
-
-# native-twin: GSSimFcDrops.frame
-func _process(delta: float) -> void:
-	if _native() != null:
-		_tick_native.frame(self, delta)
 
 
 static var _port_drops: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
