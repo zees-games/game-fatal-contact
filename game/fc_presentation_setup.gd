@@ -684,14 +684,3 @@ func build_console(menu: Object = null) -> GSResult:
 
 	console_panel = get_node_or_null(^"ConsoleLayer/ConsolePanel") as GSConsolePanel
 	return GSResult.success(null)
-
-
-## The listener's roof, once a frame: under one the ambience crosses to its indoor mood.
-func follow_roof(delta: float, eye: Vector3, space: PhysicsDirectSpaceState3D, world_mask: int) -> void:
-	if shot_enclosure != null:
-		shot_enclosure.mask = world_mask
-		shot_enclosure.step(delta, eye, space)
-	shot_roof.mask = world_mask
-	var _changed := shot_roof.step(delta, eye, space)
-	if ambient != null:
-		ambient.follow_roof(delta, eye, space, world_mask)

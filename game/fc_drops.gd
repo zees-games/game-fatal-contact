@@ -288,14 +288,8 @@ func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> 
 		return
 
 	var node := _take_model(kind)
-	# A map's pack is bigger than a kill's drop: it is something to walk to across a room.
-	if id >= PACK_ID_BASE:
-		node.scale = Vector3.ONE * 2.2
-	if node.get_parent() == null:
-		add_child(node)
-	node.global_position = from + Vector3(0.0, 1.0, 0.0)
 	if _native() != null:
-		_tick_native.animate(self)
+		_tick_native.show(self, node, id >= PACK_ID_BASE, from)
 	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
 	if _rows != null:
 		_rows.add(id, node, from, at)
