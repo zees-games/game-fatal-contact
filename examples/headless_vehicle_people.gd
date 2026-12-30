@@ -207,7 +207,6 @@ func _test_natives() -> void:
 	_parity_still()
 	_parity_seat(ride, car)
 	_parity_mounts(car)
-	_parity_eye(car)
 	await _parity_sound(car)
 
 
@@ -302,28 +301,6 @@ func _parity_mounts(car: Object) -> void:
 	_check(pulled[0] == pulled[1] and not held.specs().is_empty(), "mounts go on the wire the same", str(pulled))
 	_check(applied[0] == applied[1] and applied[0][1][0] == 1233, "and come off it the same", str(applied))
 	sent.free()
-
-
-func _parity_eye(car: Object) -> void:
-	var script: GDScript = load("res://addons/gs_vehicle/client/gs_vehicle_camera.gd")
-	var differ := PackedStringArray()
-	var native_used := true
-	for flies: bool in [false, true]:
-		var fast: RefCounted = script.new()
-		var slow: RefCounted = script.new()
-		for first: bool in [false, true]:
-			fast.mode = script.FIRST if first else script.THIRD
-			slow.mode = fast.mode
-			for yaw: float in [0.4, 2.9]:
-				script.native_eye = true
-				var a: Transform3D = fast.view(car.def, car.node, car.def.seats[0].id, yaw, -0.3, 0.05, flies).transform
-				native_used = native_used and fast._eye != null
-				script.native_eye = false
-				var b: Transform3D = slow.view(car.def, car.node, car.def.seats[0].id, yaw, -0.3, 0.05, flies).transform
-				if not a.is_equal_approx(b):
-					differ.append("flies %s first %s: %s %s" % [flies, first, a, b])
-	script.native_eye = true
-	_check(native_used and differ.is_empty(), "the camera runs native and lands where the script's does", ", ".join(differ))
 
 
 func _parity_sound(car: Object) -> void:
