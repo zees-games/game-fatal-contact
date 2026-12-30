@@ -47,7 +47,7 @@ var _ads: AwAdsRules = null
 var _ads_revision := -1
 var _broken := ""
 var _waited := 0
-var _said: Dictionary[String, bool] = {}
+var _said: Dictionary = {}
 ## Who is seated, and the arsenal each player was last tried with (seated or refused).
 var _players: Dictionary[int, FcPlayerBody] = {}
 var _tried: Dictionary[int, GSWeaponArsenal] = {}
