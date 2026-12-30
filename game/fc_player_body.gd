@@ -123,7 +123,7 @@ var protected_view: bool = false:
 		if not v and protection_bubble != null: protection_bubble.sync(false)  # A thinned body may not be presented.
 		_tail_changed()
 
-## The bubble node while one is drawn. See [method _present_bubble].
+## The bubble node while one is drawn. [code]GSSimFcHeld[/code] draws it.
 var protection_bubble: GSSpawnBubble3D = null:
 	set(v):
 		protection_bubble = v

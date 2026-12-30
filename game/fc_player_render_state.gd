@@ -35,8 +35,6 @@ func _present_view_model(drawn: GSFpsState) -> void:
 		_scope_breath = Vector2.ZERO if sway_moves_aim else hands.scope_breath_angles()
 
 
-## The process frame the last [GSSpawnBubble3D] was made on: [method _present_bubble] makes one a frame.
-static var _bubble_made_frame := -1
 ## A replay camera (kill view, final killcam) is on screen. It poses bodies where they were; a bubble follows the live
 ## body, so none is drawn: they stood empty across the replay. See [method set_replay_on_screen].
 static var replay_on_screen := false
@@ -50,52 +48,26 @@ static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint:
 				bubble.sync(false)
 	replay_on_screen = on
 
-## Draws [member protected_view] as a bubble round the body. Not on your own camera (inside it you would
-## see nothing but its inner edge), and only while alive.
-func _present_bubble(at: Vector3) -> void:
-	var want := protected_view and not replay_on_screen and is_alive() and not _respawn_hidden and (body_mesh == null or body_mesh.visible) and not (camera != null and camera.current) and not beyond_figure
-	if not want:
-		if protection_bubble != null:
-			protection_bubble.sync(false)
-		return
-	if protection_bubble == null:
-		# A new bubble compiles its own shader, 26 ms on staging02: a map change respawning 31
-		# bodies at once made 300-400 ms frames. One a frame; the rest show over the next few.
-		if Engine.get_process_frames() == _bubble_made_frame:
-			return
-		_bubble_made_frame = Engine.get_process_frames()
-		protection_bubble = GSSpawnBubble3D.new()
-		protection_bubble.name = "SpawnBubble"
-		add_child(protection_bubble)
-	protection_bubble.global_position = at
-	protection_bubble.sync(true)
+## The bubble [code]GSSimFcHeld[/code] draws [member protected_view] with, made on the first frame it is wanted.
+## Not on your own camera (inside it you would see nothing but its inner edge), and only while alive.
+func _new_bubble() -> void:
+	protection_bubble = GSSpawnBubble3D.new()
+	protection_bubble.name = "SpawnBubble"
+	add_child(protection_bubble)
 
 
-## Draws [member beacon], and says when it pings. [b]Only while alive.[/b] The flag outlives a death — gs-moderation re-applies it on the
+## Makes [member beacon]'s marker; [code]GSSimFcHeld[/code] draws it and says when it pings. [b]Only while alive.[/b] The flag outlives a death — gs-moderation re-applies it on the
 ## respawn — but a ring round a corpse that is about to vanish marks nothing, and a column over a spectating player's last position points everybody at an empty floor.
-## Placed at the DRAWN position, which is the render state on the local player and the interpolated one on a remote player, for the reason [GSFxBeacon] is top level.
-func _present_beacon(delta: float, at: Vector3) -> void:
-	if not beacon or not is_alive() or _respawn_hidden:
-		if beacon_marker != null:
-			beacon_marker.queue_free()
-			beacon_marker = null
-		return
-
-	if beacon_marker == null:
-		beacon_marker = GSFxBeacon.new()
-		beacon_marker.name = "Beacon"
-		# Red-orange, the colour nothing else in a dev-textured Fatal Contact is. Ping off: the game
-		# plays its own catalogue ping (BEACON_SOUND) from advance()'s return, so the node's
-		# would be heard twice.
-		beacon_marker.colour = Color(1.0, 0.28, 0.18)
-		beacon_marker.ring_radius = 0.78
-		beacon_marker.column_height = 14.0
-		beacon_marker.column_base = 2.1
-		beacon_marker.ping_enabled = false
-		add_child(beacon_marker)
-
-	beacon_marker.local_view = camera != null
-	beacon_marker.global_position = at
-
-	if beacon_marker.advance(delta):
-		beacon_pulsed.emit(at)
+## [code]GSSimFcHeld[/code] places it at the DRAWN position, which is the render state on the local player and the interpolated one on a remote player, for the reason [GSFxBeacon] is top level.
+func _new_beacon() -> void:
+	beacon_marker = GSFxBeacon.new()
+	beacon_marker.name = "Beacon"
+	# Red-orange, the colour nothing else in a dev-textured Fatal Contact is. Ping off: the game
+	# plays its own catalogue ping (BEACON_SOUND) from advance()'s return, so the node's
+	# would be heard twice.
+	beacon_marker.colour = Color(1.0, 0.28, 0.18)
+	beacon_marker.ring_radius = 0.78
+	beacon_marker.column_height = 14.0
+	beacon_marker.column_base = 2.1
+	beacon_marker.ping_enabled = false
+	add_child(beacon_marker)

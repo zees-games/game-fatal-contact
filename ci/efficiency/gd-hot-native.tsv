@@ -563,8 +563,6 @@ game/fc_player_net.gd::pull::hot_gdscript	16
 game/fc_player_net.gd::shot_tick_of::hot_gdscript	5
 game/fc_player_net.gd::tune_teleport::hot_gdscript	2
 game/fc_player_pass.gd::tally_native::hot_gdscript	2
-game/fc_player_render_state.gd::_present_beacon::hot_gdscript	18
-game/fc_player_render_state.gd::_present_bubble::hot_gdscript	14
 game/fc_player_render_state.gd::_present_view_model::hot_gdscript	22
 game/fc_player_render_state.gd::set_replay_on_screen::hot_gdscript	6
 game/fc_player_row.gd::available::hot_gdscript	4

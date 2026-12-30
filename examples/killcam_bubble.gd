@@ -17,5 +17,7 @@ static func shows(p: Object) -> bool:
 ## Presents a protected, living body's bubble, and says whether it then draws.
 static func presented(p: Object) -> bool:
 	p.protected_view = true
-	p._present_bubble(p.global_position)
+	var drawn := GSFpsState.new()
+	drawn.position = p.global_position
+	p._present_tail(0.0, drawn)
 	return shows(p)
