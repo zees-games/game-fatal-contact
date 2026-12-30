@@ -51,10 +51,9 @@ class Marks extends RefCounted:
 	var rev := 0
 
 
-static var _ids: Dictionary = {}
+static var _names: Object = GSNativeHooks.make(&"GSSimFcWeaponNames", "the kill view names no gun")
 ## GSSimFcKillviewRows ([method rows]).
 static var _rows: Object = null
-static var _ids_generation := -1
 ## [method aux_of_tick]'s readings for the physics tick [member _tick_frame], by instance id.
 static var _tick_aux: Dictionary = {}
 static var _tick_frame := -1
@@ -219,16 +218,12 @@ static func fov_of(p: Object) -> float:
 
 
 ## The weapon id an aux hash names, or empty.
+# native-twin: GSSimFcWeaponNames.of
 static func weapon_of(hash_value: float) -> StringName:
-	return weapon_ids().get(int(hash_value), &"")
+	return _names.of(hash_value, Roles, AwWeaponArtTable) if _names != null else &""
 
 
 ## Every weapon id by its aux hash.
+# native-twin: GSSimFcWeaponNames.ids
 static func weapon_ids() -> Dictionary:
-	Roles.ensure()
-	if _ids.is_empty() or _ids_generation != Roles.generation:
-		_ids_generation = Roles.generation
-		_ids.clear()
-		for k: Variant in AwWeaponArtTable.table().keys():
-			_ids[int(String(k).hash() & 0xFFFFFF)] = StringName(k)
-	return _ids
+	return _names.ids(Roles, AwWeaponArtTable) if _names != null else {}
