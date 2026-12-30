@@ -301,7 +301,6 @@ func _report_slow_frame(gap_usec: int, ticks: int) -> void:
 func _end_bench() -> void:
 	FcNativePhases.print_bench_end(_module.console)
 	FcNativeLanes.print_bench_end(_game._native_tick.native)
-	get_tree().quit(0)
 
 
 # hot-script: rules once, `--sim_grow_sec` after the server is up
