@@ -87,22 +87,10 @@ func _declare(spec: Dictionary) -> void:
 		declared.interpolated()
 
 
+# native-twin: GSSimVehicleWire.pull_pad
 func pull() -> void:
-	var live: Object = pads.vehicle_of(pad_id) if pads != null and is_instance_valid(pads) else null
-	var present: bool = live != null and live.is_alive() and live.node.is_inside_tree()
-	values[&"net_present"] = present
-	if not present:
-		# Only a wreck says 0: clients blow that one up, not one its pad took back.
-		if _last != null and _last.health <= 0.0:
-			values[&"net_health"] = 0
-		_last = null
-		return
-	_last = live
-	var held: RefCounted = owner_node.mounts.get(live.instance_id)
-	if held != null:
-		held.pull(self)
 	if _wire != null:
-		_wire.pull(live, values, riders)
+		_wire.pull_pad(self)
 
 
 func _net_simulate(_tick: int, _delta: float) -> void:

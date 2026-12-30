@@ -264,18 +264,13 @@ static func hook_shots(game) -> void:
 		return
 	var drops: GSWeaponDrops = game.weapon_drops
 	drops.can_see = trace.line_of_sight
-	trace.ray_observer = func(from: Vector3, dir: Vector3, dist: float) -> void:
-		if drops.count() == 0:
-			return
-		var found := drops.raycast(from, from + dir * dist)
-		if not found.is_empty():
-			var _pushed := drops.hit(int(found["id"]), found["point"], dir, 3.0)
+	var shots := GSNativeHooks.make(&"GSSimDropShots", "shots and blasts do not push dropped weapons")
+	if shots == null:
+		return
+	shots.hook(trace, drops)
 	if trace is FcGlassTrace:
 		(trace as FcGlassTrace).drops = drops
 		(trace as FcGlassTrace).drops_observer = trace.ray_observer
-	trace.sphere_observer = func(centre: Vector3, radius: float) -> void:
-		if drops.count() > 0:
-			var _n := drops.blast(centre, radius, 8.0)
 
 
 ## The player's drop key: a press throws at once, or after `sv_weapon_drop_key_hold` seconds held.

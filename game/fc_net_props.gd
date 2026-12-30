@@ -100,8 +100,8 @@ func _send(bytes: PackedByteArray, reliable: bool) -> void:
 			_refresh.call_deferred()  # not inside the field's own step
 		return
 	bytes.append(_epoch)
-	for peer: int in bridge._ready_peers:
-		bridge.link.send_props(peer, bytes)
+	if bridge._bridge_native != null:
+		bridge._bridge_native.send_props(bridge, bytes)
 
 
 ## Client: one MAP_PROPS event.

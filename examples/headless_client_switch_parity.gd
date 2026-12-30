@@ -3,7 +3,7 @@ extends "headless_net_base.gd"
 const FcEventLayouts := preload("../game/fc_event_layouts.gd")
 const FcDropEvents := preload("../game/fc_weapon_drop_events.gd")
 
-## The client switches no other suite runs both ways: `cl_native_events` and `cl_native_coalesce`.
+## `cl_native_events` both ways, and which of a poll's snapshots gs-sim applies.
 ## Each section FAILS when the library's class is missing.
 
 const SWITCH_SECTIONS := 2
@@ -100,13 +100,11 @@ func _test_events() -> void:
 
 
 ## Three flushes of snapshot parts (several a tick, several ticks a flush, one arriving late) through one link.
-func _coalesced(native: bool) -> Array:
+func _coalesced() -> Array:
 	var link := FcNetLink.new()
 	var sink := Sink.new()
 	link.bridge = sink
 	link.coalesce = true
-	if not native:
-		link._hold = null
 	var flushes := [[[10, 0], [10, 1], [11, 0], [12, 0], [12, 1], [12, 2]], [[13, 0]], [[15, 0], [14, 0], [15, 1]]]
 	var counts: Array = []
 	for parts: Array in flushes:
@@ -118,7 +116,10 @@ func _coalesced(native: bool) -> Array:
 			link._net_snapshot(payload)
 		link._flush_held()
 		counts.append([sink.got.size(), link.snapshots_coalesced])
-	var out := [var_to_str(sink.got), counts, link.snapshots_received]
+	var got: Array = []
+	for payload in sink.got:
+		got.append([payload.decode_u32(0), payload.decode_u32(4)])
+	var out := [got, counts, link.snapshots_received]
 	link.bridge = null
 	link.free()
 	sink.free()
@@ -126,14 +127,13 @@ func _coalesced(native: bool) -> Array:
 
 
 func _test_coalesce() -> void:
-	_section("[cl_native_coalesce: the same snapshots are applied and dropped]")
+	_section("[of each poll's snapshots the newest tick's are applied, in arrival order]")
 	var probe := FcNetLink.new()
 	_check(probe._hold != null, "gs-sim holds the snapshots (GSSimSnapshotHold)")
 	probe.free()
 	var was := FcNetLink.coalesce
-	var script := _coalesced(false)
-	var native := _coalesced(true)
+	var out := _coalesced()
 	FcNetLink.coalesce = was
-	_check(script[1][-1][0] > 0 and script[1][-1][1] > 0, "script applied some and dropped some", str(script[1]))
-	_check(script == native, "the library applies and counts what script does", "%s / %s" % [script[1], native[1]])
+	_check(out[0] == [[12, 0], [12, 1], [12, 2], [13, 0], [15, 0], [15, 1]], "the newest tick's parts are applied", str(out[0]))
+	_check(out[1] == [[3, 3], [4, 3], [6, 4]] and out[2] == 10, "and the older ones are counted as lost", "%s, %s received" % [out[1], out[2]])
 	_done()

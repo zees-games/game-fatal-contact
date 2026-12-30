@@ -47,13 +47,10 @@ var snapshots_coalesced: int = 0
 ## a browser; native clients (and every hit-reg suite) decode each snapshot as before.
 static var coalesce: bool = GSPlatform.is_web()
 
-var _held: Array[PackedByteArray] = []
-## gs-sim's [code]GSSimSnapshotHold[/code], which holds them and picks the newest tick's in place of [member _held] and the loop of [method _flush_held]. Null for the script:
-## an older library, [code]--cl_native_coalesce 0[/code] or [code]?cl_native_coalesce=0[/code] on a page.
-var _hold: RefCounted = null
+## Holds a poll's snapshots and applies the newest tick's.
+var _hold: RefCounted = GSNativeHooks.make(&"GSSimSnapshotHold", "a client decodes every snapshot of a backlog")
 ## A gap this long between snapshots means this client fell behind: the backlog poll keeps only its newest tick and the predicted history is dropped (gs-sim 315).
 const BEHIND_MSEC := 250
-var _can_catch_up: bool = false
 var _behind: bool = false
 
 ## Sends dropped because there was no peer to send them on.
@@ -67,9 +64,6 @@ var _link_live: Variant = null
 
 func _init() -> void:
 	channel = CHANNEL
-	if ClassDB.class_exists(&"GSSimSnapshotHold") and FcFrameProbe.launch_value("cl_native_coalesce") != "0":
-		_hold = ClassDB.instantiate(&"GSSimSnapshotHold") as RefCounted
-		_can_catch_up = _hold.has_method(&"hold_after_gap")
 
 
 static func attached_to(
@@ -210,19 +204,13 @@ func _net_snapshot(payload: PackedByteArray) -> void:
 	if bridge == null:
 		return
 
-	if coalesce and _hold != null:
-		if _hold.call(&"hold", payload):  # perf-lint: allow dynamic_call one call a snapshot, an optional library's class
+	if _hold != null and coalesce:
+		if _hold.hold(payload):
 			_flush_held.call_deferred()
 		return
 
-	if coalesce:
-		if _held.is_empty():
-			_flush_held.call_deferred()
-		_held.append(payload)
-		return
-
-	if _can_catch_up and not is_server:
-		var held := int(_hold.call(&"hold_after_gap", payload, BEHIND_MSEC))  # perf-lint: allow dynamic_call one call a snapshot, an optional library's class
+	if _hold != null and not is_server:
+		var held: int = _hold.hold_after_gap(payload, BEHIND_MSEC)
 		if held > 0:
 			if held == 1:
 				_behind = true
@@ -242,41 +230,10 @@ func _apply_snapshot(payload: PackedByteArray) -> void:
 
 ## Applies the held snapshots of the newest tick (every part of it, in arrival order) and
 ## drops the rest. Peeking the tick is a 32-bit read; the decode is what is saved.
+# native-twin: GSSimSnapshotHold.flush
 func _flush_held() -> void:
 	if _hold != null:
-		var parts: Array[PackedByteArray] = _hold.call(&"take")  # perf-lint: allow dynamic_call once a poll and once an event, an optional library's class
-		if parts.is_empty() or bridge == null:
-			return
-		snapshots_coalesced = _hold.call(&"dropped")  # perf-lint: allow dynamic_call once a poll, an optional library's class
-		if _behind:
-			_behind = false
-			_drop_prediction()
-		for part in parts:
-			_apply_snapshot(part)
-		return
-	if _held.is_empty():
-		return
-	var held := _held
-	_held = []
-	if bridge == null:
-		return
-	if held.size() == 1:
-		_apply_snapshot(held[0])
-		return
-
-	var ticks := PackedInt64Array()
-	ticks.resize(held.size())
-	var newest := -1
-	for i in held.size():
-		var tick := held[i].decode_u32(0) if held[i].size() >= 4 else -1
-		ticks[i] = tick
-		newest = maxi(newest, tick)
-
-	for i in held.size():
-		if ticks[i] == newest:
-			_apply_snapshot(held[i])
-		else:
-			snapshots_coalesced += 1
+		_hold.flush(self)
 
 
 ## The history predicted before a stall replays into nothing: the newest server state stands alone.
