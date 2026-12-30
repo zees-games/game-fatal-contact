@@ -487,6 +487,38 @@ These games all run on the same GameSpice addons, so they are the best place to 
 
 Every game, its maps and its servers: [zeesgames.com](https://zeesgames.com).
 
+## Documentation
+
+- [`docs/anim-review.md`](docs/anim-review.md): judging or fixing a weapon's first-person or third-person animation: the capture, the contact sheets, the glitch metrics, the loop.
+- [`docs/architecture.md`](docs/architecture.md): adding or changing a join between two addons, the player id space, the order inside a tick, FcMap's three representations, or how the game is...
+- [`docs/audio.md`](docs/audio.md): Audio in Fatal Contact: what plays, where it comes from, and the automatic gates every shipped sound must pass.
+- [`docs/client.md`](docs/client.md): touching FcClient, the mouse, the keys, touch controls, the camera, the presentation layer and effect scenes, the menus and settings screens, the...
+- [`docs/control-points.md`](docs/control-points.md): writing a map importer that emits control points, or reading the manifest's control_points schema.
+- [`docs/css-comparison.md`](docs/css-comparison.md): Why CS:S shows about 0.6 ms per frame with 32 bots while the FC client spends about 11.8 ms, and what FC can cut.
+- [`docs/css-dedicated-server-baseline.md`](docs/css-dedicated-server-baseline.md): re-measuring a stock CS:S dedicated server (srcds, 31 bots) on the Pterodactyl node: tools/css_server_profile.sh, the bot-quota and update-rate...
+- [`docs/css-server-scope-comparison.md`](docs/css-server-scope-comparison.md): This file maps every CS:S dedicated-server VProf scope to the FC sim-host span that does the same job.
+- [`docs/fc-rename-plan.md`](docs/fc-rename-plan.md): Phase 1 is done: classes are Fc, files are fc_, the 16v16 suite is headless_fc16, and docs, comments and log text say Fatal Contact.
+- [`docs/gdscript-hazards.md`](docs/gdscript-hazards.md): The GDScript performance hazards the gd-perf gate flags on Fatal Contact's server tick and client frame, and the fix for each.
+- [`docs/history.md`](docs/history.md): a bug that "cannot be happening"; what this game found and how it looked.
+- [`docs/horde.md`](docs/horde.md): touching monsters (ids, wiring, tactics, heat, figures) or the props tools.
+- [`docs/imported-maps.md`](docs/imported-maps.md): touching the combat surf maps: the loader, the solid, settled spawns, pits, the surf air control, the rotation, delivered maps, or the maps'...
+- [`docs/map-roam.md`](docs/map-roam.md): judging a map's look: the roam capture over the nav mesh, coverage, and the missing-texture, flat-colour, navy-wall and stretched-UV sweep.
+- [`docs/maps.md`](docs/maps.md): changing a built-in map, the map catalogue or versions, change_map, the map director and sync, which maps host which modes, or the survey.
+- [`docs/missing-models.md`](docs/missing-models.md): Measured 2026-11-02 over 76 converted worlds (fc-dm-maps 17, fc-surf-dm-maps 39 and the rest) with bsp.py standins and a scan of each manifest's...
+- [`docs/modes.md`](docs/modes.md): touching the movement tunables, a mode, gun game and weapon pools, objectives, effects, spawn protection, spawning, spectating, criticals, drops,...
+- [`docs/native-server-tick.md`](docs/native-server-tick.md): The FC server tick runs in six phases.
+- [`docs/netcode.md`](docs/netcode.md): touching FcNetBridge, FcPlayerNet, the shared constants, event and request kinds, RULES, weapons over the wire, monsters on the wire, server bots,...
+- [`docs/not-yet.md`](docs/not-yet.md): planning: what is not built yet (the gs-game conversion, bots on the nav graph, monster animation, pickups, real audio, …).
+- [`docs/perf-64-players.md`](docs/perf-64-players.md): Measured 2026-11-16 on the GPU test box (RTX 2070, i7-8700K), windowed, editor binary (about 27% slower than a release export), 1152x648,...
+- [`docs/perf-architecture.md`](docs/perf-architecture.md): planning frame-time work: where a 32-player frame goes, per thread and system, and what each lever is worth.
+- [`docs/perf-vs-css.md`](docs/perf-vs-css.md): asking why CS:S runs 32 players faster: a CS:S server profiled on staging02 beside FC's budget, and the five structural differences ranked by what...
+- [`docs/real-match-review.md`](docs/real-match-review.md): Real-match review: the shipped client playing a real map with bots, captured on a GPU box (staging01 or staging02) for the visual judge.
+- [`docs/services.md`](docs/services.md): touching progression, chat and its commands, moderation, voice, the website relay, the admin tools, the map vote, the server browser, or private...
+- [`docs/sim-thread.md`](docs/sim-thread.md): touching --sim_host, the solo server process, or planning what may leave the main thread.
+- [`docs/source-server-comparison.md`](docs/source-server-comparison.md): A CS:S server with 31 bots runs a 66 Hz tick in about 1.4 ms.
+- [`docs/testing.md`](docs/testing.md): adding a check, or believing a green run.
+- [`docs/weapons.md`](docs/weapons.md): touching fc-weapons' wiring, the rig, projectiles, or loadout slots.
+
 ## Status
 
 - This game is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.

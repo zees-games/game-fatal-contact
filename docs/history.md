@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # History: bugs worth recognising again
 
 Almost every one of these parsed cleanly, produced no error, and passed the suites of the day. Each is kept because the shape could come back; where the lesson is still a rule, the rule is also in [CLAUDE.md](../CLAUDE.md) or a topic file. Many are told at length in the family's [bugs-found.md](../../../docs/bugs-found.md).

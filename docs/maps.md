@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Maps
 
 The built-in maps are `dm_box`, `dm_atrium` and `dm_pit`, each a list of boxes in `maps/fc_map.gd` ([architecture](architecture.md#one-description-three-representations)). The combat surf maps are in [imported-maps.md](imported-maps.md).

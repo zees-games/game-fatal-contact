@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The client
 
 `FcClient` is everything a person needs on top of `FcGame`, and a dedicated server never loads it: a camera rig, input sampling, the renderer, the HUD, the menus and the keys. How it predicts and draws between ticks is in [netcode](netcode.md#the-client-predicts-with-the-servers-collision).

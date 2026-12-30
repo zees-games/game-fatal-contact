@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Animation review
 
 How to find and fix glitches in fc-weapons' first-person and third-person animations (reload, draw, holster, fire, arms) and the avatar's locomotion by looking at them. A check can only flag a problem; the sheets and clips are what you judge. The question for every clip is: **does this look like a real game?**

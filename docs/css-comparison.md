@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # FC client frame vs Counter-Strike: Source
 
 Why CS:S shows about 0.6 ms per frame with 32 bots while the FC client spends about 11.8 ms, and what FC can cut. The server side is in [perf-vs-css.md](perf-vs-css.md). This page covers the client.

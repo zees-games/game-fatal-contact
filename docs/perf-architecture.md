@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Performance architecture: where a 32-player frame goes
 
 An architecture-level audit (2026-11-13) against the owner's target of **400 fps with 32 players (2.5 ms a frame)**. Every number here is measured on staging02 (RTX 2070, i7-8700K 6c/12t, Godot 4.7.2, Forward+ Vulkan, headless Xorg, windowed 1152x648) with `tools/perf_bench.sh --box staging02`, the frame-time bench described in [testing](testing.md#performance-measurement). Running findings stay on the nightly item `arena-perf-bench-1`; this file is the map of the costs and what each lever is worth.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # FC rename: what is left (fc-rename-1, phase 2)
 
 Phase 1 is done: classes are `Fc*`, files are `fc_*`, the 16v16 suite is `headless_fc16`, and docs, comments and log text say Fatal Contact. `tools/fc_rename_apply.sh` re-applies that map to a branch that predates it (`--check` lists what it would change). The names below still carry the old FC name, because something outside this repository stores or sends them. Each one changes only in the order given, with its compat alias in place first.

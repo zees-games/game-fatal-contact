@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Netcode
 
 gs-net's own rules are in [gs-net's CLAUDE.md](../../gs-net/CLAUDE.md) and its reasoning in [docs/](../../gs-net/docs/README.md); this is what is specific to Fatal Contact's bridge.

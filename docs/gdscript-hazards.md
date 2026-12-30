@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 The GDScript performance hazards the gd-perf gate flags on Fatal Contact's server tick and client frame, and the fix for each. The gate is gs-ci's `scripts/check-gd-perf.py`, run by `python3 tools/gd_perf_lint.py` and by `./game.sh test`; read this before writing GDScript in a hot file.
 
 ## What is hot

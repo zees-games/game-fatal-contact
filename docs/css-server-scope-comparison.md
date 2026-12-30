@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # CS:S server scopes against FC's sim host, scope by scope
 
 This file maps every CS:S dedicated-server VProf scope to the FC sim-host span that does the same job. Each one is given in ms per tick and µs per player or bot. The bot think gets a closer look: what one think costs, its sight and target scans, and how Source budgets and staggers it.

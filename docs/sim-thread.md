@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The simulation off the render thread
 
 Solo play runs the whole authoritative game (players, bots, weapons, projectiles) inside `_physics_process`, on the thread that also draws. At 24 bots a tick costs 8 to 13 ms of a 15.15 ms budget, so a frame that draws slowly owes two or three ticks, takes longer still, and the game settles at a fraction of the display rate. Making the tick cheaper helps by percents; taking it off the render thread removes it from the frame.

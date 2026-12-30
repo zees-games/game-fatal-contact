@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Source's server tick against Fatal Contact's, technique by technique
 
 A CS:S server with 31 bots runs a 66 Hz tick in about 1.4 ms. FC's sim host needs about 12 ms for the same 32 players. This file goes through the server techniques Source uses and maps each to FC. For each one it gives FC's current equivalent, what it could save, and the risk to hit reg and lag compensation.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Testing
 
 The family's rules for checks are in [testing.md](../../../docs/testing.md) and [bugs-found.md](../../../docs/bugs-found.md). `./game.sh test` runs the parse pass and every suite with a timeout and the stderr check, and writes each suite's log to `.godot/test-logs/`; `./game.sh test <suite>` runs one.

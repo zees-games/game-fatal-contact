@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Services: progression, chat, voice, moderation, the vote, the browser, private matches
 
 `FcModule` bridges the game to a server. `FcServices` is the second and last file that names gs-server: it bridges a server to the addons that are not about the game at all.

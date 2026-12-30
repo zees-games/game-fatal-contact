@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 Real-match review: the shipped client playing a real map with bots, captured on a GPU box (staging01 or staging02) for the visual judge.
 
 `tools/real_match_shot.sh` runs `tools/real_match.gd`: `res://game/fc.tscn` offline with `offline_bots` 4, per tier (`default` = the build's own settings, `low` = fx 0, texture 0, render scale 0.5), per mode (`ffa`, `tdm`), per map, per weapon. Frames are first person (the window itself, HUD included, no crop), behind-right and map overview, in gs-game's `_frames/<weapon>/{f,t,o}_NNN.jpg` layout, item `<map>_<mode>_<tier>`.

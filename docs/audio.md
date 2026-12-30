@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 Audio in Fatal Contact: what plays, where it comes from, and the automatic gates every shipped sound must pass.
 
 ## Rules

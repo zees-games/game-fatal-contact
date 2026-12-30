@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The combat surf maps
 
 game-airdrift imports compiled maps from the surf genre, and some of them are not courses: small maps with buy zones, weapons on the floor and teleports back to a spawn, built to fight on. Airdrift marks them `"kind": "arena"` in its `maps/zones/<id>.json`, the importer copies the kind into each map's manifest, Airdrift keeps them out of its own rotation, and this game plays them as a deathmatch.

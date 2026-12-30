@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # CS:S dedicated server baseline
 
 What a stock Counter-Strike: Source dedicated server (srcds, Steam app 232330) spends per tick with 31 bots, measured on this box's Pterodactyl node. It is the yardstick for FC's server tick. FC's own frame-time bench is `tools/perf_bench.sh` ([testing](testing.md#performance-measurement)); results and open findings live on the nightly item `arena-perf-bench-1`. Why CS:S is cheaper, technique by technique, is in [perf-vs-css.md](perf-vs-css.md), [source-server-comparison.md](source-server-comparison.md) and [css-comparison.md](css-comparison.md); this file only holds the measurement and the tool to repeat it.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 Map roam (`tools/map_roam.gd`, `tools/map_roam.sh`) is gs-game's shared `GSGameMapRoam` with FC's hooks; the run, the flags, the report and the verdict are documented once in gs-game's `docs/map-roam.md`.
 
 | FC specific | What |

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The horde: monsters and props
 
 `siege` is the mode where gs-npc, gs-npc-ai, gs-npc-ai-director and gs-props are live at once. Monsters make the middle of the map expensive to hold, and movable cover is the only answer a player can build. It is also the only place those four run together.

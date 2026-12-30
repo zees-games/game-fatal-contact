@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Control points in a map manifest
 
 A map hosts Fatal Contact's control point mode (`cp`, [modes](modes.md#control-point)) when its manifest lists `cp` in `modes` and carries a `control_points` list. This page is the schema, for anybody writing a map importer or converter. The reader is `FcBspMap.control_points_of` (`maps/fc_bsp_map.gd`); it reads the same manifest the spawns and `flag_spawns` come from, and depends on no map name prefix.

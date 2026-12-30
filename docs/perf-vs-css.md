@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Fatal Contact against Counter-Strike: Source, measured
 
 Why does a 2004 game run 32 players faster than FC? This file answers with measurements: a CS:S dedicated server profiled on the same box as FC's bench, the CS:S map data read straight from the .bsp, and FC's own budget from [perf-architecture](perf-architecture.md). A CS:S client could not be measured (no client install; the SDK download fails with "No subscription"). The client column therefore uses only facts that can be read from the shipped map files or the Source SDK 2013 source.
