@@ -89,19 +89,19 @@ func _compare(id: StringName, map: FcMap, vis: GSNetVisibility, box: AABB, nativ
 	# The wrapper the bots use: bound off a game's meta, native, verify mode counting disagreements.
 	var game := Node.new()
 	game.set_meta(FcBotPvs.META, vis)
-	var pvs := FcBotPvs.new()
+	var pvs := GSNativeHooks.make(&"GSSimFcSight", "the PVS check")
 	var was := [FcBotPvs.verify, FcBotPvs.counting]
 	FcBotPvs.verify = true
 	FcBotPvs.counting = true
 	FcBotPvs.reset_stats()
-	pvs.bind(game)
+	pvs.bind_pvs(game)
 	var wrap_diff := 0
 	for i in PAIRS:
 		if pvs.open(points[i * 2], points[i * 2 + 1]) != vis.visible(points[i * 2], points[i * 2 + 1]):
 			wrap_diff += 1
-	_check(pvs.active != null and pvs.active != vis, "%s: the bots' wrapper binds the native set" % tag)
-	_check(wrap_diff == 0 and FcBotPvs.stats[3] == 0 and FcBotPvs.stats[0] == PAIRS and FcBotPvs.stats[1] == blocked,
-		"%s: the wrapper answers as the script and verify counts no mismatch" % tag, str(FcBotPvs.stats))
+	_check(pvs.active(), "%s: the bots' wrapper binds the native set" % tag)
+	_check(wrap_diff == 0 and FcBotPvs.stats()[3] == 0 and FcBotPvs.stats()[0] == PAIRS and FcBotPvs.stats()[1] == blocked,
+		"%s: the wrapper answers as the script and verify counts no mismatch" % tag, str(FcBotPvs.stats()))
 	FcBotPvs.verify = was[0]
 	FcBotPvs.counting = was[1]
 	FcBotPvs.reset_stats()

@@ -47,7 +47,6 @@ const THROW_GIVE_UP_SEC := 2.5
 const WORLD_META := &"fc_bot_world"
 
 
-
 ## Height of the eye and of a target's chest above its feet, metres.
 const EYE := 1.6
 const CHEST := 1.25
@@ -177,8 +176,6 @@ class World:
 	static var _bits: Object = ClassDB.instantiate(&"GSSimFcWorldBits")
 	## Whether this build's gs-bot gathers attackers on a long route ([constant MUSTER_LEVEL]); asked once per world.
 	var _musters: bool = GSAddonApi.build_level("gs_bot") >= MUSTER_LEVEL
-	var _waypoints_tick: int = -1
-	var _waypoints_held := PackedVector3Array()
 	var _contacts: Array = []  # perf-lint: allow untyped_array gs-sim takes a plain VarArray; a typed array fails the call (error 1337, gate 1127)
 	## [method refresh]'s contact build in gs-sim; no contacts without it.
 	var _native_contacts := FcBotContacts.new()
@@ -215,15 +212,13 @@ class World:
 
 	## A brain's pickup errand keeps this world, which keeps the brain: unhooked as the game leaves, or neither is ever freed.
 	## A gs-bot from level 87 holds the world weakly; this pack's floor is older.
-	# hot-script: teardown only, once as the game leaves the tree.
+	# native-twin: GSSimFcBotNav.release
 	func release() -> void:
-		for brain: GSBotBrain in brains.values():
-			var errand := brain.get(&"pickup") as RefCounted  # perf-lint: allow dynamic_call an older gs-bot has no pickup; at teardown only
-			if errand != null:
-				errand.set(&"_world", null)  # perf-lint: allow dynamic_call the addon's private back reference, at teardown only
+		_ways.release(self)
 
 	## The pool for `bot_personas` [param mode], or null for "off". Loaded once from the `bot` profiles; a changed
 	## mode sets the override, forgets who had what and bumps [member persona_epoch].
+	# hot-script: rules asked when a bot's brain is made or the persona cvar changes, not each tick
 	func personas_for(mode: String) -> GSBotPersonaPool:
 		if mode != _personas_text:
 			_personas_text = mode
@@ -242,6 +237,7 @@ class World:
 		return _personas
 
 	## The persona [param id] is dealt from [param pool].
+	# hot-script: rules once per bot, as its brain is made
 	func deal_persona(pool: GSBotPersonaPool, id: int) -> GSBotPersona:
 		return pool.deal(StringName(str(id)), _persona_rng)
 
@@ -279,6 +275,7 @@ class World:
 
 	## The contacts, the objective and the tiers of [param tick], once however many bots ask. A class that extends this
 	## one may override it; gs-sim then calls the override.
+	# native-twin: GSSimFcBotTick.refresh_world
 	func refresh(tick: int, rate: float) -> void:
 		_native_tick().refresh_world(self, tick, rate)
 
@@ -293,70 +290,44 @@ class World:
 		return _bits.any_arsenal(g)
 
 	## Seconds of the world's tick, in the game's clock.
+	# native-twin: GSSimFcBotTick.now_of
 	func now() -> float:
 		return _native_tick().now_of(self)
 
 	## Through this tick's [GSBotContactTable] when gs-sim filled one: its view, written on this read.
+	# native-twin: GSSimFcBotNav.contact
 	func contact(id: int) -> GSBotContact:
-		var t := table()
-		return t.contact_by_id(id) if t != null else _by_id.get(id)
+		return _ways.contact(self, id)
 
+	# native-twin: GSSimFcBotNav.contacts
 	func contacts() -> Array:
-		var t := table()
-		return t.contacts() if t != null else _contacts
+		return _ways.contacts(self)
 
+	# native-twin: GSSimFcBotNav.contact_of
 	func contact_of(all: Array, id: int) -> GSBotContact:
-		return contact(id) if is_same(all, _contacts) or (all.is_empty() and table() != null) else GSBotWorld.find(all, id)
+		return _ways.contact_of(self, all, id)
 
-	const SPAWN_THINNING := 25.0
-
-
-	## Spawns and landings, repeated where people stand once the game has recorded enough of it.
+	## Spawns and landings, repeated where people stand once the game has recorded enough of it. A combat surf map has dozens of
+	## spawns on one platform (surf_snipers_island: 48); gs-sim takes spawns close together as one place, or they outweigh the
+	## few landings and ramp starts a ride is taken from.
+	# native-twin: GSSimFcBotNav.waypoints
 	func waypoints() -> PackedVector3Array:
-		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		var points := _waypoints()
-		if t_lap != 0: FcFrameProbe.lap(&"bot_waypoints", t_lap)
-		return points
-
-	func _waypoints() -> PackedVector3Array:
-		# Every replan asks (GSBotGoal's spots too); spawns and landings are gathered once per tick, the weighting keeps its own cache.
-		if _waypoints_tick != _tick or _tick < 0:
-			_waypoints_held = _places()
-			_waypoints_tick = _tick
-		var stats: Variant = game.get("demo_stats")
-		return (stats as Object).call(&"weight_waypoints", _waypoints_held) if stats is Object else _waypoints_held
-
-	# native-twin: GSSimFcWorldBits.places
-	func _places() -> PackedVector3Array:
-		# A combat surf map has dozens of spawns on one platform (surf_snipers_island: 48); each as a waypoint outweighed the few landings and ramp starts a ride is taken from, and the bots never rode.
-		# With ride edges linked, spawns closer than this to one kept are one place.
-		return _bits.places(self, SPAWN_THINNING)
+		return _ways.waypoints(self)
 
 	## The nearest standable point of the mesh, for a bot that cannot free itself; INF off it.
+	# native-twin: GSSimFcBotNav.closest
 	func _walkable_near(at: Vector3) -> Vector3:
-		var nav := _nav_for_map()
-		return nav.closest(at) if nav != null and nav.is_ready() else Vector3.INF
+		return _ways.closest(self, at)
 
 	## Whether an imported map's mesh is still baking or its edges still joining (each call steps that); false on a built-in map or once done.
+	# native-twin: GSSimFcBotNav.is_route_pending
 	func is_route_pending() -> bool:
-		if _nav == null or _nav_map != game.get("map"):
-			return false
-		return _nav.is_baking() or ((_joining or _link_busy or _nav.is_ready()) and not warm())
+		return _ways.is_route_pending(self)
 
 	## How fast the held weapon's shot flies, m/s; 0 for hitscan, a swing or a throw.
+	# native-twin: GSSimFcBotNav.projectile_speed
 	func projectile_speed(shooter: GSBotContact) -> float:
-		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		var speed := _projectile_speed(shooter)
-		if t_lap != 0: FcFrameProbe.lap(&"bot_proj_speed", t_lap)
-		return speed
-
-	# native-twin: GSSimFcWorldBits.projectile_speed
-	func _projectile_speed(shooter: GSBotContact) -> float:
-		return _bits.projectile_speed(self, shooter, PROJECTILE_BEHAVIOUR)
-
-	# native-twin: GSSimFcWorldBits.speed_of
-	func _projectile_speed_of(p: FcPlayer) -> float:
-		return _bits.speed_of(self, p, PROJECTILE_BEHAVIOUR)
+		return _ways.projectile_speed(self, shooter)
 
 	## [param p]'s held weapon's ballistics when what it shoots takes time to arrive, else null.
 	# native-twin: GSSimFcWorldBits.tuning_of

@@ -194,7 +194,7 @@ static func _stalker() -> GSNpcDef:
 ## resumable build ([method GSNpcNavBuilder.begin] / [method GSNpcNavBuilder.step], worker
 ## tasks) that zombie-zone uses for a minute-long graph (`zz_nav_threads`, `zz_nav_budget_ms`)
 ## would only add a window in which the horde has no ground. Imported maps route through
-## gs-bot's own background bake (`FcBots.World._nav_for_map`). Revisit if a map's extent
+## gs-bot's own background bake (`FcBots.World._load_nav`). Revisit if a map's extent
 ## grows past about 100 m.
 ##
 ## [b]The digest is not decoration.[/b] [method GSNpcNavData.matches] is how a runtime

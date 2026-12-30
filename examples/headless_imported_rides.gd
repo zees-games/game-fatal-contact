@@ -11,7 +11,7 @@ func _test_bot_routes() -> void:
 	_section("bots route round the brushes, from a mesh baked off the tick")
 
 	# The deathmatch above asked for routes, so the bake started there; it lands on a later
-	# frame. Armed by returning null from FcBots.World._nav_for_map (routes empty, as before).
+	# frame. Armed by returning null from FcBots.World._load_nav (routes empty, as before).
 	var world := FcBots.world_for(_game)
 	var spawns: Array[Transform3D] = _game.map.spawns
 	var a := spawns[0].origin

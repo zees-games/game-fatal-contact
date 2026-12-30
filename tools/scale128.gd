@@ -10,7 +10,6 @@ const FcPresentation := preload("../game/fc_presentation.gd")
 const FcBotThreads := preload("../game/fc_bot_threads.gd")
 const FcBots := preload("../game/fc_bots.gd")
 const FcBotPvs := preload("../game/fc_bot_pvs.gd")
-const FcBotsWorld := preload("../game/fc_bots_world.gd")
 const FcWeaponCensus := preload("../game/fc_weapon_census.gd")
 const FcNetPullRoster := preload("../game/fc_net_pull_roster.gd")
 const FcPlayerBody := preload("../game/fc_player_sim.gd")
@@ -160,8 +159,6 @@ func _parse_args(args: PackedStringArray) -> void:
 			"--scanbudget": FcBots.scan_budget = int(args[i + 1])
 			"--pairsight": FcBots.pair_sight = args[i + 1] != "0"
 			"--sightgrid": FcBots.sight_grid = float(args[i + 1])
-			# --native-sight 0: bot sight rays through script, never gs-sim's native ray (the A/B of World.native_sight).
-			"--native-sight": FcBotsWorld.World.native_sight = args[i + 1] != "0"
 			# --fine 1: FcFrameProbe.fine for the recording, so the sections split tick_players, bots and the world (laps).
 			"--fine": _fine = args[i + 1] != "0"
 			"--cellab": _cellab = int(args[i + 1])
@@ -345,7 +342,7 @@ func _report(extra: Dictionary) -> void:
 		out["hull_native_pair_calls"] = c[1]
 	out["motor_us_per_bot_tick"] = _motor_phases(_count)
 	_report_phases(out)
-	var pv := FcBotPvs.stats
+	var pv := FcBotPvs.stats()
 	out["bot_pvs"] = {
 		"mode": ("native" if GSSim.has(&"pvs") else "missing") if FcBotPvs.enabled else "off",
 		"on_net": _pvs_net, "on_game": _pvs_game, "asks": pv[0], "ruled_out": pv[1], "ruled_out_clear": pv[2], "native_mismatch": pv[3],

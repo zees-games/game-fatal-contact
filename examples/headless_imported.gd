@@ -198,7 +198,7 @@ func _test_shots() -> void:
 ## on 200 seeded rays around the spawn.
 func _check_sight_ray(trace: GSTrace, eye: Vector3) -> void:
 	var world := FcBots.world_for(_game)
-	var fast := trace is GSTracePhysics and FcBots.World._plain_sight_trace(trace)
+	var fast := trace is GSTracePhysics
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 0x5197
 	var same := 0
@@ -207,7 +207,7 @@ func _check_sight_ray(trace: GSTrace, eye: Vector3) -> void:
 		var from := eye + Vector3(rng.randf_range(-12.0, 12.0), rng.randf_range(-1.0, 2.0), rng.randf_range(-12.0, 12.0))
 		var to := eye + Vector3(rng.randf_range(-30.0, 30.0), rng.randf_range(-1.0, 3.0), rng.randf_range(-30.0, 30.0))
 		var want := trace.line_of_sight(from, to)
-		if fast and world._sight_ray(trace as GSTracePhysics, from, to) == want:
+		if fast and world.line_of_sight(from, to) == want:
 			same += 1
 		if not want:
 			blocked += 1

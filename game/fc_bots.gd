@@ -30,7 +30,7 @@ extends "fc_bot_steer.gd"
 ##
 ## [b]Deterministic per bot[/b]: the brain's randomness is seeded from the bot's id, and its
 ## clock is the game's tick, so two runs of the same inputs play the same bots. Not on an
-## imported map, whose routes start when its background bake lands ([method World._nav_for_map]).
+## imported map, whose routes start when its background bake lands ([method World._load_nav]).
 ##
 ## [b]Ramps are ridden.[/b] On a combat surf map with a surf cache the routes cross ride edges
 ## between the platforms and walk through the map's teleports, and a bot whose route reaches a

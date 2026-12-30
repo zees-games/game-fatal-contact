@@ -34,16 +34,16 @@ class NavWorld:
 
 	var game: Object = null
 	var brains: Dictionary[int, GSBotBrain] = {}
+	## What the bots see and the ways they walk, asked in gs-sim.
+	var _sight: Object = GSNativeHooks.make(&"GSSimFcSight", "bots see nothing")
+	var _ways: Object = GSNativeHooks.make(&"GSSimFcBotNav", "bots find no way")
 	var _tick: int = -1
-	## The drop list of [member _drops_tick]: drops lie still while the brains of a tick think, and every brain asks.
-	var _drops_held: Array = []
-	var _drops_tick: int = -1
 	## The graph bots walk on and the map it was built for: the horde's when it has one,
 	## built here on a built-in map when it does not, none on an imported map.
 	var _graph: GSNpcNavGraph = null
 	var _graph_map: Object = null
 	## An imported map's walkable mesh, baked from its brushes in the background, and the map
-	## it is for. See [method _nav_for_map].
+	## it is for. See [method _load_nav].
 	var _nav: GSBotNav = null
 	var _nav_map: Object = null
 	## The map's nav source holder ([code]FcMapImported.nav_source[/code]) while [member _nav]
@@ -87,83 +87,37 @@ class NavWorld:
 			and (ClassDB.class_exists(&"GSSimNavRoute") or not ClassDB.class_exists(&"GSSimBotMind"))
 	## GodotPhysics3D answers every query out of buffers the space shares, so rays go one at a time.
 	var _ray_lock := Mutex.new()
-	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_speed_of]); its speed is read live.
+	## Whether each [GSWeaponDef]'s behaviour is the projectile one ([method _projectile_tuning_of]); its speed is read live.
 	var _projectile_def: Dictionary[GSWeaponDef, bool] = {}
 	## For each gun whose bullets fly: a ballistics of its own whose `speed` is how fast a round flies now, 0 while guns hit at once.
 	var _leads: Dictionary[GSWeaponDef, GSWeaponBallistics] = {}
+	# native-twin: GSSimFcSight.wall_ahead
 	func wall_ahead(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
-		var t_wall := Time.get_ticks_usec()
-		var found := _wall_ahead(from, dir, reach)
-		FcFrameProbe.add(&"bot_wall_ray", t_wall)
-		return found
-
-	func _wall_ahead(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
-		var trace := _shot_trace()
-		if trace == null:
-			return {}
-		var hit := trace.ray(from, dir, reach)
-		if not hit.ok():
-			return {}
-		return {"normal": hit.normal, "distance": hit.distance}
-
-	## The game's shot trace, or null (FcBots' World keeps it a tick at a time).
-	func _shot_trace() -> GSTrace:
-		var combat: Variant = game.get(&"combat")  # perf-lint: allow dynamic_call World overrides this with its once-a-tick lookup
-		var trace: Variant = (combat as Object).get(&"trace") if combat is Object else null  # perf-lint: allow dynamic_call as above
-		return trace as GSTrace if trace is GSTrace else null
+		return _sight.wall_ahead(self, from, dir, reach)
 
 	const ROAM_PLACES := 24
 
 	## A route that may ride a ramp or walk through a teleport: the mesh's own answer once the
 	## map's ride edges are linked into it, the walked corners otherwise.
+	# native-twin: GSSimFcBotNav.route_detail_as
 	func route_detail(from: Vector3, to: Vector3) -> Dictionary:
-		return route_detail_as(from, to, 0)
+		return _ways.route_detail_as(self, from, to, 0)
 
 	## [method route_detail] round the hurt volumes that spare the other side ([method _setup_nav_guards]). What the brains ask (gs-bot 95).
-	# hot-script: hook gs-bot asks the game for a map's routes here, once per goal change
+	# native-twin: GSSimFcBotNav.route_detail_as
 	func route_detail_as(from: Vector3, to: Vector3, team: int) -> Dictionary:  # perf-lint: allow untyped_array the brain keeps the answer
-		var t_lap := FcFrameProbe.lap_start()
-		var detail := _route_detail(from, to, team)
-		FcFrameProbe.lap(&"bot_route_detail", t_lap)
-		return detail
-
-	func _route_detail(from: Vector3, to: Vector3, team: int = 0) -> Dictionary:
-		var surf := surf_for_map()
-		if surf != null:
-			return surf.route_detail(from, to)
-		if _ladders != null and _nav != null and _nav.is_ready():
-			if not _nav.joined(from, to):
-				return {"points": PackedVector3Array(), "rides": PackedInt32Array()}
-			if _search_waits():
-				return {"points": PackedVector3Array(), "rides": PackedInt32Array(), "later": true}  # perf-lint: allow alloc the caller owns the answer, as below
-			return _nav.route_as(from, to, team) if _guarded else _nav.route(from, to)
-		var points := route(from, to)
-		var rides := PackedInt32Array()
-		rides.resize(points.size())
-		rides.fill(-1)
-		return {"points": points, "rides": rides}
-
-	## Whether the tick's path searches (FcConfig.bot_path_searches) are spent, so this bot asks again next think.
-	func _search_waits() -> bool:
-		if not _budgets:
-			return false
-		var config := game.get(&"config") as GSConfig  # perf-lint: allow dynamic_call as below
-		if config == null:
-			return false
-		_nav.set(&"searches_per_tick", config.get(&"bot_path_searches"))  # perf-lint: allow dynamic_call as below
-		return _nav.call(&"route_waits")  # perf-lint: allow dynamic_call a few asks a tick; gs-bot 82 is above the floor
+		return _ways.route_detail_as(self, from, to, team)
 
 	## The map's ride edges, linked into its mesh: null on a built-in map, before the mesh lands,
 	## on a map with no surf cache, and on a shell without gs-bot 4 or gs-player-controller 3.
 	## A world may replace it: gs-sim's bot tick asks once a tick and keeps the answer in _surf_now.
+	# native-twin: GSSimFcBotNav.surf
 	func surf_for_map() -> FcSurfPilot:
-		var nav := _nav_for_map()
-		if nav == null:
-			return null
-		if _surf_looked:
-			return _surf if nav.is_ready() else null
-		if not _joining and not _link_busy and not nav.is_ready():
-			return null
+		return _ways.surf(self)
+
+	## Steps the join of [param nav]'s edges, a slice or a stage a frame, and loads the ride edges once it is done; null until then.
+	## gs-sim calls it only while the map's edges are not all in.
+	func _load_links(nav: GSBotNav) -> FcSurfPilot:
 		if _link_stage == 0:
 			if not _join_sliced(nav):
 				return null
@@ -221,13 +175,9 @@ class NavWorld:
 		return done
 
 	## How many ladders the bots can climb on this map: climb edges in the mesh.
+	# native-twin: GSSimFcBotNav.ladder_count
 	func ladder_count() -> int:
-		if _ladders == null:
-			return 0
-		var n := 0
-		for l: Dictionary in _ladders.ladders:
-			n += 1 if l.has("from") else 0
-		return n
+		return _ways.ladder_count(self)
 
 	## Runs link stage [member _link_stage] on [param nav]; true once the last one (the ladders) is done.
 	func _link_step(nav: GSBotNav) -> bool:
@@ -326,56 +276,26 @@ class NavWorld:
 			nav.end_batch()
 
 	## Starts the mesh bake and, once it has landed, loads the ride edges; true when both are done. Called every frame while loading, it keeps that work out of the first bot tick.
+	# native-twin: GSSimFcBotNav.warm
 	func warm() -> bool:
-		var nav := _nav_for_map()
-		if nav == null:
-			return true
-		# The nav is held unready while the edge search is sliced, so a held nav still steps it here.
-		if not nav.is_ready() and not _joining and not _link_busy:
-			return false
-		surf_for_map()
-		return _surf_looked
+		return _ways.warm(self)
 
 	## The imported map's mesh for the ride recorder (baking it if nothing has asked yet); null on a built-in map.
+	# native-twin: GSSimFcBotNav.nav
 	func nav_for_rides() -> GSBotNav:
-		return _nav_for_map()
+		return _ways.nav(self)
 
 	## The corners of a way from [param from] to [param to]: over the navigation graph on a
 	## built-in map, over the mesh baked from the brushes on an imported one; empty (walk
 	## straight) off either, with no way, or while an imported map's mesh is still baking.
+	# native-twin: GSSimFcBotNav.route
 	func route(from: Vector3, to: Vector3) -> PackedVector3Array:
-		var t_route := Time.get_ticks_usec()
-		var corners := _route(from, to)
-		FcFrameProbe.add(&"bot_route", t_route)
-		return corners
+		return _ways.route(self, from, to)
 
-	func _route(from: Vector3, to: Vector3) -> PackedVector3Array:
-		var nav := _nav_for_map()
-		if nav != null:
-			# the server logs an error per query between islands; `joined` answers from the mesh
-			return nav.path(from, to) if nav.joined(from, to) else PackedVector3Array()
-		var graph := _graph_for_map()
-		if graph == null:
-			return PackedVector3Array()
-		return graph.find_smooth_path(from, to, -1.0, true)
 
-	## The mesh for an imported map ([GSBotNav] baked in the background from [member FcMap.collision_root] on the first route asked),
-	## null on a built-in map; bots walk straight until it lands. The tick [method _nav_for_map] last found [member _nav] on, -2 none.
-	var _nav_at: int = -2
-	## The tick [method _graph_for_map] last found [member _graph] on, -2 none.
-	var _graph_at: int = -2
-
-	func _nav_for_map() -> GSBotNav:
-		# Asked by every bot many times a tick: a mesh found once this tick stands until the next (a map change resets it).
-		if _nav_at == _tick and _tick >= 0 and _nav != null:
-			return _nav
-		_nav_at = -2
-		var map := game.get(&"map") as FcMap
-		if map == null or not map.is_imported():
-			return null
-		if _nav != null and _nav_map == map:
-			_nav_at = _tick
-			return _nav
+	## The mesh for the imported [param map] ([GSBotNav] baked in the background from [member FcMap.collision_root]), begun on
+	## the first route asked; bots walk straight until it lands. gs-sim calls it once per map.
+	func _load_nav(map: FcMap) -> GSBotNav:
 		# An older shell's gs-bot has no background bake, and baking in the tick is seconds:
 		# its bots walk straight, as they did before.
 		if GSAddonApi.build_level("gs_bot") < 3:
@@ -408,7 +328,6 @@ class NavWorld:
 		if not started.ok:
 			_free_nav_source(source)
 			GSLog.warn(CHANNEL, "bots cannot route on this map", {"map": String(map.id), "error": started.error.message})
-		_nav_at = _tick
 		return _nav
 
 	## Asks [param nav] once whether its gs-bot has the background release, so the link stages call no has_method.
@@ -478,24 +397,13 @@ class NavWorld:
 		if is_same(_nav_source, source):
 			_nav_source = null
 
+	# native-twin: GSSimFcBotNav.walkable_near
 	func walkable_near(at: Vector3) -> Vector3:
-		var t_lap := FcFrameProbe.lap_start()
-		var spot := super(at)
-		FcFrameProbe.lap(&"bot_walkable", t_lap)
-		return spot
+		return _ways.walkable_near(self, at)
 
+	# native-twin: GSSimFcBotNav.drops
 	func drops() -> Array:
-		var t_lap := FcFrameProbe.lap_start()
-		var lying := _drops_now()
-		FcFrameProbe.lap(&"bot_drops", t_lap)
-		return lying
-
-	## The drop list, built once a tick: nothing moves a drop while the brains of a tick think (the callers only read it).
-	func _drops_now() -> Array:
-		if _tick < 0 or _drops_tick != _tick:
-			_drops_held = super.drops()
-			_drops_tick = _tick
-		return _drops_held
+		return _ways.drops(self)
 
 	## A body as the map moves it: a live player's, or Fatal Contact's own.
 	## arena_npcs reaches the map, and so this file again; it is loaded when first asked for.
@@ -527,16 +435,8 @@ class NavWorld:
 		for def: GSWeaponDef in _leads:
 			_leads[def].speed = (def.tuning as GSWeaponBallistics).muzzle_velocity * rules.velocity if rules.enabled else 0.0
 
-	func _graph_for_map() -> GSNpcNavGraph:
-		if _graph_at == _tick and _tick >= 0 and _graph != null:
-			return _graph
-		_graph_at = -2
-		var map := game.get(&"map") as FcMap
-		if map == null or map.is_imported():
-			return null
-		if _graph != null and _graph_map == map:
-			_graph_at = _tick
-			return _graph
+	## The graph of the built-in [param map]: the horde's when it is this map's, else built here. gs-sim calls it once per map.
+	func _load_graph(map: FcMap) -> GSNpcNavGraph:
 		_graph_map = map
 		_graph = null
 		var horde: Variant = game.get("horde")
@@ -546,6 +446,4 @@ class NavWorld:
 		var graph := GSNpcNavGraph.new()
 		if (data as GSNpcNavData).validate().ok and graph.rebuild(data).ok:
 			_graph = graph
-		_graph_at = _tick
 		return _graph
-

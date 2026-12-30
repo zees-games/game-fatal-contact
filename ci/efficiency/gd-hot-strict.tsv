@@ -216,8 +216,6 @@ game/fc_net_bridge_link.gd::send_request::unported_gdscript	7
 game/fc_net_vehicles.gd::mirrored::unported_gdscript	4
 game/fc_newer_api.gd::call_static::unported_gdscript	5
 game/fc_newer_api.gd::script_of::unported_gdscript	9
-game/fc_npcs.gd::digest_of::unported_gdscript	5
-game/fc_npcs.gd::nav_for::unported_gdscript	13
 game/fc_parachute_canopy.gd::set_amount::unported_gdscript	1
 game/fc_parachute_mode.gd::native::unported_gdscript	5
 game/fc_parachute_view.gd::_apply::unported_gdscript	13
@@ -381,7 +379,6 @@ maps/fc_map_imported.gd::imported_ids::unported_gdscript	1
 maps/fc_map_imported.gd::listing_by_id::unported_gdscript	3
 maps/fc_map_imported.gd::local::unported_gdscript	26
 maps/fc_map_imported.gd::movement_body::unported_gdscript	6
-maps/fc_map_imported.gd::nav_source::unported_gdscript	31
 maps/fc_map_imported.gd::spawn_tag::unported_gdscript	3
 maps/fc_map_imported.gd::to_fps_body::unported_gdscript	5
 maps/fc_map_mechanics.gd::acts::unported_gdscript	1
