@@ -387,7 +387,6 @@ func begin(player_id: int, display_name: String = "") -> void:
 
 	_playtime[player_id] = true
 	_goals.set_played(player_id, 0.0)
-	set_process(true)
 	_round_kills[player_id] = 0
 
 	var began: GSResult = await achievements.begin(key)
@@ -507,16 +506,9 @@ func points_of(player_id: int) -> int:
 ## map. The remainder is carried rather than dropped, so a player who joins and leaves
 ## repeatedly is not quietly credited less time than they played.
 func _ready() -> void:
-	set_process(false)
-
-
-func _process(delta: float) -> void:
-	if not _attached or _playtime.is_empty():
-		set_process(false)
-		return
-
-	for id in _goals.tick(delta):
-		_flush_playtime(id, false)
+	var ticker := _goals.ticker(self)
+	if ticker != null:
+		add_child(ticker)
 
 
 func _flush_playtime(player_id: int, all_of_it: bool) -> void:

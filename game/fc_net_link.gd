@@ -1,6 +1,7 @@
 extends GSGameNetLink
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## The wire this game needs on one node that exists on both ends: the shared skeleton in
 ## [GSGameNetLink] (snapshot, event, input and request calls, the counters, the loopback seam, the
@@ -49,9 +50,14 @@ static var coalesce: bool = GSPlatform.is_web()
 
 ## Holds a poll's snapshots and applies the newest tick's.
 var _hold: RefCounted = GSNativeHooks.make(&"GSSimSnapshotHold", "a client decodes every snapshot of a backlog")
-## A gap this long between snapshots means this client fell behind: the backlog poll keeps only its newest tick and the predicted history is dropped (gs-sim 315).
-const BEHIND_MSEC := 250
-var _behind: bool = false
+## What arrives: counted, held through a backlog, and handed to the bridge.
+var _in: Object = _make_in()
+
+static func _make_in() -> Object:
+	var native := FcSideLoops.make_native(&"GSSimFcLinkIn", &"snapshot")
+	if native != null:
+		native.setup(FcFrameProbe, GSGameProfiler)
+	return native
 
 ## Sends dropped because there was no peer to send them on.
 var dropped: int = 0
@@ -197,63 +203,22 @@ func send_map_report(payload: Dictionary) -> void:
 ## State from the authority. Unreliable: a newer snapshot supersedes a lost one, and
 ## re-sending a hundred-millisecond-old position is worse than useless.
 @rpc("authority", "unreliable", "call_remote", CHANNEL_STATE)
+# native-twin: GSSimFcLinkIn.snapshot
 func _net_snapshot(payload: PackedByteArray) -> void:
-	snapshots_received += 1
-	_cost(&"snapshot", 0, payload)
-
-	if bridge == null:
-		return
-
-	if _hold != null and coalesce:
-		if _hold.hold(payload):
-			_flush_held.call_deferred()
-		return
-
-	if _hold != null and not is_server:
-		var held: int = _hold.hold_after_gap(payload, BEHIND_MSEC)
-		if held > 0:
-			if held == 1:
-				_behind = true
-				_flush_held.call_deferred()
-			return
-
-	_apply_snapshot(payload)
+	if _in != null: _in.snapshot(self, payload, coalesce)
 
 
-## Its own span: the receive (decode, apply, reconcile, push hooks) runs from the RPC poll,
-## outside every frame span.
-func _apply_snapshot(payload: PackedByteArray) -> void:
-	var t := Time.get_ticks_usec()
-	bridge.receive_snapshot(payload)
-	FcFrameProbe.add(&"net_snapshot", t)
-
-
-## Applies the held snapshots of the newest tick (every part of it, in arrival order) and
-## drops the rest. Peeking the tick is a 32-bit read; the decode is what is saved.
-# native-twin: GSSimSnapshotHold.flush
+## Applies the held snapshots of the newest tick (every part of it, in arrival order) and drops the rest.
+# native-twin: GSSimFcLinkIn.flush
 func _flush_held() -> void:
-	if _hold != null:
-		_hold.flush(self)
-
-
-## The history predicted before a stall replays into nothing: the newest server state stands alone.
-func _drop_prediction() -> void:
-	var net: Variant = (bridge as Object).get(&"net")
-	if net is Object and (net as Object).get(&"predictor") != null:
-		(net as Object).get(&"predictor").call(&"clear")
+	if _in != null: _in.flush(self)
 
 
 ## Anything from the authority that must arrive: HELLO, joins, kills, the match state.
 @rpc("authority", "reliable", "call_remote", CHANNEL_STATE)
+# native-twin: GSSimFcLinkIn.event
 func _net_event(payload: PackedByteArray) -> void:
-	events_received += 1
-	_cost(&"event", 0, payload)
-	_flush_held()
-
-	if bridge != null:
-		var t := Time.get_ticks_usec()
-		bridge.receive_event(payload)
-		FcFrameProbe.add(&"net_event", t)
+	if _in != null: _in.event(self, payload)
 
 
 ## A relayed voice frame. Unreliable: a lost frame is 20 ms of silence a jitter buffer

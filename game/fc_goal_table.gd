@@ -6,7 +6,7 @@ extends RefCounted
 const FcSideLoops := preload("fc_side_loops.gd")
 const CLASS := &"GSSimGoals"
 
-var _native: Object = FcSideLoops.make_native(CLASS, &"nearest")
+var _native: Object = FcSideLoops.make_native(CLASS, &"ticker")
 ## Stat name to its small number, the stats some goal counts and no others.
 var _stats: Dictionary[StringName, int] = {}
 ## Player id to the progress object they were seated from; another object (a new session) seats them again.
@@ -48,9 +48,9 @@ func played(id: int) -> float:
 	return _native.played(id) if _native != null else 0.0
 
 
-## Counts [param delta] for everybody; the players who now hold a whole second.
-func tick(delta: float) -> PackedInt64Array:
-	return _native.tick(delta) if _native != null else PackedInt64Array()
+## The node that counts everybody's playtime each frame and has [param host] file a player's whole seconds; null without the library.
+func ticker(host: Node) -> Node:
+	return _native.ticker(host) if _native != null else null
 
 
 func _seat(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievementProgress) -> void:

@@ -11,9 +11,14 @@ const ACK_BYTES := 4
 var event_budget_usec := 0
 
 var _shot_targets := FcShotTargets.new()
-var _events_waiting: Array[PackedByteArray] = []
-var _event_frame := -1
-var _event_usec := 0
+## Takes what the server sends: the round trip, `cl_perf`'s replay count and the events past a frame's budget.
+var _inbox: Object = _make_inbox()
+
+static func _make_inbox() -> Object:
+	var native := FcSideLoops.make_native(&"GSSimFcInbox", &"snapshot")
+	if native != null:
+		native.setup(FcFrameProbe, GSResult)
+	return native
 
 
 # --- Bots ------------------------------------------------------------------
@@ -58,40 +63,13 @@ static func _make_client_native() -> Object:
 ##
 ## A second pass here once replayed inputs twice: [method GSNetPredictor.correction_rate] read
 ## [b]0.500[/b] with it and [b]0.032[/b] without, though the client still converged.
+# native-twin: GSSimFcInbox.snapshot
 func receive_snapshot(payload: PackedByteArray) -> GSResult:
-	if net == null or net.is_server:
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "Only a client receives these.")
-
-	# The one place an RTT sample is written. `GSNetStats` has a median and a
-	# mean-absolute-deviation behind it and `receive_snapshot` reads
-	# `rtt_percentile(0.5)` on every snapshot to feed the clock — and no caller
-	# anywhere in gs-net writes a sample, because gs-net never touches a transport.
-	# Without this the clock's input lead omits the flight time and, past about 30 ms
-	# of latency, every command arrives after its tick and is discarded as late.
-	if rtt_source.is_valid():
-		net.stats.note_rtt(float(rtt_source.call()) + net.latency.effective() * 2000.0)
-
-	if FcFrameProbe.interval <= 0.0:
-		return net.receive_snapshot(payload)
-	var t := Time.get_ticks_usec()
-	var replays := probe_replays_before()
-	var received := net.receive_snapshot(payload)
-	probe_replays_after(replays)
-	FcFrameProbe.add(&"snapshot", t)
-	return received
+	return _inbox.snapshot(self, payload) if _inbox != null else _no_inbox()
 
 
-## The predictor's reconciliation count, for [method probe_replays_after]; -1 with the probe off.
-func probe_replays_before() -> int:
-	if FcFrameProbe.interval <= 0.0 or net == null or net.predictor == null:
-		return -1
-	return net.predictor.replays()
-
-
-## Counts the ticks the reconciliation since [param before] replayed, for `cl_perf`.
-func probe_replays_after(before: int) -> void:
-	if before >= 0 and net.predictor.replays() != before:
-		FcFrameProbe.count(&"replay_n", net.predictor._last_replay_ticks)
+func _no_inbox() -> GSResult:
+	return GSResult.fail(GSError.CODE_STATE, "GameSpice Sim is missing or too old.")
 
 
 # --- The client-to-server channel ------------------------------------------
@@ -245,50 +223,14 @@ func note_score_limit_changed() -> void:
 ##
 ## With [member event_budget_usec] set, events past a frame's budget wait for the next frame, in
 ## arrival order (a join backlog of 32 players and the arming was one 300 ms frame on staging02).
+# native-twin: GSSimFcInbox.event
 func receive_event(payload: PackedByteArray) -> GSResult:
-	if net == null:
-		return GSResult.fail(GSError.CODE_STATE, "No manager.")
-	if event_budget_usec <= 0:
-		return net.receive(payload, 1)
-	if not _events_waiting.is_empty() or _event_usec_this_frame() >= event_budget_usec:
-		_wait_event(payload)
-		return GSResult.success(0)
-	return _receive_timed(payload)
+	return _inbox.event(self, payload) if _inbox != null else _no_inbox()
 
 
 ## Events [method receive_event] holds for a later frame.
 func events_waiting() -> int:
-	return _events_waiting.size()
-
-
-func _event_usec_this_frame() -> int:
-	return _event_usec if _event_frame == Engine.get_process_frames() else 0
-
-
-func _receive_timed(payload: PackedByteArray) -> GSResult:
-	var frame := Engine.get_process_frames()
-	if _event_frame != frame:
-		_event_frame = frame
-		_event_usec = 0
-	var started := Time.get_ticks_usec()
-	var received := net.receive(payload, 1)
-	_event_usec += Time.get_ticks_usec() - started
-	return received
-
-
-func _wait_event(payload: PackedByteArray) -> void:
-	_events_waiting.append(payload)
-	if is_inside_tree() and not get_tree().process_frame.is_connected(_drain_events):
-		get_tree().process_frame.connect(_drain_events)
-
-
-## On process_frame, after the frame's poll: what the poll's events left of the budget goes to the oldest waiting.
-func _drain_events() -> void:
-	while not _events_waiting.is_empty() and net != null and _event_usec_this_frame() < event_budget_usec:
-		var _received := _receive_timed(_events_waiting.pop_front())
-	if _events_waiting.is_empty() or net == null:
-		_events_waiting.clear()
-		get_tree().process_frame.disconnect(_drain_events)
+	return _inbox.waiting() if _inbox != null else 0
 
 
 ## A request arrived. Server side.
@@ -348,7 +290,7 @@ func describe() -> Dictionary:
 		"tick": _tick,
 		"ticked_for": _game_ticked_for,
 		"inputs_from": inputs_from,
-		"events_waiting": _events_waiting.size(),
+		"events_waiting": events_waiting(),
 	}
 
 

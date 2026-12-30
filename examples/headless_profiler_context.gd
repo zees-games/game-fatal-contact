@@ -189,7 +189,7 @@ func _test_audio() -> void:
 	GSFrameCost.reset()
 	GSFrameCost.enabled = true
 	var _h := manager.play(&"nothing_by_this_name")
-	manager._process(0.0)
+	manager.frame.call(&"advance")
 	var cost: Dictionary = GSFrameCost.take().get(&"arena.audio", {})
 	var seen := int(cost.get("calls", 0)) == 1
 	GSFrameCost.enabled = was

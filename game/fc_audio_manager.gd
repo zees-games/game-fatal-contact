@@ -5,6 +5,7 @@ extends GSAudioManager
 ## the engine's audio thread and is not in it; the report's `context.audio` names the driver and its latency.
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcTickBudget := preload("fc_tick_budget.gd")
 
 ## While the solo game is behind wall-clock time (FcTickBudget.shed_now), positional one-shots further than [constant SHED_NEAR] from the listener are limited to [constant SHED_FAR_PER_FRAME] a drawn frame;
@@ -17,14 +18,9 @@ func _init() -> void:
 	shed_near = SHED_NEAR
 
 
-func _process(delta: float) -> void:
-	var t := Time.get_ticks_usec()
-	super(delta)
-	FcFrameProbe.add(&"audio", t - follow_shed())
-
-
-# native-twin: GSSimAudioDesk.take_spent_usec
-## Tells the desk whether the game is behind, and returns what the frame's starts cost by its clock: charged as if they had begun that much earlier.
-func follow_shed() -> int:
-	shed_far_per_frame = SHED_FAR_PER_FRAME if FcTickBudget.shed_now >= FcTickBudget.SHED_ON else 0
-	return desk.call(&"take_spent_usec") if desk != null else 0  # perf-lint: allow dynamic_call the optional library has no script type
+## gs-sim's frame, which also follows [member FcTickBudget.shed_now] and charges `arena.audio`.
+func _make_frame() -> Node:
+	var made := FcSideLoops.make_native(&"GSSimFcAudioFrame", &"watch") as Node
+	if made != null:
+		made.call(&"watch", desk, self, FcFrameProbe, FcTickBudget, SHED_FAR_PER_FRAME)
+	return made

@@ -50,7 +50,7 @@ func attach(game: Object) -> void:
 
 
 func reset() -> void:
-	_tally = FcSideLoops.make_native(&"GSSimShotTally", &"miss")
+	_tally = FcSideLoops.make_native(&"GSSimShotTally", &"resolved")
 
 
 ## A copy of the counts of [param attacker].
@@ -65,34 +65,12 @@ func _on_refused(shot: GSShot, reason: String) -> void:
 	_tally.call(&"refuse", "shot", reason)
 
 
+## Files [param shot]: what its damages say, or the miss, judged where everybody stands now: at the shot, inside a flying bullet's own rewind too.
 func _on_resolved(shot: GSShot) -> void:
 	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
 	if _tally != null:
-		_file(shot)
+		_tally.resolved(shot, chest(), on_line_radius(), _game._players)
 	if t_lap != 0: FcFrameProbe.lap(&"st_shotstats", t_lap)
-
-
-## Files [param shot]: what the damages say, or the miss with the numbers it is classed by.
-func _file(shot: GSShot) -> void:
-	var applied := false
-	var prevented := false
-	for damage: GSDamage in shot.damages:
-		if damage.refused:
-			prevented = true
-			_tally.call(&"refuse", "damage", str(damage.refusal))
-		elif damage.health_lost + damage.armour_absorbed > 0.0:
-			applied = true
-	if applied:
-		_tally.call(&"count", shot.attacker, DAMAGED)
-	elif prevented:
-		_tally.call(&"count", shot.attacker, PREVENTED)
-	else:
-		_file_miss(shot)
-
-
-## A miss, judged where everybody stands now: at the shot, inside a flying bullet's own rewind too.
-func _file_miss(shot: GSShot) -> void:
-	_tally.miss(shot.attacker, shot.tick, shot.origin, shot.direction, shot.pellets, shot.impacts, chest(), on_line_radius(), _game._players)
 
 
 ## Middle of the torso above the feet, at the size the hit zones are built.

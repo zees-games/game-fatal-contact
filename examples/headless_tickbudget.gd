@@ -162,12 +162,12 @@ func _run_part2(hitched) -> void:
 			refused.append(why))
 	audio.listener_position = Vector3.ZERO
 	FcTickBudget.shed_now = 0.0
-	audio.follow_shed()
+	audio.frame.call(&"advance")
 	for _n in 6:
 		audio.play_at(&"no_such_sound", Vector3(40, 0, 0))
 	_check(audio.far_shed == 0, "on time, no sound is shed", "%d" % audio.far_shed)
 	FcTickBudget.shed_now = 1.0
-	audio.follow_shed()
+	audio.frame.call(&"advance")
 	for _n in 6:
 		audio.play_at(&"no_such_sound", Vector3(40, 0, 0))
 	_check(audio.far_shed == _shed_of(audio, 6) and refused.size() == audio.far_shed, "behind, distant one-shots past the first two of a frame are refused", "%d" % audio.far_shed)
@@ -244,7 +244,7 @@ func _run_slow_frames() -> void:
 	audio.sink = GSAudioSinkNull.new()
 	audio.listener_position = Vector3.ZERO
 	FcTickBudget.shed_now = jb.note_slow_frame(period * 6.0, period)
-	audio.follow_shed()
+	audio.frame.call(&"advance")
 	for _n in 5:
 		audio.play_at(&"no_such_sound", Vector3(0, 0, 30))
 		audio.play_at(&"no_such_sound", Vector3(0, 0, 4))
