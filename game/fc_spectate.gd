@@ -203,11 +203,6 @@ func _pose_of(key: String) -> Transform3D:
 	return eye_pose(state.position, state.pitch, state.yaw)
 
 
-func tick(_delta: float) -> void:
-	_follow_recheck()
-	advance_live()
-
-
 ## On a server and on a client alike.
 func _follow_recheck() -> void:
 	if _recheck != RECHECK and manager != null:

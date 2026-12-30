@@ -1,7 +1,6 @@
 @tool
 extends "fc_game_input.gd"
 
-const FcToyPeople := preload("fc_toy_people.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
 
 ## A new world: nobody waits for a hurt volume or a locker.
@@ -24,7 +23,9 @@ func _hurt_pulse(player: FcPlayer, volume: int) -> void:
 	damage.tick = _tick
 	var _dealt := combat.apply_damage(damage)
 
-var _toy_people := FcToyPeople.new()
+## The players against the map's loose toys: who walks into one, and which a shot meets.
+var _toy_walkers: Object = GSNativeHooks.make(&"GSSimLivingPlayers", "nobody pushes a loose ball")
+var _toy_shots: Object = GSNativeHooks.make(&"GSSimToyShots", "shots pass through loose balls")
 
 ## gs-sim's server tick; every hook and system of this game is still asked by its own name.
 var _driver: Object = GSNativeHooks.make(&"GSSimFcDriver", "the server does not tick")

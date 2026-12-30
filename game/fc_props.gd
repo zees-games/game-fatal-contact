@@ -1,6 +1,5 @@
 extends Node
 
-const FcSideLoops := preload("fc_side_loops.gd")
 const FcPaths := preload("fc_paths.gd")
 
 const FcEvents := preload("fc_events.gd")
@@ -86,7 +85,6 @@ var _phys_guns: Dictionary = {}
 
 ## Punt and pull. Same reason.
 var _grav_guns: Dictionary = {}
-var _guns_native: Object = ClassDB.instantiate(&"GSSimFcPropGuns")
 
 ## Where the props live, and what they land on.
 var _world: Node3D = null
@@ -98,7 +96,8 @@ var _limits: GSPropLimits = null
 ## [b]A request handler never queries the physics space[/b]: packets are polled in the idle frame, and with physics on its own
 ## thread (`physics/3d/run_on_separate_thread`, or Jolt's) a query there races the step. gs-physics `docs/threading.md`.
 var _queued_acts: Array = []
-var _native_world: Object = null
+
+static var _systems: Object = GSNativeHooks.make(&"GSSimFcSystems", "props are not carried")
 
 
 ## Builds the spawner and puts the level into a physics space.
@@ -269,14 +268,12 @@ static func _pallet() -> GSPropDef:
 
 # --- The tick --------------------------------------------------------------
 
-## Advances the spawner's rate limits and every held prop. Once per game tick.
+## One game tick: the clients' queued asks, answered from the holder's muzzle as it is now, the spawner's rate limits,
+## and every held prop where its holder is looking. One whose player left or died is let go. A class of the game's own
+## that has another `tick` is asked instead.
+# native-twin: GSSimFcSystems.props
 func tick(delta: float) -> void:
-	_answer_queued()
-
-	if spawner != null:
-		spawner.advance(delta)
-
-	_carry(delta)
+	_systems.props(self, delta)
 
 
 # --- Spawning --------------------------------------------------------------
@@ -382,31 +379,6 @@ func act(player_id: int, action: int, origin: Vector3, direction: Vector3) -> bo
 ## The origin is read when it is answered: the simulation's, never the wire's.
 func queue_act(player_id: int, action: int, direction: Vector3) -> void:
 	_queued_acts.append([player_id, action, direction])
-
-
-## Answers every queued intent, in arrival order, from the holder's muzzle as it is now. Inside the tick.
-func _answer_queued() -> void:
-	if _queued_acts.is_empty():
-		return
-	if _native_world == null:
-		_native_world = FcSideLoops.make_native(&"GSSimFcWorld", &"answer_props")
-	if _native_world != null:
-		_native_world.answer_props(self)
-
-
-## Keeps every held prop where its holder is looking. Once per tick.
-##
-## [b]Held props move every tick and a grab happens once.[/b] `GSPhysGun.hold` is what
-## carries one, and a layer that only called `grab` would give a player a prop that
-## stayed exactly where it was picked up — which reads as the physics gun not working
-## rather than as a missing call.
-##
-## Both guns are walked in gs-sim (`GSSimFcPropGuns`); one whose player left or died lets go.
-func _carry(delta: float) -> void:
-	if game == null or (_phys_guns.is_empty() and _grav_guns.is_empty()):
-		return
-
-	_guns_native.carry(_phys_guns, _grav_guns, game, FcPlayer.eye_height(), delta)
 
 
 ## The physics space the tools trace in, or null when there is none.

@@ -191,31 +191,6 @@ func carry_placed() -> void:
 		_carried = FcMapLayer.carry_phys(field, FcPropHulls.rows_on(game.map.collision_root), String(game.map.id), field.authoritative)
 
 
-# native-twin: GSSimBotContacts.gather
-## One tick of the authority's props, after the shots.
-func tick(delta: float) -> void:
-	if not field.authoritative:
-		return
-	if _projectiles != game.projectiles:
-		_projectiles = game.projectiles
-		if _projectiles != null and not _projectiles.is_connected(&"detonated", _on_detonated):
-			_projectiles.connect(&"detonated", _on_detonated)  # perf-lint: allow alloc once per map
-	var air: Variant = game.get(&"air")
-	# Not before the physics server has stepped the new bodies once: a push before that step goes off hundreds of times too
-	# hard, so a map that loaded in a storm threw its props.
-	if air != null and Engine.get_physics_frames() > _made_at + 1:
-		field.wind = air.wind
-	var feet := PackedVector3Array()
-	var going := PackedVector3Array()
-	if _gather != null and not _players.is_empty() \
-			and int(_gather.call(&"gather", _players, [], false, 0.0, 0.0, false, false, false)) == _players.size():  # perf-lint: allow dynamic_call one call per tick; the class is optional, so named
-		feet = _gather.call(&"positions")  # perf-lint: allow dynamic_call one call per tick
-		going = _gather.call(&"velocities")  # perf-lint: allow dynamic_call one call per tick
-	field.step(delta, feet, going, _radii, _heights)
-	if after_step.is_valid():
-		after_step.call()  # perf-lint: allow dynamic_call one call a tick, the network side
-
-
 ## Somebody joined or left: who the gather reads, and who is told of a death.
 func _on_people_changed() -> void:
 	_players = []

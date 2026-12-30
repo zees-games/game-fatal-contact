@@ -1,7 +1,6 @@
 extends Node
 
 const FcContent := preload("fc_content.gd")
-const FcHordeRows := preload("fc_horde_rows.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcNpcs := preload("fc_npcs.gd")
@@ -150,8 +149,15 @@ var _by_entity: Dictionary = {}
 ## entity id -> [GSHitboxSet], so a monster can be shot.
 var _hitboxes: Dictionary = {}
 
-## The living players off their native rows, read once a tick and not once a monster.
-var _rows := FcHordeRows.new()
+
+## Who lives, where and how loud ([code]GSSimLivingPlayers[/code]), read off the native rows once a tick and not once a
+## monster; gs-sim makes it on the first tick.
+var _living: Object = null
+
+## Ticks that took their players from the rows, for the parity suite.
+var rows_used := 0
+
+static var _systems: Object = GSNativeHooks.make(&"GSSimFcSystems", "the monsters stand still")
 
 var _registered: bool = false
 
@@ -172,7 +178,6 @@ func setup() -> GSResult:
 			GSError.CODE_STATE, "The horde needs a game that has been set up."
 		)
 
-	_rows.game = game
 	_world = Node3D.new()
 	_world.name = "Monsters"
 	add_child(_world)
@@ -328,30 +333,11 @@ func _rules() -> GSNpcDirectorRules:
 
 # --- The tick --------------------------------------------------------------
 
-## Advances the whole horde one tick. Called from the game's tick, never a frame clock.
-##
-## [b]The order matters the same way the game's does.[/b] The candidate list is rebuilt
-## first so every monster perceives where the players are AFTER they moved this tick;
-## the spawner ticks next, which is what runs perception and every brain; the director
-## last, because what it decides to spawn depends on the stress the tick just produced.
-# hot-script: rules the order of the horde's tick; who lives, where and how loud is GSSimLivingPlayers'
+## Advances the whole horde one tick, the monsters perceiving the players where they are after they moved. A class of
+## the game's own that has another `tick` is asked instead.
+# native-twin: GSSimFcSystems.horde
 func tick(delta: float) -> void:
-	if spawner == null or game == null:
-		return
-
-	var known := _rows.note(game.state_table()) and _rows.perceive(spawner)
-	_hear_rockets(delta)
-	if known:
-		heat.tick(delta, game.map.id if game.map != null else &"", Array(_rows.feet()), spawner.now(), spawner)
-	spawner.tick(delta)
-	squads.prune()
-
-	if director == null:
-		return
-
-	director.enabled = enabled
-	var _told := _rows.report(director, game.state_table())
-	director.tick(delta)
+	_systems.horde(self, delta)
 
 
 ## A player fired. Every monster in earshot hears it, and knows who.
@@ -367,23 +353,6 @@ func note_fire(player_id: int, origin: Vector3) -> void:
 		GSNpcAiSounds.Kind.COMBAT, origin, GUNFIRE_RADIUS, spawner.now(), 0.5,
 		StringName(str(player_id))
 	)
-
-
-## Every rocket in the air is a danger with its splash as its reach, for this tick only.
-##
-## Re-emitted every tick rather than once at launch, because a rocket's danger is where it
-## IS: a monster flees from the rocket coming at it, not from the muzzle it left. And every
-## detonation is an explosion, heard across the arena.
-func _hear_rockets(delta: float) -> void:
-	var projectiles = game.projectiles
-
-	if projectiles == null:
-		return
-
-	if not projectiles.detonated.is_connected(_on_detonated):
-		projectiles.detonated.connect(_on_detonated)
-
-	_rocket_noise.call(&"hear", projectiles._live, sounds, spawner.now(), delta * 1.5, DANGER_MARGIN)
 
 
 ## A gunner fired. Resolved by gs-combat like any player's shot — hitboxes, armour, the

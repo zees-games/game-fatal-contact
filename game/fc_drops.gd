@@ -286,19 +286,6 @@ func takers_in(state: Object, tick: int) -> Variant:
 	return named
 
 
-## One tick: every live player sweeps the drops, and old ones go. Authority side.
-## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
-## in reach of a pickup is replaced by such an entry.
-## One tick: every live player sweeps the drops, and old ones go (gs-sim's [code]GSSimFcDrops[/code]). Authority side.
-## [param players] is id -> the [FcPlayer], or {"position": Vector3, "hurt": bool, "heal": Callable}. A player
-## in reach of a pickup is replaced by such an entry.
-func tick(tick: int, players: Dictionary) -> void:
-	if not is_authority or field == null:
-		return
-	if _native() != null:
-		_tick_native.tick(self, _reads.ready(), tick, players)
-
-
 ## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
 func resync_expiry() -> void:
 	if _deadlines == null:

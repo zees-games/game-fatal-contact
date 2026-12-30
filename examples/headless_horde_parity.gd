@@ -132,15 +132,15 @@ func _play() -> Dictionary:
 		out.hurt += int(after < before)
 		out.ticks += 1
 		# Right after the monsters hurt somebody: the director's own moment.
-		if horde._rows.note(game.state_table()):
-			var living: Object = horde._rows._living
+		if horde._systems.note_living(horde):
+			var living: Object = horde._living
 			var native := [living.names(), living.raised(), living.loudness(), living.positions(), living.health()]
 			out.apart += int(native != _asked(players))
 		else:
 			out.missing += 1
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
-	out.used = horde._rows.used
+	out.used = horde.rows_used
 	out.monsters = horde.count()
 	remove_child(game)
 	game.queue_free()

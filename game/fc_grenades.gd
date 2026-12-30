@@ -66,12 +66,6 @@ func describe() -> Dictionary:
 	return zones.describe() if zones != null else {}
 
 
-## Once per game tick, server side.
-func tick(delta: float) -> void:
-	if zones != null:
-		zones.tick(delta)
-
-
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
 	var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(spawn.id)
 	if not GSUtilityZones.is_utility(def):

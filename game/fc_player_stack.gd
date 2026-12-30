@@ -95,8 +95,6 @@ func setup(p_game: Node) -> GSResult:
 static var _gs_sim_status_printed: bool = false
 
 
-
-
 ## Whether bot brains can think: gs-sim's library is loaded (GSSimBotMind), there is no other.
 static func brain_native() -> bool:
 	return ClassDB.class_exists(&"GSSimBotMind")
@@ -588,23 +586,6 @@ func drop_player(id: int) -> void:
 	var _held := roster.note_disconnected(key, game.current_tick())
 
 
-## One tick of everything this node runs on its own.
-##
-## Respawn timers are gs-match's: two systems queuing respawns would respawn everybody twice.
-## This drains spawn protection and the roster's reconnect windows.
-func tick(current_tick: int) -> void:
-	if not game.is_authority:
-		return
-
-	if spawns.protection != null:
-		spawns.protection.advance(current_tick)
-
-	# A held seat is minutes long, and the walk over every record finds nothing on nearly every tick.
-	if current_tick % maxi(game.tick_rate, 1) == 0:
-		var _dropped := roster.advance(current_tick)
-	spectate.advance(current_tick)
-
-
 # --- Reading ----------------------------------------------------------------
 
 ## Rebuilds the sites when they came from a map that is no longer loaded.
@@ -652,7 +633,6 @@ func choose_spawn(id: int) -> GSResult:
 		_push_spawn_occupancy(spawns, key)
 
 	return spawns.choose(request)
-
 
 
 ## Writes the player's class numbers onto their health and their movement.

@@ -2,7 +2,6 @@ extends Node
 
 const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Status effects in Fatal Contact, and the one line that makes them count.
@@ -58,8 +57,6 @@ var manager: GSEffectManager = null
 ## effects' scale and the flag's. Always from the base: scaling the live value each tick would compound.
 var _speeds: Object = FcSideLoops.make_native(&"GSSimFcMoveSpeed", &"apply")
 
-
-static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
 
 func setup() -> GSResult:
 	if game == null:
@@ -273,12 +270,6 @@ func remove(id: StringName, entity: int) -> void:
 
 func has(id: StringName, entity: int) -> bool:
 	return manager != null and manager.has(entity, id)
-
-
-# native-twin: GSSimFcClientBits.effects
-func tick(_delta: float) -> void:
-	# Sub-spans of the sim host's w_effects (`--sim_sections 2`).
-	_client_bits.effects(self, FcFrameProbe if FcFrameProbe.fine else null, FcSideLoops.speed_writes)
 
 
 func _on_damaged(entity: int, amount: float, type: StringName, source: int) -> void:

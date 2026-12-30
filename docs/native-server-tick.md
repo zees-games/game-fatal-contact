@@ -18,7 +18,7 @@ The score wire (`game/fc_score_wire.gd`) has no switch: the scoreboard's records
 
 `game/fc_goal_table.gd`: `GSSimGoals` holds each player's goal values, unlocks and unfiled playtime, written when the stats link or the achievement tracker writes them. The kill, shot and damage handlers ask it for the nearest goal instead of walking the catalogue. Counting and unlocking stay with GameSpice Stats and Achievements.
 
-The horde (`game/fc_horde_rows.gd`): `GSSimLivingPlayers` reads the living players off their native rows for the horde: whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. There is no script walk. Still script: the heat map, the monsters' brains and the waves (headless_horde_parity).
+The horde (`GSSimFcSystems.horde`): `GSSimLivingPlayers` reads the living players off their native rows for the horde: whom the monsters perceive and how loud each is, where the party stood, and, after the monsters ticked, the health the wave director paces by. gs-npc (API 16) and gs-npc-ai-director (API 5) take them as rows. There is no script walk. Still script: the heat map, the monsters' brains and the waves (headless_horde_parity).
 
 ## Players' pre-motor pass
 
