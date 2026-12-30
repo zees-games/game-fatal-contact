@@ -50,6 +50,7 @@ static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint:
 
 ## The bubble [code]GSSimFcHeld[/code] draws [member protected_view] with, made on the first frame it is wanted.
 ## Not on your own camera (inside it you would see nothing but its inner edge), and only while alive.
+# hot-script: hud cold: once per body, on the first frame its bubble is wanted; it only builds the node.
 func _new_bubble() -> void:
 	protection_bubble = GSSpawnBubble3D.new()
 	protection_bubble.name = "SpawnBubble"
@@ -59,6 +60,7 @@ func _new_bubble() -> void:
 ## Makes [member beacon]'s marker; [code]GSSimFcHeld[/code] draws it and says when it pings. [b]Only while alive.[/b] The flag outlives a death — gs-moderation re-applies it on the
 ## respawn — but a ring round a corpse that is about to vanish marks nothing, and a column over a spectating player's last position points everybody at an empty floor.
 ## [code]GSSimFcHeld[/code] places it at the DRAWN position, which is the render state on the local player and the interpolated one on a remote player, for the reason [GSFxBeacon] is top level.
+# hot-script: hud cold: once per marking of a body, when its beacon is first wanted; it only builds the node.
 func _new_beacon() -> void:
 	beacon_marker = GSFxBeacon.new()
 	beacon_marker.name = "Beacon"
