@@ -57,8 +57,6 @@ static var _rows: Object = null
 ## [method aux_of_tick]'s readings for the physics tick [member _tick_frame], by instance id.
 static var _tick_aux: Dictionary = {}
 static var _tick_frame := -1
-## Whether anything has read [member _tick_aux] (a client drawing the killcam bodies): until then the kill view's record keeps no copies.
-static var _tick_read := false
 ## The floats [method fill_aux] writes in place, one player at a time: read it before the next fill, copy it to keep it.
 static var aux_buf := PackedFloat32Array()
 
@@ -100,22 +98,12 @@ static func aux_of_tick(p: Object, size: int = GSKillViewRing.AUX, fresh := fals
 	_tick_roll()
 	var key := p.get_instance_id()
 	if not fresh:
-		_tick_read = true
 		var hit: Variant = _tick_aux.get(key)
 		if hit != null:
 			return hit
 	var full := _aux_full(p)
 	_tick_aux[key] = full
 	return full
-
-
-## For the kill view's record, after [method fill_aux]: keeps a copy of [member aux_buf] as [param p]'s [method aux_of_tick] reading,
-## only once something reads those (a dedicated server never does, and copies nothing).
-static func keep_tick_aux(p: Object) -> void:
-	if not _tick_read or p == null:
-		return
-	_tick_roll()
-	_tick_aux[p.get_instance_id()] = aux_buf.duplicate()
 
 
 static func _tick_roll() -> void:

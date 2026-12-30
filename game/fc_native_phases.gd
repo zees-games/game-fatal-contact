@@ -52,14 +52,6 @@ const US_PULL := 2
 static var console_ref: WeakRef = null
 
 
-## Counts one dispatch of [param phase] (PLAYERS .. SNAPSHOTS). Hot path: no allocation.
-static func tally(phase: int, native: bool) -> void:
-	if native:
-		native_calls[phase] += 1
-	else:
-		script_calls[phase] += 1
-
-
 ## Says that [param cvar] is on but gs-sim has no [param class_id], so its script runs. Each caller asks for its class once.
 static func warn_lacks(cvar: String, class_id: String) -> void:
 	GSLog.warn(CHANNEL, "%s is on but gs-sim has no %s (library missing or older): the script runs" % [cvar, class_id])
@@ -240,4 +232,3 @@ static func _warn_fallbacks(console: GSConsole) -> void:
 		return
 	_warned = true
 	GSLog.warn(CHANNEL, "server tick phases on the GDScript path: " + ", ".join(why))
-

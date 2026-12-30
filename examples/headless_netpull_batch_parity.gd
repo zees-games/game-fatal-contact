@@ -56,7 +56,7 @@ func _run() -> void:
 	var configs: Array = []
 	_make_nets(game, nets, configs)
 
-	var native := FcNetPullBatch.native() != null and FcNetPullRoster.new().ready() != null
+	var native := FcNetPullBatch.native() != null and FcNetPullRoster.new().make_native() != null
 	if not native:
 		print("gs-sim has no whole GSSimNetPullRoster: only the per-player lanes are exercised")
 	var was := FcPlayerNet.hold_subquantum

@@ -8,18 +8,12 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcPlayerTunables := preload("fc_player_tunables.gd")
 const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 ## Places in the rules of [code]GSSimRosterTurn.modes[/code]: the fall speed a ladder is grabbed at, and the ticks after a jump
 ## off one during which it is not.
 const GRAB_SPEED := 5
 const GRAB_GRACE := 6
-const HULLS := 1
-const MECHANICS := 2
-const ACTS := 4
-const VITALS := 8
-const LEAN := 16
 ## Bits of an answer: the turn is taken, someone may have moved, the protection was let go.
 const UNPROTECTED := 4
 ## Bits of [code]take_headed[/code]'s answer: the player's own [code]_post_head[/code] ran, and it moved the player.
@@ -56,27 +50,15 @@ var _modes_build := -1
 var _modes_gravity := NAN
 
 
-## The native pass for tick [param tick] of [param map], or null when it is off, gs-sim lacks it or the script has to look on.
-func ready(tick: int, delta: float, map: FcMap, hulls: Object, anchors: Dictionary) -> Object:
-	if _missing or hulls == null or FcPlayerBody.head_verify:
+## The native pass, made once for `GSSimFcPlayersCall`, which begins it each tick; null when gs-sim lacks it.
+func make_native() -> Object:
+	if not GSSim.has(&"roster_turn"):
+		_missing = true
+		FcNativePhases.warn_off("players' turns in one run", "GSSimRosterTurn")
 		return null
-	if _native == null:
-		if not GSSim.has(&"roster_turn"):
-			_missing = true
-			FcNativePhases.warn_off("players' turns in one run", "GSSimRosterTurn")
-			return null
-		_native = ClassDB.instantiate(&"GSSimRosterTurn")
-		_newest = weakref(_native)
-		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
-	var gates := HULLS + VITALS + int(FcPlayerBody.lean_tick) * LEAN
-	if map.mechanics != null:
-		gates += MECHANICS + int(map.mechanics.acts()) * ACTS
-	var bottom := -INF
-	if map.is_imported() and not map.spawns.is_empty():
-		bottom = map.bounds.position.y
-	_native.begin(tick, delta, gates, bottom, hulls, anchors)
-	_native.rests(maxf(FcPlayerTunables.avatar_crouch_zone_lift_units, 0.0) * FcPlayerTunables.avatar_unit_metres,
-			FcVolumePrefilter.BELOW, FcVolumePrefilter.ABOVE)
+	_native = ClassDB.instantiate(&"GSSimRosterTurn")
+	_newest = weakref(_native)
+	_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
 	return _native
 
 

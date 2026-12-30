@@ -19,7 +19,7 @@ var _stock: Script = null
 
 
 ## The native loop, or null when gs-sim lacks it.
-func ready() -> Object:
+func make_native() -> Object:
 	if _native != null or _missing:
 		return _native
 	# An older library leaves first pulls, exact copies and carry masks to a script gather that is gone.
