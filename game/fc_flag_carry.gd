@@ -91,7 +91,7 @@ static func try_drop(game, id: int, player) -> bool:
 	var eye: Vector3 = player.muzzle_position()
 	var aim: Vector3 = player.aim_direction()
 	var at := eye + aim * REACH
-	var trace = _trace(game)
+	var trace = game.combat.trace if game.combat != null else null
 	if trace != null:
 		var hit: GSHitbox.Hit = trace._world_ray(eye, aim, REACH + RADIUS)
 		if hit.ok():
@@ -147,12 +147,6 @@ static func bind_console(local: GSConsoleLocal, settings) -> void:
 				var _set: Variant = settings.set_value(&"lefthand", left_handed)
 			return GSResult.success(1 if left_handed else 0)
 	)
-
-
-static func _trace(game):
-	if game == null or game.combat == null or game.combat.trace == null:
-		return null
-	return game.combat.trace
 
 
 static func _floor_below(trace, at: Vector3) -> Vector3:

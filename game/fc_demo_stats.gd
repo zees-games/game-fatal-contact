@@ -53,6 +53,7 @@ var _fight_until: Dictionary = {}
 var _map: Object = null
 var _roam_cache: Array = [0, PackedVector3Array()]
 var _hooked: bool = false
+## Counted by the native tick (gs-sim's world_pass.rs), which also has the recorder write its queue.
 var _since_refresh: float = 0.0
 var _refreshing: bool = false
 ## A script extending this one may do more in its own [method after]: it is called for everyone.
@@ -113,16 +114,6 @@ func release() -> void:
 
 func is_on() -> bool:
 	return recorder != null and recorder.is_on()
-
-
-## Call every frame: writes the recorder's queue.
-func process(delta: float) -> void:
-	if recorder != null:
-		recorder.process(delta)
-		if recorder.is_on():
-			_since_refresh += delta
-			if _since_refresh >= refresh_interval:
-				_refresh_soon()
 
 
 ## Whether [method after] reads anything of [param player] (or anyone) this tick: only a human's, while recording.

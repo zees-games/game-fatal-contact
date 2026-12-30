@@ -3,7 +3,6 @@ extends RefCounted
 ## bots walking to one by the game's own nav. Running over is gs-vehicle's (`gs_vehicle_run_over.gd`, loaded at run
 ## time); the walk and the turning of the mounts are gs-sim's.
 
-const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
 
 const ROOT := "res://addons/gs_vehicle/"
@@ -39,17 +38,6 @@ static func _made(file: String) -> RefCounted:
 	return load(ROOT + file).new() if ResourceLoader.exists(ROOT + file) else null
 
 
-# native-twin: GSSimFcVehicleFoot.turn
-func turn_mounts(mounts: Dictionary, delta: float) -> void:
-	if _foot != null:
-		_foot.turn(mounts, delta)
-
-
 func spare(id: int) -> void:
 	if _run_over != null:
 		_run_over.spare(id, SPARE_SECONDS)
-
-
-## Whoever stands in front of a moving vehicle is hurt, by its driver or, with nobody driving, the world.
-func run_over(delta: float) -> void:
-	owner._walk.run_over(self, delta, GSDamage, FcContent.DAMAGE_WORLD)

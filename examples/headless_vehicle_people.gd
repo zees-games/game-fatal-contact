@@ -123,14 +123,14 @@ func _test_run_over_and_seats() -> void:
 	var ahead: Vector3 = car.node.global_transform * Vector3(0.0, 0.0, car.hull().position.z - 0.2)
 	_put(WALKER, ahead)
 	var full := walker.health.health
-	veh.people.run_over(1.0 / TICK_RATE)
+	veh._walk.run_over(veh.people, 1.0 / TICK_RATE, GSDamage, FcContent.DAMAGE_WORLD)
 	_check(walker.health.health == full, "a parked car hurts nobody")
 	car.body().linear_velocity = -car.node.global_basis.z * 15.0
 	var wheel := driver.health.health
 	var killers: Array = []
 	var note := func(damage: GSDamage) -> void: killers.append([damage.attacker, damage.victim, damage.weapon_id])
 	game.combat.damage_applied.connect(note)
-	veh.people.run_over(1.0 / TICK_RATE)
+	veh._walk.run_over(veh.people, 1.0 / TICK_RATE, GSDamage, FcContent.DAMAGE_WORLD)
 	game.combat.damage_applied.disconnect(note)
 	_check(not walker.is_alive() or walker.health.health < full, "a car at 15 m/s hurts who it meets", "%s of %s" % [walker.health.health, full])
 	_check(killers == [[DRIVER, WALKER, &"humvee"]], "the driver is credited, with the vehicle", str(killers))
@@ -426,7 +426,7 @@ func _parity_shots(car: Object) -> void:
 	shot.max_range = 100.0
 	shot.damage = 5.0
 	var health: float = car.health
-	veh._shoot_vehicles([shot])
+	veh._walk.shoot(veh, [shot])
 	var native: float = health - car.health
 	car.health = health
 	var scale := float(car.def.meta.get("bullet_scale", veh.BULLET_SCALE))
@@ -755,4 +755,4 @@ func _shoot(target: Vector3, from_side: Vector3, distance: float) -> void:
 	shot.max_range = 100.0
 	game.combat.set_authoritative_origin(SHOOTER, shot.origin)
 	game.combat.resolve_shot(shot)
-	veh._shoot_vehicles([shot])
+	veh._walk.shoot(veh, [shot])

@@ -64,12 +64,9 @@ func round_started() -> void:
 		director.round_started()
 
 
+# native-twin: GSSimFcSideBits.living
 func _living() -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for player in game.players():
-		if player.is_alive():
-			out.append(player)
-	return out
+	return _side_bits.living(game)
 
 
 func _damage(target: Object, amount: float, at: Vector3, _event: GSDisasterEvent) -> void:

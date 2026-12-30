@@ -9,6 +9,7 @@ extends Node
 ## untyped: the game parses and runs without them.
 
 const Input_ := preload("fc_vehicle_input.gd")
+## Also read by name: the native vehicle tick takes DAMAGE_WORLD from it.
 const FcContent := preload("fc_content.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
@@ -59,6 +60,9 @@ var _rides: Object = null
 var _walk: Object = FcSideLoops.make_native(&"GSSimFcTickVehicles", &"before_players")
 var _crowd: Object = null
 var _chores: Object = null
+## What the native vehicle tick makes seat commands of, and launches a seat gun's rounds with.
+var _command_script: Script = null
+var _launcher: Callable
 var _natives_probed := false
 ## A jet's virtual stick: what a degree of mouse travel adds, what is left of it a tick later (a mouse only reports
 ## movement, so a pull has to be remembered or the jet never rotates off the runway), and the travel in degrees
@@ -418,16 +422,6 @@ static func _place(player: Object, at: Vector3) -> void:
 	player.position = at
 
 
-## Before the players move: riders' commands become vehicle commands and are replaced by still ones,
-## and bots that are boarding or riding are steered by the crew.
-func before_players(commands: Dictionary) -> void:
-	if spawner == null or _rides == null:
-		return
-	_walk.before_players(self, commands, _chores, load(Input_.COMMAND), Input_._launch.bind(self))
-
-
-## Launches the [id, vehicle, round] rows the seats' guns fired.
-# hot-script: runs once per round fired, not per rider
 ## A server's bots have session ids from BOT_SESSION_BASE; a solo client's offline bots have
 ## small ones and are told apart by the meta the client gives them.
 func is_bot(id: int) -> bool:
@@ -435,23 +429,6 @@ func is_bot(id: int) -> bool:
 		return true
 	var player = game.player_for(id)
 	return player != null and (player.has_meta(&"bot") or player.has_meta(&"offline_bot"))
-
-
-## After the players moved: seats carry their riders, mounts turn, the guns' rounds that met a
-## vehicle hurt it, and the vehicles take their tick.
-func after_players(delta: float, shots: Array) -> void:
-	if spawner == null or not game.is_authority or _rides == null:
-		return
-	_rides.seat(seated, game.players(), all_vehicles())
-	people.turn_mounts(mounts, delta)
-	if not shots.is_empty():
-		_shoot_vehicles(shots)
-	people.run_over(delta)
-	if _air != null and game.current_tick() % 4 == 0:
-		watch_sky()
-		if game.current_tick() % 16 == 0:
-			_lose_the_strays()
-	spawner.tick(delta)
 
 
 func _flies(vehicle: Object) -> bool:
@@ -469,12 +446,9 @@ func _air_space() -> Node:
 
 
 ## Sky walls stay solid to shots and ground rays until an aircraft is out of the box; server and mirror alike.
+# native-twin: GSSimFcTickVehicles.watch_sky
 func watch_sky() -> void:
-	if _air == null or _rides == null:
-		return
-	var open: bool = _air.watch(_rides, all_vehicles())
-	if open != sky_open:
-		_open_shots(open)
+	_walk.watch_sky(self)
 
 
 func _open_shots(open: bool) -> void:
@@ -518,11 +492,6 @@ func leaving(vehicle: Object) -> bool:
 	return _air.warns(vehicle.node.global_position)
 
 
-## Past the sky box there is no ground: a jet that leaves the combat area is wrecked, and so is a player falling under the map.
-func _lose_the_strays() -> void:
-	_walk.lose_the_strays(self, GSDamage, FcContent.DAMAGE_WORLD)
-
-
 func _probe_natives() -> void:
 	if _natives_probed:
 		return
@@ -531,6 +500,8 @@ func _probe_natives() -> void:
 	_crowd = Input_.native(&"GSSimVehicleCrowd")
 	_rides = Input_.native(&"GSSimVehicleMatch")
 	_chores = Input_.native(&"GSSimFcChores")
+	_command_script = load(Input_.COMMAND)
+	_launcher = Input_._launch.bind(self)
 	if _rides == null:
 		FcNativePhases.warn_off("vehicles", "GSSimVehicleMatch")
 		return
@@ -538,16 +509,7 @@ func _probe_natives() -> void:
 	# bash is BUTTON_ALT: in a seat both are the alternate.
 	var keys := PackedInt64Array([GSFpsCommand.BUTTON_JUMP, GSFpsCommand.BUTTON_CROUCH, GSFpsCommand.BUTTON_SPRINT,
 			GSWeaponCommand.BUTTON_ATTACK, GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM])
-	_rides.setup([load(Input_.COMMAND), GSFpsCommand, GSWeaponCommand], keys, PackedFloat64Array(JET_STICK))
-
-
-## One round's pellets against every hull: a seat's own gun, fired between the ticks' passes.
-## Casts every pellet of [param shots] at the hulls and hurts what each met.
-# hot-script: runs once per tick with shots, and loops only over the hits
-func _shoot_vehicles(shots: Array) -> void:
-	if _rides != null:
-		var space: PhysicsDirectSpaceState3D = game.get_viewport().find_world_3d().direct_space_state
-		_rides.shoot(space, shots, all_vehicles(), _air.world_rid() if sky_open else RID(), _struck)
+	_rides.setup([_command_script, GSFpsCommand, GSWeaponCommand], keys, PackedFloat64Array(JET_STICK))
 
 
 func _struck(shot: GSShot, collider: Object) -> void:

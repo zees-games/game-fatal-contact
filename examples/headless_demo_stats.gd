@@ -160,8 +160,7 @@ func _run_part2(store: GSBotDemoStoreMemory, stats: RefCounted, victim, a, aim, 
 	_check(stats.refreshes >= 1, "loading the map reloaded the folds on its own", str(stats.refreshes))
 	var before_periodic: int = stats.refreshes
 	stats.refresh_interval = 0.05
-	stats.process(0.1)
-	for _i in 3:
+	for _i in 8:
 		await get_tree().physics_frame
 	_check(stats.refreshes > before_periodic, "the slow timer reloads them again", "%d -> %d" % [before_periodic, stats.refreshes])
 	stats.refresh_interval = 600.0

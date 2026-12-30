@@ -150,13 +150,6 @@ func is_on() -> bool:
 
 # --- Recording -----------------------------------------------------------------------
 
-## Once a tick, before the players' loop: follows the map and the bots' mesh, then answers whether the rides record
-## ([method is_on]).
-# native-twin: GSSimFcRides.begin_tick
-func begin_tick() -> bool:
-	return _native != null and _native.begin_tick(self)
-
-
 ## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
 ## stands, which is what its command is judged from.
 # native-twin: GSSimFcRides.before_all
@@ -343,13 +336,6 @@ static func decode_state(data: Dictionary) -> GSFpsState:
 
 
 # --- Harvesting on a running server ----------------------------------------------------
-
-## Call every frame: writes the recorder's queue, and when a key has new recordings replays them a slice at a time.
-# native-twin: GSSimFcRides.process
-func process(delta: float) -> void:
-	if _native != null:
-		_native.process(self, delta)
-
 
 func _start_job() -> void:
 	_busy = true
