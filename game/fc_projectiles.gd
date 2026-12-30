@@ -150,15 +150,6 @@ static func default_grenade_rules() -> GSGrenadeRules:
 	rules.bounce = 0.4
 	rules.friction = 0.78
 	return rules
-## How much speed a fused grenade keeps off a bounce, into the surface and along it, when there are no
-## [member grenade_rules] or fc-weapons is below level 27: the fallback. With them, `sv_grenade_bounce` and
-## `sv_grenade_friction` decide.
-##
-## Low into it, because a grenade that comes back off a wall at the speed it went in reads
-## as rubber; higher along it, so it still rolls into a room rather than dropping dead at
-## the door it was thrown through.
-const RESTITUTION := 0.35
-const SURFACE_KEEP := 0.7
 
 ## Below this it stops on a floor rather than hopping on the spot. Metres per second. FC's default for
 ## `sv_grenade_rest_speed`.
@@ -183,7 +174,7 @@ const IMPACT_LIFT := 0.05
 
 var _live: Array[Flying] = []
 var _combat: GSCombatManager = null
-var _world: Object = null
+var _world: Object = FcSideLoops.make_native(&"GSSimFcWorld", &"fly")
 var _gravity: float = 20.0
 var _rows := FcProjectileRows.new()
 ## gs-sim's rows of every projectile (GSSimFlights), for the client's view and the gadgets.
@@ -202,8 +193,10 @@ var catalogue: GSWeaponCatalogue = null
 var origin_of: Callable = Callable()
 
 ## `sv_grenade_*`: how a fused grenade bounces, rolls and stops (fc-weapons' `GSGrenade` bounce helpers, level 27).
-## Null, or an older fc-weapons, keeps the constants above.
+## Null, or an older fc-weapons, keeps gs-sim's own (GSSimFcWorld).
 var grenade_rules: GSGrenadeRules = null
+## fc-weapons has the bounce rules.
+var _rules_bounce: bool = GSAddonApi.build_level("fc_weapons") >= FcRocketJump.MIN_LEVEL
 
 ## `sv_rocket_*` (`AwRocketRules`, level 27), or null: the Rocketjump's self-damage and launch.
 var rocket_rules: RefCounted = null
@@ -361,32 +354,10 @@ func times_changed() -> void:
 ## bounces and rolls, a sticky stops dead on the first thing it touches. This file
 ## knew only the first kind, so a thrown grenade would have gone off on the first wall it
 ## met, and one cooked in the hand floated where it was for twelve seconds.
+# native-twin: GSSimFcWorld.fly
 func tick(delta: float) -> void:
-	if _live.is_empty():
-		return
-	var posed: bool = _bounds.call(&"pose_manager", _combat)
-	var shots: Object = _bounds if posed else null
-	if _bounce_helpers():
-		_rows.set_bounce(grenade_rules.bounce, grenade_rules.friction, grenade_rules.rest_speed, int(grenade_rules.max_bounces))
-	else:
-		_rows.set_bounce(RESTITUTION, SURFACE_KEEP, REST_SPEED, MAX_BOUNCES)
-	var acts := _rows.tick(delta, _gravity, _damp(delta), shots, _combat.trace if _combat != null else null)
-	for k in range(0, acts.size(), 2):
-		var i := acts[k]
-		# A detonation that ended the round cleared the list.
-		if i >= _live.size():
-			return
-		var f: Flying = _live[i]
-		_detonate(f, f.position)
-		f.leave()
-		_live.erase(f)
-
-
-## What a fused projectile keeps of its speed over a tick: `sv_grenade_damping`, 1 without it.
-func _damp(delta: float) -> float:
-	if not _bounce_helpers() or grenade_rules.damping <= 0.0:
-		return 1.0
-	return float(_grenade_script.call(&"damp_factor", grenade_rules, delta))
+	if not _live.is_empty() and _world != null:
+		_world.fly(self, delta)
 
 
 ## A client ends its copy of the mine the server blew: [param owner]'s of [param id] nearest [param at].
@@ -402,24 +373,9 @@ func blow(id: StringName, owner: int, at: Vector3) -> void:
 		best.leave()
 
 
-## fc-weapons' `GSGrenade` with its bounce helpers, loaded once; static so every map's layer shares it.
-static var _grenade_script: Script = null
-
-
-## Whether the bounce comes from [member grenade_rules] through `GSGrenade`'s helpers (level 27).
-func _bounce_helpers() -> bool:
-	if grenade_rules == null or GSAddonApi.build_level("fc_weapons") < FcRocketJump.MIN_LEVEL:
-		return false
-	if _grenade_script == null:
-		_grenade_script = load("res://addons/gs_weapon/grenade/gs_grenade.gd") as Script
-	return _grenade_script != null
-
-
 ## Turns an arrival into an ordinary [GSShot] with a splash, and lets gs-combat do
 ## the rest — the same falloff, friendly fire and armour rules as every other hit.
 func _detonate(f: Flying, at: Vector3) -> void:
-	if _world == null:
-		_world = FcSideLoops.make_native(&"GSSimFcWorld", &"detonate")
 	if _world != null:
 		_world.detonate(self, f, at, GSShot, GSDamage, FcRocketJump, FcGrenadeCook.IN_HAND_DAMAGE)
 

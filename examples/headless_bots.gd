@@ -27,7 +27,7 @@ const FcPlayer := preload("../game/fc_player.gd")
 ##                                 per engagement, against the preset's bot_reaction
 ## [/codeblock]
 ##
-## The solo client runs these bots too (FcClient._drive_bots), which is the point: the
+## The solo client runs these bots too (gs-sim's client loop), which is the point: the
 ## first play test met a test-fixture aimbot there instead.
 
 const TICK_RATE := FcContent.TICK_RATE

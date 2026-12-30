@@ -9,27 +9,12 @@ const FcSideLoops := preload("fc_side_loops.gd")
 var _offline_bots: Object = FcSideLoops.make_native(&"GSSimFcOfflineBots", &"commands")
 
 
-## The offline bots: the brain a server's bots run (FcBots, gs-bot), with the same
-## `bot_difficulty`. Offline only; a server's bots are the server's.
-##
-## [b]Not the test fixture any more.[/b] This used to face the nearest player through any
-## wall and hold the trigger under 40 m -- `headless_match`'s aimbot -- and a first play test
-## died twelve times in ninety seconds to it. See FcBots.
-func _drive_bots() -> void:
-	if _offline_bots == null or _bots.is_empty():
-		return
-	var driven: Array[FcPlayer] = []
-	var minds: Array[FcBots.Mind] = []
-	# A bot staged by a tool or a suite (`bot_scripted`) writes its own commands and is not driven.
-	_offline_bots.gather_new(_bots, _bot_minds, FcBots.Mind, driven, minds)
-	if driven.is_empty():
-		return
-	var tick := game.current_tick()
-	FcBots.rest_held(driven, minds, tick, game.tick_rate)
-	var moves: Array[GSFpsCommand] = []
-	_offline_bots.place(driven, FcBotThreads.think_all(game, driven, minds, tick, float(game.tick_rate)), moves)
-	FcBotSpacing.turn(game, driven, moves)
-	_offline_bots.settle(driven, moves)
+## The offline bots run the brain a server's bots run (FcBots, gs-bot), with the same `bot_difficulty`. gs-sim's client
+## loop drives them each tick (offline_bots.rs) and keeps who it drove, their minds and their commands here.
+var _driven: Array[FcPlayer] = []
+var _driven_minds: Array[FcBots.Mind] = []
+var _driven_made: Array[Array] = []
+var _driven_moves: Array[GSFpsCommand] = []
 
 
 ## Adds or removes offline bots until there are [param count], named from gs-bot's pool.

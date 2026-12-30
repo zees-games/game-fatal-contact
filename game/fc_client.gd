@@ -18,6 +18,7 @@ static func _make_loop() -> Object:
 	if loop != null:
 		loop.setup({
 			"probe": FcFrameProbe, "cost": GSFrameCost, "budget": FcTickBudget, "bots": FcBots, "player": FcPlayer,
+			"bot_threads": FcBotThreads, "bot_spacing": FcBotSpacing,
 			"figure": FcPlayerFigure, "shot_class": FcWeaponCommand, "team_bodies": FcTeamBodies, "icons": FcWeaponIcons,
 			"sprite": FcSpriteWeapon, "vehicles": FcVehicleFollow, "glow": FcBodyGlow, "presentation": FcPresentation,
 			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand, "tag_rules": TagRules,
