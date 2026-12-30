@@ -77,6 +77,7 @@ func _run() -> void:
 	_check_weapon()
 	await _check_kill_before_snapshot()
 	_print_server_loadout_lines()
+	await _check_native_crowd()
 	await _watch("idle", func(_t: float) -> void: pass)
 	# Delayed, bunched snapshots: the main thread stalls at random (the datagrams queue and arrive together), the
 	# view of a player who stands still may not move or alternate.
@@ -115,6 +116,29 @@ func _run() -> void:
 	_check_weapon()
 	_check_death_camera_reach()
 	_end()
+
+
+## This process is the connected client only (the server is its own process), so these counts are the client's own: the
+## other players' bodies are drawn by gs-sim, not by a fallback that a guard chose without saying so.
+func _check_native_crowd() -> void:
+	if not ClassDB.class_exists(&"GSSimCalls"):
+		print("  note  this gs-sim cannot count calls: the crowd path is not checked")
+		return
+	ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", true)
+	ClassDB.class_call_static(&"GSSimCalls", &"take")
+	var first := Engine.get_process_frames()
+	for i in 60:
+		await get_tree().process_frame
+	var frames := Engine.get_process_frames() - first
+	var calls: Dictionary = ClassDB.class_call_static(&"GSSimCalls", &"take")
+	ClassDB.class_call_static(&"GSSimCalls", &"set_enabled", false)
+	var seen := PackedStringArray()
+	for name: String in calls:
+		if name.begins_with("GSSimFc") or name.begins_with("GSSimFigure") or name.begins_with("GSSimPresentLod"):
+			seen.append("%s %.2f" % [name, float(calls[name]) / frames])
+	print("  note  client gs-sim calls a frame over %d frames: %s" % [frames, ", ".join(seen)])
+	for name: String in ["GSSimFcLate.crowd_present", "GSSimFcCrowd.open", "GSSimFcFigures.close"]:
+		_check(int(calls.get(name, 0)) >= frames / 2, "connected client: %s runs each frame" % name, str(calls.get(name, 0)))
 
 
 ## A death camera has no body behind it, so a figure standing about a metre from it must be faded out, and the living player's own reach comes back with the
