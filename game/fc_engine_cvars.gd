@@ -7,8 +7,6 @@ const FcBotThreads := preload("fc_bot_threads.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
 const FcSimPool := preload("fc_sim_pool.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
-const FcHullNear := preload("fc_hull_near.gd")
-const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcContent := preload("fc_content.gd")
 const FcBotPvs := preload("fc_bot_pvs.gd")
@@ -149,13 +147,8 @@ func _add_shot_rewind_cvars() -> void:
 
 
 func _add_hull_near_cvar() -> void:
-	add_cvar("cl_hull_near", "1" if FcHullNear.enabled else "0",
-		"1: a client's hull gather asks gs-net's interpolator (gs-sim) which players can be near and tests only those (same hulls); 0, or an older library: the whole roster in script",
+	add_cvar("cl_hull_near", "1" if FcGame.hull_near_on else "0",
+		"1: a client's hull gather asks gs-net's interpolator (gs-sim) which players can be near and tests only those (same hulls); 0: the whole roster",
 		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
 		func(_old: String, new_value: String) -> void:
-			FcHullNear.enabled = new_value.to_float() >= 0.5)
-	add_cvar("cl_hull_rows", "1" if FcHullRows.enabled else "0",
-		"1: gs-sim makes the hulls of the players cl_hull_near names in one call; 0, or an older library: each in script (same hulls)",
-		GSConVar.FLAG_ARCHIVE).with_min(0.0).with_max(1.0).changed.connect(
-		func(_old: String, new_value: String) -> void:
-			FcHullRows.enabled = new_value.to_float() >= 0.5)
+			FcGame.hull_near_on = new_value.to_float() >= 0.5)

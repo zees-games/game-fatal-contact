@@ -635,7 +635,7 @@ var body_rules: GSPlayerBodyRules = GSPlayerBodyRules.new()
 ## ends (`FcNetBridge.remote_feet`). Null, or unset, is where the other stands now.
 var remote_feet_fn: Callable = Callable()
 
-## `(mover_id) -> bool`: whether [member remote_feet_fn] could answer other than now for that mover (`FcNetBridge.remote_lags`). Unset: assume it could.
+## `(mover_id) -> bool`: whether [member remote_feet_fn] could answer other than now for that mover (`GSSimFcFeet.lags`). Unset: assume it could.
 var remote_lags_fn: Callable = Callable()
 
 ## `(other_id, shooter_id, view_tick) -> Vector3 or null`: where [param other_id] stood on the

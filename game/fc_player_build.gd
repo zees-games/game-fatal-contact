@@ -4,6 +4,7 @@ extends "fc_player_crowd.gd"
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const TeamBarriers := preload("fc_team_barriers.gd")
 const FcOwnTick := preload("fc_own_tick.gd")
+static var _port_who: RefCounted = FcSideLoops.make_native(&"GSSimFcWho", &"muzzle_position")
 
 func _solid_hulls() -> Array:
 	return solid_hulls_fn.call(player_id, _hull_tick) if solid_hulls_fn.is_valid() else []
@@ -595,13 +596,11 @@ func rebind_map(new_map: FcMap) -> void:
 			"player": player_id, "why": rebuilt.error.message
 		})
 
-## Where shots start: the eyes, not the feet. Read off the View node when there is one, because that is what the arsenal is handed to place a shot;
-## computing it a second way would let the server's idea of the muzzle drift from the one shots came out of, and `_correct_origin` would relocate every legitimate shot.
+## Where shots start: the view node when there is one, because the arsenal is handed that one to place a shot, else
+## the eyes over the feet.
+# native-twin: GSSimFcWho.muzzle_position
 func muzzle_position() -> Vector3:
-	if view != null and view.is_inside_tree():
-		return view.global_position
-
-	return controller.state.position + Vector3(0.0, eye_height(), 0.0)
+	return _port_who.muzzle_position(self)
 
 # --- Registration ----------------------------------------------------------
 

@@ -26,24 +26,6 @@ static var keys_ran := 0
 func round_frozen() -> bool:
 	return _tick_walks != null and _tick_walks.round_frozen(self)
 
-## What a round sets on somebody it holds: the trigger alone, so the hands still switch weapons (gs-sim 306 with
-## gs-weapon's `holds_fire`; an older pair can only disable the whole arsenal).
-var _trigger_hold: StringName = &"holds_fire" if GSAddonApi.build_level("gs_sim") >= 306 else &"disabled"
-
-func _freeze_for_round(id: int, player: FcPlayer) -> void:
-	if _round_frozen_ids.has(id) or GSFpsAdminModifiers.is_frozen(player.controller):
-		return
-	_round_frozen_ids[id] = player.health.invulnerable
-	player.health.invulnerable = true
-	player.arsenal.set(_trigger_hold if _trigger_hold in player.arsenal else &"disabled", true)
-	var _r := GSFpsAdminModifiers.set_frozen(player.controller, true)
-
-func _release_from_round(id: int, player: FcPlayer) -> void:
-	var god: bool = _round_frozen_ids[id]
-	_round_frozen_ids.erase(id)
-	player.health.invulnerable = god
-	player.arsenal.set(_trigger_hold if _trigger_hold in player.arsenal else &"disabled", false)
-	var _r := GSFpsAdminModifiers.set_frozen(player.controller, false)
 
 ## Holds every living player still, unarmed and unhurtable while [method round_frozen], and
 ## lets exactly those go afterwards; an admin's own freeze or god mode is left alone.

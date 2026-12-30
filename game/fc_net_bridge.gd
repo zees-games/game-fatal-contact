@@ -1,7 +1,6 @@
 extends "fc_net_bridge_late.gd"
 
 const FcContent := preload("fc_content.gd")
-const FcHullNear := preload("fc_hull_near.gd")
 const FcShotTargets := preload("fc_shot_targets.gd")
 
 ## Bytes [method GSNetManager.encode_ack] produces, and the prefix of every input
@@ -167,12 +166,10 @@ func draw_frame(alpha: float = -1.0) -> void:
 # hot-script: hook once per interpolator
 func _bind_feet() -> void:
 	_feet_asked = net.interpolator
-	var keeps: bool = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
 	if net.is_server or game == null:
 		return
-	if game.hull_near == null:
-		game.hull_near = FcHullNear.new(_hull_view)
-	game.hull_near.bind(_feet_asked if keeps else null, _behaviours)
+	_feet.watch(self, _feet_asked)
+	game.hull_near = _feet
 
 
 ## The render tick [method GSNetManager.interpolate_frame] draws remote entities at for

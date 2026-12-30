@@ -3,7 +3,7 @@ extends RefCounted
 
 
 ## Holds [param client]'s match: a warmup that does not end, no score or time limit, and a player no bot can kill. The last is kept every
-## frame: a round freeze lifting puts back the invulnerability it found (FcGame._release_from_round), which undid the suite's own, and a
+## frame: a round freeze lifting puts back the invulnerability it found (GSSimFcWho.hold), which undid the suite's own, and a
 ## player shot dead mid-weapon failed that gun's checks with "inf m" and "0 samples".
 static func hold(client: Node) -> void:
 	var rules: GSMatchRules = _match(client).rules
@@ -44,4 +44,3 @@ static func state(client: Node) -> int:
 
 static func _match(client: Node) -> GSMatch:
 	return (client.get("game") as Node).get(&"match_node") as GSMatch
-

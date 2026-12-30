@@ -129,9 +129,6 @@ func add_player(
 
 	return GSResult.success(player)
 
-func _mode_shown() -> FcMode:
-	return displayed_mode()
-
 func displayed_mode() -> FcMode:
 	return shown_mode if shown_mode != null else mode
 

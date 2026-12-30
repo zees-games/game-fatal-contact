@@ -174,7 +174,6 @@ game/fc_frame_probe.gd::_tick_add::hot_gdscript	4
 game/fc_frame_probe.gd::tick_begin::hot_gdscript	2
 game/fc_frame_probe.gd::tick_event::hot_gdscript	3
 game/fc_game.gd::_add_hull::hot_gdscript	2
-game/fc_game.gd::_mode_shown::hot_gdscript	1
 game/fc_game.gd::_release_held_respawn::hot_gdscript	5
 game/fc_game.gd::block_side::hot_gdscript	9
 game/fc_game.gd::can_be_harmed::hot_gdscript	3
@@ -210,8 +209,6 @@ game/fc_game_combat.gd::sim_tick::hot_gdscript	7
 game/fc_game_combat.gd::snapshot_rate_for::hot_gdscript	12
 game/fc_game_combat.gd::team_def::hot_gdscript	4
 game/fc_game_idle.gd::_post_outcome::hot_gdscript	1
-game/fc_game_input.gd::_freeze_for_round::hot_gdscript	6
-game/fc_game_input.gd::_release_from_round::hot_gdscript	5
 game/fc_game_loadouts.gd::_fit_bot_attachments::hot_gdscript	14
 game/fc_game_loadouts.gd::_give_bot_loadout::hot_gdscript	25
 game/fc_game_loadouts.gd::_note_protected_action::hot_gdscript	1
@@ -249,17 +246,13 @@ game/fc_game_state.gd::weapon_drop_class_of::hot_gdscript	1
 game/fc_game_state.gd::weapon_drops_allowed::hot_gdscript	3
 game/fc_game_tick.gd::_apply_loadout_deferred::hot_gdscript	12
 game/fc_game_unlag.gd::_confirm_traded_hits::hot_gdscript	1
-game/fc_game_unlag.gd::_mode_shown::hot_gdscript	1
 game/fc_game_unlag.gd::_sync_stomp_config::hot_gdscript	14
 game/fc_game_unlag.gd::_unlag_restore::hot_gdscript	1
 game/fc_game_unlag.gd::_unlag_rewind::hot_gdscript	1
 game/fc_game_unlag.gd::_unlag_ring::hot_gdscript	4
 game/fc_game_unlag.gd::note_shot_ahead::hot_gdscript	3
 game/fc_game_unlag.gd::player_for::hot_gdscript	1
-game/fc_game_unlag.gd::player_ids::hot_gdscript	8
 game/fc_game_unlag.gd::state_table::hot_gdscript	1
-game/fc_game_unlag.gd::team_of::hot_gdscript	5
-game/fc_game_unlag.gd::teams::hot_gdscript	10
 game/fc_game_unlag.gd::unlag_history::hot_gdscript	1
 game/fc_game_unlag.gd::unlag_rows::hot_gdscript	1
 game/fc_game_vars.gd::_ensure_roster::hot_gdscript	2
@@ -376,7 +369,6 @@ game/fc_player_build.gd::join_combat::hot_gdscript	4
 game/fc_player_build.gd::leave_combat::hot_gdscript	3
 game/fc_player_build.gd::look_down_back_of::hot_gdscript	4
 game/fc_player_build.gd::map_in_hand::hot_gdscript	1
-game/fc_player_build.gd::muzzle_position::hot_gdscript	3
 game/fc_player_build.gd::spawn::hot_gdscript	15
 game/fc_player_build.gd::stand_height::hot_gdscript	1
 game/fc_player_build.gd::use_collision_mask::hot_gdscript	4

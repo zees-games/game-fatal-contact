@@ -17,17 +17,3 @@ var overflow_fires_queued := 0
 
 ## The least number of ticks after its own a late shot is still fired (a quarter second at 64 Hz); more with a longer `fc_max_unlag_ms` (GameSpice Sim's late_fires.rs).
 const LATE_FIRE_MAX_TICKS := 16
-
-
-## `[at, older, span]`, the view [method remote_feet] reads every other player at for [param mover_id] on [param tick];
-## empty on a client, with the trace on, or with no lag to read at. Fills [member FcGame.remote_wire].
-func remote_view(mover_id: int, tick: int) -> PackedFloat64Array:
-	var mover: FcPlayerNet = _behaviours.get(mover_id)
-	if solid_trace or mover == null or game == null or net == null or not net.is_server or net.config == null:
-		return PackedFloat64Array()
-	var lag := game.collision_lag(mover.last_view_lag)
-	if lag < 0.0:
-		return PackedFloat64Array()
-	game.remote_wire[0] = net.config.world_extent
-	game.remote_wire[1] = net.config.position_bits()
-	return PackedFloat64Array([float(tick) - lag, _view_older(mover, tick, lag), mover.last_view_span])

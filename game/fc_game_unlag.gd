@@ -162,56 +162,26 @@ func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_arra
 	return ring.call(&"swept", oldest_tick, SWEPT_MIDDLE, SWEPT_PAD)  # perf-lint: allow dynamic_call one a tick for all lagged bullets
 
 
+## Lowest first. Callers only read it: a change of the roster replaces the array.
+# native-twin: GSSimFcWho.player_ids
 func player_ids() -> Array[int]:
-	# Asked for by a dozen steps of every tick, and the roster changes a few times a match: sorted once per change.
-	# Callers only read it, and a change replaces the array rather than editing it, so a loop over it is safe.
-	if _ids_cache.size() == _players.size():
-		return _ids_cache
-	var out: Array[int] = []
-	for key in _players.keys():
-		out.append(int(key))
-	out.sort()
-	_ids_cache = out
-	return out
+	return _who.player_ids(self)
 
 
 ## Which side a player is on, or 0 in a free-for-all.
+# native-twin: GSSimFcWho.team_of
 func team_of(id: int) -> int:
-	if not is_authority and replicated_teams.has(id):
-		return int(replicated_teams[id])
-
-	if match_node == null or match_node.teams == null:
-		return 0
-
-	return match_node.teams.team_of(str(id))
+	return _who.team_of(self, id)
 
 
-## The sides in play, empty in a free-for-all.
+## The sides in play, empty in a free-for-all. Callers only read it.
+# native-twin: GSSimFcWho.teams
 func teams() -> Array[GSTeam]:
-	# A client's own match is the mode it started in (free-for-all), not the one the server plays:
-	# the sides come from the mode it is shown, which is what the server announced.
-	if not is_authority:
-		var shown := _mode_shown()
-		if shown != null and shown.is_team_mode():
-			if _shown_sides_for != shown:
-				_shown_sides_for = shown
-				_shown_sides = shown.teams()
-			return _shown_sides
-
-	if match_node != null and match_node.teams != null:
-		return match_node.teams.teams
-
-	# A free-for-all asks this several times a tick: one shared empty list, never a fresh one (callers only read it).
-	return _no_sides
+	return _who.teams(self)
 
 
 func player_for(id: int) -> FcPlayer:
 	return _players.get(id)
-
-
-## The mode on show (the top layer answers; null here).
-func _mode_shown() -> FcMode:
-	return null
 
 
 var _shown_sides: Array[GSTeam] = []

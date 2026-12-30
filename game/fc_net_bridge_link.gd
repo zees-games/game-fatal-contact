@@ -21,6 +21,8 @@ var inputs_from: Dictionary = {}
 
 ## Debug: print every [method remote_feet] answer near a contact (netchaos `NC_SOLID_TRACE=1`).
 static var solid_trace := false
+## Who sees the others elsewhere than now, and which of them a client can have near ([code]GSSimFcFeet[/code]).
+var _feet: RefCounted = FcSideLoops.make_native(&"GSSimFcFeet", &"lags")
 
 
 ## [code]func(bytes: PackedByteArray) -> void[/code]. Where a received voice frame goes on a client. [FcClient] points it at `GSVoiceManager.receive`.
@@ -142,8 +144,8 @@ func attach(p_game: FcGame, p_net: GSNetManager) -> GSResult:
 	net.messages.on(FcRequest.NAME, _on_request)
 
 	game.remote_feet_fn = remote_feet
-	game.remote_lags_fn = remote_lags
-	game.remote_view_fn = Callable(self, &"remote_view")  # FcNetBridgeLate's
+	_feet.watch(self, null)
+	game.remote_lags_fn = Callable(_feet, &"lags")
 	if net.is_server:
 		game.shot_feet_fn = shot_feet
 		game.shot_crouch_fn = shot_crouch
@@ -251,29 +253,6 @@ func mirror_player(
 
 	_players_by_peer[peer_id] = session_id
 	return GSResult.success(identity)
-
-
-## Whether [method remote_feet] can answer anything but now for [param mover_id]'s movement: it has sent a view lag and compensation is on (or the trace is, which prints each answer).
-## A bot, or a person with no lag, is moved against the others where they stand.
-func remote_lags(mover_id: int) -> bool:
-	var mover: FcPlayerNet = _behaviours.get(mover_id)
-	return mover != null and game != null and (solid_trace or game.collision_lag(mover.last_view_lag) >= 0.0)
-
-
-## [method remote_feet]'s view of [param tick] for [param mover_id], the same for every other player, written to
-## [member FcGame.hull_near] for its one gs-net read. False (ask per player) with the trace on, or no lag to read at.
-func _hull_view(mover_id: int, tick: int) -> bool:
-	var mover: FcPlayerNet = _behaviours.get(mover_id)
-	if solid_trace or mover == null or game == null or game.hull_near == null or net == null or net.is_server:
-		return false
-	var lag := game.collision_lag(mover.last_view_lag)
-	if lag < 0.0:
-		return false
-	var older := _view_older(mover, tick, lag)
-	game.hull_near.view_older = older
-	game.hull_near.view_newer = older + mover.last_view_span
-	game.hull_near.view_tick = float(tick) - lag
-	return true
 
 
 ## The older snapshot tick [param mover]'s view of [param tick] is read from, aged for a repeated command (see

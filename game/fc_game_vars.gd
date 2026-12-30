@@ -5,8 +5,6 @@ const FcRustTick := preload("fc_rust_tick.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
-const FcHullNear := preload("fc_hull_near.gd")
-const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcOwnTick := preload("fc_own_tick.gd")
@@ -324,9 +322,11 @@ var _players_stale := true
 ## Moves on every rebuild of [member _roster]: the native tick re-reads who plays only then.
 var _roster_gen := 0
 ## Set by a client's bridge: names the players a gather outside the loop needs to test. Null: every one.
-var hull_near: FcHullNear = null
-## Turns what [member hull_near] names into hulls.
-var hull_rows := FcHullRows.new(self)
+var hull_near: RefCounted = null
+## Cvar `cl_hull_near`: false tests the whole roster.
+static var hull_near_on := true
+## Who plays, on which side, and who the round holds.
+var _who: RefCounted = FcSideLoops.make_native(&"GSSimFcWho", &"hold")
 ## [code]GSSimFcHulls[/code]: what a mover stops at, per sweep.
 var _hulls: RefCounted = FcSideLoops.make_native(&"GSSimFcHulls", &"solid")
 ## Roster index by player id, rebuilt with [member _roster].
@@ -449,9 +449,3 @@ static func _make_killview_rules() -> GSKillViewRules:
 	var rules := GSKillViewRules.new()
 	rules.enabled = true
 	return rules
-
-## `(mover_id, tick) -> PackedFloat64Array [at, older, span]`: the view [member remote_feet_fn] reads at for that mover, for
-## gs-sim to read every other player at once (`FcNetBridge.remote_view`); empty: ask per player. Fills [member remote_wire].
-var remote_view_fn: Callable = Callable()
-## `[position extent, position bits, crouch bits]`: how `net_position` and `net_crouch` reach a client.
-var remote_wire := PackedFloat64Array([2048.0, 19.0, 6.0])

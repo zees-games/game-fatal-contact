@@ -127,13 +127,13 @@ func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	_protect_anchor.erase(id)
 	_fired_tick.erase(id)
 	if _round_frozen_ids.has(id):
-		_release_from_round(id, player)
+		_who.hold(self, id, player, false)
 	# Everybody else already holds the last sync's answer: a round start respawning 32 walked all 32 per respawn.
 	var want := round_frozen()
 	if want != _round_frozen_want:
 		_sync_round_freeze()
 	elif want and player.is_alive():
-		_freeze_for_round(id, player)
+		_who.hold(self, id, player, true)
 	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_freeze", t_lap)
 
 	# [b]`FcEffects.on_spawn` was written, documented, and called by nothing.[/b] It

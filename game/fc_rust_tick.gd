@@ -3,11 +3,6 @@ extends RefCounted
 ## (fc_rust_weapons.gd), hitscan damage (fc_rust_shots.gd), objective players (GSSimFcObjectives).
 ## A player whose script is not FcPlayer keeps the script for all (logged once).
 
-const FcPlayerGate := preload("fc_player_walk_gate.gd")
-const PLAYER_SCRIPT := "res://game/fc_player.gd"
-const FcPaths := preload("fc_paths.gd")
-## [constant PLAYER_SCRIPT] where this copy of the game is mounted.
-static var _player_path := FcPaths.rebase(PLAYER_SCRIPT)
 ## The GSSimWorld API this is written against.
 const API := 3
 const FcRustWeapons := preload("fc_rust_weapons.gd")
@@ -19,7 +14,7 @@ var guns := FcRustWeapons.new()
 
 var _world: RefCounted = null
 var _on := false
-## The roster generation and the switch [method _mark_lamps] last ran for.
+## The roster generation and the switch the native flashlight marking last ran for.
 var _lamp_gen := -1
 var _lamp_on := false
 ## Flashlight rows the world has stepped, for a harness to report that it ran.
@@ -51,17 +46,6 @@ func tell_blockers(combat: GSCombatManager) -> void:
 	var why := blockers(combat)
 	for part: String in why:
 		GSLog.info(CHANNEL, "sv_rust_tick: %s stay in script: %s" % [part, "; ".join(why[part])])
-
-
-## Who has the flashlight stepped here: only a change of the roster or of this tick's lane changes it.
-func _mark_lamps(roster: Array) -> void:  # perf-lint: allow untyped_array as in begin
-	for p: FcPlayerGate in roster:
-		if p == null:
-			continue
-		if not _on:
-			p.rust_lamp = false
-		elif not p.rust_lamp:
-			p.rust_lamp = _runs(p)
 
 
 ## The GDScript hooks installed on [param combat] that keep every shot in script, by part; anything else that keeps a
@@ -96,15 +80,3 @@ func _open() -> bool:
 	_world = ClassDB.instantiate(&"GSSimWorld")
 	GSLog.info(CHANNEL, "sv_rust_tick: flashlights, weapon turns and hitscan shots run in GSSimWorld; movement, projectiles and objectives use their own native switches (sv_native_*); the match and the game's rules run in script")
 	return true
-
-
-## A player subclass may override the flashlight or the weapon turn, so it keeps the script ones.
-func _runs(p: FcPlayerGate) -> bool:
-	var script: Script = p.get_script()
-	if script.resource_path == _player_path:
-		return true
-	var id: int = p.get(&"player_id")  # perf-lint: allow dynamic_call read by name to avoid a preload cycle; only for an overriding subclass
-	if not _overridden.has(id):
-		_overridden[id] = true
-		GSLog.info(CHANNEL, "sv_rust_tick: player %d's flashlight and weapon turns stay in script: %s overrides FcPlayer" % [id, script.resource_path])
-	return false
