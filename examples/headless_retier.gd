@@ -298,13 +298,17 @@ class KillViewHolder:
 	var killview: Object = null
 
 
+## The ticks the ring holds (gs-sim's RING).
+const RING := 1024
+
+
 func _knobs() -> void:
 	_entered += 1
 	FcTickRetier.min_sec = 20.0
 	FcTickRetier.over_sec = 10.0
 	FcTickRetier.enabled = true
 	var r := FcTickRetier.new()
-	r._since = 0.0  # what apply() leaves after a re-tier
+	r._native.moved(false)  # what apply() leaves after a re-tier
 	_check(r.step(SPEC, 65, 66, 66, false, 1.0) == 0, "min_sec holds a re-tier that is too soon after the last one")
 	_check(r.step(SPEC, 65, 66, 66, false, 25.0) == 22, "and lets it through once the wait has passed")
 	FcTickRetier.min_sec = 0.0
@@ -338,8 +342,7 @@ func _ladder() -> void:
 	FcTickRetier.up_sec = 30.0
 	FcTickRetier.retry_sec = 120.0
 	var r := FcTickRetier.new()
-	_check(r.rungs(FcTickRetier.ladder) == [66, 44, 33, 22], "the ladder is sorted high to low, repeats and rates the game cannot run dropped", str(r.rungs(FcTickRetier.ladder)))
-	_check(FcTickRetier.fits(0.012, 66) and not FcTickRetier.fits(0.013, 66), "a rung fits while p95 stays under headroom of its length (0.8 x 15.15 ms = 12.1 ms)")
+	_check(Array(r._native.rungs(r, FcTickRetier.ladder)) == [66, 44, 33, 22], "the ladder is sorted high to low, repeats and rates the game cannot run dropped", str(Array(r._native.rungs(r, FcTickRetier.ladder))))
 	_check(r.cost_sec(66) < 0.0, "no cost is claimed before there are ticks")
 	_feed(r, 100, 8000)
 	_check(r.cost_sec(66) < 0.0, "nor before 4 s of ticks at this rate")
@@ -351,8 +354,8 @@ func _ladder() -> void:
 	var ring_ok := true
 	for i in 3000:
 		r.note_usec(9000)
-	ring_ok = r._ring_n == FcTickRetier.RING and absf(r.cost_sec(66) - 0.009) < 0.0001
-	_check(ring_ok, "the ring holds the last %d ticks and forgets older ones" % FcTickRetier.RING)
+	ring_ok = r._native.held()[0] == RING and absf(r.cost_sec(66) - 0.009) < 0.0001
+	_check(ring_ok, "the ring holds the last %d ticks and forgets older ones" % RING)
 	# 64 players at 66 Hz, cost 21 ms: over; 44 Hz (period 22.7 ms, 18.2 ms to use) does not fit, 33 Hz (24.2 ms) does.
 	var d := FcTickRetier.new()
 	_check(d.step(SPEC, 64, 66, 66, false, 1.0, -1.0) == 0, "with a ladder and no measured cost the rate stays (the table is not a guess to act on)")
@@ -386,7 +389,7 @@ func _ladder() -> void:
 	var h := FcTickRetier.new()
 	for i in 12:
 		got = h.step(SPEC, 64, 66, 66, false, 1.0, 0.0183)
-	_check(h._ceiling == 33, "a step down for load sets the ceiling")
+	_check(h._native.held()[1] == 33, "a step down for load sets the ceiling")
 	got = 0
 	for i in 60:
 		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
@@ -405,7 +408,7 @@ func _ladder() -> void:
 	_check(got == 0, "sv_retier_up_sec 0 never steps up")
 	FcTickRetier.up_sec = 30.0
 	FcTickRetier.ladder = ""
-	_check(FcTickRetier.new().rungs("").is_empty(), "an empty ladder is the table-only behaviour")
+	_check(r._native.rungs(r, "").is_empty(), "an empty ladder is the table-only behaviour")
 	_completed += 1
 
 ## A map that stepped the rate down does not hold the next one there (surf_japan_ptad left surf_legends at 22 Hz).
@@ -415,13 +418,13 @@ func _new_map() -> void:
 	var got := 0
 	for i in 12:
 		got = maxi(got, r.step(SPEC, 32, 66, 66, false, 1.0, 0.040))
-	_check(got == 22 and r._ceiling == 22, "a heavy map steps down to 22 Hz and holds it", str(got))
+	_check(got == 22 and r._native.held()[1] == 22, "a heavy map steps down to 22 Hz and holds it", str(got))
 	_feed(r, 300, 40000)
-	r._since = 0.0  # what apply() leaves
+	r._native.moved(false)  # what apply() leaves
 	r.note_map(1)
-	_check(r._ceiling == 22 and r.cost_sec(22) > 0.0, "the same map keeps the hold")
+	_check(r._native.held()[1] == 22 and r.cost_sec(22) > 0.0, "the same map keeps the hold")
 	r.note_map(2)
-	_check(r._ceiling == 0 and r._downs == 0 and r.cost_sec(22) < 0.0, "a new map forgets the hold and the old map's costs")
+	_check(r._native.held()[1] == 0 and r._native.held()[2] == 0 and r.cost_sec(22) < 0.0, "a new map forgets the hold and the old map's costs")
 	got = 0
 	for i in 9:
 		got = maxi(got, r.step(SPEC, 32, 22, 66, false, 1.0, 0.006))
@@ -468,7 +471,7 @@ func _backoff(h: FcTickRetier) -> void:
 		got = maxi(got, h.step(SPEC, 64, 33, 66, false, 1.0, 0.012))
 	_check(got == 66, "and 240 s lifts it", str(got))
 	var _moved := h.step(SPEC, 63, 66, 66, false, 1.0, 0.012)
-	_check(h._downs == 0, "a changed count forgets the step downs")
+	_check(h._native.held()[2] == 0, "a changed count forgets the step downs")
 	FcTickRetier.enabled = false
 	_check(FcTickRetier.new().step(SPEC, 64, 66, 66, true, 100.0, 0.05) == 0, "sv_retier 0 holds the ladder still too")
 	FcTickRetier.enabled = true

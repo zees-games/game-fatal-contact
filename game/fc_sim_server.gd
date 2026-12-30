@@ -17,6 +17,7 @@ const FcSimHost := preload("fc_sim_host.gd")
 const FcWeaponDropWiring := preload("fc_weapon_drop_wiring.gd")
 const FcPaths := preload("fc_paths.gd")
 const FcSimPacer := preload("fc_sim_pacer.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcSimWatch := preload("fc_sim_watch.gd")
 const FcNativePhases := preload("fc_native_phases.gd")
 const FcNativeLanes := preload("fc_native_lanes.gd")
@@ -30,21 +31,8 @@ const FcHostStages := preload("fc_host_stages.gd")
 
 const CHANNEL := "arena.sim_server"
 const REPORT_SEC := 5.0
-const GONE_SEC := 5.0
-const NEVER_SEC := 120.0
 
 var _server: GSServer = null
-var _joined := false
-var _alone_sec := 0.0
-var _since_check := 0.0
-## The file the host writes to ask this server to quit (`--ready` PATH + ".stop"), polled every [constant STOP_POLL_SEC].
-var _stop_path := ""
-var _since_stop_poll := 0.0
-const STOP_POLL_SEC := 0.1
-## `--sim_load_us N`, a bench knob: N microseconds of busy wait on every physics tick, to stand in for a slower machine's tick (the owner's 12-14 ms) on a fast bench box. 0, the default, adds nothing.
-var _load_us := 0
-## `--sim_slow_fps N`, a bench knob: N frames a second with one tick a frame, a server that keeps N of its tick rate's ticks each second. 0, the default, leaves the pacing alone.
-var _slow_fps := 0
 var _game: FcGame = null
 var _module: FcModule = null
 ## When the in-game behind line was last said (msec), or -1 while the server keeps its rate.
@@ -53,29 +41,13 @@ var _behind_said_ms := -1
 var _behind_streak := 0
 ## True when the map changed inside the current report window: a map build is a one-off stall, not a slow server.
 var _map_changed := false
-## The longest gap between two frames in this report window (usec): a stall outside the tick shows here and not in SIM_HOST_TICK.
-var _frame_at_usec := 0
-var _frame_gap_max_usec := 0
 ## Paces the frames to the tick rate with a sleep then a spin (the OS timer may be coarse) and measures late ticks; `--sim_pace auto` (default) on a coarse timer or Windows ([method paces_here]), `1` always, `0` never.
 var _pacer := FcSimPacer.new()
 ## `--sim_slow_tick MS`: a tick (or a frame gap) over this prints a `SIM_HOST_SLOW_TICK` (`SIM_HOST_SLOW_FRAME`) line saying where it went; 0 (default) none.
 var _slow_tick_ms := 0
-## Slow-tick lines left in this report window: a stuck server must not flood the log.
-var _slow_left := SLOW_LINES_PER_WINDOW
-## Physics ticks run since the last frame (a slow frame's catch-up).
-var _ticks_this_frame := 0
-## Frames in this report window, and those whose catch-up hit the engine's step cap (the only way the engine drops ticks).
-var _frames := 0
-var _capped_frames := 0
-## Engine.max_physics_steps_per_frame, read once a window so the frame path reads no singleton for it.
-var _step_cap := 8
 ## The most slow-tick and slow-frame lines in one report window.
 const SLOW_LINES_PER_WINDOW := 30
-## `--soak_nodes N`: with each report window also print the N most numerous node classes (`SOAK_NODES`), for a soak on a client that hosts the sim.
-## `--sim_bench_sec N`: quit N seconds after the server is up, with no client (a bench, a soak or a coverage suite; the 120 s wait for a first player does not apply); 0 (default) waits for one.
-var _bench_usec := 0
 var _soak_nodes := 0
-var _bench_from_usec := 0
 ## `--sim_tick_raw 1`: each report window also prints every tick's cost (`SIM_HOST_TICK_US`), so a bench can take its own mean and p99.
 var _tick_raw := false
 ## `--sim_quiet 1`: the report window prints no SIM_HOST lines (a player's solo game; a bench or soak leaves it off and reads them).
@@ -83,13 +55,11 @@ var _quiet := false
 ## `--sim_quiet 2` (a player's game): quiet like `1` but each window keeps SIM_HOST_NATIVE, SIM_HOST_TICK and SIM_HOST_PACE in the log, so a run on the owner's machine can be analysed.
 var _quiet_keep := false
 var _budget := FcTickBudget.new()
-var _cost_seen := 0
 var _retier := FcTickRetier.new()
-var _retier_acc := 0.0
+## This process's frame and tick (gs-sim): the pacing, the step cap, the rate choice and the watch for a gone player.
+var _frame: Object = FcSideLoops.make_native(&"GSSimFcServerFrame", &"frame")
 ## `--sim_grow_bots N --sim_grow_sec S`: S seconds after the server is up the bots grow to N (a bench of the live re-tier: 3 bots at boot, then 64). 0 (default) never.
 var _grow_bots := 0
-var _grow_at_usec := 0
-var _retier_costs := 0.0
 
 
 var _standalone_cloud: Node = null
@@ -158,7 +128,7 @@ func _ready() -> void:
 	var module := server.modules.get_module("arena") as FcModule
 	_module = module
 	if module != null:
-		module.keep_tick_costs = true  # the step cap and bot shedding (_adapt_to_load) follow these costs
+		module.keep_tick_costs = true  # the step cap and bot shedding (GSSimFcServerFrame) follow these costs
 	_grant_owner(proof)
 	_watch_slow_ticks(module)
 	FcTickRetier.fix_bot_quota(module, bots)
@@ -177,9 +147,7 @@ func _ready() -> void:
 		_write_ready(ready_path, config.effective_enet_port())
 	_server = server
 	# --sim_bench_sec counts from here: a slow box can spend longer than the bench loading the map and bots.
-	_bench_from_usec = Time.get_ticks_usec()
-	if _grow_bots > 0:
-		_grow_at_usec = _bench_from_usec + int(maxf(0.0, _arg("--sim_grow_sec", "30").to_float()) * 1.0e6)
+	_frame.started(maxf(0.001, _arg("--sim_grow_sec", "30").to_float()) if _grow_bots > 0 else 0.0)
 	_print_ready(String(game.map.id), String(game.mode.id), bots)
 	_report(module.net)
 
@@ -244,10 +212,6 @@ func _apply_cvars(server: GSServer) -> bool:
 func _apply_bench_flags() -> void:
 	# The brains on worker threads: the same match as one thread (headless_botthreads), less of each tick.
 	FcBotThreads.threads = maxi(0, int(_arg("--bot_threads", str(FcBotThreads.native_default()))))
-	_load_us = maxi(0, int(_arg("--sim_load_us", "0")))
-	_stop_path = preload("fc_sim_host.gd").stop_path(_arg("--ready", ""))
-	_slow_fps = maxi(0, int(_arg("--sim_slow_fps", "0")))
-	_bench_usec = int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6)
 	_soak_nodes = maxi(0, _arg("--soak_nodes", "0").to_int())
 	_grow_bots = maxi(0, int(_arg("--sim_grow_bots", "0")))
 	_tick_raw = _arg("--sim_tick_raw", "0") == "1"
@@ -259,7 +223,6 @@ func _apply_bench_flags() -> void:
 	_pacer.catch_up = _arg("--sim_pace_catchup", "1") != "0"
 	var opened := _arg("--sim_native_timer", "1") != "0" and _pacer.open()
 	_pacer.enabled = opened and paces_here(pace, OS.get_name(), pace == "auto" and FcSimPacer.timer_is_coarse())
-	_step_cap = Engine.max_physics_steps_per_frame
 	print("SIM_HOST_PACE path: %s" % _pacer.path())  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 	for boot_line in FcSimBootDiag.boot_lines(_pacer.boot, int(_arg("--sim_process_qos", "1"))):
 		print(boot_line)  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
@@ -271,6 +234,14 @@ func _apply_bench_flags() -> void:
 	var sections := _arg("--sim_sections", "0")
 	_slow_tick_ms = maxi(0, int(_arg("--sim_slow_tick", "0")))
 	FcFrameProbe.slow_tick_usec = _slow_tick_ms * 1000
+	_frame.open(self, {
+		"stop_path": FcSimHost.stop_path(_arg("--ready", "")),
+		"load_us": maxi(0, int(_arg("--sim_load_us", "0"))),
+		"slow_fps": maxi(0, int(_arg("--sim_slow_fps", "0"))),
+		"slow_tick_ms": _slow_tick_ms,
+		"slow_lines": SLOW_LINES_PER_WINDOW,
+		"bench_usec": int(maxf(0.0, _arg("--sim_bench_sec", "0").to_float()) * 1.0e6),
+	})
 	if _slow_tick_ms > 0 and sections == "0":
 		# The dump reads the sections, so it turns them on.
 		sections = "1"
@@ -314,116 +285,33 @@ static func _server_config(port: int, tickrate: int, data: String) -> GSServerCo
 	return config
 
 
+# native-twin: GSSimFcServerFrame.frame
 func _process(delta: float) -> void:
-	var now_usec := Time.get_ticks_usec()
-	if _frame_at_usec > 0:
-		_frame_gap_max_usec = maxi(_frame_gap_max_usec, now_usec - _frame_at_usec)
-		if _slow_tick_ms > 0 and now_usec - _frame_at_usec >= _slow_tick_ms * 4000 and _slow_left > 0:
-			_slow_left -= 1
-			_report_slow_frame(now_usec - _frame_at_usec)
-	_frame_at_usec = now_usec
-	# Physics runs before _process in a frame: the count is this frame's catch-up.
-	_frames += 1
-	if _ticks_this_frame >= _step_cap:
-		_capped_frames += 1
-	_ticks_this_frame = 0
-	_adapt_to_load(delta)
-	_retier_tick(delta)
-	if _grow_at_usec > 0 and now_usec >= _grow_at_usec:
-		_grow_at_usec = 0
-		FcTickRetier.grow_bots(_module, _game, _grow_bots)
-	# A solo client that crashed cannot tell its server to stop: the server ends once its one remote
-	# player is gone for a while, or when none ever came. (A process cannot ask after its parent.)
-	_since_check += delta
-	_since_stop_poll += delta
-	if _since_stop_poll >= STOP_POLL_SEC and _stop_path != "":
-		_since_stop_poll = 0.0
-		if FileAccess.file_exists(_stop_path):
-			_stop_path = ""
-			FcSimWatch.quit_server(get_tree(), "asked by its host; quitting so the log is closed")  # perf-lint: allow singleton_lookup once, at server exit
-			return
-	if _slow_fps > 0:
-		# After gs-server, which sets the cap at every tick rate change: one tick a frame, so the lost time is never caught up.
-		Engine.max_fps = _slow_fps  # perf-lint: allow singleton_lookup a bench knob only, off in every real server
-		Engine.max_physics_steps_per_frame = 1  # perf-lint: allow singleton_lookup as above
-	elif _pacer.enabled:
-		# gs-server sets the engine's cap at every tick rate change; the pacer is the only limiter.
-		Engine.max_fps = 0
-		_pacer.pace(Engine.physics_ticks_per_second)
-	if _since_check < 1.0 or _server == null:
-		return
-	if _bench_usec > 0 and now_usec - _bench_from_usec >= _bench_usec:
-		FcNativePhases.print_bench_end(_module.console)
-		FcNativeLanes.print_bench_end(_game._native_tick.native)
-		get_tree().quit(0)
-		return
-	_alone_sec = 0.0 if _remote_players() > 0 else _alone_sec + _since_check
-	_since_check = 0.0
-	_joined = _joined or _alone_sec == 0.0
-	if _bench_usec <= 0 and _alone_sec >= (GONE_SEC if _joined else NEVER_SEC):  # a bench ends on its own clock, never on being alone
-		FcSimWatch.quit_server(get_tree(), "alone: its player left or stayed silent past client_timeout; host gone")  # perf-lint: allow singleton_lookup once, at server exit
+	_frame.frame(self, delta)
 
 
-## Once a second: the player count and the measured tick cost go to [FcTickRetier], which says when the rate should change (`sv_retier*`).
-# hot-script: once a second, not per tick: it only picks the rate
-func _retier_tick(frame_sec: float) -> void:
-	_retier_acc += frame_sec
-	if _retier_acc < 1.0 or _module == null or _game == null:
-		return
-	var dt := _retier_acc
-	_retier_acc = 0.0
-	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
-	var over := _budget.cost_sec() > period
-	_retier.note_map(_game.map.get_instance_id() if _game.map != null else 0)
-	var rate := _retier.step(_game.config.solo_tick_tiers, _game.player_ids().size() + (1 if _remote_players() == 0 else 0), _game.tick_rate, _game.config.tick_rate, over, dt, _retier.cost_sec(_game.tick_rate))
-	if rate > 0:
-		var _applied := _retier.apply(_game, _module, rate)
-
-
-# Only on a slow frame (--slow-tick-ms), at most _slow_left times: kept out of _process's every-frame path.
-## Follows what this frame's ticks cost: the step cap fits `sv_tick_budget_ms` and, while ticks outrun their length, the bots'
-## think periods stretch (`sv_load_shed`). Only bots think less often; no tick is skipped or changed.
-func _adapt_to_load(frame_sec: float) -> void:
-	if _module == null:
-		return
-	var costs := _module.tick_costs
-	var n := costs.size()
-	if n < _cost_seen:
-		_cost_seen = 0
-	var sum_usec := 0
-	for i in range(_cost_seen, n):
-		sum_usec += costs[i]
-		_retier.note_usec(costs[i])
-	var fresh := n - _cost_seen
-	_cost_seen = n
-	var period := 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0)
-	var cap := Engine.max_physics_steps_per_frame
-	_budget.note_frame(frame_sec, period, cap)
-	Engine.max_physics_steps_per_frame = _budget.server_steps(float(sum_usec) / float(fresh) * 0.000001 if fresh > 0 else 0.0)
-	FcBots.tiers.load_scale = _budget.load_scale(period) if FcTickBudget.server_shed else 1.0
-
-
-func _report_slow_frame(gap_usec: int) -> void:
-	print("SIM_HOST_SLOW_FRAME ", snappedf(gap_usec / 1000.0, 0.1), " ms | ticks ", _ticks_this_frame,  # check-logging: allow print (bench output)
+# hot-script: rules a slow frame with --sim_slow_tick on, a few times a window at most
+func _report_slow_frame(gap_usec: int, ticks: int) -> void:
+	print("SIM_HOST_SLOW_FRAME ", snappedf(gap_usec / 1000.0, 0.1), " ms | ticks ", ticks,  # check-logging: allow print (bench output)
 		" | objects ", int(Performance.get_monitor(Performance.OBJECT_COUNT)), " | static mem ",
 		snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1), " MB")
 
 
+# hot-script: rules once, when a bench's time is up
+func _end_bench() -> void:
+	FcNativePhases.print_bench_end(_module.console)
+	FcNativeLanes.print_bench_end(_game._native_tick.native)
+	get_tree().quit(0)
+
+
+# hot-script: rules once, `--sim_grow_sec` after the server is up
+func _grow() -> void:
+	FcTickRetier.grow_bots(_module, _game, _grow_bots)
+
+
+# native-twin: GSSimFcServerFrame.tick
 func _physics_process(_delta: float) -> void:
-	_pacer.note_tick()
-	_ticks_this_frame += 1
-	_budget.note_tick()
-	var until := Time.get_ticks_usec() + _load_us
-	while Time.get_ticks_usec() < until:
-		pass
-
-
-func _remote_players() -> int:
-	var count := 0
-	for session: GSClientSession in _server.sessions():
-		if not session.local:
-			count += 1
-	return count
+	_frame.tick()
 
 
 ## The slow-tick dump: the module tells each tick over `--sim_slow_tick`, and the game's events are noted on the tick they happen in.
@@ -431,10 +319,10 @@ func _watch_slow_ticks(module: FcModule) -> void:
 	if _slow_tick_ms <= 0:
 		return
 	module.slow_tick_report = func(tick: int, usec: int, objects: int) -> void:
-		if _slow_left <= 0:
+		var ran: int = _frame.slow_tick()
+		if ran < 0:
 			return
-		_slow_left -= 1
-		print(FcFrameProbe.slow_tick_line(tick, usec, 16, " | objects %+d | ticks this frame %d" % [objects, _ticks_this_frame]))  # check-logging: allow print (bench output)
+		print(FcFrameProbe.slow_tick_line(tick, usec, 16, " | objects %+d | ticks this frame %d" % [objects, ran]))  # check-logging: allow print (bench output)
 	var game := module.game
 	if game == null:
 		return
@@ -449,7 +337,7 @@ func _watch_slow_ticks(module: FcModule) -> void:
 func _print_kept_window(rate: int) -> void:
 	if _module != null:
 		print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
-		print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame_gap_max_usec / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
+		print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame.window()[0] / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
 		print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
 
 
@@ -485,12 +373,10 @@ func _report(net: GSNetManager) -> void:
 			tick_max = maxi(tick_max, c)
 			if c > period:
 				over += 1
-		var frames := frame_line(_frames, secs, _frame_gap_max_usec, _capped_frames, _step_cap, Engine.max_fps,
+		var ran: PackedInt64Array = _frame.window()  # the longest gap, frames, capped frames, the cap
+		var frames := frame_line(ran[1], secs, ran[0], ran[2], ran[3], Engine.max_fps,
 			Engine.time_scale, roundi(secs * rate) - ticks, _pacer.path())
-		var behind := behind_line(held, rate, sim_ms, _pacer.window_cause(over, costs.size(), rate, _frame_gap_max_usec, tick_max, _step_cap), frames)
-		_frames = 0
-		_capped_frames = 0
-		_step_cap = Engine.max_physics_steps_per_frame
+		var behind := behind_line(held, rate, sim_ms, _pacer.window_cause(over, costs.size(), rate, ran[0], tick_max, ran[3]), frames)
 		if behind != "" and not boot:
 			GSLog.warn(CHANNEL, behind)
 		if not boot:
@@ -502,10 +388,9 @@ func _report(net: GSNetManager) -> void:
 				_print_kept_window(rate)
 			if _module != null:
 				_module.tick_costs.clear()
-			_frame_gap_max_usec = 0
 			# window_line resets the pacer in a bench; a player's game must too, or its gap list grows all match.
 			_pacer.reset_window()
-			_slow_left = SLOW_LINES_PER_WINDOW
+			_frame.reset_window()
 			last = now
 			t0 = Time.get_ticks_usec()
 			continue
@@ -513,10 +398,9 @@ func _report(net: GSNetManager) -> void:
 			print("SIM_HOST_TICK_US%s %s" % [" boot" if boot else "", ",".join(PackedStringArray(Array(_module.tick_costs)))])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if _module != null:
 			print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-			print("%s | frame gap max %.1f ms%s" % [tick_line(_module.tick_costs, Engine.physics_ticks_per_second), _frame_gap_max_usec / 1000.0, " | boot warm" if boot else ""])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+			print("%s | frame gap max %.1f ms%s" % [tick_line(_module.tick_costs, Engine.physics_ticks_per_second), ran[0] / 1000.0, " | boot warm" if boot else ""])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 			_module.tick_costs.clear()
-		_frame_gap_max_usec = 0
-		_slow_left = SLOW_LINES_PER_WINDOW
+		_frame.reset_window()
 		print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		# server_tick's own sections (a gs-net without them reports 0): input before sim, the
 		# still-registered check inside sim, the rewind history record inside send.
@@ -781,5 +665,3 @@ static func _print_ready(map_id: String, mode_id: String, bots: int) -> void:
 		"native" if ClassDB.class_exists(&"GSSimThinkTier") else "script",
 		"native" if ClassDB.class_has_method(&"GSSimBotDrops", &"pack") else "script",
 		"native" if ClassDB.class_has_method(&"GSSimBotMind", &"unstick_step") else "script"])
-
-

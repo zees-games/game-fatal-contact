@@ -588,14 +588,10 @@ game/fc_sim_host.gd::wanted::hot_gdscript	1
 game/fc_sim_host.gd::wanted_for::hot_gdscript	10
 game/fc_sim_owner.gd::_process::hot_gdscript	7
 game/fc_sim_owner.gd::owner_peer::hot_gdscript	4
-game/fc_sim_server.gd::_adapt_to_load::hot_gdscript	17
 game/fc_sim_server.gd::_arg::hot_gdscript	3
 game/fc_sim_server.gd::_per_tick::hot_gdscript	1
-game/fc_sim_server.gd::_physics_process::hot_gdscript	5
 game/fc_sim_server.gd::_print_kept_window::hot_gdscript	4
 game/fc_sim_server.gd::_print_match_state::hot_gdscript	1
-game/fc_sim_server.gd::_process::hot_gdscript	42
-game/fc_sim_server.gd::_remote_players::hot_gdscript	5
 game/fc_sim_server.gd::_tell_player::hot_gdscript	15
 game/fc_sim_server.gd::_weapon_phase_clocks::hot_gdscript	9
 game/fc_sim_server.gd::booting::hot_gdscript	1
@@ -633,10 +629,6 @@ game/fc_surf_rides.gd::replay_command::hot_gdscript	1
 game/fc_surf_rides.gd::replay_start::hot_gdscript	5
 game/fc_surf_rides.gd::ride_config_for::hot_gdscript	4
 game/fc_surf_rides.gd::ride_schema::hot_gdscript	5
-game/fc_tick_retier.gd::fits::hot_gdscript	1
-game/fc_tick_retier.gd::lower_rate::hot_gdscript	11
-game/fc_tick_retier.gd::rungs::hot_gdscript	10
-game/fc_tick_retier.gd::tier_rate::hot_gdscript	5
 game/fc_touch.gd::_assist_targets::hot_gdscript	6
 game/fc_touch.gd::_camera::hot_gdscript	1
 game/fc_touch.gd::_client_bool::hot_gdscript	1

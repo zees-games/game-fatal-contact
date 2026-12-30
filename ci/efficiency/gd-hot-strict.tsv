@@ -207,7 +207,6 @@ game/fc_name_tag_rules.gd::enemy_colour_named::unported_gdscript	1
 game/fc_name_tag_rules.gd::screen_max::unported_gdscript	1
 game/fc_name_tag_rules.gd::through_walls_on::unported_gdscript	1
 game/fc_native_lanes.gd::clocks::unported_gdscript	3
-game/fc_native_phases.gd::print_calls_once::unported_gdscript	11
 game/fc_native_tick.gd::state_holds::unported_gdscript	1
 game/fc_natives_stamp.gd::platform::unported_gdscript	9
 game/fc_natives_stamp.gd::tag::unported_gdscript	14
@@ -268,9 +267,6 @@ game/fc_shot_stats.gd::total::unported_gdscript	8
 game/fc_sim_host.gd::_end_child::unported_gdscript	5
 game/fc_sim_host.gd::apply_start::unported_gdscript	22
 game/fc_sim_owner.gd::list_local::unported_gdscript	6
-game/fc_sim_server.gd::_retier_tick::unported_gdscript	11
-game/fc_sim_watch.gd::_end_process::unported_gdscript	2
-game/fc_sim_watch.gd::quit_server::unported_gdscript	4
 game/fc_source_install.gd::_collect::unported_gdscript	21
 game/fc_source_install.gd::archives::unported_gdscript	10
 game/fc_source_install.gd::candidates::unported_gdscript	22
@@ -304,11 +300,7 @@ game/fc_tick_rescale.gd::_stamp::unported_gdscript	3
 game/fc_tick_rescale.gd::_stamps::unported_gdscript	3
 game/fc_tick_rescale.gd::moved::unported_gdscript	3
 game/fc_tick_rescale.gd::span::unported_gdscript	1
-game/fc_tick_retier.gd::_step_tiers::unported_gdscript	13
 game/fc_tick_retier.gd::grow_bots::unported_gdscript	9
-game/fc_tick_retier.gd::note_map::unported_gdscript	14
-game/fc_tick_retier.gd::note_usec::unported_gdscript	6
-game/fc_tick_retier.gd::step::unported_gdscript	65
 game/fc_vehicle_people.gd::_made::unported_gdscript	1
 game/fc_vehicle_people.gd::spare::unported_gdscript	2
 game/fc_vehicles.gd::_place::unported_gdscript	2
