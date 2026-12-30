@@ -186,46 +186,16 @@ func drawn_tick(alpha: float) -> float:
 ## The acknowledgement is applied even when the command is refused: they are
 ## independent claims, and a duplicate or late input says nothing about which
 ## snapshots arrived.
+# native-twin: GSSimFcReceive.take
 func receive_input(peer_id: int, payload: PackedByteArray) -> GSResult:
-	if net == null or not net.is_server:
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "Only the server takes input.")
-
-	if payload.size() <= ACK_BYTES:
-		return GSResult.fail(GSError.CODE_PARSE, "Input packet is too short.")
-
-	net.receive_ack_payload(peer_id, payload.slice(0, ACK_BYTES))
-	inputs_from[peer_id] = int(inputs_from.get(peer_id, 0)) + 1
-	_heard(peer_id)
-
-	var batch := GSNetInput.read_batch(GSNetReader.new(payload.slice(ACK_BYTES)),
-		func() -> GSNetInput: return FcNetCommand.new())
-	if batch.is_empty():
-		return GSResult.fail(GSError.CODE_PARSE, "Input packet carries no command.")
-
-	# One call a packet: the copies of ticks already simulated are skipped rather than counted
-	# late, and the arrival lead is measured on the packet's own command only. A resend seen
-	# first here was in a lost packet, and measuring it made the client's clock jump under loss.
-	var buffer := net.input_buffer_for(peer_id)
-	# native-twin: GSSimFcLateFires.note
-	late_shots.note(self, peer_id, buffer, batch)
-	var overflow_before := _input_overflow(buffer)
-	# Only a push that can overflow keeps the commands it may drop (the buffer's own array, copied by reference).
-	var before: Array = buffer.since(buffer.last_consumed_tick() + 1) if buffer.size() + batch.size() > buffer.capacity else []
-	var pushed := buffer.push_batch(batch)
-	# A command dropped unconsumed past the buffer's capacity is a tick, trigger included, the server never simulated: a server
-	# stalled 3 s let the client run 132 ticks ahead and the tap the client drew vanished without a "fire refused" line.
-	var overflow := _input_overflow(buffer)
-	if overflow > overflow_before:
-		late_shots.overflow(self, peer_id, buffer, before, batch)
-	if overflow > overflow_before and game != null and game.shot_debug:
-		GSLog.warn(game.CHANNEL, "shot debug input overflow", {"peer": peer_id, "dropped": overflow - overflow_before,
-			"total": overflow, "capacity": buffer.capacity, "consumed": buffer.last_consumed_tick(), "taps_queued": overflow_fires_queued})
-	return pushed
+	return _receive_native.take(self, peer_id, payload, ACK_BYTES)
 
 
-## The inputs gs-net dropped unconsumed from [param buffer] past its capacity (gs-net 27), or 0 on an older link.
-static func _input_overflow(buffer: GSNetInput.Buffer) -> int:
-	return int(buffer.get(&"overflow_count")) if &"overflow_count" in buffer else 0
+## Inputs gs-net dropped unconsumed from [param buffer] past its capacity; said while shots are debugged.
+func overflowed(peer_id: int, dropped: int, buffer: GSNetInput.Buffer) -> void:
+	if game != null and game.shot_debug:
+		GSLog.warn(game.CHANNEL, "shot debug input overflow", {"peer": peer_id, "dropped": dropped,
+			"total": int(buffer.get(&"overflow_count")), "capacity": buffer.capacity, "consumed": buffer.last_consumed_tick(), "taps_queued": overflow_fires_queued})
 
 
 # --- Events and requests ---------------------------------------------------

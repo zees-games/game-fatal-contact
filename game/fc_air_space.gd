@@ -10,9 +10,6 @@ const LAYER := 1 << 22
 const SIDES := 1500.0
 const ABOVE := 1200.0
 const UNDER := 30.0
-## How far past the sky box an aircraft flies before it is told to turn back, metres.
-const WARN_SIDES := 250.0
-const WARN_ABOVE := 500.0
 ## How far inside the sky box an aircraft already counts as out of it, so a wall is open before it is met.
 const EDGE := 4.0
 
@@ -41,12 +38,6 @@ func prepare(world: Node) -> bool:
 	return _copy != null
 
 
-## Whether an aircraft at [param at] should be told it is leaving the combat area.
-func warns(at: Vector3) -> bool:
-	return _copy != null and (at.y > _sky.end.y + WARN_ABOVE or at.x < _sky.position.x - WARN_SIDES
-			or at.x > _sky.end.x + WARN_SIDES or at.z < _sky.position.z - WARN_SIDES or at.z > _sky.end.z + WARN_SIDES)
-
-
 ## Takes the sky walls out of [param trace]'s way, or puts them back: it meets the copy instead of the world.
 ## Shots at or from an aircraft outside the box are stopped by the ground and buildings only.
 func shots_pass(trace: GSTrace, on: bool) -> void:
@@ -60,11 +51,6 @@ func shots_pass(trace: GSTrace, on: bool) -> void:
 	else:
 		trace.collision_mask &= ~LAYER
 	trace.exclude_rids = without
-
-
-## The world body an open sky ray leaves out, so it meets the copy.
-func world_rid() -> RID:
-	return _world.get_rid() if _copy != null else RID()
 
 
 ## Whether [param at] is past the combat area. Never, over a map with no sky box.

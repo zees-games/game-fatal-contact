@@ -38,7 +38,6 @@ game/fc_client_state.gd::_death_watch_left::unported_gdscript	3
 game/fc_client_state.gd::_skip_death_watch::unported_gdscript	7
 game/fc_collision_mode.gd::set_on::unported_gdscript	6
 game/fc_concussion.gd::blast::unported_gdscript	12
-game/fc_concussion.gd::step::unported_gdscript	12
 game/fc_content.gd::bullet::unported_gdscript	8
 game/fc_content.gd::damage_table::unported_gdscript	7
 game/fc_content.gd::default_loadout::unported_gdscript	1

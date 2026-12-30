@@ -8,6 +8,8 @@ var _ready_peers: Dictionary = {}
 ## Who gets fewer snapshots, and their events later, because nothing is heard from them. Server side.
 var quiet_peers: Object = FcSideLoops.make_native(&"GSSimFcQuietPeers", &"lets")
 var _watched_projectiles: RefCounted = null
+## One input packet of one player, and what waited to hear from that peer (GSSimFcReceive).
+static var _receive_native: Object = _make_receive_native()
 ## The RPC surface, on both ends. Created by [method attach].
 var link: FcNetLink = null
 
@@ -38,11 +40,17 @@ func _event_to(peer_id: int, payload: PackedByteArray) -> void:
 
 
 ## Something came from [param peer_id]: what waited for it goes out.
+# native-twin: GSSimFcReceive.heard
 func _heard(peer_id: int) -> void:
-	if not _ready_peers.has(peer_id) or quiet_peers == null:
-		return
-	for waited in quiet_peers.heard(peer_id, Time.get_ticks_usec()):
-		link.send_event(peer_id, waited)
+	_receive_native.heard(self, peer_id)
+
+
+static func _make_receive_native() -> Object:
+	var native := FcSideLoops.make_native(&"GSSimFcReceive", &"take")
+	if native != null:
+		var command := preload("fc_net_command.gd")
+		native.setup(func() -> GSNetInput: return command.new(), GSNetInput, GSNetReader, GSResult)
+	return native
 
 
 ## Whether a snapshot of [param bytes] goes to [param peer_id] now.

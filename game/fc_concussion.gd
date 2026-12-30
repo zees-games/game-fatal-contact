@@ -1,7 +1,8 @@
 extends RefCounted
 
 ## A grenade going off close: the ears ring, the mouse slows and the aim and the gun swim, more the nearer the blast
-## (`fc_grenade_stun*`, [FcHurtRules]). The sway is worked out in gs-sim (`GSSimConcussion`); without it there is none.
+## (`fc_grenade_stun*`, [FcHurtRules]). The sway is worked out in gs-sim (`GSSimConcussion`), which the
+## client's frame moves on (`GSSimFcClientLoop`); without it there is none.
 
 const CLASS := &"GSSimConcussion"
 ## The blasts that concuss; a flash blinds instead, and smoke and fire have no shock.
@@ -32,23 +33,6 @@ func blast(at: Vector3, eye: Vector3, world: World3D, rules: RefCounted, mask: i
 	var strength: float = native.call(&"blast", distance, rules.stun_radius, covered, rules.stun_sec * rules.stun)
 	level = maxf(level, strength)
 	return strength
-
-
-## Moves the stun a frame on; the aim's turn this frame, (yaw, pitch) radians, zero while not [param active].
-# hot-script: one GSSimConcussion.step call a frame while stunned and its result unpacked; the sway is Rust, no loop.
-func step(delta: float, active: bool) -> Vector2:
-	if native == null or level <= 0.0:
-		return Vector2.ZERO
-	var got: PackedFloat64Array = native.call(&"step", delta)
-	look = got[2]
-	level = got[3]
-	gun = Vector3(got[4], got[5], got[6])
-	_owed += Vector2(got[0], got[1])
-	if not active:
-		return Vector2.ZERO
-	var turn := _owed
-	_owed = Vector2.ZERO
-	return turn
 
 
 func clear() -> void:
