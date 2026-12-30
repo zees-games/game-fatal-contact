@@ -71,6 +71,7 @@ func hold(victim: int, tick: int, sec: float, tick_rate: int) -> int:
 
 
 ## Client: the delay [param sec] has started for [param id].
+# hot-script: rules once per death, from the server's message
 func note(id: int, sec: float) -> void:
 	waits[id] = Time.get_ticks_msec() + int(round(sec * 1000.0))
 
