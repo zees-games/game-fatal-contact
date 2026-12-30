@@ -676,7 +676,7 @@ func _check_eye_spectate_hides_watched(g: FcGame, me: FcPlayer, client: FcClient
 		view.mode = mode as GSSpectatorView.Mode
 		view.target = "13"
 		view.until_tick = -1
-		client._drive_spectator_camera()
+		client._spectator.frame(client)
 		var framed := not watched.body_mesh.visible
 		watched.body_mesh.visible = true  # the kill view's end restores every body it posed
 		client._show_killview_killer()
@@ -685,7 +685,7 @@ func _check_eye_spectate_hides_watched(g: FcGame, me: FcPlayer, client: FcClient
 	me.health.alive = true
 	me.health.health = me.health.max_health
 	g.spectate.spawned(key)
-	client._drive_spectator_camera()
+	client._spectator.frame(client)
 	_check(seen.is_empty() and watched.body_mesh.visible,
 		"watching through somebody's eye hides their live body, and it is back once you respawn (back %s)" % watched.body_mesh.visible,
 		", ".join(seen))
@@ -734,10 +734,10 @@ func _check_click_notice_retired(client: FcClient) -> void:
 	client.hud = hud
 	hud.notice("Click to play. Escape again for the menu.")
 	client.mouse_capture_override = false
-	client._drive_spectator_camera()
+	client._spectator.frame(client)
 	var free := hud.notice_label.text
 	client.mouse_capture_override = true
-	client._drive_spectator_camera()
+	client._spectator.frame(client)
 	_check(free.begins_with("Click to play") and hud.notice_label.text == "",
 		"'Click to play' stays while the mouse is free and goes once it drives the view (free '%s', captured '%s')" % [free, hud.notice_label.text])
 	client.hud = kept_hud

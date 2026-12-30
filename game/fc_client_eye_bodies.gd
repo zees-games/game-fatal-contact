@@ -38,41 +38,13 @@ func _show_killview_killer() -> void:
 	_killview_eye_killer = null
 	if is_instance_valid(killer) and killer.is_alive() and killer.body_mesh != null:
 		killer.body_mesh.visible = true
-	_present_eye_view_body(true)
+	_spectator.eye_body(self, true)
 
 ## The player whose live body the death view hides because it looks out of their eye; null when none is.
 var _eye_view_body: FcPlayer = null
 
-## gs-spectate's first-person and freeze cameras sit at the watched player's eye (`camera_of`), and nothing hid that player's live body: once the kill
-## view handed back, the dead player looked out from inside the killer's figure and held gun (bare arms and a scope filling the screen, footage 1217
-## #6). Hidden while watched so, shown again when the view moves on or you respawn.
-func _present_eye_view_body(replay_over := false) -> void:
-	var watched := _eye_watched_player(replay_over)
-	if watched != _eye_view_body:
-		var was := _eye_view_body
-		_eye_view_body = watched
-		if is_instance_valid(was) and was != _killview_eye_killer and was.is_alive() and was.body_mesh != null:
-			was.body_mesh.visible = true
-	if watched != null and watched.body_mesh != null:
-		watched.body_mesh.visible = false
-
-## gs-spectate from API 5 can read a view without waking its sweep; an older one takes the key alone, so the call is by name.
+## gs-spectate from API 5 can read a view without waking its sweep; an older one takes the key alone (`GSSimFcSpectator`).
 var _view_reads_only := GSAddonApi.build_level("gs_spectate") >= 5
-
-func _eye_watched_player(replay_over: bool) -> FcPlayer:
-	if game == null or game.spectate == null or game.spectate.manager == null or player == null or player.is_alive():
-		return null
-	if not replay_over and ((killview != null and killview.is_active()) or (killcam != null and killcam.is_playing())):
-		return null
-	var key := str(player.player_id)
-	if not game.spectate.is_spectating(key):
-		return null
-	var manager := game.spectate.manager
-	var view: GSSpectatorView = manager.call(&"view", key, false) if _view_reads_only else manager.view(key)
-	if (view.mode != GSSpectatorView.Mode.FIRST_PERSON and view.mode != GSSpectatorView.Mode.FREEZE_CAM) or view.target == "":
-		return null
-	var watched := game.player_for(int(view.target))
-	return null if watched == player else watched
 
 ## Lets the gun's knock hear [param body]'s hits.
 func _follow_hits(body: FcPlayer) -> void:

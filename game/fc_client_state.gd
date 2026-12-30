@@ -189,6 +189,8 @@ var _flash_msec := -100000
 var _flash_lit_was: Dictionary = {}
 ## This client's drawn view in gs-sim: the look, the shake, the flashlights, the roof and the drawn shots' bodies.
 var _view_native: RefCounted = ClassDB.instantiate(&"GSSimFcView")
+## The projectile signals and the spectator cameras, once a frame.
+var _spectator: RefCounted = ClassDB.instantiate(&"GSSimFcSpectator")
 
 ## What the server last said was left on the clock, in seconds. Negative for "no
 ## limit", which is what `GSMatch.seconds_remaining` returns and what the HUD reads as

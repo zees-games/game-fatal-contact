@@ -109,7 +109,7 @@ func _test_free_roam_rest(game: FcGame, victim: int, rules: GSSpectatorRules) ->
 	await get_tree().process_frame
 	_done()
 
-## The free camera cannot be flown into a wall (`FcFreeCamClip`, called by the client's `_fly_free_camera`): gs-spectate's
+## The free camera cannot be flown into a wall (`FcFreeCamClip`, called by the client's `GSSimFcSpectator`): gs-spectate's
 ## free cam reads no level, so the dead spectator would end up inside the brushes. A 1 m thick wall at x = 5.
 func _test_free_cam_clip() -> void:
 	var wall := StaticBody3D.new()
@@ -556,7 +556,7 @@ func _test_capture_the_flag() -> void:
 	_done()
 
 ## Free roam: on by default, off by `mp_freeroam 0`, refused under `mp_forcecamera 1`. The
-## client flies the camera (`FcClient._fly_free_camera`); this is the policy under it.
+## client flies the camera (`GSSimFcSpectator`); this is the policy under it.
 func _test_free_roam() -> void:
 	_section("free roam")
 

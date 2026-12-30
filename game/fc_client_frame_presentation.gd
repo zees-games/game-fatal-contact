@@ -1,6 +1,5 @@
 extends "fc_client_setup.gd"
 
-const FcFreeCamClip := preload("fc_free_cam_clip.gd")
 const FcProjectiles := preload("fc_projectiles.gd")
 
 ## What the renderer drew last frame, and the lights that cast shadows: the web's budget is draw calls.
@@ -113,229 +112,20 @@ func _muzzle_of_entity(id: int) -> Variant:
 static func muzzle_from_rig(mine: bool, third_person: bool) -> bool:
 	return mine and not third_person
 
-## Points the drawing and the explosions at whichever projectile layer the game has now. Every frame and cheap: a map
-## change builds a new layer on the authority, and one connected once at boot would go deaf after it.
-# hot-script: signal wiring only, no per-projectile work
-func _watch_projectiles() -> void:
-	var layer: RefCounted = game.projectiles if game != null else null
-
-	if projectile_view != null:
-		projectile_view.projectiles = layer
-		if not projectile_view.muzzle_of.is_valid():
-			projectile_view.muzzle_of = _muzzle_of_entity
-		if not projectile_view.launched.is_connected(_on_launched):
-			projectile_view.launched.connect(_on_launched)
-		if not projectile_view.knocked.is_connected(_on_knocked):
-			projectile_view.knocked.connect(_on_knocked)
-
-	if layer == _heard_projectiles:
-		return
-
-	_heard_projectiles = layer
-
-	if layer != null and not layer.detonated.is_connected(_on_detonated):
-		layer.detonated.connect(_on_detonated)
-	if layer != null and not layer.launched.is_connected(_on_thrown):
-		layer.launched.connect(_on_thrown)
-
-## The spectator's key hint: how to leave free flight, or how to start it when this spectator may.
-static func roam_hint_for(roaming: bool, can_roam: bool) -> String:
-	return "Back to players" if roaming else ("Free camera" if can_roam else "")
-
-## Whether the screen shows a replay (the kill view or final killcam): live pickup prompts do not belong over it.
-func _in_replay_view() -> bool:
-	return is_inside_tree() and KillPovRules.is_replay_camera(get_viewport().get_camera_3d())
-
-const FcMapIo := preload("fc_map_io.gd")
-## How often the use prompt's ray is cast, in milliseconds: a prompt 50 ms late reads the same, and it was a ray every frame.
-const PICKUP_HINT_MSEC := 50
-var _pickup_hint_msec: int = -PICKUP_HINT_MSEC
-var _pickup_hint_text: String = ""
-
-## The prompt for the dropped weapon in front of the player, which the use key takes; empty when none.
-func _pickup_hint() -> String:
-	if game.map_io == null or player == null or not player.is_alive():
-		_pickup_hint_msec = -PICKUP_HINT_MSEC
-		return ""
-	var now := Time.get_ticks_msec()
-	if now - _pickup_hint_msec >= PICKUP_HINT_MSEC:
-		_pickup_hint_msec = now
-		_pickup_hint_text = _aimed_hint()
-	return _pickup_hint_text
-
-## The usable map entity under the crosshair and in reach, by one ray; empty when none.
-func _aimed_hint() -> String:
-	if player.camera != null:
-		var io: FcMapIo = game.map_io
-		var aimed := io.aim_from(player.camera.global_position, -player.camera.global_basis.z, player.player_id)
-		if not aimed.is_empty() and io.use.in_reach(aimed):
-			return String(aimed["label"])
-	return ""
-
-static func _strength(action: StringName) -> float:
-	return Input.get_action_strength(action) if InputMap.has_action(action) else 0.0
-
-## The physics space the free camera is clipped in, taken when a roam starts.
-var _free_space: PhysicsDirectSpaceState3D
-
-## One frame of the free camera: the mouse turn folded in, then the movement keys. Seeded from
-## where the camera was on the first frame of a roam, so it starts where the spectator looked.
-func _fly_free_camera(id: int, current: Transform3D) -> Transform3D:
-	if _free_cam == null:
-		_free_cam = GSSpectatorFreeCam.new()
-		_free_cam.rules = game.spectate_rules
-		_free_cam.seed_from(current)
-		# Once per fly: the space the camera is clipped in (null outside the tree, which clips nothing).
-		_free_space = player.camera.get_world_3d().direct_space_state if player.camera.is_inside_tree() else null  # perf-lint: allow singleton_lookup once per roam start
-	var tunables := player.controller.tunables if player.controller != null else null
-	var sens := deg_to_rad(tunables.mouse_sensitivity) if tunables != null else 0.0025
-	_free_cam.look(Vector2(-_roam_look.x, -_roam_look.y) * sens)
-	_roam_look = Vector2.ZERO
-	var move := Vector3(
-		_strength(&"gs_fps_right") - _strength(&"gs_fps_left"),
-		_strength(&"gs_fps_jump") - _strength(&"gs_fps_crouch"),
-		_strength(&"gs_fps_forward") - _strength(&"gs_fps_back"),
-	)
-	if not mouse_drives_view():
-		move = Vector3.ZERO
-	var from := _free_cam.position
-	var pose := _free_cam.step(move, _held(FcBindings.DASH), _held(FcBindings.WALK), get_process_delta_time())
-	# gs-spectate's free cam reads no level: keep it out of the brushes ([FcFreeCamClip]).
-	_free_cam.position = FcFreeCamClip.clip(_free_space, from, pose.origin, _level_mask())
-	pose = _free_cam.transform()
-	var _kept := game.spectate.manager.move_free(str(id), pose.origin, pose.basis)
-	return pose
-
-## The eye-view body, and no click notice while the mouse drives the view.
-# hot-script: a visibility swap and one HUD flag a frame.
-func _present_view_owner() -> void:
-	_present_eye_view_body()
-	_present_fade_near()
-	if hud != null and mouse_drives_view():
-		hud.drop_click_notice()
-
-## How near a figure may come to the lens before the camera fade hides it: the player's own eye, then the death and chase cameras, where one a metre off filled a third of the frame.
-const FADE_NEAR := 0.25
-const SPECTATOR_FADE_NEAR := 1.0
-
-## Set by what the camera on screen is. A replay draws through its own lens, which keeps [constant FADE_NEAR]: the player it kills stands close to it.
-# hot-script: one node lookup and one float a frame.
-func _set_fade_near(mode: int, replay: bool) -> void:
-	if not is_instance_valid(_eye_fade):
-		return
-	var behind := mode == GSSpectatorView.Mode.DEATH_CAM or mode == GSSpectatorView.Mode.CHASE
-	_eye_fade.near = SPECTATOR_FADE_NEAR if behind and not replay else FADE_NEAR
-
-## Death and chase cameras fade near bodies out from further away than a living eye does.
-# hot-script: one mode read and one fade distance a frame.
-func _present_fade_near() -> void:
-	# From a dead body's eyes the lens is where the player's was: only a figure right at it is hidden.
-	var dead := _death_eyes == null and game.spectate.is_spectating(_spectate_key) and not player.is_alive()
-	var mode: int = game.spectate.manager.view(_spectate_key, false).mode if dead else GSSpectatorView.Mode.FIRST_PERSON
-	_set_fade_near(mode, dead and _in_replay_view())
-
-
-## The camera of a player with no living body: a dead view left where the body fell would look at a wall from the floor.
-# hot-script: client glue, spectate, camera and HUD calls, nothing to compute.
-func _drive_spectator_camera() -> void:
-	if game.spectate == null or player == null or player.camera == null:
-		_stop_death_eyes()
-		return
-
-	var id := player.player_id
-	if id != _spectate_id or not is_instance_valid(_eye_fade):
-		_bind_spectate_key(id)
-	var key := _spectate_key
-	_present_view_owner()
-
-	if _death_eyes != null and _drive_death_eyes():
-		return
-
-	# [b]A living body owns the view.[/b] The kill event lands up to a snapshot before the health that says dead; moving to
-	# the death cam in that gap threw the view 0.8 m up and 90-120 degrees round (headless_hosted_view, one run in two).
-	if not game.spectate.is_spectating(key) or player.is_alive():
-		if hud != null:
-			hud.roam_hint = ""
-		FcWeaponDropWiring.update_panel(self, _held(FcBindings.USE), get_process_delta_time())
-		if hud != null:
-			# The world panel over a dropped weapon already says "Take ammo"; the HUD line would repeat it.
-			var panel: Node3D = get_meta(&"pickup_view") if has_meta(&"pickup_view") else null
-			hud.use_hint = "" if (panel != null and panel.visible) or _in_replay_view() else _pickup_hint()
-		# Never off a replay: the kill view starts on the kill event, before the health that says dead, and taking the camera
-		# back each frame showed the player's own gun over the killer's screen (footage-1217 seg3 #20).
-		if not player.camera.current and not _in_replay_view():
-			player.camera.current = true
-		return
-
-	# Dead and watching a replay: the live pickup panel must not stay up over the past.
-	if has_meta(&"pickup_view") and (get_meta(&"pickup_view") as Node3D).visible:
-		(get_meta(&"pickup_view") as Node3D).visible = false
-		if hud != null:
-			hud.use_hint = ""
-
-	var roaming := game.spectate.is_roaming(key)
-	if hud != null:
-		# A replay (the kill view) is the killer's screen: the dead player's spectate key does nothing there.
-		hud.roam_hint = "" if _in_replay_view() else roam_hint_for(roaming, game.spectate.can_roam(key))
-
-	# The chase and death cameras are pulled out of the level by gs-spectate, given it.
-	var manager := game.spectate.manager
-	if manager != null and manager.camera_world == null:
-		_bind_spectator_world(manager)
-
-	var where := game.spectate.camera_for(key)
-
-	if roaming:
-		where = _fly_free_camera(id, where)
-	else:
-		_free_cam = null
-
-	if where == Transform3D.IDENTITY:
-		return
-
-	player.camera.global_transform = where
-
-## The camera on your own dead body's eyes, ahead of the living view: the kill lands before the health that says dead.
-## False hands the camera back (over, respawned, or the kill view has it).
-# hot-script: client glue, engine camera and node calls; the eye itself is GSSimDeathEyes.
-func _drive_death_eyes() -> bool:
-	if _in_replay_view() or not _death_eyes.running(player.is_alive()):
-		_stop_death_eyes()
-		return false
-	player.camera.global_transform = _death_eyes.pose(_level_mask())
-	if not player.camera.current:
-		player.camera.current = true
-	if player.weapons != null and player.weapons.view_model() != null:
-		player.weapons.view_model().visible = false
-	if hud != null:
-		hud.roam_hint = ""
-		hud.use_hint = ""
-		hud.blood_dead = 1.0 if _death_eyes.headshot else 0.8
-	return true
-
-## The local player's id as gs-spectate's key, made when the id changes rather than five times a frame.
-var _spectate_id: int = -1
-var _spectate_key: String = ""
-var _eye_fade: GSCameraFade
-
-func _bind_spectate_key(id: int) -> void:
-	_spectate_id = id
-	_spectate_key = str(id)
-	_eye_fade = player.camera.get_node_or_null(^"Fade") as GSCameraFade
-
-## Points gs-spectate's chase and death cameras at the level's world, once.
-func _bind_spectator_world(manager: GSSpectatorManager) -> void:
-	manager.camera_world = player.camera.get_world_3d()
-	manager.camera_mask = _level_mask()
+## Starts a free camera where the spectator looked (the first frame of a roam).
+# hot-script: hook gs-spectate's script object is made once per roam, not per frame.
+func _new_free_cam(current: Transform3D) -> void:
+	_free_cam = GSSpectatorFreeCam.new()
+	_free_cam.rules = game.spectate_rules
+	_free_cam.seed_from(current)
 
 func _present_frame_rest() -> void:
-	_watch_projectiles()
-
+	# The projectile layer's signals and the camera (`GSSimFcSpectator`).
 	var t_spec := Time.get_ticks_usec()
-	_drive_spectator_camera()
+	_spectator.frame(self)
 	FcFrameProbe.add(&"c_spectate", t_spec)
 	_killcam_frame()
-	_cover_shell_hud(_in_replay_view())
+	_cover_shell_hud(_spectator.replaying(self))
 
 ## What [method _cover_shell_hud] faded, with the alpha each had: instance id to alpha (an id, so a
 ## widget freed mid-replay is never a key).
