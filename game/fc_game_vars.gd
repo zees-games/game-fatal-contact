@@ -9,12 +9,16 @@ const FcHullSides := preload("fc_hull_sides.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
+const FcNativePhases := preload("fc_native_phases.gd")
+const FcOwnTick := preload("fc_own_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
 const FcPlayerPass := preload("fc_player_pass.gd")
 const FcRosterFill := preload("fc_roster_fill.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
+const FcWalkRows := preload("fc_walk_rows.gd")
+const FcWalkHeld := preload("fc_walk_held.gd")
 const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
@@ -314,7 +318,6 @@ var _pc_rest := false
 var _roster_leave := FcRosterLeave.new()
 ## What finishes the moving and fighting players of that call, and its pass for this tick.
 var _roster_turn := FcRosterTurn.new()
-var _pc_turns: Object = null
 var _roster_dirty := true
 ## [method players]' list, made again when somebody joined or left since ([member _players_stale]).
 var _players_typed: Array[FcPlayer] = []
@@ -348,31 +351,18 @@ var _batch_pairs: Array[Array] = []
 ## gs-sim's server tick: holds the batch's resident motor rows and the player table, stepped once a tick after the batched loop.
 var _native_tick := FcNativeTick.new()
 var _native_tick_on := false
-## gs-player-controller's batched call over every player's controller (null until first used), its controllers column, its three hooks (made once) and the tick's loop state they read.
+## gs-player-controller's batched call over every player's controller (null until first used), its controllers column, and gs-sim's `GSSimFcPlayersCall`, which makes the call and is its hooks.
 var _ctl_batch: Object = null
 var _ctl_controllers: Array[GSFpsController] = []
-var _pc_live_fn := Callable()
-var _pc_post_fn := Callable()
-var _pc_span_fn := Callable()
-var _pc_span_post_fn := Callable()
-var _pc_no_span := Callable()
-var _pc_active_fn := Callable()
-## Rows of the players whose whole turn the play statistics read this tick.
-var _pc_readers := PackedInt32Array()
-## Whether gs-player-controller's batch holds the span hooks this tick (`sv_native_walk`).
-var _pc_spans_set := false
+var _players_call: RefCounted = null
 var _pc_ids: Array[int] = []
 var _pc_shots: Array[GSShot] = []
 var _pc_hull_world: Object = null
 var _pc_post_from: GSFpsMotorBatch = null
 var _pc_delta := 0.0
-var _pc_knife := false
 var _pc_surfing := false
 var _pc_fine := false
 var _pc_mark_due := false
-## Fine probe only: when the last hook returned (0 none) and the motor batch's run count then.
-var _pc_ret: int = 0
-var _pc_runs: int = 0
 ## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
 var _pc_deltas := PackedFloat64Array()
 ## The players' post-head rows in one gs-sim call, run by the first row to finish after the
@@ -383,9 +373,9 @@ var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
 ## Every player's lane and turn from gs-sim's own rows.
-var _walk_rows := preload("fc_walk_rows.gd").new()
+var _walk_rows := FcWalkRows.new()
 ## The passes asked again after a player whose motor ran in script.
-var _walk_held := preload("fc_walk_held.gd").new()
+var _walk_held := FcWalkHeld.new()
 ## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The posture step the idle players' flush runs ([method _flush_posts]): a `GSSimPlayerPost` or the tick's own.
