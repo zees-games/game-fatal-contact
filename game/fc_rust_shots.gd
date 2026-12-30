@@ -4,6 +4,7 @@ extends RefCounted
 ## counted in [member kept]), with the vitals gone over again in between. Projectiles are script's.
 
 const FcGlassTrace := preload("fc_glass_trace.gd")
+## Read by gs-sim for the hit boxes' crouch.
 const FcTunables := preload("fc_player_tunables.gd")
 ## By path: a gs-combat below [constant LEVEL] has no such script, and this file must still parse.
 const SHOTS_SCRIPT := "res://addons/gs_combat/resolve/gs_combat_native_world.gd"
@@ -75,67 +76,16 @@ func bind(guns: RefCounted) -> void:
 	guns.set(&"seated", native.owe)
 
 
-func begin(game: Node, tick: int) -> void:
-	_game = game
-	rust.begin(game, tick)
-
-
-## Before the exporter's refresh.
-func prepare() -> void:
-	if native == null:
-		return
-	native.bind(_game.combat)
-	native.adjust_known = _game.effects.adjust_damage if _game.effects != null else Callable()
-	native.prepare()
-	_hear_standings()
-
-
-## After it, before the orders: every player's hit boxes and target.
-func seat(ids: PackedInt64Array, tune: GSFpsTunables) -> void:
-	if native == null:
-		return
-	if tune != null:
-		native.crouch_ratio = FcTunables.crouch_zone_ratio(tune.stand_height, tune.crouch_height)
-	native.seat(ids)
-
-
-## Each order's claim: the tick its client measured from, and how far behind it drew the others. Returns [param rows] with both.
-func claims(rows: PackedFloat64Array, stride: int, commands: Dictionary, tick: int) -> PackedFloat64Array:  # perf-lint: allow untyped_array the game's own command table
-	return rust.claims(rows, stride, commands, tick)
-
-
-## The turns are taken: [param outcomes] and the row of `fired` each came from ([param at]).
-func fired(outcomes: Dictionary[int, GSWeaponOutcome], at: Dictionary[int, int], by_script: Dictionary[int, bool]) -> void:
-	rust.fired(outcomes, at, by_script)
-
-
-func forget() -> void:
-	rust.forget()
-
-
-## Every outcome is posted: these are the tick's shots.
-func offer(shots: Array[GSShot]) -> void:
-	rust.offer(shots)
-
-
 func _say_kept(why: String) -> void:
 	GSLog.info(CHANNEL, "sv_rust_tick: shots stay in script: %s" % why)
 
 
-func _guard() -> GSSpawnProtection:
-	if _game.player_stack == null:
-		return null
-	var spawns: GSSpawnDirector = _game.player_stack.spawns
-	return spawns.protection if spawns != null else null
-
-
-## Follows the effects and the spawn guard this game has now. Rows are kept only for the stock classes, which say when one moved.
-func _hear_standings() -> void:
+## Follows the effects and the spawn guard this game has now; gs-sim calls it when one of them is another. Rows are kept only for the stock classes, which say when one moved.
+func hear_standings() -> void:
 	var effects: GSEffectManager = _game.effects.manager if _game.effects != null else null
-	var guard := _guard()
+	var spawns: GSSpawnDirector = _game.player_stack.spawns if _game.player_stack != null else null
+	var guard: GSSpawnProtection = spawns.protection if spawns != null else null
 	var rate: int = _game.tick_rate
-	if effects == _effects_heard and guard == _guard_heard and rate == _rate_seen and _game.loading_fn == _loading_heard:
-		return
 	var tells := _hear_loading()
 	_rate_seen = rate
 	if effects != _effects_heard:
