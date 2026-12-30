@@ -4,12 +4,8 @@ const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcFlagView := preload("fc_flag_view.gd")
 const FcFlagCarry := preload("fc_flag_carry.gd")
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcControlPoints := preload("fc_control_points.gd")
-const FcPresenceNear := preload("fc_presence_near.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
-const FcObjectiveFeed := preload("fc_objective_feed.gd")
-const FcCarrierSpeed := preload("fc_carrier_speed.gd")
 
 ## What the round is about, when the mode says it is about something.
 ##
@@ -48,6 +44,8 @@ const BLUE := 2
 const LIVING_LEVEL := 2
 ## The one that has `feed_fn`.
 const FEED_LEVEL := 4
+## The one that has `flag_step_fn`.
+const FLAG_STEP_LEVEL := 5
 
 ## Typed as its native base on purpose: a typed reference back to fc_game.gd closes a
 ## preload cycle, and GDScript never frees the parser trees of scripts in a cycle (CI perf-smoke mem_mb).
@@ -62,13 +60,12 @@ var ctf: GSObjectiveCtf = null
 var flag_view: FcFlagView = null
 ## A dropped flag in flight: {team: velocity}, INF once it rests. A client only knows which fly.
 var flag_motion := {}
+## The tick, and what gs-objective asks of the game in it.
+var _native: Object = FcSideLoops.make_native(&"GSSimFcObjectives", &"tick")
 
 var _last_wire := ""
-## The players marked one-handed last tick ([method FcFlagCarry.mark_carriers] unmarks only them).
+## The players marked one-handed last tick (gs-sim unmarks only them).
 var one_hand_ids: Array[int] = []
-## `str(id)` of every player, made once per roster ([method _player_keys]), and the `player_ids()` array it was made for.
-var _keys := PackedStringArray()
-var _keys_for: Array[int] = []
 var _wire_tick := -1000000
 
 ## Which layout is running. Empty when the mode has none.
@@ -443,18 +440,6 @@ func speed_scale(id: int) -> float:
 	return ctf.speed_scale(str(id)) if ctf != null else 1.0
 
 
-## The ids carrying a flag: the flags walked once, for a per-tick pass that asked [method speed_scale] per player.
-# hot-script: one compare for each flag, two in a match
-func carrier_ids() -> Array[int]:
-	var out: Array[int] = []
-	if ctf == null:
-		return out
-	for f in ctf.flags():
-		if f.state == GSObjectiveFlag.State.CARRIED:
-			out.append(int(f.carrier))
-	return out
-
-
 func _rules() -> GSObjectiveRules:
 	var rules := GSObjectiveRules.new()
 	rules.live = false  # Warmup. The match turns it on.
@@ -464,92 +449,20 @@ func _rules() -> GSObjectiveRules:
 
 
 func _presence() -> GSObjectivePresence:
-	var presence := GSObjectivePresence.of(
-		func() -> PackedStringArray:
-			return _player_keys(),
-		func(key: String) -> Vector3:
-			var player: FcPlayer = game.player_for(int(key))
-			if player == null or player.controller == null:
-				return Vector3(1e9, 1e9, 1e9)
-			return player.controller.state.position,
-		func(key: String) -> int:
-			return game.team_of(int(key)),
-		func(key: String) -> bool:
-			var player: FcPlayer = game.player_for(int(key))
-			return player != null and player.is_alive()
-	)
+	_native.serve(self)
+	var presence := GSObjectivePresence.of(Callable(_native, &"keys"), Callable(_native, &"position"),
+		Callable(_native, &"team"), Callable(_native, &"alive"))
 	# An invulnerable player may not capture and may still block, which is the whole
 	# reason gs-objective asks those two questions separately.
-	presence.may_capture_fn = func(key: String) -> bool:
-		if game.effects == null:
-			return true
-		return game.effects.may_capture(int(key))
-	# gs-objective 2 asks for the living in one call per tick (the CTF flag poll and
-	# counts_in) instead of three callables per player; same answer as the above.
+	presence.may_capture_fn = Callable(_native, &"may_capture")
+	# gs-objective 2 asks for the living in one call per tick, 4 has GSSimWorld read them, 5 runs the flags' quiet ticks.
 	if GSAddonApi.build_level("gs_objective") >= LIVING_LEVEL:
-		presence.set(&"living_fn", _living)
+		presence.set(&"living_fn", Callable(_native, &"living"))
 	if GSAddonApi.build_level("gs_objective") >= FEED_LEVEL:
-		_feed.game = game
-		presence.set(&"feed_fn", _feed_living)
-	if layout == CTF and GSAddonApi.build_level("gs_objective") >= FcObjectiveFeed.LEVEL:
-		presence.set(&"flag_step_fn", _step_flags)
+		presence.set(&"feed_fn", Callable(_native, &"feed"))
+	if layout == CTF and GSAddonApi.build_level("gs_objective") >= FLAG_STEP_LEVEL:
+		presence.set(&"flag_step_fn", Callable(_native, &"step_flags"))
 	return presence
-
-
-var _near := FcPresenceNear.new()
-var _feed := FcObjectiveFeed.new()
-var _carrier_speed := FcCarrierSpeed.new()
-
-
-## gs-objective's `feed_fn`: the living from GSSimWorld's rows, or null for [method _living].
-func _feed_living(sim: Object, objectives: Array) -> Variant:  # perf-lint: allow untyped_array gs-objective hands its typed array over as it is
-	var keys := _player_keys()
-	return _feed.feed(sim, objectives, _keys_for, keys)
-
-
-# native-twin: GSSimWorld.step_flags for gs-objective's `flag_step_fn`: a tick no flag changes hands in, or -1
-func _step_flags(flags: Array, from: int, tick: int) -> int:  # perf-lint: allow untyped_array gs-objective hands its typed array over as it is
-	var keys := _player_keys()
-	return _feed.step(flags, from, tick, _keys_for, keys)
-
-
-## gs-objective's `living_fn`: `[keys, positions]` of every living player with a body, or of those near an area or a
-## flag when gs-sim can name them: its callers only ask who is inside one.
-func _living() -> Array:
-	var keys := PackedStringArray()
-	var at := PackedVector3Array()
-	var names := _player_keys()
-	var near: Variant = _near.ids(manager.objectives if manager != null else null, game.state_table())
-	if near != null:
-		for id: int in near:
-			var i := _keys_for.bsearch(id)
-			var close: FcPlayer = game.player_for(id)
-			if i >= _keys_for.size() or _keys_for[i] != id or close == null or close.controller == null or not close.is_alive():
-				continue
-			keys.append(names[i])
-			at.append(close.controller.state.position)
-		return [keys, at]
-	for i in _keys_for.size():
-		var player: FcPlayer = game.player_for(_keys_for[i])
-		if player == null or player.controller == null or not player.is_alive():
-			continue
-		keys.append(names[i])
-		at.append(player.controller.state.position)
-	return [keys, at]
-
-
-## `str(id)` for every id of `player_ids()`, in its order. Made again only when the roster changes (a change
-## replaces that array), where the presence asked for one string per player per tick.
-# hot-script: the strings are made only when the roster changes
-func _player_keys() -> PackedStringArray:
-	var ids: Array[int] = game.player_ids()
-	if is_same(ids, _keys_for) and _keys.size() == ids.size():
-		return _keys
-	_keys_for = ids
-	_keys = PackedStringArray()
-	for id in ids:
-		_keys.append(str(id))
-	return _keys
 
 
 ## A layout, from a map's own geometry.
@@ -628,34 +541,9 @@ static func build(
 # The tick.
 
 # hot-script: chooses the mode's tick, whose loops are gs-sim's
+# native-twin: GSSimFcObjectives.tick
 func tick(delta: float) -> void:
-	if manager == null:
-		return
-
-	if ctf != null:
-		# Sub-spans of the sim host's w_objectives (`--sim_sections 2`): 0 and one test each outside a recording.
-		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		_feed.bits = -1
-		ctf.advance(game.current_tick(), game.match_node != null and game.match_node.is_live() and game.current_tick() >= game.setup_until)
-		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_advance", t_lap)
-		if game.is_authority:
-			if _feed.may_have(FcObjectiveFeed.DROPPED) or not flag_motion.is_empty():
-				FcFlagCarry.step(self, delta)
-		else:
-			_carrier_speed.apply(self)
-		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_step", t_lap)
-		if _feed.may_have(FcObjectiveFeed.CARRIED) or not one_hand_ids.is_empty():
-			FcFlagCarry.mark_carriers(self)
-		if t_lap != 0: t_lap = FcFrameProbe.lap(&"ob_carriers", t_lap)
-		return
-
-	# Live exactly while the match is being played. A capture made during warmup is one
-	# nobody was allowed to make, and warmup is when everybody is standing on
-	# everything.
-	if game.match_node != null:
-		manager.set_live(game.match_node.is_live() and game.current_tick() >= game.setup_until)
-
-	manager.advance(game.current_tick())  # no flags here: only capture the flag has them, and it returned above
+	_native.tick(self, delta)
 
 
 # Events.

@@ -13,7 +13,6 @@ static var drop_speed := 4.0
 static var physics := true
 ## This client holds its own flag in the right hand (cl_lefthand); in first person only, as others are not told.
 static var left_handed := false
-static var _world: Object = null
 
 const GRAVITY := 20.0
 ## Metres a second lost each second sliding on the floor.
@@ -27,13 +26,6 @@ const BODY_UP := 0.3
 const REACH := 0.9
 ## Falling this fast it left the world: it goes home.
 const LOST_SPEED := 60.0
-
-
-static var _port_flags: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
-
-# native-twin: GSSimFcLate.world_native
-static func _world_native() -> Object:
-	return _port_flags.world_native(preload("fc_flag_carry.gd"))
 
 
 ## A server setting by its name, for the cvars.
@@ -89,13 +81,6 @@ static func restrict(arsenal: GSWeaponArsenal, cmd: GSWeaponCommand, owned: Arra
 		cmd.slot = owned[0]
 
 
-## Both ends, each tick: who carries, for [method filter_command] (the server's rule; a client has it from the wire).
-static func mark_carriers(objectives) -> void:
-	var native := _world_native()
-	if native != null:
-		native.carriers(preload("fc_flag_carry.gd"), objectives)
-
-
 ## Server: the drop key while carrying drops the flag ahead of the aim. True when it did (the weapon stays in hand).
 static func try_drop(game, id: int, player) -> bool:
 	if not drop_key or not game.is_authority:
@@ -121,17 +106,7 @@ static func try_drop(game, id: int, player) -> bool:
 	return true
 
 
-## Server, each tick after the flags advance: a dropped flag in flight falls, slides to a stop and bounces off walls.
-## Only its foot moves, so it stays upright. A death drop starts with half the carrier's speed.
-static func step(objectives, delta: float) -> void:
-	var native := _world_native()
-	if native != null:
-		var ball := PackedFloat64Array([GRAVITY, FRICTION, BOUNCE, RADIUS, BODY_UP])
-		native.flags(preload("fc_flag_carry.gd"), objectives, delta, _trace(objectives.game),
-			GSObjectiveFlag.State.DROPPED, ball, LOST_SPEED)
-
-
-## Flights [method step] had from GameSpice Sim, for a suite to check that it ran.
+## Flights gs-sim ran, for a suite to check that it did.
 static var flown := 0
 
 

@@ -1,6 +1,6 @@
 extends RefCounted
 ## `sv_rust_tick` (default on): parts of the server tick run in gs-sim's GSSimWorld: flashlights, weapon turns
-## (fc_rust_weapons.gd), hitscan damage (fc_rust_shots.gd), objective players (fc_objective_feed.gd).
+## (fc_rust_weapons.gd), hitscan damage (fc_rust_shots.gd), objective players (GSSimFcObjectives).
 ## A player whose script is not FcPlayer keeps the script for all (logged once).
 
 const FcPlayerGate := preload("fc_player_walk_gate.gd")
