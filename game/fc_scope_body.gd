@@ -5,9 +5,6 @@ extends RefCounted
 
 const CHANNEL := &"fc.scope"
 
-## GSWeaponScopeView.FULL: the scope fills the screen. (The view model's own `scope_mode` int.)
-const FULL_SCOPE := 2
-
 ## On everywhere. On, the lens view keeps the gun and arms drawn and grows the gun about the eye until its own ocular is the
 ## lens, so a scoped player still sees the weapon. Off, the lens view hides the gun and arms and draws a bare circle.
 static var body := default_body(OS.has_feature("web"))
@@ -21,21 +18,15 @@ static func default_body(_web: bool) -> bool:
 	return true
 
 
-## Gives [param model] this machine's scope-body choice; a view model without the setting (an older fc-weapons) is left alone. A scoped lens view that wants the body but cannot draw it (the weapon's
-## own scope style has no `ocular`: a 6x Scope attachment on a gun that has no scope of its own) would hide the gun and arms behind a bare lens circle, so that view is the full-screen scope instead
-## (logged once per style at info level: it is the design, not a fault).
-static func apply(model: Object) -> void:
-	if model == null or not &"scope_body" in model:
-		return
-	model.set(&"scope_body", body)
-	if body and model.has_method(&"scope_body_active") and model.call(&"is_scoped") and model.call(&"scope_is_lens") \
-			and not model.call(&"scope_body_active"):
-		model.set(&"scope_mode", FULL_SCOPE)
-		var style: Dictionary = model.call(&"scope_style")
-		var key := str(style.hash())
-		if not _warned.has(key):
-			_warned[key] = true
-			GSLog.info(CHANNEL, "scoped lens view with no scope body (no ocular in the scope style): full-screen scope instead", {"style": str(style)})
+## Told by GSSimFcHands (which gives each view model [member body]) when a scoped lens view wants the gun's own scope but its
+## style has no `ocular` (a 6x Scope attachment on a gun with no scope of its own): that view is the full-screen scope, as
+## a bare lens would hide the gun and arms. Logged once per style at info level: it is the design, not a fault.
+static func tell_full_screen(model: Object) -> void:  # hot-script: hook called when a bare lens view starts, not per frame
+	var style: Dictionary = model.call(&"scope_style")
+	var key := str(style.hash())
+	if not _warned.has(key):
+		_warned[key] = true
+		GSLog.info(CHANNEL, "scoped lens view with no scope body (no ocular in the scope style): full-screen scope instead", {"style": str(style)})
 
 
 ## Registers `cl_scope_body` on [param local] (a GSConsoleLocal).

@@ -3,36 +3,12 @@ extends "fc_player_sim.gd"
 
 ## Sway, bob and the aim, for the hands under the camera. The pose's own camera punch (`view_punch`) is not added to the camera: the camera's recoil is
 ## FcRecoilView's, exactly the bullet's offset, so the crosshair is where the shots go (fc-hitreg-vertical-1).
+# native-twin: GSSimFcHands.view_model
 func _present_view_model(drawn: GSFpsState) -> void:
-	_aim_fov_scale = 1.0
-	_view_fov_scale = 1.0
-	_scope_breath = Vector2.ZERO
-	if weapons == null or weapons.view_model() == null:
-		return
+	_port_hands.view_model(self, drawn)
 
-	var view_model := weapons.view_model()
-	# Nothing in the hands of somebody who is dead, watching someone else, or seen from behind.
-	view_model.visible = is_alive() and camera.current and not third_person and not chase_view and not hands_covered
 
-	weapons.drive_view(
-		Vector2(drawn.yaw, drawn.pitch),
-		drawn.horizontal_speed(),
-		drawn.is_grounded(),
-		drawn.is_crouched(),
-		0.0 if drawn.is_wall_running() else NAN
-	)
-
-	# Aiming down: the hands come up, and the lens zooms by what the weapon's art says,
-	# from the player's own field of view so a zoom never compounds. Dead or watching
-	# somebody else, nobody is aiming.
-	var hands := view_model
-	if hands != null:
-		hands.aim(aim_held and is_alive() and camera.current)
-		FcScopePrefs.apply(hands)
-		FcScopeBody.apply(hands)
-		_aim_fov_scale = hands.aim_fov_scale()
-		_view_fov_scale = hands.view_fov_scale()
-		_scope_breath = Vector2.ZERO if sway_moves_aim else hands.scope_breath_angles()
+static var _port_hands: Object = FcSideLoops.make_native(&"GSSimFcHands", &"view_model")
 
 
 ## A replay camera (kill view, final killcam) is on screen. It poses bodies where they were; a bubble follows the live

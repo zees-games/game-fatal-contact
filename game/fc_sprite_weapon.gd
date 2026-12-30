@@ -8,7 +8,9 @@ const FcWeaponIcons := preload("fc_weapon_icons.gd")
 enum Mode { VIEW, HELD }
 
 var mode: Mode = Mode.VIEW
-var _shown: StringName = &""
+## The weapon and sprite style drawn; gs-sim compares them each frame and calls [method show_weapon] on a change.
+var _shown_id: StringName = &""
+var _shown_style: Variant = null
 
 
 static func make(p_mode: Mode) -> Variant:
@@ -37,10 +39,10 @@ func set_alive(alive: bool) -> void:
 
 ## Draws weapon [param id]; hidden when the set has no sprite for it.
 func show_weapon(id: StringName) -> void:
-	var key := StringName("%s/%s" % [id, FcWeaponIcons.shared.style])
-	if key == _shown:
+	if _shown_style != null and id == _shown_id and FcWeaponIcons.shared.style == _shown_style:
 		return
-	_shown = key
+	_shown_id = id
+	_shown_style = FcWeaponIcons.shared.style
 	var tex := FcWeaponIcons.shared.icon_set().texture_for(id)
 	texture = tex
 	visible = tex != null

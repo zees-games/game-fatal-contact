@@ -179,6 +179,7 @@ func _scope_bodies() -> void:
 	var unequipped: Array[String] = []
 	var bare: Array[String] = []  # scoped weapons whose gun is hidden under the scope
 	var scoped := 0
+	var hands: Object = ClassDB.instantiate(&"GSSimFcHands")
 	for id: StringName in rows:
 		var view := AwViewModel.new()
 		view.show_arms = false
@@ -194,7 +195,7 @@ func _scope_bodies() -> void:
 			view.aim(true)
 			for _i in 80:
 				view._process(0.02)
-				FcScopeBody.apply(view)
+				hands.scope_body(view, FcScopeBody)
 			if not (view.is_scoped() and view.scope_body_active() and view._animated.visible):
 				bare.append(String(id))
 		view.queue_free()

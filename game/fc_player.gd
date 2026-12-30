@@ -112,7 +112,7 @@ func replay_gun(id: StringName) -> void:
 			var _drawn: GSResult = held.equip(art)
 		else:
 			held.clear()
-		_tick_held()
+		held.set_ticking(not _held_thin)
 	var def := arsenal.current_def() if arsenal != null and not mirrored else null
 	if id == (mirror_weapon if mirrored else (def.id if def != null else &"")):
 		_present_fitting(id)

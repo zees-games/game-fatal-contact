@@ -285,22 +285,6 @@ func attachment(point: StringName) -> Node3D:
 ## ([member mirror_weapon], the counter); a player this machine simulates — an offline
 ## bot, or everybody on a listen server — from its own rig. Drawing the second from a
 ## counter as well is what keeps both on one code path.
-## The optional flat held sprite (`cl_weapon_sprites 1`), on the hand the model hangs from.
-func _present_held_sprite(id: StringName) -> void:
-	if not FcWeaponIcons.shared.sprites:
-		if _held_sprite != null:
-			_held_sprite.queue_free()
-			_held_sprite = null
-		return
-	if _held_sprite == null:
-		var hand := attachment(&"right_hand")
-		if hand == null:
-			return
-		_held_sprite = FcSpriteWeapon.make(FcSpriteWeapon.Mode.HELD)
-		hand.add_child(_held_sprite)
-	_held_sprite.show_weapon(id)
-	_held_sprite.visible = _held_sprite.visible and is_alive() and not beyond_figure
-
 ## [param remote]: a body this client only draws, whose gun build may wait for [method held_equip_allowed].
 # native-twin: GSSimFcHeld.present
 func _present_held(remote: bool = false) -> void:
@@ -335,12 +319,6 @@ var _fore_node: Node3D = null
 # native-twin: GSSimFcHeld.follow_fore_end
 func _follow_fore_end(reloading: bool) -> void:
 	held_side().follow_fore_end(self, reloading)
-
-
-## Runs or stops the held gun's own frame. A stopped gun still builds a model put off by the frame's build budget or
-## still on its way with a late addon group (fc-weapons API 92).
-func _tick_held() -> void:
-	held.set_ticking(not _held_thin)
 
 
 ## Draws the attachments of the held gun [param id] when they are not the ones already on it.
