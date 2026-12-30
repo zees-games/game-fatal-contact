@@ -1,6 +1,6 @@
 extends RefCounted
 ## The rest of a moving or fighting player's tick after its controller, in gs-sim (
-## see docs/native-server-tick.md): [code]GSSimRosterTurn[/code] does FcGame's [code]_finish_batched_player[/code] for a player whose
+## see docs/native-server-tick.md): [code]GSSimRosterTurn[/code] does what `GSSimFcPlayersCall` runs through `GSSimFcWholeTurn` for a player whose
 ## weapon turn gs-sim takes. A turn it does not know it leaves untouched, and the script finishes that player.
 
 const FcNativePhases := preload("fc_native_phases.gd")

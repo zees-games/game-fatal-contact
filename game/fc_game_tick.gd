@@ -1,5 +1,5 @@
 @tool
-extends "fc_game_players_call.gd"
+extends "fc_game_input.gd"
 
 const FcToyPeople := preload("fc_toy_people.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
@@ -89,19 +89,25 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 		_batch_pairs.resize(n)
 	_arm_roster_passes()
 	_head_ids = ids
-	if not _players_call_ready():
-		return
+	# gs-player-controller's one call over every live player, made and hooked by gs-sim.
+	if _ctl_batch == null:
+		_ctl_batch = FcNativeTick.make_players()
+		if _ctl_batch == null:
+			return
+		_ctl_controllers = _ctl_batch.controllers
+		_players_call = GSNativeHooks.make(&"GSSimFcPlayersCall", "server players do not tick")
 	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
 	# native-twin: GSSimRosterFill.pairs
 	_roster_fill.ready(INPUT_KEYS).pairs(commands, ids, _NO_PAIR, _batch_pairs)
-	_tick_players_call(delta, hull_world, shots, ids, knife_charge, surfing, _tick_events, fine)
+	if _players_call != null:
+		_players_call.tick(self, delta, hull_world, shots, ids, knife_charge, surfing, _tick_events, fine)
 	t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
 	_flush_posts(shots)
 	t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
 	_tick_walks.close_batch(_tick_events, ids, _players, FcNativeTick.rows_dispatch(), _motor_batch, FcHullGrid, FcFrameProbe, fine, t_tb)
 
 
-## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
+## Which roster-wide native passes `GSSimFcPlayersCall` runs after this tick's first motor finish.
 func _arm_roster_passes() -> void:
 	_head_due = _native_tick_on
 	if _native_tick_on:

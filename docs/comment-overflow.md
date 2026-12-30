@@ -207,9 +207,6 @@ The rest of long code comments, moved here so that each comment in the code stay
 
 - Whether combat is held: the round is waiting to go live with everyone...: The client reads the state MATCH told it.
 
-## `game/fc_game_players_call.gd`
-
-
 ## `game/fc_game_unlag.gd`
 
 - gs-combat's rewind: every other living player, put where they were at...: The shooter drew them alive, and they were; the kill landed in the one interpolation delay and round trip that shooter could not see yet, or earlier in this same tick's shot loop. Skipping everybody dead now made the first shot the server processed win: a second shooter's hit drawn on a live target was lost (the hosted hitreg suite's 11 of 12, `skipped={id:"dead"}`).
