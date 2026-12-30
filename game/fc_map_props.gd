@@ -28,8 +28,8 @@ const PER_STEP := 8
 
 var field: GSPropPhysField = null
 var game: Node = null
-## Called after each of the authority's steps: the network side ([FcNetProps]).
-var after_step := Callable()
+## The network side ([FcNetProps]), whose sends gs-sim paces after each of the authority's steps.
+var net_side: Object = null
 var _gather: Object = null
 var _players := []
 var _radii := PackedFloat64Array()

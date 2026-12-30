@@ -489,7 +489,7 @@ func _test_a_shot_is_drawn() -> void:
 	var aim := Vector3(1.0, 0.0, 0.2).normalized()
 	var wall := eye + aim * 10.0
 	await _walls_for_a_shot(wall, aim)
-	p.present(0.016, eye, aim)
+	_present(p, 0.016, eye, aim)
 	p.on_used(_outcome(eye, aim, [wall]))
 
 	var flash: Variant = drawn.get(&"muzzle_flash")
@@ -530,7 +530,7 @@ func _test_a_shot_is_drawn() -> void:
 	# Straight up is parallel to the up vector `facing` hands `looking_at`: still the ceiling.
 	drawn.clear()
 	var up := Vector3.UP
-	p.present(0.016, eye, up)
+	_present(p, 0.016, eye, up)
 	p.on_used(_outcome(eye, up, [Vector3(0.0, 5.0, 0.0)]))
 	_check(
 		_projects_along(drawn.get(&"bullet_hole"), up),
@@ -540,7 +540,7 @@ func _test_a_shot_is_drawn() -> void:
 	drawn.clear()
 	var dead := Transform3D.IDENTITY
 	dead.origin = Vector3(3.0, 0.0, 0.0)
-	p.present(0.016, eye, aim)
+	_present(p, 0.016, eye, aim)
 	p.on_died(dead)
 	_check(drawn.get(&"death_burst") is Node3D, "and a death bursts (%s)" % str(drawn.get(&"death_burst")))
 	var burst: Variant = drawn.get(&"death_burst")
@@ -576,7 +576,7 @@ func _test_blood() -> void:
 	_check(p.blood.decals.blood_count() == 0, "a prop bleeds nothing")
 	p.on_body_hit(npc, chest, eye)
 	_check(p.blood.decals.blood_count() == 1, "gore on: a hit body splatters the wall behind it (%d)" % p.blood.decals.blood_count())
-	p.present(0.016, eye, Vector3.FORWARD)
+	_present(p, 0.016, eye, Vector3.FORWARD)
 	p.on_map_changed(&"dm_box")
 	_check(p.blood.decals.blood_count() == 0, "a map change clears the blood")
 

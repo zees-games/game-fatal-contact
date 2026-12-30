@@ -7,12 +7,12 @@ func _test_shake_is_computed_not_applied() -> void:
 	_check(p.camera_shake() == Vector3.ZERO, "nothing is shaking to start with")
 
 	p.on_hurt(40.0)
-	p.present(0.016, Vector3.ZERO, Vector3.FORWARD)
+	_present(p, 0.016, Vector3.ZERO, Vector3.FORWARD)
 	_check(p.camera_shake() != Vector3.ZERO, "being hurt produces a displacement")
 
 	# The accessibility half, and the reason it is read every frame rather than at boot.
 	p.settings.set_value(&"shake_scale", 0.0)
-	p.present(0.016, Vector3.ZERO, Vector3.FORWARD)
+	_present(p, 0.016, Vector3.ZERO, Vector3.FORWARD)
 	_check(
 		p.camera_shake() == Vector3.ZERO,
 		"a scale of zero is exactly zero on the very next frame, not merely small"
@@ -21,7 +21,7 @@ func _test_shake_is_computed_not_applied() -> void:
 
 	p.settings.set_value(&"shake_scale", 1.0)
 	p.on_spawned()
-	p.present(0.016, Vector3.ZERO, Vector3.FORWARD)
+	_present(p, 0.016, Vector3.ZERO, Vector3.FORWARD)
 	_check(
 		p.camera_shake() == Vector3.ZERO,
 		"and respawning clears whatever the last life was still shaking about"

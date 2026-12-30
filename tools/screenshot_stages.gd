@@ -348,10 +348,19 @@ func _stage_muzzle(id: StringName, arm_hands: Callable, hold: Callable) -> void:
 
 # --- --fx -------------------------------------------------------------------
 
+## One frame of [param p] seen from [param eye] along [param forward], in the client frame's order (gs-sim runs it in a match).
+func _present(p: FcPresentation, delta: float, eye: Vector3, forward: Vector3) -> void:
+	p.audio.listener_position = eye
+	p.fx.viewer_position = eye
+	p.fx.viewer_forward = forward
+	p.fx.advance(delta)
+	p.blood.advance(delta)
+
+
 ## A death at [param at], its two emitters (drops and mist) slowed so a frame catches the burst.
 func _fx_death(presentation: FcPresentation, at: Vector3, eye: Vector3, aim: Vector3, step_first: bool) -> void:
 	if step_first:
-		presentation.present(0.016, eye, aim)
+		_present(presentation, 0.016, eye, aim)
 	presentation.on_died(Transform3D(Basis.IDENTITY, at))
 	for particles in presentation.fx.find_children("*", "CPUParticles3D", true, false):
 		if particles.name in [&"Drops", &"Mist"]:
@@ -371,7 +380,7 @@ func _fx_fire(presentation: FcPresentation, trace: GSTraceFlat, eye: Vector3, ai
 		# and the flash from the last. One shot per frame's budget, as a client fires one
 		# a tick: six in one frame is over gs-fx's budget and the last are refused.
 		for i in range(6):
-			presentation.present(0.016, eye, aim)
+			_present(presentation, 0.016, eye, aim)
 			var angle := float(i) * 1.1
 			var spread := side * sin(angle) * 0.012 * i + Vector3.UP * cos(angle) * 0.012 * i
 			var dir := (aim + spread).normalized()
@@ -472,7 +481,7 @@ func _stage_fx(map: FcMap, id: StringName, eye: Vector3, aim_at: Vector3) -> voi
 				for i in range(5):
 					var chest := wall - aim * 1.0 + side * (float(i) - 2.0) * 0.45 + Vector3.UP * (-0.3 + 0.3 * float(i % 3))
 					presentation.on_body_hit(victim, chest, eye)
-				presentation.present(0.016, eye, aim)
+				_present(presentation, 0.016, eye, aim)
 				print("fx: %d splatters" % presentation.blood.decals.blood_count()),
 			"wait": 4,
 		},

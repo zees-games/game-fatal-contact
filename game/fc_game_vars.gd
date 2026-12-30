@@ -10,7 +10,6 @@ const FcNativePhases := preload("fc_native_phases.gd")
 const FcOwnTick := preload("fc_own_tick.gd")
 const FcShotStats := preload("fc_shot_stats.gd")
 const FcActivityLane := preload("fc_activity_lane.gd")
-const FcPlayerPass := preload("fc_player_pass.gd")
 const FcRosterFill := preload("fc_roster_fill.gd")
 const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
@@ -304,9 +303,7 @@ var _roster: Array[FcPlayer] = []
 var _roster_ids := PackedInt64Array()
 ## The players' last-active column: the batched loop's activity notes in one gs-sim call.
 var _activity := FcActivityLane.new()
-## The players' pre-motor pass: body gate and ladder wish for the roster in one gs-sim call.
-var _player_pass := FcPlayerPass.new()
-## That call's rows filled from the players' own objects , its input hook, and whether an idle row skips it.
+## The players call's rows filled from the players' own objects, its input hook, and whether an idle row skips it.
 var _roster_fill := FcRosterFill.new()
 var _pc_input_fn := Callable()
 var _pc_rest := false

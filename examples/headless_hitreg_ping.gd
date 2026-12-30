@@ -633,7 +633,7 @@ func _target_move(index: int) -> Vector2:
 	return Vector2(1.0 if (index / 30) % 2 == 0 else -1.0, -1.0 if _as_played else 0.0)
 
 
-## How far the drawn body is squeezed down by its stance: [method FcPlayer.fit_hitboxes_to_stance]'s factor.
+## How far the drawn body is squeezed down by its stance: [method FcPlayer.fit_hitboxes_to_crouch]'s factor.
 static func _stance_scale(player: FcPlayer) -> float:
 	var t := player.controller.tunables
 	return lerpf(1.0, FcPlayerTunables.crouch_zone_ratio(t.stand_height, t.crouch_height), clampf(player.controller.state.crouch_fraction, 0.0, 1.0))

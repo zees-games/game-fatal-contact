@@ -389,7 +389,6 @@ game/fc_player_net.gd::forget_rollbacks::hot_gdscript	1
 game/fc_player_net.gd::is_replay::hot_gdscript	4
 game/fc_player_net.gd::shot_tick_of::hot_gdscript	5
 game/fc_player_net.gd::tune_teleport::hot_gdscript	2
-game/fc_player_pass.gd::tally_native::hot_gdscript	2
 game/fc_player_render_state.gd::set_replay_on_screen::hot_gdscript	6
 game/fc_player_row.gd::available::hot_gdscript	4
 game/fc_player_row.gd::gate_moved::hot_gdscript	4
@@ -402,8 +401,6 @@ game/fc_player_row.gd::push_vitals::hot_gdscript	4
 game/fc_player_row.gd::push_weapon::hot_gdscript	7
 game/fc_player_row.gd::release::hot_gdscript	26
 game/fc_player_row_vars.gd::_row_drop::hot_gdscript	1
-game/fc_player_sim.gd::fit_hitboxes_to_stance::hot_gdscript	2
-game/fc_player_sim.gd::shot_fx_trace::hot_gdscript	7
 game/fc_player_sim.gd::tick_post_head::hot_gdscript	2
 game/fc_player_stack.gd::_adopt_match_sides::hot_gdscript	10
 game/fc_player_stack.gd::_connect_game::hot_gdscript	4
@@ -452,7 +449,6 @@ game/fc_presentation_vars_and_frame.gd::bed_for::hot_gdscript	8
 game/fc_presentation_vars_and_frame.gd::camera_roll::hot_gdscript	1
 game/fc_presentation_vars_and_frame.gd::camera_shake::hot_gdscript	1
 game/fc_presentation_vars_and_frame.gd::facing::hot_gdscript	3
-game/fc_presentation_vars_and_frame.gd::present::hot_gdscript	5
 game/fc_presentation_vars_and_frame.gd::remote_shot::hot_gdscript	5
 game/fc_presentation_vars_and_frame.gd::share_shots::hot_gdscript	3
 game/fc_presentation_vars_and_frame.gd::swallows_input::hot_gdscript	5
@@ -495,7 +491,6 @@ game/fc_projectile_view.gd::drawn_count::hot_gdscript	1
 game/fc_projectile_view.gd::warm::hot_gdscript	2
 game/fc_recoil_view.gd::kick::hot_gdscript	4
 game/fc_recoil_view.gd::offset::hot_gdscript	1
-game/fc_recoil_view.gd::step::hot_gdscript	6
 game/fc_ride_source.gd::begin_tick::hot_gdscript	1
 game/fc_sim_host.gd::_arg::hot_gdscript	3
 game/fc_sim_host.gd::_profiler_args::hot_gdscript	2

@@ -123,6 +123,8 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 		node.world.io.move_fn = node._move
 		var _dropped := Teleports.drop_picky(game.map, node.world.volumes.nodes)
 	node.add_child(node.world)
+	if not node.is_authority:  # its clock runs on between the host's messages; the sim steps the authority's
+		node.add_child(ClassDB.instantiate(&"GSSimFcMapClock"))
 	node.own_filtered_hurts(game.map.mechanics)
 	node.transport.flush_on(node.world.io)
 	use_rules.attach(node.world)
@@ -219,20 +221,6 @@ func _damage(body, amount: float, _kind: String, _attacker) -> void:
 	var damage := GSDamage.make(0, int(body), amount, game.combat.damage_type(FcContent.DAMAGE_WORLD))
 	damage.tick = game._tick
 	game.combat.apply_damage(damage)
-
-
-## A client's mirror ticks with the physics clock between the host's messages.
-func _ready() -> void:
-	# Only a client mirrors the clock; the authority's world is stepped by the sim.
-	set_physics_process(not is_authority)
-
-
-# hot-script: one call into the map IO clock, which only works when an output is due
-func _physics_process(_delta: float) -> void:
-	if not is_authority and world != null:
-		var since := GSFrameCost.now()
-		world.io.advance(1)
-		GSFrameCost.add(&"arena.map_io", since)
 
 
 func add_peer(peer: int) -> void:

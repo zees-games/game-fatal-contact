@@ -21,16 +21,6 @@ const NATIVE_CLASS := &"GSSimDeathEyes"
 const HIDDEN_BONES: Array[String] = ["Neck", "Head"]
 
 
-## Shrinks [member bone] for the skin alone: the skeleton puts a modifier's poses back once it has drawn, so the ragdoll
-## and the eye riding the head read the head at full size.
-class HideHead extends SkeletonModifier3D:
-	var bone := -1
-
-	# hot-script: one bone write a frame on your own body, for the death cam's length.
-	func _process_modification_with_delta(_delta: float) -> void:
-		get_skeleton().set_bone_pose_scale(bone, Vector3.ONE * 0.001)
-
-
 var headshot := false
 
 var _anchor: Node3D = null
@@ -41,7 +31,9 @@ var _before := Transform3D.IDENTITY
 var _last := Transform3D.IDENTITY
 var _step := 0
 var _camera: Camera3D = null
-var _hider: HideHead = null
+## gs-sim's `GSSimHideHead`: shrinks the bone for the skin alone. The skeleton puts a modifier's poses back once it has
+## drawn, so the ragdoll and the eye riding the head read the head at full size.
+var _hider: SkeletonModifier3D = null
 ## Meshes kept off your screen: each to its `[visible, cast_shadow]` from before.
 var _hidden: Dictionary = {}
 var _near_was := 0.0
@@ -180,7 +172,8 @@ func stop() -> void:
 		var skeleton := _hider.get_parent() as Skeleton3D
 		skeleton.remove_child(_hider)
 		# A body at rest writes no pose: without one the skin stays as it was last drawn.
-		skeleton.set_bone_pose_scale(_hider.bone, skeleton.get_bone_pose_scale(_hider.bone))
+		var bone: int = _hider.get(&"bone")
+		skeleton.set_bone_pose_scale(bone, skeleton.get_bone_pose_scale(bone))
 		_hider.queue_free()
 	_hider = null
 	for key: Variant in _hidden:
@@ -206,9 +199,9 @@ func _hide_bone(skeleton: Skeleton3D) -> void:
 	for bone_name in HIDDEN_BONES:
 		var bone := skeleton.find_bone(bone_name)
 		if bone >= 0:
-			_hider = HideHead.new()
+			_hider = ClassDB.instantiate(&"GSSimHideHead")
 			_hider.name = "HideHead"
-			_hider.bone = bone
+			_hider.set(&"bone", bone)
 			skeleton.add_child(_hider)
 			return
 

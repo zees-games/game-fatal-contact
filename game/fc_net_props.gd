@@ -18,6 +18,7 @@ var bridge: Object = null
 var _field: GSPropPhysField = null
 var _epoch := 0
 var _news := 0
+## Server: steps left to the next send of moves, counted down by gs-sim after each step.
 var _wait := 0
 ## Client: what was said since the last whole state, and the field it was given to.
 var _told: Array[PackedByteArray] = []
@@ -52,19 +53,9 @@ func _on_built() -> void:
 		_state(0)
 		return
 	_field.send = _send
-	props.after_step = _stepped
+	props.net_side = self
 	var _on: int = props.was_reset.connect(_state.bind(0))
 	_state(0)
-
-
-# hot-script: hook of the network into the props' step: the send rate, then one native pack
-## Server, after each step.
-func _stepped() -> void:
-	_wait -= 1
-	if _wait <= 0:
-		var rate: int = maxi(1, int(bridge.net.config.snapshot_rate))
-		_wait = maxi(1, roundi(float(bridge.game.tick_rate) / rate))
-		_field.publish()
 
 
 ## Server: a peer that joins.

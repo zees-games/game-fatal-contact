@@ -5,6 +5,7 @@ extends RefCounted
 ## Presentation only: added where the camera is written, never to the command. Fed by the rig's used signal, which is silent while a correction replays, so a reconciliation never kicks twice.
 
 ## cl_recoil_view: multiplies the drawn kick. 0 keeps the crosshair still (the bullets still climb), 1 is the profile's.
+## Read by gs-sim (GSSimFcRecoil.step), which settles the kick each frame and drops a dead player's.
 static var scale: float = 1.0
 
 ## Most pitch the burst may pile up, in degrees.
@@ -23,17 +24,6 @@ func kick(outcome: GSWeaponOutcome) -> void:
 		return
 	_recoil.max_pitch = max_pitch
 	_recoil.kick_outcome(outcome)
-
-
-## Settles by delta seconds and returns the offset to add to the camera (x pitch up, y yaw, degrees).
-## A dead player's kick is dropped.
-func step(delta: float, alive: bool = true) -> Vector2:
-	if not alive:
-		clear()
-		return Vector2.ZERO
-	_recoil.advance(delta)
-	var shown := _recoil.offset() * clampf(scale, 0.0, 5.0)
-	return shown if shown.is_finite() else Vector2.ZERO
 
 
 func offset() -> Vector2:

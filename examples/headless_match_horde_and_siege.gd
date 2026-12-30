@@ -661,7 +661,6 @@ const SPACE_QUERY_FILES := {
 	"game/fc_player.gd": "client",
 	"game/fc_player_build.gd": "client",
 	"game/fc_player_state.gd": "client",
-	"game/fc_player_sim.gd": "client",
 	"game/fc_presentation_vars_and_frame.gd": "client",
 	"game/fc_touch.gd": "client",
 	"game/fc_vehicle_client.gd": "client",

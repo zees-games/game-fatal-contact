@@ -218,8 +218,7 @@ func gate_moved() -> void:
 	var _w: bool = _table.write_gate(slot, 0, 1.0, 0.0, -1, 0)
 
 
-## The health node's protection, written when it is not what was written last: on its signal, and
-## each tick for a node that has none (plain fields, set anywhere).
+## The health node's protection, written when it is not what was written last: on its signal.
 func push_guard() -> void:
 	var on := _health.invulnerable
 	var until := _health.invulnerable_until_tick

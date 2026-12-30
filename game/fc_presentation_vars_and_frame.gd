@@ -4,15 +4,6 @@ const FcLoadTimeline := preload("fc_load_timeline.gd")
 const FcGrenadeSounds := preload("fc_grenade_sounds.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 
-## Once a frame, with where the camera is and which way it is looking.
-func present(delta: float, eye: Vector3, forward: Vector3) -> void:
-	audio.listener_position = eye
-	fx.viewer_position = eye
-	fx.viewer_forward = forward
-	fx.advance(delta)
-	blood.advance(delta)
-
-
 ## The camera offset to add this frame, which the rig applies and this does not. gs-spectate's
 ## rule: it computes a transform and touches no camera. One implementation then serves the play rig,
 ## a spectator's, and a headless suite with no camera at all.

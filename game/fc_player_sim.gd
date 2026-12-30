@@ -5,26 +5,8 @@ extends "fc_player_body.gd"
 
 ## Squeezes the hit zones down with the body: a crouched player is drawn about a quarter lower, and an unscaled head zone
 ## floated above the crouched head, so a shot at the drawn head landed on the chest. Heights (and capsule lengths) scale,
-## widths do not, and the feet stay on the ground.
-func fit_hitboxes_to_stance() -> void:
-	if controller != null:
-		fit_hitboxes_to_crouch(controller.state.crouch_fraction)
-
-## Where a drawn shot meets this player, for fc-weapons' spark ray (AwShotFx.body_trace, fc-weapons API 51, through FcClient.shot_body_trace): the server's
-## hit zones, never the movement capsule (0.305 m against a 0.229 m torso), so a spark on the body means the server's
-## shot can hit it. Empty when the ray passes between the zones or there are no zones to ask.
-func shot_fx_trace(from: Vector3, dir: Vector3, reach: float) -> Dictionary:  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-	if hitboxes == null or not hitboxes.enabled:
-		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-	# A drawn remote body is never ticked here, so its zones stayed standing while the body crouched: the spark (and the
-	# hit marker) landed above a crouched head the server's fitted zones miss (hosted hitreg, 1 tap in 20).
-	fit_hitboxes_to_stance()
-	var hit := hitboxes.intersect_ray(from, dir.normalized(), reach)
-	if not hit.ok():
-		return {}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-	return {"position": hit.point, "normal": hit.normal}  # perf-lint: allow all once per fired shot; fc-weapons arsenal is an untyped addon object probed with has_method for pin skew
-
-## The zones fitted to [param crouch] (0 standing, 1 crouched): the present stance, or the one a rewound shot was drawn at.
+## widths do not, and the feet stay on the ground. [param crouch] (0 standing, 1 crouched) is the present stance, or the
+## one a rewound shot was drawn at.
 # native-twin: GSSimOwnTick.fit_zones
 func fit_hitboxes_to_crouch(crouch: float) -> void:
 	FcOwnTick.native.fit_zones(self, crouch)

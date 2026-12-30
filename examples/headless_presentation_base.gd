@@ -66,14 +66,23 @@ func _make(console: bool = true) -> FcPresentation:
 	return p
 
 
+## One frame of [param p] seen from [param eye] along [param forward], in the client frame's order (gs-sim runs it in a match).
+func _present(p: FcPresentation, delta: float, eye: Vector3, forward: Vector3) -> void:
+	p.audio.listener_position = eye
+	p.fx.viewer_position = eye
+	p.fx.viewer_forward = forward
+	p.fx.advance(delta)
+	p.blood.advance(delta)
+
+
 ## Gore is on by default, and off live (no restart) takes the blood and nothing else.
 func _check_gore_toggle(p: FcPresentation, eye: Vector3, aim: Vector3, dead: Transform3D, drawn: Dictionary) -> void:
 	_check(p.settings.get_bool(&"gore", false) and p.settings.schema.has(&"gore"), "gore is declared and on by default")
 	p.settings.set_value(&"gore", false)
 	drawn.clear()
-	p.present(0.016, eye, aim)
+	_present(p, 0.016, eye, aim)
 	p.on_died(dead)
-	p.present(0.016, eye, aim)
+	_present(p, 0.016, eye, aim)
 	var _slab_back := _slab(Vector3(0.0, 0.0, -5.0), aim)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -372,7 +381,7 @@ func _test_decals_need_a_surface(p: FcPresentation, eye: Vector3, aim: Vector3) 
 	var air := eye + aim * 60.0
 	for draws in [false, true]:
 		drawn.clear()
-		p.present(0.016, eye, aim)
+		_present(p, 0.016, eye, aim)
 		p.on_used(_outcome(eye, aim, [air]), draws)
 		_check(drawn.get(&"bullet_hole") == &"no_surface", "a shot into open air makes no hole (weapon_draws %s)" % draws, str(drawn.get(&"bullet_hole")))
 		_check(drawn.get(&"impact_spark") == null, "and no spark floats there either (weapon_draws %s)" % draws)

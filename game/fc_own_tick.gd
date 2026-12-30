@@ -11,7 +11,7 @@ const FcWeaponCensus := preload("fc_weapon_census.gd")
 
 ## A player whose script overrides one of these ticks through its own functions, so the override runs.
 const HOOKS: PackedStringArray = ["simulate_tick", "tick_pre", "body_delta", "tick_post_head", "_post_head", "_post_tail",
-	"fit_hitboxes_to_stance", "fit_hitboxes_to_crouch", "tick_idle_row", "tick_weapons"]
+	"fit_hitboxes_to_crouch", "tick_idle_row", "tick_weapons"]
 
 ## gs-sim's [code]GSSimOwnTick[/code]. The game needs it: there is no script tick behind it.
 static var native: Object = setup()

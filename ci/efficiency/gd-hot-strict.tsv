@@ -145,7 +145,6 @@ game/fc_loadout_guard.gd::ensure_armed::unported_gdscript	18
 game/fc_loadout_identity.gd::is_durable::unported_gdscript	1
 game/fc_loadout_identity.gd::seat_key::unported_gdscript	1
 game/fc_map_edit.gd::shown::unported_gdscript	8
-game/fc_map_io.gd::_physics_process::unported_gdscript	4
 game/fc_map_layer.gd::pads::unported_gdscript	2
 game/fc_map_layer.gd::patched::unported_gdscript	9
 game/fc_map_layer.gd::script::unported_gdscript	1

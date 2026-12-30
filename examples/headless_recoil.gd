@@ -105,27 +105,32 @@ func _outcome(pitch: float, yaw: float) -> GSWeaponOutcome:
 	return o
 
 
+## The view settled by one frame, as gs-sim's client frame does it: the offset the camera adds.
+func _step(view: Object, delta: float, alive := true) -> Vector2:
+	return ClassDB.instantiate(&"GSSimFcRecoil").step(view, delta, alive)
+
+
 func _test_view() -> void:
 	_entered += 1
 	print("== the camera climbs with a burst and settles")
 	FcRecoilView.scale = 1.0
 	var v := FcRecoilView.new()
-	_check(v.step(0.016) == Vector2.ZERO, "a fresh view is still")
+	_check(_step(v, 0.016) == Vector2.ZERO, "a fresh view is still")
 	for _i in 10:
 		v.kick(_outcome(0.7, 0.1))
-		v.step(1.0 / 10.0)
+		_step(v, 1.0 / 10.0)
 	var up := v.offset().x
 	_check(up > 1.5, "ten shots climb the view", "%.2f" % up)
 	for _i in 120:
-		v.step(1.0 / 60.0)
+		_step(v, 1.0 / 60.0)
 	_check(v.offset().length() < 0.01, "and it settles after two seconds", str(v.offset()))
 	var a := FcRecoilView.new()
 	var b := FcRecoilView.new()
 	a.kick(_outcome(2.0, 0.0))
 	b.kick(_outcome(2.0, 0.0))
-	a.step(0.5)
+	_step(a, 0.5)
 	for _i in 5:
-		b.step(0.1)
+		_step(b, 0.1)
 	_check(is_equal_approx(a.offset().x, b.offset().x), "settling is frame-rate independent", "%.4f vs %.4f" % [a.offset().x, b.offset().x])
 	a.kick(null)
 	a.kick(GSWeaponOutcome.new())
@@ -134,7 +139,7 @@ func _test_view() -> void:
 	for _i in 100:
 		big.kick(_outcome(5.0, 0.0))
 	_check(big.offset().x <= big.max_pitch + 0.001, "the climb is capped", str(big.offset().x))
-	big.step(0.016, false)
+	_step(big, 0.016, false)
 	_check(big.offset() == Vector2.ZERO, "dying drops the kick")
 	_finished += 1
 
@@ -228,7 +233,7 @@ func _test_crosshair() -> void:
 	var climb := 0.0
 	for _i in 90:
 		# The frame drawn just before this tick's shot: what the player aims with.
-		var shown := p.recoil_view.step(dt)
+		var shown: Vector2 = _step(p.recoil_view, dt)
 		var w := GSWeaponCommand.new()
 		w.buttons = GSWeaponCommand.BUTTON_ATTACK
 		var c := GSFpsCommand.new()
@@ -259,14 +264,14 @@ func _test_cvar() -> void:
 	var v := FcRecoilView.new()
 	v.kick(_outcome(2.0, 0.0))
 	FcRecoilView.scale = 0.0
-	_check(v.step(0.0) == Vector2.ZERO, "0 keeps the crosshair still")
+	_check(_step(v, 0.0) == Vector2.ZERO, "0 keeps the crosshair still")
 	FcRecoilView.scale = 0.5
-	var half := v.step(0.0).x
+	var half: float = _step(v, 0.0).x
 	FcRecoilView.scale = 1.0
-	var full := v.step(0.0).x
+	var full: float = _step(v, 0.0).x
 	_check(is_equal_approx(half * 2.0, full) and full > 1.9, "0.5 halves it", "%.2f %.2f" % [half, full])
 	FcRecoilView.scale = 99.0
-	_check(v.step(0.0).x <= full * 5.01, "and it is capped at 5")
+	_check(_step(v, 0.0).x <= full * 5.01, "and it is capped at 5")
 	_check(is_equal_approx(v.offset().x, full), "the underlying kick (what the bullet follows) is not scaled")
 	FcRecoilView.scale = 1.0
 	var rules := GSWeaponRecoilRules.new()

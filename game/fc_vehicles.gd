@@ -444,12 +444,6 @@ func _air_space() -> Node:
 	return _air
 
 
-## Sky walls stay solid to shots and ground rays until an aircraft is out of the box; server and mirror alike.
-# native-twin: GSSimFcTickVehicles.watch_sky
-func watch_sky() -> void:
-	_walk.watch_sky(self)
-
-
 func _open_shots(open: bool) -> void:
 	sky_open = open
 	if _air != null and game.combat != null:
