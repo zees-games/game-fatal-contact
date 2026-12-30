@@ -6,11 +6,11 @@ const KillPovView := preload("../game/fc_kill_pov_view.gd")
 
 ## fc-memory-growth-1: a rig parked after its wall-free pass ran kept a screen-size render target for the rest of the match.
 static func run(suite: Node, check: Callable, view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) -> void:
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	var rig: AwViewModel = view.hands
 	if rig == null or rig._overlay == null:
 		check.call(false, "the kill view's gun has a wall-free pass for the parked port check")
-		view.present({})
+		view.present.call({})
 		return
 	var was_current := cam.current
 	cam.current = true
@@ -19,7 +19,7 @@ static func run(suite: Node, check: Callable, view: KillPovView, cam: Camera3D, 
 	var full := port.size
 	# A hitch in the frame that parks it: the next delta counts this time too, so a timer on deltas rings before the wall clock is there.
 	OS.delay_msec(700)
-	view.present({})
+	view.present.call({})
 	var kept := port.size
 	await suite.get_tree().process_frame
 	await suite.get_tree().process_frame

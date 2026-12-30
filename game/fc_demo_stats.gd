@@ -5,31 +5,13 @@ extends "fc_demo_source.gd"
 ## Off unless `bot_record` is on. A bot is never a subject. An engagement starts when a player first has a living enemy in view and ends at their first hit or when the enemy has been out of view for a moment.
 
 const FcDemoSource := preload("fc_demo_source.gd")
-const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 const CHANNEL := "arena.demo_stats"
 const PLACE := "place"
 const ENGAGE := "engage"
 
-## Sight: cosine of the cone an enemy must be inside, range in metres, and seconds out of view that ends an engagement.
-const VIEW_COS := 0.7
-const VIEW_RANGE := 60.0
-const LOST_GRACE := 0.5
-const ENGAGE_MAX := 10.0
-## Chest height of the 1.8 m body the sight line was drawn for; scaled to the body in use.
-const CHEST := 1.25
 ## Seconds after a hit given or taken that a player counts as in a fight.
 const FIGHT_HOLD := 3.0
-
-class Engagement:
-	extends RefCounted
-	var target: int = 0
-	var started: int = 0
-	var unseen: int = 0
-	var fired: bool = false
-	var last_target_pos: Vector3 = Vector3.ZERO
-	var last_yaw: float = 0.0
-	var last_pitch: float = 0.0
 
 var game: Object = null
 var demo: GSBotDemoConfig = null
@@ -47,8 +29,8 @@ var engagements: int = 0
 var refresh_interval: float = 600.0
 var refreshes: int = 0
 
-var _engaged: Dictionary = {}
-var _place_started: Dictionary = {}
+## The samples and the open episodes, gs-sim's: its tick writes them straight here, a script that extends this one through [method after].
+var _plays: Object = GSNativeHooks.make(&"GSSimFcDemoStats", "no play statistics are recorded")
 var _fight_until: Dictionary = {}
 var _map: Object = null
 var _roam_cache: Array = [0, PackedVector3Array()]
@@ -109,7 +91,8 @@ func release() -> void:
 	store = null
 	game = null
 	_map = null
-	_engaged.clear()
+	if _plays != null:
+		_plays.clear()
 
 
 func is_on() -> bool:
@@ -135,19 +118,10 @@ func begin_tick() -> void:
 
 
 ## After [param player] simulated a tick with [param move] and [param fire].
+# native-twin: GSSimFcDemoStats.after
 func after(id: int, player: Object, move: GSFpsCommand, fire: GSWeaponCommand, tick: int) -> void:
-	if not is_on():
-		return
-	_sync_map()
-	if player.has_meta(&"bot"):
-		return
-	if not bool(player.call(&"is_alive")):
-		_lose(id, "died")
-		return
-	var state: GSFpsState = player.controller.state
-	var fighting := _engaged.has(id) or tick < int(_fight_until.get(id, -1))
-	_place(id, player, state, fighting, tick)
-	_engage(id, player, state, move, fire, tick)
+	if _plays != null:
+		_plays.after(self, id, player, move, fire, tick)
 
 
 ## [param points] with those in busier cells repeated, so a uniform pick among them roams where people stand. Unchanged until the heatmap holds enough.
@@ -233,112 +207,16 @@ func _refresh_soon() -> void:
 	_refreshing = false
 
 
-func _team_mode() -> bool:
-	var mode: Variant = game.get("mode")
-	return mode is Object and (mode as Object).has_method("is_team_mode") and bool((mode as Object).call("is_team_mode"))
-
-
-func _label_for(player: Object) -> String:
-	return "t%d" % int(player.get("team")) if _team_mode() else "all"
-
-
 func _sync_map() -> void:
 	var current: Object = game.get("map")
 	if current == null or current == _map:
 		return
 	_map = current
-	_engaged.clear()
-	_place_started.clear()
+	if _plays != null:
+		_plays.clear()
 	var version := str(current.call(&"effective_content_version")) if current.has_method(&"effective_content_version") else "0"
 	recorder.set_map(str(current.get("id")), version)
 	_refresh_soon()
-
-
-func _place(id: int, player: Object, state: GSFpsState, fighting: bool, tick: int) -> void:
-	var subject := Vector2i(id, 0)
-	var started: int = int(_place_started.get(id, -1))
-	if started >= 0 and float(tick - started) / tick_rate >= place_span:
-		var _e := recorder.end(subject, "span")
-		started = -1
-	if started < 0:
-		if not recorder.begin(subject, PLACE, _label_for(player)).ok:
-			return
-		places += 1
-		_place_started[id] = tick
-	var speed := Vector2(state.velocity.x, state.velocity.z).length()
-	var frame := PackedFloat32Array([state.position.x, state.position.y, state.position.z, 1.0 if fighting else 0.0])
-	var _kept := recorder.sample(subject, frame, PackedFloat32Array([speed]), tick)
-
-
-func _engage(id: int, player: Object, state: GSFpsState, move: GSFpsCommand, fire: GSWeaponCommand, tick: int) -> void:
-	var subject := Vector2i(id, 1)
-	var eye := state.position + Vector3(0.0, FcPlayerTunables.eye_height_m(), 0.0)
-	var aim := Vector3.FORWARD
-	if fire != null:
-		aim = fire.aim_direction()
-	elif move != null:
-		aim = move.aim_direction()
-	var e: Engagement = _engaged.get(id)
-	if e == null:
-		var target := _enemy_in_view(player, eye, aim)
-		if target == null or not recorder.begin(subject, ENGAGE, "all").ok:
-			return
-		e = Engagement.new()
-		e.target = int(target.get("player_id"))
-		e.started = tick
-		e.last_yaw = state.yaw
-		e.last_pitch = state.pitch
-		_engaged[id] = e
-		engagements += 1
-	var foe: Object = game.call(&"player_for", e.target)
-	if foe == null or not bool(foe.call(&"is_alive")):
-		_engaged.erase(id)
-		recorder.cancel(subject)
-		return
-	var foe_pos: Vector3 = foe.controller.state.position + Vector3(0.0, CHEST * FcPlayerTunables.body_scale(), 0.0)
-	var to := foe_pos - eye
-	var seen := to.length() <= VIEW_RANGE and to.normalized().dot(aim) >= VIEW_COS and _sees(eye, foe_pos)
-	e.unseen = 0 if seen else e.unseen + 1
-	if fire != null and (fire.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0:
-		e.fired = true
-	var err := rad_to_deg(aim.angle_to(to.normalized()))
-	var moved := (foe_pos - e.last_target_pos).length() * tick_rate if e.last_target_pos != Vector3.ZERO else 0.0
-	e.last_target_pos = foe_pos
-	var tracking := err if moved > 0.5 else -1.0
-	var turn := PackedFloat32Array([wrapf(state.yaw - e.last_yaw, -180.0, 180.0), state.pitch - e.last_pitch])
-	e.last_yaw = state.yaw
-	e.last_pitch = state.pitch
-	# A shot between two kept samples is held until one is kept.
-	if recorder.sample(subject, PackedFloat32Array([err, 1.0 if e.fired else 0.0, tracking]), turn, tick):
-		e.fired = false
-	if float(e.unseen) / tick_rate >= LOST_GRACE or float(tick - e.started) / tick_rate >= ENGAGE_MAX:
-		_engaged.erase(id)
-		recorder.cancel(subject)
-
-
-func _enemy_in_view(player: Object, eye: Vector3, aim: Vector3) -> Object:
-	var teams := _team_mode()
-	var best: Object = null
-	var best_dot := VIEW_COS
-	for other: Object in game.call(&"players"):
-		if other == player or not bool(other.call(&"is_alive")) or other.controller == null:
-			continue
-		if teams and int(other.get("team")) == int(player.get("team")):
-			continue
-		var to: Vector3 = other.controller.state.position + Vector3(0.0, CHEST * FcPlayerTunables.body_scale(), 0.0) - eye
-		if to.length() > VIEW_RANGE:
-			continue
-		var d := to.normalized().dot(aim)
-		if d > best_dot and _sees(eye, eye + to):
-			best_dot = d
-			best = other
-	return best
-
-
-func _sees(from: Vector3, to: Vector3) -> bool:
-	var combat: Variant = game.get("combat")
-	var trace: Variant = (combat as Object).get("trace") if combat is Object else null
-	return (trace as GSTrace).line_of_sight(from, to) if trace is GSTrace else true
 
 
 func _on_hit(attacker: int, victim: int, _amount: float, _point: Vector3, _head: bool, lethal: bool) -> void:
@@ -347,17 +225,6 @@ func _on_hit(attacker: int, victim: int, _amount: float, _point: Vector3, _head:
 	var tick := int(game.call(&"current_tick"))
 	_fight_until[attacker] = tick + int(FIGHT_HOLD * tick_rate)
 	_fight_until[victim] = tick + int(FIGHT_HOLD * tick_rate)
-	var e: Engagement = _engaged.get(attacker)
-	if e == null or e.target != victim:
+	if _plays == null or not _plays.struck(attacker, victim):
 		return
-	_engaged.erase(attacker)
 	var _r := recorder.end(Vector2i(attacker, 1), "kill" if lethal else "hit")
-
-
-func _lose(id: int, outcome: String) -> void:
-	if _engaged.has(id):
-		_engaged.erase(id)
-		recorder.cancel(Vector2i(id, 1))
-	if _place_started.has(id):
-		_place_started.erase(id)
-		var _r := recorder.end(Vector2i(id, 0), outcome)

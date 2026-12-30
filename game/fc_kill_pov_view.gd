@@ -56,31 +56,16 @@ var kill_weapon: StringName = &"":
 
 static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
 
+## Draws one frame of the killer's screen; {} ends it. gs-sim's: the lens, hands, arms, recoil and HUD, calling back
+## [method _start], [method _end], [method _hold_gun], [method _fire] and [method _say_ammo] when one of them changes.
+var present := Callable()
+
+
 func _init() -> void:
 	layer = 4
-
-
-## Draws one frame of the killer's screen; {} ends it. The lens, hands, arms, recoil and HUD are gs-sim's frame, which
-## calls back [method _hold_gun], [method _fire] and [method _say_ammo] when the gun, the fire count or the ammunition changed.
-# native-twin: GSSimFcKillScreen.frame
-func present(view: Dictionary) -> void:
-	if view.is_empty():
-		_end()
-		return
-	var cam: Camera3D = view["camera"]
-	var aux: PackedFloat32Array = view["aux"]
-	if aux.size() < GSKillViewRing.AUX:
-		aux.resize(GSKillViewRing.AUX)
-	var behind: bool = view.get("behind", false)
-	var own: Variant = view.get("crosshair")
-	if own is CanvasItem:
-		(own as CanvasItem).visible = false
-	if cam != _camera:
-		_start(cam, _weapon_in(aux[0]))
-	KillPov.mark_replay_camera(cam, true)
 	var screen := _native_screen()
 	if screen != null:
-		screen.frame(self, cam, aux, behind, get_process_delta_time())  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		present = Callable(screen, &"present").bind(self)
 
 
 func _start(cam: Camera3D, weapon: StringName = &"") -> void:

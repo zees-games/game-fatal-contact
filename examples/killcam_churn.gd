@@ -26,9 +26,9 @@ static func _lap(suite: Node, view: KillPovView, cam: Camera3D, aux: PackedFloat
 	for id: Variant in ids:
 		var shot := aux.duplicate()
 		shot[0] = float(String(id).hash() & 0xFFFFFF)
-		view.present({"camera": cam, "aux": shot, "fov": 75.0, "behind": false})
+		view.present.call({"camera": cam, "aux": shot, "fov": 75.0, "behind": false})
 		await suite.get_tree().process_frame
-		view.present({})
+		view.present.call({})
 	await suite.get_tree().process_frame
 
 

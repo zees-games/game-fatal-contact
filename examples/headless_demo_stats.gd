@@ -206,23 +206,23 @@ func _run_part3(store: GSBotDemoStoreMemory, stats: RefCounted, victim, a) -> vo
 	victim.spawn(spot, _game.current_tick())
 	for _i in 40:
 		await _step(0, 0.0, 0.0)
-	_check(not stats._engaged.has(1), "an enemy 90 degrees off the view is not an engagement")
+	_check(not stats._plays.engaged(1), "an enemy 90 degrees off the view is not an engagement")
 	victim.spawn(Transform3D(Basis(), Vector3(-10.0, 0.05, -90.0)), _game.current_tick())
 	for _i in 40:
 		await _step(0, 0.0, 0.0)
-	_check(not stats._engaged.has(1), "an enemy 70 m away is out of range")
+	_check(not stats._plays.engaged(1), "an enemy 70 m away is out of range")
 	victim.spawn(Transform3D(Basis(), Vector3(-20.0, 0.05, -37.0)), _game.current_tick())
 	for _i in 10:
 		await _step(0, 0.0, 0.0)
-	_check(stats._engaged.has(1), "an enemy 30 degrees off the view and in range starts one")
+	_check(stats._plays.engaged(1), "an enemy 30 degrees off the view and in range starts one")
 	for _i in 20:
 		await _step(0, 90.0, 0.0)
 	for _i in 5:
 		await _step(0, 0.0, 0.0)
-	_check(stats._engaged.has(1), "a glance away shorter than the grace keeps it")
+	_check(stats._plays.engaged(1), "a glance away shorter than the grace keeps it")
 	for _i in 45:
 		await _step(0, 90.0, 0.0)
-	_check(not stats._engaged.has(1), "looking away for longer than the grace ends it")
+	_check(not stats._plays.engaged(1), "looking away for longer than the grace ends it")
 	await stats.recorder.flush_all()
 	_check(_episodes(store, "engage").size() == 1, "an engagement that never reached a hit stores nothing", str(_episodes(store, "engage").size()))
 

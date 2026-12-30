@@ -119,11 +119,6 @@ func _new_free_cam(current: Transform3D) -> void:
 	_free_cam.rules = game.spectate_rules
 	_free_cam.seed_from(current)
 
-## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b] The kill view hides the game's own HUD
-## through `hide_fn`, but a ballot is drawn by the client shell over the game, so it sat on top of the killer's view (seen in a real match). Its `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote still counts keys.
-## What was faded, with the alpha each had: instance id to alpha (an id, so a widget freed mid-replay is never a key).
-var _faded_covers: Dictionary = {}
-
 ## Hands the local player this frame's view ([member FcPlayer.view_now]), its prediction correction and the clock's fraction.
 # native-twin: GSSimFcView.look
 func _fold_look() -> void:

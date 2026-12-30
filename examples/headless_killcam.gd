@@ -253,14 +253,14 @@ func _check_recoil(screen: Node, killer: Object) -> void:
 	for i in 40:
 		aux[2] = 1.0 if i < 10 else 2.0
 		cam.global_transform = base
-		screen.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		screen.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 		climb = maxf(climb, rad_to_deg(asin(clampf(-cam.global_basis.z.y, -1.0, 1.0))))
 		if screen.flashes != null:
 			flashed = maxi(flashed, screen.flashes.live_count())
 		await get_tree().process_frame
 	_check(climb > 0.3, "a replayed shot kicks the killer's camera up (%.2f degrees)" % climb)
 	_check(flashed > 0, "and flashes the muzzle", str(flashed))
-	screen.present({})
+	screen.present.call({})
 	cam.queue_free()
 
 
@@ -428,7 +428,7 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	var peak := 0.0
 	for i in 40:
 		cam.look_at_from_position(wall_eye, wall_eye + wall_dir)
-		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 		await get_tree().physics_frame
 		if view.hands != null:
 			peak = maxf(peak, view.hands.wall_amount())
@@ -439,11 +439,11 @@ func _check_lens(gm: Object, me: Object, killer: Object) -> void:
 	var after := 0.0
 	for i in 60:
 		cam.look_at_from_position(free, free + wall_dir)
-		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 		await get_tree().physics_frame
 		after = view.hands.wall_amount()
 	_check(after < peak * 0.5, "and lowers it again in the open", "%s of %s" % [after, peak])
-	view.present({})
+	view.present.call({})
 	_check(not KillPov.is_replay_camera(cam), "ending the replay unflags the camera")
 	await _check_rig_pool(view, cam, aux)
 	await preload("killcam_parked_port.gd").run(self, _check, view, cam, aux)
@@ -498,7 +498,7 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	for child in view.get_children():
 		if child is AwViewModel and (child as AwViewModel).equipped() == held:
 			parked_rig = child
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	_check(view.hands != null and view.hands == parked_rig, "the next kill by that weapon takes the parked view model")
 	var other: StringName = &""
 	for id: Variant in view.parked():
@@ -507,7 +507,7 @@ func _check_rig_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array) 
 	var swapped: bool = other != &"" and view._swap_rig(other)
 	_check(swapped and view.hands.equipped() == other and view.hands.get_parent() == cam and view.parked().has(held),
 		"a gun change mid-replay swaps to the parked view model holding it (cl_killview_cache)", "%s %s" % [other, view.parked()])
-	view.present({})
+	view.present.call({})
 
 
 ## footage-1217 #16/#17: a rig parked while a late addon group streamed holds the table's base-rifle stand-in under the
@@ -525,7 +525,7 @@ func _check_stand_in_rig(view: KillPovView, cam: Camera3D, aux: PackedFloat32Arr
 		return
 	# The row it was equipped from, before the rebuild: another object of the same id.
 	stale._source_art = (row as AwWeaponVisual).duplicate() as AwWeaponVisual
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	var first_ok: bool = view.hands != null and view.hands._source_art == row and view.hands.equipped() == id
 	var other: StringName = &""
 	for o: Variant in view.parked():
@@ -538,9 +538,9 @@ func _check_stand_in_rig(view: KillPovView, cam: Camera3D, aux: PackedFloat32Arr
 				(child as AwViewModel)._source_art = (AwWeaponArtTable.table()[other] as AwWeaponVisual).duplicate() as AwWeaponVisual
 		var changed := aux.duplicate()
 		changed[0] = float(String(other).hash() & 0xFFFFFF)
-		view.present({"camera": cam, "aux": changed, "fov": 75.0, "behind": false})
+		view.present.call({"camera": cam, "aux": changed, "fov": 75.0, "behind": false})
 		swap_ok = view.hands._source_art == AwWeaponArtTable.table()[other] and view.hands.equipped() == other
-	view.present({})
+	view.present.call({})
 	_check(first_ok and swap_ok, "a kill view never draws a parked rig's stand-in from before the art table's rebuild (first frame and swap)",
 		"first=%s swap=%s other=%s" % [first_ok, swap_ok, other])
 
@@ -579,9 +579,9 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 	# Lambdas capture by value: the killer is swapped inside a shared array.
 	var killer: Array = [["arena-player-00000001", GSHumanoidLook.stock(1)]]
 	view.killer_look_fn = func() -> Array: return killer[0]
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	if view.arms == null:
-		view.present({})
+		view.present.call({})
 		view.killer_look_fn = was
 		print("SKIP arms pool: this build draws the view model's own sleeves")
 		return
@@ -589,20 +589,20 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 	var before: Array = view.parked_arms()
 	view.prepare_spare()
 	_check(view.parked_arms() == before, "no spare arms are built while a kill view shows its own", "%s then %s" % [before, view.parked_arms()])
-	view.present({})
+	view.present.call({})
 	_check(view.parked_arms().has(killer[0][0]), "the ended kill view parks its arms under the killer", str(view.parked_arms()))
 	killer[0] = ["arena-player-00000002", GSHumanoidLook.stock(2)]
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	_check(view.arms != null and view.arms != first, "another killer gets another rig", str(view.parked_arms()))
-	view.present({})
+	view.present.call({})
 	killer[0] = ["arena-player-00000001", GSHumanoidLook.stock(1)]
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	_check(view.arms == first, "a repeat killer takes the rig parked with their look", str(view.parked_arms()))
-	view.present({})
+	view.present.call({})
 	for i in KillPovView.RIGS + 2:
 		killer[0] = ["arena-player-%08d" % (10 + i), GSHumanoidLook.stock(1)]
-		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
-		view.present({})
+		view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		view.present.call({})
 	_check(view.parked_arms().size() == KillPovView.RIGS, "past the pool's size the oldest arms go", str(view.parked_arms()))
 	_check_killer_team_arms(view, cam, aux, killer)
 	view.killer_look_fn = was
@@ -617,24 +617,24 @@ func _check_arms_pool(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array)
 ## view's arms-only dress, on a parked rig rebuilt for them and on a new one; a killer in their own look keeps the whole mesh, also on that same rig.
 func _check_killer_team_arms(view: KillPovView, cam: Camera3D, aux: PackedFloat32Array, killer: Array) -> void:
 	killer[0] = ["arena-player-00000041|fc_swat|ffa", GSHumanoidLook.stock(3)]
-	view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+	view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 	var worn: GSPlayerViewArms = view.arms
 	if worn == null or not (&"hide_vertex_fn" in worn) or not worn.has_method(&"not_arm"):
-		view.present({})
+		view.present.call({})
 		print("SKIP killer team arms: this gs-player-char has no arms-only dress")
 		return
 	var fn: Callable = worn.hide_vertex_fn
 	_check(fn.is_valid() and bool(fn.call(&"Spine2", Vector3.ZERO)) and not bool(fn.call(&"LowerArm.L", Vector3.ZERO)), "a team killer's kill-view arms hide all but the arms, as the live view's do", str(fn))
-	view.present({})
+	view.present.call({})
 	killer[0] = ["arena-player-00000042", GSHumanoidLook.stock(3)]
 	for i in KillPovView.RIGS:  # each new key rebuilds the oldest parked rig, so the team killer's comes round again
-		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
+		view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": false})
 		if view.arms == worn:
 			break
-		view.present({})
+		view.present.call({})
 		killer[0] = ["arena-player-%08d" % (43 + i), GSHumanoidLook.stock(3)]
 	_check(view.arms == worn and not view.arms.hide_vertex_fn.is_valid(), "the same rig rebuilt for a killer in their own look draws the whole mesh again", "%s %s" % [view.arms == worn, view.arms.hide_vertex_fn])
-	view.present({})
+	view.present.call({})
 	var made: GSPlayerViewArms = view._new_arms(GSHumanoidLook.stock(3), view._worn("arena-player-00000044|fc_swat|ffa"))
 	_check(made.hide_vertex_fn.is_valid() and not view._worn("arena-player-00000044"), "a newly built team killer's rig is dressed arms-only too", str(made.hide_vertex_fn))
 	made.free()
@@ -724,10 +724,10 @@ func _check_behind_clear(view: KillPovView, cam: Camera3D, aux: PackedFloat32Arr
 	cam.look_at_from_position(sunk, sunk + wall_dir)
 	for i in 10:
 		cam.look_at_from_position(sunk, sunk + wall_dir)
-		view.present({"camera": cam, "aux": aux, "fov": 75.0, "behind": true})
+		view.present.call({"camera": cam, "aux": aux, "fov": 75.0, "behind": true})
 		await get_tree().physics_frame
 	var inside := GSCameraProbe.is_inside(space, cam.global_position, 0.05, mask)
-	view.present({})
+	view.present.call({})
 	_check(not inside, "a behind-the-killer camera sunk in a wall ends outside it", str(cam.global_position))
 
 
@@ -747,11 +747,11 @@ func _check_ghost_guns(view: Node, cam: Camera3D, aux: PackedFloat32Array, wall_
 		for f in 20:
 			cam.current = true
 			cam.look_at_from_position(wall_eye, wall_eye + wall_dir)
-			view.present({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
+			view.present.call({"camera": cam, "aux": held, "fov": 75.0, "behind": false})
 			await get_tree().physics_frame
 		if not Passes.wall_passes(cam).is_empty():
 			lit += 1
-		view.present({})
+		view.present.call({})
 		await get_tree().process_frame
 		ghosts += Passes.ghost_passes(view).size()
 	_check(lit > 0, "control: the replayed gun at a wall draws its wall pass", "%d of 12" % lit)
