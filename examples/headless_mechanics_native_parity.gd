@@ -194,7 +194,7 @@ func _verify_map(id: StringName, rng: RandomNumberGenerator, count: int) -> int:
 				continue
 			var state := player.controller.state
 			var before := [state.position, state.velocity, state.mode]
-			var out: PackedFloat64Array = _game._volume_pre.visit(player, player._tick_start, 1.0 / 64.0)
+			var out: PackedFloat64Array = FcPlayer.FcOwnTick.native.volumes(player, player._tick_start, 1.0 / 64.0)
 			checked += 1
 			# A map without a volume has nothing to run and answers nothing.
 			var answered := out.is_empty() if boxes.is_empty() else not out.is_empty() and int(out[1]) < 0

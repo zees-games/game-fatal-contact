@@ -7,8 +7,8 @@ const FcMapVisit := preload("../maps/fc_map_visit.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 
 ## What a map's volumes mean for the players this tick: gs-sim's [code]GSSimVolumes[/code] marks the
-## batched players clear of every one ([code]GSSimFcPlayersCall[/code]), and [method visit] runs them on a player the server's native turn left over, or
-## the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
+## batched players clear of every one ([code]GSSimFcPlayersCall[/code]), and `GSSimOwnTick.visit_volumes` runs them on a player the server's native turn left
+## over, or the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
 ## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Held by [code]headless_mechanics_native_parity[/code].
 
 ## The furthest a player may have moved from where the tick started and still take the skip, in metres.
@@ -54,7 +54,7 @@ var _told_build := -1
 var _told_batch := 0
 var _told_gravity := 0.0
 var _told := false
-## [method visit]'s gs-sim call, and what its rows were told from: the build, gravity, ladder reach, waist, and stock modes or not.
+## The gs-sim call of `GSSimOwnTick.visit_volumes`, and what its rows were told from: the build, gravity, ladder reach, waist, and stock modes or not.
 var _visit := FcMapVisit.new()
 var _visit_build := -1
 var _visit_rules := Vector3.ZERO
@@ -95,7 +95,6 @@ static func bits_of(map: Object) -> PackedInt64Array:
 ## Tells the motor batch [param native] the pushes, gravity volumes and conveyors of [param map] for players of [param gravity];
 ## false in an older gs-sim.
 # hot-script: rules once a map, batch or gravity, never in a tick
-
 func _tell_batch(native: Object, map: FcMap, gravity: float) -> bool:
 	_told_batch = native.get_instance_id()
 	_told_build = _builds
@@ -106,37 +105,7 @@ func _tell_batch(native: Object, map: FcMap, gravity: float) -> bool:
 	return _told
 
 
-## Runs the map's volumes on [param player], whose motor just moved it from [param start]: [method FcMapVisit.visit]'s answer.
-## A map's or mod's own mechanics, ladder or swim script runs itself, around the rest.
-# native-twin: GSSimMapPlaces.visit
-func visit(player: Object, start: Vector3, delta: float) -> PackedFloat64Array:
-	var map: FcMap = player._map
-	_ready_for(map)
-	if _boxes == 0 and not _own_mech:
-		return FcMapVisit.no_answer
-	var motor: GSFpsMotor = player.controller.motor
-	var state: GSFpsState = player.controller.state
-	var ladder: FcLadderMode = player.ladder
-	var swim: GSFpsSwimMode = player.swim
-	var stock: bool = ladder.get_script() == FcLadderMode and swim.get_script() == GSFpsSwimMode
-	var rules := Vector3(motor.tunables.gravity, ladder.reach, swim.waist)
-	if _visit_build != _builds or _visit_rules != rules or _visit_stock != stock:
-		_visit_build = _builds
-		_visit_rules = rules
-		_visit_stock = stock
-		_tell_visit(map, motor, state, ladder, swim)
-	if _own_mech:
-		map.mechanics.simulate(motor, state, start, delta)
-	var out := _visit.visit(motor, state, start, ladder.wish, ladder.now - ladder._jumped_off_tick, delta)
-	if not stock:
-		if not ladder.volumes.is_empty():
-			ladder.update(motor, state)
-		if not swim.volumes.is_empty() and state.mode != ladder.mode_id:
-			swim.update(motor, state)
-	return out
-
-
-## Sends [method visit]'s rows: the map's own, and the ladder and water as a player's stock modes describe them.
+## Sends [member _visit]'s rows: the map's own, and the ladder and water as a player's stock modes describe them.
 # hot-script: rules once a map or change of a rule, never in a tick
 func _tell_visit(map: FcMap, motor: GSFpsMotor, state: GSFpsState, ladder: FcLadderMode, swim: GSFpsSwimMode) -> void:
 	var rows := FcSurfAhead.places(null if _own_mech else map.mechanics, motor.tunables.gravity)
@@ -155,7 +124,7 @@ func _tell_visit(map: FcMap, motor: GSFpsMotor, state: GSFpsState, ladder: FcLad
 	_visit.set_rows(rows, pits, climb, water)
 
 
-## Sends [param player] where the pit [method visit] found leads, as [method FcMap.pit_at] answers; a jail's by its state at
+## Sends [param player] where the pit the visit found leads, as [method FcMap.pit_at] answers; a jail's by its state at
 ## [param tick]. False when the map's own answer is no pit.
 # hot-script: rules only on the tick a pit was found, or for a map script's own pit_at
 func send(player: Object, out: PackedFloat64Array, map: FcMap, feet: Vector3, tick: int) -> bool:
@@ -165,21 +134,6 @@ func send(player: Object, out: PackedFloat64Array, map: FcMap, feet: Vector3, ti
 		return false
 	player._volumes_send(pit["to"], float(pit["yaw"]))
 	return true
-
-
-## Whether the volume set is the one of [param map] and what it holds now. Asked per player per tick: compares, allocates nothing.
-func _ready_for(map: Object) -> bool:
-	if map == null:
-		return false
-	var mech: Object = map.mechanics
-	if map.get_instance_id() != _map_id or map.pits.size() != _pits:
-		return _build(map)
-	if mech == null:
-		return _usable if _mech_id == 0 else _build(map)
-	if mech.get_instance_id() != _mech_id or mech.pushes.size() != _pushes or mech.gravity.size() != _gravity \
-			or mech.conveyors.size() != _conveyors or mech.water.size() != _water or mech.ladders.size() != _ladders:
-		return _build(map)
-	return _usable
 
 
 ## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used.

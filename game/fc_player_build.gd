@@ -445,35 +445,11 @@ var _tick_start := Vector3.ZERO
 
 
 ## What the map's volumes do to this player this tick, on the server and in the owner's prediction alike: pushes, gravity,
-## conveyors, ladder and water in one gs-sim call ([method FcVolumePrefilter.visit]), then the pit the feet are in or a
+## conveyors, ladder and water in one gs-sim call (`GSSimOwnTick.visit_volumes`), then the pit the feet are in or a
 ## spawn after a fall. A player marked clear ([method _volumes_skip]) skips all but the fall.
-# native-twin: GSSimMapPlaces.visit
+# native-twin: GSSimOwnTick.visit_volumes
 func _visit_map_volumes(tick: int, delta: float) -> void:
-	if _map == null:
-		return
-	var state := controller.state
-	var mechanics := _map.mechanics
-	var clear := _volumes_skip(tick, _tick_start)
-	var out := FcVolumePrefilter.FcMapVisit.no_answer
-	if clear:
-		mechanics_skips += 1 if mechanics != null else 0
-	elif controller.motor != null and volume_pre != null:
-		out = volume_pre.visit(self, _tick_start, delta)
-	if mechanics != null and controller.motor != null:
-		if mechanics.acts() or not ladder.volumes.is_empty() or not swim.volumes.is_empty():
-			_post_moved = true
-		# The controller wrote the node before the volumes moved the state. Unmoved (most ticks) it is left alone: a write
-		# sends every child's transform round again.
-		if not lean_tick or global_position != state.position:
-			global_position = state.position
-	if not _map.is_imported():
-		return
-	# On the game tick, never controller.state.tick: the jail's gate opened on it (jail-sim-tick-1).
-	if not clear and volume_pre != null and (volume_pre._own_pits or (not out.is_empty() and out[1] >= 0.0)) and volume_pre.send(self, out, _map, state.position, _hull_tick):
-		return
-	if state.position.y < _map.bounds.position.y - _fall_out_depth and not _map.spawns.is_empty():
-		var at: Transform3D = _map.spawns[0]
-		_volumes_send(at.origin, rad_to_deg(at.basis.get_euler().y))
+	FcOwnTick.native.visit_volumes(self, tick, delta)
 
 
 # hot-script: rules only on the tick a pit or a fall sends the player elsewhere

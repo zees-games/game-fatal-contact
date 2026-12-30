@@ -15,8 +15,6 @@ static var passes: int = 0
 static var to: Object = null
 ## The same once every command is told, while the game ticks on them.
 static var live: Object = null
-## `player id, buttons, wanted slot` of each player net input drives.
-static var _net := PackedInt64Array()
 static var _ok: int = -1
 
 
@@ -25,30 +23,3 @@ static func available() -> bool:
 		_ok = 1 if ClassDB.class_exists(CLASS) and ClassDB.class_get_integer_constant(CLASS, &"API") >= API \
 				and ClassDB.class_has_method(TABLE_CLASS, &"tell_to") else 0
 	return _ok == 1
-
-
-## A new tick's commands are about to be made for [param table], the game's resident player state (null: none).
-static func begin(table: Object) -> void:
-	live = null
-	to = table if FcPlayerRow.resident and available() else null
-	if to != null:
-		to.begin_told()
-		_net.clear()
-
-
-## Player [param id]'s command as net input left it.
-static func net(id: int, fire: GSWeaponCommand) -> void:
-	if fire != null:
-		_net.append_array(PackedInt64Array([id, fire.buttons, fire.slot]))
-
-
-## Every command is made: the game may tick on them.
-static func seal() -> void:
-	if to != null and (_net.is_empty() or to.tell_commands(_net)):
-		live = to
-
-
-## The tick is over; what it was told says nothing about the next.
-static func close() -> void:
-	live = null
-	to = null

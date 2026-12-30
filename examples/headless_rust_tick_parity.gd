@@ -140,12 +140,19 @@ func _play() -> void:
 			for p: FcPlayer in players:
 				p.health.regen_ceiling = 80.0
 		# As the net bridge tells them.
-		FcWalkTold.begin(game._native_tick.state)
+		var table: Object = game._native_tick.state if FcWalkTold.FcPlayerRow.resident and FcWalkTold.available() else null
+		var told := PackedInt64Array()
 		for id: int in commands:
-			FcWalkTold.net(id, commands[id][1])
-		FcWalkTold.seal()
+			var fire: GSWeaponCommand = commands[id][1]
+			if fire != null:
+				told.append_array(PackedInt64Array([id, fire.buttons, fire.slot]))
+		FcWalkTold.to = table
+		if table != null:
+			table.begin_told()
+			FcWalkTold.live = table if table.tell_commands(told) else null
 		game.tick(commands)
-		FcWalkTold.close()
+		FcWalkTold.to = null
+		FcWalkTold.live = null
 		_watch(game, players)
 		if tick_index % 8 == 0:
 			await get_tree().physics_frame
