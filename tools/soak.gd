@@ -282,7 +282,7 @@ func _think() -> void:
 		players.append(player)
 		minds.append(_minds[player.player_id])
 	FcBots.rest_held(players, minds, _tick, TICK_RATE)
-	var made: Array = FcBotThreads.think_all(_game, players, minds, _tick, float(TICK_RATE)) if FcBotThreads.takes(players.size()) else []
+	var made: Array = FcBotThreads.think_all(_game, players, minds, _tick, float(TICK_RATE)) if not players.is_empty() else []
 	for i in players.size():
 		var pair: Array = made[i] if not made.is_empty() else FcBots.think(_game, players[i], minds[i], _tick, float(TICK_RATE))
 		if _lag > 0.0:

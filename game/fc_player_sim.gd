@@ -165,7 +165,7 @@ func _note_switch(tick: int) -> void:
 
 
 ## The idle (or cooling, [member _cool_now]) weapon tick of a [method tick_post_head] that answered true: [param row]
-## is [method _idle_row]'s (its first 9 floats), [param still] its still flag.
+## is the tick's posture row (its first 9 floats), [param still] its still flag.
 # native-twin: GSSimOwnTick.idle_row
 func tick_idle_row(row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 	return FcOwnTick.native.idle_row(self, row, still)

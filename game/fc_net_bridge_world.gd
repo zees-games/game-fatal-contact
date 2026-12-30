@@ -11,12 +11,12 @@ func _on_world_event(event: FcEvent, reader: GSNetReader) -> void:
 		FcEvents.Kind.BULLET:
 			var bullet := FcEvents.read_bullet(reader)
 			if bool(bullet["ok"]):
-				game.mirror_bullet(int(bullet["id"]), FcContent.weapon_at(int(bullet["weapon"])),
+				game.bullet_flights.fly(game, int(bullet["id"]), FcContent.weapon_at(int(bullet["weapon"])),
 					bullet["origin"], bullet["velocity"], int(bullet["owner"]))
 		FcEvents.Kind.BULLET_END:
 			var ended := FcEvents.read_bullet_end(reader)
 			if bool(ended["ok"]):
-				game.end_bullet_mirror(int(ended["id"]))
+				game.bullet_flights.end(game, int(ended["id"]))
 		FcEvents.Kind.TOYS:
 			var told := FcEvents.read_toys(reader)
 			if bool(told["ok"]):

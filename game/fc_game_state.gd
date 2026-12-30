@@ -543,6 +543,8 @@ var _unlag_traded: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping ke
 var bullet_bridge: GSWeaponBulletBridge = null
 ## Draws their tracers (client side of a local or listen game).
 var tracers: GSWeaponTracers = null
+## Makes and flies [member bullet_mirrors], and answers which fitted weapon fired a projectile.
+var bullet_flights: Object = GSNativeHooks.make(&"GSSimFcBullets", "the server's bullets leave no tracers")
 ## Client side: flies the server's announced bullets for drawing only; nothing here decides a hit.
 var bullet_mirrors: GSWeaponBullets = null
 ## Server bullet id -> the local id in [member bullet_mirrors].

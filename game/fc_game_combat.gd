@@ -6,7 +6,6 @@ extends "fc_game_unlag.gd"
 const FcKnifeNear := preload("fc_knife_near.gd")
 
 
-
 ## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
 ## server) that is an EXACT divisor of the tick rate, so a snapshot lands on every n-th tick (64 and 128 give 32, 60 gives 30, 66 gives 33, 33 gives
 ## 33, 22 gives 22). A target above the tick rate is the tick rate.
@@ -85,14 +84,6 @@ func _build_bullets() -> void:
 		tracers.name = "Tracers"
 		add_child(tracers)
 	tracers.follow(bullet_bridge.bullets)
-
-## The fitted def that fired [param spawn], its owner's weapon in hand when it came from that; tells the layer of a Rocketjump warhead.
-func _fired_def(spawn: GSWeaponSpawn) -> GSWeaponDef:
-	var shooter := player_for(spawn.owner_entity)
-	if shooter == null or shooter.arsenal == null:
-		return null
-	var def := shooter.arsenal.current_def()
-	return def if def != null and def.id == spawn.id else null
 
 ## Flash, smoke and incendiary effects: server only, and only on an fc_weapons that has them.
 func _build_grenades() -> void:
@@ -463,7 +454,7 @@ func _build_projectiles() -> void:
 	projectiles.grenade_rules = grenades_rules
 	projectiles.rocket_rules = rocket_rules
 	if rocket_rules != null:
-		projectiles.def_of = _fired_def
+		projectiles.def_of = Callable(bullet_flights, &"fired_def").bind(self)
 		projectiles.launch_owner = func(entity_id: int, def: GSWeaponDef, at: Vector3) -> void:
 			var _pushed := FcRocketJump.launch(player_for(entity_id), def, rocket_rules, at)
 

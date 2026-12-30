@@ -154,6 +154,7 @@ func _register_net_vars() -> void:
 ## Already sanitised: [method GSNetManager._apply_input] calls
 ## [method GSNetInput.sanitise] before this runs, on the server, because everything
 ## in it came from a client.
+# native-twin: GSSimNetPlayerWork.apply_input_at
 func _net_apply_input(input: GSNetInput, tick: int) -> void:
 	if _work != null:
 		_work.apply_input_at(self, input, tick)

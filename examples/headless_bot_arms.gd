@@ -220,7 +220,7 @@ func _place(dist: float) -> void:
 
 ## The way a match drives its bots ([code]fc_client_bots.gd[/code]): the native batch when it takes them.
 func _think(bot: FcPlayer, mind: FcBots.Mind) -> Array[Object]:
-	if not FcBotThreads.takes(1):
+	if not GSBotThinkAll.available():
 		return FcBots.think(_game, bot, mind, _game.current_tick(), float(TICK_RATE))
 	var players: Array[FcPlayer] = [bot]
 	var minds: Array[FcBots.Mind] = [mind]

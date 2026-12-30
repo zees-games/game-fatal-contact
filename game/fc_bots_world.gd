@@ -96,7 +96,8 @@ class Mind:
 	var door_until: int = 0
 	## Whether this tick's think saw a teleport: fc_surf.gd's steer takes the ride of the pad it landed on.
 	var teleported: bool = false
-	var out: Array[Object] = []  # The [move, fire] pair handed out every tick (see FcBots._out_pair).
+	## The [move, fire] pair handed out every tick, overwritten each time: a consumer copies what it keeps.
+	var out: Array[Object] = [GSFpsCommand.new(), GSWeaponCommand.new()]
 	## Between the begin and finish passes (see FcBotThreads): the body's contact, the world and what the brain decided.
 	var t_me: GSBotContact = null
 	var t_world: Object = null

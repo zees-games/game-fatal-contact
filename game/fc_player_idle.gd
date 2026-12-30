@@ -3,66 +3,9 @@ extends "fc_player_state.gd"
 
 const FcWeaponCensus := preload("fc_weapon_census.gd")
 
-## The arsenal's [member GSWeaponArsenal.idle_posture] (set in [method _build_arsenal]): the posture fields
-## of the full context [method simulate_tick] builds, from the same simulated state, so an idle tick's
-## spread state matches a full tick's.
-func _idle_posture() -> GSWeaponContext:
-	var ctx := _posture_ctx
-	ctx.tick = _posture_tick
-	ctx.authority = arsenal.authority if arsenal != null else false
-	if controller == null:
-		return ctx
-	var state := controller.state
-	ctx.speed = state.horizontal_speed()
-	ctx.airborne = not state.is_grounded()
-	ctx.crouched = state.is_crouched()
-	ctx.sliding = state.is_sliding()
-	ctx.sprinting = state.sprinting
-	ctx.wall_running = state.is_wall_running()
-	ctx.hurt_tick = health.last_damage_tick if health != null and health.last_damage_tick >= 0 else -1
-	return ctx
-
-
-## The arsenal's [member GSWeaponArsenal.idle_still]: whether [method _idle_posture] is the settled one
-## (still, grounded, standing, no flinch left), so a weapon with nothing to recover skips its tick.
-## Erring towards false only costs a tick.
-func _idle_still() -> bool:
-	if controller == null:
-		return true
-	var state := controller.state
-	if state.horizontal_speed() != 0.0 or not state.is_grounded() or state.is_crouched() or state.is_sliding() \
-			or state.sprinting or state.is_wall_running():
-		return false
-	var hurt: int = health.last_damage_tick if health != null else -1
-	if hurt < 0 or _posture_tick < hurt:
-		return true
-	var rate := maxi(arsenal.tick_rate, 64) if arsenal != null else 64
-	return _posture_tick - hurt > ceili(GSWeaponAccuracyClass.FLINCH_SEC * float(rate))
-
-
-## [method _idle_posture] as the packed row of [method AwWeaponRig.simulate_idle_row] ([code][speed, airborne, crouched, aiming, sliding, sprinting, wall_running, tick, hurt_tick][/code], aiming never set there), written into [member _posture_row], with [method _idle_still]'s answer returned: one read of the controller state for both.
-## Needs a controller (the caller checks). gs-sim's [code]GSSimPlayerPost[/code] answers it.
-func _idle_row() -> bool:
-	if _native_post == null:
-		_native_post = make_native_post()
-	var state := controller.state
-	_posture_row = _native_post.idle_row(state.velocity, state.mode, state.crouch_fraction, state.slide_time,
-			state.wall_run_time, state.sprinting, _posture_tick,
-			health.last_damage_tick if health != null else -1, arsenal.tick_rate if arsenal != null else 0)
-	return _posture_row[9] != 0.0
-
-
-## A configured gs-sim [code]GSSimPlayerPost[/code],
-## for one player's [method _idle_row] or for FcGame's batched loop, which fills every idle player's row in one call.
-static func make_native_post() -> Object:
-	var post: Object = ClassDB.instantiate(&"GSSimPlayerPost")
-	post.configure(GSFpsState.Mode.GROUND, GSWeaponAccuracyClass.FLINCH_SEC)
-	return post
-
-
-## [method _idle_posture]'s context, refilled each idle tick: a new one per idle player per tick cost
-## an allocation of 21 fields and a dictionary. A behaviour's tick only reads it.
-var _posture_ctx := GSWeaponContext.new()
+## What an idle weapon tick asks this player ([member GSWeaponArsenal.idle_posture] and [code]idle_still[/code]), from
+## the same simulated state as the full context. Held here: a callable does not hold it.
+var _posture: Object = null
 
 
 ## Cvar [code]fc_post_outcome_fast[/code]: 1 posts an empty weapon outcome (no shots, no spawns) of an unprotected
@@ -107,14 +50,5 @@ var _idle_now := false
 var _muzzle := Vector3.ZERO
 
 
-## gs-sim's [code]GSSimPlayerPost[/code] for this player, or null before the first native [method _idle_row].
-var _native_post: Object = null
-
-
-## [method _idle_row]'s row, refilled each idle tick. The native lane hands back a new one of 10 floats (the still flag
-## last); the rig reads the first 9.
-var _posture_row := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-
-
-## The tick the weapons are being simulated for, read by [method _idle_posture] (the flinch counts from it).
+## The tick the weapons are being simulated for, read by gs-sim's [code]GSSimFcPosture[/code] (the flinch counts from it).
 var _posture_tick: int = 0

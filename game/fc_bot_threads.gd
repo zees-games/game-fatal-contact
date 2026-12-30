@@ -59,29 +59,10 @@ static var phase_timers: bool = false
 static var phase_us := PackedInt64Array([0, 0, 0, 0, 0])
 
 
-## Charges the time since [param since] to part [param part] and returns the clock for the next one; 0 and no clock
-## read while [member phase_timers] is off.
-static func phase(part: int, since: int) -> int:
-	if not phase_timers:
-		return 0
-	var now := Time.get_ticks_usec()
-	phase_us[part] += now - since
-	return now
-
-
-## The clock [method phase] counts from; 0 while [member phase_timers] is off.
-static func phase_start() -> int:
-	return Time.get_ticks_usec() if phase_timers else 0
-
-
-## Whether [param bot_count] bots go through [method think_all] this tick: gs-sim thinks for all of them in one call at
-## any count and with no brain threads.
-static func takes(bot_count: int) -> bool:
-	return bot_count > 0 and FcBotThinkAll.ready()
-
-
-## [move, fire] per bot, in order, as [method FcBots.think] gives each one. [param players] and
+## [move, fire] per bot, in order, for callers outside the server's tick (tests and benches). [param players] and
 ## [param minds] are parallel arrays.
+##
+# native-twin: GSSimFcBotTick.think_all
 static func think_all(game: Object, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int, tick_rate: float) -> Array[Array]:
 	var out: Array[Array] = []
 	out.resize(players.size())
@@ -95,4 +76,3 @@ static var _port_threads: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassD
 # native-twin: GSSimFcLate.bot_tick_native
 static func _tick_native() -> Object:
 	return _port_threads.bot_tick_native(preload("fc_bot_threads.gd"))
-

@@ -261,8 +261,11 @@ func _build_arsenal() -> void:
 	arsenal.attachments = FcAttach.catalogue()
 	# The posture from the simulated state, as the full weapon context has it; set before the rig, which
 	# otherwise puts its own (read from the controller's motion, without the flinch) there.
-	arsenal.idle_posture = _idle_posture
-	arsenal.idle_still = _idle_still
+	_posture = GSNativeHooks.make(&"GSSimFcPosture", "idle weapons do not see the player move")
+	if _posture != null:
+		_posture.fit(self, GSWeaponContext.new())
+		arsenal.idle_posture = Callable(_posture, &"context")
+		arsenal.idle_still = Callable(_posture, &"still")
 	add_child(arsenal)
 
 	var res := arsenal.setup()
@@ -270,16 +273,6 @@ func _build_arsenal() -> void:
 		push_error(res.error.message)
 
 	_build_rig(AwWeaponRig.Role.SERVER, false, null)
-
-
-
-
-
-
-
-
-
-
 
 
 func _build_hitboxes() -> void:
@@ -554,7 +547,6 @@ func _make_body_motion() -> GSFpsViewMotion:
 ## them, its tracers and its reports. Client side, once, on adoption.
 func arm_first_person(view_model: Node3D, authority: bool) -> void:
 	_build_rig(AwWeaponRig.Role.LOCAL, authority, view_model)
-
 
 
 # hot-script: the weapons and gear a new loadout replaces, once per loadout, never per tick

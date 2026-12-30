@@ -72,6 +72,7 @@ static func stand(mind: Mind) -> Array[Object]:
 
 
 ## The game's settings for [param world]'s brains; a base not the last one seen starts a new [member World.plan_gen].
+# native-twin: GSSimFcBotTick.settings_base
 static func settings_base(world: World, game: Object) -> GSBotSettings:
 	return FcBotThreads._tick_native().settings_base(world, game)
 
@@ -113,11 +114,6 @@ static func _take_brain_slot(world: World, tick: int) -> bool:
 	return true
 
 
-## [param mind]'s own command pair (see [method _out_pair]).
-static func pair_of(mind: Mind) -> Array[Object]:
-	return _out_pair(mind)
-
-
 ## Off only for tests that measure the bots without the correction (headless_bot_hitreg).
 static var recoil_compensation := true
 
@@ -130,14 +126,6 @@ static var _plan_gens := 0
 ## by difficulty from [constant RECOIL_CONTROL]. A whole share made every bot's burst a laser no person matches.
 static var recoil_control := -1.0
 const RECOIL_CONTROL := {"easy": 0.3, "medium": 0.55, "hard": 0.75, "nightmare": 0.9}
-
-
-## The pair [param mind]'s bot hands out this tick: its own, overwritten every tick
-## (the commands' four fields each are all the pair carries; a consumer copies what it keeps).
-static func _out_pair(mind: Mind) -> Array[Object]:
-	if mind.out.is_empty():
-		mind.out = [GSFpsCommand.new(), GSWeaponCommand.new()]
-	return mind.out
 
 
 ## Forgets a bot that left, so its brain is not told about hits any more.

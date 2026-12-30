@@ -419,69 +419,6 @@ func _on_gungame_cvar(cvar_name: String, value: String) -> void:
 			mode_shown.emit(shown_mode)
 
 
-func _forget_mirror(local_id: int) -> void:
-	for sid in _mirror_ids.keys():
-		if int(_mirror_ids[sid]) == local_id:
-			_mirror_ids.erase(sid)
-
-func _mirror_cast(from: Vector3, to: Vector3, owner_id: int) -> Dictionary:
-	var offset := to - from
-	var dist := offset.length()
-	if dist <= 0.0 or combat == null:
-		return {}
-	var shooter := combat.hitboxes_of(owner_id)
-	combat.trace.exclude = [shooter] if shooter != null else []
-	var hit := combat.trace.ray(from, offset / dist, dist, combat.hitbox_sets())
-	return {"position": hit.point} if hit.ok() else {}
-
-## gs-weapon's GSWeaponBulletWorld for the mirrors, null on an older shell. By name: a typed call would not compile there.
-var _mirror_world: RefCounted = null
-
-## Gives the mirrors their cast, and from gs-weapon 95 the world that lets gs-sim fly the ones that meet nothing.
-func _cast_mirrors() -> void:
-	bullet_mirrors.cast_fn = _mirror_cast
-	if GSAddonApi.build_level("gs_weapon") >= 95:
-		_mirror_world = (load("res://addons/gs_weapon/runtime/gs_weapon_bullet_world.gd") as GDScript).new()
-		bullet_mirrors.call(&"use_world", _mirror_world, _mirror_cast)  # perf-lint: allow dynamic_call gs-weapon 95 API, once per match
-
-## A bullet the server announced (BULLET): flies the same path here for a tracer. False when
-## ballistics is off here, the weapon is unknown, or the mirror is full. Client side.
-func mirror_bullet(server_id: int, weapon_id: StringName, origin: Vector3, velocity: Vector3, owner_id: int = 0) -> bool:
-	var rules := combat_feel.ballistics as GSWeaponBallisticsRules
-	var catalogue := FcPlayer.weapon_catalogue()
-	if is_authority or rules == null or combat == null or not catalogue.has(weapon_id) or velocity.length() < 0.001:
-		return false
-	var tuning := catalogue.get_def(weapon_id).tuning as GSWeaponBallistics
-	if tuning == null:
-		return false
-	if bullet_mirrors == null:
-		bullet_mirrors = GSWeaponBullets.new()
-		bullet_mirrors.name = "BulletMirrors"
-		bullet_mirrors.tick_rate = tick_rate
-		_cast_mirrors()
-		bullet_mirrors.expired.connect(func(id: int) -> void: _forget_mirror(id))
-		bullet_mirrors.hit.connect(func(id: int, _o: int, _i: Dictionary, _d: float, _m: float, _t: GSWeaponBallistics) -> void:
-			_forget_mirror(id))
-		add_child(bullet_mirrors)
-	bullet_mirrors.rules = rules
-	if tracers == null:
-		tracers = GSWeaponTracers.new()
-		tracers.name = "Tracers"
-		add_child(tracers)
-		tracers.follow(bullet_mirrors)
-	elif not bullet_mirrors.tracer.is_connected(tracers.add):
-		tracers.follow(bullet_mirrors)
-	var id := bullet_mirrors.spawn(owner_id, origin, velocity, tuning)
-	if id > 0:
-		_mirror_ids[server_id] = id
-	return id > 0
-
-## The server ended bullet [param server_id] (BULLET_END). Client side.
-func end_bullet_mirror(server_id: int) -> void:
-	if bullet_mirrors != null and _mirror_ids.has(server_id):
-		bullet_mirrors.despawn(int(_mirror_ids[server_id]))
-	_mirror_ids.erase(server_id)
-
 ## The server's jail state, on a client: the rules in ticks and when the gate was last opened.
 func apply_jail_state(told: Dictionary) -> void:
 	if map == null or map.jail == null:

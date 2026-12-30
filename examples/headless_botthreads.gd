@@ -66,9 +66,8 @@ func _run() -> void:
 	await _imported_map()
 	_done()
 
-	_section("which counts go through the one call")
-	_check(not FcBotThreads.takes(0), "no bots, no call")
-	_check(FcBotThreads.takes(1) == FcBotThinkAll.ready(), "one bot goes through it when gs-sim is there")
+	_section("the one call is there")
+	_check(FcBotThinkAll.ready(), "gs-sim thinks for all bots in one call")
 	_done()
 
 	_section("coasting bots play the same match twice")
@@ -130,7 +129,7 @@ static var _crowd_ticks: int = 0
 ## Every one of [param players]' commands this tick, by player id, each also written onto [param window] with where it stands.
 static func _think(game: FcGame, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int, window: PackedStringArray) -> Dictionary:
 	var made: Array = []
-	if FcBotThreads.threads > 0 and FcBotThreads.takes(players.size()):
+	if FcBotThreads.threads > 0 and not players.is_empty():
 		_crowd_ticks += 1
 		made = FcBotThreads.think_all(game, players, minds, tick, float(TICK_RATE))
 	else:
